@@ -684,6 +684,9 @@ pub struct CloneSku {
     pub is_enabled: i32,
     pub is_default: i32,
     pub is_inquiry: i32,
+    /// SKU 级卡券组（2026-12-09 双层改造）：克隆/导出时随规格带过去，
+    /// 0 = 未挂、回落商品级；旧导出包无此字段时 serde default 补 0。
+    pub card_group_id: i32,
     pub market_price: Option<Decimal>,
     pub cost_price: Option<Decimal>,
     pub delivery_service_fee_type: i32,

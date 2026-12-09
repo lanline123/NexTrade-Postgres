@@ -237,7 +237,7 @@ impl SiteCloneCatalogRepository {
 
     pub async fn load_skus(&self, product_id: i32) -> Result<Vec<CloneSku>> {
         sqlx::query_as::<_, CloneSku>(
-            "SELECT sku_id, sku_value, sku_data, sku_sn, sku_stock, sku_tsn, sku_weight, sku_volume, sku_price, is_enabled, is_default, is_inquiry, market_price, cost_price, delivery_service_fee_type, delivery_service_fee_value, server_service_fee_type, server_service_fee_value
+            "SELECT sku_id, sku_value, sku_data, sku_sn, sku_stock, sku_tsn, sku_weight, sku_volume, sku_price, is_enabled, is_default, is_inquiry, card_group_id, market_price, cost_price, delivery_service_fee_type, delivery_service_fee_value, server_service_fee_type, server_service_fee_value
              FROM product_sku WHERE product_id = $1 ORDER BY sku_id ASC",
         )
         .bind(product_id)
