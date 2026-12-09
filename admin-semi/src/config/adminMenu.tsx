@@ -620,6 +620,17 @@ export const navGroups: NavGroup[] = [
             "label": "拍卖设置"
           }
         ]
+      },
+      {
+        "key": "product5",
+        "label": "商品对接",
+        "icon": <IconLayers />,
+        "children": [
+          {
+            "key": "upstreamSourceManage",
+            "label": "上游货源"
+          }
+        ]
       }
     ]
   },
@@ -1836,6 +1847,7 @@ export const pageTitles: Record<string, string> = {
   "wechatLiveProduct": "直播商品",
   "videoNumber": "视频号列表",
   "products": "商品列表",
+  "upstreamSourceManage": "上游货源",
   "categoryManage": "商品类目",
   "brandManage": "商品品牌",
   "productGroupManage": "商品分组",

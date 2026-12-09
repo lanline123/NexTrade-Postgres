@@ -6,6 +6,18 @@ import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigButton from "@/components/tig/tig-button/TigButton";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { getOrderCheckData, updateOrderCheckData, orderSubmit, updateCouponData, getPaymentType, getShippingType, getStockCalendar } from "@/api/order/check";
+import {
+    emptyFormValues,
+    findSoldOutSpecs,
+    getUpstreamSpecs,
+    isFormBlank,
+    normalizeFormValues,
+    parseFormSchema,
+    validateUpstreamForm,
+    type UpstreamFormValues,
+    type UpstreamSpec
+} from "@/api/upstream";
+import UpstreamForm from "@/components/upstream/UpstreamForm";
 import { orderPaymentList } from "@/api/order/pay";
 import { getShopPickupTpl } from "@/api/store/store";
 import { getAddressList } from "@/api/user/address";
@@ -399,6 +411,75 @@ export default function Check() {
 
     const cartListDataRef = useRef<CartList[]>([]);
     const cartListData = cartListDataRef.current;
+
+    // ===== 上游货源规格（我方新增）：按 skuId 索引本单命中的上游规格 + buff 表单值 =====
+    const upstreamSpecMapRef = useRef<Record<number, UpstreamSpec>>({});
+    const upstreamFormValuesRef = useRef<Record<number, UpstreamFormValues>>({});
+    const upstreamSpecKeyRef = useRef("");
+
+    /** 本单命中的上游规格行（按购物车顺序） */
+    const upstreamCartRows = (): Array<{ spec: UpstreamSpec; productName?: string }> => {
+        const rows: Array<{ spec: UpstreamSpec; productName?: string }> = [];
+        const seen = new Set<number>();
+        cartListDataRef.current.forEach((group: any) => {
+            (group.carts || []).forEach((item: any) => {
+                const skuId = Number(item.skuId || 0);
+                const spec = upstreamSpecMapRef.current[skuId];
+                if (spec && !seen.has(skuId)) {
+                    seen.add(skuId);
+                    rows.push({ spec, productName: item.productName });
+                }
+            });
+        });
+        return rows;
+    };
+
+    /** 结算数据落地后按商品拉上游规格，命中购物车 skuId 的才纳入 */
+    const loadUpstreamSpecs = async (cartList: any[]) => {
+        const productIds = Array.from(
+            new Set(
+                (cartList || []).flatMap((group: any) => (group.carts || []).map((item: any) => Number(item.productId || 0)).filter(Boolean))
+            )
+        );
+        if (!productIds.length) return;
+        const key = productIds.join(",");
+        if (upstreamSpecKeyRef.current === key) return;
+        upstreamSpecKeyRef.current = key;
+        try {
+            const lists = await Promise.all(productIds.map((productId) => getUpstreamSpecs(productId).catch(() => [] as UpstreamSpec[])));
+            const inCartSkuIds = new Set(
+                (cartList || []).flatMap((group: any) => (group.carts || []).map((item: any) => Number(item.skuId || 0)).filter(Boolean))
+            );
+            const map: Record<number, UpstreamSpec> = {};
+            lists.flat().forEach((spec) => {
+                if (spec && inCartSkuIds.has(Number(spec.skuId))) map[Number(spec.skuId)] = spec;
+            });
+            upstreamSpecMapRef.current = map;
+            Object.values(map).forEach((spec) => {
+                const schema = spec.fulfillmentType === "buff" ? parseFormSchema(spec.formSchema) : null;
+                if (schema && upstreamFormValuesRef.current[Number(spec.skuId)] === undefined) {
+                    upstreamFormValuesRef.current[Number(spec.skuId)] = emptyFormValues(schema);
+                }
+            });
+            rerender();
+        } catch {
+            /* 无上游规格不影响正常结算 */
+        }
+    };
+
+    /** 组装 upstreamForms：immediate 必填已校验；link 已填才带、留空不带（稍后凭链接填） */
+    const buildUpstreamForms = (): Array<{ skuId: number; values: UpstreamFormValues }> => {
+        const entries: Array<{ skuId: number; values: UpstreamFormValues }> = [];
+        upstreamCartRows().forEach(({ spec }) => {
+            if (spec.fulfillmentType !== "buff") return;
+            const schema = parseFormSchema(spec.formSchema);
+            if (!schema) return;
+            const values = upstreamFormValuesRef.current[Number(spec.skuId)];
+            if (spec.fulfillmentMode === "link" && isFormBlank(values, schema)) return;
+            if (values) entries.push({ skuId: Number(spec.skuId), values: normalizeFormValues(values, schema) });
+        });
+        return entries;
+    };
     const cartReservationFlowType = () => getCartReservationFlowType(cartListDataRef.current);
     const reserveFlowType = () => {
         if (flowTypeRef.current === 9 || flowTypeRef.current === 10) return flowTypeRef.current;
@@ -661,6 +742,8 @@ export default function Check() {
             }
             isOrderInfoLoadedRef.current = true;
             cartListDataRef.current = cartList;
+            // 上游货源规格（我方新增）：异步拉取本单命中的上游规格，不阻断结算主流程
+            void loadUpstreamSpecs(cartList);
             // 次卡下单阶段不强制要求联系人，联系人为空也不跳转联系人列表。
             if (reserveFlowType() === 9 && isUserPickupListEmptyRef.current && !isSubCardRef.current) {
                 return redirect({
@@ -1268,6 +1351,30 @@ export default function Check() {
             });
         }
 
+        // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 留空合法、填了须合法）
+        for (const { spec } of upstreamCartRows()) {
+            if (spec.fulfillmentType !== "buff") continue;
+            const schema = parseFormSchema(spec.formSchema);
+            if (!schema) continue;
+            const error = validateUpstreamForm(upstreamFormValuesRef.current[Number(spec.skuId)], schema, {
+                allowBlank: spec.fulfillmentMode === "link"
+            });
+            if (error) {
+                return Taro.showToast({ title: `「${spec.displayName}」${error}`, icon: "none" });
+            }
+        }
+        // 上游规格下单前实时查库存，无货拦截
+        if (upstreamCartRows().length) {
+            try {
+                const soldOut = await findSoldOutSpecs(upstreamCartRows().map((row) => row.spec));
+                if (soldOut.length) {
+                    return Taro.showToast({ title: t("以下规格已无货，无法下单：{0}", { 0: soldOut.join("、") }), icon: "none" });
+                }
+            } catch {
+                /* 查库存失败不阻断下单，后端提交时仍会校验 */
+            }
+        }
+
         formatFormState();
 
         setSubmitLoading(true);
@@ -1294,8 +1401,11 @@ export default function Check() {
      */
     const submitOrder = async () => {
         try {
+            const upstreamForms = buildUpstreamForms();
             const result = await orderSubmit({
                 ...(formState as any),
+                // 上游 buff 表单（我方新增）：按 skuId 塞入 OrderCreateDTO.upstreamForms
+                ...(upstreamForms.length ? { upstreamForms } : {}),
                 idempotencyKey: idempotencyKeyRef.current
             });
             if (result.returnType === 2) {
@@ -1739,6 +1849,42 @@ export default function Check() {
                     rerender();
                 }}
             />
+
+            {/* 上游 buff 规格表单（我方新增）：immediate 必填；link 可留空稍后凭履约链接填。
+                stock 型无表单，不渲染本区。 */}
+            {upstreamCartRows()
+                .filter(({ spec }) => spec.fulfillmentType === "buff" && parseFormSchema(spec.formSchema))
+                .map(({ spec, productName }) => {
+                    const schema = parseFormSchema(spec.formSchema)!;
+                    const skuId = Number(spec.skuId);
+                    const isLink = spec.fulfillmentMode === "link";
+                    return (
+                        <View
+                            key={skuId}
+                            style={{ background: "#fff", borderRadius: "12rpx", padding: "24rpx", margin: "16rpx 24rpx 0" }}
+                        >
+                            <Text style={{ display: "block", fontSize: "28rpx", fontWeight: 600, color: "#333", marginBottom: "12rpx" }}>
+                                {t("履约信息")}：{spec.displayName}
+                                {productName ? (
+                                    <Text style={{ fontSize: "22rpx", color: "#999", fontWeight: 400 }}> {productName}</Text>
+                                ) : null}
+                            </Text>
+                            {isLink ? (
+                                <Text style={{ display: "block", fontSize: "22rpx", color: "#999", marginBottom: "12rpx" }}>
+                                    {t("可现在填写预置进履约链接页，也可留空，付款后凭订单详情的履约链接稍后再填。")}
+                                </Text>
+                            ) : null}
+                            <UpstreamForm
+                                schema={schema}
+                                values={upstreamFormValuesRef.current[skuId] || emptyFormValues(schema)}
+                                onChange={(next) => {
+                                    upstreamFormValuesRef.current[skuId] = next;
+                                    rerender();
+                                }}
+                            />
+                        </View>
+                    );
+                })}
 
             {/* 送礼物模式（我方新增）：次卡兑换流不展示；开启后不填收货地址，
                 付款成功后在订单详情把领取链接分享给好友，好友填自己的地址领取 */}

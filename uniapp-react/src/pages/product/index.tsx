@@ -35,6 +35,8 @@ import TigBackTop from "@/components/tig/tig-back-top";
 import TigLoadingPage from "@/components/tig/tig-loadingpage";
 import type { SkuPromotion } from "@/types/product/product";
 import { asyncGetCartCount } from "@/api/cart/cart";
+import { getUpstreamSpecs, type UpstreamSpec } from "@/api/upstream";
+import UpstreamSpecSelector from "@/components/upstream/UpstreamSpecSelector";
 import { getH5ProductDetailDecorate } from "@/api/home/home";
 import { resolveMiniScene } from "@/api/common";
 import { redirect, staticResource, isB2B, parseQueryString, isMerchant, isO2o, isOverseas, rpx2px } from "@/utils";
@@ -313,6 +315,31 @@ export default function ProductIndex() {
     const [detailGate, setDetailGate] = useState<{ visible: boolean; gate?: string }>({ visible: true });
     /** 当前所选 SKU 行（skuId 由规格组件/默认 SKU 维护） */
     const selectedSkuRow = (detail.skuList || []).find((s: any) => Number(s.skuId) === Number(skuId));
+
+    // ===== 上游货源规格（我方新增）：非空时在规格区下方渲染上游规格选择 =====
+    const [upstreamSpecs, setUpstreamSpecs] = useState<UpstreamSpec[]>([]);
+    useEffect(() => {
+        const pid = Number(productId || 0);
+        if (!pid) return;
+        let alive = true;
+        getUpstreamSpecs(pid)
+            .then((rows) => {
+                if (alive && Array.isArray(rows)) setUpstreamSpecs(rows);
+            })
+            .catch(() => {
+                /* 无上游规格时保持现有规格渲染 */
+            });
+        return () => {
+            alive = false;
+        };
+    }, [productId]);
+
+    /** 选中上游规格：联动现有 skuId / 价格 / 库存状态（与现有 SKU 逻辑同口径） */
+    const selectUpstreamSpec = (spec: UpstreamSpec) => {
+        setSkuId(Number(spec.skuId));
+        setProductPrice(String(spec.salePrice));
+        setProductStock(Number(spec.stock || 0));
+    };
     const productIsInquiry = Number((product as any).isInquiry) === 1;
     /** 有效询价态：所选 SKU 询价，或未选规格且整品全询价（与 PC 同口径） */
     const inquiryActive =
@@ -1319,6 +1346,11 @@ export default function ProductIndex() {
                             )}
 
                             {(isVortmallStyle || isOverseasStyle) ? pdSlot("spec") : null}
+
+                            {/* 上游货源规格（我方新增）：有上游规格时渲染，选中联动价格/库存 */}
+                            {upstreamSpecs.length > 0 && (
+                                <UpstreamSpecSelector specs={upstreamSpecs} selectedSkuId={skuId} onSelect={selectUpstreamSpec} />
+                            )}
 
                             {pdSlot("review")}
 

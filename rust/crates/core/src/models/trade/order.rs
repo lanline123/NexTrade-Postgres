@@ -86,6 +86,10 @@ pub struct OrderCreateDTO {
     /// 为最终计价单价、不叠加活动/满减。None/空 = 现行口径逐字不变。
     #[serde(skip)]
     pub line_price_overrides: Option<std::collections::HashMap<i32, Decimal>>,
+    /// 上游货源填单服务型规格的买家表单（我方新增，Shop Bot 货源对接）：
+    /// 按 skuId 携带结算填写值；link 模式可缺省（事后经履约链接补填）。
+    #[serde(default, alias = "upstreamForms")]
+    pub upstream_forms: Vec<crate::models::catalog::upstream_source::UpstreamFormInput>,
     /// 送礼物模式（我方新增，论坛帖 197742）：true 时不填收货地址、
     /// 付款后订单进入待领取，好友领取时再落地址。缺省 = 普通订单。
     #[serde(default)]
@@ -182,6 +186,7 @@ impl Default for OrderCreateDTO {
             order_source: None,
             pos_user_id: None,
             line_price_overrides: None,
+            upstream_forms: Vec::new(),
             is_gift_order: None,
             gift_message: None,
             delivery_time_slot: None,

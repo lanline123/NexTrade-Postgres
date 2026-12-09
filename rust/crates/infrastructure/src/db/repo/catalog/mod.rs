@@ -14,6 +14,7 @@ pub mod product;
 pub mod product_delivery;
 pub mod product_batch;
 pub mod product_feed;
+pub mod upstream_source;
 pub mod product_group;
 pub mod product_inventory_log;
 pub mod product_manage;
@@ -43,6 +44,7 @@ pub struct Repositories {
     pub product: product::ProductRepository,
     pub product_batch: product_batch::ProductBatchRepository,
     pub product_feed: product_feed::ProductFeedRepository,
+    pub upstream_source: upstream_source::UpstreamSourceRepository,
     pub product_group: product_group::ProductGroupRepository,
     pub product_inventory_log: product_inventory_log::ProductInventoryLogRepository,
     pub product_manage: product_manage::ProductManageRepository,
@@ -74,6 +76,7 @@ impl Repositories {
             product: product::ProductRepository::new(pool.clone()),
             product_batch: product_batch::ProductBatchRepository::new(pool.clone()),
             product_feed: product_feed::ProductFeedRepository::new(pool.clone()),
+            upstream_source: upstream_source::UpstreamSourceRepository::new(pool.clone()),
             product_group: product_group::ProductGroupRepository::new(pool.clone()),
             product_inventory_log: product_inventory_log::ProductInventoryLogRepository::new(pool.clone()),
             product_manage: product_manage::ProductManageRepository::new(pool.clone()),

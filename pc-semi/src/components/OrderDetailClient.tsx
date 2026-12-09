@@ -20,6 +20,7 @@ import { cancelGiftOrder, regenerateGiftShareToken } from '@/lib/gift-api';
 import MemberCancelOrderDialog from '@/components/MemberCancelOrderDialog';
 import MemberPaidCancelRefundDialog from '@/components/MemberPaidCancelRefundDialog';
 import DeliveryLinkRows from '@/components/DeliveryLinkRows';
+import UpstreamDeliverySection from '@/components/UpstreamDeliverySection';
 import DeliveryFileRows, { type DeliveryFileItem } from '@/components/DeliveryFileRows';
 import MemberLogisticsDialog from '@/components/MemberLogisticsDialog';
 import PresaleSteps from '@/components/PresaleSteps';
@@ -578,6 +579,9 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
             ))}
           </ul>
         </div>
+
+        {/* 上游货源交付（我方新增）：含上游行时展示处理状态/交付内容/履约链接，无则不渲染 */}
+        <UpstreamDeliverySection orderId={Number(detail.orderId || orderId)} />
 
         {/* 商品明细（OrderProductTable.vue）：table.order-table-info */}
         <div className="page-info-body">

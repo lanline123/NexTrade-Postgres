@@ -1019,6 +1019,17 @@ impl OrderService {
             ..Default::default()
         };
 
+        // 上游货源规格校验（Shop Bot 货源对接，我方新增）：绑定 SKU 的
+        // 填单表单合法性 + stock 型实时库存（付款前实时查的上游口径在
+        // 结算提交时执行）；无绑定 SKU 时逐行跳过、行为不变。
+        {
+            let upstream_svc =
+                crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
+            let pairs: Vec<(i32, i32)> =
+                items.iter().map(|i| (i.sku_id, i.quantity)).collect();
+            upstream_svc.validate_order_items(&pairs, &dto.upstream_forms).await?;
+        }
+
         // 「扣库存 + 写订单」同一事务：任一行库存不足或订单写入失败，
         // 事务整体回滚，不残留已扣库存（原 Java 由 @Transactional 保证）。
         let mut groupon_record_id: Option<i64> = None;
@@ -1174,6 +1185,40 @@ impl OrderService {
                     .await
                     {
                         result = Err(e);
+                    }
+                }
+            }
+
+            // 上游货源采购预登记（Shop Bot 货源对接，我方新增）：绑定 SKU
+            // 的订单行同事务写 upstream_order_log(awaiting_payment)，支付
+            // 成功后由钩子触发采购；无绑定行时不写任何记录。
+            if result.is_ok() {
+                if let Some(order_id) = result.as_ref().ok().copied() {
+                    let rows: Vec<(i32, i32, i32)> = sqlx::query_as(
+                        "SELECT item_id, sku_id, quantity FROM order_item WHERE order_id = $1",
+                    )
+                    .bind(order_id)
+                    .fetch_all(&mut *tx)
+                    .await
+                    .unwrap_or_default();
+                    if !rows.is_empty() {
+                        let upstream_svc =
+                            crate::catalog::upstream_source::UpstreamSourceService::new(
+                                self.repos.clone(),
+                            );
+                        if let Err(e) = upstream_svc
+                            .prepare_logs_in_tx(
+                                &mut tx,
+                                order_id,
+                                &order_sn,
+                                user_id,
+                                &rows,
+                                &dto.upstream_forms,
+                            )
+                            .await
+                        {
+                            result = Err(e);
+                        }
                     }
                 }
             }
@@ -2654,6 +2699,16 @@ impl OrderService {
             {
                 tracing::warn!("订单 {order_id} 店铺会员记账失败: {e}");
             }
+        }
+
+        // 9. 上游货源采购（Shop Bot 货源对接，我方新增，best-effort）：
+        // 建单时预登记的 upstream_order_log(awaiting_payment) 在此触发
+        // 采购/组单提交/履约链接生成；无预登记行时为空操作。必须排在
+        // 拆单（钩子 7）之后：采购按拆单落定的子单逐单执行。
+        {
+            let upstream =
+                crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
+            upstream.on_order_paid(order_id).await;
         }
 
     }

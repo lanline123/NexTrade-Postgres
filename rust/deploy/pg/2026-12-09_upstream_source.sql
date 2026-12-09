@@ -1,0 +1,154 @@
+-- 2026-12-09: Shop Bot 上游货源对接（我方新增）。
+-- 方案：~/workspace/goals/downstream-product-sharing-api/files/shop-bot货源对接方案.md
+-- 时间列统一 integer Unix 秒；金额 numeric；API Key 与交付内容 AES-256-GCM
+-- 密文存（services::ai::vault，主密钥走服务器环境变量），库里不落明文。
+BEGIN;
+
+-- 货源配置（多上游）：一个 Shop Bot 账号 = 一行
+CREATE TABLE IF NOT EXISTS upstream_source (
+    id                      serial PRIMARY KEY,
+    name                    varchar(100)  NOT NULL DEFAULT '',
+    source_type             varchar(32)   NOT NULL DEFAULT 'shop_bot',
+    base_url                varchar(255)  NOT NULL DEFAULT '',
+    api_key_enc             text          NOT NULL DEFAULT '',
+    api_key_nonce           varchar(64)   NOT NULL DEFAULT '',
+    enabled                 smallint      NOT NULL DEFAULT 1,
+    sync_interval_mins      integer       NOT NULL DEFAULT 30,
+    balance_alert_threshold numeric(18,4) NOT NULL DEFAULT 0,
+    balance_vnd             numeric(18,4) NOT NULL DEFAULT 0,
+    balance_usdt            numeric(18,4) NOT NULL DEFAULT 0,
+    rate_vnd                numeric(18,4) NOT NULL DEFAULT 0,
+    last_sync_time          integer       NOT NULL DEFAULT 0,
+    add_time                integer       NOT NULL DEFAULT 0,
+    update_time             integer       NOT NULL DEFAULT 0
+);
+
+-- 货源表：上游产品全量镜像（含 stock=0 无货产品，不做过滤）
+-- status：1 有货 / 2 无货 / 3 失效（上游列表消失）
+CREATE TABLE IF NOT EXISTS upstream_product (
+    id                  serial PRIMARY KEY,
+    source_id           integer       NOT NULL,
+    upstream_product_id varchar(64)   NOT NULL,
+    name                varchar(255)  NOT NULL DEFAULT '',
+    name_zh             varchar(255)  NOT NULL DEFAULT '',
+    name_zh_source      smallint      NOT NULL DEFAULT 0,
+    description         text          NOT NULL DEFAULT '',
+    description_zh      text          NOT NULL DEFAULT '',
+    desc_zh_source      smallint      NOT NULL DEFAULT 0,
+    price_vnd           numeric(18,4) NOT NULL DEFAULT 0,
+    price_usdt          numeric(18,4) NOT NULL DEFAULT 0,
+    stock               integer       NOT NULL DEFAULT 0,
+    status              smallint      NOT NULL DEFAULT 2,
+    enabled             smallint      NOT NULL DEFAULT 1,
+    last_synced_at      integer       NOT NULL DEFAULT 0,
+    add_time            integer       NOT NULL DEFAULT 0,
+    update_time         integer       NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upstream_product ON upstream_product (source_id, upstream_product_id);
+CREATE INDEX IF NOT EXISTS idx_upstream_product_source ON upstream_product (source_id, status);
+
+-- 规格绑定：一个绑定 = 一个规格选项 = 一个 product_sku（source_binding_id 即本表 id）
+-- fulfillment_type：stock 即时库存型 / buff 填单服务型
+-- fulfillment_mode：immediate 付款后立即提交 / link 履约链接模式（仅 buff）
+CREATE TABLE IF NOT EXISTS product_source_binding (
+    id               serial PRIMARY KEY,
+    product_id       integer       NOT NULL,
+    sku_id           integer       NOT NULL DEFAULT 0,
+    upstream_product_id integer    NOT NULL,
+    display_name     varchar(255)  NOT NULL DEFAULT '',
+    sale_price       numeric(12,2) NOT NULL DEFAULT 0,
+    sort             integer       NOT NULL DEFAULT 0,
+    enabled          smallint      NOT NULL DEFAULT 1,
+    fulfillment_type varchar(16)   NOT NULL DEFAULT 'stock',
+    fulfillment_mode varchar(16)   NOT NULL DEFAULT 'immediate',
+    quota_field      varchar(64)   NOT NULL DEFAULT 'quantity',
+    quota_per_unit   numeric(18,4) NOT NULL DEFAULT 0,
+    link_valid_days  integer       NOT NULL DEFAULT 0,
+    form_schema      jsonb         NOT NULL DEFAULT '{}'::jsonb,
+    submit_template  jsonb         NOT NULL DEFAULT '{}'::jsonb,
+    result_mapping   jsonb         NOT NULL DEFAULT '{}'::jsonb,
+    add_time         integer       NOT NULL DEFAULT 0,
+    update_time      integer       NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_binding_product ON product_source_binding (product_id, sort);
+CREATE INDEX IF NOT EXISTS idx_binding_sku ON product_source_binding (sku_id);
+CREATE INDEX IF NOT EXISTS idx_binding_upstream ON product_source_binding (upstream_product_id);
+
+-- 采购/履约日志：一行 = 一个订单行的一次上游履约
+-- status：awaiting_payment / pending_purchase / purchasing / processing /
+--         completed / failed / manual
+-- quota_total 仅 link 模式用（总额度 = 购买件数 × quota_per_unit）
+CREATE TABLE IF NOT EXISTS upstream_order_log (
+    id                 serial PRIMARY KEY,
+    local_order_id     integer       NOT NULL,
+    local_order_sn     varchar(64)   NOT NULL DEFAULT '',
+    order_item_id      integer       NOT NULL DEFAULT 0,
+    user_id            integer       NOT NULL DEFAULT 0,
+    binding_id         integer       NOT NULL DEFAULT 0,
+    source_id          integer       NOT NULL DEFAULT 0,
+    upstream_product_id varchar(64)  NOT NULL DEFAULT '',
+    fulfillment_type   varchar(16)   NOT NULL DEFAULT 'stock',
+    fulfillment_mode   varchar(16)   NOT NULL DEFAULT 'immediate',
+    quantity           integer       NOT NULL DEFAULT 1,
+    currency           varchar(8)    NOT NULL DEFAULT 'usdt',
+    cost_amount        numeric(18,4) NOT NULL DEFAULT 0,
+    status             varchar(24)   NOT NULL DEFAULT 'awaiting_payment',
+    form_values        jsonb         NOT NULL DEFAULT '{}'::jsonb,
+    orders_text        text          NOT NULL DEFAULT '',
+    batch_id           varchar(128)  NOT NULL DEFAULT '',
+    upstream_order_group varchar(128) NOT NULL DEFAULT '',
+    items_enc          text          NOT NULL DEFAULT '',
+    items_nonce        varchar(64)   NOT NULL DEFAULT '',
+    result_text        text          NOT NULL DEFAULT '',
+    error_en           text          NOT NULL DEFAULT '',
+    error_zh           text          NOT NULL DEFAULT '',
+    quota_total        numeric(18,4) NOT NULL DEFAULT 0,
+    retry_count        integer       NOT NULL DEFAULT 0,
+    add_time           integer       NOT NULL DEFAULT 0,
+    update_time        integer       NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upstream_log_item ON upstream_order_log (local_order_id, order_item_id);
+CREATE INDEX IF NOT EXISTS idx_upstream_log_status ON upstream_order_log (status, id);
+CREATE INDEX IF NOT EXISTS idx_upstream_log_order ON upstream_order_log (local_order_id);
+
+-- 履约链接（link 模式）：token 只存 SHA-256 摘要 + AES 密文（供订单详情向买家回显）
+CREATE TABLE IF NOT EXISTS upstream_fulfillment_link (
+    id           serial PRIMARY KEY,
+    order_log_id integer      NOT NULL,
+    order_id     integer      NOT NULL DEFAULT 0,
+    user_id      integer      NOT NULL DEFAULT 0,
+    token_hash   varchar(64)  NOT NULL DEFAULT '',
+    token_enc    text         NOT NULL DEFAULT '',
+    token_nonce  varchar(64)  NOT NULL DEFAULT '',
+    status       smallint     NOT NULL DEFAULT 1,
+    expires_at   integer      NOT NULL DEFAULT 0,
+    add_time     integer      NOT NULL DEFAULT 0,
+    update_time  integer      NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_fulfill_link_log ON upstream_fulfillment_link (order_log_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_fulfill_link_token ON upstream_fulfillment_link (token_hash);
+
+-- 履约链接内的每笔提交（一笔提交可多行、共用一个 batch_id；逐行回写状态）
+-- status：processing / completed / failed / manual
+CREATE TABLE IF NOT EXISTS upstream_fulfillment_submission (
+    id           serial PRIMARY KEY,
+    link_id      integer       NOT NULL,
+    order_log_id integer       NOT NULL DEFAULT 0,
+    line_no      integer       NOT NULL DEFAULT 0,
+    form_values  jsonb         NOT NULL DEFAULT '{}'::jsonb,
+    orders_text  text          NOT NULL DEFAULT '',
+    quota_used   numeric(18,4) NOT NULL DEFAULT 0,
+    batch_id     varchar(128)  NOT NULL DEFAULT '',
+    status       varchar(24)   NOT NULL DEFAULT 'processing',
+    result_text  text          NOT NULL DEFAULT '',
+    error_en     text          NOT NULL DEFAULT '',
+    error_zh     text          NOT NULL DEFAULT '',
+    submitted_at integer       NOT NULL DEFAULT 0,
+    started_at   integer       NOT NULL DEFAULT 0,
+    finished_at  integer       NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_fulfill_sub_link ON upstream_fulfillment_submission (link_id, id);
+CREATE INDEX IF NOT EXISTS idx_fulfill_sub_status ON upstream_fulfillment_submission (status, id);
+CREATE INDEX IF NOT EXISTS idx_fulfill_sub_batch ON upstream_fulfillment_submission (batch_id);
+
+COMMIT;

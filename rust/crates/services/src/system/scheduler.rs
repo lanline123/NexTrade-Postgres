@@ -86,7 +86,9 @@ pub fn spawn_all(repos: Arc<Repositories>, order: OrderService) -> Vec<JoinHandl
         tokio::spawn(proxy_hall_timeout_loop(repos.clone())),
         tokio::spawn(shop_label_auto_award_loop(repos.clone())),
         tokio::spawn(license_checkin_loop(repos.clone())),
-        tokio::spawn(exchange_rate_sync_loop(repos)),
+        tokio::spawn(exchange_rate_sync_loop(repos.clone())),
+        tokio::spawn(upstream_sync_loop(repos.clone())),
+        tokio::spawn(upstream_poll_loop(repos)),
     ]
 }
 
@@ -303,6 +305,34 @@ async fn auction_loop(repos: Arc<Repositories>) {
 /// `sync(false)` 内部校验 `autoSync=1` 且距上次同步达 `syncIntervalHours`；
 /// 未配置 AppID / 未开启自动更新时静默跳过（debug 日志），对齐 Java 语义。
 /// `NEXTTRADE_SCHEDULER__RATE_SECS` 可调节奏（默认 3600s）。
+/// 上游货源定时同步（Shop Bot 货源对接，我方新增）：按各货源 sync_interval_mins 到期同步。
+async fn upstream_sync_loop(repos: Arc<Repositories>) {
+    tokio::time::sleep(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__DELAY_SECS", 30) + 90,
+    ))
+    .await;
+    let mut ticker = tokio::time::interval(Duration::from_secs(60));
+    loop {
+        ticker.tick().await;
+        let service = crate::catalog::upstream_source::UpstreamSourceService::new(repos.clone());
+        service.sync_due_sources().await;
+    }
+}
+
+/// 上游履约轮询（Shop Bot 货源对接，我方新增）：buff 状态回写 + 履约链接提交回写。
+async fn upstream_poll_loop(repos: Arc<Repositories>) {
+    tokio::time::sleep(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__DELAY_SECS", 30) + 100,
+    ))
+    .await;
+    let mut ticker = tokio::time::interval(Duration::from_secs(15));
+    loop {
+        ticker.tick().await;
+        let service = crate::catalog::upstream_source::UpstreamSourceService::new(repos.clone());
+        service.poll_pending().await;
+    }
+}
+
 async fn exchange_rate_sync_loop(repos: Arc<Repositories>) {
     tokio::time::sleep(Duration::from_secs(
         env_secs("NEXTTRADE_SCHEDULER__DELAY_SECS", 30) + 45,

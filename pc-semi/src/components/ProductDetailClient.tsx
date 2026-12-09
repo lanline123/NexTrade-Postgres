@@ -7,6 +7,7 @@ import { IconCart, IconCreditCard } from '@douyinfe/semi-icons';
 import type { ProductDetailResponse } from '@/lib/api';
 import { addToCart } from '@/lib/api';
 import { apiGet, apiPost } from '@/lib/client-api';
+import { fetchUpstreamSpecs, type UpstreamSpec } from '@/lib/upstream';
 import { formatDisplayPrice, formatPrice, splitDisplayPrice } from '@/lib/currency';
 import { resolveInquiryState, skuIsInquiry } from '@/lib/inquiry';
 import { defaultGrouponTier, grouponTierByNum, matchGrouponDetailRow, resolveGrouponTiers } from '@/lib/groupon-tiers';
@@ -240,6 +241,8 @@ export default function ProductDetailClient({
   const [quantity, setQuantity] = useState(1);
   const [skuId, setSkuId] = useState<number | undefined>(undefined);
   const [adding, setAdding] = useState(false);
+  /** 上游货源规格（我方新增）：非空时规格区改用上游规格渲染，价格/库存以绑定为准 */
+  const [upstreamSpecs, setUpstreamSpecs] = useState<UpstreamSpec[]>([]);
 
   /**
    * SKU 实时可用性（价格 / 库存 / 划线价）。
@@ -362,21 +365,34 @@ export default function ProductDetailClient({
     return undefined;
   }, [skuGroups, selected, skuList, skuId]);
 
+  /** 当前所选的上游规格（所选 SKU 命中绑定时，价格/库存以绑定为准，不走商品可用性口径） */
+  const selectedUpstreamSpec = useMemo(
+    () =>
+      upstreamSpecs.find(
+        (spec) => Number(spec.skuId) === Number(selectedSku?.skuId ?? skuId ?? 0),
+      ),
+    [upstreamSpecs, selectedSku?.skuId, skuId],
+  );
+
   /**
    * 实时可用性优先：切规格后 price/stock 由 getProductAvailability 重拉，
    * 静态 skuList 只作为兜底（接口失败时用）。
    */
   const livePrice = availability?.price;
   const liveStock = availability?.stock;
-  const stock = Number(liveStock ?? selectedSku?.skuStock ?? item.productStock ?? 0);
+  const stock = selectedUpstreamSpec
+    ? Number(selectedUpstreamSpec.stock ?? 0)
+    : Number(liveStock ?? selectedSku?.skuStock ?? item.productStock ?? 0);
   const limit = Number(selectedSku?.limitNumber ?? item.limitNumber ?? 0);
   const minBuy = Number(item.minBuyCount ?? 0);
   const minQuantity = minBuy >= 2 ? minBuy : 1;
   // 上限取限购与库存的较小者：此前限购 > 库存时按限购放行、可超库存下单（2026-11-22 体检修复）
   const maxQuantity = limit > 0 ? (stock > 0 ? Math.min(limit, stock) : limit) : stock > 0 ? stock : 1;
   const outOfStock = stock <= 0;
-  const skuDisabled = selectedSku?.isEnabled === 0;
-  const price = livePrice ?? selectedSku?.skuPrice ?? selectedSku?.price ?? item.productPrice;
+  const skuDisabled = selectedSku?.isEnabled === 0 || selectedUpstreamSpec?.status === 3;
+  const price = selectedUpstreamSpec
+    ? selectedUpstreamSpec.salePrice
+    : livePrice ?? selectedSku?.skuPrice ?? selectedSku?.price ?? item.productPrice;
   const requireSku = skuGroups.length > 0 && !selectedSku;
 
   /**
@@ -481,6 +497,50 @@ export default function ProductDetailClient({
       alive = false;
     };
   }, [productId, selectedSku?.skuId, skuId]);
+
+  /** 上游货源规格拉取（我方新增）：非空时规格选择区改用上游规格渲染 */
+  useEffect(() => {
+    if (!productId) return undefined;
+    let alive = true;
+    fetchUpstreamSpecs(productId)
+      .then((rows) => {
+        if (alive) setUpstreamSpecs(rows);
+      })
+      .catch(() => {
+        /* 无上游规格时保持现有 SKU 渲染 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [productId]);
+
+  /** 选中上游规格：同步规格组选中态（skuData 匹配）+ skuId，与现有 SKU 逻辑共存 */
+  const selectUpstreamSpec = (spec: UpstreamSpec) => {
+    const row = skuList.find((sku) => Number(sku.skuId) === Number(spec.skuId));
+    if (row?.skuData?.length) {
+      const next: Record<string, string> = {};
+      row.skuData.forEach((entry) => {
+        if (entry.name && entry.value) next[String(entry.name)] = String(entry.value);
+      });
+      setSelected(next);
+    }
+    setSkuId(Number(spec.skuId));
+    setQuantity(1);
+    if (row) setSkuPic(row.picUrl || row.picThumb || '');
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('skuId', String(spec.skuId));
+      window.history.replaceState({ ...window.history.state }, '', url.href);
+    }
+  };
+
+  /** 上游规格到达且尚无选择时，默认选中第一个有货规格 */
+  useEffect(() => {
+    if (!upstreamSpecs.length || skuId || selectedSku) return;
+    const first = upstreamSpecs.find((spec) => spec.status === 1 && Number(spec.stock) > 0) || upstreamSpecs[0];
+    if (first && Number(first.stock) > 0 && first.status !== 3) selectUpstreamSpec(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upstreamSpecs]);
 
   /**
    * B2B 批量采购模式：拉取每个 SKU 的实时 price / stock。
@@ -1685,6 +1745,54 @@ export default function ProductDetailClient({
   ) : null;
 
   /**
+   * 上游货源规格选择区（我方新增）：该商品有上游规格时替代现有 SKU 选择区。
+   * 库存显示精确数字（上游实时 stock）；0 或状态无货/失效时置灰标售罄不可选。
+   */
+  const upstreamSkuBlock = upstreamSpecs.length ? (
+    <div className="mp-product-sku">
+      <div className="product-sku-info product-sku-info-overseas">
+        <div className="sku-item flex align-start">
+          <div className="tit">{t('规格')}：</div>
+          <div className="sku-tag flex-wrap">
+            {upstreamSpecs.map((spec) => {
+              const active = Number(spec.skuId) === Number(selectedSku?.skuId ?? skuId ?? 0);
+              const soldOut = Number(spec.stock) <= 0 || spec.status !== 1;
+              return (
+                <div
+                  key={spec.bindingId}
+                  className={`tag${active ? ' checked' : ''}${soldOut ? ' disabled outstock' : ''}`}
+                  onClick={() => {
+                    if (!soldOut) selectUpstreamSpec(spec);
+                  }}
+                >
+                  <div>
+                    <p>{spec.displayName}</p>
+                    <p style={{ fontSize: 12, color: '#999' }}>
+                      {formatPrice(spec.salePrice)} · {t('库存')} {Number(spec.stock)}
+                    </p>
+                  </div>
+                  {active ? <i className="iconfont-pc icon-gou" /> : null}
+                  {soldOut ? <span className="outstock">{spec.status === 3 ? t('已失效') : t('售罄')}</span> : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {selectedUpstreamSpec ? (
+          <div style={{ fontSize: 13, color: '#666', marginTop: 6 }}>
+            {t('库存')} {Number(selectedUpstreamSpec.stock)} {t('件')}
+            {selectedUpstreamSpec.fulfillmentType === 'buff'
+              ? selectedUpstreamSpec.fulfillmentMode === 'link'
+                ? ` · ${t('下单后凭履约链接填单')}`
+                : ` · ${t('下单时需填写履约表单')}`
+              : ` · ${t('付款后自动交付')}`}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  ) : null;
+
+  /**
    * 源码 components/product/B2bSku.vue（第 2–23 行，老 UI 分支）：
    * `.b2b-sku > .b2b-sku-content > .sku-item(.title + .price-box(.stock) + .num)`。
    * 逐档价格用旧版 FormatPrice 的产物结构。
@@ -2259,7 +2367,7 @@ export default function ProductDetailClient({
     attrs,
     b2bTab,
     extraAttrBlock,
-    sku,
+    sku: upstreamSpecs.length ? upstreamSkuBlock : sku,
     wholesale,
     qty: qtyBlock,
     actions,

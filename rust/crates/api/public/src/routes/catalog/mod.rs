@@ -7,6 +7,7 @@ pub mod exchange;
 pub mod image_search;
 pub mod product_delivery;
 pub mod product_feed;
+pub mod upstream_source;
 pub mod product_manage;
 pub mod product_manage_client;
 pub mod product_raw_image;
@@ -28,6 +29,7 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .merge(product_delivery::routes(state))
         .merge(product_manage::routes(state))
         .merge(product_manage_client::routes(state))
+        .merge(upstream_source::routes(state))
         .merge(product_search::routes(state))
         .merge(search_admin::routes(state))
 }
@@ -63,6 +65,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(image_search::implemented_routes());
     out.extend(product_delivery::implemented_routes());
     out.extend(product_feed::implemented_routes());
+    out.extend(upstream_source::implemented_routes());
     out.extend(product_manage::implemented_routes());
     out.extend(product_manage_client::implemented_routes());
     out.extend(product_search::implemented_routes());

@@ -6,6 +6,7 @@ import CancelOrderReasonPopup from "@/components/order/CancelOrderReasonPopup";
 import type { CancelOrderReasonPopupRef } from "@/components/order/CancelOrderReasonPopup";
 import DeliveryLinks from "@/components/deliveryLinks";
 import DeliveryFiles from "@/components/deliveryFiles";
+import UpstreamDelivery from "@/components/upstream/UpstreamDelivery";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import Service from "@/components/service";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
@@ -1069,6 +1070,9 @@ export default function OrderInfo() {
                                     </View>
                                 </View>
                             ))}
+
+                            {/* 上游货源交付（我方新增）：含上游行时展示处理状态/交付内容/履约链接，无则不渲染 */}
+                            <UpstreamDelivery orderId={Number(orderInfo.orderId || 0)} />
 
                             <View className="money-card card-space">
                                 <View className="money-title-box" onClick={() => setShowUp((prev) => !prev)}>

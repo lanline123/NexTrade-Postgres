@@ -4,6 +4,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Checkbox, InputNumber, Modal, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
+import UpstreamForm from '@/components/UpstreamForm';
+import {
+  emptyFormValues,
+  fetchUpstreamSpecs,
+  findSoldOutSpecs,
+  isFormBlank,
+  normalizeFormValues,
+  parseFormSchema,
+  validateUpstreamForm,
+  type UpstreamFormEntry,
+  type UpstreamFormValues,
+  type UpstreamSpec,
+} from '@/lib/upstream';
 import { formatDateTime } from '@/lib/datetime';
 import PresaleSteps from '@/components/PresaleSteps';
 
@@ -68,6 +81,7 @@ interface ActivityItem {
 interface CheckoutItem {
   cartId: number;
   productId?: number;
+  skuId?: number;
   productName?: string;
   picThumb?: string;
   price?: string | number;
@@ -270,6 +284,83 @@ export default function CheckoutClient({
   const [reloadTick, setReloadTick] = useState(0);
   /** 账户维度余额/积分（user/user/memberCenter），旧版取 userStore.userInfo.balance/points */
   const [memberCenter, setMemberCenter] = useState<{ balance?: number; points?: number }>({});
+  /** 上游货源规格（我方新增）：按 skuId 索引本单命中的上游规格 + buff 表单值 */
+  const [upstreamSpecMap, setUpstreamSpecMap] = useState<Record<number, UpstreamSpec>>({});
+  const [upstreamFormValues, setUpstreamFormValues] = useState<Record<number, UpstreamFormValues>>({});
+  const upstreamSpecKeyRef = useRef('');
+
+  /** 结算数据变化后，按商品拉上游规格，命中购物车行的 skuId 才纳入 */
+  useEffect(() => {
+    const groups = data?.cartList || [];
+    const productIds = Array.from(
+      new Set(groups.flatMap((group) => (group.carts || []).map((item) => Number(item.productId || 0)).filter(Boolean))),
+    );
+    if (!productIds.length) return undefined;
+    const key = productIds.join(',');
+    if (upstreamSpecKeyRef.current === key) return undefined;
+    upstreamSpecKeyRef.current = key;
+    let alive = true;
+    Promise.all(productIds.map((productId) => fetchUpstreamSpecs(productId).catch(() => [] as UpstreamSpec[])))
+      .then((lists) => {
+        if (!alive) return;
+        const inCartSkuIds = new Set(
+          groups.flatMap((group) => (group.carts || []).map((item) => Number((item as any).skuId || 0)).filter(Boolean)),
+        );
+        const map: Record<number, UpstreamSpec> = {};
+        lists.flat().forEach((spec) => {
+          if (inCartSkuIds.has(Number(spec.skuId))) map[Number(spec.skuId)] = spec;
+        });
+        setUpstreamSpecMap(map);
+        // buff 规格表单初值（已填的不覆盖）
+        setUpstreamFormValues((prev) => {
+          const next = { ...prev };
+          Object.values(map).forEach((spec) => {
+            const schema = spec.fulfillmentType === 'buff' ? parseFormSchema(spec.formSchema) : null;
+            if (schema && next[Number(spec.skuId)] === undefined) {
+              next[Number(spec.skuId)] = emptyFormValues(schema);
+            }
+          });
+          return next;
+        });
+      })
+      .catch(() => {
+        /* 无上游规格不影响正常结算 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [data]);
+
+  /** 本单的上游规格行（按购物车顺序，附商品名展示） */
+  const upstreamCartRows = useMemo(() => {
+    const rows: Array<{ spec: UpstreamSpec; productName?: string }> = [];
+    const seen = new Set<number>();
+    (data?.cartList || []).forEach((group) => {
+      (group.carts || []).forEach((item) => {
+        const skuId = Number((item as any).skuId || 0);
+        const spec = upstreamSpecMap[skuId];
+        if (spec && !seen.has(skuId)) {
+          seen.add(skuId);
+          rows.push({ spec, productName: item.productName });
+        }
+      });
+    });
+    return rows;
+  }, [data, upstreamSpecMap]);
+
+  /** 组装 upstreamForms：immediate 必填已校验；link 已填才带、留空不带（稍后凭链接填） */
+  const buildUpstreamForms = (): UpstreamFormEntry[] => {
+    const entries: UpstreamFormEntry[] = [];
+    upstreamCartRows.forEach(({ spec }) => {
+      if (spec.fulfillmentType !== 'buff') return;
+      const schema = parseFormSchema(spec.formSchema);
+      if (!schema) return;
+      const values = upstreamFormValues[Number(spec.skuId)];
+      if (spec.fulfillmentMode === 'link' && isFormBlank(values, schema)) return;
+      if (values) entries.push({ skuId: Number(spec.skuId), values: normalizeFormValues(values, schema) });
+    });
+    return entries;
+  };
 
   const loadAddresses = async (preferredId?: number) => {
     const result = await apiGet<{ records?: Address[] }>('user/address/list', { page: 1, size: 99 }).catch(() => ({ records: [] }));
@@ -596,7 +687,33 @@ export default function CheckoutClient({
       Toast.warning({ content: '请选择配送方式' });
       return;
     }
+    // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 留空合法、填了须合法）
+    for (const { spec } of upstreamCartRows) {
+      if (spec.fulfillmentType !== 'buff') continue;
+      const schema = parseFormSchema(spec.formSchema);
+      if (!schema) continue;
+      const error = validateUpstreamForm(upstreamFormValues[Number(spec.skuId)], schema, {
+        allowBlank: spec.fulfillmentMode === 'link',
+      });
+      if (error) {
+        Toast.warning({ content: `「${spec.displayName}」${error}` });
+        return;
+      }
+    }
     setSubmitting(true);
+    // 上游规格下单前实时查库存，无货拦截
+    if (upstreamCartRows.length) {
+      try {
+        const soldOut = await findSoldOutSpecs(upstreamCartRows.map((row) => row.spec));
+        if (soldOut.length) {
+          Toast.error({ content: `以下规格已无货，无法下单：${soldOut.join('、')}` });
+          setSubmitting(false);
+          return;
+        }
+      } catch {
+        /* 查库存失败不阻断下单，后端提交时仍会校验 */
+      }
+    }
     try {
       const result = await apiPost<{ orderId?: number; returnType?: number; grouponPromotionRecordId?: number; giftToken?: string }>(
         'order/check/submit',
@@ -614,6 +731,8 @@ export default function CheckoutClient({
           isGiftOrder: giftMode || undefined,
           giftMessage: giftMode ? giftMessage : undefined,
           idempotencyKey: idempotencyKeyRef.current,
+          // 上游 buff 表单（我方新增）：按 skuId 塞入 OrderCreateDTO.upstreamForms
+          upstreamForms: buildUpstreamForms().length ? buildUpstreamForms() : undefined,
           ...giftCardParams(),
         },
       );
@@ -994,6 +1113,40 @@ export default function CheckoutClient({
               </div>
             </div>
           </div>
+
+          {/* 上游 buff 规格表单（我方新增）：immediate 必填；link 可留空稍后凭履约链接填。
+              stock 型无表单，不渲染本区。 */}
+          {upstreamCartRows
+            .filter(({ spec }) => spec.fulfillmentType === 'buff' && parseFormSchema(spec.formSchema))
+            .map(({ spec, productName }) => {
+              const schema = parseFormSchema(spec.formSchema)!;
+              const skuId = Number(spec.skuId);
+              const isLink = spec.fulfillmentMode === 'link';
+              return (
+                <div className="orderConfirmConTop" key={skuId}>
+                  <div className="form_item">
+                    <div className="top_row">
+                      <div className="tit">
+                        {t('履约信息')}：{spec.displayName}
+                        {productName ? <span style={{ fontSize: 12, color: '#999', marginLeft: 8 }}>{productName}</span> : null}
+                      </div>
+                    </div>
+                    <div className="from" style={{ padding: '10px 0 4px' }}>
+                      {isLink ? (
+                        <p style={{ fontSize: 12, color: '#999', marginBottom: 8 }}>
+                          {t('可现在填写预置进履约链接页，也可留空，付款后凭订单详情的履约链接稍后再填。')}
+                        </p>
+                      ) : null}
+                      <UpstreamForm
+                        schema={schema}
+                        values={upstreamFormValues[skuId] || emptyFormValues(schema)}
+                        onChange={(next) => setUpstreamFormValues((prev) => ({ ...prev, [skuId]: next }))}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
 
           {/* 送礼物（我方新增）：礼品卡兑换流不展示；开启后无需收货地址，
               付款成功后在订单详情生成领取链接分享给好友，好友填自己的地址领取 */}

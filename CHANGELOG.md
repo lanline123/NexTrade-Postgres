@@ -1,3 +1,9 @@
+## 2026-12-09 批次 · Shop Bot 上游货源对接（一期，未部署）
+
+### 新增
+
+- **上游货源对接（我方新增，用户 2026-12-09 定案，方案 `~/workspace/goals/downstream-product-sharing-api/files/shop-bot货源对接方案.md`）**：三层模型——后台「商品 → 商品对接 → 上游货源」填 Base URL + API Key 拉上游（Shop Bot 协议）全部产品成货源表（无货照拉、三态 有货/无货/失效、不自动上架不自动定价，Key 经 AI vault AES-256-GCM 加密存、只回掩码）；自有商品（虚拟 type=2 / 卡密 type=3）编辑页新增「虚拟货源规格」区，一个商品绑 1..N 个货源、货源即规格选项落现有 SKU，每规格售价商家手动定、成本（USDT/VND 双列）仅参考。履约 A 即时库存型：支付成功统一钩子（run_post_payment_hooks 钩子 9）后触发 `POST /api/buy`（currency=usdt，幂等键=本地订单+条件抢占状态机），items 加密落订单交付、整单自动发货；结果未知先按 /api/orders 对账、找不到转人工，绝不盲目重买。履约 B 填单服务型：绑定存 form_schema/submit_template/result_mapping 三段可配置 JSON + Buff 预设，下单填表本地校验、付款后组单（模板拼行成 orders_text）→ buff/check 验单（fundable=false 挂起）→ buff/order 存 batch_id → 调度器轮询 buff/status 逐行回写（done 完成 / failed 失败 / needs_check 人工、绝不重复提交）。履约 B 链接模式（方案 3.4）：支付完成生成专属履约链接（token 只存 SHA-256 摘要+密文、可配有效期、后台可重置/作废），结算可留空稍后填，链接页=可配置表单+额度账（总额/已用/剩余/进度，提交扣额度、失败退回，剩余 0 关表单）+工作台时间线逐笔回写。库存三级同步：调度器按货源间隔定时全量同步 + 下单前实时查 /api/products + buy 409 兜底回写售罄。双语：名称/说明/结果/报错原文+机翻中文双列（走系统现有 `machine_translate`，无凭据降级原文），译文可人工修订且同步不覆盖人工版，数据串不译。数据表 6 张（upstream_source / upstream_product / product_source_binding / upstream_order_log / upstream_fulfillment_link / upstream_fulfillment_submission），迁移 `rust/deploy/pg/2026-12-09_upstream_source.sql`。前台 PC/H5：商品详情货源规格（库存精确数字）、结算 buff 表单与实时库存拦截、订单详情交付区、履约链接页（PC `/fulfill/[token]`、H5 同名页）。
+
 ## 0.0.2 续 · 2026-12-09 批次（新增三个支付通道：易支付 / 码支付 / 支付宝当面付，未部署）
 
 ### 新增

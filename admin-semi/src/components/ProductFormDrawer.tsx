@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Button, Checkbox, DatePicker, Input, InputNumber, Modal, Radio, RadioGroup, Select, Space, Switch, Toast, Typography } from '@douyinfe/semi-ui';
+import { useCallback, useEffect, useState } from 'react';
+import { Button, Checkbox, DatePicker, Input, InputNumber, Modal, Popconfirm, Radio, RadioGroup, Select, Space, Switch, Table, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 
 const { Text } = Typography;
 import { apiGet, apiPost, isDemo } from '../api';
@@ -229,6 +229,581 @@ function RecommendField({ formApi, values }: { formApi: any; values: Record<stri
           {t(labels[field])}
         </Checkbox>
       ))}
+    </div>
+  );
+}
+
+/* ================= 虚拟货源规格（Shop Bot 上游货源，我方新增） =================
+ * 仅虚拟(2)/卡密(3)商品显示；绑定走 /product/upstream/binding/* 独立端点保存
+ * （每行独立保存按钮，不并入商品主表单提交，对齐 deliveryFiles/saleStatus 侧端点模式）。
+ * 履约类型：stock 即时库存型 / buff 填单服务型；buff 带表单/组单/结果三段 JSON 配置，
+ * 以及履约链接模式四项（fulfillmentMode/quotaField/quotaPerUnit/linkValidDays，方案 3.4）。 */
+
+const BUFF_PRESET_FORM_SCHEMA = {
+  fields: [
+    { key: 'invite_code', label: '邀请码', type: 'text', required: true },
+    { key: 'quantity', label: '数量（B Token）', type: 'number', required: true, min: 1, max: 30 },
+  ],
+  multiRow: true,
+};
+const BUFF_PRESET_SUBMIT_TEMPLATE = { targetParam: 'orders_text', lineTemplate: '{invite_code} {quantity}', joiner: '\n' };
+const BUFF_PRESET_RESULT_MAPPING = {
+  batchIdPath: 'batch_id',
+  displayTemplate: '已为 {invite_code} 充值 {quantity}B Token',
+  statusMap: { done: 'completed', failed: 'failed', needs_check: 'manual', pending: 'processing' },
+  pollIntervalSecs: 10,
+  pollTimeoutSecs: 600,
+};
+/** Buff 预设同时填好的履约链接模式默认值（方案 3.4）。 */
+const BUFF_PRESET_LINK_DEFAULTS = { fulfillmentMode: 'link', quotaField: 'quantity', quotaPerUnit: 20, linkValidDays: 0 };
+
+interface UpstreamBindingRow {
+  _key: string;
+  id?: number;
+  skuId?: number;
+  upstreamProductRef: string;
+  upstreamName?: string;
+  displayName: string;
+  salePrice: number;
+  costPriceUsdt?: number | string;
+  upstreamStock?: number;
+  sort: number;
+  enabled: boolean;
+  fulfillmentType: string; // 'stock' | 'buff'
+  formSchemaText: string;
+  submitTemplateText: string;
+  resultMappingText: string;
+  fulfillmentMode: string; // 'immediate' | 'link'
+  quotaField: string;
+  quotaPerUnit: number;
+  linkValidDays: number;
+}
+
+interface UpstreamPickerProduct {
+  id: number;
+  sourceId?: number;
+  upstreamProductId?: string | number;
+  name?: string;
+  nameZh?: string;
+  priceUsdt?: number | string;
+  stock?: number;
+  status?: string;
+}
+
+function jsonToText(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '';
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return '';
+  }
+}
+
+function bindingFromApi(item: any, index: number): UpstreamBindingRow {
+  return {
+    _key: item.id ? `b-${item.id}` : `b-new-${index}-${item.upstreamProductRef || ''}`,
+    id: item.id || undefined,
+    skuId: item.skuId || undefined,
+    upstreamProductRef: item.upstreamProductRef !== undefined && item.upstreamProductRef !== null ? String(item.upstreamProductRef) : '',
+    upstreamName: item.upstreamName || '',
+    displayName: item.displayName || '',
+    salePrice: Number(item.salePrice || 0),
+    costPriceUsdt: item.costPriceUsdt,
+    upstreamStock: item.upstreamStock,
+    sort: Number(item.sort || 0),
+    enabled: item.enabled !== false,
+    fulfillmentType: item.fulfillmentType || 'stock',
+    formSchemaText: jsonToText(item.formSchema),
+    submitTemplateText: jsonToText(item.submitTemplate),
+    resultMappingText: jsonToText(item.resultMapping),
+    // 履约链接模式四项（GET bindings 回显；缺失时用立即提交/quantity/1/不限兜底）
+    fulfillmentMode: item.fulfillmentMode || 'immediate',
+    quotaField: item.quotaField || 'quantity',
+    quotaPerUnit: item.quotaPerUnit !== undefined && item.quotaPerUnit !== null ? Number(item.quotaPerUnit) : 1,
+    linkValidDays: item.linkValidDays !== undefined && item.linkValidDays !== null ? Number(item.linkValidDays) : 0,
+  };
+}
+
+function UpstreamBindingsField({ productId }: { productId?: number }) {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<UpstreamBindingRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  /** 组单预览样例值：binding _key -> 样例行数组（每行 fieldKey -> 值）。 */
+  const [samples, setSamples] = useState<Record<string, Array<Record<string, string>>>>({});
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [pickerRows, setPickerRows] = useState<UpstreamPickerProduct[]>([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [pickerSelected, setPickerSelected] = useState<number[]>([]);
+  const [pickerAdding, setPickerAdding] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!productId) return;
+    setLoading(true);
+    try {
+      const data = await apiGet<any[]>('/product/upstream/bindings', { productId });
+      setRows((Array.isArray(data) ? data : []).map(bindingFromApi));
+    } catch {
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [productId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!productId) {
+    return (
+      <Text type="tertiary" size="small">
+        {t('保存商品后可绑定上游货源规格。')}
+      </Text>
+    );
+  }
+
+  const updateRow = (key: string, patch: Partial<UpstreamBindingRow>) =>
+    setRows((cur) => cur.map((row) => (row._key === key ? { ...row, ...patch } : row)));
+
+  const applyBuffPreset = (key: string) =>
+    updateRow(key, {
+      formSchemaText: JSON.stringify(BUFF_PRESET_FORM_SCHEMA, null, 2),
+      submitTemplateText: JSON.stringify(BUFF_PRESET_SUBMIT_TEMPLATE, null, 2),
+      resultMappingText: JSON.stringify(BUFF_PRESET_RESULT_MAPPING, null, 2),
+      ...BUFF_PRESET_LINK_DEFAULTS,
+    });
+
+  const parseJsonField = (text: string, label: string): any => {
+    if (!text.trim()) return undefined;
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(t('{label} 不是合法 JSON', { label }));
+    }
+  };
+
+  const saveRow = async (row: UpstreamBindingRow) => {
+    setSavingKey(row._key);
+    try {
+      const payload: Record<string, any> = {
+        productId,
+        upstreamProductRef: Number(row.upstreamProductRef) || 0,
+        displayName: row.displayName,
+        salePrice: Number(row.salePrice) || 0,
+        sort: Number(row.sort) || 0,
+        enabled: row.enabled,
+        fulfillmentType: row.fulfillmentType,
+        // 履约链接模式四项随 binding/save 一并提交（方案 3.4；stock 行也带默认值，后端可忽略）
+        fulfillmentMode: row.fulfillmentMode || 'immediate',
+        quotaField: row.quotaField || 'quantity',
+        quotaPerUnit: Number(row.quotaPerUnit) || 0,
+        linkValidDays: Number(row.linkValidDays) || 0,
+      };
+      if (row.id) payload.id = row.id;
+      if (row.skuId) payload.skuId = row.skuId;
+      if (row.fulfillmentType === 'buff') {
+        payload.formSchema = parseJsonField(row.formSchemaText, 'formSchema');
+        payload.submitTemplate = parseJsonField(row.submitTemplateText, 'submitTemplate');
+        payload.resultMapping = parseJsonField(row.resultMappingText, 'resultMapping');
+      }
+      await apiPost('/product/upstream/binding/save', payload);
+      Toast.success({ content: t('货源规格已保存') });
+      await load();
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('保存货源规格失败') });
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  const removeRow = async (row: UpstreamBindingRow) => {
+    if (!row.id) {
+      setRows((cur) => cur.filter((r) => r._key !== row._key));
+      return;
+    }
+    try {
+      await apiPost('/product/upstream/binding/del', { id: row.id });
+      Toast.success({ content: t('绑定已删除') });
+      await load();
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('删除绑定失败') });
+    }
+  };
+
+  const openPicker = async () => {
+    setPickerVisible(true);
+    setPickerSelected([]);
+    setPickerLoading(true);
+    try {
+      // 货源表全量简表选择：单页拉大页量（pageSize=200）。
+      const data = await apiGet<any>('/product/upstream/products', { page: 1, pageSize: 200 });
+      const list = data?.list || data?.records || (Array.isArray(data) ? data : []);
+      setPickerRows(list);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('加载货源表失败') });
+      setPickerRows([]);
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  const addFromPicker = async () => {
+    const chosen = pickerRows.filter((item) => pickerSelected.includes(item.id));
+    if (!chosen.length) {
+      Toast.warning(t('请先勾选货源商品'));
+      return;
+    }
+    setPickerAdding(true);
+    try {
+      let sortBase = rows.reduce((max, r) => Math.max(max, Number(r.sort) || 0), 0);
+      for (const item of chosen) {
+        sortBase += 1;
+        await apiPost('/product/upstream/binding/save', {
+          productId,
+          upstreamProductRef: String(item.id),
+          displayName: item.nameZh || item.name || '',
+          salePrice: 0,
+          sort: sortBase,
+          enabled: true,
+          fulfillmentType: 'stock',
+          fulfillmentMode: 'immediate',
+          quotaField: 'quantity',
+          quotaPerUnit: 1,
+          linkValidDays: 0,
+        });
+      }
+      Toast.success({ content: t('已添加 {count} 个货源规格，请逐行定价后保存', { count: chosen.length }) });
+      setPickerVisible(false);
+      await load();
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('添加货源规格失败') });
+    } finally {
+      setPickerAdding(false);
+    }
+  };
+
+  /** 组单预览：按 submitTemplate.lineTemplate 用样例值拼行，multiRow 时多行以 joiner 连接。 */
+  const renderBuffPreview = (row: UpstreamBindingRow) => {
+    let fields: Array<{ key: string; label?: string }> = [];
+    let lineTemplate = '';
+    let joiner = '\n';
+    let multiRow = false;
+    try {
+      const schema = JSON.parse(row.formSchemaText || '{}');
+      fields = Array.isArray(schema.fields) ? schema.fields : [];
+      multiRow = Boolean(schema.multiRow);
+    } catch {
+      /* JSON 未填好时预览区只提示 */
+    }
+    try {
+      const tpl = JSON.parse(row.submitTemplateText || '{}');
+      lineTemplate = String(tpl.lineTemplate || '');
+      if (typeof tpl.joiner === 'string') joiner = tpl.joiner;
+    } catch {
+      /* 同上 */
+    }
+    if (!fields.length || !lineTemplate) {
+      return (
+        <Text type="tertiary" size="small">
+          {t('填好 formSchema 与 submitTemplate 后可在此预览组单结果。')}
+        </Text>
+      );
+    }
+    const sampleRows = samples[row._key]?.length ? samples[row._key] : [{}];
+    const setSample = (rowIdx: number, fieldKey: string, value: string) =>
+      setSamples((cur) => {
+        const list = (cur[row._key]?.length ? cur[row._key] : [{}]).map((r) => ({ ...r }));
+        list[rowIdx] = { ...list[rowIdx], [fieldKey]: value };
+        return { ...cur, [row._key]: list };
+      });
+    const preview = sampleRows
+      .map((sample) => lineTemplate.replace(/\{(\w+)\}/g, (_m, k: string) => sample[k] ?? `{${k}}`))
+      .join(joiner);
+    return (
+      <div style={{ display: 'grid', gap: 8 }}>
+        {sampleRows.map((sample, rowIdx) => (
+          <Space key={rowIdx} wrap>
+            {fields.map((field) => (
+              <Input
+                key={field.key}
+                value={sample[field.key] || ''}
+                onChange={(v) => setSample(rowIdx, field.key, v)}
+                placeholder={field.label || field.key}
+                style={{ width: 180 }}
+              />
+            ))}
+            {multiRow && sampleRows.length > 1 && (
+              <Button
+                theme="borderless"
+                type="danger"
+                size="small"
+                onClick={() =>
+                  setSamples((cur) => ({ ...cur, [row._key]: sampleRows.filter((_, i) => i !== rowIdx) }))
+                }
+              >
+                {t('删除行')}
+              </Button>
+            )}
+          </Space>
+        ))}
+        {multiRow && (
+          <Button
+            theme="light"
+            size="small"
+            style={{ width: 120 }}
+            onClick={() => setSamples((cur) => ({ ...cur, [row._key]: [...sampleRows, {}] }))}
+          >
+            {t('+ 加一行样例')}
+          </Button>
+        )}
+        <div>
+          <Text type="tertiary" size="small">
+            {t('组单预览')}：
+          </Text>
+          <pre
+            style={{
+              margin: '4px 0 0',
+              padding: 10,
+              background: 'var(--semi-color-fill-0)',
+              borderRadius: 6,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-all',
+            }}
+          >
+            {preview}
+          </pre>
+        </div>
+      </div>
+    );
+  };
+
+  const labelStyleLocal = { marginBottom: 4, fontSize: 12, color: 'var(--semi-color-text-2)' } as const;
+
+  return (
+    <div style={{ display: 'grid', gap: 12, width: 640, maxWidth: '100%' }}>
+      <Text type="tertiary" size="small">
+        {t('绑定上游货源作为规格选项（可绑多个），每规格手动定价；绑定独立保存，不随商品主表单提交。成本仅提供 USDT 原值参考（抽屉内无汇率字段，不做折算）。')}
+      </Text>
+      {loading ? (
+        <Text type="tertiary" size="small">
+          {t('加载中…')}
+        </Text>
+      ) : rows.length === 0 ? (
+        <Text type="tertiary" size="small">
+          {t('暂未绑定货源规格。')}
+        </Text>
+      ) : (
+        rows.map((row) => {
+          const isBuff = row.fulfillmentType === 'buff';
+          return (
+            <div
+              key={row._key}
+              style={{ border: '1px solid var(--semi-color-border)', borderRadius: 6, padding: 12, display: 'grid', gap: 10 }}
+            >
+              <Space wrap align="center">
+                <Text strong>{row.upstreamName || row.displayName || row.upstreamProductRef || '-'}</Text>
+                <Tag color={isBuff ? 'violet' : 'blue'}>{isBuff ? 'buff' : 'stock'}</Tag>
+                <Text type="tertiary" size="small">
+                  {t('成本参考')}：{row.costPriceUsdt !== undefined && row.costPriceUsdt !== null ? `${row.costPriceUsdt} USDT` : '-'}
+                  {row.upstreamStock !== undefined ? ` · ${t('上游库存')}：${row.upstreamStock}` : ''}
+                </Text>
+              </Space>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px 80px 130px', gap: 10 }}>
+                <div>
+                  <div style={labelStyleLocal}>{t('规格显示名')}</div>
+                  <Input value={row.displayName} onChange={(v) => updateRow(row._key, { displayName: v })} />
+                </div>
+                <div>
+                  <div style={labelStyleLocal}>{t('售价')}</div>
+                  <InputNumber
+                    value={row.salePrice}
+                    min={0}
+                    precision={2}
+                    style={{ width: '100%' }}
+                    onChange={(v) => updateRow(row._key, { salePrice: Number(v) || 0 })}
+                  />
+                </div>
+                <div>
+                  <div style={labelStyleLocal}>{t('排序')}</div>
+                  <InputNumber
+                    value={row.sort}
+                    precision={0}
+                    style={{ width: '100%' }}
+                    onChange={(v) => updateRow(row._key, { sort: Number(v) || 0 })}
+                  />
+                </div>
+                <div>
+                  <div style={labelStyleLocal}>{t('履约类型')}</div>
+                  <Select
+                    value={row.fulfillmentType}
+                    style={{ width: '100%' }}
+                    onChange={(v) => updateRow(row._key, { fulfillmentType: String(v) })}
+                    optionList={[
+                      { label: `${t('即时库存')} stock`, value: 'stock' },
+                      { label: `${t('填单服务')} buff`, value: 'buff' },
+                    ]}
+                  />
+                </div>
+              </div>
+              {isBuff && (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr 110px 110px', gap: 10 }}>
+                    <div>
+                      <div style={labelStyleLocal}>{t('履约模式')}</div>
+                      <Select
+                        value={row.fulfillmentMode}
+                        style={{ width: '100%' }}
+                        onChange={(v) => updateRow(row._key, { fulfillmentMode: String(v) })}
+                        optionList={[
+                          { label: `${t('立即提交')} immediate`, value: 'immediate' },
+                          { label: `${t('履约链接')} link`, value: 'link' },
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <div style={labelStyleLocal}>{t('额度字段键')}</div>
+                      <Input
+                        value={row.quotaField}
+                        onChange={(v) => updateRow(row._key, { quotaField: v })}
+                        placeholder="quantity"
+                      />
+                    </div>
+                    <div>
+                      <div style={labelStyleLocal}>{t('每件额度数')}</div>
+                      <InputNumber
+                        value={row.quotaPerUnit}
+                        min={0}
+                        precision={0}
+                        style={{ width: '100%' }}
+                        onChange={(v) => updateRow(row._key, { quotaPerUnit: Number(v) || 0 })}
+                      />
+                    </div>
+                    <div>
+                      <div style={labelStyleLocal}>{t('链接有效期(天)')}</div>
+                      <InputNumber
+                        value={row.linkValidDays}
+                        min={0}
+                        precision={0}
+                        style={{ width: '100%' }}
+                        onChange={(v) => updateRow(row._key, { linkValidDays: Number(v) || 0 })}
+                      />
+                    </div>
+                  </div>
+                  <Text type="tertiary" size="small">
+                    {t('链接有效期 0 = 不限；额度字段键为 formSchema 中表示额度的字段（默认 quantity），每件额度数如 20 表示每买 1 件含 20 额度。')}
+                  </Text>
+                  <div>
+                    <div style={labelStyleLocal}>formSchema（{t('表单')} JSON）</div>
+                    <TextArea
+                      value={row.formSchemaText}
+                      onChange={(v) => updateRow(row._key, { formSchemaText: v })}
+                      rows={5}
+                      style={{ fontFamily: 'monospace' }}
+                    />
+                  </div>
+                  <div>
+                    <div style={labelStyleLocal}>submitTemplate（{t('组单')} JSON）</div>
+                    <TextArea
+                      value={row.submitTemplateText}
+                      onChange={(v) => updateRow(row._key, { submitTemplateText: v })}
+                      rows={3}
+                      style={{ fontFamily: 'monospace' }}
+                    />
+                  </div>
+                  <div>
+                    <div style={labelStyleLocal}>resultMapping（{t('结果')} JSON）</div>
+                    <TextArea
+                      value={row.resultMappingText}
+                      onChange={(v) => updateRow(row._key, { resultMappingText: v })}
+                      rows={5}
+                      style={{ fontFamily: 'monospace' }}
+                    />
+                  </div>
+                  <div>
+                    <Button theme="light" size="small" onClick={() => applyBuffPreset(row._key)}>
+                      {t('套用 Buff 预设')}
+                    </Button>
+                    <Text type="tertiary" size="small" style={{ marginLeft: 8 }}>
+                      {t('预设同时填入三段 JSON 与履约链接默认值（link / quantity / 20 / 不限期）。')}
+                    </Text>
+                  </div>
+                  <div>
+                    <div style={labelStyleLocal}>{t('组单预览小工具')}</div>
+                    {renderBuffPreview(row)}
+                  </div>
+                </div>
+              )}
+              <Space align="center">
+                <Switch checked={row.enabled} onChange={(v) => updateRow(row._key, { enabled: v })} />
+                <span>{t('启用')}</span>
+                <Button type="primary" size="small" loading={savingKey === row._key} onClick={() => void saveRow(row)}>
+                  {t('保存此规格')}
+                </Button>
+                <Popconfirm title={t('确定删除该货源绑定？')} onConfirm={() => void removeRow(row)}>
+                  <Button theme="borderless" type="danger" size="small">
+                    {t('删除')}
+                  </Button>
+                </Popconfirm>
+              </Space>
+            </div>
+          );
+        })
+      )}
+      <div>
+        <Button theme="light" onClick={() => void openPicker()}>
+          {t('从货源表添加')}
+        </Button>
+      </div>
+
+      <Modal
+        title={t('从货源表添加规格')}
+        visible={pickerVisible}
+        onCancel={() => setPickerVisible(false)}
+        onOk={() => void addFromPicker()}
+        okText={t('添加所选')}
+        confirmLoading={pickerAdding}
+        width={760}
+      >
+        <Table
+          dataSource={pickerRows}
+          rowKey="id"
+          loading={pickerLoading}
+          pagination={{ pageSize: 10 }}
+          rowSelection={{
+            selectedRowKeys: pickerSelected,
+            onChange: (keys: any) => setPickerSelected((keys || []).map((k: any) => Number(k))),
+          }}
+          columns={[
+            { title: t('上游ID'), dataIndex: 'upstreamProductId', width: 100, render: (v: any) => v ?? '-' },
+            {
+              title: t('名称'),
+              width: 240,
+              render: (_: any, r: UpstreamPickerProduct) => r.nameZh || r.name || '-',
+            },
+            {
+              title: t('进货价'),
+              dataIndex: 'priceUsdt',
+              width: 110,
+              render: (v: any) => (v !== undefined && v !== null ? `${v} USDT` : '-'),
+            },
+            {
+              title: t('库存'),
+              dataIndex: 'stock',
+              width: 80,
+              render: (v: number) =>
+                Number(v || 0) <= 0 ? (
+                  <Text type="danger" strong>
+                    0
+                  </Text>
+                ) : (
+                  <span>{v}</span>
+                ),
+            },
+            { title: t('状态'), dataIndex: 'status', width: 100, render: (v: string) => v || '-' },
+          ] as any}
+        />
+      </Modal>
     </div>
   );
 }
@@ -758,6 +1333,17 @@ export default function ProductFormDrawer({
                 render: ({ values }) =>
                   [2, 4].includes(Number(values.productType || 0)) ? (
                     <DeliveryFilesField productId={productId} />
+                  ) : null,
+              },
+              {
+                // 虚拟货源规格（Shop Bot 上游货源，我方新增）：仅虚拟(2)/卡密(3)显示；
+                // 绑定走独立端点逐行保存，不随主表单提交（见 UpstreamBindingsField）。
+                field: 'upstreamBindings',
+                label: t('虚拟货源规格'),
+                type: 'custom',
+                render: ({ values }) =>
+                  [2, 3].includes(Number(values.productType || 0)) ? (
+                    <UpstreamBindingsField productId={productId} />
                   ) : null,
               },
             ],

@@ -41,6 +41,7 @@ use nextrade_services::catalog::price_inquiry::PriceInquiryService;
 use nextrade_services::catalog::product::ProductService;
 use nextrade_services::catalog::product_batch::ProductBatchService;
 use nextrade_services::catalog::product_feed::ProductFeedService;
+use nextrade_services::catalog::upstream_source::UpstreamSourceService;
 use nextrade_services::hub::federation::FederationService;
 use nextrade_services::catalog::product_group::ProductGroupService;
 use nextrade_services::catalog::product_inventory_log::ProductInventoryLogService;
@@ -534,6 +535,7 @@ async fn main() -> anyhow::Result<()> {
     let e_card = Arc::new(ECardService::new(repos.clone()));
     let product_batch = Arc::new(ProductBatchService::new(repos.clone()));
     let product_feed = Arc::new(ProductFeedService::new(repos.clone()));
+    let upstream_source = Arc::new(UpstreamSourceService::new(repos.clone()));
     // ---- hub 域（平台联邦 P1） ----
     let federation = Arc::new(FederationService::new(repos.clone(), product_feed.clone()));
     let hub = Arc::new(nextrade_services::hub::Services {
@@ -566,6 +568,7 @@ async fn main() -> anyhow::Result<()> {
         e_card: e_card.clone(),
         product_batch: product_batch.clone(),
         product_feed: product_feed.clone(),
+        upstream_source: upstream_source.clone(),
         search_admin: search_admin.clone(),
         product_inventory_log: product_inventory_log.clone(),
         product_search: product_search.clone(),

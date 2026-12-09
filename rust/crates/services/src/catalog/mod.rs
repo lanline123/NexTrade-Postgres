@@ -14,6 +14,7 @@ pub mod product;
 pub mod product_delivery;
 pub mod product_batch;
 pub mod product_feed;
+pub mod upstream_source;
 pub mod product_group;
 pub mod product_inventory_log;
 pub mod product_manage;
@@ -48,6 +49,7 @@ pub struct Services {
     pub e_card: Arc<e_card::ECardService>,
     pub product_batch: Arc<product_batch::ProductBatchService>,
     pub product_feed: Arc<product_feed::ProductFeedService>,
+    pub upstream_source: Arc<upstream_source::UpstreamSourceService>,
     pub search_admin: Arc<search_admin::SearchAdminService>,
     pub product_inventory_log: Arc<product_inventory_log::ProductInventoryLogService>,
     pub product_search: Arc<product_search::ProductSearchService>,

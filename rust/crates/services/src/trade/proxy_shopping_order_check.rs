@@ -1278,6 +1278,7 @@ impl ProxyShoppingOrderCheckService {
             // 预约接线字段补齐（论坛帖 497863+377834）：代客下单不支持预约商品（预约商品须买家自选时段），补 None 保持字面构造完整。
             product_reservation_time_id: None,
             reservation_date: None,
+            upstream_forms: Vec::new(),
             // 下单幂等键（我方新增）：透传代客下单页下发的键。重复
             // 提交命中时 create 返回原单 VO，后续订单来源补丁为同值
             // 覆盖、跨店分成行 insert 有 ON CONFLICT DO NOTHING，

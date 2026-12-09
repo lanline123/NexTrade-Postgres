@@ -11,6 +11,7 @@ pub mod price_inquiry;
 pub mod product_batch;
 pub mod product_delivery;
 pub mod product_feed;
+pub mod upstream_source;
 pub mod product_group;
 pub mod product_inventory_log;
 pub mod product_manage;
@@ -42,6 +43,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .merge(product_batch::routes(state))
         .merge(product_delivery::routes(state))
         .merge(product_feed::routes(state))
+        .merge(upstream_source::routes(state))
         .merge(product_group::routes(state))
         .merge(product_inventory_log::routes(state))
         .merge(product_manage::routes(state))
@@ -74,6 +76,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(product_batch::implemented_routes());
     out.extend(product_delivery::implemented_routes());
     out.extend(product_feed::implemented_routes());
+    out.extend(upstream_source::implemented_routes());
     out.extend(product_group::implemented_routes());
     out.extend(product_inventory_log::implemented_routes());
     out.extend(product_manage::implemented_routes());
