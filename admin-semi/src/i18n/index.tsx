@@ -52,11 +52,19 @@ function applyLocaleAttributes(code: LocaleCode): void {
 
 async function activateLocale(code: LocaleCode): Promise<LocaleCode> {
   const normalized = normalizeLocale(code);
+  // 首屏提速（2026-12-09）：ready 只等「当前语言」一份资源，不再无条件先等默认
+  // 语言（zh-CN）加载完。当前语言缺失、回退到默认语言时才需要等默认包；
+  // 其余情况下默认包改为后台按需补齐（仅作 fallbackLng 兜底，不堵渲染）。
   const loaded = await ensureTranslation(i18n, normalized);
   const target = loaded ? normalized : DEFAULT_LOCALE;
-  await ensureTranslation(i18n, DEFAULT_LOCALE);
+  if (target === DEFAULT_LOCALE) {
+    await ensureTranslation(i18n, DEFAULT_LOCALE);
+  }
   await i18n.changeLanguage(target);
   applyLocaleAttributes(target);
+  if (target !== DEFAULT_LOCALE) {
+    void ensureTranslation(i18n, DEFAULT_LOCALE).catch(() => undefined);
+  }
   return target;
 }
 
@@ -75,7 +83,11 @@ export function getCurrentLocale(): LocaleCode {
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
+  // 首屏提速（2026-12-09）：默认语言（zh-CN）环境不再等语言包加载完才渲染 App。
+  // 全站文案以中文为 key，资源未到时 t() 直接回显 key 本身即正确中文；资源在
+  // 后台加载完成后经 react-i18next 的 store 事件自动补齐渲染。非默认语言环境
+  // 仍等「当前语言」一份资源（不等默认包），避免整页外语缺失。
+  const [ready, setReady] = useState(() => resolveInitialLocale() === DEFAULT_LOCALE);
 
   useEffect(() => {
     let cancelled = false;

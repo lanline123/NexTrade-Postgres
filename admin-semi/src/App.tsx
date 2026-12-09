@@ -1046,9 +1046,16 @@ function MobileDecorateEditorRedirect() {
 
 /** 懒加载页面 chunk 加载中的轻量占位（与后台浅灰背景一致，不引入额外依赖）。 */
 function PageLoadingFallback() {
+  // 2026-12-09：由一行裸字「加载中…」改为内容区骨架屏（标题条 + 工具行 +
+  // 列表行灰块，样式在 styles.css 的 .page-skeleton），切页时布局壳不塌陷。
   return (
-    <div style={{ padding: '64px 0', textAlign: 'center', color: 'var(--text-secondary, #475467)', fontSize: 14 }}>
-      加载中…
+    <div className="page-skeleton" aria-hidden="true">
+      <div className="page-skeleton__bar page-skeleton__bar--title" />
+      <div className="page-skeleton__bar page-skeleton__bar--toolbar" />
+      <div className="page-skeleton__row" />
+      <div className="page-skeleton__row" />
+      <div className="page-skeleton__row" />
+      <div className="page-skeleton__row page-skeleton__row--short" />
     </div>
   );
 }
@@ -1103,6 +1110,9 @@ export default function App() {
     setPage(target);
     const url = new URL(window.location.href);
     url.searchParams.set('page', target);
+    // 顺手清掉 URL 里遗留的 hash 残留（如旧版页内锚点 #payment-channel-*），
+    // 它在 SPA 内没有任何消费者，只会误导排查与分享链接。
+    url.hash = '';
     window.history.replaceState(null, '', url);
   };
 

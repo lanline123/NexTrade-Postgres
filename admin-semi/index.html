@@ -26,50 +26,64 @@
     <link rel="preload" as="style" href="https://at.alicdn.com/t/c/font_4389188_6kr776u0szi.css" onload="this.onload=null;this.rel='stylesheet'" />
     <link rel="preload" as="style" href="https://at.alicdn.com/t/c/font_3378474_nv3pk6rxn7f.css" onload="this.onload=null;this.rel='stylesheet'" />
     <!--
-      首屏启动壳（2026-11-21）：整页进入（直达 ?page=xxx / F5）时，React 挂载前
-      #root 里先放这块静态中性壳，新文档拿到 HTML + 本地入口 CSS 即可绘制它，
-      不再出现「上一个文档画面长时间停留 → 目标页整页跳入」的观感。视觉与
-      i18n 的 .i18n-loading 启动屏对齐（同底色/同品牌标），两段过渡不跳色。
-      React createRoot 首次渲染会自动替换掉它；壳里不放任何业务内容。
+      首屏启动壳（2026-11-21 立，2026-12-09 换装）：整页进入（直达 ?page=xxx / F5）
+      时，React 挂载前先由这块纯静态壳给出加载反馈。2026-12-09 起撤掉原青绿「N」
+      品牌方块，改为顶部细进度条（indeterminate，不假装百分比）+ 低调小 spinner：
+      纯 CSS 动画、不依赖任何 JS，HTML 一到就动，资源就绪即被 React 首帧替换。
+      与 i18n 的 .i18n-loading 第二段同款视觉，两段衔接不跳变。壳里不放业务内容。
     -->
     <style>
       .boot-shell {
         min-height: 100vh;
-        display: grid;
-        place-items: center;
-        background: #f6fbfa;
+        background: #f7f8fa;
+      }
+      .boot-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        overflow: hidden;
+        background: rgba(22, 93, 255, 0.12);
+        z-index: 9999;
+      }
+      .boot-progress__bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 40%;
+        background: #165dff;
+        animation: boot-progress-slide 1.1s ease-in-out infinite;
+      }
+      @keyframes boot-progress-slide {
+        0% { left: -40%; }
+        100% { left: 100%; }
       }
       .boot-shell__inner {
+        min-height: 100vh;
         display: grid;
         place-items: center;
-        gap: 12px;
-        color: #0f766e;
       }
-      .boot-shell__mark {
-        display: grid;
-        place-items: center;
-        width: 44px;
-        height: 44px;
-        border-radius: 13px;
-        background: linear-gradient(135deg, #0f766e, #14b8a6);
-        color: #fff;
-        font-family: Georgia, serif;
-        font-size: 22px;
-        font-weight: 700;
+      .boot-spinner {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 3px solid rgba(22, 93, 255, 0.15);
+        border-top-color: #165dff;
+        animation: boot-spin 0.8s linear infinite;
       }
-      .boot-shell__text {
-        font-size: 13px;
-        letter-spacing: 0.08em;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      @keyframes boot-spin {
+        to { transform: rotate(360deg); }
       }
     </style>
   </head>
   <body>
     <div id="root">
       <div class="boot-shell" aria-hidden="true">
+        <div class="boot-progress"><div class="boot-progress__bar"></div></div>
         <div class="boot-shell__inner">
-          <span class="boot-shell__mark">N</span>
-          <span class="boot-shell__text">加载中…</span>
+          <span class="boot-spinner"></span>
         </div>
       </div>
     </div>

@@ -117,6 +117,11 @@ export default defineConfig({
           const nid = id.replace(/\\/g, '/');
           if (!nid.includes('node_modules')) return undefined;
           if (/\/node_modules\/(react|react-dom|scheduler)\//.test(nid)) return 'vendor-react';
+          // 首屏提速（2026-12-09）：Semi 全家桶（semi-ui / semi-icons / semi-foundation /
+          // semi-animation 等 @douyinfe 作用域）独立成 vendor-semi 包。入口 chunk 只留
+          // 启动必需的应用代码；vendor-semi 内容不随业务代码变更，跨部署版本可命中
+          // immutable 强缓存，不必随每次发版重新下载近 1MB 的入口包。
+          if (nid.includes('/node_modules/@douyinfe/')) return 'vendor-semi';
           if (nid.includes('/node_modules/@wangeditor/')) return 'vendor-editor';
           if (nid.includes('/node_modules/echarts/') || nid.includes('/node_modules/zrender/')) return 'vendor-charts';
           return undefined;
