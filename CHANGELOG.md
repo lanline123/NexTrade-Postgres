@@ -1,3 +1,15 @@
+## 2026-12-10 批次 · 工程规范基线 PR-standards-01（EditorConfig / Prettier / ESLint / Stylelint + quality-gates.json）
+
+### 变更
+
+- **背景**：审计 B《全仓库工程治理审计 B：编码、API、数据库、测试与交付规范》（`docs/ENGINEERING_STANDARDS_AUDIT_2026-12-10.md`）§2/§3、PR-standards-01：建立可机器执行的规范基线。只做加法：新增配置与脚本，不重构旧代码、不全仓启用 error、不改任何 `.github/workflows` 文件、不碰锁文件与支付/安全逻辑。功能来源：我方新增（工程治理，无新功能）。
+- **新增根配置**：`.editorconfig`（UTF-8/LF/2 空格，uniapp-react 4 空格例外）、`.prettierrc.json` + `.prettierignore`（只加配置，不格式化旧文件；uniapp-react 4 空格 + 双引号 override）、`.stylelintrc.json`（仅 `*.css`，warning 级）、`eslint.config-base.mjs` + 各项目 `eslint.config.mjs`（ESLint 9 + typescript-eslint + react-hooks；error 只给全仓零违规的 `no-var`/`no-debugger`，其余 warn）。
+- **脚本补齐**：admin-semi/pos-semi 补独立 `typecheck`（与各自 build 内的 tsc 调用一致）；四前端 + auth-semi 补 `lint` / `format:check`；admin/pos/uniapp 补 `lint:css`；auth-semi 补 `check`（`node --check` 4 个源文件）。`lint` 经新增 `tools/lint.mjs` 自举工具链（`npm install --no-save`，实测不动 package.json/lockfile；依赖进 devDependencies 后由 PR-standards-02 接管并退役本脚本）。
+- **`quality-gates.json`**：根目录新增质量门禁矩阵，声明 6 个项目（admin/pc/pos/uniapp/auth/rust）的命令、是否 required、受影响路径与当前执行状态，与 PR #2 落地的 CI 矩阵（`frontend-pr-checks.yml` + `check-rust.yml`）口径一致；CI 接线由 PR-standards-02 完成。
+- **基线数字**（grep 代理统计，精确 per-rule 计数待 PR-standards-02 首次 CI lint 运行）：`: any` 3151 处 + `as any` 984 处、`console.*` 383 处、松散 `==`/`!=` 583 处、`debugger`/`var` 均为 0；Rust `.unwrap(` 2252 处 + `.expect(` 398 处（只报告，待 PR-standards-03）。详见 `docs/ENGINEERING_STANDARDS_BASELINE_2026-12-10.md`。
+- **验证**：ESLint/Prettier/Stylelint 基线与 `tools/lint.mjs` 均在本机 scratch 用自写样本验证通过（warn 不判红、error 判红、`--no-save` 不动 manifests）；推送触发的 `frontend-pr-checks` 结论待回收（本线不改构建语义，预期 green）。
+- **未改**：`.github/workflows`、锁文件、现有 build 脚本语义、支付/安全逻辑、Rust 代码。
+
 ## 0.0.2 续 · 2026-12-10 批次（审计 A #10 §6 P0：支付/退款特征测试，只加测试不改生产代码）
 
 ### 测试

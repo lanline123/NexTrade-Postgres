@@ -1,0 +1,19 @@
+{
+  "defaultSeverity": "warning",
+  "ignoreFiles": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/coverage/**"
+  ],
+  "rules": {
+    "block-no-empty": true,
+    "color-no-invalid-hex": true,
+    "comment-no-empty": true,
+    "declaration-block-no-duplicate-properties": true,
+    "no-duplicate-selectors": true,
+    "no-empty-source": true,
+    "string-no-newline": true,
+    "unit-no-unknown": true
+  }
+}

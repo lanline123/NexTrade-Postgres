@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "node ../tools/lint.mjs eslint .",
+    "lint:css": "node ../tools/lint.mjs stylelint \"src/**/*.css\"",
+    "format:check": "npx --yes prettier@3.5.3 --check \"src/**/*.{ts,tsx,js,jsx,css,scss,less}\" \"*.json\"",
     "preview": "vite preview"
   },
   "dependencies": {

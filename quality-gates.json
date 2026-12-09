@@ -1,0 +1,481 @@
+{
+  "$schema": "https://json.schemastore.org/quality-gates.json",
+  "ci_matrix": ".github/workflows/frontend-pr-checks.yml（PR #2 落地：admin / pc / h5 / pos 四个 job）+ .github/workflows/check-rust.yml（cargo check + cargo test）+ 手动触发的 build-admin.yml / build-pc.yml / build-h5.yml / build-backend.yml",
+  "conventions": {
+    "locks": "各前端项目锁文件（package-lock.json）随依赖变更提交；本线未改动任何锁文件。",
+    "no_fake_green": "禁止用 || true、continue-on-error 或空测试集伪造成功（审计 §2）。",
+    "node": "CI 统一 Node 22（各 workflow 的 setup-node）；本地以各项目 engines / CI 为准。"
+  },
+  "generated": "2026-12-10",
+  "note": "required=true 为政策目标；status 说明当前执行状态。active=已在 CI 执行；declared=脚本/配置已落地、尚未接入 CI；missing=尚无脚本/配置；planned=设计已定、实现在后续 PR；not-applicable=该项目无此门禁。本文件只声明矩阵，不改动任何 .github/workflows 文件（PR #2 线的地盘）；CI 接线由 PR-standards-02 完成。",
+  "projects": [
+    {
+      "gates": [
+        {
+          "ci": "frontend-pr-checks admin job 经 npm run build 间接执行（tsc -b）；独立 typecheck 步骤待 PR-standards-02 接入",
+          "command": "npm run typecheck",
+          "id": "typecheck",
+          "paths": [
+            "admin-semi/src/**",
+            "admin-semi/tsconfig.json"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint",
+          "id": "lint",
+          "paths": [
+            "admin-semi/src/**",
+            "admin-semi/eslint.config.mjs",
+            "eslint.config-base.mjs"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint:css",
+          "id": "lint:css",
+          "note": "仅 *.css；4 个 .less 文件暂不覆盖（缺 postcss-less，待 PR-standards-02）",
+          "paths": [
+            "admin-semi/src/**/*.css"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run format:check",
+          "id": "format:check",
+          "paths": [
+            "admin-semi/src/**",
+            ".prettierrc.json"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线",
+          "command": "npm test",
+          "id": "test",
+          "note": "0 tests；新增测试目标见 PR-standards-08",
+          "paths": [
+            "admin-semi/src/**"
+          ],
+          "required": true,
+          "status": "missing"
+        },
+        {
+          "ci": "frontend-pr-checks admin job；build-admin.yml（workflow_dispatch）",
+          "command": "npm run build",
+          "id": "build",
+          "paths": [
+            "admin-semi/**"
+          ],
+          "required": true,
+          "status": "active"
+        }
+      ],
+      "kind": "frontend-vite-react",
+      "lockfile": "admin-semi/package-lock.json",
+      "name": "admin-semi",
+      "node": "22",
+      "packageManager": "npm",
+      "path": "admin-semi",
+      "typescript": "5.7.2"
+    },
+    {
+      "gates": [
+        {
+          "ci": "frontend-pr-checks pc job（显式 Typecheck 步骤）",
+          "command": "npm run typecheck",
+          "id": "typecheck",
+          "paths": [
+            "pc-semi/src/**",
+            "pc-semi/tsconfig.json"
+          ],
+          "required": true,
+          "status": "active"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint",
+          "id": "lint",
+          "paths": [
+            "pc-semi/src/**",
+            "pc-semi/eslint.config.mjs",
+            "eslint.config-base.mjs"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint:css",
+          "id": "lint:css",
+          "note": "0 个 .css 文件；37 个 .scss 需 postcss-scss，待 PR-standards-02",
+          "paths": [
+            "pc-semi/src/**/*.css"
+          ],
+          "required": false,
+          "status": "missing"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run format:check",
+          "id": "format:check",
+          "paths": [
+            "pc-semi/src/**",
+            ".prettierrc.json"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线",
+          "command": "npm test",
+          "id": "test",
+          "note": "0 tests；新增测试目标见 PR-standards-08",
+          "paths": [
+            "pc-semi/src/**"
+          ],
+          "required": true,
+          "status": "missing"
+        },
+        {
+          "ci": "frontend-pr-checks pc job；build-pc.yml（workflow_dispatch）",
+          "command": "npm run build:next",
+          "id": "build",
+          "paths": [
+            "pc-semi/**"
+          ],
+          "required": true,
+          "status": "active"
+        }
+      ],
+      "kind": "frontend-nextjs-react",
+      "lockfile": "pc-semi/package-lock.json",
+      "name": "pc-semi",
+      "node": "22",
+      "packageManager": "npm",
+      "path": "pc-semi",
+      "typescript": "5.6.3"
+    },
+    {
+      "gates": [
+        {
+          "ci": "frontend-pr-checks pos job 经 npm run build 间接执行（tsc --noEmit）；独立 typecheck 步骤待 PR-standards-02 接入",
+          "command": "npm run typecheck",
+          "id": "typecheck",
+          "paths": [
+            "pos-semi/src/**",
+            "pos-semi/tsconfig.json"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint",
+          "id": "lint",
+          "paths": [
+            "pos-semi/src/**",
+            "pos-semi/eslint.config.mjs",
+            "eslint.config-base.mjs"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint:css",
+          "id": "lint:css",
+          "paths": [
+            "pos-semi/src/**/*.css"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run format:check",
+          "id": "format:check",
+          "paths": [
+            "pos-semi/src/**",
+            ".prettierrc.json"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线",
+          "command": "npm test",
+          "id": "test",
+          "note": "0 tests；新增测试目标见 PR-standards-08",
+          "paths": [
+            "pos-semi/src/**"
+          ],
+          "required": true,
+          "status": "missing"
+        },
+        {
+          "ci": "frontend-pr-checks pos job",
+          "command": "npm run build",
+          "id": "build",
+          "paths": [
+            "pos-semi/**"
+          ],
+          "required": true,
+          "status": "active"
+        }
+      ],
+      "kind": "frontend-vite-react",
+      "lockfile": "pos-semi/package-lock.json",
+      "name": "pos-semi",
+      "node": "22",
+      "packageManager": "npm",
+      "path": "pos-semi",
+      "typescript": "5.7.2"
+    },
+    {
+      "gates": [
+        {
+          "ci": "frontend-pr-checks h5 job（显式 Typecheck 步骤）；build-h5.yml 同",
+          "command": "npm run typecheck",
+          "id": "typecheck",
+          "paths": [
+            "uniapp-react/src/**",
+            "uniapp-react/tsconfig.json"
+          ],
+          "required": true,
+          "status": "active"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint",
+          "id": "lint",
+          "paths": [
+            "uniapp-react/src/**",
+            "uniapp-react/eslint.config.mjs",
+            "eslint.config-base.mjs"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint:css",
+          "id": "lint:css",
+          "note": "仅 *.css（4 个）；439 个 .scss 需 postcss-scss，待 PR-standards-02",
+          "paths": [
+            "uniapp-react/src/**/*.css"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run format:check",
+          "id": "format:check",
+          "paths": [
+            "uniapp-react/src/**",
+            ".prettierrc.json"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线：build-h5.yml 与 frontend-pr-checks h5 job 均未运行 npm test",
+          "command": "npm test",
+          "id": "test",
+          "note": "脚本存在（vitest），30 个测试文件全在 uniapp-react；CI 接入待 PR-standards-02",
+          "paths": [
+            "uniapp-react/src/**"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "frontend-pr-checks h5 job；build-h5.yml（workflow_dispatch）",
+          "command": "npm run build:h5",
+          "id": "build",
+          "paths": [
+            "uniapp-react/**"
+          ],
+          "required": true,
+          "status": "active"
+        }
+      ],
+      "kind": "frontend-taro-react",
+      "lockfile": "uniapp-react/package-lock.json",
+      "name": "uniapp-react",
+      "node": "22",
+      "packageManager": "npm",
+      "path": "uniapp-react",
+      "typescript": "5.4.0"
+    },
+    {
+      "gates": [
+        {
+          "ci": "未接线：无对应 workflow；是否接入 CI 由 PR-standards-02 决定",
+          "command": "npm run check",
+          "id": "check",
+          "note": "node --check 校验 4 个源文件语法；零依赖，无需安装",
+          "paths": [
+            "auth-semi/src/**"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run lint",
+          "id": "lint",
+          "paths": [
+            "auth-semi/src/**",
+            "auth-semi/eslint.config.mjs",
+            "eslint.config-base.mjs"
+          ],
+          "required": true,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线（PR-standards-02）",
+          "command": "npm run format:check",
+          "id": "format:check",
+          "paths": [
+            "auth-semi/src/**",
+            ".prettierrc.json"
+          ],
+          "required": false,
+          "status": "declared"
+        },
+        {
+          "ci": "未接线",
+          "command": "npm test",
+          "id": "test",
+          "note": "0 tests；服务级测试见 PR-standards-08",
+          "paths": [
+            "auth-semi/src/**"
+          ],
+          "required": true,
+          "status": "missing"
+        },
+        {
+          "command": null,
+          "id": "build",
+          "note": "零依赖 Node 服务，无构建步骤；以 npm start 直接运行",
+          "paths": [
+            "auth-semi/src/**"
+          ],
+          "required": false,
+          "status": "not-applicable"
+        }
+      ],
+      "kind": "node-service",
+      "lockfile": null,
+      "name": "auth-semi",
+      "node": ">=18",
+      "packageManager": "npm",
+      "path": "auth-semi",
+      "typescript": null
+    },
+    {
+      "gates": [
+        {
+          "ci": "check-rust.yml check job（push/PR 到 main，限 rust/crates/** 与 workflows 路径）",
+          "command": "cargo check --workspace",
+          "id": "check",
+          "paths": [
+            "rust/crates/**"
+          ],
+          "required": true,
+          "status": "active"
+        },
+        {
+          "ci": "check-rust.yml test job",
+          "command": "cargo test --workspace --no-fail-fast",
+          "id": "test",
+          "paths": [
+            "rust/crates/**"
+          ],
+          "required": true,
+          "status": "active"
+        },
+        {
+          "ci": "未接线：check-rust.yml 只安装 rustfmt 组件，未执行 cargo fmt；仓库无 rustfmt.toml（用默认风格）",
+          "command": "cargo fmt --check",
+          "id": "fmt",
+          "note": "PR-standards-03",
+          "paths": [
+            "rust/crates/**"
+          ],
+          "required": true,
+          "status": "planned"
+        },
+        {
+          "ci": "未接线：[workspace.lints.clippy] 已设 all/pedantic/nursery/cargo = deny，但无任何 CI 执行 clippy",
+          "command": "cargo clippy --workspace --all-targets",
+          "id": "clippy",
+          "note": "PR-standards-03",
+          "paths": [
+            "rust/crates/**"
+          ],
+          "required": true,
+          "status": "planned"
+        },
+        {
+          "ci": "build-backend.yml（workflow_dispatch，staging profile）",
+          "command": "cargo zigbuild --profile staging -p nextrade-server --target x86_64-unknown-linux-gnu.2.32",
+          "id": "build",
+          "paths": [
+            "rust/crates/**"
+          ],
+          "required": true,
+          "status": "active"
+        }
+      ],
+      "kind": "rust-workspace",
+      "lockfile": "rust/crates/Cargo.lock",
+      "name": "rust",
+      "node": null,
+      "packageManager": "cargo",
+      "path": "rust/crates",
+      "toolchain": "stable（rust/crates/rust-toolchain.toml，含 rustfmt/clippy/rust-analyzer 组件）"
+    }
+  ],
+  "repo_baseline": [
+    {
+      "file": ".editorconfig",
+      "id": "editorconfig",
+      "note": "编辑器层；无 CI 接线",
+      "scope": "全仓",
+      "status": "active"
+    },
+    {
+      "file": ".prettierrc.json + .prettierignore",
+      "id": "prettier",
+      "note": "只加配置，不格式化旧文件；uniapp-react 用 4 空格 + 双引号 override",
+      "scope": "前端 4 项目 + auth-semi",
+      "status": "declared"
+    },
+    {
+      "file": "eslint.config-base.mjs + 各项目 eslint.config.mjs",
+      "id": "eslint",
+      "note": "error 只给全仓零违规规则（no-var、no-debugger）；其余 warn；类型感知规则未启用",
+      "scope": "前端 4 项目（TS+React）+ auth-semi（纯 JS）",
+      "status": "declared"
+    },
+    {
+      "file": ".stylelintrc.json",
+      "id": "stylelint",
+      "note": "仅 *.css，defaultSeverity warning；scss/less 需 postcss 语法包，待 PR-standards-02",
+      "scope": "*.css（全仓 178 个）",
+      "status": "declared"
+    }
+  ],
+  "source": "docs/ENGINEERING_STANDARDS_AUDIT_2026-12-10.md §2/§3（PR-standards-01）",
+  "version": 1
+}

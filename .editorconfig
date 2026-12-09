@@ -1,0 +1,39 @@
+# NexTrade 编辑器基线（PR-standards-01；审计 B §3）
+# UTF-8、LF、缩进、末尾换行。只定格式，不改任何现有文件。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 前端 / 配置类文件：2 空格（与 .prettierrc.json 默认一致）。
+[*.{ts,tsx,js,jsx,mjs,cjs,json,css,scss,less,yml,yaml,sh}]
+indent_style = space
+indent_size = 2
+
+# uniapp-react（H5）沿用 4 空格 + 双引号（见 .prettierrc.json overrides）：
+# 全仓实测该项目 4 空格缩进占绝对多数（2 空格行数为 0），强行统一 2 空格
+# 会造成整仓格式漂移；收敛与否由 PR-standards-02 裁定。
+[uniapp-react/**]
+indent_size = 4
+
+[*.rs]
+indent_style = space
+indent_size = 4
+
+[*.toml]
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_style = space
+indent_size = 4
+
+# Markdown 行尾双空格是换行语法，不修剪。
+[*.md]
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab

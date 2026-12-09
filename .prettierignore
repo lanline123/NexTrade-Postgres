@@ -1,0 +1,9 @@
+# Prettier 检查范围外文件（只加配置、不格式化旧文件；见基线文档）。
+node_modules
+dist
+.next
+coverage
+*.min.js
+package-lock.json
+*.md
+.git

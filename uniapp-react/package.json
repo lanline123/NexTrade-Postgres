@@ -10,7 +10,10 @@
         "build:h5": "taro build --type h5",
         "typecheck": "tsc --noEmit",
         "test": "vitest run",
-        "test:watch": "vitest"
+        "test:watch": "vitest",
+        "lint": "node ../tools/lint.mjs eslint .",
+        "lint:css": "node ../tools/lint.mjs stylelint \"src/**/*.css\"",
+        "format:check": "npx --yes prettier@3.5.3 --check \"src/**/*.{ts,tsx,js,jsx,css,scss,less}\" \"*.json\""
     },
     "browserslist": [
         "last 3 versions",

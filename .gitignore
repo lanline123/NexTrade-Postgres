@@ -79,3 +79,6 @@ MIGRATION-AUDIT-*.md
 rust/config.yaml
 rust/.env
 rust/.env.*
+
+# 前端依赖与 lint 工具链本地安装目录（tools/lint.mjs 按需装入，不进版本库）
+node_modules/
