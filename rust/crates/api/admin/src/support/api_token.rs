@@ -56,6 +56,11 @@ pub async fn api_token_auth(
     else {
         return Err(AppError(Error::Unauthorized("API Token无效或过期".into())));
     };
+    // AUTH-003：账号已停用/删除时，即使 Token 本身仍 active 也拒绝
+    // （与密码/短信登录路径的 is_active_admin 口径一致）。
+    if !user.is_active_admin() {
+        return Err(AppError(Error::Unauthorized("账号已被停用".into())));
+    }
     let _ = admin_user.touch_api_token(record.id, now).await;
 
     req.extensions_mut().insert(AuthUser {

@@ -125,8 +125,12 @@ impl AuthService {
             .as_ref()
             .ok_or_else(|| Error::biz(1001, "验证码服务不可用，请稍后重试"))?;
         let key = format!("login{mobile}");
-        let expected: Option<String> = cache.get_json(&key).await?;
-        if expected.as_deref().map(str::trim) != Some(code) {
+        // AUTH-002：验证码一次性原子消费——值匹配才删除
+        // （consume_matching_json：Redis Lua / 内存锁内比对+删除），
+        // 并发同码只允许一个请求成功，不再 GET→比对→DEL 分离消费。
+        // 消费先于账号查询：校验失败（未绑定/已停用）不退回验证码，
+        // 与会员侧 consume_member_sms_code 的先消费口径一致。
+        if !cache.consume_matching_json(&key, code).await? {
             return Err(Error::biz(400, "验证码错误或已过期"));
         }
 
@@ -142,8 +146,6 @@ impl AuthService {
             return Err(Error::biz(403, "账号已被停用"));
         }
 
-        // 验证码一次性使用
-        let _ = cache.del(&key).await;
         self.issue_for_user(&user, client_ip).await
     }
 
@@ -286,29 +288,57 @@ impl AuthService {
         })
     }
 
-    /// 刷新访问令牌：校验刷新令牌 → 重新签发。
-    pub fn refresh(&self, refresh_token: &str) -> Result<LoginVO> {
+    /// 刷新访问令牌：校验刷新令牌 → 复核账号状态 → 消费旧令牌 → 重新签发。
+    ///
+    /// AUTH-001：刷新必须重新读取账号并确认仍启用（停用/删除后旧
+    /// refresh token 立即失效，不再仅凭旧 claims 续签）；旧 refresh
+    /// token 在签发新对时同步吊销（一次性消费 + 轮换，重放旧 token
+    /// 将被拒绝）。吊销表为进程内实现（`token_revocation`，与登出
+    /// 吊销同一张表、由 `require_auth` 校验），多实例部署需换共享
+    /// 存储，属已知边界。店铺/供应商作用域沿用旧令牌声明（选店会话
+    /// 上下文，账号记录本身无法重建），其余身份字段（用户名/角色/
+    /// 类型）一律取最新账号记录。
+    pub async fn refresh(&self, refresh_token: &str) -> Result<LoginVO> {
+        if nextrade_security::token_revocation::is_revoked(refresh_token) {
+            return Err(Error::Unauthorized("登录已失效，请重新登录".into()));
+        }
         let claims = self.jwt.decode(refresh_token)?;
         if claims.ttype != nextrade_security::jwt::TokenType::Refresh {
             return Err(Error::Unauthorized("需要刷新令牌".into()));
         }
+        let admin_id = claims
+            .sub
+            .parse::<i32>()
+            .map_err(|_| Error::Unauthorized("令牌主体无效".into()))?;
+        let user = self
+            .repos
+            .identity
+            .auth
+            .find_by_id(admin_id)
+            .await?
+            .ok_or_else(|| Error::Unauthorized("账号不存在".into()))?;
+        if !user.is_active_admin() {
+            return Err(Error::biz(403, "账号已被停用"));
+        }
+        // 一次性消费旧 refresh token（轮换）：同一 token 不得再次刷新。
+        nextrade_security::token_revocation::revoke(refresh_token, claims.exp);
         let (access, refresh, expires_in) = self.jwt.issue_pair_with_tenant(
-            claims.sub.clone(),
-            claims.usr.clone(),
-            claims.role,
-            claims.typ.clone(),
+            user.admin_id.to_string(),
+            user.username.clone(),
+            Some(user.role_id),
+            Some(user.admin_type.clone()),
             claims.shop_id,
             claims.vendor_id,
         )?;
         Ok(LoginVO {
             token: access.clone(),
-            admin_type: claims.typ.clone(),
+            admin_type: Some(user.admin_type.clone()),
             access_token: access,
             refresh_token: refresh,
             token_type: "Bearer".into(),
             expires_in,
-            admin_id: claims.sub.parse().unwrap_or_default(),
-            username: claims.usr,
+            admin_id: user.admin_id,
+            username: user.username,
         })
     }
 

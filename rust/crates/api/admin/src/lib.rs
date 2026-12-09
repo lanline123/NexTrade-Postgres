@@ -240,7 +240,7 @@ async fn refresh(
     State(state): State<AdminState>,
     Json(dto): Json<RefreshDTO>,
 ) -> Result<Json<ApiResponse<nextrade_core::models::LoginVO>>, AppError> {
-    let vo = state.identity.auth.refresh(&dto.refresh_token)?;
+    let vo = state.identity.auth.refresh(&dto.refresh_token).await?;
     Ok(Json(ApiResponse::success(vo)))
 }
 

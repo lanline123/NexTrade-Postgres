@@ -1,3 +1,15 @@
+## 2026-12-10 批次 · PR#4 安全整改：SEC-001 / PAY-001 / AUTH-001~004 六条坐实问题直接修复
+
+### 变更
+
+- **背景**：PR #4《第二轮认证授权与支付资金一致性审计》六条问题经逐条只读复核全部坐实（证据见 pr-batch-3-8/reports/pr4.md），用户 2026-12-10 拍板取消「只报不修」红线、按审计修法直接施工。本批只动下列 8 个代码文件 + 本条 CHANGELOG；服务层退款（refund_apply.rs）、订单服务（services/trade/order.rs）等不在本批范围。功能来源：我方新增（安全整改，无新功能）。
+- **SEC-001（refund_apply_admin.rs + generated_permissions.rs）**：退款申请 `del` handler 补 `Extension<AuthUser>` 并调用既有 `ensure_refund_access` 做店铺归属校验（与 updateField/batch 同口径，店铺账号删他店退款单必拒）；生成权限表补齐 `refundApply/batch|del|updateField` 三条（权限名沿用本域既有 `refundApplyUpdateManage`）。注：生成脚本 `tools/compat/gen_admin_permissions.py` 与 `docs/api-contract.json` 未随仓入库、生成链不可用，三条为按生成产物格式手工同步补齐并已在文件头注明，生成链恢复后须补契约重跑核对。
+- **PAY-001（services/payment/balance_pay.rs）**：`pay_order` 资金链事务化——余额条件扣减、paylog 写入、订单/预售结算全部改在同一个 PostgreSQL 事务内执行（SQL 与各 repo 方法逐字一致，条件扣减/条件状态更新口径不变），任一步失败或状态未命中整事务回滚，删除原「回补余额+删 paylog」事后补偿分支；后置钩子改在事务提交后执行。
+- **AUTH-001（services/identity/auth.rs + admin lib.rs）**：管理员 `refresh` 改为异步并重新读取账号复核启用状态（停用/删除后旧 refresh token 立即失效）；签发新对时同步吊销旧 refresh token（一次性消费+轮换，重放被拒，吊销表与登出共用 `token_revocation`、由 require_auth 校验；进程内实现的跨实例边界已在代码注释注明）；身份字段取最新账号记录，店铺/供应商作用域沿用旧令牌声明（选店会话上下文）。
+- **AUTH-002（auth.rs login_mobile）**：短信验证码改用缓存层既有原子消费 `consume_matching_json`（Redis Lua / 内存锁内比对+删除），并发同码只允许一个请求成功；消费先于账号查询（校验失败不退回验证码，与会员侧先消费口径一致）。
+- **AUTH-003（admin api_token.rs）**：API Token 认证在查到管理员后补 `is_active_admin()` 校验，停用/删除账号的 Token 立即不可用（与登录路径同口径）。
+- **AUTH-004（public user_order.rs / pay.rs）**：两处 optional-auth 中间件区分「无令牌」（游客放行不变）与「带令牌但无效」（签名错误/过期/主体非法一律 401），与文件头契约注释对齐；`content/seo.rs` 同型实现不在本批文件范围，已在两处代码注释与报告中点名待后续统一。
+
 ## 2026-12-10 批次 · PR #6 支付回调验签与 Apple Pay SSRF 修复（PR6-1/2/4a/4b）
 
 ### 变更

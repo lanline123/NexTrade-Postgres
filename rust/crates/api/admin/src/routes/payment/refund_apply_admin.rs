@@ -77,7 +77,16 @@ async fn ensure_refund_access(
     Ok(())
 }
 
-async fn del(State(state): State<AdminState>, Json(dto): Json<OperateDTO>) -> ApiResult<()> {
+async fn del(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(dto): Json<OperateDTO>,
+) -> ApiResult<()> {
+    // SEC-001：删除同样执行店铺归属校验（与 update_field / batch 同口径），
+    // 店铺账号不得删除其他店铺的退款申请。
+    if let Some(id) = dto.id {
+        ensure_refund_access(&state, &auth, id as i32).await?;
+    }
     state
         .payment
         .refund_apply_admin

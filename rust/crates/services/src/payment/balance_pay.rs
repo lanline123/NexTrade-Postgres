@@ -11,6 +11,8 @@
 //!   （`UserRepository#try_debit_balance`，防并发透支）
 //! - **支付完成幂等**：订单 `pay_status=2` 条件更新（防重复回调）
 //! - **流水留痕**：写 `paylog`（`pay_code = "balance"`）
+//! - **资金事务（PAY-001，2026-12-10）**：扣款、paylog、订单/预售结算在同一
+//!   PostgreSQL 事务内提交，任一步失败整体回滚；后置钩子在提交后执行。
 //!
 //! 未迁移：
 //! - 定金预售的余额抵扣上限（依赖 `product_presale` 域）
@@ -186,11 +188,45 @@ impl BalancePayService {
             return Err(Error::biz(400, "余额不足"));
         }
 
+        // 3-5. 资金事务（PAY-001）：扣减余额、写 paylog、结算订单/预售在
+        // 同一个 PostgreSQL 事务内完成——任一步数据库错误或状态条件更新
+        // 未命中都整事务回滚（tx 析构即回滚），不再出现「余额已扣但流水/
+        // 订单未落」的中间态，也不再依赖事后回补余额+删流水的事后补偿。
+        // 事务内 SQL 与各 repo 方法逐字一致（member::user::try_debit_balance /
+        // payment::paylog::insert / trade::order::mark_paid /
+        // apply_partial_payment / payment::pay::settle_presale_deposit /
+        // update_presale_deposit_paid / update_presale_final_paid），条件
+        // 扣减与条件状态更新的并发保护口径不变。预售读取为只读，在事务
+        // 开始前走连接池完成；后置钩子在事务提交后执行（见下方）。
+        let now = utils::now_seconds() as i32;
+        let presale = if order.is_presale == 1 && order.presale_type == Some(2) {
+            self.repos
+                .payment
+                .pay
+                .find_presale_by_order_id(order_id)
+                .await?
+        } else {
+            None
+        };
+        let mut tx = self
+            .repos
+            .pool
+            .begin()
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
+
         // 3. 原子扣减余额（防并发透支）
-        let debited = self
-            .repos.member.user
-            .try_debit_balance(user_id, deduct)
-            .await?;
+        let debited = sqlx::query(
+            "UPDATE \"user\" SET balance = balance - $1 WHERE user_id = $2 AND balance >= $3",
+        )
+        .bind(deduct)
+        .bind(user_id)
+        .bind(deduct)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?
+        .rows_affected()
+            > 0;
         if !debited {
             return Err(Error::biz(400, "余额不足"));
         }
@@ -217,19 +253,34 @@ impl BalancePayService {
             token_code: String::new(),
             appid: None,
         };
-        let paylog_id = self.repos.payment.paylog.insert(&paylog).await?;
+        let paylog_id: i32 = sqlx::query_scalar(
+            "INSERT INTO paylog
+             (pay_sn, pay_name, order_id, order_sn, order_amount, order_type,
+              pay_amount, pay_status, pay_code, profit_sharing_channel,
+              add_time, transaction_id, notify_data, refund_amount,
+              token_code)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING paylog_id",
+        )
+        .bind(&paylog.pay_sn)
+        .bind(&paylog.pay_name)
+        .bind(paylog.order_id)
+        .bind(&paylog.order_sn)
+        .bind(paylog.order_amount)
+        .bind(paylog.order_type)
+        .bind(paylog.pay_amount)
+        .bind(paylog.pay_status)
+        .bind(&paylog.pay_code)
+        .bind(&paylog.profit_sharing_channel)
+        .bind(paylog.add_time)
+        .bind(&paylog.transaction_id)
+        .bind(&paylog.notify_data)
+        .bind(paylog.refund_amount)
+        .bind(&paylog.token_code)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
 
         // 5. 结算订单：余额抵扣计入已付；定金预售按「定金 → 尾款」两阶段推进
-        let now = utils::now_seconds() as i32;
-        let presale = if order.is_presale == 1 && order.presale_type == Some(2) {
-            self.repos
-                .payment
-                .pay
-                .find_presale_by_order_id(order_id)
-                .await?
-        } else {
-            None
-        };
         let mut order_fully_paid = false;
         // 全额付清时的累计已付额（后置钩子对账单出账口径与渠道路径一致：
         // settle_order_by_pay_sn 传给 on_payment_success 的也是累计值）。
@@ -239,31 +290,54 @@ impl BalancePayService {
                 0 => {
                     if deduct >= order.unpaid_amount {
                         // 定金付清：已付=定金、未付=尾款；预售状态置「待付尾款」
-                        self.repos
-                            .payment
-                            .pay
-                            .settle_presale_deposit(order_id, ps.deposit_amount)
-                            .await?;
-                        self.repos
-                            .payment
-                            .pay
-                            .update_presale_deposit_paid(order_id, now, Some(now))
-                            .await?;
+                        sqlx::query(
+                            "UPDATE \"order\"
+             SET paid_amount = paid_amount + $1,
+                 unpaid_amount = GREATEST(total_amount - paid_amount, 0),
+                 pay_time = $2
+             WHERE order_id = $3",
+                        )
+                        .bind(ps.deposit_amount)
+                        .bind(now)
+                        .bind(order_id)
+                        .execute(&mut *tx)
+                        .await
+                        .map_err(|e| Error::Database(e.to_string()))?;
+                        sqlx::query(
+                            "UPDATE order_presale
+             SET presale_status = 1, deposit_paid_time = $1, final_payment_start_time = $2,
+                 update_time = $3
+             WHERE order_id = $4 AND presale_status = 0",
+                        )
+                        .bind(now)
+                        .bind(Some(now))
+                        .bind(now)
+                        .bind(order_id)
+                        .execute(&mut *tx)
+                        .await
+                        .map_err(|e| Error::Database(e.to_string()))?;
                         order_fully_paid = false;
                         tracing::info!(
                             "定金余额支付完成: order_id={order_id} deposit={} paylog={paylog_id}",
                             ps.deposit_amount
                         );
                     } else {
-                        let ok = self
-                            .repos
-                            .trade
-                            .order
-                            .apply_partial_payment(order_id, deduct)
-                            .await?;
+                        let ok = sqlx::query(
+                            "UPDATE \"order\" SET
+               paid_amount = paid_amount + $1,
+               unpaid_amount = GREATEST(unpaid_amount - $2, 0)
+             WHERE order_id = $3 AND pay_status <> 2",
+                        )
+                        .bind(deduct)
+                        .bind(deduct)
+                        .bind(order_id)
+                        .execute(&mut *tx)
+                        .await
+                        .map_err(|e| Error::Database(e.to_string()))?
+                        .rows_affected()
+                            > 0;
                         if !ok {
-                            self.repos.member.user.adjust_balance(user_id, deduct).await?;
-                            self.repos.payment.paylog.delete_paylog(paylog_id).await?;
+                            // 整事务回滚（扣款与流水一并撤销），下同。
                             return Err(Error::Conflict("订单支付状态已变更，请刷新后重试".into()));
                         }
                     }
@@ -272,43 +346,58 @@ impl BalancePayService {
                     let new_paid = order.paid_amount + deduct;
                     order_fully_paid = new_paid >= order.total_amount;
                     if order_fully_paid {
-                        let ok = self
-                            .repos
-                            .trade
-                            .order
-                            .mark_paid(order_id, now, new_paid)
-                            .await?;
+                        let ok = sqlx::query(
+                            "UPDATE \"order\" SET pay_status = 2, paid_amount = $1, pay_time = $2,
+             unpaid_amount = 0, order_status = 1
+             WHERE order_id = $3 AND pay_status <> 2",
+                        )
+                        .bind(new_paid)
+                        .bind(now)
+                        .bind(order_id)
+                        .execute(&mut *tx)
+                        .await
+                        .map_err(|e| Error::Database(e.to_string()))?
+                        .rows_affected()
+                            > 0;
                         if !ok {
-                            self.repos.member.user.adjust_balance(user_id, deduct).await?;
-                            self.repos.payment.paylog.delete_paylog(paylog_id).await?;
                             return Err(Error::Conflict("订单已支付，请刷新后重试".into()));
                         }
                         fully_paid_amount = new_paid;
-                        self.repos
-                            .payment
-                            .pay
-                            .update_presale_final_paid(order_id, now)
-                            .await?;
+                        sqlx::query(
+                            "UPDATE order_presale
+             SET presale_status = 2, final_payment_paid_time = $1, update_time = $2
+             WHERE order_id = $3 AND presale_status = 1",
+                        )
+                        .bind(now)
+                        .bind(now)
+                        .bind(order_id)
+                        .execute(&mut *tx)
+                        .await
+                        .map_err(|e| Error::Database(e.to_string()))?;
                         tracing::info!(
                             "尾款余额支付完成: order_id={order_id} deducted={deduct} paylog={paylog_id}"
                         );
                     } else {
-                        let ok = self
-                            .repos
-                            .trade
-                            .order
-                            .apply_partial_payment(order_id, deduct)
-                            .await?;
+                        let ok = sqlx::query(
+                            "UPDATE \"order\" SET
+               paid_amount = paid_amount + $1,
+               unpaid_amount = GREATEST(unpaid_amount - $2, 0)
+             WHERE order_id = $3 AND pay_status <> 2",
+                        )
+                        .bind(deduct)
+                        .bind(deduct)
+                        .bind(order_id)
+                        .execute(&mut *tx)
+                        .await
+                        .map_err(|e| Error::Database(e.to_string()))?
+                        .rows_affected()
+                            > 0;
                         if !ok {
-                            self.repos.member.user.adjust_balance(user_id, deduct).await?;
-                            self.repos.payment.paylog.delete_paylog(paylog_id).await?;
                             return Err(Error::Conflict("订单支付状态已变更，请刷新后重试".into()));
                         }
                     }
                 }
                 _ => {
-                    self.repos.member.user.adjust_balance(user_id, deduct).await?;
-                    self.repos.payment.paylog.delete_paylog(paylog_id).await?;
                     return Err(Error::Conflict("预售订单已完成支付".into()));
                 }
             }
@@ -316,13 +405,20 @@ impl BalancePayService {
             let new_paid = order.paid_amount + deduct;
             order_fully_paid = new_paid >= order.total_amount;
             if order_fully_paid {
-                let ok = self
-                    .repos.trade.order
-                    .mark_paid(order_id, now, new_paid)
-                    .await?;
+                let ok = sqlx::query(
+                    "UPDATE \"order\" SET pay_status = 2, paid_amount = $1, pay_time = $2,
+             unpaid_amount = 0, order_status = 1
+             WHERE order_id = $3 AND pay_status <> 2",
+                )
+                .bind(new_paid)
+                .bind(now)
+                .bind(order_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| Error::Database(e.to_string()))?
+                .rows_affected()
+                    > 0;
                 if !ok {
-                    self.repos.member.user.adjust_balance(user_id, deduct).await?;
-                    self.repos.payment.paylog.delete_paylog(paylog_id).await?;
                     return Err(Error::Conflict("订单已支付，请刷新后重试".into()));
                 }
                 fully_paid_amount = new_paid;
@@ -330,13 +426,21 @@ impl BalancePayService {
                     "余额支付全额付清: order_id={order_id} deducted={deduct} paylog={paylog_id}"
                 );
             } else {
-                let ok = self
-                    .repos.trade.order
-                    .apply_partial_payment(order_id, deduct)
-                    .await?;
+                let ok = sqlx::query(
+                    "UPDATE \"order\" SET
+               paid_amount = paid_amount + $1,
+               unpaid_amount = GREATEST(unpaid_amount - $2, 0)
+             WHERE order_id = $3 AND pay_status <> 2",
+                )
+                .bind(deduct)
+                .bind(deduct)
+                .bind(order_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| Error::Database(e.to_string()))?
+                .rows_affected()
+                    > 0;
                 if !ok {
-                    self.repos.member.user.adjust_balance(user_id, deduct).await?;
-                    self.repos.payment.paylog.delete_paylog(paylog_id).await?;
                     return Err(Error::Conflict("订单支付状态已变更，请刷新后重试".into()));
                 }
                 tracing::info!(
@@ -345,6 +449,10 @@ impl BalancePayService {
                 );
             }
         }
+
+        tx.commit()
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
 
         // 支付成功后置钩子（全仓单一入口）：余额支付自管 mark_paid 与
         // 失败回滚、不走 `OrderService::on_payment_success`，全额付清时
@@ -356,7 +464,7 @@ impl BalancePayService {
         // 积分/卡券/对账/日志四钩同缺，一并随单一入口补齐。
         // 幂等：仅当上方 mark_paid 条件更新（pay_status<>2）本次真正
         // 完成流转时 order_fully_paid 才为真；重复支付尝试先被入口的
-        // 已付校验拒绝，并发付清被条件更新拦下并回滚扣款删除流水，
+        // 已付校验拒绝，并发付清被条件更新拦下并整事务回滚，
         // 钩子不会重复触发、不会重复动钱。
         if order_fully_paid {
             let order_svc = crate::trade::order::OrderService::from_repos(self.repos.clone());

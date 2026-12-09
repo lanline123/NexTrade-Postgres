@@ -86,7 +86,8 @@ pub fn implemented_routes() -> Vec<RouteDoc> {
 }
 
 /// 可选登录态中间件：无令牌 → 放行为游客；令牌非法 / 过期 → 401；
-/// 令牌合法 → 写入 [`AuthUser`]（与 `content/seo.rs` 逐行一致）。
+/// 令牌合法 → 写入 [`AuthUser`]。（AUTH-004：`content/seo.rs` 仍为旧
+/// 降级行为，未在本批范围内，待后续统一。）
 async fn optional_auth(
     State(jwt): State<JwtService>,
     mut req: Request,
@@ -97,8 +98,14 @@ async fn optional_auth(
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok());
     if token.is_some() {
-        let Ok(claims) = jwt.from_authorization(token) else { return Ok(next.run(req).await); };
-        let Ok(id) = claims.sub.parse::<i32>() else { return Ok(next.run(req).await); };
+        // AUTH-004：带了令牌就必须有效——签名错误/过期/主体非法一律
+        // 401，不再降级为游客（与文件头契约口径一致）；无令牌才走游客。
+        let Ok(claims) = jwt.from_authorization(token) else {
+            return Err(AppError(Error::Unauthorized("登录已失效，请重新登录".into())));
+        };
+        let Ok(id) = claims.sub.parse::<i32>() else {
+            return Err(AppError(Error::Unauthorized("登录已失效，请重新登录".into())));
+        };
         req.extensions_mut().insert(AuthUser {
             id,
             username: claims.usr,

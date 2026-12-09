@@ -1,5 +1,10 @@
 //! 管理端接口权限表（由 `tools/compat/gen_admin_permissions.py` 自动生成，勿手改）。
 //!
+//! SEC-001（2026-12-10）：生成脚本与 `docs/api-contract.json` 未随仓入库、生成链
+//! 不可用，`refundApply/batch|del|updateField` 三条为手工同步补齐（格式与生成
+//! 产物一致，权限名沿用本域既有 `refundApplyUpdateManage`）；生成链恢复后须
+//! 同步补契约声明并重新生成核对。
+//!
 //! 数据来源：`docs/api-contract.json` 中 `module=adminapi` 且带 `permissions` 的端点。
 //! 语义与 Java `@PreAuthorize("@pms.hasPermission(...)")` 一致：**任意一个**权限匹配即放行；
 //! 权限串支持 Spring `PatternMatchUtils.simpleMatch` 风格（`*` 通配）。
@@ -1942,12 +1947,27 @@ pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "POST",
+        "/adminapi/finance/refundApply/batch",
+        &["refundApplyUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/refundApply/del",
+        &["refundApplyUpdateManage"],
+    ),
+    (
+        "POST",
         "/adminapi/finance/refundApply/offlineAudit",
         &["refundApplyUpdateManage"],
     ),
     (
         "POST",
         "/adminapi/finance/refundApply/update",
+        &["refundApplyUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/refundApply/updateField",
         &["refundApplyUpdateManage"],
     ),
     (

@@ -82,7 +82,9 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
         .collect()
 }
 
-/// 可选登录态中间件（对应 Java `permitAll` + JWT 过滤器，与 seo.rs 逐行一致）。
+/// 可选登录态中间件（对应 Java `permitAll` + JWT 过滤器）。
+/// AUTH-004：带令牌但无效 → 401，不再降级游客（`content/seo.rs`
+/// 仍为旧降级行为，未在本批范围内，待后续统一）。
 async fn optional_auth(
     State(jwt): State<JwtService>,
     mut req: Request,
@@ -94,8 +96,14 @@ async fn optional_auth(
         .and_then(|v| v.to_str().ok());
     let mut user: Option<AuthUser> = None;
     if token.is_some() {
-        let Ok(claims) = jwt.from_authorization(token) else { return Ok(next.run(req).await); };
-        let Ok(id) = claims.sub.parse::<i32>() else { return Ok(next.run(req).await); };
+        // AUTH-004：带了令牌就必须有效——签名错误/过期/主体非法一律
+        // 401，不再降级为游客（与文件头契约口径一致）；无令牌才走游客。
+        let Ok(claims) = jwt.from_authorization(token) else {
+            return Err(AppError(Error::Unauthorized("登录已失效，请重新登录".into())));
+        };
+        let Ok(id) = claims.sub.parse::<i32>() else {
+            return Err(AppError(Error::Unauthorized("登录已失效，请重新登录".into())));
+        };
         user = Some(AuthUser {
             id,
             username: claims.usr,
