@@ -56,8 +56,13 @@ const ROUTE_TABLE: [(&str, &str, &str); 15] = [
     ("POST", "/product/upstream/order/link/revoke", "UpstreamSourceController.linkRevoke"),
 ];
 
-pub fn implemented_routes() -> Vec<(&'static str, &'static str, &'static str)> {
-    ROUTE_TABLE.to_vec()
+pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
+    ROUTE_TABLE
+        .iter()
+        .map(|(method, path, handler)| {
+            nextrade_openapi::RouteDoc::new(method, &format!("/adminapi{path}"), handler)
+        })
+        .collect()
 }
 
 #[derive(Debug, Deserialize)]
