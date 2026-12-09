@@ -55,8 +55,11 @@ fn parse_apple_validation_url(raw: &str) -> Result<reqwest::Url> {
     if !APPLE_VALIDATION_HOSTS.contains(&host.to_ascii_lowercase().as_str()) {
         return Err(Error::biz(1001, "Apple Pay 商户校验地址非法"));
     }
-    if url.port_or_known_port() != Some(443) {
-        return Err(Error::biz(1001, "Apple Pay 商户校验地址端口必须为 443"));
+    // 显式端口必须为 443；无显式端口时 https 的默认端口即 443。
+    if let Some(port) = url.port() {
+        if port != 443 {
+            return Err(Error::biz(1001, "Apple Pay 商户校验地址端口必须为 443"));
+        }
     }
     Ok(url)
 }
