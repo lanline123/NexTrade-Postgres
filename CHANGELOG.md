@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · 审计 C（#12）AdminPage 基座 + Token 线（PR-ui-01/02，加法-only）
+
+### 新增
+
+- **Admin 设计 Token（PR-ui-02，审计 §5）**：新增 `admin-semi/src/styles/tokens.css`，Admin 唯一 Token 来源（CSS custom properties，定义于 `:root`）：颜色（primary/text/muted/border/surface/danger/success/warning，取值逐字沿用 styles.css 原有 `:root`；`--danger` 取 Semi `--semi-color-danger`、回退 `#f93920`，与 styles.css:1203 既有用例同值；`--text-primary` 补定义——styles.css 已有 1 处引用却未定义）、间距 4/8/12/16/20/24/32、圆角 sm/md/lg/full、字阶（12/13/14/15/18/20 + 行高/字重）、布局（页面留白 15/20/20 取自 a8f98578 的 `.page-content` 规则、内容最大宽 standard 960 / wide 1280、内容间距 16、表单 label 宽 120、控件高 38）、z-index（sticky 10 / dropdown 100 / modal 1000 / drawer 1010 / toast 1100，仅页面层叠加）、断点（720/900/1200/1440，取自 styles.css 现有 @media 档位，仅供 JS/文档引用）。`styles.css` 只加首行 `@import './styles/tokens.css';`，现有规则一字未动；styles.css 顶部旧 `:root` 块与新文件重叠的 13 个变量取值逐字相同、渲染不变，其删除归后续迁移线。功能来源：我方新增（治理基座，无业务功能）。
+- **AdminPage 页面基座（PR-ui-01，审计 §3）**：新增 `admin-semi/src/framework/AdminPage.tsx` + 同目录 `AdminPage.css`，与 ListPage/FormDrawer 同层。props 契约：variant（list/detail/form/workspace）、width（standard/wide/fluid/full，默认 fluid＝现行 `.page-inner max-width: none`，迁移页无视觉变化）、title/description/actions、back（detail 返回导航）、filters/content（children 亦可）/pagination 插槽、footer（form 底部操作栏）、state（ready/loading/empty/error/denied）+ empty/error/denied 文案 props 与 error 重试 onRetry。基座只负责布局，不 import 任何业务页面/API/store；样式全部 scoped 在 `.admin-page` 根 class 下，无全局裸选择器、无 `!important`，数值全部引用 Token。约束：外部留白仍唯一归 AdminLayout 的 `.page-content`（15/20/20），基座不写外层 padding/margin；表格只在自身横向滚动容器内溢出。**本轮不迁移任何已有页面**，基座暂无引用方（有意为之，待迁移线逐页接入）。
+- **baseBasicManage / baseReceiptManage 宽度根因（只读验证，未修页面）**：两者同处同一 AdminLayout content root（`<main class="page-content">` > `.page-inner`，width:100%、max-width:none）、均无 iframe、均未命中 legacy 选择器；外壳（page-content/page-inner/卡片）本身等宽。差异在**内嵌内容带宽**：baseBasicManage（AutoConfigPage，modern 默认）走 `.base-settings-card` 单列，控件列被 `.auto-config-control { max-width: 640px }`（非 modern 680px）+ `style={{ width: 450 }}` 的 Select 封顶，有效内容带 ≈132px 标签 + 640px 控件 ≈ 790px，卡片右侧留空；baseReceiptManage（ListPage）表头列宽合计 1180 + 操作列 150 ＝ scrollX 1330，表格最小宽 1330 撑满容器（窄屏时卡内横向滚动）。即「表单页内容被控件 max-width 封顶、列表页内容被表格 min-width 撑满」，根因是页面级宽度规则各行其是、基座缺失——正是 AdminPage `width` variant 要收敛的口径；修复归后续迁移线（PR-ui-06），本轮两页面一字未动。
+
 ## 0.0.2 续 · 2026-12-10 批次（PR7 退款并发与资金幂等修复，未部署——迁移 2026-12-10_refund_sn_unique.sql 未执行，留待部署环节）
 
 ### 修复

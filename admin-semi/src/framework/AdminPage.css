@@ -1,0 +1,109 @@
+/**
+ * AdminPage 基座样式（手写，组件目录自有）
+ *
+ * 依据：docs/ADMIN_UI_COMPONENT_CSS_AUDIT_2026-12-10.md §3 / §5。
+ * 全部规则 scoped 在 .admin-page 根 class 下，无全局裸选择器、无
+ * !important；数值引用 ../styles/tokens.css 的 Token。
+ * 外部留白归 AdminLayout 的 .page-content（15/20/20），本文件不写
+ * 任何外层 padding / margin；根节点只定 max-width 与内部纵向间距。
+ */
+.admin-page {
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-content-gap);
+  min-width: 0;
+}
+
+.admin-page--width-standard {
+  max-width: var(--layout-page-max-width-standard);
+}
+
+.admin-page--width-wide {
+  max-width: var(--layout-page-max-width-wide);
+}
+
+.admin-page--width-fluid,
+.admin-page--width-full {
+  max-width: none;
+}
+
+/* 标题区：与现行 .page-heading 同形（flex 两端对齐、标题 20/28/650）。 */
+.admin-page__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.admin-page__back {
+  flex-basis: 100%;
+}
+
+.admin-page__titles {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.admin-page__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--text);
+}
+
+.admin-page__description {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  color: var(--text-secondary);
+}
+
+.admin-page__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* 筛选区与内容区：只定内部间距，不定外层留白。 */
+.admin-page__filters {
+  min-width: 0;
+}
+
+.admin-page__content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-content-gap);
+}
+
+/* 页面态：与框架 .framework-empty 同形（居中、48px 纵向留白）。 */
+.admin-page__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 48px 0;
+  text-align: center;
+}
+
+.admin-page__pagination {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* form 型底部操作栏：与内容区同宽，随内容流排布（不 fixed、不 sticky；
+   需要吸底时由后续线在 AdminPage 上加 sticky 座位，不得由页面自写）。 */
+.admin-page__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}

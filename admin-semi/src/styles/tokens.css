@@ -1,0 +1,113 @@
+/**
+ * Admin 设计 Token（手写，canonical 来源）
+ *
+ * 依据：docs/ADMIN_UI_COMPONENT_CSS_AUDIT_2026-12-10.md §5（PR-ui-02）。
+ * 本文件是 Admin 唯一的 Token 定义处：颜色 / 间距 / 圆角 / 字阶 / 布局 /
+ * z-index / 断点全部以 CSS custom properties 定义于 :root，供全站 Admin
+ * 样式与组件引用。
+ *
+ * 引入方式：admin-semi/src/styles.css 首行 `@import './styles/tokens.css';`
+ * （@import 必须位于文件所有其它规则之前）。main.tsx 只引入 styles.css，
+ * 不直接引入本文件。
+ *
+ * 取值来源（均有据，非新编）：
+ * - 颜色 / 表单尺寸取自 styles.css 原有 :root（--primary #165dff、
+ *   --bg #f5f7fa、--border #e6eaf0、--form-label-width 120px 等逐字沿用）；
+ * - --text-primary 在 styles.css 已有 1 处引用却未定义，本文件补定义为
+ *   --text 的别名（与 --text 同值，不改变任何渲染）；
+ * - --danger 取 Semi 自身 token --semi-color-danger 的别名，不新编色值；
+ * - 布局 padding 15/20/20 取自 2026-12-10 布局标准化提交 a8f98578 的
+ *   .page-content 规则（padding: 15px 20px 20px）；
+ * - 控件高 38px 取自 .auto-config-field .semi-input-wrapper 的 min-height；
+ * - 断点 720/900/1200/1440 取自 styles.css 现有 @media 档位。
+ *
+ * 约束（审计 §5）：
+ * - Token 只做定义，不承载任何元素规则；不得在本文件写选择器规则。
+ * - 断点 custom properties 不能用于 @media 条件（CSS 规范限制），仅供
+ *   JS（getComputedStyle / matchMedia）与文档引用；媒体查询仍写字面值。
+ * - z-index Token 只管页面层叠加（sticky bar / floating bar 等），Semi
+ *   内部浮层（Modal/Drawer/Dropdown/Toast）保持 Semi 自身 z-index，不用
+ *   本组 Token 覆盖。
+ * - styles.css 顶部原有 :root 块仍在（本轮只加 import、不改现有规则），
+ *   与本文件重叠的 13 个变量取值逐字相同，后声明者胜、渲染不变；该旧块
+ *   的删除归后续迁移线（PR-ui-07）处理，本轮不碰。
+ */
+:root {
+  /* ============ color ============ */
+  --primary: #165dff;
+  --primary-soft: #eaf1ff;
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --border: #e6eaf0;
+  --text: #1d2129;
+  --text-primary: #1d2129;
+  --text-secondary: #475467;
+  --muted: #8a94a6;
+  --danger: var(--semi-color-danger, #f93920);
+  --success: #00a870;
+  --warning: #ff7d00;
+
+  /* ============ spacing（4 / 8 / 12 / 16 / 20 / 24 / 32） ============ */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ============ radius ============ */
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+
+  /* ============ typography ============ */
+  --font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-lg: 15px;
+  --font-size-xl: 18px;
+  --font-size-title: 20px;
+  --line-height-xs: 16px;
+  --line-height-sm: 20px;
+  --line-height-md: 22px;
+  --line-height-lg: 28px;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 650;
+
+  /* ============ layout ============ */
+  /* 页面外部留白唯一管理者是 .page-content（15/20/20），本组 Token 只作
+     同值复述供组件引用，页面不得另写外层 padding/margin/width。 */
+  --layout-page-padding-top: 15px;
+  --layout-page-padding-x: 20px;
+  --layout-page-padding-bottom: 20px;
+  /* 页面内容最大宽度：standard 表单/详情、wide 列表宽表；fluid/full 不封顶。 */
+  --layout-page-max-width-standard: 960px;
+  --layout-page-max-width-wide: 1280px;
+  --layout-content-gap: 16px;
+  --layout-section-gap: 16px;
+  --layout-form-label-width: 120px;
+  --layout-form-label-weight: 600;
+  --layout-form-row-height: 56px;
+  --layout-control-height: 38px;
+  --layout-card-padding: 16px 18px;
+
+  /* ============ z-index（仅页面层叠加，见文件头约束） ============ */
+  --z-sticky: 10;
+  --z-dropdown: 100;
+  --z-modal: 1000;
+  --z-drawer: 1010;
+  --z-toast: 1100;
+
+  /* ============ breakpoints（仅供 JS / 文档引用，不可用于 @media） ============ */
+  --breakpoint-mobile: 720px;
+  --breakpoint-tablet: 900px;
+  --breakpoint-desktop: 1200px;
+  --breakpoint-wide: 1440px;
+}
