@@ -45,6 +45,13 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
         lakalaAlipay: t("支付宝支付"),
         yeepayWechat: "微信支付",
         yeepayAlipay: "支付宝支付",
+        epayWechat: "微信支付",
+        epayAlipay: "支付宝支付",
+        epayQq: "QQ钱包支付",
+        codepayWechat: "微信支付",
+        codepayAlipay: "支付宝支付",
+        codepayQq: "QQ钱包支付",
+        alipayF2f: "支付宝当面付",
         huifuAlipay: t("支付宝支付"),
         // Apple Pay 品牌名不翻译
         applepay: "Apple Pay"
@@ -77,6 +84,13 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
         lakalaAlipay: "alipay",
         yeepayWechat: "wechat",
         yeepayAlipay: "alipay",
+        epayWechat: "wechat",
+        epayAlipay: "alipay",
+        epayQq: "qqpay",
+        codepayWechat: "wechat",
+        codepayAlipay: "alipay",
+        codepayQq: "qqpay",
+        alipayF2f: "alipay",
         huifuAlipay: "alipay"
     };
     const payIconName = (payment: string) => payIconMap[payment] || payment;

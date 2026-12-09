@@ -50,6 +50,9 @@ pub fn public_routes() -> Router<PublicState> {
         .route("/order/pay/notify/antom", post(antom_notify))
         .route("/order/pay/notify/paypal", post(paypal_notify))
         .route("/order/pay/notify/lakala", post(notify))
+        // 新聚合通道回调（易支付/码支付为 GET+POST，需先于 {payType} 注册）
+        .route("/order/pay/notify/epay", get(epay_notify).post(epay_notify))
+        .route("/order/pay/notify/codepay", get(codepay_notify).post(codepay_notify))
         .route("/order/pay/notify/{payType}", post(notify))
         .route("/order/pay/refundNotify/wechat", post(wechat_refund_notify))
         .route("/order/pay/refundNotify/{payType}", post(refund_notify))
@@ -244,6 +247,62 @@ async fn notify(
             )
                 .into_response())
         }
+        // —— 支付宝当面付（独立配置 alipayF2f*，不与网站支付串号）——
+        "alipayF2f" => {
+            let cfg = state.payment.pay.alipay_f2f_config().await?;
+            let public_key = cfg
+                .public_key
+                .clone()
+                .filter(|v| !v.trim().is_empty())
+                .ok_or_else(|| AppError(nextrade_core::Error::biz(1001, "支付宝当面付未配置：缺少 alipayF2fPublicKey")))?;
+            let form: Vec<(String, String)> = serde_urlencoded::from_bytes(&body)
+                .map_err(|e| AppError(nextrade_core::Error::Validation(format!("支付宝当面付回调报文非法: {e}"))))?;
+            let params: BTreeMap<String, String> = form.into_iter().collect();
+            nextrade_services::payment::channels::alipay_verify_notify(&public_key, &params)?;
+            // 四项核对：app_id / seller_id（配置了才强校验）/ out_trade_no / total_amount
+            if params.get("app_id").map(String::as_str) != Some(cfg.app_id.as_str()) {
+                return Ok((StatusCode::OK, "failure").into_response());
+            }
+            if !cfg.seller_id.trim().is_empty()
+                && params.get("seller_id").map(String::as_str) != Some(cfg.seller_id.as_str())
+            {
+                return Ok((StatusCode::OK, "failure").into_response());
+            }
+            let trade_status = params
+                .get("trade_status")
+                .map(String::as_str)
+                .unwrap_or_default();
+            if !matches!(trade_status, "TRADE_SUCCESS" | "TRADE_FINISHED") {
+                return Ok((StatusCode::OK, "failure").into_response());
+            }
+            let pay_sn = params
+                .get("out_trade_no")
+                .map(String::as_str)
+                .filter(|v| !v.trim().is_empty())
+                .ok_or_else(|| AppError(nextrade_core::Error::Validation("支付宝当面付回调缺少 out_trade_no".into())))?;
+            let expected = paylog_amount(&state, pay_sn).await;
+            let actual = params
+                .get("total_amount")
+                .and_then(|v| v.parse::<Decimal>().ok());
+            if expected.is_none() || actual.is_none() || expected != actual {
+                return Ok((StatusCode::OK, "failure").into_response());
+            }
+            let transaction_id = params.get("trade_no").map(String::as_str).unwrap_or_default();
+            state
+                .payment
+                .paylog
+                .mark_paid_by_pay_sn(pay_sn, transaction_id, &body_str)
+                .await?;
+            if let Err(e) = state
+                .payment
+                .paylog
+                .settle_order_by_pay_sn(pay_sn, transaction_id)
+                .await
+            {
+                tracing::warn!("支付宝当面付回调后推进订单状态失败: pay_sn={pay_sn}, err={e}");
+            }
+            Ok((StatusCode::OK, "success").into_response())
+        }
         // —— 支付宝 ——
         "ali" | "alipay" => {
             let public_key = configs
@@ -316,6 +375,122 @@ async fn notify(
             format!("支付渠道 {other} 回调验签待凭据联调（协议骨架已就绪）"),
         ))),
     }
+}
+
+/// 按 pay_sn 查 paylog 应付金额（新通道回调金额核对用）。
+async fn paylog_amount(state: &PublicState, pay_sn: &str) -> Option<Decimal> {
+    sqlx::query_scalar("SELECT pay_amount FROM paylog WHERE pay_sn=$1 ORDER BY paylog_id DESC LIMIT 1")
+        .bind(pay_sn)
+        .fetch_optional(&state.repos.pool)
+        .await
+        .ok()
+        .flatten()
+}
+
+/// 合并 query 与 form body 参数（易支付/码支付回调 GET+POST 双形态）。
+fn merged_params(query: &BTreeMap<String, String>, body: &Bytes) -> BTreeMap<String, String> {
+    let mut params = query.clone();
+    if !body.is_empty() {
+        if let Ok(form) = serde_urlencoded::from_bytes::<Vec<(String, String)>>(body) {
+            for (k, v) in form {
+                params.insert(k, v);
+            }
+        }
+    }
+    params
+}
+
+/// 验签通过后走统一支付成功链（mark_paid + settle）。
+async fn settle_paid(
+    state: &PublicState,
+    pay_sn: &str,
+    transaction_id: &str,
+    raw: &str,
+) -> Result<(), AppError> {
+    state
+        .payment
+        .paylog
+        .mark_paid_by_pay_sn(pay_sn, transaction_id, raw)
+        .await?;
+    if let Err(e) = state
+        .payment
+        .paylog
+        .settle_order_by_pay_sn(pay_sn, transaction_id)
+        .await
+    {
+        tracing::warn!("聚合支付回调后推进订单状态失败: pay_sn={pay_sn}, err={e}");
+    }
+    Ok(())
+}
+
+/// 易支付异步通知（彩虹易支付 V1：GET 为主，部分网关 POST form）。
+///
+/// 验签（MD5）+ `trade_status=TRADE_SUCCESS` + 金额核对后置已付，回纯文本 `success`。
+async fn epay_notify(
+    State(state): State<PublicState>,
+    Query(query): Query<BTreeMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    use nextrade_services::payment::aggpay;
+    let params = merged_params(&query, &body);
+    let cfg = aggpay::load_epay_config(&state.repos).await?;
+    if !cfg.is_configured() || !aggpay::md5_verify(&params, &cfg.key) {
+        return Ok((StatusCode::BAD_REQUEST, "fail").into_response());
+    }
+    if params.get("trade_status").map(String::as_str) != Some("TRADE_SUCCESS") {
+        // 非成功状态通知仅确认收到，不置已付
+        return Ok((StatusCode::OK, "success").into_response());
+    }
+    let pay_sn = params
+        .get("out_trade_no")
+        .map(String::as_str)
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| AppError(nextrade_core::Error::Validation("易支付回调缺少 out_trade_no".into())))?;
+    let actual = params.get("money").and_then(|v| v.parse::<Decimal>().ok());
+    let expected = paylog_amount(&state, pay_sn).await;
+    if expected.is_none() || actual.is_none() || expected != actual {
+        return Ok((StatusCode::BAD_REQUEST, "fail").into_response());
+    }
+    let trade_no = params.get("trade_no").map(String::as_str).unwrap_or_default();
+    let raw = serde_json::to_string(&params).unwrap_or_default();
+    settle_paid(&state, pay_sn, trade_no, &raw).await?;
+    Ok((StatusCode::OK, "success").into_response())
+}
+
+/// 码支付异步通知（CodePay：POST form 为主，return 跳转同参数 GET）。
+///
+/// 验签（MD5）+ `pay_no` 非空 + `price` 与本地金额核对 + `money>0` 后置已付，回 `success`。
+async fn codepay_notify(
+    State(state): State<PublicState>,
+    Query(query): Query<BTreeMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    use nextrade_services::payment::aggpay;
+    let params = merged_params(&query, &body);
+    let cfg = aggpay::load_codepay_config(&state.repos).await?;
+    if !cfg.is_configured() || !aggpay::md5_verify(&params, &cfg.key) {
+        return Ok((StatusCode::BAD_REQUEST, "fail").into_response());
+    }
+    let pay_sn = params
+        .get("pay_id")
+        .map(String::as_str)
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| AppError(nextrade_core::Error::Validation("码支付回调缺少 pay_id".into())))?;
+    let pay_no = params.get("pay_no").map(String::as_str).unwrap_or_default();
+    let price = params.get("price").and_then(|v| v.parse::<Decimal>().ok());
+    let money = params.get("money").and_then(|v| v.parse::<Decimal>().ok());
+    let expected = paylog_amount(&state, pay_sn).await;
+    if pay_no.trim().is_empty()
+        || expected.is_none()
+        || price.is_none()
+        || expected != price
+        || money.is_none_or(|m| m <= Decimal::ZERO)
+    {
+        return Ok((StatusCode::BAD_REQUEST, "fail").into_response());
+    }
+    let raw = serde_json::to_string(&params).unwrap_or_default();
+    settle_paid(&state, pay_sn, pay_no, &raw).await?;
+    Ok((StatusCode::OK, "success").into_response())
 }
 
 fn header_str(headers: &HeaderMap, name: &str) -> Option<String> {

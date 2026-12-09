@@ -9,6 +9,7 @@ pub mod credit_user;
 pub mod huifu_config;
 pub mod lakala_config;
 pub mod merchant_application;
+pub mod newpay_config;
 pub mod order_invoice;
 pub mod paylog;
 pub mod paylog_batch;
@@ -42,6 +43,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .merge(huifu_config::routes(state))
         .merge(lakala_config::routes(state))
         .merge(merchant_application::routes(state))
+        .merge(newpay_config::routes(state))
         .merge(order_invoice::routes(state))
         .merge(paylog::routes(state))
         .merge(paylog_batch::routes(state))
@@ -78,6 +80,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(huifu_config::implemented_routes());
     out.extend(lakala_config::implemented_routes());
     out.extend(merchant_application::implemented_routes());
+    out.extend(newpay_config::implemented_routes());
     out.extend(order_invoice::implemented_routes());
     out.extend(paylog::implemented_routes());
     out.extend(paylog_batch::implemented_routes());

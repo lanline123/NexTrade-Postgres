@@ -60,6 +60,15 @@ pub const CFG_USE_YABANPAY_ALIPAY: &str = "useYabanpayAlipay";
 pub const CFG_USE_YUNPAY: &str = "useYunpay";
 pub const CFG_USE_HUIFU: &str = "useHuifu";
 pub const CFG_USE_YEEPAY: &str = "useYeepay";
+pub const CFG_USE_EPAY: &str = "useEpay";
+pub const CFG_USE_EPAY_ALIPAY: &str = "useEpayAlipay";
+pub const CFG_USE_EPAY_WECHAT: &str = "useEpayWechat";
+pub const CFG_USE_EPAY_QQ: &str = "useEpayQq";
+pub const CFG_USE_CODEPAY: &str = "useCodepay";
+pub const CFG_USE_CODEPAY_ALIPAY: &str = "useCodepayAlipay";
+pub const CFG_USE_CODEPAY_WECHAT: &str = "useCodepayWechat";
+pub const CFG_USE_CODEPAY_QQ: &str = "useCodepayQq";
+pub const CFG_USE_ALIPAY_F2F: &str = "useAlipayF2f";
 pub const CFG_USE_OFFLINE: &str = "useOffline";
 pub const CFG_PAYMENT_ORDER: &str = "paymentOrder";
 pub const CFG_OFFLINE_PAY_BANK_ENABLE: &str = "offlinePayBankEnable";
@@ -120,6 +129,13 @@ pub fn pay_method_name(code: &str) -> String {
         "huifuAlipay" => "汇付支付宝".into(),
         "yeepayWechat" => "易宝微信".into(),
         "yeepayAlipay" => "易宝支付宝".into(),
+        "epayAlipay" => "易支付支付宝".into(),
+        "epayWechat" => "易支付微信".into(),
+        "epayQq" => "易支付QQ钱包".into(),
+        "codepayAlipay" => "码支付支付宝".into(),
+        "codepayWechat" => "码支付微信".into(),
+        "codepayQq" => "码支付QQ钱包".into(),
+        "alipayF2f" => "支付宝当面付".into(),
         "paypal" => "paypal".into(),
         "applepay" => "Apple Pay".into(),
         "offline" => "线下支付".into(),
@@ -175,7 +191,7 @@ pub fn payment_order_index(order_list: &[String], method: &str) -> usize {
     if let Some(index) = order_list.iter().position(|v| v == method) {
         return index;
     }
-    for prefix in ["yabanpay", "yunpay", "huifu", "lakala", "yeepay"] {
+    for prefix in ["yabanpay", "yunpay", "huifu", "lakala", "yeepay", "epay", "codepay"] {
         if method.starts_with(prefix) {
             if let Some(index) = order_list.iter().position(|v| v == prefix) {
                 return if method.contains("Wechat") {
@@ -246,6 +262,31 @@ pub fn available_payments(
         if !in_wechat {
             list.push("yeepayAlipay".into());
         }
+    }
+    if enabled(configs, CFG_USE_EPAY) {
+        if enabled(configs, CFG_USE_EPAY_WECHAT) {
+            list.push("epayWechat".into());
+        }
+        if enabled(configs, CFG_USE_EPAY_ALIPAY) && !in_wechat {
+            list.push("epayAlipay".into());
+        }
+        if enabled(configs, CFG_USE_EPAY_QQ) && !in_wechat {
+            list.push("epayQq".into());
+        }
+    }
+    if enabled(configs, CFG_USE_CODEPAY) {
+        if enabled(configs, CFG_USE_CODEPAY_WECHAT) {
+            list.push("codepayWechat".into());
+        }
+        if enabled(configs, CFG_USE_CODEPAY_ALIPAY) && !in_wechat {
+            list.push("codepayAlipay".into());
+        }
+        if enabled(configs, CFG_USE_CODEPAY_QQ) && !in_wechat {
+            list.push("codepayQq".into());
+        }
+    }
+    if enabled(configs, CFG_USE_ALIPAY_F2F) && !in_wechat {
+        list.push("alipayF2f".into());
     }
     if enabled(configs, CFG_USE_OFFLINE) && kind == "order" {
         list.push("offline".into());
@@ -500,6 +541,36 @@ mod tests {
         assert!(!list.contains(&"offline".to_string()));
         // 全部关闭 ⇒ 空
         assert!(available_payments(&HashMap::new(), "pc", "order").is_empty());
+    }
+
+    #[test]
+    fn available_payments_new_agg_channels() {
+        let configs = cfg(&[
+            (CFG_USE_EPAY, "1"),
+            (CFG_USE_EPAY_WECHAT, "1"),
+            (CFG_USE_EPAY_ALIPAY, "1"),
+            (CFG_USE_EPAY_QQ, "1"),
+            (CFG_USE_CODEPAY, "1"),
+            (CFG_USE_CODEPAY_WECHAT, "1"),
+            (CFG_USE_CODEPAY_ALIPAY, "0"),
+            (CFG_USE_CODEPAY_QQ, "1"),
+            (CFG_USE_ALIPAY_F2F, "1"),
+        ]);
+        let list = available_payments(&configs, "pc", "checkout");
+        assert_eq!(
+            list,
+            vec!["epayWechat", "epayAlipay", "epayQq", "codepayWechat", "codepayQq", "alipayF2f"]
+        );
+        // 微信环境排除支付宝/QQ/当面付类
+        let list = available_payments(&configs, "wechat", "checkout");
+        assert_eq!(list, vec!["epayWechat", "codepayWechat"]);
+        assert_eq!(pay_method_name("epayAlipay"), "易支付支付宝");
+        assert_eq!(pay_method_name("codepayQq"), "码支付QQ钱包");
+        assert_eq!(pay_method_name("alipayF2f"), "支付宝当面付");
+        // 父级排序：epay 在 paymentOrder 中时子方式跟随其后
+        let order = vec!["epay".to_string(), "wechat".to_string()];
+        assert_eq!(payment_order_index(&order, "epayWechat"), 0);
+        assert_eq!(payment_order_index(&order, "epayAlipay"), 1);
     }
 
     #[test]

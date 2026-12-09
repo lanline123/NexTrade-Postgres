@@ -88,6 +88,13 @@ const KNOWN_CHANNEL_TYPES = new Set([
   'lakalaalipay',
   'yeepaywechat',
   'yeepayalipay',
+  'epayalipay',
+  'epaywechat',
+  'epayqq',
+  'codepayalipay',
+  'codepaywechat',
+  'codepayqq',
+  'alipayf2f',
   'applepay',
 ]);
 
@@ -103,6 +110,9 @@ const CHANNEL_LABELS: Record<string, string> = {
   lakala: '拉卡拉',
   huifu: '汇付天下',
   yabanpay: 'YabandPay',
+  epay: '易支付',
+  codepay: '码支付',
+  alipayf2f: '支付宝当面付',
   applepay: 'Apple Pay',
 };
 
@@ -156,6 +166,8 @@ function localNowForInput(): string {
 
 function channelLabel(type: string): string {
   const lower = type.toLowerCase();
+  if (lower === 'alipayf2f') return CHANNEL_LABELS.alipayf2f;
+  if (lower.includes('qq')) return 'QQ钱包';
   if (lower.includes('wechat')) return CHANNEL_LABELS.wechat;
   if (lower.includes('alipay')) return CHANNEL_LABELS.alipay;
   if (lower.includes('yunshanfu')) return '云闪付';
@@ -190,6 +202,16 @@ function buildPayLink(payType: string, orderId: number, saleMode: boolean): stri
       return `/order/yeepay?payCode=${payType}&id=${orderId}${typeParam}`;
     case 'yeepayalipay':
       return `/order/yeepay?payCode=${payType}&id=${orderId}${typeParam}`;
+    case 'epayalipay':
+    case 'epaywechat':
+    case 'epayqq':
+      return `/order/epay?payCode=${payType}&id=${orderId}${typeParam}`;
+    case 'codepayalipay':
+    case 'codepaywechat':
+    case 'codepayqq':
+      return `/order/codepay?payCode=${payType}&id=${orderId}${typeParam}`;
+    case 'alipayf2f':
+      return `/order/alipayf2f?payCode=${payType}&id=${orderId}${typeParam}`;
     default:
       return null;
   }

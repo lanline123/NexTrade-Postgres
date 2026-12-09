@@ -1,3 +1,13 @@
+## 0.0.2 续 · 2026-12-09 批次（新增三个支付通道：易支付 / 码支付 / 支付宝当面付，未部署）
+
+### 新增
+
+- **三个新支付通道（我方新增，原版 Tigshop 无此三通道；平台级配置，与既有通道同口径）**：后台「设置 → 支付设置」新增三个页签，收银台（PC/H5）同步可选，支付成功一律走既有统一链 `mark_paid_by_pay_sn` + `settle_order_by_pay_sn` 置已付，`checkStatus` 轮询带渠道查单兜底。
+  - **易支付（彩虹易支付 V1 协议）**：配置 `useEpay` + 子开关 `useEpayAlipay/useEpayWechat/useEpayQq`（子方式码 `epayAlipay/epayWechat/epayQq`）、`epayGatewayUrl`（填到域名）/`epayPid`/`epayKey`（掩码）。下单 `POST {gateway}/mapi.php`（网络/响应异常自动回退 `submit.php` 跳转），回调 `GET/POST /api/order/pay/notify/epay`（MD5 验签 + `TRADE_SUCCESS` + 金额核对，回 `success`），查单/退款走 `{gateway}/api.php?act=order|refund`（退款不支持的网关报错提示人工退款）。设置接口 `epaySettings`/`saveEpay`。
+  - **码支付（CodePay `creat_order` 协议）**：配置 `useCodepay` + 子开关（子方式码 `codepayAlipay/codepayWechat/codepayQq`，协议 `type` 数字 1=支付宝/2=QQ钱包/3=微信）、`codepayGatewayUrl`/`codepayId`/`codepayKey`（掩码）/`codepayQueryUrl`（选填查单模板，含 `{pay_id}` 占位）。下单生成带签名 `creat_order` URL，回调 `/api/order/pay/notify/codepay`（MD5 验签 + `pay_no` + 金额核对）。**官方协议无退款接口，退款一律人工**（系统内发起退款返回人工处理提示）。注意：市面另有易支付兼容协议的同名「码支付」变体，与本通道不通用。设置接口 `codepaySettings`/`saveCodepay`。
+  - **支付宝当面付（官方扫码支付）**：独立于网站支付的另一套配置 `useAlipayF2f` + `alipayF2fAppid`/`alipayF2fPrivateKey`（掩码）/`alipayF2fPublicKey`/`alipayF2fSellerId`（选填），方式码 `alipayF2f`。下单 `alipay.trade.precreate` 出二维码，回调走通用通知入口 `payType=alipayF2f`（RSA2 验签 + app_id/seller_id/out_trade_no/total_amount 四项核对），查单 `alipay.trade.query`、退款 `alipay.trade.refund`。面向只能开通当面付的个人/小商家（个人签约需经营场所照片与本人同名营业执照；资料不全单笔 ≤2000 元、单日 ≤20000 元，费率 0.6%）。设置接口 `alipayF2fSettings`/`saveAlipayF2f`。
+  - 前端：PC 新增 `/order/epay`、`/order/codepay`、`/order/alipayf2f` 三个渠道页（复用统一收银台组件），支付方式列表与排序（`paymentOrder` 父级跟随）同步支持；H5 支付页对三通道走「打开网关收银台链接 + 轮询查单」分支，方式名/图标按子方式映射（微信/支付宝/QQ钱包/当面付）。
+
 ## 0.0.2 续 · 2026-11-22 批次（迁移 001/002 改写为 PostgreSQL 语法补正，未部署——补跑与补登记按报告执行计划由部署线另行实施）
 
 ### 修复

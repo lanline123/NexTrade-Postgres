@@ -225,6 +225,9 @@ use nextrade_services::payment::user_recharge_order::UserRechargeOrderService;
 use nextrade_services::payment::user_withdraw_apply::UserWithdrawApplyService;
 use nextrade_services::payment::with_draw_apply_client::WithDrawApplyClientService;
 use nextrade_services::payment::yeepay_config::YeepayConfigService;
+use nextrade_services::payment::newpay_config::{
+    AlipayF2fConfigService, CodepayConfigService, EpayConfigService,
+};
 use nextrade_services::system::admin_msg::AdminMsgService;
 use nextrade_services::system::app_version_admin::AppVersionAdminService;
 use nextrade_services::system::license::LicenseService;
@@ -624,6 +627,9 @@ async fn main() -> anyhow::Result<()> {
     let huifu_config = Arc::new(HuifuConfigService::new(repos.clone()));
     let lakala_config = Arc::new(LakalaConfigService::new(repos.clone()));
     let yeepay_config = Arc::new(YeepayConfigService::new(repos.clone()));
+    let epay_config = Arc::new(EpayConfigService::new(repos.clone()));
+    let codepay_config = Arc::new(CodepayConfigService::new(repos.clone()));
+    let alipay_f2f_config = Arc::new(AlipayF2fConfigService::new(repos.clone()));
     let refund_apply_admin = Arc::new(RefundApplyAdminService::new(repos.clone()));
     let account_panel = Arc::new(AccountPanelService::new(repos.clone()));
     let credit_order = Arc::new(CreditOrderService::new(repos.clone()));
@@ -655,6 +661,9 @@ async fn main() -> anyhow::Result<()> {
         huifu_config: huifu_config.clone(),
         lakala_config: lakala_config.clone(),
         yeepay_config: yeepay_config.clone(),
+        epay_config: epay_config.clone(),
+        codepay_config: codepay_config.clone(),
+        alipay_f2f_config: alipay_f2f_config.clone(),
         refund_apply_admin: refund_apply_admin.clone(),
         account_panel: account_panel.clone(),
         credit_order: credit_order.clone(),

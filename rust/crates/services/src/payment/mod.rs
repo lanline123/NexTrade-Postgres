@@ -1,6 +1,7 @@
 //! payment 领域服务。
 
 pub mod account_panel;
+pub mod aggpay;
 pub mod apple_pay;
 pub mod apple_pay_config;
 pub mod balance_pay;
@@ -13,6 +14,7 @@ pub mod gateway;
 pub mod huifu_config;
 pub mod lakala_config;
 pub mod merchant_application;
+pub mod newpay_config;
 pub mod order_invoice;
 pub mod pay;
 pub mod paylog;
@@ -63,6 +65,9 @@ pub struct Services {
     pub huifu_config: Arc<huifu_config::HuifuConfigService>,
     pub lakala_config: Arc<lakala_config::LakalaConfigService>,
     pub yeepay_config: Arc<yeepay_config::YeepayConfigService>,
+    pub epay_config: Arc<newpay_config::EpayConfigService>,
+    pub codepay_config: Arc<newpay_config::CodepayConfigService>,
+    pub alipay_f2f_config: Arc<newpay_config::AlipayF2fConfigService>,
     pub refund_apply_admin: Arc<refund_apply_admin::RefundApplyAdminService>,
     pub account_panel: Arc<account_panel::AccountPanelService>,
     pub credit_order: Arc<credit_order::CreditOrderService>,

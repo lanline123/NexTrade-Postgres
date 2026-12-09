@@ -320,11 +320,23 @@ export default function Pay() {
                         }
                     }
 
-                    const urlPayTypes = ["yabanpayWechat", "yabanpayAlipay", "paypal"];
+                    // 易支付/码支付（我方新增）：payInfo.url 为网关收银台地址，外部打开后轮询
+                    const urlPayTypes = [
+                        "yabanpayWechat",
+                        "yabanpayAlipay",
+                        "paypal",
+                        "epayAlipay",
+                        "epayWechat",
+                        "epayQq",
+                        "codepayAlipay",
+                        "codepayWechat",
+                        "codepayQq"
+                    ];
                     if (isOverseas()) {
                         urlPayTypes.push("stripe", "antom", "xendit");
                     }
-                    const codeUrlPayTypes = ["yunpayAlipay", "yunpayYunshanfu"];
+                    // 支付宝当面付（我方新增）：payInfo.codeUrl 为支付宝扫码链接，外部打开
+                    const codeUrlPayTypes = ["yunpayAlipay", "yunpayYunshanfu", "alipayF2f"];
                     if (urlPayTypes.includes(paymentType) || codeUrlPayTypes.includes(paymentType)) {
                         const externalUrl = urlPayTypes.includes(paymentType) ? result.payInfo?.url : result.payInfo?.codeUrl;
                         launched = openExternalPaymentUrl(externalUrl, {

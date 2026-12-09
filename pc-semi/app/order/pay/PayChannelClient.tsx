@@ -17,7 +17,7 @@ import { apiGet } from '@/lib/client-api';
 
 import { useTranslation } from 'react-i18next';
 import { currencySymbol } from '@/lib/currency';
-type Brand = 'alipay' | 'wechat' | 'paypal' | 'stripe' | 'huifu' | 'lakala' | 'yeepay' | 'yabanpay' | 'yunpay';
+type Brand = 'alipay' | 'wechat' | 'paypal' | 'stripe' | 'huifu' | 'lakala' | 'yeepay' | 'yabanpay' | 'yunpay' | 'epay' | 'codepay' | 'alipayf2f';
 
 interface PayOrder {
   orderSn?: string;
@@ -36,6 +36,9 @@ const BRAND_LABELS: Record<Brand, string> = {
   yeepay: '易宝支付',
   yabanpay: 'YabandPay',
   yunpay: '云闪付',
+  epay: '易支付',
+  codepay: '码支付',
+  alipayf2f: '支付宝当面付',
 };
 
 function brandPayType(brand: Brand, query: URLSearchParams): string {
@@ -44,6 +47,7 @@ function brandPayType(brand: Brand, query: URLSearchParams): string {
   if (brand === 'alipay' || brand === 'wechat' || brand === 'paypal' || brand === 'stripe') return brand;
   if (brand === 'yabanpay') return `yabanpay_${type === 'alipay' ? 'alipay' : 'wechat'}`;
   if (brand === 'yunpay') return `yunpay_${type === 'alipay' ? 'alipay' : type === 'yunshanfu' ? 'yunshanfu' : 'wechat'}`;
+  if (brand === 'alipayf2f') return payCode || 'alipayF2f';
   if (payCode) return payCode;
   return `${brand}${type === 'alipay' ? 'Alipay' : 'Wechat'}`;
 }

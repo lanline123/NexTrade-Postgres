@@ -41,7 +41,7 @@ use nextrade_infrastructure::db::repo::payment::pay::{PayOrderRow, PayRepository
 use nextrade_infrastructure::db::Repositories;
 
 /// 本域涉及的全部配置键（一次查询）。
-const CONFIG_KEYS: [&str; 32] = [
+const CONFIG_KEYS: [&str; 41] = [
     nextrade_core::models::payment::pay::CFG_USE_WECHAT,
     nextrade_core::models::payment::pay::CFG_USE_ALIPAY,
     nextrade_core::models::payment::pay::CFG_USE_PAYPAL,
@@ -74,6 +74,15 @@ const CONFIG_KEYS: [&str; 32] = [
     nextrade_core::models::payment::pay::CFG_APPLE_ACQUIRER_KEY,
     nextrade_core::models::payment::pay::CFG_USE_OFFLINE,
     nextrade_core::models::payment::pay::CFG_PAYMENT_ORDER,
+    nextrade_core::models::payment::pay::CFG_USE_EPAY,
+    nextrade_core::models::payment::pay::CFG_USE_EPAY_ALIPAY,
+    nextrade_core::models::payment::pay::CFG_USE_EPAY_WECHAT,
+    nextrade_core::models::payment::pay::CFG_USE_EPAY_QQ,
+    nextrade_core::models::payment::pay::CFG_USE_CODEPAY,
+    nextrade_core::models::payment::pay::CFG_USE_CODEPAY_ALIPAY,
+    nextrade_core::models::payment::pay::CFG_USE_CODEPAY_WECHAT,
+    nextrade_core::models::payment::pay::CFG_USE_CODEPAY_QQ,
+    nextrade_core::models::payment::pay::CFG_USE_ALIPAY_F2F,
 ];
 
 /// 订单支付域服务。
@@ -298,6 +307,34 @@ impl PayService {
         if pay_status == PAY_STATUS_PAID {
             return Ok(1);
         }
+        // —— 新聚合通道（易支付/码支付/当面付）轮询兜底：查渠道状态，已付则走统一链置已付 ——
+        let latest: Option<(String, String, i32, rust_decimal::Decimal)> = sqlx::query_as(
+            "SELECT pay_sn, pay_code, pay_status, pay_amount FROM paylog WHERE order_id = $1 ORDER BY paylog_id DESC LIMIT 1",
+        )
+        .bind(order_id)
+        .fetch_optional(&self.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        if let Some((pay_sn, pay_code, log_status, log_amount)) = latest {
+            if log_status == 1 {
+                return Ok(1);
+            }
+            if crate::payment::aggpay::is_new_pay_type(&pay_code) {
+                let paid_tx = self.query_new_channel_paid(&pay_code, &pay_sn, log_amount).await;
+                if let Some(transaction_id) = paid_tx {
+                    let paylog_svc =
+                        crate::payment::paylog::PaylogService::new(self.repos.clone());
+                    paylog_svc
+                        .mark_paid_by_pay_sn(&pay_sn, &transaction_id, "checkStatus渠道查单兜底")
+                        .await?;
+                    if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, &transaction_id).await {
+                        tracing::warn!("checkStatus 查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
+                    }
+                    return Ok(1);
+                }
+                return Ok(pay_status);
+            }
+        }
         let last = self
             .repo()
             .find_last_success_paylog(order_id, 0)
@@ -502,6 +539,14 @@ impl PayService {
                 let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, "antom", &format!("Antom-订单{}", order.order_sn)).await?;
                 let pay_info = self.antom_create(&order, user_id, client_type, &pay_sn).await?;
+                return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
+            }
+            other if crate::payment::aggpay::is_new_pay_type(other) => {
+                let order_id = q.id.unwrap_or(0);
+                let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
+                let client_type = q.code.as_deref().unwrap_or("pc");
+                let pay_sn = self.create_pending_paylog(&order, other, &format!("{}-订单{}", pay_method_name(other), order.order_sn)).await?;
+                let pay_info = self.agg_create(&order, other, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
             }
             other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
@@ -1182,6 +1227,24 @@ impl PayService {
             "stripe" => self.stripe_refund(&paylog.transaction_id, refund_sn, refund_amount).await,
             "paypal" => self.paypal_refund(&paylog.transaction_id, refund_sn, refund_amount).await,
             "xendit" => self.xendit_refund(&paylog.transaction_id, refund_sn, refund_amount).await,
+            "alipayF2f" => {
+                let cfg = crate::payment::aggpay::load_alipay_f2f_config(&self.repos).await?;
+                if !cfg.is_configured() {
+                    return Err(Error::biz(1001, format!("支付宝当面付未配置：缺少 {}", cfg.missing().join("/"))));
+                }
+                crate::payment::aggpay::alipay_f2f_refund(&cfg, pay_sn, refund_sn, &refund_amount.to_string()).await
+            }
+            other if crate::payment::aggpay::EPAY_TYPES.contains(&other) => {
+                let cfg = crate::payment::aggpay::load_epay_config(&self.repos).await?;
+                if !cfg.is_configured() {
+                    return Err(Error::biz(1001, format!("易支付未配置：缺少 {}", cfg.missing().join("/"))));
+                }
+                crate::payment::aggpay::epay_refund(&cfg, pay_sn, refund_sn, &refund_amount.to_string()).await
+            }
+            other if crate::payment::aggpay::CODEPAY_TYPES.contains(&other) => {
+                // 码支付官方协议无退款接口，退款走网关后台人工处理
+                Err(Error::biz(500, format!("码支付渠道不支持接口退款，请在码支付网关后台人工退款（方式 {other}）")))
+            }
             other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
                 self.generic_channel_refund(other, pay_sn, refund_sn, refund_amount).await
             }
@@ -1569,6 +1632,9 @@ impl PayService {
             "stripe" => self.stripe_create(&order, client_type, &pay_sn).await?,
             "xendit" => self.xendit_create(&order, client_type, &pay_sn).await?,
             "antom" => self.antom_create(&order, user_id, client_type, &pay_sn).await?,
+            other if crate::payment::aggpay::is_new_pay_type(other) => {
+                self.agg_create(&order, other, client_type, &pay_sn).await?
+            }
             other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
                 self.generic_channel_create(&order, other, client_type, &pay_sn).await?
             }
@@ -1581,6 +1647,124 @@ impl PayService {
             pay_info: Some(pay_info),
             code: None,
         })
+    }
+
+    /// 读取支付宝当面付配置（供回调验签使用）。
+    pub async fn alipay_f2f_config(&self) -> Result<crate::payment::aggpay::AlipayF2fConfig> {
+        crate::payment::aggpay::load_alipay_f2f_config(&self.repos).await
+    }
+
+    /// 新聚合通道下单分发（易支付 / 码支付 / 支付宝当面付，我方新增）。
+    ///
+    /// 返回前端统一的 `{paySn, payType, codeUrl, url}`：PC 渠道页优先以
+    /// `codeUrl` 渲染二维码，`url` 为收银台跳转地址（H5 打开）。
+    async fn agg_create(
+        &self,
+        order: &PayOrderRow,
+        pay_type: &str,
+        client_type: &str,
+        pay_sn: &str,
+    ) -> Result<serde_json::Value> {
+        use crate::payment::aggpay;
+        let pc_domain = self.config_value("pcDomain").await?.unwrap_or_default();
+        if pc_domain.trim().is_empty() {
+            return Err(Error::biz(1001, "pcDomain 未配置，无法生成支付回调地址"));
+        }
+        let pc = pc_domain.trim_end_matches('/');
+        let subject = format!("订单{}", order.order_sn);
+        let money = order.unpaid_amount.to_string();
+        let return_url = format!("{pc}/member/order/info?id={}", order.order_id);
+        if let Some(sub) = aggpay::epay_sub_type(pay_type) {
+            let cfg = aggpay::load_epay_config(&self.repos).await?;
+            if !cfg.is_configured() {
+                return Err(Error::biz(1001, format!("易支付未配置：缺少 {}（设置-支付设置-易支付）", cfg.missing().join("/"))));
+            }
+            let notify_url = format!("{pc}/api/order/pay/notify/epay");
+            return match aggpay::epay_create(&cfg, sub, pay_sn, &subject, &money, &notify_url, &return_url, client_type).await {
+                Ok((qrcode, payurl)) => Ok(serde_json::json!({
+                    "paySn": pay_sn, "payType": pay_type, "codeUrl": qrcode, "url": payurl,
+                })),
+                Err(e) => {
+                    let msg = e.to_string();
+                    // 仅网络/响应类失败才回退 submit.php 页面跳转下单；网关业务报错（如签名/余额）直接透出
+                    if msg.contains("网络异常") || msg.contains("响应解析失败") || msg.contains("响应缺少") {
+                        let url = aggpay::epay_submit_url(&cfg, sub, pay_sn, &subject, &money, &notify_url, &return_url);
+                        Ok(serde_json::json!({
+                            "paySn": pay_sn, "payType": pay_type, "codeUrl": "", "url": url,
+                        }))
+                    } else {
+                        Err(e)
+                    }
+                }
+            };
+        }
+        if let Some(sub) = aggpay::codepay_sub_type(pay_type) {
+            let cfg = aggpay::load_codepay_config(&self.repos).await?;
+            if !cfg.is_configured() {
+                return Err(Error::biz(1001, format!("码支付未配置：缺少 {}（设置-支付设置-码支付）", cfg.missing().join("/"))));
+            }
+            let notify_url = format!("{pc}/api/order/pay/notify/codepay");
+            let url = aggpay::codepay_create_url(&cfg, sub, pay_sn, &money, &notify_url, &return_url);
+            return Ok(serde_json::json!({
+                "paySn": pay_sn, "payType": pay_type, "codeUrl": url.clone(), "url": url,
+            }));
+        }
+        if pay_type == aggpay::ALIPAY_F2F_TYPE {
+            let cfg = aggpay::load_alipay_f2f_config(&self.repos).await?;
+            if !cfg.is_configured() {
+                return Err(Error::biz(1001, format!("支付宝当面付未配置：缺少 {}（设置-支付设置-支付宝当面付）", cfg.missing().join("/"))));
+            }
+            let notify_url = format!("{pc}/api/order/pay/notify/alipayF2f");
+            let qr = aggpay::alipay_f2f_precreate(&cfg, pay_sn, &subject, &money, &notify_url).await?;
+            return Ok(serde_json::json!({
+                "paySn": pay_sn, "payType": pay_type, "codeUrl": qr, "url": "",
+            }));
+        }
+        Err(Error::biz_msg(MSG_CHANNEL_UNMIGRATED))
+    }
+
+    /// 新聚合通道查单兜底（checkStatus 用）：已付返回交易号，查不到/未付/渠道异常返回 `None`。
+    async fn query_new_channel_paid(
+        &self,
+        pay_code: &str,
+        pay_sn: &str,
+        amount: rust_decimal::Decimal,
+    ) -> Option<String> {
+        use crate::payment::aggpay;
+        if aggpay::EPAY_TYPES.contains(&pay_code) {
+            let cfg = aggpay::load_epay_config(&self.repos).await.ok()?;
+            if !cfg.is_configured() {
+                return None;
+            }
+            return match aggpay::epay_query(&cfg, pay_sn).await {
+                Ok((true, trade_no)) => Some(trade_no),
+                _ => None,
+            };
+        }
+        if aggpay::CODEPAY_TYPES.contains(&pay_code) {
+            let cfg = aggpay::load_codepay_config(&self.repos).await.ok()?;
+            if !cfg.is_configured() {
+                return None;
+            }
+            return match aggpay::codepay_query(&cfg, pay_sn).await {
+                Ok(Some(true)) => Some(String::new()),
+                _ => None,
+            };
+        }
+        if pay_code == aggpay::ALIPAY_F2F_TYPE {
+            let cfg = aggpay::load_alipay_f2f_config(&self.repos).await.ok()?;
+            if !cfg.is_configured() {
+                return None;
+            }
+            if let Ok(Some((trade_no, total))) = aggpay::alipay_f2f_query(&cfg, pay_sn).await {
+                // 金额核对：渠道总额与本地 paylog 金额一致才置已付
+                if total.parse::<rust_decimal::Decimal>().is_ok_and(|v| v == amount) {
+                    return Some(trade_no);
+                }
+            }
+            return None;
+        }
+        None
     }
 
     /// 额外支付渠道的通用网关下单适配器（汇付/拉卡拉/易宝等）。
@@ -1791,6 +1975,7 @@ impl PayService {
             "stripe" => self.stripe_create(&pseudo, client_type, &pay_sn).await?,
             "xendit" => self.xendit_create(&pseudo, client_type, &pay_sn).await?,
             "antom" => self.antom_create(&pseudo, uid, client_type, &pay_sn).await?,
+            other if crate::payment::aggpay::is_new_pay_type(other) => self.agg_create(&pseudo, other, client_type, &pay_sn).await?,
             other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
             _ => return Err(Error::biz(1001, "该支付方式暂不支持定金支付")),
         };

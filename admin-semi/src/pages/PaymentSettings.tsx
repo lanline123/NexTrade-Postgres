@@ -45,6 +45,13 @@ const paymentOrderOptions = [
   { label: '拉卡拉-支付宝', value: 'lakalaAlipay' },
   { label: '易宝-微信支付', value: 'yeepayWechat' },
   { label: '易宝-支付宝', value: 'yeepayAlipay' },
+  { label: '易支付-支付宝', value: 'epayAlipay' },
+  { label: '易支付-微信支付', value: 'epayWechat' },
+  { label: '易支付-QQ钱包', value: 'epayQq' },
+  { label: '码支付-支付宝', value: 'codepayAlipay' },
+  { label: '码支付-微信支付', value: 'codepayWechat' },
+  { label: '码支付-QQ钱包', value: 'codepayQq' },
+  { label: '支付宝当面付', value: 'alipayF2f' },
   { label: 'PayPal', value: 'paypal' },
   { label: 'Apple Pay', value: 'applepay' },
 ];
@@ -880,7 +887,170 @@ const yeepayTab: PaymentTabDef = {
     '易宝支付（YeePay）聚合收单，一次接入即可同时支持微信、支付宝收款。开启后，支付页面将展示「微信支付」「支付宝支付」两个选项，用户付款体验与原生一致、对易宝渠道无感知。以下参数需先在易宝商户平台开通商户后获取，密钥相关请妥善保管、切勿外泄。',
 };
 
-const otherPayTabs = [payPalTab, huifuTab, lakalaTab, yeepayTab];
+const epayTab: PaymentTabDef = {
+  key: 'epay',
+  label: '易支付',
+  title: '易支付',
+  getApi: '/setting/config/epaySettings',
+  saveApi: '/setting/config/saveEpay',
+  sections: [
+    {
+      title: '易支付设置',
+      fields: [
+        'useEpay',
+        'useEpayAlipay',
+        'useEpayWechat',
+        'useEpayQq',
+        'epayGatewayUrl',
+        'epayPid',
+        'epayKey',
+      ],
+    },
+  ],
+  labels: {
+    useEpay: '是否开启',
+    useEpayAlipay: '支付宝子方式',
+    useEpayWechat: '微信子方式',
+    useEpayQq: 'QQ钱包子方式',
+    epayGatewayUrl: '网关地址',
+    epayPid: '商户 ID（pid）',
+    epayKey: '商户密钥（key）',
+  },
+  controls: {
+    useEpay: 'options',
+    useEpayAlipay: 'options',
+    useEpayWechat: 'options',
+    useEpayQq: 'options',
+  },
+  options: {
+    useEpay: supportRadio('开启', '关闭'),
+    useEpayAlipay: supportRadio('开启', '关闭'),
+    useEpayWechat: supportRadio('开启', '关闭'),
+    useEpayQq: supportRadio('开启', '关闭'),
+  },
+  rules: {
+    useEpayAlipay: { visibleWhen: { field: 'useEpay', equals: 1 } },
+    useEpayWechat: { visibleWhen: { field: 'useEpay', equals: 1 } },
+    useEpayQq: { visibleWhen: { field: 'useEpay', equals: 1 } },
+    epayGatewayUrl: { visibleWhen: { field: 'useEpay', equals: 1 } },
+    epayPid: { visibleWhen: { field: 'useEpay', equals: 1 } },
+    epayKey: { visibleWhen: { field: 'useEpay', equals: 1 } },
+  },
+  fieldHelp: {
+    epayGatewayUrl: '易支付网关域名，填到域名即可（如 https://pay.example.com），程序自动拼接 /mapi.php、/api.php；兼容彩虹易支付 V1 协议的任意网关',
+    epayPid: '在易支付网关商户后台获取的商户 ID（pid）',
+    epayKey: '易支付商户密钥（key），仅用于 MD5 签名，请妥善保管、切勿外泄；如无需更换，保持原样直接提交即可',
+  },
+  notice:
+    '易支付（彩虹易支付 V1 协议）聚合通道：一个网关可同时出支付宝、微信、QQ钱包三个子方式，收银台按子方式开关展示。下单走网关 mapi.php（网络异常时自动回退 submit.php 跳转），异步通知验签后自动置已付；退款走网关 api.php?act=refund（部分网关不支持，不支持时需在网关后台人工退款）。请选用正规运营的易支付网关，密钥切勿外泄。',
+};
+
+const codepayTab: PaymentTabDef = {
+  key: 'codepay',
+  label: '码支付',
+  title: '码支付',
+  getApi: '/setting/config/codepaySettings',
+  saveApi: '/setting/config/saveCodepay',
+  sections: [
+    {
+      title: '码支付设置',
+      fields: [
+        'useCodepay',
+        'useCodepayAlipay',
+        'useCodepayWechat',
+        'useCodepayQq',
+        'codepayGatewayUrl',
+        'codepayId',
+        'codepayKey',
+        'codepayQueryUrl',
+      ],
+    },
+  ],
+  labels: {
+    useCodepay: '是否开启',
+    useCodepayAlipay: '支付宝子方式',
+    useCodepayWechat: '微信子方式',
+    useCodepayQq: 'QQ钱包子方式',
+    codepayGatewayUrl: '网关地址',
+    codepayId: '商户 ID',
+    codepayKey: '商户密钥（key）',
+    codepayQueryUrl: '查单地址模板',
+  },
+  controls: {
+    useCodepay: 'options',
+    useCodepayAlipay: 'options',
+    useCodepayWechat: 'options',
+    useCodepayQq: 'options',
+  },
+  options: {
+    useCodepay: supportRadio('开启', '关闭'),
+    useCodepayAlipay: supportRadio('开启', '关闭'),
+    useCodepayWechat: supportRadio('开启', '关闭'),
+    useCodepayQq: supportRadio('开启', '关闭'),
+  },
+  rules: {
+    useCodepayAlipay: { visibleWhen: { field: 'useCodepay', equals: 1 } },
+    useCodepayWechat: { visibleWhen: { field: 'useCodepay', equals: 1 } },
+    useCodepayQq: { visibleWhen: { field: 'useCodepay', equals: 1 } },
+    codepayGatewayUrl: { visibleWhen: { field: 'useCodepay', equals: 1 } },
+    codepayId: { visibleWhen: { field: 'useCodepay', equals: 1 } },
+    codepayKey: { visibleWhen: { field: 'useCodepay', equals: 1 } },
+    codepayQueryUrl: { visibleWhen: { field: 'useCodepay', equals: 1 } },
+  },
+  fieldHelp: {
+    codepayGatewayUrl: '码支付网关域名，填到域名即可，程序自动拼接 /creat_order/；本通道按 CodePay creat_order 协议接入，与易支付兼容协议的「码支付」变体不通用，接入前请向网关确认协议类型',
+    codepayId: '在码支付网关商户后台获取的商户 ID',
+    codepayKey: '码支付商户密钥（key），仅用于 MD5 签名，请妥善保管、切勿外泄；如无需更换，保持原样直接提交即可',
+    codepayQueryUrl: '选填，各网关查单接口不统一：按网关文档填写含 {pay_id} 占位的查单 URL，收银台轮询时用它兜底查单；留空则只靠异步通知置已付',
+  },
+  notice:
+    '码支付（CodePay creat_order 协议）聚合通道：子方式 type 为数字（1=支付宝、2=QQ钱包、3=微信）。码支付官方协议没有退款接口，本渠道退款需在码支付网关后台人工处理，系统内发起退款会给出人工处理提示。市面另有易支付兼容协议的同名「码支付」平台，与本通道协议不同，请勿混填。',
+};
+
+const alipayF2fTab: PaymentTabDef = {
+  key: 'alipayF2f',
+  label: '支付宝当面付',
+  title: '支付宝当面付',
+  getApi: '/setting/config/alipayF2fSettings',
+  saveApi: '/setting/config/saveAlipayF2f',
+  sections: [
+    {
+      title: '支付宝当面付设置',
+      fields: [
+        'useAlipayF2f',
+        'alipayF2fAppid',
+        'alipayF2fPrivateKey',
+        'alipayF2fPublicKey',
+        'alipayF2fSellerId',
+      ],
+    },
+  ],
+  labels: {
+    useAlipayF2f: '是否开启',
+    alipayF2fAppid: '应用 APPID',
+    alipayF2fPrivateKey: '应用私钥',
+    alipayF2fPublicKey: '支付宝公钥',
+    alipayF2fSellerId: '签约账号 PID（seller_id）',
+  },
+  controls: { useAlipayF2f: 'options' },
+  options: { useAlipayF2f: supportRadio('开启', '关闭') },
+  rules: {
+    alipayF2fAppid: { visibleWhen: { field: 'useAlipayF2f', equals: 1 } },
+    alipayF2fPrivateKey: { visibleWhen: { field: 'useAlipayF2f', equals: 1 } },
+    alipayF2fPublicKey: { visibleWhen: { field: 'useAlipayF2f', equals: 1 } },
+    alipayF2fSellerId: { visibleWhen: { field: 'useAlipayF2f', equals: 1 } },
+  },
+  fieldHelp: {
+    alipayF2fAppid: '在支付宝开放平台创建应用并签约「当面付」后获取的 APPID；与电脑/手机网站支付是不同产品，需单独签约、单独绑定到本应用',
+    alipayF2fPrivateKey: '应用私钥（RSA2），用支付宝密钥工具生成，公钥上传至开放平台应用；私钥请妥善保管、不要外泄。如无需更换，保持原样直接提交即可',
+    alipayF2fPublicKey: '在开放平台应用详情→开发设置中获取的支付宝公钥（注意不是应用公钥），用于回调验签',
+    alipayF2fSellerId: '选填，签约支付宝账号的 PID（2088 开头）；填写后回调会强校验 seller_id 与金额、APPID 一并核对，不填则只校验其余三项',
+  },
+  notice:
+    '支付宝当面付（官方扫码支付）独立通道，与「支付宝」网站支付互不影响、配置不共用，适合只能开通当面付的个人/小商家：收银台每单生成一个收款二维码，用户扫码付款。个人账号签约需提交经营场所照片与本人同名营业执照；资料不全时收款受限（单笔 ≤ 2000 元、单日 ≤ 20000 元），费率 0.6%（支付宝官方现行口径）。签约后还需在开放平台把当面付绑定到本应用并配置密钥，回调才会生效。',
+};
+
+const otherPayTabs = [payPalTab, huifuTab, lakalaTab, yeepayTab, epayTab, codepayTab, alipayF2fTab];
 
 type Translate = (key: string) => string;
 
