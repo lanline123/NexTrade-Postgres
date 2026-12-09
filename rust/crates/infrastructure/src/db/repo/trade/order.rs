@@ -463,11 +463,19 @@ impl OrderRepository {
     ///
     /// 状态值口径见 `java/database/pure.sql` 的 `order.order_status` 列注释
     /// （`1` = 已确定/待发货）。**不要改回 10**：库中不存在该状态。
+    ///
+    /// PR #8 INV-4：条件除 `pay_status <> 2` 外必须含 `order_status = 0`
+    /// （待付款）——与取消的 `transition_status(UNPAID → CANCELED)` 争用
+    /// 同一行同一状态列：订单已被取消（order_status=3）时支付回调不得
+    /// 把它改写回已付/待发货（否则出现「已支付 + 库存已回补」终态）。
+    /// 预售尾款路径已核对：定金到账只走 `settle_presale_deposit`（不动
+    /// order_status/pay_status），尾款到账调本函数时订单仍为待付款，
+    /// 本条件不误伤两段式预售。
     pub async fn mark_paid(&self, order_id: i32, pay_time: i32, paid_amount: rust_decimal::Decimal) -> Result<bool> {
         let affected = sqlx::query(
             "UPDATE \"order\" SET pay_status = 2, paid_amount = $1, pay_time = $2,
              unpaid_amount = 0, order_status = 1
-             WHERE order_id = $3 AND pay_status <> 2",
+             WHERE order_id = $3 AND pay_status <> 2 AND order_status = 0",
         )
         .bind(paid_amount)
         .bind(pay_time)
@@ -593,6 +601,21 @@ mod tests {
         assert!(
             stmt.contains("$48"),
             "加列后占位符应达 $48（列数与绑定数对齐）"
+        );
+    }
+
+    /// PR #8 INV-4 回归钉：mark_paid 必须与取消争用同一状态列——
+    /// 条件含 `order_status = 0`，已取消订单不得被支付回调改写回已付。
+    #[test]
+    fn mark_paid_requires_unpaid_order_status() {
+        let src = include_str!("order.rs");
+        let start = src
+            .find("pub async fn mark_paid")
+            .expect("mark_paid 必须存在");
+        let stmt = &src[start..(start + 1200).min(src.len())];
+        assert!(
+            stmt.contains("pay_status <> 2 AND order_status = 0"),
+            "mark_paid 条件必须同时含 pay_status <> 2 与 order_status = 0"
         );
     }
 }

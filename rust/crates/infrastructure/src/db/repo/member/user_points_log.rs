@@ -111,6 +111,29 @@ impl UserPointsLogRepository {
 
         Ok(())
     }
+
+    /// 该订单是否已发放过同名赠分流水（PR #8 INV-5 积分钩子防重）。
+    ///
+    /// `inc_points` 写流水时 `change_type=1`、`relation_type=1`、
+    /// `relation_id=订单ID`；按 (user_id, relation_id, change_desc)
+    /// 查存即可判定同一订单的同名赠分是否已发生。
+    pub async fn has_order_point_grant(
+        &self,
+        user_id: i32,
+        order_id: i32,
+        desc: &str,
+    ) -> Result<bool> {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM \"user_points_log\" WHERE \"user_id\" = $1 AND \"relation_type\" = 1 AND \"relation_id\" = $2 AND \"change_desc\" = $3",
+        )
+        .bind(user_id)
+        .bind(order_id)
+        .bind(desc)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(count > 0)
+    }
 }
 
 fn map_err(e: sqlx::Error) -> Error {

@@ -2462,11 +2462,16 @@ impl OrderService {
             return Err(Error::Conflict("当前订单状态不可取消".into()));
         }
 
-        // 原子状态流转：0 → 40
+        // 原子状态流转：UNPAID → CANCELED
         let ok = self
             .repos.trade.order
             .transition_status(order_id, &[status::UNPAID], status::CANCELED)
             .await?;
+        // PR #8 INV-6 次要瑕疵修正：`!ok` 检查必须在写 cancel_remark 之前，
+        // 流转失败（并发已变更状态）时不得先把取消备注写进他人状态的订单。
+        if !ok {
+            return Err(Error::Conflict("订单状态已变更，请刷新后重试".into()));
+        }
         // Java `cancelOrder(..., description)`:`order.cancel_remark = 取消原因`
         let remark = reason.map(str::trim).filter(|s| !s.is_empty());
         if let Some(remark) = remark {
@@ -2476,9 +2481,6 @@ impl OrderService {
                 .execute(&self.repos.pool)
                 .await
                 .map_err(|e| Error::Database(e.to_string()))?;
-        }
-        if !ok {
-            return Err(Error::Conflict("订单状态已变更，请刷新后重试".into()));
         }
 
         // 回滚库存
@@ -2504,7 +2506,11 @@ impl OrderService {
             {
                 continue;
             }
-            if let Err(e) = self.product.restore_stock(pid, Some(item.sku_id), qty).await {
+            // PR #8 INV-1：无 SKU 行 sku_id=0 必须传 None 走商品级库存，
+            // 无条件 Some(0) 会更新 product_sku.sku_id=0（0 行、库存永不恢复）。
+            // 与拍卖违约回滚/退款关单的既有正确口径一致。
+            let sku = (item.sku_id > 0).then_some(item.sku_id);
+            if let Err(e) = self.product.restore_stock(pid, sku, qty).await {
                 tracing::error!("取消订单回滚库存失败 order={order_id} product={pid}: {e}");
             }
         }
@@ -2558,9 +2564,22 @@ impl OrderService {
         }
 
         let now = utils::now_seconds() as i32;
-        self.repos.trade.order
+        // PR #8 INV-4/INV-5：必须检查 mark_paid 返回值。返回 false =
+        // 本次没有真正完成流转（订单已被取消、或并发回调已先行付清），
+        // 绝不执行支付后置钩子（否则积分/卡券/对账/会员记账会重复执行）。
+        // 与余额支付等既有正确调用方口径一致。注意：false 不报错——
+        // 渠道重复通知属常态，按幂等跳过处理；「渠道已扣款但订单已
+        // 取消」的资金补偿策略属产品裁定，未定前仅记日志留痕。
+        let marked = self
+            .repos.trade.order
             .mark_paid(order_id, now, paid_amount)
             .await?;
+        if !marked {
+            tracing::warn!(
+                "订单支付流转未生效（已取消或已付清），跳过后置钩子: {order_id}"
+            );
+            return Ok(());
+        }
 
         self.run_post_payment_hooks(&order, paid_amount).await;
 
@@ -2586,7 +2605,11 @@ impl OrderService {
     ///
     /// 幂等前提：调用方须保证仅在订单本次真正完成付清流转时调用一次
     /// （已付守卫 / mark_paid 条件更新 / 状态机门控）；各钩子自身另有
-    /// 订单级防重（分销整单防重、派送单订单级幂等、拆单按父单状态守卫）。
+    /// 订单级防重（分销整单防重、派送单订单级幂等、拆单按父单状态守卫、
+    /// 礼物激活状态条件——PR #8 已逐个读实现复核属实；积分赠送按
+    /// (user_id, relation_id, change_desc) 查存、卡券分配按订单行查存、
+    /// 对账出账按 (record_type, record_id) 查存，均为 PR #8 INV-5 补齐；
+    /// 店铺会员记账暂无订单级登记表，靠调用方流转门控防重）。
     pub async fn run_post_payment_hooks(&self, order: &Order, paid_amount: Decimal) {
         let order_id = order.order_id;
         let now = utils::now_seconds() as i32;
@@ -2671,22 +2694,44 @@ impl OrderService {
         }
 
         // 4. 对账单出账流水
-        let output = nextrade_core::entities::StatementOutput {
-            statement_output_id: 0,
-            shop_id: Some(order.shop_id),
-            vendor_id: order.vendor_id,
-            income: Some(paid_amount),
-            expenditure: Some(Decimal::ZERO),
-            gmt_create: Some(now as i64),
-            record_sn: Some(order.order_sn.clone()),
-            // Java `StatementType.ORDER`（3=订单收支）。此前误写 1（手续费）。
-            record_type: Some(nextrade_core::models::payment::statement::statement_type::ORDER),
-            record_id: Some(order.order_id),
-            settlement_status: Some(0),
-            real_settlement: Some(0),
-            real_settlement_time: None,
+        // PR #8 INV-5 纵深防重：同 (record_type, record_id) 已出账则跳过，
+        // 防御钩子被任何路径重复触发时重复出账（双记结算金额）。
+        let already_output = match self
+            .repos
+            .payment
+            .statement
+            .statement_output_exists(
+                nextrade_core::models::payment::statement::statement_type::ORDER,
+                order.order_id,
+            )
+            .await
+        {
+            Ok(exists) => exists,
+            Err(e) => {
+                tracing::warn!("订单 {order_id} 对账出账防重查询失败，继续出账: {e}");
+                false
+            }
         };
-        let _ = self.repos.payment.statement.insert_statement_output(&output).await;
+        if already_output {
+            tracing::info!("订单 {order_id} 对账出账已存在，跳过重复出账");
+        } else {
+            let output = nextrade_core::entities::StatementOutput {
+                statement_output_id: 0,
+                shop_id: Some(order.shop_id),
+                vendor_id: order.vendor_id,
+                income: Some(paid_amount),
+                expenditure: Some(Decimal::ZERO),
+                gmt_create: Some(now as i64),
+                record_sn: Some(order.order_sn.clone()),
+                // Java `StatementType.ORDER`（3=订单收支）。此前误写 1（手续费）。
+                record_type: Some(nextrade_core::models::payment::statement::statement_type::ORDER),
+                record_id: Some(order.order_id),
+                settlement_status: Some(0),
+                real_settlement: Some(0),
+                real_settlement_time: None,
+            };
+            let _ = self.repos.payment.statement.insert_statement_output(&output).await;
+        }
 
         // 5. 分销生成链·支付节点（best-effort，失败仅告警）：微商模式在
         // 支付成功时生成佣金（原版 OrderServiceImpl 支付成功 → 生成口径）；
@@ -2885,6 +2930,22 @@ impl OrderService {
         }
 
         let desc = format!("下单送{}", integral_name);
+        // PR #8 INV-5 纵深防重：同订单同名赠分流水已存在则跳过，
+        // 防御本函数被任何路径重复触发时重复赠分。
+        if self
+            .repos
+            .member
+            .user_points_log
+            .has_order_point_grant(order.user_id, order.order_id, &desc)
+            .await?
+        {
+            tracing::info!(
+                "订单节点赠送积分已存在，跳过重复赠分: order_id={}, node={}",
+                order.order_id,
+                current_node
+            );
+            return Ok(());
+        }
         self.repos
             .member
             .user_points_log
@@ -3916,6 +3977,63 @@ mod post_payment_hooks_tests {
         // 旧手抄补偿块（只补分销+骑手两钩）必须已拆除，防止子集接线回潮
         assert!(!body.contains("SalesmanGenerationService"));
         assert!(!body.contains("DeliveryDispatchService"));
+    }
+
+    /// PR #8 INV-1 回归钉：买家/自动取消恢复库存时，无 SKU 行（sku_id=0）
+    /// 必须归一为 None 走商品级库存，不得再无条件 Some(item.sku_id)。
+    #[test]
+    fn cancel_restores_stock_with_sku_normalization() {
+        let body = fn_body(
+            ORDER_RS,
+            "pub async fn cancel(",
+            "pub async fn on_payment_success",
+        );
+        assert!(
+            body.contains("(item.sku_id > 0).then_some(item.sku_id)"),
+            "cancel 恢复库存前必须把 sku_id>0 才转 Some"
+        );
+        assert!(
+            !body.contains("restore_stock(pid, Some(item.sku_id), qty)"),
+            "cancel 不得再无条件 Some(item.sku_id) 调 restore_stock"
+        );
+    }
+
+    /// PR #8 INV-6 次要瑕疵回归钉：cancel 的 `!ok` 检查必须排在
+    /// cancel_remark 写入之前（流转失败不得先写备注）。
+    #[test]
+    fn cancel_checks_transition_before_writing_remark() {
+        let body = fn_body(
+            ORDER_RS,
+            "pub async fn cancel(",
+            "pub async fn on_payment_success",
+        );
+        let ok_pos = body.find("if !ok").expect("cancel 必须检查流转结果");
+        let remark_pos = body
+            .find("SET cancel_remark")
+            .expect("cancel 必须写 cancel_remark");
+        assert!(ok_pos < remark_pos, "!ok 检查必须在 cancel_remark 写入之前");
+    }
+
+    /// PR #8 INV-4/INV-5 回归钉：on_payment_success 必须检查 mark_paid
+    /// 返回值，false 时在钩子之前返回（不跑 run_post_payment_hooks）。
+    #[test]
+    fn on_payment_success_skips_hooks_when_mark_paid_fails() {
+        let body = fn_body(
+            ORDER_RS,
+            "pub async fn on_payment_success",
+            "pub async fn run_post_payment_hooks",
+        );
+        let marked_pos = body.find("let marked").expect("必须绑定 mark_paid 返回值");
+        let guard_pos = body.find("if !marked").expect("必须检查 !marked");
+        let hooks_pos = body
+            .find("run_post_payment_hooks")
+            .expect("必须调用共享钩子入口");
+        assert!(marked_pos < guard_pos && guard_pos < hooks_pos);
+        let guard_block = &body[guard_pos..hooks_pos];
+        assert!(
+            guard_block.contains("return Ok(())"),
+            "!marked 时必须在钩子前返回"
+        );
     }
 
     #[test]

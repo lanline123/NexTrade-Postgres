@@ -756,8 +756,11 @@ impl GiftOrderService {
                         .map_err(|e| Error::Database(e.to_string()))?;
                     let items = self.repos.trade.order.find_items(unit_id).await?;
                     for item in items {
+                        // PR #8 INV-3：同 INV-1 口径——无 SKU 行（sku_id=0）
+                        // 传 None 走商品级库存，无条件 Some(0) 走错表且不恢复。
+                        let sku = (item.sku_id > 0).then_some(item.sku_id);
                         if let Err(e) = product
-                            .restore_stock(item.product_id, Some(item.sku_id), item.quantity)
+                            .restore_stock(item.product_id, sku, item.quantity)
                             .await
                         {
                             tracing::error!(

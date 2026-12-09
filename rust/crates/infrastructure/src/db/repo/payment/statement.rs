@@ -214,6 +214,19 @@ impl StatementRepository {
     }
 
     /// 插入出账单明细（Java batchSaveStatementOutput）。
+    /// 同 (record_type, record_id) 是否已有出账流水（PR #8 INV-5 对账钩子防重）。
+    pub async fn statement_output_exists(&self, record_type: i32, record_id: i32) -> Result<bool> {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM statement_output WHERE record_type = $1 AND record_id = $2",
+        )
+        .bind(record_type)
+        .bind(record_id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(count > 0)
+    }
+
     pub async fn insert_statement_output(&self, row: &nextrade_core::entities::StatementOutput) -> Result<i64> {
         let r: i64 = sqlx::query_scalar(
             "INSERT INTO statement_output (shop_id, vendor_id, income, expenditure, gmt_create, record_sn, record_type, record_id, settlement_status, real_settlement, real_settlement_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING statement_output_id",

@@ -265,16 +265,24 @@ impl ECardRepository {
         order_item_id: i32,
         count: i32,
     ) -> Result<Vec<ECard>> {
+        // PR #8 INV-5 防重：本订单行已分配的卡密先查存——已足量则直接
+        // 返回既有分配，绝不二次取新卡（重复分配会双耗卡库存）；
+        // 部分已分配（上次中途失败）时只补足差额。
+        let existing = self.find_by_order_item_id(order_item_id).await?;
+        if (existing.len() as i32) >= count {
+            return Ok(existing.into_iter().take(count.max(0) as usize).collect());
+        }
+        let remaining = count - existing.len() as i32;
         let cards: Vec<ECard> = sqlx::query_as(
             "SELECT card_id, group_id, card_number, card_pwd, is_use, order_id, order_item_id, add_time, up_time FROM e_card WHERE group_id = $1 AND is_use = 0 LIMIT $2",
         )
         .bind(group_id)
-        .bind(count)
+        .bind(remaining)
         .fetch_all(&self.pool)
         .await
         .map_err(map_err)?;
 
-        if cards.len() < count as usize {
+        if cards.len() < remaining as usize {
             return Err(Error::biz_msg("电子卡券库存不足"));
         }
 
@@ -292,7 +300,10 @@ impl ECardRepository {
             .map_err(map_err)?;
         }
 
-        Ok(cards)
+        // 返回全量（既有分配 + 本次新分配），与足量查存分支口径一致。
+        let mut all = existing;
+        all.extend(cards);
+        Ok(all)
     }
 }
 

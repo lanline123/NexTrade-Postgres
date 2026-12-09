@@ -320,20 +320,27 @@ impl ProductRepository {
     }
 
     /// 回滚库存（取消/退款场景）。
+    ///
+    /// PR #8 INV-2：与 `deduct_stock` 对称，必须检查 `rows_affected`——
+    /// 0 行（SKU/商品不存在，如误传 `Some(0)`）返回 `Error::NotFound`，
+    /// 不再静默 Ok 让库存恢复失败不可见。签名保持 `Result<()>`，
+    /// 全部既有调用点无需改签名即可显式感知失败（原本 `await?` 上抛者
+    /// 上抛、原本记日志者记真实错误，不再出现「恢复没发生却报成功」）。
     pub async fn restore_stock(
         &self,
         product_id: i32,
         sku_id: Option<i32>,
         quantity: i32,
     ) -> Result<()> {
-        match sku_id {
+        let affected = match sku_id {
             Some(sku) => {
                 sqlx::query("UPDATE product_sku SET sku_stock = sku_stock + $1 WHERE sku_id = $2")
                     .bind(quantity)
                     .bind(sku)
                     .execute(&self.pool)
                     .await
-                    .map_err(map_err)?;
+                    .map_err(map_err)?
+                    .rows_affected()
             }
             None => {
                 sqlx::query("UPDATE product SET product_stock = product_stock + $1 WHERE product_id = $2")
@@ -341,8 +348,14 @@ impl ProductRepository {
                     .bind(product_id)
                     .execute(&self.pool)
                     .await
-                    .map_err(map_err)?;
+                    .map_err(map_err)?
+                    .rows_affected()
             }
+        };
+        if affected == 0 {
+            return Err(Error::NotFound(format!(
+                "库存恢复目标不存在: product_id={product_id}, sku_id={sku_id:?}"
+            )));
         }
         Ok(())
     }
@@ -451,6 +464,9 @@ impl ProductRepository {
     }
 
     /// 事务内回滚库存（下单失败时补偿）。
+    ///
+    /// PR #8 INV-2：同 `restore_stock`，检查 `rows_affected`，0 行转
+    /// `Error::NotFound`，与 `deduct_stock_in_tx` 的守卫口径对称。
     pub async fn restore_stock_in_tx(
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
@@ -458,14 +474,15 @@ impl ProductRepository {
         sku_id: Option<i32>,
         quantity: i32,
     ) -> Result<()> {
-        match sku_id {
+        let affected = match sku_id {
             Some(sku) => {
                 sqlx::query("UPDATE product_sku SET sku_stock = sku_stock + $1 WHERE sku_id = $2")
                     .bind(quantity)
                     .bind(sku)
                     .execute(&mut **tx)
                     .await
-                    .map_err(map_err)?;
+                    .map_err(map_err)?
+                    .rows_affected()
             }
             None => {
                 sqlx::query("UPDATE product SET product_stock = product_stock + $1 WHERE product_id = $2")
@@ -473,8 +490,14 @@ impl ProductRepository {
                     .bind(product_id)
                     .execute(&mut **tx)
                     .await
-                    .map_err(map_err)?;
+                    .map_err(map_err)?
+                    .rows_affected()
             }
+        };
+        if affected == 0 {
+            return Err(Error::NotFound(format!(
+                "库存恢复目标不存在: product_id={product_id}, sku_id={sku_id:?}"
+            )));
         }
         Ok(())
     }
@@ -484,5 +507,35 @@ fn map_err(e: sqlx::Error) -> Error {
     match e {
         sqlx::Error::RowNotFound => Error::NotFound("商品不存在".into()),
         other => Error::Database(other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// PR #8 INV-2 回归钉：restore_stock 两变体必须检查 rows_affected，
+    /// 0 行转 Err——防止恢复侧守卫被回退成静默 Ok（无 SKU 取消走错表
+    /// 时库存永不恢复且无任何信号）。源码级断言，无 DB。
+    #[test]
+    fn restore_stock_variants_check_rows_affected() {
+        let src = include_str!("product.rs");
+        for start_marker in ["pub async fn restore_stock(", "pub async fn restore_stock_in_tx("] {
+            let s = src
+                .find(start_marker)
+                .unwrap_or_else(|| panic!("未找到 {start_marker}"));
+            // 函数体窗口：取其后 2000 字节内的关键片段
+            let body = &src[s..(s + 2000).min(src.len())];
+            assert!(
+                body.contains("rows_affected()"),
+                "{start_marker} 必须检查 rows_affected"
+            );
+            assert!(
+                body.contains("affected == 0"),
+                "{start_marker} 必须在 0 行时转 Err"
+            );
+            assert!(
+                body.contains("Error::NotFound"),
+                "{start_marker} 0 行必须返回 NotFound 错误"
+            );
+        }
     }
 }

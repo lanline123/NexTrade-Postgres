@@ -1,3 +1,13 @@
+## 0.0.2 续 · 2026-12-10 批次（PR #8 订单取消与库存一致性修复，用户拍板取消「库存类只报不修」红线后施工）
+
+### 修复
+
+- **PR #8 INV-1/INV-3 无 SKU 取消库存恢复走错表**：买家/超时自动取消（`services/src/trade/order.rs` `cancel`）与礼物已付关单（`services/src/trade/gift_order.rs`）恢复库存时无条件传 `Some(item.sku_id)`，无 SKU 行 sku_id=0 直达 `product_sku.sku_id=0` 分支、0 行不恢复，商品级库存只减不增。两处均改为 `(item.sku_id > 0).then_some(item.sku_id)`，与仓内下单扣减/拍卖违约回滚/退款关单的既有正确口径一致；调度器自动取消走同一 `cancel`、自然受益。
+- **PR #8 INV-2 restore_stock 不查 rows_affected**：catalog 仓储 `restore_stock` 与 `restore_stock_in_tx`（`infrastructure/src/db/repo/catalog/product.rs`）与 deduct 口径对称化——检查 `rows_affected`，0 行返回 `Error::NotFound`（签名保持 `Result<()>`，全部 8 处调用点无需改签名即显式感知失败：原本 `await?` 上抛者上抛、记日志者记真实错误，不再静默吞）。
+- **PR #8 INV-4 支付/取消状态竞争**：`mark_paid`（`infrastructure/src/db/repo/trade/order.rs`）条件加 `order_status = 0`，与取消的 `transition_status(UNPAID → CANCELED)` 争用同一行同一状态列，已取消订单不得被支付回调改写回已付/待发货；预售两段已核对不误伤（定金到账不动 order_status/pay_status，尾款到账时订单仍为待付款；管理端预售尾款直写分支不经 mark_paid）。「渠道已扣款但订单已取消」的资金补偿策略属产品裁定，未定前仅记日志留痕、不自动退款不改单。
+- **PR #8 INV-5 on_payment_success 忽略 mark_paid 返回值 + 钩子防重**：`on_payment_success` 绑定返回值，false（已取消/并发已付清）时不跑后置钩子直接幂等返回，与余额支付等既有正确调用方对齐。纵深防重补齐：积分赠送按 (user_id, relation_id=订单, change_desc) 查存跳过（新增 `user_points_log.has_order_point_grant`）、电子卡券分配按订单行查存只补差额（`e_card.allocate_cards_to_order_item`）、对账出账按 (record_type, record_id) 查存跳过（新增 `statement.statement_output_exists`）；分销/骑手/拆单三钩子经读实现复核防重属实（整单 COUNT 查存/派送单订单级查存/父单状态守卫），仅登记不改；店铺会员记账无订单级登记表、钩子级防重需新表迁移，本批靠流转门控根治、登记表另行立项。
+- **PR #8 INV-6 次要瑕疵**：`cancel` 内 `!ok` 检查移到 cancel_remark 写入之前，流转失败不再先写备注。INV-6 本体（取消状态机 + outbox 补偿）属架构改造、INV-7（管理端 restore_stock 双表回加口径分叉）属口径待裁、OBS-1（取消未返还优惠券）未坐实——三项均只报不修，详见报告 `~/workspace/pr-batch-3-8/reports/pr8.md` 施工结果章节。回归钉：新增源码级断言覆盖 cancel SKU 归一、!ok/备注顺序、on_payment_success !marked 短路、mark_paid 状态条件、restore 两变体 rows_affected 守卫（仓内既有源码钉测试口径，无 DB 依赖）。
+
 ## 2026-12-10 批次 · PR#4 安全整改：SEC-001 / PAY-001 / AUTH-001~004 六条坐实问题直接修复
 
 ### 变更
