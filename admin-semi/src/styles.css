@@ -10093,8 +10093,12 @@ input.ai-channel-mono {
 /* ============ 底色与卡片（2026-12-09，对齐原版 Tigshop 后台实测配方） ============
    配方来源：原版演示站概览页逐像素采样——整页底为极淡冷蓝灰渐变
    （左上 #e6ecfa → 中部 #edf0f7 → 右下 #f0f3fa），顶栏与内容区共用同一渐变；
-   卡片纯白不透明、无实色边框线，分隔靠极柔和阴影过渡；侧栏纯白、右缘柔影
-   过渡，菜单选中项底色浅紫灰 #f3f6fc。原版无半透明 / backdrop-blur，不加毛玻璃。
+   卡片纯白不透明、无实色边框线，分隔靠极柔和阴影过渡。原版无半透明 /
+   backdrop-blur，不加毛玻璃。
+   注：本段原含侧栏 / 一级菜单覆盖（侧栏纯白、右缘柔影过渡、菜单选中底
+   #f3f6fc），用户 2026-12-09 反馈一级菜单不如改前好看，已回退删除——侧栏
+   与一级菜单恢复本段之前的状态（rail 浅靛底 #eef2ff、rail 与子菜单之间的
+   分隔线、侧栏右缘分隔、选中态原样）；本段现只管整页底 / 顶栏 / 卡片。
    仅作用于浅色模式：body 带 theme-mode='dark' 时整段不生效，暗色保持原样。
    本段置于文件末尾并以 body 前缀提特异性，压住历代平灰底（--bg #f5f7fa、
    .page-content 的 background 平灰）与卡片描边旧规（.semi-card 的 1px 描边 /
@@ -10112,41 +10116,6 @@ body:not([theme-mode='dark']) .topbar {
   background: transparent;
   border-bottom: 0;
   box-shadow: 0 10px 24px -12px rgba(31, 45, 80, 0.1);
-}
-
-body:not([theme-mode='dark']) .sidebar {
-  background: #ffffff;
-}
-
-body:not([theme-mode='dark']) .app-shell:not(.layout-top) .sidebar {
-  border-right: 0;
-  box-shadow: 8px 0 24px -12px rgba(31, 45, 80, 0.1);
-}
-
-body:not([theme-mode='dark']) .app-shell.layout-top .sidebar {
-  border-bottom: 0;
-  box-shadow: 0 8px 24px -12px rgba(31, 45, 80, 0.1);
-}
-
-body:not([theme-mode='dark']) .rail {
-  background: #ffffff;
-}
-
-body:not([theme-mode='dark']) .rail-item:hover {
-  background: #f5f8ff;
-}
-
-body:not([theme-mode='dark']) .rail-item.is-active {
-  background: #f3f6fc;
-  box-shadow: none;
-}
-
-body:not([theme-mode='dark']) .submenu {
-  border-left: 0;
-}
-
-body:not([theme-mode='dark']) .submenu-item.is-active {
-  background: #f3f6fc;
 }
 
 body:not([theme-mode='dark']) .semi-card,
