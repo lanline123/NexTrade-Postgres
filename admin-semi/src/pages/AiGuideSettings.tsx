@@ -7,151 +7,102 @@
  * 买家下一回合即按新值执行。
  * 渠道/模型跟随平台默认渠道（在「渠道配置」中设置），本页不单独指定；
  * 引擎没有欢迎语下发机制，本页不设欢迎语字段。
+ *
+ * 已按样式收敛规范 A2 转 AutoConfigPage 引擎 def：原页 GET 后以
+ * { ...DEFAULTS, ...data } 合并、保存提交 settings 全量对象，与引擎
+ * 「defaults 合并回读值、保存提交 values 全量」语义等价；原保存前
+ * 「预算必须为正整数」逐字段校验由 def.validate 复刻。
+ * 原页写死色值（#fff/#e4e7ec/#f0f1f2/#444/#8a8f99）均为样式硬编码，
+ * 随引擎转换整体消除、改走引擎主题令牌；本页无被编辑的数据色值字段。
  */
-import { useCallback, useEffect, useState } from 'react';
-import { Button, InputNumber, Spin, Switch, Toast } from '@douyinfe/semi-ui';
-import { apiGet, apiPost } from '../api';
+import AutoConfigPage, {
+  type ConfigControlType,
+  type ConfigNumberLimit,
+} from './AutoConfigPage';
 
-interface GuideSettings {
-  enabled: boolean;
-  sessionTokens: number;
-  userDailyTokens: number;
-  globalDailyTokens: number;
-}
-
-/** 与后端引擎内置默认逐字一致（config 无行时的生效值）。 */
-const DEFAULTS: GuideSettings = {
-  enabled: true,
-  sessionTokens: 60000,
-  userDailyTokens: 200000,
-  globalDailyTokens: 5000000,
+const BUDGET_LABELS: Record<string, string> = {
+  sessionTokens: '单会话 Token 预算',
+  userDailyTokens: '单用户每日 Token 预算',
+  globalDailyTokens: '全局每日 Token 预算',
 };
 
-const sectionStyle: React.CSSProperties = {
-  background: '#fff',
-  border: '1px solid #e4e7ec',
-  borderRadius: 0,
-  padding: '16px 20px',
-  marginBottom: 16,
-};
-const rowStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  padding: '10px 0',
-  borderBottom: '1px solid #f0f1f2',
-};
-const labelStyle: React.CSSProperties = { width: 180, color: '#444', flex: '0 0 auto' };
-const hintStyle: React.CSSProperties = { color: '#8a8f99', fontSize: 12 };
+const BUDGET_KEYS = ['sessionTokens', 'userDailyTokens', 'globalDailyTokens'] as const;
 
-const BUDGET_FIELDS = [
-  {
-    key: 'sessionTokens',
-    label: '单会话 Token 预算',
-    hint: '单个导购会话累计（输入 + 输出）上限；达到后提示买家开启新会话继续咨询',
+const def: {
+  title: string;
+  getApi: string;
+  saveApi: string;
+  sections: Array<{ title: string; fields: string[] }>;
+  labels: Record<string, string>;
+  controls: Record<string, ConfigControlType>;
+  fieldHelp: Record<string, string>;
+  numberLimits: Record<string, ConfigNumberLimit>;
+  defaults: Record<string, unknown>;
+  validate: (values: Record<string, unknown>) => string | null;
+} = {
+  title: '导购配置',
+  getApi: '/ai/guide/settings',
+  saveApi: '/ai/guide/settings',
+  sections: [
+    { title: '导购开关', fields: ['enabled'] },
+    {
+      title: '用量预算（Token）',
+      fields: ['sessionTokens', 'userDailyTokens', 'globalDailyTokens'],
+    },
+  ],
+  labels: {
+    enabled: '启用导购',
+    ...BUDGET_LABELS,
   },
-  {
-    key: 'userDailyTokens',
-    label: '单用户每日 Token 预算',
-    hint: '单个买家按北京时间自然日累计上限；达到后当日不再为其调用模型',
+  controls: {
+    enabled: 'switch',
   },
-  {
-    key: 'globalDailyTokens',
-    label: '全局每日 Token 预算',
-    hint: '全平台买家按北京时间自然日合计上限；达到后当日导购整体熔断',
+  fieldHelp: {
+    enabled:
+      '关闭时买家提问将收到「导购功能暂未开放，敬请期待。」的回复，不调用模型、不消耗预算；历史会话仍可查看。渠道与模型：导购跟随平台默认渠道与其对话模型，在「渠道配置」中设置默认渠道即对导购生效，本页不单独指定。未保存过时使用内置默认：开启，预算 60000 / 200000 / 5000000。',
+    sessionTokens: '单个导购会话累计（输入 + 输出）上限；达到后提示买家开启新会话继续咨询',
+    userDailyTokens: '单个买家按北京时间自然日累计上限；达到后当日不再为其调用模型',
+    globalDailyTokens:
+      '全平台买家按北京时间自然日合计上限；达到后当日导购整体熔断。预算必须为正整数；如需停用导购请关闭上方总开关（预算填 0 不会生效）。',
   },
-] as const;
-
-export default function AiGuideSettings() {
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [settings, setSettings] = useState<GuideSettings>(DEFAULTS);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await apiGet<GuideSettings>('/ai/guide/settings');
-      setSettings({ ...DEFAULTS, ...data });
-    } catch (e) {
-      Toast.error({ content: (e as Error).message || '加载导购配置失败' });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const patch = (next: Partial<GuideSettings>) => setSettings((prev) => ({ ...prev, ...next }));
-
-  const save = async () => {
+  numberLimits: {
+    sessionTokens: { min: 1, step: 1000 },
+    userDailyTokens: { min: 1, step: 1000 },
+    globalDailyTokens: { min: 1, step: 1000 },
+  },
+  // 与后端引擎内置默认逐字一致（config 无行时的生效值）。
+  defaults: {
+    enabled: true,
+    sessionTokens: 60000,
+    userDailyTokens: 200000,
+    globalDailyTokens: 5000000,
+  },
+  validate: (values) => {
     // 前端先行校验（后端仍会严格校验并指明字段）：预算必须为正整数——
     // 填 0 不会生效（后端引擎将 0 视为未配置、回退默认值）。
-    for (const field of BUDGET_FIELDS) {
-      const value = settings[field.key];
+    for (const key of BUDGET_KEYS) {
+      const value = Number(values[key]);
       if (!Number.isInteger(value) || value <= 0) {
-        Toast.error({ content: `${field.label}必须为正整数` });
-        return;
+        return `${BUDGET_LABELS[key]}必须为正整数`;
       }
     }
-    setSaving(true);
-    try {
-      const saved = await apiPost<GuideSettings>('/ai/guide/settings', settings);
-      setSettings({ ...DEFAULTS, ...saved });
-      Toast.success({ content: '已保存，导购配置立即生效' });
-    } catch (e) {
-      Toast.error({ content: (e as Error).message || '保存失败' });
-    } finally {
-      setSaving(false);
-    }
-  };
+    return null;
+  },
+};
 
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin />
-      </div>
-    );
-  }
-
+export default function AiGuideSettings() {
   return (
-    <div>
-      <div style={sectionStyle}>
-        <h3 style={{ margin: '0 0 8px' }}>导购开关</h3>
-        <div style={rowStyle}>
-          <span style={labelStyle}>启用导购</span>
-          <Switch checked={settings.enabled} onChange={(v) => patch({ enabled: v })} />
-          <span style={hintStyle}>
-            关闭时买家提问将收到「导购功能暂未开放，敬请期待。」的回复，不调用模型、不消耗预算；历史会话仍可查看
-          </span>
-        </div>
-        <p style={hintStyle}>
-          渠道与模型：导购跟随平台默认渠道与其对话模型，在「渠道配置」中设置默认渠道即对导购生效，本页不单独指定。
-          未保存过时使用内置默认：开启，预算 60000 / 200000 / 5000000。
-        </p>
-      </div>
-
-      <div style={sectionStyle}>
-        <h3 style={{ margin: '0 0 8px' }}>用量预算（Token）</h3>
-        {BUDGET_FIELDS.map((field) => (
-          <div style={rowStyle} key={field.key}>
-            <span style={labelStyle}>{field.label}</span>
-            <InputNumber
-              value={settings[field.key]}
-              min={1}
-              step={1000}
-              style={{ width: 220 }}
-              onChange={(v) => patch({ [field.key]: Number(v) || 0 } as Partial<GuideSettings>)}
-            />
-            <span style={hintStyle}>{field.hint}</span>
-          </div>
-        ))}
-        <p style={hintStyle}>预算必须为正整数；如需停用导购请关闭上方总开关（预算填 0 不会生效）。</p>
-      </div>
-
-      <Button theme="solid" type="primary" loading={saving} onClick={() => void save()}>
-        保存设置
-      </Button>
-    </div>
+    <AutoConfigPage
+      title={def.title}
+      getApi={def.getApi}
+      saveApi={def.saveApi}
+      sections={def.sections}
+      labels={def.labels}
+      controls={def.controls}
+      fieldHelp={def.fieldHelp}
+      numberLimits={def.numberLimits}
+      defaults={def.defaults}
+      validate={def.validate}
+    />
   );
 }

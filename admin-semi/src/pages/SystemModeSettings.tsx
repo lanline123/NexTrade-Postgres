@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Button, Card, Radio, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
-import { apiGet, apiPost } from '../api';
+import type { ReactNode } from 'react';
+import { Card, Radio, Space, Typography } from '@douyinfe/semi-ui';
 import { useI18n } from '../i18n';
 import { cacheSystemMode, normalizeSystemMode, type SystemMode } from '../systemMode';
+import AutoConfigPage, {
+  type ConfigRendererContext,
+} from './AutoConfigPage';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /**
  * 系统模式设置（设置 → 商城设置 → 系统模式）—— 我方新增，原版无此设置。
@@ -13,6 +15,13 @@ const { Text, Title } = Typography;
  * 后台读 GET /setting/config/systemModeSettings、写 POST /setting/config/saveSystemMode，
  * 前台通过 GET /api/common/config/systemMode 读取。默认 all（全功能），
  * 门控只做入口/菜单渲染层隐藏，不删数据、不拦直达链接（见 system-mode-design.md）。
+ *
+ * 已按样式收敛规范 A2 转 AutoConfigPage 引擎 def：原页保存提交
+ * 单字段全量对象 { mode }，与引擎「保存提交 values 全量」语义等价。
+ * 三个模式选项各带说明文案，引擎 options 控件放不下逐项说明，
+ * 故 mode 字段由下方 renderer 复刻原选项卡（单选 + 标题 + 说明）；
+ * 回读归一化在 renderer 内走 normalizeSystemMode（与原页一致），
+ * 保存成功后的本地缓存同步 cacheSystemMode 走引擎 onSaved 复刻。
  */
 
 const MODE_OPTIONS: Array<{ value: SystemMode; label: string; desc: string }> = [
@@ -33,93 +42,93 @@ const MODE_OPTIONS: Array<{ value: SystemMode; label: string; desc: string }> = 
   },
 ];
 
+/** 模式选项卡：与原页逐项一致（整卡可点、选中态走主题令牌色、单选钮 + 标题 + 说明）。 */
+function SystemModeOptions({ values, update }: ConfigRendererContext) {
+  const { t } = useI18n();
+  const mode = normalizeSystemMode(values as Record<string, unknown>);
+  return (
+    <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
+      {MODE_OPTIONS.map((opt) => {
+        const selected = mode === opt.value;
+        return (
+          <div key={opt.value} style={{ width: '100%' }} onClick={() => update('mode', opt.value)}>
+            <Card
+              style={{
+                width: '100%',
+                cursor: 'pointer',
+                borderColor: selected ? 'var(--semi-color-primary)' : undefined,
+                background: selected ? 'var(--semi-color-primary-light-default)' : undefined,
+              }}
+            >
+              <Space align="start" spacing={10}>
+                <Radio checked={selected} value={opt.value} onChange={() => update('mode', opt.value)} />
+                <div style={{ display: 'grid', gap: 4 }}>
+                  <Text strong>
+                    {t(opt.label)}
+                    {opt.value === 'all' ? <Text type="tertiary">（{t('默认')}）</Text> : null}
+                  </Text>
+                  <Text type="tertiary">{t(opt.desc)}</Text>
+                </div>
+              </Space>
+            </Card>
+          </div>
+        );
+      })}
+    </Space>
+  );
+}
+
+const def: {
+  title: string;
+  getApi: string;
+  saveApi: string;
+  sections: Array<{ title: string; fields: string[] }>;
+  labels: Record<string, string>;
+  fieldHelp: Record<string, string>;
+  defaults: Record<string, unknown>;
+  renderers: Record<string, (context: ConfigRendererContext) => ReactNode>;
+} = {
+  title: '系统模式',
+  getApi: '/setting/config/systemModeSettings',
+  saveApi: '/setting/config/saveSystemMode',
+  sections: [{ title: '系统模式', fields: ['mode'] }],
+  labels: {
+    mode: '系统模式',
+  },
+  fieldHelp: {
+    mode: '说明：切换模式只隐藏对应入口与菜单，不删除、不修改任何业务数据；切回「全功能」即原样恢复。已发出的礼品卡在任何模式下仍可兑换与结算抵扣。',
+  },
+  defaults: {
+    mode: 'all',
+  },
+  renderers: {
+    mode: (context) => <SystemModeOptions {...context} />,
+  },
+};
+
+/** AutoConfigPage 只对 labels/sections 做 t()，fieldHelp 需在页面侧翻译。 */
+const translateMap = (
+  source: Record<string, string>,
+  t: (key: string, params?: Record<string, string | number>) => string,
+) =>
+  Object.fromEntries(Object.entries(source).map(([key, value]): [string, string] => [key, t(value)]));
+
 export default function SystemModeSettings() {
   const { t } = useI18n();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [mode, setMode] = useState<SystemMode>('all');
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const data = await apiGet<Record<string, any>>('/setting/config/systemModeSettings');
-        setMode(normalizeSystemMode(data));
-      } catch {
-        Toast.error(t('加载系统模式设置失败'));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [t]);
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      await apiPost('/setting/config/saveSystemMode', { mode });
-      // 同步本地缓存，后台菜单门控刷新后即按新模式渲染
-      cacheSystemMode(mode);
-      Toast.success(t('保存成功，刷新页面后菜单按新模式显示'));
-    } catch {
-      Toast.error(t('保存失败'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Title heading={4} style={{ margin: 0 }}>
-          {t('系统模式')}
-        </Title>
-      </div>
-
-      <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
-        {MODE_OPTIONS.map((opt) => {
-          const selected = mode === opt.value;
-          return (
-            <div key={opt.value} style={{ width: '100%' }} onClick={() => setMode(opt.value)}>
-              <Card
-                style={{
-                  width: '100%',
-                  cursor: 'pointer',
-                  borderColor: selected ? 'var(--semi-color-primary)' : undefined,
-                  background: selected ? 'var(--semi-color-primary-light-default)' : undefined,
-                }}
-              >
-                <Space align="start" spacing={10}>
-                  <Radio checked={selected} value={opt.value} onChange={() => setMode(opt.value)} />
-                  <div style={{ display: 'grid', gap: 4 }}>
-                    <Text strong>
-                      {t(opt.label)}
-                      {opt.value === 'all' ? <Text type="tertiary">（{t('默认')}）</Text> : null}
-                    </Text>
-                    <Text type="tertiary">{t(opt.desc)}</Text>
-                  </div>
-                </Space>
-              </Card>
-            </div>
-          );
-        })}
-      </Space>
-
-      <Text type="tertiary">
-        {t('说明：切换模式只隐藏对应入口与菜单，不删除、不修改任何业务数据；切回「全功能」即原样恢复。已发出的礼品卡在任何模式下仍可兑换与结算抵扣。')}
-      </Text>
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button type="primary" theme="solid" loading={saving} onClick={save}>
-          {t('保存')}
-        </Button>
-      </div>
-    </div>
+    <AutoConfigPage
+      title={def.title}
+      getApi={def.getApi}
+      saveApi={def.saveApi}
+      sections={def.sections}
+      labels={def.labels}
+      fieldHelp={translateMap(def.fieldHelp, t)}
+      defaults={def.defaults}
+      renderers={def.renderers}
+      onSaved={(values) => {
+        // 同步本地缓存，后台菜单门控刷新后即按新模式渲染
+        cacheSystemMode(normalizeSystemMode(values as Record<string, unknown>));
+      }}
+    />
   );
 }
