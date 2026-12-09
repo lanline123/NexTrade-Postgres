@@ -306,6 +306,8 @@ pub struct UpstreamProductQuery {
     /// in_stock / out_of_stock / invalid（兼容数字 1/2/3）。
     pub status: Option<String>,
     pub page: Option<u64>,
+    /// 每页条数：框架 ListPage 统一发 size，按仓内标准写法（brand/category/comment 先例）加别名。
+    #[serde(rename = "pageSize", alias = "size")]
     pub page_size: Option<u64>,
 }
 
@@ -402,6 +404,8 @@ pub struct BindingVO {
 pub struct OrderLogQuery {
     pub status: Option<String>,
     pub page: Option<u64>,
+    /// 每页条数：框架 ListPage 统一发 size，按仓内标准写法（brand/category/comment 先例）加别名。
+    #[serde(rename = "pageSize", alias = "size")]
     pub page_size: Option<u64>,
 }
 

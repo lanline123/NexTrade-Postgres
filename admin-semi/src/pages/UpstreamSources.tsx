@@ -1,18 +1,19 @@
 // 我方新增（Shop Bot 上游货源）：后台填 Base URL + Key 拉 Shop Bot 上游全部产品成货源表。
 // 三区：货源设置 / 货源表 / 采购日志，走 /product/upstream/* 接口（后端线同步实现）。
-// 货源设置区沿用 FeedKeys 的 ListPage 写法（数组响应由 ListPage 兜底解析）；
-// 货源表/采购日志的契约响应是 {list,total}，与 ListPage 期望的 {records,total} 不一致，故这两区用自有分页表（兼容 list/records 两种信封）。
-import { useCallback, useEffect, useState } from 'react';
+// 三区全部走框架 ListPage：宽度/分页/卡容器/筛选区一律由框架出，本页不写任何自有宽度数值——
+// ListPage 按列宽总和与卡片实测宽度比较，超宽才在卡内横滚，否则表格撑满卡片。
+// 契约归一（数据源处）：两分页接口返回的 PageResult 序列化同时输出 records 与 list，
+// ListPage 读 records/total 直接兼容；分页参数按仓内标准写法（brand/category/comment 先例）
+// 在后端查询结构体给 pageSize 加 alias = "size"，接框架统一发的 size 参数。
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Input,
   InputNumber,
   Modal,
   Popconfirm,
-  Select,
   Space,
   Switch,
-  Table,
   Tag,
   TextArea,
   Toast,
@@ -267,50 +268,13 @@ export default function UpstreamSources() {
     }
   };
 
-  /* 货源表 */
-  const [prodSourceId, setProdSourceId] = useState<number | undefined>(undefined);
-  const [prodKeyword, setProdKeyword] = useState('');
-  const [prodStatus, setProdStatus] = useState<string | undefined>(undefined);
-  const [prodPage, setProdPage] = useState(1);
-  const [prodPageSize] = useState(10);
-  const [prodRows, setProdRows] = useState<UpstreamProduct[]>([]);
-  const [prodTotal, setProdTotal] = useState(0);
-  const [prodLoading, setProdLoading] = useState(false);
+  /* 货源表（框架 ListPage；外部刷新走 FinanceLists 同款 _reload token query 先例） */
+  const [prodReloadToken, setProdReloadToken] = useState(0);
+  const prodQuery = useMemo(() => ({ _reload: prodReloadToken }), [prodReloadToken]);
+  const reloadProducts = useCallback(() => setProdReloadToken((k) => k + 1), []);
   const [translateTarget, setTranslateTarget] = useState<UpstreamProduct | null>(null);
   const [translateForm, setTranslateForm] = useState({ nameZh: '', descriptionZh: '' });
   const [savingTranslate, setSavingTranslate] = useState(false);
-
-  const reloadProducts = useCallback(async () => {
-    setProdLoading(true);
-    try {
-      const data = await apiGet<any>('/product/upstream/products', {
-        sourceId: prodSourceId,
-        keyword: prodKeyword || undefined,
-        status: prodStatus,
-        page: prodPage,
-        pageSize: prodPageSize,
-      });
-      const list = data?.list || data?.records || (Array.isArray(data) ? data : []);
-      setProdRows(list);
-      setProdTotal(Number(data?.total ?? list.length));
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('加载货源表失败') });
-      setProdRows([]);
-      setProdTotal(0);
-    } finally {
-      setProdLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prodSourceId, prodStatus, prodPage, prodPageSize]);
-
-  useEffect(() => {
-    void reloadProducts();
-  }, [reloadProducts]);
-
-  const searchProducts = () => {
-    setProdPage(1);
-    void reloadProducts();
-  };
 
   const openTranslate = (record: UpstreamProduct) => {
     setTranslateTarget(record);
@@ -328,7 +292,7 @@ export default function UpstreamSources() {
       });
       Toast.success(t('译文已保存（人工版）'));
       setTranslateTarget(null);
-      void reloadProducts();
+      reloadProducts();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('保存译文失败') });
     } finally {
@@ -339,44 +303,17 @@ export default function UpstreamSources() {
   const toggleProduct = async (record: UpstreamProduct) => {
     try {
       await apiPost('/product/upstream/product/toggle', { id: record.id, enabled: !record.enabled });
-      void reloadProducts();
+      reloadProducts();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('启停失败') });
     }
   };
 
-  /* 采购日志 */
-  const [orderStatus, setOrderStatus] = useState<string | undefined>(undefined);
-  const [orderPage, setOrderPage] = useState(1);
-  const [orderPageSize] = useState(10);
-  const [orderRows, setOrderRows] = useState<UpstreamOrder[]>([]);
-  const [orderTotal, setOrderTotal] = useState(0);
-  const [orderLoading, setOrderLoading] = useState(false);
+  /* 采购日志（框架 ListPage；外部刷新同 _reload token 口径） */
+  const [orderReloadToken, setOrderReloadToken] = useState(0);
+  const orderQuery = useMemo(() => ({ _reload: orderReloadToken }), [orderReloadToken]);
+  const reloadOrders = useCallback(() => setOrderReloadToken((k) => k + 1), []);
   const [retryingId, setRetryingId] = useState<number | null>(null);
-
-  const reloadOrders = useCallback(async () => {
-    setOrderLoading(true);
-    try {
-      const data = await apiGet<any>('/product/upstream/orders', {
-        status: orderStatus,
-        page: orderPage,
-        pageSize: orderPageSize,
-      });
-      const list = data?.list || data?.records || (Array.isArray(data) ? data : []);
-      setOrderRows(list);
-      setOrderTotal(Number(data?.total ?? list.length));
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('加载采购日志失败') });
-      setOrderRows([]);
-      setOrderTotal(0);
-    } finally {
-      setOrderLoading(false);
-    }
-  }, [orderStatus, orderPage, orderPageSize, t]);
-
-  useEffect(() => {
-    void reloadOrders();
-  }, [reloadOrders]);
 
   const retryOrder = async (record: UpstreamOrder) => {
     if (record.status === 'manual') {
@@ -387,7 +324,7 @@ export default function UpstreamSources() {
     try {
       await apiPost('/product/upstream/order/retry', { id: record.id });
       Toast.success(t('已重新发起采购'));
-      void reloadOrders();
+      reloadOrders();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('重试失败') });
     } finally {
@@ -420,6 +357,89 @@ export default function UpstreamSources() {
     { title: '汇率(VND/USDT)', dataIndex: 'rateVnd', width: 120, render: (v: any) => fmtMoney(v) },
     { title: '商品数', dataIndex: 'productCount', width: 80, render: (v: number) => v ?? 0 },
     { title: '最近同步', dataIndex: 'lastSyncTime', width: 160, render: (v: any) => dateTimeValue(v) },
+  ];
+
+  const productColumns: ColumnConfig<UpstreamProduct>[] = [
+    { title: '上游ID', dataIndex: 'upstreamProductId', width: 110, render: (v: any) => v ?? '-' },
+    {
+      title: '名称',
+      width: 260,
+      render: (_: any, r: UpstreamProduct) => (
+        <div style={{ wordBreak: 'break-word' }}>
+          <div>{r.nameZh || r.name || '-'}</div>
+          {r.nameZh && r.name ? (
+            <Text type="tertiary" size="small">
+              {r.name}
+            </Text>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      title: '进货价',
+      width: 160,
+      render: (_: any, r: UpstreamProduct) => (
+        <span>
+          {fmtMoney(r.priceVnd)} VND / {fmtMoney(r.priceUsdt)} USDT
+        </span>
+      ),
+    },
+    {
+      title: '库存',
+      dataIndex: 'stock',
+      width: 80,
+      render: (v: number) =>
+        Number(v || 0) <= 0 ? (
+          <Text type="danger" strong>
+            0
+          </Text>
+        ) : (
+          <span>{v}</span>
+        ),
+    },
+    { title: '状态', width: 90, render: (_: any, r: UpstreamProduct) => productStatusTag(r) },
+    { title: '绑定数', dataIndex: 'boundCount', width: 80, render: (v: number) => v ?? 0 },
+    { title: '最近同步', dataIndex: 'lastSyncedAt', width: 160, render: (v: any) => dateTimeValue(v) },
+  ];
+
+  const orderColumns: ColumnConfig<UpstreamOrder>[] = [
+    {
+      title: '本地订单号',
+      width: 170,
+      render: (_: any, r: UpstreamOrder) => r.localOrderSn || (r.localOrderId !== undefined ? `#${r.localOrderId}` : '-'),
+    },
+    { title: '上游商品', dataIndex: 'upstreamProductId', width: 120, render: (v: any) => v ?? '-' },
+    { title: '数量', dataIndex: 'quantity', width: 70, render: (v: number) => v ?? '-' },
+    {
+      title: '成本',
+      width: 130,
+      render: (_: any, r: UpstreamOrder) => `${fmtMoney(r.costAmount)} ${r.currency || 'USDT'}`,
+    },
+    {
+      title: '状态',
+      width: 110,
+      render: (_: any, r: UpstreamOrder) => {
+        const s = String(r.status || '');
+        return <Tag color={(ORDER_STATUS_COLOR[s] || 'grey') as any}>{t(ORDER_STATUS_LABEL[s] || s || '-')}</Tag>;
+      },
+    },
+    { title: '批次号', dataIndex: 'batchId', width: 140, render: (v: string) => v || '-' },
+    {
+      title: '错误',
+      width: 220,
+      render: (_: any, r: UpstreamOrder) => (
+        <div style={{ wordBreak: 'break-word' }}>
+          {r.errorZh ? <div>{r.errorZh}</div> : null}
+          {r.errorEn ? (
+            <Text type="tertiary" size="small">
+              {r.errorEn}
+            </Text>
+          ) : null}
+          {!r.errorZh && !r.errorEn ? '-' : null}
+        </div>
+      ),
+    },
+    { title: '时间', dataIndex: 'addTime', width: 160, render: (v: any) => dateTimeValue(v) },
   ];
 
   return (
@@ -469,106 +489,45 @@ export default function UpstreamSources() {
         <Title heading={5} style={{ marginBottom: 12 }}>
           {t('货源表')}
         </Title>
-        <Space wrap style={{ marginBottom: 12 }}>
-          <Select
-            placeholder={t('全部货源')}
-            value={prodSourceId}
-            showClear
-            onChange={(v) => {
-              setProdSourceId(v === undefined || v === '' ? undefined : Number(v));
-              setProdPage(1);
-            }}
-            style={{ width: 180 }}
-            optionList={sources.map((s) => ({ label: s.name || `#${s.id}`, value: s.id }))}
-          />
-          <Input
-            value={prodKeyword}
-            onChange={setProdKeyword}
-            placeholder={t('搜索名称/上游ID')}
-            style={{ width: 240 }}
-            onEnterPress={searchProducts}
-          />
-          <Select
-            placeholder={t('全部状态')}
-            value={prodStatus}
-            showClear
-            onChange={(v) => {
-              setProdStatus(v === undefined || v === '' ? undefined : String(v));
-              setProdPage(1);
-            }}
-            style={{ width: 140 }}
-            optionList={[
-              { label: t('有货'), value: 'in_stock' },
-              { label: t('无货'), value: 'out_of_stock' },
-              { label: t('失效'), value: 'invalid' },
-            ]}
-          />
-          <Button type="primary" onClick={searchProducts}>
-            {t('搜索')}
-          </Button>
-        </Space>
-        <Table
-          scroll={{ x: 1120 }}
-          dataSource={prodRows}
+        <ListPage<UpstreamProduct>
+          api="/product/upstream/products"
+          listMethod="get"
           rowKey="id"
-          loading={prodLoading}
-          pagination={{ currentPage: prodPage, pageSize: prodPageSize, total: prodTotal, onPageChange: (p: number) => setProdPage(p) }}
-          columns={[
-            { title: t('上游ID'), dataIndex: 'upstreamProductId', width: 110, render: (v: any) => v ?? '-' },
+          pageSize={10}
+          query={prodQuery}
+          actionWidth={180}
+          filters={[
             {
-              title: t('名称'),
-              width: 260,
-              render: (_: any, r: UpstreamProduct) => (
-                <div style={{ wordBreak: 'break-word' }}>
-                  <div>{r.nameZh || r.name || '-'}</div>
-                  {r.nameZh && r.name ? (
-                    <Text type="tertiary" size="small">
-                      {r.name}
-                    </Text>
-                  ) : null}
-                </div>
-              ),
+              field: 'sourceId',
+              label: '货源',
+              type: 'select',
+              placeholder: '全部货源',
+              width: 180,
+              options: sources.map((s) => ({ label: s.name || `#${s.id}`, value: s.id })),
             },
+            { field: 'keyword', label: '名称/上游ID', placeholder: '搜索名称/上游ID', width: 240 },
             {
-              title: t('进货价'),
-              width: 160,
-              render: (_: any, r: UpstreamProduct) => (
-                <span>
-                  {fmtMoney(r.priceVnd)} VND / {fmtMoney(r.priceUsdt)} USDT
-                </span>
-              ),
+              field: 'status',
+              label: '状态',
+              type: 'select',
+              placeholder: '全部状态',
+              width: 140,
+              options: [
+                { label: '有货', value: 'in_stock' },
+                { label: '无货', value: 'out_of_stock' },
+                { label: '失效', value: 'invalid' },
+              ],
             },
-            {
-              title: t('库存'),
-              dataIndex: 'stock',
-              width: 80,
-              render: (v: number) =>
-                Number(v || 0) <= 0 ? (
-                  <Text type="danger" strong>
-                    0
-                  </Text>
-                ) : (
-                  <span>{v}</span>
-                ),
-            },
-            { title: t('状态'), width: 90, render: (_: any, r: UpstreamProduct) => productStatusTag(r) },
-            { title: t('绑定数'), dataIndex: 'boundCount', width: 80, render: (v: number) => v ?? 0 },
-            { title: t('最近同步'), dataIndex: 'lastSyncedAt', width: 160, render: (v: any) => dateTimeValue(v) },
-            {
-              title: t('启用'),
-              width: 70,
-              render: (_: any, r: UpstreamProduct) => <Switch checked={Boolean(r.enabled)} onChange={() => void toggleProduct(r)} />,
-            },
-            {
-              title: t('操作'),
-              width: 110,
-              render: (_: any, r: UpstreamProduct) => (
-                <Button theme="borderless" size="small" onClick={() => openTranslate(r)}>
-                  {t('改中文译文')}
-                </Button>
-              ),
-            },
-          ] as any}
+          ]}
+          columns={productColumns}
+          rowActions={(record) => (
+            <Space spacing={2}>
+              <Switch checked={Boolean(record.enabled)} onChange={() => void toggleProduct(record)} />
+              <Button theme="borderless" size="small" onClick={() => openTranslate(record)}>
+                {t('改中文译文')}
+              </Button>
+            </Space>
+          )}
         />
       </section>
 
@@ -577,82 +536,39 @@ export default function UpstreamSources() {
         <Title heading={5} style={{ marginBottom: 12 }}>
           {t('采购日志')}
         </Title>
-        <Space wrap style={{ marginBottom: 12 }}>
-          <Select
-            placeholder={t('全部状态')}
-            value={orderStatus}
-            showClear
-            onChange={(v) => {
-              setOrderStatus(v === undefined || v === '' ? undefined : String(v));
-              setOrderPage(1);
-            }}
-            style={{ width: 160 }}
-            optionList={Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ label: t(label), value }))}
-          />
-        </Space>
-        <Table
-          scroll={{ x: 1210 }}
-          dataSource={orderRows}
+        <ListPage<UpstreamOrder>
+          api="/product/upstream/orders"
+          listMethod="get"
           rowKey="id"
-          loading={orderLoading}
-          pagination={{ currentPage: orderPage, pageSize: orderPageSize, total: orderTotal, onPageChange: (p: number) => setOrderPage(p) }}
-          columns={[
+          pageSize={10}
+          query={orderQuery}
+          actionWidth={100}
+          filters={[
             {
-              title: t('本地订单号'),
-              width: 170,
-              render: (_: any, r: UpstreamOrder) => r.localOrderSn || (r.localOrderId !== undefined ? `#${r.localOrderId}` : '-'),
+              field: 'status',
+              label: '状态',
+              type: 'select',
+              placeholder: '全部状态',
+              width: 160,
+              options: Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ label, value })),
             },
-            { title: t('上游商品'), dataIndex: 'upstreamProductId', width: 120, render: (v: any) => v ?? '-' },
-            { title: t('数量'), dataIndex: 'quantity', width: 70, render: (v: number) => v ?? '-' },
-            {
-              title: t('成本'),
-              width: 130,
-              render: (_: any, r: UpstreamOrder) => `${fmtMoney(r.costAmount)} ${r.currency || 'USDT'}`,
-            },
-            {
-              title: t('状态'),
-              width: 110,
-              render: (_: any, r: UpstreamOrder) => {
-                const s = String(r.status || '');
-                return <Tag color={(ORDER_STATUS_COLOR[s] || 'grey') as any}>{t(ORDER_STATUS_LABEL[s] || s || '-')}</Tag>;
-              },
-            },
-            { title: t('批次号'), dataIndex: 'batchId', width: 140, render: (v: string) => v || '-' },
-            {
-              title: t('错误'),
-              width: 220,
-              render: (_: any, r: UpstreamOrder) => (
-                <div style={{ wordBreak: 'break-word' }}>
-                  {r.errorZh ? <div>{r.errorZh}</div> : null}
-                  {r.errorEn ? (
-                    <Text type="tertiary" size="small">
-                      {r.errorEn}
-                    </Text>
-                  ) : null}
-                  {!r.errorZh && !r.errorEn ? '-' : null}
-                </div>
-              ),
-            },
-            { title: t('时间'), dataIndex: 'addTime', width: 160, render: (v: any) => dateTimeValue(v) },
-            {
-              title: t('操作'),
-              width: 90,
-              render: (_: any, r: UpstreamOrder) =>
-                r.status === 'manual' ? (
-                  <Tooltip content={t('人工核对状态不可重试，请先人工处理')}>
-                    <span>
-                      <Button theme="borderless" size="small" disabled>
-                        {t('重试')}
-                      </Button>
-                    </span>
-                  </Tooltip>
-                ) : (
-                  <Button theme="borderless" size="small" loading={retryingId === r.id} onClick={() => void retryOrder(r)}>
+          ]}
+          columns={orderColumns}
+          rowActions={(record) =>
+            record.status === 'manual' ? (
+              <Tooltip content={t('人工核对状态不可重试，请先人工处理')}>
+                <span>
+                  <Button theme="borderless" size="small" disabled>
                     {t('重试')}
                   </Button>
-                ),
-            },
-          ] as any}
+                </span>
+              </Tooltip>
+            ) : (
+              <Button theme="borderless" size="small" loading={retryingId === record.id} onClick={() => void retryOrder(record)}>
+                {t('重试')}
+              </Button>
+            )
+          }
         />
       </section>
 
@@ -743,9 +659,6 @@ export default function UpstreamSources() {
       >
         {syncResult && (
           <div style={{ display: 'grid', gap: 8 }}>
-            <div>
-              {t('货源')}：{syncResult.sourceName || '-'}
-            </div>
             <div>
               {t('总计')}：{syncResult.total ?? 0} · {t('新增')}：{syncResult.added ?? 0} · {t('更新')}：{syncResult.updated ?? 0} ·{' '}
               {t('无货')}：{syncResult.outOfStock ?? 0} · {t('失效')}：{syncResult.invalidated ?? 0}
