@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · 前端 PR 质量门禁与锁文件安装（按 PR #2 落地）
+
+### 变更
+
+- **来源与方式**：PR #2「ci: 建立前端 PR 质量门禁并强制锁文件安装」（分支 chore/frontend-ci-quality-gates）作为工作单，用户定案按 PR 内容改 main、不合并 PR 本身。落地前逐文件核对：main 上 4 个被改文件（build-admin/build-h5/build-pc/ScaleManager.ts）与 PR 基线 7a8e3418 的 blob 逐一相同、零分歧，PR 内容原样落地，不存在覆盖 main 其他改动的风险。功能来源：我方新增（工程治理）。
+- **新增 `.github/workflows/frontend-pr-checks.yml`**：前端改动（admin-semi/pc-semi/uniapp-react/pos-semi/.github/workflows）的 PR 与 push 到 main 时自动跑四端构建检查——Admin 先按 pc-semi 锁文件装共享 Sass、再装 admin-semi 并构建；PC 锁文件安装 + Semi CSS 准备 + typecheck + Next 构建；H5 锁文件安装 + typecheck + Taro 构建；POS 锁文件安装 + 构建；另含 workflow_dispatch 手动触发。
+- **发布工作流强制锁文件安装**：`build-admin.yml` 去掉 admin-semi 的 `npm ci || npm install` 静默回退，pc-semi 不再用 `npm install sass --no-save` 临时装 Sass，改为 pc-semi 与 admin-semi 各跑锁文件 `npm ci`（与新检查工作流同口径）；`build-pc.yml`、`build-h5.yml` 同步去掉 `npm ci` 失败回退 `npm install`（H5 保留 `--legacy-peer-deps`）。
+- **`pos-semi/src/bluetooth/ScaleManager.ts`**：`tare()` 去皮命令写入蓝牙特征前先拷贝进新建的 ArrayBuffer，避开 `Uint8Array<ArrayBufferLike>`（可能由 SharedArrayBuffer 支撑）在严格类型检查下不满足 Web Bluetooth `BufferSource` 的问题。
+
 ## 2026-12-10 批次 · Admin 页面布局标准化（固基准 / 摘重复留白 / 清理叠加与死样式）
 
 ### 变更
