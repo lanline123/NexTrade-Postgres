@@ -158,8 +158,16 @@ class ScaleManager {
 
   /** 软件去皮：仅当协议定义了命令字时可用（内置协议暂未提供）。 */
   async tare(): Promise<boolean> {
-    if (!this.characteristic || !this.protocol?.tareCommand) return false;
-    await this.characteristic.writeValue(this.protocol.tareCommand);
+    const characteristic = this.characteristic;
+    const tareCommand = this.protocol?.tareCommand;
+    if (!characteristic || !tareCommand) return false;
+
+    // Web Bluetooth's BufferSource type requires an ArrayBuffer-backed view.
+    // Copy the command into a fresh ArrayBuffer to avoid Uint8Array<ArrayBufferLike>
+    // (which may also be backed by SharedArrayBuffer) failing strict type checks.
+    const commandBuffer = new ArrayBuffer(tareCommand.byteLength);
+    new Uint8Array(commandBuffer).set(tareCommand);
+    await characteristic.writeValue(commandBuffer);
     return true;
   }
 }
