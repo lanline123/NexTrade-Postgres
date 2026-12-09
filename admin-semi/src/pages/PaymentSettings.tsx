@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Button, Toast } from '@douyinfe/semi-ui';
+import { useState, type ReactNode } from 'react';
+import { Button, Tabs, Toast } from '@douyinfe/semi-ui';
 import AutoConfigPage, {
   type ConfigControlType,
   type ConfigFieldRule,
@@ -1096,16 +1096,10 @@ function translateTab(def: PaymentTabDef, t: Translate): PaymentTabDef {
   };
 }
 
-function renderSection(def: PaymentTabDef, t: Translate) {
+function renderTab(def: PaymentTabDef, t: Translate) {
   const localized = translateTab(def, t);
   return (
-    <section
-      className="payment-settings-tab"
-      id={`payment-channel-${def.key}`}
-      key={def.key}
-      style={{ scrollMarginTop: 72, marginBottom: 40 }}
-    >
-      <h3 style={{ margin: '8px 0 14px', fontSize: 18, lineHeight: '26px' }}>{localized.title}</h3>
+    <div className="payment-settings-tab">
       {localized.notice && <p className="payment-settings-notice">{localized.notice}</p>}
       <AutoConfigPage
         title={localized.title}
@@ -1121,39 +1115,24 @@ function renderSection(def: PaymentTabDef, t: Translate) {
         defaults={localized.defaults}
         renderers={localized.renderers}
       />
-    </section>
+    </div>
   );
 }
 
 export default function PaymentSettings() {
   const { t } = useI18n();
+  const [activeKey, setActiveKey] = useState('base');
+  const activeTab = allPaymentTabs.find((item) => item.key === activeKey) || baseTab;
 
   return (
     <div className="payment-settings">
-      <nav
-        aria-label={t('支付通道')}
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}
-      >
-        {allPaymentTabs.map((def) => (
-          <a
-            key={def.key}
-            href={`#payment-channel-${def.key}`}
-            style={{
-              padding: '4px 12px',
-              borderRadius: 999,
-              border: '1px solid var(--semi-color-border)',
-              background: 'var(--semi-color-fill-0)',
-              color: 'var(--semi-color-text-0)',
-              fontSize: 13,
-              lineHeight: '20px',
-              textDecoration: 'none',
-            }}
-          >
-            {t(def.label)}
-          </a>
-        ))}
-      </nav>
-      {allPaymentTabs.map((def) => renderSection(def, t))}
+      <Tabs
+        type="line"
+        activeKey={activeKey}
+        onChange={(next) => setActiveKey(String(next))}
+        tabList={allPaymentTabs.map((item) => ({ tab: t(item.label), itemKey: item.key }))}
+      />
+      {renderTab(activeTab, t)}
     </div>
   );
 }
