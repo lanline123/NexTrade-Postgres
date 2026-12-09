@@ -153,7 +153,7 @@ fn refund_sn_is_deterministic_rf_format() {
     );
     assert!(
         REFUND_APPLY_SRC.contains("format!(\"RF{refund_id}\")"),
-        "refund_sn 格式必须为 RF{refund_id}"
+        "refund_sn 格式必须为 RF{{refund_id}}"
     );
 }
 
