@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · PR#4 ENV-001 低风险部分：前端 .env.example 模板 + .gitignore 忽略规则
+
+### 变更
+
+- **背景**：PR #4《第二轮认证授权与支付资金一致性审计》ENV-001（P2，配置治理）。施工前只读核实（当前 main）：`admin-semi/.env` 仅 3 个 `VITE_` 功能开关变量、`uniapp-react/.env` 为 API/静态资源配置 + 功能开关 + 默认用户名/密码变量，且默认用户名与默认密码当前值均为空，两文件均无非空 secret 类变量——低风险施工条件成立。本批只落 ENV-001 的低风险部分；SEC-001 / PAY-001 / AUTH-001~004 为认证授权与支付资金逻辑语义问题，只出裁定条目、不在本批施工。功能来源：我方新增（配置治理，无新功能）。
+- **新增 `admin-semi/.env.example` / `uniapp-react/.env.example`**：只含变量名、空值与占位说明，作为公开配置模板；真实 `.env` 不入库。
+- **`admin-semi/.gitignore` / `uniapp-react/.gitignore` 追加忽略规则**：`.env`、`.env.*`，并以 `!.env.example` 放行模板文件。
+- **未执行（登记待裁定）**：`.gitignore` 不会取消已跟踪文件的跟踪——`admin-semi/.env` 与 `uniapp-react/.env` 目前仍被 Git 跟踪，是否 `git rm --cached` 取消跟踪须先确认团队工作流与构建依赖（CI 是否依赖入库 .env），另行裁定后执行；Git 历史 secret 扫描亦不在本批范围。
+
 ## 2026-12-10 批次 · 技术债务审计 PR#1 落地（一）：CSS 重复定义归并（TD-001 增量）+ PC tsconfig 临时目录清理（TD-006-1）
 
 ### 变更

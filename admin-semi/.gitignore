@@ -3,3 +3,8 @@ dist
 pos-dist
 *.local
 .DS_Store
+
+# 本地环境文件（模板见 .env.example，禁止提交真实 .env）
+.env
+.env.*
+!.env.example
