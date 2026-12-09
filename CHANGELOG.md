@@ -1,3 +1,10 @@
+## 2026-12-10 批次 · 部署文档目录口径修正（PR #3 审计 TD-015）
+
+### 变更
+
+- **背景**：PR #3《全局工程审计与整改交接清单》TD-015 指出 `rust/deploy/README.md` 仍按旧目录描述前端：构建命令写 `cd rust/web/admin-semi` / `cd rust/web/pc-semi`、称「当前前端只有两套 React 工程」「`rust/web` 仍是 pnpm workspace 根」。按当前 main 实测核对：仓库内已无 `rust/web` 目录、无 pnpm-workspace 文件，前端工程全部位于仓库根目录（admin-semi / pc-semi / pos-semi / uniapp-react，另有 auth-semi 认证服务）。本批仅修正该 README 的前端构建与部署一节，纯文档修正，无代码与行为变更。功能来源：我方新增（工程治理，无新功能）。
+- **修正内容**：构建命令改仓库根目录路径并对齐现行 workflow 口径（管理端先按 pc-semi 锁文件装共享 Sass、再于 admin-semi `npm ci && npm run build`；PC 商城 `npm run build`；补 POS `npm run build` 与 H5 `npm ci --legacy-peer-deps && npm run build:h5` 两端命令）；部署表源码路径改 `admin-semi/`、`pc-semi/`；删除 pnpm workspace 根的过期表述；§2 的 `deploy/nginx.conf` 改全路径 `rust/deploy/nginx.conf`；旧 Vue 原型移除说明保留，去掉已不存在的 `rust/docs/` 文档引用。
+
 ## 2026-12-10 批次 · PR#4 ENV-001 低风险部分：前端 .env.example 模板 + .gitignore 忽略规则
 
 ### 变更

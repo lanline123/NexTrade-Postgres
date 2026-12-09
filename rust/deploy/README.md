@@ -55,7 +55,7 @@ MySQL 时代的建库脚本（`00-pure.sql` / `01-demo-signed.sql`），**compos
 
 ## 2. 前端 / Nginx
 
-- `deploy/nginx.conf` 是参考反代配置：`/adminapi`、`/im`、`/static`、
+- `rust/deploy/nginx.conf` 是参考反代配置：`/adminapi`、`/im`、`/static`、
   `/adminws` → 8080；`/api`、`/ws` → 8181；`/metrics` → 8080。
 - **后端 8181 只提供 `/api` JSON，不返回任何 HTML**。PC 前端是独立 SPA，必须由 nginx 静态托管。
   （历史上的 Leptos SSR fallback 已于 2026-10-20 下线，见 `rust/crates/bin/src/main.rs` 注释。）
@@ -63,31 +63,36 @@ MySQL 时代的建库脚本（`00-pure.sql` / `01-demo-signed.sql`），**compos
   `nextrade` 后端二进制与 `config.yaml`、`migrations`、`template`；前端 `dist`
   必须单独构建并由 nginx（或对象存储/CDN）托管。
 
-### 前端构建与部署（2026-11 更新）
+### 前端构建与部署（2026-12 修订）
 
-当前前端只有两套 React 工程，均为独立 npm 安装（`admin-semi` 也有 `package-lock.json`）：
+前端工程全部位于**仓库根目录**，各自独立 npm 安装（仓库内已无 `rust/web` 目录，
+早期文档中的 `rust/web/admin-semi`、`rust/web/pc-semi` 路径已作废）：
 
 ```bash
-# 管理端：Vite + React + Semi
-cd rust/web/admin-semi
-npm install
-npx tsc -b && npx vite build --base=/admin-semi/
+# 管理端：Vite + React + Semi（先装 pc-semi 依赖：admin 的 prebuild 借用
+# pc-semi 锁文件中的共享 Sass，与 build-admin.yml 同口径）
+cd pc-semi && npm ci
+cd ../admin-semi && npm ci && npm run build
 
-# PC 商城：Next.js 14
-cd rust/web/pc-semi
-npm install
-npm run build
+# PC 商城：Next.js
+cd pc-semi && npm ci && npm run build
+
+# POS：Vite + React + Semi
+cd pos-semi && npm ci && npm run build
+
+# H5：Taro（uniapp-react）
+cd uniapp-react && npm ci --legacy-peer-deps && npm run build:h5
 ```
 
 | 端 | 源码 | 产物 | 部署到 |
 |---|---|---|---|
-| 管理端 | `rust/web/admin-semi` | `dist/` | 静态托管 `/admin-semi/`（宝塔：`/www/wwwroot/<站点>/public/admin-semi/`） |
-| PC 商城 | `rust/web/pc-semi` | `.next` + `public` | Node 服务 `node server.js`（端口 3004），nginx 反向代理 `/` |
+| 管理端 | `admin-semi/` | `dist/` | 静态托管 `/admin-semi/`（宝塔：`/www/wwwroot/<站点>/public/admin-semi/`） |
+| PC 商城 | `pc-semi/` | `.next` + `public` | Node 服务 `node server.js`（端口 3004），nginx 反向代理 `/` |
 
-- `rust/web` 仍是 pnpm workspace 根，但 `packages` 只保留 `pc-semi`。
-- 2026-11 已移除旧的 Vue3 重写原型 `rust/web/{admin,pc,shared}`（依据
-  `rust/docs/FRONTEND-1TO1-REVIEW-2026-10-25.md` 的 R3 决策），不要再按旧文档构建。
-- 原版前端 `java/view/{admin,NexTrade-Pc}` 仅作对照基准，不是部署来源。
+- 另有 `auth-semi/`：认证服务（Node，`node src/server.js`），不是前端构建。
+- 旧的 Vue3 重写原型（原 `rust/web/{admin,pc,shared}`）已于 2026-11 移除，
+  不要再按旧文档构建。
+- 原版前端 `java/view/{admin,NexTrade-Pc}` 仅作对照基准，不是部署来源（不在本仓库内）。
 
 - 本地开发也可用 `nginx -c /path/to/deploy/nginx.conf` 验证路由。
 - 开发期各有 dev server：admin-semi `:3002`（代理 `/adminapi`、`/static`→8080）、
