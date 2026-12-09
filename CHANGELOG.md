@@ -1,3 +1,14 @@
+## 2026-12-10 批次 · Admin 页面布局标准化（固基准 / 摘重复留白 / 清理叠加与死样式）
+
+### 变更
+
+- **背景（用户 2026-12-10 定案）**：用户点选布局标准化第 1+2+3 步一口气全做。审计（admin-layout-standard/AUDIT.md，以当前 main 实测）坐实：全站唯一留白管理者 `.page-content` 本身被三处定义叠加、padding 双值靠级联顺序偶然生效；`.base-settings-list` 的 `padding:0 20px` 与 `.page-content` 重复留白，使全部设置引擎页（30+ 面）左缘缩进 40px、与表格页 20px 参照线分裂；`.kefu-setting-page` 横向同病；`.page-skeleton` 在内容区内二次留白、切页落定瞬间横跳；另有三套已死亡的历史布局系统零引用仍随包发布、`.wx-reply-page` 列头规则五层叠加。本批只动 `admin-semi/src/styles.css` 的布局层规则，不动任何卡内留白、功能与组件逻辑。功能来源：我方新增接线（布局规范治理，无新功能）。
+- **第 1 步 · 固基准**：`.page-content` 三处定义（545 flex/overflow/padding 20px 24px 32px、4280 padding、4357 background）合并为一处，**钉死现行生效值 `padding:15px 20px 20px`**（未「恢复」545 行的 20/24/32，全站零位移），其余属性按最终生效值合并保留（flex:1、overflow:auto、background:#f5f7fa；暗色/浅色主题的带 body 前缀背景规则特异性更高、不受影响，未动）。`.page-skeleton` 的 `padding:20px 24px` 改为 `0`，消除骨架期左 44px → 落定 20px 的横跳（骨架其余形态与动画未动）。
+- **第 2 步 · 摘重复留白（纯几何）**：`.base-settings-list` 三个定义块合并为一处并**删去 `padding:0 20px`**（其余按最终生效值整理：margin:0、width:100%、max-width:none、display:flex、flex-direction:column、gap:16px，不再留互相打架的残块）——全部设置引擎页（configPages 直驱 + 自带 def 渲染 + O2O 两处 + 微信自动回复页）左缘由 40px 归到 20px，与手写标准卡页面及表格页参照线对齐；`.kefu-setting-page` 去掉横向 20px（`padding:0 20px 80px` → `0 0 80px`，底部 80px 纵向收尾保留）。
+- **第 3 步 · 清理叠加与死样式（全部先全仓 grep 复核零引用，只合并同值）**：删除三族死布局系统共 74 条规则（`.base-settings` 1120 限宽族、`.settings-redesign` 1180 族、`.settings-panel` 整族，含各自 @media 内规则；浅色模式卡片柔影选择器组里残留的 `.settings-panel` 一并摘除——该类全仓零引用，摘除无视觉变化）；`.wx-reply-page` 列头五层叠加（thead 3 块 / row-head 5 块 / :hover 2 块 / :first-child 4 块 / :last-child 4 块，共 18 块）按最后生效值合并为 5 条规则（最终值如 row-head 高 50px、padding 0 16px、首列 padding-left 22px、背景 #f2f4f7 !important 等逐项与合并前级联结果等价，tbody 等其余规则未动）；`.base-settings-card .semi-card-header-wrapper` 四层定义逐值核对后合并为一处（最终生效集 = `padding:0 !important` + `border-bottom:0 !important`，即靠叠加凑出的卡头口径原样保留）；`.wx-auto-page` 两处定义合并为一处（margin:0 auto + max-width:none，合并后仍无实际限宽）。
+- **等价性证据**：施工脚本对全文件每一个选择器做了合并前后的级联生效值全量对照——除上述三处点名的 padding 变更（.page-skeleton / .base-settings-list / .kefu-setting-page）外，**所有存活选择器的最终生效属性逐项等价**；删除的 59 个选择器全部属三族死系统（零引用）。CSS 大括号 1605 → 1507 对平衡，文件 9906 → 9356 行。
+- **未做（按审计分工留待后续）**：第 4 步例外布局修饰类（--narrow/--split/--workspace）未立，`.wx-menu-layout` 等第三类合理布局数值未动；第二类核实项（微信自动回复页缩进链末段 24px 是否看齐 18px、`.wx-reply-page` 卡 body 16/20/20 偏差、StoreWorkbench/FinanceMoreLists 的 760 限宽定性、表单控件限宽 620/640/680 统一口径）本批均未动，待另行定案。
+
 ## 2026-12-10 批次 · 后台启动链路治理（i18n 去阻塞 / 壳组件懒加载 / 角标去重拉 / iconfont 与 fallback 包移出关键窗口）
 
 ### 变更
