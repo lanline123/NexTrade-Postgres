@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · 供应链路由大文件按子域拆分（TD-003 第一拆，纯代码搬家）
+
+### 变更
+
+- **背景**：技术债务审计 TD-003 建议优先顺序第 1 位——`rust/crates/api/admin/src/routes/supply_chain.rs` 约 3,777 行混装供应商/商品/采购订单/收货/对账/付款/退货/设置多类路由。本批按审计修法以业务子域拆模块，**保留原有公开 API 和 SQL 行为**：纯代码搬家，不改任何路由路径、handler 逻辑、入参出参、权限校验。功能来源：我方新增接线（债务治理，无新功能）。
+- **拆分结果**：原单文件改为 `supply_chain/mod.rs`（保留 `routes()` 路由注册与 `implemented_routes()` 原样、子模块声明与测试）+ 9 个子模块——`common.rs`（共享助手：分页/通用表读写/行转 JSON 及跨组共用的单号生成、金额与时间解析）、`suppliers.rs`（供应商+供应商分类，11 路由）、`products.rs`（供应商商品，9 路由）、`purchase_orders.rs`（采购订单，8 路由）、`receiving.rs`（采购收货，3 路由）、`reconciliation.rs`（采购对账，10 路由）、`payments.rs`（采购结算应付/付款，4 路由）、`returns.rs`（采购退货，5 路由）、`settings.rs`（采购设置，2 路由）；路由合计 52 条与拆分前逐条一致。services/infrastructure 层不在本批范围。
+- **等价性证据**：脚本逐项比对拆分前后——52 条路由路径+方法集合一致、52 条 implemented_routes 一致、94 个顶层函数/结构体逐一做函数体文本哈希比对全部相同、正文非空行多重集全等。差异仅三类：① 各子模块按实际使用裁剪 `use` 导入并新增 `use super::common::*;` 等模块内引用；② 被跨模块引用的函数/结构体可见性由私有改为 `pub(super)`（`Pg`/`SupplierFormExtract`/`OrderItemInput` 的字段同步 `pub(super)`，`row_to_json` 保持 `pub(crate)` 并在 mod.rs 原路径重导出）；③ 两处源码级不变量测试的 `include_str!("supply_chain.rs")` 改为拼接 mod.rs 与 9 个子模块全文（断言内容不变）。
+- **未改**：`routes/mod.rs` 装配点零改动（仍以 `supply_chain::routes` / `supply_chain::implemented_routes` 引用）；本批不部署后端，二进制发布由主线决定。
+
 ## 2026-12-10 批次 · 部署文档目录口径修正（PR #3 审计 TD-015）
 
 ### 变更
