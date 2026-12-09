@@ -1,3 +1,14 @@
+## 2026-12-10 批次 · 后台启动链路治理（i18n 去阻塞 / 壳组件懒加载 / 角标去重拉 / iconfont 与 fallback 包移出关键窗口）
+
+### 变更
+
+- **背景（用户 2026-12-10 定案，含推翻此前 i18n 定案）**：用户转来首屏性能源码分析并点选全做——「连语言包阻塞一起改（先默认渲染后切换）」。基线（admin-startup-baseline/BASELINE.md，以构建产物实测）坐实四笔账：入口单体 944KB 里 AdminLayout 同步拖着消息中心/店铺弹窗/语音播报；非中文首访串行等 en 语言包（793KB raw / 278KB gzip）才渲染任何东西、连登录页都等，是全链最大阻塞；两个菜单角标 Hook 以 page 为 refreshKey 每次切页各重拉一次（refData 未覆盖）；index.html 四个 iconfont preload 里两份装修专用也占着关键窗口；en 用户激活后立即后台补下 689KB 的 zh fallback 包与首屏抢带宽。功能来源：我方新增接线（启动链路治理，无新功能；不改变权限过滤、菜单构成、消息通知与登录行为）。
+- **i18n 去阻塞（i18n/index.tsx，用户新定案）**：删除 I18nProvider 的 ready 门——全语言立即渲染。非默认语言首访先以默认语言渲染（全站文案以中文为 key，t() 回显 key 本身即正确中文，登录页立即可见），目标包异步加载到达后经 changeLanguage 整页一次切换，Semi locale 由 LocaleShell 随 locale 同步切换；切换只发生一次（bootstrap 只跑一轮）。activateLocale 加失败回落：当前包/默认包加载抛错时回落默认语言、保持已渲染界面不白屏（此前非中文环境包加载失败会永久卡在 Loading 屏）。用户手动切换语言的既有路径（setLocale 等包后切换）行为不变；中文用户路径零变化（先渲染、zh 包后台补齐，与 2026-12-09 口径一致）。styles.css 中 .i18n-loading 样式随 ready 门删除成为无引用死样式，本批未动 styles.css（避免与并行线冲突），留待后续清理。
+- **AdminLayout 非即时组件懒加载（layout/AdminLayout.tsx）**：AdminMessageCenter、SelectShopModal、VoiceBroadcast、VoiceBroadcastTip 改 React.lazy + Suspense（fallback=null），四者均有 default export、直接懒加载；MsgAccountKind 改 type-only 静态导入（编译期擦除）。SSE 连接、未读计数、两角标 Hook、菜单与三层门控（系统模式/万象/授权）全部留在壳内同步，红线未动：消息中心打开路径（点铃铛 → 清零/刷基准/重连 SSE → 弹面板，面板 visible 驱动拉数的 effect 在懒组件挂载时以 visible=true 正常触发）、店铺切换、语音播报事件链（壳内 dispatchVoiceDeltas 不变，播报组件渲染即触发装载）行为与数据一律不变，仅代码装载时机后移。
+- **角标去切页重拉（hooks/usePendingApprovalCount.ts、useUnrepliedInquiryCount.ts）**：两个 Hook 的 effect 依赖由 [refreshKey] 改为 []——登录挂载立即拉一次 + 60 秒轮询保留，切页不再各重拉一次（每次切页省 2 个请求）。**新鲜度上限 = 轮询周期 60 秒**（本批选「保留轮询」而非短 TTL 共享缓存：两 Hook 各自单例挂载、无跨组件重复请求可合并，缓存层无额外收益）。refreshKey 参数保留仅为兼容既有调用签名（改名 _refreshKey，不再产生任何效果），AdminLayout 调用点与注释同步更新。
+- **iconfont 移出关键窗口（index.html + 新增 src/decorateIconfont.ts + App.tsx 一处 effect）**：index.html 四个 preload 只保留菜单家族两份（lyecs-defined-iconfont：font_400590 + 生产 icoDefinedCss 配置值 font_4761676，服务菜单图标字段/IcoPicker、侧栏首绘要用）；装修专用两份（iconfont-pc font_4389188、ico-decorate font_3378474，字体族已逐份实抓核对）移出，改由新模块 decorateIconfont.ts 在首次进入装修相关路由时注入 <link rel="stylesheet">（JS 注入的真实 link 元素不受 index.html 注释里 @import 历史坑影响），注入一次会话内有效。页面 key 集合与 PAGE_CHUNK_LOADERS 中指向 DecorateMobilePages/DecoratePcPages/PcDecorateEditor/decorateEditorH5 的 22 个条目一一对应；App.tsx 仅加一条 `useEffect([page])` 调用（含冷启动直达装修页的初始挂载），未动导航逻辑。
+- **语言 fallback 包移出关键窗口（i18n/index.tsx）**：非默认语言激活后补齐默认包（fallbackLng 兜底）由「立即后台下载」改 scheduleIdleTask——requestIdleCallback（timeout 4000ms）优先、无则 setTimeout 2000ms 降级；当前语言包本身在去阻塞后走同一异步切换路径，不再引入新阻塞。中文用户的 en fallback 包此前本就不在启动路径主动加载，不受影响。
+
 ## 2026-12-10 批次 · 后台门店库存日历页补套标准卡片容器
 
 ### 变更

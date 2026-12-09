@@ -17,14 +17,18 @@
       返回前无法首绘，浏览器会长时间保留上一个文档画面（用户实测「先闪其他页面」）。
       异步后字体仍从文档开始就并行下载，一般在用户进入装修页前已就绪；
       链接仍留在 index.html（上方 @import 历史坑不变），URL 一字未动。
+      2026-12-10 首屏治理：四份里装修专用的两份（iconfont-pc font_4389188、
+      ico-decorate font_3378474）已移出本文档，改由 src/decorateIconfont.ts
+      在首次进入装修相关路由时注入 <link rel="stylesheet">（JS 注入的真实
+      link 元素不受上方 @import 历史坑影响）；本文档只保留菜单家族两份
+      （lyecs-defined-iconfont：font_400590 + 下方生产 icoDefinedCss 配置值
+      font_4761676），它们服务菜单图标字段/IcoPicker、侧栏首绘就要用。
     -->
     <link rel="preload" as="style" href="https://at.alicdn.com/t/c/font_400590_7he137t8862.css" onload="this.onload=null;this.rel='stylesheet'" />
     <!-- 生产（admin.recy.cc）后台「图标设置 → 自定义ico图标库」当前配置值：
          菜单图标字段（IcoPicker）的 lyecs-defined-iconfont 图标在这个项目里。
          若后台更换了 icoDefinedCss 配置，此处需同步更换。 -->
     <link rel="preload" as="style" href="https://at.alicdn.com/t/c/font_4761676_q6djhlipj9l.css" onload="this.onload=null;this.rel='stylesheet'" />
-    <link rel="preload" as="style" href="https://at.alicdn.com/t/c/font_4389188_6kr776u0szi.css" onload="this.onload=null;this.rel='stylesheet'" />
-    <link rel="preload" as="style" href="https://at.alicdn.com/t/c/font_3378474_nv3pk6rxn7f.css" onload="this.onload=null;this.rel='stylesheet'" />
   </head>
   <body>
     <!-- 入口零启动屏（2026-12-09 入口复刻条目 1，对齐原版 tigshop）：body 只留

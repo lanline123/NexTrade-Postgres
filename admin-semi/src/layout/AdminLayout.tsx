@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Dropdown, Input, Popover, Tooltip } from '@douyinfe/semi-ui';
 import {
   IconBell,
@@ -36,11 +36,19 @@ import {
   type LicenseStatus,
 } from '../license';
 import MenuSearch from '../components/MenuSearch';
-import AdminMessageCenter, { type MsgAccountKind } from '../components/AdminMessageCenter';
+import type { MsgAccountKind } from '../components/AdminMessageCenter';
 import LicensedBadge from '../components/LicensedBadge';
-import SelectShopModal from '../components/SelectShopModal';
-import VoiceBroadcast from '../components/VoiceBroadcast';
-import VoiceBroadcastTip from '../components/VoiceBroadcastTip';
+
+// 首屏治理（2026-12-10）：消息中心面板、店铺选择弹窗、语音播报（含首页引导条）
+// 改 React.lazy 按需加载，不再进入口首屏静态图。消息中心点铃铛打开时才需要
+// （未读计数走壳内 SSE + fetchUnreadSummary，与面板组件无关）；店铺弹窗点
+// 「切换组织」才打开；语音播报常驻顶栏但只在 SSE 增量事件时出声/弹窗，渲染
+// 即触发装载、事件到达前必然就绪。三者的打开路径、数据与行为不变，仅代码
+// 装载时机后移。类型导入保持静态（编译期擦除，不产生运行时依赖）。
+const AdminMessageCenter = lazy(() => import('../components/AdminMessageCenter'));
+const SelectShopModal = lazy(() => import('../components/SelectShopModal'));
+const VoiceBroadcast = lazy(() => import('../components/VoiceBroadcast'));
+const VoiceBroadcastTip = lazy(() => import('../components/VoiceBroadcastTip'));
 import { useI18n } from '../i18n';
 import { translatedLocales } from '../i18n/config';
 import { fetchUnreadSummary, startAdminMsgStream } from '../sse';
@@ -130,7 +138,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   };
 
   const [msgCount, setMsgCount] = useState(0);
-  /** AI 审批中心待审批数（一级标题/菜单角标共用；page 变化时立即刷新，另有 60 秒轮询） */
+  /** AI 审批中心待审批数（一级标题/菜单角标共用；挂载拉一次 + 60 秒轮询，2026-12-10 起不再随切页重拉） */
   const approvalCount = usePendingApprovalCount(page);
   /** 商品询价未回复数（status=0；「商品」一级标题/分组标题/菜单项红标共用，刷新口径同上） */
   const inquiryCount = useUnrepliedInquiryCount(page);
@@ -682,6 +690,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
               spacing={8}
               className="admin-msg-popover"
               content={
+                <Suspense fallback={null}>
                 <AdminMessageCenter
                   visible={messageVisible}
                   onClose={closeMessageCenter}
@@ -705,6 +714,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                     });
                   }}
                 />
+                </Suspense>
               }
             >
               <Badge
@@ -730,7 +740,9 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 </Button>
               </Badge>
             </Popover>
-            <VoiceBroadcast />
+            <Suspense fallback={null}>
+              <VoiceBroadcast />
+            </Suspense>
             <Button
               icon={<IconShoppingBag />}
               theme="borderless"
@@ -810,7 +822,11 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
 
         <main className="page-content">
           {/* 语音播报引导条只在首页显示（用户要求） */}
-          {page === 'dashboard' && <VoiceBroadcastTip />}
+          {page === 'dashboard' && (
+            <Suspense fallback={null}>
+              <VoiceBroadcastTip />
+            </Suspense>
+          )}
           <div className="page-inner">
             {!HIDE_PAGE_TITLE_PAGES.has(page) && (
               <div className="page-heading">
@@ -822,7 +838,9 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
             {children}
           </div>
         </main>
-        <SelectShopModal visible={orgModalVisible} onClose={() => setOrgModalVisible(false)} />
+        <Suspense fallback={null}>
+          <SelectShopModal visible={orgModalVisible} onClose={() => setOrgModalVisible(false)} />
+        </Suspense>
       </div>
     </div>
   );

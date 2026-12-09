@@ -13,11 +13,13 @@ interface PendingApprovalsResponse {
  * `GET /ai/mcp/approvals`、同一个 `status=pending` 过滤；后端返回的 `total`
  * 就是该状态下的总数，这里只取 size=1，避免把整页审批参数明细拉回来。
  *
- * 行为：挂载立即拉一次，之后每 60 秒轮询；refreshKey 变化（如路由切换）时立即再拉一次。
+ * 行为：挂载立即拉一次，之后每 60 秒轮询。2026-12-10 首屏治理：去掉 refreshKey
+ * 的切页重拉（此前每次路由切换两个角标各重拉一次）；新鲜度上限即轮询周期 60 秒。
+ * refreshKey 参数保留仅为兼容既有调用签名，不再产生任何效果。
  * 拉取失败静默处理——保留上一次的计数（首次失败即 0，角标不显示），
  * 绝不向上抛错影响后台主流程。本 hook 只在登录后的 AdminLayout 内使用，登录页不会请求。
  */
-export function usePendingApprovalCount(refreshKey?: unknown): number {
+export function usePendingApprovalCount(_refreshKey?: unknown): number {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function usePendingApprovalCount(refreshKey?: unknown): number {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [refreshKey]);
+  }, []);
 
   return count;
 }

@@ -15,11 +15,11 @@ interface PriceInquiryListResponse {
  * 与询价列表页看到的范围一致。这里只取 size=1 读 `total`，不拉整页数据。
  *
  * 行为与 usePendingApprovalCount 同构：挂载立即拉一次，之后每 60 秒轮询；
- * refreshKey 变化（如路由切换）时立即再拉一次。拉取失败静默处理——
+ * 2026-12-10 起 refreshKey 不再触发切页重拉（口径见 usePendingApprovalCount）。拉取失败静默处理——
  * 保留上一次的计数（首次失败即 0，红标不显示），绝不向上抛错影响后台主流程。
  * 本 hook 只在登录后的 AdminLayout 内使用，登录页不会请求。
  */
-export function useUnrepliedInquiryCount(refreshKey?: unknown): number {
+export function useUnrepliedInquiryCount(_refreshKey?: unknown): number {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function useUnrepliedInquiryCount(refreshKey?: unknown): number {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [refreshKey]);
+  }, []);
 
   return count;
 }

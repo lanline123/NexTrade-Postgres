@@ -3,6 +3,7 @@ import { apiGet, clearToken, enterDemo, getToken, isDemo } from './api';
 import { applyAppearance, saveAppearance, type AppearanceSettings } from './theme';
 import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from './globalSettings';
 import AdminLayout, { type PageKey } from './layout/AdminLayout';
+import { ensureDecorateIconfonts } from './decorateIconfont';
 import {
   resolveMallUrl,
   setMallSettings as cacheMallSettings,
@@ -1809,6 +1810,13 @@ export default function App() {
     timer = window.setTimeout(finish, 600);
     loader().then(finish, finish);
   };
+
+  // 装修专用 iconfont 按需注入（2026-12-10 首屏治理）：iconfont-pc /
+  // ico-decorate 两份已移出 index.html 预加载，首次进入装修相关路由（含
+  // 冷启动直达装修页）时才加载，见 src/decorateIconfont.ts。
+  useEffect(() => {
+    ensureDecorateIconfonts(page);
+  }, [page]);
 
   // 跨页跳转事件（列表页携带筛选参数跳转，如库存预警 → 商品列表）
   useEffect(() => {
