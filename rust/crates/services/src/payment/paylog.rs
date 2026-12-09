@@ -482,11 +482,25 @@ impl PaylogService {
 
     // ————————————————————— 退款日志 —————————————————————
 
-    /// 记录退款日志。
+    /// 记录退款日志（PR7-2 修复：检查+插入单事务 + paylog 行锁 +
+    /// 占用口径收敛 + refund_sn 幂等取回）。
     ///
     /// 校验：
     /// 1. 退款金额 > 0
-    /// 2. 累计退款不得超过支付金额（防超额退款）
+    /// 2. 累计占用不得超过支付金额（防超额退款）
+    ///
+    /// 并发口径（与修复前逐项对照）：
+    /// - 事务内先对 paylog 行 `FOR UPDATE`，同 paylog 的并发
+    ///   record_refund 被串行化，检查与插入之间不再有竞态窗口；
+    /// - 守卫口径改「未失败即占用」：`sum_occupied_refunded`
+    ///   （status IN (0,1)，Processing 在途即占用、Failed 释放），
+    ///   不再用只计成功的 `sum_refunded`；
+    /// - 发起时**不再**累加 `paylog.refund_amount`：该列收敛为
+    ///   「已成功累计」单一口径，由渠道回调成功点累加（余额轨
+    ///   同步成功、在其事务内累加），消除旧双口径漂移；
+    /// - 同 refund_sn 重复提交直接返回既有流水 ID（幂等），
+    ///   不重复占用、不建新行（唯一约束见迁移
+    ///   2026-12-10_refund_sn_unique.sql，作 DB 层兜底）。
     pub async fn record_refund(
         &self,
         paylog_id: i32,
@@ -500,47 +514,96 @@ impl PaylogService {
         if amount <= Decimal::ZERO {
             return Err(Error::Validation("退款金额必须大于0".into()));
         }
+        if refund_sn.trim().is_empty() {
+            return Err(Error::Validation("退款单号不能为空".into()));
+        }
 
-        let paylog = self
-            .repos.payment.paylog
-            .find_by_id(paylog_id)
-            .await?
-            .ok_or_else(|| Error::NotFound("支付日志不存在".into()))?;
+        let mut tx = self
+            .repos
+            .pool
+            .begin()
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
 
-        // 已成功退款总额 + 本次 ≤ 实付金额
-        let refunded = self.repos.payment.paylog.sum_refunded(order_id).await?;
-        let total_refund = refunded + amount;
-        if total_refund > paylog.pay_amount {
+        // 锁定 paylog 行读最新值（串行化同 paylog 的并发退款记录）
+        let locked: Option<(Decimal,)> = sqlx::query_as(
+            "SELECT pay_amount FROM paylog WHERE paylog_id = $1 FOR UPDATE",
+        )
+        .bind(paylog_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let Some((pay_amount,)) = locked else {
+            return Err(Error::NotFound("支付日志不存在".into()));
+        };
+
+        // 幂等取回：同 refund_sn 已建行 → 返回既有 ID，不重复占用
+        let existing: Option<(i32, i32)> = sqlx::query_as(
+            "SELECT paylog_refund_id, order_id FROM paylog_refund WHERE refund_sn = $1 LIMIT 1",
+        )
+        .bind(refund_sn)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        if let Some((existing_id, existing_order_id)) = existing {
+            if existing_order_id != order_id {
+                return Err(Error::biz(
+                    400,
+                    format!("退款单号 {refund_sn} 已被其他订单占用"),
+                ));
+            }
+            tx.commit()
+                .await
+                .map_err(|e| Error::Database(e.to_string()))?;
+            tracing::info!(
+                "记录退款幂等命中: paylog_refund_id={existing_id} refund_sn={refund_sn} order_id={order_id}"
+            );
+            return Ok(existing_id);
+        }
+
+        // 已占用（Processing + Success）+ 本次 ≤ 实付金额（事务内重算）
+        let occupied: (Option<Decimal>,) = sqlx::query_as(
+            "SELECT SUM(refund_amount) FROM paylog_refund WHERE order_id = $1 AND status IN (0, 1)",
+        )
+        .bind(order_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let occupied = occupied.0.unwrap_or(Decimal::ZERO);
+        let total_refund = occupied + amount;
+        if total_refund > pay_amount {
             return Err(Error::biz(
                 400,
                 format!(
                     "退款总额 {} 超过实付金额 {}",
-                    total_refund, paylog.pay_amount
+                    total_refund, pay_amount
                 ),
             ));
         }
 
-        let r = PaylogRefund {
-            // 自增主键由数据库生成，插入时占位
-            paylog_refund_id: 0,
-            paylog_id: Some(paylog_id),
-            refund_sn: Some(refund_sn.to_string()),
-            paylog_desc: desc.to_string(),
-            order_id,
-            refund_amount: amount,
-            add_time: Some(utils::now_seconds() as i32),
-            admin_id,
-            pay_code: pay_code.map(String::from),
-            // 初始为处理中，回调后更新
-            status: Some(RefundStatus::Processing as i32),
-            notify_time: None,
-        };
-        let id = self.repos.payment.paylog.insert_refund(&r).await?;
+        let id: i32 = sqlx::query_scalar(
+            "INSERT INTO paylog_refund
+             (paylog_id, refund_sn, paylog_desc, order_id, refund_amount,
+              add_time, admin_id, pay_code, status, notify_time)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING paylog_refund_id",
+        )
+        .bind(paylog_id)
+        .bind(refund_sn)
+        .bind(desc)
+        .bind(order_id)
+        .bind(amount)
+        .bind(utils::now_seconds() as i32)
+        .bind(admin_id)
+        .bind(pay_code)
+        .bind(RefundStatus::Processing as i32)
+        .bind(Option::<i32>::None)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
 
-        // 同步累加 paylog 的退款金额
-        self.repos.payment.paylog
-            .add_refund_amount(paylog_id, amount)
-            .await?;
+        tx.commit()
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
 
         tracing::info!(
             "记录退款: paylog_refund_id={id} order_id={order_id} amount={amount}"
@@ -752,6 +815,40 @@ mod tests {
         assert_eq!(vo.order_type_name, "商品订单");
         // 渠道快照归一化为大写
         assert_eq!(vo.profit_sharing_channel.as_deref(), Some("WECHAT"));
+    }
+
+    /// PR7-2 源码不变量：record_refund 必须在事务内锁 paylog 行、
+    /// 按「未失败即占用」（status IN (0, 1)）守卫、同 refund_sn
+    /// 幂等取回，且不得再以只计成功的 sum_refunded 做守卫、不得
+    /// 在发起时累加 paylog.refund_amount（双口径已收敛）。
+    #[test]
+    fn record_refund_atomic_occupied_guard_wired() {
+        let src = include_str!("paylog.rs");
+        let start = src
+            .find("pub async fn record_refund")
+            .expect("record_refund 应存在");
+        let tail = &src[start..];
+        let end = tail
+            .find("\n    /// 更新退款状态")
+            .expect("record_refund 后应有 update_refund_status");
+        let body = &tail[..end];
+        assert!(body.contains("FOR UPDATE"), "record_refund 必须锁 paylog 行");
+        assert!(
+            body.contains("status IN (0, 1)"),
+            "record_refund 守卫必须把 Processing 纳入占用"
+        );
+        assert!(
+            body.contains("WHERE refund_sn = $1"),
+            "record_refund 必须按 refund_sn 幂等取回既有流水"
+        );
+        assert!(
+            !body.contains("sum_refunded"),
+            "record_refund 不得再用只计成功的 sum_refunded 做守卫"
+        );
+        assert!(
+            !body.contains("add_refund_amount"),
+            "record_refund 发起时不得再累加 paylog.refund_amount（成功口径由回调累加）"
+        );
     }
 
     #[test]

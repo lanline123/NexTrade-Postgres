@@ -372,6 +372,12 @@ impl PaylogRepository {
     }
 
     /// 累加退款金额（不超过订单金额由调用方保证）。
+    ///
+    /// 口径（PR7-2 裁定）：`paylog.refund_amount` 只记「已成功累计」，
+    /// 渠道轨由回调成功点调用本方法累加；`record_refund` 在发起时
+    /// **不再**调用（旧实现发起即累加与回调成功再累加双写、且与
+    /// 成功口径守卫并存漂移，已收敛）。额度守卫见
+    /// [`Self::sum_occupied_refunded`]。
     pub async fn add_refund_amount(
         &self,
         paylog_id: i32,
@@ -527,7 +533,11 @@ impl PaylogRepository {
         Ok(())
     }
 
-    /// 统计订单已成功退款的总额（用于校验不可超额退款）。
+    /// 统计订单已成功退款的总额（报表/展示口径：只计渠道确认成功）。
+    ///
+    /// **不得再用作退款额度守卫**：Processing 记录不计入此口径，
+    /// 并发下两笔在途退款会互相不可见（PR7-2）。额度守卫一律用
+    /// [`Self::sum_occupied_refunded`]。
     pub async fn sum_refunded(&self, order_id: i32) -> Result<Decimal> {
         let row: (Option<Decimal>,) = sqlx::query_as(
             "SELECT SUM(refund_amount) FROM paylog_refund WHERE order_id = $1 AND status = 1",
@@ -537,6 +547,37 @@ impl PaylogRepository {
         .await
         .map_err(map_err)?;
         Ok(row.0.unwrap_or(Decimal::ZERO))
+    }
+
+    /// 统计订单已占用的退款额（额度守卫唯一口径，PR7-2 裁定）：
+    /// 未失败即占用——Processing(0) + Success(1) 计入，Failed(2)
+    /// 释放。与 `paylog.refund_amount` 的分工：该列只记「已成功
+    /// 累计」（渠道轨由回调成功点累加、余额轨同步入账即成功时
+    /// 累加），不再承担守卫职责，两口径不得混用。
+    pub async fn sum_occupied_refunded(&self, order_id: i32) -> Result<Decimal> {
+        let row: (Option<Decimal>,) = sqlx::query_as(
+            "SELECT SUM(refund_amount) FROM paylog_refund WHERE order_id = $1 AND status IN (0, 1)",
+        )
+        .bind(order_id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row.0.unwrap_or(Decimal::ZERO))
+    }
+
+    /// 按退款单号查退款流水（幂等取回：同 refund_sn 重复提交
+    /// record_refund 时返回既有记录，不建新行，PR7-2/PR7-5）。
+    pub async fn find_refund_by_sn(
+        &self,
+        refund_sn: &str,
+    ) -> Result<Option<PaylogRefund>> {
+        sqlx::query_as::<_, PaylogRefund>(
+            "SELECT * FROM paylog_refund WHERE refund_sn = $1 LIMIT 1",
+        )
+        .bind(refund_sn)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)
     }
 }
 

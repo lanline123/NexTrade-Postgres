@@ -157,9 +157,8 @@ impl RefundApplyService {
             return Err(Error::Validation("退款金额必须大于0".into()));
         }
 
-        // 可退额度校验（新申请尚无自身，排除参数传 0）
-        self.assert_refundable(order_id, total, 0).await?;
-
+        // 可退额度校验 + 插入由原子占用入口在单事务内完成（PR7-1，
+        // 见 create_apply_atomic；新申请尚无自身，占用不排除任何行）
         let r = RefundApply {
             // 自增主键占位
             refund_id: 0,
@@ -183,11 +182,158 @@ impl RefundApplyService {
             // 通用创建（财务手工）发起方恒为 0；主动退款走 create_proactive
             initiator: 0,
         };
-        let id = self.repos.payment.refund_apply.insert(&r).await?;
+        let id = self.create_apply_atomic(&r, total, None).await?;
         tracing::info!(
             "创建退款申请: id={id} order_id={order_id} amount={total}（线上{online}/线下{offline}）"
         );
         Ok(id)
+    }
+
+    /// 原子占用入口（PR7-1 修复）：额度检查 + 申请插入收进单个
+    /// 事务，四条创建路径（create / create_proactive /
+    /// create_system_refund / create_buyer_cancel）统一经此落库，
+    /// 自动执行只能在本方法提交成功之后发生——占用先行、出款在后。
+    ///
+    /// 串行化手段选型：事务内对该订单全部商品 paylog 行
+    /// `SELECT ... FOR UPDATE`。理由：① 额度基数（实付）本就取自
+    /// paylog 行，锁住基数行即锁住同一订单的全部额度判定，与提现链
+    /// 既有 `FOR UPDATE` 先例风格一致；② 不引入 advisory lock 的
+    /// 键空间约定（order_id 与其他域的咨询锁键可能撞号）；③ 无
+    /// paylog 行时实付为 0、额度校验必然失败，无需额外兜底行。
+    /// 锁内按 `assert_refundable` 同一口径重算占用（待处理/处理中/
+    /// 已处理，见 `sum_occupied_by_order` 的 SQL 口径，此处为其
+    /// 事务内等价实现）。
+    ///
+    /// `dedupe_initiator`：买家取消路径传其 initiator，事务内复核
+    /// 「同订单同发起方进行中申请」防重（函数外层同名检查只是
+    /// 快速失败，并发下以此处为准）；其余路径传 None。
+    async fn create_apply_atomic(
+        &self,
+        apply: &RefundApply,
+        check_amount: Decimal,
+        dedupe_initiator: Option<i32>,
+    ) -> Result<i32> {
+        let order_id = apply.order_id;
+        let mut tx = self
+            .repos
+            .pool
+            .begin()
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
+
+        // 锁住该订单全部商品 paylog 行并取最新一笔的实付口径
+        // （与 paid_amount 的 find_last_by_order + pay_status==1
+        // 判定等价：按 paylog_id 倒序取首行）
+        let paylog_rows: Vec<(Decimal, i32)> = sqlx::query_as(
+            "SELECT pay_amount, pay_status FROM paylog \
+             WHERE order_id = $1 AND order_type = $2 \
+             ORDER BY paylog_id DESC FOR UPDATE",
+        )
+        .bind(order_id)
+        .bind(ORDER_TYPE_PRODUCT)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let paid = match paylog_rows.first() {
+            Some((amount, status)) if *status == 1 => *amount,
+            _ => Decimal::ZERO,
+        };
+
+        // 事务内复核占用（口径同 sum_occupied_by_order：状态
+        // 0/1/2 计入；新申请尚无自身，不排除任何行）
+        let occupied: (Option<Decimal>,) = sqlx::query_as(
+            "SELECT SUM(refund_balance) FROM refund_apply \
+             WHERE order_id = $1 AND refund_status IN (0, 1, 2)",
+        )
+        .bind(order_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let occupied = occupied.0.unwrap_or(Decimal::ZERO);
+
+        if let Some(initiator) = dedupe_initiator {
+            let active: (i64,) = sqlx::query_as(
+                "SELECT COUNT(*) FROM refund_apply WHERE order_id = $1 \
+                 AND initiator = $2 AND refund_status IN (0, 1)",
+            )
+            .bind(order_id)
+            .bind(initiator)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
+            if active.0 > 0 {
+                return Err(Error::biz(400, "已提交取消退款申请，请勿重复提交"));
+            }
+            // 买家取消须整单全额可退：有任何占用即不成立
+            if occupied > Decimal::ZERO || check_amount > paid {
+                return Err(Error::biz(
+                    400,
+                    "订单已有退款或售后处理中，请通过售后通道处理",
+                ));
+            }
+        } else {
+            refundable_check(paid, occupied, check_amount)?;
+        }
+
+        let refund_id: i32 = sqlx::query_scalar(
+            "INSERT INTO refund_apply
+             (refund_type, order_id, user_id, aftersale_id, refund_status,
+              add_time, refund_note, online_balance, offline_balance,
+              refund_balance, is_online, is_offline, is_receive,
+              paylog_refund_id, shop_id, payment_voucher, initiator)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING refund_id",
+        )
+        .bind(apply.refund_type)
+        .bind(order_id)
+        .bind(apply.user_id)
+        .bind(apply.aftersale_id)
+        .bind(apply.refund_status)
+        .bind(apply.add_time)
+        .bind(&apply.refund_note)
+        .bind(apply.online_balance)
+        .bind(apply.offline_balance)
+        .bind(apply.refund_balance)
+        .bind(apply.is_online)
+        .bind(apply.is_offline)
+        .bind(apply.is_receive)
+        .bind(apply.paylog_refund_id)
+        .bind(apply.shop_id)
+        .bind(&apply.payment_voucher)
+        .bind(apply.initiator)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+
+        tx.commit()
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
+
+        // refund_sn 在申请创建时即生成并落库（PR7-5）：单号由
+        // refund_id 确定性导出，执行/重试恒用同一单号。落库列由
+        // 迁移 2026-12-10_refund_sn_unique.sql 提供，迁移未执行
+        // 的库上此处失败只告警不阻断创建（生成不依赖落库值，
+        // 执行层按同一函数现算，语义不受影响）。
+        self.persist_refund_sn(refund_id).await;
+        Ok(refund_id)
+    }
+
+    /// 把确定性 refund_sn 落库到 refund_apply（PR7-5；尽力而为，
+    /// 失败只告警——见 create_apply_atomic 的口径说明）。
+    async fn persist_refund_sn(&self, refund_id: i32) {
+        let sn = refund_sn_for(refund_id);
+        if let Err(e) = sqlx::query(
+            "UPDATE refund_apply SET refund_sn = $1 \
+             WHERE refund_id = $2 AND (refund_sn IS NULL OR refund_sn = '')",
+        )
+        .bind(&sn)
+        .bind(refund_id)
+        .execute(&self.repos.pool)
+        .await
+        {
+            tracing::warn!(
+                "refund_sn 落库失败（迁移未执行？）refund_id={refund_id}: {e}"
+            );
+        }
     }
 
     // ————————————————————— 主动退款（我方新增） —————————————————————
@@ -243,9 +389,8 @@ impl RefundApplyService {
             return Err(Error::Validation("发起方标记非法".into()));
         }
         let order = self.load_proactive_order(order_id, scope_shop_id).await?;
-        // 可退额度校验（实付 - 已占用，与售后/手工申请同一防线；新申请传 0）
-        self.assert_refundable(order_id, amount, 0).await?;
-
+        // 可退额度校验 + 插入由原子占用入口在单事务内完成（PR7-1）；
+        // 自动执行在本调用返回后才发生，届时占用已落库
         let now = utils::now_seconds() as i32;
         let mut apply = RefundApply {
             refund_id: 0,
@@ -267,7 +412,7 @@ impl RefundApplyService {
             payment_voucher: None,
             initiator: i16::try_from(initiator).unwrap_or_default(),
         };
-        let refund_id = self.repos.payment.refund_apply.insert(&apply).await?;
+        let refund_id = self.create_apply_atomic(&apply, amount, None).await?;
         apply.refund_id = refund_id;
         let who = if initiator == RefundInitiator::Merchant as i32 {
             "商家"
@@ -335,8 +480,7 @@ impl RefundApplyService {
             return Err(Error::Validation("退款金额必须大于0".into()));
         }
         let order = self.load_proactive_order(order_id, None).await?;
-        self.assert_refundable(order_id, amount, 0).await?;
-
+        // 额度校验 + 插入走原子占用入口（PR7-1），提交后才无条件自动执行
         let now = utils::now_seconds() as i32;
         let mut apply = RefundApply {
             refund_id: 0,
@@ -358,7 +502,7 @@ impl RefundApplyService {
             payment_voucher: None,
             initiator: RefundInitiator::Platform as i16,
         };
-        let refund_id = self.repos.payment.refund_apply.insert(&apply).await?;
+        let refund_id = self.create_apply_atomic(&apply, amount, None).await?;
         apply.refund_id = refund_id;
         let _ = self.repos.payment.refund_apply.insert_log(&RefundLog {
             log_id: 0,
@@ -676,7 +820,15 @@ impl RefundApplyService {
             initiator: i16::try_from(RefundInitiator::BuyerCancel as i32)
                 .unwrap_or_default(),
         };
-        let refund_id = self.repos.payment.refund_apply.insert(&apply).await?;
+        // 原子占用入口内复核防重 + 全额可退（PR7-1）：函数前段的同名
+        // 检查只是快速失败，事务内复核才是并发下的权威判定
+        let refund_id = self
+            .create_apply_atomic(
+                &apply,
+                amount,
+                Some(RefundInitiator::BuyerCancel as i32),
+            )
+            .await?;
         apply.refund_id = refund_id;
         let _ = self
             .add_log(
@@ -1458,11 +1610,14 @@ impl RefundApplyService {
         let code = paylog.pay_code.as_str();
         if code == "balance" {
             self.credit_balance_refund(existing, &paylog, cash).await?;
-            let refund_sn = format!("RF{}{}", utils::now_seconds(), refund_id);
+            // 单号确定性生成（PR7-5）：重试恒同号，余额轨凭此幂等
+            let refund_sn = refund_sn_for(refund_id);
             return Ok((MoneyOutcome::Completed, Some(refund_sn), card_part));
         }
         if matches!(code, "stripe" | "paypal" | "xendit" | "wechat" | "alipay" | "antom" | "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") {
-            let refund_sn = format!("RF{}{}", utils::now_seconds(), refund_id);
+            // 单号确定性生成（PR7-5）：同申请重试复用同一单号，
+            // record_refund 凭单号幂等取回既有流水、不重复占用
+            let refund_sn = refund_sn_for(refund_id);
             let paylog_service = crate::payment::paylog::PaylogService::new(self.repos.clone());
             let paylog_refund_id = paylog_service
                 .record_refund(
@@ -1475,11 +1630,21 @@ impl RefundApplyService {
                     Some(code),
                 )
                 .await?;
-            self.repos
+            // 关联幂等：重试时 record_refund 返回既有流水 ID，
+            // 已建关联不再重复插入
+            let linked = self
+                .repos
                 .payment
                 .refund_apply
-                .link_paylog_refund(refund_id, paylog_refund_id)
+                .linked_paylog_refund_ids(refund_id)
                 .await?;
+            if !linked.contains(&paylog_refund_id) {
+                self.repos
+                    .payment
+                    .refund_apply
+                    .link_paylog_refund(refund_id, paylog_refund_id)
+                    .await?;
+            }
             let _ = sqlx::query("UPDATE refund_apply SET paylog_refund_id=$1 WHERE refund_id=$2")
                 .bind(paylog_refund_id)
                 .bind(refund_id)
@@ -1512,7 +1677,15 @@ impl RefundApplyService {
                     return Ok((MoneyOutcome::ChannelPending, Some(refund_sn), card_part));
                 }
                 Err(e) => {
-                    tracing::warn!("渠道退款失败: refund_id={refund_id} error={e}");
+                    // PR7-4 最小收口：渠道 Err（含超时）只代表「结果
+                    // 未知」，不得据此把退款当失败终局——paylog_refund
+                    // 保持 Processing（占用不释放）、申请停处理中，
+                    // 后续只能以同一 refund_sn 重试/等回调收敛，禁止
+                    // 另建新单（新单号）重退。Unknown 态与 outbox 化
+                    // 属架构级改造，另行立项（见 PR7 报告施工结果）。
+                    tracing::warn!(
+                        "渠道退款结果未知（保持处理中待查）: refund_id={refund_id} refund_sn={refund_sn} error={e}"
+                    );
                     return Err(e);
                 }
             }
@@ -1557,15 +1730,25 @@ impl RefundApplyService {
     /// `inc_balance_in_tx`，即 Java incBalance 的等价实现）+ paylog
     /// 累加退款额。额度守卫与 `BalancePayService::refund` 同口径：
     /// 该笔余额支付流水的累计退款不得超过其实付额。
+    ///
+    /// PR7-3 修复（与旧实现逐项对照）：
+    /// - 额度检查移入事务：先对 paylog 行 `FOR UPDATE` 读最新
+    ///   `refund_amount`/`pay_amount`（入参 `paylog` 是
+    ///   `execute_refund_money` 早先加载的快照，只取其 paylog_id，
+    ///   金额一律以锁内重读为准）；
+    /// - 累加改带上限条件的原子更新并断言 rows_affected == 1，
+    ///   为 0 即整事务回滚报错（与锁内检查双保险）；
+    /// - 幂等键 = 本申请的确定性 refund_sn（PR7-5）：入账同事务
+    ///   在 refund_log 落一条 `refund_pay_code='balance'`、
+    ///   `transaction_id=refund_sn` 的标记行；重复执行先查标记，
+    ///   已入账直接返回成功，余额只增一次。
     async fn credit_balance_refund(
         &self,
         existing: &RefundApply,
         paylog: &nextrade_core::entities::Paylog,
         amount: Decimal,
     ) -> Result<()> {
-        if paylog.refund_amount + amount > paylog.pay_amount {
-            return Err(Error::biz(400, "退款金额超出余额支付金额"));
-        }
+        let refund_sn = refund_sn_for(existing.refund_id);
         let now = utils::now_seconds() as i32;
         let mut tx = self
             .repos
@@ -1573,6 +1756,60 @@ impl RefundApplyService {
             .begin()
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
+
+        // 事务内锁行读最新额度（禁止再用入参旧快照判定）
+        let locked: Option<(Decimal, Decimal)> = sqlx::query_as(
+            "SELECT pay_amount, refund_amount FROM paylog WHERE paylog_id = $1 FOR UPDATE",
+        )
+        .bind(paylog.paylog_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let Some((pay_amount, refund_amount)) = locked else {
+            return Err(Error::NotFound("支付日志不存在".into()));
+        };
+
+        // 幂等：本申请已完成余额入账（标记行存在）→ 不重复入账
+        let credited: (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM refund_log \
+             WHERE refund_apply_id = $1 AND refund_pay_code = 'balance' \
+               AND transaction_id = $2",
+        )
+        .bind(existing.refund_id)
+        .bind(&refund_sn)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        if credited.0 > 0 {
+            tx.commit()
+                .await
+                .map_err(|e| Error::Database(e.to_string()))?;
+            tracing::info!(
+                "余额退款幂等命中（已入账，跳过）: refund_id={} refund_sn={refund_sn}",
+                existing.refund_id
+            );
+            return Ok(());
+        }
+
+        if refund_amount + amount > pay_amount {
+            return Err(Error::biz(400, "退款金额超出余额支付金额"));
+        }
+
+        // 带上限条件的原子累加：并发下即使锁失效也不得超额
+        let affected = sqlx::query(
+            "UPDATE paylog SET refund_amount = refund_amount + $1 \
+             WHERE paylog_id = $2 AND refund_amount + $1 <= pay_amount",
+        )
+        .bind(amount)
+        .bind(paylog.paylog_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?
+        .rows_affected();
+        if affected != 1 {
+            return Err(Error::biz(400, "退款金额超出余额支付金额"));
+        }
+
         let ok = self
             .repos
             .payment
@@ -1582,14 +1819,25 @@ impl RefundApplyService {
         if !ok {
             return Err(Error::NotFound("退款用户不存在".into()));
         }
+
+        // 幂等标记行（与入账同事务落库，崩溃回滚则标记同回滚）
         sqlx::query(
-            "UPDATE paylog SET refund_amount = refund_amount + $1 WHERE paylog_id = $2",
+            "INSERT INTO refund_log
+             (refund_apply_id, refund_type, refund_pay_code, transaction_id,
+              refund_amount, add_time, description, user_id)
+             VALUES ($1, $2, 'balance', $3, $4, $5, $6, $7)",
         )
+        .bind(existing.refund_id)
+        .bind(existing.refund_type)
+        .bind(&refund_sn)
         .bind(amount)
-        .bind(paylog.paylog_id)
+        .bind(now)
+        .bind(Some(format!("余额退款到账（{refund_sn}）")))
+        .bind(existing.user_id)
         .execute(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
+
         tx.commit()
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
@@ -1776,24 +2024,15 @@ impl RefundApplyService {
             .repos.payment.refund_apply
             .sum_occupied_by_order(order_id, exclude_refund_id)
             .await?;
-        let refundable = (paid - occupied).max(Decimal::ZERO);
-
-        if refundable <= Decimal::ZERO {
+        if (paid - occupied).max(Decimal::ZERO) <= Decimal::ZERO {
             tracing::warn!(
                 "订单 {} 已无可退余额（实付 {}，已占用 {}）",
                 order_id,
                 paid,
                 occupied
             );
-            return Err(Error::biz(400, "该笔支付已全额退款，无需重复发起"));
         }
-        if refund_amount > refundable {
-            return Err(Error::biz(
-                400,
-                format!("退款金额超出可退余额，本笔最多可退 {refundable}"),
-            ));
-        }
-        Ok(())
+        refundable_check(paid, occupied, refund_amount)
     }
 
     /// 订单可退余额（无申请自身上下文，占用不排除任何申请）。
@@ -1851,6 +2090,35 @@ impl RefundApplyService {
         self.repos.payment.refund_apply.insert_log(&log).await?;
         Ok(())
     }
+}
+
+/// 可退额度判定（纯函数，供单测）：`assert_refundable` 与原子
+/// 占用入口 `create_apply_atomic` 共用同一判定与同一报错文案，
+/// 保证事务内外口径逐字一致（PR7-1）。
+pub(crate) fn refundable_check(
+    paid: Decimal,
+    occupied: Decimal,
+    refund_amount: Decimal,
+) -> Result<()> {
+    let refundable = (paid - occupied).max(Decimal::ZERO);
+    if refundable <= Decimal::ZERO {
+        return Err(Error::biz(400, "该笔支付已全额退款，无需重复发起"));
+    }
+    if refund_amount > refundable {
+        return Err(Error::biz(
+            400,
+            format!("退款金额超出可退余额，本笔最多可退 {refundable}"),
+        ));
+    }
+    Ok(())
+}
+
+/// 退款单号的确定性生成（纯函数，供单测；PR7-5）：只由申请 ID
+/// 导出，不含时间戳——同一申请任意时刻、任意次重试/重放生成的
+/// 都是同一单号，渠道侧凭此幂等。旧格式 `RF{秒级时间戳}{id}`
+/// 跨秒重试即变号，已废弃（存量在途单号不变，新执行一律本格式）。
+pub(crate) fn refund_sn_for(refund_id: i32) -> String {
+    format!("RF{refund_id}")
 }
 
 /// 现金退款部分拆分（纯函数，供单测）。
@@ -2604,8 +2872,9 @@ mod tests {
     /// 的 Processing 分支复核额度时必须把被审申请自身排除出占用
     /// 统计——被审申请处于待处理态、本身计入占用，不排除则可退
     /// 余额恒少自身金额，全额退款与分笔退款最后一笔永远审不过
-    ///（误报「该笔支付已全额退款」）。三条创建路径尚无申请自身，
-    /// 排除参数必须传 0；`update` 改额度的差额校验同口径排除自身；
+    ///（误报「该笔支付已全额退款」）。创建路径尚无申请自身（PR7-1
+    /// 后统一经 `create_apply_atomic` 在事务内按不排除任何行重算）；
+    /// `update` 改额度的差额校验同口径排除自身；
     /// `refundable_amount` 无申请上下文，必须传 0。
     #[test]
     fn audit_recheck_excludes_self_from_occupied() {
@@ -2625,15 +2894,23 @@ mod tests {
         // 计数只许在生产代码段（tests 模块自身的字符串字面量含同样
         // 文本，全文计数会自计入）
         let prod = &src[..src.find("#[cfg(test)]").expect("应有 tests 模块")];
+        // PR7-1 后四条创建路径不再各自「先 assert 后 insert」，统一
+        // 经原子占用入口在事务内重算占用；创建路径不得再出现裸
+        // assert_refundable 调用（audit 复核的调用形态不同，不在此列）
         assert_eq!(
             prod.matches("assert_refundable(order_id, total, 0)").count(),
-            1,
-            "create 创建路径排除参数必须传 0"
+            0,
+            "create 创建路径必须经 create_apply_atomic 原子占用"
         );
         assert_eq!(
             prod.matches("assert_refundable(order_id, amount, 0)").count(),
-            2,
-            "主动退款/系统退款两条创建路径排除参数必须传 0"
+            0,
+            "主动退款/系统退款创建路径必须经 create_apply_atomic 原子占用"
+        );
+        assert_eq!(
+            prod.matches(".create_apply_atomic(").count(),
+            4,
+            "四条创建路径必须全部经原子占用入口落库"
         );
         let u = src.find("pub async fn update").expect("update 应存在");
         let utail = &src[u..];
@@ -2675,5 +2952,74 @@ mod tests {
             assert_eq!(status.occupies_quota(), occupies);
             assert_eq!(status as i32 <= 2, occupies);
         }
+    }
+
+    /// PR7-1 额度判定纯函数表：事务内（create_apply_atomic）与
+    /// 事务外（assert_refundable）共用同一判定——边界逐项钉死：
+    /// 恰满额可退、超一分拒绝、无可退额拒绝。
+    #[test]
+    fn refundable_check_boundary_table() {
+        // 无占用：全额可退
+        assert!(refundable_check(dec("100.00"), dec("0"), dec("100.00")).is_ok());
+        // 部分占用：剩余额度恰好可退
+        assert!(refundable_check(dec("100.00"), dec("60.00"), dec("40.00")).is_ok());
+        // 超剩余额度一分即拒
+        assert!(refundable_check(dec("100.00"), dec("60.00"), dec("40.01")).is_err());
+        // 已全额占用：任何金额都拒
+        assert!(refundable_check(dec("100.00"), dec("100.00"), dec("0.01")).is_err());
+        // 未支付（实付 0）：拒
+        assert!(refundable_check(dec("0"), dec("0"), dec("10.00")).is_err());
+        // 占用超过实付（异常数据）：可退钳为 0 后拒
+        assert!(refundable_check(dec("100.00"), dec("120.00"), dec("10.00")).is_err());
+    }
+
+    /// PR7-5 单号确定性：同一申请恒同号（不随时间变化）、不同
+    /// 申请不同号——旧时间戳格式跨秒变号的缺陷不得回归。
+    #[test]
+    fn refund_sn_is_deterministic_per_apply() {
+        assert_eq!(refund_sn_for(123), refund_sn_for(123));
+        assert_eq!(refund_sn_for(123), "RF123");
+        assert_ne!(refund_sn_for(123), refund_sn_for(124));
+    }
+
+    /// PR7-1/PR7-3 源码不变量：原子占用入口必须在事务内锁 paylog
+    /// 行；余额退款必须在事务内锁行重读 + 带上限条件原子更新，
+    /// 且不得再出现事务外旧快照判定形态。
+    #[test]
+    fn pr7_atomic_guards_wired() {
+        let src = include_str!("refund_apply.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("应有 tests 模块")];
+        let atomic = prod
+            .find("async fn create_apply_atomic")
+            .expect("原子占用入口应存在");
+        let atail = &prod[atomic..];
+        let aend = atail
+            .find("\n    /// 把确定性 refund_sn 落库")
+            .expect("create_apply_atomic 后应有 persist_refund_sn");
+        let abody = &atail[..aend];
+        assert!(
+            abody.contains("FOR UPDATE"),
+            "原子占用入口必须在事务内对 paylog 行 FOR UPDATE"
+        );
+        assert!(
+            abody.contains("refund_status IN (0, 1, 2)"),
+            "原子占用入口必须按待处理/处理中/已处理口径重算占用"
+        );
+        let cb = prod
+            .find("async fn credit_balance_refund")
+            .expect("credit_balance_refund 应存在");
+        let ctail = &prod[cb..];
+        assert!(
+            ctail.contains("refund_amount + $1 <= pay_amount"),
+            "余额退款累加必须带上限条件并断言 rows_affected"
+        );
+        assert!(
+            !prod.contains("if paylog.refund_amount + amount > paylog.pay_amount"),
+            "余额退款不得再以事务外旧快照做额度判定（PR7-3）"
+        );
+        assert!(
+            !prod.contains("format!(\"RF{}{}\", utils::now_seconds(), refund_id)"),
+            "refund_sn 不得再用时间戳现场生成（PR7-5）"
+        );
     }
 }

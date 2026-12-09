@@ -1,3 +1,13 @@
+## 0.0.2 续 · 2026-12-10 批次（PR7 退款并发与资金幂等修复，未部署——迁移 2026-12-10_refund_sn_unique.sql 未执行，留待部署环节）
+
+### 修复
+
+- **退款创建额度 TOCTOU 收敛（PR7-1，审计第五轮 P1）**：`RefundApplyService` 四条创建路径（手工 create / 主动 create_proactive / 系统 create_system_refund / 买家取消 create_buyer_cancel）原为「先 assert_refundable 检查、后独立 insert」无事务无锁，并发可双双通过额度检查并自动出款。现统一收敛到原子占用入口 `create_apply_atomic`：单事务内对该订单全部商品 paylog 行 `FOR UPDATE`（选型理由：额度基数本就取自 paylog 行、与提现链 FOR UPDATE 先例一致、不引入咨询锁键空间约定），事务内按原占用口径（待处理/处理中/已处理）重算并插入，提交后才允许自动执行；买家取消的防重（同订单同发起方进行中申请）与全额可退检查同事务复核，函数外同名检查降为快速失败。判定逻辑抽纯函数 `refundable_check` 与 `assert_refundable` 共用，报错文案逐字不变；文档 §6 已确认的正向实现（占用集合口径、audit 排除自身复核、状态条件更新）全部保留。
+- **渠道退款记录额度守卫口径统一（PR7-2，P1）**：`PaylogService::record_refund` 原守卫只计成功状态（`sum_refunded` 的 status=1），Processing 在途退款互相不可见且检查+插入非事务。现改单事务 + paylog 行 `FOR UPDATE` + 守卫口径「未失败即占用」（仓储新增 `sum_occupied_refunded`，status IN (0,1)，Failed 释放）；双口径裁定收敛：`paylog.refund_amount` 只记「已成功累计」（渠道轨由回调成功点累加），`record_refund` 发起时不再累加该列，消除旧「发起即累加 + 成功才计守卫」的漂移；同 refund_sn 重复提交幂等取回既有流水 ID（仓储新增 `find_refund_by_sn`），不重复占用不建新行。`sum_refunded` 保留为报表/展示的成功口径并注明不得作守卫。
+- **余额退款事务外检查修复（PR7-3，P1）**：`credit_balance_refund` 原额度检查在事务外且读 `execute_refund_money` 早先加载的旧快照，事务内无条件累加。现检查移入事务：paylog 行 `FOR UPDATE` 锁内重读最新值判定 + 带上限条件（`refund_amount + $1 <= pay_amount`）的原子更新并断言 rows_affected=1；余额入账、流水、paylog 累加、幂等标记同事务；幂等键为本申请确定性 refund_sn，标记行（refund_log 中 `refund_pay_code='balance'` + `transaction_id=refund_sn`）已存在时直接返回成功，余额只增一次。
+- **refund_sn 稳定幂等键（PR7-5，P2）**：单号生成由「秒级时间戳 + refund_id」现场生成改为申请创建时确定性生成 `RF{refund_id}` 并落库（纯函数 `refund_sn_for`，执行/重试恒同号；执行层关联表插入同步改幂等，已关联不重复插）。新增 PG 迁移 `rust/deploy/pg/2026-12-10_refund_sn_unique.sql`：refund_apply 加 refund_sn 列 + refund_apply/paylog_refund 两表 refund_sn 非空唯一索引（**未执行**，部署前须先按文件内前置检查清理存量同号重复行；落库为尽力而为，列未就绪时只告警不阻断创建，生成不依赖落库值）。
+- **渠道 Err 最小收口（PR7-4 局部）**：渠道退款返回 Err（含超时）只代表结果未知，代码注释与日志明示 paylog_refund 保持 Processing（占用不释放）、申请停处理中待查，后续只能以同一 refund_sn 重试或等回调收敛，禁止另建新单重退。Unknown 态、durable job/outbox、钩子幂等事件表与四方对账属架构级改造，本批只报不修（见 PR7 报告施工结果章节）。
+
 ## 0.0.2 续 · 2026-12-10 批次（PR #8 订单取消与库存一致性修复，用户拍板取消「库存类只报不修」红线后施工）
 
 ### 修复
