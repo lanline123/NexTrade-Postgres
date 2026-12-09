@@ -24,8 +24,6 @@ import {
 import {
   IconArrowDown,
   IconArrowLeft,
-  IconComment,
-  IconSend,
   IconArrowRight,
   IconArrowUp,
   IconPlus,
@@ -39,7 +37,6 @@ import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import ImageUploader from '../components/ImageUploader';
-import SettingsCard from '../components/SettingsCard';
 import type { ColumnConfig } from '../framework/types';
 
 const { Text, Title } = Typography;
@@ -805,22 +802,19 @@ export function WechatAutoReply() {
 
         <div className="wx-auto-shell__body">
           <div className="wx-auto-layout">
-        <SettingsCard
-          icon={<IconSend />}
-          title={t(
+        <div className="auto-config-section">
+          <h4>{t(
             activeTab === 'subscribe'
               ? '被关注回复'
               : activeTab === 'loginSuccess'
                 ? '登录成功回复'
                 : '收到消息回复',
-          )}
-          description={t(AUTO_REPLY_HINTS[activeTab])}
-          count={t('{count} 项', { count: !textOnly && Number(current.msgType) === 2 ? 6 : 3 })}
-        >
+          )}<span className="auto-config-section-count">{t('{count} 项', { count: !textOnly && Number(current.msgType) === 2 ? 6 : 3 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t(AUTO_REPLY_HINTS[activeTab])}</Text>
           {!textOnly && (
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('消息类型')}</label>
-              <div>
+              <div className="auto-config-control">
                 <RadioGroup
                   value={current.msgType}
                   onChange={(e) => updateCurrent({ msgType: Number(e.target.value) })}
@@ -833,9 +827,9 @@ export function WechatAutoReply() {
           )}
 
           {(textOnly || Number(current.msgType) === 1) && (
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('内容')}</label>
-              <div>
+              <div className="auto-config-control">
                 <TextArea
                   rows={6}
                   maxLength={600}
@@ -850,9 +844,9 @@ export function WechatAutoReply() {
 
           {!textOnly && Number(current.msgType) === 2 && (
             <>
-              <div className="config-field">
+              <div className="auto-config-field">
                 <label>{t('图文标题')}</label>
-                <div>
+                <div className="auto-config-control">
                   <Input
                     maxLength={64}
                     value={current.newsTitle}
@@ -862,9 +856,9 @@ export function WechatAutoReply() {
                   {variableToolbar('newsTitle')}
                 </div>
               </div>
-              <div className="config-field">
+              <div className="auto-config-field">
                 <label>{t('图文摘要')}</label>
-                <div>
+                <div className="auto-config-control">
                   <TextArea
                     rows={3}
                     maxLength={120}
@@ -875,35 +869,34 @@ export function WechatAutoReply() {
                   {variableToolbar('newsDescription')}
                 </div>
               </div>
-              <div className="config-field">
+              <div className="auto-config-field">
                 <label>{t('封面图')}</label>
-                <div>
+                <div className="auto-config-control">
                   <ImageUploader
                     single
                     value={current.newsCoverUrl ? [current.newsCoverUrl] : []}
                     onChange={(next) => updateCurrent({ newsCoverUrl: next[0] || '' })}
                   />
-                  <p className="config-field__help">{t('建议比例 2.35 : 1（如 900 × 383）')}</p>
+                  <p className="auto-config-field-help">{t('建议比例 2.35 : 1（如 900 × 383）')}</p>
                 </div>
               </div>
-              <div className="config-field">
+              <div className="auto-config-field">
                 <label>{t('跳转链接')}</label>
+                <div className="auto-config-control">
                 <Input
                   value={current.newsUrl}
                   onChange={(value) => updateCurrent({ newsUrl: value })}
                   placeholder="https://..."
                 />
+                </div>
               </div>
             </>
           )}
-        </SettingsCard>
+        </div>
 
-        <SettingsCard
-          icon={<IconComment />}
-          title={t('效果预览')}
-          description={t('公众号消息发送后的展示效果。')}
-          count={t('{count} 项', { count: 1 })}
-        >
+        <div className="auto-config-section">
+          <h4>{t('效果预览')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('公众号消息发送后的展示效果。')}</Text>
           <div className="wx-auto-phone">
             <div className="wx-auto-phone__head">{t('公众号')}</div>
             <div className="wx-auto-phone__body">
@@ -929,7 +922,7 @@ export function WechatAutoReply() {
               )}
             </div>
           </div>
-            </SettingsCard>
+            </div>
           </div>
         </div>
 

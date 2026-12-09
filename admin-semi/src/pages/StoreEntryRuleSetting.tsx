@@ -1,21 +1,19 @@
 import { useEffect, useState } from 'react';
-import { IconMapPin, IconSetting, IconUser } from '@douyinfe/semi-icons';
-import SettingsCard from '../components/SettingsCard';
 import {
   Button,
+  Card,
   Radio,
   RadioGroup,
   Space,
   Spin,
   Switch,
-  Tag,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 interface StoreEntryRuleData {
   entryMode?: number; // 1: 模式一(显示当前门店,可切换), 2: 模式二(不可切换), 3: 模式三(显示当前定位/收货地址,可切换), 4: 模式四(不可切换)
@@ -73,8 +71,10 @@ export function StoreEntryRuleSetting() {
   }
 
   return (
-    <div className="config-page">
-      <SettingsCard icon={<IconMapPin />} title={t('进店模式')} description={t('配置买家进入门店的方式。')} count={t('{count} 项', { count: 4 })}>
+    <Card className="auto-config-card" shadows="hover">
+      <div className="auto-config-section">
+        <h4>{t('进店模式')}<span className="auto-config-section-count">{t('{count} 项', { count: 4 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('配置买家进入门店的方式。')}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <RadioGroup
             value={formState.entryMode}
@@ -115,9 +115,11 @@ export function StoreEntryRuleSetting() {
             </Radio>
           </RadioGroup>
         </div>
-      </SettingsCard>
+      </div>
 
-      <SettingsCard icon={<IconUser />} title={t('首次进店')} description={t('首次进入时的门店匹配规则。')} count={t('{count} 项', { count: 3 })}>
+      <div className="auto-config-section">
+        <h4>{t('首次进店')}<span className="auto-config-section-count">{t('{count} 项', { count: 3 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('首次进入时的门店匹配规则。')}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <RadioGroup
             value={formState.firstEntry}
@@ -150,9 +152,11 @@ export function StoreEntryRuleSetting() {
             </Radio>
           </RadioGroup>
         </div>
-      </SettingsCard>
+      </div>
 
-      <SettingsCard icon={<IconSetting />} title={t('规则')} description={t('总部进店的门店推荐规则。')} count={t('{count} 项', { count: 1 })}>
+      <div className="auto-config-section">
+        <h4>{t('规则')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('总部进店的门店推荐规则。')}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
@@ -171,13 +175,13 @@ export function StoreEntryRuleSetting() {
             />
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <div className="config-actions">
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={handleSubmit}>
           {t('提交')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

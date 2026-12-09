@@ -2163,66 +2163,6 @@ body .semi-modal {
   background: #fff;
 }
 
-.config-page {
-  width: 100%;
-}
-
-.config-card {
-  padding: 4px 20px 20px;
-}
-
-.config-section {
-  padding: 18px 0;
-  border-bottom: 1px solid #f0f2f5;
-}
-
-.config-section h3 {
-  margin: 0 0 14px;
-  font-size: 16px;
-}
-
-.config-section h3::before {
-  content: '';
-  display: inline-block;
-  width: 3px;
-  height: 14px;
-  margin-right: 8px;
-  background: var(--primary);
-  border-radius: 2px;
-  vertical-align: -2px;
-}
-
-.config-field {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 480px);
-  gap: 12px;
-  align-items: start;
-  margin-bottom: 14px;
-}
-
-.config-field label {
-  padding-top: 7px;
-  color: var(--text-secondary);
-  text-align: right;
-  font-size: 13px;
-}
-
-.config-field .semi-typography {
-  display: block;
-  margin-top: 4px;
-}
-
-.config-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 28px;
-}
-
-.config-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 18px;
-}
 
 .auto-config-card {
   padding: 6px 20px 20px;
@@ -2837,8 +2777,7 @@ body[theme-mode='dark'] .auto-config-subgroup {
   border-color: #30363d;
 }
 
-body[theme-mode='dark'] .auto-config-field label,
-body[theme-mode='dark'] .config-field label {
+body[theme-mode='dark'] .auto-config-field label {
   color: #8b949e;
 }
 
@@ -2887,7 +2826,6 @@ body[theme-mode='dark'] .breadcrumb-sep {
 }
 
 body[theme-mode='dark'] .auto-config-section,
-body[theme-mode='dark'] .config-section,
 body[theme-mode='dark'] .auto-config-head,
 body[theme-mode='dark'] .auto-config-subgroup-head,
 body[theme-mode='dark'] .submenu,
@@ -6960,215 +6898,6 @@ body {
   padding-top: 9px;
 }
 
-/* 旧版设置页（config-page）应用新的卡片式设置风格 */
-.config-page {
-  width: 100%;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-.config-card {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.config-card > .semi-card-body {
-  padding: 0;
-}
-.config-section {
-  padding: 18px 20px;
-  margin-bottom: 16px;
-  border: 1px solid #e9edf2;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 6px 20px rgba(16, 24, 40, 0.04);
-}
-.config-section h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
-  color: #0f172a;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 22px;
-}
-.config-section h3::before {
-  width: 4px;
-  height: 16px;
-  border-radius: 2px;
-  background: var(--primary);
-}
-.config-field {
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 14px;
-  align-items: flex-start;
-  margin-bottom: 12px;
-}
-.config-field > label {
-  padding-top: 8px;
-  padding-right: 6px;
-  color: #344054;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  text-align: right;
-}
-.config-field .semi-input-wrapper,
-.config-field .semi-input-number,
-.config-field .semi-select {
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-}
-.config-field .semi-input-wrapper:hover,
-.config-field .semi-input-number:hover,
-.config-field .semi-select:hover {
-  border-color: #98a2b3;
-}
-.config-field .semi-input-wrapper-focus,
-.config-field .semi-input-number-focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
-}
-.config-field .semi-typography {
-  color: #98a2b3;
-  font-size: 12px;
-  line-height: 18px;
-}
-.config-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 26px;
-}
-.config-actions {
-  padding: 6px 0 20px;
-  justify-content: flex-end;
-}
-.config-actions .semi-button {
-  min-width: 108px;
-  border-radius: 6px;
-}
-@media (max-width: 900px) {
-  .config-page {
-    padding: 0;
-  }
-  .config-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .config-field {
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 10px;
-  }
-}
-
-.config-section h3::before {
-  display: none;
-}
-.config-section__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  border-radius: 6px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 14px;
-}
-
-/* config-page 使用 SettingsCard 后的字段样式，完全对齐 AutoConfig */
-.config-page .base-settings-card + .base-settings-card {
-  margin-top: 16px;
-}
-.base-settings-card .config-grid {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-}
-.base-settings-card .config-field {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  gap: 14px;
-  align-items: flex-start;
-  padding: 6px 0;
-  margin: 0;
-}
-.base-settings-card .config-field > label {
-  padding-top: 8px;
-  padding-right: 8px;
-  color: #344054;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  text-align: right;
-}
-.base-settings-card .config-field:has(.semi-radioGroup) > label {
-  padding-top: 13px;
-}
-.base-settings-card .config-field .semi-input-wrapper,
-.base-settings-card .config-field .semi-input-number,
-.base-settings-card .config-field .semi-select {
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-}
-.base-settings-card .config-field .semi-input-wrapper:hover,
-.base-settings-card .config-field .semi-input-number:hover,
-.base-settings-card .config-field .semi-select:hover {
-  border-color: #98a2b3;
-}
-.base-settings-card .config-field .semi-input-wrapper-focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
-}
-.base-settings-card .config-field .semi-typography {
-  display: block;
-  margin-top: 3px;
-  color: #98a2b3;
-  font-size: 12px;
-  line-height: 18px;
-}
-.config-page .config-actions {
-  padding: 2px 0 20px;
-}
-@media (max-width: 900px) {
-  .base-settings-card .config-field {
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 10px;
-  }
-}
-
-/* 与基础信息页统一控件宽度 */
-.base-settings-card .config-field {
-  grid-template-columns: 132px minmax(0, 640px);
-}
-.base-settings-card .config-field > :last-child {
-  width: 100%;
-  max-width: 640px;
-  min-width: 0;
-}
-
-/* 与基础信息页一致：不限制最大宽度 */
-.config-page {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0 20px;
-}
-
-.base-settings-card .config-field__help {
-  margin: 4px 0 0;
-  color: #98a2b3;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-/* 配送设置：标签与开关同一水平线 */
-.base-settings-card .config-field:has(.semi-switch) > label {
-  padding-top: 2px;
-}
 .pmo-form-row .semi-input-wrapper {
   flex: 1;
   max-width: 360px;
@@ -7464,9 +7193,6 @@ body {
   font-size: 13px;
 }
 
-.base-settings-card .config-field--dispatch:has(.semi-radioGroup) > label {
-  padding-top: 7px;
-}
 
 
 .wechat-menu-help {
@@ -8076,10 +7802,10 @@ body {
   gap: 16px;
   align-items: start;
 }
-.wx-auto-layout .base-settings-card .config-field {
+.wx-auto-layout .auto-config-field {
   grid-template-columns: 120px minmax(0, 1fr);
 }
-.wx-auto-layout .config-field .semi-input-textarea-wrapper {
+.wx-auto-layout .auto-config-field .semi-input-textarea-wrapper {
   width: 100%;
 }
 .wx-auto-layout .wx-auto-phone {

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Button, TextArea, Toast } from '@douyinfe/semi-ui';
-import { IconSetting } from '@douyinfe/semi-icons';
-import SettingsCard from '../components/SettingsCard';
+import { Button, Card, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+
+const { Text } = Typography;
 
 const TITLES: Record<string, string> = {
   deliveryFundManagement: '配送设置',
@@ -53,34 +53,36 @@ export default function StaffFundSettings({ apiPath }: StaffFundSettingsProps) {
   };
 
   return (
-    <div className="config-page">
-      <SettingsCard
-        icon={<IconSetting />}
-        title={title}
-        description={t('配送员/服务员资金接口配置。')}
-        count={t('{count} 项', { count: 1 })}
-      >
-        <div className="config-field">
+    <Card className="auto-config-card" shadows="hover">
+      <div className="auto-config-section">
+        <h4>
+          {title}
+          <span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span>
+        </h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
+          {t('配送员/服务员资金接口配置。')}
+        </Text>
+        <div className="auto-config-field">
           <label>{t('配置 JSON')}</label>
-          <div>
+          <div className="auto-config-control">
             <TextArea
               value={json}
               rows={18}
               spellCheck={false}
               onChange={(next) => setJson(next)}
             />
-            <p className="config-field__help">
+            <p className="auto-config-field-help">
               {t('保存前请确认 JSON 格式合法。接口：')}/finance/{apiPath}/settings/detail
             </p>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <div className="config-actions">
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={save}>
           {t('保存')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

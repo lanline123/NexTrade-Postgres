@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { IconGlobe, IconSafe } from '@douyinfe/semi-icons';
-import SettingsCard from '../components/SettingsCard';
 import {
   Button,
+  Card,
   Input,
   Modal,
   Radio,
@@ -95,26 +94,28 @@ export function WechatLiveMiniAppSetting() {
   }
 
   return (
-    <div className="config-page">
-      <SettingsCard icon={<IconGlobe />} title={t('小程序直播/视频号配置')} description={t('小程序直播与视频号使用的独立应用配置。')} count={t('{count} 项', { count: 2 })}>
+    <Card className="auto-config-card" shadows="hover">
+      <div className="auto-config-section">
+        <h4>{t('小程序直播/视频号配置')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('小程序直播与视频号使用的独立应用配置。')}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('小程序AppID')}</label>
-            <div>
+            <div className="auto-config-control">
               <Input
                 placeholder={t('请输入小程序AppID')}
                 value={formState.wechatLiveMiniAppId}
                 onChange={(val) => setFormState({ ...formState, wechatLiveMiniAppId: val })}
               />
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('小程序直播/视频号使用的独立小程序AppID，微信小程序公众平台->设置->开发设置中获取')}
               </p>
             </div>
           </div>
 
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('小程序AppSecret')}</label>
-            <div>
+            <div className="auto-config-control">
               <Space align="center">
                 <Text style={{ width: 280, fontFamily: 'monospace' }}>
                   {formState.wechatLiveMiniAppSecret ? maskSecret(formState.wechatLiveMiniAppSecret) : t('未配置')}
@@ -130,22 +131,24 @@ export function WechatLiveMiniAppSetting() {
                   {t('编辑')}
                 </Button>
               </Space>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('小程序直播/视频号使用的独立小程序AppSecret，微信小程序公众平台->设置->开发设置中获取')}
               </p>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('编辑完成后，点击下方提交按钮确认修改，请确保填写正确的小程序AppSecret')}
               </p>
             </div>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <SettingsCard icon={<IconSafe />} title={t('风控配置')} description={t('小程序内容安全检测规则。')} count={t('{count} 项', { count: 1 })}>
+      <div className="auto-config-section">
+        <h4>{t('风控配置')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('小程序内容安全检测规则。')}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('图片鉴黄')}</label>
-            <div>
+            <div className="auto-config-control">
               <RadioGroup
                 value={formState.miniImgSecCheck}
                 onChange={(e) =>
@@ -155,18 +158,18 @@ export function WechatLiveMiniAppSetting() {
                 <Radio value={1}>{t('开启')}</Radio>
                 <Radio value={0}>{t('关闭')}</Radio>
               </RadioGroup>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('开启后，小程序端上传头像时将调用微信内容安全接口检测，违规图片将被拦截')}
               </p>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('微信限制单个小程序每分钟最多调用 2000 次、每天最多 200000 次，超出限制后本次检测将自动放行')}
               </p>
             </div>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <div className="config-actions">
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={handleSubmit}>
           {t('提交')}
         </Button>
@@ -193,6 +196,6 @@ export function WechatLiveMiniAppSetting() {
           />
         </div>
       </Modal>
-    </div>
+    </Card>
   );
 }

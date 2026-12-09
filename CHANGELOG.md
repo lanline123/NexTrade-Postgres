@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · 后台设置/参数类页面样式收敛（A1+A2+B 三批，统一标准样式组件）
+
+### 变更
+
+- **背景（用户 2026-12-09 定案）**：「应该收敛一下无用的参数样式页面，统一调用一个标准样式组件。」盘点（admin-style-converge/PLAN.md）坐实三代并存：AutoConfigPage 引擎一代、SettingsCard/config-* 二代准标准（11 文件）、约 20 页全自绘。本批 A1+A2+B 一口气收敛，全程只换样式外壳与渲染路径，不动接口、字段与保存口径。功能来源：我方新增接线（样式体系收敛，无新功能）。
+- **A1 · 灭二代（11 文件）**：KefuAccessSettings、ShippingSettings、ShopMemberSettings、StaffFundSettings（只换壳、JSON 编辑器不动）、StoreEntryRuleSetting、StorePickupSetting、UserAuthenticationSettings、WechatLiveMiniAppSetting、WholesaleSetting 及 O2ODeliveryServicePages、WechatVoicePages 的设置段——SettingsCard/config-* 标记全换 auto-config-card/section/field/control/actions 标准标记，状态逻辑与 payload 逐字保留。随之**删除 components/SettingsCard.tsx 与 styles.css 中 .config-* 全套定义**（两处定义块 + 暗色模式两处选择器残留 + config-field--dispatch 规则；wx-auto-layout 两条规则改指 .auto-config-field），删除前全仓 grep 确认零引用。
+- **A2 · 五小页转引擎 def**：GiftOrderSettings、PaidCancelRefundSettings、SystemModeSettings、AccountSecuritySettings、AiGuideSettings 改为本文件内 ConfigPageDef + AutoConfigPage 引擎渲染（DepositSettings 同款包装形态）；校验、disabled 联动、字符串型金额、保存后缓存副作用分别以 validate / rules.disabledWhen / renderer / onSaved 逐项复刻，payload 等价。
+- **B · 整页/嵌入段（11 文件）**：转引擎 def——AdSettings、OpsCodeSettings、AiMcpSettings 及 MultiLanguagePages 内 AiImageSetting 段；回退标记换壳并在各页 notes 写明阻断点（payload 子集拼装/字符串回写/保存后回填等引擎复刻不了）——AuctionSettings、FontSettings、PriceDisplaySettings、FederationSettings、SupplyChainSupplierPages 内 PurchaseSetting 段、SalesmanSettlementPages 结算设置段、HubConfig 发布弹窗段；PromotionExtraPages 内 SignInSetting 段经盘点为多记录 CRUD 且已走 ListPage/FormDrawer 标准件，无自绘可收，未动。OpsCode/AiGuide 的样式硬编码色值随手写样式删除、由主题令牌接管（无数据色值误清）。
+- **不在本批**：BuyStyleSettings、KefuSettings、PaymentSettings/NoticeSettings 页签壳（C 类，待用户另议），未动。
+
 ## 2026-12-09 批次 · 后台概览页布局按原版收（等高 / 排列 / 字号 / 图表内边距）
 
 ### 变更

@@ -17,8 +17,7 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconCamera, IconCreditCard, IconInfoCircle, IconMapPin, IconPlus, IconSend, IconSetting } from '@douyinfe/semi-icons';
-import SettingsCard from '../components/SettingsCard';
+import { IconInfoCircle, IconPlus } from '@douyinfe/semi-icons';
 import DeliveryRadiusMap from '../components/DeliveryRadiusMap';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
@@ -385,15 +384,12 @@ export function IntraCityDelivery() {
 
   return (
     <div className="base-settings-list">
-      <SettingsCard
-        icon={<IconSend />}
-        title={t('同城配送功能')}
-        description={t('买家下单支持同城配送，商家可自行配送')}
-        count={t('{count} 项', { count: 1 })}
-      >
-        <div className="config-field">
+      <div className="auto-config-section">
+        <h4>{t('同城配送功能')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('买家下单支持同城配送，商家可自行配送')}</Text>
+        <div className="auto-config-field">
           <label>{t('同城配送功能')}</label>
-          <div>
+          <div className="auto-config-control">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Switch
                 aria-label={t('同城配送功能')}
@@ -406,7 +402,7 @@ export function IntraCityDelivery() {
             </div>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
       <Tabs
         type="line"
@@ -419,15 +415,12 @@ export function IntraCityDelivery() {
       </Tabs>
 
       {activeTab === 'delivery' && (
-        <SettingsCard
-          icon={<IconSetting />}
-          title={t('配送设置')}
-          description={t('商家自配送与第三方配送渠道。')}
-          count={t('{count} 项', { count: 2 })}
-        >
-          <div className="config-field">
+        <div className="auto-config-section">
+          <h4>{t('配送设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('商家自配送与第三方配送渠道。')}</Text>
+          <div className="auto-config-field">
             <label>{t('商家自配送')}</label>
-            <div>
+            <div className="auto-config-control">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Switch
                   aria-label={t('启用商家自配送')}
@@ -436,14 +429,14 @@ export function IntraCityDelivery() {
                 />
                 <span>{selfEnabled ? t('已开启') : t('已关闭')}</span>
               </div>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('启用商家自配送：平台启用后，商家同城配送订单，可选用平台已配置的任意配送渠道完成发货。')}
               </p>
             </div>
           </div>
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('第三方配送')}</label>
-            <div>
+            <div className="auto-config-control">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Switch
                   aria-label={t('启用第三方配送')}
@@ -457,46 +450,40 @@ export function IntraCityDelivery() {
                   {t('第三方配送管理')}
                 </Button>
               </div>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('启用第三方配送：开启后，将由第三方物流进行配送，配送产生的费用，将在门店余额中进行扣除。')}
               </p>
             </div>
           </div>
-        </SettingsCard>
+        </div>
       )}
 
       {activeTab === 'selfShop' && (
         <>
-          <SettingsCard
-            icon={<IconMapPin />}
-            title={t('门店信息')}
-            description={t('自营门店发货信息，地址请在门店设置中维护。')}
-            count={t('{count} 项', { count: 2 })}
-          >
-            <div className="config-field">
+          <div className="auto-config-section">
+            <h4>{t('门店信息')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+            <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('自营门店发货信息，地址请在门店设置中维护。')}</Text>
+            <div className="auto-config-field">
               <label>{t('发货方')}</label>
-              <div>{store.storeSelfOperatedName || '--'}</div>
+              <div className="auto-config-control">{store.storeSelfOperatedName || '--'}</div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('门店地址')}</label>
-              <div>
+              <div className="auto-config-control">
                 {(store.storeSelfOperatedRegion || '') + (store.storeSelfOperatedAddress || '') || '--'}
-                <p className="config-field__help">
+                <p className="auto-config-field-help">
                   {t('配送区域以门店为中心设置服务半径，若要修改地址，请前往门店设置 → 门店信息编辑。')}
                 </p>
               </div>
             </div>
-          </SettingsCard>
+          </div>
 
-          <SettingsCard
-            icon={<IconSend />}
-            title={t('自营门店配送')}
-            description={t('配送范围、费用与履约规则。')}
-            count={t('{count} 项', { count: 8 })}
-          >
-            <div className="config-field">
+          <div className="auto-config-section">
+            <h4>{t('自营门店配送')}<span className="auto-config-section-count">{t('{count} 项', { count: 8 })}</span></h4>
+            <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('配送范围、费用与履约规则。')}</Text>
+            <div className="auto-config-field">
               <label>{t('配送范围')}</label>
-              <div>
+              <div className="auto-config-control">
                 <DeliveryRadiusMap
                   center={
                     Number(store.storeSelfOperatedLongitude) && Number(store.storeSelfOperatedLatitude)
@@ -506,14 +493,14 @@ export function IntraCityDelivery() {
                   radius={Number(local.deliveryRadius) || 0}
                   onChangeRadius={(next) => updateLocal({ deliveryRadius: next })}
                 />
-                <p className="config-field__help">
+                <p className="auto-config-field-help">
                   {t('拖动地图上的圆点可调整配送半径，收货地址在配送范围之外的买家将不可下单')}
                 </p>
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('配送半径')}</label>
-              <div className="pmo-form-row">
+              <div className="pmo-form-row auto-config-control">
                 <InputNumber
                   min={0}
                   value={local.deliveryRadius}
@@ -523,9 +510,9 @@ export function IntraCityDelivery() {
                 <span className="pmo-unit">{t('米')}</span>
               </div>
             </div>
-            <div className="config-field config-field--dispatch">
+            <div className="auto-config-field">
               <label>{t('发单模式')}</label>
-              <div>
+              <div className="auto-config-control">
                 <RadioGroup
                   value={local.orderDispatchMode}
                   onChange={(event) => updateLocal({ orderDispatchMode: Number(event.target.value) })}
@@ -535,29 +522,29 @@ export function IntraCityDelivery() {
                 </RadioGroup>
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('取货时拍照')}</label>
-              <div>
+              <div className="auto-config-control">
                 <Switch
                   checked={Number(local.pickupPhotoEnabled) === 1}
                   onChange={(checked) => updateLocal({ pickupPhotoEnabled: checked ? 1 : 0 })}
                 />
-                <p className="config-field__help">{t('开启后配送员取货时需拍照上传取货照片')}</p>
+                <p className="auto-config-field-help">{t('开启后配送员取货时需拍照上传取货照片')}</p>
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('配送完成拍照')}</label>
-              <div>
+              <div className="auto-config-control">
                 <Switch
                   checked={Number(local.deliveryCompletePhotoEnabled) === 1}
                   onChange={(checked) => updateLocal({ deliveryCompletePhotoEnabled: checked ? 1 : 0 })}
                 />
-                <p className="config-field__help">{t('开启后配送员完成订单需拍照上传送达照片')}</p>
+                <p className="auto-config-field-help">{t('开启后配送员完成订单需拍照上传送达照片')}</p>
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('骑手默认服务费')}</label>
-              <div>
+              <div className="auto-config-control">
                 <div className="pmo-form-row">
                   <RadioGroup
                     value={local.defaultServiceFeeType}
@@ -573,14 +560,14 @@ export function IntraCityDelivery() {
                     style={{ width: 140 }}
                   />
                 </div>
-                <p className="config-field__help">
+                <p className="auto-config-field-help">
                   {t('配送完成时计入骑手钱包：商品/SKU 未单独设置服务费时按此门店默认计；平台设为总部统一配置时改按平台默认费率计。填 0 表示未设置')}
                 </p>
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('起送价')}</label>
-              <div>
+              <div className="auto-config-control">
                 <div className="pmo-form-row">
                   <InputNumber
                     min={0}
@@ -590,14 +577,14 @@ export function IntraCityDelivery() {
                   />
                   <span className="pmo-unit">{t('元')}</span>
                 </div>
-                <p className="config-field__help">
+                <p className="auto-config-field-help">
                   {t('订单商品优惠前金额低于起送价时，买家不能下单')}
                 </p>
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('基础运费')}</label>
-              <div>
+              <div className="auto-config-control">
                 <div className="pmo-form-row">
                   <InputNumber
                     min={0}
@@ -607,14 +594,14 @@ export function IntraCityDelivery() {
                   />
                   <span className="pmo-unit">{t('元')}</span>
                 </div>
-                <p className="config-field__help">
+                <p className="auto-config-field-help">
                   {t('未开启叠加溢价时，所有订单统一使用基础运费')}
                 </p>
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('送达时间选择')}</label>
-              <div>
+              <div className="auto-config-control">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Switch
                     checked={Number(local.timeSlotEnabled) === 1}
@@ -686,9 +673,9 @@ export function IntraCityDelivery() {
                 )}
               </div>
             </div>
-            <div className="config-field">
+            <div className="auto-config-field">
               <label>{t('叠加溢价')}</label>
-              <div>
+              <div className="auto-config-control">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Switch
                     checked={Number(local.distancePricingEnabled) === 1}
@@ -742,11 +729,11 @@ export function IntraCityDelivery() {
                 )}
               </div>
             </div>
-          </SettingsCard>
+          </div>
         </>
       )}
 
-      <div className="config-actions">
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
           {t('提交')}
         </Button>
@@ -1049,15 +1036,12 @@ export function HomeService() {
   return (
     <Spin spinning={loading}>
       <div className="base-settings-list">
-        <SettingsCard
-          icon={<IconSend />}
-          title={t('上门服务功能')}
-          description={t('买家下单支持上门服务，门店服务人员可上门服务')}
-          count={t('{count} 项', { count: 1 })}
-        >
-          <div className="config-field">
+        <div className="auto-config-section">
+          <h4>{t('上门服务功能')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('买家下单支持上门服务，门店服务人员可上门服务')}</Text>
+          <div className="auto-config-field">
             <label>{t('上门服务功能')}</label>
-            <div>
+            <div className="auto-config-control">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Switch
                   aria-label={t('上门服务功能')}
@@ -1070,17 +1054,14 @@ export function HomeService() {
               </div>
             </div>
           </div>
-        </SettingsCard>
+        </div>
 
-        <SettingsCard
-          icon={<IconSetting />}
-          title={t('发单模式设置')}
-          description={t('上门服务订单的派单方式。')}
-          count={t('{count} 项', { count: 1 })}
-        >
-          <div className="config-field config-field--dispatch">
+        <div className="auto-config-section">
+          <h4>{t('发单模式设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('上门服务订单的派单方式。')}</Text>
+          <div className="auto-config-field">
             <label>{t('发单模式')}</label>
-            <div>
+            <div className="auto-config-control">
               <RadioGroup
                 value={Number(config.orderDispatchMode) === 2 ? 2 : 1}
                 onChange={(e) => setConfig({ ...config, orderDispatchMode: Number(e.target.value) })}
@@ -1088,26 +1069,23 @@ export function HomeService() {
                 <Radio value={1}>{t('抢单模式')}</Radio>
                 <Radio value={2}>{t('手动派单')}</Radio>
               </RadioGroup>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('抢单模式：客户预约的订单，将在抢单大厅保留，由服务人员手动抢单进行服务')}
               </p>
             </div>
           </div>
-        </SettingsCard>
+        </div>
 
-        <SettingsCard
-          icon={<IconMapPin />}
-          title={t('服务信息设置')}
-          description={t('服务方与上门服务范围。')}
-          count={t('{count} 项', { count: 2 })}
-        >
-          <div className="config-field">
+        <div className="auto-config-section">
+          <h4>{t('服务信息设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('服务方与上门服务范围。')}</Text>
+          <div className="auto-config-field">
             <label>{t('服务方')}</label>
-            <div>{t('门店服务人员（门店地址以门店信息为准）')}</div>
+            <div className="auto-config-control">{t('门店服务人员（门店地址以门店信息为准）')}</div>
           </div>
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('服务半径')}</label>
-            <div>
+            <div className="auto-config-control">
               <div className="pmo-form-row">
                 <InputNumber
                   style={{ width: 160 }}
@@ -1118,22 +1096,19 @@ export function HomeService() {
                 />
                 <span className="pmo-unit">{t('公里')}</span>
               </div>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('服务区域以门店为中心设置服务半径，若要修改地址，请前往门店设置--门店信息进行编辑修改；收货地址在服务范围之外的买家将不可下单。')}
               </p>
             </div>
           </div>
-        </SettingsCard>
+        </div>
 
-        <SettingsCard
-          icon={<IconCreditCard />}
-          title={t('上门价格')}
-          description={t('上门服务费与距离溢价规则。')}
-          count={t('{count} 项', { count: 2 })}
-        >
-          <div className="config-field">
+        <div className="auto-config-section">
+          <h4>{t('上门价格')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('上门服务费与距离溢价规则。')}</Text>
+          <div className="auto-config-field">
             <label>{t('上门服务费')}</label>
-            <div>
+            <div className="auto-config-control">
               <div className="pmo-form-row">
                 <InputNumber
                   style={{ width: 160 }}
@@ -1144,14 +1119,14 @@ export function HomeService() {
                 />
                 <span className="pmo-unit">{t('元')}</span>
               </div>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('商家未设置叠加溢价规则时，则所有订单统一上门服务费标准')}
               </p>
             </div>
           </div>
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('服务人员默认服务费')}</label>
-            <div>
+            <div className="auto-config-control">
               <div className="pmo-form-row">
                 <RadioGroup
                   value={Number(config.defaultServiceFeeType) === 1 ? 1 : 0}
@@ -1167,14 +1142,14 @@ export function HomeService() {
                   onChange={(next) => setConfig({ ...config, defaultServiceFeeValue: Number(next ?? 0) })}
                 />
               </div>
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('服务完成时计入服务人员钱包：商品/SKU 未单独设置服务费时按此门店默认计；平台设为总部统一配置时改按平台默认费率计。填 0 表示未设置')}
               </p>
             </div>
           </div>
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('叠加溢价')}</label>
-            <div>
+            <div className="auto-config-control">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Switch
                   aria-label={t('开启叠加溢价')}
@@ -1204,43 +1179,40 @@ export function HomeService() {
               )}
             </div>
           </div>
-        </SettingsCard>
+        </div>
 
-        <SettingsCard
-          icon={<IconCamera />}
-          title={t('拍照要求')}
-          description={t('服务开始与完成时的拍照要求。')}
-          count={t('{count} 项', { count: 2 })}
-        >
-          <div className="config-field">
+        <div className="auto-config-section">
+          <h4>{t('拍照要求')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('服务开始与完成时的拍照要求。')}</Text>
+          <div className="auto-config-field">
             <label>{t('服务开始拍照')}</label>
-            <div>
+            <div className="auto-config-control">
               <Switch
                 aria-label={t('服务开始拍照')}
                 checked={Number(config.beforeServicePhotoEnabled) === 1}
                 onChange={(checked) => setConfig({ ...config, beforeServicePhotoEnabled: checked ? 1 : 0 })}
               />
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('开启后服务人员开始服务时需要拍照上传服务前照片')}
               </p>
             </div>
           </div>
-          <div className="config-field">
+          <div className="auto-config-field">
             <label>{t('服务完成拍照')}</label>
-            <div>
+            <div className="auto-config-control">
               <Switch
                 aria-label={t('服务完成拍照')}
                 checked={Number(config.afterServicePhotoEnabled) === 1}
                 onChange={(checked) => setConfig({ ...config, afterServicePhotoEnabled: checked ? 1 : 0 })}
               />
-              <p className="config-field__help">
+              <p className="auto-config-field-help">
                 {t('开启后服务人员完成订单需拍照上传服务完成后照片')}
               </p>
             </div>
           </div>
-        </SettingsCard>
+        </div>
 
-        <div className="config-actions">
+        <div className="auto-config-actions">
           <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
             {t('提交')}
           </Button>

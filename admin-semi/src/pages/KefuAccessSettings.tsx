@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Button, Radio, RadioGroup, Switch, Toast } from '@douyinfe/semi-ui';
-import { IconComment } from '@douyinfe/semi-icons';
-import SettingsCard from '../components/SettingsCard';
+import { Button, Card, Radio, RadioGroup, Switch, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+
+const { Text } = Typography;
 
 /** 客服接入规则：对应旧版 im/accessSetting/Index.vue，接口 /im/shopKefuConfig/accessConfig/*。 */
 export default function KefuAccessSettings() {
@@ -36,16 +36,18 @@ export default function KefuAccessSettings() {
   };
 
   return (
-    <div className="config-page">
-      <SettingsCard
-        icon={<IconComment />}
-        title={t('接入规则')}
-        description={t('客服会话自动分配与回头客接入规则。')}
-        count={t('{count} 项', { count: 2 })}
-      >
-        <div className="config-field">
+    <Card className="auto-config-card" shadows="hover">
+      <div className="auto-config-section">
+        <h4>
+          {t('接入规则')}
+          <span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span>
+        </h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
+          {t('客服会话自动分配与回头客接入规则。')}
+        </Text>
+        <div className="auto-config-field">
           <label>{t('选择接入方式')}</label>
-          <div>
+          <div className="auto-config-control">
             <RadioGroup
               value={formState.autoAccessMode}
               onChange={(event) => setFormState((c) => ({ ...c, autoAccessMode: Number(event.target.value) }))}
@@ -53,16 +55,16 @@ export default function KefuAccessSettings() {
               <Radio value={0}>{t('全部自动接入')}</Radio>
               <Radio value={1}>{t('全部手动接入')}</Radio>
             </RadioGroup>
-            <p className="config-field__help">
+            <p className="auto-config-field-help">
               {Number(formState.autoAccessMode) === 0
                 ? t('客户发起会话时，自动分配给在线客服中接待数最少的客服')
                 : t('客户发起会话进入待接入列表，由客服在工作台手动接入')}
             </p>
           </div>
         </div>
-        <div className="config-field">
+        <div className="auto-config-field">
           <label>{t('回头客接入')}</label>
-          <div>
+          <div className="auto-config-control">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Switch
                 checked={Number(formState.returnCustomerAccess) === 1}
@@ -76,13 +78,13 @@ export default function KefuAccessSettings() {
             </div>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <div className="config-actions">
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={save}>
           {t('提交')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

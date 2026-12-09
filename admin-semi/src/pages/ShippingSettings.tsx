@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, Radio, RadioGroup, Toast, Typography } from '@douyinfe/semi-ui';
-import { IconMapPin, IconSend, IconServer } from '@douyinfe/semi-icons';
-import SettingsCard from '../components/SettingsCard';
+import { Button, Card, Input, Radio, RadioGroup, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 
@@ -70,32 +68,31 @@ export default function ShippingSettingsPage() {
   const isKdniao = Number(form.logisticsProvider) !== 2;
 
   const field = (label: string, key: keyof ShippingSettings, placeholder = '') => (
-    <div className="config-field">
+    <div className="auto-config-field">
       <label>{label}</label>
-      <Input
-        value={(form[key] as string) || ''}
-        placeholder={placeholder}
-        onChange={(value) => update(key, value)}
-      />
+      <div className="auto-config-control">
+        <Input
+          value={(form[key] as string) || ''}
+          placeholder={placeholder}
+          onChange={(value) => update(key, value)}
+        />
+      </div>
     </div>
   );
 
   return (
-    <div className="config-page">
+    <Card className="auto-config-card" shadows="hover">
       <div style={{ display: 'flex', gap: 8, padding: '0 0 12px' }}>
         <Button theme="solid" type="primary">{t('配送设置')}</Button>
         <Button onClick={() => { window.location.href = '?page=logisticsCompanyManage'; }}>{t('物流公司')}</Button>
         <Button onClick={() => { window.location.href = '?page=shippingTplManage'; }}>{t('运费模板')}</Button>
       </div>
-      <SettingsCard
-        icon={<IconSend />}
-        title={t('快递发货设置')}
-        description={t('设置默认配送方式名称。')}
-        count={t('{count} 项', { count: 1 })}
-      >
-        <div className="config-field">
+      <div className="auto-config-section">
+        <h4>{t('快递发货设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('设置默认配送方式名称。')}</Text>
+        <div className="auto-config-field">
           <label>{t('自定义名称')}</label>
-          <div>
+          <div className="auto-config-control">
             <Input
               value={form.defaultLogisticsName || ''}
               maxLength={10}
@@ -106,23 +103,22 @@ export default function ShippingSettingsPage() {
             </Text>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <SettingsCard
-        icon={<IconServer />}
-        title={t('快递接口设置')}
-        description={t('配置快递鸟或快递100查询接口。')}
-        count={t('{count} 项', { count: isKdniao ? 3 : 4 })}
-      >
-        <div className="config-field">
+      <div className="auto-config-section">
+        <h4>{t('快递接口设置')}<span className="auto-config-section-count">{t('{count} 项', { count: isKdniao ? 3 : 4 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('配置快递鸟或快递100查询接口。')}</Text>
+        <div className="auto-config-field">
           <label>{t('快递接口')}</label>
-          <RadioGroup
-            value={form.logisticsProvider || 1}
-            onChange={(event) => update('logisticsProvider', Number(event.target.value))}
-          >
-            <Radio value={1}>{t('快递鸟')}</Radio>
-            <Radio value={2}>{t('快递100')}</Radio>
-          </RadioGroup>
+          <div className="auto-config-control">
+            <RadioGroup
+              value={form.logisticsProvider || 1}
+              onChange={(event) => update('logisticsProvider', Number(event.target.value))}
+            >
+              <Radio value={1}>{t('快递鸟')}</Radio>
+              <Radio value={2}>{t('快递100')}</Radio>
+            </RadioGroup>
+          </div>
         </div>
         {isKdniao ? (
           <>
@@ -136,15 +132,12 @@ export default function ShippingSettingsPage() {
             {field('Customer', 'kuaidi100Customer')}
           </>
         )}
-      </SettingsCard>
+      </div>
 
-      <SettingsCard
-        icon={<IconMapPin />}
-        title={t('发货信息设置')}
-        description={t('发货人信息与默认发货地址。')}
-        count={t('{count} 项', { count: 6 })}
-      >
-        <div className="config-grid">
+      <div className="auto-config-section">
+        <h4>{t('发货信息设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 6 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('发货人信息与默认发货地址。')}</Text>
+        <div className="auto-config-grid">
           {field(t('发货人'), 'sender')}
           {field(t('发货人联系方式'), 'mobile')}
           {field(t('发货地省份'), 'provinceName')}
@@ -152,15 +145,12 @@ export default function ShippingSettingsPage() {
           {field(t('发货地区'), 'areaName')}
           {field(t('发货详细地址'), 'address')}
         </div>
-      </SettingsCard>
+      </div>
 
-      <SettingsCard
-        icon={<IconMapPin />}
-        title={t('收货信息设置')}
-        description={t('收货人信息与默认收货地址。')}
-        count={t('{count} 项', { count: 6 })}
-      >
-        <div className="config-grid">
+      <div className="auto-config-section">
+        <h4>{t('收货信息设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 6 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('收货人信息与默认收货地址。')}</Text>
+        <div className="auto-config-grid">
           {field(t('收货人'), 'receiveSender')}
           {field(t('收货人联系方式'), 'receiveMobile')}
           {field(t('收货地省份'), 'receiveProvinceName')}
@@ -168,14 +158,14 @@ export default function ShippingSettingsPage() {
           {field(t('收货地区'), 'receiveAreaName')}
           {field(t('收货详细地址'), 'receiveAddress')}
         </div>
-      </SettingsCard>
+      </div>
 
-      <div className="config-actions">
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving || loading} onClick={save}>
           {t('保存')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }
 

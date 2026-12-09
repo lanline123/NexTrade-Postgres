@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react';
-import { IconClock, IconMapPin } from '@douyinfe/semi-icons';
-import SettingsCard from '../components/SettingsCard';
 import {
   Button,
-  Form,
+  Card,
   Input,
   InputNumber,
   Radio,
   RadioGroup,
-  Select,
   Space,
   Spin,
   Switch,
-  TimePicker,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
@@ -84,8 +80,10 @@ export function StorePickupSetting() {
   }
 
   return (
-    <div className="config-page">
-      <SettingsCard icon={<IconMapPin />} title={t('基础设置')} description={t('到店自提与自动备货规则。')} count={t('{count} 项', { count: 2 })}>
+    <Card className="auto-config-card" shadows="hover">
+      <div className="auto-config-section">
+        <h4>{t('基础设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('到店自提与自动备货规则。')}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <Text strong style={{ width: 140 }}>{t('到店自提')}</Text>
@@ -123,9 +121,11 @@ export function StorePickupSetting() {
             </Text>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <SettingsCard icon={<IconClock />} title={t('自提时间')} description={t('买家自提时间段与提货有效期。')} count={t('{count} 项', { count: 3 })}>
+      <div className="auto-config-section">
+        <h4>{t('自提时间')}<span className="auto-config-section-count">{t('{count} 项', { count: 3 })}</span></h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('买家自提时间段与提货有效期。')}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -190,13 +190,13 @@ export function StorePickupSetting() {
             </div>
           </div>
         </div>
-      </SettingsCard>
+      </div>
 
-      <div className="config-actions">
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={handleSubmit}>
           {t('提交')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }
