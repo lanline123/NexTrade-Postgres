@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · PR #6 支付回调验签与 Apple Pay SSRF 修复（PR6-1/2/4a/4b）
+
+### 变更
+
+- **背景**：PR #6 第四轮审计坐实 UMS 通知未验签（P0）、Apple Pay validateMerchant SSRF（P1），及清单新发现 PR6-4a（五渠道共享密钥未配置即不验签 + status 缺失默认 SUCCESS）、PR6-4b（通用退款回调无验签）。用户已拍板取消「支付类只报不修」红线，本批直接修复；PR6-3（PAY-001 标记/结算两步无 outbox）属架构级状态机改造、修法不唯一，本批只报不修。功能来源：我方新增（安全修复，无新功能）。
+- **PR6-1 UMS 通知（services/payment/apple_pay.rs）**：仓库证据只能确定后台配置 `applePayUmsSignType`（SHA256/SM3 算法名）、收单商户号与收单密钥的存在，UMS 官方验签协议的签名字段与待签串构造在仓库内无据可依——不凭猜测编造签名算法，`notify_ums` 改为 **fail-closed**：先做可判定核对（paylog 存在、pay_code 必须为 `applepay`、报文若带金额/币种/商户号则必须与本地 paylog 及配置精确一致），最终一律拒绝并告警，不标记已支付、不推进结算；正式验签待 UMS 官方协议资料补齐后落地。另在 infra `mark_paid_by_pay_sn` 加交易号唯一性护栏：非空 transaction_id 已被其它 pay_sn 绑定时更新不生效（同 pay_sn 多行合单/定金场景不受影响），惠及全部渠道回调。
+- **PR6-2 Apple Pay SSRF（services/payment/apple_pay.rs）**：`validateMerchant` 的 validationUrl 改为 URL 解析 + HTTPS 强制 + 官方 hostname 精确 allowlist（生产 `apple-pay-gateway.apple.com` / 沙盒 `apple-pay-gateway-cert.apple.com`）+ 端口限 443 + 拒 userinfo/fragment；DNS 解析后任一结果落入 loopback/private/link-local/multicast 等非公网段即拒绝，并把解析到的公网地址钉到本次请求防 rebinding/TOCTOU；禁重定向（Policy::none，原默认跟随最多 10 次）；保留 15s 超时并新增响应大小上限 256 KiB，错误信息脱敏（不再回显上游响应体）。附单元测试（合法官方 URL 通过、四类绕过形态与非公网 IP 段拒绝）。
+- **PR6-4a 五渠道回调 fail-closed（routes/payment/paylog.rs）**：huifu/lakala/yeepay/yabandpay/yunpay 分支改为 `payChannelNotifySecret` 未配置（或为空）时直接拒绝回调（400 FAIL），不再跳过验签直接入账；请求体缺 `status` 字段不再默认 `"SUCCESS"`，直接拒绝。行为变化：未配置该密钥的部署上这五渠道回调将全部被拒（原为无验签放行），启用这些渠道前必须先配置密钥。
+- **PR6-4b 通用退款回调验签（routes/payment/paylog.rs）**：`refund_notify` 接入与支付回调同等的共享密钥校验——五渠道须配置 `payChannelNotifySecret` 且 `x-pay-signature` 头匹配才更新退款状态，未配置 fail-closed；其它 payType 无已落地验签协议一律拒绝（微信仍走专属验签 handler）；同时消除 `status` 缺失默认退款成功（原 `unwrap_or(1)`），缺失直接报错。
+
 ## 2026-12-10 批次 · 供应链路由大文件按子域拆分（TD-003 第一拆，纯代码搬家）
 
 ### 变更

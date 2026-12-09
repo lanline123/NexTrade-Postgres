@@ -340,6 +340,10 @@ impl PaylogRepository {
     /// 按支付号标记支付成功（回调常只带商户单号）。
     ///
     /// 返回受影响行数，便于识别「合单/定金预售」多行场景。
+    ///
+    /// 交易号唯一性（PR6-1）：非空 `transaction_id` 若已被**其它** pay_sn
+    /// 绑定，本次更新整体不生效（0 行）——同一渠道交易号不得给两笔支付单
+    /// 入账；同一 pay_sn 的多行（合单/定金预售）共享交易号不受影响。
     pub async fn mark_paid_by_pay_sn(
         &self,
         pay_sn: &str,
@@ -349,7 +353,11 @@ impl PaylogRepository {
         let affected = sqlx::query(
             "UPDATE paylog
              SET pay_status = $1, transaction_id = $2, notify_data = $3
-             WHERE pay_sn = $4 AND pay_status = $5",
+             WHERE pay_sn = $4 AND pay_status = $5
+               AND (COALESCE($2, '') = '' OR NOT EXISTS (
+                   SELECT 1 FROM paylog other
+                   WHERE other.transaction_id = $2 AND other.pay_sn <> $4
+               ))",
         )
         .bind(PAYLOG_STATUS_PAID)
         .bind(transaction_id)

@@ -350,17 +350,23 @@ async fn notify(
                 .fetch_optional(&state.repos.pool)
                 .await
                 .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?;
-            if let Some(secret) = secret.filter(|v| !v.trim().is_empty()) {
-                let sig = header_str(&headers, "x-pay-signature").unwrap_or_default();
-                if sig != secret {
-                    return Ok((StatusCode::BAD_REQUEST, "FAIL").into_response());
-                }
+            // PR6-4a fail-closed：共享密钥未配置时不得跳过验签直接入账。
+            let Some(secret) = secret.filter(|v| !v.trim().is_empty()) else {
+                tracing::warn!("{other} 回调被拒绝：payChannelNotifySecret 未配置（fail-closed）");
+                return Ok((StatusCode::BAD_REQUEST, "FAIL").into_response());
+            };
+            let sig = header_str(&headers, "x-pay-signature").unwrap_or_default();
+            if sig != secret {
+                return Ok((StatusCode::BAD_REQUEST, "FAIL").into_response());
             }
             let json: serde_json::Value = serde_json::from_str(&body_str)
                 .map_err(|e| AppError(nextrade_core::Error::Validation(format!("支付回调报文非法: {e}"))))?;
             let pay_sn = json.get("paySn").or_else(|| json.get("outTradeNo")).and_then(|v| v.as_str()).unwrap_or("");
             let tx = json.get("transactionId").or_else(|| json.get("tradeNo")).and_then(|v| v.as_str()).unwrap_or("");
-            let status = json.get("status").and_then(|v| v.as_str()).unwrap_or("SUCCESS");
+            // PR6-4a：status 缺失不得默认按成功处理（原 unwrap_or("SUCCESS") 已消除）。
+            let Some(status) = json.get("status").and_then(|v| v.as_str()) else {
+                return Ok((StatusCode::BAD_REQUEST, "FAIL").into_response());
+            };
             if pay_sn.is_empty() || tx.is_empty() || !matches!(status.to_ascii_uppercase().as_str(), "SUCCESS" | "SUCCEEDED" | "PAID") {
                 return Ok((StatusCode::OK, "SUCCESS").into_response());
             }
@@ -946,14 +952,52 @@ struct RefundNotifyDTO {
 }
 
 /// `POST /api/pay/refundNotify`：渠道退款回调。
+///
+/// PR6-4b：与支付回调同标准验签后再更新退款状态——五渠道
+/// （huifu/lakala/yeepay/yabandpay/yunpay）走共享密钥 `payChannelNotifySecret`
+/// + `x-pay-signature` 头，未配置密钥即 fail-closed 拒绝；其它 payType
+/// 无已落地验签协议，一律拒绝（微信走专属 `wechat_refund_notify`）。
+/// `status` 必填，缺失不得默认按退款成功处理（原 `unwrap_or(1)` 已消除）。
 async fn refund_notify(
     State(state): State<PublicState>,
+    Path(pay_type): Path<String>,
+    headers: HeaderMap,
     Json(dto): Json<RefundNotifyDTO>,
 ) -> ApiResult<serde_json::Value> {
+    match pay_type.as_str() {
+        "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay" => {
+            let secret: Option<String> = sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
+                .bind("payChannelNotifySecret")
+                .fetch_optional(&state.repos.pool)
+                .await
+                .map_err(|e| nextrade_core::Error::Database(e.to_string()))?;
+            let Some(secret) = secret.filter(|v| !v.trim().is_empty()) else {
+                return Err(nextrade_core::Error::biz(
+                    1001,
+                    "退款回调验签未配置：payChannelNotifySecret 未配置（fail-closed）",
+                )
+                .into());
+            };
+            let sig = header_str(&headers, "x-pay-signature").unwrap_or_default();
+            if sig != secret {
+                return Err(nextrade_core::Error::biz(1001, "退款回调验签失败").into());
+            }
+        }
+        other => {
+            return Err(nextrade_core::Error::biz(
+                1001,
+                format!("支付渠道 {other} 退款回调验签待凭据联调"),
+            )
+            .into());
+        }
+    }
     let refund_id = dto
         .paylog_refund_id
         .ok_or_else(|| nextrade_core::Error::Validation("缺少退款日志ID".into()))?;
-    let status = RefundStatus::try_from(dto.status.unwrap_or(1))
+    let status_raw = dto
+        .status
+        .ok_or_else(|| nextrade_core::Error::Validation("缺少退款状态".into()))?;
+    let status = RefundStatus::try_from(status_raw)
         .map_err(|_| nextrade_core::Error::Validation("退款状态非法（应为 0/1/2）".into()))?;
 
     state.payment.paylog.update_refund_status(refund_id, status).await?;
