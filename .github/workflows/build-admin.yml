@@ -20,15 +20,14 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install deps
-        working-directory: admin-semi
-        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
-
-      # admin-semi 的 prebuild（gen-coupon-css.mjs）复用 pc-semi 的 sass 编译两端共用的优惠券 SCSS，
-      # admin-semi 自身不装 sass。这里补一个不落锁的 sass（--no-save 不污染 package.json/lock）。
-      - name: Provide sass for coupon CSS prebuild
+      # admin-semi 的优惠券 CSS 预构建依赖 pc-semi 锁定的 Sass。
+      - name: Install pc-semi dependencies (shared Sass)
         working-directory: pc-semi
-        run: npm install sass --no-save --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Install admin-semi dependencies
+        working-directory: admin-semi
+        run: npm ci --no-audit --no-fund
 
       - name: Build admin-semi
         working-directory: admin-semi
