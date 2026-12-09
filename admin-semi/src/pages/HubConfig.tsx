@@ -374,19 +374,39 @@ export default function HubConfig() {
         width={640}
       >
         <div style={{ display: 'grid', gap: 12 }}>
-          <Select value={pType} onChange={(v) => setPType(String(v))} style={{ width: '100%' }}>
-            {Object.entries(TYPE_LABEL).map(([value, label]) => (
-              <Select.Option key={value} value={value}>
-                {t(label)}
-              </Select.Option>
-            ))}
-          </Select>
-          <Input placeholder={t('标题')} value={pTitle} onChange={setPTitle} />
-          <Select value={pMode} onChange={(v) => setPMode(Number(v))} style={{ width: '100%' }}>
-            <Select.Option value={1}>{t('成员手动确认后应用')}</Select.Option>
-            <Select.Option value={2}>{t('成员拉取后自动应用')}</Select.Option>
-          </Select>
-          <TextArea placeholder={t('内容 JSON（公告类为 {"title":"…","content":"…"}）')} value={pPayload} onChange={setPPayload} rows={8} />
+          <div className="auto-config-field">
+            <label>{t('类型')}</label>
+            <div className="auto-config-control">
+              <Select value={pType} onChange={(v) => setPType(String(v))} style={{ width: '100%' }}>
+                {Object.entries(TYPE_LABEL).map(([value, label]) => (
+                  <Select.Option key={value} value={value}>
+                    {t(label)}
+                  </Select.Option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="auto-config-field">
+            <label>{t('标题')}</label>
+            <div className="auto-config-control">
+              <Input placeholder={t('标题')} value={pTitle} onChange={setPTitle} />
+            </div>
+          </div>
+          <div className="auto-config-field">
+            <label>{t('应用方式')}</label>
+            <div className="auto-config-control">
+              <Select value={pMode} onChange={(v) => setPMode(Number(v))} style={{ width: '100%' }}>
+                <Select.Option value={1}>{t('成员手动确认后应用')}</Select.Option>
+                <Select.Option value={2}>{t('成员拉取后自动应用')}</Select.Option>
+              </Select>
+            </div>
+          </div>
+          <div className="auto-config-field is-wide">
+            <label>{t('内容')}</label>
+            <div className="auto-config-control">
+              <TextArea placeholder={t('内容 JSON（公告类为 {"title":"…","content":"…"}）')} value={pPayload} onChange={setPPayload} rows={8} />
+            </div>
+          </div>
         </div>
       </Modal>
     </div>

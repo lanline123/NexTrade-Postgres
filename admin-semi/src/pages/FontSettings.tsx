@@ -11,7 +11,7 @@ import {
   type FontSettingsConfig,
 } from '../fontRegistry';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /**
  * 网站字体（设置 → 商城设置 → 网站字体）。
@@ -141,64 +141,70 @@ export default function FontSettings() {
   });
 
   return (
-    <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Card>
-        <Title heading={5} style={{ marginBottom: 4 }}>前台字体（按语言）</Title>
+    <Card className="auto-config-card" shadows="hover">
+      <div className="auto-config-section">
+        <h4>前台字体（按语言）</h4>
         <Text type="tertiary">
           每个语言可单独选字体；混排时缺字自动回落全站默认字体（普惠体）与系统字体。未单独设置的语言走全站默认。
         </Text>
         <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ width: 110, fontWeight: 600 }}>全站默认</span>
-            <Select
-              value={cfg.storefront.default.fontId}
-              optionList={fontOptions}
-              style={{ width: 260 }}
-              onChange={(v) =>
-                setCfg((c) => ({ ...c, storefront: { ...c.storefront, default: { fontId: String(v) } } }))
-              }
-            />
-            <span style={previewStyle(cfg.storefront.default.fontId)}>万物新生 · Battery Recycling 0123456789</span>
+          <div className="auto-config-field">
+            <label>全站默认</label>
+            <div className="auto-config-control">
+              <Select
+                value={cfg.storefront.default.fontId}
+                optionList={fontOptions}
+                style={{ width: 260 }}
+                onChange={(v) =>
+                  setCfg((c) => ({ ...c, storefront: { ...c.storefront, default: { fontId: String(v) } } }))
+                }
+              />
+              <span style={previewStyle(cfg.storefront.default.fontId)}>万物新生 · Battery Recycling 0123456789</span>
+            </div>
           </div>
           {LOCALES.map(({ code, label, preview }) => {
             const fontId = cfg.storefront.locales[code]?.fontId || cfg.storefront.default.fontId;
             const rec = recommendedFor(code);
             return (
-              <div key={code} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ width: 110 }}>
+              <div key={code} className="auto-config-field">
+                <label>
                   {label} <Text type="tertiary">({code})</Text>
-                </span>
-                <Select
-                  value={fontId}
-                  optionList={fontOptions}
-                  style={{ width: 260 }}
-                  onChange={(v) => setLocaleFont(code, String(v))}
-                />
-                {fontId === rec && <Tag color="green">推荐</Tag>}
-                <span style={previewStyle(fontId)}>{preview}</span>
+                </label>
+                <div className="auto-config-control">
+                  <Select
+                    value={fontId}
+                    optionList={fontOptions}
+                    style={{ width: 260 }}
+                    onChange={(v) => setLocaleFont(code, String(v))}
+                  />
+                  {fontId === rec && <Tag color="green">推荐</Tag>}
+                  <span style={previewStyle(fontId)}>{preview}</span>
+                </div>
               </div>
             );
           })}
         </div>
-      </Card>
+      </div>
 
-      <Card>
-        <Title heading={5} style={{ marginBottom: 4 }}>后台字体</Title>
+      <div className="auto-config-section">
+        <h4>后台字体</h4>
         <Text type="tertiary">管理后台界面使用的字体（不按语言区分），保存后立即对当前会话生效。</Text>
-        <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ width: 110, fontWeight: 600 }}>后台字体</span>
-          <Select
-            value={cfg.admin.fontId}
-            optionList={fontOptions}
-            style={{ width: 260 }}
-            onChange={(v) => setCfg((c) => ({ ...c, admin: { fontId: String(v) } }))}
-          />
-          <span style={previewStyle(cfg.admin.fontId)}>后台管理 · 商品管理 0123456789</span>
+        <div className="auto-config-field" style={{ marginTop: 16 }}>
+          <label>后台字体</label>
+          <div className="auto-config-control">
+            <Select
+              value={cfg.admin.fontId}
+              optionList={fontOptions}
+              style={{ width: 260 }}
+              onChange={(v) => setCfg((c) => ({ ...c, admin: { fontId: String(v) } }))}
+            />
+            <span style={previewStyle(cfg.admin.fontId)}>后台管理 · 商品管理 0123456789</span>
+          </div>
         </div>
-      </Card>
+      </div>
 
-      <Card>
-        <Title heading={5} style={{ marginBottom: 4 }}>自备字体（可选）</Title>
+      <div className="auto-config-section">
+        <h4>自备字体（可选）</h4>
         <Text type="tertiary">
           如需接入注册表之外的字体，把字体 CSS 托管到任意 https 地址后登记在这里，其 id 即可在上方各语言中选用。
           id 仅限小写字母、数字与连字符；family 与 CSS 地址含特殊符号的条目会被服务端丢弃。
@@ -231,13 +237,13 @@ export default function FontSettings() {
             </Button>
           </div>
         </div>
-      </Card>
+      </div>
 
-      <div>
+      <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={save}>
           保存设置
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

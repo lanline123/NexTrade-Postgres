@@ -68,18 +68,12 @@ const DEFAULTS: AuctionSettingsConfig = {
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', padding: '10px 0', borderBottom: '1px solid var(--semi-color-border)' }}>
-      <div style={{ width: 240, flexShrink: 0 }}>
-        <Text strong>{label}</Text>
-        {hint ? (
-          <div>
-            <Text type="tertiary" size="small">
-              {hint}
-            </Text>
-          </div>
-        ) : null}
+    <div className="auto-config-field">
+      <label>{label}</label>
+      <div className="auto-config-control">
+        {children}
+        {hint ? <p className="auto-config-field-help">{hint}</p> : null}
       </div>
-      <div style={{ flex: 1 }}>{children}</div>
     </div>
   );
 }
@@ -137,12 +131,13 @@ export default function AuctionSettings() {
   );
 
   return (
-    <div style={{ padding: 16 }}>
+    <Card className="auto-config-card" shadows="hover">
       <Title heading={4} style={{ marginBottom: 12 }}>
         {t('拍卖设置')}
       </Title>
 
-      <Card title={t('参拍与保证金')} style={{ marginBottom: 16 }}>
+      <div className="auto-config-section">
+        <h4>{t('参拍与保证金')}</h4>
         <Row label={t('参拍门槛')} hint={t('开启后仅企业认证通过的会员可冻结保证金与出价')}>
           <Switch checked={cfg.requireCertification} onChange={(v) => set('requireCertification', v)} />
           <Text style={{ marginLeft: 8 }}>{cfg.requireCertification ? t('须企业认证') : t('登录即可参拍')}</Text>
@@ -163,9 +158,10 @@ export default function AuctionSettings() {
           <Switch checked={cfg.merchantAuctionEnabled} onChange={(v) => set('merchantAuctionEnabled', v)} />
           <Text type="tertiary" style={{ marginLeft: 8 }}>{t('二期预留')}</Text>
         </Row>
-      </Card>
+      </div>
 
-      <Card title={t('竞价规则')} style={{ marginBottom: 16 }}>
+      <div className="auto-config-section">
+        <h4>{t('竞价规则')}</h4>
         <Row label={t('保留价')} hint={t('开启后建拍品可设置保留价，未达保留价流拍')}>
           <Switch checked={cfg.reservePriceEnabled} onChange={(v) => set('reservePriceEnabled', v)} />
         </Row>
@@ -232,9 +228,10 @@ export default function AuctionSettings() {
             </div>
           </div>
         </Row>
-      </Card>
+      </div>
 
-      <Card title={t('成交与违约')} style={{ marginBottom: 16 }}>
+      <div className="auto-config-section">
+        <h4>{t('成交与违约')}</h4>
         <Row label={t('尾款支付期限')}>
           <InputNumber style={{ width: 120 }} min={1} value={cfg.finalPayHours} onChange={(v) => set('finalPayHours', Number(v ?? 48))} />
           <Text style={{ marginLeft: 6 }}>{t('小时')}</Text>
@@ -274,11 +271,13 @@ export default function AuctionSettings() {
             {cfg.noReasonReturnAllowed ? t('与普通商品同口径') : t('仅质量问题可退')}
           </Text>
         </Row>
-      </Card>
+      </div>
 
-      <Button theme="solid" type="primary" loading={saving} onClick={save}>
-        {t('保存设置')}
-      </Button>
-    </div>
+      <div className="auto-config-actions">
+        <Button theme="solid" type="primary" loading={saving} onClick={save}>
+          {t('保存设置')}
+        </Button>
+      </div>
+    </Card>
   );
 }

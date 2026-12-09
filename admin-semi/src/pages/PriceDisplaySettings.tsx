@@ -282,60 +282,64 @@ export default function PriceDisplaySettings() {
   }
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <Card className="auto-config-card" shadows="hover">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Title heading={4} style={{ margin: 0 }}>
           {t('价格显示')}
         </Title>
       </div>
 
-      <Card>
+      <div className="auto-config-section">
         <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
-          <Space align="center" spacing={12}>
-            <Switch checked={cfg.enabled} onChange={(v) => setCfg((p) => ({ ...p, enabled: v }))} />
-            <Text strong>{t('启用大额价格缩写')}</Text>
-            <Text type="tertiary">
-              {t('仅商品展示价生效（首页/分类/搜索/详情/推荐等）；购物车、结算、订单金额始终精确显示')}
-            </Text>
-          </Space>
-          <Space align="center" spacing={12}>
-            <Text>{t('缩写小数位')}</Text>
-            <InputNumber
-              min={0}
-              max={4}
-              precision={0}
-              style={{ width: 90 }}
-              value={cfg.decimals}
-              onChange={(v) => setCfg((p) => ({ ...p, decimals: Number(v ?? 2) }))}
-            />
-            <Text>{t('自动去掉小数尾零')}</Text>
-            <Switch
-              checked={cfg.trimZeros}
-              onChange={(v) => setCfg((p) => ({ ...p, trimZeros: v }))}
-            />
-            <Text type="tertiary">{t('如 100.00万 显示为 100万')}</Text>
-          </Space>
+          <div className="auto-config-field">
+            <label>{t('启用大额价格缩写')}</label>
+            <div className="auto-config-control">
+              <Switch checked={cfg.enabled} onChange={(v) => setCfg((p) => ({ ...p, enabled: v }))} />
+              <p className="auto-config-field-help">
+                {t('仅商品展示价生效（首页/分类/搜索/详情/推荐等）；购物车、结算、订单金额始终精确显示')}
+              </p>
+            </div>
+          </div>
+          <div className="auto-config-field">
+            <label>{t('缩写小数位')}</label>
+            <div className="auto-config-control">
+              <Space align="center" spacing={12}>
+                <InputNumber
+                  min={0}
+                  max={4}
+                  precision={0}
+                  style={{ width: 90 }}
+                  value={cfg.decimals}
+                  onChange={(v) => setCfg((p) => ({ ...p, decimals: Number(v ?? 2) }))}
+                />
+                <Text>{t('自动去掉小数尾零')}</Text>
+                <Switch
+                  checked={cfg.trimZeros}
+                  onChange={(v) => setCfg((p) => ({ ...p, trimZeros: v }))}
+                />
+              </Space>
+              <p className="auto-config-field-help">{t('如 100.00万 显示为 100万')}</p>
+            </div>
+          </div>
           <Text type="tertiary">
             {t(
               '规则说明：金额达到「门槛」时按「除数」换算并带上「后缀」。例：人民币 1000000，配 ÷10000 后缀「万」显示 ¥100万；配 ÷1000000 后缀「百万」显示 ¥1百万。未配置的货币默认用 K/M/B，规则为空则该货币不缩写。',
             )}
           </Text>
         </Space>
-      </Card>
+      </div>
 
       {currencyCodes.map((code) => {
         const meta = metaOf(code);
         const rules = cfg.currencies[code] || [];
         return (
-          <Card
-            key={code}
-            title={`${meta.name} ${code}`}
-            headerExtraContent={
+          <div key={code} className="auto-config-section">
+            <h4>{`${meta.name} ${code}`}</h4>
+            <div style={{ marginBottom: 8 }}>
               <Button type="danger" theme="borderless" size="small" onClick={() => removeCurrency(code)}>
                 {t('删除币种')}
               </Button>
-            }
-          >
+            </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {rules.map((rule, index) => (
                 <Space key={index} align="center" spacing={8}>
@@ -379,13 +383,13 @@ export default function PriceDisplaySettings() {
                 {SAMPLE_AMOUNTS.map((amt) => `${amt.toLocaleString('en-US')} → ${previewFormat(cfg, code, amt)}`).join('；')}
               </Text>
             </div>
-          </Card>
+          </div>
         );
       })}
 
-      <Card>
+      <div className="auto-config-section">
+        <h4>{t('添加币种')}</h4>
         <Space align="center" spacing={12}>
-          <Text strong>{t('添加币种')}</Text>
           <Select
             style={{ width: 240 }}
             placeholder={t('选择货币')}
@@ -401,13 +405,13 @@ export default function PriceDisplaySettings() {
           </Button>
           <Text type="tertiary">{t('添加后按该货币的本地习惯预填规则，可再修改')}</Text>
         </Space>
-      </Card>
+      </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <div className="auto-config-actions">
         <Button type="primary" theme="solid" loading={saving} onClick={save}>
           {t('保存')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

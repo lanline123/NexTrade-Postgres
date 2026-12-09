@@ -1,6 +1,6 @@
 // 我方新增（万象互联 P1）：万象互联设置页（设置 → 商城设置 → 万象互联）。
 import { useEffect, useState } from 'react';
-import { Button, Card, Checkbox, Input, Space, Spin, Switch, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Checkbox, Input, Spin, Switch, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import {
@@ -9,13 +9,18 @@ import {
   type FederationSettings as FederationSettingsValue,
 } from '../federation';
 
-const { Text, Title } = Typography;
-
 /**
  * 万象互联设置（我方新增，原版无；原名「平台联邦」）：配置存后端 config `federationSettings`，
  * 后台读 GET /setting/config/federationSettings、写 POST /setting/config/saveFederationSettings
  * （整块保存）。本页不受总开关门控常驻——总开关关时正是从这里重新打开。
  * 保存 payload 必须带回 instanceUuid（从加载值原样回传，避免后端重生成）。
+ *
+ * 样式收敛（B 批）：本页未整页转 AutoConfigPage 引擎 def，而是 A1 式标记换壳
+ * （保留全部状态/归一化/缓存逻辑逐字不动）。阻断点：load 与 save 都必须过
+ * normalizeFederationSettings 白名单归一化（只留 6 个键、嵌套 capabilities/modules
+ * 逐键布尔强转、未知键丢弃），且保存成功要用后端响应再归一化后回填并写本地缓存；
+ * 引擎无 load/save 变换钩子（load 仅 {...defaults, ...result} 浅合并、save 提交
+ * values 全量），复刻不了，硬转会改变 payload 键集与嵌套值类型。详见 notes。
  */
 export default function FederationSettings() {
   const { t } = useI18n();
@@ -66,88 +71,106 @@ export default function FederationSettings() {
     setSettings((current) => ({ ...current, modules: { ...current.modules, [key]: value } }));
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Title heading={4} style={{ margin: 0 }}>
-          {t('万象互联')}
-        </Title>
+    <Card className="auto-config-card" shadows="hover">
+      <div className="auto-config-section">
+        <h4>{t('总开关')}</h4>
+        <div className="auto-config-field">
+          <label>{settings.enabled ? t('已开启') : t('已关闭（默认）')}</label>
+          <div className="auto-config-control">
+            <Switch
+              checked={settings.enabled}
+              onChange={(checked) => setSettings((current) => ({ ...current, enabled: checked }))}
+            />
+            <p className="auto-config-field-help">
+              {t('关闭时「组织」菜单下「万象互联」栏不出现，「商品流通」栏一并隐藏，/hub/* 接口后端返回 404；本设置页常驻不受影响。')}
+            </p>
+          </div>
+        </div>
       </div>
 
-      <Card title={t('总开关')}>
-        <Space align="center" spacing={12}>
-          <Switch
-            checked={settings.enabled}
-            onChange={(checked) => setSettings((current) => ({ ...current, enabled: checked }))}
-          />
-          <div style={{ display: 'grid', gap: 4 }}>
-            <Text strong>{settings.enabled ? t('已开启') : t('已关闭（默认）')}</Text>
-            <Text type="tertiary">
-              {t('关闭时「组织」菜单下「万象互联」栏不出现，「商品流通」栏一并隐藏，/hub/* 接口后端返回 404；本设置页常驻不受影响。')}
-            </Text>
+      <div className="auto-config-section">
+        <h4>{t('能力')}</h4>
+        <div className="auto-config-field">
+          <label>{t('对外供货（supplyOut）')}</label>
+          <div className="auto-config-control">
+            <Checkbox checked={settings.capabilities.supplyOut} onChange={(e) => setCapability('supplyOut', Boolean(e.target.checked))} />
+            <p className="auto-config-field-help">{t('本实例向外提供商品/数据')}</p>
           </div>
-        </Space>
-      </Card>
-
-      <Card title={t('能力')}>
-        <Space vertical align="start" spacing={10}>
-          <Checkbox checked={settings.capabilities.supplyOut} onChange={(e) => setCapability('supplyOut', Boolean(e.target.checked))}>
-            {t('对外供货（supplyOut）—— 本实例向外提供商品/数据')}
-          </Checkbox>
-          <Checkbox checked={settings.capabilities.supplyIn} onChange={(e) => setCapability('supplyIn', Boolean(e.target.checked))}>
-            {t('接入供货（supplyIn）—— 本实例接入外部供货')}
-          </Checkbox>
-          <Checkbox checked={settings.capabilities.federation} onChange={(e) => setCapability('federation', Boolean(e.target.checked))}>
-            {t('全联邦（federation）—— 实例间配对连接与互通')}
-          </Checkbox>
-        </Space>
-      </Card>
-
-      <Card title={t('模块')}>
-        <Space vertical align="start" spacing={10}>
-          <Checkbox checked={settings.modules.product} onChange={(e) => setModule('product', Boolean(e.target.checked))}>
-            {t('商品模块')}
-          </Checkbox>
-          <Checkbox checked={settings.modules.member} onChange={(e) => setModule('member', Boolean(e.target.checked))}>
-            {t('会员模块（P2 实现，本期仅开关）')}
-          </Checkbox>
-          <Checkbox checked={settings.modules.order} onChange={(e) => setModule('order', Boolean(e.target.checked))}>
-            {t('订单模块')}
-          </Checkbox>
-        </Space>
-      </Card>
-
-      <Card title={t('本实例信息')}>
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div>
-            <Text strong>{t('实例 UUID（只读）')}</Text>
-            <Input value={settings.instanceUuid} disabled placeholder={t('保存后由后端生成')} style={{ marginTop: 6 }} />
+        </div>
+        <div className="auto-config-field">
+          <label>{t('接入供货（supplyIn）')}</label>
+          <div className="auto-config-control">
+            <Checkbox checked={settings.capabilities.supplyIn} onChange={(e) => setCapability('supplyIn', Boolean(e.target.checked))} />
+            <p className="auto-config-field-help">{t('本实例接入外部供货')}</p>
           </div>
-          <div>
-            <Text strong>{t('实例名称')}</Text>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('全联邦（federation）')}</label>
+          <div className="auto-config-control">
+            <Checkbox checked={settings.capabilities.federation} onChange={(e) => setCapability('federation', Boolean(e.target.checked))} />
+            <p className="auto-config-field-help">{t('实例间配对连接与互通')}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="auto-config-section">
+        <h4>{t('模块')}</h4>
+        <div className="auto-config-field">
+          <label>{t('商品模块')}</label>
+          <div className="auto-config-control">
+            <Checkbox checked={settings.modules.product} onChange={(e) => setModule('product', Boolean(e.target.checked))} />
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('会员模块')}</label>
+          <div className="auto-config-control">
+            <Checkbox checked={settings.modules.member} onChange={(e) => setModule('member', Boolean(e.target.checked))} />
+            <p className="auto-config-field-help">{t('P2 实现，本期仅开关')}</p>
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('订单模块')}</label>
+          <div className="auto-config-control">
+            <Checkbox checked={settings.modules.order} onChange={(e) => setModule('order', Boolean(e.target.checked))} />
+          </div>
+        </div>
+      </div>
+
+      <div className="auto-config-section">
+        <h4>{t('本实例信息')}</h4>
+        <div className="auto-config-field">
+          <label>{t('实例 UUID（只读）')}</label>
+          <div className="auto-config-control">
+            <Input value={settings.instanceUuid} disabled placeholder={t('保存后由后端生成')} />
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('实例名称')}</label>
+          <div className="auto-config-control">
             <Input
               value={settings.instanceName}
               onChange={(value) => setSettings((current) => ({ ...current, instanceName: value }))}
               placeholder={t('如：华东中枢')}
-              style={{ marginTop: 6 }}
             />
           </div>
-          <div>
-            <Text strong>{t('对外地址')}</Text>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('对外地址')}</label>
+          <div className="auto-config-control">
             <Input
               value={settings.instanceBaseUrl}
               onChange={(value) => setSettings((current) => ({ ...current, instanceBaseUrl: value }))}
               placeholder="https://example.com"
-              style={{ marginTop: 6 }}
             />
           </div>
         </div>
-      </Card>
+      </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <div className="auto-config-actions">
         <Button type="primary" theme="solid" loading={saving} onClick={save}>
           {t('保存')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

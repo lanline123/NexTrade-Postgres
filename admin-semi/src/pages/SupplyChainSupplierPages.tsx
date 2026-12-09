@@ -1542,41 +1542,45 @@ export function PurchaseSetting() {
 
   return (
     <Card title={t('采购与供应链设置')} loading={loading}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div>
-          <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('采购单自动完结天数')}</div>
-          <InputNumber
-            style={{ width: 240 }}
-            min={0}
-            max={3650}
-            step={1}
-            precision={0}
-            placeholder={t('留空表示不自动完结')}
-            value={autoFinishDays === '' ? undefined : Number(autoFinishDays)}
-            onChange={(val) => setAutoFinishDays(val === null || val === undefined ? '' : String(val))}
-          />
-          <div style={{ marginTop: 4, fontSize: 12, color: 'var(--semi-color-text-2)' }}>
-            {t('采购单超过该天数仍未完结时由系统自动完结；留空表示不启用自动完结。')}
+      <div className="auto-config-section">
+        <div className="auto-config-field">
+          <label>{t('采购单自动完结天数')}</label>
+          <div className="auto-config-control">
+            <InputNumber
+              style={{ width: 240 }}
+              min={0}
+              max={3650}
+              step={1}
+              precision={0}
+              placeholder={t('留空表示不自动完结')}
+              value={autoFinishDays === '' ? undefined : Number(autoFinishDays)}
+              onChange={(val) => setAutoFinishDays(val === null || val === undefined ? '' : String(val))}
+            />
+            <p className="auto-config-field-help">
+              {t('采购单超过该天数仍未完结时由系统自动完结；留空表示不启用自动完结。')}
+            </p>
           </div>
         </div>
-        <div>
-          <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('允许超量收货')}</div>
-          <Switch
-            checked={allowOverReceive}
-            disabled={inherited}
-            onChange={(checked) => setAllowOverReceive(checked)}
-          />
-          {inherited ? (
-            <div style={{ marginTop: 4, fontSize: 12, color: 'var(--semi-color-text-2)' }}>
-              {t('当前店铺未单独配置，继承上级设置，如需修改请先在上级店铺配置。')}
-            </div>
-          ) : null}
+        <div className="auto-config-field">
+          <label>{t('允许超量收货')}</label>
+          <div className="auto-config-control">
+            <Switch
+              checked={allowOverReceive}
+              disabled={inherited}
+              onChange={(checked) => setAllowOverReceive(checked)}
+            />
+            {inherited ? (
+              <p className="auto-config-field-help">
+                {t('当前店铺未单独配置，继承上级设置，如需修改请先在上级店铺配置。')}
+              </p>
+            ) : null}
+          </div>
         </div>
-        <div>
-          <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
-            {t('保存设置')}
-          </Button>
-        </div>
+      </div>
+      <div className="auto-config-actions">
+        <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
+          {t('保存设置')}
+        </Button>
       </div>
     </Card>
   );

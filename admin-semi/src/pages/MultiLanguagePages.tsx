@@ -27,6 +27,7 @@ import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import AutoConfigPage, { type ConfigRendererContext } from './AutoConfigPage';
 
 const { Text } = Typography;
 
@@ -2198,94 +2199,111 @@ export function AreaCode() {
 /* ==================================================================
    6. 图片智能处理/AI设置 (AiImageSetting / aiImageSetting)
 ================================================================== */
-export function AiImageSetting() {
+/** API Key 原为明文 Input：字段名命中引擎密钥启发式（key$）会变 SecretInput，用 renderer 复刻原控件与 placeholder。 */
+function AiImageApiKeyField({ value, update }: ConfigRendererContext) {
   const { t } = useI18n();
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [config, setConfig] = useState({
+  return (
+    <Input
+      placeholder={t('请输入服务 API Key')}
+      value={String(value ?? '')}
+      onChange={(next) => update('apiKey', next)}
+    />
+  );
+}
+
+/** API Secret 原为 type="password" 的 Input：引擎 SecretInput 无 placeholder 位，用 renderer 复刻原控件与 placeholder。 */
+function AiImageApiSecretField({ value, update }: ConfigRendererContext) {
+  const { t } = useI18n();
+  return (
+    <Input
+      type="password"
+      placeholder={t('请输入服务 API Secret')}
+      value={String(value ?? '')}
+      onChange={(next) => update('apiSecret', next)}
+    />
+  );
+}
+
+type AiImageConfigOption = { label: string; value: string | number };
+
+const aiImageSettingDef: {
+  title: string;
+  getApi: string;
+  saveApi: string;
+  sections: Array<{ title: string; fields: string[] }>;
+  sectionsOnly: boolean;
+  labels: Record<string, string>;
+  controls: Record<string, 'select'>;
+  options: Record<string, AiImageConfigOption[]>;
+  defaults: Record<string, unknown>;
+  renderers: Record<string, (context: ConfigRendererContext) => React.ReactNode>;
+} = {
+  title: '图片智能处理 / AI翻译设置',
+  getApi: '/setting/config/aiImageSettings',
+  saveApi: '/setting/config/saveAiImage',
+  sections: [
+    {
+      title: '图片智能处理 / AI翻译设置',
+      fields: ['aiImageEnabled', 'provider', 'apiKey', 'apiSecret'],
+    },
+  ],
+  // 原组件只渲染这 4 个字段，但 save 提交的是 GET 合并后的全量 state；
+  // sectionsOnly 只收严渲染面，保存仍走引擎全量提交，未展示字段原样回写。
+  sectionsOnly: true,
+  labels: {
+    aiImageEnabled: '启用图片AI翻译与消除',
+    provider: '服务提供商',
+    apiKey: 'API Key',
+    apiSecret: 'API Secret',
+  },
+  controls: {
+    provider: 'select',
+  },
+  options: {
+    provider: [
+      { label: '系统默认 AI 引擎', value: 'default' },
+      { label: '阿里云视觉智能', value: 'aliyun' },
+      { label: '腾讯云智能图像', value: 'tencent' },
+    ],
+  },
+  defaults: {
     aiImageEnabled: 0,
     provider: 'default',
     apiKey: '',
     apiSecret: '',
-  });
+  },
+  renderers: {
+    apiKey: (context) => <AiImageApiKeyField {...context} />,
+    apiSecret: (context) => <AiImageApiSecretField {...context} />,
+  },
+};
 
-  const loadConfig = async () => {
-    setLoading(true);
-    try {
-      const res = await apiGet<any>('/setting/config/aiImageSettings');
-      if (res) setConfig((c) => ({ ...c, ...res }));
-    } catch {
-      // keep default
-    } finally {
-      setLoading(false);
-    }
-  };
+/** AutoConfigPage 只对 labels/sections 做 t()，options 需在页面侧翻译（同 DepositSettings 范式）。 */
+const translateOptions = (
+  source: Record<string, AiImageConfigOption[]>,
+  t: (key: string, params?: Record<string, string | number>) => string,
+) =>
+  Object.fromEntries(
+    Object.entries(source).map(([key, list]): [string, AiImageConfigOption[]] => [
+      key,
+      list.map((item) => ({ ...item, label: t(item.label) })),
+    ]),
+  );
 
-  useEffect(() => {
-    loadConfig();
-  }, []);
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      await apiPost('/setting/config/saveAiImage', config);
-      Toast.success(t('配置已保存'));
-    } catch {
-      // handled
-    } finally {
-      setSaving(false);
-    }
-  };
-
+export function AiImageSetting() {
+  const { t } = useI18n();
   return (
-    <Card title={t('图片智能处理 / AI翻译设置')} loading={loading}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div>
-          <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('启用图片AI翻译与消除')}</div>
-          <Switch
-            checked={config.aiImageEnabled === 1}
-            onChange={(c) => setConfig({ ...config, aiImageEnabled: c ? 1 : 0 })}
-          />
-        </div>
-
-        <div>
-          <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('服务提供商')}</div>
-          <Select
-            style={{ width: '100%' }}
-            value={config.provider}
-            onChange={(val) => setConfig({ ...config, provider: String(val) })}
-          >
-            <Select.Option value="default">{t('系统默认 AI 引擎')}</Select.Option>
-            <Select.Option value="aliyun">{t('阿里云视觉智能')}</Select.Option>
-            <Select.Option value="tencent">{t('腾讯云智能图像')}</Select.Option>
-          </Select>
-        </div>
-
-        <div>
-          <div style={{ marginBottom: 6, fontWeight: 500 }}>API Key</div>
-          <Input
-            placeholder={t('请输入服务 API Key')}
-            value={config.apiKey}
-            onChange={(val) => setConfig({ ...config, apiKey: val })}
-          />
-        </div>
-
-        <div>
-          <div style={{ marginBottom: 6, fontWeight: 500 }}>API Secret</div>
-          <Input
-            type="password"
-            placeholder={t('请输入服务 API Secret')}
-            value={config.apiSecret}
-            onChange={(val) => setConfig({ ...config, apiSecret: val })}
-          />
-        </div>
-
-        <div>
-          <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
-            {t('保存设置')}
-          </Button>
-        </div>
-      </div>
-    </Card>
+    <AutoConfigPage
+      title={aiImageSettingDef.title}
+      getApi={aiImageSettingDef.getApi}
+      saveApi={aiImageSettingDef.saveApi}
+      sections={aiImageSettingDef.sections}
+      sectionsOnly={aiImageSettingDef.sectionsOnly}
+      labels={aiImageSettingDef.labels}
+      controls={aiImageSettingDef.controls}
+      options={translateOptions(aiImageSettingDef.options, t)}
+      defaults={aiImageSettingDef.defaults}
+      renderers={aiImageSettingDef.renderers}
+    />
   );
 }

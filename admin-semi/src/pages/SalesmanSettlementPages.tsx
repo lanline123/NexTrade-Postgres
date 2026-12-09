@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Button,
+  Card,
   DatePicker,
   Modal,
   Popconfirm,
@@ -73,8 +74,10 @@ export function SalesmanSettlementSetting() {
 
   return (
     <Spin spinning={loading}>
-      <div>
-        <RadioGroup value={settlementType} onChange={(e) => setSettlementType(Number(e.target.value))}>
+      <Card className="auto-config-card" shadows="hover">
+        <div className="auto-config-section">
+          <h4>{t('结算方案设置')}</h4>
+          <RadioGroup value={settlementType} onChange={(e) => setSettlementType(Number(e.target.value))}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <div className={`salesman-settle-radio-card ${settlementType === 1 ? 'is-active' : ''}`}>
               <Radio value={1}>
@@ -95,12 +98,12 @@ export function SalesmanSettlementSetting() {
               </Radio>
             </div>
           </div>
-        </RadioGroup>
+          </RadioGroup>
 
-        {settlementType === 1 && (
-          <div className="salesman-form-row" style={{ marginTop: 24 }}>
-            <div className="row-label">{t('自动结算时间：')}</div>
-            <div className="row-body">
+          {settlementType === 1 && (
+            <div className="auto-config-field" style={{ marginTop: 24 }}>
+              <label>{t('自动结算时间：')}</label>
+              <div className="auto-config-control">
               <RadioGroup value={dateType} onChange={(e) => setDateType(Number(e.target.value))} direction="vertical">
                 <Radio value={0}>
                   <div>
@@ -121,32 +124,32 @@ export function SalesmanSettlementSetting() {
                   </div>
                 </Radio>
               </RadioGroup>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {settlementType === 2 && (
-          <div className="salesman-form-row" style={{ marginTop: 24 }}>
-            <div className="row-label">{t('人工结算说明：')}</div>
-            <div className="row-body">
-              <TextArea
-                rows={5}
-                maxLength={200}
-                placeholder={t('请输入结算说明, 不超过200字')}
-                value={desc}
-                onChange={(value) => setDesc(value)}
-              />
-              <div className="salesman-mode-extra">{t('结算说明将展示在商品推广订单中，若为空则不展示')}</div>
+          {settlementType === 2 && (
+            <div className="auto-config-field" style={{ marginTop: 24 }}>
+              <label>{t('人工结算说明：')}</label>
+              <div className="auto-config-control">
+                <TextArea
+                  rows={5}
+                  maxLength={200}
+                  placeholder={t('请输入结算说明, 不超过200字')}
+                  value={desc}
+                  onChange={(value) => setDesc(value)}
+                />
+                <p className="auto-config-field-help">{t('结算说明将展示在商品推广订单中，若为空则不展示')}</p>
+              </div>
             </div>
-          </div>
-        )}
-
-        <div style={{ marginTop: 24 }}>
+          )}
+        </div>
+        <div className="auto-config-actions">
           <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
             {t('保存')}
           </Button>
         </div>
-      </div>
+      </Card>
     </Spin>
   );
 }
