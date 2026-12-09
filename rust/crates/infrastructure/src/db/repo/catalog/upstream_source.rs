@@ -380,6 +380,37 @@ impl UpstreamSourceRepository {
         .map_err(map_err)
     }
 
+    /// 按 (商品, SKU) 精确查启用中的绑定（2026-12-09 双层改造）：
+    /// sku_id = 0 即商品级绑定；同一 (product_id, sku_id) 至多一条启用绑定
+    /// （保存路径校验保证），故 fetch_optional。
+    pub async fn list_bindings_by_product_sku(
+        &self,
+        product_id: i32,
+        sku_id: i32,
+    ) -> Result<Option<ProductSourceBinding>> {
+        sqlx::query_as::<_, ProductSourceBinding>(&format!(
+            "SELECT {BINDING_COLS} FROM product_source_binding WHERE product_id = $1 AND sku_id = $2 AND enabled = 1"
+        ))
+        .bind(product_id)
+        .bind(sku_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
+    /// SKU 归属与 SKU 级卡券组（2026-12-09 双层改造）：返回
+    /// (product_id, card_group_id)；SKU 不存在返回 None。供绑定保存校验
+    /// 与「有效卡券组」解析使用。
+    pub async fn find_sku_owner(&self, sku_id: i32) -> Result<Option<(i32, i32)>> {
+        sqlx::query_as::<_, (i32, i32)>(
+            "SELECT product_id, card_group_id FROM product_sku WHERE sku_id = $1",
+        )
+        .bind(sku_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
     pub async fn find_binding(&self, id: i32) -> Result<Option<ProductSourceBinding>> {
         sqlx::query_as::<_, ProductSourceBinding>(&format!(
             "SELECT {BINDING_COLS} FROM product_source_binding WHERE id = $1"

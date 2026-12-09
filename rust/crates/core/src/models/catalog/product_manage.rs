@@ -302,6 +302,8 @@ pub struct ProductSkuVO {
     pub is_inquiry: i32,
     /// 是否默认规格：0 否 1 是（2026-11-18；同商品至多一个，详情页预选用）
     pub is_default: i32,
+    /// SKU 级卡券组（2026-12-09 下沉，我方新增）：0 = 未挂、回落商品级
+    pub card_group_id: i32,
     /// 是否启用：0 禁用 1 启用
     pub is_enabled: i32,
     pub market_price: Option<Decimal>,
@@ -340,6 +342,9 @@ pub struct ProductSkuSaveDTO {
     /// 是否默认规格：0 否 1 是（2026-11-18 新增，不传 = 保持库中原值；
     /// 传 1 时同商品其它 SKU 的默认标志由服务层互斥清零）
     pub is_default: Option<i32>,
+    /// SKU 级卡券组（2026-12-09 下沉，我方新增）：不传 = 保持库中原值；
+    /// 0 = 取消 SKU 级挂组（回落商品级），> 0 = 该规格挂此卡券组
+    pub card_group_id: Option<i32>,
     pub is_enabled: Option<i32>,
     pub market_price: Option<Decimal>,
     pub cost_price: Option<Decimal>,

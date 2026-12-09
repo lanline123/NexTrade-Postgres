@@ -25,6 +25,8 @@ export interface UpstreamFormSchema {
 export interface UpstreamSpec {
   bindingId: number;
   skuId: number;
+  /** 绑定层级（2026-12-09 双层改造）：product 商品级（skuId 恒 0）/ sku */
+  scope?: string;
   displayName: string;
   salePrice: number | string;
   stock: number;
@@ -43,6 +45,9 @@ export type UpstreamFormValues = Record<string, unknown>;
 
 export interface UpstreamFormEntry {
   skuId: number;
+  /** 绑定 ID（2026-12-09 双层改造）：后端优先按此匹配表单（商品级绑定
+   * skuId 恒 0、同单多商品时只能靠 bindingId 区分） */
+  bindingId?: number;
   values: UpstreamFormValues;
 }
 
@@ -200,23 +205,35 @@ export async function fetchUpstreamSpecs(productId: number): Promise<UpstreamSpe
   return Array.isArray(rows) ? rows : [];
 }
 
-export async function upstreamStockCheck(skuIds: number[]): Promise<Array<{ skuId: number; stock: number; status: number }>> {
-  if (!skuIds.length) return [];
-  const rows = await apiPost<Array<{ skuId: number; stock: number; status: number }>>('order/upstream/stockCheck', { skuIds });
+export async function upstreamStockCheck(
+  skuIds: number[],
+  bindingIds: number[] = [],
+): Promise<Array<{ skuId: number; bindingId: number; stock: number; status: number }>> {
+  if (!skuIds.length && !bindingIds.length) return [];
+  const rows = await apiPost<Array<{ skuId: number; bindingId: number; stock: number; status: number }>>(
+    'order/upstream/stockCheck',
+    { skuIds, bindingIds },
+  );
   return Array.isArray(rows) ? rows : [];
 }
 
-/** 所选上游规格下单前查库存：返回无货规格的展示名（空数组 = 全部可下单） */
+/** 所选上游规格下单前查库存：返回无货规格的展示名（空数组 = 全部可下单）。
+ * 一律按 bindingId 查（商品级绑定 skuId 恒 0 无法按 sku 查），结果优先
+ * 按 bindingId 对齐、回落 skuId（2026-12-09 双层改造）。 */
 export async function findSoldOutSpecs(specs: UpstreamSpec[]): Promise<string[]> {
   if (!specs.length) return [];
-  const rows = await upstreamStockCheck(specs.map((spec) => Number(spec.skuId)));
+  const rows = await upstreamStockCheck(
+    specs.filter((spec) => Number(spec.skuId) > 0).map((spec) => Number(spec.skuId)),
+    specs.map((spec) => Number(spec.bindingId)).filter(Boolean),
+  );
+  const byBinding = new Map(rows.map((row) => [Number(row.bindingId), row]));
   const bySku = new Map(rows.map((row) => [Number(row.skuId), row]));
   return specs
     .filter((spec) => {
-      const row = bySku.get(Number(spec.skuId));
+      const row = byBinding.get(Number(spec.bindingId)) || bySku.get(Number(spec.skuId));
       return !row || Number(row.status) !== 1 || Number(row.stock) <= 0;
     })
-    .map((spec) => spec.displayName || `规格 ${spec.skuId}`);
+    .map((spec) => spec.displayName || `规格 ${spec.bindingId}`);
 }
 
 export async function fetchUpstreamDelivery(orderId: number): Promise<UpstreamDeliveryRow[]> {

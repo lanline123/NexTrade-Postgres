@@ -781,11 +781,12 @@ impl ProductManageRepository {
         .await
         .map_err(map_err)?;
         let sku_id = r;
-        sqlx::query("UPDATE product_sku SET sku_weight = $1, sku_volume = $2, is_inquiry = $3, is_default = $4 WHERE sku_id = $5")
+        sqlx::query("UPDATE product_sku SET sku_weight = $1, sku_volume = $2, is_inquiry = $3, is_default = $4, card_group_id = $5 WHERE sku_id = $6")
             .bind(s.sku_weight)
             .bind(s.sku_volume)
             .bind(s.is_inquiry)
             .bind(s.is_default)
+            .bind(s.card_group_id)
             .bind(sku_id)
             .execute(&self.pool)
             .await
@@ -817,11 +818,12 @@ impl ProductManageRepository {
         .execute(&self.pool)
         .await
         .map_err(map_err)?;
-        sqlx::query("UPDATE product_sku SET sku_weight = $1, sku_volume = $2, is_inquiry = $3, is_default = $4 WHERE sku_id = $5")
+        sqlx::query("UPDATE product_sku SET sku_weight = $1, sku_volume = $2, is_inquiry = $3, is_default = $4, card_group_id = $5 WHERE sku_id = $6")
             .bind(s.sku_weight)
             .bind(s.sku_volume)
             .bind(s.is_inquiry)
             .bind(s.is_default)
+            .bind(s.card_group_id)
             .bind(s.sku_id)
             .execute(&self.pool)
             .await

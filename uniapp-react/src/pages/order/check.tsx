@@ -412,21 +412,24 @@ export default function Check() {
     const cartListDataRef = useRef<CartList[]>([]);
     const cartListData = cartListDataRef.current;
 
-    // ===== 上游货源规格（我方新增）：按 skuId 索引本单命中的上游规格 + buff 表单值 =====
-    const upstreamSpecMapRef = useRef<Record<number, UpstreamSpec>>({});
+    // ===== 上游货源规格（我方新增）：按商品索引规格表，命中判定 = SKU 级
+    // 优先、商品级（skuId = 0）兜底；buff 表单值按 bindingId 索引（商品级
+    // 绑定 skuId 恒 0、同单多商品靠 bindingId 区分，2026-12-09 双层改造） =====
+    const upstreamSpecsByProductRef = useRef<Record<number, UpstreamSpec[]>>({});
     const upstreamFormValuesRef = useRef<Record<number, UpstreamFormValues>>({});
     const upstreamSpecKeyRef = useRef("");
 
-    /** 本单命中的上游规格行（按购物车顺序） */
+    /** 本单命中的上游规格行（按购物车顺序；按 bindingId 去重） */
     const upstreamCartRows = (): Array<{ spec: UpstreamSpec; productName?: string }> => {
         const rows: Array<{ spec: UpstreamSpec; productName?: string }> = [];
         const seen = new Set<number>();
         cartListDataRef.current.forEach((group: any) => {
             (group.carts || []).forEach((item: any) => {
-                const skuId = Number(item.skuId || 0);
-                const spec = upstreamSpecMapRef.current[skuId];
-                if (spec && !seen.has(skuId)) {
-                    seen.add(skuId);
+                const list = upstreamSpecsByProductRef.current[Number(item.productId || 0)] || [];
+                const spec =
+                    list.find((s) => Number(s.skuId) === Number(item.skuId || 0)) || list.find((s) => Number(s.skuId) === 0);
+                if (spec && !seen.has(Number(spec.bindingId))) {
+                    seen.add(Number(spec.bindingId));
                     rows.push({ spec, productName: item.productName });
                 }
             });
@@ -447,18 +450,25 @@ export default function Check() {
         upstreamSpecKeyRef.current = key;
         try {
             const lists = await Promise.all(productIds.map((productId) => getUpstreamSpecs(productId).catch(() => [] as UpstreamSpec[])));
-            const inCartSkuIds = new Set(
-                (cartList || []).flatMap((group: any) => (group.carts || []).map((item: any) => Number(item.skuId || 0)).filter(Boolean))
-            );
-            const map: Record<number, UpstreamSpec> = {};
-            lists.flat().forEach((spec) => {
-                if (spec && inCartSkuIds.has(Number(spec.skuId))) map[Number(spec.skuId)] = spec;
+            const byProduct: Record<number, UpstreamSpec[]> = {};
+            productIds.forEach((productId, idx) => {
+                byProduct[productId] = (lists[idx] || []).filter(Boolean);
             });
-            upstreamSpecMapRef.current = map;
-            Object.values(map).forEach((spec) => {
+            upstreamSpecsByProductRef.current = byProduct;
+            // 本单命中的规格（逐行解析：SKU 级优先、商品级兜底）→ 表单初值按 bindingId 索引
+            const matched = new Map<number, UpstreamSpec>();
+            (cartList || []).forEach((group: any) => {
+                (group.carts || []).forEach((item: any) => {
+                    const list = byProduct[Number(item.productId || 0)] || [];
+                    const spec =
+                        list.find((s) => Number(s.skuId) === Number(item.skuId || 0)) || list.find((s) => Number(s.skuId) === 0);
+                    if (spec) matched.set(Number(spec.bindingId), spec);
+                });
+            });
+            matched.forEach((spec) => {
                 const schema = spec.fulfillmentType === "buff" ? parseFormSchema(spec.formSchema) : null;
-                if (schema && upstreamFormValuesRef.current[Number(spec.skuId)] === undefined) {
-                    upstreamFormValuesRef.current[Number(spec.skuId)] = emptyFormValues(schema);
+                if (schema && upstreamFormValuesRef.current[Number(spec.bindingId)] === undefined) {
+                    upstreamFormValuesRef.current[Number(spec.bindingId)] = emptyFormValues(schema);
                 }
             });
             rerender();
@@ -468,15 +478,21 @@ export default function Check() {
     };
 
     /** 组装 upstreamForms：immediate 必填已校验；link 已填才带、留空不带（稍后凭链接填） */
-    const buildUpstreamForms = (): Array<{ skuId: number; values: UpstreamFormValues }> => {
-        const entries: Array<{ skuId: number; values: UpstreamFormValues }> = [];
+    const buildUpstreamForms = (): Array<{ skuId: number; bindingId: number; values: UpstreamFormValues }> => {
+        const entries: Array<{ skuId: number; bindingId: number; values: UpstreamFormValues }> = [];
         upstreamCartRows().forEach(({ spec }) => {
             if (spec.fulfillmentType !== "buff") return;
             const schema = parseFormSchema(spec.formSchema);
             if (!schema) return;
-            const values = upstreamFormValuesRef.current[Number(spec.skuId)];
+            const values = upstreamFormValuesRef.current[Number(spec.bindingId)];
             if (spec.fulfillmentMode === "link" && isFormBlank(values, schema)) return;
-            if (values) entries.push({ skuId: Number(spec.skuId), values: normalizeFormValues(values, schema) });
+            if (values) {
+                entries.push({
+                    skuId: Number(spec.skuId),
+                    bindingId: Number(spec.bindingId),
+                    values: normalizeFormValues(values, schema)
+                });
+            }
         });
         return entries;
     };
@@ -1356,7 +1372,7 @@ export default function Check() {
             if (spec.fulfillmentType !== "buff") continue;
             const schema = parseFormSchema(spec.formSchema);
             if (!schema) continue;
-            const error = validateUpstreamForm(upstreamFormValuesRef.current[Number(spec.skuId)], schema, {
+            const error = validateUpstreamForm(upstreamFormValuesRef.current[Number(spec.bindingId)], schema, {
                 allowBlank: spec.fulfillmentMode === "link"
             });
             if (error) {
@@ -1404,7 +1420,7 @@ export default function Check() {
             const upstreamForms = buildUpstreamForms();
             const result = await orderSubmit({
                 ...(formState as any),
-                // 上游 buff 表单（我方新增）：按 skuId 塞入 OrderCreateDTO.upstreamForms
+                // 上游 buff 表单（我方新增）：按 bindingId 塞入 OrderCreateDTO.upstreamForms
                 ...(upstreamForms.length ? { upstreamForms } : {}),
                 idempotencyKey: idempotencyKeyRef.current
             });
@@ -1856,11 +1872,11 @@ export default function Check() {
                 .filter(({ spec }) => spec.fulfillmentType === "buff" && parseFormSchema(spec.formSchema))
                 .map(({ spec, productName }) => {
                     const schema = parseFormSchema(spec.formSchema)!;
-                    const skuId = Number(spec.skuId);
+                    const bindingId = Number(spec.bindingId);
                     const isLink = spec.fulfillmentMode === "link";
                     return (
                         <View
-                            key={skuId}
+                            key={bindingId}
                             style={{ background: "#fff", borderRadius: "12rpx", padding: "24rpx", margin: "16rpx 24rpx 0" }}
                         >
                             <Text style={{ display: "block", fontSize: "28rpx", fontWeight: 600, color: "#333", marginBottom: "12rpx" }}>
@@ -1876,9 +1892,9 @@ export default function Check() {
                             ) : null}
                             <UpstreamForm
                                 schema={schema}
-                                values={upstreamFormValuesRef.current[skuId] || emptyFormValues(schema)}
+                                values={upstreamFormValuesRef.current[bindingId] || emptyFormValues(schema)}
                                 onChange={(next) => {
-                                    upstreamFormValuesRef.current[skuId] = next;
+                                    upstreamFormValuesRef.current[bindingId] = next;
                                     rerender();
                                 }}
                             />

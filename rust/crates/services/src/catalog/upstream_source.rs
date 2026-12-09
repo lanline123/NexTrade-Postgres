@@ -127,6 +127,15 @@ fn sha256_hex(text: &str) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// 绑定层级文案：sku_id = 0 为商品级，其余为 SKU 级（2026-12-09 双层改造）。
+fn binding_scope(b: &ProductSourceBinding) -> &'static str {
+    if b.sku_id == 0 {
+        "product"
+    } else {
+        "sku"
+    }
+}
+
 fn err_text(e: &Error) -> String {
     match e {
         Error::Biz { msg, .. } => msg.clone(),
@@ -544,6 +553,7 @@ impl UpstreamSourceService {
             id: b.id,
             product_id: b.product_id,
             sku_id: b.sku_id,
+            scope: binding_scope(b).to_string(),
             upstream_product_ref: b.upstream_product_id,
             upstream_name: p.name.clone(),
             display_name: b.display_name.clone(),
@@ -572,6 +582,61 @@ impl UpstreamSourceService {
             }
         }
         Ok(out)
+    }
+
+    /// SKU 是否仍与绑定镜像同步（名称+售价与绑定旧值逐字一致）：
+    /// 绑定自建 SKU 恒满足；商家自有 SKU 被绑定引用后若改过价/名即脱镜。
+    /// 更新/删除绑定时只许动仍镜像的 SKU，避免误伤商家自有规格。
+    async fn sku_mirrors_binding(&self, b: &ProductSourceBinding) -> bool {
+        if b.sku_id <= 0 {
+            return false;
+        }
+        match self.repos.catalog.product_manage.find_sku(b.sku_id).await {
+            Ok(Some(sku)) => {
+                sku.sku_value == b.display_name && sku.sku_price == Some(b.sale_price)
+            }
+            _ => false,
+        }
+    }
+
+    /// 有效卡券组（双层口径，2026-12-09）：SKU 级组 > 0 用之，否则回落
+    /// 商品级 `product.card_group_id`；两级皆 0 返回 0（不发本地卡）。
+    pub async fn effective_card_group(&self, product_id: i32, sku_id: i32) -> Result<i32> {
+        if sku_id > 0 {
+            if let Some((_, group)) = self.repo().find_sku_owner(sku_id).await? {
+                if group > 0 {
+                    return Ok(group);
+                }
+            }
+        }
+        let group = self
+            .repos
+            .catalog
+            .product
+            .find_by_id(product_id)
+            .await?
+            .map_or(0, |p| p.card_group_id);
+        Ok(group)
+    }
+
+    /// 取绑定统一解析（双层口径，2026-12-09）：SKU 级绑定优先，
+    /// 商品级绑定（sku_id = 0）兜底；只认启用中的绑定。建单校验与
+    /// 预登记共用此解析，不再各查各的。
+    pub async fn resolve_binding(
+        &self,
+        product_id: i32,
+        sku_id: i32,
+    ) -> Result<Option<ProductSourceBinding>> {
+        if sku_id > 0 {
+            if let Some(b) = self.repo().list_bindings_by_sku(sku_id).await? {
+                if b.product_id == product_id {
+                    return Ok(Some(b));
+                }
+            }
+        }
+        self.repo()
+            .list_bindings_by_product_sku(product_id, 0)
+            .await
     }
 
     pub async fn save_binding(&self, dto: &BindingSaveDTO) -> Result<i32> {
@@ -633,13 +698,80 @@ impl UpstreamSourceService {
         let now = self.now();
         let enabled: i16 = if dto.enabled.unwrap_or(true) { 1 } else { 0 };
         let stock = if upstream.status == UP_INVALID { 0 } else { upstream.stock };
-        match dto.id {
-            Some(id) if id > 0 => {
-                let existing = self
-                    .repo()
+        // —— 双层改造（2026-12-09）：先定层级与目标 sku_id ——
+        // 更新：层级以库中绑定为准（sku_id 不可迁移层级）；
+        // 新建：scope=product → 商品级（sku_id = 0、不建 SKU）；
+        //       scope=sku → 挂商家已有 SKU（校验归属、不新建、不改写）；
+        //       缺省 → 旧行为（自动新建挂靠 SKU，历史管理端逐字兼容）。
+        let existing = match dto.id {
+            Some(id) if id > 0 => Some(
+                self.repo()
                     .find_binding(id)
                     .await?
-                    .ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
+                    .ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?,
+            ),
+            _ => None,
+        };
+        let mut legacy_new_sku = false;
+        let target_sku_id = if let Some(b) = &existing {
+            b.sku_id
+        } else {
+            match dto.scope.as_deref() {
+                Some("product") => 0,
+                Some("sku") => {
+                    let sid = dto
+                        .sku_id
+                        .filter(|v| *v > 0)
+                        .ok_or_else(|| Error::biz(400, MSG_BINDING_SKU_REQUIRED))?;
+                    let (owner, _) = self
+                        .repo()
+                        .find_sku_owner(sid)
+                        .await?
+                        .ok_or_else(|| Error::biz(400, MSG_BINDING_SKU_REQUIRED))?;
+                    if owner != dto.product_id {
+                        return Err(Error::biz(400, MSG_BINDING_SKU_MISMATCH));
+                    }
+                    sid
+                }
+                _ => {
+                    legacy_new_sku = true;
+                    0
+                }
+            }
+        };
+        // —— 判重 + 互斥（仅启用中的绑定参与；停用保存是解除冲突的路径）——
+        if enabled == 1 {
+            if !legacy_new_sku {
+                if let Some(dup) = self
+                    .repo()
+                    .list_bindings_by_product_sku(dto.product_id, target_sku_id)
+                    .await?
+                {
+                    if existing.as_ref().map_or(true, |b| b.id != dup.id) {
+                        return Err(Error::biz(400, MSG_BINDING_DUPLICATE));
+                    }
+                }
+            }
+            // 有效卡券组（SKU 级 ?? 商品级）> 0 时同层不可再挂启用绑定，
+            // 否则支付后本地发卡与上游采购双发。旧路径新建 SKU 的有效组
+            // 恒为商品级回落，按商品级组判定。
+            let group = self
+                .effective_card_group(dto.product_id, target_sku_id)
+                .await?;
+            if group > 0 {
+                return Err(Error::biz(
+                    400,
+                    if target_sku_id > 0 {
+                        MSG_CARD_BINDING_CONFLICT_SKU
+                    } else {
+                        MSG_CARD_BINDING_CONFLICT_PRODUCT
+                    },
+                ));
+            }
+        }
+        match existing {
+            Some(existing) => {
+                let id = existing.id;
                 self.repo()
                     .update_binding(
                         id,
@@ -658,7 +790,9 @@ impl UpstreamSourceService {
                         now,
                     )
                     .await?;
-                if existing.sku_id > 0 {
+                // 仅绑定自建（仍镜像）的 SKU 随绑定同步名称/售价/库存；
+                // 引用商家自有 SKU 的绑定不动该 SKU 本身。
+                if existing.sku_id > 0 && self.sku_mirrors_binding(&existing).await {
                     self.repo()
                         .update_sku(existing.sku_id, &dto.display_name, dto.sale_price, enabled)
                         .await?;
@@ -667,16 +801,19 @@ impl UpstreamSourceService {
                 Ok(id)
             }
             _ => {
-                let sku_id = self
-                    .repo()
-                    .insert_sku(
-                        dto.product_id,
-                        &dto.display_name,
-                        stock,
-                        dto.sale_price,
-                        Decimal::ZERO,
-                    )
-                    .await?;
+                let sku_id = if legacy_new_sku {
+                    self.repo()
+                        .insert_sku(
+                            dto.product_id,
+                            &dto.display_name,
+                            stock,
+                            dto.sale_price,
+                            Decimal::ZERO,
+                        )
+                        .await?
+                } else {
+                    target_sku_id
+                };
                 self.repo()
                     .insert_binding(
                         dto.product_id,
@@ -708,7 +845,9 @@ impl UpstreamSourceService {
             .await?
             .ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
         self.repo().delete_binding(id).await?;
-        if binding.sku_id > 0 {
+        // 仅绑定自建（仍镜像）的 SKU 随绑定停用；商家自有 SKU 只解绑、
+        // 不停用（2026-12-09 双层改造）。
+        if binding.sku_id > 0 && self.sku_mirrors_binding(&binding).await {
             self.repo().disable_sku(binding.sku_id).await?;
         }
         Ok(())
@@ -762,6 +901,7 @@ impl UpstreamSourceService {
             out.push(SpecVO {
                 binding_id: b.id,
                 sku_id: b.sku_id,
+                scope: binding_scope(&b).to_string(),
                 display_name: b.display_name.clone(),
                 sale_price: b.sale_price,
                 stock,
@@ -776,6 +916,48 @@ impl UpstreamSourceService {
         Ok(out)
     }
 
+    /// 单个绑定的实时库存（stock_check 的公共核）：实时查
+    /// /api/products 并回写本地库存；商品级绑定（sku_id = 0）只回写
+    /// 货源产品库存、不写 SKU。
+    async fn stock_check_binding(
+        &self,
+        b: &ProductSourceBinding,
+        cache: &mut HashMap<i32, HashMap<String, (i32, Decimal, Decimal)>>,
+    ) -> Result<Option<StockCheckVO>> {
+        let Some(p) = self.repo().find_product(b.upstream_product_id).await? else {
+            return Ok(None);
+        };
+        let mut stock = if p.status == UP_INVALID { 0 } else { p.stock };
+        let mut status = p.status;
+        if !cache.contains_key(&p.source_id) {
+            if let Ok(map) = self.fetch_upstream_products(p.source_id).await {
+                cache.insert(p.source_id, map);
+            }
+        }
+        if let Some(map) = cache.get(&p.source_id) {
+            match map.get(&p.upstream_product_id) {
+                Some((s, _, _)) => {
+                    stock = *s;
+                    status = stock_status(stock);
+                }
+                None => {
+                    stock = 0;
+                    status = UP_INVALID;
+                }
+            }
+            let _ = self.repo().update_product_stock(p.id, stock, status, self.now()).await;
+            if b.sku_id > 0 {
+                let _ = self.repo().update_sku_stock(b.sku_id, stock).await;
+            }
+        }
+        Ok(Some(StockCheckVO {
+            sku_id: b.sku_id,
+            binding_id: b.id,
+            stock,
+            status,
+        }))
+    }
+
     /// 下单前实时库存校验（付款前实时查 /api/products，并回写本地库存）。
     pub async fn stock_check(&self, sku_ids: &[i32]) -> Result<Vec<StockCheckVO>> {
         let mut out = Vec::new();
@@ -784,51 +966,60 @@ impl UpstreamSourceService {
             let Some(b) = self.repo().list_bindings_by_sku(*sku_id).await? else {
                 continue;
             };
-            let Some(p) = self.repo().find_product(b.upstream_product_id).await? else {
+            if let Some(vo) = self.stock_check_binding(&b, &mut cache).await? {
+                out.push(vo);
+            }
+        }
+        Ok(out)
+    }
+
+    /// 按绑定 ID 查实时库存（2026-12-09 双层改造）：商品级绑定 sku_id
+    /// 恒 0，只能按 binding_id 查；停用/不存在的绑定跳过（与 sku 路径
+    /// 只认启用绑定同口径）。
+    pub async fn stock_check_bindings(&self, binding_ids: &[i32]) -> Result<Vec<StockCheckVO>> {
+        let mut out = Vec::new();
+        let mut cache: HashMap<i32, HashMap<String, (i32, Decimal, Decimal)>> = HashMap::new();
+        for id in binding_ids {
+            let Some(b) = self.repo().find_binding(*id).await? else {
                 continue;
             };
-            let mut stock = if p.status == UP_INVALID { 0 } else { p.stock };
-            let mut status = p.status;
-            if !cache.contains_key(&p.source_id) {
-                if let Ok(map) = self.fetch_upstream_products(p.source_id).await {
-                    cache.insert(p.source_id, map);
-                }
+            if b.enabled != 1 {
+                continue;
             }
-            if let Some(map) = cache.get(&p.source_id) {
-                match map.get(&p.upstream_product_id) {
-                    Some((s, _, _)) => {
-                        stock = *s;
-                        status = stock_status(stock);
-                    }
-                    None => {
-                        stock = 0;
-                        status = UP_INVALID;
-                    }
-                }
-                let _ = self.repo().update_product_stock(p.id, stock, status, self.now()).await;
-                if b.sku_id > 0 {
-                    let _ = self.repo().update_sku_stock(b.sku_id, stock).await;
-                }
+            if let Some(vo) = self.stock_check_binding(&b, &mut cache).await? {
+                out.push(vo);
             }
-            out.push(StockCheckVO { sku_id: *sku_id, stock, status });
         }
         Ok(out)
     }
 
     // ———————————————————— 订单：校验 / 预登记 / 采购 ————————————————————
 
-    fn form_for<'a>(forms: &'a [UpstreamFormInput], sku_id: i32) -> Option<&'a Value> {
-        forms.iter().find(|f| f.sku_id == sku_id).map(|f| &f.values)
+    /// 取某绑定的买家表单：优先按 binding_id 精确匹配（商品级绑定
+    /// sku_id 恒 0、同单多商品时只能靠 binding_id 区分）；旧客户端未带
+    /// binding_id 时回落按 sku_id 匹配（SKU 级绑定口径不变）。
+    fn form_for<'a>(forms: &'a [UpstreamFormInput], b: &ProductSourceBinding) -> Option<&'a Value> {
+        forms
+            .iter()
+            .find(|f| f.binding_id > 0 && f.binding_id == b.id)
+            .or_else(|| {
+                forms
+                    .iter()
+                    .find(|f| f.binding_id == 0 && f.sku_id == b.sku_id)
+            })
+            .map(|f| &f.values)
     }
 
-    /// 建单前校验：绑定 SKU 的表单合法性 + stock 型实时库存。
+    /// 建单前校验：命中绑定的订单行做表单合法性 + stock 型实时库存。
+    /// 入参为 (product_id, sku_id, qty)：绑定经统一解析（SKU 级优先、
+    /// 商品级兜底），无绑定行逐行跳过、行为不变。
     pub async fn validate_order_items(
         &self,
-        items: &[(i32, i32)],
+        items: &[(i32, i32, i32)],
         forms: &[UpstreamFormInput],
     ) -> Result<()> {
-        for (sku_id, qty) in items {
-            let Some(b) = self.repo().list_bindings_by_sku(*sku_id).await? else {
+        for (product_id, sku_id, qty) in items {
+            let Some(b) = self.resolve_binding(*product_id, *sku_id).await? else {
                 continue;
             };
             if b.enabled != 1 {
@@ -841,8 +1032,13 @@ impl UpstreamSourceService {
                 return Err(Error::biz(400, MSG_SPEC_INVALID));
             }
             if b.fulfillment_type == FULFILL_STOCK {
-                let checks = self.stock_check(&[*sku_id]).await.unwrap_or_default();
-                let stock = checks.first().map_or(p.stock, |c| c.stock);
+                let mut cache: HashMap<i32, HashMap<String, (i32, Decimal, Decimal)>> =
+                    HashMap::new();
+                let check = self
+                    .stock_check_binding(&b, &mut cache)
+                    .await
+                    .unwrap_or_default();
+                let stock = check.map_or(p.stock, |c| c.stock);
                 if stock < *qty {
                     return Err(Error::biz(400, MSG_STOCK_NOT_ENOUGH));
                 }
@@ -854,7 +1050,7 @@ impl UpstreamSourceService {
                     return Err(Error::biz(500, MSG_FORM_SCHEMA_INVALID));
                 }
                 let required = b.fulfillment_mode != MODE_LINK;
-                match Self::form_for(forms, *sku_id) {
+                match Self::form_for(forms, &b) {
                     Some(v) => {
                         let rows = form_rows(v, multi);
                         if rows.is_empty() && required {
@@ -882,17 +1078,17 @@ impl UpstreamSourceService {
         order_id: i32,
         order_sn: &str,
         user_id: i32,
-        items: &[(i32, i32, i32)],
+        items: &[(i32, i32, i32, i32)],
         forms: &[UpstreamFormInput],
     ) -> Result<()> {
-        for (item_id, sku_id, qty) in items {
-            let Some(b) = self.repo().list_bindings_by_sku(*sku_id).await? else {
+        for (item_id, product_id, sku_id, qty) in items {
+            let Some(b) = self.resolve_binding(*product_id, *sku_id).await? else {
                 continue;
             };
             let Some(p) = self.repo().find_product(b.upstream_product_id).await? else {
                 continue;
             };
-            let form_values = Self::form_for(forms, *sku_id).cloned().unwrap_or(Value::Null);
+            let form_values = Self::form_for(forms, &b).cloned().unwrap_or(Value::Null);
             let quota_total = if b.fulfillment_type == FULFILL_BUFF
                 && b.fulfillment_mode == MODE_LINK
             {

@@ -306,7 +306,8 @@ impl ProductStockRepository {
                     p.pic_thumb AS product_pic_thumb, p.product_sn, p.product_tsn, \
                     p.product_type, p.cost_price AS product_cost, p.card_group_id, \
                     ps.sku_id, ps.sku_value AS product_sku_name, \
-                    ps.sku_stock AS product_sku_stock, ps.cost_price AS product_sku_cost \
+                    ps.sku_stock AS product_sku_stock, ps.cost_price AS product_sku_cost, \
+                    ps.card_group_id AS sku_card_group_id \
                FROM product p LEFT JOIN product_sku ps ON ps.product_id = p.product_id\
                {where_sql} ORDER BY p.add_time LIMIT ? OFFSET ?"
         ));
@@ -1355,7 +1356,8 @@ impl ProductStockRepository {
                     p.pic_thumb AS product_pic_thumb, p.product_sn, p.product_tsn, \
                     p.product_type, p.cost_price AS product_cost, p.card_group_id, \
                     ps.sku_id AS product_sku_id, ps.sku_value AS product_sku_name, \
-                    ps.sku_stock AS product_sku_stock, ps.cost_price AS product_sku_cost \
+                    ps.sku_stock AS product_sku_stock, ps.cost_price AS product_sku_cost, \
+                    ps.card_group_id AS sku_card_group_id \
                {from_sql}{where_sql} ORDER BY {order_col} DESC LIMIT ? OFFSET ?"
         ));
         let rows = bind_all!(sqlx::query_as::<_, StockPageRow>(&rows_sql), binds)

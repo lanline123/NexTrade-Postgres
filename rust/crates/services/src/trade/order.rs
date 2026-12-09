@@ -1019,14 +1019,17 @@ impl OrderService {
             ..Default::default()
         };
 
-        // 上游货源规格校验（Shop Bot 货源对接，我方新增）：绑定 SKU 的
-        // 填单表单合法性 + stock 型实时库存（付款前实时查的上游口径在
-        // 结算提交时执行）；无绑定 SKU 时逐行跳过、行为不变。
+        // 上游货源规格校验（Shop Bot 货源对接，我方新增）：命中绑定的
+        // 订单行做填单表单合法性 + stock 型实时库存（付款前实时查的上游
+        // 口径在结算提交时执行）；绑定经统一解析（SKU 级优先、商品级
+        // 兜底，2026-12-09 双层改造），无绑定行逐行跳过、行为不变。
         {
             let upstream_svc =
                 crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
-            let pairs: Vec<(i32, i32)> =
-                items.iter().map(|i| (i.sku_id, i.quantity)).collect();
+            let pairs: Vec<(i32, i32, i32)> = items
+                .iter()
+                .map(|i| (i.product_id, i.sku_id, i.quantity))
+                .collect();
             upstream_svc.validate_order_items(&pairs, &dto.upstream_forms).await?;
         }
 
@@ -1194,8 +1197,8 @@ impl OrderService {
             // 成功后由钩子触发采购；无绑定行时不写任何记录。
             if result.is_ok() {
                 if let Some(order_id) = result.as_ref().ok().copied() {
-                    let rows: Vec<(i32, i32, i32)> = sqlx::query_as(
-                        "SELECT item_id, sku_id, quantity FROM order_item WHERE order_id = $1",
+                    let rows: Vec<(i32, i32, i32, i32)> = sqlx::query_as(
+                        "SELECT item_id, product_id, sku_id, quantity FROM order_item WHERE order_id = $1",
                     )
                     .bind(order_id)
                     .fetch_all(&mut *tx)
@@ -2084,6 +2087,10 @@ impl OrderService {
         // 详情看不到自提点与成团门提示）
         self.attach_groupon_pickup(&order, &mut vo).await;
         // 卡密订单：补齐每个商品项已分配的电子卡券（原版 ECardItemVO）
+        // 兜底分配与支付钩子同口径（2026-12-09 双层改造）：命中上游
+        // 绑定的行不走本地分配，取组 SKU 级优先、回落商品级。
+        let upstream_svc =
+            crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
         let mut has_card = false;
         for (idx, item) in items.iter().enumerate() {
             let mut cards = self
@@ -2094,21 +2101,35 @@ impl OrderService {
                 .await?;
             // 历史卡密订单可能未在支付回调里分配成功；查看详情时兜底分配一次
             if cards.is_empty() && item.product_type == 3 {
-                if let Ok(Some(prod)) = self.repos.catalog.product.find_by_id(item.product_id).await {
-                    if prod.card_group_id > 0 {
-                        if let Ok(allocated) = self
-                            .repos
-                            .catalog
-                            .e_card
-                            .allocate_cards_to_order_item(
-                                prod.card_group_id,
-                                order_id,
-                                item.item_id,
-                                item.quantity,
-                            )
+                let has_binding = upstream_svc
+                    .resolve_binding(item.product_id, item.sku_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some();
+                if !has_binding {
+                    if let Ok(Some(prod)) =
+                        self.repos.catalog.product.find_by_id(item.product_id).await
+                    {
+                        let gid = upstream_svc
+                            .effective_card_group(item.product_id, item.sku_id)
                             .await
-                        {
-                            cards = allocated;
+                            .unwrap_or(prod.card_group_id);
+                        if gid > 0 {
+                            if let Ok(allocated) = self
+                                .repos
+                                .catalog
+                                .e_card
+                                .allocate_cards_to_order_item(
+                                    gid,
+                                    order_id,
+                                    item.item_id,
+                                    item.quantity,
+                                )
+                                .await
+                            {
+                                cards = allocated;
+                            }
                         }
                     }
                 }
@@ -2598,13 +2619,30 @@ impl OrderService {
             let has_items = !items.is_empty();
             let all_card = has_items && items.iter().all(|it| it.product_type == 3);
             let mut allocated_ok = true;
+            // 双层口径（2026-12-09，我方新增）：取组走「SKU 级优先、
+            // 商品级回落」；命中启用中的上游绑定的行由上游采购交付，
+            // 本地发卡跳过（互斥运行时兜底，防历史脏数据双发）。
+            let upstream_svc =
+                crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
             for it in &items {
                 if it.product_type != 3 {
                     continue;
                 }
+                if upstream_svc
+                    .resolve_binding(it.product_id, it.sku_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some()
+                {
+                    continue;
+                }
                 if let Ok(Some(prod)) = self.repos.catalog.product.find_by_id(it.product_id).await {
-                    if prod.card_group_id > 0 {
-                        let gid = prod.card_group_id;
+                    let gid = upstream_svc
+                        .effective_card_group(it.product_id, it.sku_id)
+                        .await
+                        .unwrap_or(prod.card_group_id);
+                    if gid > 0 {
                         if self
                             .repos
                             .catalog

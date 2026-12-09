@@ -126,14 +126,19 @@ impl ProductStockService {
             };
 
             if row.product_type == Some(product_type::CARD) {
-                vo.current_product_stock = Some(self.card_stock(row.card_group_id).await?);
+                // 卡密行库存 = 有效卡券组（SKU 级 ?? 商品级）未用卡数
+                let eff = Self::effective_card_group(row.sku_card_group_id, row.card_group_id);
+                vo.current_product_stock = Some(self.card_stock(eff).await?);
             } else if product_type::is_reservation(row.product_type) {
                 vo.current_product_stock = None;
             }
 
             if let Some(sku_id) = row.sku_id {
                 vo.product_sku_id = Some(sku_id);
-                vo.current_product_stock = row.product_sku_stock;
+                // 卡密行的库存已按卡券组口径给出，不再被 SKU 库存覆盖
+                if row.product_type != Some(product_type::CARD) {
+                    vo.current_product_stock = row.product_sku_stock;
+                }
                 vo.product_sku_name = row.product_sku_name.clone();
                 vo.product_cost = row.product_sku_cost;
                 if row.product_sku_cost == Some(Decimal::ZERO) {
@@ -143,6 +148,15 @@ impl ProductStockService {
             list.push(vo);
         }
         Ok(PageResult::new(total, list, &page))
+    }
+
+    /// 有效卡券组（2026-12-09 下沉口径）：SKU 级组 > 0 用 SKU 级，
+    /// 否则回落商品级组（与发卡钩子的取组口径逐字一致）。
+    fn effective_card_group(sku_group: Option<i32>, product_group: i32) -> i32 {
+        match sku_group {
+            Some(g) if g > 0 => g,
+            _ => product_group,
+        }
     }
 
     /// 卡密商品的可售库存（Java：分组有效时取未使用卡券数，否则 0）。
@@ -1393,7 +1407,8 @@ impl ProductStockService {
             product_tsn: row.product_tsn.clone(),
         };
         if row.product_type == Some(product_type::CARD) {
-            vo.current_product_stock = Some(self.card_stock(row.card_group_id).await?);
+            let eff = Self::effective_card_group(row.sku_card_group_id, row.card_group_id);
+            vo.current_product_stock = Some(self.card_stock(eff).await?);
         } else if product_type::is_reservation(row.product_type) {
             vo.current_product_stock = None;
         }

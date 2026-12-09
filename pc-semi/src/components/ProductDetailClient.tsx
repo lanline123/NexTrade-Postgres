@@ -365,12 +365,14 @@ export default function ProductDetailClient({
     return undefined;
   }, [skuGroups, selected, skuList, skuId]);
 
-  /** 当前所选的上游规格（所选 SKU 命中绑定时，价格/库存以绑定为准，不走商品可用性口径） */
+  /** 当前所选的上游规格（所选 SKU 命中绑定时，价格/库存以绑定为准，
+   * 不走商品可用性口径）；SKU 无专属绑定时回落商品级绑定（skuId = 0，
+   * 2026-12-09 双层改造，与后端 resolve_binding 同口径） */
   const selectedUpstreamSpec = useMemo(
     () =>
       upstreamSpecs.find(
         (spec) => Number(spec.skuId) === Number(selectedSku?.skuId ?? skuId ?? 0),
-      ),
+      ) ?? upstreamSpecs.find((spec) => Number(spec.skuId) === 0),
     [upstreamSpecs, selectedSku?.skuId, skuId],
   );
 
@@ -1755,7 +1757,7 @@ export default function ProductDetailClient({
           <div className="tit">{t('规格')}：</div>
           <div className="sku-tag flex-wrap">
             {upstreamSpecs.map((spec) => {
-              const active = Number(spec.skuId) === Number(selectedSku?.skuId ?? skuId ?? 0);
+              const active = selectedUpstreamSpec?.bindingId === spec.bindingId;
               const soldOut = Number(spec.stock) <= 0 || spec.status !== 1;
               return (
                 <div

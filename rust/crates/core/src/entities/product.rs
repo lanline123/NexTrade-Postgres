@@ -998,6 +998,11 @@ pub struct ProductSku {
     /// 预选规格（价格 / 库存 / 规格图随所选 SKU 联动）。
     #[sqlx(default)]
     pub is_default: i32,
+    /// SKU 级卡券组（2026-12-09 下沉，我方新增）：0 = 未挂、回落商品级
+    /// `product.card_group_id`；> 0 时该规格的订单行优先从此组发卡
+    /// （双层口径：SKU 级优先、商品级回落，与 is_inquiry 对称）。
+    #[sqlx(default)]
+    pub card_group_id: i32,
 }
 
 impl ProductSku {

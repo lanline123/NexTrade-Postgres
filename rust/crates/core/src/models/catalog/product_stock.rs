@@ -776,6 +776,11 @@ pub struct StockPageRow {
     pub product_sku_stock: Option<i32>,
     /// SKU 成本价
     pub product_sku_cost: Option<Decimal>,
+    /// SKU 级卡券组（2026-12-09 下沉，我方新增）：0/None = 未挂、回落
+    /// 商品级 `card_group_id`。追加在末尾：两条库存 SQL 均在 SELECT
+    /// 末尾追加同名列，与本行结构的位置约定一致。
+    #[sqlx(default)]
+    pub sku_card_group_id: Option<i32>,
 }
 
 /// 调拨操作记录行（需要 `nextrade_core` 实体之外的字段，故单独定义）。

@@ -17,13 +17,17 @@ export default function UpstreamSpecSelector({
     onSelect: (spec: UpstreamSpec) => void;
 }) {
     if (!specs.length) return null;
-    const selected = specs.find((spec) => Number(spec.skuId) === Number(selectedSkuId || 0));
+    // 选中判定（2026-12-09 双层改造）：SKU 精确命中优先，未命中回落
+    // 商品级规格（skuId = 0），与后端 resolve_binding 同口径。
+    const selected =
+        specs.find((spec) => Number(spec.skuId) === Number(selectedSkuId || 0)) ||
+        specs.find((spec) => Number(spec.skuId) === 0);
     return (
         <View className="upstream-spec">
             <View className="upstream-spec__title">{t("规格")}</View>
             <View className="upstream-spec__list">
                 {specs.map((spec) => {
-                    const active = Number(spec.skuId) === Number(selectedSkuId || 0);
+                    const active = selected?.bindingId === spec.bindingId;
                     const soldOut = Number(spec.stock) <= 0 || spec.status !== 1;
                     return (
                         <View

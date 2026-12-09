@@ -284,8 +284,10 @@ export default function CheckoutClient({
   const [reloadTick, setReloadTick] = useState(0);
   /** 账户维度余额/积分（user/user/memberCenter），旧版取 userStore.userInfo.balance/points */
   const [memberCenter, setMemberCenter] = useState<{ balance?: number; points?: number }>({});
-  /** 上游货源规格（我方新增）：按 skuId 索引本单命中的上游规格 + buff 表单值 */
-  const [upstreamSpecMap, setUpstreamSpecMap] = useState<Record<number, UpstreamSpec>>({});
+  /** 上游货源规格（我方新增）：按商品索引规格表，命中判定 = SKU 级优先、
+   * 商品级（skuId = 0）兜底；buff 表单值按 bindingId 索引（商品级绑定
+   * skuId 恒 0、同单多商品靠 bindingId 区分，2026-12-09 双层改造） */
+  const [upstreamSpecsByProduct, setUpstreamSpecsByProduct] = useState<Record<number, UpstreamSpec[]>>({});
   const [upstreamFormValues, setUpstreamFormValues] = useState<Record<number, UpstreamFormValues>>({});
   const upstreamSpecKeyRef = useRef('');
 
@@ -303,21 +305,29 @@ export default function CheckoutClient({
     Promise.all(productIds.map((productId) => fetchUpstreamSpecs(productId).catch(() => [] as UpstreamSpec[])))
       .then((lists) => {
         if (!alive) return;
-        const inCartSkuIds = new Set(
-          groups.flatMap((group) => (group.carts || []).map((item) => Number((item as any).skuId || 0)).filter(Boolean)),
-        );
-        const map: Record<number, UpstreamSpec> = {};
-        lists.flat().forEach((spec) => {
-          if (inCartSkuIds.has(Number(spec.skuId))) map[Number(spec.skuId)] = spec;
+        const byProduct: Record<number, UpstreamSpec[]> = {};
+        productIds.forEach((productId, idx) => {
+          byProduct[productId] = lists[idx] || [];
         });
-        setUpstreamSpecMap(map);
-        // buff 规格表单初值（已填的不覆盖）
+        setUpstreamSpecsByProduct(byProduct);
+        // 本单命中的规格（按购物车行逐行解析：SKU 级优先、商品级兜底）
+        const matched = new Map<number, UpstreamSpec>();
+        groups.forEach((group) => {
+          (group.carts || []).forEach((item) => {
+            const list = byProduct[Number(item.productId || 0)] || [];
+            const spec =
+              list.find((s) => Number(s.skuId) === Number((item as any).skuId || 0)) ||
+              list.find((s) => Number(s.skuId) === 0);
+            if (spec) matched.set(Number(spec.bindingId), spec);
+          });
+        });
+        // buff 规格表单初值（按 bindingId 索引，已填的不覆盖）
         setUpstreamFormValues((prev) => {
           const next = { ...prev };
-          Object.values(map).forEach((spec) => {
+          matched.forEach((spec) => {
             const schema = spec.fulfillmentType === 'buff' ? parseFormSchema(spec.formSchema) : null;
-            if (schema && next[Number(spec.skuId)] === undefined) {
-              next[Number(spec.skuId)] = emptyFormValues(schema);
+            if (schema && next[Number(spec.bindingId)] === undefined) {
+              next[Number(spec.bindingId)] = emptyFormValues(schema);
             }
           });
           return next;
@@ -331,22 +341,24 @@ export default function CheckoutClient({
     };
   }, [data]);
 
-  /** 本单的上游规格行（按购物车顺序，附商品名展示） */
+  /** 本单的上游规格行（按购物车顺序，附商品名展示；按 bindingId 去重） */
   const upstreamCartRows = useMemo(() => {
     const rows: Array<{ spec: UpstreamSpec; productName?: string }> = [];
     const seen = new Set<number>();
     (data?.cartList || []).forEach((group) => {
       (group.carts || []).forEach((item) => {
-        const skuId = Number((item as any).skuId || 0);
-        const spec = upstreamSpecMap[skuId];
-        if (spec && !seen.has(skuId)) {
-          seen.add(skuId);
+        const list = upstreamSpecsByProduct[Number(item.productId || 0)] || [];
+        const spec =
+          list.find((s) => Number(s.skuId) === Number((item as any).skuId || 0)) ||
+          list.find((s) => Number(s.skuId) === 0);
+        if (spec && !seen.has(Number(spec.bindingId))) {
+          seen.add(Number(spec.bindingId));
           rows.push({ spec, productName: item.productName });
         }
       });
     });
     return rows;
-  }, [data, upstreamSpecMap]);
+  }, [data, upstreamSpecsByProduct]);
 
   /** 组装 upstreamForms：immediate 必填已校验；link 已填才带、留空不带（稍后凭链接填） */
   const buildUpstreamForms = (): UpstreamFormEntry[] => {
@@ -355,9 +367,15 @@ export default function CheckoutClient({
       if (spec.fulfillmentType !== 'buff') return;
       const schema = parseFormSchema(spec.formSchema);
       if (!schema) return;
-      const values = upstreamFormValues[Number(spec.skuId)];
+      const values = upstreamFormValues[Number(spec.bindingId)];
       if (spec.fulfillmentMode === 'link' && isFormBlank(values, schema)) return;
-      if (values) entries.push({ skuId: Number(spec.skuId), values: normalizeFormValues(values, schema) });
+      if (values) {
+        entries.push({
+          skuId: Number(spec.skuId),
+          bindingId: Number(spec.bindingId),
+          values: normalizeFormValues(values, schema),
+        });
+      }
     });
     return entries;
   };
@@ -692,7 +710,7 @@ export default function CheckoutClient({
       if (spec.fulfillmentType !== 'buff') continue;
       const schema = parseFormSchema(spec.formSchema);
       if (!schema) continue;
-      const error = validateUpstreamForm(upstreamFormValues[Number(spec.skuId)], schema, {
+      const error = validateUpstreamForm(upstreamFormValues[Number(spec.bindingId)], schema, {
         allowBlank: spec.fulfillmentMode === 'link',
       });
       if (error) {
@@ -731,7 +749,7 @@ export default function CheckoutClient({
           isGiftOrder: giftMode || undefined,
           giftMessage: giftMode ? giftMessage : undefined,
           idempotencyKey: idempotencyKeyRef.current,
-          // 上游 buff 表单（我方新增）：按 skuId 塞入 OrderCreateDTO.upstreamForms
+          // 上游 buff 表单（我方新增）：按 bindingId 塞入 OrderCreateDTO.upstreamForms
           upstreamForms: buildUpstreamForms().length ? buildUpstreamForms() : undefined,
           ...giftCardParams(),
         },
@@ -1120,10 +1138,10 @@ export default function CheckoutClient({
             .filter(({ spec }) => spec.fulfillmentType === 'buff' && parseFormSchema(spec.formSchema))
             .map(({ spec, productName }) => {
               const schema = parseFormSchema(spec.formSchema)!;
-              const skuId = Number(spec.skuId);
+              const bindingId = Number(spec.bindingId);
               const isLink = spec.fulfillmentMode === 'link';
               return (
-                <div className="orderConfirmConTop" key={skuId}>
+                <div className="orderConfirmConTop" key={bindingId}>
                   <div className="form_item">
                     <div className="top_row">
                       <div className="tit">
@@ -1139,8 +1157,8 @@ export default function CheckoutClient({
                       ) : null}
                       <UpstreamForm
                         schema={schema}
-                        values={upstreamFormValues[skuId] || emptyFormValues(schema)}
-                        onChange={(next) => setUpstreamFormValues((prev) => ({ ...prev, [skuId]: next }))}
+                        values={upstreamFormValues[bindingId] || emptyFormValues(schema)}
+                        onChange={(next) => setUpstreamFormValues((prev) => ({ ...prev, [bindingId]: next }))}
                       />
                     </div>
                   </div>

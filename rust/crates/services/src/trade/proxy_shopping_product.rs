@@ -649,6 +649,7 @@ fn to_availability_sku_vo(s: &nextrade_core::entities::ProductSku) -> ProductSku
         sku_price: s.sku_price,
         is_inquiry: s.is_inquiry,
         is_default: s.is_default,
+        card_group_id: s.card_group_id,
         is_enabled: s.is_enabled,
         market_price: s.market_price,
         cost_price: s.cost_price,

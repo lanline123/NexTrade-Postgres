@@ -78,12 +78,24 @@ pub const MSG_LINK_INVALID: &str = "履约链接无效";
 pub const MSG_LINK_REVOKED: &str = "履约链接已作废";
 pub const MSG_LINK_EXPIRED: &str = "履约链接已过期";
 pub const MSG_RETRY_FORBIDDEN: &str = "该状态不可自动重试，请人工处理";
+pub const MSG_BINDING_DUPLICATE: &str = "同一层级已存在启用中的货源绑定，请先停用或删除原绑定";
+pub const MSG_BINDING_SKU_REQUIRED: &str = "SKU 级绑定必须指定目标 SKU";
+pub const MSG_BINDING_SKU_MISMATCH: &str = "目标 SKU 不属于该商品";
+pub const MSG_CARD_BINDING_CONFLICT_PRODUCT: &str =
+    "商品已挂卡券组（本地发卡），与商品级上游货源绑定冲突：同一层级只能二选一，请先取消卡券组或改用 SKU 级绑定";
+pub const MSG_CARD_BINDING_CONFLICT_SKU: &str =
+    "该规格已挂卡券组（本地发卡），与上游货源绑定冲突：同一规格只能二选一，请先取消该规格的卡券组";
 
 /// 下单时买家为某个绑定 SKU 填写的表单（OrderCreateDTO.upstreamForms 元素）。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UpstreamFormInput {
     pub sku_id: i32,
+    /// 绑定 ID（2026-12-09 双层改造）：商品级绑定 sku_id 恒 0、多商品同单时
+    /// 仅靠 sku_id 无法区分，表单一律优先按 binding_id 匹配；旧客户端不传 = 0，
+    /// 服务端回落按 sku_id 匹配（SKU 级绑定口径不变）。
+    #[serde(default)]
+    pub binding_id: i32,
     /// 单行 = 字段对象；多行 = {"rows": [ {...}, ... ]}。
     pub values: serde_json::Value,
 }
@@ -330,6 +342,14 @@ pub struct ProductTranslateDTO {
 pub struct BindingSaveDTO {
     pub id: Option<i32>,
     pub product_id: i32,
+    /// 绑定层级（2026-12-09 双层改造，我方新增）：`product` = 商品级绑定
+    /// （sku_id 恒 0、不建 SKU）；`sku` = SKU 级绑定（须带 sku_id 指定已有
+    /// SKU，不新建、不改写该 SKU 的价格/名称）；缺省 = 旧行为（自动新建
+    /// 一个挂靠 SKU 再绑，与历史管理端逐字兼容）。更新已有绑定时层级以
+    /// 库中行为准、本字段忽略。
+    pub scope: Option<String>,
+    /// SKU 级绑定的目标 SKU（scope = `sku` 时必填且须属于 product_id）。
+    pub sku_id: Option<i32>,
     /// 本地 upstream_product.id。
     pub upstream_product_ref: i32,
     pub display_name: String,
@@ -354,6 +374,8 @@ pub struct BindingVO {
     pub id: i32,
     pub product_id: i32,
     pub sku_id: i32,
+    /// 绑定层级：`product`（sku_id = 0）/ `sku`（2026-12-09 双层改造）。
+    pub scope: String,
     pub upstream_product_ref: i32,
     pub upstream_name: String,
     pub display_name: String,
@@ -407,6 +429,8 @@ pub struct OrderLogVO {
 pub struct SpecVO {
     pub binding_id: i32,
     pub sku_id: i32,
+    /// 绑定层级：`product`（sku_id = 0，整品默认）/ `sku`（2026-12-09 双层改造）。
+    pub scope: String,
     pub display_name: String,
     pub sale_price: Decimal,
     pub stock: i32,
@@ -422,12 +446,18 @@ pub struct SpecVO {
 #[serde(rename_all = "camelCase", default)]
 pub struct StockCheckDTO {
     pub sku_ids: Vec<i32>,
+    /// 按绑定查库存（2026-12-09 双层改造）：商品级绑定 sku_id 恒 0，
+    /// 只能按 binding_id 查；与 sku_ids 可同时传，结果合并返回。
+    #[serde(default)]
+    pub binding_ids: Vec<i32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockCheckVO {
     pub sku_id: i32,
+    /// 命中的绑定 ID（按 sku_ids 查时一并回带；2026-12-09 双层改造）。
+    pub binding_id: i32,
     pub stock: i32,
     pub status: i16,
 }

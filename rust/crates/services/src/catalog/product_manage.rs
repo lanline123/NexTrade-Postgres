@@ -479,6 +479,9 @@ impl ProductManageService {
         }
 
         // 5. 子表
+        // 卡券组 × 上游绑定互斥预检（2026-12-09 双层改造）：按保存后
+        // 口径判定，冲突时整单拒绝并给出明确文案，不静默落库双发隐患。
+        self.validate_card_binding_conflicts(&db, dto).await?;
         self.sync_skus(&db, dto.product_list.as_deref()).await?;
         self.sync_gallery(&db, dto.img_list.as_deref()).await?;
         self.sync_attributes(&db, dto.attr_list.as_ref()).await?;
@@ -1303,6 +1306,74 @@ impl ProductManageService {
     /// - 编辑：提交了 `skuId` 的行；库中原为禁用或状态发生变化时
     ///   **保留库中原值**只改启用状态（Java `prepareSkuForUpdate`）
     /// - 收尾：按启用规格重算商品价格/库存汇总
+    /// 卡券组 × 上游货源绑定互斥校验（2026-12-09 双层改造，我方新增）。
+    ///
+    /// 「有效卡券组」（SKU 级优先、回落商品级）与「有效上游绑定」
+    /// （SKU 级优先、商品级兜底）在同一规格上不可并存：两者同开时
+    /// 支付成功后本地发卡与上游采购会双发（客户拿两份、商家付双份
+    /// 成本）。此处按**保存后**口径预检：商品级组取本次合并后的
+    /// `product.card_group_id`，SKU 级组取本次提交值（未提交保持库值）；
+    /// 绑定侧只认启用中的绑定。绑定保存路径有同口径校验，发卡钩子
+    /// 有运行时兜底，三处口径一致。
+    async fn validate_card_binding_conflicts(
+        &self,
+        product: &Product,
+        dto: &ProductSaveDTO,
+    ) -> Result<()> {
+        use nextrade_core::models::catalog::upstream_source::{
+            MSG_CARD_BINDING_CONFLICT_PRODUCT, MSG_CARD_BINDING_CONFLICT_SKU,
+        };
+        let product_id = product.product_id;
+        let upstream = &self.repos.catalog.upstream_source;
+        let product_binding = upstream
+            .list_bindings_by_product_sku(product_id, 0)
+            .await?;
+        // 商品层：商品级组 × 商品级绑定
+        if product.card_group_id > 0 && product_binding.is_some() {
+            return Err(Error::biz(400, MSG_CARD_BINDING_CONFLICT_PRODUCT));
+        }
+        // SKU 层：逐条按保存后有效组判定（有效绑定 = SKU 级 ?? 商品级）
+        if let Some(list) = dto.product_list.as_deref() {
+            let db_skus = self
+                .repos
+                .catalog
+                .product_manage
+                .find_skus(product_id, true)
+                .await?;
+            let db_map: HashMap<i32, &ProductSku> =
+                db_skus.iter().map(|s| (s.sku_id, s)).collect();
+            for item in list {
+                let sku_group = match item.sku_id {
+                    Some(id) => item
+                        .card_group_id
+                        .map(|v| v.max(0))
+                        .unwrap_or_else(|| db_map.get(&id).map_or(0, |s| s.card_group_id)),
+                    None => item.card_group_id.unwrap_or(0).max(0),
+                };
+                let effective_group = if sku_group > 0 {
+                    sku_group
+                } else {
+                    product.card_group_id
+                };
+                if effective_group <= 0 {
+                    continue;
+                }
+                let sku_binding = match item.sku_id {
+                    Some(id) if id > 0 => upstream.list_bindings_by_sku(id).await?,
+                    _ => None,
+                };
+                if sku_binding.is_some() || product_binding.is_some() {
+                    let name = item.sku_value.clone().unwrap_or_default();
+                    return Err(Error::biz(
+                        400,
+                        format!("规格「{name}」：{MSG_CARD_BINDING_CONFLICT_SKU}"),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     async fn sync_skus(
         &self,
         product: &Product,
@@ -1413,6 +1484,10 @@ impl ProductManageService {
                 // 默认规格同为编辑器独立开关，提交了就按提交值落库
                 if let Some(v) = item.is_default {
                     preserved.is_default = i32::from(v != 0);
+                }
+                // SKU 级卡券组同为编辑器独立控件，提交了就按提交值落库
+                if let Some(v) = item.card_group_id {
+                    preserved.card_group_id = v.max(0);
                 }
                 preserved
             } else {
@@ -2612,6 +2687,7 @@ fn to_sku_vo(s: &ProductSku) -> ProductSkuVO {
         sku_price: s.sku_price,
         is_inquiry: s.is_inquiry,
         is_default: s.is_default,
+        card_group_id: s.card_group_id,
         is_enabled: s.is_enabled,
         market_price: s.market_price,
         cost_price: s.cost_price,
@@ -2656,6 +2732,11 @@ fn build_sku_from_dto(
             .is_default
             .map(|v| i32::from(v != 0))
             .unwrap_or(base.is_default),
+        // SKU 级卡券组：负数归零；不传保持库中原值（0 = 回落商品级）
+        card_group_id: item
+            .card_group_id
+            .map(|v| v.max(0))
+            .unwrap_or(base.card_group_id),
         sku_weight: item.sku_weight.or(base.sku_weight),
         sku_volume: item.sku_volume.or(base.sku_volume),
         is_enabled: normalize_sku_enabled(item.is_enabled)?,

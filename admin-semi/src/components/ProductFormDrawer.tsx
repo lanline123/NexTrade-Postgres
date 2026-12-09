@@ -81,6 +81,20 @@ const emptyValues: Record<string, any> = {
 function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, any> }) {
   const { t } = useI18n();
   const skuType = Number(values.skuType || 1);
+  /** 卡密商品（类型 3）SKU 级卡券组（2026-12-09 下沉）：选项来自卡券组列表端点。 */
+  const isCard = Number(values.productType || 0) === 3;
+  const [cardGroups, setCardGroups] = useState<Array<{ groupId: number; groupName: string }>>([]);
+  useEffect(() => {
+    if (!isCard) return;
+    apiGet<any>('/product/eCardGroup/list', { page: 1, size: 200 })
+      .then((result) => {
+        const records = Array.isArray(result) ? result : result?.records || [];
+        setCardGroups(
+          records.map((g: any) => ({ groupId: Number(g.groupId), groupName: g.groupName || '' })),
+        );
+      })
+      .catch(() => undefined);
+  }, [isCard]);
   const rows: Array<Record<string, any>> = values.skuRows || [];
 
   const setRows = (next: Array<Record<string, any>>) => formApi?.setValue('skuRows', next);
@@ -93,7 +107,7 @@ function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, a
   const addRow = () => {
     setRows([
       ...rows,
-      { skuValue: '', skuSn: '', skuPrice: 0, marketPrice: 0, costPrice: 0, skuStock: 0, isInquiry: 0, isDefault: 0 },
+      { skuValue: '', skuSn: '', skuPrice: 0, marketPrice: 0, costPrice: 0, skuStock: 0, isInquiry: 0, isDefault: 0, cardGroupId: 0 },
     ]);
   };
 
@@ -118,19 +132,20 @@ function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, a
       />
       {skuType === 2 && (
         <div className="product-sku-table">
-          <div className="product-sku-row product-sku-head">
+          <div className={`product-sku-row product-sku-head${isCard ? ' product-sku-row--card' : ''}`}>
             <span>{t('规格值')}</span>
             <span>{t('SKU编码')}</span>
             <span>{t('售价')}</span>
             <span>{t('市场价')}</span>
             <span>{t('成本价')}</span>
             <span>{t('库存')}</span>
+            {isCard && <span>{t('卡券组')}</span>}
             <span>{t('询价')}</span>
             <span>{t('默认')}</span>
             <span />
           </div>
           {rows.map((row, index) => (
-            <div className="product-sku-row" key={index}>
+            <div className={`product-sku-row${isCard ? ' product-sku-row--card' : ''}`} key={index}>
               <Input
                 value={row.skuValue || ''}
                 placeholder={t('如 红色 / 大号')}
@@ -167,6 +182,15 @@ function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, a
                 precision={0}
                 onChange={(value) => updateRow(index, 'skuStock', value)}
               />
+              {isCard && (
+                <Select
+                  value={row.cardGroupId ? Number(row.cardGroupId) : undefined}
+                  placeholder={t('回落商品级')}
+                  style={{ width: '100%' }}
+                  optionList={cardGroups.map((g) => ({ label: g.groupName, value: g.groupId }))}
+                  onChange={(value) => updateRow(index, 'cardGroupId', value ? Number(value) : 0)}
+                />
+              )}
               <Switch
                 checked={isInquiryOn(row.isInquiry)}
                 onChange={(checked) => updateRow(index, 'isInquiry', checked ? 1 : 0)}
@@ -261,6 +285,8 @@ interface UpstreamBindingRow {
   _key: string;
   id?: number;
   skuId?: number;
+  /** 绑定层级（2026-12-09 双层改造）：product 商品级 / sku SKU 级。 */
+  scope: string;
   upstreamProductRef: string;
   upstreamName?: string;
   displayName: string;
@@ -305,6 +331,7 @@ function bindingFromApi(item: any, index: number): UpstreamBindingRow {
     _key: item.id ? `b-${item.id}` : `b-new-${index}-${item.upstreamProductRef || ''}`,
     id: item.id || undefined,
     skuId: item.skuId || undefined,
+    scope: item.scope || (item.skuId ? 'sku' : 'product'),
     upstreamProductRef: item.upstreamProductRef !== undefined && item.upstreamProductRef !== null ? String(item.upstreamProductRef) : '',
     upstreamName: item.upstreamName || '',
     displayName: item.displayName || '',
@@ -337,6 +364,25 @@ function UpstreamBindingsField({ productId }: { productId?: number }) {
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerSelected, setPickerSelected] = useState<number[]>([]);
   const [pickerAdding, setPickerAdding] = useState(false);
+  /** 新建绑定的层级（2026-12-09 双层改造）：auto 自动建规格 / sku 挂已有 SKU / product 商品级。 */
+  const [pickerScope, setPickerScope] = useState<'auto' | 'sku' | 'product'>('auto');
+  const [pickerSkuId, setPickerSkuId] = useState<number | undefined>(undefined);
+  const [skuOptions, setSkuOptions] = useState<Array<{ label: string; value: number }>>([]);
+
+  useEffect(() => {
+    if (!productId) return;
+    apiGet<Record<string, any>>('/product/product/detail', { id: productId })
+      .then((detail) => {
+        const list = Array.isArray(detail?.productList) ? detail.productList : [];
+        setSkuOptions(
+          list.map((sku: any) => ({
+            label: sku.skuValue || `SKU #${sku.skuId}`,
+            value: Number(sku.skuId),
+          })),
+        );
+      })
+      .catch(() => undefined);
+  }, [productId]);
 
   const load = useCallback(async () => {
     if (!productId) return;
@@ -402,6 +448,8 @@ function UpstreamBindingsField({ productId }: { productId?: number }) {
       };
       if (row.id) payload.id = row.id;
       if (row.skuId) payload.skuId = row.skuId;
+      // 层级随行回带（更新时后端以库中绑定为准，层级不可迁移）
+      payload.scope = row.scope || (row.skuId ? 'sku' : 'product');
       if (row.fulfillmentType === 'buff') {
         payload.formSchema = parseJsonField(row.formSchemaText, 'formSchema');
         payload.submitTemplate = parseJsonField(row.submitTemplateText, 'submitTemplate');
@@ -454,6 +502,14 @@ function UpstreamBindingsField({ productId }: { productId?: number }) {
       Toast.warning(t('请先勾选货源商品'));
       return;
     }
+    if (pickerScope === 'sku' && !pickerSkuId) {
+      Toast.warning(t('挂已有 SKU 时请先选择目标 SKU'));
+      return;
+    }
+    if (pickerScope !== 'auto' && chosen.length > 1) {
+      Toast.warning(t('商品级/挂已有 SKU 的绑定一次只能添加一个货源商品'));
+      return;
+    }
     setPickerAdding(true);
     try {
       let sortBase = rows.reduce((max, r) => Math.max(max, Number(r.sort) || 0), 0);
@@ -461,6 +517,13 @@ function UpstreamBindingsField({ productId }: { productId?: number }) {
         sortBase += 1;
         await apiPost('/product/upstream/binding/save', {
           productId,
+          // 层级（2026-12-09 双层改造）：auto 不传 = 后端旧行为自动建规格；
+          // product = 商品级（不建 SKU）；sku = 挂所选已有 SKU。
+          ...(pickerScope === 'product'
+            ? { scope: 'product' }
+            : pickerScope === 'sku'
+              ? { scope: 'sku', skuId: pickerSkuId }
+              : {}),
           upstreamProductRef: String(item.id),
           displayName: item.nameZh || item.name || '',
           salePrice: 0,
@@ -583,7 +646,7 @@ function UpstreamBindingsField({ productId }: { productId?: number }) {
   return (
     <div style={{ display: 'grid', gap: 12, width: 640, maxWidth: '100%' }}>
       <Text type="tertiary" size="small">
-        {t('绑定上游货源作为规格选项（可绑多个），每规格手动定价；绑定独立保存，不随商品主表单提交。成本仅提供 USDT 原值参考（抽屉内无汇率字段，不做折算）。')}
+        {t('绑定上游货源作为规格选项（可绑多个），每规格手动定价；绑定独立保存，不随商品主表单提交。成本仅提供 USDT 原值参考（抽屉内无汇率字段，不做折算）。层级：商品级 = 整品默认绑定（不建规格 SKU，同商品至多一条启用）；SKU 级 = 只对单个规格生效、优先于商品级。注意：已挂卡券组的规格/商品与上游绑定二选一，同层同开会在保存时被拦截。')}
       </Text>
       {loading ? (
         <Text type="tertiary" size="small">
@@ -604,6 +667,14 @@ function UpstreamBindingsField({ productId }: { productId?: number }) {
               <Space wrap align="center">
                 <Text strong>{row.upstreamName || row.displayName || row.upstreamProductRef || '-'}</Text>
                 <Tag color={isBuff ? 'violet' : 'blue'}>{isBuff ? 'buff' : 'stock'}</Tag>
+                <Tag color={row.scope === 'product' ? 'green' : 'amber'}>
+                  {row.scope === 'product' ? t('商品级') : t('SKU 级')}
+                </Tag>
+                {row.scope === 'sku' && row.skuId ? (
+                  <Text type="tertiary" size="small">
+                    SKU #{row.skuId}
+                  </Text>
+                ) : null}
                 <Text type="tertiary" size="small">
                   {t('成本参考')}：{row.costPriceUsdt !== undefined && row.costPriceUsdt !== null ? `${row.costPriceUsdt} USDT` : '-'}
                   {row.upstreamStock !== undefined ? ` · ${t('上游库存')}：${row.upstreamStock}` : ''}
@@ -765,6 +836,33 @@ function UpstreamBindingsField({ productId }: { productId?: number }) {
         confirmLoading={pickerAdding}
         width={760}
       >
+        <div style={{ marginBottom: 10, display: 'grid', gap: 8 }}>
+          <RadioGroup
+            value={pickerScope}
+            onChange={(event) => setPickerScope(event.target.value)}
+            options={[
+              { label: t('自动新建规格（SKU 级）'), value: 'auto' },
+              { label: t('挂已有 SKU'), value: 'sku' },
+              { label: t('商品级绑定'), value: 'product' },
+            ]}
+          />
+          {pickerScope === 'sku' && (
+            <Select
+              value={pickerSkuId}
+              placeholder={t('选择目标 SKU')}
+              style={{ width: 320 }}
+              optionList={skuOptions}
+              onChange={(value) => setPickerSkuId(value ? Number(value) : undefined)}
+            />
+          )}
+          <Text type="tertiary" size="small">
+            {pickerScope === 'product'
+              ? t('商品级绑定：整品默认，不建规格 SKU；同商品至多一条启用中的商品级绑定，其售价应与商品售价保持一致。')
+              : pickerScope === 'sku'
+                ? t('挂已有 SKU：绑定只对所选规格生效，不新建 SKU、不改写该规格的价格与名称；同一规格至多一条启用绑定。')
+                : t('自动新建规格：为每个所选货源新建一个规格 SKU 挂靠（原有行为）。')}
+          </Text>
+        </div>
         <Table
           dataSource={pickerRows}
           rowKey="id"
@@ -898,6 +996,7 @@ export default function ProductFormDrawer({
             skuStock: Number(sku.skuStock || 0),
             isInquiry: Number(sku.isInquiry || 0),
             isDefault: Number(sku.isDefault || 0),
+            cardGroupId: Number(sku.cardGroupId || 0),
           })),
           productServiceIds: detail.productServiceIds || [],
           productRelated: detail.productRelated || [],
@@ -1507,6 +1606,7 @@ export default function ProductFormDrawer({
                   skuStock: row.skuStock,
                   isInquiry: row.isInquiry ? 1 : 0,
                   isDefault: row.isDefault ? 1 : 0,
+                  cardGroupId: row.cardGroupId ? Number(row.cardGroupId) : 0,
                   isEnabled: 1,
                   skuData: [{ name: '规格', value: row.skuValue }],
                   attrValues: [row.skuValue],

@@ -25,6 +25,8 @@ export interface UpstreamFormSchema {
 export interface UpstreamSpec {
     bindingId: number;
     skuId: number;
+    /** 绑定层级（2026-12-09 双层改造）：product 商品级（skuId 恒 0）/ sku */
+    scope?: string;
     displayName: string;
     salePrice: number | string;
     stock: number;
@@ -97,11 +99,11 @@ export const getUpstreamSpecs = (productId: number) => {
     });
 };
 
-export const upstreamStockCheck = (skuIds: number[]) => {
-    return request<ListResponse<Array<{ skuId: number; stock: number; status: number }>>>({
+export const upstreamStockCheck = (skuIds: number[], bindingIds: number[] = []) => {
+    return request<ListResponse<Array<{ skuId: number; bindingId: number; stock: number; status: number }>>>({
         url: "order/upstream/stockCheck",
         method: "post",
-        data: { skuIds }
+        data: { skuIds, bindingIds }
     });
 };
 
@@ -225,18 +227,24 @@ export function validateUpstreamForm(
     return null;
 }
 
-/** 所选上游规格下单前查库存：返回无货规格的展示名（空数组 = 全部可下单） */
+/** 所选上游规格下单前查库存：返回无货规格的展示名（空数组 = 全部可下单）。
+ * 一律按 bindingId 查（商品级绑定 skuId 恒 0），结果优先按 bindingId
+ * 对齐、回落 skuId（2026-12-09 双层改造）。 */
 export async function findSoldOutSpecs(specs: UpstreamSpec[]): Promise<string[]> {
     if (!specs.length) return [];
-    const rows = await upstreamStockCheck(specs.map((spec) => Number(spec.skuId)));
+    const rows = await upstreamStockCheck(
+        specs.filter((spec) => Number(spec.skuId) > 0).map((spec) => Number(spec.skuId)),
+        specs.map((spec) => Number(spec.bindingId)).filter(Boolean)
+    );
     const list = Array.isArray(rows) ? rows : [];
+    const byBinding = new Map(list.map((row) => [Number(row.bindingId), row]));
     const bySku = new Map(list.map((row) => [Number(row.skuId), row]));
     return specs
         .filter((spec) => {
-            const row = bySku.get(Number(spec.skuId));
+            const row = byBinding.get(Number(spec.bindingId)) || bySku.get(Number(spec.skuId));
             return !row || Number(row.status) !== 1 || Number(row.stock) <= 0;
         })
-        .map((spec) => spec.displayName || `规格 ${spec.skuId}`);
+        .map((spec) => spec.displayName || `规格 ${spec.bindingId}`);
 }
 
 /** 交付/提交状态归一：契约未定枚举，按字符串/数字/结果字段宽松判定 */

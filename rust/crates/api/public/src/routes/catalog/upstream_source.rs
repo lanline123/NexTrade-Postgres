@@ -88,7 +88,12 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
                 move |Json(dto): Json<StockCheckDTO>| {
                     let svc = svc.clone();
                     async move {
-                        let list: Vec<StockCheckVO> = svc.stock_check(&dto.sku_ids).await?;
+                        // sku_ids 与 binding_ids 可同时传（商品级绑定只能按
+                        // binding_id 查），结果合并返回（2026-12-09 双层改造）。
+                        let mut list: Vec<StockCheckVO> = svc.stock_check(&dto.sku_ids).await?;
+                        if !dto.binding_ids.is_empty() {
+                            list.extend(svc.stock_check_bindings(&dto.binding_ids).await?);
+                        }
                         ok(list)
                     }
                 }
