@@ -1,3 +1,9 @@
+## 2026-12-09 批次 · 收银台页按原版口径补回 .container 包裹层（布局整体失效修复）
+
+### 修复
+
+- **PC 收银台 `/order/pay` 布局失效（原版有·移植丢结构）**：原版 tigshop `view/pc/pages/order/pay.vue` 的结构是 CommonPageContainer 渲染 `.container` 包裹层，页内全部布局样式（`.success_txt` 绿色提示行、`.price_box` 金额行 flex 两端对齐、`.pay_type_box` 白卡 + 支付方式 146px 选项卡、`.btn_box` 付款按钮区）都定义在该包裹层作用域下——移植后的样式表 `core-pages.scss` 逐字符保留了这套规则（`.mp-pay .container` 作用域），但 `pc-semi/src/components/PayClient.tsx` 的 JSX 只渲染了 `.mp-pay` 根、漏掉内层 `.container`，导致整套原版布局规则无一命中，页面退化为无样式堆叠。按用户指示参照原版处理：只给 PayClient 根内补回 `<div className="container">` 包裹层（注释已注明出处），类名与结构与原版一致，功能与数据逻辑未动。结算页 `/order/check` 经同口径核对：其 `.container`（flex_csb）包裹层在移植中保留完好、本批左对齐修复已按用户口径处理，不适用本条。
+
 ## 2026-12-09 批次 · 支付宝签名待签串修复（当面付二维码不出）+ 结算页对齐与右栏文字布局修复
 
 ### 修复

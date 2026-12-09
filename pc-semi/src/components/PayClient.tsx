@@ -762,7 +762,10 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
 
   return (
     <div className="mp-pay">
-      {/* 旧版 pages/order/pay.vue 结构：CommonPageContainer > .success_txt / .price_box / .pay_type_box / .btn_box */}
+      {/* 旧版 pages/order/pay.vue 结构：CommonPageContainer 渲染 .container 包裹层，.mp-pay 全部样式
+          （success_txt / price_box / pay_type_box / btn_box）都定义在 .mp-pay .container 作用域下，
+          缺这层包裹整页布局失效（2026-12-09 按原版口径补回） */}
+      <div className="container">
       <div className="success_txt">{t('您的订单已成功提交，请付款')}！</div>
 
       <div className="price_box">
@@ -1028,6 +1031,7 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
           </div>
         </div>
       </Modal>
+      </div>
     </div>
   );
 }
