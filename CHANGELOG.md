@@ -1,3 +1,10 @@
+## 2026-12-09 批次 · 支付宝签名待签串修复（当面付二维码不出）+ 结算页对齐与右栏文字布局修复
+
+### 修复
+
+- **支付宝网关请求签名待签串剔除 `sign_type` 导致验签失败（我方新增代码缺陷修复）**：用户配置好支付宝当面付后，PC 支付页创建支付失败、二维码不出。生产实测复现定根因：共享函数 `alipay_sign_content`（`services/payment/channels.rs`）按「异步通知验签」口径剔除 `sign` 与 `sign_type`——通知验签这么做是对的，但网关请求签名时 `sign_type` 必须保留在待签串内，被当面付 `alipay.trade.precreate`、网站支付 `alipay_create`（page/wap/app）、支付宝退款 `alipay_refund` 三处请求签名误用。用生产配置在服务器侧同参复现：剔除版支付宝返回 `40002 / isv.invalid-signature`，保留版返回 `10000` 并下发 `qr_code`（用户配置本身无误，应用与密钥均有效）。修法：新增 `alipay_gateway_sign_content`（只剔 `sign` 与空值、保留 `sign_type`，附单元测试），三处请求签名改用它；`alipay_sign_content` 与通知验签路径一字未动。
+- **PC 结算页左右对齐与右栏订单详情文字布局（用户 2026-12-09 口径，原版样式移植缺陷修复）**：按「全页统一一条左对齐线」修 `pc-semi/app/core-pages.scss`（.mp-check 作用域）——左栏各设置区卡片 `.orderConfirmConTop` 横向 padding 15px→0（竖向保留），收货地址等各行起始位置与「订单结算页」标题同在页面容器左缘一线；右栏 `.money_info` 横向 padding 16px→0，订单详情文字同理贴齐其卡片左缘。右栏文字布局另修三处：① 「仍需支付」金额 `.total_fee .price` 的币种符与金额是块级 div 上下堆叠（规则里只有对 flex 才生效的 `align-items`、容器却没开 flex），改为 flex 基线对齐一行显示；② 快递运费明细悬浮层 `.ui-tips` 宽 350px 加负边距，在 368px 卡内必然溢出，改为宽 300px、`right:0` 收回卡内；③ 运费明细行固定高 55px 改 `min-height`，长文字不再被裁。
+
 ## 2026-12-09 批次 · 修复后台配置开关保存后回显丢失（AutoConfigPage options 单选值类型归一）（已部署）
 
 ### 变更

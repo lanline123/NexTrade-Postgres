@@ -793,7 +793,7 @@ impl PayService {
         client_type: &str,
         pay_sn: &str,
     ) -> Result<serde_json::Value> {
-        use crate::payment::channels::{alipay_rsa2_sign, alipay_sign_content};
+        use crate::payment::channels::{alipay_gateway_sign_content, alipay_rsa2_sign};
         use std::collections::BTreeMap;
         let pc_domain = self.config_value("pcDomain").await?.unwrap_or_default();
         if pc_domain.trim().is_empty() {
@@ -825,7 +825,7 @@ impl PayService {
         if client_type == "h5" {
             params.insert("return_url".into(), format!("{pc}/member/order/info?id={}", order.order_id));
         }
-        let content = alipay_sign_content(&params);
+        let content = alipay_gateway_sign_content(&params);
         let private_key = cfg.private_key_pem.as_deref().unwrap_or_default();
         let sign = alipay_rsa2_sign(private_key, &content)?;
         let mut pairs: Vec<String> = params
@@ -1429,7 +1429,7 @@ impl PayService {
         refund_sn: &str,
         refund_amount: rust_decimal::Decimal,
     ) -> Result<String> {
-        use crate::payment::channels::{alipay_rsa2_sign, alipay_sign_content, load_channel_configs};
+        use crate::payment::channels::{alipay_gateway_sign_content, alipay_rsa2_sign, load_channel_configs};
         use std::collections::BTreeMap;
         let configs = load_channel_configs(&self.repos).await?;
         let cfg = &configs.alipay;
@@ -1451,7 +1451,7 @@ impl PayService {
         params.insert("timestamp".into(), chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string());
         params.insert("version".into(), "1.0".into());
         params.insert("biz_content".into(), biz.to_string());
-        let content = alipay_sign_content(&params);
+        let content = alipay_gateway_sign_content(&params);
         let private_key = cfg.private_key_pem.as_deref().unwrap_or_default();
         let sign = alipay_rsa2_sign(private_key, &content)?;
         let mut pairs: Vec<String> = params.iter()

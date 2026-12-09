@@ -27,7 +27,7 @@ use serde_json::Value;
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::Repositories;
 
-use super::channels::{alipay_rsa2_sign, alipay_sign_content};
+use super::channels::{alipay_gateway_sign_content, alipay_rsa2_sign};
 
 // —————————————————————————————— 子方式码 ——————————————————————————————
 
@@ -545,7 +545,7 @@ pub async fn alipay_gateway_call(
         params.insert("notify_url".into(), url.into());
     }
     params.insert("biz_content".into(), biz.to_string());
-    let content = alipay_sign_content(&params);
+    let content = alipay_gateway_sign_content(&params);
     let private_key = cfg.private_key.as_deref().unwrap_or_default();
     let sign = alipay_rsa2_sign(private_key, &content)?;
     params.insert("sign".into(), sign);

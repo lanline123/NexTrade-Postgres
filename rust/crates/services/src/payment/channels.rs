@@ -222,6 +222,22 @@ pub fn alipay_sign_content(params: &BTreeMap<String, String>) -> String {
         .join("&")
 }
 
+
+/// 支付宝网关请求待签名串（与异步通知验签口径不同）：按 key 升序、只跳过
+/// `sign` 与空值，**保留 `sign_type`**。网关验签时 `sign_type` 在待签串内，
+/// 剔掉会报 `isv.invalid-signature`（2026-12-09 当面付 precreate 实测：
+/// 剔除版返回 40002 invalid-signature，保留版返回 10000 + qr_code）。
+#[must_use]
+pub fn alipay_gateway_sign_content(params: &BTreeMap<String, String>) -> String {
+    params
+        .iter()
+        .filter(|(k, _)| k.as_str() != "sign")
+        .filter(|(_, v)| !v.trim().is_empty())
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
 /// 支付宝后台可能保存裸 Base64 密钥；统一补成 PEM（并清理 NUL）。
 fn normalize_rsa_pem(raw: &str, label: &str) -> String {
     let cleaned = raw.replace('\0', "").replace('\r', "");
@@ -481,6 +497,17 @@ mod tests {
         params.insert("sign_type".into(), "RSA2".into());
         params.insert("empty".into(), "".into());
         assert_eq!(alipay_sign_content(&params), "a=1&b=2");
+    }
+
+    #[test]
+    fn alipay_gateway_content_keeps_sign_type() {
+        let mut params = BTreeMap::new();
+        params.insert("b".into(), "2".into());
+        params.insert("a".into(), "1".into());
+        params.insert("sign".into(), "zzz".into());
+        params.insert("sign_type".into(), "RSA2".into());
+        params.insert("empty".into(), "".into());
+        assert_eq!(alipay_gateway_sign_content(&params), "a=1&b=2&sign_type=RSA2");
     }
 
     #[test]

@@ -6641,7 +6641,7 @@
   }
 
   .orderConfirmConTop {
-      padding: 15px;
+      padding: 15px 0;
       background: #fff;
       border-radius: 6px;
       margin-bottom: 16px;
@@ -6658,7 +6658,7 @@
       background: #fff;
       width: 368px;
       height: fit-content;
-      padding: 16px;
+      padding: 16px 0;
       border-radius: 6px;
       margin-left: 16px;
       top: 0;
@@ -6697,15 +6697,14 @@
               .ui-tips {
                   display: none;
                   z-index: 100119;
-                  width: 350px;
+                  width: 300px;
                   background: #fff;
                   position: absolute;
                   top: 45px;
                   box-shadow: 0 0 2px 2px #eee;
                   // border: 1px solid #ddd;
                   padding: 10px 15px;
-                  right: 68px;
-                  margin-left: -300px;
+                  right: 0;
                   text-align: left;
                   border-radius: 6px;
 
@@ -6753,7 +6752,7 @@
                                   }
 
                                   .item {
-                                      height: 55px;
+                                      min-height: 55px;
                                       background: #f2f3f5;
                                       padding: 10px 0 10px 0px;
                                       position: relative;
@@ -6802,6 +6801,9 @@
           border-bottom: 1px solid #e6e6e6;
 
           .price {
+              display: flex;
+              align-items: baseline;
+              gap: 2px;
               vertical-align: bottom;
 
               .util {
