@@ -202,3 +202,51 @@ PR #2 当时仍基于旧 main SHA `7a8e34182a06be75410c2c1fb281a598876052b1`；m
 - 本报告用于指导整改与交接，不替代代码审查、生产变更审批或安全审计。
 
 ---
+
+
+## 8. 后续审计报告索引（2026-12-10 追加）
+
+第一轮总报告之后，又完成了以下专项静态审计。接手 AI 应同时阅读这些独立报告，不要只依赖本文件中的摘要：
+
+- [PR #4：认证授权与支付资金一致性审计](https://github.com/lanline123/NexTrade-Postgres/pull/4) — 退款申请租户校验、余额支付事务、refresh token、短信验证码、API Token。
+- [PR #5：发布工作流与部署安全审计](https://github.com/lanline123/NexTrade-Postgres/pull/5) — Release ref gate、Admin / PC 部署脚本失败恢复、锁文件与工具链固定。
+- [PR #6：支付回调验签与 Apple Pay SSRF 审计](https://github.com/lanline123/NexTrade-Postgres/pull/6) — UMS 公开通知缺少验签、支付流水直接标记 paid、Apple Pay validationUrl SSRF。该项应优先处理。
+- [PR #7：退款并发与资金幂等审计](https://github.com/lanline123/NexTrade-Postgres/pull/7) — 退款额度 TOCTOU、处理中退款未纳入额度守卫、余额退款并发入账。
+- [PR #8：订单取消与库存一致性审计](https://github.com/lanline123/NexTrade-Postgres/pull/8) — 无 SKU 库存恢复错误、取消与支付回调竞争、库存恢复缺少可靠重试。
+- [PR #9：库存租户隔离与 IDOR 审计](https://github.com/lanline123/NexTrade-Postgres/pull/9) — 请求头决定库存操作作用域、query.shop_id 覆盖、库存详情 IDOR。
+
+**专项审计边界：** 上述报告均为静态代码审计，未修改业务实现、未连接生产、未执行真实支付/退款或跨租户攻击测试。报告中 P0/P1 风险应先由维护者核实生产路由是否启用并安排修复，不应因文档合并而视为风险已关闭。
+
+## 9. 当前审计状态
+
+本仓库仍未达到“全仓库审计完成”。已覆盖工程基线、认证授权、支付回调、退款并发、发布部署、订单取消/库存恢复和库存租户隔离。仍需继续覆盖：
+- 供应商、商户、POS、门店、平台多租户上下文与全管理端 IDOR；
+- 其他支付渠道回调、退款渠道和提现流程；
+- 订单履约、发货、售后、积分、优惠券、礼品卡和分销资金链；
+- PostgreSQL baseline / migration ledger / 结构漂移与恢复；
+- Java → Rust API 契约和业务行为差异；
+- 异步任务、消息重试、可观测性、依赖安全和前端质量体系。
+
+后续必须继续按“一个专项审计报告一个 PR、一个整改主题一个 PR”的方式推进。
+
+
+## 10. 工程治理三大专项审计（2026-12-10）
+
+按用户指定顺序，新增三份可直接交给实现 AI 的详细审计：
+
+1. [PR #10：代码结构与技术债务拆解](https://github.com/lanline123/NexTrade-Postgres/pull/10) — 全仓库大文件热点、Admin App / Rust services / PC/H5/POS 页面拆分建议、模块依赖方向、遗留资产治理和安全重构方法。
+2. [PR #11：工程规范与质量门禁](https://github.com/lanline123/NexTrade-Postgres/pull/11) — 多前端 scripts 差异、ESLint/Prettier/Stylelint、Rust fmt/clippy、API 权限默认拒绝、OpenAPI 契约、PostgreSQL migration、secret scanning、测试金字塔、分支保护。
+3. [PR #12：Admin 页面基座、组件与 CSS](https://github.com/lanline123/NexTrade-Postgres/pull/12) — AdminPage 页面契约、宽度/间距 Token、公共表格/筛选/表单/状态组件、iframe 宽度诊断、PC legacy SCSS、POS legacy CSS、H5 平台边界。
+
+## 11. 治理顺序与安全前置条件
+
+用户要求的治理顺序为：
+- 第一阶段：代码结构/屎山拆解；
+- 第二阶段：工程规范与质量门禁；
+- 第三阶段：页面、组件与 CSS 复用。
+
+但安全资金问题不能等待三阶段结束。PR #6 的支付回调验签、PR #4/#7 的身份和退款幂等、PR #8/#9 的订单库存和租户隔离属于独立的生产风险，应与第一阶段并行优先修复。任何重构不得延后或弱化这些修复。
+
+## 12. 完整性声明
+
+当前已完成仓库级文件/目录/体积盘点和主要入口/代表性热点的静态审计，并形成三份实施级报告。由于仓库包含 4,798 个 tracked files，本轮没有逐行人工审阅全部文件，也没有完成浏览器全页面 computed-style 扫描、全量 AST 重复代码扫描、完整 Cargo 依赖图、数据库 migration replay 或生产压测。因此不能声称“每一行代码已审计无遗漏”。后续实现 PR 必须补足机器化扫描与运行时验证，并更新风险台账状态。
