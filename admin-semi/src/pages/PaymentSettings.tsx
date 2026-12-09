@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Button, RadioGroup, Tabs, Toast } from '@douyinfe/semi-ui';
+import type { ReactNode } from 'react';
+import { Button, Toast } from '@douyinfe/semi-ui';
 import AutoConfigPage, {
   type ConfigControlType,
   type ConfigFieldRule,
@@ -1050,7 +1050,20 @@ const alipayF2fTab: PaymentTabDef = {
     '支付宝当面付（官方扫码支付）独立通道，与「支付宝」网站支付互不影响、配置不共用，适合只能开通当面付的个人/小商家：收银台每单生成一个收款二维码，用户扫码付款。个人账号签约需提交经营场所照片与本人同名营业执照；资料不全时收款受限（单笔 ≤ 2000 元、单日 ≤ 20000 元），费率 0.6%（支付宝官方现行口径）。签约后还需在开放平台把当面付绑定到本应用并配置密钥，回调才会生效。',
 };
 
-const otherPayTabs = [payPalTab, huifuTab, lakalaTab, yeepayTab, epayTab, codepayTab, alipayF2fTab];
+const allPaymentTabs = [
+  baseTab,
+  wechatTab,
+  alipayTab,
+  offlineTab,
+  applePayTab,
+  payPalTab,
+  huifuTab,
+  lakalaTab,
+  yeepayTab,
+  epayTab,
+  codepayTab,
+  alipayF2fTab,
+];
 
 type Translate = (key: string) => string;
 
@@ -1083,10 +1096,16 @@ function translateTab(def: PaymentTabDef, t: Translate): PaymentTabDef {
   };
 }
 
-function renderTab(def: PaymentTabDef, t: Translate) {
+function renderSection(def: PaymentTabDef, t: Translate) {
   const localized = translateTab(def, t);
   return (
-    <div className="payment-settings-tab">
+    <section
+      className="payment-settings-tab"
+      id={`payment-channel-${def.key}`}
+      key={def.key}
+      style={{ scrollMarginTop: 72, marginBottom: 40 }}
+    >
+      <h3 style={{ margin: '8px 0 14px', fontSize: 18, lineHeight: '26px' }}>{localized.title}</h3>
       {localized.notice && <p className="payment-settings-notice">{localized.notice}</p>}
       <AutoConfigPage
         title={localized.title}
@@ -1102,46 +1121,39 @@ function renderTab(def: PaymentTabDef, t: Translate) {
         defaults={localized.defaults}
         renderers={localized.renderers}
       />
-    </div>
+    </section>
   );
 }
 
 export default function PaymentSettings() {
   const { t } = useI18n();
-  const [activeKey, setActiveKey] = useState('base');
-  const [otherKey, setOtherKey] = useState('payPal');
 
   return (
     <div className="payment-settings">
-      <Tabs
-        type="line"
-        activeKey={activeKey}
-        onChange={(next) => setActiveKey(String(next))}
-        tabList={[
-          { tab: t(baseTab.label), itemKey: 'base' },
-          { tab: t(wechatTab.label), itemKey: 'wechat' },
-          { tab: t(alipayTab.label), itemKey: 'alipay' },
-          { tab: t(offlineTab.label), itemKey: 'offline' },
-          { tab: t(applePayTab.label), itemKey: 'applepay' },
-          { tab: t('其他支付'), itemKey: 'other' },
-        ]}
-      />
-      {activeKey === 'base' && renderTab(baseTab, t)}
-      {activeKey === 'wechat' && renderTab(wechatTab, t)}
-      {activeKey === 'alipay' && renderTab(alipayTab, t)}
-      {activeKey === 'offline' && renderTab(offlineTab, t)}
-      {activeKey === 'applepay' && renderTab(applePayTab, t)}
-      {activeKey === 'other' && (
-        <div className="payment-settings-other">
-          <RadioGroup
-            type="button"
-            value={otherKey}
-            options={otherPayTabs.map((item) => ({ label: t(item.label), value: item.key }))}
-            onChange={(event) => setOtherKey(event.target.value)}
-          />
-          {renderTab(otherPayTabs.find((item) => item.key === otherKey) || payPalTab, t)}
-        </div>
-      )}
+      <nav
+        aria-label={t('支付通道')}
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}
+      >
+        {allPaymentTabs.map((def) => (
+          <a
+            key={def.key}
+            href={`#payment-channel-${def.key}`}
+            style={{
+              padding: '4px 12px',
+              borderRadius: 999,
+              border: '1px solid var(--semi-color-border)',
+              background: 'var(--semi-color-fill-0)',
+              color: 'var(--semi-color-text-0)',
+              fontSize: 13,
+              lineHeight: '20px',
+              textDecoration: 'none',
+            }}
+          >
+            {t(def.label)}
+          </a>
+        ))}
+      </nav>
+      {allPaymentTabs.map((def) => renderSection(def, t))}
     </div>
   );
 }
