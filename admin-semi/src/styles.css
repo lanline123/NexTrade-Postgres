@@ -716,7 +716,7 @@ body {
 }
 
 .chart-card .semi-card-body {
-  padding: 8px 10px 4px;
+  padding: 16px 18px;
 }
 
 .todo-card {
@@ -791,6 +791,41 @@ body {
 .quick-icon {
   font-size: 18px;
   color: var(--primary);
+}
+
+/* ============ 概览页专属（作用域 .dashboard-page，不动全局栅格） ============ */
+/* 等高机制：Semi 栅格为 float 布局、同行列高互不拉齐；仅在概览页把 Row 改
+   flex 拉伸、Col 改纵向 flex、卡片 flex 占满列高，同行卡片底边对齐。
+   等高只落卡片盒子，卡内图表/表格仍按自然高排布。 */
+.dashboard-page .semi-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.dashboard-page .semi-col {
+  float: none;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-page .semi-col > .semi-card {
+  flex: 1 1 auto;
+}
+
+/* 字号对齐原版采样口径：统计大数字 28px 档、卡片标题 16px（辅助文字 12–13px 不变） */
+.dashboard-page .stat-value {
+  font-size: 28px;
+  line-height: 36px;
+}
+
+.dashboard-page .semi-card-header .semi-typography {
+  font-size: 16px;
+}
+
+/* 快捷入口改整行条带后，入口格改四列一行 */
+.dashboard-page .quick-grid {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 /* ============ 表格页 ============ */

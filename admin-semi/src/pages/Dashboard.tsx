@@ -195,7 +195,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
   ];
 
   return (
-    <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
+    <Space vertical align="start" spacing={16} style={{ width: '100%' }} className="dashboard-page">
         <ClientUpdateAlert onNavigate={onNavigate} />
         <Spin spinning={panelLoading} wrapperClassName="full-width">
         <Row gutter={16} style={{ width: '100%' }}>
@@ -230,7 +230,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
         </Spin>
 
         <Row gutter={16} style={{ width: '100%' }}>
-          <Col span={16}>
+          <Col span={12}>
             <Card
               title={t('成交趋势')}
               headerExtraContent={
@@ -258,46 +258,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
               </Spin>
             </Card>
           </Col>
-
-          <Col span={8}>
-            <Card
-              title={t('待处理事项')}
-              headerExtraContent={
-                <Button theme="borderless" size="small" onClick={() => onNavigate('orders')}>
-                  {t('全部')}
-                </Button>
-              }
-              shadows="hover"
-              className="todo-card"
-            >
-              <Spin spinning={panelLoading}>
-              {[
-                { label: t('待发货订单'), value: data?.awaitShip ?? 0, page: 'orders' as PageKey, icon: <IconOrderedList /> },
-                { label: t('待付款订单'), value: data?.awaitPay ?? 0, page: 'orders' as PageKey, icon: <IconCreditCard /> },
-                { label: t('待审核售后'), value: data?.awaitAfterSale ?? 0, page: 'aftersales' as PageKey, icon: <IconComment /> },
-                { label: t('待回复评价'), value: data?.awaitComment ?? 0, page: 'marketing' as PageKey, icon: <IconGift /> },
-              ].map((item) => (
-                <button
-                  className="todo-row"
-                  key={item.label}
-                  onClick={() => onNavigate(item.page)}
-                  type="button"
-                >
-                  <Space>
-                    <span className="todo-icon">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </Space>
-                  <Tag color={(item.value > 0 ? 'orange' : 'grey') as any}>{item.value}</Tag>
-                </button>
-              ))}
-              </Spin>
-            </Card>
-          </Col>
-        </Row>
-
-        {/* 访问趋势 */}
-        <Row gutter={16} style={{ width: '100%' }}>
-          <Col span={24}>
+          <Col span={12}>
             <Card
               title={t('访问趋势')}
               headerExtraContent={
@@ -319,9 +280,9 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
               className="chart-card"
             >
               <Spin spinning={accessLoading}>
-                <Suspense fallback={<div style={{ width: '100%', height: 260 }} />}>
+                <Suspense fallback={<div style={{ width: '100%', height: 276 }} />}>
                   <TrendChart
-                    height={260}
+                    height={276}
                     labels={accessTrend?.labels || []}
                     data={accessTrend?.access || []}
                     name={t('访问量')}
@@ -365,6 +326,43 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
             </Card>
           </Col>
           <Col span={8}>
+            <Card
+              title={t('待处理事项')}
+              headerExtraContent={
+                <Button theme="borderless" size="small" onClick={() => onNavigate('orders')}>
+                  {t('全部')}
+                </Button>
+              }
+              shadows="hover"
+              className="todo-card"
+            >
+              <Spin spinning={panelLoading}>
+              {[
+                { label: t('待发货订单'), value: data?.awaitShip ?? 0, page: 'orders' as PageKey, icon: <IconOrderedList /> },
+                { label: t('待付款订单'), value: data?.awaitPay ?? 0, page: 'orders' as PageKey, icon: <IconCreditCard /> },
+                { label: t('待审核售后'), value: data?.awaitAfterSale ?? 0, page: 'aftersales' as PageKey, icon: <IconComment /> },
+                { label: t('待回复评价'), value: data?.awaitComment ?? 0, page: 'marketing' as PageKey, icon: <IconGift /> },
+              ].map((item) => (
+                <button
+                  className="todo-row"
+                  key={item.label}
+                  onClick={() => onNavigate(item.page)}
+                  type="button"
+                >
+                  <Space>
+                    <span className="todo-icon">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </Space>
+                  <Tag color={(item.value > 0 ? 'orange' : 'grey') as any}>{item.value}</Tag>
+                </button>
+              ))}
+              </Spin>
+            </Card>
+          </Col>
+        </Row>
+
+        <Row gutter={16} style={{ width: '100%' }}>
+          <Col span={24}>
             <Card title={t('快捷入口')} shadows="hover" className="quick-card">
               <div className="quick-grid">
                 {[
