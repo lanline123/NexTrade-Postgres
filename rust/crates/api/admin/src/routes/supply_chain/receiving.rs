@@ -161,6 +161,9 @@ pub(super) async fn receipt_save(
         return Err(AppError(Error::biz(400, "采购订单已结束或状态不允许入库")));
     }
     let shop_id: i32 = order.try_get("shop_id").unwrap_or(0);
+    // 租户隔离（PR #9）：采购单归属店铺须与登录身份一致；店铺账号不得
+    // 以他人采购单收货（库存落点与入库单均按单据组织落库）。
+    auth.ensure_shop_access(shop_id)?;
     let vendor_id: i32 = order.try_get("vendor_id").unwrap_or(0);
     let allow_over = load_allow_over_receive(&state, shop_id).await?;
 
@@ -244,7 +247,7 @@ pub(super) async fn receipt_save(
                     .collect(),
                 product_total: Some(total_qty as i32),
             },
-            &StockOperator::new(shop_id, Some(auth.username.clone())),
+            &StockOperator::new(shop_id, Some(auth.username.clone()), shop_id == 0),
         )
         .await?;
 

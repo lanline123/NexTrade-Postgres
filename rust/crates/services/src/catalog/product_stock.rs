@@ -10,8 +10,10 @@
 //!
 //! ## 与原 Java 的语义对齐要点
 //! - **组织（shopId）**：Java 用 `HeaderUtils.getShopId()` 从请求头
-//!   `x-admin-type` + `x-shop-id` 解析；Rust 的 JWT 未签发 shop_id，
-//!   故路由层按同一规则解析请求头后以 [`StockOperator`] 传入（见路由文件注释）。
+//!   `x-admin-type` + `x-shop-id` 解析；Rust 侧组织只取 JWT 身份
+//!   （`AuthUser::scoped_shop_id`，路由层 `operator_from` 构造
+//!   [`StockOperator`]；PR #9 租户隔离：请求头/查询参数不得覆盖身份
+//!   作用域，详情类接口另做归属校验）。
 //! - **出入库**：`productStockIn` / `productStockOut` 的库存落点由
 //!   `resolveAssignedStoreProduct` 决定 ——
 //!   商品属于当前组织 → 直接改 `product` / `product_sku`；
@@ -54,25 +56,80 @@ use nextrade_infrastructure::db::Repositories;
 
 /// 请求上下文中的「组织 + 操作人」（替代 Java 的
 /// `HeaderUtils.getShopId()` + `SecurityUtils.getCurrentUsername()`）。
+///
+/// 租户隔离（PR #9）：组织 ID 只取 JWT 身份（`AuthUser::scoped_shop_id`，
+/// 路由层 `operator_from` 构造），绝不信任客户端请求头/查询参数；
+/// 店铺型账号缺失作用域时为哨兵 -1（`MISSING_SHOP_SCOPE`，fail-closed：
+/// 列表恒为空集、归属校验恒不通过）。
 #[derive(Debug, Clone, Default)]
 pub struct StockOperator {
-    /// 当前组织 ID（0 = 平台），对应 Java `HeaderUtils.getShopId()`。
+    /// 当前组织 ID（0 = 平台）。
     pub shop_id: i32,
     /// 当前登录用户名，对应 Java `SecurityUtils.getCurrentUsername()`。
     pub username: Option<String>,
+    /// 是否为平台管理员（`AuthUser::is_platform`）。平台可指定查询组织；
+    /// 非平台账号（店铺/供应商/缺失作用域）一律强制本组织。
+    pub platform: bool,
 }
 
 impl StockOperator {
     /// 构造。
     #[must_use]
-    pub fn new(shop_id: i32, username: Option<String>) -> Self {
-        Self { shop_id, username }
+    pub fn new(shop_id: i32, username: Option<String>, platform: bool) -> Self {
+        Self {
+            shop_id,
+            username,
+            platform,
+        }
     }
 
     /// 操作人名字切片。
     #[must_use]
     pub fn username_str(&self) -> Option<&str> {
         self.username.as_deref()
+    }
+
+    /// 列表类查询的组织解析（租户隔离）：
+    /// - 平台账号：可用请求值指定组织，未传即平台（0）；
+    /// - 其余账号：请求值与本组织不一致直接 403，未传即本组织。
+    /// 缺失作用域的店铺账号 `shop_id` 为哨兵 -1，列表恒为空集。
+    pub fn resolve_list_shop_id(&self, requested: Option<i32>) -> Result<i32> {
+        if self.platform {
+            return Ok(requested.unwrap_or(0));
+        }
+        match requested {
+            Some(v) if v != self.shop_id => Err(Error::Forbidden(format!(
+                "无权访问店铺 {v} 的数据"
+            ))),
+            _ => Ok(self.shop_id),
+        }
+    }
+
+    /// 调拨单归属校验：平台放行；店铺/供应商账号须为调出方或调入方之一。
+    pub fn ensure_allocate_party(
+        &self,
+        outbound: Option<i32>,
+        warehousing: Option<i32>,
+    ) -> Result<()> {
+        if self.platform {
+            return Ok(());
+        }
+        if outbound == Some(self.shop_id) || warehousing == Some(self.shop_id) {
+            return Ok(());
+        }
+        Err(Error::Forbidden("无权操作此调拨单".into()))
+    }
+
+    /// 出入库记录归属校验：平台放行；其余账号须记录归属本店，否则按
+    /// 「记录不存在」处理（不泄露他店记录的存在性）。
+    pub fn ensure_record_shop(&self, record_shop_id: Option<i32>) -> Result<()> {
+        if self.platform {
+            return Ok(());
+        }
+        if record_shop_id == Some(self.shop_id) {
+            return Ok(());
+        }
+        Err(Error::biz_msg("出入库记录不存在"))
     }
 }
 
@@ -105,8 +162,9 @@ impl ProductStockService {
         q: &StockPageQuery,
         op: &StockOperator,
     ) -> Result<PageResult<ProductStockPageVO>> {
-        // Java：DTO.shopId 为空时用请求头兜底
-        let shop_id = q.shop_id.unwrap_or(op.shop_id);
+        // 租户隔离（PR #9）：查询参数 shop_id 不得覆盖身份作用域——
+        // 店铺账号传他店直接 403，平台账号才可用请求值指定组织。
+        let shop_id = op.resolve_list_shop_id(q.shop_id)?;
         let page = q.page_query();
         let (total, rows) = self.repo().paginate_stock_page(q, shop_id).await?;
 
@@ -269,10 +327,17 @@ impl ProductStockService {
     ///
     /// Java 在记录不存在或明细为空时返回 `null`；Rust 返回 404 业务错误，
     /// 语义等价（前端拿不到数据）。
-    pub async fn record_detail(&self, id: i32) -> Result<ProductStockRecordVO> {
+    pub async fn record_detail(
+        &self,
+        id: i32,
+        op: &StockOperator,
+    ) -> Result<ProductStockRecordVO> {
         let Some(record) = self.repo().find_stock_record(id).await? else {
             return Err(Error::biz_msg("出入库记录不存在"));
         };
+        // 租户隔离（PR #9）：店铺账号只能看本店记录（他店按「不存在」处理，
+        // 不泄露存在性）；平台放行。
+        op.ensure_record_shop(record.shop_id)?;
         let details = self.repo().find_stock_record_details(id).await?;
         if details.is_empty() {
             return Err(Error::biz_msg("出入库记录明细不存在"));
@@ -893,6 +958,7 @@ impl ProductStockService {
         rows: &[nextrade_core::models::catalog::product_stock::AllocateProductImportRow],
         shop_id: i32,
         target_shop_id: i32,
+        op: &StockOperator,
     ) -> Result<(
         Vec<nextrade_core::models::catalog::product_stock::ProductImportSuccessVO>,
         Vec<nextrade_core::models::catalog::product_stock::AllocateProductImportErrorVO>,
@@ -900,6 +966,11 @@ impl ProductStockService {
         use nextrade_core::models::catalog::product_stock::{
             AllocateProductImportErrorVO, ProductImportSuccessVO,
         };
+        // 租户隔离（PR #9）：非平台账号须为调拨一方（出库或入库组织是
+        // 本店），不得以他人组织名义预览可调拨商品；平台放行。
+        if !op.platform && shop_id != op.shop_id && target_shop_id != op.shop_id {
+            return Err(Error::Forbidden("无权操作此调拨单".into()));
+        }
         let mut success = Vec::new();
         let mut errors = Vec::new();
         for row in rows {
@@ -1169,6 +1240,13 @@ impl ProductStockService {
             .await?
             .ok_or_else(|| Error::biz_msg("商品不存在"))?;
 
+        // 租户隔离（PR #9）：店铺账号只能调整本店商品。平台商品的门店
+        // 分配库存不走本路径（只动 product/product_sku），故店铺账号
+        // 不得以调整改动平台商品的中央库存；平台放行。
+        if !op.platform && product.shop_id != op.shop_id {
+            return Err(Error::biz_msg("商品不存在或不属于目标组织"));
+        }
+
         let sku_id = dto.sku_id.filter(|v| *v > 0);
         let sku = match sku_id {
             None => None,
@@ -1347,17 +1425,12 @@ impl ProductStockService {
         q: &StockPageQuery,
         op: &StockOperator,
     ) -> Result<PageResult<ProductStockPageVO>> {
-        let shop_id = q
-            .shop_id
-            .or(Some(op.shop_id))
-            .filter(|v| *v >= 0)
-            .unwrap_or(op.shop_id);
+        // 租户隔离（PR #9）：出库组织只取身份作用域——店铺账号传他店
+        // 直接 403，平台账号才可用请求值指定组织；入库组织仍必填。
+        let shop_id = op.resolve_list_shop_id(q.shop_id)?;
         let target = q
             .target_shop_id
             .ok_or_else(|| Error::biz_msg("请选择入库组织"))?;
-
-        // Java：`Assert.isTrue(shopId != null, "请选择出库组织")` —— 请求头已提供组织，
-        // 显式传 null 的场景在 Rust 中不存在；此处仍保留入库组织校验。
         let page = q.page_query();
         let keyword = q.keyword.as_deref();
         let (limit, offset) = (page.page_size, (page.page - 1) * page.page_size);
@@ -1469,10 +1542,23 @@ impl ProductStockService {
 
     /// `GET /productStockAllocateRecordDetail`：调拨记录详情
     /// （Java `productStockAllocateRecordDetail`）。
+    ///
+    /// 租户隔离（PR #9）：店铺账号须为调出方或调入方之一，否则按
+    /// 「调拨单不存在」处理；平台放行。
     pub async fn allocate_record_detail(
         &self,
         id: i32,
+        op: &StockOperator,
     ) -> Result<ProductStockAllocateRecordDetailVO> {
+        let record = self
+            .repo()
+            .find_allocate_record(id)
+            .await?
+            .ok_or_else(|| Error::biz_msg("调拨单不存在"))?;
+        op.ensure_allocate_party(
+            record.outbound_organization_id,
+            record.warehousing_organization_id,
+        )?;
         let details = self.repo().find_allocate_details_with_product(id).await?;
         if details.is_empty() {
             return Err(Error::biz_msg("调拨单明细不存在"));
@@ -1501,6 +1587,9 @@ impl ProductStockService {
         if outbound == warehousing {
             return Err(Error::biz_msg("出库组织和入库组织不能相同"));
         }
+        // 租户隔离（PR #9）：建单账号须为调拨一方（出库或入库组织是
+        // 本组织），不得以他人组织名义建单；平台放行。
+        op.ensure_allocate_party(Some(outbound), Some(warehousing))?;
         if dto.product_stock_allocate_record_detail_list.is_empty() {
             return Err(Error::biz_msg("请选择商品"));
         }
@@ -1625,6 +1714,11 @@ impl ProductStockService {
                 .find_allocate_record(*id)
                 .await?
                 .ok_or_else(|| Error::biz_msg("调拨单不存在"))?;
+            // 租户隔离（PR #9）：作废须为调拨一方；平台放行。
+            op.ensure_allocate_party(
+                record.outbound_organization_id,
+                record.warehousing_organization_id,
+            )?;
             let status = record.status.unwrap_or(0);
             if !allocate_status::can_cancel(status) {
                 return Err(Error::biz_msg("该调拨单不能作废"));
@@ -1833,10 +1927,23 @@ impl ProductStockService {
 
     /// `GET /productStockAllocateOperationDetail`：调拨操作记录
     /// （Java `productStockAllocateOperationRecordService.productStockAllocateOperationDetail`）。
+    ///
+    /// 租户隔离（PR #9）：与调拨记录详情同口径——店铺账号须为调出方
+    /// 或调入方之一；平台放行。
     pub async fn allocate_operation_detail(
         &self,
         allocate_id: i32,
+        op: &StockOperator,
     ) -> Result<Vec<ProductStockAllocateOperationRecordVO>> {
+        let record = self
+            .repo()
+            .find_allocate_record(allocate_id)
+            .await?
+            .ok_or_else(|| Error::biz_msg("调拨单不存在"))?;
+        op.ensure_allocate_party(
+            record.outbound_organization_id,
+            record.warehousing_organization_id,
+        )?;
         let rows = self.repo().find_allocate_operations(allocate_id).await?;
         Ok(rows
             .into_iter()
@@ -2189,6 +2296,58 @@ mod tests {
         assert!(code.starts_with('1'));
         assert!(code[1..4].eq("007"));
         assert_eq!(stock_code(record_type::OUT, 0).len(), 19);
+    }
+
+    // ————————————————— 租户隔离（PR #9）—————————————————
+
+    fn shop_op(shop_id: i32) -> StockOperator {
+        StockOperator::new(shop_id, Some("shop".into()), false)
+    }
+
+    fn platform_op() -> StockOperator {
+        StockOperator::new(0, Some("admin".into()), true)
+    }
+
+    #[test]
+    fn list_shop_id_rejects_cross_shop_override() {
+        // 店铺账号：未传即本店，传本店放行，传他店 403
+        let op = shop_op(9);
+        assert_eq!(op.resolve_list_shop_id(None).unwrap(), 9);
+        assert_eq!(op.resolve_list_shop_id(Some(9)).unwrap(), 9);
+        assert!(op.resolve_list_shop_id(Some(10)).is_err());
+        // 平台账号：未传即平台 0，可指定任意组织
+        let pf = platform_op();
+        assert_eq!(pf.resolve_list_shop_id(None).unwrap(), 0);
+        assert_eq!(pf.resolve_list_shop_id(Some(5)).unwrap(), 5);
+        // 缺失作用域哨兵 -1：列表恒为空集，传任何真实组织都 403
+        let missing = shop_op(-1);
+        assert_eq!(missing.resolve_list_shop_id(None).unwrap(), -1);
+        assert!(missing.resolve_list_shop_id(Some(0)).is_err());
+        assert!(missing.resolve_list_shop_id(Some(9)).is_err());
+    }
+
+    #[test]
+    fn allocate_party_check_requires_membership() {
+        let op = shop_op(9);
+        assert!(op.ensure_allocate_party(Some(9), Some(10)).is_ok());
+        assert!(op.ensure_allocate_party(Some(10), Some(9)).is_ok());
+        assert!(op.ensure_allocate_party(Some(10), Some(11)).is_err());
+        assert!(op.ensure_allocate_party(None, None).is_err());
+        // 平台放行任意组合
+        assert!(platform_op().ensure_allocate_party(Some(10), Some(11)).is_ok());
+        // 缺失作用域哨兵不等于任何真实组织
+        assert!(shop_op(-1).ensure_allocate_party(Some(0), Some(9)).is_err());
+    }
+
+    #[test]
+    fn record_shop_check_hides_foreign_records() {
+        let op = shop_op(9);
+        assert!(op.ensure_record_shop(Some(9)).is_ok());
+        // 他店记录与无归属记录均按「不存在」处理（不泄露存在性）
+        assert!(op.ensure_record_shop(Some(10)).is_err());
+        assert!(op.ensure_record_shop(None).is_err());
+        assert!(platform_op().ensure_record_shop(Some(10)).is_ok());
+        assert!(shop_op(-1).ensure_record_shop(Some(0)).is_err());
     }
 
     // ————————————————— 组织解析 —————————————————

@@ -22,8 +22,8 @@
 //! >
 //! > **主体（仓库）说明**：Java 用 `HeaderUtils.getAdminType()` / `getShopId()`
 //! > （请求头 `x-admin-type` / `x-shop-id`）在控制器里 `resolveShopId`；
-//! > Rust 侧 JWT 尚未签发 `shop_id`，故同样读请求头，请求头缺失时回退 JWT 的
-//! > `admin_type`（见 [`resolve_request_shop`]）。
+//! > Rust 侧主体只取 JWT 身份（`AuthUser`，见 [`resolve_request_shop`]，
+//! > PR #9 租户隔离：不再读请求头）。
 //! >
 //! > **⚠️ 契约中的 auth 字段**：`api-contract.json` 把
 //! > `getImportErrorData` / `getBatchImportErrorData` 标为 `anonymous`，
@@ -39,7 +39,6 @@
 
 use axum::{
     extract::{Multipart, Query, State},
-    http::HeaderMap,
     routing::{get, post},
     Extension, Json, Router,
 };
@@ -153,31 +152,15 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
 
 /// 解析当前请求的主体 ID（对应 Java `StockWarningController.resolveShopId`）。
 ///
-/// `adminType` 优先取请求头 `x-admin-type`（Java 只认请求头），缺失时回退 JWT 的
-/// `admin_type`；`x-shop-id` 仅对 `shop` / `pos` 账号生效
-/// （与 Java `HeaderUtils.getShopId()` 一致）。平台管理员可指定主体、
-/// 不传视为平台自营 0；其余账号强制自身，取不到即业务报错。
-fn resolve_request_shop(
-    headers: &HeaderMap,
-    auth: &AuthUser,
-    requested_shop_id: Option<i32>,
-) -> Result<i32> {
-    let admin_type = header_str(headers, "x-admin-type")
-        .filter(|v| !v.trim().is_empty())
-        .or_else(|| auth.admin_type.clone());
-    let header_shop_id =
-        header_str(headers, "x-shop-id").and_then(|v| v.trim().parse::<i32>().ok());
+/// 租户隔离（PR #9）：主体只取 JWT 身份（`AuthUser` 的 `admin_type` /
+/// `shop_id`），不再读请求头。旧令牌无 shop 声明时的请求头回退由认证
+/// 中间件 `require_auth` 统一处理，本函数不再读头（与 `product_stock`
+/// 的 `operator_from` 同口径）。平台管理员可指定主体、不传视为平台
+/// 自营 0；其余账号强制自身，取不到即业务报错。
+fn resolve_request_shop(auth: &AuthUser, requested_shop_id: Option<i32>) -> Result<i32> {
     // 服务层提供的是自由函数 `nextrade_services::catalog::stock_warning::resolve_shop_id`
     // （非 `StockWarningService` 的关联函数），与 Java `resolveShopId` 语义一致。
-    resolve_shop_id(requested_shop_id, admin_type.as_deref(), header_shop_id)
-}
-
-/// 读取请求头文本值（缺失或非 UTF-8 时返回 `None`）。
-fn header_str(headers: &HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(ToString::to_string)
+    resolve_shop_id(requested_shop_id, auth.admin_type.as_deref(), auth.shop_id)
 }
 
 /// 读取 multipart 上传的 `file` 与 `shopId`（对应 Java `@RequestParam`）。
@@ -236,10 +219,9 @@ struct SettingQuery {
 async fn stock_warning_setting(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Query(query): Query<SettingQuery>,
 ) -> ApiResult<StockWarningSettingVO> {
-    let owner_shop_id = resolve_request_shop(&headers, &auth, query.shop_id)?;
+    let owner_shop_id = resolve_request_shop(&auth, query.shop_id)?;
     ok(state
         .catalog
         .stock_warning
@@ -254,10 +236,9 @@ async fn stock_warning_setting(
 async fn stock_warning_save_setting(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Json(dto): Json<StockWarningSettingSaveDTO>,
 ) -> ApiResult<&'static str> {
-    let owner_shop_id = resolve_request_shop(&headers, &auth, dto.shop_id)?;
+    let owner_shop_id = resolve_request_shop(&auth, dto.shop_id)?;
     let dto = StockWarningSettingSaveDTO {
         shop_id: Some(owner_shop_id),
         ..dto
@@ -278,10 +259,9 @@ async fn stock_warning_save_setting(
 async fn stock_warning_list(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Query(mut query): Query<StockWarningListQuery>,
 ) -> ApiResult<PageResult<StockWarningPageVO>> {
-    query.shop_id = Some(resolve_request_shop(&headers, &auth, query.shop_id)?);
+    query.shop_id = Some(resolve_request_shop(&auth, query.shop_id)?);
     ok(state.catalog.stock_warning.list(&query).await?)
 }
 
@@ -294,10 +274,9 @@ async fn stock_warning_list(
 async fn stock_warning_export(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Query(mut query): Query<StockWarningExportQuery>,
 ) -> std::result::Result<axum::response::Response, AppError> {
-    query.shop_id = Some(resolve_request_shop(&headers, &auth, query.shop_id)?);
+    query.shop_id = Some(resolve_request_shop(&auth, query.shop_id)?);
     let rows = state.catalog.stock_warning.export(&query).await?;
     let headers = [
         "商品名称",
@@ -371,7 +350,6 @@ async fn stock_warning_download_template(
 async fn stock_warning_import(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Query(query): Query<SettingQuery>,
     mut multipart: Multipart,
 ) -> ApiResult<StockWarningImportResultVO> {
@@ -382,7 +360,7 @@ async fn stock_warning_import(
         )));
     };
     // Java `@RequestParam("shopId")` 同时接受表单字段与查询串参数
-    let owner_shop_id = resolve_request_shop(&headers, &auth, form_shop_id.or(query.shop_id))?;
+    let owner_shop_id = resolve_request_shop(&auth, form_shop_id.or(query.shop_id))?;
     let rows = parse_stock_warning_rows(bytes)?;
     ok(state
         .catalog
@@ -442,13 +420,12 @@ fn parse_stock_warning_rows(
 async fn stock_warning_import_errors(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Query(query): Query<SettingQuery>,
     mut multipart: Multipart,
 ) -> std::result::Result<axum::response::Response, AppError> {
     let (file, form_shop_id) = read_upload(&mut multipart).await?;
     // Java `@RequestParam("shopId")` 同时接受表单字段与查询串参数
-    let owner_shop_id = resolve_request_shop(&headers, &auth, form_shop_id.or(query.shop_id))?;
+    let owner_shop_id = resolve_request_shop(&auth, form_shop_id.or(query.shop_id))?;
     let bytes = state
         .catalog
         .stock_warning
@@ -471,10 +448,9 @@ async fn stock_warning_import_errors(
 async fn stock_warning_save(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Json(dto): Json<StockWarningSaveDTO>,
 ) -> ApiResult<&'static str> {
-    let owner_shop_id = resolve_request_shop(&headers, &auth, dto.shop_id)?;
+    let owner_shop_id = resolve_request_shop(&auth, dto.shop_id)?;
     let dto = StockWarningSaveDTO {
         shop_id: Some(owner_shop_id),
         ..dto
@@ -491,10 +467,9 @@ async fn stock_warning_save(
 async fn stock_warning_batch_save(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: HeaderMap,
     Json(dto): Json<StockWarningBatchSaveDTO>,
 ) -> ApiResult<StockWarningBatchResultVO> {
-    let owner_shop_id = resolve_request_shop(&headers, &auth, dto.shop_id)?;
+    let owner_shop_id = resolve_request_shop(&auth, dto.shop_id)?;
     let dto = StockWarningBatchSaveDTO {
         shop_id: Some(owner_shop_id),
         ..dto

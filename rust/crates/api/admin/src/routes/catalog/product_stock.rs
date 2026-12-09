@@ -32,9 +32,15 @@
 //!
 //! > **组织（shopId）说明**：Java 通过 `HeaderUtils.getShopId()` 读取请求头
 //! > `x-admin-type`（`admin` / `shop` / `pos`）与 `x-shop-id` 来判定当前组织；
-//! > Rust 的 JWT 尚未签发 shop_id，因此本模块按**同一规则解析请求头**
-//! > （见 [`shop_id_from_headers`]），语义与原实现一致。
-//! > 规则：`admin` → 0（平台）；`shop` / `pos` → `x-shop-id`；缺失 → 0。
+//! > Rust 侧组织**只取 JWT 身份**（`AuthUser::scoped_shop_id`，见
+//! > [`operator_from`]）：请求头是客户端可伪造的输入，店铺账号传
+//! > `x-shop-id` 他店 / `x-admin-type: admin` 一律不得改变作用域
+//! > （PR #9 租户隔离）。旧令牌无 shop 声明时的请求头回退由认证中间件
+//! > `require_auth` 统一处理，本模块不再读头；查询参数 `shopId` 同样
+//! > 不得覆盖身份作用域（服务层 [`StockOperator::resolve_list_shop_id`]
+//! > 校验，店铺账号传他店直接 403）。
+//! > 规则：平台账号 → 0（平台，可指定查询组织）；店铺账号 → JWT 的
+//! > `shop_id`；店铺型账号缺失作用域 → 哨兵 -1（fail-closed）。
 //!
 //! > **⚠️ 未迁移（返回明确业务错误，不伪造实现）**：
 //! > `downloadTemplate` / `batchImport` / `getImportErrorData` /
@@ -293,41 +299,24 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
 }
 
 // ——————————————————————————————————————————————
-// 请求头 → 组织 ID / 操作人（替代 Java HeaderUtils + SecurityUtils）
+// JWT 身份 → 组织 / 操作人（替代 Java HeaderUtils + SecurityUtils）
 // ——————————————————————————————————————————————
 
-/// 解析当前组织 ID。
+/// 由 JWT 身份构造服务层操作上下文（租户隔离，PR #9）。
 ///
-/// 等价 Java `HeaderUtils.getShopId()`：
-/// - `x-admin-type: admin` → 0（平台）；
-/// - `x-admin-type: shop|pos` → `x-shop-id`（缺失即 0，Java 为 `null` → 服务层兜底 0）；
-/// - 其他/缺失 → 0（Java 返回 `null`，服务层 `== null ? 0 : getShopId()`）。
-///
-/// 注意：Java 服务层多处写的是 `HeaderUtils.getShopId() == null ? 0 : ...`，
-/// 因此「缺失」与「0」在业务上等价。
+/// 组织 ID 只取 `AuthUser` 的签名身份字段（`scoped_shop_id`），绝不读
+/// 客户端请求头：店铺账号伪造 `x-admin-type: admin` / `x-shop-id: 他店`
+/// 不能改变作用域；店铺型账号缺失作用域时落到哨兵 -1（列表恒为空集、
+/// 归属校验恒不通过，fail-closed）；供应商账号作用域为平台 0。
+/// 旧令牌无 shop 声明时的请求头回退由认证中间件 `require_auth` 统一
+/// 处理（见 `nextrade_security::web`），本函数不再读头。
 #[must_use]
-pub fn shop_id_from_headers(headers: &axum::http::HeaderMap) -> i32 {
-    let admin_type = header_str(headers, "x-admin-type");
-    match admin_type.as_deref() {
-        Some("admin") => 0,
-        Some("shop" | "pos") => header_str(headers, "x-shop-id")
-            .and_then(|v| v.trim().parse::<i32>().ok())
-            .unwrap_or(0),
-        _ => 0,
-    }
-}
-
-fn header_str(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(ToString::to_string)
-}
-
-/// 由请求头 + JWT 身份构造服务层操作上下文。
-#[must_use]
-pub fn operator_from(headers: &axum::http::HeaderMap, auth: &AuthUser) -> StockOperator {
-    StockOperator::new(shop_id_from_headers(headers), Some(auth.username.clone()))
+pub fn operator_from(auth: &AuthUser) -> StockOperator {
+    StockOperator::new(
+        auth.scoped_shop_id().unwrap_or(0),
+        Some(auth.username.clone()),
+        auth.is_platform(),
+    )
 }
 
 // ——————————————————————————————————————————————
@@ -336,15 +325,15 @@ pub fn operator_from(headers: &axum::http::HeaderMap, auth: &AuthUser) -> StockO
 
 /// `GET /adminapi/product/stock/page`：获取库存列表。
 ///
-/// 对应 Java `ProductStockController.page(ProductStockDTO)`：
-/// `shopId` 为空时用请求头兜底。
+/// 对应 Java `ProductStockController.page(ProductStockDTO)`。
+/// 租户隔离（PR #9）：组织只取 JWT 身份，查询参数 `shopId` 不得覆盖
+/// （店铺账号传他店直接 403，见服务层 `resolve_list_shop_id`）。
 async fn stock_page(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Query(q): Query<StockPageQuery>,
 ) -> ApiResult<PageResult<ProductStockPageVO>> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state.catalog.product_stock.stock_page(&q, &op).await?)
 }
 
@@ -355,10 +344,9 @@ async fn stock_page(
 async fn stock_detail(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Query(q): Query<StockDetailQuery>,
 ) -> ApiResult<PageResult<ProductStockDetailVO>> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state.catalog.product_stock.stock_detail(&q, &op).await?)
 }
 
@@ -368,10 +356,9 @@ async fn stock_detail(
 async fn stock_record_page(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Query(q): Query<StockRecordPageQuery>,
 ) -> ApiResult<PageResult<ProductStockRecordVO>> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state.catalog.product_stock.record_page(&q, &op).await?)
 }
 
@@ -385,9 +372,17 @@ struct IdQuery {
 
 async fn stock_record_detail(
     State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
     Query(q): Query<IdQuery>,
 ) -> ApiResult<ProductStockRecordVO> {
-    ok(state.catalog.product_stock.record_detail(q.id).await?)
+    // 租户隔离（PR #9）：详情须校验记录归属本店（服务层按身份校验，
+    // 他店记录按「不存在」处理）。
+    let op = operator_from(&auth);
+    ok(state
+        .catalog
+        .product_stock
+        .record_detail(q.id, &op)
+        .await?)
 }
 
 /// `GET /adminapi/product/stock/adjustDetail?productId=&skuId=`：商品调整记录。
@@ -397,10 +392,9 @@ async fn stock_record_detail(
 async fn adjust_detail(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Query(q): Query<AdjustDetailQuery>,
 ) -> ApiResult<Vec<ProductStockAdjustRecordDetailVO>> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state.catalog.product_stock.adjust_detail(&q, &op).await?)
 }
 
@@ -418,10 +412,9 @@ struct AllocateShopQuery {
 async fn get_allocate_product_stock_page(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Query(q): Query<StockPageQuery>,
 ) -> ApiResult<PageResult<ProductStockPageVO>> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
@@ -436,10 +429,9 @@ async fn get_allocate_product_stock_page(
 async fn allocate_record_page(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Query(q): Query<AllocatePageQuery>,
 ) -> ApiResult<PageResult<ProductStockAllocateRecordPageVO>> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
@@ -453,12 +445,15 @@ async fn allocate_record_page(
 /// @RequestParam("id") Integer)`。
 async fn allocate_record_detail(
     State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
     Query(q): Query<IdQuery>,
 ) -> ApiResult<ProductStockAllocateRecordDetailVO> {
+    // 租户隔离（PR #9）：详情须校验账号为调出方或调入方之一。
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
-        .allocate_record_detail(q.id)
+        .allocate_record_detail(q.id, &op)
         .await?)
 }
 
@@ -494,12 +489,15 @@ struct AllocateIdQuery {
 
 async fn allocate_operation_detail(
     State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
     Query(q): Query<AllocateIdQuery>,
 ) -> ApiResult<Vec<ProductStockAllocateOperationRecordVO>> {
+    // 租户隔离（PR #9）：详情须校验账号为调出方或调入方之一。
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
-        .allocate_operation_detail(q.allocate_id)
+        .allocate_operation_detail(q.allocate_id, &op)
         .await?)
 }
 
@@ -515,10 +513,9 @@ async fn allocate_operation_detail(
 async fn stock_in(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Json(dto): Json<StockInDTO>,
 ) -> ApiResult<serde_json::Value> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     let record_id = state.catalog.product_stock.stock_in(&dto, &op).await?;
     ok(serde_json::json!({ "productStockId": record_id }))
 }
@@ -529,10 +526,9 @@ async fn stock_in(
 async fn stock_out(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Json(dto): Json<StockInDTO>,
 ) -> ApiResult<serde_json::Value> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     let record_id = state.catalog.product_stock.stock_out(&dto, &op).await?;
     ok(serde_json::json!({ "productStockId": record_id }))
 }
@@ -543,10 +539,9 @@ async fn stock_out(
 async fn stock_adjust(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Json(dto): Json<StockAdjustDTO>,
 ) -> ApiResult<bool> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state.catalog.product_stock.stock_adjust(&dto, &op).await?)
 }
 
@@ -561,10 +556,9 @@ async fn stock_adjust(
 async fn create_allocate(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Json(dto): Json<CreateAllocateDTO>,
 ) -> ApiResult<bool> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
@@ -579,10 +573,9 @@ async fn create_allocate(
 async fn audit_allocate(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Query(q): Query<AuditAllocateQuery>,
 ) -> ApiResult<bool> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state.catalog.product_stock.audit_allocate(&q, &op).await?)
 }
 
@@ -592,10 +585,9 @@ async fn audit_allocate(
 async fn cancel_allocate(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Json(ids): Json<Vec<i32>>,
 ) -> ApiResult<bool> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
@@ -609,10 +601,9 @@ async fn cancel_allocate(
 async fn stock_out_allocate(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Json(dto): Json<AllocateStockOutDTO>,
 ) -> ApiResult<bool> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
@@ -626,10 +617,9 @@ async fn stock_out_allocate(
 async fn stock_in_allocate(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     Json(dto): Json<AllocateStockOutDTO>,
 ) -> ApiResult<bool> {
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
@@ -644,14 +634,15 @@ async fn stock_in_allocate(
 /// **未迁移**：返回明确业务错误。
 async fn export_allocate(
     State(state): State<AdminState>,
-    headers: axum::http::HeaderMap,
+    Extension(auth): Extension<AuthUser>,
     Json(dto): Json<AllocateExcelExportDTO>,
 ) -> std::result::Result<axum::response::Response, AppError> {
-    let shop_id = shop_id_from_headers(&headers);
+    // 租户隔离（PR #9）：导出组织只取 JWT 身份，不再读请求头。
+    let op = operator_from(&auth);
     let (file_name, bytes) = state
         .catalog
         .product_stock
-        .export_allocate_xlsx(&dto, shop_id)
+        .export_allocate_xlsx(&dto, op.shop_id)
         .await?;
     Ok(crate::support::excel_response::xlsx_response(
         bytes, &file_name,
@@ -697,7 +688,7 @@ async fn download_template() -> std::result::Result<axum::response::Response, Ap
 /// 对应 Java `ProductStockController.batchImport(@RequestParam("file") MultipartFile)`。
 async fn batch_import(
     State(state): State<AdminState>,
-    headers: axum::http::HeaderMap,
+    Extension(auth): Extension<AuthUser>,
     mut multipart: Multipart,
 ) -> ApiResult<Vec<ProductImportSuccessVO>> {
     let bytes = read_upload_file(&mut multipart).await?;
@@ -705,11 +696,12 @@ async fn batch_import(
     if rows.is_empty() {
         return Err(AppError(Error::biz_msg("表格数据为空")));
     }
-    let shop_id = shop_id_from_headers(&headers);
+    // 租户隔离（PR #9）：导入校验的组织只取 JWT 身份，不再读请求头。
+    let op = operator_from(&auth);
     let (success, errors) = state
         .catalog
         .product_stock
-        .import_preview(&rows, shop_id)
+        .import_preview(&rows, op.shop_id)
         .await?;
     if !errors.is_empty() {
         return Err(AppError(Error::biz_msg(format!(
@@ -724,16 +716,17 @@ async fn batch_import(
 /// `POST /adminapi/product/stock/getImportErrorData`：获取导入失败的数据（xlsx）。
 async fn get_import_error_data(
     State(state): State<AdminState>,
-    headers: axum::http::HeaderMap,
+    Extension(auth): Extension<AuthUser>,
     mut multipart: Multipart,
 ) -> std::result::Result<axum::response::Response, AppError> {
     let bytes = read_upload_file(&mut multipart).await?;
     let rows = parse_stock_import_rows(&bytes)?;
-    let shop_id = shop_id_from_headers(&headers);
+    // 租户隔离（PR #9）：导入校验的组织只取 JWT 身份，不再读请求头。
+    let op = operator_from(&auth);
     let (_, errors) = state
         .catalog
         .product_stock
-        .import_preview(&rows, shop_id)
+        .import_preview(&rows, op.shop_id)
         .await?;
     let headers_out = [
         "商品名称",
@@ -828,7 +821,6 @@ async fn get_allocate_template() -> std::result::Result<axum::response::Response
 async fn batch_import_allocate(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
-    headers: axum::http::HeaderMap,
     mut multipart: Multipart,
 ) -> ApiResult<bool> {
     let bytes = read_upload_file(&mut multipart).await?;
@@ -836,7 +828,7 @@ async fn batch_import_allocate(
     if rows.is_empty() {
         return Err(AppError(Error::biz_msg("表格数据为空")));
     }
-    let op = operator_from(&headers, &auth);
+    let op = operator_from(&auth);
     ok(state
         .catalog
         .product_stock
@@ -928,6 +920,7 @@ async fn download_allocate_template() -> std::result::Result<axum::response::Res
 /// `POST /adminapi/product/stock/batchImportAllocateProduct`：批量导入调拨商品（校验预览）。
 async fn batch_import_allocate_product(
     State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
     Query(q): Query<AllocateShopQuery>,
     mut multipart: Multipart,
 ) -> ApiResult<Vec<ProductImportSuccessVO>> {
@@ -942,10 +935,12 @@ async fn batch_import_allocate_product(
     let target_shop_id = q
         .target_shop_id
         .ok_or_else(|| AppError(Error::biz_msg("请选择入库组织")))?;
+    // 租户隔离（PR #9）：非平台账号须为调拨一方（服务层校验）。
+    let op = operator_from(&auth);
     let (success, errors) = state
         .catalog
         .product_stock
-        .allocate_product_preview(&rows, shop_id, target_shop_id)
+        .allocate_product_preview(&rows, shop_id, target_shop_id, &op)
         .await?;
     if !errors.is_empty() {
         return Err(AppError(Error::biz_msg(format!(
@@ -960,6 +955,7 @@ async fn batch_import_allocate_product(
 /// `POST /adminapi/product/stock/getAllocateProductErrorData`：调拨商品导入失败数据 xlsx。
 async fn get_allocate_product_error_data(
     State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
     Query(q): Query<AllocateShopQuery>,
     mut multipart: Multipart,
 ) -> std::result::Result<axum::response::Response, AppError> {
@@ -971,10 +967,12 @@ async fn get_allocate_product_error_data(
     let target_shop_id = q
         .target_shop_id
         .ok_or_else(|| AppError(Error::biz_msg("请选择入库组织")))?;
+    // 租户隔离（PR #9）：非平台账号须为调拨一方（服务层校验）。
+    let op = operator_from(&auth);
     let (_, errors) = state
         .catalog
         .product_stock
-        .allocate_product_preview(&rows, shop_id, target_shop_id)
+        .allocate_product_preview(&rows, shop_id, target_shop_id, &op)
         .await?;
     let headers_out = [
         "商品名称",
@@ -1029,49 +1027,36 @@ fn parse_allocate_product_rows(bytes: &[u8]) -> Result<Vec<AllocateProductImport
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::http::{HeaderMap, HeaderValue};
-    use std::str::FromStr;
 
-    fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
-        let mut h = HeaderMap::new();
-        for (k, v) in pairs {
-            h.insert(
-                axum::http::HeaderName::from_bytes(k.as_bytes()).unwrap(),
-                HeaderValue::from_str(v).unwrap(),
-            );
-        }
-        h
+    fn auth(admin_type: &str, shop_id: Option<i32>) -> AuthUser {
+        AuthUser::new(
+            1,
+            "tester".into(),
+            None,
+            Some(admin_type.into()),
+            shop_id,
+        )
     }
 
     #[test]
-    fn shop_id_follows_java_header_utils() {
-        // admin → 平台 0（忽略 x-shop-id）
-        assert_eq!(
-            shop_id_from_headers(&headers(&[("x-admin-type", "admin"), ("x-shop-id", "9")])),
-            0
-        );
-        // shop → 取 x-shop-id
-        assert_eq!(
-            shop_id_from_headers(&headers(&[("x-admin-type", "shop"), ("x-shop-id", "9")])),
-            9
-        );
-        // pos → 取 x-shop-id
-        assert_eq!(
-            shop_id_from_headers(&headers(&[("x-admin-type", "pos"), ("x-shop-id", "3")])),
-            3
-        );
-        // shop 但缺 x-shop-id → 0（Java 返回 null，服务层兜底 0）
-        assert_eq!(
-            shop_id_from_headers(&headers(&[("x-admin-type", "shop")])),
-            0
-        );
-        // 未带 admin-type → 0
-        assert_eq!(shop_id_from_headers(&headers(&[])), 0);
-        // 非法 shop-id → 0
-        assert_eq!(
-            shop_id_from_headers(&headers(&[("x-admin-type", "shop"), ("x-shop-id", "abc")])),
-            0
-        );
+    fn operator_from_jwt_identity_only() {
+        // 店铺 JWT（shop_id=9）：作用域恒为 9；请求头不再参与构造，
+        // 伪造 x-admin-type: admin / x-shop-id: 他店也无法改变作用域。
+        let op = operator_from(&auth("shop", Some(9)));
+        assert_eq!(op.shop_id, 9);
+        assert!(!op.platform);
+        // 平台 JWT：作用域 0，可指定查询组织
+        let op = operator_from(&auth("admin", Some(0)));
+        assert_eq!(op.shop_id, 0);
+        assert!(op.platform);
+        // 店铺型账号缺失作用域：哨兵 -1（fail-closed）
+        let op = operator_from(&auth("shop", None));
+        assert_eq!(op.shop_id, -1);
+        assert!(!op.platform);
+        // 供应商账号：作用域平台 0，但不是平台身份
+        let op = operator_from(&auth("vendor", None));
+        assert_eq!(op.shop_id, 0);
+        assert!(!op.platform);
     }
 
     #[test]

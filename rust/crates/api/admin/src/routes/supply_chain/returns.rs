@@ -84,6 +84,9 @@ pub(super) async fn return_save(
         return Err(AppError(Error::biz(400, "采购入库单不存在或未确认")));
     }
     let shop_id: i32 = receipt.try_get("shop_id").unwrap_or(0);
+    // 租户隔离（PR #9）：入库单归属店铺须与登录身份一致；店铺账号不得
+    // 以他人入库单退货（库存落点与退货单均按单据组织落库）。
+    auth.ensure_shop_access(shop_id)?;
     let vendor_id: i32 = receipt.try_get("vendor_id").unwrap_or(0);
     let order_id: i64 = receipt.try_get("order_id").unwrap_or(0);
 
@@ -181,7 +184,7 @@ pub(super) async fn return_save(
                     .collect(),
                 product_total: Some(total_qty as i32),
             },
-            &StockOperator::new(shop_id, Some(auth.username.clone())),
+            &StockOperator::new(shop_id, Some(auth.username.clone()), shop_id == 0),
         )
         .await?;
 
