@@ -2164,11 +2164,6 @@ body .semi-modal {
   background: #fff;
 }
 
-
-.auto-config-card {
-  padding: 6px 20px 20px;
-}
-
 .auto-config-head {
   padding: 10px 0 16px;
   margin-bottom: 16px;
@@ -2184,13 +2179,6 @@ body .semi-modal {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px 28px;
-}
-
-.auto-config-field {
-  display: grid;
-  grid-template-columns: 170px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
 }
 
 .auto-config-field.is-wide {
@@ -2277,20 +2265,8 @@ body .semi-modal {
   gap: 10px 0;
 }
 
-.auto-config-field {
-  grid-template-columns: 170px minmax(0, 760px);
-}
-
 .auto-config-field.is-wide {
   grid-template-columns: 170px minmax(0, 760px);
-}
-
-.auto-config-subgroup {
-  padding: 12px 16px;
-  margin: 4px 0 12px;
-  border-left: 3px solid var(--primary);
-  border-radius: 6px;
-  background: #f7f9fc;
 }
 
 .auto-config-subgroup h5 {
@@ -2300,17 +2276,7 @@ body .semi-modal {
   font-weight: 600;
 }
 
-.auto-config-subgroup {
-  grid-column: 1 / -1;
-}
-
 /* 配置页现代化排版 */
-.auto-config-card {
-  padding: 8px 24px 24px;
-  border: 1px solid #eef2f7;
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.04);
-}
 
 .auto-config-head {
   padding: 14px 0 16px;
@@ -2329,11 +2295,6 @@ body .semi-modal {
 
 .auto-config-grid {
   gap: 18px 0;
-}
-
-.auto-config-field {
-  min-height: 44px;
-  gap: 18px;
 }
 
 .auto-config-field label {
@@ -2362,14 +2323,6 @@ body .semi-modal {
   margin-right: 0;
 }
 
-.auto-config-subgroup {
-  margin: 8px 0 18px;
-  padding: 16px 20px;
-  border-left: 3px solid var(--primary);
-  border-radius: 6px;
-  background: #f8fafc;
-}
-
 .auto-config-subgroup h5 {
   margin: 0 0 14px;
   font-size: 13px;
@@ -2385,15 +2338,6 @@ body .semi-modal {
 }
 
 /* 配置分组：独立白色卡片 */
-.auto-config-subgroup {
-  padding: 18px 22px 20px;
-  margin: 8px 0 20px;
-  border: 1px solid #e8edf5;
-  border-left: 1px solid #e8edf5;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
-}
 
 .auto-config-subgroup-head {
   display: flex;
@@ -2494,14 +2438,6 @@ body .semi-modal {
 }
 
 /* 公众号授权模块：现代卡片头部 */
-.auto-config-subgroup {
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid #e6edf7;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.05);
-}
 
 .auto-config-subgroup-head {
   align-items: center;
@@ -2555,7 +2491,15 @@ body .semi-modal {
 
 /* 公众号授权卡片与控件列左对齐 */
 .auto-config-subgroup {
+  padding: 0;
+  margin: 8px 0 20px;
   margin-left: 186px;
+  border: 1px solid #e6edf7;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.05);
+  overflow: hidden;
+  grid-column: 1 / -1;
 }
 
 @media (max-width: 1100px) {
@@ -6022,9 +5966,11 @@ body {
   row-gap: 8px;
 }
 .auto-config-field {
+  display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 16px;
   align-items: flex-start;
+  min-height: 44px;
   padding: 6px 0;
 }
 .auto-config-field > label {

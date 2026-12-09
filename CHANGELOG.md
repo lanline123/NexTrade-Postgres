@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · 技术债务审计 PR#1 落地（一）：CSS 重复定义归并（TD-001 增量）+ PC tsconfig 临时目录清理（TD-006-1）
+
+### 变更
+
+- **背景**：按 PR #1 合并入 main 的《全仓库技术债务审计基线》（docs/TECHNICAL_DEBT_AUDIT.md）施工。本批只做其中「已确认问题」里低风险、改法明确的两条；TD-004/TD-007（前端 CI 门禁、锁文件安装策略）与 PR #2 线重叠，跳过；TD-002/TD-003/TD-005/TD-008 为结构级/治理级大项，另行裁定。功能来源：我方新增接线（债务治理，无新功能）。
+- **TD-001 增量（admin-semi/src/styles.css）**：审计点名的重复选择器中，`.page-content`、`.base-settings-list` 已由前批布局标准化合并为单块；本批续并其余三处——`.auto-config-subgroup` 顶层 6 块 → 1 块、`.auto-config-field` 顶层 4 块 → 1 块、`.auto-config-card` 顶层 3 块 → 1 块，合并块置于原最后一块位置、只承载级联最终生效值（逐块人工核对，含 subgroup 的 `border` 简写覆盖 `border-left` 长写的简写/长写交互，最终四边均为 `1px solid #e6edf7`）。三者的 @media 变体（max-width:1100px）为响应式有意重复，未动。
+- **`.login-page` 本批不并（已验证不安全）**：其 7 块中 @media (max-width:960px) 的 `padding:18px` 插在顶层块之间，朴素归并会让顶层 `padding:32px` 在 ≤960px 时反压该媒体规则、改变登录页窄屏内边距——归并需人工语义处理，留待 TD-001 后续批次（PR-C）专门处理，不在本批硬并。
+- **等价性证据**：脚本对合并前后全文件 1312 个不同选择器逐一做级联生效值对照，除 subgroup 的 `border-left` 一处为对照工具不展开 `border` 简写的模型假象（已另用简写展开校验四边长写值逐项一致）外，其余全部逐项等价；选择器集合不变；CSS 大括号 1507 → 1497 对平衡，文件减少 7,129 B。
+- **TD-006-1（pc-semi/tsconfig.json）**：按审计建议清理 include 中已无引用的历史临时构建目录 12 个（.next-verify、.next-verify-3004、.next-check-dev、.next-final、.next-routetest{,2,3,4,5}、.next-build、.next-rp、.next-groupon——全仓核对仅 tsconfig 自身引用）。保留 `.next/types/**/*.ts`（正式构建目录）与 `.next-dev/types/**/*.ts`（现行 `scripts/run-next.mjs` 的 dev 模式实际 distDir，`next.config.mjs` 以 PC_NEXT_DIST_DIR 读取，属在用目录、非临时残留）。仅改 include 列表，compilerOptions 与类型严格度未动；H5 strict 分阶段收紧（TD-006-2）不在本批。
+
 ## 2026-12-10 批次 · 前端 PR 质量门禁与锁文件安装（按 PR #2 落地）
 
 ### 变更
