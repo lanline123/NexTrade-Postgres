@@ -141,3 +141,13 @@ Rust 项目使用 PostgreSQL，但仓库仍保留多个初始化/兼容/临时 S
 ## 11. 审计边界
 
 本报告核对了 package scripts、工具链版本、Rust crate 目录、API contract 入口、workflow/仓库结构和若干数据库脚本命名。未执行所有 workflow、数据库 migration replay、secret scanner 或完整 Cargo dependency graph。被跟踪的 `.env` 是需核查的暴露面，不代表已确认其中存在有效密钥。
+
+## 12. 测试资产盘点补充
+
+按文件名模式 `*.test.* / *.spec.*` 对当前 tree 统计：
+- 前端测试文件 30 个，全部位于 `uniapp-react`。
+- Admin / PC / POS 当前没有匹配到前端 unit/component test 文件。
+- Rust 当前至少有 3 个集成测试文件：OpenAPI contract integrity、HTTP endpoints、core schema consistency；还需通过 Cargo manifest/测试目录确认是否存在其他非标准命名测试。
+- 因此目前测试分布明显偏向 H5，管理后台、PC 商城和 POS 的组件/业务回归覆盖不足。
+
+实施要求：先为 Admin 公共基座、权限/租户 scope、支付退款表单、订单/库存操作建立组件和 API integration tests；PC 优先覆盖 checkout/product detail/member auth；POS 优先覆盖收银、支付、退款和断网恢复。不要把“build 成功”当作业务正确性的证明。
