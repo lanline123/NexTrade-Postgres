@@ -1,3 +1,9 @@
+## 0.0.2 续 · 2026-12-10 批次（审计 A #10 §6 P0：支付/退款特征测试，只加测试不改生产代码）
+
+### 测试
+
+- **支付/退款 characterization tests（审计 A #10 §6 P0、审计 B #11 §8 高风险清单支付/退款部分）**：新增 `rust/crates/services/tests/payment_callback_characterization.rs` 与 `refund_characterization.rs`，只加测试、不改任何生产代码；测试暴露的可疑行为只登记在本线报告里、不顺手修。行为级用例走公开 API、无数据库无网络；路由接线与 SQL 守卫用 `include_str!` 源码断言锁定（与仓内既有源码钉同口径）。覆盖：微信/支付宝 RSA（伪造签名、篡改商户号/金额/订单号、缺 sign、裸 Base64 密钥）、Stripe webhook HMAC（伪造/篡改/畸形头、多 v1）、Xendit token、易支付/码支付 MD5（缺 sign、篡改金额、大小写签名）、网关分发与金额校验、支付宝当面付四项核对（app_id/seller_id/交易状态/金额）、易支付/码支付金额核对、退款状态词汇、退款渠道分发表（含未知渠道报错、码支付人工退款）、refund_sn 确定性格式、余额退款幂等标记、取消/支付 CAS 接线；DB 用例（重复回调幂等、重复 refund_sn、退款成功回调累加、取消侧骨架）以 `NEXTTRADE_TEST_DATABASE_URL` 为显式开关，未设置时跳过。编译验证：check-rust 工作流（结论见本线报告）；test-rust 执行待用户点名。
+
 ## 0.0.2 续 · 2026-12-10 批次（PR #9 库存租户隔离与 IDOR 修复）
 
 ### 修复
