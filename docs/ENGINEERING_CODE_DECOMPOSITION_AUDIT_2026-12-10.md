@@ -165,3 +165,15 @@ Rust 的依赖方向需以实际 Cargo crate graph 为准；本轮确认 crate �
 ## 9. 审计边界
 
 本报告基于仓库树、文件体积、项目 manifest、入口、布局、通用框架及代表性热点文件的静态检查。尚未对 4,798 个文件逐行人工审阅，也未执行全量 profiler、静态依赖图或调用图扫描。体积热点是确定事实；重复代码、循环依赖、隐性副作用需在拆分 PR 中通过 AST/依赖扫描和测试继续证实。
+
+
+## 10. 机器化热点补充盘点
+
+对同一基线 tree 进一步按文件大小过滤，得到 **46 个超过 80 KB 的 TS/TSX/Rust/CSS/SCSS/Less 源文件**。这使“超大文件是局部个例”的判断不成立：需要建立热点治理台账，按业务风险和变更频率分批拆解。完整文件清单已在 PR 描述与本报告第 2 节分类列举的基础上，以以下高优先级路径为首批目标：
+- Admin：App、PcDecorateEditor、FinanceMoreLists、SupplyChainPurchasePages、MaterialCenter、DecorateMobilePages、DecoratePcPages。
+- PC：decorate/components/modules.tsx、ProductDetailClient、CheckoutClient。
+- POS：legacy/00-index.css。
+- Rust API/core/services/repository：ai_mcp、lowfreq_extra、generated_permissions、config_basic、federation、order_admin、order、aftersales、product_manage、refund_apply、pay、product_stock 等。
+- H5：order/check、user/order/info、product/specification。
+
+此外，`pc-semi/scripts/_legacy-*.mjs` 多个历史探查脚本、`scratch/` 多个部署/热修/验证脚本、`pc-semi/m[1])` 异常文件名均应纳入仓库卫生核查。先确认是否被文档/工作流/本地操作依赖，再决定归档或删除。
