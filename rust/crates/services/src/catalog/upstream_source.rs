@@ -108,7 +108,7 @@ async fn parse_resp(resp: reqwest::Response) -> std::result::Result<Value, ApiEr
 
 fn dec(v: &Value, key: &str) -> Decimal {
     match v.get(key) {
-        Some(Value::Number(n)) => n.as_str().parse::<Decimal>().unwrap_or_default(),
+        Some(Value::Number(n)) => n.to_string().parse::<Decimal>().unwrap_or_default(),
         Some(Value::String(s)) => s.trim().parse::<Decimal>().unwrap_or_default(),
         _ => Decimal::ZERO,
     }

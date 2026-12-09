@@ -639,7 +639,7 @@ pub fn assemble_orders_text(
 pub fn quota_of_row(row: &serde_json::Value, quota_field: &str) -> Decimal {
     match row.get(quota_field) {
         Some(serde_json::Value::Number(n)) => n
-            .as_str()
+            .to_string()
             .parse::<Decimal>()
             .unwrap_or(Decimal::ZERO),
         Some(serde_json::Value::String(s)) => s.trim().parse::<Decimal>().unwrap_or(Decimal::ZERO),
