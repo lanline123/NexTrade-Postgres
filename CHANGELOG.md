@@ -1,3 +1,10 @@
+## 2026-12-09 批次 · 后台上游货源页超宽修复（宽表收回容器内横滚）
+
+### 变更
+
+- **超宽根因（源码+CSS 实测）**：`?page=upstreamSourceManage`（`admin-semi/src/pages/UpstreamSources.tsx`）页面级横向滚动三因叠加：① 该页两张自有 Semi 表（货源表、采购日志）未传 `scroll`，按列宽自然展开——列宽合计分别 1120px / 1210px，而侧栏 280px + `.page-content` 两侧内边距 48px 后，1440px 窗口内容区仅约 1112px，两张表光按声明宽度就已溢出；② 页面根容器为 `display:grid`，grid 子项默认 `min-width:auto` 不能收缩到内容最小宽度以下，宽表把整页轨宽顶出内容区；③ Base URL、英文原名、英文错误文本等长字符串无换行渲染，进一步撑大单元格最小宽度。对照标准口径：框架 `ListPage` 会按列宽总和自动计算 `scrollX` 并给表格设 `scroll={{x}}`，溢出只在卡内横滚、不到页面层（本页第一区货源设置走 ListPage 本有此保护，但被整页轨宽顶宽后其内部量宽也随之失效）。
+- **修法（只改 UpstreamSources.tsx，功能/字段/接口不动）**：两张自有表按 ListPage 同口径补 `scroll={{ x: 1120 }}`（货源表）/ `scroll={{ x: 1210 }}`（采购日志），溢出收进表格容器内横滚；根 grid 与三个 section 补 `minWidth: 0`，轨宽可收缩回内容区宽度；Base URL 单元格补 `wordBreak: 'break-all'`、商品名称与采购错误单元格补 `wordBreak: 'break-word'`，长字符串在单元格内换行不再撑宽。修后页面层不再出现横向滚动条。
+
 ## 2026-12-09 批次 · 后台概述页内容加载提速（趋势去重 + 分区块渲染 + 图表库移出关键路径）
 
 ### 变更

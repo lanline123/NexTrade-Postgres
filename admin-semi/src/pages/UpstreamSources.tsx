@@ -398,7 +398,7 @@ export default function UpstreamSources() {
   const sourceColumns: ColumnConfig<UpstreamSource>[] = [
     { title: 'ID', dataIndex: 'id', width: 60 },
     { title: '名称', dataIndex: 'name', width: 140, render: (v: string) => v || '-' },
-    { title: 'Base URL', dataIndex: 'baseUrl', width: 220, render: (v: string) => v || '-' },
+    { title: 'Base URL', dataIndex: 'baseUrl', width: 220, render: (v: string) => <span style={{ wordBreak: 'break-all' }}>{v || '-'}</span> },
     { title: 'API Key', dataIndex: 'apiKeyMasked', width: 130, render: (v: string) => v || '-' },
     {
       title: '启用',
@@ -423,9 +423,9 @@ export default function UpstreamSources() {
   ];
 
   return (
-    <div style={{ display: 'grid', gap: 28 }}>
+    <div style={{ display: 'grid', gap: 28, minWidth: 0 }}>
       {/* ===== 货源设置 ===== */}
-      <section>
+      <section style={{ minWidth: 0 }}>
         <Title heading={5} style={{ marginBottom: 12 }}>
           {t('货源设置')}
         </Title>
@@ -465,7 +465,7 @@ export default function UpstreamSources() {
       </section>
 
       {/* ===== 货源表 ===== */}
-      <section>
+      <section style={{ minWidth: 0 }}>
         <Title heading={5} style={{ marginBottom: 12 }}>
           {t('货源表')}
         </Title>
@@ -508,6 +508,7 @@ export default function UpstreamSources() {
           </Button>
         </Space>
         <Table
+          scroll={{ x: 1120 }}
           dataSource={prodRows}
           rowKey="id"
           loading={prodLoading}
@@ -518,7 +519,7 @@ export default function UpstreamSources() {
               title: t('名称'),
               width: 260,
               render: (_: any, r: UpstreamProduct) => (
-                <div>
+                <div style={{ wordBreak: 'break-word' }}>
                   <div>{r.nameZh || r.name || '-'}</div>
                   {r.nameZh && r.name ? (
                     <Text type="tertiary" size="small">
@@ -572,7 +573,7 @@ export default function UpstreamSources() {
       </section>
 
       {/* ===== 采购日志 ===== */}
-      <section>
+      <section style={{ minWidth: 0 }}>
         <Title heading={5} style={{ marginBottom: 12 }}>
           {t('采购日志')}
         </Title>
@@ -590,6 +591,7 @@ export default function UpstreamSources() {
           />
         </Space>
         <Table
+          scroll={{ x: 1210 }}
           dataSource={orderRows}
           rowKey="id"
           loading={orderLoading}
@@ -620,7 +622,7 @@ export default function UpstreamSources() {
               title: t('错误'),
               width: 220,
               render: (_: any, r: UpstreamOrder) => (
-                <div>
+                <div style={{ wordBreak: 'break-word' }}>
                   {r.errorZh ? <div>{r.errorZh}</div> : null}
                   {r.errorEn ? (
                     <Text type="tertiary" size="small">
