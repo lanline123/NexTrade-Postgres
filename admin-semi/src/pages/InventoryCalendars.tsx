@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
+  Card,
   Checkbox,
   DatePicker,
   Image,
@@ -797,6 +798,7 @@ export default function InventoryCalendars() {
 
   return (
     <div className="stock-calendar-page">
+      <Card className="table-card" shadows="hover">
       <Table
         className="stock-calendar-table"
         loading={loading}
@@ -922,6 +924,7 @@ export default function InventoryCalendars() {
           </div>
         }
       />
+      </Card>
 
       {/* 某日库存（旧 SetInventory.vue：按时间段增量修改） */}
       <Modal

@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · 后台门店库存日历页补套标准卡片容器
+
+### 变更
+
+- **背景（用户 2026-12-10 反馈「这个页面好像没套上样式」）**：定性坐实——不是样式没加载：该页专属样式 `inventory-calendars.css` 已随页面 chunk 正常下发（线上实测 200、类齐全），缺的是**标准容器**：页面根节点是裸 `<div className="stock-calendar-page">`（该类名全仓零样式规则），Semi Table 直接坐在页面渐变底上，没有全站标准白卡承载；同域其他页要么走框架 ListPage 的 `<Card className="table-card" shadows="hover">`、要么自绘页同款套 Card，唯独本页裸奔。与分销模式页「缺标准容器」同病。功能来源：我方新增接线（样式容器归一，无新功能）。
+- **修法（只改 `admin-semi/src/pages/InventoryCalendars.tsx`）**：主表格外层套上全站标准 `<Card className="table-card" shadows="hover">`（与 ListPage 及 AppVersion/Authorities/Categories 等自绘表格页同款），表格、工具栏、分页随之进白卡（卡体口径 `.table-card .semi-card-body` 14px 18px、全站底色批的去边框+8px 圆角+柔影自动生效）。三个弹窗本就在卡外、未动。
+- **边界**：功能、接口、字段、列定义、三个弹窗（某日/统一/按时段设置库存）逻辑零改动；页面专属 CSS 一字未动（其单元格/工具栏/弹窗表单样式原本就正常加载）。
+
 ## 2026-12-10 批次 · 后台设置/参数类页面样式收敛（A1+A2+B 三批，统一标准样式组件）
 
 ### 变更
