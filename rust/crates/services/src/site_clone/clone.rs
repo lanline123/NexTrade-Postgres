@@ -1100,6 +1100,7 @@ pub(crate) fn build_save_dto(
                     sku_price: s.sku_price,
                     is_inquiry: Some(s.is_inquiry),
                     is_default: Some(s.is_default),
+                    card_group_id: Some(s.card_group_id),
                     is_enabled: Some(s.is_enabled),
                     market_price: s.market_price,
                     cost_price: s.cost_price,
