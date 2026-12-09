@@ -1,3 +1,12 @@
+## 2026-12-09 批次 · 后台分销模式页整页对齐标准样式（promoteModeManage）
+
+### 变更
+
+- **差距定性（用户 2026-12-09 反馈「样式不对，没有采用标准的样式」）**：分销模式页 `SalesmanPromoteMode`（`admin-semi/src/pages/SalesmanPromoteAndProducts.tsx`）是整页自绘——根节点是裸 `<div>`、无标准卡片容器，内容直接落在 `.page-content` 上，全站换渐变底（ab217799）后整页透出底色、与白卡页面观感割裂（即用户先问的「背景色是不是不对」）；分节标题用自绘 `.salesman-mode-section-title`；等级表与功能对比表是原生 `<table className="salesman-level-table">` 整表 1px 网格描边；表单行是自绘 `.salesman-form-row`（110px 标签列）；保存按钮裸放在内容末尾；`salesman.css` 与内联样式多处写死色值（#979797/#8a94a6/#969799/#c8c9cc/#f7f8fa 等）。
+- **整页收敛到标准样式（我方新增接线，功能/字段/接口零改动）**：根容器换框架标准件——`<Card className="auto-config-card" shadows="hover">` 包整页（与 AutoConfigPage 同款），分节改 `.auto-config-section` + `<h4>` 标准分节头；等级表与功能对比表改 Semi `Table`（列渲染逐项复刻原单元格：等级名输入、升级条件文本+编辑气泡、佣金比例双输入、删除操作，空态文案不变）；三行表单改 `.auto-config-field` + `<label>` + `.auto-config-control` 标准字段行（必填星走 `--semi-color-danger`）；保存按钮收进 `.auto-config-actions` 标准操作行。
+- **令牌对齐（salesman.css）**：本页用到的写死次级文字色统一改 `var(--semi-color-text-2)`（mode-tip / mode-extra / radio-desc / muted / tooltip-icon / settle-card desc），模式单选卡圆角 6px→8px 对齐标准卡；等级表改 Semi Table 后单元格内排版改挂无作用域类 `.salesman-condition-text` / `.salesman-rate-item` / `.salesman-rate-label`；对比 FAQ 块写死底 `#f7f8fa` 改类 `.salesman-compare-faq`（`--semi-color-fill-0` + 8px 圆角）；切换模式确认弹窗正文颜色改令牌。
+- **保留未换并点名**：模式选择卡 `.salesman-settle-radio-card` 是带 Tooltip 说明与描述文案的功能型二选卡，框架无同构标准件，保留结构、只对齐令牌（描边/圆角/激活底）；升级条件编辑气泡 ConditionEditor 为功能组件，内部排版不动；`.salesman-form-row` 与 `.salesman-level-table` 的 CSS 规则未删——前者仍被同文件商品佣金/分销员两页使用，后者保留防同模块其他页引用，本页已不再使用。
+
 ## 2026-12-09 批次 · 后台上游货源页超宽修复（宽表收回容器内横滚）
 
 ### 变更

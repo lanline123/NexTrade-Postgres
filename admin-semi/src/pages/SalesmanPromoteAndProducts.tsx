@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Avatar,
   Button,
+  Card,
   Checkbox,
   CheckboxGroup,
   Modal,
@@ -456,8 +457,9 @@ export function SalesmanPromoteMode() {
 
   return (
     <Spin spinning={loading}>
-      <div>
-        <div className="salesman-mode-section-title">{t('分销模式')}</div>
+      <Card className="auto-config-card" shadows="hover">
+        <div className="auto-config-section">
+          <h4>{t('分销模式')}</h4>
         <RadioGroup value={mode} onChange={(e) => requestModeChange(Number(e.target.value))}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <div className={`salesman-settle-radio-card ${mode === MODE_PROMOTER ? 'is-active' : ''}`}>
@@ -485,25 +487,79 @@ export function SalesmanPromoteMode() {
           </a>
         </div>
 
-        <div className="salesman-mode-section-title">{t('分销方案')}</div>
+        </div>
+        <div className="auto-config-section">
+          <h4>{t('分销方案')}</h4>
         <RadioGroup value={saleType} onChange={(e) => patchConfig({ saleType: Number(e.target.value) })}>
           <Radio value={1}>{t('一级分销（仅分销员本人推广可获取佣金）')}</Radio>
           <Radio value={2}>{t('二级分销（下级分销员成交后，上级可获得邀请奖励）')}</Radio>
         </RadioGroup>
 
-        <div className="salesman-mode-section-title">{t('分销员等级方案')}</div>
+        </div>
+        <div className="auto-config-section">
+          <h4>{t('分销员等级方案')}</h4>
         <Button type="primary" theme="light" icon={<IconPlus />} onClick={addLevel}>
           {t('添加等级({count}/10)', { count: levels.length })}
         </Button>
-        <table className="salesman-level-table" style={{ marginTop: 10 }}>
-          <thead>
-            <tr>
-              <th style={{ width: 64 }}>{t('序号')}</th>
-              <th style={{ width: 150 }}>{t('等级名')}</th>
-              <th style={{ minWidth: 220 }}>{t('升级条件')}</th>
-              <th style={{ width: 300 }}>
-                {t('佣金比例')}
-                <Tooltip
+        <Table
+          style={{ marginTop: 10 }}
+          pagination={false}
+          dataSource={levels.map((item, index) => ({ ...item, __rowKey: index }))}
+          rowKey="__rowKey"
+          empty={
+            <div style={{ textAlign: 'center', color: 'var(--semi-color-text-2)', padding: '12px 0' }}>
+              {t('暂无等级,请点击"添加等级"')}
+            </div>
+          }
+          columns={
+            [
+              { title: t('序号'), width: 64, render: (_: unknown, __: unknown, index: number) => index + 1 },
+              {
+                title: t('等级名'),
+                width: 150,
+                render: (_: unknown, __: unknown, index: number) => (
+                  <Input
+                    style={{ width: 110 }}
+                    placeholder={t('请输入等级名')}
+                    value={levels[index]?.name || ''}
+                    onChange={(value) =>
+                      setLevels((prev) => prev.map((item, i) => (i === index ? { ...item, name: value } : item)))
+                    }
+                  />
+                ),
+              },
+              {
+                title: t('升级条件'),
+                render: (_: unknown, __: unknown, index: number) => {
+                  const level = levels[index];
+                  if (!level) return null;
+                  const texts = index === 0 ? [] : conditionText(level.condition, t);
+                  return (
+                    <>
+                      <div className="salesman-condition-text">
+                        {index === 0 && <p>{t('初始等级，无需设置')}</p>}
+                        {index > 0 && texts.length > 0 && texts.map((text) => <p key={text}>{text}</p>)}
+                        {index > 0 && texts.length === 0 && <p className="gray">{t('未设置')}</p>}
+                      </div>
+                      {index > 0 && (
+                        <ConditionEditor
+                          index={index}
+                          condition={level.condition || CONDITION_PRESETS()}
+                          superior={index > 1 ? levels[index - 1].condition || null : null}
+                          onApply={applyCondition}
+                        >
+                          <a style={{ marginLeft: 10 }}>{t('编辑')}</a>
+                        </ConditionEditor>
+                      )}
+                    </>
+                  );
+                },
+              },
+              {
+                title: (
+                  <>
+                    {t('佣金比例')}
+                    <Tooltip
                   content={
                     <div style={{ width: 380 }}>
                       <p>{t('修改后的比例只影响之后升级的佣金发放')}</p>
@@ -530,112 +586,84 @@ export function SalesmanPromoteMode() {
                 >
                   <span className="salesman-tooltip-icon">?</span>
                 </Tooltip>
-              </th>
-              <th style={{ width: 80 }}>{t('操作')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {levels.length === 0 && (
-              <tr>
-                <td colSpan={5} style={{ textAlign: 'center', color: '#a4abb5' }}>
-                  {t('暂无等级,请点击"添加等级"')}
-                </td>
-              </tr>
-            )}
-            {levels.map((level, index) => {
-              const texts = index === 0 ? [] : conditionText(level.condition, t);
-              return (
-                <tr key={index}>
-                  <td>{index + 1}</td>
-                  <td>
-                    <Input
-                      style={{ width: 110 }}
-                      placeholder={t('请输入等级名')}
-                      value={level.name || ''}
-                      onChange={(value) =>
-                        setLevels((prev) => prev.map((item, i) => (i === index ? { ...item, name: value } : item)))
-                      }
-                    />
-                  </td>
-                  <td>
-                    <div className="condition-text">
-                      {index === 0 && <p>{t('初始等级，无需设置')}</p>}
-                      {index > 0 && texts.length > 0 && texts.map((text) => <p key={text}>{text}</p>)}
-                      {index > 0 && texts.length === 0 && <p className="gray">{t('未设置')}</p>}
-                    </div>
-                    {index > 0 && (
-                      <ConditionEditor
-                        index={index}
-                        condition={level.condition || CONDITION_PRESETS()}
-                        superior={index > 1 ? levels[index - 1].condition || null : null}
-                        onApply={applyCondition}
-                      >
-                        <a style={{ marginLeft: 10 }}>{t('编辑')}</a>
-                      </ConditionEditor>
-                    )}
-                  </td>
-                  <td>
-                    <div className="rate-item">
-                      <div className="rate-label">{t('商品佣金')}</div>
-                      <InputNumber
-                        style={{ width: 120 }}
-                        min={0}
-                        value={level.rate === undefined || level.rate === null || level.rate === '' ? 0 : Number(level.rate)}
-                        onChange={(value) =>
-                          setLevels((prev) =>
-                            prev.map((item, i) =>
-                              i === index ? { ...item, rate: value === null || value === undefined ? '' : value } : item,
-                            ),
-                          )
-                        }
-                        suffix="%"
-                      />
-                    </div>
-                    {saleType === 2 && (
-                      <div className="rate-item">
-                        <div className="rate-label">{t('下级分销员邀请奖励')}</div>
+                  </>
+                ),
+                width: 300,
+                render: (_: unknown, __: unknown, index: number) => {
+                  const level = levels[index];
+                  if (!level) return null;
+                  return (
+                    <>
+                      <div className="salesman-rate-item">
+                        <div className="salesman-rate-label">{t('商品佣金')}</div>
                         <InputNumber
                           style={{ width: 120 }}
                           min={0}
-                          value={
-                            level.downSalesmanRate === undefined ||
-                            level.downSalesmanRate === null ||
-                            level.downSalesmanRate === ''
-                              ? 0
-                              : Number(level.downSalesmanRate)
-                          }
+                          value={level.rate === undefined || level.rate === null || level.rate === '' ? 0 : Number(level.rate)}
                           onChange={(value) =>
                             setLevels((prev) =>
                               prev.map((item, i) =>
-                                i === index
-                                  ? { ...item, downSalesmanRate: value === null || value === undefined ? '' : value }
-                                  : item,
+                                i === index ? { ...item, rate: value === null || value === undefined ? '' : value } : item,
                               ),
                             )
                           }
                           suffix="%"
                         />
                       </div>
-                    )}
-                  </td>
-                  <td>
-                    {index > 0 && levels.length > 1 ? (
-                      <Button theme="borderless" type="danger" size="small" onClick={() => removeLevel(index)}>
-                        {t('删除')}
-                      </Button>
-                    ) : (
-                      '-'
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                      {saleType === 2 && (
+                        <div className="salesman-rate-item">
+                          <div className="salesman-rate-label">{t('下级分销员邀请奖励')}</div>
+                          <InputNumber
+                            style={{ width: 120 }}
+                            min={0}
+                            value={
+                              level.downSalesmanRate === undefined ||
+                              level.downSalesmanRate === null ||
+                              level.downSalesmanRate === ''
+                                ? 0
+                                : Number(level.downSalesmanRate)
+                            }
+                            onChange={(value) =>
+                              setLevels((prev) =>
+                                prev.map((item, i) =>
+                                  i === index
+                                    ? { ...item, downSalesmanRate: value === null || value === undefined ? '' : value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            suffix="%"
+                          />
+                        </div>
+                      )}
+                    </>
+                  );
+                },
+              },
+              {
+                title: t('操作'),
+                width: 80,
+                render: (_: unknown, __: unknown, index: number) =>
+                  index > 0 && levels.length > 1 ? (
+                    <Button theme="borderless" type="danger" size="small" onClick={() => removeLevel(index)}>
+                      {t('删除')}
+                    </Button>
+                  ) : (
+                    '-'
+                  ),
+              },
+            ] as any[]
+          }
+        />
 
-        <div className="salesman-form-row" style={{ marginTop: 24 }}>
-          <div className="row-label is-required">{t('成为分销员')}</div>
-          <div className="row-body">
+        </div>
+        <div className="auto-config-section">
+        <div className="auto-config-field">
+          <label>
+            <span className="salesman-required-star">* </span>
+            {t('成为分销员')}
+          </label>
+          <div className="auto-config-control">
             <RadioGroup value={registerToSalesman} onChange={(e) => patchConfig({ registerToSalesman: Number(e.target.value) })}>
               <Radio value={0}>{t('手动创建')}</Radio>
               <Radio value={1}>{t('商城注册自动开通')}</Radio>
@@ -649,9 +677,12 @@ export function SalesmanPromoteMode() {
           </div>
         </div>
 
-        <div className="salesman-form-row">
-          <div className="row-label is-required">{t('下级招募方式')}</div>
-          <div className="row-body">
+        <div className="auto-config-field">
+          <label>
+            <span className="salesman-required-star">* </span>
+            {t('下级招募方式')}
+          </label>
+          <div className="auto-config-control">
             <CheckboxGroup
               value={recruitMethods}
               disabled={!isWechatBiz}
@@ -666,9 +697,9 @@ export function SalesmanPromoteMode() {
           </div>
         </div>
 
-        <div className="salesman-form-row">
-          <div className="row-label">{t('分销隐私')}</div>
-          <div className="row-body">
+        <div className="auto-config-field">
+          <label>{t('分销隐私')}</label>
+          <div className="auto-config-control">
             <Checkbox
               checked={Number(config.viewCustomerInfo ?? 0) === 1}
               onChange={(e) => patchConfig({ viewCustomerInfo: e.target.checked ? 1 : 0 })}
@@ -700,35 +731,32 @@ export function SalesmanPromoteMode() {
           </div>
         </div>
 
-        <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
-          {t('保 存')}
-        </Button>
-      </div>
+        </div>
+        <div className="auto-config-actions">
+          <Button theme="solid" type="primary" loading={saving} onClick={handleSave}>
+            {t('保 存')}
+          </Button>
+        </div>
+      </Card>
 
       {/* 分销模式功能对比抽屉 */}
       <Modal title={t('分销模式功能对比')} visible={compareVisible} onCancel={() => setCompareVisible(false)} width={720}>
         <div style={{ fontWeight: 600, marginBottom: 10 }}>{t('模式差异：')}</div>
-        <table className="salesman-level-table">
-          <thead>
-            <tr>
-              <th style={{ width: 150 }}>{t('对比项')}</th>
-              <th>{t('推广员等级模式')}</th>
-              <th>{t('微商模式')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {compareRows.map((row) => (
-              <tr key={row.label}>
-                <td>{row.label}</td>
-                <td>{row.promote}</td>
-                <td>{row.micro}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Table
+          pagination={false}
+          dataSource={compareRows}
+          rowKey="label"
+          columns={
+            [
+              { title: t('对比项'), dataIndex: 'label', width: 150 },
+              { title: t('推广员等级模式'), dataIndex: 'promote' },
+              { title: t('微商模式'), dataIndex: 'micro' },
+            ] as any[]
+          }
+        />
         <div style={{ fontWeight: 600, margin: '18px 0 10px' }}>{t('如何选择这种分销模式？')}</div>
         {compareFaq.map((item) => (
-          <div key={item.question} style={{ background: '#f7f8fa', borderRadius: 6, padding: 12, marginBottom: 10 }}>
+          <div key={item.question} className="salesman-compare-faq">
             <div>
               <b>Q</b> {item.question}
             </div>
@@ -750,7 +778,7 @@ export function SalesmanPromoteMode() {
         cancelText={t('取消')}
         width={440}
       >
-        <div style={{ lineHeight: 1.7, color: 'rgba(0,0,0,0.65)' }}>
+        <div style={{ lineHeight: 1.7, color: 'var(--semi-color-text-2)' }}>
           {pendingMode === MODE_WECHAT_BIZ
             ? t('切换为【微商模式】后，下级分销员购买分销商品时，上级将自动获得佣金，无需每次推广。同时可配置下级招募方式。分销方案、等级等配置保持不变。确认切换？')
             : t('切换为【推广员等级模式】后，上级仅在客户通过推广链接下单时才获得佣金。下级招募方式将不再生效。确认切换？')}

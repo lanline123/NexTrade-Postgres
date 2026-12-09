@@ -66,7 +66,7 @@
 }
 .salesman-mode-section-title:first-child { margin-top: 0; }
 .salesman-mode-tip {
-  color: #979797;
+  color: var(--semi-color-text-2);
   margin: 14px 0 4px;
   font-size: 13px;
 }
@@ -82,7 +82,7 @@
 .salesman-mode-tooltip .lead { margin-bottom: 6px; }
 .salesman-mode-tooltip .section { margin-top: 4px; }
 .salesman-mode-extra {
-  color: #8a94a6;
+  color: var(--semi-color-text-2);
   font-size: 12px;
   margin-top: 6px;
 }
@@ -256,7 +256,7 @@
 /* ===== 结算方案设置 ===== */
 .salesman-settle-radio-card {
   border: 1px solid var(--semi-color-border);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 14px 16px;
   cursor: pointer;
   transition: border-color 0.2s;
@@ -266,7 +266,7 @@
   background: rgba(0, 100, 250, 0.03);
 }
 .salesman-settle-radio-card .title { font-weight: 600; margin-bottom: 6px; }
-.salesman-settle-radio-card .desc { color: #646566; font-size: 12px; line-height: 1.6; }
+.salesman-settle-radio-card .desc { color: var(--semi-color-text-2); font-size: 12px; line-height: 1.6; }
 .salesman-settle-radio-card .tips,
 .salesman-settle-radio-card-tips { color: #8a94a6; font-size: 12px; margin-top: 6px; }
 .salesman-radio-label-tag {
@@ -281,7 +281,7 @@
   display: inline-block;
 }
 .salesman-radio-desc {
-  color: #969799;
+  color: var(--semi-color-text-2);
   font-size: 12px;
   margin-top: 4px;
   line-height: 1.6;
@@ -290,7 +290,7 @@
 /* ===== 通用小工具 ===== */
 .salesman-text-money { font-weight: 600; color: #165dff; }
 .salesman-text-commission { font-weight: 600; color: #eb2f96; }
-.salesman-muted { color: #8a94a6; font-size: 12px; }
+.salesman-muted { color: var(--semi-color-text-2); font-size: 12px; }
 .salesman-user-cell {
   display: flex;
   align-items: center;
@@ -303,4 +303,30 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.salesman-tooltip-icon { margin-left: 4px; color: #c8c9cc; cursor: help; }
+.salesman-tooltip-icon { margin-left: 4px; color: var(--semi-color-text-2); cursor: help; }
+
+/* ===== 分销模式页标准样式收敛(2026-12-09):等级表改 Semi Table 后的单元格内排版 =====
+   原 .salesman-level-table 作用域下的 .condition-text/.rate-item/.rate-label 改挂无作用域类名;
+   必填星与对比 FAQ 块底色走 Semi 令牌,不再写死色值。 */
+.salesman-condition-text { white-space: nowrap; }
+.salesman-condition-text p { margin: 0; line-height: 1.6; }
+.salesman-condition-text .gray { color: var(--semi-color-text-2); }
+.salesman-rate-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.salesman-rate-item:last-child { margin-bottom: 0; }
+.salesman-rate-label {
+  flex: 0 0 auto;
+  color: var(--semi-color-text-2);
+  white-space: nowrap;
+}
+.salesman-required-star { color: var(--semi-color-danger); }
+.salesman-compare-faq {
+  background: var(--semi-color-fill-0);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
