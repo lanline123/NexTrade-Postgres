@@ -4417,20 +4417,135 @@ body {
   color: #4e5969 !important;
   font-size: 13px !important;
 }
-.licensed-info {
+/* ---- 授权信息弹窗（2026-12-09 现代化重设计：状态头 + 明细卡 + 实例标识块） ---- */
+.licensed-modal {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  font-size: 13px;
+  gap: 16px;
 }
-.licensed-info > div {
+.licensed-hero {
   display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--semi-color-fill-0);
+}
+.licensed-hero__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex: none;
+  color: #fff;
+  background: var(--semi-color-text-2);
+}
+.licensed-hero--green .licensed-hero__icon {
+  background: var(--semi-color-success);
+}
+.licensed-hero--red .licensed-hero__icon {
+  background: var(--semi-color-danger);
+}
+.licensed-hero__main {
+  flex: 1;
+  min-width: 0;
+}
+.licensed-hero__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--semi-color-text-0);
+}
+.licensed-hero__sub {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--semi-color-text-2);
+}
+.licensed-hero--red .licensed-hero__sub {
+  color: var(--semi-color-danger);
+}
+.licensed-hero__days {
+  flex: none;
+  text-align: right;
+}
+.licensed-hero__days-num {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--semi-color-text-0);
+}
+.licensed-hero__days-label {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+}
+.licensed-card {
+  border: 1px solid var(--semi-color-border);
+  border-radius: 12px;
+  padding: 4px 16px;
+}
+.licensed-row {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
+  padding: 11px 0;
+  font-size: 13px;
 }
-.licensed-code {
-  word-break: break-all;
+.licensed-row + .licensed-row {
+  border-top: 1px solid var(--semi-color-border);
+}
+.licensed-row__label {
+  flex: none;
+  color: var(--semi-color-text-2);
+}
+.licensed-row__value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--semi-color-text-0);
   text-align: right;
+}
+.licensed-row__value--danger {
+  color: var(--semi-color-danger);
+}
+.licensed-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--semi-color-text-2);
+}
+.licensed-dot--green {
+  background: var(--semi-color-success);
+}
+.licensed-dot--red {
+  background: var(--semi-color-danger);
+}
+.licensed-row__extra {
+  padding: 0 0 12px;
+}
+.licensed-row__extra + .licensed-row {
+  border-top: 1px solid var(--semi-color-border);
+}
+.licensed-key__label {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--semi-color-text-2);
+}
+.licensed-key__box {
+  padding: 10px 12px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: 8px;
+  background: var(--semi-color-fill-0);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 20px;
+  word-break: break-all;
 }
 
 /* 语音播报 */
@@ -4719,20 +4834,6 @@ body {
   line-height: 1;
   font-weight: 500;
   box-sizing: border-box;
-}
-
-/* ---- 授权信息 ---- */
-.licensed-info {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  font-size: 13px;
-}
-
-.licensed-info>div {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
 }
 
 /* ---- 语音播报 ---- */

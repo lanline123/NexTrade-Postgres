@@ -12,10 +12,14 @@
  *
  * 注：与原版授权码桩（旧 `/setting/licensed/index`）无关——旧徽标逻辑
  * （有授权码才显示图标）已被本组件取代，旧接口保留给「授权信息」页。
+ *
+ * 2026-12-09：弹窗样式现代化重设计（状态头 + 明细卡 + 实例标识块），
+ * 字段、显示条件与判定口径不变。
  */
 
 import { useEffect, useState } from 'react';
-import { Modal, Tag, Typography } from '@douyinfe/semi-ui';
+import { Modal, Progress, Tag, Typography } from '@douyinfe/semi-ui';
+import { IconSafe } from '@douyinfe/semi-icons';
 import {
   fetchLicenseStatus,
   licenseRank,
@@ -29,6 +33,14 @@ const TIER_NAME: Record<string, string> = {
   commercial: '商业版',
   enterprise: '企业版',
 };
+
+/** 距到期时间的天数（向上取整）；无法解析时返回 null，仅用于展示。 */
+function daysUntil(dateStr: string | null): number | null {
+  if (!dateStr) return null;
+  const ts = Date.parse(dateStr.replace(' ', 'T'));
+  if (Number.isNaN(ts)) return null;
+  return Math.ceil((ts - Date.now()) / 86400000);
+}
 
 export default function LicensedBadge({ status: statusProp }: { status?: LicenseStatus }) {
   const { t } = useI18n();
@@ -58,6 +70,11 @@ export default function LicensedBadge({ status: statusProp }: { status?: License
     : isUnknown
       ? t('授权状态待确认')
       : t('未授权');
+  const days = isAuthorized ? daysUntil(status.expiresAt) : null;
+  const quotaPercent =
+    status.subdomainsUsed != null && status.subdomainLimit != null && status.subdomainLimit > 0
+      ? Math.min(100, Math.round((status.subdomainsUsed / status.subdomainLimit) * 100))
+      : null;
 
   return (
     <>
@@ -71,33 +88,82 @@ export default function LicensedBadge({ status: statusProp }: { status?: License
           {label}
         </Tag>
       </span>
-      <Modal title={t('授权信息')} visible={visible} onCancel={() => setVisible(false)} footer={null} width={480}>
-        <div className="licensed-info">
-          {!isAuthorized && !isUnknown && (
-            <div>
-              <Text type="danger">{t('本系统尚未获得授权，请联系授权方')}</Text>
+      <Modal title={t('授权信息')} visible={visible} onCancel={() => setVisible(false)} footer={null} width={520}>
+        <div className="licensed-modal">
+          <div className={`licensed-hero licensed-hero--${color}`}>
+            <div className="licensed-hero__icon">
+              <IconSafe size="extra-large" />
             </div>
-          )}
-          {isUnknown && (
-            <div>
-              <Text type="tertiary">{t('尚未完成首次授权校验，状态待确认')}</Text>
+            <div className="licensed-hero__main">
+              <div className="licensed-hero__title">{label}</div>
+              <div className="licensed-hero__sub">
+                {isAuthorized
+                  ? `${t('到期时间')}：${status.expiresAt || '-'}`
+                  : isUnknown
+                    ? t('尚未完成首次授权校验，状态待确认')
+                    : t('本系统尚未获得授权，请联系授权方')}
+              </div>
             </div>
-          )}
-          <div><Text type="tertiary">{t('授权状态')}</Text><span>{label}</span></div>
-          {status.expired && (
-            <div><Text type="tertiary">{t('到期状态')}</Text><span>{t('已过期')}</span></div>
-          )}
-          <div><Text type="tertiary">{t('到期时间')}</Text><span>{status.expiresAt || '-'}</span></div>
-          {status.tier === 'enterprise' && (
-            <div>
-              <Text type="tertiary">{t('子域名额度')}</Text>
-              <span>
-                {status.subdomainsUsed ?? '-'} / {status.subdomainLimit ?? '-'}
+            {days != null && days >= 0 && (
+              <div className="licensed-hero__days">
+                <div className="licensed-hero__days-num">{days}</div>
+                <div className="licensed-hero__days-label">{t('剩余天数')}</div>
+              </div>
+            )}
+            {status.expired && (
+              <Tag color="red" size="large">
+                {t('已过期')}
+              </Tag>
+            )}
+          </div>
+
+          <div className="licensed-card">
+            <div className="licensed-row">
+              <span className="licensed-row__label">{t('授权状态')}</span>
+              <span className="licensed-row__value">
+                <span className={`licensed-dot licensed-dot--${color}`} />
+                {label}
               </span>
             </div>
-          )}
-          <div><Text type="tertiary">{t('校验时间')}</Text><span>{status.checkedAt || '-'}</span></div>
-          <div><Text type="tertiary">{t('实例标识')}</Text><span className="licensed-code">{status.instanceKey || '-'}</span></div>
+            {status.expired && (
+              <div className="licensed-row">
+                <span className="licensed-row__label">{t('到期状态')}</span>
+                <span className="licensed-row__value licensed-row__value--danger">{t('已过期')}</span>
+              </div>
+            )}
+            <div className="licensed-row">
+              <span className="licensed-row__label">{t('到期时间')}</span>
+              <span className="licensed-row__value">{status.expiresAt || '-'}</span>
+            </div>
+            {status.tier === 'enterprise' && (
+              <>
+                <div className="licensed-row">
+                  <span className="licensed-row__label">{t('子域名额度')}</span>
+                  <span className="licensed-row__value">
+                    {status.subdomainsUsed ?? '-'} / {status.subdomainLimit ?? '-'}
+                  </span>
+                </div>
+                {quotaPercent != null && (
+                  <div className="licensed-row__extra">
+                    <Progress percent={quotaPercent} size="small" showInfo={false} />
+                  </div>
+                )}
+              </>
+            )}
+            <div className="licensed-row">
+              <span className="licensed-row__label">{t('校验时间')}</span>
+              <span className="licensed-row__value">{status.checkedAt || '-'}</span>
+            </div>
+          </div>
+
+          <div className="licensed-key">
+            <div className="licensed-key__label">{t('实例标识')}</div>
+            <div className="licensed-key__box">
+              <Text copyable={status.instanceKey ? { content: status.instanceKey } : false}>
+                {status.instanceKey || '-'}
+              </Text>
+            </div>
+          </div>
         </div>
       </Modal>
     </>
