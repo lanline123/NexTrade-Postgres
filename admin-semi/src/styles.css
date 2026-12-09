@@ -10089,3 +10089,83 @@ input.ai-channel-mono {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ============ 底色与卡片（2026-12-09，对齐原版 Tigshop 后台实测配方） ============
+   配方来源：原版演示站概览页逐像素采样——整页底为极淡冷蓝灰渐变
+   （左上 #e6ecfa → 中部 #edf0f7 → 右下 #f0f3fa），顶栏与内容区共用同一渐变；
+   卡片纯白不透明、无实色边框线，分隔靠极柔和阴影过渡；侧栏纯白、右缘柔影
+   过渡，菜单选中项底色浅紫灰 #f3f6fc。原版无半透明 / backdrop-blur，不加毛玻璃。
+   仅作用于浅色模式：body 带 theme-mode='dark' 时整段不生效，暗色保持原样。
+   本段置于文件末尾并以 body 前缀提特异性，压住历代平灰底（--bg #f5f7fa、
+   .page-content 的 background 平灰）与卡片描边旧规（.semi-card 的 1px 描边 /
+   2px 圆角 / 无阴影一代、.auto-config-card 的描边一代）。 */
+
+body:not([theme-mode='dark']) .app-shell {
+  background: linear-gradient(135deg, #e6ecfa 0%, #edf0f7 48%, #f0f3fa 100%);
+}
+
+body:not([theme-mode='dark']) .page-content {
+  background: transparent;
+}
+
+body:not([theme-mode='dark']) .topbar {
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: 0 10px 24px -12px rgba(31, 45, 80, 0.1);
+}
+
+body:not([theme-mode='dark']) .sidebar {
+  background: #ffffff;
+}
+
+body:not([theme-mode='dark']) .app-shell:not(.layout-top) .sidebar {
+  border-right: 0;
+  box-shadow: 8px 0 24px -12px rgba(31, 45, 80, 0.1);
+}
+
+body:not([theme-mode='dark']) .app-shell.layout-top .sidebar {
+  border-bottom: 0;
+  box-shadow: 0 8px 24px -12px rgba(31, 45, 80, 0.1);
+}
+
+body:not([theme-mode='dark']) .rail {
+  background: #ffffff;
+}
+
+body:not([theme-mode='dark']) .rail-item:hover {
+  background: #f5f8ff;
+}
+
+body:not([theme-mode='dark']) .rail-item.is-active {
+  background: #f3f6fc;
+  box-shadow: none;
+}
+
+body:not([theme-mode='dark']) .submenu {
+  border-left: 0;
+}
+
+body:not([theme-mode='dark']) .submenu-item.is-active {
+  background: #f3f6fc;
+}
+
+body:not([theme-mode='dark']) .semi-card,
+body:not([theme-mode='dark']) .auto-config-card,
+body:not([theme-mode='dark']) .order-detail-card,
+body:not([theme-mode='dark']) .settings-panel,
+body:not([theme-mode='dark']) .settings-preview-card,
+body:not([theme-mode='dark']) .settings-editor-card,
+body:not([theme-mode='dark']) .wx-preview-panel,
+body:not([theme-mode='dark']) .wx-config-panel,
+body:not([theme-mode='dark']) .wx-auto-card,
+body:not([theme-mode='dark']) .kefu-setting-card,
+body:not([theme-mode='dark']) .kefu-conversation-panel,
+body:not([theme-mode='dark']) .kefu-message-panel,
+body:not([theme-mode='dark']) .kefu-side-panel,
+body:not([theme-mode='dark']) .ai-model-card,
+body:not([theme-mode='dark']) .proxy-panel,
+body:not([theme-mode='dark']) .licensed-card {
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(31, 45, 80, 0.03), 0 12px 32px -12px rgba(31, 45, 80, 0.07);
+}
