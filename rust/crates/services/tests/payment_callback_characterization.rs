@@ -254,14 +254,14 @@ fn alipay_verify_rejects_tampered_merchant_fields() {
 fn alipay_verify_rejects_missing_sign_and_garbage_key() {
     let (_private_pem, public_pem) = test_key_pair();
     // 缺少 sign → 拒绝。
-    let params = params(&[("app_id", "2021000000")]);
-    assert!(alipay_verify_notify(&public_pem, &params).is_err());
+    let no_sign = params(&[("app_id", "2021000000")]);
+    assert!(alipay_verify_notify(&public_pem, &no_sign).is_err());
     // 公钥非法 → 拒绝。
-    let mut params = params(&[("app_id", "2021000000"), ("sign", "AAAA")]);
-    assert!(alipay_verify_notify("not a pem", &params).is_err());
+    let mut bad_key = params(&[("app_id", "2021000000"), ("sign", "AAAA")]);
+    assert!(alipay_verify_notify("not a pem", &bad_key).is_err());
     // 签名不是合法 base64 → 拒绝。
-    params.insert("sign".into(), "!!!".into());
-    assert!(alipay_verify_notify(&public_pem, &params).is_err());
+    bad_key.insert("sign".into(), "!!!".into());
+    assert!(alipay_verify_notify(&public_pem, &bad_key).is_err());
 }
 
 /// 当前行为：`sign_type` 不进入待签名串，改它不影响验签——即
@@ -765,8 +765,12 @@ fn test_order(order_id: i32) -> PaylogOrderRef {
 /// 一律先报错。本用例用 lazy 连接池，**不需要真实数据库**即可运行。
 #[tokio::test]
 async fn pre_db_validation_guards_reject_without_database() {
+    // sqlx 0.8 的 connect_lazy 返回 Result（只做 URL 解析、不建
+    // 连接）：URL 合法故 expect 不会触发；池本身仍是 lazy，
+    // 下面六个前置校验在碰数据库前就返回，不需要真实数据库。
     let pool = sqlx::postgres::PgPoolOptions::new()
-        .connect_lazy("postgres://127.0.0.1:1/nextrade_test");
+        .connect_lazy("postgres://127.0.0.1:1/nextrade_test")
+        .expect("lazy 连接池创建：URL 解析不应失败");
     let svc = PaylogService::new(Arc::new(Repositories::new(pool)));
     assert!(svc.mark_paid(1, "TX", dec("-1.00"), "{}").await.is_err());
     assert!(svc.mark_paid_by_pay_sn("", "TX", "{}").await.is_err());
