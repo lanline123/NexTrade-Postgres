@@ -924,6 +924,22 @@ body {
   gap: 10px;
 }
 
+/* ============ 全局弹窗垂直居中（2026-12-09 用户口径：所有弹窗上下垂直居中） ============
+   Semi Modal 默认 .semi-modal{margin:80px auto} 靠上显示。这里复刻 Semi 自带
+   centered 模式的实现（wrap 变 flex + .semi-modal margin:auto），一处生效全站，
+   不逐个弹窗加 prop。wrap 保留 overflow:auto 且 align-items:flex-start：弹窗
+   高于视口时 auto 边距收缩为 0、内容自上而下可滚动，不会被 flex 居中裁掉顶部。
+   body 前缀是为压过 Semi 基础样式的同名规则（同特异性时后加载者胜，构建产物
+   里 Semi 规则在后）。SideSheet 抽屉（.semi-sidesheet）不在此列；全屏弹窗
+   内容高 100%，居中无害。 */
+body .semi-modal-wrap {
+  display: flex;
+  align-items: flex-start;
+}
+body .semi-modal {
+  margin: auto;
+}
+
 .detail-section-title {
   margin: 20px 0 10px;
   padding-top: 16px;
@@ -4463,6 +4479,7 @@ body {
   font-size: 12px;
   line-height: 18px;
   color: var(--semi-color-text-2);
+  overflow-wrap: anywhere;
 }
 .licensed-hero--red .licensed-hero__sub {
   color: var(--semi-color-danger);
@@ -4506,9 +4523,11 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   font-weight: 500;
   color: var(--semi-color-text-0);
   text-align: right;
+  overflow-wrap: anywhere;
 }
 .licensed-row__value--danger {
   color: var(--semi-color-danger);
@@ -4546,6 +4565,24 @@ body {
   font-size: 12.5px;
   line-height: 20px;
   word-break: break-all;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.licensed-key__box .semi-typography {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+/* 授权弹窗高度自适应（2026-12-09 修复底部实例标识被裁）：内容整体最高不超过
+   视口（配合全局垂直居中，上下各留 24px），超出时正文区内部滚动，
+   实例标识块永远完整可见、不被 .semi-modal-content 的 overflow:hidden 裁掉。 */
+.licensed-modal-shell .semi-modal-content {
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+}
+.licensed-modal-shell .semi-modal-body-wrapper {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* 语音播报 */

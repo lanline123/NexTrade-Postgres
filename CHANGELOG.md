@@ -1,3 +1,10 @@
+## 2026-12-09 批次 · 弹窗全局垂直居中 + 授权弹窗高度修复（已部署）
+
+### 修复
+
+- **全站弹窗垂直居中（用户 2026-12-09 口径：所有弹窗上下垂直居中）**：Semi Modal 默认 `margin:80px auto` 靠上显示，现于 `styles.css` 一处全局覆盖——复刻 Semi 自带 centered 模式的实现（`.semi-modal-wrap` 改 flex + `.semi-modal` 改 `margin:auto`），全站 Modal（含确认框）一律垂直居中，不逐个弹窗改 prop；wrap 保留 `overflow:auto` 且 `align-items:flex-start`，高于视口的弹窗边距自动收缩、内容可滚动不裁顶部。SideSheet 抽屉不在此列，全屏弹窗居中无害。
+- **授权信息弹窗高度不对、底部实例标识显示不全修复（用户 2026-12-09 真机反馈）**：弹窗加 `licensed-modal-shell` 类——内容整体限高 `calc(100vh - 48px)`、超出时正文区内部滚动，配合垂直居中后底部不再被视口/容器裁掉；实例标识代码块补齐 `overflow-wrap:anywhere` + `white-space:normal` 并对内层 Semi Typography 文本同样强制换行，UUID 完整显示；状态头摘要与明细行值同步允许长字符串换行（长到期时间等不再挤压溢出）。字段与判定口径不变。
+
 ## 2026-12-09 批次 · 授权信息弹窗样式现代化（已部署）
 
 ### 变更

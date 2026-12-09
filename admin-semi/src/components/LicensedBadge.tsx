@@ -15,6 +15,8 @@
  *
  * 2026-12-09：弹窗样式现代化重设计（状态头 + 明细卡 + 实例标识块），
  * 字段、显示条件与判定口径不变。
+ * 2026-12-09 续修：弹窗加 licensed-modal-shell 类（内容限高 + 正文区滚动，
+ * 防底部实例标识被裁）；全站弹窗垂直居中由 styles.css 全局规则统一处理。
  */
 
 import { useEffect, useState } from 'react';
@@ -88,7 +90,7 @@ export default function LicensedBadge({ status: statusProp }: { status?: License
           {label}
         </Tag>
       </span>
-      <Modal title={t('授权信息')} visible={visible} onCancel={() => setVisible(false)} footer={null} width={520}>
+      <Modal title={t('授权信息')} visible={visible} onCancel={() => setVisible(false)} footer={null} width={520} className="licensed-modal-shell">
         <div className="licensed-modal">
           <div className={`licensed-hero licensed-hero--${color}`}>
             <div className="licensed-hero__icon">
