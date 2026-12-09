@@ -1,3 +1,13 @@
+## 2026-12-09 批次 · 后台入口复刻（按原版 tigshop 入口方案对齐；i18n 按用户决定保留异步版）
+
+### 变更
+
+- **条目 1 回退：删除启动屏（原版有·我方对齐）**：`admin-semi/index.html` 删除提速包刚加的 boot 启动壳（顶部进度条 + spinner + 整段内联样式与壳 DOM），body 只留空 `#root`，与原版一样零启动屏——入口路径无任何等待门，不需要遮等待的壳。`styles.css` 的 `.i18n-loading` 同步撤掉顶部进度条（`::before` 与配套 keyframes），收敛为中性 spinner + 文案（见条目 4 的保留差异）。
+- **条目 2 回退：撤销 vendor-semi 聚合（原版有·我方对齐）**：`admin-semi/vite.config.ts` 删除提速包新增的 `@douyinfe → vendor-semi` manualChunks 规则。聚合 chunk 作为入口静态依赖被 modulepreload 挂上首屏关键路径，冷开总账（约 1.83MB raw）反而大过拆包前；撤销后 Semi 回归自然切分（壳层共用组件进入口/共享块、页面专属组件进各自页面块），与 2026-11-19 第二轮口径一致。入口回归约 933KB raw 的单包形态属预期，不要再为数字好看做聚合。
+- **条目 5：全局配置三层先行（原版有·我方对齐）**：学原版 config store「内置全量默认值 + localStorage persist 同步重水合 + 接口异步合并」——新增 `admin-semi/src/globalSettings.ts`（`DEFAULT_GLOBAL_SETTINGS` 出厂默认对象、`admin_global_settings_v1` 整份配置存档、快照合成与合并回写）；`App.tsx` 的 appearance/mallSettings 首帧状态改由快照同步初始化（此前 appearance 恒出厂默认、mallSettings 恒 null，均等接口回来才变真值），接口结果经 `applyGlobalSettings` 合并回写 localStorage 层，接口失败时保持本地先行值（不再把已重水合外观打回默认）；设置页保存成功原本就走 `applyGlobalSettings`（onSaved），保存闭环由此补齐——新值同时进状态、外观缓存与全局存档。`theme.ts` 的 `saveAppearance` 补存 `adminLightLogo`（此前只存三项、logo 首帧恒空）；`mall.ts` 模块缓存以存档同步播种、`setMallSettings` 同步合并回写全局存档。渲染只依赖默认值与 localStorage 两层，接口永远在渲染后补。
+- **条目 4 不执行（用户 2026-12-09 拍板）**：不按原版字面删除 i18n 运行时、不写死 locale——多语言切换功能保留，现异步版（默认中文不堵门、非默认语言只等当前语言一份）即等效实现。与原版「零启动屏」的唯一保留差异：非默认语言首启在语言包就绪前仍有 `.i18n-loading` 中性占位（默认中文环境不出现）。
+- **条目 3/6/7/8 核验已一致、未动代码**：main.tsx 纯同步直达 render（列为红线）；未登录第一眼只依赖静态资源 + 登录页 chunk（globalSettings/fontSettings/授权状态请求全部以登录态为前置）；菜单为代码内置 adminMenu.tsx（原版为接口下发，形态不同效果等效）；Semi 组件样式随 chunk 输出、入口无全量 semi.min.css。条目 9 版本管理不复刻（hash 文件名 + immutable 强缓存已等效）。
+
 ## 2026-12-09 批次 · 后台切页流畅度第二包（导航提交语义 + 参考数据全局化，按原版机制对齐）
 
 ### 变更

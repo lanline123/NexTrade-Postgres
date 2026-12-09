@@ -1,4 +1,5 @@
 import { apiGet } from './api';
+import { getStoredGlobalSettings, saveGlobalSettingsCache } from './globalSettings';
 
 export interface MallSettings {
   clientDefaultUse?: unknown;
@@ -8,11 +9,19 @@ export interface MallSettings {
 
 const IS_STORE = (import.meta.env.VITE_IS_STORE ?? '0') === '1';
 
-let cache: MallSettings | null = null;
+// 三层先行（2026-12-09 入口复刻条目 5）：模块级缓存以 localStorage 里的上次
+// 全局配置同步播种——首帧 resolveMallUrl 就能用上次的 pcDomain/h5Domain，
+// 不必等 loadMallSettings 的接口回来（接口合并由 App 的 globalSettings
+// 拉取经 setMallSettings 后补）。无存档时保持 null，原有按需拉取不变。
+const storedGlobal = getStoredGlobalSettings();
+let cache: MallSettings | null = storedGlobal ? (storedGlobal as MallSettings) : null;
 let inflight: Promise<MallSettings | null> | null = null;
 
 export function setMallSettings(settings: MallSettings | null | undefined) {
   cache = settings || null;
+  // 保存闭环：新值同步合并回全局配置的 localStorage 层，别让旧缓存下次
+  // 首帧把新设置盖回去。
+  if (settings) saveGlobalSettingsCache(settings as Record<string, unknown>);
 }
 
 export function getMallSettings(): MallSettings | null {

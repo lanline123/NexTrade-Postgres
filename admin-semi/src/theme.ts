@@ -24,6 +24,9 @@ export function saveAppearance(settings: AppearanceSettings) {
         navTheme: settings.navTheme || 'light',
         primaryColor: settings.primaryColor || 'blue',
         layout: settings.layout || 'default',
+        // 2026-12-09：logo 一并落盘，配合 globalSettings 三层先行——首帧的
+        // AdminLayout logo 不再等接口回来才换上真值（此前只存三项，logo 恒空）。
+        adminLightLogo: settings.adminLightLogo || '',
       }),
     );
   } catch {

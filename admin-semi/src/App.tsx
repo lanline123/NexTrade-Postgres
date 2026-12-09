@@ -1,6 +1,7 @@
 import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiGet, clearToken, enterDemo, getToken, isDemo } from './api';
 import { applyAppearance, saveAppearance, type AppearanceSettings } from './theme';
+import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from './globalSettings';
 import AdminLayout, { type PageKey } from './layout/AdminLayout';
 import {
   resolveMallUrl,
@@ -1706,12 +1707,22 @@ function PageLoadingFallback() {
 export default function App() {
   const [authed, setAuthed] = useState(() => Boolean(getToken() || isDemo()));
   const [page, setPage] = useState<string>(initialPage);
-  const [appearance, setAppearance] = useState<AppearanceSettings>({
-    navTheme: 'light',
-    primaryColor: 'blue',
-    layout: 'default',
+  // 全局配置三层先行（2026-12-09 入口复刻条目 5）：首帧状态直接由
+  // 「内置默认值 + localStorage 上次真值」同步合成（getGlobalSettingsSnapshot），
+  // 渲染不等接口；下方 effect 的接口结果回来后经 applyGlobalSettings 异步
+  // 合并覆盖。对齐原版 tigshop config store 的默认值 + persist 重水合形态。
+  const [appearance, setAppearance] = useState<AppearanceSettings>(() => {
+    const snapshot = getGlobalSettingsSnapshot();
+    return {
+      navTheme: (snapshot.navTheme as string) || 'light',
+      primaryColor: (snapshot.primaryColor as string) || 'blue',
+      layout: (snapshot.layout as string) || 'default',
+      adminLightLogo: (snapshot.adminLightLogo as string) || '',
+    };
   });
-  const [mallSettings, setMallSettings] = useState<MallSettings | null>(null);
+  const [mallSettings, setMallSettings] = useState<MallSettings | null>(
+    () => getGlobalSettingsSnapshot() as MallSettings,
+  );
 
   const applyAndStore = (values: AppearanceSettings) => {
     const next = {
@@ -1726,6 +1737,9 @@ export default function App() {
   };
 
   const applyGlobalSettings = (values: Record<string, unknown>) => {
+    // 接口合并回写：整份配置合并进 localStorage 层（第三层），下次首帧即真值；
+    // 设置页保存成功也走这里（onSaved），保存闭环由此与外观缓存一并完成。
+    saveGlobalSettingsCache(values);
     applyAndStore(values as unknown as AppearanceSettings);
     setMallSettings(values as MallSettings);
     cacheMallSettings(values as MallSettings);
@@ -1735,7 +1749,9 @@ export default function App() {
     if (!authed) return;
     apiGet<Record<string, unknown>>('/setting/config/globalSettings')
       .then((result) => applyGlobalSettings(result || {}))
-      .catch(() => applyAppearance({}));
+      // 接口失败时保持本地先行值（默认值 + localStorage），不再像旧版那样
+      // applyAppearance({}) 把已重水合的外观打回出厂默认。
+      .catch(() => undefined);
   }, [authed]);
 
   // 网站字体：登录后拉取字体配置并应用后台字体（失败时保持系统默认字体）
