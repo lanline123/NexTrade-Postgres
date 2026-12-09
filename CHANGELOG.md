@@ -1,3 +1,12 @@
+## 2026-12-09 批次 · 后台概述页内容加载提速（趋势去重 + 分区块渲染 + 图表库移出关键路径）
+
+### 变更
+
+- **病根（排查实证）**：概述页慢不在后端——生产 `panel/index` 8 条 SQL 合计约 3.6ms、`statisticalData` 约 2.7ms，接口返回均几百字节；慢在前端串行结构三处：① Dashboard 静态引入 TrendChart，echarts 的 vendor-charts 大包（516KB raw / 175KB gzip）压在页面挂载关键路径上，数据请求必须等它下载解析完才发出；② 整页被一个全局 Spin + `Promise.all([panel/index, order/list])` 锁住，统计卡/待办/快捷入口全部陪等最慢的接口；③ 成交趋势与访问趋势两个 effect 挂载时各请求一次同参数 `statisticalData?days=7`（接口一次返回两组序列，各取一半、重复一遍往返）。本批只改 `admin-semi/src/pages/Dashboard.tsx`，后端接口与 SQL 不动。
+- **趋势请求去重（我方新增接线）**：新增按天数共享的 `loadTrend(days)`——同 days 结果缓存 + 在途请求去重，全页同一参数只发一次请求；成交/访问两个 effect 各自订阅自己 days 的结果并分发两图，各自的 loading 与错误互不影响；切换天数（7/15/30）时每个新 days 也只发一次，另一图切到同一 days 时直接命中缓存零请求。
+- **拆全局 Spin、分区块渲染（我方新增接线）**：主数据拆为两个独立 effect——统计卡与待处理事项只等 `panel/index`（各自 Spin），最新订单只等 `order/list`（Table 自带 loading），快捷入口与页面壳立即渲染、不再被任何接口罩住；任一区块失败只回退该区块原有的 mock 兜底，不拖累其他区块。顺带清掉从未被赋值的死状态 `trendData`。
+- **图表库移出关键路径（我方新增接线）**：TrendChart 改 `React.lazy` 真懒加载 + Suspense，Dashboard 本体先挂载、先发全部数据请求；图表区块以与成图同高（276/260px）的固定高度占位等 chunk 就绪后画图，避免布局抖动。产物形态：Dashboard chunk 不再静态依赖 vendor-charts，echarts 只随 TrendChart 子 chunk 加载。
+
 ## 2026-12-09 批次 · 后台一级菜单样式回退（底色配方批的侧栏部分撤销）
 
 ### 变更

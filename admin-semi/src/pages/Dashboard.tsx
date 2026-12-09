@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Button,
   Card,
@@ -24,8 +24,11 @@ import { apiGet, isDemo } from '../api';
 import { mockDashboard, mockOrders } from '../mock';
 import type { DashboardData, OrderRow } from '../types';
 import type { PageKey } from '../layout/AdminLayout';
-import TrendChart from '../components/TrendChart';
 import ClientUpdateAlert from '../components/ClientUpdateAlert';
+
+// 图表库（echarts / vendor-charts）真懒加载：不在 Dashboard 模块图内静态引入，
+// Dashboard 本体先挂载、先发数据请求，图表 chunk 就绪后再画图。
+const TrendChart = lazy(() => import('../components/TrendChart'));
 import { useI18n } from '../i18n';
 
 const { Text } = Typography;
@@ -48,76 +51,115 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
   const { t } = useI18n();
   const [data, setData] = useState<DashboardData | null>(isDemo() ? mockDashboard : null);
   const [orders, setOrders] = useState<OrderRow[]>(isDemo() ? mockOrders : []);
-  const [trendData, setTrendData] = useState<{ labels: string[]; orderAmount: number[]; orderNum: number[]; access: number[] } | null>(null);
   const [accessDays, setAccessDays] = useState(7);
   const [trendDays, setTrendDays] = useState(7);
   const [salesTrend, setSalesTrend] = useState<{ labels: string[]; orderAmount: number[] } | null>(null);
   const [accessTrend, setAccessTrend] = useState<{ labels: string[]; access: number[] } | null>(null);
-  const [loading, setLoading] = useState(!isDemo());
+  // 分区块 loading：统计卡/待办、最新订单、两张趋势图各自等待，不再整页一个全局 Spin
+  const [panelLoading, setPanelLoading] = useState(!isDemo());
+  const [ordersLoading, setOrdersLoading] = useState(!isDemo());
+  const [salesLoading, setSalesLoading] = useState(!isDemo());
+  const [accessLoading, setAccessLoading] = useState(!isDemo());
 
+  // 统计卡/待办：只等 panel/index
   useEffect(() => {
     if (isDemo()) return;
     let alive = true;
-    setLoading(true);
-    Promise.all([
-      apiGet<DashboardData>('/panel/panel/index'),
-      apiGet<{ records: OrderRow[] }>('/order/order/list', { page: 1, size: 5 }),
-    ])
-      .then(([dashboard, orderPage]) => {
+    setPanelLoading(true);
+    apiGet<DashboardData>('/panel/panel/index')
+      .then((dashboard) => {
         if (!alive) return;
         setData(dashboard);
-        setOrders(orderPage.records || []);
       })
       .catch(() => {
         if (!alive) return;
         setData(mockDashboard);
-        setOrders(mockOrders);
       })
-      .finally(() => alive && setLoading(false));
+      .finally(() => alive && setPanelLoading(false));
     return () => {
       alive = false;
     };
   }, []);
 
-  // 成交趋势(独立按天数加载)
+  // 最新订单：只等 order/list
   useEffect(() => {
     if (isDemo()) return;
     let alive = true;
-    apiGet<{
+    setOrdersLoading(true);
+    apiGet<{ records: OrderRow[] }>('/order/order/list', { page: 1, size: 5 })
+      .then((orderPage) => {
+        if (!alive) return;
+        setOrders(orderPage.records || []);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setOrders(mockOrders);
+      })
+      .finally(() => alive && setOrdersLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // 趋势数据按天数共享：statisticalData 一次返回成交额+访问量两组序列，
+  // 同一 days 全页只发一次请求（缓存+在途去重），两图各自订阅、各自 loading/错误互不影响。
+  const trendCacheRef = useRef(new Map<number, { labels: string[]; orderAmount: number[]; access: number[] }>());
+  const trendInflightRef = useRef(new Map<number, Promise<{ labels: string[]; orderAmount: number[]; access: number[] }>>());
+  const loadTrend = (days: number) => {
+    const cached = trendCacheRef.current.get(days);
+    if (cached) return Promise.resolve(cached);
+    const inflight = trendInflightRef.current.get(days);
+    if (inflight) return inflight;
+    const request = apiGet<{
       horizontalAxis: string[];
       longitudinalAxisOrderAmount: number[];
-    }>('/panel/panel/statisticalData', { days: trendDays })
+      longitudinalAxisAccess: number[];
+    }>('/panel/panel/statisticalData', { days })
       .then((result) => {
-        if (!alive) return;
-        if (result?.horizontalAxis?.length) {
-          setSalesTrend({
-            labels: result.horizontalAxis,
-            orderAmount: result.longitudinalAxisOrderAmount,
-          });
-        }
+        const shaped = {
+          labels: result?.horizontalAxis || [],
+          orderAmount: result?.longitudinalAxisOrderAmount || [],
+          access: result?.longitudinalAxisAccess || [],
+        };
+        trendCacheRef.current.set(days, shaped);
+        trendInflightRef.current.delete(days);
+        return shaped;
       })
-      .catch(() => undefined);
+      .catch((error) => {
+        trendInflightRef.current.delete(days);
+        throw error;
+      });
+    trendInflightRef.current.set(days, request);
+    return request;
+  };
+
+  // 成交趋势(按天数加载，与访问趋势共享请求)
+  useEffect(() => {
+    if (isDemo()) return;
+    let alive = true;
+    setSalesLoading(true);
+    loadTrend(trendDays)
+      .then((shaped) => {
+        if (!alive) return;
+        setSalesTrend({ labels: shaped.labels, orderAmount: shaped.orderAmount });
+      })
+      .catch(() => undefined)
+      .finally(() => alive && setSalesLoading(false));
     return () => { alive = false; };
   }, [trendDays]);
 
-  // 访问趋势(独立按天数加载)
+  // 访问趋势(按天数加载，与成交趋势共享请求)
   useEffect(() => {
     if (isDemo()) return;
     let alive = true;
-    apiGet<{
-      horizontalAxis: string[];
-      longitudinalAxisAccess: number[];
-    }>('/panel/panel/statisticalData', { days: accessDays })
-      .then((result) => {
+    setAccessLoading(true);
+    loadTrend(accessDays)
+      .then((shaped) => {
         if (!alive) return;
-        if (result?.horizontalAxis?.length) {
-          setAccessTrend({
-            labels: result.horizontalAxis,
-            access: result.longitudinalAxisAccess,
-          });
-        }
+        setAccessTrend({ labels: shaped.labels, access: shaped.access });
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => alive && setAccessLoading(false));
     return () => { alive = false; };
   }, [accessDays]);
 
@@ -153,9 +195,9 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
   ];
 
   return (
-    <Spin spinning={loading} wrapperClassName="full-width">
-      <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
+    <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
         <ClientUpdateAlert onNavigate={onNavigate} />
+        <Spin spinning={panelLoading} wrapperClassName="full-width">
         <Row gutter={16} style={{ width: '100%' }}>
           {stats.map((stat) => (
             <Col span={6} key={stat.label}>
@@ -185,6 +227,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
             </Col>
           ))}
         </Row>
+        </Spin>
 
         <Row gutter={16} style={{ width: '100%' }}>
           <Col span={16}>
@@ -208,7 +251,11 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
               shadows="hover"
               className="chart-card"
             >
-              <TrendChart height={276} labels={salesTrend?.labels || []} data={salesTrend?.orderAmount || []} />
+              <Spin spinning={salesLoading}>
+                <Suspense fallback={<div style={{ width: '100%', height: 276 }} />}>
+                  <TrendChart height={276} labels={salesTrend?.labels || []} data={salesTrend?.orderAmount || []} />
+                </Suspense>
+              </Spin>
             </Card>
           </Col>
 
@@ -223,6 +270,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
               shadows="hover"
               className="todo-card"
             >
+              <Spin spinning={panelLoading}>
               {[
                 { label: t('待发货订单'), value: data?.awaitShip ?? 0, page: 'orders' as PageKey, icon: <IconOrderedList /> },
                 { label: t('待付款订单'), value: data?.awaitPay ?? 0, page: 'orders' as PageKey, icon: <IconCreditCard /> },
@@ -242,6 +290,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
                   <Tag color={(item.value > 0 ? 'orange' : 'grey') as any}>{item.value}</Tag>
                 </button>
               ))}
+              </Spin>
             </Card>
           </Col>
         </Row>
@@ -269,13 +318,17 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
               shadows="hover"
               className="chart-card"
             >
-              <TrendChart
-                height={260}
-                labels={accessTrend?.labels || []}
-                data={accessTrend?.access || []}
-                name={t('访问量')}
-                yAxisPrefix=""
-              />
+              <Spin spinning={accessLoading}>
+                <Suspense fallback={<div style={{ width: '100%', height: 260 }} />}>
+                  <TrendChart
+                    height={260}
+                    labels={accessTrend?.labels || []}
+                    data={accessTrend?.access || []}
+                    name={t('访问量')}
+                    yAxisPrefix=""
+                  />
+                </Suspense>
+              </Spin>
             </Card>
           </Col>
         </Row>
@@ -294,6 +347,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
             >
               <Table
                 dataSource={orders}
+                loading={ordersLoading}
                 pagination={false}
                 rowKey="orderId"
                 columns={[
@@ -328,7 +382,6 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
             </Card>
           </Col>
         </Row>
-      </Space>
-    </Spin>
+    </Space>
   );
 }
