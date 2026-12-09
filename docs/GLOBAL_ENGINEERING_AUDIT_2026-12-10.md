@@ -228,3 +228,25 @@ PR #2 当时仍基于旧 main SHA `7a8e34182a06be75410c2c1fb281a598876052b1`；m
 - 异步任务、消息重试、可观测性、依赖安全和前端质量体系。
 
 后续必须继续按“一个专项审计报告一个 PR、一个整改主题一个 PR”的方式推进。
+
+
+## 10. 工程治理三大专项审计（2026-12-10）
+
+按用户指定顺序，新增三份可直接交给实现 AI 的详细审计：
+
+1. [PR #10：代码结构与技术债务拆解](https://github.com/lanline123/NexTrade-Postgres/pull/10) — 全仓库大文件热点、Admin App / Rust services / PC/H5/POS 页面拆分建议、模块依赖方向、遗留资产治理和安全重构方法。
+2. [PR #11：工程规范与质量门禁](https://github.com/lanline123/NexTrade-Postgres/pull/11) — 多前端 scripts 差异、ESLint/Prettier/Stylelint、Rust fmt/clippy、API 权限默认拒绝、OpenAPI 契约、PostgreSQL migration、secret scanning、测试金字塔、分支保护。
+3. [PR #12：Admin 页面基座、组件与 CSS](https://github.com/lanline123/NexTrade-Postgres/pull/12) — AdminPage 页面契约、宽度/间距 Token、公共表格/筛选/表单/状态组件、iframe 宽度诊断、PC legacy SCSS、POS legacy CSS、H5 平台边界。
+
+## 11. 治理顺序与安全前置条件
+
+用户要求的治理顺序为：
+- 第一阶段：代码结构/屎山拆解；
+- 第二阶段：工程规范与质量门禁；
+- 第三阶段：页面、组件与 CSS 复用。
+
+但安全资金问题不能等待三阶段结束。PR #6 的支付回调验签、PR #4/#7 的身份和退款幂等、PR #8/#9 的订单库存和租户隔离属于独立的生产风险，应与第一阶段并行优先修复。任何重构不得延后或弱化这些修复。
+
+## 12. 完整性声明
+
+当前已完成仓库级文件/目录/体积盘点和主要入口/代表性热点的静态审计，并形成三份实施级报告。由于仓库包含 4,798 个 tracked files，本轮没有逐行人工审阅全部文件，也没有完成浏览器全页面 computed-style 扫描、全量 AST 重复代码扫描、完整 Cargo 依赖图、数据库 migration replay 或生产压测。因此不能声称“每一行代码已审计无遗漏”。后续实现 PR 必须补足机器化扫描与运行时验证，并更新风险台账状态。
