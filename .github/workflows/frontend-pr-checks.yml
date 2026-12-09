@@ -1,0 +1,118 @@
+name: frontend-pr-checks
+
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'admin-semi/**'
+      - 'pc-semi/**'
+      - 'uniapp-react/**'
+      - 'pos-semi/**'
+      - '.github/workflows/**'
+  push:
+    branches: [main, master]
+    paths:
+      - 'admin-semi/**'
+      - 'pc-semi/**'
+      - 'uniapp-react/**'
+      - 'pos-semi/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  admin:
+    name: Admin build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # admin's coupon CSS prebuild consumes the shared Sass dependency from pc-semi.
+      - name: Install pc-semi dependencies (shared Sass)
+        working-directory: pc-semi
+        run: npm ci --no-audit --no-fund
+      - name: Install admin dependencies
+        working-directory: admin-semi
+        run: npm ci --no-audit --no-fund
+      - name: Build admin-semi
+        working-directory: admin-semi
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+
+  pc:
+    name: PC typecheck and build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pc-semi/package-lock.json
+      - name: Install dependencies
+        working-directory: pc-semi
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Semi CSS
+        working-directory: pc-semi
+        run: node scripts/copy-semi-css.mjs
+      - name: Typecheck
+        working-directory: pc-semi
+        run: npm run typecheck
+      - name: Build Next.js application
+        working-directory: pc-semi
+        env:
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build:next
+
+  h5:
+    name: H5 typecheck and build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: uniapp-react/package-lock.json
+      - name: Install dependencies
+        working-directory: uniapp-react
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Typecheck
+        working-directory: uniapp-react
+        run: npm run typecheck
+      - name: Build H5
+        working-directory: uniapp-react
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:h5
+
+  pos:
+    name: POS build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pos-semi/package-lock.json
+      - name: Install dependencies
+        working-directory: pos-semi
+        run: npm ci --no-audit --no-fund
+      - name: Build POS
+        working-directory: pos-semi
+        run: npm run build
