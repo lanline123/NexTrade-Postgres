@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiGet, clearToken, enterDemo, getToken, isDemo } from './api';
 import { applyAppearance, saveAppearance, type AppearanceSettings } from './theme';
 import AdminLayout, { type PageKey } from './layout/AdminLayout';
@@ -8,320 +8,963 @@ import {
   type MallSettings,
 } from './mall';
 import { CountrySelectField, ShopRegionCascaderField } from './components/RegionSettingFields';
-const Login = lazy(() => import('./pages/Login'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Products = lazy(() => import('./pages/Products'));
-const Orders = lazy(() => import('./pages/Orders'));
-const Members = lazy(() => import('./pages/Members'));
-const Content = lazy(() => import('./pages/Content'));
-const Brands = lazy(() => import('./pages/Brands'));
-const ProductGroups = lazy(() => import('./pages/ProductGroups'));
-const Categories = lazy(() => import('./pages/Categories'));
-const ProductServices = lazy(() => import('./pages/ProductServices'));
-const Comments = lazy(() => import('./pages/Comments'));
-const AttributesTemplates = lazy(() => import('./pages/AttributesTemplates'));
-const FriendLinks = lazy(() => import('./pages/FriendLinks'));
-const Regions = lazy(() => import('./pages/Regions'));
-const LogisticsCompanies = lazy(() => import('./pages/LogisticsCompanies'));
-const AppVersion = lazy(() => import('./pages/AppVersion'));
-const SystemUpdate = lazy(() => import('./pages/SystemUpdate'));
-const ClientRelease = lazy(() => import('./pages/ClientRelease'));
-const StoreWorkbench = lazy(() => import('./pages/StoreWorkbench'));
-const AccountSecuritySettings = lazy(() => import('./pages/AccountSecuritySettings'));
-const AdminLogs = lazy(() => import('./pages/AdminLogs'));
-const AdminUsers = lazy(() => import('./pages/AdminUsers'));
-const Roles = lazy(() => import('./pages/Roles'));
-const AgreementPage = lazy(() => import('./pages/AgreementPage'));
-const AccountManage = lazy(() => import('./pages/AccountManage'));
-const TaxRates = lazy(() => import('./pages/TaxRates'));
-const ShippingTypes = lazy(() => import('./pages/ShippingTypes'));
-const ShippingSettingsPage = lazy(() => import('./pages/ShippingSettings'));
+const loadLogin = () => import('./pages/Login');
+const Login = lazy(loadLogin);
+const loadDashboard = () => import('./pages/Dashboard');
+const Dashboard = lazy(loadDashboard);
+const loadProducts = () => import('./pages/Products');
+const Products = lazy(loadProducts);
+const loadOrders = () => import('./pages/Orders');
+const Orders = lazy(loadOrders);
+const loadMembers = () => import('./pages/Members');
+const Members = lazy(loadMembers);
+const loadContent = () => import('./pages/Content');
+const Content = lazy(loadContent);
+const loadBrands = () => import('./pages/Brands');
+const Brands = lazy(loadBrands);
+const loadProductGroups = () => import('./pages/ProductGroups');
+const ProductGroups = lazy(loadProductGroups);
+const loadCategories = () => import('./pages/Categories');
+const Categories = lazy(loadCategories);
+const loadProductServices = () => import('./pages/ProductServices');
+const ProductServices = lazy(loadProductServices);
+const loadComments = () => import('./pages/Comments');
+const Comments = lazy(loadComments);
+const loadAttributesTemplates = () => import('./pages/AttributesTemplates');
+const AttributesTemplates = lazy(loadAttributesTemplates);
+const loadFriendLinks = () => import('./pages/FriendLinks');
+const FriendLinks = lazy(loadFriendLinks);
+const loadRegions = () => import('./pages/Regions');
+const Regions = lazy(loadRegions);
+const loadLogisticsCompanies = () => import('./pages/LogisticsCompanies');
+const LogisticsCompanies = lazy(loadLogisticsCompanies);
+const loadAppVersion = () => import('./pages/AppVersion');
+const AppVersion = lazy(loadAppVersion);
+const loadSystemUpdate = () => import('./pages/SystemUpdate');
+const SystemUpdate = lazy(loadSystemUpdate);
+const loadClientRelease = () => import('./pages/ClientRelease');
+const ClientRelease = lazy(loadClientRelease);
+const loadStoreWorkbench = () => import('./pages/StoreWorkbench');
+const StoreWorkbench = lazy(loadStoreWorkbench);
+const loadAccountSecuritySettings = () => import('./pages/AccountSecuritySettings');
+const AccountSecuritySettings = lazy(loadAccountSecuritySettings);
+const loadAdminLogs = () => import('./pages/AdminLogs');
+const AdminLogs = lazy(loadAdminLogs);
+const loadAdminUsers = () => import('./pages/AdminUsers');
+const AdminUsers = lazy(loadAdminUsers);
+const loadRoles = () => import('./pages/Roles');
+const Roles = lazy(loadRoles);
+const loadAgreementPage = () => import('./pages/AgreementPage');
+const AgreementPage = lazy(loadAgreementPage);
+const loadAccountManage = () => import('./pages/AccountManage');
+const AccountManage = lazy(loadAccountManage);
+const loadTaxRates = () => import('./pages/TaxRates');
+const TaxRates = lazy(loadTaxRates);
+const loadShippingTypes = () => import('./pages/ShippingTypes');
+const ShippingTypes = lazy(loadShippingTypes);
+const loadShippingSettingsPage = () => import('./pages/ShippingSettings');
+const ShippingSettingsPage = lazy(loadShippingSettingsPage);
 import type { ConfigRendererContext, ConfigFieldGroup, ConfigFieldRule, ConfigNumberLimit } from './pages/AutoConfigPage';
-const AutoConfigPage = lazy(() => import('./pages/AutoConfigPage'));
-const BusinessLicenseConfigField = lazy(() => import('./pages/AutoConfigPage').then((m) => ({ default: m.BusinessLicenseConfigField })));
-const CopyrightConfigField = lazy(() => import('./pages/AutoConfigPage').then((m) => ({ default: m.CopyrightConfigField })));
-const TechSupportConfigField = lazy(() => import('./pages/AutoConfigPage').then((m) => ({ default: m.TechSupportConfigField })));
+const loadAutoConfigPage = () => import('./pages/AutoConfigPage');
+const AutoConfigPage = lazy(loadAutoConfigPage);
+const loadBusinessLicenseConfigField = () => import('./pages/AutoConfigPage').then((m) => ({ default: m.BusinessLicenseConfigField }));
+const BusinessLicenseConfigField = lazy(loadBusinessLicenseConfigField);
+const loadCopyrightConfigField = () => import('./pages/AutoConfigPage').then((m) => ({ default: m.CopyrightConfigField }));
+const CopyrightConfigField = lazy(loadCopyrightConfigField);
+const loadTechSupportConfigField = () => import('./pages/AutoConfigPage').then((m) => ({ default: m.TechSupportConfigField }));
+const TechSupportConfigField = lazy(loadTechSupportConfigField);
 import MultilingualInput from './components/MultilingualInput';
 import AfterSalesReasonField from './config/AfterSalesReasonField';
-const LogisticsSettings = lazy(() => import('./pages/LogisticsSettings'));
-const PayLogs = lazy(() => import('./pages/PayLogs'));
-const RefundLogs = lazy(() => import('./pages/RefundLogs'));
-const BalanceLogs = lazy(() => import('./pages/BalanceLogs'));
-const StaffWalletLogs = lazy(() => import('./pages/StaffWalletLogs'));
-const BuyerShow = lazy(() => import('./pages/BuyerShow'));
-const IntegralLogs = lazy(() => import('./pages/IntegralLogs'));
-const RefundApplyList = lazy(() => import('./pages/FinanceLists').then((m) => ({ default: m.RefundApplyList })));
-const WithdrawApplyList = lazy(() => import('./pages/FinanceLists').then((m) => ({ default: m.WithdrawApplyList })));
-const RechargeOrderList = lazy(() => import('./pages/FinanceLists').then((m) => ({ default: m.RechargeOrderList })));
-const UserInvoiceList = lazy(() => import('./pages/FinanceLists').then((m) => ({ default: m.UserInvoiceList })));
-const OrderInvoiceList = lazy(() => import('./pages/FinanceLists').then((m) => ({ default: m.OrderInvoiceList })));
-const DepositRules = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositRules })));
-const DepositAccounts = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositAccounts })));
-const DepositQuery = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositQuery })));
-const DepositAudit = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositAudit })));
-const DepositLogs = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositLogs })));
-const CategoryFeeRules = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.CategoryFeeRules })));
-const MerchantApplications = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.MerchantApplications })));
-const SubMerchants = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.SubMerchants })));
-const ProfitSharing = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.ProfitSharing })));
-const StatementDownload = lazy(() => import('./pages/FinanceMoreLists').then((m) => ({ default: m.StatementDownload })));
-const PosWorkbench = lazy(() => import('./pages/PosPages').then((m) => ({ default: m.PosWorkbench })));
-const CashierDevices = lazy(() => import('./pages/PosPages').then((m) => ({ default: m.CashierDevices })));
-const PosCashierList = lazy(() => import('./pages/PosCashierList'));
-const ReceiptPrintersPage = lazy(() => import('./pages/ReceiptPrinters'));
-const PaymentSettings = lazy(() => import('./pages/PaymentSettings'));
-const NoticeSettings = lazy(() => import('./pages/NoticeSettings'));
-const WithdrawalSettings = lazy(() => import('./pages/WithdrawalSettings'));
-const ProfitSharingSettings = lazy(() => import('./pages/ProfitSharingSettings'));
-const DepositSettings = lazy(() => import('./pages/DepositSettings'));
-const PriceDisplaySettings = lazy(() => import('./pages/PriceDisplaySettings'));
-const PaidCancelRefundSettings = lazy(() => import('./pages/PaidCancelRefundSettings'));
-const GiftOrderSettings = lazy(() => import('./pages/GiftOrderSettings'));
-const KitchenBoard = lazy(() => import('./pages/KitchenBoard'));
-const AdCampaignManage = lazy(() => import('./pages/AdCampaignManage'));
-const AdSettingsPage = lazy(() => import('./pages/AdSettings'));
-const AdPromotionManage = lazy(() => import('./pages/selfService/AdPromotion'));
-const BuyStyleSettings = lazy(() => import('./pages/BuyStyleSettings'));
-const SystemModeSettings = lazy(() => import('./pages/SystemModeSettings'));
-const FederationSettings = lazy(() => import('./pages/FederationSettings'));
-const SiteClone = lazy(() => import('./pages/SiteClone'));
-const TakeoutManage = lazy(() => import('./pages/TakeoutManage'));
-const StoreMapDistribution = lazy(() => import('./pages/StoreMapDistribution'));
-const PlatformAnnouncements = lazy(() => import('./pages/PlatformAnnouncements'));
-const OrgOverview = lazy(() => import('./pages/OrgOverview'));
-const HubLinks = lazy(() => import('./pages/HubLinks'));
-const HubPairing = lazy(() => import('./pages/HubPairing'));
-const MyLinks = lazy(() => import('./pages/MyLinks'));
-const HubCredentials = lazy(() => import('./pages/HubCredentials'));
-const HubAggregation = lazy(() => import('./pages/HubAggregation'));
-const HubMembers = lazy(() => import('./pages/HubMembers'));
-const HubOrders = lazy(() => import('./pages/HubOrders'));
-const HubSso = lazy(() => import('./pages/HubSso'));
-const HubConfig = lazy(() => import('./pages/HubConfig'));
-const HubXOrders = lazy(() => import('./pages/HubXOrders'));
-const HubWallet = lazy(() => import('./pages/HubWallet'));
-const HubSettlement = lazy(() => import('./pages/HubSettlement'));
-const FeedKeys = lazy(() => import('./pages/FeedKeys'));
-const UpstreamSources = lazy(() => import('./pages/UpstreamSources'));
-const FontSettings = lazy(() => import('./pages/FontSettings'));
+const loadLogisticsSettings = () => import('./pages/LogisticsSettings');
+const LogisticsSettings = lazy(loadLogisticsSettings);
+const loadPayLogs = () => import('./pages/PayLogs');
+const PayLogs = lazy(loadPayLogs);
+const loadRefundLogs = () => import('./pages/RefundLogs');
+const RefundLogs = lazy(loadRefundLogs);
+const loadBalanceLogs = () => import('./pages/BalanceLogs');
+const BalanceLogs = lazy(loadBalanceLogs);
+const loadStaffWalletLogs = () => import('./pages/StaffWalletLogs');
+const StaffWalletLogs = lazy(loadStaffWalletLogs);
+const loadBuyerShow = () => import('./pages/BuyerShow');
+const BuyerShow = lazy(loadBuyerShow);
+const loadIntegralLogs = () => import('./pages/IntegralLogs');
+const IntegralLogs = lazy(loadIntegralLogs);
+const loadRefundApplyList = () => import('./pages/FinanceLists').then((m) => ({ default: m.RefundApplyList }));
+const RefundApplyList = lazy(loadRefundApplyList);
+const loadWithdrawApplyList = () => import('./pages/FinanceLists').then((m) => ({ default: m.WithdrawApplyList }));
+const WithdrawApplyList = lazy(loadWithdrawApplyList);
+const loadRechargeOrderList = () => import('./pages/FinanceLists').then((m) => ({ default: m.RechargeOrderList }));
+const RechargeOrderList = lazy(loadRechargeOrderList);
+const loadUserInvoiceList = () => import('./pages/FinanceLists').then((m) => ({ default: m.UserInvoiceList }));
+const UserInvoiceList = lazy(loadUserInvoiceList);
+const loadOrderInvoiceList = () => import('./pages/FinanceLists').then((m) => ({ default: m.OrderInvoiceList }));
+const OrderInvoiceList = lazy(loadOrderInvoiceList);
+const loadDepositRules = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositRules }));
+const DepositRules = lazy(loadDepositRules);
+const loadDepositAccounts = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositAccounts }));
+const DepositAccounts = lazy(loadDepositAccounts);
+const loadDepositQuery = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositQuery }));
+const DepositQuery = lazy(loadDepositQuery);
+const loadDepositAudit = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositAudit }));
+const DepositAudit = lazy(loadDepositAudit);
+const loadDepositLogs = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.DepositLogs }));
+const DepositLogs = lazy(loadDepositLogs);
+const loadCategoryFeeRules = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.CategoryFeeRules }));
+const CategoryFeeRules = lazy(loadCategoryFeeRules);
+const loadMerchantApplications = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.MerchantApplications }));
+const MerchantApplications = lazy(loadMerchantApplications);
+const loadSubMerchants = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.SubMerchants }));
+const SubMerchants = lazy(loadSubMerchants);
+const loadProfitSharing = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.ProfitSharing }));
+const ProfitSharing = lazy(loadProfitSharing);
+const loadStatementDownload = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.StatementDownload }));
+const StatementDownload = lazy(loadStatementDownload);
+const loadPosWorkbench = () => import('./pages/PosPages').then((m) => ({ default: m.PosWorkbench }));
+const PosWorkbench = lazy(loadPosWorkbench);
+const loadCashierDevices = () => import('./pages/PosPages').then((m) => ({ default: m.CashierDevices }));
+const CashierDevices = lazy(loadCashierDevices);
+const loadPosCashierList = () => import('./pages/PosCashierList');
+const PosCashierList = lazy(loadPosCashierList);
+const loadReceiptPrintersPage = () => import('./pages/ReceiptPrinters');
+const ReceiptPrintersPage = lazy(loadReceiptPrintersPage);
+const loadPaymentSettings = () => import('./pages/PaymentSettings');
+const PaymentSettings = lazy(loadPaymentSettings);
+const loadNoticeSettings = () => import('./pages/NoticeSettings');
+const NoticeSettings = lazy(loadNoticeSettings);
+const loadWithdrawalSettings = () => import('./pages/WithdrawalSettings');
+const WithdrawalSettings = lazy(loadWithdrawalSettings);
+const loadProfitSharingSettings = () => import('./pages/ProfitSharingSettings');
+const ProfitSharingSettings = lazy(loadProfitSharingSettings);
+const loadDepositSettings = () => import('./pages/DepositSettings');
+const DepositSettings = lazy(loadDepositSettings);
+const loadPriceDisplaySettings = () => import('./pages/PriceDisplaySettings');
+const PriceDisplaySettings = lazy(loadPriceDisplaySettings);
+const loadPaidCancelRefundSettings = () => import('./pages/PaidCancelRefundSettings');
+const PaidCancelRefundSettings = lazy(loadPaidCancelRefundSettings);
+const loadGiftOrderSettings = () => import('./pages/GiftOrderSettings');
+const GiftOrderSettings = lazy(loadGiftOrderSettings);
+const loadKitchenBoard = () => import('./pages/KitchenBoard');
+const KitchenBoard = lazy(loadKitchenBoard);
+const loadAdCampaignManage = () => import('./pages/AdCampaignManage');
+const AdCampaignManage = lazy(loadAdCampaignManage);
+const loadAdSettingsPage = () => import('./pages/AdSettings');
+const AdSettingsPage = lazy(loadAdSettingsPage);
+const loadAdPromotionManage = () => import('./pages/selfService/AdPromotion');
+const AdPromotionManage = lazy(loadAdPromotionManage);
+const loadBuyStyleSettings = () => import('./pages/BuyStyleSettings');
+const BuyStyleSettings = lazy(loadBuyStyleSettings);
+const loadSystemModeSettings = () => import('./pages/SystemModeSettings');
+const SystemModeSettings = lazy(loadSystemModeSettings);
+const loadFederationSettings = () => import('./pages/FederationSettings');
+const FederationSettings = lazy(loadFederationSettings);
+const loadSiteClone = () => import('./pages/SiteClone');
+const SiteClone = lazy(loadSiteClone);
+const loadTakeoutManage = () => import('./pages/TakeoutManage');
+const TakeoutManage = lazy(loadTakeoutManage);
+const loadStoreMapDistribution = () => import('./pages/StoreMapDistribution');
+const StoreMapDistribution = lazy(loadStoreMapDistribution);
+const loadPlatformAnnouncements = () => import('./pages/PlatformAnnouncements');
+const PlatformAnnouncements = lazy(loadPlatformAnnouncements);
+const loadOrgOverview = () => import('./pages/OrgOverview');
+const OrgOverview = lazy(loadOrgOverview);
+const loadHubLinks = () => import('./pages/HubLinks');
+const HubLinks = lazy(loadHubLinks);
+const loadHubPairing = () => import('./pages/HubPairing');
+const HubPairing = lazy(loadHubPairing);
+const loadMyLinks = () => import('./pages/MyLinks');
+const MyLinks = lazy(loadMyLinks);
+const loadHubCredentials = () => import('./pages/HubCredentials');
+const HubCredentials = lazy(loadHubCredentials);
+const loadHubAggregation = () => import('./pages/HubAggregation');
+const HubAggregation = lazy(loadHubAggregation);
+const loadHubMembers = () => import('./pages/HubMembers');
+const HubMembers = lazy(loadHubMembers);
+const loadHubOrders = () => import('./pages/HubOrders');
+const HubOrders = lazy(loadHubOrders);
+const loadHubSso = () => import('./pages/HubSso');
+const HubSso = lazy(loadHubSso);
+const loadHubConfig = () => import('./pages/HubConfig');
+const HubConfig = lazy(loadHubConfig);
+const loadHubXOrders = () => import('./pages/HubXOrders');
+const HubXOrders = lazy(loadHubXOrders);
+const loadHubWallet = () => import('./pages/HubWallet');
+const HubWallet = lazy(loadHubWallet);
+const loadHubSettlement = () => import('./pages/HubSettlement');
+const HubSettlement = lazy(loadHubSettlement);
+const loadFeedKeys = () => import('./pages/FeedKeys');
+const FeedKeys = lazy(loadFeedKeys);
+const loadUpstreamSources = () => import('./pages/UpstreamSources');
+const UpstreamSources = lazy(loadUpstreamSources);
+const loadFontSettings = () => import('./pages/FontSettings');
+const FontSettings = lazy(loadFontSettings);
 import { applyAdminFont, type FontSettingsConfig } from './fontRegistry';
-const KefuSettings = lazy(() => import('./pages/KefuSettings'));
-const ShopSettings = lazy(() => import('./pages/ShopSettings'));
-const StoreSettings = lazy(() => import('./pages/StoreSettings'));
-const StoreTips = lazy(() => import('./pages/StoreTips'));
-const StoreAreas = lazy(() => import('./pages/StoreAreas'));
-const StoreList = lazy(() => import('./pages/StoreList'));
-const SelfPackList = lazy(() => import('./pages/SelfPackList'));
-const DeliverymanList = lazy(() => import('./pages/StaffPages').then((m) => ({ default: m.DeliverymanList })));
-const ServicemanList = lazy(() => import('./pages/StaffPages').then((m) => ({ default: m.ServicemanList })));
-const StaffApplyManage = lazy(() => import('./pages/RiderManagePages').then((m) => ({ default: m.StaffApplyManage })));
-const DeliveryOrderManage = lazy(() => import('./pages/RiderManagePages').then((m) => ({ default: m.DeliveryOrderManage })));
-const RiderTrackManage = lazy(() => import('./pages/RiderManagePages').then((m) => ({ default: m.RiderTrackManage })));
-const DeliveryStaffWithdraw = lazy(() => import('./pages/StaffWithdrawPages').then((m) => ({ default: m.DeliveryStaffWithdraw })));
-const ServerStaffWithdraw = lazy(() => import('./pages/StaffWithdrawPages').then((m) => ({ default: m.ServerStaffWithdraw })));
-const Wholesalers = lazy(() => import('./pages/Wholesalers').then((m) => ({ default: m.Wholesalers })));
-const WholesalerGrades = lazy(() => import('./pages/WholesalerGrades').then((m) => ({ default: m.WholesalerGrades })));
-const WholesaleSetting = lazy(() => import('./pages/WholesaleSetting').then((m) => ({ default: m.WholesaleSetting })));
-const WholesaleProducts = lazy(() => import('./pages/WholesaleProducts').then((m) => ({ default: m.WholesaleProducts })));
-const WholesaleSummary = lazy(() => import('./pages/WholesaleSummary').then((m) => ({ default: m.WholesaleSummary })));
-const StorePickupSetting = lazy(() => import('./pages/StorePickupSetting').then((m) => ({ default: m.StorePickupSetting })));
-const StoreAppointmentTemplates = lazy(() => import('./pages/StoreAppointmentTemplates').then((m) => ({ default: m.StoreAppointmentTemplates })));
-const StoreEntryRuleSetting = lazy(() => import('./pages/StoreEntryRuleSetting').then((m) => ({ default: m.StoreEntryRuleSetting })));
-const WechatLiveMiniAppSetting = lazy(() => import('./pages/WechatLiveMiniAppSetting').then((m) => ({ default: m.WechatLiveMiniAppSetting })));
-const ShippingTemplates = lazy(() => import('./pages/ShippingTemplates').then((m) => ({ default: m.ShippingTemplates })));
-const MessageTypes = lazy(() => import('./pages/MessageTypes').then((m) => ({ default: m.MessageTypes })));
-const SalesmanOverview = lazy(() => import('./pages/SalesmanOverview'));
-const SalesmanAnalysisTable = lazy(() => import('./pages/SalesmanOverview').then((m) => ({ default: m.SalesmanAnalysisTable })));
-const SalesmanRankingTable = lazy(() => import('./pages/SalesmanOverview').then((m) => ({ default: m.SalesmanRankingTable })));
-const SalesmanSubgroup = lazy(() => import('./pages/SalesmanSubgroup'));
-const SalesmanNotice = lazy(() => import('./pages/SalesmanContent').then((m) => ({ default: m.SalesmanNotice })));
-const SalesmanMaterialCategory = lazy(() => import('./pages/SalesmanContent').then((m) => ({ default: m.SalesmanMaterialCategory })));
-const SalesmanMaterial = lazy(() => import('./pages/SalesmanContent').then((m) => ({ default: m.SalesmanMaterial })));
-const SalesmanDetailed = lazy(() => import('./pages/SalesmanDetailedPages').then((m) => ({ default: m.SalesmanDetailed })));
-const CustomerTransactions = lazy(() => import('./pages/SalesmanDetailedPages').then((m) => ({ default: m.CustomerTransactions })));
-const SalesmanSettlementSetting = lazy(() => import('./pages/SalesmanSettlementPages').then((m) => ({ default: m.SalesmanSettlementSetting })));
-const SalesmanPerformanceSettlement = lazy(() => import('./pages/SalesmanSettlementPages').then((m) => ({ default: m.SalesmanPerformanceSettlement })));
-const SalesmanPromoteMode = lazy(() => import('./pages/SalesmanPromoteAndProducts').then((m) => ({ default: m.SalesmanPromoteMode })));
-const SalesmanProducts = lazy(() => import('./pages/SalesmanPromoteAndProducts').then((m) => ({ default: m.SalesmanProducts })));
-const SalesmanPromoters = lazy(() => import('./pages/SalesmanPromoteAndProducts').then((m) => ({ default: m.SalesmanPromoters })));
-const LanguagesList = lazy(() => import('./pages/MultiLanguagePages').then((m) => ({ default: m.LanguagesList })));
-const CurrencyManagement = lazy(() => import('./pages/MultiLanguagePages').then((m) => ({ default: m.CurrencyManagement })));
-const TranslationContent = lazy(() => import('./pages/MultiLanguagePages').then((m) => ({ default: m.TranslationContent })));
-const VerbalAssociation = lazy(() => import('./pages/MultiLanguagePages').then((m) => ({ default: m.VerbalAssociation })));
-const AreaCode = lazy(() => import('./pages/MultiLanguagePages').then((m) => ({ default: m.AreaCode })));
-const AiImageSetting = lazy(() => import('./pages/MultiLanguagePages').then((m) => ({ default: m.AiImageSetting })));
-const IntraCityDelivery = lazy(() => import('./pages/O2ODeliveryServicePages').then((m) => ({ default: m.IntraCityDelivery })));
-const HomeService = lazy(() => import('./pages/O2ODeliveryServicePages').then((m) => ({ default: m.HomeService })));
-const PremiumMembers = lazy(() => import('./pages/PremiumMemberPages').then((m) => ({ default: m.PremiumMembers })));
-const PremiumMemberRights = lazy(() => import('./pages/PremiumMemberPages').then((m) => ({ default: m.PremiumMemberRights })));
-const SupplierList = lazy(() => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.SupplierList })));
-const SupplierCategories = lazy(() => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.SupplierCategories })));
-const SupplierProducts = lazy(() => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.SupplierProducts })));
-const PurchaseSetting = lazy(() => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.PurchaseSetting })));
-const PurchaseOrders = lazy(() => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseOrders })));
-const PurchaseInbound = lazy(() => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseInbound })));
-const PurchaseReturns = lazy(() => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseReturns })));
-const PurchaseReconciliation = lazy(() => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseReconciliation })));
-const ShopTipManage = lazy(() => import('./pages/OverseasExtraPages').then((m) => ({ default: m.ShopTipManage })));
-const ShopGroupManage = lazy(() => import('./pages/OverseasExtraPages').then((m) => ({ default: m.ShopGroupManage })));
-const OfflinePaymentClaimManage = lazy(() => import('./pages/OverseasExtraPages').then((m) => ({ default: m.OfflinePaymentClaimManage })));
-const ImageSearchManage = lazy(() => import('./pages/OverseasExtraPages').then((m) => ({ default: m.ImageSearchManage })));
-const VendorAccountManage = lazy(() => import('./pages/OverseasExtraPages').then((m) => ({ default: m.VendorAccountManage })));
-const VendorFundsManage = lazy(() => import('./pages/OverseasExtraPages').then((m) => ({ default: m.VendorFundsManage })));
-const VendorFinancialLogManage = lazy(() => import('./pages/OverseasExtraPages').then((m) => ({ default: m.VendorFinancialLogManage })));
-const ShopAccountOverview = lazy(() => import('./pages/ShopFundsPages').then((m) => ({ default: m.ShopAccountOverview })));
-const ShopFundsManage = lazy(() => import('./pages/ShopFundsPages').then((m) => ({ default: m.ShopFundsManage })));
-const ShopFinancialLogManage = lazy(() => import('./pages/ShopFundsPages').then((m) => ({ default: m.ShopFinancialLogManage })));
-const LicensedPage = lazy(() => import('./pages/LicensedPage'));
-const KefuWorkbench = lazy(() => import('./pages/KefuWorkbench').then((m) => ({ default: m.KefuWorkbench })));
-const KefuWorkbenchStandalone = lazy(() => import('./pages/KefuWorkbench').then((m) => ({ default: m.KefuWorkbenchStandalone })));
-const KefuH5Workbench = lazy(() => import('./pages/KefuH5').then((m) => ({ default: m.KefuH5Workbench })));
-const KefuHistory = lazy(() => import('./pages/KefuWorkbench').then((m) => ({ default: m.KefuHistory })));
-const ShopInfoDashboard = lazy(() => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.ShopInfoDashboard })));
-const ShopStaffManage = lazy(() => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.ShopStaffManage })));
-const ShopTeamSettings = lazy(() => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.ShopTeamSettings })));
-const VendorBindShopManage = lazy(() => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.VendorBindShopManage })));
-const VendorStaffManage = lazy(() => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.VendorStaffManage })));
-const PcDecorateEditor = lazy(() => import('./pages/PcDecorateEditor'));
-const AiMcpSettings = lazy(() => import('./pages/AiMcpSettings'));
-const AiAssistant = lazy(() => import('./pages/AiAssistant'));
-const AiChannels = lazy(() => import('./pages/AiChannels'));
-const AiUsage = lazy(() => import('./pages/AiUsage'));
-const AiGuideSettings = lazy(() => import('./pages/AiGuideSettings'));
-const OpsCodeSettings = lazy(() => import('./pages/OpsCodeSettings'));
-const AiMcpApprovals = lazy(() => import('./pages/AiMcpApprovals'));
-const AiMcpLogs = lazy(() => import('./pages/AiMcpLogs'));
-const ShopDashboardManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.ShopDashboardManage })));
-const ShopBalanceManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.ShopBalanceManage })));
-const ShopAccountListManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.ShopAccountListManage })));
-const ShopWithdrawManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.ShopWithdrawManage })));
-const ShopDepositManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.ShopDepositManage })));
-const ShopFinancialLogSelfManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.ShopFinancialLogSelfManage })));
-const ShopProductCategoryManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.ShopProductCategoryManage })));
-const VendorDashboardManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorDashboardManage })));
-const VendorBalanceManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorBalanceManage })));
-const VendorAccountListManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorAccountListManage })));
-const VendorWithdrawManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorWithdrawManage })));
-const VendorDepositManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorDepositManage })));
-const VendorInfoManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorInfoManage })));
-const VendorProductStockManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorProductStockManage })));
-const VendorStockLogManage = lazy(() => import('./pages/selfService').then((m) => ({ default: m.VendorStockLogManage })));
+const loadKefuSettings = () => import('./pages/KefuSettings');
+const KefuSettings = lazy(loadKefuSettings);
+const loadShopSettings = () => import('./pages/ShopSettings');
+const ShopSettings = lazy(loadShopSettings);
+const loadStoreSettings = () => import('./pages/StoreSettings');
+const StoreSettings = lazy(loadStoreSettings);
+const loadStoreTips = () => import('./pages/StoreTips');
+const StoreTips = lazy(loadStoreTips);
+const loadStoreAreas = () => import('./pages/StoreAreas');
+const StoreAreas = lazy(loadStoreAreas);
+const loadStoreList = () => import('./pages/StoreList');
+const StoreList = lazy(loadStoreList);
+const loadSelfPackList = () => import('./pages/SelfPackList');
+const SelfPackList = lazy(loadSelfPackList);
+const loadDeliverymanList = () => import('./pages/StaffPages').then((m) => ({ default: m.DeliverymanList }));
+const DeliverymanList = lazy(loadDeliverymanList);
+const loadServicemanList = () => import('./pages/StaffPages').then((m) => ({ default: m.ServicemanList }));
+const ServicemanList = lazy(loadServicemanList);
+const loadStaffApplyManage = () => import('./pages/RiderManagePages').then((m) => ({ default: m.StaffApplyManage }));
+const StaffApplyManage = lazy(loadStaffApplyManage);
+const loadDeliveryOrderManage = () => import('./pages/RiderManagePages').then((m) => ({ default: m.DeliveryOrderManage }));
+const DeliveryOrderManage = lazy(loadDeliveryOrderManage);
+const loadRiderTrackManage = () => import('./pages/RiderManagePages').then((m) => ({ default: m.RiderTrackManage }));
+const RiderTrackManage = lazy(loadRiderTrackManage);
+const loadDeliveryStaffWithdraw = () => import('./pages/StaffWithdrawPages').then((m) => ({ default: m.DeliveryStaffWithdraw }));
+const DeliveryStaffWithdraw = lazy(loadDeliveryStaffWithdraw);
+const loadServerStaffWithdraw = () => import('./pages/StaffWithdrawPages').then((m) => ({ default: m.ServerStaffWithdraw }));
+const ServerStaffWithdraw = lazy(loadServerStaffWithdraw);
+const loadWholesalers = () => import('./pages/Wholesalers').then((m) => ({ default: m.Wholesalers }));
+const Wholesalers = lazy(loadWholesalers);
+const loadWholesalerGrades = () => import('./pages/WholesalerGrades').then((m) => ({ default: m.WholesalerGrades }));
+const WholesalerGrades = lazy(loadWholesalerGrades);
+const loadWholesaleSetting = () => import('./pages/WholesaleSetting').then((m) => ({ default: m.WholesaleSetting }));
+const WholesaleSetting = lazy(loadWholesaleSetting);
+const loadWholesaleProducts = () => import('./pages/WholesaleProducts').then((m) => ({ default: m.WholesaleProducts }));
+const WholesaleProducts = lazy(loadWholesaleProducts);
+const loadWholesaleSummary = () => import('./pages/WholesaleSummary').then((m) => ({ default: m.WholesaleSummary }));
+const WholesaleSummary = lazy(loadWholesaleSummary);
+const loadStorePickupSetting = () => import('./pages/StorePickupSetting').then((m) => ({ default: m.StorePickupSetting }));
+const StorePickupSetting = lazy(loadStorePickupSetting);
+const loadStoreAppointmentTemplates = () => import('./pages/StoreAppointmentTemplates').then((m) => ({ default: m.StoreAppointmentTemplates }));
+const StoreAppointmentTemplates = lazy(loadStoreAppointmentTemplates);
+const loadStoreEntryRuleSetting = () => import('./pages/StoreEntryRuleSetting').then((m) => ({ default: m.StoreEntryRuleSetting }));
+const StoreEntryRuleSetting = lazy(loadStoreEntryRuleSetting);
+const loadWechatLiveMiniAppSetting = () => import('./pages/WechatLiveMiniAppSetting').then((m) => ({ default: m.WechatLiveMiniAppSetting }));
+const WechatLiveMiniAppSetting = lazy(loadWechatLiveMiniAppSetting);
+const loadShippingTemplates = () => import('./pages/ShippingTemplates').then((m) => ({ default: m.ShippingTemplates }));
+const ShippingTemplates = lazy(loadShippingTemplates);
+const loadMessageTypes = () => import('./pages/MessageTypes').then((m) => ({ default: m.MessageTypes }));
+const MessageTypes = lazy(loadMessageTypes);
+const loadSalesmanOverview = () => import('./pages/SalesmanOverview');
+const SalesmanOverview = lazy(loadSalesmanOverview);
+const loadSalesmanAnalysisTable = () => import('./pages/SalesmanOverview').then((m) => ({ default: m.SalesmanAnalysisTable }));
+const SalesmanAnalysisTable = lazy(loadSalesmanAnalysisTable);
+const loadSalesmanRankingTable = () => import('./pages/SalesmanOverview').then((m) => ({ default: m.SalesmanRankingTable }));
+const SalesmanRankingTable = lazy(loadSalesmanRankingTable);
+const loadSalesmanSubgroup = () => import('./pages/SalesmanSubgroup');
+const SalesmanSubgroup = lazy(loadSalesmanSubgroup);
+const loadSalesmanNotice = () => import('./pages/SalesmanContent').then((m) => ({ default: m.SalesmanNotice }));
+const SalesmanNotice = lazy(loadSalesmanNotice);
+const loadSalesmanMaterialCategory = () => import('./pages/SalesmanContent').then((m) => ({ default: m.SalesmanMaterialCategory }));
+const SalesmanMaterialCategory = lazy(loadSalesmanMaterialCategory);
+const loadSalesmanMaterial = () => import('./pages/SalesmanContent').then((m) => ({ default: m.SalesmanMaterial }));
+const SalesmanMaterial = lazy(loadSalesmanMaterial);
+const loadSalesmanDetailed = () => import('./pages/SalesmanDetailedPages').then((m) => ({ default: m.SalesmanDetailed }));
+const SalesmanDetailed = lazy(loadSalesmanDetailed);
+const loadCustomerTransactions = () => import('./pages/SalesmanDetailedPages').then((m) => ({ default: m.CustomerTransactions }));
+const CustomerTransactions = lazy(loadCustomerTransactions);
+const loadSalesmanSettlementSetting = () => import('./pages/SalesmanSettlementPages').then((m) => ({ default: m.SalesmanSettlementSetting }));
+const SalesmanSettlementSetting = lazy(loadSalesmanSettlementSetting);
+const loadSalesmanPerformanceSettlement = () => import('./pages/SalesmanSettlementPages').then((m) => ({ default: m.SalesmanPerformanceSettlement }));
+const SalesmanPerformanceSettlement = lazy(loadSalesmanPerformanceSettlement);
+const loadSalesmanPromoteMode = () => import('./pages/SalesmanPromoteAndProducts').then((m) => ({ default: m.SalesmanPromoteMode }));
+const SalesmanPromoteMode = lazy(loadSalesmanPromoteMode);
+const loadSalesmanProducts = () => import('./pages/SalesmanPromoteAndProducts').then((m) => ({ default: m.SalesmanProducts }));
+const SalesmanProducts = lazy(loadSalesmanProducts);
+const loadSalesmanPromoters = () => import('./pages/SalesmanPromoteAndProducts').then((m) => ({ default: m.SalesmanPromoters }));
+const SalesmanPromoters = lazy(loadSalesmanPromoters);
+const loadLanguagesList = () => import('./pages/MultiLanguagePages').then((m) => ({ default: m.LanguagesList }));
+const LanguagesList = lazy(loadLanguagesList);
+const loadCurrencyManagement = () => import('./pages/MultiLanguagePages').then((m) => ({ default: m.CurrencyManagement }));
+const CurrencyManagement = lazy(loadCurrencyManagement);
+const loadTranslationContent = () => import('./pages/MultiLanguagePages').then((m) => ({ default: m.TranslationContent }));
+const TranslationContent = lazy(loadTranslationContent);
+const loadVerbalAssociation = () => import('./pages/MultiLanguagePages').then((m) => ({ default: m.VerbalAssociation }));
+const VerbalAssociation = lazy(loadVerbalAssociation);
+const loadAreaCode = () => import('./pages/MultiLanguagePages').then((m) => ({ default: m.AreaCode }));
+const AreaCode = lazy(loadAreaCode);
+const loadAiImageSetting = () => import('./pages/MultiLanguagePages').then((m) => ({ default: m.AiImageSetting }));
+const AiImageSetting = lazy(loadAiImageSetting);
+const loadIntraCityDelivery = () => import('./pages/O2ODeliveryServicePages').then((m) => ({ default: m.IntraCityDelivery }));
+const IntraCityDelivery = lazy(loadIntraCityDelivery);
+const loadHomeService = () => import('./pages/O2ODeliveryServicePages').then((m) => ({ default: m.HomeService }));
+const HomeService = lazy(loadHomeService);
+const loadPremiumMembers = () => import('./pages/PremiumMemberPages').then((m) => ({ default: m.PremiumMembers }));
+const PremiumMembers = lazy(loadPremiumMembers);
+const loadPremiumMemberRights = () => import('./pages/PremiumMemberPages').then((m) => ({ default: m.PremiumMemberRights }));
+const PremiumMemberRights = lazy(loadPremiumMemberRights);
+const loadSupplierList = () => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.SupplierList }));
+const SupplierList = lazy(loadSupplierList);
+const loadSupplierCategories = () => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.SupplierCategories }));
+const SupplierCategories = lazy(loadSupplierCategories);
+const loadSupplierProducts = () => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.SupplierProducts }));
+const SupplierProducts = lazy(loadSupplierProducts);
+const loadPurchaseSetting = () => import('./pages/SupplyChainSupplierPages').then((m) => ({ default: m.PurchaseSetting }));
+const PurchaseSetting = lazy(loadPurchaseSetting);
+const loadPurchaseOrders = () => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseOrders }));
+const PurchaseOrders = lazy(loadPurchaseOrders);
+const loadPurchaseInbound = () => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseInbound }));
+const PurchaseInbound = lazy(loadPurchaseInbound);
+const loadPurchaseReturns = () => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseReturns }));
+const PurchaseReturns = lazy(loadPurchaseReturns);
+const loadPurchaseReconciliation = () => import('./pages/SupplyChainPurchasePages').then((m) => ({ default: m.PurchaseReconciliation }));
+const PurchaseReconciliation = lazy(loadPurchaseReconciliation);
+const loadShopTipManage = () => import('./pages/OverseasExtraPages').then((m) => ({ default: m.ShopTipManage }));
+const ShopTipManage = lazy(loadShopTipManage);
+const loadShopGroupManage = () => import('./pages/OverseasExtraPages').then((m) => ({ default: m.ShopGroupManage }));
+const ShopGroupManage = lazy(loadShopGroupManage);
+const loadOfflinePaymentClaimManage = () => import('./pages/OverseasExtraPages').then((m) => ({ default: m.OfflinePaymentClaimManage }));
+const OfflinePaymentClaimManage = lazy(loadOfflinePaymentClaimManage);
+const loadImageSearchManage = () => import('./pages/OverseasExtraPages').then((m) => ({ default: m.ImageSearchManage }));
+const ImageSearchManage = lazy(loadImageSearchManage);
+const loadVendorAccountManage = () => import('./pages/OverseasExtraPages').then((m) => ({ default: m.VendorAccountManage }));
+const VendorAccountManage = lazy(loadVendorAccountManage);
+const loadVendorFundsManage = () => import('./pages/OverseasExtraPages').then((m) => ({ default: m.VendorFundsManage }));
+const VendorFundsManage = lazy(loadVendorFundsManage);
+const loadVendorFinancialLogManage = () => import('./pages/OverseasExtraPages').then((m) => ({ default: m.VendorFinancialLogManage }));
+const VendorFinancialLogManage = lazy(loadVendorFinancialLogManage);
+const loadShopAccountOverview = () => import('./pages/ShopFundsPages').then((m) => ({ default: m.ShopAccountOverview }));
+const ShopAccountOverview = lazy(loadShopAccountOverview);
+const loadShopFundsManage = () => import('./pages/ShopFundsPages').then((m) => ({ default: m.ShopFundsManage }));
+const ShopFundsManage = lazy(loadShopFundsManage);
+const loadShopFinancialLogManage = () => import('./pages/ShopFundsPages').then((m) => ({ default: m.ShopFinancialLogManage }));
+const ShopFinancialLogManage = lazy(loadShopFinancialLogManage);
+const loadLicensedPage = () => import('./pages/LicensedPage');
+const LicensedPage = lazy(loadLicensedPage);
+const loadKefuWorkbench = () => import('./pages/KefuWorkbench').then((m) => ({ default: m.KefuWorkbench }));
+const KefuWorkbench = lazy(loadKefuWorkbench);
+const loadKefuWorkbenchStandalone = () => import('./pages/KefuWorkbench').then((m) => ({ default: m.KefuWorkbenchStandalone }));
+const KefuWorkbenchStandalone = lazy(loadKefuWorkbenchStandalone);
+const loadKefuH5Workbench = () => import('./pages/KefuH5').then((m) => ({ default: m.KefuH5Workbench }));
+const KefuH5Workbench = lazy(loadKefuH5Workbench);
+const loadKefuHistory = () => import('./pages/KefuWorkbench').then((m) => ({ default: m.KefuHistory }));
+const KefuHistory = lazy(loadKefuHistory);
+const loadShopInfoDashboard = () => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.ShopInfoDashboard }));
+const ShopInfoDashboard = lazy(loadShopInfoDashboard);
+const loadShopStaffManage = () => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.ShopStaffManage }));
+const ShopStaffManage = lazy(loadShopStaffManage);
+const loadShopTeamSettings = () => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.ShopTeamSettings }));
+const ShopTeamSettings = lazy(loadShopTeamSettings);
+const loadVendorBindShopManage = () => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.VendorBindShopManage }));
+const VendorBindShopManage = lazy(loadVendorBindShopManage);
+const loadVendorStaffManage = () => import('./pages/MerchantVendorExtras').then((m) => ({ default: m.VendorStaffManage }));
+const VendorStaffManage = lazy(loadVendorStaffManage);
+const loadPcDecorateEditor = () => import('./pages/PcDecorateEditor');
+const PcDecorateEditor = lazy(loadPcDecorateEditor);
+const loadAiMcpSettings = () => import('./pages/AiMcpSettings');
+const AiMcpSettings = lazy(loadAiMcpSettings);
+const loadAiAssistant = () => import('./pages/AiAssistant');
+const AiAssistant = lazy(loadAiAssistant);
+const loadAiChannels = () => import('./pages/AiChannels');
+const AiChannels = lazy(loadAiChannels);
+const loadAiUsage = () => import('./pages/AiUsage');
+const AiUsage = lazy(loadAiUsage);
+const loadAiGuideSettings = () => import('./pages/AiGuideSettings');
+const AiGuideSettings = lazy(loadAiGuideSettings);
+const loadOpsCodeSettings = () => import('./pages/OpsCodeSettings');
+const OpsCodeSettings = lazy(loadOpsCodeSettings);
+const loadAiMcpApprovals = () => import('./pages/AiMcpApprovals');
+const AiMcpApprovals = lazy(loadAiMcpApprovals);
+const loadAiMcpLogs = () => import('./pages/AiMcpLogs');
+const AiMcpLogs = lazy(loadAiMcpLogs);
+const loadShopDashboardManage = () => import('./pages/selfService').then((m) => ({ default: m.ShopDashboardManage }));
+const ShopDashboardManage = lazy(loadShopDashboardManage);
+const loadShopBalanceManage = () => import('./pages/selfService').then((m) => ({ default: m.ShopBalanceManage }));
+const ShopBalanceManage = lazy(loadShopBalanceManage);
+const loadShopAccountListManage = () => import('./pages/selfService').then((m) => ({ default: m.ShopAccountListManage }));
+const ShopAccountListManage = lazy(loadShopAccountListManage);
+const loadShopWithdrawManage = () => import('./pages/selfService').then((m) => ({ default: m.ShopWithdrawManage }));
+const ShopWithdrawManage = lazy(loadShopWithdrawManage);
+const loadShopDepositManage = () => import('./pages/selfService').then((m) => ({ default: m.ShopDepositManage }));
+const ShopDepositManage = lazy(loadShopDepositManage);
+const loadShopFinancialLogSelfManage = () => import('./pages/selfService').then((m) => ({ default: m.ShopFinancialLogSelfManage }));
+const ShopFinancialLogSelfManage = lazy(loadShopFinancialLogSelfManage);
+const loadShopProductCategoryManage = () => import('./pages/selfService').then((m) => ({ default: m.ShopProductCategoryManage }));
+const ShopProductCategoryManage = lazy(loadShopProductCategoryManage);
+const loadVendorDashboardManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorDashboardManage }));
+const VendorDashboardManage = lazy(loadVendorDashboardManage);
+const loadVendorBalanceManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorBalanceManage }));
+const VendorBalanceManage = lazy(loadVendorBalanceManage);
+const loadVendorAccountListManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorAccountListManage }));
+const VendorAccountListManage = lazy(loadVendorAccountListManage);
+const loadVendorWithdrawManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorWithdrawManage }));
+const VendorWithdrawManage = lazy(loadVendorWithdrawManage);
+const loadVendorDepositManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorDepositManage }));
+const VendorDepositManage = lazy(loadVendorDepositManage);
+const loadVendorInfoManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorInfoManage }));
+const VendorInfoManage = lazy(loadVendorInfoManage);
+const loadVendorProductStockManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorProductStockManage }));
+const VendorProductStockManage = lazy(loadVendorProductStockManage);
+const loadVendorStockLogManage = () => import('./pages/selfService').then((m) => ({ default: m.VendorStockLogManage }));
+const VendorStockLogManage = lazy(loadVendorStockLogManage);
 // 简版移动装修编辑器已彻底移除（原 ./pages/MobileDecorateEditor 文件已删除，2026-11-15）；
 // ?page=mobileDecorateEditor 由下方 MobileDecorateEditorRedirect 跳转到新版 H5 装修编辑器。
-const H5DecorateEditor = lazy(() => import('./pages/decorateEditorH5'));
-const AccountPanel = lazy(() => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.AccountPanel })));
-const DistributionCommission = lazy(() => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.DistributionCommission })));
-const ShopWithdrawApplySummary = lazy(() => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.ShopWithdrawApplySummary })));
-const StaffFundWallet = lazy(() => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.StaffFundWallet })));
-const WechatMenu = lazy(() => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatMenu })));
-const WechatKeywordReply = lazy(() => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatKeywordReply })));
-const WechatAutoReply = lazy(() => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatAutoReply })));
-const VoiceBroadcast = lazy(() => import('./pages/WechatVoicePages').then((m) => ({ default: m.VoiceBroadcast })));
-const PromotionOverview = lazy(() => import('./pages/PromotionExtraPages').then((m) => ({ default: m.PromotionOverview })));
-const PromotionStyle = lazy(() => import('./pages/PromotionExtraPages').then((m) => ({ default: m.PromotionStyle })));
-const RewardGift = lazy(() => import('./pages/PromotionExtraPages').then((m) => ({ default: m.RewardGift })));
-const SignInSetting = lazy(() => import('./pages/PromotionExtraPages').then((m) => ({ default: m.SignInSetting })));
-const ECard = lazy(() => import('./pages/PromotionExtraPages').then((m) => ({ default: m.ECard })));
-const Lottery = lazy(() => import('./pages/Lottery'));
-const GiftCards = lazy(() => import('./pages/GiftCards'));
-const PrintDesigner = lazy(() => import('./pages/PrintDesigner'));
-const ThemeStyle = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.ThemeStyle })));
-const MobileDecoratePages = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileDecoratePages })));
-const MobileSplashAd = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileSplashAd })));
-const MobileNav = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileNav })));
-const ClassifyDecorate = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.ClassifyDecorate })));
-const MobileUserDecorate = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileUserDecorate })));
-const MobileUserOverseas = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileUserOverseas })));
-const MobileSearchStyle = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileSearchStyle })));
-const MobileCatNav = lazy(() => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileCatNav })));
-const PcDecorateHome = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcDecorateHome })));
-const PcNavigation = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcNavigation })));
-const PcCatFloor = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcCatFloor })));
-const PcCustomPage = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcCustomPage })));
-const PcProductStyle = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcProductStyle })));
-const PcSearchDecorate = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcSearchDecorate })));
-const PcLoginDecorate = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcLoginDecorate })));
-const PcSearchStyle = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcSearchStyle })));
-const PcDecorateOther = lazy(() => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcDecorateOther })));
-const ConsumerRanking = lazy(() => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.ConsumerRanking })));
-const SaleTargets = lazy(() => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.SaleTargets })));
-const StatisticsGoods = lazy(() => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.StatisticsGoods })));
-const StatisticsUser = lazy(() => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.StatisticsUser })));
-const NewMembers = lazy(() => import('./pages/PanelChartPages').then((m) => ({ default: m.NewMembers })));
-const StatisticsAccess = lazy(() => import('./pages/PanelChartPages').then((m) => ({ default: m.StatisticsAccess })));
-const StatisticsOrder = lazy(() => import('./pages/PanelChartPages').then((m) => ({ default: m.StatisticsOrder })));
-const StatisticsSale = lazy(() => import('./pages/PanelChartPages').then((m) => ({ default: m.StatisticsSale })));
-const StatementDetails = lazy(() => import('./pages/FinanceStatementPages').then((m) => ({ default: m.StatementDetails })));
-const ShopWithdrawApplies = lazy(() => import('./pages/FinanceStatementPages').then((m) => ({ default: m.ShopWithdrawApplies })));
-const VendorWithdrawApplies = lazy(() => import('./pages/FinanceStatementPages').then((m) => ({ default: m.VendorWithdrawApplies })));
-const VendorStatementDownload = lazy(() => import('./pages/FinanceStatementPages').then((m) => ({ default: m.VendorStatementDownload })));
-const VendorWithdrawSummary = lazy(() => import('./pages/FinanceStatementPages').then((m) => ({ default: m.VendorWithdrawSummary })));
-const AdminMerchantSettings = lazy(() => import('./pages/AdminMerchantSettings'));
-const StaffFundSettings = lazy(() => import('./pages/StaffFundSettings'));
-const DeliverOrders = lazy(() => import('./pages/DeliverOrders'));
-const AftersalesOrders = lazy(() => import('./pages/AftersalesOrders'));
-const OrderExport = lazy(() => import('./pages/OrderExport'));
-const ProxyShopping = lazy(() => import('./pages/ProxyShopping'));
-const ProxyHall = lazy(() => import('./pages/ProxyHall'));
-const Coupons = lazy(() => import('./pages/Coupons'));
-const RechargeSettings = lazy(() => import('./pages/RechargeSettings'));
-const RechargeGiftRecords = lazy(() => import('./pages/RechargeGiftRecords'));
-const MarketingDistribution = lazy(() => import('./pages/MarketingDistribution'));
-const PointsExchanges = lazy(() => import('./pages/PointsExchanges'));
-const ProductGifts = lazy(() => import('./pages/ProductGifts'));
-const Seckills = lazy(() => import('./pages/Seckills'));
-const AuctionItems = lazy(() => import('./pages/AuctionItems'));
-const AuctionSessions = lazy(() => import('./pages/AuctionSessions'));
-const AuctionDeposits = lazy(() => import('./pages/AuctionDeposits'));
-const AuctionBreaches = lazy(() => import('./pages/AuctionBreaches'));
-const AuctionSettings = lazy(() => import('./pages/AuctionSettings'));
-const TimeDiscounts = lazy(() => import('./pages/TimeDiscounts'));
-const ProductPromotions = lazy(() => import('./pages/ProductPromotions'));
-const Groupons = lazy(() => import('./pages/Groupons'));
-const InventoryQuery = lazy(() => import('./pages/InventoryQuery'));
-const ProductInventoryLogs = lazy(() => import('./pages/ProductInventoryLogs'));
-const InventoryAdjustments = lazy(() => import('./pages/InventoryAdjustments'));
-const StockRecords = lazy(() => import('./pages/StockRecords'));
-const InventoryTransfers = lazy(() => import('./pages/InventoryTransfers'));
-const Enquiries = lazy(() => import('./pages/Enquiries'));
-const StockWarnings = lazy(() => import('./pages/StockWarnings'));
-const UserCertifications = lazy(() => import('./pages/UserCertifications'));
-const MemberTags = lazy(() => import('./pages/MemberTags'));
-const Feedbacks = lazy(() => import('./pages/Feedbacks'));
-const MessageLogs = lazy(() => import('./pages/MessageLogs'));
-const MemberLevels = lazy(() => import('./pages/MemberLevels'));
-const ShopMemberSettings = lazy(() => import('./pages/ShopMemberSettings'));
-const ShopCustomers = lazy(() => import('./pages/ShopCustomers'));
-const CustomerBlacklist = lazy(() => import('./pages/CustomerBlacklist'));
-const UserAuthenticationSettings = lazy(() => import('./pages/UserAuthenticationSettings'));
-const MemberLevelPros = lazy(() => import('./pages/MemberLevelPros'));
-const ArticleCategories = lazy(() => import('./pages/ArticleCategories'));
-const KefuList = lazy(() => import('./pages/KefuList'));
-const KefuAccessSettings = lazy(() => import('./pages/KefuAccessSettings'));
-const KefuQuickReplies = lazy(() => import('./pages/KefuQuickReplies'));
-const KefuAccountInfo = lazy(() => import('./pages/KefuAccountInfo'));
-const WechatLives = lazy(() => import('./pages/WechatLives'));
-const WechatLiveGoods = lazy(() => import('./pages/WechatLiveGoods'));
-const VideoNumbers = lazy(() => import('./pages/VideoNumbers'));
-const Authorities = lazy(() => import('./pages/Authorities'));
-const MaterialCenter = lazy(() => import('./pages/MaterialCenter'));
-const SupplyChainPage = lazy(() => import('./pages/SupplyChainPages'));
-const CreditOrders = lazy(() => import('./pages/CreditPages').then((m) => ({ default: m.CreditOrders })));
-const CreditUsers = lazy(() => import('./pages/CreditPages').then((m) => ({ default: m.CreditUsers })));
-const CreditSettlements = lazy(() => import('./pages/CreditPages').then((m) => ({ default: m.CreditSettlements })));
-const ProductBatch = lazy(() => import('./pages/ProductBatch'));
-const InventoryCalendars = lazy(() => import('./pages/InventoryCalendars'));
-const ShopList = lazy(() => import('./pages/ShopList'));
-const ShopLabelManage = lazy(() => import('./pages/ShopLabelManage'));
-const SalesmanShopManage = lazy(() => import('./pages/SalesmanShopManage'));
-const ShopMiniProgramManage = lazy(() => import('./pages/ShopMiniProgramManage'));
-const MerchantApplies = lazy(() => import('./pages/MerchantApplies'));
-const Merchants = lazy(() => import('./pages/Merchants'));
-const InvestmentContent = lazy(() => import('./pages/InvestmentContent'));
-const VendorList = lazy(() => import('./pages/VendorList'));
-const VendorProducts = lazy(() => import('./pages/VendorProducts'));
-const VendorOrders = lazy(() => import('./pages/VendorOrders'));
-const Placeholder = lazy(() => import('./pages/Placeholder'));
+const loadH5DecorateEditor = () => import('./pages/decorateEditorH5');
+const H5DecorateEditor = lazy(loadH5DecorateEditor);
+const loadAccountPanel = () => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.AccountPanel }));
+const AccountPanel = lazy(loadAccountPanel);
+const loadDistributionCommission = () => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.DistributionCommission }));
+const DistributionCommission = lazy(loadDistributionCommission);
+const loadShopWithdrawApplySummary = () => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.ShopWithdrawApplySummary }));
+const ShopWithdrawApplySummary = lazy(loadShopWithdrawApplySummary);
+const loadStaffFundWallet = () => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.StaffFundWallet }));
+const StaffFundWallet = lazy(loadStaffFundWallet);
+const loadWechatMenu = () => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatMenu }));
+const WechatMenu = lazy(loadWechatMenu);
+const loadWechatKeywordReply = () => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatKeywordReply }));
+const WechatKeywordReply = lazy(loadWechatKeywordReply);
+const loadWechatAutoReply = () => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatAutoReply }));
+const WechatAutoReply = lazy(loadWechatAutoReply);
+const loadVoiceBroadcast = () => import('./pages/WechatVoicePages').then((m) => ({ default: m.VoiceBroadcast }));
+const VoiceBroadcast = lazy(loadVoiceBroadcast);
+const loadPromotionOverview = () => import('./pages/PromotionExtraPages').then((m) => ({ default: m.PromotionOverview }));
+const PromotionOverview = lazy(loadPromotionOverview);
+const loadPromotionStyle = () => import('./pages/PromotionExtraPages').then((m) => ({ default: m.PromotionStyle }));
+const PromotionStyle = lazy(loadPromotionStyle);
+const loadRewardGift = () => import('./pages/PromotionExtraPages').then((m) => ({ default: m.RewardGift }));
+const RewardGift = lazy(loadRewardGift);
+const loadSignInSetting = () => import('./pages/PromotionExtraPages').then((m) => ({ default: m.SignInSetting }));
+const SignInSetting = lazy(loadSignInSetting);
+const loadECard = () => import('./pages/PromotionExtraPages').then((m) => ({ default: m.ECard }));
+const ECard = lazy(loadECard);
+const loadLottery = () => import('./pages/Lottery');
+const Lottery = lazy(loadLottery);
+const loadGiftCards = () => import('./pages/GiftCards');
+const GiftCards = lazy(loadGiftCards);
+const loadPrintDesigner = () => import('./pages/PrintDesigner');
+const PrintDesigner = lazy(loadPrintDesigner);
+const loadThemeStyle = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.ThemeStyle }));
+const ThemeStyle = lazy(loadThemeStyle);
+const loadMobileDecoratePages = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileDecoratePages }));
+const MobileDecoratePages = lazy(loadMobileDecoratePages);
+const loadMobileSplashAd = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileSplashAd }));
+const MobileSplashAd = lazy(loadMobileSplashAd);
+const loadMobileNav = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileNav }));
+const MobileNav = lazy(loadMobileNav);
+const loadClassifyDecorate = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.ClassifyDecorate }));
+const ClassifyDecorate = lazy(loadClassifyDecorate);
+const loadMobileUserDecorate = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileUserDecorate }));
+const MobileUserDecorate = lazy(loadMobileUserDecorate);
+const loadMobileUserOverseas = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileUserOverseas }));
+const MobileUserOverseas = lazy(loadMobileUserOverseas);
+const loadMobileSearchStyle = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileSearchStyle }));
+const MobileSearchStyle = lazy(loadMobileSearchStyle);
+const loadMobileCatNav = () => import('./pages/DecorateMobilePages').then((m) => ({ default: m.MobileCatNav }));
+const MobileCatNav = lazy(loadMobileCatNav);
+const loadPcDecorateHome = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcDecorateHome }));
+const PcDecorateHome = lazy(loadPcDecorateHome);
+const loadPcNavigation = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcNavigation }));
+const PcNavigation = lazy(loadPcNavigation);
+const loadPcCatFloor = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcCatFloor }));
+const PcCatFloor = lazy(loadPcCatFloor);
+const loadPcCustomPage = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcCustomPage }));
+const PcCustomPage = lazy(loadPcCustomPage);
+const loadPcProductStyle = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcProductStyle }));
+const PcProductStyle = lazy(loadPcProductStyle);
+const loadPcSearchDecorate = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcSearchDecorate }));
+const PcSearchDecorate = lazy(loadPcSearchDecorate);
+const loadPcLoginDecorate = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcLoginDecorate }));
+const PcLoginDecorate = lazy(loadPcLoginDecorate);
+const loadPcSearchStyle = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcSearchStyle }));
+const PcSearchStyle = lazy(loadPcSearchStyle);
+const loadPcDecorateOther = () => import('./pages/DecoratePcPages').then((m) => ({ default: m.PcDecorateOther }));
+const PcDecorateOther = lazy(loadPcDecorateOther);
+const loadConsumerRanking = () => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.ConsumerRanking }));
+const ConsumerRanking = lazy(loadConsumerRanking);
+const loadSaleTargets = () => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.SaleTargets }));
+const SaleTargets = lazy(loadSaleTargets);
+const loadStatisticsGoods = () => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.StatisticsGoods }));
+const StatisticsGoods = lazy(loadStatisticsGoods);
+const loadStatisticsUser = () => import('./pages/PanelStatisticsPages').then((m) => ({ default: m.StatisticsUser }));
+const StatisticsUser = lazy(loadStatisticsUser);
+const loadNewMembers = () => import('./pages/PanelChartPages').then((m) => ({ default: m.NewMembers }));
+const NewMembers = lazy(loadNewMembers);
+const loadStatisticsAccess = () => import('./pages/PanelChartPages').then((m) => ({ default: m.StatisticsAccess }));
+const StatisticsAccess = lazy(loadStatisticsAccess);
+const loadStatisticsOrder = () => import('./pages/PanelChartPages').then((m) => ({ default: m.StatisticsOrder }));
+const StatisticsOrder = lazy(loadStatisticsOrder);
+const loadStatisticsSale = () => import('./pages/PanelChartPages').then((m) => ({ default: m.StatisticsSale }));
+const StatisticsSale = lazy(loadStatisticsSale);
+const loadStatementDetails = () => import('./pages/FinanceStatementPages').then((m) => ({ default: m.StatementDetails }));
+const StatementDetails = lazy(loadStatementDetails);
+const loadShopWithdrawApplies = () => import('./pages/FinanceStatementPages').then((m) => ({ default: m.ShopWithdrawApplies }));
+const ShopWithdrawApplies = lazy(loadShopWithdrawApplies);
+const loadVendorWithdrawApplies = () => import('./pages/FinanceStatementPages').then((m) => ({ default: m.VendorWithdrawApplies }));
+const VendorWithdrawApplies = lazy(loadVendorWithdrawApplies);
+const loadVendorStatementDownload = () => import('./pages/FinanceStatementPages').then((m) => ({ default: m.VendorStatementDownload }));
+const VendorStatementDownload = lazy(loadVendorStatementDownload);
+const loadVendorWithdrawSummary = () => import('./pages/FinanceStatementPages').then((m) => ({ default: m.VendorWithdrawSummary }));
+const VendorWithdrawSummary = lazy(loadVendorWithdrawSummary);
+const loadAdminMerchantSettings = () => import('./pages/AdminMerchantSettings');
+const AdminMerchantSettings = lazy(loadAdminMerchantSettings);
+const loadStaffFundSettings = () => import('./pages/StaffFundSettings');
+const StaffFundSettings = lazy(loadStaffFundSettings);
+const loadDeliverOrders = () => import('./pages/DeliverOrders');
+const DeliverOrders = lazy(loadDeliverOrders);
+const loadAftersalesOrders = () => import('./pages/AftersalesOrders');
+const AftersalesOrders = lazy(loadAftersalesOrders);
+const loadOrderExport = () => import('./pages/OrderExport');
+const OrderExport = lazy(loadOrderExport);
+const loadProxyShopping = () => import('./pages/ProxyShopping');
+const ProxyShopping = lazy(loadProxyShopping);
+const loadProxyHall = () => import('./pages/ProxyHall');
+const ProxyHall = lazy(loadProxyHall);
+const loadCoupons = () => import('./pages/Coupons');
+const Coupons = lazy(loadCoupons);
+const loadRechargeSettings = () => import('./pages/RechargeSettings');
+const RechargeSettings = lazy(loadRechargeSettings);
+const loadRechargeGiftRecords = () => import('./pages/RechargeGiftRecords');
+const RechargeGiftRecords = lazy(loadRechargeGiftRecords);
+const loadMarketingDistribution = () => import('./pages/MarketingDistribution');
+const MarketingDistribution = lazy(loadMarketingDistribution);
+const loadPointsExchanges = () => import('./pages/PointsExchanges');
+const PointsExchanges = lazy(loadPointsExchanges);
+const loadProductGifts = () => import('./pages/ProductGifts');
+const ProductGifts = lazy(loadProductGifts);
+const loadSeckills = () => import('./pages/Seckills');
+const Seckills = lazy(loadSeckills);
+const loadAuctionItems = () => import('./pages/AuctionItems');
+const AuctionItems = lazy(loadAuctionItems);
+const loadAuctionSessions = () => import('./pages/AuctionSessions');
+const AuctionSessions = lazy(loadAuctionSessions);
+const loadAuctionDeposits = () => import('./pages/AuctionDeposits');
+const AuctionDeposits = lazy(loadAuctionDeposits);
+const loadAuctionBreaches = () => import('./pages/AuctionBreaches');
+const AuctionBreaches = lazy(loadAuctionBreaches);
+const loadAuctionSettings = () => import('./pages/AuctionSettings');
+const AuctionSettings = lazy(loadAuctionSettings);
+const loadTimeDiscounts = () => import('./pages/TimeDiscounts');
+const TimeDiscounts = lazy(loadTimeDiscounts);
+const loadProductPromotions = () => import('./pages/ProductPromotions');
+const ProductPromotions = lazy(loadProductPromotions);
+const loadGroupons = () => import('./pages/Groupons');
+const Groupons = lazy(loadGroupons);
+const loadInventoryQuery = () => import('./pages/InventoryQuery');
+const InventoryQuery = lazy(loadInventoryQuery);
+const loadProductInventoryLogs = () => import('./pages/ProductInventoryLogs');
+const ProductInventoryLogs = lazy(loadProductInventoryLogs);
+const loadInventoryAdjustments = () => import('./pages/InventoryAdjustments');
+const InventoryAdjustments = lazy(loadInventoryAdjustments);
+const loadStockRecords = () => import('./pages/StockRecords');
+const StockRecords = lazy(loadStockRecords);
+const loadInventoryTransfers = () => import('./pages/InventoryTransfers');
+const InventoryTransfers = lazy(loadInventoryTransfers);
+const loadEnquiries = () => import('./pages/Enquiries');
+const Enquiries = lazy(loadEnquiries);
+const loadStockWarnings = () => import('./pages/StockWarnings');
+const StockWarnings = lazy(loadStockWarnings);
+const loadUserCertifications = () => import('./pages/UserCertifications');
+const UserCertifications = lazy(loadUserCertifications);
+const loadMemberTags = () => import('./pages/MemberTags');
+const MemberTags = lazy(loadMemberTags);
+const loadFeedbacks = () => import('./pages/Feedbacks');
+const Feedbacks = lazy(loadFeedbacks);
+const loadMessageLogs = () => import('./pages/MessageLogs');
+const MessageLogs = lazy(loadMessageLogs);
+const loadMemberLevels = () => import('./pages/MemberLevels');
+const MemberLevels = lazy(loadMemberLevels);
+const loadShopMemberSettings = () => import('./pages/ShopMemberSettings');
+const ShopMemberSettings = lazy(loadShopMemberSettings);
+const loadShopCustomers = () => import('./pages/ShopCustomers');
+const ShopCustomers = lazy(loadShopCustomers);
+const loadCustomerBlacklist = () => import('./pages/CustomerBlacklist');
+const CustomerBlacklist = lazy(loadCustomerBlacklist);
+const loadUserAuthenticationSettings = () => import('./pages/UserAuthenticationSettings');
+const UserAuthenticationSettings = lazy(loadUserAuthenticationSettings);
+const loadMemberLevelPros = () => import('./pages/MemberLevelPros');
+const MemberLevelPros = lazy(loadMemberLevelPros);
+const loadArticleCategories = () => import('./pages/ArticleCategories');
+const ArticleCategories = lazy(loadArticleCategories);
+const loadKefuList = () => import('./pages/KefuList');
+const KefuList = lazy(loadKefuList);
+const loadKefuAccessSettings = () => import('./pages/KefuAccessSettings');
+const KefuAccessSettings = lazy(loadKefuAccessSettings);
+const loadKefuQuickReplies = () => import('./pages/KefuQuickReplies');
+const KefuQuickReplies = lazy(loadKefuQuickReplies);
+const loadKefuAccountInfo = () => import('./pages/KefuAccountInfo');
+const KefuAccountInfo = lazy(loadKefuAccountInfo);
+const loadWechatLives = () => import('./pages/WechatLives');
+const WechatLives = lazy(loadWechatLives);
+const loadWechatLiveGoods = () => import('./pages/WechatLiveGoods');
+const WechatLiveGoods = lazy(loadWechatLiveGoods);
+const loadVideoNumbers = () => import('./pages/VideoNumbers');
+const VideoNumbers = lazy(loadVideoNumbers);
+const loadAuthorities = () => import('./pages/Authorities');
+const Authorities = lazy(loadAuthorities);
+const loadMaterialCenter = () => import('./pages/MaterialCenter');
+const MaterialCenter = lazy(loadMaterialCenter);
+const loadSupplyChainPage = () => import('./pages/SupplyChainPages');
+const SupplyChainPage = lazy(loadSupplyChainPage);
+const loadCreditOrders = () => import('./pages/CreditPages').then((m) => ({ default: m.CreditOrders }));
+const CreditOrders = lazy(loadCreditOrders);
+const loadCreditUsers = () => import('./pages/CreditPages').then((m) => ({ default: m.CreditUsers }));
+const CreditUsers = lazy(loadCreditUsers);
+const loadCreditSettlements = () => import('./pages/CreditPages').then((m) => ({ default: m.CreditSettlements }));
+const CreditSettlements = lazy(loadCreditSettlements);
+const loadProductBatch = () => import('./pages/ProductBatch');
+const ProductBatch = lazy(loadProductBatch);
+const loadInventoryCalendars = () => import('./pages/InventoryCalendars');
+const InventoryCalendars = lazy(loadInventoryCalendars);
+const loadShopList = () => import('./pages/ShopList');
+const ShopList = lazy(loadShopList);
+const loadShopLabelManage = () => import('./pages/ShopLabelManage');
+const ShopLabelManage = lazy(loadShopLabelManage);
+const loadSalesmanShopManage = () => import('./pages/SalesmanShopManage');
+const SalesmanShopManage = lazy(loadSalesmanShopManage);
+const loadShopMiniProgramManage = () => import('./pages/ShopMiniProgramManage');
+const ShopMiniProgramManage = lazy(loadShopMiniProgramManage);
+const loadMerchantApplies = () => import('./pages/MerchantApplies');
+const MerchantApplies = lazy(loadMerchantApplies);
+const loadMerchants = () => import('./pages/Merchants');
+const Merchants = lazy(loadMerchants);
+const loadInvestmentContent = () => import('./pages/InvestmentContent');
+const InvestmentContent = lazy(loadInvestmentContent);
+const loadVendorList = () => import('./pages/VendorList');
+const VendorList = lazy(loadVendorList);
+const loadVendorProducts = () => import('./pages/VendorProducts');
+const VendorProducts = lazy(loadVendorProducts);
+const loadVendorOrders = () => import('./pages/VendorOrders');
+const VendorOrders = lazy(loadVendorOrders);
+const loadPlaceholder = () => import('./pages/Placeholder');
+const Placeholder = lazy(loadPlaceholder);
+
+/**
+ * 页面 chunk 加载器注册表（2026-12-09 切页流畅度第二包 A 项）：上方每个
+ * lazy() 的动态 import 工厂已收拢为 load<组件名> 加载器，本表把页面键映射
+ * 到对应加载器，供 changePage 在提交切换前先行触发目标 chunk 加载（学原版
+ * tigshop Vue Router 的导航提交语义：新页就绪前旧页停留）。新增页面时，
+ * lazy 声明与本表两处一起加。
+ */
+const PAGE_CHUNK_LOADERS: Record<string, () => Promise<unknown>> = {
+  EmployeeLogManagement: loadAdminLogs,
+  EmployeeManagement: loadShopStaffManage,
+  ShopInfoManage: loadShopInfoDashboard,
+  ShopTeamManage: loadShopTeamSettings,
+  accountListManage: () => Promise.all([loadVendorAccountListManage(), loadShopAccountListManage()]),
+  accountManage: loadAccountManage,
+  accountPanelManage: loadAccountPanel,
+  accountSecuritySettings: loadAccountSecuritySettings,
+  adCampaignManage: loadAdCampaignManage,
+  adPromotionManage: loadAdPromotionManage,
+  adSettingsManage: loadAdSettingsPage,
+  adminLogManage: loadAdminLogs,
+  adminMerchantManage: loadMerchants,
+  adminMerchantSettingsManage: loadAdminMerchantSettings,
+  adminRoleManage: loadRoles,
+  adminUserManage: loadAdminUsers,
+  afterSaleService: loadAgreementPage,
+  aftersalesManage: loadAftersalesOrders,
+  aiAssistant: loadAiAssistant,
+  aiAssistantManage: loadAiAssistant,
+  aiChannels: loadAiChannels,
+  aiGuideSettings: loadAiGuideSettings,
+  aiImageSettingManage: loadAiImageSetting,
+  aiMcpApprovals: loadAiMcpApprovals,
+  aiMcpLogs: loadAiMcpLogs,
+  aiMcpManage: loadAiMcpSettings,
+  aiMcpSettings: loadAiMcpSettings,
+  aiUsage: loadAiUsage,
+  analysisTableManage: loadSalesmanAnalysisTable,
+  appVersionManage: loadAppVersion,
+  applyManage: loadMerchantApplies,
+  areaCodeManage: loadAreaCode,
+  articleCategoryManage: loadArticleCategories,
+  auctionBreachManage: loadAuctionBreaches,
+  auctionDepositManage: loadAuctionDeposits,
+  auctionItemManage: loadAuctionItems,
+  auctionSessionManage: loadAuctionSessions,
+  auctionSettings: loadAuctionSettings,
+  authorityManage: loadAuthorities,
+  balanceManage: () => Promise.all([loadVendorBalanceManage(), loadShopBalanceManage()]),
+  baseBasicManage: loadAutoConfigPage,
+  baseNoticeManage: loadNoticeSettings,
+  baseOrderManage: loadAutoConfigPage,
+  baseProductManage: loadAutoConfigPage,
+  baseReceiptManage: loadReceiptPrintersPage,
+  baseShoppingManage: loadAutoConfigPage,
+  bindShopManager: loadVendorBindShopManage,
+  brandManage: loadBrands,
+  buyStyleSettings: loadBuyStyleSettings,
+  buyerShowManage: loadBuyerShow,
+  categoryFeeRuleManage: loadCategoryFeeRules,
+  categoryManage: loadCategories,
+  classifyManage: loadClassifyDecorate,
+  clientReleaseManage: loadClientRelease,
+  commentManage: loadComments,
+  consumerRanking: loadConsumerRanking,
+  content: loadContent,
+  copyright: loadLicensedPage,
+  couponManage: loadCoupons,
+  currencyManagementManage: loadCurrencyManagement,
+  customerBlacklistManage: loadCustomerBlacklist,
+  customerService0: loadKefuWorkbench,
+  customerTransactionsManage: loadCustomerTransactions,
+  cycleBuyManage: loadDeliverOrders,
+  decorate0: loadThemeStyle,
+  dashboard: loadDashboard,
+  dashboardManage: () => Promise.all([loadVendorDashboardManage(), loadShopDashboardManage()]),
+  deliverManage: loadDeliverOrders,
+  deliveryFundSettingsManage: loadStaffFundSettings,
+  deliveryOrderManage: loadDeliveryOrderManage,
+  deliveryStaffWithdrawManage: loadDeliveryStaffWithdraw,
+  deliverymanList: loadDeliverymanList,
+  depositAccountManage: loadDepositQuery,
+  depositLogManage: loadDepositLogs,
+  depositPayeeAccountManage: loadDepositAccounts,
+  depositPaymentAuditManage: loadDepositAudit,
+  depositRuleManage: loadDepositRules,
+  depositSettingManage: loadDepositSettings,
+  distributionCommissionManage: loadDistributionCommission,
+  eCardManage: loadECard,
+  enquiryManage: loadEnquiries,
+  exchangeOrderManage: loadDeliverOrders,
+  federationSettings: loadFederationSettings,
+  feedKeyManage: loadFeedKeys,
+  feedbackManage: loadFeedbacks,
+  financialLogManage: () => Promise.all([loadVendorFinancialLogManage(), loadShopFinancialLogSelfManage()]),
+  fontSettings: loadFontSettings,
+  friendLinksManage: loadFriendLinks,
+  fullReductionManage: loadProductPromotions,
+  giftCardManage: loadGiftCards,
+  giftOrderSettings: loadGiftOrderSettings,
+  globalSetting: loadAutoConfigPage,
+  grouponPromotionManage: loadGroupons,
+  h5DecorateEditor: loadH5DecorateEditor,
+  homeServiceManage: loadHomeService,
+  hubAggregation: loadHubAggregation,
+  hubConfig: loadHubConfig,
+  hubCredentials: loadHubCredentials,
+  hubLinks: loadHubLinks,
+  hubMembers: loadHubMembers,
+  hubOrders: loadHubOrders,
+  hubPairing: loadHubPairing,
+  hubSettlement: loadHubSettlement,
+  hubSso: loadHubSso,
+  hubWallet: loadHubWallet,
+  hubXOrders: loadHubXOrders,
+  imWorkbench: loadKefuWorkbenchStandalone,
+  imageSearchManage: loadImageSearchManage,
+  integralLogManage: loadIntegralLogs,
+  intraCityDeliveryManage: loadIntraCityDelivery,
+  inventoryAdjustmentManage: loadInventoryAdjustments,
+  inventoryGoodsArePutIntoStorageManage: loadStockRecords,
+  inventoryGoodsArePutOutOfStorageManage: loadStockRecords,
+  inventoryQueryManage: loadInventoryQuery,
+  investmentManage: loadInvestmentContent,
+  kefuAccessSetting: loadKefuAccessSettings,
+  kefuAccountInfo: loadKefuAccountInfo,
+  kefuH5: loadKefuH5Workbench,
+  kefuHistoryList: loadKefuHistory,
+  kefuManageList: loadKefuList,
+  kefuQuickReply: loadKefuQuickReplies,
+  kefuSetting: loadKefuSettings,
+  kitchenBoard: loadKitchenBoard,
+  languagesListManage: loadLanguagesList,
+  levelManageManage: loadMemberLevels,
+  licensed: loadLicensedPage,
+  limitdiscountManage: loadTimeDiscounts,
+  loginSetting: loadAutoConfigPage,
+  logisticsCompanyConfigManage: loadLogisticsSettings,
+  logisticsCompanyManage: loadLogisticsCompanies,
+  logisticsManage: loadShippingSettingsPage,
+  lotteryManage: loadLottery,
+  marketingDistributionManage: loadMarketingDistribution,
+  materialCategoryManage: loadSalesmanMaterialCategory,
+  materialCenter: loadMaterialCenter,
+  materialManage: loadSalesmanMaterial,
+  memberTagManage: loadMemberTags,
+  members: loadMembers,
+  merchantApplicationManage: loadMerchantApplications,
+  merchantApplyManage: loadMerchantApplies,
+  messageLogManage: loadMessageLogs,
+  messageTypeManage: loadMessageTypes,
+  mobileDecorateManage: loadMobileDecoratePages,
+  mobileCatNavManage: loadMobileCatNav,
+  mobileNavManage: loadMobileNav,
+  mobileSearchStyleManage: loadMobileSearchStyle,
+  mobileSplashAdManage: loadMobileSplashAd,
+  mobileSplashAdManage2: loadMobileSplashAd,
+  mobileUserManage: loadMobileUserDecorate,
+  mobileuserUserOverseasManage: loadMobileUserOverseas,
+  myLinks: loadMyLinks,
+  newMembers: loadNewMembers,
+  offlinePaymentClaimManage: loadOfflinePaymentClaimManage,
+  opsCodeSettings: loadOpsCodeSettings,
+  orderExportManage: loadOrderExport,
+  orderInvoiceManage: loadOrderInvoiceList,
+  orders: loadOrders,
+  orgOverview: loadOrgOverview,
+  paidCancelRefundSettings: loadPaidCancelRefundSettings,
+  payLogManage: loadPayLogs,
+  paymentSetting: loadPaymentSettings,
+  pcCatFloorManage: loadPcCatFloor,
+  pcDecorateEditor: loadPcDecorateEditor,
+  pcDecorateOtherManage: loadPcDecorateOther,
+  pcLoginDecorateManage: loadPcLoginDecorate,
+  pcDecorateCustomManage: loadPcCustomPage,
+  pcDecorateManage: loadPcDecorateHome,
+  pcNavigationManage: loadPcNavigation,
+  pcProductStyleManage: loadPcProductStyle,
+  pcSearchDecorateManage: loadPcSearchDecorate,
+  pcSearchStyleManage: loadPcSearchStyle,
+  performanceSettlementManage: loadSalesmanPerformanceSettlement,
+  performanceSettlementSettingManage: loadSalesmanSettlementSetting,
+  personalizedManage: loadAutoConfigPage,
+  platformAnnouncement: loadPlatformAnnouncements,
+  pointsExchangeManage: loadPointsExchanges,
+  pos0: loadPosWorkbench,
+  posCashierDeviceList: loadCashierDevices,
+  posCashierList: loadPosCashierList,
+  posOrderSetting: loadAutoConfigPage,
+  posReceiptPrint: loadReceiptPrintersPage,
+  premiumMemberManage: loadPremiumMembers,
+  premiumMemberRightManage: loadPremiumMemberRights,
+  priceDisplaySettings: loadPriceDisplaySettings,
+  printDesignerManage: loadPrintDesigner,
+  privacyAgreement: loadAgreementPage,
+  productAttributesTplManage: loadAttributesTemplates,
+  productBatchAddManage: loadProductBatch,
+  productBatchEditManage: loadProductBatch,
+  productBatchExportManage: loadProductBatch,
+  productGiftManage: loadProductGifts,
+  productGroupManage: loadProductGroups,
+  productInventoryLogManage: loadProductInventoryLogs,
+  productServicesManage: loadProductServices,
+  products: loadProducts,
+  profitSharingSettlementManage: loadProfitSharing,
+  profitsharingSettingManage: loadProfitSharingSettings,
+  promoteModeManage: loadSalesmanPromoteMode,
+  promoterManage: loadSalesmanPromoters,
+  promotion0: loadPromotionOverview,
+  promotion2: loadPromotionStyle,
+  proxyHallManage: loadProxyHall,
+  proxyShoppingManage: loadProxyShopping,
+  purchaseOrderManage: loadPurchaseOrders,
+  purchaseReceiptManage: loadPurchaseInbound,
+  purchaseReconciliationManage: loadPurchaseReconciliation,
+  purchaseReturnManage: loadPurchaseReturns,
+  purchaseSettingManage: loadPurchaseSetting,
+  rankingTableManage: loadSalesmanRankingTable,
+  rechargeGiftRecordManage: loadRechargeGiftRecords,
+  rechargeSettingManage: loadRechargeSettings,
+  refundApplyManage: loadRefundApplyList,
+  refundLogManage: loadRefundLogs,
+  regionManage: loadRegions,
+  rewardGiftManage: loadRewardGift,
+  riderTrackManage: loadRiderTrackManage,
+  saleTargets: loadSaleTargets,
+  salesman0: loadSalesmanOverview,
+  salesmanDetailedManage: loadSalesmanDetailed,
+  salesmanNoticeManage: loadSalesmanNotice,
+  salesmanProductManage: loadSalesmanProducts,
+  salesmanShopManage: loadSalesmanShopManage,
+  seckillManage: loadSeckills,
+  selfVendorCategoryManage: loadSupplierCategories,
+  selfVendorManage: loadSupplierList,
+  selfVendorProductManage: loadSupplierProducts,
+  seoSettings: loadAutoConfigPage,
+  serverFundSettingsManage: loadStaffFundSettings,
+  serverStaffWithdrawManage: loadServerStaffWithdraw,
+  serviceAgreement: loadAgreementPage,
+  servicemanList: loadServicemanList,
+  shippingTplManage: loadShippingTemplates,
+  shippingTypeManage: loadShippingTypes,
+  shopAccountManage: loadShopAccountOverview,
+  shopDepositManage: loadShopDepositManage,
+  shopFundsManage: loadShopFundsManage,
+  shopGroupManage: loadShopGroupManage,
+  shopLabelManage: loadShopLabelManage,
+  shopManage: loadShopList,
+  shopMemberCustomerManage: loadShopCustomers,
+  shopMemberSettingManage: loadShopMemberSettings,
+  shopMiniProgramManage: loadShopMiniProgramManage,
+  shopProductCategoryManage: loadShopProductCategoryManage,
+  shopSettingsManage: loadShopSettings,
+  shopTipManage: loadShopTipManage,
+  shopWithdrawApplyManage: loadShopWithdrawApplies,
+  shopWithdrawApplySummary: loadShopWithdrawApplySummary,
+  signInSettingManage: loadSignInSetting,
+  siteClone: loadSiteClone,
+  staffApplyManage: loadStaffApplyManage,
+  staffFundWalletLogManage: loadStaffWalletLogs,
+  staffFundWalletManage: loadStaffFundWallet,
+  statementDetails: loadStatementDetails,
+  statementDownload: loadStatementDownload,
+  statisticsAccess: loadStatisticsAccess,
+  statisticsGoods: loadStatisticsGoods,
+  statisticsOrder: loadStatisticsOrder,
+  statisticsSale: loadStatisticsSale,
+  statisticsUser: loadStatisticsUser,
+  stockWarningManage: loadStockWarnings,
+  storeAmapSetting: loadAutoConfigPage,
+  storeAppointmentTplManage: loadStoreAppointmentTemplates,
+  storeAreaManage: loadStoreAreas,
+  storeEntryRuleSetting: loadStoreEntryRuleSetting,
+  storeInventoryCalendarManage: loadInventoryCalendars,
+  storeInventoryTransferManage: loadInventoryTransfers,
+  storeListManage: loadStoreList,
+  storeMapManage: loadStoreMapDistribution,
+  storePickupSettingManage: loadStorePickupSetting,
+  storeSelfPackListManage: loadSelfPackList,
+  storeSettingsManage: loadStoreSettings,
+  storeTipManage: loadStoreTips,
+  storeWorkbench: loadStoreWorkbench,
+  subMerchantManage: loadSubMerchants,
+  subgroupManage: loadSalesmanSubgroup,
+  systemMode: loadSystemModeSettings,
+  systemUpdate: loadSystemUpdate,
+  takeoutManage: loadTakeoutManage,
+  taxRateManage: loadTaxRates,
+  termMemberManage: loadCreditUsers,
+  termOrderManage: loadCreditOrders,
+  termPayManage: loadCreditSettlements,
+  translationContentManage: loadTranslationContent,
+  upstreamSourceManage: loadUpstreamSources,
+  userAuthenticationManage: loadUserAuthenticationSettings,
+  userBalanceLogManage: loadBalanceLogs,
+  userCertificationManage: loadUserCertifications,
+  userInvoiceManage: loadUserInvoiceList,
+  userLevelProManage: loadMemberLevelPros,
+  userRechargeOrderManage: loadRechargeOrderList,
+  userWithdrawApplyManage: loadWithdrawApplyList,
+  vendorAccountManage: loadVendorAccountManage,
+  vendorDepositManage: loadVendorDepositManage,
+  vendorFinancialLogManage: loadVendorFinancialLogManage,
+  vendorFundsManage: loadVendorFundsManage,
+  vendorInfoManage: loadVendorInfoManage,
+  vendorListManage: loadVendorList,
+  vendorOrderManage: loadVendorOrders,
+  vendorProductManage: loadVendorProducts,
+  vendorProductStockManage: loadVendorProductStockManage,
+  vendorSettingManage: loadAutoConfigPage,
+  vendorStatementDetails: loadStatementDetails,
+  vendorStatementDownload: loadVendorStatementDownload,
+  vendorStockLogManage: loadVendorStockLogManage,
+  vendorUserManage: loadVendorStaffManage,
+  vendorWithdrawApplyManage: loadVendorWithdrawApplies,
+  vendorWithdrawApplySummary: loadVendorWithdrawSummary,
+  verbalAssociationManage: loadVerbalAssociation,
+  videoNumber: loadVideoNumbers,
+  videoNumberManage: loadVideoNumbers,
+  voiceBroadcastManage: loadVoiceBroadcast,
+  wechatAutoReply: loadWechatAutoReply,
+  wechatKeywordReply: loadWechatKeywordReply,
+  wechatLive: loadWechatLives,
+  wechatLiveMiniAppSetting: loadWechatLiveMiniAppSetting,
+  wechatLiveProduct: loadWechatLiveGoods,
+  wechatMenu: loadWechatMenu,
+  wholesaleProductManage: loadWholesaleProducts,
+  wholesaleSettingManage: loadWholesaleSetting,
+  wholesaleSummaryManage: loadWholesaleSummary,
+  wholesalerGradeManage: loadWholesalerGrades,
+  wholesalerManage: loadWholesalers,
+  withdrawManage: () => Promise.all([loadVendorWithdrawManage(), loadShopWithdrawManage()]),
+  withdrawalSettingManage: loadWithdrawalSettings,
+};
+
 import { pageTitles } from './config/adminMenu';
 import { configSections } from './config/configSections';
 import { configHelp } from './config/configHelp';
@@ -1105,10 +1748,19 @@ export default function App() {
       .catch(() => undefined);
   }, [authed]);
 
-  const changePage = (next: PageKey) => {
-    const target = normalizePageKey(next);
-    setPage(target);
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const navSeqRef = useRef(0);
+
+  // 导航提交：页面状态与 URL（?page= 及 admin-navigate 携带的参数）在同一
+  // 时刻落定，不出现「URL 先变、页面没变」的中间态。startTransition 让
+  // React 在新页树就绪前保留当前页面，与 changePage 的先加载后提交配合。
+  const commitPage = (target: PageKey, params?: Record<string, string>) => {
+    startTransition(() => setPage(target));
     const url = new URL(window.location.href);
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+    }
     url.searchParams.set('page', target);
     // 顺手清掉 URL 里遗留的 hash 残留（如旧版页内锚点 #payment-channel-*），
     // 它在 SPA 内没有任何消费者，只会误导排查与分享链接。
@@ -1116,15 +1768,39 @@ export default function App() {
     window.history.replaceState(null, '', url);
   };
 
+  // 导航提交语义（2026-12-09 切页流畅度第二包 A 项，学原版 tigshop 的
+  // Vue Router 机制）：点击后先触发目标页 chunk 加载，就绪后再提交切换，
+  // 等待期旧页面原样停留，不再整块换成骨架屏闪烁。超过 600ms 仍未就绪
+  // 则先提交切换、走 Suspense 骨架屏兜底；加载失败同样提交，交给页面
+  // 本身的加载/错误路径，不把用户卡在旧页。连点多个页面只认最后一次。
+  const changePage = (next: PageKey, params?: Record<string, string>) => {
+    const target = normalizePageKey(next);
+    const seq = ++navSeqRef.current;
+    const loader = PAGE_CHUNK_LOADERS[target];
+    // 无独立 chunk 的本地组件页、或目标就是当前页：直接提交。
+    if (!loader || target === pageRef.current) {
+      commitPage(target, params);
+      return;
+    }
+    let settled = false;
+    let timer = 0;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (navSeqRef.current === seq) commitPage(target, params);
+    };
+    timer = window.setTimeout(finish, 600);
+    loader().then(finish, finish);
+  };
+
   // 跨页跳转事件（列表页携带筛选参数跳转，如库存预警 → 商品列表）
   useEffect(() => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<{ page: string; params?: Record<string, string> }>).detail;
       if (!detail?.page) return;
-      const url = new URL(window.location.href);
-      Object.entries(detail.params || {}).forEach(([key, value]) => url.searchParams.set(key, value));
-      window.history.replaceState(null, '', url);
-      changePage(detail.page);
+      // 携带参数随导航提交一并落 URL（见 commitPage），不再提前改 URL。
+      changePage(detail.page, detail.params);
     };
     window.addEventListener('admin-navigate', handler);
     return () => window.removeEventListener('admin-navigate', handler);

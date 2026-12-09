@@ -1,5 +1,7 @@
 const API_BASE = '/adminapi';
 
+import { invalidateRefDataForApi } from './refData';
+
 export interface LoginResult {
   token: string;
   adminType?: string;
@@ -223,6 +225,7 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   if (!res.ok || json.code !== 0) {
     throw new Error(json.msg || '请求失败');
   }
+  invalidateRefDataForApi(path);
   return json.data as T;
 }
 
@@ -247,6 +250,7 @@ export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
   if (!res.ok || json.code !== 0) {
     throw new Error(json.msg || '请求失败');
   }
+  invalidateRefDataForApi(path);
   return json.data as T;
 }
 
@@ -269,6 +273,7 @@ export async function apiDelete<T>(path: string): Promise<T> {
   if (!res.ok || json.code !== 0) {
     throw new Error(json.msg || '请求失败');
   }
+  invalidateRefDataForApi(path);
   return json.data as T;
 }
 

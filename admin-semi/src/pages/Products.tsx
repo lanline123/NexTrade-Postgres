@@ -18,6 +18,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconEdit, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, isDemo } from '../api';
+import { getRefData } from '../refData';
 import { useI18n } from '../i18n';
 import { mockProductPage } from '../mock';
 import type { PageResult, ProductRow } from '../types';
@@ -251,8 +252,14 @@ export default function Products() {
   useEffect(() => {
     if (isDemo()) return;
     let alive = true;
-    apiGet<{ catList: Array<{ categoryId: number; categoryName: string }>; brandList: Array<{ brandId: number; brandName: string }> }>(
-      '/product/product/catAndBrandList',
+    // 分类/品牌是参考数据：走共享层（refData），会话内只拉一次、多页共享，
+    // 分类/品牌设置页保存后自动失效（见 refData 的失效规则）
+    getRefData(
+      'catAndBrand',
+      () => apiGet<{ catList: Array<{ categoryId: number; categoryName: string }>; brandList: Array<{ brandId: number; brandName: string }> }>(
+        '/product/product/catAndBrandList',
+      ),
+      { persist: true },
     )
       .then((result) => {
         if (!alive) return;

@@ -20,6 +20,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconChevronDown, IconImage, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, isDemo } from '../api';
+import { getRefData } from '../refData';
 import { useI18n } from '../i18n';
 import { mockOrderPage } from '../mock';
 import type { OrderRow, PageResult } from '../types';
@@ -196,8 +197,13 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
 
   useEffect(() => {
     if (isDemo()) return;
-    // 物流公司（批量发货弹窗用）
-    apiGet<{ records: Array<{ logisticsId: number; logisticsName: string }> }>('/setting/logisticsCompany/list', { page: 1, size: 100 })
+    // 物流公司（批量发货弹窗用）：参考数据走共享层（refData），会话内只拉一次、
+    // 多页共享，物流公司设置页保存后自动失效（见 refData 的失效规则）
+    getRefData(
+      'logisticsCompanies',
+      () => apiGet<{ records: Array<{ logisticsId: number; logisticsName: string }> }>('/setting/logisticsCompany/list', { page: 1, size: 100 }),
+      { persist: true },
+    )
       .then((result) => setLogistics((result.records || []).map((item) => ({ id: item.logisticsId, name: item.logisticsName }))))
       .catch(() => undefined);
   }, []);

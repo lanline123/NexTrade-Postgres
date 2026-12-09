@@ -1,3 +1,10 @@
+## 2026-12-09 批次 · 后台切页流畅度第二包（导航提交语义 + 参考数据全局化，按原版机制对齐）
+
+### 变更
+
+- **导航提交语义（原版有·我方对齐）**：学原版 tigshop Vue Router 的机制——路由组件 chunk 未就绪时导航不提交、旧页面原样停留；我方 `admin-semi/src/App.tsx` 原先是点击即切换状态、目标 chunk 没到就整块换成 Suspense 骨架屏闪烁。本次把全部 308 处 `lazy()` 的动态 import 工厂收拢为 `load<组件名>` 加载器，并建 `PAGE_CHUNK_LOADERS` 注册表（324 个页面键，含组合条件页与 configPages 通用配置页；无独立 chunk 的本地组件页不登记、直接提交）；`changePage` 改为先触发目标页 chunk 加载、就绪后再提交切换，等待期旧页面保持显示。兜底：超过 600ms 仍未就绪先提交切换、走既有骨架屏占位；加载失败同样提交、走页面原有加载/错误路径，不把用户卡在旧页；连点多个页面只认最后一次。页面状态与 URL 在 `commitPage` 同一时刻落定（`?page=` 与 admin-navigate 携带参数一并写入，参数不再提前改 URL），admin-navigate 页内跳转同走此路径一并受益。按用户口径不做预取（原版亦无预取机制）。
+- **参考数据全局化（原版有·我方对齐）**：学原版 Pinia region/menu store 的做法（会话内只拉一次 + 稳定项 localStorage 持久化、判空才拉），新增 `admin-semi/src/refData.ts` 共享层：参考数据会话内只拉一次、多页共享同一结果，稳定项落 localStorage 跨会话复用，缓存按登录上下文（adminType + shopId，与请求头同源）分键防串数据。本批迁入两个高频页：订单页的物流公司全量列表（`/setting/logisticsCompany/list?size=100`）、商品页的分类/品牌（`/product/product/catAndBrandList`），均标 persist。失效点挂在 `api.ts` 写请求（POST/PUT/DELETE）成功后的路径前缀规则上：`/setting/logisticsCompany/`、`/product/category/`、`/product/brand/` 任一写操作成功即失效对应缓存——覆盖设置页表单保存、框架抽屉新增/编辑/删除、启停开关、批量、移动分类、同步快递数据等全部保存路径（框架 ListPage 的列表读路径已排除，不会误失效）。框架级 globalSettings 本就有 `mall.ts` 的会话缓存 + inflight 去重、AdminLayout 的框架接口只在挂载时拉一次，本批未动。本层只缓存参考数据，订单/商品等列表业务数据不缓存、照旧每次进页重拉；订单页的会员标签组等其余参考数据本批未迁，后续可按同一模式渐进迁入。
+
 ## 2026-12-09 批次 · 后台首屏提速包（语言不堵门 + Semi 独立包 + 启动屏换装 + 骨架屏）
 
 ### 变更
