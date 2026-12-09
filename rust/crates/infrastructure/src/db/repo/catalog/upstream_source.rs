@@ -544,7 +544,7 @@ impl UpstreamSourceRepository {
         quota_total: rust_decimal::Decimal,
         now: i32,
     ) -> Result<i32> {
-        let row: (i32,) = sqlx::query_as(
+        let row: Option<(i32,)> = sqlx::query_as(
             "INSERT INTO upstream_order_log (local_order_id, local_order_sn, order_item_id, user_id, binding_id, source_id, upstream_product_id, fulfillment_type, fulfillment_mode, quantity, currency, status, form_values, quota_total, add_time, update_time)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'usdt','awaiting_payment',$11::jsonb,$12,$13,$13)
              ON CONFLICT (local_order_id, order_item_id) DO NOTHING RETURNING id",
