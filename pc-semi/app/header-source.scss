@@ -667,8 +667,9 @@
   width: 100%;
 }
 
-/* 搜索框文字按钮口径：原版仅购物车页头（PcHeaderCartContent）有此覆盖，简约风页头用 DefSearchNew 默认图标按钮；
- * 2026-11-20 用户指示以购物车页为基准对齐首页顶部，简约风页头（.pc-header-simple）一并纳入同一口径。 */
+/* 搜索按钮口径：2026-12-10 用户指示去掉「搜索」文字、只留 icon、icon 改主题色；
+ * 简约风页头（.pc-header-simple）与购物车页头（PcHeaderCartContent）同口径，
+ * 主题色取后台主题风格变量 --general（装修配置了搜索强调色时经 --pc-header-search-accent 覆盖）。 */
 .pc-header-cart-content .pc-header__search,
 .pc-header-simple .pc-header__search {
   .top-search {
@@ -680,22 +681,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 68px;
-    background: var(--general) !important;
-    background-color: var(--general) !important;
-    color: var(--main-text);
-    font-size: 0;
+    width: 44px;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: var(--pc-header-search-accent, var(--general));
 
     svg {
-      display: none;
-    }
-
-    &::after {
-      content: var(--search-btn-text, "搜索");
-      font-size: 14px;
-      font-weight: 500;
-      color: #fff;
-      font-family: inherit;
+      display: block;
     }
   }
 
@@ -908,13 +900,13 @@
 .pc-header-runtime .top-search .search-submit,
 .pc-header-cart-content .top-search .search-submit,
 .pc-shop-search .top-search .search-submit {
-  width: 58px;
+  width: 44px;
   height: 32px;
   margin-right: 3px;
-  background: var(--pc-header-search-accent, #1a1a1a);
+  background: transparent;
   border: medium none;
   border-radius: 4px;
-  color: #ffffff;
+  color: var(--pc-header-search-accent, var(--general));
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1536,7 +1528,8 @@
   }
 
   &--accent .search-form .search-submit {
-    background-color: var(--pc-header-search-accent, #1a1a1a) !important;
+    background-color: transparent !important;
+    color: var(--pc-header-search-accent, var(--general)) !important;
   }
 }
 
@@ -1857,7 +1850,8 @@
   }
 
   &--accent .search-form .search-submit {
-    background-color: var(--pc-header-search-accent, #1a1a1a) !important;
+    background-color: transparent !important;
+    color: var(--pc-header-search-accent, var(--general)) !important;
   }
 }
 
@@ -2431,18 +2425,16 @@
 .pc-shop-search .top-search .search-submit {
   height: 32px;
   margin-right: 4px;
-  padding: 0 18px;
+  padding: 0;
   border-radius: 6px;
-  background: var(--pc-primary, #165dff);
-  color: #fff;
+  background: transparent;
+  color: var(--pc-header-search-accent, var(--general));
   border: 0;
-  font-size: 14px;
-  font-weight: 500;
   cursor: pointer;
-  transition: background-color .18s ease, opacity .18s ease;
+  transition: opacity .18s ease;
 }
 .pc-header-runtime .top-search .search-submit:hover,
-.pc-shop-search .top-search .search-submit:hover { background: var(--pc-primary-hover, #0e4fd1); }
+.pc-shop-search .top-search .search-submit:hover { background: transparent; opacity: .75; }
 
 /* 3) 右侧入口：统一热区与 hover */
 .pc-header-runtime .page-header-home__right { align-items: center; gap: 20px; }

@@ -6882,7 +6882,7 @@ img {
 .pc-header-runtime .top-search .acea-row { flex: 1; display: flex; align-items: center; justify-content: flex-end; }
 .pc-header-runtime .top-search .search-input { flex: 1; height: 26px; padding: 6px 10px; border: 0; border-radius: 6px; background: #fff; color: #bbbbbb; font-size: 14px; line-height: 26px; outline: none; }
 .pc-header-runtime .top-search .search-input::placeholder { color: #9ca3af; font-size: 14px; }
-.pc-header-runtime .top-search .search-submit { display: flex; align-items: center; justify-content: center; width: 58px; height: 32px; margin-right: 3px; border: 0; border-radius: 4px; background: var(--pc-header-search-accent, #1a1a1a); color: #fff; cursor: pointer; font-size: 22px; }
+.pc-header-runtime .top-search .search-submit { display: flex; align-items: center; justify-content: center; width: 44px; height: 32px; margin-right: 3px; border: 0; border-radius: 4px; background: transparent; color: var(--pc-header-search-accent, var(--general)); cursor: pointer; }
 /* 搜索按钮由 <div role="button"> 改成真正的 <button>：清掉浏览器默认边框内边距，外观保持不变 */
 button.search-submit { padding: 0; border: 0; font: inherit; cursor: pointer; }
 button.search-submit svg { display: block; }

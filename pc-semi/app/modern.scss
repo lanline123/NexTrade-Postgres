@@ -60,13 +60,13 @@ body { color: var(--ui-text); -webkit-font-smoothing: antialiased; }
 .pc-header-runtime .top-search .search-form { height: 42px; border-radius: 6px; background: transparent !important; }
 .pc-header-runtime .top-search .search-input { background: transparent !important; }
 .pc-header-runtime .top-search .search-submit {
-  height: 36px !important; padding: 0 22px !important;
+  height: 36px !important; padding: 0 !important;
   border-radius: 6px !important;
-  background: var(--ui-grad) !important;
-  font-weight: 600;
-  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+  background: transparent !important;
+  color: var(--pc-header-search-accent, var(--general)) !important;
+  transition: transform .18s ease, opacity .18s ease;
 }
-.pc-header-runtime .top-search .search-submit:hover { transform: translateY(-1px); box-shadow: var(--ui-shadow-2); filter: brightness(1.04); }
+.pc-header-runtime .top-search .search-submit:hover { transform: translateY(-1px); opacity: .75; }
 
 .pc-header-runtime .sub-nav li a { border-radius: 6px; padding: 2px 6px; transition: color .18s ease, background-color .18s ease; }
 .pc-header-runtime .sub-nav li a:hover { background: var(--ui-bg); }

@@ -96,7 +96,7 @@ export default function PcHeaderCartContent({
           </div>
 
           <div className="pc-header-cart__right">
-            <div className="pc-header__search" style={{ ['--search-btn-text' as string]: `'${t('搜索')}'` } as React.CSSProperties}>
+            <div className="pc-header__search">
               {shopSearch ? <PcShopSearchInput page={page} /> : <PcSearchBox isWhite={isWhite} enableGuess={false} />}
             </div>
           </div>

@@ -127,7 +127,7 @@ export default function PcSearchBox({
     if (event.key === 'Enter') submit();
   };
 
-  const submitStyle = accentColor ? { backgroundColor: accentColor } : undefined;
+  const submitStyle = accentColor ? { color: accentColor } : undefined;
   const typeOptions: Array<{ label: string; value: SearchType }> = [
     { label: '商品', value: 'product' },
     { label: shopLabel, value: 'shop' },
