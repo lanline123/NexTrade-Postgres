@@ -46,7 +46,7 @@ pub fn implemented_routes() -> Vec<RouteDoc> {
 }
 
 /// `GET /adminapi/setting/config/fontSettings`：读取生效中的字体配置
-/// （未保存过时返回内置默认：全站默认阿里巴巴普惠体）。
+/// （未保存过时返回内置默认：全槽位系统字体，v2 语义）。
 async fn get_settings(State(state): State<AdminState>) -> ApiResult<Value> {
     ok(state.system.config_basic.get_font_settings().await?)
 }

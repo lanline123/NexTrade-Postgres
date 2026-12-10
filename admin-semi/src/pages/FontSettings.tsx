@@ -56,12 +56,12 @@ export default function FontSettings() {
         const data = await apiGet<Record<string, any>>('/setting/config/fontSettings');
         if (data && typeof data === 'object') {
           setCfg({
-            version: 1,
+            version: 2,
             storefront: {
-              default: { fontId: data.storefront?.default?.fontId || 'alibaba-puhuiti' },
-              locales: { ...DEFAULT_FONT_SETTINGS.storefront.locales, ...(data.storefront?.locales || {}) },
+              default: { fontId: data.storefront?.default?.fontId || 'system' },
+              locales: { ...(data.storefront?.locales || {}) },
             },
-            admin: { fontId: data.admin?.fontId || 'alibaba-puhuiti' },
+            admin: { fontId: data.admin?.fontId || 'system' },
             customFonts: Array.isArray(data.customFonts) ? data.customFonts : [],
           });
         }
@@ -113,7 +113,7 @@ export default function FontSettings() {
   const save = async () => {
     setSaving(true);
     try {
-      await apiPost('/setting/config/saveFontSettings', cfg);
+      await apiPost('/setting/config/saveFontSettings', { ...cfg, version: 2 });
       applyAdminFont(cfg);
       Toast.success('已保存：前台下次打开页面生效（缓存 ≤300 秒），后台字体已立即应用');
     } catch {

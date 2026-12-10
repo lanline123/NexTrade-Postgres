@@ -6,6 +6,10 @@
  * font-family 名与切片 CSS 地址在本表登记。字体文件自托管于主站
  * 静态目录（battery.recy.cc/fonts/<fontId>/font.css，unicode-range
  * 分片，浏览器按实际用字下载）。
+ *
+ * 性能口径（2026-12-11 字体专项）：未明确配置的槽位 = 系统字体，
+ * 零字体网络请求；后台 UI 与前台字体完全隔离，装修画布按编辑页面
+ * locale 单独注入前台字体（见 resolveFontForLocale + PcDecorateEditor）。
  */
 
 export interface FontDef {
@@ -35,12 +39,19 @@ export const FONT_MAP: Record<string, FontDef> = Object.fromEntries(
   FONT_REGISTRY.map((f) => [f.id, f]),
 );
 
-/** 全站默认字体 id（用户指定：阿里巴巴普惠体）。 */
-export const DEFAULT_FONT_ID = 'alibaba-puhuiti';
+/** 系统字体 id：未配置槽位的落点，不产生任何字体请求。 */
+export const SYSTEM_FONT_ID = 'system';
+
+/** 兼容旧导出名：生效默认已改为系统字体（见文件头性能口径）。 */
+export const DEFAULT_FONT_ID = SYSTEM_FONT_ID;
 
 /** 系统字体栈（与 admin styles.css 原 body 字体栈一致，作所有字体栈的最终兜底）。 */
 export const SYSTEM_FONT_STACK =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+
+/** 前台系统字体栈（与 pc-semi font-settings.ts 同值，装修画布还原前台用）。 */
+export const STOREFRONT_SYSTEM_FONT_STACK =
+  'PingFang SC, Microsoft Yahei, Avenir, Segoe UI, Hiragino Sans GB, STHeiti, "Microsoft Sans Serif", WenQuanYi Micro Hei, sans-serif';
 
 export interface CustomFont {
   id: string;
@@ -59,25 +70,21 @@ export interface FontSettingsConfig {
   customFonts: CustomFont[];
 }
 
+/**
+ * 内置默认（与后端 v2 默认同口径）：全槽位系统字体、locales 空表
+ * （缺槽位 = 继承 storefront.default）。
+ */
 export const DEFAULT_FONT_SETTINGS: FontSettingsConfig = {
-  version: 1,
+  version: 2,
   storefront: {
-    default: { fontId: DEFAULT_FONT_ID },
-    locales: {
-      'zh-CN': { fontId: 'alibaba-puhuiti' },
-      'zh-Hant': { fontId: 'alibaba-puhuiti' },
-      'en-US': { fontId: 'inter' },
-      fr: { fontId: 'inter' },
-      ko: { fontId: 'noto-sans-kr' },
-      ja: { fontId: 'noto-sans-jp' },
-      ru: { fontId: 'roboto' },
-    },
+    default: { fontId: SYSTEM_FONT_ID },
+    locales: {},
   },
-  admin: { fontId: DEFAULT_FONT_ID },
+  admin: { fontId: SYSTEM_FONT_ID },
   customFonts: [],
 };
 
-/** fontId → FontDef（含 customFonts 逃生舱）。未知 id 回落默认字体。 */
+/** fontId → FontDef（含 customFonts 逃生舱）。未知 id 回落系统字体。 */
 export function resolveFont(
   fontId: string,
   customFonts: CustomFont[] = [],
@@ -86,43 +93,84 @@ export function resolveFont(
   if (custom) {
     return { id: custom.id, name: custom.name, family: custom.family, cssUrl: custom.cssUrl };
   }
-  return FONT_MAP[fontId] || FONT_MAP[DEFAULT_FONT_ID];
+  return FONT_MAP[fontId] || FONT_MAP[SYSTEM_FONT_ID];
 }
 
 /**
- * 拼装生效字体栈：所选字体 → 全站默认字体（普惠体，去重）→ 系统栈。
- * CSS 逐字回退：混排文本中，所选字体缺的字形自动落到普惠体、再落系统栈。
+ * 拼装生效字体栈：所选字体 → 系统栈。不再恒带全站默认字体陪跑——
+ * 所选字体缺的字形直接落系统栈（与前台 resolveFontForLocale 同口径）。
  */
 export function buildFontStack(
   fontId: string,
   customFonts: CustomFont[] = [],
+  systemStack: string = SYSTEM_FONT_STACK,
 ): string {
-  const parts: string[] = [];
-  const push = (family: string) => {
-    if (family && !parts.includes(`"${family}"`)) parts.push(`"${family}"`);
-  };
-  push(resolveFont(fontId, customFonts).family);
-  push(resolveFont(DEFAULT_FONT_ID).family);
-  parts.push(SYSTEM_FONT_STACK);
-  return parts.join(', ');
+  const def = resolveFont(fontId, customFonts);
+  return def.family ? `"${def.family}", ${systemStack}` : systemStack;
 }
 
-/** 需要加载的字体 CSS（所选 + 默认字体，去重后的地址列表）。 */
+/** 需要加载的字体 CSS（仅所选字体一份；系统字体为空）。 */
 export function fontCssUrls(
   fontId: string,
   customFonts: CustomFont[] = [],
 ): string[] {
-  const urls: string[] = [];
-  for (const id of [fontId, DEFAULT_FONT_ID]) {
-    const def = resolveFont(id, customFonts);
-    if (def.cssUrl && !urls.includes(def.cssUrl)) urls.push(def.cssUrl);
-  }
-  return urls;
+  const def = resolveFont(fontId, customFonts);
+  return def.cssUrl ? [def.cssUrl] : [];
+}
+
+export interface ResolvedFont {
+  fontId: string;
+  fontFamily: string;
+  /** 完整字体栈（所选字体 → 前台系统栈），画布 --font-family-base 用。 */
+  stack: string;
+  fontCssUrls: string[];
+  isSystemFont: boolean;
+  /** 恒空：unicode-range 分片不做 preload（理由同 pc-semi）。 */
+  preloadUrls: string[];
+}
+
+/**
+ * 后台语言短码 → 前台 BCP47 locale（字体配置 locales 的键形态）。
+ * 与 pc-semi/src/i18n/locale.ts 的归一口径一致；未知形态原样返回，
+ * 解析时查不到槽位自然继承 storefront.default。
+ */
+export function normalizeFontLocale(code: string): string {
+  const lower = (code || '').trim().toLowerCase();
+  if (!lower) return 'zh-CN';
+  if (lower.startsWith('en')) return 'en-US';
+  if (lower === 'zh-hant' || lower === 'zh-tw' || lower === 'zh-hk') return 'zh-Hant';
+  if (lower.startsWith('zh')) return 'zh-CN';
+  return lower;
+}
+
+/**
+ * 按 locale 解析前台生效字体（纯函数，与 pc-semi resolveFontForLocale
+ * 同口径）：locales[locale] → storefront.default → 系统字体。
+ * 装修编辑器画布用它还原对应语言的真实前台字体。
+ */
+export function resolveFontForLocale(
+  cfg: FontSettingsConfig | null | undefined,
+  locale: string,
+): ResolvedFont {
+  const conf = cfg && typeof cfg === 'object' ? cfg : DEFAULT_FONT_SETTINGS;
+  const fontId =
+    conf.storefront?.locales?.[normalizeFontLocale(locale)]?.fontId ||
+    conf.storefront?.default?.fontId ||
+    SYSTEM_FONT_ID;
+  const def = resolveFont(fontId, conf.customFonts || []);
+  return {
+    fontId: def.id,
+    fontFamily: def.family,
+    stack: buildFontStack(def.id, conf.customFonts || [], STOREFRONT_SYSTEM_FONT_STACK),
+    fontCssUrls: def.cssUrl ? [def.cssUrl] : [],
+    isSystemFont: !def.cssUrl,
+    preloadUrls: [],
+  };
 }
 
 const loadedCss = new Set<string>();
 
-/** 动态插入字体 CSS（已加载过的地址不重复插入）。 */
+/** 动态插入字体 CSS（已加载过的地址不重复插入；失败静默保留系统字体）。 */
 export function ensureFontCss(urls: string[]): void {
   for (const url of urls) {
     if (!url || loadedCss.has(url)) continue;
@@ -135,12 +183,33 @@ export function ensureFontCss(urls: string[]): void {
   }
 }
 
+const ADMIN_FONT_CACHE_KEY = 'admin-font-settings-cache';
+
 /** 把字体栈写到 --font-family-base（admin styles.css 的 body 已改走该变量）。 */
 export function applyAdminFont(cfg: FontSettingsConfig): void {
-  const fontId = cfg?.admin?.fontId || DEFAULT_FONT_ID;
+  const fontId = cfg?.admin?.fontId || SYSTEM_FONT_ID;
   ensureFontCss(fontCssUrls(fontId, cfg?.customFonts || []));
   document.documentElement.style.setProperty(
     '--font-family-base',
     buildFontStack(fontId, cfg?.customFonts || []),
   );
+  // 缓存整份配置：下次打开后台首帧即可应用（main.tsx），避免登录后
+  // 才拉配置造成的字体切换闪动；服务端真值随后覆盖。
+  try {
+    localStorage.setItem(ADMIN_FONT_CACHE_KEY, JSON.stringify(cfg));
+  } catch {
+    /* 隐私模式等写失败不影响功能 */
+  }
+}
+
+/** 首帧应用本地缓存的后台字体（无缓存 = 系统字体，零请求）。 */
+export function applyCachedAdminFont(): void {
+  try {
+    const raw = localStorage.getItem(ADMIN_FONT_CACHE_KEY);
+    if (!raw) return;
+    const cfg = JSON.parse(raw) as FontSettingsConfig;
+    if (cfg && typeof cfg === 'object') applyAdminFont(cfg);
+  } catch {
+    /* 缓存损坏忽略，保持系统字体 */
+  }
 }

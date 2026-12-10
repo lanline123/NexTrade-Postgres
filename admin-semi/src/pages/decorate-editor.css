@@ -491,6 +491,10 @@
   width: 1600px;
   margin: 0 12px;
   background: #fff;
+  /* 画布字体作用域：--font-family-base 由 PcDecorateEditor 按编辑页面
+     locale 注入前台字体栈（未注入时继承后台字体）；画布内模块预览
+     统一消费该变量，与真实前台 body 字体口径一致，不污染后台 UI。 */
+  font-family: var(--font-family-base, inherit);
   box-shadow: 0 2px 12px 0 rgba(100, 101, 102, 0.12);
   min-height: 400px;
 }

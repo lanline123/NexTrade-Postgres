@@ -77,6 +77,7 @@ import { PC_LIB_META as LIB_META } from '../components/editorModuleIcons';
 import { TemplateIconRadio, type TemplateIconOption } from './decorateEditorH5/shared/templateIcon';
 import EditorShell from '../components/decorate/EditorShell';
 import EditorLocaleSwitch from '../components/decorate/EditorLocaleSwitch';
+import { ensureFontCss, resolveFontForLocale, type FontSettingsConfig } from '../fontRegistry';
 import LibraryPanel from '../components/decorate/LibraryPanel';
 import DecSettingsPanel from '../components/decorate/DecSettingsPanel';
 import ViewGridList from '@icon-park/react/es/icons/ViewGridList';
@@ -333,6 +334,41 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
     return () => {
       alive = false;
     };
+  }, []);
+
+  // 画布字体：与 PC 前台同源（后台「网站字体设置」按编辑页面 locale 解析，
+  // 口径同 pc-semi resolveFontForLocale）。只注入画布容器（--font-family-base
+  // + fontFamily），后台菜单/工具栏继续用 admin 字体，不互相污染；切换编辑
+  // 语言是整页跳转，本 effect 随会话 locale 重新解析。配置/语言列表任一失败
+  // 时保持继承（系统栈回退），不阻塞编辑器。
+  const [canvasFontStack, setCanvasFontStack] = useState('');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [fontCfg, localeRes] = await Promise.all([
+          apiGet<FontSettingsConfig>('/setting/config/fontSettings').catch(() => null),
+          apiGet<any>('/lang/locales/list', { isEnabled: 1, size: 100, page: 1 }).catch(() => null),
+        ]);
+        if (!alive || !fontCfg) return;
+        const rows: Array<Record<string, any>> = Array.isArray(localeRes?.records) ? localeRes.records : [];
+        const current =
+          sessionLocaleId > 0
+            ? rows.find((r) => Number(r.id) === sessionLocaleId)
+            : rows.find((r) => Number(r.isDefault) === 1);
+        const code = String(current?.localeCode || current?.language || 'zh-CN');
+        const resolved = resolveFontForLocale(fontCfg, code);
+        ensureFontCss(resolved.fontCssUrls);
+        setCanvasFontStack(resolved.stack);
+      } catch {
+        /* 解析失败保持继承，不影响编辑 */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // sessionLocaleId 来自 URL，会话内不变
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 画布头部地区显示：与前台 PcHeaderTopBar 同口径——不读装修配置（topRegionText 前台已不消费），
@@ -971,6 +1007,9 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                   flexShrink: 0,
                   background: pageModule.backgroundColor || '#fff',
                   ...themeVars,
+                  ...(canvasFontStack
+                    ? { fontFamily: canvasFontStack, ['--font-family-base' as any]: canvasFontStack }
+                    : {}),
                   ...(pageModule.backgroundImage?.picUrl
                     ? {
                         backgroundImage: `url(${pageModule.backgroundImage.picUrl})`,

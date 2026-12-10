@@ -4,7 +4,7 @@
 //! 返回后台「网站字体设置」的生效配置（前台按语言字体 + 后台字体 +
 //! 自备字体逃生舱），供 PC 前台 layout 预取并注入 `--font-family-base`，
 //! admin 启动时也读同一端点应用后台字体。未配置时返回内置默认
-//! （全站默认阿里巴巴普惠体）。与 `config_client` 的 Java 契约文件
+//! （全槽位系统字体，零字体请求；2026-12-11 字体专项 v2 语义）。与 `config_client` 的 Java 契约文件
 //! 分开，避免污染其契约测试。
 
 use axum::{extract::State, routing::get, Router};

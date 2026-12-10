@@ -10,8 +10,11 @@
  *  - 按 locale 解析生效字体的纯函数（服务端 layout 注入 <link> 与
  *    --font-family-base 变量时使用）。
  *
- * 生效字体栈 = 当前语言所选字体 → 全站默认字体（普惠体）→ 原系统栈，
- * CSS 逐字回退：混排文本中拉丁走所选字体、汉字自动落普惠体。
+ * 性能口径（2026-12-11 字体专项）：未明确配置的槽位 = 系统字体，
+ * 零字体网络请求；只有商家明确选择的网络字体才下发切片 CSS，且只
+ * 下发当前 locale 生效的那一款（不再恒带全站默认字体陪跑）。生效
+ * 字体栈 = 所选字体 → 原系统栈，CSS 逐字回退；字体文件 font-display
+ * swap，首屏文字先以系统字体呈现、加载完再替换，不阻塞渲染。
  */
 
 export interface FontDef {
@@ -40,8 +43,11 @@ export const FONT_MAP: Record<string, FontDef> = Object.fromEntries(
   FONT_REGISTRY.map((f) => [f.id, f]),
 );
 
-/** 全站默认字体 id（用户指定：阿里巴巴普惠体）。 */
-export const DEFAULT_FONT_ID = 'alibaba-puhuiti';
+/** 系统字体 id：未配置槽位的落点，不产生任何字体请求。 */
+export const SYSTEM_FONT_ID = 'system';
+
+/** 兼容旧导出名：生效默认已改为系统字体（见文件头性能口径）。 */
+export const DEFAULT_FONT_ID = SYSTEM_FONT_ID;
 
 /** 原 body 字体栈（globals.scss 旧版 global.less 基线），作最终兜底。 */
 export const SYSTEM_FONT_STACK =
@@ -64,25 +70,21 @@ export interface FontSettingsConfig {
   customFonts: CustomFont[];
 }
 
+/**
+ * 内置默认（配置缺失/非法时生效，与后端 v2 默认同口径）：全槽位系统
+ * 字体、locales 空表（缺槽位 = 继承 storefront.default）。
+ */
 export const DEFAULT_FONT_SETTINGS: FontSettingsConfig = {
-  version: 1,
+  version: 2,
   storefront: {
-    default: { fontId: DEFAULT_FONT_ID },
-    locales: {
-      'zh-CN': { fontId: 'alibaba-puhuiti' },
-      'zh-Hant': { fontId: 'alibaba-puhuiti' },
-      'en-US': { fontId: 'inter' },
-      fr: { fontId: 'inter' },
-      ko: { fontId: 'noto-sans-kr' },
-      ja: { fontId: 'noto-sans-jp' },
-      ru: { fontId: 'roboto' },
-    },
+    default: { fontId: SYSTEM_FONT_ID },
+    locales: {},
   },
-  admin: { fontId: DEFAULT_FONT_ID },
+  admin: { fontId: SYSTEM_FONT_ID },
   customFonts: [],
 };
 
-/** 把 bootstrap 的原始 JSON 规整为 FontSettingsConfig（缺失/非法 ⇒ 内置默认）。 */
+/** 把 bootstrap 的原始 JSON 规整为 FontSettingsConfig（缺失/非法 ⇒ 系统字体）。 */
 export function normalizeFontSettings(raw: Record<string, any> | null | undefined): FontSettingsConfig {
   if (!raw || typeof raw !== 'object') return DEFAULT_FONT_SETTINGS;
   const sf = (raw.storefront || {}) as Record<string, any>;
@@ -95,12 +97,12 @@ export function normalizeFontSettings(raw: Record<string, any> | null | undefine
     }
   }
   return {
-    version: 1,
+    version: 2,
     storefront: {
-      default: { fontId: typeof sf.default?.fontId === 'string' ? sf.default.fontId : DEFAULT_FONT_ID },
+      default: { fontId: typeof sf.default?.fontId === 'string' ? sf.default.fontId : SYSTEM_FONT_ID },
       locales,
     },
-    admin: { fontId: typeof raw.admin?.fontId === 'string' ? raw.admin.fontId : DEFAULT_FONT_ID },
+    admin: { fontId: typeof raw.admin?.fontId === 'string' ? raw.admin.fontId : SYSTEM_FONT_ID },
     customFonts: Array.isArray(raw.customFonts) ? raw.customFonts : [],
   };
 }
@@ -110,36 +112,46 @@ export function resolveFont(fontId: string, customFonts: CustomFont[] = []): Fon
   if (custom) {
     return { id: custom.id, name: custom.name, family: custom.family, cssUrl: custom.cssUrl };
   }
-  return FONT_MAP[fontId] || FONT_MAP[DEFAULT_FONT_ID];
+  return FONT_MAP[fontId] || FONT_MAP[SYSTEM_FONT_ID];
 }
 
 export interface ResolvedFont {
   fontId: string;
-  /** --font-family-base 的值（完整字体栈）。 */
+  /** 生效字体的 font-family 名（system 为空）。 */
+  fontFamily: string;
+  /** --font-family-base 的值（完整字体栈，所选字体 → 系统栈）。 */
   stack: string;
-  /** 需要 <link> 引入的切片 CSS（所选 + 默认字体，去重）。 */
+  /** 需要 <link> 引入的切片 CSS（仅当前 locale 生效字体，至多一份）。 */
+  fontCssUrls: string[];
+  /** fontCssUrls 的旧字段名别名（兼容既有消费者）。 */
   cssUrls: string[];
+  /** 生效字体是否为系统字体（true ⇒ 零字体请求）。 */
+  isSystemFont: boolean;
+  /**
+   * 预加载地址：恒空。unicode-range 分片无法预知首屏命中哪几片，
+   * preload 会绕过按需选择、与图片/JS 抢带宽；切片 CSS 的 stylesheet
+   * 链接 + font-display: swap 已保证文字不等待字体文件。
+   */
+  preloadUrls: string[];
 }
 
-/** 按当前 locale 解析生效字体：locales[locale] → storefront.default → 内置默认。 */
+/** 按当前 locale 解析生效字体：locales[locale] → storefront.default → 系统字体。 */
 export function resolveFontForLocale(
   raw: Record<string, any> | null | undefined,
   locale: string,
 ): ResolvedFont {
   const cfg = normalizeFontSettings(raw);
   const fontId =
-    cfg.storefront.locales[locale]?.fontId || cfg.storefront.default.fontId || DEFAULT_FONT_ID;
-  const parts: string[] = [];
-  const push = (family: string) => {
-    if (family && !parts.includes(`"${family}"`)) parts.push(`"${family}"`);
+    cfg.storefront.locales[locale]?.fontId || cfg.storefront.default.fontId || SYSTEM_FONT_ID;
+  const def = resolveFont(fontId, cfg.customFonts);
+  const stack = def.family ? `"${def.family}", ${SYSTEM_FONT_STACK}` : SYSTEM_FONT_STACK;
+  return {
+    fontId: def.id,
+    fontFamily: def.family,
+    stack,
+    fontCssUrls: def.cssUrl ? [def.cssUrl] : [],
+    cssUrls: def.cssUrl ? [def.cssUrl] : [],
+    isSystemFont: !def.cssUrl,
+    preloadUrls: [],
   };
-  push(resolveFont(fontId, cfg.customFonts).family);
-  push(resolveFont(DEFAULT_FONT_ID, cfg.customFonts).family);
-  parts.push(SYSTEM_FONT_STACK);
-  const cssUrls: string[] = [];
-  for (const id of [fontId, DEFAULT_FONT_ID]) {
-    const def = resolveFont(id, cfg.customFonts);
-    if (def.cssUrl && !cssUrls.includes(def.cssUrl)) cssUrls.push(def.cssUrl);
-  }
-  return { fontId, stack: parts.join(', '), cssUrls };
 }

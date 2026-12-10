@@ -8,6 +8,7 @@ import './styles.css';
 import App from './App';
 import { I18nProvider } from './i18n';
 import { applyAppearance, getStoredAppearance } from './theme';
+import { applyCachedAdminFont } from './fontRegistry';
 
 /**
  * 首帧就把外观（主题色 --primary / --primary-soft）落到 <html> 上。
@@ -20,6 +21,10 @@ import { applyAppearance, getStoredAppearance } from './theme';
  */
 const storedAppearance = getStoredAppearance();
 if (storedAppearance) applyAppearance(storedAppearance);
+
+// 后台字体同理：本地缓存的字体配置首帧应用（无缓存 = 系统字体零请求），
+// 避免登录后拉配置才切换字体的闪动；服务端真值随后覆盖。
+applyCachedAdminFont();
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

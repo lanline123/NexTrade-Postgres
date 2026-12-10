@@ -267,6 +267,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // --font-family-base 变量（globals.scss 的 body 字体栈消费），首屏即生效。
   const font = resolveFontForLocale(headerBootstrap?.fontSettings, serverLang);
   const fontCss = `:root{--font-family-base:${font.stack}}`;
+  // 字体切片 CSS 异步注入脚本：普惠体 font.css 压缩后仍约 155KB（500 个
+  // @font-face 分片声明），作阻塞 stylesheet 会拖住首屏渲染。改由 body
+  // 顶部内联脚本在 HTML 解析期即发起非阻塞加载，文字先以系统字体呈现、
+  // font-display: swap 加载完再替换；加载失败静默保留系统字体。
+  const fontLoadScript = font.fontCssUrls.length
+    ? font.fontCssUrls
+        .map(
+          (href) =>
+            `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${JSON.stringify(href)};document.head.appendChild(l);})();`,
+        )
+        .join('')
+    : '';
 
   // 语言包已与第一批同批启动（见上方），这里只做渲染前的完成等待，
   // 保证子页面 getServerT 读到的是已注册的所选语言资源。
@@ -283,11 +295,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* 后台主题风格 → :root CSS 变量。必须排在所有样式表之前，才能被
             globals.scss / cart-modern.scss 里的 var(--general, …) 兜底链正确消费。 */}
         {themeCss ? <style id="pc-theme-vars" dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}
-        {/* 网站字体（后台「网站字体设置」）：当前语言字体 + 全站默认（普惠体）的
-            切片 CSS（unicode-range 分片，浏览器按用字下载）与字体栈变量。 */}
-        {font.cssUrls.map((href) => (
-          <link key={href} rel="stylesheet" href={href} />
-        ))}
+        {/* 网站字体（后台「网站字体设置」）：仅当前语言明确配置的网络字体
+            切片 CSS，异步注入不阻塞首屏（见上方 fontLoadScript）；系统
+            字体时零字体请求。不做 preload——分片命中不可预知，预加载会
+            绕过按需选择并与首屏资源抢带宽。 */}
+        {fontLoadScript ? (
+          <script id="pc-font-loader" dangerouslySetInnerHTML={{ __html: fontLoadScript }} />
+        ) : null}
         <style id="pc-font-vars" dangerouslySetInnerHTML={{ __html: fontCss }} />
         {/* 平台图标字体 iconfont-pc：对齐旧版 view/pc/assets/css/global.css 顶部 @import。
             各模块标题箭头、客服/收藏等 iconfont-pc 类仍在用，依赖这份字体样式。
