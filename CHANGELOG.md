@@ -1,3 +1,17 @@
+## 2026-12-10 批次 · 汇付天下按原版协议从共享密钥通道拆出（原版有）
+
+### 变更
+
+- **汇付改走原版官方协议（新增 `services/src/payment/huifu.rs`）**：汇付此前与拉卡拉/易宝/yabandpay/云付共用我方自创的「通用网关下单 + `payChannelNotifySecret` 等值核对回调」通道，原版无此口径。本批按原版 `HuifuPayServiceImpl`（无厂商 SDK、Hutool 手写）逐项迁移：下单 POST `{huifuGateway}/v3/trade/payment/jspay`，信封 `{sys_id, product_id, data, sign}`，`sign = Base64(SHA256withRSA(商户私钥 huifuRsaPrivateKey, data 字符串原文))`；`req_seq_id = paySn + "-" + 8 位 UUID 后缀` 并回写 paylog.transaction_id；业务字段（req_date/huifu_id/goods_desc/trade_type 按钱包×端映射 T_NATIVE/T_JSAPI/T_MINIAPP/T_H5/T_APP 与 A_NATIVE/A_JSAPI/trans_amt 两小数位/notify_url/delay_acct_flag=N/微信 wx_data.sub_openid）与响应处理（先用汇付公钥验签再采信、`resp_code` 须以 00000000 开头、PayInfo 按 PC 二维码/支付宝 html/微信 JSAPI 参数三种形态组装）均照原版。配置键同名既有（useHuifu/huifuSysId/huifuProductId/huifuMerchantId/huifuRsaPrivateKey/huifuPublicKey/huifuGateway），未新造键名；私钥/公钥支持 PEM 与裸 Base64、PKCS#8/PKCS#1（原版 normalizeKey 同口径）。
+- **支付回调拆专属分支**：`/api/order/pay/notify/huifu`（含 huifuWechat/huifuAlipay 两名，原版 registry 同注册）从共享密钥分支拆出——取 `resp_data`/`data` 与 `sign`（含 requestBody 回退），用 `huifuPublicKey` 对 data **原文** SHA256withRSA 验签；只核 `trans_stat="S"` 与 paySn 还原（截 req_seq_id 最后一段后缀、失败按 paylog.transaction_id 反查），已支付幂等跳过、paylog 不存在按原版 `checkOrderPayStatus` 口径跳过入账，应答纯文本 `SUCCESS`/`FAIL`（HTTP 200）。**不加金额校验**：原版从不比对 trans_amt 与 paylog 金额，本批照原版未加（加验属另一裁定，未获批不自行加严）；商户号同样照原版不校验。入账走既有 `mark_paid_by_pay_sn`（含 PR #6 交易号唯一性护栏）+ `settle_order_by_pay_sn`。
+- **退款与退款回调**：退款改走 `/v2/trade/payment/scanpay/refund`（ord_amt 两小数位、org_req_seq_id 取下单时回写的 paylog.transaction_id），`trans_stat=S` 同步成功、P 处理中；退款回调新设专属路由 `/api/order/pay/refundNotify/huifu`（信封形态，先于 `{payType}` 的 JSON DTO 路由注册），同验签口径，`req_seq_id` 即 refund_sn，完成点与本站微信/Antom 退款回调一致（paylog_refund 置成功 + `paylog.refund_amount` 累加，PR7-2 口径；记录不存在或已成功幂等跳过）。与原版的一处有意差异：原版传输异常也归 FAIL，本站按 PR7-4 口径 Err 只代表「结果未知」——传输层异常向上抛错、退款流水保持处理中待查，网关明确拒绝才返回 FAIL。
+- **查单接入 checkStatus 兜底**：`/v2/trade/payment/scanpay/query`（org_req_seq_id + org_req_date 取 paylog 日期）按新聚合通道同模式接入 `checkStatus` 轮询兜底，渠道 `trans_stat="S"` 时走统一链置已付。
+- **其余四家不动**：拉卡拉/易宝/yabandpay/云付维持共享密钥口径（`generic_channel_create`/`generic_channel_refund` 与 paylog.rs 共享回调分支），本批只摘出汇付（pay_code 含 huifu/huifuWechat/huifuAlipay）。
+- **易宝注释订正（只改注释）**：`yeepay_config.rs` 原注释「与 Java YeepaySettingsVO 一致」与原版 jar 证据不符（原版无易宝实现、无此 VO，2026-12-10 反编译调研证实），已改为如实表述；易宝任何行为未动。
+- **细节本地化（如实登记）**：goods_desc 用 `NexTrade Order {orderSn}`（原版为 `Tigshop Order {orderSn}`，品牌名本地化，协议无关）；微信 openid 原版由控制器入参传入，本站无此入参，改为按 user_authorize 取最近一条（取不到不带 wx_data，原版同口径）。
+- **测试**：服务层新增离线测试向量——测试密钥对与期望签名由 OpenSSL 独立生成/计算（SHA256withRSA 确定性签名），钉死加签结果逐字一致、PKCS#1/PEM 形态同签、验签通过与 data/sign 篡改拒绝、回调取数三形态（resp_data/data/requestBody 回退）、交易类型与钱包映射、paySn 还原、下单 data 与信封形态；check-rust（编译 + 测试）结论见施工报告。
+- **部署状态**：本批只落 main，**未部署**，待下一次后端部署上线。
+
 ## 2026-12-10 批次 · H5 strict 分阶段收紧（1/6）：四个零成本子项先行开启（TD-006 子项 2）
 
 ### 变更

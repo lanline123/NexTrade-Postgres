@@ -334,6 +334,24 @@ impl PayService {
                 }
                 return Ok(pay_status);
             }
+            // —— 汇付查单兜底（原版 payPlatformStatus）：渠道已成功则走统一链置已付 ——
+            if crate::payment::huifu::is_huifu_pay_code(&pay_code) {
+                let svc = crate::payment::huifu::HuifuService::new(self.repos.clone());
+                if let Some((trade_no, trade_state)) = svc.platform_status(&pay_sn).await {
+                    if trade_state.eq_ignore_ascii_case("S") {
+                        let paylog_svc =
+                            crate::payment::paylog::PaylogService::new(self.repos.clone());
+                        paylog_svc
+                            .mark_paid_by_pay_sn(&pay_sn, &trade_no, "checkStatus汇付查单兜底")
+                            .await?;
+                        if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, &trade_no).await {
+                            tracing::warn!("checkStatus 汇付查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
+                        }
+                        return Ok(1);
+                    }
+                }
+                return Ok(pay_status);
+            }
         }
         let last = self
             .repo()
@@ -549,7 +567,15 @@ impl PayService {
                 let pay_info = self.agg_create(&order, other, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
             }
-            other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::huifu::is_huifu_pay_code(other) => {
+                let order_id = q.id.unwrap_or(0);
+                let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
+                let client_type = q.code.as_deref().unwrap_or("pc");
+                let pay_sn = self.create_pending_paylog(&order, other, &format!("{other}-订单{}", order.order_sn)).await?;
+                let pay_info = crate::payment::huifu::HuifuService::new(self.repos.clone()).create(&order, other, client_type, user_id, &pay_sn).await?;
+                return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
+            }
+            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
                 let client_type = q.code.as_deref().unwrap_or("pc");
@@ -1245,7 +1271,12 @@ impl PayService {
                 // 码支付官方协议无退款接口，退款走网关后台人工处理
                 Err(Error::biz(500, format!("码支付渠道不支持接口退款，请在码支付网关后台人工退款（方式 {other}）")))
             }
-            other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::huifu::is_huifu_pay_code(other) => {
+                crate::payment::huifu::HuifuService::new(self.repos.clone())
+                    .refund(paylog, refund_sn, refund_amount)
+                    .await
+            }
+            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
                 self.generic_channel_refund(other, pay_sn, refund_sn, refund_amount).await
             }
             other => Err(Error::biz(500, format!("该支付方式暂不支持退款：{other}"))),
@@ -1635,7 +1666,12 @@ impl PayService {
             other if crate::payment::aggpay::is_new_pay_type(other) => {
                 self.agg_create(&order, other, client_type, &pay_sn).await?
             }
-            other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::huifu::is_huifu_pay_code(other) => {
+                crate::payment::huifu::HuifuService::new(self.repos.clone())
+                    .create(&order, other, client_type, user_id, &pay_sn)
+                    .await?
+            }
+            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
                 self.generic_channel_create(&order, other, client_type, &pay_sn).await?
             }
             _ => return Err(Error::biz_msg(MSG_CHANNEL_UNMIGRATED)),
@@ -1767,7 +1803,8 @@ impl PayService {
         None
     }
 
-    /// 额外支付渠道的通用网关下单适配器（汇付/拉卡拉/易宝等）。
+    /// 额外支付渠道的通用网关下单适配器（拉卡拉/易宝等；汇付已拆专属
+    /// 协议实现，见 `payment::huifu`）。
     async fn generic_channel_create(
         &self,
         order: &PayOrderRow,
@@ -1976,7 +2013,8 @@ impl PayService {
             "xendit" => self.xendit_create(&pseudo, client_type, &pay_sn).await?,
             "antom" => self.antom_create(&pseudo, uid, client_type, &pay_sn).await?,
             other if crate::payment::aggpay::is_new_pay_type(other) => self.agg_create(&pseudo, other, client_type, &pay_sn).await?,
-            other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
+            other if crate::payment::huifu::is_huifu_pay_code(other) => crate::payment::huifu::HuifuService::new(self.repos.clone()).create(&pseudo, other, client_type, uid, &pay_sn).await?,
+            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
             _ => return Err(Error::biz(1001, "该支付方式暂不支持定金支付")),
         };
         Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(deposit), pay_info: Some(pay_info), code: None })

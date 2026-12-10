@@ -11,6 +11,7 @@ pub mod credit_order;
 pub mod credit_settlement;
 pub mod credit_user;
 pub mod gateway;
+pub mod huifu;
 pub mod huifu_config;
 pub mod lakala_config;
 pub mod merchant_application;
@@ -62,6 +63,7 @@ pub struct Services {
     pub statement: Arc<statement::StatementService>,
     pub apple_pay: Arc<apple_pay::ApplePayService>,
     pub apple_pay_config: Arc<apple_pay_config::ApplePayConfigService>,
+    pub huifu: Arc<huifu::HuifuService>,
     pub huifu_config: Arc<huifu_config::HuifuConfigService>,
     pub lakala_config: Arc<lakala_config::LakalaConfigService>,
     pub yeepay_config: Arc<yeepay_config::YeepayConfigService>,

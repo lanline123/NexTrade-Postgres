@@ -1,0 +1,1041 @@
+//! 汇付天下（斗拱）支付服务（payment::huifu，**原版有**）。
+//!
+//! 按原版 `com.tigshop.service.pay.impl.HuifuPayServiceImpl`（无厂商 SDK、
+//! Hutool 手写）口径实现，从五渠道共享的「通用网关 + `payChannelNotifySecret`
+//! 等值核对」自创通道中拆出，走汇付官方信封 + RSA 协议：
+//!
+//! - **下单**：POST `{huifuGateway}/v3/trade/payment/jspay`，信封
+//!   `{sys_id, product_id, data, sign}`，`sign = Base64(SHA256withRSA(商户
+//!   私钥, data 字符串原文))`；`req_seq_id = paySn + "-" + 8 位 UUID 后缀`，
+//!   下单后回写 paylog.transaction_id；响应先验签再采信，`resp_code` 须以
+//!   `00000000` 开头。
+//! - **支付回调**：取 `resp_data`/`data` 与 `sign`，用汇付公钥对 data
+//!   **原文**做 SHA256withRSA 验签（无字段排序拼接）；只核 `trans_stat="S"`
+//!   与 paySn 还原（截掉 req_seq_id 最后一段后缀，失败按 transaction_id
+//!   反查），**不核金额、不核商户号**（照原版，未加严）；应答纯文本
+//!   `SUCCESS`/`FAIL`。
+//! - **退款**：POST `/v2/trade/payment/scanpay/refund`，`trans_stat=S` 同步
+//!   成功、`P` 处理中；退款回调同验签口径，`req_seq_id` 即 refund_sn。
+//! - **查单**：POST `/v2/trade/payment/scanpay/query`，供 checkStatus 兜底
+//!   轮询（与新聚合通道同模式）。
+//!
+//! 配置键与原版 `HuifuSettingsVO` 同名（`huifu_config.rs` 已定义）：
+//! useHuifu/huifuSysId/huifuProductId/huifuMerchantId/huifuRsaPrivateKey/
+//! huifuPublicKey/huifuGateway。密钥支持 PEM 与裸 Base64（PKCS#8/PKCS#1
+//! 均可，原版 normalizeKey 同口径）。
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+use base64::Engine;
+use chrono::TimeZone;
+use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
+use rsa::pkcs8::{DecodePrivateKey, DecodePublicKey};
+use rsa::{Pkcs1v15Sign, RsaPrivateKey, RsaPublicKey};
+use rust_decimal::Decimal;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+use nextrade_core::entities::Paylog;
+use nextrade_core::{Error, Result};
+use nextrade_infrastructure::db::repo::payment::pay::PayOrderRow;
+use nextrade_infrastructure::db::repo::payment::paylog::PAYLOG_STATUS_PAID;
+use nextrade_infrastructure::db::Repositories;
+
+const PATH_JSPAY: &str = "/v3/trade/payment/jspay";
+const PATH_REFUND: &str = "/v2/trade/payment/scanpay/refund";
+const PATH_QUERY: &str = "/v2/trade/payment/scanpay/query";
+
+const HUIFU_CONFIG_KEYS: [&str; 7] = [
+    "useHuifu",
+    "huifuSysId",
+    "huifuProductId",
+    "huifuMerchantId",
+    "huifuRsaPrivateKey",
+    "huifuPublicKey",
+    "huifuGateway",
+];
+
+/// 汇付渠道配置（`config` 表，键名与原版同名）。
+#[derive(Debug, Clone, Default)]
+pub struct HuifuConfig {
+    /// `huifuSysId`
+    pub sys_id: String,
+    /// `huifuProductId`
+    pub product_id: String,
+    /// `huifuMerchantId`（请求字段 `huifu_id`）
+    pub merchant_id: String,
+    /// `huifuRsaPrivateKey`（商户私钥，PEM 或裸 Base64）
+    pub private_key: String,
+    /// `huifuPublicKey`（汇付公钥，PEM 或裸 Base64）
+    pub public_key: String,
+    /// `huifuGateway`
+    pub gateway: String,
+}
+
+impl HuifuConfig {
+    /// 网关 base（去尾斜杠，原版 `gateway()` 同口径）。
+    #[must_use]
+    pub fn gateway_base(&self) -> String {
+        self.gateway.trim().trim_end_matches('/').to_string()
+    }
+
+    /// 原版 `requireConfigured`：商户号/私钥/网关任一为空即未配置完整。
+    ///
+    /// # Errors
+    /// 配置不完整时返回业务错误 1001。
+    pub fn require_configured(&self) -> Result<()> {
+        if self.merchant_id.trim().is_empty()
+            || self.private_key.trim().is_empty()
+            || self.gateway.trim().is_empty()
+        {
+            return Err(Error::biz(
+                1001,
+                "汇付支付未配置完整（商户号/私钥/网关）",
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// 从 `config` 表读取汇付配置。
+///
+/// # Errors
+/// 数据库读取失败。
+pub async fn load_huifu_config(repos: &Repositories) -> Result<HuifuConfig> {
+    let map: HashMap<String, String> = repos
+        .system
+        .config_basic
+        .find_by_codes(&HUIFU_CONFIG_KEYS)
+        .await?
+        .into_iter()
+        .collect();
+    let get = |key: &str| map.get(key).cloned().unwrap_or_default();
+    Ok(HuifuConfig {
+        sys_id: get("huifuSysId"),
+        product_id: get("huifuProductId"),
+        merchant_id: get("huifuMerchantId"),
+        private_key: get("huifuRsaPrivateKey"),
+        public_key: get("huifuPublicKey"),
+        gateway: get("huifuGateway"),
+    })
+}
+
+/// 是否汇付系 pay_code（原版 registry 注册 huifu/huifuWechat/huifuAlipay 三名）。
+#[must_use]
+pub fn is_huifu_pay_code(pay_code: &str) -> bool {
+    matches!(pay_code, "huifu" | "huifuWechat" | "huifuAlipay")
+}
+
+/// 钱包判定（原版 `walletByPayCode`：pay_code 含 alipay → 支付宝，否则微信）。
+#[must_use]
+pub fn huifu_wallet_of(pay_code: &str) -> &'static str {
+    if pay_code.to_ascii_lowercase().contains("alipay") {
+        "alipay"
+    } else {
+        "wechat"
+    }
+}
+
+/// 交易类型（原版 `resolveTradeType`）。
+#[must_use]
+pub fn huifu_trade_type(wallet: &str, client_type: &str) -> &'static str {
+    if wallet == "alipay" {
+        return match client_type {
+            "pc" => "A_NATIVE",
+            _ => "A_JSAPI",
+        };
+    }
+    match client_type {
+        "miniProgram" => "T_MINIAPP",
+        "wechat" => "T_JSAPI",
+        "pc" => "T_NATIVE",
+        "h5" => "T_H5",
+        "app" => "T_APP",
+        _ => "T_JSAPI",
+    }
+}
+
+/// 由 req_seq_id 还原 paySn（原版 `extractPaySn`：截掉最后一段 `-xxxxxxxx`）。
+#[must_use]
+pub fn huifu_extract_pay_sn(req_seq_id: &str) -> Option<String> {
+    let s = req_seq_id.trim();
+    if s.is_empty() {
+        return None;
+    }
+    match s.rfind('-') {
+        Some(idx) if idx > 0 => Some(s[..idx].to_string()),
+        _ => Some(s.to_string()),
+    }
+}
+
+// —————————————————————— RSA 签名/验签（SHA256withRSA） ——————————————————————
+
+/// 密钥材料 → DER（原版 `normalizeKey`：剥 PEM 头尾行与空白后 Base64 解码）。
+fn key_der(raw: &str) -> Option<Vec<u8>> {
+    let body: String = raw
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with("-----"))
+        .collect::<String>()
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    if body.is_empty() {
+        return None;
+    }
+    base64::engine::general_purpose::STANDARD.decode(body).ok()
+}
+
+fn parse_private_key(raw: &str) -> Result<RsaPrivateKey> {
+    let der = key_der(raw).ok_or_else(|| {
+        Error::Validation("汇付商户私钥格式不正确（需 PKCS#8/PKCS#1 Base64）".into())
+    })?;
+    // 原版 PKCS#1 自动转 PKCS#8 后解析；此处两格式直接试解析，等价。
+    RsaPrivateKey::from_pkcs8_der(&der)
+        .or_else(|_| RsaPrivateKey::from_pkcs1_der(&der))
+        .map_err(|e| Error::Validation(format!("汇付商户私钥解析失败: {e}")))
+}
+
+fn parse_public_key(raw: &str) -> Option<RsaPublicKey> {
+    let der = key_der(raw)?;
+    RsaPublicKey::from_public_key_der(&der)
+        .ok()
+        .or_else(|| RsaPublicKey::from_pkcs1_der(&der).ok())
+}
+
+/// 商户私钥加签（原版 `sign`）：`Base64(SHA256withRSA(data 原文 UTF-8))`。
+///
+/// # Errors
+/// 私钥未配置或格式不正确。
+pub fn huifu_sign(private_key_raw: &str, data: &str) -> Result<String> {
+    if private_key_raw.trim().is_empty() {
+        return Err(Error::biz(1001, "汇付商户私钥未配置"));
+    }
+    let key = parse_private_key(private_key_raw)?;
+    let digest = Sha256::digest(data.as_bytes());
+    let signature = key
+        .sign(Pkcs1v15Sign::new::<Sha256>(), &digest)
+        .map_err(|e| Error::Internal(format!("汇付加签失败: {e}")))?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(signature))
+}
+
+/// 汇付公钥验签（原版 `verify`）：任一异常返回 false，不抛错。
+#[must_use]
+pub fn huifu_verify(public_key_raw: &str, data: &str, sign_b64: &str) -> bool {
+    if public_key_raw.trim().is_empty() || data.is_empty() || sign_b64.trim().is_empty() {
+        return false;
+    }
+    let Some(key) = parse_public_key(public_key_raw) else {
+        return false;
+    };
+    let Ok(signature) = base64::engine::general_purpose::STANDARD.decode(sign_b64.trim()) else {
+        return false;
+    };
+    let digest = Sha256::digest(data.as_bytes());
+    key.verify(Pkcs1v15Sign::new::<Sha256>(), &digest, &signature)
+        .is_ok()
+}
+
+// —————————————————————— 回调报文解析 ——————————————————————
+
+/// JSON 值 String 化（对齐 Java `String.valueOf`）。
+fn value_to_string(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("00");
+                out.push(u8::from_str_radix(hex, 16).unwrap_or(b'?'));
+                i += 3;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+/// 回调请求体 → 参数表（原版 PayController 的 JSON / form 两形态合一）：
+/// 始终写入 `requestBody`（原文），JSON 对象字段或 form 字段逐个并入。
+#[must_use]
+pub fn huifu_notify_params(body: &str) -> BTreeMap<String, String> {
+    let mut params = BTreeMap::new();
+    params.insert("requestBody".to_string(), body.to_string());
+    if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(body) {
+        for (k, v) in obj {
+            params.entry(k).or_insert_with(|| value_to_string(&v));
+        }
+        return params;
+    }
+    for pair in body.split('&').filter(|p| !p.is_empty()) {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        params
+            .entry(percent_decode(k))
+            .or_insert_with(|| percent_decode(v));
+    }
+    params
+}
+
+/// 验签并取出业务 data（原版 `extractVerifiedData`）：取 `resp_data`/`data`
+/// 与 `sign`（参数里没有 data 时回退解析 `requestBody` JSON），用公钥对
+/// data 原文验签，通过后解析 data JSON；任一步失败返回 None。
+#[must_use]
+pub fn huifu_extract_verified_data(
+    params: &BTreeMap<String, String>,
+    public_key_raw: &str,
+) -> Option<Value> {
+    let first_non_blank = |keys: &[&str]| -> Option<String> {
+        keys.iter()
+            .filter_map(|k| params.get(*k))
+            .map(|v| v.trim().to_string())
+            .find(|v| !v.is_empty())
+    };
+    let mut data_str = first_non_blank(&["resp_data", "data"]);
+    let mut sign_str = first_non_blank(&["sign"]);
+    if data_str.is_none() {
+        if let Some(body) = params.get("requestBody") {
+            if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(body) {
+                let get = |k: &str| {
+                    obj.get(k)
+                        .map(value_to_string)
+                        .filter(|v| !v.trim().is_empty())
+                };
+                data_str = get("resp_data").or_else(|| get("data"));
+                sign_str = get("sign");
+            }
+        }
+    }
+    let data_str = data_str?;
+    let sign_str = sign_str?;
+    if !huifu_verify(public_key_raw, &data_str, &sign_str) {
+        return None;
+    }
+    serde_json::from_str::<Value>(&data_str).ok()
+}
+
+// —————————————————————— 信封与业务参数 ——————————————————————
+
+/// 出站信封（原版 `post` 的 body 形态）。
+#[must_use]
+pub fn huifu_envelope(sys_id: &str, product_id: &str, data_str: &str, sign: &str) -> Value {
+    json!({
+        "sys_id": sys_id,
+        "product_id": product_id,
+        "data": data_str,
+        "sign": sign,
+    })
+}
+
+/// 金额两小数位字符串（原版 `setScale(2, HALF_UP).toPlainString()`）。
+fn amount2(amount: Decimal) -> String {
+    amount.round_dp(2).to_string()
+}
+
+/// 商品描述（原版 `safeGoodsDesc`：品牌名本地化为 NexTrade，上限 100 字符）。
+fn goods_desc(order_sn: &str) -> String {
+    let name = format!("NexTrade Order {order_sn}");
+    name.chars().take(100).collect()
+}
+
+/// 下单业务参数（原版 `pay` 的 data 组装）。
+#[must_use]
+pub fn huifu_jspay_data(
+    req_date: &str,
+    req_seq_id: &str,
+    merchant_id: &str,
+    order_sn: &str,
+    trade_type: &str,
+    trans_amt: Decimal,
+    notify_url: &str,
+    openid: Option<&str>,
+) -> Value {
+    let mut data = json!({
+        "req_date": req_date,
+        "req_seq_id": req_seq_id,
+        "huifu_id": merchant_id,
+        "goods_desc": goods_desc(order_sn),
+        "trade_type": trade_type,
+        "trans_amt": amount2(trans_amt),
+        "notify_url": notify_url,
+        "delay_acct_flag": "N",
+    });
+    if let Some(openid) = openid.filter(|v| !v.trim().is_empty()) {
+        // 原版 wx_data 为 JSON 字符串（非嵌套对象）
+        data["wx_data"] = Value::String(json!({ "sub_openid": openid }).to_string());
+    }
+    data
+}
+
+/// 下单响应 → 前端支付参数（原版 `buildPayInfo` 的形态 + 本站 paySn/payType）。
+fn build_pay_info(wallet: &str, client_type: &str, pay_sn: &str, pay_code: &str, resp: &Value) -> Value {
+    let pay_info_str = resp.get("pay_info").and_then(Value::as_str).unwrap_or("");
+    let qr_code = resp.get("qr_code").and_then(Value::as_str).unwrap_or("");
+    let mut out = json!({ "paySn": pay_sn, "payType": pay_code });
+    if client_type == "pc" {
+        out["codeUrl"] = json!(if qr_code.is_empty() { pay_info_str } else { qr_code });
+        return out;
+    }
+    if wallet == "alipay" {
+        out["provider"] = json!("alipay");
+        out["html"] = json!(pay_info_str);
+        out["orderInfo"] = json!(pay_info_str);
+        return out;
+    }
+    out["provider"] = json!("wxpay");
+    if let Ok(Value::Object(wx)) = serde_json::from_str::<Value>(pay_info_str) {
+        let get2 = |a: &str, b: &str| {
+            wx.get(a)
+                .or_else(|| wx.get(b))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        let get1 = |a: &str| wx.get(a).and_then(Value::as_str).unwrap_or("").to_string();
+        out["appId"] = json!(get2("appId", "appid"));
+        out["timeStamp"] = json!(get1("timeStamp"));
+        out["nonceStr"] = json!(get1("nonceStr"));
+        out["package"] = json!(get2("package", "packageValue"));
+        out["signType"] = json!(get1("signType"));
+        out["paySign"] = json!(get1("paySign"));
+    } else {
+        out["orderInfo"] = json!(pay_info_str);
+    }
+    out
+}
+
+// —————————————————————— 服务 ——————————————————————
+
+/// 汇付支付服务（下单/回调/退款/查单全链）。
+pub struct HuifuService {
+    repos: Arc<Repositories>,
+}
+
+impl HuifuService {
+    #[must_use]
+    pub fn new(repos: Arc<Repositories>) -> Self {
+        Self { repos }
+    }
+
+    /// 读取汇付配置。
+    ///
+    /// # Errors
+    /// 数据库读取失败。
+    pub async fn config(&self) -> Result<HuifuConfig> {
+        load_huifu_config(&self.repos).await
+    }
+
+    async fn pc_domain(&self) -> String {
+        self.repos
+            .system
+            .config_basic
+            .find_by_code("pcDomain")
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    }
+
+    fn notify_url(&self, pc_domain: &str, kind: &str, pay_type: &str) -> String {
+        let pc = pc_domain.trim().trim_end_matches('/');
+        if pc.is_empty() {
+            String::new()
+        } else {
+            format!("{pc}/api/order/pay/{kind}/{pay_type}")
+        }
+    }
+
+    /// 信封 POST（原版 `post`）：加签 → 发送 → 响应验签 → 返回业务 data。
+    async fn post(&self, cfg: &HuifuConfig, path: &str, data: &Value) -> Result<Value> {
+        if cfg.gateway.trim().is_empty() {
+            return Err(Error::biz(1001, "汇付网关地址未配置"));
+        }
+        let data_str = data.to_string();
+        let sign = huifu_sign(&cfg.private_key, &data_str)?;
+        let body = huifu_envelope(&cfg.sys_id, &cfg.product_id, &data_str, &sign);
+        let url = format!("{}{}", cfg.gateway_base(), path);
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|e| Error::Internal(e.to_string()))?;
+        let resp = client
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .body(body.to_string())
+            .send()
+            .await
+            .map_err(|e| Error::biz(1001, format!("汇付网关请求异常: {e}")))?;
+        let text = resp.text().await.unwrap_or_default();
+        if text.trim().is_empty() {
+            return Err(Error::biz(1001, "汇付网关无响应"));
+        }
+        let resp_json: Value = serde_json::from_str(&text)
+            .map_err(|e| Error::Internal(format!("汇付响应解析失败: {e}")))?;
+        let resp_data = resp_json.get("data").and_then(Value::as_str).unwrap_or("");
+        if !resp_data.is_empty() {
+            let resp_sign = resp_json.get("sign").and_then(Value::as_str).unwrap_or("");
+            if !huifu_verify(&cfg.public_key, resp_data, resp_sign) {
+                return Err(Error::biz(1001, "汇付响应验签失败"));
+            }
+            return serde_json::from_str(resp_data)
+                .map_err(|e| Error::Internal(format!("汇付响应 data 解析失败: {e}")));
+        }
+        Ok(resp_json)
+    }
+
+    /// 微信 openid（原版 pay 入参；本站按 user_authorize 取最近一条，
+    /// 取不到则不带 wx_data——原版同口径：openid 空白不组 wx_data）。
+    async fn lookup_openid(&self, user_id: i32, client_type: &str) -> Option<String> {
+        use sqlx::Row;
+        let auth_type: i32 = if matches!(client_type, "miniProgram" | "wechatMini") {
+            2
+        } else {
+            1
+        };
+        let row = sqlx::query(
+            "SELECT open_id FROM user_authorize WHERE user_id=$1 AND authorize_type=$2 ORDER BY authorize_id DESC LIMIT 1",
+        )
+        .bind(user_id)
+        .bind(auth_type)
+        .fetch_optional(&self.repos.pool)
+        .await
+        .ok()?;
+        row.and_then(|r| r.try_get::<String, _>("open_id").ok())
+            .filter(|s| !s.trim().is_empty())
+    }
+
+    /// 下单（原版 `pay`）：jspay 聚合支付，返回前端支付参数。
+    ///
+    /// # Errors
+    /// 配置不完整、网关请求失败、响应验签失败或网关业务拒绝。
+    pub async fn create(
+        &self,
+        order: &PayOrderRow,
+        pay_code: &str,
+        client_type: &str,
+        user_id: i32,
+        pay_sn: &str,
+    ) -> Result<Value> {
+        let cfg = self.config().await?;
+        cfg.require_configured()?;
+        let wallet = huifu_wallet_of(pay_code);
+        let trade_type = huifu_trade_type(wallet, client_type);
+        let req_seq_id = format!(
+            "{pay_sn}-{}",
+            &uuid::Uuid::new_v4().simple().to_string()[..8]
+        );
+        let req_date = chrono::Local::now().format("%Y%m%d").to_string();
+        let pc = self.pc_domain().await;
+        let notify_url = self.notify_url(&pc, "notify", "huifu");
+        let openid = if wallet == "wechat" {
+            self.lookup_openid(user_id, client_type).await
+        } else {
+            None
+        };
+        let data = huifu_jspay_data(
+            &req_date,
+            &req_seq_id,
+            &cfg.merchant_id,
+            &order.order_sn,
+            trade_type,
+            order.unpaid_amount,
+            &notify_url,
+            openid.as_deref(),
+        );
+        let resp = self.post(&cfg, PATH_JSPAY, &data).await?;
+        if let Some(resp_code) = resp.get("resp_code").and_then(Value::as_str) {
+            if !resp_code.starts_with("00000000") {
+                let desc = resp.get("resp_desc").and_then(Value::as_str).unwrap_or("");
+                return Err(Error::biz(1001, format!("汇付下单失败：{desc}")));
+            }
+        }
+        // 回写 req_seq_id 到 paylog.transaction_id（原版同口径，失败仅告警不阻断）
+        let updated = sqlx::query("UPDATE paylog SET transaction_id=$1 WHERE pay_sn=$2")
+            .bind(&req_seq_id)
+            .bind(pay_sn)
+            .execute(&self.repos.pool)
+            .await;
+        if let Err(e) = updated {
+            tracing::warn!("汇付暂存 req_seq_id 到 paylog 失败: pay_sn={pay_sn}, err={e}");
+        }
+        Ok(build_pay_info(wallet, client_type, pay_sn, pay_code, &resp))
+    }
+
+    /// 退款（原版 `payRefund`）：返回 `SUCCESS`/`PROCESSING`/`FAIL`。
+    ///
+    /// 与原版的差异（有意，按本站 PR7-4 口径）：原版把传输异常也归
+    /// `FAIL`；本站 Err 只代表「结果未知」，故传输层异常向上抛 Err
+    /// （退款流水保持处理中待查），网关明确拒绝（已验签响应非成功）
+    /// 才返回 `FAIL`。
+    ///
+    /// # Errors
+    /// 配置不完整或传输层异常（结果未知）。
+    pub async fn refund(
+        &self,
+        paylog: &Paylog,
+        refund_sn: &str,
+        refund_amount: Decimal,
+    ) -> Result<String> {
+        let cfg = self.config().await?;
+        cfg.require_configured()?;
+        let pc = self.pc_domain().await;
+        let org_req_seq_id = if paylog.transaction_id.trim().is_empty() {
+            paylog.pay_sn.clone()
+        } else {
+            paylog.transaction_id.clone()
+        };
+        let data = json!({
+            "req_date": chrono::Local::now().format("%Y%m%d").to_string(),
+            "req_seq_id": refund_sn,
+            "huifu_id": cfg.merchant_id,
+            "ord_amt": amount2(refund_amount),
+            "org_req_seq_id": org_req_seq_id,
+            "notify_url": self.notify_url(&pc, "refundNotify", "huifu"),
+        });
+        let resp = self.post(&cfg, PATH_REFUND, &data).await?;
+        let trans_stat = resp.get("trans_stat").and_then(Value::as_str).unwrap_or("");
+        let resp_code = resp.get("resp_code").and_then(Value::as_str).unwrap_or("");
+        let ok = trans_stat.eq_ignore_ascii_case("S")
+            || trans_stat.eq_ignore_ascii_case("P")
+            || resp_code.starts_with("00000000");
+        if ok && trans_stat.eq_ignore_ascii_case("S") {
+            Ok("SUCCESS".to_string())
+        } else if ok {
+            Ok("PROCESSING".to_string())
+        } else {
+            let desc = resp.get("resp_desc").and_then(Value::as_str).unwrap_or("");
+            tracing::warn!("汇付退款失败: refund_sn={refund_sn}, resp_desc={desc}");
+            Ok("FAIL".to_string())
+        }
+    }
+
+    /// 查单（原版 `payPlatformStatus`）：返回 `(渠道交易号, trans_stat)`，
+    /// 任一环节失败返回 None（原版同口径：异常吞掉返回 null）。
+    pub async fn platform_status(&self, pay_sn: &str) -> Option<(String, String)> {
+        let cfg = self.config().await.ok()?;
+        if cfg.require_configured().is_err() {
+            return None;
+        }
+        let paylog = self
+            .repos
+            .payment
+            .paylog
+            .find_latest_by_pay_sn(pay_sn)
+            .await
+            .ok()??;
+        if paylog.transaction_id.trim().is_empty() {
+            return None;
+        }
+        let org_req_date = paylog
+            .add_time
+            .and_then(|ts| chrono::Local.timestamp_opt(i64::from(ts), 0).single())
+            .map(|dt| dt.format("%Y%m%d").to_string())
+            .unwrap_or_else(|| chrono::Local::now().format("%Y%m%d").to_string());
+        let data = json!({
+            "huifu_id": cfg.merchant_id,
+            "org_req_seq_id": paylog.transaction_id,
+            "org_req_date": org_req_date,
+        });
+        let resp = self.post(&cfg, PATH_QUERY, &data).await.ok()?;
+        let trade_no = resp
+            .get("hf_seq_id")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&paylog.transaction_id)
+            .to_string();
+        let trade_state = resp
+            .get("trans_stat")
+            .and_then(Value::as_str)
+            .unwrap_or("UNKNOWN")
+            .to_string();
+        Some((trade_no, trade_state))
+    }
+
+    /// paySn 还原（原版 `resolvePaySn`）：截后缀命中 paylog → 用之；
+    /// 否则按 transaction_id 反查；再否则用截后缀候选值。
+    async fn resolve_pay_sn(&self, req_seq_id: &str) -> Result<Option<String>> {
+        if req_seq_id.trim().is_empty() {
+            return Ok(None);
+        }
+        let candidate = huifu_extract_pay_sn(req_seq_id);
+        if let Some(c) = &candidate {
+            if self
+                .repos
+                .payment
+                .paylog
+                .find_latest_by_pay_sn(c)
+                .await?
+                .is_some()
+            {
+                return Ok(candidate);
+            }
+        }
+        let by_txn: Option<(String,)> = sqlx::query_as(
+            "SELECT pay_sn FROM paylog WHERE transaction_id=$1 ORDER BY paylog_id DESC LIMIT 1",
+        )
+        .bind(req_seq_id)
+        .fetch_optional(&self.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        if let Some((sn,)) = by_txn.filter(|(sn,)| !sn.trim().is_empty()) {
+            return Ok(Some(sn));
+        }
+        Ok(candidate)
+    }
+
+    /// 支付回调（原版 `payNotify`）：`Ok(true)` 回 `SUCCESS`、`Ok(false)`
+    /// 回 `FAIL`（失败不做任何落库）；仅基础设施错误向上抛错。
+    ///
+    /// 幂等（原版 `checkOrderPayStatus` 口径）：paylog 已支付 → 跳过
+    /// 入账回 SUCCESS；paylog 不存在 → 原版同样视为「已处理」跳过
+    /// 入账回 SUCCESS（只告警留痕）。**不核金额**（照原版）。
+    ///
+    /// # Errors
+    /// 数据库读取失败。
+    pub async fn pay_notify(&self, params: &BTreeMap<String, String>) -> Result<bool> {
+        let cfg = self.config().await?;
+        let Some(data) = huifu_extract_verified_data(params, &cfg.public_key) else {
+            tracing::warn!("汇付支付回调验签失败或缺少 data/sign，已拒绝（不落库）");
+            return Ok(false);
+        };
+        let trans_stat = data.get("trans_stat").and_then(Value::as_str).unwrap_or("");
+        if !trans_stat.eq_ignore_ascii_case("S") {
+            tracing::info!("汇付支付通知非成功状态: trans_stat={trans_stat}");
+            return Ok(false);
+        }
+        let req_seq_id = data.get("req_seq_id").and_then(Value::as_str).unwrap_or("");
+        let Some(pay_sn) = self.resolve_pay_sn(req_seq_id).await? else {
+            tracing::error!("汇付支付通知无法还原 pay_sn: req_seq_id={req_seq_id}");
+            return Ok(false);
+        };
+        let paylog = self
+            .repos
+            .payment
+            .paylog
+            .find_latest_by_pay_sn(&pay_sn)
+            .await?;
+        match paylog {
+            None => {
+                tracing::warn!("汇付支付通知 paylog 不存在，按原版口径跳过入账: pay_sn={pay_sn}");
+                Ok(true)
+            }
+            Some(p) if p.pay_status == PAYLOG_STATUS_PAID => Ok(true),
+            Some(_) => {
+                let hf_seq_id = data.get("hf_seq_id").and_then(Value::as_str).unwrap_or("");
+                let trade_no = if hf_seq_id.is_empty() { req_seq_id } else { hf_seq_id };
+                let notify_data = params.get("requestBody").cloned().unwrap_or_default();
+                let paylog_svc = crate::payment::paylog::PaylogService::new(self.repos.clone());
+                paylog_svc
+                    .mark_paid_by_pay_sn(&pay_sn, trade_no, &notify_data)
+                    .await?;
+                if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, trade_no).await {
+                    tracing::warn!("汇付回调推进订单失败: pay_sn={pay_sn}, err={e}");
+                }
+                Ok(true)
+            }
+        }
+    }
+
+    /// 退款回调（原版 `refundNotify` + `refundSuccess`）：`Ok(true)` 回
+    /// `SUCCESS`、`Ok(false)` 回 `FAIL`。
+    ///
+    /// 完成点口径与本站微信/Antom 退款回调一致：paylog_refund 置成功 +
+    /// `paylog.refund_amount` 累加（PR7-2「已成功累计」单一口径）；记录
+    /// 不存在或已成功 → 幂等跳过仍回 SUCCESS（原版同口径）。
+    ///
+    /// # Errors
+    /// 数据库读写失败。
+    pub async fn refund_notify(&self, params: &BTreeMap<String, String>) -> Result<bool> {
+        let cfg = self.config().await?;
+        let Some(data) = huifu_extract_verified_data(params, &cfg.public_key) else {
+            tracing::warn!("汇付退款回调验签失败或缺少 data/sign，已拒绝（不落库）");
+            return Ok(false);
+        };
+        let trans_stat = data.get("trans_stat").and_then(Value::as_str).unwrap_or("");
+        if !trans_stat.eq_ignore_ascii_case("S") {
+            tracing::info!("汇付退款通知非成功状态: trans_stat={trans_stat}");
+            return Ok(false);
+        }
+        let refund_sn = data.get("req_seq_id").and_then(Value::as_str).unwrap_or("");
+        if refund_sn.trim().is_empty() {
+            tracing::error!("汇付退款通知缺少 req_seq_id");
+            return Ok(false);
+        }
+        let Some(row) = self
+            .repos
+            .payment
+            .paylog
+            .find_refund_by_sn(refund_sn)
+            .await?
+        else {
+            return Ok(true);
+        };
+        if row.status == Some(1) {
+            return Ok(true);
+        }
+        self.repos
+            .payment
+            .paylog
+            .update_refund_status(
+                row.paylog_refund_id,
+                1,
+                nextrade_common::utils::now_seconds() as i32,
+            )
+            .await?;
+        if let Some(paylog_id) = row.paylog_id {
+            self.repos
+                .payment
+                .paylog
+                .add_refund_amount(paylog_id, row.refund_amount)
+                .await?;
+        }
+        Ok(true)
+    }
+}
+
+// —————————————————————— 测试 ——————————————————————
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 离线向量：测试密钥对由 OpenSSL 生成，期望签名由 OpenSSL
+    // `dgst -sha256 -sign` 对 TEST_DATA 计算（与 Java Hutool
+    // SHA256withRSA 同为 PKCS#1 v1.5 + SHA-256，签名确定性一致）。
+    const TEST_DATA: &str = r#"{"req_seq_id":"P202612100001-ab12cd34","hf_seq_id":"HF202612100001","trans_stat":"S","trans_amt":"12.34","huifu_id":"6666000123456789"}"#;
+    const TEST_SIGN: &str = "XAuAGO3JonY9zy+iyrxBrbZ+YHmEstZo+IqAQwO/eBDGd51KKaYzyD0U8E+/DnyIusTtbKBGTcfZBhNVVmcFUl0qnmoxRjtcKNhxZYlABYijkreYgt1TFuG32btzjG3WVNNsyNYqXxeSnqiDG5Ugy/J6RLDgGzfqdsWvTRjTrIO4qR+bEbOdGekUVZ5G2GPy6NyPBw+jh4GkqfjP1QlfICF7dVVfy16/KSmhLfG/Mapco37009duCRLOCfN0jZn0wXFSJ4SZ8+/+1FHXvV3/YwyMnLoZLGjgzV3Ka1QFl6OHiUyk+5BZkP6ttUsB3HaUkyTxIwlzDbRYfLbegcuQVA==";
+    const TEST_PRIV_PKCS8_BARE: &str = concat!(
+        "MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDFUOTHzoEglAx7tNOoMHmW0NZkk527ci/aPYxJzaoOb1pYEfh7x2hJrmd1RMMuMdAYV+1/87M3idKR31L1/PPqx76RAjzErtQ3U7eojLaFEROMkWEh93BSI7JWuJjC1zAoDMlZHI2WpHT4cLmXVwVWp4Flo0gAr2q3ejVz80yCvu9pFGtwv/7zbErGIa1DwjiAmGAYirHeLU3vmJ/9hb5K+hCBwQnfSxxy4KoayQL2yAsCnR/G+5XfdvUrzJ4PsYgY01oOPqOEq+O0cYYgGRPyYhHKU3DCbfrn3g8yu0cyjHOXjr04cEurcipz8iJRuCqJJAO/0w6/AfGe78LcX2H5AgMBAAECggEAKIa7XpB69AqEX9odiNNf/cpp5mFtSaUjz/LJQBVWQr27NBCI1T95G30PMcZMQk4n3AAfPyL6IcOUdLKGMxDftk6NRPJNMeZonu56b8tq53zA46OubBAKyUwconQqqAYTlX4+0qcrK5AemDJq4/sTFR+1U39MWBuvUvzuQqDri4S4iVy+SAFqzMVea17BHVy5t7gQMpUslM2iAs7+04TI4z0pruRu94ddHhFAfpcLNLf6UfZXVidR0jsxr0ZhNX38uzo1BRKJBGr96A7eQmIvbWa7IsoGpfI7lHk+eD2BtxvzTNeB7hQlEVUEqaw53jrJRSk+FoPzsIh/I+QgbGFOiQKBgQDj6zUOImqLC4aENSUi+yrZ552PCU9VsH5nt65EDGi0VyxapKRho+XgXFg3OCMRKwSnC+kc+un0YZvuiYSCvCokPUA0BpwkQn0azRaCapfTAR8LqC/GmnqR6yAbIPvFaJ2ug4ApA5mF3OUbOtHmaTlqzsCs9S4tvtaIlKvMBJ4CNQKBgQDdoHFqSA3LWY8fjMVDS1yNjjqY3cHlBI0ngDvNxJkn9pksSDQZq1K8gMORIy/ozf6TXmO6Se5aDoej8mpUvvOmNaXqS+uG4FnRVmjTUiSqSOzSR1sMTVf64nYtoSOrWg11RUy+333UUYfR50zq3ugj/FW3iznKbQTgFGgmkeLZNQKBgBqnNt0gSTVZc7GiRWWB2dEBtPs1K4Hp0d5vLIHosZXlW9p9xntkn01Nf0N13SP00+Z1Dh3FefaKM6IBku1287apMwjifQAAhoDL2wYFURvr1aWXVX70McE+rdJ+WPMM+OOfnS0urpVo76HvjvxS8dP7uayAP5Y56vyt5ilFoPTBAoGAOBv2msHDPEhgQ8yP5Imf1Pa9PxZlkGWmlumQOngbjlKQVPWyuwz01WSEHqqZ5obAfO7YsMEm5wXmsUseQHZXmSzb5IV0C6GhG66Uu2uAfNwZmOMX2fV64LmU0diJ/0e9QINa+rf6U1aQ3EOC5bOpcfLggKdu6iDPqyt/csRcekECgYBuV3iINYN7gdqwxcitwKK4H3xPDzsstpoSs5O2mhHVjpvAeZrBFU+156J2Vk6ysVvZc4kIK1HpN2lxuWrJmETGUKCf2y4qPFgyyT+F8UPMEvEuPXOg3L5tvfO1ajyn81Uuq/NNiI7Mv7Ixb4JCPlP1sZI6nd6xTN2K2p0jtYF06g==",
+    );
+    const TEST_PUB_BARE: &str = concat!(
+        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxVDkx86BIJQMe7TTqDB5ltDWZJOdu3Iv2j2MSc2qDm9aWBH4e8doSa5ndUTDLjHQGFftf/OzN4nSkd9S9fzz6se+kQI8xK7UN1O3qIy2hRETjJFhIfdwUiOyVriYwtcwKAzJWRyNlqR0+HC5l1cFVqeBZaNIAK9qt3o1c/NMgr7vaRRrcL/+82xKxiGtQ8I4gJhgGIqx3i1N75if/YW+SvoQgcEJ30sccuCqGskC9sgLAp0fxvuV33b1K8yeD7GIGNNaDj6jhKvjtHGGIBkT8mIRylNwwm36594PMrtHMoxzl469OHBLq3Iqc/IiUbgqiSQDv9MOvwHxnu/C3F9h+QIDAQAB",
+    );
+    const TEST_PRIV_PKCS1_PEM: &str = r#"-----BEGIN RSA PRIVATE KEY-----
+MIIEogIBAAKCAQEAxVDkx86BIJQMe7TTqDB5ltDWZJOdu3Iv2j2MSc2qDm9aWBH4
+e8doSa5ndUTDLjHQGFftf/OzN4nSkd9S9fzz6se+kQI8xK7UN1O3qIy2hRETjJFh
+IfdwUiOyVriYwtcwKAzJWRyNlqR0+HC5l1cFVqeBZaNIAK9qt3o1c/NMgr7vaRRr
+cL/+82xKxiGtQ8I4gJhgGIqx3i1N75if/YW+SvoQgcEJ30sccuCqGskC9sgLAp0f
+xvuV33b1K8yeD7GIGNNaDj6jhKvjtHGGIBkT8mIRylNwwm36594PMrtHMoxzl469
+OHBLq3Iqc/IiUbgqiSQDv9MOvwHxnu/C3F9h+QIDAQABAoIBACiGu16QevQKhF/a
+HYjTX/3KaeZhbUmlI8/yyUAVVkK9uzQQiNU/eRt9DzHGTEJOJ9wAHz8i+iHDlHSy
+hjMQ37ZOjUTyTTHmaJ7uem/Laud8wOOjrmwQCslMHKJ0KqgGE5V+PtKnKyuQHpgy
+auP7ExUftVN/TFgbr1L87kKg64uEuIlcvkgBaszFXmtewR1cube4EDKVLJTNogLO
+/tOEyOM9Ka7kbveHXR4RQH6XCzS3+lH2V1YnUdI7Ma9GYTV9/Ls6NQUSiQRq/egO
+3kJiL21muyLKBqXyO5R5Png9gbcb80zXge4UJRFVBKmsOd46yUUpPhaD87CIfyPk
+IGxhTokCgYEA4+s1DiJqiwuGhDUlIvsq2eedjwlPVbB+Z7euRAxotFcsWqSkYaPl
+4FxYNzgjESsEpwvpHPrp9GGb7omEgrwqJD1ANAacJEJ9Gs0WgmqX0wEfC6gvxpp6
+kesgGyD7xWidroOAKQOZhdzlGzrR5mk5as7ArPUuLb7WiJSrzASeAjUCgYEA3aBx
+akgNy1mPH4zFQ0tcjY46mN3B5QSNJ4A7zcSZJ/aZLEg0GatSvIDDkSMv6M3+k15j
+uknuWg6Ho/JqVL7zpjWl6kvrhuBZ0VZo01Ikqkjs0kdbDE1X+uJ2LaEjq1oNdUVM
+vt991FGH0edM6t7oI/xVt4s5ym0E4BRoJpHi2TUCgYAapzbdIEk1WXOxokVlgdnR
+AbT7NSuB6dHebyyB6LGV5VvafcZ7ZJ9NTX9Ddd0j9NPmdQ4dxXn2ijOiAZLtdvO2
+qTMI4n0AAIaAy9sGBVEb69Wll1V+9DHBPq3SfljzDPjjn50tLq6VaO+h7478UvHT
++7msgD+WOer8reYpRaD0wQKBgDgb9prBwzxIYEPMj+SJn9T2vT8WZZBlppbpkDp4
+G45SkFT1srsM9NVkhB6qmeaGwHzu2LDBJucF5rFLHkB2V5ks2+SFdAuhoRuulLtr
+gHzcGZjjF9n1euC5lNHYif9HvUCDWvq3+lNWkNxDguWzqXHy4ICnbuogz6srf3LE
+XHpBAoGAbld4iDWDe4HasMXIrcCiuB98Tw87LLaaErOTtpoR1Y6bwHmawRVPteei
+dlZOsrFb2XOJCCtR6TdpcblqyZhExlCgn9suKjxYMsk/hfFDzBLxLj1zoNy+bb3z
+tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
+-----END RSA PRIVATE KEY-----"#;
+
+    fn pem_wrap(label: &str, bare: &str) -> String {
+        let mut out = format!("-----BEGIN {label}-----\n");
+        for chunk in bare.as_bytes().chunks(64) {
+            out.push_str(std::str::from_utf8(chunk).unwrap());
+            out.push('\n');
+        }
+        out.push_str(&format!("-----END {label}-----"));
+        out
+    }
+
+    #[test]
+    fn sign_matches_offline_vector() {
+        // 裸 Base64 PKCS#8 私钥（后台配置的常见形态）签名须与 OpenSSL 向量逐字一致
+        let sign = huifu_sign(TEST_PRIV_PKCS8_BARE, TEST_DATA).expect("加签");
+        assert_eq!(sign, TEST_SIGN);
+    }
+
+    #[test]
+    fn sign_accepts_pkcs1_and_pem_wrapped_keys() {
+        // 原版 normalizeKey：PKCS#1 私钥自动转 PKCS#8、PEM 头尾剥除
+        let sign1 = huifu_sign(TEST_PRIV_PKCS1_PEM, TEST_DATA).expect("PKCS#1 加签");
+        assert_eq!(sign1, TEST_SIGN);
+        let pem8 = pem_wrap("PRIVATE KEY", TEST_PRIV_PKCS8_BARE);
+        let sign2 = huifu_sign(&pem8, TEST_DATA).expect("PEM PKCS#8 加签");
+        assert_eq!(sign2, TEST_SIGN);
+    }
+
+    #[test]
+    fn verify_accepts_offline_vector() {
+        assert!(huifu_verify(TEST_PUB_BARE, TEST_DATA, TEST_SIGN));
+        let pem_pub = pem_wrap("PUBLIC KEY", TEST_PUB_BARE);
+        assert!(huifu_verify(&pem_pub, TEST_DATA, TEST_SIGN));
+    }
+
+    #[test]
+    fn verify_rejects_tampering() {
+        // data 篡改（金额改动）
+        let tampered = TEST_DATA.replace("12.34", "99.99");
+        assert!(!huifu_verify(TEST_PUB_BARE, &tampered, TEST_SIGN));
+        // sign 篡改（中段换一字符，保持 Base64 合法但字节已变）
+        let mut bad_sign = TEST_SIGN.to_string();
+        let orig = bad_sign.as_bytes()[100] as char;
+        bad_sign.replace_range(100..101, if orig == 'A' { "B" } else { "A" });
+        assert_ne!(bad_sign, TEST_SIGN);
+        assert!(!huifu_verify(TEST_PUB_BARE, TEST_DATA, &bad_sign));
+        // 空值一律拒绝（原版 verify 空白即 false）
+        assert!(!huifu_verify("", TEST_DATA, TEST_SIGN));
+        assert!(!huifu_verify(TEST_PUB_BARE, "", TEST_SIGN));
+        assert!(!huifu_verify(TEST_PUB_BARE, TEST_DATA, ""));
+        assert!(!huifu_verify("not-a-key", TEST_DATA, TEST_SIGN));
+    }
+
+    #[test]
+    fn extract_verified_data_variants() {
+        // 信封形态：resp_data + sign
+        let mut params = BTreeMap::new();
+        params.insert("resp_data".to_string(), TEST_DATA.to_string());
+        params.insert("sign".to_string(), TEST_SIGN.to_string());
+        let data = huifu_extract_verified_data(&params, TEST_PUB_BARE).expect("验签通过");
+        assert_eq!(data["trans_stat"], "S");
+        assert_eq!(data["req_seq_id"], "P202612100001-ab12cd34");
+
+        // data 键形态
+        let mut params2 = BTreeMap::new();
+        params2.insert("data".to_string(), TEST_DATA.to_string());
+        params2.insert("sign".to_string(), TEST_SIGN.to_string());
+        assert!(huifu_extract_verified_data(&params2, TEST_PUB_BARE).is_some());
+
+        // requestBody 回退：参数表只有原文，JSON 信封在 body 里
+        let mut params3 = BTreeMap::new();
+        params3.insert(
+            "requestBody".to_string(),
+            json!({ "resp_data": TEST_DATA, "sign": TEST_SIGN }).to_string(),
+        );
+        assert!(huifu_extract_verified_data(&params3, TEST_PUB_BARE).is_some());
+
+        // 坏签名 / 缺签名 → None
+        let mut params4 = BTreeMap::new();
+        params4.insert("resp_data".to_string(), TEST_DATA.to_string());
+        params4.insert("sign".to_string(), "AAAA".to_string());
+        assert!(huifu_extract_verified_data(&params4, TEST_PUB_BARE).is_none());
+        let mut params5 = BTreeMap::new();
+        params5.insert("resp_data".to_string(), TEST_DATA.to_string());
+        assert!(huifu_extract_verified_data(&params5, TEST_PUB_BARE).is_none());
+    }
+
+    #[test]
+    fn notify_params_parse_form_and_json() {
+        let form = "resp_data=abc%20def&sign=xyz%2B123";
+        let params = huifu_notify_params(form);
+        assert_eq!(params["resp_data"], "abc def");
+        assert_eq!(params["sign"], "xyz+123");
+        assert_eq!(params["requestBody"], form);
+
+        let body = json!({ "resp_data": TEST_DATA, "sign": TEST_SIGN }).to_string();
+        let params = huifu_notify_params(&body);
+        assert_eq!(params["resp_data"], TEST_DATA);
+        assert_eq!(params["sign"], TEST_SIGN);
+        // 经参数表 + 公钥可直接完成验签取数
+        assert!(huifu_extract_verified_data(&params, TEST_PUB_BARE).is_some());
+    }
+
+    #[test]
+    fn trade_type_and_wallet_mapping_follow_original() {
+        assert_eq!(huifu_wallet_of("huifuAlipay"), "alipay");
+        assert_eq!(huifu_wallet_of("huifuWechat"), "wechat");
+        assert_eq!(huifu_wallet_of("huifu"), "wechat");
+        assert_eq!(huifu_trade_type("alipay", "pc"), "A_NATIVE");
+        assert_eq!(huifu_trade_type("alipay", "h5"), "A_JSAPI");
+        assert_eq!(huifu_trade_type("wechat", "miniProgram"), "T_MINIAPP");
+        assert_eq!(huifu_trade_type("wechat", "wechat"), "T_JSAPI");
+        assert_eq!(huifu_trade_type("wechat", "pc"), "T_NATIVE");
+        assert_eq!(huifu_trade_type("wechat", "h5"), "T_H5");
+        assert_eq!(huifu_trade_type("wechat", "app"), "T_APP");
+        assert_eq!(huifu_trade_type("wechat", "unknown"), "T_JSAPI");
+    }
+
+    #[test]
+    fn extract_pay_sn_strips_last_segment() {
+        assert_eq!(
+            huifu_extract_pay_sn("P202612100001-ab12cd34").as_deref(),
+            Some("P202612100001")
+        );
+        assert_eq!(huifu_extract_pay_sn("P123").as_deref(), Some("P123"));
+        assert_eq!(
+            huifu_extract_pay_sn("P-1-abcdef12").as_deref(),
+            Some("P-1")
+        );
+        assert_eq!(huifu_extract_pay_sn(""), None);
+        assert_eq!(huifu_extract_pay_sn("  "), None);
+    }
+
+    #[test]
+    fn jspay_data_and_envelope_shape() {
+        let data = huifu_jspay_data(
+            "20261210",
+            "P1-ab12cd34",
+            "6666000123456789",
+            "SN1001",
+            "T_NATIVE",
+            Decimal::new(1234, 2),
+            "https://shop.example.com/api/order/pay/notify/huifu",
+            None,
+        );
+        assert_eq!(data["req_date"], "20261210");
+        assert_eq!(data["req_seq_id"], "P1-ab12cd34");
+        assert_eq!(data["huifu_id"], "6666000123456789");
+        assert_eq!(data["goods_desc"], "NexTrade Order SN1001");
+        assert_eq!(data["trade_type"], "T_NATIVE");
+        assert_eq!(data["trans_amt"], "12.34");
+        assert_eq!(data["delay_acct_flag"], "N");
+        assert!(data.get("wx_data").is_none());
+
+        let data_wx = huifu_jspay_data(
+            "20261210",
+            "P1-ab12cd34",
+            "6666000123456789",
+            "SN1001",
+            "T_JSAPI",
+            Decimal::new(100, 0),
+            "",
+            Some("openid-1"),
+        );
+        // 金额整数位也要补足两小数位（原版 setScale(2) 口径）
+        assert_eq!(data_wx["trans_amt"], "100.00");
+        let wx_data = data_wx["wx_data"].as_str().expect("wx_data 为字符串");
+        assert!(wx_data.contains("\"sub_openid\":\"openid-1\""));
+
+        let env = huifu_envelope("SYS1", "PROD1", "{\"a\":1}", "SIGN==");
+        assert_eq!(env["sys_id"], "SYS1");
+        assert_eq!(env["product_id"], "PROD1");
+        assert_eq!(env["data"], "{\"a\":1}");
+        assert_eq!(env["sign"], "SIGN==");
+    }
+
+    #[test]
+    fn pay_code_family() {
+        assert!(is_huifu_pay_code("huifu"));
+        assert!(is_huifu_pay_code("huifuWechat"));
+        assert!(is_huifu_pay_code("huifuAlipay"));
+        assert!(!is_huifu_pay_code("lakala"));
+        assert!(!is_huifu_pay_code("huifuProfitSharing"));
+    }
+}

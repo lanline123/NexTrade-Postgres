@@ -13,7 +13,9 @@ use nextrade_core::models::payment::apple_pay_config::{
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::Repositories;
 
-/// 易宝设置字段（与 Java `YeepaySettingsVO` 一致）。
+/// 易宝设置字段（我方自拟：原版 tigshop 无易宝实现、不存在
+/// `YeepaySettingsVO`——2026-12-10 对原版 jar 的反编译调研已证实；
+/// 本字段集为我方接入预留口径，无原版对应）。
 pub const YEEPAY_FIELDS: &[SettingsField] = &[
     SettingsField { json: "useYeepay", biz: "useYeepay", default: Some("0") },
     SettingsField { json: "yeepayAppKey", biz: "yeepayAppKey", default: None },

@@ -7,6 +7,7 @@
 //! | `POST /api/order/pay/notify/{payType}` | `PayController.notify` |
 //! | `POST /api/order/pay/refundNotify/{payType}` | `PayController.refundNotify` |
 //! | `POST /api/order/pay/notify/lakala` | `PayController.lakalaNotify` |
+//! | `POST /api/order/pay/refundNotify/huifu` | `PayController.refundNotify`（汇付专属形态：RSA 验签 + 纯文本应答） |
 //! | `POST /api/pay/prepare` | Rust 版新增（原系统由 `/api/order/pay/create` 承担） |
 //! | `GET  /api/pay/refunds` | Rust 版新增（原系统无退款记录查询端点） |
 //!
@@ -55,6 +56,8 @@ pub fn public_routes() -> Router<PublicState> {
         .route("/order/pay/notify/codepay", get(codepay_notify).post(codepay_notify))
         .route("/order/pay/notify/{payType}", post(notify))
         .route("/order/pay/refundNotify/wechat", post(wechat_refund_notify))
+        // 汇付退款回调为信封形态（resp_data/sign），需先于 {payType} 的 JSON DTO 路由注册
+        .route("/order/pay/refundNotify/huifu", post(huifu_refund_notify))
         .route("/order/pay/refundNotify/{payType}", post(refund_notify))
 }
 
@@ -154,6 +157,7 @@ async fn prepare(
 ///
 /// - 微信支付 v3：`Wechatpay-Signature`（SHA256-RSA）+ APIv3 密钥解密 `resource`；
 /// - 支付宝：RSA2 验签 + `trade_status`（`TRADE_SUCCESS`/`TRADE_FINISHED`）；
+/// - 汇付：SHA256withRSA 对回调 `data` 原文验签 + `trans_stat="S"`（原版口径）；
 /// - 其它渠道：明确报「待凭据联调」，不信任未验签回调。
 async fn notify(
     State(state): State<PublicState>,
@@ -343,8 +347,18 @@ async fn notify(
             }
             Ok((StatusCode::OK, "success").into_response())
         }
+        // —— 汇付天下（原版 HuifuPayServiceImpl：SHA256withRSA 对 data 原文验签）——
+        "huifu" | "huifuWechat" | "huifuAlipay" => {
+            let params = nextrade_services::payment::huifu::huifu_notify_params(&body_str);
+            let ok = state.payment.huifu.pay_notify(&params).await?;
+            if ok {
+                Ok((StatusCode::OK, "SUCCESS").into_response())
+            } else {
+                Ok((StatusCode::OK, "FAIL").into_response())
+            }
+        }
         // —— PayPal / 其它渠道 ——
-        other if matches!(other, "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+        other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
             let secret: Option<String> = sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
                 .bind("payChannelNotifySecret")
                 .fetch_optional(&state.repos.pool)
@@ -939,6 +953,23 @@ async fn wechat_refund_notify(
     Ok((StatusCode::OK, Json(serde_json::json!({"code": "SUCCESS", "message": "成功"}))).into_response())
 }
 
+/// `POST /api/order/pay/refundNotify/huifu`：汇付退款回调（原版
+/// `HuifuPayServiceImpl.refundNotify`）。与支付回调同验签口径
+/// （SHA256withRSA 对 data 原文验签），应答纯文本 `SUCCESS`/`FAIL`。
+async fn huifu_refund_notify(
+    State(state): State<PublicState>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    let body_str = String::from_utf8_lossy(&body).to_string();
+    let params = nextrade_services::payment::huifu::huifu_notify_params(&body_str);
+    let ok = state.payment.huifu.refund_notify(&params).await?;
+    if ok {
+        Ok((StatusCode::OK, "SUCCESS").into_response())
+    } else {
+        Ok((StatusCode::OK, "FAIL").into_response())
+    }
+}
+
 /// 退款回调载荷。
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -953,10 +984,11 @@ struct RefundNotifyDTO {
 
 /// `POST /api/pay/refundNotify`：渠道退款回调。
 ///
-/// PR6-4b：与支付回调同标准验签后再更新退款状态——五渠道
-/// （huifu/lakala/yeepay/yabandpay/yunpay）走共享密钥 `payChannelNotifySecret`
+/// PR6-4b：与支付回调同标准验签后再更新退款状态——四渠道
+/// （lakala/yeepay/yabandpay/yunpay）走共享密钥 `payChannelNotifySecret`
 /// + `x-pay-signature` 头，未配置密钥即 fail-closed 拒绝；其它 payType
-/// 无已落地验签协议，一律拒绝（微信走专属 `wechat_refund_notify`）。
+/// 无已落地验签协议，一律拒绝（微信走专属 `wechat_refund_notify`，
+/// 汇付走专属 `huifu_refund_notify`）。
 /// `status` 必填，缺失不得默认按退款成功处理（原 `unwrap_or(1)` 已消除）。
 async fn refund_notify(
     State(state): State<PublicState>,
@@ -965,7 +997,7 @@ async fn refund_notify(
     Json(dto): Json<RefundNotifyDTO>,
 ) -> ApiResult<serde_json::Value> {
     match pay_type.as_str() {
-        "huifu" | "lakala" | "yeepay" | "yabandpay" | "yunpay" => {
+        "lakala" | "yeepay" | "yabandpay" | "yunpay" => {
             let secret: Option<String> = sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
                 .bind("payChannelNotifySecret")
                 .fetch_optional(&state.repos.pool)

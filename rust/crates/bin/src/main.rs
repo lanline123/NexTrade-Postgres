@@ -205,6 +205,7 @@ use nextrade_services::payment::category_fee_rule::CategoryFeeRuleService;
 use nextrade_services::payment::credit_order::CreditOrderService;
 use nextrade_services::payment::credit_settlement::CreditSettlementService;
 use nextrade_services::payment::credit_user::CreditUserService;
+use nextrade_services::payment::huifu::HuifuService;
 use nextrade_services::payment::huifu_config::HuifuConfigService;
 use nextrade_services::payment::lakala_config::LakalaConfigService;
 use nextrade_services::payment::merchant_application::MerchantApplicationService;
@@ -627,6 +628,7 @@ async fn main() -> anyhow::Result<()> {
     let statement = Arc::new(StatementService::new(repos.clone()));
     let apple_pay = Arc::new(ApplePayService::new(repos.clone()));
     let apple_pay_config = Arc::new(ApplePayConfigService::new(repos.clone()));
+    let huifu = Arc::new(HuifuService::new(repos.clone()));
     let huifu_config = Arc::new(HuifuConfigService::new(repos.clone()));
     let lakala_config = Arc::new(LakalaConfigService::new(repos.clone()));
     let yeepay_config = Arc::new(YeepayConfigService::new(repos.clone()));
@@ -661,6 +663,7 @@ async fn main() -> anyhow::Result<()> {
         statement: statement.clone(),
         apple_pay: apple_pay.clone(),
         apple_pay_config: apple_pay_config.clone(),
+        huifu: huifu.clone(),
         huifu_config: huifu_config.clone(),
         lakala_config: lakala_config.clone(),
         yeepay_config: yeepay_config.clone(),
