@@ -1,3 +1,14 @@
+## 2026-12-10 批次 · PC 首页性能架构优化阶段六：部署与验证交付
+
+### 交付
+
+- **部署上线**：阶段三–五合并构建（build-pc run 48505630309，head `4e003d15`，BUILD_ID `i1SFA7pc8Y7LIlNoab2D4`）已部署至 battery.recy.cc。上线前在服务器隔离目录按生产布局冒烟通过（产物包 + 线上 package.json + 软链线上 node_modules，首页/登录 200、三件套齐备、sha 与 CI 校验一致）；换包后服务 active、HTTPS 首页/登录 200、线上 HTML 命中新 BUILD_ID。回滚点 `/www/backup/pc_pre_perf6`（上一构建 `1TVuebyAyo5bOq1PBIHI-`）。
+- **量化结果（产物口径，与阶段一基线同法）**：首页初始 JS 1,599,782 B / 约 463.6 KB gzip → 1,434,579 B / 400,479 B gzip（−10.3% / −13.6%）；首页 CSS 2,014,633 B / 约 270 KB gzip（14 文件）→ 1,579,363 B / 205,998 B gzip（9 文件，−21.6% / −23.7%）；浏览器冷缓存 CSS 传输 432 KB → 366 KB、总传输 ≈2.61 MB → ≈2.26 MB；冷缓存 CLS 保持 0.007–0.009。FCP/LCP 因复测网络路径与基线不同（多一跳转发代理、时段不同）噪声覆盖差异，未宣称改善或退化，详见最终报告。
+- **PC_REVALIDATE_SECRET 已配置**：systemd drop-in（0600）注入、服务器本地生成、未入仓；`/api/revalidate` 无密钥 401 / 带密钥 200 实测通过（发布侧调用接线仍未做，TTL 维持 60 s 的决策继续有效）。首轮部署脚本 xtrace 曾把第一版密钥值写进服务器部署日志，该值已即时轮换作废并擦洗日志，现行值为轮换后的第二版。
+- **功能回归**：首页 13 个装修模块全部渲染（无空块/错误块/残留占位）；预览模式（previewId）200 + 预览横幅；中英文（lang 属性）正确；/search、/cart、/shop、/login 200，/member 307、/item 308 为预期跳转；SSR HTML 实测含 `fetchPriority="high"` ×2。
+- **未解决项（如实登记，详见最终报告）**：发布侧 revalidate 接线、HP-08 双语言 canary、热访问个别次模块高度塌缩型 CLS 回流（成因未定论，建议扩大采样立项）、layout 分段计时未进首页内联输出、core-pages/pages-source 按域切分专项、INP 未测。
+- 最终报告：`docs/performance/home-performance-final.md`。功能来源：我方新增（性能治理）。
+
 ## 2026-12-10 批次 · PC 首页性能架构优化阶段五：架构整理（克制）
 
 ### 变更
