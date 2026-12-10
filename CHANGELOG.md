@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · 订单管理 services/repo 大文件按子域拆分（TD-003 后续项，纯代码搬家）
+
+### 变更
+
+- **背景**：TD-003 后续拆分对象——`rust/crates/services/src/trade/order_admin.rs`（5,454 行）与 `rust/crates/infrastructure/src/db/repo/trade/order_admin.rs`（2,201 行）。审计前置要求「拆分前先补回归基线」已由上一批特征测试落地（`services/tests/order_admin_characterization.rs`，拆分前 CI 双绿）。本批按业务子域拆模块，**纯代码搬家**：不改任何路由路径、方法签名、handler 逻辑、SQL 与入参出参。功能来源：我方新增接线（债务治理，无新功能）。
+- **services 拆分结果**：原单文件改为 `trade/order_admin/mod.rs`（模块文档、结构体 `OrderAdminService` 与 `new`、子模块声明、公开面重导出、既有单元测试）+ 9 个子模块——`common.rs`（状态判定/文案/解析等共享助手）、`vo.rs`（订单 VO 组装与可用操作矩阵）、`query.rs`（列表/详情/父单/批量详情/状态计数/页面配置）、`deliver.rs`（发货计划、发货执行、电子面单与物流轨迹）、`actions.rs`（确认/置已付/取消/删除/核销/改状态/催发货/批量操作）、`modify.rs`（改价/改收货人/改配送/改商品）、`print.rs`（订单/面单/批量打印）、`export.rs`（导出列与订单导出）、`import.rs`（批量发货导入全链）。公开路径不变：`OrderAdminService`、`DeliverPlan`、`compute_deliver_plan`、`can_view_supply_price` 与供应价列键常量均在 mod.rs 按原路径重导出，路由层与 services 装配点零改动。
+- **repo 拆分结果**：原单文件改为 `repo/trade/order_admin/mod.rs`（`Bind`/`bind_all!` 宏/`OrderPatch`/`ProxyOrderExtRow` 等共享定义、结构体与既有单元测试）+ 5 个子模块——`filter.rs`（筛选构造/排序/日期解析）、`query.rs`（分页/计数/条件查询，`bind_all!` 宏随其唯一使用方同置于此）、`aftersales.rs`（售后占用查询与整单写入）、`write.rs`（订单/明细/日志写入与条件更新）、`lookup.rs`（物流公司/用户/店铺/商品等关联查询）。`OrderPatch`、`OrderAdminRepository` 路径不变，services 层引用零改动。
+- **等价性证据**：脚本逐项比对拆分前后——services 94 个顶层条目（46 个方法 + 48 个函数/结构体/常量）与 repo 88 个条目（60 个方法 + 28 个）逐一做函数体文本哈希比对全部相同、签名集合全等、正文非空行多重集全等。差异仅四类：① 各子模块按实际使用裁剪 `use` 导入并新增 `super::` 模块内引用；② 被跨模块引用的私有条目可见性由私有改为 `pub(super)`（services 的 common/vo/modify/import/filter 等助手函数与 `VoInput` 结构体及其字段、`order_actions` 方法；repo 的 `build_filter`/`order_by_clause` 等筛选函数）；③ 新增的 `impl` 分块使闭合括号行相应增加（services +7、repo +4）；④ 特征测试的 `include_str!` 改为 concat 拼接 mod.rs 与子模块全文、其中一处切片结束标记因拼接顺序改取同组后继方法（断言内容不变）。
+- **未改**：路由文件 `api/admin/src/routes/trade/order_admin.rs`、models 层 `core/src/models/trade/order_admin.rs` 不在本批范围（零改动）；本批不部署后端，二进制发布由主线决定。
+
 ## 2026-12-10 批次 · H5 strict 分阶段收紧（3/6）：开启 strictNullChecks 并修复 28 处（TD-006 子项 2）
 
 ### 变更

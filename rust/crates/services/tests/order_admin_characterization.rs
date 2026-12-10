@@ -19,11 +19,29 @@ use nextrade_services::trade::order_admin::{
     can_view_supply_price, compute_deliver_plan, SUPPLY_PRICE_KEY, SUPPLY_PRICE_TOTAL_KEY,
 };
 
-/// 订单管理服务源码（拆分前为单文件；拆分后改为 concat 拼接子模块）。
-const SVC_SRC: &str = include_str!("../src/trade/order_admin.rs");
-/// 订单管理仓储源码（拆分前为单文件；拆分后改为 concat 拼接子模块）。
-const REPO_SRC: &str =
-    include_str!("../../infrastructure/src/db/repo/trade/order_admin.rs");
+/// 订单管理服务源码（TD-003 拆分后为 mod.rs + 9 个子模块，concat 拼接全文；
+/// 拼接顺序与子模块在源码树中的组织一致，断言内容与拆分前单文件版不变）。
+const SVC_SRC: &str = concat!(
+    include_str!("../src/trade/order_admin/mod.rs"),
+    include_str!("../src/trade/order_admin/common.rs"),
+    include_str!("../src/trade/order_admin/vo.rs"),
+    include_str!("../src/trade/order_admin/query.rs"),
+    include_str!("../src/trade/order_admin/deliver.rs"),
+    include_str!("../src/trade/order_admin/actions.rs"),
+    include_str!("../src/trade/order_admin/modify.rs"),
+    include_str!("../src/trade/order_admin/print.rs"),
+    include_str!("../src/trade/order_admin/export.rs"),
+    include_str!("../src/trade/order_admin/import.rs"),
+);
+/// 订单管理仓储源码（TD-003 拆分后为 mod.rs + 5 个子模块，concat 拼接全文）。
+const REPO_SRC: &str = concat!(
+    include_str!("../../infrastructure/src/db/repo/trade/order_admin/mod.rs"),
+    include_str!("../../infrastructure/src/db/repo/trade/order_admin/filter.rs"),
+    include_str!("../../infrastructure/src/db/repo/trade/order_admin/query.rs"),
+    include_str!("../../infrastructure/src/db/repo/trade/order_admin/aftersales.rs"),
+    include_str!("../../infrastructure/src/db/repo/trade/order_admin/write.rs"),
+    include_str!("../../infrastructure/src/db/repo/trade/order_admin/lookup.rs"),
+);
 /// 管理端订单路由源码（本批不拆分，仅锁定注册面）。
 const ROUTE_SRC: &str = include_str!("../../api/admin/src/routes/trade/order_admin.rs");
 
@@ -209,10 +227,13 @@ fn deliver_keeps_state_gate_and_aftersales_block() {
 /// 仅退款售后（PAY_RETURN / IN_REVIEW），走事务版 bundle 插入。
 #[test]
 fn cancel_by_admin_creates_refund_aftersales_bundle() {
+    // 结束标记取同组（actions）内排在其后的方法：拆分后 status_count 位于
+    // query 子模块、拼接顺序在前，故改用 set_admin_note 作为切片终点，
+    // 切片范围仍完整覆盖 cancel_order_by_admin 方法体，断言内容不变。
     let body = slice_between(
         SVC_SRC,
         "pub async fn cancel_order_by_admin(",
-        "pub async fn status_count(",
+        "pub async fn set_admin_note(",
     );
     assert!(body.contains("OrderStatus::Confirmed as i32"));
     assert!(body.contains("PayStatus::Paid as i32"));
