@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · 仓库卫生：遗留资产归档（审计 A §3.4/§10，用户裁定甲）
+
+### 变更
+
+- **scratch/ 整批归档**：`scratch/` 全部 12 个脚本（部署/热更新/验证，2026-11）移入 `tools/maintenance/scratch-2026-11/`，文件内容逐字节未改（blob 不变）。
+- **3 个历史 SQL 归档**：`rust/tmp_alters_3307.sql`、`rust/fix_audit_defaults.sql`、`rust/数据库兼容修正.sql` 移入 `tools/maintenance/`，内容未改；三份均为 MySQL 一次性修正脚本，禁止作迁移入口（见 `tools/maintenance/README.md`）。
+- **HANDOVER 引用同步**：8 个被点名脚本的引用路径（§12.4、§21.3、§21.5、§22.4 等，共 9 行）已更新为新路径；HANDOVER 中指向本机未入库脚本的 `scratch/` 提法（`run_shell.py`、`audit_type_compat.py` 等）与三份日期审计文档中的历史记载未动。
+- **移动前核查**：全仓 grep 确认无代码/脚本/工作流对上述文件的活引用；其余文档提及均为审计历史记载或指向未入库文件的悬空引用，已另行登记。
+
 ## 2026-12-10 批次 · 仓库卫生：删除 pc-semi 历史探查脚本（审计 A §3.4/§10）
 
 ### 变更

@@ -932,7 +932,7 @@ python scratch/run_shell.py scratch/dep-pcnav3.sh depnav3
    **文件名带内容 hash，每次重新构建都会变，别照抄**，重跑一遍 grep 定位。
 2. **动手前必做**：`crontab?action=GetCrontab` 查 §1.5 的历史每分钟回滚脚本坑。
    2026-11-11 实测只剩 1 条 Let's Encrypt 续签，安全。
-3. **通道**：`python scratch/run_shell.py scratch/hotfix-nav-css.sh hotfixnavcss`
+3. **通道**：`python scratch/run_shell.py tools/maintenance/scratch-2026-11/hotfix-nav-css.sh hotfixnavcss`
    （面板 `UploadFile` 上传脚本 → 一次性 `AddCrontab`/`StartTask`/`DelCrontab` → 读 `/www/backup/<tag>.out`）。
    脚本内：① `cp` 备份到 `/www/backup/pc_css_<ts>.css`；② `cat >> "$CSS" <<'HOTFIX'` 追加单行规则
    （无双引号、无 `$`，避开 WAF 剥离引号）；③ `grep -c 'dec-cat-image-size'` 自检，失败自动用备份还原；
@@ -961,10 +961,10 @@ python scratch/run_shell.py scratch/dep-pcnav3.sh depnav3
 |---|---|
 | 13:25 | `hotfix-nav-css.sh` 首次追加成功（556539→557048B，marker=1），但只改了源站、没清 nginx 缓存 |
 | 13:28 | 源站 CSS 被外部写回旧内容（556483B，marker=0）；系统 crontab 有 `*/1` 宝塔任务，最近的 `pc_pre_*.tgz` 是 10:48，**未定位到明确写入方**，疑似并行会话/面板任务。热更新后必须立即复验，备份不能省 |
-| 13:31 | 用 **`scratch/hotfix-nav-css-v2.sh`**（幂等追加 + 备份 + 清 proxy_cache + 三处自检）重做：556483→556992B、marker=1、清 3 个缓存条目；3005 直连与公网 URL 均 marker=1 |
+| 13:31 | 用 **`tools/maintenance/scratch-2026-11/hotfix-nav-css-v2.sh`**（幂等追加 + 备份 + 清 proxy_cache + 三处自检）重做：556483→556992B、marker=1、清 3 个缓存条目；3005 直连与公网 URL 均 marker=1 |
 | 13:33 | 线上无缓存 context 实测：`arrowCenter === imageCenter === 735`（delta 0）、`top:90px`、底色 0.32、z-index 6、`prevLeft=38` / `nextRight=1385` 贴边；截图 `scratch/category-nav-online-after.png` |
 
-> 最终可复用脚本是 `scratch/hotfix-nav-css-v2.sh`；`hotfix-nav-css.sh` 是只改源站的首版，
+> 最终可复用脚本是 `tools/maintenance/scratch-2026-11/hotfix-nav-css-v2.sh`；`tools/maintenance/scratch-2026-11/hotfix-nav-css.sh` 是只改源站的首版，
 > **不要单独使用**（会留下 nginx 旧缓存）。备份：源站 `/www/backup/pc_css_*.css`、缓存 `/www/backup/nginx_cache_*`。
 
 ### 12.5 需要重新打包时才看：本地 `next build` 的三个坑
@@ -1694,10 +1694,10 @@ PC_API_BASE=https://battery.recy.cc NODE_ENV=production npx next build
 
 | 端 | 通道 | 结果 |
 |---|---|---|
-| admin | 本地 `vite build` → 整份 dist 打 tgz（`scratch/pack-admin-navtitle.py`）→ 分片上传 → `run_shell.py` 执行「先铺 assets、最后切 index.html」 | 入口 `index-BA7uiQYt.js` → **`index-ahrXa3PJ.js`**（css `index-BwzC4eov.css`）；备份 `/www/backup/admin_site_pre_20261113_132503.tgz` |
-| PC | **GitHub CI** `build-pc-frontend`（run `43374844997`，82s）→ Release **`pc-build-6`** → 下载 `nextrade-pc.tgz`（sha256 `606b318d…`）→ `scratch/dep-pc-ci6.sh` 切换 | BUILD_ID `fyuS-9Iz-ocpJgG29cOGD`；备份 `/www/backup/pc_pre_20261113_135601.tgz`；健康 200 |
+| admin | 本地 `vite build` → 整份 dist 打 tgz（`tools/maintenance/scratch-2026-11/pack-admin-navtitle.py`）→ 分片上传 → `run_shell.py` 执行「先铺 assets、最后切 index.html」 | 入口 `index-BA7uiQYt.js` → **`index-ahrXa3PJ.js`**（css `index-BwzC4eov.css`）；备份 `/www/backup/admin_site_pre_20261113_132503.tgz` |
+| PC | **GitHub CI** `build-pc-frontend`（run `43374844997`，82s）→ Release **`pc-build-6`** → 下载 `nextrade-pc.tgz`（sha256 `606b318d…`）→ `tools/maintenance/scratch-2026-11/dep-pc-ci6.sh` 切换 | BUILD_ID `fyuS-9Iz-ocpJgG29cOGD`；备份 `/www/backup/pc_pre_20261113_135601.tgz`；健康 200 |
 
-只读门禁（`scratch/verify-title-markers.sh`）：admin 入口 JS `entry_legacy_recommend_h3=0`；PC 首页 15 个 chunk 中 `dec-recommend-product__title` 命中 **0**，`9965-127bb0cff7b022c6.js` 同时含 `dec-pc-image-nav__content` 与 `dec-module-title`。两端 `tsc --noEmit` 通过（admin 干净；pc 108s）。
+只读门禁（`tools/maintenance/scratch-2026-11/verify-title-markers.sh`）：admin 入口 JS `entry_legacy_recommend_h3=0`；PC 首页 15 个 chunk 中 `dec-recommend-product__title` 命中 **0**，`9965-127bb0cff7b022c6.js` 同时含 `dec-pc-image-nav__content` 与 `dec-module-title`。两端 `tsc --noEmit` 通过（admin 干净；pc 108s）。
 
 ### 21.4 坑与注意（本轮新踩）
 
@@ -1712,9 +1712,9 @@ PC_API_BASE=https://battery.recy.cc NODE_ENV=production npx next build
 - **现象**：本次 admin 热更新后 `https://admin.recy.cc/` 打不开（页面 200 但白屏）。
 - **定位**：`index.html` 返回 200，但新入口 `assets/index-ahrXa3PJ.js` 返回 **403**（146B 的 nginx 403 页）；而**上一个**入口 `index-BA7uiQYt.js` 返回 200 —— 说明是本次新铺的文件本身出了问题，与代码、与后端无关。
 - **根因**：沙箱/挂载目录里的文件权限是 `0700`，`tarfile.add()` 把 `0700` 原样写进包；服务器侧 `cp -f` **只对"已存在文件"保留目标权限**，因此**新出现**的文件以 `700 root:root` 落地 → nginx（`www`/`lighthouse`）读不了 → 403。旧文件因为此前已存在于 `assets/`，`cp` 覆盖后仍是 644，所以能正常返回 200（这也是"新旧对比"能一眼定位的原因）。`dep-admin-*.sh` 里原本只 `chmod 644` 了 `EXPECT_ENTRY`/`EXPECT_CSS` 两个文件，其余新 chunk（vendor-*）仍是 700。
-- **修复**：`find /www/wwwroot/admin.recy.cc/assets -type d -exec chmod 755 {} \;` + `-type f -exec chmod 644 {} \;` + `chmod 644 index.html`。修完 6 个首页引用资源全部 200（`scratch/verify-admin-live.cjs` 的等价检查）。
+- **修复**：`find /www/wwwroot/admin.recy.cc/assets -type d -exec chmod 755 {} \;` + `-type f -exec chmod 644 {} \;` + `chmod 644 index.html`。修完 6 个首页引用资源全部 200（`tools/maintenance/scratch-2026-11/verify-admin-live.cjs` 的等价检查）。
 - **验收（无浏览器环境的替代口径）**：入口与全部首页引用资源 200；`node --check` 通过（bundle 可解析）；`scratch/refresh_nt_token.py` 登录成功（admin/admin123 发 token）；`/adminapi/decorate/decorate/detail?id=10023&decorateType=2` 返回 200 且 `moduleList` 有 21 个模块（装修编辑器数据链路正常）。
-- **防复发**：`scratch/pack-admin-navtitle.py` 改为写完 tar 成员后显式置 `0644 / root:root`，并在生成的 `dep-admin-*.sh` 里加了"铺完 assets 立刻 chmod 644/755 + 打印 `entry_mode`"的步骤。**更彻底的做法：admin 也优先走 GitHub CI**（`build-admin.yml` → Release `admin-build-*`，Linux umask 022 不会踩这个坑），本地打包只作后备。
+- **防复发**：`tools/maintenance/scratch-2026-11/pack-admin-navtitle.py` 改为写完 tar 成员后显式置 `0644 / root:root`，并在生成的 `dep-admin-*.sh` 里加了"铺完 assets 立刻 chmod 644/755 + 打印 `entry_mode`"的步骤。**更彻底的做法：admin 也优先走 GitHub CI**（`build-admin.yml` → Release `admin-build-*`，Linux umask 022 不会踩这个坑），本地打包只作后备。
 - **附注**：`admin.recy.cc` 的 `assets/*` 对外直接 GET 会被 nginx 403（**非**本次事故，是既有的外链限制），所以"从公网 curl 资源"不能作为 admin 的验证手段，只能在服务器侧 `grep` 或浏览器同源访问；PC 站（`battery.recy.cc`）无此限制，可直接外链拉 chunk 验证。
 
 ---
@@ -1748,7 +1748,7 @@ PC_API_BASE=https://battery.recy.cc NODE_ENV=production npx next build
 
 ### 22.4 两端都改走 CI（本地构建在沙箱已不可用）
 
-- 沙箱（2 vCPU + fuse 挂载）本轮 `vite build` / `next build` / `tsc --noEmit` 都跑不完单次命令时限（160s 无输出），故**两端都走 GitHub CI**：`build-pc-frontend` / `build-admin-frontend` → Release `pc-build-7`（63s）/ `admin-build-5`（54s）→ 下载资产 → 服务器侧脚本切换（`scratch/dep-pc-ci7.sh` / `scratch/dep-admin-ci5.sh`）。CI 顺带是类型门禁（admin 的 `npm run build` = `tsc -b && vite build`）。
+- 沙箱（2 vCPU + fuse 挂载）本轮 `vite build` / `next build` / `tsc --noEmit` 都跑不完单次命令时限（160s 无输出），故**两端都走 GitHub CI**：`build-pc-frontend` / `build-admin-frontend` → Release `pc-build-7`（63s）/ `admin-build-5`（54s）→ 下载资产 → 服务器侧脚本切换（`tools/maintenance/scratch-2026-11/dep-pc-ci7.sh` / `tools/maintenance/scratch-2026-11/dep-admin-ci5.sh`）。CI 顺带是类型门禁（admin 的 `npm run build` = `tsc -b && vite build`）。
 - admin 走 CI 包同时规避了 §21.5 的 0700 权限坑（Ubuntu runner umask 022）；`dep-admin-*.sh` 仍保留「铺完 assets 立刻 chmod 644/755」的防御步骤。
 
 **验证**：PC buildId `0nYo1M62GXJOSy2lwFEPd`（首页 200、`js_titlepad=1`、线上 CSS 里 `.seckill-item__name` 新规则位于旧规则之后、`.seckill-item-discount` 已无 `position:absolute`）；admin 入口 `index-D8JvhJZ8.js`（2,163,620B、entry/css http 200、`titlePaddingLeft`/`titlePaddingRight` 均在包内）。
