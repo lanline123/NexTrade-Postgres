@@ -13,6 +13,7 @@ use nextrade_core::{
 };
 use super::common::*;
 use super::modify::parse_sku_data_array;
+use super::DEFAULT_CANCEL_MINUTE;
 
 /// `build_vo` 的外部数据集合。
 pub(super) struct VoInput<'a> {

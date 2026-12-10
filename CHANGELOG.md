@@ -1,3 +1,9 @@
+## 2026-12-10 批次 · 订单管理拆分编译修复（TD-003 后续项）
+
+### 修复
+
+- `services/src/trade/order_admin/vo.rs` 补 `use super::DEFAULT_CANCEL_MINUTE;`：拆分时该常量留置 mod.rs，`build_vo` 在 vo 子模块内以裸名引用，check-rust 报 E0425（run 48454043064 双 job 同一错误）。仅补一行模块内导入，行为与拆分等价性结论不变。
+
 ## 2026-12-10 批次 · H5 strict 分阶段收紧（4/6）：开启 strictFunctionTypes 并修复 2 处（TD-006 子项 2）
 
 ### 变更
