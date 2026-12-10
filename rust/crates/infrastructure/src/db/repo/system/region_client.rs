@@ -154,6 +154,69 @@ impl RegionClientRepository {
         .map_err(map_err)
     }
 
+    /// 按父级 + 层级取地区（`getProvinceList` 限默认国家：`parent_id = 默认国家
+    /// AND level = 2`，全球省份导入后 level=2 不再等于中国省份）。
+    pub async fn find_by_parent_level(&self, parent_id: i32, level: i32) -> Result<Vec<Region>> {
+        sqlx::query_as::<_, Region>(
+            "SELECT * FROM region WHERE parent_id = $1 AND level = $2 ORDER BY region_id ASC",
+        )
+        .bind(parent_id)
+        .bind(level)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
+    /// 按标准代码取国家行（level=1，如 `CN`；默认国家配置缺失时的回落）。
+    pub async fn find_country_by_standard_code(&self, code: &str) -> Result<Option<Region>> {
+        sqlx::query_as::<_, Region>(
+            "SELECT * FROM region WHERE level = 1 AND standard_code = $1 ORDER BY region_id ASC LIMIT 1",
+        )
+        .bind(code)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
+    /// 地区名**精确**匹配并限定层级集合（IP 定位匹配精确化：
+    /// 国内先 level∈(2,3) 精确名、国家 level=1 精确名，避免 like 子串误配）。
+    pub async fn find_by_name_exact_levels(
+        &self,
+        name: &str,
+        levels: &[i32],
+    ) -> Result<Vec<Region>> {
+        sqlx::query_as::<_, Region>(
+            "SELECT * FROM region
+             WHERE region_name = $1 AND level = ANY($2)
+             ORDER BY region_id ASC",
+        )
+        .bind(name)
+        .bind(levels)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
+    /// 地区名模糊匹配并限定层级集合（精确未命中时的回落，仍收误配面）。
+    pub async fn find_by_name_like_levels(
+        &self,
+        keyword: &str,
+        levels: &[i32],
+    ) -> Result<Vec<Region>> {
+        let pattern = format!("%{}%", escape_like(keyword));
+        sqlx::query_as::<_, Region>(
+            "SELECT * FROM region
+             WHERE region_name ILIKE $1 ESCAPE '\\'
+               AND level = ANY($2)
+             ORDER BY region_id ASC",
+        )
+        .bind(&pattern)
+        .bind(levels)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
     /// 取全表第一条（Java `this.list().getFirst()`，`getUserRegion` 的兜底分支）。
     ///
     /// `ORDER BY region_id ASC` 对应 MyBatis-Plus `list()` 无 ORDER BY 时

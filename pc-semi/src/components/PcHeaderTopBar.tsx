@@ -190,12 +190,48 @@ export default function PcHeaderTopBar({
         .then((response) => response.json())
         .then((json) => setRegions(Array.isArray(json?.data) ? json.data : []))
         .catch(() => undefined);
-    if (cookieId) {
+    if (cookieId && regionSeed?.cookieInvalid) {
+      // 服务端种子判定手动选择 Cookie 无效（0/地区表无此行）：清值自愈，
+      // 本次按种子（IP 定位/全国）显示，不再被无效值永久锁住
+      document.cookie = 'userProvinceId=; path=/; max-age=0; SameSite=Lax';
+    }
+    if (cookieId && !regionSeed?.cookieInvalid) {
       // 手动选择过的省份（Cookie）优先级最高，与服务端种子口径一致
       setRegionId(cookieId);
       if (!regionSeed?.provinces?.length) void fetchProvinceList();
       // 种子未覆盖该 Cookie 地区时（如种子按 IP 解析到了别处），补拉其路径派生
       if (regionSeed?.regionId !== cookieId) refreshRegionPath(cookieId);
+      if (!regionSeed) {
+        // 无种子时客户端自行校验 Cookie：地区表无此行（路径为空且不在
+        // 省份列表）则清值并回落 IP 定位，避免无效值永久锁「全国」
+        Promise.all([
+          fetch('/api/sys/region/getProvinceList').then((response) => response.json()),
+          fetch(`/api/sys/region/getRegionPath?regionId=${encodeURIComponent(cookieId)}`).then((response) =>
+            response.json(),
+          ),
+        ])
+          .then(([regionJson, pathJson]) => {
+            const list = Array.isArray(regionJson?.data) ? regionJson.data : [];
+            setRegions(list);
+            const rows = Array.isArray(pathJson?.data) ? pathJson.data : [];
+            const inList = list.some((item: Region) => String(item.regionId) === cookieId);
+            if (!rows.length && !inList) {
+              document.cookie = 'userProvinceId=; path=/; max-age=0; SameSite=Lax';
+              setRegionId('');
+              fetch('/api/sys/region/getUserRegion')
+                .then((response) => response.json())
+                .then((json) => {
+                  const row = (json?.data ?? null) as RegionPathRow | null;
+                  if (row?.regionId !== undefined && row?.regionId !== null) {
+                    setRegionId(String(row.regionId));
+                    refreshRegionPath(String(row.regionId));
+                  }
+                })
+                .catch(() => undefined);
+            }
+          })
+          .catch(() => undefined);
+      }
     } else if (regionSeed?.regionId) {
       // 服务端已在加载前按 IP 解析，列表亦已种子化，无需再请求
       if (!regionSeed.provinces?.length) void fetchProvinceList();
@@ -206,7 +242,8 @@ export default function PcHeaderTopBar({
       ])
         .then(([regionJson, userRegionJson]) => {
           setRegions(Array.isArray(regionJson?.data) ? regionJson.data : []);
-          const row = (userRegionJson?.data ?? userRegionJson) as RegionPathRow | undefined;
+          // 定位失败后端返 data:null（未定位，显「全国」），不再兜底北京
+          const row = (userRegionJson?.data ?? null) as RegionPathRow | null;
           const id = row?.regionId;
           if (id !== undefined && id !== null) {
             setRegionId(String(id));

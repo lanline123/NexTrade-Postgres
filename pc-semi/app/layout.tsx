@@ -192,8 +192,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // SSR 首屏直出真实地区，不再闪装修配置里的默认文案。此处只启动不等待，
     // 与第一批并发推进。
     const headerList = headers();
+    // 访客 IP 信任链（与后端 client_ip 同口径）：nginx 覆写的 x-real-ip
+    // 优先（外部伪造会被覆盖）；x-forwarded-for 是追加语义，只认末段
+    // （首段可由客户端伪造，曾实证伪造 XFF 改定位）。
     const visitorIp =
-      headerList.get('x-forwarded-for')?.split(',')[0]?.trim() || headerList.get('x-real-ip')?.trim() || null;
+      headerList.get('x-real-ip')?.trim() ||
+      headerList.get('x-forwarded-for')?.split(',').at(-1)?.trim() ||
+      null;
     regionSeedPromise = getRegionSeed(visitorIp, cookies().get('userProvinceId')?.value || null);
     const raw = cookies().get('currentCurrencyData')?.value;
     if (raw) {

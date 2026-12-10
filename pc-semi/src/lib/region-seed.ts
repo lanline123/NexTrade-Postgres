@@ -22,6 +22,12 @@ export interface RegionSeed {
   countryName?: string | null;
   /** 地区路径派生：所属国家标准代码（level=1 行的 standardCode，如「CN」） */
   countryCode?: string | null;
+  /**
+   * 手动选择 Cookie（userProvinceId）为无效值（0/非数字/地区表无此行，
+   * 如旧站定位失败写入的 0）：种子已忽略它并回落 IP 定位，顶栏挂载后
+   * 据此清掉该 Cookie 自愈，不再永久锁「全国」。
+   */
+  cookieInvalid?: boolean;
 }
 
 /** getRegionPath 返回行（region_json 形状，只取派生用到的字段）。 */

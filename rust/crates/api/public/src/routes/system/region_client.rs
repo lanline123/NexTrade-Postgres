@@ -247,7 +247,8 @@ async fn get_region(
 /// `GET /api/sys/region/getProvinceList`：省份列表。
 ///
 /// 对应 Java `RegionController.getProvinceList()`（`RegionController.java:42`）→
-/// `RegionServiceImpl#getProvinceList`：`level = 2`，名字去掉「省」「市」
+/// `RegionServiceImpl#getProvinceList`：默认国家下 `level = 2`（2026-12-10
+/// 起限默认国家，全球导入后不再返 5271 行），名字去掉「省」「市」
 /// 「自治区」，按 `first_word` 排序。
 async fn get_province_list(
     State(state): State<PublicState>,
@@ -261,18 +262,18 @@ async fn get_province_list(
 /// 对应 Java `RegionController.getUserRegion()`（`RegionController.java:48`）→
 /// `RegionServiceImpl#getUserRegion`。
 ///
-/// Java 先按来访 IP 定位城市名（`Ip2RegionUtil.getRegionByIp()`），
-/// 定位不到/内网时兜底 `"北京"`。2026-11-13 起对齐：取
-/// `X-Forwarded-For` / `X-Real-IP` 客户端 IP（`client_ip`），
-/// 经 ip2region xdb 离线定位；xdb 缺失/内网/失败 → 兜底 `"北京"`。
+/// 按来访 IP 经 ip2region xdb 离线定位。客户端 IP 取信任链口径
+/// （`client_ip`：nginx 覆写的 `X-Real-IP` 优先，XFF 只认末段，
+/// 伪造首段不再生效）。定位失败（内网/IPv6/xdb 缺失/未命中）返回
+/// `data: null`「未定位」，2026-12-10 起不再兜底「北京」。
 async fn get_user_region(
     State(state): State<PublicState>,
     headers: axum::http::HeaderMap,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<Option<serde_json::Value>> {
     let ip = nextrade_security::web::client_ip(&headers);
     let ip = (ip != "unknown").then_some(ip.as_str());
     let region = state.system.region_client.user_region(ip).await?;
-    ok(region_json(&region))
+    ok(region.as_ref().map(region_json))
 }
 
 /// `GET /api/sys/region/getCityRegion`：城市列表（热门 + 全量）。
@@ -362,8 +363,10 @@ async fn get_country_list(
 
 /// `GET /api/sys/region/getLocationByIp?ip=...`：按 IP 定位。
 ///
-/// 显式 `ip` 优先；缺省时回退到来访客户端 IP（`client_ip`）。
-/// xdb 已接入，失败 → 兜底默认城市。
+/// 显式 `ip` 参数**仅内网调用放行**（`is_loopback_caller`：PC SSR
+/// 种子经 nginx 回环调用时显式传访客 IP）；外部请求带 `?ip=` 一律
+/// 忽略、按来访真实 IP 定位，杜绝无鉴权任意 IP 查询/伪造定位。
+/// 定位失败返回 `data: null` 未定位。
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct LocationByIpQuery {
@@ -374,20 +377,19 @@ async fn get_location_by_ip(
     State(state): State<PublicState>,
     headers: axum::http::HeaderMap,
     Query(q): Query<LocationByIpQuery>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<Option<serde_json::Value>> {
     let header_ip = nextrade_security::web::client_ip(&headers);
-    let ip = q
-        .ip
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-        .map(|s| s.to_string())
-        .or_else(|| (header_ip != "unknown").then_some(header_ip));
+    let explicit = nextrade_security::web::is_loopback_caller(&headers)
+        .then(|| q.ip.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+        .flatten()
+        .map(|s| s.to_string());
+    let ip = explicit.or_else(|| (header_ip != "unknown").then_some(header_ip));
     let region = state
         .system
         .region_client
         .location_by_ip(ip.as_deref())
         .await?;
-    ok(region_json(&region))
+    ok(region.as_ref().map(region_json))
 }
 
 /// `GET /api/sys/region/getLocationByLocation`：按经纬度定位。
@@ -423,14 +425,14 @@ impl LocationByLocationQuery {
 async fn get_location_by_location(
     State(state): State<PublicState>,
     Query(q): Query<LocationByLocationQuery>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<Option<serde_json::Value>> {
     let (longitude, latitude) = q.lng_lat();
     let region = state
         .system
         .region_client
         .location_by_location(longitude, latitude)
         .await?;
-    ok(region_json(&region))
+    ok(region.as_ref().map(region_json))
 }
 
 /// `GET /api/sys/region/getLocationByRegionId?regionId=...`：
@@ -451,22 +453,24 @@ async fn get_location_by_region_id(
 /// `GET /api/sys/region/getRegeoDetail`：逆地理详情。
 ///
 /// 天地图分支命中真实逆编码时 `regeo: true`；未配置凭据 / 调用失败
-/// → 返回默认城市的降级结果（`regeo: false` 标记非真实逆编码）。
+/// → `data: null` 未定位（2026-12-10 起不再回默认城市冒充结果）。
 async fn get_regeo_detail(
     State(state): State<PublicState>,
     Query(q): Query<LocationByLocationQuery>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<Option<serde_json::Value>> {
     let (longitude, latitude) = q.lng_lat();
     let (region, regeo) = state
         .system
         .region_client
         .regeo_detail(longitude, latitude)
         .await?;
-    let mut value = region_json(&region);
-    if let Some(obj) = value.as_object_mut() {
-        obj.insert("regeo".into(), serde_json::json!(regeo));
-    }
-    ok(value)
+    ok(region.as_ref().map(|region| {
+        let mut value = region_json(region);
+        if let Some(obj) = value.as_object_mut() {
+            obj.insert("regeo".into(), serde_json::json!(regeo));
+        }
+        value
+    }))
 }
 
 /// `GET /api/sys/region/searchByKeywords?keywords=...`：

@@ -176,10 +176,29 @@ export async function getRegionSeed(ip: string | null, cookieProvinceId: string 
     return { ...EMPTY_REGION_PATH };
   };
 
+  // 手动选择 Cookie 校验自愈：0/非数字/地区表无此行（路径为空且不在
+  // 省份列表）视为无效——忽略并回落 IP 定位，种子带 cookieInvalid
+  // 让顶栏清 Cookie。此前无效值恒压 IP、永久锁「全国」不自愈。
+  // 有效的手动选择（含城市级 id、外国省份 id）仍恒优先于 IP。
+  let cookieInvalid = false;
   if (cookieProvinceId) {
-    const hit = provinces.find((item) => String(item.regionId) === String(cookieProvinceId));
-    const pathInfo = await resolvePathInfo(String(cookieProvinceId));
-    return { regionId: String(cookieProvinceId), regionName: hit?.regionName ?? null, provinces, ...pathInfo };
+    const cookieId = String(cookieProvinceId).trim();
+    const numericId = Number(cookieId);
+    const hit = provinces.find((item) => String(item.regionId) === cookieId);
+    if (Number.isFinite(numericId) && numericId > 0 && hit) {
+      const pathInfo = await resolvePathInfo(cookieId);
+      return { regionId: cookieId, regionName: hit.regionName ?? null, provinces, ...pathInfo };
+    }
+    if (Number.isFinite(numericId) && numericId > 0) {
+      const rows = await request<RegionPathRow[]>(
+        `sys/region/getRegionPath?regionId=${encodeURIComponent(cookieId)}`,
+        { next: { revalidate: 300 } },
+      );
+      if (Array.isArray(rows) && rows.length) {
+        return { regionId: cookieId, regionName: null, provinces, ...deriveRegionPathInfo(rows) };
+      }
+    }
+    cookieInvalid = true;
   }
 
   if (isPublicIp(ip)) {
@@ -213,11 +232,14 @@ export async function getRegionSeed(ip: string | null, cookieProvinceId: string 
         regionName: hit?.regionName ?? (located.regionName ? shortenProvinceName(String(located.regionName)) : null),
         provinces,
         ...pathInfo,
+        ...(cookieInvalid ? { cookieInvalid: true } : {}),
       };
     }
   }
 
-  return provinces.length ? { regionId: '', regionName: null, provinces, ...EMPTY_REGION_PATH } : null;
+  return provinces.length
+    ? { regionId: '', regionName: null, provinces, ...EMPTY_REGION_PATH, ...(cookieInvalid ? { cookieInvalid: true } : {}) }
+    : null;
 }
 
 /**

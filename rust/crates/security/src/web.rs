@@ -16,26 +16,47 @@ use nextrade_core::Error;
 
 use crate::JwtService;
 
-/// 从请求头解析客户端 IP（`X-Forwarded-For` 首个地址，其次 `X-Real-IP`）。
+/// 从请求头解析客户端 IP（信任链口径，2026-12-10 地区定位修复批）。
 ///
-/// 缺省返回 `"unknown"`；用于管理审计日志，避免把 actor/IP 写成固定值。
+/// 生产拓扑为单层 nginx 反代：nginx 对每个 location 都覆写
+/// `X-Real-IP $remote_addr`（外部请求无法伪造，伪造值会被覆盖），
+/// `X-Forwarded-For` 则是 `$proxy_add_x_forwarded_for` 追加语义
+/// （客户端自带的首段可伪造，末段才是 nginx 追加的真实来访 IP）。
+/// 故取序：`X-Real-IP` 优先；无此头（内网直连）时取 XFF **末段**，
+/// 绝不取首段。缺省返回 `"unknown"`；用于地区定位与管理审计日志。
 #[must_use]
 pub fn client_ip(headers: &axum::http::HeaderMap) -> String {
     headers
-        .get("X-Forwarded-For")
+        .get("X-Real-IP")
         .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.split(',').next())
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .or_else(|| {
             headers
-                .get("X-Real-IP")
+                .get("X-Forwarded-For")
                 .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.rsplit(',').next())
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
         })
         .unwrap_or("unknown")
         .to_string()
+}
+
+/// 请求是否来自本机内网调用（`X-Real-IP` 为回环地址）。
+///
+/// PC SSR 种子经 nginx 回环调用后端（`PC_API_BASE` 指向本站域名，
+/// nginx 覆写 `X-Real-IP=127.0.0.1`）；外部访客经 nginx 时该头恒为
+/// 其真实公网 IP、直连后端则无此头。`getLocationByIp` 的显式 `?ip=`
+/// 参数只对内网调用放行，外部伪造一律忽略（见 region_client 路由）。
+#[must_use]
+pub fn is_loopback_caller(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get("X-Real-IP")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .and_then(|s| s.parse::<std::net::IpAddr>().ok())
+        .is_some_and(|ip| ip.is_loopback())
 }
 
 /// 全局错误响应包装：任意 `nextrade_core::Error` → 标准 JSON 响应。
@@ -756,5 +777,46 @@ mod tests {
         assert_eq!(client_ip(&headers), "10.0.0.2");
         headers.insert("X-Forwarded-For", "1.2.3.4, 5.6.7.8".parse().unwrap());
         assert_eq!(client_ip(&headers), "1.2.3.4");
+    }
+}
+#[cfg(test)]
+mod client_ip_tests {
+    use super::*;
+
+    fn headers(pairs: &[(&str, &str)]) -> axum::http::HeaderMap {
+        let mut h = axum::http::HeaderMap::new();
+        for (k, v) in pairs {
+            h.insert(
+                axum::http::HeaderName::from_bytes(k.as_bytes()).unwrap(),
+                axum::http::HeaderValue::from_str(v).unwrap(),
+            );
+        }
+        h
+    }
+
+    #[test]
+    fn real_ip_wins_over_forged_forwarded_for() {
+        let h = headers(&[("X-Real-IP", "223.5.5.5"), ("X-Forwarded-For", "8.8.8.8, 223.5.5.5")]);
+        assert_eq!(client_ip(&h), "223.5.5.5");
+    }
+
+    #[test]
+    fn forwarded_for_takes_last_hop_not_first() {
+        let h = headers(&[("X-Forwarded-For", "8.8.8.8, 1.1.1.1, 223.5.5.5")]);
+        assert_eq!(client_ip(&h), "223.5.5.5");
+    }
+
+    #[test]
+    fn missing_headers_is_unknown() {
+        assert_eq!(client_ip(&headers(&[])), "unknown");
+    }
+
+    #[test]
+    fn loopback_caller_only_for_loopback_real_ip() {
+        assert!(is_loopback_caller(&headers(&[("X-Real-IP", "127.0.0.1")])));
+        assert!(is_loopback_caller(&headers(&[("X-Real-IP", "::1")])));
+        assert!(!is_loopback_caller(&headers(&[("X-Real-IP", "223.5.5.5")])));
+        assert!(!is_loopback_caller(&headers(&[("X-Forwarded-For", "127.0.0.1")])));
+        assert!(!is_loopback_caller(&headers(&[])));
     }
 }

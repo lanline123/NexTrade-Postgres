@@ -50,8 +50,9 @@
 //! 2. `/www/wwwroot/nextrade/ip2region.xdb`（生产部署目录）；
 //! 3. `./data/ip2region.xdb`（本地/容器相对路径）。
 //!
-//! 文件不存在或查询失败时，沿用 Java 的兜底分支（`"北京"`），
-//! 与迁移期行为一致 —— 即**定位失败永远不报错，只降级**。
+//! 文件不存在或查询失败时返回「未定位」（`None`，2026-12-10 起去掉
+//! Java 的 `"北京"` 兜底：定位失败不许冒充真实地区，前端显示「全国」）
+//! —— 即**定位失败永远不报错，只降级为未定位**。
 
 use std::cmp::Ordering;
 use std::sync::{Arc, OnceLock};
@@ -63,10 +64,6 @@ use nextrade_core::models::system::region_client::{
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::system::region_client::{RegionClientRepository, CONFIG_DEFAULT_COUNTRY};
 use nextrade_infrastructure::db::Repositories;
-
-/// IP 定位失败 / 内网地址时使用的兜底地名
-/// （Java `getUserRegion` 的 `StrUtil.isBlank(region) ? "北京" : region`）。
-const DEFAULT_REGION_NAME: &str = "北京";
 
 /// 省份层级（Java `getProvinceList` 的 `eq(Region::getLevel, 2)`）。
 const LEVEL_PROVINCE: i32 = 2;
@@ -156,16 +153,34 @@ impl RegionClientService {
 
     /// 省份列表（Java `RegionServiceImpl#getProvinceList`）。
     ///
-    /// `level = 2`，且把地区名里所有「省」「市」「自治区」子串**整体删除**
-    /// （Java `regionName.replace("省","").replace("市","").replace("自治区","")`，
-    /// 注意顺序：先删「省」「市」再删「自治区」）。
-    /// 最后按 `sortByFirstWord` 排序。
+    /// Java 口径 `level = 2` 的前提是地区表只有中国省份；2026-11-21
+    /// 全球地区导入后 level=2 是全球 5271 行「省份」，随 PC 地区种子
+    /// 序列化进每页 SSR（首页 HTML 约 597KB）且下拉渲染全部条目。
+    /// 2026-12-10 起限**默认国家**（`config.defaultCountry`；未配置/为 0
+    /// 时回落标准代码 `CN` 的国家行）下 `level = 2`（中国 34 行量级），
+    /// 恢复 Java 原意。默认国家与 CN 行都取不到时退回全量 level=2，
+    /// 不让下拉变空。跨境访客的国家展示走地区路径派生，不依赖本列表；
+    /// 此前手动选过的外国省份 Cookie 仍经 getRegionPath 正常显示。
     ///
-    /// Java 侧 `select(regionId, regionName, firstWord)` 只查三列，
-    /// 其余列为 `null`；Rust 用 `SELECT *` 保持其余列为库中实际值，
-    /// 字段更完整（不影响前端读 `regionId` / `regionName` / `firstWord`）。
+    /// 名字精简与排序同 Java：删「省」「市」「自治区」子串（链式 replace，
+    /// 先省市后自治区），按 `sortByFirstWord` 排序。
     pub async fn province_list(&self) -> Result<Vec<Region>> {
-        let mut provinces = self.regions().find_by_level(LEVEL_PROVINCE).await?;
+        let parent_id = match self.default_country_id().await? {
+            Some(id) if id > 0 => Some(id),
+            _ => self
+                .regions()
+                .find_country_by_standard_code("CN")
+                .await?
+                .map(|r| r.region_id),
+        };
+        let mut provinces = match parent_id {
+            Some(parent_id) => {
+                self.regions()
+                    .find_by_parent_level(parent_id, LEVEL_PROVINCE)
+                    .await?
+            }
+            None => self.regions().find_by_level(LEVEL_PROVINCE).await?,
+        };
         for region in &mut provinces {
             region.region_name = shorten_province_name(&region.region_name);
         }
@@ -176,65 +191,66 @@ impl RegionClientService {
 
     /// 用户所在地区（Java `RegionServiceImpl#getUserRegion`）。
     ///
-    /// Java 逻辑：
-    /// 1. `getRegionByIp()` 按来访 IP 定位城市名；异常/空 → `"北京"`；
-    ///    返回 `"0"`（内网）也当作空 → `"北京"`。
-    /// 2. `like(regionName, 地名).getFirst()` —— **全表**模糊匹配取第一条。
-    /// 3. 抛异常时兜底 `this.list().getFirst()`（全表第一条）。
-    ///
-    /// 2026-11-13 起补齐第 1 步：xdb 存在时按 IP 离线定位，
-    /// 取 xdb 的 `city`（缺则 `province`）做模糊匹配；xdb 缺失 /
-    /// IP 为内网或 `unknown` / 查询失败时，与 Java 一致回落 `"北京"`。
-    ///
-    /// 2026-11-16 补国外口径：xdb 国家段非「中国」时只认国家级定位，
-    /// 在地区表按国家名（level=1，2026-11-21 口径统一后）匹配返回国家行
-    /// （如「美国」）；2026-11-21 全量导入后国家行共 246 行，匹配不到的
-    /// 国家合成一个仅含国家名的地区返回——国外访客顶栏显示真实国家名，
-    /// 不落国内省份、更不兜底成北京。
-    pub async fn user_region(&self, ip: Option<&str>) -> Result<Region> {
-        if let Some(ip) = ip {
-            if let Some((country, name)) = lookup_region_parts(ip) {
-                if let Some(country) = country.as_deref().filter(|c| *c != "中国") {
-                    if let Some(hit) = self
-                        .regions()
-                        .find_by_name_like(country, Some(LEVEL_COUNTRY))
-                        .await?
-                        .into_iter()
-                        .next()
-                    {
-                        return Ok(hit);
-                    }
-                    // 国家行已全量导入（246 行），仍匹配不到的国家不在表中：
-                    // 合成一个仅含国家名的地区返回，保证国外访客显示
-                    // 真实国家名，而不是落到国内兜底城市。
-                    return Ok(Region {
-                        region_id: 0,
-                        level: Some(LEVEL_COUNTRY),
-                        region_name: country.to_string(),
-                        parent_id: 0,
-                        is_hot: 0,
-                        sort_order: 0,
-                        first_word: String::new(),
-                        standard_code: None,
-                    });
-                }
-                if let Some(name) = name {
-                    if let Some(hit) = self
-                        .regions()
-                        .find_by_name_like(&name, None)
-                        .await?
-                        .into_iter()
-                        .next()
-                    {
-                        return Ok(hit);
-                    }
-                }
+    /// 2026-12-10 定位 bug 集修复后的口径（与 Java 的差异均为有意）：
+    /// - 定位失败（无 IP / 内网 / IPv6 / xdb 缺失 / 地名回表未命中）
+    ///   返回 `None`「未定位」，**不再兜底「北京」/全表第一条**；
+    ///   前端据此显示「全国」（PC 种子与顶栏、H5 store 均已兼容空值）。
+    /// - 地名回表先**精确匹配**再模糊回落，且限定层级收误配面：
+    ///   国内 level∈(2,3)（城市行优先命中、前端派生省份的机制保留），
+    ///   国外只认国家 level=1（如「几内亚」不再子串误配「几内亚比绍」）。
+    /// - 国外国家行匹配不到时仍合成仅含国家名的地区（id=0），
+    ///   保证国外访客显示真实国家名。
+    pub async fn user_region(&self, ip: Option<&str>) -> Result<Option<Region>> {
+        let Some(ip) = ip else { return Ok(None) };
+        let Some((country, name)) = lookup_region_parts(ip) else {
+            return Ok(None);
+        };
+        if let Some(country) = country.as_deref().filter(|c| *c != "中国") {
+            if let Some(hit) = self.match_region_name(country, &[LEVEL_COUNTRY]).await? {
+                return Ok(Some(hit));
             }
+            return Ok(Some(Region {
+                region_id: 0,
+                level: Some(LEVEL_COUNTRY),
+                region_name: country.to_string(),
+                parent_id: 0,
+                is_hot: 0,
+                sort_order: 0,
+                first_word: String::new(),
+                standard_code: None,
+            }));
         }
-        self.region_by_name_like(DEFAULT_REGION_NAME).await
+        if let Some(name) = name {
+            return self
+                .match_region_name(&name, &[LEVEL_PROVINCE, LEVEL_CITY])
+                .await;
+        }
+        Ok(None)
     }
 
-    /// 按地名模糊匹配取第一条（`getUserRegion` 第 2/3 步的可复用内核）。
+    /// 地名回表：限定层级内先精确名、再 like 子串，均取 region_id 最小一条。
+    async fn match_region_name(&self, name: &str, levels: &[i32]) -> Result<Option<Region>> {
+        if let Some(hit) = self
+            .regions()
+            .find_by_name_exact_levels(name, levels)
+            .await?
+            .into_iter()
+            .next()
+        {
+            return Ok(Some(hit));
+        }
+        Ok(self
+            .regions()
+            .find_by_name_like_levels(name, levels)
+            .await?
+            .into_iter()
+            .next())
+    }
+
+    /// 按地名模糊匹配取第一条（Java `getUserRegion` 第 2/3 步的旧内核）。
+    ///
+    /// 2026-12-10 起 `user_region` 不再走此路（去北京/全表第一条兜底）；
+    /// 本方法保留给既有调用方兼容，新代码勿用其兜底语义。
     pub async fn region_by_name_like(&self, name: &str) -> Result<Region> {
         if let Some(hit) = self
             .regions()
@@ -373,9 +389,9 @@ impl RegionClientService {
 
     /// 按 IP 定位（`getLocationByIp`）。
     ///
-    /// xdb 已接入：显式传入 `ip` 或缺省（`None`）时均可离线定位；
-    /// 失败 → 兜底城市（Java `getUserRegion` 的兜底分支）。
-    pub async fn location_by_ip(&self, ip: Option<&str>) -> Result<Region> {
+    /// xdb 离线定位；失败 → `None` 未定位（不再兜底默认城市）。
+    /// 显式 `ip` 参数的放行口径在路由层（仅内网调用，见 region_client 路由）。
+    pub async fn location_by_ip(&self, ip: Option<&str>) -> Result<Option<Region>> {
         self.user_region(ip).await
     }
 
@@ -386,19 +402,19 @@ impl RegionClientService {
     ///   Web 服务逆地理编码（见 [`Self::tianditu_regeo_region`]），
     ///   结果地名回表匹配为地区行；
     /// - 其余情形（高德未接服务端逆编码 / 未配置 / 调用失败）→
-    ///   降级为默认城市，与 `getLocationByIp` 同一兜底口径，
-    ///   行为与补齐前一致。
+    ///   `None` 未定位（2026-12-10 起不再降级默认城市；H5 store
+    ///   对空结果回落 IP 定位，见 uniapp `getLocationByLocationData`）。
     pub async fn location_by_location(
         &self,
         longitude: Option<&str>,
         latitude: Option<&str>,
-    ) -> Result<Region> {
+    ) -> Result<Option<Region>> {
         if let (Some(lng), Some(lat)) = (longitude, latitude) {
             if let Some(region) = self.tianditu_regeo_region(lng, lat).await {
-                return Ok(region);
+                return Ok(Some(region));
             }
         }
-        self.user_region(None).await
+        Ok(None)
     }
 
     /// 按 regionId 取定位详情（`getLocationByRegionId`：主键查询，
@@ -412,19 +428,19 @@ impl RegionClientService {
     /// 返回 `(地区, 是否真实逆编码)`：
     /// - 天地图分支命中（服务商 = tianditu、Web TK 已配、调用成功且
     ///   地名回表命中）→ `(地区, true)`；
-    /// - 其余情形 → 默认城市的降级结果 + `false`（路由层据此回
-    ///   `regeo: false`，与补齐前口径一致）。
+    /// - 其余情形 → `(None, false)` 未定位（2026-12-10 起不再回
+    ///   默认城市冒充逆编码结果）。
     pub async fn regeo_detail(
         &self,
         longitude: Option<&str>,
         latitude: Option<&str>,
-    ) -> Result<(Region, bool)> {
+    ) -> Result<(Option<Region>, bool)> {
         if let (Some(lng), Some(lat)) = (longitude, latitude) {
             if let Some(region) = self.tianditu_regeo_region(lng, lat).await {
-                return Ok((region, true));
+                return Ok((Some(region), true));
             }
         }
-        Ok((self.user_region(None).await?, false))
+        Ok((None, false))
     }
 
     /// 天地图 Web 服务逆地理编码 -> 地区表行（本批补齐，消费
