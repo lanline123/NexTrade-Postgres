@@ -20,11 +20,11 @@
  * 未知类型不在此表内：渲染器走 contract 适配器，再不命中则 Fallback 降级。
  */
 import dynamic from 'next/dynamic';
-import type { ComponentType } from 'react';
 import type { ModuleProps } from './modules/shared';
 import { Fallback } from './modules/Fallback';
 
-export type ModuleComponent = ComponentType<ModuleProps>;
+/** 与拆分前静态注册表完全一致的值类型（既有消费方按函数组件签名使用）。 */
+export type ModuleComponent = (props: ModuleProps) => JSX.Element | null;
 
 type Loader = () => Promise<{ default: ModuleComponent }>;
 
@@ -38,7 +38,7 @@ export function modulePlaceholderHeight(key: string): number {
 function lazyModule(key: string, loader: Loader): ModuleComponent {
   const hit = cache.get(key);
   if (hit) return hit;
-  const component = dynamic(loader) as ModuleComponent;
+  const component = dynamic(loader) as unknown as ModuleComponent;
   cache.set(key, component);
   return component;
 }
