@@ -42,9 +42,17 @@ function getInstance(lng: string): I18nInstance {
   return instance;
 }
 
-/** 拉取后台该语言的翻译并注册进服务端实例（fetch 自带 5 分钟 revalidate 缓存）。 */
+/** 内置语言：翻译已随构建产物打包（见上方 resources），无需网络拉取。 */
+const BUILTIN_LOCALES = new Set(['zh-CN', 'en-US']);
+
+/**
+ * 拉取后台该语言的翻译并注册进服务端实例（fetch 自带 5 分钟 revalidate 缓存）。
+ * 内置语言（zh-CN / en-US）直接跳过请求（HP-05）：此前对内置语言也无条件发
+ * 一次请求，虽多为缓存命中，仍在布局关键路径上多一次串行 await。
+ */
 export async function loadServerLocale(locale?: string | null): Promise<void> {
   const lng = normalizeLocale(locale);
+  if (BUILTIN_LOCALES.has(lng)) return;
   try {
     const response = await fetch(
       `${API_BASE}/api/common/i18n/getLocaleTranslations?localeCode=${encodeURIComponent(toApiLocale(lng))}`,

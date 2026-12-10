@@ -6,7 +6,8 @@ import { notFound } from 'next/navigation';
 import PcHeader from '@/components/PcHeaderWithData';
 import { DecorateRenderer } from '@/decorate/components/modules';
 import { prefetchDecorateModules } from '@/decorate/server-prefetch';
-import type { HomeDecorateResponse } from '@/decorate/types';
+import type { DecorateModule, HomeDecorateResponse } from '@/decorate/types';
+import { getServerTiming, SERVER_TIMING_SCRIPT_ID } from '@/lib/server-timing';
 import PcFooter from '@/components/PcFooter';
 
 import { getServerT, resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
@@ -95,6 +96,9 @@ export default async function HomePage({
   const raw = searchParams?.previewId;
   const previewId = Number(Array.isArray(raw) ? raw[0] : raw) || 0;
 
+  // 服务端分段计时（HP-10）：decorate 段 = 装修取数；layout 段已由根布局记入同一收集器
+  const timing = getServerTiming();
+  const decorateStartedAt = performance.now();
   let data: HomeDecorateResponse | null = null;
   let error = '';
   try {
@@ -102,26 +106,34 @@ export default async function HomePage({
   } catch (reason) {
     error = reason instanceof Error ? reason.message : '装修数据加载失败';
   }
+  timing.mark('decorate', performance.now() - decorateStartedAt);
 
   // 「模板不存在」跳 404；其余错误吞掉保持页面可用（对齐旧版 handleDecorateLoadError）
   if (error === '模板不存在') {
     notFound();
   }
 
-  // 原版 decorate/isNewHome.ts：homeStyleVersion=new 或模块 type 含 kebab → 新版注册表；
-  // =old → 旧版 camelCase 装修链；两者都用装修模块渲染，不是硬编码首页。
+  // 原版 decorate/isNewHome.ts 判定（构建产物逐字）：homeStyleVersion==='new' → 新版；
+  // ==='old' → 旧版；字段缺失时才看模块 type 是否含 kebab。
   //
-  // 注意：旧链的 16 个 camelCase type（pcBanner / pcCatWide / pcSeckill / pcGroupon /
-  // pcCategoryNav / pcCategoryNav3 / pcGroupBanner / pcCoupon / pcCatProductNormal /
-  // pcCatProductWide / pcCatProductSimple / pcCustomAd1 / pcCustomAd2 / pcImageAd /
-  // pcRecommendProduct / pcBanner2）在 contract.ts 里都有适配器，可直接由 DecorateRenderer 渲染。
-  // 此前此处对 old 链回退到静态 LegacyHome，导致旧装修配置全部不渲染（16 个模块消失）。
+  // HP-07 修正：此前 declaredStyle 被读出后从未使用（死变量），分流只看模块形态，
+  // 与原版「版本优先」口径不一致。现按原版逐字恢复为版本优先、形态兜底：
+  // 本仓新版（kebab 注册表）与旧版（16 个 camelCase type：pcBanner / pcCatWide /
+  // pcSeckill / pcGroupon / pcCategoryNav / pcCategoryNav3 / pcGroupBanner / pcCoupon /
+  // pcCatProductNormal / pcCatProductWide / pcCatProductSimple / pcCustomAd1 /
+  // pcCustomAd2 / pcImageAd / pcRecommendProduct / pcBanner2）都由 DecorateRenderer
+  // 渲染（旧链经 contract.ts 适配器），故版本字段一旦显式声明（new/old），
+  // 即以版本为准走模块渲染——版本与形态矛盾时不再回退静态页；仅版本缺失时
+  // 才按形态判定（有 kebab 或 camel 模块 → 渲染，两者皆无 → 回退）。
+  // LegacyHome 只保留为「接口报错 / 模块为空 / 版本缺失且形态全不认识」时
+  // 的兜底（与原版 old 链兜底不等价，差异登记在阶段一审计报告第三节）。
   const declaredStyle = data?.pageModule?.homeStyleVersion;
   const moduleList = data?.moduleList || [];
   const hasKebabModule = moduleList.some((item) => String(item?.type || '').includes('-'));
   const hasCamelModule = moduleList.some((item) => String(item?.type || '').startsWith('pc'));
-  // 只有装修数据缺失 / 接口报错 / 模块类型完全不认识时才回退静态首页
-  const useLegacy = Boolean(error) || !moduleList.length || (!hasKebabModule && !hasCamelModule);
+  const hasDeclaredStyle = declaredStyle === 'new' || declaredStyle === 'old';
+  const useLegacy =
+    Boolean(error) || !moduleList.length || (!hasDeclaredStyle && !hasKebabModule && !hasCamelModule);
 
   /**
    * 旧版 pages/index.vue 的布局分区：
@@ -132,7 +144,28 @@ export default async function HomePage({
   // 服务端首屏预取：给客户端取数型模块注水 __initialData，避免「先出标题、后出卡片」
   // 的两段加载与高度塌陷；只取匿名口径，失败自动回落客户端取数（decorate/server-prefetch.ts）。
   // 静态回退首页（useLegacy）是本地常量数据，不预取。
-  const renderModules = useLegacy ? moduleList : await prefetchDecorateModules(moduleList);
+  //
+  // HP-01 分层：只有首屏关键模块的预取阻塞 SSR——关键界取保守口径 =
+  // 全部通栏模块（pcBanner/pcBanner2）+ 首个可见的内容模块；其余模块预取
+  // 改非阻塞（本次不注水、客户端按既有路径取数，后台结果进跨请求缓存，
+  // 后续请求命中即注水）。关键模块的注水机制不变，CLS 收益保留。
+  let firstInnerSeen = false;
+  const isCriticalModule = (item: DecorateModule): boolean => {
+    if (!item || item.isShow === false) return false;
+    if (FLUX_TYPES.has(String(item?.type || ''))) return true;
+    if (!firstInnerSeen) {
+      firstInnerSeen = true;
+      return true;
+    }
+    return false;
+  };
+  const prefetchStartedAt = performance.now();
+  const renderModules = useLegacy
+    ? moduleList
+    : await prefetchDecorateModules(moduleList, { isCritical: isCriticalModule });
+  if (!useLegacy) timing.mark('prefetch', performance.now() - prefetchStartedAt);
+  // 分段计时结构化日志（HP-10）：layout / decorate / prefetch 三段同行输出，便于阶段六同法对比
+  console.info(`[pc-server-timing] ${timing.serialize()}`);
   const fluxModules = renderModules.filter((item) => FLUX_TYPES.has(String(item?.type || '')));
   const innerModules = renderModules.filter((item) => !FLUX_TYPES.has(String(item?.type || '')));
 
@@ -168,6 +201,13 @@ export default async function HomePage({
         )}
       </main>
       <PcFooter showFriendly />
+      {/* 服务端分段计时内联注水（HP-10）：Next 14 无 RSC 设置响应头的 API，
+          Server-Timing 改走与头部预取数据相同的内联 JSON 通道，curl 即可采集 */}
+      <script
+        id={SERVER_TIMING_SCRIPT_ID}
+        type="application/json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(timing.list()) }}
+      />
     </>
   );
 }

@@ -43,6 +43,7 @@ import { setSystemModeConfig } from '@/lib/system-mode';
 import { resolveFontForLocale } from '@/lib/font-settings';
 import { buildLocaleAlternates } from '@/i18n/locale';
 import { loadServerLocale, resolveRequestLocale } from '@/i18n/server';
+import { getServerTiming } from '@/lib/server-timing';
 import { headers } from 'next/headers';
 import { setStorageUrl } from '@/lib/image';
 
@@ -175,26 +176,45 @@ function serializeHeaderBootstrap(data: unknown): string {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // 布局链分段计时（HP-10）：本函数的数据段整体记为 layout 段。
+  const timing = getServerTiming();
+  const layoutStartedAt = performance.now();
+
   // 头部公共数据（Logo / 语言 / 货币）在服务端并发预取，随首屏 HTML 一起下发，
   // 避免客户端各子模块逐个请求导致 «我的/购物车已出现、语言与 Logo 后出现» 的观感。
   // 主题风格同批预取：后台可自定义主题色，服务端直接渲染成 :root 变量，首屏即生效无闪烁。
-  const [headerBootstrap, theme, ops] = await Promise.all([getHeaderBootstrap(), loadTheme(), getOpsCodeSettings()]);
-  const themeCss = theme.css;
+  //
+  // HP-05 并发化：地区种子与语言包此前排在这批之后串行等待，但二者只依赖
+  // headers/cookies 与语言判定、与第一批互无数据依赖。现改为五路同批启动
+  // （先建 promise、后统一 await），关键路径由「第一批 + 尾巴 A + 尾巴 B」
+  // 压回单批并发的量级；主题/语言/地区仍全部在 SSR 内定稿，无闪烁、无串味。
+  const headerBootstrapPromise = getHeaderBootstrap();
+  const themePromise = loadTheme();
+  const opsPromise = getOpsCodeSettings();
 
-  // 后台 base 配置注入：storageUrl（图片相对路径拼接）+ 默认货币符号。
-  // 换币 cookie（currentCurrencyData）在服务端读取快照注入，保证 SSR 与客户端 hydration 价格一致。
-  const base = headerBootstrap?.base;
-  setStorageUrl(base?.storageUrl);
   let serverRate: string | number | null = null;
   let serverSymbol: string | null = null;
   let serverCurrencyName: string | null = null;
   let serverLang = 'zh-CN';
   let regionSeed: RegionSeed | null = null;
+  let regionSeedPromise: Promise<RegionSeed | null> | null = null;
+  let localePromise: Promise<void> | null = null;
   try {
     const { cookies, headers } = await import('next/headers');
     // html lang SSR 输出（对齐旧版 app.vue htmlAttrs.lang = XLocaleCode）；
     // 语言判定优先级：URL 前缀（x-locale）> locale cookie > 默认 zh-CN
     serverLang = resolveRequestLocale();
+    // 非 zh/en 的翻译不在构建产物里，按当前语言拉取并注册（内置语言在
+    // loadServerLocale 内直接跳过）；在此处启动、渲染前 await，保证 SSR
+    // 文案即为所选语言。
+    localePromise = loadServerLocale(serverLang);
+    // 顶栏地区：加载前先解析（手动选择 Cookie 优先，否则按来访 IP 定位），
+    // SSR 首屏直出真实地区，不再闪装修配置里的默认文案。此处只启动不等待，
+    // 与第一批并发推进。
+    const headerList = headers();
+    const visitorIp =
+      headerList.get('x-forwarded-for')?.split(',')[0]?.trim() || headerList.get('x-real-ip')?.trim() || null;
+    regionSeedPromise = getRegionSeed(visitorIp, cookies().get('userProvinceId')?.value || null);
     const raw = cookies().get('currentCurrencyData')?.value;
     if (raw) {
       const parsed = JSON.parse(decodeURIComponent(raw));
@@ -203,14 +223,23 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       serverSymbol = parsed?.symbol ?? null;
       serverCurrencyName = parsed?.name ?? null;
     }
-    // 顶栏地区：加载前先解析（手动选择 Cookie 优先，否则按来访 IP 定位），
-    // SSR 首屏直出真实地区，不再闪装修配置里的默认文案。
-    const headerList = headers();
-    const visitorIp =
-      headerList.get('x-forwarded-for')?.split(',')[0]?.trim() || headerList.get('x-real-ip')?.trim() || null;
-    regionSeed = await getRegionSeed(visitorIp, cookies().get('userProvinceId')?.value || null);
   } catch {
     /* cookie 缺失时按默认汇率 1 处理 */
+  }
+
+  const [headerBootstrap, theme, ops] = await Promise.all([headerBootstrapPromise, themePromise, opsPromise]);
+  const themeCss = theme.css;
+
+  // 后台 base 配置注入：storageUrl（图片相对路径拼接）+ 默认货币符号。
+  // 换币 cookie（currentCurrencyData）在服务端读取快照注入，保证 SSR 与客户端 hydration 价格一致。
+  const base = headerBootstrap?.base;
+  setStorageUrl(base?.storageUrl);
+  if (regionSeedPromise) {
+    try {
+      regionSeed = await regionSeedPromise;
+    } catch {
+      regionSeed = null;
+    }
   }
   setServerCurrency(
     serverSymbol || base?.dollarSign,
@@ -228,8 +257,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const font = resolveFontForLocale(headerBootstrap?.fontSettings, serverLang);
   const fontCss = `:root{--font-family-base:${font.stack}}`;
 
-  // 非 zh/en 的翻译不在构建产物里，先按当前语言拉取，保证 SSR 文案即为所选语言
-  await loadServerLocale(serverLang);
+  // 语言包已与第一批同批启动（见上方），这里只做渲染前的完成等待，
+  // 保证子页面 getServerT 读到的是已注册的所选语言资源。
+  if (localePromise) await localePromise;
+
+  timing.mark('layout', performance.now() - layoutStartedAt);
 
   return (
     <html lang={serverLang}>

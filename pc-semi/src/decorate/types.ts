@@ -42,6 +42,8 @@ export interface PcHeaderConfig {
 export interface PageModule {
   type?: string;
   style?: number;
+  /** 首页风格版本（原版 isNewHome 判定字段）：'new' 新版 / 'old' 旧版，缺失时按模块形态兜底 */
+  homeStyleVersion?: string;
   backgroundColor?: string;
   backgroundImage?: DecoratePic;
   backgroundRepeat?: number;

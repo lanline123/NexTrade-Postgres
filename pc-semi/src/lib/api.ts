@@ -36,6 +36,13 @@ async function readData<T>(response: Response): Promise<T> {
   return (json.data ?? json) as T;
 }
 
+/**
+ * 首页装修 Data Cache 标签（HP-09）：正式模式（默认语言、无 previewId）的装修
+ * fetch 挂此标签，装修发布后由发布侧调用 pc-semi 的 POST /api/revalidate
+ * （见 app/api/revalidate/route.ts）按需失效，不再只靠 60s TTL 自然过期。
+ */
+export const HOME_DECORATE_TAG = 'home-decorate';
+
 /** PC 首页装修：服务端直连后端，客户端可经 Next rewrite 走 /api。 */
 export async function getHomeDecorate(options: RequestOptions = {}): Promise<HomeDecorateResponse> {
   const params = new URLSearchParams();
@@ -44,7 +51,9 @@ export async function getHomeDecorate(options: RequestOptions = {}): Promise<Hom
   const localeHeaders = options.localeCode ? { 'X-Locale-Code': options.localeCode } : undefined;
   const response = await fetch(`${SERVER_API_BASE}/api/home/home/pcIndex${query}`, {
     ...(localeHeaders ? { headers: localeHeaders } : {}),
-    ...(options.previewId || localeHeaders ? { cache: 'no-store' as const } : { next: { revalidate: options.revalidate ?? 60 } }),
+    ...(options.previewId || localeHeaders
+      ? { cache: 'no-store' as const }
+      : { next: { revalidate: options.revalidate ?? 60, tags: [HOME_DECORATE_TAG] } }),
   });
   return readData<HomeDecorateResponse>(response);
 }
@@ -91,6 +100,18 @@ export async function getHeaderBootstrap(): Promise<PcHeaderBootstrap> {
     systemMode: systemMode && typeof systemMode === 'object' ? systemMode : null,
   };
 }
+
+/**
+ * IP 定位进程级短缓存（HP-05）：getLocationByIp 本身按访客口径必须 no-store，
+ * 但同一访客 IP 的定位结果在短时间内稳定。此前无省份 cookie 的访客每次页面
+ * 请求都要在布局关键路径上等一次不可缓存的 IP 定位往返（3s 超时上限）；现以
+ * IP 为键在进程内缓存成功定位 60s，超时口径与地区正确性不变（缓存的只是
+ * 「该 IP 定位到哪个地区」这一事实，不含任何用户数据）。只缓存成功结果，
+ * 失败/未定位不缓存，下次请求照常重试。
+ */
+const IP_LOCATION_CACHE_TTL_MS = 60_000;
+const IP_LOCATION_CACHE_MAX = 500;
+const ipLocationCache = new Map<string, { at: number; regionId: number | string; regionName?: string }>();
 
 /**
  * 顶栏地区种子：服务端在页面加载前解析访客地区，供 PcHeaderTopBar SSR 首屏直出。
@@ -158,10 +179,27 @@ export async function getRegionSeed(ip: string | null, cookieProvinceId: string 
   }
 
   if (isPublicIp(ip)) {
-    const located = await request<{ regionId?: number | string; regionName?: string }>(
-      `sys/region/getLocationByIp?ip=${encodeURIComponent(String(ip))}`,
-      { cache: 'no-store' },
-    );
+    const ipKey = String(ip);
+    const cachedLocation = ipLocationCache.get(ipKey);
+    let located: { regionId?: number | string; regionName?: string } | null =
+      cachedLocation && Date.now() - cachedLocation.at < IP_LOCATION_CACHE_TTL_MS ? cachedLocation : null;
+    if (!located) {
+      located = await request<{ regionId?: number | string; regionName?: string }>(
+        `sys/region/getLocationByIp?ip=${encodeURIComponent(ipKey)}`,
+        { cache: 'no-store' },
+      );
+      if (located?.regionId !== undefined && located?.regionId !== null) {
+        if (ipLocationCache.size >= IP_LOCATION_CACHE_MAX) {
+          const oldest = ipLocationCache.keys().next().value;
+          if (oldest !== undefined) ipLocationCache.delete(oldest);
+        }
+        ipLocationCache.set(ipKey, {
+          at: Date.now(),
+          regionId: located.regionId,
+          regionName: located.regionName,
+        });
+      }
+    }
     if (located?.regionId !== undefined && located?.regionId !== null) {
       const regionId = String(located.regionId);
       const hit = provinces.find((item) => String(item.regionId) === regionId);
@@ -216,13 +254,14 @@ export async function getIntegralName(fallback = '积分'): Promise<string> {
 
 /** PC 公共头部：通常已经包含在 pageModule.pcHeader 中，此接口用于独立刷新。
  * `localeCode` 非默认语言时带 `X-Locale-Code` 解析头部所属首页的语言子页并走
- * no-store（口径同 getHomeDecorate）。 */export async function getPcHeader(previewId?: number, localeCode?: string): Promise<Record<string, unknown> | null> {
+ * no-store（口径同 getHomeDecorate）。正式模式同挂 HOME_DECORATE_TAG，装修
+ * 发布失效时头部配置一并刷新（HP-09）。 */export async function getPcHeader(previewId?: number, localeCode?: string): Promise<Record<string, unknown> | null> {
   const query = previewId ? `?previewId=${previewId}` : '';
   const localeHeaders = localeCode ? { 'X-Locale-Code': localeCode } : undefined;
   const [headerResponse, configResponse] = await Promise.all([
     fetch(`${SERVER_API_BASE}/api/home/home/pcHeader${query}`, {
       ...(localeHeaders ? { headers: localeHeaders } : {}),
-      ...(previewId || localeHeaders ? { cache: 'no-store' as const } : { next: { revalidate: 60 } }),
+      ...(previewId || localeHeaders ? { cache: 'no-store' as const } : { next: { revalidate: 60, tags: [HOME_DECORATE_TAG] } }),
     }),
     fetch(`${SERVER_API_BASE}/api/common/config/base`, {
       next: { revalidate: 300 },

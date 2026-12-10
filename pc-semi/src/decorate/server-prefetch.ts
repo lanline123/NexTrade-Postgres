@@ -13,7 +13,16 @@
  *   匿名首屏），视觉与数据口径与改造前一致，只是首屏不再空白。
  * - 任何一步失败 / 为空都返回 undefined（不挂 __initialData），客户端自动回落
  *   到原有取数路径，行为不比改造前差。
- * - 调用页面均为 force-dynamic，本文件不做跨请求缓存。
+ *
+ * HP-01 分层与缓存（阶段二）：
+ * - 预取按「首屏关键模块阻塞、其余非阻塞」分层：调用方经 isCritical 判定
+ *   （首页口径 = 通栏模块 + 首个内容模块），只有关键模块的预取会阻塞 SSR
+ *   返回；非关键模块的预取在后台继续，结果写入模块级缓存，本次渲染不注水、
+ *   客户端按既有路径取数，后续请求命中缓存时直接注水。
+ * - 匿名预取结果按模块（type + 配置）做短时跨请求缓存（30s）：数据全部是
+ *   匿名公共口径（商品/优惠券/秒杀等），不含任何用户个性化字段，可跨访客
+ *   共享；缓存键不含请求信息，个性化数据严禁进入（本文件不读 cookie/headers）。
+ * - 全部预取 fetch 经统一并发闸（上限 4），不再无限制并发打后端。
  */
 import type { DecorateModule } from './types';
 import { CONTRACT_ADAPTERS } from './components/contract';
@@ -33,38 +42,63 @@ import {
 const SERVER_API_BASE = process.env.PC_API_BASE || 'https://battery.recy.cc';
 const FETCH_TIMEOUT_MS = 3000;
 
+/** 预取 fetch 并发上限（HP-01）：关键与后台预取共用同一道闸。 */
+const MAX_CONCURRENT_FETCHES = 4;
+let activeFetches = 0;
+const fetchWaiters: Array<() => void> = [];
+
+/** 信号量：满额时排队；释放时把名额直接移交队首等待者（计数不变，避免抢占超额）。 */
+async function withFetchSlot<T>(run: () => Promise<T>): Promise<T> {
+  if (activeFetches >= MAX_CONCURRENT_FETCHES) {
+    await new Promise<void>((resolve) => fetchWaiters.push(resolve));
+  } else {
+    activeFetches += 1;
+  }
+  try {
+    return await run();
+  } finally {
+    const next = fetchWaiters.shift();
+    if (next) next();
+    else activeFetches -= 1;
+  }
+}
+
 type AnyRecord = Record<string, any>;
 
 /** 服务端取数：与客户端 apiGet 的 readData 同口径拆信封（裸数组接口原样返回）；异常返回 null */
 async function fetchData(path: string): Promise<any> {
-  try {
-    const response = await fetch(`${SERVER_API_BASE}/api/${path}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    const json: any = await response.json().catch(() => null);
-    if (!json || typeof json !== 'object') return null;
-    if ('code' in json && Number(json.code) !== 0) return null;
-    if ('data' in json && json.data !== undefined) return json.data;
-    return json;
-  } catch {
-    return null;
-  }
+  return withFetchSlot(async () => {
+    try {
+      const response = await fetch(`${SERVER_API_BASE}/api/${path}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!response.ok) return null;
+      const json: any = await response.json().catch(() => null);
+      if (!json || typeof json !== 'object') return null;
+      if ('code' in json && Number(json.code) !== 0) return null;
+      if ('data' in json && json.data !== undefined) return json.data;
+      return json;
+    } catch {
+      return null;
+    }
+  });
 }
 
 /** 原始 fetch（不拆信封）：getCatFloor 的 icoDefinedCss 在信封顶层/ data 层都有可能出现 */
 async function fetchRawJson(path: string): Promise<any> {
-  try {
-    const response = await fetch(`${SERVER_API_BASE}/api/${path}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    return await response.json().catch(() => null);
-  } catch {
-    return null;
-  }
+  return withFetchSlot(async () => {
+    try {
+      const response = await fetch(`${SERVER_API_BASE}/api/${path}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!response.ok) return null;
+      return await response.json().catch(() => null);
+    } catch {
+      return null;
+    }
+  });
 }
 
 /** product/list 首屏（与 useDecorateProductList 同一构建器）；null ⇔ 客户端本就不取数 */
@@ -151,8 +185,8 @@ async function prefetchProductGroup(module: AnyRecord): Promise<{ products: Prod
  * 推荐（pc-recommend-product / 契约 RecommendProduct 同组件）：
  * - 非智能模式：与客户端 requestPage(1) 完全相同的参数取第 1 页；
  * - 智能模式：匿名复刻客户端 initAlgo 的首屏——无登录信号 ⇒ 无种子分类流，
- *   依次拉 cohort → hot → 普通兜底三条流（各第 1 页 24 条），按客户端同一
- *   去重 / 打分 / 排序规则入池，揭示首个 algoChunk 条作为匿名默认流。
+ *   并发拉 cohort → hot → 普通兜底三条流（各第 1 页 24 条），再按客户端同一
+ *   顺序与去重 / 打分 / 排序规则入池，揭示首个 algoChunk 条作为匿名默认流。
  *   登录用户的个性化结果由客户端挂载后 initAlgo 原地替换。
  */
 async function prefetchRecommend(module: AnyRecord): Promise<{ products: ProductItemLike[]; algo: boolean } | undefined> {
@@ -184,18 +218,27 @@ async function prefetchRecommend(module: AnyRecord): Promise<{ products: Product
   if (Number(algo.useHot ?? 1) === 1) streams.push({ kind: 'hot' });
   streams.push({});
 
-  for (const stream of streams) {
-    let records: ProductItemLike[] = [];
-    if (stream.kind === 'cohort') {
-      const data = await fetchData('common/recommend/cohortBuys?page=1&size=24');
-      records = Array.isArray(data) ? data : (data?.records || []);
-    } else if (stream.kind === 'hot') {
-      const data = await fetchData('common/recommend/guessLike?page=1&size=24&sortField=sales');
-      records = Array.isArray(data) ? data : (data?.records || []);
-    } else {
+  // HP-01：三条流改并发拉取（经统一并发闸），此前串行依次拉取、单模块最坏
+  // 约 9s 且 await 在整页关键路径上。合并 / 去重 / 打分仍严格按
+  // cohort → hot → 普通的原顺序逐流执行，最终入池结果与串行口径一致。
+  const streamRecords = await Promise.all(
+    streams.map(async (stream): Promise<ProductItemLike[]> => {
+      if (stream.kind === 'cohort') {
+        const data = await fetchData('common/recommend/cohortBuys?page=1&size=24');
+        return Array.isArray(data) ? data : (data?.records || []);
+      }
+      if (stream.kind === 'hot') {
+        const data = await fetchData('common/recommend/guessLike?page=1&size=24&sortField=sales');
+        return Array.isArray(data) ? data : (data?.records || []);
+      }
       const data = await fetchData('product/product/list?page=1&size=24');
-      records = Array.isArray(data?.records) ? data.records : [];
-    }
+      return Array.isArray(data?.records) ? data.records : [];
+    }),
+  );
+
+  for (let streamIndex = 0; streamIndex < streams.length; streamIndex += 1) {
+    const stream = streams[streamIndex];
+    const records: ProductItemLike[] = streamRecords[streamIndex];
     const batch: Array<{ item: ProductItemLike; score: number }> = [];
     for (const item of Array.isArray(records) ? records : []) {
       const id = Number(item.productId);
@@ -338,20 +381,99 @@ async function prefetchForItem(item: DecorateModule): Promise<unknown> {
   }
 }
 
-/**
- * 遍历页面模块并行预取首屏数据，成功者挂 __initialData 后返回新数组（不改原对象）。
- * 隐藏模块（isShow=false，渲染器本就过滤）跳过；单模块失败不影响其他模块。
- */
-export async function prefetchDecorateModules(modules: DecorateModule[]): Promise<DecorateModule[]> {
-  if (!Array.isArray(modules) || modules.length === 0) return modules;
-  const results = await Promise.all(
-    modules.map(async (item) => {
-      if (!item || item.isShow === false) return undefined;
+/* ---------------- 模块级跨请求缓存（HP-01） ---------------- */
+
+/** 匿名预取结果缓存时长：与装修 60s TTL 同量级，压住每次访问全额重付预取的成本。 */
+const MODULE_CACHE_TTL_MS = 30_000;
+const MODULE_CACHE_MAX = 300;
+
+interface ModuleCacheEntry {
+  at: number;
+  promise: Promise<unknown>;
+  settled: boolean;
+  value: unknown;
+}
+
+const moduleResultCache = new Map<string, ModuleCacheEntry>();
+
+/** 稳定序列化（对象键排序），使同一模块配置在不同请求间得到同一缓存键。 */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? '';
+  if (Array.isArray(value)) return `[${value.map((entry) => stableStringify(entry)).join(',')}]`;
+  const record = value as AnyRecord;
+  const keys = Object.keys(record).sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`;
+}
+
+/** 缓存键 = 模块类型 + 完整配置。只含装修配置（匿名公共数据），不含任何请求/用户信息。 */
+function moduleCacheKey(item: DecorateModule): string {
+  return `${item.type}|${stableStringify(item.module ?? {})}`;
+}
+
+function modulePrefetchEntry(item: DecorateModule): ModuleCacheEntry {
+  const key = moduleCacheKey(item);
+  const now = Date.now();
+  const existing = moduleResultCache.get(key);
+  if (existing && now - existing.at < MODULE_CACHE_TTL_MS) return existing;
+  const entry: ModuleCacheEntry = {
+    at: now,
+    settled: false,
+    value: undefined,
+    // 失败隔离与改造前一致：单模块异常吞为 undefined（不挂注水、回落客户端取数），promise 永不 reject
+    promise: (async () => {
       try {
         return await prefetchForItem(item);
       } catch {
         return undefined;
       }
+    })(),
+  };
+  entry.promise.then((value) => {
+    entry.settled = true;
+    entry.value = value;
+  });
+  moduleResultCache.set(key, entry);
+  if (moduleResultCache.size > MODULE_CACHE_MAX) {
+    const oldest = moduleResultCache.keys().next().value;
+    if (oldest !== undefined && oldest !== key) moduleResultCache.delete(oldest);
+  }
+  return entry;
+}
+
+export interface PrefetchDecorateOptions {
+  /**
+   * 判定模块是否为首屏关键模块（按数组顺序逐个调用）。关键模块的预取阻塞
+   * SSR 返回；非关键模块不阻塞——本次渲染不注水（客户端走既有取数路径），
+   * 预取在后台完成并写入模块缓存，后续请求命中已就绪缓存时直接注水。
+   * 缺省（不传）时全部模块按关键处理，与分层改造前的行为一致。
+   */
+  isCritical?: (item: DecorateModule, index: number) => boolean;
+}
+
+/**
+ * 遍历页面模块预取首屏数据，成功者挂 __initialData 后返回新数组（不改原对象）。
+ * 隐藏模块（isShow=false，渲染器本就过滤）跳过；单模块失败不影响其他模块。
+ */
+export async function prefetchDecorateModules(
+  modules: DecorateModule[],
+  options: PrefetchDecorateOptions = {},
+): Promise<DecorateModule[]> {
+  if (!Array.isArray(modules) || modules.length === 0) return modules;
+  const jobs = modules.map((item, index) => {
+    if (!item || item.isShow === false) return null;
+    const entry = modulePrefetchEntry(item);
+    // isCritical 对每个可见模块按序调用（判定可含位置语义，如「首个内容模块」，
+    // 不能因某模块缓存已就绪而跳过调用、让位置错位到下一个模块）；
+    // 缓存已就绪的条目在结果阶段直接取已结算值，不占用关键路径等待。
+    const critical = options.isCritical ? options.isCritical(item, index) : true;
+    return { entry, wait: critical };
+  });
+  const results = await Promise.all(
+    jobs.map(async (job) => {
+      if (!job) return undefined;
+      if (job.entry.settled) return job.entry.value;
+      if (!job.wait) return undefined;
+      return job.entry.promise;
     }),
   );
   return modules.map((item, index) =>
