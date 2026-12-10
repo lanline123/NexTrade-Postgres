@@ -1,0 +1,8 @@
+/* 会员中心 feedback 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 feedback 页面组加载，其余会员页不再下发。 */
+
+/* 留言反馈 Tab（member/feedback/List.vue + AskList.vue） */
+.feedback-tabs { display: flex; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid #f0f0f0; }
+.feedback-tabs button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
+.feedback-tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); font-weight: 600; }

@@ -1,3 +1,5 @@
+import '../../member-base.scss';
+import '../../member-common.scss';
 import type { Metadata } from 'next';
 import PcHeaderWithData from '@/components/PcHeaderWithData';
 import PcFooter from '@/components/PcFooter';
@@ -19,6 +21,9 @@ export const metadata: Metadata = { title: '会员中心', robots: { index: fals
  * 标题/无导航/页脚显隐的逐页差异由 MemberFrame 按 pathname 路由映射决定
  * （页脚对照原版逐页表，见 MemberFrame 头注）；头部配置与页脚数据为服务端
  * 组件以 props 注入，取数口径与改造前逐页一致（getPcHeader 同参、PcFooter 同组件）。
+ * 样式（阶段 3 按域拆分）：框架公共件 member-base（会员内容区壳）+ member-common
+ * （外壳布局节）随本 layout 加载；业务样式按域随各 segment layout 加载，import 顺序
+ * 与拆分前全局顺序一致。
  * 头部统一走 PcHeaderWithData（bootstrap 注水，此前仅会员首页如此，其余页
  * 为裸 PcHeader；统一后其余页首帧 logo/语言/货币同批就绪，属阶段 1 注水口径延伸）。
  */

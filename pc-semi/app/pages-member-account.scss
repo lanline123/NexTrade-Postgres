@@ -1,0 +1,12 @@
+/* 会员中心 account 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 account 页面组加载，其余会员页不再下发。 */
+
+/* 余额提现（account/Raplytocard.vue） */
+.withdraw-disabled { margin-bottom: 16px; padding: 12px 16px; border-radius: 6px; background: #fff7e6; color: #ad6800; font-size: 13px; }
+.withdraw-disabled a { color: var(--pc-primary, #165dff); }
+.withdraw-desc { margin: 12px 0; padding: 12px; border-radius: 6px; background: #fafafa; color: #666; font-size: 13px; line-height: 1.7; }
+.withdraw-desc img { max-width: 100%; }
+
+/* 账户明细安全提示（member/account/Detail.vue） */
+.account-summary__safe { margin: -6px 0 14px; color: #fa8c16; font-size: 12px; }

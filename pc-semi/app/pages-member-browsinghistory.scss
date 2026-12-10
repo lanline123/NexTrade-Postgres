@@ -1,0 +1,74 @@
+/* 会员中心 browsinghistory 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 browsinghistory 页面组加载，其余会员页不再下发。 */
+
+/* ---------------- 心愿单 / 收藏商品 ----------------
+   源码对照：view/pc/pages/member/collectproduct/List.vue (+ assets/css/member/member.less)
+   以及 components/product/ProductCard.vue 的卡片结构。
+   左侧 MemberNav / TopJumpBar 由 .pc-member-shell 承担，这里只还原右侧 info-row。 */
+.collect-product {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 420px;
+  padding: 0 32px 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+
+  .title-or-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 72px;
+
+    .card-title {
+      display: inline-block;
+      color: #000;
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 24px;
+      letter-spacing: 0;
+    }
+  }
+
+  .page-body { margin-top: 24px; }
+
+  .collect-list-content {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--collect-columns, 4), minmax(0, 1fr));
+    gap: 8px;
+    align-content: start;
+    min-height: 300px;
+
+    /* 分页 / 空状态 / 加载遮罩占满整行，不参与商品列 */
+    > .no-result,
+    > .collect-product__pagination,
+    > .collect-list-loading { grid-column: 1 / -1; }
+  }
+}
+
+.collect-product__count { color: #888b94; font-size: 14px; }
+.collect-product__login {
+  margin-top: 16px;
+  padding: 8px 24px;
+  border-radius: 6px;
+  background: var(--pc-primary, #1456f0);
+  color: #fff;
+  font-size: 14px;
+  text-decoration: none;
+}
+.collect-product__pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding-top: 20px;
+}
+.collect-list-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  background: rgba(255, 255, 255, .65);
+}

@@ -1,0 +1,28 @@
+/* 会员中心 usermessage 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 usermessage 页面组加载，其余会员页不再下发。 */
+
+/* 站内消息中心（member/usermessage/List.vue） */
+.msg-center { display: flex; gap: 20px; align-items: flex-start; }
+.msg-center__side { flex: 0 0 200px; padding: 16px; border-radius: 6px; background: #f7f8fa; }
+.msg-center__side-title { display: block; margin-bottom: 12px; color: #1a1a1a; font-size: 15px; }
+.msg-center__side-item { padding: 8px 12px; border-radius: 4px; color: #666; font-size: 14px; cursor: pointer; }
+.msg-center__side-item.is-active { background: var(--pc-primary, #165dff); color: #fff; }
+.msg-center__main { flex: 1; min-width: 0; }
+.msg-center__toolbar { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 12px; }
+.msg-card { position: relative; margin-bottom: 12px; padding: 14px 16px; border: 1px solid #f0f0f0; border-radius: 6px; background: #fff; cursor: pointer; }
+.msg-card.is-unread { border-color: #ffe0e0; }
+.msg-card:hover { border-color: #e5e5e5; }
+.msg-card__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.msg-card__source { color: #8c8c8c; font-size: 12px; }
+.msg-card__date { color: #bbb; font-size: 12px; }
+.msg-card__title { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: #1a1a1a; font-size: 15px; }
+.msg-card.is-read .msg-card__title { color: #8c8c8c; font-weight: 500; }
+.msg-card__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pc-primary); }
+.msg-card__text { margin: 0; color: #666; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+.msg-card__del { position: absolute; top: 12px; right: 14px; border: 0; background: transparent; color: #bbb; font-size: 12px; cursor: pointer; }
+.msg-card__del:hover { color: var(--pc-primary); }
+@media (max-width: 900px) {
+  .msg-center { flex-direction: column; }
+  .msg-center__side { width: 100%; flex: none; }
+}

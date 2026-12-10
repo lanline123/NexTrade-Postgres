@@ -1,0 +1,14 @@
+/* 会员中心 profile 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 profile 页面组加载，其余会员页不再下发。 */
+
+/* 个人资料（member/profile/Info.vue） */
+.profile-title { margin: 0 0 4px; font-size: 16px; }
+.profile-tip { margin: 0 0 16px; color: #8c8c8c; font-size: 13px; }
+.profile-avatar { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.profile-avatar img, .profile-avatar > span { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: #f2f3f5; color: #bbb; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.profile-avatar__pick { padding: 6px 14px; border: 1px solid #dcdcdc; border-radius: 4px; color: #333; font-size: 13px; cursor: pointer; }
+.profile-avatar__pick:hover { border-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }
+.profile-bind { display: flex; align-items: center; gap: 10px; color: #1a1a1a; font-size: 14px; }
+.profile-bind a { color: var(--pc-primary, #165dff); font-size: 13px; text-decoration: none; }
+.profile-actions { display: flex; gap: 12px; margin-top: 16px; }

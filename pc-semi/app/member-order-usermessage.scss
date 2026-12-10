@@ -1,0 +1,123 @@
+/* 会员中心 usermessage 域样式（性能专项阶段 3 按域拆分）——自 member-order.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 usermessage 页面组加载，其余会员页不再下发。 */
+
+/* ============================================================
+ * 站内信（/member/usermessage/list）
+ * 源码：pages/member/userMessage/List.vue
+ * 生成的 .mp-usermessage-list 块只含 scoped 样式；下面几条补的是
+ * 旧版由别的组件/工具类提供、scoped 里不会再写一遍的部分。
+ * ============================================================ */
+
+/* 旧版 <CommonPageContainer flex class="message_center">：`flex` 属性把容器设成横向弹性盒。
+   该组件源码不在 view/pc 里（全仓 0 命中），此处按 .mc_side_bar 固定宽 + .msg_list flex:1 的唯一合理读法还原。 */
+.mp-usermessage-list .message_center {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* 旧版工具栏与分页用全局工具类 .flex.justify-end（assets/css/global.less:297） */
+.mp-usermessage-list .msg_list__toolbar,
+.mp-usermessage-list .el-page {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 旧版删除按钮是 iconfont 字形 icon-changyonggoupiaorenshanchu；
+   新版图标字体没有这个字形（app/ 内 0 命中），用 × 字符代替，位置与颜色仍由 .msg_card__del 决定。 */
+.mp-usermessage-list .msg_card__del {
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* 旧版 el-button（默认型，非 primary）的库内建样式：高 32 / 内边距 0 15 / 14px / 1px #dcdfe6 / 圆角 4 / 白底 / #606266 */
+.mp-el-button {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 15px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #606266;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mp-el-button:hover {
+  border-color: #c6e2ff;
+  color: var(--general);
+}
+
+/* =========================================================================
+ * assets/css/global.less:227-332 通用工具类（旧版模板里直接写 class="flex justify-between mb10"，
+ * 这些类在 global.less 里，不在任何页面的 <style scoped> 里，所以生成器抓不到，这里逐条照抄）
+ * ========================================================================= */
+
+.mt10 {
+  margin-top: 10px;
+}
+
+.mb10 {
+  margin-bottom: 10px;
+}
+
+.flex {
+  display: flex;
+}
+
+.flex-column {
+  flex-direction: column;
+}
+
+.justify-start {
+  justify-content: flex-start;
+}
+
+.justify-end {
+  justify-content: flex-end;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.justify-around {
+  justify-content: space-around;
+}
+
+.align-start {
+  align-items: flex-start !important;
+}
+
+.align-end {
+  align-items: flex-end;
+}
+
+.align-center {
+  align-items: center;
+}
+
+.align-baseline {
+  align-items: baseline;
+}
+
+.flex-wrap {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.hand-pointer,
+a {
+  cursor: pointer;
+}
+
+.ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,514 @@
+/* 会员中心 address 域样式（性能专项阶段 3 按域拆分）——自 member-order.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 address 页面组加载，其余会员页不再下发。 */
+
+/* ============================================================
+ * ant-design-vue 静态替身（官方默认值）
+ *
+ * 旧版地址编辑弹窗（pages/member/address/EditRegion.vue）用的是 ant-design-vue 的
+ * a-form / a-input，这些默认样式来自 antd 自带的 reset 样式表，仓库里没有那份 CSS，
+ * 我们也不可能凭空"照抄"。这里按 antd 4.x 的公开默认值给出最小静态替身，只求尺寸/颜色
+ * 不跑偏；类名、结构仍然完全是旧版生成的类名。
+ * 已由本页 <style scoped>（app/member-pages.scss:197 .mp-address-edit）覆盖的部分不再重复：
+ *   .ant-form-item 的 margin-bottom 是 14px（旧版覆盖值），control 的 width / 方向、
+ *   .ant-form-item-control-input 的 margin-right、explain 的行高都在那边。
+ * ============================================================ */
+.ant-form-item-label > label {
+  height: 32px;
+  line-height: 32px;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.ant-form-item-row {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.ant-form-item-label {
+  flex: 0 0 12.5%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ant-form-item-control-input {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.ant-input {
+  box-sizing: border-box;
+  margin: 0;
+  font-variant: tabular-nums;
+  list-style: none;
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 4px 11px;
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 14px;
+  line-height: 1.5715;
+  background-color: #fff;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  transition: all 0.3s;
+}
+
+.ant-input:hover {
+  border-color: #40a9ff;
+}
+
+.ant-input:focus {
+  border-color: #40a9ff;
+  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  outline: 0;
+}
+
+.ant-input::placeholder {
+  color: rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- member.less: .title-or-tabs（后一段定义覆盖前一段，取 height 72 那版） ---------- */
+.order-list .title-or-tabs,
+.info-row .title-or-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  height: 72px;
+}
+
+.order-list .title-or-tabs > span,
+.info-row .title-or-tabs > span {
+  color: #000;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+  display: inline-block;
+}
+
+.order-list .title-or-tabs .input {
+  display: flex;
+  align-items: center;
+}
+
+.order-list .title-or-tabs .input input {
+  font-size: 14px !important;
+}
+
+/* ================= 订单详情 =================
+   来源（数值逐条照抄，没有近似）：
+     pages/member/order/Info.vue                  .right-info / .order-info
+     pages/member/order/src/OrderInfoHeader.vue   .lr / .order-left / .order-right / .countdown-text
+     pages/member/order/src/OrderStatusSteps.vue  .sub-title / .presale-steps
+     pages/member/order/src/OrderDeliveryInfo.vue .sub-title / .order-ul / .virtualsample
+     pages/member/order/src/OrderProductTable.vue .sub-title / .extraskudata / .order-table-info / .receipt-*
+     assets/css/member/member.less                .page-info-body / .order-title / .img-border
+*/
+
+.info-row .title-or-tabs.right-info {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.order-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.info-row .font-color {
+  color: var(--general);
+}
+
+/* 新写法把状态提示保留为 <p>（旧版模板里没有 <p>，这里只抹掉默认外边距，视觉与旧版一致） */
+.info-row .page-info-body.lr .order-left p {
+  margin: 0;
+}
+
+/* member.less: .info-row .page-info-body */
+.page-info-body {
+  font-size: 14px;
+  background: #fff;
+  border: 0;
+  box-sizing: border-box;
+}
+
+.page-info-body .order-title {
+  margin: 10px 0;
+  background: #f5f6fa;
+  height: 42px;
+  display: flex;
+  align-items: center;
+}
+
+.page-info-body .order-title > .ul {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 42px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.page-info-body .img-border {
+  border: 1px solid #e8e8e8;
+  padding: 1px;
+  box-sizing: border-box;
+}
+
+/* 三个子组件里各自 scoped 的同名 .sub-title，值完全一致 */
+.page-info-body .sub-title {
+  color: #333333;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  display: inline-block;
+}
+
+/* OrderInfoHeader.vue scoped */
+.page-info-body.lr {
+  display: flex;
+}
+
+.page-info-body.lr .order-left {
+  flex: 1;
+  line-height: 3;
+}
+
+.page-info-body.lr .order-left > div {
+  display: flex;
+}
+
+.page-info-body.lr .order-right {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 200px;
+  justify-content: flex-end;
+  align-content: flex-start;
+}
+
+.page-info-body.lr .order-status-sub .countdown-text {
+  color: #cc0c1c;
+  font-weight: 600;
+}
+
+.page-info-body.lr .offline-claim-rejected {
+  color: #666;
+}
+
+/* OrderStatusSteps.vue scoped */
+.presale-steps {
+  margin-top: 20px;
+}
+
+/* OrderDeliveryInfo.vue scoped */
+.order-ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-ul li {
+  line-height: 3;
+  color: #666;
+}
+
+.order-ul li span {
+  color: #333333;
+}
+
+.virtualsample {
+  display: flex;
+  width: 100%;
+}
+
+.virtualsample .virtualsample-value {
+  flex: 1;
+  overflow: hidden;
+}
+
+.virtualsample .virtualsample-value img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* OrderProductTable.vue scoped */
+.extraskudata {
+  color: #999;
+}
+
+.extraskudata .extraskudata-item {
+  display: flex;
+}
+
+.extraskudata .extraskudata-item .title {
+  padding-right: 10px;
+}
+
+.extraskudata .extraskudata-item .content-text {
+  padding-right: 5px;
+}
+
+.extraskudata .extraskudata-item .content .price {
+  width: auto;
+}
+
+.extraskudata .extraskudata-item .num {
+  padding-left: 5px;
+}
+
+.order-table-info {
+  width: 100%;
+  margin: 10px auto;
+  background-color: #fcfcfc;
+  border-collapse: collapse;
+  border: 1px solid #eee;
+}
+
+.order-table-info .receipt-header {
+  line-height: 2;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.order-table-info .receipt-header > th {
+  padding: 10px;
+  white-space: nowrap;
+}
+
+.order-table-info .receipt-body {
+  background-color: white;
+  border: 1px solid #eeeeee;
+}
+
+.order-table-info .receipt-body .receipt-item {
+  padding: 10px;
+  border: 1px solid #eeeeee;
+}
+
+.order-table-info .receipt-body .sku-style {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.order-table-info .receipt-body .sku-style > div {
+  width: 100%;
+}
+
+.order-table-info .receipt-body > td:first-child > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: nowrap;
+}
+
+.order-table-info .receipt-body > td:first-child > div > img {
+  height: 60px;
+  width: 60px;
+}
+
+.order-table-info .receipt-body .product-cell__info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.order-table-info .receipt-body .product-cell__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  line-height: 1.4;
+  max-height: calc(1.4em * 2);
+}
+
+.order-table-info .receipt-body .operation {
+  width: 80px;
+}
+
+.order-table-info .receipt-footer {
+  border-bottom: 1px dashed #e8e8e8;
+}
+
+.order-table-info .receipt-footer .receipt-footer-it {
+  text-align: right;
+  padding: 10px;
+  line-height: 2;
+}
+
+.order-table-info .receipt-footer .receipt-footer-it .item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  line-height: 28px;
+}
+
+.order-table-info .receipt-footer .receipt-footer-it .two {
+  color: #888;
+  font-size: 14px;
+}
+
+/* member.less: :deep(.el-pagination.is-background) —— 白底 + #dbdce1 细边 + 4px 圆角，当前页 #eeeff2 */
+.order-list .pagination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.order-list .pagination button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 4px;
+  border: 1px solid #dbdce1;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #1a1a1a;
+  font-size: 12px;
+  line-height: 30px;
+  cursor: pointer;
+}
+
+.order-list .pagination button:disabled {
+  color: #c0c4cc;
+  cursor: not-allowed;
+}
+
+.order-list .pagination button.is-active {
+  background-color: #eeeff2;
+}
+
+/* =========================================================================
+ * member-pages.scss 的补充件
+ *
+ * app/member-pages.scss 是 scripts/gen-member-pages-scss.mjs 从旧版 .vue 的
+ * <style> 块逐字符生成的，不要再手改它；旧版用 element-plus 组件、而新版没有
+ * 的那几个控件，在这里补最小替身，尺寸取旧版页面自己覆盖过的数值。
+ * ========================================================================= */
+
+/* 旧版 pages/member/address/List.vue 覆盖 .el-checkbox__inner：
+   18×18、border 2px、radius 2.5px，勾 4×8 / border 2px */
+.mp-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: #1a1a1a;
+  cursor: pointer;
+}
+
+.mp-checkbox__box {
+  box-sizing: border-box;
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #dbdce1;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.mp-checkbox.is-checked .mp-checkbox__box {
+  border-color: var(--main-bg);
+  background: var(--main-bg);
+}
+
+.mp-checkbox.is-checked .mp-checkbox__box::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: 2px solid #fff;
+  border-left: 0;
+  border-top: 0;
+  transform: rotate(45deg);
+}
+
+/* =========================================================================
+ * assets/css/global.less:227-332 通用工具类（旧版模板里直接写 class="flex justify-between mb10"，
+ * 这些类在 global.less 里，不在任何页面的 <style scoped> 里，所以生成器抓不到，这里逐条照抄）
+ * ========================================================================= */
+
+.mt10 {
+  margin-top: 10px;
+}
+
+.mb10 {
+  margin-bottom: 10px;
+}
+
+.flex {
+  display: flex;
+}
+
+.flex-column {
+  flex-direction: column;
+}
+
+.justify-start {
+  justify-content: flex-start;
+}
+
+.justify-end {
+  justify-content: flex-end;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.justify-around {
+  justify-content: space-around;
+}
+
+.align-start {
+  align-items: flex-start !important;
+}
+
+.align-end {
+  align-items: flex-end;
+}
+
+.align-center {
+  align-items: center;
+}
+
+.align-baseline {
+  align-items: baseline;
+}
+
+.flex-wrap {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.hand-pointer,
+a {
+  cursor: pointer;
+}
+
+.ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

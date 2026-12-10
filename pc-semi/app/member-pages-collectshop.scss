@@ -1,0 +1,240 @@
+/* 会员中心 collectshop 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 collectshop 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/collectShop/List.vue ---------- */
+.mp-collect-shop {
+  .collect-product {
+      .title-or-tabs {
+          .tag-and-input {
+              display: flex;
+              height: 32px;
+              flex-direction: row;
+              justify-content: space-between;
+              width: 100%;
+
+              .tig-tabs {
+                  & > div {
+                      color: #333333;
+                      font-size: 16px;
+                      font-weight: 400;
+                      letter-spacing: 0;
+                      display: inline-block;
+                  }
+              }
+
+              .tig-font-style {
+                  font-size: 14px;
+              }
+
+              .image {
+                  margin-bottom: 20px;
+              }
+
+              .input {
+                  display: flex;
+                  align-items: center;
+              }
+          }
+      }
+
+      .collect-list-content {
+          background-color: #ffffff;
+          box-sizing: border-box;
+          display: flex;
+          flex-direction: row;
+          flex-wrap: wrap;
+          gap: 20px;
+
+          .card {
+              border: 1px solid #eee;
+              width: 100%;
+              display: flex;
+              height: 260px;
+
+              .left-card {
+                  width: 260px;
+                  display: flex;
+                  box-sizing: border-box;
+                  flex-direction: column;
+                  border-right: 1px solid #eee;
+                  position: relative; /* 容器需要相对定位 */
+                  padding-top: 24px; /* 为内div预留空间，保持布局不变 */
+
+                  .inner-div {
+                      position: absolute; /* 绝对定位，相对于最近的已定位祖先（这里是.outer-div） */
+                      top: 0; /* 紧贴在.outer-div的顶部 */
+                      left: 0;
+                      width: 100%; /* 可以根据需要调整宽度 */
+                      height: 24px;
+                      line-height: 24px;
+                      background-color: rgba(0, 0, 0, 0.5); /* 示例背景色 */
+                      display: none; /* 默认隐藏 */
+                      transition: opacity 0.3s ease; /* 添加过渡效果 */
+                      cursor: pointer;
+                      color: white;
+                      text-align: center;
+                  }
+
+                  .logo {
+                      height: 60px;
+                      display: flex;
+                      align-items: center;
+                      justify-content: center;
+
+                      .image {
+                          width: 60px;
+                          height: 60px;
+                      }
+                  }
+
+                  .title {
+                      text-align: center;
+                      font-size: 14px;
+                      color: #333333;
+                      height: 40px;
+                      line-height: 40px;
+                      font-weight: bold;
+                      white-space: nowrap; /* 不换行 */
+                      overflow: hidden; /* 隐藏超出容器的内容 */
+                      text-overflow: ellipsis; /* 超出部分用省略号表示 */
+                      flex: 1;
+                  }
+
+                  .operation-card {
+                      height: 34px;
+                      cursor: pointer;
+                      background-color: #f9f9f9;
+                      border-top: 1px solid #eee;
+                      font-size: 12px;
+                      display: flex;
+                      justify-content: center;
+                      align-items: center;
+                      color: #666666;
+                      line-height: 34px;
+
+                      .butt1 {
+                          border-right: 1px solid #eee;
+                      }
+
+                      .butt {
+                          flex: 1;
+                          text-align: center;
+                          align-items: center;
+                          display: flex;
+                          justify-content: center;
+                          gap: 8px;
+                      }
+                  }
+              }
+
+              .right-card {
+                  flex: 1;
+                  padding: 15px;
+                  box-sizing: border-box;
+                  display: flex;
+                  flex-direction: column;
+
+                  .top-bar {
+                      display: flex;
+                      flex-direction: row;
+                      justify-content: space-between;
+                      align-items: center;
+                      margin-bottom: 15px;
+
+                      .left-bar {
+                          display: flex;
+
+                          .inner-div {
+                              flex: 1; /* 让每个子div占据相等空间 */
+                              border: 1px solid #dddddd;
+                              padding: 0 14px;
+                              height: 25px;
+                              line-height: 25px;
+                              text-align: center;
+                              transition: border-color 0.3s; /* 平滑过渡效果 */
+                              cursor: pointer;
+                              margin-right: -1px;
+                          }
+
+                          .inner-div-hover {
+                              border: 1px solid var(--general);
+                              z-index: 10;
+                          }
+                      }
+
+                      .right-bar {
+                          display: flex;
+
+                          .inner-div {
+                              flex: 1; /* 让每个子div占据相等空间 */
+                              border: 1px solid #dddddd;
+                              padding: 0 14px;
+                              height: 25px;
+                              line-height: 25px;
+                              text-align: center;
+                              transition: border-color 0.3s; /* 平滑过渡效果 */
+                              cursor: pointer;
+                              margin-right: -1px;
+                          }
+                      }
+                  }
+
+                  .product-list {
+                      display: flex;
+                      flex-direction: row;
+                      margin-top: 20px;
+
+                      .product-card {
+                          width: 20%;
+                          height: 100%;
+                          display: flex;
+                          flex-direction: column;
+                          align-items: center;
+                          gap: 20px;
+
+                          .product-img-wrap {
+                              position: relative;
+                              width: 100px;
+                              height: 100px;
+                          }
+
+                          .image {
+                              width: 100%;
+                              height: 100%;
+                          }
+
+                          .product-style-border {
+                              position: absolute;
+                              left: 0;
+                              top: 0;
+                              width: 100%;
+                              height: 100%;
+                              pointer-events: none;
+                              object-fit: fill;
+                          }
+
+                          .product_price {
+                              text-align: center;
+                          }
+                      }
+                  }
+              }
+          }
+
+          .card:hover .inner-div {
+              display: block; /* 鼠标悬停时显示 */
+              opacity: 1; /* 可选：渐显效果 */
+          }
+      }
+  }
+
+  .no-data {
+      display: flex;
+      flex: 1;
+      font-size: 16px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 50px;
+  }
+}

@@ -1,0 +1,14 @@
+/* 会员中心 order 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 order 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/order/claimInfo.vue ---------- */
+.mp-claim-info {
+  .right-info { justify-content: space-between; align-items: center; }
+  .header-actions { display: flex; gap: 10px; }
+  .claim-page { min-height: 420px; padding: 0; background: #fff; color: #333; font-size: 14px; }
+  .claim-summary { padding-bottom: 0; }.summary-row { line-height: 3; }.summary-row > span + span { margin-left: 40px; }.summary-label { color: #666; }.summary-value { font-weight: 700; color: #666; }.status-tip { margin-top: 0; color: #666; line-height: 3; }.reject-reason { color: #666; }
+  .detail-section { padding-top: 10px; }.sub-title { color: #333; font-size: 16px; font-weight: 400; letter-spacing: 0; display: inline-block; }.detail-grid { display: block; margin-top: 20px; }.claim-row { display: flex; min-height: 0; align-items: baseline; line-height: 3; }.claim-row > span:first-child { flex: 0 0 90px; color: #666; }.claim-row > :not(:first-child) { margin-left: 10px; }.claim-row b { flex: 0 1 auto; color: #333; font-weight: 400; word-break: break-all; }.voucher-row { align-items: flex-start; padding-top: 20px; }.voucher-list { display: flex; flex-wrap: wrap; gap: 10px; }.voucher-image { width: 96px; height: 96px; border: 1px solid #e8e8e8; border-radius: 4px; cursor: pointer; }.empty-text { color: #999; }
+  .edit-form { max-width: 680px; margin-top: 20px; }.claim-upload-wrap { width: 100%; }.native-file-input { display: none; }.upload-tip { margin-top: 6px; color: #999; font-size: 12px; }.claim-upload-trigger { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; cursor: pointer; }.claim-uploader.is-limit-reached .el-upload--picture-card { display: none; }.claim-uploader { display: flex; flex-wrap: wrap; align-items: flex-start; }.claim-uploader .el-upload--picture-card, .claim-uploader .el-upload-list--picture-card .el-upload-list__item { width: 80px; height: 80px; margin: 0 8px 8px 0; }.page-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .claim-uploader .el-upload-list__item-status-label { display: none !important; }
+}

@@ -1,0 +1,161 @@
+/* 会员中心 usermessage 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 usermessage 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/userMessage/List.vue ---------- */
+.mp-usermessage-list {
+  .message_center {
+      align-items: flex-start;
+      padding-top: 20px;
+      padding-bottom: 50px;
+      .mc_side_bar {
+          width: 216px;
+          flex-shrink: 0;
+          margin-right: 16px;
+          background-color: #fff;
+          border-radius: 6px;
+          padding: 12px 0;
+          .nav_card {
+              .nav_group__title {
+                  padding: 8px 24px;
+                  font-size: 16px;
+                  color: #333;
+                  font-weight: 600;
+              }
+              .nav_item {
+                  height: 40px;
+                  margin: 4px 0;
+                  padding: 0 24px 0 36px;
+                  display: flex;
+                  align-items: center;
+                  color: #666;
+                  font-size: 15px;
+                  cursor: pointer;
+                  transition: all 0.2s;
+                  .nav_item__name {
+                      flex: 1;
+                  }
+                  &:hover:not(.active) {
+                      background-color: #fafafa;
+                      color: var(--general);
+                  }
+                  &.active {
+                      color: var(--general);
+                      font-weight: 500;
+                      background-color: color-mix(in srgb, var(--general) 8%, transparent);
+                  }
+              }
+          }
+      }
+      .msg_list {
+          flex: 1;
+          min-width: 0;
+          background-color: #fff;
+          border-radius: 6px;
+          padding: 20px;
+          .msg_list__toolbar {
+              gap: 10px;
+          }
+          .list {
+              margin-top: 20px;
+              .item {
+                  margin-bottom: 14px;
+                  .msg_card {
+                      position: relative;
+                      cursor: pointer;
+                      padding: 16px 20px;
+                      border: 1px solid #eee;
+                      border-radius: 6px;
+                      background-color: #fff;
+                      transition: box-shadow 0.2s;
+                      &:hover {
+                          box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+                          .msg_card__del {
+                              opacity: 1;
+                          }
+                      }
+                      .msg_card__head {
+                          display: flex;
+                          align-items: center;
+                          justify-content: space-between;
+                      }
+                      .msg_card__source {
+                          display: flex;
+                          align-items: center;
+                          .msg_card__icon {
+                              width: 26px;
+                              height: 26px;
+                              border-radius: 6px;
+                              background-color: var(--general);
+                              display: flex;
+                              align-items: center;
+                              justify-content: center;
+                              margin-right: 8px;
+                              i {
+                                  color: #fff;
+                                  font-size: 15px;
+                              }
+                          }
+                          .msg_card__label {
+                              font-size: 14px;
+                              color: #333;
+                              font-weight: 500;
+                          }
+                          .msg_card__dot {
+                              width: 7px;
+                              height: 7px;
+                              border-radius: 50%;
+                              background-color: #e4393c;
+                              margin-left: 8px;
+                          }
+                      }
+                      .msg_card__date {
+                          font-size: 13px;
+                          color: #999;
+                      }
+                      .msg_card__title {
+                          margin-top: 12px;
+                          font-size: 16px;
+                          font-weight: bold;
+                          color: #222;
+                          line-height: 1.5;
+                      }
+                      .msg_card__txt {
+                          margin-top: 8px;
+                          color: #666;
+                          font-size: 14px;
+                          line-height: 22px;
+                      }
+                      .msg_card__del {
+                          position: absolute;
+                          right: 20px;
+                          bottom: 16px;
+                          color: #bbb;
+                          opacity: 0;
+                          cursor: pointer;
+                          transition: color 0.2s;
+                          &:hover {
+                              color: var(--general);
+                          }
+                      }
+                  }
+                  &.is-unread {
+                      .msg_card {
+                          background-color: #fafbff;
+                          border-color: #e6ebff;
+                      }
+                  }
+                  &.is-read {
+                      .msg_card__label {
+                          font-weight: 400;
+                          color: #666;
+                      }
+                  }
+              }
+              .el-page {
+                  margin-top: 20px;
+              }
+          }
+      }
+  }
+}

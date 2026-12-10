@@ -1,0 +1,11 @@
+/* 会员中心 aftersales 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 aftersales 页面组加载，其余会员页不再下发。 */
+
+/* 售后申请凭证上传（return/Info.vue） */
+.aftersales-pics { display: flex; flex-wrap: wrap; gap: 10px; }
+.aftersales-pics__item { position: relative; width: 72px; height: 72px; border-radius: 6px; overflow: hidden; }
+.aftersales-pics__item img { width: 100%; height: 100%; object-fit: cover; }
+.aftersales-pics__item button { position: absolute; top: 0; right: 0; width: 18px; height: 18px; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; line-height: 18px; cursor: pointer; }
+.aftersales-pics__pick { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border: 1px dashed #d9d9d9; border-radius: 6px; color: #8c8c8c; font-size: 12px; cursor: pointer; }
+.aftersales-pics__pick:hover { border-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }

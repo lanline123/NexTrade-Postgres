@@ -1,3 +1,6 @@
+// 注意（2026-12-11 性能专项阶段 3）：app/member-pages.scss 已按域拆分为
+// app/member-pages-<域>.scss 切片并删除原文件；本生成器重跑只会复活一份无人引入的
+// member-pages.scss，生成结果须再按小节分发到各域切片，不要直接恢复全量引入。
 import fs from 'node:fs';
 import path from 'node:path';
 

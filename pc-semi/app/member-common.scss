@@ -1,0 +1,39 @@
+/* 会员中心框架公共样式（性能专项阶段 3 按域拆分）——自 member-order.scss 逐字搬运的
+   会员内容区外壳两节（.pc-member-shell__main 布局），随 (shell) layout 在 member-base.scss
+   之后引入，级联位置与拆分前一致（原 member-order.scss 第 15/97 行两节）。 */
+
+/* ---------- member.less: .info-row 会员内容区外壳 ---------- */
+.pc-member-shell__main {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: fit-content;
+  padding: 0 32px 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* ---------- 会员内容区外壳：只留布局，卡片外观交给页面自己的 .info-row ----------
+ * 旧版结构是 .container(flex，无内边距) > .info-row(白底卡片，padding 0 32px 16px)。
+ * 新版 .pc-member-shell__main 一度把 .info-row 的盒子外观也写在身上（padding 0 32px 16px +
+ * 白底 + 8px 圆角），而多数页面根节点自己又挂了一个 .info-row，于是左右各多出 32px 内边距、
+ * 白底套白底。这里只在“直接子元素已经是 .info-row”的情况下让外层退成纯布局容器，
+ * 与旧版 .container 一致；没有 .info-row 根节点的页面（账户安全、站内信等）不受影响。
+ */
+.pc-member-shell__main:has(> .info-row) {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.pc-member-shell__main:has(> .info-row) > .info-row {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.pc-member-shell__main a {
+  cursor: pointer;
+}

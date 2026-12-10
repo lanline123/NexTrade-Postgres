@@ -1,0 +1,58 @@
+/* 会员中心 points 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 points 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/point/List.vue ---------- */
+.mp-point-list {
+  .point-info {
+      background: #fff;
+      border: 0;
+      // padding: 20px 20px;
+
+      .custom-table {
+          width: 100%;
+          border-collapse: collapse;
+          border: 1px solid #ddd;
+      }
+
+      .table-header {
+          height: 48px;
+          background-color: #f5f6fa;
+      }
+
+      .header-cell {
+          border: 1px solid #ddd;
+          border-right: none;
+          padding: 8px 10px;
+          text-align: left;
+      }
+
+      .header-cell-first {
+          border-left: none;
+      }
+
+      .header-cell-last {
+          border-right: 1px solid #ddd;
+      }
+
+      table td,
+      .header-cell {
+          border: 1px solid #ddd;
+          padding: 15px 10px;
+          text-align: left;
+          font-size: 14px;
+      }
+
+      .table-footer td {
+          text-align: left;
+          background-color: #f5f6fa;
+          border-top: 1px solid #ddd;
+      }
+
+      .no-table-result {
+          text-align: center;
+          height: 150px;
+          font-size: 20px;
+      }
+  }
+}

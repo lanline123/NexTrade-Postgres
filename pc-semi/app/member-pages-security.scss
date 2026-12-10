@@ -1,0 +1,231 @@
+/* 会员中心 security 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 security 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/security/Info.vue ---------- */
+.mp-security-info {
+  .security-info {
+      background: #fff;
+      border: 0;
+
+      .table:last-child {
+          display: flex;
+          flex-direction: column;
+
+          .col {
+              height: 60px;
+              border-radius: 6px;
+              background-color: rgb(247, 248, 252);
+              margin-bottom: 10px;
+              display: flex;
+              -webkit-box-pack: justify;
+              justify-content: space-between;
+              -webkit-box-align: center;
+              align-items: center;
+              cursor: pointer;
+              padding: 0 10px;
+
+              .title {
+                  font-size: 14px;
+                  width: 120px;
+                  color: #1a1a1a;
+              }
+
+              .input-box {
+                  width: 100%;
+                  flex: 1 1 auto;
+                  display: flex;
+                  align-items: center;
+
+                  .account {
+                      flex: 1 1 auto;
+                      font-size: 14px;
+                      color: #8a919f;
+                  }
+
+                  .action-box {
+                      margin-left: 16px;
+                      white-space: nowrap;
+                      font-weight: bold;
+                      font-size: 14px;
+                      cursor: pointer;
+                  }
+              }
+          }
+      }
+  }
+
+  .bordered-div {
+      position: relative; /* 设置相对定位 */
+      border: 1px solid #ddd; /* 黑色边框 */
+      width: 100%; /* 设置 div 宽度 */
+      padding: 20px;
+      line-height: 3;
+      box-sizing: border-box;
+  }
+
+  .bordered-div .title {
+      position: absolute; /* 绝对定位标题 */
+      top: -1.5em; /* 将标题向上移动，使其部分在 div 外 */
+      left: 20px; /* 标题距离左侧 20px */
+      background: white; /* 背景色设置为白色，与页面背景相同 */
+      // padding: 0 15px; /* 标题内边距 */
+      color: #666666;
+      font-weight: bold;
+      font-size: 12px;
+  }
+
+  /* 使用伪元素来创建顶部边框的断开效果 */
+
+  .bordered-div::before {
+      content: ""; /* 伪元素内容为空 */
+      position: absolute;
+      top: 0;
+      left: 15px; /* 略小于标题的左边距，确保平滑过渡 */
+      width: calc(20px + 10px); /* 标题左边距加上标题内边距的总和 */
+      height: 2px; /* 与边框厚度相同 */
+      background: white; /* 背景色设置为白色，以覆盖边框 */
+  }
+  .info-rowSecuity {
+      width: 100%;
+      height: fit-content;
+      background: #fff;
+      padding: 0 32px 16px;
+      border-radius: 6px;
+      overflow: hidden;
+      .title-or-tabs {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          height: 72px;
+
+          span {
+              color: #000;
+              font-size: 24px;
+              font-weight: 600;
+              line-height: 24px;
+              letter-spacing: 0;
+              display: inline-block;
+          }
+      }
+  }
+  .block-color {
+      color: #1a1a1a;
+  }
+}
+
+/* ---------- pages/member/security/dialogInfo.vue ---------- */
+.mp-security-dialog {
+  .security-info {
+      background: #fff;
+      border: 0;
+      text-transform: none !important;
+
+      .table:last-child {
+          display: flex;
+          flex-direction: column;
+
+          .col {
+              height: 60px;
+              border-radius: 6px;
+              background-color: rgb(247, 248, 252);
+              margin-bottom: 10px;
+              display: flex;
+              -webkit-box-pack: justify;
+              justify-content: space-between;
+              -webkit-box-align: center;
+              align-items: center;
+              cursor: pointer;
+              padding: 0 10px;
+
+              .title {
+                  font-size: 14px;
+                  width: 120px;
+                  color: #1a1a1a;
+              }
+
+              .input-box {
+                  width: 100%;
+                  flex: 1 1 auto;
+                  display: flex;
+                  align-items: center;
+
+                  .account {
+                      flex: 1 1 auto;
+                      font-size: 14px;
+                      color: #8a919f;
+                  }
+
+                  .action-box {
+                      margin-left: 16px;
+                      white-space: nowrap;
+                      font-weight: bold;
+                      font-size: 14px;
+                      cursor: pointer;
+                  }
+              }
+          }
+      }
+  }
+
+  .bordered-div {
+      position: relative; /* 设置相对定位 */
+      border: 1px solid #ddd; /* 黑色边框 */
+      width: 100%; /* 设置 div 宽度 */
+      padding: 20px;
+      line-height: 3;
+      box-sizing: border-box;
+  }
+
+  .bordered-div .title {
+      position: absolute; /* 绝对定位标题 */
+      top: -1.5em; /* 将标题向上移动，使其部分在 div 外 */
+      left: 20px; /* 标题距离左侧 20px */
+      background: white; /* 背景色设置为白色，与页面背景相同 */
+      // padding: 0 15px; /* 标题内边距 */
+      color: #666666;
+      font-weight: bold;
+      font-size: 12px;
+  }
+
+  /* 使用伪元素来创建顶部边框的断开效果 */
+
+  .bordered-div::before {
+      content: ""; /* 伪元素内容为空 */
+      position: absolute;
+      top: 0;
+      left: 15px; /* 略小于标题的左边距，确保平滑过渡 */
+      width: calc(20px + 10px); /* 标题左边距加上标题内边距的总和 */
+      height: 2px; /* 与边框厚度相同 */
+      background: white; /* 背景色设置为白色，以覆盖边框 */
+  }
+  .info-rowSecuity {
+      width: 100%;
+      height: fit-content;
+      background: #fff;
+      padding: 0 16px 16px;
+      border-radius: 6px;
+      overflow: hidden;
+      .title-or-tabs {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          height: 72px;
+
+          span {
+              color: #000;
+              font-size: 24px;
+              font-weight: 600;
+              line-height: 24px;
+              letter-spacing: 0;
+              display: inline-block;
+          }
+      }
+  }
+  .block-color {
+      color: #1a1a1a;
+  }
+  .security-dialog-container {
+      width: 100%;
+  }
+}

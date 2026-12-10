@@ -1,0 +1,159 @@
+/* 会员中心 comment 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 comment 页面组加载，其余会员页不再下发。 */
+
+/* ===== /member/comment 评价晒单（面板结构对齐 /member/order/list：pc-order-panel + member-order） ===== */
+.comment-center__consignee {
+  color: var(--ui-text-3, #98a2b3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 已评价：卡片头部评价人 + 商品行评分 */
+.comment-card__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ui-text, #0f1728);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.comment-card__avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--ui-line-soft, #f4f5f7);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.comment-card__avatar--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ui-bg-soft, #f2f3f5);
+  color: var(--ui-text-3, #98a2b3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.comment-card__rank {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--ui-text-3, #98a2b3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.comment-card__rank .comment-list__stars {
+  font-size: 15px;
+}
+
+/* 评价正文：与商品名左对齐（20px 卡片内边距 + 56px 商品图 + 14px 间距） */
+.comment-card__body {
+  margin: 0 20px;
+  padding: 12px 0 16px 70px;
+  border-top: 1px dashed var(--ui-line, #eceef2);
+}
+
+.comment-list__stars {
+  color: #ff7a00;
+  letter-spacing: 2px;
+  font-size: 14px;
+}
+
+.comment-list__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.comment-list__tags span {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--pc-primary) 8%, transparent);
+  color: var(--pc-primary);
+  font-size: 12px;
+}
+
+.comment-list__sku {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--ui-text-3, #98a2b3);
+  font-size: 12px;
+}
+
+.comment-list__content {
+  margin-top: 8px;
+  color: var(--ui-text, #0f1728);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.comment-list__pics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.comment-list__pics img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--ui-line-soft, #f4f5f7);
+}
+
+.comment-list__replies {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ui-bg-soft, #f7f8fa);
+}
+
+.comment-list__reply {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ui-text-2, #475467);
+}
+
+.comment-list__reply + .comment-list__reply {
+  margin-top: 6px;
+}
+
+.comment-list__reply b {
+  color: var(--pc-primary);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.comment-list__reply small {
+  margin-left: 8px;
+  color: var(--ui-text-3, #98a2b3);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .comment-card__body {
+    padding-left: 0;
+  }
+}
+
+/* 评价标签与晒单（member/comment/Info.vue） */
+.comment-item__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.comment-item__tags > span { color: #666; font-size: 13px; }
+.comment-item__tags button { padding: 2px 10px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; color: #666; font-size: 12px; cursor: pointer; }
+.comment-item__tags button.is-active { border-color: var(--pc-primary, #165dff); background: #f0f6ff; color: var(--pc-primary, #165dff); }
+.comment-item__pics { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.comment-item__pic { position: relative; width: 72px; height: 72px; border-radius: 6px; overflow: hidden; }
+.comment-item__pic img { width: 100%; height: 100%; object-fit: cover; }
+.comment-item__pic button { position: absolute; top: 0; right: 0; width: 18px; height: 18px; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; line-height: 18px; cursor: pointer; }
+.comment-item__pic-pick { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border: 1px dashed #d9d9d9; border-radius: 6px; color: #8c8c8c; font-size: 12px; cursor: pointer; }
+.comment-item__pic-pick:hover { border-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }

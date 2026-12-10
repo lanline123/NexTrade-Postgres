@@ -1,0 +1,257 @@
+/* 会员中心 pin 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 pin 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/pin/List.vue ---------- */
+.mp-pin-list {
+  .pin-list {
+      .tag-and-input {
+          display: flex;
+          flex-direction: row;
+          justify-content: space-between;
+
+          .image {
+              margin-bottom: 20px;
+          }
+
+          .input {
+              display: flex;
+              align-items: center;
+          }
+      }
+
+      .pale-green {
+          background-color: #e5f8e0 !important;
+      }
+
+      .order-table {
+          color: #666;
+          border: 1px solid #eee;
+          width: 100%;
+          background-color: #f7f7f7;
+          height: 40px;
+          line-height: 40px;
+
+          & > thead > tr > th {
+              padding-left: 10px;
+          }
+
+          .order-tr {
+              background-color: white;
+
+              .column-1 {
+                  width: 52%;
+                  border: 1px solid #eee;
+
+                  & > div {
+                      padding: 15px;
+                      box-sizing: border-box;
+                      display: flex;
+                      align-items: center;
+                      flex-direction: row;
+                      border-bottom: 1px solid #eee;
+                      width: 100%;
+
+                      & > img {
+                          max-width: 40px;
+                          min-width: 40px;
+                          max-height: 40px;
+                          min-height: 40px;
+                      }
+
+                      & > span {
+                          flex: 1;
+                          margin-left: 10px;
+                          line-height: 2;
+                      }
+
+                      & > div {
+                          margin-left: 10px;
+                          width: 60px;
+                          text-align: center;
+                      }
+                  }
+
+                  & > div:last-child {
+                      border-bottom: none;
+                  }
+              }
+
+              .column-2-4 {
+                  width: 12%;
+                  border: 1px solid #eee;
+
+                  & > div {
+                      display: flex;
+                      height: 100%;
+                      padding: 20px 0;
+                      box-sizing: border-box;
+                      flex-direction: column;
+                      justify-content: flex-start;
+                      align-items: center;
+                      color: #aaaaaa;
+
+                      & > .black {
+                          color: black;
+                      }
+
+                      & > .money {
+                          text-align: center;
+                          width: 80%;
+                          border-bottom: 1px solid #e5e5e5;
+                      }
+
+                      & > div {
+                          line-height: 2;
+                      }
+                  }
+
+                  a {
+                      cursor: pointer;
+                  }
+              }
+          }
+      }
+  }
+}
+
+/* ---------- pages/member/pin/Group.vue ---------- */
+.mp-pin-group {
+  .group-info-body {
+      background-color: white;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+
+      .group-info {
+          width: 1190px;
+
+          .title {
+              margin: 30px 0 20px;
+              padding: 10px;
+              box-sizing: border-box;
+              background-color: #f7f7f7;
+              gap: 30px;
+              display: flex;
+              flex-direction: row;
+
+              & > img {
+                  height: 150px;
+                  width: 150px;
+              }
+
+              .title-info {
+                  width: 100%;
+                  display: flex;
+                  flex-direction: column;
+
+                  .wire {
+                      border-bottom: 1px solid #dfdfdf;
+                      padding: 10px 0 20px;
+                      width: 100%;
+                  }
+
+                  h2 {
+                      font-size: 22px;
+                      font-weight: 700;
+                  }
+
+                  .info {
+                      margin: 10px 0;
+                      font-size: 14px;
+                  }
+              }
+          }
+
+          .user {
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              align-items: center;
+              gap: 20px;
+
+              .avatar-list {
+                  display: flex;
+                  width: 100%;
+                  justify-content: center;
+                  flex-direction: row;
+                  align-items: center;
+
+                  .avatar-container {
+                      position: relative;
+                      box-sizing: border-box;
+
+                      display: inline-block;
+
+                      .circle {
+                          width: 100px;
+                          height: 100px;
+                          background-color: #f8f8f8;
+                          border: 1px solid #e4e4e4;
+                          border-radius: 50%;
+                          overflow: hidden;
+
+                          .tips {
+                              position: absolute;
+                              top: 0;
+                              right: 0;
+                              padding: 0 8px;
+
+                              color: white;
+                              line-height: 22px;
+                              border-radius: 6px;
+                              background-color: #f98825;
+                          }
+
+                          & > img {
+                              width: 100px;
+                              height: 100px;
+                          }
+                      }
+                  }
+
+                  .username {
+                      width: 100px;
+                      text-align: center;
+                      color: #999999;
+                      margin-top: -20px;
+                  }
+
+                  .group-line {
+                      border-bottom: 1px solid #ddd;
+                      width: 60px;
+                      height: 3px;
+                  }
+              }
+
+              .message {
+                  font-size: 14px;
+                  line-height: 1.8;
+              }
+          }
+
+          .time {
+              margin: 30px 0 20px;
+              padding: 10px;
+              box-sizing: border-box;
+              background-color: #f7f7f7;
+              display: flex;
+              color: #999999;
+              justify-content: center;
+              font-size: 16px;
+              align-items: center;
+              gap: 5px;
+
+              & > div {
+                  width: 30px;
+                  height: 30px;
+                  border-radius: 4px;
+                  line-height: 30px;
+                  text-align: center;
+                  color: white;
+                  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0.8) 50%, rgba(0, 0, 0, 1) 50%);
+              }
+          }
+      }
+  }
+}

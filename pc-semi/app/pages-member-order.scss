@@ -1,0 +1,87 @@
+/* 会员中心 order 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 order 页面组加载，其余会员页不再下发。 */
+
+/* ===== /member/order/detail 订单状态步骤/操作（源码对照 member/order/src/OrderStatusSteps.vue） ===== */
+.member-order-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed #eee;
+}
+
+.member-order-steps__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #999;
+  font-size: 13px;
+}
+
+.member-order-steps__item:not(:last-child)::after {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: #e5e5e5;
+  margin: 0 6px;
+}
+
+.member-order-steps__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #d9d9d9;
+  color: #999;
+  font-size: 12px;
+  background: #fff;
+}
+
+.member-order-steps__item.is-active {
+  color: #1a1a1a;
+}
+
+.member-order-steps__item.is-active .member-order-steps__dot {
+  border-color: #cc0c1c;
+  background: #cc0c1c;
+  color: #fff;
+}
+
+.member-order-detail__tip {
+  color: #cc0c1c;
+}
+
+.member-order-detail__links {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-size: 13px;
+}
+
+.member-order-detail__links a {
+  color: #005ea7;
+  text-decoration: none;
+}
+
+.member-order-detail__product-sn {
+  display: block;
+  color: #999;
+  font-size: 12px;
+}
+
+.member-order-shipping__trace {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #eee;
+  font-size: 13px;
+}
+
+.member-order-shipping__trace > span {
+  flex: 0 0 150px;
+  color: #999;
+}

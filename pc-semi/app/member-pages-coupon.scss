@@ -1,0 +1,334 @@
+/* 会员中心 coupon 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 coupon 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/coupon/List.vue ---------- */
+.mp-coupon-list {
+  .bw {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      & > a {
+          display: flex;
+          justify-content: center;
+          gap: 10px;
+          cursor: pointer;
+      }
+  }
+
+  .coupon-list {
+      background: #fff;
+      border: 0;
+
+      .coupon-item-list {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          padding: 20px 0 10px 0;
+          box-sizing: border-box;
+          gap: 16px;
+
+          .el-page,
+          .no-result {
+              grid-column: 1 / -1;
+          }
+
+          .card-false {
+              background-color: #c3c3c3; /* 淡蓝色背景 */
+
+              & > .type-bottom {
+                  background: url("/assets/images/user/coupon20160715.png") repeat scroll -3px -317px;
+                  height: 3px;
+                  overflow: hidden;
+                  position: absolute;
+                  bottom: 0;
+                  width: 244px;
+              }
+          }
+
+          .card-true {
+              background-color: #74d2d4; /* 淡蓝色背景 */
+
+              & > .type-bottom {
+                  background: url("/assets/images/user/coupon20160715.png") repeat scroll -3px -303px;
+                  height: 3px;
+                  overflow: hidden;
+                  position: absolute;
+                  bottom: 0;
+                  width: 244px;
+              }
+          }
+
+          .card {
+              width: 300px;
+              height: 150px;
+              position: relative; /* 设置相对定位 */
+              overflow: hidden; /* 确保所有内容都在边框内部 */
+              cursor: pointer;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              align-items: center;
+              color: white;
+              gap: 4px;
+
+              .c-price {
+                  line-height: 1;
+
+                  .coupon_discount {
+                      font-size: 60px;
+
+                      & > span {
+                          font-size: 24px;
+                      }
+                  }
+              }
+
+              .c-time-true {
+                  color: #197f81;
+              }
+
+              .c-time-false {
+                  color: #fff;
+              }
+
+              .triangle {
+                  width: 65px; /* 充满父元素 */
+                  height: 65px; /* 充满父元素 */
+                  overflow: hidden; /* 确保只显示一半内容 */
+                  position: absolute; /* 相对于父元素定位 */
+                  top: 0;
+                  left: 0;
+                  transform-origin: 0 0; /* 旋转的基点是左上角 */
+              }
+              .triangle-effective {
+                  width: 65px;
+                  height: 65px;
+                  overflow: hidden;
+                  position: absolute;
+                  top: 0;
+                  left: 0;
+                  -webkit-clip-path: polygon(100% 0, 0 0, 0 100%);
+                  clip-path: polygon(100% 0, 0 0, 0 100%);
+                  background: #ffea00;
+                  .effective {
+                      margin-top: 8px;
+                      margin-left: -4px;
+                      color: #6a6964;
+                      transform: rotate(-45deg);
+                  }
+              }
+          }
+
+          .card::before {
+              content: "";
+              position: absolute;
+              top: -30px; /* 半圆的大小，确保其部分在 div 外部 */
+              left: 50%; /* 放置在 div 的中心 */
+              width: 40px; /* 半圆的宽度 */
+              height: 40px; /* 半圆的高度 */
+              margin-left: -20px; /* 将半圆向左移动，以便它居中 */
+              border-radius: 6px; /* 顶部圆角形成半圆 */
+              background-color: white; /* 与页面背景相同的颜色 */
+
+              border-bottom: none; /* 移除半圆底部的边框 */
+          }
+
+          .triangle-right {
+              position: absolute;
+              top: 0;
+              right: 0;
+              width: 35px; /* 充满父元素 */
+              height: 35px; /* 充满父元素 */
+              clip-path: polygon(100% 0, 100% 100%, 0 0); /* 创建一个右上角三角形 */
+              opacity: 0; /* 默认不显示 */
+              transition:
+                  transform 0.3s ease-in-out,
+                  opacity 0.3s ease-in-out; /* 动画效果 */
+          }
+
+          .card:hover .triangle-right {
+              width: 35px; /* 悬停时三角形展开 */
+              opacity: 1; /* 悬停时显示 */
+          }
+      }
+
+      .have-been-used {
+          background: url("/assets/images/user/coupon20160715.png") repeat scroll 0 0;
+          display: block;
+          height: 66px;
+          left: 0;
+          overflow: hidden;
+          position: absolute;
+          top: 0;
+          width: 65px;
+      }
+
+      .be-about-to-expire {
+          background: url("/assets/images/user/coupon20160715.png") repeat scroll -100px 0;
+          display: block;
+          height: 66px;
+          left: 0;
+          overflow: hidden;
+          position: absolute;
+          top: 0;
+          width: 65px;
+      }
+
+      .have-expired {
+          background: url("/assets/images/user/coupon20160715.png") repeat scroll -172px 0;
+          display: block;
+          height: 66px;
+          left: 0;
+          overflow: hidden;
+          position: absolute;
+          top: 0;
+          width: 65px;
+      }
+
+      .c-del {
+          background: url("/assets/images/user/coupon20160715.png") repeat scroll -261px 0;
+          display: block;
+          height: 35px;
+          left: 0;
+          overflow: hidden;
+          position: absolute;
+          top: 0;
+          width: 35px;
+      }
+  }
+}
+
+/* ---------- components/member/coupon/CouponCard.vue ---------- */
+.mp-coupon-card {
+  .coupon-container {
+      box-sizing: border-box;
+      width: 475px;
+      height: fit-content;
+      min-height: 108px;
+      border-radius: 6px;
+      padding: 11px;
+      border: 1px solid var(--main-bg);
+      border-left-width: 4px;
+      .coupon-info {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+          padding-bottom: 8px;
+          &.border {
+              border-bottom: .5px dashed var(--main-bg);
+              margin-bottom: 8px;
+          }
+          .coupon-off-text {
+              .top {
+                  display: flex;
+                  align-items: baseline;
+                  .price {
+                      .util {
+                          color: var(--main-bg);
+                      }
+                      .num{
+                          color: var(--main-bg);
+                      }
+                  }
+                  .discount {
+                      font-size: 24px;
+                      color: var(--main-bg);
+                      font-weight: 400;
+                  }
+                  .desc {
+                      display: flex;
+                      margin-left: 3px;
+                      font-size: 14px;
+                      color: var(--main-bg);
+                      width: 0;
+                      flex: 1;
+                      white-space: nowrap;
+                      overflow: hidden;
+                      text-overflow: ellipsis;
+                      .name {
+                          margin-left: 10px;
+                          white-space: nowrap;
+                          overflow: hidden;
+                          text-overflow: ellipsis;
+                      }
+                  }
+              }
+              .time-wrap {
+                  height: auto;
+                  font-size: 12px;
+                  line-height: 16px;
+                  border-radius: 4px;
+                  padding: 4px;
+                  color: #c99227;
+                  background-color: #fff8ea;
+              }
+          }
+          .use-btn {
+              min-width: 48px !important;
+              height: 20px;
+              padding: 0 4px;
+              border-radius: 4px;
+              border: 1px solid var(--main-bg);
+              color: var(--main-bg);
+              text-align: center;
+              line-height: 20px;
+              font-weight:500;
+              cursor: not-allowed;
+
+              &.enabel {
+                  cursor: pointer;
+                  &:hover {
+                      background: var(--primary-light-9);
+                  }
+              }
+          }
+          .disable-btn{
+              border-color: #888b94;
+              color: #888b94;
+          }
+      }
+
+      .coupon-desc {
+          height: auto;
+          font-size: 12px;
+          line-height: 16px;
+          color: #888b94;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+      }
+
+      &.disable {
+          border-color: #c3c3c3;
+          .coupon-info {
+              &.border {
+                  border-color: #c3c3c3;
+              }
+          }
+          .coupon-off-text {
+              .top {
+                  .price {
+                      .util {
+                          color: #c3c3c3;
+                      }
+                      .num{
+                          color: #c3c3c3;
+                      }
+                  }
+                  .discount {
+                      color: #c3c3c3;
+                  }
+                  .desc {
+                      color: #c3c3c3;
+                  }
+              }
+              .time-wrap {
+                  color: #c3c3c3;
+                  background-color: #f0f0f0;
+              }
+          }
+      }
+  }
+}

@@ -1,0 +1,437 @@
+/* 会员中心 comment 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 comment 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/comment/List.vue ---------- */
+.mp-comment-list {
+  .table-header {
+      height: 48px;
+      font-size: 14px;
+      .icon {
+          margin-top: 2px;
+          margin-left: 3px;
+      }
+      &:hover {
+          a {
+              color: var(--general);
+          }
+          .icon {
+              color: var(--general);
+          }
+      }
+  }
+  .collection-store {
+      .title-or-tabs {
+          .tag-and-input {
+              display: flex;
+              flex-direction: row;
+              justify-content: space-between;
+              width: 100%;
+
+              .tig-font-style {
+                  font-size: 18px;
+                  // font-weight: 700;
+              }
+
+              .image {
+                  margin-bottom: 20px;
+              }
+
+              .input {
+                  display: flex;
+                  align-items: center;
+              }
+          }
+      }
+
+      .order-table {
+          color: #666;
+          border: 1px solid #eee;
+          width: 100%;
+          margin-top: 20px;
+          background-color: #f5f6fa;
+          height: 40px;
+          line-height: 40px;
+          padding-left: 10px;
+          font-size: 14px;
+
+          & > thead > tr > th {
+              padding: 0 16px;
+          }
+
+          .order-tr {
+              background-color: white;
+
+              .column-1 {
+                  width: 55%;
+                  border: 1px solid #eee;
+                  .productName {
+                      flex: 1;
+                      line-height: 20px;
+                  }
+
+                  & > div {
+                      padding: 15px;
+                      box-sizing: border-box;
+                      display: flex;
+                      align-items: center;
+                      flex-direction: row;
+                      border-bottom: 1px solid #eee;
+                      width: 100%;
+
+                      & > div {
+                          margin-left: 10px;
+                          width: 60px;
+                          text-align: center;
+                      }
+                  }
+
+                  & > div:last-child {
+                      border-bottom: none;
+                  }
+              }
+
+              .column-2-4 {
+                  width: 18%;
+                  border: 1px solid #eee;
+                  .el-button {
+                      font-size: 14px;
+                  }
+
+                  & > div {
+                      display: flex;
+                      height: 100%;
+                      padding: 20px 0;
+                      box-sizing: border-box;
+                      flex-direction: column;
+                      justify-content: flex-start;
+                      align-items: center;
+                      color: #aaaaaa;
+                      gap: 8px;
+
+                      & > .black {
+                          color: black;
+                          text-align: right;
+                          padding-right: 16px;
+                      }
+
+                      & > .money {
+                          text-align: center;
+                          width: 80%;
+                          border-bottom: 1px solid #e5e5e5;
+                      }
+
+                      & > div {
+                          line-height: 2;
+                      }
+                  }
+
+                  a {
+                      cursor: pointer;
+                  }
+              }
+          }
+      }
+  }
+  .black {
+      width: 150px;
+      color: black;
+      text-align: right;
+  }
+  .flex_cc {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+  }
+}
+
+/* ---------- pages/member/comment/Info.vue ---------- */
+.mp-comment-info {
+  .white-card {
+      background: #ffffff;
+      margin-bottom: 20px;
+      display: flex;
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 14px;
+      padding: 10px 18px;
+  }
+
+  .collection {
+      width: 100%;
+
+      .nav {
+          background: #ffffff;
+          margin-bottom: 20px;
+          display: flex;
+          width: 100%;
+          box-sizing: border-box;
+          padding: 10px 18px;
+          align-items: center;
+
+          .collection-list-tag {
+              border: 0;
+              flex: 1;
+              display: flex;
+              flex-direction: row;
+              gap: 20px;
+              line-height: 32px;
+              font-size: 14px;
+              cursor: pointer;
+          }
+      }
+  }
+
+  .product-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      width: 280px;
+      text-align: center;
+      line-height: 3;
+      padding: 30px;
+      border-right: 1px solid #e8e8e8;
+      box-sizing: border-box;
+      .el-rate .el-rate__text {
+          color: #666 !important;
+      }
+      img {
+          width: 100px;
+          height: 100px;
+      }
+  }
+
+  .product-right {
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      width: 600px;
+      padding: 20px;
+      gap: 20px;
+
+      & > div {
+          display: flex;
+          flex-direction: column;
+      }
+
+      // D1146：匿名勾选与掩码名同行展示，对齐 H5 写法，故覆盖上面的纵向排列
+      & > div.anonymous-row {
+          flex-direction: row;
+          align-items: center;
+          gap: 8px;
+          font-size: 12px;
+
+          .el-checkbox__label {
+              font-size: 12px;
+              color: #999999;
+          }
+          .anonymous-name {
+              color: #666666;
+          }
+      }
+
+      .lab-text {
+          min-width: 80px;
+          line-height: 2;
+      }
+      .tips {
+          display: block;
+          background: none repeat scroll 0 0 var(--tag-bg);
+          border: 1px solid var(--tag-text);
+          color: var(--tag-text);
+          line-height: 24px;
+          clear: both;
+          padding: 2px 6px;
+      }
+  }
+
+  .label-list {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+
+      .label-item {
+          padding: 6px;
+          cursor: pointer;
+          height: 16px;
+          white-space: nowrap;
+          display: flex;
+          gap: 8px;
+      }
+      .label-item-txt {
+          border: 1px solid #eee;
+          line-height: 18px;
+          background: #eee;
+          margin-bottom: 5px;
+          margin-right: 5px;
+          height: 18px;
+          padding: 6px 9px;
+          white-space: nowrap;
+      }
+      .label-edit {
+          padding: 6px;
+          cursor: pointer;
+          height: 18px;
+          white-space: nowrap;
+          display: flex;
+          gap: 8px;
+          border: 1px solid #ccc;
+          div {
+              width: 16px;
+              height: 18px;
+              background: url("/assets/images/user/cicon.png") no-repeat scroll 4px -58px #fff;
+          }
+      }
+      .label-edit-input {
+          display: flex;
+          align-items: center;
+          width: 150px;
+          border: 2px solid var(--general);
+          p {
+              width: 70px;
+              height: 26px;
+              line-height: 26px;
+              cursor: pointer;
+              text-align: center;
+              color: var(--main-text);
+              background-color: var(--general);
+          }
+          .el-input__wrapper {
+              height: 24px;
+              box-shadow: none !important;
+          }
+      }
+  }
+}
+
+/* ---------- components/member/comment/CommentList.vue ---------- */
+.mp-comment-card {
+  .comment-list-ov {
+      .title-or-tabs {
+          .tag-and-input {
+              display: flex;
+              flex-direction: row;
+              justify-content: space-between;
+              width: 100%;
+
+              .tig-font-style {
+                  font-size: 14px;
+              }
+
+              .image {
+                  margin-bottom: 20px;
+              }
+
+              .input {
+                  display: flex;
+                  align-items: center;
+              }
+          }
+      }
+
+      .comment-card {
+          display: flex;
+          flex-direction: column;
+          width: 100%;
+          border-bottom: 1px solid #eeeeee;
+          padding: 10px;
+
+          .comment-card-evaluate {
+              display: flex;
+              color: #666;
+              margin-bottom: 10px;
+              flex-direction: column;
+              gap: 8px;
+              .option {
+                  display: flex;
+                  gap: 8px;
+              }
+              .right-tag {
+                  display: flex;
+                  flex: 1;
+                  flex-wrap: wrap;
+                  gap: 8px;
+
+                  .evaluate-tips {
+                      background-color: #eeeeee;
+                      padding: 2px 4px;
+                      white-space: nowrap;
+                  }
+              }
+          }
+
+          .comment-image-info {
+              display: flex;
+              gap: 10px;
+              flex-direction: row;
+
+              .img-div {
+                  flex: 0 0 60px;
+              }
+
+              .right-div {
+                  display: flex;
+                  flex: 1 1 auto;
+                  gap: 10px;
+                  color: #999999;
+                  flex-direction: column;
+                  overflow: auto;
+
+                  .text {
+                      flex: 1 0 auto;
+                      overflow-wrap: break-word;
+                      word-wrap: break-word;
+                  }
+
+                  .print-out {
+                      display: flex;
+                      gap: 4px;
+                      flex-wrap: wrap;
+
+                      .img {
+                          cursor: pointer;
+                          width: 80px;
+                          height: 80px;
+                          border: 1px solid #eee;
+                          margin-right: 5px;
+                          flex-wrap: wrap;
+                      }
+                  }
+
+                  .reply {
+                      margin: 5px 0 5px 0;
+                      padding: 10px;
+                      background: none repeat scroll 0 0 var(--tag-bg);
+                      border-radius: 6px;
+                      -moz-border-radius: 6px;
+                      -webkit-border-radius: 6px;
+                      clear: both;
+                      color: var(--tag-text);
+                      border: 1px dashed var(--tag-bg);
+                      line-height: 1.75;
+
+                      .text {
+                          color: black;
+                          display: block;
+                      }
+                  }
+              }
+          }
+      }
+
+      .page-info-body {
+          & > div:last-child {
+              border-bottom: none;
+          }
+      }
+  }
+  .image {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+  }
+}

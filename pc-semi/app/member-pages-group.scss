@@ -1,0 +1,315 @@
+/* 会员中心 group 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 group 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/group/List.vue ---------- */
+.mp-group-list {
+
+}
+
+/* ---------- pages/member/group/Info.vue ---------- */
+.mp-group-info {
+  .order-info {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+
+      .lr {
+          display: flex;
+
+          .order-left {
+              flex: 1;
+              line-height: 3;
+
+              & > div {
+                  display: flex;
+              }
+          }
+
+          .order-right {
+              display: flex;
+              gap: 10px;
+              flex-wrap: wrap;
+              width: 200px;
+              justify-content: flex-end;
+          }
+      }
+
+      .sub-title {
+          color: #333333;
+          font-size: 16px;
+          font-weight: 400;
+          letter-spacing: 0;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+
+          .sub-title-l {
+              color: #333333;
+          }
+      }
+
+      .order-ul {
+          li {
+              line-height: 3;
+              color: #666;
+
+              span {
+                  color: #333333;
+              }
+          }
+
+          &.virtualsample-box {
+              .virtualsample-item {
+                  display: flex;
+
+                  .item {
+                      padding-right: 10px;
+
+                      &:last-child {
+                          padding-right: 0;
+                      }
+                  }
+              }
+          }
+      }
+
+      .order-table-info {
+          width: 100%;
+          margin: 10px auto;
+          background-color: #fcfcfc;
+          border-collapse: collapse;
+          border: 1px solid #eee;
+
+          .receipt-header {
+              line-height: 2;
+              border-bottom: 1px solid #eeeeee;
+
+              & > th {
+                  padding: 10px;
+              }
+          }
+
+          .receipt-body {
+              background-color: white;
+              border: 1px solid #eeeeee;
+
+              .receipt-item {
+                  padding: 10px;
+                  border: 1px solid #f0f1f2;
+                  color: #1a1a1a;
+                  font-size: 14px;
+                  .product-info {
+                      display: flex;
+                      align-items: flex-start;
+                      gap: 10px;
+                      flex-wrap: nowrap;
+                      img {
+                          height: 60px;
+                          width: 60px;
+                          border-radius: 4px;
+                          margin-right: 10px;
+                      }
+                  }
+
+                  /* 商品信息区域可收缩，长文本在右侧区域内换行 */
+                  .product-info > div:last-child {
+                      flex: 1;
+                      min-width: 0;
+                      overflow-wrap: anywhere;
+                  }
+
+                  /* 商品名称最多两行，超出显示省略号 */
+                  .product-info__name {
+                      display: -webkit-box;
+                      -webkit-box-orient: vertical;
+                      -webkit-line-clamp: 2;
+                      line-clamp: 2;
+                      overflow: hidden;
+                      text-overflow: ellipsis;
+                      word-break: break-word;
+                      line-height: 1.4;
+                      max-height: calc(1.4em * 2);
+                      margin: 0;
+                  }
+                  .el-button {
+                      font-size: 14px !important;
+                  }
+              }
+
+
+              .sku-style {
+                  width: 100%;
+                  display: flex;
+                  flex-direction: column;
+
+                  & > div {
+                      width: 100%;
+                  }
+              }
+
+              & > td:first-child > div {
+                  & > img {
+                      height: 60px;
+                      width: 60px;
+                  }
+
+                  display: flex;
+                  align-items: flex-start;
+                  gap: 20px;
+                  flex-wrap: wrap;
+              }
+
+              .operation {
+                  width: 80px;
+              }
+          }
+
+          .receipt-footer {
+              border-bottom: 1px dashed #e8e8e8;
+
+              .receipt-footer-it {
+                  text-align: right;
+                  padding: 10px;
+                  line-height: 2;
+
+                  .item {
+                      display: flex;
+                      justify-content: space-between;
+                      align-items: center;
+                      line-height: 28px;
+                  }
+
+                  .two {
+                      color: #888;
+                      font-size: 14px;
+                  }
+              }
+          }
+      }
+  }
+
+  .group-steps {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 30px 0;
+
+      .group-steps-content {
+          width: 80%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+
+          .group-steps-item {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              gap: 10px;
+
+              span {
+                  font-size: 16px;
+              }
+          }
+      }
+  }
+
+  .group-sub-title {
+      border-bottom: 1px solid #f4f4f4;
+      padding-bottom: 20px;
+  }
+
+  .group-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 20px 0;
+      overflow-x: auto;
+
+      &::-webkit-scrollbar {
+          display: none;
+      }
+
+      .group-content-item {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 15px;
+          padding: 0 20px;
+
+          .group-content-item-image {
+              background-color: #f4f4f4;
+              position: relative;
+              width: 68px;
+              height: 68px;
+              border-radius: 50%;
+
+              .iconBox {
+                  position: absolute;
+                  left: 50%;
+                  top: 50%;
+                  transform: translate(-50%, -50%);
+                  font-size: 28px;
+                  color: #c3c3c3;
+              }
+
+              .group-content-item-image-img {
+                  width: 68px;
+                  height: 68px;
+                  border-radius: 50%;
+                  overflow: hidden;
+
+                  img {
+                      width: 100%;
+                      height: 100%;
+                      object-fit: contain;
+                  }
+              }
+
+              .group-content-item-image-mask {
+                  position: absolute;
+                  bottom: 0;
+                  right: 50%;
+                  transform: translateX(50%) translateY(70%);
+                  background-color: var(--main-bg);
+                  color: #fff;
+                  border-radius: 2px;
+                  padding: 2.5px 4px;
+                  z-index: 999;
+                  white-space: nowrap;
+              }
+          }
+
+          span {
+              display: inline-block;
+              font-size: 14px;
+              font-weight: bold;
+              color: #9a9a9a;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+              max-width: 5em;
+          }
+
+          &:first-child .group-content-item-image {
+              border: 2px solid var(--main-bg);
+          }
+      }
+  }
+
+  .invite-dialog-content {
+      min-height: 100px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+
+      .invite-dialog-input {
+          width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+  }
+}

@@ -1,0 +1,150 @@
+/* 会员中心 browsinghistory 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 browsinghistory 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/collectProduct/List.vue ---------- */
+.mp-collect-product {
+  .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+  }
+
+
+  .collect-product {
+      width: 1008px !important;
+      .title-or-tabs {
+          .tag-and-input {
+              display: flex;
+              flex-direction: row;
+              justify-content: space-between;
+              width: 100%;
+              margin-left: 20px;
+
+              .tig-tabs {
+                  & > div {
+                      color: #333333;
+                      font-size: 16px;
+                      font-weight: 400;
+                      letter-spacing: 0;
+                      display: inline-block;
+                  }
+              }
+
+              .tig-font-style {
+                  font-size: 14px;
+              }
+
+              .image {
+                  margin-bottom: 20px;
+              }
+
+              .input {
+                  display: flex;
+                  align-items: center;
+              }
+          }
+      }
+      .page-body {
+          margin-top: 24px;
+          .collect-list-content {
+              display: grid;
+              grid-template-columns: repeat(var(--collect-columns, 4), minmax(0, 1fr));
+              gap: 8px;
+              align-content: start;
+
+              // 分页/空状态占满整行，不参与商品列
+              .el-page,
+              .no-result {
+                  grid-column: 1 / -1;
+              }
+
+              // 卡片填满弹性列宽、图片随列宽保持正方形（覆盖 ProductCard 的固定 240px）
+              .product-card-container {
+                  width: 100%;
+              }
+              .product-card-container .pro_pic {
+                  width: 100%;
+                  height: auto;
+                  aspect-ratio: 1 / 1;
+              }
+          }
+      }
+  }
+}
+
+/* ---------- pages/member/browsingHistory/List.vue ---------- */
+.mp-browsing-list {
+  // .info-row {
+  //     box-sizing: content-box;
+  //     width: 1008px !important;
+  //     flex-shrink: 0;
+  // }
+
+  // .card-title {
+  //     white-space: nowrap;
+  //     font-size: 18px !important;
+  //     font-weight: 700 !important;
+  //     color: #1a1a1a !important;
+  // }
+  .collect-product {
+      width: 1008px !important;
+      .title-or-tabs {
+          .tag-and-input {
+              display: flex;
+              flex-direction: row;
+              justify-content: space-between;
+              width: 100%;
+              margin-left: 20px;
+
+              .tig-tabs {
+                  & > div {
+                      color: #333333;
+                      font-size: 16px;
+                      font-weight: 400;
+                      letter-spacing: 0;
+                      display: inline-block;
+                  }
+              }
+
+              .tig-font-style {
+                  font-size: 14px;
+              }
+
+              .image {
+                  margin-bottom: 20px;
+              }
+
+              .input {
+                  display: flex;
+                  align-items: center;
+              }
+          }
+      }
+      .page-body {
+          margin-top: 24px;
+          .collect-list-content {
+              display: grid;
+              grid-template-columns: repeat(var(--collect-columns, 4), minmax(0, 1fr));
+              gap: 8px;
+              align-content: start;
+
+              // 分页/空状态占满整行，不参与商品列
+              .el-page,
+              .no-result {
+                  grid-column: 1 / -1;
+              }
+
+              // 卡片填满弹性列宽、图片随列宽保持正方形（覆盖 ProductCard 的固定 240px）
+              .product-card-container {
+                  width: 100%;
+              }
+              .product-card-container .pro_pic {
+                  width: 100%;
+                  height: auto;
+                  aspect-ratio: 1 / 1;
+              }
+          }
+      }
+  }
+}

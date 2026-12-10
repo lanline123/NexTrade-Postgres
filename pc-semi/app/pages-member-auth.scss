@@ -1,0 +1,12 @@
+/* 会员中心 auth 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 auth 页面组加载，其余会员页不再下发。 */
+
+/* 绑定手机（member/BindMobilePhone.vue） */
+.bind-label { display: block; margin: 14px 0 6px; color: #333; font-size: 13px; }
+.bind-row { display: flex; gap: 10px; align-items: center; }
+.bind-area { height: 36px; padding: 0 8px; border: 1px solid #dcdcdc; border-radius: 4px; font-size: 13px; }
+.bind-input { flex: 1; height: 36px; padding: 0 10px; border: 1px solid #dcdcdc; border-radius: 4px; font-size: 14px; box-sizing: border-box; }
+.bind-tip { margin: 6px 0 0; color: #8c8c8c; font-size: 12px; }
+.bind-switch { margin: 12px 0; text-align: right; }
+.bind-switch button { border: 0; background: transparent; color: var(--pc-primary, #165dff); font-size: 13px; cursor: pointer; }

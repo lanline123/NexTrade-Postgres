@@ -2,8 +2,8 @@
  * 浏览历史 · Semi Design 现代化样式 v2（.mbh 命名空间，大胆版）
  *
  * 与 .mol/.miq/.mgl/.mcc/.mcl 同族设计语言，本页更强调"商品陈列"感：
- * 大图卡、悬浮删除、hover 上浮。旧版复刻样式（member-pages.scss 的
- * .mp-browsing-list/.history-grid 块）保留未删，用于回滚。
+ * 大图卡、悬浮删除、hover 上浮。旧版复刻样式（member-pages-browsinghistory.scss 的
+ * .mp-browsing-list/.history-grid 块，阶段 3 拆分后随本域加载）保留未删，用于回滚。
  */
 
 .mbh {

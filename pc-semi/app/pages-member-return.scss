@@ -1,0 +1,270 @@
+/* 会员中心 return 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 return 页面组加载，其余会员页不再下发。 */
+
+/* ===== /member/return/LogInfo 申请详情（源码对照 member/return/LogInfo.vue） ===== */
+.return-loginfo-tabs {
+  display: flex;
+  gap: 24px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.return-loginfo-tabs a {
+  padding: 10px 0;
+  color: #666;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.return-loginfo-tabs a.is-active {
+  color: #cc0c1c;
+  border-bottom-color: #cc0c1c;
+  font-weight: 600;
+}
+
+.member-return-loginfo {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 340px;
+}
+
+.member-return-loginfo .return-goods-tip {
+  padding: 10px 14px;
+  background: #fff7e6;
+  border: 1px solid #ffe1a8;
+  color: #b25c00;
+  font-size: 13px;
+  border-radius: 4px;
+}
+
+.member-return-loginfo .return-status-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 8px;
+}
+
+.member-return-loginfo .return-status-title {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.2;
+}
+
+.member-return-loginfo .return-status-actions {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.member-return-loginfo .return-status-sub {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 13px;
+  color: #8b8e97;
+}
+
+.member-return-loginfo .return-countdown {
+  color: #cc0c1c;
+  font-weight: 600;
+}
+
+.member-return-loginfo .return-form-card {
+  padding: 20px;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.member-return-loginfo .return-form-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.member-return-loginfo .return-form-field > label {
+  flex: 0 0 100px;
+  line-height: 30px;
+  color: #333;
+  text-align: right;
+}
+
+.member-return-loginfo .return-form-field .required {
+  color: #cc0c1c;
+  font-style: normal;
+  margin-left: 2px;
+}
+
+.member-return-loginfo .return-form-field input,
+.member-return-loginfo .return-form-field textarea {
+  flex: 1;
+  max-width: 600px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #333;
+  background: #fff;
+}
+
+.member-return-loginfo .return-form-field textarea {
+  resize: vertical;
+}
+
+.member-return-loginfo .return-form-actions {
+  display: flex;
+  justify-content: flex-start;
+  padding-left: 112px;
+}
+
+.member-return-loginfo .return-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.member-return-loginfo .return-upload-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.member-return-loginfo .return-upload-item {
+  position: relative;
+  width: 80px;
+  height: 80px;
+}
+
+.member-return-loginfo .return-upload-item img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  cursor: zoom-in;
+  display: block;
+}
+
+.member-return-loginfo .return-upload-item button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+
+.member-return-loginfo .return-info-card {
+  border: 0;
+}
+
+.member-return-loginfo .return-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+.member-return-loginfo .return-table th {
+  background: #f5f5f5;
+  border: 1px solid #ddd;
+  padding: 8px 10px;
+  text-align: left;
+  font-weight: 600;
+  color: #333;
+}
+
+.member-return-loginfo .return-table td {
+  border: 1px solid #e8e8e8;
+  padding: 10px;
+  color: #333;
+  vertical-align: top;
+}
+
+.member-return-loginfo .return-table--detail td:first-child {
+  width: 120px;
+  color: #666;
+}
+
+.member-return-loginfo .return-product {
+  display: flex;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.member-return-loginfo .return-product img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.member-return-loginfo .return-product__sn {
+  font-size: 12px;
+  color: #999;
+}
+
+.member-return-loginfo .return-product__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 20px;
+  max-height: 40px;
+  word-break: break-word;
+}
+
+.member-return-loginfo .return-product__sku {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 20px;
+  color: #999;
+}
+
+.member-return-loginfo .return-pics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.member-return-loginfo .return-log-message {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.member-return-loginfo .return-empty {
+  text-align: center;
+  color: #999;
+  padding: 18px 0;
+}
+
+.member-return-loginfo .return-loginfo-links {
+  display: flex;
+  gap: 20px;
+}
+
+.member-return-loginfo .return-loginfo-links a {
+  color: #005ea7;
+  text-decoration: none;
+}
+
+/* 售后申请凭证上传（return/Info.vue） */
+.aftersales-pics { display: flex; flex-wrap: wrap; gap: 10px; }
+.aftersales-pics__item { position: relative; width: 72px; height: 72px; border-radius: 6px; overflow: hidden; }
+.aftersales-pics__item img { width: 100%; height: 100%; object-fit: cover; }
+.aftersales-pics__item button { position: absolute; top: 0; right: 0; width: 18px; height: 18px; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; line-height: 18px; cursor: pointer; }
+.aftersales-pics__pick { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border: 1px dashed #d9d9d9; border-radius: 6px; color: #8c8c8c; font-size: 12px; cursor: pointer; }
+.aftersales-pics__pick:hover { border-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }

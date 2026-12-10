@@ -1,0 +1,136 @@
+/* 会员中心 home 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 home 页面组加载，其余会员页不再下发。 */
+
+/* ===== 会员中心（member/index.vue 原版尺寸） ===== */
+.mc-wrap { width: 1264px; max-width: 100%; margin: 0 auto; padding: 30px 0 40px; }
+.mc-title { margin: 0 0 16px; color: #1a1a1a; font-size: 22px; font-weight: 700; }
+
+/* 用户信息 */
+.mc-user { display: flex; align-items: center; padding: 20px 24px; border-radius: 6px; background: #f5f6fa; }
+.mc-user__avatar { width: 60px; height: 60px; margin-right: 20px; border-radius: 50%; overflow: hidden; background: #fff; flex: 0 0 auto; }
+.mc-user__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.mc-user__col { display: flex; flex-direction: column; justify-content: space-between; height: 76px; }
+.mc-user__name { display: flex; align-items: center; gap: 10px; color: #212121; font-size: 28px; font-weight: 700; line-height: 28px; }
+.mc-user__rank { width: 20px; height: 20px; }
+/* 企业认证徽章：对齐原版 AuthBadge —— 已认证=橙(#f8aa19)，未认证=灰(#c6c6c6) */
+.mc-user__auth {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 20px; padding-right: 7px; box-sizing: border-box;
+  border: 1px solid #c6c6c6; border-radius: 100px;
+  color: #999; font-size: 12px; line-height: 18px; text-decoration: none; white-space: nowrap;
+}
+.mc-user__auth.is-verified { border-color: #f8aa19; color: #f8aa19; }
+.mc-user__auth-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; margin: -1px 0 -1px -1px;
+  border-radius: 50%; background: #c6c6c6; flex: 0 0 auto;
+}
+.mc-user__auth-ico svg { width: 12px; height: 12px; display: block; }
+.mc-user__auth.is-verified .mc-user__auth-ico { background: #f8aa19; }
+.mc-user__auth:hover { opacity: .85; }
+.mc-user__links { display: flex; gap: 32px; }
+.mc-user__links a { color: #000; font-size: 16px; text-decoration: none; }
+.mc-user__links a:hover { color: var(--pc-primary, #165dff); }
+
+/* 订单快捷入口 */
+.mc-orders { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding: 20px 24px; border-radius: 6px; background: #f5f6fa; }
+.mc-orders__title { display: flex; align-items: center; gap: 8px; color: #1a1a1a; font-size: 20px; text-decoration: none; }
+.mc-orders__title:hover { color: var(--pc-primary, #165dff); }
+.mc-orders__title i { font-style: normal; color: #888b94; }
+.mc-orders__item { display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: 224px; height: 60px; padding: 10px 0; border-radius: 6px; background: #fff; color: inherit; text-decoration: none; }
+.mc-orders__item:hover { background: #fff; box-shadow: 0 4px 12px rgba(16,24,40,.06); }
+.mc-orders__item b { color: #1a1a1a; font-size: 24px; font-weight: 400; line-height: 24px; }
+.mc-orders__item span { color: #1a1a1a; font-size: 18px; line-height: 24px; }
+
+/* 三张快捷卡 */
+.mc-cards { display: flex; justify-content: space-between; gap: 16px; margin-top: 32px; }
+.mc-cards__item { display: flex; flex-direction: column; justify-content: space-between; width: 33%; height: 64px; padding: 24px 24px 16px; border-radius: 6px; background: #f5f6fa; color: inherit; text-decoration: none; }
+.mc-cards__item:hover { background: #f0f1f5; }
+.mc-cards__top { display: flex; align-items: baseline; justify-content: space-between; color: #1a1a1a; font-size: 22px; font-weight: 600; line-height: 22px; }
+.mc-cards__top em { margin-left: 6px; font-style: normal; }
+.mc-cards__top i { font-style: normal; color: #888b94; font-size: 18px; }
+.mc-cards__sub { color: #888b94; font-size: 18px; line-height: 24px; }
+
+/* 精选好物 —— 卡片（ProductCard）与标题（.com-pc-title）统一走
+   src/components/product/product-card.scss，此处只留容器与加载提示 */
+.mc-recommend { margin-top: 40px; }
+.mc-recommend .com-pc-title { margin-bottom: 32px; }
+.mc-recommend__more { padding: 20px 0 4px; text-align: center; color: #98a2b3; font-size: 14px; line-height: 20px; }
+
+.mc-card { background: #fff; border-radius: 6px; padding: 24px; }
+.mc-login { text-align: center; }
+.mc-login__btn { display: inline-block; margin-top: 12px; padding: 8px 20px; border-radius: 6px; background: var(--pc-primary, #165dff); color: #fff; text-decoration: none; }
+
+@media (max-width: 1300px) {
+  .mc-wrap { width: 100%; padding: 20px 16px 32px; box-sizing: border-box; }
+  .mc-orders { flex-wrap: wrap; }
+  .mc-orders__item { width: calc(50% - 8px); }
+  .mc-cards { flex-direction: column; }
+  .mc-cards__item { width: 100%; box-sizing: border-box; }
+  .mc-user__name { font-size: 22px; }
+}
+
+/* ===== 会员中心优化补丁 ===== */
+.mc-user__avatar.is-empty { display: flex; align-items: center; justify-content: center; background: var(--pc-primary, #165dff); color: #fff; font-size: 24px; font-weight: 600; }
+.mc-user__avatar.is-empty span { line-height: 1; }
+
+.mc-orders__title svg { color: var(--pc-primary, #165dff); }
+.mc-cards__label { display: inline-flex; align-items: center; gap: 8px; }
+.mc-cards__label svg { color: var(--pc-primary, #165dff); }
+
+.mc-orders__item { transition: box-shadow .18s ease, transform .18s ease; }
+.mc-orders__item:hover { transform: translateY(-2px); }
+
+.mc-cards__item { transition: background-color .18s ease, box-shadow .18s ease; }
+.mc-cards__item:hover { box-shadow: 0 6px 18px rgba(16, 24, 40, .06); }
+
+
+/* 骨架屏 */
+.mc-skeleton { display: flex; flex-direction: column; gap: 20px; }
+.mc-skeleton__user { display: flex; align-items: center; gap: 20px; padding: 20px 24px; border-radius: 6px; background: #f5f6fa; }
+.mc-skeleton__row { display: flex; gap: 16px; }
+.mc-skeleton__row > * { flex: 1; }
+
+@media (max-width: 1300px) {
+  .mc-user { padding: 16px; }
+  .mc-user__name { font-size: 20px; line-height: 24px; }
+  .mc-user__col { height: auto; gap: 8px; }
+  .mc-user__links { flex-wrap: wrap; gap: 14px; }
+  .mc-user__links a { font-size: 14px; }
+  .mc-orders__item { width: calc(50% - 8px); height: 64px; }
+  .mc-orders__item b { font-size: 20px; }
+  .mc-orders__item span { font-size: 14px; }
+  .mc-cards__top { font-size: 18px; }
+  .mc-cards__sub { font-size: 14px; }
+  .mc-cards__item { height: auto; padding: 18px 16px 14px; }
+}
+
+/* 商品栅格卡片（搜索/分类/列表共用 ProductGrid） */
+
+/* 区块标题统一：主色竖条 + 20px/700 */
+.mc-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mc-title::before {
+  content: '';
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--pc-primary, #1456f0);
+}
+
+/* 会员中心表面升级 */
+.mc-user,
+.mc-orders,
+.mc-cards__item { border-radius: var(--ui-radius-lg); }
+.mc-user { background: linear-gradient(180deg, #f7f8fa, #f2f4f7); }
+.mc-orders { background: var(--ui-bg-soft); }
+.mc-cards__item { background: var(--ui-bg-soft); border: 1px solid transparent; }
+.mc-cards__item:hover { border-color: var(--ui-border); background: #fff; }
+.mc-order__item, .mc-orders__item { border: 1px solid var(--ui-border-soft); }
+
+/* 会员中心页面底色，衬托白卡 */
+.mc-page { background: #fff; }

@@ -1,0 +1,45 @@
+/* 会员中心 group 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 group 页面组加载，其余会员页不再下发。 */
+
+/* 拼团详情倒计时与邀请（member/group/Info.vue） */
+.groupon-detail__countdown { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; }
+.groupon-detail__countdown-label { color: #8c8c8c; }
+.groupon-detail__countdown-time { padding: 2px 8px; border-radius: 4px; background: #1a1a1a; color: #fff; font-variant-numeric: tabular-nums; }
+.groupon-detail__countdown .is-ended { color: #8c8c8c; }
+.groupon-detail__cta { display: flex; gap: 12px; }
+.groupon-detail__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.groupon-invite__input { width: 100%; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 6px; color: #333; font-size: 13px; }
+.groupon-invite__tip { margin: 10px 0 0; color: #8c8c8c; font-size: 12px; }
+
+/* 拼团详情补充（member/group/Info.vue） */
+.groupon-detail__origin { margin-left: 10px; color: #bbb; font-size: 13px; font-weight: 400; }
+.groupon-detail__meta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: #666; font-size: 13px; }
+.groupon-user { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
+.groupon-user.is-leader img { border: 2px solid var(--pc-primary); border-radius: 50%; }
+.groupon-user__badge { position: absolute; top: -6px; left: 50%; padding: 0 6px; border-radius: 6px; background: var(--pc-primary); color: #fff; font-size: 10px; line-height: 16px; transform: translateX(-50%); }
+.groupon-user__avatar-placeholder { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px dashed #d9d9d9; border-radius: 50%; color: #bbb; }
+.groupon-detail__flow { margin-top: 20px; }
+.groupon-flow { display: flex; gap: 12px; margin-top: 10px; }
+.groupon-flow__item { display: flex; flex: 1; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 6px; background: #f7f8fa; color: #8c8c8c; font-size: 13px; }
+.groupon-flow__item b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #e5e5e5; color: #fff; font-size: 12px; }
+.groupon-flow__item.is-done { background: #f0f9eb; color: #52a940; }
+.groupon-flow__item.is-done b { background: #52a940; }
+.groupon-order { margin-top: 16px; padding: 16px 20px; border-radius: 6px; background: #fff; }
+.groupon-order h3 { margin: 0 0 12px; font-size: 15px; }
+.groupon-order__sn { margin-bottom: 10px; color: #666; font-size: 13px; }
+.groupon-order__sn strong { color: #1a1a1a; }
+.groupon-order__sn span { margin-left: 12px; color: var(--pc-primary); }
+.groupon-order__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.groupon-order__table th { padding: 10px 8px; background: #fafafa; color: #666; font-weight: 500; text-align: left; }
+.groupon-order__table td { padding: 10px 8px; border-bottom: 1px solid #f5f5f5; }
+.groupon-order__product { display: flex; align-items: center; gap: 10px; }
+.groupon-order__product img { width: 48px; height: 48px; border-radius: 4px; object-fit: cover; }
+.groupon-order__amounts { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed #f0f0f0; }
+.groupon-order__amounts > div { display: flex; justify-content: flex-end; gap: 24px; color: #333; font-size: 13px; }
+.groupon-order__amounts .is-discount b { color: var(--pc-primary); }
+.groupon-order__total b { color: var(--pc-primary); font-size: 18px; }
+@media (max-width: 900px) {
+  .groupon-flow { flex-direction: column; }
+  .groupon-order__table { display: block; overflow-x: auto; }
+}

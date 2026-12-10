@@ -1,0 +1,8 @@
+/* 会员中心 invoicetitle 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 invoicetitle 页面组加载，其余会员页不再下发。 */
+
+/* 开票申请提示（member/orderinvoice/Info.vue） */
+.invoice-hint { margin: 2px 0; color: #8c8c8c; font-size: 12px; line-height: 1.7; }
+.invoice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.invoice-actions a { color: var(--pc-primary, #165dff); font-size: 13px; text-decoration: none; }

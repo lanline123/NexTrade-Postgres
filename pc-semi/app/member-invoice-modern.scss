@@ -2,7 +2,7 @@
  * 增票资质 · Semi Design 现代化样式（.miq 命名空间）
  *
  * 与订单列表现代化（.mol）同一套设计语言：白卡 + 圆角 + 浅描边 + Semi 变量。
- * 旧版复刻样式（member-pages.scss 的 .mp-userinvoice-info 系）保留未删，用于回滚。
+ * 旧版复刻样式（member-pages-userinvoice.scss 的 .mp-userinvoice-info 系，阶段 3 拆分后随本域加载）保留未删，用于回滚。
  */
 
 .miq {

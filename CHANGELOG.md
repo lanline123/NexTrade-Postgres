@@ -1,3 +1,13 @@
+## 2026-12-11 批次 · PC 会员中心性能专项阶段 3（会员 CSS 按域拆分）
+
+### 变更
+
+- **背景**：性能审计四阶段方案阶段 3（阶段 0+1、阶段 2 Layout 持久化已落地）。此前 `app/member/layout.tsx` 一次引入 10 份会员样式（源码约 209KB），每个会员页（含登录/注册/找回/绑手机）全量下发会员专属 CSS（现网 2 chunk、gzip 约 22.4KB/解压 146KB）。本批按域拆分，收益上限即该 22KB gzip 量级、且 chunk 有浏览器缓存，不夸大；阶段 4（数据注水/骨架）未动。
+- **拆分映射**：公共件 `member-base.scss`（会员内容区壳）+ 新增 `member-common.scss`（自 member-order 逐字搬运的外壳布局两节）随 `(shell)` layout 加载；业务样式随页面组 segment layout 加载——`pages-member.scss`/`member-order.scss`/`member-pages.scss` 三份混合文件按原小节逐字切为 `pages-member-<域>.scss`/`member-order-<域>.scss`/`member-pages-<域>.scss` 切片（小节相对顺序不变、声明零改动），现代化域文件（order/invoice/group/comment/history-modern）与 `member-home.scss` 整份随其使用域（含跨域复用：如订单发票页复用 .mol/.mcc/.mgl、评价页复用 .mol）；会员首页切片随 `(shell)/page.tsx`；auth 四页新增 `(auth)/layout.tsx` 只带绑手机节 + el 控件替身/工具类节（源码约 7.2KB），不再带会员业务 CSS，`member-base` 选择器均以 `.pc-member-shell__main` 为祖先、auth 页无此祖先故不引入。三份原混合文件删除，`app/member/layout.tsx` 只留登录守卫；`gen-member-pages-scss.mjs` 加拆分警告注释。
+- **归域依据**：逐域计算页面可达组件类名集合（import 图递归），样式小节以其锚点类是否被该域使用归域，多域共用小节在各域切片中各一份（位置保原序）；无任何页面引用锚点的死样式/旧版复刻回滚样式（.mc-* 首页旧结构、.comment-card/.collect-shop__*/.pin-*/.msg-* 旧结构、.mp-group-*/.mp-orderinvoice-list/.mp-invoice-dialog、memberOrder/.order-list 旧订单卡等）不删除，保留在其名义域切片内随该域加载。
+- **级联等价验证**：脚本逐域比对拆分前后生效规则集（1423 条规则展开嵌套后按锚点相关性过滤）：33 个页面组（31 shell 域+首页+auth）相关规则零缺失；唯一顺序变化是 pages-member 切片改在 member-base/member-common 之后加载，全部翻转对经选择器/特异性/属性/目标元素判定无一可改变胜出声明（有害翻转 0）；切片内容逐字搬运校验与括号平衡校验通过。不改视觉，登录态视觉待用户终验。
+- 功能来源：我方新增（CSS 按域拆分为我方工程优化；全部样式声明与呈现口径原版有、逐字保留）。
+
 ## 2026-12-11 批次 · PC 顶部工具栏整改 P1（单形态收敛 + 入口 variant 化 + 样式单层治理）
 
 ### 变更

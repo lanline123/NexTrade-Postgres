@@ -1,0 +1,22 @@
+/* 会员中心 orderinvoice 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 orderinvoice 页面组加载，其余会员页不再下发。 */
+
+/* 发票详情 / 重新申请（orderInvoice/Info.vue） */
+.invoice-detail__status { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; margin-bottom: 16px; border-radius: 6px; background: #f5f7fa; font-size: 14px; }
+.invoice-detail__status.is-1 { background: #f0f9eb; color: #52a940; }
+.invoice-detail__status.is-2 { background: #fff2f0; color: #d4380d; }
+.invoice-detail__status.is-3 { background: #f5f5f5; color: #8c8c8c; }
+.invoice-detail__reply { color: #d4380d; font-size: 13px; }
+.invoice-detail__list { margin: 0; padding: 0; }
+.invoice-detail__list > div { display: flex; padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+.invoice-detail__list dt { flex: 0 0 130px; margin: 0; color: #8c8c8c; }
+.invoice-detail__list dd { flex: 1; margin: 0; color: #1a1a1a; word-break: break-all; }
+.invoice-detail__img { margin-top: 16px; }
+.invoice-detail__img img { max-width: 260px; border-radius: 6px; border: 1px solid #f0f0f0; }
+.invoice-detail__actions { display: flex; gap: 12px; margin-top: 20px; }
+
+/* 开票申请提示（member/orderinvoice/Info.vue） */
+.invoice-hint { margin: 2px 0; color: #8c8c8c; font-size: 12px; line-height: 1.7; }
+.invoice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.invoice-actions a { color: var(--pc-primary, #165dff); font-size: 13px; text-decoration: none; }

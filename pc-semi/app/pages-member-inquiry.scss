@@ -1,0 +1,15 @@
+/* 会员中心 inquiry 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 inquiry 页面组加载，其余会员页不再下发。 */
+
+/* 询价详情（member/inquiry/Info.vue） */
+.inquiry-detail__status { display: flex; align-items: center; gap: 8px; padding: 12px 16px; margin-bottom: 12px; border-radius: 6px; background: #fff7e6; color: #ad6800; font-size: 14px; }
+.inquiry-detail__status.is-1 { background: #f0f9eb; color: #52a940; }
+.inquiry-detail__status.is-2 { background: #f5f5f5; color: #8c8c8c; }
+.inquiry-detail__status-icon { font-size: 16px; }
+.inquiry-detail__market { margin-left: 8px; color: #bbb; font-size: 13px; text-decoration: line-through; }
+.inquiry-detail__shop-price { margin-left: 8px; color: var(--pc-primary); font-size: 14px; font-weight: 600; }
+.inquiry-detail__meta { margin: 12px 0; padding: 0; }
+.inquiry-detail__meta > div { display: flex; padding: 6px 0; font-size: 14px; }
+.inquiry-detail__meta dt { flex: 0 0 100px; margin: 0; color: #8c8c8c; }
+.inquiry-detail__meta dd { flex: 1; margin: 0; color: #1a1a1a; }

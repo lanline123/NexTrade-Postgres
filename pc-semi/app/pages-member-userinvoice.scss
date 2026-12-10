@@ -1,0 +1,7 @@
+/* 会员中心 userinvoice 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 userinvoice 页面组加载，其余会员页不再下发。 */
+
+/* 增票资质页（member/userinvoice/Info.vue） */
+.invoice-title { margin: 0 0 8px; font-size: 16px; }
+.invoice-hint--strong { color: #333; font-weight: 500; }

@@ -1,0 +1,107 @@
+/* 会员中心 userinvoice 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 userinvoice 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/userInvoice/Info.vue ---------- */
+.mp-userinvoice-info {
+  .invoice-info-content {
+      background: #fff;
+      border: 0;
+      padding: 20px 0;
+      margin-bottom: 10px;
+      line-height: 1.5;
+
+      .title-tips {
+          color: #999999;
+          margin-bottom: 10px;
+      }
+
+      .tips {
+          font-size: 14px;
+      }
+
+      .mb-tips {
+          color: #999999;
+          margin-bottom: 10px;
+      }
+
+      .remind-box {
+          margin-top: 20px;
+          background: none repeat scroll 0 0 #fffdee;
+          border: 1px solid #edd28b;
+          padding: 10px;
+
+          .error-info {
+              font-size: 14px;
+              color: #666;
+              margin-top: 10px;
+          }
+      }
+
+      .update {
+          cursor: pointer;
+          color: #09f;
+      }
+
+      .form-body {
+          width: 500px;
+
+          .el-form-item__label {
+              white-space: nowrap;
+          }
+      }
+
+      .form-item {
+          & > .label {
+              width: 100px;
+              text-align: right;
+          }
+      }
+  }
+
+  .bt-content {
+      min-height: 340px;
+  }
+
+  .gray {
+      color: #999999;
+  }
+
+  .orange {
+      color: #ff6c00;
+  }
+
+  .green {
+      color: green;
+  }
+
+  .red {
+      color: red;
+  }
+}
+
+/* ---------- pages/member/userInvoice/confirmInfo.vue ---------- */
+.mp-userinvoice-confirm {
+  .container {
+      margin-top: 32px;
+  }
+  .confirm-info-content {
+      background: #fff;
+      border: 0;
+      padding: 20px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+
+      .tips {
+          line-height: 3;
+          color: #666;
+
+          .title {
+              font-size: 18px;
+              width: 100%;
+              text-align: center;
+              font-weight: bold;
+          }
+      }
+  }
+}

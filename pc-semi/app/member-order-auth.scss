@@ -1,0 +1,298 @@
+/* 会员中心 auth 域样式（性能专项阶段 3 按域拆分）——自 member-order.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 auth 页面组加载，其余会员页不再下发。 */
+
+/* =========================================================================
+ * 会员中心公共件 · 来自 assets/css/member/member.less:291-308
+ * 生成器把各页 <style> 里的 `@import "/assets/css/member/member"` 去掉了
+ * （那份公共壳已在 app/member-order.scss），但下面这两条是**无前缀的全局类**，
+ * 旧版页面模板直接写 class="big-button ml10"，需要平铺到全局才生效。
+ * ========================================================================= */
+
+.big-button {
+  -moz-border-radius: 4px;
+  -webkit-border-radius: 4px;
+  border-radius: 4px;
+  line-height: 42px;
+  width: 218px;
+  height: 42px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.ml10 {
+  margin-left: 10px;
+}
+
+.font-color {
+  color: var(--general);
+}
+
+/* 主色按钮（旧版 element-plus type="primary"）：充值、去付款等处用到 */
+.mp-el-button--primary {
+  border-color: var(--general);
+  background: var(--general);
+  color: #fff;
+}
+
+.mp-el-button--primary:hover {
+  border-color: var(--general);
+  color: #fff;
+  opacity: 0.9;
+}
+
+/* element-plus 内建控件的静态还原（库不在仓库里，按官方默认外观写死数值）。
+   只有旧版页面显式覆盖过的属主（如 .card .el-input__inner 的 font-size）仍在生成块里。 */
+.el-input-number,
+.el-input {
+  display: inline-block;
+  width: 100%;
+}
+
+.el-input__inner {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 15px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #606266;
+  font-size: 14px;
+  line-height: 32px;
+  text-align: center;
+  outline: none;
+}
+
+.mp-el-radio__original,
+.mp-checkbox__original {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  margin: 0;
+}
+
+.mp-el-radio__inner {
+  box-sizing: border-box;
+  display: inline-block;
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #dcdfe6;
+  border-radius: 100%;
+  background: #fff;
+  flex: 0 0 auto;
+}
+
+.mp-el-radio__inner.is-checked {
+  border-color: var(--general);
+  background: var(--general);
+}
+
+.mp-el-radio__inner.is-checked::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 100%;
+  background: #fff;
+}
+
+/* 本仓没有旧版的 /member/account/src/{channel} 支付页，二维码兜底块沿用同一个内容容器 */
+.mp-account-deposit .no-qr {
+  text-align: center;
+}
+
+.mp-account-deposit .no-qr img {
+  margin: 16px auto;
+}
+
+/* =========================================================================
+ * assets/css/global.less:227-332 通用工具类（旧版模板里直接写 class="flex justify-between mb10"，
+ * 这些类在 global.less 里，不在任何页面的 <style scoped> 里，所以生成器抓不到，这里逐条照抄）
+ * ========================================================================= */
+
+.mt10 {
+  margin-top: 10px;
+}
+
+.mb10 {
+  margin-bottom: 10px;
+}
+
+.flex {
+  display: flex;
+}
+
+.flex-column {
+  flex-direction: column;
+}
+
+.justify-start {
+  justify-content: flex-start;
+}
+
+.justify-end {
+  justify-content: flex-end;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.justify-around {
+  justify-content: space-around;
+}
+
+.align-start {
+  align-items: flex-start !important;
+}
+
+.align-end {
+  align-items: flex-end;
+}
+
+.align-center {
+  align-items: center;
+}
+
+.align-baseline {
+  align-items: baseline;
+}
+
+.flex-wrap {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.hand-pointer,
+a {
+  cursor: pointer;
+}
+
+.ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =========================================================================
+ * element-plus 表单 / 单选按钮 / 文本域的外观（库不在仓库里，按官方默认值静态还原；
+ * 旧版页面自己覆盖过的数值仍在 app/member-pages.scss 的生成块里生效）
+ * ========================================================================= */
+
+.el-form-item {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+
+.el-form-item__label {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 100px;
+  padding: 0 12px 0 0;
+  text-align: right;
+  line-height: 32px;
+  vertical-align: middle;
+}
+
+.el-form-item__content {
+  flex: 1;
+  min-width: 0;
+  line-height: 32px;
+}
+
+/* 旧版 InfoCard.vue 用 label-width="auto"：标签按内容宽度 */
+.mp-el-form--auto .el-form-item__label {
+  width: auto;
+  min-width: 84px;
+}
+
+.el-form-item__content > .el-input__inner,
+.el-form-item__content > .el-textarea__inner {
+  width: 100%;
+}
+
+.el-textarea__inner {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 5px 15px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #606266;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.el-radio-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 0;
+}
+
+.el-radio-button {
+  position: relative;
+  display: inline-block;
+}
+
+.el-radio-button__inner {
+  display: inline-block;
+  line-height: 1;
+  padding: 12px 19px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #606266;
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  border-left: 0;
+  cursor: pointer;
+  outline: none;
+}
+
+.el-radio-button:first-child .el-radio-button__inner {
+  border-left: 1px solid #dcdfe6;
+  border-radius: 4px 0 0 4px;
+  box-shadow: -1px 0 0 0 #dcdfe6;
+}
+
+.el-radio-button:last-child .el-radio-button__inner {
+  border-radius: 0 4px 4px 0;
+}
+
+.el-radio-button__inner.is-active {
+  background: var(--general);
+  border-color: var(--general);
+  color: #fff;
+  box-shadow: -1px 0 0 0 var(--general);
+}
+
+.el-select {
+  display: inline-block;
+  width: 100%;
+}
+
+.el-select__wrapper {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 15px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #606266;
+  font-size: 14px;
+}

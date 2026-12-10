@@ -1,0 +1,22 @@
+/* 会员中心 usercertification 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 usercertification 页面组加载，其余会员页不再下发。 */
+
+/* 实名认证：有效期区间 + 证件照/营业执照上传（userCertification/Info.vue） */
+.cert-range { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.cert-range input[type="date"] { flex: 1; padding: 6px 10px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 13px; }
+.cert-range input[disabled] { background: #f5f5f5; color: #bbb; }
+.cert-uploads { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.cert-upload { display: flex; align-items: center; gap: 8px; }
+.cert-upload__label { color: #666; font-size: 13px; }
+.cert-upload__thumb { position: relative; width: 72px; height: 72px; border-radius: 6px; overflow: hidden; }
+.cert-upload__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cert-upload__thumb button { position: absolute; top: 0; right: 0; width: 18px; height: 18px; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; line-height: 18px; cursor: pointer; }
+.cert-upload__pick { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border: 1px dashed #d9d9d9; border-radius: 6px; color: #8c8c8c; font-size: 12px; cursor: pointer; }
+.cert-upload__pick:hover { border-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }
+
+/* 实名认证分节（member/usercertification/Info.vue） */
+.cert-section { margin: 18px 0 10px; padding-left: 10px; border-left: 3px solid var(--pc-primary, #165dff); color: #1a1a1a; font-size: 15px; font-weight: 600; }
+.cert-field-tip { margin: 4px 0 8px; color: #8c8c8c; font-size: 12px; line-height: 1.6; }
+.cert-readonly__title { margin: 0 0 6px; font-size: 16px; }
+.cert-readonly__sub { margin-bottom: 12px; color: #8c8c8c; font-size: 13px; }

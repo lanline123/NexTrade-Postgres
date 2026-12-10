@@ -1,0 +1,104 @@
+/* 会员中心 collectshop 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 collectshop 页面组加载，其余会员页不再下发。 */
+
+/* 收藏店铺（collectShop/List.vue） */
+.collect-shop__item { display: flex; gap: 16px; padding: 16px; border: 1px solid #f0f0f0; border-radius: 6px; margin-bottom: 16px; }
+.collect-shop__left { display: flex; flex: 0 0 200px; flex-direction: column; align-items: center; gap: 10px; padding-right: 16px; border-right: 1px solid #f0f0f0; }
+.collect-shop__logo { width: 80px; height: 80px; overflow: hidden; border-radius: 6px; }
+.collect-shop__logo img { width: 100%; height: 100%; object-fit: contain; }
+.collect-shop__name { color: #1a1a1a; font-size: 15px; font-weight: 600; text-align: center; text-decoration: none; }
+.collect-shop__ops { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.collect-shop__btn { padding: 4px 10px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff; color: #333; font-size: 12px; text-decoration: none; cursor: pointer; }
+.collect-shop__btn:hover { border-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }
+.collect-shop__cancel { color: #8c8c8c; }
+.collect-shop__right { flex: 1; min-width: 0; }
+.collect-shop__tabs { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.collect-shop__tabs-left { display: flex; gap: 16px; }
+.collect-shop__tabs-left button { padding: 4px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
+.collect-shop__tabs-left button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }
+.collect-shop__tabs-right { display: flex; gap: 6px; }
+.collect-shop__tabs-right button { width: 24px; height: 24px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff; color: #666; cursor: pointer; }
+.collect-shop__tabs-right button[disabled] { color: #d9d9d9; cursor: not-allowed; }
+.collect-shop__products { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.collect-shop__product { display: flex; flex-direction: column; gap: 6px; color: #1a1a1a; text-decoration: none; }
+.collect-shop__product img { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
+.collect-shop__product-name { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.collect-shop__product b { color: var(--pc-primary); font-size: 14px; }
+.collect-shop__empty { color: #bbb; font-size: 13px; }
+@media (max-width: 900px) {
+  .collect-shop__item { flex-direction: column; }
+  .collect-shop__left { flex: none; border-right: 0; border-bottom: 1px solid #f0f0f0; padding: 0 0 12px; }
+  .collect-shop__products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------------- 心愿单 / 收藏商品 ----------------
+   源码对照：view/pc/pages/member/collectproduct/List.vue (+ assets/css/member/member.less)
+   以及 components/product/ProductCard.vue 的卡片结构。
+   左侧 MemberNav / TopJumpBar 由 .pc-member-shell 承担，这里只还原右侧 info-row。 */
+.collect-product {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 420px;
+  padding: 0 32px 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+
+  .title-or-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 72px;
+
+    .card-title {
+      display: inline-block;
+      color: #000;
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 24px;
+      letter-spacing: 0;
+    }
+  }
+
+  .page-body { margin-top: 24px; }
+
+  .collect-list-content {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--collect-columns, 4), minmax(0, 1fr));
+    gap: 8px;
+    align-content: start;
+    min-height: 300px;
+
+    /* 分页 / 空状态 / 加载遮罩占满整行，不参与商品列 */
+    > .no-result,
+    > .collect-product__pagination,
+    > .collect-list-loading { grid-column: 1 / -1; }
+  }
+}
+
+.collect-product__count { color: #888b94; font-size: 14px; }
+.collect-product__login {
+  margin-top: 16px;
+  padding: 8px 24px;
+  border-radius: 6px;
+  background: var(--pc-primary, #1456f0);
+  color: #fff;
+  font-size: 14px;
+  text-decoration: none;
+}
+.collect-product__pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding-top: 20px;
+}
+.collect-list-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  background: rgba(255, 255, 255, .65);
+}
