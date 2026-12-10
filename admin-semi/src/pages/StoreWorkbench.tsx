@@ -359,7 +359,7 @@ export default function StoreWorkbench() {
   ];
 
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto', padding: '12px 4px 32px' }}>
+    <div style={{ padding: '12px 0 32px' }}>
       {/* ===== 概览 ===== */}
       <Card style={{ marginBottom: 12 }} bodyStyle={{ padding: 16 }}>
         <div
