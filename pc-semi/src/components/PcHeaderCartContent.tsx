@@ -6,13 +6,14 @@
  * 仅 logo + 「购物车」标题 + 搜索框（无分类/导航），span 底部用 bottomDividerType 控制。
  * - bottomDividerType：0=不展示 / 1=阴影 / 其它=边框（购物车页默认边框）
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import PcSearchBox from '@/components/PcSearchBox';
 import PcShopSearchInput from '@/components/PcShopSearchInput';
 import type { PcHeaderConfig } from '@/decorate/types';
 import { imageUrl } from '@/decorate/components/common';
+import { ensureHeaderData, useHeaderStore } from '@/lib/header-store';
 
 export default function PcHeaderCartContent({
   config,
@@ -28,7 +29,8 @@ export default function PcHeaderCartContent({
   const { t } = useTranslation();
   const header = (config || {}) as Record<string, any>;
   const [siteLogo, setSiteLogo] = useState('');
-  const [cartCount, setCartCount] = useState(0);
+  const headerStore = useHeaderStore();
+  const cartCount = headerStore.cartCount;
 
   const logoSrc = imageUrl(header.logoPic) || siteLogo;
   const logoWidth = Number(header.logoWidth) || 110;
@@ -37,42 +39,15 @@ export default function PcHeaderCartContent({
   const logoAlignClass = logoAlign === 2 ? 'logo--center' : logoAlign === 3 ? 'logo--right' : 'logo--left';
 
   useEffect(() => {
-    if (imageUrl(header.logoPic)) return;
-    let cancelled = false;
-    fetch('/api/common/config/base')
-      .then((response) => response.json())
-      .then((json) => {
-        const url = json?.data?.shopLogo;
-        if (!cancelled && typeof url === 'string' && url) setSiteLogo(url);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    // logo 兜底与购物车数走头部共享层单源（pc-cart-change 由 store 统一监听）
+    ensureHeaderData({ cart: true, base: !imageUrl(header.logoPic) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const refreshCartCount = useCallback(() => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) return;
-    let cancelled = false;
-    fetch('/api/cart/cart/list', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-      .then((response) => response.json())
-      .then((json) => {
-        if (!cancelled) setCartCount(Number(json?.data?.total?.totalCount || 0));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   useEffect(() => {
-    void refreshCartCount();
-    // 旧版购物车每次变更后调 asyncGetCartCount 同步头部角标（index.vue:591 _getCartCount）
-    window.addEventListener('pc-cart-change', refreshCartCount);
-    return () => window.removeEventListener('pc-cart-change', refreshCartCount);
-  }, [refreshCartCount]);
+    const url = headerStore.base?.shopLogo;
+    if (!siteLogo && typeof url === 'string' && url) setSiteLogo(url);
+  }, [headerStore.base, siteLogo]);
 
   const rawDivider = header.bottomDividerType;
   const dividerClass = rawDivider === 0 ? 'pc-header-divider--none' : rawDivider === 1 ? 'pc-header-divider--shadow' : 'pc-header-divider--border';

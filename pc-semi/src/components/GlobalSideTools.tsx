@@ -12,6 +12,8 @@ import AlarmClock from '@icon-park/react/es/icons/AlarmClock';
 import Message from '@icon-park/react/es/icons/Message';
 import Robot from '@icon-park/react/es/icons/Robot';
 import GuideChatPanel from './GuideChatPanel';
+import { usePcNavSeed } from '@/components/PcNavSeedProvider';
+import { ensureHeaderData, seedHeaderNav, useHeaderStore } from '@/lib/header-store';
 
 /**
  * GlobalSideTools：全站右下角悬浮工具栏（现代化毛玻璃 Dock 改版）。
@@ -99,9 +101,13 @@ const NAV_ITEM_ICONS: Record<string, React.ComponentType<{ size?: number | strin
 export default function GlobalSideTools() {
   const { t } = useTranslation();
   const pathname = usePathname() || '/';
-  const [sideNav, setSideNav] = useState<SideNavItem[]>([]);
+  const navSeed = usePcNavSeed();
+  const headerStore = useHeaderStore();
+  const sideNav = ((headerStore.nav?.sidebarNav ?? navSeed?.sidebarNav ?? []) as SideNavItem[]).filter(
+    (item) => Number(item.isShow ?? 1) === 1,
+  );
   const [service, setService] = useState<CustomerServiceConfig | null>(null);
-  const [cartCount, setCartCount] = useState(0);
+  const cartCount = headerStore.cartCount;
   const [scrollTop, setScrollTop] = useState(0);
   // AI 导购抽屉（第一位条目）：打开态由本组件持有，面板本体见 GuideChatPanel
   const [guideOpen, setGuideOpen] = useState(false);
@@ -132,28 +138,18 @@ export default function GlobalSideTools() {
     setQrEntry(null);
   }, [pathname]);
 
+  const excluded = EXCLUDED_ROUTES.some((prefix) => isUnder(pathname, prefix));
   useEffect(() => {
-    fetch('/api/common/pc/getNav')
-      .then((response) => response.json())
-      .then((json) => {
-        const nav = Array.isArray(json?.data?.sidebarNav) ? json.data.sidebarNav : [];
-        setSideNav(nav.filter((item: SideNavItem) => Number(item.isShow ?? 1) === 1));
-      })
-      .catch(() => undefined);
-
+    // 排除路由不发请求（此前先发请求再 return null）；导航/购物车走共享层单源。
+    if (excluded) return;
+    seedHeaderNav(navSeed);
+    ensureHeaderData({ nav: showSidebarNav && !navSeed, cart: !HIDDEN_CART_ROUTES.some((prefix) => isUnder(pathname, prefix)) });
     fetch('/api/home/home/getCustomerServiceConfig')
       .then((response) => response.json())
       .then((json) => setService(json?.data || null))
       .catch(() => undefined);
-
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      fetch('/api/cart/cart/list', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-        .then((response) => response.json())
-        .then((json) => setCartCount(Number(json?.data?.total?.totalCount || 0)))
-        .catch(() => undefined);
-    }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [excluded, showSidebarNav, pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrollTop(window.scrollY || document.documentElement.scrollTop || 0);
@@ -162,7 +158,7 @@ export default function GlobalSideTools() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  if (EXCLUDED_ROUTES.some((prefix) => isUnder(pathname, prefix))) return null;
+  if (excluded) return null;
 
   const showCart = !HIDDEN_CART_ROUTES.some((prefix) => isUnder(pathname, prefix));
   // 回到顶部阈值：首页 630（ElevatorList）、商品详情 630（ElevatorProduct）、其他页 400（GlobalSideTools）

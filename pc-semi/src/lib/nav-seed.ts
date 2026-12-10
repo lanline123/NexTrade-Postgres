@@ -10,4 +10,6 @@
 export interface PcNavSeed {
   mainNav: Array<Record<string, any>>;
   topBarNav: Array<Record<string, any>>;
+  /** 侧边导航（GlobalSideTools 用）：同 getNav 一次取全，客户端不再重取 */
+  sidebarNav: Array<Record<string, any>>;
 }

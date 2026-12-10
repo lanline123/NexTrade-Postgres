@@ -1,5 +1,5 @@
 import PcHeader from '@/components/PcHeader';
-import { getHeaderBootstrap } from '@/lib/api';
+import { getHeaderBootstrap, getPcHeader } from '@/lib/api';
 import type { PcHeaderConfig } from '@/decorate/types';
 
 /**
@@ -13,6 +13,11 @@ export default async function PcHeaderWithData(props: {
   page?: string;
   shopSearch?: boolean;
 }) {
-  const bootstrap = await getHeaderBootstrap();
-  return <PcHeader {...props} bootstrap={bootstrap} />;
+  const [bootstrap, config] = await Promise.all([
+    getHeaderBootstrap(),
+    // 未传 config 的页面（shopcategory 等裸挂页）此前 styleType 恒跨境、
+    // 开关全走兜底；现服务端补取全站头部装修配置，与传 config 的页面同口径。
+    props.config ? Promise.resolve(props.config) : getPcHeader().catch(() => null),
+  ]);
+  return <PcHeader {...props} config={config as PcHeaderConfig | null} bootstrap={bootstrap} />;
 }

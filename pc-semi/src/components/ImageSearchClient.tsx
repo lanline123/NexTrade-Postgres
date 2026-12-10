@@ -145,7 +145,7 @@ function errorText(error: unknown): string {
   return item?.message || (i18n.t('以图搜图失败') as string);
 }
 
-export default function ImageSearchClient({ footer }: { footer?: ReactNode }) {
+export default function ImageSearchClient({ footer, headerConfig = null }: { footer?: ReactNode; headerConfig?: Record<string, any> | null }) {
     const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   /** 相似商品网格：卡片统一走 ProductCard，列数按容器宽度算 5~6 列 */
@@ -406,7 +406,7 @@ export default function ImageSearchClient({ footer }: { footer?: ReactNode }) {
 
   return (
     <main className="pc-static-page">
-      <PcHeader />
+      <PcHeader config={headerConfig} />
       <div className="pc-container">
         <nav className="pc-breadcrumb">
           <Link href="/">{t('首页')}</Link><span>/</span><Link href="/search">{t('搜索')}</Link><span>/</span><span>{t('以图搜图')}</span>

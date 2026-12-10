@@ -25,6 +25,13 @@ import type { PcHeaderConfig } from '@/decorate/types';
 import { imageUrl } from '@/decorate/components/common';
 import type { PcHeaderBootstrap } from '@/lib/header-bootstrap';
 import { usePcNavSeed } from '@/components/PcNavSeedProvider';
+import {
+  ensureHeaderData,
+  readHeaderSwitch,
+  seedHeaderBase,
+  seedHeaderNav,
+  useHeaderStore,
+} from '@/lib/header-store';
 
 import { useTranslation } from 'react-i18next';
 const FALLBACK_NAV = [
@@ -100,8 +107,10 @@ export default function PcHeaderSimple({
   const [siteLogo, setSiteLogo] = useState(bootstrapLogo);
   // 导航服务端注水（阶段 1），同 PcHeader：种子定稿、null 才客户端降级取。
   const navSeed = usePcNavSeed();
-  const [mainNav, setMainNav] = useState<Array<Record<string, any>> | null>(() => navSeed?.mainNav ?? null);
-  const [cartCount, setCartCount] = useState(0);
+  const headerStore = useHeaderStore();
+  const mainNav = headerStore.nav?.mainNav ?? navSeed?.mainNav ?? null;
+  const cartCount = headerStore.cartCount;
+  const effectiveBase = bootstrap?.base ?? headerStore.base;
   const [logoAreaHeight, setLogoAreaHeight] = useState(60);
   const [logoAreaShiftY, setLogoAreaShiftY] = useState(0);
   const [searchExtraBottom, setSearchExtraBottom] = useState(0);
@@ -119,10 +128,10 @@ export default function PcHeaderSimple({
 
   const isHome = pathname === '/';
   const isCartPage = pathname === '/cart' || pathname.startsWith('/cart/');
-  const showMainNav = Number(header.showMainNav ?? 1) !== 0;
+  const showMainNav = readHeaderSwitch(header.showMainNav);
   const showCategory =
-    Number(header.showCategory ?? 1) !== 0 && (!isHome || Number(header.showHomeCategory ?? 1) !== 0);
-  const showRightCart = Number(header.rightCartShow ?? 1) !== 0;
+    readHeaderSwitch(header.showCategory) && (!isHome || readHeaderSwitch(header.showHomeCategory));
+  const showRightCart = readHeaderSwitch(header.rightCartShow);
   const cartStyle = Number(header.cartStyle) || 1;
   const cartPic = imageUrl(header.cartPic as any);
   const searchAccentColor =
@@ -136,49 +145,26 @@ export default function PcHeaderSimple({
   }, [header]);
 
   useEffect(() => {
-    if (logo || siteLogo) return;
-    let cancelled = false;
-    fetch('/api/common/config/base')
-      .then((response) => response.json())
-      .then((json) => {
-        const url = json?.data?.shopLogo;
-        if (!cancelled && typeof url === 'string' && url) setSiteLogo(url);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    seedHeaderBase(bootstrap?.base);
+    if (!logo && !siteLogo) ensureHeaderData({ base: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logo, siteLogo]);
 
   useEffect(() => {
-    if (navSeed) return;
-    let cancelled = false;
-    fetch('/api/common/pc/getNav')
-      .then((response) => response.json())
-      .then((json) => {
-        if (!cancelled) setMainNav(Array.isArray(json?.data?.mainNav) ? json.data.mainNav : []);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    const url = effectiveBase?.shopLogo;
+    if (!siteLogo && typeof url === 'string' && url) setSiteLogo(url);
+  }, [effectiveBase, siteLogo]);
+
+  useEffect(() => {
+    seedHeaderNav(navSeed);
+    if (!navSeed) ensureHeaderData({ nav: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) return;
-    let cancelled = false;
-    fetch('/api/cart/cart/list', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-      .then((response) => response.json())
-      .then((json) => {
-        if (!cancelled) setCartCount(Number(json?.data?.total?.totalCount || 0));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    // 主行购物车角标与顶栏同源（store），开关关掉时不发请求
+    if (showRightCart) ensureHeaderData({ cart: true });
+  }, [showRightCart]);
 
   const navItems = useMemo<Array<Record<string, any>>>(() => {
     if (mainNav && mainNav.length) return mainNav;
@@ -267,7 +253,7 @@ export default function PcHeaderSimple({
 
   return (
     <div className="pc-header-runtime">
-      <PcHeaderTopBar config={header} styleType={1} isWhite={isWhite} />
+      <PcHeaderTopBar config={header} styleType={1} isWhite={isWhite} baseConfig={effectiveBase} />
 
       {isCartPage ? (
         <PcHeaderCartContent config={header} isWhite={isWhite} page={page} shopSearch={shopSearch} />

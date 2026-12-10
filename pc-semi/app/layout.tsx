@@ -317,16 +317,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <RegionSeedProvider seed={regionSeed}>
             <PcNavSeedProvider seed={navSeed}>
               <MemberNavSeedProvider seed={memberNavSeed}>{children}</MemberNavSeedProvider>
+              {/* 全站右下角悬浮工具栏：AI 导购（第一位）+ 购物车 + 后台侧边导航 + 客服 + 回到顶部。
+                  对齐旧版 view/pc 首页 ElevatorList（贴边形态）与 GlobalSideTools（浮动形态）。
+                  放在 PcNavSeedProvider 内读 sidebarNav 种子，不再客户端重取 getNav。 */}
+              <GlobalSideTools />
             </PcNavSeedProvider>
           </RegionSeedProvider>
           {/* 移动端浏览器自动跳 H5（autoRedirect=1 时，对齐旧版 app.vue handlerToMobile） */}
           <MobileRedirect />
           {/* 访问统计埋点（对齐旧版 StatisticLog：/api/common/log，isNew/click 跨天判断） */}
           <VisitLogger />
-          {/* 全站右下角悬浮工具栏：AI 导购（第一位）+ 购物车 + 后台侧边导航 + 客服 + 回到顶部。
-              对齐旧版 view/pc 首页 ElevatorList（贴边形态）与 GlobalSideTools（浮动形态）。
-              原 CustomerServiceWidget 的内嵌 IM 面板被客服项的 /chat 窗口分流替代。 */}
-          <GlobalSideTools />
           {/* Cookie 隐私偏好（对齐旧版 PrivacyConsent：仅跨境演示站 NEXT_PUBLIC_PC_DEMO=1 渲染） */}
           {process.env.NEXT_PUBLIC_PC_DEMO === '1' ? <PrivacyConsent /> : null}
         </I18nProvider>

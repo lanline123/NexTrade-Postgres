@@ -231,11 +231,11 @@ const CONTRACT_MODULES: DecorateModule[] = [
 
 const ALL_MODULES = [...MODULES, ...CONTRACT_MODULES];
 
-export default function DecoratePreview() {
+export default function DecoratePreview({ headerConfig = null }: { headerConfig?: Record<string, any> | null }) {
     const { t } = useTranslation();
   return (
     <>
-      <PcHeader />
+      <PcHeader config={headerConfig} />
       <main className="pc-home pc-container" style={{ padding: '16px 0 60px' }}>
         <h1 className="pc-cart-title">{t('装修模块视觉回归')}</h1>
         <DecorateRenderer modules={ALL_MODULES} />

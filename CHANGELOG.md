@@ -1,3 +1,17 @@
+## 2026-12-11 批次 · PC 顶部工具栏整改 P0 两阶段（开关门控 + header-store 共享数据层）
+
+### 变更
+
+- **背景**：顶部工具栏全站一致性审计（`~/workspace/nextrade-topbar-audit/REPORT.md`）五阶段设计稿，用户批准先行 P0 两阶段；三项裁定（2026-12-11）中购物车角标形态全站统一、店铺头容器对齐 1600/38 并入本批，顶栏单形态收敛（不区分简约/跨境）属 P1 入口收敛大项，未动、待 P1 线。
+- **P0-1 开关解析对齐下发形态**：现网开关为数字 0/1、配置 JSON 中 null/"" 普遍存在；此前 Number() 解析使 null/false/"" 判关（showBenefitBar=null 整条顶栏消失），原版 `?? 1` 为缺失/空判开。新增 readHeaderSwitch 统一口径（null/undefined/""→开，0/"0"/false→关），顶栏十开关与主头 showMainNav/showCategory/rightCartShow 全切换。
+- **P0-1 请求门控**：顶栏只声明真正要展示的数据——styleType=2 不再照发站内消息请求、benefitBar 关/购物车开关关不发对应私有请求、未登录不发私有请求；GlobalSideTools 排除路由不再先发请求再 return null。
+- **P0-1 失败/空区分**：共享层 fetch 查 HTTP 状态与业务 code，失败保留上次值不塌栏、3 秒后下次挂载重试；401/403 清登录态占位。此前 getNav 失败站点导航整项消失、用户请求失败误显未登录。
+- **P0-1 不对称修复**：简约分支补传 baseConfig 给顶栏（此前跨境传、简约不传，简约风必多一次 config/base）；3 页裸挂无 config（shopcategory/preview-decorate/search-image）此前 styleType 恒跨境、开关全兜底，现服务端补取全站头部装修配置（PcHeaderWithData 缺省取 getPcHeader、两 client 页经 page 传 headerConfig）。
+- **P0-2 header-store 共享数据层**：新建 `src/lib/header-store.ts` 模块级单例，用户/未读消息/购物车数+清单/导航/base 单源去重（消灭单页 getNav 3–4 次、购物车 3 次、用户信息 2 次、config/base 多次）；bootstrap 内联 base 同步种子化，导航种子扩 sidebarNav 且 GlobalSideTools 移入 PcNavSeedProvider 读种子；token cookie 优先+localStorage 兜底回填，监听 storage 跨标签与 auth-changed 页内事件、代次防切号旧响应；pc-cart-change 统一 refreshCart，顶栏/主行/简约主行/悬浮栏/购物车页标题角标同源同步；已登录首帧 authHint 占位（SSR 快照一致、hydration 后同步切换），不再闪「你好,请登录」。
+- **裁定并入·角标形态统一**：顶栏购物车文本计数改红底白字胶囊角标，悬浮栏角标规格对齐（#cc4b11/min16/h16/radius100/font10，与主行同规格）；购物车页标题计数为页面标题语义，未动。
+- **裁定并入·店铺头容器对齐**：shop-page 两处店铺容器 1700/50 改 --pc-home-* 1600/38 与站点头对齐；商品头 .container-new 1700 非店铺头，未动。
+- 功能来源：原版有·我方改口径（顶栏入口/开关原版有；共享数据层/门控/占位为我方工程整改，角标形态与店铺容器按用户裁定偏离原版）。
+
 ## 2026-12-11 批次 · PC 会员中心性能专项阶段 0+1（基线打点/消除首屏阻塞）
 
 ### 变更

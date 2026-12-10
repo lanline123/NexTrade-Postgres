@@ -6,6 +6,7 @@ import ShoppingCart from '@icon-park/react/es/icons/ShoppingCart';
 import { formatPrice } from '@/lib/currency';
 import { imageFormat } from '@/lib/image';
 import { buildProductPath } from '@/lib/link';
+import { ensureHeaderData, refreshHeaderCart, useHeaderStore } from '@/lib/header-store';
 
 import { useTranslation } from 'react-i18next';
 /**
@@ -26,15 +27,6 @@ interface CartProduct {
   picThumb?: string;
 }
 
-interface CartGroup {
-  carts?: CartProduct[];
-}
-
-interface CartListResponse {
-  cartList?: CartGroup[];
-  total?: { totalCount?: number };
-}
-
 function pickPic(product: CartProduct): string {
   return imageFormat(product.picUrl || product.picThumb || '');
 }
@@ -45,38 +37,20 @@ function productHref(product: CartProduct): string {
 
 export default function PcCartEntry({ cartStyle = 1, cartPic = '' }: { cartStyle?: number; cartPic?: string }) {
     const { t } = useTranslation();
-  const [count, setCount] = useState(0);
-  const [items, setItems] = useState<CartProduct[]>([]);
+  // 购物车数/清单走头部共享层：与顶栏、简约主行、悬浮栏同一份数据，
+  // 加购（pc-cart-change）后全部入口同步，不再各拉一份互相陈旧。
+  const headerStore = useHeaderStore();
+  const count = headerStore.cartCount;
+  const items = headerStore.cartItems as CartProduct[];
+  const loaded = headerStore.cartLoaded || !headerStore.authHint;
   const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) return;
-    fetch('/api/cart/cart/list', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-      .then((response) => response.json())
-      .then((json) => setCount(Number(json?.data?.total?.totalCount || 0)))
-      .catch(() => undefined);
+    ensureHeaderData({ cart: true });
   }, []);
 
   const loadCartList = () => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) {
-      setLoaded(true);
-      return;
-    }
-    fetch('/api/cart/cart/list', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-      .then((response) => response.json())
-      .then((json) => {
-        const data: CartListResponse = json?.data || {};
-        const groups = Array.isArray(data.cartList) ? data.cartList : [];
-        const flat: CartProduct[] = [];
-        groups.forEach((group) => (group.carts || []).forEach((product) => flat.push(product)));
-        setItems(flat);
-        setCount(Number(data.total?.totalCount || flat.length));
-      })
-      .catch(() => undefined)
-      .finally(() => setLoaded(true));
+    refreshHeaderCart();
   };
 
   const removeItem = async (cartId?: number) => {
@@ -94,6 +68,7 @@ export default function PcCartEntry({ cartStyle = 1, cartPic = '' }: { cartStyle
       /* 删除失败静默，下次展开会重新拉取 */
     }
     loadCartList();
+    window.dispatchEvent(new Event('pc-cart-change'));
   };
 
   return (

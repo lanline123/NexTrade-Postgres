@@ -29,6 +29,13 @@ import type { PcHeaderConfig } from '@/decorate/types';
 import { imageUrl } from '@/decorate/components/common';
 import type { PcHeaderBootstrap } from '@/lib/header-bootstrap';
 import { usePcNavSeed } from '@/components/PcNavSeedProvider';
+import {
+  ensureHeaderData,
+  readHeaderSwitch,
+  seedHeaderBase,
+  seedHeaderNav,
+  useHeaderStore,
+} from '@/lib/header-store';
 
 const FALLBACK_NAV = [
   { title: '首页', link: '/' },
@@ -110,7 +117,9 @@ export default function PcHeader({
   // 导航服务端注水（阶段 1）：种子在 SSR 首帧即定稿；为 null（服务端取数
   // 失败）时才回落下方客户端 fetch 降级，不再每页挂载重取 getNav。
   const navSeed = usePcNavSeed();
-  const [mainNav, setMainNav] = useState<Array<Record<string, any>> | null>(() => navSeed?.mainNav ?? null);
+  const headerStore = useHeaderStore();
+  const mainNav = headerStore.nav?.mainNav ?? navSeed?.mainNav ?? null;
+  const effectiveBase = bootstrap?.base ?? headerStore.base;
   const [logoAreaHeight, setLogoAreaHeight] = useState(60);
   const [logoAreaShiftY, setLogoAreaShiftY] = useState(0);
   const [navOffsetLeft, setNavOffsetLeft] = useState<number | null>(null);
@@ -131,10 +140,10 @@ export default function PcHeader({
   const isCartPage = pathname === '/cart' || pathname.startsWith('/cart/');
   const resolvedShopSearch = shopSearch ?? pathname.startsWith('/shop/search');
 
-  const showMainNav = Number(header.showMainNav ?? 1) !== 0;
+  const showMainNav = readHeaderSwitch(header.showMainNav);
   const showCategory =
-    Number(header.showCategory ?? 1) !== 0 && (!isHome || Number(header.showHomeCategory ?? 1) !== 0);
-  const showRightCart = Number(header.rightCartShow ?? 1) !== 0;
+    readHeaderSwitch(header.showCategory) && (!isHome || readHeaderSwitch(header.showHomeCategory));
+  const showRightCart = readHeaderSwitch(header.rightCartShow);
   const cartStyle = Number(header.cartStyle) || 1;
   const cartPic = imageUrl(header.cartPic as any);
 
@@ -157,34 +166,19 @@ export default function PcHeader({
   }, [header]);
 
   useEffect(() => {
-    if (logo || siteLogo) return;
-    let cancelled = false;
-    fetch('/api/common/config/base')
-      .then((response) => response.json())
-      .then((json) => {
-        const url = json?.data?.shopLogo;
-        if (!cancelled && typeof url === 'string' && url) setSiteLogo(url);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    seedHeaderBase(bootstrap?.base);
+    if (!logo && !siteLogo) ensureHeaderData({ base: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logo, siteLogo]);
 
   useEffect(() => {
-    if (navSeed) return;
-    let cancelled = false;
-    fetch('/api/common/pc/getNav')
-      .then((response) => response.json())
-      .then((json) => {
-        if (cancelled) return;
-        const list = Array.isArray(json?.data?.mainNav) ? json.data.mainNav : [];
-        setMainNav(list);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    const url = effectiveBase?.shopLogo;
+    if (!siteLogo && typeof url === 'string' && url) setSiteLogo(url);
+  }, [effectiveBase, siteLogo]);
+
+  useEffect(() => {
+    seedHeaderNav(navSeed);
+    if (!navSeed) ensureHeaderData({ nav: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -280,7 +274,7 @@ export default function PcHeader({
 
   return (
     <div className="pc-header-runtime">
-      <PcHeaderTopBar config={header} styleType={styleType} isWhite={isWhite} baseConfig={bootstrap?.base} />
+      <PcHeaderTopBar config={header} styleType={styleType} isWhite={isWhite} baseConfig={effectiveBase} />
 
       {isCartPage ? (
         <PcHeaderCartContent config={header} isWhite={isWhite} page={page} shopSearch={resolvedShopSearch} />
@@ -336,7 +330,7 @@ export default function PcHeader({
 
               <div className="page-header-home__right">
                 <div className="mine-bar">
-                  <PcMine isWhite={isWhite} baseConfig={bootstrap?.base} />
+                  <PcMine isWhite={isWhite} baseConfig={effectiveBase} />
                 </div>
                 {showRightCart ? (
                   <div className="car-bar">

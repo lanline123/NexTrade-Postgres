@@ -382,6 +382,34 @@
     font-size: 16px;
   }
 
+  /* 购物车角标全站统一形态（用户 2026-12-11 裁定）：红底白字胶囊，
+     与主行 .pc-cart__count / .count、悬浮栏 .gst__badge 同规格
+     （#cc4b11 / min-width 16 / height 16 / radius 100 / font 10）。 */
+  .top-link__cart-ico {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .top-link__badge {
+    position: absolute;
+    top: -7px;
+    left: 9px;
+    min-width: 16px;
+    height: 16px;
+    line-height: 16px;
+    padding: 0 3px;
+    border-radius: 100px;
+    background: #cc4b11;
+    border: 1px solid #fff;
+    color: #fff;
+    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
   .top-link-item {
     position: relative;
     display: inline-flex;

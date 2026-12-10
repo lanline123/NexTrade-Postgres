@@ -642,11 +642,13 @@
     }
 
     .container {
-        max-width: 1700px;
+        /* 店铺头容器对齐站点头（用户 2026-12-11 裁定）：1600/38 同 --pc-home-* 口径，
+           此前 1700/50 与站点头左右各差 50/12px 不对齐。 */
+        max-width: var(--pc-home-max-width, 1600px);
         width: 100%;
         margin: 0 auto;
-        padding-left: 50px;
-        padding-right: 50px;
+        padding-left: var(--pc-home-padding-x, 38px);
+        padding-right: var(--pc-home-padding-x, 38px);
         box-sizing: border-box;
     }
 
@@ -1407,11 +1409,13 @@
     }
 
     .container {
-        max-width: 1700px;
+        /* 店铺头容器对齐站点头（用户 2026-12-11 裁定）：1600/38 同 --pc-home-* 口径，
+           此前 1700/50 与站点头左右各差 50/12px 不对齐。 */
+        max-width: var(--pc-home-max-width, 1600px);
         width: 100%;
         margin: 0 auto;
-        padding-left: 50px;
-        padding-right: 50px;
+        padding-left: var(--pc-home-padding-x, 38px);
+        padding-right: var(--pc-home-padding-x, 38px);
         box-sizing: border-box;
     }
 

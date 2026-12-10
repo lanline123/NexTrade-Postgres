@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Search from '@icon-park/react/es/icons/Search';
 import Down from '@icon-park/react/es/icons/Down';
 import PcImageSearchEntry from '@/components/PcImageSearchEntry';
+import { ensureHeaderData, useHeaderStore } from '@/lib/header-store';
 
 import { useTranslation } from 'react-i18next';
 type SearchType = 'product' | 'shop';
@@ -41,19 +42,15 @@ export default function PcSearchBox({
   const [guessShow, setGuessShow] = useState(false);
   const [searchType, setSearchType] = useState<SearchType>(defaultSearchType);
   const [typeOpen, setTypeOpen] = useState(false);
-  const [indexSearchShop, setIndexSearchShop] = useState(0);
+  const headerStore = useHeaderStore();
+  const indexSearchShop = Number(headerStore.base?.indexSearchShop ?? 0) || 0;
 
   const guessTimer = useRef<number | null>(null);
   const guessBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch('/api/common/config/base')
-      .then((response) => response.json())
-      .then((json) => {
-        const value = Number(json?.data?.indexSearchShop ?? 0);
-        if (Number.isFinite(value)) setIndexSearchShop(value);
-      })
-      .catch(() => undefined);
+    // indexSearchShop 来自 config/base：走头部共享层（bootstrap 已注水则零请求）
+    ensureHeaderData({ base: true });
   }, []);
 
   useEffect(() => {

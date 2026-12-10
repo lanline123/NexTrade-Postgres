@@ -627,6 +627,7 @@ export async function getPcNavSeed(): Promise<PcNavSeed | null> {
     return {
       mainNav: Array.isArray(data.mainNav) ? data.mainNav : [],
       topBarNav: Array.isArray(data.topBarNav) ? data.topBarNav : [],
+      sidebarNav: Array.isArray(data.sidebarNav) ? data.sidebarNav : [],
     };
   } catch {
     return null;

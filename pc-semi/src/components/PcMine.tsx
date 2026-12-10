@@ -12,7 +12,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import User from '@icon-park/react/es/icons/User';
 import Down from '@icon-park/react/es/icons/Down';
-import { readHeaderBootstrap } from '@/lib/header-bootstrap';
+import {
+  ensureHeaderData,
+  notifyHeaderAuthChanged,
+  seedHeaderBase,
+  useHeaderStore,
+} from '@/lib/header-store';
 
 import { useTranslation } from 'react-i18next';
 interface MineUser {
@@ -34,10 +39,12 @@ export default function PcMine({
   baseConfig?: Record<string, any> | null;
 }) {
     const { t } = useTranslation();
-  const [user, setUser] = useState<MineUser | null>(null);
+  const headerStore = useHeaderStore();
+  const user = headerStore.user as MineUser | null;
   const [open, setOpen] = useState(false);
-  const [defaultAvatar, setDefaultAvatar] = useState(String(baseConfig?.defaultAvatar || ''));
-  const [commentEnabled, setCommentEnabled] = useState(Number(baseConfig?.productCommentEnabled ?? 1));
+  const effectiveBase = baseConfig ?? headerStore.base;
+  const defaultAvatar = String(effectiveBase?.defaultAvatar || '');
+  const commentEnabled = Number(effectiveBase?.productCommentEnabled ?? 1);
   const hoverTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -47,43 +54,16 @@ export default function PcMine({
   }, []);
 
   useEffect(() => {
-    // 站点配置优先用服务端注入的 props，避免头像/评价开关再等一次客户端请求
-    const cachedBase = baseConfig || readHeaderBootstrap()?.base;
-    if (cachedBase) {
-      setDefaultAvatar(String(cachedBase.defaultAvatar || ''));
-      setCommentEnabled(Number(cachedBase.productCommentEnabled ?? 1));
-      return;
-    }
-    fetch('/api/common/config/base')
-      .then((response) => response.json())
-      .then((json) => {
-        setDefaultAvatar(String(json?.data?.defaultAvatar || ''));
-        setCommentEnabled(Number(json?.data?.productCommentEnabled ?? 1));
-      })
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) {
-      setUser(null);
-      return;
-    }
-    let cancelled = false;
-    fetch('/api/user/user/detail', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-      .then((response) => response.json())
-      .then((json) => {
-        if (!cancelled) setUser(json?.data || null);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    // 用户信息/base 走头部共享层单源（与顶栏同一份，不再重复请求）
+    seedHeaderBase(baseConfig);
+    ensureHeaderData({ user: true, base: !baseConfig });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const logout = () => {
     localStorage.removeItem('accessToken');
     document.cookie = 'accessToken=; path=/; max-age=0';
+    notifyHeaderAuthChanged();
     window.location.href = '/';
   };
 
@@ -98,7 +78,7 @@ export default function PcMine({
   const avatarSrc = String(user?.avatar || defaultAvatar || '');
   const name = String(user?.nickname || user?.dimUsername || t('我的'));
 
-  if (!user) {
+  if (!user && !(headerStore.authHint && !headerStore.userLoaded)) {
     return (
       <div className={`category-wrap${isWhite ? ' white' : ''}`}>
         <div className="bar-wrap">

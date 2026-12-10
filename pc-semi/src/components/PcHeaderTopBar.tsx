@@ -30,6 +30,14 @@ import {
   type RegionPathRow,
 } from '@/lib/region-seed';
 import Local from '@icon-park/react/es/icons/Local';
+import {
+  ensureHeaderData,
+  notifyHeaderAuthChanged,
+  readHeaderSwitch,
+  seedHeaderBase,
+  seedHeaderNav,
+  useHeaderStore,
+} from '@/lib/header-store';
 
 /** B2B 部署开关（默认关）：=1 时顶栏显示企业认证标识（对齐旧版 isB2B()） */
 const IS_B2B_AUTH = process.env.NEXT_PUBLIC_PC_IS_B2B === '1';
@@ -64,11 +72,6 @@ interface MemberCenterItem {
   title?: string;
   picLink?: { link?: string };
   link?: string;
-}
-
-function readNumber(value: unknown, fallback: number): number {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
 }
 
 function readString(value: unknown, fallback: string): string {
@@ -130,29 +133,32 @@ export default function PcHeaderTopBar({
     countryCode: regionSeed?.countryCode ?? null,
   }));
   const [regionOpen, setRegionOpen] = useState(false);
-  const [user, setUser] = useState<Record<string, any> | null>(null);
-  // 站点导航服务端注水（阶段 1）：种子 SSR 定稿，null 才客户端降级取 getNav。
+  // 头部共享数据层（P0-2）：用户/消息/购物车/站点导航/base 单源去重，
+  // 不再各入口各自 fetch；站点导航种子 SSR 定稿注入 store。
+  const headerStore = useHeaderStore();
   const navSeed = usePcNavSeed();
-  const [siteNav, setSiteNav] = useState<NavItem[]>(() => (navSeed?.topBarNav as NavItem[]) ?? []);
-  const [cartCount, setCartCount] = useState(0);
-  const [shopRegClosed, setShopRegClosed] = useState(Number(baseConfig?.shopRegClosed ?? 0));
-  const [adminDomain, setAdminDomain] = useState(String(baseConfig?.adminDomain || ''));
+  const user = headerStore.user;
+  const siteNav = (headerStore.nav?.topBarNav ?? navSeed?.topBarNav ?? []) as NavItem[];
+  const cartCount = headerStore.cartCount;
+  const msgUnread = headerStore.msgUnread;
+  const effectiveBase = baseConfig ?? headerStore.base;
+  const shopRegClosed = Number(effectiveBase?.shopRegClosed ?? 0);
+  const adminDomain = String(effectiveBase?.adminDomain || '');
   /** 旧版 commonStore.closeAuth：后台「认证开关」，缺省视为开启（=1） */
-  const [closeAuth, setCloseAuth] = useState(Number(baseConfig?.closeAuth ?? 1));
-  const [msgUnread, setMsgUnread] = useState(0);
+  const closeAuth = Number(effectiveBase?.closeAuth ?? 1);
   const [openMenu, setOpenMenu] = useState<'user' | 'member' | 'site' | null>(null);
   const hoverTimer = useRef<number | null>(null);
 
-  const showBenefitBar = readNumber(config.showBenefitBar, 1) !== 0;
-  const showTopMenuBar = readNumber(config.showTopMenuBar, 1) !== 0;
-  const showTopRegion = readNumber(config.showTopRegion, 1) !== 0;
-  const showTopUserMenu = readNumber(config.showTopUserMenu, 1) !== 0;
-  const showTopMemberCenterEnabled = readNumber(config.showTopMemberCenter, 1) !== 0;
-  const showTopMemberName = readNumber(config.showTopMemberName, 1) !== 0;
-  const showTopMessage = readNumber(config.showTopMessage, 1) !== 0;
-  const showTopOrders = readNumber(config.showTopOrders, 1) !== 0;
-  const showTopSiteNav = readNumber(config.showTopSiteNav, 1) !== 0;
-  const showTopMenuCart = readNumber(config.topMenuCartShow, 1) !== 0;
+  const showBenefitBar = readHeaderSwitch(config.showBenefitBar);
+  const showTopMenuBar = readHeaderSwitch(config.showTopMenuBar);
+  const showTopRegion = readHeaderSwitch(config.showTopRegion);
+  const showTopUserMenu = readHeaderSwitch(config.showTopUserMenu);
+  const showTopMemberCenterEnabled = readHeaderSwitch(config.showTopMemberCenter);
+  const showTopMemberName = readHeaderSwitch(config.showTopMemberName);
+  const showTopMessage = readHeaderSwitch(config.showTopMessage);
+  const showTopOrders = readHeaderSwitch(config.showTopOrders);
+  const showTopSiteNav = readHeaderSwitch(config.showTopSiteNav);
+  const showTopMenuCart = readHeaderSwitch(config.topMenuCartShow);
 
   /** 已为哪个 regionId 拉过路径派生（种子覆盖的 id 初始即记账，避免重复请求）。 */
   const regionPathForRef = useRef<string>(regionSeed?.regionId ?? '');
@@ -169,25 +175,24 @@ export default function PcHeaderTopBar({
       .catch(() => undefined);
   };
 
-  useEffect(() => {
-    if (!navSeed) {
-      fetch('/api/common/pc/getNav')
-        .then((response) => response.json())
-        .then((json) => setSiteNav(Array.isArray(json?.data?.topBarNav) ? json.data.topBarNav : []))
-        .catch(() => undefined);
-    }
+  // 请求门控（P0-1）：只声明真正要展示的数据——开关关掉/风格不渲染时
+  // 不发对应私有请求（此前 styleType=2 也照发消息请求、benefitBar=0 全发）。
+  const needUser =
+    showBenefitBar &&
+    styleType === 1 &&
+    (showTopMemberName || (showTopMenuBar && showTopUserMenu && (showTopMessage || showTopOrders)));
+  const needMsg = showBenefitBar && styleType === 1 && showTopMenuBar && showTopUserMenu && showTopMessage;
+  const needCart = showBenefitBar && showTopMenuCart;
+  const needNav = showBenefitBar && showTopSiteNav;
 
-    if (!baseConfig) {
-      fetch('/api/common/config/base')
-        .then((response) => response.json())
-        .then((json) => {
-          const config = json?.data || {};
-          setShopRegClosed(Number(config.shopRegClosed ?? 0));
-          setAdminDomain(String(config.adminDomain || ''));
-          setCloseAuth(Number(config.closeAuth ?? 1));
-        })
-        .catch(() => undefined);
-    }
+  useEffect(() => {
+    seedHeaderNav(navSeed);
+    seedHeaderBase(baseConfig);
+    ensureHeaderData({ user: needUser, msg: needMsg, cart: needCart, nav: needNav, base: !baseConfig });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needUser, needMsg, needCart, needNav]);
+
+  useEffect(() => {
 
     const cookieId = document.cookie.match(/(?:^|; )userProvinceId=([^;]+)/)?.[1] || '';
     const fetchProvinceList = () =>
@@ -273,36 +278,6 @@ export default function PcHeaderTopBar({
         .catch(() => undefined);
     }
 
-    const token = localStorage.getItem('accessToken');
-    const refreshCartCount = () => {
-      if (!token) return;
-      fetch('/api/cart/cart/list', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-        .then((response) => response.json())
-        .then((json) => setCartCount(Number(json?.data?.total?.totalCount || 0)))
-        .catch(() => undefined);
-    };
-    refreshCartCount();
-    // 旧版购物车每次变更后同步头部角标（_getCartCount）
-    window.addEventListener('pc-cart-change', refreshCartCount);
-    if (token) {
-      fetch('/api/user/user/detail', { headers: { Authorization: `Bearer ${token}` }, credentials: 'include' })
-        .then((response) => response.json())
-        .then((json) => setUser(json?.data || null))
-        .catch(() => undefined);
-      // 站内消息未读数（对齐旧版 TopBar loadFilter：user/message/list unread=1 取 total）
-      fetch('/api/user/message/list?page=1&unread=1', {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: 'include',
-      })
-        .then((response) => response.json())
-        .then((json) => {
-          const total = json?.data?.total;
-          const count = typeof total === 'object' && total !== null ? Number(total.total ?? 0) : Number(total ?? 0);
-          setMsgUnread(Number.isFinite(count) ? count : 0);
-        })
-        .catch(() => undefined);
-    }
-    return () => window.removeEventListener('pc-cart-change', refreshCartCount);
   }, []);
 
   useEffect(() => {
@@ -407,6 +382,7 @@ export default function PcHeaderTopBar({
   const logout = () => {
     localStorage.removeItem('accessToken');
     document.cookie = 'accessToken=; path=/; max-age=0';
+    notifyHeaderAuthChanged();
     window.location.href = '/';
   };
 
@@ -476,7 +452,7 @@ export default function PcHeaderTopBar({
               ) : null}
 
               {showTopMemberEntry ? (
-                user ? (
+                user || (headerStore.authHint && !headerStore.userLoaded) ? (
                   <div
                     className="top-link-item top-link-item--menu"
                     onMouseEnter={() => {
@@ -511,7 +487,7 @@ export default function PcHeaderTopBar({
                               {/* 余额 / 优惠券 / 修改资料（对齐旧版 TopBar 顶栏用户下拉） */}
                               <div className="top-member-dropdown__links">
                                 <Link href="/member/account/detail">
-                                  {t('我的余额')}：{formatPrice(user.balance)}
+                                  {t('我的余额')}：{formatPrice(user?.balance)}
                                 </Link>
                                 <Link href="/member/coupon/list">{t('我的优惠券')}</Link>
                                 <Link href="/member/profile/info">{t('修改个人资料')}</Link>
@@ -571,11 +547,11 @@ export default function PcHeaderTopBar({
             <div className="benefit-bar__right" style={topMenuTextStyle}>
               {showTopMenuCart ? (
                 <Link href="/cart/" className="top-link top-link--cart">
-                  <span className="pc-icon pc-icon--cart top-link__ico" aria-hidden="true" />
-                  <span className="top-link__txt">
-                    {t('购物车')}
-                    {cartCount > 0 ? ` ${cartCount}` : ''}
+                  <span className="top-link__cart-ico">
+                    <span className="pc-icon pc-icon--cart top-link__ico" aria-hidden="true" />
+                    {cartCount > 0 ? <span className="top-link__badge">{cartCount > 99 ? '99+' : cartCount}</span> : null}
                   </span>
+                  <span className="top-link__txt">{t('购物车')}</span>
                 </Link>
               ) : null}
 
