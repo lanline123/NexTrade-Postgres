@@ -1111,7 +1111,7 @@ async fn lakala_notify(
         let Some(refund_sn) = parsed.refund_sn() else {
             return Ok(fail());
         };
-        return match lakala::apply_refund_notify(&state.repos, &refund_sn, true).await {
+        return match lakala::apply_refund_notify(state.repos.clone(), &refund_sn, true).await {
             Ok(true) => Ok(success()),
             Ok(false) => {
                 tracing::warn!("拉卡拉退款通知未找到本地退款单: refund_sn={refund_sn}");

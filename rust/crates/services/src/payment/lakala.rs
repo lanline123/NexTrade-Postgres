@@ -27,6 +27,8 @@
 //! 规范依据：`~/workspace/lakala-research/LAKALA_NOTIFY_SPEC.md`
 //! （V1 通知验签 / V2 请求签名测试向量已在单测中钉死）。
 
+use std::sync::Arc;
+
 use base64::Engine;
 use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
 use rsa::pkcs8::{DecodePrivateKey, DecodePublicKey};
@@ -35,6 +37,7 @@ use rust_decimal::Decimal;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use nextrade_core::models::payment::paylog::RefundStatus;
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::Repositories;
 
@@ -952,10 +955,18 @@ impl LakalaNotifyData {
 
 /// 退款通知落库：按 refund_sn 定位 `paylog_refund` 置终态（幂等）。
 ///
-/// 与既有通用退款回调同一落点（`update_refund_status`）；本地无此
-/// 退款单时返回 Ok(false)（调用方据此回 FAIL 让渠道重试/告警）。
+/// 结算走服务层统一落点 `PaylogService::update_refund_status`
+/// （与通用退款回调臂同一口径）：仓储 CAS 只允许处理中流转到
+/// 终态，流转到成功时同事务落 `refund_settle` 事件、由其恰好
+/// 一次累加 `paylog.refund_amount`（outbox 表未就绪时降级为
+/// 服务层在流转后直累加）。**不得**直调仓储原语
+/// `PaylogRepository::update_refund_status`——那是无条件更新、
+/// 不累加（2026-12-10 核实：本函数曾直调该原语，拉卡拉退款
+/// 成功后 `paylog.refund_amount` 漏累加）。本地无此退款单时
+/// 返回 Ok(false)（调用方据此回 FAIL 让渠道重试/告警）；状态
+/// 已达目标终态时直接 Ok(true)，不重复流转、不重复累加。
 pub async fn apply_refund_notify(
-    repos: &Repositories,
+    repos: Arc<Repositories>,
     refund_sn: &str,
     success: bool,
 ) -> Result<bool> {
@@ -971,18 +982,16 @@ pub async fn apply_refund_notify(
         return Ok(false);
     };
     // RefundStatus：0 处理中 / 1 成功 / 2 失败
-    let target: i32 = if success { 1 } else { 2 };
-    if status == target {
+    let target = if success {
+        RefundStatus::Success
+    } else {
+        RefundStatus::Failed
+    };
+    if status == target as i32 {
         return Ok(true);
     }
-    repos
-        .payment
-        .paylog
-        .update_refund_status(
-            refund_id,
-            target,
-            nextrade_common::utils::now_seconds() as i32,
-        )
+    crate::payment::paylog::PaylogService::new(repos)
+        .update_refund_status(refund_id, target)
         .await?;
     Ok(true)
 }

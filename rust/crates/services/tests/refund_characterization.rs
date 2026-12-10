@@ -31,6 +31,8 @@ const REFUND_APPLY_SRC: &str = include_str!("../src/payment/refund_apply.rs");
 const PAYLOG_SVC_SRC: &str = include_str!("../src/payment/paylog.rs");
 /// 退款仓储源码。
 const PAYLOG_REPO_SRC: &str = include_str!("../../infrastructure/src/db/repo/payment/paylog.rs");
+/// 拉卡拉专属通道源码。
+const LAKALA_SVC_SRC: &str = include_str!("../src/payment/lakala.rs");
 /// 回调路由源码。
 const ROUTE_SRC: &str = include_str!("../../api/public/src/routes/payment/paylog.rs");
 
@@ -371,6 +373,52 @@ fn refund_status_update_has_no_terminal_guard() {
     );
 }
 
+// —————————————————————————————— 拉卡拉退款通知结算落点（源码断言） ——————————————————————————————
+
+/// 拉卡拉退款通知（`apply_refund_notify`）必须走服务层
+/// `PaylogService::update_refund_status` 结算：CAS 只允许处理中
+/// 流转、成功时 `refund_settle` 事件与累加同事务，重复通知不
+/// 重复累加。不得直调仓储原语 `PaylogRepository::
+/// update_refund_status`（无条件更新、不累加——2026-12-10 核实
+/// 拉卡拉曾因此漏累加 `paylog.refund_amount`），也不得在拉卡拉
+/// 侧手工调 `add_refund_amount` 补累加（与事件口径双轨）。
+/// DB 侧行为由 `lakala_refund_notify_accumulates_exactly_once`
+/// 锁定。
+#[test]
+fn lakala_refund_notify_settles_through_paylog_service() {
+    let body = slice_between(
+        LAKALA_SVC_SRC,
+        "pub async fn apply_refund_notify(",
+        "#[cfg(test)]",
+    );
+    let compact: String = body.chars().filter(|c| !c.is_whitespace()).collect();
+    assert!(
+        compact.contains("PaylogService::new(repos)"),
+        "拉卡拉退款通知必须经 PaylogService 结算"
+    );
+    assert!(
+        compact.contains(".update_refund_status(refund_id,target)"),
+        "拉卡拉退款通知必须调用服务层 update_refund_status"
+    );
+    assert!(
+        compact.contains("RefundStatus::Success"),
+        "拉卡拉退款通知必须以 RefundStatus 枚举流转"
+    );
+    assert!(
+        !compact.contains(".payment.paylog.update_refund_status("),
+        "拉卡拉退款通知不得直调仓储原语 update_refund_status（不累加）"
+    );
+    assert!(
+        !compact.contains("add_refund_amount"),
+        "拉卡拉侧不得手工累加 refund_amount（与 refund_settle 事件双轨）"
+    );
+    // 路由层接线：拉卡拉专属回调把 Arc<Repositories> 交给落点。
+    assert!(
+        ROUTE_SRC.contains("lakala::apply_refund_notify(state.repos.clone()"),
+        "拉卡拉回调路由必须以 Arc 形式调用 apply_refund_notify"
+    );
+}
+
 // —————————————————————————————— 数据库用例（需 NEXTTRADE_TEST_DATABASE_URL） ——————————————————————————————
 
 /// 连接测试库；未设置变量或连不上时返回 None（调用方跳过）。
@@ -502,6 +550,68 @@ async fn refund_success_webhook_accumulates_exactly_once() {
         row.refund_amount,
         dec("10.00"),
         "重复退款成功回调必须只累加一次"
+    );
+}
+
+/// 拉卡拉退款通知落点（`apply_refund_notify`）的恰好一次累加：
+/// 同一退款成功通知重复投递两次，`paylog.refund_amount` 只增加
+/// 一次（2026-12-10 漏累加修复的回归用例——修复前该函数直调
+/// 仓储原语只改状态，本用例的金额断言恒为 0 而失败）。
+#[tokio::test]
+async fn lakala_refund_notify_accumulates_exactly_once() {
+    let Some(pool) = test_pool().await else {
+        eprintln!("[skip] 未设置 NEXTTRADE_TEST_DATABASE_URL，跳过拉卡拉退款通知 DB 用例");
+        return;
+    };
+    let repos = Arc::new(Repositories::new(pool));
+    let svc = PaylogService::new(repos.clone());
+    let pay_sn = unique_sn("RFL");
+    let order_id = 900_004;
+    let Some(paylog_id) = make_paylog(&svc, &pay_sn, order_id).await else {
+        return;
+    };
+    let refund_sn = unique_sn("RF");
+    svc.record_refund(paylog_id, order_id, &refund_sn, dec("10.00"), "t", 1, None)
+        .await
+        .expect("记录退款");
+    // 未知退款单号 → Ok(false)（路由据此回 FAIL）。
+    let missing = nextrade_services::payment::lakala::apply_refund_notify(
+        repos.clone(),
+        "RF-NOT-EXIST",
+        true,
+    )
+    .await
+    .expect("未知退款单不应报错");
+    assert!(!missing, "未知退款单号必须返回 Ok(false)");
+    // 第一次成功通知：状态流转 + 累加 10.00。
+    let first = nextrade_services::payment::lakala::apply_refund_notify(
+        repos.clone(),
+        &refund_sn,
+        true,
+    )
+    .await
+    .expect("首次退款通知");
+    assert!(first, "已存在的退款单必须返回 Ok(true)");
+    // 重复投递同一成功通知：不得再次累加。
+    let second = nextrade_services::payment::lakala::apply_refund_notify(
+        repos.clone(),
+        &refund_sn,
+        true,
+    )
+    .await
+    .expect("重复退款通知");
+    assert!(second, "重复退款通知必须幂等返回 Ok(true)");
+    let row = repos
+        .payment
+        .paylog
+        .find_latest_by_pay_sn(&pay_sn)
+        .await
+        .expect("查询支付单")
+        .expect("支付单应存在");
+    assert_eq!(
+        row.refund_amount,
+        dec("10.00"),
+        "拉卡拉退款成功通知重复投递必须只累加一次"
     );
 }
 

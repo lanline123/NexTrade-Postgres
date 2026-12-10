@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · 拉卡拉退款成功漏累加 paylog.refund_amount 修复
+
+### 修复
+
+- **定性（真漏，outbox 线顺带观察经本线全链核实）**：拉卡拉退款的成功落点只有退款通知一条——同步 `lakala_refund` 只提交 `relation_refund` 受理、不落状态（最终以通知收敛，无退款查单结算路径）；`record_refund` 按 PR7-2 口径发起时不累加。而通知落点 `lakala::apply_refund_notify` 直调的是仓储原语 `PaylogRepository::update_refund_status`（无条件 UPDATE `paylog_refund.status/notify_time`，不累加、不发事件），全链没有任何一层补 `paylog.refund_amount`。结果：拉卡拉退款成功后 `paylog_refund.status=1`，但 `paylog.refund_amount`（PR7-2「已成功累计」单一口径）恒不增加，与其他渠道系统性不一致。
+- **修法（与通用臂/outbox 口径对齐）**：`apply_refund_notify` 改走服务层统一落点 `PaylogService::update_refund_status`——仓储 CAS 只允许处理中流转到终态，流转成功时同事务落 `refund_settle` 事件并由其恰好一次累加（快路径立即执行、失败留待 worker 重放）；outbox 表未就绪（迁移未执行）时降级为服务层在流转后直累加，与通用臂降级行为一致。重复通知不重复流转、不重复累加。函数签名改收 `Arc<Repositories>`（构造服务层所需），路由调用点同步改传 `state.repos.clone()`。
+- **附带对齐**：原仓储原语为无条件更新，后到通知可覆盖已达终态（如成功后被失败覆盖）；改走 CAS 后终态不再被覆盖，与 PR7 §5 全站口径一致。
+- **测试**：`refund_characterization` 新增源码断言 `lakala_refund_notify_settles_through_paylog_service`（钉死必须经 PaylogService 结算、不得直调仓储原语、不得手工累加）与 DB 门控用例 `lakala_refund_notify_accumulates_exactly_once`（同一成功通知投递两次只累加一次、未知单号返回 Ok(false)）。
+- 本批只落 main，未部署；汇付的自有守卫+累加路径与通用三家（yeepay/yabandpay/yunpay）的统一累加均未动。
+
 ## 2026-12-10 批次 · 访问统计图左侧 Y 轴单位修正（statisticsAccess）
 
 ### 修复
