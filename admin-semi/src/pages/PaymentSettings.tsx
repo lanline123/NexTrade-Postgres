@@ -1059,7 +1059,6 @@ const allPaymentTabs = [
   payPalTab,
   huifuTab,
   lakalaTab,
-  yeepayTab,
   epayTab,
   codepayTab,
   alipayF2fTab,
