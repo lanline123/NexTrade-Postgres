@@ -63,14 +63,11 @@ export default function MemberNav({ seed }: { seed?: MemberNavSeed } = {}) {
       .catch(() => undefined);
   };
 
-  // 路由变化时重取角标（对齐原版每次页面挂载重新拉取的行为）
+  // 角标挂载取一次 + member-badges-changed 事件刷新（阶段 2：框架持久化后
+  // MemberNav 跨路由不重挂载，去 pathname 依赖，不再每次切换并发两请求；
+  // 页面内订单/评价操作后广播事件即时刷新，机制与改造前一致）。
   useEffect(() => {
     fetchBadges();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-
-  // 页面内订单/评价操作后广播 member-badges-changed，导航角标即时刷新
-  useEffect(() => {
     const handler = () => fetchBadges();
     window.addEventListener('member-badges-changed', handler);
     return () => window.removeEventListener('member-badges-changed', handler);

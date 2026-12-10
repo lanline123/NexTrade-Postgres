@@ -1,3 +1,15 @@
+## 2026-12-11 批次 · PC 会员中心性能专项阶段 2（会员 Layout 持久化）
+
+### 变更
+
+- **背景**：性能审计四阶段方案阶段 2（阶段 0+1 已落地，基线与打点见上一批次）。此前 53 个真实会员页中 50 页各自组装 PcHeader、49 页自组 MemberShell（含 MemberNav）、51 页带 PcFooter，路由切换公共框架整套卸载重挂：左栏展开状态丢失、角标两请求与头部取数每页重跑。
+- **Route group 分壳**：会员页迁入 `app/member/(shell)/**`、登录/注册/找回密码/绑手机迁入 `app/member/(auth)/**`（URL 全部不变，22 个别名转发页随迁、相对引用不变，唯 register 别名层级加深一级已修正）；`app/member/layout.tsx` 保留 CSS 与登录守卫，新增 `(shell)/layout.tsx` 服务端取头部配置（getPcHeader 同参）并以 props 注入 PcHeaderWithData + PcFooter，`MemberFrame`（客户端）按 pathname 决定标题/无导航/首页形态/页脚显隐。同组切换只换右侧业务内容，头部/MemberNav/页脚不重挂载；跨组进出会员中心框架整体挂载/卸载。53 个真实页逐页摘除自组框架、只留业务内容与页面数据（业务逻辑/接口/权限/守卫不变）；会员首页无 TopJumpBar/左导航、pin/group 与 usermessage/list 无左导航的既有形态原样保留。头部统一走 PcHeaderWithData（bootstrap 注水，此前仅会员首页如此）。
+- **标题路由映射**：改造前逐页 MemberShell title 文案原样搬入 MemberFrame 路由映射表（含别名指向目标页标题），客户端 t() 翻译、语言切换即时跟随；积分页标题的 integralName 取 navSeed（与原服务端 getIntegralName 同源 base 配置），发票详情 reapply 动态标题由页面 MemberTitleOverride 注册、默认「发票详情」字面量与改造前一致。
+- **页脚按原版逐页对照**（原版 v5.8.61 pc/pages/member 47 页逐个核实，对照表 `~/workspace/nextrade-member-perf2/FOOTER-TABLE.md`）：原版页脚被注释的账户资料/账户安全/安全弹窗与原版无页脚的申请发票共 6 条路由（含别名）摘除页脚（我方改造前全带，属偏离原版）；原版有页脚而我方缺失的找回密码/绑手机补 PcFooter（卡片之下，与登录页同构）；其余原版有页脚页与我方新增页（礼物/拍卖/礼品卡等）保持页脚随框架持久化。隐藏路由页脚不进 DOM（RSC 载荷仍随 layout 下发，数据 300s 缓存）。
+- **MemberNav 角标**：去 pathname 依赖，改为挂载取一次 + `member-badges-changed` 事件刷新（事件机制既有）；框架持久化后切换不再并发 orderNum/memberCenter 两请求。
+- **loading 骨架适配**：`(shell)/loading.tsx` 改 content 变体只占右侧业务区（框架已持久化，不再重复画顶栏/左导航几何）；auth 四页骨架随迁不变。阶段 1 的 navSeed 注水、getNav 种子、地区种子、Server-Timing、页脚超时均未回退。
+- **force-dynamic 评估**：纯客户端数据页（无 searchParams/服务端取数/语言相关 generateMetadata）40 条路由去掉 force-dynamic（业务数据本就客户端带 token 取数，新鲜度不受影响；根 layout 与壳 layout 仍因语言/头部配置为动态渲染）；保留 32 条并点名原因：searchParams 驱动初始态、服务端取数（账户明细/充值记录/拼团详情/咨询/退款记录/账期/积分名等）、generateMetadata 随语言、auth 页装修取数，别名随目标页。
+- 功能来源：我方新增（Layout 持久化/路由映射/骨架适配为我方工程优化；头部/左导航/页脚呈现与业务口径原版有，页脚显隐按原版逐页对齐）。
 ## 2026-12-11 批次 · PC 顶部工具栏整改 P0 两阶段（开关门控 + header-store 共享数据层）
 
 ### 变更

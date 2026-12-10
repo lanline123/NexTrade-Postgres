@@ -13,7 +13,7 @@ const block = (height: number, width: string | number = '100%'): React.CSSProper
   background: '#eef0f3',
 });
 
-export default function MemberLoadingSkeleton({ variant = 'shell' }: { variant?: 'shell' | 'auth' }) {
+export default function MemberLoadingSkeleton({ variant = 'shell' }: { variant?: 'shell' | 'auth' | 'content' }) {
   if (variant === 'auth') {
     return (
       <main aria-busy="true" style={{ display: 'flex', justifyContent: 'center', padding: '64px 16px 96px' }}>
@@ -25,6 +25,17 @@ export default function MemberLoadingSkeleton({ variant = 'shell' }: { variant?:
           <div style={block(16, '70%')} />
         </div>
       </main>
+    );
+  }
+  if (variant === 'content') {
+    // 阶段 2：框架持久化后 loading 只占右侧业务内容区，几何与 shell 变体右列一致。
+    return (
+      <div aria-busy="true" style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+        <div style={block(28, '38%')} />
+        <div style={block(120)} />
+        <div style={block(120)} />
+        <div style={block(88)} />
+      </div>
     );
   }
   return (
