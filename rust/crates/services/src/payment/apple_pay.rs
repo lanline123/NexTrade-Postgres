@@ -7,13 +7,16 @@
 //!
 //! 真实联调依赖：Apple 商户证书/私钥、收单机构地址与密钥。
 
+use std::collections::BTreeMap;
+use std::str::FromStr;
 use std::sync::Arc;
 
 use rust_decimal::Decimal;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use nextrade_core::models::payment::apple_pay::{
-    body_is_empty, pay_sn_from_body, MSG_ORDER_NOT_FOUND, MSG_PARAM_MISSING, MSG_PAYLOG_NOT_FOUND,
+    pay_sn_from_body, MSG_ORDER_NOT_FOUND, MSG_PARAM_MISSING, MSG_PAYLOG_NOT_FOUND,
     MSG_USER_NOT_LOGIN,
 };
 use nextrade_core::{Error, Result};
@@ -309,116 +312,73 @@ impl ApplePayService {
         Ok(serde_json::json!({"status": "success", "transactionId": tx}))
     }
 
-    /// `POST /api/order/pay/notify/ums`：银联商务异步通知。
+    /// `POST /api/order/pay/notify/ums`：银联商务异步通知（正式验签，原版有）。
     ///
-    /// 安全状态（PR6-1，P0）：本入口历史上仅凭 paySn+transactionId 即标记已支付，
-    /// 全链无任何验签。仓库内可据以落地的证据只有后台配置
-    /// `applePayUmsSignType`（SHA256/SM3 算法名）、`applePayAcquirerMerchantNo`
-    /// 与 `applePayAcquirerKey`——UMS 官方协议的签名字段名、待签串构造与密钥
-    /// 用法在仓库内无据可依，不得凭猜测编造签名算法。因此当前实现为
-    /// **fail-closed**：先做仓库证据可判定的核对（paylog 存在、pay_code 必须
-    /// 为 Apple Pay 渠道、报文若带金额/币种/商户号则必须与本地及配置精确
-    /// 一致），最终一律拒绝并告警，绝不标记已支付、不推进结算。待取得 UMS
-    /// 官方验签协议资料后，再在本函数核对通过的基础上补正式验签并放行。
-    pub async fn notify_ums(&self, body: &Value) -> Result<()> {
-        if body_is_empty(body) {
-            return Err(Error::biz_msg(MSG_PARAM_MISSING));
-        }
-        let pay_sn = body
-            .get("paySn")
-            .or_else(|| body.get("outTradeNo"))
-            .and_then(Value::as_str)
-            .unwrap_or("");
-        let tx = body
-            .get("transactionId")
-            .or_else(|| body.get("tradeNo"))
-            .and_then(Value::as_str)
-            .unwrap_or("");
-        if pay_sn.is_empty() || tx.is_empty() {
-            return Err(Error::biz_msg(MSG_PARAM_MISSING));
-        }
-        // —— 仓库证据可判定的核对（拒绝式：字段出现且不符即拒绝）——
+    /// 对应原版 `ApplePayServiceImpl#payNotify` + `UmsAcquirerProvider#parseNotify`：
+    /// 通知全部字段（`sign` 除外、null 跳过）String 化后按键名升序拼
+    /// `k=v&...`、尾接配置 `applePayAcquirerKey` 原文，SHA-256 大写 hex 与
+    /// 通知 `sign` 忽略大小写比对；`signType` 取通知字段、缺省取配置
+    /// `applePayUmsSignType`、再缺省 SHA256（SM3 本轮不实现，拒绝+告警）。
+    /// 验签通过后按原版核对交易状态、金额（分转元比对 paylog 应付金额）
+    /// 与 paylog 存在性，已支付则幂等跳过入账；商户号/终端号照原版不校验。
+    ///
+    /// 返回 `Ok(true)` = 应答纯文本 `SUCCESS`，`Ok(false)` = 应答 `FAIL`
+    /// （失败不做任何落库）；仅基础设施错误（DB 等）向上抛错。
+    pub async fn notify_ums(&self, body: &Value) -> Result<bool> {
+        // 密钥未配置 → FAIL（原版 config.key 为空即 fail，fail-closed）。
+        let key = match self.config_value("applePayAcquirerKey").await? {
+            Some(k) => k,
+            None => {
+                tracing::warn!("UMS 通知被拒绝：applePayAcquirerKey 未配置（fail-closed）");
+                return Ok(false);
+            }
+        };
+        let config_sign_type = self.config_value("applePayUmsSignType").await?;
+        let verified = match ums_parse_and_verify(body, &key, config_sign_type.as_deref()) {
+            Some(v) => v,
+            None => {
+                tracing::warn!("UMS 通知验签或状态核对未通过，已拒绝（不落库）");
+                return Ok(false);
+            }
+        };
         let paylog = self
             .repos
             .payment
             .apple_pay
-            .find_paylog_by_pay_sn(pay_sn)
-            .await?
-            .ok_or_else(|| Error::biz_msg(MSG_PAYLOG_NOT_FOUND))?;
-        // pay_code 渠道校验：UMS 在本系统内是 Apple Pay 的收单机构，合法
-        // paylog 的 pay_code 只能是 applepay；跨渠道 pay_sn 打本入口直接拒绝。
-        if !matches!(paylog.pay_code.as_str(), "applepay" | "applePay") {
-            tracing::warn!(
-                "UMS 通知 pay_code 不匹配被拒绝: pay_sn={pay_sn}, pay_code={}",
-                paylog.pay_code
-            );
-            return Err(Error::biz(1001, "UMS 通知与支付渠道不匹配"));
-        }
-        // 金额核对：报文带金额字段时必须与本地 paylog 应付金额精确相等。
-        let amount_raw = body
-            .get("amount")
-            .or_else(|| body.get("totalAmount"))
-            .or_else(|| body.get("payAmount"));
-        if let Some(amount_raw) = amount_raw {
-            let amount_str = match amount_raw {
-                Value::String(v) => v.clone(),
-                Value::Number(v) => v.to_string(),
-                _ => String::new(),
-            };
-            let parsed = amount_str
-                .trim()
-                .parse::<Decimal>()
-                .ok()
-                .filter(|v| *v == paylog.pay_amount);
-            if parsed.is_none() {
-                tracing::warn!("UMS 通知金额不匹配被拒绝: pay_sn={pay_sn}");
-                return Err(Error::biz(1001, "UMS 通知金额与支付单不匹配"));
+            .find_paylog_by_pay_sn(&verified.pay_sn)
+            .await?;
+        match ums_decide(&verified, paylog.as_ref().map(|p| (p.pay_status, p.pay_amount))) {
+            UmsDecision::Fail => {
+                tracing::warn!(
+                    "UMS 通知被拒绝（支付单不存在或金额不符）: pay_sn={}",
+                    verified.pay_sn
+                );
+                Ok(false)
             }
-        }
-        // 币种核对：报文带字母币种码时必须与配置 applePayCurrency（默认 CNY）一致。
-        let currency_raw = body
-            .get("currency")
-            .or_else(|| body.get("currencyCode"))
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|v| v.len() == 3 && v.chars().all(|c| c.is_ascii_alphabetic()));
-        if let Some(currency) = currency_raw {
-            let expected = self
-                .config_value("applePayCurrency")
-                .await?
-                .unwrap_or_else(|| "CNY".into());
-            if !currency.eq_ignore_ascii_case(&expected) {
-                tracing::warn!("UMS 通知币种不匹配被拒绝: pay_sn={pay_sn}");
-                return Err(Error::biz(1001, "UMS 通知币种与支付单不匹配"));
-            }
-        }
-        // 商户号核对：报文带商户号且后台已配置收单商户号时必须精确相等。
-        let merchant_raw = body
-            .get("merchantNo")
-            .or_else(|| body.get("merchId"))
-            .or_else(|| body.get("merchantId"))
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|v| !v.is_empty());
-        if let Some(merchant) = merchant_raw {
-            if let Some(expected) = self.config_value("applePayAcquirerMerchantNo").await? {
-                if merchant != expected {
-                    tracing::warn!("UMS 通知商户号不匹配被拒绝: pay_sn={pay_sn}");
-                    return Err(Error::biz(1001, "UMS 通知商户号不匹配"));
+            // 已支付：跳过重复入账，仍回 SUCCESS（原版幂等口径）。
+            UmsDecision::AlreadyPaid => Ok(true),
+            UmsDecision::Settle => {
+                self.repos
+                    .payment
+                    .paylog
+                    .mark_paid_by_pay_sn(
+                        &verified.pay_sn,
+                        &verified.transaction_id,
+                        &body.to_string(),
+                    )
+                    .await?;
+                if let Err(e) = crate::payment::paylog::PaylogService::new(self.repos.clone())
+                    .settle_order_by_pay_sn(&verified.pay_sn, &verified.transaction_id)
+                    .await
+                {
+                    tracing::warn!(
+                        "UMS 通知推进订单失败: pay_sn={}, err={e}",
+                        verified.pay_sn
+                    );
                 }
+                Ok(true)
             }
         }
-        // —— fail-closed 验签门 ——
-        // UMS 验签协议细节（签名字段、待签串构造、applePayUmsSignType 的
-        // SHA256/SM3 具体用法、验签密钥/证书形态）在仓库内无据可依，正式
-        // 验签未落地前一律拒绝：不得标记已支付、不得推进结算。
-        tracing::warn!(
-            "UMS 通知被 fail-closed 拒绝（验签协议未落地）: pay_sn={pay_sn}, tx={tx}"
-        );
-        Err(Error::biz(
-            1001,
-            "UMS 通知验签未落地：缺少银联商务官方验签协议资料，入口已按 fail-closed 拒绝",
-        ))
     }
 
     async fn find_owned_paylog(
@@ -455,6 +415,167 @@ impl ApplePayService {
             Some(id) if id == user_id => Ok(paylog),
             _ => Err(Error::biz_msg(MSG_ORDER_NOT_FOUND)),
         }
+    }
+}
+
+// ————————————————— UMS 通知验签（原版 UmsAcquirerProvider 口径） —————————————————
+
+/// 验签通过后的通知要素（原版 `AcquirerNotifyResult.success`）。
+#[derive(Debug, Clone, PartialEq)]
+struct UmsVerified {
+    /// 商户订单号（通知 `merOrderId`）= 本地 pay_sn。
+    pay_sn: String,
+    /// 渠道交易号（通知 `seqId`，缺省回退 `targetOrderId`）。
+    transaction_id: String,
+    /// 通知金额（`totalAmount` 分转元；缺失/不可解析为 None，原版同口径跳过比对）。
+    amount: Option<Decimal>,
+}
+
+/// 验签与字段核对后的入账裁决（原版 `payNotify` 后半段）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UmsDecision {
+    /// paylog 不存在或金额不符 → FAIL，不落库。
+    Fail,
+    /// 已支付 → 跳过重复入账，仍回 SUCCESS。
+    AlreadyPaid,
+    /// 标记已付并推进结算 → SUCCESS。
+    Settle,
+}
+
+/// JSON 值 String 化（对齐 Java `String.valueOf` 于 fastjson 解析结果）。
+fn ums_value_to_string(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// `signType` 解析（原版 `blankToDefault` 两级回退）：通知字段 → 配置 → SHA256。
+fn ums_resolve_sign_type(field: Option<&str>, config: Option<&str>) -> String {
+    field
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| config.filter(|v| !v.trim().is_empty()))
+        .unwrap_or("SHA256")
+        .to_string()
+}
+
+/// 原版 `UmsAcquirerProvider#sign`：键名升序（入参即 BTreeMap）、跳过
+/// `sign` 与空值、`k=v` 以 `&` 拼接后**直接尾接密钥原文**，SHA-256 → 大写 hex。
+fn ums_sign(params: &BTreeMap<String, String>, key: &str) -> String {
+    let mut sb = String::new();
+    for (k, v) in params {
+        if k == "sign" || v.trim().is_empty() {
+            continue;
+        }
+        if !sb.is_empty() {
+            sb.push('&');
+        }
+        sb.push_str(k);
+        sb.push('=');
+        sb.push_str(v);
+    }
+    sb.push_str(key);
+    Sha256::digest(sb.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect()
+}
+
+/// 原版 `parseFenToYuan`：分（整数串）转元；空白/不可解析 → None。
+fn ums_parse_fen_to_yuan(fen: Option<&str>) -> Option<Decimal> {
+    let fen = fen?.trim();
+    if fen.is_empty() {
+        return None;
+    }
+    Decimal::from_str(fen).ok().map(|d| d / Decimal::ONE_HUNDRED)
+}
+
+/// 原版 `UmsAcquirerProvider#parseNotify`：组待签集合 → 验签 → 状态核对。
+/// 任一步不过返回 None（调用方回 FAIL 且不落库）。
+fn ums_parse_and_verify(
+    body: &Value,
+    key: &str,
+    config_sign_type: Option<&str>,
+) -> Option<UmsVerified> {
+    let obj = body.as_object()?;
+    if obj.is_empty() {
+        return None;
+    }
+    // 待签集合：全部字段（null 跳过），`sign` 单独取出不入集合。
+    let mut sign_params: BTreeMap<String, String> = BTreeMap::new();
+    let mut notify_sign: Option<String> = None;
+    for (k, v) in obj {
+        if v.is_null() {
+            continue;
+        }
+        let s = ums_value_to_string(v);
+        if k == "sign" {
+            notify_sign = Some(s);
+        } else {
+            sign_params.insert(k.clone(), s);
+        }
+    }
+    let sign_type = ums_resolve_sign_type(
+        sign_params.get("signType").map(String::as_str),
+        config_sign_type,
+    );
+    if sign_type.eq_ignore_ascii_case("SM3") {
+        // SM3 本轮不实现（原版依赖 bouncycastle）；拒绝+告警，不放行。
+        tracing::warn!("UMS 通知被拒绝：signType=SM3 暂未实现验签（fail-closed）");
+        return None;
+    }
+    let notify_sign = notify_sign?;
+    let expect = ums_sign(&sign_params, key);
+    if !expect.eq_ignore_ascii_case(&notify_sign) {
+        tracing::warn!("UMS 通知验签失败");
+        return None;
+    }
+    // 状态核对（原版）：status 须 TRADE_SUCCESS/SUCCESS（忽略大小写）；
+    // errCode 出现时须为 SUCCESS。
+    let status = sign_params.get("status").map(String::as_str).unwrap_or("");
+    let status_ok =
+        status.eq_ignore_ascii_case("TRADE_SUCCESS") || status.eq_ignore_ascii_case("SUCCESS");
+    let err_ok = sign_params
+        .get("errCode")
+        .map_or(true, |c| c.eq_ignore_ascii_case("SUCCESS"));
+    if !status_ok || !err_ok {
+        return None;
+    }
+    let pay_sn = sign_params
+        .get("merOrderId")
+        .filter(|v| !v.trim().is_empty())?
+        .clone();
+    let transaction_id = sign_params
+        .get("seqId")
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| sign_params.get("targetOrderId").filter(|v| !v.trim().is_empty()))
+        .cloned()
+        .unwrap_or_default();
+    let amount = ums_parse_fen_to_yuan(sign_params.get("totalAmount").map(String::as_str));
+    Some(UmsVerified {
+        pay_sn,
+        transaction_id,
+        amount,
+    })
+}
+
+/// 原版 `payNotify` 后半段裁决：paylog 不存在 → Fail；金额（通知带且可解析时）
+/// 与 paylog 应付金额不符 → Fail；已支付 → AlreadyPaid（幂等）；否则 Settle。
+fn ums_decide(verified: &UmsVerified, paylog: Option<(i32, Decimal)>) -> UmsDecision {
+    let Some((pay_status, pay_amount)) = paylog else {
+        return UmsDecision::Fail;
+    };
+    if let Some(amount) = verified.amount {
+        if amount != pay_amount {
+            return UmsDecision::Fail;
+        }
+    }
+    if pay_status == 1 {
+        UmsDecision::AlreadyPaid
+    } else {
+        UmsDecision::Settle
     }
 }
 
@@ -524,5 +645,183 @@ mod tests {
         for good in ["8.8.8.8", "17.253.0.1", "2606:4700:4700::1111"] {
             assert!(ip_is_public(&good.parse::<IpAddr>().unwrap()), "{good}");
         }
+    }
+
+    // ————— UMS 验签测试向量（离线构造：固定参数集 + 测试密钥） —————
+    // 待签串（V1）：errCode=SUCCESS&merOrderId=P202612100001&mid=898310060514001
+    //   &seqId=UMS202612100001&signType=SHA256&status=TRADE_SUCCESS&tid=12345678
+    //   &totalAmount=12345 后直接尾接密钥原文（无 &、无 key= 前缀），
+    // SHA-256 大写 hex。空值字段 extData="" 不入待签串。
+    const UMS_TEST_KEY: &str = "test-ums-key-123456";
+    const UMS_V1_SIGN: &str =
+        "B64D999F3DD60D7CB43C9C70781604D05F572831D18F4A484D2A10017E48639E";
+
+    fn ums_v1_body(sign: &str) -> Value {
+        serde_json::json!({
+            "mid": "898310060514001",
+            "tid": "12345678",
+            "merOrderId": "P202612100001",
+            "seqId": "UMS202612100001",
+            "totalAmount": "12345",
+            "status": "TRADE_SUCCESS",
+            "errCode": "SUCCESS",
+            "signType": "SHA256",
+            "extData": "",
+            "sign": sign,
+        })
+    }
+
+    #[test]
+    fn ums_sign_matches_original_vector() {
+        let mut params: BTreeMap<String, String> = BTreeMap::new();
+        for (k, v) in [
+            ("mid", "898310060514001"),
+            ("tid", "12345678"),
+            ("merOrderId", "P202612100001"),
+            ("seqId", "UMS202612100001"),
+            ("totalAmount", "12345"),
+            ("status", "TRADE_SUCCESS"),
+            ("errCode", "SUCCESS"),
+            ("signType", "SHA256"),
+            ("extData", ""),
+        ] {
+            params.insert(k.to_string(), v.to_string());
+        }
+        // 钉死：键名升序拼接、尾接密钥、大写 hex、空值跳过。
+        assert_eq!(ums_sign(&params, UMS_TEST_KEY), UMS_V1_SIGN);
+        // 签名与密钥绑定：换密钥结果必变。
+        assert_ne!(ums_sign(&params, "another-key"), UMS_V1_SIGN);
+    }
+
+    #[test]
+    fn ums_sign_type_resolution_follows_original() {
+        assert_eq!(ums_resolve_sign_type(Some("SHA256"), Some("SM3")), "SHA256");
+        assert_eq!(ums_resolve_sign_type(Some("  "), Some("SM3")), "SM3");
+        assert_eq!(ums_resolve_sign_type(None, Some("SM3")), "SM3");
+        assert_eq!(ums_resolve_sign_type(None, None), "SHA256");
+        assert_eq!(ums_resolve_sign_type(Some(""), Some("")), "SHA256");
+    }
+
+    #[test]
+    fn ums_fen_to_yuan_parsing() {
+        assert_eq!(
+            ums_parse_fen_to_yuan(Some("12345")),
+            Some(Decimal::from_str("123.45").unwrap())
+        );
+        assert_eq!(
+            ums_parse_fen_to_yuan(Some(" 100 ")),
+            Some(Decimal::from_str("1.00").unwrap())
+        );
+        assert_eq!(ums_parse_fen_to_yuan(Some("")), None);
+        assert_eq!(ums_parse_fen_to_yuan(Some("abc")), None);
+        assert_eq!(ums_parse_fen_to_yuan(None), None);
+    }
+
+    #[test]
+    fn ums_verify_accepts_valid_notification() {
+        let v = ums_parse_and_verify(&ums_v1_body(UMS_V1_SIGN), UMS_TEST_KEY, None)
+            .expect("valid notification must verify");
+        assert_eq!(v.pay_sn, "P202612100001");
+        assert_eq!(v.transaction_id, "UMS202612100001");
+        assert_eq!(v.amount, Some(Decimal::from_str("123.45").unwrap()));
+        // 决策：未付 → Settle；已付 → AlreadyPaid（重复通知幂等）；无 paylog → Fail。
+        let pay_amount = Decimal::from_str("123.45").unwrap();
+        assert_eq!(ums_decide(&v, Some((0, pay_amount))), UmsDecision::Settle);
+        assert_eq!(
+            ums_decide(&v, Some((1, pay_amount))),
+            UmsDecision::AlreadyPaid
+        );
+        assert_eq!(ums_decide(&v, None), UmsDecision::Fail);
+    }
+
+    #[test]
+    fn ums_verify_rejects_tampered_sign() {
+        // V2 的 sign 对应 totalAmount=99999 的参数集，套到 V1 报文上必不符。
+        const V2_SIGN: &str =
+            "7F7B96BF20622E1080C029D4B583209F27DC76FA75F6F2A4273EC856360D35FC";
+        assert!(ums_parse_and_verify(&ums_v1_body(V2_SIGN), UMS_TEST_KEY, None).is_none());
+        // 密钥错误同样拒绝。
+        assert!(ums_parse_and_verify(&ums_v1_body(UMS_V1_SIGN), "wrong-key", None).is_none());
+        // 缺 sign 拒绝。
+        let mut no_sign = ums_v1_body(UMS_V1_SIGN);
+        no_sign.as_object_mut().unwrap().remove("sign");
+        assert!(ums_parse_and_verify(&no_sign, UMS_TEST_KEY, None).is_none());
+    }
+
+    #[test]
+    fn ums_verify_rejects_non_success_status() {
+        // status=WAIT_PAYING（该参数集自身的合法签名）。
+        const V3_SIGN: &str =
+            "5A011B99990296469E9EC28DBAE1D7EBBBD9ED3B0353FC82B7916A6408EA314F";
+        let body = serde_json::json!({
+            "mid": "898310060514001",
+            "tid": "12345678",
+            "merOrderId": "P202612100001",
+            "seqId": "UMS202612100001",
+            "totalAmount": "12345",
+            "status": "WAIT_PAYING",
+            "signType": "SHA256",
+            "sign": V3_SIGN,
+        });
+        assert!(ums_parse_and_verify(&body, UMS_TEST_KEY, None).is_none());
+        // errCode=FAIL 而 status 成功（该参数集自身的合法签名）同样拒绝。
+        const V6_SIGN: &str =
+            "B5C39A63FE8A66D17F9E4D15FB087CED43B0D75F4E73329AC794654881F9E97F";
+        let body = serde_json::json!({
+            "mid": "898310060514001",
+            "tid": "12345678",
+            "merOrderId": "P202612100001",
+            "seqId": "UMS202612100001",
+            "totalAmount": "12345",
+            "status": "TRADE_SUCCESS",
+            "errCode": "FAIL",
+            "signType": "SHA256",
+            "sign": V6_SIGN,
+        });
+        assert!(ums_parse_and_verify(&body, UMS_TEST_KEY, None).is_none());
+    }
+
+    #[test]
+    fn ums_verify_defaults_sign_type_and_rejects_sm3() {
+        // 无 signType 字段：回退配置/缺省 SHA256，该参数集自身的合法签名可过。
+        const V4_SIGN: &str =
+            "0F0186BE10B79EE088D08D2883BB760DAA5A1DAEA08BEB87304EC6E3B258EF54";
+        let body = serde_json::json!({
+            "mid": "898310060514001",
+            "tid": "12345678",
+            "merOrderId": "P202612100001",
+            "seqId": "UMS202612100001",
+            "totalAmount": "12345",
+            "status": "TRADE_SUCCESS",
+            "errCode": "SUCCESS",
+            "sign": V4_SIGN,
+        });
+        assert!(ums_parse_and_verify(&body, UMS_TEST_KEY, None).is_some());
+        // signType=SM3：本轮不实现，一律拒绝（与签名内容无关）。
+        let mut sm3_body = ums_v1_body(UMS_V1_SIGN);
+        sm3_body
+            .as_object_mut()
+            .unwrap()
+            .insert("signType".to_string(), Value::String("SM3".to_string()));
+        assert!(ums_parse_and_verify(&sm3_body, UMS_TEST_KEY, None).is_none());
+    }
+
+    #[test]
+    fn ums_decide_rejects_amount_mismatch() {
+        // totalAmount=99999 分 = 999.99 元（该参数集自身的合法签名 V2）。
+        const V2_SIGN: &str =
+            "7F7B96BF20622E1080C029D4B583209F27DC76FA75F6F2A4273EC856360D35FC";
+        let mut body = ums_v1_body(V2_SIGN);
+        body.as_object_mut()
+            .unwrap()
+            .insert("totalAmount".to_string(), Value::String("99999".to_string()));
+        let v = ums_parse_and_verify(&body, UMS_TEST_KEY, None)
+            .expect("self-consistent notification must verify");
+        assert_eq!(v.amount, Some(Decimal::from_str("999.99").unwrap()));
+        // 与 paylog 应付 123.45 不符 → Fail（不落库）。
+        assert_eq!(
+            ums_decide(&v, Some((0, Decimal::from_str("123.45").unwrap()))),
+            UmsDecision::Fail
+        );
     }
 }

@@ -1,3 +1,15 @@
+## 2026-12-10 批次 · UMS 银联商务异步通知正式验签（PR #6 P0 收口，原版有）
+
+### 修复
+
+- **UMS 通知正式验签落地（替代 PR #6 的 fail-closed 缓解）**：`POST /api/order/pay/notify/ums` 此前因「仓库内无 UMS 协议细节」只落了字段核对 + 一律拒绝的缓解态；原版反编译调研已确认原版 `UmsAcquirerProvider#parseNotify` + `ApplePayServiceImpl#payNotify` 口径，本批照原版实现，不自创算法：通知全部字段（值 String 化、null 跳过）按键名升序（BTreeMap）组待签集合，`sign` 键除外、`signType` 参与签名、空值跳过；待签串 `k1=v1&...&kn=vn` 后**直接尾接**配置 `applePayAcquirerKey` 原文（无 `&`、无 `key=` 前缀），SHA-256（UTF-8）→ 大写 hex，与通知 `sign` 忽略大小写比对。`signType` 取通知字段，缺省取配置 `applePayUmsSignType`，再缺省 SHA256。配置键均为既有键（`applePayAcquirerKey` / `applePayUmsSignType`，`core/src/models/payment/apple_pay_config.rs` 已有），未新造键名；密钥为空 → FAIL。
+- **字段核对对齐原版**：订单号 `merOrderId`、交易号 `seqId`（缺省回退 `targetOrderId`）；金额 `totalAmount` 为分（整数串）转元后与 paylog 的 `payAmount` 比对，不符 → FAIL 不落库（金额缺失/不可解析时原版跳过比对，本批同口径）；状态 `status` 须 `TRADE_SUCCESS`/`SUCCESS`（忽略大小写），`errCode` 出现时须为 `SUCCESS`；商户号/终端号**不校验**（照原版，未加严）。paylog 不存在 → FAIL；已支付则跳过重复入账仍回 SUCCESS（幂等）。入账走既有 `mark_paid_by_pay_sn`（含 PR #6 的 transactionId 唯一性护栏，未动）+ `settle_order_by_pay_sn`。
+- **缓解态撤除/整合**：PR #6 缓解中的 pay_code 限定、币种/商户号/多字段名金额核对与「全过仍拒绝」验签门一并撤除，不与正式验签双重口径并存；SSRF 与退款回调验签等 PR #6 其余成果未动。
+- **应答形态改纯文本**：路由层由站内 JSON 信封改为 HTTP 200 + 纯文本 `SUCCESS` / `FAIL`（照原版 Controller 返回 String 的口径），失败不做任何落库。
+- **SM3 未实现（如实登记）**：`signType=SM3` 时本批拒绝 + 告警（原版依赖 bouncycastle 的 `SmUtil.sm3`，我方暂未引入 SM3 实现）；配置与通知均为 SHA256 时不受影响。
+- **测试**：服务层新增离线测试向量（固定参数集 + 测试密钥 → 期望大写 hex）钉死拼接顺序、尾接密钥与大小写，并覆盖验签失败（篡改签名/错密钥/缺 sign）、金额不符、状态非成功、errCode 非 SUCCESS、signType 缺省回退、SM3 拒绝、重复通知幂等裁决；check-rust（编译 + 测试）结论见施工报告。
+- **部署状态**：本批只落 main，**未部署**，待下一次后端部署上线。
+
 ## 2026-12-10 批次 · 仓库卫生：遗留资产归档（审计 A §3.4/§10，用户裁定甲）
 
 ### 变更

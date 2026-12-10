@@ -15,9 +15,9 @@
 
 use axum::{
     extract::{Request, State},
-    http::header,
+    http::{header, StatusCode},
     middleware::{self, Next},
-    response::Response,
+    response::{IntoResponse, Response},
     routing::post,
     Extension, Json, Router,
 };
@@ -145,12 +145,17 @@ async fn confirm_by_payment_method(
 }
 
 /// `POST /api/order/pay/notify/ums`：银联商务异步通知。
+///
+/// 应答口径照原版：HTTP 200 + 纯文本 `SUCCESS` / `FAIL`（不走站内 JSON 信封）。
 async fn notify_ums(
     State(state): State<PublicState>,
     Json(body): Json<Value>,
-) -> ApiResult<()> {
-    state.payment.apple_pay.notify_ums(&body).await?;
-    ok(())
+) -> Result<Response, AppError> {
+    match state.payment.apple_pay.notify_ums(&body).await {
+        Ok(true) => Ok((StatusCode::OK, "SUCCESS").into_response()),
+        Ok(false) => Ok((StatusCode::OK, "FAIL").into_response()),
+        Err(e) => Err(AppError(e)),
+    }
 }
 
 #[cfg(test)]
