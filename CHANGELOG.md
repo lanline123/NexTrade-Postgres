@@ -1,3 +1,10 @@
+## 2026-12-10 批次 · H5 strict 分阶段收紧（1/6）：四个零成本子项先行开启（TD-006 子项 2）
+
+### 变更
+
+- **背景**：`uniapp-react/tsconfig.json` 此前 `strict: false`，与 admin/pc/pos 三端 `strict: true` 的约束水平不一致（TD-006）。按审计建议不一次性全开，先逐项计量再分阶段收紧。计量方法：为每个 strict 子项各建一条试运行分支、单独开启该子项跑 frontend-pr-checks 的 H5 typecheck（基线 main `ffad41d6`），逐项错误数见本系列后续批次与治理记录。
+- **本批开启**：`alwaysStrict`、`strictBindCallApply`、`noImplicitThis`、`useUnknownInCatchVariables`——四项在单独计量时均为 **0 错误**（互不依赖、无代码修复），故合并为一批仅改 tsconfig。其余子项（strictPropertyInitialization / strictFunctionTypes / strictNullChecks / noImplicitAny）随后逐项成批开启并修复。功能来源：我方新增（债务治理，无功能变更）。
+
 ## 2026-12-10 批次 · Admin 页面宽度统一 PR-ui-06 第二批（审计 C §6）
 
 ### 变更
