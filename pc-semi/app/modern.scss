@@ -30,7 +30,7 @@ html, body { background: var(--ui-bg); }
 body { color: var(--ui-text); -webkit-font-smoothing: antialiased; }
 
 /* ---------- 头部：搜索（顶栏/分割规则已收敛至 header-source 单层） ---------- */
-.pc-header-runtime { position: sticky; top: 0; z-index: var(--pc-header-z-sticky, 50); }
+/* 头部不固定：随页面滚动（用户 2026-12-11 裁定；原版 PageHeader/PcHeaderRuntime 亦无 sticky/fixed） */
 
 .pc-header-runtime .top-search,
 .pc-shop-search .top-search {
