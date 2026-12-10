@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · PC 首页性能：core-pages / pages-source 大块 CSS 按域切分专项
+
+### 变更
+
+- **core-pages.scss（209,456 B）整表按域拆分、根布局摘除**：该文件 26 个小节全部包在 `.mp-*` 作用域内（生成脚本 gen-core-pages-scss.mjs 产物），按根类实际引用面归属——商品详情 18 节（mp-item/mp-product-*/mp-b2b-*/mp-shop-info 等，引用面 ProductDetailClient/ProductLayouts，item 与 product 两段共用）迁 `core-product.scss`（134,972 B），由 item/product 段 layout 在 product-detail-styles 之前引入；结算/支付 8 节（mp-pay/mp-pay-dialog/mp-check*，引用面 PayClient/CheckoutClient）迁 `core-order.scss`（74,993 B），由 order 段 layout 引入。原文件删除，根布局不再引入。注意：重跑 gen-core-pages-scss.mjs 会重新生成 core-pages.scss，须先同步脚本输出目标（已在两份新文件头注明）。附带核查：exchange/[id] 页头注释称其样式来自 core-pages 的 .mp-item，实查 ExchangeDetailClient 不引用任何 mp-* 类（用 exchange-detail-*/pds-sku__*，分别由 globals/product-detail-styles 提供），注释为移植初期旧述，兑换详情不受本次切分影响。
+- **pages-source.scss（96,735 B）按小节归属拆分**：104 个小节逐节以「横幅来源页 + 根类在 ts/tsx 全量引用面 + 组件引用链」定域，88 节迁出为 9 份域文件，由对应路由段 layout 首位引入（在段既有样式之前，级联关系与拆分前逐项保持）：pages-member（37,339 B，会员全组含 mc-* 历史层）、pages-product（22,488 B，.pdp/.pc-product-detail 全组）、pages-search（7,561 B）、pages-auth（6,038 B）、pages-shop（4,713 B）、pages-article（3,346 B）、pages-join（3,302 B）、pages-order（2,360 B）、pages-chat（1,306 B）；全局残留降至 11,057 B。本文件大半小节的根类在现行标记中已无引用（mp- 化与 -modern 文件接管后的历史层），按来源域归位、加载面收窄，不改变现行渲染。
+- **保留全局登记（不硬拆）**：滑块验证码 VerifySlide 全组（登录/注册/会员询价跨域共用）、ProductCard 还原组（首页装修亦引用）、空状态 .no-result 组（会员多页 + 结算共用）、:root 设计令牌与 .semi-button 通用圆角、混装四域的移动端溢出修复 @media、优惠券详情与秒杀小节（coupon/seckill 段无 layout 引入点）。另 `.pc-search-tabs` 一条 !important 规则与 modern.scss 同名规则靠级联先后取胜，单独留存全局保序（碰撞扫描实证的唯一真翻转点）。
+- **级联等价与逐字性证据**：迁出规则与 modern.scss、globals 尾部、留存全局后段三组做 (media/选择器/属性) 碰撞扫描，除上述已 carve-out 一条外无真翻转（余为同值声明）；pages-source 全部非空行多重集切分前后严格相等，core-pages 规则 1,317 条解析核对全等（仅原 8 行文件头替换为两份定制文件头）；每个输出文件大括号计数平衡。本批只动样式文件组织与引入点，未改任何组件结构/类名/业务代码。
+- 功能来源：我方新增（性能治理）。量化结果以本批 build-pc 产物核对为准，部署后线上抽验。
+
 ## 2026-12-10 批次 · 装修发布 → PC 首页缓存失效接线（HP-09 发布侧）
 
 ### 变更

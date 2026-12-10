@@ -1,3 +1,4 @@
+import '../pages-auth.scss';
 import '../auth-page.scss';
 import '../auth-element-base.scss';
 import '../auth-modern.scss';

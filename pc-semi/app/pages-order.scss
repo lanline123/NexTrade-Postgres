@@ -1,0 +1,29 @@
+/* 订单（结算/支付）域补充样式 —— 2026-12-10 自 pages-source.scss 按域拆分（逐字搬运、未改任何声明）。
+   由 app/order/layout.tsx 首位引入（在 core-order.scss 之前），级联位置与拆分前等价。 */
+
+/* 结算账号弹窗（termPay/src/SettlementDialog.vue） */
+.settlement-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #f0f0f0; }
+.settlement-tabs button { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
+.settlement-tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); font-weight: 600; }
+.settlement-content { padding: 12px; border-radius: 6px; background: #fafafa; color: #333; font-size: 13px; line-height: 1.8; }
+.settlement-content img { max-width: 100%; }
+
+/* 结算费用明细补充（order/check.vue） */
+.pc-checkout__fee-row { display: flex; align-items: center; justify-content: space-between; }
+.pc-checkout__fee-row--total { margin-top: 4px; padding-top: 8px; border-top: 1px dashed #f0f0f0; }
+.pc-checkout__fee-discount, .pc-checkout__fee-sub { display: flex; align-items: center; justify-content: space-between; color: var(--pc-primary); }
+.pc-checkout__fee-sub { padding-left: 16px; color: #8c8c8c; font-size: 13px; }
+.pc-checkout__fee-sub b { color: var(--pc-primary); font-weight: 500; }
+
+
+/* 支付渠道页：其他支付方式入口（order/yunpay.vue 等） */
+.pc-channel-other-ways { margin-top: 10px; }
+
+/* 结算页抵扣/税费/商品标签（order/check.vue） */
+.pc-checkout__deduct-label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pc-checkout__deduct-sub { color: #8c8c8c; font-size: 12px; }
+.pc-checkout__deduct-help { border: 0; background: transparent; color: var(--pc-primary, #165dff); font-size: 12px; cursor: pointer; padding: 0; }
+.pc-checkout__deduct-tip { margin-top: 8px; color: #8c8c8c; font-size: 12px; }
+.pc-checkout__self-tag { margin-left: 6px; padding: 0 4px; border: 1px solid #ffd8bf; border-radius: 2px; color: #d4380d; font-size: 11px; font-style: normal; }
+.pc-checkout__seckill { margin-left: 8px; color: var(--pc-primary); font-size: 12px; }
+.pc-checkout__no-shipping { color: #8c8c8c; font-size: 12px; font-style: normal; }

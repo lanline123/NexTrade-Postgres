@@ -1,0 +1,121 @@
+/* 登录/注册域样式 —— 2026-12-10 自 pages-source.scss 按域拆分（逐字搬运、未改任何声明）。
+   由 login/register/oauth 三段 layout 首位引入，级联位置与拆分前等价。
+   注：滑块验证码（VerifySlide）为跨域组件（登录/注册/会员询价共用），其样式留存全局 pages-source.scss。 */
+
+/* 注册页（member/Register.vue） */
+.register-mode { display: flex; gap: 24px; margin-top: 16px; border-bottom: 1px solid #f0f0f0; }
+.register-mode button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
+.register-mode button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); font-weight: 600; }
+.register-code { display: flex; gap: 10px; align-items: center; }
+.register-code > :first-child { flex: 1; }
+.register-agree { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 14px; color: #666; font-size: 12px; line-height: 1.6; }
+.register-agree input { margin-top: 3px; }
+.register-agree a { color: var(--pc-primary, #165dff); }
+
+/* 注册页微信扫码（member/Register.vue） */
+.register-wechat { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 0; }
+.register-wechat__desc { margin: 0; color: #333; font-size: 14px; }
+.register-wechat__qr { width: 220px; height: 220px; border: 1px solid #f0f0f0; border-radius: 6px; }
+.register-wechat__placeholder { display: flex; align-items: center; justify-content: center; width: 220px; height: 220px; border: 1px dashed #d9d9d9; border-radius: 6px; color: #8c8c8c; font-size: 13px; }
+.register-wechat__tip { margin: 0; color: #bbb; font-size: 12px; }
+
+/* ===== 登录页（member/Login.vue + BaseLogin/OverseasLogin） ===== */
+.pdp-login {
+  min-height: 620px;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-color: #f5f6fa;
+}
+
+.pdp-login__center { display: flex; align-items: center; justify-content: flex-end; width: 1264px; max-width: 100%; min-height: 620px; margin: 0 auto; padding: 0 38px; box-sizing: border-box; }
+.pdp-login__center--modern { justify-content: center; }
+
+.pdp-login__card {
+  width: 380px;
+  padding: 28px 28px 24px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .1);
+  box-sizing: border-box;
+}
+
+.pdp-login__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+.pdp-login__head h1 { margin: 0; color: #1a1a1a; font-size: 22px; font-weight: 700; }
+.pdp-login__register { color: #8c8c8c; font-size: 13px; }
+.pdp-login__register a { color: var(--pc-primary, #165dff); text-decoration: none; }
+
+.pdp-login__tabs { display: flex; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid #f0f0f0; }
+.pdp-login__tabs button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
+.pdp-login__tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); font-weight: 600; }
+
+.pdp-login__form { display: flex; flex-direction: column; gap: 12px; }
+.pdp-login__input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid #dcdcdc; border-radius: 4px; font-size: 14px; box-sizing: border-box; }
+.pdp-login__input:focus { border-color: var(--pc-primary, #165dff); outline: none; }
+.pdp-login__row { display: flex; gap: 10px; align-items: center; }
+.pdp-login__row .pdp-login__input { flex: 1; }
+.pdp-login__area { height: 40px; padding: 0 8px; border: 1px solid #dcdcdc; border-radius: 4px; font-size: 13px; }
+.pdp-login__forget { text-align: right; }
+.pdp-login__forget a { color: #8c8c8c; font-size: 12px; text-decoration: none; }
+.pdp-login__forget a:hover { color: var(--pc-primary, #165dff); }
+
+.pdp-login__agree { display: flex; align-items: flex-start; gap: 6px; color: #8c8c8c; font-size: 12px; line-height: 1.6; }
+.pdp-login__agree input { margin-top: 3px; }
+.pdp-login__agree a { color: var(--pc-primary, #165dff); text-decoration: none; }
+
+.pdp-login__error { color: #f5222d; font-size: 12px; }
+
+.pdp-login__other { margin-top: 16px; padding-top: 14px; border-top: 1px solid #f5f5f5; text-align: center; }
+.pdp-login__other button { border: 0; background: transparent; color: var(--pc-primary, #165dff); font-size: 13px; cursor: pointer; }
+
+/* 第三方登录（源码 components/member/login/OverseasLogin.vue:117-127） */
+.pdp-login__oauth {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 16px;
+}
+.pdp-login__oauth-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font-size: 12px;
+  cursor: pointer;
+  &:hover { color: var(--pc-primary, #165dff); }
+}
+.pdp-login__oauth-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  &--google { background: #4285f4; }
+  &--facebook { background: #1877f2; }
+  &--twitter { background: #1d9bf0; }
+}
+/* 第三方登录品牌 logo（原版素材 /assets/images/user/login/ 下的官方图标） */
+.pdp-login__oauth-logo {
+  width: 20px;
+  height: 20px;
+  display: block;
+  object-fit: contain;
+}
+
+.pdp-login__wechat { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 0; }
+.pdp-login__wechat-title { color: #333; font-size: 14px; }
+.pdp-login__wechat img { width: 200px; height: 200px; }
+.pdp-login__wechat-empty { display: flex; align-items: center; justify-content: center; width: 200px; height: 200px; border: 1px dashed #d9d9d9; border-radius: 6px; color: #8c8c8c; font-size: 13px; }
+.pdp-login__wechat-actions { display: flex; gap: 10px; }
+
+@media (max-width: 900px) {
+  .pdp-login__center { justify-content: center; padding: 20px 16px; }
+  .pdp-login__card { width: 100%; max-width: 380px; }
+}

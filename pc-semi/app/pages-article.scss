@@ -1,0 +1,42 @@
+/* 文章/帮助域样式 —— 2026-12-10 自 pages-source.scss 按域拆分（逐字搬运、未改任何声明）。
+   由 article/help 两段 layout 首位引入，级联位置与拆分前等价。 */
+
+/* 帮助中心（article/issue/Index.vue） */
+.pc-article-issue { display: flex; gap: 24px; }
+.pc-article-issue__side { display: flex; flex: 0 0 200px; flex-direction: column; gap: 4px; padding: 16px; border-radius: 6px; background: #f7f8fa; }
+.pc-article-issue__side > b { margin-bottom: 10px; color: #1a1a1a; font-size: 15px; }
+.pc-article-issue__side button { padding: 8px 12px; border: 0; border-radius: 4px; background: transparent; color: #666; font-size: 14px; text-align: left; cursor: pointer; }
+.pc-article-issue__side button:hover { background: #fff; }
+.pc-article-issue__side button.is-active { background: var(--pc-primary, #165dff); color: #fff; }
+.pc-article-issue__main { flex: 1; min-width: 0; }
+.pc-article-issue__tabs { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; border-bottom: 1px solid #f0f0f0; }
+.pc-article-issue__tabs button { padding: 6px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
+.pc-article-issue__tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }
+.pc-article-issue__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; }
+.pc-article-issue__list a { color: #333; font-size: 14px; text-decoration: none; }
+.pc-article-issue__list a:hover { color: var(--pc-primary, #165dff); }
+.pc-article-issue__empty { color: #bbb; font-size: 13px; }
+.pc-article-issue__hot { display: flex; flex-direction: column; gap: 8px; margin-top: 28px; padding: 16px; border-radius: 6px; background: #fafafa; }
+.pc-article-issue__hot > b { margin-bottom: 4px; color: #1a1a1a; font-size: 15px; }
+.pc-article-issue__hot a { color: #666; font-size: 13px; text-decoration: none; }
+.pc-article-issue__hot a:hover { color: var(--pc-primary, #165dff); }
+@media (max-width: 900px) {
+  .pc-article-issue { flex-direction: column; }
+  .pc-article-issue__side { flex: none; }
+  .pc-article-issue__list { grid-template-columns: 1fr; }
+}
+
+
+/* 资讯详情相关链接（article/news/Info.vue） */
+.article-related { margin: 20px 0; padding: 14px 16px; border-radius: 6px; background: #fafafa; }
+.article-related h3 { margin: 0 0 10px; font-size: 15px; }
+.article-related a { display: block; margin-bottom: 6px; color: var(--pc-primary, #165dff); font-size: 13px; text-decoration: none; }
+.article-related a:hover { text-decoration: underline; }
+
+/* 文章相关商品（旧版 article/src/productItem.vue） */
+.article-products { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.article-product { display: block; padding: 8px; border: 1px solid #f0f0f0; border-radius: 6px; background: #fff; }
+.article-product img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.article-product span { display: block; margin-top: 6px; overflow: hidden; color: #333; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.article-product b { color: var(--pc-primary, #165dff); font-size: 14px; }
+@media (max-width: 900px) { .article-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

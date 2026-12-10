@@ -1,3 +1,4 @@
+import '../pages-search.scss';
 import '../search-variants.scss';
 import '../search-page.scss';
 import '../catalog-page.scss';

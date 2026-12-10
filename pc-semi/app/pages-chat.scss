@@ -1,0 +1,15 @@
+/* 聊天域样式 —— 2026-12-10 自 pages-source.scss 按域拆分（逐字搬运、未改任何声明）。
+   由 app/chat/layout.tsx 首位引入，级联位置与拆分前等价。 */
+
+/* 聊天消息卡片（chat/src/ChatMessageList.vue） */
+.chat-message__image { max-width: 180px; max-height: 180px; border-radius: 6px; object-fit: cover; }
+.chat-message__card { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; background: #fff; text-decoration: none; color: #1a1a1a; }
+.chat-message__card img { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; }
+.chat-message__card-name { max-width: 200px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.chat-message__card-price { margin-top: 4px; color: var(--pc-primary); font-size: 13px; font-weight: 600; }
+
+/* 聊天输入工具栏（chat/src/ChatInput.vue） */
+.chat-input__tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.chat-input__tool { padding: 3px 10px; border: 1px solid #e5e7eb; border-radius: 4px; color: #333; font-size: 12px; cursor: pointer; }
+.chat-input__tool:hover { border-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); }
+.chat-input__tips { color: #bbb; font-size: 12px; }

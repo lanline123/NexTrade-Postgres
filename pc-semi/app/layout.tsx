@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import './semi.css';
 import './pc-global-utils.scss';
 import './globals.scss';
-import './core-pages.scss';
 import GlobalSideTools from '@/components/GlobalSideTools';
 import PrivacyConsent from '@/components/PrivacyConsent';
 import MobileRedirect from '@/components/MobileRedirect';

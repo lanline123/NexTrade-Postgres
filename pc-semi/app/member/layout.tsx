@@ -1,3 +1,4 @@
+import '../pages-member.scss';
 import '../member-base.scss';
 import '../member-order.scss';
 import '../member-order-modern.scss';
