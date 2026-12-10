@@ -400,6 +400,11 @@ impl PaylogService {
     /// 按商户支付单号标记支付成功（渠道回调常用）。
     ///
     /// 返回受影响行数；`>1` 说明是定金预售/合单的多行场景。
+    ///
+    /// PR6 PAY-001 收口：走仓储事务变体——置已付与 `pay_settle`
+    /// outbox 事件同事务落库，结算失败/进程崩溃后由 worker
+    /// 重放，不再只记日志依赖渠道再次通知。outbox 迁移未执行
+    /// 时仓储自动回落单语句口径（返回值语义不变）。
     pub async fn mark_paid_by_pay_sn(
         &self,
         pay_sn: &str,
@@ -410,11 +415,57 @@ impl PaylogService {
             return Err(Error::Validation("支付单号不能为空".into()));
         }
         let n = self
-            .repos.payment.paylog
-            .mark_paid_by_pay_sn(pay_sn, transaction_id, notify_data)
+            .repos
+            .payment
+            .paylog
+            .mark_paid_by_pay_sn_with_settle_event(pay_sn, transaction_id, notify_data)
             .await?;
         tracing::info!("按支付单号标记成功: pay_sn={pay_sn} 影响 {n} 行");
         Ok(n)
+    }
+
+    /// 支付成功结算（outbox 收口，PR6 PAY-001）：确保 `pay_settle`
+    /// 事件存在后认领执行 [`Self::settle_order_by_pay_sn`]——同一
+    /// 事件同一时刻至多一个执行者，重复通知在事件已完成时直接
+    /// 跳过（不再重跑结算链）；结算失败释放事件由 worker 按
+    /// 退避重放，并把错误按现行口径返回调用方。
+    ///
+    /// outbox 不可用（迁移未执行等）时回落直接结算（现行行为）。
+    pub async fn settle_claimed(
+        &self,
+        pay_sn: &str,
+        transaction_id: &str,
+    ) -> Result<()> {
+        let outbox = crate::payment::outbox::OutboxService::new(self.repos.clone());
+        if outbox
+            .enqueue_pay_settle(pay_sn, transaction_id)
+            .await
+            .is_err()
+        {
+            return self.settle_order_by_pay_sn(pay_sn, transaction_id).await;
+        }
+        let key = nextrade_infrastructure::db::repo::payment::outbox::pay_settle_key(
+            pay_sn,
+            transaction_id,
+        );
+        match outbox.claim_by_key(&key).await {
+            Ok(Some(ev)) => match self
+                .settle_order_by_pay_sn(pay_sn, transaction_id)
+                .await
+            {
+                Ok(()) => {
+                    outbox.finish(&ev, Ok(())).await;
+                    Ok(())
+                }
+                Err(e) => {
+                    outbox.finish(&ev, Err(e.to_string())).await;
+                    Err(e)
+                }
+            },
+            // 已完成/死信/他人执行中：本次不再重复结算。
+            Ok(None) => Ok(()),
+            Err(_) => self.settle_order_by_pay_sn(pay_sn, transaction_id).await,
+        }
     }
 
     // ————————————————————— 分账渠道 —————————————————————
@@ -612,14 +663,51 @@ impl PaylogService {
     }
 
     /// 更新退款状态（渠道回调/人工确认）。
+    ///
+    /// PR7 §5 / outbox 收口：走仓储 CAS 变体——仅处理中可流转
+    /// 到终态（终态不再被后到回调覆盖、重复回调幂等无操作）；
+    /// 流转到成功时同事务落 `refund_settle` 事件并在快路径
+    /// 立即执行 `paylog.refund_amount` 累加（累加与事件完成
+    /// 同事务、恰好一次；失败留待 worker 重放）。回调入口
+    /// 不再自行裸调累加（原两步非原子、重复回调双累加）。
+    ///
+    /// 降级（outbox 迁移未执行、仓储回落单语句口径）时按迁移
+    /// 前口径在状态更新后于本方法内累加，行为与旧实现一致。
     pub async fn update_refund_status(
         &self,
         paylog_refund_id: i32,
         status: RefundStatus,
     ) -> Result<()> {
-        self.repos.payment.paylog
-            .update_refund_status(paylog_refund_id, status as i32, utils::now_seconds() as i32)
+        let (transitioned, event_id, degraded) = self
+            .repos
+            .payment
+            .paylog
+            .transition_refund_status_with_event(
+                paylog_refund_id,
+                status as i32,
+                utils::now_seconds() as i32,
+            )
             .await?;
+        if let Some(event_id) = event_id {
+            crate::payment::outbox::OutboxService::new(self.repos.clone())
+                .run_refund_settle_now(event_id)
+                .await;
+        } else if degraded && transitioned && status as i32 == RefundStatus::Success as i32 {
+            let row: Option<(i32, Decimal)> = sqlx::query_as(
+                "SELECT paylog_id, refund_amount FROM paylog_refund WHERE paylog_refund_id = $1",
+            )
+            .bind(paylog_refund_id)
+            .fetch_optional(&self.repos.pool)
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
+            if let Some((paylog_id, amount)) = row {
+                self.repos
+                    .payment
+                    .paylog
+                    .add_refund_amount(paylog_id, amount)
+                    .await?;
+            }
+        }
         tracing::info!("退款状态更新: id={paylog_refund_id} status={}", status.name());
         Ok(())
     }

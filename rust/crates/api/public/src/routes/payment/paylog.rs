@@ -241,7 +241,7 @@ async fn notify(
             if let Err(e) = state
                 .payment
                 .paylog
-                .settle_order_by_pay_sn(pay_sn, transaction_id)
+                .settle_claimed(pay_sn, transaction_id)
                 .await
             {
                 tracing::warn!("支付回调后推进订单状态失败: pay_sn={pay_sn}, err={e}");
@@ -301,7 +301,7 @@ async fn notify(
             if let Err(e) = state
                 .payment
                 .paylog
-                .settle_order_by_pay_sn(pay_sn, transaction_id)
+                .settle_claimed(pay_sn, transaction_id)
                 .await
             {
                 tracing::warn!("支付宝当面付回调后推进订单状态失败: pay_sn={pay_sn}, err={e}");
@@ -341,7 +341,7 @@ async fn notify(
             if let Err(e) = state
                 .payment
                 .paylog
-                .settle_order_by_pay_sn(pay_sn, transaction_id)
+                .settle_claimed(pay_sn, transaction_id)
                 .await
             {
                 tracing::warn!("支付回调后推进订单状态失败: pay_sn={pay_sn}, err={e}");
@@ -386,7 +386,7 @@ async fn notify(
                 return Ok((StatusCode::OK, "SUCCESS").into_response());
             }
             state.payment.paylog.mark_paid_by_pay_sn(pay_sn, tx, &body_str).await?;
-            if let Err(e) = state.payment.paylog.settle_order_by_pay_sn(pay_sn, tx).await {
+            if let Err(e) = state.payment.paylog.settle_claimed(pay_sn, tx).await {
                 tracing::warn!("{other} 回调推进订单失败: pay_sn={pay_sn}, err={e}");
             }
             Ok((StatusCode::OK, "SUCCESS").into_response())
@@ -436,7 +436,7 @@ async fn settle_paid(
     if let Err(e) = state
         .payment
         .paylog
-        .settle_order_by_pay_sn(pay_sn, transaction_id)
+        .settle_claimed(pay_sn, transaction_id)
         .await
     {
         tracing::warn!("聚合支付回调后推进订单状态失败: pay_sn={pay_sn}, err={e}");
@@ -552,10 +552,9 @@ async fn stripe_notify(
                 "SELECT paylog_refund_id, paylog_id, refund_amount FROM paylog_refund WHERE refund_sn=$1 LIMIT 1",
             ).bind(refund_sn).fetch_optional(&state.repos.pool).await
                 .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?;
-            if let Some((id, paylog_id, amount)) = row {
+            if let Some((id, _paylog_id, _amount)) = row {
                 if status == "succeeded" {
                     state.payment.paylog.update_refund_status(id, RefundStatus::Success).await?;
-                    state.repos.payment.paylog.add_refund_amount(paylog_id, amount).await?;
                 } else {
                     state.payment.paylog.update_refund_status(id, RefundStatus::Failed).await?;
                 }
@@ -586,7 +585,7 @@ async fn stripe_notify(
     if let Err(e) = state
         .payment
         .paylog
-        .settle_order_by_pay_sn(pay_sn, transaction_id)
+        .settle_claimed(pay_sn, transaction_id)
         .await
     {
         tracing::warn!("Stripe 回调推进订单失败: pay_sn={pay_sn}, err={e}");
@@ -625,9 +624,8 @@ async fn xendit_notify(
                     "SELECT paylog_refund_id, paylog_id, refund_amount FROM paylog_refund WHERE refund_sn=$1 LIMIT 1",
                 ).bind(refund_sn).fetch_optional(&state.repos.pool).await
                     .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?;
-                if let Some((id, paylog_id, amount)) = row {
+                if let Some((id, _paylog_id, _amount)) = row {
                     state.payment.paylog.update_refund_status(id, RefundStatus::Success).await?;
-                    state.repos.payment.paylog.add_refund_amount(paylog_id, amount).await?;
                 }
                 return Ok((StatusCode::OK, Json(serde_json::json!({"status":"OK"}))).into_response());
             }
@@ -652,7 +650,7 @@ async fn xendit_notify(
     if let Err(e) = state
         .payment
         .paylog
-        .settle_order_by_pay_sn(pay_sn, transaction_id)
+        .settle_claimed(pay_sn, transaction_id)
         .await
     {
         tracing::warn!("Xendit 回调推进订单失败: pay_sn={pay_sn}, err={e}");
@@ -718,9 +716,8 @@ async fn paypal_notify(
                 "SELECT paylog_refund_id, paylog_id, refund_amount FROM paylog_refund WHERE refund_sn=$1 LIMIT 1",
             ).bind(refund_sn).fetch_optional(&state.repos.pool).await
                 .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?;
-            if let Some((id, paylog_id, amount)) = row {
+            if let Some((id, _paylog_id, _amount)) = row {
                 state.payment.paylog.update_refund_status(id, RefundStatus::Success).await?;
-                state.repos.payment.paylog.add_refund_amount(paylog_id, amount).await?;
             }
             return Ok((StatusCode::OK, "SUCCESS").into_response());
         }
@@ -753,7 +750,7 @@ async fn paypal_notify(
     )).unwrap_or_default();
     if !capture_id.is_empty() && capture_status.eq_ignore_ascii_case("COMPLETED") {
         state.payment.paylog.mark_paid_by_pay_sn(&pay_sn, &capture_id, &body_str).await?;
-        if let Err(e) = state.payment.paylog.settle_order_by_pay_sn(&pay_sn, &capture_id).await {
+        if let Err(e) = state.payment.paylog.settle_claimed(&pay_sn, &capture_id).await {
             tracing::warn!("PayPal 回调推进订单失败: pay_sn={pay_sn}, err={e}");
         }
         return Ok((StatusCode::OK, "SUCCESS").into_response());
@@ -817,9 +814,8 @@ async fn antom_notify(
         .fetch_optional(&state.repos.pool)
         .await
         .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?;
-        if let Some((id,paylog_id,amount)) = row {
+        if let Some((id,_paylog_id,_amount)) = row {
             state.payment.paylog.update_refund_status(id, RefundStatus::Success).await?;
-            state.repos.payment.paylog.add_refund_amount(paylog_id, amount).await?;
         }
         return Ok(StatusCode::OK.into_response());
     }
@@ -845,7 +841,7 @@ async fn antom_notify(
         .paylog
         .mark_paid_by_pay_sn(pay_sn, payment_id, &body_text)
         .await?;
-    if let Err(e) = state.payment.paylog.settle_order_by_pay_sn(pay_sn, payment_id).await {
+    if let Err(e) = state.payment.paylog.settle_claimed(pay_sn, payment_id).await {
         tracing::warn!("Antom 回调推进订单失败: pay_sn={pay_sn}, err={e}");
     }
     Ok(StatusCode::OK.into_response())
@@ -943,10 +939,9 @@ async fn wechat_refund_notify(
         "SELECT paylog_refund_id, paylog_id, refund_amount FROM paylog_refund WHERE refund_sn=$1 LIMIT 1",
     ).bind(refund_sn).fetch_optional(&state.repos.pool).await
         .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?;
-    if let Some((refund_id, paylog_id, amount)) = row {
+    if let Some((refund_id, _paylog_id, _amount)) = row {
         if refund_status == "SUCCESS" {
             state.payment.paylog.update_refund_status(refund_id, RefundStatus::Success).await?;
-            state.repos.payment.paylog.add_refund_amount(paylog_id, amount).await?;
         } else if matches!(refund_status, "CLOSED" | "ABNORMAL") {
             state.payment.paylog.update_refund_status(refund_id, RefundStatus::Failed).await?;
         }
@@ -1147,7 +1142,7 @@ async fn lakala_notify(
     if let Err(e) = state
         .payment
         .paylog
-        .settle_order_by_pay_sn(&pay_sn, &transaction_id)
+        .settle_claimed(&pay_sn, &transaction_id)
         .await
     {
         tracing::warn!("拉卡拉回调推进订单失败: pay_sn={pay_sn}, err={e}");

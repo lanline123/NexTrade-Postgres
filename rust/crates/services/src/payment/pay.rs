@@ -327,7 +327,7 @@ impl PayService {
                     paylog_svc
                         .mark_paid_by_pay_sn(&pay_sn, &transaction_id, "checkStatus渠道查单兜底")
                         .await?;
-                    if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, &transaction_id).await {
+                    if let Err(e) = paylog_svc.settle_claimed(&pay_sn, &transaction_id).await {
                         tracing::warn!("checkStatus 查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
                     }
                     return Ok(1);
@@ -344,7 +344,7 @@ impl PayService {
                         paylog_svc
                             .mark_paid_by_pay_sn(&pay_sn, &trade_no, "checkStatus汇付查单兜底")
                             .await?;
-                        if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, &trade_no).await {
+                        if let Err(e) = paylog_svc.settle_claimed(&pay_sn, &trade_no).await {
                             tracing::warn!("checkStatus 汇付查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
                         }
                         return Ok(1);
@@ -360,7 +360,7 @@ impl PayService {
                     paylog_svc
                         .mark_paid_by_pay_sn(&pay_sn, &transaction_id, "checkStatus渠道查单兜底")
                         .await?;
-                    if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, &transaction_id).await {
+                    if let Err(e) = paylog_svc.settle_claimed(&pay_sn, &transaction_id).await {
                         tracing::warn!("checkStatus 查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
                     }
                     return Ok(1);

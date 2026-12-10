@@ -579,6 +579,169 @@ impl PaylogRepository {
         .await
         .map_err(map_err)
     }
+
+    /// 按支付号标记支付成功 + 同事务落 `pay_settle` outbox 事件
+    /// （PR6 PAY-001：验签结果持久化为可追踪事件，支付状态与待
+    /// 结算事件事务提交，结算由快路径/worker 幂等推进）。
+    ///
+    /// 与 [`Self::mark_paid_by_pay_sn`] 同一条 CAS 更新（只更新
+    /// 待支付行 + 交易号唯一性守卫，SQL 原样），影响行数 > 0 时
+    /// 在同一事务内 INSERT 结算事件（幂等键冲突不重复写）。
+    ///
+    /// 降级：outbox 表不存在（迁移未执行，SQLSTATE 42P01）时整
+    /// 事务回滚并回落 [`Self::mark_paid_by_pay_sn`] 单语句口径，
+    /// 支付链路不中断；迁移执行后自动生效。
+    pub async fn mark_paid_by_pay_sn_with_settle_event(
+        &self,
+        pay_sn: &str,
+        transaction_id: &str,
+        notify_data: &str,
+    ) -> Result<u64> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let affected = sqlx::query(
+            "UPDATE paylog
+             SET pay_status = $1, transaction_id = $2, notify_data = $3
+             WHERE pay_sn = $4 AND pay_status = $5
+               AND (COALESCE($2, '') = '' OR NOT EXISTS (
+                   SELECT 1 FROM paylog other
+                   WHERE other.transaction_id = $2 AND other.pay_sn <> $4
+               ))",
+        )
+        .bind(PAYLOG_STATUS_PAID)
+        .bind(transaction_id)
+        .bind(notify_data)
+        .bind(pay_sn)
+        .bind(PAYLOG_STATUS_UNPAID)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_err)?
+        .rows_affected();
+        if affected > 0 {
+            let now = chrono::Utc::now().timestamp();
+            let payload = serde_json::json!({
+                "pay_sn": pay_sn,
+                "transaction_id": transaction_id,
+            });
+            let ins = sqlx::query(
+                "INSERT INTO pay_outbox_event
+                 (event_type, event_key, payload, status, attempts,
+                  next_attempt_at, created_at, updated_at)
+                 VALUES ($1, $2, $3, 0, 0, $4, $4, $4)
+                 ON CONFLICT (event_key) DO NOTHING",
+            )
+            .bind(super::outbox::EVENT_PAY_SETTLE)
+            .bind(super::outbox::pay_settle_key(pay_sn, transaction_id))
+            .bind(payload)
+            .bind(now)
+            .execute(&mut *tx)
+            .await;
+            if let Err(e) = ins {
+                if is_undefined_table(&e) {
+                    drop(tx);
+                    tracing::warn!(
+                        "outbox 表未就绪（迁移未执行？），mark_paid 回落单语句口径: pay_sn={pay_sn}"
+                    );
+                    return self
+                        .mark_paid_by_pay_sn(pay_sn, transaction_id, notify_data)
+                        .await;
+                }
+                return Err(map_err(e));
+            }
+        }
+        tx.commit().await.map_err(map_err)?;
+        Ok(affected)
+    }
+
+    /// 退款状态流转（CAS）+ 成功时同事务落 `refund_settle` 事件
+    /// （PR7 §5：回调结果先持久化，后置累加由事件恰好一次执行）。
+    ///
+    /// 仅处理中（status = 0）的行可流转到目标终态——终态不再被
+    /// 后到回调覆盖（原 [`Self::update_refund_status`] 无条件
+    /// 覆盖）。流转到成功时在同一事务内写结算事件，载荷含
+    /// paylog_id 与金额（字符串承载 Decimal）。
+    ///
+    /// 返回 `(是否流转, refund_settle 事件 ID, 是否降级回落)`：
+    /// 事件 ID 仅在本次流转到成功且事件新插入时为 Some（供
+    /// 调用方快路径立即执行累加）。降级：outbox 表不存在时
+    /// 回落 [`Self::update_refund_status`] 并返回
+    /// `(true, None, true)`，调用方按迁移前口径自行累加。
+    pub async fn transition_refund_status_with_event(
+        &self,
+        paylog_refund_id: i32,
+        status: i32,
+        notify_time: i32,
+    ) -> Result<(bool, Option<i64>, bool)> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let row: Option<(i32, Decimal, i32)> = sqlx::query_as(
+            "SELECT paylog_id, refund_amount, status FROM paylog_refund
+             WHERE paylog_refund_id = $1 FOR UPDATE",
+        )
+        .bind(paylog_refund_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        let Some((paylog_id, amount, cur_status)) = row else {
+            return Ok((false, None, false));
+        };
+        if cur_status != 0 {
+            return Ok((false, None, false));
+        }
+        sqlx::query(
+            "UPDATE paylog_refund SET status = $1, notify_time = $2 WHERE paylog_refund_id = $3",
+        )
+        .bind(status)
+        .bind(notify_time)
+        .bind(paylog_refund_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        let mut event_id = None;
+        if status == 1 {
+            let now = chrono::Utc::now().timestamp();
+            let payload = serde_json::json!({
+                "paylog_refund_id": paylog_refund_id,
+                "paylog_id": paylog_id,
+                "amount": amount.to_string(),
+            });
+            let ins = sqlx::query_scalar::<_, i64>(
+                "INSERT INTO pay_outbox_event
+                 (event_type, event_key, payload, status, attempts,
+                  next_attempt_at, created_at, updated_at)
+                 VALUES ($1, $2, $3, 0, 0, $4, $4, $4)
+                 ON CONFLICT (event_key) DO NOTHING
+                 RETURNING event_id",
+            )
+            .bind(super::outbox::EVENT_REFUND_SETTLE)
+            .bind(super::outbox::refund_settle_key(paylog_refund_id))
+            .bind(payload)
+            .bind(now)
+            .fetch_optional(&mut *tx)
+            .await;
+            match ins {
+                Ok(id) => event_id = id,
+                Err(e) if is_undefined_table(&e) => {
+                    drop(tx);
+                    tracing::warn!(
+                        "outbox 表未就绪（迁移未执行？），退款状态流转回落单语句口径: paylog_refund_id={paylog_refund_id}"
+                    );
+                    self.update_refund_status(paylog_refund_id, status, notify_time)
+                        .await?;
+                    return Ok((true, None, true));
+                }
+                Err(e) => return Err(map_err(e)),
+            }
+        }
+        tx.commit().await.map_err(map_err)?;
+        Ok((true, event_id, false))
+    }
+}
+
+/// SQLSTATE 42P01（undefined_table）：outbox 迁移未执行时的降级判定。
+fn is_undefined_table(e: &sqlx::Error) -> bool {
+    match e {
+        sqlx::Error::Database(db) => db.code().as_deref() == Some("42P01"),
+        _ => false,
+    }
 }
 
 fn map_err(e: sqlx::Error) -> Error {

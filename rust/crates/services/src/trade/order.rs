@@ -2462,11 +2462,64 @@ impl OrderService {
             return Err(Error::Conflict("当前订单状态不可取消".into()));
         }
 
-        // 原子状态流转：UNPAID → CANCELED
-        let ok = self
-            .repos.trade.order
-            .transition_status(order_id, &[status::UNPAID], status::CANCELED)
-            .await?;
+        // 回滚库存清单先行加载（outbox 接线需要把回补事件与状态
+        // 流转放进同一事务）：预约订单的预约行建单时未扣商品库存
+        // （名额由时段容量承载），不进回补清单、改走下方释放名额。
+        let items = self.repos.trade.order.find_items(order_id).await?;
+        let has_reservation = self
+            .repos
+            .payment
+            .pay
+            .find_reservation_by_order_id(order_id)
+            .await
+            .ok()
+            .flatten()
+            .is_some();
+        // PR #8 INV-1：无 SKU 行 sku_id=0 必须传 None 走商品级库存，
+        // 无条件 Some(0) 会更新 product_sku.sku_id=0（0 行、库存永不恢复）。
+        // 与拍卖违约回滚/退款关单的既有正确口径一致。
+        let restore_list: Vec<(i32, i32, Option<i32>, i32)> = items
+            .iter()
+            .filter(|item| {
+                !(has_reservation
+                    && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
+                        Some(item.product_type),
+                    ))
+            })
+            .map(|item| {
+                (
+                    item.item_id,
+                    item.product_id,
+                    (item.sku_id > 0).then_some(item.sku_id),
+                    item.quantity,
+                )
+            })
+            .collect();
+
+        // 原子状态流转：UNPAID → CANCELED。回补清单非空时同事务
+        // 落 stock_restore 事件（回补失败可由 worker 重放收敛，
+        // 不再只记日志）；清单为空走原流转。
+        let (ok, events_written) = if restore_list.is_empty() {
+            (
+                self.repos
+                    .trade
+                    .order
+                    .transition_status(order_id, &[status::UNPAID], status::CANCELED)
+                    .await?,
+                false,
+            )
+        } else {
+            self.repos
+                .trade
+                .order
+                .transition_status_with_restore_events(
+                    order_id,
+                    &[status::UNPAID],
+                    status::CANCELED,
+                    &restore_list,
+                )
+                .await?
+        };
         // PR #8 INV-6 次要瑕疵修正：`!ok` 检查必须在写 cancel_remark 之前，
         // 流转失败（并发已变更状态）时不得先把取消备注写进他人状态的订单。
         if !ok {
@@ -2483,35 +2536,30 @@ impl OrderService {
                 .map_err(|e| Error::Database(e.to_string()))?;
         }
 
-        // 回滚库存
-        let items = self.repos.trade.order.find_items(order_id).await?;
-        // 预约订单（我方新增）：预约行建单时未扣商品库存（名额由时段
-        // 容量承载），取消时不回补商品库存、改释放时段名额。
-        let has_reservation = self
-            .repos
-            .payment
-            .pay
-            .find_reservation_by_order_id(order_id)
-            .await
-            .ok()
-            .flatten()
-            .is_some();
-        for item in &items {
-            let pid = item.product_id;
-            let qty = item.quantity;
-            if has_reservation
-                && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
-                    Some(item.product_type),
-                )
-            {
-                continue;
+        // 回滚库存：事件已落库则逐行认领执行（失败留待 worker
+        // 按退避重放）；未落事件（outbox 降级）走原内联回补。
+        if events_written {
+            let outbox =
+                crate::payment::outbox::OutboxService::new(self.repos.clone());
+            for (item_id, _, _, _) in &restore_list {
+                outbox.run_stock_restore_now(order_id, *item_id).await;
             }
-            // PR #8 INV-1：无 SKU 行 sku_id=0 必须传 None 走商品级库存，
-            // 无条件 Some(0) 会更新 product_sku.sku_id=0（0 行、库存永不恢复）。
-            // 与拍卖违约回滚/退款关单的既有正确口径一致。
-            let sku = (item.sku_id > 0).then_some(item.sku_id);
-            if let Err(e) = self.product.restore_stock(pid, sku, qty).await {
-                tracing::error!("取消订单回滚库存失败 order={order_id} product={pid}: {e}");
+        } else {
+            for item in &items {
+                let pid = item.product_id;
+                let qty = item.quantity;
+                if has_reservation
+                    && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
+                        Some(item.product_type),
+                    )
+                {
+                    continue;
+                }
+                // PR #8 INV-1 口径同上：sku_id=0 传 None。
+                let sku = (item.sku_id > 0).then_some(item.sku_id);
+                if let Err(e) = self.product.restore_stock(pid, sku, qty).await {
+                    tracing::error!("取消订单回滚库存失败 order={order_id} product={pid}: {e}");
+                }
             }
         }
         if has_reservation {

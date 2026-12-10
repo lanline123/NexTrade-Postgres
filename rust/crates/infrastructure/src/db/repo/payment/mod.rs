@@ -11,6 +11,7 @@ pub mod huifu_config;
 pub mod lakala_config;
 pub mod merchant_application;
 pub mod order_invoice;
+pub mod outbox;
 pub mod pay;
 pub mod paylog;
 pub mod paylog_batch;
@@ -35,6 +36,7 @@ use crate::db::DbPool;
 pub struct Repositories {
     pub paylog: paylog::PaylogRepository,
     pub paylog_batch: paylog_batch::PaylogBatchRepository,
+    pub outbox: outbox::OutboxRepository,
     pub refund_apply: refund_apply::RefundApplyRepository,
     pub tax_rate: tax_rate::TaxRateRepository,
     pub user_balance_log: user_balance_log::UserBalanceLogRepository,
@@ -69,6 +71,7 @@ impl Repositories {
         Self {
             paylog: paylog::PaylogRepository::new(pool.clone()),
             paylog_batch: paylog_batch::PaylogBatchRepository::new(pool.clone()),
+            outbox: outbox::OutboxRepository::new(pool.clone()),
             refund_apply: refund_apply::RefundApplyRepository::new(pool.clone()),
             tax_rate: tax_rate::TaxRateRepository::new(pool.clone()),
             user_balance_log: user_balance_log::UserBalanceLogRepository::new(pool.clone()),

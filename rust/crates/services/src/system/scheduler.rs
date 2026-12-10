@@ -88,8 +88,33 @@ pub fn spawn_all(repos: Arc<Repositories>, order: OrderService) -> Vec<JoinHandl
         tokio::spawn(license_checkin_loop(repos.clone())),
         tokio::spawn(exchange_rate_sync_loop(repos.clone())),
         tokio::spawn(upstream_sync_loop(repos.clone())),
+        tokio::spawn(pay_outbox_loop(repos.clone())),
         tokio::spawn(upstream_poll_loop(repos)),
     ]
+}
+
+/// 支付/退款 outbox 消费循环（我方新增，PR #6 6-3 / PR #7 7-4 /
+/// PR #8 INV-6）：每 `NEXTTRADE_SCHEDULER__OUTBOX_SECS` 秒
+/// （默认 5）扫一轮到期事件（每轮至多 50 条），按事件状态机
+/// 推进——结算/退款累加/退款执行/库存回补的失败与租约过期
+/// 事件在此重放收敛；错误只记 warn 不中断循环。outbox 表不
+/// 存在（迁移未执行）时 `process_due` 返回 Err，此处只记日志，
+/// 现行同步链路不受影响。
+async fn pay_outbox_loop(repos: Arc<Repositories>) {
+    tokio::time::sleep(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__DELAY_SECS", 30) + 40,
+    ))
+    .await;
+    let mut ticker = tokio::time::interval(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__OUTBOX_SECS", 5).max(1),
+    ));
+    loop {
+        ticker.tick().await;
+        let service = crate::payment::outbox::OutboxService::new(repos.clone());
+        if let Err(e) = service.process_due(50).await {
+            tracing::warn!("定时任务：支付 outbox 消费一轮失败: {e}");
+        }
+    }
 }
 
 /// 授权上报循环（我方新增）：启动后先报一次，之后每 6 小时一次

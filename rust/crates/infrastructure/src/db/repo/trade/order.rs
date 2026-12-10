@@ -567,6 +567,95 @@ impl OrderRepository {
         .map_err(map_err)?;
         Ok(n)
     }
+
+    /// 订单状态流转 + 同事务逐行落 `stock_restore` outbox 事件
+    /// （PR #8 §4 INV-6：取消状态与待恢复事件事务内记录，worker
+    /// 幂等回补；回补失败保留可重试事件，不再只记日志）。
+    ///
+    /// `items` 每项为 `(item_id, product_id, sku_id, quantity)`
+    /// （sku_id 为 None 表示无 SKU 商品、走商品级库存）。流转
+    /// 条件与 [`Self::transition_status`] 相同（同一状态列争用）。
+    ///
+    /// 返回 `(是否流转, 事件是否已落库)`。降级：outbox 表不存在
+    /// （迁移未执行，SQLSTATE 42P01）时整事务回滚并回落
+    /// [`Self::transition_status`]，返回 `(流转结果, false)`，
+    /// 调用方按现行逐行恢复口径处理。
+    pub async fn transition_status_with_restore_events(
+        &self,
+        order_id: i32,
+        from_statuses: &[i32],
+        to_status: i32,
+        items: &[(i32, i32, Option<i32>, i32)],
+    ) -> Result<(bool, bool)> {
+        if from_statuses.is_empty() {
+            return Err(Error::Validation("缺少源状态".into()));
+        }
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let placeholders = vec!["?"; from_statuses.len()].join(", ");
+        let sql = crate::db::to_pg_placeholders(&format!(
+            "UPDATE \"order\" SET order_status = $1 WHERE order_id = $2 AND order_status IN ({placeholders})"
+        ));
+        let mut query = sqlx::query(&sql).bind(to_status).bind(order_id);
+        for s in from_statuses {
+            query = query.bind(s);
+        }
+        let affected = query
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?
+            .rows_affected();
+        if affected == 0 {
+            return Ok((false, false));
+        }
+        let now = chrono::Utc::now().timestamp();
+        for (item_id, product_id, sku_id, quantity) in items {
+            let payload = serde_json::json!({
+                "order_id": order_id,
+                "item_id": item_id,
+                "product_id": product_id,
+                "sku_id": sku_id,
+                "quantity": quantity,
+            });
+            let ins = sqlx::query(
+                "INSERT INTO pay_outbox_event
+                 (event_type, event_key, payload, status, attempts,
+                  next_attempt_at, created_at, updated_at)
+                 VALUES ($1, $2, $3, 0, 0, $4, $4, $4)
+                 ON CONFLICT (event_key) DO NOTHING",
+            )
+            .bind(crate::db::repo::payment::outbox::EVENT_STOCK_RESTORE)
+            .bind(crate::db::repo::payment::outbox::stock_restore_key(
+                order_id, *item_id,
+            ))
+            .bind(payload)
+            .bind(now)
+            .execute(&mut *tx)
+            .await;
+            if let Err(e) = ins {
+                if is_undefined_table(&e) {
+                    drop(tx);
+                    tracing::warn!(
+                        "outbox 表未就绪（迁移未执行？），订单流转回落单语句口径: order_id={order_id}"
+                    );
+                    let ok = self
+                        .transition_status(order_id, from_statuses, to_status)
+                        .await?;
+                    return Ok((ok, false));
+                }
+                return Err(map_err(e));
+            }
+        }
+        tx.commit().await.map_err(map_err)?;
+        Ok((true, true))
+    }
+}
+
+/// SQLSTATE 42P01（undefined_table）：outbox 迁移未执行时的降级判定。
+fn is_undefined_table(e: &sqlx::Error) -> bool {
+    match e {
+        sqlx::Error::Database(db) => db.code().as_deref() == Some("42P01"),
+        _ => false,
+    }
 }
 
 fn map_err(e: sqlx::Error) -> Error {

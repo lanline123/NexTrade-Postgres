@@ -18,6 +18,7 @@ pub mod lakala_config;
 pub mod merchant_application;
 pub mod newpay_config;
 pub mod order_invoice;
+pub mod outbox;
 pub mod pay;
 pub mod paylog;
 pub mod paylog_batch;

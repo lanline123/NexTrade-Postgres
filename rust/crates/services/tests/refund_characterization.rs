@@ -318,13 +318,16 @@ fn unknown_refund_channel_notify_is_rejected() {
     );
 }
 
-// —————————————————————————————— 退款状态更新：无守卫（源码断言） ——————————————————————————————
+// —————————————————————————————— 退款状态更新：仓储原语无守卫（源码断言） ——————————————————————————————
 
-/// 当前行为：`update_refund_status` 是无条件 UPDATE（只按 ID），
-/// `add_refund_amount` 是无条件累加。二者都没有「终态不可回退」
-/// 或「已成功不再累加」的守卫——重复的退款成功回调会把
-/// `paylog.refund_amount` 多加一次（SUSPECT-6，见报告；DB 用例
-/// `refund_success_webhook_double_add_current_behavior` 锁定该行为）。
+/// 仓储原语口径：`update_refund_status` 是无条件 UPDATE（只按 ID），
+/// `add_refund_amount` 是无条件累加；二者本身不承担「终态不可回退」
+/// 或「已成功不再累加」的守卫。终态守卫与恰好一次累加位于服务层
+/// 编排：`PaylogService::update_refund_status` 经仓储 CAS 变体
+/// `transition_refund_status_with_event` 只允许处理中状态流转，并把
+/// 成功累加与 `refund_settle` outbox 事件完成放进同一事务（SUSPECT-6
+/// 已收口；DB 用例 `refund_success_webhook_accumulates_exactly_once`
+/// 锁定新行为）。本用例只钉仓储原语保持无条件，供受控调用方复用。
 #[test]
 fn refund_status_update_has_no_terminal_guard() {
     let update = slice_between(
@@ -441,14 +444,14 @@ async fn duplicate_refund_sn_returns_same_record() {
     );
 }
 
-/// 当前行为（SUSPECT-6）：重复的退款成功回调会把
-/// `paylog.refund_amount` 多加一次——`update_refund_status` 无终态
-/// 守卫、`add_refund_amount` 无条件累加。本用例锁定当前行为；
-/// 若后续修为「已成功不再累加」，须同步改本用例为新口径。
+/// 新口径（SUSPECT-6 已收口）：退款成功回调经服务层
+/// `update_refund_status` 处理时，状态只允许从处理中流转到成功，
+/// 且 `paylog.refund_amount` 只累加一次；渠道重复投递同一成功
+/// 回调不得再次累加。路由层不再另行调用仓储累加原语。
 #[tokio::test]
-async fn refund_success_webhook_double_add_current_behavior() {
+async fn refund_success_webhook_accumulates_exactly_once() {
     let Some(pool) = test_pool().await else {
-        eprintln!("[skip] 未设置 NEXTTRADE_TEST_DATABASE_URL，跳过退款回调重复累加 DB 用例");
+        eprintln!("[skip] 未设置 NEXTTRADE_TEST_DATABASE_URL，跳过退款回调恰好一次累加 DB 用例");
         return;
     };
     let repos = Arc::new(Repositories::new(pool));
@@ -463,26 +466,14 @@ async fn refund_success_webhook_double_add_current_behavior() {
         .record_refund(paylog_id, order_id, &refund_sn, dec("10.00"), "t", 1, None)
         .await
         .expect("记录退款");
-    // 第一次退款成功回调：状态置成功 + 累加 10.00。
+    // 第一次退款成功回调：服务层完成状态流转并累加 10.00。
     svc.update_refund_status(refund_id, RefundStatus::Success)
         .await
         .expect("更新退款状态");
-    repos
-        .payment
-        .paylog
-        .add_refund_amount(paylog_id, dec("10.00"))
-        .await
-        .expect("累加退款金额");
-    // 重复的同一成功回调（渠道重发）：当前行为是再次累加。
+    // 重复的同一成功回调（渠道重发）：不得再次累加。
     svc.update_refund_status(refund_id, RefundStatus::Success)
         .await
         .expect("重复更新退款状态");
-    repos
-        .payment
-        .paylog
-        .add_refund_amount(paylog_id, dec("10.00"))
-        .await
-        .expect("重复累加退款金额");
     let row = repos
         .payment
         .paylog
@@ -492,8 +483,8 @@ async fn refund_success_webhook_double_add_current_behavior() {
         .expect("支付单应存在");
     assert_eq!(
         row.refund_amount,
-        dec("20.00"),
-        "当前行为：重复退款成功回调会重复累加（SUSPECT-6）"
+        dec("10.00"),
+        "重复退款成功回调必须只累加一次"
     );
 }
 

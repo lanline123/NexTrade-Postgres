@@ -1,3 +1,14 @@
+## 2026-12-10 批次 · 支付/退款事件 outbox + 状态机收口（我方新增，PR #6 6-3 / PR #7 7-4 / PR #8 INV-6）
+
+### 变更
+
+- **新增持久化事件队列 `pay_outbox_event`（迁移只交付未执行）**：四类事件——`pay_settle`（支付成功待结算，与 paylog 置已付**同一事务**落库，键 `pay_settle:{pay_sn}:{transaction_id}`）、`refund_settle`（退款成功待累加，与退款状态 CAS 流转同事务落库，键 `refund_settle:{paylog_refund_id}`）、`refund_execute`（退款执行意图，审核/主动/系统/买家取消四个执行决策点在执行前落库，键 `refund_execute:{refund_id}`）、`stock_restore`（取消订单库存回补，与订单取消流转同事务逐行落库，键 `stock_restore:{order_id}:{item_id}`）。事件状态机：0 待处理 → 1 处理中（认领租约 120 秒、`attempts` 兼作围栏）→ 2 已完成；失败按 `min(15×2^attempts, 900)` 秒退避回待处理，attempts ≥ 10 转 3 死信，可经仓储 `requeue_dead` 人工重放。DB 内效果（退款累加、库存回补）与事件完成同事务提交，即恰好一次；消费者为 scheduler 新增 `pay_outbox_loop`（默认 5 秒一轮、每轮 50 条，`NEXTTRADE_SCHEDULER__OUTBOX_SECS` 可调）+ 各入口的认领快路径。迁移文件 `rust/deploy/pg/2026-12-10_pay_outbox_event.sql` **本批未执行**，待部署窗口；代码侧已做降级：表不存在（42P01）时全部生产点回落现行行为、worker 仅记日志，二进制先行上线不中断支付。
+- **行为变化（如实点名）**：① 重复支付通知不再重跑结算链——结算经事件认领串行化，已认领/已完成直接跳过（结算本身幂等口径不变）；② 退款回调终态不再被后到回调覆盖，重复成功回调不再双累加 `paylog.refund_amount`（SUSPECT-6 收口）——退款状态只允许处理中→终态流转，累加与事件完成同事务；③ 通用退款回调（yeepay/yabandpay/yunpay 共享密钥臂）的成功回调新增统一累加（此前该臂只改状态不累加，与微信等专属臂口径不一致）；五条专属退款臂（微信/Stripe/Xendit/PayPal/Antom）删除路由层重复累加，统一走服务层；④ 退款资金执行结果未知（渠道 Err）时不再只停在「处理中」等人工——`refund_execute` 事件由 worker 以同一确定性 `refund_sn`（`RF{refund_id}`）自动重试收敛，多次失败进死信可查可重放；⑤ 取消订单的单行库存回补失败由「只记日志」改为可重试事件，worker 重放收敛。响应时序不变：回调仍同步完成状态落库与应答，结算/累加走认领快路径当场执行，worker 只兜底重放。
+- **现行护栏不推翻**：PR #6/#7 已落地的验签、行锁、CAS 与幂等原语（仓储 `update_refund_status`/`add_refund_amount`/`mark_paid_by_pay_sn` 本体）全部保留不动，outbox 只在其外层加持久化与状态收口；汇付/拉卡拉专属服务走仓储原语的路径不受影响（其 paylog 置已付经服务层方法，同样落 `pay_settle` 事件兜底）。
+- **特征测试同步（点名）**：`services/tests/refund_characterization.rs` 的 SUSPECT-6 DB 用例按其自身预留口径改写为 `refund_success_webhook_accumulates_exactly_once`（服务层两次成功回调只累加一次），仓储原语无守卫的源码断言保留并注明守卫已上移服务层；该 DB 用例在 CI 无测试库时自动跳过，口径与既有特征测试一致。
+- **未覆盖（如实登记）**：渠道退款主动查单（各渠道无统一 query 接口）、四方对账任务、取消链的预约/礼品卡/礼物联动事件化、管理端 outbox 查看/重放 UI、按 paylog_id 的 `mark_paid` 管理路径未接事件。
+- **部署状态**：本批只落 main，**未部署**；迁移待部署窗口执行（可与下一次后端部署同批）。
+
 ## 2026-12-10 批次 · H5 strict 2/6 回退：撤回 strictPropertyInitialization（TS5052 致 CI 全红）
 
 ### 变更

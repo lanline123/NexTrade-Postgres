@@ -449,7 +449,8 @@ impl RefundApplyService {
             .await?
             .unwrap_or_default();
         if financial_review != "1" {
-            self.auto_execute_proactive(&apply, refund_id).await;
+            self.dispatch_auto_refund_execution(&apply, refund_id, "proactive", false)
+                .await;
         }
         Ok(refund_id)
     }
@@ -521,7 +522,8 @@ impl RefundApplyService {
         );
         self.notify_buyer_proactive(&order, amount, reason, RefundInitiator::Platform as i32)
             .await;
-        self.auto_execute_proactive(&apply, refund_id).await;
+        self.dispatch_auto_refund_execution(&apply, refund_id, "proactive", false)
+            .await;
         Ok(refund_id)
     }
 
@@ -563,21 +565,33 @@ impl RefundApplyService {
     /// 财务审核关闭时的主动退款自动执行（与售后自动路径同构）：
     /// 资金执行 → Wait 流转到已处理/处理中 → 完成点钩子（礼品卡
     /// 返还 + 已结算扣回）与分销回退挂点（无退货项，自然空转）。
-    async fn auto_execute_proactive(&self, apply: &RefundApply, refund_id: i32) {
-        let (to_status, completed, card_part) =
+    /// 返回 true = 资金执行结果未知（渠道 Err），outbox 事件应
+    /// 转重试由 worker 以同一 refund_sn 收敛（PR7 §5）。
+    async fn auto_execute_proactive(&self, apply: &RefundApply, refund_id: i32) -> bool {
+        let (to_status, completed, card_part, retryable) =
             match self.execute_refund_money(apply, refund_id).await {
             Ok((MoneyOutcome::Completed, _, part)) => {
-                (RefundApplyStatus::Processed as i32, true, part)
+                (RefundApplyStatus::Processed as i32, true, part, false)
             }
             Ok((MoneyOutcome::ChannelPending, _, _)) => {
-                (RefundApplyStatus::Processing as i32, false, Decimal::ZERO)
+                (
+                    RefundApplyStatus::Processing as i32,
+                    false,
+                    Decimal::ZERO,
+                    false,
+                )
             }
             Err(e) => {
                 tracing::warn!(
                     "主动退款自动执行 资金执行失败 refund_id={refund_id} order_id={}: {e}",
                     apply.order_id
                 );
-                (RefundApplyStatus::Processing as i32, false, Decimal::ZERO)
+                (
+                    RefundApplyStatus::Processing as i32,
+                    false,
+                    Decimal::ZERO,
+                    true,
+                )
             }
         };
         let transitioned = self
@@ -593,7 +607,7 @@ impl RefundApplyService {
             .await
             .unwrap_or(false);
         if !transitioned {
-            return;
+            return retryable;
         }
         // 分销佣金回退挂点与财务审核路径保持同点：主动退款无退货
         // 商品项，handler 按 aftersale_id=0 查不到退货项即空转返回
@@ -631,6 +645,7 @@ impl RefundApplyService {
             }
             self.settle_proactive_refund(refund_id, apply).await;
         }
+        retryable
     }
 
     /// 主动退款完成后的结算收尾（best-effort）：已结算订单由
@@ -856,8 +871,13 @@ impl RefundApplyService {
             route => {
                 let exempt =
                     route == crate::system::paid_cancel_refund::PaidCancelRoute::Exempt;
-                self.execute_buyer_cancel_now(&apply, refund_id, exempt)
-                    .await;
+                self.dispatch_auto_refund_execution(
+                    &apply,
+                    refund_id,
+                    "buyer_cancel",
+                    exempt,
+                )
+                .await;
             }
         }
         Ok(refund_id)
@@ -867,12 +887,14 @@ impl RefundApplyService {
     /// 路径，与主动退款自动执行 `auto_execute_proactive` 同构）：
     /// 资金执行 → Wait 流转 → 分销佣金回冲 → 完成点钩子
     /// （礼品卡按额返还 + 已结算扣回 + 订单关闭）。
+    /// 返回 true = 资金执行结果未知（渠道 Err），outbox 事件应
+    /// 转重试由 worker 以同一 refund_sn 收敛（PR7 §5）。
     async fn execute_buyer_cancel_now(
         &self,
         apply: &RefundApply,
         refund_id: i32,
         exempt: bool,
-    ) {
+    ) -> bool {
         if exempt {
             let _ = self
                 .add_log(
@@ -895,20 +917,30 @@ impl RefundApplyService {
         } else {
             "买家取消退款自动执行"
         };
-        let (to_status, completed, card_part) =
+        let (to_status, completed, card_part, retryable) =
             match self.execute_refund_money(apply, refund_id).await {
                 Ok((MoneyOutcome::Completed, _, part)) => {
-                    (RefundApplyStatus::Processed as i32, true, part)
+                    (RefundApplyStatus::Processed as i32, true, part, false)
                 }
                 Ok((MoneyOutcome::ChannelPending, _, _)) => {
-                    (RefundApplyStatus::Processing as i32, false, Decimal::ZERO)
+                    (
+                        RefundApplyStatus::Processing as i32,
+                        false,
+                        Decimal::ZERO,
+                        false,
+                    )
                 }
                 Err(e) => {
                     tracing::warn!(
                         "买家取消直退 资金执行失败 refund_id={refund_id} order_id={}: {e}",
                         apply.order_id
                     );
-                    (RefundApplyStatus::Processing as i32, false, Decimal::ZERO)
+                    (
+                        RefundApplyStatus::Processing as i32,
+                        false,
+                        Decimal::ZERO,
+                        true,
+                    )
                 }
             };
         let transitioned = self
@@ -924,7 +956,7 @@ impl RefundApplyService {
             .await
             .unwrap_or(false);
         if !transitioned {
-            return;
+            return retryable;
         }
         // 分销佣金回冲（与财务审核路径同点，尽力而为）：买家取消无
         // 退货商品项，handler 按 aftersale_id=0 整单口径回冲。
@@ -960,6 +992,146 @@ impl RefundApplyService {
             }
             self.settle_proactive_refund(refund_id, apply).await;
             self.close_order_for_buyer_cancel(apply.order_id).await;
+        }
+        retryable
+    }
+
+    /// 自动执行决策点的 outbox 接线（主动/系统退款、买家取消
+    /// 直退）：先落 `refund_execute` 事件（持久化退款意图），再
+    /// 认领执行既有执行体；资金执行结果未知时事件转重试，由
+    /// worker 以同一 refund_sn 收敛（PR7 §5）。outbox 不可用
+    /// （迁移未执行等）时回落直接执行（现行行为）。
+    async fn dispatch_auto_refund_execution(
+        &self,
+        apply: &RefundApply,
+        refund_id: i32,
+        origin: &str,
+        exempt: bool,
+    ) {
+        let outbox = crate::payment::outbox::OutboxService::new(self.repos.clone());
+        match outbox
+            .enqueue_refund_execute(refund_id, origin, exempt)
+            .await
+        {
+            Ok(_) => {
+                let key =
+                    nextrade_infrastructure::db::repo::payment::outbox::refund_execute_key(
+                        refund_id,
+                    );
+                match outbox.claim_by_key(&key).await {
+                    Ok(Some(ev)) => {
+                        let retryable = self
+                            .run_auto_executor(apply, refund_id, origin, exempt)
+                            .await;
+                        outbox
+                            .finish(
+                                &ev,
+                                if retryable {
+                                    Err(
+                                        "退款资金执行结果未知（渠道未收敛）"
+                                            .to_string(),
+                                    )
+                                } else {
+                                    Ok(())
+                                },
+                            )
+                            .await;
+                    }
+                    // 已被 worker 认领或已完成：由其负责收敛。
+                    Ok(None) => {}
+                    Err(e) => {
+                        tracing::warn!(
+                            "refund_execute 认领失败，回落直接执行: refund_id={refund_id} err={e}"
+                        );
+                        self.run_auto_executor(apply, refund_id, origin, exempt)
+                            .await;
+                    }
+                }
+            }
+            Err(e) => {
+                tracing::warn!(
+                    "refund_execute 落库失败（outbox 未就绪？），回落直接执行: refund_id={refund_id} err={e}"
+                );
+                self.run_auto_executor(apply, refund_id, origin, exempt)
+                    .await;
+            }
+        }
+    }
+
+    /// 按 origin 复用既有自动执行体，返回是否需要重试。
+    async fn run_auto_executor(
+        &self,
+        apply: &RefundApply,
+        refund_id: i32,
+        origin: &str,
+        exempt: bool,
+    ) -> bool {
+        match origin {
+            "buyer_cancel" => {
+                self.execute_buyer_cancel_now(apply, refund_id, exempt)
+                    .await
+            }
+            _ => self.auto_execute_proactive(apply, refund_id).await,
+        }
+    }
+
+    /// outbox worker 的退款执行重放入口：按事件 origin 复用
+    /// 既有执行体（审核路径在此补执行 + `mark_processed`
+    /// 收尾）。返回 Err = 资金执行结果未知/收尾失败，事件转
+    /// 重试；Ok = 已收敛（完成、渠道受理待回调、或申请已
+    /// 不存在/无在线金额可执行）。
+    pub async fn run_refund_execution_from_outbox(
+        &self,
+        refund_id: i32,
+        origin: &str,
+        exempt: bool,
+    ) -> Result<(), String> {
+        let Some(apply) = self
+            .repos
+            .payment
+            .refund_apply
+            .find_by_id(refund_id)
+            .await
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(());
+        };
+        match origin {
+            "proactive" => {
+                if self.auto_execute_proactive(&apply, refund_id).await {
+                    Err("主动退款资金执行结果未知（渠道未收敛）".to_string())
+                } else {
+                    Ok(())
+                }
+            }
+            "buyer_cancel" => {
+                if self
+                    .execute_buyer_cancel_now(&apply, refund_id, exempt)
+                    .await
+                {
+                    Err("买家取消退款资金执行结果未知（渠道未收敛）".to_string())
+                } else {
+                    Ok(())
+                }
+            }
+            "audit" => {
+                if apply.online_balance <= Decimal::ZERO {
+                    return Ok(());
+                }
+                match self.execute_refund_money(&apply, refund_id).await {
+                    Ok((MoneyOutcome::Completed, refund_sn, card_part)) => self
+                        .mark_processed(
+                            refund_id,
+                            refund_sn.as_deref().unwrap_or_default(),
+                            card_part,
+                        )
+                        .await
+                        .map_err(|e| e.to_string()),
+                    Ok((MoneyOutcome::ChannelPending, _, _)) => Ok(()),
+                    Err(e) => Err(e.to_string()),
+                }
+            }
+            _ => Ok(()),
         }
     }
 
@@ -1340,16 +1512,66 @@ impl RefundApplyService {
                 // 返还钩子）；渠道受理中/无自动退款轨 → 停在处理中，
                 // 等待渠道回调或人工收尾（钱未动前不置已处理）。
                 if existing.online_balance > rust_decimal::Decimal::ZERO {
-                    let (outcome, refund_sn, card_part) = self
-                        .execute_refund_money(&existing, dto.refund_id)
-                        .await?;
-                    if outcome == MoneyOutcome::Completed {
-                        self.mark_processed(
-                            dto.refund_id,
-                            refund_sn.as_deref().unwrap_or_default(),
-                            card_part,
-                        )
-                        .await?;
+                    // outbox 接线（PR7 §5）：执行前落 refund_execute
+                    // 事件（持久化意图）并认领；资金执行结果未知
+                    // （Err）时事件转重试，由 worker 以同一
+                    // refund_sn 收敛，本请求仍按现行口径向管理员
+                    // 返回错误。outbox 不可用（迁移未执行）时回落
+                    // 直接执行。
+                    let outbox =
+                        crate::payment::outbox::OutboxService::new(self.repos.clone());
+                    let mut claimed = None;
+                    let mut proceed = true;
+                    if outbox
+                        .enqueue_refund_execute(dto.refund_id, "audit", false)
+                        .await
+                        .is_ok()
+                    {
+                        let key = nextrade_infrastructure::db::repo::payment::outbox::refund_execute_key(dto.refund_id);
+                        match outbox.claim_by_key(&key).await {
+                            Ok(Some(ev)) => claimed = Some(ev),
+                            // 已完成/已被 worker 接管：不再重复执行
+                            Ok(None) => proceed = false,
+                            Err(_) => {}
+                        }
+                    }
+                    if proceed {
+                        match self.execute_refund_money(&existing, dto.refund_id).await
+                        {
+                            Ok((outcome, refund_sn, card_part)) => {
+                                if outcome == MoneyOutcome::Completed {
+                                    let mp_result = self.mark_processed(
+                                        dto.refund_id,
+                                        refund_sn.as_deref().unwrap_or_default(),
+                                        card_part,
+                                    )
+                                    .await;
+                                    match mp_result {
+                                        Ok(()) => {
+                                            if let Some(ev) = &claimed {
+                                                outbox.finish(ev, Ok(())).await;
+                                            }
+                                        }
+                                        Err(e) => {
+                                            if let Some(ev) = &claimed {
+                                                outbox
+                                                    .finish(ev, Err(e.to_string()))
+                                                    .await;
+                                            }
+                                            return Err(e);
+                                        }
+                                    }
+                                } else if let Some(ev) = &claimed {
+                                    outbox.finish(ev, Ok(())).await;
+                                }
+                            }
+                            Err(e) => {
+                                if let Some(ev) = &claimed {
+                                    outbox.finish(ev, Err(e.to_string())).await;
+                                }
+                                return Err(e);
+                            }
+                        }
                     }
                 }
 

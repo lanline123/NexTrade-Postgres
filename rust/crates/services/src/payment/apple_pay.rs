@@ -304,9 +304,9 @@ impl ApplePayService {
         self.repos
             .payment
             .paylog
-            .mark_paid_by_pay_sn(&paylog.pay_sn, &tx, &text)
+            .mark_paid_by_pay_sn_with_settle_event(&paylog.pay_sn, &tx, &text)
             .await?;
-        if let Err(e) = crate::payment::paylog::PaylogService::new(self.repos.clone()).settle_order_by_pay_sn(&paylog.pay_sn, &tx).await {
+        if let Err(e) = crate::payment::paylog::PaylogService::new(self.repos.clone()).settle_claimed(&paylog.pay_sn, &tx).await {
             tracing::warn!("Apple Pay 推进订单失败: pay_sn={}, err={e}", paylog.pay_sn);
         }
         Ok(serde_json::json!({"status": "success", "transactionId": tx}))
@@ -361,14 +361,14 @@ impl ApplePayService {
                 self.repos
                     .payment
                     .paylog
-                    .mark_paid_by_pay_sn(
+                    .mark_paid_by_pay_sn_with_settle_event(
                         &verified.pay_sn,
                         &verified.transaction_id,
                         &body.to_string(),
                     )
                     .await?;
                 if let Err(e) = crate::payment::paylog::PaylogService::new(self.repos.clone())
-                    .settle_order_by_pay_sn(&verified.pay_sn, &verified.transaction_id)
+                    .settle_claimed(&verified.pay_sn, &verified.transaction_id)
                     .await
                 {
                     tracing::warn!(
