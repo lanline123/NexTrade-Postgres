@@ -1,3 +1,17 @@
+## 2026-12-10 批次 · PC 收银台主页按原版看齐（核对报告差异 2/3/4/8/9/11/15）
+
+### 修复
+
+- **定性（原版有 · 我方走样，用户 2026-12-10 裁定收银台剩余差异全部按原版修）**：依据 `~/workspace/nextrade-paycheck/REPORT.md` 与原版一手源码（`java-b2b2c-overseas-ref` 的 `view/pc/pages/order/pay.vue` 及渠道页），本批修收银台主页 `PayClient` 一侧的 7 条差异；差异 12/13/19 为我方有意优于原版的改动，不动；差异 1（三渠道后端断链）已于上一批修复。
+- **差异 2 默认选中**：原版 `payType` 初值写死 `"wechat"`，加载后仅当当前选中不在可用列表里才改选第一个——列表含微信时恒默认微信（哪怕 `paymentOrder` 把别的排第一）。我方原为「URL `?type=` 优先、否则选第一个」，现改为命中微信即选微信、无微信才选第一个；`page.tsx` 的 `defaultChannel` 传参随之摘除（原版 pay.vue 无此入参）。
+- **差异 3 渠道图标**：原版卡片（146×39）内是真实品牌图 `payment_method_*`（`.cont img` max-height 35px）。我方原为手绘 inline SVG 色块单字占位，现按原版 `PAYMENT_ICON_MAP` + `getPaymentIcon` 回退规则（精确映射 → alipay 子串 → 微信图）改用仓内既有品牌图（`pc-semi/public/assets/images/extra/`，wechat/alipay/paypal/stripe/antom/xendit/applepay/yunpay_yunshanfu 等），手绘 SVG 整段删除；我方新增渠道（epay/codepay/alipayf2f）走同一回退规则。
+- **差异 4 成功落点**：原版轮询成功走 `ElMessageBox.confirm`（标题「提示」、仅「查看订单」钮、无关闭 X、无取消、点遮罩不关、type=success），点击后才跳 `/member/order/list`；渠道页文案「订单支付成功」、Apple Pay 文案「支付完成」。我方原为 Toast 后立即自动跳转，现两处成功路径（页内扫码轮询、Apple Pay）均改为同款不可关闭确认弹窗（Semi Modal：closable/maskClosable/closeOnEsc 全关），文案逐路对原版。
+- **差异 8 渠道页眉页脚自造文案**：`PayChannelClient` 的 `PayLoginHeader`（「欢迎来到收银台」「安全支付 · 请核对订单信息」）与 `PayPageFooter`（「© 万物新生 · 支付中心」「如遇支付问题…」）为我方自造、原版均无，两个占位组件及全部引用整段摘除；原版渠道页只有 CommonHeader + CommonLoginHeader(showLogin=false) + CommonPageFooter，无额外文案。
+- **差异 9 页头面包屑**：原版 pay.vue 页头只有 CommonPageHeader + CommonHeader「支付订单」；我方 `page.tsx` 自加的「首页 / 支付订单」面包屑摘除。
+- **差异 11 线下区显示条件**：原版 `payTypeId>=3` 时线下区恒显示（`offlinePaymentList` 为空也是空 tabs 框 + 认款钮）；我方原为无线下条目时整区不渲染，现改为 `payTypeId>=3` 即渲染。
+- **差异 15 金额兜底**：原版各金额恒显 `order.unpaidAmount`（需支付、认款弹窗付款金额、Apple Pay total 均是）；我方 `unpaidAmount ?? orderAmount` 四处兜底全部摘除，统一恒用 `unpaidAmount`。
+- 登录态点验（真实订单扫码成功弹窗、线下空框）需真实订单触发，部署后如实标注未点验项。
+
 ## 2026-12-10 批次 · PC 首页性能架构审计报告（阶段一：只审计，未改业务代码）
 
 ### 新增文档

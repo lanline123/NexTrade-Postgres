@@ -4,9 +4,10 @@
  * PC 收银台（源码：view/pc/pages/order/pay.vue）
  *
  * 与源码对齐的实现：
- * - 支付方式：按 paymentList 白名单（源码 PAYMENT_ICON_MAP）过滤出渠道图标卡片，
+ * - 支付方式：按 paymentList 白名单（源码 PAYMENT_ICON_MAP）过滤出渠道品牌图卡片，
  *   stripe/antom/xendit 仅跨境站展示，applepay 仅支持 Apple Pay 的 Safari 展示；
- *   默认选中第一个可用渠道
+ *   默认选中微信（源码 payType 初值写死 wechat，列表含微信时恒选微信，
+ *   不在可用列表里才改选第一个）
  * - 去付款：applepay 内联 ApplePaySession；stripe/antom/xendit 创建支付会话后按
  *   payInfo.url / html 重定向；其余渠道打开 `/order/{channel}` 渠道页
  *   （wechat/alipay/paypal/yabanpay/huifu/lakala/yeepay）；无独立渠道页的
@@ -15,7 +16,8 @@
  *   （转账时间/付款人/流水号/付款凭证 ≤5 张且单张 ≤2MB，上传 /user/user/uploadImg，
  *    提交 user/order/offlinePaymentClaim/submit，修改前读取 .../detail；
  *    按钮文案按 order.offlinePaymentClaimStatus：2=修改申请 / 0=认款详情 / 其它=付款完成）
- * - 轮询：每 2s、最多 50 次，带 in-flight / finished 去重，成功后只跳转一次
+ * - 轮询：每 2s、最多 50 次，带 in-flight / finished 去重；成功后弹「订单支付成功」
+ *   确认框（源码 ElMessageBox.confirm：仅「查看订单」钮、不可关闭），点击才跳订单列表
  * - 预售定金：type=saleMode 或 presaleInfo 判定时走 createDepositPayment
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -241,73 +243,42 @@ function normalizePaymentMethods(
     });
 }
 
-/** 渠道图标（inline SVG，替代源码 assets/images/extra/payment_method_*） */
-function ChannelIcon({ type }: { type: string }) {
-    const { t } = useTranslation();
+/** 源码 PAYMENT_ICON_MAP：渠道（小写）→ 真实品牌图（public/assets/images/extra/payment_method_*） */
+const PAYMENT_ICON_SRC: Record<string, string> = {
+  wechat: '/assets/images/extra/payment_method_wechat.jpg',
+  alipay: '/assets/images/extra/payment_method_alipay.jpg',
+  paypal: '/assets/images/extra/payment_method_paypal.jpg',
+  yabanpaywechat: '/assets/images/extra/payment_method_wechat.jpg',
+  yabanpayalipay: '/assets/images/extra/payment_method_alipay.jpg',
+  yunpaywechat: '/assets/images/extra/payment_method_wechat.jpg',
+  yunpayalipay: '/assets/images/extra/payment_method_alipay.jpg',
+  yunpayyunshanfu: '/assets/images/extra/payment_method_yunpay_yunshanfu.jpg',
+  stripe: '/assets/images/extra/payment_method_stripe.png',
+  antom: '/assets/images/extra/payment_method_antom.svg',
+  xendit: '/assets/images/extra/payment_method_xendit.svg',
+  huifuwechat: '/assets/images/extra/payment_method_wechat.jpg',
+  huifualipay: '/assets/images/extra/payment_method_alipay.jpg',
+  lakalawechat: '/assets/images/extra/payment_method_wechat.jpg',
+  lakalaalipay: '/assets/images/extra/payment_method_alipay.jpg',
+  yeepaywechat: '/assets/images/extra/payment_method_wechat.jpg',
+  yeepayalipay: '/assets/images/extra/payment_method_alipay.jpg',
+  applepay: '/assets/images/extra/payment_method_applepay.svg',
+};
+
+/** 源码 getPaymentIcon：精确映射优先；未命中按 alipay 子串回退支付宝图，其余（含 wechat 子串）回退微信图 */
+function paymentIconSrc(type: string): string {
   const key = type.toLowerCase();
-  if (key.includes('wechat')) {
-    return (
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#07c160" />
-        <ellipse cx="13.5" cy="14" rx="7.5" ry="6" fill="#fff" />
-        <ellipse cx="20.5" cy="18.5" rx="6.5" ry="5" fill="#fff" />
-        <circle cx="11" cy="13" r="1.1" fill="#07c160" />
-        <circle cx="16" cy="13" r="1.1" fill="#07c160" />
-        <circle cx="18.5" cy="18" r="1" fill="#07c160" />
-        <circle cx="22.5" cy="18" r="1" fill="#07c160" />
-      </svg>
-    );
-  }
-  if (key.includes('alipay')) {
-    return (
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#1677ff" />
-        <text x="16" y="23" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">{t('支')}</text>
-      </svg>
-    );
-  }
-  if (key.includes('yunshanfu') || key.includes('yunpay')) {
-    return (
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#e1251b" />
-        <text x="16" y="23" textAnchor="middle" fontSize="17" fontWeight="700" fill="#fff">{t('云')}</text>
-      </svg>
-    );
-  }
-  if (key.includes('applepay')) {
-    return (
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#000" />
-        <text x="16" y="22" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">Pay</text>
-      </svg>
-    );
-  }
-  if (key.includes('paypal')) {
-    return (
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#003087" />
-        <text x="16" y="23" textAnchor="middle" fontSize="17" fontWeight="700" fill="#fff">P</text>
-      </svg>
-    );
-  }
-  if (key.includes('stripe')) {
-    return (
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#635bff" />
-        <text x="16" y="23" textAnchor="middle" fontSize="17" fontWeight="700" fill="#fff">S</text>
-      </svg>
-    );
-  }
-  const letter = (type || '?').slice(0, 1).toUpperCase();
-  return (
-    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="#8a919f" />
-      <text x="16" y="23" textAnchor="middle" fontSize="16" fontWeight="700" fill="#fff">{letter}</text>
-    </svg>
-  );
+  if (PAYMENT_ICON_SRC[key]) return PAYMENT_ICON_SRC[key];
+  if (key.includes('alipay')) return PAYMENT_ICON_SRC.alipay;
+  return PAYMENT_ICON_SRC.wechat;
 }
 
-export default function PayClient({ orderId, defaultChannel }: { orderId: number; defaultChannel?: string }) {
+/** 渠道图标（源码 .type_tab .tab .cont > img 品牌图，尺寸由 .cont img 的 max-height:35px 约束） */
+function ChannelIcon({ type, label }: { type: string; label: string }) {
+  return <img src={paymentIconSrc(type)} alt={label} />;
+}
+
+export default function PayClient({ orderId }: { orderId: number }) {
     const { t } = useTranslation();
   const [info, setInfo] = useState<PayInfo | null>(null);
   const [payType, setPayType] = useState('');
@@ -318,6 +289,8 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
   const [saleMode, setSaleMode] = useState(false);
   const [qr, setQr] = useState('');
   const [qrTips, setQrTips] = useState('');
+  /** 支付成功确认弹窗文案（源码 ElMessageBox.confirm，非空即弹窗打开） */
+  const [paySuccessText, setPaySuccessText] = useState('');
   const [offlineTab, setOfflineTab] = useState('');
   const [claimOpen, setClaimOpen] = useState(false);
   const [claimSubmitting, setClaimSubmitting] = useState(false);
@@ -367,8 +340,9 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
         if (Number(status) > 0) {
           state.finished = true;
           stopPoll();
-          Toast.success({ content: '支付完成' });
-          window.location.href = '/member/order/list';
+          // 源码渠道页 _checkPayStatus：ElMessageBox.confirm「订单支付成功」（标题「提示」，
+          // 仅「查看订单」钮、不可关闭），用户点击后才跳订单列表，不自动跳转
+          setPaySuccessText('订单支付成功');
           return;
         }
       } catch {
@@ -411,9 +385,10 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
           setSaleMode(true);
         }
         const methods = normalizePaymentMethods(result.paymentList, canUseApplePay());
-        const preferred = String(defaultChannel || '').toLowerCase();
-        const matched = methods.find((method) => method.type.toLowerCase() === preferred);
-        setPayType(matched?.type || methods[0]?.type || '');
+        // 源码 payType 初值写死 "wechat"，加载后仅当当前选中不在可用列表里才改选第一个：
+        // 列表含微信时恒默认微信（哪怕排序不在第一），无微信才落到列表第一个
+        const wechatMethod = methods.find((method) => method.type.toLowerCase() === 'wechat');
+        setPayType(wechatMethod?.type || methods[0]?.type || '');
         const offlineKeys = result.offlinePaymentList || {};
         const firstTab = OFFLINE_TABS.find((tab) => typeof offlineKeys[tab.key] === 'string' && offlineKeys[tab.key]);
         setOfflineTab(firstTab?.key || '');
@@ -423,7 +398,7 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
         window.location.href = '/member/order/list/';
       })
       .finally(() => setLoading(false));
-  }, [orderId, defaultChannel]);
+  }, [orderId]);
 
   const createPay = useCallback(
     (type: string) =>
@@ -483,7 +458,7 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
       currencyCode: 'CNY',
       supportedNetworks: ['visa', 'masterCard', 'chinaUnionPay'],
       merchantCapabilities: ['supports3DS'],
-      total: { label: order.shopName || order.orderSn || 'Apple Pay', amount: String(order.unpaidAmount ?? order.orderAmount ?? 0) },
+      total: { label: order.shopName || order.orderSn || 'Apple Pay', amount: String(order.unpaidAmount ?? 0) },
     };
     let session: any;
     try {
@@ -511,8 +486,9 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
         const paid = await pollApplePaid();
         setApplePaying(false);
         if (paid) {
-          Toast.success({ content: '支付完成' });
-          window.location.href = '/member/order/list';
+          // 源码 startApplePay onSuccess：ElMessageBox.confirm「支付完成」，与渠道页同款
+          // 不可关闭确认框，点击「查看订单」后才跳订单列表
+          setPaySuccessText('支付完成');
         } else {
           Toast.warning({ content: '支付处理中，请稍后在订单中查看支付结果' });
         }
@@ -752,7 +728,8 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
   const offlineEntries = OFFLINE_TABS.filter((tab) => typeof (info?.offlinePaymentList || {})[tab.key] === 'string');
   const payTypeId = Number(order.payTypeId || 0);
   const onlineMode = payTypeId < 3;
-  const offlineMode = !onlineMode && offlineEntries.length > 0;
+  // 源码 pay.vue:36：payTypeId>=3 时线下区恒显示，offlinePaymentList 为空也是空 tabs 框 + 认款钮
+  const offlineMode = !onlineMode;
   const activeOffline = offlineEntries.find((tab) => tab.key === offlineTab) || offlineEntries[0];
   const methods = normalizePaymentMethods(info?.paymentList, appleSupported);
   const selectedMethod = methods.find((method) => method.type === payType);
@@ -771,7 +748,8 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
       <div className="price_box">
         <div className="num_box">
           <div className="tit">{t('需支付')}：</div>
-          <span className="price">{formatDisplayPriceWithExact(order.unpaidAmount ?? order.orderAmount)}</span>
+          {/* 源码恒显 order.unpaidAmount，无 orderAmount 兜底（本页各金额口径一致） */}
+          <span className="price">{formatDisplayPriceWithExact(order.unpaidAmount)}</span>
         </div>
         <div className="order_num">
           <div className="tit">{t('订单号')}：</div>
@@ -806,7 +784,7 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
                     <span />
                   </div>
                   <div className="cont">
-                    <ChannelIcon type={method.type} />
+                    <ChannelIcon type={method.type} label={method.label} />
                   </div>
                 </div>
               ))}
@@ -861,7 +839,7 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
             <span>currencyCode</span><b>CNY</b>
             <span>supportedNetworks</span><b>visa / masterCard / chinaUnionPay</b>
             <span>merchantCapabilities</span><b>supports3DS</b>
-            <span>total</span><b>{order.shopName || order.orderSn || 'Apple Pay'} · {formatDisplayPriceWithExact(order.unpaidAmount ?? order.orderAmount)}</b>
+            <span>total</span><b>{order.shopName || order.orderSn || 'Apple Pay'} · {formatDisplayPriceWithExact(order.unpaidAmount)}</b>
           </div>
           {appleSupported ? (
             <Button theme="solid" type="primary" loading={applePaying} onClick={launchApplePay}>
@@ -899,6 +877,49 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
         </div>
       )}
 
+      {/* 源码 ElMessageBox.confirm（type=success）：标题「提示」、仅「查看订单」钮、
+          无关闭 X、无取消、点遮罩不关；点击后才跳订单列表 */}
+      <Modal
+        visible={!!paySuccessText}
+        title={t('提示')}
+        closable={false}
+        maskClosable={false}
+        closeOnEsc={false}
+        footer={
+          <Button
+            theme="solid"
+            type="primary"
+            onClick={() => {
+              window.location.href = '/member/order/list';
+            }}
+          >
+            {t('查看订单')}
+          </Button>
+        }
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 22,
+              height: 22,
+              borderRadius: '50%',
+              background: '#52c41a',
+              color: '#fff',
+              fontSize: 14,
+              lineHeight: 1,
+              flexShrink: 0,
+            }}
+          >
+            ✓
+          </span>
+          <span>{paySuccessText}</span>
+        </div>
+      </Modal>
+
       <Modal
         visible={claimOpen}
         title={null}
@@ -917,7 +938,7 @@ export default function PayClient({ orderId, defaultChannel }: { orderId: number
                 <div className="el-form-item">
                   <div className="el-form-item__label">{t('付款金额')}</div>
                   <div className="el-form-item__content">
-                    <span className="offline-claim-amount">{formatDisplayPriceWithExact(order.unpaidAmount ?? order.orderAmount)}</span>
+                    <span className="offline-claim-amount">{formatDisplayPriceWithExact(order.unpaidAmount)}</span>
                   </div>
                 </div>
                 <div className="el-form-item">

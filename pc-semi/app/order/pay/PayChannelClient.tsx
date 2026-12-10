@@ -10,6 +10,9 @@
  * - wechat / huifu / lakala / yeepay / yabanpay：二维码页（payInfo.codeUrl / payInfo.url），
  *   每 2s 轮询 `order/pay/checkStatus`，最多 50 次；超时提示刷新；yeepay 额外提供收银台按钮
  * - 预售定金：query.type=saleMode 时走 `order/pay/createDepositPayment`
+ * - 页眉页脚：源码只有 CommonHeader + CommonLoginHeader(showLogin=false) + CommonPageFooter，
+ *   无额外文案；此前自造的「欢迎来到收银台 / 安全支付 · 请核对订单信息」顶栏与
+ *   「© 万物新生 · 支付中心 / 如遇支付问题…」页脚已整段摘除（收银台核对报告差异 8）
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, Toast, Typography } from '@douyinfe/semi-ui';
@@ -66,32 +69,6 @@ function PayCommonHeader({ title }: { title: string }) {
         <span style={{ fontSize: 13, color: '#999' }}>{t('收银台')}</span>
       </div>
     </div>
-  );
-}
-
-/** 源码 CommonLoginHeader :showLogin=false：顶栏不展示登录入口 */
-function PayLoginHeader() {
-    const { t } = useTranslation();
-  return (
-    <div className="common-login-header" style={{ background: '#fff', borderBottom: '1px solid #f0f0f0' }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 20px', height: 36, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: '#999' }}>
-        <span>{t('欢迎来到收银台')}</span>
-        <span>{t('安全支付 · 请核对订单信息')}</span>
-      </div>
-    </div>
-  );
-}
-
-/** 源码 CommonPageFooter :type="1" bg="white"：白底页脚 */
-function PayPageFooter() {
-    const { t } = useTranslation();
-  return (
-    <footer className="common-page-footer" style={{ background: '#fff', borderTop: '1px solid #eee', marginTop: 32 }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '20px', textAlign: 'center', fontSize: 12, color: '#999', lineHeight: 2 }}>
-        <div>{t('© 万物新生 · 支付中心')}</div>
-        <div>{t('如遇支付问题，请联系客服或返回订单页重新支付')}</div>
-      </div>
-    </footer>
   );
 }
 
@@ -330,7 +307,6 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
     return (
       <>
         <PayCommonHeader title={brandLabel} />
-        <PayLoginHeader />
         <main className="pc-channel-page">
         <Card className="pc-channel-card">
           <h1 className="pc-channel-title">{brandLabel}</h1>
@@ -345,7 +321,6 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
         </Card>
         <style>{`.pc-channel-page{max-width:1200px;margin:32px auto;padding:0 20px}.pc-channel-card{text-align:center;padding:40px 24px}.pc-channel-title{font-size:22px;margin:0 0 16px;color:#1a1a1a}.pc-channel-tip{color:#8a919f;font-size:14px}.pc-channel-error{color:#f5222d;font-size:14px;margin:12px 0}.pc-channel-back{margin-top:8px;border:1px solid #dcdcdc;border-radius:6px;background:#fff;padding:8px 18px;cursor:pointer}`}</style>
       </main>
-        <PayPageFooter />
       </>
     );
   }
@@ -353,7 +328,6 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
   return (
     <>
       <PayCommonHeader title={brand === 'yunpay' ? channelTitle : brandLabel} />
-      <PayLoginHeader />
       <main className="pc-channel-page">
       <div className="pc-channel-shell">
         <div className="pc-channel-message">
@@ -401,7 +375,6 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
       </div>
       <style>{`.pc-channel-page{background:#f7f8fa;min-height:100vh;padding:24px 0}.pc-channel-shell{max-width:1000px;margin:0 auto;padding:0 20px}.pc-channel-message{color:#1a1a1a;font-size:14px;margin-bottom:10px}.pc-channel-price{color:var(--price);font-size:18px}.pc-channel-card{margin-top:16px;padding:28px}.pc-channel-title{font-size:20px;font-weight:600;margin:0 0 16px;color:#1a1a1a}.pc-channel-main{display:flex}.pc-channel-left{flex:1}.pc-channel-refresh{color:#333;font-size:14px;margin-bottom:14px}.pc-channel-link{border:0;background:transparent;color:var(--pc-primary);cursor:pointer;font-size:14px;padding:0 2px}.pc-channel-qr{display:block;width:220px;height:220px;object-fit:contain;margin:8px 0 16px}.pc-channel-expired{color:#8a919f;font-size:14px;margin:24px 0}.pc-channel-cashier{margin:8px 0 12px;border:0;border-radius:4px;background:var(--pc-primary);color:#fff;padding:9px 18px;font-size:14px;cursor:pointer}.pc-channel-scan{color:#666;font-size:14px;line-height:22px}.pc-channel-other{margin-top:18px;border:0;background:transparent;color:var(--pc-primary);font-size:14px;cursor:pointer;padding:0}`}</style>
       </main>
-      <PayPageFooter />
     </>
   );
 }
