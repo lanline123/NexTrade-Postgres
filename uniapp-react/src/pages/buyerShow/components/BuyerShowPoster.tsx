@@ -494,7 +494,7 @@ export default function BuyerShowPoster({ modelValue, buyerShowId, buyerName, bu
                     emitModelValue(false);
                 }, 1500);
             },
-            fail: function (err) {
+            fail: function (err: any) {
                 console.error(err);
                 Taro.showToast({
                     title: t("保存海报失败"),

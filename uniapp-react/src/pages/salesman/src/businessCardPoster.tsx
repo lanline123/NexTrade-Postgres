@@ -40,10 +40,10 @@ export default function BusinessCardPoster({ modelValue = false, userInfo = {}, 
             quality: 1,
             destHeight: boxInfo.height * 2,
             destWidth: boxInfo.width * 2,
-            success: function (res) {
+            success: function (res: { tempFilePath: string }) {
                 setImg(res.tempFilePath);
             },
-            fail: (err) => {
+            fail: (err: any) => {
                 Taro.showToast({
                     title: JSON.stringify(err),
                     icon: "none",

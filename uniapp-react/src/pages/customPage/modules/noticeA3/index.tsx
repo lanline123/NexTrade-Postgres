@@ -90,7 +90,7 @@ export default function NoticeA3({ module }: Props) {
                                 </View>
                             ) : (
                                 <Swiper className="notice-a3-swiper" vertical circular autoplay interval={3000} duration={500} indicatorDots={false}>
-                                    {noticeList.map((item, index) => (
+                                    {noticeList.map((item: any, index: number) => (
                                         <SwiperItem key={index}>
                                             <View className="notice-a3-item" onClick={() => onClickItem(item)}>
                                                 {Number(module.showPrefix) === 1 && item.prefix && (

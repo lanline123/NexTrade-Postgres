@@ -196,10 +196,10 @@ export default function Poster({
             quality: 1,
             destHeight: Math.max(1, Math.floor(box.boxHeight * scale)),
             destWidth: Math.max(1, Math.floor(box.boxWidth * scale)),
-            success: function (res) {
+            success: function (res: { tempFilePath: string }) {
                 setImg(res.tempFilePath);
             },
-            fail: (err) => {
+            fail: (err: any) => {
                 Taro.showToast({
                     title: JSON.stringify(err),
                     icon: "none",

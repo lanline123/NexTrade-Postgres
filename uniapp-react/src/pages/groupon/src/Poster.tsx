@@ -430,13 +430,13 @@ export default function GrouponPoster({
                 fileType: "jpg",
                 canvasId: "myCanvas",
                 quality: 1,
-                success: function (res) {
+                success: function (res: { tempFilePath: string }) {
                     console.log(res.tempFilePath, 9999);
                     setImg(res.tempFilePath);
                     setShow(true);
                     // console.log("img", img.value);
                 },
-                fail: (err) => {
+                fail: (err: any) => {
                     Taro.showToast({
                         title: JSON.stringify(err),
                         icon: "none",

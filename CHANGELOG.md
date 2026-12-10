@@ -1,3 +1,14 @@
+## 2026-12-10 批次 · H5 strict 分阶段收紧（5/6）：开启 noImplicitAny 并修复 26 处（TD-006 子项 2）
+
+### 变更
+
+- **本批开启**：`uniapp-react/tsconfig.json` 新增 `noImplicitAny: true`（strict 子项最后一项）。该子项单独计量为 81 个错误，但在 strictNullChecks 等子项先行开启后，累计口径复测（试运行分支、基线为 4/6 批次提交）仅剩 **26 个错误 / 13 个文件**——单独计量中的 TS7011/TS7018/TS7010 等 55 个错误本质是空值检查关闭时推断不出返回/字面量类型所致，随 strictNullChecks 开启自行消解。本批 26 处全部修复：
+- **海报类回调（6 个文件、12 处）**：`canvasToTempFilePath` 等选项对象中失去上下文类型的 `success`/`fail` 回调补显式参数类型——`res` 按实际取用标注 `{ tempFilePath: string }`，`err` 标注 `any`（Taro 失败载荷无稳定结构）：buyerShow/BuyerShowPoster、groupon/Poster、salesman 的 portalPoster/MaterialChoosePoster/Poster/businessCardPoster。
+- **IM（1 个文件、2 处）**：两个 `fail: (error)` 回调标注 `error: any`。
+- **列表回调（5 个文件、9 处）**：newcomerCombo 的 `filter`/`sort` 参数标注 `number`；notice/noticeA2 的公告列表 `map` 参数标注 `(item: string, index: number)`；noticeA3 的装修数据 `map` 参数标注 `(item: any, index: number)`（模块数据为无类型装修载荷、同文件既有处理函数亦为 any 口径）；productComment 的晒图 `map` 参数按实际取用标注结构类型 `{ picThumb: string; picUrl?: string }`。
+- **`src/utils/format.ts`（1 处）**：`formatDate` 的占位符映射表显式标注 `Record<string, string>`，消除字符串索引隐式 any。
+- **未用抑制手段**：零 `ts-ignore`/`ts-expect-error`、零新增 `as any` 转换（`err: any` 等为参数显式标注，与隐式 any 的区别即在于显式声明）。功能来源：我方新增（债务治理，无功能变更）。
+
 ## 2026-12-10 批次 · 订单管理拆分编译修复（TD-003 后续项）
 
 ### 修复

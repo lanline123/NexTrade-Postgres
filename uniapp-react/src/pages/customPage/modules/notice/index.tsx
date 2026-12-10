@@ -59,7 +59,7 @@ export default function Notice({ module }: Props) {
                                 <View className="item-notice-list">
                                     {module.nociceEffect === "scroll" && (
                                         <View className="item-notice-input scroll-animation" style={itemFormat.textColor}>
-                                            {list.map((item, index) => (
+                                            {list.map((item: string, index: number) => (
                                                 <View className="headlines-item" key={index}>
                                                     {t(item)}
                                                 </View>

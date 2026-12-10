@@ -370,7 +370,7 @@ export function urlFormat(params: string | { path: string; [key: string]: any },
 }
 
 export function formatDate(date: Date, format = "yyyy-MM-dd"): string {
-    const map = {
+    const map: Record<string, string> = {
         yyyy: date.getFullYear().toString(),
         MM: ("0" + (date.getMonth() + 1)).slice(-2),
         dd: ("0" + date.getDate()).slice(-2),

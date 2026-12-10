@@ -45,13 +45,13 @@ export default function MaterialChoosePoster({ modelValue = false, currentData =
             quality: 1,
             destWidth: CONTAINERWIDTH * 2,
             destHeight: height * 2,
-            success: function (res) {
+            success: function (res: { tempFilePath: string }) {
                 const next = [...posterPicsRef.current];
                 next[index] = res.tempFilePath;
                 posterPicsRef.current = next;
                 setPosterPics(next);
             },
-            fail: (err) => {
+            fail: (err: any) => {
                 Taro.showToast({
                     title: JSON.stringify(err),
                     icon: "none",

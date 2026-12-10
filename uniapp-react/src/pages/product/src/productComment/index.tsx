@@ -162,7 +162,7 @@ export default function ProductComment({ productId, shopId }: Props) {
                             </View>
                             <View className="user-content">{item.content}</View>
                             <View className="user-imgs flex-wrap align-center">
-                                {item.showPics?.map((pic, index) => (
+                                {item.showPics?.map((pic: { picThumb: string; picUrl?: string }, index: number) => (
                                     <Image
                                         key={index}
                                         className="user-imgs-img"

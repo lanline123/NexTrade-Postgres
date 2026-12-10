@@ -320,8 +320,8 @@ export default function NewcomerCombo({ module, shopId = -1 }: Props) {
         const list = Array.isArray(module.coupons) ? module.coupons : [];
         return list
             .map((c: any) => Number(c?.couponId))
-            .filter((id) => id > 0)
-            .sort((a, b) => a - b)
+            .filter((id: number) => id > 0)
+            .sort((a: number, b: number) => a - b)
             .join(",");
     }, [module.coupons]);
 
@@ -329,7 +329,7 @@ export default function NewcomerCombo({ module, shopId = -1 }: Props) {
     // couponInfoMap 变化需触发重渲染：模块级 Map 不进 React 状态，用版本号驱动
     const [couponInfoVersion, setCouponInfoVersion] = useState(0);
     useEffect(() => {
-        const ids = (Array.isArray(module.coupons) ? module.coupons : []).map((c: any) => Number(c?.couponId)).filter((id) => id > 0);
+        const ids = (Array.isArray(module.coupons) ? module.coupons : []).map((c: any) => Number(c?.couponId)).filter((id: number) => id > 0);
         if (!ids.length) return;
         let cancelled = false;
         void fetchCouponInfo(ids).then(() => {

@@ -150,7 +150,7 @@ export default function NoticeA2({ module }: Props) {
                                         className="headlines-text"
                                         style={`justify-content:left; color:${module.contentColor}; animation-duration: ${module.scrollSpeed}s;`}
                                     >
-                                        {list.map((item, index) => (
+                                        {list.map((item: string, index: number) => (
                                             <View className="headlines-item" key={index}>
                                                 {t(item)}
                                             </View>

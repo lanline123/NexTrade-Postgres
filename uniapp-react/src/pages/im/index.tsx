@@ -290,7 +290,7 @@ export default function ImIndex() {
                 const { data } = JSON.parse(uploadFileRes.data);
                 void handleSendMessage("image", { pic: data.picUrl });
             },
-            fail: (error) => {
+            fail: (error: any) => {
                 console.log("error", error);
                 void Taro.showToast({
                     title: t("图片上传失败"),
@@ -396,7 +396,7 @@ export default function ImIndex() {
                     failPendingVideo();
                 }
             },
-            fail: (error) => {
+            fail: (error: any) => {
                 if (completed) return;
                 completed = true;
                 if (timeoutTimer) clearTimeout(timeoutTimer);
