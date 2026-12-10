@@ -37,6 +37,9 @@ export interface PcHeaderBootstrap {
   fontSettings: Record<string, any> | null;
   /** 后台「系统模式」原始 JSON（我方新增；结构由 @/lib/system-mode 的 SystemModeConfig 定义） */
   systemMode: Record<string, any> | null;
+  /** 后台「会员认证设置」公众下发（common/config/authGate）：closeAuth 控制
+   * 会员中心左栏「会员实名认证」入口首屏显隐（见 @/lib/member-nav-seed） */
+  authGate?: Record<string, any> | null;
 }
 
 let cached: PcHeaderBootstrap | null = null;
@@ -72,6 +75,10 @@ export function readHeaderBootstrap(): PcHeaderBootstrap | null {
       systemMode:
         parsed.systemMode && typeof parsed.systemMode === 'object'
           ? (parsed.systemMode as Record<string, any>)
+          : null,
+      authGate:
+        parsed.authGate && typeof parsed.authGate === 'object'
+          ? (parsed.authGate as Record<string, any>)
           : null,
     };
     return cached;

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import User from '@icon-park/react/es/icons/User';
 import MemberNav from './MemberNav';
+import type { MemberNavSeed } from '@/lib/member-nav-seed';
 
 import { useTranslation } from 'react-i18next';
 /**
@@ -14,7 +15,18 @@ import { useTranslation } from 'react-i18next';
  * 用法：<MemberShell title={t('我的订单')}><页面内容/></MemberShell>
  */
 
-export default function MemberShell({ title, children, noNav = false }: { title: string; children: ReactNode; noNav?: boolean }) {
+export default function MemberShell({
+  title,
+  children,
+  noNav = false,
+  navSeed,
+}: {
+  title: string;
+  children: ReactNode;
+  noNav?: boolean;
+  /** 左栏配置种子（服务端注水初始值）；缺省由 MemberNav 读 layout bootstrap 种子 */
+  navSeed?: MemberNavSeed;
+}) {
   const { t } = useTranslation();
   return (
     <>
@@ -30,7 +42,7 @@ export default function MemberShell({ title, children, noNav = false }: { title:
         <div className="pc-container">{children}</div>
       ) : (
         <div className="pc-container pc-member-shell">
-          <MemberNav />
+          <MemberNav seed={navSeed} />
           <div className="pc-member-shell__main">{children}</div>
         </div>
       )}

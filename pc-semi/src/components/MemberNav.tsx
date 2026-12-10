@@ -15,8 +15,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { apiGet } from '@/lib/client-api';
-import { useAuthGate } from '@/lib/auth-gate';
-import { getSystemMode, type SystemMode } from '@/lib/system-mode';
+import { getSystemMode } from '@/lib/system-mode';
+import { getMemberNavSeed, type MemberNavSeed } from '@/lib/member-nav-seed';
 
 import { useTranslation } from 'react-i18next';
 interface MenuItem {
@@ -32,39 +32,26 @@ interface MenuGroup {
   list: MenuItem[];
 }
 
-interface ConfigBase {
-  canInvoice?: number;
-  invoiceAdded?: number;
-  integralName?: string;
-  /** D1146：商品评价总开关（关闭时隐藏「评价晒单」入口） */
-  productCommentEnabled?: number;
-}
-
 const OVERSEAS = true;
 
-export default function MemberNav() {
+export default function MemberNav({ seed }: { seed?: MemberNavSeed } = {}) {
     const { t } = useTranslation();
   const pathname = usePathname() || '';
   const [expanded, setExpanded] = useState<boolean[]>([true, true, true, true, true]);
   const [orderNum, setOrderNum] = useState<Record<string, number>>({});
   const [awaitCoupon, setAwaitCoupon] = useState(0);
-  const [config, setConfig] = useState<ConfigBase>({});
-  /* 认证总开关（common/config/authGate）：开启后才显示实名认证入口；取不到按关兜底 */
-  const authGate = useAuthGate();
+  /* 左栏配置种子（服务端注水）：base 发票开关 + authGate 实名开关由
+     RootLayout 预取注入（member-nav-seed），首帧即定稿——开关开启的
+     「发票申请/增票资质/会员实名认证」首屏直出、关闭的首屏即不出现，
+     不再挂载后发请求补画（对齐原版 app.vue await 配置后渲染）。 */
+  const [navSeed] = useState<MemberNavSeed>(() => seed ?? getMemberNavSeed());
+  const config = navSeed.config;
+  const closeAuth = navSeed.closeAuth;
   /* 系统模式（我方新增，layout bootstrap 注入；取不到按 all 全功能兜底）。
      仅入口级渲染门控：mall 隐藏礼品卡项；giftcard 隐藏普通营销项（本导航实际存在的
-     只有「我的拼团」「我的优惠券」，秒杀无会员中心入口故不在此处理）。 */
-  const [systemMode, setSystemModeState] = useState<SystemMode>('all');
-  useEffect(() => {
-    setSystemModeState(getSystemMode().mode);
-  }, []);
-
-  useEffect(() => {
-    fetch('/api/common/config/base')
-      .then((response) => response.json())
-      .then((json) => setConfig(json?.data || {}))
-      .catch(() => undefined);
-  }, []);
+     只有「我的拼团」「我的优惠券」，秒杀无会员中心入口故不在此处理）。
+     首帧同步读取种子（服务端注入/内联 bootstrap 同一份值），避免先出现后消失。 */
+  const [systemMode] = useState(() => getSystemMode().mode);
 
   const fetchBadges = () => {
     apiGet<Record<string, number>>('user/order/orderNum')
@@ -166,12 +153,12 @@ export default function MemberNav() {
         list: [
           { name: '账户安全', url: '/member/security/info', show: true },
           // 会员实名认证：后台「会员认证设置」总开关 closeAuth 开启时显示（authGate 下发，失败兜底隐藏）
-          { name: '会员实名认证', url: '/member/usercertification/info', show: authGate.closeAuth === 1 },
+          { name: '会员实名认证', url: '/member/usercertification/info', show: closeAuth === 1 },
           { name: '地址', url: '/member/address/list', show: true },
         ],
       },
     ],
-    [canInvoice, config.invoiceAdded, config.integralName, commentEnabled, authGate.closeAuth, systemMode],
+    [canInvoice, config.invoiceAdded, config.integralName, commentEnabled, closeAuth, systemMode, t],
   );
 
   const toggleGroup = (idx: number) => {

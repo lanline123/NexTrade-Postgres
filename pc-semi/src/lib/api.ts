@@ -79,7 +79,7 @@ export async function getHeaderBootstrap(): Promise<PcHeaderBootstrap> {
     }
   };
 
-  const [base, locales, currencies, priceDisplay, buyStyle, fontSettings, systemMode] = await Promise.all([
+  const [base, locales, currencies, priceDisplay, buyStyle, fontSettings, systemMode, authGate] = await Promise.all([
     request<Record<string, any>>('common/config/base'),
     request<HeaderBootstrapLocale[]>('common/i18n/getLocales'),
     request<HeaderBootstrapCurrency[]>('common/currency/getCurrency'),
@@ -88,6 +88,9 @@ export async function getHeaderBootstrap(): Promise<PcHeaderBootstrap> {
     request<Record<string, any>>('common/config/fontSettings'),
     // 系统模式（我方新增）：失败/未配置时为 null，客户端归一化为 all（全功能）
     request<Record<string, any>>('common/config/systemMode'),
+    // 会员认证总开关：会员中心左栏「会员实名认证」首屏显隐（member-nav-seed 注水），
+    // 与 base 同批 300s 缓存，左栏不再挂载后单独请求
+    request<Record<string, any>>('common/config/authGate'),
   ]);
 
   return {
@@ -98,6 +101,7 @@ export async function getHeaderBootstrap(): Promise<PcHeaderBootstrap> {
     buyStyle: buyStyle && typeof buyStyle === 'object' ? buyStyle : null,
     fontSettings: fontSettings && typeof fontSettings === 'object' ? fontSettings : null,
     systemMode: systemMode && typeof systemMode === 'object' ? systemMode : null,
+    authGate: authGate && typeof authGate === 'object' ? authGate : null,
   };
 }
 

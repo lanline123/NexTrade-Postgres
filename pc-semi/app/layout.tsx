@@ -18,6 +18,7 @@ import OpsCodeSnippet from '@/components/OpsCodeSnippet';
 import { currencyCodeFrom, setPriceDisplayConfig, setServerCurrency } from '@/lib/currency';
 import { setBuyStyleConfig } from '@/lib/buy-style';
 import { setSystemModeConfig } from '@/lib/system-mode';
+import { setMemberNavSeed } from '@/lib/member-nav-seed';
 import { resolveFontForLocale } from '@/lib/font-settings';
 import { buildLocaleAlternates } from '@/i18n/locale';
 import { loadServerLocale, resolveRequestLocale } from '@/i18n/server';
@@ -230,6 +231,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   setBuyStyleConfig(headerBootstrap?.buyStyle);
   // 后台「系统模式」（我方新增）：SSR 与客户端共用同一份模式配置，入口级门控首屏即生效
   setSystemModeConfig(headerBootstrap?.systemMode);
+  // 会员中心左栏配置种子：base（发票开关）+ authGate（实名开关）服务端注水，
+  // 左栏 3 个开关项首屏直出、不再挂载后补（对齐原版 app.vue await 配置后渲染）
+  setMemberNavSeed(headerBootstrap?.base, headerBootstrap?.authGate);
   // 后台「网站字体设置」：按当前语言解析生效字体，SSR 直出 CSS 链接与
   // --font-family-base 变量（globals.scss 的 body 字体栈消费），首屏即生效。
   const font = resolveFontForLocale(headerBootstrap?.fontSettings, serverLang);
