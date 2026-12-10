@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · 仓库卫生：删除 pc-semi 历史探查脚本（审计 A §3.4/§10）
+
+### 变更
+
+- **删除 11 个历史探查脚本与 1 个异常空文件**：`pc-semi/scripts/_legacy-cat.mjs`、`_legacy-check.mjs`、`_legacy-dir.mjs`、`_legacy-file.mjs`、`_legacy-find.mjs`、`_legacy-grep.mjs`、`_legacy-parity-probe.mjs`、`_legacy-read.mjs`、`_legacy-slice.mjs`、`_legacy-style.mjs`、`_legacy-tree.mjs`，及 `pc-semi/m[1])`（0 字节空文件）。无功能变更（仓库卫生）。
+- **删除依据**：11 个脚本均为只读探查脚本，数据源硬编码已删除的原版 Java 树（2026-11-12 整树删除，见 HANDOVER §16.6），属审计 A 登记的死路径资产。删除前已按用户放行做全仓只读 grep 复核（基线 `01dfff89`）：逐文件名核查代码、配置、全部 package.json scripts、文档与 CI 工作流，除审计文档与 HANDOVER 的登记性提及、`pc-semi/scripts/_tmp-clean.mjs` 首行一句说明其清理目录来源的注释（该脚本不调用 `_legacy-slice.mjs`，仅删除其生成的 `.tmp-legacy` 目录）外零引用；11 个脚本之间亦无互相 import。`pc-semi/m[1])` 文件名含 shell 特殊字符、无法被正常引用，grep 命中均为代码中的正则捕获组 `m[1])`，与本文件无关。
+- **未含事项**：卫生线方案中的 `.gitignore` 清理、`auth-semi/.env.example` 新建、遗留资产登记文档不在本批范围，仍待处理；`scratch/`、3 个历史 SQL、`pos-semi/src/legacy/` 均未动。
+
 ## 2026-12-10 批次 · 工程规范基线 PR-standards-01（EditorConfig / Prettier / ESLint / Stylelint + quality-gates.json）
 
 ### 变更
