@@ -985,6 +985,8 @@ export function DecModuleTitle({
 
 /** 行为信号权重：已购 > 购物车 ≈ 收藏 > 浏览（浏览按新鲜度衰减） */
 
+export const LEGACY_BRAND_REDS = new Set(['#ff4e4e', '#e1251b', '#e60012', '#ff4141']);
+
 export function themeAwareColor(value: unknown, fallback: string): string {
   if (typeof value !== 'string' || !value.trim()) return fallback;
   return LEGACY_BRAND_REDS.has(value.trim().toLowerCase()) ? fallback : value;

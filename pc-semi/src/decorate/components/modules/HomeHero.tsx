@@ -37,7 +37,6 @@ export const HERO_DEFAULT_SUBTITLE_B = 'var(--primary-dark-2)';
  * 注意：不含 #ff4d4f —— 那是 Semi/Ant 的 error 红，属有意使用，不能改写。
  */
 
-export const LEGACY_BRAND_REDS = new Set(['#ff4e4e', '#e1251b', '#e60012', '#ff4141']);
 
 export const HERO_PRICE_OVERLAY_KEYS = ['productPrice', 'price', 'minPricedPrice', 'priceVisible', 'priceGate', 'isInquiry', 'inquiryState'] as const;
 
