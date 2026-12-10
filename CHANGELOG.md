@@ -1,3 +1,10 @@
+## 2026-12-10 批次 · H5 strict 分阶段收紧（2/6）：开启 strictPropertyInitialization（TD-006 子项 2）
+
+### 变更
+
+- **本批开启**：`uniapp-react/tsconfig.json` 新增 `strictPropertyInitialization: true`（承接同系列 1/6 批次的四个零成本子项）。该子项在单独计量（试运行分支、基线 `ffad41d6`）时为 **0 错误**，本批仅改 tsconfig、无代码修复。
+- **口径说明**：该子项的检查在 `strictNullChecks` 开启后才完全激活；其与空值检查叠加后的增量已包含在全开计量内（strict 全开共 54 个错误 / 37 个文件），将在后续 strictNullChecks 批次中一并处理。功能来源：我方新增（债务治理，无功能变更）。
+
 ## 2026-12-10 批次 · 支付设置基础页签清掉易宝支付顺序残留选项（易宝为我方自创渠道、原版无）
 
 ### 变更
