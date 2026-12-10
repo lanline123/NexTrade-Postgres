@@ -25,6 +25,7 @@ import { mockDashboard, mockOrders } from '../mock';
 import type { DashboardData, OrderRow } from '../types';
 import type { PageKey } from '../layout/AdminLayout';
 import ClientUpdateAlert from '../components/ClientUpdateAlert';
+import AdminPage from '../framework/AdminPage';
 
 // 图表库（echarts / vendor-charts）真懒加载：不在 Dashboard 模块图内静态引入，
 // Dashboard 本体先挂载、先发数据请求，图表 chunk 就绪后再画图。
@@ -195,6 +196,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
   ];
 
   return (
+    <AdminPage variant="list" width="fluid">
     <Space vertical align="start" spacing={16} style={{ width: '100%' }} className="dashboard-page">
         <ClientUpdateAlert onNavigate={onNavigate} />
         {/* 宽度必须走内联 style：Semi 的 .semi-spin-block.semi-spin{width:auto}（双类
@@ -384,5 +386,6 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
           </Col>
         </Row>
     </Space>
+    </AdminPage>
   );
 }

@@ -1,3 +1,10 @@
+## 2026-12-10 批次 · Admin 页面宽度统一 PR-ui-06 第二批（审计 C §6）
+
+### 变更
+
+- **Dashboard 页级宽度归一（仅页级）**：首页根节点外包 `AdminPage variant="list" width="fluid"`，页面宽度改由基座契约管理（根 width:100%、min-width:0）；内层 `Space.dashboard-page` 及其全部子结构与 `.dashboard-page` 作用域样式原样未动，宽度视觉不变。本批基于专线刚落地的统计卡宽度修复（统计行 Spin 改内联 width:100%，提交 79d35c14 一带）之上施工，统计卡区（今日订单/今日成交额/在售商品/今日访客）的栅格与卡片宽度归专线，本批不碰。
+- **PR-ui-06 五个代表页至此齐**：Coupons、ReceiptPrinters、AutoConfigPage（控件宽度规则合并）、Orders、Dashboard 均已按基座口径完成宽度归一（第一批见下方同名段落）。
+
 ## 2026-12-10 批次 · 订单管理大文件拆分前置回归基线（TD-003 后续项，只加测试）
 
 ### 变更
