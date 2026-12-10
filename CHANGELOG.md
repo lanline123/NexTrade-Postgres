@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · PC 首页性能架构优化阶段四：资源加载（HP-02/HP-04）
+
+### 变更（问题 → 改法 → 影响）
+
+- **HP-04 首屏主图优先级**：问题——营销通栏（HomeHero）与契约 Banner（ContractBanner）的主图 `loading="lazy"`，全模块 0 处 fetchPriority，Slow 4G 冷缓存 LCP 基线 5,112 ms。改法——HomeHero 轮播首帧改 `loading="eager"` + `fetchPriority="high"`、其余帧 lazy + `fetchPriority="low"`；ContractBanner 主图（单图非轮播）改 eager + high，其余配图维持 lazy。Banner2/GroupBanner 的 eager 是轮播就绪门控逻辑所需（图未就绪不翻页），按审计口径未动。尺寸/比例沿用既有 CSS 框体，未新增占位体系，CLS 口径不变。影响——首屏主图不再与非首屏图同等排队；仅通栏模块自身首图受益，不把所有 Banner 一律设最高优先级。
+- **HP-02 CSS 按路由拆分**：问题——根布局全局引入 24 个样式文件 + globals.scss 再 @import 8 个，构建后首页背 14 个 CSS 文件、2,014,633 B 原始 / 约 270 KB gzip 全部渲染阻塞，会员/店铺/入驻/聊天等与首页无关的样式全站每页同付。改法——按归属把 21 个根布局 import 与 globals 内 3 个 @import 移出全局，改由对应路由段 layout 引入：member 九件（member-base/order/order-modern/invoice-modern/group-modern/comment-modern/history-modern/pages/home）→ member 段；shop-page → shop/shopcategory 段；join-page → join/joining 段；exchange-page → exchange 段；chat-page → chat 段；auth 三件（auth-page/auth-element-base/auth-modern）→ login/register/oauth 段；search-variants/search-page/catalog-page → search/category/list 段组合；article-help/article-side → article/help 段；globals 内的 cart-modern → cart 段、product-detail-styles → item/product 段、auction → auction 段。拆前逐文件核过选择器归属（文件名域与选择器前缀一致）；段内相对顺序与原根布局 import 顺序一致，段 CSS 在 Next 的级联中位于根布局 CSS 之后，与原「globals 在前、专属样式在后」的覆盖关系一致（cart-modern 须晚于 modern.scss、product-detail-styles 须居尾两条硬约束在新结构下仍成立）。保留全局未拆：semi.css、pc-global-utils、globals 本体及其 header-source/modules-source/decorate-source/pages-source/modern @import（头部与装修样式为首页刚需；pages-source 跨商品详情/会员退货两域、core-pages 跨订单支付等核心页，本批不拆，登记为后续项）。影响——首页 CSS 总量下降（量化数字以本批 build-pc 产物核对后记入阶段六最终报告）；各专属页面的样式改由本段加载，视觉口径不变（阶段六做主要页面样式回归自查）。
+- **字体复查（只记录不改）**：网站字体走后台配置的 unicode-range 切片 CSS（`<link rel=stylesheet>` 按语言注入），浏览器按用字分片下载，机制合理；iconfont-pc 为单份外部样式表。未发现字体文件本体阻塞或全量预加载问题，本批不动。
+- 本批范围红线：未碰服务端数据链与模块加载架构（阶段二/三已落）、后端协议、模块展示顺序；无新增依赖。功能来源：我方新增（性能治理）。本批只落 main 不部署，部署与复测在阶段六统一进行。
+
 ## 2026-12-10 批次 · PC 首页性能架构优化阶段三：模块加载架构（HP-03）
 
 ### 变更（问题 → 改法 → 影响）

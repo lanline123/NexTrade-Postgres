@@ -7011,11 +7011,8 @@ button.search-submit svg { display: block; }
 @import './modern.scss';
 // 购物车页：结构沿用原版 cart/index.vue，视觉层换成 Semi Design 现代主题
 // （须置于 modern.scss 之后，覆盖其 .pc-container 的 1440/40 口径）
-@import './cart-modern.scss';
 // 商品详情页三套风格（结构级布局，须置于最后以覆盖旧 .pdp / .pc-product-detail 规则）
-@import './product-detail-styles.scss';
 // 拍卖（我方新增）：频道 / 详情 / 我的拍卖
-@import './auction.scss';
 
 /* 预售步骤条（源码 pages/order/src/presaleSteps.vue） */
 .pc-presale-steps {

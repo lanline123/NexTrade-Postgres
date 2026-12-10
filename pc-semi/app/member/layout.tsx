@@ -1,3 +1,12 @@
+import '../member-base.scss';
+import '../member-order.scss';
+import '../member-order-modern.scss';
+import '../member-invoice-modern.scss';
+import '../member-group-modern.scss';
+import '../member-comment-modern.scss';
+import '../member-history-modern.scss';
+import '../member-pages.scss';
+import '../member-home.scss';
 import type { Metadata } from 'next';
 import MemberAuthGuard from '@/components/MemberAuthGuard';
 

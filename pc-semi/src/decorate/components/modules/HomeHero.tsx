@@ -495,7 +495,7 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                       {banners.map((banner, index) => (
                         <div className="dec-pc-home-hero__banner-slide" key={String(banner.picId ?? index)}>
                           <div className="dec-pc-home-hero__banner-link" onClick={() => openLink(banner.picLink)}>
-                            <img className="dec-pc-home-hero__banner-img" src={picSrc(banner)} alt={banner.picTitle || ''} loading="lazy" />
+                            <img className="dec-pc-home-hero__banner-img" src={picSrc(banner)} alt={banner.picTitle || ''} loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'low'} />
                           </div>
                         </div>
                       ))}

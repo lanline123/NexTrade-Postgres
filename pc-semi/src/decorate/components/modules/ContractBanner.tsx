@@ -31,7 +31,7 @@ export function ContractBanner({ module }: ModuleProps) {
                             title={hero.picTitle || ''}
                             aria-label={hero.picTitle || ''}
                           >
-                            <img className="item-img" src={picSrc(hero)} alt={hero.picTitle || ''} loading="lazy" />
+                            <img className="item-img" src={picSrc(hero)} alt={hero.picTitle || ''} loading="eager" fetchPriority="high" />
                           </a>
                         </li>
                       </div>
