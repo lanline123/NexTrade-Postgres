@@ -13,7 +13,7 @@
  * 调用方传入 criticalCount = 本批模块中按可见顺序居前的关键模块数
  * （首页：通栏批全部关键、容器内批首个可见模块关键；不传 = 全部关键，
  * 保持装修预览等既有调用方的原行为）。关键模块直接渲染（SSR 完整
- * 输出、chunk 随 SSR 预加载）；非关键模块走注册表的带占位异步组件，
+ * 输出、chunk 随 SSR 预加载）；非关键模块走注册表异步组件 + 渲染器 Suspense 按类型占位，
  * 其 JS 不进首页初始 chunk。
  */
 import { Component, Suspense, type ReactNode } from 'react';
@@ -64,6 +64,7 @@ export function DecorateRenderer({
         .map((item, index) => {
           visibleIndex += 1;
           const critical = criticalCount === undefined ? true : visibleIndex < criticalCount;
+          let placeholderComponentName: string | undefined;
           let Component: ModuleComponent | undefined = resolvePcModule(item.type);
           let moduleProps: { module: Record<string, any> } = {
             module: normalizeLegacyTitle(item.type, { ...item.module, label: item.label, frame: item.module?.frame }),
@@ -73,6 +74,7 @@ export function DecorateRenderer({
             if (adapter) {
               const plan: ContractRenderPlan = adapter(item);
               const contractComponent = resolveContractComponent(plan.component);
+              if (contractComponent) placeholderComponentName = plan.component;
               if (contractComponent) {
                 Component = contractComponent;
                 moduleProps = { module: plan.module };
@@ -95,7 +97,12 @@ export function DecorateRenderer({
                       <div
                         className="dec-module-loading"
                         aria-hidden
-                        style={{ minHeight: modulePlaceholderHeight(item.type) }}
+                        style={{
+                          minHeight:
+                            placeholderComponentName === 'Spacer' || item.type === 'pc-spacer'
+                              ? Number(moduleProps.module?.blankHeight) || modulePlaceholderHeight('pc-spacer')
+                              : modulePlaceholderHeight(placeholderComponentName ?? item.type),
+                        }}
                       />
                     }
                   >

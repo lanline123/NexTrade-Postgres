@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · PC 首页性能架构优化阶段五：架构整理（克制）
+
+### 变更
+
+- **占位高度查表口径修正**：阶段三渲染器给非关键模块 Suspense 占位时按 `item.type` 查注册表高度，但 contract 旧链模块的注册表键是适配器产出的组件名（如 ContractCatProduct），与 type（pcCatProduct）不一致、恒落默认 200px。现改为适配器命中时按 plan.component 查表；空白模块（pc-spacer / Spacer）的占位改为按其配置 `blankHeight` 给值（与组件实际渲染高度同源），其余仍按类型估算。
+- **阶段三 CHANGELOG 口径订正**：阶段三批次中「非关键模块用注册表登记的占位」一句与最终实现不符——next/dynamic 的 options 必须是对象字面量（构建期校验），占位实际由渲染器以 Suspense fallback 实现（向前修复提交 5d9f135f），注册表只登记类型 → 组件与估算高度。本节予以订正，行为以代码为准。
+- **单一口径确认（核查无改动）**：模块类型 → 组件的唯一登记点为 `registry.tsx`（PC_LOADERS / CONTRACT_LOADERS 两张表同文件同机制）；拆分前的 PC_MODULE_REGISTRY / CONTRACT_COMPONENTS 已收敛为注册表的兼容导出，仓内其余消费方（ShopHomepageClient、DecoratePreview）经 modules.tsx barrel 引用同一份定义，无第二套类型表。渲染器内的 FULL_WIDTH_TYPES 是版式分类（整行/分列）而非加载口径，不属重复定义，保留。
+- **明确不做的登记**：core-pages.scss（209 KB，跨订单/支付/会员多域）与 globals 内 pages-source.scss（跨商品详情/会员退货两域）未在阶段四拆分——其选择器归属非单一路由，强拆的回归风险大于首页收益（两者合计约占首页 CSS 剩余 1.58 MB 中的大头），留作后续按域切分专项；阶段二/三/四无其他临时痕迹（无调试代码、无临时文件入仓）。
+- 功能来源：我方新增（性能治理）。本批只落 main 不部署，部署与复测在阶段六统一进行。
+
 ## 2026-12-10 批次 · PC 首页性能架构优化阶段四：资源加载（HP-02/HP-04）
 
 ### 变更（问题 → 改法 → 影响）
