@@ -16,11 +16,11 @@
  * 输出、chunk 随 SSR 预加载）；非关键模块走注册表的带占位异步组件，
  * 其 JS 不进首页初始 chunk。
  */
-import { Component, type ReactNode } from 'react';
+import { Component, Suspense, type ReactNode } from 'react';
 import type { DecorateModule, PageModule } from '../types';
 import { CONTRACT_ADAPTERS, type ContractRenderPlan } from './contract';
 import { normalizeLegacyTitle } from './modules/shared';
-import { Fallback, resolveContractComponent, resolvePcModule, type ModuleComponent } from './registry';
+import { Fallback, modulePlaceholderHeight, resolveContractComponent, resolvePcModule, type ModuleComponent } from './registry';
 
 export { PC_MODULE_REGISTRY, CONTRACT_COMPONENTS } from './registry';
 export { countdownParts } from './modules/shared';
@@ -64,7 +64,7 @@ export function DecorateRenderer({
         .map((item, index) => {
           visibleIndex += 1;
           const critical = criticalCount === undefined ? true : visibleIndex < criticalCount;
-          let Component: ModuleComponent | undefined = resolvePcModule(item.type, critical);
+          let Component: ModuleComponent | undefined = resolvePcModule(item.type);
           let moduleProps: { module: Record<string, any> } = {
             module: normalizeLegacyTitle(item.type, { ...item.module, label: item.label, frame: item.module?.frame }),
           };
@@ -72,7 +72,7 @@ export function DecorateRenderer({
             const adapter = CONTRACT_ADAPTERS[item.type];
             if (adapter) {
               const plan: ContractRenderPlan = adapter(item);
-              const contractComponent = resolveContractComponent(plan.component, critical);
+              const contractComponent = resolveContractComponent(plan.component);
               if (contractComponent) {
                 Component = contractComponent;
                 moduleProps = { module: plan.module };
@@ -87,7 +87,21 @@ export function DecorateRenderer({
               key={item.moduleIndex ?? `${item.type}-${index}`}
             >
               <ModuleErrorBoundary>
-                <Component module={moduleProps.module} initialData={item.__initialData} />
+                {critical ? (
+                  <Component module={moduleProps.module} initialData={item.__initialData} />
+                ) : (
+                  <Suspense
+                    fallback={
+                      <div
+                        className="dec-module-loading"
+                        aria-hidden
+                        style={{ minHeight: modulePlaceholderHeight(item.type) }}
+                      />
+                    }
+                  >
+                    <Component module={moduleProps.module} initialData={item.__initialData} />
+                  </Suspense>
+                )}
               </ModuleErrorBoundary>
             </div>
           );

@@ -12,9 +12,10 @@
  * 传入 criticalCount 判定）：
  * - 关键模块（通栏 + 首个内容模块）：渲染器直接渲染，SSR 输出完整 HTML，
  *   其 chunk 由 Next 在 SSR 渲染时预加载，不带加载占位；
- * - 非关键模块：同一 dynamic 组件，但带按类型估算高度的加载占位
- *   （占位只在客户端导航的 chunk 加载间隙出现；首页 SSR 路径直接输出
- *   完整内容，占位不参与首屏，故不影响现行 CLS 口径）。
+ * - 非关键模块：同一 dynamic 组件，由渲染器套 Suspense + 按类型估算
+ *   高度的占位 fallback（占位只在客户端导航/hydration 的 chunk 加载
+ *   间隙出现；首页 SSR 路径直接输出完整内容，占位不参与首屏，
+ *   故不影响现行 CLS 口径）。
  *
  * 未知类型不在此表内：渲染器走 contract 适配器，再不命中则 Fallback 降级。
  */
@@ -29,19 +30,16 @@ type Loader = () => Promise<{ default: ModuleComponent }>;
 
 const cache = new Map<string, ModuleComponent>();
 
-/** 按类型估算的占位高度（px）：仅用于客户端导航时 chunk 加载间隙的占位，按模块版式量级给值，不追求逐像素一致。 */
-function loadingPlaceholder(minHeight: number) {
-  return function ModuleLoadingPlaceholder() {
-    return <div className="dec-module-loading" aria-hidden style={{ minHeight }} />;
-  };
+/** 按类型估算的占位高度（px）：渲染器给非关键模块的 Suspense fallback 用，按模块版式量级给值。 */
+export function modulePlaceholderHeight(key: string): number {
+  return PC_LOADERS[key]?.height ?? CONTRACT_LOADERS[key]?.height ?? 200;
 }
 
-function lazyModule(key: string, loader: Loader, placeholderHeight: number, critical: boolean): ModuleComponent {
-  const cacheKey = `${critical ? 'critical' : 'deferred'}:${key}`;
-  const hit = cache.get(cacheKey);
+function lazyModule(key: string, loader: Loader): ModuleComponent {
+  const hit = cache.get(key);
   if (hit) return hit;
-  const component = dynamic(loader, critical ? {} : { loading: loadingPlaceholder(placeholderHeight) }) as ModuleComponent;
-  cache.set(cacheKey, component);
+  const component = dynamic(loader) as ModuleComponent;
+  cache.set(key, component);
   return component;
 }
 
@@ -99,25 +97,25 @@ const CONTRACT_LOADERS: Record<string, { loader: Loader; height: number }> = {
   Spacer: PC_LOADERS['pc-spacer'],
 };
 
-export function resolvePcModule(type: string, critical: boolean): ModuleComponent | undefined {
+export function resolvePcModule(type: string): ModuleComponent | undefined {
   const entry = PC_LOADERS[type];
-  return entry ? lazyModule(type, entry.loader, entry.height, critical) : undefined;
+  return entry ? lazyModule(type, entry.loader) : undefined;
 }
 
-export function resolveContractComponent(name: string, critical: boolean): ModuleComponent | undefined {
+export function resolveContractComponent(name: string): ModuleComponent | undefined {
   const entry = CONTRACT_LOADERS[name];
-  return entry ? lazyModule(name, entry.loader, entry.height, critical) : undefined;
+  return entry ? lazyModule(name, entry.loader) : undefined;
 }
 
 /**
  * 兼容既有导入方的静态形态注册表（非关键变体）。
- * 新代码请用 resolvePcModule / resolveContractComponent 并传入关键性。
+ * 新代码请用 resolvePcModule / resolveContractComponent。
  */
 export const PC_MODULE_REGISTRY: Record<string, ModuleComponent> = Object.fromEntries(
-  Object.keys(PC_LOADERS).map((type) => [type, resolvePcModule(type, false)!]),
+  Object.keys(PC_LOADERS).map((type) => [type, resolvePcModule(type)!]),
 );
 export const CONTRACT_COMPONENTS: Record<string, ModuleComponent> = Object.fromEntries(
-  Object.keys(CONTRACT_LOADERS).map((name) => [name, resolveContractComponent(name, false)!]),
+  Object.keys(CONTRACT_LOADERS).map((name) => [name, resolveContractComponent(name)!]),
 );
 
 export { Fallback };
