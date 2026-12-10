@@ -1,3 +1,17 @@
+## 2026-12-10 批次 · 拉卡拉按官方协议迁移（原版有 · 从共享密钥通道拆出）
+
+### 变更
+
+- **拉卡拉专属通道落地（替代共享密钥等值核对）**：新增 `services/src/payment/lakala.rs`，按拉卡拉开放平台官方协议（LKLAPI-SHA256withRSA）实现签名/验签与下单/退款/查单全链；`pay.rs` 的下单（订单/充值/定金三处分发）、退款分发与 `checkStatus` 查单兜底改走专属路径，拉卡拉（`lakala`/`lakalaWechat`/`lakalaAlipay`）自 `generic_channel_create`/`generic_channel_refund` 通用网关与 `paylog.rs` 共享密钥回调中拆出。其余渠道（huifu 迁移中、yeepay/yabandpay/yunpay）口径未动。
+- **通知验签（专属端点）**：`POST /api/order/pay/notify/lakala` 与 `/api/order/pay/refundNotify/lakala` 改由新 handler 处理——读**原始 body 字节** + `Authorization` 头（`LKLAPI-SHA256withRSA`，通知方向仅 timestamp/nonce_str/signature 三分量），待签串 `timestamp\n + nonce_str\n + 原始 body + \n`，以配置 `lakalaPlatformCert` 平台证书公钥做 SHA256withRSA 验签；验签通过后按原版分流（body 含 `refund_amount`/`origin_out_trade_no` 走退款）、核状态与单号、幂等入账。应答为拉卡拉专属形态：成功 HTTP 200 `{"code":"SUCCESS","message":"执行成功"}`、失败 HTTP 400 `{"code":"FAIL","message":"失败"}`（不回纯文本）。
+- **下单/退款/查单（请求方向同一套签名）**：Authorization 五分量（appid/serial_no/timestamp/nonce_str/signature）、待签串 5 行、商户私钥（`lakalaMerchantPrivateKey`）签名，信封 `{req_time, version:"3.0", req_data}`，响应验签两头兼容（Authorization 头优先、缺失查 `Lklapi-*` 头；无验签头仅告警放行，待沙箱联调确认载体）。下单按原版 `LakalaServiceImpl.pay` 分发：支付宝走 labs 预下单（h5 trans_type=81、其余 41），微信按 client_type 走 labs 预下单（trans_type=51，sub_appid 按 wechat/miniProgram 分别取 `lakalaWxSubAppid`/`lakalaWxMiniAppid`），其余走 ccss 收银台创建（counter_url + pay_order_no 回写）；退款走 labs relation/refund（同步 code=000000 为受理成功，最终结果以退款通知收敛）；查单走 labs tradequery（响应码 000000 与 BBS00000 两认、成败看 trade_state——原版 execute 只认 000000 与文档查询线口径不一致，两认是施工线裁量，已点名）。labs 与 ccss 两套通知字段分别建模（ccss 看 order_status=2 / out_order_no），不混读。金额一律分（整数，元转分 HALF_UP 同原版）。
+- **照原版不加严**：通知验签之外只核交易状态与单号，**不核金额、不核商户号/终端号**。两处与原版的细微出入如实标注：①状态字段缺失时原版偏宽容（null 不判失败），本实现按「必须核到 SUCCESS」收紧；②退款分发的「交易号缺失拦截」对拉卡拉豁免（原版退款以 origin_out_trade_no 定位、origin_trade_no 仅可选）。
+- **时间戳容差为我方暂行口径（如实标注）**：官方《安全统一接入规范》原文未公开获取（需商户签约账号），官方 SDK 与第三方实现均只验签不校窗口；本实现对时间戳偏差超 300 秒的通知仅告警、不硬拒，防重放靠单号幂等，待官方数值回填后收紧（代码注释与模块头注同口径）。
+- **平台证书公钥提取未新增依赖**：以最小 DER 结构定位（Certificate → tbsCertificate → SPKI）从 X.509 证书提取公钥，边界全检、单测以真实自签证书钉死；同时兼容裸公钥（SPKI/PKCS#1）形态。
+- **测试向量钉死**：规范 V1（通知验签）/V2（请求签名）向量直接入单测——V1 以裸公钥与自签证书两种形态验签通过、篡改 body/时间戳/去掉待签串尾换行必须失败；V2 请求签名与期望值逐字相等（PKCS#1 v1.5 确定性签名）；另覆盖 labs/ccss 通知解析、退款分流、金额分转换与 HALF_UP。
+- **待联调（如实登记）**：openid 未透传（当前下单 API 无此字段，微信 JSAPI 的 user_id 留空，原版为空时同样不下发）；付款码（bar-code）因 authCode 未透传明确报错；风控 request_ip 暂用 127.0.0.1 回退（同原版空值回退）；生产 `lakalaPlatformCert` 是否为正式平台证书上线前须核（只查存在性）；时间戳官方容差、响应验签头载体、labs 通知应答原文待沙箱/签约文档回填。
+- **部署状态**：本批只落 main，**未部署**，待下一次后端部署上线。
+
 ## 2026-12-10 批次 · 首页背景布局修正：渐变改由内容区承载（对齐原版）
 
 ### 修复

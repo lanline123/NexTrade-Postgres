@@ -50,7 +50,7 @@ pub fn public_routes() -> Router<PublicState> {
         .route("/order/pay/notify/xendit", post(xendit_notify))
         .route("/order/pay/notify/antom", post(antom_notify))
         .route("/order/pay/notify/paypal", post(paypal_notify))
-        .route("/order/pay/notify/lakala", post(notify))
+        .route("/order/pay/notify/lakala", post(lakala_notify))
         // 新聚合通道回调（易支付/码支付为 GET+POST，需先于 {payType} 注册）
         .route("/order/pay/notify/epay", get(epay_notify).post(epay_notify))
         .route("/order/pay/notify/codepay", get(codepay_notify).post(codepay_notify))
@@ -58,6 +58,7 @@ pub fn public_routes() -> Router<PublicState> {
         .route("/order/pay/refundNotify/wechat", post(wechat_refund_notify))
         // 汇付退款回调为信封形态（resp_data/sign），需先于 {payType} 的 JSON DTO 路由注册
         .route("/order/pay/refundNotify/huifu", post(huifu_refund_notify))
+        .route("/order/pay/refundNotify/lakala", post(lakala_notify))
         .route("/order/pay/refundNotify/{payType}", post(refund_notify))
 }
 
@@ -358,7 +359,7 @@ async fn notify(
             }
         }
         // —— PayPal / 其它渠道 ——
-        other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+        other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
             let secret: Option<String> = sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
                 .bind("payChannelNotifySecret")
                 .fetch_optional(&state.repos.pool)
@@ -984,11 +985,11 @@ struct RefundNotifyDTO {
 
 /// `POST /api/pay/refundNotify`：渠道退款回调。
 ///
-/// PR6-4b：与支付回调同标准验签后再更新退款状态——四渠道
-/// （lakala/yeepay/yabandpay/yunpay）走共享密钥 `payChannelNotifySecret`
+/// PR6-4b：与支付回调同标准验签后再更新退款状态——三渠道
+/// （yeepay/yabandpay/yunpay）走共享密钥 `payChannelNotifySecret`
 /// + `x-pay-signature` 头，未配置密钥即 fail-closed 拒绝；其它 payType
 /// 无已落地验签协议，一律拒绝（微信走专属 `wechat_refund_notify`，
-/// 汇付走专属 `huifu_refund_notify`）。
+/// 汇付走专属 `huifu_refund_notify`，拉卡拉走专属 `lakala_notify`）。
 /// `status` 必填，缺失不得默认按退款成功处理（原 `unwrap_or(1)` 已消除）。
 async fn refund_notify(
     State(state): State<PublicState>,
@@ -997,7 +998,7 @@ async fn refund_notify(
     Json(dto): Json<RefundNotifyDTO>,
 ) -> ApiResult<serde_json::Value> {
     match pay_type.as_str() {
-        "lakala" | "yeepay" | "yabandpay" | "yunpay" => {
+        "yeepay" | "yabandpay" | "yunpay" => {
             let secret: Option<String> = sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
                 .bind("payChannelNotifySecret")
                 .fetch_optional(&state.repos.pool)
@@ -1055,4 +1056,101 @@ async fn refunds(
     Query(q): Query<RefundQuery>,
 ) -> ApiResult<Vec<PaylogRefundVO>> {
     ok(state.payment.paylog.refunds_of_order(q.order_id).await?)
+}
+
+/// 拉卡拉专属回调（原 Java `PayController.lakalaNotify`）。
+///
+/// 拉卡拉已按官方协议（LKLAPI-SHA256withRSA）从共享密钥通道拆出：
+/// 本端点读**原始 body 字节** + `Authorization` 头以平台证书验签，
+/// 支付/退款通知同口（body 含 refund_amount 或 origin_out_trade_no
+/// 时按退款处理，同原版分流）。应答为拉卡拉专属形态：成功 HTTP 200
+/// `{"code":"SUCCESS","message":"执行成功"}`，失败 HTTP 400
+/// `{"code":"FAIL","message":"失败"}`，不回纯文本。
+async fn lakala_notify(
+    State(state): State<PublicState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    use nextrade_services::payment::lakala;
+    fn fail() -> Response {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "code": "FAIL", "message": "失败" })),
+        )
+            .into_response()
+    }
+    fn success() -> Response {
+        (
+            StatusCode::OK,
+            Json(serde_json::json!({ "code": "SUCCESS", "message": "执行成功" })),
+        )
+            .into_response()
+    }
+    let cfg = match lakala::load_lakala_config(&state.repos).await {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            tracing::warn!("拉卡拉回调配置加载失败: {e}");
+            return Ok(fail());
+        }
+    };
+    let Some(authorization) = header_str(&headers, "authorization") else {
+        tracing::warn!("拉卡拉回调缺少 Authorization 头");
+        return Ok(fail());
+    };
+    if let Err(e) = lakala::verify_notify(&cfg, &authorization, &body) {
+        tracing::warn!("拉卡拉回调验签失败: {e}");
+        return Ok(fail());
+    }
+    let body_str = String::from_utf8_lossy(&body).to_string();
+    let parsed = match lakala::LakalaNotifyData::parse(&body_str) {
+        Ok(parsed) => parsed,
+        Err(e) => {
+            tracing::warn!("拉卡拉回调报文解析失败: {e}");
+            return Ok(fail());
+        }
+    };
+    if parsed.is_refund() {
+        if !parsed.refund_success() {
+            return Ok(fail());
+        }
+        let Some(refund_sn) = parsed.refund_sn() else {
+            return Ok(fail());
+        };
+        return match lakala::apply_refund_notify(&state.repos, &refund_sn, true).await {
+            Ok(true) => Ok(success()),
+            Ok(false) => {
+                tracing::warn!("拉卡拉退款通知未找到本地退款单: refund_sn={refund_sn}");
+                Ok(fail())
+            }
+            Err(e) => {
+                tracing::warn!("拉卡拉退款通知落库失败: refund_sn={refund_sn}, err={e}");
+                Ok(fail())
+            }
+        };
+    }
+    if !parsed.payment_success() {
+        return Ok(fail());
+    }
+    let Some(pay_sn) = parsed.pay_sn() else {
+        return Ok(fail());
+    };
+    let transaction_id = parsed.trade_no().unwrap_or_default();
+    if let Err(e) = state
+        .payment
+        .paylog
+        .mark_paid_by_pay_sn(&pay_sn, &transaction_id, &body_str)
+        .await
+    {
+        tracing::warn!("拉卡拉回调入账失败: pay_sn={pay_sn}, err={e}");
+        return Ok(fail());
+    }
+    if let Err(e) = state
+        .payment
+        .paylog
+        .settle_order_by_pay_sn(&pay_sn, &transaction_id)
+        .await
+    {
+        tracing::warn!("拉卡拉回调推进订单失败: pay_sn={pay_sn}, err={e}");
+    }
+    Ok(success())
 }

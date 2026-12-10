@@ -352,6 +352,21 @@ impl PayService {
                 }
                 return Ok(pay_status);
             }
+            if crate::payment::lakala::is_lakala_pay_code(&pay_code) {
+                let paid_tx = self.query_lakala_paid(&pay_sn).await;
+                if let Some(transaction_id) = paid_tx {
+                    let paylog_svc =
+                        crate::payment::paylog::PaylogService::new(self.repos.clone());
+                    paylog_svc
+                        .mark_paid_by_pay_sn(&pay_sn, &transaction_id, "checkStatus渠道查单兜底")
+                        .await?;
+                    if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, &transaction_id).await {
+                        tracing::warn!("checkStatus 查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
+                    }
+                    return Ok(1);
+                }
+                return Ok(pay_status);
+            }
         }
         let last = self
             .repo()
@@ -575,7 +590,15 @@ impl PayService {
                 let pay_info = crate::payment::huifu::HuifuService::new(self.repos.clone()).create(&order, other, client_type, user_id, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
             }
-            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::lakala::is_lakala_pay_code(other) => {
+                let order_id = q.id.unwrap_or(0);
+                let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
+                let client_type = q.code.as_deref().unwrap_or("pc");
+                let pay_sn = self.create_pending_paylog(&order, other, &format!("{other}-订单{}", order.order_sn)).await?;
+                let pay_info = self.lakala_create(&order, other, client_type, &pay_sn).await?;
+                return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
+            }
+            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
                 let client_type = q.code.as_deref().unwrap_or("pc");
@@ -1243,7 +1266,11 @@ impl PayService {
     ) -> Result<String> {
         let pay_code = paylog.pay_code.as_str();
         let pay_sn = paylog.pay_sn.as_str();
-        if paylog.transaction_id.trim().is_empty() {
+        // 拉卡拉退款以 origin_out_trade_no（pay_sn）定位、origin_trade_no
+        // 仅可选（原版口径），不因交易号缺失拦截。
+        if paylog.transaction_id.trim().is_empty()
+            && !crate::payment::lakala::is_lakala_pay_code(pay_code)
+        {
             return Err(Error::biz(500, "原支付交易号缺失，无法退款"));
         }
         match pay_code {
@@ -1276,7 +1303,10 @@ impl PayService {
                     .refund(paylog, refund_sn, refund_amount)
                     .await
             }
-            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::lakala::is_lakala_pay_code(other) => {
+                self.lakala_refund(paylog, refund_sn, refund_amount).await
+            }
+            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
                 self.generic_channel_refund(other, pay_sn, refund_sn, refund_amount).await
             }
             other => Err(Error::biz(500, format!("该支付方式暂不支持退款：{other}"))),
@@ -1671,7 +1701,10 @@ impl PayService {
                     .create(&order, other, client_type, user_id, &pay_sn)
                     .await?
             }
-            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::lakala::is_lakala_pay_code(other) => {
+                self.lakala_create(&order, other, client_type, &pay_sn).await?
+            }
+            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
                 self.generic_channel_create(&order, other, client_type, &pay_sn).await?
             }
             _ => return Err(Error::biz_msg(MSG_CHANNEL_UNMIGRATED)),
@@ -1805,6 +1838,167 @@ impl PayService {
 
     /// 额外支付渠道的通用网关下单适配器（拉卡拉/易宝等；汇付已拆专属
     /// 协议实现，见 `payment::huifu`）。
+    /// 拉卡拉下单（原版 `LakalaServiceImpl.pay` 分发口径）：
+    /// - `lakalaAlipay` → labs 支付宝预下单（h5 trans_type=81，其余 41）；
+    /// - `lakala` / `lakalaWechat` 按 client_type：wechat/miniProgram/app →
+    ///   labs 微信预下单（trans_type=51，sub_appid 分别取 lakalaWxSubAppid /
+    ///   lakalaWxMiniAppid / 不带）；bar-code → 被扫（当前下单 API 未透传
+    ///   付款码，明确报错，同原版缺 authCode 口径）；其余 → ccss 收银台创建。
+    ///
+    /// openid 当前 API 未透传（`PayCreateQuery` 无此字段），微信 JSAPI 的
+    /// user_id 留空待联调补齐（原版为空时同样不下发该字段）。
+    async fn lakala_create(
+        &self,
+        order: &PayOrderRow,
+        pay_type: &str,
+        client_type: &str,
+        pay_sn: &str,
+    ) -> Result<serde_json::Value> {
+        use crate::payment::lakala;
+        let cfg = lakala::load_lakala_config(&self.repos).await?;
+        if !cfg.is_configured() {
+            return Err(Error::biz(
+                1001,
+                format!(
+                    "拉卡拉未配置：缺少 {}（设置-支付设置-拉卡拉）",
+                    cfg.missing().join("/")
+                ),
+            ));
+        }
+        let pc_domain = self.config_value("pcDomain").await?.unwrap_or_default();
+        if pc_domain.trim().is_empty() {
+            return Err(Error::biz(1001, "pcDomain 未配置，无法生成支付回调地址"));
+        }
+        let notify_url = format!(
+            "{}/api/order/pay/notify/lakala",
+            pc_domain.trim_end_matches('/')
+        );
+        let total_fen = lakala::to_fen(order.unpaid_amount);
+        let subject = format!("NexTrade Order {}", order.order_sn);
+        if pay_type == "lakalaAlipay" {
+            let trans_type = if client_type == "h5" { "81" } else { "41" };
+            let data = lakala::preorder(
+                &cfg,
+                "ALIPAY",
+                trans_type,
+                pay_sn,
+                total_fen,
+                &notify_url,
+                &subject,
+                lakala::FALLBACK_REQUEST_IP,
+                None,
+                None,
+            )
+            .await?;
+            self.lakala_store_trade_no(pay_sn, &data).await;
+            return Ok(lakala::build_preorder_pay_info(pay_sn, pay_type, &data, true));
+        }
+        match client_type {
+            "wechat" | "miniProgram" | "app" => {
+                let sub_appid = match client_type {
+                    "wechat" => Some(cfg.wx_sub_appid.as_str()),
+                    "miniProgram" => Some(cfg.wx_mini_appid.as_str()),
+                    _ => None,
+                };
+                let data = lakala::preorder(
+                    &cfg,
+                    "WECHAT",
+                    "51",
+                    pay_sn,
+                    total_fen,
+                    &notify_url,
+                    &subject,
+                    lakala::FALLBACK_REQUEST_IP,
+                    sub_appid,
+                    None,
+                )
+                .await?;
+                self.lakala_store_trade_no(pay_sn, &data).await;
+                Ok(lakala::build_preorder_pay_info(pay_sn, pay_type, &data, false))
+            }
+            "bar-code" => Err(Error::biz(
+                1001,
+                "拉卡拉付款码支付缺少付款码：当前下单 API 未透传 authCode",
+            )),
+            _ => {
+                let created =
+                    lakala::counter_create(&cfg, pay_sn, total_fen, &notify_url, &subject).await?;
+                if !created.pay_order_no.is_empty() {
+                    let _ = sqlx::query("UPDATE paylog SET transaction_id=$1 WHERE pay_sn=$2")
+                        .bind(&created.pay_order_no)
+                        .bind(pay_sn)
+                        .execute(&self.repos.pool)
+                        .await;
+                }
+                Ok(serde_json::json!({
+                    "paySn": pay_sn,
+                    "payType": pay_type,
+                    "url": created.counter_url,
+                }))
+            }
+        }
+    }
+
+    /// 预下单交易号回写 paylog（原版 `storeTransactionId`，尽力而为）。
+    async fn lakala_store_trade_no(&self, pay_sn: &str, resp_data: &serde_json::Value) {
+        if let Some(tx) = crate::payment::lakala::resp_trade_no(resp_data) {
+            let _ = sqlx::query("UPDATE paylog SET transaction_id=$1 WHERE pay_sn=$2")
+                .bind(&tx)
+                .bind(pay_sn)
+                .execute(&self.repos.pool)
+                .await;
+        }
+    }
+
+    /// 拉卡拉退款（原版 `payRefund`）：同步受理成功回 "SUCCESS"，
+    /// 最终结果以退款通知收敛。
+    async fn lakala_refund(
+        &self,
+        paylog: &Paylog,
+        refund_sn: &str,
+        refund_amount: rust_decimal::Decimal,
+    ) -> Result<String> {
+        use crate::payment::lakala;
+        let cfg = lakala::load_lakala_config(&self.repos).await?;
+        if !cfg.is_configured() {
+            return Err(Error::biz(
+                1001,
+                format!("拉卡拉未配置：缺少 {}", cfg.missing().join("/")),
+            ));
+        }
+        let origin_trade_no = if paylog.transaction_id.trim().is_empty() {
+            None
+        } else {
+            Some(paylog.transaction_id.as_str())
+        };
+        lakala::relation_refund(
+            &cfg,
+            refund_sn,
+            &paylog.pay_sn,
+            origin_trade_no,
+            lakala::to_fen(refund_amount),
+            lakala::FALLBACK_REQUEST_IP,
+        )
+        .await?;
+        Ok("SUCCESS".to_string())
+    }
+
+    /// checkStatus 查单兜底（原版 `payPlatformStatus` 口径）：拉卡拉
+    /// 查单确认已付时返回交易号，未付/未配置/查询失败返回 None。
+    async fn query_lakala_paid(&self, pay_sn: &str) -> Option<String> {
+        use crate::payment::lakala;
+        let cfg = lakala::load_lakala_config(&self.repos).await.ok()?;
+        if !cfg.is_configured() {
+            return None;
+        }
+        let result = lakala::trade_query(&cfg, pay_sn, None).await.ok()??;
+        if result.trade_state.eq_ignore_ascii_case("SUCCESS") && !result.trade_no.is_empty() {
+            Some(result.trade_no)
+        } else {
+            None
+        }
+    }
+
     async fn generic_channel_create(
         &self,
         order: &PayOrderRow,
@@ -2014,7 +2208,8 @@ impl PayService {
             "antom" => self.antom_create(&pseudo, uid, client_type, &pay_sn).await?,
             other if crate::payment::aggpay::is_new_pay_type(other) => self.agg_create(&pseudo, other, client_type, &pay_sn).await?,
             other if crate::payment::huifu::is_huifu_pay_code(other) => crate::payment::huifu::HuifuService::new(self.repos.clone()).create(&pseudo, other, client_type, uid, &pay_sn).await?,
-            other if matches!(other, "lakala" | "yeepay" | "yabandpay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
+            other if crate::payment::lakala::is_lakala_pay_code(other) => self.lakala_create(&pseudo, other, client_type, &pay_sn).await?,
+            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
             _ => return Err(Error::biz(1001, "该支付方式暂不支持定金支付")),
         };
         Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(deposit), pay_info: Some(pay_info), code: None })

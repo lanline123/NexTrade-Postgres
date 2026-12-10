@@ -13,6 +13,7 @@ pub mod credit_user;
 pub mod gateway;
 pub mod huifu;
 pub mod huifu_config;
+pub mod lakala;
 pub mod lakala_config;
 pub mod merchant_application;
 pub mod newpay_config;
