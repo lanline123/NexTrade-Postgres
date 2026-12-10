@@ -1799,9 +1799,9 @@ impl ProductManageRepository {
         Ok(rows)
     }
 
-    /// 用户已支付订单数（新人专享判定，Java：`pay_status > 0`）。
+    /// 用户已支付订单数（新人专享判定，`pay_status >= 2`；Java 原口径 >0，支付中不算已付）。
     pub async fn count_paid_orders(&self, user_id: i32) -> Result<i64> {
-        let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM \"order\" WHERE user_id = $1 AND pay_status > 0")
+        let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM \"order\" WHERE user_id = $1 AND pay_status >= 2")
             .bind(user_id)
             .fetch_one(&self.pool)
             .await

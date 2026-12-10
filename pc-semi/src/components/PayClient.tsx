@@ -392,7 +392,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
           count += 1;
           try {
             const status = await apiGet<number>('order/pay/checkStatus', { id: orderId });
-            if (Number(status) > 0) {
+            if (Number(status) === 1) {
               finished = true;
               clearInterval(timer);
               resolve(true);

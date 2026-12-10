@@ -281,6 +281,16 @@ pub fn alipay_verify_notify(
         .cloned()
         .ok_or_else(|| Error::biz(1001, "支付宝回调缺少 sign"))?;
     let content = alipay_sign_content(params);
+    alipay_verify_rsa2(alipay_public_key_pem, &content, &signature)
+        .map_err(|_| Error::biz(1001, "支付宝回调验签失败"))
+}
+
+/// 支付宝 RSA2 验签（公钥解析 + SHA256withRSA），供回调与网关同步响应共用。
+pub fn alipay_verify_rsa2(
+    alipay_public_key_pem: &str,
+    content: &str,
+    signature_b64: &str,
+) -> Result<()> {
     let x509 = normalize_rsa_pem(alipay_public_key_pem, "PUBLIC KEY");
     let key = match RsaPublicKey::from_public_key_pem(&x509) {
         Ok(key) => key,
@@ -293,9 +303,9 @@ pub fn alipay_verify_notify(
     key.verify(
         Pkcs1v15Sign::new::<Sha256>(),
         &sha256(content.as_bytes()),
-        &b64_decode(&signature)?,
+        &b64_decode(signature_b64)?,
     )
-    .map_err(|_| Error::biz(1001, "支付宝回调验签失败"))
+    .map_err(|_| Error::biz(1001, "支付宝验签失败"))
 }
 
 // —————————————————————————————— PayPal ——————————————————————————————
@@ -523,6 +533,16 @@ mod tests {
         assert!(alipay_verify_notify(&public_pem, &params).is_ok());
         params.insert("total_amount".into(), "9.99".into());
         assert!(alipay_verify_notify(&public_pem, &params).is_err());
+    }
+
+    #[test]
+    fn alipay_verify_rsa2_roundtrip_and_tamper() {
+        let (private_pem, public_pem) = test_key_pair();
+        let content = r#"{"code":"10000","out_trade_no":"PAY1","qr_code":"https://qr.alipay.com/x"}"#;
+        let signature = alipay_rsa2_sign(&private_pem, content).expect("签名");
+        assert!(alipay_verify_rsa2(&public_pem, content, &signature).is_ok());
+        let tampered = content.replace("PAY1", "PAY2");
+        assert!(alipay_verify_rsa2(&public_pem, &tampered, &signature).is_err());
     }
 
     #[test]

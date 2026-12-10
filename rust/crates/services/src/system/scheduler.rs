@@ -4,7 +4,7 @@
 //! `x-delay` 延迟消息 + `RabbitMqConsumer` 实现「未付款订单超时取消」
 //! 「发货后自动收货」。本实现改为**轮询扫描 + 幂等条件更新**，无需 MQ：
 //!
-//! - `order_auto_cancel`：默认每分钟扫描 `pay_status=1 && order_status=0` 且
+//! - `order_auto_cancel`：默认每分钟扫描 `pay_status IN (0,1) && order_status=0` 且
 //!   `add_time <= now - autoCancelOrderMinute*60` 的订单，调用订单取消（回滚库存）；
 //! - `order_auto_receive`：默认每 5 分钟扫描 `order_status=2` 且
 //!   `shipping_time <= now - autoDeliveryDays*86400` 的订单，置为已完成。

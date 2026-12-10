@@ -73,7 +73,7 @@ impl SalesStatisticsRepository {
     ) -> Result<SalesTotals> {
         let mut sql = String::from(
             "SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM \"order\" \
-             WHERE is_del = 0 AND pay_status > 0 AND add_time >= $1 AND add_time <= $2",
+             WHERE is_del = 0 AND pay_status >= 2 AND add_time >= $1 AND add_time <= $2",
         );
         if shop_id.filter(|v| *v > 0).is_some() {
             sql.push_str(" AND shop_id = $3");
@@ -101,7 +101,7 @@ impl SalesStatisticsRepository {
         let mut sql = String::from(
             "SELECT TO_CHAR(TO_TIMESTAMP(add_time), 'YYYY-MM-DD') AS date, COUNT(*) AS order_count, \
              COALESCE(SUM(total_amount), 0) AS total_amount FROM \"order\" \
-             WHERE is_del = 0 AND pay_status > 0 AND add_time >= $1 AND add_time <= $2",
+             WHERE is_del = 0 AND pay_status >= 2 AND add_time >= $1 AND add_time <= $2",
         );
         if shop_id.filter(|v| *v > 0).is_some() {
             sql.push_str(" AND shop_id = $3");
@@ -130,7 +130,7 @@ impl SalesStatisticsRepository {
         let mut where_sql = String::from(
             " FROM order_item i JOIN \"order\" o ON o.order_id = i.order_id \
              LEFT JOIN product p ON p.product_id = i.product_id \
-             WHERE o.is_del = 0 AND o.pay_status > 0 AND o.add_time >= $1 AND o.add_time <= $2",
+             WHERE o.is_del = 0 AND o.pay_status >= 2 AND o.add_time >= $1 AND o.add_time <= $2",
         );
         if shop_id.filter(|v| *v > 0).is_some() {
             where_sql.push_str(" AND o.shop_id = ?");

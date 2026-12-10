@@ -345,7 +345,7 @@ impl AdCampaignRepository {
     // ————————————————————— 个性化信号（只读，按 shop_id 聚合） —————————————————————
 
     /// 已购：近 `days` 天已支付订单按店铺计数（JOIN product 取 shop_id，
-    /// order_item 无店铺列时以商品归属为准；与 cohort 口径一致 is_del=0 AND pay_status>0）。
+    /// order_item 无店铺列时以商品归属为准；与 cohort 口径一致 is_del=0 AND pay_status>=2）。
     pub async fn purchased_orders_by_shop(
         &self,
         user_id: i32,
@@ -355,7 +355,7 @@ impl AdCampaignRepository {
             "SELECT p.shop_id, COUNT(DISTINCT o.order_id)::bigint FROM \"order\" o \
              JOIN order_item i ON i.order_id = o.order_id \
              JOIN product p ON p.product_id = i.product_id \
-             WHERE o.user_id = $1 AND o.is_del = 0 AND o.pay_status > 0 \
+             WHERE o.user_id = $1 AND o.is_del = 0 AND o.pay_status >= 2 \
              AND o.add_time >= (EXTRACT(EPOCH FROM NOW())::bigint - $2::bigint * 86400) \
              GROUP BY p.shop_id",
         )
@@ -407,7 +407,7 @@ impl AdCampaignRepository {
                SELECT p.category_id FROM \"order\" o \
                  JOIN order_item i ON i.order_id = o.order_id \
                  JOIN product p ON p.product_id = i.product_id \
-                 WHERE o.user_id = $1 AND o.is_del = 0 AND o.pay_status > 0 \
+                 WHERE o.user_id = $1 AND o.is_del = 0 AND o.pay_status >= 2 \
                UNION \
                SELECT p.category_id FROM cart c \
                  JOIN product p ON p.product_id = c.product_id WHERE c.user_id = $1 \
@@ -502,12 +502,12 @@ impl AdCampaignRepository {
                SELECT DISTINCT p.category_id AS cid FROM order_item i \
                JOIN \"order\" o ON o.order_id = i.order_id \
                JOIN product p ON p.product_id = i.product_id \
-               WHERE o.user_id = $1 AND o.is_del = 0 AND o.pay_status > 0 AND p.category_id > 0 \
+               WHERE o.user_id = $1 AND o.is_del = 0 AND o.pay_status >= 2 AND p.category_id > 0 \
              ), cohort AS ( \
                SELECT DISTINCT o.user_id AS uid FROM order_item i \
                JOIN \"order\" o ON o.order_id = i.order_id \
                JOIN product p ON p.product_id = i.product_id \
-               WHERE o.is_del = 0 AND o.pay_status > 0 AND o.user_id <> $1 \
+               WHERE o.is_del = 0 AND o.pay_status >= 2 AND o.user_id <> $1 \
                AND o.add_time >= (EXTRACT(EPOCH FROM NOW())::bigint - $2::bigint * 86400) \
                AND p.category_id IN (SELECT cid FROM my_cats) \
              ) \
@@ -515,7 +515,7 @@ impl AdCampaignRepository {
              JOIN \"order\" o ON o.order_id = i.order_id \
              JOIN product pr ON pr.product_id = i.product_id \
              WHERE o.user_id IN (SELECT uid FROM cohort) \
-             AND o.is_del = 0 AND o.pay_status > 0 \
+             AND o.is_del = 0 AND o.pay_status >= 2 \
              AND o.add_time >= (EXTRACT(EPOCH FROM NOW())::bigint - $2::bigint * 86400) \
              GROUP BY pr.shop_id",
         )

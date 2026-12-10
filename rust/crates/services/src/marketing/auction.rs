@@ -1724,7 +1724,7 @@ impl AuctionService {
             user_id: winner,
             shop_id: item.shop_id,
             order_status: if paid_fully { 1 } else { 0 },
-            pay_status: if paid_fully { 2 } else { 1 },
+            pay_status: if paid_fully { 2 } else { 0 }, // 0=未支付/2=已支付
             pay_time: if paid_fully { now } else { 0 },
             total_amount: total,
             product_amount: total,

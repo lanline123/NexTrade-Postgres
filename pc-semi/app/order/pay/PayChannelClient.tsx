@@ -185,7 +185,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
       state.count += 1;
       try {
         const status = await apiGet<number>('order/pay/checkStatus', { id });
-        if (Number(status) > 0) {
+        if (Number(status) === 1) {
           state.finished = true;
           stopPoll();
           Toast.success({ content: '支付完成' });

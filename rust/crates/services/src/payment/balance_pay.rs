@@ -594,7 +594,7 @@ mod tests {
         fn order_and_paylog_paid_codes_differ() {
             // order 表：2 = 已支付（见 Order::is_paid）
             let paid = Order { pay_status: 2, ..Default::default() };
-            let unpaid = Order { pay_status: 1, ..Default::default() };
+            let unpaid = Order { pay_status: 0, ..Default::default() };
             assert!(paid.is_paid());
             assert!(!unpaid.is_paid());
             // paylog 表：1 = 已支付，与 order 的 2 不同

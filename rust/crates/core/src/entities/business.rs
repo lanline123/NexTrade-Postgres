@@ -459,7 +459,7 @@ mod tests {
     #[test]
     fn order_cancel_rule() {
         let o = Order {
-            pay_status: 1,
+            pay_status: 0,
             is_valid: 1,
             is_del: 0,
             order_status: 0,

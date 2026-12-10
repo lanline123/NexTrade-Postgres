@@ -20,7 +20,7 @@
 //! 4. 发放总量：`sendCouponCount = count(couponId)`；
 //!    `sendCouponCount < send_num || send_num == 0`（L321-324）
 //! 5. `is_new_user == 1`（新人专享）：`userCouponCount == 0` 且
-//!    已支付订单数（`pay_status > 0`）为 0（L327-336）
+//!    已支付订单数（`pay_status >= 2`）为 0（L327-336）
 //! 6. `is_new_user == 2`（会员专享）：`limit_user_rank` 非空且非 `[]` 时，
 //!    用户的 `rank_id` 必须在白名单内（L341-349）
 //! 7. `promotion`（`relation_id = couponId AND type = 2`，`LIMIT 1`，L352-357）：

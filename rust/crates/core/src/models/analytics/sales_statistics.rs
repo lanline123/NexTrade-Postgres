@@ -6,7 +6,7 @@
 //!
 //! ## 口径说明（与 Java 的差异）
 //! Java `SalesStatisticsServiceImpl` 的统计口径包含退款/优惠/店铺拆分等复杂逻辑；
-//! 本实现按「已支付订单（`pay_status > 0`）+ 时间范围」聚合：
+//! 本实现按「已支付订单（`pay_status >= 2`，支付中不算）+ 时间范围」聚合：
 //! - list：按天聚合订单数与金额；
 //! - salesDetail：区间总计；
 //! - salesProductDetail：订单商品维度分页（按商品聚合数量/金额）；

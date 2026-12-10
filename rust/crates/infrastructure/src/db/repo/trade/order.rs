@@ -274,7 +274,7 @@ impl OrderRepository {
     ) -> Result<Vec<i32>> {
         let rows: Vec<(i32,)> = sqlx::query_as(
             "SELECT order_id FROM \"order\"
-             WHERE is_del = 0 AND pay_status = 1 AND order_status = 0
+             WHERE is_del = 0 AND pay_status IN (0, 1) AND order_status = 0
                AND (order_type IS NULL OR order_type <> 11)
                AND add_time > 0 AND add_time <= $1
              ORDER BY order_id ASC
@@ -553,13 +553,14 @@ impl OrderRepository {
         Ok(())
     }
 
-    /// 统计用户已支付订单数（新人专享券判定，`pay_status > 0`）。
+    /// 统计用户已支付订单数（新人专享券判定，`pay_status >= 2`）。
     ///
-    /// 对应 Java `UserCouponServiceImpl#claim` 中的
-    /// `orderMapper.selectCount(... gt(Order::getPayStatus, 0))`。
+    /// Java `UserCouponServiceImpl#claim` 原口径为 `gt(payStatus, 0)`；
+    /// 我方建单曾误写 pay_status=1 使未付单被计入已付，2026-12-10 统一
+    /// 语义（0=未支付/1=支付中/2=已支付）后收紧为 >=2，支付中不算已付。
     pub async fn count_paid_by_user(&self, user_id: i32) -> Result<i64> {
         let (n,): (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM \"order\" WHERE user_id = $1 AND pay_status > 0",
+            "SELECT COUNT(*) FROM \"order\" WHERE user_id = $1 AND pay_status >= 2",
         )
         .bind(user_id)
         .fetch_one(&self.pool)

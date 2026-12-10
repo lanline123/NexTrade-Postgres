@@ -177,7 +177,7 @@ impl RecommendRepository {
     /// - 游客（`user_id = 0`）：直接聚合全体用户近 `days` 天的购买榜
     ///   （「大家最近在买」）。
     ///
-    /// 订单口径与销售统计一致：`"order"` 表 `is_del = 0 AND pay_status > 0`
+    /// 订单口径与销售统计一致：`"order"` 表 `is_del = 0 AND pay_status >= 2`
     /// （已支付），`add_time` 为 Unix 秒。商品须在售（未删 + 上架）。
     pub async fn cohort_buys(
         &self,
@@ -202,12 +202,12 @@ impl RecommendRepository {
                    SELECT DISTINCT p.category_id AS cid FROM order_item i \
                    JOIN \"order\" o ON o.order_id = i.order_id \
                    JOIN product p ON p.product_id = i.product_id \
-                   WHERE o.user_id = ? AND o.is_del = 0 AND o.pay_status > 0 AND p.category_id > 0\
+                   WHERE o.user_id = ? AND o.is_del = 0 AND o.pay_status >= 2 AND p.category_id > 0\
                  ), cohort AS (\
                    SELECT DISTINCT o.user_id AS uid FROM order_item i \
                    JOIN \"order\" o ON o.order_id = i.order_id \
                    JOIN product p ON p.product_id = i.product_id \
-                   WHERE o.is_del = 0 AND o.pay_status > 0 AND o.user_id <> ? \
+                   WHERE o.is_del = 0 AND o.pay_status >= 2 AND o.user_id <> ? \
                    AND o.add_time >= (EXTRACT(EPOCH FROM NOW())::bigint - ? * 86400) \
                    AND p.category_id IN (SELECT cid FROM my_cats)\
                  ) \
@@ -215,13 +215,13 @@ impl RecommendRepository {
                  JOIN \"order\" o ON o.order_id = i.order_id \
                  JOIN product pr ON pr.product_id = i.product_id \
                  WHERE o.user_id IN (SELECT uid FROM cohort) \
-                 AND o.is_del = 0 AND o.pay_status > 0 \
+                 AND o.is_del = 0 AND o.pay_status >= 2 \
                  AND o.add_time >= (EXTRACT(EPOCH FROM NOW())::bigint - ? * 86400) \
                  AND pr.is_delete = 0 AND pr.product_status = 1 \
                  AND i.product_id NOT IN (\
                    SELECT mi.product_id FROM order_item mi \
                    JOIN \"order\" mo ON mo.order_id = mi.order_id \
-                   WHERE mo.user_id = ? AND mo.is_del = 0 AND mo.pay_status > 0\
+                   WHERE mo.user_id = ? AND mo.is_del = 0 AND mo.pay_status >= 2\
                  )"
             )
         } else {
@@ -230,7 +230,7 @@ impl RecommendRepository {
                 "SELECT {select_cols} FROM order_item i \
                  JOIN \"order\" o ON o.order_id = i.order_id \
                  JOIN product pr ON pr.product_id = i.product_id \
-                 WHERE o.is_del = 0 AND o.pay_status > 0 \
+                 WHERE o.is_del = 0 AND o.pay_status >= 2 \
                  AND o.add_time >= (EXTRACT(EPOCH FROM NOW())::bigint - ? * 86400) \
                  AND pr.is_delete = 0 AND pr.product_status = 1"
             )

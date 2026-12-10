@@ -982,7 +982,7 @@ impl OrderService {
             user_id,
             order_status: status::UNPAID,
             shipping_status: 0,
-            pay_status: 1, // 1=未支付
+            pay_status: 0, // 0=未支付（1=支付中/2=已支付，PaymentStatus 口径）
             add_time: utils::now_seconds() as i32,
             buyer_note: dto.buyer_note.clone().unwrap_or_default(),
             shipping_method: effective_shipping_method,

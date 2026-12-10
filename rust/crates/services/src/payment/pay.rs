@@ -335,7 +335,7 @@ impl PayService {
                     }
                     return Ok(1);
                 }
-                return Ok(pay_status);
+                return Ok(0);
             }
             // —— 汇付查单兜底（原版 payPlatformStatus）：渠道已成功则走统一链置已付 ——
             if crate::payment::huifu::is_huifu_pay_code(&pay_code) {
@@ -353,7 +353,7 @@ impl PayService {
                         return Ok(1);
                     }
                 }
-                return Ok(pay_status);
+                return Ok(0);
             }
             if crate::payment::lakala::is_lakala_pay_code(&pay_code) {
                 let paid_tx = self.query_lakala_paid(&pay_sn).await;
@@ -368,7 +368,7 @@ impl PayService {
                     }
                     return Ok(1);
                 }
-                return Ok(pay_status);
+                return Ok(0);
             }
             // —— YabandPay 查单兜底（官方 v3.QueryOrder，凭 paylog 暂存的 trade_id）——
             if crate::payment::yabandpay::is_yabandpay_pay_code(&pay_code) {
@@ -384,7 +384,7 @@ impl PayService {
                     }
                     return Ok(1);
                 }
-                return Ok(pay_status);
+                return Ok(0);
             }
         }
         let last = self
@@ -392,13 +392,15 @@ impl PayService {
             .find_last_success_paylog(order_id, 0)
             .await?;
         let Some(paylog) = last else {
-            return Ok(pay_status);
+            return Ok(0);
         };
         if paylog.pay_code != "wechat" {
-            return Ok(pay_status);
+            return Ok(0);
         }
-        // 微信付款码轮询分支（渠道查询 SDK）未迁移：返回本地口径
-        Ok(if pay_status > 0 { 1 } else { 0 })
+        // 微信付款码轮询分支（渠道查询 SDK）未迁移：本地未确认已付即待支付。
+        // 收口口径（2026-12-10 支付状态误判修复）：checkStatus 仅真已付返 1，
+        // 其余一律返 0，绝不直返订单原始 pay_status（1=支付中会被前端误判成功）。
+        Ok(0)
     }
 
     // ————————————————————— create / createDepositPayment —————————————————————

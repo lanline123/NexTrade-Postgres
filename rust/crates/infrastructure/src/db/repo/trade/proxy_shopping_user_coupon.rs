@@ -178,10 +178,10 @@ impl ProxyShoppingUserCouponRepository {
     /// 统计用户**已支付**订单数（Java `gt(Order::getPayStatus, 0)`）。
     ///
     /// ⚠️ `order` 是 MySQL 保留字，必须反引号包裹。
-    /// `pay_status > 0` 含「支付中 / 已支付 / 退款中 / 已退款」（与原 Java 一致）。
+    /// `pay_status >= 2` 含「已支付 / 退款中 / 已退款」；Java 原口径 >0，支付中（1）不算已付。
     pub async fn count_user_paid_orders(&self, user_id: i32) -> Result<i64> {
         let q = sqlx::query_as::<_, (i64,)>(
-            "SELECT COUNT(*) FROM \"order\" WHERE user_id = $1 AND pay_status > 0",
+            "SELECT COUNT(*) FROM \"order\" WHERE user_id = $1 AND pay_status >= 2",
         )
         .bind(user_id);
         let (n,) = q.fetch_one(&self.pool).await.map_err(map_err)?;

@@ -2726,7 +2726,7 @@ pub async fn call_tool(
                 "SELECT to_jsonb(t) FROM (SELECT COUNT(*)::bigint AS orders,
                      COALESCE(SUM(total_amount), 0)::text AS amount
                      FROM \"order\"
-                     WHERE pay_status = 1
+                     WHERE pay_status >= 2
                        AND COALESCE(NULLIF(pay_time, 0), add_time) >= $1
                        AND ($2::int IS NULL OR shop_id = $2)) t",
             )
@@ -2753,7 +2753,7 @@ pub async fn call_tool(
                      FROM order_item oi
                      JOIN \"order\" o ON o.order_id = oi.order_id
                      JOIN product p ON p.product_id = oi.product_id
-                     WHERE o.pay_status = 1
+                     WHERE o.pay_status >= 2
                        AND COALESCE(NULLIF(o.pay_time, 0), o.add_time) >= $1
                        AND ($3::int IS NULL OR p.shop_id = $3)
                      GROUP BY p.product_id, p.product_name, p.product_sn

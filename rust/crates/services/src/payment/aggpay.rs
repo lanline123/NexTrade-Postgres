@@ -1,6 +1,8 @@
-//! 聚合支付协议层（payment::aggpay，我方新增）：易支付 / 码支付 / 支付宝当面付。
+//! 聚合支付协议层（payment::aggpay）：易支付 / 码支付 / 支付宝当面付。
 //!
-//! 三个通道均为我方新增（原版 Tigshop 无此三通道）：
+//! 易支付 / 码支付为我方新增（原版 Tigshop 无此二通道）；支付宝当面付
+//! 原版有付款码形态（`alipay.trade.pay` FACE_TO_FACE_PAYMENT），我方
+//! 新增主扫形态（`alipay.trade.precreate` 出二维码，独立配置 `alipayF2f*`）：
 //!
 //! - **易支付**（彩虹易支付 V1 协议）：网关可配，`pid` + `key`，MD5 签名
 //!   （参数名 ASCII 升序、剔除 `sign`/`sign_type`/空值、拼 `k=v&…` 后直接
@@ -27,7 +29,7 @@ use serde_json::Value;
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::Repositories;
 
-use super::channels::{alipay_gateway_sign_content, alipay_rsa2_sign};
+use super::channels::{alipay_gateway_sign_content, alipay_rsa2_sign, alipay_verify_rsa2};
 
 // —————————————————————————————— 子方式码 ——————————————————————————————
 
@@ -563,6 +565,21 @@ pub async fn alipay_gateway_call(
     let v: Value = serde_json::from_str(&text)
         .map_err(|_| Error::Internal(format!("支付宝当面付响应解析失败: {text}")))?;
     let key = format!("{}_response", method.replace('.', "_"));
+    // 同步响应验签（硬化，2026-12-10）：支付宝以 `{method}_response` 节点的
+    // 原始 JSON 文本为待签串。配置了支付宝公钥时必须带 sign 且验签通过，
+    // 否则整单拒绝（fail-closed），不采信未验签的出码/查单结果。
+    let public_key = cfg.public_key.as_deref().unwrap_or_default().trim();
+    if !public_key.is_empty() {
+        let sign = v
+            .get("sign")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| Error::biz(1001, "支付宝当面付响应缺少 sign"))?;
+        let node_text = extract_json_node_text(&text, &key)
+            .ok_or_else(|| Error::biz(1001, "支付宝当面付响应节点提取失败"))?;
+        alipay_verify_rsa2(public_key, &node_text, sign)
+            .map_err(|_| Error::biz(1001, "支付宝当面付响应验签失败"))?;
+    }
     let result = v
         .get(&key)
         .cloned()
@@ -579,6 +596,54 @@ pub async fn alipay_gateway_call(
     Ok(result)
 }
 
+/// 从网关响应原文提取指定节点的原始 JSON 文本（支付宝同步验签的待签串
+/// 必须是节点原文，重新序列化会改变空白/键序导致验签失败）。
+fn extract_json_node_text(text: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{key}\":");
+    let start = text.find(&needle)? + needle.len();
+    let rest = text[start..].trim_start();
+    let bytes = rest.as_bytes();
+    if bytes.first() != Some(&b'{') {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let mut escaped = false;
+    for (i, &b) in bytes.iter().enumerate() {
+        if in_str {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match b {
+            b'"' => in_str = true,
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(rest[..=i].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// 核对网关响应回显的商户订单号与请求一致（硬化，2026-12-10）：
+/// 缺失或不一致一律拒绝，防止串单结果被采信。
+fn check_out_trade_no_echo(result: &Value, pay_sn: &str) -> Result<()> {
+    match result.get("out_trade_no").and_then(Value::as_str) {
+        Some(echo) if echo == pay_sn => Ok(()),
+        _ => Err(Error::biz(1001, "支付宝当面付响应订单号回显不一致")),
+    }
+}
+
 /// 当面付预下单（`alipay.trade.precreate`），返回二维码内容 `qr_code`。
 pub async fn alipay_f2f_precreate(
     cfg: &AlipayF2fConfig,
@@ -593,6 +658,7 @@ pub async fn alipay_f2f_precreate(
         "subject": subject,
     });
     let result = alipay_gateway_call(cfg, "alipay.trade.precreate", &biz, Some(notify_url)).await?;
+    check_out_trade_no_echo(&result, pay_sn)?;
     result
         .get("qr_code")
         .and_then(Value::as_str)
@@ -608,6 +674,7 @@ pub async fn alipay_f2f_query(
 ) -> Result<Option<(String, String)>> {
     let biz = serde_json::json!({ "out_trade_no": pay_sn });
     let result = alipay_gateway_call(cfg, "alipay.trade.query", &biz, None).await?;
+    check_out_trade_no_echo(&result, pay_sn)?;
     let status = result.get("trade_status").and_then(Value::as_str).unwrap_or_default();
     if matches!(status, "TRADE_SUCCESS" | "TRADE_FINISHED") {
         let trade_no = result.get("trade_no").and_then(Value::as_str).unwrap_or_default().to_string();
@@ -630,7 +697,8 @@ pub async fn alipay_f2f_refund(
         "out_request_no": refund_sn,
         "refund_reason": "退款",
     });
-    alipay_gateway_call(cfg, "alipay.trade.refund", &biz, None).await?;
+    let result = alipay_gateway_call(cfg, "alipay.trade.refund", &biz, None).await?;
+    check_out_trade_no_echo(&result, pay_sn)?;
     Ok("SUCCESS".to_string())
 }
 
@@ -663,6 +731,21 @@ mod tests {
         signed.insert("sign".into(), expected);
         assert!(md5_verify(&signed, "KEY"));
         assert!(!md5_verify(&signed, "WRONG"));
+    }
+
+    #[test]
+    fn extract_node_text_keeps_raw_json() {
+        let text = r#"{"alipay_trade_precreate_response":{"code":"10000","msg":"Success","out_trade_no":"PAY1","qr_code":"https://qr.alipay.com/a{b}c\"c"},"sign":"abc"}"#;
+        let node = extract_json_node_text(text, "alipay_trade_precreate_response").expect("节点");
+        assert_eq!(
+            node,
+            r#"{"code":"10000","msg":"Success","out_trade_no":"PAY1","qr_code":"https://qr.alipay.com/a{b}c\"c"}"#
+        );
+        assert!(extract_json_node_text(text, "missing_response").is_none());
+        let v: Value = serde_json::json!({"out_trade_no": "PAY1"});
+        assert!(check_out_trade_no_echo(&v, "PAY1").is_ok());
+        assert!(check_out_trade_no_echo(&v, "PAY2").is_err());
+        assert!(check_out_trade_no_echo(&serde_json::json!({}), "PAY1").is_err());
     }
 
     #[test]
