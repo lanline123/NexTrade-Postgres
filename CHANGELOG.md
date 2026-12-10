@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · PC 头部底线通屏修复（简约风漏线清除 + 跨境风分割恢复）
+
+### 变更
+
+- **背景**：首页头部装修底部有一条线未延伸到屏幕左右两头。现网为简约风（styleType=1）且装修 divider=none，本应无任何底线；实际出线来自 globals 早期通用 `.pc-header{border-bottom:1px solid var(--pc-border)}` 漏进简约风内层 `.pc-header`——该元素在 `.pc-container`（max-width 1600 / padding 38）内，线止于容器内容边缘，且无视 divider 配置照样出线。原版 `PcHeaderSimpleRuntime.vue` 的 `.pc-header` 只有 padding、无底边，分割由全宽层 `.pc-header-simple__header` 的 `pc-header-divider--*` 承载、通屏。
+- **改法**：① header-source.scss 在 `.pc-header-simple .pc-header` 作用域内 `border-bottom:0` 清除漏线（通用规则不动，避免波及其他旧头部）；简约风选 border/shadow 时线/阴影在全宽 `__header` 层通屏（既有规则本就正确）。② 跨境风（styleType=2）modern.scss 此前对 `.page-container` 的 divider shadow/border 一律 `!important` 清零，配置选线/阴影也不出；现保留玻璃底、分割形态交回装修配置，线挂全宽 `.page-container` 通屏，颜色/粗细与原版 `PcHeaderOverseasRuntime.vue` 一致（1px #ededed / 双层柔影）。
+- 功能来源：原版有（头部底部分割 divider 三态、通屏）；本批为我方移植层级错误修复，呈现口径不变。
+
 ## 2026-12-10 批次 · 支付状态误判修复：checkStatus 收口 + pay_status 语义统一
 
 ### 变更

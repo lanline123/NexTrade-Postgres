@@ -31,13 +31,27 @@ body { color: var(--ui-text); -webkit-font-smoothing: antialiased; }
 
 /* ---------- 头部：玻璃质感 + 搜索 ---------- */
 .benefit-bar-wrap { border-bottom: 0 !important; }
-.pc-header-runtime .page-container,
-.pc-header-runtime .page-container.pc-header-divider--shadow,
-.pc-header-runtime .page-container.pc-header-divider--border {
-  border-bottom: 0 !important;
-  box-shadow: none !important;
+.pc-header-runtime .page-container {
   background: rgba(255, 255, 255, .92) !important;
   backdrop-filter: saturate(180%) blur(14px);
+}
+/* 跨境风底部分割按原版 PcHeaderOverseasRuntime 口径：线/阴影挂全宽
+   .page-container 通屏，形态由装修 divider 配置决定。此前 modern 层
+   对 shadow/border 一律清零，配置选了线/阴影也不出；现只保留玻璃底，
+   分割形态交回配置（颜色/粗细与 header-source 原版值一致）。 */
+.pc-header-runtime .page-container.pc-header-divider--border {
+  border-bottom: 1px solid #ededed !important;
+  box-shadow: none !important;
+}
+.pc-header-runtime .page-container.pc-header-divider--shadow {
+  border-bottom: 0 !important;
+  box-shadow:
+    0 2px 12px 0 #0000000a,
+    0 4px 6px 0 #0000000f !important;
+}
+.pc-header-runtime .page-container.pc-header-divider--none {
+  border-bottom: 0 !important;
+  box-shadow: none !important;
 }
 .pc-header-runtime { position: sticky; top: 0; z-index: 50; }
 

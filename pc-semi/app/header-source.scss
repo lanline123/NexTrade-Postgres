@@ -1701,6 +1701,12 @@
 
 .pc-header-simple .pc-header {
   padding: 10px 0 var(--pc-header-padding-bottom, 0px);
+  /* 原版 PcHeaderSimpleRuntime 的 .pc-header 只有 padding、无底边：底部分割
+     由全宽层 .pc-header-simple__header 的 pc-header-divider--* 承载（通屏）。
+     globals 早期通用 .pc-header{border-bottom:1px solid var(--pc-border)}
+     会漏进此处——该元素在 .pc-container(max1600/padding38) 内，线止于
+     容器内容边缘、且无视装修 divider=none 照样出线。作用域内清零。 */
+  border-bottom: 0;
 }
 
 .pc-header-simple .pc-header__wrapper {
