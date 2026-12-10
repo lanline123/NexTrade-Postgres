@@ -2210,63 +2210,6 @@ img {
 /* ---------------- Login ---------------- */
 
 /* 登录/注册页简化头部（对齐旧版 LoginHeader.vue） */
-.pc-login-header {
-  background: #fff;
-
-  .pc-login-header__inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    max-width: 1200px;
-    height: 100%;
-    margin: 0 auto;
-    padding: 0 20px;
-    box-sizing: border-box;
-  }
-
-  .pc-login-header__logo {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .pc-login-header__logo-text {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--semi-color-primary, #1677ff);
-  }
-
-  .pc-login-header__info {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    font-size: 13px;
-    color: #666;
-  }
-
-  .pc-login-header__switch {
-    color: var(--semi-color-primary, #1677ff);
-    text-decoration: none;
-
-    &:hover {
-      opacity: 0.8;
-    }
-  }
-}
-
-/* 经典版（loginMode=1）头部：内容限宽 1190px 居中、左右收窄（对齐旧版 LoginHeader.vue .is-classic）；
-   1px 底边框由组件内联 style 按装修下发 */
-.pc-login-header--classic {
-  .pc-login-header__inner {
-    max-width: 1190px;
-    padding: 15px 10px;
-  }
-
-  .pc-login-header__info {
-    gap: 10px;
-    min-width: 300px;
-    justify-content: flex-end;
-  }
-}
 
 .pc-login-page {
   display: flex;

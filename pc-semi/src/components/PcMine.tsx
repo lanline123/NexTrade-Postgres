@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import User from '@icon-park/react/es/icons/User';
 import Down from '@icon-park/react/es/icons/Down';
+import { formatPrice } from '@/lib/currency';
 import {
   ensureHeaderData,
   notifyHeaderAuthChanged,
@@ -33,10 +34,18 @@ const MINE_HIDE_DELAY_MS = 300;
 export default function PcMine({
   isWhite = false,
   baseConfig = null,
+  variant = 'main',
+  shopRegClosed = 0,
+  textStyle,
 }: {
   isWhite?: boolean;
   /** 服务端预取的站点配置（默认头像 / 评价开关），保证首屏与其他头部模块同时就绪 */
   baseConfig?: Record<string, any> | null;
+  /** strip=顶栏会员入口（用户名/请登录+资料卡下拉）；main=主行「我的」入口 */
+  variant?: 'strip' | 'main';
+  /** strip 形态：注册关闭时不显注册入口 */
+  shopRegClosed?: number;
+  textStyle?: React.CSSProperties;
 }) {
     const { t } = useTranslation();
   const headerStore = useHeaderStore();
@@ -77,6 +86,84 @@ export default function PcMine({
 
   const avatarSrc = String(user?.avatar || defaultAvatar || '');
   const name = String(user?.nickname || user?.dimUsername || t('我的'));
+
+  if (variant === 'strip') {
+    if (!user && !(headerStore.authHint && !headerStore.userLoaded)) {
+      return (
+        <div className="top-link-item top-link-item--auth">
+          <Link className="top-link" href="/member/login">
+            {t('你好,请登录')}
+          </Link>
+          {shopRegClosed === 0 ? (
+            <>
+              <span className="top-link-sep" />
+              <Link className="top-link" href="/member/register">
+                {t('注册')}
+              </Link>
+            </>
+          ) : null}
+        </div>
+      );
+    }
+    const stripName = String(user?.nickname || user?.dimUsername || t('会员'));
+    return (
+      <div
+        className="top-link-item top-link-item--menu"
+        onMouseEnter={() => {
+          cancelClose();
+          setOpen(true);
+        }}
+        onMouseLeave={scheduleClose}
+      >
+        <div className="top-link top-link--nav" style={textStyle}>
+          <Link className="top-link__name" href="/member/">
+            {stripName}
+          </Link>
+          <Down size={12} className="top-bar-nav__arrow" />
+        </div>
+        {open ? (
+          <div className="pc-header-popover pc-header-popover--member">
+            <div className="top-member-dropdown">
+              <div className="top-member-dropdown__profile">
+                <div className="top-member-dropdown__avatar-wrap">
+                  {avatarSrc ? (
+                    <img className="top-member-dropdown__avatar" src={avatarSrc} alt="" />
+                  ) : (
+                    <span className="top-member-dropdown__avatar top-member-dropdown__avatar--placeholder">
+                      {stripName.slice(0, 1)}
+                    </span>
+                  )}
+                </div>
+                <div className="top-member-dropdown__main">
+                  <div className="top-member-dropdown__name" title={stripName}>
+                    {stripName}
+                  </div>
+                  {/* 顶栏与主行「我的」菜单并集（入口收敛后一份菜单） */}
+                  <div className="top-member-dropdown__links">
+                    <Link href="/member/account/detail">
+                      {t('我的余额')}：{formatPrice(user?.balance as number | undefined)}
+                    </Link>
+                    <Link href="/member/order/list">{t('我的订单')}</Link>
+                    <Link href="/member/coupon/list">{t('我的优惠券')}</Link>
+                    {commentEnabled === 1 ? <Link href="/member/comment/list">{t('我的评价')}</Link> : null}
+                    <Link href="/member/collectproduct/list">{t('心愿单')}</Link>
+                    <Link href="/member/address/list">{t('收货地址')}</Link>
+                    <Link href="/member/browsinghistory/list">{t('浏览记录')}</Link>
+                    <Link href="/member/profile/info">{t('修改个人资料')}</Link>
+                  </div>
+                  <div className="top-member-dropdown__actions">
+                    <Link href="/member">{t('账号管理')}</Link>
+                    <span className="top-member-dropdown__divider" />
+                    <a onClick={logout}>{t('退出')}</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   if (!user && !(headerStore.authHint && !headerStore.userLoaded)) {
     return (

@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * PC 头部顶部条（源码：PcHeaderTopBarRuntime.vue）
+ * PC 头部顶部条（单形态，用户 2026-12-11 裁定：全部收敛为一种，不区分风格）
  *
- * 结构与源码逐段对齐：
- * .benefit-bar-wrap > .pc-header-container > .benefit-bar(--simple/--only-right)
- *   ├ .benefit-bar__left：地区选择 / 会员入口（简约风）
- *   ├ .benefit-bar__content：跨境风优惠提示（benefitNoticeGroups，静态每组首条）
- *   └ .benefit-bar__right：购物车 / 会员中心 / 消息与订单 / 站点导航
+ * .benefit-bar-wrap > .pc-header-container > .benefit-bar(--only-right)
+ *   ├ .benefit-bar__left：地区选择 / 会员入口（PcMine strip）
+ *   ├ .benefit-bar__content：优惠提示（benefitNoticeGroups，配置了才显）
+ *   └ .benefit-bar__right：购物车（PcCartEntry strip）/ 会员中心 / 消息与订单 /
+ *      站点导航 / 语言 / 货币
  *
- * 源码使用 el-popover 与图标字体；React 版用 hover 状态 + 绝对定位卡片、
- * IconPark 图标渲染，保留源码类名与开关口径（showBenefitBar/showTopMenuBar/...）。
+ * 入口存在性只由装修开关（showBenefitBar/showTopMenuBar/...）决定，
+ * styleType 不再耦合入口；图标统一 IconPark。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -18,7 +18,6 @@ import { useTranslation } from 'react-i18next';
 import PcHeaderNoticeCarousel from '@/components/PcHeaderNoticeCarousel';
 import PcSmartLink from '@/components/PcSmartLink';
 import AuthBadge from '@/components/AuthBadge';
-import { formatPrice } from '@/lib/currency';
 import PcLocaleSelect from '@/components/PcLocaleSelect';
 import { useRegionSeed } from '@/components/RegionSeedProvider';
 import { usePcNavSeed } from '@/components/PcNavSeedProvider';
@@ -30,9 +29,13 @@ import {
   type RegionPathRow,
 } from '@/lib/region-seed';
 import Local from '@icon-park/react/es/icons/Local';
+import Down from '@icon-park/react/es/icons/Down';
+import Message from '@icon-park/react/es/icons/Message';
+import Bill from '@icon-park/react/es/icons/Bill';
+import PcMine from '@/components/PcMine';
+import PcCartEntry from '@/components/PcCartEntry';
 import {
   ensureHeaderData,
-  notifyHeaderAuthChanged,
   readHeaderSwitch,
   seedHeaderBase,
   seedHeaderNav,
@@ -107,13 +110,11 @@ function navHref(link: any): string {
 
 export default function PcHeaderTopBar({
   config = {},
-  styleType = 2,
   isWhite = true,
   wide = false,
   baseConfig = null,
 }: {
   config?: Record<string, any>;
-  styleType?: 1 | 2;
   isWhite?: boolean;
   wide?: boolean;
   /** 服务端预取的站点配置（shopRegClosed），避免顶部条再等一次客户端请求 */
@@ -139,14 +140,13 @@ export default function PcHeaderTopBar({
   const navSeed = usePcNavSeed();
   const user = headerStore.user;
   const siteNav = (headerStore.nav?.topBarNav ?? navSeed?.topBarNav ?? []) as NavItem[];
-  const cartCount = headerStore.cartCount;
   const msgUnread = headerStore.msgUnread;
   const effectiveBase = baseConfig ?? headerStore.base;
   const shopRegClosed = Number(effectiveBase?.shopRegClosed ?? 0);
   const adminDomain = String(effectiveBase?.adminDomain || '');
   /** 旧版 commonStore.closeAuth：后台「认证开关」，缺省视为开启（=1） */
   const closeAuth = Number(effectiveBase?.closeAuth ?? 1);
-  const [openMenu, setOpenMenu] = useState<'user' | 'member' | 'site' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'member' | 'site' | null>(null);
   const hoverTimer = useRef<number | null>(null);
 
   const showBenefitBar = readHeaderSwitch(config.showBenefitBar);
@@ -175,13 +175,11 @@ export default function PcHeaderTopBar({
       .catch(() => undefined);
   };
 
-  // 请求门控（P0-1）：只声明真正要展示的数据——开关关掉/风格不渲染时
-  // 不发对应私有请求（此前 styleType=2 也照发消息请求、benefitBar=0 全发）。
+  // 请求门控（P0-1）：只声明真正要展示的数据——开关关掉时不发对应私有请求。
   const needUser =
     showBenefitBar &&
-    styleType === 1 &&
     (showTopMemberName || (showTopMenuBar && showTopUserMenu && (showTopMessage || showTopOrders)));
-  const needMsg = showBenefitBar && styleType === 1 && showTopMenuBar && showTopUserMenu && showTopMessage;
+  const needMsg = showBenefitBar && showTopMenuBar && showTopUserMenu && showTopMessage;
   const needCart = showBenefitBar && showTopMenuCart;
   const needNav = showBenefitBar && showTopSiteNav;
 
@@ -322,8 +320,6 @@ export default function PcHeaderTopBar({
   }, [config.memberCenterItems, t]);
 
   const effectiveShowTopSiteNav = showTopSiteNav && siteNav.length > 0;
-  const userDisplayName = String(user?.nickname || user?.dimUsername || t('会员'));
-  const userAvatar = String(user?.avatar || '');
 
   const benefitNoticeGroups: NoticeGroup[] = useMemo(() => {
     const raw = Array.isArray(config.benefitNoticeGroups) ? (config.benefitNoticeGroups as NoticeGroup[]) : [];
@@ -332,17 +328,14 @@ export default function PcHeaderTopBar({
       .filter((group) => (group.notices?.length ?? 0) > 0);
   }, [config.benefitNoticeGroups]);
 
-  const showBenefitContent = styleType === 2 && showBenefitBar && benefitNoticeGroups.length > 0;
-  const showTopMemberEntry = styleType === 1 && showTopMemberName;
-  const showTopUserLinks =
-    styleType === 1 && showTopMenuBar && showTopUserMenu && (showTopMessage || showTopOrders);
-  const showTopMemberCenter = styleType === 1 && showTopMenuBar && showTopUserMenu && showTopMemberCenterEnabled;
-  const showStripLeft = styleType === 1 && (showTopRegion || showTopMemberEntry);
+  const showBenefitContent = showBenefitBar && benefitNoticeGroups.length > 0;
+  const showTopMemberEntry = showTopMemberName;
+  const showTopUserLinks = showTopMenuBar && showTopUserMenu && (showTopMessage || showTopOrders);
+  const showTopMemberCenter = showTopMenuBar && showTopUserMenu && showTopMemberCenterEnabled;
+  const showStripLeft = showTopRegion || showTopMemberEntry;
   // 语言/货币切换常驻顶部条右侧（随顶部菜单开关），保证任何页面最顶部可切换
   const showStripRight =
-    styleType === 2
-      ? effectiveShowTopSiteNav || showTopMenuCart || showTopMenuBar
-      : effectiveShowTopSiteNav || showTopMenuCart || showTopMemberCenter || showTopUserLinks || showTopMenuBar;
+    effectiveShowTopSiteNav || showTopMenuCart || showTopMemberCenter || showTopUserLinks || showTopMenuBar;
   const showTopBar = showBenefitBar && (showStripLeft || showStripRight || showBenefitContent);
   const isBenefitBarOnlyRight = showStripRight && !showStripLeft && !showBenefitContent;
 
@@ -379,13 +372,6 @@ export default function PcHeaderTopBar({
     refreshRegionPath(String(region.regionId));
   };
 
-  const logout = () => {
-    localStorage.removeItem('accessToken');
-    document.cookie = 'accessToken=; path=/; max-age=0';
-    notifyHeaderAuthChanged();
-    window.location.href = '/';
-  };
-
   const scheduleClose = () => {
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
     hoverTimer.current = window.setTimeout(() => setOpenMenu(null), 120);
@@ -397,17 +383,10 @@ export default function PcHeaderTopBar({
   if (!showTopBar) return null;
 
   return (
-    <div
-      className={`benefit-bar-wrap${styleType === 1 ? ' benefit-bar-wrap--simple' : ''}`}
-      style={wrapStyle}
-    >
+    <div className="benefit-bar-wrap" style={wrapStyle}>
       <div className="pc-header-container" style={containerStyle}>
-        <div
-          className={`benefit-bar${styleType === 1 ? ' benefit-bar--simple' : ''}${
-            isBenefitBarOnlyRight ? ' benefit-bar--only-right' : ''
-          }`}
-        >
-          {/* 左侧：地区 / 会员入口（简约风） */}
+        <div className={`benefit-bar${isBenefitBarOnlyRight ? ' benefit-bar--only-right' : ''}`}>
+          {/* 左侧：地区 / 会员入口 */}
           {showStripLeft ? (
             <div className="benefit-bar__left" style={topMenuTextStyle}>
               {showTopRegion ? (
@@ -452,77 +431,12 @@ export default function PcHeaderTopBar({
               ) : null}
 
               {showTopMemberEntry ? (
-                user || (headerStore.authHint && !headerStore.userLoaded) ? (
-                  <div
-                    className="top-link-item top-link-item--menu"
-                    onMouseEnter={() => {
-                      cancelClose();
-                      setOpenMenu('user');
-                    }}
-                    onMouseLeave={scheduleClose}
-                  >
-                    <div className="top-link top-link--nav" style={topMenuTextStyle}>
-                      <Link className="top-link__name" href="/member/">
-                        {userDisplayName}
-                      </Link>
-                      <span className="pc-icon pc-icon--arrow top-bar-nav__arrow" aria-hidden="true" />
-                    </div>
-                    {openMenu === 'user' ? (
-                      <div className="pc-header-popover pc-header-popover--member">
-                        <div className="top-member-dropdown">
-                          <div className="top-member-dropdown__profile">
-                            <div className="top-member-dropdown__avatar-wrap">
-                              {userAvatar ? (
-                                <img className="top-member-dropdown__avatar" src={userAvatar} alt="" />
-                              ) : (
-                                <span className="top-member-dropdown__avatar top-member-dropdown__avatar--placeholder">
-                                  {userDisplayName.slice(0, 1)}
-                                </span>
-                              )}
-                            </div>
-                            <div className="top-member-dropdown__main">
-                              <div className="top-member-dropdown__name" title={userDisplayName}>
-                                {userDisplayName}
-                              </div>
-                              {/* 余额 / 优惠券 / 修改资料（对齐旧版 TopBar 顶栏用户下拉） */}
-                              <div className="top-member-dropdown__links">
-                                <Link href="/member/account/detail">
-                                  {t('我的余额')}：{formatPrice(user?.balance)}
-                                </Link>
-                                <Link href="/member/coupon/list">{t('我的优惠券')}</Link>
-                                <Link href="/member/profile/info">{t('修改个人资料')}</Link>
-                              </div>
-                              <div className="top-member-dropdown__actions">
-                                <Link href="/member">{t('账号管理')}</Link>
-                                <span className="top-member-dropdown__divider" />
-                                <a onClick={logout}>{t('退出')}</a>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="top-link-item top-link-item--auth">
-                    <Link className="top-link" href="/member/login">
-                      {t('你好,请登录')}
-                    </Link>
-                    {shopRegClosed === 0 ? (
-                      <>
-                        <span className="top-link-sep" />
-                        <Link className="top-link" href="/member/register">
-                          {t('注册')}
-                        </Link>
-                      </>
-                    ) : null}
-                  </div>
-                )
+                <PcMine variant="strip" baseConfig={effectiveBase} shopRegClosed={shopRegClosed} textStyle={topMenuTextStyle} />
               ) : null}
             </div>
           ) : null}
 
-          {/* 中间：跨境风优惠提示（每组多条时竖向滚动切换，对齐源码 .pc-carousel） */}
+          {/* 中间：优惠提示（每组多条时竖向滚动切换，对齐源码 .pc-carousel） */}
           {showBenefitContent ? (
             <div className="benefit-bar__content" style={topMenuTextStyle}>
               {benefitNoticeGroups.map((group, groupIndex) => (
@@ -545,48 +459,31 @@ export default function PcHeaderTopBar({
           {/* 右侧：购物车 / 消息与订单 / 站点导航 */}
           {showStripRight ? (
             <div className="benefit-bar__right" style={topMenuTextStyle}>
-              {showTopMenuCart ? (
-                <Link href="/cart/" className="top-link top-link--cart">
-                  <span className="top-link__cart-ico">
-                    <span className="pc-icon pc-icon--cart top-link__ico" aria-hidden="true" />
-                    {cartCount > 0 ? <span className="top-link__badge">{cartCount > 99 ? '99+' : cartCount}</span> : null}
-                  </span>
-                  <span className="top-link__txt">{t('购物车')}</span>
-                </Link>
-              ) : null}
+              {showTopMenuCart ? <PcCartEntry variant="strip" /> : null}
 
               {showTopMemberCenter ? (
-                <div
-                  className="top-site-nav-wrap top-member-center"
-                  onMouseEnter={() => {
+                <NavMenuEntry
+                  label={t('会员中心')}
+                  open={openMenu === 'member'}
+                  onEnter={() => {
                     cancelClose();
                     setOpenMenu('member');
                   }}
-                  onMouseLeave={scheduleClose}
+                  onLeave={scheduleClose}
                 >
-                  <a className="top-link top-link--nav">
-                    <span className="top-bar-nav__name">{t('会员中心')}</span>
-                    <span className="pc-icon pc-icon--arrow top-bar-nav__arrow" aria-hidden="true" />
-                  </a>
-                  {openMenu === 'member' ? (
-                    <div className="pc-header-popover">
-                      <div className="top-site-nav__dropdown">
-                        {memberCenterItems.map((item, itemIndex) => (
-                          <Link key={itemIndex} href={item.link || '#'}>
-                            {item.title}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
+                  {memberCenterItems.map((item, itemIndex) => (
+                    <Link key={itemIndex} href={item.link || '#'}>
+                      {item.title}
+                    </Link>
+                  ))}
+                </NavMenuEntry>
               ) : null}
 
               {showTopUserLinks ? (
                 <div className="top-links">
                   {showTopMessage ? (
                     <Link className="top-link top-link--icon" href="/member/usermessage/list/">
-                      <span className="iconfont-pc icon-xiaoxi" />
+                      <Message size={15} className="top-link__ico" />
                       <span>
                         {t('站内消息')}
                         {msgUnread > 0 ? `(${msgUnread})` : ''}
@@ -595,7 +492,7 @@ export default function PcHeaderTopBar({
                   ) : null}
                   {showTopOrders ? (
                     <Link className="top-link top-link--icon" href="/member/order/list/">
-                      <span className="iconfont-pc icon-dingdan" />
+                      <Bill size={15} className="top-link__ico" />
                       <span>{t('我的订单')}</span>
                     </Link>
                   ) : null}
@@ -615,28 +512,19 @@ export default function PcHeaderTopBar({
               ) : null}
 
               {effectiveShowTopSiteNav ? (
-                <div
-                  className="top-site-nav-wrap"
-                  onMouseEnter={() => {
+                <NavMenuEntry
+                  label={t('站点导航')}
+                  open={openMenu === 'site'}
+                  onEnter={() => {
                     cancelClose();
                     setOpenMenu('site');
                   }}
-                  onMouseLeave={scheduleClose}
+                  onLeave={scheduleClose}
                 >
-                  <a className="top-link top-link--nav">
-                    <span className="top-bar-nav__name">{t('站点导航')}</span>
-                    <span className="pc-icon pc-icon--arrow top-bar-nav__arrow" aria-hidden="true" />
-                  </a>
-                  {openMenu === 'site' ? (
-                    <div className="pc-header-popover">
-                      <div className="top-site-nav__dropdown">
-                        {siteNav.map((nav) => (
-                          <SiteNavNode key={nav.id ?? nav.title} nav={nav} />
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
+                  {siteNav.map((nav) => (
+                    <SiteNavNode key={nav.id ?? nav.title} nav={nav} />
+                  ))}
+                </NavMenuEntry>
               ) : null}
 
               {/* 语言 / 货币切换（页面最顶部）：拆成两个独立入口并排（对齐原版双入口形态）；
@@ -647,6 +535,35 @@ export default function PcHeaderTopBar({
           ) : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 顶栏下拉菜单入口（会员中心 / 站点导航共用一份，箭头统一 IconPark Down 12px） */
+function NavMenuEntry({
+  label,
+  open,
+  onEnter,
+  onLeave,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onEnter: () => void;
+  onLeave: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="top-site-nav-wrap" onMouseEnter={onEnter} onMouseLeave={onLeave}>
+      <a className="top-link top-link--nav">
+        <span className="top-bar-nav__name">{label}</span>
+        <Down size={12} className="top-bar-nav__arrow" />
+      </a>
+      {open ? (
+        <div className="pc-header-popover">
+          <div className="top-site-nav__dropdown">{children}</div>
+        </div>
+      ) : null}
     </div>
   );
 }

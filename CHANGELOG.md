@@ -1,3 +1,14 @@
+## 2026-12-11 批次 · PC 顶部工具栏整改 P1（单形态收敛 + 入口 variant 化 + 样式单层治理）
+
+### 变更
+
+- **背景**：顶部工具栏审计五阶段设计稿 P1-1/P1-2，用户 2026-12-11 裁定①「顶栏全部收敛为一种形态，不区分简约/跨境风格」（P0 两阶段已先行落地）。P2 头部进 layout 不在本批。
+- **顶栏单形态**：PcHeaderTopBar 删除 styleType prop 与全部风格耦合——地区/会员入口/优惠提示/购物车/会员中心/站内消息/我的订单/商户后台/站点导航/语言/货币全风格齐备，入口存在性只由装修开关（showBenefitBar/showTopMenuBar/showTopRegion/showTopUserMenu/showTopMemberCenter/showTopMemberName/showTopMessage/showTopOrders/showTopSiteNav/topMenuCartShow）决定，请求门控随开关；装修颜色/背景（benefitBarBackgroundColor/topMenuTextColor/hover/benefit 标题描述色）照常生效，配置中的 styleType 不再决定形态。
+- **主体双形态合并**：PcHeader 跨境主体删除、只做分发，全站统一原简约主体形态（logo/分类/搜索/主导航），右区为统一入口组件 PcMine（我的）+ PcCartEntry（购物车 hover 清单，原跨境主体功能保留）；购物车页 PcHeaderCartContent、底部分割 divider 配置、搜索强调色、主导航间距等装修口径不变。
+- **入口组件 variant 化**：PcCartEntry 新增 variant=strip|main（顶栏 16px+红角标 / 主行 20px+hover 清单，同一组件同一数据源）；PcMine 新增 variant=strip|main（顶栏用户名/请登录+资料卡下拉 / 主行「我的」，下拉菜单为两形态并集：余额/订单/优惠券/评价/心愿单/地址/浏览/改资料）；会员中心与站点导航下拉共用 NavMenuEntry 一份。图标统一 IconPark（定位 Local/购物车 ShoppingCart/箭头 Down/消息 Message/订单 Bill），删字体图标 icon-xiaoxi/icon-dingdan 与 mask 购物车/箭头残留。
+- **样式单层治理**：header-source.scss 顶部新增顶栏变量表（--pc-topbar-height/bg/font-size/weight/color/hover/icon-size/gap/entry-gap + --pc-header-z-topbar/sticky/popover 标尺），顶栏本体/左右区/弹层改走变量；删 benefit-bar--simple 双形态规则、.language-bar 死样式（主行语言入口已不存在）、重复 benefit-bar-wrap border 规则；modern.scss 头部覆盖（benefit-bar-wrap border、跨境 page-container 玻璃底与分割三态）并入/随主体删除，sticky z 改变量；globals.scss 删 PcLoginHeader 死样式、组件文件删除（登录/注册页早已自绘顶栏，零引用）。
+- 功能来源：原版有·我方改口径（顶栏入口/开关/装修配置原版有；单形态收敛按用户裁定偏离原版双风格，入口 variant 化与样式变量表为我方工程整改）。
+
 ## 2026-12-11 批次 · PC 会员中心性能专项阶段 2（会员 Layout 持久化）
 
 ### 变更

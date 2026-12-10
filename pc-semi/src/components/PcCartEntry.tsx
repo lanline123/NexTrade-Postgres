@@ -35,7 +35,16 @@ function productHref(product: CartProduct): string {
   return buildProductPath({ seoLink: product.seoLink, sn: product.productSn ?? product.productId });
 }
 
-export default function PcCartEntry({ cartStyle = 1, cartPic = '' }: { cartStyle?: number; cartPic?: string }) {
+export default function PcCartEntry({
+  cartStyle = 1,
+  cartPic = '',
+  variant = 'main',
+}: {
+  cartStyle?: number;
+  cartPic?: string;
+  /** strip=顶栏形态（16px 图标+红角标+12px 文本，无下拉）；main=主行形态（20px+hover 清单） */
+  variant?: 'strip' | 'main';
+}) {
     const { t } = useTranslation();
   // 购物车数/清单走头部共享层：与顶栏、简约主行、悬浮栏同一份数据，
   // 加购（pc-cart-change）后全部入口同步，不再各拉一份互相陈旧。
@@ -70,6 +79,18 @@ export default function PcCartEntry({ cartStyle = 1, cartPic = '' }: { cartStyle
     loadCartList();
     window.dispatchEvent(new Event('pc-cart-change'));
   };
+
+  if (variant === 'strip') {
+    return (
+      <Link href="/cart/" className="top-link top-link--cart">
+        <span className="top-link__cart-ico">
+          <ShoppingCart size={16} className="top-link__ico" />
+          {count > 0 ? <span className="top-link__badge">{count > 99 ? '99+' : count}</span> : null}
+        </span>
+        <span className="top-link__txt">{t('购物车')}</span>
+      </Link>
+    );
+  }
 
   return (
     <div

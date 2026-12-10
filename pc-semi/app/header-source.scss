@@ -1,19 +1,37 @@
-/* PC header source-parity styles (teammate scope) */
+/* PC header styles — 单形态顶栏 + 主体（用户 2026-12-11 裁定不区分风格）。
+ * 顶栏视觉变量表单一出处：高度/背景/字号/字重/颜色/hover/图标/间距/容器/z。
+ * 装修色（benefitBarBackgroundColor/topMenuTextColor 等）仍走组件内联变量覆盖。 */
+:root {
+  --pc-topbar-height: 40px;
+  --pc-topbar-bg: #1a1a1a;
+  --pc-topbar-font-size: 12px;
+  --pc-topbar-font-weight: 400;
+  --pc-topbar-color: #ffffffd6;
+  --pc-topbar-hover-color: #ffffff;
+  --pc-topbar-icon-size: 15px;
+  --pc-topbar-icon-size-sm: 12px;
+  --pc-topbar-gap: 18px;
+  --pc-topbar-entry-gap: 6px;
+  --pc-header-z-topbar: 2;
+  --pc-header-z-sticky: 50;
+  --pc-header-z-popover: 4001;
+}
 
 /* =========================================================================
  * 顶部提示条 benefit bar（覆盖 PcHeaderTopBarRuntime.vue scoped less）
  * ========================================================================= */
 .benefit-bar-wrap {
-  height: 40px;
-  line-height: 40px;
+  height: var(--pc-topbar-height);
+  line-height: var(--pc-topbar-height);
   min-width: var(--pc-home-min-width, 1264px);
   width: 100%;
-  background: #1a1a1a;
+  background: var(--pc-topbar-bg);
+  border-bottom: 0;
   box-sizing: border-box;
   padding: 0;
   overflow: visible;
   position: relative;
-  z-index: 2;
+  z-index: var(--pc-header-z-topbar);
 }
 
 .pc-header-container {
@@ -28,16 +46,11 @@
 .benefit-bar {
   display: flex;
   align-items: center;
-  height: 40px;
+  justify-content: space-between;
+  height: var(--pc-topbar-height);
   gap: 40px;
-  /* 源码 PC 站点 html 根字号为 12px，顶部条文字靠继承得到 12px；
-     本项目根字号是 16px，这里显式回落，保证购物车等无字号声明处与原版一致 */
-  font-size: 12px;
-
-  &.benefit-bar--simple {
-    justify-content: space-between;
-    gap: 0;
-  }
+  font-size: var(--pc-topbar-font-size);
+  font-weight: var(--pc-topbar-font-weight);
 
   &.benefit-bar--only-right {
     justify-content: flex-end;
@@ -49,7 +62,7 @@
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: var(--pc-topbar-gap);
   min-width: 0;
 
   .top-link {
@@ -98,8 +111,9 @@
   }
 
   .top-bar-nav__arrow {
-    width: 12px;
-    height: 12px;
+    display: inline-flex;
+    width: var(--pc-topbar-icon-size-sm);
+    height: var(--pc-topbar-icon-size-sm);
     opacity: 1;
     margin-left: 2px;
     margin-top: 2px;
@@ -346,14 +360,14 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 18px;
+  gap: var(--pc-topbar-gap);
   white-space: nowrap;
-  color: #ffffffd6;
+  color: var(--pc-topbar-color);
 
   .top-links {
     display: inline-flex;
     align-items: center;
-    gap: 18px;
+    gap: var(--pc-topbar-gap);
   }
 
   .top-link {
@@ -370,16 +384,11 @@
       color: var(--pc-header-top-menu-hover-color, #ffffff) !important;
     }
 
-    .iconfont-pc {
-      font-size: 15px;
-      line-height: 1;
+    .top-link__ico {
       display: inline-flex;
       align-items: center;
+      flex-shrink: 0;
     }
-  }
-
-  .top-link--cart .iconfont-pc {
-    font-size: 16px;
   }
 
   /* 购物车角标全站统一形态（用户 2026-12-11 裁定）：红底白字胶囊，
@@ -446,8 +455,9 @@
   }
 
   .top-bar-nav__arrow {
-    width: 12px;
-    height: 12px;
+    display: inline-flex;
+    width: var(--pc-topbar-icon-size-sm);
+    height: var(--pc-topbar-icon-size-sm);
     opacity: 1;
     margin-left: 2px;
     margin-top: 2px;
@@ -494,9 +504,9 @@
 /* 下拉卡片（替代 el-popover：absolute + 白底圆角，与源码视觉一致） */
 .benefit-bar .pc-header-popover {
   position: absolute;
-  top: 40px;
+  top: var(--pc-topbar-height);
   right: 0;
-  z-index: 4001;
+  z-index: var(--pc-header-z-popover);
   padding: 6px;
   border: 1px solid #ebebeb;
   border-radius: 6px;
@@ -523,13 +533,8 @@
   -webkit-mask-image: none !important;
 }
 
-/* =========================================================================
- * 顶部条图标：还原源码 mask SVG（assets/icons 下为源码同名资源）
- * 形状与尺寸对齐源码：购物车 16×16、勾 14×14、下拉箭头 12×12，均随文字色着色
- * ========================================================================= */
-.benefit-bar .pc-icon--cart,
-.benefit-bar .pc-icon--check,
-.benefit-bar .pc-icon--arrow {
+/* 顶部条图标统一 IconPark（购物车/箭头/消息/订单/定位）；仅分类勾选仍用 mask */
+.benefit-bar .pc-icon--check {
   display: inline-block;
   background: currentColor !important;
   border-radius: 2px;
@@ -539,30 +544,11 @@
   -webkit-mask-position: center !important;
   mask-size: contain !important;
   -webkit-mask-size: contain !important;
-}
-
-.benefit-bar .pc-icon--cart {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  mask-image: url('/assets/icons/cart.svg') !important;
-  -webkit-mask-image: url('/assets/icons/cart.svg') !important;
-}
-
-.benefit-bar .pc-icon--check {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
   mask-image: url('/assets/icons/check.svg') !important;
   -webkit-mask-image: url('/assets/icons/check.svg') !important;
-}
-
-.benefit-bar .pc-icon--arrow {
-  width: 12px;
-  height: 12px;
-  opacity: 1;
-  mask-image: url('/assets/icons/arrow-down.svg') !important;
-  -webkit-mask-image: url('/assets/icons/arrow-down.svg') !important;
 }
 
 /* =========================================================================
@@ -1215,54 +1201,6 @@
 /* =========================================================================
  * 语言切换（覆盖 LanguageChangeNew.vue 头部场景）
  * ========================================================================= */
-.language-bar .lang-box {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  color: #fff;
-
-  &.white {
-    color: #1a1a1a;
-
-    &:hover {
-      color: var(--primary-dark-2);
-
-      .arrow {
-        color: var(--primary-dark-2);
-      }
-    }
-  }
-
-  .lang-text {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-left: 6px;
-    font-size: 14px;
-    font-weight: 500;
-  }
-
-  .arrow {
-    align-self: self-end;
-    margin-left: 3px;
-    margin-bottom: 2px;
-    transition: all 0.2s;
-
-    &.rotate {
-      transform: rotate(180deg);
-    }
-  }
-
-  &:hover {
-    color: #fffc;
-
-    .arrow {
-      color: #fffc;
-    }
-  }
-}
-
-.language-bar .pc-locale-popover,
 .benefit-bar .pc-locale-popover {
   position: absolute;
   top: calc(100% + 2px);
@@ -1309,12 +1247,6 @@
       }
     }
   }
-}
-
-.language-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
 }
 
 /* =========================================================================
@@ -1561,27 +1493,6 @@
   }
 }
 
-.pc-header-runtime .language-bar {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  height: 100%;
-
-  .lang-box {
-    height: 20px;
-    line-height: 20px;
-
-    .lang-text {
-      line-height: 20px;
-    }
-
-    .arrow {
-      align-self: center;
-      margin-bottom: 0;
-    }
-  }
-}
-
 .pc-header-runtime .mine-bar {
   display: flex;
   align-items: center;
@@ -1766,7 +1677,8 @@
   .pc-header-home__right {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
+    gap: 24px;
     height: 60px;
     width: 252px;
     min-width: 252px;
@@ -2024,12 +1936,10 @@
 /* =========================================================================
  * 语言/货币弹层对齐（CommonPopover：width 254 / padding 20 / 指定阴影）
  * ========================================================================= */
-.language-bar .lang-box,
 .benefit-bar .lang-box {
   position: relative;
 }
 
-.language-bar .pc-locale-popover,
 .benefit-bar .pc-locale-popover {
   width: 254px;
   padding: 20px;
@@ -2041,7 +1951,6 @@
     rgb(14 18 22 / 20%) 0px 10px 20px -15px;
 }
 
-.language-bar .pc-locale-popover .common-title,
 .benefit-bar .pc-locale-popover .common-title {
   font-size: 14px;
   color: #1a1a1a;
@@ -2049,7 +1958,6 @@
   text-transform: capitalize;
 }
 
-.language-bar .pc-locale-popover .lang-list,
 .benefit-bar .pc-locale-popover .lang-list {
   width: 100%;
   padding-bottom: 5px;
@@ -2083,7 +1991,6 @@
   }
 }
 
-.language-bar .pc-locale-popover .currency-box,
 .benefit-bar .pc-locale-popover .currency-box {
   position: relative;
   padding: 18px 0 0 0;
@@ -2128,7 +2035,7 @@
  * 14px/500、箭头 align-self:self-end + margin-bottom:2px、地球图标 17px），
  * 放进 12px/400 的顶栏显得又大又粗且不居中。这里只在 .benefit-bar 作用域内
  * 收敛到顶栏口径（12px/400、随顶栏文字色、40px 高 flex 垂直居中、前导图标
- * 14px 与定位 Local 对齐）；.language-bar / .pc-header-runtime 主行语境不动。
+ * 14px 与定位 Local 对齐）；主行语境不动。
  * ========================================================================= */
 .benefit-bar .lang-box {
   height: 40px;
@@ -2181,7 +2088,6 @@
 
 .benefit-bar .pc-header-popover,
 .region-dropdown,
-.language-bar .pc-locale-popover,
 .benefit-bar .pc-locale-popover,
 .image-search-popper,
 .pc-header-runtime .top-search .search-guess-box {
@@ -2197,8 +2103,6 @@
 /* hover 颜色统一过渡（源码依赖 element/首层样式，无显式 transition 的地方按交互需要补） */
 .benefit-bar .top-link,
 .benefit-bar .top-link__name,
-.language-bar .lang-box,
-.language-bar .lang-box .arrow,
 .benefit-bar .lang-box,
 .benefit-bar .lang-box .arrow,
 .pc-header-simple .pc-cart,
@@ -2409,7 +2313,6 @@
 }
 
 /* 顶部条与主体之间加发丝线，避免两块浅色糊在一起 */
-.benefit-bar-wrap { border-bottom: 1px solid rgba(16, 24, 40, 0.06); }
 
 /* 2) 搜索框：现代圆角 + 焦点光环 */
 .pc-header-runtime .top-search,
@@ -2472,7 +2375,6 @@
 
 /* 3) 右侧入口：统一热区与 hover */
 .pc-header-runtime .page-header-home__right { align-items: center; gap: 20px; }
-.pc-header-runtime .page-header-home__right .language-bar,
 .pc-header-runtime .page-header-home__right .mine-bar,
 .pc-header-runtime .page-header-home__right .car-bar { height: 32px; display: flex; align-items: center; }
 .pc-header-runtime .page-header-home__right .mine-bar .category-wrap .bar-wrap .content,

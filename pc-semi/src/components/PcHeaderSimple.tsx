@@ -1,23 +1,23 @@
 'use client';
 
 /**
- * PC 头部主体·简约风（源码：PcHeaderSimpleRuntime.vue，styleType=1）
+ * PC 头部主体（单形态，用户 2026-12-11 裁定不区分风格；原简约主体为收敛形态）
  *
- * 结构与源码对齐：
- * .pc-header-runtime > PcHeaderTopBar(styleType=1)
+ * .pc-header-runtime > PcHeaderTopBar
  *   ├ 购物车页：PcHeaderCartContent
  *   └ .pc-header-simple > .pc-header-simple__header(--white / divider) > .pc-container
  *       └ .pc-header > .pc-header__wrapper（grid）
  *           ├ .pc-header-home__left：.pc-header__logo-slot + .pc-header__logo + .category-nav
  *           ├ .pc-header-home__center：.pc-header__search-nav > .pc-header__search + .sub-nav
- *           └ .pc-header-home__right：.pc-header__cart > .pc-cart（图标/图片两种样式）
+ *           └ .pc-header-home__right：PcMine（我的）+ PcCartEntry（购物车，hover 清单）
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import ShoppingCart from '@icon-park/react/es/icons/ShoppingCart';
 import PcHeaderTopBar from '@/components/PcHeaderTopBar';
 import PcHeaderCartContent from '@/components/PcHeaderCartContent';
+import PcMine from '@/components/PcMine';
+import PcCartEntry from '@/components/PcCartEntry';
 import PcAllCategory from '@/components/PcAllCategory';
 import PcSearchBox from '@/components/PcSearchBox';
 import PcShopSearchInput from '@/components/PcShopSearchInput';
@@ -33,7 +33,6 @@ import {
   useHeaderStore,
 } from '@/lib/header-store';
 
-import { useTranslation } from 'react-i18next';
 const FALLBACK_NAV = [
   { title: '首页', link: '/' },
   { title: '全部商品', link: '/search' },
@@ -98,7 +97,6 @@ export default function PcHeaderSimple({
   /** 服务端预取的头部公共数据（Logo），首屏即渲染 */
   bootstrap?: PcHeaderBootstrap | null;
 }) {
-    const { t } = useTranslation();
   const pathname = usePathname();
   const header = (config || {}) as Record<string, any>;
   const bootstrapLogo = typeof bootstrap?.base?.shopLogo === 'string' ? bootstrap.base.shopLogo : '';
@@ -109,7 +107,6 @@ export default function PcHeaderSimple({
   const navSeed = usePcNavSeed();
   const headerStore = useHeaderStore();
   const mainNav = headerStore.nav?.mainNav ?? navSeed?.mainNav ?? null;
-  const cartCount = headerStore.cartCount;
   const effectiveBase = bootstrap?.base ?? headerStore.base;
   const [logoAreaHeight, setLogoAreaHeight] = useState(60);
   const [logoAreaShiftY, setLogoAreaShiftY] = useState(0);
@@ -253,7 +250,7 @@ export default function PcHeaderSimple({
 
   return (
     <div className="pc-header-runtime">
-      <PcHeaderTopBar config={header} styleType={1} isWhite={isWhite} baseConfig={effectiveBase} />
+      <PcHeaderTopBar config={header} isWhite={isWhite} baseConfig={effectiveBase} />
 
       {isCartPage ? (
         <PcHeaderCartContent config={header} isWhite={isWhite} page={page} shopSearch={shopSearch} />
@@ -309,36 +306,13 @@ export default function PcHeaderSimple({
                     </div>
                   </div>
 
-                  <div className={`pc-header-home__right${showRightCart ? '' : ' pc-header-home__right--empty'}`}>
+                  <div className="pc-header-home__right">
+                    <div className="mine-bar">
+                      <PcMine isWhite={isWhite} baseConfig={effectiveBase} />
+                    </div>
                     {showRightCart ? (
-                      <div
-                        className={`pc-header__cart${cartStyle === 2 ? ' pc-header__cart--pic' : ''}`}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => {
-                          window.location.href = '/cart';
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') window.location.href = '/cart';
-                        }}
-                      >
-                        <div className={`pc-cart${cartStyle === 2 ? ' pc-cart--pic' : ''}${cartStyle === 2 && cartPic ? ' pc-cart--has-pic' : ''}`}>
-                          {cartStyle === 2 ? (
-                            cartPic ? (
-                              <img className="pc-cart__pic" src={cartPic} alt="" />
-                            ) : (
-                              <div className="pc-cart__pic-empty">{t('购物车')}</div>
-                            )
-                          ) : (
-                            <>
-                              <span className="pc-icon pc-icon--cart pc-cart__icon">
-                                <ShoppingCart size={20} />
-                              </span>
-                              {cartCount > 0 ? <span className="pc-cart__count">{cartCount}</span> : null}
-                              <span className="pc-cart__text">{t('购物车')}</span>
-                            </>
-                          )}
-                        </div>
+                      <div className="car-bar">
+                        <PcCartEntry cartStyle={cartStyle} cartPic={cartPic} />
                       </div>
                     ) : null}
                   </div>
