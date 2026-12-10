@@ -1,3 +1,11 @@
+## 2026-12-11 批次 · PC 结算页卡片边距恢复原版（文字贴卡片边缘修复）
+
+### 变更
+
+- **背景**：用户实报结算页文字距左右边缘太近、几乎没有边距。逐层量测：容器层完好（.pc-checkout-page > .pc-container max1600/两侧38，现网产物实锤）；边距丢失在区块层——左栏白卡 .orderConfirmConTop 与右栏金额卡 .money_info 的横向 padding 被移植改成 0（padding:15px 0 / 16px 0），文字直接贴白卡边缘。原版 check.less:457-480 两卡分别为 padding:15px / 16px 四边；mp-check 段 padding 声明与原版逐项比对，仅此两处偏离。
+- **修复**（core-order.scss 两行）：.orderConfirmConTop padding 15px 0→15px；.money_info padding 16px 0→16px。全局 border-box 下右栏占位仍 368+16 margin=384 不变，左栏卡内内容宽减 30px 回原版几何；容器 1600/38、左栏大屏 1140 不动。圆角 6px 为全站归一口径，未动。
+- 功能来源：原版有（恢复原版 check.less 卡片内边距）。
+
 ## 2026-12-11 批次 · PC 会员中心性能专项阶段 4（业务页骨架 + 角标事件补发，专项收尾）
 
 ### 变更
