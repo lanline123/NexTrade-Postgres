@@ -28,6 +28,12 @@ export interface RegionSeed {
    * 据此清掉该 Cookie 自愈，不再永久锁「全国」。
    */
   cookieInvalid?: boolean;
+  /**
+   * 无有效手动选择 Cookie、IP 定位已拆出 SSR 硬等待（性能专项阶段 1）：
+   * 种子只带省份列表、地区为空，顶栏首帧显「全国」，挂载后客户端补定位
+   * （getUserRegion）再更新文案。手动选择 Cookie 路径不带此标记、SSR 定稿。
+   */
+  pendingLocate?: boolean;
 }
 
 /** getRegionPath 返回行（region_json 形状，只取派生用到的字段）。 */

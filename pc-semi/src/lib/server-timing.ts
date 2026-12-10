@@ -8,12 +8,14 @@ import { cache } from 'react';
  * - `decorate`：首页 getHomeDecorate 取数耗时；
  * - `prefetch`：首页关键模块服务端预取耗时（非关键模块已改为非阻塞，不计入）。
  *
- * 为什么不用标准 Server-Timing 响应头：Next.js 14 App Router 没有给 React
- * Server Component 设置响应头的 API——middleware 在渲染开始前就已结束、
- * 观测不到渲染分段，layout/page 渲染时响应头已定型。故采用与头部预取数据
- * 相同的内联通道：首页 HTML 内嵌 `<script id="pc-server-timing">` 的 JSON
- * （curl 即可采集、与基线同法可比），同时打一行结构化服务端日志。
- * 决策依据见 docs/performance/rendering-strategy-decision.md 决策七。
+ * 响应头与内联双通道（会员中心性能专项阶段 0 补齐）：
+ * - middleware 能观测的段（middleware 自身耗时 + 路由类 member/public）
+ *   经标准 Server-Timing 响应头透传（见 middleware.ts）；
+ * - React 渲染分段（layout/region/footer 等）Next 14 无设置响应头 API，
+ *   沿用内联通道：首页与会员页 HTML 内嵌 `<script id="pc-server-timing">`
+ *   JSON（curl 可采集），页脚段另打一行结构化服务端日志。
+ * 只含段名与毫秒，不含用户/业务数据。决策依据见
+ * docs/performance/rendering-strategy-decision.md 决策七。
  */
 
 export interface ServerTimingEntry {

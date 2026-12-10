@@ -21,6 +21,7 @@ import AuthBadge from '@/components/AuthBadge';
 import { formatPrice } from '@/lib/currency';
 import PcLocaleSelect from '@/components/PcLocaleSelect';
 import { useRegionSeed } from '@/components/RegionSeedProvider';
+import { usePcNavSeed } from '@/components/PcNavSeedProvider';
 import { normalizeLocale } from '@/i18n';
 import {
   countryDisplayNameEn,
@@ -130,7 +131,9 @@ export default function PcHeaderTopBar({
   }));
   const [regionOpen, setRegionOpen] = useState(false);
   const [user, setUser] = useState<Record<string, any> | null>(null);
-  const [siteNav, setSiteNav] = useState<NavItem[]>([]);
+  // 站点导航服务端注水（阶段 1）：种子 SSR 定稿，null 才客户端降级取 getNav。
+  const navSeed = usePcNavSeed();
+  const [siteNav, setSiteNav] = useState<NavItem[]>(() => (navSeed?.topBarNav as NavItem[]) ?? []);
   const [cartCount, setCartCount] = useState(0);
   const [shopRegClosed, setShopRegClosed] = useState(Number(baseConfig?.shopRegClosed ?? 0));
   const [adminDomain, setAdminDomain] = useState(String(baseConfig?.adminDomain || ''));
@@ -167,10 +170,12 @@ export default function PcHeaderTopBar({
   };
 
   useEffect(() => {
-    fetch('/api/common/pc/getNav')
-      .then((response) => response.json())
-      .then((json) => setSiteNav(Array.isArray(json?.data?.topBarNav) ? json.data.topBarNav : []))
-      .catch(() => undefined);
+    if (!navSeed) {
+      fetch('/api/common/pc/getNav')
+        .then((response) => response.json())
+        .then((json) => setSiteNav(Array.isArray(json?.data?.topBarNav) ? json.data.topBarNav : []))
+        .catch(() => undefined);
+    }
 
     if (!baseConfig) {
       fetch('/api/common/config/base')
@@ -236,12 +241,17 @@ export default function PcHeaderTopBar({
       // 服务端已在加载前按 IP 解析，列表亦已种子化，无需再请求
       if (!regionSeed.provinces?.length) void fetchProvinceList();
     } else {
+      // 无有效 Cookie：种子 pendingLocate 时省份列表已种子化、首帧显「全国」，
+      // 这里只补 IP 定位（getUserRegion）更新文案，不再重拉省份列表；
+      // 无种子时保持原双拉。定位失败显「全国」，不兜底北京（地区修复口径）。
       Promise.all([
-        fetch('/api/sys/region/getProvinceList').then((response) => response.json()),
+        regionSeed?.provinces?.length
+          ? Promise.resolve(null)
+          : fetch('/api/sys/region/getProvinceList').then((response) => response.json()),
         fetch('/api/sys/region/getUserRegion').then((response) => response.json()),
       ])
         .then(([regionJson, userRegionJson]) => {
-          setRegions(Array.isArray(regionJson?.data) ? regionJson.data : []);
+          if (regionJson) setRegions(Array.isArray(regionJson?.data) ? regionJson.data : []);
           // 定位失败后端返 data:null（未定位，显「全国」），不再兜底北京
           const row = (userRegionJson?.data ?? null) as RegionPathRow | null;
           const id = row?.regionId;

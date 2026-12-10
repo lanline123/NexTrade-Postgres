@@ -8,7 +8,8 @@ import MobileRedirect from '@/components/MobileRedirect';
 import VisitLogger from '@/components/VisitLogger';
 import I18nProvider from '@/i18n/I18nProvider';
 import PcGeoLocaleInit from '@/components/PcGeoLocaleInit';
-import { getHeaderBootstrap, getRegionSeed } from '@/lib/api';
+import { getHeaderBootstrap, getPcNavSeed, getRegionSeed } from '@/lib/api';
+import PcNavSeedProvider from '@/components/PcNavSeedProvider';
 import RegionSeedProvider from '@/components/RegionSeedProvider';
 import type { RegionSeed } from '@/lib/region-seed';
 import { PC_HEADER_BOOTSTRAP_ID } from '@/lib/header-bootstrap';
@@ -23,7 +24,7 @@ import MemberNavSeedProvider from '@/components/MemberNavSeedProvider';
 import { resolveFontForLocale } from '@/lib/font-settings';
 import { buildLocaleAlternates } from '@/i18n/locale';
 import { loadServerLocale, resolveRequestLocale } from '@/i18n/server';
-import { getServerTiming } from '@/lib/server-timing';
+import { getServerTiming, SERVER_TIMING_SCRIPT_ID } from '@/lib/server-timing';
 import { headers } from 'next/headers';
 import { setStorageUrl } from '@/lib/image';
 
@@ -171,6 +172,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const headerBootstrapPromise = getHeaderBootstrap();
   const themePromise = loadTheme();
   const opsPromise = getOpsCodeSettings();
+  // 头部导航种子（性能专项阶段 1）：与第一批同批启动，300s 缓存；
+  // 经 context 注入三处头部，客户端挂载不再 fetch getNav。
+  const navSeedPromise = getPcNavSeed();
 
   let serverRate: string | number | null = null;
   let serverSymbol: string | null = null;
@@ -178,6 +182,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let serverLang = 'zh-CN';
   let regionSeed: RegionSeed | null = null;
   let regionSeedPromise: Promise<RegionSeed | null> | null = null;
+  let currentPath = '/';
   let localePromise: Promise<void> | null = null;
   try {
     const { cookies, headers } = await import('next/headers');
@@ -192,6 +197,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // SSR 首屏直出真实地区，不再闪装修配置里的默认文案。此处只启动不等待，
     // 与第一批并发推进。
     const headerList = headers();
+    currentPath = headerList.get('x-pathname') || '/';
     // 访客 IP 信任链（与后端 client_ip 同口径）：nginx 覆写的 x-real-ip
     // 优先（外部伪造会被覆盖）；x-forwarded-for 是追加语义，只认末段
     // （首段可由客户端伪造，曾实证伪造 XFF 改定位）。
@@ -199,7 +205,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       headerList.get('x-real-ip')?.trim() ||
       headerList.get('x-forwarded-for')?.split(',').at(-1)?.trim() ||
       null;
-    regionSeedPromise = getRegionSeed(visitorIp, cookies().get('userProvinceId')?.value || null);
+    // 性能专项阶段 1：手动选择 Cookie 路径 SSR 首帧定稿不变；无有效 Cookie
+    // 时 IP 定位拆出硬等待（deferIpLocate），顶栏先显「全国」、挂载后补定位。
+    // XFF 信任链/无效 Cookie 自愈口径不变（地区修复批）。
+    regionSeedPromise = getRegionSeed(visitorIp, cookies().get('userProvinceId')?.value || null, {
+      deferIpLocate: true,
+    });
     const raw = cookies().get('currentCurrencyData')?.value;
     if (raw) {
       const parsed = JSON.parse(decodeURIComponent(raw));
@@ -212,7 +223,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     /* cookie 缺失时按默认汇率 1 处理 */
   }
 
-  const [headerBootstrap, theme, ops] = await Promise.all([headerBootstrapPromise, themePromise, opsPromise]);
+  const [headerBootstrap, theme, ops, navSeed] = await Promise.all([
+    headerBootstrapPromise,
+    themePromise,
+    opsPromise,
+    navSeedPromise,
+  ]);
   const themeCss = theme.css;
 
   // 后台 base 配置注入：storageUrl（图片相对路径拼接）+ 默认货币符号。
@@ -220,11 +236,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const base = headerBootstrap?.base;
   setStorageUrl(base?.storageUrl);
   if (regionSeedPromise) {
+    const regionStartedAt = performance.now();
     try {
       regionSeed = await regionSeedPromise;
     } catch {
       regionSeed = null;
     }
+    timing.mark('region', performance.now() - regionStartedAt);
   }
   setServerCurrency(
     serverSymbol || base?.dollarSign,
@@ -278,6 +296,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             （内嵌 SVG），原 iconfont-tig 字体链接随之删除；iconfont-pc 换到与后台
             index.html 一致的现行构建 font_4389188_6kr776u0szi（逐类核对为旧构建超集）。 */}
         <link rel="stylesheet" href="https://at.alicdn.com/t/c/font_4389188_6kr776u0szi.css" />
+        {/* 会员页单独打点（阶段 0）：layout/region 分段内联 JSON，与首页
+            pc-server-timing 同 id 同口径；只含段名与毫秒。 */}
+        {currentPath === '/member' || currentPath.startsWith('/member/') ? (
+          <script
+            id={SERVER_TIMING_SCRIPT_ID}
+            type="application/json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(timing.list()) }}
+          />
+        ) : null}
         <script
           id={PC_HEADER_BOOTSTRAP_ID}
           type="application/json"
@@ -288,7 +315,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* 首访 IP 定位 → 自动匹配语言/货币（仅首次、无偏好 Cookie 时） */}
           <PcGeoLocaleInit />
           <RegionSeedProvider seed={regionSeed}>
-            <MemberNavSeedProvider seed={memberNavSeed}>{children}</MemberNavSeedProvider>
+            <PcNavSeedProvider seed={navSeed}>
+              <MemberNavSeedProvider seed={memberNavSeed}>{children}</MemberNavSeedProvider>
+            </PcNavSeedProvider>
           </RegionSeedProvider>
           {/* 移动端浏览器自动跳 H5（autoRedirect=1 时，对齐旧版 app.vue handlerToMobile） */}
           <MobileRedirect />

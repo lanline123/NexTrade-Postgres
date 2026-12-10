@@ -1,3 +1,15 @@
+## 2026-12-11 批次 · PC 会员中心性能专项阶段 0+1（基线打点/消除首屏阻塞）
+
+### 变更
+
+- **背景**：会员中心性能审计（`~/workspace/nextrade-member-perf-audit/REPORT.md`）四阶段方案，用户批准全程；本批只做阶段 0 基线 + 阶段 1 拆阻塞，阶段 2-4（Layout 持久化/CSS 拆分/数据注水）未动。改造前基线见 `~/workspace/nextrade-member-perf/BASELINE.md`（未登录：首页 HTML 597,581 B、/member/login 337,249 B、地区种子 5,271 行随每页、Server-Timing 头缺失、会员页无打点；登录态指标待用户账号终验）。
+- **阶段 0 打点**：middleware 透传标准 `Server-Timing` 响应头（middleware 段耗时 + 路由类 member/public）；会员页 HTML 内嵌 `pc-server-timing` 分段 JSON（layout/region），PcFooter 取数段记入收集器并打一行结构化日志。只含段名与毫秒，不含用户/业务数据。
+- **页脚超时+停取 currencies**：`getFooterData` 的 fetchJson 补 3s 超时（与头部 bootstrap 同口径），冷缓存/后端挂起不再无限拖页、超时走既有空段降级；currencies 此前取回但 PcFooter 从未消费（消费者核查无），停取，头部货币走 bootstrap 不受影响。
+- **头部 getNav 服务端注水**：RootLayout 同批预取 getNav 的 mainNav/topBarNav（300s 缓存+3s 超时，与页脚 bottomNav 同接口同新鲜度口径——导航新鲜度由挂载即取变为最长 300s，与页脚一致），经 PcNavSeedProvider context 注入 PcHeader/PcHeaderSimple/PcHeaderTopBar，SSR 首帧定稿、删三处挂载 fetch；服务端取数失败（种子 null）才回落客户端 fetch 降级。getNav 不随 locale cookie 本地化（现网实测），装修/普通头部共用同一 context。
+- **会员区 loading 骨架**：新增 `app/member/loading.tsx`（复用 pc-member-topbar/pc-member-shell 几何、左导航 216px 列），force-dynamic 切换即时反馈、不顶布局；login/register/reset/bindmobilephone 无壳卡片页各段 loading 用居中卡片 auth 变体，不套会员壳。
+- **地区定位非阻塞**：手动选择 Cookie 路径 SSR 首帧定稿不变；无有效 Cookie 时 IP 定位拆出 RootLayout 硬等待（种子带 pendingLocate、顶栏首帧显「全国」、挂载后 getUserRegion 补定位更新，省份列表已种子化不再重拉）。XFF 信任链、无效 Cookie 自愈、手动选择优先、定位失败不兜底北京口径全保留（与地区修复批错峰：本批基于其落地后 main，未碰省份列表查询）。
+- 功能来源：我方新增（性能打点/骨架/注水/非阻塞为我方工程优化；地区与导航功能本身原版有，呈现与业务口径不变）。
+
 ## 2026-12-10 批次 · PC 头部地区定位 bug 集修复（信任链/Cookie 自愈/去北京兜底/精确匹配/省份限默认国家）
 
 ### 变更

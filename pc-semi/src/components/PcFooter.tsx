@@ -5,6 +5,7 @@ import { navLinkHref, sanitizeLinkUrl } from '@/lib/link';
 import CookieSettingsLink from '@/components/CookieSettingsLink';
 
 import { getServerT } from '@/i18n/server';
+import { getServerTiming } from '@/lib/server-timing';
 
 function articleHref(articleId: unknown): string {
   return `/article/issue/info?articleId=${encodeURIComponent(String(articleId ?? ''))}`;
@@ -12,7 +13,13 @@ function articleHref(articleId: unknown): string {
 
 export default async function PcFooter({ showFriendly = false }: { showFriendly?: boolean }) {
     const t = getServerT();
+  // 会员页单独打点（阶段 0/1）：页脚取数耗时记入请求级 timing 收集器并打
+  // 一行结构化日志（只有段名与毫秒，不含任何用户/业务数据）。
+  const footerStartedAt = performance.now();
   const { config, bottomNav, friendLinks, helpCategories } = await getFooterData();
+  const footerDur = Math.round((performance.now() - footerStartedAt) * 10) / 10;
+  getServerTiming().mark('footer', footerDur);
+  console.info(`[pc-server-timing] footer;dur=${footerDur}`);
   const icp = config?.shopIcpNo as string | undefined;
   const icpUrl = (config?.shopIcpNoUrl as string | undefined) || 'https://beian.miit.gov.cn/';
   const phone = config?.kefuPhone as string | undefined;

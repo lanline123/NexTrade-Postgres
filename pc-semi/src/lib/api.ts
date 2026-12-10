@@ -10,6 +10,7 @@ import {
   type RegionSeed,
 } from '@/lib/region-seed';
 import i18n from '@/i18n';
+import type { PcNavSeed } from '@/lib/nav-seed';
 
 const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
 
@@ -126,7 +127,11 @@ const ipLocationCache = new Map<string, { at: number; regionId: number | string;
  * 同时经 getRegionPath 派生所属省份/国家/国家代码一并种子化，顶栏定位文案
  * 按语言口径（中文只显示省份、非中文只显示国家英文名）SSR 首屏即定稿，不闪变。
  */
-export async function getRegionSeed(ip: string | null, cookieProvinceId: string | null): Promise<RegionSeed | null> {
+export async function getRegionSeed(
+  ip: string | null,
+  cookieProvinceId: string | null,
+  options: { deferIpLocate?: boolean } = {},
+): Promise<RegionSeed | null> {
   const request = async <T,>(path: string, cacheInit: RequestInit & { next?: { revalidate: number } }): Promise<T | null> => {
     try {
       const response = await fetch(`${SERVER_API_BASE}/api/${path}`, {
@@ -199,6 +204,22 @@ export async function getRegionSeed(ip: string | null, cookieProvinceId: string 
       }
     }
     cookieInvalid = true;
+  }
+
+  // 性能专项阶段 1：无有效手动选择 Cookie 时 IP 定位拆出 SSR 硬等待——
+  // 只回省份列表 + pendingLocate，顶栏首帧「全国」、挂载后客户端补定位。
+  // 手动选择 Cookie 路径在上方已 SSR 定稿，不受影响；无效 Cookie 自愈标记照带。
+  if (options.deferIpLocate) {
+    return provinces.length
+      ? {
+          regionId: '',
+          regionName: null,
+          provinces,
+          ...EMPTY_REGION_PATH,
+          pendingLocate: true,
+          ...(cookieInvalid ? { cookieInvalid: true } : {}),
+        }
+      : null;
   }
 
   if (isPublicIp(ip)) {
@@ -552,12 +573,14 @@ export interface FooterData {
   bottomNav: Array<Record<string, any>>;
   friendLinks: Array<Record<string, any>>;
   helpCategories: Array<Record<string, any>>;
-  currencies: Array<Record<string, any>>;
 }
 
 async function fetchJson<T>(path: string): Promise<T | null> {
+  // 性能专项阶段 1：补 3s 超时（与头部 bootstrap 同口径）——此前无超时，
+  // 冷缓存/后端挂起时页脚可无限拖住整页返回；超时走既有降级（该段为空）。
   const response = await fetch(`${SERVER_API_BASE}/api/${path}`, {
     next: { revalidate: 300 },
+    signal: AbortSignal.timeout(3000),
   }).catch(() => null);
   if (!response) return null;
   try {
@@ -567,22 +590,47 @@ async function fetchJson<T>(path: string): Promise<T | null> {
   }
 }
 
-/** PC 脚注：站点信息 / 底部导航 / 友情链接 / 帮助分类 / 货币列表（Footer 语言货币 toolbar 用）。 */
+/** PC 脚注：站点信息 / 底部导航 / 友情链接 / 帮助分类。
+ * currencies 此前取回但 PcFooter 从未消费（语言货币 toolbar 已移除），
+ * 性能专项阶段 1 停取；头部货币走 bootstrap 的 getCurrency，不受影响。 */
 export async function getFooterData(): Promise<FooterData> {
-  const [config, nav, friendLinks, helpCategories, currencies] = await Promise.all([
+  const [config, nav, friendLinks, helpCategories] = await Promise.all([
     fetchJson<Record<string, any>>('common/config/initConfigSettings'),
     fetchJson<Record<string, any>>('common/pc/getNav'),
     fetchJson<Array<Record<string, any>>>('home/home/friendLinks'),
     fetchJson<Array<Record<string, any>>>('article/category/indexBzzxList?categorySize=5&articleSize=4'),
-    fetchJson<Array<Record<string, any>>>('common/currency/getCurrency').catch(() => []),
   ]);
   return {
     config,
     bottomNav: Array.isArray(nav?.bottomNav) ? nav.bottomNav : [],
     friendLinks: Array.isArray(friendLinks) ? friendLinks : [],
     helpCategories: Array.isArray(helpCategories) ? helpCategories : [],
-    currencies: Array.isArray(currencies) ? currencies : [],
   };
+}
+
+/**
+ * 头部导航种子（性能专项阶段 1）：服务端预取 getNav 的 mainNav/topBarNav，
+ * 300s 缓存 + 3s 超时，与 PcFooter 的 bottomNav 同一份接口同一新鲜度口径
+ * （同 URL 同 revalidate，Next Data Cache 共享）。失败返 null，头部回落
+ * 客户端 fetch 降级；成功（含空数组）即权威值，客户端不再重取。
+ */
+export async function getPcNavSeed(): Promise<PcNavSeed | null> {
+  try {
+    const response = await fetch(`${SERVER_API_BASE}/api/common/pc/getNav`, {
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) return null;
+    const json: any = await response.json().catch(() => null);
+    const data = json?.data ?? json ?? null;
+    if (!data || typeof data !== 'object') return null;
+    return {
+      mainNav: Array.isArray(data.mainNav) ? data.mainNav : [],
+      topBarNav: Array.isArray(data.topBarNav) ? data.topBarNav : [],
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getArticleIssueInfo(articleId: number): Promise<Record<string, any> | null> {

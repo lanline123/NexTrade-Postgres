@@ -58,6 +58,19 @@ function passThrough(request: NextRequest, internalPath: string, prefixLocale: s
 }
 
 /**
+ * Server-Timing 响应头透传（会员中心性能专项阶段 0）：middleware 可观测段
+ * （自身耗时）+ 路由类（member/public）写标准响应头，curl/浏览器均可采集；
+ * 渲染分段走内联 pc-server-timing（见 server-timing.ts）。只含段名/毫秒/
+ * 路由类，不含用户与业务数据。
+ */
+function withServerTiming(response: NextResponse, startedAt: number, internalPath: string): NextResponse {
+  const dur = Math.round((performance.now() - startedAt) * 10) / 10;
+  const routeClass = internalPath === '/member' || internalPath.startsWith('/member/') ? 'member' : 'public';
+  response.headers.set('Server-Timing', `middleware;dur=${dur}, route;desc="${routeClass}"`);
+  return response;
+}
+
+/**
  * 站长验证文件托管（后台「运营代码与验证」配置，论坛帖 477914 批次）：
  * 站长平台要求把验证文件放在域名根目录（如 /baidu_verify_xxx.html），
  * 根路径被 [...slug] 兜底页占用、无法放静态文件，故在中间件按配置的
@@ -104,6 +117,7 @@ async function serveVerifyFile(pathname: string): Promise<NextResponse | null> {
 }
 
 export async function middleware(request: NextRequest) {
+  const middlewareStartedAt = performance.now();
   const { pathname, search } = request.nextUrl;
 
   // 1) 大小写归一化：只在实际存在大写字母时跳，目标就是小写路径本身，绝不会自指。
@@ -128,13 +142,13 @@ export async function middleware(request: NextRequest) {
     // 二者都没有 token 即可进入，纳入守卫会把找回密码跳回登录页成死循环、
     // 把微信首登绑手机流程拦断（体检 A 组 2026-11-22 修复）。
     if (/^\/member\/(login|register|reset|bindmobilephone)\/?$/.test(internalPath)) {
-      return passThrough(request, internalPath, prefixLocale);
+      return withServerTiming(passThrough(request, internalPath, prefixLocale), middlewareStartedAt, internalPath);
     }
     const token = request.cookies.get('accessToken')?.value;
     if (!token || isExpiredToken(token)) {
       const url = externalUrl(request, localizedPath('/login', prefixLocale ?? undefined));
       url.searchParams.set('redirect', `${pathname}${search}`);
-      return NextResponse.redirect(url);
+      return withServerTiming(NextResponse.redirect(url), middlewareStartedAt, internalPath);
     }
   }
 
@@ -157,10 +171,10 @@ export async function middleware(request: NextRequest) {
       maxAge: 31536000,
       sameSite: 'lax',
     });
-    return response;
+    return withServerTiming(response, middlewareStartedAt, internalPath);
   }
 
-  return passThrough(request, pathname, null);
+  return withServerTiming(passThrough(request, pathname, null), middlewareStartedAt, pathname);
 }
 
 export const config = {

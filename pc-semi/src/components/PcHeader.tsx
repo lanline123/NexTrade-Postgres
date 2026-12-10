@@ -28,6 +28,7 @@ import PcShopSearchInput from '@/components/PcShopSearchInput';
 import type { PcHeaderConfig } from '@/decorate/types';
 import { imageUrl } from '@/decorate/components/common';
 import type { PcHeaderBootstrap } from '@/lib/header-bootstrap';
+import { usePcNavSeed } from '@/components/PcNavSeedProvider';
 
 const FALLBACK_NAV = [
   { title: '首页', link: '/' },
@@ -106,7 +107,10 @@ export default function PcHeader({
   /** Logo 链接的可访问名称：图片是装饰性的，靠这个名称让读屏/自动检查能认出“回首页”链接。 */
   const shopName = String((bootstrap?.base as Record<string, unknown> | undefined)?.shopTitle || '万物新生');
   const [siteLogo, setSiteLogo] = useState(bootstrapLogo);
-  const [mainNav, setMainNav] = useState<Array<Record<string, any>> | null>(null);
+  // 导航服务端注水（阶段 1）：种子在 SSR 首帧即定稿；为 null（服务端取数
+  // 失败）时才回落下方客户端 fetch 降级，不再每页挂载重取 getNav。
+  const navSeed = usePcNavSeed();
+  const [mainNav, setMainNav] = useState<Array<Record<string, any>> | null>(() => navSeed?.mainNav ?? null);
   const [logoAreaHeight, setLogoAreaHeight] = useState(60);
   const [logoAreaShiftY, setLogoAreaShiftY] = useState(0);
   const [navOffsetLeft, setNavOffsetLeft] = useState<number | null>(null);
@@ -168,6 +172,7 @@ export default function PcHeader({
   }, [logo, siteLogo]);
 
   useEffect(() => {
+    if (navSeed) return;
     let cancelled = false;
     fetch('/api/common/pc/getNav')
       .then((response) => response.json())
@@ -180,6 +185,7 @@ export default function PcHeader({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const navItems = useMemo<Array<Record<string, any>>>(() => {
