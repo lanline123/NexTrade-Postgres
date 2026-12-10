@@ -24,6 +24,7 @@ import { getRefData } from '../refData';
 import { useI18n } from '../i18n';
 import { mockOrderPage } from '../mock';
 import type { OrderRow, PageResult } from '../types';
+import AdminPage from '../framework/AdminPage';
 import OrderDetailModal from '../components/OrderDetailModal';
 import ProactiveRefundModal from '../components/ProactiveRefundModal';
 import { WriteOffModal } from '../components/OrderExtraDialogs';
@@ -336,7 +337,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   };
 
   return (
-    <>
+    <AdminPage variant="list" width="fluid">
       <Card className="table-card" shadows="hover">
         <Tabs
           type="line"
@@ -911,6 +912,6 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
           </div>
         </Spin>
       </Modal>
-    </>
+    </AdminPage>
   );
 }

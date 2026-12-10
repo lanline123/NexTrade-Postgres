@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · Admin 页面宽度统一 PR-ui-06 第一批（审计 C §6）
+
+### 变更
+
+- **代表页迁入 AdminPage 基座（宽度口径归一）**：Coupons、ReceiptPrinters、Orders 三页根节点由各自形态（无样式 div / ListPage 直挂根 / fragment 直挂）统一改为 `AdminPage variant="list" width="fluid"`——页面宽度改由基座契约管理（根 width:100%、min-width:0、内容区间距 16px），外部留白仍归 `.page-content`（15/20/20）唯一管理，页面自身不再持有页面级宽度规则。标题沿用 AdminLayout 的 `.page-heading`（基座 title 留空，与 C1/C2 基座落地口径一致，不重复渲染）。Coupons 原根 class `.coupons-page` 在 styles.css 中无任何规则（死类名），随迁移摘除；其快速创建卡与下方表格卡的间距由基座内容区统一为 16px（原为 0）。ReceiptPrinters、Orders 为单内容块页面，迁移后宽度视觉不变。
+- **设置控件宽度口径合并（AutoConfigPage 面）**：`.auto-config-control` 原有三处定义并存——卡外通用规则 max-width 680px、`.base-settings-card` 作用域内 640px、另有一处仅 min-width 的先行块；现代设置页（如 baseBasicManage）实际吃 640、旧版式路径吃 680，同为设置控件两值并行。本批合并为单一规则 `width:100%; min-width:0; max-width:640px`（640 为现代设置页设计语言现行值）：卡内渲染不变，卡外由 680 收敛为 640。表单容器级限宽（`.shop-member-form`/`.auth-settings-form` 680px）与宽字段图片上传变体（`.auto-config-field.is-wide .image-uploader` 680px）属不同范畴，本批未动、另行登记。
+- **未动（点名）**：ListPage 框架本体（表格 scrollX 按容器实测宽度启停的既有机制不变；ReceiptPrinters 列宽总和 1330 仍由表格自身滚动容器处理，不反向撑宽页面——此为全框架统一行为）；AutoConfigPage 引擎根 `.base-settings-list`（已是 width:100%/max-width:none 的 fluid 形态，与基座口径一致，本批只收其控件宽度规则，未重根）；Dashboard 页级迁移为第二批。
+
 ## 2026-12-10 批次 · 支付设置页摘除易宝页签（我方新增渠道，界面下线）
 
 ### 变更

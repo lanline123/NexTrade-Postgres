@@ -1,4 +1,5 @@
 import ListPage from '../framework/ListPage';
+import AdminPage from '../framework/AdminPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
 import PrintOnlineStatusCell from './PrintOnlineStatusCell';
@@ -36,6 +37,7 @@ const columns: ColumnConfig<ReceiptPrinterRow>[] = [
 export default function ReceiptPrintersPage() {
   const { t } = useI18n();
   return (
+    <AdminPage variant="list" width="fluid">
     <ListPage<ReceiptPrinterRow>
       api="/print/print/list"
       rowKey="printId"
@@ -156,5 +158,6 @@ export default function ReceiptPrintersPage() {
         }),
       }}
     />
+    </AdminPage>
   );
 }

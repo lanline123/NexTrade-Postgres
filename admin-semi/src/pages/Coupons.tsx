@@ -23,6 +23,7 @@ import { IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
+import AdminPage from '../framework/AdminPage';
 import FormDrawer from '../framework/FormDrawer';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
 import ProductPicker from '../components/ProductPicker';
@@ -690,7 +691,7 @@ export default function Coupons() {
   ];
 
   return (
-    <div className="coupons-page">
+    <AdminPage variant="list" width="fluid">
       <Card>
         <Text strong>{t('按使用场景快速创建')}</Text>
         <div className="coupon-quick-cards">
@@ -864,6 +865,6 @@ export default function Coupons() {
           {!logRows.length && !logLoading ? <Text type="tertiary">{t('暂无发放记录')}</Text> : null}
         </Spin>
       </Modal>
-    </div>
+    </AdminPage>
   );
 }

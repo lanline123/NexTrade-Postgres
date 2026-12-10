@@ -2966,10 +2966,6 @@ body[theme-mode='dark'] .auto-config-subgroup-head {
   min-height: 0;
 }
 
-.auto-config-control {
-  min-width: 0;
-}
-
 .auto-config-field-help {
   margin: 6px 0 0;
   color: #98a2b3;
@@ -5983,10 +5979,13 @@ body {
   line-height: 18px;
   text-align: left;
 }
+/* 控件宽度全站统一口径（PR-ui-06）：width 100% 撑满字段列、max-width 640px
+   封顶——原卡内（.base-settings-card 作用域）640 与卡外 680 两值并存，
+   现合并为本条单一规则，640 为现代设置页设计语言的现行值。 */
 .auto-config-control {
   width: 100%;
   min-width: 0;
-  max-width: 680px;
+  max-width: 640px;
 }
 .auto-config-field .semi-input-wrapper,
 .auto-config-field .semi-input-number,
@@ -6158,11 +6157,6 @@ body {
   font-weight: 500;
   line-height: 18px;
   text-align: right;
-}
-.base-settings-card .auto-config-control {
-  width: 100%;
-  max-width: 640px;
-  min-width: 0;
 }
 .base-settings-card .auto-config-field-help {
   margin: 3px 0 0;
