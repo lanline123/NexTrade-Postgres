@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 支付渠道页（源码：view/pc/pages/order/{alipay,wechat,paypal,stripe,huifu,lakala,yeepay,yabanpay}.vue）
+ * 支付渠道页（源码：view/pc/pages/order/{alipay,wechat,paypal,stripe,huifu,lakala,yeepay,yabanpay,yunpay}.vue）
  *
  * 深链/历史书签兜底页，按渠道类型处理：
  * - alipay：创建支付宝支付，后端返回自动提交表单 HTML → 写入容器并 submit
@@ -13,6 +13,14 @@
  * - 页眉页脚：源码只有 CommonHeader + CommonLoginHeader(showLogin=false) + CommonPageFooter，
  *   无额外文案；此前自造的「欢迎来到收银台 / 安全支付 · 请核对订单信息」顶栏与
  *   「© 万物新生 · 支付中心 / 如遇支付问题…」页脚已整段摘除（收银台核对报告差异 8）
+ * - 金额：源码 yunpay.vue / yabanpay.vue 顶部金额绑 totalAmount，其余渠道页绑
+ *   unpaidAmount（收银台核对报告差异 5）
+ * - 二维码：源码 qrcode-vue size=500 渲染、CSS 显示 300px（差异 6）；右侧示意图
+ *   按源码恢复原版图（yunpay 按 type 换 weixin/zfb/yunshanfu 图 270px，
+ *   yabanpay 同规则，wechat/huifu/lakala/yeepay 为 phone-bg 330×420，差异 7；
+ *   epay/codepay/alipayf2f 为我方新增渠道、无原版图，保留文字占位）
+ * - 页眉标题：源码 yunpay.vue 的 CommonHeader title 写死 "YunPay"，不走
+ *   payTypeFormat（差异 16）；页内 h1 仍走 payTypeFormat
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, Toast, Typography } from '@douyinfe/semi-ui';
@@ -26,6 +34,7 @@ interface PayOrder {
   orderSn?: string;
   unpaidAmount?: number | string;
   orderAmount?: number | string;
+  totalAmount?: number | string;
   grouponPromotionRecordId?: number;
 }
 
@@ -121,7 +130,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
     return isAlipay ? t('请使用支付宝扫一扫') : t('请使用微信扫一扫');
   })();
 
-  /** 源码 wechat.vue / yunpay.vue：二维码右侧 right-image 渠道示意图，按 brand 文案占位 */
+  /** 右侧示意图的 alt 文案；我方新增渠道（无原版图）走文字占位时也用它 */
   const rightImageLabel = (() => {
     const payType = (new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('type') || '').toLowerCase();
     if (brand === 'yunpay') {
@@ -131,6 +140,32 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
     }
     if (isAlipay || brand === 'alipay') return t('支付宝');
     return t('微信支付');
+  })();
+
+  /**
+   * 源码右侧示意图（assets/images/wechat/，图源自 tigshop 官方开源仓 tigshop/tigshop
+   * 的 pc 构建产物，与原版各页 import 的为同一批图）：
+   * - yunpay.vue：type=alipay → zfb.png、type=yunshanfu → yunshanfu.png、
+   *   其余（wechat）→ weixin.png，均 270×270
+   * - yabanpay.vue：type=alipay → zfb.png、其余 → weixin.png，270×270
+   * - wechat.vue / huifu.vue / lakala.vue / yeepay.vue → phone-bg.png，330×420
+   * - epay / codepay / alipayf2f 为我方新增渠道、无原版图 → 返回 null，保留文字占位
+   */
+  const rightImage = (() => {
+    const payType = (new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('type') || '').toLowerCase();
+    if (brand === 'yunpay') {
+      if (payType === 'alipay') return { src: '/assets/images/wechat/zfb.png', width: 270, height: 270 };
+      if (payType === 'yunshanfu') return { src: '/assets/images/wechat/yunshanfu.png', width: 270, height: 270 };
+      return { src: '/assets/images/wechat/weixin.png', width: 270, height: 270 };
+    }
+    if (brand === 'yabanpay') {
+      if (payType === 'alipay') return { src: '/assets/images/wechat/zfb.png', width: 270, height: 270 };
+      return { src: '/assets/images/wechat/weixin.png', width: 270, height: 270 };
+    }
+    if (brand === 'wechat' || brand === 'huifu' || brand === 'lakala' || brand === 'yeepay') {
+      return { src: '/assets/images/wechat/phone-bg.png', width: 330, height: 420 };
+    }
+    return null;
   })();
 
   const stopPoll = useCallback(() => {
@@ -271,7 +306,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
           if (cashierUrl) setPayUrl(cashierUrl);
           if (rawCodeUrl) {
             const QRCode = (await import('qrcode')).default;
-            setQr(await QRCode.toDataURL(rawCodeUrl, { width: 220, margin: 1 }));
+            setQr(await QRCode.toDataURL(rawCodeUrl, { width: 500, height: 500, margin: 1 }));
           } else if (cashierUrl) {
             // 无直连主扫码时直接跳聚合收银台
             window.location.href = cashierUrl;
@@ -282,7 +317,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
           }
         } else if (rawCodeUrl) {
           const QRCode = (await import('qrcode')).default;
-          setQr(await QRCode.toDataURL(rawCodeUrl, { width: 220, margin: 1 }));
+          setQr(await QRCode.toDataURL(rawCodeUrl, { width: 500, height: 500, margin: 1 }));
         } else if (cashierUrl) {
           // 只有收银台 URL（聚合支付），直接跳转
           window.location.href = cashierUrl;
@@ -327,13 +362,14 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
 
   return (
     <>
-      <PayCommonHeader title={brand === 'yunpay' ? channelTitle : brandLabel} />
+      <PayCommonHeader title={brand === 'yunpay' ? 'YunPay' : brandLabel} />
       <main className="pc-channel-page">
       <div className="pc-channel-shell">
         <div className="pc-channel-message">
           订单提交成功，请尽快付款！订单号：{order.orderSn || '-'}
         </div>
-        <div className="pc-channel-message">{t('应付金额：')}<PayFormatPrice value={order.unpaidAmount ?? order.orderAmount} />
+        {/* 源码 yunpay.vue:10 / yabanpay.vue:10 顶部金额绑 totalAmount；其余渠道页绑 unpaidAmount */}
+        <div className="pc-channel-message">{t('应付金额：')}<PayFormatPrice value={brand === 'yunpay' || brand === 'yabanpay' ? order.totalAmount : (order.unpaidAmount ?? order.orderAmount)} />
         </div>
         <Card className="pc-channel-card">
           <h1 className="pc-channel-title">{brand === 'yunpay' ? channelTitle : brandLabel}</h1>
@@ -341,7 +377,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
             <div className="pc-channel-left">
               <div className="pc-channel-refresh">{t('如果二维码已过期，点击')}<button type="button" className="pc-channel-link" onClick={() => window.location.reload()}>{t('刷新')}</button>{t('重新获取二维码。')}</div>
               {qr && !expired ? (
-                <img className="pc-channel-qr" src={qr} alt={brandLabel} width={220} height={220} />
+                <img className="pc-channel-qr" src={qr} alt={brandLabel} width={300} height={300} />
               ) : expired ? (
                 <div className="pc-channel-expired">{t('已超时，')}<button type="button" className="pc-channel-link" onClick={() => window.location.reload()}>{t('点击刷新')}</button>
                 </div>
@@ -359,13 +395,17 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
                 </div>
               </div>
             </div>
-            {/* 源码 yunpay.vue / yunpay.vue：二维码右侧 right-image 渠道示意图（按 brand 文案占位） */}
+            {/* 源码各渠道页：二维码右侧 right-image 渠道示意图；我方新增渠道无原版图，保留文字占位 */}
             <div className="right-image" style={{ flex: 1, display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
-              <div className="image" style={{ width: 270, height: 270, border: '1px dashed #d9d9d9', borderRadius: 6, background: '#fafafa', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#8a919f' }}>
-                <span style={{ fontSize: 48 }}>▣</span>
-                <span style={{ fontSize: 16, fontWeight: 600, color: '#555' }}>{rightImageLabel}</span>
-                <span style={{ fontSize: 12 }}>{t('扫码支付示意图')}</span>
-              </div>
+              {rightImage ? (
+                <img src={rightImage.src} alt={rightImageLabel} width={rightImage.width} height={rightImage.height} />
+              ) : (
+                <div className="image" style={{ width: 270, height: 270, border: '1px dashed #d9d9d9', borderRadius: 6, background: '#fafafa', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#8a919f' }}>
+                  <span style={{ fontSize: 48 }}>▣</span>
+                  <span style={{ fontSize: 16, fontWeight: 600, color: '#555' }}>{rightImageLabel}</span>
+                  <span style={{ fontSize: 12 }}>{t('扫码支付示意图')}</span>
+                </div>
+              )}
             </div>
           </div>
           <button type="button" className="pc-channel-other" onClick={backToPay}>
@@ -373,7 +413,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
           </button>
         </Card>
       </div>
-      <style>{`.pc-channel-page{background:#f7f8fa;min-height:100vh;padding:24px 0}.pc-channel-shell{max-width:1000px;margin:0 auto;padding:0 20px}.pc-channel-message{color:#1a1a1a;font-size:14px;margin-bottom:10px}.pc-channel-price{color:var(--price);font-size:18px}.pc-channel-card{margin-top:16px;padding:28px}.pc-channel-title{font-size:20px;font-weight:600;margin:0 0 16px;color:#1a1a1a}.pc-channel-main{display:flex}.pc-channel-left{flex:1}.pc-channel-refresh{color:#333;font-size:14px;margin-bottom:14px}.pc-channel-link{border:0;background:transparent;color:var(--pc-primary);cursor:pointer;font-size:14px;padding:0 2px}.pc-channel-qr{display:block;width:220px;height:220px;object-fit:contain;margin:8px 0 16px}.pc-channel-expired{color:#8a919f;font-size:14px;margin:24px 0}.pc-channel-cashier{margin:8px 0 12px;border:0;border-radius:4px;background:var(--pc-primary);color:#fff;padding:9px 18px;font-size:14px;cursor:pointer}.pc-channel-scan{color:#666;font-size:14px;line-height:22px}.pc-channel-other{margin-top:18px;border:0;background:transparent;color:var(--pc-primary);font-size:14px;cursor:pointer;padding:0}`}</style>
+      <style>{`.pc-channel-page{background:#f7f8fa;min-height:100vh;padding:24px 0}.pc-channel-shell{max-width:1000px;margin:0 auto;padding:0 20px}.pc-channel-message{color:#1a1a1a;font-size:14px;margin-bottom:10px}.pc-channel-price{color:var(--price);font-size:18px}.pc-channel-card{margin-top:16px;padding:28px}.pc-channel-title{font-size:20px;font-weight:600;margin:0 0 16px;color:#1a1a1a}.pc-channel-main{display:flex}.pc-channel-left{flex:1}.pc-channel-refresh{color:#333;font-size:14px;margin-bottom:14px}.pc-channel-link{border:0;background:transparent;color:var(--pc-primary);cursor:pointer;font-size:14px;padding:0 2px}.pc-channel-qr{display:block;width:300px;height:300px;object-fit:contain;margin:8px 0 16px}.pc-channel-expired{color:#8a919f;font-size:14px;margin:24px 0}.pc-channel-cashier{margin:8px 0 12px;border:0;border-radius:4px;background:var(--pc-primary);color:#fff;padding:9px 18px;font-size:14px;cursor:pointer}.pc-channel-scan{color:#666;font-size:14px;line-height:22px}.pc-channel-other{margin-top:18px;border:0;background:transparent;color:var(--pc-primary);font-size:14px;cursor:pointer;padding:0}`}</style>
       </main>
     </>
   );

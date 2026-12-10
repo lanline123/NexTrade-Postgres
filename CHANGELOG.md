@@ -1,3 +1,16 @@
+## 2026-12-10 批次 · PC 渠道页按原版看齐（核对报告差异 5/6/7/10/16 + 差异 14 评估）
+
+### 修复
+
+- **定性（原版有 · 我方走样，用户 2026-12-10 裁定收银台剩余差异全部按原版修）**：依据 `~/workspace/nextrade-paycheck/REPORT.md` 与原版一手源码（`java-b2b2c-overseas-ref` 的 `view/pc/pages/order/` 各渠道页），本批修各渠道页 `PayChannelClient` 一侧差异及收银台 `PayClient` 的 yunpay 落点与 premium 守卫；与主页线（差异 2/3/4/8/9/11/15）在 `PayClient.tsx` 上交叠，已在该线落 main（head `097107c0`）之后逐处重放本线改动、其签名（品牌图映射/成功确认弹窗/默认微信/线下区恒显）逐一回验保留。差异 12/13/19 为我方有意改动，不动。
+- **差异 5 渠道页金额**：原版 `yunpay.vue:10` / `yabanpay.vue:10` 顶部金额绑 `totalAmount`，其余渠道页绑 `unpaidAmount`；我方统一用 `unpaidAmount ?? orderAmount`，现改为 yunpay/yabanpay 两页用 `totalAmount`（`PayOrder` 补 `totalAmount` 字段），其余渠道维持现行兜底不动。
+- **差异 6 二维码尺寸**：原版 qrcode-vue 以 size=500 渲染、CSS 显示 300px；我方生成/显示均为 220，现渠道页两处出码改生成 500×500、显示 300×300（img 属性与 `.pc-channel-qr` 同步）。收银台页内出码（260）随差异 10 整段摘除，不再存在。
+- **差异 7 右侧示意图**：原版各渠道页二维码右侧为真实图（`assets/images/wechat/`：yunpay 按 type 换 weixin/zfb/yunshanfu 图 270×270、yabanpay 同规则、wechat/huifu/lakala/yeepay 为 phone-bg 手机图 330×420），我方原为虚线框文字占位，现恢复为真实图。图源点名：原版海外仓与 tigshop 演示站均未含此图，最终在 tigshop 官方开源仓 `tigshop/tigshop` master 的 `php/public/pc/_nuxt/` 构建产物中找到同批图（phone-bg/weixin/zfb/yunshanfu 四张，尺寸与原图一致），已落仓 `pc-semi/public/assets/images/wechat/`。我方新增渠道 epay/codepay/alipayf2f 无原版图，保留文字占位。
+- **差异 10 yunpay 落点**：原版 `payLink` 中 yunpay 三子渠道（wechat/alipay/yunshanfu）跳 `/order/yunpay` 独立渠道页，我方原走收银台页内二维码兜底（自带轮询、超时 Toast、付款钮 `!!qr` 禁用、「取消扫码」钮均为连带走样），现 `buildPayLink` 补三条 yunpay 跳转，页内出码兜底整段摘除（含其轮询与取消扫码钮）；渠道页自身的二维码超时态现行已是原版同款「已超时，点击刷新」占位，无需改。注：主页线差异 4 刚为页内轮询成功路径补的「订单支付成功」确认弹窗随该路径摘除而失效，弹窗组件本身保留供 Apple Pay 路径使用。
+- **差异 16 yunpay 页眉标题**：原版 `yunpay.vue` 的 CommonHeader title 写死 `"YunPay"`，我方走渠道名映射，现 QR 分支页眉对 yunpay 写死 `YunPay`；页内 h1 仍按原版走 `payTypeFormat` 映射，不动。
+- **差异 14 premium 高级会员（评估结论：只复刻原版已有的半成品部分）**：原版 `pay.vue` 快照中 premium 相关 ref（premiumOrderCreated/premiumBalanceEnabled/premiumDraft/premiumPaymentStarted 等）只声明、从未赋值，余额支付区与结果区只有 CSS、无模板块。本批只落原版实际生效的守卫：`isPremiumOrder` 判定（`orderType=premiumMember` 或 `premium=1`）、订单号行对 premium 恒不显示（其 v-if 依赖的 premiumOrderCreated 恒假）、线下区对 premium 不显示、付款钮区在 premium 且无在线方式时隐藏、支付区显隐条件补 premium 且余额大于 0 一项（`PayOrder` 补 `balanceAmount` 字段）；余额支付区/结果区模板不自行补完。附带点名：原版 `.premium-balance-box` / `.premium-payment-result` 的 CSS 我方 `core-pages.scss` 已有，但圆角为 6px、原版为 8px（移植时的全站圆角归一），本批未动该文件。
+- 登录态点验（渠道页真实出码、金额、示意图、yunpay 跳转）需登录后真实订单触发，本线无登录凭据，部署后仅验四张示意图的公开 URL（200 + image/png + 字节数），页面内渲染如实标注未点验。
+
 ## 2026-12-10 批次 · PC 首页性能架构优化阶段二：服务端数据架构（HP-01/05/06/07/09/10）
 
 ### 变更（逐项：问题 → 改法 → 影响）

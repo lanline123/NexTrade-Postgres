@@ -10,15 +10,22 @@
  *   不在可用列表里才改选第一个）
  * - 去付款：applepay 内联 ApplePaySession；stripe/antom/xendit 创建支付会话后按
  *   payInfo.url / html 重定向；其余渠道打开 `/order/{channel}` 渠道页
- *   （wechat/alipay/paypal/yabanpay/huifu/lakala/yeepay）；无独立渠道页的
- *   yunpay* 走页内二维码兜底
+ *   （wechat/alipay/paypal/yabanpay/yunpay/huifu/lakala/yeepay）
  * - 线下支付：offlinePaymentList 四个说明 Tab + 付款确认弹层
  *   （转账时间/付款人/流水号/付款凭证 ≤5 张且单张 ≤2MB，上传 /user/user/uploadImg，
  *    提交 user/order/offlinePaymentClaim/submit，修改前读取 .../detail；
  *    按钮文案按 order.offlinePaymentClaimStatus：2=修改申请 / 0=认款详情 / 其它=付款完成）
- * - 轮询：每 2s、最多 50 次，带 in-flight / finished 去重；成功后弹「订单支付成功」
- *   确认框（源码 ElMessageBox.confirm：仅「查看订单」钮、不可关闭），点击才跳订单列表
+ * - 轮询：收银台页内扫码轮询已随页内出码兜底摘除（源码 pay.vue 收银台页不轮询，
+ *   支付状态轮询在各渠道页，2s × 50）；Apple Pay 授权后兜底轮询（最多 5 次 × 2s）
+ *   成功后弹「支付完成」确认框（源码 ElMessageBox.confirm：仅「查看订单」钮、
+ *   不可关闭），点击才跳订单列表
  * - 预售定金：type=saleMode 或 presaleInfo 判定时走 createDepositPayment
+ * - premium 高级会员订单：只复刻原版快照已有的部分——isPremiumOrder 判定
+ *   （orderType=premiumMember / premium=1）、订单号行与线下区的 premium 守卫、
+ *   支付区在 premium 且余额大于 0 时的显隐条件；原版 premiumOrderCreated /
+ *   premiumPaymentStarted / premiumDraft / premiumBalanceEnabled 在快照中只声明、
+ *   从未赋值，余额支付区与结果区只有 CSS（已在 core-pages.scss 中），模板块缺失，
+ *   不自行补完
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -40,6 +47,7 @@ interface PayOrder {
   shopName?: string;
   unpaidAmount?: number | string;
   orderAmount?: number | string;
+  balanceAmount?: number | string;
   payTypeId?: number;
   offlinePaymentClaimStatus?: number;
   grouponPromotionRecordId?: number;
@@ -130,7 +138,6 @@ const OFFLINE_IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp|tiff)$/i;
 const OFFLINE_MAX_FILES = 5;
 const OFFLINE_MAX_SIZE = 2 * 1024 * 1024;
 const POLL_INTERVAL = 2000;
-const POLL_MAX_ATTEMPTS = 50;
 
 function canUseApplePay(): boolean {
   try {
@@ -178,7 +185,7 @@ function channelLabel(type: string): string {
   return CHANNEL_LABELS[brand] || brand || type;
 }
 
-/** 渠道页链接（源码 payLink；无独立渠道页的 yunpay* 返回 null 走页内兜底） */
+/** 渠道页链接（源码 payLink；白名单渠道均有渠道页或走重定向处理，无页内兜底） */
 function buildPayLink(payType: string, orderId: number, saleMode: boolean): string | null {
   const typeParam = `&type=${saleMode ? 'saleMode' : ''}`;
   switch (payType.toLowerCase()) {
@@ -192,6 +199,12 @@ function buildPayLink(payType: string, orderId: number, saleMode: boolean): stri
       return `/order/yabanpay?type=wechat&id=${orderId}`;
     case 'yabanpayalipay':
       return `/order/yabanpay?type=alipay&id=${orderId}`;
+    case 'yunpaywechat':
+      return `/order/yunpay?type=wechat&id=${orderId}`;
+    case 'yunpayalipay':
+      return `/order/yunpay?type=alipay&id=${orderId}`;
+    case 'yunpayyunshanfu':
+      return `/order/yunpay?type=yunshanfu&id=${orderId}`;
     case 'huifuwechat':
       return `/order/huifu?payCode=${payType}&id=${orderId}${typeParam}`;
     case 'huifualipay':
@@ -287,8 +300,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
   const [applePaying, setApplePaying] = useState(false);
   const [appleSupported, setAppleSupported] = useState(false);
   const [saleMode, setSaleMode] = useState(false);
-  const [qr, setQr] = useState('');
-  const [qrTips, setQrTips] = useState('');
+  const [isPremiumOrder, setIsPremiumOrder] = useState(false);
   /** 支付成功确认弹窗文案（源码 ElMessageBox.confirm，非空即弹窗打开） */
   const [paySuccessText, setPaySuccessText] = useState('');
   const [offlineTab, setOfflineTab] = useState('');
@@ -301,12 +313,6 @@ export default function PayClient({ orderId }: { orderId: number }) {
   const [claimBankSerialNo, setClaimBankSerialNo] = useState('');
   const [claimVouchers, setClaimVouchers] = useState<string[]>([]);
 
-  const pollRef = useRef<{ timer: ReturnType<typeof setInterval> | null; count: number; inFlight: boolean; finished: boolean }>({
-    timer: null,
-    count: 0,
-    inFlight: false,
-    finished: false,
-  });
   const vouchersRef = useRef<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -317,48 +323,15 @@ export default function PayClient({ orderId }: { orderId: number }) {
   useEffect(() => {
     setAppleSupported(canUseApplePay());
     if (typeof window !== 'undefined') {
-      setSaleMode(new URLSearchParams(window.location.search).get('type') === 'saleMode');
+      const query = new URLSearchParams(window.location.search);
+      setSaleMode(query.get('type') === 'saleMode');
+      // 源码 pay.vue isPremiumOrder：orderType=premiumMember 或 premium=1
+      setIsPremiumOrder(query.get('orderType') === 'premiumMember' || query.get('premium') === '1');
     }
   }, []);
 
-  const stopPoll = useCallback(() => {
-    const state = pollRef.current;
-    if (state.timer) clearInterval(state.timer);
-    pollRef.current = { timer: null, count: 0, inFlight: false, finished: false };
-  }, []);
-
-  /** 支付状态轮询：2s × 50，in-flight 与 finished 去重（源码渠道页口径） */
-  const startPoll = useCallback(() => {
-    stopPoll();
-    pollRef.current.timer = setInterval(async () => {
-      const state = pollRef.current;
-      if (state.inFlight || state.finished) return;
-      state.inFlight = true;
-      state.count += 1;
-      try {
-        const status = await apiGet<number>('order/pay/checkStatus', { id: orderId });
-        if (Number(status) > 0) {
-          state.finished = true;
-          stopPoll();
-          // 源码渠道页 _checkPayStatus：ElMessageBox.confirm「订单支付成功」（标题「提示」，
-          // 仅「查看订单」钮、不可关闭），用户点击后才跳订单列表，不自动跳转
-          setPaySuccessText('订单支付成功');
-          return;
-        }
-      } catch {
-        /* 单次查询失败继续下一轮 */
-      } finally {
-        pollRef.current.inFlight = false;
-      }
-      if (pollRef.current.count >= POLL_MAX_ATTEMPTS && !pollRef.current.finished) {
-        pollRef.current.finished = true;
-        stopPoll();
-        Toast.error({ content: '支付已超时，您可以刷新页面重新支付' });
-      }
-    }, POLL_INTERVAL);
-  }, [orderId, stopPoll]);
-
-  useEffect(() => () => stopPoll(), [stopPoll]);
+  // 源码 pay.vue 收银台页本身不轮询：支付状态轮询只在各渠道页进行。原页内出码兜底
+  // 自带的轮询已随 yunpay* 改跳 /order/yunpay 渠道页一并摘除（见 buildPayLink）。
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -407,12 +380,6 @@ export default function PayClient({ orderId }: { orderId: number }) {
         : apiGet<Record<string, any>>('order/pay/create', { id: orderId, type, code: 'pc' })) as Promise<Record<string, any>>,
     [orderId, saleMode],
   );
-
-  const stopPayAndReload = () => {
-    stopPoll();
-    setQr('');
-    setQrTips('');
-  };
 
   /** Apple Pay 授权成功后兜底轮询（最多 5 次 × 2s） */
   const pollApplePaid = useCallback(
@@ -538,45 +505,6 @@ export default function PayClient({ orderId }: { orderId: number }) {
     [createPay, paying],
   );
 
-  /** 无独立渠道页的兜底（yunpay*）：页内二维码/跳转 */
-  const handleInlinePay = useCallback(
-    async (payTypeValue: string) => {
-      setPaying(true);
-      try {
-        const result = await createPay(payTypeValue);
-        const payInfo = (result?.payInfo || result || {}) as Record<string, any>;
-        const codeUrl = payInfo.codeUrl || payInfo.qrCode || payInfo.qr_code;
-        if (typeof codeUrl === 'string' && codeUrl) {
-          const QRCode = (await import('qrcode')).default;
-          setQr(await QRCode.toDataURL(codeUrl, { width: 260, margin: 1 }));
-          setQrTips(payTypeValue.toLowerCase().includes('alipay') ? t('请使用支付宝扫码支付') : '请使用微信扫码支付');
-          startPoll();
-          return;
-        }
-        if (typeof payInfo.url === 'string' && payInfo.url) {
-          window.open(payInfo.url, '_blank');
-          startPoll();
-          return;
-        }
-        if (typeof payInfo.html === 'string' && payInfo.html) {
-          const win = window.open('', '_blank');
-          if (win) {
-            win.document.write(payInfo.html);
-            win.document.close();
-          }
-          startPoll();
-          return;
-        }
-        Toast.error({ content: '支付信息获取失败，请重试' });
-      } catch (error) {
-        Toast.error({ content: error instanceof Error ? error.message : '发起支付失败' });
-      } finally {
-        setPaying(false);
-      }
-    },
-    [createPay, startPoll],
-  );
-
   const pay = useCallback(() => {
     if (!payType) {
       Toast.error({ content: '请选择支付方式' });
@@ -596,8 +524,9 @@ export default function PayClient({ orderId }: { orderId: number }) {
       void handleRedirectPay(payType);
       return;
     }
-    void handleInlinePay(payType);
-  }, [payType, orderId, saleMode, launchApplePay, handleRedirectPay, handleInlinePay]);
+    // 源码 payLink 对白名单渠道全有渠道页链接、白名单外返回空链接，无页内出码兜底；
+    // 白名单渠道均已在 buildPayLink / 重定向 / Apple Pay 三条路处理完毕，此处不可达
+  }, [payType, orderId, saleMode, launchApplePay, handleRedirectPay]);
 
   const loadOfflineClaimDetail = useCallback(async () => {
     try {
@@ -728,8 +657,9 @@ export default function PayClient({ orderId }: { orderId: number }) {
   const offlineEntries = OFFLINE_TABS.filter((tab) => typeof (info?.offlinePaymentList || {})[tab.key] === 'string');
   const payTypeId = Number(order.payTypeId || 0);
   const onlineMode = payTypeId < 3;
-  // 源码 pay.vue:36：payTypeId>=3 时线下区恒显示，offlinePaymentList 为空也是空 tabs 框 + 认款钮
-  const offlineMode = !onlineMode;
+  // 源码 pay.vue:36：payTypeId>=3 时线下区恒显示，offlinePaymentList 为空也是空 tabs 框 + 认款钮；
+  // 另源码线下区 v-if 带 !isPremiumOrder：premium 订单不显示线下区
+  const offlineMode = !onlineMode && !isPremiumOrder;
   const activeOffline = offlineEntries.find((tab) => tab.key === offlineTab) || offlineEntries[0];
   const methods = normalizePaymentMethods(info?.paymentList, appleSupported);
   const selectedMethod = methods.find((method) => method.type === payType);
@@ -751,18 +681,23 @@ export default function PayClient({ orderId }: { orderId: number }) {
           {/* 源码恒显 order.unpaidAmount，无 orderAmount 兜底（本页各金额口径一致） */}
           <span className="price">{formatDisplayPriceWithExact(order.unpaidAmount)}</span>
         </div>
-        <div className="order_num">
-          <div className="tit">{t('订单号')}：</div>
-          <div className="num hand-pointer">
-            <Link href={`/member/order/info?id=${order.orderId ?? orderId}`} target="_blank">
-              {order.orderSn || '-'}
-            </Link>
+        {/* 源码 pay.vue 订单号行 v-if="!isPremiumOrder || premiumOrderCreated"，而
+            premiumOrderCreated 在原版快照中从未被赋值 → premium 订单恒不显示订单号行 */}
+        {!isPremiumOrder ? (
+          <div className="order_num">
+            <div className="tit">{t('订单号')}：</div>
+            <div className="num hand-pointer">
+              <Link href={`/member/order/info?id=${order.orderId ?? orderId}`} target="_blank">
+                {order.orderSn || '-'}
+              </Link>
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
 
-      {onlineMode && methods.length ? (
+      {onlineMode && (methods.length > 0 || (isPremiumOrder && Number(order.balanceAmount || 0) > 0)) ? (
         <div className="pay_type_box payment-methods-box">
+          {methods.length ? (
           <div className="payment-section platform-payment-box">
             <div className="tit_row">
               <h3>{t('平台支付')}</h3>
@@ -790,6 +725,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
               ))}
             </div>
           </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -830,7 +766,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
         </div>
       ) : null}
 
-      {/* 以下两块（Apple Pay 参数面板、扫码二维码）旧版 pay.vue 里没有对应结构，属于新版自有能力，未做旧版化 */}
+      {/* 以下一块（Apple Pay 参数面板）旧版 pay.vue 里没有对应结构，属于新版自有能力，未做旧版化 */}
       {isApplePay ? (
         <div className="pc-pay__applepay-panel">
           <div className="pc-pay__label">{t('Apple Pay 支付参数')}</div>
@@ -851,24 +787,14 @@ export default function PayClient({ orderId }: { orderId: number }) {
         </div>
       ) : null}
 
-      {qr ? (
-        <div className="pc-pay__qr">
-          <Typography.Text type="tertiary">{qrTips}</Typography.Text>
-          <div className="pc-pay__qr-image">
-            <img src={qr} alt={t('支付二维码')} width={260} height={260} />
-          </div>
-          <Button size="small" theme="borderless" onClick={stopPayAndReload}>{t('取消扫码')}</Button>
-        </div>
-      ) : null}
-
-      {offlineMode ? null : (
+      {offlineMode || (isPremiumOrder && !onlineMode) ? null : (
         <div className="btn_box">
           <div
-            className={`btn${paying || applePaying ? ' btn-loading' : ''}${!payType || !!qr ? ' is-disabled' : ''}`}
+            className={`btn${paying || applePaying ? ' btn-loading' : ''}${!payType ? ' is-disabled' : ''}`}
             role="button"
             tabIndex={0}
             onClick={() => {
-              if (!paying && !applePaying && payType && !qr) void pay();
+              if (!paying && !applePaying && payType) void pay();
             }}
           >
             <span>{paying || applePaying ? `${t('支付中')}...` : t('去付款')}</span>
