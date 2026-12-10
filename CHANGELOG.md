@@ -1,3 +1,10 @@
+## 2026-12-10 批次 · H5 strict 2/6 回退：撤回 strictPropertyInitialization（TS5052 致 CI 全红）
+
+### 变更
+
+- **回退**：`uniapp-react/tsconfig.json` 撤回 `strictPropertyInitialization: true`（TD-006 2/6 批次 5d7f8743af 所加）。该选项在未开启 `strictNullChecks` 时 tsc 直接报 `TS5052: Option 'strictPropertyInitialization' cannot be specified without specifying option 'strictNullChecks'`，`frontend-pr-checks` 的 H5 typecheck 在 5d7f8743af 与 646c403093 两次运行均失败（exit 2）。
+- **口径**：2/6 批次自述该检查须 `strictNullChecks` 开启后才激活——即该旗标当前既无检查收益、又阻塞 CI；待后续 `strictNullChecks` 批次再随之重新开启，不单独提前。功能来源：我方新增（债务治理，无功能变更）。
+
 ## 2026-12-10 批次 · 拉卡拉按官方协议迁移（原版有 · 从共享密钥通道拆出）
 
 ### 变更

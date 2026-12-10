@@ -8,7 +8,6 @@
         "strictBindCallApply": true,
         "noImplicitThis": true,
         "useUnknownInCatchVariables": true,
-        "strictPropertyInitialization": true,
         "esModuleInterop": true,
         "allowSyntheticDefaultImports": true,
         "allowJs": true,
