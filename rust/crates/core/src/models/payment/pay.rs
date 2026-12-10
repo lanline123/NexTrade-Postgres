@@ -12,7 +12,7 @@
 //! # 已实现
 //!
 //! - 支付方式列表：完整复刻 `PaymentServiceImpl#getAvailablePayment` 的开关判定
-//!   （微信/支付宝/PayPal/Apple Pay/拉卡拉/YaBand/云支付/汇付/易宝/线下）+
+//!   （微信/支付宝/PayPal/Stripe/Apple Pay/拉卡拉/Antom/Xendit/YaBand/云支付/汇付/易宝/线下）+
 //!   `paymentOrder` 配置排序（父级映射：yabanpay/yunpay/huifu/lakala/yeepay）。
 //! - 线下支付说明：`useOffline` + 各线下汇款开关/文案（`{$order_sn}` 替换）。
 //! - `index`：订单归属校验 + 订单摘要 + 支付方式（按 `pay_type_id` 过滤 offline）
@@ -52,8 +52,11 @@ use serde::{Deserialize, Serialize};
 pub const CFG_USE_WECHAT: &str = "useWechat";
 pub const CFG_USE_ALIPAY: &str = "useAlipay";
 pub const CFG_USE_PAYPAL: &str = "usePaypal";
+pub const CFG_USE_STRIPE: &str = "useStripe";
 pub const CFG_USE_APPLE_PAY: &str = "useApplePay";
 pub const CFG_USE_LAKALA: &str = "useLakala";
+pub const CFG_USE_ANTOM: &str = "useAntom";
+pub const CFG_USE_XENDIT: &str = "useXendit";
 pub const CFG_USE_YABANPAY: &str = "useYabanpay";
 pub const CFG_USE_YABANPAY_WECHAT: &str = "useYabanpayWechat";
 pub const CFG_USE_YABANPAY_ALIPAY: &str = "useYabanpayAlipay";
@@ -225,6 +228,11 @@ pub fn available_payments(
     if enabled(configs, CFG_USE_PAYPAL) {
         list.push("paypal".into());
     }
+    // 原版口径：Stripe/Antom/Xendit 仅看开关，无配置完整性与终端类型过滤
+    // （PaymentServiceImpl#getAvailablePayment，勿照 Apple Pay 加门）。
+    if enabled(configs, CFG_USE_STRIPE) {
+        list.push("stripe".into());
+    }
     if enabled(configs, CFG_USE_APPLE_PAY)
         && (client_type == "h5" || client_type == "pc")
         && apple_pay_config_complete(configs)
@@ -236,6 +244,12 @@ pub fn available_payments(
         if !in_wechat {
             list.push("lakalaAlipay".into());
         }
+    }
+    if enabled(configs, CFG_USE_ANTOM) {
+        list.push("antom".into());
+    }
+    if enabled(configs, CFG_USE_XENDIT) {
+        list.push("xendit".into());
     }
     if enabled(configs, CFG_USE_YABANPAY) {
         if enabled(configs, CFG_USE_YABANPAY_WECHAT) {
@@ -571,6 +585,46 @@ mod tests {
         let order = vec!["epay".to_string(), "wechat".to_string()];
         assert_eq!(payment_order_index(&order, "epayWechat"), 0);
         assert_eq!(payment_order_index(&order, "epayAlipay"), 1);
+    }
+
+    #[test]
+    fn available_payments_stripe_antom_xendit_switch_only() {
+        // 原版 PaymentServiceImpl：三家仅看开关下发，无配置完整性/终端过滤
+        // （即使未填任何渠道密钥，开关开即进列表；与 Apple Pay 的齐全门不同）。
+        let configs = cfg(&[
+            (CFG_USE_PAYPAL, "1"),
+            (CFG_USE_STRIPE, "1"),
+            (CFG_USE_LAKALA, "1"),
+            (CFG_USE_ANTOM, "1"),
+            (CFG_USE_XENDIT, "1"),
+            (CFG_USE_YABANPAY, "1"),
+            (CFG_USE_YABANPAY_WECHAT, "1"),
+        ]);
+        let list = available_payments(&configs, "pc", "checkout");
+        assert_eq!(
+            list,
+            vec![
+                "paypal",
+                "stripe",
+                "lakalaWechat",
+                "lakalaAlipay",
+                "antom",
+                "xendit",
+                "yabanpayWechat"
+            ]
+        );
+        // 微信/小程序环境同样下发（原版对三家无终端排除）
+        let list = available_payments(&configs, "wechat", "checkout");
+        for method in ["stripe", "antom", "xendit"] {
+            assert!(list.contains(&method.to_string()), "wechat 缺 {method}");
+        }
+        // 开关关/缺失 ⇒ 不下发
+        let configs = cfg(&[(CFG_USE_STRIPE, "0"), (CFG_USE_ANTOM, "1")]);
+        let list = available_payments(&configs, "pc", "checkout");
+        assert_eq!(list, vec!["antom"]);
+        assert!(available_payments(&HashMap::new(), "pc", "checkout")
+            .iter()
+            .all(|m| !["stripe", "antom", "xendit"].contains(&m.as_str())));
     }
 
     #[test]

@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · 收银台 stripe/antom/xendit 三渠道后端下发断链修复
+
+### 修复
+
+- **定性（原版有 · 我方移植遗漏）**：原版 `PaymentServiceImpl#getAvailablePayment` 按开关 `useStripe`/`useAntom`/`useXendit` 依次下发 stripe（PayPal 后）、antom/xendit（拉卡拉后、YaBand 前）；我方 Rust `available_payments` 的开关常量表与 services `CONFIG_KEYS` 均无这三键，列表生成永不 push 三值——PC 前端白名单/图标/重定向处理齐备也永远等不到下发，三渠道在收银台恒不出现（收银台核对报告差异 1）。
+- **修法（逐项照原版）**：core `models/payment/pay.rs` 补 `CFG_USE_STRIPE`/`CFG_USE_ANTOM`/`CFG_USE_XENDIT` 三常量（bizCode 与原版 `SettingsEnum` 逐字一致），`available_payments` 在原版相同位置补三处 push；services `payment/pay.rs` 的 `CONFIG_KEYS` 同步补三键（41→44）。下发条件照原版：三家**仅看开关**——原版对这三家没有配置完整性校验、也没有终端类型过滤（那是 Apple Pay 一家的口径），故不加任何附加门，微信/小程序环境同样下发；`paymentOrder` 排序与父级映射未动（stripe/antom/xendit 为顶级名、直接命中排序表）。
+- **测试**：core 新增 `available_payments_stripe_antom_xendit_switch_only`——钉死开关全开时相对顺序（paypal→stripe→lakala 子项→antom→xendit→yabanpay 子项）、微信环境仍下发三家、开关关/缺失不下发；既有支付列表测试断言不变。
+- 本批只落后端 main，未部署（随下一批后端部署一起上）；PC 前端未动。
+
 ## 2026-12-10 批次 · 门店工作台摘除 760px 页面级限宽（布局标准化待定项 3 落定）
 
 ### 修复

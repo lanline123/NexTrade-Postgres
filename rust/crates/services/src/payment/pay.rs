@@ -41,12 +41,15 @@ use nextrade_infrastructure::db::repo::payment::pay::{PayOrderRow, PayRepository
 use nextrade_infrastructure::db::Repositories;
 
 /// 本域涉及的全部配置键（一次查询）。
-const CONFIG_KEYS: [&str; 41] = [
+const CONFIG_KEYS: [&str; 44] = [
     nextrade_core::models::payment::pay::CFG_USE_WECHAT,
     nextrade_core::models::payment::pay::CFG_USE_ALIPAY,
     nextrade_core::models::payment::pay::CFG_USE_PAYPAL,
+    nextrade_core::models::payment::pay::CFG_USE_STRIPE,
     nextrade_core::models::payment::pay::CFG_USE_APPLE_PAY,
     nextrade_core::models::payment::pay::CFG_USE_LAKALA,
+    nextrade_core::models::payment::pay::CFG_USE_ANTOM,
+    nextrade_core::models::payment::pay::CFG_USE_XENDIT,
     nextrade_core::models::payment::pay::CFG_USE_YABANPAY,
     nextrade_core::models::payment::pay::CFG_USE_YABANPAY_WECHAT,
     nextrade_core::models::payment::pay::CFG_USE_YABANPAY_ALIPAY,
