@@ -366,6 +366,7 @@ export function urlFormat(params: string | { path: string; [key: string]: any },
                 return params.path;
         }
     }
+    return "";
 }
 
 export function formatDate(date: Date, format = "yyyy-MM-dd"): string {

@@ -99,7 +99,7 @@ export interface StoreDetailData {
     shopLongitude: number;
     shopLatitude: number;
     shopTips: null;
-    shopId: null;
+    shopId: number | null;
     shopTitle: string;
     inServiceRange?: boolean;
     // 携带配送类型查询详情时返回：当前地址是否在门店的同城/快递配送范围内

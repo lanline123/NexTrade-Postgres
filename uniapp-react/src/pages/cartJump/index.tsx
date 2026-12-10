@@ -829,7 +829,7 @@ export default function CartJump() {
                                                                         <View className="photo-img">
                                                                             <Image className="cart-product-image" src={productImage(goods)} mode="aspectFill" />
                                                                             {cartProductStyleMap[goods.productId]?.borderImage && (
-                                                                                <Image className="product-style-border" src={cartProductStyleMap[goods.productId].borderImage} mode="scaleToFill" />
+                                                                                <Image className="product-style-border" src={cartProductStyleMap[goods.productId].borderImage ?? ""} mode="scaleToFill" />
                                                                             )}
                                                                             {isProductUnavailable(goods) ? (
                                                                                 <View className="cart-notice-row">{t("已下架")}</View>

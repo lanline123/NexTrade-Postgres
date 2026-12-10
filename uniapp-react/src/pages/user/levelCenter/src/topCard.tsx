@@ -234,7 +234,7 @@ export default function TopCard({ list = [] }: Props) {
                                 <>
                                     {/* 自定义权益 */}
                                     <View className="icon_wapper">
-                                        <Image className="icon" src={item?.icon} />
+                                        <Image className="icon" src={item?.icon ?? ""} />
                                     </View>
                                     <View className="name">{item?.name}</View>
                                 </>

@@ -228,7 +228,7 @@ export default function StyleThreeCate({ height: heightProp = 0, module = {} as 
                                                     {item.productId != null && styleMap[item.productId]?.borderImage && (
                                                         <Image
                                                             className="product-style-border"
-                                                            src={item.productId != null ? styleMap[item.productId]?.borderImage : ""}
+                                                            src={item.productId != null ? styleMap[item.productId]?.borderImage ?? "" : ""}
                                                             mode="scaleToFill"
                                                         />
                                                     )}

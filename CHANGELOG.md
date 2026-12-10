@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · H5 strict 分阶段收紧（3/6）：开启 strictNullChecks 并修复 28 处（TD-006 子项 2）
+
+### 变更
+
+- **本批开启**：`uniapp-react/tsconfig.json` 新增 `strictNullChecks: true`。该子项单独计量（试运行分支、基线 `ffad41d6`）为 **28 个错误 / 25 个文件**，全部修复（共动 27 个文件，明细如下）。**同时订正 2/6 批次的开启顺序**：`strictPropertyInitialization` 单独开启时 tsc 报 TS5052（该选项必须与 strictNullChecks 同时指定，计量时被文件级错误统计漏计），本批开启 strictNullChecks 后该配置错误一并消除。
+- **边框图 `borderImage`（15 处 / 13 个文件）**：守卫式渲染内的 `src={styleMap[id].borderImage}` 统一改 `?? ""` 兜底（守卫已保证运行时为非空串，行为不变）：rec-product、article/ProductItem、buyerShowDetail、cart、cartJump、customPage 的 groupon/product（3 处）/productGrouping/seckill/seckill2、salesman/list、collectProduct、historyProduct、styleThreeCate。
+- **其余逐项**：imageSearchEntry 的 ref 改 `useRef<T | null>(null)`（React 类型下 RefObject.current 只读）；commonBuyButton 渐变类型缺省回落出厂默认 `"leftRight"`；imageBox、myService、topCard 的可空图片地址 `?? ""`；StoreCardStore 的 `arr` 显式标注 `DateStockList[][]`（原由空数组字面量推断为 never[]）；TotalCardStore 账期金额条件改 `(creditAmount ?? 0) > 0`（与原真值判断等价）；productComment 的 `renderRate(commentRank ?? 0)`；productGrouponTitle 的 fontStyle 改条件展开（非 vortmall 时不下发 fontSize，与原 undefined 等价）；`types/store/store.d.ts` 的 `StoreDetailData.shopId` 由样本生成的 `null` 订正为 `number | null`；`utils/format.ts` 的 `urlFormat` 补齐空对象入参时的 `return ""`（原隐式返回 undefined、与声明返回类型不符）。
+- **未用抑制手段**：本批零 `ts-ignore`/`ts-expect-error`、零新增 `as any`。功能来源：我方新增（债务治理，除 urlFormat 空对象入参由 undefined 改为 "" 外无行为变更）。
+
 ## 2026-12-10 批次 · Admin 组件抽取 C5：值格式化收敛（PR #12 治理 C，PR-ui-05）
 
 ### 变更

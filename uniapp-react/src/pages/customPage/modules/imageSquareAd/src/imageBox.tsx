@@ -17,7 +17,7 @@ export default function ImageBox({ src }: Props) {
             <View className="item-img-bg" style={`background-image: url(${imageFormat(src ?? "")});`} />
             {/* TigImage 不接收 className，旧 <tig-image class="item-img"> 的样式由外层 View 承接 */}
             <View className="item-img">
-                <TigImage mode="widthFix" src={src} />
+                <TigImage mode="widthFix" src={src ?? ""} />
             </View>
         </View>
     );

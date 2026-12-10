@@ -267,7 +267,7 @@ export default function ProductGrouping({ module }: Props) {
                                                     />
                                                 )}
                                                 {!item.__isBanner && styleMap[item.productId]?.borderImage && (
-                                                    <Image className="product-style-border" src={styleMap[item.productId].borderImage} mode="scaleToFill" />
+                                                    <Image className="product-style-border" src={styleMap[item.productId].borderImage ?? ""} mode="scaleToFill" />
                                                 )}
                                             </View>
                                             <View

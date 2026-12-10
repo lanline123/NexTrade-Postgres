@@ -52,7 +52,7 @@ export default function MyService({ data = [], menuType = 1 }: { data: ServiceIt
                     {list.map((item, index) => (
                         <View className="service-item" key={index} onClick={() => handleClick(item)}>
                             <View className="service-icon">
-                                <TigImage src={staticResource(item.picUrl)} />
+                                <TigImage src={staticResource(item.picUrl ?? "")} />
                             </View>
                             <View className="service-label">
                                 {t(item.picTitle ?? "")}

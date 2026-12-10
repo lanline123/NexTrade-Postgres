@@ -70,7 +70,7 @@ export default function RecProduct({ url }: Props) {
                         <View className="rec-img-wrap">
                             <Image className="rec-img" mode="widthFix" src={productImage(item as any)} />
                             {styleMap[item.productId]?.borderImage && (
-                                <Image className="product-style-border" mode="scaleToFill" src={styleMap[item.productId].borderImage} />
+                                <Image className="product-style-border" mode="scaleToFill" src={styleMap[item.productId].borderImage ?? ""} />
                             )}
                         </View>
                         <View className="info">

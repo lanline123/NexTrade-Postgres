@@ -151,7 +151,7 @@ export default function Seckill2({ module }: Props) {
                                                     {styleMap[item.productId]?.borderImage && (
                                                         <Image
                                                             className="product-style-border"
-                                                            src={styleMap[item.productId].borderImage}
+                                                            src={styleMap[item.productId].borderImage ?? ""}
                                                             mode="scaleToFill"
                                                         />
                                                     )}

@@ -155,7 +155,7 @@ export default function ProductComment({ productId, shopId }: Props) {
                                     </View>
                                     <View>
                                         <Text>{item.username}</Text>
-                                        {renderRate(item.commentRank)}
+                                        {renderRate(item.commentRank ?? 0)}
                                     </View>
                                 </View>
                                 <View className="time">{item.addTime}</View>

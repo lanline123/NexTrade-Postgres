@@ -103,7 +103,7 @@ export default function ArticleProductItem({ productIds = [] }: Props) {
                             {styleMap[product.productId]?.borderImage && (
                                 <Image
                                     className="product-style-border"
-                                    src={styleMap[product.productId].borderImage}
+                                    src={styleMap[product.productId].borderImage ?? ""}
                                     mode="scaleToFill"
                                 />
                             )}

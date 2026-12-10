@@ -80,7 +80,7 @@ export default function CommonBuyButton({
             const followTheme = isLegacyBg(colorA) && isLegacyBg(colorB);
             const a = followTheme ? "var(--general)" : colorA;
             const b = followTheme ? "var(--general)" : colorB;
-            str = `background-image: linear-gradient(${gradientMap[options.gradientType]}, ${a}, ${b});`;
+            str = `background-image: linear-gradient(${gradientMap[options.gradientType ?? "leftRight"]}, ${a}, ${b});`;
         } else {
             str = `background-color:${isLegacyBg(colorA) ? "var(--general)" : colorA};`;
         }

@@ -155,7 +155,7 @@ export default function TotalCardStore({
                         </View>
                     </View>
                 )}
-                {(total as Total).creditAmount && (total as Total).creditAmount > 0 && (
+                {((total as Total).creditAmount ?? 0) > 0 && (
                     <View className="total-card-item">
                         <View className="total-card-item-left">{t("使用账期")}</View>
                         <View className="total-card-item-right">

@@ -515,7 +515,7 @@ export default function BuyerShowDetail() {
                                         {buyerShowProductStyleMap[item.productId]?.borderImage && (
                                             <Image
                                                 className="product-style-border"
-                                                src={buyerShowProductStyleMap[item.productId].borderImage}
+                                                src={buyerShowProductStyleMap[item.productId].borderImage ?? ""}
                                                 mode="scaleToFill"
                                             />
                                         )}

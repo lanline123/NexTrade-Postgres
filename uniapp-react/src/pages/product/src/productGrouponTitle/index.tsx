@@ -140,7 +140,7 @@ export default function ProductGrouponTitle({
                                             priceData={productOriginPrice}
                                             fontStyle={{
                                                 textDecoration: "line-through",
-                                                fontSize: vortmall ? "28rpx" : undefined,
+                                                ...(vortmall ? { fontSize: "28rpx" } : {}),
                                                 color: originPriceColor
                                             }}
                                         />

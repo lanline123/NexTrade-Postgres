@@ -31,7 +31,7 @@ export default function ImageSearchEntry({ shopId, size = "40rpx", color = "#666
         void fetchCapabilities();
     }, [fetchCapabilities]);
 
-    const sourceSheetRef = useRef<ImageSearchSourceSheetRef>(null);
+    const sourceSheetRef = useRef<ImageSearchSourceSheetRef | null>(null);
     // ref 回调保持稳定，避免每次渲染重挂载
     const setSourceSheetRef = useCallback((instance: ImageSearchSourceSheetRef | null) => {
         sourceSheetRef.current = instance;

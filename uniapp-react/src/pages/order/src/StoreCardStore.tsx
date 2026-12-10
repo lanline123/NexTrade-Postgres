@@ -114,7 +114,7 @@ export default function StoreCardStore({
     const dateStockListGrouped = (() => {
         const grouped: { [key: string]: DateStockList[] } = {};
 
-        let arr = [];
+        let arr: DateStockList[][] = [];
 
         dateStockList.forEach((item) => {
             const arr = item.stockDate.split("-");
