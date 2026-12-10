@@ -104,7 +104,7 @@ impl OutboxService {
     /// 执行收尾：成功标记完成，失败释放回待处理（退避/死信由
     /// 仓储按 attempts 判定）。收尾本身失败只记日志——事件仍处
     /// 处理中，租约到期后会被重新认领，不丢。
-    pub async fn finish(&self, ev: &OutboxEvent, result: Result<(), String>) {
+    pub async fn finish(&self, ev: &OutboxEvent, result: std::result::Result<(), String>) {
         match result {
             Ok(()) => {
                 if let Err(e) = self
@@ -146,7 +146,7 @@ impl OutboxService {
     pub async fn execute_pay_settle_claimed(
         &self,
         ev: &OutboxEvent,
-    ) -> Result<(), String> {
+    ) -> std::result::Result<(), String> {
         let pay_sn = ev
             .payload
             .get("pay_sn")
@@ -170,7 +170,7 @@ impl OutboxService {
     pub async fn execute_refund_settle_claimed(
         &self,
         ev: &OutboxEvent,
-    ) -> Result<(), String> {
+    ) -> std::result::Result<(), String> {
         let paylog_id = ev
             .payload
             .get("paylog_id")
@@ -217,7 +217,7 @@ impl OutboxService {
     pub async fn execute_stock_restore_claimed(
         &self,
         ev: &OutboxEvent,
-    ) -> Result<(), String> {
+    ) -> std::result::Result<(), String> {
         let product_id = ev
             .payload
             .get("product_id")
@@ -265,7 +265,7 @@ impl OutboxService {
     pub async fn execute_refund_execute_claimed(
         &self,
         ev: &OutboxEvent,
-    ) -> Result<(), String> {
+    ) -> std::result::Result<(), String> {
         let refund_id = ev
             .payload
             .get("refund_id")

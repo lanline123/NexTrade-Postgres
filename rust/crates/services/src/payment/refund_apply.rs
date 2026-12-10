@@ -1085,7 +1085,7 @@ impl RefundApplyService {
         refund_id: i32,
         origin: &str,
         exempt: bool,
-    ) -> Result<(), String> {
+    ) -> std::result::Result<(), String> {
         let Some(apply) = self
             .repos
             .payment

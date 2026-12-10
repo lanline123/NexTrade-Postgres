@@ -27,6 +27,8 @@
 - **未覆盖（如实登记）**：渠道退款主动查单（各渠道无统一 query 接口）、四方对账任务、取消链的预约/礼品卡/礼物联动事件化、管理端 outbox 查看/重放 UI、按 paylog_id 的 `mark_paid` 管理路径未接事件。
 - **部署状态**：本批只落 main，**未部署**；迁移待部署窗口执行（可与下一次后端部署同批）。
 
+- **编译修复（同批）**：`OutboxService` 执行体与 `run_refund_execution_from_outbox` 的 `std::result::Result<(), String>` 返回类型补全限定——初版误用服务层 `Result` 别名（单泛型）致 check-rust E0107 全红，已修正，行为不变。
+
 ## 2026-12-10 批次 · H5 strict 2/6 回退：撤回 strictPropertyInitialization（TS5052 致 CI 全红）
 
 ### 变更
