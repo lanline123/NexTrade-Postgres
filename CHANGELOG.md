@@ -1,3 +1,13 @@
+## 2026-12-10 批次 · PC 首页性能：热访问 CLS 间歇回流定性与修复（HP-CLS）
+
+### 变更
+
+- **定性结论：原有毛病为根源，阶段三模块异步化放大，非阶段三新引入。** 扩大采样（chrome-headless-shell、1440×900、同 context 热缓存、prime 后 12 次×12s 观察窗）：现网改造后版本 3/12（25%）出现单帧 0.27469 的 layout-shift（约 1.4s、受影响 run CLS 0.2815，其余 0.0068–0.0074），shift sources 为 `.decorate-renderer__module.home-warp__item` 多个模块。回滚点旧包（pc_pre_perf6，commit 44d105e / BUILD_ID 1TVuebyAyo5bOq1PBIHI-）本机 next start 同法采样：6/12 出现大 shift、受影响 CLS 0.0746（单帧 0.0146–0.0586、约 950–1240ms、sources 同为 home-warp__item 同一纵带），干净 run CLS 0.0014，呈奇偶交替。两版 shift 元素与机制完全对应，改造后单帧幅度约旧版 3.8 倍。
+- **根因机制**：阶段二预取分层下，首页 13 个模块中无通栏模块，关键界只覆盖首个内容模块（pc-home-quick-nav，不取数），其余 10 个可预取模块全部为非关键；非关键模块仅在 30s 模块缓存已结算时才注水（__initialData），缓存未命中/过期时不注水、改走客户端取数，期间各模块临时态高度与数据态不一致（pc-product 仅标题壳 62px → 数据态 420–764px；pc-product-group 骨架 columns×3=18 张约 1311px → 510px；pc-recommend-product 壳 62px → 714px），数据到达整段跳变。逐帧状态 + 文档 __initialData 计数相关性实证：注水 10/10 的 6 次零 shift，注水 0 的 2 次大 shift（约 0.57 / 0.27）；从未出现 Suspense fallback 状态。阶段三 next/dynamic 把各模块的临时态→数据态切换推迟并同步化到同一帧，故单帧幅度放大。server-prefetch.ts 在旧版与现版逐字相同，page.tsx 唯一差异为旧版不传 criticalCount。
+- **修复（提交 a0a97737，5 文件，不改变模块展示语义与顺序）**：① `server-prefetch.ts` 非关键预取宽限等待——未就绪条目在 SSR 内最多再等 1200ms（NONCRITICAL_GRACE_MS，Promise.race 封顶）让其结算后注水，超时仍回落客户端取数；文件头与 PrefetchDecorateOptions 注释同步 HP-CLS 口径。② 客户端取数兜底骨架按预期个数占位：`prefetch-shared.ts` 新增 decorateProductListExpectedSize（与取数 size 同口径）；PcProduct loading 时按预期商品数（上限 columns×4）渲染同构骨架卡（photo 1:1 + 两行 dec-skeleton-line，卡高与真实卡差约 4px）；ProductGroup 首次骨架数对 ids 型分组改用 productList 有效个数（productGroup/all 型维持 columns×3）。③ `app/page.tsx` HP-01 注释改宽限等待口径。
+- **部署**：build-pc run 48517377964（head a0a97737）success，产物 nextrade-pc.tgz sha256 与包内记录一致、三件套齐备；服务器冒烟（隔离目录 + 线上 package.json/node_modules）冷实例首访 __initialData=10/10、首页/登录 200（旧版同法首访为 0）；换包上线 BUILD_ID zIG01yCgrkQI5dZA84HOO，回滚点 /www/backup/pc_pre_clsfixed（上一构建 csssplit 版 OrwAXBcn1ckZR02gQWiLM），public/ 逐文件 md5 核对一致，服务 active、首页/登录/搜索/HTTPS 均 200。
+- **复测闭环（同法）**：trace 采样 8/8 注水 10/10、零 shift（含 30s 静置后冷模块缓存首访，宽限等待生效的直接证据）；热缓存 12/12 CLS 0.0068–0.0074、无 >0.1 间歇 shift（修复前 3/12 为 0.2815）；冷缓存中位 CLS LAN 0.0073 / Slow 4G 0.0075（基线带 0.007–0.009）。代价如实登记：模块缓存过期窗口内的请求 TTFB 上升、封顶约 1.2s（生产冒烟冷实例 10/10 在宽限内结算；本机经代理冷实例 9/10、prefetch 段 1209.8ms 触顶）；复测期 VM 出口代理至 OSS 图片主机路径拥塞（数十图片请求悬挂、load 事件超时），FCP/LCP 本轮不可比、未宣称，goto 改 domcontentloaded 后完成采样（CLS 观察口径不变）。
+
 ## 2026-12-10 批次 · PC 首页性能：core-pages / pages-source 大块 CSS 按域切分专项
 
 ### 变更
