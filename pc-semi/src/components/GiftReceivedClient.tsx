@@ -11,13 +11,17 @@ import Link from 'next/link';
 import { Button, Card, Empty, Toast } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { getReceivedGifts, type GiftReceivedVO } from '@/lib/gift-api';
+import { GiftListSkeleton } from './MemberLoadingSkeleton';
 
 export default function GiftReceivedClient() {
   const { t } = useTranslation();
   const [list, setList] = useState<GiftReceivedVO[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
+  const load = () => {
+    setLoaded(false);
+    setFailed(false);
     (async () => {
       try {
         const data = await getReceivedGifts();
@@ -25,13 +29,35 @@ export default function GiftReceivedClient() {
       } catch (e) {
         Toast.error({ content: e instanceof Error ? e.message : t('加载失败') });
         setList([]);
+        setFailed(true);
       } finally {
         setLoaded(true);
       }
     })();
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t]);
 
-  if (loaded && list.length === 0) {
+  // 加载期骨架（阶段 4）：此前 loaded 前渲染空容器、右侧整块空白
+  if (!loaded) {
+    return <GiftListSkeleton />;
+  }
+
+  // 失败与空态分开呈现（此前失败也落「还没有收到礼物」空态，易误读为无礼物）
+  if (failed) {
+    return (
+      <Card>
+        <Empty title={t('加载失败')} description={t('礼物列表暂时无法加载，请稍后重试')}>
+          <Button onClick={load}>{t('重新加载')}</Button>
+        </Empty>
+      </Card>
+    );
+  }
+
+  if (list.length === 0) {
     return (
       <Card>
         <Empty title={t('还没有收到礼物')} />

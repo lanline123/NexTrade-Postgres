@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Button, Modal, Toast } from '@douyinfe/semi-ui';
 import Right from '@icon-park/react/es/icons/Right';
 import { apiGet, apiPost } from '@/lib/client-api';
+import { SecurityFormSkeleton } from './MemberLoadingSkeleton';
 
 import { useTranslation } from 'react-i18next';
 interface UserInfo { mobile?: string; email?: string; }
@@ -22,6 +23,7 @@ export default function SecurityClient() {
     const { t } = useTranslation();
   const [user, setUser] = useState<UserInfo>({});
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const [pwdOpen, setPwdOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -41,9 +43,11 @@ export default function SecurityClient() {
   const [bindSubmitting, setBindSubmitting] = useState(false);
 
   const refresh = () => {
+    setLoading(true);
+    setLoadFailed(false);
     apiGet<UserInfo>('user/user/detail')
       .then(setUser)
-      .catch(() => undefined)
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   };
 
@@ -187,8 +191,16 @@ export default function SecurityClient() {
         <div className="title-or-tabs">
           <span>{t('账户安全')}</span>
         </div>
-        {loading && <div className="no-result">{t('加载中')}</div>}
-        <div className="security-info" hidden={loading}>
+        {/* 加载期表单几何骨架（阶段 4）：此前仅一行「加载中」；失败显式呈现，
+            不再落到「未绑定」误导（refresh 失败此前被静默吞掉） */}
+        {loading && <SecurityFormSkeleton />}
+        {!loading && loadFailed && (
+          <div className="no-result">
+            <span>{t('账户安全信息加载失败')}</span>{' '}
+            <Button onClick={refresh}>{t('重新加载')}</Button>
+          </div>
+        )}
+        <div className="security-info" hidden={loading || loadFailed}>
           <ul className="table">
             <li className="col">
               <div className="title">{t('手机')}</div>

@@ -24,6 +24,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
+import MemberLoadingSkeleton from './MemberLoadingSkeleton';
 import FormatPrice from '@/components/FormatPrice';
 
 import { useTranslation } from 'react-i18next';
@@ -332,7 +333,7 @@ export default function AfterSalesApplyClient({ orderId, itemId }: { orderId: nu
       </div>
 
       <div className="log-return-content">
-        {loading ? null : (
+        {loading ? <MemberLoadingSkeleton variant="content" /> : (
           <>
             <div className="info-card">
               <table>

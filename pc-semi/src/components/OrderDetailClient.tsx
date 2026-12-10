@@ -277,6 +277,8 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
         try {
           await apiPost('user/order/confirmReceipt', { id: orderId });
           Toast.success({ content: '已确认收货' });
+          // 通知左侧 MemberNav 刷新角标（待评价数变化；阶段 4 补发，列表页已有）
+          window.dispatchEvent(new Event('member-badges-changed'));
           load();
         } catch (error) {
           Toast.error({ content: error instanceof Error ? error.message : '操作失败' });
@@ -293,6 +295,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
         try {
           await apiPost('user/order/delOrder', { id: orderId });
           Toast.success({ content: '订单已删除' });
+          window.dispatchEvent(new Event('member-badges-changed'));
           window.location.replace('/member/order/list');
         } catch (error) {
           Toast.error({ content: error instanceof Error ? error.message : '删除失败' });
@@ -790,7 +793,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
         visible={cancelVisible}
         orderId={orderId}
         onClose={() => setCancelVisible(false)}
-        onSuccess={load}
+        onSuccess={() => { window.dispatchEvent(new Event('member-badges-changed')); load(); }}
       />
 
       {/* 取消并退款弹窗（我方新增） */}
@@ -798,7 +801,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
         visible={paidCancelVisible}
         orderId={orderId}
         onClose={() => setPaidCancelVisible(false)}
-        onSuccess={load}
+        onSuccess={() => { window.dispatchEvent(new Event('member-badges-changed')); load(); }}
       />
 
       {/* 物流跟踪（LogisticsTracking 对照） */}

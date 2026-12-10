@@ -59,3 +59,113 @@ export default function MemberLoadingSkeleton({ variant = 'shell' }: { variant?:
     </main>
   );
 }
+
+/**
+ * 业务页数据加载骨架（性能专项阶段 4，我方新增）：路由 loading.tsx 只覆盖
+ * RSC 到达前，页内客户端取数期此前多为整块空白/一行「加载中」。以下骨架
+ * 几何对齐各页实际列表（尺寸取自对应 SCSS/组件内联值），只占内容区、
+ * 不顶框架布局；aria-busy 供辅助技术感知，真实数据到达整块替换。
+ */
+const rows = (count: number) => Array.from({ length: count }, (_, index) => index);
+
+/** 礼物列表：Semi Card（标题行+留言/状态行+订单行+56px 商品行+脚注），卡间距 16。 */
+export function GiftListSkeleton() {
+  return (
+    <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {rows(2).map((index) => (
+        <div key={index} style={{ border: '1px solid #e8eaed', borderRadius: 6, padding: 20, display: 'grid', gap: 10 }}>
+          <div style={block(22, '42%')} />
+          <div style={block(16, '64%')} />
+          <div style={block(16, '36%')} />
+          <div style={{ ...block(16, '52%'), marginTop: 8 }} />
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <div style={block(56, 56)} />
+            <div style={{ flex: 1, display: 'grid', gap: 8 }}>
+              <div style={block(16, '72%')} />
+              <div style={block(14, '18%')} />
+            </div>
+          </div>
+          <div style={block(14, '48%')} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 账户安全：3 行 .col（高 60、间距 10，member-pages-security.scss），行内左标题右账号/动作。 */
+export function SecurityFormSkeleton() {
+  return (
+    <div aria-busy="true">
+      {rows(3).map((index) => (
+        <div
+          key={index}
+          style={{
+            height: 60,
+            borderRadius: 6,
+            background: 'rgb(247, 248, 252)',
+            marginBottom: 10,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0 20px',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div style={block(18, 72)} />
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+            <div style={block(16, 120)} />
+            <div style={block(16, 36)} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 我的优惠券：两列栅格 gap16、券卡 min-height 108（member-pages-coupon.scss）。 */
+export function CouponGridSkeleton() {
+  return (
+    <div aria-busy="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, gridColumn: '1 / -1' }}>
+      {rows(4).map((index) => (
+        <div key={index} style={{ minHeight: 108, border: '1px solid #e8eaed', borderRadius: 6, padding: 11, boxSizing: 'border-box', display: 'grid', gap: 10, alignContent: 'start' }}>
+          <div style={block(28, '38%')} />
+          <div style={block(16, '68%')} />
+          <div style={block(14, '52%')} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 地址列表：两列栅格 gap8、卡 padding15（member-pages-address.scss），卡高约 150。 */
+export function AddressCardsSkeleton() {
+  return (
+    <div aria-busy="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, gridColumn: '1 / -1' }}>
+      {rows(4).map((index) => (
+        <div key={index} style={{ border: '1px solid #e0e1e5', borderRadius: 4, padding: 15, boxSizing: 'border-box', display: 'grid', gap: 10, alignContent: 'start', minHeight: 150 }}>
+          <div style={block(20, '56%')} />
+          <div style={block(16, '88%')} />
+          <div style={block(16, '64%')} />
+          <div style={{ ...block(16, '34%'), marginTop: 12 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 余额明细：行式列表（标题/时间两行 + 右侧金额），行高约 52。 */
+export function BalanceRowsSkeleton() {
+  return (
+    <div aria-busy="true">
+      {rows(5).map((index) => (
+        <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f0f1f4' }}>
+          <div style={{ display: 'grid', gap: 8, flex: 1 }}>
+            <div style={block(16, '34%')} />
+            <div style={block(14, '52%')} />
+          </div>
+          <div style={block(18, 72)} />
+        </div>
+      ))}
+    </div>
+  );
+}

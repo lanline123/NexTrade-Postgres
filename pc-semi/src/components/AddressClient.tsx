@@ -29,6 +29,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Toast } from '@douyinfe/semi-ui';
+import { AddressCardsSkeleton } from './MemberLoadingSkeleton';
 import Edit from '@icon-park/react/es/icons/Edit';
 import Delete from '@icon-park/react/es/icons/Delete';
 import Plus from '@icon-park/react/es/icons/Plus';
@@ -167,7 +168,7 @@ export default function AddressClient() {
             <div className="address-info">
                 <div className="card-list">
                     {loading ? (
-                        <div className="no-result">{t('加载中...')}</div>
+                        <AddressCardsSkeleton />
                     ) : rows.length ? (
                         <>
                             {rows.map((address) => {

@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { Button, Card, Toast } from '@douyinfe/semi-ui';
 import { apiGet } from '@/lib/client-api';
 import MemberCouponCard, { MemberCouponCardData } from '@/components/MemberCouponCard';
+import { CouponGridSkeleton } from './MemberLoadingSkeleton';
 
 import { useTranslation } from 'react-i18next';
 
@@ -126,14 +127,14 @@ export default function CouponClient() {
                                 </div>
                             ) : null}
                         </>
+                    ) : loading ? (
+                        <CouponGridSkeleton />
                     ) : (
                         <div className="no-result">
-                            {loading ? null : (
-                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                    <img className="empty-img" src="/assets/images/empty-box.png" alt="" />
-                                    <div className="empty-text">{t('您还没有优惠券')}</div>
-                                </div>
-                            )}
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                                <img className="empty-img" src="/assets/images/empty-box.png" alt="" />
+                                <div className="empty-text">{t('您还没有优惠券')}</div>
+                            </div>
                         </div>
                     )}
                 </div>

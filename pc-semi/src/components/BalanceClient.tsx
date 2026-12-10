@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card } from '@douyinfe/semi-ui';
 import { apiGet } from '@/lib/client-api';
+import { BalanceRowsSkeleton } from './MemberLoadingSkeleton';
 
 import { useTranslation } from 'react-i18next';
 import { formatPrice } from '@/lib/currency';
@@ -74,7 +75,7 @@ export default function BalanceClient() {
       </Card>
       <Card className="member-card" title={t('余额明细')}>
         {loading ? (
-          <p>{t('余额记录加载中...')}</p>
+          <BalanceRowsSkeleton />
         ) : error ? (
           <p>{error}</p>
         ) : rows.length ? (

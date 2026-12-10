@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Modal, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
+import MemberLoadingSkeleton from './MemberLoadingSkeleton';
 
 import { useTranslation } from 'react-i18next';
 import { formatDisplayPriceWithExact, formatPrice } from '@/lib/currency';
@@ -259,6 +260,8 @@ export default function AfterSalesDetailClient({ id }: { id: number }) {
         try {
           await apiPost('user/aftersales/confirmExchange', { aftersaleId: detail?.aftersaleId || id });
           Toast.success({ content: '确认成功' });
+          // 通知左侧 MemberNav 刷新角标（售后红点可能清除；阶段 4 补发）
+          window.dispatchEvent(new Event('member-badges-changed'));
           load();
         } catch (error) {
           Toast.error({ content: error instanceof Error ? error.message : '确认失败' });
@@ -316,6 +319,8 @@ export default function AfterSalesDetailClient({ id }: { id: number }) {
         returnPic: returnPic.map((picUrl) => ({ picUrl })),
       });
       Toast.success({ content: '提交成功' });
+      // 回寄信息提交后售后红点（待寄回）可能清除，通知 MemberNav 刷新（阶段 4 补发）
+      window.dispatchEvent(new Event('member-badges-changed'));
       setLogInfo('');
       setReturnPic([]);
       load();
@@ -326,7 +331,8 @@ export default function AfterSalesDetailClient({ id }: { id: number }) {
     }
   };
 
-  if (loading) return <div className="log-return-content"></div>;
+  // 加载期骨架（阶段 4）：此前返回空 div、右侧整块空白
+  if (loading) return <div className="log-return-content"><MemberLoadingSkeleton variant="content" /></div>;
   if (needLogin) {
     return (
       <Card className="cart-state">
