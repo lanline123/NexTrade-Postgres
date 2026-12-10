@@ -1,3 +1,16 @@
+## 2026-12-10 批次 · PC 收银台布局几何对原版（容器/金额/渠道卡/按钮/线下 tabs）
+
+### 变更
+
+- **背景**：用户实页对比原版演示站收银台与现网 /order/pay 后指出布局仍不对。源码级逐项对比（原版 pay.vue + PageContainer/global.less vs 我方 PayClient/core-order/globals）确认五处几何偏离，均为移植层问题，业务口径（默认微信、成功弹窗、品牌图、金额口径）未动。
+- **容器**：原版单层 .container max1600/min1264/两侧38、margin-top:30；我方外层被 modern 覆盖为 1440/40（宽屏内容宽 1360 vs 原版 1524），main 另叠 padding 16/60（顶部共 46px）。globals 新增 .pc-pay-page > .pc-container 收回 1600/38、main padding 清零（同结算页先例，只作用于收银台）。
+- **金额字号**：我方 span.price 为纯文本，无原版 FormatPrice 的 .util/.num 子节点，28px/var(--price) 规则落空、金额按正文 12px 渲染；core-order 把字号/颜色落到 .price 本身。
+- **渠道卡**：原版 el-radio-group 换行、.tab 内容盒外框 168x49；我方 flex 不换行多渠道挤压卡片，全局 border-box 又把卡缩为 146x39。恢复 flex-wrap:wrap + content-box（余额卡同）。
+- **去付款钮**：原版内容盒外框 106x38，我方 border-box 压成 80x16；恢复 content-box。
+- **线下 tabs**：tig-tabs 此前无任何样式（裸链接平铺），按原版 el-tabs--border-card 几何补齐（页签 40px/左右20、激活白底、内容区 15px、边框 #dcdfe6）；tit_row h3/p 边距按原版 reset 清零。
+- **有意保留不回退**：pay_type_box/卡片圆角 6px（全站圆角归一，原版 8px）；Apple Pay 参数面板（我方自有展示）；差异 12/13/19 三项有意改动。
+- 功能来源：原版有（收银台布局几何）；本批为我方移植几何错误修复。
+
 ## 2026-12-10 批次 · 订单状态审计并入：退款回写/后台取消/余额守卫/筛选口径
 
 ### 变更

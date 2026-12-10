@@ -36,6 +36,12 @@
               .price {
                   align-items: baseline;
                   vertical-align: baseline;
+                  /* 我方 span.price 是纯文本（无原版 FormatPrice 的 .util/.num
+                     子节点），金额字号/颜色须落在 .price 本身：原版 .num 28px
+                     var(--price)；此前缺失使金额按正文 12px 渲染 */
+                  color: var(--price);
+                  font-size: 28px;
+                  line-height: 28px;
                   .util {
                       color: var(--price);
                       font-size: 16px;
@@ -68,17 +74,23 @@
                   color: #333;
                   font-size: 18px;
                   font-weight: 400;
-                  margin-right: 10px;
+                  margin: 0 10px 0 0;
               }
               p {
                   color: #999;
+                  margin: 0;
               }
           }
           .type_tab {
               display: flex;
+              /* 原版 el-radio-group 默认 flex-wrap:wrap，多渠道换行不挤压 */
+              flex-wrap: wrap;
               .tab {
                   border: 1px solid #d9d9d9;
                   cursor: pointer;
+                  /* 原版无全局 border-box：146x39 为内容盒，外框 168x49；
+                     我方全局 *{border-box} 使其缩为 146x39，此处恢复内容盒 */
+                  box-sizing: content-box;
                   height: 39px;
                   padding: 4px 5px 4px 15px;
                   background: #fff;
@@ -125,6 +137,8 @@
               }
 
               .balance-tab {
+                  box-sizing: content-box;
+                  height: 39px;
                   width: 180px;
                   padding: 4px 12px;
 
@@ -162,6 +176,32 @@
               display: flex;
               justify-content: flex-end;
               margin-top: 24px;
+          }
+          /* 线下区 tabs：原版 el-tabs--border-card 几何（此前 tig-tabs 无任何
+             样式，裸链接平铺）；页签高 40/左右 20，激活白底，内容区 15px */
+          .tig-tabs {
+              display: flex;
+              flex-wrap: wrap;
+              background: #f5f7fa;
+              border: 1px solid #dcdfe6;
+              border-bottom: 0;
+              .tab {
+                  display: inline-block;
+                  height: 40px;
+                  line-height: 40px;
+                  padding: 0 20px;
+                  color: #303133;
+                  cursor: pointer;
+                  border-right: 1px solid #dcdfe6;
+                  &.active {
+                      background: #fff;
+                      color: #333;
+                  }
+              }
+          }
+          .offline-pay-content {
+              border: 1px solid #dcdfe6;
+              padding: 15px;
           }
       }
 
@@ -248,6 +288,9 @@
           .btn {
               display: flex;
               align-items: center;
+              /* 原版内容盒：80x16 + padding 10px 12px + 边框 = 外框 106x38；
+                 我方全局 border-box 使其压成 80x16，此处恢复内容盒 */
+              box-sizing: content-box;
               background-color: var(--general);
               border: 1px solid var(--general);
               color: var(--main-text);
@@ -353,6 +396,12 @@
               .price {
                   align-items: baseline;
                   vertical-align: baseline;
+                  /* 我方 span.price 是纯文本（无原版 FormatPrice 的 .util/.num
+                     子节点），金额字号/颜色须落在 .price 本身：原版 .num 28px
+                     var(--price)；此前缺失使金额按正文 12px 渲染 */
+                  color: var(--price);
+                  font-size: 28px;
+                  line-height: 28px;
                   .util {
                       color: var(--price);
                       font-size: 16px;
@@ -385,17 +434,23 @@
                   color: #333;
                   font-size: 18px;
                   font-weight: 400;
-                  margin-right: 10px;
+                  margin: 0 10px 0 0;
               }
               p {
                   color: #999;
+                  margin: 0;
               }
           }
           .type_tab {
               display: flex;
+              /* 原版 el-radio-group 默认 flex-wrap:wrap，多渠道换行不挤压 */
+              flex-wrap: wrap;
               .tab {
                   border: 1px solid #d9d9d9;
                   cursor: pointer;
+                  /* 原版无全局 border-box：146x39 为内容盒，外框 168x49；
+                     我方全局 *{border-box} 使其缩为 146x39，此处恢复内容盒 */
+                  box-sizing: content-box;
                   height: 39px;
                   padding: 4px 5px 4px 15px;
                   background: #fff;
@@ -442,6 +497,8 @@
               }
 
               .balance-tab {
+                  box-sizing: content-box;
+                  height: 39px;
                   width: 180px;
                   padding: 4px 12px;
 
@@ -479,6 +536,32 @@
               display: flex;
               justify-content: flex-end;
               margin-top: 24px;
+          }
+          /* 线下区 tabs：原版 el-tabs--border-card 几何（此前 tig-tabs 无任何
+             样式，裸链接平铺）；页签高 40/左右 20，激活白底，内容区 15px */
+          .tig-tabs {
+              display: flex;
+              flex-wrap: wrap;
+              background: #f5f7fa;
+              border: 1px solid #dcdfe6;
+              border-bottom: 0;
+              .tab {
+                  display: inline-block;
+                  height: 40px;
+                  line-height: 40px;
+                  padding: 0 20px;
+                  color: #303133;
+                  cursor: pointer;
+                  border-right: 1px solid #dcdfe6;
+                  &.active {
+                      background: #fff;
+                      color: #333;
+                  }
+              }
+          }
+          .offline-pay-content {
+              border: 1px solid #dcdfe6;
+              padding: 15px;
           }
       }
 
@@ -565,6 +648,9 @@
           .btn {
               display: flex;
               align-items: center;
+              /* 原版内容盒：80x16 + padding 10px 12px + 边框 = 外框 106x38；
+                 我方全局 border-box 使其压成 80x16，此处恢复内容盒 */
+              box-sizing: content-box;
               background-color: var(--general);
               border: 1px solid var(--general);
               color: var(--main-text);

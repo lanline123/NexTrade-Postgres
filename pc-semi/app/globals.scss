@@ -2483,8 +2483,21 @@ img {
 
 /* ---------------- Pay ---------------- */
 
+/* 收银台容器恢复原版单层几何：原版 pay.vue 只有一层 CommonPageContainer
+   （.container max 1600 / min 1264 / 两侧 38，global.less:247-255），容器
+   margin-top:30（pay.vue scoped .container），页脚紧随 btn_box。我方此前
+   main.pc-pay-page padding:16px 0 60px 叠加内层 margin-top:30（顶部共 46px），
+   外层 .pc-container 又被 modern.scss 覆盖为 1440/40，宽屏内容宽仅 1360px
+   （原版 1524px）。此处收回与头部容器一致口径（同结算页先例），只作用于
+   收银台，不动 modern.scss 全站覆盖。 */
 .pc-pay-page {
-  padding: 16px 0 60px;
+  padding: 0;
+}
+
+.pc-pay-page > .pc-container {
+  max-width: var(--pc-home-max-width, 1600px);
+  padding-left: var(--pc-home-padding-x, 38px);
+  padding-right: var(--pc-home-padding-x, 38px);
 }
 
 .pc-pay {
