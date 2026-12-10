@@ -1,3 +1,11 @@
+## 2026-12-11 批次 · Admin 购买按钮样式页进不去修复（Semi ColorPicker 传字符串崩页）
+
+### 变更
+
+- **根因**：`admin-semi/src/pages/BuyStyleSettings.tsx` 五处 Semi `ColorPicker` 把 hex 字符串直接喂给 `value`；Semi 2.104 的 ColorPicker 要求 ColorValue 对象 `{hsva, rgba, hex}`，传字符串在 `renderPicker` 读 `hsva.h` 时抛 TypeError，且后台无 ErrorBoundary，整页渲染崩溃——用户实报「这个页面我进不去」。菜单/路由/chunk/接口四层经逐项核实均完好（现网产物五处注册齐全、chunk 与全部依赖 200、配置接口正常），断点只在页面渲染层。jsdom 跑现网 bundle 复现崩溃栈后定位。
+- **修复**：`AutoConfigPage` 已有的 `hexToColorValue`（其注释早已写明「传字符串会崩」）抽至共享 `admin-semi/src/utils/colorValue.ts`，新增 `toColorPickerValue`（非法/空值回落白色、仅影响控件显示不改表单原值）；购买按钮样式页五处、移动装修页 `DecorateMobilePages` 同类三处（背景色/选中色/未选色，选「自定义颜色」时同样崩）全部改走转换；`AutoConfigPage` 改引用共享实现并保留再导出。PcDecorateEditor 仅有未使用的 ColorPicker 导入、无实际渲染点，未动。
+- 功能来源：原版有·我方改口径（购买按钮样式页为我方新增功能，用户 2026-12-11 裁定保留；本批为崩溃修复，不改页面功能口径）。
+
 ## 2026-12-11 批次 · PC 会员中心性能专项阶段 3（会员 CSS 按域拆分）
 
 ### 变更

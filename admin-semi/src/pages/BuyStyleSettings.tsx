@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, Card, ColorPicker, Input, InputNumber, Radio, RadioGroup, Slider, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
+import { toColorPickerValue } from '../utils/colorValue';
 import { useI18n } from '../i18n';
 import GalleryPickerModal from '../components/GalleryPickerModal';
 import BuyBtnStylePicker, { H5_BUY_BTN_TYPE_OPTIONS } from '../components/BuyBtnStylePicker';
@@ -543,9 +544,11 @@ export default function BuyStyleSettings() {
           <Space align="center" spacing={12}>
             <Text strong>{t('图标颜色（统一/PC 样式）')}</Text>
             {/* Semi ColorPicker 自带方块色块样式，不依赖装修编辑器 CSS（修复色块塌陷）；
-                value 经 toPickerHex 归一仅供控件解析，表单原值不动 */}
+                value 必须是 ColorValue 对象（传 hex 字符串 renderPicker 读 hsva.h 崩页，
+                2026-12-11 实报「进不去」），经 toPickerHex 归一 + toColorPickerValue
+                转换后仅供控件解析，表单原值不动 */}
             <ColorPicker
-              value={toPickerHex(effectiveColor) as any}
+              value={toColorPickerValue(toPickerHex(effectiveColor))}
               onChange={(v: any) =>
                 setCfg((p) => ({ ...p, iconColor: typeof v === 'string' ? v : String(v?.hex || '') }))
               }
@@ -626,7 +629,7 @@ export default function BuyStyleSettings() {
 
           <ObjRow label={t('文字颜色')}>
             <ColorPicker
-              value={toPickerHex(obj.textColor || '#ffffff') as any}
+              value={toColorPickerValue(toPickerHex(obj.textColor || '#ffffff'))}
               onChange={(v: any) => setObj({ textColor: typeof v === 'string' ? v : String(v?.hex || '') })}
             />
             <Button theme="borderless" size="small" onClick={() => setObj({ textColor: '#ffffff' })}>
@@ -641,7 +644,7 @@ export default function BuyStyleSettings() {
 
           <ObjRow label={t('图标颜色（对象型）')}>
             <ColorPicker
-              value={toPickerHex(obj.iconColor || '#ffffff') as any}
+              value={toColorPickerValue(toPickerHex(obj.iconColor || '#ffffff'))}
               onChange={(v: any) => setObj({ iconColor: typeof v === 'string' ? v : String(v?.hex || '') })}
             />
             <Button theme="borderless" size="small" onClick={() => setObj({ iconColor: '#ffffff' })}>
@@ -666,12 +669,12 @@ export default function BuyStyleSettings() {
           <ObjRow label={t('渐变颜色')}>
             <Text type="tertiary">A</Text>
             <ColorPicker
-              value={toPickerHex(obj.gradientColorA || themeColor) as any}
+              value={toColorPickerValue(toPickerHex(obj.gradientColorA || themeColor))}
               onChange={(v: any) => setObj({ gradientColorA: typeof v === 'string' ? v : String(v?.hex || '') })}
             />
             <Text type="tertiary">B</Text>
             <ColorPicker
-              value={toPickerHex(obj.gradientColorB || themeColor) as any}
+              value={toColorPickerValue(toPickerHex(obj.gradientColorB || themeColor))}
               onChange={(v: any) => setObj({ gradientColorB: typeof v === 'string' ? v : String(v?.hex || '') })}
             />
             {objGradientFollowsTheme ? (

@@ -32,6 +32,7 @@ import { LinkField, type LinkValue } from '../components/LinkPicker';
 import { scheduleMobileEmbedPrefetch } from '../components/decorate/prefetchMobileEmbed';
 import ImageUploader from '../components/ImageUploader';
 import ColorField from '../components/ColorField';
+import { toColorPickerValue } from '../utils/colorValue';
 import type { ColumnConfig } from '../framework/types';
 import { THEME_PALETTES } from './themePalettes';
 
@@ -1333,7 +1334,7 @@ function MobileNavEditor({ id, onBack }: { id: number; onBack: () => void }) {
                 <Radio value={1}>{t('系统色')}</Radio>
                 <Radio value={2}>{t('自定义颜色')}</Radio>
               </RadioGroup>
-              {module.backgroundColorType === 2 ? <ColorPicker value={module.backgroundColor as any} onChange={(v: any) => setModule({ ...module, backgroundColor: typeof v === 'string' ? v : v.hex })} /> : null}
+              {module.backgroundColorType === 2 ? <ColorPicker value={toColorPickerValue(module.backgroundColor)} onChange={(v: any) => setModule({ ...module, backgroundColor: typeof v === 'string' ? v : v.hex })} /> : null}
             </>)}
             {fieldRow(t('背景圆角'), <RadioGroup value={module.cornerStyle} onChange={(e) => setModule({ ...module, cornerStyle: Number(e.target.value) })}>
               <Radio value={1}>{t('直角')}</Radio>
@@ -1347,8 +1348,8 @@ function MobileNavEditor({ id, onBack }: { id: number; onBack: () => void }) {
               </RadioGroup>
               {module.iconColorType === 2 ? (
                 <Space>
-                  <span style={{ color: '#969799', fontSize: 13 }}>{t('选中')}</span><ColorPicker value={module.selectedTextColor as any} onChange={(v: any) => setModule({ ...module, selectedTextColor: typeof v === 'string' ? v : v.hex })} />
-                  <span style={{ color: '#969799', fontSize: 13 }}>{t('未选')}</span><ColorPicker value={module.unselectedTextColor as any} onChange={(v: any) => setModule({ ...module, unselectedTextColor: typeof v === 'string' ? v : v.hex })} />
+                  <span style={{ color: '#969799', fontSize: 13 }}>{t('选中')}</span><ColorPicker value={toColorPickerValue(module.selectedTextColor)} onChange={(v: any) => setModule({ ...module, selectedTextColor: typeof v === 'string' ? v : v.hex })} />
+                  <span style={{ color: '#969799', fontSize: 13 }}>{t('未选')}</span><ColorPicker value={toColorPickerValue(module.unselectedTextColor)} onChange={(v: any) => setModule({ ...module, unselectedTextColor: typeof v === 'string' ? v : v.hex })} />
                 </Space>
               ) : null}
             </>)}
