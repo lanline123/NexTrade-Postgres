@@ -8,6 +8,8 @@
 .dec-pc-cat-simple {
   position: relative;
   width: 100%;
+  /* 原版 .simple-goodsbox margin-top:20px（此前预览缺失） */
+  margin-top: 20px;
 }
 
 .dec-pc-cat-simple__head {
@@ -52,6 +54,12 @@
   display: block;
   width: 100%;
   height: 100%;
+  transition: all 0.4s ease 0s;
+}
+
+.dec-pc-cat-simple__imgs:hover {
+  box-shadow: rgba(0, 0, 0, 0.1) 0px 0px 36px;
+  transform: scale(1.005);
 }
 
 .dec-pc-cat-simple__imgs img {
@@ -81,6 +89,26 @@
 .dec-pc-cat-simple__item {
   background-color: #fff;
   text-decoration: none;
+  transition: all 0.4s ease 0s;
+}
+
+.dec-pc-cat-simple__item:hover {
+  box-shadow: rgba(0, 0, 0, 0.1) 0px 0px 36px;
+  transform: translateY(-4px);
+}
+
+/* 活动边框叠加（对齐前台 .product-style-border：180×180 居中、z5、不挡点击） */
+.dec-pc-cat-simple__pic .dec-pc-cat-simple__border {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 180px;
+  height: 180px;
+  margin-left: -90px;
+  margin-top: -90px;
+  z-index: 5;
+  pointer-events: none;
+  object-fit: fill;
 }
 
 .dec-pc-cat-simple__pic {
@@ -143,6 +171,8 @@
   font-size: 12px;
   line-height: 16px;
   opacity: 0.5;
+  /* 原版 .oldprice 删除线（此前预览与前台 decorate-source 同缺，一并补） */
+  text-decoration: line-through;
 }
 
 /* 空态（前台无商品整块隐藏；编辑器保留标题 + 占位以便选中模块） */

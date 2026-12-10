@@ -9,18 +9,21 @@
  *     商品网格 4 列：图 180×180 / 名称 / 简介 / 价格行（现价粗体 + 市场价弱化）
  *     baseStyle=2：左侧大图（picList[0]，230px）+ 右侧网格（图高 210）
  *
- * 取数（与前台 useDecorateProductList / buildDecorateProductListQuery 一致，
- * 参数映射同编辑器 pc-product 预览）：/product/product/list
- *   productSelectType 1 → ids=逗号串&size=个数
- *   2 → categoryId=productCategoryId&page=1&size=productNumber
- *   3 → introType=productTag&page=1&size=productNumber
+ * 取数与前台共用同一契约（buildDecorateProductListQuery 口径）：
+ * /product/product/list?page=1 + 按 productSelectType 分支
+ *   1 → ids=逗号串&size=个数；2 → categoryId&size=productNumber；
+ *   3 → introType&size=productNumber；4 → 全部商品（我方新增，前台同有）
+ *   module.shopId>0 时带 shopId（此前预览缺失）；不带 productStatus/
+ *   checkStatus（此前预览独有、与前台结果集不一致，已摘除）。
+ * 活动边框同前台 useProductStyleMap：batchActiveStyle 批量取后叠加。
+ * 价格同前台 FormatPrice 口径：符号取 base 配置 dollarSign（缺失回落 ¥），
+ * 现价整数/小数分段且 .00 省略，市场价走 displayPrice 缩写（万/亿阶梯，
+ * 配置取 common/config/priceDisplay，缺失用内置默认同前台）。
  *
- * 与前台差异：
+ * 与前台差异仅剩编辑器专属两项：
  * 1. 前台无商品时整块不渲染（return null）；编辑器保留标题行 + 空态占位，
  *    否则模块在画布上不可见、不可选中（与 pc-recommend-product 预览同口径）；
- * 2. 活动边框图（useProductStyleMap）编辑器不取，商品图不叠边框；
- * 3. 链接一律 javascript:; 不跳转；市场价前台走 FormatPrice 的 displayPrice
- *    缩写口径，编辑器用统一 formatPrice 全额显示。
+ * 2. 链接一律 javascript:; 不跳转。
  */
 import { useEffect, useMemo, useState } from 'react';
 import { apiGet } from '../../../../api';
@@ -82,14 +85,107 @@ function titleTextOf(raw: any): string {
   return typeof raw === 'string' ? raw : (raw?.titleText as string) || '';
 }
 
-function formatPrice(price?: number | string): string {
-  if (price === undefined || price === null) return '¥0.00';
+/* ---- 价格格式化（口径同前台 FormatPrice + lib/currency） ----
+ * 符号：base 配置 dollarSign；市场价缩写：priceDisplay 配置的 CNY 阶梯。
+ * 两份配置模块级缓存只取一次，失败回落 ¥ + 内置万/亿阶梯（同前台默认）。 */
+interface PriceDisplayRule { at: number; div: number; suffix: string }
+interface PriceDisplayCfg { enabled: boolean; decimals: number; trimZeros: boolean; ladder: PriceDisplayRule[] }
+const DEFAULT_LADDER: PriceDisplayRule[] = [
+  { at: 10000, div: 10000, suffix: '万' },
+  { at: 100000000, div: 100000000, suffix: '亿' },
+];
+let priceCfgCache: { symbol: string; display: PriceDisplayCfg } | null = null;
+let priceCfgInflight: Promise<{ symbol: string; display: PriceDisplayCfg }> | null = null;
+
+function loadPriceCfg(): Promise<{ symbol: string; display: PriceDisplayCfg }> {
+  if (priceCfgCache) return Promise.resolve(priceCfgCache);
+  if (!priceCfgInflight) {
+    priceCfgInflight = Promise.all([
+      apiGet<AnyRecord>('/common/config/base').catch(() => null),
+      apiGet<AnyRecord>('/common/config/priceDisplay').catch(() => null),
+    ]).then(([base, display]) => {
+      const symbol = String((base as AnyRecord | null)?.dollarSign || '').trim() || '¥';
+      const rawLadder = (display as AnyRecord | null)?.currencies?.CNY;
+      const ladder: PriceDisplayRule[] = Array.isArray(rawLadder)
+        ? rawLadder
+            .map((r: any) => ({ at: Number(r?.at), div: Number(r?.div), suffix: String(r?.suffix ?? '') }))
+            .filter((r) => Number.isFinite(r.at) && r.at > 0 && Number.isFinite(r.div) && r.div > 0)
+            .sort((a, b) => a.at - b.at)
+        : DEFAULT_LADDER;
+      const decimals = Number((display as AnyRecord | null)?.decimals);
+      priceCfgCache = {
+        symbol,
+        display: {
+          enabled: (display as AnyRecord | null)?.enabled === undefined ? true : Boolean((display as AnyRecord).enabled),
+          decimals: Number.isFinite(decimals) ? Math.min(4, Math.max(0, Math.floor(decimals))) : 2,
+          trimZeros: (display as AnyRecord | null)?.trimZeros === undefined ? true : Boolean((display as AnyRecord).trimZeros),
+          ladder,
+        },
+      };
+      return priceCfgCache;
+    });
+  }
+  return priceCfgInflight;
+}
+
+function usePriceCfg() {
+  const [cfg, setCfg] = useState(priceCfgCache);
+  useEffect(() => {
+    let alive = true;
+    void loadPriceCfg().then((next) => { if (alive) setCfg(next); });
+    return () => { alive = false; };
+  }, []);
+  return cfg;
+}
+
+/** 现价：符号 + 整数 + 小数（.00 省略，同 FormatPrice 分段口径）。 */
+function formatPrice(price: number | string | undefined, symbol: string): string {
   const num = typeof price === 'string' ? parseFloat(price) : price;
-  return `¥${Number.isFinite(num) ? num.toFixed(2) : '0.00'}`;
+  const text = Number.isFinite(num as number) ? (num as number).toFixed(2) : '0.00';
+  const [int, dec] = text.split('.');
+  return dec && dec !== '00' ? `${symbol}${int}.${dec}` : `${symbol}${int}`;
+}
+
+/** 市场价：displayPrice 缩写口径（达到阶梯门槛按万/亿缩写，否则同现价）。 */
+function formatDisplayPrice(
+  price: number | string | undefined,
+  cfg: { symbol: string; display: PriceDisplayCfg } | null,
+): string {
+  const symbol = cfg?.symbol || '¥';
+  const num = typeof price === 'string' ? parseFloat(price) : price;
+  if (!Number.isFinite(num as number)) return formatPrice(price, symbol);
+  const display = cfg?.display;
+  if (display?.enabled && display.ladder.length) {
+    const abs = Math.abs(num as number);
+    let rule: PriceDisplayRule | null = null;
+    display.ladder.forEach((r) => { if (abs >= r.at && (!rule || r.at > rule.at)) rule = r; });
+    if (rule) {
+      const r = rule as PriceDisplayRule;
+      let text = (abs / r.div).toFixed(display.decimals);
+      if (display.trimZeros && text.includes('.')) text = text.replace(/\.?0+$/, '');
+      return `${symbol}${(num as number) < 0 ? '-' : ''}${text}${r.suffix}`;
+    }
+  }
+  return formatPrice(price, symbol);
+}
+
+/** 活动边框（同前台 useProductStyleMap：batchActiveStyle 批量取 borderImage）。 */
+function useProductStyleMap(products: ProductItem[]): Record<string, { borderImage?: string }> {
+  const [styleMap, setStyleMap] = useState<Record<string, { borderImage?: string }>>({});
+  const key = products.map((item) => Number(item.productId ?? item.id)).filter(Boolean).join(',');
+  useEffect(() => {
+    if (!key) { setStyleMap({}); return undefined; }
+    let alive = true;
+    apiGet<Record<string, { borderImage?: string }>>('/product/productStyle/batchActiveStyle', { productIds: key })
+      .then((data) => { if (alive && data && typeof data === 'object') setStyleMap(data); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [key]);
+  return styleMap;
 }
 
 /** 按 products 配置拉商品（参数映射与 pc-product 预览 / 前台构建器一致）。 */
-function useProductList(products: AnyRecord | undefined): ProductItem[] {
+function useProductList(products: AnyRecord | undefined, shopId?: unknown): ProductItem[] {
   const [list, setList] = useState<ProductItem[]>([]);
   const productsKey = products ? JSON.stringify(products) : '';
   useEffect(() => {
@@ -104,7 +200,8 @@ function useProductList(products: AnyRecord | undefined): ProductItem[] {
         if (alive) setList([]);
         return;
       }
-      const param: AnyRecord = { productStatus: 1, checkStatus: 1 };
+      // 与前台 buildDecorateProductListQuery 同契约：page=1 起步，不带状态过滤
+      const param: AnyRecord = { page: 1 };
       if (type === 1) {
         const idArr: Array<string | number> = Array.isArray(products.productIds)
           ? products.productIds
@@ -139,6 +236,7 @@ function useProductList(products: AnyRecord | undefined): ProductItem[] {
         if (alive) setList([]);
         return;
       }
+      if (Number(shopId) > 0) param.shopId = shopId;
       try {
         const result = await apiGet<{ records?: ProductItem[]; list?: ProductItem[] }>('/product/product/list', param);
         if (!alive) return;
@@ -163,7 +261,7 @@ function useProductList(products: AnyRecord | undefined): ProductItem[] {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productsKey]);
+  }, [productsKey, Number(shopId) > 0 ? String(shopId) : '']);
   return list;
 }
 
@@ -187,7 +285,10 @@ export default function PcCatProductSimplePreview({ data }: { data: Record<strin
   const baseStyle = Number(config.baseStyle) || 1;
   const pics: AnyRecord[] = Array.isArray(config.picList) ? config.picList : [];
   const firstPic = pics[0];
-  const products = useProductList(config.products as AnyRecord | undefined);
+  const products = useProductList(config.products as AnyRecord | undefined, (data as AnyRecord)?.shopId);
+  const styleMap = useProductStyleMap(products);
+  const priceCfg = usePriceCfg();
+  const symbol = priceCfg?.symbol || '¥';
 
   return (
     <div className="dec-pc-cat-simple">
@@ -215,14 +316,21 @@ export default function PcCatProductSimplePreview({ data }: { data: Record<strin
                 <a className="dec-pc-cat-simple__item" key={String(item.productId ?? item.id ?? i)} href="javascript:;">
                   <div className="dec-pc-cat-simple__pic">
                     <img src={picSrc(item)} alt={item.productName || ''} />
+                    {styleMap?.[String(item.productId ?? item.id)]?.borderImage ? (
+                      <img
+                        className="dec-pc-cat-simple__border"
+                        src={styleMap[String(item.productId ?? item.id)].borderImage}
+                        alt={item.productName || ''}
+                      />
+                    ) : null}
                   </div>
                   <div className="dec-pc-cat-simple__info">
                     <div className="dec-pc-cat-simple__name">{item.productName || ''}</div>
                     <div className="dec-pc-cat-simple__desc">{item.productBrief ?? item.brief ?? ''}</div>
                     <div className="dec-pc-cat-simple__price-box">
-                      <div className="dec-pc-cat-simple__newprice">{formatPrice(item.productPrice)}</div>
+                      <div className="dec-pc-cat-simple__newprice">{formatPrice(item.productPrice, symbol)}</div>
                       {item.marketPrice && Number(item.marketPrice) > 0 ? (
-                        <div className="dec-pc-cat-simple__oldprice">{formatPrice(item.marketPrice)}</div>
+                        <div className="dec-pc-cat-simple__oldprice">{formatDisplayPrice(item.marketPrice, priceCfg)}</div>
                       ) : null}
                     </div>
                   </div>

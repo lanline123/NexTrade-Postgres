@@ -1,3 +1,13 @@
+## 2026-12-11 批次 · PC 装修编辑器画布容器与前台统一 + 分类商品-简约预览对齐
+
+### 变更
+
+- **背景**：核查确认编辑器画布把全部模块直接铺在 1600px 窗口内，未套前台首页内容容器；分类商品-简约预览与原版前台 CatProductSimple 多处差异。不碰装修数据本身，只改代码。
+- **画布容器**（PcDecorateEditor + decorate-editor.css）：按前台 app/page.tsx 分区——pcBanner/pcBanner2 通栏渲染在容器外全宽，其余模块进 max1600/两侧38px 容器（内容宽 1524，此前 1600、宽 76px）内的 flex 两列区（wrap、gap 0 16、space-between；横贯模块 pcCustomAd1/2、pcRecommendProduct、pcGroupBanner、pcCoupon 独占整行，口径同前台渲染器 FULL_WIDTH_TYPES）。保持模块原序分段（不像前台把通栏批提到顶部），选中框/拖拽/悬浮条口径不变；登录页（pageType=5）/搜索页（6）前台布局独立，不套首页容器。波及面：容器内模块内容宽 1600→1524，608px 分类商品系可两列并排（此前纵向堆叠），通栏 banner 宽度不变。
+- **分类商品-简约预览**（pcCatProductSimple Preview + CSS）：补模块 margin-top:20px、商品卡 hover（阴影+上移 4px）、左图 hover（阴影+scale 1.005）、市场价删除线（前台 decorate-source.scss 同缺，一并补）；活动边框同前台 useProductStyleMap 经 batchActiveStyle 批量取后叠加（180×180 居中）；价格同前台 FormatPrice 口径（符号取 base 配置 dollarSign、现价 .00 省略、市场价 displayPrice 万/亿缩写取 priceDisplay 配置，缺失回落内置默认），不再自写固定 ¥ 两位小数。
+- **选品取数同契约**：预览与前台 buildDecorateProductListQuery 对齐——page=1 起步、ids/categoryId/introType/全部商品（type=4 我方新增、前台同有保留）、size 口径一致；摘除预览独有的 productStatus/checkStatus 状态过滤（与前台结果集不一致），补 module.shopId>0 时带 shopId（此前缺失）。空态占位与禁跳转为编辑器专属，保留。
+- 功能来源：原版有（容器分区/模块版式/悬停/删除线/活动边框/价格口径均对齐原版前台；画布分段与价格配置缓存为我方工程实现）。
+
 ## 2026-12-11 批次 · Admin 购买按钮样式页进不去修复（Semi ColorPicker 传字符串崩页）
 
 ### 变更

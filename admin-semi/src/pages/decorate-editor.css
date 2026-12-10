@@ -494,6 +494,37 @@
   box-shadow: 0 2px 12px 0 rgba(100, 101, 102, 0.12);
   min-height: 400px;
 }
+/* 画布模块容器：对齐前台首页 app/page.tsx + globals.scss——通栏区
+   （pcBanner/pcBanner2）在容器外全宽；其余模块在 .pc-container
+   （max 1600 / 两侧 38px，内容宽 1524）内的 .home-warp
+   （flex 两列换行、gap 0 16、宽模块占一列、横贯模块独占整行）。 */
+.pc-decorate-flux {
+  width: 100%;
+}
+.pc-decorate-home-container {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 38px;
+  box-sizing: border-box;
+}
+.pc-decorate-home-warp {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0 16px;
+  width: 100%;
+}
+.pc-decorate-home-warp > .pc-decorate-module {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.pc-decorate-home-warp > .pc-decorate-module--full {
+  flex: 1 0 100%;
+  width: 100%;
+}
 .pc-decorate-module {
   position: relative;
   cursor: pointer;

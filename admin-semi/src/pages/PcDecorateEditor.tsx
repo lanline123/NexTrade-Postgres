@@ -956,7 +956,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
         </>
       )}
     >
-        {/* 中间画布：1600px 整页无缝渲染（对齐原版 CanvasViewport，与 C 端一致） */}
+        {/* 中间画布：1600px 整页窗口，模块按前台首页容器分区渲染（通栏/容器内） */}
         <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minWidth: 0, background: '#eef1f6' }}>
           <div ref={canvasViewportRef} className="pc-decorate-canvas-viewport" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 0 60px', position: 'relative' }}>
@@ -1000,9 +1000,19 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                 {moduleList.length === 0 && (
                   <div style={{ padding: 100, textAlign: 'center', color: '#c0c4cc' }}>{t('暂无模块，请从左侧模块库拖入或点击添加')}</div>
                 )}
-                {moduleList.map((item, index) => {
-                  const isActive = activeIndex === index;
-                  return (
+                {(() => {
+                  // 画布容器对齐前台首页（pc-semi app/page.tsx）：pcBanner/pcBanner2
+                  // 通栏渲染在容器外，其余模块进 .pc-container（max1600/两侧38，
+                  // 内容宽 1524）内的 .home-warp（flex 两列、gap 0 16）；此前模块
+                  // 直接铺满 1600 画布，容器内模块比前台宽 76px。保持模块原序
+                  // 分段（不像前台把通栏批提到顶部），拖拽/选中口径不变；登录页
+                  // （pageType=5）/搜索页（6）前台布局独立，不套首页容器。
+                  const FLUX_TYPES = new Set(['pcBanner', 'pcBanner2']);
+                  const FULL_WIDTH_TYPES = new Set(['pcCustomAd1', 'pcCustomAd2', 'pcRecommendProduct', 'pcGroupBanner', 'pcCoupon']);
+                  const useHomeContainer = !isLoginPage && !isSearchPage;
+                  const renderCanvasModule = (item: EditorModule, index: number) => {
+                    const isActive = activeIndex === index;
+                    return (
                     <div
                       key={item.moduleIndex}
                       data-module-index={index}
@@ -1010,7 +1020,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                         if (el) moduleElRefs.current.set(item.moduleIndex, el);
                         else moduleElRefs.current.delete(item.moduleIndex);
                       }}
-                      className={`pc-decorate-module${isActive ? ' pc-decorate-module--active' : ''}${item.isShow ? '' : ' pc-decorate-module--hidden'}`}
+                      className={`pc-decorate-module${isActive ? ' pc-decorate-module--active' : ''}${item.isShow ? '' : ' pc-decorate-module--hidden'}${FULL_WIDTH_TYPES.has(item.type) ? ' pc-decorate-module--full' : ''}`}
                       style={{ position: 'relative' }}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => {
@@ -1036,8 +1046,30 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                         <ModulePreview type={item.type} data={item.module} />
                       </ModuleErrorBoundary>
                     </div>
+                    );
+                  };
+                  if (!useHomeContainer) return moduleList.map(renderCanvasModule);
+                  const segments: Array<{ flux: boolean; entries: Array<{ item: EditorModule; index: number }> }> = [];
+                  moduleList.forEach((item, index) => {
+                    const flux = FLUX_TYPES.has(item.type);
+                    const last = segments[segments.length - 1];
+                    if (last && last.flux === flux) last.entries.push({ item, index });
+                    else segments.push({ flux, entries: [{ item, index }] });
+                  });
+                  return segments.map((seg, segIndex) =>
+                    seg.flux ? (
+                      <div key={`flux-${segIndex}`} className="pc-decorate-flux">
+                        {seg.entries.map(({ item, index }) => renderCanvasModule(item, index))}
+                      </div>
+                    ) : (
+                      <div key={`inner-${segIndex}`} className="pc-decorate-home-container">
+                        <div className="pc-decorate-home-warp">
+                          {seg.entries.map(({ item, index }) => renderCanvasModule(item, index))}
+                        </div>
+                      </div>
+                    ),
                   );
-                })}
+                })()}
               </div>
               </div>
               {/* 右侧悬浮操作条：图标按钮，垂直居中，与设置栏保留间距 */}
