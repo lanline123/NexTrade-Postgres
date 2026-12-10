@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · H5 strict 分阶段收紧（6/6）：子项合并为 strict: true，收紧完成（TD-006 子项 2）
+
+### 变更
+
+- **本批变更**：`uniapp-react/tsconfig.json` 将前五批逐项开启的 8 个 strict 子项（alwaysStrict、strictBindCallApply、noImplicitThis、useUnknownInCatchVariables、strictPropertyInitialization、strictNullChecks、strictFunctionTypes、noImplicitAny）合并为 `strict: true` 并删除逐项行——两者语义完全等价，本批无代码修复、CI 验证等价性。与 admin/pc/pos 三端 `strict: true` 的口径至此对齐（TD-006 子项 2 完成）。
+- **全程计量小结**（试运行分支逐项实测，基线 `ffad41d6`、918 个 TS/TSX 文件）：单独开启错误数——alwaysStrict 0、strictBindCallApply 0、noImplicitThis 0、useUnknownInCatchVariables 0、strictPropertyInitialization 0（但须与 strictNullChecks 同开，否则 TS5052）、strictFunctionTypes 2、strictNullChecks 28、noImplicitAny 81（其中 55 个为空值检查关闭导致的推断缺失，累计口径下实修 26）；strict 全开总计 54 个错误 / 37 个文件，已分六批全部修复且逐批 CI 绿。
+- **未用抑制手段**：全程零 `ts-ignore`/`ts-expect-error`、零新增 `as any` 转换；修复方式为显式类型标注、空值兜底与一处样本类型订正（StoreDetailData.shopId）。唯一行为变化：`urlFormat` 空对象入参由隐式 undefined 改为返回 ""（与其声明返回类型一致）。功能来源：我方新增（债务治理）。
+
 ## 2026-12-10 批次 · 订单管理拆分连带修复 order.rs 源码断言路径（TD-003 后续项）
 
 ### 修复
