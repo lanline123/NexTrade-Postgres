@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · PC 商品页优惠券首屏直出（服务端注水）
+
+### 变更
+
+- **背景**：商品页（如 /product/sn0001563）优惠券区块后加载出现、顶动下方布局。根因与会员中心左栏同类：ProductDetailClient 的 coupons 初始为空数组、挂载后才在浏览器请求 `product/product/getCoupon`，首屏 HTML 无券区块。原版 CouponList.vue 在 setup 里直接调用 getProductCoupon() 但未 await（Nuxt SSR 不等它），同样不是首屏带出，且原版券列表主要在「更多优惠」弹窗内、可见面只有促销标签；我方券面板是页面内可见区块，后补的顶动更明显。
+- **改法（服务端注水）**：① api.ts 新增 getProductCoupons：服务端无登录态预取 getCoupon（no-store、3s 超时），失败返回 null 与「无券 []」区分；② product-view 与头部/风格同批并发预取、initialCoupons 传给 ProductDetailClient，coupons 以注水数据初始化，首屏 HTML 直接带券区块；③ 客户端 getCoupon 请求只在注水失败（回落旧路径）或本地有登录态时发。
+- **登录态边界**：token 只存 localStorage，服务端注水拿不到 isReceive（已领取）与会员等级过滤；登录用户首屏先按通用券直出，挂载后带 token 刷新一次校正按钮状态（只换状态、不再整块后补）；若等级过滤使登录态券单变短，刷新时区块高度可能微调。未登录访客删掉一次客户端请求。
+- 功能来源：原版有（商品页优惠券 getCoupon + 领取）；首屏注水为我方既有服务端预取机制的延伸，呈现口径不变。
+
 ## 2026-12-10 批次 · PC 会员中心左栏开关项首屏直出（服务端注水）
 
 ### 变更

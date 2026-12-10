@@ -196,10 +196,14 @@ function buildSkuGroups(detail: ProductDetailResponse): SkuGroup[] {
 export default function ProductDetailClient({
   detail: initialDetail,
   uiStyle = 'overseas',
+  initialCoupons = null,
 }: {
   detail: ProductDetailResponse;
   /** 1=经典(old) / 2=新版(new) / 3=跨境(overseas)，源码 ?uiStyle= 可预览 */
   uiStyle?: 'old' | 'new' | 'overseas';
+  /** 服务端注水的优惠券原始行（getCoupon 无登录态结果）；null = 注水失败，
+   *  客户端回落挂载后请求。登录态 isReceive 由客户端带 token 刷新校正。 */
+  initialCoupons?: unknown[] | null;
 }) {
   const { t } = useTranslation();
   /**
@@ -290,7 +294,7 @@ export default function ProductDetailClient({
   const [consultSubmitting, setConsultSubmitting] = useState(false);
 
   // —— 营销 / 店铺 / 推荐 ——
-  const [coupons, setCoupons] = useState<CouponItem[]>([]);
+  const [coupons, setCoupons] = useState<CouponItem[]>(() => normalizeCoupons(initialCoupons ?? []));
   const [couponExpanded, setCouponExpanded] = useState(false);
   const [seckillPrice, setSeckillPrice] = useState<number | null>(null);
   const [grouponInfo, setGrouponInfo] = useState<Record<string, any> | null>(null);
@@ -608,9 +612,14 @@ export default function ProductDetailClient({
     apiGet<Record<string, any> | null>('common/config/base')
       .then((base) => alive && setCommentEnabled(Number(base?.productCommentEnabled ?? 1)))
       .catch(() => undefined);
-    apiGet<unknown>('product/product/getCoupon', { id: productId, shopId })
-      .then((list) => alive && setCoupons(normalizeCoupons(list)))
-      .catch(() => undefined);
+    // 优惠券已服务端注水首屏直出；仅注水失败（null）或本地有登录态时才
+    // 客户端请求：前者回落旧路径，后者校正 isReceive/等级过滤（token 只存
+    // localStorage，服务端注水拿不到登录态），刷新只换按钮状态不顶布局
+    if (initialCoupons === null || hasAccessToken()) {
+      apiGet<unknown>('product/product/getCoupon', { id: productId, shopId })
+        .then((list) => alive && setCoupons(normalizeCoupons(list)))
+        .catch(() => undefined);
+    }
     apiGet<Record<string, any> | null>('promotion/groupon/getGrouponInfo', { productId })
       .then((info) => alive && setGrouponInfo(info || null))
       .catch(() => undefined);
@@ -656,7 +665,7 @@ export default function ProductDetailClient({
     return () => {
       alive = false;
     };
-  }, [productId, shopId]);
+  }, [productId, shopId, initialCoupons]);
 
   // —— 秒杀价随 SKU 变化刷新；预售定金按 SKU 查询 ——
   useEffect(() => {

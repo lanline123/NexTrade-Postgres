@@ -6,7 +6,7 @@ import PcFooter from '@/components/PcFooter';
 import ProductDetailClient from '@/components/ProductDetailClient';
 import { ProductSkeleton } from '@/components/product/ProductLayouts';
 import VisitLogger from '@/components/VisitLogger';
-import { extractProductSnFromSlug, getPcHeader, getProductDetailStyle, loadProductBySlug, resolveUiStyle, type ProductUiStyle } from '@/lib/api';
+import { extractProductSnFromSlug, getPcHeader, getProductCoupons, getProductDetailStyle, loadProductBySlug, resolveUiStyle, type ProductUiStyle } from '@/lib/api';
 import { cookies } from 'next/headers';
 import { currencyCodeFrom } from '@/lib/currency';
 import { buildLocaleAlternates } from '@/i18n/locale';
@@ -95,9 +95,12 @@ export default async function ProductDetailView({
   const sn = extractProductSnFromSlug(segments);
   const detail = await loadProductBySlug(sn);
   if (!detail?.item) notFound();
-  const [header, configuredStyle] = await Promise.all([
+  const [header, configuredStyle, initialCoupons] = await Promise.all([
     getPcHeader(undefined, serverDecorateLocaleCode()).catch(() => null),
     getProductDetailStyle(),
+    // 优惠券服务端注水：与头部/风格同批并发，首屏 HTML 直接带券区块，
+    // 不再等客户端挂载后请求 getCoupon 后补（顶动布局）
+    getProductCoupons(Number(detail.item.productId) || 0, Number((detail as any).shopId ?? detail.item.shopId) || 0),
   ]);
   const uiStyle: ProductUiStyle = resolveUiStyle(uiStyleParam, configuredStyle);
   const item = detail.item;
@@ -146,7 +149,7 @@ export default async function ProductDetailView({
       <PcHeader config={header as any} />
       <div className="pdp-page">
         <Suspense fallback={<ProductSkeleton uiStyle={uiStyle} />}>
-          <ProductDetailClient detail={detail as any} uiStyle={uiStyle} />
+          <ProductDetailClient detail={detail as any} uiStyle={uiStyle} initialCoupons={initialCoupons} />
         </Suspense>
       </div>
       <PcFooter />

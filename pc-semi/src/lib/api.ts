@@ -388,6 +388,31 @@ export async function loadProductBySlug(sn: string): Promise<ProductDetailRespon
 }
 
 /**
+ * 商品页优惠券（product/product/getCoupon）：服务端无登录态预取，供商品页
+ * 首屏注水（此前 ProductDetailClient 挂载后才客户端请求，优惠券区块后补
+ * 并顶动下方布局）。返回原始行（下划线字段），归一化仍在客户端组件内。
+ * 失败返回 null 与「无券 []」区分：null 时客户端回落挂载后请求。
+ * 登录态专属状态（isReceive / 会员等级过滤）服务端拿不到（token 只存
+ * localStorage），登录用户客户端仍会带 token 刷新一次校正按钮状态。
+ */
+export async function getProductCoupons(productId: number, shopId: number): Promise<unknown[] | null> {
+  if (!productId) return null;
+  try {
+    const response = await fetch(
+      `${SERVER_API_BASE}/api/product/product/getCoupon?id=${productId}&shopId=${shopId || 0}`,
+      { cache: 'no-store', signal: AbortSignal.timeout(3000) },
+    );
+    if (!response.ok) return null;
+    const json: any = await response.json().catch(() => null);
+    if (!json || (json.code !== undefined && json.code !== 0)) return null;
+    const data = json.data ?? json;
+    return Array.isArray(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * PC 登录页装修配置
  * 源码对照：composables/usePcLoginDecorate.ts + api/decorate/pcHeader.getPcLogin
  * 接口 home/home/pcLogin → moduleList[].module（type=pcLogin）
