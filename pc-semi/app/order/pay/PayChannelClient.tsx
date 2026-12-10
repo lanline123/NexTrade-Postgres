@@ -306,7 +306,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
           if (cashierUrl) setPayUrl(cashierUrl);
           if (rawCodeUrl) {
             const QRCode = (await import('qrcode')).default;
-            setQr(await QRCode.toDataURL(rawCodeUrl, { width: 500, height: 500, margin: 1 }));
+            setQr(await QRCode.toDataURL(rawCodeUrl, { width: 500, margin: 1 }));
           } else if (cashierUrl) {
             // 无直连主扫码时直接跳聚合收银台
             window.location.href = cashierUrl;
@@ -317,7 +317,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
           }
         } else if (rawCodeUrl) {
           const QRCode = (await import('qrcode')).default;
-          setQr(await QRCode.toDataURL(rawCodeUrl, { width: 500, height: 500, margin: 1 }));
+          setQr(await QRCode.toDataURL(rawCodeUrl, { width: 500, margin: 1 }));
         } else if (cashierUrl) {
           // 只有收银台 URL（聚合支付），直接跳转
           window.location.href = cashierUrl;
