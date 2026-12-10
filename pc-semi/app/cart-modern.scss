@@ -1359,25 +1359,18 @@
 }
 
 /* =========================================================================
- * 购物车页搜索按钮：文案由 ::after(var(--search-btn-text)) 输出，宽度不能写死
- * 旧规则 width:58px + padding:0 22px（border-box）只剩 14px 内容宽，
- * 14px 的「搜索」两字（约 28px）被压成一团，这里改为按内容自适应
+ * 顶部搜索按钮纯 icon 口径（2026-12-10 用户指示去「搜索」文字、icon 改主题色）：
+ * 旧文字按钮的自适应宽度与隐藏 IconPark 外层 span 的规则一并撤销，
+ * 固定 44px 点击区、icon 正常显示，颜色由 header-source.scss 的主题色规则给出
  * ========================================================================= */
 .pc-header-cart-content .pc-header__search .top-search .search-submit,
 .pc-header-simple .pc-header__search .top-search .search-submit {
-  width: auto !important;
-  min-width: 72px;
-  padding: 0 20px !important;
-  white-space: nowrap;
+  width: 44px !important;
+  min-width: 44px;
+  padding: 0 !important;
 }
 
-.pc-header-cart-content .pc-header__search .top-search .search-submit::after,
-.pc-header-simple .pc-header__search .top-search .search-submit::after {
-  white-space: nowrap;
-}
-
-/* IconPark 图标外层 span 不会被 svg{display:none} 隐藏，会留一个 18px 空位把文案挤偏 */
 .pc-header-cart-content .pc-header__search .top-search .search-submit .i-icon,
 .pc-header-simple .pc-header__search .top-search .search-submit .i-icon {
-  display: none !important;
+  display: inline-flex !important;
 }

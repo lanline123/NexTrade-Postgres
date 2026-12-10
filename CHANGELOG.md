@@ -4,6 +4,7 @@
 
 - **背景**：用户点名商品详情页顶栏搜索按钮——去掉「搜索」两字、只保留 icon、颜色改主题色。核查实锤：按钮组件 `PcSearchBox` 本就是纯 icon（aria-label/title 保留「搜索」语义），「搜索」文字由 header-source.scss 中简约风页头（`.pc-header-simple`，现网首页与商品详情页同款）与购物车页头（`.pc-header-cart-content`）的 `.search-submit::after { content: var(--search-btn-text, "搜索") }` 生成，且该口径下 svg 被 `display:none` 隐藏、按钮为主题色底白字。
 - **改法（顶栏三套实现统一）**：简约风/购物车页头删除 ::after 文字规则、svg 恢复显示；主头部（`.pc-header-runtime`，含 modern.scss 渐变按钮规则与 globals.scss 基础规则）同步改为透明底。按钮统一为透明背景、44×32 点击区（主头部高 36）、hover 降透明度；icon 颜色取主题色变量 `var(--general)`（后台「装修 → 主题风格」注入，现网 #65c4aa），装修配置了搜索强调色（searchColorType=2）时经既有 `--pc-header-search-accent` 覆盖，`PcSearchBox` 的 accent 内联样式由 backgroundColor 改为 color。`PcHeaderSimple`/`PcHeaderCartContent` 中已无消费者的 `--search-btn-text` 注入一并摘除。
+- **残留规则清理**：cart-modern.scss 尾部旧文字按钮规则（自适应宽度 min-width:72px + `.i-icon{display:none!important}` 隐藏 IconPark 外层 span）一并撤销改 44px 纯 icon，否则 icon 会被藏掉只剩空按钮（产物 CSS 核对抓获）。
 - **范围**：覆盖全部走 `PcSearchBox` 的顶栏（首页、商品详情等内页、购物车页，简约风与主头部两变体）。店铺页双按钮（搜本店/搜全站，`PcShopSearchInput`/`ShopHeader`）语义不同，未动；搜索输入框、下拉、热词、建议未动。
 - 功能来源：原版有·我方改口径（原版 DefSearchNew 为图标按钮，我方此前按购物车页文字按钮对齐，本批按用户指示改回纯 icon 并以主题色着色）。
 
