@@ -114,7 +114,8 @@ fn refund_via_channel_dispatch_table() {
     // 原支付交易号缺失时，任何渠道都不应发起退款。
     assert!(body.contains("原支付交易号缺失，无法退款"));
     // 已实现渠道臂：微信 / 支付宝 / Antom / Stripe / PayPal /
-    // Xendit / 支付宝当面付 / 易支付族 / 码支付族 / huifu 系。
+    // Xendit / 支付宝当面付 / 易支付族 / 码支付族 /
+    // huifu 系（专属）/ lakala 系（专属）/ yeepay·yabandpay·yunpay（通用）。
     for arm in [
         "\"wechat\" =>",
         "\"alipay\" =>",
@@ -125,16 +126,32 @@ fn refund_via_channel_dispatch_table() {
         "\"alipayF2f\" =>",
         "EPAY_TYPES.contains",
         "CODEPAY_TYPES.contains",
-        "\"huifu\" | \"lakala\" | \"yeepay\" | \"yabandpay\" | \"yunpay\"",
+        "crate::payment::huifu::is_huifu_pay_code(other)",
+        "crate::payment::lakala::is_lakala_pay_code(other)",
+        "matches!(other, \"yeepay\" | \"yabandpay\" | \"yunpay\")",
     ] {
         assert!(body.contains(arm), "退款分发缺失渠道臂: {arm}");
     }
     // 码支付官方协议无退款接口：明确报错、走网关后台人工退款。
     assert!(body.contains("码支付渠道不支持接口退款"));
-    // huifu 系走通用渠道退款（按渠道配置的退款地址 POST）。
+    // huifu 走专属退款（HuifuService::refund，原版协议）。
     assert!(
-        body.contains("generic_channel_refund(other, pay_sn, refund_sn, refund_amount)"),
-        "huifu 系应走通用渠道退款"
+        body.contains("crate::payment::huifu::HuifuService::new"),
+        "huifu 应走专属 HuifuService 退款"
+    );
+    assert!(
+        body.contains(".refund(paylog, refund_sn, refund_amount)"),
+        "huifu 专属退款落点缺失"
+    );
+    // lakala 走专属退款（lakala_refund → relation_refund）。
+    assert!(
+        body.contains("self.lakala_refund(paylog, refund_sn, refund_amount)"),
+        "lakala 应走专属 lakala_refund"
+    );
+    // yeepay / yabandpay / yunpay 走通用渠道退款（按渠道配置的退款地址 POST）。
+    assert!(
+        body.contains("self.generic_channel_refund(other, pay_sn, refund_sn, refund_amount)"),
+        "yeepay/yabandpay/yunpay 应走通用渠道退款"
     );
     // 未知渠道：明确报错，不静默当作成功、不落到默认渠道。
     assert!(

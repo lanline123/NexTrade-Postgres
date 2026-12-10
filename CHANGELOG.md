@@ -1,3 +1,10 @@
+## 2026-12-10 批次 · check-rust 最后 2 个测试失败修复（汇付金额格式 + 退款分发特征测试）
+
+### 修复
+
+- **汇付金额格式（实现错，修实现）**：`services/src/payment/huifu.rs` 的 `amount2` 由 `round_dp(2).to_string()` 改为 `format!("{:.2}", amount.round_dp(2))`。原版口径为 `setScale(2, HALF_UP).toPlainString()`，整数金额须输出 `100.00`；`round_dp` 只舍入不补零，整数金额实际产出 `100`，单测 `jspay_data_and_envelope_shape` 因此失败。`trans_amt`（下单）与 `ord_amt`（退款）共用此函数，同批修正。
+- **退款分发特征测试（测试口径过期，修测试）**：`services/tests/refund_characterization.rs` 的 `refund_via_channel_dispatch_table` 仍按汇付/拉卡拉拆分前的合并臂扫描 `refund_via_channel` 源码，与现行结构不符而失败。实现侧五家落点经核实齐全：huifu 走专属 `HuifuService::refund`、lakala 走专属 `lakala_refund`（→ `relation_refund`）、yeepay/yabandpay/yunpay 走 `matches!` 臂的通用渠道退款。本批只把测试识别方式更新为逐家守卫 + 落点断言（断言强度不降），生产分发代码未动。
+
 ## 2026-12-10 批次 · H5 strict 分阶段收紧（6/6）：子项合并为 strict: true，收紧完成（TD-006 子项 2）
 
 ### 变更

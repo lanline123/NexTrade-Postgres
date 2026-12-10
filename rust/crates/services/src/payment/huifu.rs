@@ -346,7 +346,9 @@ pub fn huifu_envelope(sys_id: &str, product_id: &str, data_str: &str, sign: &str
 
 /// 金额两小数位字符串（原版 `setScale(2, HALF_UP).toPlainString()`）。
 fn amount2(amount: Decimal) -> String {
-    amount.round_dp(2).to_string()
+    // round_dp 只舍入不补零：整数金额（如 100）须靠 {:.2} 补足尾零，
+    // 与原版 setScale(2).toPlainString() 的 "100.00" 口径一致。
+    format!("{:.2}", amount.round_dp(2))
 }
 
 /// 商品描述（原版 `safeGoodsDesc`：品牌名本地化为 NexTrade，上限 100 字符）。
