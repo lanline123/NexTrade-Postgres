@@ -453,7 +453,7 @@ export function getElementRect(selector: string, instance?: any, all?: boolean):
                 return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height, dataset: {}, id: (el as HTMLElement).id || "" } as Rect;
             };
             if (all) {
-                resolve(Array.from(root.querySelectorAll(selector)).map(toRect));
+                resolve(Array.from(root.querySelectorAll(selector) as NodeListOf<Element>).map(toRect));
                 return;
             }
             const el = root.querySelector(selector);

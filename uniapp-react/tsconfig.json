@@ -10,6 +10,7 @@
         "useUnknownInCatchVariables": true,
         "strictPropertyInitialization": true,
         "strictNullChecks": true,
+        "strictFunctionTypes": true,
         "esModuleInterop": true,
         "allowSyntheticDefaultImports": true,
         "allowJs": true,

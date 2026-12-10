@@ -4,8 +4,8 @@ import i18next from "@/i18n";
  * 非组件环境（api 层、store、工具函数）使用的翻译函数。
  * 组件内建议使用 react-i18next 的 useTranslation()。
  */
-export const t = (key: string, params?: Record<string, unknown>): string => {
-    return i18next.t(key, params ?? {}) as string;
+export const t = (key: string, params?: Record<string, unknown> | unknown[]): string => {
+    return i18next.t(key, (params ?? {}) as Record<string, unknown>) as string;
 };
 
 /**

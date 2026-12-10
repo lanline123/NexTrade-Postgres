@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · H5 strict 分阶段收紧（4/6）：开启 strictFunctionTypes 并修复 2 处（TD-006 子项 2）
+
+### 变更
+
+- **本批开启**：`uniapp-react/tsconfig.json` 新增 `strictFunctionTypes: true`。该子项单独计量（试运行分支、基线 `ffad41d6`）为 **2 个错误 / 2 个文件**，修复如下：
+- **`src/utils/i18n.ts`**：`t` 的参数类型由 `Record<string, unknown>` 放宽为 `Record<string, unknown> | unknown[]`，与 `CrossBorderTranslate` 的真实契约对齐（`validateInternationalMobile` 确有以位置数组传参的调用点，其默认实现亦是先按 Record 转换）；函数体内相应按 Record 转换后传 i18next，运行时行为不变。
+- **`src/utils/index.ts`**：`getElementRect` 的 H5 路径中 `root.querySelectorAll(selector)` 结果显式标注为 `NodeListOf<Element>` 后再 `Array.from(...).map(toRect)`，消除 any 派生数组与回调签名不匹配；运行时行为不变。
+- **未用抑制手段**：零 `ts-ignore`/`ts-expect-error`、零新增 `as any`。功能来源：我方新增（债务治理，无功能变更）。
+
 ## 2026-12-10 批次 · 订单管理 services/repo 大文件按子域拆分（TD-003 后续项，纯代码搬家）
 
 ### 变更
