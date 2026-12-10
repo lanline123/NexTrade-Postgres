@@ -43,8 +43,6 @@ const paymentOrderOptions = [
   { label: '汇付-支付宝', value: 'huifuAlipay' },
   { label: '拉卡拉-微信支付', value: 'lakalaWechat' },
   { label: '拉卡拉-支付宝', value: 'lakalaAlipay' },
-  { label: '易宝-微信支付', value: 'yeepayWechat' },
-  { label: '易宝-支付宝', value: 'yeepayAlipay' },
   { label: '易支付-支付宝', value: 'epayAlipay' },
   { label: '易支付-微信支付', value: 'epayWechat' },
   { label: '易支付-QQ钱包', value: 'epayQq' },
