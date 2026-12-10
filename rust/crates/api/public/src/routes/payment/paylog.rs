@@ -51,6 +51,7 @@ pub fn public_routes() -> Router<PublicState> {
         .route("/order/pay/notify/antom", post(antom_notify))
         .route("/order/pay/notify/paypal", post(paypal_notify))
         .route("/order/pay/notify/lakala", post(lakala_notify))
+        .route("/order/pay/notify/yabandpay", post(yabandpay_notify))
         // 新聚合通道回调（易支付/码支付为 GET+POST，需先于 {payType} 注册）
         .route("/order/pay/notify/epay", get(epay_notify).post(epay_notify))
         .route("/order/pay/notify/codepay", get(codepay_notify).post(codepay_notify))
@@ -59,6 +60,7 @@ pub fn public_routes() -> Router<PublicState> {
         // 汇付退款回调为信封形态（resp_data/sign），需先于 {payType} 的 JSON DTO 路由注册
         .route("/order/pay/refundNotify/huifu", post(huifu_refund_notify))
         .route("/order/pay/refundNotify/lakala", post(lakala_notify))
+        .route("/order/pay/refundNotify/yabandpay", post(yabandpay_notify))
         .route("/order/pay/refundNotify/{payType}", post(refund_notify))
 }
 
@@ -73,6 +75,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
         ("POST", "/api/order/pay/notify/xendit", "PayController.xenditNotify"),
         ("POST", "/api/order/pay/notify/antom", "PayController.antomNotify"),
         ("POST", "/api/order/pay/notify/lakala", "PayController.lakalaNotify"),
+        ("POST", "/api/order/pay/notify/yabandpay", "PayController.yabandpayNotify"),
         ("POST", "/api/order/pay/notify/{payType}", "PayController.notify"),
         ("POST", "/api/order/pay/refundNotify/{payType}", "PayController.refundNotify"),
     ]
@@ -359,7 +362,7 @@ async fn notify(
             }
         }
         // —— PayPal / 其它渠道 ——
-        other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
+        other if matches!(other, "yeepay" | "yunpay") => {
             let secret: Option<String> = sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
                 .bind("payChannelNotifySecret")
                 .fetch_optional(&state.repos.pool)
@@ -980,11 +983,12 @@ struct RefundNotifyDTO {
 
 /// `POST /api/pay/refundNotify`：渠道退款回调。
 ///
-/// PR6-4b：与支付回调同标准验签后再更新退款状态——三渠道
-/// （yeepay/yabandpay/yunpay）走共享密钥 `payChannelNotifySecret`
+/// PR6-4b：与支付回调同标准验签后再更新退款状态——两渠道
+/// （yeepay/yunpay）走共享密钥 `payChannelNotifySecret`
 /// + `x-pay-signature` 头，未配置密钥即 fail-closed 拒绝；其它 payType
 /// 无已落地验签协议，一律拒绝（微信走专属 `wechat_refund_notify`，
-/// 汇付走专属 `huifu_refund_notify`，拉卡拉走专属 `lakala_notify`）。
+/// 汇付走专属 `huifu_refund_notify`，拉卡拉走专属 `lakala_notify`，
+/// YabandPay 走专属 `yabandpay_notify`）。
 /// `status` 必填，缺失不得默认按退款成功处理（原 `unwrap_or(1)` 已消除）。
 async fn refund_notify(
     State(state): State<PublicState>,
@@ -993,7 +997,7 @@ async fn refund_notify(
     Json(dto): Json<RefundNotifyDTO>,
 ) -> ApiResult<serde_json::Value> {
     match pay_type.as_str() {
-        "yeepay" | "yabandpay" | "yunpay" => {
+        "yeepay" | "yunpay" => {
             let secret: Option<String> = sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
                 .bind("payChannelNotifySecret")
                 .fetch_optional(&state.repos.pool)
@@ -1148,4 +1152,28 @@ async fn lakala_notify(
         tracing::warn!("拉卡拉回调推进订单失败: pay_sn={pay_sn}, err={e}");
     }
     Ok(success())
+}
+
+/// YabandPay 专属回调（我方新增 · 按官方协议新接入）。
+///
+/// YabandPay 已按官方协议从共享密钥通道拆出：通知体为 JSON
+/// `{sign, data}`，以收银员账号密钥做 HMAC-SHA256 验签（对 data
+/// 全部字段拼串），支付/退款通知同口、由 data 的 type 分流，
+/// 裁决与落库在服务层 `yabandpay::apply_notify`。应答为官方专属
+/// 形态：已受理回 HTTP 200 + 纯文本 `ok`，拒绝回 HTTP 400 +
+/// `fail`（渠道据此按 10s/30s/60s… 重试，最多 15 次）。
+async fn yabandpay_notify(
+    State(state): State<PublicState>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    let body_str = String::from_utf8_lossy(&body).to_string();
+    match nextrade_services::payment::yabandpay::apply_notify(state.repos.clone(), &body_str).await
+    {
+        Ok(true) => Ok((StatusCode::OK, "ok").into_response()),
+        Ok(false) => Ok((StatusCode::BAD_REQUEST, "fail").into_response()),
+        Err(e) => {
+            tracing::warn!("YabandPay 回调处理异常: {e}");
+            Ok((StatusCode::BAD_REQUEST, "fail").into_response())
+        }
+    }
 }

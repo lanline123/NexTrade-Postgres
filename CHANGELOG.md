@@ -1,3 +1,14 @@
+## 2026-12-10 批次 · YabandPay 按官方协议从零新接入（专属模块全链）
+
+### 变更
+
+- **功能来源：我方新增 · 按官方协议新接入**。原版 tigshop 对 YabandPay 只有配置面（`YaBandPaySettingsVO` 的 UID/Secret/币种/微信·支付宝两子开关与支付列表 `yabanpayWechat`/`yabanpayAlipay` 两子项），registry 未注册、无下单/回调实现；此前我方 yabandpay 走自创通用网关（`generic_channel_create`/`generic_channel_refund` 向自创网关地址发自创 JSON、回调靠 `payChannelNotifySecret` 共享密钥等值比对），与官方协议无一处对应。本批按 YabandPay 官方文档（规范存 `~/workspace/yabandpay-research/YABANDPAY_API_SPEC.md`）新建专属模块 `services/src/payment/yabandpay.rs`，实现 create/notify/refund/refundNotify/query 全链，并从 pay.rs generic 臂（create / create_recharge_payment / create_deposit_payment / refund_via_channel 四处）与 routes paylog.rs 共享回调（notify / refund_notify 两处）中摘除 yabandpay；摘除后共享臂剩余渠道为 yeepay / yunpay，未动。
+- **协议口径**：统一端点 `POST https://mapi.yabandpay.com/Payments`（固定、无配置项），信封 `{user, sign, method, time, data}`；签名 = 信封字段与 data 字段打平合并（不含 sign）、参数名 ASCII 升序拼 `k=v&k=v`（值不编码）、HMAC-SHA256(secret_key) 小写 hex；通知验签排除 sign/data 两字段本身、对 data 全部字段同法拼串、嵌套对象按 JSON 字符串整体参与。下单 `v3.CreatePayments`（pay_method=online、sub_pay_method 按子码映射 `WeChat Pay`/`Alipay`、amount 主货币单位字符串、currency 取 `yabanpayCurrency`、notify_url 为专属路径），响应 `data.trade_id` **回写 paylog.transaction_id**（自创 generic 解析顶层 transactionId 取不到此值——必改点已修）、`data.url` 托管支付页以 `url`+`codeUrl` 双形态回前端。通知走专属路由 `/order/pay/notify/yabandpay` 与 `/order/pay/refundNotify/yabandpay`（同一 handler 按 data.type 分流），应答 HTTP 200 + body `ok` 才算成功、拒绝回 400+`fail`；支付 state 仅 `paid` 入账（大小写不敏感），`verify` 等中间态只记录，入账前以通知支付币种金额与 paylog 比对、不符拒绝，幂等走 mark_paid CAS + settle_claimed/outbox。退款 `v3.CreateRefund`（trade_id 必填取 paylog.transaction_id、m_refund_id=我方 refund_sn、金额币种与原单一致），终态靠退款通知/`v3.QueryRefundOrder`，成功落点走服务层 `PaylogService::update_refund_status`（CAS+恰好一次累加，禁直调仓储原语）。查单 `v3.QueryOrder`（仅 trade_id）接入 check_status 兜底（拉卡拉块之后）。
+- **配置零新增**：复用既有 `useYabanpay`/`useYabanpayWechat`/`useYabanpayAlipay`/`yabandpayUid`（收银员 UID）/`yabandpaySecretKey`（HMAC 密钥）/`yabanpayCurrency`；自创键 `yabandpayGatewayUrl`/`payChannelGatewayUrl`/`*GatewayKey`/`payChannelCurrency` 对 yabandpay 停读（配置数据不删）。依赖零新增（hmac/sha2/hex 均为 services 既有依赖）。
+- **§10 文档不一致的我方口径（按规范登记实现）**：① state 大小写官方两处不一致 → 大小写不敏感比对，联调以真实通知为准；② 退款查询页参数表误写 method 为 v3.CreateRefund → 以其示例的 `v3.QueryRefundOrder` 为准；③ 个别旧分册金额误写 cents → 以统一收单页主货币单位为准；④ 官方无数值测试向量 → 规范 §9 本地生成向量（V1 请求签名 / V2 通知验签）入单测逐字钉死；⑤ 无独立沙箱域名 → 联调靠测试收银员账号（开户后向客户经理索取）。
+- **测试**：yabandpay 模块内单测钉死 V1/V2 向量（含 stringA 逐字比对）、篡改金额/缺字段/错误密钥验签拒绝、嵌套对象整体入串、非 paid 态不入账裁决（verify/pending/processing/authorized/failed/expired 只记录，paid 大小写不敏感）、金额不符/无本地单/金额缺失拒绝裁决、退款 state 分类（refunded 成功、refund failed/error/cancelled 失败、其余中间态）、pay_code 家族与 sub_pay_method 映射；`refund_characterization` 的退款分发断言同步更新为逐家守卫（yabandpay 改专属守卫+落点断言、通用臂收窄为 yeepay/yunpay，强度不降）。
+- 本批只落 main，未部署。待联调：生产 `yabandpayUid`/`yabandpaySecretKey` 真值与收银员账号状态、退款权限设置须由用户在后台核对；测试收银员账号开通后跑一笔小额单验证签名互通与真实通知 state 大小写；redirect_url 现回站点根，托管页回跳落点联调时确认。
+
 ## 2026-12-10 批次 · 拉卡拉退款成功漏累加 paylog.refund_amount 修复
 
 ### 修复

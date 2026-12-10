@@ -35,6 +35,7 @@ pub mod user_invoice;
 pub mod user_recharge_order;
 pub mod user_withdraw_apply;
 pub mod with_draw_apply_client;
+pub mod yabandpay;
 pub mod yeepay_config;
 
 use std::sync::Arc;

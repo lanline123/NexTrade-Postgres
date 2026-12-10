@@ -367,6 +367,22 @@ impl PayService {
                 }
                 return Ok(pay_status);
             }
+            // —— YabandPay 查单兜底（官方 v3.QueryOrder，凭 paylog 暂存的 trade_id）——
+            if crate::payment::yabandpay::is_yabandpay_pay_code(&pay_code) {
+                let paid_tx = self.query_yabandpay_paid(&pay_sn).await;
+                if let Some(transaction_id) = paid_tx {
+                    let paylog_svc =
+                        crate::payment::paylog::PaylogService::new(self.repos.clone());
+                    paylog_svc
+                        .mark_paid_by_pay_sn(&pay_sn, &transaction_id, "checkStatus渠道查单兜底")
+                        .await?;
+                    if let Err(e) = paylog_svc.settle_claimed(&pay_sn, &transaction_id).await {
+                        tracing::warn!("checkStatus 查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
+                    }
+                    return Ok(1);
+                }
+                return Ok(pay_status);
+            }
         }
         let last = self
             .repo()
@@ -598,7 +614,15 @@ impl PayService {
                 let pay_info = self.lakala_create(&order, other, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
             }
-            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => {
+                let order_id = q.id.unwrap_or(0);
+                let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
+                let client_type = q.code.as_deref().unwrap_or("pc");
+                let pay_sn = self.create_pending_paylog(&order, other, &format!("{other}-订单{}", order.order_sn)).await?;
+                let pay_info = self.yabandpay_create(&order, other, client_type, &pay_sn).await?;
+                return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
+            }
+            other if matches!(other, "yeepay" | "yunpay") => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
                 let client_type = q.code.as_deref().unwrap_or("pc");
@@ -1306,7 +1330,10 @@ impl PayService {
             other if crate::payment::lakala::is_lakala_pay_code(other) => {
                 self.lakala_refund(paylog, refund_sn, refund_amount).await
             }
-            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => {
+                self.yabandpay_refund(paylog, refund_sn, refund_amount).await
+            }
+            other if matches!(other, "yeepay" | "yunpay") => {
                 self.generic_channel_refund(other, pay_sn, refund_sn, refund_amount).await
             }
             other => Err(Error::biz(500, format!("该支付方式暂不支持退款：{other}"))),
@@ -1704,7 +1731,10 @@ impl PayService {
             other if crate::payment::lakala::is_lakala_pay_code(other) => {
                 self.lakala_create(&order, other, client_type, &pay_sn).await?
             }
-            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => {
+            other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => {
+                self.yabandpay_create(&order, other, client_type, &pay_sn).await?
+            }
+            other if matches!(other, "yeepay" | "yunpay") => {
                 self.generic_channel_create(&order, other, client_type, &pay_sn).await?
             }
             _ => return Err(Error::biz_msg(MSG_CHANNEL_UNMIGRATED)),
@@ -1999,6 +2029,123 @@ impl PayService {
         }
     }
 
+    /// YabandPay 下单（我方新增 · 官方 `v3.CreatePayments` 统一收单）：
+    /// 响应 `data.trade_id` 回写 paylog.transaction_id（退款/查单凭据），
+    /// 托管支付页 url 同时给 `url`（跳转）与 `codeUrl`（前端画码），
+    /// 与新聚合通道的 pay_info 形态一致。
+    async fn yabandpay_create(
+        &self,
+        order: &PayOrderRow,
+        pay_type: &str,
+        _client_type: &str,
+        pay_sn: &str,
+    ) -> Result<serde_json::Value> {
+        use crate::payment::yabandpay;
+        let cfg = yabandpay::load_yabandpay_config(&self.repos).await?;
+        if !cfg.is_configured() {
+            return Err(Error::biz(
+                1001,
+                format!(
+                    "YabandPay 未配置：缺少 {}（设置-支付设置-YabandPay）",
+                    cfg.missing().join("/")
+                ),
+            ));
+        }
+        let pc_domain = self.config_value("pcDomain").await?.unwrap_or_default();
+        let pc = pc_domain.trim().trim_end_matches('/');
+        if pc.is_empty() {
+            return Err(Error::biz(1001, "pcDomain 未配置，无法生成支付回调地址"));
+        }
+        // 官方要求 notify_url 必须 https；redirect_url 为支付完成同步跳转（回站点根）。
+        let notify_url = format!("{pc}/api/order/pay/notify/yabandpay");
+        let redirect_url = format!("{pc}/");
+        let created = yabandpay::create_payment(
+            &cfg,
+            pay_type,
+            pay_sn,
+            order.unpaid_amount,
+            &format!("NexTrade Order {}", order.order_sn),
+            &notify_url,
+            &redirect_url,
+        )
+        .await?;
+        let _ = sqlx::query("UPDATE paylog SET transaction_id=$1 WHERE pay_sn=$2")
+            .bind(&created.trade_id)
+            .bind(pay_sn)
+            .execute(&self.repos.pool)
+            .await;
+        Ok(serde_json::json!({
+            "paySn": pay_sn,
+            "payType": pay_type,
+            "url": created.url,
+            "codeUrl": created.url,
+        }))
+    }
+
+    /// YabandPay 退款（官方 `v3.CreateRefund`）：同步受理回渠道
+    /// state（如 `refund processing` / `to-be-approval`），最终结果
+    /// 以退款通知收敛。trade_id 取 paylog.transaction_id（下单时
+    /// 落库的 YabandPay 订单号，官方必填）。
+    async fn yabandpay_refund(
+        &self,
+        paylog: &Paylog,
+        refund_sn: &str,
+        refund_amount: rust_decimal::Decimal,
+    ) -> Result<String> {
+        use crate::payment::yabandpay;
+        let cfg = yabandpay::load_yabandpay_config(&self.repos).await?;
+        if !cfg.is_configured() {
+            return Err(Error::biz(
+                1001,
+                format!("YabandPay 未配置：缺少 {}", cfg.missing().join("/")),
+            ));
+        }
+        let pc_domain = self.config_value("pcDomain").await?.unwrap_or_default();
+        let pc = pc_domain.trim().trim_end_matches('/');
+        let notify_url = if pc.is_empty() {
+            None
+        } else {
+            Some(format!("{pc}/api/order/pay/refundNotify/yabandpay"))
+        };
+        yabandpay::create_refund(
+            &cfg,
+            paylog.transaction_id.trim(),
+            refund_sn,
+            refund_amount,
+            &format!("NexTrade refund {refund_sn}"),
+            notify_url.as_deref(),
+        )
+        .await
+    }
+
+    /// checkStatus 查单兜底（官方 `v3.QueryOrder`）：凭 paylog 暂存
+    /// 的 trade_id 查单，渠道确认 paid 时返回 trade_id；未付/未
+    /// 配置/无 trade_id/查询失败返回 None。
+    async fn query_yabandpay_paid(&self, pay_sn: &str) -> Option<String> {
+        use crate::payment::yabandpay;
+        let cfg = yabandpay::load_yabandpay_config(&self.repos).await.ok()?;
+        if !cfg.is_configured() {
+            return None;
+        }
+        let paylog = self
+            .repos
+            .payment
+            .paylog
+            .find_latest_by_pay_sn(pay_sn)
+            .await
+            .ok()??;
+        let trade_id = paylog.transaction_id.trim();
+        if trade_id.is_empty() {
+            return None;
+        }
+        let result = yabandpay::query_order(&cfg, trade_id).await.ok()??;
+        if result.state.eq_ignore_ascii_case("paid") {
+            Some(result.trade_id)
+        } else {
+            None
+        }
+    }
+
     async fn generic_channel_create(
         &self,
         order: &PayOrderRow,
@@ -2209,7 +2356,8 @@ impl PayService {
             other if crate::payment::aggpay::is_new_pay_type(other) => self.agg_create(&pseudo, other, client_type, &pay_sn).await?,
             other if crate::payment::huifu::is_huifu_pay_code(other) => crate::payment::huifu::HuifuService::new(self.repos.clone()).create(&pseudo, other, client_type, uid, &pay_sn).await?,
             other if crate::payment::lakala::is_lakala_pay_code(other) => self.lakala_create(&pseudo, other, client_type, &pay_sn).await?,
-            other if matches!(other, "yeepay" | "yabandpay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
+            other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => self.yabandpay_create(&pseudo, other, client_type, &pay_sn).await?,
+            other if matches!(other, "yeepay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
             _ => return Err(Error::biz(1001, "该支付方式暂不支持定金支付")),
         };
         Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(deposit), pay_info: Some(pay_info), code: None })

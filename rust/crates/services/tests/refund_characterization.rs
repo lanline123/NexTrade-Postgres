@@ -117,7 +117,8 @@ fn refund_via_channel_dispatch_table() {
     assert!(body.contains("原支付交易号缺失，无法退款"));
     // 已实现渠道臂：微信 / 支付宝 / Antom / Stripe / PayPal /
     // Xendit / 支付宝当面付 / 易支付族 / 码支付族 /
-    // huifu 系（专属）/ lakala 系（专属）/ yeepay·yabandpay·yunpay（通用）。
+    // huifu 系（专属）/ lakala 系（专属）/ yabandpay 系（专属）/
+    // yeepay·yunpay（通用）。
     for arm in [
         "\"wechat\" =>",
         "\"alipay\" =>",
@@ -130,7 +131,8 @@ fn refund_via_channel_dispatch_table() {
         "CODEPAY_TYPES.contains",
         "crate::payment::huifu::is_huifu_pay_code(other)",
         "crate::payment::lakala::is_lakala_pay_code(other)",
-        "matches!(other, \"yeepay\" | \"yabandpay\" | \"yunpay\")",
+        "crate::payment::yabandpay::is_yabandpay_pay_code(other)",
+        "matches!(other, \"yeepay\" | \"yunpay\")",
     ] {
         assert!(body.contains(arm), "退款分发缺失渠道臂: {arm}");
     }
@@ -150,10 +152,15 @@ fn refund_via_channel_dispatch_table() {
         body.contains("self.lakala_refund(paylog, refund_sn, refund_amount)"),
         "lakala 应走专属 lakala_refund"
     );
-    // yeepay / yabandpay / yunpay 走通用渠道退款（按渠道配置的退款地址 POST）。
+    // yabandpay 走专属退款（yabandpay_refund → v3.CreateRefund）。
+    assert!(
+        body.contains("self.yabandpay_refund(paylog, refund_sn, refund_amount)"),
+        "yabandpay 应走专属 yabandpay_refund"
+    );
+    // yeepay / yunpay 走通用渠道退款（按渠道配置的退款地址 POST）。
     assert!(
         body.contains("self.generic_channel_refund(other, pay_sn, refund_sn, refund_amount)"),
-        "yeepay/yabandpay/yunpay 应走通用渠道退款"
+        "yeepay/yunpay 应走通用渠道退款"
     );
     // 未知渠道：明确报错，不静默当作成功、不落到默认渠道。
     assert!(
