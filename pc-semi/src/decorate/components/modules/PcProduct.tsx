@@ -1,0 +1,175 @@
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Toast } from '@douyinfe/semi-ui';
+import { apiGet, apiPost } from '@/lib/client-api';
+import { formatDisplayPrice, splitDisplayPrice } from '@/lib/currency';
+import { resolveInquiryState, withInquiryParam } from '@/lib/inquiry';
+import { cardGateCopy, hasAccessToken, usePriceAccess } from '@/lib/price-gate';
+import { BuyButtonVisual, buyBtnClassName, resolveBuyBtnStyle } from '../BuyButton';
+import { Container, ShopTitle, normalizeBuyBtnStyle, px, useDecorateProductList } from './shared';
+import type { ModuleProps, ProductItem } from './shared';
+
+export function PcProduct({ module, initialData }: ModuleProps) {
+  const config = module.products || {};
+  const style = Number(module.style);
+  const columns = style === 2 ? 5 : 4;
+  const { products, loading } = useDecorateProductList(config, columns, module.shopId, initialData);
+  const priceAccess = usePriceAccess();
+
+  const frame = module.frame || {};
+  const containerModule = {
+    boxPadding: frame.boxPadding ?? module.boxPadding ?? 10,
+    boxPaddingTop: frame.boxPaddingTop ?? module.boxPaddingTop ?? 5,
+    boxPaddingBottom: frame.boxPaddingBottom ?? module.boxPaddingBottom ?? 5,
+    boxRadius: frame.boxRadius ?? module.boxRadius ?? 0,
+    backgroundColor: frame.backgroundColor || module.backgroundColor || '#ffffff',
+    innerPadding: frame.innerPadding ?? module.innerPadding ?? 0,
+  };
+  const xPadding = frame.leftAndRightPadding ?? frame.innerPadding ?? module.innerPadding ?? 0;
+  const goodsPadding = Number(module.goodsPadding ?? 5);
+  const cssVars: Record<string, any> = {
+    '--dec-columns': String(columns),
+    '--dec-goods-padding': `${Number.isFinite(goodsPadding) ? goodsPadding : 5}px`,
+    // 价格色跟随主题（旧版写死 #e60012 与主题不一致）：模块无 priceColor 配置，统一取主题 --price
+    '--dec-price-color': 'var(--price)',
+  };
+
+  // 旧版：Settings 未暴露开关时，运行态默认展示名称/描述/价格
+  const showName = module.showName !== false && module.showName !== 0;
+  const showBrief = module.showBrief !== false && module.showBrief !== 0;
+  const showPrice = module.showPrice !== false && module.showPrice !== 0;
+  const buyBtnConfig = normalizeBuyBtnStyle(module.buyBtnStyle);
+  const priceFontStyle: Record<string, any> = {
+    color: 'var(--dec-price-color, #e60012)',
+    fontSize: '14px',
+    fontWeight: 600,
+  };
+
+  // 旧版 ProductBuy 的替代：多规格/预约型跳详情页，其余直接加购（isQuick）
+  const needsDetail = (item: ProductItem) => Number((item as any).productType ?? 1) !== 1;
+  const [addingId, setAddingId] = useState<number | null>(null);
+  const addToCart = async (item: ProductItem) => {
+    if (addingId || !item.productId) return;
+    setAddingId(Number(item.productId));
+    try {
+      await apiPost('cart/cart/addToCart', { id: Number(item.productId), number: 1 });
+      Toast.success({ content: '已加入购物车' });
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : '加入购物车失败' });
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  // 旧版首屏无数据时整块不渲染（TotalContainer v-if productList.length）
+  if (!loading && !products.length) return null;
+
+  return (
+    <div className="dec-pc-product" style={cssVars}>
+      <Container module={containerModule}>
+        {/* 内容容器：左右内边距同时作用于标题与商品列表（旧版 innerWrapStyle） */}
+        <div className="dec-pc-product__content" style={{ paddingLeft: px(xPadding), paddingRight: px(xPadding) }}>
+          <ShopTitle title={module.title} />
+          {!loading ? (
+            <div className="dec-pc-product__wrapper">
+              <div className="dec-pc-product__list">
+                {products.map((item, index) => {
+                  const href = item.seoLink || `/product/${item.productSn || item.productId || ''}`;
+                  /* 询价口径：all 价格位「询价」+ 按钮换询价入口；partial 最低价起 + 弱标记；none 零变化 */
+                  const inqState = resolveInquiryState(item);
+                  const gateCopy = cardGateCopy(item as any, item.productPrice, priceAccess, inqState === 'all');
+                  const inquiryHref = withInquiryParam(href);
+                  return (
+                    <div className="dec-pc-product__item" key={item.productId ?? item.productSn ?? index}>
+                      <Link target="_blank" href={href} className="dec-pc-product__card">
+                        <div className="dec-pc-product__photo">
+                          <img
+                            className="dec-pc-product__img"
+                            src={item.picUrl || item.picThumb || ''}
+                            alt={item.productName || ''}
+                            loading="lazy"
+                          />
+                        </div>
+                        <div className="dec-pc-product__info">
+                          {showName ? <div className="dec-pc-product__name">{item.productName}</div> : null}
+                          {showBrief ? <div className="dec-pc-product__brief">{item.productBrief || item.brief}</div> : null}
+                          <div className="dec-pc-product__bottom">
+                            {showPrice ? (
+                              <div className="dec-pc-product__price" style={priceFontStyle}>
+                                {inqState === 'all'
+                                  ? '询价'
+                                  : gateCopy
+                                    ? gateCopy.text
+                                    : inqState === 'partial'
+                                      ? (
+                                        <>
+                                          {formatDisplayPrice(item.minPricedPrice ?? item.productPrice)}
+                                          {' 起'}
+                                          <span className="dec-pc-product__inquiry-note">部分型号询价</span>
+                                        </>
+                                      )
+                                      : formatDisplayPrice(item.productPrice)}
+                              </div>
+                            ) : null}
+                            {(item as any).priceVisible === false && inqState !== 'all' ? null : inqState === 'all' ? (
+                              /* 全询价：购买按钮换「询价」，跳详情页自动打开留资表单 */
+                              <div
+                                className="dec-pc-product__buy"
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                }}
+                              >
+                                <Link target="_blank" href={inquiryHref} className="dec-buy-btn dec-buy-btn--6">
+                                  <span className="dec-buy-btn__text">询价</span>
+                                </Link>
+                              </div>
+                            ) : buyBtnConfig.show ? (
+                              <div
+                                className="dec-pc-product__buy"
+                                onClick={(event) => {
+                                  // 整卡是链接：按钮区拦截跳转（旧版 @click.prevent.stop）
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                }}
+                              >
+                                {needsDetail(item) ? (
+                                  <Link target="_blank" href={href} className={`dec-buy-btn dec-buy-btn--${buyBtnConfig.style}`}>
+                                    <BuyButtonVisual style={buyBtnConfig.style} customIcon={buyBtnConfig.customIcon} />
+                                  </Link>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={`dec-buy-btn dec-buy-btn--${buyBtnConfig.style}`}
+                                    onClick={(event) => {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      void addToCart(item);
+                                    }}
+                                    disabled={addingId === Number(item.productId)}
+                                  >
+                                    <BuyButtonVisual style={buyBtnConfig.style} customIcon={buyBtnConfig.customIcon} />
+                                  </button>
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </Container>
+    </div>
+  );
+}
+
+/** 购买按钮视觉已统一到共享组件 ./BuyButton 的 BuyButtonVisual（原本地 BuyIcon 删除）。 */
+
+/** 旧版 CountDown 默认插槽的 days/hours/minutes/seconds：把剩余毫秒拆成四段。 */

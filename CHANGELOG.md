@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · PC 首页性能架构优化阶段三：模块加载架构（HP-03）
+
+### 变更（问题 → 改法 → 影响）
+
+- **HP-03 装修模块单体拆分**：问题——全部装修模块写在一个 288,310 B 的 `'use client'` 单文件 `src/decorate/components/modules.tsx` 里静态定义，构建后形成单个 210,232 B chunk 整包进首页初始 JS（基线初始 JS 1,599,782 B 原始 / 约 463.6 KB gzip）；无关键模块优先级、无按需加载、渲染层无逐模块错误隔离（原版 criticalModuleCount + defineAsyncComponent + Map 缓存机制未承接，阶段一审计 O-1/O-2/O-6）。改法——机械拆分（逐组件原文搬运、零改写）：共享工具/小组件/取数 hook 进 `src/decorate/components/modules/shared.tsx`，33 个模块组件各拆为 `modules/<组件>.tsx` 独立文件；新建唯一注册表 `src/decorate/components/registry.tsx`（类型 → 组件文件 → 加载策略一处登记），组件经 `next/dynamic` 按类型异步加载、Map 缓存复用同一组件定义（与原版机制同构）；`modules.tsx` 收窄为渲染器本体 + 兼容 barrel（既有导入路径与导出名 PC_MODULE_REGISTRY / CONTRACT_COMPONENTS / countdownParts / PageModule 不变，注册表另以兼容形态保留同名导出）。影响——非首屏模块 JS 不再进首页初始 chunk（量化数字以本批 build-pc 产物核对后记入阶段六最终报告）；模块数据仍走页面层预取注水 + 既有客户端取数路径，模块内部不新增请求；装修协议、展示顺序、多语言、预览模式行为不变；kebab 20 类型与 contract 16 个 camelCase 类型渲染路径全保留。
+- **加载优先级与预取分层同口径**：渲染器新增 `criticalCount` 入参，与阶段二 server-prefetch 的 isCritical 同源判定（首页 page.tsx：通栏批全部关键、容器内批首个可见模块关键；装修预览等其他调用方不传 = 全部关键，保持原行为）。关键模块直接渲染（SSR 完整输出、chunk 随 SSR 预加载、无占位）；非关键模块用注册表登记的按类型估算高度占位（占位只出现在客户端导航的 chunk 加载间隙，首页 SSR 路径直接输出完整内容，不参与首屏、不影响现行 CLS 0.007 口径）。未知类型仍走 contract 适配器 → Fallback 降级，不拖垮整页。
+- **逐模块错误隔离（O-6 补齐）**：渲染器为每个模块套 `ModuleErrorBoundary`，单模块渲染/加载抛错只降级为该模块空块并打 `[decorate]` 错误日志，其余模块与整页不受影响。
+- 本批范围红线：未碰 CSS 拆分与图片优先级（阶段四）、服务端数据链（阶段二已落）、后端装修协议；无新增依赖。功能来源：我方新增（性能治理）。本批只落 main 不部署，部署与指标复测在阶段六统一进行。
+
 ## 2026-12-10 批次 · PC 渠道页按原版看齐（核对报告差异 5/6/7/10/16 + 差异 14 评估）
 
 ### 修复

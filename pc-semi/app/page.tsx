@@ -188,13 +188,13 @@ export default async function HomePage({
             {/* 通栏区（容器外） */}
             {fluxModules.length ? (
               <div className="home-flux">
-                <DecorateRenderer modules={fluxModules as any} />
+                <DecorateRenderer modules={fluxModules as any} criticalCount={fluxModules.length} />
               </div>
             ) : null}
             {/* 容器内 */}
             <div className="pc-container">
               <div className="home-warp">
-                <DecorateRenderer modules={innerModules as any} />
+                <DecorateRenderer modules={innerModules as any} criticalCount={1} />
               </div>
             </div>
           </>
