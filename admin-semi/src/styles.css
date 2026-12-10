@@ -9267,8 +9267,17 @@ body:not([theme-mode='dark']) .app-shell {
   background: linear-gradient(135deg, #e6ecfa 0%, #edf0f7 48%, #f0f3fa 100%);
 }
 
+/* 背景锚点修正（2026-12-10）：渐变改由内容区自己承载。原版布局里页面底
+   挂在内容滚动容器上（顶栏 / 左侧菜单是独立主题面），按整页展开；此前我方
+   把渐变只挂在 .app-shell（100vh 整窗框架）上、.page-content 仅透出——
+   渐变按视口尺寸计算且滚动时静止，内容区左上角被侧栏（280px）与顶栏
+   （60px）裁掉渐变起点，长页（首页）下半程卡片永远压在渐变末端色上、
+   背景与内容脱节。现 .page-content 承载同一渐变并以 background-attachment:
+   local 按内容全高展开、随内容滚动，左上角即渐变起点；.app-shell 的渐变
+   保留，只为透明的固定顶栏供色，顶栏与内容区仍共用同一套渐变。 */
 body:not([theme-mode='dark']) .page-content {
-  background: transparent;
+  background: linear-gradient(135deg, #e6ecfa 0%, #edf0f7 48%, #f0f3fa 100%);
+  background-attachment: local;
 }
 
 body:not([theme-mode='dark']) .topbar {
