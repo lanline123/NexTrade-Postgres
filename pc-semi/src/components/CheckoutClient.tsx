@@ -778,7 +778,7 @@ export default function CheckoutClient({
   if (loading) {
     return (
       <div className="order-check-page mp-check">
-        <div className="flex_csb container">
+        <div className="flex_csb">
           <div className="orderConfirmCon">
             <div className="orderConfirmConTop">
               <div className="form_item">
@@ -797,7 +797,7 @@ export default function CheckoutClient({
   if (needLogin) {
     return (
       <div className="order-check-page mp-check">
-        <div className="flex_csb container">
+        <div className="flex_csb">
           <div className="orderConfirmCon">
             <div className="orderConfirmConTop">
               <div className="form_item">
@@ -831,7 +831,7 @@ export default function CheckoutClient({
   if (loadError) {
     return (
       <div className="order-check-page mp-check">
-        <div className="flex_csb container">
+        <div className="flex_csb">
           <div className="orderConfirmCon">
             <div className="pc-state-error">
               <div className="pc-state-error__title">{t('结算数据加载失败')}</div>
@@ -857,7 +857,7 @@ export default function CheckoutClient({
 
   return (
     <div className="order-check-page mp-check">
-      <div className="flex_csb container">
+      <div className="flex_csb">
         <div className="orderConfirmCon">
           {/* 收货地址：旧版 pages/order/src/Address.vue —— .form_item > .top_row(.tit + .add_btn) + .addressManage */}
           <div className="orderConfirmConTop">

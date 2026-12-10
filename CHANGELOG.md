@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · PC 结算页双层容器拆除，恢复原版单层几何
+
+### 变更
+
+- **背景**：结算页 `/order/check` 布局核查（`~/workspace/nextrade-checkout-audit/REPORT.md`）实锤现网为双层容器嵌套，原版只有一层：外层 `main.pc-checkout-page > div.pc-container`（基础口径 min 1264 / max 1600 / 两侧 38，被 modern.scss 尾部 `.pc-container{max-width:1440px;padding:0 40px}` 覆盖为 1440/40、min 1264 保留），内层 CheckoutClient 的 `div.flex_csb.container` 又带 min 1264 / max 1600 / 两侧 38。双层 padding 叠加使两栏可用宽在视口 ≥1440 时仅 1284px、左栏最宽 900px（原版单层 1600/38 内容宽 1524、左栏约 1140px）；视口 1264–1343 段内层 min-width:1264 超过外层内容宽（视口−80），在设计最小宽度附近反而横向溢出最多 80px。另有死选择器 `.mp-check .order-check-page > .container`（根节点同带两类、后代组合子永不命中，原版 check.vue 同名规则无 `.mp-check` 前缀为活规则）。
+- **改法（只动结算页作用域）**：① CheckoutClient 四个渲染分支（加载/未登录/错误/主态）的 `flex_csb container` 摘除 `container` 类，内层容器拆除，两栏直接吃外层内容宽；② globals.scss 在 `.pc-checkout-page` 旁新增作用域覆盖 `.pc-checkout-page > .pc-container { max-width: var(--pc-home-max-width, 1600px); padding-left/right: var(--pc-home-padding-x, 38px) }`（同 `.pc-home > .pc-container` 先例，特异性压过 modern.scss 的 1440/40 及其 ≤900px padding 规则），结算页容器口径与头部容器（1600/38）对齐、恢复原版单层几何；modern.scss 全站 `.pc-container` 覆盖未动，其他页面不受影响；③ core-order.scss 删除死选择器 `.order-check-page > .container` 一条。
+- **几何对照**：视口 ≥1600 时内容宽 1284→1524、左栏 900→1140px；视口 1440 时左栏 900→（1440−76−384）980px；1264–1343 视口段横向溢出（最多 80px）消除，视口 1264 时左栏 804px。min-width:1264 本身保留（原版纯 PC 口径，去留待产品裁定）；左栏弹性布局、商品列重排、窄屏单列、赠品 grid 启用等设计改版未做。
+- 功能来源：原版有（单层容器几何，check.vue CommonPageContainer + global.less .container）；双层嵌套与死选择器为移植引入的偏离，本批向原版收敛。
+
 ## 2026-12-10 批次 · PC 顶部搜索按钮去文字、只留 icon 并改主题色
 
 ### 变更

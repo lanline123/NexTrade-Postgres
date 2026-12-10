@@ -2379,6 +2379,20 @@ img {
   padding: 16px 0 50px;
 }
 
+/* 结算页容器恢复原版单层几何：原版 check.vue 只有一层 CommonPageContainer
+   （.container max 1600 / min 1264 / 两侧 38，global.less:247-255），我方此前
+   外层 .pc-container（被 modern.scss 覆盖为 1440/40）内又套 CheckoutClient 的
+   .container（1264/38），双层 padding 叠加使左栏最宽仅 900px（原版约 1140），
+   且视口 1264–1343 段内层 min-width 反超外层内容宽、横向溢出最多 80px。
+   内层 .container 类已摘除，此处把外层口径收回与头部容器一致的
+   --pc-home-max-width / --pc-home-padding-x（同 .pc-home > .pc-container 先例）；
+   只作用于结算页，不动 modern.scss 的全站 .pc-container 覆盖。 */
+.pc-checkout-page > .pc-container {
+  max-width: var(--pc-home-max-width, 1600px);
+  padding-left: var(--pc-home-padding-x, 38px);
+  padding-right: var(--pc-home-padding-x, 38px);
+}
+
 .pc-checkout__card {
   margin-bottom: 14px;
   border-radius: 6px;
