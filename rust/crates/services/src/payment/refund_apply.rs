@@ -644,6 +644,7 @@ impl RefundApplyService {
                 }
             }
             self.settle_proactive_refund(refund_id, apply).await;
+            self.sync_order_pay_status_after_refund(apply.order_id).await;
         }
         retryable
     }
@@ -1252,6 +1253,52 @@ impl RefundApplyService {
         tracing::info!("买家取消退款完成，订单已关闭: {order_id}");
     }
 
+    /// 退款完成点回写订单支付状态（售后/后台取消/主动退款共用，
+    /// 2026-12-10 订单状态审计 E 项）：累计已处理退款额达到实付额
+    /// → 4 已退款；部分退款 → 3 退款中（仍可继续退）。此前售后与
+    /// 后台取消退款全程不写 pay_status，退完恒显「已支付」。
+    /// 失败只告警不阻断主流程。
+    async fn sync_order_pay_status_after_refund(&self, order_id: i32) {
+        if order_id <= 0 {
+            return;
+        }
+        let row: std::result::Result<(Decimal, Decimal), _> = sqlx::query_as(
+            "SELECT COALESCE(o.paid_amount, 0), \
+                    COALESCE((SELECT SUM(r.refund_balance) FROM refund_apply r \
+                              WHERE r.order_id = o.order_id AND r.refund_status = 2), 0) \
+             FROM \"order\" o WHERE o.order_id = $1",
+        )
+        .bind(order_id)
+        .fetch_one(&self.repos.pool)
+        .await;
+        let (paid_amount, refunded_total) = match row {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(
+                    "退款完成回写支付状态 查询失败 order={order_id}: {e}"
+                );
+                return;
+            }
+        };
+        if paid_amount <= Decimal::ZERO || refunded_total <= Decimal::ZERO {
+            return;
+        }
+        let target = if refunded_total >= paid_amount { 4 } else { 3 };
+        let res = sqlx::query(
+            "UPDATE \"order\" SET pay_status = $1 \
+             WHERE order_id = $2 AND pay_status IN (2, 3)",
+        )
+        .bind(target)
+        .bind(order_id)
+        .execute(&self.repos.pool)
+        .await;
+        if let Err(e) = res {
+            tracing::warn!(
+                "退款完成回写支付状态失败 order={order_id} ->{target}: {e}"
+            );
+        }
+    }
+
     /// 订单支付状态条件迁移（买家取消直退专用：2 已支付 → 3 退款中
     /// → 4 已退款；被拒/退回时 3 → 2 恢复）。失败只告警不阻断主流程。
     async fn set_order_pay_status(&self, order_id: i32, from: i32, to: i32) {
@@ -1731,6 +1778,11 @@ impl RefundApplyService {
         // 收口在 close_order_for_buyer_cancel（原子流转，幂等）。
         if existing.initiator == RefundInitiator::BuyerCancel as i16 {
             self.close_order_for_buyer_cancel(existing.order_id).await;
+        } else {
+            // 售后/后台取消/主动退款完成回写支付状态（全额→已退款、
+            // 部分→退款中）；买家取消由 close_order 收口置 4。
+            self.sync_order_pay_status_after_refund(existing.order_id)
+                .await;
         }
         Ok(())
     }

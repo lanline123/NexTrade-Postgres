@@ -604,7 +604,7 @@ export default function OrderList() {
                                     </View>
                                 ) : null}
 
-                                {item.payStatus !== 0 &&
+                                {item.payStatus === 2 &&
                                 item.orderReservation &&
                                 !((item as any).isCycleOrder === 1 && !item.parentOrderId) ? (
                                     <View className="item-content-reservation">

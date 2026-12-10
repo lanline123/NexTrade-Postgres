@@ -1082,7 +1082,27 @@ impl OrderAdminService {
         let Some(target) = target else {
             return Ok(());
         };
+        // 已付单平台取消不许裸改 order_status（会恒显「已取消+已支付」
+        // 且不退款）：强制走后台取消的售后退款链（2026-12-10 订单
+        // 状态审计 F 项）。未付单取消在下方 patch 中 pay_status 落 0。
+        if target == OrderStatus::Cancelled && order.pay_status == PayStatus::Paid as i32 {
+            let mut admin_param = AftersalesApplyAdminParam {
+                order_id: Some(id),
+                description: param.admin_note.clone(),
+                ..Default::default()
+            };
+            if admin_param.description.is_none() {
+                admin_param.description = Some("商家取消订单".into());
+            }
+            let _ = self
+                .cancel_order_by_admin(&admin_param, operator)
+                .await?;
+            return Ok(());
+        }
         let mut patch = OrderPatch::new().i32_val("order_status", target as i32);
+        if target == OrderStatus::Cancelled {
+            patch = patch.i32_val("pay_status", PayStatus::Unpaid as i32);
+        }
         if let Some(note) = param.admin_note.as_deref() {
             patch = patch.str_val("admin_note", note);
         }

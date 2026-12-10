@@ -238,10 +238,12 @@ pub(super) fn build_filter(q: &OrderListQuery, platform_view: bool) -> Result<(S
         if pay_code == "balance" {
             conds.push("balance > 0".into());
         } else {
-            // 按支付日志筛选已支付订单（Java 用 leftJoin + groupBy 实现同一语义）
+            // 按支付日志筛选已支付订单（Java 用 leftJoin + groupBy 实现同一语义）。
+            // paylog.pay_status 口径：0 待支付 / 1 已支付 / 2 已退款（勿与
+            // order.pay_status 的 2=已支付混用，此前误写 =2 恒查不到已付单）。
             conds.push(
                 "EXISTS (SELECT 1 FROM paylog p WHERE p.order_id = \"order\".order_id \
-                 AND p.order_type = 0 AND p.pay_code = ? AND p.pay_status = 2)"
+                 AND p.order_type = 0 AND p.pay_code = ? AND p.pay_status = 1)"
                     .into(),
             );
             binds.push(Bind::Str(pay_code.to_string()));

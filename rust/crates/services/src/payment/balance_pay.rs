@@ -170,6 +170,11 @@ impl BalancePayService {
         if order.is_paid() {
             return Err(Error::biz(400, "订单已支付"));
         }
+        // 已取消/已完成等非待支付订单不许余额支付复活（与 mark_paid
+        // 的 order_status=0 守卫对齐，2026-12-10 订单状态审计 G 项）。
+        if order.order_status != 0 {
+            return Err(Error::biz(400, "订单当前状态不可支付"));
+        }
         let unpaid = order.unpaid_amount.max(Decimal::ZERO);
         if unpaid <= Decimal::ZERO {
             return Err(Error::biz(400, "订单无待付金额"));
@@ -326,7 +331,7 @@ impl BalancePayService {
                             "UPDATE \"order\" SET
                paid_amount = paid_amount + $1,
                unpaid_amount = GREATEST(unpaid_amount - $2, 0)
-             WHERE order_id = $3 AND pay_status <> 2",
+             WHERE order_id = $3 AND pay_status <> 2 AND order_status = 0",
                         )
                         .bind(deduct)
                         .bind(deduct)
@@ -349,7 +354,7 @@ impl BalancePayService {
                         let ok = sqlx::query(
                             "UPDATE \"order\" SET pay_status = 2, paid_amount = $1, pay_time = $2,
              unpaid_amount = 0, order_status = 1
-             WHERE order_id = $3 AND pay_status <> 2",
+             WHERE order_id = $3 AND pay_status <> 2 AND order_status = 0",
                         )
                         .bind(new_paid)
                         .bind(now)
@@ -382,7 +387,7 @@ impl BalancePayService {
                             "UPDATE \"order\" SET
                paid_amount = paid_amount + $1,
                unpaid_amount = GREATEST(unpaid_amount - $2, 0)
-             WHERE order_id = $3 AND pay_status <> 2",
+             WHERE order_id = $3 AND pay_status <> 2 AND order_status = 0",
                         )
                         .bind(deduct)
                         .bind(deduct)
@@ -408,7 +413,7 @@ impl BalancePayService {
                 let ok = sqlx::query(
                     "UPDATE \"order\" SET pay_status = 2, paid_amount = $1, pay_time = $2,
              unpaid_amount = 0, order_status = 1
-             WHERE order_id = $3 AND pay_status <> 2",
+             WHERE order_id = $3 AND pay_status <> 2 AND order_status = 0",
                 )
                 .bind(new_paid)
                 .bind(now)
@@ -430,7 +435,7 @@ impl BalancePayService {
                     "UPDATE \"order\" SET
                paid_amount = paid_amount + $1,
                unpaid_amount = GREATEST(unpaid_amount - $2, 0)
-             WHERE order_id = $3 AND pay_status <> 2",
+             WHERE order_id = $3 AND pay_status <> 2 AND order_status = 0",
                 )
                 .bind(deduct)
                 .bind(deduct)
