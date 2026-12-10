@@ -170,7 +170,14 @@ export function StatisticsAccess() {
             <Spin size="large" />
           </div>
         ) : (
-          <TrendChart data={numData} labels={labels} height={320} />
+          <TrendChart
+            data={numData}
+            labels={labels}
+            height={320}
+            name={isHits === 1 ? t('点击量') : t('访客数')}
+            yAxisPrefix=""
+            unit={isHits === 1 ? t('次') : t('人')}
+          />
         )}
       </Card>
 

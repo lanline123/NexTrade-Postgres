@@ -1,3 +1,9 @@
+## 2026-12-10 批次 · 访问统计图左侧 Y 轴单位修正（statisticsAccess）
+
+### 修复
+
+- **单位张冠李戴（我方移植缺陷）**：`admin-semi/src/pages/PanelChartPages.tsx` 的 `StatisticsAccess` 渲染趋势图时未向共享组件 `TrendChart` 传任何口径参数，落入其金额图默认值——左侧 Y 轴刻度被格式化为 `¥{value}万`、tooltip 系列名默认为「成交额」。而该接口（`/panel/statisticsAccess/accessStatistics`，对齐原版 `StatisticsAccessServiceImpl`）纵轴是逐日原始计数：`isHits>0` 取 `click_count`（点击量）、否则取 `visitor_count`（访客数），既非金额、也未按万缩放，`¥…万` 与数据语义完全不符。现按本页口径显式传参：`name` 随页签取「点击量」/「访客数」、`yAxisPrefix=""`、`unit` 随页签取「次」/「人」（与同文件订单统计页计数模式 `unit='件'` 的既有用法一致）——左轴刻度与 tooltip 改为原始计数＋次/人。图表数据、接口与页面其他口径未动；该图本就只有左侧单 Y 轴，无右侧轴。同类问题点名：同文件 `StatisticsUser`（新增会员趋势）有同一裸调用，本批按范围未动，待后续批次处理。
+
 ## 2026-12-10 批次 · check-rust 最后 2 个测试失败修复（汇付金额格式 + 退款分发特征测试）
 
 ### 修复
