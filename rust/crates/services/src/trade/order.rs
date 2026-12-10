@@ -3962,7 +3962,18 @@ mod post_payment_hooks_tests {
 
     const ORDER_RS: &str = include_str!("order.rs");
     const BALANCE_PAY_RS: &str = include_str!("../payment/balance_pay.rs");
-    const ORDER_ADMIN_RS: &str = include_str!("order_admin.rs");
+    const ORDER_ADMIN_RS: &str = concat!(
+        include_str!("order_admin/mod.rs"),
+        include_str!("order_admin/common.rs"),
+        include_str!("order_admin/vo.rs"),
+        include_str!("order_admin/query.rs"),
+        include_str!("order_admin/deliver.rs"),
+        include_str!("order_admin/actions.rs"),
+        include_str!("order_admin/modify.rs"),
+        include_str!("order_admin/print.rs"),
+        include_str!("order_admin/export.rs"),
+        include_str!("order_admin/import.rs"),
+    );
 
     /// 按起止标记切出函数体。
     fn fn_body<'a>(src: &'a str, start: &str, end: &str) -> &'a str {

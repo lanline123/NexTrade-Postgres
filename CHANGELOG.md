@@ -1,3 +1,9 @@
+## 2026-12-10 批次 · 订单管理拆分连带修复 order.rs 源码断言路径（TD-003 后续项）
+
+### 修复
+
+- `services/src/trade/order.rs` 尾部 `post_payment_hooks_tests` 的 `ORDER_ADMIN_RS` 由 `include_str!("order_admin.rs")` 改为 concat 拼接 `order_admin/` 的 mod.rs 与 9 个子模块全文：order_admin 拆分后单文件已不存在，lib test 编译报 couldn't read（check-rust run 48454690931 Cargo Test 失败、Cargo Check 已绿）。断言内容（set_paid 双分支覆盖）不变，与供应链拆分时同类 include 适配同例。
+
 ## 2026-12-10 批次 · H5 strict 分阶段收紧（5/6）：开启 noImplicitAny 并修复 26 处（TD-006 子项 2）
 
 ### 变更
