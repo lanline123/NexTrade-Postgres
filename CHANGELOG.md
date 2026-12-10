@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · 订单管理大文件拆分前置回归基线（TD-003 后续项，只加测试）
+
+### 变更
+
+- **背景**：TD-003 后续拆分对象 `order_admin` 的 services 约 5,454 行 + repo 约 2,201 行，审计前置要求「拆分前先补回归基线」。本批只新增特征测试、不动任何生产代码，为下一步纯搬家拆分锁定行为。功能来源：我方新增接线（债务治理，无新功能）。
+- **新增** `rust/crates/services/tests/order_admin_characterization.rs`（14 个测试，仿 PR #10 A1 支付特征测试 idiom）：① 公开 API 行为——`compute_deliver_plan` 全额/部分发货并入售后占用、数量非法与超出可发的 Java 原文报错信息、`can_view_supply_price` 真值表与供应价导出列键常量；② 源码级接线断言（`include_str!`）——`OrderAdminService` 46 个方法与 `OrderAdminRepository` 60 个方法的方法面完整性、`detail` 失效父单 5004、`deliver` 状态门 + 整单售后拦截、`cancelOrderByAdmin` 生成仅退款售后（PAY_RETURN/IN_REVIEW）走事务 bundle、仓储 `update_deliver` 的 `order_status = 1` 原子守卫、`update_order_if_status` 期望状态守卫、售后 bundle 单事务、`build_filter` 默认未删/有效条件、分页四入口共用 `build_filter` + `bind_all!`、管理端 35 条订单路由注册面。
+- **未改**：全部生产代码零改动；拆分本批不做（基线 CI 绿后另批纯搬家，届时测试的 `include_str!` 改为拼接 mod.rs 与子模块全文、断言内容不变）。
+
 ## 2026-12-10 批次 · 联邦服务拆分前置：补回归测试兜底（TD-003 后续，第一批）
 
 ### 测试
