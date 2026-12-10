@@ -22,6 +22,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, getToken, apiUpload } from '../api';
+import { formatMoney } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import OrderDetailModal from '../components/OrderDetailModal';
 
@@ -103,8 +104,6 @@ const MARK_COLORS: Record<number, 'red' | 'orange' | 'yellow' | 'blue' | 'purple
   4: 'blue',
   5: 'purple',
 };
-
-const money = (value: unknown) => `¥${Number(value || 0).toFixed(2)}`;
 
 const maskName = (value: string) =>
   value ? `${value.slice(0, 1)}*${value.length > 2 ? value.slice(-1) : ''}` : '--';
@@ -450,7 +449,6 @@ export default function DeliverOrders({
         (char) =>
           ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char,
       );
-    const money = (value: unknown) => `¥${Number(value || 0).toFixed(2)}`;
     const tickets = selected
       .map((row) => {
         const goods = (row.items || [])
@@ -458,7 +456,7 @@ export default function DeliverOrders({
             (item) =>
               `<tr><td>${esc(item.productName)}</td><td>${esc(item.price)}</td><td>${esc(
                 item.quantity,
-              )}</td><td>${money(Number(item.price || 0) * Number(item.quantity || 0))}</td></tr>`,
+              )}</td><td>${formatMoney(Number(item.price || 0) * Number(item.quantity || 0))}</td></tr>`,
           )
           .join('');
         return `<section class="ticket">
@@ -468,7 +466,7 @@ export default function DeliverOrders({
             <tr><th>${esc(t('交易单号'))}</th><td>${esc(row.outTradeNo || '-')}</td><th>${esc(t('订单状态'))}</th><td>${esc(row.orderStatusName || '-')}</td></tr>
             <tr><th>${esc(t('收货人'))}</th><td>${esc(row.consignee || '-')}</td><th>${esc(t('手机号'))}</th><td>${esc(row.mobile || '-')}</td></tr>
             <tr><th>${esc(t('收货地址'))}</th><td colspan="3">${esc(row.userAddress || '-')}</td></tr>
-            <tr><th>${esc(t('配送方式'))}</th><td>${esc(row.shippingTypeName || row.logisticsName || '-')}</td><th>${esc(t('订单金额'))}</th><td>${money(row.totalAmount)}</td></tr>
+            <tr><th>${esc(t('配送方式'))}</th><td>${esc(row.shippingTypeName || row.logisticsName || '-')}</td><th>${esc(t('订单金额'))}</th><td>${formatMoney(row.totalAmount)}</td></tr>
           </table>
           <h3>${esc(t('商品明细'))}</h3>
           <table class="goods"><thead><tr><th>${esc(t('商品名称'))}</th><th>${esc(t('单价'))}</th><th>${esc(t('数量'))}</th><th>${esc(t('小计'))}</th></tr></thead><tbody>${
@@ -578,7 +576,7 @@ export default function DeliverOrders({
                 width: 140,
                 render: (_: unknown, item: DeliverOrderItem) => (
                   <div className="deliver-order-right">
-                    <div>{money(item.price)}</div>
+                    <div>{formatMoney(item.price)}</div>
                     <Text type="tertiary" size="small">
                       × {item.quantity}
                     </Text>
@@ -590,12 +588,12 @@ export default function DeliverOrders({
           <div className="deliver-order-info">
             <div className="deliver-order-cell">
               <div className="deliver-order-right">
-                <div className="order-card-strong deliver-order-amount">{money(row.totalAmount)}</div>
+                <div className="order-card-strong deliver-order-amount">{formatMoney(row.totalAmount)}</div>
                 <Text type="tertiary" size="small">
-                  {t('含运费：')}{money(row.shippingFee)}
+                  {t('含运费：')}{formatMoney(row.shippingFee)}
                 </Text>
                 <Text type="tertiary" size="small">
-                  {t('税费：')}{money(row.taxRateAmount)}
+                  {t('税费：')}{formatMoney(row.taxRateAmount)}
                 </Text>
               </div>
             </div>

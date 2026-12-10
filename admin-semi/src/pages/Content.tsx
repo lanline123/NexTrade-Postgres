@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost, isDemo } from '../api';
+import { formatDateTimeSec } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import FormDrawer from '../framework/FormDrawer';
@@ -23,11 +24,6 @@ import ImageUploader from '../components/ImageUploader';
 import RichTextEditor from '../components/RichTextEditor';
 
 const { Text } = Typography;
-
-function formatTime(value: number) {
-  if (!value) return '-';
-  return new Date(value * 1000).toLocaleString('zh-CN', { hour12: false });
-}
 
 function ArticleSwitch({
   record,
@@ -128,7 +124,7 @@ export default function Content() {
         title: '发布时间',
         dataIndex: 'addTime',
         width: 170,
-        render: (value: number) => formatTime(value),
+        render: (value: number) => formatDateTimeSec(value),
       },
       {
         title: '是否热门',

@@ -18,6 +18,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconPlus } from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../../api';
+import { formatMoneyOrDash } from '../../framework/valueFormat';
 import { useI18n } from '../../i18n';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 
@@ -32,11 +33,6 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
  *   vendor/adminVendorAccount/index|listFund|logList、deposit/vendor/*
  * 因此用参数化工厂组件，一套实现挂两端。
  */
-
-const money = (v: unknown) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? `¥${n.toFixed(2)}` : '--';
-};
 
 /* ------------------------------- 资产总览（dashboard） ------------------------------ */
 
@@ -72,10 +68,10 @@ export function makeCapitalOverview(config: { indexApi: string; logApi: string; 
     }, [config.logApi]);
 
     const cards: Array<{ label: string; value: string; color?: string }> = [
-      { label: t('可用余额'), value: money(summary?.balance ?? summary?.shopMoney ?? summary?.shop_money), color: 'var(--semi-color-primary)' },
-      { label: t('冻结金额'), value: money(summary?.frozenMoney ?? summary?.frozen_money) },
-      { label: t('累计提现'), value: money(summary?.withdrawnAmount ?? summary?.withdrawn_amount) },
-      { label: t('提现中'), value: money(summary?.pendingWithdrawAmount ?? summary?.pending_withdraw_amount) },
+      { label: t('可用余额'), value: formatMoneyOrDash(summary?.balance ?? summary?.shopMoney ?? summary?.shop_money), color: 'var(--semi-color-primary)' },
+      { label: t('冻结金额'), value: formatMoneyOrDash(summary?.frozenMoney ?? summary?.frozen_money) },
+      { label: t('累计提现'), value: formatMoneyOrDash(summary?.withdrawnAmount ?? summary?.withdrawn_amount) },
+      { label: t('提现中'), value: formatMoneyOrDash(summary?.pendingWithdrawAmount ?? summary?.pending_withdraw_amount) },
     ];
 
     return (
@@ -99,9 +95,9 @@ export function makeCapitalOverview(config: { indexApi: string; logApi: string; 
           columns={[
             { title: t('变动说明'), dataIndex: 'changeDesc' },
             { title: t('变动类型'), dataIndex: 'changeType', width: 110, render: (v: any) => <Tag color={Number(v) === 1 ? 'green' : 'red'}>{Number(v) === 1 ? t('收入') : t('支出')}</Tag> },
-            { title: t('变动前'), dataIndex: 'beforeBalance', width: 120, render: money },
-            { title: t('变动金额'), dataIndex: 'balance', width: 120, render: money },
-            { title: t('变动后'), dataIndex: 'afterBalance', width: 120, render: money },
+            { title: t('变动前'), dataIndex: 'beforeBalance', width: 120, render: formatMoneyOrDash },
+            { title: t('变动金额'), dataIndex: 'balance', width: 120, render: formatMoneyOrDash },
+            { title: t('变动后'), dataIndex: 'afterBalance', width: 120, render: formatMoneyOrDash },
             { title: t('时间'), dataIndex: 'changeTime', width: 170 },
           ] as ColumnProps<any>[]}
         />
@@ -162,8 +158,8 @@ export function makeBalanceLogPage(config: { logApi: string; filters?: boolean }
           columns={[
             { title: t('变动说明'), dataIndex: 'changeDesc' },
             { title: t('变动类型'), dataIndex: 'changeType', width: 100, render: (v: any) => <Tag color={Number(v) === 1 ? 'green' : 'red'}>{Number(v) === 1 ? t('收入') : t('支出')}</Tag> },
-            { title: t('变动金额'), dataIndex: 'balance', width: 130, render: money },
-            { title: t('变动后余额'), dataIndex: 'afterBalance', width: 130, render: money },
+            { title: t('变动金额'), dataIndex: 'balance', width: 130, render: formatMoneyOrDash },
+            { title: t('变动后余额'), dataIndex: 'afterBalance', width: 130, render: formatMoneyOrDash },
             { title: t('时间'), dataIndex: 'changeTime', width: 170 },
           ] as ColumnProps<any>[]}
         />
@@ -423,7 +419,7 @@ export function makeWithdrawPage(config: { configApi: string; createApi: string;
       <div style={{ padding: 20 }}>
         <Space style={{ marginBottom: 16 }}>
           <Button theme="solid" type="primary" icon={<IconPlus />} onClick={openApply}>{t('申请提现')}</Button>
-          {balance && <span style={{ color: 'var(--semi-color-text-2)' }}>{t('可用余额')}：{money(balance.shopMoney ?? balance.shop_money)}</span>}
+          {balance && <span style={{ color: 'var(--semi-color-text-2)' }}>{t('可用余额')}：{formatMoneyOrDash(balance.shopMoney ?? balance.shop_money)}</span>}
         </Space>
         <Table
           loading={loading}
@@ -433,7 +429,7 @@ export function makeWithdrawPage(config: { configApi: string; createApi: string;
           pagination={{ currentPage: page, pageSize: 15, total, onPageChange: (p) => { setPage(p); load(p); } }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 70, render: (_: any, r: any) => r.id ?? r.shopWithdrawId ?? r.vendorWithdrawId },
-            { title: t('提现金额'), dataIndex: 'amount', width: 130, render: money },
+            { title: t('提现金额'), dataIndex: 'amount', width: 130, render: formatMoneyOrDash },
             { title: t('收款账户'), dataIndex: 'accountData', render: (v: any) => (v?.bankName ? `${v.bankName} ${v.cardNumber || ''}` : v?.name || '-') },
             { title: t('状态'), dataIndex: 'status', width: 100, render: (_: any, r: any) => statusTag(r) },
             { title: t('备注'), dataIndex: 'remark', render: (v: string) => v || '-' },
@@ -475,7 +471,7 @@ export function makeWithdrawPage(config: { configApi: string; createApi: string;
             <div style={{ display: 'grid', gap: 8 }}>
               {Object.entries({
                 ID: detail.id ?? detail.shopWithdrawId ?? detail.vendorWithdrawId,
-                [t('提现金额')]: money(detail.amount),
+                [t('提现金额')]: formatMoneyOrDash(detail.amount),
                 [t('状态')]: detail.statusText || detail.status,
                 [t('收款账户')]: detail.accountData ? JSON.stringify(detail.accountData) : '-',
                 [t('备注')]: detail.remark,
@@ -668,16 +664,16 @@ export function makeDepositPage(config: {
     };
 
     const cards = [
-      { label: t('保证金余额'), value: money(overview?.balance ?? overview?.shopMoney ?? overview?.paid) },
-      { label: t('冻结金额'), value: money(overview?.frozenMoney ?? overview?.frozen_money ?? overview?.frozen) },
-      { label: t('已缴金额'), value: money(overview?.paidAmount ?? overview?.totalAmount ?? overview?.paid) },
-      { label: t('应缴金额'), value: money(overview?.requiredAmount ?? overview?.ruleAmount ?? overview?.required) },
+      { label: t('保证金余额'), value: formatMoneyOrDash(overview?.balance ?? overview?.shopMoney ?? overview?.paid) },
+      { label: t('冻结金额'), value: formatMoneyOrDash(overview?.frozenMoney ?? overview?.frozen_money ?? overview?.frozen) },
+      { label: t('已缴金额'), value: formatMoneyOrDash(overview?.paidAmount ?? overview?.totalAmount ?? overview?.paid) },
+      { label: t('应缴金额'), value: formatMoneyOrDash(overview?.requiredAmount ?? overview?.ruleAmount ?? overview?.required) },
     ];
 
     const logColumns: ColumnProps<any>[] =
       tab === 'recharge'
         ? [
-            { title: t('充值金额'), dataIndex: 'amount', width: 130, render: (v: any) => money(v) },
+            { title: t('充值金额'), dataIndex: 'amount', width: 130, render: (v: any) => formatMoneyOrDash(v) },
             {
               title: t('状态'),
               dataIndex: 'status',
@@ -694,7 +690,7 @@ export function makeDepositPage(config: {
         : tab === 'refund'
           ? [
             { title: t('退还类型'), dataIndex: 'refundTypeText', width: 110, render: (v: any, r: any) => v || (Number(r.refundType) === 2 ? t('全部退还') : t('部分退还')) },
-            { title: t('退还金额'), dataIndex: 'amount', width: 130, render: (v: any) => money(v) },
+            { title: t('退还金额'), dataIndex: 'amount', width: 130, render: (v: any) => formatMoneyOrDash(v) },
             {
               title: t('状态'),
               dataIndex: 'status',
@@ -710,13 +706,13 @@ export function makeDepositPage(config: {
         : tab === 'log'
           ? [
               { title: t('变动说明'), dataIndex: 'changeDesc', render: (v: any, r: any) => v || r.remark || r.desc || '-' },
-              { title: t('变动金额'), dataIndex: 'amount', width: 130, render: (_: any, r: any) => money(r.amount ?? r.money ?? r.balance) },
+              { title: t('变动金额'), dataIndex: 'amount', width: 130, render: (_: any, r: any) => formatMoneyOrDash(r.amount ?? r.money ?? r.balance) },
               { title: t('类型'), dataIndex: 'type', width: 100, render: (v: any, r: any) => <Tag>{v ?? r.typeName ?? '-'}</Tag> },
               { title: t('时间'), dataIndex: 'changeTime', width: 170, render: (v: any, r: any) => v || r.addTime || r.createTime || '-' },
             ]
           : [
               { title: t('关联单号'), dataIndex: 'orderSn', render: (v: any, r: any) => v || r.orderId || r.sn || '-' },
-              { title: t('冻结金额'), dataIndex: 'frozenMoney', width: 130, render: (_: any, r: any) => money(r.frozenMoney ?? r.money) },
+              { title: t('冻结金额'), dataIndex: 'frozenMoney', width: 130, render: (_: any, r: any) => formatMoneyOrDash(r.frozenMoney ?? r.money) },
               { title: t('原因'), dataIndex: 'reason', render: (v: any, r: any) => v || r.remark || '-' },
               { title: t('时间'), dataIndex: 'frozenTime', width: 170, render: (v: any, r: any) => v || r.addTime || '-' },
             ];
@@ -741,7 +737,7 @@ export function makeDepositPage(config: {
           {config.rechargeApplyApi && <Button theme="solid" icon={<IconPlus />} onClick={openRecharge}>{t('申请充值')}</Button>}
           {config.refundApplyApi && <Button theme="solid" type="primary" onClick={openRefund}>{t('申请退还')}</Button>}
           {overview?.withdrawable !== undefined && overview?.withdrawable !== null && (
-            <span style={{ color: 'var(--semi-color-text-2)' }}>{t('可退金额')}：{money(overview.withdrawable)}</span>
+            <span style={{ color: 'var(--semi-color-text-2)' }}>{t('可退金额')}：{formatMoneyOrDash(overview.withdrawable)}</span>
           )}
         </Space>
         <Table
@@ -806,7 +802,7 @@ export function makeDepositPage(config: {
                 ) : refundCheck ? (
                   refundCheck.canRefund ? (
                     <span style={{ color: 'var(--semi-color-success)' }}>
-                      {t('已满足全额退还条件，可退金额')} {money(refundCheck.refundableAmount)}
+                      {t('已满足全额退还条件，可退金额')} {formatMoneyOrDash(refundCheck.refundableAmount)}
                     </span>
                   ) : (
                     <div>

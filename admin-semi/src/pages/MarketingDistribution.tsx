@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
+import { formatDateTimeMinute } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 
 interface SourceActivity {
@@ -76,13 +77,6 @@ const ITEM_COLORS: Record<number, 'grey' | 'green' | 'orange' | 'red'> = {
   3: 'grey',
   4: 'red',
 };
-
-function formatTime(seconds?: number) {
-  if (!seconds) return '-';
-  const date = new Date(seconds * 1000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 /** 营销活动下发（我方新增，2026-11-21 论坛帖 177866）：
  * 平台级优惠券 / 满减活动一键下发到目标店铺，逐店生成店铺级活动副本。
@@ -288,7 +282,7 @@ export default function MarketingDistribution() {
       title: t('下发时间'),
       dataIndex: 'addTime',
       width: 150,
-      render: (value: number) => <span>{formatTime(value)}</span>,
+      render: (value: number) => <span>{formatDateTimeMinute(value)}</span>,
     },
     {
       title: t('操作'),

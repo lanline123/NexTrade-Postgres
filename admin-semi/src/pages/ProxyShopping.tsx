@@ -20,6 +20,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../api';
+import { formatMoney } from '../framework/valueFormat';
 import RegionSelect from '../components/RegionSelect';
 import { useI18n } from '../i18n';
 
@@ -99,8 +100,6 @@ interface PickupRow {
   mobile?: string;
   [key: string]: any;
 }
-
-const money = (value: unknown) => `¥${Number(value || 0).toFixed(2)}`;
 
 /**
  * 生成下单幂等键（我方新增）：一次代客下单意图一个键，重复提交/
@@ -587,7 +586,7 @@ export default function ProxyShopping() {
                     {user.nickname || user.username || '-'}
                   </Title>
                   <Text type="tertiary">{t('手机号：')}{user.mobile || '-'}</Text>
-                  <Text type="tertiary">{t('可用余额：')}{money(user.balance)}</Text>
+                  <Text type="tertiary">{t('可用余额：')}{formatMoney(user.balance)}</Text>
                 </div>
                 <Button onClick={openUserDialog}>{t('重新选择')}</Button>
               </div>
@@ -704,7 +703,7 @@ export default function ProxyShopping() {
                           {t('编码：')}{item.productSn || '-'}
                         </Text>
                       </div>
-                      <div className="proxy-product-cell">{item.price != null ? money(item.price) : '-'}</div>
+                      <div className="proxy-product-cell">{item.price != null ? formatMoney(item.price) : '-'}</div>
                       <div className="proxy-product-cell">
                         <InputNumber
                           size="small"
@@ -715,7 +714,7 @@ export default function ProxyShopping() {
                           onChange={(next) => updateQty(item, Number(next || 1))}
                         />
                       </div>
-                      <div className="proxy-product-cell">{item.subtotal != null ? money(item.subtotal) : '-'}</div>
+                      <div className="proxy-product-cell">{item.subtotal != null ? formatMoney(item.subtotal) : '-'}</div>
                       <div className="proxy-product-cell">
                         <Space spacing={2}>
                           {!isCrossFulfill && (
@@ -936,7 +935,7 @@ export default function ProxyShopping() {
                     {coupons.map((coupon) => (
                       <Radio key={coupon.id ?? coupon.couponId} value={Number(coupon.id ?? coupon.couponId ?? 0)}>
                         {coupon.couponName || t('优惠券')}
-                        {coupon.couponPrice != null ? `（- ${money(coupon.couponPrice)}）` : ''}
+                        {coupon.couponPrice != null ? `（- ${formatMoney(coupon.couponPrice)}）` : ''}
                       </Radio>
                     ))}
                   </RadioGroup>
@@ -972,7 +971,7 @@ export default function ProxyShopping() {
                   />
                   {Number(useBalance) > 0 ? (
                     <Text type="tertiary" size="small">
-                      {t('使用 {amount}', { amount: money(useBalance) })}
+                      {t('使用 {amount}', { amount: formatMoney(useBalance) })}
                     </Text>
                   ) : null}
                 </Space>
@@ -984,18 +983,18 @@ export default function ProxyShopping() {
               <div className="proxy-check-section proxy-check-amount">
                 {checkData?.totalAmount != null && (
                   <span>
-                    {t('商品总额：')}<b>{money(totalInfo.goodsAmount ?? checkData.totalAmount)}</b>
+                    {t('商品总额：')}<b>{formatMoney(totalInfo.goodsAmount ?? checkData.totalAmount)}</b>
                   </span>
                 )}
                 {cartChangePrice && <Tag color="orange">{t('已改价')}</Tag>}
                 {checkData?.discountAmount != null && (
                   <span>
-                    {t('优惠：')}<b>{money(checkData.discountAmount)}</b>
+                    {t('优惠：')}<b>{formatMoney(checkData.discountAmount)}</b>
                   </span>
                 )}
                 {checkData?.payAmount != null && (
                   <Tag color="red" size="large">
-                    {t('应付：')}{money(checkData.payAmount)}
+                    {t('应付：')}{formatMoney(checkData.payAmount)}
                   </Tag>
                 )}
                 <Button
@@ -1047,7 +1046,7 @@ export default function ProxyShopping() {
               <div className="proxy-user-info">
                 <div>{item.nickname || item.username || '-'}</div>
                 <Text type="tertiary" size="small">
-                  {item.mobile || '-'} · {t('余额')} {money(item.balance)}
+                  {item.mobile || '-'} · {t('余额')} {formatMoney(item.balance)}
                 </Text>
               </div>
               <Button size="small">{t('选择')}</Button>
@@ -1074,7 +1073,7 @@ export default function ProxyShopping() {
             >
               <Radio checked={specSkuId === sku.skuId} />
               <span>{sku.skuValue || t('默认规格')}</span>
-              <span className="proxy-spec-price">{money(sku.skuPrice ?? specTarget?.productPrice ?? 0)}</span>
+              <span className="proxy-spec-price">{formatMoney(sku.skuPrice ?? specTarget?.productPrice ?? 0)}</span>
               <span className="proxy-spec-stock">
                 {t('库存')} {sku.skuStock ?? '-'}
               </span>
@@ -1114,7 +1113,7 @@ export default function ProxyShopping() {
         {priceTarget && (
           <div style={{ display: 'grid', gap: 8 }}>
             <Text type="tertiary">
-              {t('原价：')}{money(Number(priceTarget.price || 0) * Number(priceTarget.quantity || 1))}
+              {t('原价：')}{formatMoney(Number(priceTarget.price || 0) * Number(priceTarget.quantity || 1))}
               {' · '}{t('数量')}：{priceTarget.quantity}
             </Text>
             <InputNumber

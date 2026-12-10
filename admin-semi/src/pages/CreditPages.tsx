@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
+import { formatMoney } from '../framework/valueFormat';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
@@ -52,8 +53,6 @@ interface PendingOrderRow {
   totalAmount?: number | string;
 }
 
-const money = (value: unknown) => `¥${Number(value || 0).toFixed(2)}`;
-
 /** 账期支付订单：对应旧版 order/termPay/termOrder/List.vue，接口 GET /credit/order/list。 */
 export function CreditOrders() {
   const columns: ColumnConfig<CreditOrderRow>[] = [
@@ -86,7 +85,7 @@ export function CreditOrders() {
       title: '订单总额',
       dataIndex: 'totalAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '结算状态',
@@ -243,19 +242,19 @@ export function CreditUsers() {
       title: '授信额度',
       dataIndex: 'creditAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '可用额度',
       dataIndex: 'availableAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '已使用额度',
       dataIndex: 'usedAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '结算账期',
@@ -461,19 +460,19 @@ export function CreditSettlements() {
       title: '授信额度',
       dataIndex: 'creditAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '可用额度',
       dataIndex: 'availableAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '已使用额度',
       dataIndex: 'usedAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '结算账期',
@@ -544,7 +543,7 @@ export function CreditSettlements() {
                 {
                   title: t('订单金额'),
                   dataIndex: 'totalAmount',
-                  render: (value: unknown) => <span>{money(value)}</span>,
+                  render: (value: unknown) => <span>{formatMoney(value)}</span>,
                 },
               ]}
             />

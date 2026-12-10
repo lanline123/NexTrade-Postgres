@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, DatePicker, InputNumber, Modal, Radio, RadioGroup, Spin, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
+import { formatDateTimeSec } from '../framework/valueFormat';
 
 interface LogRow {
   logId: number;
@@ -14,11 +15,6 @@ interface LogRow {
   error?: string;
   durationMs: number;
   addTime: number;
-}
-
-function formatTime(sec?: number): string {
-  if (!sec) return '-';
-  return new Date(sec * 1000).toLocaleString('zh-CN', { hour12: false });
 }
 
 export default function AiMcpLogs() {
@@ -171,7 +167,7 @@ export default function AiMcpLogs() {
                 <td style={{ padding: 10, maxWidth: 420, wordBreak: 'break-all', color: '#666' }}>
                   {row.error || row.args || '-'}
                 </td>
-                <td style={{ padding: 10 }}>{formatTime(row.addTime)}</td>
+                <td style={{ padding: 10 }}>{formatDateTimeSec(row.addTime)}</td>
               </tr>
             ))}
           </tbody>

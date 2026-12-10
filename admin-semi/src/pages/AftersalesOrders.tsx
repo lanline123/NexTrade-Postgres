@@ -17,6 +17,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../api';
+import { formatMoney } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import OrderDetailModal from '../components/OrderDetailModal';
 
@@ -97,8 +98,6 @@ const STATUS_COLORS: Record<number, 'orange' | 'black' | 'grey' | 'green' | 'blu
   21: 'orange',
   22: 'orange',
 };
-
-const money = (value: unknown) => `¥${Number(value || 0).toFixed(2)}`;
 
 const toOptions = (source: Record<string, string> | undefined) =>
   Object.entries(source || {}).map(([value, label]) => ({ label: String(label), value: Number(value) }));
@@ -411,7 +410,7 @@ export default function AftersalesOrders() {
                 width: 220,
                 render: (_: unknown, item: AftersalesItem) => (
                   <div className="aftersales-right">
-                    <div>{money(item.price)}</div>
+                    <div>{formatMoney(item.price)}</div>
                     <Text type="tertiary" size="small">
                       × {item.quantity}
                       <span className="aftersales-return-count">({t('退货数量：')}{item.number ?? item.quantity})</span>

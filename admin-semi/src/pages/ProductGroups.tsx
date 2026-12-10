@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Modal, Space, Toast } from '@douyinfe/semi-ui';
 import { apiPost, isDemo } from '../api';
+import { formatDateTimeSec } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
@@ -17,7 +18,7 @@ interface ProductGroupRow {
 function formatTime(value?: string | number) {
   if (!value) return '-';
   if (typeof value === 'string') return value;
-  return new Date(value * 1000).toLocaleString('zh-CN', { hour12: false });
+  return formatDateTimeSec(value);
 }
 
 const columns: ColumnConfig<ProductGroupRow>[] = [

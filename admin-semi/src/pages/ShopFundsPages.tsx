@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, DatePicker, Image, Input, Modal, Space, Spin, Table, Tabs, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { IconSearch } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
+import { formatMoney } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
@@ -23,8 +24,6 @@ import type { ColumnConfig } from '../framework/types';
 const { Text } = Typography;
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
-
-const money = (value: unknown) => `¥${Number(value || 0).toFixed(2)}`;
 
 const todayText = () => {
   const now = new Date();
@@ -140,7 +139,7 @@ export function ShopAccountOverview() {
       title: '店铺余额',
       dataIndex: 'shopMoney',
       width: 140,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '店铺状态',
@@ -173,7 +172,7 @@ export function ShopAccountOverview() {
       title: '金额',
       dataIndex: 'totalAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '状态',
@@ -193,7 +192,7 @@ export function ShopAccountOverview() {
               <div style={{ background: 'var(--semi-color-fill-0)', padding: 20, borderRadius: 6, minWidth: 220 }}>
                 <Text type="secondary">{t('余额总结余')}</Text>
                 <div style={{ fontSize: 26, fontWeight: 600, marginTop: 8, color: 'var(--semi-color-primary)' }}>
-                  {money(account.shopMoney)}
+                  {formatMoney(account.shopMoney)}
                 </div>
               </div>
             </Tooltip>
@@ -201,7 +200,7 @@ export function ShopAccountOverview() {
               <div style={{ background: 'var(--semi-color-fill-0)', padding: 20, borderRadius: 6, minWidth: 220 }}>
                 <Text type="secondary">{t('待结算总额')}</Text>
                 <div style={{ fontSize: 26, fontWeight: 600, marginTop: 8, color: 'var(--semi-color-warning)' }}>
-                  {account.unSettlementMoney !== undefined ? money(account.unSettlementMoney) : '--'}
+                  {account.unSettlementMoney !== undefined ? formatMoney(account.unSettlementMoney) : '--'}
                 </div>
               </div>
             </Tooltip>
@@ -209,7 +208,7 @@ export function ShopAccountOverview() {
               <div style={{ background: 'var(--semi-color-fill-0)', padding: 20, borderRadius: 6, minWidth: 220 }}>
                 <Text type="secondary">{t('不可用余额')}</Text>
                 <div style={{ fontSize: 26, fontWeight: 600, marginTop: 8, color: 'var(--semi-color-danger)' }}>
-                  {money(account.frozenMoney)}
+                  {formatMoney(account.frozenMoney)}
                 </div>
               </div>
             </Tooltip>
@@ -475,21 +474,21 @@ export function ShopFundsManage() {
       title: '店铺资金',
       dataIndex: 'shopMoney',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '待结算金额',
       dataIndex: 'unSettlementMoney',
       width: 130,
       render: (value: unknown) => (
-        <span>{value !== undefined && value !== null ? money(value) : '--'}</span>
+        <span>{value !== undefined && value !== null ? formatMoney(value) : '--'}</span>
       ),
     },
     {
       title: '不可用资金',
       dataIndex: 'frozenMoney',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '开店时间',

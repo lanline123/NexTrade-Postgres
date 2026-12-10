@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Spin, Switch, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
+import { formatDateTimeSec } from '../framework/valueFormat';
 
 interface ApprovalRow {
   approvalId: number;
@@ -20,12 +21,6 @@ const TOOL_LABEL: Record<string, string> = {
   product_update_stock: '修改商品库存',
   decorate_publish: '发布装修页',
 };
-
-function formatTime(sec?: number): string {
-  if (!sec) return '-';
-  const d = new Date(sec * 1000);
-  return d.toLocaleString('zh-CN', { hour12: false });
-}
 
 export default function AiMcpApprovals() {
   const [rows, setRows] = useState<ApprovalRow[]>([]);
@@ -158,7 +153,7 @@ export default function AiMcpApprovals() {
                 <td style={{ padding: 10, maxWidth: 360, wordBreak: 'break-all', color: '#666' }}>
                   {row.args}
                 </td>
-                <td style={{ padding: 10 }}>{formatTime(row.addTime)}</td>
+                <td style={{ padding: 10 }}>{formatDateTimeSec(row.addTime)}</td>
                 <td style={{ padding: 10 }}>
                   <Button
                     theme="solid"

@@ -31,11 +31,6 @@ import {
   makeWithdrawPage,
 } from './CapitalPages';
 
-const money = (v: unknown) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? `¥${n.toFixed(2)}` : '--';
-};
-
 /* ================================ 商户端资产中心 ================================ */
 
 export const ShopDashboardManage = makeCapitalOverview({

@@ -43,6 +43,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconPlus, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../api';
+import { formatMoney } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import FormDrawer from '../framework/FormDrawer';
@@ -54,8 +55,6 @@ const { Text } = Typography;
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 /* ============================== 通用工具 ============================== */
-
-const money = (value: unknown) => `¥${Number(value || 0).toFixed(2)}`;
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -889,7 +888,7 @@ function OfflineClaimAuditModal({
     ? [
         { label: t('订单号'), value: claim.orderSn || '--' },
         { label: t('认款状态'), value: claim.statusName || t('待确认收款') },
-        { label: t('付款金额'), value: money(claim.claimedAmount) },
+        { label: t('付款金额'), value: formatMoney(claim.claimedAmount) },
         { label: t('转账时间'), value: formatTimeValue(claim.transferTime) },
         {
           label: t('付款人姓名/账号'),
@@ -1031,7 +1030,7 @@ export function OfflinePaymentClaimManage() {
       title: '订单金额',
       dataIndex: 'totalAmount',
       width: 120,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '会员',
@@ -1871,7 +1870,7 @@ export function VendorAccountManage() {
       title: '供应商余额',
       dataIndex: 'vendorMoney',
       width: 140,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '供应商状态',
@@ -1904,7 +1903,7 @@ export function VendorAccountManage() {
       title: '金额',
       dataIndex: 'totalAmount',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '状态',
@@ -1932,7 +1931,7 @@ export function VendorAccountManage() {
                       color: 'var(--semi-color-primary)',
                     }}
                   >
-                    {money(account.vendorMoney)}
+                    {formatMoney(account.vendorMoney)}
                   </div>
                 </div>
               </Tooltip>
@@ -1949,7 +1948,7 @@ export function VendorAccountManage() {
                       color: 'var(--semi-color-warning)',
                     }}
                   >
-                    {money(account.unSettlementMoney)}
+                    {formatMoney(account.unSettlementMoney)}
                   </div>
                 </div>
               </Tooltip>
@@ -1966,7 +1965,7 @@ export function VendorAccountManage() {
                       color: 'var(--semi-color-danger)',
                     }}
                   >
-                    {money(account.frozenMoney)}
+                    {formatMoney(account.frozenMoney)}
                   </div>
                 </div>
               </Tooltip>
@@ -2217,19 +2216,19 @@ export function VendorFundsManage() {
       title: '供应商资金',
       dataIndex: 'vendorMoney',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '待结算金额',
       dataIndex: 'unSettlementMoney',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '不可用资金',
       dataIndex: 'frozenMoney',
       width: 130,
-      render: (value: unknown) => <span>{money(value)}</span>,
+      render: (value: unknown) => <span>{formatMoney(value)}</span>,
     },
     {
       title: '开店时间',

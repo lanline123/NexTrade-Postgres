@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Modal, Space, Tag, Toast } from '@douyinfe/semi-ui';
 import { apiPost } from '../api';
+import { formatDateTimeMinute } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
@@ -29,13 +30,6 @@ const STATUS_COLORS: Record<number, 'grey' | 'green' | 'red' | 'orange'> = {
   2: 'grey',
   3: 'red',
 };
-
-function formatTime(seconds?: number) {
-  if (!seconds) return '-';
-  const date = new Date(seconds * 1000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 /** 充值赠品记录（我方新增，2026-11-21 论坛帖 717721）：
  * 充值到账后生成的待领取赠品在此跟踪；异常（库存不足等）记录可恢复或作废，
@@ -111,13 +105,13 @@ export default function RechargeGiftRecords() {
       title: '生成时间',
       dataIndex: 'addTime',
       width: 150,
-      render: (value: number) => <span>{formatTime(value)}</span>,
+      render: (value: number) => <span>{formatDateTimeMinute(value)}</span>,
     },
     {
       title: '领取时间',
       dataIndex: 'claimTime',
       width: 150,
-      render: (value: number) => <span>{formatTime(value)}</span>,
+      render: (value: number) => <span>{formatDateTimeMinute(value)}</span>,
     },
   ];
 

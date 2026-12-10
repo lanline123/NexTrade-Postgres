@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · Admin 组件抽取 C5：值格式化收敛（PR #12 治理 C，PR-ui-05）
+
+### 变更
+
+- **新建标准值格式化（framework/valueFormat.ts + ValueText.tsx）**：收敛各页面逐字重复的本地实现——`formatMoney`（¥ + 两位小数，空值按 0）、`formatMoneyOrDash`（非有限数显示 '--'）、`formatDateTimeSec`（秒级时间戳 → zh-CN 24 小时制，空值 '-'）、`formatDateTimeMinute`（秒级时间戳 → YYYY-MM-DD HH:mm 手工补零，空值 '-'），及 MoneyText / DateTimeText 组件（渲染与函数输出一致）。语义逐字取自原页面实现，迁移只换定义位置、不改任何输出。功能来源：我方新增（债务治理，无新功能）。
+- **迁移 14 个页面、删除本地重复定义 13 处**：金额组 AftersalesOrders / CreditPages / DeliverOrders（同文件两份）/ OverseasExtraPages / ProxyShopping / ShopFundsPages 与 selfService/CapitalPages（另含 6 处 `render: money` 按引用传函数一并改名）；时间组 AiMcpApprovals / AiMcpLogs / Content（ProductGroups 保留字符串直通包装、数值分支改走共享函数）、MarketingDistribution / RechargeGiftRecords；selfService/index 的一份 money 为无调用死定义，随收敛删除。
+- **未合并的同名不同义实现（点名保留）**：Coupons / HubSettlement / GrouponItemEditor / AuctionSettings 的 money、ClientRelease / ShopLabelManage / StaffWithdrawPages / GiftCards / DecoratePcPages 的时间格式化，口径各异，不强行收敛。C3 / C4 与 StatusTag 经 usage inventory 评估后缓抽（ListPage 已覆盖列表主流、其余形态异构），结论存工作区盘点记录。
+- **部署状态**：本批只落 main，admin 部署由主线决定。
+
 ## 2026-12-10 批次 · 支付/退款事件 outbox + 状态机收口（我方新增，PR #6 6-3 / PR #7 7-4 / PR #8 INV-6）
 
 ### 变更
