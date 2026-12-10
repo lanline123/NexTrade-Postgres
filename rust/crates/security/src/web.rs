@@ -770,13 +770,15 @@ mod tests {
     }
 
     #[test]
-    fn client_ip_prefers_forwarded_for() {
+    fn client_ip_prefers_real_ip_over_forwarded_for() {
+        // 信任链口径（2026-12-10）：nginx 覆写的 X-Real-IP 优先；
+        // XFF 首段可伪造，只认末段。旧断言「XFF 首段优先」已废。
         let mut headers = axum::http::HeaderMap::new();
         assert_eq!(client_ip(&headers), "unknown");
+        headers.insert("X-Forwarded-For", "1.2.3.4, 5.6.7.8".parse().unwrap());
+        assert_eq!(client_ip(&headers), "5.6.7.8");
         headers.insert("X-Real-IP", "10.0.0.2".parse().unwrap());
         assert_eq!(client_ip(&headers), "10.0.0.2");
-        headers.insert("X-Forwarded-For", "1.2.3.4, 5.6.7.8".parse().unwrap());
-        assert_eq!(client_ip(&headers), "1.2.3.4");
     }
 }
 #[cfg(test)]
