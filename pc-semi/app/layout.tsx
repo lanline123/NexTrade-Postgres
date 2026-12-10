@@ -18,7 +18,8 @@ import OpsCodeSnippet from '@/components/OpsCodeSnippet';
 import { currencyCodeFrom, setPriceDisplayConfig, setServerCurrency } from '@/lib/currency';
 import { setBuyStyleConfig } from '@/lib/buy-style';
 import { setSystemModeConfig } from '@/lib/system-mode';
-import { setMemberNavSeed } from '@/lib/member-nav-seed';
+import { buildMemberNavSeed } from '@/lib/member-nav-seed';
+import MemberNavSeedProvider from '@/components/MemberNavSeedProvider';
 import { resolveFontForLocale } from '@/lib/font-settings';
 import { buildLocaleAlternates } from '@/i18n/locale';
 import { loadServerLocale, resolveRequestLocale } from '@/i18n/server';
@@ -231,9 +232,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   setBuyStyleConfig(headerBootstrap?.buyStyle);
   // 后台「系统模式」（我方新增）：SSR 与客户端共用同一份模式配置，入口级门控首屏即生效
   setSystemModeConfig(headerBootstrap?.systemMode);
-  // 会员中心左栏配置种子：base（发票开关）+ authGate（实名开关）服务端注水，
-  // 左栏 3 个开关项首屏直出、不再挂载后补（对齐原版 app.vue await 配置后渲染）
-  setMemberNavSeed(headerBootstrap?.base, headerBootstrap?.authGate);
+  // 会员中心左栏配置种子：base（发票开关）+ authGate（实名开关）+ 系统模式
+  // 服务端注水，经 context prop 传给左栏（模块状态跨不过 RSC/client 两图），
+  // 3 个开关项首屏直出、不再挂载后补（对齐原版 app.vue await 配置后渲染）
+  const memberNavSeed = buildMemberNavSeed(
+    headerBootstrap?.base,
+    headerBootstrap?.authGate,
+    headerBootstrap?.systemMode,
+  );
   // 后台「网站字体设置」：按当前语言解析生效字体，SSR 直出 CSS 链接与
   // --font-family-base 变量（globals.scss 的 body 字体栈消费），首屏即生效。
   const font = resolveFontForLocale(headerBootstrap?.fontSettings, serverLang);
@@ -276,7 +282,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <I18nProvider>
           {/* 首访 IP 定位 → 自动匹配语言/货币（仅首次、无偏好 Cookie 时） */}
           <PcGeoLocaleInit />
-          <RegionSeedProvider seed={regionSeed}>{children}</RegionSeedProvider>
+          <RegionSeedProvider seed={regionSeed}>
+            <MemberNavSeedProvider seed={memberNavSeed}>{children}</MemberNavSeedProvider>
+          </RegionSeedProvider>
           {/* 移动端浏览器自动跳 H5（autoRedirect=1 时，对齐旧版 app.vue handlerToMobile） */}
           <MobileRedirect />
           {/* 访问统计埋点（对齐旧版 StatisticLog：/api/common/log，isNew/click 跨天判断） */}

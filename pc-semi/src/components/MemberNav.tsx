@@ -15,8 +15,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { apiGet } from '@/lib/client-api';
-import { getSystemMode } from '@/lib/system-mode';
 import { getMemberNavSeed, type MemberNavSeed } from '@/lib/member-nav-seed';
+import { useMemberNavSeedContext } from './MemberNavSeedProvider';
 
 import { useTranslation } from 'react-i18next';
 interface MenuItem {
@@ -44,14 +44,15 @@ export default function MemberNav({ seed }: { seed?: MemberNavSeed } = {}) {
      RootLayout 预取注入（member-nav-seed），首帧即定稿——开关开启的
      「发票申请/增票资质/会员实名认证」首屏直出、关闭的首屏即不出现，
      不再挂载后发请求补画（对齐原版 app.vue await 配置后渲染）。 */
-  const [navSeed] = useState<MemberNavSeed>(() => seed ?? getMemberNavSeed());
+  const contextSeed = useMemberNavSeedContext();
+  const [navSeed] = useState<MemberNavSeed>(() => seed ?? contextSeed ?? getMemberNavSeed());
   const config = navSeed.config;
   const closeAuth = navSeed.closeAuth;
   /* 系统模式（我方新增，layout bootstrap 注入；取不到按 all 全功能兜底）。
      仅入口级渲染门控：mall 隐藏礼品卡项；giftcard 隐藏普通营销项（本导航实际存在的
      只有「我的拼团」「我的优惠券」，秒杀无会员中心入口故不在此处理）。
      首帧同步读取种子（服务端注入/内联 bootstrap 同一份值），避免先出现后消失。 */
-  const [systemMode] = useState(() => getSystemMode().mode);
+  const systemMode = navSeed.systemMode;
 
   const fetchBadges = () => {
     apiGet<Record<string, number>>('user/order/orderNum')
