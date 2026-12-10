@@ -145,10 +145,10 @@ export default async function HomePage({
   // 的两段加载与高度塌陷；只取匿名口径，失败自动回落客户端取数（decorate/server-prefetch.ts）。
   // 静态回退首页（useLegacy）是本地常量数据，不预取。
   //
-  // HP-01 分层：只有首屏关键模块的预取阻塞 SSR——关键界取保守口径 =
+  // HP-01 分层：只有首屏关键模块的预取无条件阻塞 SSR——关键界取保守口径 =
   // 全部通栏模块（pcBanner/pcBanner2）+ 首个可见的内容模块；其余模块预取
-  // 改非阻塞（本次不注水、客户端按既有路径取数，后台结果进跨请求缓存，
-  // 后续请求命中即注水）。关键模块的注水机制不变，CLS 收益保留。
+  // 走宽限等待（HP-CLS 修正：宽限内就绪即注水，只有慢到超宽限/失败才回落
+  // 客户端取数；后台结果进跨请求缓存，后续请求命中即注水）。
   let firstInnerSeen = false;
   const isCriticalModule = (item: DecorateModule): boolean => {
     if (!item || item.isShow === false) return false;

@@ -57,6 +57,36 @@ export function buildDecorateProductListQuery(
   return params.toString();
 }
 
+/**
+ * 客户端取数模块的预期商品数（与 buildDecorateProductListQuery 的 size 口径
+ * 逐项一致）：仅供加载骨架按预期个数占位（HP-CLS），使骨架高度贴近数据态、
+ * 减少数据到达时的高度跳变。返回 0 表示该配置本就不会有商品列表
+ * （size=0 / 未配置选品），调用方不应渲染骨架。
+ */
+export function decorateProductListExpectedSize(
+  config: Record<string, any>,
+  columns: number,
+): number {
+  const productSelectType = Number(config.productSelectType || 0);
+  if (productSelectType === 1) {
+    const rawIds = config.productIds;
+    const ids = Array.isArray(rawIds)
+      ? rawIds
+      : typeof rawIds === 'string' && rawIds
+        ? rawIds.split(',').filter(Boolean)
+        : [];
+    return ids.length;
+  }
+  if (productSelectType === 2 || productSelectType === 3) {
+    return pxNum(config.productNumber, columns * 2);
+  }
+  if (productSelectType === 4) {
+    const num = pxNum(config.productNumber, 0);
+    return num > 0 ? num : columns * 2;
+  }
+  return 0;
+}
+
 /** 客户端 apiGet（lib/client-api.ts）的查询串序列化：跳过 undefined / null / ''。 */
 export function apiQueryString(params?: Record<string, unknown>): string {
   const query = new URLSearchParams();

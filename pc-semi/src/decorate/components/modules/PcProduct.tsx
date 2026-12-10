@@ -9,6 +9,7 @@ import { resolveInquiryState, withInquiryParam } from '@/lib/inquiry';
 import { cardGateCopy, hasAccessToken, usePriceAccess } from '@/lib/price-gate';
 import { BuyButtonVisual, buyBtnClassName, resolveBuyBtnStyle } from '../BuyButton';
 import { Container, ShopTitle, normalizeBuyBtnStyle, px, useDecorateProductList } from './shared';
+import { decorateProductListExpectedSize } from '../../prefetch-shared';
 import type { ModuleProps, ProductItem } from './shared';
 
 export function PcProduct({ module, initialData }: ModuleProps) {
@@ -66,13 +67,40 @@ export function PcProduct({ module, initialData }: ModuleProps) {
   // 旧版首屏无数据时整块不渲染（TotalContainer v-if productList.length）
   if (!loading && !products.length) return null;
 
+  /* HP-CLS：未注水走客户端取数时，此前 loading 只渲染标题（约 62px），与数据态
+     （每行约 344px）高度差在数据到达时整段跳变。按配置预期商品数（与取数 size
+     同口径）渲染同构骨架卡（图 aspect-ratio 1:1 + 两行信息占位，实测卡高与
+     真实卡仅差约 4px），高度贴近数据态；上限 4 行防病态配置。 */
+  const skeletonCount = Math.min(
+    decorateProductListExpectedSize(config, columns),
+    columns * 4,
+  );
+
   return (
     <div className="dec-pc-product" style={cssVars}>
       <Container module={containerModule}>
         {/* 内容容器：左右内边距同时作用于标题与商品列表（旧版 innerWrapStyle） */}
         <div className="dec-pc-product__content" style={{ paddingLeft: px(xPadding), paddingRight: px(xPadding) }}>
           <ShopTitle title={module.title} />
-          {!loading ? (
+          {loading ? (
+            skeletonCount > 0 ? (
+              <div className="dec-pc-product__wrapper" aria-hidden>
+                <div className="dec-pc-product__list">
+                  {Array.from({ length: skeletonCount }).map((_, index) => (
+                    <div className="dec-pc-product__item" key={`skeleton-${index}`}>
+                      <div className="dec-pc-product__card">
+                        <div className="dec-pc-product__photo" />
+                        <div className="dec-pc-product__info">
+                          <span className="dec-skeleton-line" />
+                          <span className="dec-skeleton-line" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null
+          ) : (
             <div className="dec-pc-product__wrapper">
               <div className="dec-pc-product__list">
                 {products.map((item, index) => {
@@ -163,7 +191,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                 })}
               </div>
             </div>
-          ) : null}
+          )}
         </div>
       </Container>
     </div>

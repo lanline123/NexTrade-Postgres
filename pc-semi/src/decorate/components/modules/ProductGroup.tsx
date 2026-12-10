@@ -247,6 +247,21 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     '--dec-tab-active-margin-l': `${px(groupTitle.activeBgMarginLeft, 0)}px`,
     '--dec-tab-active-margin-r': `${px(groupTitle.activeBgMarginRight, 0)}px`,
   };
+  /* HP-CLS：首次加载骨架数量——ids 型分组（productList 指定商品）的最终个数
+     在配置里已知，此前一律按取数上限 columns*3（如 18 张、约 1311px）渲染，
+     与数据态（如 5 件、约 510px）高度差在数据到达时整段跳变。ids 型改用清单
+     有效个数；productGroup/all 型个数未知，维持取数上限口径。 */
+  const activeGroup = groups[active];
+  const activeGroupIdsCount =
+    activeGroup &&
+    activeGroup.sourceType !== 'all' &&
+    !(activeGroup.sourceType === 'productGroup' && activeGroup.productGroupId)
+      ? (Array.isArray(activeGroup.productList) ? activeGroup.productList : [])
+          .map((item: any) => item.productId ?? item.id)
+          .filter((id: any) => Boolean(id) && String(id) !== '0').length
+      : 0;
+  const skeletonCount =
+    products.length > 0 ? products.length : activeGroupIdsCount > 0 ? activeGroupIdsCount : columns * 3;
   return (
     <div
       className={`dec-product-group dec-product-group--card-style-${module.productCardStyle ?? 1} dec-product-group--list-style-${listStyle}`}
@@ -298,8 +313,8 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
         >
           <div className="dec-product-group__list">
             {loading ? (
-              /* 骨架与真实卡同结构（图 aspect-ratio:1 + info min-height:156px），数量：切换时用上一组商品数、首次加载用取数上限 columns*3 */
-              Array.from({ length: products.length > 0 ? products.length : columns * 3 }).map((_, index) => (
+              /* 骨架与真实卡同结构（图 aspect-ratio:1 + info min-height:156px），数量：切换时用上一组商品数、首次加载 ids 型用清单个数、其余用取数上限 columns*3（HP-CLS） */
+              Array.from({ length: skeletonCount }).map((_, index) => (
                 <div className="dec-product-group__item" key={`skeleton-${index}`}>
                   <div className="dec-product-group__card dec-product-group__skel-card">
                     <div className="dec-product-group__image dec-product-group__skel-image" />

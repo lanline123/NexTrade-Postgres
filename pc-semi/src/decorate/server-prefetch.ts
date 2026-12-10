@@ -23,6 +23,15 @@
  *   匿名公共口径（商品/优惠券/秒杀等），不含任何用户个性化字段，可跨访客
  *   共享；缓存键不含请求信息，个性化数据严禁进入（本文件不读 cookie/headers）。
  * - 全部预取 fetch 经统一并发闸（上限 4），不再无限制并发打后端。
+ *
+ * HP-CLS 修正（阶段六复测回流定性后）：分层后发现——模块缓存未命中/过期时，
+ * 非关键模块本次不注水、走客户端取数，其临时态高度（pc-product 仅标题约
+ * 62px、pc-product-group 按取数上限渲染的骨架约 1311px）与数据态高度
+ * （420–764px / 510px）严重不一致，数据到达（约 1.3–2s）时整段高度跳变，
+ * 热访问间歇产生 0.27–0.57 的 CLS（注水命中时为 0）。故非关键模块改为
+ * 「宽限等待」：条目未就绪时最多再等 NONCRITICAL_GRACE_MS，宽限内就绪
+ * 照常注水；只有后端慢到超宽限（或预取失败）才回落客户端取数。TTFB 的
+ * 额外成本被宽限封顶，分层防慢后端拖垮 SSR 的初衷保留。
  */
 import type { DecorateModule } from './types';
 import { CONTRACT_ADAPTERS } from './components/contract';
@@ -387,6 +396,14 @@ async function prefetchForItem(item: DecorateModule): Promise<unknown> {
 const MODULE_CACHE_TTL_MS = 30_000;
 const MODULE_CACHE_MAX = 300;
 
+/**
+ * 非关键模块的宽限等待上限（HP-CLS）：条目未就绪时 SSR 最多再等这么久，
+ * 宽限内就绪即注水。实测匿名取数单发约 250–350ms、经并发闸 4 路并行后
+ * 整页十余个模块通常在 1s 内全部就绪；1200ms 封顶保证慢后端时 TTFB
+ * 不被拖垮（超时即回落客户端取数，与分层改造后的行为一致）。
+ */
+const NONCRITICAL_GRACE_MS = 1200;
+
 interface ModuleCacheEntry {
   at: number;
   promise: Promise<unknown>;
@@ -443,8 +460,10 @@ function modulePrefetchEntry(item: DecorateModule): ModuleCacheEntry {
 export interface PrefetchDecorateOptions {
   /**
    * 判定模块是否为首屏关键模块（按数组顺序逐个调用）。关键模块的预取阻塞
-   * SSR 返回；非关键模块不阻塞——本次渲染不注水（客户端走既有取数路径），
-   * 预取在后台完成并写入模块缓存，后续请求命中已就绪缓存时直接注水。
+   * SSR 返回；非关键模块不无条件阻塞——条目未就绪时进入宽限等待
+   * （NONCRITICAL_GRACE_MS 内就绪即注水，超时才回落客户端取数，预取在
+   * 后台完成并写入模块缓存）。HP-CLS 修正前非关键模块一律不等待、缓存
+   * 未命中即走客户端取数并产生高度跳变，见文件头注释。
    * 缺省（不传）时全部模块按关键处理，与分层改造前的行为一致。
    */
   isCritical?: (item: DecorateModule, index: number) => boolean;
@@ -468,12 +487,22 @@ export async function prefetchDecorateModules(
     const critical = options.isCritical ? options.isCritical(item, index) : true;
     return { entry, wait: critical };
   });
+  // HP-CLS：非关键模块的宽限截止点（自本次预取开始计时，全页共用一个）
+  const graceDeadline = Date.now() + NONCRITICAL_GRACE_MS;
   const results = await Promise.all(
     jobs.map(async (job) => {
       if (!job) return undefined;
       if (job.entry.settled) return job.entry.value;
-      if (!job.wait) return undefined;
-      return job.entry.promise;
+      if (job.wait) return job.entry.promise;
+      // 非关键且未就绪：宽限内等它就绪并注水；超时回落客户端取数（原分层行为）
+      const remaining = graceDeadline - Date.now();
+      if (remaining <= 0) return undefined;
+      return Promise.race([
+        job.entry.promise,
+        new Promise<undefined>((resolve) => {
+          setTimeout(() => resolve(undefined), remaining);
+        }),
+      ]);
     }),
   );
   return modules.map((item, index) =>
