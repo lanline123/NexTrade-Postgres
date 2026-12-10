@@ -197,7 +197,10 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
   return (
     <Space vertical align="start" spacing={16} style={{ width: '100%' }} className="dashboard-page">
         <ClientUpdateAlert onNavigate={onNavigate} />
-        <Spin spinning={panelLoading} wrapperClassName="full-width">
+        {/* 宽度必须走内联 style：Semi 的 .semi-spin-block.semi-spin{width:auto}（双类
+            选择器）会盖掉 .full-width 的 width:100%，且该 Spin 是纵向 Space 的 flex 子项，
+            width:auto 会让统计行收缩到内容固有宽度、四卡不再等分整行（2026-12-10 修复）。 */}
+        <Spin spinning={panelLoading} style={{ width: '100%' }}>
         <Row gutter={16} style={{ width: '100%' }}>
           {stats.map((stat) => (
             <Col span={6} key={stat.label}>

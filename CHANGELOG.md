@@ -1,3 +1,9 @@
+## 2026-12-10 批次 · 概览页统计卡宽度修复
+
+### 修复
+
+- **统计行宽度恢复整行等分**：`admin-semi/src/pages/Dashboard.tsx` 统计卡行外的 `<Spin>` 由 `wrapperClassName="full-width"` 改为内联 `style={{ width: '100%' }}`。根因：Semi 自带规则 `.semi-spin-block.semi-spin{width:auto}`（双类选择器，特异性 0-2-0）盖掉我方 `.full-width{width:100%}`（0-1-0），而该 Spin 是纵向 `Space`（align=start）的 flex 子项，`width:auto` 使其收缩到统计行的内容固有宽度——四张统计卡按内容定宽、不再各占整行 25%，且统计行右缘与其余整行（成交/访问趋势、最新订单行）不对齐。内联样式优先级高于样式表规则，统计行恢复占满容器、四卡等分、左右缘与下方卡片对齐（与原版概览页数据卡行等分整行的口径一致）。仅改此一处 Spin，待处理事项卡内的 Spin（块级布局、宽 auto 本就撑满）未动。
+
 ## 2026-12-10 批次 · Admin 页面宽度统一 PR-ui-06 第一批（审计 C §6）
 
 ### 变更
