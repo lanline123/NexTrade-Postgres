@@ -6,7 +6,7 @@
  * 真实页到达后整块替换。登录/注册/找回/绑手机四页几何不同（无壳卡片页），
  * 各自 loading.tsx 用 auth 变体（居中卡片占位），不套会员壳骨架。
  */
-const block = (height: number, width = '100%'): React.CSSProperties => ({
+const block = (height: number, width: string | number = '100%'): React.CSSProperties => ({
   height,
   width,
   borderRadius: 6,
