@@ -1,3 +1,12 @@
+## 2026-12-10 批次 · 联邦服务大文件按子域拆分（TD-003 后续，第二批，纯代码搬家）
+
+### 变更
+
+- **背景**：TD-003 后续项——`rust/crates/services/src/hub/federation.rs` 5,839 行（拆分前基线含第一批新增测试共 6,037 行）混装联邦全部子域。本批按文件自带分节横幅（作者原有子域划分）拆模块，**纯代码搬家**：不改任何方法体、SQL、签名与行为。设计存工作区 `~/workspace/federation-split/DESIGN.md`；第一批已先行补 7 个回归测试兜底并跑绿，本批同套测试须保持绿。功能来源：我方新增接线（债务治理，无新功能）。
+- **拆分结果**：原单文件改为 `hub/federation/mod.rs`（文件头文档、常量、`FederationService` 结构与 `new/repo/now`、子模块声明、测试模块）+ 13 个子模块——`settings.rs`（开关体系）、`credentials.rs`（凭证管理+受众解析+鉴权）、`catalog.rs`（联邦面商品与元信息）、`pairing.rs`（配对+连接管理+心跳）、`aggregation.rs`（商品上行聚合+模块闸/推送签名）、`members.rs`（会员同步）、`orders.rs`（订单上行）、`config_sync.rs`（出站钥加解密+配置分发）、`xorders.rs`（跨店下单+成员侧被调用端）、`settlement.rs`（跨站结算）、`wallet.rs`（中央账本）、`sso.rs`（登录互认）、`common.rs`（共享自由函数：令牌生成/签名验签/对端 HTTP 客户端等）。类型路径 `hub::federation::FederationService` 与 109 个 pub 方法签名全部不变，`hub/mod.rs` 装配点零改动。
+- **等价性证据**：脚本逐项比对拆分前后——155 个顶层项（135 方法 + 19 自由项 + 结构）逐一做函数体文本哈希比对全部相同；109 个 pub 方法签名集合一致；正文非空行多重集（剥 use 行/新增文档头/`pub(super)` 后）全等；测试断言文本除源码加载行外逐字一致。差异仅三类：① 各子模块按实际使用裁剪 `use` 导入并新增模块内引用（`use super::common::*;` 等）；② 7 个被跨子模块调用的私有方法可见性由私有改为 `pub(super)`（`load_credential`/`load_link`/`gate_module`/`encrypt_mobile`/`masked_mobile_of`/`encrypt_secret`/`decrypt_secret`），自由函数同理（`parse_hub_response` 仅 common 内部用、保持私有）；③ 测试的源码加载由 `include_str!("federation.rs")` 改为拼接子模块全文（断言内容不变），迁移 SQL/repo 的相对路径随文件深度加一层 `../`。
+- **未改**：models/repo 层同名 federation 文件不在本批范围；本批不部署后端，二进制发布由主线决定。
+
 ## 2026-12-10 批次 · H5 strict 分阶段收紧（2/6）：开启 strictPropertyInitialization（TD-006 子项 2）
 
 ### 变更
