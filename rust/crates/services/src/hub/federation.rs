@@ -5836,4 +5836,202 @@ mod tests {
         assert_ne!(a, config_package_signature(&key, 3, 5, "abc124"));
         assert_ne!(a, config_package_signature(&[8u8; 32], 3, 5, "abc123"));
     }
+    /// 拆分回归兜底（TD-003 后续拆分前置）：公开 API 面清单——109 个 pub 方法
+    /// 必须逐一在源码中以原签名形态存在，拆分丢方法/改名即红。
+    #[test]
+    fn public_api_surface_is_complete() {
+        let src = include_str!("federation.rs");
+        for name in [
+            "new",
+            "get_settings",
+            "save_settings",
+            "gate",
+            "overview",
+            "list_credentials",
+            "credential_detail",
+            "create_credential",
+            "update_credential",
+            "reset_credential_secret",
+            "delete_credential",
+            "save_override",
+            "delete_override",
+            "from_feed_key",
+            "audience_for_credential",
+            "authenticate",
+            "record_call",
+            "list_call_logs",
+            "hub_meta",
+            "hub_categories",
+            "hub_products",
+            "hub_product_detail",
+            "create_pairing_code",
+            "list_pairing_codes",
+            "revoke_pairing_code",
+            "pair_claim",
+            "pair_status",
+            "pair_activate",
+            "list_links",
+            "approve_link",
+            "reject_link",
+            "set_link_status",
+            "delete_link",
+            "initiate_pairing",
+            "poll_link",
+            "send_heartbeat",
+            "receive_heartbeat",
+            "update_endpoint",
+            "list_aggregation",
+            "set_map_state",
+            "sync_aggregation",
+            "verify_push_signature",
+            "receive_member_sync",
+            "hub_member_query",
+            "hub_member_anchor",
+            "sync_members",
+            "list_members",
+            "list_member_conflicts",
+            "resolve_member_conflict",
+            "receive_order_report",
+            "report_orders",
+            "list_order_summaries",
+            "config_packages",
+            "receive_config_ack",
+            "publish_config_package",
+            "list_config_packages",
+            "revoke_config_package",
+            "list_config_acks",
+            "pull_config",
+            "decide_config_apply",
+            "list_config_applies",
+            "xorder_create",
+            "xorder_my_list",
+            "xorder_detail",
+            "xorder_cancel",
+            "on_cross_order_paid",
+            "xorder_route_retry",
+            "xorder_refund_sub",
+            "receive_sub_status",
+            "receive_order_reserve",
+            "receive_order_route",
+            "receive_order_release",
+            "receive_order_refund",
+            "list_xorders_admin",
+            "list_xorder_routes_admin",
+            "sync_route_status",
+            "gen_xorder_settle_line",
+            "gen_xorder_refund_settle_line",
+            "receive_settle_returns",
+            "receive_settle_statements",
+            "receive_settle_confirm",
+            "generate_statement",
+            "confirm_statement_admin",
+            "mark_statement_settled",
+            "set_settle_line_status",
+            "reprice_settle_lines",
+            "open_settle_account_admin",
+            "adjust_settle_account_admin",
+            "list_settle_accounts_admin",
+            "list_settle_lines_admin",
+            "list_settle_statements_admin",
+            "receive_wallet_post",
+            "receive_wallet_balance",
+            "admin_wallet_post",
+            "list_wallet_accounts_admin",
+            "list_wallet_lines_admin",
+            "release_expired_freezes",
+            "wallet_post_to_hub",
+            "merge_wallet",
+            "list_wallet_mirrors_admin",
+            "sso_auth_request",
+            "sso_exchange",
+            "sso_request_info",
+            "sso_consent",
+            "sso_options",
+            "sso_start",
+            "sso_callback",
+            "list_sso_requests",
+            "list_sso_states"
+        ] {
+            assert!(
+                src.contains(&format!("pub async fn {name}("))
+                    || src.contains(&format!("pub fn {name}(")),
+                "公开方法缺失或改名：{name}"
+            );
+        }
+    }
+
+    /// 配对码形态：24 位大写 hex 分 4 组以 `-` 连接；归一化去分隔/空白转大写。
+    #[test]
+    fn pairing_code_format_and_normalization() {
+        let code = gen_pairing_code();
+        let groups: Vec<&str> = code.split('-').collect();
+        assert_eq!(groups.len(), 4, "配对码应为 4 组：{code}");
+        for g in &groups {
+            assert_eq!(g.len(), 6, "每组 6 位：{code}");
+            assert!(
+                g.chars().all(|c| c.is_ascii_hexdigit() && !c.is_lowercase()),
+                "每组应为大写 hex：{code}"
+            );
+        }
+        let normalized = normalize_pairing_code(&code);
+        assert_eq!(normalized.len(), 24);
+        assert_eq!(normalized, code.replace('-', ""));
+        assert_eq!(normalize_pairing_code(" ab-cd 12 "), "ABCD12");
+        assert_eq!(normalize_pairing_code("abcd12"), "ABCD12");
+    }
+
+    /// 恒定时间比较：等值真、任一字节不同假、长度不同假。
+    #[test]
+    fn constant_time_eq_compares_bytes() {
+        assert!(constant_time_eq(b"abc123", b"abc123"));
+        assert!(!constant_time_eq(b"abc123", b"abc124"));
+        assert!(!constant_time_eq(b"abc123", b"abc12"));
+        assert!(constant_time_eq(b"", b""));
+    }
+
+    /// Decimal 解析容错：数值/数字串照单全收，非法与缺省归零。
+    #[test]
+    fn decimal_of_tolerates_shapes() {
+        assert_eq!(decimal_of(None), Decimal::ZERO);
+        assert_eq!(decimal_of(Some(&json!(12.5))), Decimal::new(125, 1));
+        assert_eq!(decimal_of(Some(&json!("3.25"))), Decimal::new(325, 2));
+        assert_eq!(decimal_of(Some(&json!("abc"))), Decimal::ZERO);
+        assert_eq!(decimal_of(Some(&json!(true))), Decimal::ZERO);
+    }
+
+    /// hex 解码：往返一致；奇数长度/非法字符拒绝；首尾空白容忍。
+    #[test]
+    fn hex_decode_roundtrip_and_rejects_garbage() {
+        assert_eq!(hex_decode("00ff10"), Some(vec![0u8, 255, 16]));
+        assert_eq!(hex_decode("0"), None);
+        assert_eq!(hex_decode("zz"), None);
+        assert_eq!(hex_decode(" 0a "), Some(vec![10u8]));
+        assert_eq!(hex_decode(""), Some(vec![]));
+    }
+
+    /// 推送签名已知答案：HMAC-SHA256(key, "{ts}.{body}") 的 hex，钉死拼接与算法。
+    #[test]
+    fn hub_signature_known_answer() {
+        let key = [0x2au8; 32];
+        assert_eq!(
+            hub_signature(&key, 1_700_000_000, r#"{"a":1}"#),
+            "3023d77cf8a53e044fce96421b09aee6613b4eb7ba1b285aca878868b3c62aba"
+        );
+    }
+
+    /// scope 派生基础集：无任何模块批复时只有基础三件，不得夹带业务 scope。
+    #[test]
+    fn up_scopes_base_set_without_modules() {
+        let base = up_scopes_for_modules(0);
+        assert_eq!(
+            base,
+            SCOPE_META_READ | SCOPE_STATS_REPORT | SCOPE_CONFIG_PULL
+        );
+        assert_eq!(base & SCOPE_PRODUCT_PUSH, 0);
+        assert_eq!(base & SCOPE_ORDER_REPORT, 0);
+        assert_eq!(base & SCOPE_MEMBER_SYNC, 0);
+        let order = up_scopes_for_modules(MODULE_ORDER);
+        assert_ne!(order & SCOPE_ORDER_REPORT, 0);
+        assert_eq!(order & SCOPE_MEMBER_SYNC, 0);
+    }
 }

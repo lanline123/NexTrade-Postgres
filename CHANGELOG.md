@@ -1,3 +1,11 @@
+## 2026-12-10 批次 · 联邦服务拆分前置：补回归测试兜底（TD-003 后续，第一批）
+
+### 测试
+
+- **背景**：TD-003 后续项要求 `rust/crates/services/src/hub/federation.rs`（5,839 行）拆分前先出子域设计并补回归兜底（设计存工作区 `~/workspace/federation-split/DESIGN.md`）。本批**只加测试、不动任何实现代码**，为下一步纯结构拆分钉住行为基线。功能来源：我方新增（债务治理，无新功能）。
+- **新增 7 个测试**（均在原文件 `#[cfg(test)]` 模块内）：`public_api_surface_is_complete`（109 个 pub 方法名逐一按原签名形态在源码中存在，防拆分丢方法/改名）、`pairing_code_format_and_normalization`（配对码 4 组 6 位大写 hex 形态 + 归一化口径）、`constant_time_eq_compares_bytes`、`decimal_of_tolerates_shapes`（数值/数字串/非法/缺省四形态）、`hex_decode_roundtrip_and_rejects_garbage`、`hub_signature_known_answer`（推送签名 HMAC-SHA256 已知答案向量）、`up_scopes_base_set_without_modules`（无模块批复时仅基础 scope 集）。
+- **未改**：实现代码零改动（原文件为新文件严格前缀，仅测试模块尾部追加）；拆分本批不做，随后一批按设计施工。
+
 ## 2026-12-10 批次 · 概览页统计卡宽度修复
 
 ### 修复
