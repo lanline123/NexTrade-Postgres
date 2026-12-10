@@ -1,3 +1,14 @@
+## 2026-12-10 批次 · 装修发布 → PC 首页缓存失效接线（HP-09 发布侧）
+
+### 变更
+
+- **背景**：PC 侧 `/api/revalidate` 失效入口与 `home-decorate` 标签已在性能阶段二就绪、生产密钥已配置在 PC 服务，但发布侧无人调用，装修发布后首页最坏要等 60 s TTL 自然过期。
+- **接线点（服务层汇聚）**：`DecorateService` 新增 `notify_pc_home_revalidate`，在装修数据真正落库生效后 best-effort 通知 PC 失效：`publish`（管理端发布路由、MCP `decorate_publish` 免审核直发、审批中心审批通过后执行三条路径的共同汇聚点，两个落库分支全接）、`set_home`（首页标记变更直接决定前台取哪一页）、`update`（入参触碰 `data`/`status`/`is_home` 时，含新建语言子页带 data 的分支）、`update_field`（白名单字段 `is_home`/`status`）、`create`（新建即已发布或置首页时）。
+- **未接路径（逐条核对后不需要）**：`save_draft` 只写草稿、前台只取已发布数据；`copy` 副本恒 `is_home = 0`、不改变首页取数；`binding`/`cancel_binding` 改的是 H5 绑定关系、与 PC 首页装修数据无关；删除类（`del`/`batch del`）非发布动作，维持 TTL 口径；站点克隆为整体导入的低频管理操作，未接。
+- **失败口径**：独立 tokio 任务执行、2 s 超时，失败/超时只记 warn 日志，绝不阻断或拖慢发布本身；成功记 info 供日志核对。密钥不进任何日志。
+- **配置**：后端环境变量 `NEXTTRADE_PC_REVALIDATE_SECRET`（与 PC 侧 `PC_REVALIDATE_SECRET` 同值，服务器 systemd drop-in 注入、0600、未入仓）与可选 `NEXTTRADE_PC_REVALIDATE_URL`（缺省 `http://127.0.0.1:3005/api/revalidate` 同机直连）；未配置密钥时跳过通知并记 warn，行为与接线前一致。密钥严禁硬编码/入仓/回显。随本批后端部署上线；「真实发布秒级生效」待下一次真实装修发布时终验（本次以入口直调 + 首页重新拉取 + 代码路径核对完成验证，未实际发布装修内容）。
+- 功能来源：我方新增（性能治理 HP-09 收尾）。
+
 ## 2026-12-10 批次 · PC 首页性能架构优化阶段六：部署与验证交付
 
 ### 交付

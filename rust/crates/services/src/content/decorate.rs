@@ -51,6 +51,76 @@ fn is_home_page(row: &Decorate) -> bool {
     row.is_home.unwrap_or(0) == 1
 }
 
+/// PC 首页缓存失效端点默认地址：PC 前台（Next.js）与后端同机部署，
+/// 默认直连本机 3005 端口；异机部署时用环境变量覆盖。
+const PC_REVALIDATE_DEFAULT_URL: &str = "http://127.0.0.1:3005/api/revalidate";
+
+/// 装修生效后通知 PC 前台失效首页装修缓存（HP-09 发布侧接线）。
+///
+/// PC 侧 `getHomeDecorate` / `getPcHeader` 正式模式 fetch 挂了
+/// `home-decorate` 标签，此前发布后只能等 60 s TTL；本函数在装修数据
+/// 真正落库生效后以 `x-revalidate-secret` 调用 PC 的 `/api/revalidate`
+/// 使其秒级刷新。
+///
+/// 配置（环境变量，密钥严禁硬编码/入仓）：
+/// - `NEXTTRADE_PC_REVALIDATE_SECRET`：与 PC 侧 `PC_REVALIDATE_SECRET`
+///   相同的值；未配置时跳过通知并记 warn（未接线的部署维持 TTL 口径）。
+/// - `NEXTTRADE_PC_REVALIDATE_URL`：失效端点完整 URL，缺省
+///   [`PC_REVALIDATE_DEFAULT_URL`]。
+///
+/// 口径：best-effort——独立 tokio 任务执行、2 s 超时，失败只记日志，
+/// 绝不阻断或拖慢发布本身；日志不回显密钥。
+fn notify_pc_home_revalidate(source: &'static str) {
+    let secret = std::env::var("NEXTTRADE_PC_REVALIDATE_SECRET")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+    let Some(secret) = secret else {
+        tracing::warn!(
+            "PC 首页装修缓存失效跳过：环境变量 NEXTTRADE_PC_REVALIDATE_SECRET 未配置（source={source}）"
+        );
+        return;
+    };
+    let url = std::env::var("NEXTTRADE_PC_REVALIDATE_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| PC_REVALIDATE_DEFAULT_URL.to_string());
+    tokio::spawn(async move {
+        let client = match reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(2))
+            .build()
+        {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::warn!(
+                    "PC 首页装修缓存失效失败：HTTP 客户端初始化失败: {e}（source={source}）"
+                );
+                return;
+            }
+        };
+        match client
+            .post(&url)
+            .header("x-revalidate-secret", &secret)
+            .send()
+            .await
+        {
+            Ok(resp) if resp.status().is_success() => {
+                tracing::info!("PC 首页装修缓存已失效（source={source}）");
+            }
+            Ok(resp) => {
+                tracing::warn!(
+                    "PC 首页装修缓存失效失败：{url} 返回 HTTP {}（source={source}）",
+                    resp.status()
+                );
+            }
+            Err(e) => {
+                tracing::warn!(
+                    "PC 首页装修缓存失效失败：请求 {url} 出错: {e}（source={source}）"
+                );
+            }
+        }
+    });
+}
+
 pub struct DecorateService {
     repos: Arc<Repositories>,
 }
@@ -183,7 +253,13 @@ impl DecorateService {
             ..Decorate::default()
         };
         Self::mark_mobile_login_as_home(&mut d);
-        self.repos.content.decorate.insert(&d).await
+        // 新建即已发布/置首页的页面直接对前台生效 → 失效 PC 缓存
+        let effective_now = d.status == Some(1) || d.is_home == Some(1);
+        let inserted = self.repos.content.decorate.insert(&d).await;
+        if effective_now && inserted.is_ok() {
+            notify_pc_home_revalidate("create");
+        }
+        inserted
     }
 
     /// 更新装修页，对应 `DecorateServiceImpl#update`。
@@ -237,7 +313,14 @@ impl DecorateService {
             }
             d.update_time = Some(now_seconds() as i32);
             Self::mark_mobile_login_as_home(&mut d);
-            return self.repos.content.decorate.update(&d).await.map(|_| true);
+            // 触碰已发布数据/状态/首页标记时，前台首页内容随之变化 → 失效 PC 缓存
+            let touches_effective =
+                dto.data.is_some() || dto.status.is_some() || dto.is_home.is_some();
+            let updated = self.repos.content.decorate.update(&d).await.map(|_| true);
+            if touches_effective && matches!(updated, Ok(true)) {
+                notify_pc_home_revalidate("update");
+            }
+            return updated;
         }
 
         // 新建多语言子页：标题/类型/店铺继承父页
@@ -261,7 +344,12 @@ impl DecorateService {
             page_type: parent.page_type,
             ..Decorate::default()
         };
-        self.repos.content.decorate.insert(&d).await.map(|_| true)
+        let inserted = self.repos.content.decorate.insert(&d).await.map(|_| true);
+        // 新建语言子页携带内容数据时，父页若已发布置首页则即时生效 → 失效 PC 缓存
+        if dto.data.is_some() && matches!(inserted, Ok(true)) {
+            notify_pc_home_revalidate("update");
+        }
+        inserted
     }
 
     /// 自定义页快速编辑（仅标题与排序），对应 `DecorateController#updateCustomDecorate`。
@@ -334,7 +422,17 @@ impl DecorateService {
         }
         let field = dto.field.clone().unwrap_or_default();
         let val = dto.val.clone().unwrap_or_default();
-        self.repos.content.decorate.update_field(id, &field, &val).await
+        let updated = self
+            .repos
+            .content
+            .decorate
+            .update_field(id, &field, &val)
+            .await;
+        // 白名单中的 is_home / status 直接决定前台首页取数 → 失效 PC 缓存
+        if matches!(field.as_str(), "is_home" | "status") && matches!(updated, Ok(true)) {
+            notify_pc_home_revalidate("update_field");
+        }
+        updated
     }
 
     /// 复制装修页，对应 `DecorateServiceImpl#copy`。
@@ -378,7 +476,12 @@ impl DecorateService {
         if page_type.is_some() {
             d.page_type = page_type.unwrap_or(d.page_type);
         }
-        self.repos.content.decorate.update(&d).await.map(|_| true)
+        let updated = self.repos.content.decorate.update(&d).await.map(|_| true);
+        if matches!(updated, Ok(true)) {
+            // 首页标记变更直接决定前台首页取哪一页 → 失效 PC 缓存
+            notify_pc_home_revalidate("set_home");
+        }
+        updated
     }
 
     /// 保存草稿，对应 `DecorateServiceImpl#saveDecorateToDraft`。
@@ -404,6 +507,10 @@ impl DecorateService {
 
     /// 发布装修，对应 `DecorateServiceImpl#publishDecorate`：
     /// 写入 `data`、置 `status = 1`、清空草稿。
+    ///
+    /// 发布是装修生效的汇聚点：管理端发布路由、MCP `decorate_publish`
+    /// （免审核直发与审批通过后执行）都最终落到这里。落库成功后统一
+    /// 通知 PC 前台失效首页装修缓存（见 `notify_pc_home_revalidate`）。
     pub async fn publish(&self, dto: &DecorateSaveDTO) -> Result<bool> {
         let data = serde_json::to_string(&dto.data).map_err(|e| Error::Validation(e.to_string()))?;
         if let Some(id) = dto.id.filter(|v| *v > 0) {
@@ -416,12 +523,21 @@ impl DecorateService {
             d.status = Some(1);
             d.update_time = Some(now_seconds() as i32);
             d.draft_data = Some(String::new());
-            return self.repos.content.decorate.update(&d).await.map(|_| true);
+            let updated = self.repos.content.decorate.update(&d).await.map(|_| true);
+            if matches!(updated, Ok(true)) {
+                notify_pc_home_revalidate("publish");
+            }
+            return updated;
         }
-        self.upsert_child(dto.parent_id, dto.locale_id, |d| {
-            d.data = Some(data.clone());
-        })
-        .await
+        let published = self
+            .upsert_child(dto.parent_id, dto.locale_id, |d| {
+                d.data = Some(data.clone());
+            })
+            .await;
+        if matches!(published, Ok(true)) {
+            notify_pc_home_revalidate("publish");
+        }
+        published
     }
 
     /// 加载草稿数据，对应 `DecorateServiceImpl#loadDraftData`。
