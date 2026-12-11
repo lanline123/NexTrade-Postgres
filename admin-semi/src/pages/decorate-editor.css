@@ -489,7 +489,9 @@
 /* 画布：1600px 整页无缝渲染 + 左右轨道（对齐原版 CanvasViewport） */
 .pc-decorate-window {
   width: 1600px;
-  margin: 0 12px;
+  /* 无左右 margin：外层按 1600*scale 居中，margin 会使画布视觉宽多 24*scale
+     并整体右偏 12*scale，与前台 1600 整页宽度不一致。 */
+  margin: 0;
   background: #fff;
   /* 画布字体作用域：--font-family-base 由 PcDecorateEditor 按编辑页面
      locale 注入前台字体栈（未注入时继承后台字体）；画布内模块预览
@@ -501,7 +503,7 @@
 /* 画布模块容器：对齐前台首页 app/page.tsx + globals.scss——通栏区
    （pcBanner/pcBanner2）在容器外全宽；其余模块在 .pc-container
    （max 1600 / 两侧 38px，内容宽 1524）内的 .home-warp
-   （flex 两列换行、gap 0 16、宽模块占一列、横贯模块独占整行）。 */
+   （flex 两列换行、无 gap 同原版、宽模块占一列、横贯模块独占整行）。 */
 .pc-decorate-flux {
   width: 100%;
 }
@@ -518,7 +520,6 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0 16px;
   width: 100%;
 }
 .pc-decorate-home-warp > .pc-decorate-module {
@@ -583,8 +584,7 @@
 }
 .pc-decorate-rail-operate {
   position: absolute;
-  /* 画布 .pc-decorate-window 有 12px 左右 margin，实际右边界会溢出外层容器；
-     偏移 12px 保证任意缩放比例下悬浮条都不压住模块内容，同时不超出 56px 轨道 */
+  /* 偏移 12px 保证任意缩放比例下悬浮条都不压住模块内容，同时不超出 56px 轨道 */
   left: 12px;
   width: 44px;
   background: #fff;
@@ -610,7 +610,7 @@
   justify-content: space-between;
   background: #1a1a1a;
   font-size: 12px;
-  padding: 3px 24px;
+  padding: 3px 38px;
 }
 .pc-header-preview__toplinks {
   display: flex;
@@ -620,7 +620,7 @@
   display: flex;
   align-items: center;
   gap: 24px;
-  padding: 12px 24px;
+  padding: 12px 38px;
 }
 .pc-header-preview__search {
   flex: 1;

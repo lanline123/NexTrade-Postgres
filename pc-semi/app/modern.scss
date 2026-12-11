@@ -71,7 +71,11 @@ body { color: var(--ui-text); -webkit-font-smoothing: antialiased; }
 /* 顶部公告条：已回归源码结构（每组多条为固定宽度竖向滚动 .pc-carousel），
    原先的胶囊底色 + 10px 间距会与 40px 滚动步长冲突，故移除，间距交回源码的 40px */
 /* ---------- 通用容器与标题 ---------- */
-.pc-container { max-width: 1440px; margin: 0 auto; padding: 0 40px; }
+/* 容器宽度口径与原版 .container 一致（max1600/两侧38，内容宽 1524）：此前 modern 层
+   1440/40 覆盖使页脚及其余裸 .pc-container 页面内容宽仅 1360，与头部/首页主体
+   1524 错位 164px（整体宽度与原版不一致）。作用域覆盖（首页/结算/收银台/头部）
+   数值相同、保留无害。 */
+.pc-container { max-width: var(--pc-home-max-width, 1600px); margin: 0 auto; padding: 0 var(--pc-home-padding-x, 38px); }
 .pc-breadcrumb { color: var(--ui-text-3); font-size: 13px; }
 .pc-breadcrumb a { color: var(--ui-text-3); text-decoration: none; }
 .pc-breadcrumb a:hover { color: var(--pc-primary, #1456f0); }
@@ -207,7 +211,6 @@ body { color: var(--ui-text); -webkit-font-smoothing: antialiased; }
 .pc-footer, footer { background: #fff; border-top: 1px solid var(--ui-line-soft); }
 
 @media (max-width: 900px) {
-  .pc-container { padding: 0 16px; }
   .mc-user { padding: 20px !important; }
   .mc-user__name { font-size: 20px !important; }
   .pdp-price__value { font-size: 26px !important; }

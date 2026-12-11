@@ -163,7 +163,8 @@ img {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0 16px;
+  /* 原版 .home-warp 无 gap，列间距由 space-between 分配；此前自加 gap 0 16
+     使两列模块间距与并排判定偏离原版，已移除。 */
 }
 
 /* 旧链模块容器：让宽模块（分类商品系 608px）占一列、窄模块并排另一列 */

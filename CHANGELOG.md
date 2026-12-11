@@ -1,3 +1,11 @@
+## 2026-12-11 批次 · PC 整体宽度恢复原版几何（全站容器 1440/40 覆盖撤销 + 画布宽度对齐）
+
+### 变更
+
+- **背景**：用户实报渲染后整体宽度与原版不一致。两面量测：前台首页通栏全宽、头部（顶栏内联/简约主体作用域）与首页主体（.pc-home > .pc-container 作用域）均为 max1600/两侧38、内容宽 1524，与原版 .container/.home-new-warp 一致；但页脚及其余裸 .pc-container 页面被 modern.scss 末尾覆盖层压成 max1440/两侧40、内容宽仅 1360，与头部/主体错位 164px。home-warp 两列自加 gap 0 16（原版无 gap、space-between 分配）。编辑器画布 .pc-decorate-window 1600px 外加左右 margin 12px，外层按 1600*scale 居中，视觉宽多 24*scale 并整体右偏 12*scale；画布头部预览条左右内边距 24px（前台头部容器 38px），内容边线宽 28px。
+- **修复**：modern.scss 全站 .pc-container 覆盖改回原版口径（max-width var(--pc-home-max-width,1600px)、padding 0 var(--pc-home-padding-x,38px)），页脚/搜索/会员等裸容器页面内容宽 1360→1524 与头部主体对齐；≤900px 自造 padding 16 移除（原版无断点、min-width 1264 照抄保留）；home-warp 与画布 warp 的 gap 0 16 移除；画布 window margin 清零、头部预览条内边距 24→38。作用域覆盖（首页/结算/收银台/头部）数值相同保留无害。装修数据未动。
+- 功能来源：原版有（恢复原版 .container 1600/38 几何；1440/40 容器与两列 gap 为我方新增偏离、已撤销）。
+
 ## 2026-12-11 批次 · PC 头部取消吸顶（不固定、随页面滚动）
 
 ### 变更

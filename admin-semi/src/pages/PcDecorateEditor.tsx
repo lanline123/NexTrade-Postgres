@@ -1042,7 +1042,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                 {(() => {
                   // 画布容器对齐前台首页（pc-semi app/page.tsx）：pcBanner/pcBanner2
                   // 通栏渲染在容器外，其余模块进 .pc-container（max1600/两侧38，
-                  // 内容宽 1524）内的 .home-warp（flex 两列、gap 0 16）；此前模块
+                  // 内容宽 1524）内的 .home-warp（flex 两列、无 gap 同原版）；此前模块
                   // 直接铺满 1600 画布，容器内模块比前台宽 76px。保持模块原序
                   // 分段（不像前台把通栏批提到顶部），拖拽/选中口径不变；登录页
                   // （pageType=5）/搜索页（6）前台布局独立，不套首页容器。
