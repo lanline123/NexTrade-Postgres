@@ -362,7 +362,12 @@ export function KefuWorkbench() {
   const [remarkModal, setRemarkModal] = useState<{ id: number; value: string } | null>(null);
   const [remarkSaving, setRemarkSaving] = useState(false);
   // AI 智能客服（C2-A）：可用性置灰 + 帮回草稿 + 消息/回复翻译
-  const [aiStatus, setAiStatus] = useState<{ suggest?: boolean; translate?: boolean } | null>(null);
+  const [aiStatus, setAiStatus] = useState<{
+    suggest?: boolean;
+    translate?: boolean;
+    platformUnavailableReason?: string;
+    translateUnavailableReason?: string;
+  } | null>(null);
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiPrevious, setAiPrevious] = useState<string[]>([]);
   const [translations, setTranslations] = useState<Record<number, string>>({});
@@ -392,11 +397,23 @@ export function KefuWorkbench() {
     }
   }, []);
 
-  useEffect(() => {
+  const refreshAiStatus = useCallback(() => {
     apiGet<any>('/im/aiKefu/status')
       .then((result) => setAiStatus(result || null))
       .catch(() => setAiStatus(null));
   }, []);
+
+  useEffect(() => {
+    refreshAiStatus();
+  }, [refreshAiStatus]);
+
+  // 成本守卫置灰原因文案（与后端 status 原因码同口径，AI3 子线2）。
+  const aiUnavailableTitle = (reason?: string, fallback?: string) =>
+    reason === 'budgetExceeded'
+      ? t('AI 服务用量已达上限，暂时不可用')
+      : reason === 'rateLimited'
+        ? t('操作太频繁，请稍后再试')
+        : fallback;
 
   const aiSuggest = async () => {
     if (!activeId || aiSuggesting) return;
@@ -414,6 +431,7 @@ export function KefuWorkbench() {
       }
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('AI 帮回暂不可用') });
+      refreshAiStatus();
     } finally {
       setAiSuggesting(false);
     }
@@ -894,6 +912,14 @@ export function KefuWorkbench() {
                                 theme="borderless"
                                 size="small"
                                 disabled={!aiStatus?.translate}
+                                title={
+                                  aiStatus?.translate
+                                    ? undefined
+                                    : aiUnavailableTitle(
+                                        aiStatus?.translateUnavailableReason,
+                                        t('客服翻译未开启'),
+                                      )
+                                }
                                 loading={translatingId === msg.id}
                                 onClick={() => translateMessage(msg.id)}
                                 style={{ marginLeft: 8, fontSize: 12 }}
@@ -957,7 +983,11 @@ export function KefuWorkbench() {
                     disabled={!aiStatus?.suggest}
                     loading={aiSuggesting}
                     onClick={aiSuggest}
-                    title={aiStatus?.suggest ? undefined : t('AI 帮回暂不可用')}
+                    title={
+                      aiStatus?.suggest
+                        ? undefined
+                        : aiUnavailableTitle(aiStatus?.platformUnavailableReason, t('AI 帮回暂不可用'))
+                    }
                   >
                     {t('AI 帮回')}
                   </Button>
@@ -966,7 +996,11 @@ export function KefuWorkbench() {
                     disabled={!aiStatus?.translate || !draft.trim()}
                     loading={translatingReply}
                     onClick={translateReply}
-                    title={aiStatus?.translate ? undefined : t('客服翻译未开启')}
+                    title={
+                      aiStatus?.translate
+                        ? undefined
+                        : aiUnavailableTitle(aiStatus?.translateUnavailableReason, t('客服翻译未开启'))
+                    }
                   >
                     {t('翻译回复')}
                   </Button>

@@ -23,6 +23,7 @@ use nextrade_core::Error;
 use nextrade_infrastructure::db::repo::marketing::tenant::TenantScope;
 use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
 use nextrade_services::ai::kefu::{AiKefuService, AiKefuStatus, SuggestResult, TranslateResult};
+use nextrade_services::ai::reception::{AiReceptionService, ReceptionConfigVO};
 use serde::Deserialize;
 
 use crate::AdminState;
@@ -32,6 +33,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
 let _ = state;
 Router::new()
 .route("/im/aiKefu/status", get(status))
+.route("/im/aiKefu/receptionConfig", get(reception_config).post(save_reception_config))
 .route("/im/aiKefu/suggest", post(suggest))
 .route("/im/conversation/message/translate", post(translate))
 .route(
@@ -45,6 +47,8 @@ post(translate_reply),
 pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
 [
 ("GET", "/im/aiKefu/status", "AiAssistController.status"),
+("GET", "/im/aiKefu/receptionConfig", "AiKefuConfigController.detail"),
+("POST", "/im/aiKefu/receptionConfig", "AiKefuConfigController.save"),
 ("POST", "/im/aiKefu/suggest", "AiAssistController.suggest"),
 (
 "POST",
@@ -75,8 +79,12 @@ fn service(state: &AdminState) -> AiKefuService {
 AiKefuService::new(state.repos.clone())
 }
 
-async fn status(State(state): State<AdminState>) -> ApiResult<AiKefuStatus> {
-ok(service(&state).status(shop_id()).await)
+async fn status(
+State(state): State<AdminState>,
+Extension(auth): Extension<AuthUser>,
+) -> ApiResult<AiKefuStatus> {
+// admin_id 供成本守卫账号限流判定（status 只看不消费名额）。
+ok(service(&state).status(shop_id(), auth.id).await)
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -144,4 +152,29 @@ body.conversation_id,
 body.target_language.as_deref(),
 )
 .await?)
+}
+
+fn reception_service(state: &AdminState) -> AiReceptionService {
+    AiReceptionService::new(state.repos.clone())
+}
+
+fn is_platform_scope() -> bool {
+    TenantScope::current().is_platform()
+}
+
+/// AI 自动接待配置（AI1）：平台作用域读写平台级设置，店铺作用域读写本店覆盖。
+async fn reception_config(State(state): State<AdminState>) -> ApiResult<ReceptionConfigVO> {
+    ok(reception_service(&state)
+        .config_vo(shop_id(), is_platform_scope())
+        .await)
+}
+
+async fn save_reception_config(
+    State(state): State<AdminState>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResult<bool> {
+    reception_service(&state)
+        .save_config(shop_id(), is_platform_scope(), &body)
+        .await?;
+    ok(true)
 }

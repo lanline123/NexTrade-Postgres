@@ -28,6 +28,23 @@ const BUDGET_LABELS: Record<string, string> = {
 
 const BUDGET_KEYS = ['sessionTokens', 'userDailyTokens', 'globalDailyTokens'] as const;
 
+// 成本守卫（AI3 子线2，【原版有·v6.0.1】AiCostGuard 口径）：与导购四键
+// 同存 config.aiGuideSettings。预算 0 = 不限（默认，保持现行）；
+// 限流 0 = 不限流。覆盖导购/AI 帮回/消息翻译/AI 接待用量合计。
+const COST_LABELS: Record<string, string> = {
+  platformDailyTokens: '平台每日 Token 上限',
+  platformMonthlyTokens: '平台每月 Token 上限',
+  shopDailyTokens: '单店每日 Token 上限',
+  shopMonthlyTokens: '单店每月 Token 上限',
+  suggestPerMinute: 'AI 帮回每分钟上限（每客服）',
+  translatePerMinute: '消息翻译每分钟上限（每客服）',
+  receptionPerMinute: 'AI 接待每分钟上限（每买家）',
+  guidePerMinute: '买家导购每分钟上限（每买家）',
+  shopAiPerMinute: '单店 AI 调用每分钟上限',
+};
+
+const COST_KEYS = Object.keys(COST_LABELS);
+
 const def: {
   title: string;
   getApi: string;
@@ -49,10 +66,30 @@ const def: {
       title: '用量预算（Token）',
       fields: ['sessionTokens', 'userDailyTokens', 'globalDailyTokens'],
     },
+    {
+      title: '成本守卫预算（Token，0 = 不限）',
+      fields: [
+        'platformDailyTokens',
+        'platformMonthlyTokens',
+        'shopDailyTokens',
+        'shopMonthlyTokens',
+      ],
+    },
+    {
+      title: 'AI 调用限流（每分钟，0 = 不限流）',
+      fields: [
+        'suggestPerMinute',
+        'translatePerMinute',
+        'receptionPerMinute',
+        'guidePerMinute',
+        'shopAiPerMinute',
+      ],
+    },
   ],
   labels: {
     enabled: '启用导购',
     ...BUDGET_LABELS,
+    ...COST_LABELS,
   },
   controls: {
     enabled: 'switch',
@@ -64,11 +101,31 @@ const def: {
     userDailyTokens: '单个买家按北京时间自然日累计上限；达到后当日不再为其调用模型',
     globalDailyTokens:
       '全平台买家按北京时间自然日合计上限；达到后当日导购整体熔断。预算必须为正整数；如需停用导购请关闭上方总开关（预算填 0 不会生效）。',
+    platformDailyTokens:
+      '导购 + AI 帮回 + 消息翻译 + AI 接待按北京时间自然日合计上限；达到后 AI 入口置灰并提示转人工（转人工/退款代办不受影响）。0 = 不限（默认）。',
+    platformMonthlyTokens: '同上按北京时间自然月合计；0 = 不限（默认）。',
+    shopDailyTokens:
+      '单个店铺的 AI 帮回/翻译/接待按日合计上限；达到后该店 AI 入口置灰。0 = 不限（默认）。',
+    shopMonthlyTokens: '同上按月合计；0 = 不限（默认）。',
+    suggestPerMinute: '单个客服每分钟 AI 帮回次数上限，超限提示操作太频繁。默认 10，0 = 不限流。',
+    translatePerMinute: '单个客服每分钟消息翻译+回复翻译合计上限。默认 20，0 = 不限流。',
+    receptionPerMinute: '单个买家每分钟 AI 接待回复上限。默认 10，0 = 不限流。',
+    guidePerMinute: '单个买家每分钟导购提问上限，超限提示稍后再试并可转人工。默认 10，0 = 不限流。',
+    shopAiPerMinute: '单个店铺每分钟 AI 调用（帮回+翻译+接待）合计上限。默认 60，0 = 不限流。',
   },
   numberLimits: {
     sessionTokens: { min: 1, step: 1000 },
     userDailyTokens: { min: 1, step: 1000 },
     globalDailyTokens: { min: 1, step: 1000 },
+    platformDailyTokens: { min: 0, step: 1000 },
+    platformMonthlyTokens: { min: 0, step: 1000 },
+    shopDailyTokens: { min: 0, step: 1000 },
+    shopMonthlyTokens: { min: 0, step: 1000 },
+    suggestPerMinute: { min: 0, step: 1 },
+    translatePerMinute: { min: 0, step: 1 },
+    receptionPerMinute: { min: 0, step: 1 },
+    guidePerMinute: { min: 0, step: 1 },
+    shopAiPerMinute: { min: 0, step: 1 },
   },
   // 与后端引擎内置默认逐字一致（config 无行时的生效值）。
   defaults: {
@@ -76,6 +133,16 @@ const def: {
     sessionTokens: 60000,
     userDailyTokens: 200000,
     globalDailyTokens: 5000000,
+    // 成本守卫默认与后端 CostSettings::default 逐字一致。
+    platformDailyTokens: 0,
+    platformMonthlyTokens: 0,
+    shopDailyTokens: 0,
+    shopMonthlyTokens: 0,
+    suggestPerMinute: 10,
+    translatePerMinute: 20,
+    receptionPerMinute: 10,
+    guidePerMinute: 10,
+    shopAiPerMinute: 60,
   },
   validate: (values) => {
     // 前端先行校验（后端仍会严格校验并指明字段）：预算必须为正整数——
@@ -84,6 +151,13 @@ const def: {
       const value = Number(values[key]);
       if (!Number.isInteger(value) || value <= 0) {
         return `${BUDGET_LABELS[key]}必须为正整数`;
+      }
+    }
+    // 成本守卫键 0 合法（不限/不限流），只拒绝负数与非整数。
+    for (const key of COST_KEYS) {
+      const value = Number(values[key]);
+      if (!Number.isInteger(value) || value < 0) {
+        return `${COST_LABELS[key]}必须为非负整数（0 表示不限）`;
       }
     }
     return null;

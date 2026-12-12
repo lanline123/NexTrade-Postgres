@@ -1,10 +1,14 @@
 //! 管理端 AI 导购配置（我方新增）：平台 AI 设置下导购「面」的独立
 //! 配置区（与运营助手共用同一 AI 底座，配置按面分开）。
 //!
-//! 只暴露导购引擎真实消费的四个旋钮（`config.aiGuideSettings` JSON，
-//! 引擎 `services::ai::guide` 每回合现读、无缓存）：总开关 `enabled` +
-//! 三级 token 预算 `sessionTokens`（单会话）/ `userDailyTokens`（单用户
-//! 日）/ `globalDailyTokens`（全局日）。引擎不消费的字段不在此发明：
+//! 暴露导购引擎与成本守卫真实消费的旋钮（`config.aiGuideSettings`
+//! JSON，引擎 `services::ai::guide` 每回合现读、无缓存）：总开关
+//! `enabled` + 三级 token 预算 `sessionTokens`（单会话）/
+//! `userDailyTokens`（单用户日）/ `globalDailyTokens`（全局日），
+//! 以及成本守卫键（AI3 子线2，【原版有·v6.0.1】：平台/单店日月
+//! 上限默认 0 = 不限、帮回/翻译/接待/导购分钟限流，见
+//! `services::ai::cost_guard`；成本键可缺省、出现时严格校验）。
+//! 引擎不消费的字段不在此发明：
 //! - 欢迎语：引擎无下发机制（建会话不预置任何助手消息），不做；
 //! - 渠道/模型：引擎恒走平台默认渠道解析（`resolve_channel_model`
 //!   平台作用域 + 默认渠道），不按面指定，不做——在「渠道配置」里设

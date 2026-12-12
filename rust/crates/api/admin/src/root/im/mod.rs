@@ -1,6 +1,7 @@
 //! im 根级路由（不带模块前缀）。
 
 pub mod ai_kefu;
+pub mod ai_knowledge;
 pub mod im_config;
 pub mod im_message;
 pub mod im_servant;
@@ -21,6 +22,7 @@ pub fn merge_protected(state: &AdminState) -> Router<AdminState> {
         .merge(im_message::routes(state))
         .merge(im_servant::routes(state))
         .merge(ai_kefu::routes(state))
+        .merge(ai_knowledge::routes(state))
         .layer(axum::middleware::from_fn(tenant_scope_layer))
 }
 
@@ -38,5 +40,6 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(im_message::implemented_routes());
     out.extend(im_servant::implemented_routes());
     out.extend(ai_kefu::implemented_routes());
+    out.extend(ai_knowledge::implemented_routes());
     out
 }

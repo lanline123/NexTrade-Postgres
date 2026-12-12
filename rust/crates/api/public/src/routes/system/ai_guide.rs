@@ -14,7 +14,7 @@
 //! | `POST /ai/guide/chat/stop` | 停止进行中的回复 |
 
 use axum::{
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Multipart, Path, State},
     response::{sse::{Event, KeepAlive, Sse}, IntoResponse, Response},
     routing::{delete, get, post},
     Extension, Json, Router,
@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 
 use crate::PublicState;
 
-const ROUTE_TABLE: [(&str, &str, &str); 10] = [
+const ROUTE_TABLE: [(&str, &str, &str); 13] = [
     ("POST", "/ai/guide/conversations", "AiGuide.createConversation（我方新增）"),
     ("GET", "/ai/guide/conversations", "AiGuide.listConversations（我方新增）"),
     ("GET", "/ai/guide/conversations/{id}/messages", "AiGuide.listMessages（我方新增）"),
@@ -39,6 +39,9 @@ const ROUTE_TABLE: [(&str, &str, &str); 10] = [
     ("POST", "/ai/kefu/handoff", "AiSessionController.handoff（原版有·v6.0.1）"),
     ("POST", "/ai/kefu/refund/prepare", "AiAgentService.refundCard（原版有·v6.0.1）"),
     ("POST", "/ai/kefu/refund/decide", "AiSessionController.agentConfirm（原版有·v6.0.1）"),
+    ("POST", "/ai/kefu/cancel/prepare", "AiAgentService.cancelCard（原版有·v6.0.1）"),
+    ("POST", "/ai/kefu/cancel/decide", "AiSessionController.agentConfirm（原版有·v6.0.1）"),
+    ("POST", "/ai/kefu/asr", "AiAsrService（原版有·v6.0.1，流式改 HTTP 上传转写）"),
 ];
 
 /// 已实现路由（覆盖率统计）。
@@ -62,6 +65,9 @@ pub fn authorized_routes() -> Router<PublicState> {
         .route("/ai/kefu/handoff", post(kefu_handoff))
         .route("/ai/kefu/refund/prepare", post(kefu_refund_prepare))
         .route("/ai/kefu/refund/decide", post(kefu_refund_decide))
+        .route("/ai/kefu/cancel/prepare", post(kefu_cancel_prepare))
+        .route("/ai/kefu/cancel/decide", post(kefu_cancel_decide))
+        .route("/ai/kefu/asr", post(kefu_asr).layer(DefaultBodyLimit::max(3 * 1024 * 1024)))
 }
 
 fn guide_service(state: &PublicState) -> GuideService {
@@ -133,6 +139,9 @@ async fn delete_conversation(
 pub struct ChatBody {
     pub conv_id: Option<i32>,
     pub content: String,
+    /// 本轮图片 URL（多形式咨询：前端经既有 uploadImg 上传后传入；
+    /// 可只发图不说话，content 为空时须有图）。
+    pub image_url: Option<String>,
 }
 
 async fn chat_stream(
@@ -142,7 +151,16 @@ async fn chat_stream(
 ) -> Result<Response, AppError> {
     let user_id = buyer_id(&auth)?;
     let content = body.content.trim().to_string();
-    if content.is_empty() {
+    // 图片 URL 服务端校验归一（http(s) / 长度 / 扩展名白名单）；
+    // 无 vision 能力时由引擎明确提示转人工，不在此硬拒。
+    let image_url = match body.image_url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        Some(raw) => Some(
+            nextrade_services::ai::multimodal::validate_image_url(raw)
+                .map_err(|e| AppError(Error::Validation(e)))?,
+        ),
+        None => None,
+    };
+    if content.is_empty() && image_url.is_none() {
         return Err(AppError(Error::Validation("消息内容不能为空".to_string())));
     }
     if content.chars().count() > 8000 {
@@ -166,7 +184,8 @@ async fn chat_stream(
 
     let (mut tx, rx) = futures::channel::mpsc::channel::<GuideEvent>(128);
     tokio::spawn(async move {
-        svc.run_turn(user_id, conv_id, &content, &mut tx).await;
+        svc.run_turn(user_id, conv_id, &content, image_url.as_deref(), &mut tx)
+            .await;
     });
     let stream = rx.map(move |ev| {
         let (name, data) = match ev {
@@ -224,7 +243,9 @@ async fn kefu_status(
     Extension(auth): Extension<AuthUser>,
 ) -> ApiResult<Value> {
     buyer_id(&auth)?;
-    let status = kefu_service(&state).status(0).await;
+    // 买家侧无客服账号维度：admin_id=0 不判账号限流，预算原因照常反映；
+    // handoff/refundAgent 恒可用，不被预算挡。
+    let status = kefu_service(&state).status(0, 0).await;
     ok(serde_json::to_value(status).unwrap_or_else(|_| json!({})))
 }
 
@@ -293,4 +314,98 @@ async fn kefu_refund_decide(
         .decide_refund(user_id, body.confirm_id.trim(), body.decision.trim())
         .await?;
     ok(json!({ "card": card }))
+}
+
+// ————————————————— 取消订单代办（AI3 子线1，【原版有·v6.0.1】）—————————————————
+// 与退款代办同座位：prepare 出确认卡（归属+状态门预检，不可取消
+// 明确拒绝不出卡），decide 原子消费令牌后只调既有买家取消权威链。
+
+async fn kefu_cancel_prepare(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(body): Json<RefundPrepareBody>,
+) -> ApiResult<Value> {
+    let user_id = buyer_id(&auth)?;
+    if body.order_id <= 0 {
+        return Err(AppError(Error::Validation("订单ID不能为空".to_string())));
+    }
+    let card = kefu_service(&state)
+        .prepare_cancel(user_id, body.shop_id.max(0), body.order_id)
+        .await?;
+    ok(json!({ "card": card }))
+}
+
+async fn kefu_cancel_decide(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(body): Json<RefundDecideBody>,
+) -> ApiResult<Value> {
+    let user_id = buyer_id(&auth)?;
+    let card = kefu_service(&state)
+        .decide_cancel(user_id, body.confirm_id.trim(), body.decision.trim())
+        .await?;
+    ok(json!({ "card": card }))
+}
+
+/// 买家语音转写（多形式咨询）：multipart 整段上传
+/// （`file` 音频 + 可选 `durationMs` / `format` / `sampleRate`），
+/// 返回转写文字供前端回显到输入框、买家可改再发。限制照 v6
+/// （60 秒 / 2MB / 最短 1 秒 / 每分钟 10 次），录音不落盘。
+/// 与 v6 的差异：v6 为 WebSocket 流式边说边出字，此处 HTTP 整段
+/// 转写（渠道座位复用既有 AI 注册表的 asr 能力模型）。
+async fn kefu_asr(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    mut multipart: Multipart,
+) -> ApiResult<Value> {
+    let user_id = buyer_id(&auth)?;
+    let mut audio: Option<Vec<u8>> = None;
+    let mut file_name: Option<String> = None;
+    let mut content_type: Option<String> = None;
+    let mut declared_format: Option<String> = None;
+    let mut duration_ms: Option<i64> = None;
+    let mut sample_rate: Option<i64> = None;
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|_| AppError(Error::Validation("录音上传失败，请重试".to_string())))?
+    {
+        match field.name().unwrap_or_default() {
+            "file" => {
+                file_name = field.file_name().map(ToString::to_string);
+                content_type = field.content_type().map(ToString::to_string);
+                let bytes = field
+                    .bytes()
+                    .await
+                    .map_err(|_| AppError(Error::Validation("录音上传失败，请重试".to_string())))?;
+                audio = Some(bytes.to_vec());
+            }
+            "format" => {
+                declared_format = field.text().await.ok();
+            }
+            "durationMs" => {
+                duration_ms = field.text().await.ok().and_then(|v| v.trim().parse().ok());
+            }
+            "sampleRate" => {
+                sample_rate = field.text().await.ok().and_then(|v| v.trim().parse().ok());
+            }
+            _ => {
+                let _ = field.bytes().await;
+            }
+        }
+    }
+    let Some(audio) = audio.filter(|b| !b.is_empty()) else {
+        return Err(AppError(Error::Validation("没有收到录音".to_string())));
+    };
+    let Some(format) = nextrade_services::ai::multimodal::normalize_audio_format(
+        declared_format.as_deref(),
+        file_name.as_deref(),
+        content_type.as_deref(),
+    ) else {
+        return Err(AppError(Error::Validation("语音输入暂不可用".to_string())));
+    };
+    let result = kefu_service(&state)
+        .transcribe(user_id, audio, &format, duration_ms, sample_rate)
+        .await?;
+    ok(serde_json::to_value(result).unwrap_or_else(|_| json!({})))
 }

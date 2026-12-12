@@ -25,8 +25,11 @@ import {
   createGuideConversation,
   getGuideConversations,
   getGuideMessages,
+  kefuCancelDecide,
+  kefuCancelPrepare,
   kefuHandoff,
   kefuRefundDecide,
+  kefuStatus,
   kefuRefundPrepare,
   stopGuideChat,
   streamGuideChat,
@@ -109,11 +112,14 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
   const [messages, setMessages] = useState<DisplayMsg[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  // AI 智能客服（C2-A）：转人工 + 退款代办确认卡
+  // AI 智能客服（C2-A/AI3）：转人工 + 退款/取消订单代办确认卡（共用一张卡）
   const [handoffBusy, setHandoffBusy] = useState(false);
-  const [refundOrderId, setRefundOrderId] = useState('');
-  const [refundCard, setRefundCard] = useState<KefuAgentCard | null>(null);
-  const [refundBusy, setRefundBusy] = useState(false);
+  const [agentOrderId, setAgentOrderId] = useState('');
+  const [agentCard, setAgentCard] = useState<KefuAgentCard | null>(null);
+  const [agentBusy, setAgentBusy] = useState(false);
+  // 成本守卫不可用原因（budgetExceeded/rateLimited/disabled/notConfigured）：
+  // AI 不可用时明确提示转人工；转人工/退款/取消代办恒可用不置灰。
+  const [aiUnavailableReason, setAiUnavailableReason] = useState('');
   const resumedRef = useRef(false);
   const streamRef = useRef<{ abort: () => void } | null>(null);
   const currentAssistantKey = useRef('');
@@ -131,6 +137,11 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
     const has = hasAccessToken();
     setLoggedIn(has);
     setAuthExpired(false);
+    if (has) {
+      kefuStatus()
+        .then((s) => setAiUnavailableReason(s?.platformUnavailableReason || ''))
+        .catch(() => setAiUnavailableReason(''));
+    }
     if (!has || resumedRef.current) return;
     resumedRef.current = true;
     let cancelled = false;
@@ -258,32 +269,43 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
     }
   };
 
-  const prepareRefund = async () => {
-    const orderId = Number(refundOrderId);
-    if (!orderId || refundBusy) return;
-    setRefundBusy(true);
+  const prepareAgent = async (action: 'refund' | 'cancel') => {
+    const orderId = Number(agentOrderId);
+    if (!orderId || agentBusy) return;
+    setAgentBusy(true);
     try {
-      const { card } = await kefuRefundPrepare(0, orderId);
-      setRefundCard(card);
+      const { card } =
+        action === 'cancel'
+          ? await kefuCancelPrepare(0, orderId)
+          : await kefuRefundPrepare(0, orderId);
+      setAgentCard(card);
     } catch (error) {
-      Toast.error(error instanceof Error ? error.message : t('该订单暂无可申请退款的商品'));
+      // 不可代办（已支付/已发货等）后端明确拒绝、不出卡，原因直接提示
+      Toast.error(
+        error instanceof Error
+          ? error.message
+          : t(action === 'cancel' ? '该订单现在不能取消' : '该订单暂无可申请退款的商品'),
+      );
     } finally {
-      setRefundBusy(false);
+      setAgentBusy(false);
     }
   };
 
-  const decideRefund = async (decision: 'confirm' | 'dismiss') => {
-    if (!refundCard || refundBusy) return;
-    setRefundBusy(true);
+  const decideAgent = async (decision: 'confirm' | 'dismiss') => {
+    if (!agentCard || agentBusy) return;
+    setAgentBusy(true);
     try {
-      const { card } = await kefuRefundDecide(refundCard.confirmId, decision);
-      setRefundCard(card);
+      const { card } =
+        agentCard.action === 'cancel'
+          ? await kefuCancelDecide(agentCard.confirmId, decision)
+          : await kefuRefundDecide(agentCard.confirmId, decision);
+      setAgentCard(card);
       setMessages((prev) => [...prev, { key: nextKey(), role: 2, content: card.text }]);
-      if (card.status !== 'pending') setRefundOrderId('');
+      if (card.status !== 'pending') setAgentOrderId('');
     } catch (error) {
       Toast.error(error instanceof Error ? error.message : t('提交失败'));
     } finally {
-      setRefundBusy(false);
+      setAgentBusy(false);
     }
   };
 
@@ -322,6 +344,20 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
               {t('新会话')}
             </Button>
           </div>
+          {aiUnavailableReason ? (
+            <div
+              className="guide-unavailable"
+              style={{ padding: '8px 12px 0', fontSize: 13 }}
+            >
+              {t(
+                aiUnavailableReason === 'budgetExceeded'
+                  ? 'AI 服务用量已达上限，暂时不可用，请点击「转人工」由人工客服为您服务。'
+                  : aiUnavailableReason === 'rateLimited'
+                    ? '操作太频繁，请稍后再试；如需立即帮助，请点击「转人工」由人工客服为您服务。'
+                    : 'AI 导购暂时不可用，如需帮助请点击「转人工」由人工客服为您服务。',
+              )}
+            </div>
+          ) : null}
           <div className="guide-scroll" ref={scrollRef}>
             {messages.length === 0 ? (
               <div className="guide-empty">
@@ -372,24 +408,27 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
           </div>
           <div className="guide-refundbar" style={{ display: 'flex', gap: 8, padding: '8px 12px 0' }}>
             <Input
-              value={refundOrderId}
-              placeholder={t('退款代办：输入订单ID')}
-              onChange={(value) => setRefundOrderId(value.replace(/[^0-9]/g, ''))}
-              onEnterPress={prepareRefund}
+              value={agentOrderId}
+              placeholder={t('代办：输入订单ID')}
+              onChange={(value) => setAgentOrderId(value.replace(/[^0-9]/g, ''))}
+              onEnterPress={() => prepareAgent('refund')}
             />
-            <Button loading={refundBusy} disabled={!refundOrderId} onClick={prepareRefund}>
+            <Button loading={agentBusy} disabled={!agentOrderId} onClick={() => prepareAgent('refund')}>
               {t('申请退款')}
             </Button>
+            <Button loading={agentBusy} disabled={!agentOrderId} onClick={() => prepareAgent('cancel')}>
+              {t('取消订单')}
+            </Button>
           </div>
-          {refundCard && refundCard.status === 'pending' ? (
+          {agentCard && agentCard.status === 'pending' ? (
             <div className="guide-refundcard" style={{ margin: '8px 12px 0', padding: 12, border: '1px solid var(--semi-color-border)', borderRadius: 8 }}>
-              <div>{refundCard.text}</div>
+              <div>{agentCard.text}</div>
               <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
-                <Button loading={refundBusy} onClick={() => decideRefund('dismiss')}>
+                <Button loading={agentBusy} onClick={() => decideAgent('dismiss')}>
                   {t('再想想')}
                 </Button>
-                <Button theme="solid" type="primary" loading={refundBusy} onClick={() => decideRefund('confirm')}>
-                  {t(refundCard.confirmText || '确认申请')}
+                <Button theme="solid" type="primary" loading={agentBusy} onClick={() => decideAgent('confirm')}>
+                  {t(agentCard.confirmText || (agentCard.action === 'cancel' ? '确认取消' : '确认申请'))}
                 </Button>
               </div>
             </div>

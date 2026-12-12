@@ -13,9 +13,20 @@ pub const SCENE_ADMIN: &str = "admin";
 pub const SCENE_GUIDE: &str = "guide";
 /// 场景：AI 智能客服坐席助手（admin 二进制，能力批 C2-A）。
 pub const SCENE_KEFU: &str = "kefu";
+/// 场景：客服消息翻译（admin 二进制，AI3 子线2 补记账；火山翻译
+/// 无 token 回报，prompt/completion_tokens 记原文/译文字符数作
+/// 成本代理量，kind=`KIND_TRANSLATE`）。
+pub const SCENE_TRANSLATE: &str = "translate";
+/// 场景：AI 接待自动回复/摘要（AI1/AI2 接待线记账座位，成本守卫
+/// 预算聚合已预先纳入，见 `cost_guard::BUDGET_SCENES`）。
+pub const SCENE_RECEPTION: &str = "reception";
 
 /// 用途 kind：1 对话 / 2 图片 / 3 翻译 / 4 消除（与表注释一致）。
 pub const KIND_CHAT: i32 = 1;
+/// 用途 kind：3 翻译（与表注释一致）。
+pub const KIND_TRANSLATE: i32 = 3;
+/// 用途 kind：5 语音转写（多形式咨询，AI3 子线3；token 列记 0，时长不入台账）。
+pub const KIND_SPEECH: i32 = 5;
 
 /// 一条用量记录（全维度）。
 #[derive(Debug, Clone)]

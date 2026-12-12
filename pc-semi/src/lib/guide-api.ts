@@ -235,7 +235,7 @@ export function streamGuideChat(
   };
 }
 
-/** AI 智能客服（C2-A，【原版有·v6.0.1】）：转人工 + 退款代办确认卡。 */
+/** AI 智能客服（C2-A/AI3，【原版有·v6.0.1】）：转人工 + 退款/取消订单代办确认卡。 */
 export interface KefuHandoff {
   conversationId: number;
   shopId: number;
@@ -257,6 +257,24 @@ export interface KefuAgentCard {
   expiresAt: number;
 }
 
+/** AI 入口可用性（status）：预算/限流时 platformUnavailableReason 为
+ * budgetExceeded / rateLimited；handoff/refundAgent 恒可用不被预算挡。 */
+export interface KefuStatus {
+  suggest: boolean;
+  translate: boolean;
+  handoff: boolean;
+  refundAgent: boolean;
+  cancelAgent: boolean;
+  platformUnavailableReason: string;
+  translateUnavailableReason?: string;
+  voiceInput: boolean;
+  imageUnderstand: boolean;
+  voiceMaxSeconds: number;
+  imageMaxBytes: number;
+}
+
+export const kefuStatus = () => apiGet<KefuStatus>('ai/kefu/status');
+
 export const kefuHandoff = (shopId: number, summary?: string) =>
   apiPost<KefuHandoff>('ai/kefu/handoff', { shopId, summary });
 
@@ -265,3 +283,9 @@ export const kefuRefundPrepare = (shopId: number, orderId: number) =>
 
 export const kefuRefundDecide = (confirmId: string, decision: 'confirm' | 'dismiss') =>
   apiPost<{ card: KefuAgentCard }>('ai/kefu/refund/decide', { confirmId, decision });
+
+export const kefuCancelPrepare = (shopId: number, orderId: number) =>
+  apiPost<{ card: KefuAgentCard }>('ai/kefu/cancel/prepare', { shopId, orderId });
+
+export const kefuCancelDecide = (confirmId: string, decision: 'confirm' | 'dismiss') =>
+  apiPost<{ card: KefuAgentCard }>('ai/kefu/cancel/decide', { confirmId, decision });

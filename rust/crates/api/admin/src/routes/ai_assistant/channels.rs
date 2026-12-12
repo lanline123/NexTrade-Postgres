@@ -199,11 +199,13 @@ pub fn channel_presets() -> Value {
         ]},
         { "name": "OpenAI", "kind": 2, "baseUrl": "https://api.openai.com/v1", "models": [
             { "modelCode": "gpt-4o", "displayName": "GPT-4o", "capabilities": "chat,vision", "contextTokens": 128000 },
-            { "modelCode": "gpt-4o-mini", "displayName": "GPT-4o mini", "capabilities": "chat,vision", "contextTokens": 128000 }
+            { "modelCode": "gpt-4o-mini", "displayName": "GPT-4o mini", "capabilities": "chat,vision", "contextTokens": 128000 },
+            { "modelCode": "whisper-1", "displayName": "Whisper（语音转写）", "capabilities": "asr", "contextTokens": 0 }
         ]},
         { "name": "通义千问（DashScope 兼容）", "kind": 2, "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1", "models": [
             { "modelCode": "qwen-plus", "displayName": "Qwen Plus", "capabilities": "chat", "contextTokens": 128000 },
-            { "modelCode": "qwen-max", "displayName": "Qwen Max", "capabilities": "chat", "contextTokens": 32000 }
+            { "modelCode": "qwen-max", "displayName": "Qwen Max", "capabilities": "chat", "contextTokens": 32000 },
+            { "modelCode": "qwen-vl-plus", "displayName": "Qwen VL Plus（看图）", "capabilities": "chat,vision", "contextTokens": 32000 }
         ]},
         { "name": "智谱 GLM", "kind": 2, "baseUrl": "https://open.bigmodel.cn/api/paas/v4", "models": [
             { "modelCode": "glm-4-plus", "displayName": "GLM-4 Plus", "capabilities": "chat", "contextTokens": 128000 },
@@ -215,7 +217,8 @@ pub fn channel_presets() -> Value {
         ]},
         { "name": "硅基流动", "kind": 2, "baseUrl": "https://api.siliconflow.cn/v1", "models": [
             { "modelCode": "deepseek-ai/DeepSeek-V3", "displayName": "DeepSeek V3（硅基流动）", "capabilities": "chat", "contextTokens": 64000 },
-            { "modelCode": "Qwen/Qwen2.5-72B-Instruct", "displayName": "Qwen2.5 72B（硅基流动）", "capabilities": "chat", "contextTokens": 32000 }
+            { "modelCode": "Qwen/Qwen2.5-72B-Instruct", "displayName": "Qwen2.5 72B（硅基流动）", "capabilities": "chat", "contextTokens": 32000 },
+            { "modelCode": "FunAudioLLM/SenseVoiceSmall", "displayName": "SenseVoice（语音转写）", "capabilities": "asr", "contextTokens": 0 }
         ]},
         { "name": "火山方舟", "kind": 2, "baseUrl": "https://ark.cn-beijing.volces.com/api/v3", "models": [
             { "modelCode": "doubao-seed-1-6-251015", "displayName": "豆包 Seed 1.6", "capabilities": "chat,vision", "contextTokens": 128000 }

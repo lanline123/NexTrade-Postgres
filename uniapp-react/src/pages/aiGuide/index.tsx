@@ -7,12 +7,21 @@ import {
     createGuideConversation,
     getGuideConversations,
     getGuideMessages,
+    getKefuStatus,
+    kefuHandoff,
+    kefuRefundDecide,
+    kefuRefundPrepare,
     stopGuideChat,
     streamGuideChat,
+    transcribeVoiceBlob,
+    transcribeVoiceFile,
     GUIDE_LOGIN_EXPIRED_MSG,
     type GuideCard,
-    type GuideMessage
+    type GuideMessage,
+    type KefuAgentCard,
+    type KefuStatus
 } from "@/api/guide";
+import { uploadImage } from "@/utils/upload";
 import { useUserStore } from "@/store/user";
 import { handleLogin } from "@/utils/handleLogin";
 import { priceGateCopy } from "@/utils/inquiry";
@@ -28,6 +37,10 @@ import "./index.scss";
  *   （卡数据已由后端按当前买家身份脱敏：priceVisible=false 时显示门控文案，
  *   可见时用 FormatPrice 渲染，与全站列表/详情同一口径）；
  * - 不做图片搜索/比价（评估定版范围外）。
+ * - 多形式咨询 + 智能客服入口（原版有 v6.0.1，与 PC 同端点）：
+ *   转人工 / 退款代办确认卡 / 语音转写（文字回显输入框可改再发）/
+ *   图片咨询（uploadImage 上传后随消息发送）；语音与图片按
+ *   GET ai/kefu/status 置灰，无配置不报错。
  */
 
 interface DisplayMsg {
@@ -36,6 +49,8 @@ interface DisplayMsg {
     role: 1 | 2 | 3;
     content: string;
     cards?: GuideCard[];
+    /** 买家带图消息的图片（多形式咨询） */
+    imageUrl?: string;
     pending?: boolean;
 }
 
@@ -48,7 +63,12 @@ function toDisplay(rows: GuideMessage[]): DisplayMsg[] {
     const out: DisplayMsg[] = [];
     for (const r of rows) {
         if (r.role === 1) {
-            out.push({ key: `h${r.msgId}`, role: 1, content: r.content });
+            out.push({
+                key: `h${r.msgId}`,
+                role: 1,
+                content: r.content,
+                imageUrl: r.imageUrl || undefined
+            });
         } else if (r.role === 2) {
             // 纯工具调用轮（无文本）不单独渲染，其商品卡由随后的工具行呈现
             if (r.content) out.push({ key: `h${r.msgId}`, role: 2, content: r.content });
@@ -241,6 +261,20 @@ export default function AiGuide() {
     const [input, setInput] = useState("");
     const [sending, setSending] = useState(false);
     const [scrollInto, setScrollInto] = useState("");
+    // 智能客服 + 多形式咨询（status 置灰依据；拉取失败按不可用处理不阻塞导购）
+    const [kefuStatus, setKefuStatus] = useState<KefuStatus | null>(null);
+    const [handoffBusy, setHandoffBusy] = useState(false);
+    const [refundOrderId, setRefundOrderId] = useState("");
+    const [refundCard, setRefundCard] = useState<KefuAgentCard | null>(null);
+    const [refundBusy, setRefundBusy] = useState(false);
+    const [pendingImage, setPendingImage] = useState("");
+    const [recording, setRecording] = useState(false);
+    const [transcribing, setTranscribing] = useState(false);
+    const recordRef = useRef<{
+        stop: () => void;
+        startedAt: number;
+        timer: ReturnType<typeof setTimeout>;
+    } | null>(null);
     const streamRef = useRef<{ abort: () => void } | null>(null);
     const currentAssistantKey = useRef<string>("");
     const convIdRef = useRef<number | null>(null);
@@ -257,6 +291,12 @@ export default function AiGuide() {
         if (!token) return;
         let cancelled = false;
         (async () => {
+            try {
+                const status = await getKefuStatus();
+                if (!cancelled && status) setKefuStatus(status);
+            } catch {
+                // status 拉取失败：语音/图片入口保持置灰，导购本身不受影响
+            }
             try {
                 const { list } = await getGuideConversations();
                 if (cancelled || !list || list.length === 0) return;
@@ -287,15 +327,26 @@ export default function AiGuide() {
 
     const send = (raw?: string) => {
         const content = (raw ?? input).trim();
-        if (!content || sending) return;
+        const imageUrl = raw === undefined ? pendingImage : "";
+        if ((!content && !imageUrl) || sending) return;
         setInput("");
-        const userMsg: DisplayMsg = { key: nextKey(), role: 1, content };
+        setPendingImage("");
+        const userMsg: DisplayMsg = {
+            key: nextKey(),
+            role: 1,
+            content,
+            imageUrl: imageUrl || undefined
+        };
         const assistantMsg: DisplayMsg = { key: nextKey(), role: 2, content: "", pending: true };
         currentAssistantKey.current = assistantMsg.key;
         setMessages((prev) => [...prev, userMsg, assistantMsg]);
         setSending(true);
         streamRef.current = streamGuideChat(
-            { convId: convIdRef.current ?? undefined, content },
+            {
+                convId: convIdRef.current ?? undefined,
+                content,
+                imageUrl: imageUrl || undefined
+            },
             {
                 onAssistant: (_msgId, newConvId) => {
                     if (newConvId) setConv(newConvId);
@@ -347,6 +398,201 @@ export default function AiGuide() {
         }
     };
 
+    const toast = (title: string) => {
+        Taro.showToast({ title, icon: "none" }).catch(() => {});
+    };
+
+    /** 转人工（与 PC 同口径：带最近 6 条摘要，落既有 IM 会话）。 */
+    const handoff = async () => {
+        if (handoffBusy) return;
+        setHandoffBusy(true);
+        try {
+            const summary = messages
+                .filter((m) => m.content)
+                .slice(-6)
+                .map((m) => `${m.role === 1 ? "买家" : "AI"}：${m.content}`)
+                .join("\n");
+            const result = await kefuHandoff(0, summary || undefined);
+            const text =
+                result.reception === "human"
+                    ? "已为您转接人工客服，请在客服窗口继续沟通。"
+                    : result.reception === "queue"
+                      ? "已进入人工客服待接入队列，客服接入后会回复您。"
+                      : "当前无客服在线，已为您留言，客服上线后会回复您。";
+            setMessages((prev) => [...prev, { key: nextKey(), role: 2, content: t(text) }]);
+        } catch (e) {
+            toast(e instanceof Error ? e.message : t("转人工失败"));
+        } finally {
+            setHandoffBusy(false);
+        }
+    };
+
+    const prepareRefund = async () => {
+        const orderId = Number(refundOrderId);
+        if (!orderId || refundBusy) return;
+        setRefundBusy(true);
+        try {
+            const { card } = await kefuRefundPrepare(0, orderId);
+            setRefundCard(card);
+        } catch (e) {
+            toast(e instanceof Error ? e.message : t("该订单暂无可申请退款的商品"));
+        } finally {
+            setRefundBusy(false);
+        }
+    };
+
+    const decideRefund = async (decision: "confirm" | "dismiss") => {
+        if (!refundCard || refundBusy) return;
+        setRefundBusy(true);
+        try {
+            const { card } = await kefuRefundDecide(refundCard.confirmId, decision);
+            setRefundCard(card);
+            setMessages((prev) => [...prev, { key: nextKey(), role: 2, content: card.text }]);
+            if (card.status !== "pending") setRefundOrderId("");
+        } catch (e) {
+            toast(e instanceof Error ? e.message : t("提交失败"));
+        } finally {
+            setRefundBusy(false);
+        }
+    };
+
+    /** 图片咨询：选图（大小按 status 上限校验）→ 既有 uploadImage → 待发送预览。 */
+    const pickImage = () => {
+        if (!kefuStatus?.imageUnderstand) {
+            toast(t("当前 AI 暂不支持看图，可点转人工由人工客服查看"));
+            return;
+        }
+        if (sending) return;
+        Taro.chooseImage({
+            count: 1,
+            sizeType: ["compressed"],
+            sourceType: ["album", "camera"],
+            success: async (res) => {
+                const file = res.tempFiles?.[0] as { path?: string; size?: number } | undefined;
+                const path = file?.path || res.tempFilePaths?.[0] || "";
+                if (!path) return;
+                const maxBytes = kefuStatus.imageMaxBytes || 10 * 1024 * 1024;
+                if (file?.size && file.size > maxBytes) {
+                    toast(t("图片太大了，请压缩后重试"));
+                    return;
+                }
+                try {
+                    const url = await uploadImage(path);
+                    if (url) setPendingImage(url);
+                } catch {
+                    // uploadImage 已 toast
+                }
+            },
+            fail: () => {}
+        }).catch(() => {});
+    };
+
+    /**
+     * 语音咨询：点按开始/结束录音（最长按 status.voiceMaxSeconds，
+     * v6 同值 60 秒），整段上传转写，文字回显输入框可改再发，
+     * 不直接进对话。H5 走 MediaRecorder（webm/m4a），小程序走
+     * RecorderManager（aac）。
+     */
+    const toggleRecord = async () => {
+        if (recording) {
+            recordRef.current?.stop();
+            return;
+        }
+        if (!kefuStatus?.voiceInput) {
+            toast(t("语音输入暂不可用"));
+            return;
+        }
+        if (sending || transcribing) return;
+        const maxMs = (kefuStatus.voiceMaxSeconds || 60) * 1000;
+        const finish = async (run: () => Promise<{ text: string }>) => {
+            setRecording(false);
+            recordRef.current = null;
+            setTranscribing(true);
+            try {
+                const { text } = await run();
+                if (text) setInput((prev) => (prev ? `${prev}${text}` : text));
+            } catch (e) {
+                toast(e instanceof Error ? e.message : t("识别失败，请用键盘输入"));
+            } finally {
+                setTranscribing(false);
+            }
+        };
+        const nav = typeof navigator !== "undefined" ? (navigator as any) : null;
+        if (nav?.mediaDevices?.getUserMedia && typeof window !== "undefined" && typeof (window as any).MediaRecorder !== "undefined") {
+            try {
+                const stream = await nav.mediaDevices.getUserMedia({ audio: true });
+                const recorder = new (window as any).MediaRecorder(stream);
+                const chunks: Blob[] = [];
+                const startedAt = Date.now();
+                recorder.ondataavailable = (e: any) => {
+                    if (e.data?.size) chunks.push(e.data);
+                };
+                recorder.onstop = () => {
+                    stream.getTracks().forEach((track: any) => track.stop());
+                    const type = recorder.mimeType || "audio/webm";
+                    const format = type.includes("mp4") || type.includes("aac") ? "m4a" : "webm";
+                    void finish(() =>
+                        transcribeVoiceBlob(
+                            new Blob(chunks, { type }),
+                            Date.now() - startedAt,
+                            format
+                        )
+                    );
+                };
+                recorder.start();
+                setRecording(true);
+                const timer = setTimeout(() => recorder.stop(), maxMs);
+                recordRef.current = {
+                    startedAt,
+                    timer,
+                    stop: () => {
+                        clearTimeout(timer);
+                        if (recorder.state !== "inactive") recorder.stop();
+                    }
+                };
+            } catch {
+                toast(t("无法使用麦克风，请检查浏览器权限"));
+            }
+            return;
+        }
+        const manager = (Taro as any).getRecorderManager?.();
+        if (!manager) {
+            toast(t("当前环境不支持语音输入"));
+            return;
+        }
+        const startedAt = Date.now();
+        manager.onStop((res: { tempFilePath?: string; duration?: number }) => {
+            if (!res.tempFilePath) {
+                setRecording(false);
+                recordRef.current = null;
+                return;
+            }
+            void finish(() =>
+                transcribeVoiceFile(
+                    res.tempFilePath as string,
+                    res.duration || Date.now() - startedAt,
+                    "aac"
+                )
+            );
+        });
+        manager.onError(() => {
+            setRecording(false);
+            recordRef.current = null;
+            toast(t("录音失败，请用键盘输入"));
+        });
+        manager.start({ duration: maxMs, sampleRate: 16000, numberOfChannels: 1, format: "aac" });
+        setRecording(true);
+        const timer = setTimeout(() => manager.stop(), maxMs);
+        recordRef.current = {
+            startedAt,
+            timer,
+            stop: () => {
+                clearTimeout(timer);
+                manager.stop();
+            }
+        };
+    };
+
     if (!token || authExpired) {
         return (
             <View className="guide-login">
@@ -365,8 +611,16 @@ export default function AiGuide() {
         <View className="guide-page">
             <View className="guide-toolbar">
                 <Text className="guide-toolbar__hint">{t("平台导购 · 价格以商品页为准")}</Text>
-                <View className="guide-toolbar__new" onClick={newChat}>
-                    {t("新会话")}
+                <View className="guide-toolbar__actions">
+                    <View
+                        className={`guide-toolbar__new${handoffBusy ? " guide-toolbar__new--disabled" : ""}`}
+                        onClick={handoff}
+                    >
+                        {t("转人工")}
+                    </View>
+                    <View className="guide-toolbar__new" onClick={newChat}>
+                        {t("新会话")}
+                    </View>
                 </View>
             </View>
             <ScrollView className="guide-scroll" scrollY scrollIntoView={scrollInto} scrollWithAnimation>
@@ -388,7 +642,19 @@ export default function AiGuide() {
                         {m.role === 1 && (
                             <View className="guide-row guide-row--user">
                                 <View className="guide-bubble guide-bubble--user">
-                                    <Text>{m.content}</Text>
+                                    {m.imageUrl ? (
+                                        <Image
+                                            className="guide-bubble__image"
+                                            src={m.imageUrl}
+                                            mode="widthFix"
+                                            onClick={() =>
+                                                Taro.previewImage({
+                                                    urls: [m.imageUrl as string]
+                                                }).catch(() => {})
+                                            }
+                                        />
+                                    ) : null}
+                                    {m.content ? <Text>{m.content}</Text> : null}
                                 </View>
                             </View>
                         )}
@@ -421,7 +687,71 @@ export default function AiGuide() {
                     </View>
                 ))}
             </ScrollView>
+            <View className="guide-refundbar">
+                <Input
+                    className="guide-refundbar__input"
+                    value={refundOrderId}
+                    type="number"
+                    placeholder={t("退款代办：输入订单ID")}
+                    placeholderStyle="color:#bbb"
+                    onInput={(e) => setRefundOrderId(e.detail.value.replace(/[^0-9]/g, ""))}
+                    onConfirm={prepareRefund}
+                />
+                <View
+                    className={`guide-refundbar__btn${refundOrderId && !refundBusy ? "" : " guide-refundbar__btn--disabled"}`}
+                    onClick={prepareRefund}
+                >
+                    {t("申请退款")}
+                </View>
+            </View>
+            {refundCard && refundCard.status === "pending" ? (
+                <View className="guide-refundcard">
+                    <Text className="guide-refundcard__text">{refundCard.text}</Text>
+                    {refundCard.refundAmount ? (
+                        <Text className="guide-refundcard__amount">
+                            {t("预估可退")} ¥{refundCard.refundAmount}
+                        </Text>
+                    ) : null}
+                    <View className="guide-refundcard__actions">
+                        <View
+                            className="guide-refundcard__btn"
+                            onClick={() => decideRefund("dismiss")}
+                        >
+                            {t("再想想")}
+                        </View>
+                        <View
+                            className="guide-refundcard__btn guide-refundcard__btn--primary"
+                            onClick={() => decideRefund("confirm")}
+                        >
+                            {t(refundCard.confirmText || "确认申请")}
+                        </View>
+                    </View>
+                </View>
+            ) : null}
+            {pendingImage ? (
+                <View className="guide-pendingimage">
+                    <Image className="guide-pendingimage__img" src={pendingImage} mode="aspectFill" />
+                    <Text className="guide-pendingimage__hint">
+                        {t("已附图片，可补充说明后发送")}
+                    </Text>
+                    <View className="guide-pendingimage__remove" onClick={() => setPendingImage("")}>
+                        {t("移除")}
+                    </View>
+                </View>
+            ) : null}
             <View className="guide-inputbar">
+                <View
+                    className={`guide-toolbtn${kefuStatus?.voiceInput ? "" : " guide-toolbtn--disabled"}${recording ? " guide-toolbtn--recording" : ""}`}
+                    onClick={toggleRecord}
+                >
+                    {t(transcribing ? "识别中" : recording ? "结束" : "语音")}
+                </View>
+                <View
+                    className={`guide-toolbtn${kefuStatus?.imageUnderstand ? "" : " guide-toolbtn--disabled"}`}
+                    onClick={pickImage}
+                >
+                    {t("图片")}
+                </View>
                 <Input
                     className="guide-input"
                     value={input}
@@ -436,7 +766,7 @@ export default function AiGuide() {
                         {t("停止")}
                     </View>
                 ) : (
-                    <View className={`guide-send${input.trim() ? "" : " guide-send--disabled"}`} onClick={() => send()}>
+                    <View className={`guide-send${input.trim() || pendingImage ? "" : " guide-send--disabled"}`} onClick={() => send()}>
                         {t("发送")}
                     </View>
                 )}

@@ -466,6 +466,8 @@ impl ImConversationService {
         self.repo()
             .update_status_servant(conversation.id, CONVERSATION_STATUS_IN_PROGRESS, Some(servant_id))
             .await?;
+        // AI 自动接待（AI1）：转接人工即停 AI 本周期。
+        crate::ai::reception::mark_human_takeover(&self.repos, conversation.id).await;
         // 未迁移：autoTransfer 系统消息（RabbitMQ）
         // 重算该客服接待量（Java 第一段；第二段是同一结果的重复写入，见模块头）
         let count = self.repo().count_active_by_servant(servant_id).await?;

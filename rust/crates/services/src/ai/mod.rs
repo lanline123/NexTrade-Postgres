@@ -7,13 +7,23 @@
 //! - `channel`：渠道/模型解析与密钥读取（作用域以 owner_shop_id 参数化）；
 //! - `upstream`：OpenAI 兼容上游流式调用（连接重试 + SSE 解析）；
 //! - `usage`：用量台账写入（admin/guide 双场景维度）；
-//! - `guide`：买家导购引擎（只读工具 + 价格红线 + 三级预算熔断）。
+//! - `guide`：买家导购引擎（只读工具 + 价格红线 + 三级预算熔断）；
+//! - `kefu`：AI 智能客服（转人工/退款代办/AI 帮回/消息翻译）；
+//! - `reception`：AI 自动接待（两级开关/三档模式/转人工条件/决策日志）；
+//! - `knowledge`：AI 客服知识库（平台/店铺两级条目/检索注入/命中可溯）；
+//! - `cost_guard`：成本守卫 + 分钟限流（平台/店铺日月预算、
+//!   账号/店铺限流，超限降级转人工；接待线复用同一接口）；
+//! - `multimodal`：多形式咨询（语音转写 + 图片理解，能力标记判定）。
 //!
 //! admin 运营助手改为调用本层，行为不变（见各模块的口径注记）。
 
 pub mod channel;
+pub mod cost_guard;
 pub mod guide;
 pub mod kefu;
+pub mod knowledge;
+pub mod multimodal;
+pub mod reception;
 pub mod upstream;
 pub mod usage;
 pub mod vault;

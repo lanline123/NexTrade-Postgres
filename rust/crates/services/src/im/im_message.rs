@@ -234,16 +234,20 @@ impl ImMessageService {
             .unwrap_or(0);
         let user_id = dto.user_id.or(conversation.user_id);
 
-        self.persist_message(
-            dto,
-            conversation_id,
-            user_id,
-            Some(admin_id), // servantId = 当前客服
-            2,              // type = 2（客服发）
-            shop_id,
-            user_from.as_deref(),
-        )
-        .await
+        let vo = self
+            .persist_message(
+                dto,
+                conversation_id,
+                user_id,
+                Some(admin_id), // servantId = 当前客服
+                2,              // type = 2（客服发）
+                shop_id,
+                user_from.as_deref(),
+            )
+            .await?;
+        // AI 自动接待（AI1）：人工客服发消息即接入，AI 本周期停。
+        crate::ai::reception::mark_human_takeover(&self.repos, conversation_id).await;
+        Ok(vo)
     }
 
     /// 前台发送消息（对应 api `ImMessageController.send` 的 `!isAdmin` 分支）。
@@ -264,6 +268,86 @@ impl ImMessageService {
         // 已有会话一律以会话所属店铺为准落消息（v6 send：
         // requireBuyer 后 `dto.setShopId(imConversation.getShopId())`）。
         let shop_id = dto.shop_id.unwrap_or(0);
+
+        // AI 自动接待（AI1，【原版有·v6.0.1·我方改口径】）：判定在人工
+        // 分配之前；AI 接待则跳过客服分配（servant=0、ai_status=1），
+        // 买家消息落库后异步生成回复。判定不通过（含冷却内/未开启/
+        // 无渠道）落决策日志并走下方现行人工口径，不报错。
+        {
+            let existing = match dto.conversation_id {
+                Some(cid) if cid > 0 => self.repo().find_conversation(cid).await?,
+                _ => {
+                    self.repo()
+                        .find_conversation_by_user_shop(user_id, shop_id)
+                        .await?
+                }
+            };
+            let reception = crate::ai::reception::AiReceptionService::new(self.repos.clone());
+            let (servant_assigned, cycle_ended, idle) = match &existing {
+                Some(conv) => (
+                    conv.last_servant_id.unwrap_or(0) > 0,
+                    conv.status != Some(1),
+                    i64::from(now_seconds())
+                        - i64::from(conv.last_update_time.unwrap_or(0)),
+                ),
+                None => (false, true, i64::MAX),
+            };
+            if reception
+                .pre_decide(
+                    shop_id,
+                    existing.as_ref().map(|c| c.id),
+                    servant_assigned,
+                    cycle_ended,
+                    idle,
+                )
+                .await
+            {
+                let (conversation_id, user_from) = match existing {
+                    Some(conv) => {
+                        let uf = conv.user_from.clone();
+                        reception.begin_cycle(conv.id, shop_id, user_id).await;
+                        (conv.id, uf)
+                    }
+                    None => {
+                        let now = now_seconds();
+                        let new_id = self
+                            .repo()
+                            .insert_conversation(
+                                user_id,
+                                shop_id,
+                                user_from_header.as_deref(),
+                                0,
+                                now,
+                                1,
+                            )
+                            .await?;
+                        if new_id == 0 {
+                            return Err(Error::biz_msg("创建会话失败"));
+                        }
+                        reception.begin_cycle(new_id, shop_id, user_id).await;
+                        (new_id, user_from_header.clone())
+                    }
+                };
+                let buyer_text = dto
+                    .content
+                    .as_ref()
+                    .filter(|c| c.effective_message_type() == "text")
+                    .and_then(|c| c.content.clone());
+                let vo = self
+                    .persist_message(
+                        dto,
+                        conversation_id,
+                        Some(user_id),
+                        Some(0),
+                        1, // type = 1（用户发）
+                        shop_id,
+                        user_from.as_deref(),
+                    )
+                    .await?;
+                reception.spawn_reply(conversation_id, shop_id, user_id, buyer_text);
+                return Ok(vo);
+            }
+        }
 
         let mut auto_reply = false;
         let (conversation_id, servant_id, user_from, shop_id) = match dto.conversation_id {

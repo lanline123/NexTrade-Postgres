@@ -274,3 +274,144 @@ page {
         font-size: 30rpx;
     }
 }
+
+/* 智能客服 + 多形式咨询（转人工/退款代办/语音/图片，移动端确认卡形态） */
+.guide-toolbar {
+    &__actions {
+        display: flex;
+        gap: 12rpx;
+    }
+
+    &__new--disabled {
+        color: #bbb;
+    }
+}
+
+.guide-bubble__image {
+    display: block;
+    width: 320rpx;
+    max-width: 100%;
+    margin-bottom: 8rpx;
+}
+
+.guide-refundbar {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    padding: 12rpx 24rpx 0;
+    background-color: #fff;
+
+    &__input {
+        flex: 1;
+        height: 72rpx;
+        background-color: #f5f5f5;
+        padding: 0 20rpx;
+        font-size: 26rpx;
+        color: #333;
+    }
+
+    &__btn {
+        min-width: 160rpx;
+        height: 72rpx;
+        line-height: 72rpx;
+        text-align: center;
+        background-color: #222;
+        color: #fff;
+        font-size: 26rpx;
+
+        &--disabled {
+            background-color: #e8e8e8;
+            color: #aaa;
+        }
+    }
+}
+
+.guide-refundcard {
+    margin: 16rpx 24rpx 0;
+    padding: 24rpx;
+    background-color: #fff;
+    border: 1rpx solid #e5e5e5;
+
+    &__text {
+        display: block;
+        font-size: 28rpx;
+        line-height: 1.55;
+        color: #333;
+    }
+
+    &__amount {
+        display: block;
+        margin-top: 10rpx;
+        font-size: 26rpx;
+        color: #999;
+    }
+
+    &__actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 16rpx;
+        margin-top: 20rpx;
+    }
+
+    &__btn {
+        min-width: 160rpx;
+        height: 72rpx;
+        line-height: 72rpx;
+        text-align: center;
+        border: 1rpx solid #ddd;
+        font-size: 26rpx;
+        color: #333;
+
+        &--primary {
+            background-color: #222;
+            border-color: #222;
+            color: #fff;
+        }
+    }
+}
+
+.guide-pendingimage {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    padding: 12rpx 24rpx 0;
+    background-color: #fff;
+
+    &__img {
+        width: 88rpx;
+        height: 88rpx;
+        background-color: #f8f8f8;
+    }
+
+    &__hint {
+        flex: 1;
+        font-size: 24rpx;
+        color: #999;
+    }
+
+    &__remove {
+        font-size: 26rpx;
+        color: #333;
+        border: 1rpx solid #ddd;
+        padding: 8rpx 20rpx;
+    }
+}
+
+.guide-toolbtn {
+    min-width: 88rpx;
+    height: 88rpx;
+    line-height: 88rpx;
+    text-align: center;
+    background-color: #f5f5f5;
+    color: #333;
+    font-size: 26rpx;
+
+    &--disabled {
+        color: #bbb;
+    }
+
+    &--recording {
+        background-color: #222;
+        color: #fff;
+    }
+}

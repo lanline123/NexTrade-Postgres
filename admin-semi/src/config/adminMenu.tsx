@@ -62,6 +62,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "kefuManageList",
             "label": "客服列表"
+          },
+          {
+            "key": "aiKnowledgeList",
+            "label": "AI知识库"
           }
         ]
       },
@@ -1810,6 +1814,7 @@ export const pageTitles: Record<string, string> = {
   "kefuQuickReply": "快捷回复",
   "kefuAccountInfo": "账户信息",
   "kefuManageList": "客服列表",
+  "aiKnowledgeList": "AI知识库",
   "kefuSetting": "客服设置",
   "kefuAccessSetting": "接入规则",
   "pos0": "收银工作台",

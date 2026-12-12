@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, Radio, RadioGroup, Switch, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, InputNumber, Radio, RadioGroup, Switch, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 
@@ -12,6 +12,14 @@ export default function KefuAccessSettings() {
     autoAccessMode: 0,
     returnCustomerAccess: 0,
   });
+  const [aiForm, setAiForm] = useState<Record<string, unknown>>({
+    enabled: false,
+    mode: 'aiFirst',
+    fallbackNoAgent: true,
+    cooldownMinutes: 30,
+    scope: 'shop',
+    effectiveEnabled: false,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -21,6 +29,9 @@ export default function KefuAccessSettings() {
       .then((result) => setFormState((current) => ({ ...current, ...(result || {}) })))
       .catch((error) => Toast.error({ content: error.message }))
       .finally(() => setLoading(false));
+    apiGet<Record<string, unknown>>('/im/aiKefu/receptionConfig')
+      .then((result) => setAiForm((current) => ({ ...current, ...(result || {}) })))
+      .catch(() => undefined);
   }, []);
 
   const save = async () => {
@@ -32,6 +43,15 @@ export default function KefuAccessSettings() {
       Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveAi = async () => {
+    try {
+      await apiPost('/im/aiKefu/receptionConfig', aiForm);
+      Toast.success({ content: t('操作成功') });
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
     }
   };
 
@@ -83,6 +103,69 @@ export default function KefuAccessSettings() {
       <div className="auto-config-actions">
         <Button theme="solid" type="primary" loading={saving} onClick={save}>
           {t('提交')}
+        </Button>
+      </div>
+
+      <div className="auto-config-section">
+        <h4>
+          {t('AI 自动接待')}
+          <span className="auto-config-section-count">
+            {aiForm.scope === 'platform' ? t('平台级') : t('店铺级')}
+          </span>
+        </h4>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
+          {t('买家进客服后由 AI 先接待还是人工先接；平台总开关关闭时店铺开启也不生效。存量人工会话在冷却时长内仍由人工接待，冷却到期后下一条消息转 AI。')}
+        </Text>
+        <div className="auto-config-field">
+          <label>{t('开启 AI 接待')}</label>
+          <div className="auto-config-control">
+            <Switch
+              checked={Boolean(aiForm.enabled)}
+              onChange={(next) => setAiForm((c) => ({ ...c, enabled: next }))}
+            />
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('接待方式')}</label>
+          <div className="auto-config-control">
+            <RadioGroup
+              value={String(aiForm.mode || 'aiFirst')}
+              onChange={(event) => setAiForm((c) => ({ ...c, mode: String(event.target.value) }))}
+            >
+              <Radio value="aiFirst">{t('AI 优先')}</Radio>
+              <Radio value="humanFirst">{t('人工优先')}</Radio>
+              <Radio value="humanOnly">{t('仅人工')}</Radio>
+            </RadioGroup>
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('无人在线时 AI 兜底')}</label>
+          <div className="auto-config-control">
+            <Switch
+              checked={Boolean(aiForm.fallbackNoAgent)}
+              onChange={(next) => setAiForm((c) => ({ ...c, fallbackNoAgent: next }))}
+            />
+            <p className="auto-config-field-help">{t('仅人工优先时生效')}</p>
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('人工会话冷却（分钟）')}</label>
+          <div className="auto-config-control">
+            <InputNumber
+              value={Number(aiForm.cooldownMinutes ?? 30)}
+              min={0}
+              max={1440}
+              onChange={(value) => setAiForm((c) => ({ ...c, cooldownMinutes: Number(value || 0) }))}
+            />
+            <p className="auto-config-field-help">
+              {t('存量人工会话无活动超过该时长后，买家下一条消息转 AI 接待；0 为立即接管')}
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="auto-config-actions">
+        <Button theme="solid" type="primary" onClick={saveAi}>
+          {t('保存 AI 接待设置')}
         </Button>
       </div>
     </Card>

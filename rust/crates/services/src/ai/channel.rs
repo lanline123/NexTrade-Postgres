@@ -144,3 +144,119 @@ pub async fn fengniao_credentials(pool: &sqlx::PgPool) -> Option<(String, String
         Some((authorization, project_id))
     }
 }
+
+/// 能力标记判定：`capabilities` 为逗号分隔串（如 `chat,vision` / `asr`），
+/// 按 token 精确匹配（不用子串，避免 `chatvision` 之类误判）。
+#[must_use]
+pub fn has_capability(capabilities: &str, capability: &str) -> bool {
+    capabilities
+        .split(',')
+        .map(str::trim)
+        .any(|token| token.eq_ignore_ascii_case(capability))
+}
+
+/// 解析带指定能力的渠道 + 模型（多形式咨询用：`asr` / `vision`）。
+/// 渠道排序与 [`resolve_channel_model`] 的默认解析一致（自有优先、
+/// is_default、sort）；模型取该渠道下第一个启用且带该能力的。
+/// SQL 先用 LIKE 粗筛、再按 token 精确复核，防子串误判。
+///
+/// # Errors
+/// 无带该能力的可用渠道/模型 ⇒ 错误文案（调用方按不可用处理）。
+pub async fn resolve_capability_model(
+    pool: &sqlx::PgPool,
+    owner_shop_id: i32,
+    capability: &str,
+) -> Result<(i32, String), String> {
+    let rows: Vec<(i32, String, String)> = sqlx::query_as(
+        "SELECT c.channel_id, m.model_code, m.capabilities
+         FROM ai_channel c
+         JOIN ai_model m ON m.channel_id = c.channel_id
+         WHERE c.is_del = 0 AND c.is_enabled = 1 AND c.kind = 2
+           AND (c.shop_id = $1 OR (c.kind = 1 AND c.shop_id = 0))
+           AND m.is_del = 0 AND m.is_enabled = 1
+           AND m.capabilities LIKE $2
+         ORDER BY (c.shop_id = $1) DESC, c.is_default DESC, c.sort, c.channel_id,
+                  m.sort, m.model_id",
+    )
+    .bind(owner_shop_id)
+    .bind(format!("%{capability}%"))
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    rows.into_iter()
+        .find(|(_, _, caps)| has_capability(caps, capability))
+        .map(|(channel_id, model_code, _)| (channel_id, model_code))
+        .ok_or_else(|| format!("没有可用的{capability}模型"))
+}
+
+/// 指定渠道内第一个启用且带指定能力的模型（带图轮同渠道选 vision 模型用）。
+pub async fn channel_capability_model(
+    pool: &sqlx::PgPool,
+    channel_id: i32,
+    capability: &str,
+) -> Option<String> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT model_code, capabilities FROM ai_model
+         WHERE channel_id = $1 AND is_del = 0 AND is_enabled = 1
+           AND capabilities LIKE $2
+         ORDER BY sort, model_id",
+    )
+    .bind(channel_id)
+    .bind(format!("%{capability}%"))
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default();
+    rows.into_iter()
+        .find(|(_, caps)| has_capability(caps, capability))
+        .map(|(model_code, _)| model_code)
+}
+
+/// 读某模型的能力串（不存在/未启用返回 None）。
+pub async fn model_capabilities(
+    pool: &sqlx::PgPool,
+    channel_id: i32,
+    model_code: &str,
+) -> Option<String> {
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT capabilities FROM ai_model
+         WHERE channel_id = $1 AND model_code = $2 AND is_del = 0 AND is_enabled = 1",
+    )
+    .bind(channel_id)
+    .bind(model_code)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten();
+    row.map(|(caps,)| caps)
+}
+
+/// 渠道是否配了现行密钥（只查存在性、不解密，status 置灰判定用）。
+pub async fn channel_has_key(pool: &sqlx::PgPool, channel_id: i32) -> bool {
+    let row: Option<(i32,)> = sqlx::query_as(
+        "SELECT 1 FROM ai_channel_key
+         WHERE channel_id = $1 AND status = 1 AND key_cipher <> '' LIMIT 1",
+    )
+    .bind(channel_id)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten();
+    row.is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capability_token_matching() {
+        assert!(has_capability("chat,vision", "vision"));
+        assert!(has_capability("chat, vision", "vision"));
+        assert!(has_capability("asr", "asr"));
+        assert!(has_capability("CHAT,Vision", "vision"));
+        assert!(!has_capability("chat", "vision"));
+        assert!(!has_capability("chatvision", "vision")); // 子串不算
+        assert!(!has_capability("", "asr"));
+        assert!(!has_capability("chat,", "asr"));
+    }
+}

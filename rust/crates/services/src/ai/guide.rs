@@ -24,7 +24,8 @@ use nextrade_core::types::PageQuery;
 use nextrade_infrastructure::db::Repositories;
 use serde_json::{json, Value};
 
-use super::{channel, upstream, usage};
+use super::knowledge::{prompt_block, AiKnowledgeService};
+use super::{channel, cost_guard, multimodal, upstream, usage};
 use crate::catalog::product::ProductService;
 use crate::system::config_client::ConfigClientService;
 use crate::system::price_gate;
@@ -53,6 +54,9 @@ pub struct GuideSettings {
     pub user_daily_token_budget: i64,
     /// 全局日 token 预算（北京时间自然日）。
     pub global_daily_token_budget: i64,
+    /// 成本守卫（平台/店铺日月上限 + 分钟限流，AI3 子线2；
+    /// 同存本 JSON 块，预算默认 0 = 不限，见 `cost_guard`）。
+    pub cost: cost_guard::CostSettings,
 }
 
 impl Default for GuideSettings {
@@ -62,6 +66,7 @@ impl Default for GuideSettings {
             session_token_budget: 60_000,
             user_daily_token_budget: 200_000,
             global_daily_token_budget: 5_000_000,
+            cost: cost_guard::CostSettings::default(),
         }
     }
 }
@@ -71,12 +76,19 @@ impl GuideSettings {
     /// 引擎解析共用同一形，避免两处口径漂移）。
     #[must_use]
     pub fn to_value(&self) -> Value {
-        json!({
+        let mut v = json!({
             "enabled": self.enabled,
             "sessionTokens": self.session_token_budget,
             "userDailyTokens": self.user_daily_token_budget,
             "globalDailyTokens": self.global_daily_token_budget,
-        })
+        });
+        // 成本守卫键与导购四键同块落行：整块保存时互不覆盖。
+        if let (Some(obj), Some(cost)) = (v.as_object_mut(), self.cost.to_value().as_object()) {
+            for (k, val) in cost {
+                obj.insert(k.clone(), val.clone());
+            }
+        }
+        v
     }
 
     /// 按存储 JSON 解析生效设置（与引擎既有口径逐字一致：缺键走默认；
@@ -99,6 +111,7 @@ impl GuideSettings {
                 }
             }
         }
+        out.cost = cost_guard::CostSettings::from_stored_value(v);
         out
     }
 }
@@ -187,6 +200,9 @@ pub fn validate_guide_settings(payload: &Value) -> Result<GuideSettings, String>
         session_token_budget: budget("sessionTokens", "单会话 Token 预算")?,
         user_daily_token_budget: budget("userDailyTokens", "单用户每日 Token 预算")?,
         global_daily_token_budget: budget("globalDailyTokens", "全局每日 Token 预算")?,
+        // 成本键可缺省（旧版配置页只提交导购四键时走默认），
+        // 出现时严格校验、0 合法（不限）。
+        cost: cost_guard::CostSettings::validate_from_payload(payload)?,
     })
 }
 
@@ -291,7 +307,8 @@ impl GuideService {
         .unwrap_or(0);
         if session_used >= s.session_token_budget {
             return Some(
-                "本次导购会话的用量已达上限，请开启新会话继续咨询。".to_string(),
+                "本次导购会话的用量已达上限，请开启新会话继续咨询，或点击「转人工」由人工客服为您服务。"
+                    .to_string(),
             );
         }
         let (day_start, day_end) = beijing_day_window(super::now_secs());
@@ -304,12 +321,29 @@ impl GuideService {
         )
         .await;
         if user_used >= s.user_daily_token_budget {
-            return Some("今日导购用量已达上限，请明天再来咨询。".to_string());
+            return Some(
+                "今日导购用量已达上限，请明天再来咨询，或点击「转人工」由人工客服为您服务。"
+                    .to_string(),
+            );
         }
         let global_used =
             usage::sum_tokens(self.pool(), usage::SCENE_GUIDE, None, day_start, day_end).await;
         if global_used >= s.global_daily_token_budget {
-            return Some("导购服务今日用量已达上限，请明天再来咨询。".to_string());
+            return Some(
+                "导购服务今日用量已达上限，请明天再来咨询，或点击「转人工」由人工客服为您服务。"
+                    .to_string(),
+            );
+        }
+        // 成本守卫平台日/月上限（guide+kefu+translate+reception 合计；
+        // 导购是平台面 shop_id=0，不判店铺上限）。默认 0 = 不限、不查库。
+        if cost_guard::check_budget(self.pool(), &s.cost, 0)
+            .await
+            .is_some()
+        {
+            return Some(
+                "AI 服务用量已达上限，暂时不可用，请点击「转人工」由人工客服为您服务。"
+                    .to_string(),
+            );
         }
         None
     }
@@ -390,7 +424,7 @@ impl GuideService {
         self.get_conversation(user_id, conv_id).await?;
         let rows: Vec<MsgRow> = sqlx::query_as(
             "SELECT msg_id, conv_id, role, content, tool_calls, tool_name, tool_status,
-                    prompt_tokens, completion_tokens, create_time
+                    prompt_tokens, completion_tokens, create_time, image_url
              FROM ai_guide_message WHERE conv_id = $1 ORDER BY msg_id",
         )
         .bind(conv_id)
@@ -404,6 +438,7 @@ impl GuideService {
                         "msgId": m.msg_id,
                         "role": m.role,
                         "content": m.content,
+                        "imageUrl": m.image_url,
                         "toolCalls": m.tool_calls,
                         "toolName": m.tool_name,
                         "toolStatus": m.tool_status,
@@ -414,6 +449,7 @@ impl GuideService {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn insert_message(
         &self,
         conv_id: i32,
@@ -422,10 +458,11 @@ impl GuideService {
         tool_calls: Option<Value>,
         tool_name: Option<&str>,
         tool_status: i32,
+        image_url: Option<&str>,
     ) -> Result<i64, String> {
         let row: (i64,) = sqlx::query_as(
-            "INSERT INTO ai_guide_message (conv_id, role, content, tool_calls, tool_name, tool_status, create_time)
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING msg_id",
+            "INSERT INTO ai_guide_message (conv_id, role, content, tool_calls, tool_name, tool_status, create_time, image_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING msg_id",
         )
         .bind(conv_id)
         .bind(role)
@@ -434,6 +471,7 @@ impl GuideService {
         .bind(tool_name)
         .bind(tool_status)
         .bind(super::now_secs())
+        .bind(image_url)
         .fetch_one(self.pool())
         .await
         .map_err(|e| e.to_string())?;
@@ -450,7 +488,7 @@ impl GuideService {
     async fn load_messages(&self, conv_id: i32) -> Vec<MsgRow> {
         sqlx::query_as(
             "SELECT msg_id, conv_id, role, content, tool_calls, tool_name, tool_status,
-                    prompt_tokens, completion_tokens, create_time
+                    prompt_tokens, completion_tokens, create_time, image_url
              FROM ai_guide_message WHERE conv_id = $1 ORDER BY msg_id",
         )
         .bind(conv_id)
@@ -679,11 +717,15 @@ impl GuideService {
 
     /// 跑一个回合：落用户消息 → 多轮（上游流式 + 只读工具即时执行）→ 收口。
     /// 调用方（路由层）负责登录校验与 SSE 翻译；本函数据事件流回报进度。
+    /// `image_url` 为本轮图片（已由路由层校验归一，多形式咨询）：带图轮
+    /// 改用 vision 能力模型、图只进这一轮；无 vision 模型时明确提示
+    /// 转人工、不把图硬发给纯文本模型。
     pub async fn run_turn(
         &self,
         user_id: i32,
         conv_id: i32,
         content: &str,
+        image_url: Option<&str>,
         tx: &mut futures::channel::mpsc::Sender<GuideEvent>,
     ) {
         let Some(_guard) = InflightGuard::acquire(user_id) else {
@@ -705,7 +747,7 @@ impl GuideService {
         // 用户消息先落库：即使随后被停用/熔断拦下，用户的话也进会话记录，
         // 提示以普通 assistant 回复形态跟在后面（回显完整）。
         if self
-            .insert_message(conv_id, 1, content, None, None, 0)
+            .insert_message(conv_id, 1, content, None, None, 0, image_url)
             .await
             .is_err()
         {
@@ -714,7 +756,11 @@ impl GuideService {
             return;
         }
         if conv.title.is_empty() {
-            let title: String = content.chars().take(40).collect();
+            let title: String = if content.trim().is_empty() && image_url.is_some() {
+                "图片咨询".to_string()
+            } else {
+                content.chars().take(40).collect()
+            };
             let _ = sqlx::query("UPDATE ai_guide_conversation SET title = $1 WHERE conv_id = $2")
                 .bind(title)
                 .bind(conv_id)
@@ -724,16 +770,39 @@ impl GuideService {
 
         let settings = self.settings().await;
         if !settings.enabled {
-            self.notice(tx, conv_id, "导购功能暂未开放，敬请期待。").await;
+            self.notice(
+                tx,
+                conv_id,
+                "导购功能暂未开放，敬请期待。如需帮助，请点击「转人工」由人工客服为您服务。",
+            )
+            .await;
             return;
         }
         if let Some(block) = self.budget_block(&settings, user_id, conv_id).await {
             self.notice(tx, conv_id, &block).await;
             return;
         }
+        // 买家分钟限流（成本守卫；预算已先判，被预算拦下不占名额）。
+        // 超限不报错：以普通回复明确提示稍后再试并给出转人工落点。
+        if cost_guard::try_acquire_rate(
+            &settings.cost,
+            cost_guard::GuardAction::Guide,
+            0,
+            user_id,
+        )
+        .is_some()
+        {
+            self.notice(
+                tx,
+                conv_id,
+                "您发送得太频繁了，请稍后再试；如需立即帮助，请点击「转人工」由人工客服为您服务。",
+            )
+            .await;
+            return;
+        }
 
         // 渠道解析：平台维度（owner=0），会话首回合解析后回填绑定。
-        let (channel_id, model_code) = if conv.channel_id > 0 {
+        let (channel_id, mut model_code) = if conv.channel_id > 0 {
             (conv.channel_id, conv.model_code.clone())
         } else {
             match channel::resolve_channel_model(self.pool(), 0, None, None).await {
@@ -756,8 +825,46 @@ impl GuideService {
             }
         };
 
+        // 带图轮选模：绑定模型能看图用它，否则同渠道 vision 模型；
+        // 都没有 ⇒ 明确提示转人工收口，不硬发（图片已随用户消息落库，
+        // 转人工摘要/回显可见）。
+        if image_url.is_some() {
+            match multimodal::vision_model_for(self.pool(), channel_id, &model_code).await {
+                Some(vision_model) => model_code = vision_model,
+                None => {
+                    self.notice(
+                        tx,
+                        conv_id,
+                        "当前 AI 暂不支持看图，您可以点「转人工」由人工客服查看这张图片，或用文字描述您的问题。",
+                    )
+                    .await;
+                    return;
+                }
+            }
+        }
+
         let rows = self.load_messages(conv_id).await;
         let mut messages = rebuild_history(&rows);
+        // 知识库依据（AI2）：导购为平台面，只检索平台级条目（shop_id=0），
+        // 店铺知识不外泄；命中注入 system 段并落记录可溯，无命中不注入。
+        {
+            let kb = AiKnowledgeService::new(self.repos.clone());
+            let hits = kb.retrieve(0, content).await;
+            if !hits.is_empty() {
+                kb.record_hits(0, i64::from(conv_id), "guide", &hits).await;
+                messages.insert(
+                    1.min(messages.len()),
+                    json!({ "role": "system", "content": prompt_block(&hits) }),
+                );
+            }
+        }
+        if image_url.is_some() {
+            // 看图规则只注入带图轮（紧随导购系统提示词之后）。
+            messages.insert(
+                1.min(messages.len()),
+                json!({ "role": "system", "content": multimodal::VISION_RULES }),
+            );
+        }
 
         let tools = Self::tool_defs();
         // 无命中门控是回合级状态：跨轮次保留、下一回合（新用户消息）重建。
@@ -769,7 +876,7 @@ impl GuideService {
             }
             // 最后一轮不给工具，强制模型用已有事实收口作答。
             let round_tools: &[Value] = if round + 1 == MAX_ROUNDS { &[] } else { &tools };
-            let assistant_id = match self.insert_message(conv_id, 2, "", None, None, 0).await {
+            let assistant_id = match self.insert_message(conv_id, 2, "", None, None, 0, None).await {
                 Ok(id) => id,
                 Err(msg) => {
                     let _ = tx.send(GuideEvent::Error(msg)).await;
@@ -864,20 +971,20 @@ impl GuideService {
             .execute(self.pool())
             .await;
             let status = if outcome.stopped || outcome.stream_broken { 3 } else { 1 };
-            usage::record_usage(
-                self.pool(),
-                &usage::UsageRecord::guide_chat(
-                    user_id,
-                    conv_id,
-                    channel_id,
-                    &model_code,
-                    outcome.prompt_tokens,
-                    outcome.completion_tokens,
-                    status,
-                    if outcome.stream_broken { "上游流中断" } else { "" },
-                ),
-            )
-            .await;
+            let mut record = usage::UsageRecord::guide_chat(
+                user_id,
+                conv_id,
+                channel_id,
+                &model_code,
+                outcome.prompt_tokens,
+                outcome.completion_tokens,
+                status,
+                if outcome.stream_broken { "上游流中断" } else { "" },
+            );
+            if image_url.is_some() && round == 0 {
+                record.image_count = 1;
+            }
+            usage::record_usage(self.pool(), &record).await;
             let _ = tx
                 .send(GuideEvent::Usage {
                     prompt: outcome.prompt_tokens,
@@ -942,6 +1049,7 @@ impl GuideService {
                         Some(json!({ "callId": call.id, "cards": cards })),
                         Some(&call.name),
                         if ok { 2 } else { 4 },
+                        None,
                     )
                     .await;
                 let _ = tx
@@ -972,7 +1080,7 @@ impl GuideService {
         conv_id: i32,
         text: &str,
     ) {
-        if let Ok(id) = self.insert_message(conv_id, 2, text, None, None, 0).await {
+        if let Ok(id) = self.insert_message(conv_id, 2, text, None, None, 0, None).await {
             let _ = tx.send(GuideEvent::Assistant { msg_id: id }).await;
             let _ = tx.send(GuideEvent::Delta(text.to_string())).await;
         }
@@ -1029,6 +1137,8 @@ struct MsgRow {
     completion_tokens: i32,
     #[allow(dead_code)]
     create_time: i64,
+    /// 买家带图消息的图片 URL（迁移 071 列；非图片消息为 None）。
+    image_url: Option<String>,
 }
 
 // —— 并发与停止（进程内；口径同运营助手） ——
@@ -1101,9 +1211,22 @@ fn rebuild_history(rows: &[MsgRow]) -> Vec<Value> {
         "content": GUIDE_SYSTEM_PROMPT,
     })];
     let answered: HashSet<String> = tool_rows.keys().cloned().collect();
+    // 图只进带图的那一轮（v6 同口径）：仅最后一条买家消息带图时以
+    // vision 形态进上下文，更早的带图消息只留文字注记。
+    let last_user_msg_id = rows.iter().filter(|r| r.role == 1).map(|r| r.msg_id).max();
     for r in rows {
         match r.role {
-            1 => messages.push(json!({ "role": "user", "content": r.content })),
+            1 => match r.image_url.as_deref().filter(|u| !u.is_empty()) {
+                Some(url) if Some(r.msg_id) == last_user_msg_id => messages.push(json!({
+                    "role": "user",
+                    "content": multimodal::vision_user_content(&r.content, url),
+                })),
+                Some(_) => messages.push(json!({
+                    "role": "user",
+                    "content": multimodal::history_image_text(&r.content),
+                })),
+                None => messages.push(json!({ "role": "user", "content": r.content })),
+            },
             2 => {
                 let mut msg = json!({ "role": "assistant", "content": r.content });
                 if let Some(calls) = r.tool_calls.as_ref().and_then(Value::as_array) {
@@ -1383,12 +1506,19 @@ mod tests {
             session_token_budget: 1,
             user_daily_token_budget: 2,
             global_daily_token_budget: 3,
+            cost: cost_guard::CostSettings {
+                platform_daily_tokens: 9,
+                shop_per_minute: 7,
+                ..cost_guard::CostSettings::default()
+            },
         };
         let back = GuideSettings::from_stored_value(&s.to_value());
         assert_eq!(back.enabled, s.enabled);
         assert_eq!(back.session_token_budget, 1);
         assert_eq!(back.user_daily_token_budget, 2);
         assert_eq!(back.global_daily_token_budget, 3);
+        // 成本键同块往返不丢（整块保存互不覆盖）。
+        assert_eq!(back.cost, s.cost);
     }
 
     #[test]
@@ -1446,5 +1576,49 @@ mod tests {
         assert!(e.contains("sessionTokens"), "{e}");
         // 非对象
         assert!(validate_guide_settings(&json!([1, 2])).is_err());
+    }
+
+    fn msg_row(msg_id: i64, role: i32, content: &str, image_url: Option<&str>) -> MsgRow {
+        MsgRow {
+            msg_id,
+            conv_id: 1,
+            role,
+            content: content.to_string(),
+            tool_calls: None,
+            tool_name: None,
+            tool_status: 0,
+            prompt_tokens: 0,
+            completion_tokens: 0,
+            create_time: 0,
+            image_url: image_url.map(ToString::to_string),
+        }
+    }
+
+    #[test]
+    fn rebuild_history_image_only_on_latest_user_turn() {
+        // 带图轮（最后一条买家消息）以 vision 形态进上下文。
+        let rows = vec![
+            msg_row(1, 1, "看看这个", Some("https://x.example.com/a.jpg")),
+            msg_row(2, 2, "这是电池", None),
+            msg_row(3, 1, "这个呢", Some("https://x.example.com/b.jpg")),
+        ];
+        let messages = rebuild_history(&rows);
+        // system + 3 条；旧图只留注记、新图带 image_url 段。
+        assert_eq!(messages.len(), 4);
+        assert_eq!(messages[1]["content"], "看看这个（附了 1 张图）");
+        assert_eq!(messages[3]["content"][1]["type"], "image_url");
+        assert_eq!(
+            messages[3]["content"][1]["image_url"]["url"],
+            "https://x.example.com/b.jpg"
+        );
+        // 后续纯文字轮：图不再进上下文。
+        let rows = vec![
+            msg_row(1, 1, "", Some("https://x.example.com/a.jpg")),
+            msg_row(2, 2, "这是电池", None),
+            msg_row(3, 1, "多少钱", None),
+        ];
+        let messages = rebuild_history(&rows);
+        assert_eq!(messages[1]["content"], "（附了 1 张图）");
+        assert_eq!(messages[3]["content"], "多少钱");
     }
 }
