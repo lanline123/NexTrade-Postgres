@@ -386,10 +386,10 @@ fn repo_pagination_shares_filter_and_bind_macro() {
 
 // ———————————————————— 路由注册面（源码断言） ————————————————————
 
-/// 管理端订单 35 条路由路径与 ROUTE_TABLE 规模锁定。
+/// 管理端订单 38 条路由路径与 ROUTE_TABLE 规模锁定。
 #[test]
 fn admin_order_routes_surface_is_complete() {
-    const PATHS: [&str; 35] = [
+    const PATHS: [&str; 38] = [
         "/order/order/list",
         "/order/order/statusCount",
         "/order/order/detail",
@@ -425,6 +425,9 @@ fn admin_order_routes_surface_is_complete() {
         "/order/order/writeOff",
         "/order/order/getBatchDeliverImportErrorData",
         "/order/order/downloadDeliverTemplate",
+        "/order/order/shipments",
+        "/order/order/shipment/add",
+        "/order/order/shipment/revoke",
     ];
     for path in PATHS {
         // 每条路径须出现两次：ROUTE_TABLE 一次、routes() 注册一次
@@ -433,5 +436,5 @@ fn admin_order_routes_surface_is_complete() {
         let count = ROUTE_SRC.matches(&needle).count();
         assert!(count >= 2, "路由源码中 {path} 只出现 {count} 次（应 ≥2）");
     }
-    assert!(ROUTE_SRC.contains("const ROUTE_TABLE: [(&str, &str, &str); 35]"));
+    assert!(ROUTE_SRC.contains("const ROUTE_TABLE: [(&str, &str, &str); 38]"));
 }
