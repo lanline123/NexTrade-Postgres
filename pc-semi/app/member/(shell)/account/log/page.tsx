@@ -6,7 +6,7 @@ import MemberAccountTabs from '@/components/MemberAccountTabs';
 
 import { getServerT } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '充值记录 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '充值记录', robots: { index: false, follow: false } };
 
 interface PageProps { searchParams?: { [key: string]: string | string[] | undefined } }
 

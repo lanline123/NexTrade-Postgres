@@ -15,6 +15,7 @@ import type { RegionSeed } from '@/lib/region-seed';
 import { PC_HEADER_BOOTSTRAP_ID } from '@/lib/header-bootstrap';
 import { loadTheme } from '@/lib/theme-server';
 import { getOpsCodeSettings, opsVerification } from '@/lib/ops-code';
+import { getSeoTemplateSettings } from '@/lib/seo-template';
 import OpsCodeSnippet from '@/components/OpsCodeSnippet';
 import { currencyCodeFrom, setPriceDisplayConfig, setServerCurrency } from '@/lib/currency';
 import { setBuyStyleConfig } from '@/lib/buy-style';
@@ -23,6 +24,7 @@ import { buildMemberNavSeed } from '@/lib/member-nav-seed';
 import MemberNavSeedProvider from '@/components/MemberNavSeedProvider';
 import { resolveFontForLocale } from '@/lib/font-settings';
 import { buildLocaleAlternates } from '@/i18n/locale';
+import { mobileAlternateMedia } from '@/lib/seo-mobile';
 import { loadServerLocale, resolveRequestLocale } from '@/i18n/server';
 import { getServerTiming, SERVER_TIMING_SCRIPT_ID } from '@/lib/server-timing';
 import { headers } from 'next/headers';
@@ -44,9 +46,18 @@ const SITE_OG_IMAGE_HEIGHT = 500;
  * 子页面 generateMetadata 仍可覆盖 title。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const [base, ops] = await Promise.all([getHeaderBootstrap(), getOpsCodeSettings()]);
+  const [base, ops, seo] = await Promise.all([
+    getHeaderBootstrap(),
+    getOpsCodeSettings(),
+    getSeoTemplateSettings(),
+  ]);
   const config = base?.base || null;
   const shopTitle = String(config?.shopTitle || SITE_NAME);
+  // 网站名称/默认分享图（原版有 · v6.0.1）：admin SEO 模板页配置，
+  // 空回落商城名称/标题后缀/站点名；分享图空回落站点图标
+  const siteName =
+    seo.siteName || String(config?.shopName || config?.shopTitleSuffix || SITE_NAME);
+  const shareImage = seo.shareImage || SITE_OG_IMAGE;
   const poweredByStatus = Number(config?.poweredByStatus ?? 0);
   const title = poweredByStatus !== 1 ? `${shopTitle}-powered by nextrade` : shopTitle;
   const description = String(config?.shopDesc || SITE_DESCRIPTION);
@@ -56,19 +67,34 @@ export async function generateMetadata(): Promise<Metadata> {
   // 全站默认 canonical/hreflang 按当前页自指，页面级 generateMetadata 可覆盖。
   const locale = resolveRequestLocale();
   const currentPath = headers().get('x-pathname') || '/';
-  const alternates = buildLocaleAlternates(currentPath, locale);
+  // PC↔H5 alternate（SEO 缺口 6）：Next metadata alternates.media 原生
+  // 输出 <link rel="alternate" media="only screen and (max-width: 640px)">，
+  // 按 x-pathname/x-search 推导 H5 对应页，无法映射不输出。自带
+  // alternates 的页面会整段覆盖此处，须各自 withMobileAlternate 补齐。
+  const mobileMedia = mobileAlternateMedia(
+    currentPath,
+    headers().get('x-search') || '',
+    String(config?.h5Domain || ''),
+    SITE_URL,
+  );
+  const alternates = {
+    ...buildLocaleAlternates(currentPath, locale),
+    ...(mobileMedia ? { media: mobileMedia } : {}),
+  };
   // 站长验证 meta（后台「运营代码与验证」，平台管理员配置）：六平台
   // 验证码 SSR 直出 <head>，站长平台抓取首页 HTML 即可校验；未配置
   // 时 verification 为 undefined、不输出任何验证 meta。
   const verification = opsVerification(ops);
   return {
     metadataBase: new URL(SITE_URL),
-    title,
+    // 子页面只写页名，站名后缀由模板统一拼（摘逐页写死后缀）；
+    // 对象页模板渲染标题用 title.absolute 绕过本模板
+    title: { default: title, template: `%s · ${siteName}` },
     description,
     alternates,
     keywords: keywordsRaw ? keywordsRaw.split(',').map((item) => item.trim()).filter(Boolean) : undefined,
     ...(icoImg ? { icons: { icon: icoImg } } : {}),
-    applicationName: SITE_NAME,
+    applicationName: siteName,
     manifest: '/manifest.webmanifest',
     ...(verification ? { verification } : {}),
     // iOS Safari 会把疑似电话/邮箱/地址的文本自动转成链接，PC 商城不需要该行为
@@ -77,16 +103,17 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: 'website',
       locale: locale.replace('-', '_'),
-      siteName: shopTitle || SITE_NAME,
+      siteName,
       title,
       description,
       url: `${SITE_URL}${alternates.canonical === '/' ? '' : alternates.canonical}`,
       images: [
         {
-          url: SITE_OG_IMAGE,
-          width: SITE_OG_IMAGE_WIDTH,
-          height: SITE_OG_IMAGE_HEIGHT,
-          alt: shopTitle || SITE_NAME,
+          url: shareImage,
+          ...(shareImage === SITE_OG_IMAGE
+            ? { width: SITE_OG_IMAGE_WIDTH, height: SITE_OG_IMAGE_HEIGHT }
+            : {}),
+          alt: siteName,
         },
       ],
     },
@@ -94,7 +121,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: 'summary_large_image',
       title,
       description,
-      images: [SITE_OG_IMAGE],
+      images: [shareImage],
     },
     // 说明：此处不再声明 robots.index/follow。Next 会为 404 自动注入
     // `<meta name="robots" content="noindex"/>`，若根布局再输出 index,follow 会形成冲突指令。

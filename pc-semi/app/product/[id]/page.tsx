@@ -16,5 +16,5 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ProductPage({ params, searchParams }: PageProps) {
   const raw = searchParams?.uiStyle;
   const uiStyleParam = Array.isArray(raw) ? raw[0] : raw;
-  return <ProductDetailView slug={params.id} uiStyleParam={uiStyleParam} />;
+  return <ProductDetailView slug={params.id} uiStyleParam={uiStyleParam} routePrefix="/product" searchParams={searchParams} />;
 }

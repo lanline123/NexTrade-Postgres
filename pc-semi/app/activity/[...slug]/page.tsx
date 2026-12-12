@@ -18,7 +18,7 @@ import { getServerT } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
-  return { title: t('活动专题 · 万物新生') };
+  return { title: t('活动专题') };
 }
 
 const SLUG_TO_TYPE: Record<string, string> = {

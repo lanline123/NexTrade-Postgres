@@ -6,7 +6,7 @@ import { getPcHeader } from '@/lib/api';
 
 import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '礼品卡选品 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '礼品卡选品', robots: { index: false, follow: false } };
 
 /**
  * 兑换卡任选选品页（原版有，路由 /giftcard/select）。

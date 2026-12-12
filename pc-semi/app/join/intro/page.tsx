@@ -8,7 +8,7 @@ import { getPcHeader } from '@/lib/api';
 import { serverDecorateLocaleCode } from '@/i18n/server';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '入驻申请 · 万物新生' };
+export const metadata: Metadata = { title: '入驻申请' };
 
 /**
  * 商户入驻申请。

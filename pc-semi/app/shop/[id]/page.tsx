@@ -10,6 +10,8 @@ import ProductGrid from '@/components/ProductGrid';
 
 import { getServerT, resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
 import { buildLocaleAlternates, localizedPath } from '@/i18n/locale';
+import { getSeoTemplateSettings, resolveSeoTdk } from '@/lib/seo-template';
+import { withMobileAlternate } from '@/lib/seo-mobile';
 export const dynamic = 'force-dynamic';
 
 /**
@@ -41,16 +43,28 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const t = getServerT();
   const locale = resolveRequestLocale();
   const shop = await getShopDetail(Number(params.id)).catch(() => null);
+  const seoSettings = await getSeoTemplateSettings();
+  const tdk = resolveSeoTdk(
+    seoSettings,
+    'shop',
+    { shopName: shop?.shopTitle || t('店铺详情'), shopDesc: shop?.description || '' },
+    { fallbackSiteName: '万物新生' },
+  );
   return {
-    title: shop?.shopTitle ? `${shop.shopTitle} · 万物新生` : '店铺详情 · 万物新生',
-    description: shop?.description || t('店铺详情'),
-    alternates: buildLocaleAlternates(`/shop/${params.id}`, locale),
+    title: { absolute: tdk.title },
+    description: tdk.description || shop?.description || t('店铺详情'),
+    alternates: await withMobileAlternate(
+      buildLocaleAlternates(`/shop/${params.id}`, locale),
+      `/shop/${params.id}`,
+      '',
+      (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+    ),
     openGraph: {
       type: 'website',
       url: localizedPath(`/shop/${params.id}`, locale),
       title: shop?.shopTitle || t('店铺详情'),
       description: shop?.description || t('店铺详情'),
-      images: shop?.shopLogo ? [shop.shopLogo] : undefined,
+      images: shop?.shopLogo ? [shop.shopLogo] : tdk.shareImage ? [tdk.shareImage] : undefined,
     },
   };
 }

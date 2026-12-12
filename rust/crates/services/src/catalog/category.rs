@@ -174,17 +174,6 @@ impl CategoryService {
             .await?;
         let mut entity = to_entity(dto)?;
         entity.category_id = id;
-        // R9：isShow/isHot 省略保持原状态（to_entity 的默认 1/0 只适用于新建）
-        if dto.is_show.is_none() || dto.is_hot.is_none() {
-            if let Some(existing) = self.repo().find_category(id).await? {
-                if dto.is_show.is_none() {
-                    entity.is_show = existing.is_show;
-                }
-                if dto.is_hot.is_none() {
-                    entity.is_hot = existing.is_hot;
-                }
-            }
-        }
         let _ = self.repo().update_category(&entity).await?;
         Ok(())
     }
@@ -657,6 +646,7 @@ fn category_to_dto(c: &Category) -> CategoryDTO {
         measure_unit: Some(c.measure_unit.clone()),
         is_show: Some(c.is_show),
         seo_title: Some(c.seo_title.clone()),
+        seo_description: c.seo_description.clone(),
         short_name: Some(c.short_name.clone()),
         category_pic: Some(c.category_pic.clone()),
         category_ico: Some(c.category_ico.clone()),
@@ -702,6 +692,7 @@ fn to_entity(dto: &CategoryDTO) -> Result<Category> {
         measure_unit: dto.measure_unit.clone().unwrap_or_default(),
         is_show: dto.is_show.unwrap_or(1),
         seo_title: dto.seo_title.clone().unwrap_or_default(),
+        seo_description: dto.seo_description.clone(),
         short_name: dto.short_name.clone().unwrap_or_default(),
         category_pic: dto.category_pic.clone().unwrap_or_default(),
         category_ico: dto.category_ico.clone().unwrap_or_default(),
@@ -831,6 +822,10 @@ fn build_parent_tree(
             category_name: category.category_name.clone(),
             parent_id,
             cat_list,
+            seo_identification: category.seo_identification.clone(),
+            seo_title: category.seo_title.clone(),
+            keywords: category.keywords.clone(),
+            category_desc: category.category_desc.clone(),
         });
 
         current = parent_id;
@@ -871,6 +866,10 @@ mod tests {
             is_show: show,
             category_pic: String::new(),
             category_ico: String::new(),
+            seo_identification: None,
+            seo_title: None,
+            keywords: None,
+            category_desc: None,
         }
     }
 
@@ -1094,6 +1093,27 @@ mod tests {
         let root = tree.iter().find(|n| n.parent_id == 0).unwrap();
         assert_eq!(root.category_id, 1);
         assert_eq!(root.cat_list.len(), 2);
+    }
+
+    #[test]
+    fn parent_tree_carries_seo_fields() {
+        // SEO-2：分类落地页靠 parentTree 消费 seo 字段，逐层原样下发
+        let mut leaf_row = row(3, 2, "三级", 0, 1);
+        leaf_row.seo_identification = Some("phones".into());
+        leaf_row.seo_title = Some("手机专区".into());
+        leaf_row.keywords = Some("手机,数码".into());
+        leaf_row.category_desc = Some("手机分类描述".into());
+        let rows = vec![row(2, 0, "二级", 0, 1), leaf_row];
+        let by_id: HashMap<i32, RepoCategoryRow> =
+            rows.into_iter().map(|r| (r.category_id, r)).collect();
+        let tree = build_parent_tree(3, &by_id);
+        let leaf = tree.iter().find(|n| n.category_id == 3).unwrap();
+        assert_eq!(leaf.seo_identification.as_deref(), Some("phones"));
+        assert_eq!(leaf.seo_title.as_deref(), Some("手机专区"));
+        assert_eq!(leaf.keywords.as_deref(), Some("手机,数码"));
+        assert_eq!(leaf.category_desc.as_deref(), Some("手机分类描述"));
+        let parent = tree.iter().find(|n| n.category_id == 2).unwrap();
+        assert_eq!(parent.seo_identification, None);
     }
 
     #[test]

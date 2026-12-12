@@ -88,10 +88,106 @@ pub struct SeoIssueCandidateRow {
     pub sn: Option<String>,
     pub seo_identification: Option<String>,
     pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
     pub keywords: Option<String>,
+    /// 有效描述（seo_description 或对象描述字段）
     pub description: Option<String>,
     /// 同类型可索引范围内有效标题是否重复（EXISTS 判定）
     pub duplicate_title: bool,
+}
+
+/// 对象级 SEO 行（objectSeo 读 / saveObjectSeo 写后回读）。
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct ObjectSeoRow {
+    pub object_id: i32,
+    pub name: String,
+    pub sn: Option<String>,
+    pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
+    pub seo_identification: Option<String>,
+    pub keywords: Option<String>,
+    /// 对象自有描述字段（product_brief / category_desc / article.description）
+    pub description: Option<String>,
+}
+
+/// 对象类型 → 表/列映射（内容检查与对象级 SEO 共用）。
+/// `desc_fallback` 为对象自有描述列；有效描述 =
+/// `COALESCE(NULLIF(btrim(seo_description),''), NULLIF(btrim(<fallback>),''))`，
+/// 有效标题 = `COALESCE(NULLIF(btrim(seo_title),''), btrim(<name>))`。
+struct ObjectColumns {
+    table: &'static str,
+    id: &'static str,
+    name: &'static str,
+    image: &'static str,
+    sn: &'static str,
+    slug: &'static str,
+    keywords: &'static str,
+    desc_fallback: &'static str,
+    scope_cols: &'static [&'static str],
+}
+
+fn object_columns(object_type: &str) -> ObjectColumns {
+    match object_type {
+        "category" => ObjectColumns {
+            table: "category",
+            id: "category_id",
+            name: "category_name",
+            image: "NULLIF(category_pic, '')",
+            sn: "NULL::text",
+            slug: "seo_identification",
+            keywords: "NULLIF(keywords, '')",
+            desc_fallback: "category_desc",
+            scope_cols: &["is_show = 1"],
+        },
+        "article" => ObjectColumns {
+            table: "article",
+            id: "article_id",
+            name: "article_title",
+            image: "NULLIF(article_thumb, '')",
+            sn: "NULLIF(article_sn, '')",
+            slug: "NULL::text",
+            keywords: "NULLIF(keywords, '')",
+            desc_fallback: "description",
+            scope_cols: &["is_show = 1"],
+        },
+        _ => ObjectColumns {
+            table: "product",
+            id: "product_id",
+            name: "product_name",
+            image: "COALESCE(NULLIF(pic_thumb, ''), NULLIF(pic_url, ''))",
+            sn: "NULLIF(product_sn, '')",
+            slug: "seo_identification",
+            keywords: "NULLIF(keywords, '')",
+            desc_fallback: "product_brief",
+            scope_cols: &["product_status = 1", "is_delete = 0"],
+        },
+    }
+}
+
+impl ObjectColumns {
+    /// 有效标题表达式（`prefix` 为表别名前缀，如 `dup.`，空串为本表）。
+    fn title_expr(&self, prefix: &str) -> String {
+        format!(
+            "COALESCE(NULLIF(btrim({prefix}seo_title), ''), btrim({prefix}{}))",
+            self.name
+        )
+    }
+    /// 可索引范围谓词（`prefix` 为表别名前缀，逐列加前缀防 dup 子查询
+    /// 未限定列误绑外层表）。
+    fn scope_expr(&self, prefix: &str) -> String {
+        self.scope_cols
+            .iter()
+            .map(|col| format!("{prefix}{col}"))
+            .collect::<Vec<_>>()
+            .join(" AND ")
+    }
+    /// 有效描述表达式。
+    fn desc_expr(&self) -> String {
+        format!(
+            "COALESCE(NULLIF(btrim(seo_description), ''), NULLIF(btrim({}), ''))",
+            self.desc_fallback
+        )
+    }
 }
 
 /// SEO 域仓储。
@@ -319,6 +415,37 @@ impl SeoRepository {
             .collect())
     }
 
+    /// 保存 config 值（事务内先删后插，同 deposit_setting 口径；
+    /// TDK 模板域 seoSiteName/seoShareImage/seoTemplates 落此）。
+    pub async fn upsert_config_vals(&self, pairs: &[(String, String)]) -> Result<()> {
+        if pairs.is_empty() {
+            return Ok(());
+        }
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let now = nextrade_common::utils::now_seconds();
+        for (code, value) in pairs {
+            sqlx::query("DELETE FROM config WHERE biz_code = $1")
+                .bind(code)
+                .execute(&mut *tx)
+                .await
+                .map_err(map_err)?;
+            sqlx::query(
+                "INSERT INTO config (biz_code, biz_val, create_time, create_by_id, create_by_name, \
+                 update_time, update_by_id, update_by_name, is_del) \
+                 VALUES ($1, $2, $3, 0, 'system', $4, 0, 'system', 0)",
+            )
+            .bind(code)
+            .bind(value)
+            .bind(now)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?;
+        }
+        tx.commit().await.map_err(map_err)?;
+        Ok(())
+    }
+
     /// 可索引计数：商品（上架未删）/ 分类（显示）/ 文章（显示）/
     /// 品牌（显示且有上架商品，与 sitemap 口径一致）。
     pub async fn indexable_counts(&self) -> Result<(i64, i64, i64, i64)> {
@@ -339,88 +466,457 @@ impl SeoRepository {
 
     /// 内容排查候选行：SQL 谓词为精确问题判定的**超集**（too_long 用
     /// char_length > 上限/2 粗筛，显示长度在服务层精确计算），服务层
-    /// 再算 issues 并按 issue_type 过滤分页。`keyword` 按名称/SN 模糊。
-    ///
-    /// 范围 = 可索引对象（与 sitemap 一致）：商品上架未删、分类/文章显示。
+    /// 再算 issues 落 seo_issue 表。范围 = 可索引对象（与 sitemap
+    /// 一致）：商品上架未删、分类/文章显示。
     pub async fn issue_candidates(
         &self,
         object_type: &str,
         slug_required: bool,
-        keyword: Option<&str>,
     ) -> Result<Vec<SeoIssueCandidateRow>> {
-        let kw = keyword.map(str::trim).filter(|s| !s.is_empty());
-        let like = kw.map(|k| format!("%{k}%"));
-        // 各类型: (表, id列, 名称列, 图片列, sn列, slug列, seo_title列,
-        //          keywords列, 描述列, 范围谓词, 有效标题表达式)
-        let (table, id, name, image, sn, slug, seo_title, keywords, desc, scope, title_expr) =
-            match object_type {
-                "category" => (
-                    "category", "category_id", "category_name", "NULLIF(category_pic, '')",
-                    "NULL::text", "seo_identification", "NULLIF(seo_title, '')",
-                    "NULLIF(keywords, '')", "NULLIF(category_desc, '')", "is_show = 1",
-                    "COALESCE(NULLIF(btrim(seo_title), ''), btrim(category_name))",
-                ),
-                "article" => (
-                    "article", "article_id", "article_title", "NULLIF(article_thumb, '')",
-                    "NULLIF(article_sn, '')", "NULL::text", "NULL::text",
-                    "NULLIF(keywords, '')", "NULLIF(description, '')", "is_show = 1",
-                    "btrim(article_title)",
-                ),
-                _ => (
-                    "product", "product_id", "product_name",
-                    "COALESCE(NULLIF(pic_thumb, ''), NULLIF(pic_url, ''))",
-                    "NULLIF(product_sn, '')", "seo_identification", "NULL::text",
-                    "NULLIF(keywords, '')", "NULLIF(product_brief, '')",
-                    "product_status = 1 AND is_delete = 0", "btrim(product_name)",
-                ),
-            };
+        let c = object_columns(object_type);
         let slug_pred = if slug_required && object_type != "article" {
             " OR seo_identification IS NULL OR btrim(seo_identification) = ''"
         } else {
             ""
         };
+        let sql = format!(
+            "SELECT {id} AS object_id, {name} AS name, {image} AS image, {sn} AS sn, \
+             {slug} AS seo_identification, NULLIF(seo_title, '') AS seo_title, \
+             NULLIF(seo_description, '') AS seo_description, \
+             {keywords} AS keywords, {desc} AS description, \
+             EXISTS (SELECT 1 FROM {table} dup WHERE {dup_scope} \
+               AND dup.{id} <> {table}.{id} \
+               AND {dup_title} = {title} AND {title} <> '') AS duplicate_title \
+             FROM {table} WHERE {scope} AND ( \
+               {title} = '' \
+               OR char_length({title}) > 30 \
+               OR {desc} IS NULL \
+               OR char_length(COALESCE({desc}, '')) > 80 \
+               OR {keywords} IS NULL{slug_pred} \
+               OR EXISTS (SELECT 1 FROM {table} dup2 WHERE {dup2_scope} \
+                    AND dup2.{id} <> {table}.{id} \
+                    AND {dup2_title} = {title} AND {title} <> '') \
+             ) ORDER BY {id} DESC",
+            id = c.id,
+            name = c.name,
+            image = c.image,
+            sn = c.sn,
+            slug = c.slug,
+            keywords = c.keywords,
+            desc = c.desc_expr(),
+            table = c.table,
+            scope = c.scope_expr(""),
+            title = c.title_expr(""),
+            dup_title = c.title_expr("dup."),
+            dup2_title = c.title_expr("dup2."),
+            dup_scope = c.scope_expr("dup."),
+            dup2_scope = c.scope_expr("dup2."),
+        );
+        sqlx::query_as::<_, SeoIssueCandidateRow>(&sql)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_err)
+    }
+
+    /// 单对象候选行（对象保存后单点刷新用）：不限问题谓词，只限可索引
+    /// 范围；返回 `None` = 对象不存在或不在可索引范围（刷新即清标记）。
+    pub async fn issue_candidate_one(
+        &self,
+        object_type: &str,
+        object_id: i32,
+    ) -> Result<Option<SeoIssueCandidateRow>> {
+        let c = object_columns(object_type);
+        let sql = format!(
+            "SELECT {id} AS object_id, {name} AS name, {image} AS image, {sn} AS sn, \
+             {slug} AS seo_identification, NULLIF(seo_title, '') AS seo_title, \
+             NULLIF(seo_description, '') AS seo_description, \
+             {keywords} AS keywords, {desc} AS description, \
+             EXISTS (SELECT 1 FROM {table} dup WHERE {dup_scope} \
+               AND dup.{id} <> {table}.{id} \
+               AND {dup_title} = {title} AND {title} <> '') AS duplicate_title \
+             FROM {table} WHERE {scope} AND {id} = $1",
+            id = c.id,
+            name = c.name,
+            image = c.image,
+            sn = c.sn,
+            slug = c.slug,
+            keywords = c.keywords,
+            desc = c.desc_expr(),
+            table = c.table,
+            scope = c.scope_expr(""),
+            title = c.title_expr(""),
+            dup_title = c.title_expr("dup."),
+            dup_scope = c.scope_expr("dup."),
+        );
+        sqlx::query_as::<_, SeoIssueCandidateRow>(&sql)
+            .bind(object_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(map_err)
+    }
+
+    /// 同类型可索引范围内有效标题相同的其他对象 ID（标题变更后刷新
+    /// duplicate_title 同伴标记用，封顶 200 防异常数据放大）。
+    pub async fn ids_by_effective_title(
+        &self,
+        object_type: &str,
+        title: &str,
+        exclude_id: i32,
+    ) -> Result<Vec<i32>> {
+        let c = object_columns(object_type);
+        let sql = format!(
+            "SELECT {id} FROM {table} WHERE {scope} AND {id} <> $1 \
+             AND {title} = $2 AND $2 <> '' ORDER BY {id} LIMIT 200",
+            id = c.id,
+            table = c.table,
+            scope = c.scope_expr(""),
+            title = c.title_expr(""),
+        );
+        let rows: Vec<(i32,)> = sqlx::query_as(&sql)
+            .bind(exclude_id)
+            .bind(title.trim())
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_err)?;
+        Ok(rows.into_iter().map(|(id,)| id).collect())
+    }
+
+    // ————————————————— 对象级 SEO（v6 objectSeo/saveObjectSeo） —————————————————
+
+    /// 读对象 SEO 字段（不限可索引范围，抽屉直改口径）。
+    pub async fn find_object_seo(
+        &self,
+        object_type: &str,
+        object_id: i32,
+    ) -> Result<Option<ObjectSeoRow>> {
+        let c = object_columns(object_type);
+        let sql = format!(
+            "SELECT {id} AS object_id, {name} AS name, {sn} AS sn, \
+             NULLIF(seo_title, '') AS seo_title, \
+             NULLIF(seo_description, '') AS seo_description, \
+             {slug} AS seo_identification, {keywords} AS keywords, \
+             NULLIF({desc_fallback}, '') AS description \
+             FROM {table} WHERE {id} = $1",
+            id = c.id,
+            name = c.name,
+            sn = c.sn,
+            slug = c.slug,
+            keywords = c.keywords,
+            desc_fallback = c.desc_fallback,
+            table = c.table,
+        );
+        sqlx::query_as::<_, ObjectSeoRow>(&sql)
+            .bind(object_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(map_err)
+    }
+
+    /// SEO 标识是否已被同类型其他对象占用（存量无唯一索引，服务层判重；
+    /// 大小写敏感与反查口径一致，标识写入已校验小写）。
+    pub async fn seo_identification_taken(
+        &self,
+        object_type: &str,
+        slug: &str,
+        exclude_id: i32,
+    ) -> Result<bool> {
+        if object_type == "article" {
+            return Ok(false);
+        }
+        let c = object_columns(object_type);
+        let sql = format!(
+            "SELECT EXISTS (SELECT 1 FROM {table} \
+             WHERE seo_identification = $1 AND {id} <> $2)",
+            table = c.table,
+            id = c.id,
+        );
+        let row: (bool,) = sqlx::query_as(&sql)
+            .bind(slug)
+            .bind(exclude_id)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_err)?;
+        Ok(row.0)
+    }
+
+    /// 写对象 SEO 字段（`None` = 清空回落；文章无标识列不写 slug）。
+    /// 返回受影响行数（0 = 对象不存在）。
+    pub async fn update_object_seo(
+        &self,
+        object_type: &str,
+        object_id: i32,
+        seo_title: Option<&str>,
+        seo_description: Option<&str>,
+        seo_identification: Option<&str>,
+    ) -> Result<u64> {
+        let c = object_columns(object_type);
+        let res = if object_type == "article" {
+            sqlx::query(&format!(
+                "UPDATE {table} SET seo_title = $1, seo_description = $2 WHERE {id} = $3",
+                table = c.table,
+                id = c.id,
+            ))
+            .bind(seo_title)
+            .bind(seo_description)
+            .bind(object_id)
+            .execute(&self.pool)
+            .await
+        } else {
+            sqlx::query(&format!(
+                "UPDATE {table} SET seo_title = $1, seo_description = $2, \
+                 seo_identification = $3 WHERE {id} = $4",
+                table = c.table,
+                id = c.id,
+            ))
+            .bind(seo_title)
+            .bind(seo_description)
+            .bind(seo_identification)
+            .bind(object_id)
+            .execute(&self.pool)
+            .await
+        }
+        .map_err(map_err)?;
+        Ok(res.rows_affected())
+    }
+
+    // ————————————————— 内容检查落表（seo_issue） —————————————————
+
+    /// 单对象问题标记整体替换（删旧插新，事务原子；空集 = 清除）。
+    pub async fn replace_object_issues(
+        &self,
+        object_type: &str,
+        object_id: i32,
+        issues: &[String],
+        now: i64,
+    ) -> Result<()> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        sqlx::query("DELETE FROM seo_issue WHERE object_type = $1 AND object_id = $2")
+            .bind(object_type)
+            .bind(object_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?;
+        for issue in issues {
+            sqlx::query(
+                "INSERT INTO seo_issue (object_type, object_id, issue_type, create_time, update_time) \
+                 VALUES ($1, $2, $3, $4, $4) \
+                 ON CONFLICT (object_type, object_id, issue_type) DO UPDATE SET update_time = EXCLUDED.update_time",
+            )
+            .bind(object_type)
+            .bind(object_id)
+            .bind(issue)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?;
+        }
+        tx.commit().await.map_err(map_err)?;
+        Ok(())
+    }
+
+    /// 全量问题标记整体替换（重算落表，事务原子、幂等：同输入同结果）。
+    /// `rows` 为 (object_type, object_id, issue_type) 三元组。
+    pub async fn replace_all_issues(
+        &self,
+        rows: &[(String, i32, String)],
+        now: i64,
+    ) -> Result<()> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        sqlx::query("DELETE FROM seo_issue")
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?;
+        // 多行 VALUES 分块插入（200 行/块 = 1000 参数，远低于 PG 上限）
+        for chunk in rows.chunks(200) {
+            let mut sql = String::from(
+                "INSERT INTO seo_issue (object_type, object_id, issue_type, create_time, update_time) VALUES ",
+            );
+            for i in 0..chunk.len() {
+                if i > 0 {
+                    sql.push_str(", ");
+                }
+                let base = i * 5;
+                sql.push_str(&format!(
+                    "(${}, ${}, ${}, ${}, ${})",
+                    base + 1,
+                    base + 2,
+                    base + 3,
+                    base + 4,
+                    base + 5
+                ));
+            }
+            sql.push_str(
+                " ON CONFLICT (object_type, object_id, issue_type) DO UPDATE SET update_time = EXCLUDED.update_time",
+            );
+            let mut q = sqlx::query(&sql);
+            for (object_type, object_id, issue_type) in chunk {
+                q = q.bind(object_type).bind(object_id).bind(issue_type).bind(now).bind(now);
+            }
+            q.execute(&mut *tx).await.map_err(map_err)?;
+        }
+        tx.commit().await.map_err(map_err)?;
+        Ok(())
+    }
+
+    /// 落表问题分页：返回 (有问题对象总数, 本页 (object_id, 全部问题标记))。
+    /// `issue_type` 过滤含该问题的对象，标记仍返回该对象全部问题；
+    /// `keyword` 按名称（商品另含编码）模糊，与旧实时口径一致。
+    pub async fn stored_issue_page(
+        &self,
+        object_type: &str,
+        issue_type: Option<&str>,
+        keyword: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<(i64, Vec<(i32, Vec<String>)>)> {
+        let c = object_columns(object_type);
+        let like = keyword
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|k| format!("%{k}%"));
+        // 过滤子集：seo_issue 行按类型/问题过滤后按对象聚合，
+        // keyword 需联对象表按名称/编码匹配
+        let kw_join = if like.is_some() {
+            format!(" JOIN {table} o ON o.{id} = si.object_id", table = c.table, id = c.id)
+        } else {
+            String::new()
+        };
         let kw_pred = if like.is_some() {
             if object_type == "product" {
-                " AND (product_name ILIKE ? OR product_sn ILIKE ?)"
+                " AND (o.product_name ILIKE ? OR o.product_sn ILIKE ?)".to_string()
             } else {
-                // 名称列占位，见下方 format 替换
-                " AND __NAME__ ILIKE ?"
+                format!(" AND o.{} ILIKE ?", c.name)
             }
+        } else {
+            String::new()
+        };
+        let issue_pred = if issue_type.is_some() {
+            " AND si.issue_type = ?"
         } else {
             ""
         };
-        let sql = format!(
-            "SELECT {id} AS object_id, {name} AS name, {image} AS image, {sn} AS sn, \
-             {slug} AS seo_identification, {seo_title} AS seo_title, \
-             {keywords} AS keywords, {desc} AS description, \
-             EXISTS (SELECT 1 FROM {table} dup WHERE dup.{scope} \
-               AND dup.{id} <> {table}.{id} \
-               AND {dup_title} = {title_expr} AND {title_expr} <> '') AS duplicate_title \
-             FROM {table} WHERE {scope}{kw_pred} AND ( \
-               btrim({name}) = '' \
-               OR char_length({title_expr}) > 30 \
-               OR {desc} IS NULL OR btrim({desc}) = '' \
-               OR char_length(COALESCE({desc}, '')) > 80 \
-               OR {keywords} IS NULL OR btrim({keywords}) = ''{slug_pred} \
-               OR EXISTS (SELECT 1 FROM {table} dup2 WHERE dup2.{scope} \
-                    AND dup2.{id} <> {table}.{id} \
-                    AND {dup_title2} = {title_expr} AND {title_expr} <> '') \
-             ) ORDER BY {id} DESC",
-            dup_title = title_expr.replace(&format!("btrim({name})"), &format!("btrim(dup.{name})"))
-                .replace("btrim(seo_title)", "btrim(dup.seo_title)"),
-            dup_title2 = title_expr.replace(&format!("btrim({name})"), &format!("btrim(dup2.{name})"))
-                .replace("btrim(seo_title)", "btrim(dup2.seo_title)"),
+        let filtered = format!(
+            "SELECT si.object_id FROM seo_issue si{kw_join} \
+             WHERE si.object_type = ?{issue_pred}{kw_pred} GROUP BY si.object_id"
         );
-        let sql = sql.replace("__NAME__", name);
-        let sql = crate::db::to_pg_placeholders(&sql);
-        let mut q = sqlx::query_as::<_, SeoIssueCandidateRow>(&sql);
+        let count_sql = crate::db::to_pg_placeholders(&format!(
+            "SELECT COUNT(*) FROM ({filtered}) f"
+        ));
+        let mut q = sqlx::query_as::<_, (i64,)>(&count_sql).bind(object_type);
+        if let Some(issue) = issue_type {
+            q = q.bind(issue);
+        }
         if let Some(like) = &like {
             q = q.bind(like.clone());
             if object_type == "product" {
                 q = q.bind(like.clone());
             }
         }
+        let total = q.fetch_one(&self.pool).await.map_err(map_err)?.0;
+
+        let page_sql = crate::db::to_pg_placeholders(&format!(
+            "SELECT f.object_id, \
+             (SELECT array_agg(issue_type ORDER BY issue_type) FROM seo_issue \
+              WHERE object_type = ? AND object_id = f.object_id) AS issues \
+             FROM ({filtered}) f ORDER BY f.object_id DESC LIMIT ? OFFSET ?"
+        ));
+        let mut q = sqlx::query_as::<_, (i32, Vec<String>)>(&page_sql).bind(object_type);
+        // filtered 子查询的参数在 SQL 文本中位于 array_agg 子查询之后，
+        // 占位符按文本序编号：object_type(聚合) → filtered 内参数 → limit/offset
+        q = q.bind(object_type);
+        if let Some(issue) = issue_type {
+            q = q.bind(issue);
+        }
+        if let Some(like) = &like {
+            q = q.bind(like.clone());
+            if object_type == "product" {
+                q = q.bind(like.clone());
+            }
+        }
+        let rows = q
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_err)?;
+        Ok((total, rows))
+    }
+
+    /// 按 ID 批量取问题对象展示行（落表分页的展示投影，不限可索引
+    /// 范围——标记与对象状态的同步靠重算/单点刷新，列表如实展示）。
+    pub async fn issue_display_rows(
+        &self,
+        object_type: &str,
+        ids: &[i32],
+    ) -> Result<Vec<SeoIssueCandidateRow>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let c = object_columns(object_type);
+        let placeholders = std::iter::repeat_n("?", ids.len()).collect::<Vec<_>>().join(",");
+        let sql = crate::db::to_pg_placeholders(&format!(
+            "SELECT {id} AS object_id, {name} AS name, {image} AS image, {sn} AS sn, \
+             {slug} AS seo_identification, NULLIF(seo_title, '') AS seo_title, \
+             NULLIF(seo_description, '') AS seo_description, \
+             {keywords} AS keywords, {desc} AS description, \
+             FALSE AS duplicate_title \
+             FROM {table} WHERE {id} IN ({placeholders})",
+            id = c.id,
+            name = c.name,
+            image = c.image,
+            sn = c.sn,
+            slug = c.slug,
+            keywords = c.keywords,
+            desc = c.desc_expr(),
+            table = c.table,
+        ));
+        let mut q = sqlx::query_as::<_, SeoIssueCandidateRow>(&sql);
+        for id in ids {
+            q = q.bind(*id);
+        }
         q.fetch_all(&self.pool).await.map_err(map_err)
+    }
+
+    /// 各类型有问题对象数（读 seo_issue 落表，概览 issueCounts）。
+    pub async fn stored_issue_object_counts(&self) -> Result<(i64, i64, i64)> {
+        let row: (i64, i64, i64) = sqlx::query_as(
+            "SELECT \
+             (SELECT COUNT(DISTINCT object_id) FROM seo_issue WHERE object_type = 'product'), \
+             (SELECT COUNT(DISTINCT object_id) FROM seo_issue WHERE object_type = 'category'), \
+             (SELECT COUNT(DISTINCT object_id) FROM seo_issue WHERE object_type = 'article')",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row)
+    }
+
+    /// 写 config 单值（内容检查初始化标记 seoIssueInitialized 用；
+    /// config 无 biz_code 唯一键，先更新后插入）。
+    pub async fn upsert_config_val(&self, code: &str, value: &str, now: i64) -> Result<()> {
+        let res = sqlx::query(
+            "UPDATE config SET biz_val = $1, update_time = $2 WHERE biz_code = $3 AND is_del = 0",
+        )
+        .bind(value)
+        .bind(now)
+        .bind(code)
+        .execute(&self.pool)
+        .await
+        .map_err(map_err)?;
+        if res.rows_affected() == 0 {
+            sqlx::query(
+                "INSERT INTO config (biz_code, biz_val, create_time, create_by_id, create_by_name, \
+                 update_time, update_by_id, update_by_name, is_del) \
+                 VALUES ($1, $2, $3, 0, 'system', $3, 0, 'system', 0)",
+            )
+            .bind(code)
+            .bind(value)
+            .bind(now)
+            .execute(&self.pool)
+            .await
+            .map_err(map_err)?;
+        }
+        Ok(())
     }
 
 }

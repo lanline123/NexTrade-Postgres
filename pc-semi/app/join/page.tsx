@@ -28,7 +28,7 @@ function read(value: string | string[] | undefined): string {
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-    title: t('招商入驻 · 万物新生'),
+    title: t('招商入驻'),
     description: t('招商计划、合作模式、招商标准与入驻入口。'),
   };
 }

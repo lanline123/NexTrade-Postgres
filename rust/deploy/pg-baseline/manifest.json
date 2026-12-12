@@ -830,6 +830,198 @@
       "appendix": 0
     },
     {
+      "file": "rust/migrations/068_ai_reception.sql",
+      "structure": 8,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/069_ai_knowledge.sql",
+      "structure": 9,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/070_ai_cost_guard.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/071_ai_guide_image_url.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/072_permission_authority_seed.sql",
+      "structure": 0,
+      "seed": 519,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/073_delayed_task_authority.sql",
+      "structure": 0,
+      "seed": 1,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/074_fix2b_orphan_entries.sql",
+      "structure": 0,
+      "seed": 2,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/075_refund_credit_leg.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/076_govern_override_authority.sql",
+      "structure": 0,
+      "seed": 1,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/077_wechat_shipping_report.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/078_local_delivery_over_range.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/079_rate_email_consume.sql",
+      "structure": 0,
+      "seed": 0,
+      "fixup": 1,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/080_platform_timezone.sql",
+      "structure": 0,
+      "seed": 1,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/081_ai_kefu_session.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/082_invoice_chain.sql",
+      "structure": 41,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/083_member_benefit_authority.sql",
+      "structure": 0,
+      "seed": 9,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/084_order_shipment_parcel.sql",
+      "structure": 7,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/085_ai_unmatched_question.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/086_product_audit_queue.sql",
+      "structure": 2,
+      "seed": 1,
+      "fixup": 1,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/087_logistics_api_log_shipment.sql",
+      "structure": 3,
+      "seed": 1,
+      "fixup": 1,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/088_ai_shop_data.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/089_vendor_settlement_user_cash_log.sql",
+      "structure": 22,
+      "seed": 2,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/090_seo_tdk_templates.sql",
+      "structure": 0,
+      "seed": 3,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/091_seo_object_issue.sql",
+      "structure": 17,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
       "file": "rust/migrations/2026-11-18_cross_border_us_ca_region.sql",
       "structure": 0,
       "seed": 4,
@@ -1210,12 +1402,12 @@
   ],
   "counts": {
     "layer1_tables": 322,
-    "known_tables_total": 461,
+    "known_tables_total": 478,
     "duplicate_definitions": 15,
     "unsigned_dropped": 57,
     "on_update_dropped": 12,
     "index_prefix_dropped": 1,
-    "baseline_statements": 5796
+    "baseline_statements": 5924
   },
   "duplicate_table_definitions": {
     "shop_member": [
@@ -1281,12 +1473,12 @@
   },
   "outputs": {
     "baseline.sql": {
-      "bytes": 881959,
-      "sha256": "18372c07663670ecf1266d2dffd15aed320c6756d2509772acfd3f67cc53a7e1"
+      "bytes": 920027,
+      "sha256": "e3688a3078ef174b5a397197e12be3ee4821ffcb4c5e0d21338ac2bb8ef23a3b"
     },
     "seed.sql": {
-      "bytes": 1446285,
-      "sha256": "28552513b4e24ea19ff0f7bda50bab547f004b030ef828ef380aa513e1b75f39"
+      "bytes": 1675226,
+      "sha256": "bcf5bfc3e240b1ec89e33174e12f709701f960017e0f5c12ffe746fca8e303b9"
     }
   }
 }

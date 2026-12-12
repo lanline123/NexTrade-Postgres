@@ -81,6 +81,9 @@ pub struct Category {
     pub seo_title: String,
     /// 分类短名 [NOT NULL]
     pub short_name: String,
+    /// SEO描述（迁移 0XX，空回落 category_desc；sqlx(default) 兼容迁移未执行缺列）
+    #[sqlx(default)]
+    pub seo_description: Option<String>,
     /// 分类图片 [NOT NULL]
     pub category_pic: String,
     /// 分类图标 [NOT NULL]
@@ -294,6 +297,12 @@ pub struct Product {
     pub product_name: String,
     /// SEO标识
     pub seo_identification: Option<String>,
+    /// SEO标题（迁移 0XX，空回落商品名称；sqlx(default) 兼容迁移未执行缺列）
+    #[sqlx(default)]
+    pub seo_title: Option<String>,
+    /// SEO描述（迁移 0XX，空回落商品描述）
+    #[sqlx(default)]
+    pub seo_description: Option<String>,
     /// 商品的唯一货号 [NOT NULL]
     pub product_sn: String,
     /// 条形编码

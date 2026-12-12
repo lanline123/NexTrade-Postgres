@@ -213,7 +213,7 @@ export function CategoryNav({ module }: ModuleProps) {
                     style={{ flex: `0 0 calc(100% / ${displayNum})`, maxWidth: `calc(100% / ${displayNum})` }}
                   >
                     <a
-                      href={item.seoLink || `/list?categoryId=${item.categoryId ?? ''}`}
+                      href={item.seoLink || `/category/${item.categoryId ?? ''}`}
                       target="_blank"
                       rel="noreferrer"
                       title={item.categoryName || ''}

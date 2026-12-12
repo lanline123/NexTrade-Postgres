@@ -4,9 +4,11 @@ import {
   Button,
   Card,
   Descriptions,
+  Form,
   Input,
   Pagination,
   Select,
+  SideSheet,
   Spin,
   TabPane,
   Table,
@@ -21,7 +23,9 @@ import { useI18n } from '../i18n';
 /**
  * 收录检查 / 内容排查（原版有 · v6.0.1，SeoIndexingService / SeoIssueService）。
  * 接口：GET /setting/seo/indexing、POST /setting/seo/indexing/check、
- * GET /setting/seo/issues。检查目标为全局设置里的 PC 端域名（pcDomain）。
+ * GET /setting/seo/issues（读 seo_issue 落表）、POST /setting/seo/issues/recheck、
+ * GET /setting/seo/objectSeo、POST /setting/seo/saveObjectSeo（编辑抽屉直改）。
+ * 检查目标为全局设置里的 PC 端域名（pcDomain）。
  */
 
 const { Text } = Typography;
@@ -47,10 +51,23 @@ interface IssueRow {
   sn?: string;
   issues: string[];
   seoIdentification?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   url?: string;
   title?: string;
   titleLength?: number;
   descriptionLength?: number;
+}
+
+interface ObjectSeo {
+  objectType: string;
+  objectId: number;
+  name: string;
+  sn?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoIdentification?: string;
+  issues?: string[];
 }
 
 const CHECK_LABELS: Record<string, string> = {
@@ -105,6 +122,11 @@ export default function SeoCheckPage() {
   const [issueTotal, setIssueTotal] = useState(0);
   const [issuePage, setIssuePage] = useState(1);
   const [issuesLoading, setIssuesLoading] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+  const [drawerRow, setDrawerRow] = useState<IssueRow | null>(null);
+  const [drawerData, setDrawerData] = useState<ObjectSeo | null>(null);
+  const [drawerLoading, setDrawerLoading] = useState(false);
+  const [drawerSaving, setDrawerSaving] = useState(false);
 
   const loadOverview = useCallback(async () => {
     setOverviewLoading(true);
@@ -153,6 +175,63 @@ export default function SeoCheckPage() {
       Toast.error({ content: error instanceof Error ? error.message : t('收录检查失败') });
     } finally {
       setChecking(false);
+    }
+  };
+
+  const runRecheck = async () => {
+    setRechecking(true);
+    try {
+      const res = await apiPost<{ totalIssues?: number }>('/setting/seo/issues/recheck');
+      Toast.success({
+        content: `${t('内容检查已重新计算')}（${t('问题标记')} ${res?.totalIssues ?? 0}）`,
+      });
+      setIssuePage(1);
+      await Promise.all([loadIssues(), loadOverview()]);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('重新检查失败') });
+    } finally {
+      setRechecking(false);
+    }
+  };
+
+  const openDrawer = async (row: IssueRow) => {
+    setDrawerRow(row);
+    setDrawerData(null);
+    setDrawerLoading(true);
+    try {
+      const data = await apiGet<ObjectSeo>('/setting/seo/objectSeo', {
+        objectType: row.objectType,
+        objectId: row.objectId,
+      });
+      setDrawerData(data);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('加载 SEO 信息失败') });
+      setDrawerRow(null);
+    } finally {
+      setDrawerLoading(false);
+    }
+  };
+
+  const saveDrawer = async (values: Record<string, any>) => {
+    if (!drawerRow) return;
+    setDrawerSaving(true);
+    try {
+      await apiPost('/setting/seo/saveObjectSeo', {
+        objectType: drawerRow.objectType,
+        objectId: drawerRow.objectId,
+        seoTitle: values.seoTitle || '',
+        seoDescription: values.seoDescription || '',
+        seoIdentification:
+          drawerRow.objectType === 'article' ? undefined : values.seoIdentification || '',
+      });
+      Toast.success({ content: t('SEO 信息已保存') });
+      setDrawerRow(null);
+      setDrawerData(null);
+      await Promise.all([loadIssues(), loadOverview()]);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('保存 SEO 信息失败') });
+    } finally {
+      setDrawerSaving(false);
     }
   };
 
@@ -252,6 +331,9 @@ export default function SeoCheckPage() {
               }}
             />
             <Button onClick={() => void loadIssues()}>{t('查询')}</Button>
+            <Button loading={rechecking} onClick={() => void runRecheck()}>
+              {t('重新检查')}
+            </Button>
           </div>
           <Spin spinning={issuesLoading}>
             <Table
@@ -295,6 +377,11 @@ export default function SeoCheckPage() {
                   render: (v: number) => v ?? 0,
                 },
                 {
+                  title: t('SEO标题'),
+                  dataIndex: 'seoTitle',
+                  render: (v: string) => v || '-',
+                },
+                {
                   title: t('页面链接'),
                   render: (_: unknown, row: IssueRow) =>
                     row.url ? (
@@ -304,6 +391,15 @@ export default function SeoCheckPage() {
                     ) : (
                       '-'
                     ),
+                },
+                {
+                  title: t('操作'),
+                  width: 90,
+                  render: (_: unknown, row: IssueRow) => (
+                    <Button theme="borderless" type="primary" onClick={() => void openDrawer(row)}>
+                      {t('编辑')}
+                    </Button>
+                  ),
                 },
               ]}
             />
@@ -317,6 +413,84 @@ export default function SeoCheckPage() {
           </Spin>
         </Card>
       </TabPane>
+      <SideSheet
+        title={
+          drawerRow
+            ? `${t('编辑 SEO')} — ${t(TYPE_LABELS[drawerRow.objectType] || drawerRow.objectType)}`
+            : t('编辑 SEO')
+        }
+        visible={Boolean(drawerRow)}
+        width={640}
+        onCancel={() => {
+          setDrawerRow(null);
+          setDrawerData(null);
+        }}
+        footer={null}
+      >
+        <Spin spinning={drawerLoading}>
+          {drawerRow && drawerData ? (
+            <Form
+              key={`${drawerData.objectType}-${drawerData.objectId}`}
+              labelPosition="top"
+              initValues={{
+                seoTitle: drawerData.seoTitle || '',
+                seoDescription: drawerData.seoDescription || '',
+                seoIdentification: drawerData.seoIdentification || '',
+              }}
+              onSubmit={(values) => void saveDrawer(values)}
+            >
+              <Descriptions
+                data={[
+                  { key: t('对象'), value: drawerData.name || '-' },
+                  ...(drawerData.sn ? [{ key: t('编号'), value: drawerData.sn }] : []),
+                  {
+                    key: t('当前问题'),
+                    value: (drawerData.issues || []).length
+                      ? (drawerData.issues || []).map((i) => t(ISSUE_LABELS[i] || i)).join('、')
+                      : t('无'),
+                  },
+                ]}
+              />
+              <Form.Input
+                field="seoTitle"
+                label={t('SEO标题')}
+                placeholder={t('留空时使用名称（最多 150 个字符）')}
+                maxLength={150}
+                showClear
+              />
+              <Form.TextArea
+                field="seoDescription"
+                label={t('SEO描述')}
+                placeholder={t('留空时使用对象描述（最多 400 个字符）')}
+                maxLength={400}
+                autosize={{ minRows: 3, maxRows: 6 }}
+              />
+              {drawerRow.objectType !== 'article' ? (
+                <Form.Input
+                  field="seoIdentification"
+                  label={t('SEO标识')}
+                  placeholder={t('小写字母、数字与中划线，留空清除')}
+                  maxLength={80}
+                  showClear
+                />
+              ) : null}
+              <div className="modal-footer">
+                <Button
+                  onClick={() => {
+                    setDrawerRow(null);
+                    setDrawerData(null);
+                  }}
+                >
+                  {t('取消')}
+                </Button>
+                <Button theme="solid" type="primary" htmlType="submit" loading={drawerSaving}>
+                  {t('保存')}
+                </Button>
+              </div>
+            </Form>
+          ) : null}
+        </Spin>
+      </SideSheet>
     </Tabs>
   );
 }

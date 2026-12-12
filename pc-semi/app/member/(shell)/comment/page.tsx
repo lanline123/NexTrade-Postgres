@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import CommentCenterClient from '@/components/CommentCenterClient';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '评价晒单 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '评价晒单', robots: { index: false, follow: false } };
 
 export default function CommentCenterPage({ searchParams }: { searchParams?: { [key: string]: string | string[] | undefined } }) {
   // 旧版 List.vue：orderType query 初始化 Tab（0 待评价 / 1 待晒单 / 2 已评价）

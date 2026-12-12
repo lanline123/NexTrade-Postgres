@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-  title: t('活动专题 · 万物新生'),
+  title: t('活动专题'),
   description: t('活动专题装修页面。'),
 };
 }

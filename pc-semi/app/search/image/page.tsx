@@ -5,7 +5,7 @@ import { getPcHeader } from '@/lib/api';
 import type { PcHeaderConfig } from '@/decorate/types';
 
 export const metadata: Metadata = {
-  title: '以图搜图 · 万物新生',
+  title: '以图搜图',
   robots: { index: false, follow: false },
 };
 

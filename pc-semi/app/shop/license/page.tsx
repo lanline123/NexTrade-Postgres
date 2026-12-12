@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-    title: t('网店经营者营业执照信息 · 万物新生'),
+    title: t('网店经营者营业执照信息'),
   };
 }
 

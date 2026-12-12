@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-    title: t('积分换购 · 万物新生'),
+    title: t('积分换购'),
     description: t('积分换购商品列表，积分加金额兑换好物。'),
   };
 }

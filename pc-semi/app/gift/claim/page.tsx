@@ -6,7 +6,7 @@ import { getPcHeader } from '@/lib/api';
 
 import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '领取礼物 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '领取礼物', robots: { index: false, follow: false } };
 
 /**
  * 礼物领取页（我方新增，路由 /gift/claim?token=）。

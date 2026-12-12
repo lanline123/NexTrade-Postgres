@@ -5,7 +5,7 @@ import { getHeaderBootstrap, getPcLoginDecorate } from '@/lib/api';
 import { serverDecorateLocaleCode } from '@/i18n/server';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '注册 · 万物新生' };
+export const metadata: Metadata = { title: '注册' };
 
 /**
  * PC 注册页（与登录页同构：双栏卡片整屏构图）

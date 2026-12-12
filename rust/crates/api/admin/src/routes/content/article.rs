@@ -176,6 +176,8 @@ struct ArticleSaveDTO {
     is_top: Option<i32>,
     click_count: Option<i32>,
     link: Option<String>,
+    seo_title: Option<String>,
+    seo_description: Option<String>,
 }
 
 impl ArticleSaveDTO {
@@ -215,6 +217,8 @@ impl ArticleSaveDTO {
             is_top: self.is_top.unwrap_or(0),
             click_count: self.click_count.unwrap_or(0),
             link: self.link.unwrap_or_default(),
+            seo_title: self.seo_title,
+            seo_description: self.seo_description,
         }
     }
 }

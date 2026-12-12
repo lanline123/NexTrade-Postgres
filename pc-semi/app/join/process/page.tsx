@@ -15,7 +15,7 @@ import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
  *       > .module-part.part-{index}.size-{item.size} × N > h3.part-title.title-{item.align} + span.content(v-html)
  */
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '入驻流程 · 万物新生' };
+export const metadata: Metadata = { title: '入驻流程' };
 
 export default async function JoinProcessPage() {
   const t = getServerT();

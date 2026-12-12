@@ -2,13 +2,16 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { buildH5Url, isCrawlerUserAgent, mapPcPathToH5 } from '@/lib/seo-mobile';
 
 /**
  * 移动端浏览器自动跳转 H5（对齐旧版 view/pc app.vue handlerToMobile + isMobileBrowser）。
  *
  * - 条件：移动 UA（或微信浏览器 + 触屏）&& 后台 base 配置 autoRedirect === 1
  * - 目标：base 配置 h5Domain（缺省回落 /mobile）
- * - 商品页映射：/item/:sn → H5 pages/product/index?sn=（seo slug 取最后一段数字，对齐旧版）
+ * - 页面映射与服务端 middleware/alternate 共用 seo-mobile 映射表
+ *   （home/product/category/article/shop）；无法映射回落 H5 首页（旧行为）
+ * - 服务端已 302 的页面到不了这里；本组件是服务端配置读不到等情形的兜底
  * - 防循环：目标与当前同源同路径时跳过；PC 根页不跳回自身
  * - /activity 自定义页不跳（对齐旧版 route.path !== '/activity' 分支）
  */
@@ -34,42 +37,30 @@ export default function MobileRedirect() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!isMobileBrowser()) return;
+    if (isCrawlerUserAgent(navigator.userAgent)) return;
     if (pathname === '/activity' || pathname.startsWith('/activity/')) return;
     // 装修预览不跳（对齐旧版 previewId 语义：预览在 PC 端看效果）
     if (new URLSearchParams(window.location.search).get('previewId')) return;
 
     const redirect = (h5Domain: string) => {
-      const baseUrl = (h5Domain || `${window.location.origin}/mobile`).trim();
-      let mobileUrl: URL;
-      try {
-        mobileUrl = new URL(baseUrl, window.location.origin);
-      } catch {
-        mobileUrl = new URL(`${window.location.origin}/mobile`);
-      }
-
       const currentUrl = new URL(window.location.href);
-      const currentPath = normalizePath(currentUrl.pathname);
-      if (mobileUrl.origin === currentUrl.origin) {
-        // 配置错误时不要把 PC 根页重定向回自身；PC 和 H5 共用域名时也避免自重定向循环
-        if (normalizePath(mobileUrl.pathname) === '/') {
-          mobileUrl.pathname = '/mobile';
-        }
-        const mobilePath = normalizePath(mobileUrl.pathname);
-        if (currentPath === mobilePath || currentPath.startsWith(`${mobilePath}/`)) {
+      // 与服务端同一映射表；无法映射回落 H5 首页（保持旧行为）
+      const suffix = mapPcPathToH5(currentUrl.pathname, currentUrl.searchParams) ?? '';
+      const target = buildH5Url(h5Domain, suffix, currentUrl.origin);
+      // 防循环：目标与当前同址、或已在 H5 路径内时不跳
+      if (target === currentUrl.toString()) return;
+      try {
+        const targetUrl = new URL(target);
+        if (
+          targetUrl.origin === currentUrl.origin &&
+          normalizePath(currentUrl.pathname).startsWith(`${normalizePath(targetUrl.pathname)}/`)
+        ) {
           return;
         }
+      } catch {
+        return;
       }
-
-      // 商品详情映射：/item/<slug 或 sn> → H5 商品页 ?sn=
-      const itemMatch = currentUrl.pathname.match(/\/item\/(.+)$/);
-      const productSn = itemMatch?.[1];
-      if (productSn) {
-        const mobileBasePath = mobileUrl.pathname.replace(/\/+$/, '');
-        mobileUrl.pathname = `${mobileBasePath}/pages/product/index`;
-        mobileUrl.search = `?sn=${encodeURIComponent(productSn)}`;
-      }
-
-      window.location.replace(mobileUrl.toString());
+      window.location.replace(target);
     };
 
     fetch('/api/common/config/base')

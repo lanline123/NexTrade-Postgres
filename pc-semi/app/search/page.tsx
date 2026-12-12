@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import PcHeader from '@/components/PcHeaderWithData';
 import ProductGrid from '@/components/ProductGrid';
@@ -12,6 +13,9 @@ import PcFooter from '@/components/PcFooter';
 
 import { getServerT, resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
 import { buildLocaleAlternates, localizedPath } from '@/i18n/locale';
+import { canonicalBrandPath, canonicalCategoryPath } from '@/lib/seo-canonical';
+import { getCategorySeoChain } from '@/lib/seo-data';
+import { withMobileAlternate } from '@/lib/seo-mobile';
 export const dynamic = 'force-dynamic';
 
 /**
@@ -43,6 +47,12 @@ interface SearchPageProps extends PageProps {
   pageType?: string;
   /** 经典版 /search.v1 的两套布局：?ui=new 走 modern，默认 classic */
   variant?: 'classic' | 'modern';
+  /**
+   * SEO 落地态（SEO-2）：分类/品牌落地页复用本组件时注入。
+   * 落地态下筛选链接写回规范路径且不再带 cat/brand 参数，
+   * 且不触发 /search?cat= 的 301 归一（已在规范形态上）。
+   */
+  seoLanding?: { kind: 'category' | 'brand'; id: number };
 }
 
 interface SearchFilterCategory {
@@ -366,16 +376,28 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   // 原版口径：onlyGiftCardProduct=1 命中时页面标题显示「礼品卡」（购卡入口 = 搜索过滤，无专属频道页）
   const onlyGiftCard = readParam(searchParams?.onlyGiftCardProduct) === '1';
   const title = onlyGiftCard
-    ? t('礼品卡 · 万物新生')
+    ? t('礼品卡')
     : keyword
-      ? t('{kw} · 搜索 · 万物新生', { kw: keyword })
-      : t('搜索商品 · 万物新生');
+      ? t('{kw} · 搜索', { kw: keyword })
+      : t('搜索商品');
   const description = keyword ? t('搜索“{kw}”相关的动力电池回收设备与商品。', { kw: keyword }) : t('搜索商品、分类、品牌与回收设备。');
   const path = keyword ? `/search?keyword=${encodeURIComponent(keyword)}` : '/search';
+  // media alternate 按分类/关键词推导 H5 对应页（canonical 口径不变）
+  const cat = readParam(searchParams?.cat) || readParam(searchParams?.categoryId);
+  const alternateSearch = cat
+    ? `?cat=${encodeURIComponent(cat)}`
+    : keyword
+      ? `?keyword=${encodeURIComponent(keyword)}`
+      : '';
   return {
     title,
     description,
-    alternates: buildLocaleAlternates(path, locale),
+    alternates: await withMobileAlternate(
+      buildLocaleAlternates(path, locale),
+      '/search',
+      alternateSearch,
+      (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+    ),
     robots: keyword ? { index: false, follow: true } : { index: true, follow: true },
     openGraph: { title, description, url: localizedPath(path, locale) },
   };
@@ -408,13 +430,33 @@ const SHOP_SORTS = [
  * 复用路由（/list、/search.v1）的 pageType / variant 通过内部断言读取。
  */
 export default async function SearchPage(props: PageProps) {
-  const { searchParams, pageType, variant } = props as SearchPageProps;
+  const { searchParams, pageType, variant, seoLanding } = props as SearchPageProps;
     const t = getServerT();
   /** 所有筛选/排序/分页链接都写回当前路由，避免 /list、/search.v1 跳回 /search。 */
   const listPath = pageType || '/search';
   const keyword = readParam(searchParams?.keyword);
   const cat = readParam(searchParams?.cat) || readParam(searchParams?.categoryId);
   const brand = readParam(searchParams?.brand);
+  // canonical 规范化（SEO-2）：/search|/list 带 cat/brand 且无关键词时 301 到落地页，
+  // 其余筛选参数原样保留；带关键词的搜索结果页不归一（noindex 语义不变）。
+  if (!seoLanding && !keyword && (listPath === '/search' || listPath === '/list')) {
+    const rest = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams || {})) {
+      if (['cat', 'categoryId', 'brand'].includes(key)) continue;
+      (Array.isArray(value) ? value : [value]).forEach((item) => {
+        if (item) rest.append(key, item);
+      });
+    }
+    const suffix = rest.toString() ? `?${rest.toString()}` : '';
+    if (cat && Number(cat) > 0) {
+      const chain = await getCategorySeoChain(Number(cat)).catch(() => null);
+      const self = chain?.[chain.length - 1];
+      permanentRedirect(`${canonicalCategoryPath(Number(cat), self?.seoIdentification)}${suffix}`);
+    }
+    if (brand && Number(brand) > 0) {
+      permanentRedirect(`${canonicalBrandPath(Number(brand))}${suffix}`);
+    }
+  }
   const sort = readParam(searchParams?.sort);
   const order = readParam(searchParams?.order);
   const min = readParam(searchParams?.min) || readParam(searchParams?.priceMin);
@@ -523,8 +565,8 @@ export default async function SearchPage(props: PageProps) {
   const buildQuery = (overrides: Record<string, string | string[] | undefined>, basePage = page) => {
     const params = new URLSearchParams();
     if (keyword) params.set('keyword', keyword);
-    if (cat) params.set('cat', cat);
-    if (brand) params.set('brand', brand);
+    if (cat && seoLanding?.kind !== 'category') params.set('cat', cat);
+    if (brand && seoLanding?.kind !== 'brand') params.set('brand', brand);
     if (sort) params.set('sort', sort);
     if (order) params.set('order', order);
     if (min) params.set('min', min);

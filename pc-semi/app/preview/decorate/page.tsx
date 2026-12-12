@@ -8,7 +8,7 @@ import type { PcHeaderConfig } from '@/decorate/types';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-  title: t('装修模块回归 · 万物新生'),
+  title: t('装修模块回归'),
   robots: { index: false, follow: false },
 };
 }

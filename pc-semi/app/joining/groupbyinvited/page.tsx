@@ -7,7 +7,7 @@ import { getGrouponRecordDetail, getShopDetail } from '@/lib/api';
 import { getServerT } from '@/i18n/server';
 import { formatPrice } from '@/lib/currency';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '邀请好友参团 · 万物新生' };
+export const metadata: Metadata = { title: '邀请好友参团' };
 
 /**
  * 邀请好友参团。

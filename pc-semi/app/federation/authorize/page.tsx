@@ -6,7 +6,7 @@ import { getPcHeader } from '@/lib/api';
 
 import { serverDecorateLocaleCode } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '联邦登录授权 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '联邦登录授权', robots: { index: false, follow: false } };
 
 /**
  * 联邦登录授权页（我方新增，路由 /federation/authorize?requestId=<id>）。

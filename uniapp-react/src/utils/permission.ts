@@ -2,7 +2,7 @@ import Taro from "@tarojs/taro";
 
 import { useConfigStore } from "@/store/config";
 import { useUserStore } from "@/store/user";
-import { clearJsonLd } from "@/utils/seo";
+import { clearJsonLd, clearPageMeta } from "@/utils/seo";
 
 /**
  * 路由权限白名单（与旧 uniapp 版一致）。
@@ -88,9 +88,10 @@ export function guardPage(url: string): boolean {
     return false;
 }
 
-/** H5 端路由切换时清理上一页注入的 JSON-LD（对齐旧跳转拦截器行为） */
+/** H5 端路由切换时清理上一页注入的 JSON-LD 与页面级 meta（SEO-3 子线 C：未设 meta 的页面不继承上一页残留） */
 export function clearSeoOnNavigate() {
     if (process.env.TARO_ENV === "h5") {
         clearJsonLd();
+        clearPageMeta();
     }
 }

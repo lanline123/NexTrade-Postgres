@@ -39,7 +39,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-    title: t('店铺街 · 万物新生'),
+    title: t('店铺街'),
     description: t('平台入驻店铺列表，查看店铺热销商品。'),
   };
 }

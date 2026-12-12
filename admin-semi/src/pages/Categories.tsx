@@ -439,7 +439,18 @@ export default function Categories() {
                   ),
                 },
                 { field: 'measureUnit', label: t('数量单位'), placeholder: t('如：件') },
-                { field: 'seoTitle', label: t('SEO标题') },
+                { field: 'seoTitle', label: t('SEO标题'), placeholder: t('留空时使用分类名称') },
+                {
+                  field: 'seoDescription',
+                  label: t('SEO描述'),
+                  type: 'textarea',
+                  placeholder: t('留空时使用分类描述（最多 400 个字符）'),
+                },
+                {
+                  field: 'seoIdentification',
+                  label: t('SEO标识'),
+                  placeholder: t('小写字母、数字与中划线，留空清除'),
+                },
                 { field: 'keywords', label: t('关键字') },
                 { field: 'categoryDesc', label: t('分类描述'), type: 'textarea' },
                 {

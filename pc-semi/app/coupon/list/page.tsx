@@ -7,7 +7,7 @@ import PcFooter from '@/components/PcFooter';
 
 import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '领券中心 · 万物新生' };
+export const metadata: Metadata = { title: '领券中心' };
 
 export default async function CouponCenterPage() {
     const t = getServerT();

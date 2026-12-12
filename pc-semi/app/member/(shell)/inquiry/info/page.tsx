@@ -5,7 +5,7 @@ import InquiryReplyClient from '@/components/InquiryReplyClient';
 import { getServerT } from '@/i18n/server';
 import { formatPrice } from '@/lib/currency';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '咨询详情 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '咨询详情', robots: { index: false, follow: false } };
 
 export default async function InquiryInfoPage({ searchParams }: { searchParams?: { [key: string]: string | string[] | undefined } }) {
     const t = getServerT();

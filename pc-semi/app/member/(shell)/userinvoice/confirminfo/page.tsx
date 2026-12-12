@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import { getServerT } from '@/i18n/server';
-export const metadata: Metadata = { title: '增票资质确认书 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '增票资质确认书', robots: { index: false, follow: false } };
 
 /**
  * 增票资质确认书

@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-    title: t('限时秒杀 · 万物新生'),
+    title: t('限时秒杀'),
     description: t('限时秒杀，抢先提醒，低价好物限时抢购。'),
     alternates: buildLocaleAlternates('/seckill/list', resolveRequestLocale()),
   };

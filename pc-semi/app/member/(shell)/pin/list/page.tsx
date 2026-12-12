@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import PinListClient from '@/components/PinListClient';
 
 import { getServerT } from '@/i18n/server';
-export const metadata: Metadata = { title: '我的团购 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '我的团购', robots: { index: false, follow: false } };
 
 /** 源码 pages/member/pin/List.vue */
 export default function PinListPage() {

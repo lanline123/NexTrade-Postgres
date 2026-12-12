@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LOCALE_COOKIE, localizedPath, splitLocalePrefix } from './src/i18n/locale';
+import {
+  buildH5Url,
+  fetchSeoBaseConfig,
+  isCrawlerUserAgent,
+  isMobileUserAgent,
+  mapPcPathToH5,
+} from './src/lib/seo-mobile';
 
 /**
  * 中间件做两件事（顺序很重要）：
@@ -53,6 +60,8 @@ function externalUrl(request: NextRequest, pathname: string, search = ''): URL {
 function passThrough(request: NextRequest, internalPath: string, prefixLocale: string | null) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-pathname', internalPath);
+  // x-search 供 layout 推导 H5 alternate（文章/分类靠 query 定位对象）
+  requestHeaders.set('x-search', request.nextUrl.search);
   if (prefixLocale) requestHeaders.set('x-locale', prefixLocale);
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
@@ -136,6 +145,42 @@ export async function middleware(request: NextRequest) {
   //    让后续无前缀导航与客户端 i18n 保持该语言。无前缀路径行为与此前完全一致。
   const { locale: prefixLocale, path: internalPath } = splitLocalePrefix(pathname);
 
+  // 2.5) 手机 UA 服务端跳转 H5 对应页（SEO 缺口 6，原版有 · v6 SSR 中间件
+  // 302 口径；此前只有客户端 MobileRedirect，收录检查判「靠浏览器脚本」）。
+  // 条件全满足才跳：GET/HEAD + 手机 UA + 非爬虫 UA + 可映射的公开页 +
+  // 后台 autoRedirect=1（读不到配置默认关）。/mobile、/pcmobile 不进
+  // middleware（matcher 已排除）；/activity 自定义页与装修预览不跳
+  // （与客户端 MobileRedirect 同口径）；桌面与爬虫永不跳。
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const ua = request.headers.get('user-agent') || '';
+    if (
+      isMobileUserAgent(ua) &&
+      !isCrawlerUserAgent(ua) &&
+      internalPath !== '/activity' &&
+      !internalPath.startsWith('/activity/') &&
+      !request.nextUrl.searchParams.get('previewId')
+    ) {
+      const suffix = mapPcPathToH5(internalPath, request.nextUrl.searchParams);
+      if (suffix !== null) {
+        const seoConfig = await fetchSeoBaseConfig();
+        if (seoConfig?.autoRedirect) {
+          const target = buildH5Url(
+            seoConfig.h5Domain,
+            suffix,
+            externalUrl(request, '/').origin,
+          );
+          // 防循环：目标与当前地址相同（h5Domain 误配回 PC 页）时不跳
+          if (target !== externalUrl(request, pathname, search).toString()) {
+            const response = NextResponse.redirect(target, 302);
+            response.headers.set('Vary', 'User-Agent');
+            response.headers.set('Cache-Control', 'private, no-store');
+            return withServerTiming(response, middlewareStartedAt, internalPath);
+          }
+        }
+      }
+    }
+  }
+
   // 3) 会员中心登录守卫（按内部路径判断；/login、/register 及其历史别名直接放行）
   if (internalPath === '/member' || internalPath.startsWith('/member/')) {
     // reset（找回密码）与 bindmobilephone（微信首登绑手机）同样是未登录可达页：
@@ -165,6 +210,7 @@ export async function middleware(request: NextRequest) {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set('x-locale', prefixLocale);
     requestHeaders.set('x-pathname', internalPath);
+    requestHeaders.set('x-search', search);
     const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     response.cookies.set(LOCALE_COOKIE, prefixLocale, {
       path: '/',

@@ -131,7 +131,7 @@ export const buildCategoryPath = ({
   id?: string | number | null;
   pId?: string | number | null;
 }) => {
-  const fallbackPath = id ? `/list/?cat=${id}` : '';
+  const fallbackPath = id ? `/category/${id}` : '';
   const basePath = resolveSeoPath(seoLink, fallbackPath, { allowedPrefixes: ['/list', '/category'] });
   return appendQuery(basePath, { pId });
 };
@@ -186,7 +186,7 @@ function resolveUrl(params: string | undefined | null | { path?: string; [key: s
       return '/article/news/list?articleId=' + params.id;
     case 'brand':
       // 品牌搜索
-      return '/list?brand=' + params.id;
+      return '/brand/' + params.id;
     case 'coupon':
       // 优惠券详情
       return '/coupon/list/?id=' + params.id;

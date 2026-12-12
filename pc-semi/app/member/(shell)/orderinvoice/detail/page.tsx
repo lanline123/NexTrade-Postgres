@@ -4,7 +4,7 @@ import { MemberTitleOverride } from '@/components/MemberFrame';
 
 import { getServerT } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '发票详情 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '发票详情', robots: { index: false, follow: false } };
 
 export default function OrderInvoiceDetailPage({ searchParams }: { searchParams?: { [key: string]: string | string[] | undefined } }) {
     const t = getServerT();

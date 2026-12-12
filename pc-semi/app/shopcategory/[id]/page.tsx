@@ -8,6 +8,7 @@ import { getShopCategories, getShopDetail, getShopProducts, type ShopCategoryNod
 
 import { getServerT, resolveRequestLocale } from '@/i18n/server';
 import { buildLocaleAlternates } from '@/i18n/locale';
+import { withMobileAlternate } from '@/lib/seo-mobile';
 /**
  * 店铺分类页。
  * 源码对照：
@@ -46,9 +47,14 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const categoryId = read(searchParams?.categoryId) || read(searchParams?.shopCategoryId);
   const query = categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : '';
   return {
-    title: `${shop?.shopTitle || t('店铺商品')} · 店铺分类 · 万物新生`,
+    title: `${shop?.shopTitle || t('店铺商品')} · 店铺分类`,
     description: shop?.description || t('店铺商品分类'),
-    alternates: buildLocaleAlternates(`/shopcategory/${params.id}${query}`, resolveRequestLocale()),
+    alternates: await withMobileAlternate(
+      buildLocaleAlternates(`/shopcategory/${params.id}${query}`, resolveRequestLocale()),
+      `/shopcategory/${params.id}`,
+      query,
+      SITE_URL,
+    ),
   };
 }
 

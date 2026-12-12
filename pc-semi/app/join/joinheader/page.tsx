@@ -14,7 +14,7 @@ import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: '招商入驻 · 万物新生' };
+export const metadata: Metadata = { title: '招商入驻' };
 
 const TABS = [
   { name: '', title: '招商首页', link: '/join' },

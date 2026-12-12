@@ -11,7 +11,7 @@ import type { PriceDisplayConfig } from "@/utils/priceDisplay";
 import { sanitizeBuyStyle } from "@/utils/buyStyle";
 import type { BuyStyleConfig } from "@/utils/buyStyle";
 import type { PageModule, HomeData } from "@/types/home/home";
-import { setPageMeta } from "@/utils/seo";
+import { setSiteMeta } from "@/utils/seo";
 import { applyAmapH5Config } from "@/utils/amapSecurity";
 import { getIndex } from "@/api/home/home";
 
@@ -96,6 +96,8 @@ export interface ConfigState {
         h5Domain: string;
         adminDomain: string;
         shopDesc: string;
+        /** 后台 SEO 设置的站点关键词（initConfigSettings.shopKeywords，SEO-3 子线 C 接入 H5 meta） */
+        shopKeywords: string;
     };
     companyDataType: number;
     companyDataTips: string;
@@ -234,7 +236,8 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
         pcDomain: "",
         h5Domain: "",
         adminDomain: "",
-        shopDesc: ""
+        shopDesc: "",
+        shopKeywords: ""
     },
     companyDataType: 0,
     companyDataTips: "",
@@ -375,9 +378,12 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
         const displayTitle =
             get().poweredByStatus != 1 ? `${get().baseInfo.shopTitle}-powered by nextrade` : get().baseInfo.shopTitle;
 
-        setPageMeta({
+        // 站点级兜底走 setSiteMeta：当前页已设页面级 meta 时不冲掉它（配置回前台刷新也会走到这里）
+        setSiteMeta({
+            siteName: get().baseInfo.shopTitle,
             title: displayTitle,
-            description: get().baseInfo.shopDesc
+            description: get().baseInfo.shopDesc,
+            keywords: get().baseInfo.shopKeywords
         });
 
         let link = document.querySelector('link[rel~="icon"]') as HTMLLinkElement | null;
@@ -445,7 +451,8 @@ function loadBaseConfigData(set: (partial: Partial<ConfigState>) => void, get: (
                     pcDomain: res.pcDomain,
                     h5Domain: res.h5Domain,
                     adminDomain: res.adminDomain,
-                    shopDesc: res.shopDesc
+                    shopDesc: res.shopDesc,
+                    shopKeywords: res.shopKeywords ?? ""
                 },
                 companyDataType: res.companyDataType,
                 companyDataTips: res.companyDataTips,

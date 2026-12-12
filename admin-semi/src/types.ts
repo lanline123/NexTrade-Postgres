@@ -191,6 +191,8 @@ export interface CategoryRow {
   measureUnit?: string;
   categoryPic?: string;
   seoTitle?: string;
+  seoDescription?: string;
+  seoIdentification?: string;
   keywords?: string;
   categoryDesc?: string;
   isShow?: number;
@@ -234,6 +236,8 @@ export interface ArticleRow {
   addTime: number;
   link?: string;
   keywords?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   content?: string;
 }
 

@@ -8,6 +8,7 @@ import { getArticleIssueInfo, getArticleNewsList, getFooterData, getPcHeader } f
 
 import { getServerT, resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
 import { buildLocaleAlternates, localizedPath } from '@/i18n/locale';
+import { withMobileAlternate } from '@/lib/seo-mobile';
 export const dynamic = 'force-dynamic';
 
 interface ArticlePageProps {
@@ -33,15 +34,25 @@ export async function generateMetadata({ searchParams }: ArticlePageProps): Prom
   const description = item?.description || t('帮助中心文章');
   if (!articleId && categoryId) {
     return {
-      title: t('帮助中心 · 万物新生'),
+      title: t('帮助中心'),
       description,
-      alternates: buildLocaleAlternates(`/article/issue/info?categoryId=${encodeURIComponent(categoryId)}`, locale),
+      alternates: await withMobileAlternate(
+        buildLocaleAlternates(`/article/issue/info?categoryId=${encodeURIComponent(categoryId)}`, locale),
+        '/article/issue/info',
+        `?categoryId=${encodeURIComponent(categoryId)}`,
+        (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+      ),
     };
   }
   return {
-    title: item?.articleTitle ? `${item.articleTitle} · 万物新生` : '帮助详情 · 万物新生',
+    title: item?.articleTitle ? `${item.articleTitle}` : '帮助详情',
     description,
-    alternates: buildLocaleAlternates(`/article/issue/info?articleId=${articleId}`, locale),
+    alternates: await withMobileAlternate(
+      buildLocaleAlternates(`/article/issue/info?articleId=${articleId}`, locale),
+      '/article/issue/info',
+      articleId ? `?articleId=${articleId}` : '',
+      (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+    ),
     openGraph: {
       type: 'article',
       url: localizedPath(`/article/issue/info?articleId=${articleId}`, locale),

@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-  title: t('店内搜索 · 万物新生'),
+  title: t('店内搜索'),
   description: t('店铺内商品搜索，支持综合 / 销量 / 新品 / 价格排序与属性筛选。'),
 };
 }

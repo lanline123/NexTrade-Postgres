@@ -221,8 +221,8 @@ impl CatalogRepository {
         let r: i32 = sqlx::query_scalar(
             "INSERT INTO category (category_name, seo_identification, keywords, category_desc, \
              parent_id, sort_order, measure_unit, is_show, seo_title, short_name, \
-             category_pic, category_ico, is_hot, search_keywords) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING category_id",
+             category_pic, category_ico, is_hot, search_keywords, seo_description) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING category_id",
         )
         .bind(&c.category_name)
         .bind(&c.seo_identification)
@@ -238,6 +238,7 @@ impl CatalogRepository {
         .bind(&c.category_ico)
         .bind(c.is_hot)
         .bind(&c.search_keywords)
+        .bind(&c.seo_description)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
@@ -250,7 +251,7 @@ impl CatalogRepository {
             "UPDATE category SET category_name=$1, seo_identification=$2, keywords=$3, \
              category_desc=$4, parent_id=$5, sort_order=$6, measure_unit=$7, is_show=$8, \
              seo_title=$9, short_name=$10, category_pic=$11, category_ico=$12, is_hot=$13, \
-             search_keywords=$14 WHERE category_id=$15",
+             search_keywords=$14, seo_description=$15 WHERE category_id=$16",
         )
         .bind(&c.category_name)
         .bind(&c.seo_identification)
@@ -266,6 +267,7 @@ impl CatalogRepository {
         .bind(&c.category_ico)
         .bind(c.is_hot)
         .bind(&c.search_keywords)
+        .bind(&c.seo_description)
         .bind(c.category_id)
         .execute(&self.pool)
         .await

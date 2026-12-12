@@ -273,9 +273,11 @@ export default function ProductV1Index() {
                 setPageMeta({
                     title: productTitle,
                     description: productDesc,
-                    keywords: result.item.productName,
+                    // SEO-3 子线 C：商品 keywords 取商品 keywords 列（此前误取商品名），无则回落商品名
+                    keywords: result.item.keywords?.trim() || result.item.productName,
                     image: productImage,
-                    type: "product"
+                    type: "product",
+                    siteName: shopTitle
                 });
 
                 setJsonLd({

@@ -16,7 +16,7 @@ export const dynamic = searchDynamic;
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-  title: t('商品搜索（经典版） · 万物新生'),
+  title: t('商品搜索（经典版）'),
   robots: { index: false, follow: true },
 };
 }

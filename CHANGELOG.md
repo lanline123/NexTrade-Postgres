@@ -1,3 +1,15 @@
+## 2026-12-13 批次三 · SEO 能力补全（TDK 模板 / 分类品牌落地 canonical sitemap / 对象级编辑 alternate 结构化 H5 注入，3 线）
+
+### 变更
+
+- 功能来源：SEO 专项对照审计缺口 1–8 补齐（SEO-1/SEO-2/SEO-3 三线合并）。**部署顺序硬约束：先执行迁移 090–091 再发后端**（091 商品/文章/分类 seo 列与 seo_issue 表写侧依赖新列新表；090 seoSiteName/seoShareImage/seoTemplates 种子缺行才写）。**部署前核后台 h5Domain/autoRedirect 现值**：autoRedirect 空值兜底为 1，手机 UA 访问 PC 公开页即服务端 302 到 H5，h5Domain 指向未就绪域名会跳走用户。sitemap URL 形态变化（商品 id→sn/标识形态、分类 /search?cat=→/category/*，旧链接 301 兼容），搜索引擎重新抓取期排名波动属预期。PG 基线统一 regen（连带补 068–091，5924 语句）。
+- **TDK 模板域【原版有·v6.0.1】**：五类模板（商品/分类/文章/店铺/其他）变量渲染与兜底链、网站名称与默认分享图，后端模板设置/保存/预览端点 + admin 编辑面（变量点选、搜索结果预览）；PC 全站消费模板渲染，摘除 104 处写死站名后缀，根 layout title.template 统一拼站名，商品/店铺/文章对象页 absolute 渲染，og 分享图回落默认图；迁移 090。分类模板在合并时接线分类落地页（自填 seoTitle 优先、模板渲染、absolute），品牌页摘写死后缀走根模板。
+- **分类/品牌真落地 + canonical + sitemap【原版有·v6.0.1】**：分类页不再 307 跳搜索，真落地消费 seoTitle/keywords/categoryDesc 与面包屑 JSON-LD，非规范形态 301 归一，未知分类/品牌真 404；品牌落地页新建；商品 id/sn/错标识/item 四形态 301 到规范形态（/product/{标识}.{sn}），metadata/JSON-LD canonical 同步，商品不存在 noindex；未知路径真 404（此前软 404）；sitemap 消费后端四源、分类品牌入列、5000/片分片 index，内链形态统一。装修模块内链散点靠 301 兜底、店铺 sitemap 1000 封顶、文章源无类型区分为明示尾巴。
+- **对象级 SEO 编辑 + 内容检查落表【原版有·v6.0.1】**：商品/分类/文章 SEO 标题描述标识可编辑（检查页抽屉 + 表单控件，标识同类型判重），seo_issue 落表、重新检查全量重算（同步，v6 异步改口径），issues/indexing 改读落表；迁移 091。
+- **PC↔H5 alternate + 手机跳转 + robots**：共享映射输出 alternates.media，手机 UA 服务端 302（非爬虫+可映射+autoRedirect 控制），robots 读 pcDomain、/mobile 只禁私有子路径保 alternate 可抓。
+- **结构化数据补全**：商品 OG type=product、aggregateRating（有评价才出）与 BreadcrumbList，资讯 Article+面包屑+hreflang；brand/shippingDetails/returnPolicy 无数据不伪造、留数据门。
+- **H5 meta 注入修复**：robots 真输出、跨页残留清除、canonical 参数白名单扩容、keywords 字段纠正、og:site_name 与 Twitter 卡镜像。
+
 ## 2026-12-13 批次二 · v6 能力补缺 12 项 + admin 座位补全 + PC 双语言缓存（5 线）
 
 ### 变更

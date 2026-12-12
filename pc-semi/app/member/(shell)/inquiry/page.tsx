@@ -4,7 +4,7 @@ import { getInquiryList } from '@/lib/api';
 
 import { getServerT } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '商品咨询 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '商品咨询', robots: { index: false, follow: false } };
 
 interface PageProps { searchParams?: { [key: string]: string | string[] | undefined } }
 function read(value: string | string[] | undefined): string { return Array.isArray(value) ? value[0] || '' : value || ''; }

@@ -386,7 +386,9 @@ const AiGuideSettings = lazy(loadAiGuideSettings);
 const loadOpsCodeSettings = () => import('./pages/OpsCodeSettings');
 const OpsCodeSettings = lazy(loadOpsCodeSettings);
 const loadSeoCheckPage = () => import('./pages/SeoCheckPage');
+const loadSeoTemplateEditor = () => import('./pages/SeoTemplateEditor');
 const SeoCheckPage = lazy(loadSeoCheckPage);
+const SeoTemplateEditor = lazy(loadSeoTemplateEditor);
 const loadDelayedTasks = () => import('./pages/DelayedTasks');
 const DelayedTasks = lazy(loadDelayedTasks);
 const loadProductAuditQueue = () => import('./pages/ProductAuditQueue');
@@ -2366,6 +2368,7 @@ export default function App() {
           onSaved={page === 'globalSetting' || page === 'seoSettings' ? applyGlobalSettings : undefined}
         />
       )}
+      {page === 'seoSettings' && <SeoTemplateEditor />}
       {page === 'kefuSetting' && <KefuSettings />}
       {page === 'afterSaleService' && (
         <AgreementPage code="afterSalesService" title="售后服务" description="配置售后服务协议内容与启用状态。" />

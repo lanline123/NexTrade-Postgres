@@ -2115,6 +2115,8 @@ fn apply_dto_to_product(product: &mut Product, dto: ProductSaveDTO, is_create: b
     set_opt!(product_weight, dto.product_weight);
     set_some!(product_volume, dto.product_volume);
     set_some!(seo_identification, dto.seo_identification);
+    set_some!(seo_title, dto.seo_title);
+    set_some!(seo_description, dto.seo_description);
     set_opt!(product_sn, dto.product_sn);
     set_some!(product_tsn, dto.product_tsn);
     set_opt!(product_price, dto.product_price);
@@ -2528,6 +2530,8 @@ fn to_admin_detail(
         product_id: p.product_id,
         product_name: p.product_name.clone(),
         seo_identification: p.seo_identification.clone(),
+        seo_title: p.seo_title.clone(),
+        seo_description: p.seo_description.clone(),
         product_sn: p.product_sn.clone(),
         product_tsn: p.product_tsn.clone(),
         product_stock: p.product_stock,

@@ -6,7 +6,7 @@ import { getArticleList, getPcHeader } from '@/lib/api';
 
 import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '资讯中心 · 万物新生' };
+export const metadata: Metadata = { title: '资讯中心' };
 
 function fmtDate(seconds?: number): string {
   if (!seconds) return '';

@@ -15,7 +15,7 @@ use nextrade_core::{Error, Result};
 /// `article` 表全部列（顺序与 [`Article`] 字段一致）。
 const ARTICLE_COLUMNS: &str = "article_id, article_title, article_category_id, article_sn, \
      article_thumb, article_tag, article_author, article_type, content, description, keywords, \
-     is_show, add_time, is_hot, is_top, click_count, link";
+     is_show, add_time, is_hot, is_top, click_count, link, seo_title, seo_description";
 
 /// \"article_category\" 表全部列（顺序与 [\"ArticleCategory\"] 字段一致）。
 const CATEGORY_COLUMNS: &str = "article_category_id, article_category_name, category_sn, \
@@ -158,8 +158,8 @@ impl ArticleRepository {
             "INSERT INTO article
                (article_title, article_category_id, article_sn, article_thumb, article_tag,
                 article_author, article_type, content, description, keywords, is_show,
-                add_time, is_hot, is_top, click_count, link)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING article_id",
+                add_time, is_hot, is_top, click_count, link, seo_title, seo_description)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING article_id",
         )
         .bind(&a.article_title)
         .bind(a.article_category_id)
@@ -177,6 +177,8 @@ impl ArticleRepository {
         .bind(a.is_top)
         .bind(a.click_count)
         .bind(&a.link)
+        .bind(&a.seo_title)
+        .bind(&a.seo_description)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
@@ -189,8 +191,8 @@ impl ArticleRepository {
             "UPDATE article SET article_title = $1, article_category_id = $2, article_sn = $3,
                 article_thumb = $4, article_tag = $5, article_author = $6, article_type = $7,
                 content = $8, description = $9, keywords = $10, is_show = COALESCE($11, is_show), is_hot = $12, is_top = $13,
-                link = $14
-             WHERE article_id = $15",
+                link = $14, seo_title = $15, seo_description = $16
+             WHERE article_id = $17",
         )
         .bind(&a.article_title)
         .bind(a.article_category_id)
@@ -206,6 +208,8 @@ impl ArticleRepository {
         .bind(a.is_hot)
         .bind(a.is_top)
         .bind(&a.link)
+        .bind(&a.seo_title)
+        .bind(&a.seo_description)
         .bind(a.article_id)
         .execute(&self.pool)
         .await

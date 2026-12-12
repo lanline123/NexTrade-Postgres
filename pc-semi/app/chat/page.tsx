@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
-  return { title: t('客服消息 · 万物新生'), description: t('与平台或店铺客服在线沟通。') };
+  return { title: t('客服消息'), description: t('与平台或店铺客服在线沟通。') };
 }
 
 export default async function ChatPage() {

@@ -46,6 +46,7 @@ use axum::{
 };
 use nextrade_core::models::content::seo::{
     SeoArticleVO, SeoBrandVO, SeoCategoryVO, SeoLinkQuery, SeoProductVO,
+    SeoTemplateSettingsVO,
 };
 use nextrade_core::Error;
 use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
@@ -61,6 +62,9 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/sys/seo/categories", get(get_sitemap_categories))
         .route("/sys/seo/articles", get(get_sitemap_articles))
         .route("/sys/seo/brands", get(get_sitemap_brands))
+        // TDK 模板消费面（原版有 · v6.0.1 枢纽口径子集）：PC 渲染
+        // title/description/分享图取此，admin 改模板即生效
+        .route("/sys/seo/templates", get(get_seo_templates))
         .layer(middleware::from_fn_with_state(
             state.jwt.clone(),
             optional_auth,
@@ -92,6 +96,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
             "SeoController.getSitemapArticles",
         ),
         ("GET", "/api/sys/seo/brands", "SeoController.getSitemapBrands"),
+        ("GET", "/api/sys/seo/templates", "SeoController.templates"),
     ]
     .iter()
     .map(|(m, p, j)| nextrade_openapi::RouteDoc::new(m, p, j))
@@ -172,4 +177,10 @@ async fn get_sitemap_articles(State(state): State<PublicState>) -> ApiResult<Vec
 /// 再按 `is_show = 1` 取品牌；无候选品牌时直接返回空列表）。
 async fn get_sitemap_brands(State(state): State<PublicState>) -> ApiResult<Vec<SeoBrandVO>> {
     ok(state.content.seo.sitemap_brands().await?)
+}
+/// `GET /api/sys/seo/templates`：TDK 模板+siteName+分享图公开消费面。
+async fn get_seo_templates(
+    State(state): State<PublicState>,
+) -> ApiResult<SeoTemplateSettingsVO> {
+    ok(state.content.seo.template_settings().await?)
 }

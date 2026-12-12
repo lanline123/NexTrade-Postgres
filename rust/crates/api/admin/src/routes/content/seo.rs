@@ -24,12 +24,15 @@
 //! > 标识去重、仅空回写，口径见服务层模块头。
 
 use axum::{
-    extract::{Query, State},
+    extract::{Json, Query, State},
     routing::{get, post},
-    Router,
+    Json, Router,
 };
 use nextrade_core::models::content::seo::{
-    SeoIndexingCheckVO, SeoIndexingVO, SeoIssueQuery, SeoIssueVO, TranslateSeoQuery,
+    SeoIndexingCheckVO, SeoIndexingVO, SeoIssueQuery, SeoIssueVO, SeoPreviewParam,
+    SeoPreviewVO, SeoSaveTemplatesParam, SeoTemplateSettingsVO, TranslateSeoQuery,
+    ObjectSeoQuery, ObjectSeoVO, SaveObjectSeoDTO, SeoIndexingCheckVO, SeoIndexingVO,
+    SeoIssueQuery, SeoIssueVO, SeoRecheckVO, TranslateSeoQuery,
 };
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult};
@@ -60,6 +63,13 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
                 .route("/setting/seo/indexing", get(indexing))
                 .route("/setting/seo/indexing/check", post(indexing_check))
                 .route("/setting/seo/issues", get(issues))
+                // TDK 模板域（原版有 · v6.0.1）：读/存/预览，平台口径
+                .route("/setting/seo/templates", get(template_settings))
+                .route("/setting/seo/templates/save", post(save_template_settings))
+                .route("/setting/seo/preview", post(preview_template))
+                .route("/setting/seo/issues/recheck", post(issues_recheck))
+                .route("/setting/seo/objectSeo", get(object_seo))
+                .route("/setting/seo/saveObjectSeo", post(save_object_seo))
                 .layer(axum::middleware::from_fn(
                     crate::support::tenant::platform_only,
                 )),
@@ -92,6 +102,20 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
             "SeoController.indexingCheck",
         ),
         ("GET", "/adminapi/setting/seo/issues", "SeoController.issues"),
+        ("GET", "/adminapi/setting/seo/templates", "SeoController.templates"),
+        ("POST", "/adminapi/setting/seo/templates/save", "SeoController.saveTemplates"),
+        ("POST", "/adminapi/setting/seo/preview", "SeoController.preview"),
+        (
+            "POST",
+            "/adminapi/setting/seo/issues/recheck",
+            "SeoController.issuesRecheck",
+        ),
+        ("GET", "/adminapi/setting/seo/objectSeo", "SeoController.objectSeo"),
+        (
+            "POST",
+            "/adminapi/setting/seo/saveObjectSeo",
+            "SeoController.saveObjectSeo",
+        ),
     ]
     .iter()
     .map(|(m, p, j)| nextrade_openapi::RouteDoc::new(m, p, j))
@@ -158,4 +182,50 @@ async fn issues(
     Query(q): Query<SeoIssueQuery>,
 ) -> ApiResult<PageResult<SeoIssueVO>> {
     ok(state.content.seo.issues(&q).await?)
+}
+
+/// `GET /adminapi/setting/seo/templates`：TDK 模板设置读（siteName/
+/// shareImage/五类模板）。对应 v6 `SeoController.getSettings` 子集。
+async fn template_settings(State(state): State<AdminState>) -> ApiResult<SeoTemplateSettingsVO> {
+    ok(state.content.seo.template_settings().await?)
+}
+
+/// `POST /adminapi/setting/seo/templates/save`：模板设置保存。
+async fn save_template_settings(
+    State(state): State<AdminState>,
+    Json(param): Json<SeoSaveTemplatesParam>,
+) -> ApiResult<SeoTemplateSettingsVO> {
+    ok(state.content.seo.save_template_settings(&param).await?)
+}
+
+/// `POST /adminapi/setting/seo/preview`：编辑中模板预览（后端渲染）。
+async fn preview_template(
+    State(state): State<AdminState>,
+    Json(param): Json<SeoPreviewParam>,
+) -> ApiResult<SeoPreviewVO> {
+    ok(state.content.seo.preview_template(&param).await?)
+}
+
+/// `POST /adminapi/setting/seo/issues/recheck`：内容检查全量重算落表
+/// （同步，幂等）。对应 v6 `SeoController.issuesRecheck`（v6 异步+进度）。
+async fn issues_recheck(State(state): State<AdminState>) -> ApiResult<SeoRecheckVO> {
+    ok(state.content.seo.issues_recheck().await?)
+}
+
+/// `GET /adminapi/setting/seo/objectSeo?objectType=&objectId=`：对象级
+/// SEO 字段（内容排查抽屉取数）。对应 v6 `SeoController.objectSeo`。
+async fn object_seo(
+    State(state): State<AdminState>,
+    Query(q): Query<ObjectSeoQuery>,
+) -> ApiResult<ObjectSeoVO> {
+    ok(state.content.seo.object_seo(&q).await?)
+}
+
+/// `POST /adminapi/setting/seo/saveObjectSeo`：保存对象 SEO 标题/描述/
+/// 标识并刷新该对象问题标记。对应 v6 `SeoController.saveObjectSeo`。
+async fn save_object_seo(
+    State(state): State<AdminState>,
+    Json(dto): Json<SaveObjectSeoDTO>,
+) -> ApiResult<ObjectSeoVO> {
+    ok(state.content.seo.save_object_seo(&dto).await?)
 }

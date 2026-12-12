@@ -31,7 +31,7 @@ interface PageProps {
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
-  return { title: t('礼品卡兑换 · 万物新生') };
+  return { title: t('礼品卡兑换') };
 }
 
 const USE_STEPS = [

@@ -5,7 +5,7 @@ import { getHeaderBootstrap, getPcLoginDecorate } from '@/lib/api';
 import { serverDecorateLocaleCode } from '@/i18n/server';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '登录 · 万物新生' };
+export const metadata: Metadata = { title: '登录' };
 
 /**
  * 登录页（毛玻璃卡片整屏构图）

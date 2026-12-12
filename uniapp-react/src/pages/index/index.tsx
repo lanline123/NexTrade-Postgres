@@ -247,8 +247,10 @@ export default function Index() {
             setPageMeta({
                 title: configStore.baseInfo.shopTitle,
                 description: configStore.baseInfo.shopDesc,
-                keywords: configStore.baseInfo.shopTitle,
-                type: "website"
+                // SEO-3 子线 C：首页 keywords 取后台 shopKeywords（此前误取 shopTitle）；未配置则不输出
+                keywords: configStore.baseInfo.shopKeywords || undefined,
+                type: "website",
+                siteName: configStore.baseInfo.shopTitle
             });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps

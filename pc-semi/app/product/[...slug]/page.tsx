@@ -19,5 +19,5 @@ export default async function ProductSlugPage({ params, searchParams }: PageProp
   // ?uiStyle= 仅用于本地预览（resolveUiStyle 在非 dev 环境会忽略它）。
   // 旧实现这里硬编码 'overseas'，会把后台下发的 1/2 覆盖掉，导致切换风格无效。
   const uiStyleParam = Array.isArray(raw) ? raw[0] : raw;
-  return <ProductDetailView slug={params.slug} uiStyleParam={uiStyleParam} />;
+  return <ProductDetailView slug={params.slug} uiStyleParam={uiStyleParam} routePrefix="/product" searchParams={searchParams} />;
 }

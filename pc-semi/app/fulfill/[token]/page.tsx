@@ -8,7 +8,7 @@ import FulfillLinkClient from '@/components/FulfillLinkClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '履约填单 · 万物新生',
+  title: '履约填单',
   robots: { index: false, follow: false },
 };
 

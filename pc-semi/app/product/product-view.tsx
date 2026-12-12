@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 import PcHeader from '@/components/PcHeaderWithData';
 import PcFooter from '@/components/PcFooter';
@@ -10,7 +10,10 @@ import { extractProductSnFromSlug, getPcHeader, getProductCoupons, getProductDet
 import { cookies } from 'next/headers';
 import { currencyCodeFrom } from '@/lib/currency';
 import { buildLocaleAlternates } from '@/i18n/locale';
+import { canonicalProductPath, isCanonicalPath } from '@/lib/seo-canonical';
 import { resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
+import { getSeoTemplateSettings, resolveSeoTdk } from '@/lib/seo-template';
+import { withMobileAlternate } from '@/lib/seo-mobile';
 
 /**
  * 商品详情页（服务端）
@@ -58,29 +61,49 @@ export async function buildProductMetadata(slug: string | string[] | undefined):
   const sn = extractProductSnFromSlug(slug);
   const detail = await loadProductBySlug(sn);
   const item = detail?.item;
-  if (!item) return { title: '商品不存在 · 万物新生' };
-  const path = `/product/${normalizeSlug(slug).join('/')}`;
+  if (!item) return { title: '商品不存在', robots: { index: false, follow: false } };
+  // canonical 规范形态（SEO-2）：/product/{seoIdentification}.{sn}，无标识 /product/{sn}；
+  // 访问形态（id/sn/错标识/item）只影响 301 归一，不再各自自指。
+  const path = canonicalProductPath(item.productSn, item.seoIdentification);
   const description = resolveProductDescription(detail);
   // canonical 按当前语言自指（/en 页指向自身），并给出全部语言版本供 hreflang
   const locale = resolveRequestLocale();
-  const alternates = buildLocaleAlternates(path, locale);
+  // 自带 alternates 会覆盖布局，须补 media alternate 指 H5 商品页
+  const alternates = await withMobileAlternate(buildLocaleAlternates(path, locale), path, '', SITE_URL);
   // TDK 全量服务端输出（原版有 · v6.0.1 服务端输出口径）：标题/描述已有，
   // 关键词取商品 keywords 列（此前未输出，根布局站点关键词会被覆盖丢失）
   const keywords = String(item.keywords || '')
     .split(/[,，]/)
     .map((k: string) => k.trim())
     .filter(Boolean);
+  // TDK 模板渲染（原版有 · v6.0.1）：admin 五类模板消费，absolute
+  // 绕根 layout 站名模板（模板内已含 {siteName}）
+  const seoSettings = await getSeoTemplateSettings();
+  const tdk = resolveSeoTdk(
+    seoSettings,
+    'product',
+    {
+      productName: item.productName,
+      productDesc: String(item.productBrief || ''),
+      brandName: String((item as any).brandName || ''),
+      price: item.productPrice != null ? `¥${Number(item.productPrice).toFixed(2)}` : '',
+      categoryName: String((item as any).categoryName || ''),
+      shopName: String((item as any).shopName || ''),
+    },
+    { bodyText: description, fallbackSiteName: '万物新生' },
+  );
   return {
-    title: `${item.productName} · 万物新生`,
-    description,
+    title: { absolute: tdk.title },
+    description: tdk.description || description,
     ...(keywords.length ? { keywords } : {}),
     alternates,
     openGraph: {
-      type: 'website',
+      // 商品页 OG type 应为 product（此前误为 website，审计缺口 7）
+      type: 'product',
       url: alternates.canonical,
-      title: item.productName,
-      description,
-      images: item.picLarge ? [item.picLarge] : undefined,
+      title: tdk.title,
+      description: tdk.description || description,
+      images: item.picLarge ? [item.picLarge] : tdk.shareImage ? [tdk.shareImage] : undefined,
     },
     twitter: {
       card: 'summary_large_image',
@@ -91,23 +114,91 @@ export async function buildProductMetadata(slug: string | string[] | undefined):
   };
 }
 
+/** 结构化数据取数（SEO 缺口 7）：评价统计与分类名，失败一律降级为缺字段，不编造。 */
+const SEO_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+
+async function fetchCommentStat(productId: number, shopId: number): Promise<Record<string, any> | null> {
+  if (!productId) return null;
+  try {
+    // 与详情页评价区同源：product/product/getComment（total/averageRank）
+    const response = await fetch(
+      `${SEO_API_BASE}/api/product/product/getComment?id=${productId}&shopId=${shopId || 0}`,
+      { cache: 'no-store', signal: AbortSignal.timeout(2000) },
+    );
+    if (!response.ok) return null;
+    const json: any = await response.json().catch(() => null);
+    if (!json || (json.code !== undefined && json.code !== 0)) return null;
+    const data = json.data ?? json;
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCategoryName(categoryId: number): Promise<string> {
+  if (!categoryId) return '';
+  try {
+    // 搜索筛选接口的 filterSelected.category 是当前分类名（与搜索页同源）；
+    // 只得本级名、不得祖先链——祖先名无现成接口，面包屑按可得范围输出。
+    const response = await fetch(`${SEO_API_BASE}/api/search/search/getFilter`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cat: categoryId }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!response.ok) return '';
+    const json: any = await response.json().catch(() => null);
+    const data = json?.data ?? json ?? {};
+    return String(data?.filterSelected?.category || '').trim();
+  } catch {
+    return '';
+  }
+}
+
 export default async function ProductDetailView({
   slug,
   uiStyleParam,
+  routePrefix = '/product',
+  searchParams,
 }: {
   slug: string | string[];
   uiStyleParam?: string;
+  /** 访问路由前缀（/product 或 /item），canonical 归一判定用 */
+  routePrefix?: string;
+  searchParams?: { [key: string]: string | string[] | undefined };
 }) {
   const segments = normalizeSlug(slug);
   const sn = extractProductSnFromSlug(segments);
   const detail = await loadProductBySlug(sn);
   if (!detail?.item) notFound();
-  const [header, configuredStyle, initialCoupons] = await Promise.all([
+  // canonical 301 归一（SEO-2）：id/sn/错标识/item 四形态统一到规范形态，
+  // 业务 query（skuId/type/shopId 等）原样保留，uiStyle 预览参数不保留。
+  const canonicalPath = canonicalProductPath(detail.item.productSn, detail.item.seoIdentification);
+  const currentPath = `${routePrefix}/${segments.join('/')}`;
+  if (canonicalPath && !isCanonicalPath(currentPath, canonicalPath)) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams || {})) {
+      if (key === 'uiStyle') continue;
+      (Array.isArray(value) ? value : [value]).forEach((item) => {
+        if (item) query.append(key, item);
+      });
+    }
+    const suffix = query.toString();
+    permanentRedirect(suffix ? `${canonicalPath}?${suffix}` : canonicalPath);
+  }
+  const [header, configuredStyle, initialCoupons, commentStat, categoryName] = await Promise.all([
     getPcHeader(undefined, serverDecorateLocaleCode()).catch(() => null),
     getProductDetailStyle(),
     // 优惠券服务端注水：与头部/风格同批并发，首屏 HTML 直接带券区块，
     // 不再等客户端挂载后请求 getCoupon 后补（顶动布局）
     getProductCoupons(Number(detail.item.productId) || 0, Number((detail as any).shopId ?? detail.item.shopId) || 0),
+    // 结构化数据：评价统计（aggregateRating）+ 分类名（面包屑），与首屏同批并发
+    fetchCommentStat(
+      Number(detail.item.productId) || 0,
+      Number((detail as any).shopId ?? detail.item.shopId) || 0,
+    ),
+    fetchCategoryName(Number(detail.item.categoryId) || 0),
   ]);
   const uiStyle: ProductUiStyle = resolveUiStyle(uiStyleParam, configuredStyle);
   const item = detail.item;
@@ -132,6 +223,20 @@ export default async function ProductDetailView({
   const totalStock = skuList.length
     ? skuList.reduce((sum, sku) => sum + (Number(sku?.skuStock) || 0), 0)
     : Number(item?.productStock || 0);
+  // —— 结构化数据补全（SEO 缺口 7，v6 Product+BreadcrumbList 口径）——
+  // brand：详情下发品牌名才出（现行 detail 只有 brandId 时不出，不拿 id 冒充名）；
+  // aggregateRating：评价统计 total>0 且均分>0 才出；
+  // shippingDetails/hasMerchantReturnPolicy：须有明确运费/退货天数数据才出，
+  // 现行详情与 base 配置均无此数据（运费在结算时按地址算），缺省不伪造，
+  // 字段一旦下发（shippingFee+shippingCountry / returnDays）即自动输出。
+  const brandName = String(
+    item?.brandName || (detail as any)?.brandName || item?.brand_name || '',
+  ).trim();
+  const ratingCount = Number(commentStat?.total ?? item?.commentCount ?? 0) || 0;
+  const ratingValue = Number(commentStat?.averageRank ?? item?.averageRank ?? 0) || 0;
+  const shippingFeeRaw = item?.shippingFee ?? (detail as any)?.shippingFee;
+  const shippingCountry = String(item?.shippingCountry || (detail as any)?.shippingCountry || '').trim();
+  const returnDays = Number(item?.returnDays ?? (detail as any)?.returnDays ?? 0) || 0;
   const productJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -139,18 +244,81 @@ export default async function ProductDetailView({
     image: item?.picLarge ? [item.picLarge] : undefined,
     description: resolveProductDescription(detail),
     sku: item?.productSn,
+    ...(brandName ? { brand: { '@type': 'Brand', name: brandName } } : {}),
+    ...(ratingCount > 0 && ratingValue > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: Number(ratingValue.toFixed(1)),
+            reviewCount: ratingCount,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
     offers: {
       '@type': 'Offer',
       price: Number((Number(item?.productPrice || 0) * currencyRate).toFixed(2)),
       priceCurrency: currencyCode,
       availability: totalStock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      url: `${SITE_URL}/product/${segments.join('/')}`,
+      url: `${SITE_URL}${canonicalPath || `/product/${segments.join('/')}`}`,
+      ...(shippingFeeRaw !== undefined && shippingFeeRaw !== null && shippingCountry
+        ? {
+            shippingDetails: {
+              '@type': 'OfferShippingDetails',
+              shippingRate: {
+                '@type': 'MonetaryAmount',
+                value: Number((Number(shippingFeeRaw) * currencyRate).toFixed(2)),
+                currency: currencyCode,
+              },
+              shippingDestination: {
+                '@type': 'DefinedRegion',
+                addressCountry: shippingCountry,
+              },
+            },
+          }
+        : {}),
+      ...(returnDays > 0 && shippingCountry
+        ? {
+            hasMerchantReturnPolicy: {
+              '@type': 'MerchantReturnPolicy',
+              applicableCountry: shippingCountry,
+              returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+              merchantReturnDays: returnDays,
+            },
+          }
+        : {}),
     },
+  };
+  // 面包屑：首页 → 分类（本级名可得时；祖先链无接口，见 fetchCategoryName）
+  // → 商品（末项只给 name 不给 item，v6 口径）。
+  const breadcrumbItems: Array<Record<string, unknown>> = [
+    { '@type': 'ListItem', position: 1, name: '首页', item: SITE_URL },
+  ];
+  const categoryId = Number(item?.categoryId) || 0;
+  const crumbCategoryName = String(item?.categoryName || categoryName || '').trim();
+  if (categoryId && crumbCategoryName) {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: breadcrumbItems.length + 1,
+      name: crumbCategoryName,
+      item: `${SITE_URL}/list?cat=${categoryId}`,
+    });
+  }
+  breadcrumbItems.push({
+    '@type': 'ListItem',
+    position: breadcrumbItems.length + 1,
+    name: item?.productName,
+  });
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumbItems,
   };
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([productJsonLd, breadcrumbJsonLd]).replace(/</g, '\\u003c') }} />
       {/* 商品曝光埋点（对齐旧版商品页 StatisticLog productId 上报） */}
       <VisitLogger productId={item?.productId || item?.id || ''} />
       <PcHeader config={header as any} />

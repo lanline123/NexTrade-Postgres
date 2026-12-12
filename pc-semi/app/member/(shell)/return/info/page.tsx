@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import AfterSalesApplyClient from '@/components/AfterSalesApplyClient';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '售后申请 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '售后申请', robots: { index: false, follow: false } };
 
 /**
  * 售后申请页（旧版 pages/member/return/Info.vue）。

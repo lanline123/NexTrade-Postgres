@@ -4,7 +4,7 @@ import AfterSalesDetailClient from '@/components/AfterSalesDetailClient';
 
 import { getServerT } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '申请详情 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '申请详情', robots: { index: false, follow: false } };
 
 /**
  * 退款申请详情（源码对照 java-b2b2c-overseas-v5.8.61/view/pc/pages/member/return/LogInfo.vue）

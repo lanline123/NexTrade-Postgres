@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const t = getServerT();
   const data = await load(params.id);
   const name = data?.exchangeInfo?.productName || data?.item?.productName || data?.productName;
-  return { title: name ? `${name} · ${t('积分兑换')} · 万物新生` : t('积分兑换详情 · 万物新生') };
+  return { title: name ? `${name} · ${t('积分兑换')}` : t('积分兑换详情') };
 }
 
 export default async function ExchangeDetailPage({ params }: PageProps) {

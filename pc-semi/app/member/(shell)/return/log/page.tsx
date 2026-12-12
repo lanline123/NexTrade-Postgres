@@ -5,7 +5,7 @@ import { getAftersalesRecords } from '@/lib/api';
 
 import { getServerT } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '退款申请记录 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '退款申请记录', robots: { index: false, follow: false } };
 
 /**
  * 售后记录列表页 —— 源码对照 view/pc/pages/member/return/Log.vue（261 行）

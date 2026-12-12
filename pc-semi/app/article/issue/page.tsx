@@ -11,7 +11,7 @@ import { getArticleNewsList, getFooterData, getIntegralName, getPcHeader } from 
 
 import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '帮助中心 · 万物新生' };
+export const metadata: Metadata = { title: '帮助中心' };
 
 export default async function ArticleIssuePage({ searchParams }: { searchParams?: { [key: string]: string | string[] | undefined } }) {
   const t = getServerT();

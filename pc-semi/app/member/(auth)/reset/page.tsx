@@ -7,7 +7,7 @@ import ResetPasswordClient from '@/components/ResetPasswordClient';
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerT();
   return {
-  title: t('找回密码 · 万物新生'),
+  title: t('找回密码'),
   description: t('通过手机号验证找回并重置密码。'),
 };
 }

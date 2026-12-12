@@ -6,7 +6,7 @@ import TermPaySettlementButton from '@/components/TermPaySettlementButton';
 import { getServerT } from '@/i18n/server';
 import { formatPrice } from '@/lib/currency';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '账期支付 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '账期支付', robots: { index: false, follow: false } };
 
 interface PageProps { searchParams?: { [key: string]: string | string[] | undefined } }
 

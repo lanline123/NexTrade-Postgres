@@ -7,7 +7,7 @@ import CouponDetailClient from '@/components/CouponDetailClient';
 
 import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '优惠券详情 · 万物新生', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '优惠券详情', robots: { index: false, follow: false } };
 
 export default async function CouponDetailPage({ searchParams }: { searchParams?: { [key: string]: string | string[] | undefined } }) {
     const t = getServerT();

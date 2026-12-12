@@ -245,17 +245,29 @@ pub fn article_last_update_millis(add_time: i32) -> Option<i64> {
 // v6 口径：收录检查六项（robots/sitemap/ssr/notFound/verification/
 // mobileRedirect，status = pass/fail/unchecked）；内容排查问题标记
 // too_long / no_description / no_slug（标题显示长度 > 60 或描述 > 160，
-// 中文按 2）。NexTrade 无 v6 的 seo_issue 落表与 TDK 模板渲染，且商品/
-// 文章无 seo_title 列，故在此基础上按任务口径补 no_title /
-// duplicate_title / no_keywords（缺 TDK），有效标题取
-// seo_title（分类）或名称本身，描述取 product_brief / category_desc /
-// article.description，关键词取 keywords 列。问题实时计算、不落表，
-// 无需迁移（与 v6 落表 + 异步重算的差异见服务层注释）。
+// 中文按 2）。NexTrade 无 v6 的 TDK 模板渲染，故在此基础上按任务口径补
+// no_title / duplicate_title / no_keywords（缺 TDK）。SEO-3 起商品/文章
+// 补 seo_title/seo_description 列、分类补 seo_description（迁移
+// 0XX_seo_object_issue），有效标题 = seo_title 或名称，有效描述 =
+// seo_description 或 product_brief / category_desc / article.description，
+// 关键词取 keywords 列；问题标记落 seo_issue 表（对象×问题类型唯一），
+// 全量重算（issues/recheck）与对象保存（saveObjectSeo）单点刷新写表，
+// 列表与概览问题数读表（与 v6 落表口径一致；v6 异步重算+进度轮询，
+// NexTrade 同步重算，差异见服务层注释）。
 
-/// 标题显示长度上限（v6 `SeoDefaults.TITLE_MAX`）。
+/// 标题显示长度上限（v6 `SeoDefaults.TITLE_MAX`，内容检查 too_long 阈值）。
 pub const SEO_TITLE_MAX: usize = 60;
-/// 描述显示长度上限（v6 `SeoDefaults.DESCRIPTION_MAX`）。
+/// 描述显示长度上限（v6 `SeoDefaults.DESCRIPTION_MAX`，内容检查 too_long 阈值）。
 pub const SEO_DESCRIPTION_MAX: usize = 160;
+/// SEO 标题输入上限（字符数，v6 列长 varchar(150) + 后端硬校验）。
+pub const SEO_TITLE_INPUT_MAX: usize = 150;
+/// SEO 描述输入上限（字符数，v6 列长 varchar(400) + 后端硬校验）。
+pub const SEO_DESCRIPTION_INPUT_MAX: usize = 400;
+/// SEO 标识输入上限（字符数，v6 slug ≤80；存量列 varchar(512) 不收窄）。
+pub const SEO_IDENTIFICATION_INPUT_MAX: usize = 80;
+
+/// 内容检查 / 对象级 SEO 的对象类型白名单（v6 同三类）。
+pub const SEO_OBJECT_TYPES: [&str; 3] = ["product", "category", "article"];
 
 pub const ISSUE_NO_TITLE: &str = "no_title";
 pub const ISSUE_DUPLICATE_TITLE: &str = "duplicate_title";
@@ -328,12 +340,149 @@ pub struct SeoIssueVO {
     pub seo_identification: Option<String>,
     pub url: String,
     pub seo_title: Option<String>,
+    /// 自填 SEO 描述（空 = 回落对象描述字段）
+    pub seo_description: Option<String>,
     /// 店面实际输出标题（seo_title 或名称）
     pub title: String,
     pub title_length: usize,
     pub description_length: usize,
     pub keywords: Option<String>,
+    /// 有效描述（seo_description 或对象描述字段）
     pub description: Option<String>,
+}
+
+/// 对象级 SEO 查询入参（v6 `GET setting/seo/objectSeo`）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ObjectSeoQuery {
+    /// product / category / article
+    pub object_type: Option<String>,
+    pub object_id: Option<i32>,
+}
+
+/// 对象级 SEO 保存入参（v6 `POST setting/seo/saveObjectSeo`）。
+///
+/// 三个可写字段均为「传什么存什么」：缺省/空串 = 清空（回落名称/描述），
+/// 与 v6 抽屉整表提交口径一致。文章无 slug，传非空 `seoIdentification`
+/// 由校验拒绝（不静默丢弃）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SaveObjectSeoDTO {
+    pub object_type: Option<String>,
+    pub object_id: Option<i32>,
+    pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
+    pub seo_identification: Option<String>,
+}
+
+/// 对象级 SEO 视图（v6 `SeoObjectVO` 子集 + 有效标题/描述与当前问题标记）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectSeoVO {
+    pub object_type: String,
+    pub object_id: i32,
+    pub name: String,
+    pub sn: Option<String>,
+    pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
+    /// 文章恒 null（无 slug 列）
+    pub seo_identification: Option<String>,
+    pub keywords: Option<String>,
+    /// 对象自有描述字段（product_brief / category_desc / article.description）
+    pub description: Option<String>,
+    /// 有效标题（seo_title 或名称）
+    pub title: String,
+    pub title_length: usize,
+    /// 有效描述显示长度（seo_description 或对象描述字段）
+    pub description_length: usize,
+    /// 当前问题标记（落表口径；对象不在可索引范围时为空）
+    pub issues: Vec<String>,
+}
+
+/// 内容检查全量重算结果（`POST setting/seo/issues/recheck`）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoRecheckVO {
+    /// 各类型有问题对象数
+    pub issue_counts: SeoIndexingCounts,
+    /// 问题标记总行数（对象×问题类型）
+    pub total_issues: i64,
+    /// 重算完成时间（epoch 秒）
+    pub checked_at: i64,
+}
+
+/// 校验对象类型（对象级端点严格口径：非法直接报错，不回落 product；
+/// 列表端点回落口径见 [`SeoIssueQuery`]）。
+#[must_use]
+pub fn valid_object_type(raw: Option<&str>) -> Option<&'static str> {
+    match raw.map(str::trim) {
+        Some("product") => Some("product"),
+        Some("category") => Some("category"),
+        Some("article") => Some("article"),
+        _ => None,
+    }
+}
+
+/// SEO 标识格式校验（v6 slug 规则 `^[a-z0-9]+(-[a-z0-9]+)*$`，≤80 字符）。
+/// 空串视为合法（清空标识）；存量超长/异形标识只在改动时经此校验拦截。
+#[must_use]
+pub fn is_valid_seo_identification(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() {
+        return true;
+    }
+    v.chars().count() <= SEO_IDENTIFICATION_INPUT_MAX
+        && !v.starts_with('-')
+        && !v.ends_with('-')
+        && !v.contains("--")
+        && v.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// 规范化后的对象 SEO 写入值（trim 后空串 → `None` 清空）。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NormalizedObjectSeo {
+    pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
+    pub seo_identification: Option<String>,
+}
+
+/// 对象级 SEO 保存校验（纯函数）：长度上限（字符数）+ 标识格式 +
+/// 文章无标识。返回规范化值或中文错误文案（服务层转业务码 1001）。
+pub fn normalize_object_seo(
+    object_type: &str,
+    seo_title: Option<&str>,
+    seo_description: Option<&str>,
+    seo_identification: Option<&str>,
+) -> Result<NormalizedObjectSeo, String> {
+    let clean = |v: Option<&str>| {
+        v.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+    };
+    let title = clean(seo_title);
+    if title.as_deref().is_some_and(|t| t.chars().count() > SEO_TITLE_INPUT_MAX) {
+        return Err(format!("SEO标题不能超过{SEO_TITLE_INPUT_MAX}个字符"));
+    }
+    let description = clean(seo_description);
+    if description
+        .as_deref()
+        .is_some_and(|d| d.chars().count() > SEO_DESCRIPTION_INPUT_MAX)
+    {
+        return Err(format!("SEO描述不能超过{SEO_DESCRIPTION_INPUT_MAX}个字符"));
+    }
+    let identification = clean(seo_identification);
+    if object_type == "article" && identification.is_some() {
+        return Err("文章没有 SEO 标识".to_string());
+    }
+    if let Some(slug) = identification.as_deref() {
+        if !is_valid_seo_identification(slug) {
+            return Err("请输入正确的SEO标识（小写字母、数字与中划线）".to_string());
+        }
+    }
+    Ok(NormalizedObjectSeo {
+        seo_title: title,
+        seo_description: description,
+        seo_identification: identification,
+    })
 }
 
 /// 计算单个对象的问题标记（纯函数）。
@@ -419,7 +568,7 @@ pub struct SeoIndexingVO {
     pub sitemap_url: String,
     pub robots_url: String,
     pub counts: SeoIndexingCounts,
-    /// 各类型内容问题对象数（实时计算口径与 issues 列表一致）
+    /// 各类型内容问题对象数（读 seo_issue 落表，与 issues 列表一致）
     pub issue_counts: SeoIndexingCounts,
 }
 
@@ -484,6 +633,289 @@ pub fn html_contains_text(html: &str, text: &str) -> bool {
     html.contains(&escaped) || html.contains(&value.replace('\'', "&#x27;"))
 }
 
+
+
+// ——————————————————————————————————————————————
+// TDK 模板域（原版有 · v6.0.1：SeoDefaults / SeoTemplateRenderer / SeoRenderer）
+// ——————————————————————————————————————————————
+
+/// 有模板的五类对象（v6 `SeoDefaults`；自定义页 page 复用 other）。
+pub const SEO_TEMPLATE_TYPES: [&str; 5] = ["product", "category", "article", "shop", "other"];
+
+/// 各类可用变量（存储英文键，admin 界面显示中文名；通用 `{siteName}` 另加）。
+#[must_use]
+pub fn seo_template_variables(object_type: &str) -> &'static [&'static str] {
+    match object_type {
+        "product" => &["productName", "productDesc", "brandName", "price", "categoryName", "shopName", "siteName"],
+        "category" => &["categoryName", "categoryDesc", "siteName"],
+        "article" => &["articleTitle", "articleDesc", "siteName"],
+        "shop" => &["shopName", "shopDesc", "siteName"],
+        _ => &["pageName", "siteName"],
+    }
+}
+
+/// 单类 TDK 模板（空串 = 渲染时退回默认模板，同 v6）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SeoTemplate {
+    pub title: String,
+    pub description: String,
+}
+
+/// 五类 TDK 模板（config `seoTemplates` JSON，同 v6 存储形态）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SeoTemplates {
+    pub product: SeoTemplate,
+    pub category: SeoTemplate,
+    pub article: SeoTemplate,
+    pub shop: SeoTemplate,
+    pub other: SeoTemplate,
+}
+
+impl SeoTemplates {
+    #[must_use]
+    pub fn get(&self, object_type: &str) -> &SeoTemplate {
+        match object_type {
+            "product" => &self.product,
+            "category" => &self.category,
+            "article" => &self.article,
+            "shop" => &self.shop,
+            _ => &self.other,
+        }
+    }
+
+    /// 解析 config JSON；空/坏 JSON 回落全默认（不报错拖垮店面渲染）。
+    #[must_use]
+    pub fn from_config(raw: Option<&str>) -> Self {
+        raw.map(str::trim)
+            .filter(|v| !v.is_empty())
+            .and_then(|v| serde_json::from_str(v).ok())
+            .unwrap_or_default()
+    }
+}
+
+/// 默认标题模板（v6：五类均为 `{名称变量} - {siteName}`）。
+#[must_use]
+pub fn default_seo_title_template(object_type: &str) -> &'static str {
+    match object_type {
+        "product" => "{productName} - {siteName}",
+        "category" => "{categoryName} - {siteName}",
+        "article" => "{articleTitle} - {siteName}",
+        "shop" => "{shopName} - {siteName}",
+        _ => "{pageName} - {siteName}",
+    }
+}
+
+/// 默认描述模板（v6；other 为空 = 用首页描述兜底）。
+#[must_use]
+pub fn default_seo_description_template(object_type: &str) -> &'static str {
+    match object_type {
+        "product" => "{productDesc}",
+        "category" => "{categoryDesc}",
+        "article" => "{articleDesc}",
+        "shop" => "{shopDesc}",
+        _ => "",
+    }
+}
+
+const SEO_CONNECTORS: &str = "-–—|_·•/\\,，、:：;；>»›~～+";
+
+/// 模板渲染（对位 v6 `SeoTemplateRenderer`）：变量取不到/不认识时连同
+/// 相邻连接符一并去掉，不留「 - 」空壳；夹普通文字只去变量本身；
+/// 多空格合并、首尾连接符剥除。
+#[must_use]
+pub fn render_seo_template(
+    template: &str,
+    vars: &std::collections::HashMap<String, String>,
+) -> String {
+    // 切段：文本段 / 变量段（变量值 None = 取不到）
+    #[derive(Clone)]
+    enum Seg {
+        Text(String),
+        Var(Option<String>),
+    }
+    let mut segs: Vec<Seg> = Vec::new();
+    let mut rest = template;
+    loop {
+        let Some(open) = rest.find('{') else {
+            if !rest.is_empty() {
+                segs.push(Seg::Text(rest.to_string()));
+            }
+            break;
+        };
+        let Some(close_rel) = rest[open..].find('}') else {
+            segs.push(Seg::Text(rest.to_string()));
+            break;
+        };
+        if open > 0 {
+            segs.push(Seg::Text(rest[..open].to_string()));
+        }
+        let name = &rest[open + 1..open + close_rel];
+        let value = vars
+            .get(name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+        segs.push(Seg::Var(value));
+        rest = &rest[open + close_rel + 1..];
+    }
+    // 缺失变量：吞掉相邻连接符（前段尾部 / 后段头部的连接符与空白）
+    let mut out = String::new();
+    for i in 0..segs.len() {
+        match &segs[i] {
+            Seg::Var(Some(v)) => out.push_str(v),
+            Seg::Var(None) => {}
+            Seg::Text(t) => {
+                let mut text = t.as_str();
+                let prev_missing = i > 0 && matches!(&segs[i - 1], Seg::Var(None));
+                let next_missing =
+                    i + 1 < segs.len() && matches!(&segs[i + 1], Seg::Var(None));
+                if prev_missing {
+                    text = text.trim_start_matches(|c: char| {
+                        c.is_whitespace() || SEO_CONNECTORS.contains(c)
+                    });
+                }
+                if next_missing {
+                    text = text.trim_end_matches(|c: char| {
+                        c.is_whitespace() || SEO_CONNECTORS.contains(c)
+                    });
+                }
+                out.push_str(text);
+            }
+        }
+    }
+    let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed
+        .trim_matches(|c: char| c.is_whitespace() || SEO_CONNECTORS.contains(c))
+        .to_string()
+}
+
+/// TDK 解析结果（来源标记供预览/内容检查判定，同 v6 custom/template/fallback/none）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoTdk {
+    pub title: String,
+    pub description: String,
+    pub title_source: String,
+    pub description_source: String,
+}
+
+/// TDK 取值顺序（对位 v6 `SeoRenderer.render`）：对象自填 → 模板渲染 →
+/// 描述兜底正文纯文本前 160 字 → 首页描述；标题模板渲染为空回落
+/// 对象名称 → 网站名称。
+#[must_use]
+pub fn resolve_seo_tdk(
+    object_type: &str,
+    templates: &SeoTemplates,
+    vars: &std::collections::HashMap<String, String>,
+    custom_title: Option<&str>,
+    custom_description: Option<&str>,
+    body_text: Option<&str>,
+    home_description: &str,
+    site_name: &str,
+) -> SeoTdk {
+    let tpl = templates.get(object_type);
+    let title_tpl = if tpl.title.trim().is_empty() {
+        default_seo_title_template(object_type)
+    } else {
+        tpl.title.trim()
+    };
+    let desc_tpl = if tpl.description.trim().is_empty() {
+        default_seo_description_template(object_type)
+    } else {
+        tpl.description.trim()
+    };
+    let (title, title_source) = match non_blank(custom_title) {
+        Some(t) => (t.trim().to_string(), "custom"),
+        None => {
+            let rendered = render_seo_template(title_tpl, vars);
+            if !rendered.is_empty() {
+                (rendered, "template")
+            } else {
+                let name = ["productName", "categoryName", "articleTitle", "shopName", "pageName"]
+                    .iter()
+                    .find_map(|k| vars.get(*k).map(|v| v.trim()).filter(|v| !v.is_empty()));
+                match name {
+                    Some(n) => (n.to_string(), "fallback"),
+                    None => (site_name.trim().to_string(), "fallback"),
+                }
+            }
+        }
+    };
+    let (description, description_source) = match non_blank(custom_description) {
+        Some(d) => (d.trim().to_string(), "custom"),
+        None => {
+            let rendered = render_seo_template(desc_tpl, vars);
+            if !rendered.is_empty() {
+                (rendered, "template")
+            } else if let Some(body) = non_blank(body_text) {
+                (
+                    body.trim().chars().take(160).collect::<String>(),
+                    "fallback",
+                )
+            } else if !home_description.trim().is_empty() {
+                (home_description.trim().to_string(), "fallback")
+            } else {
+                (String::new(), "none")
+            }
+        }
+    };
+    SeoTdk {
+        title,
+        description,
+        title_source: title_source.to_string(),
+        description_source: description_source.to_string(),
+    }
+}
+
+/// SEO 基础+模板设置出参（admin 编辑面与 PC 消费共用一份形状）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SeoTemplateSettingsVO {
+    /// 网站名称（config `seoSiteName`，空回落 shopName/shopTitleSuffix）
+    pub site_name: String,
+    /// 默认分享图（config `seoShareImage`，og:image 兜底）
+    pub share_image: String,
+    pub shop_title: String,
+    pub shop_desc: String,
+    pub shop_keywords: String,
+    pub templates: SeoTemplates,
+}
+
+/// 保存入参（siteName/shareImage/五类模板）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SeoSaveTemplatesParam {
+    pub site_name: String,
+    pub share_image: String,
+    pub templates: SeoTemplates,
+}
+
+/// 预览入参（编辑中模板 + 草稿变量；同 v6 preview 口径子集：
+/// 无对象查库，变量由 admin 以示例/草稿传入）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SeoPreviewParam {
+    pub object_type: String,
+    pub site_name: Option<String>,
+    pub template: Option<SeoTemplate>,
+    pub variables: std::collections::HashMap<String, String>,
+    pub custom_title: Option<String>,
+    pub custom_description: Option<String>,
+}
+
+/// 预览出参（实际 TDK + 双长度 + 来源）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoPreviewVO {
+    pub title: String,
+    pub description: String,
+    pub title_length: usize,
+    pub description_length: usize,
+    pub title_source: String,
+    pub description_source: String,
+    pub site_name: String,
+}
 
 #[cfg(test)]
 mod tests {
@@ -701,6 +1133,75 @@ mod tests {
     }
 
     #[test]
+    fn object_type_validation_is_strict() {
+        assert_eq!(valid_object_type(Some("product")), Some("product"));
+        assert_eq!(valid_object_type(Some(" category ")), Some("category"));
+        assert_eq!(valid_object_type(Some("article")), Some("article"));
+        // 对象级端点不回落：非法/缺省直接判无效（服务层报错）
+        assert_eq!(valid_object_type(Some("shop")), None);
+        assert_eq!(valid_object_type(Some("")), None);
+        assert_eq!(valid_object_type(None), None);
+    }
+
+    #[test]
+    fn seo_identification_format_matches_v6_slug_rule() {
+        assert!(is_valid_seo_identification(""));
+        assert!(is_valid_seo_identification("  "));
+        assert!(is_valid_seo_identification("phones"));
+        assert!(is_valid_seo_identification("power-battery-2024"));
+        assert!(!is_valid_seo_identification("-phones"));
+        assert!(!is_valid_seo_identification("phones-"));
+        assert!(!is_valid_seo_identification("power--battery"));
+        assert!(!is_valid_seo_identification("Phones"));
+        assert!(!is_valid_seo_identification("power_battery"));
+        assert!(!is_valid_seo_identification("手机"));
+        assert!(!is_valid_seo_identification(&"a".repeat(81)));
+        assert!(is_valid_seo_identification(&"a".repeat(80)));
+    }
+
+    #[test]
+    fn normalize_object_seo_trims_clears_and_caps() {
+        let v = normalize_object_seo("product", Some(" 标题 "), Some(""), Some(" slug-1 ")).unwrap();
+        assert_eq!(v.seo_title.as_deref(), Some("标题"));
+        assert_eq!(v.seo_description, None); // 空串 = 清空回落
+        assert_eq!(v.seo_identification.as_deref(), Some("slug-1"));
+        // 字符数上限（中文按 1 字符计，与列长口径一致）
+        assert!(normalize_object_seo("product", Some(&"题".repeat(150)), None, None).is_ok());
+        assert!(normalize_object_seo("product", Some(&"题".repeat(151)), None, None).is_err());
+        assert!(normalize_object_seo("category", None, Some(&"描".repeat(400)), None).is_ok());
+        assert!(normalize_object_seo("category", None, Some(&"描".repeat(401)), None).is_err());
+        // 文章无标识：非空拒绝，空放行
+        assert!(normalize_object_seo("article", Some("标题"), None, Some("slug")).is_err());
+        assert!(normalize_object_seo("article", Some("标题"), None, Some(" ")).is_ok());
+        // 标识异形拒绝
+        assert!(normalize_object_seo("product", None, None, Some("Bad_Slug")).is_err());
+    }
+
+    #[test]
+    fn object_seo_dtos_bind_camel_case() {
+        let q: ObjectSeoQuery =
+            serde_json::from_value(json!({ "objectType": "article", "objectId": 7 })).unwrap();
+        assert_eq!(q.object_type.as_deref(), Some("article"));
+        assert_eq!(q.object_id, Some(7));
+        let dto: SaveObjectSeoDTO = serde_json::from_value(json!({
+            "objectType": "product", "objectId": 3,
+            "seoTitle": "标题", "seoDescription": "描述", "seoIdentification": "slug"
+        }))
+        .unwrap();
+        assert_eq!(dto.seo_title.as_deref(), Some("标题"));
+        assert_eq!(dto.seo_description.as_deref(), Some("描述"));
+        assert_eq!(dto.seo_identification.as_deref(), Some("slug"));
+        let v = serde_json::to_value(SeoRecheckVO {
+            total_issues: 5,
+            checked_at: 1_700_000_000,
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(v["totalIssues"], json!(5));
+        assert_eq!(v["checkedAt"], json!(1700000000));
+    }
+
+    #[test]
     fn normalize_origin_validates_scheme_and_host() {
         assert_eq!(normalize_pc_origin(Some("battery.recy.cc")).as_deref(), Some("https://battery.recy.cc"));
         assert_eq!(normalize_pc_origin(Some("https://battery.recy.cc/")).as_deref(), Some("https://battery.recy.cc"));
@@ -718,5 +1219,58 @@ mod tests {
         assert!(html_contains_text("<title>A &amp; B</title>", "A & B"));
         assert!(!html_contains_text("<title>x</title>", "万物新生"));
         assert!(!html_contains_text("<title>x</title>", " "));
+    }
+
+    // ————— TDK 模板域 —————
+
+    fn vars(pairs: &[(&str, &str)]) -> std::collections::HashMap<String, String> {
+        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn render_template_strips_missing_var_connectors() {
+        let v = vars(&[("productName", "动力电池"), ("siteName", "万物新生")]);
+        assert_eq!(render_seo_template("{productName} - {siteName}", &v), "动力电池 - 万物新生");
+        // 品牌取不到：连同相邻连接符去掉，不留空壳
+        assert_eq!(
+            render_seo_template("{productName} - {brandName} - {siteName}", &v),
+            "动力电池 - 万物新生"
+        );
+        assert_eq!(render_seo_template("{brandName}专卖", &v), "专卖");
+        assert_eq!(render_seo_template("{unknown} - {siteName}", &v), "万物新生");
+        assert_eq!(render_seo_template("", &v), "");
+    }
+
+    #[test]
+    fn resolve_tdk_follows_v6_fallback_chain() {
+        let templates = SeoTemplates::default();
+        let v = vars(&[("productName", "电芯"), ("productDesc", "简介"), ("siteName", "万物新生")]);
+        let tdk = resolve_seo_tdk("product", &templates, &v, None, None, None, "首页描述", "万物新生");
+        assert_eq!(tdk.title, "电芯 - 万物新生");
+        assert_eq!(tdk.description, "简介");
+        assert_eq!(tdk.title_source, "template");
+        // 自填优先
+        let tdk = resolve_seo_tdk("product", &templates, &v, Some("自填题"), Some("自填描"), None, "首页描述", "万物新生");
+        assert_eq!((tdk.title.as_str(), tdk.title_source.as_str()), ("自填题", "custom"));
+        // other 描述默认空模板 → 首页描述兜底
+        let v = vars(&[("pageName", "搜索"), ("siteName", "万物新生")]);
+        let tdk = resolve_seo_tdk("other", &templates, &v, None, None, None, "首页描述", "万物新生");
+        assert_eq!(tdk.title, "搜索 - 万物新生");
+        assert_eq!((tdk.description.as_str(), tdk.description_source.as_str()), ("首页描述", "fallback"));
+        // 全空 → 网站名称 / none
+        let tdk = resolve_seo_tdk("other", &templates, &vars(&[]), None, None, None, "", "万物新生");
+        assert_eq!(tdk.title, "万物新生");
+        assert_eq!(tdk.description_source, "none");
+    }
+
+    #[test]
+    fn templates_from_config_tolerates_bad_json() {
+        assert_eq!(SeoTemplates::from_config(None), SeoTemplates::default());
+        assert_eq!(SeoTemplates::from_config(Some("{bad")), SeoTemplates::default());
+        let parsed = SeoTemplates::from_config(Some(
+            r#"{"product":{"title":"{productName}好","description":""}}"#,
+        ));
+        assert_eq!(parsed.product.title, "{productName}好");
+        assert_eq!(parsed.shop.title, "");
     }
 }

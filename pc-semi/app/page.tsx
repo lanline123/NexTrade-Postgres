@@ -12,9 +12,14 @@ import PcFooter from '@/components/PcFooter';
 
 import { getServerT, resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
 import { buildLocaleAlternates } from '@/i18n/locale';
+import { withMobileAlternate } from '@/lib/seo-mobile';
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
-  return { alternates: buildLocaleAlternates('/', resolveRequestLocale()) };
+  // 自带 alternates 会覆盖布局，补 media alternate 指 H5 首页
+  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  return {
+    alternates: await withMobileAlternate(buildLocaleAlternates('/', resolveRequestLocale()), '/', '', siteUrl),
+  };
 }
 
 /** 后台装修页面背景映射（对齐旧版 pages/index.vue pageBgStyle 全量 repeat/size 表） */

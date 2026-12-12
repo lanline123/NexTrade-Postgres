@@ -76,6 +76,11 @@ pub struct CategoryRow {
     pub is_show: i32,
     pub category_pic: String,
     pub category_ico: String,
+    /// SEO 字段（SEO-2：parentTree 下发供分类落地页消费）
+    pub seo_identification: Option<String>,
+    pub seo_title: Option<String>,
+    pub keywords: Option<String>,
+    pub category_desc: Option<String>,
 }
 
 
@@ -100,11 +105,13 @@ impl CategoryRepository {
     pub async fn find_categories(&self, visible_only: bool) -> Result<Vec<CategoryRow>> {
         let sql = if visible_only {
             "SELECT category_id, category_name, parent_id, sort_order, is_show, category_pic, \
-             category_ico FROM category WHERE is_show = 1 \
+             category_ico, seo_identification, seo_title, keywords, category_desc \
+             FROM category WHERE is_show = 1 \
              ORDER BY sort_order ASC, category_id ASC"
         } else {
             "SELECT category_id, category_name, parent_id, sort_order, is_show, category_pic, \
-             category_ico FROM category ORDER BY sort_order ASC, category_id ASC"
+             category_ico, seo_identification, seo_title, keywords, category_desc \
+             FROM category ORDER BY sort_order ASC, category_id ASC"
         };
         sqlx::query_as::<_, CategoryRow>(sql)
             .fetch_all(&self.pool)
@@ -265,8 +272,8 @@ impl CategoryRepository {
         let r: i32 = sqlx::query_scalar(
             "INSERT INTO category (category_name, seo_identification, keywords, category_desc, \
              parent_id, sort_order, measure_unit, is_show, seo_title, short_name, \
-             category_pic, category_ico, is_hot, search_keywords) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING category_id",
+             category_pic, category_ico, is_hot, search_keywords, seo_description) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING category_id",
         )
         .bind(&c.category_name)
         .bind(&c.seo_identification)
@@ -282,6 +289,7 @@ impl CategoryRepository {
         .bind(&c.category_ico)
         .bind(c.is_hot)
         .bind(&c.search_keywords)
+        .bind(&c.seo_description)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
@@ -294,7 +302,7 @@ impl CategoryRepository {
             "UPDATE category SET category_name=$1, seo_identification=$2, keywords=$3, \
              category_desc=$4, parent_id=$5, sort_order=$6, measure_unit=$7, is_show=$8, \
              seo_title=$9, short_name=$10, category_pic=$11, category_ico=$12, is_hot=$13, \
-             search_keywords=$14 WHERE category_id=$15",
+             search_keywords=$14, seo_description=$15 WHERE category_id=$16",
         )
         .bind(&c.category_name)
         .bind(&c.seo_identification)
@@ -310,6 +318,7 @@ impl CategoryRepository {
         .bind(&c.category_ico)
         .bind(c.is_hot)
         .bind(&c.search_keywords)
+        .bind(&c.seo_description)
         .bind(c.category_id)
         .execute(&self.pool)
         .await

@@ -70,6 +70,12 @@ pub struct Article {
     pub click_count: i32,
     /// 相关链接 [NOT NULL]
     pub link: String,
+    /// SEO标题（迁移 0XX，空回落文章标题；sqlx(default) 兼容迁移未执行缺列）
+    #[sqlx(default)]
+    pub seo_title: Option<String>,
+    /// SEO描述（迁移 0XX，空回落文章描述）
+    #[sqlx(default)]
+    pub seo_description: Option<String>,
 }
 
 impl Article {

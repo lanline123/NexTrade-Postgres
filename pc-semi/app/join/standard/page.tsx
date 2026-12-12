@@ -13,7 +13,7 @@ import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
  *   .standard__wrap > .container × N > h3 + .model-body > span.content(v-html)
  */
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '招商标准 · 万物新生' };
+export const metadata: Metadata = { title: '招商标准' };
 
 export default async function JoinStandardPage() {
   const t = getServerT();

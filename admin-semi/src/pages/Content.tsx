@@ -371,6 +371,17 @@ export default function Content() {
                   },
                   { field: 'articleAuthor', label: t('文章作者'), placeholder: t('请输入文章作者') },
                   { field: 'keywords', label: t('关键字'), placeholder: t('请输入关键字') },
+                  {
+                    field: 'seoTitle',
+                    label: t('SEO标题'),
+                    placeholder: t('留空时使用文章标题（最多 150 个字符）'),
+                  },
+                  {
+                    field: 'seoDescription',
+                    label: t('SEO描述'),
+                    type: 'textarea',
+                    placeholder: t('留空时使用文章描述（最多 400 个字符）'),
+                  },
                   { field: 'articleTag', label: t('标签'), placeholder: t('请输入标签') },
                   {
                     field: 'description',

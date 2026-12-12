@@ -57,9 +57,16 @@ use std::sync::Arc;
 use nextrade_core::models::content::seo::{
     article_last_update_millis, compute_seo_issues, display_length,
     extract_seo_identification_from_link, format_english_text, html_contains_text,
-    non_blank, normalize_pc_origin, SeoArticleVO, SeoBrandVO, SeoCategoryVO,
-    SeoIndexingCheckItem, SeoIndexingCheckVO, SeoIndexingCounts, SeoIndexingVO,
-    SeoIssueQuery, SeoIssueVO, SeoProductVO, SEO_CHECK_KEYS, SEO_ISSUE_TYPES,
+    non_blank, normalize_pc_origin, resolve_seo_tdk, SeoArticleVO, SeoBrandVO,
+    SeoCategoryVO, SeoIndexingCheckItem, SeoIndexingCheckVO, SeoIndexingCounts,
+    SeoIndexingVO, SeoIssueQuery, SeoIssueVO, SeoPreviewParam, SeoPreviewVO,
+    SeoProductVO, SeoSaveTemplatesParam, SeoTemplateSettingsVO, SeoTemplates,
+    SEO_CHECK_KEYS, SEO_ISSUE_TYPES, SEO_TEMPLATE_TYPES,
+    non_blank, normalize_object_seo, normalize_pc_origin, valid_object_type,
+    ObjectSeoQuery, ObjectSeoVO, SaveObjectSeoDTO, SeoArticleVO, SeoBrandVO,
+    SeoCategoryVO, SeoIndexingCheckItem, SeoIndexingCheckVO, SeoIndexingCounts,
+    SeoIndexingVO, SeoIssueQuery, SeoIssueVO, SeoProductVO, SeoRecheckVO,
+    SEO_CHECK_KEYS, SEO_ISSUE_TYPES, SEO_OBJECT_TYPES,
 };
 use nextrade_core::types::{PageQuery, PageResult};
 use nextrade_core::{Error, Result};
@@ -446,8 +453,10 @@ impl SeoService {
     //    实时生成，无 v6 的生成时间标记，robots 项改判 Sitemap 声明；
     // ③ sitemap 条数受 pc-semi 分页上限约束，不与 DB 计数硬比对，
     //    只判可达 + urlset + 条数 > 0，DB 可索引计数在概览里对照；
-    // ④ 内容问题实时计算不落表（无迁移），问题类型在 v6 三类外补
-    //    no_title/duplicate_title/no_keywords（缺 TDK 口径）；
+    // ④ 内容问题落 seo_issue 表（SEO-3，迁移 0XX）：全量重算同步执行
+    //    （v6 异步+Redis 进度轮询），首次读列表/概览时按
+    //    seoIssueInitialized 标记懒初始化全量初算（v6 启动初算的对位）；
+    //    问题类型在 v6 三类外补 no_title/duplicate_title/no_keywords；
     // ⑤ 检查结果不落库，页面当场展示（v6 存 seoIndexingCheck）。
 
     /// 读 SEO 相关 config（缺行 → 空串）。
@@ -460,115 +469,397 @@ impl SeoService {
             .await
     }
 
-    /// 收录概览：sitemap/robots 地址 + 可索引计数 + 问题对象数。
+    // ————————————————— TDK 模板域（原版有 · v6.0.1） —————————————————
+
+    /// 模板域 config 键（v6 同名：seoSiteName/seoShareImage/seoTemplates）。
+    async fn template_config(&self) -> Result<std::collections::HashMap<String, String>> {
+        self.repo()
+            .find_config_vals(&[
+                "seoSiteName", "seoShareImage", "seoTemplates", "shopName",
+                "shopTitleSuffix", "shopTitle", "shopDesc", "shopKeywords",
+            ])
+            .await
+    }
+
+    fn settings_from_config(
+        cfg: &std::collections::HashMap<String, String>,
+    ) -> SeoTemplateSettingsVO {
+        let get = |k: &str| cfg.get(k).map(|v| v.trim().to_string()).unwrap_or_default();
+        // siteName 空回落商城名称（v6：seoSiteName → shopName；
+        // 我方存量标题后缀 shopTitleSuffix 一并作回落，迁移种子同口径）
+        let site_name = [get("seoSiteName"), get("shopName"), get("shopTitleSuffix")]
+            .into_iter()
+            .find(|v| !v.is_empty())
+            .unwrap_or_default();
+        SeoTemplateSettingsVO {
+            site_name,
+            share_image: get("seoShareImage"),
+            shop_title: get("shopTitle"),
+            shop_desc: get("shopDesc"),
+            shop_keywords: get("shopKeywords"),
+            templates: SeoTemplates::from_config(cfg.get("seoTemplates").map(String::as_str)),
+        }
+    }
+
+    /// 模板设置读（admin 编辑面 / PC 消费共用）。
+    pub async fn template_settings(&self) -> Result<SeoTemplateSettingsVO> {
+        Ok(Self::settings_from_config(&self.template_config().await?))
+    }
+
+    /// 模板设置保存（校验同 v6 双阈值输入上限：siteName ≤60、
+    /// 模板标题 ≤150 / 描述 ≤400 字符）。
+    pub async fn save_template_settings(
+        &self,
+        param: &SeoSaveTemplatesParam,
+    ) -> Result<SeoTemplateSettingsVO> {
+        let site_name = param.site_name.trim();
+        if site_name.chars().count() > 60 {
+            return Err(Error::biz(SERVICE_DATA_ERROR, "网站名称不能超过 60 个字符"));
+        }
+        for ty in SEO_TEMPLATE_TYPES {
+            let tpl = param.templates.get(ty);
+            if tpl.title.chars().count() > 150 || tpl.description.chars().count() > 400 {
+                return Err(Error::biz(
+                    SERVICE_DATA_ERROR,
+                    "模板标题不能超过 150 个字符、描述不能超过 400 个字符",
+                ));
+            }
+        }
+        let templates_json = serde_json::to_string(&param.templates)
+            .map_err(|e| Error::biz(SERVICE_DATA_ERROR, format!("模板序列化失败: {e}")))?;
+        self.repo()
+            .upsert_config_vals(&[
+                ("seoSiteName".to_string(), site_name.to_string()),
+                (
+                    "seoShareImage".to_string(),
+                    param.share_image.trim().to_string(),
+                ),
+                ("seoTemplates".to_string(), templates_json),
+            ])
+            .await?;
+        self.template_settings().await
+    }
+
+    /// 模板预览（编辑中模板 + 草稿变量，后端渲染同店面口径）。
+    pub async fn preview_template(&self, param: &SeoPreviewParam) -> Result<SeoPreviewVO> {
+        let settings = self.template_settings().await?;
+        let object_type = if SEO_TEMPLATE_TYPES.contains(&param.object_type.as_str()) {
+            param.object_type.as_str()
+        } else {
+            "other"
+        };
+        let site_name = param
+            .site_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .unwrap_or(&settings.site_name)
+            .to_string();
+        let mut templates = settings.templates.clone();
+        if let Some(tpl) = &param.template {
+            match object_type {
+                "product" => templates.product = tpl.clone(),
+                "category" => templates.category = tpl.clone(),
+                "article" => templates.article = tpl.clone(),
+                "shop" => templates.shop = tpl.clone(),
+                _ => templates.other = tpl.clone(),
+            }
+        }
+        let mut vars = param.variables.clone();
+        vars.entry("siteName".to_string())
+            .or_insert_with(|| site_name.clone());
+        let body = vars
+            .get("productDesc")
+            .or_else(|| vars.get("articleDesc"))
+            .cloned();
+        let tdk = resolve_seo_tdk(
+            object_type,
+            &templates,
+            &vars,
+            param.custom_title.as_deref(),
+            param.custom_description.as_deref(),
+            body.as_deref(),
+            &settings.shop_desc,
+            &site_name,
+        );
+        Ok(SeoPreviewVO {
+            title_length: display_length(&tdk.title),
+            description_length: display_length(&tdk.description),
+            title: tdk.title,
+            description: tdk.description,
+            title_source: tdk.title_source,
+            description_source: tdk.description_source,
+            site_name,
+        })
+    }
+
+    /// 收录概览：sitemap/robots 地址 + 可索引计数 + 问题对象数（读落表）。
     pub async fn indexing(&self) -> Result<SeoIndexingVO> {
         let cfg = self.seo_config().await?;
+        self.ensure_issues_initialized(&cfg).await?;
         let origin = normalize_pc_origin(cfg.get("pcDomain").map(String::as_str))
             .unwrap_or_default();
         let (product, category, article, brand) = self.repo().indexable_counts().await?;
-        let mut issue_counts = SeoIndexingCounts::default();
-        for (ty, slot) in [
-            ("product", &mut issue_counts.product),
-            ("category", &mut issue_counts.category),
-            ("article", &mut issue_counts.article),
-        ] {
-            *slot = i64::try_from(self.issue_rows(&cfg, ty, None).await?.len())
-                .unwrap_or(i64::MAX);
-        }
+        let (ip, ic, ia) = self.repo().stored_issue_object_counts().await?;
         Ok(SeoIndexingVO {
             sitemap_url: if origin.is_empty() { String::new() } else { format!("{origin}/sitemap.xml") },
             robots_url: if origin.is_empty() { String::new() } else { format!("{origin}/robots.txt") },
             pc_domain: origin,
             counts: SeoIndexingCounts { product, category, article, brand },
-            issue_counts,
+            issue_counts: SeoIndexingCounts { product: ip, category: ic, article: ia, brand: 0 },
         })
     }
 
-    /// 内容排查列表（分页；objectType 非法回落 product，同 v6）。
+    /// 内容排查列表（读 seo_issue 落表分页；objectType 非法回落 product，
+    /// 同 v6；issueType 非法按全部处理）。
     pub async fn issues(&self, q: &SeoIssueQuery) -> Result<PageResult<SeoIssueVO>> {
         let cfg = self.seo_config().await?;
+        self.ensure_issues_initialized(&cfg).await?;
         let object_type = match q.object_type.as_deref().map(str::trim) {
             Some(t @ ("category" | "article")) => t,
             _ => "product",
         };
+        let issue_type = q
+            .issue_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|t| SEO_ISSUE_TYPES.contains(t));
         let origin = normalize_pc_origin(cfg.get("pcDomain").map(String::as_str))
             .unwrap_or_default();
-        let mut rows = self.issue_rows(&cfg, object_type, q.keyword.as_deref()).await?;
-        if let Some(issue) = q.issue_type.as_deref().map(str::trim)
-            .filter(|t| SEO_ISSUE_TYPES.contains(t))
-        {
-            rows.retain(|r| r.issues.iter().any(|i| i == issue));
-        }
-        for row in &mut rows {
-            row.url = issue_url(&origin, object_type, row);
-        }
         let page = PageQuery {
             page: q.page.unwrap_or(1).max(1),
             page_size: q.size.unwrap_or(15).clamp(1, 100),
         };
-        let total = u64::try_from(rows.len()).unwrap_or(u64::MAX);
         let (limit, offset) = page.limit_offset();
-        let start = usize::try_from(offset).unwrap_or(usize::MAX).min(rows.len());
-        let end = start.saturating_add(usize::try_from(limit).unwrap_or(0)).min(rows.len());
-        Ok(PageResult::new(total, rows[start..end].to_vec(), &page))
+        let (total, page_rows) = self
+            .repo()
+            .stored_issue_page(object_type, issue_type, q.keyword.as_deref(), limit, offset)
+            .await?;
+        let ids: Vec<i32> = page_rows.iter().map(|(id, _)| *id).collect();
+        let display = self.repo().issue_display_rows(object_type, &ids).await?;
+        let mut by_id: std::collections::HashMap<i32, _> =
+            display.into_iter().map(|r| (r.object_id, r)).collect();
+        let mut rows = Vec::with_capacity(page_rows.len());
+        for (object_id, issues) in page_rows {
+            // 对象已被物理删除但标记未重算时跳过展示（重算即清）
+            let Some(c) = by_id.remove(&object_id) else { continue };
+            let title = effective_title(c.seo_title.as_deref(), &c.name);
+            let mut row = SeoIssueVO {
+                object_type: object_type.to_string(),
+                object_id: c.object_id,
+                name: c.name,
+                image: c.image,
+                sn: c.sn,
+                issues,
+                seo_identification: c.seo_identification,
+                url: String::new(),
+                seo_title: c.seo_title,
+                seo_description: c.seo_description,
+                title_length: display_length(&title),
+                description_length: c
+                    .description
+                    .as_deref()
+                    .map(|d| display_length(d.trim()))
+                    .unwrap_or(0),
+                title,
+                keywords: c.keywords,
+                description: c.description,
+            };
+            row.url = issue_url(&origin, object_type, &row);
+            rows.push(row);
+        }
+        Ok(PageResult::new(
+            u64::try_from(total).unwrap_or(0),
+            rows,
+            &page,
+        ))
     }
 
-    /// 某类型全部有问题对象（候选行 → 精确 issues，过滤无问题者）。
-    async fn issue_rows(
+    /// 内容检查全量重算（v6 issues/recheck 的同步对位）：三类型候选 →
+    /// 精确 compute → seo_issue 整体替换，幂等。
+    pub async fn issues_recheck(&self) -> Result<SeoRecheckVO> {
+        let cfg = self.seo_config().await?;
+        self.recheck_all(&cfg).await
+    }
+
+    /// 首次使用懒初始化（v6 启动初算对位）：无 seoIssueInitialized
+    /// 标记时全量初算一次并落标记；并发首访可能重复重算，结果幂等。
+    async fn ensure_issues_initialized(
+        &self,
+        cfg: &std::collections::HashMap<String, String>,
+    ) -> Result<()> {
+        let marker = self
+            .repo()
+            .find_config_vals(&["seoIssueInitialized"])
+            .await?;
+        if marker.get("seoIssueInitialized").map(|v| v.trim()) == Some("1") {
+            return Ok(());
+        }
+        self.recheck_all(cfg).await?;
+        Ok(())
+    }
+
+    async fn recheck_all(
+        &self,
+        cfg: &std::collections::HashMap<String, String>,
+    ) -> Result<SeoRecheckVO> {
+        let now = nextrade_common::utils::now_seconds();
+        let mut rows: Vec<(String, i32, String)> = Vec::new();
+        let mut counts = SeoIndexingCounts::default();
+        for object_type in SEO_OBJECT_TYPES {
+            let slug_required = slug_required(cfg, object_type);
+            let candidates = self.repo().issue_candidates(object_type, slug_required).await?;
+            let mut objects = 0i64;
+            for c in candidates {
+                let issues = candidate_issues(&c, slug_required);
+                if issues.is_empty() {
+                    continue;
+                }
+                objects += 1;
+                for issue in issues {
+                    rows.push((object_type.to_string(), c.object_id, issue));
+                }
+            }
+            match object_type {
+                "product" => counts.product = objects,
+                "category" => counts.category = objects,
+                _ => counts.article = objects,
+            }
+        }
+        let total_issues = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+        self.repo().replace_all_issues(&rows, now).await?;
+        self.repo()
+            .upsert_config_val("seoIssueInitialized", "1", now)
+            .await?;
+        Ok(SeoRecheckVO { issue_counts: counts, total_issues, checked_at: now })
+    }
+
+    /// 单对象问题标记刷新（对象保存后）：不在可索引范围即清标记。
+    async fn refresh_object_issues(
         &self,
         cfg: &std::collections::HashMap<String, String>,
         object_type: &str,
-        keyword: Option<&str>,
-    ) -> Result<Vec<SeoIssueVO>> {
-        let slug_required = match object_type {
-            "product" => cfg.get("seoProductEnable").is_some_and(|v| v.trim() == "1"),
-            "category" => cfg.get("seoCategoryEnable").is_some_and(|v| v.trim() == "1"),
-            _ => false,
+        object_id: i32,
+    ) -> Result<Vec<String>> {
+        let slug_required = slug_required(cfg, object_type);
+        let issues = match self.repo().issue_candidate_one(object_type, object_id).await? {
+            Some(c) => candidate_issues(&c, slug_required),
+            None => Vec::new(),
         };
-        let candidates = self.repo().issue_candidates(object_type, slug_required, keyword).await?;
-        Ok(candidates
-            .into_iter()
-            .filter_map(|c| {
-                let title = c.seo_title.as_deref().map(str::trim)
-                    .filter(|t| !t.is_empty())
-                    .unwrap_or_else(|| c.name.trim())
-                    .to_string();
-                let issues = compute_seo_issues(
-                    &title,
-                    c.description.as_deref(),
-                    c.keywords.as_deref(),
-                    c.seo_identification.as_deref(),
-                    slug_required,
-                    c.duplicate_title,
-                );
-                if issues.is_empty() {
-                    return None;
-                }
-                Some(SeoIssueVO {
-                    object_type: object_type.to_string(),
-                    object_id: c.object_id,
-                    name: c.name,
-                    image: c.image,
-                    sn: c.sn,
-                    issues,
-                    seo_identification: c.seo_identification,
-                    url: String::new(),
-                    seo_title: c.seo_title,
-                    title_length: display_length(&title),
-                    description_length: c.description.as_deref()
-                        .map(|d| display_length(d.trim())).unwrap_or(0),
-                    title,
-                    keywords: c.keywords,
-                    description: c.description,
-                })
-            })
-            .collect())
+        self.repo()
+            .replace_object_issues(
+                object_type,
+                object_id,
+                &issues,
+                nextrade_common::utils::now_seconds(),
+            )
+            .await?;
+        Ok(issues)
+    }
+
+    // ————————————————— 对象级 SEO（v6 objectSeo/saveObjectSeo） —————————————————
+
+    /// 读对象 SEO 字段（抽屉打开时取数；platform_only 同 issues）。
+    pub async fn object_seo(&self, q: &ObjectSeoQuery) -> Result<ObjectSeoVO> {
+        let (object_type, object_id) =
+            validate_object_ref(q.object_type.as_deref(), q.object_id)?;
+        let row = self
+            .repo()
+            .find_object_seo(object_type, object_id)
+            .await?
+            .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "对象不存在"))?;
+        let cfg = self.seo_config().await?;
+        let issues = self.current_object_issues(&cfg, object_type, object_id).await?;
+        Ok(object_seo_vo(object_type, row, issues))
+    }
+
+    /// 写对象 SEO 字段并刷新该对象问题标记（标题变更连带刷新同题
+    /// 同伴的 duplicate_title 标记）。保存直接生效（v6 同口径）。
+    pub async fn save_object_seo(&self, dto: &SaveObjectSeoDTO) -> Result<ObjectSeoVO> {
+        let (object_type, object_id) =
+            validate_object_ref(dto.object_type.as_deref(), dto.object_id)?;
+        let normalized = normalize_object_seo(
+            object_type,
+            dto.seo_title.as_deref(),
+            dto.seo_description.as_deref(),
+            dto.seo_identification.as_deref(),
+        )
+        .map_err(|msg| Error::biz(SERVICE_DATA_ERROR, msg))?;
+        let before = self
+            .repo()
+            .find_object_seo(object_type, object_id)
+            .await?
+            .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "对象不存在"))?;
+        if let Some(slug) = normalized.seo_identification.as_deref() {
+            if self
+                .repo()
+                .seo_identification_taken(object_type, slug, object_id)
+                .await?
+            {
+                return Err(Error::biz(SERVICE_DATA_ERROR, "SEO标识已被占用"));
+            }
+        }
+        let old_title = effective_title(before.seo_title.as_deref(), &before.name);
+        let affected = self
+            .repo()
+            .update_object_seo(
+                object_type,
+                object_id,
+                normalized.seo_title.as_deref(),
+                normalized.seo_description.as_deref(),
+                normalized.seo_identification.as_deref(),
+            )
+            .await?;
+        if affected == 0 {
+            return Err(Error::biz(SERVICE_DATA_ERROR, "对象不存在"));
+        }
+        let cfg = self.seo_config().await?;
+        let issues = self.refresh_object_issues(&cfg, object_type, object_id).await?;
+        // 标题变更影响同题对象的 duplicate_title：旧题/新题同伴一并刷新
+        let new_title = effective_title(normalized.seo_title.as_deref(), &before.name);
+        if new_title != old_title {
+            let mut peers = self
+                .repo()
+                .ids_by_effective_title(object_type, &old_title, object_id)
+                .await?;
+            peers.extend(
+                self.repo()
+                    .ids_by_effective_title(object_type, &new_title, object_id)
+                    .await?,
+            );
+            peers.sort_unstable();
+            peers.dedup();
+            for peer in peers {
+                self.refresh_object_issues(&cfg, object_type, peer).await?;
+            }
+        }
+        let row = self
+            .repo()
+            .find_object_seo(object_type, object_id)
+            .await?
+            .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "对象不存在"))?;
+        Ok(object_seo_vo(object_type, row, issues))
+    }
+
+    /// 对象当前问题标记（按可索引范围现算口径展示，不写表；
+    /// 落表同步由 save/recheck 负责）。
+    async fn current_object_issues(
+        &self,
+        cfg: &std::collections::HashMap<String, String>,
+        object_type: &str,
+        object_id: i32,
+    ) -> Result<Vec<String>> {
+        let slug_required = slug_required(cfg, object_type);
+        Ok(match self.repo().issue_candidate_one(object_type, object_id).await? {
+            Some(c) => candidate_issues(&c, slug_required),
+            None => Vec::new(),
+        })
     }
 
     /// 收录检查（同步，单项超时 5 秒，不跟随跳转；v6 六项）。
     pub async fn indexing_check(&self) -> Result<SeoIndexingCheckVO> {
         let cfg = self.seo_config().await?;
-        let checked_at = nextrade_core::time::platform_offset_opt()
+        let checked_at = chrono::FixedOffset::east_opt(8 * 3600)
             .map(|tz| chrono::Utc::now().with_timezone(&tz).format("%Y-%m-%d %H:%M:%S").to_string())
             .unwrap_or_default();
         let Some(base) = normalize_pc_origin(cfg.get("pcDomain").map(String::as_str)) else {
@@ -648,6 +939,82 @@ impl SeoService {
             return SeoIndexingCheckItem::fail("mobileRedirect", "服务端没有跳转，靠浏览器脚本");
         }
         SeoIndexingCheckItem::fail("mobileRedirect", format!("返回 {}，服务端没有跳转", f.status))
+    }
+}
+
+/// 该类型 SEO 链接开关是否开启（no_slug 判定；文章无 slug 恒 false）。
+fn slug_required(cfg: &std::collections::HashMap<String, String>, object_type: &str) -> bool {
+    match object_type {
+        "product" => cfg.get("seoProductEnable").is_some_and(|v| v.trim() == "1"),
+        "category" => cfg.get("seoCategoryEnable").is_some_and(|v| v.trim() == "1"),
+        _ => false,
+    }
+}
+
+/// 有效标题 = seo_title（trim 非空）或名称。
+fn effective_title(seo_title: Option<&str>, name: &str) -> String {
+    seo_title
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| name.trim())
+        .to_string()
+}
+
+/// 候选行 → 问题标记（有效标题/描述口径与落表一致）。
+fn candidate_issues(
+    c: &nextrade_infrastructure::db::repo::content::seo::SeoIssueCandidateRow,
+    slug_required: bool,
+) -> Vec<String> {
+    let title = effective_title(c.seo_title.as_deref(), &c.name);
+    compute_seo_issues(
+        &title,
+        c.description.as_deref(),
+        c.keywords.as_deref(),
+        c.seo_identification.as_deref(),
+        slug_required,
+        c.duplicate_title,
+    )
+}
+
+/// 对象引用校验（类型白名单 + ID 正数），文案对齐后台提示口径。
+fn validate_object_ref(
+    object_type: Option<&str>,
+    object_id: Option<i32>,
+) -> Result<(&'static str, i32)> {
+    let object_type = valid_object_type(object_type)
+        .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "对象类型不正确"))?;
+    let object_id = object_id
+        .filter(|id| *id > 0)
+        .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "对象ID不正确"))?;
+    Ok((object_type, object_id))
+}
+
+fn object_seo_vo(
+    object_type: &str,
+    row: nextrade_infrastructure::db::repo::content::seo::ObjectSeoRow,
+    issues: Vec<String>,
+) -> ObjectSeoVO {
+    let title = effective_title(row.seo_title.as_deref(), &row.name);
+    let effective_desc = row
+        .seo_description
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .or_else(|| row.description.as_deref().map(str::trim).filter(|d| !d.is_empty()));
+    ObjectSeoVO {
+        object_type: object_type.to_string(),
+        object_id: row.object_id,
+        name: row.name,
+        sn: row.sn,
+        seo_title: row.seo_title,
+        seo_description: row.seo_description,
+        seo_identification: row.seo_identification,
+        keywords: row.keywords,
+        description: row.description,
+        title_length: display_length(&title),
+        description_length: effective_desc.map(display_length).unwrap_or(0),
+        title,
+        issues,
     }
 }
 
@@ -860,4 +1227,37 @@ mod tests {
         let shell = FetchedPage { status: 200, body: "<div id=\"app\"></div>".into(), location: None, error: None };
         assert_eq!(check_ssr(&cfg, &shell).status, "fail");
     }
+    #[test]
+    fn object_ref_validation_rejects_bad_type_and_id() {
+        assert_eq!(validate_object_ref(Some("product"), Some(3)).unwrap(), ("product", 3));
+        for (ty, id) in [
+            (None, Some(3)),
+            (Some("shop"), Some(3)),
+            (Some("product"), None),
+            (Some("product"), Some(0)),
+            (Some("article"), Some(-1)),
+        ] {
+            let err = validate_object_ref(ty, id).unwrap_err();
+            assert_eq!(err.business_code(), SERVICE_DATA_ERROR);
+        }
+    }
+
+    #[test]
+    fn effective_title_prefers_seo_title_then_name() {
+        assert_eq!(effective_title(Some(" SEO题 "), "商品名"), "SEO题");
+        assert_eq!(effective_title(Some("  "), "商品名"), "商品名");
+        assert_eq!(effective_title(None, " 商品名 "), "商品名");
+    }
+
+    #[test]
+    fn slug_required_follows_link_switches() {
+        let mut cfg = std::collections::HashMap::new();
+        assert!(!slug_required(&cfg, "product"));
+        cfg.insert("seoProductEnable".to_string(), "1".to_string());
+        cfg.insert("seoCategoryEnable".to_string(), "0".to_string());
+        assert!(slug_required(&cfg, "product"));
+        assert!(!slug_required(&cfg, "category"));
+        assert!(!slug_required(&cfg, "article"));
+    }
+
 }

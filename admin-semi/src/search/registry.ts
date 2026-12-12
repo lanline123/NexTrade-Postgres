@@ -263,6 +263,15 @@ anchor: 'config:seoProductEnable',
 keywords: ['SEO链接'],
 },
 
+{
+kind: 'setting',
+id: 'setting:seo:seoTemplates',
+page: 'seoSettings',
+title: 'TDK 模板',
+anchor: 'config:seoTemplates',
+keywords: ['SEO模板', '标题模板', '网站名称', '分享图'],
+},
+
 // ---- 设置项：交易设置金财自动开票专区（AutoConfigPage 字段锚点） ----
 {
 kind: 'setting',

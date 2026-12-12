@@ -70,6 +70,8 @@ pub struct CategoryDTO {
     #[serde(default)]
     pub seo_title: Option<String>,
     #[serde(default)]
+    pub seo_description: Option<String>,
+    #[serde(default)]
     pub short_name: Option<String>,
     #[serde(default)]
     pub category_pic: Option<String>,
@@ -169,6 +171,18 @@ pub struct CategoryParentTreeVO {
     pub parent_id: i32,
     /// 该父级下的同级分类列表（`is_show = 1`）
     pub cat_list: Vec<CategoryTreeVO>,
+    /// SEO 标识（SEO-2 分类落地页 canonical 判定用；原 Java DTO 无此字段，我方新增）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
+    /// SEO 标题（admin 分类表单可编辑，此前前台零消费）
+    #[serde(default)]
+    pub seo_title: Option<String>,
+    /// SEO 关键词
+    #[serde(default)]
+    pub keywords: Option<String>,
+    /// 分类描述（落地页 meta description 来源）
+    #[serde(default)]
+    pub category_desc: Option<String>,
 }
 
 // ——————————————————————————————————————————————

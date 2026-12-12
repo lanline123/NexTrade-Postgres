@@ -6,8 +6,11 @@ import { getArticleNewsDetail, getProductDetail, getArticleNewsList, getPcHeader
 import ArticleSideNav from '@/components/ArticleSideNav';
 import type { SideNavArticle } from '@/components/ArticleSideNav';
 
-import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
+import { getServerT, resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
+import { buildLocaleAlternates } from '@/i18n/locale';
+import { withMobileAlternate } from '@/lib/seo-mobile';
 import { formatPrice } from '@/lib/currency';
+import { getSeoTemplateSettings, resolveSeoTdk } from '@/lib/seo-template';
 export const dynamic = 'force-dynamic';
 
 /**
@@ -17,10 +20,21 @@ export const dynamic = 'force-dynamic';
  */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const articleId = Number(readParam(searchParams?.articleId)) || 0;
-  if (!articleId) return { title: '资讯中心 · 万物新生' };
+  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  if (!articleId) {
+    return {
+      title: '资讯中心',
+      alternates: await withMobileAlternate(
+        buildLocaleAlternates('/article/news/list', resolveRequestLocale()),
+        '/article/news/list',
+        '',
+        siteUrl,
+      ),
+    };
+  }
   const data = await getArticleNewsDetail(articleId).catch(() => null);
   const item = data?.item || {};
-  if (!item.articleTitle) return { title: '资讯中心 · 万物新生' };
+  if (!item.articleTitle) return { title: '资讯中心' };
   const description = String(item.description || '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
@@ -30,11 +44,24 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     .split(/[,，]/)
     .map((k: string) => k.trim())
     .filter(Boolean);
+  const seoSettings = await getSeoTemplateSettings();
+  const tdk = resolveSeoTdk(
+    seoSettings,
+    'article',
+    { articleTitle: item.articleTitle, articleDesc: description },
+    { bodyText: description, fallbackSiteName: '万物新生' },
+  );
   return {
-    title: `${item.articleTitle} · 万物新生`,
-    ...(description ? { description } : {}),
+    title: { absolute: tdk.title },
+    ...(tdk.description ? { description: tdk.description } : {}),
     ...(keywords.length ? { keywords } : {}),
-    alternates: { canonical: `/article/news/list?articleId=${articleId}` },
+    // canonical+hreflang+media alternate 齐（此前只有 canonical，覆盖掉布局 languages）
+    alternates: await withMobileAlternate(
+      buildLocaleAlternates(`/article/news/list?articleId=${articleId}`, resolveRequestLocale()),
+      '/article/news/list',
+      `?articleId=${articleId}`,
+      siteUrl,
+    ),
     openGraph: {
       type: 'article',
       title: item.articleTitle,
@@ -91,8 +118,47 @@ export default async function ArticleNewsPage({ searchParams }: PageProps) {
     const relatedProducts = productIds.length
       ? (await Promise.all(productIds.map((pid) => getProductDetail(pid).catch(() => null)))).filter(Boolean)
       : [];
+    // 结构化数据（SEO 缺口 7）：资讯此前无 Article/BreadcrumbList（帮助文章已有）。
+    const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+    const articleDescription = String(item.description || '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 150);
+    const articleJsonLd = item.articleTitle
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: item.articleTitle,
+          ...(articleDescription ? { description: articleDescription } : {}),
+          ...(item.articleThumb ? { image: [item.articleThumb] } : {}),
+          ...(item.addTime ? { datePublished: item.addTime } : {}),
+          ...((item as any).author
+            ? { author: { '@type': 'Person', name: String((item as any).author) } }
+            : {}),
+          mainEntityOfPage: `${siteUrl}/article/news/list?articleId=${articleId}`,
+          publisher: { '@type': 'Organization', name: '万物新生', url: siteUrl },
+        }
+      : null;
+    const breadcrumbJsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: siteUrl },
+        { '@type': 'ListItem', position: 2, name: '资讯中心', item: `${siteUrl}/article/news/list` },
+        { '@type': 'ListItem', position: 3, name: item.articleTitle || t('文章') },
+      ],
+    };
     return (
       <div className="article-page">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(
+              articleJsonLd ? [articleJsonLd, breadcrumbJsonLd] : breadcrumbJsonLd,
+            ).replace(/</g, '\\u003c'),
+          }}
+        />
         <PcHeader config={header as any} />
         <main className="article-main">
           <div className="article-container article-layout">

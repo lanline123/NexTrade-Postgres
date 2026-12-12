@@ -53,6 +53,8 @@ pub struct CategoryDTO {
     #[serde(default)]
     pub seo_title: Option<String>,
     #[serde(default)]
+    pub seo_description: Option<String>,
+    #[serde(default)]
     pub short_name: Option<String>,
     #[serde(default)]
     pub category_pic: Option<String>,
