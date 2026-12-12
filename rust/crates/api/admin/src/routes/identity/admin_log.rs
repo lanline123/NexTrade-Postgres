@@ -54,7 +54,7 @@ use nextrade_core::models::identity::admin_log::{
     AdminLogConfigDTO, AdminLogDTO, AdminLogPageQuery, Scope,
 };
 use nextrade_core::types::PageResult;
-use nextrade_security::web::{ok, ApiResult, AuthUser};
+use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
 
 use crate::AdminState;
 
@@ -146,7 +146,7 @@ async fn admin_log_export(
     Extension(auth): Extension<AuthUser>,
     headers: HeaderMap,
     Query(q): Query<AdminLogPageQuery>,
-) -> ApiResult<axum::response::Response> {
+) -> std::result::Result<axum::response::Response, AppError> {
     let scope = resolve_scope(&headers, &auth);
     let (filename, bytes) = state.identity.admin_log.export_xlsx(&q, scope).await?;
     Ok(crate::support::excel_response::xlsx_response(bytes, &filename))
