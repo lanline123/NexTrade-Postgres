@@ -109,6 +109,7 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
   const [payLogOpen, setPayLogOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
   const [proactiveOpen, setProactiveOpen] = useState(false);
+  const [offlineConfirmOpen, setOfflineConfirmOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -141,6 +142,7 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
 
   const canDeliver = detail?.availableActions?.deliver === true;
   const canCancel = detail?.availableActions?.cancelOrder === true;
+  const canConfirmOfflinePayment = detail?.availableActions?.confirmOfflinePayment === true;
   // 供应商订单：本人可自助改配送/取消，其他视角后端标受限，置灰+原因
   const vendorRestricted = detail?.availableActions?.vendorOrderRestricted === true;
   const canModifyShipping = detail?.availableActions?.modifyShippingInfo === true;
@@ -499,6 +501,19 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
         onCancel={() => setProactiveOpen(false)}
         onSuccess={refresh}
       />
+
+      {offlineConfirmOpen && detail && (
+        <OfflinePaymentConfirmModal
+          orderId={detail.orderId}
+          claimId={detail.offlinePaymentClaimId || undefined}
+          claimStatus={detail.offlinePaymentClaimStatus}
+          onClose={() => setOfflineConfirmOpen(false)}
+          onSaved={() => {
+            setOfflineConfirmOpen(false);
+            refresh();
+          }}
+        />
+      )}
 
       <SubOrderModal visible={subOrderOpen} detail={detail} onCancel={() => setSubOrderOpen(false)} />
       <OperationLogModal visible={logOpen} detail={detail} onCancel={() => setLogOpen(false)} />

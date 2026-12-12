@@ -40,6 +40,7 @@ interface ChatMessage {
   addTime?: string;
   isSelf?: boolean;
   senderType?: number;
+  extend?: unknown;
   [key: string]: unknown;
 }
 

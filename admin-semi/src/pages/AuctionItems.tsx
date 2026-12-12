@@ -9,7 +9,7 @@ import RichTextEditor from '../components/RichTextEditor';
 import { descHtmlToEditorHtml, editorHtmlToDescHtml } from '../utils/descHtml';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
 import './auction-bids-modal.css';
-import { confirmAction, confirmDelete } from '../framework/confirm';
+import { confirmAction as confirmActionStd, confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -248,7 +248,7 @@ export default function AuctionItems() {
   };
 
   const confirmAction = (title: string, fn: () => Promise<void>) => {
-    confirmAction({
+    confirmActionStd({
       title,
       onOk: async () => {
         try {

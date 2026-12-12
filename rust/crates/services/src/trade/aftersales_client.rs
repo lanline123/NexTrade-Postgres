@@ -135,7 +135,7 @@ pub fn fmt_time(secs: i32) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
+    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -1340,7 +1340,7 @@ impl AftersalesClientService {
     /// 影响面见 `uncertain_points`。
     async fn order_detail(&self, order_id: i32) -> Result<nextrade_core::models::trade::aftersales_client::OrderVO> {
         crate::trade::order_admin::OrderAdminService::new(Arc::clone(&self.repos))
-            .detail(order_id)
+            .detail(order_id, None)
             .await
     }
 
@@ -1610,16 +1610,6 @@ impl AftersalesClientService {
                 .insert_aftersales_log(&auto_log)
                 .await?;
         }
-        // 客服邮件通知（serviceEmail 接消费，best-effort，未配置恒跳过）。
-        crate::system::notify::send_service_email(
-            &self.repos,
-            &format!("售后申请通知：{}", order.order_sn),
-            &format!(
-                "<p>订单【{}】有新的售后申请，退款金额：{}，请注意查看。</p>",
-                order.order_sn, aftersales.refund_amount
-            ),
-        )
-        .await;
         Ok(CreateAftersalesResult {
             aftersale_id,
             aftersale_type: aftersale_type_value,
@@ -2566,7 +2556,7 @@ struct AppliedItem {
 #[must_use]
 pub fn aftersales_sn(now_secs: i32) -> String {
     use chrono::TimeZone;
-    let ts = nextrade_core::time::platform_offset()
+    let ts = chrono::Local
         .timestamp_opt(i64::from(now_secs), 0)
         .single()
         .map(|dt| dt.format("%Y%m%d%H%M%S").to_string())

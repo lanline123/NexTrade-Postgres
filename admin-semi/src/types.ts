@@ -96,6 +96,8 @@ export interface OrderRow {
   /** 资金模式快照（后端 fundMode/fundModeName）：1 门店入账 / 2 总部统收。 */
   fundMode?: number;
   fundModeName?: string;
+  offlinePaymentClaimId?: number | null;
+  offlinePaymentClaimStatus?: number | null;
   /** 配送方式：3 为同城配送，列表行操作文案用「完成配送」而非「确认收货」。 */
   shippingTypeId?: number;
   /** 自提订单不展示确认收货入口。 */

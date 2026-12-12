@@ -109,7 +109,7 @@ const [decideBusy, setDecideBusy] = useState<Record<string, AiAgentDecision | ""
 const [voiceOn, setVoiceOn] = useState(false);
 const [voiceView, setVoiceView] = useState<VoiceView>({ phase: "idle", cancel: false, text: "", remain: null});
 const [voiceToastText, setVoiceToastText] = useState("");
-const voiceStartRef = useRef<{ y: number; at: number; timer: any; remainTimer: any} | null>(null);
+const voiceStartRef = useRef<{ y: number; at: number; timer: any; remainTimer: any; cancel?: boolean } | null>(null);
 
     const isRecordRef = useRef<boolean>(true);
     const lastScrollTopRef = useRef<number>(0);

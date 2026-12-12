@@ -123,7 +123,7 @@ fn limit120(value: &str) -> String {
 fn is_express(parcel: &Parcel) -> bool {
     // shipping_method 1 物流 / 4 电子面单（core shipping_method 常量）。
     (parcel.shipping_method == 1 || parcel.shipping_method == 4)
-    &&!&&! !parcel.tracking_no.trim().is_empty()
+    && !parcel.tracking_no.trim().is_empty()
 }
 
 /// 构建计划（逐条对照 v6 `WechatShippingPlan.build`）。
@@ -131,7 +131,7 @@ fn is_express(parcel: &Parcel) -> bool {
 pub fn build_plan(members: &[Member]) -> ShippingPlan {
     let participants: Vec<&Member> = members
     .iter()
-    .filter(|m| m.valid &&!&&! !m.cancelled)
+    .filter(|m| m.valid && !m.cancelled)
     .collect();
     let ids: Vec<i32> = participants.iter().map(|m| m.order_id).collect();
     if participants.is_empty() || participants.iter().any(|m|!m.fulfilled) {
@@ -681,7 +681,7 @@ impl WechatShippingService {
                     1 => {} // 待发货，正常上报。
                     2 | 3 | 4 | 6 => {
                         if prior.status == ST_FIRST_REVIEW
-                        &&!&&! !prior.last_request_hash.is_empty()
+                        && !prior.last_request_hash.is_empty()
                         {
                             // 首次发送结果已在微信侧生效：记一次成功；
                             // 摘要已变则本轮以第二次修正继续发送。
