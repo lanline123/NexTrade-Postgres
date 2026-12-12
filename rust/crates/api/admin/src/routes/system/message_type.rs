@@ -263,7 +263,7 @@ mod tests {
             .map(|(_, p)| p.strip_prefix("/adminapi").unwrap())
             .collect();
         assert_eq!(stripped[0], "/setting/messageType/list");
-        assert_eq!(stripped[5], "/setting/messageType/wechatMessageTemplate");
+        assert_eq!(stripped[6], "/setting/messageType/wechatMessageTemplate");
     }
 }
 
