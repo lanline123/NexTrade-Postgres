@@ -127,7 +127,7 @@ order_id: Option<i32>,
 async fn register_preview(
 State(state): State<AdminState>,
 Extension(auth): Extension<AuthUser>,
-Query(q): RegisterPreviewQuery,
+Query(q): Query<RegisterPreviewQuery>,
 ) -> ApiResult<OfflinePaymentRegisterPreviewVO> {
 let order_id = q.order_id.ok_or_else(|| {
 nextrade_security::web::AppError(nextrade_core::Error::biz(400, "订单不存在"))
