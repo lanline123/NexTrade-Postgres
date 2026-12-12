@@ -4525,7 +4525,7 @@ mod post_payment_hooks_tests {
     //! 余额支付只补了分销+骑手两钩、拆单激活缺失，跨店子单永不激活）。
     //! 切片区间以真实函数定义为界，测试模块位于文件尾，不会污染区间。
 
-    use super::{coupon_eligible_base, dedupe_coupon_ids, parse_send_range_data, Decimal};
+    use super::{coupon_eligible_base, dedupe_coupon_ids, is_exchange_cart, parse_send_range_data, Decimal};
 
     const ORDER_RS: &str = include_str!("order.rs");
     const BALANCE_PAY_RS: &str = include_str!("../payment/balance_pay.rs");

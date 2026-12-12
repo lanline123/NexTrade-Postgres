@@ -1797,7 +1797,7 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         }
         let data = huifu_jspay_data_delay(
             "20261212", "P1-ab12cd34", "6666000100000001", "SN1", "T_NATIVE",
-            Decimal::new(100, 0), "", None, false,
+            Decimal::new(100, 0), "", None, None, false,
         );
         assert_eq!(data["delay_acct_flag"], "N");
         assert_eq!(data["huifu_id"], "6666000100000001");
@@ -1813,7 +1813,7 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         );
         let data = huifu_jspay_data_delay(
             "20261212", "P1-ab12cd34", "6666000200000002", "SN1", "T_NATIVE",
-            Decimal::new(100, 0), "", None, true,
+            Decimal::new(100, 0), "", None, None, true,
         );
         assert_eq!(data["delay_acct_flag"], "Y");
         assert_eq!(data["huifu_id"], "6666000200000002");
