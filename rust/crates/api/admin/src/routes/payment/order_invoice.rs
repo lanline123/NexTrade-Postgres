@@ -287,6 +287,8 @@ mod tests {
             ("POST", "/finance/orderInvoice/del"),
             ("POST", "/finance/orderInvoice/updateField"),
             ("POST", "/finance/orderInvoice/batch"),
+            ("POST", "/finance/orderInvoice/autoIssue"),
+            ("POST", "/finance/orderInvoice/toManual"),
         ];
         assert_eq!(paths.len(), ROUTE_TABLE.len());
         for (m, p) in paths {

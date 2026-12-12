@@ -207,7 +207,7 @@ pub const MSG_EXPORT_EMPTY: &str = "没有可导出的记录";
 pub fn format_money(value: Option<Decimal>) -> String {
     use rust_decimal::RoundingStrategy;
     value
-        .map(|v| v.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero).to_string())
+        .map(|v| format!("{:.2}", v.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)))
         .unwrap_or_default()
 }
 

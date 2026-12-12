@@ -2532,11 +2532,13 @@ mod tests {
         }
         // 全文件合法建号点恰为三处：signin_by_mobile（短信登录注册）、
         // bind_mobile_under_lock（绑手机建号）、oauth_callback（第三方
-        // OAuth 注册，独立流程不在本次口径内）。新增第四处建号调用前，
-        // 必须复核微信首登口径并同步改钉本断言与理由。
+        // OAuth 注册，独立流程不在本次口径内；C2-C 六家登录起该处改走
+        // insert_registered_user_with_email 存已验证邮箱，仍为同一建号点）。
+        // 新增第四处建号调用前，必须复核微信首登口径并同步改钉本断言与理由。
         // 模式串用 \u{28} 转义左括号，避免断言行自身的字面文本被计入。
         assert_eq!(
-            src.matches(".insert_registered_user\u{28}").count(),
+            src.matches(".insert_registered_user\u{28}").count()
+                + src.matches(".insert_registered_user_with_email\u{28}").count(),
             3,
             "建号点收敛：微信首登两路径不得再建号"
         );

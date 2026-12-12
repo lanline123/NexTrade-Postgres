@@ -207,13 +207,15 @@ async fn wechat_message_template(State(state): State<AdminState>) -> ApiResult<&
 mod tests {
     use super::*;
 
-    /// 逐字符对齐 `rust/docs/api-contract.json` 里本切片的 6 条 path。
+    /// 逐字符对齐 `rust/docs/api-contract.json` 里本切片的 6 条 path
+    /// + C2-D 新增 smsLogList（商家短信发送记录，原版有·v5.8.67）。
     ///
     /// 真实路径常见「控制器前缀重复一次」，本域
     /// `/adminapi/setting/messageType/*` 与前缀一致、**不重复**；
     /// 该断言防止后续被"顺手简化"。
-    const CONTRACT_PATHS: [(&str, &str); 6] = [
+    const CONTRACT_PATHS: [(&str, &str); 7] = [
         ("GET", "/adminapi/setting/messageType/list"),
+        ("GET", "/adminapi/setting/messageType/smsLogList"),
         ("GET", "/adminapi/setting/messageType/detail"),
         ("POST", "/adminapi/setting/messageType/update"),
         ("POST", "/adminapi/setting/messageType/updateField"),
