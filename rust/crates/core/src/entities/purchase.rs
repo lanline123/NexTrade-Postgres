@@ -108,6 +108,21 @@ pub struct PurchaseOrder {
     pub update_by_name: String,
     /// [NOT NULL]
     pub is_del: i32,
+    /// 流程类型：0历史流程 1双模式进货
+    #[sqlx(default)]
+    pub flow_type: i32,
+    /// 收货人（双模式）
+    #[sqlx(default)]
+    pub consignee: String,
+    /// 收货电话（双模式）
+    #[sqlx(default)]
+    pub mobile: String,
+    /// 收货地区ID JSON（双模式）
+    #[sqlx(default)]
+    pub region_ids: String,
+    /// 收货详细地址（双模式）
+    #[sqlx(default)]
+    pub address: String,
 }
 
 impl PurchaseOrder {
@@ -166,6 +181,9 @@ pub struct PurchaseOrderItem {
     pub update_by_name: String,
     /// [NOT NULL]
     pub is_del: i32,
+    /// 下单时供应商条码快照
+    #[sqlx(default)]
+    pub sku_barcode: Option<String>,
 }
 
 impl PurchaseOrderItem {

@@ -18,7 +18,9 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "shopIcpNo",
         "shopIcpNoUrl",
         "shop110No",
-        "shop110Link"
+        "shop110Link",
+        "shopMlpsNo",
+        "shopThirdPartyFilingNo"
       ]
     },
     {

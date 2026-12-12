@@ -32,7 +32,7 @@ pub(super) async fn product_selection(State(state): State<AdminState>, Query(q):
     );
     cq.push_bind(vendor_id);
     let mut rq: QueryBuilder<'_, Postgres> = QueryBuilder::new(
-        "SELECT s.id AS sku_row_id, s.source_sku_id, vp.source_product_id, vp.product_name, vp.pic_thumb, s.sku_attr_val, s.sku_stock, s.min_purchase_qty, s.supply_price, c.category_name FROM vendor_product_sku s JOIN vendor_product vp ON vp.id = s.vendor_product_id LEFT JOIN category c ON c.category_id = vp.product_category_id WHERE s.is_del = 0 AND vp.is_del = 0 AND vp.vendor_id = ",
+        "SELECT s.id AS sku_row_id, s.source_sku_id, vp.source_product_id, vp.product_name, vp.pic_thumb, s.sku_attr_val, s.sku_stock, s.min_purchase_qty, s.supply_price, s.purchase_price, vp.purchase_enabled AS product_purchase_enabled, s.purchase_enabled AS sku_purchase_enabled, c.category_name FROM vendor_product_sku s JOIN vendor_product vp ON vp.id = s.vendor_product_id LEFT JOIN category c ON c.category_id = vp.product_category_id WHERE s.is_del = 0 AND vp.is_del = 0 AND vp.vendor_id = ",
     );
     rq.push_bind(vendor_id);
     if let Some(status) = q.status {
@@ -40,12 +40,17 @@ pub(super) async fn product_selection(State(state): State<AdminState>, Query(q):
         rq.push(" AND vp.product_state = ").push_bind(status);
     }
     if let Some(shop_id) = q.shop_id.filter(|v| *v > 0) {
-        cq.push(" AND vp.vendor_id IN (SELECT vendor_id FROM vendor WHERE shop_id = ")
+        // 自建供应商按所属组织；双模式入驻供应商按进货范围（全部/所属）。
+        cq.push(" AND vp.vendor_id IN (SELECT vendor_id FROM vendor WHERE (source_type = 2 AND shop_id = ")
             .push_bind(shop_id)
-            .push(" AND source_type = 2)");
-        rq.push(" AND vp.vendor_id IN (SELECT vendor_id FROM vendor WHERE shop_id = ")
+            .push(") OR (source_type = 1 AND purchase_enabled = 1 AND (purchase_scope = 0 OR shop_id = ")
             .push_bind(shop_id)
-            .push(" AND source_type = 2)");
+            .push(")))");
+        rq.push(" AND vp.vendor_id IN (SELECT vendor_id FROM vendor WHERE (source_type = 2 AND shop_id = ")
+            .push_bind(shop_id)
+            .push(") OR (source_type = 1 AND purchase_enabled = 1 AND (purchase_scope = 0 OR shop_id = ")
+            .push_bind(shop_id)
+            .push(")))");
     }
     if let Some(kw) = q
         .keyword
@@ -81,6 +86,9 @@ pub(super) async fn product_selection(State(state): State<AdminState>, Query(q):
                 "supplierStock": row.try_get::<Option<i32>, _>("sku_stock").ok().flatten().unwrap_or(0),
                 "minPurchaseQty": row.try_get::<i64, _>("min_purchase_qty").unwrap_or(1),
                 "supplyPrice": row.try_get::<rust_decimal::Decimal, _>("supply_price").map(|d| d.to_string()).unwrap_or_else(|_| "0".to_string()),
+                "purchasePrice": row.try_get::<rust_decimal::Decimal, _>("purchase_price").map(|d| d.to_string()).unwrap_or_else(|_| "0".to_string()),
+                "purchaseEnabled": row.try_get::<i32, _>("product_purchase_enabled").unwrap_or(0),
+                "skuPurchaseEnabled": row.try_get::<i32, _>("sku_purchase_enabled").unwrap_or(1),
             })
         })
         .collect();
@@ -162,7 +170,7 @@ pub(super) async fn save_supplier_product(state: &AdminState, body: &Value) -> A
         return Err(AppError(Error::biz(400, "请选择供应商和商品")));
     }
     let vendor = sqlx::query(
-        "SELECT vendor_id FROM vendor WHERE vendor_id=$1 AND source_type=2 AND status=1 LIMIT 1",
+        "SELECT vendor_id FROM vendor WHERE vendor_id=$1 AND status=1 AND (source_type=2 OR (source_type=1 AND purchase_enabled=1)) LIMIT 1",
     )
     .bind(vendor_id)
     .fetch_optional(&state.repos.pool)
@@ -193,11 +201,12 @@ pub(super) async fn save_supplier_product(state: &AdminState, body: &Value) -> A
         {
             return Err(AppError(Error::biz(400, "供应商和来源商品不可变更")));
         }
-        sqlx::query("UPDATE vendor_product SET product_name=$1, product_state=$2, sku_type=$3, update_time=$4 WHERE id=$5")
+        sqlx::query("UPDATE vendor_product SET product_name=$1, product_state=$2, sku_type=$3, update_time=$4, purchase_enabled=COALESCE($6,purchase_enabled) WHERE id=$5")
             .bind(product.try_get::<String, _>("product_name").unwrap_or_default())
             .bind(body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32)
             .bind(if skus.len() > 1 { 2 } else { 1 })
             .bind(now).bind(existing_id)
+            .bind(body.get("purchaseEnabled").and_then(Value::as_i64).map(|v| v as i32))
             .execute(&mut *tx).await.map_err(db)?;
         sqlx::query("DELETE FROM vendor_product_sku WHERE vendor_product_id=$1")
             .bind(existing_id)
@@ -211,7 +220,7 @@ pub(super) async fn save_supplier_product(state: &AdminState, body: &Value) -> A
         if duplicate.0 > 0 {
             return Err(AppError(Error::biz(400, "该供应商已绑定此商品")));
         }
-        sqlx::query_scalar("INSERT INTO vendor_product(product_name,product_sn,product_category_id,product_sn_generate_type,product_brief,product_state,sku_type,audit_state,pic_url,pic_thumb,pic_original,pic_large,is_recycle,vendor_id,source_product_id,create_time,create_by_id,update_time,update_by_id,update_by_name,is_del) VALUES($1,$2,$3,0,$4,$5,$6,1,$7,$8,$9,$10,0,$11,$12,$13,0,$14,0,'',0) RETURNING id")
+        sqlx::query_scalar("INSERT INTO vendor_product(product_name,product_sn,product_category_id,product_sn_generate_type,product_brief,product_state,sku_type,audit_state,pic_url,pic_thumb,pic_original,pic_large,is_recycle,vendor_id,source_product_id,create_time,create_by_id,update_time,update_by_id,update_by_name,is_del,purchase_enabled) VALUES($1,$2,$3,0,$4,$5,$6,1,$7,$8,$9,$10,0,$11,$12,$13,0,$14,0,'',0,$15) RETURNING id")
             .bind(product.try_get::<String, _>("product_name").unwrap_or_default())
             .bind(product.try_get::<Option<String>, _>("product_sn").unwrap_or_default())
             .bind(product.try_get::<i32, _>("category_id").unwrap_or(0))
@@ -224,6 +233,7 @@ pub(super) async fn save_supplier_product(state: &AdminState, body: &Value) -> A
             .bind(product.try_get::<String, _>("pic_large").unwrap_or_default())
             .bind(vendor_id).bind(product_id)
             .bind(now).bind(now)
+            .bind(body.get("purchaseEnabled").and_then(Value::as_i64).unwrap_or(0) as i32)
             .fetch_one(&mut *tx).await.map_err(db)?
     };
     for sku in skus {
@@ -231,6 +241,15 @@ pub(super) async fn save_supplier_product(state: &AdminState, body: &Value) -> A
         // 供应价走双口径解析：前端传 JSON 数字，历史实现只认字符串、
         // 取不到便恒落 0——与采购价（parse_decimal_flex）同类根因的漏网点。
         let price = parse_decimal_flex(sku.get("supplyPrice"));
+        // 进货价与供货价分离：未传进货价时按供货价初始化（v6 迁移口径）。
+        let purchase_price = sku
+            .get("purchasePrice")
+            .map(|v| parse_decimal_flex(Some(v)))
+            .unwrap_or(price);
+        let sku_purchase_enabled = sku
+            .get("purchaseEnabled")
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32;
         let min_qty = sku
             .get("minPurchaseQty")
             .and_then(Value::as_i64)
@@ -245,18 +264,30 @@ pub(super) async fn save_supplier_product(state: &AdminState, body: &Value) -> A
             {
                 attr = row.try_get::<String, _>("sku_value").unwrap_or(attr);
                 sn = row.try_get::<Option<String>, _>("sku_sn").unwrap_or(sn);
-                sqlx::query("INSERT INTO vendor_product_sku(vendor_product_id,source_sku_id,min_purchase_qty,sku_attr_val,sku_sn,sku_tsn,sku_weight,sku_stock,supply_price,supply_price_limit_type,supply_price_limit_val,sales_volume,vendor_id,create_time,create_by_id,update_time,update_by_id,update_by_name,is_del) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,0,0,$10,$11,0,$12,0,'',0)")
+                // 供应商规格重量 numeric(10,3) 规整【原版有·v6修复移植 C5】：
+                // 源规格重量负数/超限拦截整单绑定，不静默落库。
+                let sku_weight = nextrade_core::models::vendor::vendor_product::normalize_vendor_sku_weight(
+                    row.try_get::<Option<rust_decimal::Decimal>, _>("sku_weight")
+                        .ok()
+                        .flatten(),
+                )
+                .map_err(|e| AppError(Error::biz(400, e)))?;
+                sqlx::query("INSERT INTO vendor_product_sku(vendor_product_id,source_sku_id,min_purchase_qty,sku_attr_val,sku_sn,sku_tsn,sku_weight,sku_stock,supply_price,supply_price_limit_type,supply_price_limit_val,sales_volume,vendor_id,create_time,create_by_id,update_time,update_by_id,update_by_name,is_del,purchase_price,purchase_enabled,supplier_sku_code) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,0,0,$10,$11,0,$12,0,'',0,$13,$14,$15)")
                     .bind(relation_id).bind(source_sku_id).bind(min_qty).bind(&attr).bind(&sn)
                     .bind(row.try_get::<Option<String>, _>("sku_tsn").unwrap_or_default())
-                    .bind(row.try_get::<Option<rust_decimal::Decimal>, _>("sku_weight").ok().flatten())
+                    .bind(sku_weight)
                     .bind(row.try_get::<Option<i32>, _>("sku_stock").ok().flatten())
                     .bind(price).bind(vendor_id).bind(now).bind(now)
+                    .bind(purchase_price).bind(sku_purchase_enabled)
+                    .bind(sku.get("supplierSkuCode").and_then(Value::as_str))
                     .execute(&mut *tx).await.map_err(db)?;
                 continue;
             }
         }
-        sqlx::query("INSERT INTO vendor_product_sku(vendor_product_id,source_sku_id,min_purchase_qty,sku_attr_val,sku_sn,supply_price,supply_price_limit_type,supply_price_limit_val,sales_volume,vendor_id,create_time,create_by_id,update_time,update_by_id,update_by_name,is_del) VALUES($1,NULL,$2,$3,$4,$5,0,0,0,$6,$7,0,$8,0,'',0)")
+        sqlx::query("INSERT INTO vendor_product_sku(vendor_product_id,source_sku_id,min_purchase_qty,sku_attr_val,sku_sn,supply_price,supply_price_limit_type,supply_price_limit_val,sales_volume,vendor_id,create_time,create_by_id,update_time,update_by_id,update_by_name,is_del,purchase_price,purchase_enabled,supplier_sku_code) VALUES($1,NULL,$2,$3,$4,$5,0,0,0,$6,$7,0,$8,0,'',0,$9,$10,$11)")
             .bind(relation_id).bind(min_qty).bind(attr).bind(sn).bind(price).bind(vendor_id).bind(now).bind(now)
+            .bind(purchase_price).bind(sku_purchase_enabled)
+            .bind(sku.get("supplierSkuCode").and_then(Value::as_str))
             .execute(&mut *tx).await.map_err(db)?;
     }
     tx.commit().await.map_err(db)?;

@@ -15,6 +15,7 @@ pub mod buy_style_config;
 pub mod account_security_config;
 pub mod ops_code_config;
 pub mod system_mode_config;
+pub mod platform_mode_config;
 pub mod federation_config;
 pub mod font_settings_config;
 pub mod config_extra;
@@ -56,6 +57,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .merge(account_security_config::routes(state))
         .merge(ops_code_config::routes(state))
         .merge(system_mode_config::routes(state))
+        .merge(platform_mode_config::routes(state))
         .merge(federation_config::routes(state))
         .merge(font_settings_config::routes(state))
         .merge(config_extra::routes(state))
@@ -101,6 +103,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(account_security_config::implemented_routes());
     out.extend(ops_code_config::implemented_routes());
     out.extend(system_mode_config::implemented_routes());
+    out.extend(platform_mode_config::implemented_routes());
     out.extend(federation_config::implemented_routes());
     out.extend(font_settings_config::implemented_routes());
     out.extend(config_extra::implemented_routes());

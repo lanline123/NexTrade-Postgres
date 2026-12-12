@@ -195,6 +195,18 @@ impl JwtService {
         if claims.ttype != TokenType::Access {
             return Err(Error::Unauthorized("需要访问令牌".into()));
         }
+        // 旧令牌摘除（我方修复）：现行签发侧恒带 typ 声明
+        // （管理端 admin_type / 会员 member，见 identity::auth 与
+        // member::login 全部签发点），无 typ 的令牌只可能来自
+        // typ 声明引入前的存量签发。一律拒绝并要求重新登录，
+        // 不再回退信任请求头 x-admin-type/x-shop-id（见
+        // web::require_auth 同步摘除），也避免无 typ 令牌被
+        // is_platform 口径误判为平台账号。
+        if claims.typ.as_deref().map(str::trim).unwrap_or("").is_empty() {
+            return Err(Error::Unauthorized(
+                "登录已失效，请重新登录".into(),
+            ));
+        }
         Ok(claims)
     }
 
@@ -288,11 +300,44 @@ mod tests {
     #[test]
     fn bearer_header_parse() {
         let s = svc();
-        let (access, _, _) = s.issue_pair("7".into(), "u".into(), None, None).unwrap();
+        let (access, _, _) = s
+            .issue_pair("7".into(), "u".into(), None, Some("member".into()))
+            .unwrap();
         let header = format!("Bearer {access}");
         let c = s.from_authorization(Some(&header)).unwrap();
         assert_eq!(c.sub, "7");
         assert!(s.from_authorization(None).is_err());
+    }
+
+    #[test]
+    fn legacy_token_without_typ_rejected() {
+        let s = svc();
+        let legacy = s
+            .encode(&Claims::access(
+                "1".into(),
+                "admin".into(),
+                Some(1),
+                None,
+                &JwtConfig::default(),
+            ))
+            .unwrap();
+        assert!(s.from_authorization(Some(&format!("Bearer {legacy}"))).is_err());
+        let empty = s
+            .encode(&Claims::access(
+                "1".into(),
+                "admin".into(),
+                Some(1),
+                Some("  ".into()),
+                &JwtConfig::default(),
+            ))
+            .unwrap();
+        assert!(s.from_authorization(Some(&format!("Bearer {empty}"))).is_err());
+        for typ in ["admin", "shop", "member"] {
+            let (access, _, _) = s
+                .issue_pair("1".into(), "u".into(), None, Some(typ.into()))
+                .unwrap();
+            assert!(s.from_authorization(Some(&format!("Bearer {access}"))).is_ok());
+        }
     }
 
     #[test]

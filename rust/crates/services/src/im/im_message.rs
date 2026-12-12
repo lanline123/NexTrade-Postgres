@@ -257,26 +257,48 @@ impl ImMessageService {
         user_id: i32,
         user_from_header: Option<String>,
     ) -> Result<ImMessageSendVO> {
-        if user_id == 0 {
+        if user_id <= 0 {
             return Err(Error::biz(401, "token数据验证失败"));
         }
-        // shop_id：前台由请求体带入；NOT NULL，缺失回退 0（见 uncertain_points）
+        // 请求 shop_id 只用于「无会话 id 时按用户+店铺找/建会话」；
+        // 已有会话一律以会话所属店铺为准落消息（v6 send：
+        // requireBuyer 后 `dto.setShopId(imConversation.getShopId())`）。
         let shop_id = dto.shop_id.unwrap_or(0);
 
         let mut auto_reply = false;
-        let (conversation_id, servant_id, user_from) = match dto.conversation_id {
+        let (conversation_id, servant_id, user_from, shop_id) = match dto.conversation_id {
             Some(cid) if cid > 0 => {
                 let conv = self
                     .repo()
                     .find_conversation(cid)
                     .await?
                     .ok_or_else(|| Error::biz_msg("会话不存在"))?;
+                // 买家访问边界（v6 ImConversationAccessGuard.requireBuyer）：
+                // 会话必须属于当前登录买家、未删除，且请求带 shopId 时
+                // 必须与会话店铺一致；否则拒绝，绝不借会话店铺改写绕过校验。
+                if !buyer_can_send_to_conversation(
+                    conv.user_id,
+                    conv.is_delete,
+                    conv.shop_id,
+                    user_id,
+                    dto.shop_id,
+                ) {
+                    return Err(Error::biz(403, "会话不存在或无权访问"));
+                }
+                let conv_shop_id = conv.shop_id.unwrap_or(0);
                 let was_active = conv.status == Some(1);
-                let conv = self.activate_conversation_if_needed(conv, shop_id).await?;
+                let conv = self
+                    .activate_conversation_if_needed(conv, conv_shop_id)
+                    .await?;
                 if !was_active {
                     auto_reply = true;
                 }
-                (conv.id, conv.last_servant_id.unwrap_or(0), conv.user_from)
+                (
+                    conv.id,
+                    conv.last_servant_id.unwrap_or(0),
+                    conv.user_from,
+                    conv_shop_id,
+                )
             }
             _ => {
                 let existing = self
@@ -285,19 +307,29 @@ impl ImMessageService {
                     .await?;
                 match existing {
                     Some(conv) => {
+                        // 按 (user_id, shop_id) 查得，会话店铺即请求店铺；
+                        // 仍以会话行店铺为准，与显式会话分支同口径。
+                        let conv_shop_id = conv.shop_id.unwrap_or(shop_id);
                         let was_active = conv.status == Some(1);
-                        let conv = self.activate_conversation_if_needed(conv, shop_id).await?;
+                        let conv = self
+                            .activate_conversation_if_needed(conv, conv_shop_id)
+                            .await?;
                         if !was_active {
                             auto_reply = true;
                         }
-                        (conv.id, conv.last_servant_id.unwrap_or(0), conv.user_from)
+                        (
+                            conv.id,
+                            conv.last_servant_id.unwrap_or(0),
+                            conv.user_from,
+                            conv_shop_id,
+                        )
                     }
                     None => {
                         let created = self
                             .create_conversation(user_id, shop_id, user_from_header.as_deref())
                             .await?;
                         auto_reply = true;
-                        created
+                        (created.0, created.1, created.2, shop_id)
                     }
                 }
             }
@@ -877,6 +909,26 @@ impl ImMessageService {
     }
 }
 
+/// 买家向既有会话发消息的访问边界（v6 `ImConversationAccessGuard.requireBuyer`）。
+///
+/// - 会话属主必须等于当前登录买家（身份只认登录态，不认请求 userId）；
+/// - 会话已删除（`is_delete = 1`）拒绝；
+/// - 请求带 `shopId` 时必须与会话店铺一致（会话店铺为空亦不一致）；
+///   请求未带时放行，随后落消息改用会话店铺。
+#[must_use]
+pub fn buyer_can_send_to_conversation(
+    conv_user_id: Option<i32>,
+    conv_is_delete: Option<i32>,
+    conv_shop_id: Option<i32>,
+    user_id: i32,
+    request_shop_id: Option<i32>,
+) -> bool {
+    user_id > 0
+        && conv_user_id == Some(user_id)
+        && conv_is_delete != Some(1)
+        && request_shop_id.is_none_or(|shop_id| conv_shop_id == Some(shop_id))
+}
+
 /// 已读回执 WS 载荷（与前端 `onMessage` 的 `type=read` 协议一致）。
 #[must_use]
 pub fn read_receipt_payload(
@@ -1143,6 +1195,25 @@ mod tests {
         assert_eq!(p.page, 2);
         assert_eq!(p.page_size, 10);
         assert_eq!(p.total_page, 4);
+    }
+
+    #[test]
+    fn buyer_guard_requires_own_undeleted_conversation() {
+        // 本人会话、请求未带 shopId：放行，落消息用会话店铺
+        assert!(buyer_can_send_to_conversation(Some(7), Some(0), Some(3), 7, None));
+        // 请求 shopId 与会话一致：放行；平台会话（0）同理
+        assert!(buyer_can_send_to_conversation(Some(7), Some(0), Some(3), 7, Some(3)));
+        assert!(buyer_can_send_to_conversation(Some(7), Some(0), Some(0), 7, Some(0)));
+        // 他人会话：拒绝（不能借会话 id 往他人会话注入消息）
+        assert!(!buyer_can_send_to_conversation(Some(8), Some(0), Some(3), 7, None));
+        assert!(!buyer_can_send_to_conversation(None, Some(0), Some(3), 7, None));
+        // 已删除会话：拒绝
+        assert!(!buyer_can_send_to_conversation(Some(7), Some(1), Some(3), 7, None));
+        // 请求 shopId 与会话店铺不一致：拒绝，不静默改写
+        assert!(!buyer_can_send_to_conversation(Some(7), Some(0), Some(3), 7, Some(4)));
+        assert!(!buyer_can_send_to_conversation(Some(7), Some(0), None, 7, Some(3)));
+        // 未登录：拒绝
+        assert!(!buyer_can_send_to_conversation(Some(7), Some(0), Some(3), 0, None));
     }
 
     #[test]

@@ -717,6 +717,9 @@ pub fn assemble_init_config_settings(configs: &ConfigIndex) -> InitConfigSetting
     vo.shop_company_txt = get_str(configs, "shopCompanyTxt");
     vo.shop110_no = get_str(configs, "shop110No");
     vo.shop110_link = get_str(configs, "shop110Link");
+    // 等保/第三方平台备案号【原版有·v6.0.1】，与 ICP/公安备案同座位装配
+    vo.shop_mlps_no = get_str(configs, "shopMlpsNo");
+    vo.shop_third_party_filing_no = get_str(configs, "shopThirdPartyFilingNo");
     vo.business_license_enabled = get_int(configs, "businessLicenseEnabled");
     vo.business_license = get_str(configs, "businessLicense");
     vo.edi_license = get_str(configs, "ediLicense");
@@ -867,6 +870,30 @@ mod tests {
         // 未核对的字段保持 None（不编造）
         assert_eq!(vo.amap_web_key, None);
         assert_eq!(vo.map_provider, None);
+    }
+
+    #[test]
+    fn assemble_filing_numbers() {
+        // 等保/第三方平台备案号【原版有·v6.0.1】与 ICP/公安备案同座位装配
+        let cfgs = index(&[
+            ("shopIcpNo", "ICP-1"),
+            ("shop110No", "110-1"),
+            ("shopMlpsNo", "MLPS-1"),
+            ("shopThirdPartyFilingNo", "平台甲：A1；平台乙：B2"),
+        ]);
+        let vo = assemble_init_config_settings(&cfgs);
+        assert_eq!(vo.shop_mlps_no.as_deref(), Some("MLPS-1"));
+        assert_eq!(
+            vo.shop_third_party_filing_no.as_deref(),
+            Some("平台甲：A1；平台乙：B2")
+        );
+        let json = serde_json::to_value(&vo).unwrap();
+        assert_eq!(json["shopMlpsNo"], "MLPS-1");
+        assert_eq!(json["shopThirdPartyFilingNo"], "平台甲：A1；平台乙：B2");
+        // 未配置时保持 None（前端不展示）
+        let empty = assemble_init_config_settings(&index(&[]));
+        assert_eq!(empty.shop_mlps_no, None);
+        assert_eq!(empty.shop_third_party_filing_no, None);
     }
 
     #[test]

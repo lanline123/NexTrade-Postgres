@@ -125,6 +125,10 @@ pub const BIZ_SHOP_ICP_NO_URL: &str = "shopIcpNoUrl";
 pub const BIZ_SHOP_110_NO: &str = "shop110No";
 /// `SettingsEnum.SHOP_110_LINK.bizCode`
 pub const BIZ_SHOP_110_LINK: &str = "shop110Link";
+/// `SettingsEnum.SHOP_MLPS_NO.bizCode`【原版有·v6.0.1】
+pub const BIZ_SHOP_MLPS_NO: &str = "shopMlpsNo";
+/// `SettingsEnum.SHOP_THIRD_PARTY_FILING_NO.bizCode`【原版有·v6.0.1】
+pub const BIZ_SHOP_THIRD_PARTY_FILING_NO: &str = "shopThirdPartyFilingNo";
 /// `SettingsEnum.COMPANY_ADDRESS.bizCode`
 pub const BIZ_COMPANY_ADDRESS: &str = "companyAddress";
 /// `SettingsEnum.IS_OPEN_MOBILE_AREA_CODE.bizCode`
@@ -610,6 +614,10 @@ pub struct InitConfigSettingsVO {
     pub shop110_no: Option<String>,
     /// 公安备案跳转链接（`shop110Link`）
     pub shop110_link: Option<String>,
+    /// 网络安全等级保护备案号（`shopMlpsNo`）【原版有·v6.0.1】
+    pub shop_mlps_no: Option<String>,
+    /// 第三方平台备案号（`shopThirdPartyFilingNo`，多备案以中文分号隔开）【原版有·v6.0.1】
+    pub shop_third_party_filing_no: Option<String>,
 
     // *** 经营许可证 ***
     /// 经营许可证显示开关（`businessLicenseEnabled`）
@@ -1236,6 +1244,15 @@ pub fn assemble_base(ctx: &BaseContext) -> serde_json::Map<String, serde_json::V
             get_str(cfgs, BIZ_SHOP_110_LINK),
             POLICE_LINK_URL,
         )),
+    );
+    // 等保/第三方平台备案号【原版有·v6.0.1】，与 ICP/公安备案同座位下发
+    m.insert(
+        "shopMlpsNo".into(),
+        opt_str(get_str(cfgs, BIZ_SHOP_MLPS_NO)),
+    );
+    m.insert(
+        "shopThirdPartyFilingNo".into(),
+        opt_str(get_str(cfgs, BIZ_SHOP_THIRD_PARTY_FILING_NO)),
     );
     m.insert(
         "companyAddress".into(),

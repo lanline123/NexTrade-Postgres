@@ -13,7 +13,9 @@
 //!
 //! 未迁移（依赖其他域）：
 //! - 售后单状态同步（`aftersales` 域）
-//! - 信用订单退款（`credit_order`）
+//! - 信用订单退款额度恢复已补齐（完成点钩子
+//!   `restore_credit_quota_on_refund_completed`，见该方法）
+//! - 积分退还（`returnUsePoints`）
 //! - 渠道实际扣款（依赖各支付渠道实现）
 //!
 //! 已补齐【原版有·v6修复移植】：积分退还（v6 `returnUsePoints`）
@@ -656,10 +658,60 @@ impl RefundApplyService {
             // 积分返还（与礼品卡同完成点）：主动/系统退款无退货项，
             // 按累计退款金额比例返还抵扣积分份额。
             self.return_use_points_on_refund_completed(apply).await;
+            self.restore_credit_quota_on_refund_completed(apply).await;
             self.settle_proactive_refund(refund_id, apply).await;
             self.sync_order_pay_status_after_refund(apply.order_id).await;
         }
         retryable
+    }
+
+    /// 待结算账期订单退款恢复授信额度（尽力而为，与礼品卡返还
+    /// 同为退款完成点钩子）：仓储层单事务台账认领 + CAS 扣减
+    /// `credit_order.credit_amount` + 恢复 `credit_user` 可用
+    /// 额度，已结算订单恒不恢复（防与结算恢复重复），部分退款
+    /// 按本笔退款总额封顶剩余账期额。失败只告警、不回滚已完成
+    /// 的退款（台账未认领时可由人工/重放补恢复，认领后恒不
+    /// 重复）。五完成点共用：mark_processed / offline_audit /
+    /// auto_execute_proactive / execute_buyer_cancel_now /
+    /// 售后自动执行（aftersales 域同点调用）。
+    pub async fn restore_credit_quota_on_refund_completed(&self, apply: &RefundApply) {
+        if apply.order_id <= 0 || apply.refund_id <= 0 {
+            return;
+        }
+        let total = refund_total_for_credit(
+            apply.online_balance,
+            apply.offline_balance,
+            apply.refund_balance,
+        );
+        if total <= Decimal::ZERO {
+            return;
+        }
+        match self
+            .repos
+            .payment
+            .credit_order
+            .restore_for_refund(
+                apply.refund_id,
+                apply.order_id,
+                total,
+                utils::now_seconds(),
+            )
+            .await
+        {
+            Ok(amount) if amount > Decimal::ZERO => {
+                tracing::info!(
+                    "账期退款恢复授信额度 refund_id={} order_id={} amount={amount}",
+                    apply.refund_id, apply.order_id
+                );
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!(
+                    "账期退款恢复授信额度失败 refund_id={} order_id={}: {e}",
+                    apply.refund_id, apply.order_id
+                );
+            }
+        }
     }
 
     /// 主动退款完成后的结算收尾（best-effort）：已结算订单由
@@ -1007,6 +1059,7 @@ impl RefundApplyService {
             // 积分返还（与礼品卡同完成点）：买家取消整单全额退款，
             // 返还抵扣积分剩余份额。
             self.return_use_points_on_refund_completed(apply).await;
+            self.restore_credit_quota_on_refund_completed(apply).await;
             self.settle_proactive_refund(refund_id, apply).await;
             self.close_order_for_buyer_cancel(apply.order_id).await;
         }
@@ -1706,6 +1759,8 @@ impl RefundApplyService {
         // 点；同一申请线上部分另经 mark_processed 完成时，积分
         // 流水幂等键保证只返一次。
         self.return_use_points_on_refund_completed(&existing).await;
+        self.restore_credit_quota_on_refund_completed(&existing)
+            .await;
         Ok(())
     }
 
@@ -1794,6 +1849,8 @@ impl RefundApplyService {
         // 主动退款（initiator > 0）完成收尾：已结算订单从商家结算
         // 款扣回（best-effort）。售后来源申请的同等收尾由售后域
         // on_refund_completed 承担，两条路径互不重复触发。
+        self.restore_credit_quota_on_refund_completed(&existing)
+            .await;
         if existing.initiator > 0 {
             self.settle_proactive_refund(refund_id, &existing).await;
         }
@@ -2716,6 +2773,21 @@ pub(crate) fn refund_sn_for(refund_id: i32) -> String {
 /// 按归属份额与累计比例算出）后才是走支付轨的现金部分（卡
 /// 部分由完成点钩子按同一构成额返还到卡）。手工申请的
 /// `online_balance` 本就是线上部分，不扣减。
+/// 本笔退款总额（账期额度恢复的度量基，纯函数，供单测）：
+/// NexTrade 建单口径下 `refund_balance` 或为总额副本（手工/
+/// 主动/买家取消）或为 0（售后，`online_balance` 即总额），
+/// 故取 `max(online+offline, refund_balance)`，不三列相加
+/// （相加会把总额副本重复计入）。存量 Java 行三列为分腿口径
+/// 时本式为下界、恢复额再封顶剩余账期额，不超恢复。
+pub(crate) fn refund_total_for_credit(
+    online_balance: Decimal,
+    offline_balance: Decimal,
+    refund_balance: Decimal,
+) -> Decimal {
+    (online_balance.max(Decimal::ZERO) + offline_balance.max(Decimal::ZERO))
+        .max(refund_balance.max(Decimal::ZERO))
+}
+
 pub(crate) fn cash_refund_amount(
     online_balance: Decimal,
     gift_card_part: Decimal,
@@ -3246,6 +3318,36 @@ mod tests {
     }
 
     /// 分销回退决策：全部退货 → 整行失效（含历史累计达到购买数量）。
+    #[test]
+    fn refund_total_for_credit_takes_max_not_sum_of_three() {
+        assert_eq!(
+            refund_total_for_credit(dec("80"), dec("0"), dec("0")),
+            dec("80")
+        );
+        assert_eq!(
+            refund_total_for_credit(dec("60"), dec("40"), dec("100")),
+            dec("100")
+        );
+        assert_eq!(
+            refund_total_for_credit(dec("50"), dec("0"), dec("50")),
+            dec("50")
+        );
+        assert_eq!(
+            refund_total_for_credit(dec("0"), dec("0"), dec("0")),
+            Decimal::ZERO
+        );
+    }
+
+    #[test]
+    fn credit_restore_hook_wired_at_completion_points() {
+        let src = include_str!("refund_apply.rs");
+        // 模块头注 1 + 定义 1 + 本文件四完成点调用（售后在 aftersales.rs）
+        assert_eq!(
+            src.matches("restore_credit_quota_on_refund_completed").count(),
+            6
+        );
+    }
+
     #[test]
     fn clawback_full_refund_invalidates() {
         assert_eq!(

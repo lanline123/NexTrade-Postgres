@@ -14,11 +14,16 @@
 //! - 叠加溢价：仅 `distance_pricing_enabled = 1` 时在基础运费上
 //!   按买家地址→门店距离加收；距离未知（地址/门店无坐标）时溢价
 //!   记 0，只收基础运费，不阻断下单。
-//! - 起送价：`min_order_amount > 0` 且该店商品金额（活动价计价、
-//!   优惠券/积分抵扣前，与结算页 `store_amounts` 及优惠券门槛同
-//!   基数）低于起送价时给出差额；结算页据此下发
-//!   `isNotReachMinOrderAmount` / `minOrderAmountDiff`（H5 已有
-//!   「还差 ¥X 就能起送」提示与提交禁用），下单时硬拦截。
+//! - 起送价：`min_order_amount > 0` 且该店商品金额低于起送价时
+//!   给出差额；结算页据此下发 `isNotReachMinOrderAmount` /
+//!   `minOrderAmountDiff`（H5 已有「还差 ¥X 就能起送」提示与提交
+//!   禁用），下单时硬拦截。比对基数由平台配置
+//!   `intraCityMinOrderAmountBasis` 决定（原版 v5.8.63 起有此
+//!   设置，我方补齐并增第三档保现行默认，见
+//!   [`min_order_basis_amount`]）：1=券后金额、2=商品原价、
+//!   3=活动价且优惠券/积分抵扣前（现行口径，默认）。起送价金额
+//!   本身仍来自门店 `shop_local_delivery_config.min_order_amount`，
+//!   本设置只变计算基数，不变金额来源。
 
 use rust_decimal::Decimal;
 
@@ -65,8 +70,75 @@ pub fn local_delivery_fee(
     fee
 }
 
+/// 起送价计算口径配置键（`config.biz_code`，与原版
+/// `SettingsEnum.INTRA_CITY_MIN_ORDER_AMOUNT_BASIS` 同名，v5.8.63）。
+pub const CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS: &str = "intraCityMinOrderAmountBasis";
+
+/// 口径 1（原版）：券后金额——活动价计价的店铺商品金额扣除分摊到
+/// 该店的优惠券抵扣后判断（积分/礼品卡/余额/运费/税不扣，原版
+/// 文案只言优惠券）。
+pub const MIN_ORDER_BASIS_AFTER_COUPON: i32 = 1;
+/// 口径 2（原版）：商品原价——按商品/SKU 原价（+附加属性价）合计
+/// 判断，会员价、促销活动、优惠券均不参与起送门槛。
+pub const MIN_ORDER_BASIS_ORIGINAL_PRICE: i32 = 2;
+/// 口径 3（我方新增档）：活动价计价、优惠券/积分抵扣前——即本
+/// 设置补齐前的现行固定口径，设为默认使存量行为不变。原版只有
+/// 1/2 两档且默认 1，两档均不等价现行，故增此档（改口径明示）。
+pub const MIN_ORDER_BASIS_ACTIVITY_BEFORE_COUPON: i32 = 3;
+/// 缺省口径 = 现行口径（配置缺失/非法时回落，绝不静默切到原版
+/// 默认 1 而改变存量下单门槛）。
+pub const MIN_ORDER_BASIS_DEFAULT: i32 = MIN_ORDER_BASIS_ACTIVITY_BEFORE_COUPON;
+
+/// 解析配置值：仅 1/2/3 为合法档位，其余（缺失/空/非法/越界）
+/// 一律回落默认档 3。
+#[must_use]
+pub fn parse_min_order_amount_basis(raw: Option<&str>) -> i32 {
+    match raw.map(str::trim).and_then(|v| v.parse::<i32>().ok()) {
+        Some(
+            v @ (MIN_ORDER_BASIS_AFTER_COUPON
+            | MIN_ORDER_BASIS_ORIGINAL_PRICE
+            | MIN_ORDER_BASIS_ACTIVITY_BEFORE_COUPON),
+        ) => v,
+        _ => MIN_ORDER_BASIS_DEFAULT,
+    }
+}
+
+/// 后台保存时的严格校验：仅 1/2/3 放行，其余返回 None 由调用方
+/// 报错（不静默纠正管理员输入）。
+#[must_use]
+pub fn normalize_min_order_amount_basis(value: i64) -> Option<i32> {
+    match value {
+        1 => Some(MIN_ORDER_BASIS_AFTER_COUPON),
+        2 => Some(MIN_ORDER_BASIS_ORIGINAL_PRICE),
+        3 => Some(MIN_ORDER_BASIS_ACTIVITY_BEFORE_COUPON),
+        _ => None,
+    }
+}
+
+/// 按口径取单店起送价比对基数。入参均为同一店铺口径：
+/// - `activity_amount`：活动价计价店铺商品金额（结算页
+///   `store_amounts`，含附加属性价，优惠券/积分抵扣前）；
+/// - `original_amount`：商品/SKU 原价（+附加属性价）合计；
+/// - `coupon_amount`：已选优惠券分摊到该店的抵扣额（店铺券归
+///   店、平台券按店铺商品金额比例分摊，与结算试算同分摊）。
+/// 券后基数下限为 0（券额不超商品额时本就不为负，防御性封底）。
+#[must_use]
+pub fn min_order_basis_amount(
+    basis: i32,
+    activity_amount: Decimal,
+    original_amount: Decimal,
+    coupon_amount: Decimal,
+) -> Decimal {
+    match basis {
+        MIN_ORDER_BASIS_AFTER_COUPON => (activity_amount - coupon_amount).max(Decimal::ZERO),
+        MIN_ORDER_BASIS_ORIGINAL_PRICE => original_amount,
+        // 3 与一切未知值同现行口径（parse 已收敛，此处再兜底）
+        _ => activity_amount,
+    }
+}
+
 /// 起送价差额：配置起送价为正且店铺商品金额未达时返回还差金额，
-/// 其余情况（未配/已达）返回 None。
+/// 其余情况（未配/已达，含恰好等于起送价）返回 None。
 #[must_use]
 pub fn min_order_shortfall(shop_amount: Decimal, min_order_amount: Decimal) -> Option<Decimal> {
     if min_order_amount > Decimal::ZERO && shop_amount < min_order_amount {
@@ -138,6 +210,73 @@ mod tests {
         assert_eq!(
             local_delivery_fee(Decimal::ZERO, false, &rules, Some(d("9"))),
             Decimal::ZERO
+        );
+    }
+
+    #[test]
+    fn basis_parse_defaults_to_current_activity_basis() {
+        assert_eq!(parse_min_order_amount_basis(Some("1")), 1);
+        assert_eq!(parse_min_order_amount_basis(Some(" 2 ")), 2);
+        assert_eq!(parse_min_order_amount_basis(Some("3")), 3);
+        // 缺失/非法/越界回落现行口径 3，不切原版默认 1
+        assert_eq!(parse_min_order_amount_basis(None), 3);
+        assert_eq!(parse_min_order_amount_basis(Some("")), 3);
+        assert_eq!(parse_min_order_amount_basis(Some("0")), 3);
+        assert_eq!(parse_min_order_amount_basis(Some("4")), 3);
+        assert_eq!(parse_min_order_amount_basis(Some("abc")), 3);
+        assert_eq!(normalize_min_order_amount_basis(1), Some(1));
+        assert_eq!(normalize_min_order_amount_basis(2), Some(2));
+        assert_eq!(normalize_min_order_amount_basis(3), Some(3));
+        assert_eq!(normalize_min_order_amount_basis(0), None);
+        assert_eq!(normalize_min_order_amount_basis(4), None);
+    }
+
+    #[test]
+    fn basis_amount_three_bases() {
+        // 原价 100、活动价 80、券分摊 30、起送价 60
+        let (activity, original, coupon) = (d("80"), d("100"), d("30"));
+        // 1 券后：80-30=50 < 60 差 10
+        assert_eq!(min_order_basis_amount(1, activity, original, coupon), d("50"));
+        assert_eq!(
+            min_order_shortfall(min_order_basis_amount(1, activity, original, coupon), d("60")),
+            Some(d("10"))
+        );
+        // 2 原价：100 >= 60 放行（会员价/促销/券不参与）
+        assert_eq!(min_order_basis_amount(2, activity, original, coupon), d("100"));
+        assert_eq!(
+            min_order_shortfall(min_order_basis_amount(2, activity, original, coupon), d("60")),
+            None
+        );
+        // 3 现行：活动价券前 80 >= 60 放行
+        assert_eq!(min_order_basis_amount(3, activity, original, coupon), d("80"));
+        assert_eq!(
+            min_order_shortfall(min_order_basis_amount(3, activity, original, coupon), d("60")),
+            None
+        );
+        // 未知档同现行口径；券额超活动价时券后基数封底 0
+        assert_eq!(min_order_basis_amount(9, activity, original, coupon), d("80"));
+        assert_eq!(min_order_basis_amount(1, d("20"), original, d("30")), Decimal::ZERO);
+    }
+
+    #[test]
+    fn basis_boundary_equal_to_minimum_passes_all_bases() {
+        // 三口径基数恰好等于起送价 60 均放行（差额 None）
+        assert_eq!(
+            min_order_shortfall(min_order_basis_amount(1, d("90"), d("100"), d("30")), d("60")),
+            None
+        );
+        assert_eq!(
+            min_order_shortfall(min_order_basis_amount(2, d("40"), d("60"), d("10")), d("60")),
+            None
+        );
+        assert_eq!(
+            min_order_shortfall(min_order_basis_amount(3, d("60"), d("100"), d("30")), d("60")),
+            None
+        );
+        // 差一分仍拦截
+        assert_eq!(
+            min_order_shortfall(min_order_basis_amount(1, d("89.99"), d("100"), d("30")), d("60")),
+            Some(d("0.01"))
         );
     }
 

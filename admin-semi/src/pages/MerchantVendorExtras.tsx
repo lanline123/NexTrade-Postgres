@@ -60,9 +60,13 @@ const staffDrawer = (
         { field: 'mobile', label: t('手机号码') },
         {
           field: 'isUsing',
-          label: t('是否启用'),
-          type: 'switch',
-          initValue: true,
+          label: t('是否停用'),
+          type: 'radio',
+          initValue: 0,
+          options: [
+            { label: t('是'), value: 1 },
+            { label: t('否'), value: 0 },
+          ],
         },
         { field: 'roleId', label: t('权限组'), type: 'number' },
       ],
@@ -86,7 +90,7 @@ export function ShopStaffManage() {
       title: '启用状态',
       dataIndex: 'isUsing',
       width: 100,
-      render: (v: number) => (Number(v) === 1 ? <Text type="success">{t('启用')}</Text> : <Text type="warning">{t('停用')}</Text>),
+      render: (v: number) => (Number(v) === 0 ? <Text type="success">{t('启用')}</Text> : <Text type="warning">{t('停用')}</Text>),
     },
     { title: '添加时间', dataIndex: 'addTime', width: 170, render: (v: string) => v || '--' },
   ];
@@ -123,9 +127,13 @@ const vendorStaffDrawer = (t: (key: string) => string): FormDrawerConfig => ({
         { field: 'email', label: t('邮箱地址') },
         {
           field: 'isUsing',
-          label: t('是否启用'),
-          type: 'switch',
-          initValue: true,
+          label: t('是否停用'),
+          type: 'radio',
+          initValue: 0,
+          options: [
+            { label: t('是'), value: 1 },
+            { label: t('否'), value: 0 },
+          ],
         },
       ],
     },
@@ -141,7 +149,7 @@ export function VendorStaffManage() {
       title: '启用状态',
       dataIndex: 'isUsing',
       width: 100,
-      render: (v: number) => (Number(v) === 1 ? <Text type="success">{t('启用')}</Text> : <Text type="warning">{t('停用')}</Text>),
+      render: (v: number) => (Number(v) === 0 ? <Text type="success">{t('启用')}</Text> : <Text type="warning">{t('停用')}</Text>),
     },
     { title: '添加时间', dataIndex: 'addTime', width: 170, render: (v: string) => v || '--' },
   ];

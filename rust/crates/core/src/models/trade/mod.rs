@@ -20,5 +20,6 @@ pub mod proxy_shopping_order_check;
 pub mod proxy_shopping_pickup_contact;
 pub mod proxy_shopping_product;
 pub mod proxy_shopping_user_address;
+pub mod reschedule;
 pub mod shop_order_config;
 pub mod user_order;

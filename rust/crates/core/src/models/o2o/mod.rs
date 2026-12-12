@@ -7,5 +7,6 @@
 
 pub mod config;
 pub mod reservation_tpl;
+pub mod sf_city;
 pub mod stock_calendar;
 pub mod store_product;

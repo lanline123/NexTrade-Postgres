@@ -31,6 +31,8 @@ pub const HUIFU_FIELDS: &[SettingsField] = &[
     SettingsField { json: "huifuProfitSharingMaxRatio", biz: "huifuProfitSharingMaxRatio", default: Some("20.00") },
     SettingsField { json: "huifuProfitSharingRuleOrigin", biz: "huifuProfitSharingRuleOrigin", default: Some("01") },
     SettingsField { json: "huifuHostingProjectId", biz: "huifuHostingProjectId", default: None },
+    // 延时分账确认接口路径（联调后配置；空 = 确认未接通、明确报错）
+    SettingsField { json: "huifuDelayConfirmPath", biz: "huifuDelayConfirmPath", default: None },
 ];
 
 /// 汇付设置规格。

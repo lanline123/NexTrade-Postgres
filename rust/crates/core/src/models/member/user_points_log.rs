@@ -31,6 +31,27 @@
 /// Rust 侧改为显式业务错误（与 category / shop_manage 的既有做法一致）。
 pub const USER_POINTS_NOT_FOUND_MSG: &str = "当前账号未绑定会员，无法获取积分";
 
+/// 积分/成长值 Decimal → i32 钳制【原版有·v6修复移植 C4】。
+///
+/// 积分链全程 i32（`user.points` / `user_points_log.points` /
+/// `user_growth_points_log.points` 均为 int 量级，与 v6 5.8.66
+/// 把 mediumint 扩为 int 后的上限同级）。大额订单赠分
+/// （金额×比例×倍数）超 i32 时旧实现 `parse::<i32>().unwrap_or(0)`
+/// 静默丢弃整笔赠分；改为钳制到 i32::MAX / i32::MIN 并以第二
+/// 返回值标记已钳制，由调用方 `tracing::warn` 留痕。入参小数
+/// 部分向零截断（调用方需要 ceil 时先自行 ceil）。
+#[must_use]
+pub fn clamp_points_to_i32(value: rust_decimal::Decimal) -> (i32, bool) {
+    use rust_decimal::prelude::ToPrimitive;
+    if value > rust_decimal::Decimal::from(i32::MAX) {
+        (i32::MAX, true)
+    } else if value < rust_decimal::Decimal::from(i32::MIN) {
+        (i32::MIN, true)
+    } else {
+        (value.to_i32().unwrap_or(0), false)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -40,5 +61,29 @@ mod tests {
         assert!(!USER_POINTS_NOT_FOUND_MSG.trim().is_empty());
         // 中文文案，UTF-8 源码不得被转成乱码（本项目历史事故：PowerShell 读写 .rs）
         assert!(USER_POINTS_NOT_FOUND_MSG.chars().any(|c| c > '\u{2e80}'));
+    }
+
+    #[test]
+    fn clamp_points_to_i32_clamps_instead_of_dropping() {
+        use rust_decimal::Decimal;
+        let d = |v: &str| v.parse::<Decimal>().unwrap();
+        // 常规值原样（小数向零截断）
+        assert_eq!(clamp_points_to_i32(d("12345")), (12345, false));
+        assert_eq!(clamp_points_to_i32(d("123.9")), (123, false));
+        assert_eq!(clamp_points_to_i32(d("-123.9")), (-123, false));
+        assert_eq!(clamp_points_to_i32(Decimal::ZERO), (0, false));
+        // 边界值不算钳制
+        assert_eq!(
+            clamp_points_to_i32(Decimal::from(i32::MAX)),
+            (i32::MAX, false)
+        );
+        assert_eq!(
+            clamp_points_to_i32(Decimal::from(i32::MIN)),
+            (i32::MIN, false)
+        );
+        // 超限钳制到边界并标记，不再静默归零
+        assert_eq!(clamp_points_to_i32(d("2147483648")), (i32::MAX, true));
+        assert_eq!(clamp_points_to_i32(d("99999999999999")), (i32::MAX, true));
+        assert_eq!(clamp_points_to_i32(d("-2147483649")), (i32::MIN, true));
     }
 }

@@ -13,6 +13,10 @@
 //! | `GET /o2o/orderPickup/getOrderPickupShipment?orderId=` | 订单自提单 |
 //! | `GET /o2o/orderPickup/getDeliveryOptions?orderId=` | 配送方式（自提单存在=自提） |
 //! | `GET /o2o/OrderReservation/getStockCalendar?productId=&shopId=&days=` | 预约库存日历 |
+//! | `POST /o2o/OrderReservation/reschedule` | 预约改约（原版有·v5.8.67，需登录） |
+//! | `GET /o2o/OrderReservation/rescheduleTimes?orderId=` | 预约改约可选时段（我方新增，需登录） |
+//! | `GET /o2o/orderPickup/rescheduleTimes?orderId=` | 自提改约可选时间（原版有·v5.8.67，需登录） |
+//! | `POST /o2o/orderPickup/reschedule` | 自提改约（原版有·v5.8.67，需登录） |
 //! | `GET /o2o/storeSearch/getStoreProduct` | 门店商品搜索 |
 //!
 //! 自提人接口需登录；模板/配送/日历/门店商品匿名。
@@ -34,7 +38,7 @@ use nextrade_services::o2o::pickup_client::{StockDayVO, StoreSearchParams};
 use crate::PublicState;
 
 /// 本域路由（挂载于 `/api` 下）。
-const ROUTE_TABLE: [(&str, &str, &str); 36] = [
+const ROUTE_TABLE: [(&str, &str, &str); 40] = [
     ("GET", "/o2o/userPickup/getUserPickups", "UserPickupController.getUserPickups"),
     ("GET", "/o2o/userPickup/detail", "UserPickupController.detail"),
     ("POST", "/o2o/userPickup/create", "UserPickupController.create"),
@@ -71,6 +75,10 @@ const ROUTE_TABLE: [(&str, &str, &str); 36] = [
     ("POST", "/o2o/staffWallet/applyWithdraw", "StaffWalletController.applyWithdraw"),
     ("GET", "/o2o/config/localDeliveryConfig", "O2oConfigController.localDeliveryConfig"),
     ("GET", "/o2o/config/homeServiceConfig", "O2oConfigController.homeServiceConfig"),
+    ("POST", "/o2o/OrderReservation/reschedule", "OrderReservationController.reschedule"),
+    ("GET", "/o2o/OrderReservation/rescheduleTimes", "OrderReservationController.rescheduleTimes"),
+    ("GET", "/o2o/orderPickup/rescheduleTimes", "OrderPickupController.rescheduleTimes"),
+    ("POST", "/o2o/orderPickup/reschedule", "OrderPickupController.reschedule"),
 ];
 
 /// o2o 前台路由（挂载于 `/api` 下）。
@@ -116,9 +124,23 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
             state.jwt.clone(),
             optional_auth,
         ));
+    // 改约（原版有·v5.8.67）：买家本人操作，需登录
+    let reschedule = Router::new()
+        .route("/o2o/OrderReservation/reschedule", post(reschedule_reservation))
+        .route(
+            "/o2o/OrderReservation/rescheduleTimes",
+            get(reservation_reschedule_times),
+        )
+        .route("/o2o/orderPickup/rescheduleTimes", get(pickup_reschedule_times))
+        .route("/o2o/orderPickup/reschedule", post(reschedule_pickup))
+        .layer(middleware::from_fn_with_state(
+            state.jwt.clone(),
+            optional_auth,
+        ));
     Router::new()
         .merge(pickup)
         .merge(delivery)
+        .merge(reschedule)
         .route(
             "/o2o/orderPickup/getShopPickupTpl",
             get(shop_pickup_tpl),
@@ -916,6 +938,55 @@ async fn delivery_options(
         None => serde_json::json!([]),
     };
     ok(options)
+}
+
+
+// ————————————————————— 预约/自提改约（原版有·v5.8.67） —————————————————————
+
+fn reschedule_service(
+    state: &PublicState,
+) -> nextrade_services::trade::reschedule::RescheduleService {
+    nextrade_services::trade::reschedule::RescheduleService::new(state.repos.clone())
+}
+
+async fn reschedule_reservation(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Json(dto): Json<nextrade_core::models::trade::reschedule::OrderRescheduleDTO>,
+) -> ApiResult<nextrade_core::models::trade::reschedule::RescheduleResultVO> {
+    ok(reschedule_service(&state)
+        .reschedule_reservation(current_user_id(auth)?, &dto)
+        .await?)
+}
+
+async fn reservation_reschedule_times(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Query(q): Query<OrderPickupQuery>,
+) -> ApiResult<nextrade_core::models::trade::reschedule::ReservationRescheduleTimesVO> {
+    ok(reschedule_service(&state)
+        .reservation_times(current_user_id(auth)?, q.order_id.unwrap_or(0))
+        .await?)
+}
+
+async fn pickup_reschedule_times(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Query(q): Query<OrderPickupQuery>,
+) -> ApiResult<nextrade_core::models::trade::reschedule::PickupRescheduleTimesVO> {
+    ok(reschedule_service(&state)
+        .pickup_times(current_user_id(auth)?, q.order_id.unwrap_or(0))
+        .await?)
+}
+
+async fn reschedule_pickup(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Json(dto): Json<nextrade_core::models::trade::reschedule::PickupRescheduleDTO>,
+) -> ApiResult<nextrade_core::models::trade::reschedule::PickupRescheduleResultVO> {
+    ok(reschedule_service(&state)
+        .reschedule_pickup(current_user_id(auth)?, &dto)
+        .await?)
 }
 
 // ————————————————————— 库存日历 / 门店商品 —————————————————————

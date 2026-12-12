@@ -18,6 +18,8 @@ interface Props {
     hasPickupDelivery?: boolean;
     /** v-model:delivery-type → deliveryType + onDeliveryTypeChange */
     deliveryType?: number;
+    /** 同城配送参与店铺 ID（结算页 cartList[].shopId），选址时透传地址列表判定 isAvailable */
+    shopIds?: number[];
     onDeliveryTypeChange?: (val: number) => void;
     onChange?: (val: number) => void;
 }
@@ -35,6 +37,7 @@ export default function DeliveryTypeCard({
     hasLocalDelivery = false,
     hasPickupDelivery = false,
     deliveryType = 1,
+    shopIds,
     onDeliveryTypeChange,
     onChange
 }: Props) {
@@ -123,7 +126,16 @@ export default function DeliveryTypeCard({
 
             <View className="card-box">
                 {deliveryType === 1 || deliveryType === 3 ? (
-                    <View className="address-box card" onClick={() => handleLink("/pages/address/list")}>
+                    <View
+                        className="address-box card"
+                        onClick={() =>
+                            handleLink(
+                                deliveryType === 3 && shopIds && shopIds.length > 0
+                                    ? `/pages/address/list?deliveryType=3&shopIds=${[...new Set(shopIds)].join(",")}`
+                                    : "/pages/address/list"
+                            )
+                        }
+                    >
                         <View className="address-info">
                             {Object.keys(getAddressInfo || {}).length === 0 ? (
                                 <View className="address-text line1">{t("请选择收货地址")}</View>

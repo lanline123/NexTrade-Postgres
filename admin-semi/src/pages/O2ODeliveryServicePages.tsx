@@ -19,6 +19,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconInfoCircle, IconPlus } from '@douyinfe/semi-icons';
 import DeliveryRadiusMap from '../components/DeliveryRadiusMap';
+import SfCityDeliveryPanel from './SfCityDeliveryPanel';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import './premium-o2o-settings.css';
@@ -50,12 +51,16 @@ const { Text } = Typography;
    1. 同城配送（IntraCityDelivery / intraCityDeliveryManage）
    平台同城配送总控：IntraCityPlatformConfig
    intraCityDeliveryEnabled / intraCitySelfDeliveryEnabled /
-   intraCityThirdPartyDeliveryEnabled（0/1）
+   intraCityThirdPartyDeliveryEnabled（0/1）+
+   intraCityMinOrderAmountBasis 起送价计算口径（原版 v5.8.63：
+   1=券后金额 / 2=商品原价；我方增 3=活动价、优惠券抵扣前
+   现行口径为默认，缺省回 3 不改变存量门槛）
 ================================================================== */
 interface IntraCityPlatformConfig {
   intraCityDeliveryEnabled?: number;
   intraCitySelfDeliveryEnabled?: number;
   intraCityThirdPartyDeliveryEnabled?: number;
+  intraCityMinOrderAmountBasis?: number;
 }
 
 interface LocalDeliveryRule {
@@ -122,7 +127,12 @@ const DEFAULT_INTRA_CITY: IntraCityPlatformConfig = {
   intraCityDeliveryEnabled: 1,
   intraCitySelfDeliveryEnabled: 1,
   intraCityThirdPartyDeliveryEnabled: 0,
+  intraCityMinOrderAmountBasis: 3,
 };
+
+// 起送价口径归一：仅 1/2 为原版档位，其余（含缺失）回默认 3 现行口径
+const normalizeMinOrderBasis = (value: unknown): number =>
+  Number(value) === 1 ? 1 : Number(value) === 2 ? 2 : 3;
 
 const DEFAULT_LOCAL_DELIVERY: LocalDeliveryConfig = {
   enabled: 0,
@@ -172,7 +182,13 @@ export function IntraCityDelivery() {
     ])
       .then(([platformRes, localRes, storeRes]) => {
         if (!alive) return;
-        setConfig({ ...DEFAULT_INTRA_CITY, ...(platformRes || {}) });
+        setConfig({
+          ...DEFAULT_INTRA_CITY,
+          ...(platformRes || {}),
+          intraCityMinOrderAmountBasis: normalizeMinOrderBasis(
+            platformRes?.intraCityMinOrderAmountBasis,
+          ),
+        });
         setLocal({
           ...DEFAULT_LOCAL_DELIVERY,
           ...(localRes || {}),
@@ -343,6 +359,7 @@ export function IntraCityDelivery() {
         intraCityDeliveryEnabled: Number(config.intraCityDeliveryEnabled) === 1 ? 1 : 0,
         intraCitySelfDeliveryEnabled: Number(config.intraCitySelfDeliveryEnabled) === 1 ? 1 : 0,
         intraCityThirdPartyDeliveryEnabled: Number(config.intraCityThirdPartyDeliveryEnabled) === 1 ? 1 : 0,
+        intraCityMinOrderAmountBasis: normalizeMinOrderBasis(config.intraCityMinOrderAmountBasis),
       });
       await apiPost('/o2o/localDelivery/saveConfig', {
         ...local,
@@ -416,7 +433,7 @@ export function IntraCityDelivery() {
 
       {activeTab === 'delivery' && (
         <div className="auto-config-section">
-          <h4>{t('配送设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
+          <h4>{t('配送设置')}<span className="auto-config-section-count">{t('{count} 项', { count: 3 })}</span></h4>
           <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('商家自配送与第三方配送渠道。')}</Text>
           <div className="auto-config-field">
             <label>{t('商家自配送')}</label>
@@ -452,6 +469,24 @@ export function IntraCityDelivery() {
               </div>
               <p className="auto-config-field-help">
                 {t('启用第三方配送：开启后，将由第三方物流进行配送，配送产生的费用，将在门店余额中进行扣除。')}
+              </p>
+            </div>
+          </div>
+          <div className="auto-config-field">
+            <label>{t('起送价计算口径')}</label>
+            <div className="auto-config-control">
+              <RadioGroup
+                value={normalizeMinOrderBasis(config.intraCityMinOrderAmountBasis)}
+                onChange={(event) =>
+                  setConfig({ ...config, intraCityMinOrderAmountBasis: Number(event.target.value) })
+                }
+              >
+                <Radio value={1}>{t('券后金额')}</Radio>
+                <Radio value={2}>{t('商品原价')}</Radio>
+                <Radio value={3}>{t('活动价（优惠券抵扣前）')}</Radio>
+              </RadioGroup>
+              <p className="auto-config-field-help">
+                {t('同城配送逐店判断是否达到门店起送价的金额口径：券后金额为扣除优惠券后达到起送价才能下单；商品原价按商品原价合计判断，会员价、促销活动、优惠券均不参与起送门槛；活动价为促销后价格、优惠券抵扣前判断（现行口径，默认）。起送价金额仍在各门店同城配送配置中设置，此处只改计算口径。')}
               </p>
             </div>
           </div>
@@ -578,7 +613,7 @@ export function IntraCityDelivery() {
                   <span className="pmo-unit">{t('元')}</span>
                 </div>
                 <p className="auto-config-field-help">
-                  {t('订单商品优惠前金额低于起送价时，买家不能下单')}
+                  {t('按平台「起送价计算口径」判定的金额低于起送价时，买家不能下单')}
                 </p>
               </div>
             </div>
@@ -816,6 +851,7 @@ export function IntraCityDelivery() {
           </div>
         )}
       </SideSheet>
+      <SfCityDeliveryPanel />
     </div>
   );
 }

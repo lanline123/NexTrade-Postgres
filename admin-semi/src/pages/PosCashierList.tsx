@@ -13,7 +13,7 @@ interface CashierRow {
   addTime?: number;
 }
 
-const emptyForm = { username: '', email: '', password: '', isUsing: 1 };
+const emptyForm = { username: '', email: '', password: '', isUsing: 0 };
 
 export default function PosCashierList() {
   const { t } = useI18n();
@@ -58,7 +58,7 @@ export default function PosCashierList() {
       username: row.username || '',
       email: row.email || '',
       password: '',
-      isUsing: row.isUsing ?? 1,
+      isUsing: row.isUsing ?? 0,
     });
     setOpen(true);
   };
@@ -111,7 +111,7 @@ export default function PosCashierList() {
       await apiPost('/pos/adminUserPos/updateField', {
         id: row.id,
         field: 'isUsing',
-        val: row.isUsing === 1 ? 2 : 1,
+        val: row.isUsing === 0 ? 1 : 0,
       });
       load();
     } catch (error) {
@@ -170,7 +170,7 @@ export default function PosCashierList() {
             dataIndex: 'isUsing',
             width: 110,
             render: (value: number) => (
-              <Tag color={value === 1 ? 'green' : 'grey'}>{value === 1 ? t('启用') : t('禁用')}</Tag>
+              <Tag color={value === 0 ? 'green' : 'grey'}>{value === 0 ? t('启用') : t('禁用')}</Tag>
             ),
           },
           {
@@ -188,7 +188,7 @@ export default function PosCashierList() {
                   {t('编辑')}
                 </Button>
                 <Button theme="borderless" size="small" onClick={() => toggleStatus(record)}>
-                  {record.isUsing === 1 ? t('禁用') : t('启用')}
+                  {record.isUsing === 0 ? t('禁用') : t('启用')}
                 </Button>
                 <Button theme="borderless" type="danger" size="small" onClick={() => remove(record)}>
                   {t('删除')}

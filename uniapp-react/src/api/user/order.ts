@@ -1,6 +1,6 @@
 import type { ApiEnvelope } from "@/types/api";
 import request from "@/utils/request";
-import type { OrderNumResponse, OrderListResponse, OrderInfoResponse, ShippingInfoResponse } from "@/types/user/order";
+import type { OrderNumResponse, OrderListResponse, OrderInfoResponse, ShippingInfoResponse, ReservationRescheduleParams, ReservationRescheduleTimes, PickupRescheduleParams, PickupRescheduleTimes, PickupRescheduleResult, RescheduleResult } from "@/types/user/order";
 import type { OfflinePaymentClaimSubmitParams, OfflinePaymentClaimResponse, OfflinePaymentClaimListResponse, OfflinePaymentClaimSubmitResponse } from "@/types/order/offlinePaymentClaim";
 
 /**
@@ -141,4 +141,36 @@ export const getOfflinePaymentClaimDetail = (orderId: number) => {
 
 export const getOfflinePaymentClaimHistory = (orderId: number) => {
     return request<OfflinePaymentClaimListResponse>({ url: "user/order/offlinePaymentClaim/history", method: "get", params: { orderId } });
+};
+
+/**
+ * @description 预约订单改约（买家，原版有·v5.8.67）
+ * @param data 订单ID、新的预约日期和预约时段ID
+ */
+export const rescheduleReservation = (data: ReservationRescheduleParams) => {
+    return request<ApiEnvelope<RescheduleResult>>({ url: "o2o/OrderReservation/reschedule", method: "post", data });
+};
+
+/**
+ * @description 预约改约可选时段（我方新增订单级端点，含当前时段标记与余量）
+ * @param orderId 订单ID
+ */
+export const getReservationRescheduleTimes = (orderId: number) => {
+    return request<ApiEnvelope<ReservationRescheduleTimes>>({ url: "o2o/OrderReservation/rescheduleTimes", method: "get", params: { orderId } });
+};
+
+/**
+ * @description 自提订单改约可选时间（买家，与结算页同口径，原版有·v5.8.67）
+ * @param orderId 订单ID
+ */
+export const getPickupRescheduleTimes = (orderId: number) => {
+    return request<ApiEnvelope<PickupRescheduleTimes>>({ url: "o2o/orderPickup/rescheduleTimes", method: "get", params: { orderId } });
+};
+
+/**
+ * @description 自提订单改约（买家修改自提时间，原版有·v5.8.67）
+ * @param data 订单ID、新的自提日期和时段
+ */
+export const reschedulePickup = (data: PickupRescheduleParams) => {
+    return request<ApiEnvelope<PickupRescheduleResult>>({ url: "o2o/orderPickup/reschedule", method: "post", data });
 };

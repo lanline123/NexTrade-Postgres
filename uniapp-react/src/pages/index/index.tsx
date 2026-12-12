@@ -11,6 +11,7 @@ import Taro, {
 } from "@tarojs/taro";
 
 import DecorateModules from "@/pages/customPage/components/DecorateModules";
+import ChannelBar, { normalizeChannel } from "@/pages/index/src/ChannelBar";
 import PreviewTip from "@/pages/index/src/previewTip";
 import SplashAd from "@/components/SplashAd";
 import EmptyBox from "@/components/empty-box/EmptyBox";
@@ -76,6 +77,9 @@ export default function Index() {
     const [cateLoading, setCateLoading] = useState(false);
     const [cateFinished, setCateFinished] = useState(false);
     const [modulesData, setModulesData] = useState<any[]>([]);
+    /** 配送频道模块【原版有·v6.0.1 分频道】与当前频道（first=0 记上次看的） */
+    const [deliveryModulesData, setDeliveryModulesData] = useState<any[]>([]);
+    const [activeChannel, setActiveChannel] = useState<"mall" | "delivery">("mall");
     const [pageModulesData, setPageModulesData] = useState<any>({});
     const [currentCategoryId, setCurrentCategoryId] = useState(0);
     const [commodityList, setCommodityList] = useState<GetProductFilterResult[]>([]);
@@ -201,6 +205,14 @@ export default function Index() {
                 handlerToPc(res.bindDecorateId);
             }
             setModulesData(res.moduleList);
+            setDeliveryModulesData(Array.isArray(res.deliveryModuleList) ? res.deliveryModuleList : []);
+            const channel = normalizeChannel(res.pageModule?.channel);
+            if (channel.enabled) {
+                const last = Taro.getStorageSync("homeChannel");
+                setActiveChannel(
+                    channel.first === 1 ? "mall" : channel.first === 2 ? "delivery" : last === "delivery" ? "delivery" : "mall"
+                );
+            }
             setPageModulesData(res.pageModule);
             useConfigStore.setState({ pageModules: res.pageModule });
             Taro.stopPullDownRefresh();
@@ -320,8 +332,32 @@ export default function Index() {
                 ) : (
                     <View className="index">
                         <View className="decorate-page-window" style={cssVariable as any}>
+                            {(() => {
+                                const channel = normalizeChannel(pageModulesData?.channel);
+                                if (!channel.enabled) return null;
+                                return (
+                                    <ChannelBar
+                                        channel={channel}
+                                        activeKey={activeChannel}
+                                        onSwitch={(key) => {
+                                            setActiveChannel(key);
+                                            Taro.setStorageSync("homeChannel", key);
+                                            setCurrentCategoryId(0);
+                                        }}
+                                    />
+                                );
+                            })()}
                             <HeaderLangEntryContext.Provider value={hasHeaderLangEntry}>
-                                <DecorateModules modules={modulesData} pageModles={pageModulesData} scrollTop={scrollTop} onLoadGoodsList={loadGoodsList} />
+                                <DecorateModules
+                                    modules={
+                                        normalizeChannel(pageModulesData?.channel).enabled && activeChannel === "delivery"
+                                            ? deliveryModulesData
+                                            : modulesData
+                                    }
+                                    pageModles={pageModulesData}
+                                    scrollTop={scrollTop}
+                                    onLoadGoodsList={loadGoodsList}
+                                />
                             </HeaderLangEntryContext.Provider>
                             {currentCategoryId > 0 && commodityList.length > 0 && <Masonry commodityList={commodityList} styleMap={styleMap} />}
                             {currentCategoryId > 0 && cateLoading && <LoadingBox modelValue page={2} length={commodityList.length} />}

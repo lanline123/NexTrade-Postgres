@@ -4,6 +4,8 @@ import Taro, { useDidShow, useRouter, useUnload } from "@tarojs/taro";
 
 import CancelOrderReasonPopup from "@/components/order/CancelOrderReasonPopup";
 import type { CancelOrderReasonPopupRef } from "@/components/order/CancelOrderReasonPopup";
+import ReschedulePopup from "@/components/order/ReschedulePopup";
+import type { ReschedulePopupRef } from "@/components/order/ReschedulePopup";
 import DeliveryLinks from "@/components/deliveryLinks";
 import DeliveryFiles from "@/components/deliveryFiles";
 import UpstreamDelivery from "@/components/upstream/UpstreamDelivery";
@@ -66,6 +68,7 @@ export default function OrderInfo() {
     const idRef = useRef<null | number>(null);
     const isFirstLoadRef = useRef(true);
     const cancelOrderReasonPopupRef = useRef<CancelOrderReasonPopupRef>(null);
+    const reschedulePopupRef = useRef<ReschedulePopupRef>(null);
 
     /** 金额行统一字号/字色（对齐跨境扁平卡）；优惠类金额用红色 */
     const amountStyle = { fontSize: "26rpx", color: "#1a1a1a", fontWeight: "bold" };
@@ -636,7 +639,9 @@ export default function OrderInfo() {
     void handleCallPhone;
 
     const showBottomBar =
-        (orderInfo?.availableActions?.cancelOrder ||
+        (orderInfo?.availableActions?.reschedule ||
+            orderInfo?.availableActions?.reschedulePickup ||
+            orderInfo?.availableActions?.cancelOrder ||
             orderInfo?.availableActions?.cancelPaidRefund ||
             // 后厨催菜（我方新增）：已付款待出单时底栏需可见以承载催菜入口
             (kitchenInfo?.inKitchen && kitchenInfo.kitchenStatus !== 2) ||
@@ -1393,6 +1398,22 @@ export default function OrderInfo() {
                                 <View className="content action-bar-eGNvMjI4Mno">
                                     <View className="order-info-btn">
                                         <View className={`order-info-btn-box${showPresaleFinalPayBtn ? " presale-btn-box" : ""}`}>
+                                            {orderInfo.availableActions?.reschedule ? (
+                                                <TigButton2
+                                                    className="btn"
+                                                    onClick={() => reschedulePopupRef.current?.open(orderInfo.orderId, "reservation")}
+                                                >
+                                                    {t("修改预约时间")}
+                                                </TigButton2>
+                                            ) : null}
+                                            {orderInfo.availableActions?.reschedulePickup ? (
+                                                <TigButton2
+                                                    className="btn"
+                                                    onClick={() => reschedulePopupRef.current?.open(orderInfo.orderId, "pickup")}
+                                                >
+                                                    {t("修改自提时间")}
+                                                </TigButton2>
+                                            ) : null}
                                             {orderInfo.availableActions?.cancelOrder ? (
                                                 <TigButton2 className="btn" onClick={() => handleCancelOrder(orderInfo.orderId)}>
                                                     {t("取消订单")}
@@ -1488,6 +1509,7 @@ export default function OrderInfo() {
             </View>
             {/* 放在 tig-layout 内才能继承主题色变量 */}
             <CancelOrderReasonPopup ref={cancelOrderReasonPopupRef} onSuccess={__getOrder} />
+            <ReschedulePopup ref={reschedulePopupRef} onSuccess={__getOrder} />
         </TigLayout>
     );
 }

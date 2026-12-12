@@ -772,6 +772,80 @@ pub struct DecorateMemberDataVO {
     pub menus: Vec<DecorateDiscreteMenuItemDTO>,
 }
 
+
+/// 首页分频道保存校验【原版有·v6.0.1】。
+///
+/// 口径（对齐 v6 editor/config/channel.ts）：
+/// - 频道配置在 `pageModule.channel`，商城频道模块在 `moduleList`、
+///   配送频道模块在 `deliveryModuleList`，整页一次保存/发布；
+/// - 只有移动端商城首页（decorate_type=1、page_type=1）可启用分频道
+///   （门店版门控在编辑器构建期 isStore，后端按页型复核）；
+/// - 启用时两频道名称必填、不能同名、最多 4 字，角标最多 4 字；
+/// - `deliveryModuleList` 出现时必须是数组；未启用/无配置时不拦截
+///   （关闭保留两频道模块，重新开启恢复）。
+pub fn validate_decorate_channel(
+    data: Option<&serde_json::Value>,
+    decorate_type: Option<i32>,
+    page_type: i32,
+) -> Result<(), String> {
+    let Some(data) = data else { return Ok(()) };
+    if let Some(delivery) = data.get("deliveryModuleList") {
+        if !delivery.is_array() && !delivery.is_null() {
+            return Err("配送频道模块数据格式不正确".into());
+        }
+    }
+    let Some(channel) = data
+        .get("pageModule")
+        .and_then(|pm| pm.get("channel"))
+        .filter(|c| c.is_object())
+    else {
+        return Ok(());
+    };
+    let enabled = channel
+        .get("enabled")
+        .and_then(|v| v.as_i64().or_else(|| v.as_bool().map(i64::from)))
+        .unwrap_or(0)
+        == 1;
+    if !enabled {
+        return Ok(());
+    }
+    if decorate_type != Some(1) || page_type != 1 {
+        return Err("只有移动端商城首页可以分频道".into());
+    }
+    let list = channel.get("list").and_then(|v| v.as_array());
+    let name_of = |key: &str, idx: usize| -> String {
+        list.and_then(|l| {
+            l.iter()
+                .find(|c| c.get("key").and_then(|k| k.as_str()) == Some(key))
+                .or_else(|| l.get(idx))
+        })
+        .and_then(|c| c.get("name"))
+        .and_then(|n| n.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+    };
+    let (name0, name1) = (name_of("mall", 0), name_of("delivery", 1));
+    if name0.is_empty() || name1.is_empty() {
+        return Err("请输入频道名称".into());
+    }
+    if name0 == name1 {
+        return Err("两个频道名称不能相同".into());
+    }
+    if name0.chars().count() > 4 || name1.chars().count() > 4 {
+        return Err("频道名称最多 4 个字".into());
+    }
+    if let Some(list) = list {
+        for item in list {
+            let badge = item.get("badge").and_then(|b| b.as_str()).unwrap_or("");
+            if badge.chars().count() > 4 {
+                return Err("频道角标最多 4 个字".into());
+            }
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -826,5 +900,35 @@ mod tests {
         assert_eq!(dto.sort_order, Some(1));
         assert_eq!(dto.decorate_type, Some(2));
         assert_eq!(dto.status, Some(0));
+    }
+
+    #[test]
+    fn channel_validation_follows_v6_rules() {
+        let ok = serde_json::json!({
+            "pageModule": {"channel": {"enabled": 1, "list": [
+                {"key": "mall", "name": "商城", "badge": ""},
+                {"key": "delivery", "name": "配送", "badge": "附近"}
+            ]}},
+            "moduleList": [],
+            "deliveryModuleList": []
+        });
+        assert!(validate_decorate_channel(Some(&ok), Some(1), 1).is_ok());
+        // 非移动首页启用分频道拒绝
+        assert!(validate_decorate_channel(Some(&ok), Some(2), 1).is_err());
+        assert!(validate_decorate_channel(Some(&ok), Some(1), 3).is_err());
+        // 同名/空名/超长拒绝
+        let same = serde_json::json!({"pageModule": {"channel": {"enabled": 1, "list": [
+            {"key": "mall", "name": "商城"}, {"key": "delivery", "name": "商城"}]}}});
+        assert!(validate_decorate_channel(Some(&same), Some(1), 1).is_err());
+        let long = serde_json::json!({"pageModule": {"channel": {"enabled": 1, "list": [
+            {"key": "mall", "name": "商城频道一"}, {"key": "delivery", "name": "配送"}]}}});
+        assert!(validate_decorate_channel(Some(&long), Some(1), 1).is_err());
+        // 关闭保留配置不拦截；无配置不拦截；配送列表非数组拒绝
+        let off = serde_json::json!({"pageModule": {"channel": {"enabled": 0, "list": []}},
+            "deliveryModuleList": [{"type": "storeNav"}]});
+        assert!(validate_decorate_channel(Some(&off), Some(2), 3).is_ok());
+        assert!(validate_decorate_channel(None, None, 1).is_ok());
+        let bad = serde_json::json!({"deliveryModuleList": {"type": "storeNav"}});
+        assert!(validate_decorate_channel(Some(&bad), Some(1), 1).is_err());
     }
 }

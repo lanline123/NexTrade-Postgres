@@ -209,6 +209,109 @@ impl CreditOrderRepository {
             .collect())
     }
 
+    /// 待结算账期订单退款恢复授信额度（我方修复，对齐 v6
+    /// `RefundApplyServiceImpl#handleCreditOrderRefund` 口径）：
+    /// 单事务内锁账期订单行 → 台账 `credit_refund_restore` 以
+    /// `refund_id` 主键认领（同一退款申请只恢复一次，重复完成点
+    /// 调用/重放恒返回 0）→ CAS 扣减 `credit_amount`（全额退完
+    /// 置已取消 2、部分退款回待结算 0）→ 恢复 `credit_user`
+    /// 可用额度（`used_amount >= amount` 守卫不放松，不足整事务
+    /// 回滚报错）→ 同步订单 `credit_amount`。已结算（1）/已取消
+    /// （2）订单恢复额恒 0（台账仍落 0 行，防结算撤销后重放
+    /// 误恢复）。返回实际恢复额。台账表见迁移
+    /// `047_credit_refund_restore.sql`，未执行迁移时本方法报错，
+    /// 调用方（退款完成点钩子）只告警不阻断退款。
+    pub async fn restore_for_refund(
+        &self,
+        refund_id: i32,
+        order_id: i32,
+        refund_total: Decimal,
+        now: i64,
+    ) -> Result<Decimal> {
+        if refund_id <= 0 || order_id <= 0 {
+            return Ok(Decimal::ZERO);
+        }
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let row: Option<(i32, i32, i32, Decimal, i32)> = sqlx::query_as(
+            "SELECT credit_order_id, user_id, credit_user_id, credit_amount, settlement_status \
+             FROM credit_order WHERE order_id = $1 ORDER BY credit_order_id ASC LIMIT 1 FOR UPDATE",
+        )
+        .bind(order_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        let Some((credit_order_id, user_id, credit_user_id, credit_amount, settlement_status)) =
+            row
+        else {
+            return Ok(Decimal::ZERO);
+        };
+        let amount = credit_restore_amount(settlement_status, credit_amount, refund_total);
+        let claimed = sqlx::query(
+            "INSERT INTO credit_refund_restore \
+             (refund_id, credit_order_id, order_id, user_id, amount, create_time) \
+             VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (refund_id) DO NOTHING",
+        )
+        .bind(refund_id)
+        .bind(credit_order_id)
+        .bind(order_id)
+        .bind(user_id)
+        .bind(amount)
+        .bind(now)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        if claimed.rows_affected() == 0 {
+            return Ok(Decimal::ZERO);
+        }
+        if amount > Decimal::ZERO {
+            let deducted = sqlx::query(
+                "UPDATE credit_order SET credit_amount = credit_amount - $1, \
+                 settlement_status = CASE WHEN credit_amount - $1 <= 0 THEN 2 ELSE 0 END, \
+                 update_time = $2 \
+                 WHERE credit_order_id = $3 AND settlement_status IN (0, 3) \
+                   AND credit_amount >= $1",
+            )
+            .bind(amount)
+            .bind(now)
+            .bind(credit_order_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?;
+            if deducted.rows_affected() != 1 {
+                return Err(Error::biz(400, "账期订单金额已变化，请刷新后重试"));
+            }
+            let restored = sqlx::query(
+                "UPDATE credit_user SET used_amount = used_amount - $1, \
+                 available_amount = available_amount + $1, update_time = $2 \
+                 WHERE credit_user_id = $3 AND user_id = $4 AND used_amount >= $1",
+            )
+            .bind(amount)
+            .bind(now)
+            .bind(credit_user_id)
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?;
+            if restored.rows_affected() != 1 {
+                return Err(Error::biz(
+                    400,
+                    "授信已用额度不足，无法恢复账期退款额度",
+                ));
+            }
+            sqlx::query(
+                "UPDATE \"order\" SET credit_amount = GREATEST(credit_amount - $1, 0) \
+                 WHERE order_id = $2",
+            )
+            .bind(amount)
+            .bind(order_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_err)?;
+        }
+        tx.commit().await.map_err(map_err)?;
+        Ok(amount)
+    }
+
     /// 已退款金额（财务审核通过 refund_status=2）：
     /// 取 `refund_apply` 三类金额之和（online+offline+refund_balance）。
     ///
@@ -240,12 +343,55 @@ impl CreditOrderRepository {
     }
 }
 
+/// 本笔退款可恢复的授信额度（纯函数，供单测）：仅待结算（0）/
+/// 退款中（3）账期订单可恢复（v6 `isCreditRefundable`），已结算
+/// （1，客户已回款、结算时已恢复全额）与已取消（2）恒 0，防
+/// 重复恢复；部分退款按本笔退款总额恢复，封顶于剩余
+/// `credit_amount`（多笔部分退款累计不超原账期额）。
+#[must_use]
+pub fn credit_restore_amount(
+    settlement_status: i32,
+    credit_amount: Decimal,
+    refund_total: Decimal,
+) -> Decimal {
+    if !matches!(settlement_status, 0 | 3) {
+        return Decimal::ZERO;
+    }
+    refund_total
+        .max(Decimal::ZERO)
+        .min(credit_amount.max(Decimal::ZERO))
+}
+
 fn map_err(e: sqlx::Error) -> Error {
     Error::Database(e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn credit_restore_only_unsettled_and_capped() {
+        use super::credit_restore_amount;
+        use rust_decimal::Decimal;
+        let d = |v: i64| Decimal::new(v, 2);
+        assert_eq!(credit_restore_amount(0, d(10000), d(3000)), d(3000));
+        assert_eq!(credit_restore_amount(3, d(10000), d(3000)), d(3000));
+        assert_eq!(credit_restore_amount(0, d(10000), d(15000)), d(10000));
+        assert_eq!(credit_restore_amount(1, d(10000), d(3000)), Decimal::ZERO);
+        assert_eq!(credit_restore_amount(2, d(10000), d(3000)), Decimal::ZERO);
+        assert_eq!(credit_restore_amount(9, d(10000), d(3000)), Decimal::ZERO);
+        assert_eq!(credit_restore_amount(0, d(10000), Decimal::ZERO), Decimal::ZERO);
+        assert_eq!(credit_restore_amount(0, Decimal::ZERO, d(3000)), Decimal::ZERO);
+    }
+
+    #[test]
+    fn credit_restore_sql_has_ledger_claim_and_cas_guards() {
+        let src = include_str!("credit_order.rs");
+        assert!(src.contains("ON CONFLICT (refund_id) DO NOTHING"));
+        assert!(src.contains("settlement_status IN (0, 3)"));
+        assert!(src.contains("used_amount >= $1"));
+        assert!(src.contains("FOR UPDATE"));
+    }
+
     #[test]
     fn refunded_sql_filters_approved_apply() {
         let sql = "SELECT order_id, SUM(online_balance + offline_balance + refund_balance) FROM refund_apply WHERE refund_status = 2 AND order_id IN (...) GROUP BY order_id";

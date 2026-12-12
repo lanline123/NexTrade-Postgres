@@ -311,7 +311,7 @@ export function CashierList() {
             dataIndex: 'isUsing',
             width: 120,
             render: (value: number) => (
-              <Tag color={value === 1 ? 'green' : 'grey'}>{value === 1 ? t('启用') : t('禁用')}</Tag>
+              <Tag color={value === 0 ? 'green' : 'grey'}>{value === 0 ? t('启用') : t('禁用')}</Tag>
             ),
           },
           {

@@ -26,6 +26,10 @@ pub(super) struct Pg {
     pub(super) tracking_no: Option<String>,
     /// 对账单号搜索（C-12 后端侧；与 keyword 等效，兼容旧前端参数名）。
     pub(super) reconciliation_sn: Option<String>,
+    /// 双模式：=1 时供应商列表含已开启进货的入驻供应商。
+    pub(super) dual: Option<i32>,
+    /// 采购单流程类型过滤：0历史 1双模式进货。
+    pub(super) flow_type: Option<i32>,
 }
 
 pub(super) fn page_of(q: &Pg) -> (u64, u64, i64) {
@@ -72,8 +76,19 @@ pub(super) async fn list_table(
         rq.push(" AND is_del = 0");
     }
     if supplier_only {
-        cq.push(" AND source_type = 2");
-        rq.push(" AND source_type = 2");
+        if q.dual == Some(1) {
+            cq.push(" AND (source_type = 2 OR (source_type = 1 AND purchase_enabled = 1))");
+            rq.push(" AND (source_type = 2 OR (source_type = 1 AND purchase_enabled = 1))");
+        } else {
+            cq.push(" AND source_type = 2");
+            rq.push(" AND source_type = 2");
+        }
+    }
+    if table == "purchase_order" {
+        if let Some(flow_type) = q.flow_type {
+            cq.push(" AND flow_type = ").push_bind(flow_type);
+            rq.push(" AND flow_type = ").push_bind(flow_type);
+        }
     }
     if let Some(shop_id) = q.shop_id {
         cq.push(" AND shop_id = ").push_bind(shop_id);

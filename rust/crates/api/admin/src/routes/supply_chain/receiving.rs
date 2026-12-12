@@ -15,6 +15,7 @@ use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
 use crate::AdminState;
 
 use super::common::*;
+use super::dual_mode::resolve_mapping;
 use super::purchase_orders::order_create;
 
 // ————————————————— receipt / reconciliation / return —————————————————
@@ -200,13 +201,33 @@ pub(super) async fn receipt_save(
             .try_get::<rust_decimal::Decimal, _>("purchase_price")
             .unwrap_or_default();
         let amount = price * rust_decimal::Decimal::from(qty);
+        // 双模式未绑定商品：入库前须有对应关系，否则明确报错不落库存。
+        let mut line_product_id: i32 = item.try_get("product_id").unwrap_or(0);
+        let mut line_sku_id: i32 = item.try_get("sku_id").unwrap_or(0);
+        if line_product_id <= 0 {
+            let vendor_sku_id: i64 = item.try_get("vendor_product_sku_id").unwrap_or(0);
+            match resolve_mapping(&state.repos.pool, shop_id, vendor_sku_id).await? {
+                Some((mapped_product, mapped_sku)) => {
+                    line_product_id = mapped_product;
+                    if line_sku_id <= 0 {
+                        line_sku_id = mapped_sku;
+                    }
+                }
+                None => {
+                    return Err(AppError(Error::biz(
+                        400,
+                        "该商品尚未建立采购入库对应关系，请先对应门店商品",
+                    )));
+                }
+            }
+        }
         lines.push(ReceiptLine {
             order_item_id,
             qty,
             price,
             amount,
-            product_id: item.try_get("product_id").unwrap_or(0),
-            sku_id: item.try_get("sku_id").unwrap_or(0),
+            product_id: line_product_id,
+            sku_id: line_sku_id,
             product_name: item.try_get::<String, _>("product_name").unwrap_or_default(),
             sku_name: item.try_get::<String, _>("sku_name").unwrap_or_default(),
             product_sn: item.try_get::<String, _>("product_sn").unwrap_or_default(),

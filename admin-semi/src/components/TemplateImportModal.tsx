@@ -26,6 +26,9 @@ interface Props {
 visible: boolean;
 /** 当前宿主端：pc 传 'pc'、移动端传 'mobile'（与平台契约 target 同值），只列该端模板 */
 platform: TemplateTarget;
+/** 宿主页型【原版有·v6.0.1 模板市场接入 PC 首页/登录/搜索】：
+* 传入时只列同页型模板，导入包页型不一致拒绝落库；列表页不传=全部页型 */
+pageType?: number;
 onClose: () => void;
 onImported: (info: TemplateImportedInfo) => void;
 }
@@ -38,7 +41,7 @@ onImported: (info: TemplateImportedInfo) => void;
 * 新页恒为未发布草稿、绝不自动发布，再把新页信息回给宿主跳转编辑。
 * 平台数据层与契约见 config/templatePlatform.ts。
 */
-export default function TemplateImportModal({ visible, platform, onClose, onImported}: Props) {
+export default function TemplateImportModal({ visible, platform, pageType: hostPageType, onClose, onImported}: Props) {
 const { t} = useI18n();
 const [categories, setCategories] = useState<TemplateCategory[]>([]);
 const [categoryId, setCategoryId] = useState(0);
@@ -53,7 +56,7 @@ async (catId: number) => {
 setLoading(true);
 setLoadError('');
 try {
-const list = await fetchTemplates(platform, catId || undefined);
+const list = await fetchTemplates(platform, catId || undefined, undefined, hostPageType);
 setTemplates(list);
 setSelectedId(0);
 } catch (e: any) {
@@ -63,7 +66,7 @@ setLoadError(e?.message || t('模板加载失败'));
 setLoading(false);
 }
 },
-[platform, t],
+[platform, hostPageType, t],
 );
 
 // 打开时：拉分类（顶部排）+ 全部分类模板
@@ -92,6 +95,9 @@ try {
 const pkg = await fetchTemplateImport(selected.id);
 const decorateType = Number(pkg.page.decorateType) || (platform === 'pc'? 2: 1);
 const pageType = Number(pkg.page.pageType) || 1;
+if (hostPageType && pageType !== hostPageType) {
+throw new Error(t('该模板页型与当前页面不一致，不能导入'));
+}
 const decorateTitle = (pkg.page.decorateTitle || pkg.name || selected.name || '').trim() || t('导入模板');
 // 2) 本站新建草稿页链：先建页（标题/端类型/用途），再把页面数据落草稿
 const created = await apiPost<any>('/decorate/decorate/create', {

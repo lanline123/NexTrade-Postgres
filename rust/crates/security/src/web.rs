@@ -422,37 +422,13 @@ pub async fn require_auth(
         .parse::<i32>()
         .map_err(|_| Error::Unauthorized("令牌主体无效".into()))?;
 
-    // JWT 声明是唯一可信来源：x-admin-type / x-shop-id / x-vendor-id 只作为
-    // 旧令牌（无 typ/shop 声明）的兼容回退，绝不允许覆盖已签发声明。
-    let header_shop_id = req
-        .headers()
-        .get("x-shop-id")
-        .or_else(|| req.headers().get("X-Shop-Id"))
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.trim().parse::<i32>().ok());
-
-    let header_admin_type = req
-        .headers()
-        .get("x-admin-type")
-        .or_else(|| req.headers().get("X-Admin-Type"))
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string);
-
-    let legacy_token = claims.typ.is_none() && claims.shop_id.is_none();
-    let effective_admin_type = claims.typ.clone().or_else(|| {
-        if legacy_token {
-            header_admin_type
-        } else {
-            None
-        }
-    });
-    let effective_shop_id = claims.shop_id.or_else(|| {
-        if legacy_token {
-            header_shop_id
-        } else {
-            None
-        }
-    });
+    // JWT 声明是唯一可信来源：身份只取 claims，请求头
+    // x-admin-type / x-shop-id 一律不信任（下方统一以可信值
+    // 覆盖）。旧令牌（无 typ/shop 声明）回退信任请求头的兼容
+    // 路径已摘除（我方修复）：现行签发恒带 typ，无 typ 令牌
+    // 已在 JwtService::from_authorization 拒绝并要求重新登录。
+    let effective_admin_type = claims.typ.clone();
+    let effective_shop_id = claims.shop_id;
     let effective_vendor_id = claims.vendor_id;
 
     // 用可信值覆盖请求头，供尚未迁移到 Extension 的 Handler 读取，
@@ -561,6 +537,16 @@ pub async fn require_internal_api_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn require_auth_no_legacy_header_fallback() {
+        let src = include_str!("web.rs");
+        assert!(!src.contains(concat!("legacy", "_token")));
+        assert!(!src.contains(concat!("header_admin", "_type")));
+        assert!(!src.contains(concat!("header_shop", "_id")));
+        assert!(src.contains("let effective_admin_type = claims.typ.clone();"));
+        assert!(src.contains("let effective_shop_id = claims.shop_id;"));
+    }
 
     #[test]
     fn internal_api_key_matches_java_filter_semantics() {

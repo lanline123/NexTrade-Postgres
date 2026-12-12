@@ -3,6 +3,7 @@
 pub mod home_service;
 pub mod local_delivery;
 pub mod reservation_tpl;
+pub mod sf_city;
 pub mod shop_pickup;
 pub mod stock_calendar;
 pub mod store_product;
@@ -18,6 +19,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .merge(home_service::routes(state))
         .merge(local_delivery::routes(state))
         .merge(reservation_tpl::routes(state))
+        .merge(sf_city::routes(state))
         .merge(shop_pickup::routes(state))
         .merge(stock_calendar::routes(state))
         .merge(store_product::routes(state))
@@ -36,6 +38,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(home_service::implemented_routes());
     out.extend(local_delivery::implemented_routes());
     out.extend(reservation_tpl::implemented_routes());
+    out.extend(sf_city::implemented_routes());
     out.extend(shop_pickup::implemented_routes());
     out.extend(stock_calendar::implemented_routes());
     out.extend(store_product::implemented_routes());

@@ -21,7 +21,7 @@ use nextrade_core::models::content::decorate::{
     MobileCatNavCreateDTO, MobileCatNavListQuery, MobileCatNavUpdateDTO, MobileCatNavVO,
     PcCatFloorCreateDTO, PcCatFloorListQuery, PcCatFloorUpdateDTO, PcCatFloorVO, PcNavTreeVO,
     PcNavigationCreateDTO, PcNavigationListQuery, PcNavigationUpdateDTO, PcNavigationVO,
-    share_api_url,
+    share_api_url, validate_decorate_channel,
 };
 use nextrade_core::models::{BatchDTO, OperateDTO, UpdateFieldDTO};
 use nextrade_core::types::{PageQuery, PageResult};
@@ -484,11 +484,31 @@ impl DecorateService {
         updated
     }
 
+    /// 分频道保存复核【原版有·v6.0.1】：按目标行（或语言子页父行）的
+    /// decorate_type/page_type 校验 pageModule.channel，草稿与发布同口径，
+    /// 发布审批链不因分频道放松（仍整页一次发布）。
+    async fn validate_channel_payload(&self, dto: &DecorateSaveDTO) -> Result<()> {
+        let row_id = dto
+            .id
+            .filter(|v| *v > 0)
+            .or_else(|| dto.parent_id.filter(|v| *v > 0));
+        let (decorate_type, page_type) = match row_id {
+            Some(id) => match self.repos.content.decorate.find_by_id(id).await? {
+                Some(row) => (row.decorate_type, row.page_type),
+                None => (None, 0),
+            },
+            None => (None, 0),
+        };
+        validate_decorate_channel(dto.data.as_ref(), decorate_type, page_type)
+            .map_err(Error::Validation)
+    }
+
     /// 保存草稿，对应 `DecorateServiceImpl#saveDecorateToDraft`。
     pub async fn save_draft(
         &self,
         dto: &DecorateSaveDTO,
     ) -> Result<bool> {
+        self.validate_channel_payload(dto).await?;
         let data = serde_json::to_string(&dto.data).map_err(|e| Error::Validation(e.to_string()))?;
         if let Some(id) = dto.id.filter(|v| *v > 0) {
             let Some(mut d) = self.repos.content.decorate.find_by_id(id).await? else {
@@ -512,6 +532,7 @@ impl DecorateService {
     /// （免审核直发与审批通过后执行）都最终落到这里。落库成功后统一
     /// 通知 PC 前台失效首页装修缓存（见 `notify_pc_home_revalidate`）。
     pub async fn publish(&self, dto: &DecorateSaveDTO) -> Result<bool> {
+        self.validate_channel_payload(dto).await?;
         let data = serde_json::to_string(&dto.data).map_err(|e| Error::Validation(e.to_string()))?;
         if let Some(id) = dto.id.filter(|v| *v > 0) {
             let Some(mut d) = self.repos.content.decorate.find_by_id(id).await? else {

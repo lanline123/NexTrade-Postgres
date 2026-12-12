@@ -7,6 +7,7 @@
  */
 
 import type { ComponentType } from "react";
+import type { ChannelConfig } from "./channel";
 
 /** 装修模块基础结构 */
 export interface DecorateModuleBase {
@@ -53,6 +54,8 @@ export interface PageModule {
      * gradient 口径（colorA/colorB/gradientType）；image 为 PicSelect
      * 单图对象（picUrl/picThumb），兼容纯字符串。
      */
+    /** 首页分频道配置【原版有·v6.0.1】：仅门店版移动首页，见 contract/channel.ts */
+    channel?: ChannelConfig;
     topBackground?: {
         type?: number;
         color?: string;
@@ -66,6 +69,8 @@ export interface PageModule {
 export interface DecorateData {
     pageModule: PageModule;
     moduleList: DecorateModuleBase[];
+    /** 配送频道模块【原版有·v6.0.1】：分频道时与 moduleList 整页一次保存/发布 */
+    deliveryModuleList?: DecorateModuleBase[];
 }
 
 /** 编辑模式：page=页面设置，module=模块设置 */

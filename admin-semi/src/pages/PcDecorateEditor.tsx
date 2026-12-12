@@ -1160,6 +1160,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       <TemplateImportModal
         visible={tplImportVisible}
         platform="pc"
+        pageType={pageType}
         onClose={() => setTplImportVisible(false)}
         onImported={handleTplImported}
       />

@@ -18,7 +18,10 @@
 //! 机械抽取生成（846 个字段规格 / 102 个端点），而不是手写 100 个 VO；
 //! 另有 Tigshop v5.8.65「审核后上架方式」追加的 4 个字段规格
 //! （EP60/EP61 的 shopProductAuditShelfType、EP71/EP72 的
-//! vendorProductAuditShelfType，非 Java 抽取、按原版语义手工登记）：
+//! vendorProductAuditShelfType，非 Java 抽取、按原版语义手工登记）；
+//! 另有 v6.0.1 等保/第三方平台备案号追加的 4 个字段规格
+//! （EP0/EP1 的 shopMlpsNo、shopThirdPartyFilingNo，照 v6
+//! SettingsEnum SHOP_MLPS_NO / SHOP_THIRD_PARTY_FILING_NO 手工登记）：
 //! - `EndpointSpec.fields`：该端点涉及的配置项（字段名 = Java VO/Param 字段名，
 //!   `code` = `SettingsEnum.bizCode`，`ty` = 值类型，`default` = `SettingsEnum` 默认值）；
 //! - `EndpointSpec.nested`：`@ConfigInnerParam` 嵌套对象。
@@ -312,7 +315,7 @@ pub struct EndpointSpec {
 
 // ———————————————— 规格表（由 Java 源码机械抽取生成，勿手工编辑） ————————————————
 
-static EP0_FIELDS: [FieldSpec; 21] = [
+static EP0_FIELDS: [FieldSpec; 23] = [
     FieldSpec {
         field: "shopLogo",
         code: "shopLogo",
@@ -472,6 +475,31 @@ static EP0_FIELDS: [FieldSpec; 21] = [
         code: "shop110Link",
         ty: ValueType::Str,
         default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    // 等保/第三方平台备案号【原版有·v6.0.1】：v6 SettingsEnum
+    // SHOP_MLPS_NO / SHOP_THIRD_PARTY_FILING_NO，BasicSettingsVO /
+    // BasicSaveParam 同座位（shop110Link 之后），默认空串。
+    FieldSpec {
+        field: "shopMlpsNo",
+        code: "shopMlpsNo",
+        ty: ValueType::Str,
+        default: Some(""),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "shopThirdPartyFilingNo",
+        code: "shopThirdPartyFilingNo",
+        ty: ValueType::Str,
+        default: Some(""),
         is_list: false,
         label: None,
         widget: None,
@@ -546,7 +574,7 @@ static EP0_FIELDS: [FieldSpec; 21] = [
     },
 ];
 
-static EP1_FIELDS: [FieldSpec; 21] = [
+static EP1_FIELDS: [FieldSpec; 23] = [
     FieldSpec {
         field: "shopLogo",
         code: "shopLogo",
@@ -706,6 +734,31 @@ static EP1_FIELDS: [FieldSpec; 21] = [
         code: "shop110Link",
         ty: ValueType::Str,
         default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    // 等保/第三方平台备案号【原版有·v6.0.1】：v6 SettingsEnum
+    // SHOP_MLPS_NO / SHOP_THIRD_PARTY_FILING_NO，BasicSettingsVO /
+    // BasicSaveParam 同座位（shop110Link 之后），默认空串。
+    FieldSpec {
+        field: "shopMlpsNo",
+        code: "shopMlpsNo",
+        ty: ValueType::Str,
+        default: Some(""),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "shopThirdPartyFilingNo",
+        code: "shopThirdPartyFilingNo",
+        ty: ValueType::Str,
+        default: Some(""),
         is_list: false,
         label: None,
         widget: None,

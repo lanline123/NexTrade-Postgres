@@ -440,6 +440,8 @@ const labelMap: Record<string, string> = {
   shopIcpNo: 'ICP 备案号',
   shop110No: '公安备案号',
   shop110Link: '公安备案链接',
+  shopMlpsNo: '网络安全等级保护备案号',
+  shopThirdPartyFilingNo: '第三方平台备案号',
   shopCompany: '公司信息',
   shopCompanyTxt: '版权信息',
   defaultCopyright: '默认版权',

@@ -185,6 +185,12 @@ pub(super) async fn supplier_list(State(state): State<AdminState>, Query(q): Que
             obj.insert("vendorId".into(), vendor_id);
             obj.insert("vendorName".into(), vendor_name);
             obj.insert("vendorCode".into(), vendor_code);
+            let purchase_enabled = obj.get("purchase_enabled").cloned().unwrap_or(json!(0));
+            let purchase_scope = obj.get("purchase_scope").cloned().unwrap_or(json!(0));
+            let source_type = obj.get("source_type").cloned().unwrap_or(json!(2));
+            obj.insert("purchaseEnabled".into(), purchase_enabled);
+            obj.insert("purchaseScope".into(), purchase_scope);
+            obj.insert("sourceType".into(), source_type);
             obj.insert(
                 "categoryName".into(),
                 json!(cat_names.get(&cat_id).cloned().unwrap_or_default()),
@@ -218,6 +224,10 @@ pub(super) async fn supplier_detail(State(state): State<AdminState>, Query(q): Q
         obj.insert("categoryId".into(), category_id);
         obj.insert("contactMobile".into(), contact_mobile);
         obj.insert("vendorLogo".into(), vendor_logo);
+        let purchase_enabled = obj.get("purchase_enabled").cloned().unwrap_or(json!(0));
+        let purchase_scope = obj.get("purchase_scope").cloned().unwrap_or(json!(0));
+        obj.insert("purchaseEnabled".into(), purchase_enabled);
+        obj.insert("purchaseScope".into(), purchase_scope);
         for key in [
             "contactName",
             "contactPhones",
@@ -281,7 +291,7 @@ pub(super) async fn supplier_create(
     let vendor_data = merge_vendor_data(None, &extract.data_patch);
     let now = nextrade_common::utils::now_seconds() as i64;
     let r: i32 = sqlx::query_scalar(
-        "INSERT INTO vendor(source_type, shop_id, vendor_code, vendor_name, contact_mobile, purchase_category_id, vendor_logo, description, status, add_time, vendor_data) VALUES(2,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING vendor_id",
+        "INSERT INTO vendor(source_type, shop_id, vendor_code, vendor_name, contact_mobile, purchase_category_id, vendor_logo, description, status, add_time, vendor_data, purchase_enabled, purchase_scope) VALUES(2,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING vendor_id",
     )
     .bind(body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32)
     .bind(body.get("vendorCode").and_then(Value::as_str).unwrap_or(""))
@@ -293,6 +303,8 @@ pub(super) async fn supplier_create(
     .bind(body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32)
     .bind(now)
     .bind(vendor_data)
+    .bind(body.get("purchaseEnabled").and_then(Value::as_i64).unwrap_or(0) as i32)
+    .bind(body.get("purchaseScope").and_then(Value::as_i64).unwrap_or(0) as i32)
     .fetch_one(&state.repos.pool).await.map_err(db)?;
     ok(i64::from(r))
 }
@@ -329,7 +341,7 @@ pub(super) async fn supplier_update(
             .map(str::trim)
             .filter(|s| !s.is_empty())
     };
-    let result = sqlx::query("UPDATE vendor SET vendor_name=COALESCE($1,vendor_name), vendor_code=COALESCE($2,vendor_code), purchase_category_id=COALESCE($3,purchase_category_id), contact_mobile=COALESCE($4,contact_mobile), status=COALESCE($5,status), vendor_logo=COALESCE($6,vendor_logo), vendor_data=COALESCE($7,vendor_data) WHERE vendor_id=$8 AND source_type=2")
+    let result = sqlx::query("UPDATE vendor SET vendor_name=COALESCE($1,vendor_name), vendor_code=COALESCE($2,vendor_code), purchase_category_id=COALESCE($3,purchase_category_id), contact_mobile=COALESCE($4,contact_mobile), status=COALESCE($5,status), vendor_logo=COALESCE($6,vendor_logo), vendor_data=COALESCE($7,vendor_data), purchase_enabled=COALESCE($9,purchase_enabled), purchase_scope=COALESCE($10,purchase_scope) WHERE vendor_id=$8 AND source_type=2")
         .bind(text_field("vendorName"))
         .bind(text_field("vendorCode"))
         .bind(body.get("categoryId").or_else(|| body.get("purchaseCategoryId")).and_then(Value::as_i64))
@@ -338,6 +350,8 @@ pub(super) async fn supplier_update(
         .bind(text_field("vendorLogo"))
         .bind(vendor_data.as_deref())
         .bind(id)
+        .bind(body.get("purchaseEnabled").and_then(Value::as_i64).map(|v| v as i32))
+        .bind(body.get("purchaseScope").and_then(Value::as_i64).map(|v| v as i32))
         .execute(&state.repos.pool).await.map_err(db)?;
     if result.rows_affected() == 0 {
         return Err(AppError(Error::biz(400, "供应商不存在")));

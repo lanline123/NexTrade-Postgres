@@ -30,7 +30,7 @@ import {
     buildTemplateData,
     templateCover,
     templateScopeForPageType,
-    templatesForScope,
+    templatesForScopes,
     type BuiltinTemplate
 } from "./templateLibrary/templates";
 import "./TemplateLibraryModal.css";
@@ -38,19 +38,27 @@ import "./TemplateLibraryModal.css";
 interface Props {
     visible: boolean;
     pageType: number;
+    /** 店铺上下文【原版有·v5.8.62 店铺模板档】：首页额外陈列店铺专属模板 */
+    isShop?: boolean;
     onClose: () => void;
 }
 
 const ALL = "__all__";
 
-export default function TemplateLibraryModal({ visible, pageType, onClose }: Props) {
+export default function TemplateLibraryModal({ visible, pageType, isShop, onClose }: Props) {
     const { t } = useI18n();
     const [keyword, setKeyword] = useState("");
     const [industry, setIndustry] = useState(ALL);
     const [festival, setFestival] = useState(ALL);
     const [color, setColor] = useState(ALL);
 
-    const scoped = useMemo(() => templatesForScope(templateScopeForPageType(pageType)), [pageType]);
+    const scoped = useMemo(
+        () =>
+            templatesForScopes(
+                isShop && pageType === 1 ? ["shop", "home"] : [templateScopeForPageType(pageType)]
+            ),
+        [pageType, isShop]
+    );
 
     /** 筛选选项集：由当前范围模板派生（原版为官网分类树，我方内置小集合，形态一致） */
     const industries = useMemo(() => Array.from(new Set(scoped.map((tpl) => tpl.industry))), [scoped]);
@@ -86,7 +94,7 @@ export default function TemplateLibraryModal({ visible, pageType, onClose }: Pro
      * + pageModule 合并，整页可撤销）→ 置脏走既有保存流 */
     const onUseTemplate = async (tpl: BuiltinTemplate) => {
         const data = buildTemplateData(tpl);
-        for (const m of data.moduleList ?? []) {
+        for (const m of [...(data.moduleList ?? []), ...(data.deliveryModuleList ?? [])]) {
             await fillDemoProducts((m.module ?? {}) as Record<string, any>, m.type);
         }
         editorStore.applyTemplate(data);

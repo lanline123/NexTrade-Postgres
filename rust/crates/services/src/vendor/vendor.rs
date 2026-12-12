@@ -29,7 +29,8 @@ use std::sync::Arc;
 
 use nextrade_core::entities::vendor::AdminUserVendor;
 use nextrade_core::models::vendor::vendor::{
-    format_unix_time, VendorConfigParam, VendorCreateParam, VendorDetailVO, VendorListQuery,
+    format_unix_time, normalize_dual_mode, VendorConfigParam, VendorCreateParam, VendorDetailVO,
+    VendorListQuery,
     VendorListVO, VENDOR_DATA_CONTACT_NAME, VENDOR_DATA_CONTACT_PHONE,
     VENDOR_DATA_CUSTOMER_SERVICE_PHONE, VENDOR_STATUS_CLOSE, VENDOR_STATUS_OPEN,
 };
@@ -116,6 +117,8 @@ impl VendorService {
                 r#type: vendor.r#type,
                 status: vendor.status,
                 add_time: vendor.add_time.map(|t| format_unix_time(i64::from(t))),
+                purchase_enabled: vendor.purchase_enabled,
+                purchase_scope: vendor.purchase_scope,
             });
         }
         let query = PageQuery {
@@ -207,6 +210,9 @@ impl VendorService {
         // 此前误用 now_millis() as i32（毫秒截断溢出成乱码/负值），
         // 与历史 payee 秒毫秒 bug 同类（site-audit-backend 修复）。
         let now = nextrade_common::utils::now_seconds() as i32;
+        let (purchase_enabled, purchase_scope) =
+            normalize_dual_mode(p.purchase_enabled, p.purchase_scope)
+                .map_err(|msg| Error::Validation(msg.into()))?;
 
         let vendor_id = self
             .vendor_repo()
@@ -220,6 +226,8 @@ impl VendorService {
                 p.vendor_name.as_deref(),
                 kefu_phone.as_deref(),
                 now,
+                purchase_enabled,
+                purchase_scope,
             )
             .await?;
 
@@ -305,6 +313,8 @@ impl VendorService {
             vendor_data: parse_json(vendor.vendor_data.as_deref()),
             person_data: parse_json(vendor.person_data.as_deref()),
             admin_data,
+            purchase_enabled: vendor.purchase_enabled,
+            purchase_scope: vendor.purchase_scope,
             ..Default::default()
         })
     }
@@ -385,6 +395,11 @@ impl VendorService {
             val.to_string()
         });
 
+        // 双模式配置：传了才校验并更新，缺省保持原值。
+        if p.purchase_enabled.is_some() || p.purchase_scope.is_some() {
+            normalize_dual_mode(p.purchase_enabled, p.purchase_scope)
+                .map_err(|msg| Error::Validation(msg.into()))?;
+        }
         self.vendor_repo()
             .update_setting(
                 vendor_id,
@@ -393,6 +408,8 @@ impl VendorService {
                 p.ship_info.as_ref().map(serde_json::Value::to_string).as_deref(),
                 p.receive_info.as_ref().map(serde_json::Value::to_string).as_deref(),
                 vendor_data.as_deref(),
+                p.purchase_enabled,
+                p.purchase_scope,
             )
             .await?;
         Ok(())

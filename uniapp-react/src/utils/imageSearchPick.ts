@@ -88,6 +88,19 @@ function chooseSourceBySystem(): Promise<SearchImageSource | null> {
     });
 }
 
+// 与服务端 capabilities.formats 对齐的扩展名白名单：AVIF/HEIC 放行，
+// 服务端转 JPG 兜底，不能转码时回「当前存储不支持自动转码，请上传
+// JPG/PNG/WebP 商品图」（结果页原样 toast）。无扩展名（blob:/临时
+// 路径）不拦，交服务端文件头嗅探判定。
+const SUPPORTED_SEARCH_IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "bmp", "gif", "tif", "tiff", "avif", "heic", "heif"];
+
+export function isSupportedSearchImagePath(path: string): boolean {
+    const clean = (path || "").split(/[?#]/)[0];
+    const match = /\.([a-zA-Z0-9]+)$/.exec(clean);
+    if (!match) return true;
+    return SUPPORTED_SEARCH_IMAGE_EXTS.includes(match[1].toLowerCase());
+}
+
 /** 系统相机或系统选图，一次一张；用户取消任一步都返回 null */
 async function pickBySystem(chooseSource: ChooseSource = chooseSourceBySystem): Promise<PickedSearchImage | null> {
     const source = await chooseSource();
@@ -99,6 +112,11 @@ async function pickBySystem(chooseSource: ChooseSource = chooseSourceBySystem): 
             sizeType: ["compressed"],
             success: (res) => {
                 const path = res.tempFilePaths?.[0];
+                if (path && !isSupportedSearchImagePath(path)) {
+                    Taro.showToast({ title: t("当前存储不支持自动转码，请上传 JPG/PNG/WebP 商品图"), icon: "none" });
+                    resolve(null);
+                    return;
+                }
                 resolve(path ? { path, source } : null);
             },
             fail: () => resolve(null)

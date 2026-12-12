@@ -10,6 +10,8 @@ export const configLabels: Record<string, string> = {
   "shopIcpNoUrl": "ICP备案链接",
   "shop110No": "公安备案号",
   "shop110Link": "公安备案链接",
+  "shopMlpsNo": "网络安全等级保护备案号",
+  "shopThirdPartyFilingNo": "第三方平台备案号",
   "businessLicenseEnabled": "经营许可证开关",
   "shopRegClosed": "关闭注册",
   "closeShop": "关闭下单",

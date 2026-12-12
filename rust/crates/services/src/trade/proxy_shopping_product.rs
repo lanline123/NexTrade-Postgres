@@ -483,11 +483,26 @@ impl ProxyShoppingProductService {
             let lat = map
                 .get("storeSelfOperatedLatitude")
                 .and_then(|s| Decimal::from_str(s.trim()).ok());
+            // 任一坐标缺失 → 距离不可判为 null，不再恒 0 冒充最近
+            if address.longitude.is_none()
+                || address.latitude.is_none()
+                || lng.is_none()
+                || lat.is_none()
+            {
+                return Ok(None);
+            }
             return Ok(Some(haversine_meters(address.longitude, address.latitude, lng, lat)));
         };
         let Some(shop) = self.repos.identity.admin_user.find_shop(shop_id).await? else {
-            return Ok(Some(Decimal::ZERO));
+            return Ok(None);
         };
+        if address.longitude.is_none()
+            || address.latitude.is_none()
+            || shop.shop_longitude.is_none()
+            || shop.shop_latitude.is_none()
+        {
+            return Ok(None);
+        }
         Ok(Some(haversine_meters(
             address.longitude,
             address.latitude,

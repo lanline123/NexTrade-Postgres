@@ -341,7 +341,13 @@ export default function ImageSearchClient({ footer, headerConfig = null }: { foo
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    const formatOk = /^image\/(jpeg|png|webp|bmp|gif|tiff)$/.test(file.type) || file.type.startsWith('image/');
+    // 与服务端 capabilities.formats 对齐：AVIF/HEIC 放行，服务端转 JPG
+    // 兜底（不能转码时回「当前存储不支持自动转码，请上传 JPG/PNG/WebP
+    // 商品图」并在此原样展示）；其余 image/* 不再兜底放行。部分系统
+    // HEIC 的 file.type 为空，故同时认扩展名。
+    const formatOk =
+      /^image\/(jpeg|png|webp|bmp|gif|tiff|avif|heic|heif)$/.test(file.type) ||
+      /\.(jpe?g|png|webp|bmp|gif|tiff?|avif|heic|heif)$/i.test(file.name);
     if (!formatOk) {
       Toast.warning({ content: t('请选择 {f} 格式图片', { f: formats }) });
       return;
@@ -425,7 +431,7 @@ export default function ImageSearchClient({ footer, headerConfig = null }: { foo
             <div className="pc-image-search__box" onClick={pick} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') pick(); }}>
               {preview ? <img src={preview} alt={t('搜索图片')} /> : <span>{t('点击上传商品图片')}<br /><small>支持 {formats}，最大 4MB</small></span>}
             </div>
-            <input ref={inputRef} type="file" accept="image/*" hidden onChange={onChange} />
+            <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/bmp,image/gif,image/tiff,image/avif,image/heic,image/heif,.heic,.heif,.avif" hidden onChange={onChange} />
             <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
               <Button theme="solid" type="primary" loading={loading} onClick={pick}>{loading ? t('搜索中...') : preview ? t('重新选择图片') : '选择图片搜索'}</Button>
               {token || preview ? <Button onClick={reset}>{t('重新搜索')}</Button> : null}

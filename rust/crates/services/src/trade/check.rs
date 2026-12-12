@@ -9,8 +9,10 @@
 //!   [`nextrade_core::models::trade::check::calc_shipping_fee`]）。
 //! - **积分抵扣**：按 `integralScale` / `integralPercent` / `integralPercentBaseAmount`
 //!   计算可用积分、实际积分与抵扣金额（[`nextrade_core::models::trade::check::calc_points`]）。
-//! - **优惠券店铺范围与多店分摊**：`coupon.shop_id` 限定店铺，全局券按商品金额
-//!   比例分摊到各店铺；不可用券进入 `disableCoupons`。
+//! - **优惠券店铺×商品范围与多店分摊**：`coupon.shop_id` 限定店铺，
+//!   `send_range`/`send_range_data` 限定商品/品牌（与下单实算共用
+//!   `trade::order::coupon_eligible_base`，含 1/3 指定商品双口径）；
+//!   全局券按各店范围内金额比例分摊；不可用券进入 `disableCoupons`。
 //! - **账期**：`useCredit` 配置 + `credit_user` 授信，返回 `creditPaymentInfo` 与
 //!   `creditAmount`；余额/账期互斥。
 //! - **预售**：读取 `product_presale`，返回 `productPresale` 与定金/尾款金额。
@@ -29,7 +31,10 @@ use nextrade_core::entities::{
     Cart, Coupon, GrouponPromotion, GrouponPromotionItem, Product, SeckillItem, ShippingTpl,
     ShippingTplInfo, UserAddress,
 };
-use nextrade_core::models::trade::local_delivery::{local_delivery_fee, min_order_shortfall};
+use nextrade_core::models::trade::local_delivery::{
+    local_delivery_fee, min_order_basis_amount, min_order_shortfall,
+    parse_min_order_amount_basis, CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS,
+};
 use nextrade_core::models::catalog::exchange::CART_TYPE_EXCHANGE;
 use nextrade_core::models::trade::check::{
     allocate_discount, build_payment_types, calc_points, calc_shipping_fee, config_enabled,
@@ -290,6 +295,14 @@ impl CheckService {
         );
         let mut shop_groups: BTreeMap<i32, Vec<&Cart>> = BTreeMap::new();
         let mut store_amounts: BTreeMap<i32, Decimal> = BTreeMap::new();
+        // 商品原价口径基数（起送价口径 2 用）：原价 = 商品/SKU
+        // 基础价 + 附加属性价，不含秒杀/拼团/限时/满减等活动价，
+        // 与下方逐行 original_price 同源。
+        let mut store_original_amounts: BTreeMap<i32, Decimal> = BTreeMap::new();
+        // 优惠券适用范围基数行：(product_id, brand_id, shop_id, 行小计)，
+        // 与下单实算（trade::order::create 的 scope_lines）同构同价——
+        // 行小计均为活动价 + 附加价 × 数量，试算基数由此与实算一致。
+        let mut coupon_scope_lines: Vec<(i32, i32, i32, Decimal)> = Vec::new();
         let mut product_amount = Decimal::ZERO;
         let mut total_quantity = 0;
         for cart in &carts {
@@ -299,6 +312,19 @@ impl CheckService {
             product_amount += subtotal;
             total_quantity += qty;
             *store_amounts.entry(cart.shop_id).or_default() += subtotal;
+            let original_price = super::cart::cart_base_price(
+                products.get(&cart.product_id),
+                super::cart::cart_line_sku(&skus, cart),
+                cart,
+            ) + super::cart::cart_extra_price(cart);
+            *store_original_amounts.entry(cart.shop_id).or_default() +=
+                original_price * Decimal::from(qty);
+            coupon_scope_lines.push((
+                cart.product_id,
+                products.get(&cart.product_id).map(|p| p.brand_id).unwrap_or(0),
+                cart.shop_id,
+                subtotal,
+            ));
             shop_groups.entry(cart.shop_id).or_default().push(cart);
         }
 
@@ -330,14 +356,11 @@ impl CheckService {
         )
         .await?;
 
-        // —— 同城配送配置接线（我方新增）：基础运费改写 + 起送价差额 ——
+        // —— 同城配送配置接线（我方新增）：基础运费改写 ——
         // 仅同城配送（delivery_type = 3）时消费门店同城配置：
         // 基础运费 > 0 的店铺以配置口径（基础 + 距离溢价）替换
-        // 模板运费；起送价按该店商品金额（活动价计价、优惠券/
-        // 积分抵扣前，与下方 store_amounts 同基数）逐店判定，
-        // 结果写入逐店 VO 的 isNotReachMinOrderAmount /
-        // minOrderAmountDiff（H5 已有提示与提交禁用，下单端同
-        // 口径硬拦截）。非同城或未配的店铺行为与此前逐字一致。
+        // 模板运费。起送价差额在下方优惠券试算后判定（券后口径
+        // 需逐店券分摊）。非同城或未配的店铺行为与此前逐字一致。
         let is_local_delivery = param.delivery_type == Some(3);
         let local_cfgs = if is_local_delivery {
             let shop_ids: Vec<i32> = shop_groups.keys().copied().collect();
@@ -356,21 +379,7 @@ impl CheckService {
             )
             .await?;
         }
-        let min_order_shortfalls: HashMap<i32, Decimal> = if is_local_delivery {
-            local_cfgs
-                .iter()
-                .filter(|(_, cfg)| cfg.enabled == 1)
-                .filter_map(|(shop_id, cfg)| {
-                    let amount = store_amounts.get(shop_id).copied().unwrap_or_default();
-                    min_order_shortfall(amount, cfg.min_order_amount)
-                        .map(|diff| (*shop_id, diff))
-                })
-                .collect()
-        } else {
-            HashMap::new()
-        };
-
-        // —— 优惠券（店铺范围 + 多店分摊）——
+        // —— 优惠券（店铺×商品范围 + 多店分摊，与下单实算同口径）——
         let coupon_service = CouponService::new(self.repos.clone());
         let usable = coupon_service.my_usable_coupons(user_id).await?;
         let selected: Vec<i32> = param
@@ -379,7 +388,7 @@ impl CheckService {
             .or_else(|| param.select_user_coupon_ids.clone())
             .unwrap_or_default();
         let coupons = self
-            .calc_coupons(&usable, &selected, &store_amounts, product_amount)
+            .calc_coupons(&usable, &selected, &store_amounts, &coupon_scope_lines)
             .await?;
 
         // —— 积分抵扣 ——
@@ -391,8 +400,44 @@ impl CheckService {
                 CFG_INTEGRAL_PERCENT_BASE,
                 CFG_USE_POINTS,
                 CFG_USE_CREDIT,
+                CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS,
             ])
             .await?;
+        // —— 同城起送价差额（口径可配置，原版 v5.8.63
+        // intraCityMinOrderAmountBasis；默认档 3 = 现行活动价券前
+        // 口径，配置缺失时行为与此前逐字一致）——
+        // 逐店基数：1 券后（store_amounts 扣逐店券分摊）/
+        // 2 商品原价（store_original_amounts）/ 3 活动价券前
+        // （store_amounts）。起送价金额仍来自门店同城配置，只变
+        // 基数。结果写入逐店 VO 的 isNotReachMinOrderAmount /
+        // minOrderAmountDiff（H5 已有提示与提交禁用，下单端同
+        // 口径硬拦截）。
+        let min_order_basis = parse_min_order_amount_basis(
+            cfg.get(CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS)
+                .map(String::as_str),
+        );
+        let min_order_shortfalls: HashMap<i32, Decimal> = if is_local_delivery {
+            local_cfgs
+                .iter()
+                .filter(|(_, cfg)| cfg.enabled == 1)
+                .filter_map(|(shop_id, cfg)| {
+                    let amount = min_order_basis_amount(
+                        min_order_basis,
+                        store_amounts.get(shop_id).copied().unwrap_or_default(),
+                        store_original_amounts
+                            .get(shop_id)
+                            .copied()
+                            .unwrap_or_default(),
+                        coupons.per_store.get(shop_id).copied().unwrap_or_default(),
+                    );
+                    min_order_shortfall(amount, cfg.min_order_amount)
+                        .map(|diff| (*shop_id, diff))
+                })
+                .collect()
+        } else {
+            HashMap::new()
+        };
+
         let points_enabled = config_enabled(cfg.get(CFG_USE_POINTS).map(String::as_str));
         let mut points = if points_enabled {
             let base_after_coupon = (product_amount - coupons.total).max(Decimal::ZERO);
@@ -883,9 +928,44 @@ impl CheckService {
             match self.repos.o2o.config.find_local_delivery(shop_id).await? {
                 Some(cfg) if cfg.enabled == 1 => {
                     if cfg.distance_pricing_enabled == 0 {
-                        let mut distance = Decimal::ZERO;
+                        // 距离不可判（地址/门店无坐标、自营门店）时为
+                        // null 且按超出范围处理，与地址列表 isAvailable
+                        // 及 inLocalDeliveryRange 同口径（半径须 > 0）；
+                        // 此前恒 0 导致无坐标地址永远「在范围内」。
+                        let mut distance: Option<Decimal> = None;
                         if let (Some(lng), Some(lat)) = (addr_lng, addr_lat) {
-                            if shop_id > 0 {
+                            if shop_id == 0 {
+                                // 自营门店坐标取自营配置（与地址列表
+                                // isAvailable 判定同源）
+                                let pairs = self
+                                    .repos
+                                    .merchant
+                                    .shop_client
+                                    .find_config_vals(&[
+                                        "storeSelfOperatedLongitude",
+                                        "storeSelfOperatedLatitude",
+                                    ])
+                                    .await?;
+                                let parse = |key: &str| {
+                                    pairs
+                                        .get(key)
+                                        .and_then(|v| v.as_deref())
+                                        .and_then(|v| v.trim().parse::<Decimal>().ok())
+                                };
+                                if let (Some(sl), Some(sa)) = (
+                                    parse("storeSelfOperatedLongitude"),
+                                    parse("storeSelfOperatedLatitude"),
+                                ) {
+                                    distance = Some(
+                                        crate::trade::proxy_shopping_product::haversine_meters(
+                                            Some(lng),
+                                            Some(lat),
+                                            Some(sl),
+                                            Some(sa),
+                                        ),
+                                    );
+                                }
+                            } else if shop_id > 0 {
                                 let shop_coord: Option<(Option<Decimal>, Option<Decimal>)> =
                                     sqlx::query_as(
                                         "SELECT shop_longitude, shop_latitude FROM shop WHERE shop_id = $1",
@@ -895,17 +975,21 @@ impl CheckService {
                                     .await
                                     .map_err(|e| Error::Database(e.to_string()))?;
                                 if let Some((Some(sl), Some(sa))) = shop_coord {
-                                    distance =
+                                    distance = Some(
                                         crate::trade::proxy_shopping_product::haversine_meters(
                                             Some(lng),
                                             Some(lat),
                                             Some(sl),
                                             Some(sa),
-                                        );
+                                        ),
+                                    );
                                 }
                             }
                         }
-                        let out_of_range = distance > cfg.delivery_radius;
+                        let out_of_range = match distance {
+                            Some(d) => cfg.delivery_radius <= Decimal::ZERO || d > cfg.delivery_radius,
+                            None => true,
+                        };
                         shop_delivery_data.push(json!({
                             "shopId": shop_id,
                             "distance": distance,
@@ -1082,13 +1166,22 @@ impl CheckService {
             .unwrap_or_default())
     }
 
-    /// 优惠券试算：可用性（店铺范围/门槛）+ 多店分摊。
+    /// 优惠券试算：可用性（店铺×商品范围/门槛）+ 多店分摊。
+    ///
+    /// 【我方修复】此前只按店铺范围取基数（店铺券=该店总额、平台券=
+    /// 商品总额），`send_range` 指定商品/品牌/排除商品一律不看：
+    /// 指定商品券在结算页按整单试算抵扣、门槛也按整单判定，下单
+    /// 实算（W1-B `coupon_eligible_base`）却只认范围内行——试算额
+    /// 大于实算、或结算页可选而下单报错。现与下单共用同一基数
+    /// 函数与同一 `coupon_rule_discount`：send_range 0 全部 /
+    /// 1·3 指定商品双口径 / 2 指定品牌 / 4 排除商品，未知取值
+    /// 进不可用列（下单同口径拒绝），试算抵扣额与下单实际一致。
     async fn calc_coupons(
         &self,
         usable: &[UserCouponVO],
         selected: &[i32],
         store_amounts: &BTreeMap<i32, Decimal>,
-        product_amount: Decimal,
+        scope_lines: &[(i32, i32, i32, Decimal)],
     ) -> Result<CouponCalc> {
         let ids: Vec<i32> = usable.iter().map(|u| u.coupon_id).collect();
         let entities: HashMap<i32, Coupon> = self
@@ -1103,7 +1196,9 @@ impl CheckService {
 
         let mut enable = Vec::new();
         let mut disable = Vec::new();
-        let mut selected_discounts: Vec<(i32, Decimal, i32)> = Vec::new();
+        // (用户券 id, 本券抵扣, 券归属店铺, 各店范围内基数=分摊权重)
+        let mut selected_discounts: Vec<(i32, Decimal, i32, BTreeMap<i32, Decimal>)> =
+            Vec::new();
         let mut total = Decimal::ZERO;
         let mut per_store: HashMap<i32, Decimal> = HashMap::new();
         let mut valid_selected = Vec::new();
@@ -1113,14 +1208,15 @@ impl CheckService {
                 continue;
             };
             let shop_id = coupon.shop_id.unwrap_or(0);
-            let base = if shop_id > 0 {
-                store_amounts.get(&shop_id).copied().unwrap_or_default()
-            } else {
-                product_amount
-            };
-            let in_scope = shop_id == 0 || store_amounts.contains_key(&shop_id);
-            let meets_min = base >= coupon.min_order_amount && base > Decimal::ZERO;
-            let eligible = in_scope && meets_min && coupon.is_delete != Some(1);
+            let range_data = super::order::parse_send_range_data(&coupon.send_range_data);
+            // 与下单实算同一基数：店铺范围 × 商品范围双重过滤。
+            let base_opt =
+                super::order::coupon_eligible_base(coupon.send_range, &range_data, shop_id, scope_lines);
+            let base = base_opt.unwrap_or_default();
+            let eligible = base_opt.is_some()
+                && base >= coupon.min_order_amount
+                && base > Decimal::ZERO
+                && coupon.is_delete != Some(1);
             let vo = map_coupon(uc, coupon, eligible);
             let is_selected = selected.contains(&uc.id);
             if eligible {
@@ -1138,12 +1234,30 @@ impl CheckService {
                     );
                     if discount > Decimal::ZERO {
                         total += discount;
-                        selected_discounts.push((uc.id, discount, shop_id));
+                        // 分摊权重 = 各店范围内基数（店铺券只有本店；
+                        // 平台指定商品券只摊到含范围内商品的店铺，
+                        // 不再按整店金额摊到无关店铺）。
+                        let weights: BTreeMap<i32, Decimal> = store_amounts
+                            .keys()
+                            .filter_map(|sid| {
+                                let w = super::order::coupon_eligible_base(
+                                    coupon.send_range,
+                                    &range_data,
+                                    *sid,
+                                    scope_lines,
+                                )
+                                .unwrap_or_default();
+                                (w > Decimal::ZERO).then_some((*sid, w))
+                            })
+                            .collect();
+                        selected_discounts.push((uc.id, discount, shop_id, weights));
                         valid_selected.push(uc.id);
                     }
                 }
             } else {
-                let reason = if !in_scope {
+                let reason = if base_opt.is_none() {
+                    "优惠券适用范围不支持"
+                } else if base <= Decimal::ZERO {
                     "不适用于当前店铺商品"
                 } else {
                     "未达到使用门槛"
@@ -1156,12 +1270,13 @@ impl CheckService {
             }
         }
 
-        // 分摊：店铺券归店铺；全局券按店铺商品金额比例
-        for (_, discount, shop_id) in &selected_discounts {
+        // 分摊：店铺券归店铺；全局券按各店范围内基数比例
+        // （全部商品券的权重即各店商品金额，与此前口径一致）。
+        for (_, discount, shop_id, weights) in &selected_discounts {
             if *shop_id > 0 {
                 *per_store.entry(*shop_id).or_default() += *discount;
             } else {
-                for (sid, amount) in allocate_discount(*discount, store_amounts) {
+                for (sid, amount) in allocate_discount(*discount, weights) {
                     *per_store.entry(sid).or_default() += amount;
                 }
             }
@@ -2306,6 +2421,57 @@ mod tests {
         // 纯函数覆盖：自提场景在 calculate_shipping 中直接返回 0
         let rule = ShippingRule::default();
         assert_eq!(calc_shipping_fee(&rule, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO), Decimal::ZERO);
+    }
+
+    /// 【我方修复】试算基数与下单实算同源：calc_coupons 必须走
+    /// `coupon_eligible_base`（含 send_range 商品范围），不得再按
+    /// 店铺总额/商品总额直接取基数——否则指定商品券试算≠实算。
+    #[test]
+    fn calc_coupons_uses_order_eligible_base() {
+        let src = include_str!("check.rs");
+        let start = src.find("async fn calc_coupons").expect("calc_coupons 必须存在");
+        let end = src[start..]
+            .find("async fn credit_payment_info")
+            .map(|e| start + e)
+            .unwrap_or(src.len());
+        let body = &src[start..end];
+        assert!(
+            body.contains("coupon_eligible_base(coupon.send_range"),
+            "试算必须以 send_range 算范围内基数（与下单同一函数）"
+        );
+        assert!(
+            body.contains("parse_send_range_data(&coupon.send_range_data)"),
+            "试算必须解析 send_range_data 指定商品/品牌集合"
+        );
+        assert!(
+            !body.contains("product_amount"),
+            "试算不得再以商品总额为基数（指定商品券会高估抵扣）"
+        );
+    }
+
+    /// 【我方修复】指定商品券（1/3 双口径）试算基数只计范围内行：
+    /// 整单 100、范围内 50、门槛 60 时不可用（此前按整单误判可用），
+    /// 折扣券抵扣亦只按 50 算，与下单实算逐分一致。
+    #[test]
+    fn specified_product_coupon_trial_matches_order_base() {
+        // (product_id, brand_id, shop_id, subtotal)
+        let lines = vec![
+            (10, 100, 1, Decimal::from(50)),
+            (11, 101, 1, Decimal::from(50)),
+        ];
+        for send_range in [1, 3] {
+            let base = crate::trade::order::coupon_eligible_base(send_range, &[10], 0, &lines)
+                .expect("1/3 指定商品必须支持");
+            assert_eq!(base, Decimal::from(50));
+            assert!(base < Decimal::from(60), "门槛按范围内基数判定");
+            // 9 折券：抵扣 = 50×(10-9)/10 = 5（非整单 100 的 10）
+            assert_eq!(
+                coupon_rule_discount(2, Decimal::ZERO, Decimal::from(9), Decimal::ZERO, base),
+                Decimal::from(5)
+            );
+        }
+        // 未知 send_range：试算不可用、下单拒绝，同口径
+        assert_eq!(crate::trade::order::coupon_eligible_base(9, &[], 0, &lines), None);
     }
 
     fn _unused_product_type_anchor(_: Product, _: ShippingTpl) {}

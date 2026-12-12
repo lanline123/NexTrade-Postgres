@@ -113,11 +113,21 @@ impl SettlementService {
         let _ = order_service.order_success_point(order, 3).await;
 
         // 2. 会员成长值累加 + 升级日志
-        let growth = order
-            .total_amount
-            .to_string()
-            .parse::<f64>()
-            .unwrap_or(0.0) as i32;
+        // 大额订单成长值超 i32 时钳制并告警【原版有·v6修复移植 C4】；
+        // 旧实现经 f64 中转 `as i32` 虽饱和但丢精度且无留痕。
+        let (growth, growth_clamped) =
+            nextrade_core::models::member::user_points_log::clamp_points_to_i32(
+                order.total_amount.trunc(),
+            );
+        if growth_clamped {
+            tracing::warn!(
+                "订单成长值超 i32 上限已钳制: order_id={}, user_id={}, total_amount={}, clamped_growth={}",
+                order.order_id,
+                order.user_id,
+                order.total_amount,
+                growth
+            );
+        }
         if growth > 0 {
             let log = nextrade_core::entities::RankGrowthLog {
                 id: 0,
@@ -392,6 +402,26 @@ impl SettlementService {
     // ————————————————— 店铺结算 —————————————————
 
     /// Java `RabbitMqConsumer#storeSettlementMessage`：店铺资金结算。
+    /// 总部统收快照单判定（原版有·v6.0.1）：按订单支付时
+    /// fund_mode 快照 + 店铺类型，模式切换不回溯。
+    async fn is_operating_statements(&self, order: &Order) -> bool {
+        let fund_snapshot =
+            crate::system::platform_mode::order_snapshot(self.pool(), order.order_id).await;
+        let shop_type: Option<i32> =
+            sqlx::query_scalar("SELECT shop_type FROM shop WHERE shop_id = $1")
+                .bind(order.shop_id)
+                .fetch_optional(self.pool())
+                .await
+                .ok()
+                .flatten();
+        crate::system::platform_mode::treatment(
+            fund_snapshot,
+            order.shop_id,
+            order.vendor_id,
+            shop_type,
+        ) == crate::system::platform_mode::Treatment::OperatingStatements
+    }
+
     pub async fn store_settlement(&self, order_id: i32) -> Result<()> {
         let Some(order) = self.repos.trade.order.find_by_id(order_id).await? else {
             tracing::error!("结算级联：订单不存在 order={order_id}");
@@ -426,6 +456,10 @@ impl SettlementService {
         if !claimed {
             return Ok(());
         }
+
+        // 总部统收快照单（原版有·v6.0.1）：只出经营账单、
+        // 不入店铺余额；按订单支付时快照判定，模式切换不回溯。
+        let operating_statements = self.is_operating_statements(&order).await;
 
         // 已完成售后的退款额
         let aftersales: Vec<(i32, Option<Decimal>)> = sqlx::query_as(
@@ -483,7 +517,12 @@ impl SettlementService {
 
         // 线上分账判定（渠道无关：该单自身支付渠道 + 二级户激活）
         let split = self.resolve_online_split(&order).await?;
-        if let Some(online_amount) = split {
+        if operating_statements {
+            // 总部统收：跳过全部店铺入账分支，仅下方出账单置已结算。
+            tracing::info!(
+                "结算级联：order={order_id} 总部统收快照单，只出经营账单不入店铺余额"
+            );
+        } else if let Some(online_amount) = split {
             let shop_net =
                 shop_money_net_on_settle(order.paid_amount, online_amount, refund_amount);
             if shop_net > Decimal::ZERO {
@@ -1176,6 +1215,11 @@ impl SettlementService {
             .execute(self.pool())
             .await;
         }
+        // 总部统收快照单：退款只出账单，不从店铺余额扣回
+        // （结算时未入账，扣回会倒扣门店存量余额）。
+        if self.is_operating_statements(&order).await {
+            return Ok(());
+        }
         // 店铺扣回（refund_settlement 的主动退款镜像：无供应商份额）
         let shop_row = sqlx::query_as::<_, (Option<Decimal>, Option<Decimal>)>(
             "SELECT shop_money, frozen_money FROM shop WHERE shop_id = $1",
@@ -1309,6 +1353,11 @@ impl SettlementService {
         };
         // 订单尚未结算时不做退款结算（Java 同款：结算后退款才扣回）
         if order.is_settlement.unwrap_or(0) == 0 {
+            return Ok(());
+        }
+        // 总部统收快照单：结算未入店铺余额，退款不扣回（只出账单，
+        // 账单在 on_refund_completed 已生成）。
+        if self.is_operating_statements(&order).await {
             return Ok(());
         }
         let shop_row = sqlx::query_as::<_, (Option<Decimal>, Option<Decimal>)>(

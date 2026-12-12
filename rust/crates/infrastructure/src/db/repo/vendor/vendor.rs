@@ -19,7 +19,7 @@ use nextrade_core::{Error, Result};
 
 /// `vendor` 表固定 SELECT 列清单（与 `entities::vendor::Vendor` 字段一一对应，
 /// 含两个 GENERATED ALWAYS 生成列——可 SELECT 但**不得**出现在 INSERT/UPDATE）。
-const VENDOR_SELECT: &str = "SELECT vendor_id, source_type, shop_id, vendor_code, purchase_category_id, vendor_logo, add_time, contact_mobile, vendor_data, person_data, status, after_sales_review, type, vendor_name, kefu_phone, ship_info, receive_info, vendor_money, frozen_money, description, last_login_time, service_fee_rate, fee_rate, self_vendor_name_key, self_vendor_code_key FROM vendor";
+const VENDOR_SELECT: &str = "SELECT vendor_id, source_type, shop_id, vendor_code, purchase_category_id, vendor_logo, add_time, contact_mobile, vendor_data, person_data, status, after_sales_review, type, vendor_name, kefu_phone, ship_info, receive_info, vendor_money, frozen_money, description, last_login_time, service_fee_rate, fee_rate, self_vendor_name_key, self_vendor_code_key, purchase_enabled, purchase_scope, converted_from_shop_id FROM vendor";
 
 /// 仓储（持有连接池）。
 #[derive(Clone)]
@@ -153,9 +153,11 @@ impl VendorRepository {
         vendor_name: Option<&str>,
         kefu_phone: Option<&str>,
         now: i32,
+        purchase_enabled: i32,
+        purchase_scope: i32,
     ) -> Result<i32> {
         let out: i32 = sqlx::query_scalar(
-            "INSERT INTO vendor (source_type, shop_id, vendor_logo, add_time, contact_mobile, vendor_data, person_data, status, type, vendor_name, kefu_phone) VALUES (2, 0, $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING vendor_id",
+            "INSERT INTO vendor (source_type, shop_id, vendor_logo, add_time, contact_mobile, vendor_data, person_data, status, type, vendor_name, kefu_phone, purchase_enabled, purchase_scope) VALUES (2, 0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING vendor_id",
         )
         .bind(vendor_logo)
         .bind(now)
@@ -166,6 +168,8 @@ impl VendorRepository {
         .bind(r#type)
         .bind(vendor_name)
         .bind(kefu_phone)
+        .bind(purchase_enabled)
+        .bind(purchase_scope)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
@@ -182,15 +186,19 @@ impl VendorRepository {
         ship_info: Option<&str>,
         receive_info: Option<&str>,
         vendor_data: Option<&str>,
+        purchase_enabled: Option<i32>,
+        purchase_scope: Option<i32>,
     ) -> Result<u64> {
         let out = sqlx::query(
-            "UPDATE vendor SET status = $1, kefu_phone = $2, ship_info = $3, receive_info = $4, vendor_data = COALESCE($5, vendor_data) WHERE vendor_id = $6",
+            "UPDATE vendor SET status = $1, kefu_phone = $2, ship_info = $3, receive_info = $4, vendor_data = COALESCE($5, vendor_data), purchase_enabled = COALESCE($6, purchase_enabled), purchase_scope = COALESCE($7, purchase_scope) WHERE vendor_id = $8",
         )
         .bind(status)
         .bind(kefu_phone)
         .bind(ship_info)
         .bind(receive_info)
         .bind(vendor_data)
+        .bind(purchase_enabled)
+        .bind(purchase_scope)
         .bind(vendor_id)
         .execute(&self.pool)
         .await

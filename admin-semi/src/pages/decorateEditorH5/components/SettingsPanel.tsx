@@ -17,7 +17,15 @@ import { getModuleDefinition } from "../contract/moduleRegistry";
 import ModuleErrorBoundary from "./ModuleErrorBoundary";
 import { ColorField, PicSelectField, SegmentedButtonRadio, SegmentedButtonRadioRowField, DecDivider, SettingRow } from "../shared/settingWidgets";
 import AlphaColorInput from "../../../components/AlphaColorInput";
-import type { PageModule } from "../contract/types";
+import type { DecorateModuleBase, PageModule } from "../contract/types";
+import {
+    canUseChannel,
+    normalizeChannelConfig,
+    CHANNEL_BADGE_MAX,
+    CHANNEL_NAME_MAX,
+    type ChannelConfig
+} from "../contract/channel";
+import { createModuleInstance } from "../contract/moduleRegistry";
 
 import { useI18n } from '../../../i18n';
 /** 设置组件懒加载（缓存/失败逐出/部署切换自愈在 contract/lazyModule 统一处理） */
@@ -26,7 +34,17 @@ function getLazySettings(type: string, url?: string): React.ComponentType<any> |
 }
 
 /** 页面设置（对齐 CommonPageEdit 字段顺序与门控；字段挂在 pageModule 上，保存路径不变） */
-function PageSettings({ pageModule, pageType }: { pageModule: PageModule; pageType: number }) {
+function PageSettings({
+    pageModule,
+    pageType,
+    decorateType,
+    activeChannel
+}: {
+    pageModule: PageModule;
+    pageType: number;
+    decorateType: number;
+    activeChannel: "mall" | "delivery";
+}) {
     const { t } = useI18n();
     const data = pageModule as Record<string, any>;
     const onChange = (patch: Record<string, any>) => editorStore.updatePageModule(patch);
@@ -43,6 +61,19 @@ function PageSettings({ pageModule, pageType }: { pageModule: PageModule; pageTy
     const tbGradientDefaults = { colorA: "#fcf6fc", colorB: "#f3f3fe", gradientType: "leftRight" };
     const tbGradientDirLabels: Record<string, string> = { upDown: "上下", leftRight: "左右", diagonal: "斜向" };
     const tbGradientOnChange = (patch: Record<string, any>) => tbOnChange({ gradient: { ...tbGradient, ...patch } });
+    // 首页分频道【原版有·v6.0.1】：仅门店版移动首页；配置整对象回写 pageModule.channel
+    const channel = normalizeChannelConfig(data.channel);
+    const channelOnChange = (patch: Partial<ChannelConfig>) =>
+        onChange({ channel: { ...channel, ...patch } });
+    const channelItemOnChange = (index: number, patch: Record<string, any>) =>
+        channelOnChange({ list: channel.list.map((c, i) => (i === index ? { ...c, ...patch } : c)) });
+    const enableChannel = () => {
+        const now = Date.now();
+        const preset = [createModuleInstance("bannerA2"), createModuleInstance("storeNav")]
+            .filter((m): m is NonNullable<typeof m> => !!m)
+            .map((m, i) => ({ ...m, moduleIndex: now + i, isShow: true }) as DecorateModuleBase);
+        editorStore.enableChannel(preset);
+    };
 
     return (
         <div className="h5-editor-settings-body">
@@ -146,6 +177,139 @@ function PageSettings({ pageModule, pageType }: { pageModule: PageModule; pageTy
                     </div>
                 </>
             ) : null}
+            {canUseChannel(decorateType, pageType) ? (
+                <>
+                    <DecDivider />
+                    {/* 首页分频道（商城/配送）：整页一次保存发布，关闭保留两频道模块 */}
+                    <div className="dec-edit-group">
+                        <div className="dec-edit-group-title">
+                            <div className="label">{t('首页分频道')}</div>
+                        </div>
+                        <div className="dec-edit-group-con">
+                            <Switch
+                                checked={channel.enabled === 1}
+                                onChange={(v: boolean) => (v ? enableChannel() : editorStore.disableChannel())}
+                            />
+                        </div>
+                    </div>
+                    {channel.enabled === 1 ? (
+                        <>
+                            <div className="dec-edit-group dec-edit-group-block">
+                                <div className="dec-edit-group-title">
+                                    <div className="label">{t('正在装修频道')}</div>
+                                </div>
+                                <div className="dec-edit-group-con">
+                                    <SegmentedButtonRadio
+                                        value={activeChannel}
+                                        options={channel.list.map((c) => ({ value: c.key, label: c.name || c.key }))}
+                                        onChange={(v) => editorStore.setActiveChannel(v as "mall" | "delivery")}
+                                    />
+                                </div>
+                            </div>
+                            {channel.list.map((item, i) => (
+                                <div key={item.key} className="dec-edit-group dec-edit-group-block">
+                                    <div className="dec-edit-group-title">
+                                        <div className="label">{t(i === 0 ? '频道一名称' : '频道二名称')}</div>
+                                    </div>
+                                    <div className="dec-edit-group-con" style={{ display: "flex", gap: 8 }}>
+                                        <Input
+                                            value={item.name}
+                                            maxLength={CHANNEL_NAME_MAX}
+                                            placeholder={t('请输入频道名称')}
+                                            onChange={(v: string) => channelItemOnChange(i, { name: v })}
+                                        />
+                                        <Input
+                                            value={item.badge}
+                                            maxLength={CHANNEL_BADGE_MAX}
+                                            placeholder={t('角标')}
+                                            onChange={(v: string) => channelItemOnChange(i, { badge: v })}
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+                            <div className="dec-edit-group dec-edit-group-block">
+                                <div className="dec-edit-group-title">
+                                    <div className="label">{t('频道栏样式')}</div>
+                                </div>
+                                <div className="dec-edit-group-con">
+                                    <SegmentedButtonRadio
+                                        value={channel.style}
+                                        options={[
+                                            { value: 1, label: "文字" },
+                                            { value: 2, label: "胶囊" }
+                                        ]}
+                                        onChange={(v) => channelOnChange({ style: Number(v) as 1 | 2 })}
+                                    />
+                                </div>
+                            </div>
+                            <div className="dec-edit-group dec-edit-group-block">
+                                <div className="dec-edit-group-title">
+                                    <div className="label">{t('默认打开频道')}</div>
+                                </div>
+                                <div className="dec-edit-group-con">
+                                    <SegmentedButtonRadio
+                                        value={channel.first}
+                                        options={[
+                                            { value: 0, label: "上次看的" },
+                                            { value: 1, label: channel.list[0].name || "频道一" },
+                                            { value: 2, label: channel.list[1].name || "频道二" }
+                                        ]}
+                                        onChange={(v) => channelOnChange({ first: Number(v) as 0 | 1 | 2 })}
+                                    />
+                                </div>
+                            </div>
+                            <div className="dec-edit-group dec-edit-group-block">
+                                <div className="dec-edit-group-title">
+                                    <div className="label">{t('频道栏颜色')}</div>
+                                </div>
+                                <div className="dec-edit-group-con">
+                                    <SegmentedButtonRadio
+                                        value={channel.colorType}
+                                        options={[
+                                            { value: 1, label: "跟随主题风格" },
+                                            { value: 2, label: "自定义" }
+                                        ]}
+                                        onChange={(v) => channelOnChange({ colorType: Number(v) as 1 | 2 })}
+                                    />
+                                </div>
+                            </div>
+                            {channel.colorType === 2
+                                ? channel.list.map((item, i) => (
+                                      <ColorField
+                                          key={item.key}
+                                          data={item as unknown as Record<string, any>}
+                                          onChange={(patch: Record<string, any>) => channelItemOnChange(i, patch)}
+                                          field="color"
+                                          label={t(i === 0 ? '频道一颜色' : '频道二颜色')}
+                                          resetValue=""
+                                      />
+                                  ))
+                                : null}
+                            <div className="dec-edit-group dec-edit-group-block">
+                                <div className="dec-edit-group-title">
+                                    <div className="label">{t('渐变方向')}</div>
+                                </div>
+                                <div className="dec-edit-group-con">
+                                    <SegmentedButtonRadio
+                                        value={channel.gradientAngle}
+                                        options={[
+                                            { value: 180, label: "从上到下" },
+                                            { value: 90, label: "从左到右" },
+                                            { value: 135, label: "斜向" }
+                                        ]}
+                                        onChange={(v) => channelOnChange({ gradientAngle: Number(v) })}
+                                    />
+                                </div>
+                            </div>
+                            <div className="dec-edit-group">
+                                <div className="dec-edit-group-desc" style={{ marginTop: 0 }}>
+                                    {t('提示：两频道整页一次保存发布；关闭分频道后两频道模块保留，重新开启恢复。')}
+                                </div>
+                            </div>
+                        </>
+                    ) : null}
+                </>
+            ) : null}
             {/* 页面设置以 PC 编辑器 PageSettings 为准：分段按钮（type="button"），非模块字段的圆点口径 */}
             <SegmentedButtonRadioRowField
                 {...fp}
@@ -238,7 +402,12 @@ export default function SettingsPanel() {
                     </Suspense>
                 </ModuleErrorBoundary>
             ) : showPageSettings ? (
-                <PageSettings pageModule={s.pageModule} pageType={s.pageType} />
+                <PageSettings
+                    pageModule={s.pageModule}
+                    pageType={s.pageType}
+                    decorateType={s.decorateType}
+                    activeChannel={s.activeChannel}
+                />
             ) : null}
         </DecSettingsPanel>
     );

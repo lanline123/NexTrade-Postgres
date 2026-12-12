@@ -978,6 +978,8 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(nextrade_services::o2o::stock_calendar::StockCalendarService::new(repos.clone()));
     let o2o_store_product_service =
         Arc::new(nextrade_services::o2o::store_product::StoreProductService::new(repos.clone()));
+    let o2o_sf_city_service =
+        Arc::new(nextrade_services::o2o::sf_city::SfCityService::new(repos.clone()));
     let o2o_pickup_client_service =
         Arc::new(nextrade_services::o2o::pickup_client::PickupClientService::new(repos.clone()));
     let o2o = Arc::new(nextrade_services::o2o::Services {
@@ -986,6 +988,7 @@ async fn main() -> anyhow::Result<()> {
         stock_calendar: o2o_stock_calendar_service.clone(),
         store_product: o2o_store_product_service.clone(),
         pickup_client: o2o_pickup_client_service.clone(),
+        sf_city: o2o_sf_city_service.clone(),
     });
 
     let admin_state = AdminState {

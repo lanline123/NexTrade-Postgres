@@ -323,6 +323,40 @@ impl StockCalendarRepository {
         Ok(affected)
     }
 
+    /// 事务内释放时段名额（改约换占：与占新同事务，先占新成功后
+    /// 才释放旧，任一步失败整事务回滚、旧占原样保留）。
+    /// `used_stock` 回减、不减为负。返回实际更新行数。
+    pub async fn dec_used_stock_in_tx(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        shop_id: i32,
+        product_id: i32,
+        sku_id: i32,
+        stock_date: &str,
+        time_id: i32,
+        quantity: i32,
+    ) -> Result<u64> {
+        if quantity <= 0 {
+            return Ok(0);
+        }
+        let affected = sqlx::query(
+            "UPDATE product_reservation_stock SET used_stock = GREATEST(used_stock - $1, 0) \
+             WHERE shop_id = $2 AND product_id = $3 AND sku_id = $4 AND stock_date = $5 \
+               AND product_reservation_time_id = $6",
+        )
+        .bind(quantity)
+        .bind(shop_id)
+        .bind(product_id)
+        .bind(sku_id)
+        .bind(stock_date)
+        .bind(time_id)
+        .execute(&mut **tx)
+        .await
+        .map_err(map_err)?
+        .rows_affected();
+        Ok(affected)
+    }
+
     // ————————————————————— 附属信息 —————————————————————
 
     /// 商品基础信息（列表 / 时间段接口用）。

@@ -1817,6 +1817,7 @@ export default function Check() {
                         hasPickupDelivery={hasPickupDelivery}
                         hasStoreDelivery={hasStoreDelivery}
                         getAddressInfo={addressList[0] || {}}
+                        shopIds={cartListData.map((item: any) => Number(item.shopId)).filter((id: number) => Number.isFinite(id) && id >= 0)}
                         userPickupIfon={userPickupIfon}
                         onChange={handleChangeDelivery}
                     />

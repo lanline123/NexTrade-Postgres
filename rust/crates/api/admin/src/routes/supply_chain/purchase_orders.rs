@@ -11,6 +11,7 @@ use nextrade_security::web::{ok, ApiResult, AppError};
 use crate::AdminState;
 
 use super::common::*;
+use super::dual_mode::{flow_type_for, line_price, product_line_eligible, scope_allows, FLOW_DUAL_PURCHASE, FLOW_LEGACY};
 
 // ————————————————— purchase order —————————————————
 pub(super) async fn order_list(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
@@ -90,28 +91,62 @@ pub(super) struct VendorSnapshot {
     vendor_contact: String,
     shop_id: i32,
     status: i32,
+    /// 采购流程：0历史（自建）1双模式进货（入驻且已开启进货）
+    flow_type: i32,
+    purchase_scope: i32,
 }
 
 pub(super) async fn load_vendor_snapshot(
     state: &AdminState,
     vendor_id: i32,
 ) -> Result<VendorSnapshot, AppError> {
-    let vendor = sqlx::query("SELECT vendor_name, vendor_code, contact_mobile, shop_id, status FROM vendor WHERE vendor_id=$1 AND source_type=2 LIMIT 1")
+    let vendor = sqlx::query("SELECT vendor_name, vendor_code, contact_mobile, shop_id, status, source_type, purchase_enabled, purchase_scope FROM vendor WHERE vendor_id=$1 LIMIT 1")
         .bind(vendor_id)
         .fetch_optional(&state.repos.pool).await.map_err(db)?
         .ok_or_else(|| AppError(Error::biz(400, "供应商不存在")))?;
+    let flow_type = flow_type_for(
+        vendor.try_get("source_type").unwrap_or(0),
+        vendor.try_get("purchase_enabled").unwrap_or(0),
+    )
+    .ok_or_else(|| AppError(Error::biz(400, "该供应商未开启门店进货")))?;
     Ok(VendorSnapshot {
         vendor_name: vendor.try_get("vendor_name").unwrap_or_default(),
         vendor_code: vendor.try_get("vendor_code").unwrap_or_default(),
         vendor_contact: vendor.try_get("contact_mobile").unwrap_or_default(),
         shop_id: vendor.try_get("shop_id").unwrap_or(0),
         status: vendor.try_get("status").unwrap_or(0),
+        flow_type,
+        purchase_scope: vendor.try_get("purchase_scope").unwrap_or(0),
     })
 }
 
 /// 建单启用校验：历史实现只校验供应商存在，停用供应商经 API/旧页面
 /// 数据仍可建单（save_supplier_product 有 status=1 校验、建单侧漏了）。
 /// 正式建单/草稿转正/草稿提交三处共用；草稿暂存不拦（放宽校验口径）。
+/// 采购单所属组织与流程落点：历史流程沿用供应商所属组织（存量口径）；
+/// 双模式进货以进货门店（入参 shopId）为所属组织并校验进货范围。
+pub(super) fn resolve_order_shop(
+    snapshot: &VendorSnapshot,
+    buyer_shop_id: i32,
+    formal: bool,
+) -> Result<i32, AppError> {
+    if snapshot.flow_type != FLOW_DUAL_PURCHASE {
+        return Ok(snapshot.shop_id);
+    }
+    if formal && buyer_shop_id <= 0 {
+        return Err(AppError(Error::biz(400, "请选择采购店铺")));
+    }
+    if buyer_shop_id > 0
+        && !scope_allows(snapshot.purchase_scope, snapshot.shop_id, buyer_shop_id)
+    {
+        return Err(AppError(Error::biz(
+            400,
+            "该供应商仅允许所属组织进货",
+        )));
+    }
+    Ok(buyer_shop_id)
+}
+
 pub(super) fn ensure_vendor_enabled(snapshot: &VendorSnapshot) -> Result<(), AppError> {
     if snapshot.status != 1 {
         return Err(AppError(Error::biz(400, "供应商不存在或已停用")));
@@ -126,21 +161,36 @@ pub(super) async fn insert_order_items(
     order_id: i64,
     items: &[OrderItemInput],
     now: i64,
+    flow_type: i32,
 ) -> Result<(rust_decimal::Decimal, i64), AppError> {
     let mut total_amount = rust_decimal::Decimal::ZERO;
     let mut total_qty = 0i64;
     for item in items {
+        // 双模式商品可未绑定门店商品（source_product_id 为空）：LEFT JOIN，
+        // 名称回落供应商商品名，product_id=0 待入库时走对应关系解析。
         let row = sqlx::query(
-            "SELECT s.id AS sku_id, s.vendor_product_id, s.source_sku_id, p.product_id, p.product_name, p.product_sn, p.pic_thumb, p.product_unit, s.sku_attr_val, s.sku_sn FROM vendor_product_sku s JOIN vendor_product vp ON vp.id=s.vendor_product_id JOIN product p ON p.product_id=vp.source_product_id WHERE s.id=$1 AND s.is_del=0 LIMIT 1",
+            "SELECT s.id AS sku_id, s.vendor_product_id, s.source_sku_id, p.product_id, COALESCE(p.product_name, vp.product_name) AS product_name, COALESCE(p.product_sn, vp.product_sn) AS product_sn, COALESCE(p.pic_thumb, vp.pic_thumb) AS pic_thumb, p.product_unit, s.sku_attr_val, s.sku_sn, s.sku_tsn, s.purchase_price, s.purchase_enabled AS sku_purchase_enabled, vp.purchase_enabled AS product_purchase_enabled FROM vendor_product_sku s JOIN vendor_product vp ON vp.id=s.vendor_product_id LEFT JOIN product p ON p.product_id=vp.source_product_id WHERE s.id=$1 AND s.is_del=0 AND vp.is_del=0 LIMIT 1",
         )
         .bind(item.sku_id)
         .fetch_optional(&mut **tx).await.map_err(db)?
         .ok_or_else(|| AppError(Error::biz(400, "供应商商品规格不存在")))?;
-        let product_id: i32 = row.try_get("product_id").unwrap_or(0);
+        if !product_line_eligible(
+            flow_type,
+            row.try_get("product_purchase_enabled").unwrap_or(0),
+            row.try_get("sku_purchase_enabled").unwrap_or(0),
+        ) {
+            return Err(AppError(Error::biz(400, "该商品不支持门店进货")));
+        }
+        let product_id: i32 = row.try_get::<Option<i32>, _>("product_id").ok().flatten().unwrap_or(0);
         let source_sku_id: Option<i32> = row.try_get("source_sku_id").ok().flatten();
-        let amount = item.price * rust_decimal::Decimal::from(item.qty);
+        let price = line_price(
+            flow_type,
+            item.price,
+            row.try_get("purchase_price").unwrap_or_default(),
+        );
+        let amount = price * rust_decimal::Decimal::from(item.qty);
         sqlx::query(
-            "INSERT INTO purchase_order_item(order_id,vendor_product_id,vendor_product_sku_id,product_id,sku_id,product_name,sku_name,product_sn,sku_sn,pic_thumb,product_unit,quantity,received_quantity,purchase_price,amount,create_time,update_time) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,$13,$14,$15,$16)",
+            "INSERT INTO purchase_order_item(order_id,vendor_product_id,vendor_product_sku_id,product_id,sku_id,product_name,sku_name,product_sn,sku_sn,pic_thumb,product_unit,quantity,received_quantity,purchase_price,amount,create_time,update_time,sku_barcode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,$13,$14,$15,$16,$17)",
         )
         .bind(order_id)
         .bind(row.try_get::<i64, _>("vendor_product_id").unwrap_or(0))
@@ -154,9 +204,10 @@ pub(super) async fn insert_order_items(
         .bind(row.try_get::<String, _>("pic_thumb").unwrap_or_default())
         .bind(row.try_get::<String, _>("product_unit").unwrap_or_default())
         .bind(item.qty)
-        .bind(item.price)
+        .bind(price)
         .bind(amount)
         .bind(now).bind(now)
+        .bind(row.try_get::<Option<String>, _>("sku_tsn").unwrap_or_default())
         .execute(&mut **tx).await.map_err(db)?;
         total_amount += amount;
         total_qty += item.qty;
@@ -189,25 +240,28 @@ pub(super) async fn order_create(State(state): State<AdminState>, Json(body): Js
         validate_formal_pairs(&pairs).map_err(|msg| AppError(Error::biz(400, msg)))?;
         inputs
     };
-    let (vendor_name, vendor_code, vendor_contact, shop_id) = match &snapshot {
+    let buyer_shop_id = body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let (vendor_name, vendor_code, vendor_contact, shop_id, flow_type) = match &snapshot {
         Some(s) => (
             s.vendor_name.clone(),
             s.vendor_code.clone(),
             s.vendor_contact.clone(),
-            s.shop_id,
+            resolve_order_shop(s, buyer_shop_id, !draft)?,
+            s.flow_type,
         ),
         None => (
             String::new(),
             String::new(),
             String::new(),
-            body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32,
+            buyer_shop_id,
+            FLOW_LEGACY,
         ),
     };
     let now = nextrade_common::utils::now_seconds() as i64;
     let order_sn = unique_doc_sn(&state, "purchase_order", "order_sn", "PO", now).await?;
     let mut tx = state.repos.pool.begin().await.map_err(db)?;
     let order_id: i64 = sqlx::query_scalar(
-        "INSERT INTO purchase_order(order_sn,type,shop_id,vendor_id,vendor_name,vendor_code,vendor_contact,status,expected_delivery_date,shipping_method,logistics_id,logistics_name,tracking_no,remark,product_amount,ordered_quantity,received_quantity,version,create_time,update_time) VALUES($1,1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,0,0,0,0,$14,$15) RETURNING id",
+        "INSERT INTO purchase_order(order_sn,type,shop_id,vendor_id,vendor_name,vendor_code,vendor_contact,status,expected_delivery_date,shipping_method,logistics_id,logistics_name,tracking_no,remark,product_amount,ordered_quantity,received_quantity,version,create_time,update_time,flow_type,consignee,mobile,region_ids,address) VALUES($1,1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,0,0,0,0,$14,$15,$16,$17,$18,$19,$20) RETURNING id",
     )
     .bind(&order_sn)
     .bind(shop_id)
@@ -223,9 +277,14 @@ pub(super) async fn order_create(State(state): State<AdminState>, Json(body): Js
     .bind(body.get("trackingNo").and_then(Value::as_str).unwrap_or(""))
     .bind(body.get("remark").and_then(Value::as_str).unwrap_or(""))
     .bind(now).bind(now)
+    .bind(flow_type)
+    .bind(body.get("consignee").and_then(Value::as_str).unwrap_or(""))
+    .bind(body.get("mobile").and_then(Value::as_str).unwrap_or(""))
+    .bind(body.get("regionIds").map(|v| v.to_string()).unwrap_or_default())
+    .bind(body.get("address").and_then(Value::as_str).unwrap_or(""))
     .fetch_one(&mut *tx).await.map_err(db)?;
 
-    let (total_amount, total_qty) = insert_order_items(&mut tx, order_id, &items, now).await?;
+    let (total_amount, total_qty) = insert_order_items(&mut tx, order_id, &items, now, flow_type).await?;
     sqlx::query("UPDATE purchase_order SET product_amount=$1, ordered_quantity=$2 WHERE id=$3")
         .bind(total_amount)
         .bind(total_qty)
@@ -239,7 +298,7 @@ pub(super) async fn order_create(State(state): State<AdminState>, Json(body): Js
 pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     let now = nextrade_common::utils::now_seconds() as i64;
-    let row = sqlx::query("SELECT status, vendor_id, vendor_name, vendor_code, vendor_contact, shop_id FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1")
+    let row = sqlx::query("SELECT status, vendor_id, vendor_name, vendor_code, vendor_contact, shop_id, flow_type FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1")
         .bind(id)
         .fetch_optional(&state.repos.pool).await.map_err(db)?
         .ok_or_else(|| AppError(Error::biz(400, "采购订单不存在")))?;
@@ -287,19 +346,26 @@ pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Js
             ensure_vendor_enabled(s)?;
         }
     }
-    let (vendor_name, vendor_code, vendor_contact, shop_id) = if vendor_id <= 0 {
+    let buyer_shop_id = body
+        .get("shopId")
+        .and_then(Value::as_i64)
+        .map(|v| v as i32)
+        .unwrap_or_else(|| row.try_get("shop_id").unwrap_or(0));
+    let (vendor_name, vendor_code, vendor_contact, shop_id, flow_type) = if vendor_id <= 0 {
         (
             String::new(),
             String::new(),
             String::new(),
-            body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32,
+            buyer_shop_id,
+            FLOW_LEGACY,
         )
     } else if let Some(s) = &snapshot {
         (
             s.vendor_name.clone(),
             s.vendor_code.clone(),
             s.vendor_contact.clone(),
-            s.shop_id,
+            resolve_order_shop(s, buyer_shop_id, !target_draft)?,
+            s.flow_type,
         )
     } else {
         (
@@ -307,6 +373,7 @@ pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Js
             row.try_get("vendor_code").unwrap_or_default(),
             row.try_get("vendor_contact").unwrap_or_default(),
             row.try_get("shop_id").unwrap_or(0),
+            row.try_get("flow_type").unwrap_or(FLOW_LEGACY),
         )
     };
     // 最终明细口径：入参带 items 时整体替换，否则沿用已存明细。
@@ -355,7 +422,7 @@ pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Js
             .await
             .map_err(db)?;
         let (total_amount, total_qty) =
-            insert_order_items(&mut tx, id, &final_items, now).await?;
+            insert_order_items(&mut tx, id, &final_items, now, flow_type).await?;
         sqlx::query("UPDATE purchase_order SET product_amount=$1, ordered_quantity=$2 WHERE id=$3")
             .bind(total_amount)
             .bind(total_qty)
@@ -365,7 +432,7 @@ pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Js
             .map_err(db)?;
     }
     sqlx::query(
-        "UPDATE purchase_order SET vendor_id=$1, vendor_name=$2, vendor_code=$3, vendor_contact=$4, shop_id=$5, expected_delivery_date=COALESCE($6,expected_delivery_date), shipping_method=COALESCE($7,shipping_method), logistics_id=$8, logistics_name=$9, tracking_no=$10, remark=$11, status=$12, update_time=$13 WHERE id=$14 AND status=0",
+        "UPDATE purchase_order SET vendor_id=$1, vendor_name=$2, vendor_code=$3, vendor_contact=$4, shop_id=$5, expected_delivery_date=COALESCE($6,expected_delivery_date), shipping_method=COALESCE($7,shipping_method), logistics_id=$8, logistics_name=$9, tracking_no=$10, remark=$11, status=$12, update_time=$13, flow_type=$15, consignee=COALESCE($16,consignee), mobile=COALESCE($17,mobile), address=COALESCE($18,address) WHERE id=$14 AND status=0",
     )
     .bind(vendor_id)
     .bind(&vendor_name)
@@ -380,6 +447,10 @@ pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Js
     .bind(body.get("remark").and_then(Value::as_str).unwrap_or(""))
     .bind(if target_draft { 0 } else { 1 })
     .bind(now).bind(id)
+    .bind(flow_type)
+    .bind(body.get("consignee").and_then(Value::as_str))
+    .bind(body.get("mobile").and_then(Value::as_str))
+    .bind(body.get("address").and_then(Value::as_str))
     .execute(&mut *tx).await.map_err(db)?;
     tx.commit().await.map_err(db)?;
     ok(())
@@ -388,7 +459,7 @@ pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Js
 /// 通过后 status 0→1（待入库）并按当前供应商行刷新快照；校验不过不改状态。
 pub(super) async fn order_submit(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
-    let row = sqlx::query("SELECT status, vendor_id FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1")
+    let row = sqlx::query("SELECT status, vendor_id, shop_id FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1")
         .bind(id)
         .fetch_optional(&state.repos.pool).await.map_err(db)?
         .ok_or_else(|| AppError(Error::biz(400, "采购订单不存在")))?;
@@ -402,6 +473,8 @@ pub(super) async fn order_submit(State(state): State<AdminState>, Json(body): Js
     }
     let snapshot = load_vendor_snapshot(&state, vendor_id).await?;
     ensure_vendor_enabled(&snapshot)?;
+    let stored_shop_id: i32 = row.try_get("shop_id").unwrap_or(0);
+    let shop_id = resolve_order_shop(&snapshot, stored_shop_id, true)?;
     let stored = sqlx::query(
         "SELECT vendor_product_sku_id, quantity FROM purchase_order_item WHERE order_id=$1 AND is_del=0",
     )
@@ -420,12 +493,13 @@ pub(super) async fn order_submit(State(state): State<AdminState>, Json(body): Js
         .collect();
     validate_formal_pairs(&pairs).map_err(|msg| AppError(Error::biz(400, msg)))?;
     let now = nextrade_common::utils::now_seconds() as i64;
-    sqlx::query("UPDATE purchase_order SET status=1, vendor_name=$1, vendor_code=$2, vendor_contact=$3, shop_id=$4, update_time=$5 WHERE id=$6 AND status=0")
+    sqlx::query("UPDATE purchase_order SET status=1, vendor_name=$1, vendor_code=$2, vendor_contact=$3, shop_id=$4, update_time=$5, flow_type=$7 WHERE id=$6 AND status=0")
         .bind(&snapshot.vendor_name)
         .bind(&snapshot.vendor_code)
         .bind(&snapshot.vendor_contact)
-        .bind(snapshot.shop_id)
+        .bind(shop_id)
         .bind(now).bind(id)
+        .bind(snapshot.flow_type)
         .execute(&state.repos.pool).await.map_err(db)?;
     ok(())
 }

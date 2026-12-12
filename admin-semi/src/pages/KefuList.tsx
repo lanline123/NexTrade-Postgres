@@ -43,7 +43,7 @@ export default function KefuList() {
 
   const toggleUsing = async (row: KefuRow, next: number) => {
     try {
-      await apiPost('/im/adminUserKefu/updateField', { id: row.id, field: 'isUsing', value: next });
+      await apiPost('/im/adminUserKefu/updateField', { id: row.id, field: 'isUsing', val: next });
       Toast.success({ content: t('修改成功') });
       reload();
     } catch (error) {
@@ -94,7 +94,7 @@ export default function KefuList() {
       dataIndex: 'isUsing',
       width: 110,
       render: (value: number, row: KefuRow) => (
-<span title={Number(value) === 1 ? t('启用') : t('停用')}><Switch checked={Number(value) === 1} onChange={(next) => toggleUsing(row, next ? 1 : 0)} /></span>
+<span title={Number(value) === 0 ? t('启用') : t('停用')}><Switch checked={Number(value) === 0} onChange={(next) => toggleUsing(row, next ? 0 : 1)} /></span>
       ),
     },
   ];

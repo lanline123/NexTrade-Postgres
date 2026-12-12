@@ -36,6 +36,12 @@ export default async function PcFooter({ showFriendly = false }: { showFriendly?
       : '增值电信业务经营许可证(ICP)：';
   const policeNo = config?.shop110No as string | undefined;
   const policeLink = (config?.shop110Link as string | undefined) || 'https://beian.mps.gov.cn/#/query/webSearch';
+  // 等保/第三方平台备案号【原版有·v6.0.1】：第三方多备案以中英文分号拆分展示
+  const mlpsNo = config?.shopMlpsNo as string | undefined;
+  const thirdPartyFilingList = String(config?.shopThirdPartyFilingNo || '')
+    .split(/[；;]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 
   // 技术支持/资质公示图（对齐旧版 PageFooter imgUrl：poweredBy=1 用 poweredByLogo，否则 defaultTechSupport）
   const poweredBy = Number(config?.poweredBy ?? 0);
@@ -110,6 +116,10 @@ export default async function PcFooter({ showFriendly = false }: { showFriendly?
                   {icp}
                 </a>
               ) : null}
+              {mlpsNo ? <span>｜{mlpsNo}</span> : null}
+              {thirdPartyFilingList.map((item) => (
+                <span key={item}>｜{item}</span>
+              ))}
               {policeNo ? (
                 <>
                   <span>｜</span>

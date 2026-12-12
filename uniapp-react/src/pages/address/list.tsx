@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Taro, { usePullDownRefresh } from "@tarojs/taro";
+import Taro, { usePullDownRefresh, useRouter } from "@tarojs/taro";
 import { Text, View } from "@tarojs/components";
 
 import EmptyBox from "@/components/empty-box/EmptyBox";
@@ -26,6 +26,8 @@ import "./list.scss";
  * - 勾选「默认地址」写入 isDefault（仅地址管理模式；结算选址模式不可改默认）
  * - 订单结算选址（selecting 模式）只改本地态（region store + 事件回传），
  *   不再持久化 is_selected（批次B：选址仅对当前订单生效）
+ * - 同城配送选址（路由带 deliveryType=3 + shopIds/shopId，v6 口径）：
+ *   超出配送范围（isAvailable=false）的地址分组置底并不可选
  */
 export default function AddressList() {
     usePageGuards();
@@ -55,10 +57,21 @@ export default function AddressList() {
         return [item.regionName, item.address].filter(Boolean).join(" ");
     };
 
+    // 同城配送上下文（结算页同城选址时经路由传入，v6 同口径）
+    const routerParams = useRouter().params as Record<string, string | undefined>;
+    const isLocalDelivery = Number(routerParams.deliveryType) === 3;
     // 旧 reactive filterParams：useList 会原地改写分页字段
-    const filterParams = useRef({
+    // 同城选址一次拉取较大数量，便于按可用状态统一归类（v6 同口径）
+    const filterParams = useRef<Record<string, any>>({
         page: 1,
-        size: 10
+        size: isLocalDelivery ? 500 : 10,
+        ...(isLocalDelivery
+            ? {
+                  deliveryType: 3,
+                  shopIds: routerParams.shopIds,
+                  shopId: routerParams.shopId ? Number(routerParams.shopId) : undefined
+              }
+            : {})
     });
     const [isSelectingAddress, setIsSelectingAddress] = useState(false);
     // 旧 up-radio-group v-model="isDefaultId"：选中项的 addressId
@@ -86,11 +99,28 @@ export default function AddressList() {
         }
     });
 
+    // 同城配送：isAvailable=false（或 0）为超出配送范围，分组置底不可选；
+    // null/未返回（无上下文）按可用处理（v6 同口径）
+    const isAddressUnavailable = (item: AddressFilterResult) => {
+        if (!isLocalDelivery) return false;
+        const available = item.isAvailable;
+        return available === false || available === 0;
+    };
+    const unavailableAddressList = useMemo(
+        () => (isLocalDelivery ? addressList.filter(isAddressUnavailable) : []),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [addressList, isLocalDelivery]
+    );
     const displayAddressList = useMemo(
         // 批次B：两种模式都按默认地址置顶（此前 selecting 模式不置顶）。
-        () => [...addressList].sort((left, right) => Number(right.isDefault === 1) - Number(left.isDefault === 1)),
+        // 同城选址时可用组在前、超出范围组单独置底展示。
+        () =>
+            [...addressList]
+                .filter((item) => !isAddressUnavailable(item))
+                .sort((left, right) => Number(right.isDefault === 1) - Number(left.isDefault === 1)),
         // listVersion 参与依赖：默认地址切换后列表项就地改写，需要重算排序
-        [addressList, listVersion]
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [addressList, listVersion, isLocalDelivery]
     );
 
     // 旧 onLoad：结算页进入时打标，并注册地址刷新全局事件
@@ -267,8 +297,10 @@ export default function AddressList() {
         }
     };
 
-    const handleSelectAddress = (id: number) => {
-        void __selectedAddress(id);
+    const handleSelectAddress = (item: AddressFilterResult) => {
+        // 超出同城配送范围的地址不可选（v6 同口径）
+        if (isAddressUnavailable(item)) return;
+        void __selectedAddress(item.addressId);
     };
 
     const copyTips = () => {
@@ -317,7 +349,7 @@ export default function AddressList() {
                         className={`address-item${item.isSelected === 1 ? " is-selected" : ""}`}
                         style={item.isSelected === 1 ? { backgroundColor: selectedItemBg } : undefined}
                     >
-                        <View className="address-item-content" onClick={() => handleSelectAddress(item.addressId)}>
+                        <View className="address-item-content" onClick={() => handleSelectAddress(item)}>
                             <View className="address-item-middle">
                                 <View className="user-info">
                                     <View className="name">{item.consignee}</View>
@@ -348,6 +380,48 @@ export default function AddressList() {
                                         <Text className="u-radio__text">{t("默认地址")}</Text>
                                     </View>
                                 )}
+                                <View className="btn-wrap">
+                                    <View
+                                        className="icon"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleEdit(item.addressId);
+                                        }}
+                                    >
+                                        <Text className="iconfont-h5 icon-edit" />
+                                    </View>
+                                    <View
+                                        className="icon del"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDel(item.addressId);
+                                        }}
+                                    >
+                                        <Text className="iconfont-h5 icon-delete" />
+                                    </View>
+                                </View>
+                            </View>
+                        </View>
+                    </View>
+                ))}
+                {/* 同城配送超出范围分组（v6 口径）：置底、置灰、不可选，编辑/删除仍可用 */}
+                {unavailableAddressList.length > 0 && <View className="unavailable-title">{t("以下地址已超出配送范围")}</View>}
+                {unavailableAddressList.map((item) => (
+                    <View key={item.addressId} className="address-item address-item-disabled">
+                        <View className="address-item-content" onClick={() => handleSelectAddress(item)}>
+                            <View className="address-item-middle">
+                                <View className="user-info">
+                                    <View className="name">{item.consignee}</View>
+                                    {item.isDefault === 1 && <View className="default-badge">{t("默认")}</View>}
+                                    {item.addressTag && <View className="address-tag">{item.addressTag}</View>}
+                                    <View className="phone">{displayMobile(item)}</View>
+                                    <View className="unavailable-tag">{t("超出配送范围")}</View>
+                                </View>
+                                <View className="address-desc">
+                                    <View className="txt">{displayAddress(item)}</View>
+                                </View>
+                            </View>
+                            <View className="operation">
                                 <View className="btn-wrap">
                                     <View
                                         className="icon"

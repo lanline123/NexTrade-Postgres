@@ -434,6 +434,10 @@ pub struct ProfitSharingOrder {
     pub commission_fee: Decimal,
     /// 服务费率(%)
     pub service_fee_rate: Option<Decimal>,
+    /// 渠道确认总金额(元)，已扣交易手续费，仅汇付延时分账（v6 迁移 V20261202_1140）
+    pub confirm_amount: Option<Decimal>,
+    /// 渠道确认请求日期 yyyyMMdd，仅汇付延时分账
+    pub confirm_req_date: Option<String>,
     /// 状态:0待分账 1分账中 2成功 3失败 [NOT NULL]
     pub status: i32,
     /// 渠道分账单号 [NOT NULL]
@@ -484,6 +488,12 @@ pub struct ProfitSharingReturnOrder {
     pub aftersale_id: i64,
     /// 回退金额(元) [NOT NULL]
     pub return_amount: Decimal,
+    /// 渠道确认退款总金额(元)，仅汇付延时分账（v6 迁移 V20261202_1140）
+    pub confirm_return_amount: Option<Decimal>,
+    /// 本次应退交易手续费(元)，仅汇付延时分账
+    pub refund_fee_amount: Option<Decimal>,
+    /// 渠道确认退款请求日期 yyyyMMdd，仅汇付延时分账
+    pub req_date: Option<String>,
     /// 支付渠道 [NOT NULL]
     pub pay_channel: String,
     /// 状态:0待处理 1处理中 2成功 3失败 [NOT NULL]

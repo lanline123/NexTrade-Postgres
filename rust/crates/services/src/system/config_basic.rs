@@ -487,6 +487,41 @@ impl ConfigBasicService {
             .await
     }
 
+    /// 读取平台经营/资金模式配置（原版有·v6.0.1；默认 operate +
+    /// store_balance = 现行行为）。
+    ///
+    /// # Errors
+    /// - 仓储层失败 ⇒ `Error::Database`
+    pub async fn get_platform_mode(&self) -> Result<Value> {
+        let stored = self
+            .repo()
+            .find_by_code(super::platform_mode::PLATFORM_MODE_CODE)
+            .await?;
+        Ok(super::platform_mode::effective_platform_mode(stored.as_deref()))
+    }
+
+    /// 保存平台经营/资金模式（归一化后整块 JSON 落 config 表
+    /// `platformModeSettings` 行，version 在现行值上 +1 供前端
+    /// 感知切换；模式切换不回溯存量订单，见 platform_mode 文件头）。
+    ///
+    /// # Errors
+    /// - 仓储层失败 ⇒ `Error::Database`
+    pub async fn save_platform_mode(&self, payload: &Value) -> Result<()> {
+        let current = self.get_platform_mode().await?;
+        let mut clean = super::platform_mode::sanitize_platform_mode(payload);
+        let next_version = current
+            .get("version")
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            + 1;
+        if let Some(obj) = clean.as_object_mut() {
+            obj.insert("version".into(), Value::from(next_version));
+        }
+        self.repo()
+            .save_code(super::platform_mode::PLATFORM_MODE_CODE, &clean.to_string())
+            .await
+    }
+
     /// 读取网站字体配置（生效值：已存配置清洗后，或内置默认）。
     ///
     /// # Errors

@@ -351,6 +351,17 @@ impl OrderAdminService {
                 _ => {}
             }
         }
+        // 待发货计数单独走拼团过滤【原版有·v6修复移植 B12】：GROUP BY
+        // 聚合不带状态条件、含待成团/拼团失败单，与待发货列表口径不一；
+        // 同 v6 `getStatusCount`，confirmedCount 单独按状态 1 计数
+        // （build_filter 对 CONFIRMED 附加拼团过滤）。all_count 仍为
+        // GROUP BY 全量（含待成团单），与 v6 一致。
+        vo.confirmed_count = self
+            .repos
+            .trade
+            .order_admin
+            .count_with_status_filter(q, platform_view, Some("1"))
+            .await?;
         Ok(vo)
     }
 

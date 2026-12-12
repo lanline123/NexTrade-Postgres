@@ -25,7 +25,7 @@ const columns: ColumnConfig<PayLogRow>[] = [
     dataIndex: 'payStatusName',
     width: 120,
     render: (value: string, record) => (
-      <span style={{ color: record.payStatus === 2 ? 'green' : 'red' }}>{value}</span>
+      <span style={{ color: record.payStatus === 1 ? 'green' : 'red' }}>{value}</span>
     ),
   },
 ];
@@ -43,9 +43,12 @@ export default function PayLogs() {
           label: '支付状态',
           type: 'select',
           width: 130,
+          // paylog.pay_status 口径：0 待支付 / 1 已支付 / 2 已退款
+          // （勿与 order.pay_status 的 2=已支付混用，v6 A8 修复移植）
           options: [
-            { label: '未支付', value: 0 },
-            { label: '已支付', value: 2 },
+            { label: '待支付', value: 0 },
+            { label: '已支付', value: 1 },
+            { label: '已退款', value: 2 },
           ],
         },
         {

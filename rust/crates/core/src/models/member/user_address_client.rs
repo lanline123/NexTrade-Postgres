@@ -26,6 +26,13 @@
 //!    `user_id`（否则 `null` 撞 NOT NULL 报 500）；本实现总是写
 //!    `dto.userId ?? 当前登录用户`，避免把缺参放大成 500。
 //! 5. 时间：本域无时间字段；金额：本域无金额列。
+//! 6. **同城可用标识**（v6 v5.8.62 优化1）：列表入参补
+//!    `deliveryType` / `shopIds`（及单店简写 `shopId`），VO 补
+//!    `isAvailable`；判定口径见 [`address_local_delivery_available`]。
+//!    v6 B2B 版 `applyDeliveryAvailability` 为恒 `true` 桩（is-o2o=0），
+//!    本实现按 O2O 口径真实判定（与门店列表 `inLocalDeliveryRange`
+//!    同一半径规则）；无上下文为 `null` 而非桩式 `true`，以便前端
+//!    区分「未判定」与「可用」。
 
 /// 数值字段容错反序列化:字符串数字("7")/浮点(7.0)一律接受。
 ///
@@ -200,6 +207,73 @@ where
     deserializer.deserialize_any(V)
 }
 
+/// `shopIds` 容错：v6 前端以逗号串下发（`shopIds=1,2`），亦接受
+/// 单个数值 / 数值数组 / 字符串数组（元素可为字符串数字）。
+fn tolerant_opt_i32_list_flex<'de, D>(deserializer: D) -> Result<Option<Vec<i32>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct V;
+    impl<'de> serde::de::Visitor<'de> for V {
+        type Value = Option<Vec<i32>>;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("comma-separated ids, a single id, or a list of ids")
+        }
+        fn visit_none<E>(self) -> Result<Self::Value, E>
+        where
+            E: serde::de::Error,
+        {
+            Ok(None)
+        }
+        fn visit_unit<E>(self) -> Result<Self::Value, E>
+        where
+            E: serde::de::Error,
+        {
+            Ok(None)
+        }
+        fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
+        where
+            E: serde::de::Error,
+        {
+            Ok(i32::try_from(v).ok().map(|id| vec![id]))
+        }
+        fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+        where
+            E: serde::de::Error,
+        {
+            let ids: Vec<i32> = v
+                .split(',')
+                .filter_map(|part| part.trim().parse::<i32>().ok())
+                .collect();
+            Ok(if ids.is_empty() { None } else { Some(ids) })
+        }
+        fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+        where
+            A: serde::de::SeqAccess<'de>,
+        {
+            let mut out = Vec::new();
+            while let Some(item) = seq.next_element::<serde_json::Value>()? {
+                match &item {
+                    serde_json::Value::Number(n) => {
+                        if let Some(id) = n.as_i64().and_then(|i| i32::try_from(i).ok()) {
+                            out.push(id);
+                        }
+                    }
+                    serde_json::Value::String(s) => {
+                        out.extend(
+                            s.split(',')
+                                .filter_map(|part| part.trim().parse::<i32>().ok()),
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            Ok(if out.is_empty() { None } else { Some(out) })
+        }
+    }
+    deserializer.deserialize_any(V)
+}
+
 use serde::{Deserialize, Serialize};
 
 use crate::types::PageQuery;
@@ -334,6 +408,18 @@ pub struct UserAddressListQuery {
     /// 是否系统地址（Java 控制器固定覆盖为 0）。
     #[serde(default, deserialize_with = "tolerant_opt_i32")]
     pub is_system: Option<i32>,
+    /// 配送方式（v6 `UserAddressListDTO.deliveryType`：1 物流 / 2 自提 /
+    /// 3 同城配送）。仅 `3`（或未传但带店铺上下文）时判定同城可用性。
+    #[serde(default, deserialize_with = "tolerant_opt_i32")]
+    pub delivery_type: Option<i32>,
+    /// 同城配送参与店铺（单店简写；与 `shop_ids` 合并去重）。
+    /// `0` 为平台自营门店，与购物车 `shopId` 口径一致。
+    #[serde(default, deserialize_with = "tolerant_opt_i32")]
+    pub shop_id: Option<i32>,
+    /// 同城配送参与店铺集合（v6 `UserAddressListDTO.shopIds`，取自结算页
+    /// `cartList[].shopId`；前端以逗号串下发）。
+    #[serde(default, deserialize_with = "tolerant_opt_i32_list_flex")]
+    pub shop_ids: Option<Vec<i32>>,
 }
 
 impl UserAddressListQuery {
@@ -357,6 +443,123 @@ impl UserAddressListQuery {
             page_size: size,
         }
     }
+
+    /// 同城配送判定上下文：参与店铺 ID 集合（去重、保序，含自营 `0`，
+    /// 负数丢弃）。
+    ///
+    /// - `deliveryType` 传了且不为 3（物流/自提）→ `None`（不判定）；
+    /// - 未带任何店铺（`shopId`/`shopIds` 均空）→ `None`（不判定，
+    ///   即使 `deliveryType=3` 也无从按哪家店的范围判定）；
+    /// - 其余（`deliveryType=3` 带店铺，或只带店铺未传配送方式）→
+    ///   `Some(店铺集合)`，逐条地址按此判定 `isAvailable`。
+    #[must_use]
+    pub fn local_delivery_shop_ids(&self) -> Option<Vec<i32>> {
+        if self.delivery_type.is_some_and(|t| t != 3) {
+            return None;
+        }
+        let mut ids: Vec<i32> = Vec::new();
+        let mut push = |id: i32| {
+            if id >= 0 && !ids.contains(&id) {
+                ids.push(id);
+            }
+        };
+        if let Some(id) = self.shop_id {
+            push(id);
+        }
+        if let Some(list) = &self.shop_ids {
+            for id in list {
+                push(*id);
+            }
+        }
+        if ids.is_empty() {
+            None
+        } else {
+            Some(ids)
+        }
+    }
+}
+
+/// 一家参与同城配送的店铺的判定输入（服务层从门店坐标 +
+/// `shop_local_delivery_config` 组装）。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LocalDeliveryShopRange {
+    /// 门店经度（自营门店取自营配置坐标）。
+    pub longitude: Option<f64>,
+    /// 门店纬度。
+    pub latitude: Option<f64>,
+    /// 同城配送是否开通（配置存在且 `enabled = 1`）。
+    pub enabled: bool,
+    /// 配送半径（米，与 `delivery_radius` 同口径）。
+    pub delivery_radius_m: Option<f64>,
+}
+
+/// 坐标是否可用于距离判定：有限、经纬度在合法区间内且非 `(0, 0)`
+/// 占位点（与门店列表 `valid_location` 同口径）。
+#[must_use]
+pub fn valid_coordinate(longitude: Option<f64>, latitude: Option<f64>) -> Option<(f64, f64)> {
+    let (lng, lat) = (longitude?, latitude?);
+    if !lng.is_finite() || !lat.is_finite() {
+        return None;
+    }
+    if !(-180.0..=180.0).contains(&lng) || !(-90.0..=90.0).contains(&lat) {
+        return None;
+    }
+    if lng == 0.0 && lat == 0.0 {
+        return None;
+    }
+    Some((lng, lat))
+}
+
+/// Haversine 距离（米，半径 6378137m，与 Java `GpsDistanceUtil` /
+/// 门店列表展示距离同口径）。
+#[must_use]
+pub fn haversine_meters_f64(lng1: f64, lat1: f64, lng2: f64, lat2: f64) -> f64 {
+    let (x1, y1, x2, y2) = (
+        lng1.to_radians(),
+        lat1.to_radians(),
+        lng2.to_radians(),
+        lat2.to_radians(),
+    );
+    let h = ((y2 - y1) / 2.0).sin().powi(2) + y1.cos() * y2.cos() * ((x2 - x1) / 2.0).sin().powi(2);
+    2.0 * 6_378_137.0 * h.sqrt().asin()
+}
+
+/// 地址同城配送可用性判定（v6 `UserAddressVO.isAvailable` /
+/// `applyDeliveryAvailability`；判定口径与门店列表
+/// `inLocalDeliveryRange` 一致：`enabled = 1`、半径 > 0 且
+/// 地址↔门店距离（米）≤ 半径）。
+///
+/// - `shops` 为空（无同城上下文）→ `None`（未判定，前端不展示标识）；
+/// - 有上下文时逐店判定、**全部**参与店铺都在范围内才可用
+///   （多店结算任一店送不到，该地址即不可用于本次同城配送）；
+/// - 地址无有效坐标、任一店未开通同城 / 无有效坐标 / 半径缺失或
+///   ≤ 0 / 距离超半径 → `Some(false)`。
+#[must_use]
+pub fn address_local_delivery_available(
+    address_longitude: Option<f64>,
+    address_latitude: Option<f64>,
+    shops: &[LocalDeliveryShopRange],
+) -> Option<bool> {
+    if shops.is_empty() {
+        return None;
+    }
+    let Some((addr_lng, addr_lat)) = valid_coordinate(address_longitude, address_latitude)
+    else {
+        return Some(false);
+    };
+    let available = shops.iter().all(|shop| {
+        if !shop.enabled {
+            return false;
+        }
+        let Some(radius) = shop.delivery_radius_m.filter(|r| r.is_finite() && *r > 0.0) else {
+            return false;
+        };
+        let Some((shop_lng, shop_lat)) = valid_coordinate(shop.longitude, shop.latitude) else {
+            return false;
+        };
+        haversine_meters_f64(addr_lng, addr_lat, shop_lng, shop_lat) <= radius
+    });
+    Some(available)
 }
 
 /// 创建入参（Java `UserAddressCreateDTO`）。
@@ -552,6 +755,15 @@ pub struct UserAddressVO {
     pub formatted_address: Option<String>,
     /// 国际手机号（E.164 形式）。
     pub international_mobile: Option<String>,
+    /// 地址是否可用于当前同城配送（v6 `UserAddressVO.isAvailable`）。
+    ///
+    /// 列表带同城上下文（`deliveryType=3` + `shopIds`，或单店
+    /// `shopId`）时逐条判定：`true` 在全部参与店铺配送范围内，
+    /// `false` 超出范围 / 地址或门店无坐标 / 店铺未开通同城；
+    /// 无上下文（普通地址管理、物流/自提选址、详情）为 `null`
+    /// （未判定，前端不展示同城标识、按可用处理）。
+    #[serde(default)]
+    pub is_available: Option<bool>,
 }
 
 /// 常用标签列表（Java `getAddressTagList`）。
@@ -691,6 +903,90 @@ mod tests {
         );
     }
 
+    fn shop_range(
+        longitude: Option<f64>,
+        latitude: Option<f64>,
+        enabled: bool,
+        radius_m: Option<f64>,
+    ) -> LocalDeliveryShopRange {
+        LocalDeliveryShopRange {
+            longitude,
+            latitude,
+            enabled,
+            delivery_radius_m: radius_m,
+        }
+    }
+
+    #[test]
+    fn local_delivery_availability_matches_in_range_rule() {
+        // 门店在 (116.4, 39.9)，半径 5km；近地址约 1.4km、远地址约 14km
+        let shop = shop_range(Some(116.4), Some(39.9), true, Some(5000.0));
+        assert_eq!(
+            address_local_delivery_available(Some(116.41), Some(39.91), &[shop]),
+            Some(true)
+        );
+        assert_eq!(
+            address_local_delivery_available(Some(116.5), Some(40.0), &[shop]),
+            Some(false)
+        );
+        // 无上下文（空店铺集合）→ 未判定
+        assert_eq!(
+            address_local_delivery_available(Some(116.41), Some(39.91), &[]),
+            None
+        );
+        // 地址无坐标 / 零点占位 → 不可用
+        assert_eq!(address_local_delivery_available(None, None, &[shop]), Some(false));
+        assert_eq!(
+            address_local_delivery_available(Some(0.0), Some(0.0), &[shop]),
+            Some(false)
+        );
+        // 未开通同城 / 半径缺失或为 0 / 门店无坐标 → 不可用
+        for bad in [
+            shop_range(Some(116.4), Some(39.9), false, Some(5000.0)),
+            shop_range(Some(116.4), Some(39.9), true, None),
+            shop_range(Some(116.4), Some(39.9), true, Some(0.0)),
+            shop_range(None, None, true, Some(5000.0)),
+        ] {
+            assert_eq!(
+                address_local_delivery_available(Some(116.41), Some(39.91), &[bad]),
+                Some(false)
+            );
+        }
+        // 多店：任一店送不到即不可用；全在范围内才可用
+        let far_shop = shop_range(Some(117.4), Some(39.9), true, Some(5000.0));
+        assert_eq!(
+            address_local_delivery_available(Some(116.41), Some(39.91), &[shop, far_shop]),
+            Some(false)
+        );
+        assert_eq!(
+            address_local_delivery_available(Some(116.41), Some(39.91), &[shop, shop]),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn list_query_local_delivery_context() {
+        let parse = |json: serde_json::Value| -> UserAddressListQuery {
+            serde_json::from_value(json).unwrap()
+        };
+        // v6 前端形态：deliveryType=3 + shopIds 逗号串（含自营 0、去重）
+        let q = parse(serde_json::json!({"deliveryType": 3, "shopIds": "0,7,7,9"}));
+        assert_eq!(q.local_delivery_shop_ids(), Some(vec![0, 7, 9]));
+        // 单店简写 shopId（未传 deliveryType 亦判定）
+        let q = parse(serde_json::json!({"shopId": 7}));
+        assert_eq!(q.local_delivery_shop_ids(), Some(vec![7]));
+        // shopId + shopIds 数组合并
+        let q = parse(serde_json::json!({"deliveryType": "3", "shopId": 7, "shopIds": [9, "11"]}));
+        assert_eq!(q.local_delivery_shop_ids(), Some(vec![7, 9, 11]));
+        // 物流/自提不判定；无店铺不判定
+        let q = parse(serde_json::json!({"deliveryType": 1, "shopIds": "7"}));
+        assert_eq!(q.local_delivery_shop_ids(), None);
+        let q = parse(serde_json::json!({"deliveryType": 3}));
+        assert_eq!(q.local_delivery_shop_ids(), None);
+        let q = parse(serde_json::json!({}));
+        assert_eq!(q.local_delivery_shop_ids(), None);
+    }
+
     #[test]
     fn create_dto_accepts_camel_case() {
         let d: UserAddressCreateDTO = serde_json::from_value(serde_json::json!({
@@ -731,6 +1027,8 @@ mod tests {
         assert_eq!(json["regionIds"][1], 2);
         assert_eq!(json["addressTag"], "家");
         assert_eq!(json["isSystem"], serde_json::Value::Null);
+        // 无同城上下文：isAvailable 未判定 → null
+        assert_eq!(json["isAvailable"], serde_json::Value::Null);
     }
 }
 

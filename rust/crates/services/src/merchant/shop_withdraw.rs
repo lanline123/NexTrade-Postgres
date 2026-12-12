@@ -124,6 +124,15 @@ impl ShopWithdrawService {
         let Some(shop) = shop else {
             return Err(Error::biz_msg("店铺可用余额不足"));
         };
+        // 总部统收（原版有·v6.0.1）：门店资金归平台代收池，
+        // 新建提现申请拒绝；存量提现单审核不受影响。
+        let platform_mode =
+            crate::system::platform_mode::load_effective(&self.repos.pool).await;
+        if crate::system::platform_mode::withdrawal_blocked(&platform_mode, shop.shop_type) {
+            return Err(Error::biz_msg(
+                crate::system::platform_mode::WITHDRAWAL_BLOCKED,
+            ));
+        }
         if shop.shop_money.unwrap_or(Decimal::ZERO) < amount {
             return Err(Error::biz_msg("店铺可用余额不足"));
         }

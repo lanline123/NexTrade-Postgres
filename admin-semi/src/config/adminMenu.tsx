@@ -1540,6 +1540,10 @@ export const navGroups: NavGroup[] = [
             "label": "系统模式"
           },
           {
+            "key": "platformMode",
+            "label": "平台模式"
+          },
+          {
             "key": "federationSettings",
             "label": "万象互联"
           },
@@ -2060,6 +2064,7 @@ export const pageTitles: Record<string, string> = {
   "buyStyleSettings": "购买按钮样式",
   "fontSettings": "网站字体",
   "systemMode": "系统模式",
+  "platformMode": "平台模式",
   "orgOverview": "组织概览",
   "hubLinks": "成员连接",
   "hubPairing": "配对审批",

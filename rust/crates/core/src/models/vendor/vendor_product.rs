@@ -271,9 +271,38 @@ pub fn vendor_sku_max_price(
     }
 }
 
+/// 供应商规格重量规整【原版有·v6修复移植 C5】：`vendor_product_sku.sku_weight`
+/// 为 `numeric(10,3)`（克、三位小数、未设置保持 NULL；v6 5.8.66.1
+/// 升级脚本 D1247）。写入侧拦截负数与 ≥10,000,000（numeric(10,3)
+/// 上限 9,999,999.999），合法值四舍五入（HALF_UP）到三位小数；
+/// 规整后进位到 10,000,000.000 的同样拦截。`None` 原样保留。
+pub fn normalize_vendor_sku_weight(
+    weight: Option<rust_decimal::Decimal>,
+) -> Result<Option<rust_decimal::Decimal>, String> {
+    let Some(weight) = weight else {
+        return Ok(None);
+    };
+    if weight < rust_decimal::Decimal::ZERO {
+        return Err(format!("供应商规格重量不能为负数: {weight}"));
+    }
+    let normalized = weight.round_dp_with_strategy(
+        3,
+        rust_decimal::RoundingStrategy::MidpointAwayFromZero,
+    );
+    if normalized >= rust_decimal::Decimal::from(10_000_000) {
+        return Err(format!(
+            "供应商规格重量超出 numeric(10,3) 上限（须小于 10000000）: {weight}"
+        ));
+    }
+    Ok(Some(normalized))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{vendor_sku_max_price, VendorProductBatchDealDTO, VendorProductImportParam};
+    use super::{
+        normalize_vendor_sku_weight, vendor_sku_max_price, VendorProductBatchDealDTO,
+        VendorProductImportParam,
+    };
     use rust_decimal::Decimal;
 
     fn d(v: &str) -> Decimal {
@@ -288,6 +317,39 @@ mod tests {
         assert_eq!(vendor_sku_max_price(d("10"), 2, d("0.1")), d("11"));
         // other: supply
         assert_eq!(vendor_sku_max_price(d("10"), 0, d("5")), d("10"));
+    }
+
+    #[test]
+    fn vendor_sku_weight_normalizes_to_three_decimals() {
+        // 未设置保持 NULL
+        assert_eq!(normalize_vendor_sku_weight(None).unwrap(), None);
+        // 三位小数保留、超三位 HALF_UP 规整
+        assert_eq!(
+            normalize_vendor_sku_weight(Some(d("1.234"))).unwrap(),
+            Some(d("1.234"))
+        );
+        assert_eq!(
+            normalize_vendor_sku_weight(Some(d("1.2345"))).unwrap(),
+            Some(d("1.235"))
+        );
+        assert_eq!(
+            normalize_vendor_sku_weight(Some(d("0"))).unwrap(),
+            Some(d("0.000"))
+        );
+        // 上限内最大值
+        assert_eq!(
+            normalize_vendor_sku_weight(Some(d("9999999.999"))).unwrap(),
+            Some(d("9999999.999"))
+        );
+    }
+
+    #[test]
+    fn vendor_sku_weight_rejects_negative_and_overflow() {
+        assert!(normalize_vendor_sku_weight(Some(d("-0.001"))).is_err());
+        assert!(normalize_vendor_sku_weight(Some(d("10000000"))).is_err());
+        assert!(normalize_vendor_sku_weight(Some(d("99999999.99"))).is_err());
+        // 规整进位后越限同样拦截
+        assert!(normalize_vendor_sku_weight(Some(d("9999999.9995"))).is_err());
     }
 
     #[test]

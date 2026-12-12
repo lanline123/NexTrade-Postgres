@@ -18,7 +18,7 @@ export const getAddressTagList = () => {
  * @param params 筛选条件
  * @returns 地址列表
  */
-export const getAddressList = (params: object) => {
+export const getAddressList = (params: Partial<AddressFilterParams>) => {
     return request<AddressResponse>({
         url: "user/address/list",
         method: "get",

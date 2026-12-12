@@ -3,7 +3,9 @@ export const configHelp: Record<string, Record<string, string>> = {
     "shopLogo": "请根据页面设置对应大小的LOGO，高清需要上传双倍大小",
     "lightShopLogo": "请根据页面设置对应大小的LOGO，高清需要上传双倍大小",
     "poweredByStatus": "购买去版权服务后可修改 如果选是，则隐藏浏览器标题栏版权信息 查看示例",
-    "kefuAddress": "企业地址会展示在商城PC端底部，为空则不显示"
+    "kefuAddress": "企业地址会展示在商城PC端底部，为空则不显示",
+    "shopMlpsNo": "网络安全等级保护备案号，展示在商城PC端底部，为空则不显示",
+    "shopThirdPartyFilingNo": "请填写备案名称和编号，格式为“备案平台：备案号”；有多个备案时，用中文分号“；”隔开"
   },
   "baseProductManage": {
     "dollarSign": "货币符号 ，如：¥、€、$",

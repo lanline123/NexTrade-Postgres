@@ -33,6 +33,7 @@ import { beginEmbedDataEpoch, resetEmbedReadiness, useEmbedReadiness } from "./c
 import { setStorageUrl } from "./shared/format";
 import { ensureFixedModules } from "./contract/normalize";
 import { createNewPageModule } from "./contract/sharedDefaults";
+import { normalizeChannelConfig, validateChannelNames } from "./contract/channel";
 import "./styles/css/module.css";
 import "./styles/css/decorate.css";
 import "../../components/decorate/editor-shell.css";
@@ -171,6 +172,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                         // 子页未建行 = 新建页面：骨架同样播种背景默认值（不复制父页内容，原口径不变）
                         pageModule: childExists ? result.data?.pageModule || {} : createNewPageModule(),
                         moduleList: childExists ? result.data?.moduleList || [] : [],
+                        deliveryModuleList: childExists ? result.data?.deliveryModuleList || [] : [],
                         hasDraft: childExists ? !!result.draftData : false,
                         localeId: queryLocaleId,
                         parentId: queryParentId,
@@ -186,6 +188,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                         decorateTitle: result.decorateTitle || query.get("title") || "",
                         pageModule: result.data?.pageModule || {},
                         moduleList: result.data?.moduleList || [],
+                        deliveryModuleList: result.data?.deliveryModuleList || [],
                         hasDraft: !!result.draftData,
                         // 店铺模板页的所属店铺：真实渲染 iframe 据此拉真实店铺详情喂 shopInfo 模块
                         shopId: result.shopId || 0
@@ -309,8 +312,17 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
         }
     };
 
+    const channelNameError = () =>
+        validateChannelNames(normalizeChannelConfig(editorStore.getState().pageModule.channel));
+
     const onSavetoDraft = useCallback(async () => {
         if (saving) return;
+        const nameError = channelNameError();
+        if (nameError) {
+            Toast.warning(t(nameError));
+            editorStore.selectPage();
+            return;
+        }
         if (!(await ensureCreated())) return;
         setSaving(true);
         try {
@@ -328,6 +340,12 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
 
     const onPublish = useCallback(async () => {
         if (saving) return;
+        const nameError = channelNameError();
+        if (nameError) {
+            Toast.warning(t(nameError));
+            editorStore.selectPage();
+            return;
+        }
         if (!(await ensureCreated())) return;
         setSaving(true);
         try {
@@ -353,7 +371,8 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
             const result = await apiGet<any>("/decorate/decorate/loadDraftData", { id: editorStore.getState().decorateId });
             editorStore.restoreFromDraft({
                 pageModule: result?.pageModule ?? editorStore.getState().pageModule,
-                moduleList: result?.moduleList ?? []
+                moduleList: result?.moduleList ?? [],
+                deliveryModuleList: result?.deliveryModuleList ?? []
             });
         } catch (error: any) {
             Toast.error(error.message || t("恢复草稿失败"));
@@ -379,7 +398,8 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                 pageType,
                 decorateTitle: val,
                 pageModule: editorStore.getState().pageModule,
-                moduleList: editorStore.getState().moduleList,
+                moduleList: editorStore.getChannelLists().moduleList,
+                deliveryModuleList: editorStore.getChannelLists().deliveryModuleList,
                 hasDraft: editorStore.getState().hasDraft,
                 shopId: editorStore.getState().shopId
             });
@@ -627,10 +647,11 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
             </div>
             </EditorShell>
             <CopyPageDrawer visible={copyVisible} decorateType={decorateType} onClose={() => setCopyVisible(false)} />
-            <TemplateLibraryModal visible={tplVisible} pageType={pageType} onClose={() => setTplVisible(false)} />
+            <TemplateLibraryModal visible={tplVisible} pageType={pageType} isShop={localStorage.getItem("adminType") === "shop"} onClose={() => setTplVisible(false)} />
             <TemplateImportModal
                 visible={tplImportVisible}
                 platform="mobile"
+                pageType={pageType}
                 onClose={() => setTplImportVisible(false)}
                 onImported={handleTplImported}
             />

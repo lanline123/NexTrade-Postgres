@@ -8,6 +8,12 @@ export interface RegionFilterState {
 export interface AddressFilterParams {
     page: number;
     size: number;
+    /** 同城配送参与店铺（逗号串，取自结算页 cartList[].shopId；v6 同名字段） */
+    shopIds?: string;
+    /** 同城配送单店简写（与 shopIds 合并） */
+    shopId?: number;
+    /** 配送方式：1 物流配送，2 自提，3 同城配送（仅 3 时判定 isAvailable） */
+    deliveryType?: number;
 }
 
 export interface AddressResponse {
@@ -48,6 +54,8 @@ export interface AddressFilterResult {
     isDefault: number;
     latitude?: number | null;
     longitude?: number | null;
+    /** 同城配送场景下地址是否在配送范围内；无同城上下文为 null（未判定） */
+    isAvailable?: boolean | number | null;
 }
 
 /* 地址详情 */

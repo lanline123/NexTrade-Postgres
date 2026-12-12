@@ -29,6 +29,21 @@
 //! useHuifu/huifuSysId/huifuProductId/huifuMerchantId/huifuRsaPrivateKey/
 //! huifuPublicKey/huifuGateway。密钥支持 PEM 与裸 Base64（PKCS#8/PKCS#1
 //! 均可，原版 normalizeKey 同口径）。
+//!
+//! - **延时分账（v5.8.67 优化1，【原版有·v6修复移植】）**：默认关
+//!   （`huifuDelayAcctEnabled` 缺失/非 `1`）时下单逐字现行口径
+//!   （平台商户收款、`delay_acct_flag="N"`）。开启后还须同时满足
+//!   v6 `ProfitSharingPaymentSnapshotResolver` 触发条件才带
+//!   `delay_acct_flag="Y"` 并改由店铺子商户收款：分账总开关开、
+//!   `splitPaymentMethod=2`（线上分账）、
+//!   `profitSharingOnlineChannel=huifu`、单一店铺订单、非供应商
+//!   商品、未拆单、店铺有有效汇付子商户。任一不满足回落 `N` 并
+//!   `warn` 告警（不静默）。与 v6 的一处口径差：v6 后台无入口、
+//!   `huifuDelayAcctEnabled` 不参与判定；本站后台有该开关，故以它
+//!   为总开关（默认关，防误开冻结资金）。分账确认见
+//!   `delay_confirm` 骨架：确认接口路径未在 v6 源码中出现（渠道
+//!   client 实现不在包内），路径走配置键、未配置明确报错，
+//!   不伪造已接通；子商户进件不在本线范围。
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -52,7 +67,7 @@ const PATH_JSPAY: &str = "/v3/trade/payment/jspay";
 const PATH_REFUND: &str = "/v2/trade/payment/scanpay/refund";
 const PATH_QUERY: &str = "/v2/trade/payment/scanpay/query";
 
-const HUIFU_CONFIG_KEYS: [&str; 7] = [
+const HUIFU_CONFIG_KEYS: [&str; 13] = [
     "useHuifu",
     "huifuSysId",
     "huifuProductId",
@@ -60,6 +75,13 @@ const HUIFU_CONFIG_KEYS: [&str; 7] = [
     "huifuRsaPrivateKey",
     "huifuPublicKey",
     "huifuGateway",
+    // 延时分账（v6 优化1）：开关/上限/确认接口路径 + 全局分账门
+    "huifuDelayAcctEnabled",
+    "huifuProfitSharingMaxRatio",
+    "huifuDelayConfirmPath",
+    "profitSharingEnabled",
+    "splitPaymentMethod",
+    "profitSharingOnlineChannel",
 ];
 
 /// 汇付渠道配置（`config` 表，键名与原版同名）。
@@ -77,6 +99,39 @@ pub struct HuifuConfig {
     pub public_key: String,
     /// `huifuGateway`
     pub gateway: String,
+    /// `huifuDelayAcctEnabled`（延时分账总开关，默认关；`1` 才开启）
+    pub delay_acct_enabled: String,
+    /// `huifuProfitSharingMaxRatio`（平台服务费占确认金额上限 %，默认 20.00）
+    pub profit_sharing_max_ratio: String,
+    /// `huifuDelayConfirmPath`（延时分账确认接口路径，联调后配置；
+    /// 空 = 确认调用未接通、明确报错，不猜路径）
+    pub delay_confirm_path: String,
+    /// `profitSharingEnabled`（全局分账总开关）
+    pub profit_sharing_enabled: String,
+    /// `splitPaymentMethod`（`2` = 线上分账）
+    pub split_payment_method: String,
+    /// `profitSharingOnlineChannel`（线上分账渠道，`huifu` 才走延时）
+    pub profit_sharing_online_channel: String,
+}
+
+impl HuifuConfig {
+    /// 延时分账总开关是否开启（缺失/非 `1` 一律关，现行口径不变）。
+    #[must_use]
+    pub fn delay_enabled(&self) -> bool {
+        self.delay_acct_enabled.trim() == "1"
+    }
+
+    /// 平台服务费上限比例（%→小数）；配置缺失/非法回退 v6 默认 20%。
+    #[must_use]
+    pub fn max_split_ratio(&self) -> Decimal {
+        self.profit_sharing_max_ratio
+            .trim()
+            .parse::<Decimal>()
+            .ok()
+            .filter(|v| *v > Decimal::ZERO && *v <= Decimal::from(100))
+            .map(|v| v / Decimal::from(100))
+            .unwrap_or_else(|| Decimal::new(20, 2))
+    }
 }
 
 impl HuifuConfig {
@@ -124,6 +179,12 @@ pub async fn load_huifu_config(repos: &Repositories) -> Result<HuifuConfig> {
         private_key: get("huifuRsaPrivateKey"),
         public_key: get("huifuPublicKey"),
         gateway: get("huifuGateway"),
+        delay_acct_enabled: get("huifuDelayAcctEnabled"),
+        profit_sharing_max_ratio: get("huifuProfitSharingMaxRatio"),
+        delay_confirm_path: get("huifuDelayConfirmPath"),
+        profit_sharing_enabled: get("profitSharingEnabled"),
+        split_payment_method: get("splitPaymentMethod"),
+        profit_sharing_online_channel: get("profitSharingOnlineChannel"),
     })
 }
 
@@ -550,6 +611,169 @@ pub fn huifu_sub_appid_config_key(client_type: &str) -> &'static str {
     }
 }
 
+// ————————————————— 延时分账判定与确认骨架（v5.8.67 优化1） —————————————————
+
+/// 延时分账订单事实（v6 `delayHuifuMerchant` 的判定输入）。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HuifuDelayOrderFacts {
+    /// 订单所属店铺（`<=0` 为平台自营单，不走延时）。
+    pub shop_id: i32,
+    /// 订单或任一明细含供应商商品。
+    pub has_vendor_goods: bool,
+    /// 明细跨店（与订单店铺不一致）。
+    pub multi_shop_items: bool,
+    /// 已拆单（存在未取消子单，或本单本身是子单）。
+    pub split_order: bool,
+    /// 店铺有效汇付子商户号（`sub_merchant` status=1），无则空串。
+    pub sub_mch_id: String,
+}
+
+/// 延时分账判定结果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HuifuDelayDecision {
+    /// 总开关关：现行口径（平台收款、`delay_acct_flag="N"`），不告警。
+    Disabled,
+    /// 开关开但条件不满足：回落 `N`，调用方必须 warn 告警（不静默）。
+    Fallback(&'static str),
+    /// 走延时：由该子商户收款、`delay_acct_flag="Y"`。
+    Delay { sub_mch_id: String },
+}
+
+/// 延时分账纯判定（v6 `ProfitSharingPaymentSnapshotResolver` 口径 +
+/// 本站总开关）。冻结的资金只能靠交易确认放出，故只冻结后续一定能
+/// 确认的订单：单一店铺、非供应商、未拆单且店铺有有效汇付子商户。
+#[must_use]
+pub fn huifu_delay_decision(
+    cfg: &HuifuConfig,
+    facts: &HuifuDelayOrderFacts,
+) -> HuifuDelayDecision {
+    if !cfg.delay_enabled() {
+        return HuifuDelayDecision::Disabled;
+    }
+    // 全局分账门（v6：isProfitSharingEnabled + splitPaymentMethod=2 +
+    // 线上渠道=huifu）。profitSharingEnabled 缺失按配置默认值 1 处理，
+    // 与 settlement::resolve_online_split 同口径（仅 "0" 视为关）。
+    if cfg.profit_sharing_enabled.trim() == "0" {
+        return HuifuDelayDecision::Fallback("分账总开关 profitSharingEnabled 已关闭");
+    }
+    if cfg.split_payment_method.trim() != "2" {
+        return HuifuDelayDecision::Fallback("splitPaymentMethod 非 2（未选线上分账）");
+    }
+    if !cfg
+        .profit_sharing_online_channel
+        .trim()
+        .eq_ignore_ascii_case("huifu")
+    {
+        return HuifuDelayDecision::Fallback("profitSharingOnlineChannel 非 huifu");
+    }
+    if facts.shop_id <= 0 {
+        return HuifuDelayDecision::Fallback("平台自营订单无店铺子商户");
+    }
+    if facts.has_vendor_goods {
+        return HuifuDelayDecision::Fallback("含供应商商品，汇付延时不支持供应商分账");
+    }
+    if facts.multi_shop_items {
+        return HuifuDelayDecision::Fallback("订单明细跨店，非单一店铺");
+    }
+    if facts.split_order {
+        return HuifuDelayDecision::Fallback("已拆单订单不走延时冻结");
+    }
+    let sub_mch_id = facts.sub_mch_id.trim();
+    if sub_mch_id.is_empty() {
+        return HuifuDelayDecision::Fallback("店铺无有效汇付子商户（未进件/未绑定/已停用）");
+    }
+    HuifuDelayDecision::Delay {
+        sub_mch_id: sub_mch_id.to_string(),
+    }
+}
+
+/// 延时分账确认请求（照 v6 `CreateProfitSharingOrderRequest` 汇付字段
+/// 形态：子商户发起确认、平台只拿服务费，店铺所得 =
+/// `confirm_amount - platform_fee`）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuifuDelayConfirmRequest {
+    /// 店铺子商户号（原交易收款商户，确认发起方 `huifu_id`）。
+    pub sub_mch_id: String,
+    /// 平台商户号（服务费接收方）。
+    pub platform_merchant_id: String,
+    /// 商户分账单号（幂等键，落 `profit_sharing_order.out_order_no`）。
+    pub out_order_no: String,
+    /// 原支付交易号（汇付全局流水号或我方请求流水号）。
+    pub transaction_id: String,
+    /// 原支付请求日期 yyyyMMdd（跨天确认定位原交易，必填）。
+    pub org_req_date: String,
+    /// 本次确认请求日期 yyyyMMdd（落 `confirm_req_date`，查询定位用）。
+    pub req_date: String,
+    /// 渠道确认总金额（已扣交易手续费，落 `confirm_amount`）。
+    pub confirm_amount: Decimal,
+    /// 平台服务费（分账单 `split_amount`）。
+    pub platform_fee: Decimal,
+}
+
+/// 确认请求校验：金额/日期/商户号齐全且服务费不超上限比例。
+///
+/// # Errors
+/// 任一必填缺失、金额非正、服务费超过确认金额或上限比例时返回业务错误。
+pub fn validate_delay_confirm(
+    cfg: &HuifuConfig,
+    req: &HuifuDelayConfirmRequest,
+) -> Result<()> {
+    if !cfg.delay_enabled() {
+        return Err(Error::biz(1001, "汇付延时分账未开启（huifuDelayAcctEnabled）"));
+    }
+    if req.sub_mch_id.trim().is_empty() {
+        return Err(Error::biz(1001, "汇付延时分账确认缺少店铺子商户号"));
+    }
+    if req.platform_merchant_id.trim().is_empty() {
+        return Err(Error::biz(1001, "汇付延时分账确认缺少平台商户号"));
+    }
+    if req.out_order_no.trim().is_empty() || req.transaction_id.trim().is_empty() {
+        return Err(Error::biz(1001, "汇付延时分账确认缺少分账单号/原交易号"));
+    }
+    let valid_date = |d: &str| d.len() == 8 && d.chars().all(|c| c.is_ascii_digit());
+    if !valid_date(req.org_req_date.trim()) || !valid_date(req.req_date.trim()) {
+        return Err(Error::biz(
+            1001,
+            "汇付延时分账确认缺少原支付/确认请求日期（yyyyMMdd）",
+        ));
+    }
+    if req.confirm_amount <= Decimal::ZERO {
+        return Err(Error::biz(1001, "汇付延时分账确认金额必须大于 0"));
+    }
+    if req.platform_fee < Decimal::ZERO || req.platform_fee > req.confirm_amount {
+        return Err(Error::biz(1001, "平台服务费不得为负或超过确认总金额"));
+    }
+    if req.platform_fee > req.confirm_amount * cfg.max_split_ratio() {
+        return Err(Error::biz(
+            1001,
+            "平台服务费超过汇付分账上限比例（huifuProfitSharingMaxRatio）",
+        ));
+    }
+    Ok(())
+}
+
+/// 确认请求业务参数组装（字段名照 v6 接口形态，联调时按汇付文档核对；
+/// `acct_split_bunch` 为分账接收方明细 JSON 字符串，与 wx_data 同为
+/// 字符串形态）。调用前须先过 [`validate_delay_confirm`]。
+#[must_use]
+pub fn huifu_delay_confirm_data(req: &HuifuDelayConfirmRequest) -> Value {
+    let bunch = json!({
+        "acct_infos": [{
+            "huifu_id": req.platform_merchant_id,
+            "div_amt": amount2(req.platform_fee),
+        }]
+    });
+    json!({
+        "req_date": req.req_date,
+        "req_seq_id": req.out_order_no,
+        "huifu_id": req.sub_mch_id,
+        "org_req_date": req.org_req_date,
+        "org_req_seq_id": req.transaction_id,
+        "confirm_amt": amount2(req.confirm_amount),
+        "acct_split_bunch": bunch.to_string(),
+    })
+}
+
 /// 下单业务参数（原版 `pay` 的 data 组装）。
 #[must_use]
 #[allow(clippy::too_many_arguments)]
@@ -564,6 +788,37 @@ pub fn huifu_jspay_data(
     openid: Option<&str>,
     sub_appid: Option<&str>,
 ) -> Value {
+    huifu_jspay_data_delay(
+        req_date,
+        req_seq_id,
+        merchant_id,
+        order_sn,
+        trade_type,
+        trans_amt,
+        notify_url,
+        openid,
+        sub_appid,
+        false,
+    )
+}
+
+/// 下单业务参数（延时分账版）：`delay=true` 时 `merchant_id` 须传店铺
+/// 子商户号且 `delay_acct_flag="Y"`（v6：延时交易由店铺子商户收款，
+/// 确认时平台只拿服务费）；`delay=false` 与现行口径逐字一致。
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub fn huifu_jspay_data_delay(
+    req_date: &str,
+    req_seq_id: &str,
+    merchant_id: &str,
+    order_sn: &str,
+    trade_type: &str,
+    trans_amt: Decimal,
+    notify_url: &str,
+    openid: Option<&str>,
+    sub_appid: Option<&str>,
+    delay: bool,
+) -> Value {
     let mut data = json!({
         "req_date": req_date,
         "req_seq_id": req_seq_id,
@@ -572,7 +827,7 @@ pub fn huifu_jspay_data(
         "trade_type": trade_type,
         "trans_amt": amount2(trans_amt),
         "notify_url": notify_url,
-        "delay_acct_flag": "N",
+        "delay_acct_flag": if delay { "Y" } else { "N" },
     });
     if let Some(openid) = openid.filter(|v| !v.trim().is_empty()) {
         // 原版 wx_data 为 JSON 字符串（非嵌套对象）；v6 A7：sub_appid 与
@@ -809,16 +1064,30 @@ impl HuifuService {
                 "未获取到微信授权信息，请重新进入页面授权后再支付",
             ));
         }
-        let data = huifu_jspay_data(
+        // 延时分账判定（v6 优化1）：开关关逐字现行口径；开但条件不
+        // 满足回落 N 并 warn 告警（不静默）；满足才子商户收款 + Y。
+        let (trade_merchant_id, delay) = match self.delay_decision(&cfg, order.order_id).await {
+            HuifuDelayDecision::Delay { sub_mch_id } => (sub_mch_id, true),
+            HuifuDelayDecision::Fallback(reason) => {
+                tracing::warn!(
+                    "汇付延时分账已开启但本单回落非延时: order_id={}, pay_sn={pay_sn}, 原因={reason}",
+                    order.order_id
+                );
+                (cfg.merchant_id.clone(), false)
+            }
+            HuifuDelayDecision::Disabled => (cfg.merchant_id.clone(), false),
+        };
+        let data = huifu_jspay_data_delay(
             &req_date,
             &req_seq_id,
-            &cfg.merchant_id,
+            &trade_merchant_id,
             &order.order_sn,
             trade_type,
             order.unpaid_amount,
             &notify_url,
             openid.as_deref(),
             sub_appid.as_deref(),
+            delay,
         );
         let resp = self.post(&cfg, PATH_JSPAY, &data).await?;
         if let Some(resp_code) = resp.get("resp_code").and_then(Value::as_str) {
@@ -833,7 +1102,7 @@ impl HuifuService {
         let updated =
             sqlx::query("UPDATE paylog SET transaction_id=$1, notify_data=$2 WHERE pay_sn=$3")
                 .bind(&req_seq_id)
-                .bind(huifu_meta_json(&req_date, &cfg.merchant_id))
+                .bind(huifu_meta_json(&req_date, &trade_merchant_id))
                 .bind(pay_sn)
                 .execute(&self.repos.pool)
                 .await;
@@ -841,6 +1110,98 @@ impl HuifuService {
             tracing::warn!("汇付暂存 req_seq_id 到 paylog 失败: pay_sn={pay_sn}, err={e}");
         }
         Ok(build_pay_info(wallet, client_type, pay_sn, pay_code, &resp))
+    }
+
+    /// 本单延时分账判定：开关关直接 Disabled（零额外查询、现行口径
+    /// 不变）；开启才查订单事实（店铺/供应商/跨店/拆单/子商户）。
+    /// 查询失败按 Fallback 处理并告警，绝不带病冻结资金。
+    async fn delay_decision(&self, cfg: &HuifuConfig, order_id: i32) -> HuifuDelayDecision {
+        if !cfg.delay_enabled() {
+            return HuifuDelayDecision::Disabled;
+        }
+        match self.delay_order_facts(order_id).await {
+            Ok(facts) => huifu_delay_decision(cfg, &facts),
+            Err(e) => {
+                tracing::warn!("汇付延时分账订单事实查询失败，回落非延时: order_id={order_id}, err={e}");
+                HuifuDelayDecision::Fallback("订单事实查询失败")
+            }
+        }
+    }
+
+    /// 订单事实查询（v6 `delayHuifuMerchant` 输入）：店铺、供应商商品、
+    /// 跨店明细、拆单（本单为子单或有未取消子单）、有效汇付子商户。
+    /// 子商户渠道值大小写不敏感（存量有 HUIFU/huifu 两种写法）。
+    async fn delay_order_facts(&self, order_id: i32) -> Result<HuifuDelayOrderFacts> {
+        let row: Option<(i32, Option<i32>, bool, bool, i64)> = sqlx::query_as(
+            "SELECT o.shop_id, o.parent_order_id, \
+                    EXISTS(SELECT 1 FROM order_item i WHERE i.order_id = o.order_id \
+                           AND i.vendor_id IS NOT NULL AND i.vendor_id > 0), \
+                    EXISTS(SELECT 1 FROM order_item i WHERE i.order_id = o.order_id \
+                           AND i.shop_id <> o.shop_id), \
+                    (SELECT COUNT(*) FROM \"order\" c WHERE c.parent_order_id = o.order_id \
+                     AND c.order_status <> 3 AND c.is_del = 0) \
+             FROM \"order\" o WHERE o.order_id = $1 LIMIT 1",
+        )
+        .bind(order_id)
+        .fetch_optional(&self.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let Some((shop_id, parent_order_id, has_vendor, multi_shop, children)) = row else {
+            return Ok(HuifuDelayOrderFacts::default());
+        };
+        let sub_mch_id: Option<String> = if shop_id > 0 {
+            sqlx::query_scalar(
+                "SELECT sub_mch_id FROM sub_merchant \
+                 WHERE shop_id = $1 AND UPPER(pay_channel) = 'HUIFU' \
+                   AND status = 1 AND is_del = 0 AND sub_mch_id <> '' \
+                 ORDER BY id LIMIT 1",
+            )
+            .bind(i64::from(shop_id))
+            .fetch_optional(&self.repos.pool)
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?
+        } else {
+            None
+        };
+        Ok(HuifuDelayOrderFacts {
+            shop_id,
+            has_vendor_goods: has_vendor,
+            multi_shop_items: multi_shop,
+            split_order: parent_order_id.is_some_and(|p| p > 0) || children > 0,
+            sub_mch_id: sub_mch_id.unwrap_or_default(),
+        })
+    }
+
+    /// 延时分账确认调用骨架（v6 优化1）：校验通过且确认接口路径已
+    /// 配置才走信封 POST；路径未配置明确报错「未接通」，不猜路径、
+    /// 不伪造成功。成功返回渠道业务 data（调用方落
+    /// `confirm_amount`/`confirm_req_date` 与分账单状态）。
+    ///
+    /// 前置（本线未做）：店铺子商户进件/受理关系、确认接口路径与
+    /// 字段联调校准、可确认金额查询（v6 `queryConfirmable`）接线。
+    ///
+    /// # Errors
+    /// 开关未开、请求校验失败、确认路径未配置、网关/验签失败。
+    pub async fn delay_confirm(&self, req: &HuifuDelayConfirmRequest) -> Result<Value> {
+        let cfg = self.config().await?;
+        cfg.require_configured()?;
+        validate_delay_confirm(&cfg, req)?;
+        let path = cfg.delay_confirm_path.trim();
+        if path.is_empty() {
+            return Err(Error::biz(
+                1001,
+                "汇付延时分账确认接口未接通：请联调后配置 huifuDelayConfirmPath",
+            ));
+        }
+        let data = huifu_delay_confirm_data(req);
+        let resp = self.post(&cfg, path, &data).await?;
+        if let Some(resp_code) = resp.get("resp_code").and_then(Value::as_str) {
+            if !resp_code.starts_with("00000000") && resp_code != "00000100" {
+                let desc = resp.get("resp_desc").and_then(Value::as_str).unwrap_or("");
+                return Err(Error::biz(1001, format!("汇付延时分账确认失败：{desc}")));
+            }
+        }
+        Ok(resp)
     }
 
     /// 退款（原版 `payRefund`）：返回 `SUCCESS`/`PROCESSING`/`FAIL`。
@@ -1397,6 +1758,155 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         assert_eq!(env["product_id"], "PROD1");
         assert_eq!(env["data"], "{\"a\":1}");
         assert_eq!(env["sign"], "SIGN==");
+    }
+
+    fn delay_cfg() -> HuifuConfig {
+        HuifuConfig {
+            merchant_id: "6666000100000001".into(),
+            delay_acct_enabled: "1".into(),
+            profit_sharing_enabled: "1".into(),
+            split_payment_method: "2".into(),
+            profit_sharing_online_channel: "huifu".into(),
+            ..Default::default()
+        }
+    }
+
+    fn delay_facts() -> HuifuDelayOrderFacts {
+        HuifuDelayOrderFacts {
+            shop_id: 7,
+            has_vendor_goods: false,
+            multi_shop_items: false,
+            split_order: false,
+            sub_mch_id: "6666000200000002".into(),
+        }
+    }
+
+    #[test]
+    fn delay_disabled_by_default_is_current_behaviour() {
+        // 默认关（缺失/0/其它）：Disabled，下单数据逐字现行口径
+        for v in ["", "0", "2", "true"] {
+            let cfg = HuifuConfig {
+                delay_acct_enabled: v.into(),
+                ..delay_cfg()
+            };
+            assert_eq!(
+                huifu_delay_decision(&cfg, &delay_facts()),
+                HuifuDelayDecision::Disabled,
+                "{v}"
+            );
+        }
+        let data = huifu_jspay_data_delay(
+            "20261212", "P1-ab12cd34", "6666000100000001", "SN1", "T_NATIVE",
+            Decimal::new(100, 0), "", None, false,
+        );
+        assert_eq!(data["delay_acct_flag"], "N");
+        assert_eq!(data["huifu_id"], "6666000100000001");
+    }
+
+    #[test]
+    fn delay_eligible_single_shop_with_sub_merchant() {
+        assert_eq!(
+            huifu_delay_decision(&delay_cfg(), &delay_facts()),
+            HuifuDelayDecision::Delay {
+                sub_mch_id: "6666000200000002".into()
+            }
+        );
+        let data = huifu_jspay_data_delay(
+            "20261212", "P1-ab12cd34", "6666000200000002", "SN1", "T_NATIVE",
+            Decimal::new(100, 0), "", None, true,
+        );
+        assert_eq!(data["delay_acct_flag"], "Y");
+        assert_eq!(data["huifu_id"], "6666000200000002");
+    }
+
+    #[test]
+    fn delay_fallbacks_are_explicit_not_silent() {
+        // 开关开但任一条件不满足 → Fallback(原因)，调用方 warn 后回落 N
+        let mut cfg = delay_cfg();
+        cfg.split_payment_method = "1".into();
+        assert!(matches!(
+            huifu_delay_decision(&cfg, &delay_facts()),
+            HuifuDelayDecision::Fallback(_)
+        ));
+        let mut cfg = delay_cfg();
+        cfg.profit_sharing_online_channel = "wechat".into();
+        assert!(matches!(
+            huifu_delay_decision(&cfg, &delay_facts()),
+            HuifuDelayDecision::Fallback(_)
+        ));
+        let mut cfg = delay_cfg();
+        cfg.profit_sharing_enabled = "0".into();
+        assert!(matches!(
+            huifu_delay_decision(&cfg, &delay_facts()),
+            HuifuDelayDecision::Fallback(_)
+        ));
+        for facts in [
+            HuifuDelayOrderFacts { shop_id: 0, ..delay_facts() },
+            HuifuDelayOrderFacts { has_vendor_goods: true, ..delay_facts() },
+            HuifuDelayOrderFacts { multi_shop_items: true, ..delay_facts() },
+            HuifuDelayOrderFacts { split_order: true, ..delay_facts() },
+            HuifuDelayOrderFacts { sub_mch_id: "  ".into(), ..delay_facts() },
+        ] {
+            assert!(
+                matches!(
+                    huifu_delay_decision(&delay_cfg(), &facts),
+                    HuifuDelayDecision::Fallback(_)
+                ),
+                "{facts:?}"
+            );
+        }
+    }
+
+    fn confirm_req() -> HuifuDelayConfirmRequest {
+        HuifuDelayConfirmRequest {
+            sub_mch_id: "6666000200000002".into(),
+            platform_merchant_id: "6666000100000001".into(),
+            out_order_no: "PS_100_1".into(),
+            transaction_id: "HF202612120001".into(),
+            org_req_date: "20261210".into(),
+            req_date: "20261212".into(),
+            confirm_amount: Decimal::new(9940, 2),
+            platform_fee: Decimal::new(500, 2),
+        }
+    }
+
+    #[test]
+    fn delay_confirm_validation_and_data_shape() {
+        let cfg = delay_cfg();
+        assert!(validate_delay_confirm(&cfg, &confirm_req()).is_ok());
+        let data = huifu_delay_confirm_data(&confirm_req());
+        assert_eq!(data["huifu_id"], "6666000200000002");
+        assert_eq!(data["req_seq_id"], "PS_100_1");
+        assert_eq!(data["org_req_date"], "20261210");
+        assert_eq!(data["confirm_amt"], "99.40");
+        let bunch = data["acct_split_bunch"].as_str().expect("明细为 JSON 字符串");
+        assert!(bunch.contains("6666000100000001"));
+        assert!(bunch.contains("\"div_amt\":\"5.00\""));
+
+        // 开关关 / 缺子商户 / 缺日期 / 服务费超上限（默认 20%）均拒绝
+        let off = HuifuConfig::default();
+        assert!(validate_delay_confirm(&off, &confirm_req()).is_err());
+        let mut req = confirm_req();
+        req.sub_mch_id = String::new();
+        assert!(validate_delay_confirm(&cfg, &req).is_err());
+        let mut req = confirm_req();
+        req.org_req_date = "2026-12-10".into();
+        assert!(validate_delay_confirm(&cfg, &req).is_err());
+        let mut req = confirm_req();
+        req.platform_fee = Decimal::new(3000, 2); // 30 > 99.40*20%
+        assert!(validate_delay_confirm(&cfg, &req).is_err());
+        let mut req = confirm_req();
+        req.platform_fee = Decimal::new(10000, 2); // 超确认总额
+        assert!(validate_delay_confirm(&cfg, &req).is_err());
+        // 上限配置可调：配 50% 后 30 元服务费放行；非法配置回退 20%
+        let mut cfg50 = delay_cfg();
+        cfg50.profit_sharing_max_ratio = "50.00".into();
+        let mut req = confirm_req();
+        req.platform_fee = Decimal::new(3000, 2);
+        assert!(validate_delay_confirm(&cfg50, &req).is_ok());
+        let mut cfg_bad = delay_cfg();
+        cfg_bad.profit_sharing_max_ratio = "abc".into();
+        assert_eq!(cfg_bad.max_split_ratio(), Decimal::new(20, 2));
     }
 
     #[test]

@@ -51,6 +51,8 @@ target: TemplateTarget;
 cover: string;
 description?: string;
 moduleCount?: number;
+/** 模板页型（平台列表透传时有值；PC 首页/登录/搜索三面按此过滤【原版有·v6.0.1】） */
+pageType?: number;
 }
 
 /** 导入包：page.data 是源站 DecorateVO.data 原文（{ pageModule, moduleList}） */
@@ -88,15 +90,18 @@ return (Array.isArray(data)? data: [])
 .filter((c) => c.id > 0 && c.name);
 }
 
-/** 拉取某端模板列表，可按分类/关键词过滤（过滤走平台服务端参数） */
+/** 拉取某端模板列表，可按分类/关键词/页型过滤（过滤走平台服务端参数；
+* 平台未支持 pageType 参数时列表项带 pageType 的在本地再过滤，导入包另有复核） */
 export async function fetchTemplates(
 target: TemplateTarget,
 categoryId?: number,
 q?: string,
+pageType?: number,
 ): Promise<TemplateItem[]> {
 const params = new URLSearchParams({ target});
 if (categoryId) params.set('categoryId', String(categoryId));
 if (q?.trim()) params.set('q', q.trim());
+if (pageType) params.set('pageType', String(pageType));
 const data = await fetchData<any[]>(`/api/templates?${params.toString()}`);
 return (Array.isArray(data)? data: [])
 .map((raw) => ({
@@ -108,8 +113,10 @@ target: (String(raw?.target) === 'pc'? 'pc': 'mobile') as TemplateTarget,
 cover: String(raw?.cover?? '').trim(),
 description: raw?.description,
 moduleCount: typeof raw?.moduleCount === 'number'? raw.moduleCount: undefined,
+pageType: Number(raw?.pageType) || undefined,
 }))
-.filter((item) => item.id > 0 && item.target === target);
+.filter((item) => item.id > 0 && item.target === target)
+.filter((item) => !pageType || !item.pageType || item.pageType === pageType);
 }
 
 /** 拉取导入包（平台快照，含完整页面数据） */

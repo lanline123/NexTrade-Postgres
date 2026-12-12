@@ -24,6 +24,7 @@ import {
     isTopModule
 } from "../contract/moduleRegistry";
 import { ensureFixedModules, updateModuleListWithUrls } from "../contract/normalize";
+import { normalizeChannelConfig, type ChannelKey } from "../contract/channel";
 
 interface EditorState {
     decorateId: string | number;
@@ -32,7 +33,12 @@ interface EditorState {
     pageType: number;
     decorateTitle: string;
     pageModule: PageModule;
+    /** 当前编辑频道的模块列表（未分频道时即整页 moduleList） */
     moduleList: DecorateModuleBase[];
+    /** 另一频道的模块列表【原版有·v6.0.1 分频道】：与 moduleList 交换编辑，保存时按频道归位 */
+    otherChannelList: DecorateModuleBase[];
+    /** 当前编辑频道：mall=商城（moduleList）/ delivery=配送（deliveryModuleList） */
+    activeChannel: ChannelKey;
     activeModuleIndex: number | null;
     editMode: EditMode;
     hasDraft: boolean;
@@ -60,6 +66,8 @@ let state: EditorState = {
     decorateTitle: "",
     pageModule: {},
     moduleList: [],
+    otherChannelList: [],
+    activeChannel: "mall",
     activeModuleIndex: null,
     editMode: null,
     hasDraft: false,
@@ -98,6 +106,8 @@ const cloneDeep = <T>(obj: T): T => JSON.parse(JSON.stringify(obj));
 interface DocSnapshot {
     pageModule: PageModule;
     moduleList: DecorateModuleBase[];
+    otherChannelList: DecorateModuleBase[];
+    activeChannel: ChannelKey;
 }
 
 /** 历史栈上限：整页快照每份约数十 KB，100 步足够覆盖一次编辑会话且不撑内存 */
@@ -118,15 +128,25 @@ let lastCoalesceKey: string | null = null;
 let lastCoalesceAt = 0;
 
 function docSnapshot(): DocSnapshot {
-    return { pageModule: cloneDeep(state.pageModule), moduleList: cloneDeep(state.moduleList) };
+    return {
+        pageModule: cloneDeep(state.pageModule),
+        moduleList: cloneDeep(state.moduleList),
+        otherChannelList: cloneDeep(state.otherChannelList),
+        activeChannel: state.activeChannel
+    };
 }
 
 function docJsonOf(doc: DocSnapshot): string {
-    return JSON.stringify({ pageModule: doc.pageModule, moduleList: doc.moduleList });
+    return JSON.stringify({
+        pageModule: doc.pageModule,
+        moduleList: doc.moduleList,
+        otherChannelList: doc.otherChannelList,
+        activeChannel: doc.activeChannel
+    });
 }
 
 function currentDocJson(): string {
-    return docJsonOf({ pageModule: state.pageModule, moduleList: state.moduleList });
+    return docJsonOf(docSnapshot());
 }
 
 function historyFlags(): { canUndo: boolean; canRedo: boolean } {
@@ -184,6 +204,8 @@ function applyHistorySnapshot(snap: DocSnapshot) {
     set({
         pageModule: cloneDeep(snap.pageModule),
         moduleList: list,
+        otherChannelList: cloneDeep(snap.otherChannelList ?? []),
+        activeChannel: snap.activeChannel ?? "mall",
         activeModuleIndex,
         editMode,
         isDirty: docJsonOf(snap) !== savedDocJson,
@@ -347,6 +369,7 @@ export const editorStore = {
         decorateTitle?: string;
         pageModule?: PageModule;
         moduleList?: DecorateModuleBase[];
+        deliveryModuleList?: DecorateModuleBase[];
         hasDraft?: boolean;
         localeId?: string | number;
         parentId?: string | number;
@@ -356,6 +379,9 @@ export const editorStore = {
         const pageModule = data.pageModule ? cloneDeep(data.pageModule) : {};
         const list = normalizeProductDetailStyles(updateModuleListWithUrls(cloneDeep(data.moduleList ?? [])));
         ensureFixedModules(list, data.pageType ?? 1);
+        const deliveryList = normalizeProductDetailStyles(
+            updateModuleListWithUrls(cloneDeep(data.deliveryModuleList ?? []))
+        );
         pdVariantsStash = null;
         set({
             decorateId: data.decorateId,
@@ -364,6 +390,8 @@ export const editorStore = {
             decorateTitle: data.decorateTitle ?? "",
             pageModule,
             moduleList: list,
+            otherChannelList: deliveryList,
+            activeChannel: "mall",
             hasDraft: data.hasDraft ?? false,
             localeId: data.localeId ?? 0,
             parentId: data.parentId ?? 0,
@@ -388,6 +416,8 @@ export const editorStore = {
         set({
             pageModule: draftData.pageModule ? cloneDeep(draftData.pageModule) : state.pageModule,
             moduleList: list,
+            otherChannelList: normalizeProductDetailStyles(cloneDeep(draftData.deliveryModuleList ?? [])),
+            activeChannel: "mall",
             hasDraft: false,
             activeModuleIndex: null,
             editMode: null,
@@ -399,14 +429,21 @@ export const editorStore = {
     },
 
     /** 应用模板（url 回填 + 固定模块注入，pageModule 合并而非替换）；整页替换可撤销 */
-    applyTemplate(json: { moduleList?: DecorateModuleBase[]; pageModule?: PageModule }) {
+    applyTemplate(json: { moduleList?: DecorateModuleBase[]; deliveryModuleList?: DecorateModuleBase[]; pageModule?: PageModule }) {
         recordHistory();
         const list = normalizeProductDetailStyles(updateModuleListWithUrls(cloneDeep(json.moduleList ?? [])));
         ensureFixedModules(list, state.pageType);
         pdVariantsStash = null;
+        // 模板整页替换：模板未带分频道时清掉旧频道配置与配送列表，避免新旧拼接
+        const mergedPageModule: PageModule = { ...state.pageModule, ...(json.pageModule ?? {}) };
+        if (!json.pageModule?.channel) delete mergedPageModule.channel;
         set({
             moduleList: list,
-            pageModule: { ...state.pageModule, ...(json.pageModule ?? {}) },
+            otherChannelList: normalizeProductDetailStyles(
+                updateModuleListWithUrls(cloneDeep(json.deliveryModuleList ?? []))
+            ),
+            activeChannel: "mall",
+            pageModule: mergedPageModule,
             isDirty: true,
             ...historyFlags()
         });
@@ -605,12 +642,75 @@ export const editorStore = {
 
     // -------------------- 数据获取 --------------------
 
-    /** 获取保存数据（契约出口）：整体透传，不做任何字段剔除 */
+    // -------------------- 首页分频道【原版有·v6.0.1】 --------------------
+
+    /** 两频道列表归位视图（商城/配送），供保存与跨会话回填 */
+    getChannelLists(): { moduleList: DecorateModuleBase[]; deliveryModuleList: DecorateModuleBase[] } {
+        return state.activeChannel === "mall"
+            ? { moduleList: cloneDeep(state.moduleList), deliveryModuleList: cloneDeep(state.otherChannelList) }
+            : { moduleList: cloneDeep(state.otherChannelList), deliveryModuleList: cloneDeep(state.moduleList) };
+    },
+
+    /** 切换编辑频道：两列表交换，选中清空；视图动作不置脏、不入历史 */
+    setActiveChannel(key: ChannelKey) {
+        if (key === state.activeChannel) return;
+        set({
+            activeChannel: key,
+            moduleList: state.otherChannelList,
+            otherChannelList: state.moduleList,
+            activeModuleIndex: null,
+            editMode: null
+        });
+    },
+
+    /**
+     * 开启分频道：现有模块归商城频道，配送频道为空时预置 preset
+     * （首焦轮播A2 + 门店导航，由调用方经注册表组装）；此前关过则保留名称等设置。
+     */
+    enableChannel(preset: DecorateModuleBase[]) {
+        recordHistory();
+        const channel = { ...normalizeChannelConfig(state.pageModule.channel), enabled: 1 as const };
+        const lists = editorStore.getChannelLists();
+        set({
+            pageModule: { ...state.pageModule, channel },
+            moduleList: lists.moduleList,
+            otherChannelList: lists.deliveryModuleList.length > 0 ? lists.deliveryModuleList : preset,
+            activeChannel: "mall",
+            activeModuleIndex: null,
+            editMode: "page",
+            isDirty: true,
+            ...historyFlags()
+        });
+    },
+
+    /** 关闭分频道：只置 enabled=0，两频道模块与设置保留（v6 口径），编辑回到商城频道 */
+    disableChannel() {
+        recordHistory();
+        const channel = { ...normalizeChannelConfig(state.pageModule.channel), enabled: 0 as const };
+        const lists = editorStore.getChannelLists();
+        set({
+            pageModule: { ...state.pageModule, channel },
+            moduleList: lists.moduleList,
+            otherChannelList: lists.deliveryModuleList,
+            activeChannel: "mall",
+            activeModuleIndex: null,
+            editMode: "page",
+            isDirty: true,
+            ...historyFlags()
+        });
+    },
+
+    /** 获取保存数据（契约出口）：整体透传；分频道时配送列表随整页一次保存/发布 */
     getSaveData(): DecorateData {
-        return {
+        const lists = editorStore.getChannelLists();
+        const data: DecorateData = {
             pageModule: cloneDeep(state.pageModule),
-            moduleList: cloneDeep(state.moduleList)
+            moduleList: lists.moduleList
         };
+        if (state.pageModule.channel || lists.deliveryModuleList.length > 0) {
+            data.deliveryModuleList = lists.deliveryModuleList;
+        }
+        return data;
     },
 
     /** 获取指定模块数据 */
@@ -672,6 +772,8 @@ export const editorStore = {
             decorateTitle: "",
             pageModule: {},
             moduleList: [],
+            otherChannelList: [],
+            activeChannel: "mall",
             activeModuleIndex: null,
             editMode: null,
             hasDraft: false,

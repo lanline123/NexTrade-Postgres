@@ -1265,7 +1265,7 @@ impl ShopClientRepository {
         let (limit, offset) = page.limit_offset();
         let sql = crate::db::to_pg_placeholders(&format!(
             "SELECT shop_id, shop_title, \
-             CASE WHEN ? IS NULL OR ? IS NULL THEN CAST(0 AS DECIMAL(20,6)) \
+             CASE WHEN ? IS NULL OR ? IS NULL THEN CAST(NULL AS DECIMAL(20,6)) \
                   ELSE CAST(6371000 * acos(cos(radians(?)) * cos(radians(shop_latitude)) \
                        * cos(radians(shop_longitude) - radians(?)) \
                        + sin(radians(?)) * sin(radians(shop_latitude))) AS DECIMAL(20,6)) \
@@ -1274,7 +1274,7 @@ impl ShopClientRepository {
              shop_contact_json AS contact_json, shop_open_close_json AS open_close_json, \
              shop_region_id AS region_ids_json, shop_detailed_address AS address \
              FROM shop {where_sql} \
-             ORDER BY CASE WHEN ? IS NULL OR ? IS NULL THEN shop_id ELSE 0 END ASC, distance ASC \
+             ORDER BY CASE WHEN ? IS NULL OR ? IS NULL THEN shop_id ELSE 0 END ASC, distance ASC NULLS LAST, shop_id ASC \
              LIMIT ? OFFSET ?"
         ));
         let mut q = bind_all!(sqlx::query_as::<_, PickupRow>(&sql), &binds);

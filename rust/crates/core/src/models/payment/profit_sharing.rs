@@ -230,6 +230,10 @@ pub struct ProfitSharingOrderVO {
     pub split_amount: Decimal,
     pub service_fee: Decimal,
     pub commission_fee: Decimal,
+    /// 渠道确认总金额（汇付延时分账，已扣交易手续费）
+    pub confirm_amount: Option<Decimal>,
+    /// 渠道确认请求日期 yyyyMMdd（汇付延时分账）
+    pub confirm_req_date: Option<String>,
     /// 状态码文本（Java VO 为 String）
     pub status: String,
     pub status_desc: String,

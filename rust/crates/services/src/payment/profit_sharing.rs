@@ -5,8 +5,10 @@
 //! - `list`：DB 分页 + 店铺/供应商名回填 + `canFinish/canCancel` 计算。
 //! - `manualFinish`：`canCancel`（待分账且无 transactionId）分支**完整本地实现**
 //!   （条件更新防并发）；其余需要渠道 `finishOrder` 的分支返回明确「未迁移」。
-//! - `submitBatch`：本地校验（id 列表非空、订单存在）后，因渠道分账 API 未迁移
-//!   返回明确错误，**不落库、不伪造成功**。
+//! - `submitBatch`：本地校验（id 列表非空、订单存在）后走通用渠道
+//!   URL 转发（未配置明确报错）；汇付延时分账单（开关开 +
+//!   `pay_channel=HUIFU`）改走 `huifu::delay_confirm` 确认骨架，
+//!   确认路径/可确认金额未接通时明确报错，**不伪造成功**。
 //!
 //! # 偏差
 //!
@@ -89,6 +91,8 @@ impl ProfitSharingService {
                 split_amount: entity.split_amount,
                 service_fee: entity.service_fee,
                 commission_fee: entity.commission_fee,
+                confirm_amount: entity.confirm_amount,
+                confirm_req_date: entity.confirm_req_date.clone(),
                 status: entity.status.to_string(),
                 status_desc: status_desc(entity.status).unwrap_or("").to_string(),
                 finish_status: entity.finish_status.to_string(),
@@ -120,9 +124,12 @@ impl ProfitSharingService {
         .fetch_optional(&self.repos.pool)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
-        let url = url
-            .filter(|v| !v.trim().is_empty())
-            .ok_or_else(|| Error::biz(1001, "分账渠道未配置：profitSharingSubmitUrl"))?;
+        // 通用渠道 URL 仅非汇付延时单需要；汇付延时单走确认骨架，
+        // 故此处不强制，缺失在具体行处理时按原口径报错。
+        let url = url.filter(|v| !v.trim().is_empty());
+        let huifu_cfg = crate::payment::huifu::load_huifu_config(&self.repos)
+            .await
+            .unwrap_or_default();
         let key: Option<String> = sqlx::query_scalar(
             "SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1",
         )
@@ -138,14 +145,69 @@ impl ProfitSharingService {
         let now = now_datetime();
         let mut submitted = 0;
         for order_id in &ids {
-            let rows: Vec<(i64, String, String, String, String, rust_decimal::Decimal)> = sqlx::query_as(
-                "SELECT id,out_order_no,transaction_id,sub_mch_id,pay_channel,split_amount FROM profit_sharing_order WHERE order_id=$1 AND status IN (0,3) AND is_del=0",
+            #[allow(clippy::type_complexity)]
+            let rows: Vec<(
+                i64,
+                String,
+                String,
+                String,
+                String,
+                rust_decimal::Decimal,
+                Option<rust_decimal::Decimal>,
+            )> = sqlx::query_as(
+                "SELECT id,out_order_no,transaction_id,sub_mch_id,pay_channel,split_amount,confirm_amount FROM profit_sharing_order WHERE order_id=$1 AND status IN (0,3) AND is_del=0",
             )
             .bind(order_id)
             .fetch_all(&self.repos.pool)
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
-            for (id, out_order_no, transaction_id, sub_mch_id, pay_channel, amount) in rows {
+            for (id, out_order_no, transaction_id, sub_mch_id, pay_channel, amount, confirm_amount) in rows {
+                // 汇付延时分账确认（v6 优化1）：开关开 + 汇付单才走，
+                // 其余逐字现行通用渠道转发。confirm_amount 须由渠道
+                // 可确认金额查询落库（本线未接该查询），缺失明确报错，
+                // 不以 total-fee 猜测（手续费未知会超额确认）。
+                if huifu_cfg.delay_enabled() && pay_channel.eq_ignore_ascii_case("HUIFU") {
+                    let Some(confirm_amount) = confirm_amount.filter(|v| *v > rust_decimal::Decimal::ZERO) else {
+                        return Err(Error::biz(
+                            1001,
+                            "汇付延时分账单缺少渠道确认金额（confirm_amount），可确认金额查询未接通",
+                        ));
+                    };
+                    let org_req_date = self.huifu_org_req_date(*order_id).await;
+                    let req_date = chrono::Local::now().format("%Y%m%d").to_string();
+                    let confirm_req = crate::payment::huifu::HuifuDelayConfirmRequest {
+                        sub_mch_id: sub_mch_id.clone(),
+                        platform_merchant_id: huifu_cfg.merchant_id.clone(),
+                        out_order_no: out_order_no.clone(),
+                        transaction_id: transaction_id.clone(),
+                        org_req_date,
+                        req_date: req_date.clone(),
+                        confirm_amount,
+                        platform_fee: amount,
+                    };
+                    let resp = crate::payment::huifu::HuifuService::new(self.repos.clone())
+                        .delay_confirm(&confirm_req)
+                        .await?;
+                    let channel_id = resp
+                        .get("hf_seq_id")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("");
+                    sqlx::query(
+                        "UPDATE profit_sharing_order SET status=1,channel_order_id=$1,confirm_req_date=$2,result_desc='',modify_time=NULLIF($3, '') WHERE id=$4",
+                    )
+                    .bind(channel_id)
+                    .bind(&req_date)
+                    .bind(&now)
+                    .bind(id)
+                    .execute(&self.repos.pool)
+                    .await
+                    .map_err(|e| Error::Database(e.to_string()))?;
+                    submitted += 1;
+                    continue;
+                }
+                let url = url
+                    .as_deref()
+                    .ok_or_else(|| Error::biz(1001, "分账渠道未配置：profitSharingSubmitUrl"))?;
                 let mut req = client
                     .post(url.trim())
                     .header("Content-Type", "application/json")
@@ -191,6 +253,38 @@ impl ProfitSharingService {
         }
         tracing::info!("分账批量提交完成: {}", submitted);
         Ok(())
+    }
+
+    /// 原支付请求日期 yyyyMMdd：优先 paylog.notify_data 的
+    /// `hfReqDate` 元信息（下单暂存），旧单以 add_time 推导，
+    /// 取不到返回空串（确认校验将明确报错）。
+    async fn huifu_org_req_date(&self, order_id: i64) -> String {
+        let row: Option<(String, Option<i32>)> = sqlx::query_as(
+            "SELECT COALESCE(notify_data,''), add_time FROM paylog \
+             WHERE order_id=$1 AND pay_status=1 AND LOWER(pay_code) LIKE 'huifu%' \
+             ORDER BY paylog_id LIMIT 1",
+        )
+        .bind(order_id)
+        .fetch_optional(&self.repos.pool)
+        .await
+        .ok()
+        .flatten();
+        let Some((notify_data, add_time)) = row else {
+            return String::new();
+        };
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&notify_data) {
+            if let Some(d) = v.get("hfReqDate").and_then(serde_json::Value::as_str) {
+                if d.len() == 8 && d.chars().all(|c| c.is_ascii_digit()) {
+                    return d.to_string();
+                }
+            }
+        }
+        add_time
+            .and_then(|ts| {
+                chrono::TimeZone::timestamp_opt(&chrono::Local, i64::from(ts), 0).single()
+            })
+            .map(|dt| dt.format("%Y%m%d").to_string())
+            .unwrap_or_default()
     }
 
     /// 手动完结分账单（Java `manualFinishProfitSharing`）。

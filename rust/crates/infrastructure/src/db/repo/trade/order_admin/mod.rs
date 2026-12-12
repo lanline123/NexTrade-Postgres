@@ -219,6 +219,30 @@ mod tests {
     }
 
     #[test]
+    fn filter_confirmed_excludes_unfinished_groupon() {
+        // B12：待发货（order_status 含 1）附加拼团过滤——无拼团记录
+        // 或 join_status=2（拼团成功）才保留；无绑定参数新增。
+        let q: OrderListQuery = serde_json::from_str(r#"{"orderStatus":"1"}"#).unwrap();
+        let (sql, binds) = build_filter(&q, false).unwrap();
+        assert!(sql.contains("groupon_promotion_record"), "{sql}");
+        assert!(sql.contains("gr.join_status = 2"), "{sql}");
+        assert_eq!(sql.matches('?').count(), binds.len());
+
+        // 多状态含待发货同样附加（v6 applyShippingGrouponFilter 口径）
+        let q: OrderListQuery = serde_json::from_str(r#"{"orderStatus":"1,2"}"#).unwrap();
+        let (sql, binds) = build_filter(&q, false).unwrap();
+        assert!(sql.contains("groupon_promotion_record"), "{sql}");
+        assert_eq!(sql.matches('?').count(), binds.len());
+
+        // 非待发货 / 无状态条件不附加（全部列表仍可见待成团单）
+        for body in [r#"{"orderStatus":"2"}"#, r#"{}"#, r#"{"orderStatus":"-2"}"#] {
+            let q: OrderListQuery = serde_json::from_str(body).unwrap();
+            let (sql, _) = build_filter(&q, false).unwrap();
+            assert!(!sql.contains("groupon_promotion_record"), "{body}: {sql}");
+        }
+    }
+
+    #[test]
     fn filter_binds_are_in_same_order_as_placeholders() {
         let q: OrderListQuery = serde_json::from_str(
             r#"{"userId":9,"keyword":"TIG","payCode":"wechat","vendorId":-2,

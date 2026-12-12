@@ -425,11 +425,68 @@ async fn h_9(
 // local_delivery}.rs），原 cfg_set 占位（写通用 config JSON、GET 永不读回）下线，
 // 路由注册同步移除（同路径双注册会使 axum 启动 panic）。
 
-// get /o2o/intraCityDelivery/platformConfig/getConfig
-cfg_get!(h_12, "o2oIntraCityDeliveryConfig");
+// 平台同城配送总控：三开关存整组 JSON（o2oIntraCityDeliveryConfig，
+// 既有口径不变）；起送价计算口径 intraCityMinOrderAmountBasis
+// （原版 v5.8.63，1=券后金额 / 2=商品原价；我方增 3=活动价券前
+// 现行口径为默认）按原版逐字段口径单独存 config 一行
+// biz_code='intraCityMinOrderAmountBasis'，结算/下单直接读该行，
+// 不进 JSON 整组（避免双源）。GET 合并回显（缺行回默认 3），
+// POST 抽出该字段校验后单独落行、其余字段照旧整组落库；旧
+// 客户端不带该字段时不触碰该行。
+async fn h_12(State(state): State<AdminState>) -> ApiResult<Value> {
+    use nextrade_core::models::trade::local_delivery::{
+        parse_min_order_amount_basis, CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS,
+    };
+    let mut cfg = read_cfg(&state, "o2oIntraCityDeliveryConfig").await?;
+    let raw = state
+        .system
+        .config_basic
+        .repo()
+        .find_by_code(CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS)
+        .await?;
+    let basis = parse_min_order_amount_basis(raw.as_deref());
+    if let Value::Object(map) = &mut cfg {
+        map.insert(
+            CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS.to_string(),
+            Value::from(basis),
+        );
+    }
+    ok(cfg)
+}
 
-// post /o2o/intraCityDelivery/platformConfig/saveConfig
-cfg_set!(h_13, "o2oIntraCityDeliveryConfig");
+async fn h_13(
+    State(state): State<AdminState>,
+    Json(mut body): Json<serde_json::Map<String, Value>>,
+) -> ApiResult<()> {
+    use nextrade_core::models::trade::local_delivery::{
+        normalize_min_order_amount_basis, CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS,
+    };
+    if let Some(raw) = body.remove(CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS) {
+        let value = raw
+            .as_i64()
+            .or_else(|| raw.as_str().and_then(|v| v.trim().parse::<i64>().ok()))
+            .and_then(normalize_min_order_amount_basis)
+            .ok_or_else(|| {
+                nextrade_security::web::AppError(Error::Validation(
+                    "起送价计算口径仅支持 1（券后金额）、2（商品原价）、3（活动价，优惠券抵扣前）"
+                        .into(),
+                ))
+            })?;
+        state
+            .system
+            .config_basic
+            .repo()
+            .save_code(CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS, &value.to_string())
+            .await?;
+    }
+    state
+        .system
+        .config_basic
+        .repo()
+        .save_code("o2oIntraCityDeliveryConfig", &Value::Object(body).to_string())
+        .await?;
+    ok(())
+}
 
 // post /o2o/reservationTpl/batch
 del_ids!(h_14, "reservation_tpl", "reservation_tpl_id");

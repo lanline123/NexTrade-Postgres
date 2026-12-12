@@ -47,7 +47,7 @@ use nextrade_core::{Error, Result};
 /// `CAST(... AS DECIMAL(20,6))` 与原 Java 的 `Double` 返回不同：本实现保留
 /// `Decimal`（项目硬约束禁用 f64/f32），精度取 6 位小数（与 `shop_latitude`
 /// / `shop_longitude` 的 `DECIMAL(10,6)` 同精度）。
-const DISTANCE_EXPR: &str = "CASE WHEN ? IS NULL OR ? IS NULL THEN CAST(0 AS DECIMAL(20,6)) \
+const DISTANCE_EXPR: &str = "CASE WHEN ? IS NULL OR ? IS NULL THEN CAST(NULL AS DECIMAL(20,6)) \
      ELSE CAST(6371000 * acos(cos(radians(?)) * cos(radians(shop_latitude)) \
           * cos(radians(shop_longitude) - radians(?)) \
           + sin(radians(?)) * sin(radians(shop_latitude))) AS DECIMAL(20,6)) END";
@@ -223,8 +223,9 @@ impl ProxyShoppingOrderCheckRepository {
     /// - \"regionId\" / \"keyword\" 走 `<if>` 动态拼接（`ILIKE CONCAT('%', ?, '%')`）；
     /// - 排序 `CASE WHEN 经纬度为空 THEN shop_id ELSE distance END ASC`。
     ///
-    /// 经纬度为 \"None\" 时以 \"NULL\" 绑定，SQL 内 `? IS NULL` 判定成立 → 距离 0、
-    /// 按 \"shop_id\" 升序（与原 Java 完全一致）。
+    /// 经纬度为 \"None\" 时以 \"NULL\" 绑定，SQL 内 `? IS NULL` 判定成立 → 距离
+    /// 为 NULL（不再恒 0 冒充最近）、按 \"shop_id\" 升序；带坐标时无坐标
+    /// 自提点距离为 NULL 并以 NULLS LAST 垫底。
     pub async fn pickup_list(&self, q: &PickupQuery) -> Result<Vec<PickupRow>> {
         let mut sql = String::from("SELECT shop_id, shop_title, ");
         sql.push_str(DISTANCE_EXPR);
@@ -247,7 +248,7 @@ impl ProxyShoppingOrderCheckRepository {
         // 因此把投影包成子查询，再在外层用 `distance` / `shop_id` 排序。
         let sql = crate::db::to_pg_placeholders(&format!(
             "SELECT * FROM ({sql}) pickup \
-             ORDER BY CASE WHEN ? IS NULL OR ? IS NULL THEN shop_id ELSE distance END ASC LIMIT ? OFFSET ?"
+             ORDER BY CASE WHEN ? IS NULL OR ? IS NULL THEN shop_id ELSE distance END ASC NULLS LAST, shop_id ASC LIMIT ? OFFSET ?"
         ));
 
         let mut query = sqlx::query_as::<_, PickupRow>(&sql);

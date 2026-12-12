@@ -12,6 +12,7 @@ pub mod buy_style;
 pub mod account_security;
 pub mod ops_code;
 pub mod system_mode;
+pub mod platform_mode;
 pub mod font_settings;
 pub mod auth_gate;
 pub mod price_gate;

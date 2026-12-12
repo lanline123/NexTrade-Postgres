@@ -2,6 +2,7 @@
 
 pub mod merchant;
 pub mod o2o_client;
+pub mod o2o_sf_callback;
 pub mod wholesale;
 pub mod catalog;
 pub mod trade;
@@ -26,6 +27,7 @@ pub fn merge_public(state: &PublicState) -> Router<PublicState> {
     Router::new()
         .merge(merchant::routes(state))
         .merge(o2o_client::routes(state))
+        .merge(o2o_sf_callback::routes(state))
         .merge(merchant::public_routes())
         .merge(merchant::anonymous_routes(state))
         .merge(wholesale::routes(state))
@@ -86,6 +88,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     let mut out = Vec::new();
     out.extend(merchant::implemented_routes());
     out.extend(o2o_client::implemented_routes());
+    out.extend(o2o_sf_callback::implemented_routes());
     out.extend(wholesale::implemented_routes());
     out.extend(catalog::implemented_routes());
     out.extend(trade::implemented_routes());

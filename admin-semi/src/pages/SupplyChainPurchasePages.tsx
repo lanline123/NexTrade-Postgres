@@ -193,7 +193,7 @@ async function fetchShopOptions(): Promise<ShopOptionItem[]> {
 }
 
 async function fetchSupplierOptions(shopId: string | number): Promise<SupplierOptionItem[]> {
-  const res = await apiGet<any>('/supplyChain/supplier/list', { shopId, status: 1, page: 1, size: 100 });
+  const res = await apiGet<any>('/supplyChain/supplier/list', { shopId, status: 1, dual: 1, page: 1, size: 100 });
   return (res.records || [])
     .filter((item: any) => item.vendorId !== undefined && item.vendorId !== null)
     .map((item: any) => ({
@@ -372,7 +372,8 @@ function ProductSelectorModal({
       picThumb: row.picThumb || '',
       supplierStock: row.supplierStock ?? '-',
       minPurchaseQty: String(row.minPurchaseQty || 1),
-      purchasePrice: String(row.supplyPrice ?? 0),
+      // 双模式商品按进货价初始化（后端建单亦以服务端进货价为准）
+      purchasePrice: String(row.purchaseEnabled === 1 ? (row.purchasePrice ?? row.supplyPrice ?? 0) : (row.supplyPrice ?? 0)),
       quantity: String(row.minPurchaseQty || 1),
     }));
     onConfirm(lines);

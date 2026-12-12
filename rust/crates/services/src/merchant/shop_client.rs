@@ -1306,7 +1306,10 @@ impl ShopClientService {
                 .repo()
                 .shop_sales_by_shop_id(SELF_OPERATED_SHOP_ID)
                 .await?;
-            return Ok(StoreDetailVO {
+            // 自营详情与列表占位同源：回填地址/坐标；带定位时按自身
+            // 坐标算距离并判同城/上门范围（无坐标距离为 null，不再
+            // 缺省无距离信息；与 W2-A 列表占位修复同口径）。
+            let mut vo = StoreDetailVO {
                 shop_id: Some(SELF_OPERATED_SHOP_ID),
                 shop_type: Some(SHOP_TYPE_STORE),
                 shop_title: Some(s.name.clone()),
@@ -1318,6 +1321,9 @@ impl ShopClientService {
                 shop_region_names: s.region_names.clone(),
                 tip_names: Some(s.tip_names.clone()),
                 shop_sales: Some(i32::try_from(sales).unwrap_or(i32::MAX)),
+                shop_detailed_address: (!s.address.trim().is_empty()).then(|| s.address.clone()),
+                shop_longitude: s.longitude,
+                shop_latitude: s.latitude,
                 collect_shop: Some(
                     self.repo()
                         .find_collect(user_id, SELF_OPERATED_SHOP_ID)
@@ -1325,7 +1331,50 @@ impl ShopClientService {
                         .is_some(),
                 ),
                 ..Default::default()
-            });
+            };
+            if let Some((lng, lat)) = valid_location(q.longitude, q.latitude) {
+                if let (Some(slng), Some(slat)) = (s.longitude, s.latitude) {
+                    if slng != Decimal::ZERO && slat != Decimal::ZERO {
+                        let distance = crate::trade::proxy_shopping_product::haversine_meters(
+                            Some(lng),
+                            Some(lat),
+                            Some(slng),
+                            Some(slat),
+                        );
+                        vo.distance = Some(distance.normalize().to_string());
+                        if q.delivery_types.contains(&4) {
+                            if let Some(cfg) = self
+                                .repo()
+                                .find_local_delivery_config(SELF_OPERATED_SHOP_ID)
+                                .await?
+                            {
+                                if cfg.enabled == 1
+                                    && cfg.delivery_radius > Decimal::ZERO
+                                    && distance <= cfg.delivery_radius
+                                {
+                                    vo.in_local_delivery_range = true;
+                                }
+                            }
+                        }
+                        if q.delivery_types.contains(&2) {
+                            if let Some(cfg) = self
+                                .repo()
+                                .find_home_service_config(SELF_OPERATED_SHOP_ID)
+                                .await?
+                            {
+                                if cfg.enabled == 1
+                                    && cfg.service_radius.is_some_and(|r| {
+                                        r > Decimal::ZERO && distance <= r
+                                    })
+                                {
+                                    vo.in_home_service_range = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return Ok(vo);
         }
 
         let shop = self
@@ -1394,10 +1443,10 @@ impl ShopClientService {
                 .repo()
                 .gps_distances_for_shops(lng, lat, &[shop.shop_id])
                 .await?;
-            let distance = distances
-                .get(&shop.shop_id)
-                .copied()
-                .unwrap_or(Decimal::ZERO);
+            // 门店无坐标时距离为 null（不再恒 "0" 且误判在配送范围内）
+            let Some(distance) = distances.get(&shop.shop_id).copied() else {
+                return Ok(vo);
+            };
             // Java 侧为 `BigDecimal#toString()`
             vo.distance = Some(distance.normalize().to_string());
 

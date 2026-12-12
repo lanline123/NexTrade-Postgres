@@ -139,7 +139,7 @@ pub struct DeliveryOrder {
     pub update_time: i32,
     /// 是否删除：0-否，1-是 [NOT NULL]
     pub is_delete: i32,
-    /// 运力类型 1自建配送 2美团配送 [NOT NULL]
+    /// 运力类型 1自建配送 2美团配送 3顺丰同城 [NOT NULL]
     pub carrier_type: i32,
     /// 合作方配送单号（发给美团的 delivery_id，本系统唯一）
     pub mt_delivery_id: Option<String>,
@@ -155,6 +155,76 @@ pub struct DeliveryOrder {
     pub mt_distance: Option<i32>,
     /// 美团配送费（元）
     pub mt_fee: Option<Decimal>,
+    /// 顺丰同城订单号（原版有 v5.8.67，迁移 047 占位号）
+    pub sf_order_id: Option<String>,
+    /// 顺丰总部运单号
+    pub sf_bill_id: Option<String>,
+    /// 顺丰订单状态（原始码）
+    pub sf_status: Option<i32>,
+    /// 顺丰取消原因码
+    pub sf_cancel_code: Option<i32>,
+    /// 顺丰取消原因
+    pub sf_cancel_reason: Option<String>,
+    /// 顺丰骑士异常码
+    pub sf_ex_id: Option<i32>,
+    /// 顺丰骑士异常详情
+    pub sf_ex_content: Option<String>,
+    /// 顺丰实际配送费（元）
+    pub sf_fee: Option<Decimal>,
+    /// 顺丰配送距离（米）
+    pub sf_distance: Option<i32>,
+    /// 顺丰订单版本号
+    pub sf_order_ver: Option<i32>,
+    /// 最后一次已应用的非终态回调时间（幂等守卫）
+    pub sf_push_time: Option<i64>,
+    /// 本地呼叫状态 0无 1发单中 2已受理 3已取消
+    pub sf_call_state: Option<i32>,
+    /// 发单预留时间，同步发货完成后清空
+    pub sf_call_time: Option<i64>,
+    /// 当前发单尝试的顺丰店铺ID
+    pub sf_attempt_shop_id: Option<String>,
+}
+
+/// 门店顺丰同城配送配置（原版有 v5.8.67；字段照 v6 迁移
+/// V20261202_1139 的 shop_sf_delivery_config，本仓迁移 047 占位号。
+/// 手工增量实体：本文件生成器口径下次重生成时须保留本结构。）
+#[derive(Debug, Clone, Default, FromRow, Serialize, Deserialize)]
+#[sqlx(rename_all = "snake_case")]
+pub struct ShopSfDeliveryConfig {
+    pub shop_sf_delivery_config_id: i64,
+    pub shop_id: i32,
+    /// 是否启用顺丰运力 [NOT NULL]
+    pub enabled: i32,
+    pub sf_shop_id: Option<String>,
+    pub sf_shop_name: Option<String>,
+    /// 1普通型 2平台型
+    pub sf_shop_type: Option<i32>,
+    pub product_type: Option<i32>,
+    /// 0未开通 1已开通 2不可用 3审核中 4提交中 [NOT NULL]
+    pub bind_status: i32,
+    pub bind_remark: Option<String>,
+    pub bind_time: Option<i64>,
+    pub out_shop_id: Option<String>,
+    pub submitted_shop_name: Option<String>,
+    pub submitted_city_name: Option<String>,
+    pub submitted_address: Option<String>,
+    pub submitted_longitude: Option<String>,
+    pub submitted_latitude: Option<String>,
+    pub submitted_contact_name: Option<String>,
+    pub submitted_contact_phone: Option<String>,
+    /// 0无 1变更审核中 2变更提交中 [NOT NULL]
+    pub change_status: i32,
+    pub change_time: Option<i64>,
+    /// 待生效的变更资料JSON
+    pub change_payload: Option<String>,
+    pub create_time: i64,
+    pub update_time: i64,
+    pub is_delete: i32,
+}
+
+impl ShopSfDeliveryConfig {
+    /// 数据库表名。
+    pub const TABLE: &'static str = "shop_sf_delivery_config";
 }
 
 impl DeliveryOrder {

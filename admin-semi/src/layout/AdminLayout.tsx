@@ -25,6 +25,12 @@ import {
   type SystemMode,
 } from '../systemMode';
 import {
+  fetchPlatformMode,
+  filterNavGroupsByPlatformMode,
+  getCachedPlatformMode,
+  type PlatformModeSettings,
+} from '../platformMode';
+import {
   fetchFederationSettings,
   filterNavGroupsByFederation,
   getCachedFederationSettings,
@@ -325,6 +331,20 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
    * 「商品流通」两栏不出现，开时再按 capabilities/modules 摘子页
    * （见 federation.ts）。不拦 ?page= 直达。
    */
+  /** 平台治理模式菜单门控（原版有·v6.0.1，仅渲染层）：govern 隐藏经营菜单。 */
+  const [platformMode, setPlatformMode] = useState<PlatformModeSettings>(() =>
+    getCachedPlatformMode(),
+  );
+  useEffect(() => {
+    let alive = true;
+    void fetchPlatformMode().then((settings) => {
+      if (alive) setPlatformMode(settings);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const [federationSettings, setFederationSettings] = useState<FederationSettings>(() =>
     getCachedFederationSettings(),
   );
@@ -363,12 +383,15 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
     () =>
       filterNavGroupsByLicense(
         filterNavGroupsByFederation(
-          filterNavGroupsBySystemMode(roleNavGroups, systemMode),
+          filterNavGroupsByPlatformMode(
+            filterNavGroupsBySystemMode(roleNavGroups, systemMode),
+            platformMode,
+          ),
           federationSettings,
         ),
         licenseStatus,
       ),
-    [roleNavGroups, systemMode, federationSettings, licenseStatus],
+    [roleNavGroups, systemMode, platformMode, federationSettings, licenseStatus],
   );
 
   const groups = useMemo(() => {

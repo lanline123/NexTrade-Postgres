@@ -990,13 +990,16 @@ async fn h_vendor_update(
         .or_else(|| body.get("id"))
         .and_then(Value::as_i64)
         .unwrap_or(0);
-    sqlx::query("UPDATE vendor SET vendor_name=COALESCE(NULLIF($1,''),vendor_name), contact_mobile=COALESCE(NULLIF($2,''),contact_mobile), status=COALESCE($3,status), vendor_logo=COALESCE(NULLIF($4,''),vendor_logo), \"type\"=COALESCE($5,\"type\") WHERE vendor_id=$6")
+    sqlx::query("UPDATE vendor SET vendor_name=COALESCE(NULLIF($1,''),vendor_name), contact_mobile=COALESCE(NULLIF($2,''),contact_mobile), status=COALESCE($3,status), vendor_logo=COALESCE(NULLIF($4,''),vendor_logo), \"type\"=COALESCE($5,\"type\"), purchase_enabled=COALESCE($7,purchase_enabled), purchase_scope=COALESCE($8,purchase_scope) WHERE vendor_id=$6")
         .bind(body.get("vendorName").and_then(Value::as_str).unwrap_or(""))
         .bind(body.get("contactMobile").and_then(Value::as_str).unwrap_or(""))
         .bind(body.get("status").and_then(Value::as_i64).map(|v| v as i32))
         .bind(body.get("vendorLogo").and_then(Value::as_str).unwrap_or(""))
         .bind(body.get("type").and_then(Value::as_i64).map(|v| v as i32))
-        .bind(id).execute(&pool(&state)).await.map_err(db)?;
+        .bind(id)
+        .bind(body.get("purchaseEnabled").and_then(Value::as_i64).map(|v| v as i32))
+        .bind(body.get("purchaseScope").and_then(Value::as_i64).map(|v| v as i32))
+        .execute(&pool(&state)).await.map_err(db)?;
     // 联系人姓名（site-audit-backend2 补，此前编辑不落库）：联系人存
     // vendor_data.contactName（与 supplier 读端口径一致），合并写入不
     // 覆盖既有键；表单同时回传完整 vendorData 对象时以其为准、不再合并。

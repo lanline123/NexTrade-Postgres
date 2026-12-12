@@ -145,10 +145,10 @@ impl OrderRepository {
               email, use_points, points_amount, balance, is_presale, presale_type,
               discount_amount, tax_rate, tax_rate_amount, parent_order_id, parent_order_sn,
               is_store_splited, pos_user_id, admin_note, logistics_name, shipping_type_name,
-              tracking_no, table_no, table_area_name)
+              tracking_no, table_no, table_area_name, is_exchange_order)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
                      $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42,
-                     $43, $44, $45, $46, $47, $48) RETURNING order_id",
+                     $43, $44, $45, $46, $47, $48, $49) RETURNING order_id",
         )
         .bind(order.order_type.unwrap_or(0))
         .bind(&order.order_sn)
@@ -200,6 +200,10 @@ impl OrderRepository {
         .bind(&order.tracking_no)
         .bind("")
         .bind("")
+        // 积分兑换单标记（我方修复）：此前 INSERT 无此列，建单结构体
+        // 即使置位也落不进库，兑换单恒 NULL；None（拍卖/充值等直建
+        // 路径）写 0。部分发货剩余子单克隆父单经此路继承标记。
+        .bind(order.is_exchange_order.unwrap_or(0))
         .fetch_one(&mut **tx)
         .await
         .map_err(map_err)?;
@@ -693,8 +697,31 @@ mod tests {
             "建单 INSERT 列清单必须含 shipping_type_id"
         );
         assert!(
-            stmt.contains("$48"),
-            "加列后占位符应达 $48（列数与绑定数对齐）"
+            stmt.contains("$49"),
+            "加列后占位符应达 $49（列数与绑定数对齐）"
+        );
+    }
+
+    /// 【我方修复】建单 INSERT 必须写 `is_exchange_order` 列并绑定
+    /// 结构体值：此前列清单漏了该列，积分兑换单标记恒落 NULL，
+    /// 取消/退款的兑换积分返还分支永不命中。
+    #[test]
+    fn insert_order_writes_is_exchange_order() {
+        let src = include_str!("order.rs");
+        let start = src
+            .find("INSERT INTO \\\"order\\\"")
+            .expect("insert_order_in_tx 的 INSERT 必须存在");
+        let stmt = &src[start..src[start..]
+            .find("RETURNING order_id")
+            .map(|e| start + e)
+            .unwrap_or(src.len())];
+        assert!(
+            stmt.contains("is_exchange_order"),
+            "建单 INSERT 列清单必须含 is_exchange_order"
+        );
+        assert!(
+            src.contains(".bind(order.is_exchange_order.unwrap_or(0))"),
+            "必须绑定结构体 is_exchange_order（None 写 0）"
         );
     }
 

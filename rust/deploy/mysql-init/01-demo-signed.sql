@@ -6610,7 +6610,7 @@ DROP TABLE IF EXISTS `user_growth_points_log`;
 CREATE TABLE `user_growth_points_log` (
   `log_id` int NOT NULL AUTO_INCREMENT COMMENT '成长值自增 ID 号',
   `user_id` mediumint NOT NULL DEFAULT '0' COMMENT '用户id',
-  `points` mediumint NOT NULL DEFAULT '0' COMMENT '增加或减少的成长值',
+  `points` int NOT NULL DEFAULT '0' COMMENT '增加或减少的成长值',
   `change_time` int NOT NULL DEFAULT '0' COMMENT '该操作发生的时间',
   `change_desc` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '该操作的备注',
   `change_type` tinyint NOT NULL DEFAULT '0' COMMENT '增加还是减少，1：增加，2：减少',
@@ -6732,7 +6732,7 @@ DROP TABLE IF EXISTS `user_points_log`;
 CREATE TABLE `user_points_log` (
   `log_id` int NOT NULL AUTO_INCREMENT COMMENT '自增 ID 号',
   `user_id` mediumint NOT NULL DEFAULT '0' COMMENT '用户id',
-  `points` mediumint NOT NULL DEFAULT '0' COMMENT '增加或减少的消费积分',
+  `points` int NOT NULL DEFAULT '0' COMMENT '增加或减少的消费积分',
   `change_time` int NOT NULL DEFAULT '0' COMMENT '该操作发生的时间',
   `change_desc` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '该操作的备注',
   `change_type` tinyint NOT NULL DEFAULT '0' COMMENT '增加还是减少，1：增加，2：减少',
@@ -7103,7 +7103,7 @@ CREATE TABLE `vendor_product_sku` (
   `sku_attr_json` longtext DEFAULT NULL COMMENT '商品规格值（json）',
   `sku_sn` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '' COMMENT '规格编码',
   `sku_tsn` varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '' COMMENT '规格条形码',
-  `sku_weight` decimal(10,2) DEFAULT NULL COMMENT '规格重量',
+  `sku_weight` decimal(10,3) DEFAULT NULL COMMENT '规格重量',
   `sku_stock` int DEFAULT NULL COMMENT '规格库存',
   `supply_price` decimal(10,2) NOT NULL COMMENT '供货价',
   `supply_price_limit_type` tinyint NOT NULL COMMENT '限售金额类型；1-按金额，2-按比例',

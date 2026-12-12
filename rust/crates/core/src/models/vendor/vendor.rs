@@ -80,6 +80,10 @@ pub struct VendorListVO {
     pub status: Option<i32>,
     /// 添加时间（格式 `yyyy-MM-dd HH:mm:ss`，对齐 Java `TimestampToDateSerializer`）。
     pub add_time: Option<String>,
+    /// 门店进货开关（双模式 v6.0.1）：0关 1开
+    pub purchase_enabled: i32,
+    /// 可进货范围：0全部组织 1仅所属组织
+    pub purchase_scope: i32,
 }
 
 /// create 入参（Java `VendorCreateParam`）。
@@ -110,6 +114,10 @@ pub struct VendorCreateParam {
     /// 主账号绑定信息（Java `VendorCreateParam.AdminData`）。
     #[serde(default)]
     pub admin_data: Option<VendorAdminInfo>,
+    /// 门店进货开关（双模式）：缺省关，存量口径不变
+    pub purchase_enabled: Option<i32>,
+    /// 可进货范围：0全部组织 1仅所属组织
+    pub purchase_scope: Option<i32>,
 }
 
 /// 主账号绑定信息（Java `VendorCreateParam.AdminData`）。
@@ -162,6 +170,10 @@ pub struct VendorDetailVO {
     /// 添加时间（`yyyy-MM-dd HH:mm:ss`）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub add_time: Option<String>,
+    /// 门店进货开关（双模式）：0关 1开
+    pub purchase_enabled: i32,
+    /// 可进货范围：0全部组织 1仅所属组织
+    pub purchase_scope: i32,
 }
 
 /// setting 入参（Java `VendorConfigParam`）。
@@ -177,6 +189,34 @@ pub struct VendorConfigParam {
     pub ship_info: Option<serde_json::Value>,
     #[serde(default)]
     pub receive_info: Option<serde_json::Value>,
+    /// 门店进货开关（双模式）：缺省不改
+    pub purchase_enabled: Option<i32>,
+    /// 可进货范围：缺省不改
+    pub purchase_scope: Option<i32>,
+}
+
+/// 双模式进货范围：全部组织。
+pub const PURCHASE_SCOPE_ALL: i32 = 0;
+/// 双模式进货范围：仅所属组织。
+pub const PURCHASE_SCOPE_OWN_ORG: i32 = 1;
+
+/// 校验双模式配置（纯逻辑）：开关只认 0/1，范围只认 0/1；
+/// 缺省按关/全部组织。返回 (purchase_enabled, purchase_scope)。
+pub fn normalize_dual_mode(
+    enabled: Option<i32>,
+    scope: Option<i32>,
+) -> Result<(i32, i32), &'static str> {
+    let enabled = match enabled {
+        None | Some(0) => 0,
+        Some(1) => 1,
+        Some(_) => return Err("门店进货开关不合法"),
+    };
+    let scope = match scope {
+        None | Some(PURCHASE_SCOPE_ALL) => PURCHASE_SCOPE_ALL,
+        Some(PURCHASE_SCOPE_OWN_ORG) => PURCHASE_SCOPE_OWN_ORG,
+        Some(_) => return Err("可进货范围不合法"),
+    };
+    Ok((enabled, scope))
 }
 
 /// 状态枚举值（Java `VendorStatusEnum`）。
@@ -213,6 +253,14 @@ mod tests {
         .unwrap();
         assert_eq!(p.r#type, Some(2));
         assert_eq!(p.admin_data.as_ref().unwrap().admin_id, Some(5));
+    }
+
+    #[test]
+    fn dual_mode_defaults_off_and_validates() {
+        assert_eq!(normalize_dual_mode(None, None), Ok((0, 0)));
+        assert_eq!(normalize_dual_mode(Some(1), Some(1)), Ok((1, 1)));
+        assert!(normalize_dual_mode(Some(2), None).is_err());
+        assert!(normalize_dual_mode(None, Some(9)).is_err());
     }
 
     #[test]

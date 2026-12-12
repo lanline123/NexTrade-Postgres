@@ -35,11 +35,11 @@ use rust_decimal::Decimal;
 
 use nextrade_core::entities::UserAddress;
 use nextrade_core::models::member::user_address_client::{
-    address_tag_list, join_region_names, join_region_names_dedup, normalize_postcode,
-    parse_i32_list, parse_string_list, resolve_sort, to_json, UserAddressCreateDTO,
-    UserAddressIdDTO, UserAddressListQuery, UserAddressUpdateDTO, UserAddressVO,
-    MSG_ADDRESS_ID_REQUIRED, MSG_ADDRESS_NOT_EXIST, MSG_ADDRESS_NOT_EXIST_UPDATE,
-    MSG_DEL_NO_PERMISSION, MSG_USER_NOT_LOGIN, MSG_VIEW_NO_PERMISSION,
+    address_local_delivery_available, address_tag_list, join_region_names,
+    join_region_names_dedup, normalize_postcode, parse_i32_list, parse_string_list, resolve_sort,
+    to_json, LocalDeliveryShopRange, UserAddressCreateDTO, UserAddressIdDTO, UserAddressListQuery,
+    UserAddressUpdateDTO, UserAddressVO, MSG_ADDRESS_ID_REQUIRED, MSG_ADDRESS_NOT_EXIST,
+    MSG_ADDRESS_NOT_EXIST_UPDATE, MSG_DEL_NO_PERMISSION, MSG_USER_NOT_LOGIN, MSG_VIEW_NO_PERMISSION,
 };
 use nextrade_core::types::PageResult;
 use nextrade_core::{Error, Result};
@@ -86,8 +86,92 @@ impl UserAddressClientService {
         // 参与查询（字段仅保留反序列化兼容）；未登录由路由层拦截。
         let sort = resolve_sort(q.sort_field.as_deref(), q.sort_order.as_deref());
         let (total, rows) = self.repo().paginate(user_id, sort, q).await?;
-        let list = rows.iter().map(|e| to_vo(e, true)).collect();
+        let mut list: Vec<UserAddressVO> = rows.iter().map(|e| to_vo(e, true)).collect();
+        // 同城可用标识（v6 v5.8.62 优化1 `applyDeliveryAvailability`）：
+        // 带同城上下文（deliveryType=3 + shopIds / 单店 shopId）时逐条
+        // 按参与店铺的同城半径判定；无上下文保持 null（未判定）。
+        if let Some(shop_ids) = q.local_delivery_shop_ids() {
+            let ranges = self.local_delivery_ranges(&shop_ids).await?;
+            for vo in &mut list {
+                vo.is_available =
+                    address_local_delivery_available(vo.longitude, vo.latitude, &ranges);
+            }
+        }
         Ok(PageResult::new(total, list, &page))
+    }
+
+    /// 参与同城配送的店铺判定输入：门店坐标 + 同城配置（批量取，
+    /// 无 N+1）。判定口径与门店列表 `inLocalDeliveryRange` 一致
+    /// （配置 `enabled = 1`、半径 > 0、距离 ≤ 半径，见 core
+    /// `address_local_delivery_available`）。
+    ///
+    /// 自营门店（`shop_id = 0`）不在 `shop` 表，坐标取自营配置
+    /// （`storeSelfOperatedLongitude/Latitude`，与自营占位门店同源）；
+    /// 其同城配置同样按 `shop_id = 0` 查 `shop_local_delivery_config`。
+    /// 店铺不存在 / 无配置行 → `enabled = false`（判定为不可用）。
+    async fn local_delivery_ranges(
+        &self,
+        shop_ids: &[i32],
+    ) -> Result<Vec<LocalDeliveryShopRange>> {
+        use std::collections::HashMap;
+
+        let cfgs: HashMap<i32, _> = self
+            .repos
+            .o2o
+            .config
+            .find_local_delivery_for_shops(shop_ids)
+            .await?
+            .into_iter()
+            .map(|c| (c.shop_id, c))
+            .collect();
+
+        let real_ids: Vec<i32> = shop_ids.iter().copied().filter(|id| *id > 0).collect();
+        let mut coords: HashMap<i32, (Option<Decimal>, Option<Decimal>)> = HashMap::new();
+        if !real_ids.is_empty() {
+            let rows: Vec<(i32, Option<Decimal>, Option<Decimal>)> = sqlx::query_as(
+                "SELECT shop_id, shop_longitude, shop_latitude FROM shop WHERE shop_id = ANY($1)",
+            )
+            .bind(&real_ids)
+            .fetch_all(&self.repos.pool)
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
+            coords.extend(rows.into_iter().map(|(id, lng, lat)| (id, (lng, lat))));
+        }
+        if shop_ids.contains(&0) {
+            let pairs = self
+                .repos
+                .merchant
+                .shop_client
+                .find_config_vals(&["storeSelfOperatedLongitude", "storeSelfOperatedLatitude"])
+                .await?;
+            let parse = |key: &str| {
+                pairs
+                    .get(key)
+                    .and_then(|v| v.as_deref())
+                    .and_then(|v| v.trim().parse::<Decimal>().ok())
+            };
+            coords.insert(
+                0,
+                (
+                    parse("storeSelfOperatedLongitude"),
+                    parse("storeSelfOperatedLatitude"),
+                ),
+            );
+        }
+
+        Ok(shop_ids
+            .iter()
+            .map(|id| {
+                let cfg = cfgs.get(id);
+                let (lng, lat) = coords.get(id).copied().unwrap_or((None, None));
+                LocalDeliveryShopRange {
+                    longitude: lng.and_then(decimal_to_f64),
+                    latitude: lat.and_then(decimal_to_f64),
+                    enabled: cfg.is_some_and(|c| c.enabled == 1),
+                    delivery_radius_m: cfg.and_then(|c| decimal_to_f64(c.delivery_radius)),
+                }
+            })
+            .collect())
     }
 
     /// 地址详情（Java `#detail(id, userId)`）。
@@ -381,6 +465,8 @@ fn to_vo(e: &UserAddress, for_list: bool) -> UserAddressVO {
             .and_then(|raw| serde_json::from_str(raw).ok()),
         formatted_address: e.formatted_address.clone(),
         international_mobile: e.international_mobile.clone(),
+        // 同城可用标识仅列表带上下文时回填，详情/无上下文为 null
+        is_available: None,
     }
 }
 

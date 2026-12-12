@@ -469,3 +469,92 @@ export interface PickupDetail {
     shopRegionNames: string[];
     shopTitle: string;
 }
+
+/** 买家预约改约提交参数（原版有·v5.8.67） */
+export interface ReservationRescheduleParams {
+    orderId: number;
+    reservationDate: string;
+    productReservationTimeId: number;
+}
+
+/** 预约改约可选时段（我方新增端点 rescheduleTimes） */
+export interface ReservationRescheduleSlot {
+    productReservationTimeId: number;
+    startTime: string;
+    endTime: string;
+    totalStock: number;
+    usedStock: number;
+    availableStock: number;
+    enable: boolean;
+    isCurrent: boolean;
+}
+
+export interface ReservationRescheduleDate {
+    stockDate: string;
+    timeSlotStockList: ReservationRescheduleSlot[];
+}
+
+export interface ReservationRescheduleTimes {
+    orderId: number;
+    productId: number;
+    shopId: number;
+    currentDate: string;
+    currentProductReservationTimeId: number;
+    currentStartTime: string;
+    currentEndTime: string;
+    dateStockList: ReservationRescheduleDate[];
+}
+
+/** 自提改约时段（原版有·v5.8.67） */
+export interface PickupRescheduleSlot {
+    /** HH:mm */
+    startTime: string;
+    /** HH:mm */
+    endTime: string;
+    enable: boolean;
+    expired?: boolean;
+}
+
+export interface PickupRescheduleDate {
+    /** yyyy-MM-dd */
+    date: string;
+    timeList: PickupRescheduleSlot[];
+}
+
+export interface PickupRescheduleTimes {
+    orderId?: number;
+    shopName?: string;
+    /** 订单原自提时间 */
+    expectPickupTime?: string;
+    /** 原自提日期，原值无日期时为空 */
+    currentDate?: string;
+    currentStartTime?: string;
+    currentEndTime?: string;
+    dateList: PickupRescheduleDate[];
+}
+
+/** 买家自提改约提交参数（原版有·v5.8.67） */
+export interface PickupRescheduleParams {
+    orderId: number;
+    /** yyyy-MM-dd */
+    pickupDate: string;
+    /** HH:mm */
+    startTime: string;
+    /** HH:mm */
+    endTime: string;
+}
+
+/** 自提改约成功回传 */
+export interface PickupRescheduleResult {
+    orderId: number;
+    expectPickupTime: string;
+}
+
+/** 预约改约成功回传 */
+export interface RescheduleResult {
+    orderId: number;
+    reservationDate: string;
+    productReservationTimeId: number;
+    startTime: string;
+    endTime: string;
+}

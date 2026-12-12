@@ -85,6 +85,24 @@ pub(super) fn build_filter(q: &OrderListQuery, platform_view: bool) -> Result<(S
         }
     }
 
+    // 待发货拼团过滤【原版有·v6修复移植 B12】：查待发货（CONFIRMED=1）时
+    // 仅保留无拼团记录或拼团成功（join_status=2）的订单，待成团(1)/
+    // 失败(3)/已取消(4) 不进待发货列表与计数（v6
+    // `OrderQueryServiceImpl.applyShippingGrouponFilter` 左联语义；
+    // 此处用 EXISTS 等价表达且不产生左联重复行）。列表
+    // `paginate_orders` 与计数 `count_with_status_filter` 共用本函数，
+    // 口径自动一致；`status_counts` 的 GROUP BY 不带状态条件，
+    // confirmed_count 由服务层单独按本过滤计数（同 v6）。
+    if statuses.contains(&1) {
+        conds.push(
+            "(NOT EXISTS (SELECT 1 FROM groupon_promotion_record gr \
+              WHERE gr.order_id = \"order\".order_id) \
+              OR EXISTS (SELECT 1 FROM groupon_promotion_record gr \
+              WHERE gr.order_id = \"order\".order_id AND gr.join_status = 2))"
+                .into(),
+        );
+    }
+
     if q.invoice_scope == Some(true) {
         conds.push(
             "(order_status = 5 OR (invoice_data IS NOT NULL AND invoice_data <> '' AND invoice_data <> '[]'))"

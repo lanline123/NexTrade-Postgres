@@ -4,6 +4,7 @@
 //! 列表/详情/状态/删除使用通用表读取；复杂保存动作先返回明确未迁移错误。
 
 mod common;
+mod dual_mode;
 mod payments;
 mod products;
 mod purchase_orders;
@@ -24,6 +25,7 @@ use crate::AdminState;
 
 pub(crate) use common::row_to_json;
 use common::{add_camel_aliases, list_filter_columns, parse_decimal_flex, snake_to_camel};
+use dual_mode::{mapping_list, mapping_save, product_purchase_enabled};
 use payments::{derive_payable_status, parse_pay_date, payable_detail, payable_list, payment_create, payment_delete};
 use products::{product_batch_delete, product_batch_save, product_delete, product_detail, product_list, product_save, product_selection, product_status};
 use purchase_orders::{order_create, order_delete, order_detail, order_finish, order_list, order_ship, order_submit, order_update, parse_order_items, validate_formal_pairs, draft_items, OrderItemInput};
@@ -74,6 +76,13 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
             "/supplyChain/supplierProduct/batchSave",
             post(product_batch_save),
         )
+        // 双模式：商品进货开关 + 入库对应关系
+        .route(
+            "/supplyChain/supplierProduct/purchaseEnabled",
+            post(product_purchase_enabled),
+        )
+        .route("/supplyChain/purchaseMapping/list", get(mapping_list))
+        .route("/supplyChain/purchaseMapping/save", post(mapping_save))
         // purchase order
         .route("/supplyChain/purchaseOrder/list", get(order_list))
         .route("/supplyChain/purchaseOrder/detail", get(order_detail))
@@ -174,6 +183,9 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
         ("POST", "/api/supplyChain/supplierProduct/batchDelete"),
         ("POST", "/api/supplyChain/supplierProduct/save"),
         ("POST", "/api/supplyChain/supplierProduct/batchSave"),
+        ("POST", "/api/supplyChain/supplierProduct/purchaseEnabled"),
+        ("GET", "/api/supplyChain/purchaseMapping/list"),
+        ("POST", "/api/supplyChain/purchaseMapping/save"),
         ("GET", "/api/supplyChain/purchaseOrder/list"),
         ("GET", "/api/supplyChain/purchaseOrder/detail"),
         ("POST", "/api/supplyChain/purchaseOrder/create"),

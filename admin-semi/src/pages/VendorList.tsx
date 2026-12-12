@@ -308,6 +308,27 @@ export default function VendorList() {
                     { label: t('关闭'), value: 2 },
                   ],
                 },
+                {
+                  // 双模式供货（v6.0.1）：开启后门店可按进货价向该供应商进货
+                  field: 'purchaseEnabled',
+                  label: t('门店进货'),
+                  type: 'radio',
+                  initValue: 0,
+                  options: [
+                    { label: t('开启'), value: 1 },
+                    { label: t('关闭'), value: 0 },
+                  ],
+                },
+                {
+                  field: 'purchaseScope',
+                  label: t('可进货范围'),
+                  type: 'radio',
+                  initValue: 0,
+                  options: [
+                    { label: t('全部组织'), value: 0 },
+                    { label: t('仅所属组织'), value: 1 },
+                  ],
+                },
               ],
             },
           ],
@@ -341,6 +362,10 @@ export default function VendorList() {
               {
                 key: t('供应商状态'),
                 value: selectedRecord.status === 1 ? t('开启') : t('关闭'),
+              },
+              {
+                key: t('门店进货'),
+                value: (selectedRecord as any).purchaseEnabled === 1 ? t('开启') : t('关闭'),
               },
               { key: t('创建时间'), value: selectedRecord.addTime || '--' },
             ]}

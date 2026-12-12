@@ -189,6 +189,24 @@ pub fn coupon_eligible_base(
     Some(base)
 }
 
+/// 是否积分兑换单：购物车行含兑换类型（`cart.type = 3`，
+/// `CART_TYPE_EXCHANGE`，积分商城加购时写入）即兑换单。
+///
+/// 【我方修复】此前建单从不写 `is_exchange_order`（结构体走
+/// `..Default::default()`、建单 INSERT 亦无此列），兑换单恒落
+/// NULL/0：取消返还（W1-B `should_return_points`）与退款积分
+/// 返还（W1-A 按 `exchange_integral×数量`）的兑换分支永不命中，
+/// 已付兑换单取消/退款不返兑换积分。判定以服务端购物车行为准，
+/// 不信前端 `flowType`（可伪造把普通单标成兑换单套积分返还）；
+/// 混合车（含兑换行 + 普通行）整单标 1，退款侧逐行查兑换配置、
+/// 无配置行返 0，不多返。
+#[must_use]
+pub fn is_exchange_cart(cart_types: &[i32]) -> bool {
+    cart_types
+        .iter()
+        .any(|t| *t == nextrade_core::models::catalog::exchange::CART_TYPE_EXCHANGE)
+}
+
 impl OrderService {
     pub fn new(repos: Arc<Repositories>, product: ProductService, cart: CartService) -> Self {
         Self { repos, product, cart }
@@ -339,6 +357,10 @@ impl OrderService {
         }
         let skus = super::cart::load_cart_skus(&self.repos, &lines).await?;
         let mut store_amounts: std::collections::BTreeMap<i32, Decimal> =
+            std::collections::BTreeMap::new();
+        // 商品原价口径基数（同城起送价口径 2 用，与结算页同源：
+        // 商品/SKU 基础价 + 附加属性价，不含活动价）。
+        let mut store_original_amounts: std::collections::BTreeMap<i32, Decimal> =
             std::collections::BTreeMap::new();
 
         // 秒杀活动价（与结算页同一映射）
@@ -525,6 +547,14 @@ impl OrderService {
                     (base_price - merchandise_price).max(Decimal::ZERO) * Decimal::from(qty);
             }
             *store_amounts.entry(line.shop_id).or_default() += subtotal;
+            let original_price = base_price
+                + if pos_mode {
+                    Decimal::ZERO
+                } else {
+                    super::cart::cart_extra_price(line)
+                };
+            *store_original_amounts.entry(line.shop_id).or_default() +=
+                original_price * Decimal::from(qty);
             if let Some(g) = groupon_line {
                 groupon_lines.push((
                     products
@@ -884,6 +914,7 @@ impl OrderService {
                 "integralPercent",
                 "integralPercentBaseAmount",
                 "usePoints",
+                nextrade_core::models::trade::local_delivery::CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS,
             ])
             .await?;
         let config_enabled = |key: &str| {
@@ -1054,13 +1085,50 @@ impl OrderService {
             crate::trade::reservation::build_plan(&self.repos, dto, &items).await?
         };
 
-        // —— 同城配送起送价校验（我方新增接线）——
-        // 与时段校验同门（同城 + 非 POS + 非送礼物）：逐店以
-        // 商品金额（活动价计价、优惠券/积分抵扣前，与结算页
-        // store_amounts 同基数）比对门店同城配置的起送价，
-        // 未达明确报错（店铺、起送价、差额），不静默放行。
-        // 结算页已下发同口径差额并禁用提交，此处为提交兜底。
+        // —— 同城配送起送价校验（我方新增接线，口径可配置）——
+        // 与时段校验同门（同城 + 非 POS + 非送礼物）：逐店按平台
+        // 配置 intraCityMinOrderAmountBasis（原版 v5.8.63；默认
+        // 档 3 = 现行活动价券前口径）取基数——1 券后（活动价
+        // 店铺金额扣逐店券分摊：店铺券归店、平台券按店铺商品
+        // 金额比例分摊，与结算试算 calc_coupons 同分摊函数）/
+        // 2 商品原价 / 3 活动价券前——比对门店同城配置的起送价
+        // （金额来源不变，只变基数），未达明确报错（店铺、起送
+        // 价、差额），不静默放行。结算页已下发同口径差额并禁用
+        // 提交，此处为提交兜底。
         if effective_shipping_method == 3 && !pos_mode && !gift_mode {
+            use nextrade_core::models::trade::local_delivery::{
+                min_order_basis_amount, min_order_shortfall, parse_min_order_amount_basis,
+                CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS,
+            };
+            let min_order_basis = parse_min_order_amount_basis(
+                cfg.get(CONFIG_INTRA_CITY_MIN_ORDER_AMOUNT_BASIS)
+                    .map(String::as_str),
+            );
+            // 逐店券分摊（仅券后口径需要，其余口径不算）
+            let coupon_per_store: std::collections::HashMap<i32, Decimal> =
+                if min_order_basis
+                    == nextrade_core::models::trade::local_delivery::MIN_ORDER_BASIS_AFTER_COUPON
+                {
+                    let mut per_store: std::collections::HashMap<i32, Decimal> =
+                        std::collections::HashMap::new();
+                    let mut platform_total = Decimal::ZERO;
+                    for (_, coupon_shop_id, discount) in &coupon_details {
+                        if *coupon_shop_id > 0 {
+                            *per_store.entry(*coupon_shop_id).or_default() += *discount;
+                        } else {
+                            platform_total += *discount;
+                        }
+                    }
+                    for (sid, share) in nextrade_core::models::trade::check::allocate_discount(
+                        platform_total,
+                        &store_amounts,
+                    ) {
+                        *per_store.entry(sid).or_default() += share;
+                    }
+                    per_store
+                } else {
+                    std::collections::HashMap::new()
+                };
             for (shop_id, amount) in &store_amounts {
                 let Some(cfg) = local_cfgs.get(shop_id) else {
                     continue;
@@ -1068,10 +1136,16 @@ impl OrderService {
                 if cfg.enabled != 1 {
                     continue;
                 }
-                if let Some(diff) = nextrade_core::models::trade::local_delivery::min_order_shortfall(
+                let basis_amount = min_order_basis_amount(
+                    min_order_basis,
                     *amount,
-                    cfg.min_order_amount,
-                ) {
+                    store_original_amounts
+                        .get(shop_id)
+                        .copied()
+                        .unwrap_or_default(),
+                    coupon_per_store.get(shop_id).copied().unwrap_or_default(),
+                );
+                if let Some(diff) = min_order_shortfall(basis_amount, cfg.min_order_amount) {
                     return Err(Error::biz(
                         1001,
                         format!(
@@ -1120,6 +1194,13 @@ impl OrderService {
             region_ids,
             region_names,
             use_points: points.used_points,
+            // 积分兑换单标记（我方修复）：以购物车行 type=3 为准落库，
+            // 取消/退款积分返还钩子据此走兑换口径；普通单显式写 0。
+            is_exchange_order: Some(
+                i32::from(is_exchange_cart(
+                    &lines.iter().map(|l| l.r#type).collect::<Vec<_>>(),
+                )),
+            ),
             points_amount,
             shop_id: header_shop_id(&items),
             vendor_id: crate::trade::order_split::header_vendor_id(&items),
@@ -2328,6 +2409,12 @@ child.order_id,
         // 自提单自提点详情（此前买家侧两字段恒 None，拼团自提单在订单
         // 详情看不到自提点与成团门提示）
         self.attach_groupon_pickup(&order, &mut vo).await;
+        // 改约动作 + 当前预约/自提时间（原版有·v5.8.67）
+        {
+            let svc = crate::trade::reschedule::RescheduleService::new(self.repos.clone());
+            svc.attach_actions(std::slice::from_ref(&order), std::slice::from_mut(&mut vo))
+                .await;
+        }
         // 卡密订单：补齐每个商品项已分配的电子卡券（原版 ECardItemVO）
         // 兜底分配与支付钩子同口径（2026-12-09 双层改造）：命中上游
         // 绑定的行不走本地分配，取组 SKU 级优先、回落商品级。
@@ -2574,6 +2661,11 @@ child.order_id,
                 vo.join_status_desc = Some(join_status::description(*js));
             }
             list.push(vo);
+        }
+        // 改约动作 + 当前预约/自提时间批量附加（原版有·v5.8.67）
+        {
+            let svc = crate::trade::reschedule::RescheduleService::new(self.repos.clone());
+            svc.attach_actions(&orders, &mut list).await;
         }
         Ok(PageResult::new(total, list, page))
     }
@@ -3093,7 +3185,13 @@ child.order_id,
             upstream.on_order_paid(order_id).await;
         }
 
-        // 10. 支付完成商家短信（原版有·v5.8.67，best-effort）：对应 v6
+        // 10. 资金模式快照（原版有·v6.0.1）：总部统收时把门店面
+        // 订单（含拆单子单）fund_mode 记 2，结算/退款按快照走、
+        // 模式切换不回溯。排在拆单（钩子 7）之后子单才落定；
+        // 默认门店入账时空转，行为零变化。
+        crate::system::platform_mode::stamp_order_snapshot(&self.repos.pool, order_id).await;
+
+        // 11. 支付完成商家短信（原版有·v5.8.67，best-effort）：对应 v6
         // OrderPayMessageSender 的 ORDER_PAY_SHOP。必须排在拆单（钩子 7）
         // 之后：按拆单落定的子单逐店发（同店拆单只发父单一条、POS 不发、
         // 未付清不发，规则见 system::shop_sms）；内部吞一切失败。
@@ -3228,11 +3326,20 @@ child.order_id,
             .await?
             .unwrap_or_else(|| "积分".into());
 
-        let base_points = (order.total_amount * rate)
-            .ceil()
-            .to_string()
-            .parse::<i32>()
-            .unwrap_or(0);
+        // 大额赠分超 i32 时钳制到 i32::MAX 并告警留痕【原版有·v6修复移植 C4】，
+        // 不再 parse 失败 unwrap_or(0) 静默丢弃整笔赠分。
+        let raw_points = (order.total_amount * rate).ceil();
+        let (base_points, clamped) =
+            nextrade_core::models::member::user_points_log::clamp_points_to_i32(raw_points);
+        if clamped {
+            tracing::warn!(
+                "订单赠送积分超 i32 上限已钳制: order_id={}, user_id={}, raw_points={}, clamped_points={}",
+                order.order_id,
+                order.user_id,
+                raw_points,
+                base_points
+            );
+        }
         if base_points <= 0 {
             return Ok(());
         }
@@ -4039,6 +4146,8 @@ fn to_vo(o: &Order, items: &[OrderItem], claim: Option<&OfflinePaymentClaim>) ->
         is_gift_order: false,
         gift_status: None,
         gift_info: None,
+        // 改约当前自提时间由 list/detail 后置附加（默认无值）
+        expect_pickup_time: None,
     }
 }
 
@@ -4608,6 +4717,32 @@ mod post_payment_hooks_tests {
         );
         // 未知范围取值 → None（拒绝，不静默放行）
         assert_eq!(coupon_eligible_base(9, &[], 0, &lines), None);
+    }
+
+    /// 【我方修复】兑换单判定只认购物车行 type=3：含兑换行（含混合
+    /// 车）标 1，普通/POS/礼品卡流（type≠3）不标，前端 flowType
+    /// 不参与判定。
+    #[test]
+    fn exchange_order_marked_from_cart_type() {
+        assert!(is_exchange_cart(&[3]));
+        assert!(is_exchange_cart(&[1, 3]));
+        assert!(!is_exchange_cart(&[1]));
+        assert!(!is_exchange_cart(&[12]));
+        assert!(!is_exchange_cart(&[]));
+    }
+
+    /// 【我方修复】建单必须把 is_exchange_order 写进订单结构体
+    /// （此前 ..Default::default() 恒 None，标记永不落库）。
+    #[test]
+    fn create_writes_is_exchange_order() {
+        assert!(
+            ORDER_RS.contains("is_exchange_order: Some("),
+            "create 的 Order 结构体必须显式写 is_exchange_order"
+        );
+        assert!(
+            ORDER_RS.contains("is_exchange_cart("),
+            "兑换判定必须走购物车行 type 口径"
+        );
     }
 
     #[test]

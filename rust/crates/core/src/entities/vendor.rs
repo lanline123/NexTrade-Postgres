@@ -100,6 +100,15 @@ pub struct Vendor {
     pub self_vendor_name_key: Option<String>,
     /// [NOT NULL]
     pub self_vendor_code_key: String,
+    /// 门店进货开关（双模式，v6.0.1）：0关 1开，默认关
+    #[sqlx(default)]
+    pub purchase_enabled: i32,
+    /// 可进货范围：0全部组织 1仅所属组织
+    #[sqlx(default)]
+    pub purchase_scope: i32,
+    /// 转换来源组织：NULL未转换 0官方自营 正数原组织
+    #[sqlx(default)]
+    pub converted_from_shop_id: Option<i32>,
 }
 
 impl Vendor {
@@ -224,6 +233,9 @@ pub struct VendorProduct {
     pub is_del: i32,
     /// [NOT NULL]
     pub active_source_product_key: String,
+    /// 支持进货（双模式），与在供状态独立
+    #[sqlx(default)]
+    pub purchase_enabled: i32,
 }
 
 impl VendorProduct {
@@ -362,6 +374,15 @@ pub struct VendorProductSku {
     pub is_del: i32,
     /// [NOT NULL]
     pub active_source_sku_key: String,
+    /// 进货价（与供货价分离，双模式）
+    #[sqlx(default)]
+    pub purchase_price: Decimal,
+    /// 供应商货号
+    #[sqlx(default)]
+    pub supplier_sku_code: Option<String>,
+    /// 规格行可进货：1是 0否
+    #[sqlx(default)]
+    pub purchase_enabled: i32,
 }
 
 impl VendorProductSku {

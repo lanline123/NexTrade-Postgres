@@ -1143,6 +1143,11 @@ pub struct OrderActionVO {
     /// 待付款主订单为 true——有待审核认款走审核、无认款（买家未申报）
     /// 或已驳回走后台登记入账；由服务层按最新认款单回填。
     pub confirm_offline_payment: bool,
+    /// 预约改约（原版有·v5.8.67；买家侧由改约服务后置附加，
+    /// 后台/收银台改约入口未做，此处恒 false 仅保契约字段）
+    pub reschedule: bool,
+    /// 自提订单改约（同上）
+    pub reschedule_pickup: bool,
 }
 
 // ————————————————————— 订单操作参数（trade::order_admin 扩展） —————————————————————

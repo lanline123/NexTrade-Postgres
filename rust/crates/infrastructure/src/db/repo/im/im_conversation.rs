@@ -49,6 +49,14 @@ const CONV_SELECT: &str = "SELECT id, user_id, last_servant_id, add_time, shop_i
 /// `im_message` 固定 SELECT 列清单（顺序与实体字段一致；`type` 是关键字，用反引号）。
 const MESSAGE_SELECT: &str = "SELECT id, conversation_id, content, message_type, \"type\", user_id, servant_id, send_time, status, extend, push_status, is_read, shop_id, user_from FROM im_message";
 
+/// 转接后更新客服接待量：只写 (servant_id, shop_id) 命中的那一行。
+///
+/// 外层按子查询选中的行 `id` 限定并复核 `shop_id = $3`；旧写法外层只比
+/// `servant_id`，会把同一客服全部店铺行的 `conversation_num` 一并改写
+/// （v6 为 selectOne(servant+shop) 后 `updateById` 只写一行）。
+/// `shop_id` 为 NULL 时两处 `= NULL` 均不命中，守卫不放松。
+const UPDATE_SERVANT_CONVERSATION_NUM_SQL: &str = "UPDATE im_servant SET conversation_num = $1 WHERE id = (SELECT id FROM im_servant WHERE servant_id = $2 AND shop_id = $3 LIMIT 1) AND shop_id = $3";
+
 /// 用户简要信息（列表 / 搜索 VO 装配来源）。
 #[derive(Debug, Clone, Default, FromRow)]
 pub struct ConvUserBrief {
@@ -461,15 +469,16 @@ impl ImConversationRepository {
     }
 
     /// 更新客服接待量（`UPDATE im_servant ... LIMIT 1`）。
+    ///
+    /// 同一管理员在不同店铺各有一条 `im_servant` 行，只写 `shop_id`
+    /// 作用域内命中的那一行，见 [`UPDATE_SERVANT_CONVERSATION_NUM_SQL`]。
     pub async fn update_servant_conversation_num(
         &self,
         servant_id: i32,
         shop_id: Option<i32>,
         num: i64,
     ) -> Result<u64> {
-        let res = sqlx::query(
-            "UPDATE im_servant SET conversation_num = $1 WHERE servant_id = (SELECT servant_id FROM im_servant WHERE servant_id = $2 AND shop_id = $3 LIMIT 1)",
-        )
+        let res = sqlx::query(UPDATE_SERVANT_CONVERSATION_NUM_SQL)
         .bind(num)
         .bind(servant_id)
         .bind(shop_id)
@@ -869,6 +878,17 @@ mod tests {
             .unwrap();
         assert_eq!(selected, CONVERSATION_COLUMNS.join(", "));
         assert_eq!(CONVERSATION_COLUMNS.len(), 11);
+    }
+
+    #[test]
+    fn update_servant_conversation_num_scopes_to_shop_row() {
+        // 外层必须按子查询选中的行 id 限定并复核 shop_id，
+        // 不能退回只比 servant_id（会写该客服全部店铺行）。
+        assert_eq!(
+            UPDATE_SERVANT_CONVERSATION_NUM_SQL,
+            "UPDATE im_servant SET conversation_num = $1 WHERE id = (SELECT id FROM im_servant WHERE servant_id = $2 AND shop_id = $3 LIMIT 1) AND shop_id = $3"
+        );
+        assert!(!UPDATE_SERVANT_CONVERSATION_NUM_SQL.contains("WHERE servant_id = ("));
     }
 
     #[test]

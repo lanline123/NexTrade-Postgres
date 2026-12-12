@@ -2397,6 +2397,11 @@ impl AftersalesService {
             // mark_processed，此处不提前返还。失败只告警，不阻断售后收尾。
             if transitioned && apply.order_id > 0 {
                 if money_completed {
+                    // 账期额度恢复（尽力而为）：与 mark_processed
+                    // 同为退款完成点，台账认领防重复恢复。
+                    finance
+                        .restore_credit_quota_on_refund_completed(&apply)
+                        .await;
                     if let Err(e) = self
                         .repos
                         .marketing

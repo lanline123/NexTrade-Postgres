@@ -442,6 +442,27 @@ fn global_storage() -> &'static dyn Storage {
         .as_ref()
 }
 
+/// 按指定 key 上传到当前全局存储后端，返回访问 URL。
+///
+/// 供临时对象场景（如以图搜 AVIF/HEIC 经 OSS 图片处理转 JPG）使用：
+/// 调用方自选不可猜 key、用后须调 [`delete_global_object`] 清理。
+/// 注意 COS/S3 驱动当前为模拟实现（只回 URL 不真上传），调用方不得
+/// 仅凭本函数成功就假定对象可读，须校验回读内容.
+///
+/// # Errors
+/// 存储后端上传失败。
+pub async fn put_global_object(key: &str, bytes: Vec<u8>, content_type: &str) -> Result<String> {
+    global_storage().put(key, bytes, content_type).await
+}
+
+/// 删除当前全局存储后端上的指定 key（临时对象清理）。
+///
+/// # Errors
+/// 存储后端删除失败。
+pub async fn delete_global_object(key: &str) -> Result<()> {
+    global_storage().delete(key).await
+}
+
 /// 保存上传文件（默认走当前配置的存储后端，默认 local 存储至磁盘并返回 `/static/...`）。
 ///
 /// 文件名使用「毫秒时间戳 + 进程内序号 + 原扩展名」，避免中文/路径穿越问题；
