@@ -544,8 +544,8 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
               )
                 ? inquiryCount
                 : 0;
+              // 收起态悬停改出子菜单浮层（S-E），原 Tooltip 与浮层重叠，停用
               return (
-                {/* 收起态悬停改出子菜单浮层（S-E），原 Tooltip 与浮层重叠，停用 */}
                 <Tooltip content={t(group.label)} position="right" disabled key={group.key}>
                   <button
                     type="button"
