@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Input, Spin, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Input, Spin, TabPane, Tabs, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 
 /**
@@ -11,7 +11,6 @@ import { apiGet, apiPost } from '../api';
  */
 
 const { Text } = Typography;
-const { TextArea } = Input;
 
 type TemplateType = 'product' | 'category' | 'article' | 'shop' | 'other';
 
@@ -245,7 +244,7 @@ export default function SeoTemplateEditor() {
                     maxLength={400}
                     rows={3}
                     placeholder={DEFAULT_DESCRIPTIONS[type] || '留空时用首页描述'}
-                    onChange={(value) => patchTemplate(type, 'description', value)}
+                    onChange={(value: string) => patchTemplate(type, 'description', value)}
                   />
                   <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {VARIABLES[type].map(([name, label]) => (
@@ -261,7 +260,7 @@ export default function SeoTemplateEditor() {
           ))}
         </Tabs>
         {preview ? (
-          <Card title="搜索结果预览（示例数据）" type="inner">
+          <Card title="搜索结果预览（示例数据）">
             <div style={{ color: '#1a0dab', fontSize: 18 }}>{preview.title}</div>
             <div style={{ color: '#4d5156', marginTop: 4 }}>{preview.description}</div>
             <Text type="tertiary">

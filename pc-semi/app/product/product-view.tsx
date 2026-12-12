@@ -99,7 +99,7 @@ export async function buildProductMetadata(slug: string | string[] | undefined):
     alternates,
     openGraph: {
       // 商品页 OG type 应为 product（此前误为 website，审计缺口 7）
-      type: 'product',
+      type: 'product' as any,
       url: alternates.canonical,
       title: tdk.title,
       description: tdk.description || description,

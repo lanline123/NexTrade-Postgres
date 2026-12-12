@@ -29,10 +29,9 @@ use axum::{
     Json, Router,
 };
 use nextrade_core::models::content::seo::{
-    SeoIndexingCheckVO, SeoIndexingVO, SeoIssueQuery, SeoIssueVO, SeoPreviewParam,
-    SeoPreviewVO, SeoSaveTemplatesParam, SeoTemplateSettingsVO, TranslateSeoQuery,
     ObjectSeoQuery, ObjectSeoVO, SaveObjectSeoDTO, SeoIndexingCheckVO, SeoIndexingVO,
-    SeoIssueQuery, SeoIssueVO, SeoRecheckVO, TranslateSeoQuery,
+    SeoIssueQuery, SeoIssueVO, SeoPreviewParam, SeoPreviewVO, SeoRecheckVO,
+    SeoSaveTemplatesParam, SeoTemplateSettingsVO, TranslateSeoQuery,
 };
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult};

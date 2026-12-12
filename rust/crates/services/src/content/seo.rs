@@ -57,16 +57,13 @@ use std::sync::Arc;
 use nextrade_core::models::content::seo::{
     article_last_update_millis, compute_seo_issues, display_length,
     extract_seo_identification_from_link, format_english_text, html_contains_text,
-    non_blank, normalize_pc_origin, resolve_seo_tdk, SeoArticleVO, SeoBrandVO,
-    SeoCategoryVO, SeoIndexingCheckItem, SeoIndexingCheckVO, SeoIndexingCounts,
-    SeoIndexingVO, SeoIssueQuery, SeoIssueVO, SeoPreviewParam, SeoPreviewVO,
-    SeoProductVO, SeoSaveTemplatesParam, SeoTemplateSettingsVO, SeoTemplates,
-    SEO_CHECK_KEYS, SEO_ISSUE_TYPES, SEO_TEMPLATE_TYPES,
-    non_blank, normalize_object_seo, normalize_pc_origin, valid_object_type,
-    ObjectSeoQuery, ObjectSeoVO, SaveObjectSeoDTO, SeoArticleVO, SeoBrandVO,
-    SeoCategoryVO, SeoIndexingCheckItem, SeoIndexingCheckVO, SeoIndexingCounts,
-    SeoIndexingVO, SeoIssueQuery, SeoIssueVO, SeoProductVO, SeoRecheckVO,
-    SEO_CHECK_KEYS, SEO_ISSUE_TYPES, SEO_OBJECT_TYPES,
+    non_blank, normalize_object_seo, normalize_pc_origin, resolve_seo_tdk,
+    valid_object_type, ObjectSeoQuery, ObjectSeoVO, SaveObjectSeoDTO, SeoArticleVO,
+    SeoBrandVO, SeoCategoryVO, SeoIndexingCheckItem, SeoIndexingCheckVO,
+    SeoIndexingCounts, SeoIndexingVO, SeoIssueQuery, SeoIssueVO, SeoPreviewParam,
+    SeoPreviewVO, SeoProductVO, SeoRecheckVO, SeoSaveTemplatesParam,
+    SeoTemplateSettingsVO, SeoTemplates, SEO_CHECK_KEYS, SEO_ISSUE_TYPES,
+    SEO_OBJECT_TYPES, SEO_TEMPLATE_TYPES,
 };
 use nextrade_core::types::{PageQuery, PageResult};
 use nextrade_core::{Error, Result};
