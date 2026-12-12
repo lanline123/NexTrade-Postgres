@@ -20,7 +20,7 @@ const B64: base64::engine::general_purpose::GeneralPurpose =
 /// 主密钥原始字节（32 字节），与 [`cipher`] 同一来源、同一缓存口径。
 fn master_key() -> Result<[u8; 32], String> {
     static MASTER: OnceLock<Result<[u8; 32], String>> = OnceLock::new();
-    *MASTER.get_or_init(|| {
+    MASTER.get_or_init(|| {
         let raw = std::env::var("NEXTTRADE_AI_MASTER_KEY")
             .map_err(|_| "AI 主密钥未配置（服务器环境变量 NEXTTRADE_AI_MASTER_KEY 缺失）".to_string())?;
         let bytes = B64
@@ -29,7 +29,7 @@ fn master_key() -> Result<[u8; 32], String> {
         bytes
             .try_into()
             .map_err(|_| "AI 主密钥长度错误（应为 32 字节）".to_string())
-    })
+    }).clone()
 }
 
 fn cipher() -> Result<Aes256Gcm, String> {
@@ -54,11 +54,11 @@ pub fn hmac_sha256_hex(label: &str, value: &str) -> Result<String, String> {
     use sha2::Sha256;
 
     let master = master_key()?;
-    let mut derive = Hmac::<Sha256>::new_from_slice(&master)
+    let mut derive = <Hmac<Sha256> as Mac>::new_from_slice(&master)
         .map_err(|_| "HMAC 初始化失败".to_string())?;
     derive.update(label.as_bytes());
     let sub_key = derive.finalize().into_bytes();
-    let mut mac = Hmac::<Sha256>::new_from_slice(&sub_key)
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(&sub_key)
         .map_err(|_| "HMAC 初始化失败".to_string())?;
     mac.update(value.as_bytes());
     Ok(hex::encode(mac.finalize().into_bytes()))

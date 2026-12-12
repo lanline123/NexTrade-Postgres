@@ -2007,7 +2007,7 @@ let children = self
 .await
 .unwrap_or_default();
 let title = format!("新订单通知：{},金额：{}", order_sn, total);
-let content = format!("您有新订单，请注意查看。", order_sn);
+let content = "您有新订单，请注意查看。".to_string();
 let related = serde_json::json!({ "orderId": order_id}).to_string();
 let mut shop_ids: Vec<i32> = Vec::new();
 if children.is_empty() {
