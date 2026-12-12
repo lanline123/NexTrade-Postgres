@@ -9,6 +9,8 @@
 //! | 本模块路由 | 原 Java 完整路径 | 原 Java 方法 | 契约 auth |
 //! |-----------|------------------|----------------|-----------|
 //! | `GET /authority/adminLog/list` | `GET /adminapi/authority/adminLog/list` | `AdminLogController.page` | jwt+perm |
+//! | `GET /authority/adminLog/config` | v6.0.1 `GET /adminapi/authority/adminLog/config` | 筛选选项 | jwt+perm |
+//! | `GET /authority/adminLog/export` | v6.0.1 `GET /adminapi/authority/adminLog/export` | 导出 xlsx（上限 10000） | jwt+perm |
 //!
 //! > **路径说明**：`@RequestMapping("/adminapi/authority/adminLog")` +
 //! > `@GetMapping("/list")` 拼出 `/adminapi/authority/adminLog/list`
@@ -48,15 +50,20 @@ use axum::{
     routing::get,
     Extension, Router,
 };
-use nextrade_core::models::identity::admin_log::{AdminLogDTO, AdminLogPageQuery, Scope};
+use nextrade_core::models::identity::admin_log::{
+    AdminLogConfigDTO, AdminLogDTO, AdminLogPageQuery, Scope,
+};
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult, AuthUser};
 
 use crate::AdminState;
 
-/// 本域 1 条路由（去 `/adminapi` 前缀的路径 + 原 Java handler）。
-const ROUTE_TABLE: [(&str, &str, &str); 1] =
-    [("GET", "/authority/adminLog/list", "AdminLogController.page")];
+/// 本域 3 条路由（去 `/adminapi` 前缀的路径 + 原 Java handler）。
+const ROUTE_TABLE: [(&str, &str, &str); 3] = [
+    ("GET", "/authority/adminLog/list", "AdminLogController.page"),
+    ("GET", "/authority/adminLog/config", "AdminLogController.config"),
+    ("GET", "/authority/adminLog/export", "AdminLogController.export"),
+];
 
 /// 管理员日志路由（挂载于 `/adminapi` 下）。
 ///
@@ -65,7 +72,10 @@ const ROUTE_TABLE: [(&str, &str, &str); 1] =
 /// 循环拼接会让覆盖率统计看不见这条路由。
 pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
-    Router::new().route("/authority/adminLog/list", get(admin_log_list))
+    Router::new()
+        .route("/authority/adminLog/list", get(admin_log_list))
+        .route("/authority/adminLog/config", get(admin_log_config))
+        .route("/authority/adminLog/export", get(admin_log_export))
 }
 
 /// 本域已实现路由（用于 `/openapi/coverage` 覆盖率统计）。
@@ -122,6 +132,26 @@ async fn admin_log_list(
     ok(state.identity.admin_log.list(&q, scope).await?)
 }
 
+/// `GET /adminapi/authority/adminLog/config`：结构化筛选选项（v6）。
+async fn admin_log_config(
+    State(state): State<AdminState>,
+) -> ApiResult<AdminLogConfigDTO> {
+    ok(state.identity.admin_log.config())
+}
+
+/// `GET /adminapi/authority/adminLog/export`：按当前筛选导出 xlsx（v6，
+/// 上限 10000 行；作用域守卫与列表一致，无合法作用域只出表头）。
+async fn admin_log_export(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
+    Query(q): Query<AdminLogPageQuery>,
+) -> ApiResult<axum::response::Response> {
+    let scope = resolve_scope(&headers, &auth);
+    let (filename, bytes) = state.identity.admin_log.export_xlsx(&q, scope).await?;
+    Ok(crate::support::excel_response::xlsx_response(bytes, &filename))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,13 +180,15 @@ mod tests {
 
     #[test]
     fn registered_path_matches_java_controller_literally() {
-        assert_eq!(ROUTE_TABLE.len(), 1);
+        assert_eq!(ROUTE_TABLE.len(), 3);
         assert_eq!(ROUTE_TABLE[0].0, "GET");
         assert_eq!(ROUTE_TABLE[0].1, "/authority/adminLog/list");
         assert_eq!(ROUTE_TABLE[0].2, "AdminLogController.page");
 
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 1);
+        assert_eq!(docs.len(), 3);
+        assert_eq!(docs[1].path, "/adminapi/authority/adminLog/config");
+        assert_eq!(docs[2].path, "/adminapi/authority/adminLog/export");
         // 覆盖率统计要的是完整契约路径（带 /adminapi）
         assert_eq!(docs[0].path, "/adminapi/authority/adminLog/list");
         assert!(!ROUTE_TABLE[0].1.contains("/adminapi"));

@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import AutoConfigPage from './AutoConfigPage';
+import { useSearchTab } from '../search/navigation';
 
 interface BuyerShowRow {
   buyerShowId: number;
@@ -369,6 +370,7 @@ function BuyerShowSettings() {
 export default function BuyerShow() {
   const { t } = useI18n();
   const [tab, setTab] = useState('list');
+  useSearchTab(setTab, ['list', 'groups', 'comments', 'settings']);
   return (
     <Tabs activeKey={tab} onChange={(key) => setTab(String(key))} type="line">
       <Tabs.TabPane tab={t('买家秀')} itemKey="list">

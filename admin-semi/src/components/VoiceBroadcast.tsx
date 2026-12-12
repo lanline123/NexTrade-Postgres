@@ -38,7 +38,7 @@ const { Text } = Typography;
 
 const VOICE_ROW_META: Record<VoiceMsgType, { icon: ReactNode; color: string }> = {
   newOrder: { icon: <IconShoppingBag />, color: '#14b8a6' },
-  paidOrder: { icon: <IconTickCircle />, color: '#1456f0' },
+  paidOrder: { icon: <IconTickCircle />, color: 'var(--primary)' },
   aftersale: { icon: <IconAlertCircle />, color: '#f5222d' },
   cancelOrder: { icon: <IconCrossCircleStroked />, color: '#fa8c16' },
   customerMsg: { icon: <IconComment />, color: '#06b6d4' },

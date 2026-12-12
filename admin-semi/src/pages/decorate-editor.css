@@ -95,7 +95,7 @@
 }
 .deco-module.is-selected {
   border-color: var(--semi-color-primary);
-  box-shadow: 0 0 0 2px var(--semi-color-primary-active), 0 4px 12px rgba(22, 93, 255, 0.15);
+  box-shadow: 0 0 0 2px var(--semi-color-primary-active), 0 4px 12px color-mix(in srgb, var(--primary) 15%, transparent);
   z-index: 3;
 }
 .deco-module.is-dragging {
@@ -112,7 +112,7 @@
   z-index: 20;
   display: flex;
   gap: 2px;
-  background: rgba(22, 93, 255, 0.9);
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
   padding: 3px 6px;
   border-radius: 4px;
   opacity: 0;
@@ -133,7 +133,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, rgba(22, 93, 255, 0.12), transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, transparent), transparent);
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -1009,8 +1009,8 @@
      会被丢弃，但底色仍在，不会把加载页变成白屏。 */
   background: linear-gradient(150deg, #f7fbfa 0%, #f2f7ff 100%);
   background-image:
-    radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--primary, #1456f0) 14%, transparent), transparent 32%),
-    radial-gradient(circle at 88% 90%, color-mix(in srgb, var(--primary, #1456f0) 10%, transparent), transparent 36%),
+    radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 32%),
+    radial-gradient(circle at 88% 90%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 36%),
     linear-gradient(150deg, #f7fbfa 0%, #f2f7ff 100%);
   color: #0f172a;
   overflow: hidden;
@@ -1032,7 +1032,7 @@
   height: 30px;
   border-radius: 6px;
   /* 跟随 admin 主题色（原来写死 teal 渐变） */
-  background: var(--primary, #1456f0);
+  background: var(--primary);
   color: #fff;
   font-family: Georgia, serif;
   font-size: 16px;
@@ -1058,7 +1058,7 @@
 .deco-loading-bar--title { width: 190px; height: 16px; }
 .deco-loading-bar--button { width: 88px; height: 30px; border-radius: 6px; }
 .deco-loading-bar--primary {
-  background: var(--primary, #1456f0);
+  background: var(--primary);
   animation: none;
   opacity: 0.85;
 }
@@ -1176,7 +1176,7 @@
   margin-bottom: 4px;
   border-radius: 50%;
   border: 2px solid var(--primary-soft, #e8f2ff);
-  border-top-color: var(--primary, #1456f0);
+  border-top-color: var(--primary);
   animation: deco-spin 0.9s linear infinite;
 }
 .deco-loading-spinner-core {
@@ -1185,7 +1185,7 @@
   width: 36px;
   height: 36px;
   border-radius: 6px;
-  background: var(--primary, #1456f0);
+  background: var(--primary);
   color: #fff;
   font-family: Georgia, serif;
   font-size: 18px;
@@ -2653,7 +2653,7 @@
   width: 3px;
   height: 12px;
   border-radius: 4px;
-  background: var(--primary, var(--semi-color-primary, #1456f0));
+  background: var(--primary);
 }
 /* 商品分组来源的「添加/更换分组」按钮（复用虚线卡片形态） */
 .dec-group-list__group-add { min-height: 44px; flex-direction: row; }
@@ -2855,7 +2855,7 @@
   height: 56px;
   border-radius: 6px;
   background: #eaf1ff;
-  color: #165dff;
+  color: var(--primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2890,12 +2890,12 @@
 .ico-picker__cell:hover {
   border-color: #428ce8;
   box-shadow: 0 2px 8px rgba(66, 140, 232, 0.18);
-  color: #165dff;
+  color: var(--primary);
 }
 .ico-picker__cell--active {
   border: 2px solid #428ce8;
   background: #f0f6ff;
-  color: #165dff;
+  color: var(--primary);
 }
 .ico-picker__cell--active::after {
   content: '✓';
@@ -2905,7 +2905,7 @@
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #165dff;
+  background: var(--primary);
   color: #fff;
   font-size: 11px;
   line-height: 17px;

@@ -1,6 +1,6 @@
 import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiGet, clearToken, enterDemo, getToken, isDemo } from './api';
-import { applyAppearance, saveAppearance, type AppearanceSettings } from './theme';
+import { applyAppearance, normalizeLayout, PRIMARY_COLOR_HEX, saveAppearance, type AppearanceSettings } from './theme';
 import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from './globalSettings';
 import AdminLayout, { type PageKey } from './layout/AdminLayout';
 import TwoFactorStepUpModal from './components/TwoFactorStepUpModal';
@@ -1437,6 +1437,7 @@ const configPages: Record<string, ConfigPageDef> = {
       navTheme: 'segmented',
       primaryColor: 'color',
       layout: 'segmented',
+      adminBgTranslucent: 'radio',
       versionInfoHidden: 'radio',
       storageType: 'options',
       // 以下 3 项旧版是 radio，此前未登记 controls/options，静默退化成了文本框
@@ -1450,7 +1451,7 @@ const configPages: Record<string, ConfigPageDef> = {
         { label: '深色', value: 'dark' },
       ],
       primaryColor: [
-        { label: '蓝色', value: 'blue', color: '#1456f0' },
+        { label: '蓝色', value: 'blue', color: PRIMARY_COLOR_HEX },
         { label: '红色', value: 'red', color: '#f5222d' },
         { label: '橙色', value: 'orange', color: '#faad14' },
         { label: '绿色', value: 'green', color: '#52c41a' },
@@ -1458,7 +1459,6 @@ const configPages: Record<string, ConfigPageDef> = {
       ],
       layout: [
         { label: '默认', value: 'default' },
-        { label: '侧边菜单', value: 'side' },
         { label: '顶部菜单', value: 'top' },
         { label: '混合菜单', value: 'mix' },
       ],
@@ -1484,6 +1484,7 @@ const configPages: Record<string, ConfigPageDef> = {
     },
     hiddenFields: ['storageSaveFullPath'],
     fieldHelp: {
+      adminBgTranslucent: '开启后后台整页为渐变背景层，顶栏透明、侧栏半透明白渐变，内容卡保持纯白；深色外观下自动不生效。关闭为现行淡蓝灰渐变。',
       storageType: '开启云存储后，图片会直接通过接口上传至指定云存储，不会再保存在本地。',
       storageLocalUrl: '参考格式： https://oss.***.com/ ，域名结尾必须带斜杠 /',
       storageOssUrl: '参考格式： https://oss.***.com/ ，域名结尾必须带斜杠 /',
@@ -1718,8 +1719,9 @@ export default function App() {
     return {
       navTheme: (snapshot.navTheme as string) || 'light',
       primaryColor: (snapshot.primaryColor as string) || 'blue',
-      layout: (snapshot.layout as string) || 'default',
+      layout: normalizeLayout(snapshot.layout as string),
       adminLightLogo: (snapshot.adminLightLogo as string) || '',
+      adminBgTranslucent: Number(snapshot.adminBgTranslucent) === 1 ? 1 : 0,
     };
   });
   const [mallSettings, setMallSettings] = useState<MallSettings | null>(
@@ -1730,8 +1732,9 @@ export default function App() {
     const next = {
       navTheme: values.navTheme || 'light',
       primaryColor: values.primaryColor || 'blue',
-      layout: values.layout || 'default',
+      layout: normalizeLayout(values.layout),
       adminLightLogo: values.adminLightLogo || '',
+      adminBgTranslucent: Number(values.adminBgTranslucent) === 1 ? 1 : 0,
     };
     setAppearance(next);
     applyAppearance(next);

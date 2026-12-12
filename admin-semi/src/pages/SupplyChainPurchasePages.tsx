@@ -1324,7 +1324,7 @@ export function PurchaseOrders() {
       title: t('采购总金额(元)'),
       dataIndex: 'productAmount',
       width: 140,
-      render: (val: any) => <span style={{ fontWeight: 600, color: '#165dff' }}>{fmtYuan(val)}</span>,
+      render: (val: any) => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{fmtYuan(val)}</span>,
     },
     {
       title: t('采购数量'),

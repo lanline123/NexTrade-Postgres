@@ -28,6 +28,17 @@ pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
         "/adminapi/authority/adminLog/list",
         &["EmployeeLogManagement", "adminLogManage"],
     ),
+    // S-B 手工同步（生成链不可用，同 SEC-001 先例）：v6 config/export 沿用 list 权限
+    (
+        "GET",
+        "/adminapi/authority/adminLog/config",
+        &["EmployeeLogManagement", "adminLogManage"],
+    ),
+    (
+        "GET",
+        "/adminapi/authority/adminLog/export",
+        &["EmployeeLogManagement", "adminLogManage"],
+    ),
     (
         "GET",
         "/adminapi/authority/adminRole/detail",

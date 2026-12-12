@@ -2409,7 +2409,7 @@ static EP11_FIELDS: [FieldSpec; 21] = [
     },
 ];
 
-static EP12_FIELDS: [FieldSpec; 55] = [
+static EP12_FIELDS: [FieldSpec; 56] = [
     FieldSpec {
         field: "navTheme",
         code: "navTheme",
@@ -2437,6 +2437,19 @@ static EP12_FIELDS: [FieldSpec; 55] = [
         code: "layout",
         ty: ValueType::Str,
         default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    // 背景图半透明可选外观（2026-12-12 用户拍板，我方新增字段，参照
+    // v6 admin 整页背景+半透明侧栏形态；默认 0=现行渐变，深色不生效）。
+    FieldSpec {
+        field: "adminBgTranslucent",
+        code: "adminBgTranslucent",
+        ty: ValueType::Int,
+        default: Some("0"),
         is_list: false,
         label: None,
         widget: None,
@@ -3017,7 +3030,7 @@ static EP12_FIELDS: [FieldSpec; 55] = [
     },
 ];
 
-static EP13_FIELDS: [FieldSpec; 55] = [
+static EP13_FIELDS: [FieldSpec; 56] = [
     FieldSpec {
         field: "navTheme",
         code: "navTheme",
@@ -3045,6 +3058,19 @@ static EP13_FIELDS: [FieldSpec; 55] = [
         code: "layout",
         ty: ValueType::Str,
         default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    // 背景图半透明可选外观（2026-12-12 用户拍板，我方新增字段，参照
+    // v6 admin 整页背景+半透明侧栏形态；默认 0=现行渐变，深色不生效）。
+    FieldSpec {
+        field: "adminBgTranslucent",
+        code: "adminBgTranslucent",
+        ty: ValueType::Int,
+        default: Some("0"),
         is_list: false,
         label: None,
         widget: None,

@@ -11,6 +11,7 @@ import SecretInput from '../components/SecretInput';
 import { Select } from '@douyinfe/semi-ui';
 import { apiPost } from '../api';
 import { useI18n } from '../i18n';
+import { useSearchTab } from '../search/navigation';
 
 interface ListOption {
   name?: string;
@@ -1119,6 +1120,7 @@ function renderTab(def: PaymentTabDef, t: Translate) {
 export default function PaymentSettings() {
   const { t } = useI18n();
   const [activeKey, setActiveKey] = useState('base');
+  useSearchTab(setActiveKey, allPaymentTabs.map((item) => item.key));
   const activeTab = allPaymentTabs.find((item) => item.key === activeKey) || baseTab;
 
   return (

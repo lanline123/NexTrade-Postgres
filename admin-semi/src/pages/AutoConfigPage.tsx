@@ -458,6 +458,7 @@ const labelMap: Record<string, string> = {
   primaryColor: '主题色',
   versionInfoHidden: '是否隐藏版本号',
   layout: '布局',
+  adminBgTranslucent: '背景图半透明',
   defaultCountry: '默认国家',
   autoRedirect: '自动跳转',
   clientDefaultUse: '客户端默认使用',
@@ -867,7 +868,11 @@ export default function AutoConfigPage({
     const wide = isObject || isRichText || isImage || isImageList;
     const custom = renderers?.[key];
     return (
-      <div className={`auto-config-field ${wide ? 'is-wide' : ''}`} key={key}>
+      <div
+        className={`auto-config-field ${wide ? 'is-wide' : ''}`}
+        key={key}
+        data-search-target={`config:${key}`}
+      >
         <label>{t(labelOf(key))}</label>
         <div className="auto-config-control">
         {custom ? (

@@ -34,7 +34,9 @@
 use std::sync::Arc;
 
 use nextrade_core::models::identity::admin_log::{
-    format_log_time, AdminLogDTO, AdminLogPageQuery, AdminLogRequestLogVO, Scope,
+    action_label, admin_log_config, biz_type_label, classify_log_info, format_log_time,
+    module_label, normalize_scope_type, scope_label, AdminLogConfigDTO, AdminLogDTO,
+    AdminLogPageQuery, AdminLogRequestLogVO, Scope, SCOPE_ADMIN, SCOPE_SHOP, SCOPE_VENDOR,
 };
 use nextrade_core::types::PageResult;
 use nextrade_core::Result;
@@ -83,28 +85,153 @@ impl AdminLogService {
             return Ok(PageResult::empty(&page));
         }
 
-        // Java `getAdminLogListWithUsernames`
+        // Java `getAdminLogListWithUsernames` + v6 结构化字段组装
         let usernames = self.load_usernames(&rows).await?;
         let request_logs = self.load_request_logs(&rows).await?;
+        let shop_names = self.load_scope_names(&rows, SCOPE_SHOP).await?;
+        let vendor_names = self.load_scope_names(&rows, SCOPE_VENDOR).await?;
 
         let list = rows
             .into_iter()
             .map(|row| {
-                let user_id = row.user_id;
-                let request_log_id = row.request_log_id;
-                AdminLogDTO {
-                    log_id: row.log_id,
-                    log_time: format_log_time(row.log_time),
-                    user_id,
-                    log_info: row.log_info,
-                    ip_address: row.ip_address,
-                    username: usernames.get(&user_id).cloned(),
-                    request_log: request_log_id.and_then(|id| request_logs.get(&id).cloned()),
-                }
+                Self::to_dto(
+                    row,
+                    &usernames,
+                    &request_logs,
+                    &shop_names,
+                    &vendor_names,
+                )
             })
             .collect();
 
         Ok(PageResult::new(total, list, &page))
+    }
+
+    /// 行 → DTO（结构化字段中文名/所属名称在此组装）。
+    fn to_dto(
+        row: AdminLogRow,
+        usernames: &std::collections::HashMap<i32, String>,
+        request_logs: &std::collections::HashMap<i32, AdminLogRequestLogVO>,
+        shop_names: &std::collections::HashMap<i32, String>,
+        vendor_names: &std::collections::HashMap<i32, String>,
+    ) -> AdminLogDTO {
+        let scope_type = normalize_scope_type(&row.scope_type).to_string();
+        let scope_name = match scope_type.as_str() {
+            SCOPE_ADMIN => scope_label(SCOPE_ADMIN),
+            SCOPE_SHOP => shop_names
+                .get(&row.scope_id)
+                .filter(|name| !name.is_empty())
+                .cloned()
+                .unwrap_or_else(|| format!("店铺#{}", row.scope_id)),
+            SCOPE_VENDOR => vendor_names
+                .get(&row.scope_id)
+                .filter(|name| !name.is_empty())
+                .cloned()
+                .unwrap_or_else(|| format!("供应商#{}", row.scope_id)),
+            _ => scope_label(&scope_type),
+        };
+        AdminLogDTO {
+            log_id: row.log_id,
+            log_time: format_log_time(row.log_time),
+            user_id: row.user_id,
+            log_info: row.log_info,
+            ip_address: row.ip_address,
+            username: if row.username.is_empty() {
+                usernames.get(&row.user_id).cloned()
+            } else {
+                Some(row.username.clone())
+            },
+            scope_type,
+            scope_id: row.scope_id,
+            scope_name,
+            module_name: module_label(&row.module),
+            module: row.module,
+            action_name: action_label(&row.action),
+            action: row.action,
+            biz_type_name: biz_type_label(&row.biz_type),
+            biz_type: row.biz_type,
+            biz_id: row.biz_id,
+            has_detail: row.request_log_id.is_some(),
+            request_log: row
+                .request_log_id
+                .and_then(|id| request_logs.get(&id).cloned()),
+        }
+    }
+
+    /// 筛选配置（v6 `authority/adminLog/config`，静态目录）。
+    #[must_use]
+    pub fn config(&self) -> AdminLogConfigDTO {
+        admin_log_config()
+    }
+
+    /// 导出管理日志 xlsx（同筛选同作用域守卫，上限 10000 行，v6 口径）。
+    /// 无合法作用域时只导出表头，绝不导出全量。
+    ///
+    /// # Errors
+    /// 数据库/生成失败 → `Error`。
+    pub async fn export_xlsx(
+        &self,
+        q: &AdminLogPageQuery,
+        scope: Scope,
+    ) -> Result<(String, Vec<u8>)> {
+        const EXPORT_LIMIT: i64 = 10_000;
+        let headers = [
+            "编号", "操作者", "所属", "模块", "动作", "操作对象", "IP地址", "操作日期",
+            "操作记录",
+        ];
+        let rows = if scope == Scope::Nothing {
+            Vec::new()
+        } else {
+            self.repo().export_rows(q, &scope, EXPORT_LIMIT).await?
+        };
+        let usernames = self.load_usernames(&rows).await?;
+        let shop_names = self.load_scope_names(&rows, SCOPE_SHOP).await?;
+        let vendor_names = self.load_scope_names(&rows, SCOPE_VENDOR).await?;
+        let empty_logs = std::collections::HashMap::new();
+        let data: Vec<Vec<String>> = rows
+            .into_iter()
+            .map(|row| {
+                let dto = Self::to_dto(row, &usernames, &empty_logs, &shop_names, &vendor_names);
+                let biz = if dto.biz_type_name.is_empty() {
+                    dto.biz_id.clone()
+                } else if dto.biz_id.is_empty() {
+                    dto.biz_type_name.clone()
+                } else {
+                    format!("{}#{}", dto.biz_type_name, dto.biz_id)
+                };
+                vec![
+                    dto.log_id.to_string(),
+                    dto.username.unwrap_or_default(),
+                    dto.scope_name,
+                    dto.module_name,
+                    dto.action_name,
+                    biz,
+                    dto.ip_address,
+                    dto.log_time,
+                    dto.log_info,
+                ]
+            })
+            .collect();
+        let bytes = crate::system::excel::build_xlsx(&headers, &data, "管理日志")?;
+        Ok(("管理日志.xlsx".to_string(), bytes))
+    }
+
+    async fn load_scope_names(
+        &self,
+        rows: &[AdminLogRow],
+        scope_type: &str,
+    ) -> Result<std::collections::HashMap<i32, String>> {
+        let mut ids: Vec<i32> = Vec::new();
+        for row in rows {
+            if normalize_scope_type(&row.scope_type) == scope_type
+                && row.scope_id > 0
+                && !ids.contains(&row.scope_id)
+            {
+                ids.push(row.scope_id);
+            }
+        }
+        let pairs = self.repo().scope_names(scope_type, &ids).await?;
+        Ok(pairs.into_iter().collect())
     }
 
     /// 写入操作审计日志（对应 Java AdminLogService#createByLogInfo）。
@@ -114,15 +241,21 @@ impl AdminLogService {
         log_info: impl AsRef<str>,
     ) -> Result<i32> {
         let now = nextrade_common::utils::now_seconds() as i32;
+        let (module, action, biz_type) = classify_log_info(log_info.as_ref());
         self.repo()
-            .insert_log(
+            .insert_structured_log(
                 now,
                 admin_id,
-                "platform",
+                SCOPE_ADMIN,
                 0,
                 log_info.as_ref(),
                 "",
                 None,
+                module,
+                action,
+                biz_type,
+                "",
+                "",
             )
             .await
     }
@@ -169,8 +302,22 @@ impl AdminLogService {
     ) -> Result<i32> {
         let now = nextrade_common::utils::now_seconds() as i32;
         let ip = ip_address.unwrap_or("unknown");
+        let (module, action, biz_type) = classify_log_info(log_info);
         self.repo()
-            .insert_log(now, user_id, scope_type, scope_id, log_info, ip, request_log_id)
+            .insert_structured_log(
+                now,
+                user_id,
+                normalize_scope_type(scope_type),
+                scope_id,
+                log_info,
+                ip,
+                request_log_id,
+                module,
+                action,
+                biz_type,
+                "",
+                "",
+            )
             .await
     }
 
@@ -199,6 +346,41 @@ impl AdminLogService {
         log_info: &str,
     ) -> Result<i32> {
         self.record_log(user_id, scope_type, scope_id, log_info, None, None).await
+    }
+
+    /// 显式结构化写入（调用方已知模块/动作/对象时用，优先于文案分类）。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_structured_log(
+        &self,
+        user_id: i32,
+        scope_type: &str,
+        scope_id: i32,
+        log_info: &str,
+        module: &str,
+        action: &str,
+        biz_type: &str,
+        biz_id: &str,
+        username: &str,
+    ) -> Result<i32> {
+        let now = nextrade_common::utils::now_seconds() as i32;
+        let actor = nextrade_security::audit::current();
+        let ip = actor.map(|a| a.ip).unwrap_or_else(|| "unknown".to_string());
+        self.repo()
+            .insert_structured_log(
+                now,
+                user_id,
+                normalize_scope_type(scope_type),
+                scope_id,
+                log_info,
+                &ip,
+                None,
+                module,
+                action,
+                biz_type,
+                biz_id,
+                username,
+            )
+            .await
     }
 }
 

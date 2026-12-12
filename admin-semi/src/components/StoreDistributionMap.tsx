@@ -3,6 +3,7 @@ import { Spin, Typography } from '@douyinfe/semi-ui';
 import { IconMapPin } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
+import { resolvePrimaryColor } from '../theme';
 import { gcj02ToWgs84 } from './mapShared';
 
 const { Text } = Typography;
@@ -42,7 +43,7 @@ function isLocated(store: StoreMapPoint): store is StoreMapPoint & { longitude: 
   return Number.isFinite(lng) && Number.isFinite(lat) && Boolean(lng) && Boolean(lat);
 }
 
-const NORMAL_STYLE = { strokeColor: '#165dff', strokeWeight: 2, fillColor: '#165dff' };
+const normalStyle = () => ({ strokeColor: resolvePrimaryColor(), strokeWeight: 2, fillColor: resolvePrimaryColor() });
 const SELECTED_STYLE = { strokeColor: '#f77234', strokeWeight: 3, fillColor: '#f77234' };
 
 /**
@@ -134,11 +135,11 @@ export default function StoreDistributionMap({
           circle = new AMap.Circle({
             center: position,
             radius,
-            strokeColor: NORMAL_STYLE.strokeColor,
-            strokeWeight: NORMAL_STYLE.strokeWeight,
+            strokeColor: normalStyle().strokeColor,
+            strokeWeight: normalStyle().strokeWeight,
             strokeOpacity: 0.8,
             strokeStyle: 'dashed',
-            fillColor: NORMAL_STYLE.fillColor,
+            fillColor: normalStyle().fillColor,
             fillOpacity: 0.08,
           });
           map.add(circle);
@@ -167,11 +168,11 @@ export default function StoreDistributionMap({
         const radius = Number(store.deliveryRadius) || 0;
         if (radius > 0 && store.deliveryEnabled !== 0) {
           circle = new T.Circle(lnglat, radius, {
-            color: NORMAL_STYLE.strokeColor,
-            weight: NORMAL_STYLE.strokeWeight,
+            color: normalStyle().strokeColor,
+            weight: normalStyle().strokeWeight,
             opacity: 0.8,
             lineStyle: 'dashed',
-            fillColor: NORMAL_STYLE.fillColor,
+            fillColor: normalStyle().fillColor,
             fillOpacity: 0.08,
           });
           map.addOverLay(circle);
@@ -241,7 +242,7 @@ export default function StoreDistributionMap({
     if (!map) return;
     overlaysRef.current.forEach((entry, shopId) => {
       const selected = shopId === selectedShopId;
-      const style = selected ? SELECTED_STYLE : NORMAL_STYLE;
+      const style = selected ? SELECTED_STYLE : normalStyle();
       entry.circle?.setOptions?.({
         strokeColor: style.strokeColor,
         strokeWeight: style.strokeWeight,

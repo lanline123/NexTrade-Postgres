@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button, Checkbox, Empty, Input, Modal, Select, Space, Tag, Toast } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Input, Modal, Select, Space, Tag, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import EmptyState from '../framework/EmptyState';
 import ListPage from '../framework/ListPage';
 import { LinkField, type LinkValue } from '../components/LinkPicker';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
@@ -234,7 +235,7 @@ function MessageAudienceSelector({ value, onChange }: { value: SendUserTarget; o
                   ))}
                 </div>
               ) : (
-                <Empty description={t('暂无会员标签')} />
+                <EmptyState title={t('暂无会员标签')} />
               )}
             </div>
           ) : null}

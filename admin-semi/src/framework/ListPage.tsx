@@ -15,6 +15,7 @@ import { IconClose, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-ico
 import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import type { FilterConfig, ListPageProps } from './types';
+import EmptyState from './EmptyState';
 import FormDrawer from './FormDrawer';
 import TagFilter from './TagFilter';
 
@@ -58,7 +59,17 @@ function renderFilter(
     );
   }
   if (filter.type === 'date') {
-    return <DatePicker placeholder={placeholder} value={value} onChange={onChange} style={style} />;
+    // 统一输出 YYYY-MM-DD 字符串（Date 对象 String() 后后端无法解析）
+    return (
+      <DatePicker
+        placeholder={placeholder}
+        value={value}
+        onChange={(_date, dateString) =>
+          onChange(Array.isArray(dateString) ? dateString[0] : dateString)
+        }
+        style={style}
+      />
+    );
   }
   if (filter.type === 'number') {
     return (
@@ -99,6 +110,7 @@ export default function ListPage<T extends Record<string, any>>({
   batchActions,
   filterLayout = 'inline',
   onDataLoaded,
+  onFiltersChange,
   onReset,
   editRequest,
   onEditRequestHandled,
@@ -117,6 +129,11 @@ export default function ListPage<T extends Record<string, any>>({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [filterValues, setFilterValues] = useState<Record<string, any>>(initialFilters ?? {});
+  // 筛选状态外露（导出等页外动作按当前筛选走）
+  useEffect(() => {
+    onFiltersChange?.(filterValues);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterValues]);
   const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([]);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
@@ -540,27 +557,11 @@ export default function ListPage<T extends Record<string, any>>({
           loading={loading}
           empty={
             loading ? undefined : loadError ? (
-              <div className="framework-empty">
-                <div>{t('加载失败')}：{loadError}</div>
-                <Button
-                  size="small"
-                  icon={<IconRefresh />}
-                  onClick={() => setReloadKey((key) => key + 1)}
-                >
-                  {t('重试')}
-                </Button>
-              </div>
+              <EmptyState variant="error" description={loadError} onAction={() => setReloadKey((key) => key + 1)} />
             ) : activeEntries.length > 0 ? (
-              <div className="framework-empty">
-                <div>{t('未找到符合条件的数据')}</div>
-                <Button size="small" onClick={reset}>
-                  {t('清空筛选')}
-                </Button>
-              </div>
+              <EmptyState variant="filtered" onAction={reset} />
             ) : (
-              <div className="framework-empty">
-                <div>{t('暂无数据')}</div>
-              </div>
+              <EmptyState />
             )
           }
           dataSource={tableRows}

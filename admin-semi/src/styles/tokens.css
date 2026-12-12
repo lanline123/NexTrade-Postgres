@@ -11,7 +11,7 @@
  * 不直接引入本文件。
  *
  * 取值来源（均有据，非新编）：
- * - 颜色 / 表单尺寸取自 styles.css 原有 :root（--primary #165dff、
+ * - 颜色 / 表单尺寸取自 styles.css 原有 :root（--primary #1456f0（2026-12-12 双蓝收口，原 #165dff）、
  *   --bg #f5f7fa、--border #e6eaf0、--form-label-width 120px 等逐字沿用）；
  * - --text-primary 在 styles.css 已有 1 处引用却未定义，本文件补定义为
  *   --text 的别名（与 --text 同值，不改变任何渲染）；
@@ -34,8 +34,8 @@
  */
 :root {
   /* ============ color ============ */
-  --primary: #165dff;
-  --primary-soft: #eaf1ff;
+  --primary: #1456f0;
+  --primary-soft: #f4f7ff;
   --bg: #f5f7fa;
   --surface: #ffffff;
   --border: #e6eaf0;

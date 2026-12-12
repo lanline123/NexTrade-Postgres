@@ -198,6 +198,7 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "navTheme",
         "primaryColor",
         "layout",
+        "adminBgTranslucent",
         "adminLightLogo",
         "versionInfoHidden",
         "clientDefaultUse"

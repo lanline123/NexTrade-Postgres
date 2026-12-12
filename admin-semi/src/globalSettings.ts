@@ -20,6 +20,7 @@ export const DEFAULT_GLOBAL_SETTINGS: Record<string, unknown> = {
   primaryColor: 'blue',
   layout: 'default',
   adminLightLogo: '',
+  adminBgTranslucent: 0,
   // 商城域名子集：空串与缺失等价（resolveMallUrl 对两者同走兜底）
   pcDomain: '',
   h5Domain: '',

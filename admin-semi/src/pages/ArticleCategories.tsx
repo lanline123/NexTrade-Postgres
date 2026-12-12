@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, Modal, Select, Space, Table, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 import FormDrawer from '../framework/FormDrawer';
 import type { FormDrawerConfig } from '../framework/types';
 
@@ -110,7 +111,7 @@ export default function ArticleCategories() {
   };
 
   const deleteCategory = (row: CategoryRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该分类吗？'),
       onOk: async () => {
         try {

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Avatar, Banner, Button, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 import ListPage from '../framework/ListPage';
 import TwoFactorPanel from './TwoFactorPanel';
+import { useSearchTab } from '../search/navigation';
 import type { ColumnConfig } from '../framework/types';
 
 const { Text } = Typography;
@@ -23,6 +25,8 @@ interface AccountRow {
 export default function AccountManage() {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
+  const [tab, setTab] = useState('accounts');
+  useSearchTab(setTab, ['accounts', 'apiToken']);
   const [editing, setEditing] = useState<AccountRow | null>(null);
   const [editValues, setEditValues] = useState({ username: '', mobile: '', email: '' });
   const [passwordRow, setPasswordRow] = useState<AccountRow | null>(null);
@@ -98,7 +102,7 @@ export default function AccountManage() {
   };
 
   const removeAccount = (record: AccountRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除账号'),
       content: t('确定删除账号「{name}」？', { name: record.username }),
       onOk: async () => {
@@ -117,7 +121,8 @@ export default function AccountManage() {
     <>
       <Tabs
         type="line"
-        defaultActiveKey="accounts"
+        activeKey={tab}
+        onChange={(key) => setTab(String(key))}
         tabList={[
           { itemKey: 'accounts', tab: t('账号管理') },
           { itemKey: 'apiToken', tab: t('API Token') },

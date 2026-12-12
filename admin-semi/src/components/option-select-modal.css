@@ -39,10 +39,10 @@
   border-radius: 6px;
   background: linear-gradient(
     135deg,
-    var(--primary, #165dff),
-    color-mix(in srgb, var(--primary, #165dff) 60%, #7c9cff)
+    var(--primary),
+    color-mix(in srgb, var(--primary) 60%, #7c9cff)
   );
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--primary, #165dff) 30%, transparent);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 30%, transparent);
   color: #fff;
   font-size: 20px;
 }

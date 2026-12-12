@@ -7,7 +7,7 @@
  * 选中角标同色系，添加按钮补键盘焦点态，悬停反馈口径与弹窗卡片对齐。 */
 
 .dec-pick {
-  --dec-pick-accent: var(--primary, var(--semi-color-primary, #1456f0));
+  --dec-pick-accent: var(--primary);
   --dec-pick-border: #e4e7ec;
   display: flex;
   flex-direction: column;

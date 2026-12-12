@@ -1145,7 +1145,7 @@ export function PcNavigation() {
               </Popconfirm>
               {selectedKeys.length > 0 && (
                 <span style={{ fontSize: 13, color: '#666' }}>
-                  {t('已选择：')}<b style={{ color: '#165dff' }}>{selectedKeys.length}</b> {t('项')}
+                  {t('已选择：')}<b style={{ color: 'var(--primary)' }}>{selectedKeys.length}</b> {t('项')}
                 </span>
               )}
             </Space>
@@ -1786,7 +1786,7 @@ export function PcCatFloor() {
                 height: 34,
                 borderRadius: 6,
                 background: '#f0f4ff',
-                color: '#165dff',
+                color: 'var(--primary)',
               }}
             >
               <FloorIcon value={row.floorIcoFont} size={18} />
@@ -1934,7 +1934,7 @@ export function PcCatFloor() {
             </Popconfirm>
             {selectedKeys.length > 0 && (
               <span style={{ fontSize: 13, color: '#666' }}>
-                {t('已选择：')}<b style={{ color: '#165dff' }}>{selectedKeys.length}</b> {t('项')}
+                {t('已选择：')}<b style={{ color: 'var(--primary)' }}>{selectedKeys.length}</b> {t('项')}
               </span>
             )}
           </Space>
@@ -2211,7 +2211,7 @@ export function PcProductStyle() {
               <div
                 style={{
                   height: 180,
-                  border: `2px solid ${styleType === item.type ? '#1456f0' : '#eee'}`,
+                  border: `2px solid ${styleType === item.type ? 'var(--primary)' : '#eee'}`,
                   borderRadius: 6,
                   overflow: 'hidden',
                   background: '#fff',
@@ -2219,7 +2219,7 @@ export function PcProductStyle() {
               >
                 <img src={item.img} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }} />
               </div>
-              <div style={{ marginTop: 8, color: styleType === item.type ? '#1456f0' : '#333' }}>{item.title}</div>
+              <div style={{ marginTop: 8, color: styleType === item.type ? 'var(--primary)' : '#333' }}>{item.title}</div>
             </div>
           ))}
         </div>
@@ -2276,7 +2276,7 @@ export function PcSearchStyle() {
               <div
                 style={{
                   height: 180,
-                  border: `2px solid ${styleType === item.type ? '#1456f0' : '#eee'}`,
+                  border: `2px solid ${styleType === item.type ? 'var(--primary)' : '#eee'}`,
                   borderRadius: 6,
                   overflow: 'hidden',
                   background: '#fff',
@@ -2284,7 +2284,7 @@ export function PcSearchStyle() {
               >
                 <img src={item.img} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }} />
               </div>
-              <div style={{ marginTop: 8, color: styleType === item.type ? '#1456f0' : '#333' }}>{item.title}</div>
+              <div style={{ marginTop: 8, color: styleType === item.type ? 'var(--primary)' : '#333' }}>{item.title}</div>
             </div>
           ))}
         </div>

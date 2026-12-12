@@ -1,8 +1,8 @@
 @import './styles/tokens.css'; /* Admin 设计 Token（审计 §5 / PR-ui-02）：唯一 Token 来源，须位于首行 */
 
 :root {
-  --primary: #165dff;
-  --primary-soft: #eaf1ff;
+  --primary: #1456f0;
+  --primary-soft: #f4f7ff;
   --bg: #f5f7fa;
   --surface: #ffffff;
   --border: #e6eaf0;
@@ -119,7 +119,7 @@ body {
   height: 48px !important;
   border-radius: 4px;
   font-size: 17px;
-  background: #1456f0 !important;
+  background: var(--primary) !important;
 }
 
 .login-remember {
@@ -142,7 +142,7 @@ body {
 }
 
 .login-agreement a {
-  color: #1456f0;
+  color: var(--primary);
 }
 /* ============ 后台骨架 ============ */
 .app-shell {
@@ -187,8 +187,8 @@ body {
   color: #fff;
   font-size: 16px;
   font-weight: 700;
-  background: linear-gradient(135deg, #165dff, #3b82f6);
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.28);
+  background: linear-gradient(135deg, var(--primary), #3b82f6);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
 .brand-name {
@@ -977,6 +977,9 @@ body .semi-modal-wrap {
 body .semi-modal {
   margin: auto;
 }
+body .semi-modal-content {
+  border-radius: var(--radius-lg);
+}
 
 .detail-section-title {
   margin: 20px 0 10px;
@@ -1165,7 +1168,7 @@ body .semi-modal {
   padding: 1px 6px;
   border-radius: 4px;
   color: #fff;
-  background: rgba(22, 93, 255, 0.9);
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
   font-size: 11px;
 }
 
@@ -1609,7 +1612,7 @@ body .semi-modal {
 
 .submenu-section-title.is-clickable:hover {
   color: var(--primary);
-  background: rgba(22, 93, 255, 0.06);
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
 }
 
 .submenu-section-arrow {
@@ -2367,7 +2370,7 @@ body .semi-modal {
   height: 7px;
   border-radius: 50%;
   background: var(--primary);
-  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
 .auto-config-subgroup-desc {
@@ -2592,96 +2595,8 @@ body .semi-modal {
   line-height: 36px;
 }
 
-/* 顶部导航布局 */
-.app-shell.layout-top {
-  flex-direction: column;
-}
-
-.layout-top .sidebar {
-  width: 100%;
-  height: auto;
-  flex-direction: row;
-  border-right: 0;
-  border-bottom: 1px solid var(--border);
-  overflow: visible;
-}
-
-.layout-top .brand {
-  height: 52px;
-  border-bottom: 0;
-  border-right: 1px solid var(--border);
-}
-
-.layout-top .sidebar-body {
-  flex: 1;
-  min-width: 0;
-  flex-direction: row;
-  overflow: hidden;
-}
-
-.layout-top .rail {
-  width: auto;
-  flex-direction: row;
-  align-items: center;
-  padding: 6px 10px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  background: #eef2ff;
-}
-
-.layout-top .rail-item {
-  width: auto;
-  height: 40px;
-  flex-direction: row;
-  gap: 6px;
-  padding: 0 12px;
-  flex-shrink: 0;
-}
-
-.layout-top .rail-label {
-  display: inline;
-}
-
-.layout-top .submenu {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 10px;
-  border-left: 1px solid var(--border);
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-.layout-top .submenu-title,
-.layout-top .submenu-section-title,
-.layout-top .side-footer {
-  display: none;
-}
-
-.layout-top .submenu-list {
-  flex-direction: row;
-  align-items: center;
-  gap: 4px;
-  height: 100%;
-}
-
-.layout-top .submenu-section {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-}
-
-.layout-top .submenu-item {
-  width: auto;
-  height: 36px;
-  padding: 0 12px;
-  white-space: nowrap;
-}
-
-.layout-top .main-shell {
-  width: 100%;
-}
-
+/* 顶部导航布局：第一代 layout-top 规则已删（2026-12-12 样式收敛），
+   现行形态见下方「顶部菜单：一级一行 + 二级单独一行」第二代规则。 */
 /* 深色外观 */
 body[theme-mode='dark'] {
   background: #0d1117;
@@ -2713,7 +2628,7 @@ body[theme-mode='dark'] .breadcrumb {
 
 body[theme-mode='dark'] .submenu-item.is-active,
 body[theme-mode='dark'] .rail-item.is-active {
-  background: rgba(22, 93, 255, 0.18);
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
   color: #79b8ff;
 }
 
@@ -4254,8 +4169,12 @@ body {
   background: #fafafa;
 }
 
+/* 控件圆角统一走 token（2026-12-12，v6 同口径 2px→6px）：
+   按钮/输入/选择 6px（--radius-md），卡片/弹窗 8px（--radius-lg），
+   与菜单 6px、页面白卡 8px 成套；紧凑面（装修编辑器预览等）自有
+   局部规则不受此全局段影响。 */
 .semi-button {
-  border-radius: 2px;
+  border-radius: var(--radius-md);
   font-size: 14px;
 }
 
@@ -4266,21 +4185,25 @@ body {
 /* 只覆盖实心主按钮；light/borderless 变体必须保留 Semi 的
    浅底 + 蓝字配色，否则会变成蓝底蓝字（全局不可读） */
 .semi-button-primary.semi-button-solid {
-  background-color: #1456f0;
+  background-color: var(--primary);
 }
 
 .semi-button-primary.semi-button-solid:hover {
-  background-color: #3d7dfc;
+  background-color: color-mix(in srgb, var(--primary) 82%, #fff);
 }
 
 .semi-input-wrapper,
 .semi-select,
-.semi-input-number {
-  border-radius: 2px;
+.semi-input-number,
+.semi-textarea-wrapper,
+.semi-datepicker,
+.semi-cascader,
+.semi-tree-select {
+  border-radius: var(--radius-md);
 }
 
 .semi-card {
-  border-radius: 2px;
+  border-radius: var(--radius-lg);
   box-shadow: none;
 }
 
@@ -4340,7 +4263,7 @@ body {
 }
 .topbar-menu-search__item:hover {
   background: #f2f5ff;
-  color: #1456f0;
+  color: var(--primary);
 }
 .topbar-text-btn {
   color: #4e5969 !important;
@@ -4548,7 +4471,7 @@ body {
 .voice-record-item__amount {
   margin-top: 4px;
   font-size: 12px;
-  color: #1456f0;
+  color: var(--primary);
 }
 .voice-record-more {
   padding: 12px;
@@ -4661,7 +4584,7 @@ body {
   padding: 0;
 }
 .voice-preview-btn:hover {
-  color: #1456f0;
+  color: var(--primary);
 }
 .voice-divider {
   height: 1px;
@@ -4721,9 +4644,9 @@ body {
   flex-shrink: 0;
 }
 .voice-tip-btn-primary {
-  background: #1456f0;
+  background: var(--primary);
   color: #fff;
-  border-color: #1456f0;
+  border-color: var(--primary);
 }
 .voice-tip-btn-plain {
   color: #ad7a00;
@@ -5637,8 +5560,8 @@ body {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  border: 3px solid rgba(22, 93, 255, 0.15);
-  border-top-color: #165dff;
+  border: 3px solid color-mix(in srgb, var(--primary) 15%, transparent);
+  border-top-color: var(--primary);
   animation: i18n-loading-spin 0.8s linear infinite;
   color: transparent;
   font-size: 0;
@@ -6353,7 +6276,7 @@ body {
 .base-settings-card .auto-config-field .semi-input-wrapper-focus,
 .base-settings-card .auto-config-field .semi-input-number-focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
 }
 .base-settings-card .auto-config-field .semi-input-wrapper input,
 .base-settings-card .auto-config-field .semi-input-number input {
@@ -6876,7 +6799,7 @@ body {
 }
 .wx-field .semi-input-wrapper-focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
 }
 .wx-field .semi-radioGroup {
   display: flex;
@@ -7062,7 +6985,7 @@ body {
 }
 .wx-auto-card .wx-field .semi-input-textarea-wrapper-focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
 }
 .wx-var-toolbar {
   margin-top: 8px;
@@ -7437,7 +7360,7 @@ body {
 .dec-pc-login {
   width: 100%;
   background: #fff;
-  --dec-login-general: var(--primary, #165dff);
+  --dec-login-general: var(--primary);
 }
 .dec-pc-login__header {
   display: flex;
@@ -8898,85 +8821,85 @@ body[theme-mode='dark'] .kefu-setting-actions {
 
 .login-page {
   background:
-    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--primary, #165dff) 16%, transparent) 0, transparent 34%),
-    radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--primary, #165dff) 10%, transparent) 0, transparent 38%),
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--primary) 16%, transparent) 0, transparent 34%),
+    radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--primary) 10%, transparent) 0, transparent 38%),
     linear-gradient(160deg, #f8fbff 0%, #f4f8ff 55%, #f8fbff 100%);
 }
 .login-aurora--one {
-  background: color-mix(in srgb, var(--primary, #165dff) 24%, #fff);
+  background: color-mix(in srgb, var(--primary) 24%, #fff);
 }
 .login-aurora--two {
-  background: color-mix(in srgb, var(--primary, #165dff) 14%, #fff);
+  background: color-mix(in srgb, var(--primary) 14%, #fff);
 }
 .login-hero {
   background:
-    radial-gradient(circle at 82% 28%, color-mix(in srgb, var(--primary, #165dff) 14%, transparent) 0, transparent 42%),
-    linear-gradient(150deg, color-mix(in srgb, var(--primary, #165dff) 7%, #fff) 0%, color-mix(in srgb, var(--primary, #165dff) 4%, #fff) 48%, #f5f8ff 100%);
+    radial-gradient(circle at 82% 28%, color-mix(in srgb, var(--primary) 14%, transparent) 0, transparent 42%),
+    linear-gradient(150deg, color-mix(in srgb, var(--primary) 7%, #fff) 0%, color-mix(in srgb, var(--primary) 4%, #fff) 48%, #f5f8ff 100%);
 }
 .login-hero-grid {
   background-image:
-    linear-gradient(color-mix(in srgb, var(--primary, #165dff) 10%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--primary, #165dff) 10%, transparent) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--primary) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--primary) 10%, transparent) 1px, transparent 1px);
 }
 .login-hero-rings span {
-  border-color: color-mix(in srgb, var(--primary, #165dff) 14%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 14%, transparent);
 }
 .login-hero-rings span:nth-child(2) {
-  border-color: color-mix(in srgb, var(--primary, #165dff) 20%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
 }
 .login-hero-rings span:nth-child(3) {
-  border-color: color-mix(in srgb, var(--primary, #165dff) 20%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
 }
 .login-hero-eyebrow,
 .login-hero-copy h1 em,
 .login-card-eyebrow {
-  color: var(--primary, #165dff);
+  color: var(--primary);
 }
 .login-hero-copy h1 em::after {
-  background: linear-gradient(90deg, var(--primary, #165dff), transparent);
+  background: linear-gradient(90deg, var(--primary), transparent);
 }
 .login-ai-tag {
-  border-color: color-mix(in srgb, var(--primary, #165dff) 32%, transparent);
-  background: color-mix(in srgb, var(--primary, #165dff) 10%, #fff);
-  color: var(--primary, #165dff);
+  border-color: color-mix(in srgb, var(--primary) 32%, transparent);
+  background: color-mix(in srgb, var(--primary) 10%, #fff);
+  color: var(--primary);
 }
 .login-ai-tag i {
-  background: var(--primary, #165dff);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--primary, #165dff) 70%, transparent);
+  background: var(--primary);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 70%, transparent);
 }
 .login-card .semi-input-wrapper:focus-within,
 .login-card .semi-input-wrapper-focus {
   outline: none;
   border-color: transparent;
   background: #fff;
-  box-shadow: inset 0 0 0 2px var(--primary, #165dff);
+  box-shadow: inset 0 0 0 2px var(--primary);
 }
 .login-remember input,
 .login-agreement input {
-  accent-color: var(--primary, #165dff);
+  accent-color: var(--primary);
 }
 .login-forgot,
 .login-agreement a,
 .login-code-btn {
-  color: var(--primary, #165dff) !important;
+  color: var(--primary) !important;
 }
 .login-submit {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--primary, #165dff) 80%, #000) 0%, var(--primary, #165dff) 50%, color-mix(in srgb, var(--primary, #165dff) 72%, #fff) 100%) !important;
-  box-shadow: 0 12px 24px color-mix(in srgb, var(--primary, #165dff) 24%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 80%, #000) 0%, var(--primary) 50%, color-mix(in srgb, var(--primary) 72%, #fff) 100%) !important;
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--primary) 24%, transparent);
 }
 .login-submit:hover {
-  box-shadow: 0 16px 30px color-mix(in srgb, var(--primary, #165dff) 30%, transparent);
+  box-shadow: 0 16px 30px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 .login-org-back:hover {
-  color: var(--primary, #165dff);
+  color: var(--primary);
 }
 .login-org-card:hover {
-  border-color: color-mix(in srgb, var(--primary, #165dff) 32%, #fff);
-  background: color-mix(in srgb, var(--primary, #165dff) 6%, #fff);
+  border-color: color-mix(in srgb, var(--primary) 32%, #fff);
+  background: color-mix(in srgb, var(--primary) 6%, #fff);
 }
 .login-org-avatar {
   background: var(--primary-soft, #e8f2ff);
-  color: var(--primary, #165dff);
+  color: var(--primary);
 }
 
 @media (max-width: 960px) {
@@ -9304,4 +9227,490 @@ body:not([theme-mode='dark']) .licensed-card {
   border: 0;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(31, 45, 80, 0.03), 0 12px 32px -12px rgba(31, 45, 80, 0.07);
+}
+/* 功能检索三级直达（页面/页签/设置项分组 + 键盘激活态 + 锚点闪烁） */
+.topbar-menu-search__panel {
+  max-height: min(560px, 70vh);
+  overflow-y: auto;
+  min-width: 420px;
+}
+.topbar-menu-search__group-title {
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  color: #98a2b3;
+  background: #fafbfc;
+}
+.topbar-menu-search__item.is-active {
+  background: #f2f5ff;
+  color: #1456f0;
+}
+.topbar-menu-search__item-title {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+}
+.topbar-menu-search__item-trail {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: #98a2b3;
+}
+@keyframes search-target-flash {
+  0%,
+  60% {
+    background: rgba(20, 86, 240, 0.08);
+    box-shadow: 0 0 0 3px rgba(20, 86, 240, 0.45);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.search-target-flash {
+  border-radius: 6px;
+  animation: search-target-flash 2.4s ease-out;
+}
+
+/* ============ 背景图半透明可选外观（2026-12-12 用户拍板，S-D 线） ============
+   参照 v6 admin 形态（整页背景图 + 透明顶栏 + 半透明白渐变侧栏 + 纯白
+   内容卡），我方改口径：做成可选外观，默认关 = 上一段现行淡蓝灰渐变
+   逐字不变；开启由 theme.ts 落 html[data-bg-translucent='on']（仅浅色，
+   深色自动回落现行深色不叠背景层）。
+   背景层用 CSS 多层渐变生成，不复制 v6 的 main-bg.jpg 二进制资产、
+   不新增大图加载：中性蓝灰底 + 主题色微光（color-mix 随五色主题走，
+   不支持 color-mix 的浏览器回落上一行纯渐变）。内容卡保持纯白不透明，
+   半透明只在侧栏/顶栏边框区；菜单字色不改（深字压 >=55% 白面，
+   对比度守卫）。本段独立成节、置于文件末尾，供与 S-A 样式线手拼。 */
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell {
+  background:
+    radial-gradient(1100px 560px at 12% -8%, rgba(120, 160, 255, 0.32), rgba(120, 160, 255, 0) 62%),
+    radial-gradient(900px 520px at 96% 108%, rgba(150, 190, 255, 0.26), rgba(150, 190, 255, 0) 60%),
+    linear-gradient(135deg, #dfe8fa 0%, #e9edf6 48%, #eef1f8 100%);
+  background:
+    radial-gradient(1100px 560px at 12% -8%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 62%),
+    radial-gradient(900px 520px at 96% 108%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%),
+    linear-gradient(135deg, #dfe8fa 0%, #e9edf6 48%, #eef1f8 100%);
+}
+
+/* 内容区透出整页背景层（滚动时背景静止，背景图观感）；卡片仍纯白 */
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .page-content {
+  background: transparent;
+}
+
+/* 顶栏透明 + 毛玻璃（无 backdrop-filter 时靠半透明底色兜底，见下） */
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .topbar {
+  background: linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.18));
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* 侧栏半透明白渐变卡面（rail + submenu 共用一面，内部隔线改透明白） */
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .sidebar {
+  background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.86) 140px);
+  -webkit-backdrop-filter: blur(16px) saturate(1.45);
+  backdrop-filter: blur(16px) saturate(1.45);
+  border-right: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 12px 0 32px -18px rgba(31, 45, 80, 0.22);
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .brand {
+  border-bottom-color: rgba(31, 45, 80, 0.08);
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .rail {
+  background: transparent;
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .rail-item:hover {
+  background: rgba(255, 255, 255, 0.68);
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .rail-item.is-active {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .submenu {
+  background: transparent;
+  border-left-color: rgba(255, 255, 255, 0.55);
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .submenu-item:hover {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+/* 无毛玻璃支持：半透明面加厚到近不透明，保证菜单可读 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .sidebar {
+    background: linear-gradient(rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.96) 140px);
+  }
+
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .topbar {
+    background: rgba(255, 255, 255, 0.82);
+  }
+}
+
+/* 系统要求降低透明度时回落近不透明面 */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .sidebar,
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .topbar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
+
+/* ============ 二级菜单 v6 卡片形态（2026-12-12 用户拍板，S-E 线） ============
+   参照 v6 admin 二级菜单卡（partA §3）：浮卡 + 卡头一级组名 + 分组行 +
+   三级项 + 收起图标栏悬停浮层。结构保留我方双栏（rail 一级贴边不动，
+   不改顶部一级菜单），只把 submenu 由贴边通栏改浮卡。
+   用户 2026-12-12 更正：三级菜单保留一列，不做 v6 双列。宽度据此取舍：
+   侧栏总宽 348 不变（不挤内容区），rail 112 + 卡右距 15（与内容区
+   页边距同档，v6 亦 15），卡面宽约 221px，窄于 v6 双列所需的 250px，
+   单列长文案靠截断 + title 兜底。
+   本段独立成节置于文件末尾、作用域限 .layout-default（top/mix 布局
+   不受影响），供与 S-A（token/圆角）/S-D（半透明段）手拼：半透明
+   衔接靠 html[data-bg-translucent='on'] 门控与更高特异性，不依赖
+   两段先后顺序。关 = 纯白卡，开 = 半透明白渐变卡，深色 = 深色面。 */
+
+.app-shell.layout-default {
+  --submenu-card-bg: #fff;
+  --submenu-card-border: #fff;
+  --submenu-card-shadow: 0 1px 3px rgba(31, 45, 80, 0.04), 0 12px 32px -12px rgba(31, 45, 80, 0.12);
+  --submenu-card-divider: #f2f3f7;
+  --submenu-group-color: #222;
+  --submenu-child-color: #8a8c99;
+}
+
+/* 侧栏底透出整页渐变，浮卡才有悬浮感；brand/页脚保持实面作上下锚 */
+body:not([theme-mode='dark']) .app-shell.layout-default .sidebar {
+  background: transparent;
+  border-right: 0;
+}
+
+body:not([theme-mode='dark']) .app-shell.layout-default .brand,
+body:not([theme-mode='dark']) .app-shell.layout-default .side-footer {
+  background: var(--surface);
+}
+
+/* 二级菜单浮卡：圆角 10px、白边框、轻影（v6 .child-menu 同规） */
+.app-shell.layout-default .submenu {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 15px 15px 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--submenu-card-bg);
+  border: 1px solid var(--submenu-card-border);
+  border-radius: 10px;
+  box-shadow: var(--submenu-card-shadow);
+}
+
+/* 卡头：一级组名 18px 粗体 + 细分隔线 + 右侧收起钮 28x28（v6 卡头同规） */
+.app-shell.layout-default .submenu-title {
+  flex-shrink: 0;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 16px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--submenu-card-divider);
+  color: #3b3b3b;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.submenu-collapse-btn {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #8a8c99;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.submenu-collapse-btn:hover {
+  background: #f5f8ff;
+  color: var(--primary);
+}
+
+.app-shell.layout-default .submenu-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px 12px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.app-shell.layout-default .submenu-list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 二级分组行：40px、14px、图标 + 展开箭头（v6 分组行同规） */
+.app-shell.layout-default .submenu-section {
+  margin-bottom: 4px;
+}
+
+.app-shell.layout-default .submenu-section-title {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 0 10px;
+  margin-top: 5px;
+  border-radius: 4px;
+  color: var(--submenu-group-color);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.app-shell.layout-default .submenu-section-label {
+  min-width: 0;
+}
+
+.submenu-section-arrow-btn {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.submenu-section-arrow-btn .submenu-section-arrow {
+  font-size: 14px;
+  color: #bdbfc7;
+  opacity: 1;
+  transition: transform 0.2s ease;
+}
+
+/* 展开态箭头旋转朝下（v6 展开旋转 180° 口径，我方箭头字形 › 转 90°） */
+.submenu-section-arrow-btn.is-expanded .submenu-section-arrow {
+  transform: rotate(90deg);
+}
+
+.app-shell.layout-default .submenu-section-title.is-clickable:hover .submenu-section-arrow {
+  transform: none;
+}
+
+.app-shell.layout-default
+  .submenu-section-title.is-clickable:hover
+  .submenu-section-arrow-btn.is-expanded
+  .submenu-section-arrow {
+  transform: rotate(90deg);
+}
+
+/* 二级叶子项：40px（现行同高），字色对齐 v6 二级行 */
+.app-shell.layout-default .submenu-item-leaf {
+  height: 40px;
+  color: var(--submenu-group-color);
+  font-size: 14px;
+}
+
+/* 三级项单列（用户更正不做双列）：35px、灰字、当前项主题色+600 无底色块 */
+.app-shell.layout-default .submenu-item-child {
+  height: 35px;
+  padding-left: 34px;
+  color: var(--submenu-child-color);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.app-shell.layout-default .submenu-item-child:hover {
+  background: #f5f8ff;
+  color: var(--primary);
+}
+
+.app-shell.layout-default .submenu-item-child.is-active {
+  background: transparent;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* 长文案单行截断（英文/长语言同口径，title 悬停看全称） */
+.submenu-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 收起态悬停浮层：贴图标栏（72px）右侧，8px 透明桥防悬停断裂 */
+.submenu-flyout {
+  position: fixed;
+  left: 72px;
+  z-index: 1100;
+  padding-left: 8px;
+}
+
+.submenu-flyout-card {
+  width: 224px;
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--submenu-card-bg, #fff);
+  border: 1px solid var(--submenu-card-border, #fff);
+  border-radius: 10px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12),
+    0 9px 28px 8px rgba(0, 0, 0, 0.05);
+}
+
+.submenu-flyout-title {
+  flex-shrink: 0;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--submenu-card-divider, #f2f3f7);
+  color: #3b3b3b;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.submenu-flyout-list {
+  overflow-y: auto;
+  padding: 6px 10px 10px;
+  scrollbar-width: none;
+}
+
+.submenu-flyout-list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.submenu-flyout-section-title {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  color: var(--submenu-group-color, #222);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.submenu-flyout .submenu-item-child {
+  height: 35px;
+  padding-left: 34px;
+  color: var(--submenu-child-color, #8a8c99);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.submenu-flyout .submenu-item-child.is-active {
+  background: transparent;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.submenu-flyout .submenu-item-leaf {
+  height: 40px;
+  color: var(--submenu-group-color, #222);
+  font-size: 14px;
+}
+
+/* 窄屏维持现行：二级菜单隐藏、图标栏（浮层仍可用） */
+@media (max-width: 1100px) {
+  .app-shell.layout-default .submenu {
+    display: none;
+  }
+}
+
+/* 深色模式：卡面走深色面，侧栏底透出深色整页底 */
+body[theme-mode='dark'] .app-shell.layout-default {
+  --submenu-card-bg: #1a212c;
+  --submenu-card-border: #30363d;
+  --submenu-card-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  --submenu-card-divider: #30363d;
+  --submenu-group-color: #c9d1d9;
+  --submenu-child-color: #8b949e;
+}
+
+body[theme-mode='dark'] .app-shell.layout-default .sidebar {
+  background: transparent;
+  border-right: 0;
+}
+
+body[theme-mode='dark'] .app-shell.layout-default .submenu-title,
+body[theme-mode='dark'] .submenu-flyout-title {
+  color: #e6edf3;
+}
+
+body[theme-mode='dark'] .app-shell.layout-default .submenu-item-child.is-active,
+body[theme-mode='dark'] .submenu-flyout .submenu-item-child.is-active {
+  background: transparent;
+  color: #79b8ff;
+}
+
+body[theme-mode='dark'] .submenu-collapse-btn:hover {
+  background: rgba(22, 93, 255, 0.18);
+  color: #79b8ff;
+}
+
+/* 半透明外观开（S-D html[data-bg-translucent='on']）：浮卡半透明白渐变
+   （v6 .child-menu 配方 rgba(255,255,255,.5) → 100px 纯白）+ 毛玻璃；
+   侧栏整体改透明（覆盖 S-D 整面半透明），brand/页脚保留半透明面。
+   选择器特异性高于 S-D 段，两段先后顺序不影响结果。 */
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-default .sidebar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-right: 0;
+  box-shadow: none;
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-default .brand,
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-default .side-footer {
+  background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(16px) saturate(1.45);
+  backdrop-filter: blur(16px) saturate(1.45);
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-default .submenu,
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .submenu-flyout-card {
+  background: linear-gradient(rgba(255, 255, 255, 0.5), #fff 100px);
+  -webkit-backdrop-filter: blur(16px) saturate(1.45);
+  backdrop-filter: blur(16px) saturate(1.45);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-default {
+  --submenu-child-color: #707888;
+}
+
+/* 无毛玻璃 / 降低透明度：半透明卡加厚到近不透明保可读（同 S-D 兜底口径） */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-default .submenu,
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .submenu-flyout-card {
+    background: linear-gradient(rgba(255, 255, 255, 0.88), #fff 100px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-default .submenu,
+  html[data-bg-translucent='on'] body:not([theme-mode='dark']) .submenu-flyout-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.96);
+  }
 }

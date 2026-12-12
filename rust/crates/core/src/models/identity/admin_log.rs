@@ -41,6 +41,27 @@ pub struct AdminLogPageQuery {
     pub sort_order: Option<String>,
     /// 关键字：日志信息 / IP 地址（Java `AdminLogPageQuery.keyword`）
     pub keyword: Option<String>,
+    /// 操作人ID（精确，v6 `userId`）
+    pub user_id: Option<i32>,
+    /// 操作人名称（模糊，v6 `username`；快照列优先、回查兜底）
+    pub username: Option<String>,
+    /// 模块（精确，v6 `module`，如 `product` / `order`）
+    pub module: Option<String>,
+    /// 动作（精确，v6 `action`，如 `create` / `update` / `delete`）
+    pub action: Option<String>,
+    /// 操作对象类型（精确，v6 `bizType`）
+    pub biz_type: Option<String>,
+    /// 操作对象ID（精确，v6 `bizId`）
+    pub biz_id: Option<String>,
+    /// 所属类型筛选（v6 `scopeType`：admin/shop/vendor/legacy；
+    /// 仅平台账号生效，店铺/供应商账号的作用域守卫不因它放松）
+    pub scope_type: Option<String>,
+    /// 所属ID筛选（v6 `scopeId`；仅平台账号生效）
+    pub scope_id: Option<i32>,
+    /// 起始日期 `YYYY-MM-DD`（含当日，v6 `startTime`）
+    pub start_time: Option<String>,
+    /// 结束日期 `YYYY-MM-DD`（含当日，v6 `endTime`）
+    pub end_time: Option<String>,
 }
 
 impl AdminLogPageQuery {
@@ -82,8 +103,9 @@ impl AdminLogPageQuery {
 /// - `username` 由 `admin_user` 批量回查填充，查不到时为 `null`；
 /// - `requestLog` 由 `request_log_id` 回查 `request_log`，
 ///   `request_log_id` 为 `null` 时不查（保持 `null`）；
-/// - Java DTO **没有** `scopeType` / `scopeId`（`BeanUtils.copyProperties`
-///   只拷同名属性），故这里同样不输出。
+/// - v5.8.61 Java DTO 没有 `scopeType` / `scopeId`；v6.0.1 结构化后
+///   输出所属/模块/动作/操作对象全集，本 DTO 按 v6 字段集扩展
+///   （【原版有·v6.0.1】），旧字段原样保留兼容。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminLogDTO {
@@ -97,10 +119,281 @@ pub struct AdminLogDTO {
     pub log_info: String,
     /// ip
     pub ip_address: String,
-    /// 管理员名称（`admin_user.username`，可空）
+    /// 管理员名称（写入快照优先，缺失时 `admin_user.username` 回查，可空）
     pub username: Option<String>,
-    /// 请求日志（可空）
+    /// 所属类型（admin/shop/vendor/legacy；存量 platform 归一为 admin）
+    pub scope_type: String,
+    /// 所属ID（平台为 0）
+    pub scope_id: i32,
+    /// 所属名称（平台/店铺名/供应商名；查不到时回退 `店铺#id` 形态）
+    pub scope_name: String,
+    /// 模块代码（空串 = 未标注）
+    pub module: String,
+    /// 模块中文名（未标注为空串）
+    pub module_name: String,
+    /// 动作代码（空串 = 未标注）
+    pub action: String,
+    /// 动作中文名（未标注为空串）
+    pub action_name: String,
+    /// 操作对象类型代码（空串 = 未标注）
+    pub biz_type: String,
+    /// 操作对象类型中文名（未标注为空串）
+    pub biz_type_name: String,
+    /// 操作对象ID（空串 = 未标注）
+    pub biz_id: String,
+    /// 是否有请求日志详情（v6 `hasDetail`）
+    pub has_detail: bool,
+    /// 请求日志（可空；v6 改详情接口懒加载，本实现保留列表内嵌兼容）
     pub request_log: Option<AdminLogRequestLogVO>,
+}
+
+/// 筛选下拉选项（v6 `authority/adminLog/config`）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminLogOptionDTO {
+    /// 选项值（代码）
+    pub value: String,
+    /// 选项中文名
+    pub label: String,
+}
+
+/// 管理日志筛选配置（v6 `AdminLogConfig`：modules/actions/scopeTypes）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminLogConfigDTO {
+    /// 模块选项
+    pub modules: Vec<AdminLogOptionDTO>,
+    /// 动作选项
+    pub actions: Vec<AdminLogOptionDTO>,
+    /// 操作对象类型选项
+    pub biz_types: Vec<AdminLogOptionDTO>,
+    /// 所属类型选项
+    pub scope_types: Vec<AdminLogOptionDTO>,
+}
+
+/// 模块目录（代码 → 中文名，对齐 v6 `AdminLogCatalog` 模块集，
+/// 按 NexTrade 现行域裁剪；未知代码原样显示代码）。
+pub const MODULE_CATALOG: &[(&str, &str)] = &[
+    ("login", "登录"),
+    ("product", "商品"),
+    ("order", "订单"),
+    ("user", "会员"),
+    ("promotion", "营销"),
+    ("finance", "财务"),
+    ("setting", "设置"),
+    ("authority", "权限"),
+    ("admin", "管理员"),
+    ("shop", "店铺"),
+    ("merchant", "商家"),
+    ("vendor", "供应商"),
+    ("decorate", "装修"),
+    ("content", "内容"),
+    ("salesman", "分销员"),
+    ("deposit", "保证金"),
+    ("supplyChain", "供应链"),
+    ("wholesale", "批发"),
+    ("credit", "授信"),
+    ("im", "客服"),
+    ("wechat", "微信"),
+    ("message", "消息"),
+    ("print", "打印"),
+    ("lang", "语言"),
+    ("panel", "面板"),
+    ("openapi", "开放接口"),
+    ("common", "通用"),
+    ("file", "文件"),
+    ("search", "搜索"),
+    ("other", "其他"),
+];
+
+/// 动作目录（代码 → 中文名，对齐 v6 `AdminLogCatalog` 动作集）。
+pub const ACTION_CATALOG: &[(&str, &str)] = &[
+    ("create", "新增"),
+    ("update", "修改"),
+    ("delete", "删除"),
+    ("batch", "批量操作"),
+    ("audit", "审核"),
+    ("import", "导入"),
+    ("export", "导出"),
+    ("login", "登录"),
+    ("login_fail", "登录失败"),
+    ("logout", "退出登录"),
+    ("sale_status", "上下架"),
+    ("platform_disable", "平台禁用"),
+    ("platform_enable", "平台启用"),
+    ("other", "其他"),
+];
+
+/// 操作对象类型目录（代码 → 中文名）。
+pub const BIZ_TYPE_CATALOG: &[(&str, &str)] = &[
+    ("product", "商品"),
+    ("order", "订单"),
+    ("coupon", "优惠券"),
+    ("user", "会员"),
+    ("shop", "店铺"),
+    ("vendor", "供应商"),
+    ("brand", "品牌"),
+    ("category", "分类"),
+    ("article", "文章"),
+    ("admin", "管理员"),
+    ("other", "其他"),
+];
+
+/// 所属类型目录（代码 → 中文名，对齐 v6）。
+pub const SCOPE_CATALOG: &[(&str, &str)] = &[
+    (SCOPE_ADMIN, "平台"),
+    (SCOPE_SHOP, "店铺"),
+    (SCOPE_VENDOR, "供应商"),
+    (SCOPE_LEGACY, "未标注"),
+];
+
+fn catalog_label(catalog: &[(&str, &str)], code: &str) -> String {
+    if code.is_empty() {
+        return String::new();
+    }
+    catalog
+        .iter()
+        .find(|(value, _)| *value == code)
+        .map(|(_, label)| (*label).to_string())
+        .unwrap_or_else(|| code.to_string())
+}
+
+/// 模块中文名。
+#[must_use]
+pub fn module_label(code: &str) -> String {
+    catalog_label(MODULE_CATALOG, code)
+}
+
+/// 动作中文名。
+#[must_use]
+pub fn action_label(code: &str) -> String {
+    catalog_label(ACTION_CATALOG, code)
+}
+
+/// 操作对象类型中文名。
+#[must_use]
+pub fn biz_type_label(code: &str) -> String {
+    catalog_label(BIZ_TYPE_CATALOG, code)
+}
+
+/// 所属类型中文名（存量 `platform` 归一为平台）。
+#[must_use]
+pub fn scope_label(code: &str) -> String {
+    catalog_label(SCOPE_CATALOG, normalize_scope_type(code))
+}
+
+/// 存量写入侧曾用 `platform` 表示平台所属，读侧归一为 `admin`。
+#[must_use]
+pub fn normalize_scope_type(code: &str) -> &str {
+    match code {
+        "platform" => SCOPE_ADMIN,
+        "" => SCOPE_LEGACY,
+        other => other,
+    }
+}
+
+/// 筛选配置（静态目录组装）。
+#[must_use]
+pub fn admin_log_config() -> AdminLogConfigDTO {
+    let options = |catalog: &[(&str, &str)]| {
+        catalog
+            .iter()
+            .map(|(value, label)| AdminLogOptionDTO {
+                value: (*value).to_string(),
+                label: (*label).to_string(),
+            })
+            .collect()
+    };
+    AdminLogConfigDTO {
+        modules: options(MODULE_CATALOG),
+        actions: options(ACTION_CATALOG),
+        biz_types: options(BIZ_TYPE_CATALOG),
+        scope_types: options(SCOPE_CATALOG),
+    }
+}
+
+/// 写入侧结构化分类：由日志文案推导（模块， 动作， 对象类型）。
+///
+/// NexTrade 审计上下文只有 admin_id/ip、没有请求路径（v6 靠 API 路径
+/// 首段自动分类），故按文案关键词归类；归不出的留空串（未标注），
+/// 不猜测。显式结构化写入入口见 services `record_structured_log`。
+/// 【原版有·我方改口径】分类来源不同，字段集与 v6 一致。
+#[must_use]
+pub fn classify_log_info(log_info: &str) -> (&'static str, &'static str, &'static str) {
+    let module_biz: &[(&[&str], &str, &str)] = &[
+        (&["登录", "退出"], "login", ""),
+        (&["商品", "货品", "SKU"], "product", "product"),
+        (&["订单", "发货", "退款", "售后"], "order", "order"),
+        (&["优惠券", "拼团", "秒杀", "促销", "活动"], "promotion", "coupon"),
+        (&["会员", "用户积分", "余额"], "user", "user"),
+        (&["店铺", "商家入驻", "保证金"], "shop", "shop"),
+        (&["供应商"], "vendor", "vendor"),
+        (&["品牌"], "product", "brand"),
+        (&["分类"], "product", "category"),
+        (&["文章", "资讯"], "content", "article"),
+        (&["装修", "页面发布"], "decorate", ""),
+        (&["客服", "会话"], "im", ""),
+        (&["管理员", "角色", "权限"], "authority", "admin"),
+        (&["设置", "配置"], "setting", ""),
+        (&["提现", "佣金", "结算", "财务"], "finance", ""),
+    ];
+    let (module, biz_type) = module_biz
+        .iter()
+        .find(|(keys, _, _)| keys.iter().any(|k| log_info.contains(k)))
+        .map(|(_, m, b)| (*m, *b))
+        .unwrap_or(("", ""));
+    let action = if log_info.contains("登录失败") {
+        "login_fail"
+    } else if log_info.contains("登录") {
+        "login"
+    } else if log_info.contains("退出") {
+        "logout"
+    } else if log_info.contains("删除") || log_info.contains("移除") {
+        "delete"
+    } else if log_info.contains("审核") || log_info.contains("通过") || log_info.contains("驳回") {
+        "audit"
+    } else if log_info.contains("导入") {
+        "import"
+    } else if log_info.contains("导出") {
+        "export"
+    } else if log_info.contains("上架") || log_info.contains("下架") {
+        "sale_status"
+    } else if log_info.contains("新增")
+        || log_info.contains("创建")
+        || log_info.contains("添加")
+        || log_info.contains("新建")
+    {
+        "create"
+    } else if log_info.contains("修改")
+        || log_info.contains("编辑")
+        || log_info.contains("更新")
+        || log_info.contains("保存")
+        || log_info.contains("设置")
+    {
+        "update"
+    } else {
+        ""
+    };
+    (module, action, biz_type)
+}
+
+/// 日期筛选解析：`YYYY-MM-DD` → 本地时区当日零点秒级时间戳。
+/// 非法格式返回 `None`（调用方忽略该界，不报错）。
+#[must_use]
+pub fn parse_day_start(day: &str) -> Option<i64> {
+    use chrono::TimeZone;
+    let date = chrono::NaiveDate::parse_from_str(day.trim(), "%Y-%m-%d").ok()?;
+    let naive = date.and_hms_opt(0, 0, 0)?;
+    chrono::Local
+        .from_local_datetime(&naive)
+        .single()
+        .map(|dt| dt.timestamp())
+}
+
+/// 日期筛选上界（不含）：结束日次日零点，实现「含当日」。
+#[must_use]
+pub fn parse_day_end_exclusive(day: &str) -> Option<i64> {
+    parse_day_start(day).map(|start| start + 86_400)
 }
 
 /// 请求日志（对应 Java 直接把实体 `RequestLog` 塞进 DTO 的 `requestLog`）。
@@ -332,6 +625,17 @@ mod tests {
             log_info: "登录后台".into(),
             ip_address: "127.0.0.1".into(),
             username: Some("admin".into()),
+            scope_type: "admin".into(),
+            scope_id: 0,
+            scope_name: "平台".into(),
+            module: "login".into(),
+            module_name: "登录".into(),
+            action: "login".into(),
+            action_name: "登录".into(),
+            biz_type: String::new(),
+            biz_type_name: String::new(),
+            biz_id: String::new(),
+            has_detail: false,
             request_log: None,
         };
         let v = serde_json::to_value(&dto).unwrap();
@@ -339,9 +643,60 @@ mod tests {
         assert_eq!(v["ipAddress"], "127.0.0.1");
         assert_eq!(v["logTime"], "2024-10-28 10:57:00");
         assert!(v["requestLog"].is_null());
-        // Java DTO 无 scopeType / scopeId
-        assert!(v.get("scopeType").is_none());
-        assert!(v.get("scopeId").is_none());
+        // v6 结构化字段集
+        assert_eq!(v["scopeType"], "admin");
+        assert_eq!(v["scopeName"], "平台");
+        assert_eq!(v["module"], "login");
+        assert_eq!(v["actionName"], "登录");
+        assert_eq!(v["hasDetail"], false);
+    }
+
+    #[test]
+    fn structured_query_fields_camel_case() {
+        let parsed = q(serde_json::json!({
+            "module": "product", "action": "delete", "bizType": "product",
+            "bizId": "42", "scopeType": "shop", "scopeId": 7,
+            "username": "张", "userId": 3,
+            "startTime": "2026-12-01", "endTime": "2026-12-12"
+        }));
+        assert_eq!(parsed.module.as_deref(), Some("product"));
+        assert_eq!(parsed.action.as_deref(), Some("delete"));
+        assert_eq!(parsed.biz_id.as_deref(), Some("42"));
+        assert_eq!(parsed.scope_id, Some(7));
+        assert_eq!(parsed.start_time.as_deref(), Some("2026-12-01"));
+    }
+
+    #[test]
+    fn catalog_labels_and_scope_normalization() {
+        assert_eq!(module_label("product"), "商品");
+        assert_eq!(action_label("login_fail"), "登录失败");
+        assert_eq!(module_label(""), "");
+        assert_eq!(module_label("unknownX"), "unknownX");
+        assert_eq!(normalize_scope_type("platform"), "admin");
+        assert_eq!(normalize_scope_type(""), "legacy");
+        assert_eq!(scope_label("platform"), "平台");
+        let config = admin_log_config();
+        assert!(config.modules.iter().any(|o| o.value == "order"));
+        assert!(config.scope_types.iter().any(|o| o.value == "legacy"));
+    }
+
+    #[test]
+    fn classify_log_info_by_keywords() {
+        assert_eq!(classify_log_info("登录后台"), ("login", "login", ""));
+        assert_eq!(
+            classify_log_info("删除商品[42]"),
+            ("product", "delete", "product")
+        );
+        assert_eq!(classify_log_info("随便一条"), ("", "", ""));
+    }
+
+    #[test]
+    fn day_bounds_are_inclusive() {
+        let start = parse_day_start("2026-12-01").unwrap();
+        let end = parse_day_end_exclusive("2026-12-01").unwrap();
+        assert_eq!(end - start, 86_400);
+        assert_eq!(parse_day_start("2026/12/01"), None);
+        assert_eq!(parse_day_start(""), None);
     }
 
     #[test]

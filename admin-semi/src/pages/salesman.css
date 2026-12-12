@@ -288,7 +288,7 @@
 }
 
 /* ===== 通用小工具 ===== */
-.salesman-text-money { font-weight: 600; color: #165dff; }
+.salesman-text-money { font-weight: 600; color: var(--primary); }
 .salesman-text-commission { font-weight: 600; color: #eb2f96; }
 .salesman-muted { color: var(--semi-color-text-2); font-size: 12px; }
 .salesman-user-cell {

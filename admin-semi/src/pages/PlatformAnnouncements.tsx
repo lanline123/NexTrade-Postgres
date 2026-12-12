@@ -3,7 +3,6 @@ import {
   Badge,
   Button,
   Card,
-  Empty,
   Input,
   Modal,
   Pagination,
@@ -16,6 +15,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
+import EmptyState from '../framework/EmptyState';
 
 const { Text, Title } = Typography;
 
@@ -194,7 +194,7 @@ function PlatformManage() {
           rowKey="msgId"
           loading={loading}
           pagination={false}
-          empty={<Empty description="暂无公告" />}
+          empty={<EmptyState title="暂无公告" />}
         />
         {total > PAGE_SIZE && (
           <div style={{ marginTop: 12, textAlign: 'right' }}>
@@ -252,7 +252,7 @@ function ShopAnnouncements() {
       {loading ? (
         <div style={{ textAlign: 'center', padding: 32 }}><Spin /></div>
       ) : rows.length === 0 ? (
-        <Empty description="暂无平台公告" />
+        <EmptyState title="暂无平台公告" />
       ) : (
         <div>
           {rows.map((row) => (

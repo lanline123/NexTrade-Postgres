@@ -152,7 +152,14 @@ export const navGroups: NavGroup[] = [
         "key": "dashboard",
         "label": "概览",
         "icon": <IconHome />,
-      },
+      }
+    ]
+  },
+  {
+    "key": "data",
+    "label": "数据",
+    "icon": <IconBarChartVStroked />,
+    "items": [
       {
         "key": "panel1",
         "label": "销售统计",
@@ -264,7 +271,7 @@ export const navGroups: NavGroup[] = [
         "children": [
           {
             "key": "vendorProductManage",
-            "label": "供应商商品"
+            "label": "供应商商品（平台）"
           },
           {
             "key": "vendorOrderManage",
@@ -822,7 +829,7 @@ export const navGroups: NavGroup[] = [
           },
           {
             "key": "selfVendorProductManage",
-            "label": "供应商商品"
+            "label": "采购商品关联"
           }
         ]
       },
@@ -1824,7 +1831,7 @@ export const pageTitles: Record<string, string> = {
   "vendorFundsManage": "供应商资金",
   "vendorFinancialLogManage": "资金日志",
   "shopSettingsManage": "店铺设置",
-  "vendorProductManage": "供应商商品",
+  "vendorProductManage": "供应商商品（平台）",
   "vendorOrderManage": "供应商订单",
   "vendorListManage": "供应商列表",
   "vendorSettingManage": "供应商设置",
@@ -1905,7 +1912,7 @@ export const pageTitles: Record<string, string> = {
   "purchaseReconciliationManage": "采购对账单",
   "selfVendorManage": "供应商资料",
   "selfVendorCategoryManage": "供应商分类",
-  "selfVendorProductManage": "供应商商品",
+  "selfVendorProductManage": "采购商品关联",
   "purchaseSettingManage": "采购设置",
   "decorate": "装修",
   "decorate0": "主题风格",

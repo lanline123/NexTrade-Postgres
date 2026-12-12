@@ -4,6 +4,7 @@ import { LineChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { useI18n } from '../i18n';
+import { resolvePrimaryColor } from '../theme';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
@@ -13,7 +14,7 @@ interface TrendChartProps {
   height?: number;
   name?: string;
   yAxisPrefix?: string;
-  /** 线条/面积主色（默认主题蓝 #165dff） */
+  /** 线条/面积主色（默认当前主题主色，见 theme.resolvePrimaryColor） */
   color?: string;
   /** 数值单位：追加在 tooltip 数值与 y 轴标签之后（如 '万'、'件'）。缺省时 ¥ 前缀按旧行为追加 '万'，显式传 '' 可关闭 */
   unit?: string;
@@ -27,7 +28,7 @@ export default function TrendChart({
   height = 268,
   name,
   yAxisPrefix = '¥',
-  color = '#165dff',
+  color = resolvePrimaryColor(),
   unit,
   legend = false,
 }: TrendChartProps) {

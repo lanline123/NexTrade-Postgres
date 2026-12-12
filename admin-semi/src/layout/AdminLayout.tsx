@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Avatar, Badge, Button, Dropdown, Input, Popover, Tooltip } from '@douyinfe/semi-ui';
 import {
   IconBell,
+  IconChevronLeft,
   IconExit,
   IconHelpCircle,
   IconMenu,
@@ -36,6 +37,7 @@ import {
   type LicenseStatus,
 } from '../license';
 import MenuSearch from '../components/MenuSearch';
+import { consumeSearchAnchorFromUrl } from '../search/navigation';
 import type { MsgAccountKind } from '../components/AdminMessageCenter';
 import LicensedBadge from '../components/LicensedBadge';
 
@@ -73,8 +75,22 @@ function ApprovalPill({ count }: { count: number }) {
 const HIDE_PAGE_TITLE_PAGES = new Set<string>(['materialCenter']);
 
 const NAV_ORDER_KEY = 'admin_nav_order_v1';
+/**
+ * 侧栏折叠持久化（照 v6 收起偏好存 localStorage 口径）：
+ * 唯一 key/一处读写，刷新/重登保持上次形态。
+ */
+const SIDEBAR_COLLAPSED_KEY = 'admin_sidebar_collapsed_v1';
+
+function loadSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 const defaultOrder = [
   'panel',
+  'data',
   'pos',
   'organize',
   'live',
@@ -103,7 +119,19 @@ function loadNavOrder(): string[] {
     stored = [];
   }
   const valid = stored.filter((key) => allKeys.includes(key));
-  return [...valid, ...defaultOrder.filter((key) => !valid.includes(key))];
+  // 新增一级组（如「数据」）按 defaultOrder 的相对位置插入存量顺序，
+  // 而不是一律追加到末尾；用户已拖拽的相对顺序保持不变。
+  const merged = [...valid];
+  defaultOrder.forEach((key, index) => {
+    if (merged.includes(key) || !allKeys.includes(key)) return;
+    let insertAt = merged.length;
+    for (let i = index - 1; i >= 0; i -= 1) {
+      const prev = merged.indexOf(defaultOrder[i]);
+      if (prev >= 0) { insertAt = prev + 1; break; }
+    }
+    merged.splice(insertAt, 0, key);
+  });
+  return merged;
 }
 
 interface AdminLayoutProps {
@@ -112,20 +140,36 @@ interface AdminLayoutProps {
   logo?: string;
   /** 前台商城地址，由 App 从全局设置（pcDomain/h5Domain/clientDefaultUse）解析后传入。 */
   mallUrl?: string;
-  onPageChange: (page: PageKey) => void;
+  onPageChange: (page: PageKey, params?: Record<string, string>) => void;
   onLogout: () => void;
   children: ReactNode;
 }
 
 export default function AdminLayout({ page, layout = 'default', logo, mallUrl: mallUrlProp, onPageChange, onLogout, children }: AdminLayoutProps) {
   const { locale, setLocale, t } = useI18n();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(loadSidebarCollapsed);
+  /** 二级分组展开态（S-E）：缺省全展开（保持现行可见性），箭头钮切换收起/展开 */
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  /** 收起态悬停浮层（S-E）：当前悬停的一级组 key 与浮层顶坐标 */
+  const [hoverFlyout, setHoverFlyout] = useState<{ key: string; top: number } | null>(null);
+
+  const toggleCollapsed = () => {
+    setHoverFlyout(null);
+    setCollapsed((value) => {
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, value ? '0' : '1');
+      } catch {
+        // localStorage 不可用时仅本次会话生效
+      }
+      return !value;
+    });
+  };
 
   /**
    * 客服工作台：对齐旧版 customerService.ts（blank: true, targetRouteName: imChart）——
    * 菜单点击在新标签打开全屏 IM 会话页，不在后台框架内切换。
    */
-  const openPage = (key: PageKey) => {
+  const openPage = (key: PageKey, params?: Record<string, string>) => {
     if (key === 'customerService0' || key === 'imWorkbench') {
       window.open(`${window.location.origin}/?page=imWorkbench`, '_blank');
       return;
@@ -134,8 +178,25 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
       window.open(`${window.location.origin}/?page=kefuH5`, '_blank');
       return;
     }
-    onPageChange(key);
+    if (key === page && params) {
+      // 同页直达（页签/设置项）：page 状态不变，只更新 URL 参数，
+      // 页签 hook 靠 popstate 响应，锚点直接消费定位。
+      const url = new URL(window.location.href);
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+      window.history.replaceState(null, '', url);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      consumeSearchAnchorFromUrl();
+      return;
+    }
+    onPageChange(key, params);
   };
+
+  // 功能检索设置项直达：切页后消费 ?search=<锚点> 定位闪烁（同页跳转
+  // page 不变时由下方 effect 依赖 page 触发不到，MenuSearch 跳转同页时
+  // URL 已带参，这里再补一次延时消费兜底）。
+  useEffect(() => {
+    consumeSearchAnchorFromUrl();
+  }, [page]);
 
   const [msgCount, setMsgCount] = useState(0);
   /** AI 审批中心待审批数（一级标题/菜单角标共用；挂载拉一次 + 60 秒轮询，2026-12-10 起不再随切页重拉） */
@@ -393,6 +454,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
 
   const clearCache = () => {
     localStorage.removeItem('admin_nav_order_v1');
+    localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
     localStorage.removeItem('lastOpenTime');
     window.location.reload();
   };
@@ -436,7 +498,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   };
 
   return (
-    <div className={`app-shell layout-${layout} ${collapsed ? 'is-collapsed' : ''}`}>
+    <div className={`app-shell layout-${layout === 'top' || layout === 'mix' ? layout : 'default'} ${collapsed ? 'is-collapsed' : ''}`}>
       <aside className="sidebar">
         <div
           className={`brand ${collapsed ? 'brand-collapsed' : ''}`}
@@ -483,13 +545,22 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 ? inquiryCount
                 : 0;
               return (
-                <Tooltip content={t(group.label)} position="right" disabled={!collapsed} key={group.key}>
+                {/* 收起态悬停改出子菜单浮层（S-E），原 Tooltip 与浮层重叠，停用 */}
+                <Tooltip content={t(group.label)} position="right" disabled key={group.key}>
                   <button
                     type="button"
                     className={`rail-item ${active ? 'is-active' : ''} ${
                       draggingKey === group.key ? 'is-dragging' : ''
                     }`}
                     data-group-key={group.key}
+                    onMouseEnter={(event) => {
+                      if (!collapsed) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setHoverFlyout({ key: group.key, top: rect.top });
+                    }}
+                    onMouseLeave={() => {
+                      if (collapsed) setHoverFlyout(null);
+                    }}
                     onPointerDown={(event) => {
                       if (event.button !== 0) return;
                       suppressClickRef.current = false;
@@ -578,6 +649,16 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       item.children?.some((child) => child.key === 'enquiryManage'),
                   ) && <ApprovalPill count={inquiryCount} />}
                 </span>
+                {/* 卡头收起钮（S-E，照 v6 二级菜单卡头右侧收起按钮） */}
+                <button
+                  type="button"
+                  className="submenu-collapse-btn"
+                  title={t('收起菜单')}
+                  aria-label={t('收起菜单')}
+                  onClick={toggleCollapsed}
+                >
+                  <IconChevronLeft />
+                </button>
               </div>
               <div className="submenu-list">
                 {activeGroup.items.map((item) =>
@@ -591,9 +672,14 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                           openPage(target);
                         }}
                       >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span
+                          className="submenu-section-label"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                        >
                           {item.icon ? <span className="submenu-icon">{item.icon}</span> : null}
-                          <span>{t(item.label)}</span>
+                          <span className="submenu-item-label" title={t(item.label)}>
+                            {t(item.label)}
+                          </span>
                           {item.children?.some((child) => child.key === 'aiMcpApprovals') && (
                             <ApprovalPill count={approvalCount} />
                           )}
@@ -601,9 +687,28 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                             <ApprovalPill count={inquiryCount} />
                           )}
                         </span>
-                        <span className="submenu-section-arrow">›</span>
+                        {/* 展开箭头（S-E）：点箭头只切换展开/收起，不触发分组行直达；
+                            展开态箭头旋转 90° 朝下，照 v6 展开旋转口径 */}
+                        <button
+                          type="button"
+                          className={`submenu-section-arrow-btn ${
+                            collapsedSections[item.key] ? '' : 'is-expanded'
+                          }`}
+                          aria-label={collapsedSections[item.key] ? t('展开') : t('收起')}
+                          aria-expanded={!collapsedSections[item.key]}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCollapsedSections((current) => ({
+                              ...current,
+                              [item.key]: !current[item.key],
+                            }));
+                          }}
+                        >
+                          <span className="submenu-section-arrow">›</span>
+                        </button>
                       </div>
-                      {item.children.map((child) => (
+                      {!collapsedSections[item.key] &&
+                        item.children.map((child) => (
                         <button
                           type="button"
                           className={`submenu-item submenu-item-child ${
@@ -611,9 +716,11 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                           }`}
                           onClick={() => openPage(child.key)}
                           key={child.key}
+                          title={t(child.label)}
                         >
-                          {/* 对齐跨境版 pageLeftMenu 的 menu-chider-item：三级项只有文字，无装饰点 */}
-                          <span>{t(child.label)}</span>
+                          {/* 三级项只有文字、无装饰点；单列排布（用户 2026-12-12 更正不做双列），
+                              长文案单行截断、title 悬停看全称 */}
+                          <span className="submenu-item-label">{t(child.label)}</span>
                           {child.key === 'aiMcpApprovals' && <ApprovalPill count={approvalCount} />}
                           {child.key === 'enquiryManage' && <ApprovalPill count={inquiryCount} />}
                         </button>
@@ -625,9 +732,10 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       className={`submenu-item submenu-item-leaf ${page === item.key ? 'is-active' : ''}`}
                       onClick={() => openPage(item.key)}
                       key={item.key}
+                      title={t(item.label)}
                     >
                       {item.icon ? <span className="submenu-icon">{item.icon}</span> : null}
-                      <span>{t(item.label)}</span>
+                      <span className="submenu-item-label">{t(item.label)}</span>
                     </button>
                   ),
                 )}
@@ -655,6 +763,80 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
         </div>
       </aside>
 
+      {/* 收起态悬停子菜单浮层（S-E，照 v6 收起图标栏悬停弹出子菜单）：
+          渲染在 aside 外，避免 .sidebar overflow:hidden / 半透明 backdrop-filter
+          形成包含块裁掉 fixed 浮层；左缘贴图标栏、内层留 8px 透明桥防悬停断裂 */}
+      {collapsed &&
+        hoverFlyout &&
+        (() => {
+          const flyoutGroup = groups.find((group) => group.key === hoverFlyout.key);
+          if (!flyoutGroup) return null;
+          return (
+            <div
+              className="submenu-flyout"
+              style={{ top: Math.max(8, Math.min(hoverFlyout.top, window.innerHeight - 120)) }}
+              onMouseEnter={() => setHoverFlyout(hoverFlyout)}
+              onMouseLeave={() => setHoverFlyout(null)}
+            >
+              <div className="submenu-flyout-card">
+                <div className="submenu-flyout-title">{t(flyoutGroup.label)}</div>
+                <div className="submenu-flyout-list">
+                  {flyoutGroup.items.map((item) =>
+                    item.children?.length ? (
+                      <div className="submenu-flyout-section" key={item.key}>
+                        <div className="submenu-flyout-section-title">
+                          {item.icon ? <span className="submenu-icon">{item.icon}</span> : null}
+                          <span className="submenu-item-label" title={t(item.label)}>
+                            {t(item.label)}
+                          </span>
+                        </div>
+                        {item.children.map((child) => (
+                          <button
+                            type="button"
+                            className={`submenu-item submenu-item-child ${
+                              page === child.key ? 'is-active' : ''
+                            }`}
+                            onClick={() => {
+                              setHoverFlyout(null);
+                              openPage(child.key);
+                            }}
+                            key={child.key}
+                            title={t(child.label)}
+                          >
+                            <span className="submenu-item-label">{t(child.label)}</span>
+                            {child.key === 'aiMcpApprovals' && (
+                              <ApprovalPill count={approvalCount} />
+                            )}
+                            {child.key === 'enquiryManage' && (
+                              <ApprovalPill count={inquiryCount} />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`submenu-item submenu-item-leaf ${
+                          page === item.key ? 'is-active' : ''
+                        }`}
+                        onClick={() => {
+                          setHoverFlyout(null);
+                          openPage(item.key);
+                        }}
+                        key={item.key}
+                        title={t(item.label)}
+                      >
+                        {item.icon ? <span className="submenu-icon">{item.icon}</span> : null}
+                        <span className="submenu-item-label">{t(item.label)}</span>
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
       <div className="main-shell">
         <header className="topbar">
           <div
@@ -674,9 +856,9 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
               icon={<IconMenu />}
               theme="borderless"
               className="collapse-btn"
-              onClick={() => setCollapsed((value) => !value)}
+              onClick={toggleCollapsed}
             />
-            <MenuSearch onNavigate={(next) => openPage(next as PageKey)} />
+            <MenuSearch groups={visibleNavGroups} onNavigate={(next, params) => openPage(next as PageKey, params)} />
           </div>
 
           <div className="topbar-right">

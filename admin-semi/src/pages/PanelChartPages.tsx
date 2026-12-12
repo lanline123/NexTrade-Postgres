@@ -18,6 +18,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconArrowDown, IconArrowUp, IconHelpCircle } from '@douyinfe/semi-icons';
 import { apiGet, isDemo } from '../api';
+import { resolvePrimaryColor } from '../theme';
 import { useI18n } from '../i18n';
 import TrendChart from '../components/TrendChart';
 import ListPage from '../framework/ListPage';
@@ -453,7 +454,7 @@ export function StatisticsOrder() {
             name={statisticType === '1' ? t('订单金额') : t('订单数')}
             yAxisPrefix={statisticType === '1' ? '¥' : ''}
             unit={statisticType === '1' ? '' : t('件')}
-            color={statisticType === '1' ? '#1456f0' : '#fac858'}
+            color={statisticType === '1' ? resolvePrimaryColor() : '#fac858'}
           />
         )}
       </Card>

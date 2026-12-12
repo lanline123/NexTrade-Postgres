@@ -12,10 +12,13 @@
 //! SQL 一律运行时 `sqlx::query_as`（**不用** `query!` 宏），每条 SQL 单行字面量。
 
 use sqlx::{FromRow,PgPool};
-use nextrade_core::models::identity::admin_log::{AdminLogPageQuery, AdminLogRequestLogVO, Scope};
+use nextrade_core::models::identity::admin_log::{
+    parse_day_end_exclusive, parse_day_start, AdminLogPageQuery, AdminLogRequestLogVO, Scope,
+    SCOPE_ADMIN, SCOPE_LEGACY, SCOPE_SHOP, SCOPE_VENDOR,
+};
 use nextrade_core::{Error, Result};
 
-/// 一行管理员日志（只取 Java DTO 用得上的列）。
+/// 一行管理员日志（含 v6 结构化列，迁移 048）。
 #[derive(Debug, Clone, FromRow)]
 pub struct AdminLogRow {
     /// 日志ID
@@ -24,13 +27,38 @@ pub struct AdminLogRow {
     pub log_time: i32,
     /// 操作者ID（对应 `admin_user.admin_id`）
     pub user_id: i32,
+    /// 所属类型（admin/shop/vendor/legacy，存量可能为 platform）
+    pub scope_type: String,
+    /// 所属ID
+    pub scope_id: i32,
     /// 日志内容
     pub log_info: String,
     /// 登录 IP
     pub ip_address: String,
     /// 关联请求日志ID（可空）
     pub request_log_id: Option<i32>,
+    /// 模块代码（空串未标注）
+    pub module: String,
+    /// 动作代码（空串未标注）
+    pub action: String,
+    /// 操作对象类型（空串未标注）
+    pub biz_type: String,
+    /// 操作对象ID（空串未标注）
+    pub biz_id: String,
+    /// 操作人名称快照（空串未标注）
+    pub username: String,
 }
+
+/// WHERE 绑定值（按占位符顺序绑定，全部参数化防注入）。
+#[derive(Debug, Clone, PartialEq)]
+pub enum AdminLogBind {
+    /// 文本
+    Text(String),
+    /// 整数
+    Int(i64),
+}
+
+const LOG_COLUMNS: &str = "log_id, log_time, user_id, scope_type, scope_id, log_info, ip_address, request_log_id, module, action, biz_type, biz_id, username";
 
 /// 排序解析结果（`None` = 不拼 ORDER BY，对应 Java 的第三分支）。
 #[derive(Debug, Clone)]
@@ -80,34 +108,25 @@ impl AdminLogRepository {
         self.pool.clone()
     }
 
-    /// 管理员日志分页（对应 Java `AdminLogServiceImpl#adminLogPage` 的
-    /// `this.page(page, queryWrapper)`）。
+    /// 管理员日志分页（结构化筛选 + 作用域守卫）。
     ///
-    /// WHERE = `keyword` 的 `(log_info ILIKE OR ip_address ILIKE)` **AND**
-    /// 作用域条件（[`Scope::All`] 不加条件）。
+    /// WHERE = 作用域守卫（恒 AND，店铺/供应商账号不可借筛选参数放宽）
+    /// AND 结构化筛选（所属/模块/动作/操作人/对象/时间/关键词）。
     pub async fn paginate(
         &self,
         q: &AdminLogPageQuery,
         scope: &Scope,
         sort: &Sort,
     ) -> Result<(u64, Vec<AdminLogRow>)> {
-        let (where_sql, kw_bind) = build_where(q, scope);
+        let (where_sql, binds) = build_where(q, scope);
         let (size, offset) = q.limit_offset();
 
         let total_sql = crate::db::to_pg_placeholders(&format!("SELECT COUNT(*) FROM admin_log{where_sql}"));
-        let total: (i64,) = if let Some(v) = kw_bind.as_ref() {
-            sqlx::query_as::<_, (i64,)>(&total_sql)
-                .bind(v)
-                .bind(v)
-                .fetch_one(&self.pool)
-                .await
-                .map_err(map_err)?
-        } else {
-            sqlx::query_as::<_, (i64,)>(&total_sql)
-                .fetch_one(&self.pool)
-                .await
-                .map_err(map_err)?
-        };
+        let mut total_q = sqlx::query_as::<_, (i64,)>(&total_sql);
+        for bind in &binds {
+            total_q = bind_value(total_q, bind);
+        }
+        let total: (i64,) = total_q.fetch_one(&self.pool).await.map_err(map_err)?;
 
         let order_sql = match sort.ascending {
             Some(asc) => format!(
@@ -118,27 +137,64 @@ impl AdminLogRepository {
             None => String::new(),
         };
         let rows_sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT log_id, log_time, user_id, log_info, ip_address, request_log_id FROM admin_log{where_sql}{order_sql} LIMIT ? OFFSET ?"
+            "SELECT {LOG_COLUMNS} FROM admin_log{where_sql}{order_sql} LIMIT ? OFFSET ?"
         ));
-        let rows = if let Some(v) = kw_bind.as_ref() {
-            sqlx::query_as::<_, AdminLogRow>(&rows_sql)
-                .bind(v)
-                .bind(v)
-                .bind(i64::try_from(size).unwrap_or(0))
-                .bind(i64::try_from(offset).unwrap_or(0))
-                .fetch_all(&self.pool)
-                .await
-                .map_err(map_err)?
-        } else {
-            sqlx::query_as::<_, AdminLogRow>(&rows_sql)
-                .bind(i64::try_from(size).unwrap_or(0))
-                .bind(i64::try_from(offset).unwrap_or(0))
-                .fetch_all(&self.pool)
-                .await
-                .map_err(map_err)?
-        };
+        let mut rows_q = sqlx::query_as::<_, AdminLogRow>(&rows_sql);
+        for bind in &binds {
+            rows_q = bind_value(rows_q, bind);
+        }
+        let rows = rows_q
+            .bind(i64::try_from(size).unwrap_or(0))
+            .bind(i64::try_from(offset).unwrap_or(0))
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_err)?;
 
         Ok((u64::try_from(total.0).unwrap_or(0), rows))
+    }
+
+    /// 导出查询：同筛选同作用域守卫，上限 `limit` 行（v6 上限 10000）。
+    pub async fn export_rows(
+        &self,
+        q: &AdminLogPageQuery,
+        scope: &Scope,
+        limit: i64,
+    ) -> Result<Vec<AdminLogRow>> {
+        let (where_sql, binds) = build_where(q, scope);
+        let sql = crate::db::to_pg_placeholders(&format!(
+            "SELECT {LOG_COLUMNS} FROM admin_log{where_sql} ORDER BY log_id DESC LIMIT ?"
+        ));
+        let mut query = sqlx::query_as::<_, AdminLogRow>(&sql);
+        for bind in &binds {
+            query = bind_value(query, bind);
+        }
+        query
+            .bind(limit)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_err)
+    }
+
+    /// 所属名称批量查：店铺名（`shop.shop_title`）/ 供应商名
+    /// （`vendor.vendor_name`），返回 `id → 名称`。
+    pub async fn scope_names(&self, scope_type: &str, ids: &[i32]) -> Result<Vec<(i32, String)>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (table, id_col, name_col) = match scope_type {
+            SCOPE_SHOP => ("shop", "shop_id", "shop_title"),
+            SCOPE_VENDOR => ("vendor", "vendor_id", "vendor_name"),
+            _ => return Ok(Vec::new()),
+        };
+        let placeholders = vec!["?"; ids.len()].join(", ");
+        let sql = crate::db::to_pg_placeholders(&format!(
+            "SELECT {id_col}, COALESCE({name_col}, '') FROM {table} WHERE {id_col} IN ({placeholders})"
+        ));
+        let mut q = sqlx::query_as::<_, (i32, String)>(&sql);
+        for id in ids {
+            q = q.bind(*id);
+        }
+        q.fetch_all(&self.pool).await.map_err(map_err)
     }
 
     /// 批量取管理员用户名（对应 Java
@@ -184,6 +240,7 @@ impl AdminLogRepository {
     }
 
     /// 插入管理日志记录（对应 Java AdminLogService#createByLogInfo / save）。
+    #[allow(clippy::too_many_arguments)]
     pub async fn insert_log(
         &self,
         log_time: i32,
@@ -194,8 +251,42 @@ impl AdminLogRepository {
         ip_address: &str,
         request_log_id: Option<i32>,
     ) -> Result<i32> {
-        let sql = "INSERT INTO admin_log (log_time, user_id, scope_type, scope_id, log_info, ip_address, request_log_id) VALUES ($1, $2, $3, $4, $5, $6, $7)";
-        let res: i32 = sqlx::query_scalar(&format!("{} RETURNING log_id", sql))
+        self.insert_structured_log(
+            log_time,
+            user_id,
+            scope_type,
+            scope_id,
+            log_info,
+            ip_address,
+            request_log_id,
+            "",
+            "",
+            "",
+            "",
+            "",
+        )
+        .await
+    }
+
+    /// 插入结构化管理日志（v6 字段集：模块/动作/对象/操作人快照）。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn insert_structured_log(
+        &self,
+        log_time: i32,
+        user_id: i32,
+        scope_type: &str,
+        scope_id: i32,
+        log_info: &str,
+        ip_address: &str,
+        request_log_id: Option<i32>,
+        module: &str,
+        action: &str,
+        biz_type: &str,
+        biz_id: &str,
+        username: &str,
+    ) -> Result<i32> {
+        let sql = "INSERT INTO admin_log (log_time, user_id, scope_type, scope_id, log_info, ip_address, request_log_id, module, action, biz_type, biz_id, username) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING log_id";
+        let res: i32 = sqlx::query_scalar(sql)
             .bind(log_time)
             .bind(user_id)
             .bind(scope_type)
@@ -203,6 +294,11 @@ impl AdminLogRepository {
             .bind(log_info)
             .bind(ip_address)
             .bind(request_log_id)
+            .bind(module)
+            .bind(action)
+            .bind(biz_type)
+            .bind(biz_id)
+            .bind(username)
             .fetch_one(&self.pool)
             .await
             .map_err(map_err)?;
@@ -252,41 +348,104 @@ impl From<RequestLogRow> for AdminLogRequestLogVO {
     }
 }
 
-/// 拼装 WHERE。第二个返回值是关键字 ILIKE 的绑定值
-/// （Java 的 `and(w -> w.like(logInfo, kw).or().like(ipAddress, kw))`
-/// 里两个 `like` 共用同一个 keyword）。
-fn build_where(q: &AdminLogPageQuery, scope: &Scope) -> (String, Option<String>) {
-    let mut conds: Vec<String> = Vec::new();
-    let mut kw_bind: Option<String> = None;
-
-    // 关键字：log_info ILIKE 或 ip_address ILIKE（同一个 %kw%）
-    if let Some(kw) = q
-        .keyword
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        conds.push("(log_info ILIKE ? OR ip_address ILIKE ?)".to_string());
-        kw_bind = Some(format!("%{kw}%"));
+fn bind_value<'q, O>(
+    query: sqlx::query::QueryAs<'q, sqlx::Postgres, O, sqlx::postgres::PgArguments>,
+    bind: &'q AdminLogBind,
+) -> sqlx::query::QueryAs<'q, sqlx::Postgres, O, sqlx::postgres::PgArguments> {
+    match bind {
+        AdminLogBind::Text(v) => query.bind(v.as_str()),
+        AdminLogBind::Int(v) => query.bind(*v),
     }
+}
 
-    // 作用域：admin → 无条件；shop / vendor → scope_type + scope_id
+/// 拼装 WHERE：作用域守卫恒在最前且不可被筛选参数覆盖；
+/// 所属筛选（scopeType/scopeId）仅平台账号（[`Scope::All`]）生效。
+/// 全部用户输入走绑定参数，不拼字符串。
+fn build_where(q: &AdminLogPageQuery, scope: &Scope) -> (String, Vec<AdminLogBind>) {
+    let mut conds: Vec<String> = Vec::new();
+    let mut binds: Vec<AdminLogBind> = Vec::new();
+    let text = |binds: &mut Vec<AdminLogBind>, v: &str| binds.push(AdminLogBind::Text(v.to_string()));
+
+    // 作用域守卫（安全边界，先于一切筛选）
     match scope {
         Scope::All => {}
         Scope::Shop { shop_id } => {
-            conds.push(format!("scope_type = 'shop' AND scope_id = {shop_id}"));
+            conds.push("scope_type = ? AND scope_id = ?".to_string());
+            text(&mut binds, SCOPE_SHOP);
+            binds.push(AdminLogBind::Int(i64::from(*shop_id)));
         }
         Scope::Vendor { vendor_id } => {
-            conds.push(format!("scope_type = 'vendor' AND scope_id = {vendor_id}"));
+            conds.push("scope_type = ? AND scope_id = ?".to_string());
+            text(&mut binds, SCOPE_VENDOR);
+            binds.push(AdminLogBind::Int(i64::from(*vendor_id)));
         }
-        // 服务层已短路，不会走到这里；兜底成恒假
         Scope::Nothing => conds.push("1 = 0".to_string()),
     }
 
+    // 所属筛选：仅平台账号；admin 含存量 platform 行，legacy 含空串行
+    if matches!(scope, Scope::All) {
+        if let Some(scope_type) = q.scope_type.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            match scope_type {
+                SCOPE_ADMIN => conds.push("(scope_type = 'admin' OR scope_type = 'platform')".to_string()),
+                SCOPE_LEGACY => conds.push("(scope_type = 'legacy' OR scope_type = '')".to_string()),
+                SCOPE_SHOP | SCOPE_VENDOR => {
+                    conds.push("scope_type = ?".to_string());
+                    text(&mut binds, scope_type);
+                }
+                _ => conds.push("1 = 0".to_string()),
+            }
+            if let Some(scope_id) = q.scope_id.filter(|v| *v > 0) {
+                conds.push("scope_id = ?".to_string());
+                binds.push(AdminLogBind::Int(i64::from(scope_id)));
+            }
+        }
+    }
+
+    // 结构化精确筛选
+    for (column, value) in [
+        ("module", &q.module),
+        ("action", &q.action),
+        ("biz_type", &q.biz_type),
+        ("biz_id", &q.biz_id),
+    ] {
+        if let Some(v) = value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            conds.push(format!("{column} = ?"));
+            text(&mut binds, v);
+        }
+    }
+    if let Some(user_id) = q.user_id.filter(|v| *v > 0) {
+        conds.push("user_id = ?".to_string());
+        binds.push(AdminLogBind::Int(i64::from(user_id)));
+    }
+    // 操作人模糊：快照列优先，存量行回查 admin_user
+    if let Some(username) = q.username.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        conds.push(
+            "(username ILIKE ? OR user_id IN (SELECT admin_id FROM admin_user WHERE username ILIKE ?))"
+                .to_string(),
+        );
+        text(&mut binds, &format!("%{username}%"));
+        text(&mut binds, &format!("%{username}%"));
+    }
+    // 时间范围（含起止当日）
+    if let Some(start) = q.start_time.as_deref().and_then(parse_day_start) {
+        conds.push("log_time >= ?".to_string());
+        binds.push(AdminLogBind::Int(start));
+    }
+    if let Some(end) = q.end_time.as_deref().and_then(parse_day_end_exclusive) {
+        conds.push("log_time < ?".to_string());
+        binds.push(AdminLogBind::Int(end));
+    }
+    // 关键词：log_info / ip
+    if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        conds.push("(log_info ILIKE ? OR ip_address ILIKE ?)".to_string());
+        text(&mut binds, &format!("%{kw}%"));
+        text(&mut binds, &format!("%{kw}%"));
+    }
+
     if conds.is_empty() {
-        (String::new(), None)
+        (String::new(), binds)
     } else {
-        (format!(" WHERE {}", conds.join(" AND ")), kw_bind)
+        (format!(" WHERE {}", conds.join(" AND ")), binds)
     }
 }
 
@@ -324,41 +483,99 @@ mod tests {
 
     #[test]
     fn no_keyword_no_scope_means_no_where() {
-        let (sql, bind) = build_where(&q(serde_json::json!({})), &Scope::All);
+        let (sql, binds) = build_where(&q(serde_json::json!({})), &Scope::All);
         assert_eq!(sql, "");
-        assert!(bind.is_none());
+        assert!(binds.is_empty());
     }
 
     #[test]
-    fn keyword_becomes_single_bind_shared_by_two_likes() {
-        let (sql, bind) = build_where(&q(serde_json::json!({"keyword": " 10.0.0.1 " })), &Scope::All);
+    fn keyword_binds_twice_for_two_likes() {
+        let (sql, binds) = build_where(&q(serde_json::json!({"keyword": " 10.0.0.1 " })), &Scope::All);
         assert_eq!(sql, " WHERE (log_info ILIKE ? OR ip_address ILIKE ?)");
-        assert_eq!(bind.as_deref(), Some("%10.0.0.1%"));
+        assert_eq!(
+            binds,
+            vec![
+                AdminLogBind::Text("%10.0.0.1%".into()),
+                AdminLogBind::Text("%10.0.0.1%".into())
+            ]
+        );
     }
 
     #[test]
     fn blank_keyword_is_ignored_like_java_isnotblank() {
-        let (sql, bind) = build_where(&q(serde_json::json!({"keyword": "   "})), &Scope::All);
+        let (sql, binds) = build_where(&q(serde_json::json!({"keyword": "   "})), &Scope::All);
         assert_eq!(sql, "");
-        assert!(bind.is_none());
+        assert!(binds.is_empty());
     }
 
     #[test]
-    fn scope_conditions_follow_java_wrapper() {
-        let (sql, _) = build_where(
+    fn scope_guard_is_parameterized_and_first() {
+        let (sql, binds) = build_where(
             &q(serde_json::json!({"keyword": "x"})),
             &Scope::Shop { shop_id: 7 },
         );
         assert_eq!(
             sql,
-            " WHERE (log_info ILIKE ? OR ip_address ILIKE ?) AND scope_type = 'shop' AND scope_id = 7"
+            " WHERE scope_type = ? AND scope_id = ? AND (log_info ILIKE ? OR ip_address ILIKE ?)"
         );
-
-        let (sql, _) = build_where(&q(serde_json::json!({})), &Scope::Vendor { vendor_id: 3 });
-        assert_eq!(sql, " WHERE scope_type = 'vendor' AND scope_id = 3");
+        assert_eq!(binds[0], AdminLogBind::Text("shop".into()));
+        assert_eq!(binds[1], AdminLogBind::Int(7));
 
         let (sql, _) = build_where(&q(serde_json::json!({})), &Scope::Nothing);
         assert_eq!(sql, " WHERE 1 = 0");
+    }
+
+    #[test]
+    fn scope_filter_cannot_widen_shop_or_vendor_guard() {
+        // 店铺账号传 scopeType=admin/scopeId=别的店：守卫不变，筛选被忽略
+        let (sql, binds) = build_where(
+            &q(serde_json::json!({"scopeType": "admin", "scopeId": 99})),
+            &Scope::Shop { shop_id: 7 },
+        );
+        assert_eq!(sql, " WHERE scope_type = ? AND scope_id = ?");
+        assert_eq!(binds.len(), 2);
+    }
+
+    #[test]
+    fn platform_scope_filter_includes_legacy_platform_rows() {
+        let (sql, binds) = build_where(
+            &q(serde_json::json!({"scopeType": "admin"})),
+            &Scope::All,
+        );
+        assert_eq!(sql, " WHERE (scope_type = 'admin' OR scope_type = 'platform')");
+        assert!(binds.is_empty());
+
+        let (sql, binds) = build_where(
+            &q(serde_json::json!({"scopeType": "shop", "scopeId": 5})),
+            &Scope::All,
+        );
+        assert_eq!(sql, " WHERE scope_type = ? AND scope_id = ?");
+        assert_eq!(binds[0], AdminLogBind::Text("shop".into()));
+        assert_eq!(binds[1], AdminLogBind::Int(5));
+    }
+
+    #[test]
+    fn structured_filters_are_exact_and_bound() {
+        let (sql, binds) = build_where(
+            &q(serde_json::json!({
+                "module": "product", "action": "delete", "bizType": "product",
+                "bizId": "42", "userId": 3, "username": "张",
+                "startTime": "2026-12-01", "endTime": "2026-12-01"
+            })),
+            &Scope::All,
+        );
+        assert!(sql.contains("module = ? AND action = ? AND biz_type = ? AND biz_id = ?"));
+        assert!(sql.contains("user_id = ?"));
+        assert!(sql.contains("username ILIKE ?"));
+        assert!(sql.contains("log_time >= ? AND log_time < ?"));
+        // 注入串只进绑定值，不进 SQL 文本
+        let (sql2, binds2) = build_where(
+            &q(serde_json::json!({"module": "x' OR '1'='1"})),
+            &Scope::All,
+        );
+        assert_eq!(sql2, " WHERE module = ?");
+        assert_eq!(binds2[0], AdminLogBind::Text("x' OR '1'='1".into()));
+        assert_eq!(binds.len(), 9);
     }
 
     #[test]
@@ -391,7 +608,7 @@ mod tests {
         let (sql, _) = build_where(&q(serde_json::json!({"keyword": "k"})), &Scope::Nothing);
         assert_eq!(
             sql,
-            " WHERE (log_info ILIKE ? OR ip_address ILIKE ?) AND 1 = 0"
+            " WHERE 1 = 0 AND (log_info ILIKE ? OR ip_address ILIKE ?)"
         );
     }
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Spin, Typography } from '@douyinfe/semi-ui';
 import { IconMapPin } from '@douyinfe/semi-icons';
 import { useI18n } from '../i18n';
+import { resolvePrimaryColor } from '../theme';
 import {
   fetchMapSettings,
   gcj02ToWgs84,
@@ -56,11 +57,11 @@ export default function DeliveryRadiusMap({
       const circle = new AMap.Circle({
         center: validCenter,
         radius: Math.max(Number(radius) || 1000, 1),
-        strokeColor: '#165dff',
+        strokeColor: resolvePrimaryColor(),
         strokeWeight: 2,
         strokeOpacity: 0.8,
         strokeStyle: 'dashed',
-        fillColor: '#165dff',
+        fillColor: resolvePrimaryColor(),
         fillOpacity: 0.08,
       });
       map.add(circle);
@@ -90,11 +91,11 @@ export default function DeliveryRadiusMap({
       mapRef.current = map;
       const initialRadius = Math.max(Number(radius) || 1000, 1);
       const circle = new T.Circle(centerLngLat, initialRadius, {
-        color: '#165dff',
+        color: resolvePrimaryColor(),
         weight: 2,
         opacity: 0.8,
         lineStyle: 'dashed',
-        fillColor: '#165dff',
+        fillColor: resolvePrimaryColor(),
         fillOpacity: 0.08,
       });
       map.addOverLay(circle);
