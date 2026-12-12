@@ -461,7 +461,7 @@ impl RescheduleService {
              WHERE order_id = $1 ORDER BY order_reservations_id LIMIT 1 FOR UPDATE",
         )
         .bind(order_id)
-        .fetch_optional(&mut **tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
         let Some((reservation_id, old_time_id, sku_id, old_date, old_start, old_end)) = row
@@ -477,7 +477,7 @@ impl RescheduleService {
              WHERE order_id = $1 AND is_gift <> 1",
         )
         .bind(order_id)
-        .fetch_all(&mut **tx)
+        .fetch_all(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
         let Some(&(product_id, _, item_shop_id, quantity, _)) = items
@@ -512,7 +512,7 @@ impl RescheduleService {
              WHERE product_reservation_time_id = $1 LIMIT 1",
         )
         .bind(new_time_id)
-        .fetch_optional(&mut **tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
         let Some((time_product_id, new_start, new_end)) = new_time else {
@@ -570,7 +570,7 @@ impl RescheduleService {
         .bind(&new_end)
         .bind(crate::trade::reservation::slot_description(&new_start, &new_end))
         .bind(reservation_id)
-        .execute(&mut **tx)
+        .execute(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
         Self::write_logs(
@@ -851,7 +851,7 @@ impl RescheduleService {
              ORDER BY shipment_id DESC LIMIT 1",
         )
         .bind(order_id)
-        .fetch_optional(&mut **tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
         if checked.and_then(|(v,)| v).is_some_and(|t| t > 0) {
@@ -868,7 +868,7 @@ impl RescheduleService {
         )
         .bind(&new_value)
         .bind(order_id)
-        .execute(&mut **tx)
+        .execute(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?
         .rows_affected();
@@ -880,7 +880,7 @@ impl RescheduleService {
             .bind(head.shop_id)
             .bind(order_id)
             .bind(&new_value)
-            .execute(&mut **tx)
+            .execute(&mut *tx)
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
         }
