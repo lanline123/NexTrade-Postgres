@@ -157,6 +157,8 @@ pub fn router(state: AdminState) -> Router {
         // `setFilterProcessesUrl("/adminapi/login/signin")`
         .route("/login/signin", post(login))
         .route("/login/mobileSignin", post(login_mobile))
+        // 登录第二步验证（原版有 · v6.0.1）
+        .route("/login/twoFactorVerify", post(login_two_factor_verify))
         // 刷新令牌为 Rust 版新增（原系统靠 Redis 会话续期）
         .route("/login/refresh", post(refresh))
         .route("/health", get(health));
@@ -208,6 +210,55 @@ async fn login(
     State(state): State<AdminState>,
     headers: axum::http::HeaderMap,
     Json(dto): Json<LoginDTO>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let ip = headers
+        .get("X-Forwarded-For")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.split(',').next())
+        .unwrap_or("unknown")
+        .to_string();
+    let outcome = state.identity.auth.login(&dto, &ip).await?;
+    login_outcome_response(&state, &headers, outcome)
+}
+
+/// 登录结果出参：挑战态回 `needTwoFactor + twoFactorTicket` 且不带令牌
+/// （v6 `LoginVO` 同名字段）；签发态与既有出参逐字一致。
+fn login_outcome_response(
+    state: &AdminState,
+    headers: &axum::http::HeaderMap,
+    outcome: nextrade_services::identity::auth::AdminLoginOutcome,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    use nextrade_services::identity::auth::AdminLoginOutcome;
+    match outcome {
+        AdminLoginOutcome::Session(vo) => {
+            trigger_license_checkin(state, headers);
+            let value = serde_json::to_value(vo)
+                .map_err(|e| AppError(nextrade_core::Error::Internal(e.to_string())))?;
+            Ok(Json(ApiResponse::success(value)))
+        }
+        AdminLoginOutcome::TwoFactorChallenge { ticket } => Ok(Json(ApiResponse::success(
+            serde_json::json!({
+                "needTwoFactor": true,
+                "twoFactorTicket": ticket,
+            }),
+        ))),
+    }
+}
+
+/// 登录第二步验证请求（v6 `TwoFactorLoginDTO`）。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TwoFactorLoginDTO {
+    ticket: String,
+    code: String,
+    code_type: Option<String>,
+}
+
+/// `POST /adminapi/login/twoFactorVerify`：登录第二步验证。
+async fn login_two_factor_verify(
+    State(state): State<AdminState>,
+    headers: axum::http::HeaderMap,
+    Json(dto): Json<TwoFactorLoginDTO>,
 ) -> Result<Json<ApiResponse<nextrade_core::models::LoginVO>>, AppError> {
     let ip = headers
         .get("X-Forwarded-For")
@@ -215,7 +266,11 @@ async fn login(
         .and_then(|s| s.split(',').next())
         .unwrap_or("unknown")
         .to_string();
-    let vo = state.identity.auth.login(&dto, &ip).await?;
+    let vo = state
+        .identity
+        .auth
+        .login_two_factor_verify(&dto.ticket, &dto.code, dto.code_type.as_deref(), &ip)
+        .await?;
     trigger_license_checkin(&state, &headers);
     Ok(Json(ApiResponse::success(vo)))
 }
@@ -243,16 +298,15 @@ async fn login_mobile(
     State(state): State<AdminState>,
     headers: axum::http::HeaderMap,
     Json(dto): Json<MobileLoginDTO>,
-) -> Result<Json<ApiResponse<nextrade_core::models::LoginVO>>, AppError> {
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let ip = headers
         .get("X-Forwarded-For")
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.split(',').next())
         .unwrap_or("unknown")
         .to_string();
-    let vo = state.identity.auth.login_mobile(&dto, &ip).await?;
-    trigger_license_checkin(&state, &headers);
-    Ok(Json(ApiResponse::success(vo)))
+    let outcome = state.identity.auth.login_mobile(&dto, &ip).await?;
+    login_outcome_response(&state, &headers, outcome)
 }
 
 /// `POST /adminapi/login/refresh`：刷新令牌。
@@ -318,8 +372,21 @@ struct ChangePasswordDTO {
 async fn change_password(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    headers: axum::http::HeaderMap,
     Json(dto): Json<ChangePasswordDTO>,
 ) -> ApiResult<&'static str> {
+    // 双因素 step-up（原版有 · v6.0.1）：改密码须二次验证。
+    let token = headers
+        .get(nextrade_services::identity::two_factor::STEP_UP_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    nextrade_services::identity::two_factor::TwoFactorService::new(state.repos.clone())
+        .require_step_up(
+            nextrade_services::identity::two_factor::OwnerType::Admin,
+            auth.id,
+            token.as_deref(),
+        )
+        .await?;
     state
         .identity
         .auth

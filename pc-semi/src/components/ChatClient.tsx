@@ -555,10 +555,7 @@ export default function ChatClient() {
                           </div>
                         );
                       }
-                      const bubbleCard = aiCard && aiCard.kind !== 'welcome' && aiCard.kind !== 'guess'
-                        && aiCard.kind !== 'agentJoined' && aiCard.kind !== 'offline' && aiCard.kind !== 'queue'
-                        ? aiCard
-                        : undefined;
+                      const bubbleCard = aiCard;
                       return (
                         <div className="message-item" key={message.id || index}>
                           {kind === 'system' ? (
