@@ -144,7 +144,7 @@ export interface OrderShipment {
 }
 
 export const getOrderShipments = (params: object) => {
-    return request<OrderShipment[]>({
+    return request<ApiEnvelope<OrderShipment[]>>({
         url: "user/order/shipments",
         method: "get",
         params
