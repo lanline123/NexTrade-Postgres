@@ -381,6 +381,7 @@ impl PosCashierService {
                 wallet_type: 0,
                 new_balance: before + dto.money,
                 new_frozen_balance: Decimal::ZERO,
+                event_key: None,
             })
             .await;
         let order = nextrade_core::entities::finance::UserRechargeOrder {

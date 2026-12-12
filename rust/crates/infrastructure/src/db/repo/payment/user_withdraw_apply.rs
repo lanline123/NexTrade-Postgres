@@ -48,6 +48,8 @@ pub struct BalanceChange {
     pub change_type: i32,
     pub change_desc: String,
     pub change_time: i32,
+    /// 资金事件幂等键（DB2）；None = 可合法重复，不参与唯一。
+    pub event_key: Option<String>,
 }
 
 /// 余额/冻结变动下限守卫（A1 纯判定）：增加恒可；减少不得扣成负数，
@@ -369,6 +371,13 @@ impl UserWithdrawApplyRepository {
             frozen = checked_balance_change(frozen, amount, change.change_type)
                 .ok_or_else(|| Error::biz(500, "冻结余额不足"))?;
         }
+        // DB2：流水先行认领，event_key 冲突 = 已处理，跳过动账。
+        let claimed = self
+            .insert_balance_log_in_tx(tx, change, row.balance, row.frozen_balance, balance, frozen, 0)
+            .await?;
+        if !claimed {
+            return Ok(());
+        }
         sqlx::query("UPDATE \"user\" SET balance = $1, frozen_balance = $2 WHERE user_id = $3")
             .bind(balance)
             .bind(frozen)
@@ -376,8 +385,7 @@ impl UserWithdrawApplyRepository {
             .execute(&mut **tx)
             .await
             .map_err(map_err)?;
-        self.insert_balance_log_in_tx(tx, change, row.balance, row.frozen_balance, balance, frozen, 0)
-            .await
+        Ok(())
     }
 
     /// 佣金账户变动（`wallet_type=1`）。
@@ -399,6 +407,20 @@ impl UserWithdrawApplyRepository {
             frozen = checked_balance_change(frozen, amount, change.change_type)
                 .ok_or_else(|| Error::biz(500, "冻结佣金余额不足"))?;
         }
+        let claimed = self
+            .insert_balance_log_in_tx(
+                tx,
+                change,
+                row.commission_balance,
+                row.frozen_commission_balance,
+                balance,
+                frozen,
+                1,
+            )
+            .await?;
+        if !claimed {
+            return Ok(());
+        }
         sqlx::query(
             "UPDATE \"user\" SET commission_balance = $1, frozen_commission_balance = $2 WHERE user_id = $3",
         )
@@ -408,16 +430,7 @@ impl UserWithdrawApplyRepository {
         .execute(&mut **tx)
         .await
         .map_err(map_err)?;
-        self.insert_balance_log_in_tx(
-            tx,
-            change,
-            row.commission_balance,
-            row.frozen_commission_balance,
-            balance,
-            frozen,
-            1,
-        )
-        .await
+        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -430,9 +443,9 @@ impl UserWithdrawApplyRepository {
         after_balance: Decimal,
         after_frozen: Decimal,
         wallet_type: i32,
-    ) -> Result<()> {
-        sqlx::query(
-            "INSERT INTO user_balance_log (user_id, before_balance, balance, after_balance, frozen_balance, before_frozen_balance, after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+    ) -> Result<bool> {
+        let claimed = sqlx::query(
+            "INSERT INTO user_balance_log (user_id, before_balance, balance, after_balance, frozen_balance, before_frozen_balance, after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance, event_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (event_key) WHERE event_key IS NOT NULL AND event_key <> '' DO NOTHING",
         )
         .bind(change.user_id)
         .bind(before_balance)
@@ -447,10 +460,12 @@ impl UserWithdrawApplyRepository {
         .bind(wallet_type)
         .bind(after_balance)
         .bind(after_frozen)
+        .bind(&change.event_key)
         .execute(&mut **tx)
         .await
-        .map_err(map_err)?;
-        Ok(())
+        .map_err(map_err)?
+        .rows_affected();
+        Ok(claimed > 0)
     }
 
     /// 便捷分页窗口。

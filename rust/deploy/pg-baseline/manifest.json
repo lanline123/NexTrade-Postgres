@@ -1,0 +1,1292 @@
+{
+  "sources": [
+    {
+      "file": "rust/deploy/mysql-init/00-pure.sql",
+      "tables": 322,
+      "seed_inserts": 53
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "structure": 174,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 6,
+      "appendix": 24
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-09_time_json_align.sql",
+      "structure": 49,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 4,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-10_ai_mcp.sql",
+      "structure": 4,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-10_p2_time_and_gin.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 6,
+      "appendix": 1
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-10_shop_deposit_unique.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "structure": 169,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 3,
+      "appendix": 7
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-15_inquiry_flags.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-18_ad_campaign.sql",
+      "structure": 4,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-18_cross_border_us_ca_region.sql",
+      "structure": 0,
+      "seed": 4,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-18_gift_card_issue.sql",
+      "structure": 13,
+      "seed": 0,
+      "fixup": 2,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-18_product_clone.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-18_product_feed.sql",
+      "structure": 12,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-18_sku_default.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-19_ai_assistant.sql",
+      "structure": 22,
+      "seed": 6,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-19_gallery_pic_thumb_normalize.sql",
+      "structure": 1,
+      "seed": 1,
+      "fixup": 3,
+      "skipped": 3,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-19_product_pic_large_normalize.sql",
+      "structure": 2,
+      "seed": 2,
+      "fixup": 4,
+      "skipped": 3,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "structure": 22,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-20_rider_mvp.sql",
+      "structure": 10,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_ai_guide.sql",
+      "structure": 11,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_hub_credential_access_key_dir.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_proxy_order_split.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_recharge_gift.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_region_country_import.sql",
+      "structure": 0,
+      "seed": 243,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_region_level_fix.sql",
+      "structure": 0,
+      "seed": 0,
+      "fixup": 1,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_region_state_import_1.sql",
+      "structure": 0,
+      "seed": 119,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_region_state_import_2.sql",
+      "structure": 0,
+      "seed": 104,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_salesman_shop.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_shop_label.sql",
+      "structure": 4,
+      "seed": 2,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_shop_membership.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_shop_mini_program.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_wallet_split.sql",
+      "structure": 0,
+      "seed": 0,
+      "fixup": 1,
+      "skipped": 1,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-21_wholesale_shop_switch.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-12-09_sku_card_group.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-12-09_upstream_source.sql",
+      "structure": 19,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-12-10_pay_outbox_event.sql",
+      "structure": 7,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/deploy/pg/2026-12-10_refund_sn_unique.sql",
+      "structure": 4,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/001_core_tables.sql",
+      "structure": 7,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/002_pos_tables.sql",
+      "structure": 8,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/003_customer_blacklist.sql",
+      "structure": 10,
+      "seed": 2,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/004_auction.sql",
+      "structure": 18,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/005_auto_comment.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/006_invoice_titles.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/007_delivery_files.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/007_refund_apply_initiator.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/009_aftersale_exchange.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/010_auction_item_own_product.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/011_min_buy_count.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/012_gift_card_scope.sql",
+      "structure": 7,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/013_points_exchange_coupon.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/014_gift_order.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/015_site_clone_tables.sql",
+      "structure": 14,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/016_delivery_order_staff_hidden.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/017_salesman_material_media_type.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/018_product_sale_channel.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/019_lottery_share_reward.sql",
+      "structure": 12,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/020_marketing_distribution.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/021_rider_profile_track.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/022_kitchen_order.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/023_pc_navigation_qr_entry.sql",
+      "structure": 4,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/024_pos_weighing.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/025_delivery_time_slot.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/026_gallery_share.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 2,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/027_sys_schema_migration_and_update_job.sql",
+      "structure": 4,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/028_proxy_hall.sql",
+      "structure": 10,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/029_order_idempotency.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/030_hub_member_order_sync.sql",
+      "structure": 12,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/031_sys_client_release.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/032_site_clone_asset_map.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/033_shop_mini_program_thirdparty.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/034_finder_live_record.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/035_shop_label_auto_rule.sql",
+      "structure": 8,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/036_takeout_aggregation.sql",
+      "structure": 15,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/037_purchase_order_item_partial_unique.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/038_purchase_payable.sql",
+      "structure": 7,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/039_shop_mini_program_release.sql",
+      "structure": 4,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/040_shop_label_dimension.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/041_proxy_hall_receiver_coords.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/042_hub_sso.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/043_hub_config.sql",
+      "structure": 5,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/044_hub_xorder.sql",
+      "structure": 11,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/045_hub_wallet.sql",
+      "structure": 7,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/046_hub_settle.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/047_delayed_task.sql",
+      "structure": 3,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/048_two_factor_auth.sql",
+      "structure": 5,
+      "seed": 1,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/049_admin_log_structured.sql",
+      "structure": 15,
+      "seed": 1,
+      "fixup": 1,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/050_ai_kefu_agent_confirm.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/051_parcel_invoice.sql",
+      "structure": 29,
+      "seed": 0,
+      "fixup": 1,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/052_overseas_login_bailian_config.sql",
+      "structure": 0,
+      "seed": 25,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/053_shop_sms_mobile.sql",
+      "structure": 5,
+      "seed": 3,
+      "fixup": 1,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/054_offline_claim_register.sql",
+      "structure": 0,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 3
+    },
+    {
+      "file": "rust/migrations/055_platform_mode_fund.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/056_order_reschedule_log.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/057_sf_city_delivery.sql",
+      "structure": 40,
+      "seed": 6,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/058_intra_city_min_order_amount_basis.sql",
+      "structure": 0,
+      "seed": 1,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/059_vendor_dual_supply.sql",
+      "structure": 27,
+      "seed": 3,
+      "fixup": 1,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/060_huifu_delay_confirm.sql",
+      "structure": 10,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/061_vendor_sku_weight_numeric_10_3.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 1,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/062_credit_refund_restore.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/063_funds_structure_guard.sql",
+      "structure": 18,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/064_business_unique.sql",
+      "structure": 19,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 1,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/065_db4_status_check.sql",
+      "structure": 0,
+      "seed": 0,
+      "fixup": 19,
+      "skipped": 1,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/066_db4_reference_indexes.sql",
+      "structure": 97,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/067_db4_amount_widen.sql",
+      "structure": 198,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 1,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/2026-11-18_cross_border_us_ca_region.sql",
+      "structure": 0,
+      "seed": 4,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/2026-11-18_product_feed_tables.sql",
+      "structure": 12,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/2026-11-18_sku_default.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/2026-11-20_hub_federation_tables.sql",
+      "structure": 22,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 2,
+      "appendix": 0
+    }
+  ],
+  "excluded": [
+    {
+      "file": "rust/deploy/pg/2026-11-19_gallery_pic_thumb_probe.sql",
+      "reason": "只读探针，不拼装"
+    },
+    {
+      "file": "rust/deploy/pg/2026-11-19_product_pic_large_probe.sql",
+      "reason": "只读探针，不拼装"
+    }
+  ],
+  "deviations": [
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "offline_payment_claim",
+      "statement": "ALTER TABLE \"offline_payment_claim\" ALTER COLUMN \"claimed_amount\" TYPE numeric(20,2);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "product",
+      "columns": [
+        "product_volume"
+      ],
+      "statement": "ALTER TABLE \"product\" ALTER COLUMN \"product_volume\" TYPE numeric(12,5);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "product_sku",
+      "columns": [
+        "sku_weight"
+      ],
+      "statement": "ALTER TABLE \"product_sku\" ALTER COLUMN \"sku_weight\" TYPE numeric(10,3);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "product_sku",
+      "columns": [
+        "sku_volume"
+      ],
+      "statement": "ALTER TABLE \"product_sku\" ALTER COLUMN \"sku_volume\" TYPE numeric(12,5);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "profit_sharing_order",
+      "columns": [
+        "expected_amount"
+      ],
+      "statement": "ALTER TABLE \"profit_sharing_order\" ALTER COLUMN \"expected_amount\" TYPE numeric(12,2);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "profit_sharing_order",
+      "columns": [
+        "offline_amount"
+      ],
+      "statement": "ALTER TABLE \"profit_sharing_order\" ALTER COLUMN \"offline_amount\" TYPE numeric(12,2);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "image_search_image",
+      "statement": "ALTER TABLE \"image_search_image\" ALTER COLUMN \"custom_content\" TYPE character varying(256);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "map_call_log",
+      "statement": "ALTER TABLE \"map_call_log\" ALTER COLUMN \"request_params\" TYPE character varying(1000);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "map_call_log",
+      "statement": "ALTER TABLE \"map_call_log\" ALTER COLUMN \"error_msg\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "map_call_log",
+      "statement": "ALTER TABLE \"map_call_log\" ALTER COLUMN \"request_uri\" TYPE character varying(512);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "map_call_log",
+      "statement": "ALTER TABLE \"map_call_log\" ALTER COLUMN \"query_string\" TYPE character varying(1000);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "map_call_log",
+      "statement": "ALTER TABLE \"map_call_log\" ALTER COLUMN \"user_agent\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "map_call_log",
+      "statement": "ALTER TABLE \"map_call_log\" ALTER COLUMN \"referer\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "merchant_application",
+      "columns": [
+        "abandon_reason"
+      ],
+      "statement": "ALTER TABLE \"merchant_application\" ALTER COLUMN \"abandon_reason\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "offline_payment_claim",
+      "statement": "ALTER TABLE \"offline_payment_claim\" ALTER COLUMN \"remark\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "offline_payment_claim",
+      "statement": "ALTER TABLE \"offline_payment_claim\" ALTER COLUMN \"audit_remark\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "offline_payment_claim",
+      "statement": "ALTER TABLE \"offline_payment_claim\" ALTER COLUMN \"reject_reason\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "pos_table_area",
+      "columns": [
+        "pic_url"
+      ],
+      "statement": "ALTER TABLE \"pos_table_area\" ALTER COLUMN \"pic_url\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "pos_table_area",
+      "columns": [
+        "area_desc"
+      ],
+      "statement": "ALTER TABLE \"pos_table_area\" ALTER COLUMN \"area_desc\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "shop_group",
+      "statement": "ALTER TABLE \"shop_group\" ALTER COLUMN \"remark\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "translation_call_log",
+      "statement": "ALTER TABLE \"translation_call_log\" ALTER COLUMN \"request_uri\" TYPE character varying(512);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "translation_call_log",
+      "statement": "ALTER TABLE \"translation_call_log\" ALTER COLUMN \"error_message\" TYPE character varying(500);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "shop_group",
+      "statement": "ALTER TABLE \"shop_group\" ALTER COLUMN \"create_time\" TYPE bigint USING \"create_time\"::bigint;"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-09_schema_align.sql",
+      "table": "shop_group",
+      "statement": "ALTER TABLE \"shop_group\" ALTER COLUMN \"update_time\" TYPE bigint USING \"update_time\"::bigint;"
+    },
+    {
+      "kind": "unknown_column_statement",
+      "file": "rust/deploy/pg/2026-11-10_p2_time_and_gin.sql",
+      "table": "merchant_application",
+      "columns": [
+        "abandon_time",
+        "delete_time"
+      ],
+      "statement": "ALTER TABLE merchant_application\n  ALTER COLUMN abandon_time TYPE text USING to_char(abandon_time, 'YYYY-MM-DD HH24:MI:SS'),\n  ALTER COLUMN delete_time  TYPE te"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "table": "currency_dictionary",
+      "statement": "CREATE UNIQUE INDEX idx_currency_dictionary_uk_currency_dictionary_co ON public.currency_dictionary USING btree (code);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "table": "image_search_image",
+      "statement": "CREATE UNIQUE INDEX idx_image_search_image_uk_image_search_image ON public.image_search_image USING btree (target_key, product_id, image_id);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "table": "image_search_sync_job",
+      "statement": "CREATE UNIQUE INDEX idx_image_search_sync_jo_uk_image_search_job ON public.image_search_sync_job USING btree (job_key);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "table": "shop_group",
+      "statement": "CREATE UNIQUE INDEX idx_shop_group_uk_type_name ON public.shop_group USING btree (shop_type, group_name);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "table": "shop_group_relation",
+      "statement": "CREATE UNIQUE INDEX idx_shop_group_relation_uk_group_shop ON public.shop_group_relation USING btree (group_id, shop_id);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "table": "translation_call_log",
+      "statement": "CREATE UNIQUE INDEX idx_translation_call_log_uk_translation_call_id ON public.translation_call_log USING btree (call_id);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/deploy/pg/2026-11-10_unique_keys.sql",
+      "table": "wechat_shipping_sync_task",
+      "statement": "CREATE UNIQUE INDEX idx_wechat_shipping_sync_uk_biz ON public.wechat_shipping_sync_task USING btree (biz_type, biz_id);"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/migrations/054_offline_claim_register.sql",
+      "table": "offline_payment_claim",
+      "statement": "ALTER TABLE offline_payment_claim\nADD COLUMN IF NOT EXISTS source smallint NOT NULL DEFAULT 0;"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/migrations/054_offline_claim_register.sql",
+      "table": "offline_payment_claim",
+      "statement": "ALTER TABLE offline_payment_claim\nADD COLUMN IF NOT EXISTS pay_method varchar(32) NOT NULL DEFAULT '';"
+    },
+    {
+      "kind": "unknown_table_statement",
+      "file": "rust/migrations/054_offline_claim_register.sql",
+      "table": "offline_payment_claim",
+      "statement": "CREATE UNIQUE INDEX IF NOT EXISTS uq_offline_claim_pending_order\nON offline_payment_claim (order_id)\nWHERE status = 0;"
+    },
+    {
+      "kind": "index_prefix_dropped",
+      "note": "admin_role.uniq_role_code_shop_type(admin_type(20)) 前缀长度在 PG 丢弃，整列入索引"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_detail.groupon_promotion_detail_groupon_promotion_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_detail.groupon_promotion_detail_groupon_promotion_item_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_detail.groupon_promotion_detail_product_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_detail.groupon_promotion_detail_sku_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_item.groupon_promotion_item_groupon_promotion_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_item.groupon_promotion_item_product_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_record.groupon_promotion_record_groupon_promotion_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "groupon_promotion_record.groupon_promotion_record_groupon_promotion_item_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "product_attributes_tpl.idx_product_attributes_tpl_category_id 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_reconciliation.idx_purchase_reconciliation_shop_status 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_reconciliation_item.idx_purchase_reconciliation_item_main 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_reconciliation_item.idx_purchase_reconciliation_item_product 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_reconciliation_source.uk_purchase_reconciliation_source 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_reconciliation_source.idx_purchase_reconciliation_source_document 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_supplier_category.uk_purchase_supplier_category_name 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_supplier_category.idx_purchase_supplier_category_shop 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "purchase_supplier_category.idx_purchase_supplier_category_shop_status 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "vendor_product_audit_log.vendor_product_audit_log_vendor_product_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "vendor_product_gallery.vendor_product_gallery_vendor_product_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "vendor_product_sku.vendor_product_sku_vendor_product_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "vendor_product_sku_attr.vendor_product_sku_attr_vendor_product_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "vendor_product_stock_adjust_record.idx_vendor_product_sku_id 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    },
+    {
+      "kind": "index_name_truncated",
+      "note": "vendor_product_video.vendor_product_video_vendor_product_id_index 索引名超 63 字符，拼装版加哈希后缀；生产转换若被 PG 静默截断，同前缀索引可能只剩一个，待对账"
+    }
+  ],
+  "counts": {
+    "layer1_tables": 322,
+    "known_tables_total": 461,
+    "duplicate_definitions": 15,
+    "unsigned_dropped": 57,
+    "on_update_dropped": 12,
+    "index_prefix_dropped": 1,
+    "baseline_statements": 5796
+  },
+  "duplicate_table_definitions": {
+    "shop_member": [
+      "mysql-init/00-pure.sql",
+      "rust/deploy/pg/2026-11-21_shop_membership.sql"
+    ],
+    "sms_log": [
+      "mysql-init/00-pure.sql",
+      "rust/migrations/053_shop_sms_mobile.sql"
+    ],
+    "product_feed_key": [
+      "rust/deploy/pg/2026-11-18_product_feed.sql",
+      "rust/migrations/2026-11-18_product_feed_tables.sql"
+    ],
+    "product_feed_key_product": [
+      "rust/deploy/pg/2026-11-18_product_feed.sql",
+      "rust/migrations/2026-11-18_product_feed_tables.sql"
+    ],
+    "product_feed_key_category": [
+      "rust/deploy/pg/2026-11-18_product_feed.sql",
+      "rust/migrations/2026-11-18_product_feed_tables.sql"
+    ],
+    "product_feed_price_override": [
+      "rust/deploy/pg/2026-11-18_product_feed.sql",
+      "rust/migrations/2026-11-18_product_feed_tables.sql"
+    ],
+    "hub_credential": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_credential_shop": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_credential_product": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_credential_category": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_credential_price_override": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_link": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_pairing_code": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_call_log": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ],
+    "hub_product_map": [
+      "rust/deploy/pg/2026-11-20_hub_federation.sql",
+      "rust/migrations/2026-11-20_hub_federation_tables.sql"
+    ]
+  },
+  "outputs": {
+    "baseline.sql": {
+      "bytes": 881959,
+      "sha256": "18372c07663670ecf1266d2dffd15aed320c6756d2509772acfd3f67cc53a7e1"
+    },
+    "seed.sql": {
+      "bytes": 1446285,
+      "sha256": "28552513b4e24ea19ff0f7bda50bab547f004b030ef828ef380aa513e1b75f39"
+    }
+  }
+}

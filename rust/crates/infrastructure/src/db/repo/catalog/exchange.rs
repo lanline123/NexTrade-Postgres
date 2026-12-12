@@ -311,7 +311,7 @@ impl ExchangeRepository {
             return Ok(false);
         }
         sqlx::query(
-            "INSERT INTO user_points_log (user_id, points, change_time, change_desc, change_type, relation_type, relation_id) VALUES ($1, $2, $3, $4, 2, NULL, $5)",
+            "INSERT INTO user_points_log (user_id, points, change_time, change_desc, change_type, relation_type, relation_id, event_key) VALUES ($1, $2, $3, $4, 2, NULL, $5, NULL)",
         )
         .bind(user_id)
         .bind(points)

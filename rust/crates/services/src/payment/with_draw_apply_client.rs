@@ -156,7 +156,8 @@ impl WithDrawApplyClientService {
         if dto.amount > wallet.balance {
             return Err(Error::Validation(MSG_AMOUNT_EXCEED_BALANCE.into()));
         }
-        self.repo()
+        let apply_id = self
+            .repo()
             .insert_apply_in_tx(&mut tx, user_id, WALLET_BALANCE, dto.amount, &account_json, STATUS_WAIT, now)
             .await?;
         self.repo()
@@ -176,6 +177,11 @@ impl WithDrawApplyClientService {
                 after_frozen_balance: after_frozen,
                 change_time: now,
                 change_desc: "提现冻结余额".to_string(),
+                event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                    "withdraw",
+                    &apply_id.to_string(),
+                    "freeze",
+                ),
                 change_type: 1,
                 wallet_type: WALLET_BALANCE,
             })
@@ -192,6 +198,11 @@ impl WithDrawApplyClientService {
                 after_frozen_balance: after_frozen,
                 change_time: now,
                 change_desc: "提现扣除余额".to_string(),
+                event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                    "withdraw",
+                    &apply_id.to_string(),
+                    "deduct",
+                ),
                 change_type: 2,
                 wallet_type: WALLET_BALANCE,
             })
@@ -222,7 +233,8 @@ impl WithDrawApplyClientService {
         if dto.amount > wallet.commission_balance {
             return Err(Error::Validation(MSG_AMOUNT_EXCEED_COMMISSION.into()));
         }
-        self.repo()
+        let apply_id = self
+            .repo()
             .insert_apply_in_tx(&mut tx, user_id, WALLET_COMMISSION, dto.amount, &account_json, STATUS_WAIT, now)
             .await?;
         self.repo()
@@ -243,6 +255,11 @@ impl WithDrawApplyClientService {
                 after_frozen_balance: after_frozen,
                 change_time: now,
                 change_desc: "佣金提现冻结".to_string(),
+                event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                    "withdraw",
+                    &apply_id.to_string(),
+                    "commission_freeze",
+                ),
                 change_type: 1,
                 wallet_type: WALLET_COMMISSION,
             })
@@ -258,6 +275,11 @@ impl WithDrawApplyClientService {
                 after_frozen_balance: after_frozen,
                 change_time: now,
                 change_desc: "佣金提现扣除".to_string(),
+                event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                    "withdraw",
+                    &apply_id.to_string(),
+                    "commission_deduct",
+                ),
                 change_type: 2,
                 wallet_type: WALLET_COMMISSION,
             })

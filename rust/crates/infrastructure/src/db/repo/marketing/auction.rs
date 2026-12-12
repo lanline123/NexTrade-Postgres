@@ -30,6 +30,8 @@ pub struct WalletLogParams {
     pub change_desc: String,
     /// 1 增加 / 2 减少
     pub change_type: i32,
+    /// 资金事件幂等键（DB2）；None = 无稳定业务键/可合法重复。
+    pub event_key: Option<String>,
 }
 
 /// 管理端出价列表行（带拍品标题与用户信息）。
@@ -914,11 +916,13 @@ impl AuctionRepository {
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         p: &WalletLogParams,
     ) -> Result<i32> {
-        let r: i32 = sqlx::query_scalar(
+        let r: Option<i32> = sqlx::query_scalar(
             "INSERT INTO user_balance_log
              (user_id, before_balance, balance, after_balance, frozen_balance, before_frozen_balance,
-              after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,$11,$12) RETURNING log_id",
+              after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance, event_key)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,$11,$12,$13)
+             ON CONFLICT (event_key) WHERE event_key IS NOT NULL AND event_key <> '' DO NOTHING
+             RETURNING log_id",
         )
         .bind(p.user_id)
         .bind(p.before_balance)
@@ -932,10 +936,13 @@ impl AuctionRepository {
         .bind(p.change_type)
         .bind(p.after_balance)
         .bind(p.after_frozen_balance)
-        .fetch_one(&mut **tx)
+        .bind(&p.event_key)
+        .fetch_optional(&mut **tx)
         .await
         .map_err(map_err)?;
-        Ok(r)
+        // 冲突 = 本事件流水已存在，返回 0 表示未新增（动账侧由调用方
+        // 状态守卫保证不重复；此处结构层兜底不误报失败）。
+        Ok(r.unwrap_or(0))
     }
 
     // ————————————————————— 违约与封禁 —————————————————————

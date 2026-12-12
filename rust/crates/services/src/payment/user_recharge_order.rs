@@ -200,7 +200,19 @@ impl UserRechargeOrderService {
         let now = i32::try_from(now_seconds()).unwrap_or_default();
         if !self
             .repo()
-            .inc_balance_in_tx(tx, merged.user_id, credit, DESC_RECHARGE_INC, now)
+            .inc_balance_in_tx(
+                tx,
+                merged.user_id,
+                credit,
+                DESC_RECHARGE_INC,
+                now,
+                nextrade_core::models::payment::funds_event::funds_event_key(
+                    "recharge",
+                    &merged.order_id.to_string(),
+                    "credit",
+                )
+                .as_deref(),
+            )
             .await?
         {
             return Err(Error::biz(500, "会员不存在"));

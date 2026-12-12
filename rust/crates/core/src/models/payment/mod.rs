@@ -5,6 +5,7 @@ pub mod apple_pay_config;
 pub mod category_fee_rule;
 pub mod credit_settlement;
 pub mod credit_user;
+pub mod funds_event;
 pub mod merchant_application;
 pub mod order_invoice;
 pub mod pay;

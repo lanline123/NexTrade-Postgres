@@ -1,3 +1,13 @@
+## 2026-12-12 批次 · DB 结构整改 P0+P1（schema 治理/资金防线/业务唯一/状态 CHECK 与索引）
+
+### 变更
+
+- 功能来源：NexTrade 库结构自查 × v6 PG 库对照审计（表设计同构、病在结构防线与治理），用户拍板 P0+P1 进队列，DB1–DB4 四线。**部署顺序硬约束：存量预检 → 迁移 063/064/065/066/067 → 后端，不可先发后端**（新代码写 event_key 列，迁移未跑插入报错；服务器恢复后执行）。预检清单：063 文件头三组重复查询、064 对应 19 条重复预检（staging 留档 precheck_business_unique.sql 不入仓）、065/066/067 见 docs/db-structure/db4-precheck.sql；重复处置人工执行，资金/账号记录不自动删改合并，预检非零迁移 fail-closed。065 状态 CHECK 含 DO 块，须 psql 手工执行勿走 auto_migrate 分号切分执行器；067 金额扩容逐表分批低峰执行（lock_timeout 已置）。
+- **schema 治理收敛【我方新增·结构治理】**：仓内 PG 基线 DDL 落地（rust/deploy/pg-baseline：baseline.sql + seed.sql 分离 + manifest），新装不再依赖生产 pg_dump；合并时已按规矩重跑 build_baseline.py 刷新至含 063–067 的全量材料（461 表/5796 语句，偏差条目 59 待生产对账销账，基线未经真 PG 执行、首次建库须真机验收；065 的 CHECK DO 块拼装进 seed 注释段，新装仍须执行迁移 065 才有约束）。迁移单轨：新变更只进 rust/migrations 编号，deploy/pg 冻结归档，sys_schema_migration 为唯一登记事实源；双 007 不改号、缺 008 不补用。schema 对账工具 tools/schema_diff.py（仓内基线 vs 生产 dump 四类差异），服务器恢复后跑对账销账。
+- **资金结构防线【我方修复·结构防线】**：paylog 加 pay_sn 索引与同单同支付号部分唯一 uq_paylog_pay_sn_order（拆单复用 pay_sn 不受影响，插入冲突取回既有行幂等）；refund_sn 唯一收编正式迁移轨（原 deploy/pg 未执行文件可退役）；四张资金日志（余额/积分/现金/供应商）加 event_key 非空部分唯一，充值/退款/提现/结算佣金/订单赠分/订单取消返还/拍卖保证金等确定性事件带键且流水先行认领，重复入账在结构层被拒；人工调整等可合法重复事件留 NULL。迁移 063_funds_structure_guard。
+- **业务唯一补齐【原版有·v6.0.1（lower()）/ 我方修复】**：账号 lower() 唯一（照 v6）、手机/邮箱/第三方绑定、config.biz_code、售后/优惠券/供应商提现/权限单号、商品货号店铺内、SKU 编码商品内、结算出账幂等键共 19 个部分唯一索引（空值/软删不占用）；唯一冲突返回 409 业务文案不透传 SQL 原文。statement.record_sn 与 order.out_trade_no 明示不加唯一（语义可复用/历史残留）。迁移 064_business_unique。
+- **状态 CHECK + 引用索引 + 金额扩容【我方修复·结构防线】**：核心域 19 列状态 CHECK 值域（NOT VALID 先行、预检清零后 VALIDATE）；终态不可逆代码守卫 status_guard 落地店铺/会员提现 CRUD 面（updateField 绕终态门已堵）；高热引用列索引 89 + 复合 8（余 354 列二/三批清单在 docs/db-structure）；金额 198 列扩 numeric(15,2)；时间新规矩与存量转换方案成文（存量转换不施工待裁定）。迁移 065_db4_status_check / 066_db4_reference_indexes / 067_db4_amount_widen。C3 新增状态列（sf_status/sf_call_state 等）未纳入本批 CHECK，待后续补齐点名。
+
 ## 2026-12-12 批次 · 能力批 C3 + 修复批3（治理与资金模式/改约·顺丰同城·起送价/供应商双模式/双频道装修/P2 小项与邻接收口）
 
 ### 变更

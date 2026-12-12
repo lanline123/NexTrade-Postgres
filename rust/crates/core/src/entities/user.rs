@@ -621,6 +621,9 @@ pub struct UserPointsLog {
     pub relation_type: Option<i32>,
     /// 关联id
     pub relation_id: Option<i32>,
+    /// 资金事件幂等键（DB2，非空唯一；可重复事件为 None）
+    #[sqlx(default)]
+    pub event_key: Option<String>,
 }
 
 impl UserPointsLog {

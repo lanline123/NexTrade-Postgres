@@ -2459,7 +2459,19 @@ impl RefundApplyService {
             .repos
             .payment
             .user_recharge_order
-            .inc_balance_in_tx(&mut tx, existing.user_id, amount, "退款到账", now)
+            .inc_balance_in_tx(
+                &mut tx,
+                existing.user_id,
+                amount,
+                "退款到账",
+                now,
+                nextrade_core::models::payment::funds_event::funds_event_key(
+                    "refund",
+                    &existing.refund_id.to_string(),
+                    "balance_credit",
+                )
+                .as_deref(),
+            )
             .await?;
         if !ok {
             return Err(Error::NotFound("退款用户不存在".into()));

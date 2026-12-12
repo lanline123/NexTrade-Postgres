@@ -164,6 +164,7 @@ impl AuctionService {
         change_type: i32,
         desc: &str,
         now: i32,
+        event_key: Option<String>,
     ) -> Result<i32> {
         let repo = self.repo();
         let (bal, frz) = repo
@@ -189,6 +190,7 @@ impl AuctionService {
                 change_time: now,
                 change_desc: desc.to_string(),
                 change_type,
+                event_key,
             },
         )
         .await
@@ -214,6 +216,7 @@ impl AuctionService {
             1,
             &format!("{desc_prefix}[拍品：{item_title}]"),
             now,
+            nextrade_core::models::payment::funds_event::funds_event_key("auction", &deposit.deposit_id.to_string(), "deposit_release"),
         )
         .await?;
         let mut d = deposit.clone();
@@ -970,6 +973,7 @@ impl AuctionService {
                 1,
                 &format!("拍卖违约扣罚改判退回[拍品：{title}]"),
                 now,
+                nextrade_core::models::payment::funds_event::funds_event_key("auction", &breach.breach_id.to_string(), "penalty_waive_refund"),
             )
             .await?;
             // 保证金记录同步标注（按订单定位中标人那条）
@@ -1290,6 +1294,7 @@ impl AuctionService {
                     2,
                     &format!("拍卖保证金冻结[拍品：{}]", item.title),
                     now,
+                    None,
                 )
                 .await?;
             let mut d = existing;
@@ -1314,6 +1319,7 @@ impl AuctionService {
                 2,
                 &format!("拍卖保证金冻结[拍品：{}]", item.title),
                 now,
+                None,
             )
             .await?;
         let deposit_id = self
@@ -1779,6 +1785,7 @@ impl AuctionService {
                     2,
                     &format!("拍卖保证金抵扣货款[拍品：{}]", item.title),
                     now,
+                    nextrade_core::models::payment::funds_event::funds_event_key("auction", &d.deposit_id.to_string(), "deposit_offset"),
                 )
                 .await?;
             }
@@ -1792,6 +1799,7 @@ impl AuctionService {
                     1,
                     &format!("拍卖保证金解冻（抵扣后剩余）[拍品：{}]", item.title),
                     now,
+                    nextrade_core::models::payment::funds_event::funds_event_key("auction", &d.deposit_id.to_string(), "deposit_excess_release"),
                 )
                 .await?;
                 d.remark = format!("抵扣 ¥{offset}，剩余 ¥{excess} 已解冻");
@@ -1974,6 +1982,7 @@ impl AuctionService {
                     1,
                     &format!("拍卖违约，保证金退回（已扣罚 ¥{penalty}）[拍品：{}]", item.title),
                     now,
+                    nextrade_core::models::payment::funds_event::funds_event_key("auction", &order.order_id.to_string(), "breach_refund"),
                 )
                 .await?;
             }

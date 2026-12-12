@@ -334,19 +334,19 @@ impl SettlementService {
         .map_err(db_err)?;
         let after = before + amount;
 
-        let _ = sqlx::query(
-            "UPDATE \"user\" SET commission_balance = commission_balance + $1 WHERE user_id = $2",
-        )
-        .bind(amount)
-        .bind(user_id)
-        .execute(self.pool())
-        .await;
-        let _ = sqlx::query(
+        // DB2：流水先行认领——同订单同分销员佣金重放时冲突跳过入账。
+        let event_key = nextrade_core::models::payment::funds_event::funds_event_key(
+            "settlement",
+            &format!("order{order_id}salesman{salesman_id}"),
+            "commission",
+        );
+        let claimed = sqlx::query(
             "INSERT INTO user_balance_log \
              (user_id, before_balance, balance, after_balance, frozen_balance, \
               before_frozen_balance, after_frozen_balance, change_time, change_desc, \
-              change_type, wallet_type, new_balance, new_frozen_balance) \
-             VALUES ($1, $2, $3, $4, 0, $5, $6, $7, $8, 1, 1, $9, $10)",
+              change_type, wallet_type, new_balance, new_frozen_balance, event_key) \
+             VALUES ($1, $2, $3, $4, 0, $5, $6, $7, $8, 1, 1, $9, $10, $11) \
+             ON CONFLICT (event_key) WHERE event_key IS NOT NULL AND event_key <> '' DO NOTHING",
         )
         .bind(user_id)
         .bind(before)
@@ -358,6 +358,19 @@ impl SettlementService {
         .bind(desc)
         .bind(after)
         .bind(frozen)
+        .bind(&event_key)
+        .execute(self.pool())
+        .await
+        .map(|r| r.rows_affected())
+        .unwrap_or(0);
+        if claimed == 0 {
+            return Ok(());
+        }
+        let _ = sqlx::query(
+            "UPDATE \"user\" SET commission_balance = commission_balance + $1 WHERE user_id = $2",
+        )
+        .bind(amount)
+        .bind(user_id)
         .execute(self.pool())
         .await;
         Ok(())

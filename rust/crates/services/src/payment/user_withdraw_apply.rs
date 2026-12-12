@@ -36,6 +36,7 @@ use nextrade_core::models::payment::user_withdraw_apply::{
     DESC_INC_FROZEN, MSG_ALREADY_FINISHED, MSG_BALANCE_NOT_ENOUGH, MSG_NOT_EXISTS,
     MSG_PENDING_DELETE, MSG_USER_NOT_EXISTS, STATUS_WAIT, WALLET_BALANCE, WALLET_COMMISSION,
 };
+use nextrade_core::status_guard::{validate_transition, USER_WITHDRAW_STATUS};
 use nextrade_core::types::PageResult;
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::payment::user_withdraw_apply::{
@@ -161,6 +162,11 @@ impl UserWithdrawApplyService {
                     change_type: 1,
                     change_desc: DESC_INC_FROZEN.to_string(),
                     change_time: now,
+                    event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                        "withdraw",
+                        &id.to_string(),
+                        "freeze",
+                    ),
                 },
             )
             .await?;
@@ -175,6 +181,11 @@ impl UserWithdrawApplyService {
                     change_type: 2,
                     change_desc: DESC_DEC_BALANCE.to_string(),
                     change_time: now,
+                    event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                        "withdraw",
+                        &id.to_string(),
+                        "deduct",
+                    ),
                 },
             )
             .await?;
@@ -251,6 +262,11 @@ impl UserWithdrawApplyService {
                     DESC_DEC_FROZEN_BALANCE.to_string()
                 },
                 change_time: now,
+                event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                    "withdraw",
+                    &input.id.to_string(),
+                    "approve_dec_frozen",
+                ),
             };
             if is_commission {
                 self.repo().apply_commission_change_in_tx(&mut tx, &change).await?;
@@ -270,6 +286,11 @@ impl UserWithdrawApplyService {
                     DESC_INC_BALANCE_REFUND.to_string()
                 },
                 change_time: now,
+                event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                    "withdraw",
+                    &input.id.to_string(),
+                    "reject_refund",
+                ),
             };
             let dec = BalanceChange {
                 user_id,
@@ -282,6 +303,11 @@ impl UserWithdrawApplyService {
                     DESC_DEC_FROZEN_REFUND.to_string()
                 },
                 change_time: now,
+                event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+                    "withdraw",
+                    &input.id.to_string(),
+                    "approve_dec_frozen",
+                ),
             };
             if is_commission {
                 self.repo().apply_commission_change_in_tx(&mut tx, &inc).await?;
@@ -327,6 +353,13 @@ impl UserWithdrawApplyService {
         let input = dto.validate().map_err(Error::Validation)?;
         if let Some(entity) = self.repo().find_by_id(input.id).await? {
             self.ensure_user_scope(entity.user_id, shop_scope).await?;
+            // DB4 终态守卫：update 本有终态门，updateField 此前可绕过改回待处理。
+            if input.column == "status" {
+                if let Ok(to_status) = input.val.trim().parse::<i32>() {
+                    validate_transition(&USER_WITHDRAW_STATUS, entity.status, to_status)
+                        .map_err(|m| Error::biz_msg(m))?;
+                }
+            }
         }
         self.repo()
             .update_field(input.id, input.column, &input.val)

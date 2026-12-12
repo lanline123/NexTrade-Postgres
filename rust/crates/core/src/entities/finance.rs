@@ -909,6 +909,9 @@ pub struct UserBalanceLog {
     pub new_balance: Decimal,
     /// 操作后的冻结的余额 [NOT NULL]
     pub new_frozen_balance: Decimal,
+    /// 资金事件幂等键（DB2，非空唯一；可重复事件为 None）
+    #[sqlx(default)]
+    pub event_key: Option<String>,
 }
 
 impl UserBalanceLog {
@@ -931,6 +934,9 @@ pub struct UserCashLog {
     pub cash_amount: Decimal,
     /// 找零金额 [NOT NULL]
     pub cash_change_amount: Decimal,
+    /// 资金事件幂等键（DB2，非空唯一）
+    #[sqlx(default)]
+    pub event_key: Option<String>,
 }
 
 impl UserCashLog {

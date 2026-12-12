@@ -171,6 +171,11 @@ nextrade_core::models::member::user_manage::CHANGE_TYPE_INC,
 wallet_type: 0,
 new_balance: before + order.balance,
 new_frozen_balance: Decimal::ZERO,
+event_key: nextrade_core::models::payment::funds_event::funds_event_key(
+"order",
+&order.order_id.to_string(),
+"cancel_balance_return",
+),
 })
 .await;
 }

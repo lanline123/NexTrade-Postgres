@@ -80,6 +80,8 @@ pub struct BalanceLogInsert {
     /// 钱包类型：0 余额账户 / 1 佣金账户（D1107，流水必须按所属账户回标，
     /// 佣金提现流水误标 0 会串入余额明细——论坛帖 657752 的核心诉求）
     pub wallet_type: i32,
+    /// 资金事件幂等键（DB2）；None = 可合法重复。
+    pub event_key: Option<String>,
 }
 
 /// 前台用户提现仓储。
@@ -399,8 +401,9 @@ impl WithDrawApplyClientRepository {
         sqlx::query(
             "INSERT INTO user_balance_log \
              (user_id, before_balance, balance, after_balance, frozen_balance, before_frozen_balance, \
-              after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+              after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance, event_key) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
+             ON CONFLICT (event_key) WHERE event_key IS NOT NULL AND event_key <> '' DO NOTHING",
         )
         .bind(log.user_id)
         .bind(log.before_balance)
@@ -415,6 +418,7 @@ impl WithDrawApplyClientRepository {
         .bind(log.wallet_type)
         .bind(log.after_balance)
         .bind(log.after_frozen_balance)
+        .bind(&log.event_key)
         .execute(&mut **tx)
         .await
         .map_err(map_err)?;

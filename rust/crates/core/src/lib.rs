@@ -9,6 +9,7 @@
 pub mod entities;
 pub mod error;
 pub mod models;
+pub mod status_guard;
 pub mod types;
 
 pub use error::{ApiResponse, Error};

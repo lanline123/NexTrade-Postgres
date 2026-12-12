@@ -138,6 +138,52 @@ impl Error {
     }
 }
 
+/// DB3 业务唯一索引名 -> 业务冲突文案。
+///
+/// 唯一冲突必须返回业务错误, 不透传 SQL 原文 (与 W1-D
+/// client_message 口径一致: Database 类错误对外只给通用提示,
+/// 这里把已知业务唯一提前翻译成可读文案)。
+/// 索引名与迁移 064_business_unique.sql 一一对应, 改名须同步。
+pub fn unique_conflict_message(index_name: &str) -> Option<&'static str> {
+    Some(match index_name {
+        "uk_user_username_lower" | "uk_admin_user_username_lower" => "该用户名已被占用",
+        "uk_user_mobile" | "uk_admin_user_mobile" => "该手机号已被绑定",
+        "uk_user_email_lower" | "uk_admin_user_email_lower" => "该邮箱已被绑定",
+        "uk_admin_user_shop_member" => "该员工已在该店铺中",
+        "uk_admin_user_vendor_member" => "该员工已在该供应商中",
+        "uk_user_authorize_open" | "uk_user_authorize_unionid" => "该第三方账号已绑定其他账号",
+        "uk_user_authorize_user" => "该账号已绑定此平台",
+        "uk_config_biz_code" => "配置项已存在",
+        "uk_aftersales_sn" => "售后单号已存在",
+        "uk_user_coupon_sn" => "优惠券编号已存在",
+        "uk_vendor_withdraw_sn" => "提现单号已存在",
+        "uk_statement_output_record" => "该结算出账记录已存在",
+        "uk_product_sn_shop" => "该商品货号已存在",
+        "uk_product_sku_sn" => "该规格编码已存在",
+        "uk_authority_sn" => "权限编号已存在",
+        _ => return None,
+    })
+}
+
+impl Error {
+    /// sqlx 错误 -> 统一错误: 唯一冲突翻译为 Conflict 业务文案
+    /// (未知唯一索引给通用文案, 同样不透传 SQL 原文),
+    /// 其余保持 Database (对外文案由 client_message 收口)。
+    /// 散落各 repo 的 map_err 可逐步改走本函数, 新代码强制。
+    pub fn from_db_error(e: &sqlx::Error) -> Self {
+        if let sqlx::Error::Database(db) = e {
+            if db.kind() == sqlx::error::ErrorKind::UniqueViolation {
+                let msg = db
+                    .constraint()
+                    .and_then(unique_conflict_message)
+                    .unwrap_or("数据已存在，请勿重复提交");
+                return Error::Conflict(msg.to_string());
+            }
+        }
+        Error::Database(e.to_string())
+    }
+}
+
 /// 统一 API 响应体。
 ///
 /// Java 的 `AjaxResult` 字段为 `{code,message,data}`，早期 Rust 骨架用的是
@@ -262,5 +308,40 @@ mod tests {
         let json = serde_json::to_value(&resp).unwrap();
         assert_eq!(json["code"], 0);
         assert!(json["data"].is_array());
+    }
+
+    #[test]
+    fn unique_conflict_message_covers_db3_indexes() {
+        for name in [
+            "uk_user_username_lower",
+            "uk_admin_user_username_lower",
+            "uk_user_mobile",
+            "uk_admin_user_mobile",
+            "uk_user_email_lower",
+            "uk_admin_user_email_lower",
+            "uk_admin_user_shop_member",
+            "uk_admin_user_vendor_member",
+            "uk_user_authorize_open",
+            "uk_user_authorize_unionid",
+            "uk_user_authorize_user",
+            "uk_config_biz_code",
+            "uk_aftersales_sn",
+            "uk_user_coupon_sn",
+            "uk_vendor_withdraw_sn",
+            "uk_statement_output_record",
+            "uk_product_sn_shop",
+            "uk_product_sku_sn",
+            "uk_authority_sn",
+        ] {
+            let msg = unique_conflict_message(name).expect(name);
+            assert!(!msg.contains("uk_"), "文案不得透传索引名: {name}");
+        }
+        assert!(unique_conflict_message("uk_unknown").is_none());
+    }
+
+    #[test]
+    fn conflict_error_business_code() {
+        let e = Error::Conflict("该用户名已被占用".to_string());
+        assert_eq!(e.business_code(), 409);
     }
 }

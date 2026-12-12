@@ -51,6 +51,7 @@ use nextrade_core::models::merchant::shop_withdraw::{
     ShopWithdrawUpdateDTO,
 };
 use nextrade_core::types::PageResult;
+use nextrade_core::status_guard::{validate_transition, SHOP_WITHDRAW_STATUS};
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::Repositories;
 
@@ -191,10 +192,11 @@ impl ShopWithdrawService {
             .shop_withdraw
             .find_by_id(id)
             .await?;
-        if exists.is_none() {
-            return Err(Error::biz_msg("提现记录不存在"));
-        }
+        let existing = exists.ok_or_else(|| Error::biz_msg("提现记录不存在"))?;
         if let Some(status) = dto.status {
+            // DB4 终态守卫：完成/审核不通过不可被 CRUD 改回待处理再审。
+            validate_transition(&SHOP_WITHDRAW_STATUS, existing.status, status)
+                .map_err(Error::biz_msg)?;
             self.repos
                 .merchant
                 .shop_withdraw
@@ -234,9 +236,15 @@ impl ShopWithdrawService {
             .val
             .as_deref()
             .ok_or_else(|| Error::Validation("field 的值有误".into()))?;
-        val.trim()
+        let to_status = val
+            .trim()
             .parse::<i32>()
             .map_err(|_| Error::biz_msg("field 的值有误"))?;
+        // DB4 终态守卫：updateField 同样不可把终态改回。
+        if let Some(existing) = self.repos.merchant.shop_withdraw.find_by_id(id).await? {
+            validate_transition(&SHOP_WITHDRAW_STATUS, existing.status, to_status)
+                .map_err(Error::biz_msg)?;
+        }
         self.repos
             .merchant
             .shop_withdraw

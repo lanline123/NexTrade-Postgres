@@ -544,6 +544,7 @@ impl UserManageService {
             wallet_type: 0,
             new_balance: Decimal::ZERO,
             new_frozen_balance: Decimal::ZERO,
+            event_key: None,
         };
         self.repo.insert_balance_log(&log).await?;
         Ok(())
@@ -732,6 +733,7 @@ impl UserManageService {
             wallet_type: 0,
             new_balance: Decimal::ZERO,
             new_frozen_balance: Decimal::ZERO,
+            event_key: None,
         };
         self.repo.insert_balance_log(&log).await?;
         Ok(())

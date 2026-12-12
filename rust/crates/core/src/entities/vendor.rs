@@ -171,6 +171,9 @@ pub struct VendorAccountLog {
     pub new_frozen_money: Decimal,
     /// 供应商ID [NOT NULL]
     pub vendor_id: i32,
+    /// 资金事件幂等键（DB2，非空唯一）
+    #[sqlx(default)]
+    pub event_key: Option<String>,
 }
 
 impl VendorAccountLog {

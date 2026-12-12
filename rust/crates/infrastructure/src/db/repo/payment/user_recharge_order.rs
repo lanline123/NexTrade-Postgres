@@ -272,6 +272,7 @@ impl UserRechargeOrderRepository {
         amount: Decimal,
         change_desc: &str,
         change_time: i32,
+        event_key: Option<&str>,
     ) -> Result<bool> {
         let row: Option<BalanceRow> = sqlx::query_as::<_, BalanceRow>(
             "SELECT balance, frozen_balance FROM \"user\" WHERE user_id = $1 FOR UPDATE",
@@ -286,14 +287,10 @@ impl UserRechargeOrderRepository {
         let before_balance = balance_row.balance;
         let after_balance = before_balance + amount;
         let before_frozen = balance_row.frozen_balance;
-        sqlx::query("UPDATE \"user\" SET balance = $1 WHERE user_id = $2")
-            .bind(after_balance)
-            .bind(user_id)
-            .execute(&mut **tx)
-            .await
-            .map_err(map_err)?;
-        sqlx::query(
-            "INSERT INTO user_balance_log (user_id, before_balance, balance, after_balance, frozen_balance, before_frozen_balance, after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance) VALUES ($1, $2, $3, $4, 0, $5, $6, $7, $8, $9, 0, $10, $11)",
+        // DB2：流水先行认领——event_key 冲突 = 本事件已入账，整笔跳过
+        // （返回 true 表示「已处理」，调用方不误报失败）；无键恒插入。
+        let claimed = sqlx::query(
+            "INSERT INTO user_balance_log (user_id, before_balance, balance, after_balance, frozen_balance, before_frozen_balance, after_frozen_balance, change_time, change_desc, change_type, wallet_type, new_balance, new_frozen_balance, event_key) VALUES ($1, $2, $3, $4, 0, $5, $6, $7, $8, $9, 0, $10, $11, $12) ON CONFLICT (event_key) WHERE event_key IS NOT NULL AND event_key <> '' DO NOTHING",
         )
         .bind(user_id)
         .bind(before_balance)
@@ -306,9 +303,20 @@ impl UserRechargeOrderRepository {
         .bind(CHANGE_TYPE_INC)
         .bind(after_balance)
         .bind(before_frozen)
+        .bind(event_key)
         .execute(&mut **tx)
         .await
-        .map_err(map_err)?;
+        .map_err(map_err)?
+        .rows_affected();
+        if claimed == 0 {
+            return Ok(true);
+        }
+        sqlx::query("UPDATE \"user\" SET balance = $1 WHERE user_id = $2")
+            .bind(after_balance)
+            .bind(user_id)
+            .execute(&mut **tx)
+            .await
+            .map_err(map_err)?;
         Ok(true)
     }
 

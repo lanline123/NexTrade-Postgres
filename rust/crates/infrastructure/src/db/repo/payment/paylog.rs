@@ -205,13 +205,19 @@ impl PaylogRepository {
     }
 
     pub async fn insert(&self, p: &Paylog) -> Result<i32> {
-        let r: i32 = sqlx::query_scalar(
+        // DB2 结构防线：(pay_sn, order_id, order_type) 部分唯一——同单
+        // 同支付号重复落行（重试/重放）冲突时取回既有行，不误报失败；
+        // 拆单子单 order_id 不同、复用 pay_sn 不受影响。pay_sn 为空串
+        // 不参与唯一，恒走插入。
+        let inserted: Option<i32> = sqlx::query_scalar(
             "INSERT INTO paylog
              (pay_sn, pay_name, order_id, order_sn, order_amount, order_type,
               pay_amount, pay_status, pay_code, profit_sharing_channel,
               add_time, transaction_id, notify_data, refund_amount,
               token_code)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING paylog_id",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+             ON CONFLICT (pay_sn, order_id, order_type) WHERE pay_sn <> '' DO NOTHING
+             RETURNING paylog_id",
         )
         .bind(&p.pay_sn)
         .bind(&p.pay_name)
@@ -228,10 +234,25 @@ impl PaylogRepository {
         .bind(&p.notify_data)
         .bind(p.refund_amount)
         .bind(&p.token_code)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)?;
+        if let Some(id) = inserted {
+            return Ok(id);
+        }
+        // 冲突 = 同单同支付号已落行：取回既有 paylog_id（幂等）。
+        let existing: i32 = sqlx::query_scalar(
+            "SELECT paylog_id FROM paylog
+              WHERE pay_sn = $1 AND order_id = $2 AND order_type = $3
+              ORDER BY paylog_id ASC LIMIT 1",
+        )
+        .bind(&p.pay_sn)
+        .bind(p.order_id)
+        .bind(p.order_type)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
-        Ok(r)
+        Ok(existing)
     }
 
     /// 取订单全部支付日志（拆单复制/激活同步用；按 paylog_id 升序）。

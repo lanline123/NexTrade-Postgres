@@ -12,38 +12,31 @@ docker compose up -d --build
 - `NEXTTRADE_JWT_SECRET` 用 `${VAR:?}` 声明为**必填**：未设置时 `docker compose up` 会直接报错退出，
   而不是悄悄用弱密钥跑起来。release 构建里另有兜底——密钥若仍是内置默认值，进程拒绝启动
   （`crates/common/src/config.rs` 的 `assert_secret_is_overridden`）。
-- `NEXTTRADE_DATASOURCE__AUTO_MIGRATE` 在 compose 里显式写成 `false`：`migrations/` 是 MySQL 时代的
-  DDL（`AUTO_INCREMENT`、反引号、`ENGINE=InnoDB`），对 PG 会直接语法报错。**不要打开。**
+- `NEXTTRADE_DATASOURCE__AUTO_MIGRATE` 在 compose 里显式写成 `false`，**不要打开**：
+  代码内执行器按分号切分语句、剥注释行，对含分号字符串/函数体的迁移必爆，
+  且登记表 `_tig_migrations` 已退役。迁移一律 psql 手工/部署脚本执行后
+  登记 `sys_schema_migration`（规矩见 `rust/migrations/README.md`）。
 - 如需重新初始化数据库，删掉 `pg-data` volume 后重启。
 
 ### 全新安装：库结构从哪来
 
-仓库里**没有** PG 的基线 DDL（`deploy/mysql-init/*.sql` 是 MySQL 基线，`migrations/` 也是 MySQL 口径）。
-`deploy/pg/*.sql` 全是 `ALTER` 增量脚本，必须有基线结构才能执行，所以 initdb 阶段不挂载它们
-（只以 `/deploy/pg` 只读挂进去，供手工执行）。
-
-推荐顺序：
+仓内基线在 `deploy/pg-baseline/`（2026-12-12 DB1 治理落地，拼装口径与
+已知偏差见该目录 README）：
 
 ```bash
-# 1) 从现存生产库导结构（不含数据）
-pg_dump --schema-only --no-owner --no-privileges \
-  "postgresql://<user>:<pwd>@<prod-host>:5432/nextrade" > schema.sql
-
-# 2) 首启前把 schema.sql 放进 pg-data 的初始化路径，或起库后手工导入
 docker compose up -d postgres
-docker compose exec -T postgres psql -U nextrade -d nextrade < schema.sql
-
-# 3) 再起应用
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U nextrade -d nextrade \
+  < deploy/pg-baseline/baseline.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U nextrade -d nextrade \
+  < deploy/pg-baseline/seed.sql
 docker compose up -d app
 ```
 
-若是从更早的基线（未包含 `deploy/pg` 里那些修复）重建，按文件名日期顺序执行：
-
-```bash
-for f in $(ls /deploy/pg/*.sql | sort); do
-  docker compose exec -T postgres psql -U nextrade -d nextrade -f "$f" || break
-done
-```
+种子含初始管理员，部署后立即改口令；显式 ID 插入后 identity 序列需 `setval`
+（见 pg-baseline README）。存量生产库不要整份执行基线：增量走
+`rust/migrations/` 编号单轨，与生产的对账走
+`deploy/pg-baseline/tools/schema_diff.py`。`deploy/pg/` 已冻结为历史归档
+（清单见该目录 README），不再新增。
 
 ### 关于 `deploy/mysql-init/`
 
@@ -103,7 +96,7 @@ cd uniapp-react && npm ci --legacy-peer-deps && npm run build:h5
 | 变量 | 说明 |
 |---|---|
 | `NEXTTRADE_DATASOURCE__URL` | **PostgreSQL** URL（`postgres://user:pwd@host:5432/db`，compose 已注入） |
-| `NEXTTRADE_DATASOURCE__AUTO_MIGRATE` | 必须 `false`：`migrations/` 是 MySQL 口径 |
+| `NEXTTRADE_DATASOURCE__AUTO_MIGRATE` | 必须 `false`：执行器已退役，迁移手工执行+登记 |
 | `NEXTTRADE_REDIS__HOST` / `NEXTTRADE_RABBITMQ__HOST` | Redis / RabbitMQ |
 | `NEXTTRADE_JWT__SECRET` | **必填**。留空或用内置默认值时，release 构建拒绝启动 |
 | `NEXTTRADE_SERVER__ADMIN_PORT` / `NEXTTRADE_SERVER__API_PORT` | 8080 / 8181 |

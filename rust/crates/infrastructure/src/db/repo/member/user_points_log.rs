@@ -88,23 +88,37 @@ impl UserPointsLogRepository {
             return Ok(());
         }
         let now = nextrade_common::utils::now_seconds() as i32;
-        sqlx::query(
-            "UPDATE \"user\" SET \"points\" = \"points\" + $1 WHERE \"user_id\" = $2",
-        )
-        .bind(points)
-        .bind(user_id)
-        .execute(&self.pool)
-        .await
-        .map_err(map_err)?;
-
-        sqlx::query(
-            "INSERT INTO \"user_points_log\" (\"user_id\", \"points\", \"change_time\", \"change_desc\", \"change_type\", \"relation_type\", \"relation_id\") VALUES ($1, $2, $3, $4, 1, 1, $5)",
+        // DB2：订单赠分带 event_key 且流水先行认领——同订单同名赠分
+        // 重放时流水冲突即整笔跳过，积分不重复入账；无 relation 的
+        // 调用不带键（可合法重复）。
+        let event_key = relation_id.and_then(|rid| {
+            nextrade_core::models::payment::funds_event::funds_event_key(
+                "points",
+                &format!("order{rid}user{user_id}{desc}"),
+                "grant",
+            )
+        });
+        let claimed = sqlx::query(
+            "INSERT INTO \"user_points_log\" (\"user_id\", \"points\", \"change_time\", \"change_desc\", \"change_type\", \"relation_type\", \"relation_id\", \"event_key\") VALUES ($1, $2, $3, $4, 1, 1, $5, $6) ON CONFLICT (event_key) WHERE event_key IS NOT NULL AND event_key <> '' DO NOTHING",
         )
         .bind(user_id)
         .bind(points)
         .bind(now)
         .bind(desc)
         .bind(relation_id)
+        .bind(&event_key)
+        .execute(&self.pool)
+        .await
+        .map_err(map_err)?
+        .rows_affected();
+        if claimed == 0 {
+            return Ok(());
+        }
+        sqlx::query(
+            "UPDATE \"user\" SET \"points\" = \"points\" + $1 WHERE \"user_id\" = $2",
+        )
+        .bind(points)
+        .bind(user_id)
         .execute(&self.pool)
         .await
         .map_err(map_err)?;

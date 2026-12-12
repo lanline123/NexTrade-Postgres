@@ -875,8 +875,10 @@ impl UserManageRepository {
             "INSERT INTO user_balance_log
                (user_id, before_balance, balance, after_balance, frozen_balance,
                 before_frozen_balance, after_frozen_balance, change_time, change_desc,
-                change_type, wallet_type, new_balance, new_frozen_balance)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                change_type, wallet_type, new_balance, new_frozen_balance, event_key)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             ON CONFLICT (event_key) WHERE event_key IS NOT NULL AND event_key <> ''
+             DO NOTHING",
         )
         .bind(log.user_id)
         .bind(log.before_balance)
@@ -891,6 +893,7 @@ impl UserManageRepository {
         .bind(log.wallet_type)
         .bind(log.new_balance)
         .bind(log.new_frozen_balance)
+        .bind(&log.event_key)
         .execute(&self.pool)
         .await
         .map_err(map_err)?;
@@ -1412,6 +1415,7 @@ mod tests {
             change_type: 1,
             relation_type: None,
             relation_id: None,
+            event_key: None,
         };
         let vo = points_to_vo(l);
         assert_eq!(vo.change_time, "1700000000");
