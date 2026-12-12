@@ -1,3 +1,4 @@
+import { useSearchTab } from '../search/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
@@ -67,6 +68,7 @@ function ArticleSwitch({
 export default function Content() {
   const { t } = useI18n();
   const [tab, setTab] = useState('articles');
+  useSearchTab(setTab, ['articles', 'categories']);
   const [categories, setCategories] = useState<ArticleCategoryRow[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [catDrawerVisible, setCatDrawerVisible] = useState(false);

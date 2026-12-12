@@ -7,7 +7,10 @@ import type { ReactNode } from 'react';
 import { useI18n } from '../i18n';
 
 // 旧版模板 prop="collectionMethod"/"collectionAccountType" 为只读展示项（非可编辑字段），
-// 此处以静态文本渲染；店铺/门店/供应商费率仅在商家角色显示，平台后台沿用旧版行为不渲染。
+// 此处以静态文本渲染。店铺/门店/供应商费率原版 v6 有控件（profitsharingSetting/Index.vue
+// 按角色分节），FIX3-D 摘除 hidden 并补「平台服务费率」分区（平台后台统一维护三类费率）。
+// profitSharingOnlineChannel/autoProfitSharing* 为条件系统字段（线上分账渠道未开通、
+// 自动分账开关归 FIX3-B 假开关线），保持 hidden 原样回写，见 REPORT-d。
 function StaticText({ text }: { text: string }) {
   const { t } = useI18n();
   return <span className="profitsharing-static">{t(text)}</span>;
@@ -47,9 +50,22 @@ const def: {
         'profitSharingCoolingDays',
       ],
     },
+    {
+      title: '平台服务费率',
+      fields: [
+        'storeGeneralServiceFeeRate',
+        'storeWithdrawalFeeRate',
+        'storefrontGeneralServiceFeeRate',
+        'storefrontWithdrawalFeeRate',
+        'supplierGeneralServiceFeeRate',
+        'supplierWithdrawalFeeRate',
+      ],
+    },
   ],
   labels: {
     profitSharingEnabled: '分账功能',
+    autoProfitSharingEnabled: '自动分账',
+    autoProfitSharingDays: '自动分账天数',
     profitSharingCoolingDays: '分账冷却天数',
     billingNode: '出账节点',
     collectionNode: '入账节点',
@@ -57,15 +73,16 @@ const def: {
     collectionMethod: '入账方式',
     collectionAccountType: '入账账户类型',
     splitPaymentMethod: '分账方式',
-    storeGeneralServiceFeeRate: '通用平台服务费率',
-    storeWithdrawalFeeRate: '店铺提现手续费率',
-    storefrontGeneralServiceFeeRate: '通用平台服务费率',
-    storefrontWithdrawalFeeRate: '门店提现手续费率',
-    supplierGeneralServiceFeeRate: '通用平台服务费率',
-    supplierWithdrawalFeeRate: '供应商提现手续费率',
+    storeGeneralServiceFeeRate: '店铺通用平台服务费率(%)',
+    storeWithdrawalFeeRate: '店铺提现手续费率(%)',
+    storefrontGeneralServiceFeeRate: '门店通用平台服务费率(%)',
+    storefrontWithdrawalFeeRate: '门店提现手续费率(%)',
+    supplierGeneralServiceFeeRate: '供应商通用平台服务费率(%)',
+    supplierWithdrawalFeeRate: '供应商提现手续费率(%)',
   },
   controls: {
     profitSharingEnabled: 'switch',
+    autoProfitSharingEnabled: 'switch',
     billingNode: 'options',
     collectionNode: 'options',
     splitPaymentMethod: 'options',
@@ -87,16 +104,10 @@ const def: {
     splitPaymentMethod:
       '商家通过对账单线下对账结算。线下分账：商家通过对账单线下对账结算；线上分账：通过线上支付分账能力，订单资金由渠道直接分账到子商户账户',
   },
+  // 条件系统字段（无控件、原样回写）：线上分账未开通时渠道无意义；
+  // autoProfitSharingEnabled 为假开关归 FIX3-B，autoProfitSharingDays 随其显隐一并处置。
   hiddenFields: [
-    'storeGeneralServiceFeeRate',
-    'storeWithdrawalFeeRate',
-    'storefrontGeneralServiceFeeRate',
-    'storefrontWithdrawalFeeRate',
-    'supplierGeneralServiceFeeRate',
-    'supplierWithdrawalFeeRate',
     'profitSharingOnlineChannel',
-    'autoProfitSharingEnabled',
-    'autoProfitSharingDays',
   ],
   defaults: {
     profitSharingEnabled: 1,

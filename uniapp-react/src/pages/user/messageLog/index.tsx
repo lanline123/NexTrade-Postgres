@@ -96,9 +96,11 @@ export default function MessageLog() {
                 setReadIds((prev) => ({ ...prev, [data.messageId]: 1 }));
             }
 
-            redirect({
-                url: urlFormat(data.link as any)
-            });
+            const target = urlFormat(data.link as any);
+            // 无真实落点（如存量询价信）只置已读、不跳死路由
+            if (target) {
+                redirect({ url: target });
+            }
         } catch (error: any) {
             Taro.showToast({
                 title: error.message,

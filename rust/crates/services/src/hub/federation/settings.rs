@@ -2,6 +2,7 @@
 //!
 //! 由 `federation.rs` 按子域拆分（TD-003 后续），纯代码搬家，行为不变。
 
+use nextrade_core::models::identity::admin_log::changed_json_field_names;
 use serde_json::{json, Value};
 use nextrade_core::models::hub::federation::*;
 use nextrade_core::{Error, Result};
@@ -33,11 +34,26 @@ impl FederationService {
         }
         let text = serde_json::to_string(&next)
             .map_err(|e| Error::Internal(format!("联邦设置序列化失败: {e}")))?;
+        let old = serde_json::to_value(&current).ok();
         self.repos
             .system
             .config_basic
             .save_code(FEDERATION_SETTINGS_CODE, &text)
             .await?;
+        let changed = changed_json_field_names(
+            old.as_ref().map(|v| v.to_string()).as_deref(),
+            &serde_json::to_value(&next).unwrap_or(Value::Null),
+            &["instanceUuid", "instance_uuid"],
+        );
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存万象互联设置",
+            FEDERATION_SETTINGS_CODE,
+            &changed,
+        )
+        .await;
         Ok(next)
     }
 

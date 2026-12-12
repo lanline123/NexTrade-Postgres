@@ -120,6 +120,25 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
       ]
     },
     {
+      "title": "金财自动开票",
+      "fields": [
+        "invoiceAutoEnabled",
+        "invoiceJcskBaseUrl",
+        "invoiceJcskUsername",
+        "invoiceJcskPassword",
+        "invoiceJcskAppKey",
+        "invoiceJcskAppSecret",
+        "invoiceJcskApiVersion",
+        "invoiceJcskDigitalAccountId",
+        "invoiceSellerName",
+        "invoiceSellerTaxNo",
+        "invoiceTaxCode",
+        "invoiceTaxName",
+        "invoiceTaxRate",
+        "invoiceMaker"
+      ]
+    },
+    {
       "title": "退换货设置",
       "fields": [
         "returnConsignee",
@@ -135,6 +154,13 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "autoDeliveryDays",
         "virtualOrderAutoDeliver",
         "autoCancelOrderMinute"
+      ]
+    },
+    {
+      "title": "改约设置",
+      "fields": [
+        "orderRescheduleMaxCount",
+        "orderRescheduleDeadlineHours"
       ]
     },
     {
@@ -229,7 +255,6 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
       "fields": [
         "searchKeywords",
         "msgHackWord",
-        "isOpenPscws",
         "selfStoreName",
         "selectSearchType"
       ]
@@ -453,6 +478,15 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "defaultAvatar",
         "searchSelfStore",
         "indexSearchShop"
+      ]
+    }
+  ],
+  "afterSalesTemplateManage": [
+    {
+      "title": "售后模板",
+      "fields": [
+        "showTemplateContent",
+        "templateContent"
       ]
     }
   ],

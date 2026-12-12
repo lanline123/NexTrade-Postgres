@@ -543,6 +543,21 @@ impl BuyerShowClientService {
         if user_id <= 0 {
             return Err(Error::biz(CODE_UNAUTHORIZED, ERR_NOT_LOGGED_IN));
         }
+        // 买家秀总开关 buyerShowEnabled（FIX3-B 后端门）：显式 0 时
+        // 拒绝发布（前端已隐藏入口，防直调）；缺行/1 保持现行（种子 1）。
+        let buyer_show_raw = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code("buyerShowEnabled")
+            .await
+            .ok()
+            .flatten();
+        if nextrade_core::models::system::switch_gate::switch_explicitly_off(
+            buyer_show_raw.as_deref(),
+        ) {
+            return Err(Error::biz(SERVICE_DATA_ERROR, "买家秀功能已关闭"));
+        }
         // 客户黑名单（买家秀发布限制）：买家秀无 shop_id，只受平台全平台
         // 规则约束（shop 上下文恒 None，方案 §1.4/§4.2）。文案见 §7。
         crate::member::user_blacklist::UserBlacklistService::new(self.repos.clone())

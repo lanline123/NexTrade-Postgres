@@ -368,6 +368,19 @@ async fn notify(
                 .fetch_optional(&state.repos.pool)
                 .await
                 .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?;
+            // FIX3-A 对齐：云支付共享密钥未配时回落 EP37/38 规格落库键
+            // `yunpaySecretKey`（admin 云支付座位配的商户密钥），仍 fail-closed。
+            let secret = match secret.filter(|v| !v.trim().is_empty()) {
+                Some(v) => Some(v),
+                None if other == "yunpay" => {
+                    sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
+                        .bind("yunpaySecretKey")
+                        .fetch_optional(&state.repos.pool)
+                        .await
+                        .map_err(|e| AppError(nextrade_core::Error::Database(e.to_string())))?
+                }
+                None => None,
+            };
             // PR6-4a fail-closed：共享密钥未配置时不得跳过验签直接入账。
             let Some(secret) = secret.filter(|v| !v.trim().is_empty()) else {
                 tracing::warn!("{other} 回调被拒绝：payChannelNotifySecret 未配置（fail-closed）");
@@ -1003,6 +1016,18 @@ async fn refund_notify(
                 .fetch_optional(&state.repos.pool)
                 .await
                 .map_err(|e| nextrade_core::Error::Database(e.to_string()))?;
+            // FIX3-A 对齐：同支付回调，云支付回落 `yunpaySecretKey`，仍 fail-closed。
+            let secret = match secret.filter(|v| !v.trim().is_empty()) {
+                Some(v) => Some(v),
+                None if pay_type == "yunpay" => {
+                    sqlx::query_scalar("SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1")
+                        .bind("yunpaySecretKey")
+                        .fetch_optional(&state.repos.pool)
+                        .await
+                        .map_err(|e| nextrade_core::Error::Database(e.to_string()))?
+                }
+                None => None,
+            };
             let Some(secret) = secret.filter(|v| !v.trim().is_empty()) else {
                 return Err(nextrade_core::Error::biz(
                     1001,

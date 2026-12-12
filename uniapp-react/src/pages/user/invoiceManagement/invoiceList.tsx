@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { Navigator, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -71,6 +71,33 @@ const InvoiceList = forwardRef<InvoiceListRef>(function InvoiceList(_props, ref)
         }
     };
 
+    /** 合并开票多选（v5.8.65）：仅无发票记录订单可勾选，同店前端先行校验、后端为准 */
+    const [selected, setSelected] = useState<any[]>([]);
+
+    const toggleSelected = (item: any) => {
+        setSelected((current) => {
+            if (current.some((o) => o.orderId === item.orderId)) {
+                return current.filter((o) => o.orderId !== item.orderId);
+            }
+            if (current.length > 0 && Number(current[0].shopId ?? 0) !== Number(item.shopId ?? 0)) {
+                Taro.showToast({ title: t("合并开票的订单须属于同一店铺"), icon: "none" });
+                return current;
+            }
+            return [...current, item];
+        });
+    };
+
+    const handleMergedApply = () => {
+        if (selected.length < 2) {
+            Taro.showToast({ title: t("合并开票请至少选择 2 个订单"), icon: "none" });
+            return;
+        }
+        const ids = selected.map((o) => o.orderId).join(",");
+        Taro.navigateTo({
+            url: `/pages/user/invoiceManagement/applyInvoice?orderIds=${ids}`
+        });
+    };
+
     const handleApply = (id: number) => {
         Taro.navigateTo({
             url: `/pages/user/invoiceManagement/applyInvoice?orderId=${id}`
@@ -87,10 +114,57 @@ const InvoiceList = forwardRef<InvoiceListRef>(function InvoiceList(_props, ref)
 
     return (
         <View className="invoice-list-page">
+            {canInvoice === 1 ? (
+                <View
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "16rpx",
+                        padding: "20rpx 25rpx",
+                        backgroundColor: "#fff",
+                        marginBottom: "20rpx"
+                    }}
+                >
+                    <TigButton2
+                        plain
+                        style={{ width: "220rpx", height: "64rpx", opacity: selected.length < 2 ? 0.5 : 1 }}
+                        onClick={handleMergedApply}
+                    >
+                        {t("合并开票")}
+                        {selected.length ? `（${t("已选")} ${selected.length} ${t("单")}）` : ""}
+                    </TigButton2>
+                    <Text style={{ fontSize: "22rpx", color: "#969799", flex: 1 }}>
+                        {t("勾选同一店铺的多个可申请订单合并开具一张发票，金额以提交时后端逐单核定为准")}
+                    </Text>
+                </View>
+            ) : null}
             <View className="invoice-list">
                 {invoiceList.map((item) => (
                     <View className="invoice-list-item" key={item.orderId}>
                         <View className="invoice-list-item-header">
+                            {!item.invoiceData && canInvoice === 1 ? (
+                                <View
+                                    onClick={() => toggleSelected(item)}
+                                    style={{
+                                        width: "36rpx",
+                                        height: "36rpx",
+                                        borderRadius: "8rpx",
+                                        border: "2rpx solid #c8c9cc",
+                                        marginRight: "16rpx",
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        backgroundColor: selected.some((o) => o.orderId === item.orderId)
+                                            ? "var(--general)"
+                                            : "#fff",
+                                        color: "#fff",
+                                        fontSize: "24rpx",
+                                        flexShrink: 0
+                                    }}
+                                >
+                                    {selected.some((o) => o.orderId === item.orderId) ? "✓" : ""}
+                                </View>
+                            ) : null}
                             <Text className="special-text">
                                 {t("订单编号")}：<Text className="special-color">{item.orderSn}</Text>
                             </Text>

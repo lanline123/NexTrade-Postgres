@@ -96,20 +96,37 @@ impl SettingsStore {
         Ok(Value::Object(load_settings(spec, &rows)))
     }
 
-    async fn save(&self, spec: &SettingsSpec, payload: &Value) -> Result<()> {
+    async fn save(
+        &self,
+        spec: &SettingsSpec,
+        payload: &Value,
+        summary: &str,
+        biz_id: &str,
+    ) -> Result<()> {
         if payload.as_object().is_none() {
             return Err(Error::Validation("参数缺失".into()));
         }
         let current = self.get(spec).await?;
         let empty = serde_json::Map::new();
         let current_masked = current.as_object().unwrap_or(&empty);
-        for (biz_code, biz_val) in pick_updates(spec, payload, current_masked) {
+        let updates = pick_updates(spec, payload, current_masked);
+        let changed: Vec<String> = updates.iter().map(|(c, _)| c.clone()).collect();
+        for (biz_code, biz_val) in updates {
             self.repos
                 .system
                 .config_basic
                 .save_code(&biz_code, &biz_val)
                 .await?;
         }
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            summary,
+            biz_id,
+            &changed,
+        )
+        .await;
         Ok(())
     }
 }
@@ -131,7 +148,9 @@ impl EpayConfigService {
 
     /// `POST /adminapi/setting/config/saveEpay`。
     pub async fn save_settings(&self, payload: &Value) -> Result<()> {
-        self.store.save(&EPAY_SPEC, payload).await
+        self.store
+            .save(&EPAY_SPEC, payload, "保存易支付设置", "/setting/config/saveEpay")
+            .await
     }
 }
 
@@ -152,7 +171,14 @@ impl CodepayConfigService {
 
     /// `POST /adminapi/setting/config/saveCodepay`。
     pub async fn save_settings(&self, payload: &Value) -> Result<()> {
-        self.store.save(&CODEPAY_SPEC, payload).await
+        self.store
+            .save(
+                &CODEPAY_SPEC,
+                payload,
+                "保存码支付设置",
+                "/setting/config/saveCodepay",
+            )
+            .await
     }
 }
 
@@ -173,7 +199,14 @@ impl AlipayF2fConfigService {
 
     /// `POST /adminapi/setting/config/saveAlipayF2f`。
     pub async fn save_settings(&self, payload: &Value) -> Result<()> {
-        self.store.save(&ALIPAY_F2F_SPEC, payload).await
+        self.store
+            .save(
+                &ALIPAY_F2F_SPEC,
+                payload,
+                "保存支付宝当面付设置",
+                "/setting/config/saveAlipayF2f",
+            )
+            .await
     }
 }
 

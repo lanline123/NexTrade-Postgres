@@ -41,6 +41,8 @@ interface InvoiceData {
 
 interface InvoiceOrder {
   orderId?: number;
+  shopId?: number;
+  shopName?: string;
   orderSn?: string;
   addTime?: string;
   totalAmount?: number | string;
@@ -65,11 +67,13 @@ interface InvoiceForm {
   email: string;
 }
 
-type DialogMode = 'info' | 'apply' | 'reapply';
+type DialogMode = 'info' | 'apply' | 'reapply' | 'merged';
 
 interface DialogState {
   mode: DialogMode;
   order: InvoiceOrder;
+  /** 合并开票所选订单（mode='merged' 时） */
+  orders?: InvoiceOrder[];
 }
 
 const EMPTY_FORM: InvoiceForm = {
@@ -146,6 +150,8 @@ export default function OrderInvoiceClient() {
   /** 发票图片（源码 orderInvoice/Info.vue invoiceAttachment） */
   const [invoiceImages, setInvoiceImages] = useState<Array<{ picUrl?: string; picThumb?: string }>>([]);
   const size = 10;
+  /** 合并开票多选（v5.8.65）：仅无发票记录的订单可勾选，同店校验前端先行、后端为准 */
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -154,6 +160,7 @@ export default function OrderInvoiceClient() {
       .then((result) => {
         setRows(Array.isArray(result?.records) ? result.records : []);
         setTotal(Number(result?.total || 0));
+        setSelectedIds([]);
       })
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
@@ -209,6 +216,36 @@ export default function OrderInvoiceClient() {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
+  const toggleSelected = (order: InvoiceOrder) => {
+    const id = Number(order.orderId || 0);
+    if (!id) return;
+    setSelectedIds((current) => {
+      if (current.includes(id)) return current.filter((v) => v !== id);
+      const first = rows.find((r) => Number(r.orderId) === current[0]);
+      if (first && Number(first.shopId ?? 0) !== Number(order.shopId ?? 0)) {
+        Toast.warning({ content: t('合并开票的订单须属于同一店铺') });
+        return current;
+      }
+      return [...current, id];
+    });
+  };
+
+  const openMerged = () => {
+    const orders = rows.filter((r) => selectedIds.includes(Number(r.orderId)));
+    if (orders.length < 2) {
+      Toast.warning({ content: t('合并开票请至少选择 2 个订单') });
+      return;
+    }
+    if (new Set(orders.map((o) => Number(o.shopId ?? 0))).size > 1) {
+      Toast.warning({ content: t('合并开票的订单须属于同一店铺') });
+      return;
+    }
+    const amount = orders.reduce((sum, o) => sum + Number(o.balance ?? o.totalAmount ?? 0), 0);
+    setInvoiceImages([]);
+    setForm({ ...EMPTY_FORM, amount: amount.toFixed(2), invoiceContent: '商品明细' });
+    setDialog({ mode: 'merged', order: orders[0], orders });
+  };
+
   const submit = async () => {
     if (!dialog || dialog.mode === 'info') return;
     const { mode, order } = dialog;
@@ -239,6 +276,33 @@ export default function OrderInvoiceClient() {
     };
     setSaving(true);
     try {
+      if (mode === 'merged') {
+        // 合并开票：金额由后端逐单核定（实付-已处理退款），前端金额仅预估展示
+        const result = await apiPost<{ amount?: number | string; applyStatus?: number }>(
+          'user/orderInvoice/createMerged',
+          {
+            orderIds: (dialog.orders || []).map((o) => Number(o.orderId)),
+            invoiceType: payload.invoiceType,
+            titleType: payload.titleType,
+            invoiceContent: payload.invoiceContent,
+            mobile: payload.mobile,
+            email: payload.email,
+            companyName: payload.companyName,
+            companyCode: payload.companyCode,
+            companyAddress: payload.companyAddress,
+            companyPhone: payload.companyPhone,
+            companyBank: payload.companyBank,
+            companyAccount: payload.companyAccount,
+          },
+        );
+        Toast.success({
+          content: `${t('合并开票申请已提交')}，${t('核定金额')} ${money(result?.amount)}`,
+        });
+        setSelectedIds([]);
+        closeDialog();
+        load();
+        return;
+      }
       if (mode === 'apply') {
         // OrderInvoiceSaveParam 用 orderId（旧 InvoiceApplyClient 误传 id）
         await apiPost('user/orderInvoice/create', { orderId: order.orderId, ...payload });
@@ -272,6 +336,16 @@ export default function OrderInvoiceClient() {
         <Link className="miq-tab" href="/member/userinvoice/info">{t('增票资质')}</Link>
       </div>
 
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '12px 0' }}>
+        <Button theme="solid" type="primary" disabled={selectedIds.length < 2} onClick={openMerged}>
+          {t('合并开票')}
+          {selectedIds.length ? `（${t('已选')} ${selectedIds.length} ${t('单')}）` : ''}
+        </Button>
+        <span style={{ color: '#999', fontSize: 12 }}>
+          {t('勾选同一店铺的多个可申请订单合并开具一张发票，金额以提交时后端逐单核定为准')}
+        </span>
+      </div>
+
       <div className="mol-body">
         {loading ? (
           <div className="mcc-skeleton">
@@ -290,6 +364,15 @@ export default function OrderInvoiceClient() {
                 {/* 头：订单号 + 下单时间 + 状态 */}
                 <div className="mol-card__head">
                   <div className="mol-card__head-left">
+                    {!inv ? (
+                      <input
+                        type="checkbox"
+                        aria-label={t('选择合并开票订单')}
+                        checked={selectedIds.includes(Number(item.orderId))}
+                        onChange={() => toggleSelected(item)}
+                        style={{ marginRight: 8 }}
+                      />
+                    ) : null}
                     <span className="moi-meta-label">{t('订单号')}：</span>
                     <span className="mol-card__sn">{item.orderSn}</span>
                     {item.addTime ? <span className="mol-card__time">{t('下单时间')}：{item.addTime}</span> : null}
@@ -357,7 +440,7 @@ export default function OrderInvoiceClient() {
         <Modal visible footer={null} width={800} closable maskClosable onCancel={closeDialog}>
           <div className="moi-dialog">
             <div className="moi-dialog__title">
-              {t('发票申请')}
+              {dialogState.mode === 'merged' ? t('合并开票申请') : t('发票申请')}
               {isReapply ? <span className="moi-dialog__title-extra">（{t('重新申请')}）</span> : null}
             </div>
 
@@ -448,15 +531,27 @@ export default function OrderInvoiceClient() {
                   ) : null}
 
                   <div className="moi-meta-row">
+                    {dialogState.mode === 'merged' ? (
+                      <span>
+                        {t('合并订单')}：
+                        {(dialogState.orders || []).map((o) => o.orderSn).join('、')}
+                      </span>
+                    ) : (
+                      <span>
+                        {t('订单号')}：
+                        <Link href={`/member/order/info?id=${dialogState.order.orderId || ''}`} target="_blank">
+                          {dialogState.order.orderSn}
+                        </Link>
+                      </span>
+                    )}
                     <span>
-                      {t('订单号')}：
-                      <Link href={`/member/order/info?id=${dialogState.order.orderId || ''}`} target="_blank">
-                        {dialogState.order.orderSn}
-                      </Link>
-                    </span>
-                    <span>{t('订单金额')}：{money(dialogState.order.totalAmount)}</span>
-                    <span>
-                      {t('发票金额')}：<b className="mcc-card__amount">{money(form.amount)}</b>
+                      {dialogState.mode === 'merged' ? t('预估发票金额') : t('发票金额')}：
+                      <b className="mcc-card__amount">{money(form.amount)}</b>
+                      {dialogState.mode === 'merged' ? (
+                        <span style={{ color: '#999', fontSize: 12 }}>
+                          （{t('提交时后端逐单核定，扣已处理退款')}）
+                        </span>
+                      ) : null}
                     </span>
                   </div>
 

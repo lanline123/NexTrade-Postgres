@@ -25,7 +25,7 @@ use nextrade_security::web::{ApiResult, AppError, TenantContext};
 
 use crate::AdminState;
 
-const ROUTE_TABLE: [(&str, &str, &str); 7] = [
+const ROUTE_TABLE: [(&str, &str, &str); 8] = [
     ("GET", "/o2o/sfDelivery/getShopConfig", "SfDeliveryController.getShopConfig"),
     ("POST", "/o2o/sfDelivery/saveShopConfig", "SfDeliveryController.saveShopConfig"),
     ("GET", "/o2o/sfDelivery/getPlatformConfig", "SfDeliveryController.getPlatformConfig"),
@@ -33,6 +33,8 @@ const ROUTE_TABLE: [(&str, &str, &str); 7] = [
     ("POST", "/o2o/sfDelivery/callRider", "SfDeliveryController.callRider"),
     ("POST", "/o2o/sfDelivery/cancelRider", "SfDeliveryController.cancelRider"),
     ("POST", "/o2o/sfDelivery/queryStatus", "SfDeliveryController.queryStatus"),
+    // FIX2-B 我方新增：订单详情/同城面状态回显（sf_* 下发 + 门禁判定）。
+    ("GET", "/o2o/sfDelivery/orderStatus", "SfDeliveryController.orderStatus"),
 ];
 
 pub fn routes(state: &AdminState) -> Router<AdminState> {
@@ -45,6 +47,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/o2o/sfDelivery/callRider", post(call_rider))
         .route("/o2o/sfDelivery/cancelRider", post(cancel_rider))
         .route("/o2o/sfDelivery/queryStatus", post(query_status))
+        .route("/o2o/sfDelivery/orderStatus", get(order_status))
 }
 
 /// 本域已实现路由（覆盖率统计）。
@@ -136,6 +139,20 @@ async fn cancel_rider(
 ) -> ApiResult<Value> {
     guard_tenant(&tenant)?;
     let r = state.o2o.sf_city.cancel_rider(&body, tenant.scoped_shop_id()).await?;
+    success(serde_json::to_value(r).unwrap_or(Value::Null))
+}
+
+async fn order_status(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<SfCallParam>,
+) -> ApiResult<Value> {
+    guard_tenant(&tenant)?;
+    let r = state
+        .o2o
+        .sf_city
+        .order_status(&q, tenant.scoped_shop_id())
+        .await?;
     success(serde_json::to_value(r).unwrap_or(Value::Null))
 }
 

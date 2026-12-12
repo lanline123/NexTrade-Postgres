@@ -40,6 +40,7 @@ use nextrade_core::models::system::config_basic::{
     build_group, collect_save_pairs, parse_field, EndpointKind,
     EndpointSpec, FieldSpec, ValueType, LOGIN_PROTOCOLS, SERVICE_DATA_ERROR,
 };
+use nextrade_core::models::identity::admin_log::{changed_field_names, changed_json_field_names};
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::system::config_basic::ConfigBasicRepository;
 use nextrade_infrastructure::db::Repositories;
@@ -132,7 +133,8 @@ impl ConfigBasicService {
     pub async fn save(&self, ep: &EndpointSpec, body: &Map<String, Value>) -> Result<Value> {
         match ep.kind {
             EndpointKind::LoginProtocolSave => {
-                self.save_login_protocol(body).await?;
+                let pairs = self.save_login_protocol(body).await?;
+                self.log_config_pairs(ep, &pairs).await;
                 Ok(Value::Null)
             }
             EndpointKind::Group | EndpointKind::SaveReturningVo => {
@@ -141,10 +143,23 @@ impl ConfigBasicService {
                 // 任一越界或合计 > 100% 直接拒绝、不落库（用户口径）。
                 if ep.path == "/setting/config/saveOrder" {
                     self.validate_proxy_split_rates(body).await?;
+                    validate_reschedule_policy(body)?;
                 }
                 let pairs = collect_save_pairs(ep.fields, ep.nested, body);
                 if !pairs.is_empty() {
+                    // 保存前快照已存值算变更字段（只记字段名）；快照失败不
+                    // 阻断保存，退化为全部提交字段名。
+                    let changed = self.changed_pairs(&pairs).await;
                     self.write_pairs(&pairs).await?;
+                    crate::identity::admin_log::record_config_save_best_effort(
+                        &self.repos,
+                        "admin",
+                        0,
+                        ep.summary,
+                        ep.path,
+                        &changed,
+                    )
+                    .await;
                 }
                 if ep.kind == EndpointKind::SaveReturningVo {
                     let rows = self.load_rows(ep.fields, ep.nested).await?;
@@ -341,9 +356,7 @@ impl ConfigBasicService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn save_ad_settings(&self, payload: &Value) -> Result<()> {
         let clean = super::ad_settings::sanitize_ad_settings(payload);
-        self.repo()
-            .save_code(super::ad_settings::AD_SETTINGS_CODE, &clean.to_string())
-            .await
+        self.save_blob(super::ad_settings::AD_SETTINGS_CODE, &clean, "保存投流配置").await
     }
 
     /// 保存价格显示配置（清洗后整块 JSON 落 config 表 `priceDisplay` 行）。
@@ -352,9 +365,7 @@ impl ConfigBasicService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn save_price_display(&self, payload: &Value) -> Result<()> {
         let clean = super::price_display::sanitize_price_display(payload);
-        self.repo()
-            .save_code(super::price_display::PRICE_DISPLAY_CODE, &clean.to_string())
-            .await
+        self.save_blob(super::price_display::PRICE_DISPLAY_CODE, &clean, "保存价格显示配置").await
     }
 
     /// 读取已付未发货买家取消直退设置（生效值：已存配置清洗后，
@@ -380,12 +391,7 @@ impl ConfigBasicService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn save_paid_cancel_refund(&self, payload: &Value) -> Result<()> {
         let clean = super::paid_cancel_refund::sanitize_paid_cancel_refund(payload);
-        self.repo()
-            .save_code(
-                super::paid_cancel_refund::PAID_CANCEL_REFUND_CODE,
-                &clean.to_string(),
-            )
-            .await
+        self.save_blob(super::paid_cancel_refund::PAID_CANCEL_REFUND_CODE, &clean, "保存买家取消退款设置").await
     }
 
     /// 读取购买按钮样式配置（生效值：已存配置清洗后，或内置默认）。
@@ -406,9 +412,7 @@ impl ConfigBasicService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn save_buy_style(&self, payload: &Value) -> Result<()> {
         let clean = super::buy_style::sanitize_buy_style(payload);
-        self.repo()
-            .save_code(super::buy_style::BUY_STYLE_CODE, &clean.to_string())
-            .await
+        self.save_blob(super::buy_style::BUY_STYLE_CODE, &clean, "保存购买按钮样式配置").await
     }
 
     /// 读取账号安全设置（生效值：已存配置清洗后，或内置默认
@@ -430,9 +434,7 @@ impl ConfigBasicService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn save_account_security(&self, payload: &Value) -> Result<()> {
         let clean = super::account_security::sanitize_account_security(payload);
-        self.repo()
-            .save_code(super::account_security::ACCOUNT_SECURITY_CODE, &clean.to_string())
-            .await
+        self.save_blob(super::account_security::ACCOUNT_SECURITY_CODE, &clean, "保存账号安全设置").await
     }
 
     /// 读取运营代码与验证配置（生效值：已存配置清洗后，或内置默认
@@ -458,9 +460,7 @@ impl ConfigBasicService {
     pub async fn save_ops_code(&self, payload: &Value) -> Result<()> {
         let clean = super::ops_code::validate_ops_code(payload)
             .map_err(Error::Validation)?;
-        self.repo()
-            .save_code(super::ops_code::OPS_CODE_SETTINGS_CODE, &clean.to_string())
-            .await
+        self.save_blob(super::ops_code::OPS_CODE_SETTINGS_CODE, &clean, "保存运营代码与验证配置").await
     }
 
     /// 读取系统模式配置（我方新增；生效值：已存配置归一化后，或默认 `all`）。
@@ -482,9 +482,7 @@ impl ConfigBasicService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn save_system_mode(&self, payload: &Value) -> Result<()> {
         let clean = super::system_mode::sanitize_system_mode(payload);
-        self.repo()
-            .save_code(super::system_mode::SYSTEM_MODE_CODE, &clean.to_string())
-            .await
+        self.save_blob(super::system_mode::SYSTEM_MODE_CODE, &clean, "保存系统模式配置").await
     }
 
     /// 读取平台经营/资金模式配置（原版有·v6.0.1；默认 operate +
@@ -517,9 +515,12 @@ impl ConfigBasicService {
         if let Some(obj) = clean.as_object_mut() {
             obj.insert("version".into(), Value::from(next_version));
         }
-        self.repo()
-            .save_code(super::platform_mode::PLATFORM_MODE_CODE, &clean.to_string())
-            .await
+        self.save_blob(
+            super::platform_mode::PLATFORM_MODE_CODE,
+            &clean,
+            "保存平台经营/资金模式配置",
+        )
+        .await
     }
 
     /// 读取网站字体配置（生效值：已存配置清洗后，或内置默认）。
@@ -540,9 +541,7 @@ impl ConfigBasicService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn save_font_settings(&self, payload: &Value) -> Result<()> {
         let clean = super::font_settings::sanitize_font_settings(payload);
-        self.repo()
-            .save_code(super::font_settings::FONT_SETTINGS_CODE, &clean.to_string())
-            .await
+        self.save_blob(super::font_settings::FONT_SETTINGS_CODE, &clean, "保存网站字体配置").await
     }
 
     pub async fn get_icon_settings(&self) -> Result<Value> {
@@ -622,18 +621,68 @@ impl ConfigBasicService {
         Ok(())
     }
 
+    /// 整块 JSON 配置保存 + 审计：读旧值算变更字段名，落库后 best-effort
+    /// 记管理日志（`version` 自增键不计变更，避免无操作也刷日志）。
+    async fn save_blob(&self, code: &str, clean: &Value, summary: &str) -> Result<()> {
+        let old = self.repo().find_by_code(code).await.ok().flatten();
+        self.repo().save_code(code, &clean.to_string()).await?;
+        let changed = changed_json_field_names(old.as_deref(), clean, &["version"]);
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            summary,
+            code,
+            &changed,
+        )
+        .await;
+        Ok(())
+    }
+
+    /// 键值对保存的变更字段名（保存前调用）；已存快照读取失败时退化为
+    /// 全部提交字段名（审计宁多勿漏，保存本身不受影响）。
+    async fn changed_pairs(&self, pairs: &[(String, String)]) -> Vec<String> {
+        let codes: Vec<&str> = pairs.iter().map(|(c, _)| c.as_str()).collect();
+        match self.repo().find_by_codes(&codes).await {
+            Ok(rows) => changed_field_names(pairs, &rows.into_iter().collect()),
+            Err(_) => pairs.iter().map(|(c, _)| c.clone()).collect(),
+        }
+    }
+
+    /// 登录协议保存审计（pairs 为空/无变更时不记）。
+    async fn log_config_pairs(&self, ep: &EndpointSpec, pairs: &[(String, String)]) {
+        // 此处已落库，无法再与旧值比对，按提交字段名记（协议正文不进日志）。
+        let changed: Vec<String> = pairs.iter().map(|(c, _)| c.clone()).collect();
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            ep.summary,
+            ep.path,
+            &changed,
+        )
+        .await;
+    }
+
     /// Java `saveLoginProtocol`：`{code, show, content}` → 写 show/content 两项。
-    async fn save_login_protocol(&self, body: &Map<String, Value>) -> Result<()> {
+    /// 返回实际写入的键值对（供审计记字段名）。
+    async fn save_login_protocol(
+        &self,
+        body: &Map<String, Value>,
+    ) -> Result<Vec<(String, String)>> {
         let code = body.get("code").and_then(Value::as_str).unwrap_or("");
         let pairs = login_protocol_pairs(
             code,
             body.get("show"),
             body.get("content"),
         );
-        if let Some(pairs) = pairs {
-            self.write_pairs(&pairs).await?;
+        match pairs {
+            Some(pairs) => {
+                self.write_pairs(&pairs).await?;
+                Ok(pairs)
+            }
+            None => Ok(Vec::new()),
         }
-        Ok(())
     }
 }
 
@@ -673,6 +722,37 @@ pub fn validate_proxy_split_rates(
             SERVICE_DATA_ERROR,
             "代客下单跨店分成比例合计不能超过 100%".to_string(),
         ));
+    }
+    Ok(())
+}
+
+/// 改约策略保存校验（FIX2-B 纯函数）：本次提交的两键若出现，须为
+/// 非负整数（0 合法：次数 0 关闭改约、截止 0 开始前均可改）；负数/
+/// 小数/非数字拒绝保存，不让非法值落库后被读侧静默回默认掩盖。
+/// 未提交的键不校验（部分保存口径与其它订单设置一致）。
+pub fn validate_reschedule_policy(body: &Map<String, Value>) -> Result<()> {
+    for (field, label) in [
+        ("orderRescheduleMaxCount", "改约次数上限"),
+        ("orderRescheduleDeadlineHours", "改约截止提前小时数"),
+    ] {
+        let Some(v) = body.get(field) else { continue };
+        let text = match v {
+            Value::String(s) => s.trim().to_string(),
+            Value::Number(n) => n.to_string(),
+            _ => String::new(),
+        };
+        if text.is_empty() {
+            continue;
+        }
+        match text.parse::<i64>() {
+            Ok(n) if n >= 0 => {}
+            _ => {
+                return Err(Error::biz(
+                    SERVICE_DATA_ERROR,
+                    format!("{label}须为非负整数（0 有明确含义，见设置说明）"),
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -794,6 +874,19 @@ fn scalar_string(value: Option<&Value>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reschedule_policy_rejects_negative_and_fraction() {
+        let mut body = Map::new();
+        assert!(validate_reschedule_policy(&body).is_ok());
+        body.insert("orderRescheduleMaxCount".into(), Value::from(0));
+        body.insert("orderRescheduleDeadlineHours".into(), Value::from("2"));
+        assert!(validate_reschedule_policy(&body).is_ok());
+        body.insert("orderRescheduleMaxCount".into(), Value::from(-1));
+        assert!(validate_reschedule_policy(&body).is_err());
+        body.insert("orderRescheduleMaxCount".into(), Value::from("1.5"));
+        assert!(validate_reschedule_policy(&body).is_err());
+    }
 
     #[test]
     fn proxy_split_rates_sum_over_100_rejected() {

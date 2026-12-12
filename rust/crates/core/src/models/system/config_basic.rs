@@ -1989,7 +1989,7 @@ static EP5_FIELDS: [FieldSpec; 35] = [
     },
 ];
 
-static EP6_FIELDS: [FieldSpec; 24] = [
+static EP6_FIELDS: [FieldSpec; 26] = [
     FieldSpec { field: "autoDeliveryDays", code: "autoDeliveryDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoods", code: "autoReturnGoods", ty: ValueType::Int, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoodsDays", code: "autoReturnGoodsDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },
@@ -2014,9 +2014,13 @@ static EP6_FIELDS: [FieldSpec; 24] = [
     FieldSpec { field: "proxyHallEnabled", code: "proxyHallEnabled", ty: ValueType::Int, default: Some("0"), is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "proxyHallTimeoutMinutes", code: "proxyHallTimeoutMinutes", ty: ValueType::Int, default: Some("30"), is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "proxyHallFallback", code: "proxyHallFallback", ty: ValueType::Int, default: Some("1"), is_list: false, label: None, widget: None, required: None, group: None },
+    // FIX2-B 改约 admin 面：次数上限/截止小时进订单设置（默认 3 次/2 小时，
+    // 与 services::trade::reschedule 默认同值；0 次=关闭改约，0 小时=开始前均可改）。
+    FieldSpec { field: "orderRescheduleMaxCount", code: "orderRescheduleMaxCount", ty: ValueType::Int, default: Some("3"), is_list: false, label: None, widget: None, required: None, group: None },
+    FieldSpec { field: "orderRescheduleDeadlineHours", code: "orderRescheduleDeadlineHours", ty: ValueType::Int, default: Some("2"), is_list: false, label: None, widget: None, required: None, group: None },
 ];
 
-static EP7_FIELDS: [FieldSpec; 24] = [
+static EP7_FIELDS: [FieldSpec; 26] = [
     FieldSpec { field: "autoDeliveryDays", code: "autoDeliveryDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoods", code: "autoReturnGoods", ty: ValueType::Int, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoodsDays", code: "autoReturnGoodsDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },
@@ -2041,6 +2045,10 @@ static EP7_FIELDS: [FieldSpec; 24] = [
     FieldSpec { field: "proxyHallEnabled", code: "proxyHallEnabled", ty: ValueType::Int, default: Some("0"), is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "proxyHallTimeoutMinutes", code: "proxyHallTimeoutMinutes", ty: ValueType::Int, default: Some("30"), is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "proxyHallFallback", code: "proxyHallFallback", ty: ValueType::Int, default: Some("1"), is_list: false, label: None, widget: None, required: None, group: None },
+    // FIX2-B 改约 admin 面：次数上限/截止小时进订单设置（默认 3 次/2 小时，
+    // 与 services::trade::reschedule 默认同值；0 次=关闭改约，0 小时=开始前均可改）。
+    FieldSpec { field: "orderRescheduleMaxCount", code: "orderRescheduleMaxCount", ty: ValueType::Int, default: Some("3"), is_list: false, label: None, widget: None, required: None, group: None },
+    FieldSpec { field: "orderRescheduleDeadlineHours", code: "orderRescheduleDeadlineHours", ty: ValueType::Int, default: Some("2"), is_list: false, label: None, widget: None, required: None, group: None },
 ];
 
 static EP8_FIELDS: [FieldSpec; 12] = [
@@ -2792,7 +2800,7 @@ static EP11_FIELDS: [FieldSpec; 21] = [
     },
 ];
 
-static EP12_FIELDS: [FieldSpec; 58] = [
+static EP12_FIELDS: [FieldSpec; 57] = [
     FieldSpec {
         field: "navTheme",
         code: "navTheme",
@@ -3041,17 +3049,6 @@ static EP12_FIELDS: [FieldSpec; 58] = [
         field: "msgHackWord",
         code: "msgHackWord",
         ty: ValueType::Str,
-        default: None,
-        is_list: false,
-        label: None,
-        widget: None,
-        required: None,
-        group: None,
-    },
-    FieldSpec {
-        field: "isOpenPscws",
-        code: "isOpenPscws",
-        ty: ValueType::Int,
         default: None,
         is_list: false,
         label: None,
@@ -3435,7 +3432,7 @@ static EP12_FIELDS: [FieldSpec; 58] = [
     },
 ];
 
-static EP13_FIELDS: [FieldSpec; 58] = [
+static EP13_FIELDS: [FieldSpec; 57] = [
     FieldSpec {
         field: "navTheme",
         code: "navTheme",
@@ -3684,17 +3681,6 @@ static EP13_FIELDS: [FieldSpec; 58] = [
         field: "msgHackWord",
         code: "msgHackWord",
         ty: ValueType::Str,
-        default: None,
-        is_list: false,
-        label: None,
-        widget: None,
-        required: None,
-        group: None,
-    },
-    FieldSpec {
-        field: "isOpenPscws",
-        code: "isOpenPscws",
-        ty: ValueType::Int,
         default: None,
         is_list: false,
         label: None,
@@ -5666,7 +5652,7 @@ static EP26_FIELDS: [FieldSpec; 2] = [
     },
 ];
 
-static EP29_FIELDS: [FieldSpec; 12] = [
+static EP29_FIELDS: [FieldSpec; 11] = [
     FieldSpec {
         field: "useAlipay",
         code: "useAlipay",
@@ -5725,17 +5711,6 @@ static EP29_FIELDS: [FieldSpec; 12] = [
     FieldSpec {
         field: "alipayProfitSharingEnabled",
         code: "alipayProfitSharingEnabled",
-        ty: ValueType::Int,
-        default: Some("0"),
-        is_list: false,
-        label: None,
-        widget: None,
-        required: None,
-        group: None,
-    },
-    FieldSpec {
-        field: "alipayDelayAcctEnabled",
-        code: "alipayDelayAcctEnabled",
         ty: ValueType::Int,
         default: Some("0"),
         is_list: false,
@@ -5801,7 +5776,7 @@ static EP29_FIELDS: [FieldSpec; 12] = [
     },
 ];
 
-static EP30_FIELDS: [FieldSpec; 12] = [
+static EP30_FIELDS: [FieldSpec; 11] = [
     FieldSpec {
         field: "useAlipay",
         code: "useAlipay",
@@ -5860,17 +5835,6 @@ static EP30_FIELDS: [FieldSpec; 12] = [
     FieldSpec {
         field: "alipayProfitSharingEnabled",
         code: "alipayProfitSharingEnabled",
-        ty: ValueType::Int,
-        default: Some("0"),
-        is_list: false,
-        label: None,
-        widget: None,
-        required: None,
-        group: None,
-    },
-    FieldSpec {
-        field: "alipayDelayAcctEnabled",
-        code: "alipayDelayAcctEnabled",
         ty: ValueType::Int,
         default: Some("0"),
         is_list: false,
@@ -6278,6 +6242,8 @@ static EP34_FIELDS: [FieldSpec; 9] = [
     },
 ];
 
+// FIX3-D system fields: paypalCurrencyList/paypalCurrencyListStr are derived option-list
+// fields (GET-only, EP36 save excludes them); admin keeps them hidden as renderer data source.
 static EP35_FIELDS: [FieldSpec; 6] = [
     FieldSpec {
         field: "usePaypal",
@@ -6394,7 +6360,7 @@ static EP36_FIELDS: [FieldSpec; 4] = [
     },
 ];
 
-static EP37_FIELDS: [FieldSpec; 3] = [
+static EP37_FIELDS: [FieldSpec; 4] = [
     FieldSpec {
         field: "useYunpay",
         code: "useYunpay",
@@ -6420,6 +6386,19 @@ static EP37_FIELDS: [FieldSpec; 3] = [
     FieldSpec {
         field: "yunpaySecretKey",
         code: "yunpaySecretKey",
+        ty: ValueType::Str,
+        default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    // FIX3-A 对齐：后端通用渠道下单读 `yunpayGatewayUrl`，原规格无此字段、
+    // admin 无从配置，现补入读/写两组（field=code，与消费方读键一致）。
+    FieldSpec {
+        field: "yunpayGatewayUrl",
+        code: "yunpayGatewayUrl",
         ty: ValueType::Str,
         default: None,
         is_list: false,
@@ -6430,7 +6409,7 @@ static EP37_FIELDS: [FieldSpec; 3] = [
     },
 ];
 
-static EP38_FIELDS: [FieldSpec; 3] = [
+static EP38_FIELDS: [FieldSpec; 4] = [
     FieldSpec {
         field: "useYunpay",
         code: "useYunpay",
@@ -6456,6 +6435,19 @@ static EP38_FIELDS: [FieldSpec; 3] = [
     FieldSpec {
         field: "yunpaySecretKey",
         code: "yunpaySecretKey",
+        ty: ValueType::Str,
+        default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    // FIX3-A 对齐：后端通用渠道下单读 `yunpayGatewayUrl`，原规格无此字段、
+    // admin 无从配置，现补入读/写两组（field=code，与消费方读键一致）。
+    FieldSpec {
+        field: "yunpayGatewayUrl",
+        code: "yunpayGatewayUrl",
         ty: ValueType::Str,
         default: None,
         is_list: false,
@@ -6692,6 +6684,10 @@ static EP40_FIELDS: [FieldSpec; 10] = [
     },
 ];
 
+// FIX3-D: serviceEmail editable in admin NoticeSettings; sendConfirmEmail/orderPayEmail/
+// sendServiceEmail/sendShipEmail deprecated (original UI commented out, zero backend consumer),
+// spec retained for payload compatibility, admin hidden passthrough. EP39 serviceEMail is an
+// alias of code serviceEmail, edited via EP42 only.
 static EP42_FIELDS: [FieldSpec; 28] = [
     FieldSpec {
         field: "smsProvider",
@@ -7999,6 +7995,8 @@ static EP66_FIELDS: [FieldSpec; 2] = [
     },
 ];
 
+// FIX3-D system alias: isOpenShopMember -> code shopMemberEnabled (init payload alias,
+// no own control; shopMemberEnabled edited in ShopMemberSettings).
 static EP67_FIELDS: [FieldSpec; 38] = [
     FieldSpec {
         field: "icoDefinedCss",
@@ -8579,6 +8577,9 @@ static EP73_FIELDS: [FieldSpec; 3] = [
     },
 ];
 
+// FIX3-D: six *ServiceFeeRate/*WithdrawalFeeRate editable in admin ProfitSharingSettings;
+// profitSharingOnlineChannel/autoProfitSharingDays conditional system fields (online split
+// not enabled; autoProfitSharingEnabled fake-switch handled by FIX3-B), admin hidden.
 static EP76_FIELDS: [FieldSpec; 17] = [
     FieldSpec {
         field: "billingNode",
@@ -9673,7 +9674,7 @@ static EP84_FIELDS: [FieldSpec; 19] = [
     },
 ];
 
-static EP85_FIELDS: [FieldSpec; 15] = [
+static EP85_FIELDS: [FieldSpec; 19] = [
     FieldSpec {
         field: "maxRecommendProductCount",
         code: "maxRecommendProductCount",
@@ -9839,6 +9840,51 @@ static EP85_FIELDS: [FieldSpec; 15] = [
         required: None,
         group: None,
     },
+    FieldSpec {
+        field: "deliveryServiceFeeEnabled",
+        code: "deliveryServiceFeeEnabled",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "defaultDeliveryServiceFeeRate",
+        code: "defaultDeliveryServiceFeeRate",
+        ty: ValueType::Decimal,
+        default: Some("0.00"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "serverServiceFeeEnabled",
+        code: "serverServiceFeeEnabled",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "defaultServerServiceFeeRate",
+        code: "defaultServerServiceFeeRate",
+        ty: ValueType::Decimal,
+        default: Some("0.00"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+
 ];
 
 static EP86_FIELDS: [FieldSpec; 6] = [
@@ -11555,6 +11601,46 @@ mod tests {
         // 三个匿名端点必须在规格表内
         for p in PUBLIC_PATHS {
             assert!(find_endpoint(p).is_some(), "匿名端点缺失: {p}");
+        }
+    }
+
+    #[test]
+    fn store_service_fee_fields_save_whitelist_matches_get() {
+        // FIX3-B EP84/85：门店服务费 4 字段 GET 有则 POST 白名单必须有，
+        // 否则 admin 自动渲染的控件保存被静默丢弃（假控件）。
+        let get = find_endpoint("/setting/config/storeSettings").expect("EP84");
+        let post = find_endpoint("/setting/config/saveStore").expect("EP85");
+        for field in [
+            "deliveryServiceFeeEnabled",
+            "defaultDeliveryServiceFeeRate",
+            "serverServiceFeeEnabled",
+            "defaultServerServiceFeeRate",
+        ] {
+            assert!(get.fields.iter().any(|f| f.field == field), "GET 缺 {field}");
+            assert!(post.fields.iter().any(|f| f.field == field), "POST 缺 {field}");
+        }
+        assert_eq!(get.fields.len(), post.fields.len());
+        // 保存收集不再丢弃这 4 字段
+        let payload = serde_json::json!({
+            "deliveryServiceFeeEnabled": 0,
+            "defaultDeliveryServiceFeeRate": "2.50",
+            "serverServiceFeeEnabled": 1,
+            "defaultServerServiceFeeRate": "1.25",
+        });
+        let pairs = collect_save_pairs(post.fields, post.nested, payload.as_object().unwrap());
+        assert_eq!(pairs.len(), 4, "服务费字段应全部落库: {pairs:?}");
+    }
+
+    #[test]
+    fn retired_fake_switches_removed_from_specs() {
+        // FIX3-B：isOpenPscws（无分词实现）/ alipayDelayAcctEnabled
+        // （无支付宝延迟入账实现）已摘除规格；存量 config 值不再被读、
+        // 保存时按规格外键丢弃，不报错。
+        for ep in ENDPOINTS.iter() {
+            for f in ep.fields {
+                assert_ne!(f.field, "isOpenPscws");
+                assert_ne!(f.field, "alipayDelayAcctEnabled");
+            }
         }
     }
 

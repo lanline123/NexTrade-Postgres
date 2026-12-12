@@ -13,6 +13,8 @@ interface ShippingSettings {
   kuaidi100Key?: string;
   kuaidi100Secret?: string;
   kuaidi100Customer?: string;
+  kuaidi100Siid?: string;
+  kuaidi100PrintType?: string;
   sender?: string;
   mobile?: string;
   provinceName?: string;
@@ -106,7 +108,7 @@ export default function ShippingSettingsPage() {
       </div>
 
       <div className="auto-config-section">
-        <h4>{t('快递接口设置')}<span className="auto-config-section-count">{t('{count} 项', { count: isKdniao ? 3 : 4 })}</span></h4>
+        <h4>{t('快递接口设置')}<span className="auto-config-section-count">{t('{count} 项', { count: isKdniao ? 3 : 6 })}</span></h4>
         <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('配置快递鸟或快递100查询接口。')}</Text>
         <div className="auto-config-field">
           <label>{t('快递接口')}</label>
@@ -130,6 +132,20 @@ export default function ShippingSettingsPage() {
             {field('Key', 'kuaidi100Key')}
             {field('Secret', 'kuaidi100Secret')}
             {field('Customer', 'kuaidi100Customer')}
+            {field(t('云打印设备码(Siid)'), 'kuaidi100Siid')}
+            <div className="auto-config-field">
+              <label>{t('电子面单打印类型')}</label>
+              <div className="auto-config-control">
+                <RadioGroup
+                  value={form.kuaidi100PrintType || 'HTML'}
+                  onChange={(event) => update('kuaidi100PrintType', String(event.target.value))}
+                >
+                  <Radio value="HTML">HTML</Radio>
+                  <Radio value="IMAGE">IMAGE</Radio>
+                  <Radio value="CLOUD">CLOUD</Radio>
+                </RadioGroup>
+              </div>
+            </div>
           </>
         )}
       </div>

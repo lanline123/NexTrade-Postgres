@@ -93,6 +93,9 @@ export interface OrderRow {
   /** 送达时段开始/结束 Unix 秒。 */
   deliveryTimeStart?: number | null;
   deliveryTimeEnd?: number | null;
+  /** 资金模式快照（后端 fundMode/fundModeName）：1 门店入账 / 2 总部统收。 */
+  fundMode?: number;
+  fundModeName?: string;
   /** 配送方式：3 为同城配送，列表行操作文案用「完成配送」而非「确认收货」。 */
   shippingTypeId?: number;
   /** 自提订单不展示确认收货入口。 */
@@ -116,13 +119,8 @@ export interface OrderRow {
     deliver?: boolean;
     confirmReceipt?: boolean;
     cancelOrder?: boolean;
-    /** 确认收款入口【原版有·v5.8.67】：线下支付待付款主订单 */
-    confirmOfflinePayment?: boolean;
     [key: string]: boolean | undefined;
   };
-  /** 最新线下认款单 ID / 状态（确认收款弹窗分流审核 vs 登记） */
-  offlinePaymentClaimId?: number | null;
-  offlinePaymentClaimStatus?: number | null;
 }
 
 export interface MemberRow {

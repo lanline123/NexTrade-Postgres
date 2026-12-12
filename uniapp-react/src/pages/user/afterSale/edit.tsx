@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Picker, Text, Textarea, View } from "@tarojs/components";
+import { Input, Picker, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
@@ -7,7 +7,7 @@ import TigMediaUpload, { type MediaUploadItem } from "@/components/tig/tig-media
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigNumberBox from "@/components/tig/tig-number-box/TigNumberBox";
 import FormatPrice from "@/components/format-price/FormatPrice";
-import { aftersalesUpdate, aftersalesViewRecord, getAftersalesConfig, getAftersalesEdit, updateAfterSales } from "@/api/user/afterSale";
+import { applyShippingRefund, aftersalesUpdate, aftersalesViewRecord, getAftersalesConfig, getAftersalesEdit, getShippingRefundOptions, updateAfterSales } from "@/api/user/afterSale";
 import { imageFormat, pickPic } from "@/utils/format";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
@@ -73,6 +73,10 @@ export default function AfterSaleEdit() {
     const [aftersaleTypeIndex, setAftersaleTypeIndex] = useState<number | null>(null);
     const [aftersaleReasonIndex, setAftersaleReasonIndex] = useState<number | null>(null);
     const [fileLists, setFileLists] = useState<MediaUploadItem[]>([]);
+    /** 单独退运费（v6.0.1）：options available 且额度>0 才显，开关关/无额度不显 */
+    const [shippingCap, setShippingCap] = useState(0);
+    const [shippingAmount, setShippingAmount] = useState("");
+    const [shippingSubmitting, setShippingSubmitting] = useState(false);
 
     /**
      * 预约上门订单判断（用于将“上门服务费”合并到单品回显价格中）
@@ -397,6 +401,17 @@ export default function AfterSaleEdit() {
                 await __getAftersalesDetail();
             }
             await __getAftersalesConfig();
+            // 退运费额度独立拉取：不可用只隐藏入口，不阻断普通售后
+            if (orderIdRef.current && !aftersaleIdRef.current) {
+                try {
+                    const opts: any = await getShippingRefundOptions(orderIdRef.current);
+                    const cap = opts?.available ? Number(opts.shippingRefundableAmount || 0) : 0;
+                    setShippingCap(cap);
+                    if (cap > 0) setShippingAmount(cap.toFixed(2));
+                } catch (error) {
+                    console.error(error);
+                }
+            }
         };
         void init();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -413,6 +428,48 @@ export default function AfterSaleEdit() {
             i === index ? { ...item, exchangeSkuId: (item.exchangeSkus || [])[skuIndex]?.skuId } : item
         );
         patchInfo({ list });
+    };
+
+    const handleShippingRefund = async () => {
+        if (shippingSubmitting || !orderIdRef.current) return;
+        const amount = Number(shippingAmount);
+        if (!Number.isFinite(amount) || amount <= 0) {
+            Taro.showToast({ title: t("请输入退运费金额"), icon: "none" });
+            return;
+        }
+        if (amount > shippingCap) {
+            Taro.showToast({ title: `${t("退运费金额不能超过可退额度")} ${shippingCap.toFixed(2)}`, icon: "none" });
+            return;
+        }
+        if (afterSalesReasonEnabled && formRef.current.aftersaleReason === "") {
+            Taro.showToast({ title: t("请选择售后原因"), icon: "none" });
+            return;
+        }
+        setShippingSubmitting(true);
+        try {
+            await applyShippingRefund({
+                orderId: orderIdRef.current,
+                refundAmount: Number(amount.toFixed(2)),
+                aftersaleReason: formRef.current.aftersaleReason || undefined,
+                description: formRef.current.description || undefined
+            });
+            Taro.showToast({ title: t("退运费申请已提交，等待商家审核") });
+            setTimeout(() => {
+                Taro.eventCenter.trigger("afterSalesSuccess");
+                void Taro.redirectTo({ url: "/pages/user/afterSale/list" });
+            }, 1500);
+        } catch (error: any) {
+            Taro.showToast({ title: error.message || t("提交失败"), icon: "none" });
+            // 额度可能已被占用，刷新显隐/上限
+            try {
+                const opts: any = await getShippingRefundOptions(orderIdRef.current);
+                setShippingCap(opts?.available ? Number(opts.shippingRefundableAmount || 0) : 0);
+            } catch {
+                // 忽略刷新失败，保留原入口供重试
+            }
+        } finally {
+            setShippingSubmitting(false);
+        }
     };
 
     return (
@@ -563,6 +620,40 @@ export default function AfterSaleEdit() {
                             </View>
                         </View>
                     </View>
+
+                    {shippingCap > 0 && !form.aftersaleId ? (
+                        <View className="after-sale-form" style={{ marginTop: "20rpx" }}>
+                            <View className="form-row">
+                                <View className="form-row-label">{t("单独退运费")}</View>
+                                <View className="form-item-content">
+                                    <Text className="form-item-text">
+                                        {t("可退运费额度")} {shippingCap.toFixed(2)}，{t("商家人工审核，可调低不可调高")}
+                                    </Text>
+                                </View>
+                            </View>
+                            <View className="form-row">
+                                <View className="form-row-label">{t("申请金额")}</View>
+                                <Input
+                                    type="digit"
+                                    value={shippingAmount}
+                                    placeholder={t("请输入退运费金额")}
+                                    style={{ flex: 1, textAlign: "right", fontSize: "26rpx" }}
+                                    onInput={(e) => setShippingAmount(e.detail.value)}
+                                />
+                            </View>
+                            <View className="form-row">
+                                <View className="form-row-label" />
+                                <View
+                                    className="after-sale-btn"
+                                    style={shippingSubmitting ? { opacity: 0.6, pointerEvents: "none" } : undefined}
+                                    onClick={() => void handleShippingRefund()}
+                                >
+                                    {shippingSubmitting ? t("提交中...") : t("申请退运费")}
+                                </View>
+                            </View>
+                            <View className="hint">{t("售后原因与问题描述沿用上方填写")}</View>
+                        </View>
+                    ) : null}
 
                     <View className="btn-fixed-placeholder">
                         <View className="after-sale-btn-box">

@@ -59,6 +59,19 @@ impl RecommendService {
     ///
     /// 原版前端按数组直接 `.filter()`，Java 返回 `List`，这里不包 `PageResult`。
     pub async fn guess_like(&self, q: &GuessLikeQuery) -> Result<Vec<RecommendProductVO>> {
+        // 猜你喜欢开关 isGuestLikeGoods（FIX3-B 后端门）：显式 0 时
+        // 返回空列表（前端已隐藏模块）；缺行/1 保持现行（默认/种子 1）。
+        let raw = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code("isGuestLikeGoods")
+            .await
+            .ok()
+            .flatten();
+        if nextrade_core::models::system::switch_gate::switch_explicitly_off(raw.as_deref()) {
+            return Ok(Vec::new());
+        }
         let (_total, rows) = self.repo().guess_like(q).await?;
         Ok(rows.into_iter().map(to_vo).collect())
     }

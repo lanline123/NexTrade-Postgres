@@ -6,7 +6,7 @@ use sqlx::postgres::PgRow;
 use sqlx::{Column, Postgres, QueryBuilder, Row, TypeInfo};
 use std::str::FromStr;
 use nextrade_core::Error;
-use nextrade_security::web::{ok, AppError};
+use nextrade_security::web::{ok, AppError, TenantContext};
 
 use crate::AdminState;
 
@@ -30,6 +30,100 @@ pub(super) struct Pg {
     pub(super) dual: Option<i32>,
     /// 采购单流程类型过滤：0历史 1双模式进货。
     pub(super) flow_type: Option<i32>,
+}
+
+/// 供应商作用域判定（FIX2-B 纯函数）：非供应商账号不限（None）；
+/// 供应商账号强制本供应商（Some(id)）；供应商账号缺 vendor_id
+/// 上下文 fail-closed 拒绝，绝不退化为全量。
+pub(super) fn vendor_scope_decision(
+    is_vendor: bool,
+    vendor_id: Option<i32>,
+) -> Result<Option<i32>, AppError> {
+    if !is_vendor {
+        return Ok(None);
+    }
+    vendor_id.filter(|id| *id > 0).map(Some).ok_or_else(|| {
+        AppError(Error::Forbidden(
+            "供应商账号缺少供应商上下文，无权访问采购单据".to_string(),
+        ))
+    })
+}
+
+/// 当前租户的供应商作用域（平台/店铺账号 None，供应商账号 Some(本家)）。
+pub(super) fn vendor_scope_of(tenant: &TenantContext) -> Result<Option<i32>, AppError> {
+    vendor_scope_decision(tenant.is_vendor_account(), tenant.vendor_id)
+}
+
+/// 买方动作守卫：供应商账号不得执行（建采购单/入库/退货建单等
+/// 门店侧动作），其可执行面仅接单发货/确认对账/确认收货。
+pub(super) fn forbid_vendor(tenant: &TenantContext, action: &str) -> Result<(), AppError> {
+    if tenant.is_vendor_account() {
+        return Err(AppError(Error::Forbidden(format!(
+            "供应商账号不能{action}，该操作由采购门店执行"
+        ))));
+    }
+    Ok(())
+}
+
+/// 供应商作用域列表：供应商账号强制 vendor_id=本家（覆盖前端传参，
+/// 防改参看别家单据），其余账号沿用原查询。仅对带 vendor_id 列
+/// 且 list_table 已消费 vendor 过滤的表使用。
+pub(super) async fn list_table_vendor_scoped(
+    state: &AdminState,
+    table: &str,
+    q: &Pg,
+    tenant: &TenantContext,
+) -> Result<Value, AppError> {
+    let scope = vendor_scope_of(tenant)?;
+    let scoped = Pg {
+        page: q.page,
+        size: q.size,
+        keyword: q.keyword.clone(),
+        id: q.id,
+        ids: q.ids.clone(),
+        status: q.status,
+        shop_id: q.shop_id,
+        vendor_id: scope.or(q.vendor_id),
+        tracking_no: q.tracking_no.clone(),
+        reconciliation_sn: q.reconciliation_sn.clone(),
+        dual: q.dual,
+        flow_type: q.flow_type,
+    };
+    list_table(state, table, &scoped, false).await
+}
+
+/// 单据归属守卫：供应商账号只能操作/查看本家单据（table 为内部
+/// 字面量白名单，id 为单据主键）；非供应商账号放行。
+pub(super) async fn ensure_vendor_owns_doc(
+    state: &AdminState,
+    table: &str,
+    id: i64,
+    tenant: &TenantContext,
+) -> Result<(), AppError> {
+    let Some(scope) = vendor_scope_of(tenant)? else {
+        return Ok(());
+    };
+    debug_assert!(matches!(
+        table,
+        "purchase_order"
+            | "purchase_receipt"
+            | "purchase_return"
+            | "purchase_reconciliation"
+            | "vendor_product"
+    ));
+    let owner: Option<i32> = sqlx::query_scalar(&format!(
+        "SELECT vendor_id FROM {table} WHERE id = $1 AND is_del = 0 LIMIT 1"
+    ))
+    .bind(id)
+    .fetch_optional(&state.repos.pool)
+    .await
+    .map_err(db)?;
+    match owner {
+        Some(v) if v == scope => Ok(()),
+        _ => Err(AppError(Error::Forbidden(
+            "该单据不属于本供应商，无权查看或操作".to_string(),
+        ))),
+    }
 }
 
 pub(super) fn page_of(q: &Pg) -> (u64, u64, i64) {
@@ -206,11 +300,13 @@ pub(super) async fn list_table(
 
 /// 采购四单据（C-19）：list/detail 出参在蛇形原键之外补驼峰别名，
 /// 照 supplier_list 的手工别名范式；蛇形键保留不动，前端旧读法不受影响。
-const PURCHASE_DOC_TABLES: [&str; 4] = [
+const PURCHASE_DOC_TABLES: [&str; 5] = [
     "purchase_order",
     "purchase_receipt",
     "purchase_return",
     "purchase_reconciliation",
+    // FIX2-B：供应商商品列表补驼峰别名（purchaseEnabled 进货开关列）。
+    "vendor_product",
 ];
 
 /// 值为 Unix 秒的列：驼峰别名按 supplier createTime 范式格式化为
@@ -429,4 +525,18 @@ pub(super) async fn unique_doc_sn(
         rand_suffix(),
         rand_suffix()
     ))
+}
+
+#[cfg(test)]
+mod vendor_scope_tests {
+    use super::*;
+
+    #[test]
+    fn vendor_scope_decision_fail_closed() {
+        assert_eq!(vendor_scope_decision(false, None).unwrap(), None);
+        assert_eq!(vendor_scope_decision(false, Some(9)).unwrap(), None);
+        assert_eq!(vendor_scope_decision(true, Some(9)).unwrap(), Some(9));
+        assert!(vendor_scope_decision(true, None).is_err());
+        assert!(vendor_scope_decision(true, Some(0)).is_err());
+    }
 }

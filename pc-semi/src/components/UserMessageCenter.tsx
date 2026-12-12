@@ -24,6 +24,38 @@ interface MessageItem {
   addTimeDate?: string;
   isRead?: number | boolean;
   type?: number;
+  /** 后端下发：JSON 对象 {path,id,productId?} 或站内路径字符串，解析失败为 null */
+  link?: string | { path?: string; id?: number | string; productId?: number | string; data?: { id?: number | string } } | null;
+}
+
+/** 站内信 link → PC 真实路由（FIX2-C 核全生产者）：
+ *  - {path:"inquiry",id,productId} 询价回复：买家端无询价页，落商品详情；
+ *    存量信无 productId 时不跳（正文已含回复提示，留在消息中心）。
+ *  - {path:"order",id} 订单通知 → /member/order/info?id=
+ *  - {path:"product",id|data.id} → /product/<id>
+ *  - 字符串站内路径：礼品卡 /member/giftcard/list 原样；发货信旧形态
+ *    /order/detail?id= → /member/order/info?id=；发票信 /order/invoice?id=
+ *    → /member/orderinvoice/detail?id=（核 MemberFrame 路由表）。
+ *  其余/外链一律不跳，防死路由与开放重定向。 */
+export function messageLinkHref(link: MessageItem['link']): string | null {
+  if (!link) return null;
+  if (typeof link === 'string') {
+    const raw = link.trim();
+    if (raw.startsWith('/member/')) return raw;
+    const order = raw.match(/^\/order\/detail\?id=(\d+)$/);
+    if (order) return `/member/order/info?id=${order[1]}`;
+    const invoice = raw.match(/^\/order\/invoice\?id=(\d+)$/);
+    if (invoice) return `/member/orderinvoice/detail?id=${invoice[1]}`;
+    return null;
+  }
+  const id = Number(link.id ?? link.data?.id);
+  if (link.path === 'inquiry') {
+    const productId = Number(link.productId);
+    return productId > 0 ? `/product/${productId}` : null;
+  }
+  if (link.path === 'order' && id > 0) return `/member/order/info?id=${id}`;
+  if (link.path === 'product' && id > 0) return `/product/${id}`;
+  return null;
 }
 
 export default function UserMessageCenter() {
@@ -71,7 +103,11 @@ export default function UserMessageCenter() {
   };
 
   const readItem = async (item: MessageItem) => {
-    if (item.isRead || !item.messageId) return;
+    const href = messageLinkHref(item.link);
+    if (item.isRead || !item.messageId) {
+      if (href) window.location.href = href;
+      return;
+    }
     try {
       // 后端 UserMessageIdDTO 的字段是 `id`（crates/core/src/models/member/user_message.rs），
       // 传 `messageId` 会被忽略导致「单条已读」不生效。
@@ -80,6 +116,7 @@ export default function UserMessageCenter() {
     } catch {
       /* 单条已读失败不打断浏览 */
     }
+    if (href) window.location.href = href;
   };
 
   const remove = async (messageId?: number) => {

@@ -268,6 +268,13 @@ pub struct LoginWechatEventVO {
     pub open_data: Option<Value>,
     /// 登录后前端跳转地址
     pub return_url: Option<String>,
+    /// 双因素第二步挑战（原版有 · v6.0.1 口径）：已绑定 TOTP 且会员
+    /// 开关开启时第三方直登只回挑战、不签发令牌；前端凭
+    /// `twoFactorTicket` 调 `/api/user/login/twoFactorVerify` 完成登录。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub need_two_factor: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub two_factor_ticket: Option<String>,
 }
 
 /// 微信首次登录「先绑手机」临时凭证的服务端载荷（我方改口径新增，
@@ -312,6 +319,13 @@ pub struct WxLoginInfoByCodeVO {
     pub token: Option<String>,
     /// 微信授权数据（`type=2`）
     pub open_data: Option<Map<String, Value>>,
+    /// 双因素第二步挑战（原版有 · v6.0.1 口径）：已绑定 TOTP 且会员
+    /// 开关开启时第三方直登只回挑战、不签发令牌；前端凭
+    /// `twoFactorTicket` 调 `/api/user/login/twoFactorVerify` 完成登录。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub need_two_factor: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub two_factor_ticket: Option<String>,
 }
 
 /// 短信验证码的 Redis 键：Java `dto.getEvent() + dto.getMobile()`。

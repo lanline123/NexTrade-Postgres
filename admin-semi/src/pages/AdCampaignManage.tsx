@@ -7,6 +7,7 @@
  * - POST pin        { shopId, pinSort, days? } 平台自建置顶单（免费、免审、即时生效）
  * - POST takeDown   { id } 强制下架（未开始/已开始的费用处理一期人工）
  */
+import { useSearchTab } from '../search/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
@@ -51,6 +52,7 @@ interface ShopOption {
 export default function AdCampaignManage() {
   const { t } = useI18n();
   const [tab, setTab] = useState<'pending' | 'all'>('pending');
+  useSearchTab((next) => setTab(next as 'pending' | 'all'), ['pending', 'all']);
   const [rows, setRows] = useState<AdCampaign[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);

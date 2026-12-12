@@ -162,6 +162,26 @@ impl ProfitSharingService {
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
             for (id, out_order_no, transaction_id, sub_mch_id, pay_channel, amount, confirm_amount) in rows {
+                // 支付宝分账子开关（FIX3-B）：显式 0 时拒绝提交支付宝
+                // 分账单（与结算判定同口径）；缺行保持现行行为。
+                if pay_channel.eq_ignore_ascii_case("ALIPAY") {
+                    let raw: Option<String> = sqlx::query_scalar(
+                        "SELECT biz_val FROM config WHERE biz_code=$1 LIMIT 1",
+                    )
+                    .bind("alipayProfitSharingEnabled")
+                    .fetch_optional(&self.repos.pool)
+                    .await
+                    .ok()
+                    .flatten();
+                    if nextrade_core::models::system::switch_gate::switch_explicitly_off(
+                        raw.as_deref(),
+                    ) {
+                        return Err(Error::biz(
+                            1001,
+                            "支付宝分账子开关已关闭（alipayProfitSharingEnabled）",
+                        ));
+                    }
+                }
                 // 汇付延时分账确认（v6 优化1）：开关开 + 汇付单才走，
                 // 其余逐字现行通用渠道转发。confirm_amount 须由渠道
                 // 可确认金额查询落库（本线未接该查询），缺失明确报错，

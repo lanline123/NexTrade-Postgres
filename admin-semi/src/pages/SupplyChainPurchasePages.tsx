@@ -47,6 +47,12 @@ function isPlatformAdmin(): boolean {
   return (localStorage.getItem('adminType') || 'admin') === 'admin';
 }
 
+/** 供应商账号（双模式供应商端三面复用采购页；后端强制本家作用域，
+ *  前端隐藏买方动作：新建/编辑/提交/删除/入库/完结）。 */
+function isVendorAccount(): boolean {
+  return ['vendor', 'suppliers', 'supplier'].includes(localStorage.getItem('adminType') || '');
+}
+
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);
 }
@@ -321,7 +327,13 @@ function ProductSelectorModal({
       });
     },
     getCheckboxProps: (record: any) => ({
-      disabled: selectedIds.includes(String(record.vendorProductSkuId)),
+      disabled:
+        selectedIds.includes(String(record.vendorProductSkuId)) ||
+        // 双模式资格：入驻供应商已开进货时，商品/规格任一未开进货
+        // 即不可选（与后端建单校验同口径，不再选完才被拒）。
+        (Number(record.vendorSourceType) === 1 &&
+          Number(record.vendorPurchaseEnabled) === 1 &&
+          (Number(record.purchaseEnabled) !== 1 || Number(record.skuPurchaseEnabled) !== 1)),
     }),
   };
 
@@ -350,6 +362,29 @@ function ProductSelectorModal({
       dataIndex: 'supplyPrice',
       width: 110,
       render: (val: any) => fmtYuan(val),
+    },
+    {
+      title: t('进货价(元)'),
+      dataIndex: 'purchasePrice',
+      width: 110,
+      render: (val: any, row: any) =>
+        Number(row.vendorSourceType) === 1 && Number(row.vendorPurchaseEnabled) === 1
+          ? fmtYuan(val)
+          : '--',
+    },
+    {
+      title: t('进货状态'),
+      width: 110,
+      render: (_: any, row: any) => {
+        const dual =
+          Number(row.vendorSourceType) === 1 && Number(row.vendorPurchaseEnabled) === 1;
+        if (!dual) return <Tag color="grey">{t('供货')}</Tag>;
+        return Number(row.purchaseEnabled) === 1 && Number(row.skuPurchaseEnabled) === 1 ? (
+          <Tag color="green">{t('可进货')}</Tag>
+        ) : (
+          <Tag color="orange">{t('未开启进货')}</Tag>
+        );
+      },
     },
     {
       title: '',
@@ -1285,6 +1320,7 @@ function PurchaseOrderDetailDrawer({
 
 export function PurchaseOrders() {
   const { t } = useI18n();
+  const vendorView = isVendorAccount();
   const [reloadKey, setReloadKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<PurchaseOrderItem | null>(null);
@@ -1320,6 +1356,14 @@ export function PurchaseOrders() {
       dataIndex: 'status',
       width: 100,
       render: (val: any) => <Tag color={statusColor(Number(val))}>{statusName(Number(val))}</Tag>,
+    },
+    {
+      // 双模式流程标识：1=门店进货（入驻供应商），0=历史采购（自建供应商）。
+      title: t('采购流程'),
+      dataIndex: 'flowType',
+      width: 110,
+      render: (val: any) =>
+        Number(val) === 1 ? <Tag color="green">{t('双模式进货')}</Tag> : <Tag color="grey">{t('普通采购')}</Tag>,
     },
     {
       title: t('采购总金额(元)'),
@@ -1362,7 +1406,7 @@ export function PurchaseOrders() {
       width: 180,
       render: (_: any, record: PurchaseOrderItem) => (
         <Space spacing={2}>
-          {record.status === 0 ? (
+          {!vendorView && record.status === 0 ? (
             <>
               <Button theme="borderless" type="primary" size="small" onClick={() => setEditingOrder(record)}>
                 {t('编辑')}
@@ -1415,12 +1459,12 @@ export function PurchaseOrders() {
               {t('发货')}
             </Button>
           ) : null}
-          {record.status === 1 || record.status === 2 || record.status === 5 ? (
+          {!vendorView && (record.status === 1 || record.status === 2 || record.status === 5) ? (
             <Button theme="borderless" type="primary" size="small" onClick={() => setInboundOrder(record)}>
               {t('入库')}
             </Button>
           ) : null}
-          {record.status === 2 || record.status === 5 ? (
+          {!vendorView && (record.status === 2 || record.status === 5) ? (
             <Popconfirm
               title={t('确认标记采购完成？')}
               onConfirm={async () => {
@@ -1458,9 +1502,11 @@ export function PurchaseOrders() {
         rowKey={(row) => String(row.orderId ?? row.id ?? '')}
         columns={columns}
         toolbarExtra={
-          <Button icon={<IconPlus />} type="primary" onClick={() => setCreateOpen(true)}>
-            {t('新建采购单')}
-          </Button>
+          vendorView ? null : (
+            <Button icon={<IconPlus />} type="primary" onClick={() => setCreateOpen(true)}>
+              {t('新建采购单')}
+            </Button>
+          )
         }
         filters={[
           {
@@ -1484,6 +1530,17 @@ export function PurchaseOrders() {
               { label: t('部分入库'), value: 2 },
               { label: t('已完成'), value: 3 },
               { label: t('已关闭'), value: 4 },
+            ],
+          },
+          {
+            // 双模式流程筛选（后端 flowType 过滤已就绪，FIX2-B 补 UI）。
+            field: 'flowType',
+            label: t('采购流程'),
+            type: 'select',
+            options: [
+              { label: t('全部'), value: '' },
+              { label: t('普通采购'), value: 0 },
+              { label: t('双模式进货'), value: 1 },
             ],
           },
         ]}
@@ -2028,6 +2085,7 @@ export function PurchaseInbound() {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
   const [directOpen, setDirectOpen] = useState(false);
+  const [mappingOpen, setMappingOpen] = useState(false);
   const [detailRecord, setDetailRecord] = useState<PurchaseReceiptItem | null>(null);
 
   const columns: ColumnConfig<PurchaseReceiptItem>[] = [
@@ -2104,9 +2162,12 @@ export function PurchaseInbound() {
         rowKey={(row) => String(row.receiptId ?? row.id ?? '')}
         columns={columns}
         toolbarExtra={
-          <Button icon={<IconPlus />} type="primary" onClick={() => setDirectOpen(true)}>
-            {t('直接入库')}
-          </Button>
+          <Space>
+            <Button onClick={() => setMappingOpen(true)}>{t('入库商品映射')}</Button>
+            <Button icon={<IconPlus />} type="primary" onClick={() => setDirectOpen(true)}>
+              {t('直接入库')}
+            </Button>
+          </Space>
         }
         filters={[
           {
@@ -2129,7 +2190,127 @@ export function PurchaseInbound() {
         }}
       />
       <ReceiptDetailDrawer record={detailRecord} onClose={() => setDetailRecord(null)} />
+      <PurchaseMappingModal visible={mappingOpen} onClose={() => setMappingOpen(false)} />
     </div>
+  );
+}
+
+/** 入库商品对应关系（FIX2-B 双模式）：双模式商品未绑定门店商品时，
+ *  入库前在此建立 供应商规格 → 门店商品/规格 映射
+ *  （GET/POST /supplyChain/purchaseMapping/list|save）。 */
+function PurchaseMappingModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    shopId: currentShopId(),
+    vendorId: '',
+    vendorProductId: '',
+    vendorProductSkuId: '',
+    productId: '',
+    skuId: '',
+  });
+
+  const reload = async () => {
+    setLoading(true);
+    try {
+      const res = await apiGet<any>('/supplyChain/purchaseMapping/list', {
+        shopId: Number(form.shopId || currentShopId() || 0) || undefined,
+        page: 1,
+        size: 100,
+      });
+      setRows(res?.records || []);
+    } catch (error) {
+      Toast.error({ content: errMsg(error, t) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (visible) void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const save = async () => {
+    const shopId = Number(form.shopId || currentShopId() || 0);
+    const vendorProductSkuId = Number(form.vendorProductSkuId);
+    const productId = Number(form.productId);
+    if (!shopId || !vendorProductSkuId || !productId) {
+      return Toast.warning(t('请选择门店、供应商规格与对应商品'));
+    }
+    setSaving(true);
+    try {
+      await apiPost('/supplyChain/purchaseMapping/save', {
+        shopId,
+        vendorId: Number(form.vendorId || 0),
+        vendorProductId: Number(form.vendorProductId || 0),
+        vendorProductSkuId,
+        productId,
+        skuId: Number(form.skuId || 0),
+      });
+      Toast.success(t('入库映射已保存'));
+      await reload();
+    } catch (error) {
+      Toast.error({ content: errMsg(error, t) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const numField = (label: string, key: keyof typeof form, placeholder: string) => (
+    <Field label={label}>
+      <Input
+        value={form[key]}
+        placeholder={placeholder}
+        style={{ width: 200 }}
+        onChange={(val) => setForm((prev) => ({ ...prev, [key]: val.replace(/[^0-9]/g, '') }))}
+      />
+    </Field>
+  );
+
+  return (
+    <Modal
+      title={t('入库商品映射')}
+      visible={visible}
+      onCancel={onClose}
+      width={860}
+      footer={
+        <Space>
+          <Button onClick={onClose}>{t('关闭')}</Button>
+          <Button theme="solid" type="primary" loading={saving} onClick={save}>
+            {t('保存映射')}
+          </Button>
+        </Space>
+      }
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+        {numField(t('门店ID'), 'shopId', t('入库门店ID'))}
+        {numField(t('供应商ID'), 'vendorId', t('选填'))}
+        {numField(t('供应商商品ID'), 'vendorProductId', t('选填'))}
+        {numField(t('供应商规格ID'), 'vendorProductSkuId', t('必填'))}
+        {numField(t('门店商品ID'), 'productId', t('必填'))}
+        {numField(t('门店规格ID'), 'skuId', t('选填，0为默认规格'))}
+      </div>
+      <Table
+        loading={loading}
+        dataSource={rows}
+        rowKey={(row: any) => String(row.id)}
+        pagination={false}
+        empty={t('暂无入库映射')}
+        columns={
+          [
+            { title: t('门店ID'), dataIndex: 'shop_id', width: 90 },
+            { title: t('供应商ID'), dataIndex: 'vendor_id', width: 100 },
+            { title: t('供应商商品ID'), dataIndex: 'vendor_product_id', width: 130 },
+            { title: t('供应商规格ID'), dataIndex: 'vendor_product_sku_id', width: 130 },
+            { title: t('门店商品ID'), dataIndex: 'product_id', width: 110 },
+            { title: t('门店规格ID'), dataIndex: 'sku_id', width: 110 },
+          ] as any
+        }
+      />
+    </Modal>
   );
 }
 
@@ -2469,6 +2650,7 @@ function PurchaseReturnCreateDrawer({
 
 export function PurchaseReturns() {
   const { t } = useI18n();
+  const vendorView = isVendorAccount();
   const [reloadKey, setReloadKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -2537,9 +2719,11 @@ export function PurchaseReturns() {
         rowKey={(row) => String(row.returnId ?? row.id ?? '')}
         columns={columns}
         toolbarExtra={
-          <Button icon={<IconPlus />} type="primary" onClick={() => setCreateOpen(true)}>
-            {t('新建退货单')}
-          </Button>
+          vendorView ? null : (
+            <Button icon={<IconPlus />} type="primary" onClick={() => setCreateOpen(true)}>
+              {t('新建退货单')}
+            </Button>
+          )
         }
         filters={[
           {
@@ -2967,6 +3151,7 @@ function PurchaseReconciliationCreateDrawer({
 
 export function PurchaseReconciliation() {
   const { t } = useI18n();
+  const vendorView = isVendorAccount();
   const [reloadKey, setReloadKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -3224,9 +3409,11 @@ export function PurchaseReconciliation() {
             <Button loading={exporting} onClick={handleExport}>
               {t('导出JSON')}
             </Button>
-            <Button icon={<IconPlus />} type="primary" theme="solid" onClick={() => setCreateOpen(true)}>
-              {t('新建对账单')}
-            </Button>
+            {vendorView ? null : (
+              <Button icon={<IconPlus />} type="primary" theme="solid" onClick={() => setCreateOpen(true)}>
+                {t('新建对账单')}
+              </Button>
+            )}
           </>
         }
       />

@@ -1,3 +1,4 @@
+import { useSearchTab } from '../search/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
@@ -228,6 +229,7 @@ function ShowSwitch({
 export default function Authorities() {
   const { t } = useI18n();
   const [activeKey, setActiveKey] = useState('admin');
+  useSearchTab(setActiveKey, ['admin', 'shop']);
   const [parentChain, setParentChain] = useState<number[]>([0]);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<{ field: string; order: string }>({ field: 'sortOrder', order: '' });

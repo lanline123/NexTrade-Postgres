@@ -99,12 +99,28 @@ impl AuctionService {
     /// 保存设置（清洗后整块 JSON 落 config 表），返回生效值。
     pub async fn save_settings(&self, payload: &Value) -> Result<Value> {
         let clean = sanitize_settings(payload);
+        let old = self.get_settings_json().await.ok();
+        let new_value = settings_to_json(&clean);
         self.repos
             .system
             .config_basic
-            .save_code(AUCTION_SETTINGS_CODE, &settings_to_json(&clean).to_string())
+            .save_code(AUCTION_SETTINGS_CODE, &new_value.to_string())
             .await?;
-        Ok(settings_to_json(&clean))
+        let changed = nextrade_core::models::identity::admin_log::changed_json_field_names(
+            old.as_ref().map(|v| v.to_string()).as_deref(),
+            &new_value,
+            &[],
+        );
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存拍卖设置",
+            AUCTION_SETTINGS_CODE,
+            &changed,
+        )
+        .await;
+        Ok(new_value)
     }
 
     // ————————————————————— 内部工具 —————————————————————

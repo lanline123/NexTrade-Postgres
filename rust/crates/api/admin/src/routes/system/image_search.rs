@@ -212,6 +212,7 @@ async fn save(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiRe
         ("imageSearchSimilarityPercent", "similarityPercent"),
         ("imageSearchMaxResults", "maxResults"),
     ];
+    let mut updates: Vec<(String, String)> = Vec::new();
     for (code, field) in map {
         if let Some(v) = settings.get(field) {
             let value = if let Some(b) = v.as_bool() {
@@ -219,12 +220,7 @@ async fn save(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiRe
             } else {
                 v.to_string().trim_matches('"').to_string()
             };
-            state
-                .system
-                .config_basic
-                .repo()
-                .save_code(code, &value)
-                .await?;
+            updates.push((code.to_string(), value));
         }
     }
     if let Some(aliyun) = settings.get("aliyun") {
@@ -247,14 +243,28 @@ async fn save(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiRe
                 } else {
                     v.to_string().trim_matches('"').to_string()
                 };
-                state
-                    .system
-                    .config_basic
-                    .repo()
-                    .save_code(code, &value)
-                    .await?;
+                updates.push((code.to_string(), value));
             }
         }
+    }
+    let codes: Vec<&str> = updates.iter().map(|(c, _)| c.as_str()).collect();
+    let stored = state
+        .system
+        .config_basic
+        .repo()
+        .find_by_codes(&codes)
+        .await
+        .map(|rows| rows.into_iter().collect())
+        .unwrap_or_default();
+    let changed =
+        nextrade_core::models::identity::admin_log::changed_field_names(&updates, &stored);
+    for (code, value) in &updates {
+        state
+            .system
+            .config_basic
+            .repo()
+            .save_code(code, value)
+            .await?;
     }
     state
         .system
@@ -262,6 +272,15 @@ async fn save(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiRe
         .repo()
         .save_code("imageSearchVersion", &(old_version + 1).to_string())
         .await?;
+    nextrade_services::identity::admin_log::record_config_save_best_effort(
+        &state.repos,
+        "admin",
+        0,
+        "保存图像搜索配置",
+        "imageSearchSettings",
+        &changed,
+    )
+    .await;
     ok(())
 }
 

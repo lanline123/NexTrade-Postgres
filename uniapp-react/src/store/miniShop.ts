@@ -103,7 +103,11 @@ export async function miniShopSilentLogin(): Promise<void> {
             code: loginRes.code,
             appId: currentMiniAppId()
         });
-        if (result?.type == 1 && result.token) {
+        if (result?.type == 1 && result.needTwoFactor && result.twoFactorTicket) {
+            // 已绑定 TOTP：静默登录不落令牌，暂存 ticket 待用户进登录页
+            // 由挑战 UI 完成验证（不打扰当前浏览）。
+            Taro.setStorageSync("pendingTwoFactorTicket", result.twoFactorTicket);
+        } else if (result?.type == 1 && result.token) {
             const { useUserStore } = await import("@/store/user");
             useUserStore.getState().setToken(result.token);
             await useUserStore.getState().getUserInfo();

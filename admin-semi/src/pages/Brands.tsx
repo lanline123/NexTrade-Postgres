@@ -1,3 +1,4 @@
+import { useSearchTab } from '../search/navigation';
 import { useEffect, useState } from 'react';
 import {
   Button,
@@ -149,6 +150,7 @@ export default function Brands() {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState('manage');
+  useSearchTab(setTab, ['manage', 'audit']);
   const [auditCount, setAuditCount] = useState(0);
   const [auditVisible, setAuditVisible] = useState(false);
   const [auditBrand, setAuditBrand] = useState<BrandRow | null>(null);

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { InputNumber, Select } from '@douyinfe/semi-ui';
+import { useState, type ReactNode } from 'react';
+import { InputNumber, Select, Tabs } from '@douyinfe/semi-ui';
 import { useI18n } from '../i18n';
 import AutoConfigPage, {
   type ConfigControlType,
@@ -226,26 +226,168 @@ const onlineDef = (t: Translate): WithdrawalTabDef => ({
   },
 });
 
+// FIX3-A：会员余额提现（EP80/81）与分销佣金提现（EP82/83）此前有规格与后端消费、
+// 无 admin 设置座位，现按商户提现座位形态补页签，字段与后端读键逐一对齐。
+const receiptMethodOptions = (t: Translate) => [
+  { label: t('银行卡'), value: 1 },
+  { label: t('支付宝'), value: 2 },
+  { label: t('微信'), value: 3 },
+];
+
+const memberDef = (t: Translate): WithdrawalTabDef => ({
+  title: '会员余额提现设置',
+  getApi: '/setting/config/memberWithdrawalSettings',
+  saveApi: '/setting/config/saveMemberWithdrawal',
+  sections: [
+    {
+      title: '会员余额提现',
+      fields: ['memberWithdrawalEnabled', 'memberWithdrawalReceiptMethod', 'memberWithdrawalDescription'],
+    },
+  ],
+  labels: {
+    memberWithdrawalEnabled: '提现配置',
+    memberWithdrawalReceiptMethod: '收款方式',
+    memberWithdrawalDescription: '提现说明',
+  },
+  controls: {
+    memberWithdrawalEnabled: 'options',
+    memberWithdrawalReceiptMethod: 'multi',
+    memberWithdrawalDescription: 'richtext',
+  },
+  options: {
+    memberWithdrawalEnabled: [
+      { label: t('不开通提现'), value: 0 },
+      { label: t('开通提现'), value: 1 },
+    ],
+    memberWithdrawalReceiptMethod: receiptMethodOptions(t),
+  },
+  rules: {
+    memberWithdrawalReceiptMethod: { visibleWhen: { field: 'memberWithdrawalEnabled', equals: 1 } },
+    memberWithdrawalDescription: { visibleWhen: { field: 'memberWithdrawalEnabled', equals: 1 } },
+  },
+  fieldHelp: {
+    memberWithdrawalEnabled: t('关闭后会员在用户端申请余额提现会被拒绝'),
+    memberWithdrawalReceiptMethod: t('会员提现可选择的收款方式，可多选；未勾选的方式会员端不可选'),
+    memberWithdrawalDescription: t('展示在会员提现页面，建议填写结算周期、打款方式等'),
+  },
+  hiddenFields: [],
+  defaults: {
+    memberWithdrawalEnabled: 0,
+    memberWithdrawalReceiptMethod: [1, 2, 3],
+    memberWithdrawalDescription: '',
+  },
+  renderers: {},
+});
+
+const commissionDef = (t: Translate): WithdrawalTabDef => ({
+  title: '分销佣金提现设置',
+  getApi: '/setting/config/commissionWithdrawalSettings',
+  saveApi: '/setting/config/saveCommissionWithdrawal',
+  sections: [
+    {
+      title: '分销佣金提现',
+      fields: [
+        'commissionWithdrawalEnabled',
+        'commissionWithdrawalReceiptMethod',
+        'commissionWithdrawalDescription',
+      ],
+    },
+  ],
+  labels: {
+    commissionWithdrawalEnabled: '提现配置',
+    commissionWithdrawalReceiptMethod: '收款方式',
+    commissionWithdrawalDescription: '提现说明',
+  },
+  controls: {
+    commissionWithdrawalEnabled: 'options',
+    commissionWithdrawalReceiptMethod: 'multi',
+    commissionWithdrawalDescription: 'richtext',
+  },
+  options: {
+    commissionWithdrawalEnabled: [
+      { label: t('不开通提现'), value: 0 },
+      { label: t('开通提现'), value: 1 },
+    ],
+    commissionWithdrawalReceiptMethod: receiptMethodOptions(t),
+  },
+  rules: {
+    commissionWithdrawalReceiptMethod: {
+      visibleWhen: { field: 'commissionWithdrawalEnabled', equals: 1 },
+    },
+    commissionWithdrawalDescription: {
+      visibleWhen: { field: 'commissionWithdrawalEnabled', equals: 1 },
+    },
+  },
+  fieldHelp: {
+    commissionWithdrawalEnabled: t('关闭后分销佣金提现入口在用户端隐藏'),
+    commissionWithdrawalReceiptMethod: t('佣金提现可选择的收款方式，可多选；未勾选的方式用户端不可选'),
+    commissionWithdrawalDescription: t('展示在佣金提现页面，建议填写结算周期、打款方式等'),
+  },
+  hiddenFields: [],
+  defaults: {
+    commissionWithdrawalEnabled: 0,
+    commissionWithdrawalReceiptMethod: [1, 2, 3],
+    commissionWithdrawalDescription: '',
+  },
+  renderers: {},
+});
+
+function renderWithdrawalTab(def: WithdrawalTabDef) {
+  return (
+    <AutoConfigPage
+      title={def.title}
+      getApi={def.getApi}
+      saveApi={def.saveApi}
+      sections={def.sections}
+      labels={def.labels}
+      controls={def.controls}
+      options={def.options}
+      rules={def.rules}
+      fieldHelp={def.fieldHelp}
+      hiddenFields={def.hiddenFields}
+      defaults={def.defaults}
+      renderers={def.renderers}
+    />
+  );
+}
+
 export default function WithdrawalSettings() {
   const { t } = useI18n();
+  const [activeKey, setActiveKey] = useState('merchant');
   const offline = offlineDef(t);
   const online = onlineDef(t);
+  const member = memberDef(t);
+  const commission = commissionDef(t);
   return (
     <div className="withdrawal-settings">
-      <AutoConfigPage
-        title={offline.title}
-        getApi={offline.getApi}
-        saveApi={offline.saveApi}
-        sections={[...offline.sections, ...online.sections]}
-        labels={{ ...offline.labels, ...online.labels }}
-        controls={{ ...offline.controls, ...online.controls }}
-        options={{ ...offline.options, ...online.options }}
-        rules={{ ...offline.rules, ...online.rules }}
-        fieldHelp={{ ...offline.fieldHelp, ...online.fieldHelp }}
-        hiddenFields={[...offline.hiddenFields, ...online.hiddenFields]}
-        defaults={{ ...offline.defaults, ...online.defaults }}
-        renderers={{ ...offline.renderers, ...online.renderers }}
+      <Tabs
+        type="line"
+        activeKey={activeKey}
+        onChange={(next) => setActiveKey(String(next))}
+        tabList={[
+          { tab: t('商户提现'), itemKey: 'merchant' },
+          { tab: t('会员余额提现'), itemKey: 'member' },
+          { tab: t('分销佣金提现'), itemKey: 'commission' },
+        ]}
       />
+      {activeKey === 'merchant' && (
+        <AutoConfigPage
+          title={offline.title}
+          getApi={offline.getApi}
+          saveApi={offline.saveApi}
+          sections={[...offline.sections, ...online.sections]}
+          labels={{ ...offline.labels, ...online.labels }}
+          controls={{ ...offline.controls, ...online.controls }}
+          options={{ ...offline.options, ...online.options }}
+          rules={{ ...offline.rules, ...online.rules }}
+          fieldHelp={{ ...offline.fieldHelp, ...online.fieldHelp }}
+          hiddenFields={[...offline.hiddenFields, ...online.hiddenFields]}
+          defaults={{ ...offline.defaults, ...online.defaults }}
+          renderers={{ ...offline.renderers, ...online.renderers }}
+        />
+      )}
+      {activeKey === 'member' && renderWithdrawalTab(member)}
+      {activeKey === 'commission' && renderWithdrawalTab(commission)}
     </div>
   );
 }

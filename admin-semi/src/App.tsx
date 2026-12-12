@@ -373,6 +373,8 @@ const loadOpsCodeSettings = () => import('./pages/OpsCodeSettings');
 const OpsCodeSettings = lazy(loadOpsCodeSettings);
 const loadSeoCheckPage = () => import('./pages/SeoCheckPage');
 const SeoCheckPage = lazy(loadSeoCheckPage);
+const loadDelayedTasks = () => import('./pages/DelayedTasks');
+const DelayedTasks = lazy(loadDelayedTasks);
 const loadAiMcpApprovals = () => import('./pages/AiMcpApprovals');
 const AiMcpApprovals = lazy(loadAiMcpApprovals);
 const loadAiMcpLogs = () => import('./pages/AiMcpLogs');
@@ -665,6 +667,7 @@ const PAGE_CHUNK_LOADERS: Record<string, () => Promise<unknown>> = {
   adminRoleManage: loadRoles,
   adminUserManage: loadAdminUsers,
   afterSaleService: loadAgreementPage,
+  afterSalesTemplateManage: loadAutoConfigPage,
   aftersalesManage: loadAftersalesOrders,
   aiAssistant: loadAiAssistant,
   aiAssistantManage: loadAiAssistant,
@@ -804,6 +807,7 @@ const PAGE_CHUNK_LOADERS: Record<string, () => Promise<unknown>> = {
   offlinePaymentClaimManage: loadOfflinePaymentClaimManage,
   opsCodeSettings: loadOpsCodeSettings,
   seoCheckManage: loadSeoCheckPage,
+  delayedTaskManage: loadDelayedTasks,
   orderExportManage: loadOrderExport,
   orderInvoiceManage: loadOrderInvoiceList,
   orders: loadOrders,
@@ -854,6 +858,11 @@ const PAGE_CHUNK_LOADERS: Record<string, () => Promise<unknown>> = {
   proxyHallManage: loadProxyHall,
   proxyShoppingManage: loadProxyShopping,
   purchaseOrderManage: loadPurchaseOrders,
+  // FIX2-B 供应商端三菜单承接（059 死种子接通）：复用采购页，
+  // 后端强制供应商本家作用域，前端隐藏买方动作。
+  vendorPurchaseOrderManage: loadPurchaseOrders,
+  vendorPurchaseReconciliationManage: loadPurchaseReconciliation,
+  vendorPurchaseReturnManage: loadPurchaseReturns,
   purchaseReceiptManage: loadPurchaseInbound,
   purchaseReconciliationManage: loadPurchaseReconciliation,
   purchaseReturnManage: loadPurchaseReturns,
@@ -1352,6 +1361,20 @@ const configPages: Record<string, ConfigPageDef> = {
       invoiceAdded: '是否支持增值税专用发票',
       invoiceApplyNode: '可开票节点',
       invoiceApplyDeadlineDays: '发票申请期限（天）',
+      invoiceAutoEnabled: '金财自动开票开关',
+      invoiceJcskBaseUrl: '金财接口地址',
+      invoiceJcskUsername: '金财账号',
+      invoiceJcskPassword: '金财密码',
+      invoiceJcskAppKey: '金财 AppKey',
+      invoiceJcskAppSecret: '金财 AppSecret（16字节）',
+      invoiceJcskApiVersion: '金财接口版本',
+      invoiceJcskDigitalAccountId: '金财数电账号ID',
+      invoiceSellerName: '开票销售方名称',
+      invoiceSellerTaxNo: '开票销售方税号',
+      invoiceTaxCode: '开票税收分类编码',
+      invoiceTaxName: '开票税收分类名称',
+      invoiceTaxRate: '开票税率',
+      invoiceMaker: '开票人',
       returnConsignee: '回寄联系人设置',
       returnMobile: '回寄电话设置',
       returnAddress: '回寄地址设置',
@@ -1397,6 +1420,8 @@ const configPages: Record<string, ConfigPageDef> = {
       proxyHallFallback: 'switch',
     },
     fieldHelp: {
+      orderRescheduleMaxCount: '买家每单每类（预约/自提分开计）最多改约次数，默认 3；填 0 关闭改约',
+      orderRescheduleDeadlineHours: '原时段开始前多少小时截止改约，默认 2；填 0 表示原时段开始前均可改',
       returnRestockEnabled: '开启后，退货退款在商家确认收货时按退回数量回补商品库存；默认关闭（不回补）',
       proxyCrossShopEnabled: '开启后，代客下单可选择同体系的其它门店履约，订单按履约门店价格计价（店员不可改价），订单完成后按下方三方比例分成',
       proxyHallEnabled: '开启后（需同时开启跨店履约），代客下单可选择「接单大厅」方式：订单进待接单池，由同体系门店抢单/派单履约；大厅单按下单店价格计价',
@@ -1647,6 +1672,27 @@ const configPages: Record<string, ConfigPageDef> = {
     ],
   },
   storeAmapSetting: { title: '地图设置', getApi: '/setting/config/mapSettings', saveApi: '/setting/config/saveMapSettings' },
+  // FIX3-A：售后模板（EP46/47）此前有规格与前端消费、无 admin 设置座位，补独立设置页。
+  afterSalesTemplateManage: {
+    title: '售后模板设置',
+    getApi: '/setting/config/afterSalesSettings',
+    saveApi: '/setting/config/saveAfterSales',
+    labels: {
+      showTemplateContent: '是否展示售后模板',
+      templateContent: '售后模板内容',
+    },
+    controls: {
+      showTemplateContent: 'switch',
+      templateContent: 'richtext',
+    },
+    rules: {
+      templateContent: { visibleWhen: { field: 'showTemplateContent', equals: true } },
+    },
+    fieldHelp: {
+      showTemplateContent: '开启后，商品详情页展示售后服务页签，内容为下方售后模板；关闭则隐藏该页签',
+      templateContent: '展示在商品详情页售后服务页签的富文本内容，建议填写退换货政策、保修说明等',
+    },
+  },
   personalizedManage: { title: '个性化设置', getApi: '/setting/config/getPersonalizedSetting', saveApi: '/setting/config/savePersonalizedSetting' },
 };
 
@@ -1656,7 +1702,7 @@ Object.entries(configPages).forEach(([key, page]) => {
   page.actions = configActions[key];
 });
 
-const knownPages = new Set(['dashboard', 'pcDecorateEditor', 'imWorkbench', 'kefuH5', 'mobileDecorateEditor', 'h5DecorateEditor', 'shopGroupManage', 'shopTipManage', 'offlinePaymentClaimManage', 'imageSearchManage', 'vendorAccountManage', 'vendorFundsManage', 'vendorFinancialLogManage', 'products', 'brandManage', 'categoryManage', 'productGroupManage', 'productServicesManage', 'commentManage', 'productAttributesTplManage', 'friendLinksManage', 'regionManage', 'logisticsCompanyManage', 'appVersionManage', 'clientReleaseManage', 'systemUpdate', 'adminLogManage', 'adminUserManage', 'adminRoleManage', 'serviceAgreement', 'privacyAgreement', 'afterSaleService', 'accountManage', 'taxRateManage', 'shippingTypeManage', 'logisticsManage', 'logisticsCompanyConfigManage', 'payLogManage', 'refundLogManage', 'userBalanceLogManage', 'staffFundWalletLogManage', 'buyerShowManage', 'integralLogManage', 'refundApplyManage', 'userWithdrawApplyManage', 'userRechargeOrderManage', 'userInvoiceManage', 'orderInvoiceManage', 'depositRuleManage', 'depositPayeeAccountManage', 'depositAccountManage', 'depositPaymentAuditManage', 'depositLogManage', 'categoryFeeRuleManage', 'merchantApplicationManage', 'subMerchantManage', 'profitSharingSettlementManage', 'statementDownload', 'pos0', 'posOrderSetting', 'posCashierDeviceList', 'posReceiptPrint', 'posCashierList', 'baseBasicManage', 'baseProductManage', 'baseShoppingManage', 'baseOrderManage', 'kefuSetting', 'globalSetting', 'seoSettings', 'loginSetting', 'storeAmapSetting', 'personalizedManage', 'baseNoticeManage', 'paymentSetting', 'withdrawalSettingManage', 'profitsharingSettingManage', 'depositSettingManage', 'priceDisplaySettings', 'paidCancelRefundSettings', 'giftOrderSettings', 'buyStyleSettings', 'systemMode', 'platformMode', 'orgOverview', 'hubLinks', 'hubPairing', 'myLinks', 'hubMembers', 'hubOrders', 'hubSso', 'hubConfig', 'hubXOrders', 'hubWallet', 'hubSettlement', 'hubCredentials', 'hubAggregation', 'feedKeyManage', 'upstreamSourceManage', 'federationSettings', 'siteClone', 'fontSettings', 'shopSettingsManage', 'adminMerchantSettingsManage', 'deliveryFundSettingsManage', 'serverFundSettingsManage', 'deliverManage', 'aftersalesManage', 'orderExportManage', 'exchangeOrderManage', 'cycleBuyManage', 'proxyShoppingManage', 'proxyHallManage', 'couponManage', 'rechargeSettingManage', 'rechargeGiftRecordManage', 'marketingDistributionManage', 'pointsExchangeManage', 'productGiftManage', 'seckillManage', 'auctionItemManage', 'auctionSessionManage', 'auctionDepositManage', 'auctionBreachManage', 'auctionSettings', 'limitdiscountManage', 'fullReductionManage', 'grouponPromotionManage', 'inventoryQueryManage', 'productInventoryLogManage', 'inventoryAdjustmentManage', 'inventoryGoodsArePutIntoStorageManage', 'inventoryGoodsArePutOutOfStorageManage', 'storeInventoryTransferManage', 'enquiryManage', 'stockWarningManage', 'productBatchExportManage', 'productBatchAddManage', 'productBatchEditManage', 'storeInventoryCalendarManage', 'memberTagManage', 'feedbackManage', 'messageLogManage', 'levelManageManage', 'shopMemberSettingManage', 'shopMemberCustomerManage', 'userCertificationManage', 'userAuthenticationManage', 'userLevelProManage', 'articleCategoryManage', 'kefuManageList', 'kefuAccessSetting', 'kefuQuickReply', 'kefuAccountInfo', 'aiKnowledgeList', 'wechatLive', 'wechatLiveProduct', 'videoNumber', 'baseReceiptManage', 'authorityManage', 'materialCenter', 'termOrderManage', 'termPayManage', 'termMemberManage', 'shopManage', 'shopLabelManage', 'shopMiniProgramManage', 'applyManage', 'adminMerchantManage', 'investmentManage', 'vendorListManage', 'vendorProductManage', 'vendorOrderManage', 'vendorSettingManage', 'storeSettingsManage', 'storeTipManage', 'storeAreaManage', 'storeListManage', 'storeSelfPackListManage', 'deliverymanList', 'servicemanList', 'staffApplyManage', 'deliveryOrderManage', 'statementDetails', 'shopWithdrawApplyManage', 'vendorWithdrawApplyManage', 'vendorStatementDownload', 'vendorWithdrawApplySummary', 'deliveryStaffWithdrawManage', 'serverStaffWithdrawManage', 'wholesalerManage', 'wholesalerGradeManage', 'wholesaleSettingManage', 'wholesaleProductManage', 'wholesaleSummaryManage', 'storePickupSettingManage', 'storeAppointmentTplManage', 'storeEntryRuleSetting', 'wechatLiveMiniAppSetting', 'shippingTplManage', 'messageTypeManage', 'consumerRanking', 'saleTargets', 'statisticsGoods', 'statisticsUser', 'newMembers', 'statisticsAccess', 'statisticsOrder', 'statisticsSale', 'salesman0', 'overviewManage', 'AnalysisTableManage', 'analysisTable', 'RankingTableManage', 'rankingTable', 'subgroupManage', 'subgroup', 'salesmanNoticeManage', 'salesmanNotice', 'materialCategoryManage', 'materialCategory', 'materialManage', 'material', 'salesmanDetailedManage', 'salesmanDetailed', 'customerTransactionsManage', 'customerTransactions', 'performanceSettlementSettingManage', 'performanceSettlementSetting', 'performanceSettlementManage', 'performanceSettlement', 'promoteModeManage', 'promoteMode', 'salesmanProductManage', 'salesmanProduct', 'promoterManage', 'promoter', 'salesmanShopManage', 'languagesList', 'currencyManagement', 'translationContent', 'verbalAssociation', 'areaCode', 'aiImageSetting', 'intraCityDeliveryManage', 'intraCityDelivery', 'homeServiceManage', 'homeService', 'premiumMemberManage', 'premiumMember', 'premiumMemberRightManage', 'premiumMemberRight', 'supplierManage', 'supplierCategoryManage', 'supplierProductManage', 'purchaseSettingManage', 'purchaseOrderManage', 'purchaseInboundManage', 'purchaseReturnManage', 'purchaseReconciliationManage', 'analysisTableManage', 'rankingTableManage', 'languagesListManage', 'aiImageSettingManage', 'translationContentManage', 'currencyManagementManage', 'areaCodeManage', 'verbalAssociationManage', 'videoNumber', 'selfVendorManage', 'selfVendorCategoryManage', 'selfVendorProductManage', 'purchaseReceiptManage', 'accountPanelManage', 'distributionCommissionManage', 'shopWithdrawApplySummary', 'vendorStatementDetails', 'shopAccountManage', 'shopFundsManage', 'financialLogManage', 'licensed', 'copyright', 'aiAssistantManage', 'aiAssistant', 'aiChannels', 'aiUsage', 'aiGuideSettings', 'opsCodeSettings', 'seoCheckManage', 'aiMcpManage', 'aiMcpSettings', 'aiMcpApprovals', 'aiMcpLogs', 'customerBlacklistManage', 'kitchenBoard', 'riderTrackManage', 'storeMapManage', 'platformAnnouncement', 'takeoutManage', 'storeWorkbench', 'accountSecuritySettings',
+const knownPages = new Set(['dashboard', 'pcDecorateEditor', 'imWorkbench', 'kefuH5', 'mobileDecorateEditor', 'h5DecorateEditor', 'shopGroupManage', 'shopTipManage', 'offlinePaymentClaimManage', 'imageSearchManage', 'vendorAccountManage', 'vendorFundsManage', 'vendorFinancialLogManage', 'products', 'brandManage', 'categoryManage', 'productGroupManage', 'productServicesManage', 'commentManage', 'productAttributesTplManage', 'friendLinksManage', 'regionManage', 'logisticsCompanyManage', 'appVersionManage', 'clientReleaseManage', 'systemUpdate', 'adminLogManage', 'adminUserManage', 'adminRoleManage', 'serviceAgreement', 'privacyAgreement', 'afterSaleService', 'accountManage', 'taxRateManage', 'shippingTypeManage', 'logisticsManage', 'logisticsCompanyConfigManage', 'payLogManage', 'refundLogManage', 'userBalanceLogManage', 'staffFundWalletLogManage', 'buyerShowManage', 'integralLogManage', 'refundApplyManage', 'userWithdrawApplyManage', 'userRechargeOrderManage', 'userInvoiceManage', 'orderInvoiceManage', 'depositRuleManage', 'depositPayeeAccountManage', 'depositAccountManage', 'depositPaymentAuditManage', 'depositLogManage', 'categoryFeeRuleManage', 'merchantApplicationManage', 'subMerchantManage', 'profitSharingSettlementManage', 'statementDownload', 'pos0', 'posOrderSetting', 'posCashierDeviceList', 'posReceiptPrint', 'posCashierList', 'baseBasicManage', 'baseProductManage', 'baseShoppingManage', 'baseOrderManage', 'afterSalesTemplateManage', 'kefuSetting', 'globalSetting', 'seoSettings', 'loginSetting', 'storeAmapSetting', 'personalizedManage', 'baseNoticeManage', 'paymentSetting', 'withdrawalSettingManage', 'profitsharingSettingManage', 'depositSettingManage', 'priceDisplaySettings', 'paidCancelRefundSettings', 'giftOrderSettings', 'buyStyleSettings', 'systemMode', 'platformMode', 'orgOverview', 'hubLinks', 'hubPairing', 'myLinks', 'hubMembers', 'hubOrders', 'hubSso', 'hubConfig', 'hubXOrders', 'hubWallet', 'hubSettlement', 'hubCredentials', 'hubAggregation', 'feedKeyManage', 'upstreamSourceManage', 'federationSettings', 'siteClone', 'fontSettings', 'shopSettingsManage', 'adminMerchantSettingsManage', 'deliveryFundSettingsManage', 'serverFundSettingsManage', 'deliverManage', 'aftersalesManage', 'orderExportManage', 'exchangeOrderManage', 'cycleBuyManage', 'proxyShoppingManage', 'proxyHallManage', 'couponManage', 'rechargeSettingManage', 'rechargeGiftRecordManage', 'marketingDistributionManage', 'pointsExchangeManage', 'productGiftManage', 'seckillManage', 'auctionItemManage', 'auctionSessionManage', 'auctionDepositManage', 'auctionBreachManage', 'auctionSettings', 'limitdiscountManage', 'fullReductionManage', 'grouponPromotionManage', 'inventoryQueryManage', 'productInventoryLogManage', 'inventoryAdjustmentManage', 'inventoryGoodsArePutIntoStorageManage', 'inventoryGoodsArePutOutOfStorageManage', 'storeInventoryTransferManage', 'enquiryManage', 'stockWarningManage', 'productBatchExportManage', 'productBatchAddManage', 'productBatchEditManage', 'storeInventoryCalendarManage', 'memberTagManage', 'feedbackManage', 'messageLogManage', 'levelManageManage', 'shopMemberSettingManage', 'shopMemberCustomerManage', 'userCertificationManage', 'userAuthenticationManage', 'userLevelProManage', 'articleCategoryManage', 'kefuManageList', 'kefuAccessSetting', 'kefuQuickReply', 'kefuAccountInfo', 'aiKnowledgeList', 'wechatLive', 'wechatLiveProduct', 'videoNumber', 'baseReceiptManage', 'authorityManage', 'materialCenter', 'termOrderManage', 'termPayManage', 'termMemberManage', 'shopManage', 'shopLabelManage', 'shopMiniProgramManage', 'applyManage', 'adminMerchantManage', 'investmentManage', 'vendorListManage', 'vendorProductManage', 'vendorOrderManage', 'vendorSettingManage', 'storeSettingsManage', 'storeTipManage', 'storeAreaManage', 'storeListManage', 'storeSelfPackListManage', 'deliverymanList', 'servicemanList', 'staffApplyManage', 'deliveryOrderManage', 'statementDetails', 'shopWithdrawApplyManage', 'vendorWithdrawApplyManage', 'vendorStatementDownload', 'vendorWithdrawApplySummary', 'deliveryStaffWithdrawManage', 'serverStaffWithdrawManage', 'wholesalerManage', 'wholesalerGradeManage', 'wholesaleSettingManage', 'wholesaleProductManage', 'wholesaleSummaryManage', 'storePickupSettingManage', 'storeAppointmentTplManage', 'storeEntryRuleSetting', 'wechatLiveMiniAppSetting', 'shippingTplManage', 'messageTypeManage', 'consumerRanking', 'saleTargets', 'statisticsGoods', 'statisticsUser', 'newMembers', 'statisticsAccess', 'statisticsOrder', 'statisticsSale', 'salesman0', 'overviewManage', 'AnalysisTableManage', 'analysisTable', 'RankingTableManage', 'rankingTable', 'subgroupManage', 'subgroup', 'salesmanNoticeManage', 'salesmanNotice', 'materialCategoryManage', 'materialCategory', 'materialManage', 'material', 'salesmanDetailedManage', 'salesmanDetailed', 'customerTransactionsManage', 'customerTransactions', 'performanceSettlementSettingManage', 'performanceSettlementSetting', 'performanceSettlementManage', 'performanceSettlement', 'promoteModeManage', 'promoteMode', 'salesmanProductManage', 'salesmanProduct', 'promoterManage', 'promoter', 'salesmanShopManage', 'languagesList', 'currencyManagement', 'translationContent', 'verbalAssociation', 'areaCode', 'aiImageSetting', 'intraCityDeliveryManage', 'intraCityDelivery', 'homeServiceManage', 'homeService', 'premiumMemberManage', 'premiumMember', 'premiumMemberRightManage', 'premiumMemberRight', 'supplierManage', 'supplierCategoryManage', 'supplierProductManage', 'purchaseSettingManage', 'purchaseOrderManage', 'purchaseInboundManage', 'purchaseReturnManage', 'purchaseReconciliationManage', 'analysisTableManage', 'rankingTableManage', 'languagesListManage', 'aiImageSettingManage', 'translationContentManage', 'currencyManagementManage', 'areaCodeManage', 'verbalAssociationManage', 'videoNumber', 'selfVendorManage', 'selfVendorCategoryManage', 'selfVendorProductManage', 'purchaseReceiptManage', 'accountPanelManage', 'distributionCommissionManage', 'shopWithdrawApplySummary', 'vendorStatementDetails', 'shopAccountManage', 'shopFundsManage', 'financialLogManage', 'licensed', 'copyright', 'aiAssistantManage', 'aiAssistant', 'aiChannels', 'aiUsage', 'aiGuideSettings', 'opsCodeSettings', 'seoCheckManage', 'aiMcpManage', 'aiMcpSettings', 'aiMcpApprovals', 'aiMcpLogs', 'customerBlacklistManage', 'kitchenBoard', 'riderTrackManage', 'storeMapManage', 'platformAnnouncement', 'takeoutManage', 'storeWorkbench', 'accountSecuritySettings', 'vendorPurchaseOrderManage', 'vendorPurchaseReconciliationManage', 'vendorPurchaseReturnManage', 'delayedTaskManage',
   // 角色自助页面集（商户端/供应商端，selfServiceMenu.tsx）
   'dashboardManage', 'balanceManage', 'withdrawManage', 'accountListManage', 'shopDepositManage', 'vendorDepositManage', 'merchantApplyManage', 'shopProductCategoryManage', 'vendorInfoManage', 'vendorEmployeeManage', 'vendorProductStockManage', 'vendorStockLogManage', 'printDesignerManage', 'adPromotionManage', 'adCampaignManage', 'adSettingsManage',
 'EmployeeManagement', 'vendorUserManage', 'bindShopManager', 'ShopTeamManage', 'ShopInfoManage', 'EmployeeLogManagement', 'mobileShopDecorate', 'staffFundWalletManage', 'wechatMenu', 'wechatKeywordReply', 'wechatAutoReply', 'voiceBroadcastManage', 'promotion0', 'promotion2', 'rewardGiftManage', 'signInSettingManage', 'eCardManage', 'giftCardManage', 'lotteryManage', 'decorate0', 'mobileDecorateManage', 'mobileSplashAdManage', 'mobileSplashAdManage2', 'mobileuserUserOverseasManage', 'mobileSearchStyleManage', 'mobileNavManage', 'classifyManage', 'mobileUserManage', 'mobileCatNavManage', 'pcDecorateManage', 'pcNavigationManage', 'pcCatFloorManage', 'pcDecorateCustomManage', 'pcProductStyleManage','pcSearchStyleManage','pcDecorateOtherManage', 'pcSearchDecorateManage', 'pcLoginDecorateManage', 'customerService0', 'kefuHistoryList', 'afterSalesServiceManage', 'orders', 'members', 'content', 'decorate', 'decorate1', 'decorate2', 'pcDecorate', 'pcDecorateEdit', 'pcCustomPage']);
@@ -1684,6 +1730,11 @@ function normalizePageKey(key: string | null): PageKey {
     // pageTitles 尚无这两键，先在此自映射绕过标题门回落，pageTitles 补登后本行可删。
     storeWorkbench: 'storeWorkbench',
     accountSecuritySettings: 'accountSecuritySettings',
+    // FIX2-B 供应商采购三页：菜单在 selfServiceMenu、pageTitles 尚无此三键，
+    // 先在此自映射绕过标题门回落（同上先例），pageTitles 补登后本三行可删。
+    vendorPurchaseOrderManage: 'vendorPurchaseOrderManage',
+    vendorPurchaseReconciliationManage: 'vendorPurchaseReconciliationManage',
+    vendorPurchaseReturnManage: 'vendorPurchaseReturnManage',
   };
   if (aliasMap[key]) return aliasMap[key];
   return pageTitles[key] ? key : 'dashboard';
@@ -1956,6 +2007,7 @@ export default function App() {
       {page === 'aiGuideSettings' && <AiGuideSettings />}
       {page === 'opsCodeSettings' && <OpsCodeSettings />}
       {page === 'seoCheckManage' && <SeoCheckPage />}
+      {page === 'delayedTaskManage' && <DelayedTasks />}
       {page === 'aiMcpManage' && <AiMcpSettings />}
       {page === 'aiMcpSettings' && <AiMcpSettings />}
       {page === 'aiMcpApprovals' && <AiMcpApprovals />}
@@ -2243,6 +2295,9 @@ export default function App() {
       {page === 'shopGroupManage' && <ShopGroupManage />}
       {page === 'shopTipManage' && <ShopTipManage />}
       {page === 'purchaseOrderManage' && <PurchaseOrders />}
+      {page === 'vendorPurchaseOrderManage' && <PurchaseOrders />}
+      {page === 'vendorPurchaseReconciliationManage' && <PurchaseReconciliation />}
+      {page === 'vendorPurchaseReturnManage' && <PurchaseReturns />}
       {page === 'purchaseReceiptManage' && <PurchaseInbound />}
       {page === 'purchaseReturnManage' && <PurchaseReturns />}
       {page === 'purchaseReconciliationManage' && <PurchaseReconciliation />}

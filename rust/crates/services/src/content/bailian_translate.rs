@@ -55,13 +55,38 @@ impl BailianTranslateClient {
 
     /// 单条文本翻译（与火山客户端同签名，供翻译座位切换）。
     pub async fn translate_text(&self, target_language: &str, text: &str) -> Result<String> {
+        let value = self
+            .call(request_body(&self.model, target_language, text), text)
+            .await?;
+        parse_translation(&value)
+    }
+
+    /// 单条文本翻译并回传检测到的源语言码（客服消息翻译座位用，
+    /// 与火山 `translate_text_with_source` 同签名）。百炼接口本身不回
+    /// 源语言，靠同一次请求的 prompt 要求模型在 JSON 里附带
+    /// `source_language`（ISO 639-1 码）；模型未给或格式不符时回
+    /// `None`，不伪造（调用方按未识别处理）。
+    pub async fn translate_text_with_source(
+        &self,
+        target_language: &str,
+        text: &str,
+    ) -> Result<(String, Option<String>)> {
+        let value = self
+            .call(
+                request_body_with_source(&self.model, target_language, text),
+                text,
+            )
+            .await?;
+        parse_translation_with_source(&value)
+    }
+
+    async fn call(&self, body: serde_json::Value, text: &str) -> Result<serde_json::Value> {
         if text.trim().is_empty() {
             return Err(Error::biz(1001, "翻译文本不能为空"));
         }
         if text.chars().count() > 5000 {
             return Err(Error::biz(1001, "翻译文本单条不得超过5000字符"));
         }
-        let body = request_body(&self.model, target_language, text);
         let resp = reqwest::Client::new()
             .post(ENDPOINT)
             .bearer_auth(&self.api_key)
@@ -91,7 +116,7 @@ impl BailianTranslateClient {
                 format!("百炼翻译失败（HTTP {}{suffix}）", status.as_u16()),
             ));
         }
-        parse_translation(&value)
+        Ok(value)
     }
 }
 
@@ -162,6 +187,55 @@ fn parse_translation(value: &serde_json::Value) -> Result<String> {
         .ok_or_else(|| Error::biz(1001, "百炼翻译译文格式不符"))
 }
 
+/// 带源语言检测的请求体：在基础 prompt 上追加 `source_language` 要求。
+fn request_body_with_source(model: &str, target_language: &str, text: &str) -> serde_json::Value {
+    let mut body = request_body(model, target_language, text);
+    if let Some(system) = body["messages"][0]["content"].as_str() {
+        let system = format!(
+            "{system} Also detect the source language of the input text and include it as              \"source_language\" in the same JSON object, using a lowercase ISO 639-1 code              such as \"en\", \"ja\" or \"zh\"."
+        );
+        body["messages"][0]["content"] = serde_json::Value::String(system);
+    }
+    body
+}
+
+/// 解析带源语言的响应：译文口径同 [`parse_translation`]，源语言缺失/
+/// 格式不符回 `None`（不伪造）。
+fn parse_translation_with_source(
+    value: &serde_json::Value,
+) -> Result<(String, Option<String>)> {
+    let translation = parse_translation(value)?;
+    let content = value
+        .pointer("/choices/0/message/content")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
+    let source = serde_json::from_str::<serde_json::Value>(content)
+        .ok()
+        .and_then(|inner| {
+            inner
+                .get("source_language")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_ascii_lowercase())
+        })
+        .filter(|s| is_language_code(s));
+    Ok((translation, source))
+}
+
+/// 源语言码格式：2-3 字母 + 可选 -/_ 后缀（与客服翻译 is_language 同口径）。
+fn is_language_code(value: &str) -> bool {
+    let mut parts = value.splitn(2, ['-', '_']);
+    let head = parts.next().unwrap_or_default();
+    if !(2..=3).contains(&head.len()) || !head.chars().all(|c| c.is_ascii_alphabetic()) {
+        return false;
+    }
+    match parts.next() {
+        None => true,
+        Some(tail) => {
+            (2..=8).contains(&tail.len()) && tail.chars().all(|c| c.is_ascii_alphanumeric())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +256,39 @@ mod tests {
         assert_eq!(language_name("zh_TW"), "Traditional Chinese (zh-TW)");
         assert_eq!(language_name("zh"), "Simplified Chinese (zh)");
         assert_eq!(language_name("vi"), "vi");
+    }
+
+    #[test]
+    fn request_body_with_source_asks_for_source_language() {
+        let body = request_body_with_source("qwen-plus", "zh", "Hello");
+        let system = body["messages"][0]["content"].as_str().unwrap();
+        assert!(system.contains("source_language"));
+        assert!(system.contains("ISO 639-1"));
+        // 基础口径不变：模型/响应格式/目标语言照旧。
+        assert_eq!(body["model"], "qwen-plus");
+        assert_eq!(body["response_format"]["type"], "json_object");
+    }
+
+    #[test]
+    fn parse_translation_with_source_ok_missing_and_invalid() {
+        let ok = serde_json::json!({
+            "choices": [{"message": {"content": "{\"translations\":[\"你好\"],\"source_language\":\"EN\"}"}}]
+        });
+        let (text, source) = parse_translation_with_source(&ok).unwrap();
+        assert_eq!(text, "你好");
+        assert_eq!(source.as_deref(), Some("en"));
+        // 未给源语言：译文照常，源语言 None 不伪造。
+        let missing = serde_json::json!({
+            "choices": [{"message": {"content": "{\"translations\":[\"你好\"]}"}}]
+        });
+        let (_, source) = parse_translation_with_source(&missing).unwrap();
+        assert_eq!(source, None);
+        // 格式不符（整句语言名）：同样回 None。
+        let invalid = serde_json::json!({
+            "choices": [{"message": {"content": "{\"translations\":[\"你好\"],\"source_language\":\"English\"}"}}]
+        });
+        let (_, source) = parse_translation_with_source(&invalid).unwrap();
+        assert_eq!(source, None);
     }
 
     #[test]

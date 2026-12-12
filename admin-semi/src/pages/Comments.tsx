@@ -1,3 +1,4 @@
+import { useSearchTab } from '../search/navigation';
 import { useMemo, useState } from 'react';
 import {
   Avatar,
@@ -166,6 +167,7 @@ export default function Comments() {
   const { t } = useI18n();
   const columns = buildColumns(t);
   const [tab, setTab] = useState('all');
+  useSearchTab(setTab, ['all', 'pics']);
   const [reloadKey, setReloadKey] = useState(0);
   const [replyRow, setReplyRow] = useState<CommentRow | null>(null);
   const [replyContent, setReplyContent] = useState('');

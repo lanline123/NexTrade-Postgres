@@ -283,6 +283,16 @@ function normalizeShopId(value: unknown): number | null {
 export function urlFormat(params: string | { path: string; [key: string]: any }, _title?: string): string {
     if (!params) return "";
     if (typeof params === "string") {
+        // 站内信 link 存量为 JSON 字符串（如询价回复 {"path":"inquiry",...}）：
+        // 解析成对象再走下方 switch，避免把整串 JSON 当路由跳死链（FIX2-C）。
+        const raw = params.trim();
+        if (raw.startsWith("{")) {
+            try {
+                return urlFormat(JSON.parse(raw), _title);
+            } catch {
+                return "";
+            }
+        }
         return params;
     } else if (typeof params === "object" && Object.values(params).length) {
         // 地址栏参数
@@ -360,6 +370,13 @@ export function urlFormat(params: string | { path: string; [key: string]: any },
                 return params.link;
             case "order":
                 return `/pages/user/order/info?id=${params.id}`;
+            case "inquiry": {
+                // 询价回复站内信：H5 无买家询价列表/详情页（app.config 未注册），
+                // 新信带 productId 落商品详情；存量信只有询价 id，无真实落点，
+                // 返回空串由调用方不跳转（正文已可读），不跳死路由。
+                const productId = Number(params.productId ?? params.data?.productId);
+                return productId > 0 ? `/pages/product/index?id=${productId}` : "";
+            }
             case "reservationOrder": // 预约订单详情
                 return `/pages/store/order/reserveInfo?id=${params.id}`;
             default:

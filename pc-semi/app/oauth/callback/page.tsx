@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
+import { TwoFactorChallenge } from '@/components/oauth/TwoFactorChallenge';
 export default function OAuthCallbackPage() {
     const { t } = useTranslation();
   const [message, setMessage] = useState('正在完成第三方登录...');
+  const [challenge, setChallenge] = useState<{ ticket: string; returnUrl?: string } | null>(null);
 
   useEffect(() => {
     const run = async () => {
@@ -31,6 +33,12 @@ export default function OAuthCallbackPage() {
           throw new Error(json.msg || json.message || t('第三方登录失败'));
         }
         const data = json.data || {};
+        // 已绑定 TOTP 的既有账号：后端只回第二步挑战，不签发令牌。
+        if (data.needTwoFactor && data.twoFactorTicket) {
+          setChallenge({ ticket: data.twoFactorTicket, returnUrl: data.returnUrl });
+          setMessage('需要完成双因素验证');
+          return;
+        }
         const token = data.token || data.accessToken;
         if (!token) throw new Error('第三方登录未返回 token');
         localStorage.setItem('accessToken', token);
@@ -55,6 +63,9 @@ export default function OAuthCallbackPage() {
       <div className="pc-container">
         <div className="pc-static-card">
           <b>{message}</b>
+          {challenge ? (
+            <TwoFactorChallenge ticket={challenge.ticket} returnUrl={challenge.returnUrl} />
+          ) : null}
           <p><a href="/login">{t('返回登录')}</a></p>
         </div>
       </div>

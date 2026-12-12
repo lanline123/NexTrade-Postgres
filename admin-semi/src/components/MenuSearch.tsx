@@ -10,7 +10,7 @@ import {
   type GroupedSearchResults,
   type SearchResultItem,
 } from '../search/catalog';
-import { SEARCH_ANCHOR_PARAM, SEARCH_TAB_PARAM } from '../search/navigation';
+import { SEARCH_ANCHOR_PARAM, SEARCH_FALLBACK_PARAM, SEARCH_TAB_PARAM } from '../search/navigation';
 
 /**
  * 功能检索（页面 / 页签 / 设置项三级直达）。
@@ -161,6 +161,7 @@ export default function MenuSearch({
     const params: Record<string, string> = {};
     if (item.tab) params[SEARCH_TAB_PARAM] = item.tab;
     if (item.anchor) params[SEARCH_ANCHOR_PARAM] = item.anchor;
+    if (item.fallbackAnchor) params[SEARCH_FALLBACK_PARAM] = item.fallbackAnchor;
     onNavigate(item.page, Object.keys(params).length ? params : undefined);
   };
 

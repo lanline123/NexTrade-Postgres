@@ -144,6 +144,44 @@ pub fn normalize_pay_method(raw: Option<&str>) -> Option<String> {
         .then(|| code.to_string())
 }
 
+/// 管理端线下收款作用域（登记/预览/审核/详情/列表共用同一判定）。
+///
+/// 供应商账号没有店铺维度：旧口径 `scoped_shop_id()` 对供应商返回
+/// `Some(0)`，与平台自营订单 `shop_id = 0` 重合，供应商可登记/审核
+/// 自营线下单。本类型把三类账号拆开，供应商只认订单 `vendor_id`
+/// 归属，绝不与自营 `shop_id = 0` 比对；作用域缺失（店铺型账号未绑
+/// 店、供应商令牌无 vendor_id）一律 `Denied` fail-closed。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OfflineClaimScope {
+    /// 平台账号（含自营运营）：不限店铺/供应商。
+    Platform,
+    /// 店铺账号：仅本店订单（`shop_id > 0`）。
+    Shop(i32),
+    /// 供应商账号：仅 `vendor_id` 归属本供应商的订单。
+    Vendor(i32),
+    /// 作用域缺失：拒绝一切。
+    Denied,
+}
+
+impl OfflineClaimScope {
+    /// 是否可操作该订单（认款单以其订单的 shop/vendor 归属判定；
+    /// 订单缺失时 vendor_id 传 `None`，供应商即被拒）。
+    #[must_use]
+    pub fn can_access_order(&self, shop_id: i32, vendor_id: Option<i32>) -> bool {
+        match *self {
+            Self::Platform => true,
+            Self::Shop(scope) => scope > 0 && shop_id == scope,
+            Self::Vendor(scope) => scope > 0 && vendor_id == Some(scope),
+            Self::Denied => false,
+        }
+    }
+
+    #[must_use]
+    pub fn is_denied(&self) -> bool {
+        matches!(self, Self::Denied)
+    }
+}
+
 /// 订单列表/详情「确认收款」入口门（【原版有·v5.8.67】
 /// `availableActions.confirmOfflinePayment`）。
 ///
@@ -217,6 +255,45 @@ pub fn validate_register(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scope_vendor_cannot_touch_self_operated_order() {
+        // 自营单 shop_id=0、无 vendor 归属：供应商被拒（旧 Some(0) 口径会放行）
+        let vendor = OfflineClaimScope::Vendor(3);
+        assert!(!vendor.can_access_order(0, None));
+        assert!(!vendor.can_access_order(0, Some(0)));
+        // 他人供应商单 / 商家单同样被拒
+        assert!(!vendor.can_access_order(0, Some(4)));
+        assert!(!vendor.can_access_order(9, None));
+        // 订单缺失（vendor 归属未知）被拒
+        assert!(!vendor.can_access_order(9, None));
+    }
+
+    #[test]
+    fn scope_vendor_own_order_and_platform_allowed() {
+        // 自己 vendor 归属单放行（无论挂自营还是商家店铺）
+        let vendor = OfflineClaimScope::Vendor(3);
+        assert!(vendor.can_access_order(0, Some(3)));
+        assert!(vendor.can_access_order(9, Some(3)));
+        // 平台放行自营单与任意单
+        assert!(OfflineClaimScope::Platform.can_access_order(0, None));
+        assert!(OfflineClaimScope::Platform.can_access_order(9, Some(3)));
+    }
+
+    #[test]
+    fn scope_shop_and_denied_fail_closed() {
+        let shop = OfflineClaimScope::Shop(9);
+        assert!(shop.can_access_order(9, None));
+        assert!(shop.can_access_order(9, Some(3)));
+        // 店铺账号碰自营单 / 他店单被拒
+        assert!(!shop.can_access_order(0, None));
+        assert!(!shop.can_access_order(8, None));
+        // 缺失作用域与非法 0 作用域一律拒绝
+        assert!(!OfflineClaimScope::Denied.can_access_order(0, None));
+        assert!(!OfflineClaimScope::Shop(0).can_access_order(0, None));
+        assert!(!OfflineClaimScope::Vendor(0).can_access_order(0, Some(0)));
+        assert!(OfflineClaimScope::Denied.is_denied());
+    }
 
     #[test]
     fn confirm_gate_matrix() {

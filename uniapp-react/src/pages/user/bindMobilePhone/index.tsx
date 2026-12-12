@@ -80,6 +80,14 @@ export default function BindMobilePhone() {
                     : storedOpenData;
             const payload = { ...form, openData };
             const result: any = await bindMobilePhone(payload);
+            // 合并到已绑定 TOTP 的既有账号：后端只回挑战对象不签发令牌。
+            if (result?.needTwoFactor && result?.twoFactorTicket) {
+                Taro.setStorageSync("pendingTwoFactorTicket", result.twoFactorTicket);
+                Taro.setStorageSync("openData", "");
+                setAuthType("");
+                Taro.redirectTo({ url: "/pages/login/index" });
+                return;
+            }
             setToken(result);
             void getUserInfo();
             setAuthType("");

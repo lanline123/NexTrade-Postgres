@@ -670,6 +670,12 @@ pub struct AftersalesVO {
     pub vendor_id: Option<i32>,
     /// 关闭/拒绝子类型
     pub close_type: i32,
+    /// 部分退款范围（v6.0.1）：0 普通售后 1 商品款 2 单独退运费；
+    /// admin 审核面据此标识退运费单并走专用审核端点。
+    pub refund_scope: i32,
+    /// 买家申请金额（部分退款 scope>0 时下发，普通售后为 null）；
+    /// 退运费审核同意金额预填与上限均以此为准，不得用明细求和（无明细行）。
+    pub apply_amount: Option<Decimal>,
 
     // *** 派生字段 ***
     /// 状态名称
@@ -719,6 +725,22 @@ mod tests {
             vendor_id,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn vo_serializes_shipping_refund_fields_camel_case() {
+        // FIX2-A：admin 退运费标识/申请金额下发契约（refundScope/applyAmount）
+        let vo = AftersalesVO {
+            refund_scope: 2,
+            apply_amount: Some(Decimal::new(1250, 2)),
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&vo).expect("serialize");
+        assert_eq!(json["refundScope"], 2);
+        assert_eq!(json["applyAmount"], "12.50");
+        let plain = serde_json::to_value(AftersalesVO::default()).expect("serialize");
+        assert_eq!(plain["refundScope"], 0);
+        assert!(plain["applyAmount"].is_null());
     }
 
     #[test]

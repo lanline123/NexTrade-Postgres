@@ -176,7 +176,11 @@ export default function Enquiries() {
         }
         visible={Boolean(replyTarget)}
         confirmLoading={replySaving}
-        onOk={submitReply}
+        onOk={
+          replyTarget && Number(replyTarget.status) === 1
+            ? () => setReplyTarget(null)
+            : submitReply
+        }
         onCancel={() => setReplyTarget(null)}
         okText={replyTarget && Number(replyTarget.status) === 1 ? t('关闭') : t('提交回复')}
       >

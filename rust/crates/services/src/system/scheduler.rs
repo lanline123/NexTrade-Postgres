@@ -565,6 +565,14 @@ async fn profit_sharing_schedule_loop(repos: Arc<Repositories>) {
             );
         }
 
+        // 1.5 自动分账（FIX3-B 接线 autoProfitSharingEnabled/Days）：
+        // 开关显式 1 时，把创建超过 autoProfitSharingDays 天（默认 7）
+        // 仍待分账（status=0）的订单逐单走 submit_batch 提交渠道；
+        // 默认关（种子 0）时整步跳过，现行行为不变。单单失败记 warn
+        // 下周期重试，不阻断其它订单（submit_batch 自身幂等口径：
+        // 只处理 status IN (0,3) 行）。
+        run_auto_profit_sharing(&repos).await;
+
         // 2. 通道依赖类的积压可见性（凭据接入后在此接真实查单/提交）
         let processing: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM profit_sharing_order WHERE status = 1",
@@ -600,6 +608,62 @@ async fn profit_sharing_schedule_loop(repos: Arc<Repositories>) {
             tracing::warn!(
                 "分账调度：通道依赖积压（待商户凭据接入后自动处理，见 docs/PAYMENT-CHANNELS.md）                 —— 处理中分账 {processing}、待完结 {unfinished}、待重试 {failed}、                 回退中 {returns}、线上提现待查 {withdraws}"
             );
+        }
+    }
+}
+
+/// 自动分账天数解析（纯函数）：缺失/非法/非正回退规格默认 7 天。
+#[must_use]
+pub fn auto_profit_sharing_days(raw: Option<&str>) -> i64 {
+    parse_positive_i64(raw).unwrap_or(7)
+}
+
+/// 自动分账一轮（FIX3-B）：开关关直接返回；开则提交到期订单。
+pub async fn run_auto_profit_sharing(repos: &Arc<Repositories>) {
+    let enabled = repos
+        .system
+        .config_basic
+        .find_by_code("autoProfitSharingEnabled")
+        .await
+        .ok()
+        .flatten();
+    if !nextrade_core::models::system::switch_gate::switch_explicitly_on(enabled.as_deref()) {
+        return;
+    }
+    let days_raw = repos
+        .system
+        .config_basic
+        .find_by_code("autoProfitSharingDays")
+        .await
+        .ok()
+        .flatten();
+    let days = auto_profit_sharing_days(days_raw.as_deref());
+    let cutoff_text = chrono::DateTime::from_timestamp(
+        chrono::Utc::now().timestamp() - days * 86_400,
+        0,
+    )
+    .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
+    .unwrap_or_default();
+    let order_ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT DISTINCT order_id FROM profit_sharing_order \
+         WHERE status = 0 AND is_del = 0 AND create_time <= $1 \
+         ORDER BY order_id LIMIT 50",
+    )
+    .bind(&cutoff_text)
+    .fetch_all(&repos.pool)
+    .await
+    .unwrap_or_default();
+    if order_ids.is_empty() {
+        return;
+    }
+    let svc = crate::payment::profit_sharing::ProfitSharingService::new(repos.clone());
+    for order_id in order_ids {
+        let param = nextrade_core::models::payment::profit_sharing::ProfitSharingSubmitParam {
+            settlement_ids: Some(vec![order_id]),
+        };
+        match svc.submit_batch(&param).await {
+            Ok(()) => tracing::info!("自动分账已提交 order={order_id}"),
+            Err(e) => tracing::warn!("自动分账提交失败 order={order_id}: {e}"),
         }
     }
 }
@@ -1006,6 +1070,14 @@ mod tests {
         assert_eq!(parse_positive_days(Some("0.5")), Some(43_200));
         assert_eq!(parse_positive_days(Some("0")), None);
         assert_eq!(parse_positive_days(None), None);
+    }
+
+    #[test]
+    fn auto_profit_sharing_days_defaults_to_seven() {
+        assert_eq!(auto_profit_sharing_days(Some("3")), 3);
+        assert_eq!(auto_profit_sharing_days(Some("0")), 7);
+        assert_eq!(auto_profit_sharing_days(Some("abc")), 7);
+        assert_eq!(auto_profit_sharing_days(None), 7);
     }
 
     #[test]

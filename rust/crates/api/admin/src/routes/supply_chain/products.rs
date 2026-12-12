@@ -1,20 +1,25 @@
 //! TD-003 拆分：supply_chain 子模块 —— 供应商商品。
 
 use axum::{
-    extract::{Query, State}, Json,
+    extract::{Extension, Query, State}, Json,
 };
 use serde_json::{json, Value};
 use sqlx::{Postgres, QueryBuilder, Row};
 use nextrade_core::Error;
-use nextrade_security::web::{ok, ApiResult, AppError};
+use nextrade_security::web::{ok, ApiResult, AppError, TenantContext};
 
 use crate::AdminState;
 
 use super::common::*;
 
 // ————————————————— supplier product —————————————————
-pub(super) async fn product_list(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
-    ok(list_table(&state, "vendor_product", &q, false).await?)
+pub(super) async fn product_list(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
+    // 供应商账号只看本家商品（自助维护进货开关/价的列表面）。
+    ok(list_table_vendor_scoped(&state, "vendor_product", &q, &tenant).await?)
 }
 /// 建单选品专用查询（采购单「添加商品」弹窗契约）：按 vendor 过滤、
 /// SKU 级行、驼峰字段。历史实现复用通用列表（vendor_product 关系行
@@ -32,7 +37,7 @@ pub(super) async fn product_selection(State(state): State<AdminState>, Query(q):
     );
     cq.push_bind(vendor_id);
     let mut rq: QueryBuilder<'_, Postgres> = QueryBuilder::new(
-        "SELECT s.id AS sku_row_id, s.source_sku_id, vp.source_product_id, vp.product_name, vp.pic_thumb, s.sku_attr_val, s.sku_stock, s.min_purchase_qty, s.supply_price, s.purchase_price, vp.purchase_enabled AS product_purchase_enabled, s.purchase_enabled AS sku_purchase_enabled, c.category_name FROM vendor_product_sku s JOIN vendor_product vp ON vp.id = s.vendor_product_id LEFT JOIN category c ON c.category_id = vp.product_category_id WHERE s.is_del = 0 AND vp.is_del = 0 AND vp.vendor_id = ",
+        "SELECT s.id AS sku_row_id, s.source_sku_id, vp.source_product_id, vp.product_name, vp.pic_thumb, s.sku_attr_val, s.sku_stock, s.min_purchase_qty, s.supply_price, s.purchase_price, vp.purchase_enabled AS product_purchase_enabled, s.purchase_enabled AS sku_purchase_enabled, v.source_type AS vendor_source_type, v.purchase_enabled AS vendor_purchase_enabled, c.category_name FROM vendor_product_sku s JOIN vendor_product vp ON vp.id = s.vendor_product_id JOIN vendor v ON v.vendor_id = vp.vendor_id LEFT JOIN category c ON c.category_id = vp.product_category_id WHERE s.is_del = 0 AND vp.is_del = 0 AND vp.vendor_id = ",
     );
     rq.push_bind(vendor_id);
     if let Some(status) = q.status {
@@ -89,16 +94,50 @@ pub(super) async fn product_selection(State(state): State<AdminState>, Query(q):
                 "purchasePrice": row.try_get::<rust_decimal::Decimal, _>("purchase_price").map(|d| d.to_string()).unwrap_or_else(|_| "0".to_string()),
                 "purchaseEnabled": row.try_get::<i32, _>("product_purchase_enabled").unwrap_or(0),
                 "skuPurchaseEnabled": row.try_get::<i32, _>("sku_purchase_enabled").unwrap_or(1),
+                // FIX2-B：选品面据此判定双模式资格（入驻+已开进货时
+                // 商品/规格双开关缺一即置灰标识，不再选完建单才被拒）。
+                "vendorSourceType": row.try_get::<i32, _>("vendor_source_type").unwrap_or(2),
+                "vendorPurchaseEnabled": row.try_get::<i32, _>("vendor_purchase_enabled").unwrap_or(0),
             })
         })
         .collect();
     ok(json!({"records": records, "total": total, "page": page, "size": size}))
 }
-pub(super) async fn product_detail(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
-    ok(detail_table(&state, "vendor_product", q.id.unwrap_or(0)).await?)
+pub(super) async fn product_detail(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
+    let id = q.id.unwrap_or(0);
+    ensure_vendor_owns_doc(&state, "vendor_product", id, &tenant).await?;
+    let mut detail = detail_table(&state, "vendor_product", id).await?;
+    // FIX2-B：附规格行（进货价/规格进货开关维护面数据源；原详情
+    // 只有商品行，前端无从维护规格级进货价）。
+    let skus = sqlx::query(
+        "SELECT id, source_sku_id, sku_attr_val, sku_sn, sku_stock, min_purchase_qty, \
+         supply_price, purchase_price, purchase_enabled, supplier_sku_code \
+         FROM vendor_product_sku WHERE vendor_product_id = $1 AND is_del = 0 ORDER BY id",
+    )
+    .bind(id)
+    .fetch_all(&state.repos.pool)
+    .await
+    .map_err(db)?;
+    if let Some(obj) = detail.as_object_mut() {
+        obj.insert(
+            "skus".into(),
+            Value::Array(skus.iter().map(row_to_json).collect()),
+        );
+    }
+    alias_detail_with_items(&mut detail, &["skus"]);
+    ok(detail)
 }
-pub(super) async fn product_status(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn product_status(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
+    ensure_vendor_owns_doc(&state, "vendor_product", id, &tenant).await?;
     let status = body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32;
     sqlx::query("UPDATE vendor_product SET product_state=$1 WHERE id=$2")
         .bind(status)
@@ -108,7 +147,18 @@ pub(super) async fn product_status(State(state): State<AdminState>, Json(body): 
         .map_err(db)?;
     ok(())
 }
-pub(super) async fn product_delete(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn product_delete(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    ensure_vendor_owns_doc(
+        &state,
+        "vendor_product",
+        body.get("id").and_then(Value::as_i64).unwrap_or(0),
+        &tenant,
+    )
+    .await?;
     sqlx::query("UPDATE vendor_product SET is_del=1 WHERE id=$1")
         .bind(body.get("id").and_then(Value::as_i64).unwrap_or(0))
         .execute(&state.repos.pool)
@@ -118,8 +168,25 @@ pub(super) async fn product_delete(State(state): State<AdminState>, Json(body): 
 }
 pub(super) async fn product_batch_delete(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
+    if tenant.is_vendor_account() {
+        let ids = body
+            .get("ids")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for id in &ids {
+            ensure_vendor_owns_doc(
+                &state,
+                "vendor_product",
+                id.as_i64().unwrap_or(0),
+                &tenant,
+            )
+            .await?;
+        }
+    }
     let ids = body
         .get("ids")
         .and_then(Value::as_array)
@@ -133,14 +200,34 @@ pub(super) async fn product_batch_delete(
     }
     ok(())
 }
-pub(super) async fn product_save(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<i64> {
+pub(super) async fn product_save(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<i64> {
+    guard_vendor_product_save(&tenant, &body)?;
     save_supplier_product(&state, &body).await
+}
+
+/// 供应商账号保存商品时 vendorId 必须为本家（防挂到别家名下）。
+fn guard_vendor_product_save(tenant: &TenantContext, body: &Value) -> Result<(), AppError> {
+    if let Some(scope) = vendor_scope_of(tenant)? {
+        let vendor_id = body.get("vendorId").and_then(Value::as_i64).unwrap_or(0) as i32;
+        if vendor_id != scope {
+            return Err(AppError(Error::Forbidden(
+                "供应商账号只能维护本家商品".to_string(),
+            )));
+        }
+    }
+    Ok(())
 }
 
 pub(super) async fn product_batch_save(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
+    guard_vendor_product_save(&tenant, &body)?;
     let products = body
         .get("products")
         .and_then(Value::as_array)

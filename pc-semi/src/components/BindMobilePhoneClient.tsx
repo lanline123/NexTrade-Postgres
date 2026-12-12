@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { Button, Card, Toast, Typography } from '@douyinfe/semi-ui';
 
 import { useTranslation } from 'react-i18next';
+import { TwoFactorChallenge } from '@/components/oauth/TwoFactorChallenge';
 export default function BindMobilePhoneClient() {
     const { t } = useTranslation();
   const [registType, setRegistType] = useState<'mobile' | 'mail'>('mobile');
@@ -31,6 +32,7 @@ export default function BindMobilePhoneClient() {
   // 后端走「授权归属到手机号账号 / 以手机号建号」并返回登录 JWT。无此数据时
   // 为原有已登录用户换绑手机流程，行为不变。
   const [wechatOpenData, setWechatOpenData] = useState<Record<string, unknown> | null>(null);
+  const [twoFactorTicket, setTwoFactorTicket] = useState('');
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 
@@ -125,6 +127,18 @@ export default function BindMobilePhoneClient() {
       if (!response.ok || (json.code !== undefined && json.code !== 0)) {
         throw new Error(json.msg || json.message || t('绑定失败'));
       }
+      // 合并到已绑定 TOTP 的既有账号：后端只回第二步挑战对象，
+      // 不签发令牌；验证通过后再进会员中心。
+      if (json?.data?.needTwoFactor && json?.data?.twoFactorTicket) {
+        try {
+          sessionStorage.removeItem('wechatBindOpenData');
+        } catch {
+          /* 忽略 */
+        }
+        setTwoFactorTicket(json.data.twoFactorTicket);
+        setSaving(false);
+        return;
+      }
       Toast.success({ content: '绑定成功' });
       if (wechatOpenData) {
         // 微信首登：bindMobile 返回会员 JWT，存令牌后进会员中心完成登录
@@ -156,6 +170,9 @@ export default function BindMobilePhoneClient() {
         <div className="register-info">
           <div className="title">{t('绑定手机')}</div>
 
+          {twoFactorTicket ? (
+            <TwoFactorChallenge ticket={twoFactorTicket} returnUrl="/member" />
+          ) : (
           <form className="form-body" onSubmit={submit}>
             {registType === 'mobile' ? (
               <div className="el-form-item">
@@ -236,6 +253,7 @@ export default function BindMobilePhoneClient() {
               </div>
             </div>
           </form>
+          )}
 
           <div className="login-box">
             <Link className="font-color" href="/member/security">

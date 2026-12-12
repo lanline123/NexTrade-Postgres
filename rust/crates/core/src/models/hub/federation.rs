@@ -310,9 +310,7 @@ pub struct HubCredential {
     pub peer_base_url: String,
     pub cred_name: String,
     pub access_key: String,
-    #[serde(skip_serializing)]
     pub secret_hash: String,
-    #[serde(skip_serializing)]
     pub secret_enc: String,
     pub scopes: i64,
     pub scope_all_shops: i16,
@@ -1570,6 +1568,12 @@ pub struct SsoCallbackVO {
     pub global_member_id: String,
     /// 本次是否新建了影子账号。
     pub created: bool,
+    /// 双因素第二步挑战：既有账号已绑定 TOTP 且会员开关开启时只回
+    /// 挑战（令牌字段为空串），前端凭 ticket 调 twoFactorVerify。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub need_two_factor: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub two_factor_ticket: Option<String>,
 }
 
 /// 管理端：SSO 请求列表查询。

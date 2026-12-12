@@ -188,7 +188,12 @@ export default function RegisterClient({
           // 未扫码时后端回业务错误（1001 未登录），属轮询常态，继续等
           if (event?.code !== undefined && event.code !== 0) return;
           const data = event?.data || event;
-          if (data?.type === 1 && data?.token) {
+          if (data?.type === 1 && data?.needTwoFactor && data?.twoFactorTicket) {
+            // 已绑定 TOTP 的既有账号扫码：暂存 ticket 转登录页完成挑战。
+            stopWechat();
+            sessionStorage.setItem('pendingTwoFactorTicket', data.twoFactorTicket);
+            window.location.replace('/login');
+          } else if (data?.type === 1 && data?.token) {
             stopWechat();
             localStorage.setItem('accessToken', data.token);
             document.cookie = `accessToken=${encodeURIComponent(data.token)}; path=/; max-age=604800; SameSite=Lax`;

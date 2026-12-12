@@ -344,22 +344,8 @@ impl PayService {
                     if trade_state.eq_ignore_ascii_case("S") {
                         let paylog_svc =
                             crate::payment::paylog::PaylogService::new(self.repos.clone());
-                        // notify_data 落合并后的定位元信息（保留下单存的
-                        // hfReqDate 并入查单拿到的 hf_seq_id），供退款定位
-                        let existing = self
-                            .repos
-                            .payment
-                            .paylog
-                            .find_original_by_pay_sn(&pay_sn)
-                            .await
-                            .ok()
-                            .flatten()
-                            .map(|p| p.notify_data)
-                            .unwrap_or_default();
-                        let meta_json =
-                            crate::payment::huifu::merge_huifu_meta(&existing, &trade_no, "");
                         paylog_svc
-                            .mark_paid_by_pay_sn(&pay_sn, &trade_no, &meta_json)
+                            .mark_paid_by_pay_sn(&pay_sn, &trade_no, "checkStatus汇付查单兜底")
                             .await?;
                         if let Err(e) = paylog_svc.settle_claimed(&pay_sn, &trade_no).await {
                             tracing::warn!("checkStatus 汇付查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
@@ -1310,11 +1296,9 @@ impl PayService {
         let pay_code = paylog.pay_code.as_str();
         let pay_sn = paylog.pay_sn.as_str();
         // 拉卡拉退款以 origin_out_trade_no（pay_sn）定位、origin_trade_no
-        // 仅可选（原版口径），不因交易号缺失拦截；汇付退款同理有
-        // org_hf_seq_id 元信息 / paySn 兜底定位（v6 口径），不拦截。
+        // 仅可选（原版口径），不因交易号缺失拦截。
         if paylog.transaction_id.trim().is_empty()
             && !crate::payment::lakala::is_lakala_pay_code(pay_code)
-            && !crate::payment::huifu::is_huifu_pay_code(pay_code)
         {
             return Err(Error::biz(500, "原支付交易号缺失，无法退款"));
         }
@@ -2167,6 +2151,32 @@ impl PayService {
         }
     }
 
+    /// 通用渠道网关密钥：优先 `{pay_code}GatewayKey`，云支付回落到 EP37/38
+    /// 规格落库键 `yunpaySecretKey`（FIX3-A 对齐：admin 座位配的商户密钥须被消费），
+    /// 最后共享键 `payChannelGatewayKey`。
+    async fn generic_channel_key(&self, pay_code: &str) -> Result<String> {
+        if let Some(v) = self
+            .config_value(&format!("{pay_code}GatewayKey"))
+            .await?
+            .filter(|v| !v.trim().is_empty())
+        {
+            return Ok(v);
+        }
+        if pay_code == "yunpay" {
+            if let Some(v) = self
+                .config_value("yunpaySecretKey")
+                .await?
+                .filter(|v| !v.trim().is_empty())
+            {
+                return Ok(v);
+            }
+        }
+        Ok(self
+            .config_value("payChannelGatewayKey")
+            .await?
+            .unwrap_or_default())
+    }
+
     async fn generic_channel_create(
         &self,
         order: &PayOrderRow,
@@ -2181,11 +2191,7 @@ impl PayService {
                 .await?
                 .ok_or_else(|| Error::biz(1001, format!("支付渠道 {pay_code} 未配置网关地址")))?,
         };
-        let key = self
-            .config_value(&format!("{pay_code}GatewayKey"))
-            .await?
-            .or(self.config_value("payChannelGatewayKey").await?)
-            .unwrap_or_default();
+        let key = self.generic_channel_key(pay_code).await?;
         let currency = self
             .config_value("payChannelCurrency")
             .await?
@@ -2196,7 +2202,7 @@ impl PayService {
         } else {
             format!("{}/api/order/pay/notify/{pay_code}", pc_domain.trim_end_matches('/'))
         };
-        let req = serde_json::json!({
+        let mut req = serde_json::json!({
             "paySn": pay_sn,
             "channel": pay_code,
             "amount": order.unpaid_amount.to_string(),
@@ -2205,6 +2211,16 @@ impl PayService {
             "clientType": client_type,
             "notifyUrl": notify_url
         });
+        // FIX3-A 对齐：云支付商户号读 EP37/38 规格落库键 `yunpayUid` 并随下单提交。
+        if pay_code == "yunpay" {
+            if let Some(uid) = self
+                .config_value("yunpayUid")
+                .await?
+                .filter(|v| !v.trim().is_empty())
+            {
+                req["merchantId"] = serde_json::Value::String(uid.trim().to_string());
+            }
+        }
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(25))
             .build()
@@ -2266,11 +2282,7 @@ impl PayService {
                 None => return Err(Error::biz(1001, format!("支付渠道 {pay_code} 未配置退款地址"))),
             },
         };
-        let key = self
-            .config_value(&format!("{pay_code}GatewayKey"))
-            .await?
-            .or(self.config_value("payChannelGatewayKey").await?)
-            .unwrap_or_default();
+        let key = self.generic_channel_key(pay_code).await?;
         let req = serde_json::json!({
             "paySn": pay_sn,
             "refundSn": refund_sn,

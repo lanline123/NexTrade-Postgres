@@ -26,7 +26,6 @@ import { mockOrderPage } from '../mock';
 import type { OrderRow, PageResult } from '../types';
 import AdminPage from '../framework/AdminPage';
 import OrderDetailModal from '../components/OrderDetailModal';
-import OfflinePaymentConfirmModal from '../components/OfflinePaymentConfirmModal';
 import ProactiveRefundModal from '../components/ProactiveRefundModal';
 import { WriteOffModal } from '../components/OrderExtraDialogs';
 import {
@@ -176,12 +175,6 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   const [detailId, setDetailId] = useState<number | undefined>(undefined);
   // 主动退款【我方新增】：已支付且待发货/已发货/已完成的订单可发起
   const [proactiveOrderId, setProactiveOrderId] = useState<number | null>(null);
-  // 确认收款【原版有·v5.8.67】：availableActions.confirmOfflinePayment 下发时行内入口
-  const [offlineConfirm, setOfflineConfirm] = useState<{
-    orderId: number;
-    claimId?: number;
-    claimStatus?: number | null;
-  } | null>(null);
   const [writeOffOpen, setWriteOffOpen] = useState(false);
   // 批量操作（对齐旧版：添加标记 / 订单批量发货 / Excel批量发货）
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
@@ -644,12 +637,16 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
                       {record.payStatusName ? t(record.payStatusName) : '-'}
                     </Tag>
                   </Space>
-                  {record.afterSalesIng ||
+                  {record.fundMode === 2 ||
+                  record.afterSalesIng ||
                   record.paidCancelRefundStatus === 0 ||
                   record.paidCancelRefundStatus === 1 ||
                   record.paidCancelRefundStatus === 2 ||
                   record.isGiftOrder ? (
                     <Space spacing={4} wrap>
+                      {record.fundMode === 2 ? (
+                        <Tag color="purple">{t(record.fundModeName || '总部统收')}</Tag>
+                      ) : null}
                       {record.afterSalesIng ? <Tag color="orange">{t('售后中')}</Tag> : null}
                       {record.paidCancelRefundStatus === 0 || record.paidCancelRefundStatus === 1 ? (
                         <Tag color="orange">{t('买家取消退款中')}</Tag>
@@ -704,23 +701,6 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
                   {record.orderStatus === 1 && (
                     <Button theme="borderless" size="small" onClick={() => remindDeliver(record)}>
                       {t('催发货')}
-                    </Button>
-                  )}
-                  {/* 确认收款【原版有·v5.8.67】：待审核认款走审核，未申报走登记入账 */}
-                  {record.availableActions?.confirmOfflinePayment && (
-                    <Button
-                      theme="borderless"
-                      size="small"
-                      type="danger"
-                      onClick={() =>
-                        setOfflineConfirm({
-                          orderId: record.orderId,
-                          claimId: record.offlinePaymentClaimId || undefined,
-                          claimStatus: record.offlinePaymentClaimStatus,
-                        })
-                      }
-                    >
-                      {t('确认收款')}
                     </Button>
                   )}
                   {/* 主动退款【我方新增】：已支付（2）/退款中（3）且待发货/已发货/已完成 */}
@@ -781,19 +761,6 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
         onCancel={() => setDetailOpen(false)}
         onChanged={reload}
       />
-
-      {offlineConfirm && (
-        <OfflinePaymentConfirmModal
-          orderId={offlineConfirm.orderId}
-          claimId={offlineConfirm.claimId}
-          claimStatus={offlineConfirm.claimStatus}
-          onClose={() => setOfflineConfirm(null)}
-          onSaved={() => {
-            setOfflineConfirm(null);
-            reload();
-          }}
-        />
-      )}
 
       <ProactiveRefundModal
         visible={proactiveOrderId !== null}

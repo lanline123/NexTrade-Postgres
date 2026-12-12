@@ -25,8 +25,9 @@ use serde_json::{json, Value};
 use nextrade_common::utils::now_seconds;
 use nextrade_core::entities::o2o::ShopSfDeliveryConfig;
 use nextrade_core::models::o2o::sf_city::{
-    check_call_gate, decide_callback, local_status_of, sf_status_is_terminal, CallbackDecision,
-    SfCallParam, SfCallResult, SfPlatformConfig, SfPlatformConfigSaveParam, SfShopConfigSaveParam,
+    call_state, check_call_gate, decide_callback, local_status_of, sf_call_state_label,
+    sf_status_is_terminal, sf_status_label, CallbackDecision, SfCallParam, SfCallResult,
+    SfOrderStatusVO, SfPlatformConfig, SfPlatformConfigSaveParam, SfShopConfigSaveParam,
     SfShopGate, PLATFORM_CFG_CODES,
 };
 use nextrade_core::{Error, Result};
@@ -355,6 +356,86 @@ impl SfCityService {
             sf_distance: row.sf_distance,
             message: message.to_string(),
         }
+    }
+
+    /// admin 订单顺丰状态（FIX2-B）：`sf_*` 字段下发 + 门禁判定回显，
+    /// 前端据此置灰呼叫/取消/查状态并展示原因。无派送单不报错，
+    /// 回 `has_delivery_order=false`（普通快递单打开详情不该吃错误）。
+    /// 店铺账号跨店查看 Forbidden（与呼叫同作用域口径）。
+    pub async fn order_status(
+        &self,
+        p: &SfCallParam,
+        shop_scope: Option<i32>,
+    ) -> Result<SfOrderStatusVO> {
+        let platform = self.platform_config().await?;
+        let row = if let Some(id) = p.delivery_order_id {
+            self.repo().find_delivery(id).await?
+        } else if let Some(order_id) = p.order_id {
+            self.repo().find_delivery_by_order_id(order_id).await?
+        } else {
+            None
+        };
+        let Some(row) = row else {
+            return Ok(SfOrderStatusVO {
+                platform_enabled: platform.enabled,
+                credentials_configured: platform.has_credentials(),
+                sf_status_label: sf_status_label(None).to_string(),
+                sf_call_state_label: sf_call_state_label(None).to_string(),
+                gate_reason: Some("该订单无同城派送单，暂不可呼叫顺丰骑手".to_string()),
+                ..Default::default()
+            });
+        };
+        if let Some(scope) = shop_scope {
+            if row.shop_id != scope {
+                return Err(Error::Forbidden(
+                    "该派送单不属于本店，无权查看顺丰同城配送状态".to_string(),
+                ));
+            }
+        }
+        let shop_cfg = self.repo().find_shop_config(row.shop_id).await?;
+        let gate = shop_cfg.as_ref().map(|c| SfShopGate {
+            enabled: c.enabled == 1,
+            bind_status: c.bind_status,
+            sf_shop_id: c.sf_shop_id.clone().unwrap_or_default(),
+        });
+        let already_accepted = row.sf_call_state == Some(call_state::ACCEPTED)
+            && !row.sf_order_id.as_deref().unwrap_or_default().is_empty();
+        let terminal = row.sf_status.is_some_and(sf_status_is_terminal);
+        let (can_call, gate_reason) = if already_accepted && !terminal {
+            (false, Some("顺丰同城已受理，无需重复呼叫".to_string()))
+        } else if terminal {
+            (false, Some("顺丰同城订单已终态（已送达/已取消），不可再呼叫".to_string()))
+        } else {
+            match check_call_gate(&platform, gate.as_ref()) {
+                Ok(()) => (true, None),
+                Err(reject) => (false, Some(reject.message().to_string())),
+            }
+        };
+        Ok(SfOrderStatusVO {
+            has_delivery_order: true,
+            delivery_order_id: Some(row.delivery_order_id),
+            delivery_order_sn: Some(row.delivery_order_sn.clone()),
+            order_id: Some(row.order_id),
+            shop_id: Some(row.shop_id),
+            delivery_status: Some(row.status),
+            carrier_type: Some(row.carrier_type),
+            sf_order_id: row.sf_order_id.clone(),
+            sf_bill_id: row.sf_bill_id.clone(),
+            sf_status: row.sf_status,
+            sf_status_label: sf_status_label(row.sf_status).to_string(),
+            sf_call_state: row.sf_call_state,
+            sf_call_state_label: sf_call_state_label(row.sf_call_state).to_string(),
+            sf_fee: row.sf_fee.map(|d| d.to_string()),
+            sf_distance: row.sf_distance,
+            platform_enabled: platform.enabled,
+            credentials_configured: platform.has_credentials(),
+            shop_enabled: gate.as_ref().is_some_and(|g| g.enabled),
+            shop_bind_status: shop_cfg.as_ref().map(|c| c.bind_status),
+            can_call,
+            gate_reason,
+            can_cancel: already_accepted && !terminal,
+            can_query: already_accepted,
+        })
     }
 
     /// 呼叫顺丰同城骑手：门禁 → 预留 → 下单 → 受理落库。

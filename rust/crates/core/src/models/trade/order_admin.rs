@@ -1054,6 +1054,23 @@ pub struct OrderVO {
     pub delivery_time_start: Option<i32>,
     /// 送达时段结束 Unix 秒；未选为 null
     pub delivery_time_end: Option<i32>,
+
+    // *** 资金模式快照（v6 平台治理 C3-A，FIX2-C 补展示下发） ***
+    /// `"order".fund_mode` 快照：1 门店入账 / 2 总部统收；服务层在
+    /// list/detail 组装后回填，`build_vo` 默认 1（存量订单口径）。
+    pub fund_mode: i32,
+    /// 资金模式文案（门店入账 / 总部统收），与 `fund_mode` 同步回填。
+    pub fund_mode_name: String,
+}
+
+/// 资金模式快照文案：2 总部统收，其余（含缺失/非法）门店入账。
+#[must_use]
+pub fn fund_mode_name(fund_mode: i32) -> &'static str {
+    if fund_mode == 2 {
+        "总部统收"
+    } else {
+        "门店入账"
+    }
 }
 
 /// 订单商品 VO（对应 Java `OrderItemVO` 的展示必需字段）。
@@ -1088,6 +1105,9 @@ pub struct OrderItemVO {
     pub sku_value: Option<String>,
     /// 商品重量（Java 取 `product.product_weight`；仅导出接口填充，其余接口为 null）
     pub product_weight: Option<Decimal>,
+    /// 成本价快照（下单时点冻结，v6.0.1；存量订单/改单新增行为 null=未知，
+    /// 不得用当前商品成本价冒充）。仅 admin 订单面下发，买家面 VO 为另一结构不含此字段。
+    pub cost_price: Option<Decimal>,
 }
 
 /// 用户摘要（对应 Java `UserBaseVO` 的展示必需字段）。
@@ -1909,6 +1929,21 @@ mod tests {
         assert_eq!(p.order_id, Some(3));
         assert_eq!(p.refund_amount, Some(Decimal::from_str("12.30").unwrap()));
         assert_eq!(p.pics.as_ref().unwrap()[0]["picUrl"], "a.png");
+    }
+
+    #[test]
+    fn fund_mode_name_maps_snapshot_values() {
+        assert_eq!(fund_mode_name(2), "总部统收");
+        assert_eq!(fund_mode_name(1), "门店入账");
+        assert_eq!(fund_mode_name(0), "门店入账");
+        let vo = OrderVO {
+            fund_mode: 2,
+            fund_mode_name: fund_mode_name(2).to_string(),
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&vo).unwrap();
+        assert_eq!(json["fundMode"], 2);
+        assert_eq!(json["fundModeName"], "总部统收");
     }
 
     #[test]

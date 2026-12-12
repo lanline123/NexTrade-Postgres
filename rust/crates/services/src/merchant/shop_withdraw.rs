@@ -34,9 +34,13 @@
 //!    `recordRateService.saveRecordRate`、`statementService` 属资金/账务域，未迁移；
 //!    只落 `shop_withdraw` 记录并记录 warn 日志。
 //! 4. **后台站内信**：`notifyPlatformWithdrawal`（message 域）未迁移。
-//! 5. 提现设置读取假设 `config` 扁平键：`withdrawal_enabled` / `min_amount` /
-//!    `max_amount` / `withdrawal_frequency_unit` / `withdrawal_frequency_count`
-//!    （与 Java `WithdrawalSettingsVO` 语义一致，键名待保证金设置代理最终确认）。
+//! 5. 提现设置键名口径：admin 提现设置页经 EP78/EP79 以 camelCase
+//!    落库（`withdrawalEnabled` / `minAmount` / `maxAmount` /
+//!    `withdrawalFrequencyUnit` / `withdrawalFrequencyCount` 及
+//!    `onlineWithdrawEnabled` / `onlineWithdraw*` 一组），消费方以
+//!    camelCase 为准双读，snake_case 旧键仅作存量兼容回退
+//!    （camelCase 优先）；FIX3-B 修复此前误读 snake_case 键导致
+//!    admin 提现设置永不生效的问题。
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -72,6 +76,14 @@ pub struct WithdrawalSettings {
     pub max_amount: Option<Decimal>,
     pub frequency_unit: Option<i32>,
     pub frequency_count: Option<i64>,
+    /// 线上提现一组（EP78/EP79 `onlineWithdraw*`），与线下开关分离；
+    /// `online_enabled` 为线上子开关 `onlineWithdrawEnabled`
+    /// （FIX3-B 接线，默认关）。
+    pub online_enabled: Option<i32>,
+    pub online_min_amount: Option<Decimal>,
+    pub online_max_amount: Option<Decimal>,
+    pub online_frequency_unit: Option<i32>,
+    pub online_frequency_count: Option<i64>,
 }
 
 pub struct ShopWithdrawService {
@@ -96,8 +108,10 @@ impl ShopWithdrawService {
         }
         let settings = self.withdrawal_settings().await?;
         if withdraw_type == 2 {
-            // 线上提现：开关注解 + 渠道子商户/余额/出金均未迁移
-            if settings.enabled != Some(1) {
+            // 线上提现：总开关 + 线上子开关（onlineWithdrawEnabled，
+            // 独立键组、与线下分离）均须开启；渠道子商户/余额/出金
+            // 均未迁移，开通后仍明确报错（见模块头偏差 2）。
+            if settings.enabled != Some(1) || settings.online_enabled != Some(1) {
                 return Err(Error::biz_msg("平台设置的线上提现功能未启用"));
             }
             return Err(Error::biz_msg(
@@ -392,21 +406,9 @@ impl ShopWithdrawService {
             .repos
             .merchant
             .shop_withdraw
-            .config_values(&[
-                "withdrawal_enabled",
-                "min_amount",
-                "max_amount",
-                "withdrawal_frequency_unit",
-                "withdrawal_frequency_count",
-            ])
+            .config_values(WITHDRAWAL_CONFIG_KEYS)
             .await?;
-        Ok(WithdrawalSettings {
-            enabled: cfg_int(&map, "withdrawal_enabled").map(|v| v as i32),
-            min_amount: cfg_dec(&map, "min_amount"),
-            max_amount: cfg_dec(&map, "max_amount"),
-            frequency_unit: cfg_int(&map, "withdrawal_frequency_unit").map(|v| v as i32),
-            frequency_count: cfg_int(&map, "withdrawal_frequency_count"),
-        })
+        Ok(withdrawal_settings_from(&map))
     }
 
     async fn check_frequency(
@@ -475,16 +477,110 @@ pub fn frequency_period_start(unit: i32) -> Option<(i32, &'static str)> {
     Some((ts, desc))
 }
 
-fn cfg_int(map: &HashMap<String, Option<String>>, key: &str) -> Option<i64> {
-    map.get(key)
-        .and_then(|v| v.as_deref())
-        .and_then(|v| v.trim().parse::<i64>().ok())
+/// 提现设置组装（FIX3-B 入口名）：与 [`withdrawal_settings_from`]
+/// 同一套双读口径（camelCase 优先、snake_case 回退，含 online 一组）。
+#[must_use]
+pub fn settings_from_map(map: &HashMap<String, Option<String>>) -> WithdrawalSettings {
+    withdrawal_settings_from(map)
 }
 
-fn cfg_dec(map: &HashMap<String, Option<String>>, key: &str) -> Option<Decimal> {
-    map.get(key)
+/// 提现设置全部待读键：EP78/EP79 camelCase 落库键 + snake_case
+/// 存量兼容键（双读，camelCase 优先，见 [`withdrawal_settings_from`]）。
+const WITHDRAWAL_CONFIG_KEYS: &[&str] = &[
+    "withdrawalEnabled",
+    "minAmount",
+    "maxAmount",
+    "withdrawalFrequencyUnit",
+    "withdrawalFrequencyCount",
+    "onlineWithdrawEnabled",
+    "onlineMinAmount",
+    "onlineMaxAmount",
+    "onlineWithdrawalFrequencyUnit",
+    "onlineWithdrawalFrequencyCount",
+    "withdrawal_enabled",
+    "min_amount",
+    "max_amount",
+    "withdrawal_frequency_unit",
+    "withdrawal_frequency_count",
+    "online_withdraw_enabled",
+    "online_min_amount",
+    "online_max_amount",
+    "online_withdrawal_frequency_unit",
+    "online_withdrawal_frequency_count",
+];
+
+/// 双读取值：camelCase 键有非空值时以它为准（admin 保存即生效，
+/// 不被存量 snake_case 旧值盖掉）；camelCase 缺失/为空才回退
+/// snake_case 旧键。
+fn cfg_raw<'a>(
+    map: &'a HashMap<String, Option<String>>,
+    camel_key: &str,
+    snake_key: &str,
+) -> Option<&'a str> {
+    let camel = map
+        .get(camel_key)
         .and_then(|v| v.as_deref())
-        .and_then(|v| v.trim().parse::<Decimal>().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty());
+    camel.or_else(|| {
+        map.get(snake_key)
+            .and_then(|v| v.as_deref())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+    })
+}
+
+fn cfg_int_dual(
+    map: &HashMap<String, Option<String>>,
+    camel_key: &str,
+    snake_key: &str,
+) -> Option<i64> {
+    cfg_raw(map, camel_key, snake_key).and_then(|v| v.parse::<i64>().ok())
+}
+
+fn cfg_dec_dual(
+    map: &HashMap<String, Option<String>>,
+    camel_key: &str,
+    snake_key: &str,
+) -> Option<Decimal> {
+    cfg_raw(map, camel_key, snake_key).and_then(|v| v.parse::<Decimal>().ok())
+}
+
+/// config 键值 → 提现设置（纯函数）。口径与 EP78/EP79 落库一致：
+/// camelCase 为准、snake_case 存量兼容。
+fn withdrawal_settings_from(map: &HashMap<String, Option<String>>) -> WithdrawalSettings {
+    WithdrawalSettings {
+        enabled: cfg_int_dual(map, "withdrawalEnabled", "withdrawal_enabled")
+            .map(|v| v as i32),
+        min_amount: cfg_dec_dual(map, "minAmount", "min_amount"),
+        max_amount: cfg_dec_dual(map, "maxAmount", "max_amount"),
+        frequency_unit: cfg_int_dual(
+            map,
+            "withdrawalFrequencyUnit",
+            "withdrawal_frequency_unit",
+        )
+        .map(|v| v as i32),
+        frequency_count: cfg_int_dual(
+            map,
+            "withdrawalFrequencyCount",
+            "withdrawal_frequency_count",
+        ),
+        online_enabled: cfg_int_dual(map, "onlineWithdrawEnabled", "online_withdraw_enabled")
+            .map(|v| v as i32),
+        online_min_amount: cfg_dec_dual(map, "onlineMinAmount", "online_min_amount"),
+        online_max_amount: cfg_dec_dual(map, "onlineMaxAmount", "online_max_amount"),
+        online_frequency_unit: cfg_int_dual(
+            map,
+            "onlineWithdrawalFrequencyUnit",
+            "online_withdrawal_frequency_unit",
+        )
+        .map(|v| v as i32),
+        online_frequency_count: cfg_int_dual(
+            map,
+            "onlineWithdrawalFrequencyCount",
+            "online_withdrawal_frequency_count",
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -506,21 +602,93 @@ mod tests {
         assert!(frequency_period_start(9).is_none());
     }
 
+    fn cfg_map(pairs: &[(&str, &str)]) -> HashMap<String, Option<String>> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), Some(v.to_string())))
+            .collect()
+    }
+
     #[test]
-    fn config_parsing_helpers() {
+    fn withdrawal_settings_read_admin_camel_case_keys() {
+        // admin 提现设置页保存落库的 camelCase 键必须被消费方读到
+        // （旧口径只读 snake_case，保存永不生效且恒拒绝提现）。
+        let map = cfg_map(&[
+            ("withdrawalEnabled", "1"),
+            ("minAmount", "10.00"),
+            ("maxAmount", "5000"),
+            ("withdrawalFrequencyUnit", "2"),
+            ("withdrawalFrequencyCount", "3"),
+            ("onlineWithdrawEnabled", "1"),
+            ("onlineMinAmount", "1.50"),
+            ("onlineMaxAmount", "100"),
+            ("onlineWithdrawalFrequencyUnit", "1"),
+            ("onlineWithdrawalFrequencyCount", "5"),
+        ]);
+        let s = withdrawal_settings_from(&map);
+        assert_eq!(s.enabled, Some(1));
+        assert_eq!(s.min_amount, Some(Decimal::new(1000, 2)));
+        assert_eq!(s.max_amount, Some(Decimal::new(5000, 0)));
+        assert_eq!(s.frequency_unit, Some(2));
+        assert_eq!(s.frequency_count, Some(3));
+        assert_eq!(s.online_enabled, Some(1));
+        assert_eq!(s.online_min_amount, Some(Decimal::new(150, 2)));
+        assert_eq!(s.online_max_amount, Some(Decimal::new(100, 0)));
+        assert_eq!(s.online_frequency_unit, Some(1));
+        assert_eq!(s.online_frequency_count, Some(5));
+    }
+
+    #[test]
+    fn withdrawal_settings_camel_case_wins_over_legacy_snake() {
+        // 双读优先新键：存量 snake_case 旧值不得盖掉 admin 新保存值
+        let map = cfg_map(&[
+            ("withdrawalEnabled", "1"),
+            ("withdrawal_enabled", "0"),
+            ("minAmount", "20"),
+            ("min_amount", "10"),
+        ]);
+        let s = withdrawal_settings_from(&map);
+        assert_eq!(s.enabled, Some(1));
+        assert_eq!(s.min_amount, Some(Decimal::new(20, 0)));
+    }
+
+    #[test]
+    fn withdrawal_settings_legacy_snake_fallback() {
+        // 只有存量 snake_case 行时仍兼容读取；camelCase 为空也回退
+        let map = cfg_map(&[
+            ("withdrawal_enabled", "1"),
+            ("min_amount", "10.00"),
+            ("withdrawalFrequencyCount", "  "),
+            ("withdrawal_frequency_count", "7"),
+        ]);
+        let s = withdrawal_settings_from(&map);
+        assert_eq!(s.enabled, Some(1));
+        assert_eq!(s.min_amount, Some(Decimal::new(1000, 2)));
+        assert_eq!(s.frequency_count, Some(7));
+        // 两组键都缺失 → None（开关恒关口径不变）
+        let s = withdrawal_settings_from(&HashMap::new());
+        assert_eq!(s.enabled, None);
+        assert_eq!(s.online_enabled, None);
+    }
+
+    #[test]
+    fn settings_read_camel_case_with_snake_fallback() {
+        // FIX3-B：EP78 camelCase 落库必须被读到（此前误读 snake_case，
+        // admin 提现设置永不生效）；snake 存量作回退，camel 优先。
         let mut map = HashMap::new();
-        map.insert("withdrawal_enabled".to_string(), Some("1".to_string()));
-        map.insert("min_amount".to_string(), Some("10.00".to_string()));
-        map.insert("withdrawal_frequency_count".to_string(), Some("3".to_string()));
-        map.insert("blank".to_string(), Some("  ".to_string()));
-        assert_eq!(cfg_int(&map, "withdrawal_enabled"), Some(1));
-        assert_eq!(
-            cfg_dec(&map, "min_amount"),
-            Some(Decimal::new(1000, 2))
-        );
-        assert_eq!(cfg_int(&map, "withdrawal_frequency_count"), Some(3));
-        assert_eq!(cfg_int(&map, "missing"), None);
-        assert_eq!(cfg_int(&map, "blank"), None);
-        assert_eq!(cfg_dec(&map, "missing"), None);
+        map.insert("withdrawalEnabled".to_string(), Some("1".to_string()));
+        map.insert("onlineWithdrawEnabled".to_string(), Some("0".to_string()));
+        map.insert("minAmount".to_string(), Some("50".to_string()));
+        map.insert("withdrawal_enabled".to_string(), Some("0".to_string()));
+        let s = settings_from_map(&map);
+        assert_eq!(s.enabled, Some(1));
+        assert_eq!(s.online_enabled, Some(0));
+        assert_eq!(s.min_amount, Some(Decimal::new(50, 0)));
+        // 只有 snake 存量时回退生效
+        let mut legacy = HashMap::new();
+        legacy.insert("withdrawal_enabled".to_string(), Some("1".to_string()));
+        assert_eq!(settings_from_map(&legacy).enabled, Some(1));
+        // 全缺失 = 未启用（默认关，现行拒绝口径不变）
+        assert_eq!(settings_from_map(&HashMap::new()).enabled, None);
     }
 }

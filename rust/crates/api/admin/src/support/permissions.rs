@@ -1,12 +1,14 @@
 //! 管理端方法级权限中间件（契约权限自动挂载）。
 //!
 //! 必须在 `require_auth` 之后执行（依赖 `Extension<AuthUser>`）。
-//! 所需权限来自自动生成的 [`crate::generated_permissions`]；
-//! 无权限条目（如登录/公开接口）直接放行。
+//! 所需权限来自 [`super::generated_permissions`] + FIX1 补充登记
+//! [`super::supplemental_permissions`]。FIX1 前查不到条目即放行，新端点
+//! 默认裸奔；现改为**默认拒绝**：仅白名单（登录/本人自助面）无登记放行，
+//! 其余未登记端点一律 403 并告警。新端点准入：重跑
+//! `tools/compat/gen_admin_permissions.py` 登记，对账测试未登记即红。
 //!
-//! 拒绝响应：HTTP 403 + code 1001（v6 `SERVICE_DATA_ERROR`），msg 按
-//! v6 优化2 点名需在角色权限中开通的菜单/操作（旧 Java 口径恒为
-//! 「参数校验异常」，前端 `admin-semi/src/api.ts` 直接展示 msg）。
+//! 拒绝响应与 Java `JwtAccessDeniedHandler` 一致：HTTP 403 +
+//! `{"code":1001,"msg":"参数校验异常"}`。
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
@@ -19,7 +21,7 @@ use nextrade_core::error::ApiResponse;
 use nextrade_security::web::AuthUser;
 use nextrade_services::identity::permission::PermissionService;
 
-use super::generated_permissions;
+use super::{generated_permissions, supplemental_permissions};
 
 /// 权限校验中间件。
 pub async fn enforce(
@@ -35,34 +37,75 @@ pub async fn enforce(
         .get::<axum::extract::OriginalUri>()
         .map(|o| o.0.path().to_string())
         .unwrap_or_else(|| req.uri().path().to_string());
-    let required = generated_permissions::required(&method, &path);
+    let required = required_permissions(&method, &path);
     let Some(required) = required else {
-        return next.run(req).await;
+        if is_allowlisted(&method, &path) {
+            return next.run(req).await;
+        }
+        tracing::warn!("权限未登记默认拒绝: {method} {path}");
+        return denied();
     };
     let Some((admin_id, shop_scope)) = req
         .extensions()
         .get::<AuthUser>()
         .map(|u| (u.id, u.shop_id))
     else {
-        return denied(permission.denied_message(required).await);
+        return denied();
     };
     // 店铺型账号的权限源包含其店铺绑定/角色（与选店 choose 同口径），
     // 按令牌携带的店铺作用域解析；平台账号 shop_id 为空/0，不受影响。
     match permission.check_scoped(admin_id, shop_scope, required).await {
         Ok(true) => next.run(req).await,
-        Ok(false) => denied(permission.denied_message(required).await),
+        Ok(false) => denied(),
         Err(e) => {
             tracing::warn!("权限校验失败: admin_id={admin_id} path={path} err={e}");
-            denied("权限不足".to_string())
+            denied()
         }
     }
 }
 
-/// 权限拒绝：403 + code 1001 + 点名所需权限的文案（v6 优化2）。
-fn denied(msg: String) -> Response {
+
+/// 白名单：匿名面（实际不挂本中间件，防御性保留）与本人自助面。
+/// 新增白名单须评审：仅限「只操作本人账号/菜单树」类端点。
+pub const ALLOWLIST: &[(&str, &str)] = &[
+    ("POST", "/adminapi/login/signin"),
+    ("POST", "/adminapi/login/mobileSignin"),
+    ("POST", "/adminapi/login/sendMobileCode"),
+    ("POST", "/adminapi/login/refresh"),
+    ("GET", "/adminapi/health"),
+    ("POST", "/adminapi/system/profile/password"),
+    ("GET", "/adminapi/authority/adminUser/mineDetail"),
+    ("GET", "/adminapi/authority/adminUser/getCode"),
+    ("GET", "/adminapi/authority/adminUser/apiToken/list"),
+    ("POST", "/adminapi/authority/adminUser/apiToken/generate"),
+    ("POST", "/adminapi/authority/adminUser/apiToken/revoke"),
+    ("GET", "/adminapi/authority/authority/getAllAuthority"),
+    ("GET", "/adminapi/authority/authority/getAuthority"),
+    ("GET", "/adminapi/authority/authority/getAuthorityParentName"),
+];
+
+#[must_use]
+pub fn is_allowlisted(method: &str, path: &str) -> bool {
+    ALLOWLIST.iter().any(|(m, p)| *m == method && *p == path)
+}
+
+/// 既有生成表 + FIX1 补充登记合并查询。
+#[must_use]
+pub fn required_permissions(method: &str, path: &str) -> Option<&'static [&'static str]> {
+    if let Some(req) = generated_permissions::required(method, path) {
+        return Some(req);
+    }
+    supplemental_permissions::SUPPLEMENTAL_PERMISSIONS
+        .iter()
+        .find(|(m, p, _)| *m == method && generated_permissions::path_matches(p, path))
+        .map(|(_, _, perms)| *perms)
+}
+
+/// Java `JwtAccessDeniedHandler`：403 + code 1001。
+fn denied() -> Response {
     (
         StatusCode::FORBIDDEN,
-        Json(ApiResponse::<()>::fail(1001, msg)),
+        Json(ApiResponse::<()>::fail(1001, "参数校验异常")),
     )
         .into_response()
 }
@@ -72,18 +115,91 @@ mod tests {
     use super::*;
 
     #[test]
-    fn denied_body_is_403_with_named_permission_msg() {
-        let resp = denied("权限不足：当前账号没有「订单管理」权限".to_string());
+    fn denied_body_matches_java() {
+        let resp = denied();
         assert_eq!(resp.status(), StatusCode::FORBIDDEN);
     }
 
     #[test]
     fn permission_table_lookup_consistent() {
-        // 有权限要求的契约端点应能命中生成表
         assert!(
             generated_permissions::required("GET", "/adminapi/authority/adminRole/list").is_some()
         );
-        // 无权限要求的端点（如登录）不应命中
         assert!(generated_permissions::required("POST", "/adminapi/login/signin").is_none());
+        // FIX1 审计点名敏感端点必须有登记
+        for (m, p) in [
+            ("POST", "/adminapi/setting/config/saveEpay"),
+            ("POST", "/adminapi/setting/config/saveCodepay"),
+            ("POST", "/adminapi/setting/config/saveAlipayF2f"),
+            ("POST", "/adminapi/ai/channels"),
+            ("POST", "/adminapi/finance/orderInvoice/autoIssue"),
+            ("POST", "/adminapi/finance/orderInvoice/toManual"),
+            ("POST", "/adminapi/wholesale/setting/save"),
+            ("POST", "/adminapi/order/offlinePaymentClaim/audit"),
+            ("POST", "/adminapi/order/offlinePaymentClaim/register"),
+            ("GET", "/adminapi/setting/seo/indexing"),
+            ("GET", "/adminapi/salesman/order/export"),
+            ("POST", "/adminapi/lang/translations/update"),
+            ("POST", "/adminapi/o2o/sfDelivery/callRider"),
+            ("POST", "/adminapi/setting/config/savePlatformMode"),
+            ("POST", "/im/aiKefu/suggest"),
+            ("POST", "/im/aiKefu/knowledge/save"),
+        ] {
+            assert!(required_permissions(m, p).is_some(), "未登记: {m} {p}");
+        }
+        assert!(is_allowlisted("POST", "/adminapi/login/signin"));
+        assert!(!is_allowlisted("POST", "/adminapi/setting/config/saveEpay"));
+        // FIX2-A（审计 a1 §5③）：退运费审核/金财自动开票三端点须在
+        // 生成表登记具体权限（与 supplemental 去重后单一登记源一致），
+        // 不得落入未登记默认拒绝、更不得无条目放行。
+        for (path, perm) in [
+            ("/adminapi/order/aftersales/auditShippingRefund", "aftersalesModifyManage"),
+            ("/adminapi/finance/orderInvoice/autoIssue", "orderInvoiceUpdateManage"),
+            ("/adminapi/finance/orderInvoice/toManual", "orderInvoiceUpdateManage"),
+        ] {
+            let required = generated_permissions::required("POST", path)
+                .unwrap_or_else(|| panic!("{path} 未登记权限"));
+            assert!(required.contains(&perm), "{path} 应要求 {perm}");
+            assert_eq!(required_permissions("POST", path), Some(required));
+        }
+    }
+
+    /// 新端点准入对账：implemented_routes 声明的受保护端点必须已登记
+    /// 或在白名单。新增路由未跑 gen_admin_permissions.py 登记即红。
+    /// 声明路径含契约别名（/api/... 旧前缀），仅核 /adminapi 与 /im 面；
+    /// 路径参数以占位段匹配登记表 {param}。
+    #[test]
+    fn all_protected_routes_registered() {
+        // 匿名面（public_routes，不挂本中间件）声明路由豁免
+        const PUBLIC_EXEMPT: &[(&str, &str)] = &[
+            ("POST", "/adminapi/ai/mcp"),
+            ("GET", "/adminapi/wechat/autoReply/loginSuccess"),
+            ("POST", "/adminapi/wechat/autoReply/loginSuccess/save"),
+            ("POST", "/adminapi/user/shopMember/importErrorData"),
+        ];
+        let mut missing = Vec::new();
+        for doc in crate::implemented_routes() {
+            if !(doc.path.starts_with("/adminapi/") || doc.path.starts_with("/im/")) {
+                continue;
+            }
+            if is_allowlisted(&doc.method, &doc.path)
+                || PUBLIC_EXEMPT
+                    .iter()
+                    .any(|(m, p)| *m == doc.method && *p == doc.path)
+            {
+                continue;
+            }
+            if required_permissions(&doc.method, &doc.path).is_none() {
+                missing.push(format!("{} {}", doc.method, doc.path));
+            }
+        }
+        missing.sort();
+        missing.dedup();
+        assert!(
+            missing.is_empty(),
+            "未登记权限端点 {} 条（重跑 tools/compat/gen_admin_permissions.py）:\n{}",
+            missing.len(),
+            missing.join("\n")
+        );
     }
 }

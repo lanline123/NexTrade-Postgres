@@ -609,6 +609,24 @@ impl MerchantClientService {
         user_id: i32,
         param: &MerchantApplyApplyParam,
     ) -> Result<MerchantApplyDetailVO> {
+        // 个人入驻开关 personApplyEnabled（FIX3-B 后端门）：个人类型
+        // （type=1）且开关显式 0 时拒绝（前端已隐藏个人类型入口）；
+        // 缺行/1 保持现行行为（种子 1）。
+        if param.r#type == Some(1) {
+            let person_raw = self
+                .repos
+                .system
+                .config_basic
+                .find_by_code("personApplyEnabled")
+                .await
+                .ok()
+                .flatten();
+            if nextrade_core::models::system::switch_gate::switch_explicitly_off(
+                person_raw.as_deref(),
+            ) {
+                return Err(Error::biz(SERVICE_DATA_ERROR, "个人入驻功能已关闭"));
+            }
+        }
         // 1) 读取审核开关（缺失 → 「配置不存在」）
         let need_check = self.config_val_or_err(CFG_MERCHANT_APPLY_NEED_CHECK).await?;
 

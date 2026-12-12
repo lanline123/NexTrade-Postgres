@@ -10,20 +10,29 @@ use nextrade_core::models::catalog::product_stock::{
 };
 use nextrade_core::Error;
 use nextrade_services::catalog::product_stock::StockOperator;
-use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
+use nextrade_security::web::{ok, ApiResult, AppError, AuthUser, TenantContext};
 
 use crate::AdminState;
 
 use super::common::*;
 use super::dual_mode::resolve_mapping;
-use super::purchase_orders::order_create;
+use super::purchase_orders::order_create_inner;
 
 // ————————————————— receipt / reconciliation / return —————————————————
-pub(super) async fn receipt_list(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
-    ok(list_table(&state, "purchase_receipt", &q, false).await?)
+pub(super) async fn receipt_list(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
+    ok(list_table_vendor_scoped(&state, "purchase_receipt", &q, &tenant).await?)
 }
-pub(super) async fn receipt_detail(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
+pub(super) async fn receipt_detail(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
     let id = q.id.unwrap_or(0);
+    ensure_vendor_owns_doc(&state, "purchase_receipt", id, &tenant).await?;
     let mut receipt = detail_table(&state, "purchase_receipt", id).await?;
     let rows = sqlx::query(
         "SELECT * FROM purchase_receipt_item WHERE receipt_id=$1 AND is_del=0 ORDER BY id",
@@ -86,8 +95,10 @@ pub(super) struct ReceiptLine {
 pub(super) async fn receipt_save(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<i64> {
+    forbid_vendor(&tenant, "办理采购入库")?;
     let mut order_id = body.get("orderId").and_then(Value::as_i64).unwrap_or(0);
     let mut inputs = body
         .get("items")
@@ -109,7 +120,7 @@ pub(super) async fn receipt_save(
             "remark": body.get("remark"),
             "items": inputs.clone()
         });
-        let created = order_create(State(state.clone()), Json(order_body)).await?;
+        let created = order_create_inner(state.clone(), order_body).await?;
         order_id = created
             .0
             .data

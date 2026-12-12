@@ -149,3 +149,16 @@ export const setDefaultInvoiceTitle = (id: number) => {
         data: { id }
     });
 };
+
+/**
+ * @description 合并开票申请（v5.8.65）：多订单一申请，同会员同店铺，
+ * 金额由后端逐单核定（实付-已处理退款）。
+ * @param data { orderIds, invoiceType, titleType, companyName, ... }
+ */
+export const orderInvoiceCreateMerged = (data: object) => {
+    return request<any>({
+        url: "user/orderInvoice/createMerged",
+        method: "post",
+        data
+    });
+};

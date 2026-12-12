@@ -295,6 +295,69 @@ pub struct SfCallResult {
     pub message: String,
 }
 
+/// 顺丰状态原始码 → 中文文案（与 `sf_status_rank` 同表，联调校准点）。
+#[must_use]
+pub fn sf_status_label(sf_status: Option<i32>) -> &'static str {
+    match sf_status {
+        Some(1) => "已下单待接单",
+        Some(2) => "骑手已接单",
+        Some(3) => "骑手已到店",
+        Some(4) => "骑手已取货",
+        Some(5) => "配送中",
+        Some(6) => "已送达",
+        Some(7) => "已取消",
+        Some(8) => "配送异常",
+        Some(_) => "未知状态",
+        None => "未呼叫",
+    }
+}
+
+/// 本地呼叫状态文案（`sf_call_state`）。
+#[must_use]
+pub fn sf_call_state_label(sf_call_state: Option<i32>) -> &'static str {
+    match sf_call_state {
+        Some(call_state::CALLING) => "发单中",
+        Some(call_state::ACCEPTED) => "已受理",
+        Some(call_state::CANCELLED) => "已取消",
+        _ => "未呼叫",
+    }
+}
+
+/// admin 订单顺丰状态回显（FIX2-B 补 VO：`delivery_order.sf_*` 下发 +
+/// 门禁判定，前端据此置灰呼叫按钮并展示明确原因；不含任何凭据明文）。
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SfOrderStatusVO {
+    /// 是否存在 type=1 派送单（false 时其余派送字段为空，按钮全置灰）。
+    pub has_delivery_order: bool,
+    pub delivery_order_id: Option<i32>,
+    pub delivery_order_sn: Option<String>,
+    pub order_id: Option<i32>,
+    pub shop_id: Option<i32>,
+    /// 本地派送单状态（10待派发 20待取货 30配送中 40已完成 50已取消）。
+    pub delivery_status: Option<i32>,
+    pub carrier_type: Option<i32>,
+    pub sf_order_id: Option<String>,
+    pub sf_bill_id: Option<String>,
+    pub sf_status: Option<i32>,
+    pub sf_status_label: String,
+    pub sf_call_state: Option<i32>,
+    pub sf_call_state_label: String,
+    pub sf_fee: Option<String>,
+    pub sf_distance: Option<i32>,
+    /// 平台总开关 / 凭据是否齐备 / 本店启用 / 本店开通状态。
+    pub platform_enabled: bool,
+    pub credentials_configured: bool,
+    pub shop_enabled: bool,
+    pub shop_bind_status: Option<i32>,
+    /// 门禁是否放行呼叫；不放行时 `gate_reason` 为可直接展示的文案。
+    pub can_call: bool,
+    pub gate_reason: Option<String>,
+    /// 已受理且未终态才可取消 / 查状态（前端置灰口径，后端仍复核）。
+    pub can_cancel: bool,
+    pub can_query: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -427,5 +490,25 @@ mod tests {
         assert_eq!(local_status_of(7), Some(50));
         assert_eq!(local_status_of(8), None);
         assert_eq!(local_status_of(99), None);
+    }
+
+    #[test]
+    fn status_labels_cover_call_and_sf_codes() {
+        assert_eq!(sf_status_label(None), "未呼叫");
+        assert_eq!(sf_status_label(Some(5)), "配送中");
+        assert_eq!(sf_status_label(Some(99)), "未知状态");
+        assert_eq!(sf_call_state_label(Some(call_state::ACCEPTED)), "已受理");
+        assert_eq!(sf_call_state_label(None), "未呼叫");
+        // VO 序列化为 camelCase 且不含凭据字段。
+        let vo = SfOrderStatusVO {
+            has_delivery_order: true,
+            can_call: false,
+            gate_reason: Some(SfGateReject::NoCredentials.message().to_string()),
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&vo).unwrap();
+        assert_eq!(json["hasDeliveryOrder"], true);
+        assert_eq!(json["canCall"], false);
+        assert!(json.get("devKey").is_none());
     }
 }

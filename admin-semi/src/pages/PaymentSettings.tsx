@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Tabs, Toast } from '@douyinfe/semi-ui';
+import { Button, Modal, Tabs, Toast } from '@douyinfe/semi-ui';
 import AutoConfigPage, {
   type ConfigControlType,
   type ConfigFieldRule,
@@ -53,6 +53,14 @@ const paymentOrderOptions = [
   { label: '支付宝当面付', value: 'alipayF2f' },
   { label: 'PayPal', value: 'paypal' },
   { label: 'Apple Pay', value: 'applepay' },
+  // FIX3-A：八组补座位后同步补排序选项（值与后端 available_payments 一致）。
+  { label: 'Stripe', value: 'stripe' },
+  { label: 'Xendit', value: 'xendit' },
+  { label: 'Antom', value: 'antom' },
+  { label: 'YaBand-微信支付', value: 'yabanpayWechat' },
+  { label: 'YaBand-支付宝', value: 'yabanpayAlipay' },
+  { label: '云支付-微信支付', value: 'yunpayWechat' },
+  { label: '云支付-支付宝', value: 'yunpayAlipay' },
 ];
 
 const networkOptions = [
@@ -374,7 +382,6 @@ const alipayTab: PaymentTabDef = {
     {
       title: '资金分账',
       fields: [
-        'alipayDelayAcctEnabled',
         'alipayProfitSharingEnabled',
         'alipayProfitSharingMaxRatio',
         'alipayProfitSharingNotifyUrl',
@@ -390,7 +397,6 @@ const alipayTab: PaymentTabDef = {
     alipayAppid: '支付APPID',
     alipayMobileAppid: '支付APPID',
     alipayAppAuthToken: '应用授权令牌',
-    alipayDelayAcctEnabled: '延迟入账',
     alipayProfitSharingEnabled: '分账',
     alipayProfitSharingMaxRatio: '最大分账比例',
     alipayProfitSharingNotifyUrl: '分账通知地址',
@@ -405,7 +411,6 @@ const alipayTab: PaymentTabDef = {
     alipayAppid: { visibleWhen: { field: 'useAlipay', equals: 1 } },
     alipayMobileAppid: { visibleWhen: { field: 'useAlipay', equals: 1 } },
     alipayAppAuthToken: { visibleWhen: { field: 'useAlipay', equals: 1 } },
-    alipayDelayAcctEnabled: { visibleWhen: { field: 'useAlipay', equals: 1 } },
     alipayProfitSharingEnabled: { visibleWhen: { field: 'useAlipay', equals: 1 } },
     alipayProfitSharingMaxRatio: { visibleWhen: { field: 'useAlipay', equals: 1 } },
     alipayProfitSharingNotifyUrl: { visibleWhen: { field: 'useAlipay', equals: 1 } },
@@ -657,6 +662,8 @@ const payPalTab: PaymentTabDef = {
     paypalClientId: 'Client ID',
     paypalSecret: 'Secret',
   },
+  // 系统派生字段：币种选项列表，仅供 paypalCurrency 的 listSelectRenderer 取选项，
+  // EP35 GET 返回、EP36 保存组不收（只读），保持 hidden 属预期（FIX3-D 标注）
   hiddenFields: ['paypalCurrencyList', 'paypalCurrencyListStr'],
   controls: { usePaypal: 'options' },
   options: { usePaypal: supportRadio('开启', '关闭') },
@@ -677,6 +684,45 @@ const payPalTab: PaymentTabDef = {
     ]),
   },
 };
+
+/**
+ * 汇付延迟入账开关（FIX2-C 硬守卫前端面）：开启前弹冻结警告确认——
+ * 开启后店铺订单资金被延时冻结，须靠延时分账确认放出；确认通道
+ * （确认接口路径 + 可确认金额查询）未联调接通前不得开启，后端保存
+ * 亦会拒绝（huifuDelayConfirmPath 为空时 saveHuifu 返回业务错误）。
+ */
+function HuifuDelayField({ value, update }: ConfigRendererContext) {
+  const { t } = useI18n();
+  const enabled = Number(value) === 1;
+  const turnOn = () =>
+    Modal.confirm({
+      title: t('开启延迟入账将冻结店铺资金'),
+      content: t(
+        '开启后，符合条件的店铺订单资金会被汇付延时冻结，只能通过延时分账确认放出。若确认通道（确认接口路径与可确认金额查询）尚未联调接通，冻结资金将无法放出。未完成联调请勿开启；后端在确认接口路径未配置时也会拒绝保存。确认已完成联调并要开启吗？',
+      ),
+      okText: t('已联调，开启'),
+      cancelText: t('取消'),
+      onOk: () => update('huifuDelayAcctEnabled', 1),
+    });
+  return (
+    <span>
+      <Button
+        size="small"
+        type={enabled ? 'primary' : 'tertiary'}
+        onClick={() => (enabled ? undefined : turnOn())}
+      >
+        {t('开启')}
+      </Button>{' '}
+      <Button
+        size="small"
+        type={!enabled ? 'primary' : 'tertiary'}
+        onClick={() => update('huifuDelayAcctEnabled', 0)}
+      >
+        {t('关闭')}
+      </Button>
+    </span>
+  );
+}
 
 const huifuTab: PaymentTabDef = {
   key: 'huifu',
@@ -702,6 +748,7 @@ const huifuTab: PaymentTabDef = {
       title: '资金分账',
       fields: [
         'huifuDelayAcctEnabled',
+        'huifuDelayConfirmPath',
         'huifuProfitSharingEnabled',
         'huifuProfitSharingMaxRatio',
         'huifuProfitSharingNotifyUrl',
@@ -719,6 +766,7 @@ const huifuTab: PaymentTabDef = {
     huifuGateway: '网关地址',
     huifuHostingProjectId: '托管项目号',
     huifuDelayAcctEnabled: '延迟入账',
+    huifuDelayConfirmPath: '延时分账确认接口路径',
     huifuProfitSharingEnabled: '分账',
     huifuProfitSharingMaxRatio: '最大分账比例',
     huifuProfitSharingNotifyUrl: '分账通知地址',
@@ -735,6 +783,7 @@ const huifuTab: PaymentTabDef = {
     huifuGateway: { visibleWhen: { field: 'useHuifu', equals: 1 } },
     huifuHostingProjectId: { visibleWhen: { field: 'useHuifu', equals: 1 } },
     huifuDelayAcctEnabled: { visibleWhen: { field: 'useHuifu', equals: 1 } },
+    huifuDelayConfirmPath: { visibleWhen: { field: 'useHuifu', equals: 1 } },
     huifuProfitSharingEnabled: { visibleWhen: { field: 'useHuifu', equals: 1 } },
     huifuProfitSharingMaxRatio: { visibleWhen: { field: 'useHuifu', equals: 1 } },
     huifuProfitSharingNotifyUrl: { visibleWhen: { field: 'useHuifu', equals: 1 } },
@@ -751,7 +800,12 @@ const huifuTab: PaymentTabDef = {
       '在汇付商户控台→开发设置→密钥管理中获取的「汇付公钥」，用于校验汇付返回结果。如无需更换，保持原样直接提交即可',
     huifuGateway: '汇付接口地址，正式环境为 https://api.huifu.com；测试环境地址不同，请以汇付对接文档为准',
     huifuHostingProjectId: 'PC 端收银台使用的托管项目号，在汇付商户控台中获取；不使用 PC 收银台时可留空',
+    huifuDelayAcctEnabled:
+      '开启后店铺订单资金被延时冻结、靠分账确认放出；确认通道未联调接通前切勿开启（后端在确认接口路径未配置时会拒绝开启）',
+    huifuDelayConfirmPath:
+      '延时分账确认接口路径，联调后按汇付对接文档填写；为空表示确认通道未接通，此时延迟入账无法开启、已开启的订单也不会带延时标记',
   },
+  renderers: { huifuDelayAcctEnabled: (ctx) => <HuifuDelayField {...ctx} /> },
   notice:
     '汇付斗拱是汇付天下旗下的聚合支付品牌，一次接入即可同时支持微信、支付宝收款。开启后，支付页面将展示「微信支付」「支付宝支付」两个选项，用户付款体验与原生一致、对汇付渠道无感知。以下参数需先在汇付开通商户后获取，密钥相关请妥善保管、切勿外泄。',
 };
@@ -820,7 +874,7 @@ const lakalaTab: PaymentTabDef = {
     lakalaTermNo: '与商户号一并分配，在拉卡拉商户平台→终端管理中查看',
     lakalaSerialNo: '用拉卡拉提供的密钥/证书生成工具生成商户证书后获得（也可用 OpenSSL 查看 .cer 的 serial）',
     lakalaGatewayUrl: '以拉卡拉对接文档为准；生产环境一般为 https://s2.lakala.com，沙箱地址不同请勿混用',
-    lakalaSandbox: '沙箱用于联调，生产用于真实收款；上线前务必切生产。沙箱开启且上方网关为空或生产默认地址时，自动走拉卡拉测试网关',
+    lakalaSandbox: '沙箱用于联调，生产用于真实收款；上线前务必切生产，并与上方网关地址一致',
     lakalaMerchantPrivateKey:
       '用拉卡拉密钥生成工具生成（PKCS8 Base64），私钥仅本地保存、勿外泄。如无需更换，保持原样直接提交即可',
     lakalaPlatformCert:
@@ -1049,6 +1103,311 @@ const alipayF2fTab: PaymentTabDef = {
     '支付宝当面付（官方扫码支付）独立通道，与「支付宝」网站支付互不影响、配置不共用，适合只能开通当面付的个人/小商家：收银台每单生成一个收款二维码，用户扫码付款。个人账号签约需提交经营场所照片与本人同名营业执照；资料不全时收款受限（单笔 ≤ 2000 元、单日 ≤ 20000 元），费率 0.6%（支付宝官方现行口径）。签约后还需在开放平台把当面付绑定到本应用并配置密钥，回调才会生效。',
 };
 
+// FIX3-A：以下五组（Stripe/Xendit/Antom/YaBand/云支付）此前有 EP 规格与后端消费、
+// 无 admin 设置座位（只能改库），现按 PayPal/易支付座位形态补页签，字段与后端读键逐一对齐。
+const stripeTab: PaymentTabDef = {
+  key: 'stripe',
+  label: 'Stripe',
+  title: 'Stripe',
+  getApi: '/setting/config/stripeSettings',
+  saveApi: '/setting/config/saveStripe',
+  sections: [
+    {
+      title: 'Stripe支付设置',
+      fields: [
+        'useStripe',
+        'stripeCurrency',
+        'stripeSecretKey',
+        'stripePublishableKey',
+        'stripeWebhookSecret',
+      ],
+    },
+  ],
+  labels: {
+    useStripe: '是否开启',
+    stripeCurrency: '货币',
+    stripeSecretKey: 'Secret Key',
+    stripePublishableKey: 'Publishable Key',
+    stripeWebhookSecret: 'Webhook 签名密钥',
+  },
+  hiddenFields: ['stripeCurrencyList', 'stripeCurrencyListStr'],
+  controls: { useStripe: 'options' },
+  options: { useStripe: supportRadio('开启', '关闭') },
+  rules: {
+    stripeCurrency: { visibleWhen: { field: 'useStripe', equals: 1 } },
+    stripeSecretKey: { visibleWhen: { field: 'useStripe', equals: 1 } },
+    stripePublishableKey: { visibleWhen: { field: 'useStripe', equals: 1 } },
+    stripeWebhookSecret: { visibleWhen: { field: 'useStripe', equals: 1 } },
+  },
+  fieldHelp: {
+    useStripe: '是否开启Stripe支付，如关闭则不显示Stripe支付选项',
+    stripeCurrency: '结算货币代码，请保持和商城默认货币一致，否则会导致下单和结账货币不一致',
+    stripeSecretKey: '在 Stripe 后台 Developers → API keys 获取的 Secret key（sk_ 开头），请妥善保管、切勿外泄；如无需更换，保持原样直接提交即可',
+    stripePublishableKey: '在 Stripe 后台 Developers → API keys 获取的 Publishable key（pk_ 开头）；当前收银台为跳转托管模式，该键暂不参与下单，预留给前端直连场景',
+    stripeWebhookSecret: '在 Stripe 后台 Developers → Webhooks 为本站回调地址创建端点后获取的 Signing secret（whsec_ 开头），用于回调验签；未填写则回调无法验签入账',
+  },
+  renderers: {
+    stripeCurrency: listSelectRenderer('stripeCurrency', 'stripeCurrencyList', [
+      { name: 'USD', value: 'usd' },
+      { name: 'EUR', value: 'eur' },
+      { name: 'GBP', value: 'gbp' },
+      { name: 'JPY', value: 'jpy' },
+      { name: 'CNY', value: 'cny' },
+      { name: 'HKD', value: 'hkd' },
+      { name: 'AUD', value: 'aud' },
+      { name: 'CAD', value: 'cad' },
+      { name: 'SGD', value: 'sgd' },
+    ]),
+    stripeSecretKey: secretRenderer('stripeSecretKey'),
+    stripeWebhookSecret: secretRenderer('stripeWebhookSecret'),
+  },
+  notice:
+    'Stripe 海外卡支付：开启并保存密钥后，收银台展示 Stripe 选项，用户跳转 Stripe 托管页付款。回调地址需在 Stripe 后台 Webhooks 中指向本站支付回调，并将签名密钥填入下方，否则付款成功后订单无法自动置已付。',
+};
+
+const xenditTab: PaymentTabDef = {
+  key: 'xendit',
+  label: 'Xendit',
+  title: 'Xendit',
+  getApi: '/setting/config/xenditSettings',
+  saveApi: '/setting/config/saveXendit',
+  sections: [
+    {
+      title: 'Xendit支付设置',
+      fields: [
+        'useXendit',
+        'xenditCurrency',
+        'xenditSecretKey',
+        'xenditPublicKey',
+        'xenditWebhookToken',
+        'xenditBaseUrl',
+        'xenditSandbox',
+        'xenditPaymentMethods',
+        'xenditInvoiceDuration',
+      ],
+    },
+  ],
+  labels: {
+    useXendit: '是否开启',
+    xenditCurrency: '货币',
+    xenditSecretKey: 'Secret Key',
+    xenditPublicKey: 'Public Key',
+    xenditWebhookToken: 'Webhook 验证令牌',
+    xenditBaseUrl: '接口地址',
+    xenditSandbox: '沙箱模式',
+    xenditPaymentMethods: '可用支付方式',
+    xenditInvoiceDuration: '发票有效期（秒）',
+  },
+  hiddenFields: ['xenditCurrencyList', 'xenditCurrencyListStr'],
+  controls: { useXendit: 'options', xenditSandbox: 'options' },
+  options: {
+    useXendit: supportRadio('开启', '关闭'),
+    xenditSandbox: supportRadio('开启', '关闭'),
+  },
+  rules: {
+    xenditCurrency: { visibleWhen: { field: 'useXendit', equals: 1 } },
+    xenditSecretKey: { visibleWhen: { field: 'useXendit', equals: 1 } },
+    xenditPublicKey: { visibleWhen: { field: 'useXendit', equals: 1 } },
+    xenditWebhookToken: { visibleWhen: { field: 'useXendit', equals: 1 } },
+    xenditBaseUrl: { visibleWhen: { field: 'useXendit', equals: 1 } },
+    xenditSandbox: { visibleWhen: { field: 'useXendit', equals: 1 } },
+    xenditPaymentMethods: { visibleWhen: { field: 'useXendit', equals: 1 } },
+    xenditInvoiceDuration: { visibleWhen: { field: 'useXendit', equals: 1 } },
+  },
+  fieldHelp: {
+    useXendit: '是否开启Xendit支付，如关闭则不显示Xendit支付选项',
+    xenditCurrency: '结算货币代码，请保持和商城默认货币一致，否则会导致下单和结账货币不一致',
+    xenditSecretKey: '在 Xendit 后台 Settings → Developers → API Keys 获取的 Secret key，请妥善保管、切勿外泄；如无需更换，保持原样直接提交即可',
+    xenditPublicKey: '在 Xendit 后台获取的 Public key；当前收银台为发票跳转模式，该键暂不参与下单，预留给前端直连场景',
+    xenditWebhookToken: '在 Xendit 后台 Settings → Developers → Webhooks 获取的验证令牌（x-callback-token），用于回调验签；未填写则回调无法验签入账',
+    xenditBaseUrl: '选填，Xendit 接口地址；留空使用默认生产地址 https://api.xendit.co',
+    xenditSandbox: 'Xendit 沙箱与生产共用接口地址，靠 Secret Key 本身区分（测试密钥即沙箱）；此开关仅作标识，不改变请求地址，联调时请换用测试密钥',
+    xenditPaymentMethods: '选填，限制发票页展示的支付方式，多个以英文逗号分隔（如 CREDIT_CARD,OVO,DANA）；留空不限制',
+    xenditInvoiceDuration: '选填，发票付款有效期秒数；留空默认 86400（24 小时）',
+  },
+  renderers: {
+    xenditCurrency: listSelectRenderer('xenditCurrency', 'xenditCurrencyList', [
+      { name: 'IDR', value: 'idr' },
+      { name: 'PHP', value: 'php' },
+      { name: 'USD', value: 'usd' },
+      { name: 'SGD', value: 'sgd' },
+      { name: 'MYR', value: 'myr' },
+      { name: 'THB', value: 'thb' },
+      { name: 'VND', value: 'vnd' },
+    ]),
+    xenditSecretKey: secretRenderer('xenditSecretKey'),
+    xenditWebhookToken: secretRenderer('xenditWebhookToken'),
+  },
+  notice:
+    'Xendit 东南亚聚合支付：开启并保存密钥后，收银台展示 Xendit 选项，用户跳转 Xendit 发票页付款。回调需在 Xendit 后台 Webhooks 中指向本站支付回调，并将验证令牌填入下方，否则付款成功后订单无法自动置已付。',
+};
+
+const antomTab: PaymentTabDef = {
+  key: 'antom',
+  label: 'Antom',
+  title: 'Antom',
+  getApi: '/setting/config/antomSettings',
+  saveApi: '/setting/config/saveAntom',
+  sections: [
+    {
+      title: 'Antom支付设置',
+      fields: [
+        'useAntom',
+        'antomCurrency',
+        'antomClientId',
+        'antomMerchantPrivateKey',
+        'antomPublicKey',
+        'antomGatewayUrl',
+        'antomSandbox',
+      ],
+    },
+  ],
+  labels: {
+    useAntom: '是否开启',
+    antomCurrency: '货币',
+    antomClientId: 'Client ID',
+    antomMerchantPrivateKey: '商户私钥',
+    antomPublicKey: 'Antom 公钥',
+    antomGatewayUrl: '网关地址',
+    antomSandbox: '沙箱模式',
+  },
+  hiddenFields: ['antomCurrencyList', 'antomCurrencyListStr'],
+  controls: { useAntom: 'options', antomSandbox: 'options', antomMerchantPrivateKey: 'textarea', antomPublicKey: 'textarea' },
+  options: {
+    useAntom: supportRadio('开启', '关闭'),
+    antomSandbox: supportRadio('开启', '关闭'),
+  },
+  rules: {
+    antomCurrency: { visibleWhen: { field: 'useAntom', equals: 1 } },
+    antomClientId: { visibleWhen: { field: 'useAntom', equals: 1 } },
+    antomMerchantPrivateKey: { visibleWhen: { field: 'useAntom', equals: 1 } },
+    antomPublicKey: { visibleWhen: { field: 'useAntom', equals: 1 } },
+    antomGatewayUrl: { visibleWhen: { field: 'useAntom', equals: 1 } },
+    antomSandbox: { visibleWhen: { field: 'useAntom', equals: 1 } },
+  },
+  fieldHelp: {
+    useAntom: '是否开启Antom支付，如关闭则不显示Antom支付选项',
+    antomCurrency: '结算货币代码，请保持和商城默认货币一致，否则会导致下单和结账货币不一致',
+    antomClientId: '在 Antom 商户后台获取的 Client ID',
+    antomMerchantPrivateKey: '商户 RSA 私钥（PKCS#8 PEM），公钥上传至 Antom 商户后台；私钥请妥善保管、不要外泄。如无需更换，保持原样直接提交即可',
+    antomPublicKey: 'Antom 平台公钥（PEM），用于回调验签，在 Antom 商户后台获取',
+    antomGatewayUrl: '选填，Antom 网关地址；留空使用默认生产地址，沙箱开启时自动切换沙箱路径',
+    antomSandbox: '开启后请求走 Antom 沙箱环境（网关地址自动补沙箱路径），上线前务必关闭并换用生产密钥',
+  },
+  renderers: {
+    antomCurrency: listSelectRenderer('antomCurrency', 'antomCurrencyList', [
+      { name: 'USD', value: 'usd' },
+      { name: 'EUR', value: 'eur' },
+      { name: 'GBP', value: 'gbp' },
+      { name: 'JPY', value: 'jpy' },
+      { name: 'CNY', value: 'cny' },
+      { name: 'HKD', value: 'hkd' },
+      { name: 'SGD', value: 'sgd' },
+      { name: 'MYR', value: 'myr' },
+      { name: 'IDR', value: 'idr' },
+      { name: 'PHP', value: 'php' },
+      { name: 'THB', value: 'thb' },
+    ]),
+  },
+  notice:
+    'Antom（蚂蚁国际）聚合支付：开启并保存密钥后，收银台展示 Antom 选项，用户跳转 Antom 托管收银台付款。商户私钥用于请求签名、Antom 公钥用于回调验签，两者缺一不可。',
+};
+
+const yabandTab: PaymentTabDef = {
+  key: 'yabandpay',
+  label: 'YaBand支付',
+  title: 'YaBand支付',
+  getApi: '/setting/config/yaBandPaySettings',
+  saveApi: '/setting/config/saveYaBandPay',
+  sections: [
+    {
+      title: 'YaBand支付设置',
+      fields: [
+        'useYabanpay',
+        'useYabanpayWechat',
+        'useYabanpayAlipay',
+        'yabanpayCurrency',
+        'yabandpayUid',
+        'yabandpaySecretKey',
+      ],
+    },
+  ],
+  labels: {
+    useYabanpay: '是否开启',
+    useYabanpayWechat: '微信子方式',
+    useYabanpayAlipay: '支付宝子方式',
+    yabanpayCurrency: '货币',
+    yabandpayUid: '收银员账号 UID',
+    yabandpaySecretKey: '收银员账号密钥',
+  },
+  controls: {
+    useYabanpay: 'options',
+    useYabanpayWechat: 'options',
+    useYabanpayAlipay: 'options',
+  },
+  options: {
+    useYabanpay: supportRadio('开启', '关闭'),
+    useYabanpayWechat: supportRadio('开启', '关闭'),
+    useYabanpayAlipay: supportRadio('开启', '关闭'),
+  },
+  rules: {
+    useYabanpayWechat: { visibleWhen: { field: 'useYabanpay', equals: 1 } },
+    useYabanpayAlipay: { visibleWhen: { field: 'useYabanpay', equals: 1 } },
+    yabanpayCurrency: { visibleWhen: { field: 'useYabanpay', equals: 1 } },
+    yabandpayUid: { visibleWhen: { field: 'useYabanpay', equals: 1 } },
+    yabandpaySecretKey: { visibleWhen: { field: 'useYabanpay', equals: 1 } },
+  },
+  fieldHelp: {
+    useYabanpay: '是否开启YaBand支付，如关闭则不显示YaBand支付选项；子方式至少开启一个才会在收银台展示',
+    yabanpayCurrency: '支付币种（ISO 4217 代码，如 CNY/USD），请保持和商城默认货币一致',
+    yabandpayUid: 'YaBand 收银员账号 UID，在 YaBand 商户后台获取',
+    yabandpaySecretKey: 'YaBand 收银员账号密钥，用于请求签名，请妥善保管、切勿外泄；如无需更换，保持原样直接提交即可',
+  },
+  renderers: {
+    yabandpaySecretKey: secretRenderer('yabandpaySecretKey'),
+  },
+  notice:
+    'YaBand 聚合收银台：开启后按子方式开关在收银台展示微信/支付宝选项，用户跳转 YaBand 收银台付款。',
+};
+
+const yunpayTab: PaymentTabDef = {
+  key: 'yunpay',
+  label: '云支付',
+  title: '云支付',
+  getApi: '/setting/config/yunPaySettings',
+  saveApi: '/setting/config/saveYunPay',
+  sections: [
+    {
+      title: '云支付设置',
+      fields: ['useYunpay', 'yunpayUid', 'yunpaySecretKey', 'yunpayGatewayUrl'],
+    },
+  ],
+  labels: {
+    useYunpay: '是否开启',
+    yunpayUid: '商户号',
+    yunpaySecretKey: '商户密钥',
+    yunpayGatewayUrl: '网关地址',
+  },
+  controls: { useYunpay: 'options' },
+  options: { useYunpay: supportRadio('开启', '关闭') },
+  rules: {
+    yunpayUid: { visibleWhen: { field: 'useYunpay', equals: 1 } },
+    yunpaySecretKey: { visibleWhen: { field: 'useYunpay', equals: 1 } },
+    yunpayGatewayUrl: { visibleWhen: { field: 'useYunpay', equals: 1 } },
+  },
+  fieldHelp: {
+    useYunpay: '是否开启云支付，如关闭则不显示云支付选项',
+    yunpayUid: '云支付商户号，下单时随请求一并提交给网关',
+    yunpaySecretKey: '云支付商户密钥，用于网关请求鉴权与回调验签，请妥善保管、切勿外泄；如无需更换，保持原样直接提交即可',
+    yunpayGatewayUrl: '云支付网关下单地址（完整 URL），程序以 JSON POST 下单并期望返回支付跳转地址',
+  },
+  renderers: {
+    yunpaySecretKey: secretRenderer('yunpaySecretKey'),
+  },
+  notice:
+    '云支付聚合通道：开启后收银台展示微信/支付宝选项，下单走下方网关地址，异步通知以商户密钥验签后自动置已付。',
+};
+
 const allPaymentTabs = [
   baseTab,
   wechatTab,
@@ -1056,11 +1415,17 @@ const allPaymentTabs = [
   offlineTab,
   applePayTab,
   payPalTab,
+  stripeTab,
+  xenditTab,
+  antomTab,
   huifuTab,
   lakalaTab,
+  yeepayTab,
   epayTab,
   codepayTab,
   alipayF2fTab,
+  yabandTab,
+  yunpayTab,
 ];
 
 type Translate = (key: string) => string;
@@ -1120,8 +1485,8 @@ function renderTab(def: PaymentTabDef, t: Translate) {
 export default function PaymentSettings() {
   const { t } = useI18n();
   const [activeKey, setActiveKey] = useState('base');
-  useSearchTab(setActiveKey, allPaymentTabs.map((item) => item.key));
   const activeTab = allPaymentTabs.find((item) => item.key === activeKey) || baseTab;
+  useSearchTab(setActiveKey, allPaymentTabs.map((item) => item.key));
 
   return (
     <div className="payment-settings">

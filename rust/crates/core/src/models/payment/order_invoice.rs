@@ -435,6 +435,9 @@ pub struct OrderInvoiceVO {
     pub apply_status: i32,
     /// 自动开票最近失败原因（脱敏）
     pub last_error: String,
+    /// 合并开票的全部订单号（is_merged=1 时按分摊表下发，单订单为空数组；
+    /// order_sn 仍为首单号，兼容既有展示）。
+    pub merged_order_sns: Vec<String>,
 }
 
 #[cfg(test)]

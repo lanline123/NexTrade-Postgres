@@ -67,7 +67,7 @@ const PATH_JSPAY: &str = "/v3/trade/payment/jspay";
 const PATH_REFUND: &str = "/v2/trade/payment/scanpay/refund";
 const PATH_QUERY: &str = "/v2/trade/payment/scanpay/query";
 
-const HUIFU_CONFIG_KEYS: [&str; 13] = [
+const HUIFU_CONFIG_KEYS: [&str; 14] = [
     "useHuifu",
     "huifuSysId",
     "huifuProductId",
@@ -77,6 +77,7 @@ const HUIFU_CONFIG_KEYS: [&str; 13] = [
     "huifuGateway",
     // 延时分账（v6 优化1）：开关/上限/确认接口路径 + 全局分账门
     "huifuDelayAcctEnabled",
+    "huifuProfitSharingEnabled",
     "huifuProfitSharingMaxRatio",
     "huifuDelayConfirmPath",
     "profitSharingEnabled",
@@ -101,6 +102,10 @@ pub struct HuifuConfig {
     pub gateway: String,
     /// `huifuDelayAcctEnabled`（延时分账总开关，默认关；`1` 才开启）
     pub delay_acct_enabled: String,
+    /// `huifuProfitSharingEnabled`（汇付渠道分账子开关，FIX3-B 接线：
+    /// 显式 `0` 时延时分账不触发/确认拒绝；缺行保持批3-A 现行行为。
+    /// 种子值 `0`，启用延时分账须与 `huifuDelayAcctEnabled` 同开。）
+    pub channel_profit_sharing_enabled: String,
     /// `huifuProfitSharingMaxRatio`（平台服务费占确认金额上限 %，默认 20.00）
     pub profit_sharing_max_ratio: String,
     /// `huifuDelayConfirmPath`（延时分账确认接口路径，联调后配置；
@@ -119,6 +124,14 @@ impl HuifuConfig {
     #[must_use]
     pub fn delay_enabled(&self) -> bool {
         self.delay_acct_enabled.trim() == "1"
+    }
+
+    /// 延时确认通道是否已接通（FIX2-C 硬守卫）：确认接口路径已配置
+    /// 才算有放出冻结资金的通道。路径为空时即使开关被打开（存量误开/
+    /// 手写 config），支付侧也不带 delay 标记，绝不静默冻结。
+    #[must_use]
+    pub fn delay_confirm_ready(&self) -> bool {
+        !self.delay_confirm_path.trim().is_empty()
     }
 
     /// 平台服务费上限比例（%→小数）；配置缺失/非法回退 v6 默认 20%。
@@ -180,6 +193,7 @@ pub async fn load_huifu_config(repos: &Repositories) -> Result<HuifuConfig> {
         public_key: get("huifuPublicKey"),
         gateway: get("huifuGateway"),
         delay_acct_enabled: get("huifuDelayAcctEnabled"),
+        channel_profit_sharing_enabled: get("huifuProfitSharingEnabled"),
         profit_sharing_max_ratio: get("huifuProfitSharingMaxRatio"),
         delay_confirm_path: get("huifuDelayConfirmPath"),
         profit_sharing_enabled: get("profitSharingEnabled"),
@@ -650,6 +664,22 @@ pub fn huifu_delay_decision(
     if !cfg.delay_enabled() {
         return HuifuDelayDecision::Disabled;
     }
+    // 硬守卫（FIX2-C）：确认通道未接通（huifuDelayConfirmPath 空）
+    // 时回落非延时——冻结的资金无确认入口放出即成死账，联调前
+    // 开关误开也不冻结。保存侧另有拒绝开启校验（huifu_config）。
+    if !cfg.delay_confirm_ready() {
+        return HuifuDelayDecision::Fallback(
+            "延时分账确认通道未接通（huifuDelayConfirmPath 未配置），不冻结资金",
+        );
+    }
+    // 汇付渠道分账子开关（FIX3-B）：显式 0 时不走延时冻结。
+    if nextrade_core::models::system::switch_gate::switch_explicitly_off(Some(
+        cfg.channel_profit_sharing_enabled.as_str(),
+    )) {
+        return HuifuDelayDecision::Fallback(
+            "汇付分账子开关 huifuProfitSharingEnabled 已关闭",
+        );
+    }
     // 全局分账门（v6：isProfitSharingEnabled + splitPaymentMethod=2 +
     // 线上渠道=huifu）。profitSharingEnabled 缺失按配置默认值 1 处理，
     // 与 settlement::resolve_online_split 同口径（仅 "0" 视为关）。
@@ -720,6 +750,14 @@ pub fn validate_delay_confirm(
 ) -> Result<()> {
     if !cfg.delay_enabled() {
         return Err(Error::biz(1001, "汇付延时分账未开启（huifuDelayAcctEnabled）"));
+    }
+    if nextrade_core::models::system::switch_gate::switch_explicitly_off(Some(
+        cfg.channel_profit_sharing_enabled.as_str(),
+    )) {
+        return Err(Error::biz(
+            1001,
+            "汇付分账子开关已关闭（huifuProfitSharingEnabled）",
+        ));
     }
     if req.sub_mch_id.trim().is_empty() {
         return Err(Error::biz(1001, "汇付延时分账确认缺少店铺子商户号"));
@@ -1767,6 +1805,7 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
             profit_sharing_enabled: "1".into(),
             split_payment_method: "2".into(),
             profit_sharing_online_channel: "huifu".into(),
+            delay_confirm_path: "/v2/trade/payment/delay/confirm".into(),
             ..Default::default()
         }
     }
@@ -1820,6 +1859,20 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
     }
 
     #[test]
+    fn delay_without_confirm_channel_never_freezes() {
+        // FIX2-C 硬守卫：开关开但确认路径未配置 → Fallback（支付侧
+        // delay_acct_flag=N），不静默冻结；路径配好才走延时。
+        let mut cfg = delay_cfg();
+        cfg.delay_confirm_path = "  ".into();
+        assert!(!cfg.delay_confirm_ready());
+        assert!(matches!(
+            huifu_delay_decision(&cfg, &delay_facts()),
+            HuifuDelayDecision::Fallback(_)
+        ));
+        assert!(delay_cfg().delay_confirm_ready());
+    }
+
+    #[test]
     fn delay_fallbacks_are_explicit_not_silent() {
         // 开关开但任一条件不满足 → Fallback(原因)，调用方 warn 后回落 N
         let mut cfg = delay_cfg();
@@ -1830,6 +1883,13 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         ));
         let mut cfg = delay_cfg();
         cfg.profit_sharing_online_channel = "wechat".into();
+        assert!(matches!(
+            huifu_delay_decision(&cfg, &delay_facts()),
+            HuifuDelayDecision::Fallback(_)
+        ));
+        // FIX3-B：汇付渠道分账子开关显式 0 → Fallback；缺行不拦截
+        let mut cfg = delay_cfg();
+        cfg.channel_profit_sharing_enabled = "0".into();
         assert!(matches!(
             huifu_delay_decision(&cfg, &delay_facts()),
             HuifuDelayDecision::Fallback(_)

@@ -130,13 +130,36 @@ async fn write_group(
     code: &str,
     body: Map<String, Value>,
 ) -> nextrade_core::Result<()> {
-    let raw = Value::Object(body).to_string();
+    let old = state
+        .system
+        .config_basic
+        .repo()
+        .find_by_code(code)
+        .await
+        .ok()
+        .flatten();
+    let new_value = Value::Object(body);
+    let raw = new_value.to_string();
     state
         .system
         .config_basic
         .repo()
         .save_code(code, &raw)
         .await?;
+    let changed = nextrade_core::models::identity::admin_log::changed_json_field_names(
+        old.as_deref(),
+        &new_value,
+        &[],
+    );
+    nextrade_services::identity::admin_log::record_config_save_best_effort(
+        &state.repos,
+        "admin",
+        0,
+        "保存配置",
+        code,
+        &changed,
+    )
+    .await;
     Ok(())
 }
 

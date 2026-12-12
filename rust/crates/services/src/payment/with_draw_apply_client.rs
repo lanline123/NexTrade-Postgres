@@ -217,6 +217,22 @@ impl WithDrawApplyClientService {
     /// 写 `user_withdraw_apply`（wallet_type=1）→ 冻结佣金 + 扣减可用佣金，
     /// 两笔流水 wallet_type=1，全程一个事务。
     pub async fn apply_commission(&self, user_id: i32, dto: &WithdrawApplyDTO) -> Result<()> {
+        // 佣金提现开关 commissionWithdrawalEnabled（FIX3-B 后端门）：
+        // 显式 0 时拒绝；缺行保持现行行为（存量站未配该键时佣金
+        // 提现照常，admin 在提现设置中关闭后才拦截）。
+        let commission_raw = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code("commissionWithdrawalEnabled")
+            .await
+            .ok()
+            .flatten();
+        if nextrade_core::models::system::switch_gate::switch_explicitly_off(
+            commission_raw.as_deref(),
+        ) {
+            return Err(Error::Validation("佣金提现功能已关闭".into()));
+        }
         let account = dto.normalize_account();
         if account.account_type.is_none() {
             return Err(Error::Validation(MSG_ACCOUNT_TYPE_REQUIRED.into()));

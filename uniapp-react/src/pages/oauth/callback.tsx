@@ -31,7 +31,14 @@ export default function OauthCallback() {
                 const provider = query?.get("provider") ?? params.provider;
                 if (!code || !state) throw new Error(t("缺少授权参数"));
 
-                let result: { type?: number; token?: string; openData?: unknown; returnUrl?: string };
+                let result: {
+                    type?: number;
+                    token?: string;
+                    openData?: unknown;
+                    returnUrl?: string;
+                    needTwoFactor?: boolean;
+                    twoFactorTicket?: string;
+                };
                 if (provider === "wechat") {
                     const expectedState = Taro.getStorageSync("wechatLoginState");
                     Taro.removeStorageSync("wechatLoginState");
@@ -48,6 +55,14 @@ export default function OauthCallback() {
                     Taro.removeStorageSync("oauthPath");
                     if (!["google", "facebook", "twitter", "apple", "microsoft", "tiktok", "amazon", "paypal", "instagram"].includes(source)) throw new Error(t("缺少授权方式"));
                     result = await getOauthCallback(source, { code, state });
+                }
+                // 已绑定 TOTP 的既有账号：后端只回第二步挑战不签发令牌，
+                // 暂存 ticket 跳登录页由既有挑战 UI 完成验证。
+                if (result.needTwoFactor && result.twoFactorTicket) {
+                    Taro.setStorageSync("pendingTwoFactorTicket", result.twoFactorTicket);
+                    if (result.returnUrl) Taro.setStorageSync("URL", result.returnUrl);
+                    await Taro.redirectTo({ url: "/pages/login/index" });
+                    return;
                 }
                 if (!result.token) throw new Error(t("授权失败"));
 

@@ -1,12 +1,12 @@
 //! TD-003 拆分：supply_chain 子模块 —— 采购订单。
 
 use axum::{
-    extract::{Query, State}, Json,
+    extract::{Extension, Query, State}, Json,
 };
 use serde_json::{Value};
 use sqlx::{Postgres, Row};
 use nextrade_core::Error;
-use nextrade_security::web::{ok, ApiResult, AppError};
+use nextrade_security::web::{ok, ApiResult, AppError, TenantContext};
 
 use crate::AdminState;
 
@@ -14,11 +14,21 @@ use super::common::*;
 use super::dual_mode::{flow_type_for, line_price, product_line_eligible, scope_allows, FLOW_DUAL_PURCHASE, FLOW_LEGACY};
 
 // ————————————————— purchase order —————————————————
-pub(super) async fn order_list(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
-    ok(list_table(&state, "purchase_order", &q, false).await?)
+pub(super) async fn order_list(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
+    // 供应商端采购订单面：强制本家作用域（FIX2-B 死种子接通）。
+    ok(list_table_vendor_scoped(&state, "purchase_order", &q, &tenant).await?)
 }
-pub(super) async fn order_detail(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
+pub(super) async fn order_detail(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
     let id = q.id.unwrap_or(0);
+    ensure_vendor_owns_doc(&state, "purchase_order", id, &tenant).await?;
     let mut order = detail_table(&state, "purchase_order", id).await?;
     let rows =
         sqlx::query("SELECT * FROM purchase_order_item WHERE order_id=$1 AND is_del=0 ORDER BY id")
@@ -215,7 +225,17 @@ pub(super) async fn insert_order_items(
     Ok((total_amount, total_qty))
 }
 
-pub(super) async fn order_create(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<i64> {
+pub(super) async fn order_create(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<i64> {
+    forbid_vendor(&tenant, "新建采购单")?;
+    order_create_inner(state, body).await
+}
+
+/// 建单本体（直采入库 receiving 复用；入口守卫在 order_create/receipt_save）。
+pub(super) async fn order_create_inner(state: AdminState, body: Value) -> ApiResult<i64> {
     // 我方新增：draft=true 保存草稿（status=0），放宽必填校验——供应商/明细可暂缺，
     // 已填内容原样落库；正式提交（draft 缺省/false）沿用历史全量校验，status=1 待入库。
     let draft = body.get("draft").and_then(Value::as_bool).unwrap_or(false);
@@ -295,7 +315,12 @@ pub(super) async fn order_create(State(state): State<AdminState>, Json(body): Js
     tx.commit().await.map_err(db)?;
     ok(order_id)
 }
-pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn order_update(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    forbid_vendor(&tenant, "编辑采购单")?;
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     let now = nextrade_common::utils::now_seconds() as i64;
     let row = sqlx::query("SELECT status, vendor_id, vendor_name, vendor_code, vendor_contact, shop_id, flow_type FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1")
@@ -457,7 +482,12 @@ pub(super) async fn order_update(State(state): State<AdminState>, Json(body): Js
 }
 /// 提交草稿（我方新增）：对已存内容执行与 create 相同的全量校验，
 /// 通过后 status 0→1（待入库）并按当前供应商行刷新快照；校验不过不改状态。
-pub(super) async fn order_submit(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn order_submit(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    forbid_vendor(&tenant, "提交采购单")?;
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     let row = sqlx::query("SELECT status, vendor_id, shop_id FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1")
         .bind(id)
@@ -505,7 +535,12 @@ pub(super) async fn order_submit(State(state): State<AdminState>, Json(body): Js
 }
 /// 删除草稿（我方新增）：仅草稿（status=0）可删，订单与明细一并软删；
 /// 正式单沿用既有口径（本模块原本无采购单删除端点，正式单仍不可删）。
-pub(super) async fn order_delete(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn order_delete(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    forbid_vendor(&tenant, "删除采购单")?;
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     let row = sqlx::query("SELECT status FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1")
         .bind(id)
@@ -533,7 +568,12 @@ pub(super) async fn order_delete(State(state): State<AdminState>, Json(body): Js
     tx.commit().await.map_err(db)?;
     ok(())
 }
-pub(super) async fn order_finish(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn order_finish(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    forbid_vendor(&tenant, "完结采购单")?;
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     // 未命中不再静默成功（与 return_confirm 同口径）：单据不存在或状态
     // 不在可结束集合时明确报错，避免 UI 显示成功但状态未流转。
@@ -566,8 +606,14 @@ pub(super) async fn order_finish(State(state): State<AdminState>, Json(body): Js
 /// 仅 status=1（待入库）可发货，入参物流公司/单号覆盖落库，状态 1→5
 /// （已发货·待收货）；动作写入 purchase_operation_log（该表原版有、我方
 /// 此前全仓零写入，本批起激活）。发货后仍走既有入库（收货）链确认收货。
-pub(super) async fn order_ship(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn order_ship(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
+    // 供应商接单/发货仅本家单（child_auth vendorPurchaseOrderModifyManage）。
+    ensure_vendor_owns_doc(&state, "purchase_order", id, &tenant).await?;
     let row = sqlx::query(
         "SELECT status FROM purchase_order WHERE id=$1 AND is_del=0 LIMIT 1",
     )

@@ -1,12 +1,12 @@
 //! TD-003 拆分：supply_chain 子模块 —— 采购对账。
 
 use axum::{
-    extract::{Query, State}, Json,
+    extract::{Extension, Query, State}, Json,
 };
 use serde_json::{json, Value};
 use sqlx::{Postgres, QueryBuilder, Row};
 use nextrade_core::Error;
-use nextrade_security::web::{ok, ApiResult, AppError};
+use nextrade_security::web::{ok, ApiResult, AppError, TenantContext};
 
 use crate::AdminState;
 
@@ -15,15 +15,19 @@ use super::payments::ensure_payable_for;
 
 pub(super) async fn reconciliation_list(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<Pg>,
 ) -> ApiResult<Value> {
-    ok(list_table(&state, "purchase_reconciliation", &q, false).await?)
+    // 供应商端采购对账面：强制本家作用域（FIX2-B 死种子接通）。
+    ok(list_table_vendor_scoped(&state, "purchase_reconciliation", &q, &tenant).await?)
 }
 pub(super) async fn reconciliation_detail(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<Pg>,
 ) -> ApiResult<Value> {
     let id = q.id.unwrap_or(0);
+    ensure_vendor_owns_doc(&state, "purchase_reconciliation", id, &tenant).await?;
     let mut rec = detail_table(&state, "purchase_reconciliation", id).await?;
     let sources = sqlx::query(
         "SELECT s.*, CASE WHEN s.source_type=1 THEN (SELECT r.confirm_time FROM purchase_receipt r WHERE r.id=s.source_id LIMIT 1) ELSE (SELECT pr.confirm_time FROM purchase_return pr WHERE pr.id=s.source_id LIMIT 1) END AS confirm_time FROM purchase_reconciliation_source s WHERE s.reconciliation_id=$1 AND s.is_del=0 ORDER BY s.id",
@@ -55,8 +59,10 @@ pub(super) async fn reconciliation_detail(
 /// 占用的来源（占用判定见 save_reconciliation 的来源占用校验）。
 pub(super) async fn reconciliation_candidates(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<Pg>,
 ) -> ApiResult<Value> {
+    forbid_vendor(&tenant, "新建采购对账单")?;
     let (page, size, offset) = page_of(&q);
     // 两分支共用的占用排除片段（source_type 在各分支内固定）。
     let occupied = |source_type: i32, alias: &str| {
@@ -211,10 +217,14 @@ pub(super) async fn reconciliation_candidates(
 /// keyword 与 reconciliationSn 均匹配对账单号）。
 pub(super) async fn reconciliation_export(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<Pg>,
 ) -> std::result::Result<axum::response::Response, AppError> {
     let mut qb: QueryBuilder<'_, Postgres> =
         QueryBuilder::new("SELECT * FROM purchase_reconciliation WHERE is_del=0");
+    if let Some(scope) = vendor_scope_of(&tenant)? {
+        qb.push(" AND vendor_id=").push_bind(scope);
+    }
     if let Some(shop_id) = q.shop_id {
         qb.push(" AND shop_id=").push_bind(shop_id);
     }
@@ -298,14 +308,18 @@ pub(super) async fn reconciliation_export(
 }
 pub(super) async fn reconciliation_create(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<i64> {
+    forbid_vendor(&tenant, "新建采购对账单")?;
     save_reconciliation(&state, body, false).await
 }
 pub(super) async fn reconciliation_update(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
+    forbid_vendor(&tenant, "编辑采购对账单")?;
     save_reconciliation(&state, body, true).await?;
     ok(())
 }
@@ -479,9 +493,13 @@ pub(super) async fn load_reconciliation_status(state: &AdminState, id: i64) -> R
 
 pub(super) async fn reconciliation_approve(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
+    // 供应商确认对账仅本家单（vendorPurchaseReconciliationModifyManage）；
+    // 平台/店铺审核口径不变。
+    ensure_vendor_owns_doc(&state, "purchase_reconciliation", id, &tenant).await?;
     if load_reconciliation_status(&state, id).await? != 1 {
         return Err(AppError(Error::biz(
             400,
@@ -501,9 +519,11 @@ pub(super) async fn reconciliation_approve(
 }
 pub(super) async fn reconciliation_reject(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
+    ensure_vendor_owns_doc(&state, "purchase_reconciliation", id, &tenant).await?;
     let remark = body
         .get("remark")
         .and_then(Value::as_str)
@@ -525,8 +545,10 @@ pub(super) async fn reconciliation_reject(
 }
 pub(super) async fn reconciliation_resubmit(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
+    forbid_vendor(&tenant, "重新提交采购对账单")?;
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     if load_reconciliation_status(&state, id).await? != 3 {
         return Err(AppError(Error::biz(
@@ -541,8 +563,10 @@ pub(super) async fn reconciliation_resubmit(
 }
 pub(super) async fn reconciliation_void(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
+    forbid_vendor(&tenant, "作废采购对账单")?;
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     if load_reconciliation_status(&state, id).await? != 3 {
         return Err(AppError(Error::biz(

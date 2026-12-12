@@ -10,7 +10,7 @@ use nextrade_core::models::payment::refund_apply::RefundInitiator;
 use nextrade_core::models::trade::offline_claim::{
     pay_method_name, source_name, status_name, stage_name, validate_register,
     OfflinePaymentClaimAuditDTO, OfflinePaymentClaimSubmitDTO, OfflinePaymentClaimVO,
-    OfflinePaymentRegisterDTO, OfflinePaymentRegisterPreviewVO,
+    OfflineClaimScope, OfflinePaymentRegisterDTO, OfflinePaymentRegisterPreviewVO,
 };
 use nextrade_core::models::catalog::product_delivery::delivery_access;
 use nextrade_core::models::marketing::gift_card::{scoped_deduct_base, GiftCardScope};
@@ -250,6 +250,22 @@ impl OrderService {
         // 不走前台看价门控口径，豁免。
         if !pos_mode {
             crate::system::price_gate::ensure_purchase_allowed(&self.repos, user_id).await?;
+            // 关闭下单开关 closeOrder（FIX3-B 后端门）：显式 1 时拒绝
+            // 线上建单（前端购物车已守卫，防直调）；POS 收银豁免，
+            // 缺行/0 保持现行行为（种子 0）。
+            let close_raw = self
+                .repos
+                .system
+                .config_basic
+                .find_by_code("closeOrder")
+                .await
+                .ok()
+                .flatten();
+            if nextrade_core::models::system::switch_gate::switch_explicitly_on(
+                close_raw.as_deref(),
+            ) {
+                return Err(Error::biz_msg("商城已关闭下单"));
+            }
         }
 
         // 金额计算
@@ -3526,12 +3542,13 @@ child.order_id,
         Ok(claims.iter().map(to_offline_claim_vo).collect())
     }
 
-    /// 管理端认款详情。`scoped_shop_id` 为店铺作用域（平台为 None）：
-    /// 跨店认款单按不存在处理，不泄露他店收款信息。
+    /// 管理端认款详情。作用域外认款单按不存在处理，不泄露他方收款
+    /// 信息；供应商按订单 `vendor_id` 归属判定（认款单本身只有
+    /// shop_id，订单缺失时供应商 fail-closed）。
     pub async fn offline_claim_admin_detail(
         &self,
         claim_id: i32,
-        scoped_shop_id: Option<i32>,
+        scope: OfflineClaimScope,
     ) -> Result<OfflinePaymentClaimVO> {
         let claim = self
             .repos
@@ -3539,8 +3556,17 @@ child.order_id,
             .offline_payment_claim
             .find_by_id(claim_id)
             .await?
-            .filter(|c| scoped_shop_id.is_none_or(|s| c.shop_id == s))
             .ok_or_else(|| Error::biz(400, "认款单不存在"))?;
+        let order_vendor_id = self
+            .repos
+            .trade
+            .order
+            .find_by_id(claim.order_id)
+            .await?
+            .and_then(|o| o.vendor_id);
+        if !scope.can_access_order(claim.shop_id, order_vendor_id) {
+            return Err(Error::biz(400, "认款单不存在"));
+        }
         Ok(to_offline_claim_vo(&claim))
     }
 
@@ -3550,9 +3576,9 @@ child.order_id,
     pub async fn offline_claim_register_preview(
         &self,
         order_id: i32,
-        scoped_shop_id: Option<i32>,
+        scope: OfflineClaimScope,
     ) -> Result<OfflinePaymentRegisterPreviewVO> {
-        let order = self.require_registrable_order(order_id, scoped_shop_id).await?;
+        let order = self.require_registrable_order(order_id, scope).await?;
         let (stage, due) = self.offline_claim_stage(&order).await?;
         if due <= Decimal::ZERO {
             return Err(Error::biz(400, "该订单没有待收金额，无需确认收款"));
@@ -3586,11 +3612,11 @@ child.order_id,
     pub async fn offline_claim_register(
         &self,
         admin_id: i32,
-        scoped_shop_id: Option<i32>,
+        scope: OfflineClaimScope,
         dto: OfflinePaymentRegisterDTO,
     ) -> Result<i32> {
         let order_id = dto.order_id.ok_or_else(|| Error::biz(400, "登记参数不完整"))?;
-        let order = self.require_registrable_order(order_id, scoped_shop_id).await?;
+        let order = self.require_registrable_order(order_id, scope).await?;
         let latest = self
             .repos
             .trade
@@ -3603,7 +3629,7 @@ child.order_id,
                     // 续走审核（幂等重试），不重复建单
                     self.offline_claim_audit(
                         admin_id,
-                        scoped_shop_id,
+                        scope,
                         OfflinePaymentClaimAuditDTO {
                             claim_id: Some(claim.claim_id),
                             pass: Some(true),
@@ -3685,7 +3711,7 @@ child.order_id,
         // 入账段失败时认款单留在待审核，可在确认收款里再次通过/驳回（同 v6）。
         self.offline_claim_audit(
             admin_id,
-            scoped_shop_id,
+            scope,
             OfflinePaymentClaimAuditDTO {
                 claim_id: Some(claim_id),
                 pass: Some(true),
@@ -3702,7 +3728,7 @@ child.order_id,
     async fn require_registrable_order(
         &self,
         order_id: i32,
-        scoped_shop_id: Option<i32>,
+        scope: OfflineClaimScope,
     ) -> Result<Order> {
         let order = self
             .repos
@@ -3710,7 +3736,7 @@ child.order_id,
             .order
             .find_by_id(order_id)
             .await?
-            .filter(|o| scoped_shop_id.is_none_or(|s| o.shop_id == s))
+            .filter(|o| scope.can_access_order(o.shop_id, o.vendor_id))
             .ok_or_else(|| Error::biz(400, "订单不存在"))?;
         if order.pay_type_id != nextrade_core::models::trade::order_admin::pay_type::OFFLINE
             || order.pay_status != 0
@@ -3728,7 +3754,7 @@ child.order_id,
     pub async fn offline_claim_audit(
         &self,
         admin_id: i32,
-        scoped_shop_id: Option<i32>,
+        scope: OfflineClaimScope,
         dto: OfflinePaymentClaimAuditDTO,
     ) -> Result<()> {
         let claim_id = dto.claim_id.ok_or_else(|| Error::biz(400, "审核参数不完整"))?;
@@ -3739,11 +3765,7 @@ child.order_id,
             .offline_payment_claim
             .find_by_id(claim_id)
             .await?
-            .filter(|c| scoped_shop_id.is_none_or(|s| c.shop_id == s))
             .ok_or_else(|| Error::biz(400, "认款单不存在"))?;
-        if claim.status != OfflinePaymentClaim::STATUS_PENDING {
-            return Err(Error::biz(400, "该认款单已审核，请勿重复操作"));
-        }
         let order = self
             .repos
             .trade
@@ -3751,6 +3773,14 @@ child.order_id,
             .find_by_id(claim.order_id)
             .await?
             .ok_or_else(|| Error::biz(400, "订单当前不可审核认款"))?;
+        // 作用域以订单归属为准（供应商认 vendor_id、自营单仅平台）；
+        // 作用域外按认款单不存在处理，且在状态校验前拦截不泄露状态。
+        if !scope.can_access_order(order.shop_id, order.vendor_id) {
+            return Err(Error::biz(400, "认款单不存在"));
+        }
+        if claim.status != OfflinePaymentClaim::STATUS_PENDING {
+            return Err(Error::biz(400, "该认款单已审核，请勿重复操作"));
+        }
         if order.pay_status != 0 || order.order_status != status::UNPAID {
             return Err(Error::biz(400, "订单当前不可审核认款"));
         }

@@ -191,16 +191,27 @@ async fn forget_password(
 }
 
 /// `POST /api/user/login/bindMobile`：绑定手机并返回会员 JWT。
+/// 合并到已绑定 TOTP 的既有账号时只回双因素挑战对象
+/// `{needTwoFactor, twoFactorTicket}`（不签发令牌，前端调
+/// twoFactorVerify 完成登录）；直签时仍回裸令牌字符串，存量前端不变。
 async fn bind_mobile(
     State(state): State<PublicState>,
     headers: HeaderMap,
     Json(dto): Json<BindMobileDTO>,
-) -> ApiResult<String> {
-    ok(state
+) -> ApiResult<serde_json::Value> {
+    let outcome = state
         .member
         .login
         .bind_mobile(&dto, client_type(&headers))
-        .await?)
+        .await?;
+    if outcome.need_two_factor {
+        return ok(serde_json::to_value(outcome).map_err(|e| {
+            nextrade_security::web::AppError(nextrade_core::Error::Internal(e.to_string()))
+        })?);
+    }
+    ok(serde_json::Value::String(
+        outcome.token.unwrap_or_default(),
+    ))
 }
 
 /// `GET /api/user/login/getQuickLoginSetting`：快捷登录开关。

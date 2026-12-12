@@ -50,7 +50,22 @@ impl UserSignService {
     }
 
     /// `GET /api/user/sign/sign`：今日签到 + 积分奖励。
+    ///
+    /// 签到开关 `useQiandaoPoint`（FIX3-B 接线）：显式 `0` 时拒绝
+    /// 签到（原版仅以它控制个人中心签到入口显隐，后端补门防直调）；
+    /// 缺行/`1` 保持现行行为（种子值 `1`）。
     pub async fn sign(&self, user_id: i32) -> Result<()> {
+        let raw = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code("useQiandaoPoint")
+            .await
+            .ok()
+            .flatten();
+        if nextrade_core::models::system::switch_gate::switch_explicitly_off(raw.as_deref()) {
+            return Err(Error::biz(SERVICE_DATA_ERROR, "签到功能已关闭"));
+        }
         let now = now_seconds();
         let today_start = Self::today_start(now);
         if self.repo().signed_since(user_id, today_start).await? {

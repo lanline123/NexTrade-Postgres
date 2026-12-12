@@ -8,8 +8,8 @@ use nextrade_core::entities::{
     Order, OrderItem, Shop, User,
 };
 use nextrade_core::models::trade::order_admin::{
-    aftersales_status, OrderListQuery, OrderPageConfigVO, OrderStatus, OrderStatusCountVO,
-    OrderVO, ParentOrderDetailVO, ProxySplitVO,
+    aftersales_status, fund_mode_name, OrderListQuery, OrderPageConfigVO, OrderStatus,
+    OrderStatusCountVO, OrderVO, ParentOrderDetailVO, ProxySplitVO,
 };
 use nextrade_core::types::PageResult;
 use nextrade_core::{
@@ -20,6 +20,23 @@ use super::vo::*;
 use super::OrderAdminService;
 
 impl OrderAdminService {
+    /// 订单资金模式快照批量读取（`"order".fund_mode`，迁移 055）。
+    /// 列/行缺失或查询失败回落空表，调用方按默认门店入账展示，
+    /// 不因展示字段阻断订单列表/详情。
+    async fn fund_mode_map(&self, order_ids: &[i32]) -> HashMap<i32, i32> {
+        if order_ids.is_empty() {
+            return HashMap::new();
+        }
+        let rows: Vec<(i32, i32)> = sqlx::query_as(
+            "SELECT order_id, fund_mode FROM \"order\" WHERE order_id = ANY($1)",
+        )
+        .bind(order_ids)
+        .fetch_all(&self.repos.pool)
+        .await
+        .unwrap_or_default();
+        rows.into_iter().collect()
+    }
+
     /// 订单分页（对应 Java `OrderController.list` / `OrderServiceImpl#list`）。
     ///
     /// `platform_view`：Java 用请求头 `x-shop-id` / `x-vendor-id` 判定
@@ -135,6 +152,9 @@ impl OrderAdminService {
         let slot_svc = crate::trade::delivery_slot::DeliverySlotService::new(self.repos.clone());
         let slot_map = slot_svc.resolve_map(&gift_keys).await.unwrap_or_default();
 
+        // 资金模式快照批量回填（FIX2-C 展示下发；查不到按门店入账）
+        let fund_map = self.fund_mode_map(&order_ids).await;
+
         let now = utils::now_seconds() as i32;
         let mut list = Vec::with_capacity(orders.len());
         for o in &orders {
@@ -167,6 +187,10 @@ impl OrderAdminService {
                 vo.delivery_time_text = Some(slot.slot_text.clone());
                 vo.delivery_time_start = Some(slot.slot_start);
                 vo.delivery_time_end = Some(slot.slot_end);
+            }
+            if let Some(mode) = fund_map.get(&o.order_id) {
+                vo.fund_mode = *mode;
+                vo.fund_mode_name = fund_mode_name(*mode).to_string();
             }
             list.push(vo);
         }
@@ -252,6 +276,12 @@ impl OrderAdminService {
                 vo.delivery_time_start = Some(slot.slot_start);
                 vo.delivery_time_end = Some(slot.slot_end);
             }
+        }
+
+        // 资金模式快照回填（FIX2-C，详情与列表同口径）
+        if let Some(mode) = self.fund_mode_map(&[order_id]).await.get(&order_id) {
+            vo.fund_mode = *mode;
+            vo.fund_mode_name = fund_mode_name(*mode).to_string();
         }
 
         // 后台状态头文案覆盖：仅当当前状态名仍为标准文案时覆盖（Java 用字符串相等判断）

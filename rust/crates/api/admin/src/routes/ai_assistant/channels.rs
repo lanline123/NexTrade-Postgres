@@ -294,6 +294,84 @@ pub struct ModelBody {
     pub sort: Option<i32>,
 }
 
+/// AI 渠道配置审计（best-effort）：module=ai、biz_type=ai_channel、
+/// biz_id=渠道ID，文案只列字段名（apiKey/extraKey 标注敏感、永不记值）。
+/// 商家渠道 scope=shop，平台渠道 scope=admin。
+async fn log_channel(
+    state: &AdminState,
+    tenant: &AiTenant,
+    action: &str,
+    summary: &str,
+    channel_id: i32,
+    changed_fields: &[String],
+) {
+    let svc =
+        nextrade_services::identity::admin_log::AdminLogService::new(state.repos.clone());
+    let log_info =
+        nextrade_core::models::identity::admin_log::config_save_log_info(summary, changed_fields);
+    let (scope_type, scope_id) = if tenant.shop_id > 0 {
+        ("shop", tenant.shop_id)
+    } else {
+        ("admin", 0)
+    };
+    if let Err(e) = svc
+        .record_structured_log(
+            tenant.admin_id,
+            scope_type,
+            scope_id,
+            &log_info,
+            "ai",
+            action,
+            "ai_channel",
+            &channel_id.to_string(),
+            "",
+        )
+        .await
+    {
+        tracing::warn!("写AI渠道管理日志失败[{summary}]: {e}");
+    }
+}
+
+fn channel_changed_fields(body: &ChannelBody, existing: Option<&ChannelRow>) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut push = |name: &str, changed: bool| {
+        if changed {
+            out.push(name.to_string());
+        }
+    };
+    match existing {
+        None => {
+            push("name", true);
+            push("kind", true);
+            push("baseUrl", !body.base_url.trim().is_empty());
+            push("isEnabled", body.is_enabled.is_some());
+            push("sort", body.sort.is_some());
+            push("models", body.models.as_ref().is_some_and(|m| !m.is_empty()));
+        }
+        Some(old) => {
+            push("name", !body.name.trim().is_empty() && body.name.trim() != old.name);
+            push(
+                "baseUrl",
+                !body.base_url.trim().is_empty() && body.base_url.trim() != old.base_url,
+            );
+            push(
+                "isEnabled",
+                body.is_enabled.is_some_and(|v| v != (old.is_enabled == 1)),
+            );
+            push("sort", body.sort.is_some_and(|v| v != old.sort));
+        }
+    }
+    push(
+        "apiKey",
+        body.api_key.as_deref().is_some_and(|v| !v.trim().is_empty()),
+    );
+    push(
+        "extraKey",
+        body.extra_key.as_deref().is_some_and(|v| !v.trim().is_empty()),
+    );
+    out
+}
+
 pub async fn create(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
@@ -335,6 +413,15 @@ pub async fn create(
             insert_model(pool, channel_id, m).await?;
         }
     }
+    log_channel(
+        &state,
+        &tenant,
+        "create",
+        "新增AI渠道",
+        channel_id,
+        &channel_changed_fields(&body, None),
+    )
+    .await;
     let ch = load_own_channel(&state, &tenant, channel_id).await?;
     ok(channel_vo(pool, &ch, false).await)
 }
@@ -397,6 +484,15 @@ pub async fn update(
             .await
             .map_err(err_validation)?;
     }
+    log_channel(
+        &state,
+        &tenant,
+        "update",
+        "保存AI渠道配置",
+        id,
+        &channel_changed_fields(&body, Some(&existing)),
+    )
+    .await;
     let ch = load_own_channel(&state, &tenant, id).await?;
     ok(channel_vo(pool, &ch, false).await)
 }
@@ -416,6 +512,7 @@ pub async fn remove(
     .execute(&state.repos.pool)
     .await
     .map_err(|e| err_validation(e.to_string()))?;
+    log_channel(&state, &tenant, "delete", "删除AI渠道", id, &["isDel".to_string()]).await;
     ok(json!({ "deleted": true }))
 }
 
@@ -437,6 +534,15 @@ pub async fn set_default(
         .execute(pool)
         .await
         .map_err(|e| err_validation(e.to_string()))?;
+    log_channel(
+        &state,
+        &tenant,
+        "update",
+        "设为默认AI渠道",
+        id,
+        &["isDefault".to_string()],
+    )
+    .await;
     ok(json!({ "default": true }))
 }
 
@@ -469,6 +575,15 @@ pub async fn create_model(
     let tenant = AiTenant::from_auth(&auth)?;
     load_own_channel(&state, &tenant, id).await?;
     insert_model(&state.repos.pool, id, &body).await?;
+    log_channel(
+        &state,
+        &tenant,
+        "create",
+        "新增AI模型",
+        id,
+        &["modelCode".to_string()],
+    )
+    .await;
     ok(json!({ "created": true }))
 }
 
@@ -502,6 +617,20 @@ pub async fn update_model(
     if r.rows_affected() == 0 {
         return Err(err_validation("模型不存在"));
     }
+    log_channel(
+        &state,
+        &tenant,
+        "update",
+        "保存AI模型配置",
+        id,
+        &[
+            "modelCode".to_string(),
+            "displayName".to_string(),
+            "capabilities".to_string(),
+            "isEnabled".to_string(),
+        ],
+    )
+    .await;
     ok(json!({ "updated": true }))
 }
 
@@ -518,6 +647,7 @@ pub async fn delete_model(
         .execute(&state.repos.pool)
         .await
         .map_err(|e| err_validation(e.to_string()))?;
+    log_channel(&state, &tenant, "delete", "删除AI模型", id, &["isDel".to_string()]).await;
     ok(json!({ "deleted": true }))
 }
 

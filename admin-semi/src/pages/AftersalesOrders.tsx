@@ -72,6 +72,11 @@ interface AftersalesRow {
   aftersalesItems: AftersalesItem[];
   /** 后端建议退款金额（VO suggestRefundAmount），同意退款时作前端上限校验 */
   suggestRefundAmount?: number | string;
+  /** 部分退款范围：2=单独退运费（v6.0.1），审核走专用端点 auditShippingRefund */
+  refundScope?: number;
+  /** 买家申请金额（退运费单预填/上限以此为准，无商品明细行不可求和） */
+  applyAmount?: number | string | null;
+  refundAmount?: number | string;
   /** 换货重发物流（我方新增，仅换货单已重发后） */
   exchangeLogisticsName?: string;
   exchangeTrackingNo?: string;
@@ -98,6 +103,11 @@ const STATUS_COLORS: Record<number, 'orange' | 'black' | 'grey' | 'green' | 'blu
   21: 'orange',
   22: 'orange',
 };
+
+/** 单独退运费单判定：refundScope=2 为准（aftersaleType 同为 2=仅退款，不可单凭类型区分） */
+const isShippingRefund = (row: AftersalesRow) => Number(row.refundScope ?? 0) === 2;
+const applyAmountOf = (row: AftersalesRow) =>
+  Number(row.applyAmount ?? row.refundAmount ?? row.suggestRefundAmount ?? 0);
 
 const toOptions = (source: Record<string, string> | undefined) =>
   Object.entries(source || {}).map(([value, label]) => ({ label: String(label), value: Number(value) }));
@@ -200,8 +210,10 @@ export default function AftersalesOrders() {
   const openHandle = (row: AftersalesRow, status: 2 | 3) => {
     setHandleForm({
       // 换货零资金动作：金额恒 0
-      refundAmount:
-        row.aftersaleType === 3
+      refundAmount: isShippingRefund(row)
+        ? // 退运费无明细行：预填买家申请金额（此前明细求和恒 0）
+          applyAmountOf(row)
+        : row.aftersaleType === 3
           ? 0
           : Number(
               (row.aftersalesItems || []).reduce(
@@ -224,6 +236,37 @@ export default function AftersalesOrders() {
     }
     if (status === 3 && !handleForm.reply.trim()) {
       Toast.error({ content: t('拒绝说明不能为空') });
+      return;
+    }
+    if (isShippingRefund(row)) {
+      // 退运费走专用端点（可调低不可调高、调低/驳回须原因、审核时额度复核），
+      // 不走通用 update，避免绕过专用口径。
+      const apply = applyAmountOf(row);
+      const agree = Number(handleForm.refundAmount ?? 0);
+      if (status === 2 && (agree <= 0 || agree > apply)) {
+        Toast.error({ content: t('退款金额须大于 0 且不能高于买家申请金额 {amount}', { amount: apply.toFixed(2) }) });
+        return;
+      }
+      if (status === 2 && agree < apply && !handleForm.reply.trim()) {
+        Toast.error({ content: t('调低退款金额时请填写调整原因') });
+        return;
+      }
+      setSaving(true);
+      try {
+        await apiPost('/order/aftersales/auditShippingRefund', {
+          aftersaleId: row.aftersaleId,
+          approve: status === 2,
+          refundAmount: status === 2 ? agree : undefined,
+          reply: handleForm.reply.trim() || undefined,
+        });
+        Toast.success({ content: t('操作成功') });
+        setHandleTarget(null);
+        reload();
+      } catch (error) {
+        Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
+      } finally {
+        setSaving(false);
+      }
       return;
     }
     // 同意退款金额上限：后端已下发建议退款金额，前端先行拦截超额（后端另有校验时以其为准）
@@ -426,6 +469,14 @@ export default function AftersalesOrders() {
             </div>
             <div className="aftersales-cell">
               <span>{row.aftersalesTypeName || '-'}</span>
+              {isShippingRefund(row) ? (
+                <>
+                  <Tag color="orange" style={{ marginLeft: 6 }}>{t('退运费')}</Tag>
+                  <Text type="tertiary" size="small" style={{ display: 'block' }}>
+                    {t('买家申请')} {formatMoney(applyAmountOf(row))}
+                  </Text>
+                </>
+              ) : null}
             </div>
             <div className="aftersales-cell">
               <Tag color={(STATUS_COLORS[row.status] || 'blue') as never}>{row.statusName || '-'}</Tag>
@@ -443,12 +494,12 @@ export default function AftersalesOrders() {
               ) : null}
               {row.aftersaleType === 2 && canHandle ? (
                 <Button type="danger" theme="borderless" size="small" onClick={() => openHandle(row, 2)}>
-                  {t('同意仅退款')}
+                  {isShippingRefund(row) ? t('同意退运费') : t('同意仅退款')}
                 </Button>
               ) : null}
               {row.aftersaleType === 2 && canHandle ? (
                 <Button theme="borderless" size="small" onClick={() => openHandle(row, 3)}>
-                  {t('拒绝仅退款')}
+                  {isShippingRefund(row) ? t('拒绝退运费') : t('拒绝仅退款')}
                 </Button>
               ) : null}
               {row.aftersaleType === 3 && canHandle ? (
@@ -617,8 +668,19 @@ export default function AftersalesOrders() {
             </div>
             <div className="aftersales-detail-row">
               <label>{t('服务类型')}</label>
-              <span>{aftersaleDetail.aftersalesTypeName || '-'}</span>
+              <span>
+                {aftersaleDetail.aftersalesTypeName || '-'}
+                {isShippingRefund(aftersaleDetail) ? (
+                  <Tag color="orange" style={{ marginLeft: 6 }}>{t('单独退运费')}</Tag>
+                ) : null}
+              </span>
             </div>
+            {isShippingRefund(aftersaleDetail) ? (
+              <div className="aftersales-detail-row">
+                <label>{t('买家申请金额')}</label>
+                <span>{formatMoney(applyAmountOf(aftersaleDetail))}</span>
+              </div>
+            ) : null}
             <div className="aftersales-detail-row">
               <label>{t('售后状态')}</label>
               <span>{aftersaleDetail.statusName || '-'}</span>
@@ -764,14 +826,18 @@ export default function AftersalesOrders() {
         title={
           handleTarget
             ? handleTarget.status === 2
-              ? handleTarget.row.aftersaleType === 1
-                ? t('同意退货退款')
+              ? isShippingRefund(handleTarget.row)
+                ? t('同意退运费')
+                : handleTarget.row.aftersaleType === 1
+                  ? t('同意退货退款')
+                  : handleTarget.row.aftersaleType === 3
+                    ? t('同意换货')
+                    : t('同意仅退款')
+              : isShippingRefund(handleTarget.row)
+                ? t('拒绝退运费')
                 : handleTarget.row.aftersaleType === 3
-                  ? t('同意换货')
-                  : t('同意仅退款')
-              : handleTarget.row.aftersaleType === 3
-                ? t('拒绝换货')
-                : t('拒绝退款')
+                  ? t('拒绝换货')
+                  : t('拒绝退款')
             : t('处理售后')
         }
         visible={Boolean(handleTarget)}
@@ -788,14 +854,30 @@ export default function AftersalesOrders() {
                   style={{ width: 200 }}
                   min={0}
                   max={
-                    handleTarget.row.suggestRefundAmount !== undefined &&
-                    handleTarget.row.suggestRefundAmount !== null
-                      ? Number(handleTarget.row.suggestRefundAmount)
-                      : undefined
+                    isShippingRefund(handleTarget.row)
+                      ? applyAmountOf(handleTarget.row)
+                      : handleTarget.row.suggestRefundAmount !== undefined &&
+                          handleTarget.row.suggestRefundAmount !== null
+                        ? Number(handleTarget.row.suggestRefundAmount)
+                        : undefined
                   }
                   value={handleForm.refundAmount ?? 0}
                   onChange={(next) => setHandleForm((c) => ({ ...c, refundAmount: Number(next ?? 0) }))}
                 />
+                {isShippingRefund(handleTarget.row) ? (
+                  <>
+                    <p className="aftersales-muted">
+                      {t('买家申请金额')} {formatMoney(applyAmountOf(handleTarget.row))}
+                      {t('，可调低不可调高；调低须填写调整原因')}
+                    </p>
+                    <label>{t('调整原因')}</label>
+                    <TextArea
+                      value={handleForm.reply}
+                      onChange={(next) => setHandleForm((c) => ({ ...c, reply: next }))}
+                      placeholder={t('调低金额时必填，将同步给买家')}
+                    />
+                  </>
+                ) : null}
               </>
             ) : null}
             {handleTarget.row.aftersaleType === 1 || handleTarget.row.aftersaleType === 3 ? (
@@ -809,9 +891,11 @@ export default function AftersalesOrders() {
               </>
             ) : null}
             <p className="aftersales-muted">
-              {handleTarget.row.aftersaleType === 3
-                ? t('换货为等价交换，不产生退款；提交后用户将收到退货地址，寄回后请确认收货并重发。')
-                : t('提交后按"同意并发送退货地址"处理，用户将收到退货地址与退款金额。')}
+              {isShippingRefund(handleTarget.row)
+                ? t('同意后按该金额退运费（余额/原路退回），审核时后端按当前可退额度复核。')
+                : handleTarget.row.aftersaleType === 3
+                  ? t('换货为等价交换，不产生退款；提交后用户将收到退货地址，寄回后请确认收货并重发。')
+                  : t('提交后按"同意并发送退货地址"处理，用户将收到退货地址与退款金额。')}
             </p>
           </div>
         ) : (

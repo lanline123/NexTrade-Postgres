@@ -28,6 +28,7 @@ import {
   SubOrderModal,
 } from './OrderExtraDialogs';
 import ProactiveRefundModal from './ProactiveRefundModal';
+import SfRiderActions from './SfRiderActions';
 import OfflinePaymentConfirmModal from './OfflinePaymentConfirmModal';
 
 const { Text } = Typography;
@@ -40,6 +41,8 @@ interface OrderItem {
   price: string;
   quantity: number;
   deliveryQuantity: number;
+  /** 成本价快照（下单时点冻结）；null/缺失=未知（存量订单），不冒充 */
+  costPrice?: string | number | null;
 }
 
 interface OrderDetail extends Record<string, any> {
@@ -106,7 +109,6 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
   const [payLogOpen, setPayLogOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
   const [proactiveOpen, setProactiveOpen] = useState(false);
-  const [offlineConfirmOpen, setOfflineConfirmOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -140,8 +142,6 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
   const canDeliver = detail?.availableActions?.deliver === true;
   const canCancel = detail?.availableActions?.cancelOrder === true;
   const canModifyMoney = detail?.availableActions?.modifyOrderMoney === true;
-  // 确认收款【原版有·v5.8.67】：详情与列表同口径按 availableActions 下发
-  const canConfirmOfflinePayment = detail?.availableActions?.confirmOfflinePayment === true;
   // 主动退款【我方新增】：已支付（2）/退款中（3）且待发货/已发货/已完成
   const canProactiveRefund =
     detail != null &&
@@ -183,11 +183,6 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
                 {t('主动退款')}
               </Button>
             )}
-            {canConfirmOfflinePayment && (
-              <Button type="danger" theme="borderless" onClick={() => setOfflineConfirmOpen(true)}>
-                {t('确认收款')}
-              </Button>
-            )}
             {canCancel && (
               <Button type="danger" theme="borderless" onClick={() => setCancelOpen(true)}>
                 {t('取消订单')}
@@ -224,6 +219,9 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
                 <Tag color="green">{t(detail.payStatusName || '-')}</Tag>
                 {detail.shippingStatusName && <Tag color="cyan">{t(detail.shippingStatusName)}</Tag>}
                 {detail.afterSalesIng ? <Tag color="orange">{t('售后中')}</Tag> : null}
+                {detail.fundMode === 2 ? (
+                  <Tag color="purple">{t(detail.fundModeName || '总部统收')}</Tag>
+                ) : null}
               </Space>
             </div>
 
@@ -249,6 +247,10 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
                 <div className="order-info-row">
                   <span>{t('支付方式')}</span>
                   <b>{detail.payName || detail.payStatusName || '-'}</b>
+                </div>
+                <div className="order-info-row">
+                  <span>{t('资金模式')}</span>
+                  <b>{t(detail.fundModeName || (detail.fundMode === 2 ? '总部统收' : '门店入账'))}</b>
                 </div>
                 <div className="order-info-row">
                   <span>{t('支付时间')}</span>
@@ -298,9 +300,33 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
                   { title: t('单价'), dataIndex: 'price', width: 110, render: (value: string) => `¥ ${value}` },
                   { title: t('数量'), dataIndex: 'quantity', width: 70 },
                   { title: t('已发货'), dataIndex: 'deliveryQuantity', width: 80 },
+                  {
+                    // 成本快照消费面：单件成本 + 单件毛利参考（售价-成本，未扣运费/优惠/佣金/税费）
+                    title: t('成本价/毛利参考'),
+                    dataIndex: 'costPrice',
+                    width: 150,
+                    render: (_: unknown, record: OrderItem) => {
+                      if (record.costPrice === null || record.costPrice === undefined || record.costPrice === '') {
+                        return <Text type="tertiary" size="small">{t('未知')}</Text>;
+                      }
+                      const cost = Number(record.costPrice);
+                      const margin = Number(record.price || 0) - cost;
+                      return (
+                        <div>
+                          <div>¥ {cost.toFixed(2)}</div>
+                          <Text type={margin < 0 ? 'danger' : 'tertiary'} size="small">
+                            {t('毛利')} ¥ {margin.toFixed(2)}
+                          </Text>
+                        </div>
+                      );
+                    },
+                  },
                 ]}
               />
 
+              <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 8 }}>
+                {t('成本价为下单时点快照（供应商行取供货价），存量订单显示未知；毛利参考=单价-成本价，未扣运费、优惠、佣金与税费。')}
+              </Text>
               <div className="order-detail-summary">
                 <div>
                   <span>{t('商品金额')}</span>
@@ -400,6 +426,16 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
               </div>
             </div>
 
+            {/* FIX2-B 顺丰同城（原版有 v5.8.67）：状态回显 + 呼叫/取消/查状态，
+                未启用/无凭据时置灰并展示门禁原因。 */}
+            <div className="order-detail-card">
+              <div className="order-detail-card-title">{t('顺丰同城配送')}</div>
+              <SfRiderActions orderId={detail.orderId} onChanged={refresh} />
+            </div>
+
+            {/* FIX2-B 改约记录（原版有 v5.8.67）：预约/自提改约审计展示。 */}
+            <RescheduleLogSection orderId={detail.orderId} />
+
             <DeliveryPhotoSection detail={detail} />
           </div>
         )}
@@ -442,18 +478,6 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
         onCancel={() => setProactiveOpen(false)}
         onSuccess={refresh}
       />
-      {offlineConfirmOpen && detail && (
-        <OfflinePaymentConfirmModal
-          orderId={detail.orderId}
-          claimId={detail.offlinePaymentClaimId || undefined}
-          claimStatus={detail.offlinePaymentClaimStatus}
-          onClose={() => setOfflineConfirmOpen(false)}
-          onSaved={() => {
-            setOfflineConfirmOpen(false);
-            refresh();
-          }}
-        />
-      )}
 
       <SubOrderModal visible={subOrderOpen} detail={detail} onCancel={() => setSubOrderOpen(false)} />
       <OperationLogModal visible={logOpen} detail={detail} onCancel={() => setLogOpen(false)} />
@@ -837,5 +861,65 @@ function OrderCancelModal({
         style={{ marginTop: 12 }}
       />
     </Modal>
+  );
+}
+
+interface RescheduleLogRow {
+  id: number;
+  kind: number;
+  kindLabel?: string;
+  oldValue?: string;
+  newValue?: string;
+  userId?: number;
+  addTime?: number;
+}
+
+/** 改约记录区块（FIX2-B）：无记录时整区不渲染，避免普通订单详情噪音。 */
+function RescheduleLogSection({ orderId }: { orderId?: number }) {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<RescheduleLogRow[]>([]);
+
+  useEffect(() => {
+    if (!orderId) return;
+    let alive = true;
+    apiGet<RescheduleLogRow[]>('/o2o/rescheduleLog/list', { orderId })
+      .then((res) => alive && setRows(Array.isArray(res) ? res : []))
+      .catch(() => alive && setRows([]));
+    return () => {
+      alive = false;
+    };
+  }, [orderId]);
+
+  if (!rows.length) return null;
+  return (
+    <div className="order-detail-card">
+      <div className="order-detail-card-title">
+        {t('改约记录')}（{rows.length}）
+      </div>
+      <Table
+        dataSource={rows}
+        pagination={false}
+        rowKey="id"
+        columns={[
+          {
+            title: t('类型'),
+            dataIndex: 'kindLabel',
+            width: 100,
+            render: (value: string, record: RescheduleLogRow) => (
+              <Tag color={record.kind === 2 ? 'cyan' : 'blue'}>{t(value || '改约')}</Tag>
+            ),
+          },
+          { title: t('原时段'), dataIndex: 'oldValue', render: (value: string) => value || '-' },
+          { title: t('新时段'), dataIndex: 'newValue', render: (value: string) => value || '-' },
+          {
+            title: t('改约时间'),
+            dataIndex: 'addTime',
+            width: 170,
+            render: (value: number) =>
+              value ? new Date(value * 1000).toLocaleString() : '-',
+          },
+        ]}
+      />
+    </div>
   );
 }

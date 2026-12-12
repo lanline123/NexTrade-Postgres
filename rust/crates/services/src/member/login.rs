@@ -176,6 +176,35 @@ impl MiniProgramCreds {
     }
 }
 
+/// 第三方直登签发结果：二选一——直接签发令牌，或双因素第二步挑战
+/// （只回 ticket、不签发令牌，与密码/短信登录挑战同形态：
+/// `needTwoFactor + twoFactorTicket`，前端调 twoFactorVerify 完成）。
+#[derive(Debug, Clone, Default)]
+pub struct DirectLoginOutcome {
+    pub token: Option<String>,
+    pub ticket: Option<String>,
+}
+
+impl DirectLoginOutcome {
+    #[must_use]
+    pub fn need_two_factor(&self) -> bool {
+        self.ticket.is_some()
+    }
+}
+
+/// `bindMobile` 结果（路由层序列化：直签时仍回裸令牌字符串保持存量
+/// 前端兼容，挑战时回 `{needTwoFactor, twoFactorTicket}` 对象）。
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BindMobileOutcome {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub need_two_factor: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub two_factor_ticket: Option<String>,
+}
+
 /// 会员登录域服务。
 pub struct LoginService {
     repos: Arc<Repositories>,
@@ -273,6 +302,22 @@ impl LoginService {
     /// # Errors
     /// 邮箱缺失/非法 → 「邮箱不能为空」/「邮箱地址不正确」；缓存不可用 → 1001。
     pub async fn send_email_code(&self, dto: &RegisterEmailDTO) -> Result<()> {
+        // 邮箱注册开关 openEmailRegister（FIX3-B 后端门）：注册场景
+        // （event 非 forgetPassword）显式 0 时拒绝发码；找回密码发码
+        // 不受注册开关影响。缺行/1 保持现行行为。
+        if dto.event.as_deref().map(str::trim) != Some("forgetPassword") {
+            let raw = self
+                .repos
+                .system
+                .config_basic
+                .find_by_code("openEmailRegister")
+                .await
+                .ok()
+                .flatten();
+            if nextrade_core::models::system::switch_gate::switch_explicitly_off(raw.as_deref()) {
+                return Err(Error::biz(SERVICE_DATA_ERROR, "邮箱注册功能已关闭"));
+            }
+        }
         let email = dto
             .email
             .as_deref()
@@ -427,7 +472,7 @@ impl LoginService {
         &self,
         dto: &BindMobileDTO,
         client_type: Option<&str>,
-    ) -> Result<String> {
+    ) -> Result<BindMobileOutcome> {
         let mobile = validate_sms_mobile(dto.mobile.as_deref())?.to_string();
         let password = dto
             .password
@@ -454,10 +499,19 @@ impl LoginService {
             )
             .await;
         locks.release().await;
-        let (user_id, username) = outcome?;
+        let (user_id, username, is_new_account) = outcome?;
 
-        // 4. 签发会员访问令牌（与 `api/public/src/lib.rs::user_login` 同口径）
-        self.issue_member_token(user_id, &username)
+        // 4. 签发会员访问令牌（与 `api/public/src/lib.rs::user_login`
+        //    同口径）；合并到已有账号时同样过双因素第二步——绑手机只
+        //    验短信码、已有账号密码并不校验，不得成为绕过 TOTP 的侧门。
+        let outcome = self
+            .issue_token_or_challenge(user_id, &username, "wechat_bind_mobile", is_new_account)
+            .await?;
+        Ok(BindMobileOutcome {
+            need_two_factor: outcome.need_two_factor(),
+            token: outcome.token,
+            two_factor_ticket: outcome.ticket,
+        })
     }
 
     /// 解析 `bindMobile` 的微信身份（二选一，见 [`ResolvedBindIdentity`]）。
@@ -563,7 +617,7 @@ impl LoginService {
         password: &str,
         referrer_user_id: i32,
         identity: &ResolvedBindIdentity,
-    ) -> Result<(i32, String)> {
+    ) -> Result<(i32, String, bool)> {
         // 0. 一次性消费绑手机凭证：预读后被并发请求抢先消费 → 授权过期、
         //    整体中止（防同一凭证被两路请求重复使用）。
         if let Some((key, raw)) = &identity.ticket_consume {
@@ -574,10 +628,10 @@ impl LoginService {
 
         // 1. 已注册 → 只更新手机验证状态；否则注册新用户
         let existing = self.repo().find_user_by_mobile(mobile).await?;
-        let (user_id, username) = match existing {
+        let (user_id, username, is_new_account) = match existing {
             Some((user_id, username, _status)) => {
                 self.repo().set_mobile_validated(user_id).await?;
-                (user_id, username)
+                (user_id, username, false)
             }
             None => {
                 let closed = self
@@ -615,7 +669,7 @@ impl LoginService {
                 crate::wholesale::wholesaler::WholesalerService::new(self.repos.clone())
                     .auto_register_if_enabled(user_id)
                     .await;
-                (user_id, username)
+                (user_id, username, true)
             }
         };
 
@@ -672,7 +726,7 @@ impl LoginService {
             }
         }
 
-        Ok((user_id, username))
+        Ok((user_id, username, is_new_account))
     }
 
     /// 签发「先绑手机」临时凭证：微信身份写入缓存，只把随机 ticket 随
@@ -740,7 +794,22 @@ impl LoginService {
             .as_deref()
             .and_then(|v| parse_switch(Some(v)))
             .unwrap_or(SWITCH_OFF);
-        let (wechat_login, show_oauth) = quick_login_flags(client_type, oauth);
+        let (mut wechat_login, show_oauth) = quick_login_flags(client_type, oauth);
+        // PC 微信扫码开关 openWechatPcLogin（FIX3-B）：显式 0 时 PC 端
+        // 不下发微信登录入口（与 getWxLoginUrl 后端门一致）。
+        if client_type.map(|v| v.trim().eq_ignore_ascii_case("pc")) == Some(true) {
+            let raw = self
+                .repos
+                .system
+                .config_basic
+                .find_by_code("openWechatPcLogin")
+                .await
+                .ok()
+                .flatten();
+            if nextrade_core::models::system::switch_gate::switch_explicitly_off(raw.as_deref()) {
+                wechat_login = SWITCH_OFF;
+            }
+        }
         // 微信内 H5 登录方式（默认开启，配置缺失按 FieldSpec 默认值 1）
         let h5_mobile = self
             .repo()
@@ -782,6 +851,20 @@ impl LoginService {
     ) -> Result<WechatLoginUrlVO> {
         let client_type = client_type.unwrap_or_default().trim().to_ascii_lowercase();
         if client_type == "pc" {
+            // PC 微信扫码登录开关 openWechatPcLogin（FIX3-B 接线）：
+            // 显式 0 时拒绝生成二维码；缺行保持现行行为。注意种子值
+            // 为 0，存量站升级后须在登录设置中开启才恢复 PC 扫码。
+            let raw = self
+                .repos
+                .system
+                .config_basic
+                .find_by_code("openWechatPcLogin")
+                .await
+                .ok()
+                .flatten();
+            if nextrade_core::models::system::switch_gate::switch_explicitly_off(raw.as_deref()) {
+                return Err(Error::biz(SERVICE_DATA_ERROR, "PC微信扫码登录已关闭"));
+            }
             return self.wechat_pc_qr_login().await;
         }
         if client_type != "wechat" {
@@ -986,6 +1069,8 @@ impl LoginService {
                     "openData": { "openid": openid, "bindTicket": ticket }
                 })),
                 return_url: None,
+                need_two_factor: false,
+                two_factor_ticket: None,
             });
         };
         let user = self
@@ -998,14 +1083,21 @@ impl LoginService {
         if user.status.unwrap_or(0) != USER_STATUS_OK {
             return Err(Error::biz(SERVICE_DATA_ERROR, "账号已被停用"));
         }
-        let token = self.issue_member_token(user.user_id, &user.username)?;
-        let now = i32::try_from(now_seconds()).unwrap_or(i32::MAX);
-        let _ = self.repos.member.login.touch_last_login(user.user_id, "", now).await;
+        // 微信扫码直登过双因素第二步（已绑定 TOTP 且开关开时只回挑战）。
+        let outcome = self
+            .issue_token_or_challenge(user.user_id, &user.username, "wechat_scan", false)
+            .await?;
+        if outcome.token.is_some() {
+            let now = i32::try_from(now_seconds()).unwrap_or(i32::MAX);
+            let _ = self.repos.member.login.touch_last_login(user.user_id, "", now).await;
+        }
         Ok(LoginWechatEventVO {
-            token: Some(token),
+            need_two_factor: outcome.need_two_factor(),
+            token: outcome.token,
             r#type: 1,
             open_data: None,
             return_url: None,
+            two_factor_ticket: outcome.ticket,
         })
     }
 
@@ -1338,11 +1430,17 @@ impl LoginService {
             if user.status.unwrap_or(0) != USER_STATUS_OK {
                 return Err(Error::biz(SERVICE_DATA_ERROR, "账号已被停用"));
             }
-            let token = self.issue_member_token(user.user_id, &user.username)?;
+            // 小程序直登过双因素第二步（静默登录遇挑战时前端不落令牌，
+            // 由用户手动登录走挑战 UI，见 miniShopSilentLogin）。
+            let outcome = self
+                .issue_token_or_challenge(user.user_id, &user.username, "wechat_mini", false)
+                .await?;
             return Ok(WxLoginInfoByCodeVO {
                 r#type: 1,
-                token: Some(token),
+                need_two_factor: outcome.need_two_factor(),
+                token: outcome.token,
                 open_data: None,
+                two_factor_ticket: outcome.ticket,
             });
         }
 
@@ -1379,6 +1477,8 @@ impl LoginService {
             r#type: 2,
             token: None,
             open_data: Some(open_data),
+            need_two_factor: false,
+            two_factor_ticket: None,
         })
     }
 
@@ -1480,11 +1580,16 @@ impl LoginService {
             if user.status.unwrap_or(0) != USER_STATUS_OK {
                 return Err(Error::biz(SERVICE_DATA_ERROR, "账号已被停用"));
             }
-            let token = self.issue_member_token(user.user_id, &user.username)?;
+            // 公众号 OAuth 直登过双因素第二步。
+            let outcome = self
+                .issue_token_or_challenge(user.user_id, &user.username, "wechat_oauth", false)
+                .await?;
             return Ok(WxLoginInfoByCodeVO {
                 r#type: 1,
-                token: Some(token),
+                need_two_factor: outcome.need_two_factor(),
+                token: outcome.token,
                 open_data: None,
+                two_factor_ticket: outcome.ticket,
             });
         }
 
@@ -1542,6 +1647,8 @@ impl LoginService {
             r#type: 2,
             token: None,
             open_data: Some(open_data),
+            need_two_factor: false,
+            two_factor_ticket: None,
         })
     }
 
@@ -1740,6 +1847,31 @@ impl LoginService {
 
     // ————————————————————— 第三方 OAuth 登录 —————————————————————
 
+    /// 第三方登录开关门（FIX3-B）：google/facebook/twitter 分别看
+    /// `googleLoginOn` / `facebookLoginOn` / `twitterLoginOn`，仅显式
+    /// `1` 放行（默认关、种子 0，前端已隐藏入口，防直调绕过）；
+    /// 跨境六家走 oauth_overseas 自有开关，不在此列。
+    async fn ensure_oauth_source_enabled(&self, source: &str) -> Result<()> {
+        let code = match source {
+            "google" => "googleLoginOn",
+            "facebook" => "facebookLoginOn",
+            "twitter" => "twitterLoginOn",
+            _ => return Ok(()),
+        };
+        let raw = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code(code)
+            .await
+            .ok()
+            .flatten();
+        if !nextrade_core::models::system::switch_gate::switch_explicitly_on(raw.as_deref()) {
+            return Err(Error::biz(SERVICE_DATA_ERROR, "该第三方登录已关闭"));
+        }
+        Ok(())
+    }
+
     /// `GET /api/user/oauth/render/{source}`：生成第三方授权地址。
     pub async fn oauth_render(
         &self,
@@ -1748,6 +1880,7 @@ impl LoginService {
         platform: Option<&str>,
     ) -> Result<String> {
         let source = source.to_ascii_lowercase();
+        self.ensure_oauth_source_enabled(&source).await?;
         let platform = platform.unwrap_or("pc");
         let domain_code = if platform.eq_ignore_ascii_case("h5") {
             "h5Domain"
@@ -1862,6 +1995,7 @@ impl LoginService {
         state: &str,
     ) -> Result<LoginWechatEventVO> {
         let source = source.to_ascii_lowercase();
+        self.ensure_oauth_source_enabled(&source).await?;
         let state_key = oauth_state_key(state);
         let cache = self
             .cache
@@ -1923,18 +2057,38 @@ impl LoginService {
             _ => crate::member::oauth_overseas::authorize_type(&source)
                 .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "不支持的第三方登录平台"))?,
         };
-        let mut token = None;
+        // 第三方直登统一收口（九家 OAuth + 微信各路径同口径）：解析到
+        // 既有账号后先过双因素第二步，已绑定 TOTP 且会员开关开启时只
+        // 回挑战 ticket、不签发令牌。ticket 须带真实 username（第二步
+        // 兑换时与账号 username 核对），故此处回查用户记录，不再用
+        // 合成的 `user{id}` 作令牌 usr。
+        let mut existing_outcome = None;
         if let Some((_, user_id)) = self
             .repo()
             .find_authorize_by_open(&open_id, authorize_type)
             .await?
         {
             if self.repo().user_status(user_id).await? == Some(USER_STATUS_OK) {
-                token = Some(self.issue_member_token(user_id, &format!("user{user_id}"))?);
+                let user = self
+                    .repos
+                    .member
+                    .user
+                    .find_by_id(user_id)
+                    .await?
+                    .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "会员不存在"))?;
+                existing_outcome = Some(
+                    self.issue_token_or_challenge(
+                        user_id,
+                        &user.username,
+                        &format!("oauth_{source}"),
+                        false,
+                    )
+                    .await?,
+                );
             }
         }
-        let token = match token {
-            Some(t) => t,
+        let outcome = match existing_outcome {
+            Some(o) => o,
             None => {
                 // 同邮箱合并口径见 oauth_overseas::merge_decision。
                 let now = now_seconds() as i32;
@@ -1969,11 +2123,23 @@ impl LoginService {
                                         now,
                                     )
                                     .await?;
+                                // 同邮箱合并到既有账号同样过第二步，
+                                // 不得借首次绑定第三方绕过 TOTP。
+                                let outcome = self
+                                    .issue_token_or_challenge(
+                                        user_id,
+                                        &username,
+                                        &format!("oauth_{source}"),
+                                        false,
+                                    )
+                                    .await?;
                                 return Ok(LoginWechatEventVO {
-                                    token: Some(self.issue_member_token(user_id, &username)?),
+                                    need_two_factor: outcome.need_two_factor(),
+                                    token: outcome.token,
                                     r#type: 1,
                                     open_data: None,
                                     return_url: state_value.return_url,
+                                    two_factor_ticket: outcome.ticket,
                                 });
                             }
                             crate::member::oauth_overseas::MergeDecision::RejectUnverifiedExisting => {
@@ -2018,14 +2184,23 @@ impl LoginService {
                         now,
                     )
                     .await?;
-                self.issue_member_token(user_id, &username)?
+                // 新建账号无 TOTP 绑定，恒直签（helper 内短路）。
+                self.issue_token_or_challenge(
+                    user_id,
+                    &username,
+                    &format!("oauth_{source}"),
+                    true,
+                )
+                .await?
             }
         };
         Ok(LoginWechatEventVO {
-            token: Some(token),
+            need_two_factor: outcome.need_two_factor(),
+            token: outcome.token,
             r#type: 1,
             open_data: None,
             return_url: state_value.return_url,
+            two_factor_ticket: outcome.ticket,
         })
     }
 
@@ -2197,6 +2372,43 @@ impl LoginService {
         Ok((open_id.to_string(), nickname.to_string(), String::new()))
     }
 
+    /// 第三方直登统一签发门：既有账号已绑定 TOTP 且会员双因素开关
+    /// 开启时只签发第二步 ticket（与密码/短信登录挑战同形态、同兑换
+    /// 端点 `twoFactorVerify`），否则直签令牌。新建账号恒直签（无绑
+    /// 定可言，且不查绑定表）。判定口径复用
+    /// `identity::two_factor::TwoFactorService::is_required`
+    /// （开关开 + 已绑定；绑定表不可用时按未绑定放行并告警，同登录链）。
+    async fn issue_token_or_challenge(
+        &self,
+        user_id: i32,
+        username: &str,
+        login_type: &str,
+        is_new_account: bool,
+    ) -> Result<DirectLoginOutcome> {
+        use crate::identity::two_factor::{OwnerType, TwoFactorService};
+        if is_new_account {
+            return Ok(DirectLoginOutcome {
+                token: Some(self.issue_member_token(user_id, username)?),
+                ticket: None,
+            });
+        }
+        let two_factor = TwoFactorService::new(self.repos.clone());
+        let required = two_factor.is_required(OwnerType::User, user_id).await;
+        if direct_login_requires_challenge(required, is_new_account) {
+            let ticket = two_factor
+                .create_login_ticket(OwnerType::User, user_id, username, login_type)
+                .await?;
+            return Ok(DirectLoginOutcome {
+                token: None,
+                ticket: Some(ticket),
+            });
+        }
+        Ok(DirectLoginOutcome {
+            token: Some(self.issue_member_token(user_id, username)?),
+            ticket: None,
+        })
+    }
+
     /// 会员访问令牌（`sub=userId` / `usr=username` / `typ="member"`）。
     fn issue_member_token(&self, user_id: i32, username: &str) -> Result<String> {
         let (access, _refresh, _expires_in) = self.jwt.issue_pair(
@@ -2207,6 +2419,14 @@ impl LoginService {
         )?;
         Ok(access)
     }
+}
+
+/// 直登是否须走双因素第二步：`required` 为
+/// `TwoFactorService::is_required` 的判定（会员开关开 + 已绑定）；
+/// 新建账号恒不挑战。未绑定/开关关时 `required=false`，行为不变。
+#[must_use]
+pub fn direct_login_requires_challenge(required: bool, is_new_account: bool) -> bool {
+    required && !is_new_account
 }
 
 /// OAuth state 缓存值（Redis 键 `oauth_state:<state>`，TTL 10 分钟）。
@@ -2629,5 +2849,62 @@ mod tests {
         for h in ["bindMobile", "unbindWechat", "checkMobile", "getWxLoginUrl"] {
             assert!(!is_unmigrated_wechat_endpoint(h), "{h}");
         }
+    }
+
+    #[test]
+    fn direct_login_challenge_decision_branches() {
+        // 已绑定 + 开关开（is_required=true）的既有账号直登须挑战。
+        assert!(direct_login_requires_challenge(true, false));
+        // 未绑定/开关关（is_required=false）行为不变：直签。
+        assert!(!direct_login_requires_challenge(false, false));
+        // 新建账号恒直签，哪怕判定异常为 true 也不挑战。
+        assert!(!direct_login_requires_challenge(true, true));
+        assert!(!direct_login_requires_challenge(false, true));
+    }
+
+    #[test]
+    fn direct_login_outcome_is_token_xor_ticket() {
+        let issued = DirectLoginOutcome {
+            token: Some("jwt".to_string()),
+            ticket: None,
+        };
+        assert!(!issued.need_two_factor());
+        let challenged = DirectLoginOutcome {
+            token: None,
+            ticket: Some("ticket".to_string()),
+        };
+        assert!(challenged.need_two_factor());
+        assert!(challenged.token.is_none(), "挑战态不得携带令牌");
+    }
+
+    #[test]
+    fn third_party_direct_login_points_all_pass_challenge_gate() {
+        // 签发点核查钉：全部第三方直登路径必须经 issue_token_or_challenge
+        // 收口，函数体内不得再直调 issue_member_token 签发。
+        let src = include_str!("login.rs");
+        for name in [
+            "bind_mobile",
+            "wechat_event",
+            "mini_login_info_by_code",
+            "wx_login_info_by_code",
+            "oauth_callback",
+        ] {
+            let body = fn_body(src, name);
+            assert!(
+                body.contains("issue_token_or_challenge"),
+                "{name} 应经双因素签发门收口"
+            );
+            assert!(
+                !body.contains("issue_member_token"),
+                "{name} 不得绕过签发门直签令牌"
+            );
+        }
+        // oauth_callback 三支（既有授权/同邮箱合并/新建）各过一次门。
+        let oauth = fn_body(src, "oauth_callback");
+        assert_eq!(
+            oauth.matches("issue_token_or_challenge").count(),
+            3,
+            "oauth_callback 既有/合并/新建三支应各过签发门"
+        );
     }
 }

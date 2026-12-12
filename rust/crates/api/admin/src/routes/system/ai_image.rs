@@ -158,6 +158,7 @@ async fn save_ai_image(State(state): State<AdminState>, Json(body): Json<Value>)
         ("aiImageProjectId", "projectId"),
         ("aiImageTranslateProductText", "translateProductText"),
     ];
+    let mut updates: Vec<(String, String)> = Vec::new();
     for (code, field) in pairs {
         if let Some(v) = body.get(field) {
             let value = if let Some(b) = v.as_bool() {
@@ -165,32 +166,63 @@ async fn save_ai_image(State(state): State<AdminState>, Json(body): Json<Value>)
             } else {
                 v.to_string().trim_matches('"').to_string()
             };
-            state
-                .system
-                .config_basic
-                .repo()
-                .save_code(code, &value)
-                .await?;
+            updates.push((code.to_string(), value));
         }
     }
+    save_config_pairs(&state, "保存AI图片处理配置", "aiImageSettings", &updates).await?;
     ok(())
 }
 
+/// 键值对配置保存 + 审计（变更字段名，敏感值不进日志）。
+async fn save_config_pairs(
+    state: &AdminState,
+    summary: &str,
+    biz_id: &str,
+    updates: &[(String, String)],
+) -> Result<(), AppError> {
+    let codes: Vec<&str> = updates.iter().map(|(c, _)| c.as_str()).collect();
+    let stored = state
+        .system
+        .config_basic
+        .repo()
+        .find_by_codes(&codes)
+        .await
+        .map(|rows| rows.into_iter().collect())
+        .unwrap_or_default();
+    let changed =
+        nextrade_core::models::identity::admin_log::changed_field_names(updates, &stored);
+    for (code, value) in updates {
+        state
+            .system
+            .config_basic
+            .repo()
+            .save_code(code, value)
+            .await?;
+    }
+    nextrade_services::identity::admin_log::record_config_save_best_effort(
+        &state.repos,
+        "admin",
+        0,
+        summary,
+        biz_id,
+        &changed,
+    )
+    .await;
+    Ok(())
+}
+
 async fn save_amap(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+    let mut updates: Vec<(String, String)> = Vec::new();
     for (code, field) in [
         ("amapWebKey", "amapWebKey"),
         ("amapWebSecret", "amapWebSecret"),
         ("mapProvider", "mapProvider"),
     ] {
         if let Some(v) = body.get(field) {
-            state
-                .system
-                .config_basic
-                .repo()
-                .save_code(code, v.as_str().unwrap_or(""))
-                .await?;
+            updates.push((code.to_string(), v.as_str().unwrap_or("").to_string()));
         }
     }
+    save_config_pairs(&state, "保存地图配置", "amapSettings", &updates).await?;
     ok(())
 }
 

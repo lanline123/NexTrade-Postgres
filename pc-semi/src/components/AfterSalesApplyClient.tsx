@@ -68,6 +68,12 @@ interface ApplyData {
   };
 }
 
+interface ShippingRefundOptions {
+  available?: boolean;
+  shippingRefundableAmount?: number | string;
+  unavailableReason?: string | null;
+}
+
 interface ApplyConfig {
   aftersaleType?: Record<string, string>;
   aftersaleReason?: string[];
@@ -101,6 +107,10 @@ export default function AfterSalesApplyClient({ orderId, itemId }: { orderId: nu
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [needLogin, setNeedLogin] = useState(false);
+    /** 单独退运费（v6.0.1 部分退款运费范围）：options 判定显隐，开关关/无额度不显 */
+    const [shippingOptions, setShippingOptions] = useState<ShippingRefundOptions | null>(null);
+    const [shippingAmount, setShippingAmount] = useState('');
+    const [shippingSubmitting, setShippingSubmitting] = useState(false);
 
     useEffect(() => {
         Promise.all([
@@ -135,6 +145,14 @@ export default function AfterSalesApplyClient({ orderId, itemId }: { orderId: nu
                 Toast.error({ content: message || t('售后数据加载失败') });
             })
             .finally(() => setLoading(false));
+        // 退运费额度独立拉取：失败/不可用只隐藏入口，不阻断普通售后申请
+        apiGet<ShippingRefundOptions>('user/aftersales/shippingRefundOptions', { orderId })
+            .then((result) => {
+                setShippingOptions(result || null);
+                const cap = Number(result?.shippingRefundableAmount || 0);
+                if (result?.available && cap > 0) setShippingAmount(cap.toFixed(2));
+            })
+            .catch(() => setShippingOptions(null));
     }, [orderId, itemId]);
 
     /** 旧版 return/Info.vue：全积分兑换且无现金支付 */
@@ -287,6 +305,45 @@ export default function AfterSalesApplyClient({ orderId, itemId }: { orderId: nu
       Toast.error({ content: error instanceof Error ? error.message : '提交失败' });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const shippingCap = Number(shippingOptions?.shippingRefundableAmount || 0);
+  const showShippingRefund = Boolean(shippingOptions?.available) && shippingCap > 0;
+
+  const submitShippingRefund = async () => {
+    if (shippingSubmitting) return;
+    const amount = Number(shippingAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      Toast.warning({ content: t('请输入退运费金额') });
+      return;
+    }
+    if (amount > shippingCap) {
+      Toast.warning({ content: t('退运费金额不能超过可退额度') + ` ${shippingCap.toFixed(2)}` });
+      return;
+    }
+    if (Number(config.afterSalesReasonEnabled ?? 1) === 1 && config.aftersaleReason?.length && !reason) {
+      Toast.warning({ content: t('请选择售后原因') });
+      return;
+    }
+    setShippingSubmitting(true);
+    try {
+      await apiPost('user/aftersales/applyShippingRefund', {
+        orderId,
+        refundAmount: Number(amount.toFixed(2)),
+        aftersaleReason: reason || undefined,
+        description: description || undefined,
+      });
+      Toast.success({ content: t('退运费申请已提交，等待商家审核') });
+      window.location.replace('/member/return/log');
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('提交失败') });
+      // 额度可能已被其他退款占用，刷新 options 同步显隐/上限
+      apiGet<ShippingRefundOptions>('user/aftersales/shippingRefundOptions', { orderId })
+        .then((result) => setShippingOptions(result || null))
+        .catch(() => undefined);
+    } finally {
+      setShippingSubmitting(false);
     }
   };
 
@@ -578,6 +635,50 @@ export default function AfterSalesApplyClient({ orderId, itemId }: { orderId: nu
                 </div>
               </div>
             </div>
+
+            {showShippingRefund ? (
+              <div className="file-card" style={{ marginTop: 16 }}>
+                <div className="el-form form-body mp-el-form--auto">
+                  <div className="el-form-item">
+                    <label className="el-form-item__label">{t('单独退运费')}：</label>
+                    <div className="el-form-item__content">
+                      <span style={{ color: '#666', fontSize: 13 }}>
+                        {t('可退运费额度')} {shippingCap.toFixed(2)}，{t('申请后由商家人工审核，可调低不可调高')}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="el-form-item">
+                    <label className="el-form-item__label">{t('申请金额')}：</label>
+                    <div className="el-form-item__content">
+                      <input
+                        className="el-input__inner"
+                        value={shippingAmount}
+                        inputMode="decimal"
+                        placeholder={t('请输入退运费金额')}
+                        aria-label={t('退运费申请金额')}
+                        onChange={(event) => setShippingAmount(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="el-form-item">
+                    <label className="el-form-item__label" />
+                    <div className="el-form-item__content">
+                      <button
+                        type="button"
+                        className="mp-el-button mp-el-button--primary"
+                        disabled={shippingSubmitting}
+                        onClick={() => void submitShippingRefund()}
+                      >
+                        {t('申请退运费')}
+                      </button>
+                      <span style={{ color: '#999', fontSize: 12, marginLeft: 8 }}>
+                        {t('原因与问题描述沿用上方填写')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </>
         )}
       </div>

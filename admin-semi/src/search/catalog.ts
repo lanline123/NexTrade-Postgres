@@ -31,6 +31,8 @@ page: string;
 tab?: string;
 /** 设置项锚点（data-search-target 值） */
 anchor?: string;
+/** 被开关隐藏时闪烁的开关锚点 */
+fallbackAnchor?: string;
 /** 菜单序（同分排序用） */
 order: number;
 }
@@ -145,6 +147,7 @@ keywords: entry.keywords?? [],
 page: entry.page,
 tab: entry.tab,
 anchor: entry.anchor,
+fallbackAnchor: entry.fallbackAnchor,
 order: order++,
 });
 }

@@ -97,11 +97,34 @@ impl GiftOrderService {
             "claimExpireDays": settings.claim_expire_days,
         }))
         .map_err(|e| Error::Internal(e.to_string()))?;
+        let old = self.settings().await;
         self.repos
             .system
             .config_basic
             .save_code(GIFT_SETTINGS_CODE, &json)
             .await?;
+        let changed = match serde_json::from_str::<serde_json::Value>(&json) {
+            Ok(new_value) => {
+                nextrade_core::models::identity::admin_log::changed_json_field_names(
+                    Some(
+                        &serde_json::json!({"claimExpireDays": old.claim_expire_days})
+                            .to_string(),
+                    ),
+                    &new_value,
+                    &[],
+                )
+            }
+            _ => vec!["claimExpireDays".to_string()],
+        };
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存礼物订单设置",
+            GIFT_SETTINGS_CODE,
+            &changed,
+        )
+        .await;
         Ok(settings)
     }
 

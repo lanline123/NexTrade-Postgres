@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Banner, Button, Input, Select, Switch, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import SfRiderActions from '../components/SfRiderActions';
 
 /* ==================================================================
    顺丰同城配送配置面（carrier_type=3，原版有 v5.8.67）
@@ -46,6 +47,9 @@ export default function SfCityDeliveryPanel() {
   const [devKey, setDevKey] = useState('');
   const [shop, setShop] = useState<SfShopConfig>({});
   const [saving, setSaving] = useState(false);
+  // FIX2-B 手动呼叫区：按商城订单号定位派送单呼叫/取消/查状态。
+  const [callOrderIdText, setCallOrderIdText] = useState('');
+  const [callOrderId, setCallOrderId] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     apiGet<SfPlatformConfig>('/o2o/sfDelivery/getPlatformConfig')
@@ -246,6 +250,37 @@ export default function SfCityDeliveryPanel() {
         <Button loading={saving} onClick={saveShop}>
           {t('保存店铺配置')}
         </Button>
+      </div>
+
+      <div className="pmo-section">
+        <div className="pmo-section-title">{t('呼叫顺丰骑手')}</div>
+        <Banner
+          type="info"
+          closeIcon={null}
+          description={t('输入商城订单号后查看该单顺丰同城状态；未启用或未配置凭据时按钮置灰并提示原因，不会发单。订单详情内亦可直接呼叫。')}
+        />
+        <div className="pmo-form-row">
+          <span className="pmo-form-label">{t('商城订单号（ID）')}</span>
+          <Input
+            value={callOrderIdText}
+            onChange={setCallOrderIdText}
+            placeholder={t('请输入订单ID')}
+            style={{ width: 220 }}
+          />
+          <Button
+            onClick={() => {
+              const id = Number(callOrderIdText.trim());
+              if (!Number.isSafeInteger(id) || id <= 0) {
+                Toast.warning({ content: t('请输入正确的订单ID') });
+                return;
+              }
+              setCallOrderId(id);
+            }}
+          >
+            {t('查询')}
+          </Button>
+        </div>
+        <SfRiderActions key={callOrderId || 'none'} orderId={callOrderId} />
       </div>
     </div>
   );

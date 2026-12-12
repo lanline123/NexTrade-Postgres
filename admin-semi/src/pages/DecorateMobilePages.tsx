@@ -1566,6 +1566,8 @@ export function MobileUserDecorate() {
   const [menus, setMenus] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  // EP58/59 useNewMemberCenter：1=新版个人中心 0=旧版（FIX3-D 补控件，此前保存写死 0）
+  const [useNewMemberCenter, setUseNewMemberCenter] = useState(0);
 
   const bannerModule = toolList.find((item) => item.type === 'bannerList')?.module || { bannerList: { picUrl: '' } };
   const menuModule = toolList.find((item) => item.type === 'menus')?.module || { menuType: 1, menuList: [] };
@@ -1582,8 +1584,10 @@ export function MobileUserDecorate() {
     Promise.all([
       apiGet<any>('/decorate/decorateDiscrete/detail', { decorateSn: 'memberDecorate' }),
       apiGet<any>('/decorate/decorateDiscrete/memberDecorateData'),
+      apiGet<any>('/setting/config/memberCenterDecorateSettings').catch(() => null),
     ])
-      .then(([detail, data]) => {
+      .then(([detail, data, memberCenter]) => {
+        if (memberCenter) setUseNewMemberCenter(Number(memberCenter.useNewMemberCenter) === 1 ? 1 : 0);
         const remote = detail?.data;
         if (Array.isArray(remote) && remote.length) setToolList(remote);
         const list = data?.menus || data?.data?.menus || [];
@@ -1599,8 +1603,8 @@ export function MobileUserDecorate() {
     setSaving(true);
     try {
       await apiPost('/decorate/decorateDiscrete/update', { decorateSn: 'memberDecorate', data: toolList });
-      await apiPost('/setting/config/saveMemberCenterDecorate', { useNewMemberCenter: 0 }).catch(() => undefined);
-      Toast.success(t('保存成功，已应用旧版个人中心'));
+      await apiPost('/setting/config/saveMemberCenterDecorate', { useNewMemberCenter });
+      Toast.success(t(useNewMemberCenter === 1 ? '保存成功，已应用新版个人中心' : '保存成功，已应用旧版个人中心'));
     } catch (error) {
       Toast.error(error instanceof Error ? error.message : t('保存失败'));
     } finally {
@@ -1637,6 +1641,15 @@ export function MobileUserDecorate() {
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600, marginBottom: 10 }}>{t('个人中心版本')}</div>
+            <RadioGroup
+              value={useNewMemberCenter}
+              onChange={(e) => setUseNewMemberCenter(Number(e.target.value))}
+              style={{ marginBottom: 18 }}
+            >
+              <Radio value={0}>{t('旧版个人中心（使用下方装修）')}</Radio>
+              <Radio value={1}>{t('新版个人中心')}</Radio>
+            </RadioGroup>
             <div style={{ fontWeight: 600, marginBottom: 10 }}>{t('广告图设置')}</div>
             <Input
               value={bannerModule.bannerList?.picUrl || ''}

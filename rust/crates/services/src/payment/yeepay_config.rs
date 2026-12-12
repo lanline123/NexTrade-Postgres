@@ -56,13 +56,24 @@ impl YeepayConfigService {
         let current = self.get_settings().await?;
         let empty = serde_json::Map::new();
         let current_masked = current.as_object().unwrap_or(&empty);
-        for (biz_code, biz_val) in pick_updates(&YEEPAY_SPEC, payload, current_masked) {
+        let updates = pick_updates(&YEEPAY_SPEC, payload, current_masked);
+        let changed: Vec<String> = updates.iter().map(|(c, _)| c.clone()).collect();
+        for (biz_code, biz_val) in updates {
             self.repos
                 .payment
                 .yeepay_config
                 .upsert(&biz_code, &biz_val)
                 .await?;
         }
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存易宝支付设置",
+            "/setting/config/saveYeepay",
+            &changed,
+        )
+        .await;
         Ok(())
     }
 }

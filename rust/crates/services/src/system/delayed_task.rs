@@ -13,6 +13,9 @@
 //! 进程内 match，新增任务类型在此加分支。现有 scheduler 轮询 loop
 //! （订单超时取消等）与支付 outbox 不迁移到本表——它们已有幂等补偿
 //! 语义，本表承接今后需要「延迟 + 可靠投递」的新链路。
+//!
+//! admin 座位（FIX3-C）：`list_admin` 分页列表（含死信）+ `retry` /
+//! `cancel` 手动处置，端点见 `api/admin` 的 `setting/delayedTask/*`。
 
 use std::sync::Arc;
 
@@ -44,6 +47,75 @@ pub const MAX_DISPATCH: i32 = 5;
 pub const STALE_SECONDS: i64 = 10 * 60;
 /// 每轮补偿扫描最多领取任务数。
 pub const BATCH_SIZE: i64 = 100;
+
+/// 状态中文名（admin 列表展示；未知状态回「未知」不伪造）。
+#[must_use]
+pub fn status_label(status: i16) -> &'static str {
+    match status {
+        STATUS_PENDING => "待执行",
+        STATUS_RUNNING => "执行中",
+        STATUS_DONE => "已完成",
+        STATUS_FAILED => "失败待重试",
+        STATUS_CANCELLED => "已取消",
+        STATUS_DEAD => "死信",
+        _ => "未知",
+    }
+}
+
+/// 可手动重试的状态：待执行（提前到期）/失败待重试/死信。
+#[must_use]
+pub fn can_retry(status: i16) -> bool {
+    matches!(status, STATUS_PENDING | STATUS_FAILED | STATUS_DEAD)
+}
+
+/// 可手动取消的状态：待执行/失败待重试/死信（丢弃死信）。
+/// 执行中不取消（处理器可能正在跑，取消会与完成/失败落账竞态）；
+/// 已完成/已取消为终态。
+#[must_use]
+pub fn can_cancel(status: i16) -> bool {
+    matches!(status, STATUS_PENDING | STATUS_FAILED | STATUS_DEAD)
+}
+
+/// admin 列表一行（payload 原样回传供排查，不做业务解释）。
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DelayedTaskAdminRow {
+    pub id: i64,
+    pub task_type: String,
+    pub biz_key: String,
+    pub payload: Value,
+    pub status: i16,
+    pub status_label: String,
+    /// 计划/下次执行时间（epoch 秒）。
+    pub execute_time: i64,
+    pub dispatch_count: i32,
+    pub fail_count: i32,
+    pub last_error: String,
+    pub add_time: i64,
+    pub update_time: i64,
+    pub can_retry: bool,
+    pub can_cancel: bool,
+}
+
+/// admin 列表分页结果（ListPage `{records,total}` 信封）。
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DelayedTaskAdminList {
+    pub records: Vec<DelayedTaskAdminRow>,
+    pub total: i64,
+    /// 各状态计数（下标=状态码 0..=5），供死信可见性提示。
+    pub status_counts: Vec<i64>,
+}
+
+/// admin 列表筛选（状态/类型精确 + 关键词模糊 biz_key/task_type）。
+#[derive(Debug, Clone, Default)]
+pub struct DelayedTaskAdminQuery {
+    pub page: i64,
+    pub size: i64,
+    pub status: Option<i16>,
+    pub task_type: Option<String>,
+    pub keyword: Option<String>,
+}
 
 /// 失败退避秒数：第 n 次失败后 `5min * 2^(n-1)`，上限 1 小时（v6 同口径）。
 #[must_use]
@@ -174,25 +246,143 @@ impl DelayedTaskService {
         Ok(affected == 1)
     }
 
-    /// 取消未终结任务（v6 cancel）。
+    /// 取消未终结任务（v6 cancel；admin 座位扩至死信=丢弃）。
+    /// 执行中/已完成/已取消不可取消，返回 `false`。
     ///
     /// # Errors
     /// 数据库写入失败。
     pub async fn cancel(&self, task_id: i64) -> Result<bool> {
         let affected = sqlx::query(
             "UPDATE delayed_task SET status=$1, update_time=$2 \
-             WHERE id=$3 AND status IN ($4, $5)",
+             WHERE id=$3 AND status IN ($4, $5, $6)",
         )
         .bind(STATUS_CANCELLED)
         .bind(now_secs())
         .bind(task_id)
         .bind(STATUS_PENDING)
         .bind(STATUS_FAILED)
+        .bind(STATUS_DEAD)
         .execute(&self.repos.pool)
         .await
         .map_err(db_err)?
         .rows_affected();
         Ok(affected == 1)
+    }
+
+    /// admin 分页列表：按 id 倒序（新任务在前），死信与其它状态同表
+    /// 可见、可按状态筛选；附各状态计数供死信提示。
+    ///
+    /// # Errors
+    /// 数据库读取失败（表不存在时亦在此报错，不假装空列表）。
+    pub async fn list_admin(
+        &self,
+        query: &DelayedTaskAdminQuery,
+    ) -> Result<DelayedTaskAdminList> {
+        let page = query.page.max(1);
+        let size = query.size.clamp(1, 100);
+        let task_type = query
+            .task_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let keyword = query
+            .keyword
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("%{s}%"));
+        // 筛选条件以参数化 OR 空判表达，避免拼 SQL。
+        let total: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM delayed_task \
+             WHERE ($1::smallint IS NULL OR status=$1) \
+             AND ($2::text IS NULL OR task_type=$2) \
+             AND ($3::text IS NULL OR biz_key ILIKE $3 OR task_type ILIKE $3)",
+        )
+        .bind(query.status)
+        .bind(task_type)
+        .bind(keyword.as_deref())
+        .fetch_one(&self.repos.pool)
+        .await
+        .map_err(db_err)?;
+        #[allow(clippy::type_complexity)]
+        let rows: Vec<(
+            i64,
+            String,
+            String,
+            Value,
+            i16,
+            i64,
+            i32,
+            i32,
+            String,
+            i64,
+            i64,
+        )> = sqlx::query_as(
+            "SELECT id, task_type, biz_key, payload, status, execute_time, \
+             dispatch_count, fail_count, last_error, add_time, update_time \
+             FROM delayed_task \
+             WHERE ($1::smallint IS NULL OR status=$1) \
+             AND ($2::text IS NULL OR task_type=$2) \
+             AND ($3::text IS NULL OR biz_key ILIKE $3 OR task_type ILIKE $3) \
+             ORDER BY id DESC LIMIT $4 OFFSET $5",
+        )
+        .bind(query.status)
+        .bind(task_type)
+        .bind(keyword.as_deref())
+        .bind(size)
+        .bind((page - 1) * size)
+        .fetch_all(&self.repos.pool)
+        .await
+        .map_err(db_err)?;
+        let counts: Vec<(i16, i64)> = sqlx::query_as(
+            "SELECT status, COUNT(*) FROM delayed_task GROUP BY status",
+        )
+        .fetch_all(&self.repos.pool)
+        .await
+        .map_err(db_err)?;
+        let mut status_counts = vec![0_i64; 6];
+        for (status, count) in counts {
+            if (0..6).contains(&status) {
+                status_counts[status as usize] = count;
+            }
+        }
+        Ok(DelayedTaskAdminList {
+            records: rows
+                .into_iter()
+                .map(
+                    |(
+                        id,
+                        task_type,
+                        biz_key,
+                        payload,
+                        status,
+                        execute_time,
+                        dispatch_count,
+                        fail_count,
+                        last_error,
+                        add_time,
+                        update_time,
+                    )| DelayedTaskAdminRow {
+                        id,
+                        task_type,
+                        biz_key,
+                        payload,
+                        status,
+                        status_label: status_label(status).to_string(),
+                        execute_time,
+                        dispatch_count,
+                        fail_count,
+                        last_error,
+                        add_time,
+                        update_time,
+                        can_retry: can_retry(status),
+                        can_cancel: can_cancel(status),
+                    },
+                )
+                .collect(),
+            total,
+            status_counts,
+        })
     }
 
     /// 补偿扫描一轮：先重置 stale 执行中任务，再领取到期任务逐个分发。
@@ -357,6 +547,22 @@ mod tests {
         assert_eq!(backoff_seconds(20), 3600);
         assert_eq!(backoff_seconds(0), 300);
         assert_eq!(backoff_seconds(-3), 300);
+    }
+
+    #[test]
+    fn admin_status_labels_and_actions() {
+        assert_eq!(status_label(STATUS_PENDING), "待执行");
+        assert_eq!(status_label(STATUS_DEAD), "死信");
+        assert_eq!(status_label(99), "未知");
+        // 重试/取消：待执行、失败待重试、死信可；执行中与终态不可。
+        for status in [STATUS_PENDING, STATUS_FAILED, STATUS_DEAD] {
+            assert!(can_retry(status), "retry {status}");
+            assert!(can_cancel(status), "cancel {status}");
+        }
+        for status in [STATUS_RUNNING, STATUS_DONE, STATUS_CANCELLED] {
+            assert!(!can_retry(status), "retry {status}");
+            assert!(!can_cancel(status), "cancel {status}");
+        }
     }
 
     #[test]

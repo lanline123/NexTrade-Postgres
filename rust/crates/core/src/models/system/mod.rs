@@ -16,6 +16,7 @@ pub mod recommend;
 pub mod region;
 pub mod region_client;
 pub mod client_release;
+pub mod switch_gate;
 pub mod system_update;
 pub mod tips_manage;
 pub mod util;

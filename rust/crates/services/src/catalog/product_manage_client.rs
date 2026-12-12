@@ -921,6 +921,21 @@ impl ProductManageClientService {
         dto: &ProductPriceInquiryDTO,
         user_id: Option<i32>,
     ) -> Result<()> {
+        // 询价开关 isEnquiry（FIX3-B 接线）：显式 0 时拒绝提交询价；
+        // 缺行/1 保持现行行为（种子 1，前端此前未读该开关）。
+        let enquiry_raw = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code("isEnquiry")
+            .await
+            .ok()
+            .flatten();
+        if nextrade_core::models::system::switch_gate::switch_explicitly_off(
+            enquiry_raw.as_deref(),
+        ) {
+            return Err(Error::Validation("询价功能已关闭".into()));
+        }
         let mobile = dto
             .mobile
             .as_deref()

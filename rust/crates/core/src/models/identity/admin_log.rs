@@ -203,6 +203,12 @@ pub const MODULE_CATALOG: &[(&str, &str)] = &[
     ("common", "通用"),
     ("file", "文件"),
     ("search", "搜索"),
+    ("payment", "支付"),
+    ("ai", "AI"),
+    ("sms", "短信"),
+    ("invoice", "发票"),
+    ("live", "直播"),
+    ("logistics", "物流"),
     ("other", "其他"),
 ];
 
@@ -236,6 +242,8 @@ pub const BIZ_TYPE_CATALOG: &[(&str, &str)] = &[
     ("category", "分类"),
     ("article", "文章"),
     ("admin", "管理员"),
+    ("config", "配置"),
+    ("ai_channel", "AI渠道"),
     ("other", "其他"),
 ];
 
@@ -320,10 +328,20 @@ pub fn admin_log_config() -> AdminLogConfigDTO {
 /// 【原版有·我方改口径】分类来源不同，字段集与 v6 一致。
 #[must_use]
 pub fn classify_log_info(log_info: &str) -> (&'static str, &'static str, &'static str) {
+    // 具体业务域必须排在通用「设置/配置」之前：配置保存文案普遍带
+    // 「保存…设置」，若先命中 setting，payment/ai/sms/invoice 等类永不出现
+    // （审计 F12）。订单排在物流之前，「订单发货」仍归 order。
     let module_biz: &[(&[&str], &str, &str)] = &[
         (&["登录", "退出"], "login", ""),
-        (&["商品", "货品", "SKU"], "product", "product"),
+        (&["支付", "汇付", "拉卡拉", "易宝", "易支付", "码支付", "当面付", "PayPal", "Stripe", "Apple Pay"], "payment", "config"),
+        (&["短信"], "sms", "config"),
+        (&["发票", "金财", "开票"], "invoice", "config"),
+        (&["AI", "导购", "智能图片", "图像搜索", "翻译配置", "MCP"], "ai", "config"),
+        (&["批发"], "wholesale", "config"),
+        (&["直播"], "live", ""),
+        (&["分销"], "salesman", ""),
         (&["订单", "发货", "退款", "售后"], "order", "order"),
+        (&["物流", "快递公司", "运单"], "logistics", ""),
         (&["优惠券", "拼团", "秒杀", "促销", "活动"], "promotion", "coupon"),
         (&["会员", "用户积分", "余额"], "user", "user"),
         (&["店铺", "商家入驻", "保证金"], "shop", "shop"),
@@ -334,8 +352,8 @@ pub fn classify_log_info(log_info: &str) -> (&'static str, &'static str, &'stati
         (&["装修", "页面发布"], "decorate", ""),
         (&["客服", "会话"], "im", ""),
         (&["管理员", "角色", "权限"], "authority", "admin"),
-        (&["设置", "配置"], "setting", ""),
         (&["提现", "佣金", "结算", "财务"], "finance", ""),
+        (&["设置", "配置"], "setting", "config"),
     ];
     let (module, biz_type) = module_biz
         .iter()
@@ -375,6 +393,219 @@ pub fn classify_log_info(log_info: &str) -> (&'static str, &'static str, &'stati
         ""
     };
     (module, action, biz_type)
+}
+
+/// 配置字段是否敏感（密钥/密码/token/证书类）。
+///
+/// 配置保存日志**只记字段名、永不记值**（见 [`config_save_log_info`]），
+/// 本判定仅用于在字段名后标注「（敏感）」，让审计一眼看出凭据被改动。
+/// 按小写子串匹配，覆盖 camelCase / snake_case 两种命名
+/// （`epayKey`、`storageOssAccessKeySecret`、`sms_key_secret`、
+/// `invoiceJcskPassword`、`alipayF2fPrivateKey` 等）。
+/// 公钥（publicKey）不是秘密，不标注；但私钥含 `privatekey` 先命中。
+#[must_use]
+pub fn is_sensitive_config_field(field: &str) -> bool {
+    let lower = field.to_ascii_lowercase();
+    if lower.contains("publickey") || lower.contains("public_key") {
+        return false;
+    }
+    const NEEDLES: &[&str] = &[
+        "secret",
+        "password",
+        "passwd",
+        "token",
+        "privatekey",
+        "private_key",
+        "apikey",
+        "api_key",
+        "accesskey",
+        "access_key",
+        "credential",
+        "certificate",
+        "certpath",
+        "cert_path",
+        "authorization",
+        "sm4key",
+        "signkey",
+        "sign_key",
+        "encryptionkey",
+        "encryption_key",
+    ];
+    if NEEDLES.iter().any(|n| lower.contains(n)) {
+        return true;
+    }
+    // 裸 `key` 结尾的凭据字段（epayKey / codepayKey / amapWebKey）；
+    // 排除非凭据的 key 类开关/标识（keyWord、sortKey 等以 key 开头者）。
+    lower.ends_with("key") && lower.len() > 3
+}
+
+/// 变更字段名提取（键值对形态）：新值与已存值不同才算变更，
+/// 已存缺失且新值非空算变更，缺失且新值为空不算（避免默认空值刷日志）。
+/// 保序去重。只回字段名，值不进日志。
+#[must_use]
+pub fn changed_field_names(
+    pairs: &[(String, String)],
+    stored: &std::collections::HashMap<String, String>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (code, value) in pairs {
+        let changed = match stored.get(code) {
+            Some(old) => old != value,
+            None => !value.is_empty(),
+        };
+        if changed && !out.contains(code) {
+            out.push(code.clone());
+        }
+    }
+    out
+}
+
+/// 变更字段名提取（整块 JSON 形态）：逐顶层键比较新旧 JSON 值，
+/// 新增/删除/改值都算变更；`exclude` 内的键（如自增 `version`）不计。
+/// 旧值缺失/非法 JSON 时，新对象全部非空键算变更。
+#[must_use]
+pub fn changed_json_field_names(
+    old_raw: Option<&str>,
+    new_value: &serde_json::Value,
+    exclude: &[&str],
+) -> Vec<String> {
+    let Some(new_obj) = new_value.as_object() else {
+        return Vec::new();
+    };
+    let old_obj = old_raw
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|v| v.as_object().cloned());
+    let mut out: Vec<String> = Vec::new();
+    for (key, value) in new_obj {
+        if exclude.contains(&key.as_str()) {
+            continue;
+        }
+        let changed = match &old_obj {
+            Some(old) => old.get(key) != Some(value),
+            None => !value.is_null() && value.as_str() != Some(""),
+        };
+        if changed {
+            out.push(key.clone());
+        }
+    }
+    if let Some(old) = &old_obj {
+        for key in old.keys() {
+            if !exclude.contains(&key.as_str())
+                && !new_obj.contains_key(key)
+                && !out.contains(key)
+            {
+                out.push(key.clone());
+            }
+        }
+    }
+    out
+}
+
+/// 配置保存的模块分类：先看变更字段的强域前缀（金财字段混在交易设置里、
+/// 短信字段混在通知设置里、翻译凭据混在全局设置里，字段比端点更准），
+/// 再看端点路径/摘要关键词，最后落 `setting`。
+/// 返回 `(module, action, biz_type)`，动作恒 `update`、对象恒 `config`。
+#[must_use]
+pub fn classify_config_save(
+    path_or_key: &str,
+    summary: &str,
+    changed_fields: &[String],
+) -> (&'static str, &'static str, &'static str) {
+    let field_module = |field: &str| -> Option<&'static str> {
+        let f = field.to_ascii_lowercase();
+        if f.starts_with("invoice") || f == "caninvoice" {
+            Some("invoice")
+        } else if f.starts_with("sms") || f.contains("_sms") {
+            Some("sms")
+        } else if f.starts_with("wholesale") {
+            Some("wholesale")
+        } else if f.starts_with("aiimage")
+            || f.starts_with("imagesearch")
+            || f.contains("bailian")
+            || f.contains("volcengine")
+            || f.starts_with("langapi")
+        {
+            Some("ai")
+        } else if f.contains("pay")
+            || f.starts_with("huifu")
+            || f.starts_with("lakala")
+            || f.starts_with("yeepay")
+            || f.starts_with("epay")
+            || f.starts_with("codepay")
+            || f.starts_with("usewechat")
+            || f.starts_with("usealipay")
+            || f.starts_with("useoffline")
+            || f.starts_with("usecredit")
+            || f.starts_with("usesurplus")
+            || f.starts_with("usepoints")
+            || f.starts_with("usecoupon")
+        {
+            Some("payment")
+        } else {
+            None
+        }
+    };
+    // 强域优先级：凭据/资金相关域优先于通用域，混存时日志落最敏感的一类。
+    for wanted in ["payment", "invoice", "sms", "ai", "wholesale"] {
+        if changed_fields
+            .iter()
+            .any(|f| field_module(f) == Some(wanted))
+        {
+            return (wanted, "update", "config");
+        }
+    }
+    let hay = format!("{path_or_key} {summary}").to_ascii_lowercase();
+    let module = if hay.contains("pay")
+        || hay.contains("huifu")
+        || hay.contains("lakala")
+        || hay.contains("yeepay")
+        || hay.contains("支付")
+    {
+        "payment"
+    } else if hay.contains("invoice") || hay.contains("发票") || hay.contains("金财") {
+        "invoice"
+    } else if hay.contains("sms") || hay.contains("notify") || hay.contains("短信") {
+        "sms"
+    } else if hay.contains("wholesale") || hay.contains("批发") {
+        "wholesale"
+    } else if hay.contains("ai") || hay.contains("mcp") || hay.contains("导购") {
+        "ai"
+    } else if hay.contains("live") || hay.contains("直播") {
+        "live"
+    } else if hay.contains("login") || hay.contains("登录") {
+        "login"
+    } else {
+        "setting"
+    };
+    (module, "update", "config")
+}
+
+/// 配置保存日志文案：`保存配置[<摘要>] 变更字段: a, b（敏感）`。
+/// 只列字段名（敏感字段加标注），**永不包含任何配置值**；
+/// 字段过多时截断并注明总数，避免 log_info 膨胀。
+#[must_use]
+pub fn config_save_log_info(summary: &str, changed_fields: &[String]) -> String {
+    const MAX_LISTED: usize = 50;
+    let listed: Vec<String> = changed_fields
+        .iter()
+        .take(MAX_LISTED)
+        .map(|f| {
+            if is_sensitive_config_field(f) {
+                format!("{f}（敏感）")
+            } else {
+                f.clone()
+            }
+        })
+        .collect();
+    let suffix = if changed_fields.len() > MAX_LISTED {
+        format!(" 等{}项", changed_fields.len())
+    } else {
+        String::new()
+    };
+    format!(
+        "保存配置[{summary}] 变更字段: {}{suffix}",
+        listed.join(", ")
+    )
 }
 
 /// 日期筛选解析：`YYYY-MM-DD` → 本地时区当日零点秒级时间戳。
@@ -688,6 +919,143 @@ mod tests {
             ("product", "delete", "product")
         );
         assert_eq!(classify_log_info("随便一条"), ("", "", ""));
+    }
+
+    #[test]
+    fn classify_config_domains_before_generic_setting() {
+        assert_eq!(
+            classify_log_info("保存配置[保存系统设置-微信支付设置] 变更字段: useWechat"),
+            ("payment", "update", "config")
+        );
+        assert_eq!(classify_log_info("保存短信设置").0, "sms");
+        assert_eq!(classify_log_info("保存金财自动开票设置").0, "invoice");
+        assert_eq!(classify_log_info("保存AI导购配置").0, "ai");
+        assert_eq!(classify_log_info("保存批发设置").0, "wholesale");
+        assert_eq!(classify_log_info("保存直播设置").0, "live");
+        assert_eq!(classify_log_info("保存物流配置").0, "logistics");
+        // 订单发货不被物流抢走；通用设置仍落 setting
+        assert_eq!(classify_log_info("订单发货").0, "order");
+        assert_eq!(classify_log_info("保存全局设置").0, "setting");
+        for code in ["payment", "ai", "sms", "invoice", "live", "logistics", "wholesale"] {
+            assert_ne!(module_label(code), code, "{code} 应有中文名");
+        }
+        assert_eq!(biz_type_label("config"), "配置");
+    }
+
+    #[test]
+    fn sensitive_field_detection() {
+        for f in [
+            "epayKey",
+            "codepayKey",
+            "alipayF2fPrivateKey",
+            "huifuRsaPrivateKey",
+            "storageOssAccessKeySecret",
+            "sms_key_secret",
+            "invoiceJcskPassword",
+            "invoiceJcskAppSecret",
+            "wechat_appSecret",
+            "langBailianApiKey",
+            "aiImageAuthorization",
+            "imageSearchAliyunSecurityToken",
+            "lakalaSm4Key",
+            "amapWebSecret",
+            "token",
+        ] {
+            assert!(is_sensitive_config_field(f), "{f}");
+        }
+        for f in [
+            "useWechat",
+            "shopName",
+            "alipayF2fPublicKey",
+            "huifuPublicKey",
+            "keyWord",
+            "smsProvider",
+            "invoiceAutoEnabled",
+        ] {
+            assert!(!is_sensitive_config_field(f), "{f}");
+        }
+    }
+
+    #[test]
+    fn changed_fields_pairs_and_json() {
+        let stored: std::collections::HashMap<String, String> = [
+            ("useWechat".to_string(), "1".to_string()),
+            ("epayKey".to_string(), "old".to_string()),
+        ]
+        .into_iter()
+        .collect();
+        let pairs = vec![
+            ("useWechat".to_string(), "1".to_string()),
+            ("epayKey".to_string(), "new".to_string()),
+            ("epayPid".to_string(), "1001".to_string()),
+            ("emptyNew".to_string(), String::new()),
+            ("epayKey".to_string(), "newer".to_string()),
+        ];
+        assert_eq!(
+            changed_field_names(&pairs, &stored),
+            vec!["epayKey".to_string(), "epayPid".to_string()]
+        );
+        let new = serde_json::json!({"enabled": true, "version": 3, "name": "x"});
+        assert_eq!(
+            changed_json_field_names(
+                Some(r#"{"enabled":false,"version":2,"gone":1}"#),
+                &new,
+                &["version"]
+            ),
+            vec!["enabled".to_string(), "name".to_string(), "gone".to_string()]
+        );
+        assert_eq!(
+            changed_json_field_names(None, &serde_json::json!({"a": "", "b": 1}), &[]),
+            vec!["b".to_string()]
+        );
+        assert!(changed_json_field_names(Some("{}"), &serde_json::json!([1]), &[]).is_empty());
+    }
+
+    #[test]
+    fn classify_config_save_by_field_then_path() {
+        let f = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // 金财字段混在交易设置：字段域胜过端点
+        assert_eq!(
+            classify_config_save("/setting/config/saveShopping", "保存交易设置", &f(&["invoiceJcskPassword"])).0,
+            "invoice"
+        );
+        assert_eq!(
+            classify_config_save("/setting/config/saveNotify", "保存通知配置", &f(&["smsProvider"])).0,
+            "sms"
+        );
+        assert_eq!(
+            classify_config_save("/setting/config/saveGlobal", "保存全局设置", &f(&["langBailianApiKey"])).0,
+            "ai"
+        );
+        assert_eq!(
+            classify_config_save("/setting/config/saveWechatPay", "保存微信支付设置", &f(&["useWechat"])).0,
+            "payment"
+        );
+        assert_eq!(
+            classify_config_save("/setting/config/saveLogin", "保存登录设置", &f(&["googleLoginOn"])).0,
+            "login"
+        );
+        assert_eq!(
+            classify_config_save("/setting/config/saveGlobal", "保存全局设置", &f(&["shopName"])).0,
+            "setting"
+        );
+        assert_eq!(
+            classify_config_save("wholesaleSetting", "保存批发设置", &f(&["wholesaleEnabled"])),
+            ("wholesale", "update", "config")
+        );
+    }
+
+    #[test]
+    fn config_log_info_lists_names_never_values() {
+        let info = config_save_log_info(
+            "保存易支付设置",
+            &["useEpay".to_string(), "epayKey".to_string()],
+        );
+        assert_eq!(info, "保存配置[保存易支付设置] 变更字段: useEpay, epayKey（敏感）");
+        let many: Vec<String> = (0..60).map(|i| format!("field{i}")).collect();
+        let info = config_save_log_info("x", &many);
+        assert!(info.contains("等60项"), "{info}");
+        assert!(!info.contains("field59"), "{info}");
     }
 
     #[test]

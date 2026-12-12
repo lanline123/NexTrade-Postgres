@@ -27,8 +27,9 @@
 //! 该买家的客服可用；复用 AI 渠道注册表 + 上游调用 + 用量台账
 //! （scene=`kefu`）。NexTrade 无 v6 知识库/店铺资料域，依据仅会话上下文，
 //! 无依据时 found=false（改口径，见 REPORT）。
-//! - **消息翻译**：客服手动触发，复用既有火山翻译通道
-//! （`content::volcengine_translate`）；消息译成中文、回复译成买家语言
+//! - **消息翻译**：客服手动触发，走接口翻译通道选择座位
+//! （`content::translate`，`langType` 火山/百炼，与全局接口翻译同座位，
+//! 不硬编码单一通道）；消息译成中文、回复译成买家语言
 //! 只预览不发送；译文不落消息表。无凭据时 status 明确不可用、入口置灰。
 //!
 //! 无 AI 配置（导购总开关关 / 无可用渠道 / 无翻译凭据）时各入口返回明确
@@ -78,7 +79,7 @@ const SUGGEST_RULES: &str = "\
 pub struct AiKefuStatus {
 /// AI 帮回可用（总开关开 + 有可用对话渠道）。
 pub suggest: bool,
-/// 消息翻译可用（火山翻译凭据已配置）。
+/// 消息翻译可用（当前翻译通道凭据已配置）。
 pub translate: bool,
 /// 转人工可用（恒可用：不依赖 AI 配置，落既有 IM）。
 pub handoff: bool,
@@ -201,11 +202,7 @@ None => (true, String::new()),
 }
 };
 let translate_configured =
-crate::content::volcengine_translate::VolcengineTranslateClient::from_repos(
-&self.repos,
-)
-.await
-.is_ok();
+crate::content::translate::translate_configured(&self.repos).await;
 let (translate, translate_reason) = if!translate_configured {
 (false, "notConfigured".to_string())
 } else {
@@ -582,12 +579,7 @@ self.translate(shop_id, admin_id, conversation_id, text, &language)
 }
 
 async fn require_translate_enabled(&self) -> Result<()> {
-let ok =
-crate::content::volcengine_translate::VolcengineTranslateClient::from_repos(
-&self.repos,
-)
-.await
-.is_ok();
+let ok = crate::content::translate::translate_configured(&self.repos).await;
 if ok {
 Ok(())
 } else {
@@ -595,7 +587,7 @@ Err(Error::biz_msg("客服翻译未开启"))
 }
 }
 
-/// 实际调用翻译服务并记账（scene=`translate`、kind=3；火山无
+/// 实际调用翻译服务并记账（scene=`translate`、kind=3；翻译通道无
 /// token 回报，prompt/completion 记原文/译文字符数作成本代理量，
 /// 纳入成本守卫预算聚合。短路不调用时不记账）。
 async fn translate(
@@ -614,13 +606,11 @@ target_language: language.to_string(),
 translated: false,
 });
 }
-let client =
-crate::content::volcengine_translate::VolcengineTranslateClient::from_repos(
-&self.repos,
-)
-.await
-.map_err(|_| Error::biz_msg("客服翻译未开启"))?;
-let outcome = client.translate_text_with_source(language, text).await;
+if!crate::content::translate::translate_configured(&self.repos).await {
+return Err(Error::biz_msg("客服翻译未开启"));
+}
+let outcome =
+crate::content::translate::translate_text_with_source(&self.repos, language, text).await;
 let (translation, source) = match outcome {
 Ok(pair) if!pair.0.trim().is_empty() => pair,
 _ => {

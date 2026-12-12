@@ -39,6 +39,23 @@ fn assert_not_unpaid_split_child(order: &Order) -> Result<()> {
     Ok(())
 }
 
+/// 取消发货开关判定（FIX3-B）：平台账号看 `isPlatformCancelDeliverOrder`，
+/// 店铺账号（`caller_shop_id=Some`）看 `isShopCancelDeliverOrder`；
+/// 两开关默认 `0`，未开启时与现行行为一致（静默不回退）。
+#[must_use]
+pub fn cancel_deliver_allowed(
+    caller_shop_id: Option<i32>,
+    platform_switch: Option<&str>,
+    shop_switch: Option<&str>,
+) -> bool {
+    let raw = if caller_shop_id.is_some() {
+        shop_switch
+    } else {
+        platform_switch
+    };
+    raw.map(str::trim) == Some("1")
+}
+
 impl OrderAdminService {
     /// 后台取消订单（对应 Java `OrderController.cancelOrderByAdmin` /
     /// `OrderServiceImpl#cancelOrderByAdmin`）。
@@ -945,12 +962,15 @@ impl OrderAdminService {
     /// - `val = 3`（已取消）→ 走「后台取消订单」售后流程；
     /// - 平台取消已付款订单（配置 `isPlatformCancelPaidOrder=1` 且状态=1）→ 回退到已取消；
     /// - 平台取消已发货订单（配置 `isPlatformCancelDeliverOrder=1` 且状态=2）→ 回退到待发货；
+    /// - 店铺取消已发货订单（配置 `isShopCancelDeliverOrder=1`，FIX3-B 接线，
+    ///   店铺账号专用）→ 同样回退到待发货并清空物流信息；
     /// - 未开启对应配置 → 静默返回（Java 也直接 return）。
     pub async fn change_order_status(
         &self,
         param: &OrderChangeStatusParam,
         admin_id: i32,
         operator: Option<&str>,
+        caller_shop_id: Option<i32>,
     ) -> Result<()> {
         let id = param
             .id
@@ -999,14 +1019,23 @@ impl OrderAdminService {
             .await?
             .as_deref()
             == Some("1");
-        let cfg_deliver = self
+        let cfg_platform_deliver = self
             .repos
             .trade
             .order_admin
             .find_config_val("isPlatformCancelDeliverOrder")
-            .await?
-            .as_deref()
-            == Some("1");
+            .await?;
+        let cfg_shop_deliver = self
+            .repos
+            .trade
+            .order_admin
+            .find_config_val("isShopCancelDeliverOrder")
+            .await?;
+        let cfg_deliver = cancel_deliver_allowed(
+            caller_shop_id,
+            cfg_platform_deliver.as_deref(),
+            cfg_shop_deliver.as_deref(),
+        );
         let target = if cfg_paid && old_status == OrderStatus::Confirmed as i32 {
             Some(OrderStatus::Cancelled)
         } else if cfg_deliver && old_status == OrderStatus::Processing as i32 {
@@ -1195,4 +1224,21 @@ impl OrderAdminService {
         Ok(available_actions(order, full_aftersales, rebuy_available))
     }
 
+}
+
+#[cfg(test)]
+mod cancel_deliver_tests {
+    use super::cancel_deliver_allowed;
+
+    #[test]
+    fn platform_and_shop_switches_are_separate() {
+        // 平台账号只看平台开关，店铺账号只看店铺开关
+        assert!(cancel_deliver_allowed(None, Some("1"), Some("0")));
+        assert!(!cancel_deliver_allowed(None, Some("0"), Some("1")));
+        assert!(cancel_deliver_allowed(Some(7), Some("0"), Some("1")));
+        assert!(!cancel_deliver_allowed(Some(7), Some("1"), Some("0")));
+        // 默认/缺失均关（现行行为不变）
+        assert!(!cancel_deliver_allowed(None, None, None));
+        assert!(!cancel_deliver_allowed(Some(7), None, None));
+    }
 }

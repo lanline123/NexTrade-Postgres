@@ -530,9 +530,16 @@ impl ConfigClientService {
     /// - 仓储层失败 ⇒ `Error::Database`
     pub async fn after_sales_service(&self) -> Result<AfterSalesSettingsVO> {
         let configs = self.load_snapshot().await?;
+        // showTemplateContent=false 时不下发售后模板内容（FIX3-B
+        // 后端门：前端已隐藏页签，内容不再随接口外泄）；缺失默认 true。
+        let show = get_bool(&configs, BIZ_SHOW_TEMPLATE_CONTENT);
         Ok(AfterSalesSettingsVO {
-            template_content: get_str(&configs, BIZ_TEMPLATE_CONTENT),
-            show_template_content: Some(get_bool(&configs, BIZ_SHOW_TEMPLATE_CONTENT)),
+            template_content: if show {
+                get_str(&configs, BIZ_TEMPLATE_CONTENT)
+            } else {
+                None
+            },
+            show_template_content: Some(show),
         })
     }
 
@@ -721,7 +728,13 @@ pub fn assemble_init_config_settings(configs: &ConfigIndex) -> InitConfigSetting
     vo.shop_mlps_no = get_str(configs, "shopMlpsNo");
     vo.shop_third_party_filing_no = get_str(configs, "shopThirdPartyFilingNo");
     vo.business_license_enabled = get_int(configs, "businessLicenseEnabled");
-    vo.business_license = get_str(configs, "businessLicense");
+    // businessLicenseEnabled 显式 0 时不下发许可证号（FIX3-B 后端门：
+    // 前端页脚已隐藏，证号不再随配置接口外泄）；缺行/1 保持现行（默认 1）。
+    vo.business_license = if vo.business_license_enabled == Some(0) {
+        None
+    } else {
+        get_str(configs, "businessLicense")
+    };
     vo.edi_license = get_str(configs, "ediLicense");
     vo.business_license_type = get_str(configs, "businessLicenseType")
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok());

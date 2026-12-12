@@ -182,6 +182,8 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
   const [paidCancelVisible, setPaidCancelVisible] = useState(false);
   const [shippingVisible, setShippingVisible] = useState(false);
   const [nowTs, setNowTs] = useState(Date.now());
+  /** 单独退运费入口显隐（v6.0.1）：options available 且额度>0 才显，开关关/无额度不显 */
+  const [shippingRefundable, setShippingRefundable] = useState(0);
 
   /** 送礼物分享（我方新增）：重新生成链接（旧链接作废）并复制 */
   const shareGift = async () => {
@@ -241,6 +243,16 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
 
   useEffect(() => {
     load();
+    if (orderId) {
+      apiGet<{ available?: boolean; shippingRefundableAmount?: number | string }>(
+        'user/aftersales/shippingRefundOptions',
+        { orderId },
+      )
+        .then((result) =>
+          setShippingRefundable(result?.available ? Number(result.shippingRefundableAmount || 0) : 0),
+        )
+        .catch(() => setShippingRefundable(0));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
 
@@ -524,6 +536,11 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
                 礼品卡兑换/POS/跨店/自提完成订单也能点进申请页（2026-11-22 体检修复） */}
             {actionEnabled(actions, 'toAftersales', 'toAfterSales') && !giftCardBlocked && orderSource !== 'pos' && orderType !== 14 && !isPickupCompleted ? (
               <Link href={`/member/aftersales/apply?orderId=${detail.orderId || orderId}`}><Button>{t('按商品售后')}</Button></Link>
+            ) : null}
+            {shippingRefundable > 0 ? (
+              <Link href={`/member/return/info?orderId=${detail.orderId || orderId}`}>
+                <Button>{t('申请退运费')}</Button>
+              </Link>
             ) : null}
             {actionEnabled(actions, 'toComment') ? (
               <Link href={`/member/comment/info?orderId=${detail.orderId || orderId}`}><Button>{t('评价')}</Button></Link>

@@ -656,6 +656,11 @@ impl AftersalesService {
                         Some(calculate_final_refund_amount(&ctx, Some(suggest), true));
                 }
             }
+            // 单独退运费无商品明细行，商品口径建议额恒 0 会把审核金额上限误压到 0；
+            // 建议额改以买家申请金额为准（审核时后端再按当前额度复核封顶）。
+            if let Some(apply) = shipping_refund_suggest(a) {
+                vo.suggest_refund_amount = Some(apply);
+            }
             list.push(vo);
         }
         // 换货目标 SKU 规格值回填（我方新增，一次批量查询）
@@ -770,6 +775,10 @@ impl AftersalesService {
             };
             vo.suggest_refund_amount = Some(suggest_refund);
             vo.refund_tax_amount = Some(refund_tax_amount);
+            if let Some(apply) = shipping_refund_suggest(&aftersales) {
+                vo.suggest_refund_amount = Some(apply);
+                vo.refund_tax_amount = Some(Decimal::ZERO);
+            }
         }
 
         // 换货（我方新增）：回填目标 SKU 规格值与重发物流
@@ -2750,6 +2759,20 @@ fn actual_refund_amount(aftersales: &Aftersales) -> Decimal {
 }
 
 /// 构造列表行 VO（对应 Java \"list\" 循环内的 \"AftersalesVO\" 组装）。
+/// 单独退运费（refund_scope=2）的建议退款金额 = 买家申请金额
+/// （apply_amount 缺失时回落 refund_amount，与专用审核端点口径一致）；
+/// 普通售后返回 None，不干预既有建议额计算。
+fn shipping_refund_suggest(a: &Aftersales) -> Option<Decimal> {
+    if a.refund_scope != 2 {
+        return None;
+    }
+    Some(
+        a.apply_amount
+            .filter(|v| *v > Decimal::ZERO)
+            .unwrap_or(a.refund_amount),
+    )
+}
+
 fn build_row_vo(
     a: &Aftersales,
     rows: &[AftersalesItemRow],
@@ -2785,6 +2808,8 @@ fn build_row_vo(
         user_id: a.user_id.unwrap_or_default(),
         vendor_id: a.vendor_id,
         close_type: a.close_type,
+        refund_scope: a.refund_scope,
+        apply_amount: a.apply_amount,
         status_name,
         status_description: None,
         aftersales_type_name: aftersales_type::name(Some(a.aftersale_type)).to_string(),
@@ -2850,6 +2875,8 @@ fn build_detail_vo(
         user_id: a.user_id.unwrap_or_default(),
         vendor_id: a.vendor_id,
         close_type: a.close_type,
+        refund_scope: a.refund_scope,
+        apply_amount: a.apply_amount,
         status_name: aftersales_status::admin_name(
             Some(a.aftersale_type),
             status_for_display,
@@ -2973,6 +3000,36 @@ fn build_delivery_address(
 mod tests {
     use super::*;
     use std::str::FromStr;
+
+    #[test]
+    fn shipping_refund_suggest_uses_apply_amount() {
+        // FIX2-A：退运费建议额=买家申请金额，不被商品口径压成 0
+        let mut a = Aftersales {
+            refund_scope: 2,
+            apply_amount: Some(Decimal::from_str("12.50").unwrap()),
+            refund_amount: Decimal::from_str("12.50").unwrap(),
+            ..Default::default()
+        };
+        assert_eq!(
+            shipping_refund_suggest(&a),
+            Some(Decimal::from_str("12.50").unwrap())
+        );
+        // apply_amount 缺失回落 refund_amount（与专用审核端点一致）
+        a.apply_amount = None;
+        assert_eq!(
+            shipping_refund_suggest(&a),
+            Some(Decimal::from_str("12.50").unwrap())
+        );
+        // 普通售后不干预
+        a.refund_scope = 0;
+        assert_eq!(shipping_refund_suggest(&a), None);
+        // build_row_vo 下发 refundScope/applyAmount
+        a.refund_scope = 2;
+        a.apply_amount = Some(Decimal::from_str("9.90").unwrap());
+        let vo = build_row_vo(&a, &[], None, false, false, 0);
+        assert_eq!(vo.refund_scope, 2);
+        assert_eq!(vo.apply_amount, Some(Decimal::from_str("9.90").unwrap()));
+    }
 
     fn order(status: i32, shipping_status: i32, total: &str, shipping_fee: &str) -> Order {
         Order {

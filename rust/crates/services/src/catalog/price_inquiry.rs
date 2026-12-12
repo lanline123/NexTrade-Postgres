@@ -88,12 +88,14 @@ pub const INQUIRY_REPLY_PRODUCT_FALLBACK: &str = "商品";
 /// - `product_name = None`（商品已删/查不到）⇒ 兜底「商品」；
 ///   `Some(name)` 原样拼入（不 trim、不转义，与 Java 字符串拼接一致，
 ///   空名也原样保留）。
-/// - `link` 为 JSON `{"path":"inquiry","id":<询价ID>}`（Java
-///   `JsonUtils.toJsonStr(Map.of("path","inquiry","id",id))`）。
+/// - `link` 为 JSON `{"path":"inquiry","id":<询价ID>,"productId":<商品ID>}`
+///   （Java 为 `Map.of("path","inquiry","id",id)`；我方补 productId，
+///   因买家端无询价列表/详情页，PC/H5 点击落商品详情，见 FIX2-C）。
 #[must_use]
 pub fn build_inquiry_reply_message(
     user_id: i32,
     inquiry_id: i32,
+    product_id: i32,
     product_name: Option<&str>,
 ) -> Option<(&'static str, String, String)> {
     if user_id <= 0 {
@@ -101,7 +103,7 @@ pub fn build_inquiry_reply_message(
     }
     let product_name = product_name.unwrap_or(INQUIRY_REPLY_PRODUCT_FALLBACK);
     let content = format!("您咨询的商品【{product_name}】已收到商家回复，请查看。");
-    let link = serde_json::json!({ "path": "inquiry", "id": inquiry_id }).to_string();
+    let link = serde_json::json!({ "path": "inquiry", "id": inquiry_id, "productId": product_id }).to_string();
     Some((INQUIRY_REPLY_MSG_TITLE, content, link))
 }
 
@@ -313,7 +315,7 @@ impl PriceInquiryService {
             }
         };
         let Some((title, content, link)) =
-            build_inquiry_reply_message(inquiry.user_id, inquiry.id, product_name.as_deref())
+            build_inquiry_reply_message(inquiry.user_id, inquiry.id, inquiry.product_id, product_name.as_deref())
         else {
             return;
         };
@@ -473,30 +475,30 @@ mod tests {
 
     #[test]
     fn inquiry_reply_message_matches_java_copy_and_link() {
-        let (title, content, link) = build_inquiry_reply_message(42, 7, Some("锂电池组")).unwrap();
+        let (title, content, link) = build_inquiry_reply_message(42, 7, 99, Some("锂电池组")).unwrap();
         assert_eq!(title, "询价回复通知");
         assert_eq!(content, "您咨询的商品【锂电池组】已收到商家回复，请查看。");
         // link 为 JSON 对象 {path: "inquiry", id: <询价ID>}（键序不敏感，解析后比对）
         let parsed: serde_json::Value = serde_json::from_str(&link).unwrap();
-        assert_eq!(parsed, serde_json::json!({ "path": "inquiry", "id": 7 }));
+        assert_eq!(parsed, serde_json::json!({ "path": "inquiry", "id": 7, "productId": 99 }));
     }
 
     #[test]
     fn inquiry_reply_message_skips_guest_inquiry() {
         // Java: userId == null || userId <= 0 直接 return（游客询价不发）
-        assert!(build_inquiry_reply_message(0, 7, Some("锂电池组")).is_none());
-        assert!(build_inquiry_reply_message(-1, 7, Some("锂电池组")).is_none());
+        assert!(build_inquiry_reply_message(0, 7, 99, Some("锂电池组")).is_none());
+        assert!(build_inquiry_reply_message(-1, 7, 99, Some("锂电池组")).is_none());
     }
 
     #[test]
     fn inquiry_reply_message_falls_back_when_product_missing() {
         // 商品已删/查不到 ⇒ 「商品」（Java product == null 分支）
-        let (_, content, _) = build_inquiry_reply_message(42, 7, None).unwrap();
+        let (_, content, _) = build_inquiry_reply_message(42, 7, 99, None).unwrap();
         assert_eq!(content, "您咨询的商品【商品】已收到商家回复，请查看。");
         // 商品存在但名称为空/带空格 ⇒ 原样拼入，不 trim、不兜底（Java 拼接原样）
-        let (_, content, _) = build_inquiry_reply_message(42, 7, Some("")).unwrap();
+        let (_, content, _) = build_inquiry_reply_message(42, 7, 99, Some("")).unwrap();
         assert_eq!(content, "您咨询的商品【】已收到商家回复，请查看。");
-        let (_, content, _) = build_inquiry_reply_message(42, 7, Some(" A 型 ")).unwrap();
+        let (_, content, _) = build_inquiry_reply_message(42, 7, 99, Some(" A 型 ")).unwrap();
         assert_eq!(content, "您咨询的商品【 A 型 】已收到商家回复，请查看。");
     }
 

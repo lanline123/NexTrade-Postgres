@@ -223,12 +223,27 @@ async fn settings_save(
     State(state): State<AdminState>,
     Json(mut body): Json<McpSettings>,
 ) -> ApiResult<Value> {
+    let old = load_settings(&state.repos.pool).await;
     if body.token.trim().is_empty() {
         body.token = generate_token();
     }
     save_settings(&state.repos.pool, &body)
         .await
         .map_err(|e| AppError(nextrade_core::Error::Validation(e)))?;
+    let changed = nextrade_core::models::identity::admin_log::changed_json_field_names(
+        serde_json::to_value(&old).ok().map(|v| v.to_string()).as_deref(),
+        &serde_json::to_value(&body).unwrap_or(Value::Null),
+        &[],
+    );
+    nextrade_services::identity::admin_log::record_config_save_best_effort(
+        &state.repos,
+        "admin",
+        0,
+        "保存AI MCP设置",
+        "mcpSettings",
+        &changed,
+    )
+    .await;
     ok(json!({ "saved": true, "token": body.token }))
 }
 
@@ -249,6 +264,15 @@ async fn settings_approval_exempt(
     save_settings(&state.repos.pool, &settings)
         .await
         .map_err(|e| AppError(nextrade_core::Error::Validation(e)))?;
+    nextrade_services::identity::admin_log::record_config_save_best_effort(
+        &state.repos,
+        "admin",
+        0,
+        "保存AI MCP免审核设置",
+        "mcpSettings",
+        &["approvalExempt".to_string()],
+    )
+    .await;
     ok(json!({ "approvalExempt": settings.approval_exempt }))
 }
 
@@ -258,6 +282,15 @@ async fn token_regenerate(State(state): State<AdminState>) -> ApiResult<Value> {
     save_settings(&state.repos.pool, &settings)
         .await
         .map_err(|e| AppError(nextrade_core::Error::Validation(e)))?;
+    nextrade_services::identity::admin_log::record_config_save_best_effort(
+        &state.repos,
+        "admin",
+        0,
+        "重置AI MCP Token",
+        "mcpSettings",
+        &["token".to_string()],
+    )
+    .await;
     ok(json!({ "token": settings.token }))
 }
 

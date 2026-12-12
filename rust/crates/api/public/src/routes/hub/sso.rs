@@ -135,6 +135,27 @@ async fn callback(
         .sso_callback(&dto)
         .await
         .map_err(AppError)?;
+    // 联邦直登同样过双因素第二步：落到既有账号且已绑定 TOTP、会员
+    // 开关开启时只回挑战 ticket（令牌字段为空串），前端凭 ticket 调
+    // /api/user/login/twoFactorVerify 完成登录；新建影子账号恒直签。
+    if !created {
+        use nextrade_services::identity::two_factor::{OwnerType, TwoFactorService};
+        let two_factor = TwoFactorService::new(state.repos.clone());
+        if two_factor.is_required(OwnerType::User, user_id).await {
+            let ticket = two_factor
+                .create_login_ticket(OwnerType::User, user_id, &username, "federation_sso")
+                .await
+                .map_err(AppError)?;
+            return ok(SsoCallbackVO {
+                need_two_factor: true,
+                two_factor_ticket: Some(ticket),
+                user_id,
+                global_member_id,
+                created,
+                ..Default::default()
+            });
+        }
+    }
     let (access, refresh, expires_in) =
         state
             .jwt
@@ -147,6 +168,8 @@ async fn callback(
         user_id,
         global_member_id,
         created,
+        need_two_factor: false,
+        two_factor_ticket: None,
     })
 }
 

@@ -64,17 +64,60 @@ impl HuifuConfigService {
             return Err(Error::Validation("参数缺失".into()));
         }
         let current = self.get_settings().await?;
+        // 硬守卫（FIX2-C）：延时分账确认通道未接通（确认路径为空）时
+        // 拒绝开启延迟入账——开启即冻结店铺资金，无确认入口放出即成
+        // 死账；联调完成并配置 huifuDelayConfirmPath 后才可开启。
+        validate_delay_enable(payload, &current)?;
         let empty = serde_json::Map::new();
         let current_masked = current.as_object().unwrap_or(&empty);
-        for (biz_code, biz_val) in pick_updates(&HUIFU_SPEC, payload, current_masked) {
+        let updates = pick_updates(&HUIFU_SPEC, payload, current_masked);
+        let changed: Vec<String> = updates.iter().map(|(c, _)| c.clone()).collect();
+        for (biz_code, biz_val) in updates {
             self.repos
                 .payment
                 .huifu_config
                 .upsert(&biz_code, &biz_val)
                 .await?;
         }
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存汇付天下支付设置",
+            "/setting/config/saveHuifu",
+            &changed,
+        )
+        .await;
         Ok(())
     }
+}
+
+/// 延时分账开启校验（纯函数）：合并 payload 与当前值后的生效值
+/// `huifuDelayAcctEnabled=1` 且 `huifuDelayConfirmPath` 为空 ⇒ 拒绝。
+/// 关闭延时、或同批填好确认路径再开启，均放行。
+///
+/// # Errors
+/// 确认通道未接通却开启延迟入账时返回业务错误 1001。
+pub fn validate_delay_enable(payload: &Value, current: &Value) -> Result<()> {
+    let pick = |key: &str| -> String {
+        payload
+            .get(key)
+            .or_else(|| current.get(key))
+            .map(|v| match v {
+                Value::String(s) => s.trim().to_string(),
+                Value::Number(n) => n.to_string(),
+                Value::Bool(b) => i32::from(*b).to_string(),
+                _ => String::new(),
+            })
+            .unwrap_or_default()
+    };
+    if pick("huifuDelayAcctEnabled") == "1" && pick("huifuDelayConfirmPath").is_empty() {
+        return Err(Error::biz(
+            1001,
+            "汇付延迟入账确认通道未接通：请先完成延时分账确认接口联调并配置确认接口路径（huifuDelayConfirmPath），再开启延迟入账；未接通前开启会冻结店铺资金且无法放出",
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -101,6 +144,25 @@ mod tests {
         assert_eq!(out["huifuProfitSharingMaxRatio"], Value::String("20.00".into()));
         assert_eq!(out["huifuProfitSharingRuleOrigin"], Value::String("01".into()));
         assert_eq!(out["huifuSysId"], Value::Null);
+    }
+
+    #[test]
+    fn delay_enable_rejected_without_confirm_path() {
+        let current = serde_json::json!({"huifuDelayAcctEnabled": "0", "huifuDelayConfirmPath": null});
+        // 无确认路径开启 → 拒绝（数字/字符串两种形态）
+        assert!(validate_delay_enable(&serde_json::json!({"huifuDelayAcctEnabled": 1}), &current).is_err());
+        assert!(validate_delay_enable(&serde_json::json!({"huifuDelayAcctEnabled": "1"}), &current).is_err());
+        // 同批填路径开启 → 放行；关闭 → 放行；不涉及延时字段 → 放行
+        assert!(validate_delay_enable(
+            &serde_json::json!({"huifuDelayAcctEnabled": 1, "huifuDelayConfirmPath": "/v2/confirm"}),
+            &current,
+        )
+        .is_ok());
+        assert!(validate_delay_enable(&serde_json::json!({"huifuDelayAcctEnabled": 0}), &current).is_ok());
+        assert!(validate_delay_enable(&serde_json::json!({"huifuSysId": "S"}), &current).is_ok());
+        // 存量已开但路径被清空 → 同样拒绝（防绕过）
+        let opened = serde_json::json!({"huifuDelayAcctEnabled": "1", "huifuDelayConfirmPath": "/v2/confirm"});
+        assert!(validate_delay_enable(&serde_json::json!({"huifuDelayConfirmPath": ""}), &opened).is_err());
     }
 
     #[test]

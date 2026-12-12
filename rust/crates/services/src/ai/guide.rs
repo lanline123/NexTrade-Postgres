@@ -146,13 +146,30 @@ pub async fn store_guide_settings(
     repos: &Repositories,
     settings: &GuideSettings,
 ) -> Result<(), String> {
-    let text = settings.to_value().to_string();
+    let old = load_guide_settings(repos).await.to_value();
+    let new_value = settings.to_value();
+    let text = new_value.to_string();
     repos
         .system
         .config_basic
         .save_code(GUIDE_CONFIG_CODE, &text)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let changed = nextrade_core::models::identity::admin_log::changed_json_field_names(
+        Some(&old.to_string()),
+        &new_value,
+        &[],
+    );
+    crate::identity::admin_log::record_config_save_best_effort(
+        &std::sync::Arc::new(repos.clone()),
+        "admin",
+        0,
+        "保存AI导购配置",
+        GUIDE_CONFIG_CODE,
+        &changed,
+    )
+    .await;
+    Ok(())
 }
 
 /// 管理端保存校验（严格，区别于引擎的宽容解析）：四字段必填；

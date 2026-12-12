@@ -43,11 +43,10 @@
 //!   标签文案；翻译域未迁移，这里只解析原始 JSON 字符串数组。
 //! - **管理操作日志**：`update` 的 `adminLogService.createByLogInfo(...)` 未迁移
 //!   （identity 日志域尚无写接口）。
-//! - **评论送积分 / 晒单送积分 / 会员等级重算**：`evaluate` 末尾调用
-//!   `userPointsLogService.incPoints` 与 `userRankService.updateUserRank`；
-//!   `member::user_points_log` 仓储当前只有查询方法（`points_of_user`），
-//!   无法在不改共享仓储的前提下写积分流水，故本实现**跳过**这两个副作用
-//!   （`order.comment_status` 的整单已评标记仍已实现）。
+//! - **评论送积分 / 晒单送积分**（FIX3-B 接线，原版有）：`evaluate`
+//!   成功后按 `commentSendPoint` / `showSendPoint` 配置赠送（>0 才送，
+//!   种子 `showSendPoint=5`），经 `inc_points_once` 以评价 ID 幂等
+//!   入账防重复触发；会员等级重算仍未迁移。
 //! - **多租户店铺过滤**：Java `list` 用 `HeaderUtils.getShopId()`（请求头）决定
 //!   是否强制 `shop_id = 本店`；Rust JWT 尚未签发 `shop_id`，当前没有等价来源，
 //!   仅能按查询参数 `shopId` 过滤。**这不是等价实现**：店铺账号不传 `shopId`
@@ -524,7 +523,7 @@ impl CommentService {
     ///    - 有且未晒单且传了晒图 → 追加晒图并置 `isShowed = 1`；
     /// 4. 若该订单全部订单项都已评价 → `order.comment_status = 1`。
     ///
-    /// ⚠️ 评论送积分 / 晒单送积分 / 会员等级重算未迁移（见模块头不确定点）。
+    /// 评论/晒单送积分见模块头（FIX3-B 接线）；会员等级重算未迁移。
     pub async fn evaluate(&self, param: &CommentEvaluateParam, user_id: i32) -> Result<()> {
         if !self.is_product_comment_enabled().await? {
             return Err(Error::biz(1001, "评价功能已关闭"));
@@ -603,6 +602,11 @@ impl CommentService {
             .find_one_by_order_item(user_id, order_id, order_item_id)
             .await?;
 
+        // 赠分事实（FIX3-B）：新评价送评论分，晒图（新评价带图或
+        // 追加晒单）送晒单分，与原版 CommentServiceImpl 口径一致。
+        let mut award_comment_id: i32 = 0;
+        let mut award_is_new = false;
+        let mut award_is_showed = false;
         if let Some(comment) = existing {
             // 已有评价：只允许「追加晒单」，且晒单不可重复
             if comment.is_showed > 0 {
@@ -612,6 +616,11 @@ impl CommentService {
             self.repos.catalog.comment
                 .update_show_pics(comment.comment_id, &pics, SHOWED)
                 .await?;
+            award_comment_id = comment.comment_id;
+            // 补充评价按正常评价送评论分（v6 D1230-D5）；幂等入账
+            // 保证同一评价只送一次。
+            award_is_new = true;
+            award_is_showed = true;
         } else {
             // 新增评价：Java `param.createComment(user)` + `commentCheck` 决定 status
             let comment_tag = match param.comment_tag.as_ref().filter(|v| !v.is_empty()) {
@@ -656,7 +665,9 @@ impl CommentService {
                 // 商品锚缺失或查不到 → 0。
                 shop_id: product_shop_id.unwrap_or(0),
             };
-            self.repos.catalog.comment.insert(&comment).await?;
+            award_comment_id = self.repos.catalog.comment.insert(&comment).await?;
+            award_is_new = true;
+            award_is_showed = is_showed == SHOWED;
         }
 
         // 整单评价状态：`commentCount == orderItemIds.size()`
@@ -673,6 +684,79 @@ impl CommentService {
                 .mark_order_commented(order_id)
                 .await?;
             tracing::info!("订单商品已全部评价: order_id={order_id}, user_id={user_id}");
+        }
+        // 评论/晒单送积分（尽力而为：赠分失败不回滚已落库评价，
+        // 幂等入账防重复触发；配置缺失/非正不赠送，现行行为不变）。
+        if award_comment_id > 0 {
+            if let Err(e) = self
+                .award_evaluate_points(user_id, award_comment_id, award_is_new, award_is_showed)
+                .await
+            {
+                tracing::warn!("评价赠分失败 comment={award_comment_id} user={user_id}: {e}");
+            }
+        }
+        Ok(())
+    }
+
+    /// 评论送积分（`commentSendPoint`，新评价）+ 晒单送积分
+    /// （`showSendPoint`，晒图评价）【原版有·FIX3-B 接线】。
+    async fn award_evaluate_points(
+        &self,
+        user_id: i32,
+        comment_id: i32,
+        is_new: bool,
+        is_showed: bool,
+    ) -> Result<()> {
+        use nextrade_core::models::system::switch_gate::parse_points_amount;
+        let integral_name = self
+            .repos
+            .catalog
+            .comment
+            .find_config_val("integralName")
+            .await?
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "积分".to_string());
+        if is_new {
+            let raw = self
+                .repos
+                .catalog
+                .comment
+                .find_config_val("commentSendPoint")
+                .await?;
+            let points = parse_points_amount(raw.as_deref());
+            if points > 0 {
+                self.repos
+                    .member
+                    .user_points_log
+                    .inc_points_once(
+                        points,
+                        user_id,
+                        &format!("评论送{integral_name}"),
+                        comment_id,
+                    )
+                    .await?;
+            }
+        }
+        if is_showed {
+            let raw = self
+                .repos
+                .catalog
+                .comment
+                .find_config_val("showSendPoint")
+                .await?;
+            let points = parse_points_amount(raw.as_deref());
+            if points > 0 {
+                self.repos
+                    .member
+                    .user_points_log
+                    .inc_points_once(
+                        points,
+                        user_id,
+                        &format!("晒单送{integral_name}"),
+                        comment_id,
+                    )
+                    .await?;
+            }
         }
         Ok(())
     }

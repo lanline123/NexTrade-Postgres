@@ -1,3 +1,4 @@
+import { useSearchTab } from '../search/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { Input, Popover, Tabs, Toast } from '@douyinfe/semi-ui';
 import AutoConfigPage, { type ConfigRendererContext, type ConfigWhen } from './AutoConfigPage';
@@ -119,10 +120,14 @@ function SmsSettings() {
             'smsVolcengineShopMobile',
           ],
         },
+        {
+          // 原版 v6 NoticeSettings.vue 有「客服收件地址」控件，FIX3-D 补回
+          title: t('邮件通知'),
+          fields: ['serviceEmail'],
+        },
       ]}
       hiddenFields={[
-        // notifySettings 返回但旧版 UI 不渲染（旧版 Msg.vue 仅在 payload 里原样带回）
-        'serviceEmail',
+        // 已废弃（原版 v6 亦注释掉控件、后端零消费）：保留规格兼容旧 payload，原样回写
         'sendConfirmEmail',
         'orderPayEmail',
         'sendServiceEmail',
@@ -301,6 +306,8 @@ function EmailSettings() {
             ],
           },
         ]}
+        // serviceEMail 与通知设置 serviceEmail 同 code=serviceEmail 的别名字段，
+        // 统一在短信通知页「邮件通知」分区编辑，此处保持 hidden 防双写
         hiddenFields={['serviceEMail']}
         controls={{
           mailService: 'options',
@@ -380,6 +387,7 @@ function WxWorkSettings() {
 export default function NoticeSettings() {
   const { t } = useI18n();
   const [activeKey, setActiveKey] = useState('msg');
+  useSearchTab(setActiveKey, ['msg', 'email', 'ding', 'wxwork']);
 
   return (
     <div className="notice-settings">

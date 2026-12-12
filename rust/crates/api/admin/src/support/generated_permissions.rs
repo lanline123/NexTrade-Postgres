@@ -11,6 +11,24 @@
 
 /// `(method, path_pattern, required_permissions[: any-of])`。
 pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
+    // 延迟任务 admin 座位（我方新增 · FIX3-C）：生成链不可用，手工同步
+    // 补齐，权限名 delayedTaskManage（authority 目录种子见迁移占位
+    // 0XX_delayed_task_authority.sql）；只登记，菜单不按权限过滤。
+    (
+        "GET",
+        "/adminapi/setting/delayedTask/list",
+        &["delayedTaskManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/setting/delayedTask/retry",
+        &["delayedTaskManage", "delayedTaskRetryManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/setting/delayedTask/cancel",
+        &["delayedTaskManage", "delayedTaskCancelManage"],
+    ),
     // 双因素重置（原版有 · v6.0.1）：生成链不可用，手工同步补齐，
     // 权限名沿用 v6 @PreAuthorize 口径（adminUserUpdateManage / userModifyManage）。
     (
@@ -1925,6 +1943,11 @@ pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "POST",
+        "/adminapi/finance/orderInvoice/autoIssue",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
         "/adminapi/finance/orderInvoice/batch",
         &["orderInvoiceBatchManage"],
     ),
@@ -1937,6 +1960,11 @@ pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
         "POST",
         "/adminapi/finance/orderInvoice/del",
         &["orderInvoiceDelManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/toManual",
+        &["orderInvoiceUpdateManage"],
     ),
     (
         "POST",
@@ -2327,6 +2355,11 @@ pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
         "POST",
         "/adminapi/merchant/shopWithdraw/uploadPayVoucher",
         &["merchantShopWithdrawModifyManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/order/aftersales/auditShippingRefund",
+        &["aftersalesModifyManage"],
     ),
     (
         "POST",

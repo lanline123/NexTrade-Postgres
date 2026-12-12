@@ -15,17 +15,21 @@ import { useEffect, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 import { apiPost } from '@/lib/client-api';
+import { TwoFactorChallenge } from '@/components/oauth/TwoFactorChallenge';
 
 interface SsoCallbackResult {
   token?: string;
   accessToken?: string;
   userId?: number;
   created?: boolean;
+  needTwoFactor?: boolean;
+  twoFactorTicket?: string;
 }
 
 export default function FederationCallbackPage() {
   const { t } = useTranslation();
   const [message, setMessage] = useState('正在完成联邦登录...');
+  const [challengeTicket, setChallengeTicket] = useState('');
 
   useEffect(() => {
     const run = async () => {
@@ -42,6 +46,12 @@ export default function FederationCallbackPage() {
       }
       try {
         const data = await apiPost<SsoCallbackResult>('federation/sso/callback', { code, state });
+        // 落到已绑定 TOTP 的既有账号：只回第二步挑战，不签发令牌。
+        if (data?.needTwoFactor && data?.twoFactorTicket) {
+          setChallengeTicket(data.twoFactorTicket);
+          setMessage('需要完成双因素验证');
+          return;
+        }
         const token = data?.token || data?.accessToken;
         if (!token) throw new Error('联邦登录未返回令牌');
         localStorage.setItem('accessToken', token);
@@ -59,6 +69,7 @@ export default function FederationCallbackPage() {
       <div className="pc-container">
         <div className="pc-static-card">
           <b>{message}</b>
+          {challengeTicket ? <TwoFactorChallenge ticket={challengeTicket} returnUrl="/member" /> : null}
           <p>
             <a href="/login">{t('返回登录')}</a>
           </p>

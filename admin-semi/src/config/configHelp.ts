@@ -26,10 +26,19 @@ export const configHelp: Record<string, Record<string, string>> = {
     "canInvoice": "如果为否，订单结算时将不显示发票",
     "invoiceAdded": "开启增值税专用发票会同步开启发票资质提交和审核，关闭则只显示“普通发票”",
     "invoiceApplyNode": "买家在订单达到该节点后才可申请发票：不限制/支付后/确认收货后/订单完成后，默认订单完成后",
-    "invoiceApplyDeadlineDays": "节点达成后多少天内可申请发票，0 表示不限制期限"
+    "invoiceApplyDeadlineDays": "节点达成后多少天内可申请发票，0 表示不限制期限",
+    "invoiceAutoEnabled": "开启且金财配置完整时，发票申请自动经金财开具；未开启或配置不完整时自动转手动开票，不报错",
+    "invoiceJcskBaseUrl": "金财开放平台接口地址，按金财商户开通资料填写",
+    "invoiceJcskAppSecret": "金财 AppSecret 须为 16 字节，用于接口加解密与签名",
+    "invoiceJcskApiVersion": "金财接口版本，默认 1.0",
+    "invoiceJcskDigitalAccountId": "金财数电发票账号 ID，按金财商户开通资料填写",
+    "invoiceTaxCode": "开票明细的税收分类编码，按销售商品所属税目填写",
+    "invoiceTaxRate": "含税价内分离税额的税率，默认 0.13（13%）"
   },
   "baseOrderManage": {
     "autoCancelOrderMinute": "未支付的订单会自动取消，请填写分钟，比如10则代表10分钟未付款则取消订单，为0或空则不限制",
+    "orderRescheduleMaxCount": "买家每单每类（预约/自提分开计）最多改约次数，默认3，填0关闭改约",
+    "orderRescheduleDeadlineHours": "原时段开始前多少小时截止改约，默认2，填0表示原时段开始前均可改",
     "isChangeOrderStatus": "开启后可对订单状态进行更改，更改完成后请及时关闭此功能，以免数据错乱。",
     "afterSalesLimitDays": "注：不适用虚拟商品、卡密商品、付费内容等特殊类型订单。",
     "financialReview": "开启后，售后申请经售后人员处理完毕，需由财务人员再次审核并执行退款操作。若关闭，线下退款的订单金额，需商家处理退款。",
@@ -60,7 +69,6 @@ export const configHelp: Record<string, Record<string, string>> = {
     "imageUploadMaxSize": "单位：MB，默认20MB，上传图片大小限制。",
     "searchKeywords": "头部搜索框下方显示的搜索关键字,请用半角逗号(,)分隔多个关键字；颜色加亮请用b标签包含",
     "msgHackWord": "设置后留言中出现的字符会提示非法，请用“,”号隔开，",
-    "isOpenPscws": "开启后将自动分词，比如：儿童机器人，分拆分为：儿童、机器人（会降低搜索结果精准度）",
     "selfStoreName": "比如：官方自营、NexTrade自营，仅对B2B2C多商户版本有效",
     "selectSearchType": "选择Elasticsearch后，点击按钮将一次性将所有商品数据同步到搜索引擎中。此操作为异步执行，预计需要几分钟完成，请勿重复点击。",
     "shopCountry": "此地区会在系统未判断出用户IP所在地域时，默认定位地区（仅影响PC端右上角送货地址）",

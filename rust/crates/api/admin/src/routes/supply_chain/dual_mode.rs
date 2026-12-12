@@ -8,13 +8,13 @@
 //! （v6 的 purchase_order_payment 订单级付款表不移植，见迁移头注）。
 
 use axum::{
-    extract::{Query, State},
+    extract::{Extension, Query, State},
     Json,
 };
 use serde_json::{json, Value};
 use sqlx::Row;
 use nextrade_core::Error;
-use nextrade_security::web::{ok, ApiResult, AppError};
+use nextrade_security::web::{ok, ApiResult, AppError, TenantContext};
 
 use crate::AdminState;
 
@@ -73,6 +73,7 @@ pub(super) fn product_line_eligible(
 /// 入参 {id, purchaseEnabled}，与在供状态独立。
 pub(super) async fn product_purchase_enabled(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
@@ -83,6 +84,13 @@ pub(super) async fn product_purchase_enabled(
     if id <= 0 || !matches!(enabled, 0 | 1) {
         return Err(AppError(Error::biz(400, "参数不合法")));
     }
+    // 供应商账号只能开关本家商品；店铺账号不维护供应商商品进货开关。
+    if tenant.is_shop_account() {
+        return Err(AppError(Error::Forbidden(
+            "店铺账号不能维护供应商商品进货开关".to_string(),
+        )));
+    }
+    ensure_vendor_owns_doc(&state, "vendor_product", id, &tenant).await?;
     let out = sqlx::query(
         "UPDATE vendor_product SET purchase_enabled=$1 WHERE id=$2 AND is_del=0",
     )
@@ -97,13 +105,90 @@ pub(super) async fn product_purchase_enabled(
     ok(())
 }
 
+/// 规格进货价/进货开关原地维护（FIX2-B 我方新增）：
+/// 入参 {id: vendorProductSkuId, purchasePrice?, purchaseEnabled?}。
+/// 不走 supplierProduct/save 的删规格重建链——规格行 ID 必须稳定，
+/// 否则入库映射（vendor_product_sku_id 锚点）与历史单据引用断裂。
+/// 供应商账号仅本家规格；店铺账号不可维护。
+pub(super) async fn sku_purchase_save(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
+    if id <= 0 {
+        return Err(AppError(Error::biz(400, "参数不合法")));
+    }
+    if tenant.is_shop_account() {
+        return Err(AppError(Error::Forbidden(
+            "店铺账号不能维护供应商规格进货价".to_string(),
+        )));
+    }
+    let owner: Option<i32> = sqlx::query_scalar(
+        "SELECT vendor_id FROM vendor_product_sku WHERE id = $1 AND is_del = 0 LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&state.repos.pool)
+    .await
+    .map_err(db)?;
+    let owner = owner.ok_or_else(|| AppError(Error::biz(400, "供应商规格不存在")))?;
+    if let Some(scope) = vendor_scope_of(&tenant)? {
+        if owner != scope {
+            return Err(AppError(Error::Forbidden(
+                "该规格不属于本供应商，无权维护进货价".to_string(),
+            )));
+        }
+    }
+    let price = body.get("purchasePrice").map(|v| parse_decimal_flex(Some(v)));
+    if let Some(p) = price {
+        if p < rust_decimal::Decimal::ZERO {
+            return Err(AppError(Error::biz(400, "进货价不能为负数")));
+        }
+    }
+    let enabled = body
+        .get("purchaseEnabled")
+        .and_then(Value::as_i64)
+        .map(|v| v as i32);
+    if let Some(e) = enabled {
+        if !matches!(e, 0 | 1) {
+            return Err(AppError(Error::biz(400, "参数不合法")));
+        }
+    }
+    if price.is_none() && enabled.is_none() {
+        return Err(AppError(Error::biz(400, "请填写进货价或进货开关")));
+    }
+    let out = sqlx::query(
+        "UPDATE vendor_product_sku SET purchase_price = COALESCE($1, purchase_price), \
+         purchase_enabled = COALESCE($2, purchase_enabled), update_time = $3 \
+         WHERE id = $4 AND is_del = 0",
+    )
+    .bind(price)
+    .bind(enabled)
+    .bind(nextrade_common::utils::now_seconds() as i64)
+    .bind(id)
+    .execute(&state.repos.pool)
+    .await
+    .map_err(db)?;
+    if out.rows_affected() == 0 {
+        return Err(AppError(Error::biz(400, "供应商规格不存在")));
+    }
+    ok(())
+}
+
 /// 采购入库商品对应关系列表（按 shopId 过滤）。
 pub(super) async fn mapping_list(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<Pg>,
 ) -> ApiResult<Value> {
+    // 入库映射是门店侧配置：供应商账号不可见；店铺账号强制本店。
+    forbid_vendor(&tenant, "查看入库商品对应关系")?;
     let (page, size, offset) = page_of(&q);
-    let shop_id = q.shop_id.unwrap_or(0);
+    let shop_id = if tenant.is_shop_account() {
+        tenant.require_shop().map_err(AppError)?
+    } else {
+        q.shop_id.unwrap_or(0)
+    };
     let (total,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM purchase_product_mapping WHERE is_del=0 AND ($1=0 OR shop_id=$1)",
     )
@@ -127,9 +212,15 @@ pub(super) async fn mapping_list(
 /// 建立/更新对应关系：(shop_id, vendor_product_sku_id) 唯一，重复保存更新。
 pub(super) async fn mapping_save(
     State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<i64> {
-    let shop_id = body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32;
+    forbid_vendor(&tenant, "维护入库商品对应关系")?;
+    let shop_id = if tenant.is_shop_account() {
+        tenant.require_shop().map_err(AppError)?
+    } else {
+        body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32
+    };
     let vendor_id = body.get("vendorId").and_then(Value::as_i64).unwrap_or(0) as i32;
     let vendor_product_id = body
         .get("vendorProductId")

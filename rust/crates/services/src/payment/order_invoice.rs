@@ -73,7 +73,8 @@ impl OrderInvoiceService {
         for (id, sn) in self.repo().find_order_sns(&order_ids).await? {
             order_sns.insert(id, sn);
         }
-        let list: Vec<OrderInvoiceVO> = rows
+        let merged_sns = self.merged_order_sns(&rows).await?;
+        let mut list: Vec<OrderInvoiceVO> = rows
             .iter()
             .map(|row| {
                 let mut vo = to_vo(row);
@@ -83,7 +84,39 @@ impl OrderInvoiceService {
                 vo
             })
             .collect();
+        for vo in &mut list {
+            if let Some(sns) = merged_sns.get(&vo.id) {
+                vo.merged_order_sns = sns.clone();
+            }
+        }
         Ok(PageResult::new(u64::try_from(total).unwrap_or(0), list, &page))
+    }
+
+    /// 合并开票分摊订单号（apply_id -> 全部订单号，按分摊行序）。
+    /// 只查入参行中 is_merged=1 者；行本身已由 list 作用域/detail 守卫过滤，
+    /// 本查询不放宽作用域。分摊表无行（历史数据）时返回空，UI 回落首单号。
+    async fn merged_order_sns(
+        &self,
+        rows: &[OrderInvoice],
+    ) -> Result<HashMap<i32, Vec<String>>> {
+        let ids: Vec<i32> = rows.iter().filter(|r| r.is_merged == 1).map(|r| r.id).collect();
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let found: Vec<(i32, String)> = sqlx::query_as(
+            "SELECT iao.apply_id, o.order_sn FROM invoice_apply_order iao \
+             JOIN \"order\" o ON o.order_id = iao.order_id \
+             WHERE iao.apply_id = ANY($1) ORDER BY iao.apply_id, iao.order_id",
+        )
+        .bind(&ids)
+        .fetch_all(&self.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let mut map: HashMap<i32, Vec<String>> = HashMap::new();
+        for (apply_id, sn) in found {
+            map.entry(apply_id).or_default().push(sn);
+        }
+        Ok(map)
     }
 
     /// 详情（Java `OrderInvoiceServiceImpl#detail`）。
@@ -138,6 +171,10 @@ impl OrderInvoiceService {
             .next()
             .map(|(_, name)| name);
         vo.invoice_attachment = parse_attachment(row.invoice_attachment.as_deref());
+        if row.is_merged == 1 {
+            let map = self.merged_order_sns(std::slice::from_ref(&row)).await?;
+            vo.merged_order_sns = map.get(&row.id).cloned().unwrap_or_default();
+        }
         // detail 的 addTime 原样透传（Java 未格式化）
         vo.add_time = if row.add_time == 0 {
             String::new()
@@ -371,6 +408,7 @@ fn to_vo(row: &OrderInvoice) -> OrderInvoiceVO {
         invoice_mode: row.invoice_mode,
         apply_status: row.apply_status,
         last_error: row.last_error.clone(),
+        merged_order_sns: Vec::new(),
     }
 }
 

@@ -34,9 +34,10 @@
 use std::sync::Arc;
 
 use nextrade_core::models::identity::admin_log::{
-    action_label, admin_log_config, biz_type_label, classify_log_info, format_log_time,
-    module_label, normalize_scope_type, scope_label, AdminLogConfigDTO, AdminLogDTO,
-    AdminLogPageQuery, AdminLogRequestLogVO, Scope, SCOPE_ADMIN, SCOPE_SHOP, SCOPE_VENDOR,
+    action_label, admin_log_config, biz_type_label, classify_config_save, classify_log_info,
+    config_save_log_info, format_log_time, module_label, normalize_scope_type, scope_label,
+    AdminLogConfigDTO, AdminLogDTO, AdminLogPageQuery, AdminLogRequestLogVO, Scope, SCOPE_ADMIN,
+    SCOPE_SHOP, SCOPE_VENDOR,
 };
 use nextrade_core::types::PageResult;
 use nextrade_core::Result;
@@ -242,6 +243,7 @@ impl AdminLogService {
     ) -> Result<i32> {
         let now = nextrade_common::utils::now_seconds() as i32;
         let (module, action, biz_type) = classify_log_info(log_info.as_ref());
+        let username = self.username_snapshot(admin_id).await;
         self.repo()
             .insert_structured_log(
                 now,
@@ -255,7 +257,7 @@ impl AdminLogService {
                 action,
                 biz_type,
                 "",
-                "",
+                &username,
             )
             .await
     }
@@ -303,6 +305,7 @@ impl AdminLogService {
         let now = nextrade_common::utils::now_seconds() as i32;
         let ip = ip_address.unwrap_or("unknown");
         let (module, action, biz_type) = classify_log_info(log_info);
+        let username = self.username_snapshot(user_id).await;
         self.repo()
             .insert_structured_log(
                 now,
@@ -316,7 +319,7 @@ impl AdminLogService {
                 action,
                 biz_type,
                 "",
-                "",
+                &username,
             )
             .await
     }
@@ -365,6 +368,15 @@ impl AdminLogService {
         let now = nextrade_common::utils::now_seconds() as i32;
         let actor = nextrade_security::audit::current();
         let ip = actor.map(|a| a.ip).unwrap_or_else(|| "unknown".to_string());
+        // 调用方未给快照时按 admin_id 回查填充（审计 F12：快照恒空）；
+        // 查不到/失败留空，读侧仍有 admin_user 回查兜底。
+        let snapshot;
+        let username = if username.is_empty() {
+            snapshot = self.username_snapshot(user_id).await;
+            &snapshot
+        } else {
+            username
+        };
         self.repo()
             .insert_structured_log(
                 now,
@@ -381,6 +393,82 @@ impl AdminLogService {
                 username,
             )
             .await
+    }
+
+    /// 操作人用户名快照（best-effort：查不到或查询失败回空串，不阻断写入）。
+    async fn username_snapshot(&self, user_id: i32) -> String {
+        if user_id <= 0 {
+            return String::new();
+        }
+        self.repo()
+            .usernames_by_admin_id(&[user_id])
+            .await
+            .ok()
+            .and_then(|pairs| pairs.into_iter().next().map(|(_, name)| name))
+            .unwrap_or_default()
+    }
+
+    /// 配置保存审计（当前请求操作人）：结构化 module/action/biz_type 由
+    /// [`classify_config_save`] 按变更字段/端点分类，`biz_id` 为配置组标识
+    /// （端点路径或 biz_code），文案只列变更字段名（敏感字段标注、不记值）。
+    /// 无变更字段时不写日志（无操作不刷审计）。日志失败由调用方 best-effort
+    /// 处理（见 [`record_config_save_best_effort`]），不阻断保存。
+    ///
+    /// # Errors
+    /// 数据库失败 → `Error::Database`。
+    pub async fn record_config_save(
+        &self,
+        scope_type: &str,
+        scope_id: i32,
+        summary: &str,
+        biz_id: &str,
+        changed_fields: &[String],
+    ) -> Result<Option<i32>> {
+        if changed_fields.is_empty() {
+            return Ok(None);
+        }
+        let (module, action, biz_type) = classify_config_save(biz_id, summary, changed_fields);
+        let actor = nextrade_security::audit::current();
+        let admin_id = actor.as_ref().map(|a| a.admin_id).unwrap_or(0);
+        let log_info = config_save_log_info(summary, changed_fields);
+        let id = self
+            .record_structured_log(
+                admin_id,
+                scope_type,
+                scope_id,
+                &log_info,
+                module,
+                action,
+                biz_type,
+                biz_id,
+                "",
+            )
+            .await?;
+        Ok(Some(id))
+    }
+}
+
+/// 配置保存审计的 best-effort 入口（各配置保存域共用一处收口）：
+/// 写入失败只 `tracing::warn`，绝不阻断配置保存本身（既有口径）。
+/// `scope_type/scope_id`：平台配置传 `("admin", 0)`，店铺级配置传
+/// `("shop", shop_id)`。`biz_id` 传端点路径或配置 biz_code。
+pub async fn record_config_save_best_effort(
+    repos: &Arc<Repositories>,
+    scope_type: &str,
+    scope_id: i32,
+    summary: &str,
+    biz_id: &str,
+    changed_fields: &[String],
+) {
+    if changed_fields.is_empty() {
+        return;
+    }
+    let svc = AdminLogService::new(repos.clone());
+    if let Err(e) = svc
+        .record_config_save(scope_type, scope_id, summary, biz_id, changed_fields)
+        .await
+    {
+        tracing::warn!("写配置保存管理日志失败[{summary}]: {e}");
     }
 }
 

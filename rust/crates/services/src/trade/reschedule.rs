@@ -308,6 +308,42 @@ struct OrderHead {
     shop_id: i32,
 }
 
+/// admin 改约记录行（FIX2-B 订单详情展示）。
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RescheduleLogVO {
+    pub id: i32,
+    pub order_id: i32,
+    /// 1 预约改约 / 2 自提改约。
+    pub kind: i32,
+    pub kind_label: String,
+    pub old_value: String,
+    pub new_value: String,
+    pub user_id: i32,
+    /// unix 秒（前端格式化）。
+    pub add_time: i32,
+}
+
+/// 改约类别文案（纯函数）。
+#[must_use]
+pub fn kind_label(k: i32) -> &'static str {
+    match k {
+        kind::RESERVATION => "预约改约",
+        kind::PICKUP => "自提改约",
+        _ => "改约",
+    }
+}
+
+/// admin 查看改约记录的作用域判定（纯函数）：平台放行（scope=None）；
+/// 店铺账号仅本店订单；scope=Some(0) 为供应商哨兵，恒拒绝。
+#[must_use]
+pub fn admin_log_scope_allows(shop_scope: Option<i32>, order_shop_id: i32) -> bool {
+    match shop_scope {
+        None => true,
+        Some(scope) => scope > 0 && scope == order_shop_id,
+    }
+}
+
 /// 预约改约服务。
 #[derive(Clone)]
 pub struct RescheduleService {
@@ -317,6 +353,50 @@ pub struct RescheduleService {
 impl RescheduleService {
     pub fn new(repos: Arc<Repositories>) -> Self {
         Self { repos }
+    }
+
+    /// admin 订单改约记录（FIX2-B）：订单不存在 NotFound；店铺账号
+    /// 跨店 / 供应商账号 Forbidden（作用域守卫，见纯函数判定）。
+    /// 日志表缺失（迁移未跑）时回空列表而非报错——详情页其余区块
+    /// 不应被改约记录拖垮（买家改约链本身仍 fail-closed）。
+    pub async fn admin_list_logs(
+        &self,
+        order_id: i32,
+        shop_scope: Option<i32>,
+    ) -> Result<Vec<RescheduleLogVO>> {
+        let shop_id: Option<i32> =
+            sqlx::query_scalar("SELECT shop_id FROM \"order\" WHERE order_id = $1")
+                .bind(order_id)
+                .fetch_optional(&self.repos.pool)
+                .await
+                .map_err(|e| Error::Database(e.to_string()))?;
+        let shop_id = shop_id.ok_or_else(|| Error::NotFound("订单不存在".into()))?;
+        if !admin_log_scope_allows(shop_scope, shop_id) {
+            return Err(Error::Forbidden("无权查看该订单的改约记录".into()));
+        }
+        let rows: Vec<(i32, i32, i32, String, String, i32, i32)> = sqlx::query_as(
+            "SELECT id, order_id, kind::int, old_value, new_value, user_id, add_time \
+             FROM order_reschedule_log WHERE order_id = $1 ORDER BY add_time DESC, id DESC",
+        )
+        .bind(order_id)
+        .fetch_all(&self.repos.pool)
+        .await
+        .unwrap_or_default();
+        Ok(rows
+            .into_iter()
+            .map(|(id, order_id, kind, old_value, new_value, user_id, add_time)| {
+                RescheduleLogVO {
+                    id,
+                    order_id,
+                    kind,
+                    kind_label: kind_label(kind).to_string(),
+                    old_value,
+                    new_value,
+                    user_id,
+                    add_time,
+                }
+            })
+            .collect())
     }
 
     async fn policy(&self) -> ReschedulePolicy {
@@ -1049,6 +1129,17 @@ mod tests {
         // 非法/负数回默认；0 合法（关闭改约）
         assert_eq!(parse_policy(Some("x"), Some("-1")), ReschedulePolicy::default());
         assert_eq!(parse_policy(Some("0"), None).max_count, 0);
+    }
+
+    #[test]
+    fn admin_log_scope_platform_shop_vendor() {
+        assert!(admin_log_scope_allows(None, 7));
+        assert!(admin_log_scope_allows(Some(7), 7));
+        assert!(!admin_log_scope_allows(Some(8), 7));
+        assert!(!admin_log_scope_allows(Some(0), 7)); // 供应商哨兵
+        assert_eq!(kind_label(kind::RESERVATION), "预约改约");
+        assert_eq!(kind_label(kind::PICKUP), "自提改约");
+        assert_eq!(kind_label(9), "改约");
     }
 
     #[test]

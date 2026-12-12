@@ -114,13 +114,20 @@ const DEFAULT_MEITUAN: MeituanPlatformConfig = {
   meituanDeliveryRemark: '',
 };
 
+// EP94/95 平台门店全 12 字段（FIX3-D：此前仅 6 项只读展示、saveStoreSelfOperated 无入口）
 interface StoreSelfOperatedInfo {
   storeSelfOperatedName?: string;
+  storeSelfOperatedLogo?: string;
   storeSelfOperatedRegion?: string;
   storeSelfOperatedAddress?: string;
-  storeSelfOperatedPhone?: string;
   storeSelfOperatedLongitude?: string | number;
   storeSelfOperatedLatitude?: string | number;
+  storeSelfOperatedPhone?: string;
+  storeSelfOperatedDescription?: string;
+  storeSelfOperatedStatus?: number;
+  storeSelfOperatedContactJson?: string;
+  storeSelfOperatedOpenCloseJson?: string;
+  storeSelfOperatedTipsJson?: string;
 }
 
 const DEFAULT_INTRA_CITY: IntraCityPlatformConfig = {
@@ -160,6 +167,7 @@ export function IntraCityDelivery() {
   const [activeTab, setActiveTab] = useState('delivery');
   const [local, setLocal] = useState<LocalDeliveryConfig>(DEFAULT_LOCAL_DELIVERY);
   const [store, setStore] = useState<StoreSelfOperatedInfo>({});
+  const [storeSaving, setStoreSaving] = useState(false);
   const [thirdPartyVisible, setThirdPartyVisible] = useState(false);
   const [thirdPartyLoading, setThirdPartyLoading] = useState(false);
   const [thirdPartySaving, setThirdPartySaving] = useState(false);
@@ -326,6 +334,37 @@ export function IntraCityDelivery() {
       Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
     } finally {
       setThirdPartySaving(false);
+    }
+  };
+
+  // 平台门店（EP95 saveStoreSelfOperated）全量保存 12 字段
+  const saveStore = async () => {
+    for (const key of [
+      'storeSelfOperatedContactJson',
+      'storeSelfOperatedOpenCloseJson',
+      'storeSelfOperatedTipsJson',
+    ] as const) {
+      const raw = String(store[key] || '').trim();
+      if (raw) {
+        try {
+          JSON.parse(raw);
+        } catch {
+          Toast.error({ content: t('门店 JSON 字段格式不正确') });
+          return;
+        }
+      }
+    }
+    setStoreSaving(true);
+    try {
+      await apiPost('/setting/config/saveStoreSelfOperated', {
+        ...store,
+        storeSelfOperatedStatus: Number(store.storeSelfOperatedStatus) === 0 ? 0 : 1,
+      });
+      Toast.success({ content: t('保存成功') });
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
+    } finally {
+      setStoreSaving(false);
     }
   };
 
@@ -496,20 +535,54 @@ export function IntraCityDelivery() {
       {activeTab === 'selfShop' && (
         <>
           <div className="auto-config-section">
-            <h4>{t('门店信息')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
-            <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('自营门店发货信息，地址请在门店设置中维护。')}</Text>
-            <div className="auto-config-field">
-              <label>{t('发货方')}</label>
-              <div className="auto-config-control">{store.storeSelfOperatedName || '--'}</div>
-            </div>
-            <div className="auto-config-field">
-              <label>{t('门店地址')}</label>
-              <div className="auto-config-control">
-                {(store.storeSelfOperatedRegion || '') + (store.storeSelfOperatedAddress || '') || '--'}
-                <p className="auto-config-field-help">
-                  {t('配送区域以门店为中心设置服务半径，若要修改地址，请前往门店设置 → 门店信息编辑。')}
-                </p>
+            <h4>{t('门店信息')}<span className="auto-config-section-count">{t('{count} 项', { count: 12 })}</span></h4>
+            <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('平台自营门店信息，在此直接维护并保存。')}</Text>
+            {(
+              [
+                ['storeSelfOperatedName', '门店名称'],
+                ['storeSelfOperatedLogo', '门店Logo(URL)'],
+                ['storeSelfOperatedRegion', '门店地域(地区ID,逗号分隔)'],
+                ['storeSelfOperatedAddress', '门店地址'],
+                ['storeSelfOperatedLongitude', '经度'],
+                ['storeSelfOperatedLatitude', '纬度'],
+                ['storeSelfOperatedPhone', '门店电话'],
+                ['storeSelfOperatedDescription', '门店简介'],
+                ['storeSelfOperatedContactJson', '联系方式(JSON)'],
+                ['storeSelfOperatedOpenCloseJson', '营业时间(JSON)'],
+                ['storeSelfOperatedTipsJson', '门店提示(JSON)'],
+              ] as Array<[keyof StoreSelfOperatedInfo, string]>
+            ).map(([key, label]) => (
+              <div className="auto-config-field" key={key}>
+                <label>{t(label)}</label>
+                <div className="auto-config-control">
+                  <Input
+                    value={String(store[key] ?? '')}
+                    onChange={(value) => setStore((current) => ({ ...current, [key]: value }))}
+                  />
+                </div>
               </div>
+            ))}
+            <div className="auto-config-field">
+              <label>{t('门店状态')}</label>
+              <div className="auto-config-control">
+                <RadioGroup
+                  value={Number(store.storeSelfOperatedStatus) === 0 ? 0 : 1}
+                  onChange={(event) =>
+                    setStore((current) => ({
+                      ...current,
+                      storeSelfOperatedStatus: Number(event.target.value),
+                    }))
+                  }
+                >
+                  <Radio value={1}>{t('开启')}</Radio>
+                  <Radio value={0}>{t('关闭')}</Radio>
+                </RadioGroup>
+              </div>
+            </div>
+            <div className="auto-config-actions">
+              <Button theme="solid" type="primary" loading={storeSaving} onClick={saveStore}>
+                {t('保存门店信息')}
+              </Button>
             </div>
           </div>
 

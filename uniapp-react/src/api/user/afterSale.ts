@@ -128,3 +128,27 @@ export const aftersalesRecord = (params: object) => {
         params
     });
 };
+
+/**
+ * @description 单独退运费可申请额度（v6.0.1 部分退款运费范围）
+ * 开关关/无额度时 available=false，入口不显。
+ */
+export const getShippingRefundOptions = (orderId: number) => {
+    return request<any>({
+        url: "user/aftersales/shippingRefundOptions",
+        method: "get",
+        params: { orderId }
+    });
+};
+
+/**
+ * @description 申请单独退运费（人工审核，可调低不可调高）
+ * @param data { orderId, refundAmount, aftersaleReason?, description? }
+ */
+export const applyShippingRefund = (data: object) => {
+    return request<any>({
+        url: "user/aftersales/applyShippingRefund",
+        method: "post",
+        data
+    });
+};

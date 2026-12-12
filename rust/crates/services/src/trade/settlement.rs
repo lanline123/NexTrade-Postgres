@@ -879,7 +879,12 @@ impl SettlementService {
             .repos
             .system
             .config_basic
-            .find_by_codes(&[CFG_PROFIT_SHARING_ENABLED, CFG_SPLIT_PAYMENT_METHOD])
+            .find_by_codes(&[
+                CFG_PROFIT_SHARING_ENABLED,
+                CFG_SPLIT_PAYMENT_METHOD,
+                "alipayProfitSharingEnabled",
+                "huifuProfitSharingEnabled",
+            ])
             .await?;
         let map: HashMap<String, String> = cfgs.into_iter().collect();
         if map.get(CFG_PROFIT_SHARING_ENABLED).map(String::as_str) == Some("0") {
@@ -904,6 +909,19 @@ impl SettlementService {
             let Some(channel) = resolve_pay_channel(&pay_code) else {
                 continue;
             };
+            // 渠道分账子开关（FIX3-B）：支付宝/汇付子开关显式 0 时该
+            // 渠道不走线上分账（回落平台代收）；缺行保持现行行为。
+            // 种子值均为 0，启用对应渠道线上分账须先开子开关。
+            let channel_switch = match channel {
+                "alipay" => map.get("alipayProfitSharingEnabled"),
+                "huifu" => map.get("huifuProfitSharingEnabled"),
+                _ => None,
+            };
+            if nextrade_core::models::system::switch_gate::switch_explicitly_off(
+                channel_switch.map(String::as_str),
+            ) {
+                continue;
+            }
             let active: Option<i64> = sqlx::query_scalar(
                 "SELECT id FROM sub_merchant \
                  WHERE shop_id = $1 AND pay_channel = $2 AND status = 1 AND is_del = 0 \

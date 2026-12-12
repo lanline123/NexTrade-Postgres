@@ -1512,6 +1512,10 @@ export const navGroups: NavGroup[] = [
             "label": "订单设置"
           },
           {
+            "key": "afterSalesTemplateManage",
+            "label": "售后模板设置"
+          },
+          {
             "key": "baseReceiptManage",
             "label": "小票打印"
           },
@@ -1656,6 +1660,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "systemUpdate",
             "label": "系统更新"
+          },
+          {
+            "key": "delayedTaskManage",
+            "label": "延迟任务"
           },
           {
             "key": "clientReleaseManage",
@@ -2061,6 +2069,7 @@ export const pageTitles: Record<string, string> = {
   "baseProductManage": "商品设置",
   "baseShoppingManage": "交易设置",
   "baseOrderManage": "订单设置",
+  "afterSalesTemplateManage": "售后模板设置",
   "baseReceiptManage": "小票打印",
   "personalizedManage": "个性化设置",
   "priceDisplaySettings": "价格显示",
@@ -2111,6 +2120,7 @@ export const pageTitles: Record<string, string> = {
   "paymentSetting": "支付设置",
   "appVersionManage": "APP版本",
   "systemUpdate": "系统更新",
+  "delayedTaskManage": "延迟任务",
   "clientReleaseManage": "客户端发版登记",
   "regionManage": "地区管理",
   "friendLinksManage": "友情链接",

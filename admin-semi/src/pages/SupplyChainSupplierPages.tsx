@@ -154,6 +154,10 @@ interface SupplierFormState {
   regionIds: number[];
   address: string;
   remark: string;
+  // 双模式（v6.0.1）：门店进货开关 / 可进货范围（自建供应商表单补齐，
+  // 后端 create/update 已贯通 purchaseEnabled/purchaseScope）。
+  purchaseEnabled: number;
+  purchaseScope: number;
 }
 
 function emptySupplierForm(): SupplierFormState {
@@ -175,6 +179,8 @@ function emptySupplierForm(): SupplierFormState {
     regionIds: [],
     address: '',
     remark: '',
+    purchaseEnabled: 0,
+    purchaseScope: 0,
   };
 }
 
@@ -264,6 +270,8 @@ function SupplierFormDrawer({
           regionIds: (detail.address || []).map(Number),
           address: detail.detailedAddress || '',
           remark: detail.remark || '',
+          purchaseEnabled: Number(detail.purchaseEnabled) === 1 ? 1 : 0,
+          purchaseScope: Number(detail.purchaseScope) === 1 ? 1 : 0,
         };
         nextState.primaryPhoneKey =
           primary >= 0 && phones[primary] ? phones[primary].key : nextState.phones[0]?.key || '';
@@ -326,6 +334,8 @@ function SupplierFormDrawer({
             picName: url.trim().split('/').pop() || 'qualification',
           })),
         remark: form.remark.trim(),
+        purchaseEnabled: form.purchaseEnabled === 1 ? 1 : 0,
+        purchaseScope: form.purchaseScope === 1 ? 1 : 0,
         account: {
           ...(form.bankPaymentMethod.trim() ? { paymentMethod: form.bankPaymentMethod.trim() } : {}),
           accountName: form.bankAccountName.trim(),
@@ -387,6 +397,27 @@ function SupplierFormDrawer({
           checked={form.status === 1}
           onChange={(checked) => patchForm({ status: checked ? 1 : 2 })}
         />
+      </Field>
+      <Field
+        label={t('门店进货')}
+        tip={t('开启后门店可按进货价向该供应商进货（双模式）；商品还须逐个开启进货开关并维护进货价')}
+      >
+        <Radio.Group
+          value={form.purchaseEnabled}
+          onChange={(e: any) => patchForm({ purchaseEnabled: Number(e?.target?.value ?? e) })}
+        >
+          <Radio value={1}>{t('开启')}</Radio>
+          <Radio value={0}>{t('关闭')}</Radio>
+        </Radio.Group>
+      </Field>
+      <Field label={t('可进货范围')}>
+        <Radio.Group
+          value={form.purchaseScope}
+          onChange={(e: any) => patchForm({ purchaseScope: Number(e?.target?.value ?? e) })}
+        >
+          <Radio value={0}>{t('全部组织')}</Radio>
+          <Radio value={1}>{t('仅所属组织')}</Radio>
+        </Radio.Group>
       </Field>
       <Field label={t('供应商地址')} tip={t('选择省/市/区后填写详细地址')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -947,6 +978,7 @@ interface SupplierProductItem {
   supplierName?: string;
   productSn?: string;
   purchasePrice?: number | string;
+  purchaseEnabled?: number;
   supplyStock?: number;
   updateTime?: string;
 }
@@ -960,6 +992,9 @@ interface ProductLinkLine {
   picThumb: string;
   supplyPrice: string;
   minPurchaseQty: string;
+  // 双模式：规格进货价（与供货价分离）/ 规格可进货开关。
+  purchasePrice: string;
+  skuPurchaseEnabled: number;
 }
 
 function ProductPickerModal({
@@ -1056,6 +1091,8 @@ function ProductPickerModal({
           picThumb: row.picThumb || row.picUrl || '',
           supplyPrice: String(sku.productPrice ?? row.productPrice ?? 0),
           minPurchaseQty: '1',
+          purchasePrice: String(sku.productPrice ?? row.productPrice ?? 0),
+          skuPurchaseEnabled: 1,
         });
       });
     });
@@ -1159,6 +1196,8 @@ function SupplierProductBatchDrawer({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [batchSupplyPrice, setBatchSupplyPrice] = useState('');
   const [batchMinQty, setBatchMinQty] = useState('');
+  // 商品级进货开关（双模式）：本次挂接商品统一开关，默认关不影响存量。
+  const [productPurchaseEnabled, setProductPurchaseEnabled] = useState(0);
 
   useEffect(() => {
     if (!visible) return;
@@ -1166,6 +1205,7 @@ function SupplierProductBatchDrawer({
     setLines([]);
     setBatchSupplyPrice('');
     setBatchMinQty('');
+    setProductPurchaseEnabled(0);
     fetchSupplierOptions(currentShopId() || 0)
       .then(setSupplierOptions)
       .catch(() => setSupplierOptions([]));
@@ -1181,6 +1221,9 @@ function SupplierProductBatchDrawer({
     for (const line of lines) {
       if (!parseMoneyValid(line.supplyPrice)) {
         return Toast.warning(t('商品「{name}」的供货价格式不正确（最多两位小数）', { name: line.productName }));
+      }
+      if (!parseMoneyValid(line.purchasePrice)) {
+        return Toast.warning(t('商品「{name}」的进货价格式不正确（最多两位小数）', { name: line.productName }));
       }
       if ((Math.round(Number(line.minPurchaseQty)) || 0) < 1) {
         return Toast.warning(t('商品「{name}」的最小起订量需大于 0', { name: line.productName }));
@@ -1198,9 +1241,12 @@ function SupplierProductBatchDrawer({
         products: [...grouped.entries()].map(([productId, skus]) => ({
           productId: Number(productId),
           status: 1,
+          purchaseEnabled: productPurchaseEnabled === 1 ? 1 : 0,
           skus: skus.map((line) => ({
             skuId: Number(line.skuId),
             supplyPrice: Number(line.supplyPrice),
+            purchasePrice: Number(line.purchasePrice),
+            purchaseEnabled: line.skuPurchaseEnabled === 1 ? 1 : 0,
             minPurchaseQty: Math.max(1, Math.round(Number(line.minPurchaseQty) || 1)),
           })),
         })),
@@ -1259,6 +1305,30 @@ function SupplierProductBatchDrawer({
       ),
     },
     {
+      title: t('进货价(元)'),
+      width: 150,
+      render: (_: any, row: ProductLinkLine) => (
+        <InputNumber
+          size="small"
+          style={{ width: 120 }}
+          min={0}
+          value={row.purchasePrice}
+          onChange={(val) => updateLine(row.key, { purchasePrice: String(val ?? '') })}
+        />
+      ),
+    },
+    {
+      title: t('规格可进货'),
+      width: 110,
+      render: (_: any, row: ProductLinkLine) => (
+        <Switch
+          size="small"
+          checked={row.skuPurchaseEnabled === 1}
+          onChange={(checked) => updateLine(row.key, { skuPurchaseEnabled: checked ? 1 : 0 })}
+        />
+      ),
+    },
+    {
       title: t('操作'),
       width: 80,
       render: (_: any, row: ProductLinkLine) => (
@@ -1303,6 +1373,15 @@ function SupplierProductBatchDrawer({
             setVendorId(val === undefined || val === null ? '' : String(val));
             setLines([]);
           }}
+        />
+      </Field>
+      <Field
+        label={t('商品进货开关')}
+        tip={t('开启后本次挂接商品支持门店进货（还须供应商开启门店进货、规格可进货并维护进货价）')}
+      >
+        <Switch
+          checked={productPurchaseEnabled === 1}
+          onChange={(checked) => setProductPurchaseEnabled(checked ? 1 : 0)}
         />
       </Field>
       <div style={{ marginBottom: 12 }}>
@@ -1373,6 +1452,8 @@ export function SupplierProducts() {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
   const [batchOpen, setBatchOpen] = useState(false);
+  const [skuEditRecord, setSkuEditRecord] = useState<SupplierProductItem | null>(null);
+  const [togglingId, setTogglingId] = useState<number>(0);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [supplierTotal, setSupplierTotal] = useState(0);
   const [productTotal, setProductTotal] = useState(0);
@@ -1421,7 +1502,7 @@ export function SupplierProducts() {
       dataIndex: 'purchasePrice',
       width: 140,
       render: (val: any) => (
-        <span style={{ fontWeight: 600, color: 'var(--primary)' }}>
+        <span style={{ fontWeight: 600, color: '#165dff' }}>
           {Number.isFinite(Number(val)) ? Number(val).toFixed(2) : '--'}
         </span>
       ),
@@ -1437,6 +1518,46 @@ export function SupplierProducts() {
       dataIndex: 'updateTime',
       width: 170,
       render: (val: any) => val || '--',
+    },
+    {
+      // 双模式商品进货开关（POST supplierProduct/purchaseEnabled）：
+      // 与在供状态独立，默认关；开启后还须规格可进货+进货价才可建单。
+      title: t('支持进货'),
+      dataIndex: 'purchaseEnabled',
+      width: 110,
+      render: (val: any, row: SupplierProductItem) => (
+        <Switch
+          size="small"
+          checked={Number(val) === 1}
+          loading={togglingId === Number(row.id)}
+          onChange={async (checked) => {
+            const id = Number(row.id);
+            if (!id) return;
+            setTogglingId(id);
+            try {
+              await apiPost('/supplyChain/supplierProduct/purchaseEnabled', {
+                id,
+                purchaseEnabled: checked ? 1 : 0,
+              });
+              Toast.success(checked ? t('已开启商品进货') : t('已关闭商品进货'));
+              setReloadKey((k) => k + 1);
+            } catch (error) {
+              Toast.error({ content: errMsg(error, t) });
+            } finally {
+              setTogglingId(0);
+            }
+          }}
+        />
+      ),
+    },
+    {
+      title: t('操作'),
+      width: 130,
+      render: (_: any, row: SupplierProductItem) => (
+        <Button theme="borderless" type="primary" size="small" onClick={() => setSkuEditRecord(row)}>
+          {t('进货价维护')}
+        </Button>
+      ),
     },
   ];
 
@@ -1490,7 +1611,167 @@ export function SupplierProducts() {
           setReloadKey((k) => k + 1);
         }}
       />
+      <SupplierSkuPurchaseModal
+        record={skuEditRecord}
+        onClose={() => setSkuEditRecord(null)}
+        onSaved={() => setReloadKey((k) => k + 1)}
+      />
     </div>
+  );
+}
+
+interface SupplierSkuRow {
+  id: number;
+  skuAttrVal?: string;
+  skuSn?: string;
+  supplyPrice?: number | string;
+  purchasePrice?: number | string;
+  purchaseEnabled?: number;
+}
+
+/** 规格进货价维护（FIX2-B）：详情附规格行，逐行原地保存
+ *  （POST supplierProduct/skuPurchase，规格行 ID 稳定不重建）。 */
+function SupplierSkuPurchaseModal({
+  record,
+  onClose,
+  onSaved,
+}: {
+  record: SupplierProductItem | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<SupplierSkuRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!record?.id) return;
+    let alive = true;
+    setLoading(true);
+    apiGet<any>('/supplyChain/supplierProduct/detail', { id: record.id })
+      .then((res) => {
+        if (!alive) return;
+        setRows(
+          (res?.skus || []).map((sku: any) => ({
+            id: Number(sku.id),
+            skuAttrVal: sku.skuAttrVal || sku.sku_attr_val || '',
+            skuSn: sku.skuSn || sku.sku_sn || '',
+            supplyPrice: sku.supplyPrice ?? sku.supply_price,
+            purchasePrice: String(sku.purchasePrice ?? sku.purchase_price ?? 0),
+            purchaseEnabled: Number(sku.purchaseEnabled ?? sku.purchase_enabled ?? 1) === 1 ? 1 : 0,
+          })),
+        );
+      })
+      .catch((error) => alive && Toast.error({ content: errMsg(error, t) }))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [record, t]);
+
+  const save = async () => {
+    for (const row of rows) {
+      if (!parseMoneyValid(String(row.purchasePrice ?? ''))) {
+        return Toast.warning(t('规格「{name}」的进货价格式不正确（最多两位小数）', { name: row.skuAttrVal || row.id }));
+      }
+    }
+    setSaving(true);
+    try {
+      for (const row of rows) {
+        await apiPost('/supplyChain/supplierProduct/skuPurchase', {
+          id: row.id,
+          purchasePrice: Number(row.purchasePrice),
+          purchaseEnabled: row.purchaseEnabled === 1 ? 1 : 0,
+        });
+      }
+      Toast.success(t('进货价已保存'));
+      onSaved();
+      onClose();
+    } catch (error) {
+      Toast.error({ content: errMsg(error, t) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={`${t('进货价维护')} - ${record?.productName || ''}`}
+      visible={Boolean(record)}
+      onCancel={onClose}
+      width={760}
+      footer={
+        <Space>
+          <Button onClick={onClose}>{t('取消')}</Button>
+          <Button theme="solid" type="primary" loading={saving} disabled={!rows.length} onClick={save}>
+            {t('保存')}
+          </Button>
+        </Space>
+      }
+    >
+      <Table
+        loading={loading}
+        dataSource={rows}
+        rowKey="id"
+        pagination={false}
+        empty={t('暂无规格')}
+        columns={
+          [
+            {
+              title: t('规格'),
+              dataIndex: 'skuAttrVal',
+              render: (val: any, row: SupplierSkuRow) => (
+                <div>
+                  <div>{val || t('默认规格')}</div>
+                  {row.skuSn ? <Text type="tertiary" size="small">{row.skuSn}</Text> : null}
+                </div>
+              ),
+            },
+            {
+              title: t('供货价(元)'),
+              dataIndex: 'supplyPrice',
+              width: 120,
+              render: (val: any) => (Number.isFinite(Number(val)) ? Number(val).toFixed(2) : '--'),
+            },
+            {
+              title: t('进货价(元)'),
+              width: 160,
+              render: (_: any, row: SupplierSkuRow) => (
+                <InputNumber
+                  size="small"
+                  style={{ width: 130 }}
+                  min={0}
+                  value={row.purchasePrice}
+                  onChange={(val) =>
+                    setRows((prev) =>
+                      prev.map((item) => (item.id === row.id ? { ...item, purchasePrice: String(val ?? '') } : item)),
+                    )
+                  }
+                />
+              ),
+            },
+            {
+              title: t('规格可进货'),
+              width: 110,
+              render: (_: any, row: SupplierSkuRow) => (
+                <Switch
+                  size="small"
+                  checked={row.purchaseEnabled === 1}
+                  onChange={(checked) =>
+                    setRows((prev) =>
+                      prev.map((item) =>
+                        item.id === row.id ? { ...item, purchaseEnabled: checked ? 1 : 0 } : item,
+                      ),
+                    )
+                  }
+                />
+              ),
+            },
+          ] as any
+        }
+      />
+    </Modal>
   );
 }
 

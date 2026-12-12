@@ -108,6 +108,18 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
 
     const [agreementAction, setAgreementAction] = useState<"get-code" | (() => void) | null>(null);
 
+    // 第三方直登（OAuth/微信/绑手机合并）命中双因素挑战时把 ticket
+    // 暂存后跳回登录页，此处拾起并弹出既有挑战 UI（ticket 5 分钟有效）。
+    useEffect(() => {
+        const pending = Taro.getStorageSync("pendingTwoFactorTicket");
+        if (pending) {
+            Taro.removeStorageSync("pendingTwoFactorTicket");
+            setTwoFactorTicket(String(pending));
+            setTwoFactorCode("");
+            setTwoFactorCodeType("totp");
+        }
+    }, []);
+
     useEffect(() => {
         if (!isChecked || agreementAction !== "get-code") return;
         setAgreementAction(null);

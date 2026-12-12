@@ -202,11 +202,27 @@ impl CurrencyService {
         if let Some(obj) = body.as_object_mut() {
             obj.remove("lastSyncTime");
         }
+        let old = self.config().await.ok();
         self.repos
             .system
             .config_basic
             .save_code(CONFIG_EXCHANGE_RATE, &body.to_string())
-            .await
+            .await?;
+        let changed = nextrade_core::models::identity::admin_log::changed_json_field_names(
+            old.as_ref().map(|v| v.to_string()).as_deref(),
+            &body,
+            &["lastSyncTime"],
+        );
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存汇率配置",
+            CONFIG_EXCHANGE_RATE,
+            &changed,
+        )
+        .await;
+        Ok(())
     }
 
     /// `syncExchangeRateNow`：手动同步，对齐 Java `sync(manual = true)`。

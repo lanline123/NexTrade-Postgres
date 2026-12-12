@@ -6,7 +6,7 @@ import Taro, { useDidShow, useRouter } from "@tarojs/taro";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { getCheckInvoice, getInvoiceStatus } from "@/api/order/invoice";
-import { getInvoiceTitleList, getOrderInvoiceDetail, orderInvoiceInsert, orderInvoiceUpdate } from "@/api/user/invoiceManagemen";
+import { getInvoiceTitleList, getOrderInvoiceDetail, orderInvoiceCreateMerged, orderInvoiceInsert, orderInvoiceUpdate } from "@/api/user/invoiceManagemen";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
@@ -140,6 +140,8 @@ export default function ApplyInvoice() {
     const invoiceStatusDataRef = useRef<any>(null);
 
     const [orderId, setOrderId] = useState<any>(0);
+    /** 合并开票订单集合（orderIds 参数，>1 单时走 createMerged） */
+    const [mergedOrderIds, setMergedOrderIds] = useState<number[]>([]);
     const [submitStatus, setSubmitStatus] = useState("insert");
     const [errors, setErrors] = useState<Record<string, string>>({});
     // 常用发票抬头（v5.8.65 跟进）：默认抬头自动填充，可点选切换
@@ -367,6 +369,23 @@ export default function ApplyInvoice() {
 
     const __orderInvoiceInsert = async () => {
         try {
+            if (mergedOrderIds.length > 1) {
+                const result: any = await orderInvoiceCreateMerged({
+                    ...formMirrorRef.current,
+                    invoiceContent: "商品明细",
+                    orderIds: mergedOrderIds
+                });
+                Taro.showToast({
+                    title: `${t("合并开票申请已提交")}，${t("核定金额")} ${result?.amount ?? ""}`,
+                    icon: "none"
+                });
+                setTimeout(() => {
+                    Taro.redirectTo({
+                        url: "/pages/user/invoiceManagement/index?type=list"
+                    });
+                }, 1200);
+                return;
+            }
             const data = {
                 ...formMirrorRef.current,
                 id: orderId
@@ -413,7 +432,12 @@ export default function ApplyInvoice() {
     useEffect(() => {
         const options = (router.params || {}) as any;
         const type = options.type || "insert";
-        const id = options.orderId || 0;
+        const mergedIds = String(options.orderIds || "")
+            .split(",")
+            .map((v: string) => Number(v))
+            .filter((v: number) => v > 0);
+        setMergedOrderIds(mergedIds);
+        const id = options.orderId || mergedIds[0] || 0;
         setSubmitStatus(type);
         setOrderId(id);
         if (type === "update" && id) {
@@ -449,7 +473,7 @@ export default function ApplyInvoice() {
     const disabled = formState.invoiceType === 2 && !invoiceStatus;
 
     return (
-        <TigLayout title={t("发票申请")}>
+        <TigLayout title={mergedOrderIds.length > 1 ? t("合并开票申请") : t("发票申请")}>
             <View className="invoice-popup-content">
                 <View className="invoice-typemenu">
                     <View className="invoice-explain">

@@ -842,7 +842,7 @@ async fn change_order_status(
     state
         .trade
         .order_admin
-        .change_order_status(&param, auth.id, Some(auth.username.as_str()))
+        .change_order_status(&param, auth.id, Some(auth.username.as_str()), auth.scoped_shop_id())
         .await?;
     ok(())
 }

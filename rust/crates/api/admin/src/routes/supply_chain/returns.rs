@@ -11,16 +11,26 @@ use nextrade_core::models::catalog::product_stock::{
 };
 use nextrade_core::Error;
 use nextrade_services::catalog::product_stock::StockOperator;
-use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
+use nextrade_security::web::{ok, ApiResult, AppError, AuthUser, TenantContext};
 
 use crate::AdminState;
 
 use super::common::*;
 
-pub(super) async fn return_list(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
-    ok(list_table(&state, "purchase_return", &q, false).await?)
+pub(super) async fn return_list(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
+    // 供应商端采购退货面：强制本家作用域（FIX2-B 死种子接通）。
+    ok(list_table_vendor_scoped(&state, "purchase_return", &q, &tenant).await?)
 }
-pub(super) async fn return_detail(State(state): State<AdminState>, Query(q): Query<Pg>) -> ApiResult<Value> {
+pub(super) async fn return_detail(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Query(q): Query<Pg>,
+) -> ApiResult<Value> {
+    ensure_vendor_owns_doc(&state, "purchase_return", q.id.unwrap_or(0), &tenant).await?;
     let mut detail = detail_table(&state, "purchase_return", q.id.unwrap_or(0)).await?;
     add_camel_aliases(&mut detail);
     ok(detail)
@@ -49,8 +59,10 @@ pub(super) struct ReturnLine {
 pub(super) async fn return_save(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Json(body): Json<Value>,
 ) -> ApiResult<i64> {
+    forbid_vendor(&tenant, "新建采购退货单")?;
     let receipt_id = body.get("receiptId").and_then(Value::as_i64).unwrap_or(0);
     if receipt_id <= 0 {
         return Err(AppError(Error::biz(400, "采购入库单不能为空")));
@@ -231,7 +243,19 @@ pub(super) async fn return_save(
     ok(return_id)
 }
 
-pub(super) async fn return_confirm(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn return_confirm(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    // 供应商确认收货仅本家退货单（vendorPurchaseReturnModifyManage）。
+    ensure_vendor_owns_doc(
+        &state,
+        "purchase_return",
+        body.get("id").and_then(Value::as_i64).unwrap_or(0),
+        &tenant,
+    )
+    .await?;
     // 我方修复（方向性缺陷）：历史实现把退货单状态置为 1（待确认）——
     // 「确认」动作反而把已确认（2）的退货打回待确认，使其脱离对账候选
     // 且与已扣库存的事实不一致。现口径：仅 待确认(1) → 已确认(2) 的条件
@@ -260,7 +284,12 @@ pub(super) async fn return_confirm(State(state): State<AdminState>, Json(body): 
     }
     ok(())
 }
-pub(super) async fn return_delete(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
+pub(super) async fn return_delete(
+    State(state): State<AdminState>,
+    Extension(tenant): Extension<TenantContext>,
+    Json(body): Json<Value>,
+) -> ApiResult<()> {
+    forbid_vendor(&tenant, "删除采购退货单")?;
     // 我方修复：历史实现对任意状态直接软删 —— 已确认退货（status=2）已扣
     // 库存、已增入库行 returned_quantity，删除后两处均不回滚，库存与可退
     // 量永久失真。现仅待确认（status=1，未产生库存事实）可删；已确认退货

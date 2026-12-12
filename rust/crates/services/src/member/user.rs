@@ -134,6 +134,21 @@ impl UserService {
         nickname: Option<&str>,
     ) -> Result<i32> {
         self.ensure_registration_open().await?;
+        // 邮箱注册开关 openEmailRegister（FIX3-B 后端门）：显式 0 时
+        // 拒绝邮箱注册（前端已隐藏邮箱页签）；缺行/1 保持现行行为。
+        let email_reg_raw = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code("openEmailRegister")
+            .await
+            .ok()
+            .flatten();
+        if nextrade_core::models::system::switch_gate::switch_explicitly_off(
+            email_reg_raw.as_deref(),
+        ) {
+            return Err(Error::biz(400, "邮箱注册功能已关闭"));
+        }
         let email = validate_email_basic(Some(email.trim()))?;
         // 服务端密码强度与手机注册同规（账号安全批）。
         validate_password_strength(password)?;

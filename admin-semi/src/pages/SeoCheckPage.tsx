@@ -1,3 +1,4 @@
+import { useSearchTab } from '../search/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button,
@@ -84,6 +85,8 @@ function statusTag(status: string) {
 }
 
 export default function SeoCheckPage() {
+  const [tab, setTab] = useState('indexing');
+  useSearchTab(setTab, ['indexing', 'issues']);
   const { t } = useI18n();
   const [overview, setOverview] = useState<IndexingOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
@@ -157,7 +160,7 @@ export default function SeoCheckPage() {
   const issueCounts = overview?.issueCounts || {};
 
   return (
-    <Tabs type="line">
+    <Tabs type="line" activeKey={tab} onChange={(key) => setTab(String(key))}>
       <TabPane tab={t('收录检查')} itemKey="indexing">
         <Spin spinning={overviewLoading}>
           <Card title={t('收录概览')} style={{ marginBottom: 16 }}>

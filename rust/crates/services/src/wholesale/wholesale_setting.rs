@@ -131,6 +131,20 @@ impl WholesaleSettingService {
             )
             .await?;
         tracing::info!("批发设置已保存: enabled={:?}", dto.wholesale_enabled);
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存批发设置",
+            "wholesaleSetting",
+            &[
+                "wholesaleEnabled".to_string(),
+                "wholesaleAutoRegister".to_string(),
+                "wholesaleDefaultGradeId".to_string(),
+                "wholesaleGivePoints".to_string(),
+            ],
+        )
+        .await;
         Ok(())
     }
 
@@ -181,6 +195,15 @@ impl WholesaleSettingService {
             .upsert_shop_switch(shop_id, enabled, now_secs())
             .await?;
         tracing::info!("店级批发开关已保存: shop_id={shop_id} enabled={enabled}");
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "shop",
+            shop_id,
+            "保存店级批发开关",
+            "wholesaleShopSwitch",
+            &["shopWholesaleEnabled".to_string()],
+        )
+        .await;
         self.get_shop_switch(shop_id).await
     }
 }

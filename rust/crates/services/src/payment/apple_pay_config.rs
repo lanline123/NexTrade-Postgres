@@ -42,6 +42,7 @@ impl ApplePayConfigService {
         if updates.is_empty() && payload.as_object().is_none() {
             return Err(Error::Validation("参数缺失".into()));
         }
+        let changed: Vec<String> = updates.iter().map(|(c, _)| c.clone()).collect();
         for (biz_code, biz_val) in updates {
             self.repos
                 .payment
@@ -49,6 +50,15 @@ impl ApplePayConfigService {
                 .upsert(&biz_code, &biz_val)
                 .await?;
         }
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos,
+            "admin",
+            0,
+            "保存Apple Pay支付设置",
+            "/setting/config/saveApplePay",
+            &changed,
+        )
+        .await;
         Ok(())
     }
 }

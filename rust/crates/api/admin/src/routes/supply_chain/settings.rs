@@ -64,11 +64,21 @@ pub(super) async fn setting_save(State(state): State<AdminState>, Json(body): Js
         Some(v) => Some(v.as_i64().unwrap_or(0) as i32),
         None => Some(0),
     };
+    let shop_id = body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32;
     sqlx::query("INSERT INTO purchase_setting(shop_id,auto_finish_days,allow_over_receive,create_time,update_time) VALUES($1,$2,$3,$4,$5) ON CONFLICT (shop_id) DO UPDATE SET auto_finish_days=EXCLUDED.auto_finish_days,allow_over_receive=EXCLUDED.allow_over_receive,update_time=EXCLUDED.update_time")
-        .bind(body.get("shopId").and_then(Value::as_i64).unwrap_or(0) as i32)
+        .bind(shop_id)
         .bind(auto_days)
         .bind(allow_over)
         .bind(now).bind(now)
         .execute(&state.repos.pool).await.map_err(db)?;
+    nextrade_services::identity::admin_log::record_config_save_best_effort(
+        &state.repos,
+        if shop_id > 0 { "shop" } else { "admin" },
+        shop_id,
+        "保存采购设置",
+        "purchaseSetting",
+        &["autoFinishDays".to_string(), "allowOverReceive".to_string()],
+    )
+    .await;
     ok(())
 }

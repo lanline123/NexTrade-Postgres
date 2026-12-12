@@ -69,6 +69,13 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
     const getWechatInfo = async (code: string) => {
         try {
             const result = await getOauthInfo({ code: code });
+            if (result.type == 1 && result.needTwoFactor && result.twoFactorTicket) {
+                // 已绑定 TOTP：只回挑战，暂存 ticket 跳登录页完成验证。
+                Taro.setStorageSync("pendingTwoFactorTicket", result.twoFactorTicket);
+                useUserStore.getState().setAuthType("");
+                Taro.navigateTo({ url: "/pages/login/index" });
+                return;
+            }
             if (result.type == 1) {
                 // 已注册过，直接登录
                 useUserStore.getState().setToken(result.token);

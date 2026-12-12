@@ -809,7 +809,25 @@ export function OrderInvoiceList() {
     },
     { title: t('公司名称/抬头'), dataIndex: 'companyName', width: 180 },
     { title: t('金额'), dataIndex: 'amount', width: 100, render: (v: unknown) => amountText(v) },
-    { title: t('申请订单'), dataIndex: 'orderSn', width: 170 },
+    {
+      title: t('申请订单'),
+      dataIndex: 'orderSn',
+      width: 220,
+      render: (value: unknown, row: FinanceRow) => (
+        <span>
+          {Number(row.isMerged) === 1 ? (
+            <>
+              <Tag color="blue" style={{ marginRight: 6 }}>{t('合并开票')}</Tag>
+              {Array.isArray(row.mergedOrderSns) && row.mergedOrderSns.length
+                ? row.mergedOrderSns.join('、')
+                : String(value ?? '-')}
+            </>
+          ) : (
+            String(value ?? '-')
+          )}
+        </span>
+      ),
+    },
     {
       title: t('申请日期'),
       dataIndex: 'orderInvoiceAddTime',
@@ -823,6 +841,31 @@ export function OrderInvoiceList() {
       width: 110,
       render: (value: unknown, row: FinanceRow) =>
         row.statusName || ORDER_INVOICE_STATUS.find((o) => o.value === Number(value))?.label || String(value ?? '-'),
+    },
+    {
+      // 自动开票状态/失败原因（此前 VO 下发 lastError 无人看，商家无从知晓失败原因）
+      title: t('自动开票'),
+      dataIndex: 'applyStatus',
+      width: 220,
+      render: (_: unknown, row: FinanceRow) => {
+        if (Number(row.invoiceMode) !== 2) return t('手动');
+        const label =
+          ({ 3: t('待开票'), 4: t('开票中'), 5: t('已开票'), 6: t('开票失败') } as Record<number, string>)[
+            Number(row.applyStatus)
+          ] || t('自动');
+        return (
+          <span>
+            <Tag color={Number(row.applyStatus) === 6 ? 'red' : Number(row.applyStatus) === 5 ? 'green' : 'orange'}>
+              {label}
+            </Tag>
+            {row.lastError ? (
+              <span style={{ display: 'block', color: '#d54941', fontSize: 12, whiteSpace: 'normal' }}>
+                {String(row.lastError)}
+              </span>
+            ) : null}
+          </span>
+        );
+      },
     },
   ];
 
@@ -917,6 +960,18 @@ export function OrderInvoiceList() {
               <InfoRow label={t('纳税人识别码')}>{editing.companyCode || '-'}</InfoRow>
               <InfoRow label={t('发票内容')}>{editing.invoiceContent || '-'}</InfoRow>
               <InfoRow label={t('收票人邮箱')}>{editing.email || '-'}</InfoRow>
+              {Number(editing.isMerged) === 1 ? (
+                <InfoRow label={t('合并开票订单')}>
+                  {Array.isArray(editing.mergedOrderSns) && editing.mergedOrderSns.length
+                    ? editing.mergedOrderSns.join('、')
+                    : editing.orderSn || '-'}
+                </InfoRow>
+              ) : null}
+              {editing.lastError ? (
+                <InfoRow label={t('自动开票失败原因')}>
+                  <span style={{ color: '#d54941' }}>{String(editing.lastError)}</span>
+                </InfoRow>
+              ) : null}
               <FormRow label={t('申请状态')}>
                 <RadioGroup value={Number(form.status)} onChange={(e) => setField('status', Number(e.target.value))}>
                   {ORDER_INVOICE_STATUS.map((option) => (
