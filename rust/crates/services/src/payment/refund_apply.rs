@@ -2994,6 +2994,7 @@ pub(crate) fn split_refund_legs(
     let cash_refundable = cash_refundable.max(Decimal::ZERO);
     let credit_refundable = credit_refundable.max(Decimal::ZERO);
     let base = cash_refundable + credit_refundable;
+    let total = total.min(base);
     if total <= Decimal::ZERO || base <= Decimal::ZERO {
         return (total.min(cash_refundable), Decimal::ZERO);
     }
@@ -3915,13 +3916,16 @@ mod tests {
             .expect("audit 后应有下一个方法");
         let body = &tail[..end];
         let exec = body
-            .find(".execute_refund_money(")
+            .find("self.execute_refund_money(")
             .expect("audit 应调用统一资金执行");
         let done = body
             .find("MoneyOutcome::Completed")
             .expect("audit 应按执行结果分支");
-        let mp = body
+        // R2 纯账期腿分支在资金执行前 mark_processed（无现金出款）；
+        // 现金腿完成判定后的 mark_processed 须在 Completed 之后。
+        let mp = body[done..]
             .find("self.mark_processed(")
+            .map(|i| done + i)
             .expect("audit 完成时应 mark_processed");
         assert!(exec < done && done < mp, "资金执行→完成判定→置已处理 顺序不可乱");
     }
