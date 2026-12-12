@@ -41,6 +41,15 @@ ALLOWLIST = {
     ("GET", "/adminapi/authority/authority/getAllAuthority"),
     ("GET", "/adminapi/authority/authority/getAuthority"),
     ("GET", "/adminapi/authority/authority/getAuthorityParentName"),
+    ("GET", "/adminapi/authority/adminUser/twoFactor/status"),
+    ("GET", "/adminapi/authority/adminUser/twoFactor/switches"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/backupCodes/regenerate"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/disable"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/enable"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/setup"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/stepUp"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/switches"),
+    ("GET", "/adminapi/common/csrf/create"),
 }
 
 # 审计点名敏感域显式覆盖：(method,path) 或 ("*",path) / ("PREFIX",prefix)

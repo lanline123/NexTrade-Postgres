@@ -82,6 +82,16 @@ pub const ALLOWLIST: &[(&str, &str)] = &[
     ("GET", "/adminapi/authority/authority/getAllAuthority"),
     ("GET", "/adminapi/authority/authority/getAuthority"),
     ("GET", "/adminapi/authority/authority/getAuthorityParentName"),
+    // 本人双因素自助 + 表单令牌（只操作本人账号，FIX 合并对账补白名单）
+    ("GET", "/adminapi/authority/adminUser/twoFactor/status"),
+    ("GET", "/adminapi/authority/adminUser/twoFactor/switches"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/backupCodes/regenerate"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/disable"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/enable"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/setup"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/stepUp"),
+    ("POST", "/adminapi/authority/adminUser/twoFactor/switches"),
+    ("GET", "/adminapi/common/csrf/create"),
 ];
 
 #[must_use]

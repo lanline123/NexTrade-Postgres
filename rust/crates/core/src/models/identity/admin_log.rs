@@ -346,6 +346,7 @@ pub fn classify_log_info(log_info: &str) -> (&'static str, &'static str, &'stati
         (&["会员", "用户积分", "余额"], "user", "user"),
         (&["店铺", "商家入驻", "保证金"], "shop", "shop"),
         (&["供应商"], "vendor", "vendor"),
+        (&["商品"], "product", "product"),
         (&["品牌"], "product", "brand"),
         (&["分类"], "product", "category"),
         (&["文章", "资讯"], "content", "article"),
