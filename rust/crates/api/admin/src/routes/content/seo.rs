@@ -24,7 +24,7 @@
 //! > 标识去重、仅空回写，口径见服务层模块头。
 
 use axum::{
-    extract::{Json, Query, State},
+    extract::{Query, State},
     routing::{get, post},
     Json, Router,
 };
