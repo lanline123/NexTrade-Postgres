@@ -203,9 +203,9 @@ mod tests {
         assert!(sql.contains("parent_order_id <= 0"));
         assert!(binds.is_empty());
 
-        // 店铺/供应商视角不附加该条件
+        // v6 B4：店铺/供应商视角同样排除未支付拆单子单
         let (sql, _) = build_filter(&q, false).unwrap();
-        assert!(!sql.contains("parent_order_id <= 0"));
+        assert!(sql.contains("parent_order_id <= 0"));
     }
 
     #[test]
