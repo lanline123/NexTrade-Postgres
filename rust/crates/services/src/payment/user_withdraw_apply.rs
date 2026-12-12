@@ -381,7 +381,9 @@ enum WithdrawAuditAction {
 
 /// 目标状态 → 审核动作：0/未传只改备注，1 通过，2 拒绝，
 /// 其余非法（原逻辑非 1 一律走拒绝返还，含未传/任意值，可反复动钱）。
-fn withdraw_audit_action(status: Option<i32>) -> Result<WithdrawAuditAction, &'static str> {
+fn withdraw_audit_action(
+    status: Option<i32>,
+) -> std::result::Result<WithdrawAuditAction, &'static str> {
     match status {
         None | Some(0) => Ok(WithdrawAuditAction::PostscriptOnly),
         Some(1) => Ok(WithdrawAuditAction::Approve),
