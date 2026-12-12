@@ -28,3 +28,25 @@ export const ensureViewCustomerInfo = async () => {
     leaveCustomerPage();
     return false;
 };
+
+/**
+ * 下级分销员信息开关【原版有·v5.8.63】：后端详情已下发有效值
+ * （缺失回退 viewCustomerInfo），前端同口径仅认明确为 1。
+ */
+export const isViewSubSalesmanInfoEnabled = (config?: {
+    viewSubSalesmanInfo?: number | string | boolean | null;
+    viewCustomerInfo?: number | string | boolean | null;
+} | null) => Number(config?.viewSubSalesmanInfo ?? config?.viewCustomerInfo) === 1;
+
+export const ensureViewSubSalesmanInfo = async () => {
+    try {
+        const result = await getSalesman();
+        if (isViewSubSalesmanInfoEnabled(result?.salesmanConfig)) {
+            return true;
+        }
+    } catch {
+        // 配置读取失败时按未开启处理，避免绕过隐私开关
+    }
+    leaveCustomerPage();
+    return false;
+};

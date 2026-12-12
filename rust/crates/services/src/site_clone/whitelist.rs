@@ -58,6 +58,20 @@ const LOGIN_DENY: &[&str] = &[
     "googleClientSecret",
     "twitterClientId",
     "twitterClientSecret",
+    "appleClientId",
+    "appleTeamId",
+    "appleKeyId",
+    "applePrivateKey",
+    "microsoftClientId",
+    "microsoftClientSecret",
+    "tiktokClientKey",
+    "tiktokClientSecret",
+    "amazonClientId",
+    "amazonClientSecret",
+    "paypalLoginClientId",
+    "paypalLoginClientSecret",
+    "instagramClientId",
+    "instagramClientSecret",
 ];
 
 /// 通知组剔除名单（短信通道凭据类；服务商选择/签名/开关保留）。
@@ -102,6 +116,7 @@ const GLOBAL_DENY: &[&str] = &[
     "storageS3SecretKey",
     "langVolcengineAccessKey",
     "langVolcengineSecret",
+    "langBailianApiKey",
 ];
 
 /// 配送组剔除名单（快递鸟/快递100 账号 key，代码实证）。

@@ -123,3 +123,17 @@
 .decorate-groupon.ad-style__5 .goods-ad-item .item-content {
     min-height: 300rpx;
 }
+
+/* 轮播滑动【原版有·v5.8.67】style=7：指示器已在轮播内部留间距，
+   去掉公共样式给秒杀留的 50rpx 底部空白（同 v6 scoped 规则） */
+.decorate-groupon.ad-style__7 .goods-ad-warp {
+    padding-bottom: 0;
+}
+.decorate-groupon.ad-style__7 .goods-ad-swiper {
+    position: relative;
+    overflow: hidden;
+}
+.decorate-groupon.ad-style__7 .goods-ad-con .swiper-goods-item {
+    width: 33.333%;
+    float: left;
+}

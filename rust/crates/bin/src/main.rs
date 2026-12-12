@@ -610,6 +610,7 @@ async fn main() -> anyhow::Result<()> {
         shop_order_config: shop_order_config.clone(),
         gift_order: gift_order.clone(),
         kitchen: kitchen.clone(),
+        parcel_invoice: Arc::new(nextrade_services::trade::parcel_invoice::ParcelInvoiceService::new(repos.clone())),
     });
     let merchant_application = Arc::new(MerchantApplicationService::new(repos.clone()));
     let category_fee_rule = Arc::new(CategoryFeeRuleService::new(repos.clone()));

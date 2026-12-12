@@ -40,7 +40,7 @@ use axum::{
 use serde::Deserialize;
 use nextrade_core::models::catalog::category_all::UpdateFieldDTO;
 use nextrade_core::models::system::message_type::{
-    MessageTypeDetailDTO, MessageTypeListQuery, MessageTypeListVO,
+    MessageTypeDetailDTO, MessageTypeListQuery, MessageTypeListVO, SmsLogListQuery, SmsLogVO,
 };
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
@@ -53,6 +53,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
     Router::new()
         .route("/setting/messageType/list", get(list))
+        .route("/setting/messageType/smsLogList", get(sms_log_list))
         .route("/setting/messageType/detail", get(detail))
         .route("/setting/messageType/update", post(update))
         .route("/setting/messageType/updateField", post(update_field))
@@ -75,6 +76,11 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
             "GET",
             "/adminapi/setting/messageType/list",
             "MessageTypeController.list",
+        ),
+        (
+            "GET",
+            "/adminapi/setting/messageType/smsLogList",
+            "商家短信发送记录（原版有·v5.8.67，sms_log）",
         ),
         (
             "GET",
@@ -122,6 +128,15 @@ async fn list(
     Query(q): Query<MessageTypeListQuery>,
 ) -> ApiResult<PageResult<MessageTypeListVO>> {
     ok(state.system.message_type.list(&q).await?)
+}
+
+/// `GET /adminapi/setting/messageType/smsLogList`：短信发送记录
+/// （`sms_log`，原版有·v5.8.67 商家短信全链，含失败原因）。
+async fn sms_log_list(
+    State(state): State<AdminState>,
+    Query(q): Query<SmsLogListQuery>,
+) -> ApiResult<PageResult<SmsLogVO>> {
+    ok(state.system.message_type.sms_log_list(&q).await?)
 }
 
 /// `GET /adminapi/setting/messageType/detail?id=`：消息分类详情。

@@ -201,6 +201,55 @@ impl LoginRepository {
         Ok(result)
     }
 
+    /// 按邮箱查账号（第三方登录同邮箱合并用）：返回
+    /// `(user_id, username, status, email_validated)`，邮箱大小写不敏感。
+    pub async fn find_user_by_email_for_oauth(
+        &self,
+        email: &str,
+    ) -> Result<Option<(i32, String, i32, bool)>> {
+        let row: Option<(i32, String, Option<i32>, Option<i32>)> = sqlx::query_as(
+            "SELECT user_id, username, status, email_validated FROM \"user\" WHERE email <> '' AND LOWER(email) = LOWER($1) ORDER BY user_id LIMIT 1",
+        )
+        .bind(email)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row.map(|(id, username, status, validated)| {
+            (id, username, status.unwrap_or(0), validated.unwrap_or(0) == 1)
+        }))
+    }
+
+    /// 第三方登录建号（带已验证邮箱；邮箱为空串时与
+    /// [`Self::insert_registered_user`] 等价）。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn insert_registered_user_with_email(
+        &self,
+        username: &str,
+        nickname: &str,
+        avatar: &str,
+        password_hash: &str,
+        email: &str,
+        reg_time: i32,
+        referrer_user_id: i32,
+    ) -> Result<i32> {
+        let validated = if email.is_empty() { 0 } else { 1 };
+        let result: i32 = sqlx::query_scalar(
+            "INSERT INTO \"user\" (username, avatar, mobile, mobile_validated, nickname, password, reg_time, referrer_user_id, email, email_validated, last_ip, wechat_img, admin_note) VALUES ($1, $2, '', 1, $3, $4, $5, $6, $7, $8, '', '', '') RETURNING user_id",
+        )
+        .bind(username)
+        .bind(avatar)
+        .bind(nickname)
+        .bind(password_hash)
+        .bind(reg_time)
+        .bind(referrer_user_id)
+        .bind(email)
+        .bind(validated)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(result)
+    }
+
     /// 按手机号取 `reg_time` 空档用不到：批量注册时间统一由服务层 `now_secs` 提供。
     ///
     /// # Errors

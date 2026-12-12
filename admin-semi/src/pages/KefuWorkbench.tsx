@@ -16,6 +16,10 @@
  * - POST /im/servant/servant/modifyStatus                修改客服状态
  * - GET  /im/conversation/conversation/consultHistory    历史会话列表
  * - POST /im/conversation/conversation/updateField       结束会话（field=status，val=2）
+ * - GET  /im/aiKefu/status                               AI 入口可用性（C2-A）
+ * - POST /im/aiKefu/suggest                              AI 帮回草稿（C2-A）
+ * - POST /im/conversation/message/translate              消息译中文（C2-A）
+ * - POST /im/conversation/message/translateReply         回复译买家语言预览（C2-A）
  *
  * 旧版补齐（2026-11-07）：结束会话、表情面板（Emoji.vue）、新消息提示音
  * （promptTone.vue，WebAudio 合成）、会员最近订单侧栏（OrderImList，复用
@@ -357,6 +361,13 @@ export function KefuWorkbench() {
   const [orderRefresh, setOrderRefresh] = useState(0);
   const [remarkModal, setRemarkModal] = useState<{ id: number; value: string } | null>(null);
   const [remarkSaving, setRemarkSaving] = useState(false);
+  // AI 智能客服（C2-A）：可用性置灰 + 帮回草稿 + 消息/回复翻译
+  const [aiStatus, setAiStatus] = useState<{ suggest?: boolean; translate?: boolean } | null>(null);
+  const [aiSuggesting, setAiSuggesting] = useState(false);
+  const [aiPrevious, setAiPrevious] = useState<string[]>([]);
+  const [translations, setTranslations] = useState<Record<number, string>>({});
+  const [translatingId, setTranslatingId] = useState<number | undefined>(undefined);
+  const [translatingReply, setTranslatingReply] = useState(false);
 
   /** 收到新客户消息时播放短提示音（WebAudio 合成，无需音频资源）。 */
   const playMessageTone = useCallback(() => {
@@ -380,6 +391,68 @@ export function KefuWorkbench() {
       /* 无音频设备/被浏览器策略拦截时静默 */
     }
   }, []);
+
+  useEffect(() => {
+    apiGet<any>('/im/aiKefu/status')
+      .then((result) => setAiStatus(result || null))
+      .catch(() => setAiStatus(null));
+  }, []);
+
+  const aiSuggest = async () => {
+    if (!activeId || aiSuggesting) return;
+    setAiSuggesting(true);
+    try {
+      const result: any = await apiPost('/im/aiKefu/suggest', {
+        conversationId: activeId,
+        previous: aiPrevious,
+      });
+      if (result?.status === 'ready' && result?.draft) {
+        setDraft(result.draft);
+        setAiPrevious((prev) => [...prev, result.draft].slice(-5));
+      } else {
+        Toast.info({ content: t('没有合适的建议') });
+      }
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('AI 帮回暂不可用') });
+    } finally {
+      setAiSuggesting(false);
+    }
+  };
+
+  const translateMessage = async (messageId?: number) => {
+    if (!messageId || translatingId) return;
+    setTranslatingId(messageId);
+    try {
+      const result: any = await apiPost('/im/conversation/message/translate', { messageId });
+      if (result?.translation) {
+        setTranslations((prev) => ({ ...prev, [messageId]: result.translation }));
+      }
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('翻译失败') });
+    } finally {
+      setTranslatingId(undefined);
+    }
+  };
+
+  const translateReply = async () => {
+    const text = draft.trim();
+    if (!text || !activeId || translatingReply) return;
+    setTranslatingReply(true);
+    try {
+      const result: any = await apiPost('/im/conversation/message/translateReply', {
+        conversationId: activeId,
+        text,
+      });
+      if (result?.translation) {
+        setDraft(result.translation);
+        Toast.success({ content: t('已译为买家语言，请确认后发送') });
+      }
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('翻译失败') });
+    } finally {
+      setTranslatingReply(false);
+    }
+  };
 
   const loadServantStatus = useCallback(() => {
     apiGet<any>('/im/servant/servant/getStatus')
@@ -809,7 +882,26 @@ export function KefuWorkbench() {
                         </Avatar>
                         <div className="kefu-message-bubble">
                           <MessageBubbleContent content={msg.content} />
-                          <div className="kefu-message-time">{msg.sendTime || ''}</div>
+                          {msg.id && translations[msg.id] ? (
+                            <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--semi-color-border)', fontSize: 13 }}>
+                              {translations[msg.id]}
+                            </div>
+                          ) : null}
+                          <div className="kefu-message-time">
+                            {msg.sendTime || ''}
+                            {!mine && msg.id && msg.content?.messageType === 'text' ? (
+                              <Button
+                                theme="borderless"
+                                size="small"
+                                disabled={!aiStatus?.translate}
+                                loading={translatingId === msg.id}
+                                onClick={() => translateMessage(msg.id)}
+                                style={{ marginLeft: 8, fontSize: 12 }}
+                              >
+                                {t('翻译')}
+                              </Button>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
                     );
@@ -859,6 +951,24 @@ export function KefuWorkbench() {
                     style={{ fontSize: 18 }}
                   >
                     😊
+                  </Button>
+                  <Button
+                    theme="borderless"
+                    disabled={!aiStatus?.suggest}
+                    loading={aiSuggesting}
+                    onClick={aiSuggest}
+                    title={aiStatus?.suggest ? undefined : t('AI 帮回暂不可用')}
+                  >
+                    {t('AI 帮回')}
+                  </Button>
+                  <Button
+                    theme="borderless"
+                    disabled={!aiStatus?.translate || !draft.trim()}
+                    loading={translatingReply}
+                    onClick={translateReply}
+                    title={aiStatus?.translate ? undefined : t('客服翻译未开启')}
+                  >
+                    {t('翻译回复')}
                   </Button>
                   <Button theme="solid" type="primary" loading={sending} disabled={!draft.trim()} onClick={sendMessage}>
                     {t('发送')}

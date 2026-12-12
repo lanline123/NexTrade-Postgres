@@ -18,8 +18,9 @@ impl OfflinePaymentClaimRepository {
         let r: i64 = sqlx::query_scalar(
             "INSERT INTO offline_payment_claim(order_id,order_sn,user_id,shop_id,claimed_amount,pay_stage,\
              transfer_time,payer_name,payer_account,bank_serial_no,voucher_urls,remark,status,\
-             review_admin_id,review_time,paid_time,audit_remark,reject_reason,add_time,update_time) \
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING claim_id",
+             review_admin_id,review_time,paid_time,audit_remark,reject_reason,add_time,update_time,\
+             source,pay_method) \
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING claim_id",
         )
         .bind(c.order_id)
         .bind(&c.order_sn)
@@ -41,6 +42,8 @@ impl OfflinePaymentClaimRepository {
         .bind(&c.reject_reason)
         .bind(c.add_time)
         .bind(c.update_time)
+        .bind(c.source)
+        .bind(&c.pay_method)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;

@@ -13,6 +13,7 @@
 
 pub mod channel;
 pub mod guide;
+pub mod kefu;
 pub mod upstream;
 pub mod usage;
 pub mod vault;

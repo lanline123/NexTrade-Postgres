@@ -31,7 +31,7 @@ use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
 use crate::AdminState;
 
 /// 本域 7 条路由（去掉 `/adminapi` 前缀后的路径 + 原 Java handler）。
-const ROUTE_TABLE: [(&str, &str, &str); 7] = [
+const ROUTE_TABLE: [(&str, &str, &str); 9] = [
     (
         "GET",
         "/finance/orderInvoice/list",
@@ -67,6 +67,16 @@ const ROUTE_TABLE: [(&str, &str, &str); 7] = [
         "/finance/orderInvoice/batch",
         "OrderInvoiceController.batch",
     ),
+    (
+        "POST",
+        "/finance/orderInvoice/autoIssue",
+        "OrderInvoiceController.autoIssue",
+    ),
+    (
+        "POST",
+        "/finance/orderInvoice/toManual",
+        "OrderInvoiceController.toManual",
+    ),
 ];
 
 /// 发票申请域路由（挂载于 `/adminapi` 下，外层 `require_auth`）。
@@ -80,6 +90,8 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/finance/orderInvoice/del", post(del))
         .route("/finance/orderInvoice/updateField", post(update_field))
         .route("/finance/orderInvoice/batch", post(batch))
+        .route("/finance/orderInvoice/autoIssue", post(auto_issue))
+        .route("/finance/orderInvoice/toManual", post(to_manual))
 }
 
 /// 本模块已实现路由（覆盖率统计，完整契约路径）。
@@ -198,6 +210,42 @@ async fn batch(
     ok(())
 }
 
+/// 自动开票触发参数。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AutoIssueParam {
+    id: i32,
+    #[serde(default)]
+    force: bool,
+}
+
+/// `POST /adminapi/finance/orderInvoice/autoIssue`：执行/重试金财自动开票。
+async fn auto_issue(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<AutoIssueParam>,
+) -> ApiResult<nextrade_services::trade::parcel_invoice::AutoIssueResult> {
+    ok(state
+        .trade
+        .parcel_invoice
+        .auto_issue_invoice(auth.scoped_shop_id(), param.id, param.force)
+        .await?)
+}
+
+/// `POST /adminapi/finance/orderInvoice/toManual`：自动开票转手动兜底。
+async fn to_manual(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<AutoIssueParam>,
+) -> ApiResult<&'static str> {
+    state
+        .trade
+        .parcel_invoice
+        .invoice_to_manual(auth.scoped_shop_id(), param.id)
+        .await?;
+    ok("已转手动开票")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,7 +253,7 @@ mod tests {
     #[test]
     fn implemented_routes_match_java_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 7);
+        assert_eq!(docs.len(), 9);
         let expected = [
             ("GET", "/adminapi/finance/orderInvoice/list"),
             ("GET", "/adminapi/finance/orderInvoice/detail"),

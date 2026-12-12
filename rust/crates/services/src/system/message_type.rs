@@ -603,6 +603,38 @@ impl MessageTypeService {
         Ok(PageResult::new(total, list, &page))
     }
 
+    /// 短信发送记录分页（`sms_log`，原版有·v5.8.67 商家短信全链：
+    /// 商家短信发送结果在此可查，含失败原因）。
+    pub async fn sms_log_list(
+        &self,
+        q: &nextrade_core::models::system::message_type::SmsLogListQuery,
+    ) -> Result<PageResult<nextrade_core::models::system::message_type::SmsLogVO>> {
+        let page = PageQuery {
+            page: q.page.unwrap_or(1).max(1),
+            page_size: q
+                .page_size
+                .unwrap_or(DEFAULT_PAGE_SIZE)
+                .clamp(1, MAX_PAGE_SIZE),
+        };
+        let (total, rows) = self
+            .repo()
+            .list_sms_logs(q.mobile.as_deref(), q.status, &page)
+            .await?;
+        let list = rows
+            .into_iter()
+            .map(|r| nextrade_core::models::system::message_type::SmsLogVO {
+                sms_id: r.sms_id,
+                user_id: r.user_id,
+                mobile: r.mobile,
+                send_time: r.send_time,
+                content: r.content,
+                status: r.status,
+                error_content: r.error_content,
+            })
+            .collect();
+        Ok(PageResult::new(total, list, &page))
+    }
+
     // ————————————————————— 详情 —————————————————————
 
     /// 消息分类详情，对应 `MessageTypeServiceImpl#detail`。

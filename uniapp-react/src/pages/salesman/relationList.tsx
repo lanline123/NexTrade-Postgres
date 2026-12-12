@@ -16,7 +16,7 @@ import { usePageGuards } from "@/utils/pageMixin";
 
 import Empty from "./src/Empty";
 import SelectDate from "./src/selectDate";
-import { ensureViewCustomerInfo } from "./src/salesmanPrivacy";
+import { ensureViewCustomerInfo, ensureViewSubSalesmanInfo } from "./src/salesmanPrivacy";
 
 import "./relationList.scss";
 
@@ -167,8 +167,17 @@ export default function SalesmanRelationList() {
     // 旧 onLoad
     useEffect(() => {
         const init = async () => {
-            const allowed = await ensureViewCustomerInfo();
+            // 首页分销员统计落点【原版有·v5.8.63】：type=salesman 直达
+            // 下级分销员 tab，按下级信息开关门控（不走客户总开关）
+            const isSalesmanEntry = router.params?.type === "salesman";
+            const allowed = isSalesmanEntry
+                ? await ensureViewSubSalesmanInfo()
+                : await ensureViewCustomerInfo();
             if (!allowed) return;
+            if (isSalesmanEntry) {
+                params.customerType = "salesman";
+                setActiveIndex(tabs.findIndex((tab) => tab.value === "salesman"));
+            }
             if (router.params?.customerType === "today") {
                 timeTypeRef.current = "today";
                 setTimeType("today");

@@ -49,6 +49,7 @@ import ListPage from '../framework/ListPage';
 import FormDrawer from '../framework/FormDrawer';
 import type { ColumnConfig, FormDrawerConfig, OptionItem } from '../framework/types';
 import { dateTimeValue } from '../utils/format';
+import OfflinePaymentConfirmModal from '../components/OfflinePaymentConfirmModal';
 
 const { Text } = Typography;
 
@@ -787,6 +788,7 @@ interface ClaimOrderRow {
   offlinePaymentClaimStatusName?: string;
   offlinePaymentClaim?: ClaimInfo[] | ClaimInfo | null;
   offlinePaymentClaimId?: number;
+  availableActions?: { confirmOfflinePayment?: boolean };
 }
 
 const CLAIM_STATUS_OPTIONS: OptionItem[] = [
@@ -1010,12 +1012,22 @@ function OfflineClaimAuditModal({
 
 /**
  * 线下收款审核：对应原版订单列表「线下收款审核」视图（order/offlinePaymentClaim/list）。
- * 列表展示含线下认款申报的订单，行操作「审核」调 detail + audit。
+ * 列表展示线下支付订单，行操作「审核」调 detail + audit；
+ * 买家未申报/已驳回的行另出「确认收款」走登记入账【原版有·v5.8.67】。
+ * 取舍：v6 已把旧财务页重定向订单列表，本页保留——菜单与消息中心
+ * （AdminMessageCenter type 37）深链指向本页，且财务按认款状态筛选
+ * 的审核队列是订单列表没有的视图；入口与订单两面共用同一弹窗/接口，
+ * 不形成双轨逻辑。
  */
 export function OfflinePaymentClaimManage() {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
   const [auditTarget, setAuditTarget] = useState<{ claimId: number; readonly: boolean } | null>(null);
+  const [registerTarget, setRegisterTarget] = useState<{
+    orderId: number;
+    claimId?: number;
+    claimStatus?: number | null;
+  } | null>(null);
 
   const reload = () => setReloadKey((key) => key + 1);
 
@@ -1087,8 +1099,10 @@ export function OfflinePaymentClaimManage() {
         columns={columns}
         rowActions={(row) => {
           const claimId = claimIdOf(row);
-          if (!claimId) return <span>--</span>;
-          const pending = Number(row.offlinePaymentClaimStatus) === 0;
+          const pending = claimId > 0 && Number(row.offlinePaymentClaimStatus) === 0;
+          const canRegister =
+            row.availableActions?.confirmOfflinePayment && !pending && Number(row.orderId) > 0;
+          if (!claimId && !canRegister) return <span>--</span>;
           return (
             <>
               {pending && (
@@ -1101,13 +1115,31 @@ export function OfflinePaymentClaimManage() {
                   {t('审核')}
                 </Button>
               )}
-              <Button
-                theme="borderless"
-                size="small"
-                onClick={() => setAuditTarget({ claimId, readonly: true })}
-              >
-                {t('详情')}
-              </Button>
+              {canRegister && (
+                <Button
+                  theme="borderless"
+                  type="danger"
+                  size="small"
+                  onClick={() =>
+                    setRegisterTarget({
+                      orderId: Number(row.orderId),
+                      claimId: claimId || undefined,
+                      claimStatus: row.offlinePaymentClaimStatus,
+                    })
+                  }
+                >
+                  {t('确认收款')}
+                </Button>
+              )}
+              {claimId > 0 && (
+                <Button
+                  theme="borderless"
+                  size="small"
+                  onClick={() => setAuditTarget({ claimId, readonly: true })}
+                >
+                  {t('详情')}
+                </Button>
+              )}
             </>
           );
         }}
@@ -1120,6 +1152,19 @@ export function OfflinePaymentClaimManage() {
           onClose={() => setAuditTarget(null)}
           onSaved={() => {
             setAuditTarget(null);
+            reload();
+          }}
+        />
+      )}
+
+      {registerTarget && (
+        <OfflinePaymentConfirmModal
+          orderId={registerTarget.orderId}
+          claimId={registerTarget.claimId}
+          claimStatus={registerTarget.claimStatus}
+          onClose={() => setRegisterTarget(null)}
+          onSaved={() => {
+            setRegisterTarget(null);
             reload();
           }}
         />

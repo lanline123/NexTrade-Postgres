@@ -447,7 +447,7 @@ fn now_secs_i32() -> i32 {
 use nextrade_core::models::marketing::salesman_admin::{
     config_has_card_invite, config_is_wechat_biz, config_level, config_view_customer_info,
     config_view_customer_mobile, config_view_sub_salesman_info, config_view_sub_salesman_mobile,
-    parse_time, with_effective_privacy_flags, BIZ_SALESMAN_CONFIG, CustomerApiQuery,
+    parse_time, parse_time_end, with_effective_privacy_flags, BIZ_SALESMAN_CONFIG, CustomerApiQuery,
     CustomerDetailVO, CustomerRemarkDTO, SalesmanOrderStatVO, SalesmanUserDetailVO,
     SalesmanUserInfoVO, MSG_CARD_INVITE_DISABLED, MSG_CUSTOMER_NOT_FOUND, MSG_INVITER_NOT_FOUND,
     MSG_NO_CUSTOMER_PERMISSION, MSG_NO_SALESMAN_CONFIG, MSG_NOT_SALESMAN, MSG_SELF_INVITE,
@@ -542,6 +542,11 @@ impl SalesmanAdminService {
             .iter()
             .filter(|c| i64::from(c.add_time.unwrap_or(0)) >= today_begin)
             .count();
+        // 直属下级分销员今日/累计【原版有·v5.8.63】：按 salesman.pid 统计
+        let (today_salesman_count, all_salesman_count) = self
+            .repo()
+            .count_sub_salesmen(salesman.salesman_id, today_begin)
+            .await?;
         let (level_name, condition) = config_level(&cfg, salesman.level.unwrap_or(0));
         Ok(SalesmanUserDetailVO {
             salesman_id: salesman.salesman_id,
@@ -565,6 +570,8 @@ impl SalesmanAdminService {
                 today_user_count: i64::try_from(today_user_count).unwrap_or(i64::MAX),
                 all_user_count: i64::try_from(customers.len()).unwrap_or(i64::MAX),
                 self_buy_sum: self_buy,
+                today_salesman_count,
+                all_salesman_count,
             },
         })
     }
@@ -603,7 +610,8 @@ impl SalesmanAdminService {
         };
         let (limit, offset) = page.limit_offset();
         let start = parse_time(q.start_time.as_deref());
-        let end = parse_time(q.end_time.as_deref());
+        // 纯日期结束按当日末（今日新增分销员/客户落点 start=end=今日）
+        let end = parse_time_end(q.end_time.as_deref());
         let keyword = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty());
         let (total, rows) = self
             .repo()

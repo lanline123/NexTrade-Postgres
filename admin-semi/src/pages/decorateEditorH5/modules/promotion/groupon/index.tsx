@@ -32,7 +32,9 @@ export const grouponDefaults = {
         boxPaddingBottom: 0
     },
     title: cloneDeep(defaultTitle),
-    groupType: 1
+    groupType: 1,
+    // 轮播指示器颜色【原版有·v5.8.67】（style=7 时生效，缺省 #333 同前台）
+    swiperPageColor: "#333"
 };
 
 registerModule({

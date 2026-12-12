@@ -46,7 +46,7 @@ export default function OauthCallback() {
                 } else {
                     const source = state.includes(":") ? state.split(":")[0] : Taro.getStorageSync("oauthPath");
                     Taro.removeStorageSync("oauthPath");
-                    if (!["google", "facebook", "twitter"].includes(source)) throw new Error(t("缺少授权方式"));
+                    if (!["google", "facebook", "twitter", "apple", "microsoft", "tiktok", "amazon", "paypal", "instagram"].includes(source)) throw new Error(t("缺少授权方式"));
                     result = await getOauthCallback(source, { code, state });
                 }
                 if (!result.token) throw new Error(t("授权失败"));

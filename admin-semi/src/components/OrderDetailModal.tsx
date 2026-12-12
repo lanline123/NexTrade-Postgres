@@ -28,6 +28,7 @@ import {
   SubOrderModal,
 } from './OrderExtraDialogs';
 import ProactiveRefundModal from './ProactiveRefundModal';
+import OfflinePaymentConfirmModal from './OfflinePaymentConfirmModal';
 
 const { Text } = Typography;
 
@@ -105,6 +106,7 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
   const [payLogOpen, setPayLogOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
   const [proactiveOpen, setProactiveOpen] = useState(false);
+  const [offlineConfirmOpen, setOfflineConfirmOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -138,6 +140,8 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
   const canDeliver = detail?.availableActions?.deliver === true;
   const canCancel = detail?.availableActions?.cancelOrder === true;
   const canModifyMoney = detail?.availableActions?.modifyOrderMoney === true;
+  // 确认收款【原版有·v5.8.67】：详情与列表同口径按 availableActions 下发
+  const canConfirmOfflinePayment = detail?.availableActions?.confirmOfflinePayment === true;
   // 主动退款【我方新增】：已支付（2）/退款中（3）且待发货/已发货/已完成
   const canProactiveRefund =
     detail != null &&
@@ -177,6 +181,11 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
             {canProactiveRefund && (
               <Button type="warning" theme="borderless" onClick={() => setProactiveOpen(true)}>
                 {t('主动退款')}
+              </Button>
+            )}
+            {canConfirmOfflinePayment && (
+              <Button type="danger" theme="borderless" onClick={() => setOfflineConfirmOpen(true)}>
+                {t('确认收款')}
               </Button>
             )}
             {canCancel && (
@@ -433,6 +442,18 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
         onCancel={() => setProactiveOpen(false)}
         onSuccess={refresh}
       />
+      {offlineConfirmOpen && detail && (
+        <OfflinePaymentConfirmModal
+          orderId={detail.orderId}
+          claimId={detail.offlinePaymentClaimId || undefined}
+          claimStatus={detail.offlinePaymentClaimStatus}
+          onClose={() => setOfflineConfirmOpen(false)}
+          onSaved={() => {
+            setOfflineConfirmOpen(false);
+            refresh();
+          }}
+        />
+      )}
 
       <SubOrderModal visible={subOrderOpen} detail={detail} onCancel={() => setSubOrderOpen(false)} />
       <OperationLogModal visible={logOpen} detail={detail} onCancel={() => setLogOpen(false)} />

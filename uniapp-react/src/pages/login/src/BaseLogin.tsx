@@ -79,7 +79,13 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
     const oauthProviders = [
         { id: "google", enabled: configStore.googleLoginOn, label: "Google登录", image: "login/google.png" },
         { id: "facebook", enabled: configStore.facebookLoginOn, label: "Facebook登录", image: "login/facebook.png" },
-        { id: "twitter", enabled: configStore.twitterLoginOn, label: "Twitter/X登录", image: "login/twitter.svg" }
+        { id: "twitter", enabled: configStore.twitterLoginOn, label: "Twitter/X登录", image: "login/twitter.svg" },
+        { id: "apple", enabled: configStore.appleLoginOn, label: "Apple登录", image: "" },
+        { id: "microsoft", enabled: configStore.microsoftLoginOn, label: "Microsoft登录", image: "" },
+        { id: "tiktok", enabled: configStore.tiktokLoginOn, label: "TikTok登录", image: "" },
+        { id: "amazon", enabled: configStore.amazonLoginOn, label: "Amazon登录", image: "" },
+        { id: "paypal", enabled: configStore.paypalLoginOn, label: "PayPal登录", image: "" },
+        { id: "instagram", enabled: configStore.instagramLoginOn, label: "Instagram登录", image: "" }
     ].filter((provider) => isH5 && Number(provider.enabled) === 1);
 
     const [mobile, setMobile] = useState("");
@@ -603,7 +609,11 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                     )}
                                     {oauthProviders.map((provider) => (
                                         <View key={provider.id} className="item" onClick={() => runAfterAgreement(() => { void handleOtherLogin(provider.id); })}>
-                                            <Image src={staticResource(provider.image)} className={provider.id === "twitter" ? "icon twitter-icon" : "icon"} mode="widthFix" />
+                                            {provider.image ? (
+                                                <Image src={staticResource(provider.image)} className={provider.id === "twitter" ? "icon twitter-icon" : "icon"} mode="widthFix" />
+                                            ) : (
+                                                <View className="icon">{provider.label.charAt(0)}</View>
+                                            )}
                                             <View>{t(provider.label)}</View>
                                         </View>
                                     ))}

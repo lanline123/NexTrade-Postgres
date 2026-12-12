@@ -22,12 +22,27 @@ import { Toast } from '@douyinfe/semi-ui';
 
 import { useTranslation } from 'react-i18next';
 
-export type OauthSource = 'google' | 'facebook' | 'twitter';
+export type OauthSource =
+  | 'google'
+  | 'facebook'
+  | 'twitter'
+  | 'apple'
+  | 'microsoft'
+  | 'tiktok'
+  | 'amazon'
+  | 'paypal'
+  | 'instagram';
 
 export interface OauthSwitches {
   google: boolean;
   facebook: boolean;
   twitter: boolean;
+  apple: boolean;
+  microsoft: boolean;
+  tiktok: boolean;
+  amazon: boolean;
+  paypal: boolean;
+  instagram: boolean;
 }
 
 export function useOauthLogin(): {
@@ -36,7 +51,7 @@ export function useOauthLogin(): {
   anyEnabled: boolean;
 } {
     const { t } = useTranslation();
-  const [switches, setSwitches] = useState<OauthSwitches>({ google: false, facebook: false, twitter: false });
+  const [switches, setSwitches] = useState<OauthSwitches>({ google: false, facebook: false, twitter: false, apple: false, microsoft: false, tiktok: false, amazon: false, paypal: false, instagram: false });
 
   useEffect(() => {
     let alive = true;
@@ -53,6 +68,12 @@ export function useOauthLogin(): {
           google: on('googleLoginOn'),
           facebook: on('facebookLoginOn'),
           twitter: on('twitterLoginOn'),
+          apple: on('appleLoginOn'),
+          microsoft: on('microsoftLoginOn'),
+          tiktok: on('tiktokLoginOn'),
+          amazon: on('amazonLoginOn'),
+          paypal: on('paypalLoginOn'),
+          instagram: on('instagramLoginOn'),
         });
       })
       .catch(() => undefined);
@@ -94,7 +115,7 @@ export function useOauthLogin(): {
     [t],
   );
 
-  return { switches, start, anyEnabled: switches.google || switches.facebook || switches.twitter };
+  return { switches, start, anyEnabled: switches.google || switches.facebook || switches.twitter || switches.apple || switches.microsoft || switches.tiktok || switches.amazon || switches.paypal || switches.instagram };
 }
 
 /**
@@ -110,7 +131,7 @@ export function OauthButtons({
   onStart: (source: OauthSource) => void;
 }) {
     const { t } = useTranslation();
-  if (!switches.google && !switches.facebook && !switches.twitter) return null;
+  if (!Object.values(switches).some(Boolean)) return null;
   return (
     <div className="pdp-login__oauth">
       {switches.google ? (
@@ -126,6 +147,36 @@ export function OauthButtons({
       {switches.twitter ? (
         <button type="button" className="pdp-login__oauth-item" aria-label="Twitter/X" title="Twitter/X" onClick={() => onStart('twitter')}>
           <img className="pdp-login__oauth-logo" src="/assets/images/user/login/twitter.svg" alt="" />
+        </button>
+      ) : null}
+      {switches.apple ? (
+        <button type="button" className="pdp-login__oauth-item" aria-label="Apple" title="Apple" onClick={() => onStart('apple')}>
+          <span className="pdp-login__oauth-logo" aria-hidden="true">A</span>
+        </button>
+      ) : null}
+      {switches.microsoft ? (
+        <button type="button" className="pdp-login__oauth-item" aria-label="Microsoft" title="Microsoft" onClick={() => onStart('microsoft')}>
+          <span className="pdp-login__oauth-logo" aria-hidden="true">M</span>
+        </button>
+      ) : null}
+      {switches.tiktok ? (
+        <button type="button" className="pdp-login__oauth-item" aria-label="TikTok" title="TikTok" onClick={() => onStart('tiktok')}>
+          <span className="pdp-login__oauth-logo" aria-hidden="true">T</span>
+        </button>
+      ) : null}
+      {switches.amazon ? (
+        <button type="button" className="pdp-login__oauth-item" aria-label="Amazon" title="Amazon" onClick={() => onStart('amazon')}>
+          <span className="pdp-login__oauth-logo" aria-hidden="true">A</span>
+        </button>
+      ) : null}
+      {switches.paypal ? (
+        <button type="button" className="pdp-login__oauth-item" aria-label="PayPal" title="PayPal" onClick={() => onStart('paypal')}>
+          <span className="pdp-login__oauth-logo" aria-hidden="true">P</span>
+        </button>
+      ) : null}
+      {switches.instagram ? (
+        <button type="button" className="pdp-login__oauth-item" aria-label="Instagram" title="Instagram" onClick={() => onStart('instagram')}>
+          <span className="pdp-login__oauth-logo" aria-hidden="true">I</span>
         </button>
       ) : null}
     </div>

@@ -267,8 +267,8 @@ impl OrderAdminRepository {
                 promotion_data, is_seckill, extra_sku_data, suppliers_id, card_group_name,
                 vendor_product_id, vendor_product_sku_id, vendor_id, vendor_product_supply_price,
                 admin_change_pre_price, delivery_service_fee, server_service_fee,
-                is_wholesale_line, wholesale_grade_id, wholesale_base_price
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34) RETURNING item_id",
+                is_wholesale_line, wholesale_grade_id, wholesale_base_price, cost_price
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35) RETURNING item_id",
         )
         .bind(it.order_id)
         .bind(&it.order_sn)
@@ -304,6 +304,7 @@ impl OrderAdminRepository {
         .bind(it.is_wholesale_line)
         .bind(it.wholesale_grade_id)
         .bind(it.wholesale_base_price)
+        .bind(it.cost_price.or(it.vendor_product_supply_price))
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
@@ -471,8 +472,8 @@ impl OrderAdminRepository {
                 promotion_data, is_seckill, extra_sku_data, suppliers_id, card_group_name,
                 vendor_product_id, vendor_product_sku_id, vendor_id, vendor_product_supply_price,
                 change_price_data, admin_change_pre_price, gift_card_id, delivery_service_fee,
-                server_service_fee, is_wholesale_line, wholesale_grade_id, wholesale_base_price
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36) RETURNING item_id",
+                server_service_fee, is_wholesale_line, wholesale_grade_id, wholesale_base_price, cost_price
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37) RETURNING item_id",
         )
         .bind(it.order_id)
         .bind(&it.order_sn)
@@ -510,6 +511,7 @@ impl OrderAdminRepository {
         .bind(it.is_wholesale_line)
         .bind(it.wholesale_grade_id)
         .bind(it.wholesale_base_price)
+        .bind(it.cost_price.or(it.vendor_product_supply_price))
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;

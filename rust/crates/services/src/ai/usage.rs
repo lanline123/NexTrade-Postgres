@@ -11,6 +11,8 @@
 pub const SCENE_ADMIN: &str = "admin";
 /// 场景：买家导购（public 二进制）。
 pub const SCENE_GUIDE: &str = "guide";
+/// 场景：AI 智能客服坐席助手（admin 二进制，能力批 C2-A）。
+pub const SCENE_KEFU: &str = "kefu";
 
 /// 用途 kind：1 对话 / 2 图片 / 3 翻译 / 4 消除（与表注释一致）。
 pub const KIND_CHAT: i32 = 1;

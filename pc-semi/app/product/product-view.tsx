@@ -64,9 +64,16 @@ export async function buildProductMetadata(slug: string | string[] | undefined):
   // canonical 按当前语言自指（/en 页指向自身），并给出全部语言版本供 hreflang
   const locale = resolveRequestLocale();
   const alternates = buildLocaleAlternates(path, locale);
+  // TDK 全量服务端输出（原版有 · v6.0.1 服务端输出口径）：标题/描述已有，
+  // 关键词取商品 keywords 列（此前未输出，根布局站点关键词会被覆盖丢失）
+  const keywords = String(item.keywords || '')
+    .split(/[,，]/)
+    .map((k: string) => k.trim())
+    .filter(Boolean);
   return {
     title: `${item.productName} · 万物新生`,
     description,
+    ...(keywords.length ? { keywords } : {}),
     alternates,
     openGraph: {
       type: 'website',

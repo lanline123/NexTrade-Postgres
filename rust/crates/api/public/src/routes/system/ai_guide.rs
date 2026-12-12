@@ -28,13 +28,17 @@ use serde_json::{json, Value};
 
 use crate::PublicState;
 
-const ROUTE_TABLE: [(&str, &str, &str); 6] = [
+const ROUTE_TABLE: [(&str, &str, &str); 10] = [
     ("POST", "/ai/guide/conversations", "AiGuide.createConversation（我方新增）"),
     ("GET", "/ai/guide/conversations", "AiGuide.listConversations（我方新增）"),
     ("GET", "/ai/guide/conversations/{id}/messages", "AiGuide.listMessages（我方新增）"),
     ("DELETE", "/ai/guide/conversations/{id}", "AiGuide.deleteConversation（我方新增）"),
     ("POST", "/ai/guide/chat/stream", "AiGuide.chatStream（我方新增）"),
     ("POST", "/ai/guide/chat/stop", "AiGuide.chatStop（我方新增）"),
+    ("GET", "/ai/kefu/status", "AiAssistController.status（原版有·v6.0.1）"),
+    ("POST", "/ai/kefu/handoff", "AiSessionController.handoff（原版有·v6.0.1）"),
+    ("POST", "/ai/kefu/refund/prepare", "AiAgentService.refundCard（原版有·v6.0.1）"),
+    ("POST", "/ai/kefu/refund/decide", "AiSessionController.agentConfirm（原版有·v6.0.1）"),
 ];
 
 /// 已实现路由（覆盖率统计）。
@@ -54,6 +58,10 @@ pub fn authorized_routes() -> Router<PublicState> {
         .route("/ai/guide/conversations/{id}", delete(delete_conversation))
         .route("/ai/guide/chat/stream", post(chat_stream))
         .route("/ai/guide/chat/stop", post(chat_stop))
+        .route("/ai/kefu/status", axum::routing::get(kefu_status))
+        .route("/ai/kefu/handoff", post(kefu_handoff))
+        .route("/ai/kefu/refund/prepare", post(kefu_refund_prepare))
+        .route("/ai/kefu/refund/decide", post(kefu_refund_decide))
 }
 
 fn guide_service(state: &PublicState) -> GuideService {
@@ -203,4 +211,86 @@ async fn chat_stop(
     buyer_id(&auth)?;
     nextrade_services::ai::guide::request_stop(body.conv_id);
     ok(json!({ "stopped": true }))
+}
+
+// ————————————————— AI 智能客服（能力批 C2-A，【原版有·v6.0.1】）—————————————————
+
+fn kefu_service(state: &PublicState) -> nextrade_services::ai::kefu::AiKefuService {
+    nextrade_services::ai::kefu::AiKefuService::new(state.repos.clone())
+}
+
+async fn kefu_status(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+) -> ApiResult<Value> {
+    buyer_id(&auth)?;
+    let status = kefu_service(&state).status(0).await;
+    ok(serde_json::to_value(status).unwrap_or_else(|_| json!({})))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HandoffBody {
+    pub shop_id: i32,
+    pub summary: Option<String>,
+}
+
+async fn kefu_handoff(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<HandoffBody>,
+) -> ApiResult<Value> {
+    let user_id = buyer_id(&auth)?;
+    let user_from = headers
+        .get("x-client-type")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let outcome = kefu_service(&state)
+        .handoff(user_id, body.shop_id.max(0), body.summary.as_deref(), user_from)
+        .await?;
+    ok(serde_json::to_value(outcome).unwrap_or_else(|_| json!({})))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RefundPrepareBody {
+    pub shop_id: i32,
+    pub order_id: i32,
+}
+
+async fn kefu_refund_prepare(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(body): Json<RefundPrepareBody>,
+) -> ApiResult<Value> {
+    let user_id = buyer_id(&auth)?;
+    if body.order_id <= 0 {
+        return Err(AppError(Error::Validation("订单ID不能为空".to_string())));
+    }
+    let card = kefu_service(&state)
+        .prepare_refund(user_id, body.shop_id.max(0), body.order_id)
+        .await?;
+    ok(json!({ "card": card }))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RefundDecideBody {
+    pub confirm_id: String,
+    pub decision: String,
+}
+
+async fn kefu_refund_decide(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(body): Json<RefundDecideBody>,
+) -> ApiResult<Value> {
+    let user_id = buyer_id(&auth)?;
+    let card = kefu_service(&state)
+        .decide_refund(user_id, body.confirm_id.trim(), body.decision.trim())
+        .await?;
+    ok(json!({ "card": card }))
 }

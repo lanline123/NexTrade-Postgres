@@ -35,7 +35,10 @@ use axum::{
     routing::{get, post},
     Router,
 };
-use nextrade_core::models::content::seo::TranslateSeoQuery;
+use nextrade_core::models::content::seo::{
+    SeoIndexingCheckVO, SeoIndexingVO, SeoIssueQuery, SeoIssueVO, TranslateSeoQuery,
+};
+use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult};
 
 use crate::AdminState;
@@ -55,6 +58,18 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route(
             "/setting/seo/batchUpdateProductLink",
             post(batch_update_product_link),
+        )
+        // 收录检查 / 内容排查（原版有 · v6.0.1）：v6 需 seoSettingManage，
+        // NexTrade 对位 platform_only（检查会按 pcDomain 出站请求店面，
+        // 内容排查为全站目录口径，均不应下放店铺账号）
+        .merge(
+            Router::new()
+                .route("/setting/seo/indexing", get(indexing))
+                .route("/setting/seo/indexing/check", post(indexing_check))
+                .route("/setting/seo/issues", get(issues))
+                .layer(axum::middleware::from_fn(
+                    crate::support::tenant::platform_only,
+                )),
         )
 }
 
@@ -77,6 +92,13 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
             "/adminapi/setting/seo/batchUpdateProductLink",
             "SeoController.batchUpdateProductLink",
         ),
+        ("GET", "/adminapi/setting/seo/indexing", "SeoController.indexing"),
+        (
+            "POST",
+            "/adminapi/setting/seo/indexing/check",
+            "SeoController.indexingCheck",
+        ),
+        ("GET", "/adminapi/setting/seo/issues", "SeoController.issues"),
     ]
     .iter()
     .map(|(m, p, j)| nextrade_openapi::RouteDoc::new(m, p, j))
@@ -125,4 +147,26 @@ async fn batch_update_category_link(State(state): State<AdminState>) -> ApiResul
 async fn batch_update_product_link(State(state): State<AdminState>) -> ApiResult<()> {
     state.content.seo.batch_update_product_link().await?;
     ok(())
+}
+
+
+/// `GET /adminapi/setting/seo/indexing`：收录概览（sitemap/robots 地址 +
+/// 可索引计数 + 内容问题对象数）。对应 v6 `SeoController.indexing`。
+async fn indexing(State(state): State<AdminState>) -> ApiResult<SeoIndexingVO> {
+    ok(state.content.seo.indexing().await?)
+}
+
+/// `POST /adminapi/setting/seo/indexing/check`：收录检查（同步六项，
+/// 单项超时 5 秒，按 pcDomain 请求店面）。对应 v6 `SeoController.indexingCheck`。
+async fn indexing_check(State(state): State<AdminState>) -> ApiResult<SeoIndexingCheckVO> {
+    ok(state.content.seo.indexing_check().await?)
+}
+
+/// `GET /adminapi/setting/seo/issues`：内容排查列表（objectType /
+/// issueType / keyword / page / size）。对应 v6 `SeoController.issues`。
+async fn issues(
+    State(state): State<AdminState>,
+    Query(q): Query<SeoIssueQuery>,
+) -> ApiResult<PageResult<SeoIssueVO>> {
+    ok(state.content.seo.issues(&q).await?)
 }

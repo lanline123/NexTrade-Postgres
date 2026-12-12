@@ -30,6 +30,8 @@ pub mod wechat_mini;
 pub mod wechat_live;
 pub mod wechat_live_goods;
 pub mod wechat_live_order_sync;
+pub mod bailian_translate;
+pub mod translate;
 pub mod volcengine_translate;
 pub mod wechat_live_sync_callback;
 pub mod wechat_menu;

@@ -13,7 +13,9 @@ pub mod kitchen;
 pub mod order;
 pub mod order_admin;
 pub mod order_invoice_client;
+pub mod invoice_channel_jcsk;
 pub mod order_log;
+pub mod parcel_invoice;
 pub mod order_split;
 pub mod proxy_hall;
 pub mod proxy_shopping_cart;
@@ -55,4 +57,5 @@ pub struct Services {
     pub shop_order_config: Arc<shop_order_config::ShopOrderConfigService>,
     pub gift_order: Arc<gift_order::GiftOrderService>,
     pub kitchen: Arc<kitchen::KitchenService>,
+    pub parcel_invoice: Arc<parcel_invoice::ParcelInvoiceService>,
 }

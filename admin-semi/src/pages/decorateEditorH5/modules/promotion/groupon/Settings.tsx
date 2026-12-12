@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, Modal, Spin } from "@douyinfe/semi-ui";
 import { apiGet } from "../../../../../api";
-import { SettingGroup, SettingRow, SegmentedRadio, DecDivider, TitleSettingsField, RadioRowField } from "../../../shared/settingWidgets";
+import { SettingGroup, SettingRow, SegmentedRadio, DecDivider, TitleSettingsField, RadioRowField, ColorField } from "../../../shared/settingWidgets";
 import ActivityFrameFields from "../../../shared/ActivityFrameFields";
 
 export default function GrouponSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
@@ -68,10 +68,17 @@ export default function GrouponSettings({ data, onChange }: { data: Record<strin
                         { value: 1, label: "大图模式" },
                         { value: 2, label: "一行两个" },
                         { value: 3, label: "一行三个" },
-                        { value: 5, label: "详细列表" }
+                        { value: 5, label: "详细列表" },
+                        // 轮播滑动【原版有·v5.8.67】：每 3 个一页横向轮播
+                        { value: 7, label: "轮播滑动" }
                     ]}
                 />
             </SettingGroup>
+            {Number(data?.style) === 7 ? (
+                <SettingGroup>
+                    <ColorField data={data} onChange={onChange} field="swiperPageColor" label="指示器颜色" />
+                </SettingGroup>
+            ) : null}
             <DecDivider />
             <SettingGroup>
                 <RadioRowField

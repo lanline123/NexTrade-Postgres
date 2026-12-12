@@ -8,8 +8,9 @@ use nextrade_common::utils;
 use nextrade_core::entities::{OfflinePaymentClaim, Order, OrderItem};
 use nextrade_core::models::payment::refund_apply::RefundInitiator;
 use nextrade_core::models::trade::offline_claim::{
-    status_name, stage_name, OfflinePaymentClaimAuditDTO, OfflinePaymentClaimSubmitDTO,
-    OfflinePaymentClaimVO,
+    pay_method_name, source_name, status_name, stage_name, validate_register,
+    OfflinePaymentClaimAuditDTO, OfflinePaymentClaimSubmitDTO, OfflinePaymentClaimVO,
+    OfflinePaymentRegisterDTO, OfflinePaymentRegisterPreviewVO,
 };
 use nextrade_core::models::catalog::product_delivery::delivery_access;
 use nextrade_core::models::marketing::gift_card::{scoped_deduct_base, GiftCardScope};
@@ -582,6 +583,12 @@ impl OrderService {
                 is_pin: i32::from(is_pin),
                 promotion_data,
                 gift_card_id: line_gift_card_id,
+                // 成本价快照（v6.0.1 fillCostPriceSnapshot）：下单时点冻结，
+                // SKU 成本价优先、无 SKU 取商品成本价；供应商行供货价在
+                // 拆单/结算侧已有快照，本行 cost_price 同口径取成本字段。
+                cost_price: super::cart::cart_line_sku(&skus, line)
+                    .and_then(|sku| sku.cost_price)
+                    .or_else(|| product.and_then(|p| p.cost_price)),
                 ..Default::default()
             });
         }
@@ -607,6 +614,7 @@ impl OrderService {
                 shop_id: gift.shop_id,
                 vendor_id: product.and_then(|p| p.vendor_id),
                 is_gift: 1,
+                cost_price: product.and_then(|p| p.cost_price),
                 promotion_data: Some(
                     serde_json::json!({
                         "giftId": gift.gift_id,
@@ -2070,7 +2078,21 @@ child.order_id,
 }
 }
 
-// 提交即付清（余额/礼品卡全额抵扣）时礼物同步转待领取；
+        // —— 商家短信（原版有·v5.8.67，best-effort，失败仅记日志）——
+        // 对应 v6 OrderCheckServiceImpl 提交末尾 NEW_ORDER_SHOP：拆单
+        // 落定后按所属店铺/门店逐单发（门店不回退、POS 不发、同店拆单
+        // 去重，规则见 system::shop_sms）。提交即付清（return_type=2）
+        // 不走支付回调，同步补发支付完成商家短信（v6 setOrderPaid 链）。
+        if !pos_mode {
+            let shop_sms =
+                crate::system::shop_sms::ShopSmsService::new(self.repos.clone());
+            shop_sms.send_new_order_shop_sms(order_id).await;
+            if return_type == 2 {
+                shop_sms.send_order_pay_shop_sms(order_id).await;
+            }
+        }
+
+        // 提交即付清（余额/礼品卡全额抵扣）时礼物同步转待领取；
         // 在线支付的单由付款成功钩子激活（run_post_payment_hooks）
         if gift_mode && return_type == 2 {
             let gift_svc = crate::trade::gift_order::GiftOrderService::new(self.repos.clone());
@@ -3071,6 +3093,15 @@ child.order_id,
             upstream.on_order_paid(order_id).await;
         }
 
+        // 10. 支付完成商家短信（原版有·v5.8.67，best-effort）：对应 v6
+        // OrderPayMessageSender 的 ORDER_PAY_SHOP。必须排在拆单（钩子 7）
+        // 之后：按拆单落定的子单逐店发（同店拆单只发父单一条、POS 不发、
+        // 未付清不发，规则见 system::shop_sms）；内部吞一切失败。
+        {
+            let shop_sms =
+                crate::system::shop_sms::ShopSmsService::new(self.repos.clone());
+            shop_sms.send_order_pay_shop_sms(order_id).await;
+        }
     }
 
     /// 店铺会员记账的成交单元解析（钩子 8 本体）。
@@ -3333,6 +3364,8 @@ child.order_id,
             add_time: now,
             update_time: now,
             claim_id: 0,
+            source: OfflinePaymentClaim::SOURCE_BUYER,
+            pay_method: String::new(),
         };
         let claim_id = self
             .repos
@@ -3386,21 +3419,209 @@ child.order_id,
         Ok(claims.iter().map(to_offline_claim_vo).collect())
     }
 
-    pub async fn offline_claim_admin_detail(&self, claim_id: i32) -> Result<OfflinePaymentClaimVO> {
+    /// 管理端认款详情。`scoped_shop_id` 为店铺作用域（平台为 None）：
+    /// 跨店认款单按不存在处理，不泄露他店收款信息。
+    pub async fn offline_claim_admin_detail(
+        &self,
+        claim_id: i32,
+        scoped_shop_id: Option<i32>,
+    ) -> Result<OfflinePaymentClaimVO> {
         let claim = self
             .repos
             .trade
             .offline_payment_claim
             .find_by_id(claim_id)
             .await?
+            .filter(|c| scoped_shop_id.is_none_or(|s| c.shop_id == s))
             .ok_or_else(|| Error::biz(400, "认款单不存在"))?;
         Ok(to_offline_claim_vo(&claim))
     }
 
-    /// 审核线下认款：通过后同步完成订单入账。
+    /// 登记收款预览【原版有·v5.8.67】：本期应收 + 待审核认款提示。
+    /// 作用域/状态门与登记一致（预览不放宽），前端据 pendingClaimId
+    /// 决定走审核还是登记表单。
+    pub async fn offline_claim_register_preview(
+        &self,
+        order_id: i32,
+        scoped_shop_id: Option<i32>,
+    ) -> Result<OfflinePaymentRegisterPreviewVO> {
+        let order = self.require_registrable_order(order_id, scoped_shop_id).await?;
+        let (stage, due) = self.offline_claim_stage(&order).await?;
+        if due <= Decimal::ZERO {
+            return Err(Error::biz(400, "该订单没有待收金额，无需确认收款"));
+        }
+        let pending_claim_id = self
+            .repos
+            .trade
+            .offline_payment_claim
+            .latest_for_order(order_id)
+            .await?
+            .filter(|c| c.status == OfflinePaymentClaim::STATUS_PENDING)
+            .map_or(0, |c| c.claim_id);
+        Ok(OfflinePaymentRegisterPreviewVO {
+            order_id: order.order_id,
+            order_sn: order.order_sn.clone(),
+            pay_stage: stage,
+            pay_stage_name: stage_name(stage),
+            due_amount: due,
+            pending_claim_id,
+        })
+    }
+
+    /// 后台登记收款并确认入账【原版有·v5.8.67】：买家未申报时由
+    /// 后台主动登记（金额固定本期应收、方式/凭证/转账信息落认款单），
+    /// 随后走与买家认款相同的审核通过入账链。返回认款单 ID。
+    ///
+    /// 幂等：同一订单已有后台登记的待审核认款单（上次登记入账段
+    /// 失败或重复提交）时不新建单，直接续走审核；已通过入账后订单
+    /// 转已支付，重复登记被状态门拒绝，不会重复入账（审核条件更新
+    /// `status=0` 亦保证并发下只有一笔通过）。
+    pub async fn offline_claim_register(
+        &self,
+        admin_id: i32,
+        scoped_shop_id: Option<i32>,
+        dto: OfflinePaymentRegisterDTO,
+    ) -> Result<i32> {
+        let order_id = dto.order_id.ok_or_else(|| Error::biz(400, "登记参数不完整"))?;
+        let order = self.require_registrable_order(order_id, scoped_shop_id).await?;
+        let latest = self
+            .repos
+            .trade
+            .offline_payment_claim
+            .latest_for_order(order_id)
+            .await?;
+        if let Some(claim) = &latest {
+            if claim.status == OfflinePaymentClaim::STATUS_PENDING {
+                if claim.source == OfflinePaymentClaim::SOURCE_ADMIN {
+                    // 续走审核（幂等重试），不重复建单
+                    self.offline_claim_audit(
+                        admin_id,
+                        scoped_shop_id,
+                        OfflinePaymentClaimAuditDTO {
+                            claim_id: Some(claim.claim_id),
+                            pass: Some(true),
+                            audit_remark: dto.remark.clone(),
+                            reject_reason: None,
+                        },
+                    )
+                    .await?;
+                    return Ok(claim.claim_id);
+                }
+                return Err(Error::biz(
+                    400,
+                    "买家已提交付款信息，请在确认收款中核对后通过或驳回",
+                ));
+            }
+            if claim.status == OfflinePaymentClaim::STATUS_APPROVED && claim.paid_time == 0 {
+                return Err(Error::biz(400, "该订单收款正在入账，请稍后刷新"));
+            }
+        }
+        let (stage, due) = self.offline_claim_stage(&order).await?;
+        if due <= Decimal::ZERO {
+            return Err(Error::biz(400, "该订单没有待收金额，无需确认收款"));
+        }
+        let now = utils::now_seconds() as i64;
+        let pay_method = validate_register(&dto, due, now).map_err(|m| Error::biz(400, m))?;
+        let vouchers: Vec<String> = dto
+            .voucher_urls
+            .clone()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .collect();
+        let claim = OfflinePaymentClaim {
+            order_id,
+            order_sn: order.order_sn.clone(),
+            user_id: order.user_id,
+            shop_id: order.shop_id,
+            claimed_amount: due,
+            pay_stage: stage,
+            transfer_time: dto.transfer_time.unwrap_or(0),
+            payer_name: dto.payer_name.clone().unwrap_or_default().trim().to_string(),
+            payer_account: dto.payer_account.clone().unwrap_or_default().trim().to_string(),
+            bank_serial_no: dto.bank_serial_no.clone().unwrap_or_default().trim().to_string(),
+            voucher_urls: Some(
+                serde_json::to_string(&vouchers).unwrap_or_else(|_| "[]".to_string()),
+            ),
+            remark: dto.remark.clone().unwrap_or_default().trim().to_string(),
+            status: OfflinePaymentClaim::STATUS_PENDING,
+            review_admin_id: 0,
+            review_time: 0,
+            paid_time: 0,
+            audit_remark: String::new(),
+            reject_reason: String::new(),
+            add_time: now,
+            update_time: now,
+            claim_id: 0,
+            source: OfflinePaymentClaim::SOURCE_ADMIN,
+            pay_method: pay_method.clone(),
+        };
+        let claim_id = self.repos.trade.offline_payment_claim.insert(&claim).await?;
+        let _ = self
+            .repos
+            .trade
+            .user_order
+            .insert_order_log(
+                order_id,
+                &order.order_sn,
+                order.user_id,
+                order.shop_id,
+                &format!(
+                    "后台登记线下收款（{}）{}，认款单号：{claim_id}",
+                    pay_method_name(&pay_method),
+                    due
+                ),
+                now as i32,
+            )
+            .await;
+        // 入账段失败时认款单留在待审核，可在确认收款里再次通过/驳回（同 v6）。
+        self.offline_claim_audit(
+            admin_id,
+            scoped_shop_id,
+            OfflinePaymentClaimAuditDTO {
+                claim_id: Some(claim_id),
+                pass: Some(true),
+                audit_remark: dto.remark.clone(),
+                reject_reason: None,
+            },
+        )
+        .await?;
+        Ok(claim_id)
+    }
+
+    /// 可登记收款的订单：作用域内 + 线下支付待付款主订单。
+    /// 跨作用域按订单不存在处理（不泄露他店订单）。
+    async fn require_registrable_order(
+        &self,
+        order_id: i32,
+        scoped_shop_id: Option<i32>,
+    ) -> Result<Order> {
+        let order = self
+            .repos
+            .trade
+            .order
+            .find_by_id(order_id)
+            .await?
+            .filter(|o| scoped_shop_id.is_none_or(|s| o.shop_id == s))
+            .ok_or_else(|| Error::biz(400, "订单不存在"))?;
+        if order.pay_type_id != nextrade_core::models::trade::order_admin::pay_type::OFFLINE
+            || order.pay_status != 0
+            || order.order_status != status::UNPAID
+        {
+            return Err(Error::biz(400, "只有待付款的线下支付订单可以登记收款"));
+        }
+        if order.parent_order_id.is_some_and(|p| p > 0) {
+            return Err(Error::biz(400, "请在主订单上确认收款"));
+        }
+        Ok(order)
+    }
+
+    /// 审核线下认款：通过后同步完成订单入账。作用域同详情口径。
     pub async fn offline_claim_audit(
         &self,
         admin_id: i32,
+        scoped_shop_id: Option<i32>,
         dto: OfflinePaymentClaimAuditDTO,
     ) -> Result<()> {
         let claim_id = dto.claim_id.ok_or_else(|| Error::biz(400, "审核参数不完整"))?;
@@ -3411,6 +3632,7 @@ child.order_id,
             .offline_payment_claim
             .find_by_id(claim_id)
             .await?
+            .filter(|c| scoped_shop_id.is_none_or(|s| c.shop_id == s))
             .ok_or_else(|| Error::biz(400, "认款单不存在"))?;
         if claim.status != OfflinePaymentClaim::STATUS_PENDING {
             return Err(Error::biz(400, "该认款单已审核，请勿重复操作"));
@@ -3577,6 +3799,10 @@ pub(crate) fn to_offline_claim_vo(c: &OfflinePaymentClaim) -> OfflinePaymentClai
         reject_reason: c.reject_reason.clone(),
         add_time: c.add_time,
         update_time: c.update_time,
+        source: c.source,
+        source_name: source_name(c.source),
+        pay_method: c.pay_method.clone(),
+        pay_method_name: pay_method_name(&c.pay_method),
     }
 }
 

@@ -4,6 +4,7 @@ pub mod captcha_api;
 pub mod collect_product;
 pub mod feedback;
 pub mod login;
+pub mod oauth_overseas;
 pub mod member_audience;
 pub mod member_lists;
 pub mod member_tag;

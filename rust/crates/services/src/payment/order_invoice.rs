@@ -177,6 +177,16 @@ impl OrderInvoiceService {
                 .unwrap_or_else(|| now_seconds() as i32),
             invoice_attachment: None,
             invoicing_time: Some(0),
+            is_merged: 0,
+            invoice_mode: 1,
+            channel_code: String::new(),
+            handler_type: 0,
+            handler_shop_id: 0,
+            apply_status: 1,
+            channel_bill_no: String::new(),
+            retry_count: 0,
+            last_error: String::new(),
+            next_retry_time: 0,
         };
         let id = self.repo().insert(&entity).await?;
         tracing::info!("创建发票申请: id={id}");
@@ -357,6 +367,10 @@ fn to_vo(row: &OrderInvoice) -> OrderInvoiceVO {
         add_time: format_unix_time(Some(row.add_time)),
         invoice_attachment: None,
         invoice_time: None,
+        is_merged: row.is_merged,
+        invoice_mode: row.invoice_mode,
+        apply_status: row.apply_status,
+        last_error: row.last_error.clone(),
     }
 }
 

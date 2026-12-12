@@ -84,9 +84,13 @@ export default function GrouponPreview({ data }: { data: Record<string, any> }) 
 
 
     const style = Number(module.style ?? 1);
-    const size = style < 5 ? style : style === 5 ? 1 : 1;
+    // style=7 轮播【原版有·v5.8.67】：取 9 条供预览分页指示（每 3 个一页）
+    const size = style < 5 ? style : style === 5 ? 1 : style === 7 ? 9 : 1;
+    const isSwiper = style === 7;
     const activityId = module.grouponActivityItem?.grouponPromotionId;
     const [items, setItems] = useState<any[]>([]);
+    const swiperPageCount = isSwiper ? Math.ceil(items.length / 3) : 0;
+    const visibleItems = isSwiper ? items.slice(0, 3) : items;
 
     useEffect(() => {
         let alive = true;
@@ -175,7 +179,7 @@ export default function GrouponPreview({ data }: { data: Record<string, any> }) 
                 <CommonTitle data={module.title ?? {}} />
                 <div className="goods-ad-warp">
                     <div className="goods-ad-con">
-                        {items.map((item: any, idx: number) => (
+                        {visibleItems.map((item: any, idx: number) => (
                             <div className="goods-ad-item" key={item.grouponPromotionId ?? item.grouponPromotionItemId ?? idx}>
                                 <div className="item-content" style={cssText(allFormat.goodsPadding)}>
                                     <div className="item-con">
@@ -229,9 +233,24 @@ export default function GrouponPreview({ data }: { data: Record<string, any> }) 
                             </div>
                         ))}
                     </div>
-                    <div className="swiper-pagination-con">
-                        <div className="swiper-pagination" />
-                    </div>
+                    {isSwiper && swiperPageCount > 1 ? (
+                        <div className="swiper-pagination-con" style={{ position: "relative", bottom: "auto", textAlign: "center", padding: "6px 0 2px" }}>
+                            {Array.from({ length: swiperPageCount }).map((_, i) => (
+                                <span
+                                    key={i}
+                                    className="swiper-pagination-bullet"
+                                    style={{
+                                        display: "inline-block",
+                                        width: 12,
+                                        height: 2,
+                                        margin: "0 1px",
+                                        borderRadius: 0,
+                                        background: i === 0 ? module.swiperPageColor || "#333" : "rgba(0,0,0,0.2)"
+                                    }}
+                                />
+                            ))}
+                        </div>
+                    ) : null}
                 </div>
             </div>
         </div>

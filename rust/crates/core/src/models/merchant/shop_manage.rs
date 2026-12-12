@@ -288,6 +288,12 @@ pub struct ShopSettingPayload {
     pub use_shop_category: Option<i32>,
     /// 门店分类（JSON 对象落 `shop_show_category`）
     pub shop_show_category: Option<serde_json::Value>,
+    /// 商家短信号码区号（不带+，空或86为国内；原版有·v5.8.67）。
+    /// `None` 表示未传、保持原值，空串表示清空。
+    pub sms_mobile_area_code: Option<String>,
+    /// 商家短信号码，空则不接收订单短信（原版有·v5.8.67）。
+    /// `None` 表示未传、保持原值，空串表示清空（不接收）。
+    pub sms_mobile: Option<String>,
 }
 
 /// 收发货信息（`ShopSettingDTO.ShopDeliveryInfo` / `ShopVO.ShopDeliveryInfo`）。
@@ -436,6 +442,10 @@ pub struct ShopVO {
     pub description: Option<String>,
     /// 客服电话
     pub kefu_phone: Option<String>,
+    /// 商家短信号码区号（原版有·v5.8.67）
+    pub sms_mobile_area_code: Option<String>,
+    /// 商家短信号码，空则不接收（原版有·v5.8.67）
+    pub sms_mobile: Option<String>,
     /// 客服微信
     pub kefu_weixin: Option<String>,
     /// 客服链接

@@ -1231,6 +1231,11 @@ pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
         "/adminapi/setting/messageType/list",
         &["messageTypeManage"],
     ),
+    (
+        "GET",
+        "/adminapi/setting/messageType/smsLogList",
+        &["messageTypeManage"],
+    ),
     ("GET", "/adminapi/setting/region/detail", &["regionManage"]),
     (
         "GET",

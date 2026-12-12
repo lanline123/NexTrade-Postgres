@@ -14,7 +14,7 @@ import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
 import { OPERATION_CARD_ICON, OPERATION_NOTIFY_ICON } from "./src/operationIcons";
-import { isViewCustomerInfoEnabled } from "./src/salesmanPrivacy";
+import { isViewCustomerInfoEnabled, isViewSubSalesmanInfoEnabled } from "./src/salesmanPrivacy";
 
 import "./index.scss";
 
@@ -137,6 +137,15 @@ export default function SalesmanIndex() {
 
     const goCustomerList = (url: string) => {
         if (!isViewCustomerInfoEnabled(salesmanData.salesmanConfig?.viewCustomerInfo)) {
+            return;
+        }
+        goPages(url);
+    };
+
+    // 直属下级分销员列表【原版有·v5.8.63】：按下级信息开关门控，
+    // 落 relationList 的下级分销员 tab（type=salesman）
+    const goSalesmanList = (url: string) => {
+        if (!isViewSubSalesmanInfoEnabled(salesmanData.salesmanConfig)) {
             return;
         }
         goPages(url);
@@ -286,6 +295,41 @@ export default function SalesmanIndex() {
                                                 <View className="detail-data-panel-item__content">
                                                     <View className="detail-data-panel-item__title">{t("累计客户")}</View>
                                                     <View className="detail-data-panel-item__text">{salesmanData.order?.allUserCount}</View>
+                                                </View>
+                                            </View>
+                                        </View>
+                                    </View>
+                                    {/* 直属下级分销员统计【原版有·v5.8.63】：今日新增/累计，点击进下级列表 */}
+                                    <View
+                                        className="van-grid-item"
+                                        onClick={() =>
+                                            goSalesmanList("/pages/salesman/relationList?type=salesman&customerType=today")
+                                        }
+                                    >
+                                        <View className="van-grid-item__content">
+                                            <View className="detail-data-panel-item">
+                                                <View className="detail-data-panel-item__content">
+                                                    <View className="detail-data-panel-item__title">{t("今日新增分销员")}</View>
+                                                    <View className="detail-data-panel-item__text">
+                                                        {salesmanData.order?.todaySalesmanCount || 0}
+                                                    </View>
+                                                </View>
+                                            </View>
+                                        </View>
+                                    </View>
+                                    <View
+                                        className="van-grid-item"
+                                        onClick={() =>
+                                            goSalesmanList("/pages/salesman/relationList?type=salesman&customerType=all")
+                                        }
+                                    >
+                                        <View className="van-grid-item__content">
+                                            <View className="detail-data-panel-item">
+                                                <View className="detail-data-panel-item__content">
+                                                    <View className="detail-data-panel-item__title">{t("累计分销员")}</View>
+                                                    <View className="detail-data-panel-item__text">
+                                                        {salesmanData.order?.allSalesmanCount || 0}
+                                                    </View>
                                                 </View>
                                             </View>
                                         </View>

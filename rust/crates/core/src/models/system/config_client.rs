@@ -153,6 +153,18 @@ pub const BIZ_GOOGLE_LOGIN_ON: &str = "googleLoginOn";
 pub const BIZ_FACEBOOK_LOGIN_ON: &str = "facebookLoginOn";
 /// `SettingsEnum.TWITTER_LOGIN_ON.bizCode`
 pub const BIZ_TWITTER_LOGIN_ON: &str = "twitterLoginOn";
+/// 跨境第三方登录开关（`appleLoginOn`，默认关）【原版有·v5.8.66】
+pub const BIZ_APPLE_LOGIN_ON: &str = "appleLoginOn";
+/// 跨境第三方登录开关（`microsoftLoginOn`，默认关）【原版有·v5.8.66】
+pub const BIZ_MICROSOFT_LOGIN_ON: &str = "microsoftLoginOn";
+/// 跨境第三方登录开关（`tiktokLoginOn`，默认关）【原版有·v5.8.66】
+pub const BIZ_TIKTOK_LOGIN_ON: &str = "tiktokLoginOn";
+/// 跨境第三方登录开关（`amazonLoginOn`，默认关）【原版有·v5.8.66】
+pub const BIZ_AMAZON_LOGIN_ON: &str = "amazonLoginOn";
+/// 跨境第三方登录开关（`paypalLoginOn`，默认关）【原版有·v5.8.66】
+pub const BIZ_PAYPAL_LOGIN_ON: &str = "paypalLoginOn";
+/// 跨境第三方登录开关（`instagramLoginOn`，默认关）【原版有·v5.8.66】
+pub const BIZ_INSTAGRAM_LOGIN_ON: &str = "instagramLoginOn";
 /// `SettingsEnum.PERSON_APPLY_ENABLED.bizCode`
 pub const BIZ_PERSON_APPLY_ENABLED: &str = "personApplyEnabled";
 /// `SettingsEnum.KEFU_TYPE.bizCode`
@@ -724,6 +736,18 @@ pub struct InitConfigSettingsVO {
     pub facebook_login_on: Option<i32>,
     /// 是否开启 X/Twitter 登陆（`twitterLoginOn`）
     pub twitter_login_on: Option<i32>,
+    /// 是否开启 Apple 登录（`appleLoginOn`，默认关）
+    pub apple_login_on: Option<i32>,
+    /// 是否开启 Microsoft 登录（`microsoftLoginOn`，默认关）
+    pub microsoft_login_on: Option<i32>,
+    /// 是否开启 Tiktok 登录（`tiktokLoginOn`，默认关）
+    pub tiktok_login_on: Option<i32>,
+    /// 是否开启 Amazon 登录（`amazonLoginOn`，默认关）
+    pub amazon_login_on: Option<i32>,
+    /// 是否开启 Paypal 登录（`paypalLoginOn`，默认关）
+    pub paypal_login_on: Option<i32>,
+    /// 是否开启 Instagram 登录（`instagramLoginOn`，默认关）
+    pub instagram_login_on: Option<i32>,
 
     // *** 个性化设置 ***
     /// 是否展示猜你喜欢（`isGuestLikeGoods`）
@@ -1287,6 +1311,30 @@ pub fn assemble_base(ctx: &BaseContext) -> serde_json::Map<String, serde_json::V
     m.insert(
         "twitterLoginOn".into(),
         Value::from(int_or(cfgs, BIZ_TWITTER_LOGIN_ON, 0)),
+    );
+    m.insert(
+        "appleLoginOn".into(),
+        Value::from(int_or(cfgs, BIZ_APPLE_LOGIN_ON, 0)),
+    );
+    m.insert(
+        "microsoftLoginOn".into(),
+        Value::from(int_or(cfgs, BIZ_MICROSOFT_LOGIN_ON, 0)),
+    );
+    m.insert(
+        "tiktokLoginOn".into(),
+        Value::from(int_or(cfgs, BIZ_TIKTOK_LOGIN_ON, 0)),
+    );
+    m.insert(
+        "amazonLoginOn".into(),
+        Value::from(int_or(cfgs, BIZ_AMAZON_LOGIN_ON, 0)),
+    );
+    m.insert(
+        "paypalLoginOn".into(),
+        Value::from(int_or(cfgs, BIZ_PAYPAL_LOGIN_ON, 0)),
+    );
+    m.insert(
+        "instagramLoginOn".into(),
+        Value::from(int_or(cfgs, BIZ_INSTAGRAM_LOGIN_ON, 0)),
     );
 
     // 商户设置

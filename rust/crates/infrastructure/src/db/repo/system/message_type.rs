@@ -20,7 +20,7 @@
 //! 本仓储也统一用 `SELECT *`，避免显式列举列名时的引号歧义。
 
 use sqlx::{Postgres,PgPool};
-use nextrade_core::entities::{MessageTemplate, MessageType};
+use nextrade_core::entities::{MessageTemplate, MessageType, SmsLog};
 use nextrade_core::types::PageQuery;
 use nextrade_core::{Error, Result};
 
@@ -475,6 +475,114 @@ impl MessageTypeRepository {
 
     // ————————————————————— 系统配置 —————————————————————
 
+    /// 商家短信模板（原版有·v5.8.67）：`message_type` 开关
+    /// （`is_msg`）+ `message_template` 中 `type = 3`（短信）行的
+    /// 模板 ID 与文案。消息类型不存在返回 `None`；模板行不存在时
+    /// `template_id` / `content` 为 `None`（调用方跳过并记日志）。
+    pub async fn find_shop_sms_template(
+        &self,
+        message_id: i32,
+    ) -> Result<Option<ShopSmsTemplate>> {
+        let row: Option<(Option<i32>, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT mt.is_msg::int, t.template_id, t.content
+               FROM message_type mt
+               LEFT JOIN message_template t
+                 ON t.message_id = mt.message_id AND t.type = 3
+              WHERE mt.message_id = $1
+              ORDER BY t.id ASC
+              LIMIT 1",
+        )
+        .bind(message_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row.map(|(is_msg, template_id, content)| ShopSmsTemplate {
+            is_msg,
+            template_id,
+            content,
+        }))
+    }
+
+    /// 写一条短信发送记录（`sms_log`，原版有·v5.8.67 商家短信全链）。
+    /// `status`：1 成功 / 0 失败；`content` 为模板渲染文案；
+    /// `error_content` 失败原因（截断到列宽 255）。
+    pub async fn insert_sms_log(
+        &self,
+        user_id: i32,
+        mobile: &str,
+        content: &str,
+        status: i32,
+        error_content: &str,
+    ) -> Result<()> {
+        let send_time = i32::try_from(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0),
+        )
+        .unwrap_or(0);
+        let error_content: String = error_content.chars().take(255).collect();
+        sqlx::query(
+            "INSERT INTO sms_log (user_id, mobile, send_time, content, status, batch_mobile, error_content)
+             VALUES ($1, $2, $3, $4, $5, '', $6)",
+        )
+        .bind(user_id)
+        .bind(mobile)
+        .bind(send_time)
+        .bind(content)
+        .bind(i16::try_from(status).unwrap_or(0))
+        .bind(error_content)
+        .execute(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(())
+    }
+
+    /// 短信发送记录分页（`sms_log`，按发送时间倒序）。
+    /// `mobile` / `status` 为空不过滤。
+    pub async fn list_sms_logs(
+        &self,
+        mobile: Option<&str>,
+        status: Option<i32>,
+        page: &PageQuery,
+    ) -> Result<(u64, Vec<SmsLog>)> {
+        let like = mobile
+            .map(str::trim)
+            .filter(|m| !m.is_empty())
+            .map(|m| format!("%{m}%"));
+        let (limit, offset) = page.limit_offset();
+        let total: (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM sms_log
+              WHERE ($1 IS NULL OR mobile ILIKE $2)
+                AND ($3 IS NULL OR status = $4)",
+        )
+        .bind(&like)
+        .bind(&like)
+        .bind(status)
+        .bind(status)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        let rows = sqlx::query_as::<_, SmsLog>(
+            "SELECT sms_id::int AS sms_id, user_id::int AS user_id, mobile, send_time::int AS send_time, content, status::int AS status, batch_mobile, error_content
+               FROM sms_log
+              WHERE ($1 IS NULL OR mobile ILIKE $2)
+                AND ($3 IS NULL OR status = $4)
+              ORDER BY sms_id DESC
+              LIMIT $5 OFFSET $6",
+        )
+        .bind(&like)
+        .bind(&like)
+        .bind(status)
+        .bind(status)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok((u64::try_from(total.0.max(0)).unwrap_or(0), rows))
+    }
+
     /// 按 `biz_code` 取未删除配置值，对应 Java `ConfigService#getConfigVal`
     /// （`biz_code = ? AND is_del = 0 LIMIT 1`）。
     ///
@@ -489,6 +597,18 @@ impl MessageTypeRepository {
         .map_err(map_err)?;
         Ok(row.and_then(|(v,)| v))
     }
+}
+
+/// 商家短信模板查询结果（见
+/// [`MessageTypeRepository::find_shop_sms_template`]）。
+#[derive(Debug, Clone, Default)]
+pub struct ShopSmsTemplate {
+    /// 短信开关（`message_type.is_msg`，1 开启）。
+    pub is_msg: Option<i32>,
+    /// 短信模板 ID（`message_template.template_id`，type=3 行）。
+    pub template_id: Option<String>,
+    /// 模板文案（`message_template.content`，含 `${order}` / `${fee}`）。
+    pub content: Option<String>,
 }
 
 fn map_err(e: sqlx::Error) -> Error {

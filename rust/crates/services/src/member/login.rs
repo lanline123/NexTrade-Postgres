@@ -1766,6 +1766,24 @@ impl LoginService {
         } else {
             format!("{base}/oauth/callback")
         };
+        // 跨境六家【原版有·v5.8.66】：默认关先行校验；Apple 回调地址
+        // 可由 appleRedirectUri 覆盖，state 里存实际值供回调换 token。
+        let overseas_cfg = match crate::member::oauth_overseas::config_codes(&source) {
+            Some(codes) => {
+                let map = self.oauth_config_map(codes).await?;
+                crate::member::oauth_overseas::require_enabled(&source, &map)?;
+                Some(map)
+            }
+            None => None,
+        };
+        let redirect_uri = match &overseas_cfg {
+            Some(map) => crate::member::oauth_overseas::effective_redirect_uri(
+                &source,
+                map,
+                &redirect_uri,
+            ),
+            None => redirect_uri,
+        };
         // 第三方回调地址不能带自定义 query（必须与控制台完全一致），
         // 因此把来源编码进 state 前缀，供回调页选择正确的 provider。
         let state = format!(
@@ -1824,7 +1842,15 @@ impl LoginService {
                     oauth_pct(&challenge)
                 ))
             }
-            _ => Err(Error::biz(SERVICE_DATA_ERROR, "不支持的第三方登录平台")),
+            _ => match &overseas_cfg {
+                Some(map) => crate::member::oauth_overseas::build_authorize_url(
+                    &source,
+                    map,
+                    &redirect_uri,
+                    &state,
+                ),
+                None => Err(Error::biz(SERVICE_DATA_ERROR, "不支持的第三方登录平台")),
+            },
         }
     }
 
@@ -1845,24 +1871,57 @@ impl LoginService {
             return Err(Error::biz(SERVICE_DATA_ERROR, "授权已过期，请重新登录"));
         };
         cache.del(&state_key).await?;
-        let user = match source.as_str() {
-            "google" => self.oauth_google_user(code, &state_value.redirect_uri).await?,
-            "facebook" => self.oauth_facebook_user(code, &state_value.redirect_uri).await?,
-            "twitter" => {
-                self.oauth_twitter_user(
+        let profile = match source.as_str() {
+            "google" | "facebook" | "twitter" => {
+                let (open_id, nickname, avatar) = match source.as_str() {
+                    "google" => self.oauth_google_user(code, &state_value.redirect_uri).await?,
+                    "facebook" => {
+                        self.oauth_facebook_user(code, &state_value.redirect_uri).await?
+                    }
+                    _ => {
+                        self.oauth_twitter_user(
+                            code,
+                            &state_value.redirect_uri,
+                            state_value.code_verifier.as_deref().unwrap_or_default(),
+                        )
+                        .await?
+                    }
+                };
+                crate::member::oauth_overseas::OverseasProfile {
+                    open_id,
+                    nickname,
+                    avatar,
+                    email: None,
+                    email_verified: false,
+                }
+            }
+            _ => {
+                let codes = crate::member::oauth_overseas::config_codes(&source).ok_or_else(
+                    || Error::biz(SERVICE_DATA_ERROR, "不支持的第三方登录平台"),
+                )?;
+                let map = self.oauth_config_map(codes).await?;
+                crate::member::oauth_overseas::fetch_profile(
+                    &source,
+                    &map,
                     code,
                     &state_value.redirect_uri,
-                    state_value.code_verifier.as_deref().unwrap_or_default(),
                 )
                 .await?
             }
-            _ => return Err(Error::biz(SERVICE_DATA_ERROR, "不支持的第三方登录平台")),
         };
-        let (open_id, nickname, avatar) = user;
+        let crate::member::oauth_overseas::OverseasProfile {
+            open_id,
+            nickname,
+            avatar,
+            email: profile_email,
+            email_verified: profile_email_verified,
+        } = profile.clone();
         let authorize_type = match source.as_str() {
             "google" => 101,
             "facebook" => 102,
-            _ => 103,
+            "twitter" => 103,
+            _ => crate::member::oauth_overseas::authorize_type(&source)
+                .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "不支持的第三方登录平台"))?,
         };
         let mut token = None;
         if let Some((_, user_id)) = self
@@ -1877,18 +1936,71 @@ impl LoginService {
         let token = match token {
             Some(t) => t,
             None => {
+                // 同邮箱合并口径见 oauth_overseas::merge_decision。
+                let now = now_seconds() as i32;
+                if profile_email_verified {
+                    if let Some(email) = profile_email.as_deref() {
+                        let existing = self.repo().find_user_by_email_for_oauth(email).await?;
+                        match crate::member::oauth_overseas::merge_decision(
+                            &profile,
+                            existing.as_ref().map(|(_, _, _, validated)| *validated),
+                        ) {
+                            crate::member::oauth_overseas::MergeDecision::BindExisting => {
+                                let (user_id, username, status, _) =
+                                    existing.expect("BindExisting 必有同邮箱账号");
+                                if status != USER_STATUS_OK {
+                                    return Err(Error::biz(
+                                        SERVICE_DATA_ERROR,
+                                        "该账号已被禁用",
+                                    ));
+                                }
+                                let open_data =
+                                    serde_json::json!({ "source": source, "openId": open_id })
+                                        .to_string();
+                                self.repo()
+                                    .insert_authorize(
+                                        authorize_type,
+                                        user_id,
+                                        &open_id,
+                                        Some(&open_data),
+                                        &nickname,
+                                        &avatar,
+                                        Some(&open_id),
+                                        now,
+                                    )
+                                    .await?;
+                                return Ok(LoginWechatEventVO {
+                                    token: Some(self.issue_member_token(user_id, &username)?),
+                                    r#type: 1,
+                                    open_data: None,
+                                    return_url: state_value.return_url,
+                                });
+                            }
+                            crate::member::oauth_overseas::MergeDecision::RejectUnverifiedExisting => {
+                                return Err(Error::biz(
+                                    SERVICE_DATA_ERROR,
+                                    "该邮箱已注册但未验证，请先用邮箱登录并完成验证后再绑定第三方账号",
+                                ));
+                            }
+                            crate::member::oauth_overseas::MergeDecision::CreateNew => {}
+                        }
+                    }
+                }
                 let username = self.generate_unique_username().await?;
                 let raw_password = format!("oauth_{}", &uuid::Uuid::new_v4().simple().to_string()[..12]);
                 let password_hash = hash_password(&raw_password)?;
-                let now = now_seconds() as i32;
                 let user_id = self
                     .repo()
-                    .insert_registered_user(
+                    .insert_registered_user_with_email(
                         &username,
                         &nickname,
                         &avatar,
-                        "",
                         &password_hash,
+                        if profile_email_verified {
+                            profile_email.as_deref().unwrap_or_default()
+                        } else {
+                            ""
+                        },
                         now,
                         0,
                     )
@@ -1923,6 +2035,19 @@ impl LoginService {
             .await?
             .filter(|v| !v.trim().is_empty())
             .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, format!("{code} 未配置")))
+    }
+
+    async fn oauth_config_map(
+        &self,
+        codes: &[&str],
+    ) -> Result<std::collections::HashMap<String, String>> {
+        let mut map = std::collections::HashMap::new();
+        for code in codes {
+            if let Some(value) = self.repo().config_value(code).await? {
+                map.insert((*code).to_string(), value);
+            }
+        }
+        Ok(map)
     }
 
     async fn oauth_google_user(&self, code: &str, redirect_uri: &str) -> Result<(String, String, String)> {

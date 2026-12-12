@@ -103,6 +103,12 @@ export interface ConfigState {
     googleLoginOn: number;
     facebookLoginOn: number;
     twitterLoginOn: number;
+    appleLoginOn: number;
+    microsoftLoginOn: number;
+    tiktokLoginOn: number;
+    amazonLoginOn: number;
+    paypalLoginOn: number;
+    instagramLoginOn: number;
     defaultTechSupport: string;
     poweredByLogo: string;
     openEmailRegister?: number;
@@ -234,6 +240,12 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     googleLoginOn: 0,
     facebookLoginOn: 0,
     twitterLoginOn: 0,
+    appleLoginOn: 0,
+    microsoftLoginOn: 0,
+    tiktokLoginOn: 0,
+    amazonLoginOn: 0,
+    paypalLoginOn: 0,
+    instagramLoginOn: 0,
     defaultTechSupport: "",
     poweredByLogo: "",
     openEmailRegister: 0,
@@ -466,6 +478,12 @@ function loadBaseConfigData(set: (partial: Partial<ConfigState>) => void, get: (
                 googleLoginOn: res.googleLoginOn,
                 facebookLoginOn: res.facebookLoginOn,
                 twitterLoginOn: res.twitterLoginOn ?? 0,
+                appleLoginOn: res.appleLoginOn ?? 0,
+                microsoftLoginOn: res.microsoftLoginOn ?? 0,
+                tiktokLoginOn: res.tiktokLoginOn ?? 0,
+                amazonLoginOn: res.amazonLoginOn ?? 0,
+                paypalLoginOn: res.paypalLoginOn ?? 0,
+                instagramLoginOn: res.instagramLoginOn ?? 0,
                 defaultTechSupport: res.defaultTechSupport,
                 poweredByLogo: res.poweredByLogo,
                 openEmailRegister: res.openEmailRegister,

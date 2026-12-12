@@ -272,8 +272,10 @@ impl ShopManageRepository {
                 kefu_link = COALESCE($21, kefu_link),
                 is_contact_kefu = COALESCE($22, is_contact_kefu),
                 ship_info = COALESCE($23, ship_info),
-                receive_info = COALESCE($24, receive_info)
-             WHERE shop_id = $25",
+                receive_info = COALESCE($24, receive_info),
+                sms_mobile_area_code = COALESCE($25, sms_mobile_area_code),
+                sms_mobile = COALESCE($26, sms_mobile)
+             WHERE shop_id = $27",
         )
         .bind(shop.shop_title.as_deref())
         .bind(shop.shop_logo.as_deref())
@@ -299,6 +301,8 @@ impl ShopManageRepository {
         .bind(shop.is_contact_kefu)
         .bind(shop.ship_info.as_deref())
         .bind(shop.receive_info.as_deref())
+        .bind(shop.sms_mobile_area_code.as_deref())
+        .bind(shop.sms_mobile.as_deref())
         .bind(shop.shop_id)
         .execute(&self.pool)
         .await

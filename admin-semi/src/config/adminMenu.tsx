@@ -1673,6 +1673,10 @@ export const navGroups: NavGroup[] = [
             "label": "SEO设置"
           },
           {
+            "key": "seoCheckManage",
+            "label": "收录与内容检查"
+          },
+          {
             "key": "opsCodeSettings",
             "label": "运营代码与验证"
           },
@@ -2090,6 +2094,7 @@ export const pageTitles: Record<string, string> = {
   "globalSetting": "全局设置",
   "seoSettings": "SEO设置",
   "opsCodeSettings": "运营代码与验证",
+  "seoCheckManage": "收录与内容检查",
   "loginSetting": "登录设置",
   "accountSecuritySettings": "账号安全",
   "storeWorkbench": "门店工作台",

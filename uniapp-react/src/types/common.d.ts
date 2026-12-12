@@ -111,6 +111,12 @@ export interface ConfigData {
     wechatShareNeedLogin?: number;
     wechatRegisterBindPhone: number;
     twitterLoginOn?: number;
+    appleLoginOn?: number;
+    microsoftLoginOn?: number;
+    tiktokLoginOn?: number;
+    amazonLoginOn?: number;
+    paypalLoginOn?: number;
+    instagramLoginOn?: number;
     closeAuth: number;
     bulkPurchase: number;
     version: string;

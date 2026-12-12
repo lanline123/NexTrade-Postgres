@@ -25,8 +25,12 @@ import {
   createGuideConversation,
   getGuideConversations,
   getGuideMessages,
+  kefuHandoff,
+  kefuRefundDecide,
+  kefuRefundPrepare,
   stopGuideChat,
   streamGuideChat,
+  type KefuAgentCard,
   GUIDE_LOGIN_EXPIRED_MSG,
   type GuideCard,
   type GuideMessage,
@@ -105,6 +109,11 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
   const [messages, setMessages] = useState<DisplayMsg[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  // AI 智能客服（C2-A）：转人工 + 退款代办确认卡
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [refundOrderId, setRefundOrderId] = useState('');
+  const [refundCard, setRefundCard] = useState<KefuAgentCard | null>(null);
+  const [refundBusy, setRefundBusy] = useState(false);
   const resumedRef = useRef(false);
   const streamRef = useRef<{ abort: () => void } | null>(null);
   const currentAssistantKey = useRef('');
@@ -225,6 +234,59 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
     }
   };
 
+  const handoff = async () => {
+    if (handoffBusy) return;
+    setHandoffBusy(true);
+    try {
+      const summary = messages
+        .filter((m) => m.content)
+        .slice(-6)
+        .map((m) => `${m.role === 1 ? '买家' : 'AI'}：${m.content}`)
+        .join('\n');
+      const result = await kefuHandoff(0, summary || undefined);
+      const text =
+        result.reception === 'human'
+          ? '已为您转接人工客服，请在客服窗口继续沟通。'
+          : result.reception === 'queue'
+            ? '已进入人工客服待接入队列，客服接入后会回复您。'
+            : '当前无客服在线，已为您留言，客服上线后会回复您。';
+      setMessages((prev) => [...prev, { key: nextKey(), role: 2, content: t(text) }]);
+    } catch (error) {
+      Toast.error(error instanceof Error ? error.message : t('转人工失败'));
+    } finally {
+      setHandoffBusy(false);
+    }
+  };
+
+  const prepareRefund = async () => {
+    const orderId = Number(refundOrderId);
+    if (!orderId || refundBusy) return;
+    setRefundBusy(true);
+    try {
+      const { card } = await kefuRefundPrepare(0, orderId);
+      setRefundCard(card);
+    } catch (error) {
+      Toast.error(error instanceof Error ? error.message : t('该订单暂无可申请退款的商品'));
+    } finally {
+      setRefundBusy(false);
+    }
+  };
+
+  const decideRefund = async (decision: 'confirm' | 'dismiss') => {
+    if (!refundCard || refundBusy) return;
+    setRefundBusy(true);
+    try {
+      const { card } = await kefuRefundDecide(refundCard.confirmId, decision);
+      setRefundCard(card);
+      setMessages((prev) => [...prev, { key: nextKey(), role: 2, content: card.text }]);
+      if (card.status !== 'pending') setRefundOrderId('');
+    } catch (error) {
+      Toast.error(error instanceof Error ? error.message : t('提交失败'));
+    } finally {
+      setRefundBusy(false);
+    }
+  };
+
   return (
     <SideSheet
       visible={open}
@@ -253,6 +315,9 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
         <div className="guide-chat">
           <div className="guide-toolbar">
             <span className="guide-toolbar__hint">{t('平台导购 · 价格以商品页为准')}</span>
+            <Button theme="borderless" size="small" loading={handoffBusy} onClick={handoff}>
+              {t('转人工')}
+            </Button>
             <Button theme="borderless" size="small" onClick={newChat}>
               {t('新会话')}
             </Button>
@@ -305,6 +370,30 @@ export default function GuideChatPanel({ open, onClose }: GuideChatPanelProps) {
               ),
             )}
           </div>
+          <div className="guide-refundbar" style={{ display: 'flex', gap: 8, padding: '8px 12px 0' }}>
+            <Input
+              value={refundOrderId}
+              placeholder={t('退款代办：输入订单ID')}
+              onChange={(value) => setRefundOrderId(value.replace(/[^0-9]/g, ''))}
+              onEnterPress={prepareRefund}
+            />
+            <Button loading={refundBusy} disabled={!refundOrderId} onClick={prepareRefund}>
+              {t('申请退款')}
+            </Button>
+          </div>
+          {refundCard && refundCard.status === 'pending' ? (
+            <div className="guide-refundcard" style={{ margin: '8px 12px 0', padding: 12, border: '1px solid var(--semi-color-border)', borderRadius: 8 }}>
+              <div>{refundCard.text}</div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
+                <Button loading={refundBusy} onClick={() => decideRefund('dismiss')}>
+                  {t('再想想')}
+                </Button>
+                <Button theme="solid" type="primary" loading={refundBusy} onClick={() => decideRefund('confirm')}>
+                  {t(refundCard.confirmText || '确认申请')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <div className="guide-inputbar">
             <Input
               value={input}

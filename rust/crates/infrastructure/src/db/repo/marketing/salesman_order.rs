@@ -20,6 +20,27 @@ use nextrade_core::{Error, Result};
 /// `salesman_order` 固定 SELECT 列（12 列）。
 pub const ORDER_COLUMNS: &str = "salesman_order_id, order_id, salesman_id, amount, status, add_time, item_id, salesman_product_data, order_amount, salesman_settlement_data, settlement_time, product_id";
 
+
+/// 业绩结算导出行投影（v6 `SalesmanOrderExportVO` 11 列的数据来源）。
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct SalesmanOrderExportRow {
+    pub order_sn: Option<String>,
+    /// 成交金额 = 订单商品单价 × 数量（v6 口径，不计运费/税费/附加费）
+    pub total_product_money: Option<rust_decimal::Decimal>,
+    pub salesman_nickname: Option<String>,
+    pub salesman_username: Option<String>,
+    pub customer_nickname: Option<String>,
+    pub customer_username: Option<String>,
+    pub salesman_product_data: Option<String>,
+    pub salesman_level: Option<i32>,
+    pub group_name: Option<String>,
+    pub amount: Option<rust_decimal::Decimal>,
+    pub salesman_settlement_data: Option<String>,
+    pub status: Option<i32>,
+    /// 该订单最早一条售后的添加时间（退款时间，v6 口径）
+    pub refund_add_time: Option<i32>,
+}
+
 /// 业绩订单仓储。
 #[derive(Clone)]
 pub struct SalesmanOrderRepository {
@@ -233,6 +254,106 @@ impl SalesmanOrderRepository {
         let res = q.execute(&self.pool).await.map_err(map_err)?;
         Ok(res.rows_affected())
     }
+    /// 导出行查询：筛选口径与列表一致（salesmanId / 店铺范围 / orderIds /
+    /// status），勾选 ids 时再叠加 IN（不会导出范围外记录，v6 口径）。
+    /// `limit` 由服务层传上限+1 以判定超限。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn export_rows(
+        &self,
+        salesman_id: Option<i32>,
+        shop_id: Option<i32>,
+        order_ids: Option<&[i32]>,
+        status: Option<i32>,
+        ids: Option<&[i32]>,
+        sort_field: Option<&str>,
+        sort_order: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<SalesmanOrderExportRow>> {
+        let mut where_parts: Vec<String> = Vec::new();
+        if salesman_id.is_some() {
+            where_parts.push("so.salesman_id = ?".into());
+        }
+        if let Some(shop_id) = shop_id {
+            where_parts.push(format!("s.shop_id = {shop_id}"));
+        }
+        if let Some(oids) = order_ids {
+            if oids.is_empty() {
+                return Ok(Vec::new());
+            }
+            let ph = vec!["?"; oids.len()].join(", ");
+            where_parts.push(format!("so.order_id IN ({ph})"));
+        }
+        if status.filter(|v| *v != -1).is_some() {
+            where_parts.push("so.status = ?".into());
+        }
+        if let Some(ids) = ids.filter(|v| !v.is_empty()) {
+            let ph = vec!["?"; ids.len()].join(", ");
+            where_parts.push(format!("so.salesman_order_id IN ({ph})"));
+        }
+        let where_sql = if where_parts.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", where_parts.join(" AND "))
+        };
+        let column = resolve_sort_column(sort_field);
+        let dir = if sort_order.is_some_and(|o| o.eq_ignore_ascii_case("asc")) {
+            "ASC"
+        } else {
+            "DESC"
+        };
+        let sql = crate::db::to_pg_placeholders(&format!(
+            "SELECT o.order_sn AS order_sn, \
+             (oi.price * oi.quantity) AS total_product_money, \
+             su.nickname AS salesman_nickname, su.username AS salesman_username, \
+             cu.nickname AS customer_nickname, cu.username AS customer_username, \
+             so.salesman_product_data AS salesman_product_data, \
+             s.level AS salesman_level, g.group_name AS group_name, \
+             so.amount AS amount, \
+             so.salesman_settlement_data AS salesman_settlement_data, \
+             so.status AS status, af.add_time AS refund_add_time \
+             FROM salesman_order so \
+             LEFT JOIN \"order\" o ON o.order_id = so.order_id \
+             LEFT JOIN order_item oi ON oi.item_id = so.item_id \
+             LEFT JOIN salesman s ON s.salesman_id = so.salesman_id \
+             LEFT JOIN salesman_group g ON g.group_id = s.group_id AND s.group_id > 0 \
+             LEFT JOIN \"user\" su ON su.user_id = s.user_id \
+             LEFT JOIN \"user\" cu ON cu.user_id = o.user_id \
+             LEFT JOIN LATERAL (SELECT add_time FROM aftersales \
+               WHERE order_id = so.order_id ORDER BY aftersale_id ASC LIMIT 1) af ON TRUE \
+             {where_sql} ORDER BY so.{column} {dir} LIMIT ?"
+        ));
+        let mut q = sqlx::query_as::<_, SalesmanOrderExportRow>(&sql);
+        if let Some(v) = salesman_id {
+            q = q.bind(v);
+        }
+        if let Some(oids) = order_ids {
+            for id in oids {
+                q = q.bind(*id);
+            }
+        }
+        if let Some(v) = status.filter(|v| *v != -1) {
+            q = q.bind(v);
+        }
+        if let Some(ids) = ids.filter(|v| !v.is_empty()) {
+            for id in ids {
+                q = q.bind(*id);
+            }
+        }
+        q.bind(limit.max(1)).fetch_all(&self.pool).await.map_err(map_err)
+    }
+
+    /// config 单值（导出收益组成金额单位 dollarSignCn 等）。
+    pub async fn find_config_val(&self, biz_code: &str) -> Result<Option<String>> {
+        let row: Option<(Option<String>,)> = sqlx::query_as(
+            "SELECT biz_val FROM config WHERE biz_code = $1 AND is_del = 0 LIMIT 1",
+        )
+        .bind(biz_code)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row.and_then(|r| r.0))
+    }
+
 }
 
 /// 排序字段白名单（`salesman_order` 实存列；未知回退主键）。

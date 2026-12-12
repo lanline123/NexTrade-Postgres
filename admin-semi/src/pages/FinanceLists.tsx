@@ -857,9 +857,47 @@ export function OrderInvoiceList() {
         ]}
         columns={columns}
         rowActions={(row) => (
-          <Button theme="borderless" size="small" onClick={() => void openEdit(row)}>
-            {Number(row.status) === 0 ? t('开票') : t('编辑')}
-          </Button>
+          <>
+            <Button theme="borderless" size="small" onClick={() => void openEdit(row)}>
+              {Number(row.status) === 0 ? t('开票') : t('编辑')}
+            </Button>
+            {Number(row.invoiceMode) === 2 && [3, 6].includes(Number(row.applyStatus)) ? (
+              <>
+                <Button
+                  theme="borderless"
+                  size="small"
+                  onClick={() =>
+                    void apiPost('/finance/orderInvoice/autoIssue', { id: row.id, force: true })
+                      .then((r: any) => {
+                        Toast.success({ content: String(r?.message || t('已触发自动开票')) });
+                        setReloadToken((token) => token + 1);
+                      })
+                      .catch((error: unknown) =>
+                        Toast.error({ content: error instanceof Error ? error.message : t('自动开票失败') }),
+                      )
+                  }
+                >
+                  {t('自动开票')}
+                </Button>
+                <Button
+                  theme="borderless"
+                  size="small"
+                  onClick={() =>
+                    void apiPost('/finance/orderInvoice/toManual', { id: row.id })
+                      .then(() => {
+                        Toast.success({ content: t('已转手动开票') });
+                        setReloadToken((token) => token + 1);
+                      })
+                      .catch((error: unknown) =>
+                        Toast.error({ content: error instanceof Error ? error.message : t('操作失败') }),
+                      )
+                  }
+                >
+                  {t('转手动')}
+                </Button>
+              </>
+            ) : null}
+          </>
         )}
       />
       <Modal

@@ -79,6 +79,14 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/user/aftersales/feedback", post(aftersales_feedback))
         .route("/user/aftersales/cancel", post(aftersales_cancel))
         .route("/user/aftersales/confirmExchange", post(aftersales_confirm_exchange))
+        .route(
+            "/user/aftersales/shippingRefundOptions",
+            get(shipping_refund_options),
+        )
+        .route(
+            "/user/aftersales/applyShippingRefund",
+            post(apply_shipping_refund),
+        )
         .layer(middleware::from_fn_with_state(
             state.jwt.clone(),
             optional_auth,
@@ -391,4 +399,53 @@ async fn aftersales_confirm_exchange(
         .confirm_exchange(aftersale_id, user_id)
         .await?;
     ok("确认成功")
+}
+
+/// `GET /api/user/aftersales/shippingRefundOptions?orderId=`：单独退运费额度
+/// （v6.0.1 部分退款运费范围）。
+async fn shipping_refund_options(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Query(q): Query<ConfigQuery>,
+) -> ApiResult<nextrade_services::trade::parcel_invoice::ShippingRefundOptions> {
+    let user_id = current_user_id(&auth)?;
+    let order_id = q
+        .order_id
+        .filter(|id| *id > 0)
+        .ok_or_else(|| AppError(Error::Validation("订单ID不能为空".into())))?;
+    ok(state
+        .trade
+        .parcel_invoice
+        .shipping_refund_options(user_id, order_id)
+        .await?)
+}
+
+/// 单独退运费申请参数。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShippingRefundParam {
+    order_id: i32,
+    refund_amount: rust_decimal::Decimal,
+    aftersale_reason: Option<String>,
+    description: Option<String>,
+}
+
+/// `POST /api/user/aftersales/applyShippingRefund`：申请单独退运费（人工审核）。
+async fn apply_shipping_refund(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Json(param): Json<ShippingRefundParam>,
+) -> ApiResult<i32> {
+    let user_id = current_user_id(&auth)?;
+    ok(state
+        .trade
+        .parcel_invoice
+        .apply_shipping_refund(
+            user_id,
+            param.order_id,
+            param.refund_amount,
+            param.aftersale_reason.as_deref(),
+            param.description.as_deref(),
+        )
+        .await?)
 }

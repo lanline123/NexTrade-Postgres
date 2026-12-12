@@ -254,6 +254,42 @@ pub struct MessageTypeDetailDTO {
     pub template_message: std::collections::HashMap<String, MessageTemplateDTO>,
 }
 
+// ————————————————————— 短信发送记录 —————————————————————
+
+/// 短信发送记录查询（`sms_log`，原版有·v5.8.67 商家短信全链）。
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SmsLogListQuery {
+    /// 接收号码（模糊匹配）。
+    pub mobile: Option<String>,
+    /// 状态：1 成功 / 0 失败；`None` 不过滤。
+    pub status: Option<i32>,
+    /// 页码，从 1 开始。
+    pub page: Option<u64>,
+    /// 每页条数（默认 15，上限 100）。
+    #[serde(rename = "pageSize", alias = "size")]
+    pub page_size: Option<u64>,
+}
+
+/// 短信发送记录 VO（`sms_log` 行）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SmsLogVO {
+    pub sms_id: i32,
+    /// 关联会员 ID（商家短信为下单会员）。
+    pub user_id: i32,
+    /// 接收号码。
+    pub mobile: String,
+    /// 发送时间（秒级时间戳）。
+    pub send_time: i32,
+    /// 模板渲染文案。
+    pub content: String,
+    /// 状态：1 成功 / 0 失败。
+    pub status: i32,
+    /// 失败原因（成功为空串）。
+    pub error_content: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

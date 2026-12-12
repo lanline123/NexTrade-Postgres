@@ -115,6 +115,10 @@ export interface ListPageProps<T = any> {
   onDataLoaded?: (info: { total: number; rows: T[] }) => void;
   /** 筛选值变化通知（导出等页外动作按当前筛选走）。 */
   onFiltersChange?: (filters: Record<string, any>) => void;
+  /** 筛选值变化时通知外部（如导出叠加当前筛选）；不传行为不变。 */
+  onFilterChange?: (filterValues: Record<string, any>) => void;
+  /** 勾选变化时通知外部（如导出只导勾选）；不传行为不变。 */
+  onSelectionChange?: (selectedKeys: Array<string | number>) => void;
   /** 点击「重置」清空框架内筛选时同步通知外部筛选（如外部持有的店铺筛选一并回全部）。 */
   onReset?: () => void;
   editRequest?: T | null;

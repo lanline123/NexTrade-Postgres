@@ -238,6 +238,253 @@ pub fn article_last_update_millis(add_time: i32) -> Option<i64> {
     Some(if v < MILLIS_THRESHOLD { v * 1000 } else { v })
 }
 
+// ——————————————————————————————————————————————
+// 收录检查 / 内容排查（原版有 · v6.0.1，SeoIndexingService / SeoIssueService）
+// ——————————————————————————————————————————————
+//
+// v6 口径：收录检查六项（robots/sitemap/ssr/notFound/verification/
+// mobileRedirect，status = pass/fail/unchecked）；内容排查问题标记
+// too_long / no_description / no_slug（标题显示长度 > 60 或描述 > 160，
+// 中文按 2）。NexTrade 无 v6 的 seo_issue 落表与 TDK 模板渲染，且商品/
+// 文章无 seo_title 列，故在此基础上按任务口径补 no_title /
+// duplicate_title / no_keywords（缺 TDK），有效标题取
+// seo_title（分类）或名称本身，描述取 product_brief / category_desc /
+// article.description，关键词取 keywords 列。问题实时计算、不落表，
+// 无需迁移（与 v6 落表 + 异步重算的差异见服务层注释）。
+
+/// 标题显示长度上限（v6 `SeoDefaults.TITLE_MAX`）。
+pub const SEO_TITLE_MAX: usize = 60;
+/// 描述显示长度上限（v6 `SeoDefaults.DESCRIPTION_MAX`）。
+pub const SEO_DESCRIPTION_MAX: usize = 160;
+
+pub const ISSUE_NO_TITLE: &str = "no_title";
+pub const ISSUE_DUPLICATE_TITLE: &str = "duplicate_title";
+pub const ISSUE_TOO_LONG: &str = "too_long";
+pub const ISSUE_NO_DESCRIPTION: &str = "no_description";
+pub const ISSUE_NO_KEYWORDS: &str = "no_keywords";
+pub const ISSUE_NO_SLUG: &str = "no_slug";
+
+/// 全部问题类型（筛选白名单）。
+pub const SEO_ISSUE_TYPES: [&str; 6] = [
+    ISSUE_NO_TITLE,
+    ISSUE_DUPLICATE_TITLE,
+    ISSUE_TOO_LONG,
+    ISSUE_NO_DESCRIPTION,
+    ISSUE_NO_KEYWORDS,
+    ISSUE_NO_SLUG,
+];
+
+/// 收录检查六项 key（v6 顺序）。
+pub const SEO_CHECK_KEYS: [&str; 6] = [
+    "robots",
+    "sitemap",
+    "ssr",
+    "notFound",
+    "verification",
+    "mobileRedirect",
+];
+
+/// 显示长度：宽字符（CJK 等）按 2、其余按 1（v6
+/// `SeoTemplateRenderer.displayLength` 口径的近似：以 Unicode 宽字符
+/// 区间判定，覆盖汉字/假名/谚文/全角符号）。
+#[must_use]
+pub fn display_length(text: &str) -> usize {
+    text.chars().map(|c| if is_wide(c) { 2 } else { 1 }).sum()
+}
+
+fn is_wide(c: char) -> bool {
+    let cp = c as u32;
+    matches!(cp,
+        0x1100..=0x115F | 0x2E80..=0x303E | 0x3041..=0x33FF | 0x3400..=0x4DBF
+        | 0x4E00..=0x9FFF | 0xA000..=0xA4CF | 0xAC00..=0xD7A3 | 0xF900..=0xFAFF
+        | 0xFE30..=0xFE6F | 0xFF00..=0xFF60 | 0xFFE0..=0xFFE6
+        | 0x20000..=0x2FFFD | 0x30000..=0x3FFFD)
+}
+
+/// 内容排查入参（v6 `SeoIssuePageQuery` + keyword/page/size）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SeoIssueQuery {
+    /// product / category / article（空或非法回落 product，同 v6）
+    pub object_type: Option<String>,
+    /// 空为全部，或 [`SEO_ISSUE_TYPES`] 之一（非法值按全部处理）
+    pub issue_type: Option<String>,
+    pub keyword: Option<String>,
+    pub page: Option<u64>,
+    #[serde(alias = "pageSize")]
+    pub size: Option<u64>,
+}
+
+/// 内容排查列表项（v6 `SeoIssueVO` 字段 + keywords/description 供后台定位）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoIssueVO {
+    pub object_type: String,
+    pub object_id: i32,
+    pub name: String,
+    pub image: Option<String>,
+    pub sn: Option<String>,
+    pub issues: Vec<String>,
+    pub seo_identification: Option<String>,
+    pub url: String,
+    pub seo_title: Option<String>,
+    /// 店面实际输出标题（seo_title 或名称）
+    pub title: String,
+    pub title_length: usize,
+    pub description_length: usize,
+    pub keywords: Option<String>,
+    pub description: Option<String>,
+}
+
+/// 计算单个对象的问题标记（纯函数）。
+///
+/// `slug_required`：该类型 SEO 链接开关已开启（商品 seoProductEnable /
+/// 分类 seoCategoryEnable；文章无 slug 恒 false）。
+/// `duplicate_title`：同类型可索引范围内有效标题重复（仓储 EXISTS 判定）。
+#[must_use]
+pub fn compute_seo_issues(
+    title: &str,
+    description: Option<&str>,
+    keywords: Option<&str>,
+    slug: Option<&str>,
+    slug_required: bool,
+    duplicate_title: bool,
+) -> Vec<String> {
+    let mut issues = Vec::new();
+    let title = title.trim();
+    if title.is_empty() {
+        issues.push(ISSUE_NO_TITLE.to_string());
+    } else if duplicate_title {
+        issues.push(ISSUE_DUPLICATE_TITLE.to_string());
+    }
+    let desc = description.map(str::trim).filter(|s| !s.is_empty());
+    if display_length(title) > SEO_TITLE_MAX
+        || desc.is_some_and(|d| display_length(d) > SEO_DESCRIPTION_MAX)
+    {
+        issues.push(ISSUE_TOO_LONG.to_string());
+    }
+    if desc.is_none() {
+        issues.push(ISSUE_NO_DESCRIPTION.to_string());
+    }
+    if keywords.map(str::trim).filter(|s| !s.is_empty()).is_none() {
+        issues.push(ISSUE_NO_KEYWORDS.to_string());
+    }
+    if slug_required && slug.map(str::trim).filter(|s| !s.is_empty()).is_none() {
+        issues.push(ISSUE_NO_SLUG.to_string());
+    }
+    issues
+}
+
+/// 收录检查单项（v6 `SeoIndexingCheckItem`）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoIndexingCheckItem {
+    pub key: String,
+    /// pass / fail / unchecked
+    pub status: String,
+    pub reason: String,
+}
+
+impl SeoIndexingCheckItem {
+    #[must_use]
+    pub fn new(key: &str, status: &str, reason: impl Into<String>) -> Self {
+        Self { key: key.into(), status: status.into(), reason: reason.into() }
+    }
+    #[must_use]
+    pub fn pass(key: &str) -> Self { Self::new(key, "pass", "") }
+    #[must_use]
+    pub fn fail(key: &str, reason: impl Into<String>) -> Self { Self::new(key, "fail", reason) }
+    #[must_use]
+    pub fn unchecked(key: &str, reason: impl Into<String>) -> Self {
+        Self::new(key, "unchecked", reason)
+    }
+}
+
+/// 收录检查结果（v6 `SeoIndexingCheckVO`）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoIndexingCheckVO {
+    pub checked_at: String,
+    pub reachable: bool,
+    pub static_deploy: bool,
+    pub items: Vec<SeoIndexingCheckItem>,
+}
+
+/// 收录概览（v6 `SeoIndexingVO` 的 NexTrade 子集：sitemap 地址 + 可索引
+/// 计数 + robots 预览；移动适配表/百度规则无对应配置，不伪造）。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoIndexingVO {
+    pub pc_domain: String,
+    pub sitemap_url: String,
+    pub robots_url: String,
+    pub counts: SeoIndexingCounts,
+    /// 各类型内容问题对象数（实时计算口径与 issues 列表一致）
+    pub issue_counts: SeoIndexingCounts,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoIndexingCounts {
+    pub product: i64,
+    pub category: i64,
+    pub article: i64,
+    pub brand: i64,
+}
+
+/// 规范化 PC 域名为 origin：补协议（缺省 https）、去尾斜杠/路径；
+/// 非 http(s)、含账号信息或无 host 返回 None（防 SSRF 误用：检查目标
+/// 只能是管理员配置的店面域名本身）。
+#[must_use]
+pub fn normalize_pc_origin(raw: Option<&str>) -> Option<String> {
+    let text = raw.map(str::trim).filter(|s| !s.is_empty())?;
+    let with_scheme = if text.contains("://") {
+        text.to_string()
+    } else {
+        format!("https://{text}")
+    };
+    let (scheme, rest) = with_scheme.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') || authority.contains(char::is_whitespace) {
+        return None;
+    }
+    // host[:port] 基本形态校验（域名/IP/localhost 均可，端口须为数字）
+    let host = match authority.rsplit_once(':') {
+        Some((h, port)) if !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) => h,
+        _ => authority,
+    };
+    if host.is_empty()
+        || !host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '[' | ']' | ':'))
+    {
+        return None;
+    }
+    Some(format!("{scheme}://{authority}"))
+}
+
+/// HTML 文本包含判定（原文或常见转义形态，v6 SeoIndexingSupport）。
+#[must_use]
+pub fn html_contains_text(html: &str, text: &str) -> bool {
+    let value = text.trim();
+    if value.is_empty() {
+        return false;
+    }
+    if html.contains(value) {
+        return true;
+    }
+    let escaped = value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;");
+    html.contains(&escaped) || html.contains(&value.replace('\'', "&#x27;"))
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,5 +676,47 @@ mod tests {
         assert_eq!(q.chinese_text.as_deref(), Some("手机"));
         let q: TranslateSeoQuery = serde_json::from_value(json!({})).unwrap();
         assert_eq!(q.chinese_text, None);
+    }
+
+    // ————— 收录检查 / 内容排查 —————
+
+    #[test]
+    fn display_length_counts_cjk_as_two() {
+        assert_eq!(display_length(""), 0);
+        assert_eq!(display_length("abc"), 3);
+        assert_eq!(display_length("动力电池"), 8);
+        assert_eq!(display_length("a电b"), 4);
+    }
+
+    #[test]
+    fn compute_issues_covers_all_types() {
+        let long_title = "电".repeat(31); // 显示长度 62 > 60
+        let issues = compute_seo_issues(&long_title, None, Some(" "), None, true, true);
+        assert_eq!(issues, vec!["duplicate_title", "too_long", "no_description", "no_keywords", "no_slug"]);
+        assert_eq!(compute_seo_issues("  ", Some("描述"), Some("词"), Some("slug"), true, false), vec!["no_title"]);
+        assert!(compute_seo_issues("正常标题", Some("正常描述"), Some("关键词"), None, false, false).is_empty());
+        // 描述过长（81 个汉字 = 162 > 160）
+        let long_desc = "描".repeat(81);
+        assert_eq!(compute_seo_issues("标题", Some(&long_desc), Some("词"), Some("s"), true, false), vec!["too_long"]);
+    }
+
+    #[test]
+    fn normalize_origin_validates_scheme_and_host() {
+        assert_eq!(normalize_pc_origin(Some("battery.recy.cc")).as_deref(), Some("https://battery.recy.cc"));
+        assert_eq!(normalize_pc_origin(Some("https://battery.recy.cc/")).as_deref(), Some("https://battery.recy.cc"));
+        assert_eq!(normalize_pc_origin(Some("http://127.0.0.1:3005/path")).as_deref(), Some("http://127.0.0.1:3005"));
+        assert_eq!(normalize_pc_origin(Some("")), None);
+        assert_eq!(normalize_pc_origin(None), None);
+        assert_eq!(normalize_pc_origin(Some("ftp://example.com")), None);
+        assert_eq!(normalize_pc_origin(Some("https://user:pass@example.com")), None);
+        assert_eq!(normalize_pc_origin(Some("https://exa mple.com")), None);
+    }
+
+    #[test]
+    fn html_contains_text_handles_escapes() {
+        assert!(html_contains_text("<title>万物新生</title>", "万物新生"));
+        assert!(html_contains_text("<title>A &amp; B</title>", "A & B"));
+        assert!(!html_contains_text("<title>x</title>", "万物新生"));
+        assert!(!html_contains_text("<title>x</title>", " "));
     }
 }

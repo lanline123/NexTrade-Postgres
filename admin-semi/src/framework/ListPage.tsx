@@ -111,6 +111,8 @@ export default function ListPage<T extends Record<string, any>>({
   filterLayout = 'inline',
   onDataLoaded,
   onFiltersChange,
+  onFilterChange,
+  onSelectionChange,
   onReset,
   editRequest,
   onEditRequestHandled,
@@ -135,6 +137,14 @@ export default function ListPage<T extends Record<string, any>>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterValues]);
   const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([]);
+  useEffect(() => {
+    onFilterChange?.(filterValues);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterValues]);
+  useEffect(() => {
+    onSelectionChange?.(selectedKeys);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedKeys]);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const [drawerVisible, setDrawerVisible] = useState(false);

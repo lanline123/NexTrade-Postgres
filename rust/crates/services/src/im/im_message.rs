@@ -50,6 +50,30 @@ use nextrade_infrastructure::db::repo::im::im_message::{
 };
 use nextrade_infrastructure::db::Repositories;
 
+/// 转人工结果（能力批 C2-A，【原版有·v6.0.1】AiSessionVO.Reception 同口径）。
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HandoffOutcome {
+    pub conversation_id: i32,
+    pub shop_id: i32,
+    /// human 已分到客服 / queue 待接入队列 / offline 无人在线（留言）。
+    pub reception: String,
+    pub servant_id: i32,
+}
+
+/// 接待状态判定：已分配在线客服 → human；未分配但有忙碌客服（手动接入
+/// 队列有人值守）→ queue；其余 → offline。
+#[must_use]
+pub fn reception_state(servant_id: i32, has_busy_servant: bool) -> &'static str {
+    if servant_id > 0 {
+        "human"
+    } else if has_busy_servant {
+        "queue"
+    } else {
+        "offline"
+    }
+}
+
 /// IM 消息（ImMessageController） 域服务。
 pub struct ImMessageService {
     repos: Arc<Repositories>,
@@ -300,6 +324,85 @@ impl ImMessageService {
             }
         }
         Ok(vo)
+    }
+
+    /// 买家转人工（能力批 C2-A，【原版有·v6.0.1】AiHandoffService.byBuyer）：
+    /// 复用 send 的会话接入/创建/重新激活口径（客服分配、手动接入队列、
+    /// 老客户优先），不另造分配逻辑。`summary`（AI 会话摘要）以系统消息
+    /// （type=3）带入会话，客服接入即可见上下文；无摘要不写消息。
+    pub async fn handoff_as_user(
+        &self,
+        user_id: i32,
+        shop_id: i32,
+        summary: Option<&str>,
+        user_from_header: Option<String>,
+    ) -> Result<HandoffOutcome> {
+        if user_id == 0 {
+            return Err(Error::biz(401, "token数据验证失败"));
+        }
+        let (conversation_id, servant_id, user_from) = match self
+            .repo()
+            .find_conversation_by_user_shop(user_id, shop_id)
+            .await?
+        {
+            Some(conv) => {
+                let conv = self.activate_conversation_if_needed(conv, shop_id).await?;
+                (conv.id, conv.last_servant_id.unwrap_or(0), conv.user_from)
+            }
+            None => {
+                self.create_conversation(user_id, shop_id, user_from_header.as_deref())
+                    .await?
+            }
+        };
+        if let Some(text) = summary.map(str::trim).filter(|s| !s.is_empty()) {
+            let content = serde_json::json!({
+                "messageType": "text",
+                "content": format!("【AI 转人工摘要】{}", text.chars().take(2000).collect::<String>()),
+            });
+            let msg = NewMessage {
+                conversation_id: Some(conversation_id),
+                content: Some(content.to_string()),
+                message_type: "text".to_string(),
+                msg_type: 3, // 系统消息
+                user_id: Some(user_id),
+                servant_id: Some(servant_id),
+                send_time: now_seconds(),
+                shop_id,
+                user_from: user_from.clone(),
+            };
+            let id = self.repo().insert_message(&msg).await?;
+            let _ = self
+                .repo()
+                .touch_conversation(conversation_id, msg.send_time)
+                .await;
+            if servant_id > 0 {
+                if let Ok(Some(row)) = self.repo().find_message(id).await {
+                    if let Ok(vo) = self.build_send_vo(&row).await {
+                        let payload =
+                            serde_json::json!({"type":"message","data":[vo]}).to_string();
+                        nextrade_security::ws_registry::send_to_user(
+                            &nextrade_security::ws_registry::user_key(
+                                true,
+                                &servant_id.to_string(),
+                            ),
+                            &payload,
+                        );
+                    }
+                }
+            }
+        }
+        let has_busy = servant_id == 0
+            && self
+                .repo()
+                .shop_has_servant_status(shop_id, 2)
+                .await
+                .unwrap_or(false);
+        Ok(HandoffOutcome {
+            conversation_id,
+            shop_id,
+            reception: reception_state(servant_id, has_busy).to_string(),
+            servant_id,
+        })
     }
 
     /// 自动回复（替代 Java RabbitMQ 延迟队列，立即写入并 WS 推送）。
@@ -967,6 +1070,14 @@ fn empty_page(paging: &nextrade_core::models::im::im_message::BasePageParams) ->
 mod tests {
     use super::*;
     use nextrade_core::models::im::im_message::BasePageParams;
+
+    #[test]
+    fn reception_state_three_way() {
+        assert_eq!(reception_state(7, false), "human");
+        assert_eq!(reception_state(7, true), "human");
+        assert_eq!(reception_state(0, true), "queue");
+        assert_eq!(reception_state(0, false), "offline");
+    }
 
     #[test]
     fn order_by_defaults_to_id_desc_like_java() {

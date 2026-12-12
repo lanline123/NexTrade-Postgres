@@ -234,3 +234,34 @@ export function streamGuideChat(
     abort: () => controller.abort(),
   };
 }
+
+/** AI 智能客服（C2-A，【原版有·v6.0.1】）：转人工 + 退款代办确认卡。 */
+export interface KefuHandoff {
+  conversationId: number;
+  shopId: number;
+  /** human 已分到客服 / queue 待接入 / offline 无人在线 */
+  reception: string;
+  servantId: number;
+}
+
+export interface KefuAgentCard {
+  kind: string;
+  action: string;
+  confirmId: string;
+  orderId: number;
+  status: string;
+  text: string;
+  confirmText: string;
+  refundAmount?: string | null;
+  aftersaleId?: number | null;
+  expiresAt: number;
+}
+
+export const kefuHandoff = (shopId: number, summary?: string) =>
+  apiPost<KefuHandoff>('ai/kefu/handoff', { shopId, summary });
+
+export const kefuRefundPrepare = (shopId: number, orderId: number) =>
+  apiPost<{ card: KefuAgentCard }>('ai/kefu/refund/prepare', { shopId, orderId });
+
+export const kefuRefundDecide = (confirmId: string, decision: 'confirm' | 'dismiss') =>
+  apiPost<{ card: KefuAgentCard }>('ai/kefu/refund/decide', { confirmId, decision });

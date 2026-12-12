@@ -300,9 +300,18 @@ export function ShopTeamSettings() {
   const [values, setValues] = useState<{
     status: number;
     kefuPhone: string;
+    smsMobileAreaCode: string;
+    smsMobile: string;
     kefuInlet: number[];
     shopShowCategory: number[];
-  }>({ status: 1, kefuPhone: '', kefuInlet: [], shopShowCategory: [] });
+  }>({
+    status: 1,
+    kefuPhone: '',
+    smsMobileAreaCode: '',
+    smsMobile: '',
+    kefuInlet: [],
+    shopShowCategory: [],
+  });
   const [categories, setCategories] = useState<Array<{ categoryId: number; categoryName: string }>>([]);
 
   useEffect(() => {
@@ -326,6 +335,8 @@ export function ShopTeamSettings() {
         setValues({
           status: Number(detail?.status ?? 1),
           kefuPhone: detail?.kefuPhone || '',
+          smsMobileAreaCode: detail?.smsMobileAreaCode || '',
+          smsMobile: detail?.smsMobile || '',
           kefuInlet: inlet,
           shopShowCategory: showCategory,
         });
@@ -357,12 +368,29 @@ export function ShopTeamSettings() {
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
   const save = async () => {
+    // 商家短信号码校验（原版有·v5.8.67）：留空不接收；区号空/86 按国内
+    // 1[3-9] 11 位，其他区号号码 4~15 位数字（与后端同一口径）。
+    const digitsOnly = (v: string) => v.replace(/\D/g, '');
+    const smsMobile = digitsOnly(values.smsMobile);
+    const smsMobileAreaCode = digitsOnly(values.smsMobileAreaCode);
+    if (smsMobile) {
+      const valid =
+        !smsMobileAreaCode || smsMobileAreaCode === '86'
+          ? /^1[3-9]\d{9}$/.test(smsMobile)
+          : /^\d{1,4}$/.test(smsMobileAreaCode) && /^\d{4,15}$/.test(smsMobile);
+      if (!valid) {
+        Toast.error({ content: t('请输入正确的手机号码') });
+        return;
+      }
+    }
     setSaving(true);
     try {
       await apiPost('/merchant/shop/setting', {
         shopId,
         status: values.status,
         kefuPhone: values.kefuPhone,
+        smsMobileAreaCode: smsMobile ? smsMobileAreaCode : '',
+        smsMobile,
         kefuInlet: values.kefuInlet,
         shopShowCategory: values.shopShowCategory,
       });
@@ -397,6 +425,29 @@ export function ShopTeamSettings() {
                 onChange={(next) => setValues((c) => ({ ...c, kefuPhone: next }))}
                 placeholder={t('请输入客服电话')}
               />
+            </div>
+            <div className="shop-team-row">
+              <label>{t('商家短信号码')}</label>
+              <div>
+                <Space>
+                  <Input
+                    style={{ width: 90 }}
+                    value={values.smsMobileAreaCode}
+                    onChange={(next) => setValues((c) => ({ ...c, smsMobileAreaCode: next }))}
+                    placeholder={t('区号')}
+                    aria-label={t('区号')}
+                  />
+                  <Input
+                    style={{ width: 220 }}
+                    value={values.smsMobile}
+                    onChange={(next) => setValues((c) => ({ ...c, smsMobile: next }))}
+                    placeholder={t('请输入商家短信号码')}
+                  />
+                </Space>
+                <div style={{ color: 'var(--semi-color-text-2)', fontSize: 12, marginTop: 4 }}>
+                  {t('用于接收本店订单的短信通知，留空则不接收')}
+                </div>
+              </div>
             </div>
             <div className="shop-team-row">
               <label>{t('客服入口页面')}</label>

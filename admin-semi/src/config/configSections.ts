@@ -245,7 +245,9 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "langOn",
         "langType",
         "langVolcengineAccessKey",
-        "langVolcengineSecret"
+        "langVolcengineSecret",
+        "langBailianApiKey",
+        "langBailianModel"
       ]
     },
     {
@@ -350,6 +352,59 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "twitterLoginOn",
         "twitterClientId",
         "twitterClientSecret"
+      ]
+    },
+    {
+      "title": "Apple 登录",
+      "fields": [
+        "appleLoginOn",
+        "appleClientId",
+        "appleTeamId",
+        "appleKeyId",
+        "applePrivateKey",
+        "appleRedirectUri"
+      ]
+    },
+    {
+      "title": "Microsoft 登录",
+      "fields": [
+        "microsoftLoginOn",
+        "microsoftClientId",
+        "microsoftClientSecret",
+        "microsoftTenantId"
+      ]
+    },
+    {
+      "title": "TikTok 登录",
+      "fields": [
+        "tiktokLoginOn",
+        "tiktokClientKey",
+        "tiktokClientSecret"
+      ]
+    },
+    {
+      "title": "Amazon 登录",
+      "fields": [
+        "amazonLoginOn",
+        "amazonClientId",
+        "amazonClientSecret"
+      ]
+    },
+    {
+      "title": "PayPal 登录",
+      "fields": [
+        "paypalLoginOn",
+        "paypalLoginClientId",
+        "paypalLoginClientSecret",
+        "paypalLoginSandbox"
+      ]
+    },
+    {
+      "title": "Instagram 登录",
+      "fields": [
+        "instagramLoginOn",
+        "instagramClientId",
+        "instagramClientSecret"
       ]
     }
   ],

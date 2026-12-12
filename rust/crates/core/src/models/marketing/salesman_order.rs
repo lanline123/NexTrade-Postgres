@@ -72,6 +72,9 @@ pub struct SalesmanOrderListQuery {
     pub order_time_end: Option<String>,
     pub is_export: Option<i32>,
     pub range: Option<String>,
+    /// 勾选的业绩记录 ID（仅导出使用；`ids=1,2,3` 逗号串或重复参数均可）
+    #[serde(default, deserialize_with = "de_ids")]
+    pub ids: Option<Vec<i32>>,
     pub salesman_id: Option<i32>,
     pub page: Option<u64>,
     #[serde(rename = "pageSize", alias = "size")]
@@ -151,6 +154,144 @@ pub fn parse_time(raw: Option<&str>) -> Option<i64> {
         .map(|v| v.timestamp())
 }
 
+
+/// `ids` 查询参数解析：逗号串（`ids=1,2`）/ 单值 / JSON 数组均可，
+/// 非法片段忽略、去重保序（v6 export 对 ids distinct）。
+fn de_ids<'de, D>(deserializer: D) -> Result<Option<Vec<i32>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        List(Vec<i32>),
+        Text(String),
+        Num(i32),
+    }
+    let raw = Option::<Raw>::deserialize(deserializer)?;
+    let mut out: Vec<i32> = Vec::new();
+    let mut push = |v: i32| {
+        if v > 0 && !out.contains(&v) {
+            out.push(v);
+        }
+    };
+    match raw {
+        None => return Ok(None),
+        Some(Raw::List(list)) => list.into_iter().for_each(&mut push),
+        Some(Raw::Num(n)) => push(n),
+        Some(Raw::Text(text)) => text
+            .split(',')
+            .filter_map(|p| p.trim().parse::<i32>().ok())
+            .for_each(&mut push),
+    }
+    Ok(if out.is_empty() { None } else { Some(out) })
+}
+
+// ————————————————— 业绩结算 Excel 导出（原版有 · v5.8.68） —————————————————
+//
+// v6 `SalesmanOrderExportVO` 11 列（审计称 10 列，实测字段 11 个，
+// 以原版源码为准）：列名/顺序/显示文字与后台业绩结算列表一致。
+
+/// 导出表头（v6 ExportVO 顺序）。
+pub const EXPORT_HEADERS: [&str; 11] = [
+    "订单号", "成交金额", "分销员", "客户", "收益类型", "收益组成",
+    "所属分组", "收益", "结算方式", "结算状态", "退款时间",
+];
+
+/// 单次导出上限（v6 `EXPORT_MAX_ROWS`）。
+pub const EXPORT_MAX_ROWS: usize = 10_000;
+pub const MSG_EXPORT_EMPTY: &str = "没有可导出的记录";
+
+/// 金额两位小数文本（v6 scaleMoney HALF_UP；build_xlsx 为文本单元格）。
+#[must_use]
+pub fn format_money(value: Option<Decimal>) -> String {
+    use rust_decimal::RoundingStrategy;
+    value
+        .map(|v| v.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero).to_string())
+        .unwrap_or_default()
+}
+
+/// 结算方式文案：有结算快照时 settlementType=1 系统结算、其余人工结算，
+/// 无快照/解析失败 "--"（v6 buildExportList 口径）。
+#[must_use]
+pub fn settlement_type_text(settlement_data: Option<&str>) -> String {
+    let Some(raw) = settlement_data.map(str::trim).filter(|s| !s.is_empty()) else {
+        return "--".into();
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return "--".into();
+    };
+    match v.get("settlementType").and_then(serde_json::Value::as_i64) {
+        Some(1) => "系统结算".into(),
+        Some(_) => "人工结算".into(),
+        None => "--".into(),
+    }
+}
+
+/// 收益组成文案（v6 buildExportProfitComposition）：解析
+/// salesman_product_data 快照的 commissionData，按快照分销员等级
+/// （无快照等级用当前等级）匹配佣金率；父级记录（orderSaleType=2）
+/// 用 downSalesmanRate；commissionType=3 为固定金额，其余为比例。
+#[must_use]
+pub fn profit_composition(
+    product_data: Option<&str>,
+    current_level: Option<i32>,
+    amount_unit: &str,
+) -> String {
+    let Some(raw) = product_data.map(str::trim).filter(|s| !s.is_empty()) else {
+        return "--".into();
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return "--".into();
+    };
+    let Some(commission) = v.get("commissionData").and_then(|c| c.as_array()) else {
+        return "--".into();
+    };
+    let snapshot = v.get("salesman");
+    let match_level = snapshot
+        .and_then(|s| s.get("level"))
+        .and_then(serde_json::Value::as_i64)
+        .map(|n| n as i32)
+        .or(current_level);
+    let Some(match_level) = match_level else { return "--".into() };
+    let is_parent = snapshot
+        .and_then(|s| s.get("orderSaleType"))
+        .and_then(serde_json::Value::as_i64)
+        == Some(2);
+    let mut rate: Option<String> = None;
+    for item in commission {
+        let Some(levels) = item.get("levelArr").and_then(|l| l.as_array()) else { continue };
+        for level in levels {
+            if level.get("level").and_then(serde_json::Value::as_i64) == Some(i64::from(match_level)) {
+                let key = if is_parent { "downSalesmanRate" } else { "rate" };
+                rate = level.get(key).and_then(|r| match r {
+                    serde_json::Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+                    serde_json::Value::Number(n) => Some(n.to_string()),
+                    _ => None,
+                });
+            }
+        }
+    }
+    let Some(rate) = rate else { return "--".into() };
+    if v.get("commissionType").and_then(serde_json::Value::as_i64) == Some(3) {
+        format!("{rate}{amount_unit}（按实付金额计算）")
+    } else {
+        format!("比例{rate}%（按实付金额计算）")
+    }
+}
+
+/// 昵称优先、无昵称取用户名、都没有 "-"（v6 客户列口径）。
+#[must_use]
+pub fn display_name(nickname: Option<&str>, username: Option<&str>) -> String {
+    [nickname, username]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|s| !s.is_empty())
+        .unwrap_or("-")
+        .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,5 +333,48 @@ mod tests {
         let d: SalesmanOrderSettlementDTO = serde_json::from_str(r#"{"ids":[1,2]}"#).unwrap();
         assert_eq!(d.ids, Some(vec![1, 2]));
         assert_eq!(MSG_IDS_REQUIRED, "请选择要结算的记录");
+    }
+
+    #[test]
+    fn export_headers_match_v6_vo_order() {
+        assert_eq!(EXPORT_HEADERS.len(), 11);
+        assert_eq!(EXPORT_HEADERS[0], "订单号");
+        assert_eq!(EXPORT_HEADERS[10], "退款时间");
+        assert_eq!(EXPORT_MAX_ROWS, 10_000);
+    }
+
+    #[test]
+    fn ids_query_parses_comma_and_dedups() {
+        // axum Query 走 serde_urlencoded，ids=3,1,3 到达反序列化器即逗号串
+        let q: SalesmanOrderListQuery =
+            serde_json::from_str(r#"{"ids":"3,1,3","status":0}"#).unwrap();
+        assert_eq!(q.ids, Some(vec![3, 1]));
+        let q2: SalesmanOrderListQuery = serde_json::from_str(r#"{"ids":[2,2,5]}"#).unwrap();
+        assert_eq!(q2.ids, Some(vec![2, 5]));
+        let q3: SalesmanOrderListQuery = serde_json::from_str(r#"{}"#).unwrap();
+        assert_eq!(q3.ids, None);
+    }
+
+    #[test]
+    fn profit_composition_matches_v6_rules() {
+        let data = r#"{"commissionType":1,"salesman":{"level":2,"orderSaleType":1},"commissionData":[{"levelArr":[{"level":1,"rate":"5","downSalesmanRate":"2"},{"level":2,"rate":"10","downSalesmanRate":"3"}]}]}"#;
+        assert_eq!(profit_composition(Some(data), Some(1), "元"), "比例10%（按实付金额计算）");
+        let parent = data.replace(r#""orderSaleType":1"#, r#""orderSaleType":2"#);
+        assert_eq!(profit_composition(Some(&parent), None, "元"), "比例3%（按实付金额计算）");
+        let fixed = data.replace(r#""commissionType":1"#, r#""commissionType":3"#);
+        assert_eq!(profit_composition(Some(&fixed), None, "元"), "10元（按实付金额计算）");
+        assert_eq!(profit_composition(None, Some(1), "元"), "--");
+        assert_eq!(profit_composition(Some("bad"), Some(1), "元"), "--");
+    }
+
+    #[test]
+    fn settlement_and_money_texts() {
+        assert_eq!(settlement_type_text(Some(r#"{"settlementType":1}"#)), "系统结算");
+        assert_eq!(settlement_type_text(Some(r#"{"settlementType":2}"#)), "人工结算");
+        assert_eq!(settlement_type_text(None), "--");
+        assert_eq!(format_money(Some("1.005".parse().unwrap())), "1.01");
+        assert_eq!(format_money(None), "");
+        assert_eq!(display_name(Some(""), Some("user1")), "user1");
+        assert_eq!(display_name(None, None), "-");
     }
 }

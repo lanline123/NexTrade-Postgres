@@ -10,7 +10,39 @@ import { getServerT, serverDecorateLocaleCode } from '@/i18n/server';
 import { formatPrice } from '@/lib/currency';
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: '资讯中心 · 万物新生' };
+/**
+ * 服务端 TDK（原版有 · v6.0.1）：带 articleId 时按文章标题/描述/关键词
+ * 输出（此前恒为静态「资讯中心」，详情页标题与列表页重复）；列表态保持
+ * 资讯中心标题。取数失败回落列表标题，不阻断页面。
+ */
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const articleId = Number(readParam(searchParams?.articleId)) || 0;
+  if (!articleId) return { title: '资讯中心 · 万物新生' };
+  const data = await getArticleNewsDetail(articleId).catch(() => null);
+  const item = data?.item || {};
+  if (!item.articleTitle) return { title: '资讯中心 · 万物新生' };
+  const description = String(item.description || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 150);
+  const keywords = String(item.keywords || '')
+    .split(/[,，]/)
+    .map((k: string) => k.trim())
+    .filter(Boolean);
+  return {
+    title: `${item.articleTitle} · 万物新生`,
+    ...(description ? { description } : {}),
+    ...(keywords.length ? { keywords } : {}),
+    alternates: { canonical: `/article/news/list?articleId=${articleId}` },
+    openGraph: {
+      type: 'article',
+      title: item.articleTitle,
+      ...(description ? { description } : {}),
+      ...(item.articleThumb ? { images: [item.articleThumb] } : {}),
+    },
+  };
+}
 
 interface PageProps {
   searchParams?: { [key: string]: string | string[] | undefined };

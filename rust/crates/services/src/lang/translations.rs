@@ -439,13 +439,15 @@ fn data_to_vo(r: &TranslationsData) -> TranslationsDataVO {
     }
 }
 
-/// 探测火山翻译凭据（复用 `content::volcengine_translate` 客户端）。
+/// 探测当前翻译通道凭据（`langType` 1火山/2百炼，无配置返回 Err）。
 async fn translate_credentials(
     repos: &nextrade_infrastructure::db::Repositories,
 ) -> Result<()> {
-    crate::content::volcengine_translate::VolcengineTranslateClient::from_repos(repos)
-        .await
-        .map(|_| ())
+    if crate::content::translate::translate_configured(repos).await {
+        Ok(())
+    } else {
+        Err(nextrade_core::Error::biz(1001, "翻译服务未配置"))
+    }
 }
 
 /// 机器翻译单条文本（无凭据 / 失败 → **原样返回原文**）。
@@ -460,14 +462,7 @@ pub async fn machine_translate(
     if text.is_empty() {
         return Ok(String::new());
     }
-    let client = match crate::content::volcengine_translate::VolcengineTranslateClient::from_repos(repos).await {
-        Ok(c) => c,
-        Err(e) => {
-            tracing::info!("machine_translate：无凭据，原样返回（{e}）");
-            return Ok(text.to_string());
-        }
-    };
-    match client.translate_text(code, text).await {
+    match crate::content::translate::translate_text(repos, code, text).await {
         Ok(translated) => Ok(translated),
         Err(e) => {
             tracing::warn!("machine_translate：翻译失败，原样返回（{e}）");

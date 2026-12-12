@@ -116,8 +116,13 @@ export interface OrderRow {
     deliver?: boolean;
     confirmReceipt?: boolean;
     cancelOrder?: boolean;
+    /** 确认收款入口【原版有·v5.8.67】：线下支付待付款主订单 */
+    confirmOfflinePayment?: boolean;
     [key: string]: boolean | undefined;
   };
+  /** 最新线下认款单 ID / 状态（确认收款弹窗分流审核 vs 登记） */
+  offlinePaymentClaimId?: number | null;
+  offlinePaymentClaimStatus?: number | null;
 }
 
 export interface MemberRow {

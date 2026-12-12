@@ -77,6 +77,10 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
             "/order/aftersales/exchangeReship",
             post(aftersales_exchange_reship),
         )
+        .route(
+            "/order/aftersales/auditShippingRefund",
+            post(audit_shipping_refund),
+        )
 }
 
 /// 本域已实现路由（用于 `/openapi/coverage` 覆盖率统计）。
@@ -434,4 +438,35 @@ async fn aftersales_exchange_reship(
     ensure_aftersales_access(&state, &auth, param.id).await?;
     state.trade.aftersales.exchange_reship(&param).await?;
     ok("重发成功")
+}
+
+/// 单独退运费审核参数。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AuditShippingRefundParam {
+    aftersale_id: i32,
+    approve: bool,
+    refund_amount: Option<rust_decimal::Decimal>,
+    reply: Option<String>,
+}
+
+/// `POST /adminapi/order/aftersales/auditShippingRefund`：审核单独退运费
+/// （v6.0.1，可调低不可调高；店铺账号作用域隔离）。
+async fn audit_shipping_refund(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<AuditShippingRefundParam>,
+) -> ApiResult<&'static str> {
+    state
+        .trade
+        .parcel_invoice
+        .audit_shipping_refund(
+            auth.scoped_shop_id(),
+            param.aftersale_id,
+            param.approve,
+            param.refund_amount,
+            param.reply.as_deref(),
+        )
+        .await?;
+    ok("处理成功")
 }

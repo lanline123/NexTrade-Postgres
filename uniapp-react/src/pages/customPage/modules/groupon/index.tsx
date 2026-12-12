@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useState , type CSSProperties } from "react";
-import { Image, Text, View } from "@tarojs/components";
+import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
 
-import { designPxToRpx, formatFrame } from "@/components/modules";
+import { designPxToDevicePx, designPxToRpx, formatFrame } from "@/components/modules";
+import SwiperDots from "@/components/SwiperDots";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { pickPic } from "@/utils/format";
 import CommonTitle from "@/pages/customPage/modules/commonTitle/index";
@@ -12,6 +13,8 @@ import { useProductStyle } from "@/hooks/useProductStyle";
 import { redirect } from "@/utils";
 import { t } from "@/utils/i18n";
 import FormatPrice from "@/components/format-price/FormatPrice";
+
+import { chunkGrouponSwiper, grouponTitleModule } from "./grouponSwiper";
 
 import "./index.scss";
 
@@ -177,7 +180,7 @@ export default function Groupon({ module }: Props) {
                 grouponPromotionId: 0
             };
             filterParams.grouponPromotionId = module.grouponActivityItem.grouponPromotionId;
-            // 根据模式设置显示的参数
+            // 根据模式设置显示的参数（style=7 轮播保持默认 20 条分页滑动）
             if (module.style < 5) {
                 filterParams.size = Number(module.style);
             } else if (module.style === 5) {
@@ -188,6 +191,17 @@ export default function Groupon({ module }: Props) {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // 轮播滑动【原版有·v5.8.67】：style=7 每 3 个一页 + 指示器色
+    const isSwiper = Number(module.style) === 7;
+    const swiperList = useMemo(
+        () => (isSwiper ? chunkGrouponSwiper(grouponItemList.filter((item: any) => !isActivityEnd(item))) : []),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [isSwiper, grouponItemList]
+    );
+    const [swiperCurrent, setSwiperCurrent] = useState(0);
+    const selectColor = module.swiperPageColor || "#333";
+    const titleModule = useMemo(() => grouponTitleModule(module), [module]);
 
     return (
         grouponItemList && grouponItemList?.length > 0 && (
@@ -227,8 +241,102 @@ export default function Groupon({ module }: Props) {
                         allFormat.innerPadding
                     }
                 >
-                {module.title?.showTitle == 1 && <CommonTitle module={module.title} />}
+                {module.title?.showTitle == 1 && <CommonTitle module={titleModule} />}
                 <View className="goods-ad-warp">
+                    {isSwiper ? (
+                        <View className="goods-ad-con">
+                            <View
+                                className="goods-ad-swiper swiper-dots-anchor"
+                                style={{ height: designPxToDevicePx(240) + "px" }}
+                            >
+                                <Swiper
+                                    circular
+                                    indicatorDots={false}
+                                    autoplay
+                                    interval={3000}
+                                    duration={500}
+                                    style={{ height: "100%" }}
+                                    onChange={(e: any) => setSwiperCurrent(e.detail.current)}
+                                >
+                                    {swiperList.map((page: any[], pageIndex: number) => (
+                                        <SwiperItem key={pageIndex}>
+                                            {page.map((item: any) => (
+                                                <View key={item.productId} className="goods-ad-item swiper-goods-item">
+                                                    <View className="item-content" style={allFormat.goodsPadding}>
+                                                        <View className="item-con">
+                                                            <View className="item-photo">
+                                                                <View
+                                                                    className="item-image-a"
+                                                                    onClick={() =>
+                                                                        redirect({ url: "/pages/product/index?id=" + item.productId })
+                                                                    }
+                                                                >
+                                                                    <TigImage src={pickPic(item)} mode="widthFix" />
+                                                                </View>
+                                                                {styleMap[item.productId]?.borderImage && (
+                                                                    <Image
+                                                                        className="product-style-border"
+                                                                        src={styleMap[item.productId].borderImage ?? ""}
+                                                                        mode="scaleToFill"
+                                                                    />
+                                                                )}
+                                                            </View>
+                                                            <View className="item-info">
+                                                                <View className="item-name">
+                                                                    {module.showName && (
+                                                                        <View className="item-name-a line2">
+                                                                            <View className="group-num">
+                                                                                <Text className="group-num-text">
+                                                                                    {item.maxGroupNum || 0}
+                                                                                    {t("人团")}
+                                                                                </Text>
+                                                                            </View>
+                                                                            <View
+                                                                                className="item-name-link"
+                                                                                onClick={() =>
+                                                                                    redirect({
+                                                                                        url: "/pages/product/index?id=" + item.productId
+                                                                                    })
+                                                                                }
+                                                                            >
+                                                                                {item.productName ?? ""}
+                                                                            </View>
+                                                                        </View>
+                                                                    )}
+                                                                </View>
+                                                                {module.showPrice ? (
+                                                                    <View className="item-action">
+                                                                        <View className="item-price">
+                                                                            <FormatPrice
+                                                                                displayPrice
+                                                                                fontStyle={groupPirceStyle as any}
+                                                                                currencyStyle={groupCurrencyStyle as any}
+                                                                                decimalsStyle={groupCurrencyStyle as any}
+                                                                                priceData={item.minGrouponPrice}
+                                                                            />
+                                                                        </View>
+                                                                    </View>
+                                                                ) : (
+                                                                    <View className="blank" style={{ height: "20rpx" }} />
+                                                                )}
+                                                            </View>
+                                                        </View>
+                                                    </View>
+                                                </View>
+                                            ))}
+                                        </SwiperItem>
+                                    ))}
+                                </Swiper>
+                                <SwiperDots
+                                    count={swiperList.length}
+                                    current={swiperCurrent}
+                                    picPageType={1}
+                                    selectColor={selectColor}
+                                    bottom={designPxToDevicePx(10)}
+                                />
+                            </View>
+                        </View>
+                    ) : (
                     <View className="goods-ad-con">
                         {grouponItemList.map((item: any) => (
                             <Fragment key={item.productId}>
@@ -325,6 +433,7 @@ export default function Groupon({ module }: Props) {
                             </Fragment>
                         ))}
                     </View>
+                    )}
                 </View>
                 </View>
             </View>

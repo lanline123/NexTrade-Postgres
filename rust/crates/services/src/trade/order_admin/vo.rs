@@ -106,6 +106,19 @@ pub(super) fn build_vo(input: VoInput<'_>) -> OrderVO {
         actions.edit_offline_payment_claim =
             claim.status == OfflinePaymentClaim::STATUS_REJECTED;
     }
+    // 确认收款入口【原版有·v5.8.67】：订单列表/详情同口径下发；
+    // 无认款单（买家未申报）也开入口走后台登记。作用域不在此判定
+    // （列表已按 scoped_shop_id 过滤、详情路由已校验，登记/审核
+    // 接口再强制作用域），与本 VO 其余 availableActions 同口径。
+    actions.confirm_offline_payment =
+        nextrade_core::models::trade::offline_claim::confirm_offline_payment_available(
+            o.pay_type_id,
+            o.pay_status,
+            o.order_status,
+            o.parent_order_id,
+            offline_claim.as_ref().map(|c| c.status),
+            offline_claim.as_ref().map_or(0, |c| c.paid_time),
+        );
 
     OrderVO {
         order_id: o.order_id,

@@ -30,7 +30,7 @@ use crate::support::tenant::platform_only;
 use crate::AdminState;
 
 /// 本域 3 条管理端路由（去掉 `/adminapi` 前缀）。
-const ROUTE_TABLE: [(&str, &str, &str); 3] = [
+const ROUTE_TABLE: [(&str, &str, &str); 4] = [
     (
         "GET",
         "/salesman/order/list",
@@ -46,6 +46,12 @@ const ROUTE_TABLE: [(&str, &str, &str); 3] = [
         "/salesman/order/settlement",
         "SalesmanOrderController.settlement",
     ),
+    // 业绩结算 Excel 真导出（原版有 · v5.8.68，v6 GET /export）
+    (
+        "GET",
+        "/salesman/order/export",
+        "SalesmanOrderController.export",
+    ),
 ];
 
 /// 业绩订单管理路由（`/adminapi` 下，全局 `require_auth` 已生效）。
@@ -55,6 +61,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/salesman/order/list", get(list))
         .route("/salesman/order/batch", post(batch))
         .route("/salesman/order/settlement", post(settlement))
+        .route("/salesman/order/export", get(export))
         .layer(axum::middleware::from_fn(platform_only))
 }
 
@@ -89,13 +96,29 @@ async fn settlement(
     ok(())
 }
 
+
+/// `GET /adminapi/salesman/order/export`：业绩结算 Excel 真导出
+/// （筛选 + 勾选 ids + 店铺范围叠加，上限 10000 条，11 列同列表）。
+/// 对应 v6 `SalesmanOrderController.export`；旧 isExport/range 假导出
+/// 口径废止（range 维度 v6 无此参数，导出恒为逐条记录）。
+async fn export(
+    State(state): State<AdminState>,
+    Query(q): Query<SalesmanOrderListQuery>,
+) -> std::result::Result<axum::response::Response, nextrade_security::web::AppError> {
+    let bytes = state.marketing.salesman_order.export_xlsx(&q).await?;
+    Ok(crate::support::excel_response::xlsx_response(
+        bytes,
+        "salesman_performance_settlement.xlsx",
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn route_table_matches_java_contract() {
-        assert_eq!(ROUTE_TABLE.len(), 3);
+        assert_eq!(ROUTE_TABLE.len(), 4);
         let paths: Vec<&str> = ROUTE_TABLE.iter().map(|(_, p, _)| *p).collect();
         assert_eq!(
             paths,
@@ -103,6 +126,7 @@ mod tests {
                 "/salesman/order/list",
                 "/salesman/order/batch",
                 "/salesman/order/settlement",
+                "/salesman/order/export",
             ]
         );
         for p in &paths {
@@ -122,7 +146,7 @@ mod tests {
     #[test]
     fn implemented_routes_are_full_contract_paths() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 3);
+        assert_eq!(docs.len(), 4);
         for d in &docs {
             assert!(d.path.starts_with("/adminapi/salesman/order/"));
             assert!(d.java_ref.starts_with("SalesmanOrderController."));

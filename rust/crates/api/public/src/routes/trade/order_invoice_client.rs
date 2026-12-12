@@ -30,11 +30,16 @@ use nextrade_security::JwtService;
 use crate::PublicState;
 
 /// 本域 4 条路由（末条为 5.8.57 前端新增，不在原契约内）。
-const ROUTE_TABLE: [(&str, &str, &str); 4] = [
+const ROUTE_TABLE: [(&str, &str, &str); 5] = [
     ("GET", "/user/orderInvoice/detail", "OrderInvoiceClientController.detail"),
     ("POST", "/user/orderInvoice/create", "OrderInvoiceClientController.create"),
     ("POST", "/user/orderInvoice/update", "OrderInvoiceClientController.update"),
     ("POST", "/user/orderInvoice/del", "OrderInvoiceClientController.del"),
+    (
+        "POST",
+        "/user/orderInvoice/createMerged",
+        "OrderInvoiceClientController.createMerged",
+    ),
 ];
 
 /// 订单发票路由（挂载于 `/api` 下）。
@@ -44,6 +49,7 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/user/orderInvoice/create", post(create))
         .route("/user/orderInvoice/update", post(update))
         .route("/user/orderInvoice/del", post(del))
+        .route("/user/orderInvoice/createMerged", post(create_merged))
         .layer(middleware::from_fn_with_state(
             state.jwt.clone(),
             optional_auth,
@@ -153,6 +159,20 @@ async fn del(
         .ok_or_else(|| AppError(Error::Validation("缺少发票ID".into())))?;
     state.trade.order_invoice_client.del(user_id, id).await?;
     ok(())
+}
+
+/// `POST /api/user/orderInvoice/createMerged`：合并开票申请（v5.8.65）。
+async fn create_merged(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Json(param): Json<nextrade_services::trade::parcel_invoice::MergedInvoiceParam>,
+) -> ApiResult<nextrade_services::trade::parcel_invoice::MergedInvoiceResult> {
+    let user_id = current_user_id(auth)?;
+    ok(state
+        .trade
+        .parcel_invoice
+        .create_merged_invoice(user_id, &param)
+        .await?)
 }
 
 #[cfg(test)]

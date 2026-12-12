@@ -8,6 +8,7 @@ import {
   RadioGroup,
   Space,
   Switch,
+  Table,
   TabPane,
   Tabs,
   TextArea,
@@ -90,6 +91,26 @@ export function MessageTypes() {
   const [editingRow, setEditingRow] = useState<MessageTypeRow | null>(null);
   const [detail, setDetail] = useState<Record<string, any> | null>(null);
   const [channel, setChannel] = useState('messageData');
+  // 短信发送记录（sms_log，原版有·v5.8.67 商家短信全链）
+  const [smsLogVisible, setSmsLogVisible] = useState(false);
+  const [smsLogs, setSmsLogs] = useState<Array<Record<string, any>>>([]);
+  const [smsLogLoading, setSmsLogLoading] = useState(false);
+
+  const openSmsLogs = async () => {
+    setSmsLogVisible(true);
+    setSmsLogLoading(true);
+    try {
+      const result = await apiGet<any>('/setting/messageType/smsLogList', {
+        page: 1,
+        pageSize: 50,
+      });
+      setSmsLogs(result?.list || result?.records || []);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('加载失败') });
+    } finally {
+      setSmsLogLoading(false);
+    }
+  };
 
   const handleUpdateField = async (id: number, field: string, val: unknown) => {
     try {
@@ -267,6 +288,7 @@ export function MessageTypes() {
         columns={columns}
         toolbarExtra={
           <Space>
+            <Button onClick={() => void openSmsLogs()}>{t('短信发送记录')}</Button>
             <Button onClick={handleGenerateMiniProgram}>{t('生成小程序消息模板')}</Button>
             <Button onClick={handleGenerateWechat}>{t('生成公众号模板消息')}</Button>
           </Space>
@@ -367,6 +389,39 @@ export function MessageTypes() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        title={t('短信发送记录')}
+        visible={smsLogVisible}
+        onCancel={() => setSmsLogVisible(false)}
+        footer={null}
+        width={860}
+      >
+        <Table
+          loading={smsLogLoading}
+          dataSource={smsLogs}
+          rowKey="smsId"
+          pagination={false}
+          columns={[
+            {
+              title: t('发送时间'),
+              dataIndex: 'sendTime',
+              width: 160,
+              render: (v: unknown) =>
+                Number(v) > 0 ? new Date(Number(v) * 1000).toLocaleString() : '--',
+            },
+            { title: t('接收号码'), dataIndex: 'mobile', width: 150 },
+            { title: t('内容'), dataIndex: 'content' },
+            {
+              title: t('状态'),
+              dataIndex: 'status',
+              width: 80,
+              render: (v: unknown) => (Number(v) === 1 ? t('成功') : t('失败')),
+            },
+            { title: t('失败原因'), dataIndex: 'errorContent', width: 200 },
+          ]}
+        />
       </Modal>
     </div>
   );

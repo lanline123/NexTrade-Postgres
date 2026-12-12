@@ -1139,6 +1139,10 @@ pub struct OrderActionVO {
     pub offline_payment_claim_detail: bool,
     /// 线下认款修改申请入口（最新认款单被驳回时为 true）
     pub edit_offline_payment_claim: bool,
+    /// 订单列表/详情「确认收款」入口（【原版有·v5.8.67】）：线下支付
+    /// 待付款主订单为 true——有待审核认款走审核、无认款（买家未申报）
+    /// 或已驳回走后台登记入账；由服务层按最新认款单回填。
+    pub confirm_offline_payment: bool,
 }
 
 // ————————————————————— 订单操作参数（trade::order_admin 扩展） —————————————————————

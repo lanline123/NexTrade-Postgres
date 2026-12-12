@@ -192,9 +192,9 @@ export function SalesmanPerformanceSettlement() {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
   const [exportVisible, setExportVisible] = useState(false);
-  const [exportRange, setExportRange] = useState<number>(0);
   const [exporting, setExporting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [listFilters, setListFilters] = useState<Record<string, any>>({});
 
   const canSettle = (row: SalesmanOrderRow) => Number(row.status) === 0;
 
@@ -216,8 +216,20 @@ export function SalesmanPerformanceSettlement() {
   const handleExportData = async () => {
     setExporting(true);
     try {
-      // Rust 未实现 isExport/range Excel 导出(参数被忽略),统一给出明确提示
-      await salesmanDownloadExport('/salesman/order/list', { range: exportRange }, t('分销员业绩结算表.xlsx'));
+      // 真导出（原版有 · v5.8.68）：当前筛选 + 勾选 ids 叠加，上限 10000 条
+      await salesmanDownloadExport(
+        '/salesman/order/export',
+        {
+          orderSn: listFilters.orderSn,
+          status: listFilters.status,
+          timeType: listFilters.timeType,
+          orderTimeStart: listFilters.orderTimeStart,
+          orderTimeEnd: listFilters.orderTimeEnd,
+          ids: selectedIds.length ? selectedIds.join(',') : undefined,
+        },
+        t('分销员业绩结算表.xlsx'),
+        t,
+      );
       setExportVisible(false);
     } finally {
       setExporting(false);
@@ -284,6 +296,8 @@ export function SalesmanPerformanceSettlement() {
         key={reloadKey}
         api="/salesman/order/list"
         rowKey="salesmanOrderId"
+        onFilterChange={setListFilters}
+        onSelectionChange={(keys) => setSelectedIds(keys.map(Number).filter((n) => n > 0))}
         columns={columns}
         selectable
         batchActions={(rows: SalesmanOrderRow[], clear: () => void) => (
@@ -360,7 +374,7 @@ export function SalesmanPerformanceSettlement() {
         }
       />
 
-      {/* 导出数据(导出维度)弹窗 */}
+      {/* 导出数据弹窗：筛选 + 勾选叠加（v6 无导出维度参数，逐条记录导出） */}
       <Modal
         title={t('导出数据')}
         visible={exportVisible}
@@ -372,14 +386,12 @@ export function SalesmanPerformanceSettlement() {
         width={480}
       >
         <div className="salesman-form-row">
-          <div className="row-label">{t('导出维度：')}</div>
+          <div className="row-label">{t('导出范围：')}</div>
           <div className="row-body">
-            <RadioGroup value={exportRange} onChange={(e) => setExportRange(Number(e.target.value))}>
-              <Radio value={0}>{t('商品维度')}</Radio>
-              <Radio value={1}>{t('订单维度')}</Radio>
-            </RadioGroup>
             <div className="salesman-mode-extra">
-              {exportRange === 0 ? t('以商品维度导出，每个商品展示一行') : t('以订单维度导出，每个订单展示一行')}
+              {selectedIds.length
+                ? t('已勾选 {count} 条，仅导出勾选记录（仍叠加当前筛选）', { count: selectedIds.length })
+                : t('按当前筛选条件导出全部记录，单次上限 10000 条')}
             </div>
           </div>
         </div>

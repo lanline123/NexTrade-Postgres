@@ -168,6 +168,54 @@ pub async fn send_sms_code(repos: &Repositories, mobile: &str, code: &str) -> Re
         .or_else(|| cfg.get(CFG_SMS_TEMPLATE).cloned())
         .unwrap_or_default();
 
+    send_sms_with_template(&cfg, mobile, &template, &[("code".to_string(), code.to_string())])
+        .await
+}
+
+/// 按指定模板 ID + 变量发送短信（商家短信等非验证码场景，
+/// 原版有·v5.8.67）。变量顺序即腾讯云/华为云位置参数顺序；
+/// 阿里云/火山引擎按变量名组 JSON。
+///
+/// # Errors
+/// 未配置短信通道 / 模板缺失 / 网络或网关返回失败。
+pub async fn send_sms_template(
+    repos: &Repositories,
+    mobile: &str,
+    template_id: &str,
+    params: &[(String, String)],
+) -> Result<()> {
+    if std::env::var("NEXTTRADE_SMS__MOCK").is_ok_and(|v| v == "1") {
+        tracing::warn!(
+            "NEXTTRADE_SMS__MOCK=1：短信仅记录日志（mobile={mobile} template={template_id} params={params:?}）"
+        );
+        return Ok(());
+    }
+    if template_id.trim().is_empty() {
+        return Err(Error::biz(1001, "短信模板 ID 未配置"));
+    }
+    let mut cfg = load(repos, &SMS_KEYS).await?;
+    env_override(&mut cfg, CFG_SMS_KEY_ID, "NEXTTRADE_SMS__KEY_ID");
+    env_override(&mut cfg, CFG_SMS_KEY_SECRET, "NEXTTRADE_SMS__KEY_SECRET");
+    env_override(&mut cfg, CFG_SMS_SIGN_NAME, "NEXTTRADE_SMS__SIGN_NAME");
+    send_sms_with_template(&cfg, mobile, template_id, params).await
+}
+
+/// 模板变量 JSON（阿里云 `TemplateParam` / 火山引擎 `TemplateParam`）。
+fn template_param_json(params: &[(String, String)]) -> String {
+    let map: serde_json::Map<String, serde_json::Value> = params
+        .iter()
+        .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
+        .collect();
+    serde_json::Value::Object(map).to_string()
+}
+
+/// 按服务商分发（验证码与模板短信共用通道）。
+async fn send_sms_with_template(
+    cfg: &HashMap<String, String>,
+    mobile: &str,
+    template: &str,
+    params: &[(String, String)],
+) -> Result<()> {
     let provider = cfg.get(CFG_SMS_PROVIDER).map(String::as_str).unwrap_or("1");
     match provider {
         "1" | "aliyun" => {
@@ -180,28 +228,26 @@ pub async fn send_sms_code(repos: &Repositories, mobile: &str, code: &str) -> Re
                 .get(CFG_SMS_SIGN_NAME)
                 .map(String::as_str)
                 .unwrap_or_default();
-            let template = template.as_str();
             if key_id.is_empty() || key_secret.is_empty() || sign_name.is_empty() || template.is_empty() {
                 return Err(Error::biz(
                     1001,
                     "短信通道未配置：请在设置中填写 smsKeyId/smsKeySecret/smsSignName 与短信模板 ID",
                 ));
             }
-            send_aliyun_sms(key_id, key_secret, sign_name, template, mobile, code).await
+            send_aliyun_sms(key_id, key_secret, sign_name, template, mobile, params).await
         }
         "2" | "tencent" => {
             let secret_id = cfg.get(CFG_SMS_TENCENT_SECRET_ID).map(String::as_str).unwrap_or_default();
             let secret_key = cfg.get(CFG_SMS_TENCENT_SECRET_KEY).map(String::as_str).unwrap_or_default();
             let sdk_app_id = cfg.get(CFG_SMS_TENCENT_SDK_APP_ID).map(String::as_str).unwrap_or_default();
             let sign_name = cfg.get(CFG_SMS_TENCENT_SIGN_NAME).map(String::as_str).unwrap_or_default();
-            let template = template.as_str();
             if secret_id.is_empty() || secret_key.is_empty() || sdk_app_id.is_empty() || sign_name.is_empty() || template.is_empty() {
                 return Err(Error::biz(
                     1001,
                     "腾讯云短信通道未配置：请填写 smsTencentSecretId/smsTencentSecretKey/smsTencentSdkAppId/smsTencentSignName",
                 ));
             }
-            send_tencent_sms(secret_id, secret_key, sdk_app_id, sign_name, template, mobile, code).await
+            send_tencent_sms(secret_id, secret_key, sdk_app_id, sign_name, template, mobile, params).await
         }
         "3" | "huawei" => {
             let app_key = cfg.get(CFG_SMS_HUAWEI_APP_KEY).map(String::as_str).unwrap_or_default();
@@ -209,28 +255,26 @@ pub async fn send_sms_code(repos: &Repositories, mobile: &str, code: &str) -> Re
             let channel = cfg.get(CFG_SMS_HUAWEI_CHANNEL).map(String::as_str).unwrap_or_default();
             let sign_name = cfg.get(CFG_SMS_HUAWEI_SIGN_NAME).map(String::as_str).unwrap_or_default();
             let endpoint = cfg.get(CFG_SMS_HUAWEI_ENDPOINT).map(String::as_str).unwrap_or_default();
-            let template = template.as_str();
             if app_key.is_empty() || app_secret.is_empty() || channel.is_empty() || sign_name.is_empty() || template.is_empty() {
                 return Err(Error::biz(
                     1001,
                     "华为云短信通道未配置：请填写 smsHuaweiAppKey/smsHuaweiAppSecret/smsHuaweiChannel/smsHuaweiSignName",
                 ));
             }
-            send_huawei_sms(endpoint, app_key, app_secret, channel, sign_name, template, mobile, code).await
+            send_huawei_sms(endpoint, app_key, app_secret, channel, sign_name, template, mobile, params).await
         }
         "4" | "volcengine" => {
             let access_key = cfg.get(CFG_SMS_VOLCENGINE_ACCESS_KEY).map(String::as_str).unwrap_or_default();
             let secret_key = cfg.get(CFG_SMS_VOLCENGINE_SECRET_KEY).map(String::as_str).unwrap_or_default();
             let sms_account = cfg.get(CFG_SMS_VOLCENGINE_SMS_ACCOUNT).map(String::as_str).unwrap_or_default();
             let sign_name = cfg.get(CFG_SMS_VOLCENGINE_SIGN_NAME).map(String::as_str).unwrap_or_default();
-            let template = template.as_str();
             if access_key.is_empty() || secret_key.is_empty() || sms_account.is_empty() || sign_name.is_empty() || template.is_empty() {
                 return Err(Error::biz(
                     1001,
                     "火山引擎短信通道未配置：请填写 smsVolcengineAccessKey/smsVolcengineSecretKey/smsVolcengineSmsAccount/smsVolcengineSignName",
                 ));
             }
-            send_volcengine_sms(access_key, secret_key, sms_account, sign_name, template, mobile, code).await
+            send_volcengine_sms(access_key, secret_key, sms_account, sign_name, template, mobile, params).await
         }
         other => Err(Error::biz(
             1001,
@@ -245,7 +289,7 @@ async fn send_aliyun_sms(
     sign_name: &str,
     template: &str,
     mobile: &str,
-    code: &str,
+    params: &[(String, String)],
 ) -> Result<()> {
     let nonce = uuid::Uuid::new_v4().to_string();
     let timestamp = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
@@ -254,7 +298,7 @@ async fn send_aliyun_sms(
         ("PhoneNumbers", mobile.to_string()),
         ("SignName", sign_name.to_string()),
         ("TemplateCode", template.to_string()),
-        ("TemplateParam", format!("{{\"code\":\"{code}\"}}")),
+        ("TemplateParam", template_param_json(params)),
         ("SignatureNonce", nonce),
         ("Timestamp", timestamp),
     ];
@@ -287,7 +331,7 @@ async fn send_tencent_sms(
     sign_name: &str,
     template: &str,
     mobile: &str,
-    code: &str,
+    params: &[(String, String)],
 ) -> Result<()> {
     use sha2::{Digest, Sha256};
     type HmacSha256 = Hmac<Sha256>;
@@ -302,7 +346,7 @@ async fn send_tencent_sms(
         "SmsSdkAppId": sdk_app_id,
         "SignName": sign_name,
         "TemplateId": template,
-        "TemplateParamSet": [code],
+        "TemplateParamSet": params.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(),
     })
     .to_string();
 
@@ -388,7 +432,7 @@ async fn send_huawei_sms(
     sign_name: &str,
     template_code: &str,
     mobile: &str,
-    code: &str,
+    params: &[(String, String)],
 ) -> Result<()> {
     use sha2::{Digest, Sha256};
     let nonce = uuid::Uuid::new_v4().simple().to_string();
@@ -401,7 +445,13 @@ async fn send_huawei_sms(
     );
     let authorization = "WSSE realm=\"SDP\",profile=\"UsernameToken\",type=\"Appkey\"";
 
-    let template_paras = format!("[\"{code}\"]");
+    let template_paras = serde_json::Value::Array(
+        params
+            .iter()
+            .map(|(_, v)| serde_json::Value::String(v.clone()))
+            .collect(),
+    )
+    .to_string();
     let body = format!(
         "from={}&to={}&templateId={}&templateParas={}&signature={}",
         percent_encode(channel),
@@ -451,7 +501,7 @@ async fn send_volcengine_sms(
     sign_name: &str,
     template_code: &str,
     mobile: &str,
-    code: &str,
+    params: &[(String, String)],
 ) -> Result<()> {
     use sha2::{Digest, Sha256};
     type HmacSha256 = Hmac<Sha256>;
@@ -461,7 +511,7 @@ async fn send_volcengine_sms(
         "Sign": sign_name,
         "TemplateId": template_code,
         "PhoneNumbers": mobile,
-        "TemplateParam": format!("{{\"code\":\"{code}\"}}"),
+        "TemplateParam": template_param_json(params),
     })
     .to_string();
 
@@ -636,6 +686,23 @@ pub async fn send_email(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn template_param_json_keeps_named_vars() {
+        // 商家短信变量 order/fee 按名组 JSON（阿里云/火山引擎）。
+        let json = template_param_json(&[
+            ("order".to_string(), "20261212001".to_string()),
+            ("fee".to_string(), "123.45".to_string()),
+        ]);
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(v["order"], "20261212001");
+        assert_eq!(v["fee"], "123.45");
+        // 验证码单变量与旧口径逐字一致。
+        assert_eq!(
+            template_param_json(&[("code".to_string(), "123456".to_string())]),
+            "{\"code\":\"123456\"}"
+        );
+    }
 
     #[test]
     fn aliyun_query_is_deterministic_and_contains_signature() {

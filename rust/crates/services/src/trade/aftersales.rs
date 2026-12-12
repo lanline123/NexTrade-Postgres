@@ -490,6 +490,8 @@ impl AftersalesService {
             return_goods_tip: String::new(),
             vendor_id: None,
             close_type: 0,
+            refund_scope: 0,
+            apply_amount: None,
         };
         self.repo().insert_aftersales(&aftersales).await
     }
@@ -939,6 +941,27 @@ impl AftersalesService {
             .status
             .ok_or_else(|| Error::Validation("状态不能为空".into()))?;
         let reply = param.reply.as_deref().unwrap_or_default();
+        // 单独退运费（refund_scope=2，v6.0.1）走通用审核时同样限额：
+        // 同意金额不得高于买家申请金额，调低须写原因（专用端点同口径）。
+        if aftersales.refund_scope == 2
+            && status == aftersales_status::APPROVED_FOR_PROCESSING
+        {
+            let apply = aftersales
+                .apply_amount
+                .filter(|a| *a > Decimal::ZERO)
+                .unwrap_or(aftersales.refund_amount);
+            let agree = param.refund_amount.unwrap_or(apply);
+            if agree <= Decimal::ZERO || agree > apply {
+                return Err(Error::biz_msg(format!(
+                    "退款金额不能高于买家申请的 {apply}"
+                )));
+            }
+            if agree < apply && reply.trim().is_empty() {
+                return Err(Error::Validation(
+                    "调低退款金额时请填写调整原因".into(),
+                ));
+            }
+        }
         let now = utils::now_seconds() as i32;
         let shop_id = Some(aftersales.shop_id);
         let vendor_id = aftersales.vendor_id.filter(|v| *v > 0);
@@ -1660,6 +1683,8 @@ impl AftersalesService {
             return_goods_tip: String::new(),
             vendor_id: order.vendor_id,
             close_type: 0,
+            refund_scope: 0,
+            apply_amount: None,
         };
         let aftersale_id = self.repo().insert_aftersales(&aftersales).await?;
         let rows: Vec<nextrade_core::entities::AftersalesItem> = items

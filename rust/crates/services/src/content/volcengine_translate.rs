@@ -54,6 +54,19 @@ impl VolcengineTranslateClient {
 
     /// 单条文本翻译。
     pub async fn translate_text(&self, target_language: &str, text: &str) -> Result<String> {
+        Ok(self
+            .translate_text_with_source(target_language, text)
+            .await?
+            .0)
+    }
+
+    /// 单条文本翻译并回传服务商识别的源语言（客服消息翻译用，能力批 C2-A；
+    /// 响应无 DetectedSourceLanguage 时为 None，不伪造）。
+    pub async fn translate_text_with_source(
+        &self,
+        target_language: &str,
+        text: &str,
+    ) -> Result<(String, Option<String>)> {
         let body = serde_json::json!({
             "TargetLanguage": target_language,
             "TextList": [text],
@@ -94,7 +107,13 @@ impl VolcengineTranslateClient {
             .pointer("/TranslationList/0/Translation")
             .and_then(|v| v.as_str())
             .ok_or_else(|| Error::biz(1001, format!("火山翻译未返回译文: {raw}")))?;
-        Ok(translation.to_string())
+        let source = value
+            .pointer("/TranslationList/0/DetectedSourceLanguage")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        Ok((translation.to_string(), source))
     }
 
     fn sign(&self, body: &str) -> Result<(String, String, String)> {

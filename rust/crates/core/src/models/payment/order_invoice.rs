@@ -427,6 +427,14 @@ pub struct OrderInvoiceVO {
     pub invoice_attachment: Option<Vec<serde_json::Value>>,
     /// Java 未赋值 ⇒ null
     pub invoice_time: Option<i64>,
+    /// 是否合并开票（v5.8.65）：0 否 1 是
+    pub is_merged: i32,
+    /// 开票方式：1 手动 2 自动
+    pub invoice_mode: i32,
+    /// 申请状态机：1待处理 3待开票 4开票中 5已开票 6开票失败
+    pub apply_status: i32,
+    /// 自动开票最近失败原因（脱敏）
+    pub last_error: String,
 }
 
 #[cfg(test)]

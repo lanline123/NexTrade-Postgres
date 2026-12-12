@@ -560,6 +560,26 @@ impl SalesmanAdminRepository {
             .map_err(map_err)
     }
 
+    /// 直属下级分销员 `(today, all)` 计数【原版有·v5.8.63】：
+    /// `salesman.pid = 本人`，今日按成为下级的时间 `add_time >= 今日零点`
+    /// （对齐 v6 `detailForApi` 两次 selectCount）。
+    pub async fn count_sub_salesmen(
+        &self,
+        salesman_id: i32,
+        today_begin: i64,
+    ) -> Result<(i64, i64)> {
+        let row: (i64, i64) = sqlx::query_as(
+            "SELECT COUNT(*) FILTER (WHERE COALESCE(add_time, 0) >= $2), COUNT(*) \
+             FROM salesman WHERE pid = $1",
+        )
+        .bind(salesman_id)
+        .bind(today_begin)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row)
+    }
+
     /// 自购金额（Java `orderService.query().eq(userId).select("sum(paid_amount)")`）。
     pub async fn sum_self_buy(&self, user_id: i32) -> Result<Decimal> {
         let row: (Decimal,) = sqlx::query_as(

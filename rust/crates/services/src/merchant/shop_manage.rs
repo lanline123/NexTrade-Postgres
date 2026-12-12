@@ -1088,6 +1088,15 @@ impl ShopManageService {
         shop.status = p.status;
         shop.contact_mobile = p.contact_mobile.clone();
         shop.kefu_phone = p.kefu_phone.clone();
+        // 商家短信号码（原版有·v5.8.67，Java `applySmsMobile`）：清洗 +
+        // 校验后落库；未传（None）保持原值，传空串清空（不接收）。
+        if let Some((area_code, mobile)) = crate::system::shop_sms::normalize_sms_mobile(
+            p.sms_mobile_area_code.as_deref(),
+            p.sms_mobile.as_deref(),
+        )? {
+            shop.sms_mobile_area_code = Some(area_code);
+            shop.sms_mobile = Some(mobile);
+        }
         shop.kefu_weixin = p.kefu_weixin.clone();
         shop.kefu_link = p.kefu_link.clone();
         // Java `ShopSettingDTO.isContactKefu` 字段初始值为 1，
@@ -1367,6 +1376,8 @@ fn build_shop_vo(
         contact_mobile: s.contact_mobile.clone(),
         description: s.description.clone(),
         kefu_phone: s.kefu_phone.clone(),
+        sms_mobile_area_code: s.sms_mobile_area_code.clone(),
+        sms_mobile: s.sms_mobile.clone(),
         kefu_weixin: s.kefu_weixin.clone(),
         kefu_link: s.kefu_link.clone(),
         is_contact_kefu: s.is_contact_kefu,

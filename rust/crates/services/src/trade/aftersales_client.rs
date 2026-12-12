@@ -1478,6 +1478,8 @@ impl AftersalesClientService {
             return_goods_tip: String::new(),
             vendor_id: order.vendor_id.filter(|v| *v > 0),
             close_type: 0,
+            refund_scope: 0,
+            apply_amount: None,
         };
 
         let af_items: Vec<AftersalesItem> = items

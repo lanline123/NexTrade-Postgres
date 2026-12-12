@@ -63,6 +63,10 @@ interface Order {
     todayUserCount: number;
     allUserCount: number;
     selfBuySum: number;
+    /** 今日新增直属下级分销员【原版有·v5.8.63】 */
+    todaySalesmanCount?: number;
+    /** 累计直属下级分销员【原版有·v5.8.63】 */
+    allSalesmanCount?: number;
 }
 interface SalesmanConfig {
     code: string;
@@ -73,6 +77,8 @@ interface SalesmanConfig {
     level: SalesmanLevel[];
     /** 分销隐私：是否允许查看自己的客户信息，0-关闭 1-开启 */
     viewCustomerInfo?: number;
+    /** 分销隐私：是否允许查看下级分销员信息，0-关闭 1-开启（缺失回退 viewCustomerInfo，后端下发有效值） */
+    viewSubSalesmanInfo?: number;
 }
 
 export interface SalesmanLevel {

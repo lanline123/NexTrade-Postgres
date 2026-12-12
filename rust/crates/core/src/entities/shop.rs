@@ -195,6 +195,10 @@ pub struct Shop {
     pub pos_product_source: Option<String>,
     /// 是否删除  null或者0标识未删除  1 表示已删除
     pub is_delete: Option<i32>,
+    /// 商家短信号码区号（不带+，空或86为国内；原版有·v5.8.67）
+    pub sms_mobile_area_code: Option<String>,
+    /// 商家短信号码，空则不接收订单短信（原版有·v5.8.67）
+    pub sms_mobile: Option<String>,
 }
 
 impl Shop {

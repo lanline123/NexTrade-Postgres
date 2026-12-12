@@ -272,6 +272,19 @@ pub fn parse_time(raw: Option<&str>) -> Option<i64> {
         .map(|v| v.timestamp())
 }
 
+/// 区间结束时间解析：纯日期按当日 23:59:59（H5 今日筛选 start=end=今日
+/// 日期，若按零点解析今日新增列表恒空）；带时分秒原样。
+#[must_use]
+pub fn parse_time_end(raw: Option<&str>) -> Option<i64> {
+    let text = raw.map(str::trim).filter(|s| !s.is_empty())?;
+    let base = parse_time(Some(text))?;
+    if chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok() {
+        Some(base + 86_399)
+    } else {
+        Some(base)
+    }
+}
+
 /// 排行区间解析（Java `handleSearchTime`：`searchStartTime/searchEndTime`
 /// 优先，其次 `startEndTime` 的 `,`/` - ` 分隔；解析失败 → 不限制）。
 #[must_use]
@@ -375,6 +388,25 @@ pub struct SalesmanOrderStatVO {
     pub today_user_count: i64,
     pub all_user_count: i64,
     pub self_buy_sum: Decimal,
+    /// 今日新增直属下级分销员数【原版有·v5.8.63】
+    /// （`salesman.pid = 本人 AND add_time >= 今日零点`）。
+    pub today_salesman_count: i64,
+    /// 累计直属下级分销员数【原版有·v5.8.63】（`salesman.pid = 本人`）。
+    pub all_salesman_count: i64,
+}
+
+/// 直属下级分销员今日/累计计数（纯函数，供单测；服务层以仓储
+/// `count_sub_salesmen` 的 SQL 聚合同口径取数）。
+#[must_use]
+pub fn sub_salesman_counts(add_times: &[Option<i32>], today_begin: i64) -> (i64, i64) {
+    let today = add_times
+        .iter()
+        .filter(|t| i64::from(t.unwrap_or(0)) >= today_begin)
+        .count();
+    (
+        i64::try_from(today).unwrap_or(i64::MAX),
+        i64::try_from(add_times.len()).unwrap_or(i64::MAX),
+    )
 }
 
 /// 公共端分销员详情（Java `SalesmanUserDetailVO`）。
@@ -596,6 +628,17 @@ mod public_tests {
         assert_eq!(json["salesmanId"], 3);
         assert_eq!(json["order"]["allSum"], "10.00");
         assert_eq!(json["order"]["allCount"], 2);
+        // 直属下级统计字段恒下发（缺省 0），H5 直接渲染
+        assert_eq!(json["order"]["todaySalesmanCount"], 0);
+        assert_eq!(json["order"]["allSalesmanCount"], 0);
+    }
+
+    #[test]
+    fn sub_salesman_counts_today_and_all() {
+        let begin = 1_700_000_000i64;
+        let times = vec![Some(1_699_999_999), Some(1_700_000_000), Some(1_700_100_000), None];
+        assert_eq!(sub_salesman_counts(&times, begin), (2, 4));
+        assert_eq!(sub_salesman_counts(&[], begin), (0, 0));
     }
 }
 
@@ -610,6 +653,9 @@ mod tests {
         assert_eq!(parse_time(Some("2023-11-15 06:13:20")), Some(1_700_000_000));
         assert_eq!(parse_time(Some("2023-11-15")), Some(1_699_977_600));
         assert_eq!(parse_time(Some("bad")), None);
+        // 纯日期结束 = 当日 23:59:59；带时分秒原样
+        assert_eq!(parse_time_end(Some("2023-11-15")), Some(1_699_977_600 + 86_399));
+        assert_eq!(parse_time_end(Some("2023-11-15 06:13:20")), Some(1_700_000_000));
     }
 
     #[test]

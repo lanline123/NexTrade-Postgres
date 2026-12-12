@@ -59,6 +59,13 @@ pub struct Aftersales {
     pub vendor_id: Option<i32>,
     /// 关闭/拒绝子类型：0 无，1 商家审核驳回，2 商家或供应商拒收 [NOT NULL]
     pub close_type: i32,
+    /// 部分退款范围（v6.0.1，迁移 048）：0 旧类型，1 商品款，2 运费（单独退运费）。
+    /// `#[sqlx(default)]`：未显式列出本列的旧 SELECT 不报错。
+    #[sqlx(default)]
+    pub refund_scope: i32,
+    /// 买家申请金额（部分退款，迁移 048；审核调低后 refund_amount 为同意金额）
+    #[sqlx(default)]
+    pub apply_amount: Option<Decimal>,
 }
 
 impl Aftersales {
@@ -651,6 +658,37 @@ pub struct OrderInvoice {
     pub invoice_attachment: Option<String>,
     /// 开票时间（未开票时为 NULL，对应 Java 可空 Integer）
     pub invoicing_time: Option<i32>,
+    /// 是否合并开票（v5.8.65，迁移 048）：0 否 1 是
+    #[sqlx(default)]
+    pub is_merged: i32,
+    /// 开票方式（迁移 048）：1 手动 2 自动（创建时固定）
+    #[sqlx(default)]
+    pub invoice_mode: i32,
+    /// 自动开票渠道编码（迁移 048，如 jcsk；手动为空）
+    #[sqlx(default)]
+    pub channel_code: String,
+    /// 处理方（迁移 048）：0 平台 1 店铺 2 门店
+    #[sqlx(default)]
+    pub handler_type: i32,
+    /// 处理方店铺 ID（迁移 048，平台为 0）
+    #[sqlx(default)]
+    pub handler_shop_id: i64,
+    /// 申请状态机（迁移 048）：1 待处理 2 已驳回 3 待开票 4 开票中
+    /// 5 已开票 6 开票失败 7 已撤回 8 已关闭
+    #[sqlx(default)]
+    pub apply_status: i32,
+    /// 渠道幂等单号（迁移 048）
+    #[sqlx(default)]
+    pub channel_bill_no: String,
+    /// 自动开票已重试次数（迁移 048）
+    #[sqlx(default)]
+    pub retry_count: i32,
+    /// 自动开票最近失败原因（迁移 048，脱敏）
+    #[sqlx(default)]
+    pub last_error: String,
+    /// 下次可重试时间秒（迁移 048，0=可立即）
+    #[sqlx(default)]
+    pub next_retry_time: i32,
 }
 
 impl OrderInvoice {
@@ -737,6 +775,11 @@ pub struct OrderItem {
     pub wholesale_grade_id: i32,
     /// B2B批发:批发基准价快照(冻结,审计/退款用,design §6) [NOT NULL]
     pub wholesale_base_price: Decimal,
+    /// 成本价快照（v6.0.1，迁移 048）：下单时点冻结，供应商行=供货价、
+    /// 自营/店铺行=SKU 成本价（无 SKU=商品成本价）；存量行 NULL=未知，
+    /// 不得用当前成本价回填冒充。
+    #[sqlx(default)]
+    pub cost_price: Option<Decimal>,
 }
 
 impl OrderItem {
@@ -798,6 +841,13 @@ pub struct OfflinePaymentClaim {
     pub reject_reason: String,
     pub add_time: i64,
     pub update_time: i64,
+    /// 来源：0 买家提交 / 1 后台登记（迁移 047；`sqlx(default)` 兼容
+    /// 迁移未执行时缺列读回 0，写入路径须先执行迁移，见迁移文件头）。
+    #[sqlx(default)]
+    pub source: i32,
+    /// 后台登记收款方式枚举（迁移 047，买家提交为空串）。
+    #[sqlx(default)]
+    pub pay_method: String,
 }
 
 impl OfflinePaymentClaim {
@@ -808,6 +858,8 @@ impl OfflinePaymentClaim {
     pub const STAGE_FULL: i32 = 0;
     pub const STAGE_DEPOSIT: i32 = 1;
     pub const STAGE_FINAL: i32 = 2;
+    pub const SOURCE_BUYER: i32 = 0;
+    pub const SOURCE_ADMIN: i32 = 1;
 }
 
 /// 订单预售信息表
