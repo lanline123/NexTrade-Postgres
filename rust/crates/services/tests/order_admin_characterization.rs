@@ -191,7 +191,7 @@ fn service_method_surface_is_complete() {
     }
     // 关键公开签名逐字锁定（路由层按此调用）
     assert!(SVC_SRC.contains(
-        "pub async fn list(\n        &self,\n        q: &OrderListQuery,\n        platform_view: bool,\n    ) -> Result<PageResult<OrderVO>>"
+        "pub async fn list(\n        &self,\n        q: &OrderListQuery,\n        platform_view: bool,\n        operator_vendor_id: Option<i32>,\n    ) -> Result<PageResult<OrderVO>>"
     ));
     assert!(SVC_SRC.contains(
         "pub async fn deliver(&self, param: &DeliverOrderParam) -> Result<()>"
