@@ -317,7 +317,7 @@ async fn audit_queue_detail(
 ) -> ApiResult<serde_json::Value> {
     ensure_govern_platform(&state, &auth).await?;
     if q.id <= 0 {
-        return Err(Error::Validation("商品id不能为空".into()));
+        return Err(Error::Validation("商品id不能为空".into()).into());
     }
     ok(state
         .catalog
@@ -340,7 +340,7 @@ async fn audit_queue_audit(
             .as_deref()
             .is_some_and(|r| r.chars().count() > 255)
     {
-        return Err(Error::Validation("审核参数无效".into()));
+        return Err(Error::Validation("审核参数无效".into()).into());
     }
     ok(state.catalog.product_manage_extra.audit(&dto).await?)
 }
