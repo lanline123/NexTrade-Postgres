@@ -83,17 +83,11 @@ impl ShopDataToggles {
 
     /// 叠加试聊未保存设置里的 shopData（键缺失保持现值）。
     pub fn apply_value(&mut self, sd: &Value) {
-        for (key, slot) in [
-            ("product", &mut self.product),
-            ("shipping", &mut self.shipping),
-            ("aftersale", &mut self.aftersale),
-            ("aftersaleRule", &mut self.aftersale),
-            ("shopInfo", &mut self.shop_info),
-        ] {
-            if let Some(n) = flag_of(sd.get(key)) {
-                *slot = n;
-            }
-        }
+        if let Some(n) = flag_of(sd.get("product")) { self.product = n; }
+        if let Some(n) = flag_of(sd.get("shipping")) { self.shipping = n; }
+        if let Some(n) = flag_of(sd.get("aftersale")) { self.aftersale = n; }
+        if let Some(n) = flag_of(sd.get("aftersaleRule")) { self.aftersale = n; }
+        if let Some(n) = flag_of(sd.get("shopInfo")) { self.shop_info = n; }
     }
 
     #[must_use]

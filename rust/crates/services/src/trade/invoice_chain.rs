@@ -161,33 +161,34 @@ pub struct InvoiceChainService {
     repos: Arc<Repositories>,
 }
 
-type ApplyRow = (
-    i32,     // id
-    i32,     // user_id
-    i32,     // order_id
-    i32,     // invoice_type
-    i32,     // status
-    i32,     // apply_status
-    i32,     // invoice_mode
-    Decimal, // amount
-    Decimal, // red_amount
-    i32,     // red_status
-    String,  // invoice_no
-    String,  // company_name
-    String,  // company_code
-    String,  // email
-    i64,     // handler_shop_id
-    i64,     // seller_subject_id
-    i32,     // source_type
-    i32,     // recharge_order_id
-    i64,     // void_time
-    Option<i32>, // invoicing_time
-);
+#[derive(Debug, Clone, sqlx::FromRow)]
+struct ApplyRow {
+    id: i32,
+    user_id: i32,
+    order_id: i32,
+    invoice_type: i32,
+    status: i32,
+    apply_status: i32,
+    invoice_mode: i32,
+    amount: Decimal,
+    red_amount: Decimal,
+    red_status: i32,
+    invoice_no: String,
+    company_name: String,
+    company_code: String,
+    email: String,
+    handler_shop_id: i64,
+    seller_subject_id: i64,
+    source_type: i32,
+    recharge_order_id: i32,
+    void_time: i64,
+    invoicing_time: Option<i32>,
+}
 
 const APPLY_COLS: &str = "id, user_id, order_id, invoice_type, status, apply_status, \
-    invoice_mode, amount, COALESCE(red_amount,0), COALESCE(red_status,0), invoice_no, \
-    company_name, company_code, email, handler_shop_id, COALESCE(seller_subject_id,0), \
-    COALESCE(source_type,1), COALESCE(recharge_order_id,0), COALESCE(void_time,0), invoicing_time";
+    invoice_mode, amount, COALESCE(red_amount,0) AS red_amount, COALESCE(red_status,0) AS red_status, invoice_no, \
+    company_name, company_code, email, handler_shop_id, COALESCE(seller_subject_id,0) AS seller_subject_id, \
+    COALESCE(source_type,1) AS source_type, COALESCE(recharge_order_id,0) AS recharge_order_id, COALESCE(void_time,0) AS void_time, invoicing_time";
 
 impl InvoiceChainService {
     #[must_use]
@@ -230,7 +231,7 @@ impl InvoiceChainService {
 
     fn ensure_scope(row: &ApplyRow, scoped_shop_id: Option<i32>) -> Result<()> {
         if let Some(scoped) = scoped_shop_id {
-            if row.14 != i64::from(scoped) {
+            if row.handler_shop_id != i64::from(scoped) {
                 return Err(Error::Forbidden("无权处理其他店铺的发票".into()));
             }
         }
@@ -297,7 +298,7 @@ impl InvoiceChainService {
         // 订单关联的已开票申请：单订单头 + 合并分摊。
         let apply_ids: Vec<i32> = sqlx::query_scalar(
             "SELECT id FROM order_invoice \
-              WHERE order_id = $1 AND apply_status = 5 AND COALESCE(void_time,0) = 0 \
+              WHERE order_id = $1 AND apply_status = 5 AND COALESCE(void_time,0) AS void_time = 0 \
              UNION \
              SELECT oi.id FROM invoice_apply_order iao \
                JOIN order_invoice oi ON oi.id = iao.apply_id \
@@ -324,7 +325,7 @@ impl InvoiceChainService {
             .fetch_optional(&self.repos.pool)
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
-            let cap = alloc.unwrap_or(row.7);
+            let cap = alloc.unwrap_or(row.amount);
             let want = remaining_refund.min(cap);
             let created = self
                 .create_red(apply_id, refund_id, 0, RED_KIND_REFUND, want, "1", "销货退回", 0)
@@ -364,10 +365,10 @@ impl InvoiceChainService {
         let Some(row) = row else {
             return Err(Error::biz_msg("发票申请不存在"));
         };
-        if row.5 != APPLY_ISSUED || row.18 > 0 {
+        if row.apply_status != APPLY_ISSUED || row.void_time > 0 {
             return Err(Error::biz_msg("仅已开票发票可红冲"));
         }
-        if row.10.trim().is_empty() {
+        if row.invoice_no.trim().is_empty() {
             return Err(Error::biz_msg("原蓝票号码缺失，需人工核实"));
         }
         let inflight: Decimal = sqlx::query_scalar(
@@ -378,7 +379,7 @@ impl InvoiceChainService {
         .fetch_one(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
-        let amount = Self::red_amount_for(row.7, row.8, inflight, want_amount);
+        let amount = Self::red_amount_for(row.amount, row.red_amount, inflight, want_amount);
         if amount <= Decimal::ZERO {
             return Ok(None);
         }
@@ -397,8 +398,8 @@ impl InvoiceChainService {
         .bind(amount)
         .bind(reason_code)
         .bind(reason)
-        .bind(&row.10)
-        .bind(if row.6 == 2 { "jcsk" } else { "" })
+        .bind(&row.invoice_no)
+        .bind(if row.invoice_mode == 2 { "jcsk" } else { "" })
         .bind(operator_id)
         .bind(now)
         .fetch_optional(&mut *tx)
@@ -439,7 +440,7 @@ impl InvoiceChainService {
             .await?
             .ok_or_else(|| Error::biz_msg("发票申请不存在"))?;
         Self::ensure_scope(&row, scoped_shop_id)?;
-        let want = amount.unwrap_or(row.7);
+        let want = amount.unwrap_or(row.amount);
         self.create_red(
             apply_id,
             0,
@@ -475,7 +476,7 @@ impl InvoiceChainService {
                 "自动红冲未配置，请人工红冲后填红票号入账",
             ));
         };
-        if row.6 != 2 {
+        if row.invoice_mode != 2 {
             return Err(Error::biz_msg("手动开票的发票请人工红冲后填红票号入账"));
         }
         // CAS 认领待红冲/失败 → 红冲中。
@@ -535,7 +536,7 @@ impl InvoiceChainService {
     ) -> std::result::Result<String, String> {
         // 已有确认单（重试）先查状态，避免重复提交。
         let confirm_id = if red.12.trim().is_empty() {
-            let inv_type = if row.3 == 2 { "81" } else { "82" };
+            let inv_type = if row.invoice_type == 2 { "81" } else { "82" };
             let issue_date = row
                 .19
                 .map(|t| {
@@ -549,13 +550,13 @@ impl InvoiceChainService {
                 "apply_type": 0,
                 "sell_tax_no": seller.1,
                 "sell_name": seller.0,
-                "buy_tax_no": row.12,
-                "buy_name": row.11,
+                "buy_tax_no": row.company_code,
+                "buy_name": row.company_name,
                 "inv_type": inv_type,
                 "source_inv_type": inv_type,
                 "reason": red.7,
-                "email": row.13,
-                "source_digital_inv_no": row.10,
+                "email": row.email,
+                "source_digital_inv_no": row.invoice_no,
                 "source_inv_date": issue_date,
             });
             let id = client.red_submit(&body).await?;
@@ -575,7 +576,7 @@ impl InvoiceChainService {
         if confirm.red_invoice_flag && !confirm.red_invoice_id.trim().is_empty() {
             return Ok(confirm.red_invoice_id);
         }
-        let inv_type = if row.3 == 2 { "81" } else { "82" };
+        let inv_type = if row.invoice_type == 2 { "81" } else { "82" };
         client.red_issue(&confirm_id, inv_type).await?;
         let confirm = client.red_confirm(&confirm_id).await?;
         if confirm.red_invoice_flag && !confirm.red_invoice_id.trim().is_empty() {
@@ -703,7 +704,7 @@ impl InvoiceChainService {
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
         sqlx::query("UPDATE order_invoice SET red_status = $1 WHERE id = $2")
-            .bind(Self::red_status_after(row.7, done))
+            .bind(Self::red_status_after(row.amount, done))
             .bind(red.1)
             .execute(&self.repos.pool)
             .await
@@ -752,14 +753,14 @@ impl InvoiceChainService {
             .await?
             .ok_or_else(|| Error::biz_msg("发票申请不存在"))?;
         if let Some(uid) = owner_user_id {
-            if row.1 != uid {
+            if row.user_id != uid {
                 return Err(Error::biz_msg("发票申请不存在"));
             }
         }
-        if row.5 != APPLY_ISSUED || row.18 > 0 {
+        if row.apply_status != APPLY_ISSUED || row.void_time > 0 {
             return Err(Error::biz_msg("仅已开票发票可申请更正"));
         }
-        if row.9 == RED_FULL {
+        if row.red_status == RED_FULL {
             return Err(Error::biz_msg("发票已全部红冲，不能更正"));
         }
         let changes = param.changes.clone().unwrap_or_else(|| json!({}));
@@ -792,7 +793,7 @@ impl InvoiceChainService {
         scoped_shop_id: Option<i32>,
         status: Option<i32>,
     ) -> Result<Vec<CorrectionVO>> {
-        let rows: Vec<(i64, i32, i32, String, serde_json::Value, i64, String, String)> =
+        let rows: Vec<(i64, i32, i32, String, serde_json::Value, i64, String, i64)> =
             sqlx::query_as(
                 "SELECT c.id, c.apply_id, c.status, c.reason, c.changes, c.add_time, \
                         COALESCE(o.company_name,''), COALESCE(o.order_id,0)::bigint \
@@ -818,7 +819,7 @@ impl InvoiceChainService {
                     changes,
                     add_time,
                     company_name,
-                    order_sn,
+                    order_id,
                 }
             })
             .collect())
@@ -882,7 +883,7 @@ impl InvoiceChainService {
             return Err(Error::biz_msg("更正单状态已变化，请刷新后重试"));
         }
         match self
-            .create_red(apply_id, 0, correction_id, RED_KIND_CORRECTION, row.7, "2", "开票有误", operator_id)
+            .create_red(apply_id, 0, correction_id, RED_KIND_CORRECTION, row.amount, "2", "开票有误", operator_id)
             .await
         {
             Ok(Some(_)) => {
@@ -968,7 +969,7 @@ impl InvoiceChainService {
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
         let now = i32::try_from(Self::now()).unwrap_or(i32::MAX);
-        let auto = row.6 == 2 && self.jcsk_config().await?.is_some();
+        let auto = row.invoice_mode == 2 && self.jcsk_config().await?.is_some();
         let new_id: i32 = sqlx::query_scalar(
             "INSERT INTO order_invoice \
              (user_id, order_id, invoice_type, status, apply_reply, title_type, company_code, \
@@ -979,9 +980,9 @@ impl InvoiceChainService {
              VALUES ($1,$2,$3,0,'',$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,$14,$15,0,$16,$17,$18,$19,$20,'',$21,$22,$23) \
              RETURNING id",
         )
-        .bind(row.1)
-        .bind(row.2)
-        .bind(row.3)
+        .bind(row.user_id)
+        .bind(row.order_id)
+        .bind(row.invoice_type)
         .bind(orig.0)
         .bind(get("companyCode", &orig.1))
         .bind(get("companyName", &orig.2))
@@ -996,12 +997,12 @@ impl InvoiceChainService {
         .bind(now)
         .bind(if auto { 2 } else { 1 })
         .bind(if auto { "jcsk" } else { "" })
-        .bind(if row.14 > 0 { 1 } else { 0 })
-        .bind(row.14)
+        .bind(if row.handler_shop_id > 0 { 1 } else { 0 })
+        .bind(row.handler_shop_id)
         .bind(if auto { APPLY_WAIT_ISSUE } else { APPLY_PENDING })
-        .bind(row.16)
-        .bind(row.17)
-        .bind(row.15)
+        .bind(row.source_type)
+        .bind(row.recharge_order_id)
+        .bind(row.seller_subject_id)
         .fetch_one(&self.repos.pool)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
@@ -1041,15 +1042,15 @@ impl InvoiceChainService {
             .await?
             .ok_or_else(|| Error::biz_msg("发票申请不存在"))?;
         Self::ensure_scope(&row, scoped_shop_id)?;
-        if row.5 == APPLY_ISSUED {
+        if row.apply_status == APPLY_ISSUED {
             return Err(Error::biz_msg("已开票发票不能作废，请走红冲"));
         }
-        if row.18 > 0 {
+        if row.void_time > 0 {
             return Err(Error::biz_msg("发票已作废"));
         }
         let affected = sqlx::query(
             "UPDATE order_invoice SET void_time = $1, void_reason = $2, apply_status = $3, status = 2 \
-              WHERE id = $4 AND COALESCE(void_time,0) = 0 AND apply_status <> 5",
+              WHERE id = $4 AND COALESCE(void_time,0) AS void_time = 0 AND apply_status <> 5",
         )
         .bind(Self::now())
         .bind(reason.trim())
@@ -1079,7 +1080,7 @@ impl InvoiceChainService {
             .await?
             .ok_or_else(|| Error::biz_msg("发票申请不存在"))?;
         Self::ensure_scope(&row, scoped_shop_id)?;
-        if row.5 != APPLY_ISSUED && row.18 == 0 {
+        if row.apply_status != APPLY_ISSUED && row.void_time == 0 {
             return Err(Error::biz_msg("仅已开票或已作废发票可归档"));
         }
         sqlx::query(
@@ -1164,28 +1165,28 @@ impl InvoiceChainService {
         .fetch_one(&self.repos.pool)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
-        if done != row.8 {
-            issues.push(format!("红冲累计不一致：头表{} 单据{}", row.8, done));
+        if done != row.red_amount {
+            issues.push(format!("红冲累计不一致：头表{} 单据{}", row.red_amount, done));
         }
-        if done > row.7 {
+        if done > row.amount {
             issues.push("累计红冲超过票面金额".into());
         }
         // 已开票须有票号；作废与已开票互斥。
-        if row.5 == APPLY_ISSUED && row.10.trim().is_empty() {
+        if row.apply_status == APPLY_ISSUED && row.invoice_no.trim().is_empty() {
             issues.push("已开票但发票号码缺失".into());
         }
-        if row.5 == APPLY_ISSUED && row.18 > 0 {
+        if row.apply_status == APPLY_ISSUED && row.void_time > 0 {
             issues.push("已开票同时作废，状态冲突".into());
         }
         // 订单来源：可开票金额复核（实付-已处理退款 >= 票面-已红冲）。
-        if row.16 == SOURCE_ORDER && row.2 > 0 {
+        if row.source_type == SOURCE_ORDER && row.order_id > 0 {
             let paid: Option<Decimal> = sqlx::query_scalar(
                 "SELECT COALESCE(online_paid_amount,0) + COALESCE(offline_paid_amount,0) \
                         + COALESCE(cash_amount,0) - COALESCE(cash_change_amount,0) \
                         + COALESCE(balance,0) + COALESCE(credit_amount,0) \
                    FROM \"order\" WHERE order_id = $1",
             )
-            .bind(row.2)
+            .bind(row.order_id)
             .fetch_optional(&self.repos.pool)
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
@@ -1194,12 +1195,12 @@ impl InvoiceChainService {
                         + COALESCE(refund_balance,0)),0) \
                    FROM refund_apply WHERE order_id = $1 AND refund_status = 2",
             )
-            .bind(row.2)
+            .bind(row.order_id)
             .fetch_one(&self.repos.pool)
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
             if let Some(paid) = paid {
-                if row.7 - done > (paid - refunded).max(Decimal::ZERO) + Decimal::new(1, 2) {
+                if row.amount - done > (paid - refunded).max(Decimal::ZERO) + Decimal::new(1, 2) {
                     issues.push("有效票面超过订单可开票金额".into());
                 }
             }
@@ -1268,8 +1269,8 @@ impl InvoiceChainService {
         }
         let occupied: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM order_invoice \
-              WHERE recharge_order_id = $1 AND COALESCE(source_type,1) = 2 \
-                AND apply_status NOT IN (2,7,8) AND COALESCE(void_time,0) = 0",
+              WHERE recharge_order_id = $1 AND COALESCE(source_type,1) AS source_type = 2 \
+                AND apply_status NOT IN (2,7,8) AND COALESCE(void_time,0) AS void_time = 0",
         )
         .bind(param.recharge_order_id)
         .fetch_one(&mut *tx)
@@ -1452,11 +1453,11 @@ impl InvoiceChainService {
 
     /// 销售主体解析：申请绑定 > 店铺默认 > 平台默认 > 配置座位。
     async fn seller_for(&self, row: &ApplyRow) -> Result<(String, String)> {
-        if row.15 > 0 {
+        if row.seller_subject_id > 0 {
             let found: Option<(String, String)> = sqlx::query_as(
                 "SELECT name, tax_no FROM invoice_seller_subject WHERE id = $1 AND status = 1",
             )
-            .bind(row.15)
+            .bind(row.seller_subject_id)
             .fetch_optional(&self.repos.pool)
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
@@ -1469,7 +1470,7 @@ impl InvoiceChainService {
               WHERE status = 1 AND is_default = 1 AND shop_id IN ($1, 0) \
               ORDER BY shop_id DESC LIMIT 1",
         )
-        .bind(row.14)
+        .bind(row.handler_shop_id)
         .fetch_optional(&self.repos.pool)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;

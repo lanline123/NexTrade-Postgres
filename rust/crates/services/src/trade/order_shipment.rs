@@ -363,7 +363,7 @@ WHERE order_id = $1 AND status = 1",
         let Some(order) = self.order_snapshot(order_id).await? else {
             return Ok(Vec::new());
         };
-        let root = order.1.filter(|p| *p > 0).unwrap_or(order_id);
+        let root = order.parent_order_id.filter(|p| *p > 0).unwrap_or(order_id);
         let family = self.family_order_ids(root).await?;
         let parcels = self.list_by_orders(&family).await;
         if !parcels.is_empty() {
