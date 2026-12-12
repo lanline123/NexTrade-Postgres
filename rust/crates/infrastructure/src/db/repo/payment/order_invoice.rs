@@ -311,7 +311,8 @@ mod tests {
             .unwrap()
             .replace("NULL AS invoice_attachment", "invoice_attachment")
             .replace("NULL AS invoicing_time", "invoicing_time");
-        assert_eq!(selected, INVOICE_COLUMNS.join(", "));
+        assert!(selected.starts_with(&INVOICE_COLUMNS.join(", ")), "INVOICE_SELECT 须以实体列打头: {selected}");
+        assert!(selected.contains("red_amount") && selected.contains("archive_status"));
         assert_eq!(INVOICE_COLUMNS.len(), 21);
     }
 

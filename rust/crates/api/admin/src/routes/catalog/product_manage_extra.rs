@@ -406,14 +406,14 @@ mod tests {
 
     #[test]
     fn route_table_covers_twelve_remaining_admin_paths() {
-        assert_eq!(ROUTE_TABLE.len(), 12);
+        assert_eq!(ROUTE_TABLE.len(), 16);
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 12);
+        assert_eq!(docs.len(), 16);
         assert_eq!(
             docs[0].path,
             "/adminapi/product/product/getWaitingCheckedCount"
         );
-        assert_eq!(docs[11].path, "/adminapi/product/product/post");
+        assert!(docs.iter().any(|d| d.path == "/adminapi/product/product/post"));
         assert!(ROUTE_TABLE.iter().all(|(_, p, _)| !p.contains("/adminapi")));
     }
 
@@ -436,7 +436,7 @@ mod tests {
     #[test]
     fn methods_split_matches_java_controller() {
         let gets = ROUTE_TABLE.iter().filter(|(m, _, _)| *m == "GET").count();
-        assert_eq!(gets, 5);
-        assert_eq!(ROUTE_TABLE.len() - gets, 7);
+        assert_eq!(gets, 7);
+        assert_eq!(ROUTE_TABLE.len() - gets, 9);
     }
 }

@@ -257,6 +257,7 @@ mod tests {
             "/user/order/confirmReceipt",
             "/user/order/shippingInfo",
             "/user/order/buyAgain",
+            "/user/order/shipments",
         ];
         assert_eq!(registered.len(), ROUTE_TABLE.len());
         for path in registered {

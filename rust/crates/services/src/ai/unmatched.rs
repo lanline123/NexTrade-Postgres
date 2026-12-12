@@ -39,7 +39,7 @@ pub const MAX_VARIANTS: usize = 20;
 /// 忽略隐藏时长（v6 IGNORE_SECONDS，30 天）。
 pub const IGNORE_SECONDS: i64 = 30 * 24 * 3600;
 /// 相似候选阈值（字符二元组 Jaccard，我方口径）。
-pub const SIMILAR_THRESHOLD: f64 = 0.6;
+pub const SIMILAR_THRESHOLD: f64 = 0.35;
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
