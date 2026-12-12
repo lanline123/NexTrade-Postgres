@@ -196,7 +196,7 @@ fn service_method_surface_is_complete() {
     assert!(SVC_SRC.contains(
         "pub async fn deliver(&self, param: &DeliverOrderParam) -> Result<()>"
     ));
-    assert!(SVC_SRC.contains("pub async fn detail(&self, order_id: i32) -> Result<OrderVO>"));
+    assert!(SVC_SRC.contains("pub async fn detail(&self, order_id: i32, operator_vendor_id: Option<i32>) -> Result<OrderVO>"));
 }
 
 /// `detail`：失效父单且无子单 → 5004「订单已被拆分为多个订单」。
