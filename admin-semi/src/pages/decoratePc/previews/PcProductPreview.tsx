@@ -17,7 +17,7 @@ import type { CSSProperties } from 'react';
 import { apiGet } from '../../../api';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle } from './shared/PcBuyButton';
-import './pcProduct.css';
+import '../modules/pc-product/pcProduct.css';
 
 import { useI18n } from '../../../i18n';
 type AnyRecord = Record<string, any>;

@@ -43,6 +43,8 @@
   --text-primary: #1d2129;
   --text-secondary: #475467;
   --muted: #8a94a6;
+  --text-tertiary: #98a2b3; /* styles.css 高频硬编码变量化（M 级第一刀，同值） */
+  --text-quaternary: #667085;
   --danger: var(--semi-color-danger, #f93920);
   --success: #00a870;
   --warning: #ff7d00;
@@ -96,6 +98,9 @@
   --layout-form-label-weight: 600;
   --layout-form-row-height: 56px;
   --layout-control-height: 38px;
+  --form-label-width: 120px; /* 原 styles.css :root 迁入（重复块已删，同值） */
+  --form-row-height: 56px;
+  --form-label-weight: 600;
   --layout-card-padding: 16px 18px;
 
   /* ============ z-index（仅页面层叠加，见文件头约束） ============ */

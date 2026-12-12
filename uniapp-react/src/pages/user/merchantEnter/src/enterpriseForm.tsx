@@ -21,6 +21,11 @@ import Steps from "./steps";
 import Success from "./success";
 
 import "./enterpriseForm.scss";
+import "../../../../styles/um-shared.scss";
+
+// T1: 本地时区 yyyy-MM-dd（toISOString 是 UTC，凌晨会差一天）
+const localDateStr = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 interface Props {
     /** 2 企业、3 个体工商户 */
@@ -178,8 +183,8 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
     const getValidity = () => {
         // 旧实现同时绑定在「证件有效期」与「营业期限」两组 radio 上，均只重置证件有效期字段；此处逐行保留
         // TODO(MIGRATION)：营业期限变化应重置 operatingTermTypeDate/End，待产品确认
-        updateFirst("certificateValidityPeriodDate", [new Date().toISOString().split("T")[0], new Date().toISOString().split("T")[0]]);
-        updateFirst("certificateValidityPeriodEnd", new Date().toISOString().split("T")[0]);
+        updateFirst("certificateValidityPeriodDate", [localDateStr(), localDateStr()]);
+        updateFirst("certificateValidityPeriodEnd", localDateStr());
     };
 
     /** 旧 firstFormRules（按当前步骤只校验已渲染表单项） */
@@ -516,7 +521,7 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
                                     </FormRow>
                                     <FormRow label={`${t("性别")}：`} required>
                                         <View className="sex-box">
-                                            <View className="radio-group" style={{ width: "485rpx", justifyContent: "end" }}>
+                                            <View className="radio-group um-shared-f17fa4c5" >
                                                 <RadioItem
                                                     checked={firstForm.sex == 1}
                                                     label={t("男")}
@@ -926,7 +931,7 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
                                         <Input className="form-input right" value={formData.baseData?.businessLicenseId} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("营业期限")}：`}>
-                                        <View className="type-text" style={{ fontSize: "15px" }}>
+                                        <View className="type-text um-inline-5a3930fb" >
                                             {formData.baseData?.operatingTermType == 1 ? (
                                                 <>
                                                     {formData.baseData?.operatingTermTypeDate?.[0] + " ～  " + formData.baseData?.operatingTermTypeDate?.[1]}
@@ -1014,14 +1019,13 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
                             ) : (
                                 <View className="btn-box-tow">
                                     {currentStep > 1 && (
-                                        <TigButton2 plain style={{ width: "45%", fontSize: "28rpx" }} disabled={buttonPending} onClick={() => handlBtn("pre")}>
+                                        <TigButton2 className="um-shared-4e1794e4" plain  disabled={buttonPending} onClick={() => handlBtn("pre")}>
                                             {t("上一步")}
                                         </TigButton2>
                                     )}
                                     {currentStep > 1 && currentStep < stepList.length - 2 ? (
-                                        <TigButton2
+                                        <TigButton2 className="um-shared-4e1794e4"
                                             theme
-                                            style={{ width: "45%", fontSize: "28rpx" }}
                                             loading={buttonPending}
                                             disabled={buttonPending}
                                             onClick={() => handlBtn("next")}
@@ -1029,9 +1033,8 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
                                             {t("下一步")}
                                         </TigButton2>
                                     ) : (
-                                        <TigButton2
+                                        <TigButton2 className="um-shared-4e1794e4"
                                             theme
-                                            style={{ width: "45%", fontSize: "28rpx" }}
                                             loading={buttonPending}
                                             disabled={buttonPending}
                                             onClick={() => handlBtn("submit")}

@@ -5,7 +5,7 @@
  * 样式由移植的全局 module.css 提供；轮播使用 NutUI Swiper。
  */
 import { useMemo, useState } from "react";
-import { Swiper, SwiperItem } from "@nutui/nutui-react";
+import { Swiper, SwiperItem } from "../../../shared/PreviewSwiper";
 import "./Preview.css";
 import CommonTitle from "../../../shared/CommonTitle";
 import { cssText, imageFormat } from "../../../shared/format";

@@ -1,0 +1,91 @@
+.ai-kfc {
+    position: relative;
+    align-self: center;
+    width: 250px;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 22px auto 0;
+    padding: 30px 12px 14px;
+    border-radius: 12px;
+    background: #fff;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #222;
+}
+.ai-kfc-avatar {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    box-sizing: border-box;
+    border: 1px solid #ebebeb;
+    border-radius: 50%;
+    background: #fff;
+    overflow: hidden;
+}
+.ai-kfc-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: #222;
+}
+.ai-kfc:not(.ai-kfc--joined) .ai-kfc-avatar {
+    background: transparent;
+    &.is-empty {
+        background: #e5e6eb;
+    }
+}
+.ai-kfc--joined {
+    width: fit-content;
+    min-width: 250px;
+    .ai-kfc-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+.ai-kfc-desc {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #999;
+}
+.ai-kfc-state {
+    margin-top: 12px;
+    font-size: 12px;
+    color: #999;
+}
+.ai-kfc-btns {
+    display: flex;
+    justify-content: center;
+}
+.ai-kfc-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    margin-top: 12px;
+    padding: 0 14px;
+    border: 1px solid var(--general);
+    border-radius: 15px;
+    box-sizing: border-box;
+    color: var(--general);
+    font-size: 13px;
+    line-height: 1;
+    & + & {
+        margin-left: 8px;
+    }
+    &.is-primary {
+        background: var(--general);
+        color: #fff;
+    }
+    &.is-disabled {
+        border-color: #dcdee0;
+        background: #fff;
+        color: #c8c9cc;
+    }
+    &.is-primary.is-disabled {
+        background: #dcdee0;
+        color: #fff;
+    }
+}

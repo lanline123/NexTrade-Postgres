@@ -22,9 +22,9 @@
 .mixed-notice .notices-item-box .swiper {
     height: 40px;
 }
-/* NutUI Swiper 的实际类名是 .nut-swiper（原版自定义 Swiper 才叫 .swiper）：
+/* PreviewSwiper 的实际类名是 .preview-swiper（原版自定义 Swiper 才叫 .swiper）：
    不补这条，40px 定高永远不生效，全部公告会平铺成多行 */
-.mixed-notice .notices-item-box .nut-swiper {
+.mixed-notice .notices-item-box .preview-swiper {
     height: 40px;
 }
 .mixed-notice .notices-item {

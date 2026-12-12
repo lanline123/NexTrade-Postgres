@@ -119,6 +119,11 @@ export interface OrderRow {
     deliver?: boolean;
     confirmReceipt?: boolean;
     cancelOrder?: boolean;
+    /** 确认收款入口【原版有·v5.8.67】：线下支付待付款主订单 */
+    confirmOfflinePayment?: boolean;
+    /** 供应商订单对当前账号受限（非供应商本人）：改配送/取消置灰 */
+    vendorOrderRestricted?: boolean;
+    modifyShippingInfo?: boolean;
     [key: string]: boolean | undefined;
   };
 }

@@ -186,7 +186,7 @@ impl GrouponPromotionService {
             .ok_or_else(|| Error::biz_msg(MSG_UNKNOWN_PROMOTION))?;
         // 多租户：删除前校验归属
         TenantScope::current_ensure_access(db.shop_id.unwrap_or(0))?;
-        if now_millis() <= db.end_time {
+        if nextrade_core::time::now_seconds() <= db.end_time { // T1：原毫秒<=秒恒真 bug 修正
             return Err(Error::biz_msg(MSG_NOT_ENDED_CANNOT_DELETE));
         }
         let mut tx = repo.begin().await?;
@@ -960,13 +960,10 @@ impl GrouponPromotionService {
 
 /// 当前秒级时间戳。
 fn now_i64() -> i64 {
-    now_seconds()
+    nextrade_core::time::now_seconds()
 }
 
 /// 当前毫秒时间戳（Java `Instant.now().toEpochMilli()`）。
-fn now_millis() -> i64 {
-    nextrade_common::utils::now_millis()
-}
 
 /// Java `List<Integer>.toString()`（`"[1, 2, 3]"`）；空列表 → `"[]"`。
 fn java_marks_string(marks: &[i32]) -> String {

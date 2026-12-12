@@ -17,6 +17,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import ImageUploader from '../components/ImageUploader';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -62,7 +63,7 @@ export default function VendorList() {
   };
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除供应商'),
       content: t('确定删除选中的 {count} 个供应商？删除后供应商信息将无法恢复。', { count: ids.length }),
       onOk: async () => {

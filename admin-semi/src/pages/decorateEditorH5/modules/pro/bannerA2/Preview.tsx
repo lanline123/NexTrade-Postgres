@@ -4,7 +4,7 @@
  * 背景 = 当前轮播图放大模糊 + 渐变遮罩；顶部定位 + 搜索框；下方圆角轮播。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Swiper, SwiperItem } from "@nutui/nutui-react";
+import { Swiper, SwiperItem } from "../../../shared/PreviewSwiper";
 import { cssText, imageFormat } from "../../../shared/format";
 import { mergeDefaultModule, formatCommonStyle } from "../../../contract/sharedDefaults";
 import { bannerA2Defaults } from "./index";

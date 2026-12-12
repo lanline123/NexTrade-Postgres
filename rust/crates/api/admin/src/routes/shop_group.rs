@@ -299,9 +299,10 @@ async fn tip_create(State(state): State<AdminState>, Json(body): Json<Value>) ->
 }
 
 async fn tip_update(State(state): State<AdminState>, Json(body): Json<Value>) -> ApiResult<()> {
-    sqlx::query("UPDATE tip SET tip_name=$1, status=$2 WHERE tip_id=$3")
+    // R9：status 省略 COALESCE 保旧值，不默认重新启用
+    sqlx::query("UPDATE tip SET tip_name=$1, status=COALESCE($2,status) WHERE tip_id=$3")
         .bind(body.get("tipName").and_then(Value::as_str).unwrap_or(""))
-        .bind(body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32)
+        .bind(body.get("status").and_then(Value::as_i64).map(|v| v as i32))
         .bind(body.get("id").and_then(Value::as_i64).unwrap_or(0))
         .execute(&state.repos.pool)
         .await

@@ -1168,6 +1168,10 @@ pub struct OrderActionVO {
     pub reschedule: bool,
     /// 自提订单改约（同上）
     pub reschedule_pickup: bool,
+    /// 供应商订单对当前操作者受限（用户裁定 2026-12-13）：供应商本人
+    /// 视角为 false（可自助改配送/取消），平台/店铺/其他供应商视角
+    /// 为 true，前端据此置灰并提示原因；服务层另有硬守卫。
+    pub vendor_order_restricted: bool,
 }
 
 // ————————————————————— 订单操作参数（trade::order_admin 扩展） —————————————————————

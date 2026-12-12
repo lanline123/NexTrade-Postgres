@@ -5,6 +5,7 @@ import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import FormDrawer from '../framework/FormDrawer';
 import type { RegionRow } from '../types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -121,7 +122,7 @@ export default function Regions() {
   };
 
   const removeRegion = (record: RegionRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除地区'),
       content: t('确定删除「{name}」？', { name: record.regionName }),
       onOk: async () => {
@@ -138,7 +139,7 @@ export default function Regions() {
 
   const batchDelete = () => {
     if (!selectedKeys.length) return;
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除地区'),
       content: t('确定删除选中的 {count} 个地区？', { count: selectedKeys.length }),
       onOk: async () => {

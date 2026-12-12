@@ -540,7 +540,7 @@ pub async fn alipay_gateway_call(
     params.insert("sign_type".into(), "RSA2".into());
     params.insert(
         "timestamp".into(),
-        chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+        nextrade_core::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string(),
     );
     params.insert("version".into(), "1.0".into());
     if let Some(url) = notify_url {

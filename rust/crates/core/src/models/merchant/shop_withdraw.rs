@@ -73,7 +73,7 @@ fn parse_date(raw: &str, hour: u32, minute: u32, second: u32) -> Option<i32> {
     let date = chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()?;
     let dt = date.and_hms_opt(hour, minute, second)?;
     use chrono::TimeZone;
-    chrono::Local
+    crate::time::platform_offset()
         .from_local_datetime(&dt)
         .earliest()
         .map(|v| v.timestamp() as i32)

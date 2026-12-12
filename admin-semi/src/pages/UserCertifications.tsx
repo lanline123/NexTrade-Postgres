@@ -19,6 +19,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import './user-certifications.css';
+import { confirmDelete } from '../framework/confirm';
 
 /**
  * 会员认证：对应旧版 java/view/admin/src/views/user/userCertification/
@@ -374,7 +375,7 @@ export default function UserCertifications() {
           <Button
             size="small"
             onClick={() => {
-              Modal.confirm({
+              confirmDelete({
                 title: t('您确认要批量删除所选数据吗？'),
                 onOk: async () => {
                   try {

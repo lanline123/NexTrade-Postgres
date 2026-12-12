@@ -19,6 +19,7 @@ import FormDrawer from '../framework/FormDrawer';
 import ProductPicker from '../components/ProductPicker';
 import { useI18n } from '../i18n';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -119,7 +120,7 @@ export default function InventoryTransfers() {
     action: 'auditAllocate' | 'stockOutAllocate' | 'cancelAllocate',
     title: string,
   ) => {
-    Modal.confirm({
+    confirmAction({
       title,
       onOk: async () => {
         try {
@@ -341,7 +342,7 @@ export default function InventoryTransfers() {
           <Button
             size="small"
             onClick={() => {
-              Modal.confirm({
+              confirmDelete({
                 title: t('确认作废所选 {count} 张调拨单吗？', { count: rows.length }),
                 onOk: async () => {
                   try {

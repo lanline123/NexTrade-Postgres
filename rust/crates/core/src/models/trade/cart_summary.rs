@@ -4,8 +4,8 @@
 //! - `GET /api/cart/cart/getCount`（`cartService.getCartCount(shopId, userId)`）
 //! - `GET /api/cart/cart/getCouponDiscount`（`getCouponDiscount`，需优惠券计算引擎）
 //!
-//! `getCouponDiscount` 依赖未迁移的优惠券/促销计算引擎 → 保留端点与 Java 校验后
-//! 返回明确「未迁移」业务错误，不编造金额。
+//! `getCouponDiscount` 已与结算页试算同口径（活动价基数 +
+//! `coupon_eligible_base` 范围过滤 + `coupon_rule_discount`，R6 对齐）。
 
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub const MSG_LOGIN_REQUIRED: &str = "请先登录";
 /// `id不能为空`（Java `ID_CANNOT_IS_NULL`）
 pub const MSG_ID_REQUIRED: &str = "id不能为空";
-/// 购物车优惠券试算未迁移。
+/// 购物车优惠券试算未迁移（历史常量，端点已实现，保留兼容）。
 pub const MSG_COUPON_NOT_MIGRATED: &str =
     "购物车优惠券试算依赖优惠券/促销计算引擎，当前 Rust 侧尚未迁移，本接口暂不可用";
 

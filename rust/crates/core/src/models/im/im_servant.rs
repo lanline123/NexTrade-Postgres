@@ -183,7 +183,7 @@ pub fn handel_time(secs: Option<i32>) -> String {
         None | Some(0) => String::new(),
         Some(v) => {
             use chrono::{LocalResult, TimeZone};
-            match chrono::Local.timestamp_opt(i64::from(v), 0) {
+            match crate::time::platform_offset().timestamp_opt(i64::from(v), 0) {
                 LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
                 _ => String::new(),
             }

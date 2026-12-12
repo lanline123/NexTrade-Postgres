@@ -37,10 +37,15 @@ use nextrade_core::models::payment::with_draw_apply_client::{
     account_type_name, WithdrawAccountCreateDTO, WithdrawAccountData, WithdrawAccountListQuery,
     WithdrawAccountUpdateDTO, WithdrawAccountVO, WithdrawApplyDTO, MSG_ACCOUNT_EXIST,
     MSG_ACCOUNT_MAX, MSG_ACCOUNT_NOT_FOUND, MSG_ACCOUNT_TYPE_REQUIRED, MSG_AMOUNT_EXCEED_BALANCE,
-    MSG_AMOUNT_EXCEED_COMMISSION, MSG_MEMBER_WITHDRAWAL_DISABLED, MSG_RECEIPT_METHOD_DISABLED,
-    MSG_USER_NOT_FOUND, BIZ_MEMBER_WITHDRAWAL_RECEIPT_METHOD, MAX_ACCOUNT_COUNT,
+    MSG_AMOUNT_EXCEED_COMMISSION, MSG_COMMISSION_WITHDRAWAL_DISABLED,
+    MSG_MEMBER_WITHDRAWAL_DISABLED, MSG_RECEIPT_METHOD_DISABLED, MSG_USER_NOT_FOUND,
+    BIZ_COMMISSION_WITHDRAWAL_RECEIPT_METHOD, BIZ_MEMBER_WITHDRAWAL_RECEIPT_METHOD,
+    MAX_ACCOUNT_COUNT,
 };
-use nextrade_core::models::system::config_client::BIZ_MEMBER_WITHDRAWAL_ENABLED;
+use nextrade_core::models::system::config_client::{
+    BIZ_COMMISSION_WITHDRAWAL_ENABLED, BIZ_MEMBER_WITHDRAWAL_ENABLED,
+};
+use nextrade_core::models::system::switch_gate::switch_explicitly_off;
 use nextrade_core::types::PageResult;
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::payment::with_draw_apply_client::{
@@ -210,33 +215,18 @@ impl WithDrawApplyClientService {
         tx.commit().await.map_err(|e| Error::Database(e.to_string()))
     }
 
-    /// 佣金提现申请（Java `applyCommission`，D1107）。
+    /// 佣金提现申请（Java `applyCommission`，D1107；R8 补门禁）。
     ///
-    /// 不受「会员余额提现开关 / 收款方式配置」限制（原版注释明示分销核心
-    /// 能力不受其控），仅校验已选方式 + 金额不超可用佣金；
+    /// 【原版有·我方改口径】v6 有佣金提现设置字段但申请不校验（原版注释
+    /// 明示分销核心能力不受会员开关控制）；用户 2026-12-13 裁定补门禁：
+    /// 佣金开关 + 佣金收款方式按配置校验，与会员门禁同构（见
+    /// [`Self::check_commission_withdrawal_gate`]）。金额不超可用佣金；
     /// 写 `user_withdraw_apply`（wallet_type=1）→ 冻结佣金 + 扣减可用佣金，
     /// 两笔流水 wallet_type=1，全程一个事务。
     pub async fn apply_commission(&self, user_id: i32, dto: &WithdrawApplyDTO) -> Result<()> {
-        // 佣金提现开关 commissionWithdrawalEnabled（FIX3-B 后端门）：
-        // 显式 0 时拒绝；缺行保持现行行为（存量站未配该键时佣金
-        // 提现照常，admin 在提现设置中关闭后才拦截）。
-        let commission_raw = self
-            .repos
-            .system
-            .config_basic
-            .find_by_code("commissionWithdrawalEnabled")
-            .await
-            .ok()
-            .flatten();
-        if nextrade_core::models::system::switch_gate::switch_explicitly_off(
-            commission_raw.as_deref(),
-        ) {
-            return Err(Error::Validation("佣金提现功能已关闭".into()));
-        }
         let account = dto.normalize_account();
-        if account.account_type.is_none() {
-            return Err(Error::Validation(MSG_ACCOUNT_TYPE_REQUIRED.into()));
-        }
+        self.check_commission_withdrawal_gate(account.account_type)
+            .await?;
         let account_json = serde_json::to_string(&account)
             .map_err(|e| Error::Internal(format!("提现账号快照序列化失败: {e}")))?;
         let now = now_secs();
@@ -324,6 +314,36 @@ impl WithDrawApplyClientService {
         }
         Ok(())
     }
+
+    /// 佣金提现服务端门禁（R8，用户裁定补；与会员门禁同构）：
+    /// ① 佣金提现开关显式关闭 →「佣金提现功能已关闭」；
+    /// ② 未选收款方式 →「请选择提现方式」；配置了佣金收款方式清单
+    /// 且所选不在内 →「该提现方式已关闭」（未配置清单时不限制）。
+    ///
+    /// 开关口径与会员的唯一差异（明示）：会员未配置即关闭；佣金保留
+    /// FIX3-B 已落口径——仅显式 `0`/`false` 拦截，缺行保持现行行为，
+    /// 防存量站未配该键时佣金提现被误关。admin 在提现设置明确关闭
+    /// 后即拦截，收款方式清单口径与会员完全一致。
+    async fn check_commission_withdrawal_gate(&self, account_type: Option<i32>) -> Result<()> {
+        let enabled_raw = self
+            .repo()
+            .find_config_val(BIZ_COMMISSION_WITHDRAWAL_ENABLED)
+            .await?;
+        if commission_withdrawal_closed(enabled_raw.as_deref()) {
+            return Err(Error::Validation(MSG_COMMISSION_WITHDRAWAL_DISABLED.into()));
+        }
+        let Some(account_type) = account_type else {
+            return Err(Error::Validation(MSG_ACCOUNT_TYPE_REQUIRED.into()));
+        };
+        let methods_raw = self
+            .repo()
+            .find_config_val(BIZ_COMMISSION_WITHDRAWAL_RECEIPT_METHOD)
+            .await?;
+        if !receipt_method_allowed(methods_raw.as_deref(), account_type) {
+            return Err(Error::Validation(MSG_RECEIPT_METHOD_DISABLED.into()));
+        }
+        Ok(())
+    }
 }
 
 /// 会员余额提现开关判定（Java `settingsHelper.get(...) == 1`）：
@@ -331,6 +351,13 @@ impl WithDrawApplyClientService {
 #[must_use]
 pub fn member_withdrawal_enabled(raw: Option<&str>) -> bool {
     matches!(raw.map(str::trim), Some("1"))
+}
+
+/// 佣金提现开关是否关闭（R8）：FIX3-B 口径，仅显式 `0`/`false` 视为
+/// 关闭；缺行/空串/开启值放行（存量兼容，见门禁函数注释）。
+#[must_use]
+pub fn commission_withdrawal_closed(raw: Option<&str>) -> bool {
+    switch_explicitly_off(raw)
 }
 
 /// 收款方式是否被允许（Java `checkReceiptMethodEnabled`）：
@@ -348,7 +375,7 @@ pub fn receipt_method_allowed(raw: Option<&str>, account_type: i32) -> bool {
 
 /// 当前时间（秒级时间戳，Java `StringUtils.getCurrentTime()`）。
 fn now_secs() -> i32 {
-    i32::try_from(utils::now_millis() / 1000).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 行 → VO（对应 Java `BeanUtils.copyProperties` + `accountTypeName` 派生）。
@@ -427,5 +454,29 @@ mod tests {
         assert!(receipt_method_allowed(Some("[1,2,3]"), 2));
         assert!(!receipt_method_allowed(Some("[1,2,3]"), 9));
         assert!(!receipt_method_allowed(Some("[]"), 1));
+    }
+
+    #[test]
+    fn commission_withdrawal_gate_switch_open_closed() {
+        // R8：显式关闭拦截（开关关拒绝）。
+        assert!(commission_withdrawal_closed(Some("0")));
+        assert!(commission_withdrawal_closed(Some(" 0 ")));
+        assert!(commission_withdrawal_closed(Some("false")));
+        // 开启放行（开关开通过）。
+        assert!(!commission_withdrawal_closed(Some("1")));
+        assert!(!commission_withdrawal_closed(Some("true")));
+        // 缺行/空串保持现行行为（FIX3-B 存量兼容口径）。
+        assert!(!commission_withdrawal_closed(None));
+        assert!(!commission_withdrawal_closed(Some("")));
+    }
+
+    #[test]
+    fn commission_receipt_method_gate_follows_config() {
+        // R8：佣金收款方式按配置清单校验，与会员同口径。
+        assert!(receipt_method_allowed(Some("[2,3]"), 2));
+        assert!(!receipt_method_allowed(Some("[2,3]"), 1));
+        assert!(!receipt_method_allowed(Some("[]"), 2));
+        // 未配置清单不限制。
+        assert!(receipt_method_allowed(None, 1));
     }
 }

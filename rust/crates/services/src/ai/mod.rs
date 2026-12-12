@@ -10,6 +10,7 @@
 //! - `guide`：买家导购引擎（只读工具 + 价格红线 + 三级预算熔断）；
 //! - `kefu`：AI 智能客服（转人工/退款代办/AI 帮回/消息翻译）；
 //! - `reception`：AI 自动接待（两级开关/三档模式/转人工条件/决策日志）；
+//! - `session`：AI 客服买家会话面（session/feedback/留言二选一/orders，B-AI）；
 //! - `knowledge`：AI 客服知识库（平台/店铺两级条目/检索注入/命中可溯）；
 //! - `cost_guard`：成本守卫 + 分钟限流（平台/店铺日月预算、
 //!   账号/店铺限流，超限降级转人工；接待线复用同一接口）；
@@ -24,6 +25,7 @@ pub mod kefu;
 pub mod knowledge;
 pub mod multimodal;
 pub mod reception;
+pub mod session;
 pub mod upstream;
 pub mod usage;
 pub mod vault;
@@ -31,8 +33,5 @@ pub mod vault;
 /// 当前 Unix 秒（本地各 AI 表的 create_time/update_time 口径：epoch 秒）。
 #[must_use]
 pub fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds()
 }

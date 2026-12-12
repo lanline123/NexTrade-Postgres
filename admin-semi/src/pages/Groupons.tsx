@@ -22,6 +22,7 @@ import GrouponItemManager, { type GrouponItemRow } from '../components/GrouponIt
 import GrouponItemEditor from '../components/GrouponItemEditor';
 import SendUserSelector, { type SendUserTarget } from '../components/SendUserSelector';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -162,7 +163,7 @@ export default function Groupons() {
   };
 
   const finishGroupon = (row: GrouponRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('结束进行中的活动会影响粉丝正常购买，建议您提前告知或说明，确定要结束活动吗？'),
       onOk: async () => {
         try {
@@ -177,7 +178,7 @@ export default function Groupons() {
   };
 
   const deleteGroupon = (row: GrouponRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该活动？活动删除后，将不能恢复。'),
       onOk: async () => {
         try {
@@ -266,7 +267,7 @@ export default function Groupons() {
   };
 
   const manualGroup = (record: any) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认手动成团？成团后不可恢复。'),
       onOk: async () => {
         try {
@@ -284,7 +285,7 @@ export default function Groupons() {
 
   const batchGroup = () => {
     if (selectedRecordIds.length === 0) return;
-    Modal.confirm({
+    confirmAction({
       title: t('确认对所选 {count} 个团执行手动成团？', { count: selectedRecordIds.length }),
       onOk: async () => {
         try {

@@ -1,0 +1,219 @@
+/* 原型 .oc：白底卡片，画在小T气泡下面 */
+.ao-card {
+    align-self: stretch;
+    margin-top: 8px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #fff;
+    box-sizing: border-box;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #222;
+}
+.ao-head {
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+.ao-head-sub {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    color: #999;
+}
+
+/* 订单行（原型 .oi） */
+.ao-order {
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+    border-top: 1px solid #f2f2f2;
+    &.is-first {
+        padding-top: 0;
+        border-top: 0;
+    }
+}
+.ao-pic {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    border-radius: 6px;
+    background: #f4f5f7;
+}
+.ao-order-text {
+    flex: 1;
+    min-width: 0;
+    margin: 0 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #999;
+    .ao-order:not(.is-link) & {
+        margin-right: 0;
+    }
+}
+.ao-order-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    color: #222;
+}
+.ao-amount {
+    color: #222;
+}
+/* 第二行“{状态} {金额}”：状态和金额之间留间距，不用间隔号；状态缺失时只显示金额 */
+.ao-amount.has-status {
+    margin-left: 8px;
+}
+
+/* 物流轨迹（原型 .lg .ln） */
+.ao-trace {
+    display: flex;
+    padding-top: 6px;
+}
+.ao-trace-dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: 6px 10px 0 0;
+    border-radius: 50%;
+    background: #d9d9d9;
+    .is-on & {
+        background: var(--general);
+        box-shadow: 0 0 0 3px var(--primary-light-9, #ffecec);
+    }
+}
+.ao-trace-text {
+    padding-bottom: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #999;
+    .is-on & {
+        color: #222;
+    }
+}
+.ao-trace-time {
+    font-size: 12px;
+    color: #999;
+}
+
+/* 底部：尾号 / 退货快递 + 查看详情（原型 .lg .ft） */
+.ao-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid #f2f2f2;
+    font-size: 13px;
+    color: #999;
+}
+.ao-foot-link {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    color: #222;
+}
+.ao-foot-text {
+    margin-right: 2px;
+}
+
+/* 售后进度条（原型 .steps） */
+.ao-steps {
+    position: relative;
+    display: flex;
+    margin: 8px 0 6px;
+}
+.ao-steps-line {
+    position: absolute;
+    top: 5px;
+    height: 2px;
+    background: #eee;
+}
+.ao-step {
+    position: relative;
+    flex: 1;
+    padding-top: 16px;
+    font-size: 12px;
+    text-align: center;
+    color: #999;
+    &.is-done {
+        color: #222;
+    }
+}
+.ao-step-dot {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #e5e5e5;
+    box-sizing: border-box;
+    .is-done & {
+        background: var(--general);
+    }
+}
+
+/* 办理入口按钮（原型 .acts）：右对齐；primary 主题色实心（.f），否则主题色描边（同 1.4.3） */
+.ao-acts {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+    padding: 10px 0 4px;
+    border-top: 1px solid #f2f2f2;
+}
+.ao-btn {
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid var(--general);
+    border-radius: 15px;
+    background: var(--general);
+    box-sizing: border-box;
+    font-size: 13px;
+    line-height: 28px;
+    color: #fff;
+    & + & {
+        margin-left: 8px;
+    }
+    &.is-plain {
+        background: #fff;
+        color: var(--general);
+    }
+    /* 代办确认的“再想想”和结果区（原型 H6）：灰边 #ddd、字 #333 */
+    &.is-gray {
+        border-color: #ddd;
+        background: transparent;
+        color: #333;
+    }
+    &.is-result {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+    &.is-busy {
+        display: inline-flex;
+        align-items: center;
+        border-color: #dcdee0;
+        background: #f2f3f5;
+        color: #bbb;
+    }
+}
+.ao-spin {
+    width: 12px;
+    height: 12px;
+    margin-right: 6px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    box-sizing: border-box;
+    animation: ao-spin 0.8s linear infinite;
+}
+@keyframes ao-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

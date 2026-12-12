@@ -201,7 +201,7 @@ export default function Ranks() {
                     )}
                     <RecProduct url="user/sign/index" />
                 </View>
-                <View style={{ height: "10px" }} />
+                <View className="um-inline-da8cbffc" />
             </View>
         </TigLayout>
     );

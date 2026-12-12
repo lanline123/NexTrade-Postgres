@@ -622,7 +622,7 @@ export default function AfterSaleEdit() {
                     </View>
 
                     {shippingCap > 0 && !form.aftersaleId ? (
-                        <View className="after-sale-form" style={{ marginTop: "20rpx" }}>
+                        <View className="after-sale-form um-inline-01158d1d" >
                             <View className="form-row">
                                 <View className="form-row-label">{t("单独退运费")}</View>
                                 <View className="form-item-content">
@@ -633,13 +633,12 @@ export default function AfterSaleEdit() {
                             </View>
                             <View className="form-row">
                                 <View className="form-row-label">{t("申请金额")}</View>
-                                <Input
+                                <Input className="um-inline-5545c786"
                                     type="digit"
                                     value={shippingAmount}
                                     placeholder={t("请输入退运费金额")}
-                                    style={{ flex: 1, textAlign: "right", fontSize: "26rpx" }}
                                     onInput={(e) => setShippingAmount(e.detail.value)}
-                                />
+ />
                             </View>
                             <View className="form-row">
                                 <View className="form-row-label" />

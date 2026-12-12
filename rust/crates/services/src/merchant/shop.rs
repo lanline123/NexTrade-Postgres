@@ -174,12 +174,57 @@ impl ShopService {
         if dto.shop_id <= 0 {
             return Err(Error::Validation("店铺ID不能为空".into()));
         }
-        let exists = self.repos.merchant.shop.find_by_id(dto.shop_id).await?;
-        if exists.is_none() {
+        let exists = self
+            .repos.merchant.shop
+            .find_by_id(dto.shop_id)
+            .await?
+            .ok_or_else(|| Error::NotFound("店铺不存在".into()))?;
+        // 平台代编商家短信号（用户裁定 2026-12-13）：与商家自填同一存储
+        // shop.sms_mobile*、同一清洗校验（normalize_sms_mobile）；未传保持
+        // 原值，传空串清空（不接收）。
+        let mut dto = dto.clone();
+        let sms_change = match crate::system::shop_sms::normalize_sms_mobile(
+            dto.sms_mobile_area_code.as_deref(),
+            dto.sms_mobile.as_deref(),
+        )? {
+            Some((area_code, mobile)) => {
+                let changed = exists.sms_mobile_area_code.as_deref().unwrap_or("")
+                    != area_code
+                    || exists.sms_mobile.as_deref().unwrap_or("") != mobile;
+                dto.sms_mobile_area_code = Some(area_code);
+                dto.sms_mobile = Some(mobile);
+                changed.then(|| {
+                    (
+                        mask_sms_mobile(
+                            exists.sms_mobile_area_code.as_deref(),
+                            exists.sms_mobile.as_deref(),
+                        ),
+                        mask_sms_mobile(
+                            dto.sms_mobile_area_code.as_deref(),
+                            dto.sms_mobile.as_deref(),
+                        ),
+                    )
+                })
+            }
+            None => None,
+        };
+        if !self.repos.merchant.shop.update_shop(&dto).await? {
             return Err(Error::NotFound("店铺不存在".into()));
         }
-        if !self.repos.merchant.shop.update_shop(dto).await? {
-            return Err(Error::NotFound("店铺不存在".into()));
+        // 代编留痕：只记脱敏号码（区号+尾号），不落完整号码。
+        if let Some((old_masked, new_masked)) = sms_change {
+            let log_info = format!(
+                "平台代编商家短信接收号码：店铺{}（{}）{} -> {}",
+                dto.shop_id,
+                exists.shop_title.as_deref().unwrap_or(""),
+                old_masked,
+                new_masked
+            );
+            let admin_log =
+                crate::identity::admin_log::AdminLogService::new(self.repos.clone());
+            if let Err(e) = admin_log.record_current_log("admin", 0, &log_info).await {
+                tracing::warn!("写管理操作日志失败（平台代编商家短信号）: {e}");
+            }
         }
         Ok(())
     }
@@ -288,7 +333,8 @@ impl ShopService {
                 &page,
             )
             .await?;
-        let list = rows.iter().map(withdraw_vo).collect();
+        let mut list: Vec<ShopWithdrawVO> = rows.iter().map(withdraw_vo).collect();
+        self.fill_withdraw_fees(&mut list).await;
         Ok(PageResult::new(total, list, &page))
     }
 
@@ -299,7 +345,48 @@ impl ShopService {
             .find_withdraw(id)
             .await?
             .ok_or_else(|| Error::NotFound("提现记录不存在".into()))?;
-        Ok(withdraw_vo(&w))
+        let mut vo = withdraw_vo(&w);
+        self.fill_withdraw_fees(std::slice::from_mut(&mut vo)).await;
+        Ok(vo)
+    }
+
+    /// 提现手续费按费率快照重算（原版有·v6.0.1 `fillRecordRate`）：
+    /// 页面显示的手续费就是记账的手续费；无快照（存量单）保持库列。
+    /// best-effort：查询失败保持库列不阻断列表/详情。
+    async fn fill_withdraw_fees(&self, list: &mut [ShopWithdrawVO]) {
+        if list.is_empty() {
+            return;
+        }
+        let ids: Vec<i32> = list.iter().map(|v| v.shop_withdraw_log_id).collect();
+        let rows: Vec<(i32, i32, Option<Decimal>)> = match sqlx::query_as(
+            "SELECT DISTINCT ON (record_id, shop_id) record_id, shop_id, shop_withdrawal_fee \
+             FROM record_rate \
+             WHERE record_id = ANY($1) AND record_type IN (4, 5) \
+             ORDER BY record_id, shop_id, record_rate_id DESC",
+        )
+        .bind(&ids)
+        .fetch_all(&self.repos.pool)
+        .await
+        {
+            Ok(rows) => rows,
+            Err(e) => {
+                tracing::warn!("提现手续费快照读取失败，保持库列: {e}");
+                return;
+            }
+        };
+        for vo in list.iter_mut() {
+            if let Some((_, _, rate)) = rows
+                .iter()
+                .find(|(rid, sid, _)| *rid == vo.shop_withdraw_log_id && *sid == vo.shop_id)
+            {
+                let rate = crate::trade::record_rate::clamp_rate(rate.unwrap_or(Decimal::ZERO));
+                vo.handling_rate = Some(rate);
+                vo.handling_fee = Some(crate::trade::record_rate::handling_fee(
+                    vo.amount,
+                    rate,
+                ));
+            }
+        }
     }
 
     /// 提现状态配置（`ShopWithdrawController.config` → `getStatusList`）。
@@ -459,7 +546,7 @@ impl ShopService {
             status_text: shop_status_text(shop.status, shop.shop_type),
             shop_id: shop.shop_id,
             shop_title: shop.shop_title.clone().unwrap_or_default(),
-            add_time: i64::from(shop.add_time.unwrap_or(0)) * 1000,
+            add_time: i64::from(shop.add_time.unwrap_or(0)) /* T1: epoch 秒 */,
             shop_logo: shop.shop_logo.clone(),
             click_count: shop.click_count,
             status: shop.status,
@@ -567,7 +654,7 @@ fn account_log_vo(log: &ShopAccountLog, shop_title: Option<String>) -> ShopAccou
 
     ShopAccountLogVO {
         shop_account_log_id: log.shop_account_log_id,
-        add_time: i64::from(log.add_time) * 1000,
+        add_time: i64::from(log.add_time) /* T1: epoch 秒 */,
         // 旧前端语义：shopMoney 与 changeAmount 一致
         shop_money: change_amount.unwrap_or(Decimal::ZERO),
         frozen_money: frozen,
@@ -598,10 +685,8 @@ fn resolve_change_amount(log: &ShopAccountLog) -> Option<Decimal> {
     Some(log.shop_money)
 }
 
-/// 提现记录 → VO。
-///
-/// TODO(手续费)：原 Java `fillRecordRate` 按 `record_rate` 表费率重算
-/// `handlingFee`/`handlingRate`，此处直接取库列。
+/// 提现记录 → VO（手续费先取库列，列表/详情再按费率快照重算，
+/// 见 `fill_withdraw_fees`）。
 fn withdraw_vo(w: &ShopWithdraw) -> ShopWithdrawVO {
     ShopWithdrawVO {
         shop_withdraw_log_id: w.shop_withdraw_log_id,
@@ -611,7 +696,7 @@ fn withdraw_vo(w: &ShopWithdraw) -> ShopWithdrawVO {
         handling_rate: w.handling_rate,
         status: w.status,
         status_text: withdraw_status_text(w.status),
-        add_time: i64::from(w.add_time) * 1000,
+        add_time: i64::from(w.add_time) /* T1: epoch 秒 */,
         remark: w.remark.clone(),
         merchant_account_id: w.merchant_account_id,
         account_data: w.account_data.clone(),
@@ -629,7 +714,7 @@ fn merchant_vo(m: &Merchant, with_type_text: bool) -> ShopMerchantVO {
         merchant_id: m.merchant_id,
         merchant_apply_id: m.merchant_apply_id,
         user_id: m.user_id,
-        add_time: i64::from(m.add_time.unwrap_or(0)) * 1000,
+        add_time: i64::from(m.add_time.unwrap_or(0)) /* T1: epoch 秒 */,
         company_name: m.company_name.clone(),
         corporate_name: m.corporate_name.clone(),
         settlement_cycle: m.settlement_cycle,
@@ -720,7 +805,7 @@ fn day_range(text: Option<&str>, end: bool) -> Result<Option<i64>> {
         .and_hms_opt(h, m, s)
         .ok_or_else(|| Error::Validation(format!("时间格式错误：{raw}")))?;
     use chrono::TimeZone;
-    let ts = chrono::Local
+    let ts = nextrade_core::time::platform_offset()
         .from_local_datetime(&naive)
         .single()
         .map(|dt| dt.timestamp())
@@ -735,4 +820,39 @@ fn first_of<'a>(values: &[Option<&'a str>]) -> Option<&'a str> {
         .filter_map(|v| *v)
         .map(str::trim)
         .find(|s| !s.is_empty())
+}
+/// 管理日志用脱敏号码：区号（非空非 86 时）+ `***` + 尾 4 位；空号码记「未设置」。
+fn mask_sms_mobile(area_code: Option<&str>, mobile: Option<&str>) -> String {
+    let mobile = mobile.unwrap_or("").trim();
+    if mobile.is_empty() {
+        return "未设置".to_string();
+    }
+    let tail: String = mobile
+        .chars()
+        .rev()
+        .take(4)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let area = area_code.unwrap_or("").trim();
+    if area.is_empty() || area == "86" {
+        format!("***{tail}")
+    } else {
+        format!("+{area} ***{tail}")
+    }
+}
+
+#[cfg(test)]
+mod sms_platform_edit_tests {
+    use super::mask_sms_mobile;
+
+    #[test]
+    fn mask_keeps_only_tail_and_area() {
+        assert_eq!(mask_sms_mobile(None, Some("13800138000")), "***8000");
+        assert_eq!(mask_sms_mobile(Some("86"), Some("13800138000")), "***8000");
+        assert_eq!(mask_sms_mobile(Some("1"), Some("2025550123")), "+1 ***0123");
+        assert_eq!(mask_sms_mobile(Some("86"), Some("")), "未设置");
+        assert_eq!(mask_sms_mobile(None, None), "未设置");
+    }
 }

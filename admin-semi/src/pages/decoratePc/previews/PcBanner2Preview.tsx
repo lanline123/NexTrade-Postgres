@@ -15,7 +15,7 @@
  */
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
-import './pcBanner2.css';
+import '../modules/pc-banner2/pcBanner2.css';
 
 type AnyRecord = Record<string, any>;
 

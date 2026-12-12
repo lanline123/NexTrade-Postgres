@@ -89,7 +89,7 @@ impl PosDeviceService {
                 Error::Forbidden("平台账号创建设备时必须指定 shopId".into())
             })?,
         };
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds();
         self.repo()
             .insert(shop_id, &device_name, &device_code, p.status.unwrap_or(1), now)
             .await
@@ -99,7 +99,7 @@ impl PosDeviceService {
     pub async fn update(&self, p: &PosDeviceWritePayload, shop_scope: Option<i32>) -> Result<()> {
         let id = p.id.filter(|x| *x > 0).ok_or_else(|| Error::Validation("id 不能为空".into()))?;
         self.ensure_access(id, shop_scope).await?;
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds();
         self.repo()
             .update_fields(
                 id,
@@ -126,7 +126,7 @@ impl PosDeviceService {
             return Err(Error::Validation(format!("不支持更新字段 {field_raw}")));
         }
         self.ensure_access(id, shop_scope).await?;
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds();
         self.repo().update_single_field(id, &field, val, now).await?;
         Ok(())
     }

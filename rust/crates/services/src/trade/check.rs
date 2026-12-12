@@ -2159,10 +2159,16 @@ pub(crate) async fn apply_local_delivery_fees(
     Ok(())
 }
 
-/// 买家地址 → 门店距离（公里）：任一坐标缺失返回 None（溢价
-/// 记 0，不阻断结算/下单）。与 `build_delivery_option` 的超距
-/// 判定同一 Haversine 口径（其实测单位为米，见该处实现）。
-async fn local_delivery_distance_km(
+/// 买家地址 → 门店距离（米）：任一坐标缺失返回 None。与
+/// `build_delivery_option` 的超距判定、距离溢价计价同一
+/// Haversine 口径（`haversine_meters`），半径守卫与溢价共用
+/// 本函数、不另算一套。门店坐标来源：普通店铺取 `shop` 表
+/// 经纬度；自营门店（shop_id = 0）取自营配置经纬度（与
+/// `build_delivery_option` / 地址列表 isAvailable 同源）。
+/// 此前溢价路径对 shop_id <= 0 直接返回 None（自营店不计
+/// 溢价），现自营店坐标可判时溢价与守卫同口径生效——自营
+/// 配置未填坐标时仍为 None，行为不变。
+pub(crate) async fn local_delivery_distance_meters(
     repos: &Repositories,
     address_id: Option<i32>,
     shop_id: i32,
@@ -2170,7 +2176,7 @@ async fn local_delivery_distance_km(
     let Some(address_id) = address_id.filter(|id| *id > 0) else {
         return Ok(None);
     };
-    if shop_id <= 0 {
+    if shop_id < 0 {
         return Ok(None);
     }
     let address = repos
@@ -2184,23 +2190,115 @@ async fn local_delivery_distance_km(
     let (Some(lng), Some(lat)) = (address.longitude, address.latitude) else {
         return Ok(None);
     };
-    let shop_coord: Option<(Option<Decimal>, Option<Decimal>)> = sqlx::query_as(
-        "SELECT shop_longitude, shop_latitude FROM shop WHERE shop_id = $1",
-    )
-    .bind(shop_id)
-    .fetch_optional(&repos.pool)
-    .await
-    .map_err(|e| Error::Database(e.to_string()))?;
-    let Some((Some(shop_lng), Some(shop_lat))) = shop_coord else {
+    let shop_coord: Option<(Decimal, Decimal)> = if shop_id == 0 {
+        let pairs = repos
+            .merchant
+            .shop_client
+            .find_config_vals(&[
+                "storeSelfOperatedLongitude",
+                "storeSelfOperatedLatitude",
+            ])
+            .await?;
+        let parse = |key: &str| {
+            pairs
+                .get(key)
+                .and_then(|v| v.as_deref())
+                .and_then(|v| v.trim().parse::<Decimal>().ok())
+        };
+        match (
+            parse("storeSelfOperatedLongitude"),
+            parse("storeSelfOperatedLatitude"),
+        ) {
+            (Some(sl), Some(sa)) => Some((sl, sa)),
+            _ => None,
+        }
+    } else {
+        let row: Option<(Option<Decimal>, Option<Decimal>)> = sqlx::query_as(
+            "SELECT shop_longitude, shop_latitude FROM shop WHERE shop_id = $1",
+        )
+        .bind(shop_id)
+        .fetch_optional(&repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        match row {
+            Some((Some(sl), Some(sa))) => Some((sl, sa)),
+            _ => None,
+        }
+    };
+    let Some((shop_lng, shop_lat)) = shop_coord else {
         return Ok(None);
     };
-    let meters = crate::trade::proxy_shopping_product::haversine_meters(
-        Some(lng),
-        Some(lat),
-        Some(shop_lng),
-        Some(shop_lat),
-    );
-    Ok(Some(meters / Decimal::from(1000)))
+    Ok(Some(
+        crate::trade::proxy_shopping_product::haversine_meters(
+            Some(lng),
+            Some(lat),
+            Some(shop_lng),
+            Some(shop_lat),
+        ),
+    ))
+}
+
+/// 买家地址 → 门店距离（公里）：距离溢价计价口径，米制距离
+/// 换算而来（与半径守卫共用同一计算）。坐标缺失返回 None
+/// （溢价记 0，不阻断结算/下单）。
+async fn local_delivery_distance_km(
+    repos: &Repositories,
+    address_id: Option<i32>,
+    shop_id: i32,
+) -> Result<Option<Decimal>> {
+    Ok(local_delivery_distance_meters(repos, address_id, shop_id)
+        .await?
+        .map(|meters| meters / Decimal::from(1000)))
+}
+
+/// 同城配送半径下单硬拦截（我方新增，用户 2026-12-13 裁定
+/// 收紧；v6 下单不拦截半径）：逐店判定，任一店可证超距且
+/// 商家未开「超距也接」即拒绝整单并明示店铺/半径/实际距离。
+/// 无配置行、同城未开启、无半径配置、无定位（地址或门店无
+/// 坐标）一律放行不误拦（判定纯逻辑见
+/// `nextrade_core::models::trade::local_delivery::radius_guard_rejects`）。
+/// 调用方须保证仅在同城配送（method = 3、非 POS、非送礼物）
+/// 时调用，自提/快递不经此守卫。
+pub(crate) async fn validate_local_delivery_radius(
+    repos: &Repositories,
+    cfgs: &HashMap<i32, ShopLocalDeliveryConfig>,
+    shop_ids: &[i32],
+    address_id: Option<i32>,
+) -> Result<()> {
+    for shop_id in shop_ids {
+        let Some(cfg) = cfgs.get(shop_id) else {
+            continue;
+        };
+        // 先以距离不可判预检：开关开/未开启/无半径时不查距离，
+        // 避免无谓的地址与坐标查询。
+        if !nextrade_core::models::trade::local_delivery::radius_guard_rejects(
+            cfg.enabled,
+            cfg.allow_over_range_delivery,
+            cfg.delivery_radius,
+            Some(Decimal::MAX),
+        ) {
+            continue;
+        }
+        let distance_m =
+            local_delivery_distance_meters(repos, address_id, *shop_id).await?;
+        if nextrade_core::models::trade::local_delivery::radius_guard_rejects(
+            cfg.enabled,
+            cfg.allow_over_range_delivery,
+            cfg.delivery_radius,
+            distance_m,
+        ) {
+            let distance_m = distance_m.unwrap_or_default();
+            return Err(Error::biz(
+                1001,
+                format!(
+                    "收货地址超出店铺 {shop_id} 的同城配送范围（配送半径 {} 米，实际距离约 {} 米），无法下单，请更换收货地址或选择其他配送方式",
+                    cfg.delivery_radius.round(),
+                    distance_m.round()
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// 选择模板区域：优先命中地址地区，其次默认区域，最后首条。

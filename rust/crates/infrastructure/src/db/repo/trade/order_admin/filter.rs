@@ -528,7 +528,7 @@ pub(super) fn parse_ymd(date: &str) -> Result<(i32, u32, u32)> {
 /// 本地时区的 naive 时间 → 秒级时间戳。
 pub(super) fn local_seconds(naive: chrono::NaiveDateTime) -> i64 {
     use chrono::TimeZone;
-    match chrono::Local.from_local_datetime(&naive) {
+    match nextrade_core::time::platform_offset().from_local_datetime(&naive) {
         chrono::LocalResult::Single(dt) => dt.timestamp(),
         chrono::LocalResult::Ambiguous(dt, _) => dt.timestamp(),
         chrono::LocalResult::None => naive.and_utc().timestamp(),

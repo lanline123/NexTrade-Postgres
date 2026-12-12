@@ -9,7 +9,7 @@
  * 深合并；DOM / 类名 / CSS 变量与旧版一致（空白高度、背景色、内边距、圆角）。
  */
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
-import './pcSpacer.css';
+import '../modules/pc-spacer/pcSpacer.css';
 
 type AnyRecord = Record<string, any>;
 

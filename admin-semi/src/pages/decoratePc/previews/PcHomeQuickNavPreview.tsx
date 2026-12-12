@@ -15,7 +15,7 @@
  */
 import { type CSSProperties } from 'react';
 import { useI18n } from '../../../i18n';
-import './pcHomeQuickNav.css';
+import '../modules/pc-home-quick-nav/pcHomeQuickNav.css';
 
 type AnyRecord = Record<string, any>;
 

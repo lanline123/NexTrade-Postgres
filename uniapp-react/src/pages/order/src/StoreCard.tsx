@@ -343,7 +343,7 @@ export default function StoreCard({
                             <View className="desc">{isOverseas() ? t("已选择{0}种", { 0: checkedAttrs.length }) : `已选择${checkedAttrs.length}种`}</View>
                             <View className="">
                                 {/* 旧 tig-button（width 400rpx height 80rpx）（已收敛到公共组件） */}
-                                <TigButton style={{ width: "400rpx", height: "80rpx" }} onClick={handleAttribute}>
+                                <TigButton className="um-inline-9f89f043"  onClick={handleAttribute}>
                                     {" "}
                                     {t("确定")}
                                 </TigButton>

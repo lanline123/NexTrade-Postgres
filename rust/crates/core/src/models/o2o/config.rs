@@ -83,6 +83,9 @@ pub struct ShopLocalDeliveryConfigVO {
     pub booking_days: i32,
     /// 截单提前量（分钟）：今日时段在开始前该分钟数停止接单。
     pub cutoff_minutes: i32,
+    /// 超距也接开关（我方新增）：0-关闭（超半径下单拦截，
+    /// 默认），1-开启（超距放行）。
+    pub allow_over_range_delivery: i32,
     pub add_time: i32,
 }
 
@@ -111,6 +114,8 @@ pub struct ShopLocalDeliverySaveParam {
     pub booking_days: Option<i32>,
     /// 截单提前量（分钟，>= 0）。
     pub cutoff_minutes: Option<i32>,
+    /// 超距也接开关（我方新增）：0-关闭（默认拦截），1-开启。
+    pub allow_over_range_delivery: Option<i32>,
 }
 
 /// `POST /adminapi/o2o/homeService/saveConfig` 入参（前端整表提交）。

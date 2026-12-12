@@ -572,7 +572,7 @@ fn refund_audit_target(pass: bool) -> i32 {
 
 /// 当前秒级时间戳（i32，列类型 `int unsigned`）。
 fn now_i32() -> i32 {
-    i32::try_from(now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 进行中订单/售后口径常量（供单测断言，避免与 Java 枚举漂移）。

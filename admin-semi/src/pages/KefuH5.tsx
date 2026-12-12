@@ -27,6 +27,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { IconComment } from '@douyinfe/semi-icons';
 import { Modal, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost, getToken } from '../api';
 import { emojiUrl } from '../lib/emojiUrls';
@@ -627,7 +628,7 @@ export function KefuH5Workbench() {
                 onClick={() => setEmojiOpen((v) => !v)}
                 aria-label={t('表情')}
               >
-                ☺
+                <IconComment size="large" />
               </button>
               <textarea
                 className="kefu-h5-input"

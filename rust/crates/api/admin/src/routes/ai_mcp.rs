@@ -46,18 +46,9 @@ use crate::AdminState;
 const SETTINGS_CODE: &str = "aiMcpSettings";
 
 fn now_secs() -> i32 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i32)
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
-fn now_millis() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
 
 // ————————————————————— 设置 —————————————————————
 
@@ -143,7 +134,7 @@ pub async fn load_settings(pool: &sqlx::PgPool) -> McpSettings {
 
 async fn save_settings(pool: &sqlx::PgPool, settings: &McpSettings) -> Result<(), String> {
     let value = serde_json::to_string(settings).map_err(|e| e.to_string())?;
-    let now = now_millis();
+    let now = nextrade_core::time::now_seconds(); // T1：config.update_time 改秒
     let r = sqlx::query(
         "UPDATE config SET biz_val = $1, update_time = $2 WHERE biz_code = $3 AND is_del = 0",
     )

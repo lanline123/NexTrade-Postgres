@@ -333,7 +333,7 @@ async fn aftersales_create(
         let order_id = param.order_id.filter(|id| *id > 0).ok_or_else(|| {
             nextrade_core::Error::Forbidden("店铺账号创建售后必须指定本店订单".into())
         })?;
-        let order = state.trade.order_admin.detail(order_id).await?;
+        let order = state.trade.order_admin.detail(order_id, None).await?;
         if order.shop_id != scope {
             return Err(nextrade_core::Error::Forbidden(format!(
                 "无权访问店铺 {} 的数据",

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useI18n } from '../../../i18n';
-import './pcNotice.css';
+import '../modules/pc-notice/pcNotice.css';
 
 function pickImage(value: any): string {
   if (!value) return '';

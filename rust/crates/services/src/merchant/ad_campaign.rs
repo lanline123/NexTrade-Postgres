@@ -48,7 +48,7 @@ impl AdCampaignService {
     }
 
     fn now() -> i32 {
-        i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(0)
+        nextrade_core::time::now_seconds_i32()
     }
 
     /// 生效中的投流配置。

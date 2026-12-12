@@ -683,6 +683,48 @@ pub async fn send_email(
     Ok(())
 }
 
+/// 客服收件地址配置 code（Java `SettingsEnum.SERVICE_EMAIL`）与
+/// 邮件通知开关（原版控件被注释、后端零消费；我方接消费后
+/// `sendServiceEmail=1` 才发，种子默认 1 但 `serviceEmail` 为空，
+/// 未填地址时恒跳过，上线零行为变化）。
+const CFG_SERVICE_EMAIL: &str = "serviceEmail";
+const CFG_SEND_SERVICE_EMAIL: &str = "sendServiceEmail";
+
+/// 客服邮件通知判定（纯逻辑）：开关开 + 地址非空且含 `@` 才发。
+#[must_use]
+pub fn service_email_target(
+    switch: Option<&str>,
+    address: Option<&str>,
+) -> Option<String> {
+    if switch.map(str::trim) != Some("1") {
+        return None;
+    }
+    let addr = address.map(str::trim).filter(|a| a.contains('@'))?;
+    Some(addr.to_string())
+}
+
+/// 给客服收件地址发通知邮件（best-effort，永不报错）：
+/// 未开开关/未填 `serviceEmail`/SMTP 未配置/发送失败一律记日志
+/// 跳过，不阻断下单/支付/售后主链。
+pub async fn send_service_email(repos: &Repositories, subject: &str, html_body: &str) {
+    let cfg = match load(repos, &[CFG_SERVICE_EMAIL, CFG_SEND_SERVICE_EMAIL]).await {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            tracing::warn!("客服邮件通知：配置读取失败，跳过: {e}");
+            return;
+        }
+    };
+    let Some(to) = service_email_target(
+        cfg.get(CFG_SEND_SERVICE_EMAIL).map(String::as_str),
+        cfg.get(CFG_SERVICE_EMAIL).map(String::as_str),
+    ) else {
+        return;
+    };
+    if let Err(e) = send_email(repos, &to, subject, html_body).await {
+        tracing::warn!("客服邮件通知发送失败（不阻断主链）: {e}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -731,5 +773,15 @@ mod tests {
             aliyun_signed_query("k", "s1", &params),
             aliyun_signed_query("k", "s2", &params)
         );
+    }
+
+    #[test]
+    fn service_email_target_requires_switch_and_address() {
+        assert_eq!(service_email_target(Some("1"), Some("kf@example.com")).as_deref(), Some("kf@example.com"));
+        assert_eq!(service_email_target(Some("0"), Some("kf@example.com")), None);
+        assert_eq!(service_email_target(None, Some("kf@example.com")), None);
+        assert_eq!(service_email_target(Some("1"), Some("")), None);
+        assert_eq!(service_email_target(Some("1"), Some("not-an-email")), None);
+        assert_eq!(service_email_target(Some("1"), None), None);
     }
 }

@@ -255,7 +255,7 @@ impl GrouponRecordsRepository {
 }
 
 fn now_seconds() -> i64 {
-    chrono::Utc::now().timestamp()
+    nextrade_core::time::now_seconds()
 }
 
 /// `dateType` 时间范围，对齐 Java `DateTypeEnum.getTimestampRangeByCode`：
@@ -265,8 +265,8 @@ fn now_seconds() -> i64 {
 /// 与之等价（订单 `add_time` 恒 >= 0，且不会有未来订单）。
 /// 结束时间取当前时刻（Java `LocalDateTime.now()`），旧实现的 `+86399` 会多框一天。
 fn date_range(date_type: i32) -> Option<(i32, i32)> {
-    use chrono::{Local, Months, TimeZone};
-    let now = Local::now();
+    use chrono::{Months, TimeZone};
+    let now = nextrade_core::time::platform_now();
     let end = i32::try_from(now.timestamp()).ok()?;
     let months: u32 = match date_type {
         0 => return Some((0, end)),
@@ -279,7 +279,7 @@ fn date_range(date_type: i32) -> Option<(i32, i32)> {
     // 不能用固定 30/90 天近似。
     let start_date = now.date_naive().checked_sub_months(Months::new(months))?;
     let start_dt = start_date.and_time(now.naive_local().time());
-    let start_ts = Local.from_local_datetime(&start_dt).single()?.timestamp();
+    let start_ts = nextrade_core::time::platform_offset().from_local_datetime(&start_dt).single()?.timestamp();
     Some((i32::try_from(start_ts).ok()?, end))
 }
 
@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn date_range_matches_java_date_type_enum() {
-        let now = chrono::Local::now().timestamp();
+        let now = nextrade_core::time::platform_now().timestamp();
         let (all_start, all_end) = date_range(0).expect("ALL");
         assert_eq!(all_start, 0);
         assert!(i64::from(all_end) <= now && i64::from(all_end) > now - 5, "end should be now");

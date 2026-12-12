@@ -22,6 +22,10 @@ import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { SalesmanPerformanceSettlement } from './SalesmanSettlementPages';
 
+// T1: 本地时区 yyyy-MM-dd（toISOString 是 UTC，凌晨会差一天）
+const localDateStr = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 const { Text } = Typography;
 
 /* =========================================================================
@@ -50,8 +54,8 @@ export function AccountPanel() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const searchStartDate = dates[0] ? dates[0].toISOString().split('T')[0] : '';
-      const searchEndDate = dates[1] ? dates[1].toISOString().split('T')[0] : '';
+      const searchStartDate = dates[0] ? localDateStr(dates[0]) : '';
+      const searchEndDate = dates[1] ? localDateStr(dates[1]) : '';
       const res = await apiGet<any>('/finance/accountPanel/list', { searchStartDate, searchEndDate });
       if (res) {
         setData({

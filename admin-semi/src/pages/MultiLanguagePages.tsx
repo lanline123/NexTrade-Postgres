@@ -28,6 +28,7 @@ import type { ColumnConfig } from '../framework/types';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import AutoConfigPage, { type ConfigRendererContext } from './AutoConfigPage';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -1312,7 +1313,7 @@ function TranslationQuickModal({
 
   const handleClose = () => {
     if (runState.current.running && !runState.current.paused) {
-      Modal.confirm({
+      confirmAction({
         title: t('提示'),
         content: t('当前还有正在进行中的翻译，关闭之后会停止所有翻译操作，是否确认关闭？'),
         okText: t('确定'),

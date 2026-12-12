@@ -124,7 +124,7 @@ pub fn resolve_sort(
 #[must_use]
 pub fn format_message_times(secs: i32) -> (String, String, String) {
     use chrono::TimeZone;
-    let dt = chrono::FixedOffset::east_opt(8 * 3600)
+    let dt = crate::time::platform_offset_opt()
         .and_then(|tz| tz.timestamp_opt(i64::from(secs), 0).single())
         .unwrap_or_else(|| {
             // 理论上不可达（东八区恒定可构造）；退化到 epoch

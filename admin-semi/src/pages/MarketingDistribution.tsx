@@ -14,6 +14,7 @@ import {
 import { apiGet, apiPost } from '../api';
 import { formatDateTimeMinute } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 interface SourceActivity {
   sourceKind: number;
@@ -179,7 +180,7 @@ export default function MarketingDistribution() {
       Toast.warning({ content: t('请选择至少一个目标店铺') });
       return;
     }
-    Modal.confirm({
+    confirmAction({
       title: t('确认下发'),
       content: t('将为每个目标店铺生成一份独立的店铺级活动副本，副本生成后由店铺自行管理。'),
       onOk: async () => {
@@ -209,7 +210,7 @@ export default function MarketingDistribution() {
   };
 
   const doRevokeBatch = (batch: DistributionBatch) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认整批撤销'),
       content: t('仅会停用尚未开始的副本；已开始或已被领取的副本保持不动，原因会记在明细里。'),
       onOk: async () => {
@@ -228,7 +229,7 @@ export default function MarketingDistribution() {
   };
 
   const doRevokeItem = (item: DistributionItem) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认撤销该店铺的副本'),
       content: t('仅未开始的副本可撤销；已开始或已被领取的将保持不动。'),
       onOk: async () => {

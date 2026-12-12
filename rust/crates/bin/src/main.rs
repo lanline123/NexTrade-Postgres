@@ -327,6 +327,19 @@ async fn main() -> anyhow::Result<()> {
 
     // 5. 装配服务
     let repos = Arc::new(Repositories::new(pool));
+    // T1 平台时区：启动加载 config platformTimezone（缺失/不合法回落 Asia/Shanghai）。
+    match repos
+        .system
+        .config_basic
+        .find_by_code(nextrade_core::time::PLATFORM_TIMEZONE_CODE)
+        .await
+    {
+        Ok(Some(tz)) if nextrade_core::time::set_platform_timezone(&tz) => {
+            tracing::info!("平台时区: {}", nextrade_core::time::platform_timezone_name());
+        }
+        Ok(_) => tracing::info!("平台时区: Asia/Shanghai（默认）"),
+        Err(e) => tracing::warn!("平台时区加载失败，回落 Asia/Shanghai: {e}"),
+    }
     // 对象存储：优先 Java 后台存储设置（config 表），缺失时回退 config.yaml/env。
     nextrade_infrastructure::storage::init_storage_from_repos(&repos, &cfg.storage).await;
     let jwt = Arc::new(JwtService::new(cfg.jwt.clone()));
@@ -1080,7 +1093,7 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::info!("管理端 API 监听: http://{admin_addr}");
     tracing::info!("商城端 API 监听: http://{api_addr}");
-    tracing::info!("启动完成，当前时间戳: {}", utils::now_millis());
+    tracing::info!("启动完成，当前时间戳: {}", utils::now_seconds());
 
     tokio::select! {
         r = axum::serve(listener_admin, admin_app.into_make_service()) => {

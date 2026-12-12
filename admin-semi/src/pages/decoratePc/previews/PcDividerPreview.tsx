@@ -9,7 +9,7 @@
  * 深合并；DOM / 类名 / CSS 变量与旧版一致，`lineType === 2` 时才渲染分割线。
  */
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
-import './pcDivider.css';
+import '../modules/pc-divider/pcDivider.css';
 
 type AnyRecord = Record<string, any>;
 

@@ -84,7 +84,7 @@ pub fn apply_access_defaults(row: Option<&ShopKefuAccessRow>) -> (i32, i32) {
 
 /// 当前时间（秒级时间戳，Java `StringUtils.getCurrentTime()`；本表列为 int(11)）。
 fn now_secs() -> i32 {
-    i32::try_from(utils::now_millis() / 1000).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 #[cfg(test)]

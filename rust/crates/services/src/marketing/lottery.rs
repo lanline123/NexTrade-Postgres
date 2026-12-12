@@ -604,7 +604,7 @@ fn require_user(user_id: Option<i32>) -> Result<i32> {
 fn today_string(now: i64) -> String {
     chrono::DateTime::from_timestamp(now, 0)
         .map(|utc| {
-            (utc.naive_utc() + chrono::Duration::hours(8))
+            utc.with_timezone(&nextrade_core::time::platform_offset()).naive_local()
                 .format("%Y-%m-%d")
                 .to_string()
         })

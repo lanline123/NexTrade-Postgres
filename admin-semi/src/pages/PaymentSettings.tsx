@@ -12,6 +12,7 @@ import { Select } from '@douyinfe/semi-ui';
 import { apiPost } from '../api';
 import { useI18n } from '../i18n';
 import { useSearchTab } from '../search/navigation';
+import { confirmAction } from '../framework/confirm';
 
 interface ListOption {
   name?: string;
@@ -695,7 +696,7 @@ function HuifuDelayField({ value, update }: ConfigRendererContext) {
   const { t } = useI18n();
   const enabled = Number(value) === 1;
   const turnOn = () =>
-    Modal.confirm({
+    confirmAction({
       title: t('开启延迟入账将冻结店铺资金'),
       content: t(
         '开启后，符合条件的店铺订单资金会被汇付延时冻结，只能通过延时分账确认放出。若确认通道（确认接口路径与可确认金额查询）尚未联调接通，冻结资金将无法放出。未完成联调请勿开启；后端在确认接口路径未配置时也会拒绝保存。确认已完成联调并要开启吗？',

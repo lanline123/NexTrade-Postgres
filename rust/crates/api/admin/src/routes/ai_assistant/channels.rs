@@ -600,14 +600,15 @@ pub async fn update_model(
     }
     let r = sqlx::query(
         "UPDATE ai_model SET model_code = $1, display_name = $2, capabilities = $3,
-            context_tokens = $4, is_enabled = $5, sort = $6
+            context_tokens = $4, is_enabled = COALESCE($5, is_enabled), sort = $6
          WHERE model_id = $7 AND channel_id = $8 AND is_del = 0",
     )
     .bind(body.model_code.trim())
     .bind(body.display_name.clone().unwrap_or_default())
     .bind(body.capabilities.clone().unwrap_or_else(|| "chat".to_string()))
     .bind(body.context_tokens.unwrap_or(0))
-    .bind(i32::from(body.is_enabled.unwrap_or(true)))
+    // R9：isEnabled 省略 COALESCE 保旧值，不默认重新启用
+    .bind(body.is_enabled.map(i32::from))
     .bind(body.sort.unwrap_or(0))
     .bind(model_id)
     .bind(id)

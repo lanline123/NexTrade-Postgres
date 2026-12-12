@@ -140,7 +140,7 @@ pub fn parse_hm(s: &str) -> Option<i32> {
 fn local_ts(date: chrono::NaiveDate, hm: &str) -> Option<i32> {
     let mins = parse_hm(hm)?;
     let naive = date.and_hms_opt((mins / 60) as u32, (mins % 60) as u32, 0)?;
-    match chrono::TimeZone::from_local_datetime(&chrono::Local, &naive) {
+    match chrono::TimeZone::from_local_datetime(&crate::time::platform_offset(), &naive) {
         chrono::LocalResult::Single(dt) => i32::try_from(dt.timestamp()).ok(),
         _ => None,
     }
@@ -154,7 +154,7 @@ pub fn build_day_options(
     defs: &[DeliverySlotDef],
     booking_days: i32,
     cutoff_minutes: i32,
-    now: chrono::DateTime<chrono::Local>,
+    now: chrono::DateTime<chrono::FixedOffset>,
     booked: &std::collections::HashMap<i32, i64>,
 ) -> Vec<DeliveryDayOption> {
     let days = booking_days.clamp(1, 7);
@@ -210,7 +210,7 @@ pub fn validate_selection(
     defs: &[DeliverySlotDef],
     booking_days: i32,
     cutoff_minutes: i32,
-    now: chrono::DateTime<chrono::Local>,
+    now: chrono::DateTime<chrono::FixedOffset>,
     sel: &DeliverySlotSelection,
 ) -> Result<ResolvedSlot, String> {
     let days = booking_days.clamp(1, 7);
@@ -252,8 +252,8 @@ mod tests {
         ]
     }
 
-    fn now_at(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> chrono::DateTime<chrono::Local> {
-        chrono::Local
+    fn now_at(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> chrono::DateTime<chrono::FixedOffset> {
+        crate::time::platform_offset()
             .with_ymd_and_hms(y, mo, d, h, mi, 0)
             .single()
             .expect("测试时刻应合法")

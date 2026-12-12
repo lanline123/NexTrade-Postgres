@@ -123,7 +123,7 @@ pub fn format_time(secs: i64) -> String {
         return "0".to_string();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match crate::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => "0".to_string(),
     }
@@ -140,7 +140,7 @@ pub fn parse_datetime(raw: &str) -> i64 {
     for fmt in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"] {
         if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(raw, fmt) {
             use chrono::TimeZone;
-            if let Some(local) = chrono::Local.from_local_datetime(&dt).earliest() {
+            if let Some(local) = crate::time::platform_offset().from_local_datetime(&dt).earliest() {
                 return local.timestamp();
             }
         }
@@ -148,7 +148,7 @@ pub fn parse_datetime(raw: &str) -> i64 {
     if let Ok(date) = chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
         use chrono::TimeZone;
         if let Some(dt) = date.and_hms_opt(0, 0, 0) {
-            if let Some(local) = chrono::Local.from_local_datetime(&dt).earliest() {
+            if let Some(local) = crate::time::platform_offset().from_local_datetime(&dt).earliest() {
                 return local.timestamp();
             }
         }

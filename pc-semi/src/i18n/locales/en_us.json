@@ -2869,5 +2869,20 @@
   "· 客服 {p}": " · Service: {p}",
   "系统自动评价": "System Auto Review",
   "系统已关闭注册": "Registration is closed",
-  "注册通道已关闭，如需帮助请联系客服": "Registration is currently closed. Please contact customer service for help."
+  "注册通道已关闭，如需帮助请联系客服": "Registration is currently closed. Please contact customer service for help.",
+  "猜你想问": "You may want to ask",
+  "有帮助": "Helpful",
+  "没帮助": "Not helpful",
+  "人工客服": "Human agent",
+  "查看物流详情": "View logistics details",
+  "查看售后详情": "View after-sales details",
+  "我的资产": "My assets",
+  "会员等级": "Membership level",
+  "查这单": "Check this order",
+  "AI客服": "AI assistant",
+  "操作失败，请重试": "Operation failed, please try again",
+  "正在为您转接人工客服": "Connecting you to a human agent",
+  "正在为您转接人工客服，前面还有 {{n}} 人": "Connecting you to a human agent, {{n}} ahead of you",
+  "订单尾号 {{tail}}": "Order ending {{tail}}",
+  "已选择继续问{{name}}": "Continuing with {{name}}"
 }

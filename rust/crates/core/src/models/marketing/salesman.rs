@@ -330,7 +330,7 @@ impl From<&SalesmanGroup> for SalesmanGroupVO {
             group_name: g.group_name.clone(),
             describe: g.describe.clone(),
             shop_id: g.shop_id,
-            add_time: g.add_time.map(|t| i64::from(t) * 1000),
+            add_time: g.add_time.map(i64::from), // T1：改 epoch 秒
         }
     }
 }
@@ -377,7 +377,7 @@ impl From<&Salesman> for SalesmanVO {
             pid: Some(s.pid),
             shop_id: s.shop_id,
             sale_amount: s.sale_amount,
-            add_time: s.add_time.map(|t| i64::from(t) * 1000),
+            add_time: s.add_time.map(i64::from), // T1：改 epoch 秒
             ..Self::default()
         }
     }
@@ -542,7 +542,7 @@ impl From<&crate::entities::SalesmanMaterialCategory> for SalesmanMaterialCatego
         Self {
             category_id: Some(c.category_id),
             category_name: c.category_name.clone(),
-            add_time: c.add_time.map(|t| i64::from(t) * 1000),
+            add_time: c.add_time.map(i64::from), // T1：改 epoch 秒
             shop_id: c.shop_id,
             sort_order: c.sort_order,
         }

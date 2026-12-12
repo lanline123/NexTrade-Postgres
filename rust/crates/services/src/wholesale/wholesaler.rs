@@ -627,7 +627,7 @@ fn dedup(ids: &[i32]) -> Vec<i32> {
 
 /// 当前 Unix 秒（`wholesaler.create_time` / `update_time` 为 bigint 秒级）。
 fn now_secs() -> i64 {
-    i64::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i64::MAX)
+    nextrade_core::time::now_seconds()
 }
 
 #[cfg(test)]

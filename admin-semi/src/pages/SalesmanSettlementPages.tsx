@@ -22,6 +22,7 @@ import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import { salesmanDownloadExport, salesmanFormatPrice, salesmanFormatTime } from './SalesmanOverview';
 import './salesman.css';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -311,7 +312,7 @@ export function SalesmanPerformanceSettlement() {
                 Toast.warning({ content: t('请选择待结算记录') });
                 return;
               }
-              Modal.confirm({
+              confirmAction({
                 title: t('确认批量人工结算？'),
                 content: t('将对选中的 {count} 条待结算记录执行人工结算，仅统计业绩，不发放佣金金额。', {
                   count: ids.length,

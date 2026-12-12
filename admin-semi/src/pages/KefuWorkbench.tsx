@@ -51,7 +51,7 @@ import {
   TextArea,
   Toast,
 } from '@douyinfe/semi-ui';
-import { IconSearch, IconRefresh } from '@douyinfe/semi-icons';
+import { IconComment, IconFile, IconRefresh, IconSearch, IconVolume2 } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, getToken } from '../api';
 import { emojiUrl } from '../lib/emojiUrls';
 import { useI18n } from '../i18n';
@@ -271,7 +271,7 @@ const MessageBubbleContent = ({ content }: { content?: ContentVO }) => {
   if (type === 'sound') {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        🎤 {t('[语音消息]')}
+        <IconVolume2 /> {t('[语音消息]')}
         {content.content ? <audio src={content.content} controls style={{ height: 36 }} /> : null}
       </span>
     );
@@ -279,7 +279,7 @@ const MessageBubbleContent = ({ content }: { content?: ContentVO }) => {
   if (type === 'file') {
     return (
       <span>
-        📎 {t('[文件]')} {content.content}
+        <IconFile /> {t('[文件]')} {content.content}
       </span>
     );
   }
@@ -976,7 +976,7 @@ export function KefuWorkbench() {
                     onClick={() => setEmojiOpen((open) => !open)}
                     style={{ fontSize: 18 }}
                   >
-                    😊
+                    <IconComment size="large" />
                   </Button>
                   <Button
                     theme="borderless"

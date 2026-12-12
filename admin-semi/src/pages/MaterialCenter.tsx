@@ -32,6 +32,7 @@ import { apiGet, apiPost, apiUpload, clearToken, getContextHeaders, getToken, is
 import { useI18n } from '../i18n';
 import { AiEraseDialog, AiTranslateDialog, ensureAiImageEnabled } from './components/AiImageDialogs';
 import './material-center.css';
+import { confirmDelete } from '../framework/confirm';
 
 /**
  * 素材中心：对应旧版 content/material-center/Index.vue 及其子组件。
@@ -984,7 +985,7 @@ export default function MaterialCenter() {
 
   // ——— 删除素材 ———
   const confirmDeleteOne = (item: MaterialItem) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该{type}吗?', { type: tab === 'image' ? t('图片') : t('视频') }),
       onOk: async () => {
         try {
@@ -1007,7 +1008,7 @@ export default function MaterialCenter() {
       Toast.warning({ content: t('平台共享素材不可删除') });
       return;
     }
-    Modal.confirm({
+    confirmDelete({
       title: t('确认批量删除已选中的 {count} 个素材吗？', { count: selectedIds.length }),
       onOk: async () => {
         try {

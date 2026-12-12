@@ -29,6 +29,7 @@ import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
 import ProductPicker from '../components/ProductPicker';
 import SendUserSelector from '../components/SendUserSelector';
 import MultilingualField from '../components/MultilingualField';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -520,7 +521,7 @@ export default function Coupons() {
   };
 
   const deleteCoupon = (row: CouponRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该优惠券吗？'),
       onOk: async () => {
         try {
@@ -568,7 +569,7 @@ export default function Coupons() {
     setIssueSubmitting(true);
     try {
       const preview = await apiPost<any>('/promotion/coupon/issue/preview', payload);
-      Modal.confirm({
+      confirmAction({
         title: t('确认发放'),
         content: preview?.failCount
           ? t('优惠券发放总量总计：{count} 张，预计失败 {fail} 张。请确认是否发放？', { count: preview?.couponCount ?? '?', fail: preview.failCount })
@@ -724,7 +725,7 @@ export default function Coupons() {
           <Button
             size="small"
             onClick={() => {
-              Modal.confirm({
+              confirmDelete({
                 title: t('您确认要批量删除所选数据吗？'),
                 onOk: async () => {
                   try {

@@ -8,6 +8,7 @@ import RaplyToCard from "@/pages/user/account/raplyToCard";
 import AccountDetail from "@/pages/user/account/detail";
 import { getUser } from "@/api/user/user";
 import type { UserItem } from "@/types/user/user";
+import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
@@ -22,6 +23,8 @@ import "./wallet.scss";
 export default function SalesmanWallet() {
     usePageGuards();
 
+    // R8：佣金提现开关显式关闭时隐藏提现入口（null=未配置，后端放行，入口保留）
+    const commissionWithdrawalEnabled = useConfigStore((s) => s.commissionWithdrawalEnabled);
     const [formState, setFormState] = useState<UserItem>({} as UserItem);
     // 默认展示佣金明细（与 detail 的 commission 分页标识一致）
     const [activeTab, setActiveTab] = useState("commissionDetail");
@@ -67,14 +70,16 @@ export default function SalesmanWallet() {
                         currencyStyle={{ fontSize: "38rpx", fontWeight: "bold" }}
                     />
                 </View>
-                <View className="button-row">
-                    <View
-                        className={`round-button${activeTab === "commissionWithdraw" ? " active" : ""}`}
-                        onClick={() => actionClick("commissionWithdraw")}
-                    >
-                        {t("提现")}
+                {commissionWithdrawalEnabled !== 0 ? (
+                    <View className="button-row">
+                        <View
+                            className={`round-button${activeTab === "commissionWithdraw" ? " active" : ""}`}
+                            onClick={() => actionClick("commissionWithdraw")}
+                        >
+                            {t("提现")}
+                        </View>
                     </View>
-                </View>
+                ) : null}
             </View>
 
             {/* 旧 v-show="activeTab === 'commissionDetail'" */}

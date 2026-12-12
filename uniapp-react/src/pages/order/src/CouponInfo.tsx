@@ -13,6 +13,7 @@ import { DEFAULT_PRICE_DISPLAY, formatDisplayPriceWithExact } from "@/utils/pric
 import { t } from "@/utils/i18n";
 
 import "./CouponInfo.scss";
+import "../../../styles/um-shared.scss";
 
 interface Props {
     couponList?: CouponList | any;
@@ -320,7 +321,7 @@ export default function CouponInfo({
                     <View className="fixed-placeholder">
                         <View className="btn-box">
                             {/* 旧 tig-button2 theme（已收敛到 TigButton2） */}
-                            <TigButton2 theme style={{ height: "70rpx" }} onClick={handlecConfirm}>
+                            <TigButton2 className="um-shared-a6ef4915" theme  onClick={handlecConfirm}>
                                 {t("确定")}
                             </TigButton2>
                         </View>

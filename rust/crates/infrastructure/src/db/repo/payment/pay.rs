@@ -304,7 +304,7 @@ impl PayRepository {
 }
 
 fn utils_now() -> i32 {
-    nextrade_common::utils::now_seconds() as i32
+    nextrade_core::time::now_seconds_i32()
 }
 
 fn map_err(e: sqlx::Error) -> Error {

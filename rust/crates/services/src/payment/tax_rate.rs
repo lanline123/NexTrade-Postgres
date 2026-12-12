@@ -303,11 +303,7 @@ fn merge_update(old: &TaxRate, dto: &TaxRateDTO, rate: Decimal) -> MergedTaxRate
 /// = `System.currentTimeMillis() / 1000`）。
 #[must_use]
 pub fn now_secs() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds()
 }
 
 /// 把 Java `StringUtils.dateToTimestampExample(String)` 支持的日期串

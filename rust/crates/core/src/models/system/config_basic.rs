@@ -315,7 +315,19 @@ pub struct EndpointSpec {
 
 // ———————————————— 规格表（由 Java 源码机械抽取生成，勿手工编辑） ————————————————
 
-static EP0_FIELDS: [FieldSpec; 23] = [
+static EP0_FIELDS: [FieldSpec; 24] = [
+    FieldSpec {
+        field: "platformTimezone",
+        code: "platformTimezone",
+        ty: ValueType::Str,
+        default: Some("Asia/Shanghai"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+
     FieldSpec {
         field: "shopLogo",
         code: "shopLogo",
@@ -574,7 +586,19 @@ static EP0_FIELDS: [FieldSpec; 23] = [
     },
 ];
 
-static EP1_FIELDS: [FieldSpec; 23] = [
+static EP1_FIELDS: [FieldSpec; 24] = [
+    FieldSpec {
+        field: "platformTimezone",
+        code: "platformTimezone",
+        ty: ValueType::Str,
+        default: Some("Asia/Shanghai"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+
     FieldSpec {
         field: "shopLogo",
         code: "shopLogo",

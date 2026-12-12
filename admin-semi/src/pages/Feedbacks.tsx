@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import OrderDetailModal from '../components/OrderDetailModal';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -68,7 +69,7 @@ export default function Feedbacks() {
   };
 
   const deleteFeedback = (row: FeedbackRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该留言吗？'),
       onOk: async () => {
         try {

@@ -137,6 +137,17 @@ impl CatalogService {
             .await?;
         let mut entity = to_entity(dto)?;
         entity.category_id = id;
+        // R9：isShow/isHot 省略保持原状态（to_entity 的默认 1/0 只适用于新建）
+        if dto.is_show.is_none() || dto.is_hot.is_none() {
+            if let Some(existing) = self.repos.catalog.category_all.find_category(id).await? {
+                if dto.is_show.is_none() {
+                    entity.is_show = existing.is_show;
+                }
+                if dto.is_hot.is_none() {
+                    entity.is_hot = existing.is_hot;
+                }
+            }
+        }
         self.repos.catalog.category_all.update_category(&entity).await
     }
 

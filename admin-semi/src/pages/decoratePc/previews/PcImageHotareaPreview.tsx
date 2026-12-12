@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
-import './pcImageHotarea.css';
+import '../modules/pc-image-hotarea/pcImageHotarea.css';
 
 type AnyRecord = Record<string, any>;
 

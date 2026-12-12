@@ -255,11 +255,7 @@ pub struct KeywordRuleSaveVO {
 /// 当前时间 → `yyyy-MM-dd HH:mm:ss`（东八区，DB DATETIME 字符串）。
 #[must_use]
 pub fn now_datetime_string() -> String {
-    use chrono::TimeZone;
-    chrono::FixedOffset::east_opt(8 * 3600)
-        .and_then(|tz| tz.timestamp_opt(chrono::Utc::now().timestamp(), 0).single())
-        .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
-        .unwrap_or_default()
+    crate::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// 保存深度校验（Java `validateSave`，消息逐字，含插值）。

@@ -221,7 +221,7 @@ impl<T: Serialize> ApiResponse<T> {
             code: 0,
             msg: "success".into(),
             data: Some(data),
-            timestamp: chrono::Utc::now().timestamp_millis(),
+            timestamp: crate::time::now_seconds(), // T1：信封 timestamp 改 epoch 秒
         }
     }
 
@@ -230,7 +230,7 @@ impl<T: Serialize> ApiResponse<T> {
             code,
             msg: msg.into(),
             data: None,
-            timestamp: chrono::Utc::now().timestamp_millis(),
+            timestamp: crate::time::now_seconds(), // T1：信封 timestamp 改 epoch 秒
         }
     }
 }
@@ -256,6 +256,13 @@ impl From<Error> for ApiResponse<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn envelope_timestamp_is_epoch_seconds() {
+        // T1：信封 timestamp 改 epoch 秒（原毫秒），量级钉死防回退。
+        let resp = ApiResponse::success(());
+        assert!(resp.timestamp > 1_600_000_000 && resp.timestamp < 4_102_444_800);
+    }
 
     #[test]
     fn biz_error_serializes_like_java_wrapper() {

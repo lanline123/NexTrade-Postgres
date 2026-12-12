@@ -6,6 +6,7 @@ export const configLabels: Record<string, string> = {
   "poweredBy": "技术支持标识",
   "poweredByStatus": "标题栏版权隐藏",
   "kefuAddress": "地址展示",
+  "platformTimezone": "平台时区",
   "shopIcpNo": "ICP备案号",
   "shopIcpNoUrl": "ICP备案链接",
   "shop110No": "公安备案号",

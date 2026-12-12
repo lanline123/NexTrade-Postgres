@@ -714,7 +714,7 @@ fn to_detail_vo(p: &Print, paper_size: i32, device_code: Option<String>) -> Prin
 
 /// 当前 Unix 秒（等价 Java `System.currentTimeMillis() / 1000` 存入 `int` 列）。
 fn now_secs_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 #[cfg(test)]

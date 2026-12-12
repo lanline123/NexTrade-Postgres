@@ -77,8 +77,3 @@
 }
 
 /* 旧 App.vue 全局 .line1（React 工程无全局定义，随组件补入） */
-.line1 {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}

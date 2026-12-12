@@ -58,7 +58,7 @@ impl StockCalendarListQuery {
     /// 计算日期闭区间（`yyyy-MM-dd`；非法值回退今天；end < start 时交换）。
     #[must_use]
     pub fn date_range(&self) -> (NaiveDate, NaiveDate) {
-        let today = chrono::Local::now().date_naive();
+        let today = crate::time::platform_now().date_naive();
         let parse = |s: &Option<String>| -> Option<NaiveDate> {
             s.as_deref()
                 .and_then(|v| NaiveDate::parse_from_str(v.trim(), "%Y-%m-%d").ok())

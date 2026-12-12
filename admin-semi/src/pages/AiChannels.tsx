@@ -17,6 +17,7 @@ import {
   Toast,
 } from '@douyinfe/semi-ui';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api';
+import { confirmDelete } from '../framework/confirm';
 
 interface AiModel {
   modelId?: number;
@@ -311,7 +312,7 @@ export default function AiChannels() {
               size="small"
               type="danger"
               onClick={() => {
-                Modal.confirm({
+                confirmDelete({
                   title: '删除渠道',
                   content: `确定删除渠道「${ch.name}」吗？其密钥与模型将一并删除。`,
                   onOk: async () => {

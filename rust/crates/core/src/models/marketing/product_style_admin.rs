@@ -1004,10 +1004,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 /// 用 `std::time::SystemTime`，不引入新依赖；系统时间早于 1970 时返回 0。
 #[must_use]
 pub fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
+    crate::time::now_seconds()
 }
 
 /// `ProductStyleItem` 去重后的关联 ID 列表（供服务层判断是否需要写库）。

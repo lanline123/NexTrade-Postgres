@@ -78,12 +78,3 @@
 }
 
 /* 旧 App.vue 全局 .popup-title（React 工程未全局定义，随组件补入） */
-.popup-title {
-    font-size: 32rpx;
-    font-weight: bold;
-    text-align: left;
-    height: 123rpx;
-    line-height: 123rpx;
-    padding-left: 30rpx;
-    background: #fff;
-}

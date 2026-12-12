@@ -1,0 +1,71 @@
+.ai-greet {
+    display: inline-flex;
+    align-items: center;
+    max-width: 92%;
+    height: 44px;
+    padding-right: 14px;
+    box-sizing: border-box;
+    border-radius: 22px 14px 14px 22px;
+    background: #fff;
+}
+.ai-greet-avatar {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: 10px;
+    border-radius: 50%;
+    &.is-empty {
+        background: #e5e6eb;
+    }
+}
+.ai-greet-text {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    color: #222;
+}
+.ai-welcome-card {
+    width: 92%;
+    margin-top: 14px;
+    padding: 14px 14px 4px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    background: #fff;
+}
+.ai-welcome-text {
+    margin-bottom: 6px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #333;
+    word-break: break-word;
+}
+.ai-welcome-question {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 11px 0;
+    border-top: 1px solid #f2f2f2;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #222;
+}
+.ai-welcome-question-text {
+    min-width: 0;
+    word-break: break-word;
+}
+.ai-welcome-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 10px 0;
+    border-top: 1px solid #f2f2f2;
+    font-size: 13px;
+    line-height: 20px;
+    color: #999;
+}

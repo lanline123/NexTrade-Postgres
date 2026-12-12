@@ -41,6 +41,7 @@ import ImageUploader from '../components/ImageUploader';
 import RichTextEditor from '../components/RichTextEditor';
 import RegionSelect from '../components/RegionSelect';
 import SecretInput from '../components/SecretInput';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -796,7 +797,7 @@ export default function AutoConfigPage({
   const runAction = async (action: ConfigAction, input = '') => {
     if (action.confirm) {
       const confirmed = await new Promise<boolean>((resolve) => {
-        Modal.confirm({
+        confirmAction({
           title: t('确认操作'),
           content: t(action.confirm as string),
           okText: t('确定'),

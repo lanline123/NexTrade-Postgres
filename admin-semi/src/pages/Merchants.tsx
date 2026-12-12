@@ -19,6 +19,7 @@ import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -217,7 +218,7 @@ export default function Merchants() {
   };
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除商户'),
       content: t('确定删除选中的 {count} 个商户？删除后商户信息将无法恢复。', { count: ids.length }),
       onOk: async () => {

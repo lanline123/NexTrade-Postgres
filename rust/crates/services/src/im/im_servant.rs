@@ -216,7 +216,7 @@ impl ImServantService {
 /// 当前秒级时间戳（对应 Java `StringUtils.getCurrentTime()`
 /// = `System.currentTimeMillis() / 1000`）。
 fn current_seconds() -> i32 {
-    chrono::Utc::now().timestamp() as i32
+    nextrade_core::time::now_seconds_i32()
 }
 
 #[cfg(test)]

@@ -217,7 +217,7 @@ pub fn derive_status_text(now: i32, start_time: i32, end_time: Option<i32>) -> &
 pub fn format_time(secs: Option<i32>) -> Option<String> {
     use chrono::TimeZone;
     let secs = secs.filter(|s| *s > 0)?;
-    chrono::FixedOffset::east_opt(8 * 3600)
+    crate::time::platform_offset_opt()
         .and_then(|tz| tz.timestamp_opt(i64::from(secs), 0).single())
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
 }
@@ -230,7 +230,7 @@ pub fn parse_time(raw: Option<&str>) -> Option<i32> {
     use chrono::TimeZone;
     let text = raw.map(str::trim).filter(|s| !s.is_empty())?;
     let dt = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").ok()?;
-    chrono::FixedOffset::east_opt(8 * 3600)?
+    crate::time::platform_offset_opt()?
         .from_local_datetime(&dt)
         .single()
         .map(|v| v.timestamp() as i32)
@@ -244,7 +244,7 @@ pub fn parse_date(raw: Option<&str>) -> Option<i32> {
     use chrono::TimeZone;
     let text = raw.map(str::trim).filter(|s| !s.is_empty())?;
     let date = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok()?;
-    chrono::FixedOffset::east_opt(8 * 3600)?
+    crate::time::platform_offset_opt()?
         .from_local_datetime(&date.and_hms_opt(0, 0, 0)?)
         .single()
         .map(|v| v.timestamp() as i32)

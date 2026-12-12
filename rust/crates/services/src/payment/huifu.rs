@@ -534,9 +534,9 @@ pub fn org_req_date(meta: &HuifuMeta, add_time: Option<i32>) -> String {
         return meta.hf_req_date.clone();
     }
     add_time
-        .and_then(|ts| chrono::Local.timestamp_opt(i64::from(ts), 0).single())
+        .and_then(|ts| nextrade_core::time::platform_offset().timestamp_opt(i64::from(ts), 0).single())
         .map(|dt| dt.format("%Y%m%d").to_string())
-        .unwrap_or_else(|| chrono::Local::now().format("%Y%m%d").to_string())
+        .unwrap_or_else(|| nextrade_core::time::platform_now().format("%Y%m%d").to_string())
 }
 
 /// 退款业务参数（v6 `payRefund` 定位口径）：`org_hf_seq_id` 优先，
@@ -1083,7 +1083,7 @@ impl HuifuService {
             "{pay_sn}-{}",
             &uuid::Uuid::new_v4().simple().to_string()[..8]
         );
-        let req_date = chrono::Local::now().format("%Y%m%d").to_string();
+        let req_date = nextrade_core::time::platform_now().format("%Y%m%d").to_string();
         let pc = self.pc_domain().await;
         let notify_url = self.notify_url(&pc, "notify", "huifu");
         let (openid, sub_appid) = if wallet == "wechat" {
@@ -1274,7 +1274,7 @@ impl HuifuService {
         let base = original.as_ref().unwrap_or(paylog);
         let meta = huifu_meta(&base.notify_data);
         let data = huifu_refund_data(
-            &chrono::Local::now().format("%Y%m%d").to_string(),
+            &nextrade_core::time::platform_now().format("%Y%m%d").to_string(),
             refund_sn,
             &cfg.merchant_id,
             refund_amount,

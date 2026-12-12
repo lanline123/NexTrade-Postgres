@@ -889,7 +889,7 @@ impl PayService {
             "subject": format!("订单{}", order.order_sn),
             "product_code": product_code
         });
-        let timestamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let timestamp = nextrade_core::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string();
         let mut params: BTreeMap<String, String> = BTreeMap::new();
         params.insert("app_id".into(), cfg.app_id.clone());
         params.insert("method".into(), method.into());
@@ -1541,7 +1541,7 @@ impl PayService {
         params.insert("format".into(), "JSON".into());
         params.insert("charset".into(), "utf-8".into());
         params.insert("sign_type".into(), "RSA2".into());
-        params.insert("timestamp".into(), chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string());
+        params.insert("timestamp".into(), nextrade_core::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string());
         params.insert("version".into(), "1.0".into());
         params.insert("biz_content".into(), biz.to_string());
         let content = alipay_gateway_sign_content(&params);
@@ -2474,7 +2474,7 @@ fn to_order_vo(order: &PayOrderRow) -> PayOrderVO {
 /// 秒级时间戳 → `YYYY-MM-DD HH:mm:ss`（UTC+8，Java `TigUtils.handelTime` 同口径）。
 fn format_cst(sec: i32) -> String {
     chrono::DateTime::<chrono::Utc>::from_timestamp(i64::from(sec), 0)
-        .map(|dt| (dt.naive_utc() + chrono::Duration::hours(8)).format("%Y-%m-%d %H:%M:%S").to_string())
+        .map(|dt| dt.with_timezone(&nextrade_core::time::platform_offset()).naive_local().format("%Y-%m-%d %H:%M:%S").to_string())
         .unwrap_or_default()
 }
 

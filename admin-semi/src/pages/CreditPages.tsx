@@ -18,6 +18,7 @@ import { formatMoney } from '../framework/valueFormat';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -217,7 +218,7 @@ export function CreditUsers() {
   };
 
   const deleteCreditUser = (row: CreditUserRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该授信客户吗？'),
       onOk: async () => {
         try {

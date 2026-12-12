@@ -21,6 +21,7 @@ import { apiGet, apiPost, certFileSrc } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -187,7 +188,7 @@ export default function MerchantApplies() {
   };
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除申请'),
       content: t('确定删除选中的 {count} 条申请？', { count: ids.length }),
       onOk: async () => {

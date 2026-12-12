@@ -96,6 +96,9 @@ interface LocalDeliveryConfig {
   timeSlots?: LocalDeliveryTimeSlot[];
   bookingDays?: number;
   cutoffMinutes?: number;
+  // 超距也接（我方新增）：0-关闭（超配送半径下单拦截，默认），
+  // 1-开启（超距订单照常接）
+  allowOverRangeDelivery?: number;
 }
 
 interface MeituanPlatformConfig {
@@ -157,6 +160,7 @@ const DEFAULT_LOCAL_DELIVERY: LocalDeliveryConfig = {
   timeSlots: [],
   bookingDays: 2,
   cutoffMinutes: 30,
+  allowOverRangeDelivery: 0,
 };
 
 export function IntraCityDelivery() {
@@ -218,6 +222,7 @@ export function IntraCityDelivery() {
             : [],
           bookingDays: toNumber(localRes?.bookingDays, 2),
           cutoffMinutes: toNumber(localRes?.cutoffMinutes, 30),
+          allowOverRangeDelivery: Number(localRes?.allowOverRangeDelivery) === 1 ? 1 : 0,
         });
         setStore(storeRes || {});
       })
@@ -427,6 +432,7 @@ export function IntraCityDelivery() {
         })),
         bookingDays: Math.min(7, Math.max(1, Math.floor(toNumber(local.bookingDays, 2)) || 2)),
         cutoffMinutes: Math.max(0, Math.floor(toNumber(local.cutoffMinutes, 30))),
+        allowOverRangeDelivery: Number(local.allowOverRangeDelivery) === 1 ? 1 : 0,
       });
       Toast.success({ content: t('修改成功') });
     } catch (error) {
@@ -587,7 +593,7 @@ export function IntraCityDelivery() {
           </div>
 
           <div className="auto-config-section">
-            <h4>{t('自营门店配送')}<span className="auto-config-section-count">{t('{count} 项', { count: 8 })}</span></h4>
+            <h4>{t('自营门店配送')}<span className="auto-config-section-count">{t('{count} 项', { count: 9 })}</span></h4>
             <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('配送范围、费用与履约规则。')}</Text>
             <div className="auto-config-field">
               <label>{t('配送范围')}</label>
@@ -616,6 +622,18 @@ export function IntraCityDelivery() {
                   style={{ width: 160 }}
                 />
                 <span className="pmo-unit">{t('米')}</span>
+              </div>
+            </div>
+            <div className="auto-config-field">
+              <label>{t('超距也接')}</label>
+              <div className="auto-config-control">
+                <Switch
+                  checked={Number(local.allowOverRangeDelivery) === 1}
+                  onChange={(checked) => updateLocal({ allowOverRangeDelivery: checked ? 1 : 0 })}
+                />
+                <p className="auto-config-field-help">
+                  {t('默认关闭：收货地址超出配送半径时买家不可下单（无定位地址不拦截）；开启后超距订单照常接单')}
+                </p>
               </div>
             </div>
             <div className="auto-config-field">

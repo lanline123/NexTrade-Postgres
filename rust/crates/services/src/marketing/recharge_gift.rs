@@ -60,7 +60,7 @@ impl RechargeGiftService {
     }
 
     fn now() -> i32 {
-        i32::try_from(now_seconds()).unwrap_or_default()
+        nextrade_core::time::now_seconds_i32()
     }
 
     /// 发放（充值入账事务内调用）：按充值单快照档位生成待领取记录。

@@ -9,7 +9,7 @@ import { configPageSlotIndices, resolveConfigPageBranch } from "./configPages/re
 import { getIndex } from "@/api/home/home";
 import { setPreviewPriceData } from "@/utils/previewProductData";
 import { getShopDetail } from "@/api/shop/shop";
-import { useThemeStore } from "@/store/theme";
+import { useThemeStore, nutuiThemeVars } from "@/store/theme";
 import type { ShopDetailItem } from "@/types/shop/shop";
 
 import "./index.scss";
@@ -357,7 +357,7 @@ export default function DecoratePreview() {
         <View
             ref={rootRef as any}
             className="decorate-preview"
-            style={{ ...themeStyle, backgroundColor: pageModule?.backgroundColor || "#ffffff" } as Record<string, string>}
+            style={{ ...themeStyle, ...nutuiThemeVars(themeStyle), backgroundColor: pageModule?.backgroundColor || "#ffffff" } as Record<string, string>}
         >
             {received ? (
                 configBranch ? (

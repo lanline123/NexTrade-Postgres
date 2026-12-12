@@ -5,7 +5,6 @@ import {
   Card,
   Input,
   InputNumber,
-  Modal,
   Popover,
   Select,
   Space,
@@ -22,6 +21,7 @@ import FormDrawer from '../framework/FormDrawer';
 import IcoPicker from '../components/IcoPicker';
 import type { FormDrawerConfig } from '../framework/types';
 import './authorities.css';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -396,7 +396,7 @@ export default function Authorities() {
   };
 
   const removeAuthority = (row: AuthorityRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该权限吗？'),
       content: t('「{name}」删除后不可恢复，存在子级时将无法删除。', { name: String(row.authorityName || row.authorityId) }),
       onOk: async () => {
@@ -434,7 +434,7 @@ export default function Authorities() {
 
   const batchDelete = () => {
     if (!selectedRows.length) return;
-    Modal.confirm({
+    confirmDelete({
       title: t('您确认要批量删除所选数据吗？'),
       content: t('将删除选中的 {count} 个权限，存在子级的会被后端拒绝。', { count: selectedRows.length }),
       onOk: async () => {

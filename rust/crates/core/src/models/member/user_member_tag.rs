@@ -80,7 +80,7 @@ pub fn format_create_time(secs: Option<i64>) -> String {
     let Some(secs) = secs.filter(|s| *s > 0) else {
         return String::new();
     };
-    chrono::FixedOffset::east_opt(8 * 3600)
+    crate::time::platform_offset_opt()
         .and_then(|tz| tz.timestamp_opt(secs, 0).single())
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
         .unwrap_or_default()

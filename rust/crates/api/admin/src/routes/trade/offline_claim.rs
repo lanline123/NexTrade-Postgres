@@ -137,8 +137,16 @@ async fn list(
 ) -> ApiResult<PageResult<OrderVO>> {
     q.pay_type_id = Some(pay_type::OFFLINE);
     let scope = scope_of(&auth, tenant.as_ref().map(|Extension(t)| t));
+    let operator_vendor_id = match scope {
+        OfflineClaimScope::Vendor(vendor_id) => Some(vendor_id),
+        _ => None,
+    };
     let platform_view = apply_list_scope(scope, &mut q)?;
-    ok(state.trade.order_admin.list(&q, platform_view).await?)
+    ok(state
+        .trade
+        .order_admin
+        .list(&q, platform_view, operator_vendor_id)
+        .await?)
 }
 
 #[derive(Debug, Deserialize)]

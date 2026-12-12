@@ -908,7 +908,7 @@ pub fn parse_ymd_seconds(s: &str, end_of_day: bool) -> Option<i64> {
         NaiveTime::from_hms_opt(0, 0, 0)?
     };
     let naive = NaiveDateTime::new(date, time);
-    match chrono::Local.from_local_datetime(&naive) {
+    match nextrade_core::time::platform_offset().from_local_datetime(&naive) {
         chrono::LocalResult::Single(dt) => Some(dt.timestamp()),
         chrono::LocalResult::Ambiguous(a, _) => Some(a.timestamp()),
         chrono::LocalResult::None => None,
@@ -924,7 +924,7 @@ pub fn format_time_seconds(secs: i64) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -1127,7 +1127,7 @@ mod tests {
             .and_hms_opt(8, 0, 0)
             .expect("time");
         use chrono::TimeZone;
-        let secs = match chrono::Local.from_local_datetime(&naive) {
+        let secs = match nextrade_core::time::platform_offset().from_local_datetime(&naive) {
             chrono::LocalResult::Single(dt) => dt.timestamp(),
             chrono::LocalResult::Ambiguous(a, _) => a.timestamp(),
             chrono::LocalResult::None => panic!("本机时区不支持该本地时间"),

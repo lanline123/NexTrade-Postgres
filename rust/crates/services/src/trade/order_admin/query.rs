@@ -46,6 +46,7 @@ impl OrderAdminService {
         &self,
         q: &OrderListQuery,
         platform_view: bool,
+        operator_vendor_id: Option<i32>,
     ) -> Result<PageResult<OrderVO>> {
         let mut query = q.clone();
         if let Some(ref tag_ids) = query.member_tag_ids {
@@ -175,6 +176,7 @@ impl OrderAdminService {
                 way_bill: false,
                 now,
                 offline_claim: claims.get(&o.order_id).cloned(),
+                operator_vendor_id,
             });
             vo.after_sales_ing = i32::from(aftersales_ing.contains(&o.order_id));
             vo.paid_cancel_refund_status =
@@ -200,7 +202,7 @@ impl OrderAdminService {
     // ————————————————————— 详情 —————————————————————
 
     /// 订单详情（对应 Java `OrderController.detail` / `OrderServiceImpl#detail(id)`）。
-    pub async fn detail(&self, order_id: i32) -> Result<OrderVO> {
+    pub async fn detail(&self, order_id: i32, operator_vendor_id: Option<i32>) -> Result<OrderVO> {
         let order = self
             .repos.trade.order_admin
             .find_order(order_id)
@@ -258,6 +260,7 @@ impl OrderAdminService {
             way_bill: true,
             now: utils::now_seconds() as i32,
             offline_claim,
+            operator_vendor_id,
         });
         // 送礼物标记（我方新增，详情与列表同口径）
         {
@@ -404,6 +407,7 @@ impl OrderAdminService {
     pub async fn parent_detail(
         &self,
         order_id: i32,
+        operator_vendor_id: Option<i32>,
     ) -> Result<Option<ParentOrderDetailVO>> {
         if let Some((parent_id, data)) = self
             .repos
@@ -413,7 +417,7 @@ impl OrderAdminService {
             .await?
         {
             if parent_id > 0 {
-                if let Ok(mut vo) = self.detail(parent_id).await {
+                if let Ok(mut vo) = self.detail(parent_id, operator_vendor_id).await {
                     let subs = self
                         .repos
                         .trade
@@ -446,7 +450,7 @@ impl OrderAdminService {
         // 兜底：无拆单日志时通过 parent_order_id 直查主订单（次卡兑换子订单等）
         if let Some(order) = self.repos.trade.order_admin.find_order(order_id).await? {
             if let Some(parent_id) = order.parent_order_id.filter(|v| *v > 0) {
-                if let Ok(mut vo) = self.detail(parent_id).await {
+                if let Ok(mut vo) = self.detail(parent_id, operator_vendor_id).await {
                     let subs = self
                         .repos
                         .trade
@@ -464,13 +468,13 @@ impl OrderAdminService {
     }
 
     /// 批量详情（`GET /order/order/severalDetail?ids=1,2`）。
-    pub async fn several_detail(&self, ids: &[i32]) -> Result<Vec<OrderVO>> {
+    pub async fn several_detail(&self, ids: &[i32], operator_vendor_id: Option<i32>) -> Result<Vec<OrderVO>> {
         if ids.is_empty() {
             return Err(Error::biz_msg("#ids 错误"));
         }
         let mut out = Vec::with_capacity(ids.len());
         for id in ids {
-            out.push(self.detail(*id).await?);
+            out.push(self.detail(*id, operator_vendor_id).await?);
         }
         if out.is_empty() {
             return Err(Error::biz_msg("请选择有效订单"));

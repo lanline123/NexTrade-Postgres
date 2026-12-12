@@ -9,6 +9,7 @@
 // 覆盖（进快照可回滚）、店铺壳新建为暂停运营；另加离线包兜底通道
 // （按密钥导出带 sha 与签名的包文件，对方站上传验签后走同一导入）。
 import { useCallback, useEffect, useState } from 'react';
+import { IconAlertTriangle } from '@douyinfe/semi-icons';
 import {
   Button,
   Card,
@@ -749,7 +750,7 @@ export default function SiteClone() {
               ))}
             </Space>
             {preview.warnings.map((w) => (
-              <Paragraph key={w} type="warning" style={{ margin: '2px 0' }}>⚠ {w}</Paragraph>
+              <Paragraph key={w} type="warning" style={{ margin: '2px 0' }}><IconAlertTriangle /> {w}</Paragraph>
             ))}
             <Paragraph style={{ margin: '8px 0' }}>
               商品共 {preview.productTotal} 件（分类 {preview.categoryTotal} / 品牌 {preview.brandTotal} / 运费模板 {preview.shippingTplTotal}），
@@ -800,7 +801,7 @@ export default function SiteClone() {
                         if (g.risk && checked) setIncludeRisk(true);
                       }}
                     >
-                      {g.label}（{g.fieldCount} 项）{g.risk ? ' ⚠ 费率类' : ''}
+                      {g.label}（{g.fieldCount} 项）{g.risk ? '（费率类）' : ''}
                     </Checkbox>
                   ))}
                   {preview.settingsBlocks.length > 0 && (

@@ -474,6 +474,10 @@ pub struct ShopLocalDeliveryConfig {
     pub booking_days: i32,
     /// 截单提前量（分钟）：今日时段在开始前该分钟数停止接单（迁移 025）
     pub cutoff_minutes: i32,
+    /// 超距也接开关 0=关闭（超半径下单硬拦截，默认） 1=开启
+    /// （超距放行）（我方新增，迁移占位 0XX；v6 无此开关、
+    /// 下单不拦截半径）
+    pub allow_over_range_delivery: i32,
     /// 添加时间 [NOT NULL]
     pub add_time: i32,
 }

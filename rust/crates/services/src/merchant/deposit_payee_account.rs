@@ -93,7 +93,7 @@ fn validate(dto: &DepositPayeeAccountDTO) -> Result<()> {
 /// （~1.795e12）超出 int4 上限，PG 直接报 integer out of range，
 /// create/update 恒 500（该表此前 0 行、从未成功写入）。
 fn now_secs() -> i64 {
-    utils::now_seconds()
+    nextrade_core::time::now_seconds()
 }
 
 /// 行 → VO。

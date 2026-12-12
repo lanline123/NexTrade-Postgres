@@ -187,7 +187,7 @@ pub async fn run_migrations(pool: &DbPool, dir: &str) -> anyhow::Result<()> {
         }
         sqlx::query("INSERT INTO _tig_migrations (id, applied_at) VALUES ($1, $2)")
             .bind(&name)
-            .bind(nextrade_common::utils::now_millis())
+            .bind(nextrade_common::utils::now_seconds())
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;

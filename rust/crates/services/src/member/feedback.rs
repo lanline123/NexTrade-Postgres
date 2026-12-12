@@ -530,7 +530,7 @@ fn sorted_ids(ids: &HashSet<i32>) -> Vec<i32> {
 /// 当前秒级时间戳（Java `StringUtils.getCurrentTime()` = `currentTimeMillis()/1000`）。
 #[must_use]
 fn now_seconds_i32() -> i32 {
-    i32::try_from(utils::now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 「留言不存在」（Java `GlobalException("留言不存在")`，码 `1001`）。

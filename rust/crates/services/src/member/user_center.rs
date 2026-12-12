@@ -98,7 +98,7 @@ pub fn handel_time(secs: i64) -> String {
     if secs == 0 {
         return String::new();
     }
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -216,7 +216,7 @@ fn distinct_i32<I: Iterator<Item = i32>>(it: I) -> Vec<i32> {
 /// 秒级时间戳 → 本地日期（非法值回落到 `NaiveDate::MIN`）。
 #[must_use]
 pub fn date_of_epoch_secs(secs: i64) -> NaiveDate {
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.date_naive(),
         _ => NaiveDate::MIN,
     }
@@ -226,7 +226,7 @@ pub fn date_of_epoch_secs(secs: i64) -> NaiveDate {
 #[must_use]
 pub fn start_of_day_epoch_secs(date: NaiveDate) -> i64 {
     match date.and_hms_opt(0, 0, 0) {
-        Some(dt) => match chrono::Local.from_local_datetime(&dt) {
+        Some(dt) => match nextrade_core::time::platform_offset().from_local_datetime(&dt) {
             chrono::LocalResult::Single(local) => local.timestamp(),
             _ => 0,
         },

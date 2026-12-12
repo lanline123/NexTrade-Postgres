@@ -227,7 +227,7 @@ pub const VENDOR_STATUS_CLOSE: i32 = 2;
 #[must_use]
 pub fn format_unix_time(secs: i64) -> String {
     use chrono::TimeZone;
-    let dt = chrono::Local
+    let dt = crate::time::platform_offset()
         .timestamp_opt(secs, 0)
         .single()
         .unwrap_or_default();

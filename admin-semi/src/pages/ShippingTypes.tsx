@@ -4,6 +4,7 @@ import { apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 interface ShippingTypeRow {
   shippingTypeId: number;
@@ -54,7 +55,7 @@ export default function ShippingTypes() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除配送类型'),
       content: t('确定删除选中的 {count} 个配送类型？', { count: ids.length }),
       onOk: async () => {

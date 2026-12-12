@@ -14,7 +14,7 @@
 //! | `POST /ai/guide/chat/stop` | 停止进行中的回复 |
 
 use axum::{
-    extract::{DefaultBodyLimit, Multipart, Path, State},
+    extract::{DefaultBodyLimit, Multipart, Path, Query, State},
     response::{sse::{Event, KeepAlive, Sse}, IntoResponse, Response},
     routing::{delete, get, post},
     Extension, Json, Router,
@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 
 use crate::PublicState;
 
-const ROUTE_TABLE: [(&str, &str, &str); 13] = [
+const ROUTE_TABLE: [(&str, &str, &str); 18] = [
     ("POST", "/ai/guide/conversations", "AiGuide.createConversation（我方新增）"),
     ("GET", "/ai/guide/conversations", "AiGuide.listConversations（我方新增）"),
     ("GET", "/ai/guide/conversations/{id}/messages", "AiGuide.listMessages（我方新增）"),
@@ -42,6 +42,11 @@ const ROUTE_TABLE: [(&str, &str, &str); 13] = [
     ("POST", "/ai/kefu/cancel/prepare", "AiAgentService.cancelCard（原版有·v6.0.1）"),
     ("POST", "/ai/kefu/cancel/decide", "AiSessionController.agentConfirm（原版有·v6.0.1）"),
     ("POST", "/ai/kefu/asr", "AiAsrService（原版有·v6.0.1，流式改 HTTP 上传转写）"),
+("GET", "/ai/session", "AiSessionController.session（原版有·v6.0.1）"),
+("POST", "/ai/feedback", "AiSessionController.feedback（原版有·v6.0.1）"),
+("POST", "/ai/leaveMessage", "AiSessionController.leaveMessage（原版有·v6.0.1）"),
+("POST", "/ai/continueBot", "AiSessionController.continueBot（原版有·v6.0.1）"),
+("GET", "/ai/orders", "AiSessionController.orders（原版有·v6.0.1）"),
 ];
 
 /// 已实现路由（覆盖率统计）。
@@ -68,6 +73,11 @@ pub fn authorized_routes() -> Router<PublicState> {
         .route("/ai/kefu/cancel/prepare", post(kefu_cancel_prepare))
         .route("/ai/kefu/cancel/decide", post(kefu_cancel_decide))
         .route("/ai/kefu/asr", post(kefu_asr).layer(DefaultBodyLimit::max(3 * 1024 * 1024)))
+.route("/ai/session", axum::routing::get(ai_session))
+.route("/ai/feedback", post(ai_feedback))
+.route("/ai/leaveMessage", post(ai_leave_message))
+.route("/ai/continueBot", post(ai_continue_bot))
+.route("/ai/orders", axum::routing::get(ai_orders))
 }
 
 fn guide_service(state: &PublicState) -> GuideService {
@@ -408,4 +418,103 @@ async fn kefu_asr(
         .transcribe(user_id, audio, &format, duration_ms, sample_rate)
         .await?;
     ok(serde_json::to_value(result).unwrap_or_else(|_| json!({})))
+}
+
+// ————————————————— AI 客服会话面（B-AI 补口，AiSessionController）—————————————————
+// 路径适配：v6 `/im/ai/*` → 我方 `/ai/*`（与 /ai/kefu/* 同座位，买家登录态）。
+
+fn session_service(state: &PublicState) -> nextrade_services::ai::session::AiSessionService {
+nextrade_services::ai::session::AiSessionService::new(state.repos.clone())
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SessionQuery {
+pub shop_id: i32,
+pub conversation_id: Option<i32>,
+/// 进入页面上下文（v6 记进入页面；我方只读下发不落库，接收不报错）。
+pub product_id: Option<i32>,
+pub order_id: Option<i32>,
+}
+
+async fn ai_session(
+State(state): State<PublicState>,
+Extension(auth): Extension<AuthUser>,
+Query(query): Query<SessionQuery>,
+) -> ApiResult<Value> {
+let user_id = buyer_id(&auth)?;
+let vo = session_service(&state)
+.session(query.shop_id, user_id, query.conversation_id)
+.await?;
+ok(serde_json::to_value(vo).unwrap_or_else(|_| json!({})))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FeedbackBody {
+pub message_id: i32,
+pub helpful: Option<bool>,
+}
+
+async fn ai_feedback(
+State(state): State<PublicState>,
+Extension(auth): Extension<AuthUser>,
+Json(body): Json<FeedbackBody>,
+) -> ApiResult<Value> {
+let user_id = buyer_id(&auth)?;
+ok(session_service(&state)
+.feedback(user_id, body.message_id, body.helpful)
+.await?)
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CardBody {
+pub shop_id: i32,
+pub conversation_id: i32,
+pub card_message_id: Option<i32>,
+}
+
+async fn ai_leave_message(
+State(state): State<PublicState>,
+Extension(auth): Extension<AuthUser>,
+Json(body): Json<CardBody>,
+) -> ApiResult<Value> {
+let user_id = buyer_id(&auth)?;
+let reception = session_service(&state)
+.leave_message(body.shop_id, user_id, body.conversation_id, body.card_message_id)
+.await?;
+ok(serde_json::to_value(reception).unwrap_or_else(|_| json!({})))
+}
+
+async fn ai_continue_bot(
+State(state): State<PublicState>,
+Extension(auth): Extension<AuthUser>,
+Json(body): Json<CardBody>,
+) -> ApiResult<Value> {
+let user_id = buyer_id(&auth)?;
+let reception = session_service(&state)
+.continue_bot(body.shop_id, user_id, body.conversation_id, body.card_message_id)
+.await?;
+ok(serde_json::to_value(reception).unwrap_or_else(|_| json!({})))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OrdersQuery {
+pub shop_id: i32,
+pub order_status: Option<i32>,
+pub limit: Option<i32>,
+}
+
+async fn ai_orders(
+State(state): State<PublicState>,
+Extension(auth): Extension<AuthUser>,
+Query(query): Query<OrdersQuery>,
+) -> ApiResult<Value> {
+let user_id = buyer_id(&auth)?;
+let list = session_service(&state)
+.orders(query.shop_id, user_id, query.order_status, query.limit)
+.await?;
+ok(json!({ "list": list}))
 }

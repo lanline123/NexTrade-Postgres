@@ -44,7 +44,7 @@
     Vue 版内部判断 showTitle，这里外层判断亦可，保持渲染结果一致）。
   - 购买按钮 → `import BuyButton from "../../../shared/BuyButton"`。
   - 倒计时 → `import H5Countdown from "../../../shared/H5Countdown"`。
-  - 轮播 → NutUI：`import { Swiper, SwiperItem } from "@nutui/nutui-react"`，
+  - 轮播 → 自研 PreviewSwiper：`import { Swiper, SwiperItem } from "../../../shared/PreviewSwiper"`（A-S 双库清理，勿再引 NutUI），
     props：`autoplay={3000}`、`loop`、`onChange`、`indicator={<自定义圆点>}`（参考 imageAd 范本 renderDots）。
   - 预览不可点击：跳转点击一律不绑（或 onClick 空实现）。
 - 空状态（`module-ad-empty` 等）与 Vue 版一致。

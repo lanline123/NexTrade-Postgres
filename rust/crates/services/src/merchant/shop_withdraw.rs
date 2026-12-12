@@ -45,7 +45,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use chrono::{Datelike, Local, TimeZone};
+use chrono::{Datelike, TimeZone};
 use rust_decimal::Decimal;
 
 use nextrade_core::models::merchant::shop_manage::{BatchDTO, UpdateFieldDTO};
@@ -186,6 +186,15 @@ impl ShopWithdrawService {
                 offline_frozen,
             )
             .await?;
+        // 提现费率快照（原版有·v6.0.1）：线下提现写 record_rate，
+        // VO 手续费按快照重算；best-effort 失败不阻断申请。
+        {
+            let record_rate =
+                crate::trade::record_rate::RecordRateService::new(self.repos.clone());
+            if let Err(e) = record_rate.save_withdraw_record_rate(id, shop_id).await {
+                tracing::error!("提现 {id} 费率快照写入失败（手续费按 0）: {e}");
+            }
+        }
         // 资金/账务联动与站内信未迁移（见模块头偏差 3/4）
         tracing::info!(
             "创建店铺提现（本地记录）: id={id}, shop_id={shop_id}, amount={amount}, sn={sn}"
@@ -443,7 +452,7 @@ impl ShopWithdrawService {
 
     /// 提现单号：`yyyyMMddHHmmss` + 5 位数字（Java `snPrefix + snSuffix`）。
     fn generate_withdraw_sn(&self) -> String {
-        let prefix = Local::now().format("%Y%m%d%H%M%S").to_string();
+        let prefix = nextrade_core::time::platform_now().format("%Y%m%d%H%M%S").to_string();
         let suffix = nextrade_common::utils::now_millis().rem_euclid(100_000);
         format!("{prefix}{suffix:05}")
     }
@@ -461,14 +470,14 @@ fn ValidationError(msg: impl Into<String>) -> Error {
 /// 频率周期起点：1 每日 2 每月 3 每年（Java `DateUtil.beginOfDay/Month/Year`）。
 #[must_use]
 pub fn frequency_period_start(unit: i32) -> Option<(i32, &'static str)> {
-    let now = Local::now();
+    let now = nextrade_core::time::platform_now();
     let dt = match unit {
         1 => now.date_naive().and_hms_opt(0, 0, 0)?,
         2 => now.date_naive().with_day(1)?.and_hms_opt(0, 0, 0)?,
         3 => chrono::NaiveDate::from_ymd_opt(now.year(), 1, 1)?.and_hms_opt(0, 0, 0)?,
         _ => return None,
     };
-    let ts = Local.from_local_datetime(&dt).earliest()?.timestamp() as i32;
+    let ts = nextrade_core::time::platform_offset().from_local_datetime(&dt).earliest()?.timestamp() as i32;
     let desc = match unit {
         1 => "每日",
         2 => "每月",

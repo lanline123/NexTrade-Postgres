@@ -28,7 +28,7 @@ const DEFAULT_PAGE_SIZE: u64 = 20;
 const MAX_PAGE_SIZE: u64 = 100;
 
 fn now_i32() -> i32 {
-    nextrade_common::utils::now_seconds() as i32
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 分销员外壳店服务（public 端挂 `PublicState.marketing.salesman_shop`，

@@ -260,7 +260,7 @@ pub fn resolve_sort_dir(sort_order: Option<&str>) -> SortDir {
 #[must_use]
 pub fn format_add_time(add_time: Option<i32>) -> Option<String> {
     let secs = i64::from(add_time.unwrap_or(0));
-    chrono::Local
+    nextrade_core::time::platform_offset()
         .timestamp_opt(secs, 0)
         .single()
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())

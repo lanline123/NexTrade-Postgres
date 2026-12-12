@@ -75,7 +75,7 @@ impl AuctionService {
     }
 
     fn now() -> i32 {
-        utils::now_seconds() as i32
+        nextrade_core::time::now_seconds_i32()
     }
 
     // ————————————————————— 设置 —————————————————————
@@ -289,6 +289,16 @@ impl AuctionService {
         if start > 0 && end > 0 && start >= end {
             return Err(Error::Validation("场次开始时间必须早于结束时间".into()));
         }
+        // R9：status 省略时新建默认启用(1)、更新保持原状态
+        let status = match (dto.status, dto.session_id.filter(|id| *id > 0)) {
+            (Some(s), _) => s,
+            (None, Some(id)) => self
+                .repo()
+                .find_session(id)
+                .await?
+                .map_or(1, |existing| existing.status),
+            (None, None) => 1,
+        };
         let row = AuctionSession {
             session_id: dto.session_id.unwrap_or(0),
             session_name: name.to_string(),
@@ -296,7 +306,7 @@ impl AuctionService {
             start_time: start,
             end_time: end,
             sort: dto.sort.unwrap_or(0),
-            status: dto.status.unwrap_or(1),
+            status,
             add_time: Self::now(),
         };
         if let Some(id) = dto.session_id.filter(|id| *id > 0) {

@@ -42,10 +42,10 @@ export default function Success({ initialUserInfo = {} }: Props) {
             <TigImage className="success-img" src={staticResource("user/success.png")} mode="heightFix" />
             <View className="success-text">{t("审核已通过")}</View>
             <View className="success-btn">
-                <TigButton2 plain style={{ borderColor: "#C1CCDE", color: "#013148", marginRight: "40rpx", height: "70rpx", width: "260rpx" }} onClick={() => handleLink()}>
+                <TigButton2 className="um-inline-31e252c1" plain  onClick={() => handleLink()}>
                     {t("返回首页")}
                 </TigButton2>
-                <TigButton2 style={{ height: "70rpx", width: "260rpx" }} onClick={() => handleLink("admin")}>
+                <TigButton2 className="um-inline-29b75482"  onClick={() => handleLink("admin")}>
                     {t("商家后台")}
                 </TigButton2>
             </View>

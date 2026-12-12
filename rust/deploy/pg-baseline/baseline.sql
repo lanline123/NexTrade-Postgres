@@ -18048,6 +18048,9 @@ ALTER TABLE shop_local_delivery_config ADD COLUMN IF NOT EXISTS booking_days INT
 -- 来源：rust/migrations/025_delivery_time_slot.sql
 ALTER TABLE shop_local_delivery_config ADD COLUMN IF NOT EXISTS cutoff_minutes INT NOT NULL DEFAULT 30;
 
+-- 来源：rust/migrations/0XX_local_delivery_over_range.sql（占位编号，合并时顺延重编）
+ALTER TABLE shop_local_delivery_config ADD COLUMN IF NOT EXISTS allow_over_range_delivery INT NOT NULL DEFAULT 0;
+
 -- 来源：rust/migrations/025_delivery_time_slot.sql
 CREATE INDEX IF NOT EXISTS idx_order_delivery_slot_shop_start ON order_delivery_slot (shop_id, slot_start);
 

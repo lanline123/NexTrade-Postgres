@@ -323,7 +323,7 @@ fn day_start_seconds(date: &str) -> Result<i64> {
 /// 本地时区的 naive 时间 → 秒级时间戳。
 fn local_seconds(naive: chrono::NaiveDateTime) -> i64 {
     use chrono::TimeZone;
-    match chrono::Local.from_local_datetime(&naive) {
+    match nextrade_core::time::platform_offset().from_local_datetime(&naive) {
         chrono::LocalResult::Single(dt) => dt.timestamp(),
         chrono::LocalResult::Ambiguous(dt, _) => dt.timestamp(),
         chrono::LocalResult::None => naive.and_utc().timestamp(),
@@ -471,7 +471,7 @@ mod tests {
     fn day_start_seconds_is_local_midnight() {
         use chrono::TimeZone;
         let s = day_start_seconds("2026-03-05").unwrap();
-        let expected = chrono::Local
+        let expected = nextrade_core::time::platform_offset()
             .with_ymd_and_hms(2026, 3, 5, 0, 0, 0)
             .single()
             .unwrap()

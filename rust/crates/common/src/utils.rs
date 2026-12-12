@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 /// 生成订单号：`yyyyMMddHHmmss` + 6位随机数（与原 Java 订单号格式一致）。
 pub fn generate_order_sn() -> String {
     use rand::Rng;
-    let now = chrono::Local::now();
+    let now = nextrade_core::time::platform_now();
     let rand: u32 = rand::thread_rng().gen_range(0..1_000_000);
     format!("{}{:06}", now.format("%Y%m%d%H%M%S"), rand)
 }
@@ -30,18 +30,23 @@ pub fn sha256_hex(input: impl AsRef<[u8]>) -> String {
 ///
 /// 用于优惠券 SN（`user_coupon.coupon_sn`）等需要唯一短号的场景。
 pub fn gen_sn(prefix: &str) -> String {
-    let now = chrono::Local::now();
+    let now = nextrade_core::time::platform_now();
     format!("{prefix}{}{}", now.format("%Y%m%d%H%M%S"), random_hex(6))
 }
 
-/// 毫秒时间戳。
+/// 毫秒时间戳（仅流水号种子/随机/外部协议，禁止落库与 API 出参）。
 pub fn now_millis() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+    nextrade_core::time::now_millis()
 }
 
-/// 秒时间戳。
+/// 秒时间戳（统一入口见 `nextrade_core::time`）。
 pub fn now_seconds() -> i64 {
-    chrono::Utc::now().timestamp()
+    nextrade_core::time::now_seconds()
+}
+
+/// 秒时间戳 i32（存量 int 列过渡）。
+pub fn now_seconds_i32() -> i32 {
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 手机号脱敏：`138****8000`。

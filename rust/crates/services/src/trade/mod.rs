@@ -18,6 +18,7 @@ pub mod order_log;
 pub mod parcel_invoice;
 pub mod order_split;
 pub mod proxy_hall;
+pub mod record_rate;
 pub mod proxy_shopping_cart;
 pub mod proxy_shopping_delivery;
 pub mod proxy_shopping_order_check;
@@ -31,6 +32,7 @@ pub mod reschedule;
 pub mod settlement;
 pub mod shop_order_config;
 pub mod user_order;
+pub mod wechat_shipping;
 
 use std::sync::Arc;
 

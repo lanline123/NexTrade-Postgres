@@ -72,7 +72,7 @@ pub fn format_timestamp(ts: Option<i32>) -> String {
         return String::new();
     };
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(ts), 0) {
+    match crate::time::platform_offset().timestamp_opt(i64::from(ts), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -87,7 +87,7 @@ pub fn parse_timestamp(raw: Option<&str>) -> i32 {
     for fmt in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"] {
         if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(raw, fmt) {
             use chrono::TimeZone;
-            if let Some(local) = chrono::Local.from_local_datetime(&dt).earliest() {
+            if let Some(local) = crate::time::platform_offset().from_local_datetime(&dt).earliest() {
                 return local.timestamp() as i32;
             }
         }
@@ -95,7 +95,7 @@ pub fn parse_timestamp(raw: Option<&str>) -> i32 {
             if let Ok(date) = chrono::NaiveDate::parse_from_str(raw, fmt) {
                 if let Some(dt) = date.and_hms_opt(0, 0, 0) {
                     use chrono::TimeZone;
-                    if let Some(local) = chrono::Local.from_local_datetime(&dt).earliest() {
+                    if let Some(local) = crate::time::platform_offset().from_local_datetime(&dt).earliest() {
                         return local.timestamp() as i32;
                     }
                 }
@@ -108,7 +108,7 @@ pub fn parse_timestamp(raw: Option<&str>) -> i32 {
 /// 当前时间的 `yyyy-MM-dd HH:mm:ss`（Java `StringUtils.getCurrentTime`）。
 #[must_use]
 pub fn current_time_string() -> String {
-    format_timestamp(Some(chrono::Local::now().timestamp() as i32))
+    crate::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// 直播间列表查询（对应 Java `WechatLiveListDTO extends BasePage`）。

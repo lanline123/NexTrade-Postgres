@@ -23,7 +23,7 @@
  *    这是游客口径（isReceive 恒 0），与未登录访客在首页所见一致。
  *  - 接口失败时展示错误态，不回退 mock 假券；后端未部署时该接口 404/400 属预期。
  */
-import './pcCoupon.generated.css';
+import '../modules/pc-home-coupon/pcCoupon.generated.css';
 
 import { useEffect, useState } from 'react';
 import { apiGet } from '../../../api';

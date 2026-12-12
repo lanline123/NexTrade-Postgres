@@ -1046,7 +1046,7 @@ fn build_batch_rows(
 
 /// 当前 Unix 秒（批发表时间为 bigint 秒级）。
 fn now_secs() -> i64 {
-    i64::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i64::MAX)
+    nextrade_core::time::now_seconds()
 }
 
 #[cfg(test)]

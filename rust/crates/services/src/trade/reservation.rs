@@ -145,7 +145,7 @@ pub async fn build_plan(
         ));
     }
     let line = reservation_lines[0];
-    let today = chrono::Local::now().date_naive();
+    let today = nextrade_core::time::platform_now().date_naive();
     if !is_bookable_date(date_raw, today) {
         return Err(Error::biz(
             1001,

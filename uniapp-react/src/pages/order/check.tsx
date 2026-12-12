@@ -53,6 +53,7 @@ import PickupUserCard from "./src/PickupUserCard";
 import { usePayment } from "./src/usePayment";
 
 import "./check.scss";
+import "../../styles/um-shared.scss";
 import { usePageGuards } from "@/utils/pageMixin";
 
 // 旧 CycleConfig 为全局声明类型（周期购配置），随周期购批次补充
@@ -1876,18 +1877,17 @@ export default function Check() {
                     const bindingId = Number(spec.bindingId);
                     const isLink = spec.fulfillmentMode === "link";
                     return (
-                        <View
+                        <View className="um-inline-d5725f95"
                             key={bindingId}
-                            style={{ background: "#fff", borderRadius: "12rpx", padding: "24rpx", margin: "16rpx 24rpx 0" }}
                         >
-                            <Text style={{ display: "block", fontSize: "28rpx", fontWeight: 600, color: "#333", marginBottom: "12rpx" }}>
+                            <Text className="um-inline-9979c5a4" >
                                 {t("履约信息")}：{spec.displayName}
                                 {productName ? (
-                                    <Text style={{ fontSize: "22rpx", color: "#999", fontWeight: 400 }}> {productName}</Text>
+                                    <Text className="um-inline-fe0c4955" > {productName}</Text>
                                 ) : null}
                             </Text>
                             {isLink ? (
-                                <Text style={{ display: "block", fontSize: "22rpx", color: "#999", marginBottom: "12rpx" }}>
+                                <Text className="um-inline-031fad86" >
                                     {t("可现在填写预置进履约链接页，也可留空，付款后凭订单详情的履约链接稍后再填。")}
                                 </Text>
                             ) : null}
@@ -1906,56 +1906,27 @@ export default function Check() {
             {/* 送礼物模式（我方新增）：次卡兑换流不展示；开启后不填收货地址，
                 付款成功后在订单详情把领取链接分享给好友，好友填自己的地址领取 */}
             {!isSubCard && (
-                <View
-                    style={{
-                        background: "#fff",
-                        borderRadius: "12rpx",
-                        margin: "20rpx 24rpx 0",
-                        padding: "24rpx 28rpx"
-                    }}
+                <View className="um-inline-b4cbf456"
                 >
-                    <View
-                        style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+                    <View className="um-row-between"
                         onClick={toggleGiftMode}
                     >
-                        <View style={{ flex: 1, paddingRight: "20rpx" }}>
-                            <Text style={{ fontSize: "30rpx", color: "#1a1a1a", fontWeight: 600 }}>{t("送礼物")}</Text>
-                            <Text style={{ display: "block", fontSize: "24rpx", color: "#999", marginTop: "6rpx" }}>
+                        <View className="um-inline-a4de58f1" >
+                            <Text className="um-shared-f24b38a6" >{t("送礼物")}</Text>
+                            <Text className="um-shared-765ad699" >
                                 {t("不填收货地址，付款后分享链接给好友领取")}
                             </Text>
                         </View>
-                        <View
-                            style={{
-                                width: "88rpx",
-                                height: "48rpx",
-                                borderRadius: "12rpx",
-                                background: formState.isGiftOrder ? "#65c4aa" : "#e5e5e5",
-                                position: "relative",
-                                flexShrink: 0
-                            }}
+                        <View className="um-inline-83c5aae6"
+                            style={{ background: formState.isGiftOrder ? "#65c4aa" : "#e5e5e5" }}
                         >
-                            <View
-                                style={{
-                                    width: "40rpx",
-                                    height: "40rpx",
-                                    borderRadius: "50%",
-                                    background: "#fff",
-                                    position: "absolute",
-                                    top: "4rpx",
-                                    left: formState.isGiftOrder ? "44rpx" : "4rpx"
-                                }}
-                            />
+                            <View className="um-inline-9b83027a"
+                                style={{ left: formState.isGiftOrder ? "44rpx" : "4rpx" }}
+ />
                         </View>
                     </View>
                     {formState.isGiftOrder && (
-                        <Input
-                            style={{
-                                marginTop: "20rpx",
-                                background: "#f7f8fa",
-                                borderRadius: "12rpx",
-                                padding: "16rpx 20rpx",
-                                fontSize: "28rpx"
-                            }}
+                        <Input className="um-inline-8990a9b1"
                             value={formState.giftMessage || ""}
                             maxlength={200}
                             placeholder={t("写一句赠言，好友领取时可见（选填）")}
@@ -1963,7 +1934,7 @@ export default function Check() {
                                 formState.giftMessage = e.detail.value;
                                 rerender();
                             }}
-                        />
+ />
                     )}
                 </View>
             )}
@@ -1982,62 +1953,43 @@ export default function Check() {
                     const activeDay = days.find((d: any) => d.date === activeDate) || days[0];
                     const sel = formState.deliveryTimeSlot;
                     return (
-                        <View
-                            style={{
-                                background: "#fff",
-                                borderRadius: "12rpx",
-                                margin: "20rpx 24rpx 0",
-                                padding: "24rpx 28rpx"
-                            }}
+                        <View className="um-inline-b4cbf456"
                         >
-                            <Text style={{ fontSize: "30rpx", color: "#1a1a1a", fontWeight: 600 }}>{t("送达时间")}</Text>
-                            <View style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", marginTop: "18rpx" }}>
+                            <Text className="um-shared-f24b38a6" >{t("送达时间")}</Text>
+                            <View className="um-inline-9e5d1d96" >
                                 {days.map((day: any) => {
                                     const active = day.date === activeDate;
                                     return (
-                                        <View
+                                        <View className="um-inline-b6ea527a"
                                             key={day.date}
                                             onClick={() => {
                                                 deliverySlotDateRef.current = day.date;
                                                 rerender();
                                             }}
-                                            style={{
-                                                padding: "10rpx 22rpx",
-                                                marginRight: "14rpx",
-                                                marginBottom: "12rpx",
-                                                borderRadius: "10rpx",
-                                                background: active ? "#65c4aa" : "#f2f3f5"
-                                            }}
+                                            style={{ background: active ? "#65c4aa" : "#f2f3f5" }}
                                         >
-                                            <Text style={{ fontSize: "26rpx", color: active ? "#fff" : "#333" }}>
+                                            <Text className="um-inline-bd7b2934" style={{ color: active ? "#fff" : "#333" }}>
                                                 {day.dateLabel} {day.date.slice(5)}
                                             </Text>
                                         </View>
                                     );
                                 })}
                             </View>
-                            <View style={{ display: "flex", flexDirection: "row", flexWrap: "wrap" }}>
+                            <View className="um-inline-ed553b6a" >
                                 {(activeDay.slots || []).map((slot: any) => {
                                     const disabled = slot.full || slot.available === false;
                                     const selected = !!sel && sel.date === activeDate && sel.start === slot.start && sel.end === slot.end;
                                     return (
-                                        <View
+                                        <View className="um-inline-66218691"
                                             key={`${slot.start}-${slot.end}`}
                                             onClick={() => {
                                                 if (disabled) return;
                                                 formState.deliveryTimeSlot = { date: activeDate, start: slot.start, end: slot.end };
                                                 rerender();
                                             }}
-                                            style={{
-                                                padding: "12rpx 22rpx",
-                                                marginRight: "14rpx",
-                                                marginBottom: "12rpx",
-                                                borderRadius: "10rpx",
-                                                border: selected ? "2rpx solid #65c4aa" : "2rpx solid #eeeeee",
-                                                background: selected ? "#eefaf5" : disabled ? "#f7f7f7" : "#fff"
-                                            }}
+                                            style={{ border: selected ? "2rpx solid #65c4aa" : "2rpx solid #eeeeee", background: selected ? "#eefaf5" : disabled ? "#f7f7f7" : "#fff" }}
                                         >
-                                            <Text style={{ fontSize: "26rpx", color: disabled ? "#bbbbbb" : selected ? "#1a9e78" : "#333333" }}>
+                                            <Text className="um-inline-bd7b2934" style={{ color: disabled ? "#bbbbbb" : selected ? "#1a9e78" : "#333333" }}>
                                                 {slot.label}
                                                 {slot.full
                                                     ? ` ${t("已约满")}`

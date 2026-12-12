@@ -22,7 +22,7 @@ pub struct SalesStatisticsService {
 }
 
 fn now_secs() -> i64 {
-    utils::now_millis() / 1000
+    nextrade_core::time::now_seconds()
 }
 
 impl SalesStatisticsService {

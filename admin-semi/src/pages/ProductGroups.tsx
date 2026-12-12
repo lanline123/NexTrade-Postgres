@@ -5,6 +5,7 @@ import { formatDateTimeSec } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 interface ProductGroupRow {
   productGroupId: number;
@@ -42,7 +43,7 @@ export default function ProductGroups() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除商品分组'),
       content: t('确定删除选中的 {count} 个分组？', { count: ids.length }),
       onOk: async () => {

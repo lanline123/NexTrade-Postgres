@@ -137,10 +137,10 @@
    图片按原版自然高显示（宽 100%、高 auto、不裁剪，矮图在幻灯内顶部对齐、下方留白，
    与原版 Swiper.js 行为一致）。类名 banner-a2-con--fixedh 自包含，避免与 imageAd 家族的
    .image-ad-con--fixedh（首图定高 + cover 口径）同名互覆。 */
-.banner-a2-con--fixedh .nut-swiper {
+.banner-a2-con--fixedh .preview-swiper {
     height: 100%;
 }
-.banner-a2-con--fixedh .nut-swiper-item {
+.banner-a2-con--fixedh .preview-swiper-item {
     height: 100%;
 }
 .banner-a2-con--fixedh .image-ad-item {

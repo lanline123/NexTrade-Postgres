@@ -138,7 +138,11 @@ pub(super) async fn product_status(
 ) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
     ensure_vendor_owns_doc(&state, "vendor_product", id, &tenant).await?;
-    let status = body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32;
+    // R9：状态专用端点 status 必填，省略不得默认启用
+    let status = body
+        .get("status")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| AppError(Error::biz(400, "status不能为空")))? as i32;
     sqlx::query("UPDATE vendor_product SET product_state=$1 WHERE id=$2")
         .bind(status)
         .bind(id)
@@ -288,9 +292,10 @@ pub(super) async fn save_supplier_product(state: &AdminState, body: &Value) -> A
         {
             return Err(AppError(Error::biz(400, "供应商和来源商品不可变更")));
         }
-        sqlx::query("UPDATE vendor_product SET product_name=$1, product_state=$2, sku_type=$3, update_time=$4, purchase_enabled=COALESCE($6,purchase_enabled) WHERE id=$5")
+        // R9：status 省略 COALESCE 保旧值，不默认重新上架
+        sqlx::query("UPDATE vendor_product SET product_name=$1, product_state=COALESCE($2,product_state), sku_type=$3, update_time=$4, purchase_enabled=COALESCE($6,purchase_enabled) WHERE id=$5")
             .bind(product.try_get::<String, _>("product_name").unwrap_or_default())
-            .bind(body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32)
+            .bind(body.get("status").and_then(Value::as_i64).map(|v| v as i32))
             .bind(if skus.len() > 1 { 2 } else { 1 })
             .bind(now).bind(existing_id)
             .bind(body.get("purchaseEnabled").and_then(Value::as_i64).map(|v| v as i32))

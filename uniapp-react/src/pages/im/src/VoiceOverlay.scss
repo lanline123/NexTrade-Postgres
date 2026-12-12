@@ -1,0 +1,106 @@
+.voice-overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 999;
+    overflow: hidden;
+    background: rgba(22, 26, 33, 0.62);
+    color: #fff;
+    text-align: center;
+    // 手指按在“按住 说话”上，事件继续交给按钮
+    pointer-events: none;
+}
+.voice-bubble {
+    position: absolute;
+    top: 44%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 16px 26px 15px;
+    border-radius: 18px;
+    background: #fff;
+    color: #1f2329;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    &::after {
+        content: "";
+        position: absolute;
+        bottom: -5px;
+        left: calc(50% - 6px);
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+        background: inherit;
+        transform: rotate(45deg);
+    }
+    .is-cancel & {
+        background: #e5e6eb;
+        color: #86909c;
+    }
+}
+.voice-wave {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2.6px;
+    height: 40px;
+}
+.voice-wave-bar {
+    flex: none;
+    display: block;
+    width: 1.6px;
+    border-radius: 1px;
+    background: currentColor;
+    animation: voice-wave var(--t, 0.7s) ease-in-out var(--d, 0s) infinite alternate;
+    // 松开后等结果时声波停下，文字保留
+    .is-waiting & {
+        animation-play-state: paused;
+    }
+}
+@keyframes voice-wave {
+    from {
+        transform: scaleY(1);
+    }
+    to {
+        transform: scaleY(var(--l, 0.35));
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .voice-wave-bar {
+        animation: none;
+    }
+}
+.voice-text {
+    position: absolute;
+    right: 8%;
+    bottom: 20%;
+    left: 8%;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.6;
+    word-break: break-word;
+}
+.voice-remain {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.75;
+}
+.voice-arc {
+    position: absolute;
+    bottom: 0;
+    left: -12%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 124%;
+    height: 14%;
+    border-radius: 50% 50% 0 0 / 38% 38% 0 0;
+    background: linear-gradient(#e4e3e5, #fff);
+    color: #44474d;
+    font-size: 16px;
+    font-weight: 600;
+    .is-cancel & {
+        background: linear-gradient(#cfd1d6, #e9eaed);
+    }
+}

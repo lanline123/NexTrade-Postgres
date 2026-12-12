@@ -57,7 +57,7 @@ fn db_err(e: sqlx::Error) -> Error {
 }
 
 fn now_i32() -> i32 {
-    nextrade_common::utils::now_seconds() as i32
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 等级费率一行（配置等级表与商品 levelArr 同构）。

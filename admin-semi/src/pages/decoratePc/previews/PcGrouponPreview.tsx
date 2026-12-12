@@ -16,7 +16,7 @@ import { apiGet } from '../../../api';
 import { usePreviewDemoProducts } from '../../../components/demoProductFill';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle, type PcResolvedBuyBtn } from './shared/PcBuyButton';
-import './pcGroupon.css';
+import '../modules/pc-home-groupon/pcGroupon.css';
 
 import { useI18n } from '../../../i18n';
 interface PreviewProduct {

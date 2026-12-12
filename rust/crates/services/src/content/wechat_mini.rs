@@ -30,7 +30,6 @@
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -125,10 +124,7 @@ pub async fn load_config_value(repos: &Repositories, code: &str) -> Result<Strin
 }
 
 fn now_secs() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds()
 }
 
 /// 缓存中的 token 记录（绝对过期时间，秒）。
@@ -305,6 +301,46 @@ impl WechatMiniClient {
                 continue;
             }
             return parse_wechat_response(&raw);
+        }
+        unreachable!("token 重试循环必在两次尝试内返回")
+    }
+
+    /// 带 token 的 POST（原始 JSON 响应）：errcode 非 0 不转错误，
+    /// 由调用方按业务语义判定（发货上报需区分明确拒绝与结果不确定，
+    /// 见 `trade::wechat_shipping`）。40001/42001 仍清缓存重试一次。
+    ///
+    /// # Errors
+    /// 网络错误 / HTTP 非 2xx / 响应非 JSON。
+    pub async fn post_json_raw(&self, path: &str, body: &Value) -> Result<Value> {
+        for attempt in 0..2 {
+            let token = self.access_token().await?;
+            let url = format!("{API_BASE}{path}?access_token={}", urlencode(&token));
+            let resp = self
+                .http
+                .post(&url)
+                .json(body)
+                .timeout(std::time::Duration::from_secs(15))
+                .send()
+                .await
+                .map_err(|e| Error::Internal(format!("微信小程序接口请求失败: {e}")))?;
+            let status = resp.status();
+            let raw = resp
+                .text()
+                .await
+                .map_err(|e| Error::Internal(format!("微信小程序响应读取失败: {e}")))?;
+            if !status.is_success() {
+                return Err(Error::Internal(format!(
+                    "微信小程序接口 HTTP {status}: {raw}"
+                )));
+            }
+            let value: Value = serde_json::from_str(&raw)
+                .map_err(|e| Error::Internal(format!("微信响应解析失败: {e}; body={raw}")))?;
+            let errcode = value.get("errcode").and_then(Value::as_i64);
+            if attempt == 0 && matches!(errcode, Some(40001) | Some(42001)) {
+                self.invalidate_token().await;
+                continue;
+            }
+            return Ok(value);
         }
         unreachable!("token 重试循环必在两次尝试内返回")
     }

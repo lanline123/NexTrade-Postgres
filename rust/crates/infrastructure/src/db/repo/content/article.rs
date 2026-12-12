@@ -188,7 +188,7 @@ impl ArticleRepository {
         let r = sqlx::query(
             "UPDATE article SET article_title = $1, article_category_id = $2, article_sn = $3,
                 article_thumb = $4, article_tag = $5, article_author = $6, article_type = $7,
-                content = $8, description = $9, keywords = $10, is_show = $11, is_hot = $12, is_top = $13,
+                content = $8, description = $9, keywords = $10, is_show = COALESCE($11, is_show), is_hot = $12, is_top = $13,
                 link = $14
              WHERE article_id = $15",
         )
@@ -202,7 +202,7 @@ impl ArticleRepository {
         .bind(&a.content)
         .bind(&a.description)
         .bind(&a.keywords)
-        .bind(a.is_show.unwrap_or(1))
+        .bind(a.is_show)
         .bind(a.is_hot)
         .bind(a.is_top)
         .bind(&a.link)

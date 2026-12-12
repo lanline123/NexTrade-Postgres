@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 interface RechargeRow {
   rechargeId: number;
@@ -116,7 +117,7 @@ export default function RechargeSettings() {
         <Button
           size="small"
           onClick={() => {
-            Modal.confirm({
+            confirmDelete({
               title: t('您确认要批量删除所选数据吗？'),
               onOk: async () => {
                 try {

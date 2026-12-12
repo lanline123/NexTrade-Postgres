@@ -3,6 +3,22 @@ import { create } from "zustand";
 
 import { themeSettings } from "@/api/common";
 
+/**
+ * U-S 主题打通（2026-12-13）：NutUI 组件只认 --nutui-* 变量，此前与后台下发的
+ * --general/--primary-* 色阶互不相通，NutUI 按钮/开关等恒为默认品牌红 #fa2c19，
+ * 与原版 tig 组件跟随主题色的观感不一致。此处把色阶映射到 NutUI 品牌变量，
+ * 随 themeStyle 一并注入根节点（TigLayout / decoratePreview 两处注入点共用）。
+ * 数值全部取自 themeStyle 本身，不新增色值；themeStyle 未下发时回落默认主题红。
+ */
+export function nutuiThemeVars(themeStyle: { [key: string]: string }): { [key: string]: string } {
+    const general = themeStyle["--general"] || "#ff4444";
+    return {
+        "--nutui-brand-color": general,
+        "--nutui-brand-color-start": themeStyle["--primary-light-3"] || general,
+        "--nutui-brand-color-end": themeStyle["--primary-dark-2"] || general
+    };
+}
+
 export interface ThemeState {
     themeId: number;
     themeStyle: { [key: string]: string };

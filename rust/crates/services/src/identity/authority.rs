@@ -619,7 +619,17 @@ impl AuthorityService {
     /// 更新权限（Java `update` → `updateById(buildChildAuth(dto))`）。
     pub async fn update(&self, dto: &AuthorityDTO) -> Result<()> {
         validate_dto(dto, true)?;
-        let entity = self.build_entity(dto).await?;
+        let mut entity = self.build_entity(dto).await?;
+        // R9：isShow/isSystem 省略保持原状态（build_entity 默认 0 只适用于新建）
+        if dto.is_show.is_none() || dto.is_system.is_none() {
+            let existing = self.repo.find_or_err(entity.authority_id).await?;
+            if dto.is_show.is_none() {
+                entity.is_show = existing.is_show;
+            }
+            if dto.is_system.is_none() {
+                entity.is_system = existing.is_system;
+            }
+        }
         let affected = self.repo.update(&entity).await?;
         if affected == 0 {
             // Java `updateById` 命中 0 行也返回 false，Controller 不检查返回值；

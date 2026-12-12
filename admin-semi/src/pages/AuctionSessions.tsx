@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import FormDrawer from '../framework/FormDrawer';
 import type { FormDrawerConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 interface SessionRow {
   sessionId: number;
@@ -103,7 +104,7 @@ export default function AuctionSessions() {
   };
 
   const remove = (row: SessionRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该场次吗？场次下已有拍品时不可删除。'),
       onOk: async () => {
         try {

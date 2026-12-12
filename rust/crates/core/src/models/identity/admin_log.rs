@@ -616,7 +616,7 @@ pub fn parse_day_start(day: &str) -> Option<i64> {
     use chrono::TimeZone;
     let date = chrono::NaiveDate::parse_from_str(day.trim(), "%Y-%m-%d").ok()?;
     let naive = date.and_hms_opt(0, 0, 0)?;
-    chrono::Local
+    crate::time::platform_offset()
         .from_local_datetime(&naive)
         .single()
         .map(|dt| dt.timestamp())
@@ -734,7 +734,7 @@ fn valid_id(id: Option<i32>) -> Option<i32> {
 #[must_use]
 pub fn format_log_time(secs: i32) -> String {
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match crate::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }

@@ -312,8 +312,27 @@ impl CreditOrderRepository {
         Ok(amount)
     }
 
+    /// 未结算账期剩余（R2 拆腿可退基数）：仅待结算(0)/退款中(3)
+    /// 的 `credit_amount`，已结算/已取消恒 0（v6 isCreditRefundable
+    /// 同口径；已结算客户已回款，退款走现金腿）。
+    pub async fn unsettled_credit_amount(&self, order_id: i32) -> Result<Decimal> {
+        let row: (Option<Decimal>,) = sqlx::query_as(
+            "SELECT credit_amount FROM credit_order \
+             WHERE order_id = $1 AND settlement_status IN (0, 3) \
+             ORDER BY credit_order_id ASC LIMIT 1",
+        )
+        .bind(order_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)?
+        .map(|(v,)| (Some(v),))
+        .unwrap_or((None,));
+        Ok(row.0.unwrap_or(Decimal::ZERO).max(Decimal::ZERO))
+    }
+
     /// 已退款金额（财务审核通过 refund_status=2）：
-    /// 取 `refund_apply` 三类金额之和（online+offline+refund_balance）。
+    /// 取每笔退款总额（R2 后三腿之和与 refund_balance 取大，
+    /// 防手工行 refund_balance=总额时三列相加双计，W3B 残差 4）。
     ///
     /// Java 从售后单 `aftersales` 计算并含运费退还调整；本实现直接汇总退款申请金额，
     /// 作为偏差已在模块头说明（不涉及运费拆分）。
@@ -325,7 +344,8 @@ impl CreditOrderRepository {
             return Ok(HashMap::new());
         }
         let mut qb: QueryBuilder<'_, Postgres> = QueryBuilder::new(
-            "SELECT order_id, COALESCE(SUM(online_balance + offline_balance + refund_balance),0)
+            "SELECT order_id, COALESCE(SUM(GREATEST(refund_balance, \
+             online_balance + offline_balance + COALESCE(credit_balance, 0))),0)
              FROM refund_apply WHERE refund_status = 2 AND order_id IN (",
         );
         let mut sep = qb.separated(", ");

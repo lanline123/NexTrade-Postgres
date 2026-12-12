@@ -111,7 +111,7 @@ async fn get_count(
     ok(state.trade.cart_summary.get_count(user_id, q.shop_id).await?)
 }
 
-/// `GET /api/cart/cart/getCouponDiscount`：优惠券试算（未迁移，明确报错）。
+/// `GET /api/cart/cart/getCouponDiscount`：优惠券试算（与结算页同口径，R6 对齐）。
 async fn get_coupon_discount(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,

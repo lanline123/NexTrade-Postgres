@@ -1,0 +1,78 @@
+.ai-guess.is-inline {
+    align-self: stretch;
+}
+.ai-guess-card {
+    width: 92%;
+    padding: 14px 14px 4px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    background: #fff;
+    &.has-greet {
+        margin-top: 14px;
+    }
+    .is-inline & {
+        width: 100%;
+    }
+}
+.ai-guess-ctx {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0 10px;
+}
+.ai-guess-pic {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 6px;
+    background: #f5f5f5;
+}
+.ai-guess-ctx-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.4;
+}
+.ai-guess-ctx-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #222;
+}
+.ai-guess-ctx-sub {
+    font-size: 13px;
+    color: #999;
+}
+.ai-guess-price {
+    color: var(--price);
+    &.has-sub {
+        margin-left: 8px;
+    }
+}
+.ai-guess-title {
+    margin-bottom: 4px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: #222;
+}
+.ai-guess-question {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    margin-bottom: 8px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    background: #f7f7f8;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #222;
+}
+.ai-guess-question-text {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 0;
+    word-break: break-word;
+}

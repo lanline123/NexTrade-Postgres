@@ -63,21 +63,12 @@
 }
 
 /* ===== 通用工具类（旧项目 static css 的 aca 排版类，页面内补一份） ===== */
-.acea-row {
-    display: flex;
-    flex-wrap: wrap;
-}
 .row-middle {
     align-items: center;
 }
 .row-between-wrapper {
     align-items: center;
     justify-content: space-between;
-}
-.line1 {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .user_bg_color {

@@ -249,7 +249,7 @@ pub fn same_channel(a: Option<&str>, b: Option<&str>) -> bool {
 /// 实现说明：`core` crate 不依赖 `nextrade-common`（依赖方向相反），
 /// 故此处用 `uuid` 的随机段而非 `common::utils::gen_sn`。
 pub fn generate_pay_sn() -> String {
-    let now = chrono::Local::now();
+    let now = crate::time::platform_now();
     // 取 UUID v4 的前 8 位十六进制作为随机段
     let rand: String = uuid::Uuid::new_v4()
         .simple()

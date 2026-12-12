@@ -364,7 +364,7 @@ pub fn format_time(secs: Option<i64>) -> Option<String> {
     if secs == 0 {
         return None;
     }
-    chrono::FixedOffset::east_opt(8 * 3600)
+    crate::time::platform_offset_opt()
         .and_then(|tz| tz.timestamp_opt(secs, 0).single())
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
 }
@@ -375,7 +375,7 @@ pub fn parse_time_to_unix(raw: Option<&str>) -> Option<i64> {
     use chrono::TimeZone;
     let text = raw.map(str::trim).filter(|s| !s.is_empty())?;
     let dt = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").ok()?;
-    chrono::FixedOffset::east_opt(8 * 3600)?
+    crate::time::platform_offset_opt()?
         .from_local_datetime(&dt)
         .single()
         .map(|v| v.timestamp())

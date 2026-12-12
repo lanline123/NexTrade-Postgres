@@ -481,11 +481,7 @@ impl VendorDepositShopService {
 /// 当前**秒级**时间戳（Java `System.currentTimeMillis() / 1000`）。
 #[must_use]
 pub fn now_secs() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds()
 }
 
 /// 解析整型配置值（Java `DepositSettingServiceImpl#parseInt`）：

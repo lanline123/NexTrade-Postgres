@@ -93,7 +93,7 @@ impl SubMerchantService {
         .fetch_optional(&self.repos.pool)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
-        let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = nextrade_core::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string();
         if let Some((id, status)) = existing {
             if status == 1 {
                 return Err(Error::biz(1001, "该店铺已绑定此支付渠道的子商户"));
@@ -195,10 +195,7 @@ impl SubMerchantService {
 
 /// `LocalDateTime.now()` 文本（UTC+8，MySQL DATETIME）。
 fn now_datetime() -> String {
-    let _ = now_seconds();
-    (chrono::Utc::now().naive_utc() + chrono::Duration::hours(8))
-        .format("%Y-%m-%d %H:%M:%S")
-        .to_string()
+    nextrade_core::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 fn to_page_query(page: Option<i64>, size: Option<i64>) -> nextrade_core::types::PageQuery {

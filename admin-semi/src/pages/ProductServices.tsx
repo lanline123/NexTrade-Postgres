@@ -6,6 +6,7 @@ import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import type { ProductServiceRow } from '../types';
 import ImageUploader from '../components/ImageUploader';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -74,7 +75,7 @@ export default function ProductServices() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除商品服务'),
       content: t('确定删除选中的 {count} 项服务？', { count: ids.length }),
       onOk: async () => {

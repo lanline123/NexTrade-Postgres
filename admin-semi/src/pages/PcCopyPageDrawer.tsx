@@ -25,6 +25,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Modal, Pagination, SideSheet, Table, Toast } from '@douyinfe/semi-ui';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 
 const PAGE_SIZE = 10;
 /** PC 装修 decorateType（与 PcDecorateEditor 加载/保存同口径） */
@@ -92,7 +93,7 @@ export default function PcCopyPageDrawer({ visible, onClose, onApply }: Props) {
   /** 复制：先确认（原版文案），再拉源页已发布数据套用（onApply 置脏走既有保存流） */
   const doCopy = useCallback(
     (row: any) => {
-      Modal.confirm({
+      confirmDelete({
         title: t('提示'),
         content: t('复制该模板将清空当前模板装修所有设置，是否继续操作？'),
         okText: t('确定'),

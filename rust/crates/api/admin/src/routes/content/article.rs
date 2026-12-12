@@ -208,7 +208,8 @@ impl ArticleSaveDTO {
             content: self.content.unwrap_or_default(),
             description: self.description,
             keywords: self.keywords.unwrap_or_default(),
-            is_show: Some(self.is_show.unwrap_or(1)),
+            // R9：省略传 None，更新时仓储 COALESCE 保旧值；新建仓储默认显示
+            is_show: self.is_show,
             add_time: self.add_time.filter(|v| *v > 0).unwrap_or(now),
             is_hot: self.is_hot.unwrap_or(0),
             is_top: self.is_top.unwrap_or(0),

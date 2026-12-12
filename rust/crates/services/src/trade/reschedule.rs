@@ -288,7 +288,7 @@ pub fn build_pickup_date_list(
 }
 
 fn now_local() -> NaiveDateTime {
-    chrono::Local::now().naive_local()
+    nextrade_core::time::platform_now_naive()
 }
 
 fn biz(msg: &str) -> Error {

@@ -19,10 +19,13 @@ use super::common::*;
 use super::vo::*;
 use super::OrderAdminService;
 
-/// v6 B11：供应商订单由供应商履约，平台/店铺/门店后台不得取消订单
-/// 或取消发货（`AdminPaidOrderCancelPolicy` 同文案）。
-fn assert_not_vendor_order(order: &Order) -> Result<()> {
-    if order.vendor_id.is_some_and(|v| v > 0) {
+/// v6 B11 + 用户裁定 2026-12-13：供应商订单由供应商履约，平台/
+/// 店铺/其他供应商不得取消订单或取消发货（`AdminPaidOrderCancelPolicy`
+/// 同文案）；供应商本人（作用域=订单归属 vendor）可自助取消。
+fn assert_vendor_order_operator(order: &Order, operator_vendor_id: Option<i32>) -> Result<()> {
+    if order.vendor_id.is_some_and(|v| v > 0)
+        && !vendor_self_service(order, operator_vendor_id)
+    {
         return Err(Error::biz_msg("供应商订单不支持取消订单或取消发货"));
     }
     Ok(())
@@ -71,6 +74,7 @@ impl OrderAdminService {
         &self,
         param: &AftersalesApplyAdminParam,
         operator: Option<&str>,
+        operator_vendor_id: Option<i32>,
     ) -> Result<i32> {
         let order_id = param
             .order_id
@@ -81,7 +85,7 @@ impl OrderAdminService {
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
 
-        assert_not_vendor_order(&order)?;
+        assert_vendor_order_operator(&order, operator_vendor_id)?;
         // Java：订单必须处于「已确认，待发货」，否则「已发货订单不能取消」
         if order.order_status != OrderStatus::Confirmed as i32 {
             return Err(Error::biz_msg("已发货订单不能取消"));
@@ -340,7 +344,7 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
-        let actions = self.order_actions(&order).await?;
+        let actions = self.order_actions(&order, None).await?;
         if !actions.confirm_receipt {
             return Ok(false);
         }
@@ -562,6 +566,7 @@ impl OrderAdminService {
         id: i32,
         description: Option<&str>,
         admin_id: i32,
+        operator_vendor_id: Option<i32>,
     ) -> Result<()> {
         let order = self
             .repos
@@ -584,8 +589,8 @@ impl OrderAdminService {
                 }
             }
         }
-        assert_not_vendor_order(&order)?;
-        let actions = self.order_actions(&order).await?;
+        assert_vendor_order_operator(&order, operator_vendor_id)?;
+        let actions = self.order_actions(&order, operator_vendor_id).await?;
         if !actions.cancel_order {
             return Err(Error::biz_msg("订单状态错误"));
         }
@@ -730,7 +735,7 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
-        let actions = self.order_actions(&order).await?;
+        let actions = self.order_actions(&order, None).await?;
         if !actions.del_order {
             return Err(Error::biz_msg("订单状态错误"));
         }
@@ -768,7 +773,7 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
-        let actions = self.order_actions(&order).await?;
+        let actions = self.order_actions(&order, None).await?;
         if !actions.confirm_receipt {
             return Err(Error::biz_msg("订单状态错误"));
         }
@@ -915,7 +920,7 @@ impl OrderAdminService {
                 .after_order_completed(&full_order)
                 .await;
         }
-        self.detail(order.order_id).await
+        self.detail(order.order_id, None).await
     }
 
     /// 批量操作（`POST /order/order/batch`）：仅支持 `type = "deliver"`。
@@ -971,6 +976,7 @@ impl OrderAdminService {
         admin_id: i32,
         operator: Option<&str>,
         caller_shop_id: Option<i32>,
+        operator_vendor_id: Option<i32>,
     ) -> Result<()> {
         let id = param
             .id
@@ -992,9 +998,10 @@ impl OrderAdminService {
         if field != "orderStatus" {
             return Err(Error::Validation("仅支持修改订单状态".into()));
         }
-        // v6 B11：供应商订单取消/取消发货一律硬拒（不看平台配置开关）
-        if val == OrderStatus::Cancelled as i32 {
-            assert_not_vendor_order(&order)?;
+        // v6 B11 + 裁定：供应商订单取消（val=3）/取消发货（val=1）
+        // 对非本人硬拒（不看平台配置开关），供应商本人放行。
+        if val == OrderStatus::Cancelled as i32 || val == OrderStatus::Confirmed as i32 {
+            assert_vendor_order_operator(&order, operator_vendor_id)?;
         }
         if val == OrderStatus::Cancelled as i32 {
             let mut admin_param = AftersalesApplyAdminParam {
@@ -1006,7 +1013,7 @@ impl OrderAdminService {
                 admin_param.description = Some("商家取消订单".into());
             }
             let _ = self
-                .cancel_order_by_admin(&admin_param, operator)
+                .cancel_order_by_admin(&admin_param, operator, operator_vendor_id)
                 .await?;
             return Ok(());
         }
@@ -1059,7 +1066,7 @@ impl OrderAdminService {
                 admin_param.description = Some("商家取消订单".into());
             }
             let _ = self
-                .cancel_order_by_admin(&admin_param, operator)
+                .cancel_order_by_admin(&admin_param, operator, operator_vendor_id)
                 .await?;
             return Ok(());
         }
@@ -1194,7 +1201,11 @@ impl OrderAdminService {
     }
 
     /// 订单可操作项（`availableActions`；整单售后/在售商品批量预取）。
-    pub(super) async fn order_actions(&self, order: &Order) -> Result<OrderActionVO> {
+    pub(super) async fn order_actions(
+        &self,
+        order: &Order,
+        operator_vendor_id: Option<i32>,
+    ) -> Result<OrderActionVO> {
         let total_qty = self
             .repos
             .trade
@@ -1221,7 +1232,7 @@ impl OrderAdminService {
                 .order_admin
                 .any_product_on_sale(&product_ids)
                 .await?;
-        Ok(available_actions(order, full_aftersales, rebuy_available))
+        Ok(available_actions(order, full_aftersales, rebuy_available, operator_vendor_id))
     }
 
 }

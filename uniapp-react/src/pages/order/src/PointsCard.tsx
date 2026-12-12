@@ -11,6 +11,7 @@ import { currencyCodeFrom, DEFAULT_PRICE_DISPLAY, formatDisplayPriceWithExact } 
 import { t } from "@/utils/i18n";
 
 import "./PointsCard.scss";
+import "../../../styles/um-shared.scss";
 
 interface Props {
     points: number;
@@ -148,7 +149,7 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
                     <View className="fixed-placeholder">
                         <View className="btn-box">
                             {/* 旧 tig-button2 theme（已收敛到 TigButton2） */}
-                            <TigButton2 theme style={{ height: "70rpx" }} onClick={onSubmit}>
+                            <TigButton2 className="um-shared-a6ef4915" theme  onClick={onSubmit}>
                                 {t("确定")}
                             </TigButton2>
                         </View>

@@ -1,14 +1,5 @@
 /* 自旧 pages/order/src/storeCardStore.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
 /* 旧 App.vue 全局 .popup-title（React 工程无全局定义，随组件补入） */
-.popup-title {
-    font-size: 32rpx;
-    font-weight: bold;
-    text-align: left;
-    height: 123rpx;
-    line-height: 123rpx;
-    padding-left: 30rpx;
-    background: #fff;
-}
 
 /* 旧 tig-fixed-placeholder 底栏与 tig-button theme 按钮为等价补充样式 */
 .fixed-placeholder {
@@ -42,11 +33,6 @@
 }
 
 /* 旧 App.vue 全局工具类（React 工程无全局定义，随组件补入） */
-.line1 {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
 
 .line2 {
     display: -webkit-box;
@@ -616,4 +602,13 @@
         font-size: 24rpx;
         color: #1a1a1a;
     }
+}
+
+/* U-M 内联样式迁回（数值不变） */
+.um-inline-01158d1d.um-inline-01158d1d {
+    margin-top: 20rpx;
+}
+.um-inline-9f89f043.um-inline-9f89f043 {
+    width: 400rpx;
+    height: 80rpx;
 }

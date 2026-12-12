@@ -49,7 +49,7 @@ impl DepositSettingRepository {
             return Ok(());
         }
         let mut tx = self.pool.begin().await.map_err(map_err)?;
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds();
         for (code, value) in pairs {
             sqlx::query("DELETE FROM config WHERE biz_code = $1")
                 .bind(code)

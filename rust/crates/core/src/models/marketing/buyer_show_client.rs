@@ -730,7 +730,7 @@ fn format_time(secs: i64, fmt: &str) -> String {
     if secs == 0 {
         return String::new();
     }
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match crate::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.format(fmt).to_string(),
         _ => String::new(),
     }

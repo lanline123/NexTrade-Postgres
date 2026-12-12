@@ -53,10 +53,7 @@ fn errors() -> &'static Mutex<HashMap<String, u32>> {
 }
 
 fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds() as u64
 }
 
 /// 简易 LCG（不引入 rand 依赖；验证码场景足够）。

@@ -11,7 +11,7 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
-import './pcImageSquareAd.css';
+import '../modules/pc-image-square-ad/pcImageSquareAd.css';
 
 type AnyRecord = Record<string, any>;
 

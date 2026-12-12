@@ -12,7 +12,7 @@ import { usePreviewDemoProducts, demoEndTimeString } from '../../../components/d
 import { apiGet } from '../../../api';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle } from './shared/PcBuyButton';
-import './pcSeckill.css';
+import '../modules/pc-home-seckill/pcSeckill.css';
 
 import { useI18n } from '../../../i18n';
 interface PreviewProduct {

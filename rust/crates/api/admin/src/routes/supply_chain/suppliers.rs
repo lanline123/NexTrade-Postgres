@@ -363,7 +363,11 @@ pub(super) async fn supplier_status(
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(0);
-    let status = body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32;
+    // R9：状态专用端点 status 必填，省略不得默认启用
+    let status = body
+        .get("status")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| AppError(Error::biz(400, "status不能为空")))? as i32;
     set_status(&state, "vendor", id, status).await?;
     ok(())
 }
@@ -457,10 +461,11 @@ pub(super) async fn category_save(State(state): State<AdminState>, Json(body): J
         .trim();
     let now = nextrade_common::utils::now_seconds() as i64;
     if id > 0 {
-        sqlx::query("UPDATE purchase_supplier_category SET category_name=$1, sort_order=$2, status=$3, remark=$4, update_time=$5 WHERE id=$6")
+        // R9：status 省略 COALESCE 保旧值，不默认重新启用
+        sqlx::query("UPDATE purchase_supplier_category SET category_name=$1, sort_order=$2, status=COALESCE($3,status), remark=$4, update_time=$5 WHERE id=$6")
             .bind(name)
             .bind(body.get("sortOrder").and_then(Value::as_i64).unwrap_or(50) as i32)
-            .bind(body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32)
+            .bind(body.get("status").and_then(Value::as_i64).map(|v| v as i32))
             .bind(body.get("remark").and_then(Value::as_str).unwrap_or(""))
             .bind(now).bind(id)
             .execute(&state.repos.pool).await.map_err(db)?;
@@ -481,11 +486,16 @@ pub(super) async fn category_status(
     State(state): State<AdminState>,
     Json(body): Json<Value>,
 ) -> ApiResult<()> {
+    // R9：状态专用端点 status 必填，省略不得默认启用
+    let status = body
+        .get("status")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| AppError(Error::biz(400, "status不能为空")))? as i32;
     set_status(
         &state,
         "purchase_supplier_category",
         body.get("id").and_then(Value::as_i64).unwrap_or(0),
-        body.get("status").and_then(Value::as_i64).unwrap_or(1) as i32,
+        status,
     )
     .await?;
     ok(())

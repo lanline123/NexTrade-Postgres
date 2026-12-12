@@ -112,7 +112,7 @@ pub fn fmt_seconds(secs: i32) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -644,7 +644,9 @@ impl AdminUserService {
         next.merchant_id = dto.merchant_id.unwrap_or(0);
         next.parent_id = dto.parent_id.unwrap_or(0);
         next.shop_id = dto.shop_id.unwrap_or(0);
-        next.is_using = dto.is_using.unwrap_or(0);
+        // R9 裁定：isUsing 省略 = 不改（保持原状态），显式传值才改；
+        // 此前省略默认 0 会把停用账号悄悄重新启用。
+        next.is_using = Self::resolve_is_using(dto.is_using, persisted.is_using);
         next.menu_tag = dto.menu_tag.clone();
         next.order_export = dto.order_export.clone();
         next.extra = dto.extra.clone();
@@ -678,6 +680,11 @@ impl AdminUserService {
             .await?
             .unwrap_or(next);
         self.sync_platform_binding(&refreshed).await
+    }
+
+    /// R9：更新时 isUsing 省略保持原状态，显式传值才改。
+    fn resolve_is_using(dto_value: Option<i32>, persisted: i32) -> i32 {
+        dto_value.unwrap_or(persisted)
     }
 
     /// 解析要写入的密码哈希（\"password\" 优先，其次 \"initialPassword\"）。
@@ -1591,5 +1598,14 @@ mod tests {
         let dto = base_dto(&u);
         assert_eq!(dto.admin_id, Some(11));
         assert_eq!(dto.auth_list, None);
+    }
+
+    #[test]
+    fn update_is_using_omitted_keeps_persisted_state() {
+        // R9：停用(1)省略不重新启用；启用(0)省略不误停用；显式值照改
+        assert_eq!(AdminUserService::resolve_is_using(None, 1), 1);
+        assert_eq!(AdminUserService::resolve_is_using(None, 0), 0);
+        assert_eq!(AdminUserService::resolve_is_using(Some(0), 1), 0);
+        assert_eq!(AdminUserService::resolve_is_using(Some(1), 0), 1);
     }
 }

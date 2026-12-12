@@ -21,6 +21,11 @@ import Steps from "./steps";
 import Success from "./success";
 
 import "./personalForm.scss";
+import "../../../../styles/um-shared.scss";
+
+// T1: 本地时区 yyyy-MM-dd（toISOString 是 UTC，凌晨会差一天）
+const localDateStr = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 interface Props {
     id?: number;
@@ -136,8 +141,8 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
         setDocumentTypeText(val.name);
     };
     const getValidity = () => {
-        updateFirst("certificateValidityPeriodDate", [new Date().toISOString().split("T")[0], new Date().toISOString().split("T")[0]]);
-        updateFirst("certificateValidityPeriodEnd", new Date().toISOString().split("T")[0]);
+        updateFirst("certificateValidityPeriodDate", [localDateStr(), localDateStr()]);
+        updateFirst("certificateValidityPeriodEnd", localDateStr());
     };
 
     /** 旧 firstFormRules（error-type=toast）等价校验 */
@@ -326,7 +331,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                             </FormRow>
                             <FormRow label={`${t("性别")}：`} required>
                                 <View className="sex-box">
-                                    <View className="radio-group" style={{ width: "485rpx", justifyContent: "end" }}>
+                                    <View className="radio-group um-shared-f17fa4c5" >
                                         <RadioItem
                                             checked={firstForm.sex == 1}
                                             label={t("男")}
@@ -719,23 +724,23 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                         <FixedPlaceholder backgroundColor="#fff">
                             {currentStep == 1 ? (
                                 <View className="btn-box">
-                                    <TigButton2 theme style={{ width: "100%", fontSize: "28rpx" }} onClick={() => handlBtn("next")}>
+                                    <TigButton2 className="um-inline-beb48f64" theme  onClick={() => handlBtn("next")}>
                                         {t("下一步")}{" "}
                                     </TigButton2>
                                 </View>
                             ) : (
                                 <View className="btn-box-tow">
                                     {currentStep > 1 && (
-                                        <TigButton2 plain style={{ width: "45%", fontSize: "28rpx" }} onClick={() => handlBtn("pre")}>
+                                        <TigButton2 className="um-shared-4e1794e4" plain  onClick={() => handlBtn("pre")}>
                                             {t("上一步")}
                                         </TigButton2>
                                     )}
                                     {currentStep > 1 && currentStep < stepList.length - 2 ? (
-                                        <TigButton2 theme style={{ width: "45%", fontSize: "28rpx" }} onClick={() => handlBtn("next")}>
+                                        <TigButton2 className="um-shared-4e1794e4" theme  onClick={() => handlBtn("next")}>
                                             {t("下一步")}
                                         </TigButton2>
                                     ) : (
-                                        <TigButton2 theme style={{ width: "45%", fontSize: "28rpx" }} onClick={() => handlBtn("submit")}>
+                                        <TigButton2 className="um-shared-4e1794e4" theme  onClick={() => handlBtn("submit")}>
                                             {t("提交")}{" "}
                                         </TigButton2>
                                     )}
@@ -747,7 +752,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                     {formData.status == 20 && !isReapply && (
                         <FixedPlaceholder backgroundColor="#fff">
                             <View className="btn-box">
-                                <TigButton2 theme style={{ width: "100%", fontSize: "28rpx" }} onClick={handlReapply}>
+                                <TigButton2 className="um-inline-beb48f64" theme  onClick={handlReapply}>
                                     {t("重新申请")}{" "}
                                 </TigButton2>
                             </View>

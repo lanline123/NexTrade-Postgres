@@ -17,7 +17,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
-import './pcCategoryNav3.css';
+import '../modules/pc-category-nav3/pcCategoryNav3.css';
 
 type AnyRecord = Record<string, any>;
 

@@ -89,7 +89,7 @@ pub fn bucket_label(date_type: i32, secs: i64) -> String {
     let Some(utc) = chrono::DateTime::from_timestamp(secs, 0) else {
         return String::new();
     };
-    let local = utc.naive_utc() + chrono::Duration::hours(8);
+    let local = utc.with_timezone(&crate::time::platform_offset()).naive_local();
     match date_type {
         1 => format!("{:02}", local.month()),
         2 => format!("{:02}", local.day()),

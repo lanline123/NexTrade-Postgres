@@ -79,7 +79,9 @@ export interface ConfigState {
     memberWithdrawalEnabled: number; // 会员余额提现开关，0-关闭，1-开通（D1107）
     memberWithdrawalReceiptMethod: number[] | null; // 提现到账方式，1银行卡 2支付宝 3微信（D1107，余额/佣金共用）；null=后端未下发(老后端)按全显示兜底
     memberWithdrawalDescription: string; // 会员余额提现说明 HTML（D1197）
-    commissionWithdrawalEnabled: number; // 分销佣金提现开关，0-关闭，1-开通（D1107）
+    commissionWithdrawalEnabled: number | null; // 分销佣金提现开关，0-关闭，1-开通；null=后端未下发/未配置，按现行放行兜底（R8，与后端显式关口径一致）
+    commissionWithdrawalReceiptMethod: number[] | null; // 佣金提现到账方式，1银行卡 2支付宝 3微信（R8）；null=未配置按全显示兜底
+    commissionWithdrawalDescription: string; // 分销佣金提现说明 HTML（R8）
     windowInfo: {
         pixelRatio: number;
         screenWidth: number;
@@ -216,7 +218,9 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     memberWithdrawalEnabled: 0,
     memberWithdrawalReceiptMethod: null,
     memberWithdrawalDescription: "",
-    commissionWithdrawalEnabled: 0,
+    commissionWithdrawalEnabled: null,
+    commissionWithdrawalReceiptMethod: null,
+    commissionWithdrawalDescription: "",
     windowInfo: {
         pixelRatio: 0,
         screenWidth: 0,
@@ -471,7 +475,9 @@ function loadBaseConfigData(set: (partial: Partial<ConfigState>) => void, get: (
                 memberWithdrawalEnabled: res.memberWithdrawalEnabled ?? 0,
                 memberWithdrawalReceiptMethod: Array.isArray(res.memberWithdrawalReceiptMethod) ? res.memberWithdrawalReceiptMethod : null,
                 memberWithdrawalDescription: res.memberWithdrawalDescription ?? "",
-                commissionWithdrawalEnabled: res.commissionWithdrawalEnabled ?? 0,
+                commissionWithdrawalEnabled: res.commissionWithdrawalEnabled ?? null,
+                commissionWithdrawalReceiptMethod: Array.isArray(res.commissionWithdrawalReceiptMethod) ? res.commissionWithdrawalReceiptMethod : null,
+                commissionWithdrawalDescription: res.commissionWithdrawalDescription ?? "",
                 openWechatRegister: res.openWechatRegister,
                 wechatShareNeedLogin: res.wechatShareNeedLogin ?? 0,
                 wechatRegisterBindPhone: res.wechatRegisterBindPhone,

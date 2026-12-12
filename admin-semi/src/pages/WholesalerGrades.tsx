@@ -16,6 +16,7 @@ import { apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -86,12 +87,11 @@ export function WholesalerGrades() {
     }
     // 删除须二次确认（同批页面均有 Popconfirm/Modal.confirm，唯独此处原先裸删；
     // 且传参修复后删除立即生效，更不能裸删）
-    Modal.confirm({
+    confirmDelete({
       title: t('删除批发商等级'),
       content: t('确定删除等级「{name}」？删除后不可恢复。', {
         name: record.gradeName || String(record.gradeId),
       }),
-      okType: 'danger',
       onOk: async () => {
         try {
           await apiPost(`/wholesale/grade/delete?gradeId=${record.gradeId}`);

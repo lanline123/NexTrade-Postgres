@@ -32,6 +32,10 @@ pub struct RefundApplyCreateDTO {
     pub online_balance: Option<Decimal>,
     /// 线下退款金额
     pub offline_balance: Option<Decimal>,
+    /// 账期退款金额（R2 拆腿，对应 v6 creditRefundAmount）：
+    /// 待结算账期订单退款中恢复授信额度的构成；缺省 0，
+    /// 服务端校验不得超过未结算账期剩余。
+    pub credit_refund_amount: Option<Decimal>,
     /// 退款说明
     pub refund_note: Option<String>,
     pub shop_id: Option<i32>,
@@ -125,9 +129,11 @@ pub struct ProactiveRefundCreateDTO {
 pub struct ProactiveRefundPreviewVO {
     pub order_id: i32,
     pub order_sn: String,
-    /// 订单实付（paylog 口径，与 assert_refundable 一致）
+    /// 订单实付（paylog 口径，现金腿构成）
     pub paid_amount: Decimal,
-    /// 当前可退余额（实付 - 已占用）
+    /// 未结算账期剩余（账期腿构成，R2 拆腿；已结算恒 0）
+    pub credit_amount: Decimal,
+    /// 当前可退余额（现金腿可退 + 账期腿可退）
     pub refundable_amount: Decimal,
     /// 订单是否已结算给商家（1 = 退款完成后将从商家结算款扣回）
     pub is_settlement: i32,
@@ -140,6 +146,8 @@ pub struct RefundApplyUpdateDTO {
     pub refund_id: i32,
     pub online_balance: Option<Decimal>,
     pub offline_balance: Option<Decimal>,
+    /// 账期退款金额（R2 拆腿）
+    pub credit_refund_amount: Option<Decimal>,
     pub refund_note: Option<String>,
 }
 
@@ -161,8 +169,15 @@ pub struct RefundApplyVO {
     pub online_balance: Decimal,
     /// 线下退款金额
     pub offline_balance: Decimal,
-    /// 退款总额（线上+线下）
+    /// 账期退款金额（R2 拆腿：恢复授信额度构成）
+    pub credit_balance: Decimal,
+    /// 退款总额（线上+线下+账期；售后来源存量行 refund_balance
+    /// 可能为 0，总额以三腿之和为准）
     pub refund_balance: Decimal,
+    /// 是否待结算账期订单（详情填充，列表恒 0；对应 v6 isCreditOrder）
+    pub is_credit_order: i32,
+    /// 未结算账期剩余（详情填充；对应 v6 creditAmount）
+    pub credit_amount: Decimal,
     pub is_online: i32,
     pub is_offline: i32,
     /// 是否已确认收货（线下退款流程）

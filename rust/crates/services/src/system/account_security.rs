@@ -198,7 +198,7 @@ pub enum FailureOutcome {
 }
 
 fn now_secs() -> u64 {
-    u64::try_from(nextrade_common::utils::now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds() as u64
 }
 
 /// 查询锁定剩余秒数：锁定中 → `Some(剩余秒)`；未锁定 / 已过期 → `None`

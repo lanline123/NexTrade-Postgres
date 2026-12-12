@@ -4,6 +4,7 @@ import { apiPost } from '../api';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -26,7 +27,7 @@ export default function WechatLiveGoods() {
   const reload = () => setReloadKey((key) => key + 1);
 
   const importGoods = async () => {
-    Modal.confirm({
+    confirmAction({
       title: t('从微信导入直播商品'),
       content: t('将拉取微信小程序直播商品库并同步到本系统，确认导入？'),
       onOk: async () => {

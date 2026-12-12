@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import SkuPicker, { type SkuPick } from '../components/SkuPicker';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 interface ProductGiftRow {
   giftId: number;
@@ -52,7 +53,7 @@ export default function ProductGifts() {
         <Button
           size="small"
           onClick={() => {
-            Modal.confirm({
+            confirmDelete({
               title: t('您确认要批量删除所选数据吗？'),
               onOk: async () => {
                 try {

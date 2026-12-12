@@ -1,5 +1,5 @@
 import {
-  IconApartment, IconBell, IconBox, IconBriefcase, IconCreditCard, IconExport, IconFile, IconHistogram, IconLink, IconList, IconMapPin, IconMenu, IconNoteMoney, IconPriceTag, IconSafe, IconSend, IconUserGroup,
+  IconApartment, IconBell, IconBox, IconBriefcase, IconCart, IconCreditCard, IconExport, IconFile, IconHistogram, IconLink, IconList, IconMapPin, IconMenu, IconNoteMoney, IconPriceTag, IconSafe, IconSend, IconSetting, IconUserGroup, IconVolume2,
 } from '@douyinfe/semi-icons';
 import { navGroups, type NavGroup } from './adminMenu';
 
@@ -15,7 +15,7 @@ export const shopNavGroups: NavGroup[] = [
   {
     key: 'shopWorkbench',
     label: '门店工作台',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>🧰</span>,
+    icon: <IconBriefcase />,
     items: [
       { key: 'storeWorkbench', label: '工作台', icon: <IconBox /> },
       { key: 'platformAnnouncement', label: '平台公告', icon: <IconBell /> },
@@ -24,7 +24,7 @@ export const shopNavGroups: NavGroup[] = [
   {
     key: 'shopCapital',
     label: '资产中心',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>💰</span>,
+    icon: <IconNoteMoney />,
     items: [
       { key: 'dashboardManage', label: '资产总览', icon: <IconHistogram /> },
       { key: 'balanceManage', label: '余额明细', icon: <IconList /> },
@@ -38,13 +38,13 @@ export const shopNavGroups: NavGroup[] = [
   {
     key: 'shopPromotion',
     label: '推广中心',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>📣</span>,
+    icon: <IconVolume2 />,
     items: [{ key: 'adPromotionManage', label: '我的推广' }],
   },
   {
     key: 'shopSetting',
     label: '店铺设置',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>🏪</span>,
+    icon: <IconApartment />,
     items: [
       { key: 'ShopInfoManage', label: '店铺信息', icon: <IconApartment /> },
       { key: 'shopProductCategoryManage', label: '店铺商品分类', icon: <IconMenu /> },
@@ -61,7 +61,7 @@ export const vendorNavGroups: NavGroup[] = [
   {
     key: 'vendorCapital',
     label: '财务中心',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>💰</span>,
+    icon: <IconNoteMoney />,
     items: [
       { key: 'dashboardManage', label: '资产总览', icon: <IconHistogram /> },
       { key: 'balanceManage', label: '余额明细', icon: <IconList /> },
@@ -74,7 +74,7 @@ export const vendorNavGroups: NavGroup[] = [
   {
     key: 'vendorSetting',
     label: '供应商设置',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>🏭</span>,
+    icon: <IconSetting />,
     items: [
       { key: 'vendorInfoManage', label: '供应商信息', icon: <IconBriefcase /> },
       { key: 'vendorUserManage', label: '员工管理', icon: <IconUserGroup /> },
@@ -86,7 +86,7 @@ export const vendorNavGroups: NavGroup[] = [
     // vendorPurchase*Manage 承接面，复用采购页+后端本家作用域）。
     key: 'vendorPurchase',
     label: '采购进货',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>🛒</span>,
+    icon: <IconCart />,
     items: [
       { key: 'vendorPurchaseOrderManage', label: '采购订单', icon: <IconList /> },
       { key: 'vendorPurchaseReconciliationManage', label: '采购对账', icon: <IconCreditCard /> },
@@ -96,7 +96,7 @@ export const vendorNavGroups: NavGroup[] = [
   {
     key: 'vendorStock',
     label: '自有库存',
-    icon: <span style={{ fontSize: 16, lineHeight: '16px' }}>📦</span>,
+    icon: <IconBox />,
     items: [
       { key: 'vendorProductStockManage', label: '商品库存', icon: <IconBox /> },
       { key: 'vendorStockLogManage', label: '库存流水', icon: <IconList /> },

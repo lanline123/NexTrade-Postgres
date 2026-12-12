@@ -35,6 +35,7 @@ import {
   ChangeStatusModal,
 } from '../components/OrderBatchDialogs';
 import './orders.css';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -302,7 +303,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   };
 
   const remindDeliver = (row: OrderRow) => {
-    Modal.confirm({
+    confirmAction({
       title: t('确认催发货该订单吗？'),
       okText: t('确定'),
       cancelText: t('取消'),
@@ -320,7 +321,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
 
   const confirmReceipt = (row: OrderRow) => {
     const finished = row.shippingTypeId === 3;
-    Modal.confirm({
+    confirmAction({
       title: finished ? t('确认该订单已完成配送吗？') : t('确认订单已收货吗？'),
       okText: t('确定'),
       cancelText: t('取消'),
@@ -721,6 +722,12 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
                       theme="borderless"
                       size="small"
                       type="primary"
+                      disabled={record.availableActions?.vendorOrderRestricted === true}
+                      title={
+                        record.availableActions?.vendorOrderRestricted
+                          ? t('供应商订单由供应商本人维护，当前账号不可改配送/取消')
+                          : undefined
+                      }
                       onClick={() =>
                         setChangeStatus({
                           orderId: record.orderId,
@@ -737,6 +744,12 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
                       theme="borderless"
                       size="small"
                       type="primary"
+                      disabled={record.availableActions?.vendorOrderRestricted === true}
+                      title={
+                        record.availableActions?.vendorOrderRestricted
+                          ? t('供应商订单由供应商本人维护，当前账号不可改配送/取消')
+                          : undefined
+                      }
                       onClick={() =>
                         setChangeStatus({
                           orderId: record.orderId,

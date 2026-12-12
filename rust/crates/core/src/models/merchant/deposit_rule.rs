@@ -100,7 +100,7 @@ pub fn format_ts(ts: i64) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(ts, 0) {
+    match crate::time::platform_offset().timestamp_opt(ts, 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }

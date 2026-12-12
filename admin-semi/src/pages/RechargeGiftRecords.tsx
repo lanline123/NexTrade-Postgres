@@ -5,6 +5,7 @@ import { formatDateTimeMinute } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 interface RechargeGiftRecordRow {
   recordId: number;
@@ -41,7 +42,7 @@ export default function RechargeGiftRecords() {
   const reload = () => setReloadKey((key) => key + 1);
 
   const act = async (row: RechargeGiftRecordRow, action: 'void' | 'restore') => {
-    Modal.confirm({
+    confirmDelete({
       title:
         action === 'void'
           ? t('确认作废该赠品记录？作废后会员不可再领取。')

@@ -104,7 +104,7 @@ fn biz(msg: &str) -> Error {
 }
 
 fn now() -> i64 {
-    now_seconds() as i64
+    nextrade_core::time::now_seconds()
 }
 
 // ————————————————————— 纯函数：Base32 / TOTP / 备用码 —————————————————————

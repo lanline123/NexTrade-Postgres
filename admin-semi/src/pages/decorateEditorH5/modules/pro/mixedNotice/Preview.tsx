@@ -9,7 +9,7 @@
  * 全部公告会平铺成多行并横向滑动（2026-11-17 实测高 130px、两组重叠，已修）。
  */
 import { useMemo } from "react";
-import { Swiper, SwiperItem } from "@nutui/nutui-react";
+import { Swiper, SwiperItem } from "../../../shared/PreviewSwiper";
 import { cssText, imageFormat } from "../../../shared/format";
 import { mergeDefaultModule, formatCommonStyle } from "../../../contract/sharedDefaults";
 import { mixedNoticeDefaults } from "./index";

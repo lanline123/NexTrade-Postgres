@@ -98,7 +98,7 @@ impl OrderAdminService {
         // 状态门：等价 Java `Assert.isTrue(orderVO.getAvailableActions().getDeliver(), "状态错误")`
         // —— 已确认待发货 + 已按店铺拆分（支付成功时自动拆分）+ 非未支付拆单子单。
         // 整单售后标记只影响 confirmReceipt，不影响 deliver，故此处传 false。
-        if !available_actions(&order, false, true).deliver {
+        if !available_actions(&order, false, true, None).deliver {
             return Err(Error::biz_msg("状态错误"));
         }
         // 拼团待成团不允许发货（Java `detail` 中把 availableActions.deliver 置 false）
@@ -377,6 +377,13 @@ impl OrderAdminService {
             }
         }
 
+        // 微信小程序发货信息录入（原版有·v6.0.1）：仅 miniProgram 订单，
+        // spawn 即时上报 + 落补偿任务，失败不阻塞发货主链。
+        crate::trade::wechat_shipping::WechatShippingService::trigger_after_shipping(
+            self.repos.clone(),
+            order_id,
+        );
+
         tracing::info!(
             "订单发货成功: order_id={order_id}, method={method}, tracking_no={tracking_no}, items={}",
             plan.deliver.len()
@@ -446,7 +453,7 @@ impl OrderAdminService {
             address: sender_info.address,
             post_code: Some("000000".to_string()),
         };
-        let now = chrono::Local::now();
+        let now = nextrade_core::time::platform_now();
         let request = crate::logistics::kdniao::KdniaoWaybillRequest {
             order_code: format!(
                 "{}{}{}",

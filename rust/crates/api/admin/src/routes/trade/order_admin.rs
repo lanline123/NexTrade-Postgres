@@ -69,7 +69,7 @@ use nextrade_core::models::trade::order_admin::{
     OrderVO, ParentOrderDetailVO, ProductAddInfoVO, ProductIdsParam, ShippingInfoVO,
 };
 use nextrade_core::types::PageResult;
-use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
+use nextrade_security::web::{ok, ApiResult, AppError, AuthUser, TenantContext};
 
 use crate::AdminState;
 
@@ -395,6 +395,7 @@ async fn read_upload(multipart: &mut Multipart) -> Result<(Option<String>, Vec<u
 async fn order_list(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Query(mut q): Query<OrderListQuery>,
 ) -> ApiResult<PageResult<OrderVO>> {
     if let Some(shop_id) = auth.scoped_shop_id() {
@@ -403,7 +404,7 @@ async fn order_list(
     ok(state
         .trade
         .order_admin
-        .list(&q, platform_view(&auth))
+        .list(&q, platform_view(&auth), operator_vendor_id(&tenant))
         .await?)
 }
 
@@ -427,15 +428,27 @@ async fn status_count(
 async fn order_detail(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<IdQuery>,
 ) -> ApiResult<OrderVO> {
-    let order = state.trade.order_admin.detail(q.id).await?;
-    if let Some(shop_id) = auth.scoped_shop_id() {
-        if order.shop_id != shop_id {
-            return Err(AppError(nextrade_core::Error::biz(
-                403,
-                "无权查看其他商户订单",
-            )));
+    let order = state
+        .trade
+        .order_admin
+        .detail(q.id, operator_vendor_id(&tenant))
+        .await?;
+    // 供应商本人可看本 vendor 订单详情（自助改配送/取消入口所在面）
+    let vendor_self = matches!(
+        (tenant.vendor_scope(), order.vendor_id.filter(|v| *v > 0)),
+        (Some(scope), Some(order_vendor)) if scope == order_vendor
+    );
+    if !vendor_self {
+        if let Some(shop_id) = auth.scoped_shop_id() {
+            if order.shop_id != shop_id {
+                return Err(AppError(nextrade_core::Error::biz(
+                    403,
+                    "无权查看其他商户订单",
+                )));
+            }
         }
     }
     ok(order)
@@ -462,10 +475,21 @@ async fn set_admin_note(
 async fn parent_detail(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<IdQuery>,
 ) -> ApiResult<Option<ParentOrderDetailVO>> {
     ensure_order_access(&state, &auth, q.id).await?;
-    ok(state.trade.order_admin.parent_detail(q.id).await?)
+    ok(state
+        .trade
+        .order_admin
+        .parent_detail(q.id, operator_vendor_id(&tenant))
+        .await?)
+}
+
+/// 操作者供应商作用域：仅供应商账号为 Some(本 vendor_id)，
+/// 平台/店铺为 None（供应商订单改配送/取消的本人判定，裁定 2026-12-13）。
+fn operator_vendor_id(tenant: &TenantContext) -> Option<i32> {
+    tenant.vendor_scope()
 }
 
 /// 校验订单归属：店铺账号只能读写本店订单；平台账号放行。
@@ -473,7 +497,32 @@ async fn parent_detail(
 /// 所有订单写操作（改价/改收货人/发货/确认/取消/删除/状态流转/打印/催发货/售后关单）
 /// 都必须先经过这里，避免仅靠列表过滤造成越权写。
 async fn ensure_order_access(state: &AdminState, auth: &AuthUser, id: i32) -> Result<(), AppError> {
-    let order = state.trade.order_admin.detail(id).await?;
+    let order = state.trade.order_admin.detail(id, None).await?;
+    auth.ensure_shop_access(order.shop_id)?;
+    Ok(())
+}
+
+/// 供应商本人自助面（详情/改配送/取消，裁定 2026-12-13）：供应商
+/// 账号对本 vendor 订单放行（其店铺作用域恒为 0，走店铺校验必误挡）；
+/// 其余账号与跨供应商仍走店铺归属校验，服务层再硬守卫。
+async fn ensure_order_access_vendor_self(
+    state: &AdminState,
+    auth: &AuthUser,
+    tenant: &TenantContext,
+    id: i32,
+) -> Result<(), AppError> {
+    let order = state
+        .trade
+        .order_admin
+        .detail(id, operator_vendor_id(tenant))
+        .await?;
+    if let (Some(scope), Some(order_vendor)) =
+        (tenant.vendor_scope(), order.vendor_id.filter(|v| *v > 0))
+    {
+        if scope == order_vendor {
+            return Ok(());
+        }
+    }
     auth.ensure_shop_access(order.shop_id)?;
     Ok(())
 }
@@ -530,16 +579,22 @@ async fn set_paid(
 async fn cancel_order(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Json(param): Json<OrderIdParam>,
 ) -> ApiResult<()> {
     let id = param
         .id
         .ok_or_else(|| AppError(nextrade_core::Error::Validation("订单 ID不能为空".into())))?;
-    ensure_order_access(&state, &auth, id).await?;
+    ensure_order_access_vendor_self(&state, &auth, &tenant, id).await?;
     state
         .trade
         .order_admin
-        .cancel_order(id, param.description.as_deref(), auth.id)
+        .cancel_order(
+            id,
+            param.description.as_deref(),
+            auth.id,
+            operator_vendor_id(&tenant),
+        )
         .await?;
     ok(())
 }
@@ -631,15 +686,16 @@ async fn write_off(
 async fn modify_shipping(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Json(param): Json<OrderModifyShippingParam>,
 ) -> ApiResult<()> {
     if let Some(id) = param.id {
-        ensure_order_access(&state, &auth, id).await?;
+        ensure_order_access_vendor_self(&state, &auth, &tenant, id).await?;
     }
     state
         .trade
         .order_admin
-        .modify_shipping(&param, auth.id)
+        .modify_shipping(&param, auth.id, operator_vendor_id(&tenant))
         .await?;
     ok(())
 }
@@ -714,13 +770,18 @@ async fn order_print_bill(
 async fn several_detail(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Query(q): Query<IdsQuery>,
 ) -> ApiResult<Vec<OrderVO>> {
     let ids = q.parse()?;
     for id in &ids {
         ensure_order_access(&state, &auth, *id).await?;
     }
-    ok(state.trade.order_admin.several_detail(&ids).await?)
+    ok(state
+        .trade
+        .order_admin
+        .several_detail(&ids, operator_vendor_id(&tenant))
+        .await?)
 }
 
 /// `POST /adminapi/order/order/batch`：批量操作（仅 `deliver`）。
@@ -834,15 +895,22 @@ async fn get_order_page_config(State(state): State<AdminState>) -> ApiResult<Ord
 async fn change_order_status(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Json(param): Json<OrderChangeStatusParam>,
 ) -> ApiResult<()> {
     if let Some(id) = param.id {
-        ensure_order_access(&state, &auth, id).await?;
+        ensure_order_access_vendor_self(&state, &auth, &tenant, id).await?;
     }
     state
         .trade
         .order_admin
-        .change_order_status(&param, auth.id, Some(auth.username.as_str()), auth.scoped_shop_id())
+        .change_order_status(
+            &param,
+            auth.id,
+            Some(auth.username.as_str()),
+            auth.scoped_shop_id(),
+            operator_vendor_id(&tenant),
+        )
         .await?;
     ok(())
 }
@@ -866,15 +934,20 @@ async fn remind_deliver(
 async fn order_cancel_by_admin(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Extension(tenant): Extension<TenantContext>,
     Json(param): Json<AftersalesApplyAdminParam>,
 ) -> ApiResult<serde_json::Value> {
     if let Some(id) = param.order_id {
-        ensure_order_access(&state, &auth, id).await?;
+        ensure_order_access_vendor_self(&state, &auth, &tenant, id).await?;
     }
     let aftersale_id = state
         .trade
         .order_admin
-        .cancel_order_by_admin(&param, Some(auth.username.as_str()))
+        .cancel_order_by_admin(
+            &param,
+            Some(auth.username.as_str()),
+            operator_vendor_id(&tenant),
+        )
         .await?;
     ok(serde_json::json!({ "aftersaleId": aftersale_id }))
 }

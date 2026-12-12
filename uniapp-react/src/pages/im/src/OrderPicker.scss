@@ -1,0 +1,134 @@
+.order-picker {
+    background: #fff;
+    border-radius: 20rpx 20rpx 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+.op-head {
+    position: relative;
+    height: 96rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.op-title {
+    font-size: 30rpx;
+    font-weight: 600;
+    color: #111;
+}
+.op-close {
+    position: absolute;
+    right: 12rpx;
+    top: 8rpx;
+    width: 80rpx;
+    height: 80rpx;
+    line-height: 80rpx;
+    text-align: center;
+    font-size: 44rpx;
+    color: #999;
+}
+.op-tabs {
+    display: flex;
+    border-bottom: 1rpx solid #f0f0f0;
+}
+.op-tab {
+    flex: 1;
+    text-align: center;
+    font-size: 26rpx;
+    color: #666;
+    padding: 16rpx 0 20rpx;
+    position: relative;
+    &.on {
+        color: #111;
+        font-weight: 600;
+        &::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: 0;
+            width: 36rpx;
+            height: 6rpx;
+            border-radius: 4rpx;
+            transform: translateX(-50%);
+            background: var(--general, #f4290d);
+        }
+    }
+}
+.op-list {
+    height: 760rpx;
+    max-height: calc(85vh - 180rpx - env(safe-area-inset-bottom));
+    background: #f6f6f8;
+    padding: 20rpx 24rpx 0;
+    box-sizing: border-box;
+}
+.op-row {
+    display: flex;
+    align-items: center;
+    gap: 20rpx;
+    background: #fff;
+    border-radius: 16rpx;
+    padding: 20rpx;
+    margin-bottom: 16rpx;
+}
+.op-img {
+    width: 104rpx;
+    height: 104rpx;
+    border-radius: 10rpx;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #f5f5f5;
+}
+.op-info {
+    flex: 1;
+    min-width: 0;
+}
+.op-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 22rpx;
+    color: #999;
+}
+.op-status {
+    color: #666;
+    flex-shrink: 0;
+    margin-left: 12rpx;
+}
+.op-name {
+    margin-top: 6rpx;
+    font-size: 26rpx;
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.op-sum {
+    margin-top: 6rpx;
+    font-size: 22rpx;
+    color: #999;
+}
+/* 件数和金额之间留间距，不用间隔号 */
+.op-sum-amount {
+    margin-left: 16rpx;
+}
+.op-send {
+    flex-shrink: 0;
+    height: 56rpx;
+    line-height: 56rpx;
+    padding: 0 28rpx;
+    border-radius: 28rpx;
+    font-size: 24rpx;
+    color: #fff;
+    background: var(--general, #f4290d);
+}
+.op-empty {
+    text-align: center;
+    color: #aaa;
+    font-size: 26rpx;
+    padding: 140rpx 0;
+}
+.op-foot {
+    text-align: center;
+    color: #aaa;
+    font-size: 22rpx;
+    padding: 8rpx 0 24rpx;
+}
+.op-retry { width: 200rpx; margin: -80rpx auto 40rpx; padding: 20rpx; border: 1rpx solid #ddd; border-radius: 40rpx; background: #fff; text-align: center; color: var(--general, #333); font-size: 26rpx; }

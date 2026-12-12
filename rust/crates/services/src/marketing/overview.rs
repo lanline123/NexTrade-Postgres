@@ -84,7 +84,7 @@ impl OverviewService {
     ) -> Result<OverviewCoreSummaryVO> {
         let today = is_today(q.summary_type);
         let today_range = if today {
-            let now = chrono::Utc::now().naive_utc() + chrono::Duration::hours(8);
+            let now = nextrade_core::time::platform_now_naive();
             let date = now.date();
             Some(day_range_secs(date, date))
         } else {

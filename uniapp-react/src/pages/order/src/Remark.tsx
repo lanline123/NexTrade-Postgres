@@ -6,6 +6,7 @@ import TigButton from "@/components/tig/tig-button/TigButton";
 import { t } from "@/utils/i18n";
 
 import "./Remark.scss";
+import "../../../styles/um-shared.scss";
 
 interface Props {
     /** 买家备注（旧 v-model → value + onValueChange） */
@@ -57,9 +58,9 @@ export default function Remark({ value = "", onValueChange }: Props) {
                     </View>
                     {/* 旧 tig-fixed-placeholder → 固定底栏（安全区由 --safe-bottom 提供） */}
                     <View className="fixed-placeholder">
-                        <View className="footer" style={{ padding: "15rpx 30rpx" }}>
+                        <View className="footer um-inline-8ba1fe3a" >
                             {/* 旧 tig-button（height 70rpx）（已收敛到公共组件；旧 theme 属性非 tig-button prop，实际为默认主题色实底） */}
-                            <TigButton style={{ height: "70rpx" }} onClick={() => setShowPopup(false)}>
+                            <TigButton className="um-shared-a6ef4915"  onClick={() => setShowPopup(false)}>
                                 <Text className="submit-btn-text">{t("确定")}</Text>
                             </TigButton>
                         </View>

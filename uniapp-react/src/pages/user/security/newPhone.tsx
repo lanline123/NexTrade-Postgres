@@ -13,6 +13,7 @@ import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
 import "./newPhone.scss";
+import "../../../styles/um-shared.scss";
 
 /**
  * 绑定新手机号页（自旧 pages/user/security/newPhone.vue 逐行移植）
@@ -113,7 +114,7 @@ export default function SecurityNewPhone() {
                             onMobileErrorCallback={mobileErrorCallback}
                         />
                     </View>
-                    <View className="item" style={{ height: "60rpx" }}>
+                    <View className="item um-h60" >
                         <TigButton2 theme className="next" loading={submitting} disabled={isRegisterDisabled || submitting} onClick={onsubmit}>
                             {t("提交")}
                         </TigButton2>

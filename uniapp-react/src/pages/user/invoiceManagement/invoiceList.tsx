@@ -115,25 +115,17 @@ const InvoiceList = forwardRef<InvoiceListRef>(function InvoiceList(_props, ref)
     return (
         <View className="invoice-list-page">
             {canInvoice === 1 ? (
-                <View
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "16rpx",
-                        padding: "20rpx 25rpx",
-                        backgroundColor: "#fff",
-                        marginBottom: "20rpx"
-                    }}
+                <View className="um-inline-5991abd6"
                 >
-                    <TigButton2
+                    <TigButton2 className="um-inline-1542dec9"
                         plain
-                        style={{ width: "220rpx", height: "64rpx", opacity: selected.length < 2 ? 0.5 : 1 }}
+                        style={{ opacity: selected.length < 2 ? 0.5 : 1 }}
                         onClick={handleMergedApply}
                     >
                         {t("合并开票")}
                         {selected.length ? `（${t("已选")} ${selected.length} ${t("单")}）` : ""}
                     </TigButton2>
-                    <Text style={{ fontSize: "22rpx", color: "#969799", flex: 1 }}>
+                    <Text className="um-inline-96c9d0ef" >
                         {t("勾选同一店铺的多个可申请订单合并开具一张发票，金额以提交时后端逐单核定为准")}
                     </Text>
                 </View>
@@ -143,24 +135,11 @@ const InvoiceList = forwardRef<InvoiceListRef>(function InvoiceList(_props, ref)
                     <View className="invoice-list-item" key={item.orderId}>
                         <View className="invoice-list-item-header">
                             {!item.invoiceData && canInvoice === 1 ? (
-                                <View
+                                <View className="um-inline-5efd2f5c"
                                     onClick={() => toggleSelected(item)}
-                                    style={{
-                                        width: "36rpx",
-                                        height: "36rpx",
-                                        borderRadius: "8rpx",
-                                        border: "2rpx solid #c8c9cc",
-                                        marginRight: "16rpx",
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        backgroundColor: selected.some((o) => o.orderId === item.orderId)
+                                    style={{ backgroundColor: selected.some((o) => o.orderId === item.orderId)
                                             ? "var(--general)"
-                                            : "#fff",
-                                        color: "#fff",
-                                        fontSize: "24rpx",
-                                        flexShrink: 0
-                                    }}
+                                            : "#fff" }}
                                 >
                                     {selected.some((o) => o.orderId === item.orderId) ? "✓" : ""}
                                 </View>
@@ -215,11 +194,11 @@ const InvoiceList = forwardRef<InvoiceListRef>(function InvoiceList(_props, ref)
                         <View className="invoice-list-item-btn">
                             <View className="item-btn-box">
                                 {item.invoiceData ? (
-                                    <TigButton2 className="item-btn" plain style={{ width: "150rpx", height: "60rpx" }} onClick={() => handleShowInfo(item.invoiceData, item.orderSn)}>
+                                    <TigButton2 className="item-btn um-inline-382a626a" plain  onClick={() => handleShowInfo(item.invoiceData, item.orderSn)}>
                                         {t("查看")}
                                     </TigButton2>
                                 ) : canInvoice === 1 ? (
-                                    <TigButton2 className="item-btn" plain style={{ width: "150rpx", height: "60rpx" }} onClick={() => handleApply(item.orderId)}>
+                                    <TigButton2 className="item-btn um-inline-382a626a" plain  onClick={() => handleApply(item.orderId)}>
                                         {t("申请")}
                                     </TigButton2>
                                 ) : null}

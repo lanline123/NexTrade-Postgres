@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, SyntheticEvent } from 'react';
 import { apiGet } from '../../../api';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
-import './pcRecommendProduct.css';
+import '../modules/pc-recommend-product/pcRecommendProduct.css';
 
 import i18nInstance, { useI18n } from '../../../i18n';
 

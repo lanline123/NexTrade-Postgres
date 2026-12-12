@@ -788,3 +788,29 @@ page {
         font-weight: 500;
     }
 }
+
+/* AI 客服【原版有·v6.0.1】：语音切换钮与按住说话条（数值照 v6 聊天页） */
+.chat-round-btn {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    color: #333;
+}
+.chat-voice-hold {
+    flex: 1;
+    height: 40px;
+    margin: 0 8px;
+    border-radius: 20px;
+    background: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 40px;
+    text-align: center;
+    color: #222;
+    &.on {
+        background: #e5e6eb;
+    }
+}

@@ -200,21 +200,21 @@ mod tests {
     #[test]
     fn available_actions_follow_java_status_matrix() {
         // 待支付：可取消/改价/设置已支付
-        let a = available_actions(&order(0, 0), false, true);
+        let a = available_actions(&order(0, 0), false, true, None);
         assert!(a.cancel_order && a.set_confirm && a.to_pay && a.modify_order_money);
         assert!(!a.deliver && !a.confirm_receipt);
         // 后台用户对非线下支付订单不下发「设置已支付」入口（pay_type_id 默认 0）
         assert!(!a.set_paid);
         let mut offline = order(0, 0);
         offline.pay_type_id = pay_type::OFFLINE;
-        assert!(available_actions(&offline, false, true).set_paid);
+        assert!(available_actions(&offline, false, true, None).set_paid);
 
         // 已确认待发货 + 已支付：\"deliver\" 与 \"split_order\" **互斥**。
         // Java `OrderServiceImpl:1082-1086`：
         //   if (isStoreSplited == 1) setSplitOrder(false); else setDeliver(false);
         // 默认 `is_store_splited == 0` → 关闭发货入口、保留拆单入口。
         let confirmed = order(1, 2);
-        let a = available_actions(&confirmed, false, true);
+        let a = available_actions(&confirmed, false, true, None);
         assert!(a.split_order && !a.deliver);
         assert!(!a.cancel_order);
         assert!(!a.set_unpaid);
@@ -222,48 +222,56 @@ mod tests {
         // `is_store_splited == 1`（已拆单）：关闭拆单入口、保留发货入口
         let mut splited = order(1, 2);
         splited.is_store_splited = 1;
-        let a = available_actions(&splited, false, true);
+        let a = available_actions(&splited, false, true, None);
         assert!(a.deliver && !a.split_order);
 
         // 已确认待发货 + 未支付：可取消 + 可设置已支付（该分支不受线下支付限制），
         // 同样受 \"is_store_splited\" 互斥规则约束（默认 0 → 保留拆单、关闭发货）
         let unpaid = order(1, 0);
-        let a = available_actions(&unpaid, false, true);
+        let a = available_actions(&unpaid, false, true, None);
         assert!(a.split_order && !a.deliver && a.cancel_order && a.set_paid);
 
         // 处理中：可确认收货；整单售后进行中则不可
-        let a = available_actions(&order(2, 2), false, true);
+        let a = available_actions(&order(2, 2), false, true, None);
         assert!(a.confirm_receipt);
-        let a = available_actions(&order(2, 2), true, true);
+        let a = available_actions(&order(2, 2), true, true, None);
         assert!(!a.confirm_receipt);
 
         // v6 B2：自提单处理中不下发确认收货（靠核销）
         let mut pickup = order(2, 2);
         pickup.shipping_method = 2;
-        assert!(!available_actions(&pickup, false, true).confirm_receipt);
+        assert!(!available_actions(&pickup, false, true, None).confirm_receipt);
         let mut pickup2 = order(2, 2);
         pickup2.shipping_type_id = 2;
-        assert!(!available_actions(&pickup2, false, true).confirm_receipt);
+        assert!(!available_actions(&pickup2, false, true, None).confirm_receipt);
 
-        // v6 B11：供应商订单不下发改配送/取消
+        // v6 B11 + 裁定 2026-12-13 三视角：平台/店铺（None）与跨
+        // 供应商不下发改配送/取消并标受限；供应商本人正常下发。
         let mut vendor = order(0, 0);
         vendor.vendor_id = Some(7);
-        let a = available_actions(&vendor, false, true);
-        assert!(!a.modify_shipping_info && !a.cancel_order);
+        let a = available_actions(&vendor, false, true, None);
+        assert!(!a.modify_shipping_info && !a.cancel_order && a.vendor_order_restricted);
+        let a = available_actions(&vendor, false, true, Some(8));
+        assert!(!a.modify_shipping_info && !a.cancel_order && a.vendor_order_restricted);
+        let a = available_actions(&vendor, false, true, Some(7));
+        assert!(a.modify_shipping_info && a.cancel_order && !a.vendor_order_restricted);
         let mut vendor_processing = order(2, 2);
         vendor_processing.vendor_id = Some(7);
-        assert!(!available_actions(&vendor_processing, false, true).modify_shipping_info);
+        assert!(!available_actions(&vendor_processing, false, true, None).modify_shipping_info);
+        assert!(available_actions(&vendor_processing, false, true, Some(7)).modify_shipping_info);
+        // 非供应商订单不受操作者作用域影响
+        assert!(!available_actions(&order(0, 0), false, true, Some(7)).vendor_order_restricted);
 
         // 已完成：可再次购买（无在售商品时关闭）
-        let a = available_actions(&order(5, 2), false, true);
+        let a = available_actions(&order(5, 2), false, true, None);
         assert!(a.rebuy);
-        let a = available_actions(&order(5, 2), false, false);
+        let a = available_actions(&order(5, 2), false, false, None);
         assert!(!a.rebuy);
 
         // 已取消 / 无效
-        let a = available_actions(&order(3, 0), false, true);
+        let a = available_actions(&order(3, 0), false, true, None);
         assert!(!a.cancel_order && a.rebuy && a.del_order);
-        let a = available_actions(&order(4, 0), false, true);
+        let a = available_actions(&order(4, 0), false, true, None);
         assert!(a.del_order && !a.rebuy);
     }
 
@@ -276,27 +284,27 @@ mod tests {
         // ⚠️ 早先本测试把两个分支写反了（与服务实现一致地反），此处按 Java 修正。
         let mut o = order(1, 2);
         o.is_store_splited = 1;
-        let a = available_actions(&o, false, true);
+        let a = available_actions(&o, false, true, None);
         assert!(!a.split_order, "is_store_splited=1 必须关闭拆单入口");
         assert!(a.deliver, "is_store_splited=1 时发货入口应保留");
 
         // is_store_splited = 0 → 关闭发货，保留拆分
         let o = order(1, 2);
-        let a = available_actions(&o, false, true);
+        let a = available_actions(&o, false, true, None);
         assert!(a.split_order, "is_store_splited=0 时拆单入口应保留");
         assert!(!a.deliver, "is_store_splited=0 必须关闭发货入口");
 
         // 未支付拆单子单：全只读
         let mut o = order(1, 0);
         o.parent_order_id = Some(9);
-        let a = available_actions(&o, false, true);
+        let a = available_actions(&o, false, true, None);
         let json = serde_json::to_value(&a).unwrap();
         assert!(json.as_object().unwrap().values().all(|v| v == &serde_json::json!(false)));
 
         // 卡密订单（type 8）不再下发售后入口
         let mut o = order(5, 2);
         o.order_type = Some(8);
-        let a = available_actions(&o, false, true);
+        let a = available_actions(&o, false, true, None);
         assert!(!a.to_aftersales && !a.rebuy);
     }
 
@@ -393,6 +401,7 @@ mod tests {
             way_bill: true,
             now: 1_700_000_000,
             offline_claim: None,
+            operator_vendor_id: None,
         });
         assert_eq!(vo.user_address.as_deref(), Some("浙江省 杭州市 文一西路 1 号"));
         // 待支付：支付截止时间 = add_time + 30 分钟
@@ -420,6 +429,7 @@ mod tests {
             way_bill: false,
             now: 1_700_000_000,
             offline_claim: None,
+            operator_vendor_id: None,
         });
         assert_eq!(vo.order_status_name, "已付款，待成团");
         assert_eq!(vo.groupon_promotion_record_id, Some(77));

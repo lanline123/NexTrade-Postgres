@@ -301,8 +301,7 @@ export default function Profile() {
         <TigLayout title={t("个人资料")} borderBottom>
             <View className="profile-edit-main">
                 {profileLoadFailed && (
-                    <View
-                        style={{ padding: "24rpx 30rpx", color: "#e64340", fontSize: "26rpx", textAlign: "center" }}
+                    <View className="um-inline-3b20f49d"
                         onClick={() => void __getProfile()}
                     >
                         {t("资料加载失败，点击重试")}

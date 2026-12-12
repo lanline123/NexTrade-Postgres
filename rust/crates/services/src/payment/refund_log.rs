@@ -325,7 +325,7 @@ fn distinct(ids: impl Iterator<Item = i32>) -> Vec<i32> {
 
 /// 当前秒级时间戳（Java `StringUtils.getCurrentTime()`）。
 fn now_seconds_i32() -> i32 {
-    i32::try_from(now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// `BasePage` → `PageQuery`（`page` 缺省 1；`size` 缺省 15、>`100` 截 100）。

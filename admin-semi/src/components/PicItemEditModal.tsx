@@ -102,7 +102,7 @@ export interface PicItemEditModalProps {
 }
 
 /** 条目级标题颜色预设（用户口径：几种常用默认色平铺 + 末位自定义取色） */
-const TITLE_COLOR_PRESETS = ['#00c455', '#f53f3f', '#ff7d00', '#165dff', '#722ed1', '#333333'];
+const TITLE_COLOR_PRESETS = ['#00c455', '#f53f3f', '#ff7d00', '#1456f0', '#722ed1', '#333333'];
 
 /**
  * 标题颜色行（showTitleColor 开启时渲染）：预设色块一排（选中描边环）

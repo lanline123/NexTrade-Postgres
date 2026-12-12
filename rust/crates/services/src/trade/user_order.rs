@@ -379,7 +379,7 @@ impl UserOrderService {
             }
         }
 
-        let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = nextrade_core::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string();
         Ok(Some(ShippingResult {
             e_business_id: None,
             shipper_code: None,
@@ -448,7 +448,7 @@ impl UserOrderService {
 }
 
 fn now_i32() -> i32 {
-    i32::try_from(now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 快递鸟 SF/KYSY/ZTO 查询所需的手机号后四位。

@@ -16,10 +16,7 @@ fn map_err(e: sqlx::Error) -> Error {
 }
 
 fn now() -> i32 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i32
+    nextrade_core::time::now_seconds_i32()
 }
 
 #[derive(Clone)]

@@ -19,6 +19,11 @@ import SelectDate from "./src/SelectDate";
 import Steps from "./src/Steps";
 
 import "./index.scss";
+import "../../../styles/um-shared.scss";
+
+// T1: 本地时区 yyyy-MM-dd（toISOString 是 UTC，凌晨会差一天）
+const localDateStr = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 interface FormRowProps {
     label?: string;
@@ -174,10 +179,10 @@ export default function UserCertification() {
         // 旧实现同时绑定在「证件有效期」与「营业期限」两组 radio 上，均只重置证件有效期字段；此处逐行保留
         // TODO(MIGRATION)：营业期限变化应重置 operatingTermTypeDate/End，待产品确认
         updateCompanyData("certificateValidityPeriodDate", [
-            new Date().toISOString().split("T")[0],
-            new Date().toISOString().split("T")[0]
+            localDateStr(),
+            localDateStr()
         ]);
-        updateCompanyData("certificateValidityPeriodEnd", new Date().toISOString().split("T")[0]);
+        updateCompanyData("certificateValidityPeriodEnd", localDateStr());
     };
 
     /** 旧 up-form rules（error-type=toast）等价校验，返回第一条错误文案 */
@@ -342,7 +347,7 @@ export default function UserCertification() {
                             <View className="form-list">
                                 <FormRow label={`${t("主体类型")}：`} required>
                                     <View className="sex-box">
-                                        <View className="radio-group" style={{ width: "485rpx", justifyContent: "end" }}>
+                                        <View className="radio-group um-shared-f17fa4c5" >
                                             {companyDataType != 1 && (
                                                 <RadioItem
                                                     checked={formState.type == 1}
@@ -697,7 +702,7 @@ export default function UserCertification() {
                                 <View className="form-title">{t("证件照")}</View>
                                 <FormRow label={`${t("证件照正面：")}`} labelPosition="top" className="noflex">
                                     <Image className="image-box" src={staticResource("common/lock@3x.png")} />
-                                    <View style={{ paddingTop: "10rpx", width: "100%" }}>
+                                    <View className="um-inline-64afcc36" >
                                         <View className="alert-box">
                                             <Text className="alert-icon">!</Text>
                                             <Text className="alert-desc">{t("为了保护个人隐私信息不泄露，该照片不予展示")}</Text>
@@ -706,7 +711,7 @@ export default function UserCertification() {
                                 </FormRow>
                                 <FormRow label={`${t("证件照反面：")}`} labelPosition="top" className="noflex">
                                     <Image className="image-box" src={staticResource("common/lock@3x.png")} />
-                                    <View style={{ paddingTop: "10rpx" }}>
+                                    <View className="um-inline-9102dccb" >
                                         <View className="alert-box">
                                             <Text className="alert-icon">!</Text>
                                             <Text className="alert-desc">{t("为了保护个人隐私信息不泄露，该照片不予展示")}</Text>
@@ -740,7 +745,7 @@ export default function UserCertification() {
                                         <View className="form-input-text right">{formState.companyData.businessLicenseId}</View>
                                     </FormRow>
                                     <FormRow label={`${t("营业期限")}：`}>
-                                        <View className="type-text" style={{ fontSize: "15px" }}>
+                                        <View className="type-text um-inline-5a3930fb" >
                                             {formState.companyData.operatingTermType == 1 ? (
                                                 <>
                                                     {formState.companyData.operatingTermTypeDate[0] + " ～  " + formState.companyData.operatingTermTypeDate[1]}
@@ -801,7 +806,7 @@ export default function UserCertification() {
 
             {!loadStatus && (formState.status == 0 || formState.status == 3) && (
                 <View className="fixed-placeholder">
-                    <View className="fixed-content" style={{ backgroundColor: "#fff" }}>
+                    <View className="fixed-content um-inline-a2ea1d10" >
                         <View className="btn-box">
                             {formState.status == 0 && (
                                 <TigButton2 theme className="btn" onClick={() => handlBtn("next")}>

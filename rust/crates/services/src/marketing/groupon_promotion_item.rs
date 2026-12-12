@@ -75,7 +75,7 @@ impl GrouponPromotionItemService {
         self.check_product_conflicts(product_id, promotion_id, promotion.start_time, promotion.end_time)
             .await?;
 
-        let now_ms = nextrade_common::utils::now_millis();
+        let now_ms = nextrade_common::utils::now_seconds(); // T1：add_time 改秒写（存量毫秒批2甄别）
         let item = build_item(param, 0, now_ms);
         let item_id = self
             .repos
@@ -116,7 +116,7 @@ impl GrouponPromotionItemService {
         self.check_product_conflicts(product_id, promotion_id, promotion.start_time, promotion.end_time)
             .await?;
 
-        let now_ms = nextrade_common::utils::now_millis();
+        let now_ms = nextrade_common::utils::now_seconds(); // T1：add_time 改秒写（存量毫秒批2甄别）
         let mut item = build_item(&param.base, item_id, exist.add_time);
         item.groupon_promotion_item_id = item_id;
         self.repos

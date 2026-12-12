@@ -547,7 +547,7 @@ pub fn to_fen(amount: Decimal) -> i64 {
 /// 发送字节签名 → POST → 响应验签 → 返回响应 JSON 全量。
 async fn post_lkl(cfg: &LakalaConfig, path: &str, req_data: Value) -> Result<Value> {
     let envelope = serde_json::json!({
-        "req_time": chrono::Local::now().format("%Y%m%d%H%M%S").to_string(),
+        "req_time": nextrade_core::time::platform_now().format("%Y%m%d%H%M%S").to_string(),
         "version": "3.0",
         "req_data": req_data,
     });
@@ -619,7 +619,7 @@ pub async fn counter_create(
     notify_url: &str,
     order_info: &str,
 ) -> Result<CounterCreated> {
-    let efficient_time = (chrono::Local::now() + chrono::Duration::hours(2))
+    let efficient_time = (nextrade_core::time::platform_now() + chrono::Duration::hours(2))
         .format("%Y%m%d%H%M%S")
         .to_string();
     let req_data = serde_json::json!({

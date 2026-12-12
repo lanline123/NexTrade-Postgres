@@ -171,8 +171,10 @@ impl ShopRepository {
                 status = COALESCE($8, status),
                 shop_detailed_address = COALESCE($9, shop_detailed_address),
                 shop_longitude = COALESCE($10, shop_longitude),
-                shop_latitude = COALESCE($11, shop_latitude)
-             WHERE shop_id = $12",
+                shop_latitude = COALESCE($11, shop_latitude),
+                sms_mobile_area_code = COALESCE($12, sms_mobile_area_code),
+                sms_mobile = COALESCE($13, sms_mobile)
+             WHERE shop_id = $14",
         )
         .bind(dto.shop_title.as_deref())
         .bind(dto.shop_logo.as_deref())
@@ -185,6 +187,8 @@ impl ShopRepository {
         .bind(dto.shop_detailed_address.as_deref())
         .bind(dto.shop_longitude)
         .bind(dto.shop_latitude)
+        .bind(dto.sms_mobile_area_code.as_deref())
+        .bind(dto.sms_mobile.as_deref())
         .bind(dto.shop_id)
         .execute(&self.pool)
         .await
@@ -764,10 +768,7 @@ impl ShopRepository {
 
 /// 当前秒级时间戳（`shop_account_log.add_time` 等库列单位为秒）。
 fn now_seconds() -> i32 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i32)
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 排序白名单：属性名/列名 → 列名；未知回落主键，方向非 `asc` 即 \"desc\"。

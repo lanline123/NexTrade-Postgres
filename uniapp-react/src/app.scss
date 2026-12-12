@@ -7,6 +7,12 @@ page {
     background-color: #f5f5f5;
     color: #333;
     box-sizing: border-box;
+    /* U-S 主题打通兜底：NutUI 品牌变量默认对齐主题默认红（theme store 回落 --general
+       #ff4444），替代 NutUI 自带 #fa2c19；后台下发主题色后由 TigLayout 根节点注入的
+       nutuiThemeVars(themeStyle) 覆盖（弹层 portal 到 page 根时用此处兜底）。 */
+    --nutui-brand-color: #ff4444;
+    --nutui-brand-color-start: #ff7c7c;
+    --nutui-brand-color-end: #cc3636;
 }
 
 view {
@@ -94,4 +100,160 @@ view {
    小程序端预览为系统级页面，本规则无对应节点、无副作用。 */
 .preview-image {
     z-index: 10001 !important;
+}
+
+/* ===== U-S 全局补齐（2026-12-13）：对照 v6 App.vue <style> + static/css/style.css，
+   数值逐字平移、不改视觉数值；此前各页自补的同名定义与全局并存，本批只删与全局
+   逐字一致的工具类副本，数值不同的局部覆盖保留（页面 scss 后加载、同特异性胜出）。
+   未平移项及理由见 REPORT：button 元素重置（NutUI 按钮基线冲突）、.sku-card/
+   .empty-box（局部定义与全局数值不同，全局叠加会改现行视觉）、uview 专属类。 */
+page {
+    font-family:
+        PingFang SC,
+        Microsoft Yahei,
+        Avenir,
+        Segoe UI,
+        Hiragino Sans GB,
+        STHeiti,
+        "Microsoft Sans Serif",
+        WenQuanYi Micro Hei,
+        sans-serif;
+    word-break: normal;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    -webkit-tap-highlight-color: transparent;
+}
+.acea-row {
+    display: flex;
+    flex-wrap: wrap;
+}
+.acea-row.row-top {
+    align-items: flex-start;
+}
+.acea-row.row-middle {
+    align-items: center;
+}
+.acea-row.row-bottom {
+    align-items: flex-end;
+}
+.acea-row.row-left {
+    justify-content: flex-start;
+}
+.acea-row.row-center {
+    justify-content: center;
+}
+.acea-row.row-right {
+    justify-content: flex-end;
+}
+.acea-row.row-between {
+    justify-content: space-between;
+}
+.acea-row.row-around {
+    justify-content: space-around;
+}
+.acea-row.row-column {
+    flex-direction: column;
+}
+.acea-row.row-column-between {
+    flex-direction: column;
+    justify-content: space-between;
+}
+.acea-row.row-column-around {
+    flex-direction: column;
+    justify-content: space-around;
+}
+.acea-row.row-center-wrapper {
+    align-items: center;
+    justify-content: center;
+}
+.acea-row.row-between-wrapper {
+    align-items: center;
+    justify-content: space-between;
+}
+.font-color {
+    color: #fc4141 !important;
+}
+.bg-color {
+    background-color: #e93323 !important;
+}
+.icon-color {
+    color: #ff3c2b;
+}
+.cart-color {
+    color: #ff3700 !important;
+    border: 0.0833rem solid #ff3700 !important;
+}
+.navigator-hover {
+    background: none;
+    opacity: 1;
+}
+.mask {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #000;
+    opacity: 0.5;
+    z-index: 5;
+}
+@keyframes load {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+.loadingpic {
+    animation: load 3s linear 1s infinite;
+}
+.loading-list {
+    animation: load linear 1s infinite;
+    font-size: 40rpx;
+    margin-right: 22rpx;
+}
+.align-baseline {
+    align-items: baseline;
+}
+.sticky {
+    position: sticky;
+    z-index: 50;
+    top: 0;
+}
+.gift-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-size: 23rpx;
+    padding: 3rpx 8rpx;
+    background-color: var(--main-bg);
+    color: var(--main-text);
+    border-radius: 0 var(--tag-round-border-radius, 83.25rem) var(--tag-round-border-radius, 83.25rem) 0;
+}
+.popup-title {
+    font-size: 32rpx;
+    font-weight: bold;
+    text-align: left;
+    height: 123rpx;
+    line-height: 123rpx;
+    padding-left: 30rpx;
+    background: #fff;
+}
+.base-button {
+    border-radius: 50rpx;
+    background-color: #ee0a24;
+    color: #fff;
+    font-size: 26rpx;
+}
+.base-button-hover {
+    opacity: 0.7;
+}
+.button-position {
+    position: fixed;
+    bottom: 30rpx;
+    left: 0;
+    right: 0;
+    padding: 0 30rpx;
+    box-sizing: content-box;
 }

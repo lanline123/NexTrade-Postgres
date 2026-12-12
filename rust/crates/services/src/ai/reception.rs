@@ -96,6 +96,12 @@ pub cooldown_minutes: i64,
 pub max_miss: i32,
 pub sensitive_words: Vec<String>,
 pub welcome_text: String,
+/// 客服形象（B-AI session 下发；店铺 ai_kefu_config 列可覆盖）。
+pub bot_name: String,
+pub bot_avatar: String,
+/// 人工服务时间文案（如「9:00-18:00」）与是否展示（ServiceTimeBar）。
+pub human_hours: String,
+pub service_time_show: bool,
 }
 
 impl Default for PlatformReception {
@@ -107,6 +113,10 @@ cooldown_minutes: DEFAULT_COOLDOWN_MINUTES,
 max_miss: DEFAULT_MAX_MISS,
 sensitive_words: Vec::new(),
 welcome_text: "您好，我是 AI 客服，有什么可以帮您？".to_string(),
+bot_name: "AI客服".to_string(),
+bot_avatar: String::new(),
+human_hours: String::new(),
+service_time_show: false,
 }
 }
 }
@@ -146,6 +156,20 @@ if!t.trim().is_empty() {
 out.welcome_text = t.trim().chars().take(500).collect();
 }
 }
+if let Some(t) = v.get("botName").and_then(Value::as_str) {
+if !t.trim().is_empty() {
+out.bot_name = t.trim().chars().take(50).collect();
+}
+}
+if let Some(t) = v.get("botAvatar").and_then(Value::as_str) {
+out.bot_avatar = t.trim().chars().take(500).collect();
+}
+if let Some(t) = v.get("humanHours").and_then(Value::as_str) {
+out.human_hours = t.trim().chars().take(100).collect();
+}
+if let Some(b) = v.get("serviceTimeShow").and_then(Value::as_bool) {
+out.service_time_show = b;
+}
 out
 }
 
@@ -158,6 +182,10 @@ json!({
 "maxMiss": self.max_miss,
 "sensitiveWords": self.sensitive_words,
 "welcomeText": self.welcome_text,
+"botName": self.bot_name,
+"botAvatar": self.bot_avatar,
+"humanHours": self.human_hours,
+"serviceTimeShow": self.service_time_show,
 })
 }
 }
@@ -410,6 +438,39 @@ cycle_ended: bool,
 idle_seconds: i64,
 ) -> bool {
 let cfg = self.effective(shop_id).await;
+// 没人在线卡待选时买家直接打字（B-AI，v6 Q8）：AI 还能用按继续问
+// （清待选态、落到下方判定续接待），不能用按留言（进待接入、人工口径）。
+if let Some(cid) = conversation_id {
+let pending: bool = sqlx::query_scalar::<_, Option<i32>>(
+"SELECT ai_leave_message::int FROM im_conversation WHERE id = $1 AND ai_status = 2",
+)
+.bind(cid)
+.fetch_optional(self.pool())
+.await
+.ok()
+.flatten()
+.flatten()
+.unwrap_or(0)
+== 1;
+if pending {
+if cfg.enabled && self.ai_available(shop_id).await {
+let _ = sqlx::query(
+"UPDATE im_conversation SET ai_leave_message = 0, ai_miss_count = 0 WHERE id = $1",
+)
+.bind(cid)
+.execute(self.pool())
+.await;
+} else {
+let _ = sqlx::query(
+"UPDATE im_conversation SET ai_leave_message = 2 WHERE id = $1",
+)
+.bind(cid)
+.execute(self.pool())
+.await;
+return false;
+}
+}
+}
 if!cfg.enabled {
 return false;
 }
@@ -493,7 +554,7 @@ let now = super::now_secs();
 let _ = sqlx::query(
 "UPDATE im_conversation
 SET ai_status = 1, ai_cycle_start = CASE WHEN ai_status = 1 THEN ai_cycle_start ELSE $2 END,
-ai_miss_count = CASE WHEN ai_status = 1 THEN ai_miss_count ELSE 0 END,
+ai_miss_count = CASE WHEN ai_status = 1 THEN ai_miss_count ELSE 0 END, ai_leave_message = 0,
 ai_handoff_reason = '', last_servant_id = 0, status = 1, last_update_time = $2
 WHERE id = $1 AND COALESCE(is_delete, 0) = 0",
 )
@@ -503,7 +564,28 @@ WHERE id = $1 AND COALESCE(is_delete, 0) = 0",
 .await;
 if!was_active {
 let cfg = self.effective(shop_id).await;
-self.insert_ai_message(conversation_id, shop_id, user_id, &cfg.welcome_text)
+// 欢迎卡下发（B-AI，照 v6 welcome 卡）：content.card + extend.welcome，
+// 欢迎语不可评价（canFeedback=false）；问题取知识库启用条目。
+let faqs: Vec<Value> = sqlx::query_as::<_, (i64, String)>(
+"SELECT id, question FROM ai_knowledge WHERE status = 1 AND shop_id IN (0, $1) \
+ORDER BY (shop_id = $1) DESC, id ASC LIMIT 6",
+)
+.bind(shop_id)
+.fetch_all(self.pool())
+.await
+.unwrap_or_default()
+.into_iter()
+.map(|(id, q)| json!({"questionId": id, "question": q}))
+.collect();
+let card = json!({
+"kind": "welcome", "version": 1,
+"greeting": cfg.welcome_text, "text": cfg.welcome_text,
+"questions": faqs, "foldCount": 3,
+});
+self.insert_ai_card(
+conversation_id, shop_id, user_id, &cfg.welcome_text, Some(card),
+json!({"ai": true, "welcome": true, "canFeedback": false}),
+)
 .await;
 }
 !was_active
@@ -561,9 +643,11 @@ let _ = sqlx::query(
 }
 return Ok(());
 }
+push_ai_typing(user_id, conversation_id, true);
 let answer = self
 .generate(shop_id, user_id, conversation_id, &kb_block)
 .await;
+push_ai_typing(user_id, conversation_id, false);
 match answer {
 Ok(Some(text)) => {
 // 生成期间人工可能已接入，落库前复查。
@@ -772,8 +856,35 @@ self.log_decision(shop_id, conversation_id, reason, self.effective(shop_id).awai
 // 复用既有分配口径（手动接入队列/老客户优先/接待数最少）+ 摘要带入。
 let summary = self.recent_summary(conversation_id, shop_id).await;
 let im = ImMessageService::new(self.repos.clone());
-im.handoff_as_user(user_id, shop_id, summary.as_deref(), None)
+let outcome = im
+.handoff_as_user(user_id, shop_id, summary.as_deref(), None)
 .await?;
+// 没人在线（B-AI，照 v6 offline 卡）：会话进待选态，下发留言/继续问卡，
+// 买家二选一走 /ai/leaveMessage | /ai/continueBot；排队/已接入不下卡。
+if outcome.reception == "offline" {
+let _ = sqlx::query(
+"UPDATE im_conversation SET ai_status = 2, ai_leave_message = 1 WHERE id = $1",
+)
+.bind(conversation_id)
+.execute(self.pool())
+.await;
+let card = json!({
+"kind": "offline", "version": 1,
+"title": "当前没有客服在线",
+"desc": "您可以留言，客服上线后回复您；也可以继续问AI客服。",
+"state": "pending", "stateText": "",
+"buttons": [
+{"type": "leaveMessage", "text": "留言", "primary": true},
+{"type": "continueBot", "text": "继续问AI客服", "primary": false},
+],
+});
+self.insert_ai_card(
+conversation_id, shop_id, user_id,
+"当前没有客服在线，您可以留言或继续问AI客服。", Some(card),
+json!({"ai": true, "canFeedback": false}),
+)
+.await;
+}
 Ok(())
 }
 
@@ -805,13 +916,46 @@ Some(lines.join("\n"))
 }
 
 /// AI 消息落库（type=2、servant_id=0）+ WS 推买家。
+/// 普通回复 extend 带 canFeedback + aiCycleStart（B-AI 反馈守卫依据）。
 async fn insert_ai_message(&self, conversation_id: i32, shop_id: i32, user_id: i32, text: &str) {
+let cycle: i64 = sqlx::query_scalar(
+"SELECT COALESCE(ai_cycle_start,0) FROM im_conversation WHERE id = $1",
+)
+.bind(conversation_id)
+.fetch_optional(self.pool())
+.await
+.ok()
+.flatten()
+.unwrap_or(0);
+self.insert_ai_card(
+conversation_id, shop_id, user_id, text, None,
+json!({"ai": true, "canFeedback": true, "aiCycleStart": cycle}),
+)
+.await;
+}
+
+/// 带卡片的 AI 消息落库：卡片放 content.card（前端 aiCardOf 识别），
+/// extend 由调用方定（欢迎/离线卡 canFeedback=false）。
+async fn insert_ai_card(
+&self,
+conversation_id: i32,
+shop_id: i32,
+user_id: i32,
+text: &str,
+card: Option<Value>,
+extend: Value,
+) {
 let now = super::now_secs();
-let content = json!({"messageType": "text", "content": text}).to_string();
+let mut content_v = json!({"messageType": "text", "content": text});
+if let Some(card) = card {
+content_v["card"] = card;
+}
+let content = content_v.to_string();
+let extend_s = extend.to_string();
 let inserted: std::result::Result<Option<i32>, sqlx::Error> = sqlx::query_scalar(
 "INSERT INTO im_message (conversation_id, content, message_type, \"type\", user_id,
 servant_id, send_time, shop_id, user_from, is_read, status, extend)
-VALUES ($1, $2, 'text', 2, $3, 0, $4, $5, '', 0, 1, '{\"ai\":true}')
+VALUES ($1, $2, 'text', 2, $3, 0, $4, $5, '', 0, 1, $6)
 RETURNING id",
 )
 .bind(conversation_id)
@@ -819,6 +963,7 @@ RETURNING id",
 .bind(user_id)
 .bind(now)
 .bind(shop_id)
+.bind(&extend_s)
 .fetch_optional(self.pool())
 .await;
 if let Ok(Some(id)) = inserted {
@@ -834,14 +979,14 @@ let payload = json!({
 "data": [{
 "id": id,
 "conversationId": conversation_id,
-"content": {"messageType": "text", "content": text},
+"content": content_v,
 "messageType": "text",
 "type": 2,
 "userId": user_id,
 "servantId": 0,
 "shopId": shop_id,
 "sendTime": now,
-"extend": "{\"ai\":true}",
+"extend": extend_s,
 }],
 })
 .to_string();
@@ -921,6 +1066,20 @@ if!t.trim().is_empty() {
 platform.welcome_text = t.trim().chars().take(500).collect();
 }
 }
+if let Some(t) = body.get("botName").and_then(Value::as_str) {
+if !t.trim().is_empty() {
+platform.bot_name = t.trim().chars().take(50).collect();
+}
+}
+if let Some(t) = body.get("botAvatar").and_then(Value::as_str) {
+platform.bot_avatar = t.trim().chars().take(500).collect();
+}
+if let Some(t) = body.get("humanHours").and_then(Value::as_str) {
+platform.human_hours = t.trim().chars().take(100).collect();
+}
+if let Some(b) = body.get("serviceTimeShow").and_then(Value::as_bool) {
+platform.service_time_show = b;
+}
 self.repos
 .system
 .config_basic
@@ -965,6 +1124,20 @@ WHERE id = $1 AND COALESCE(ai_status, 0) = 1",
 .bind(conversation_id)
 .execute(&repos.pool)
 .await;
+}
+
+/// aiTyping 推送（B-AI，照 v6 AiReceptionEvents）：生成前 true、落库前 false，
+/// 前端据此显示「AI 正在输入」；WS 未连时静默丢弃不影响回复落库。
+pub fn push_ai_typing(user_id: i32, conversation_id: i32, typing: bool) {
+let payload = json!({
+"type": "aiTyping",
+"data": {"conversationId": conversation_id, "typing": typing},
+})
+.to_string();
+nextrade_security::ws_registry::send_to_user(
+&nextrade_security::ws_registry::user_key(false, &user_id.to_string()),
+&payload,
+);
 }
 
 fn extract_text(content: Option<&str>) -> Option<String> {

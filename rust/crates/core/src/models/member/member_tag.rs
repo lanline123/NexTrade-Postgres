@@ -168,7 +168,7 @@ pub fn format_create_time(secs: Option<i64>) -> String {
         // Java: `timestamp > 0` 之外的分支 → `gen.writeString("")`
         return String::new();
     }
-    match chrono::FixedOffset::east_opt(8 * 3600).and_then(|tz| tz.timestamp_opt(secs, 0).single())
+    match crate::time::platform_offset_opt().and_then(|tz| tz.timestamp_opt(secs, 0).single())
     {
         Some(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         // Java 的 catch 分支「解析失败原样输出」；对合法 i64 秒数不可达，

@@ -209,6 +209,14 @@ pub const BIZ_USE_COUPON: &str = "useCoupon";
 pub const BIZ_MEMBER_WITHDRAWAL_ENABLED: &str = "memberWithdrawalEnabled";
 /// `SettingsEnum.COMMISSION_WITHDRAWAL_ENABLED.bizCode`
 pub const BIZ_COMMISSION_WITHDRAWAL_ENABLED: &str = "commissionWithdrawalEnabled";
+/// `SettingsEnum.MEMBER_WITHDRAWAL_RECEIPT_METHOD.bizCode`（JSON 数组）
+pub const BIZ_MEMBER_WITHDRAWAL_RECEIPT_METHOD: &str = "memberWithdrawalReceiptMethod";
+/// `SettingsEnum.MEMBER_WITHDRAWAL_DESCRIPTION.bizCode`
+pub const BIZ_MEMBER_WITHDRAWAL_DESCRIPTION: &str = "memberWithdrawalDescription";
+/// `SettingsEnum.COMMISSION_WITHDRAWAL_RECEIPT_METHOD.bizCode`（JSON 数组，R8 下发申请端）
+pub const BIZ_COMMISSION_WITHDRAWAL_RECEIPT_METHOD: &str = "commissionWithdrawalReceiptMethod";
+/// `SettingsEnum.COMMISSION_WITHDRAWAL_DESCRIPTION.bizCode`（R8 下发申请端）
+pub const BIZ_COMMISSION_WITHDRAWAL_DESCRIPTION: &str = "commissionWithdrawalDescription";
 /// `SettingsEnum.PRODUCT_RAW_IMAGE_DOWNLOAD_ENABLED.bizCode`
 /// —— 商品原图批量下载总开关（0-关闭，1-开启）。
 pub const BIZ_PRODUCT_RAW_IMAGE_DOWNLOAD_ENABLED: &str = "productRawImageDownloadEnabled";
@@ -702,10 +710,16 @@ pub struct InitConfigSettingsVO {
     pub use_coupon: Option<i32>,
     /// 会员余额提现开关（`memberWithdrawalEnabled`）
     pub member_withdrawal_enabled: Option<i32>,
-    /// 会员余额/佣金提现到账方式（`memberWithdrawalReceiptMethod`，JSON_ARRAY）
+    /// 会员余额提现到账方式（`memberWithdrawalReceiptMethod`，JSON_ARRAY）
     pub member_withdrawal_receipt_method: Option<serde_json::Value>,
+    /// 会员余额提现说明（`memberWithdrawalDescription`，R8 补装配下发）
+    pub member_withdrawal_description: Option<String>,
     /// 分销佣金提现开关（`commissionWithdrawalEnabled`）
     pub commission_withdrawal_enabled: Option<i32>,
+    /// 分销佣金提现到账方式（`commissionWithdrawalReceiptMethod`，JSON_ARRAY，R8）
+    pub commission_withdrawal_receipt_method: Option<serde_json::Value>,
+    /// 分销佣金提现说明（`commissionWithdrawalDescription`，R8）
+    pub commission_withdrawal_description: Option<String>,
 
     // *** Unknown ***
     /// 公司地址（`companyAddress`）
@@ -1440,6 +1454,24 @@ pub fn assemble_base(ctx: &BaseContext) -> serde_json::Map<String, serde_json::V
         "commissionWithdrawalEnabled".into(),
         opt_str(get_str(cfgs, BIZ_COMMISSION_WITHDRAWAL_ENABLED)),
     );
+    // 提现方式/说明下发申请端（R8；会员组此前同样未下发，一并补齐。
+    // 方式为 JSON 数组，解析失败/缺失下发 null，前端按未配置兜底）
+    m.insert(
+        "memberWithdrawalReceiptMethod".into(),
+        json_array_or_null(cfgs, BIZ_MEMBER_WITHDRAWAL_RECEIPT_METHOD),
+    );
+    m.insert(
+        "memberWithdrawalDescription".into(),
+        opt_str(get_str(cfgs, BIZ_MEMBER_WITHDRAWAL_DESCRIPTION)),
+    );
+    m.insert(
+        "commissionWithdrawalReceiptMethod".into(),
+        json_array_or_null(cfgs, BIZ_COMMISSION_WITHDRAWAL_RECEIPT_METHOD),
+    );
+    m.insert(
+        "commissionWithdrawalDescription".into(),
+        opt_str(get_str(cfgs, BIZ_COMMISSION_WITHDRAWAL_DESCRIPTION)),
+    );
 
     // 基础 API 公司数据：`type` 空 ⇒ 2
     m.insert(
@@ -1606,6 +1638,18 @@ pub fn opt_str(v: Option<String>) -> serde_json::Value {
     match v {
         Some(s) => serde_json::Value::String(s),
         None => serde_json::Value::Null,
+    }
+}
+
+/// 配置值解析为 JSON 数组下发（R8 提现方式）；缺失/非数组 ⇒ null，
+/// 前端据此按「未配置」兜底（与后端门禁 `receipt_method_allowed` 同口径）。
+#[must_use]
+pub fn json_array_or_null(cfgs: &ConfigIndex, biz_code: &str) -> serde_json::Value {
+    match get_str(cfgs, biz_code)
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+    {
+        Some(v @ serde_json::Value::Array(_)) => v,
+        _ => serde_json::Value::Null,
     }
 }
 

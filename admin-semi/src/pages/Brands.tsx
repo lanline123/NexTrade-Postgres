@@ -19,6 +19,7 @@ import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import type { BrandRow } from '../types';
 import ImageUploader from '../components/ImageUploader';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -165,7 +166,7 @@ export default function Brands() {
   }, [reloadKey]);
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除品牌'),
       content: t('确定删除选中的 {count} 个品牌？', { count: ids.length }),
       onOk: async () => {
@@ -182,7 +183,7 @@ export default function Brands() {
   };
 
   const updateFirstWord = () => {
-    Modal.confirm({
+    confirmAction({
       title: t('更新品牌首字母'),
       content: t('将根据品牌名称重新计算所有品牌首字母，是否继续？'),
       onOk: async () => {
@@ -225,7 +226,7 @@ export default function Brands() {
   };
 
   const removeBrand = (record: BrandRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除品牌'),
       content: t('确定删除品牌「{name}」？', { name: record.brandName }),
       onOk: async () => {

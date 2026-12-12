@@ -31,16 +31,6 @@
 }
 
 /* 旧 App.vue 全局 .gift-text（详情页 scoped 未定义，迁移随页面补齐） */
-.gift-text {
-    position: absolute;
-    top: 0;
-    left: 0;
-    font-size: 23rpx;
-    padding: 3rpx 8rpx;
-    background-color: var(--main-bg);
-    color: var(--main-text);
-    border-radius: 0 var(--tag-round-border-radius, 83.25rem) var(--tag-round-border-radius, 83.25rem) 0;
-}
 
 .extraskudata-box {
     display: flex;
@@ -848,4 +838,49 @@
         width: 100%;
         height: 0;
     }
+}
+/* U-M 内联样式迁回（数值不变） */
+.um-inline-0d06bde8.um-inline-0d06bde8 {
+    border: 2rpx solid #ddd;
+    color: #666;
+    border-radius: 10rpx;
+    padding: 12rpx 26rpx;
+    font-size: 26rpx;
+    margin-left: 16rpx;
+}
+.um-inline-27845d1d.um-inline-27845d1d {
+    padding-top: calc(100rpx + var(--safe-bottom));
+}
+.um-inline-7951fa3c.um-inline-7951fa3c {
+    font-size: 26rpx;
+    color: #666;
+    margin-top: 10rpx;
+}
+.um-inline-b023aeb4.um-inline-b023aeb4 {
+    height: 100%;
+}
+.um-inline-b63ad5fe.um-inline-b63ad5fe {
+    background: #65c4aa;
+    color: #fff;
+    border-radius: 10rpx;
+    padding: 12rpx 26rpx;
+    font-size: 26rpx;
+}
+.um-inline-ceac33f7.um-inline-ceac33f7 {
+    margin-left: 16rpx;
+    font-size: 26rpx;
+    color: #666;
+}
+.um-inline-d86058ca.um-inline-d86058ca {
+    margin-right: 10rpx;
+}
+.um-inline-dce400dc.um-inline-dce400dc {
+    font-size: 26rpx;
+    color: #999;
+    margin-top: 8rpx;
+}
+.um-inline-fd52a52d.um-inline-fd52a52d {
+    display: flex;
+    flex-direction: row;
+    margin-top: 18rpx;
 }

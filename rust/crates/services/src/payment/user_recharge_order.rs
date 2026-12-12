@@ -271,6 +271,12 @@ impl UserRechargeOrderService {
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
         tracing::info!("充值单 {order_id} 渠道回调结算入账完成: credit={credit}");
+        // 微信小程序充值虚拟发货上报（原版有·v6.0.1）：入账提交后触发，
+        // 非微信支付/未配置时上报链内部明确跳过，不阻塞入账。
+        crate::trade::wechat_shipping::WechatShippingService::trigger_recharge(
+            self.repos.clone(),
+            order_id,
+        );
         Ok(true)
     }
 

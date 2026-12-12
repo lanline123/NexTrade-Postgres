@@ -93,6 +93,9 @@ use nextrade_core::models::system::config_client::{
     DEFAULT_PRODUCT_RAW_IMAGE_DOWNLOAD_CHANNELS, DEFAULT_PRODUCT_RAW_IMAGE_DOWNLOAD_SCOPES,
     BIZ_PRODUCT_RAW_IMAGE_DOWNLOAD_ENABLED, BIZ_PRODUCT_RAW_IMAGE_DOWNLOAD_SCOPES,
     BIZ_OPEN_WECHAT_OAUTH, BIZ_GOOGLE_LOGIN_ON, BIZ_FACEBOOK_LOGIN_ON, BIZ_TWITTER_LOGIN_ON,
+    BIZ_COMMISSION_WITHDRAWAL_DESCRIPTION, BIZ_COMMISSION_WITHDRAWAL_ENABLED,
+    BIZ_COMMISSION_WITHDRAWAL_RECEIPT_METHOD, BIZ_MEMBER_WITHDRAWAL_DESCRIPTION,
+    BIZ_MEMBER_WITHDRAWAL_ENABLED, BIZ_MEMBER_WITHDRAWAL_RECEIPT_METHOD, json_array_or_null,
     DEFAULT_AUTO_REDIRECT,
     DEFAULT_HEADER_STYLE, MOBILE_SEARCH_STYLE_DEFAULT_RAW,
 };
@@ -756,6 +759,28 @@ pub fn assemble_init_config_settings(configs: &ConfigIndex) -> InitConfigSetting
     vo.use_surplus = get_int(configs, BIZ_USE_SURPLUS);
     vo.use_points = get_int(configs, BIZ_USE_POINTS);
     vo.use_coupon = get_int(configs, BIZ_USE_COUPON);
+    // 提现设置下发申请端（R8）：会员/佣金开关+收款方式+说明此前均未
+    // 装配（VO 恒 null，前端只能兜底）；方式解析为 JSON 数组、缺失
+    // 下发 null，与后端门禁口径一致。
+    vo.member_withdrawal_enabled = get_int(configs, BIZ_MEMBER_WITHDRAWAL_ENABLED);
+    vo.member_withdrawal_receipt_method = match json_array_or_null(
+        configs,
+        BIZ_MEMBER_WITHDRAWAL_RECEIPT_METHOD,
+    ) {
+        serde_json::Value::Null => None,
+        v => Some(v),
+    };
+    vo.member_withdrawal_description = get_str(configs, BIZ_MEMBER_WITHDRAWAL_DESCRIPTION);
+    vo.commission_withdrawal_enabled = get_int(configs, BIZ_COMMISSION_WITHDRAWAL_ENABLED);
+    vo.commission_withdrawal_receipt_method = match json_array_or_null(
+        configs,
+        BIZ_COMMISSION_WITHDRAWAL_RECEIPT_METHOD,
+    ) {
+        serde_json::Value::Null => None,
+        v => Some(v),
+    };
+    vo.commission_withdrawal_description =
+        get_str(configs, BIZ_COMMISSION_WITHDRAWAL_DESCRIPTION);
     vo.show_selled_count = get_int(configs, "showSelledCount");
     vo.show_marketprice = get_int(configs, "showMarketprice");
     // H5 推荐组件显示条件：缺这两个字段会导致“猜你喜欢”整块被隐藏。

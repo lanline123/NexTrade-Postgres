@@ -397,6 +397,7 @@ impl OrderAdminService {
                     way_bill: false,
                     now,
                     offline_claim: None,
+                    operator_vendor_id: None,
                 });
                 for item in order_items {
                     rows.push(OrderExportRowVO {

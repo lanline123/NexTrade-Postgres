@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import TplDataEditor from '../components/TplDataEditor';
+import { confirmDelete } from '../framework/confirm';
 
 interface TplRow {
   tplId: number;
@@ -87,7 +88,7 @@ export default function AttributesTemplates() {
   ];
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除属性模板'),
       content: t('确定删除选中的 {count} 个模板？', { count: ids.length }),
       onOk: async () => {

@@ -20,6 +20,7 @@ import {
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import './groupon-item-manager.css';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -177,10 +178,9 @@ export default function GrouponItemManager({
 
   const remove = (row: GrouponItemRow) => {
     const key = itemKey(row);
-    Modal.confirm({
+    confirmDelete({
       title: t('确认移除该拼团商品？'),
       content: row.productName || '',
-      okButtonProps: { type: 'danger', theme: 'solid' },
       onOk: async () => {
         setRemovingId(key);
         try {

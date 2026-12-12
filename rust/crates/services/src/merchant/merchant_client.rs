@@ -150,7 +150,7 @@ pub fn validate_license_upload(byte_len: usize, content_type: Option<&str>) -> R
 /// （Java 一般不会遇到，属防御性处理）。
 #[must_use]
 pub fn fmt_datetime(secs: i64) -> String {
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -252,7 +252,7 @@ fn to_json<T: serde::Serialize>(value: &T) -> String {
 
 /// 当前秒级时间戳（`i32`，对应 `merchant_apply.add_time` / `audit_time` 的 `int` 列）。
 fn now_secs_i32() -> i32 {
-    i32::try_from(chrono::Utc::now().timestamp()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 按 Java `MerchantApplyApplyParam#createMerchantApply` 构造待落库实体。

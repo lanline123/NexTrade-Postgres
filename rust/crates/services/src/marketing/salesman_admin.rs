@@ -441,7 +441,7 @@ fn to_user_base(u: &SalesmanUserRow) -> UserBaseVO {
 }
 
 fn now_secs_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 use nextrade_core::models::marketing::salesman_admin::{
@@ -867,7 +867,7 @@ fn to_public_user_vo(u: &PublicUserRow, distribution_register_time: Option<i32>)
 fn today_begin_secs() -> i64 {
     use chrono::TimeZone;
     let now = nextrade_common::utils::now_seconds() as i64;
-    let Some(tz) = chrono::FixedOffset::east_opt(8 * 3600) else {
+    let Some(tz) = nextrade_core::time::platform_offset_opt() else {
         return now;
     };
     tz.timestamp_opt(now, 0)

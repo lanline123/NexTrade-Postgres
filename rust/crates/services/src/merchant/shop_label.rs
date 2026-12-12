@@ -107,7 +107,7 @@ fn display_label_name(label_name: &str, scope_text: &str) -> String {
 }
 
 fn now_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 批量取多家店铺的**启用中**标签（按标签排序、id 稳定排序）。

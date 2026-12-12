@@ -505,7 +505,7 @@ impl SeoService {
     /// 收录检查（同步，单项超时 5 秒，不跟随跳转；v6 六项）。
     pub async fn indexing_check(&self) -> Result<SeoIndexingCheckVO> {
         let cfg = self.seo_config().await?;
-        let checked_at = chrono::FixedOffset::east_opt(8 * 3600)
+        let checked_at = nextrade_core::time::platform_offset_opt()
             .map(|tz| chrono::Utc::now().with_timezone(&tz).format("%Y-%m-%d %H:%M:%S").to_string())
             .unwrap_or_default();
         let Some(base) = normalize_pc_origin(cfg.get("pcDomain").map(String::as_str)) else {

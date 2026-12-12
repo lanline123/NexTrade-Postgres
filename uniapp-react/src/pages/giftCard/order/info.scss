@@ -1,24 +1,6 @@
 /* === 礼品卡订单详情（旧 pages/giftCard/order/info.vue scoped 样式逐条平移，去 scoped / :deep 平铺） === */
 
 /* 旧 App.vue 全局工具类（目标工程未全局注册，本页按原名等价补齐） */
-.line1 {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.line2 {
-    word-break: break-all;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-.flex {
-    display: flex;
-}
-.justify-between {
-    justify-content: space-between;
-}
 
 .bg {
     position: absolute;

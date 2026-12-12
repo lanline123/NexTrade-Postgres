@@ -15,11 +15,15 @@ on:
     branches: [main, master]
     paths:
       - 'rust/crates/**'
+      - 'rust/migrations/**'
+      - 'tools/check-migration-time.py'
       - '.github/workflows/**'
   pull_request:
     branches: [main, master]
     paths:
       - 'rust/crates/**'
+      - 'rust/migrations/**'
+      - 'tools/check-migration-time.py'
       - '.github/workflows/**'
   workflow_dispatch:
 
@@ -38,6 +42,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Migration time-column lint (T1)
+        run: python3 tools/check-migration-time.py rust/migrations
 
       - name: Install system dependencies
         run: |

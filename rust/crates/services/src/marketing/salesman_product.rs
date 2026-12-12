@@ -160,7 +160,11 @@ impl SalesmanProductService {
         let entity = SalesmanProduct {
             salesman_product_id: id,
             product_id: Some(param.product_id.unwrap_or_default()),
-            is_join: Some(if param.is_join.unwrap_or(false) { 1 } else { 0 }),
+            // R9：isJoin 省略保持原状态，显式传值才改
+            is_join: param
+                .is_join
+                .map(|v| if v { 1 } else { 0 })
+                .or(old.is_join),
             commission_type: param.commission_type,
             commission_data: Some(param.commission_json()),
             add_time: old.add_time,
@@ -449,7 +453,7 @@ pub fn commission_amount(price: Decimal, rate: &str) -> String {
 }
 
 fn now_seconds_i32() -> i32 {
-    i32::try_from(now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 fn to_page_query(page: Option<i64>, size: Option<i64>) -> nextrade_core::types::PageQuery {

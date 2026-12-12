@@ -680,7 +680,7 @@ fn build_vo(
 
 /// 当前 Unix 秒（`cart.update_time` 为 `int unsigned` 秒级时间戳）。
 fn now_secs_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 #[cfg(test)]

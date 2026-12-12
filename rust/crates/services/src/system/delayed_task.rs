@@ -125,7 +125,7 @@ pub fn backoff_seconds(fail_count: i32) -> i64 {
 }
 
 fn now_secs() -> i64 {
-    nextrade_common::utils::now_seconds()
+    nextrade_core::time::now_seconds()
 }
 
 fn db_err(e: sqlx::Error) -> Error {
@@ -527,6 +527,14 @@ impl DelayedTaskService {
                     task.payload
                 );
                 Ok(())
+            }
+            // 微信小程序发货信息录入补偿（v6 WechatShippingRetryTask 对位）。
+            crate::trade::wechat_shipping::TASK_TYPE => {
+                crate::trade::wechat_shipping::dispatch_delayed(
+                    self.repos.clone(),
+                    &task.payload,
+                )
+                .await
             }
             other => Err(Error::Internal(format!("未知延迟任务类型: {other}"))),
         }

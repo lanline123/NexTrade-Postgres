@@ -18,7 +18,23 @@ import { usePageGuards } from "@/utils/pageMixin";
 import { baseUrl, getSecret } from "@/utils/request";
 import WebSocketClient from "@/utils/websocket";
 
+import { getKefuStatus, kefuCancelDecide, kefuHandoff, kefuRefundDecide, transcribeVoiceFile, type KefuStatus} from "@/api/im/aiKefu";
+import type { AiAgentDecision, AiCardOrder, AiLink, AiQuickEntry, VoiceView} from "@/types/im/aiKefu";
+import { aiCardOf, aiLinkUrl, aiMetadata} from "@/utils/aiChat";
+
+import AiAssetsCard from "./src/AiAssetsCard";
+import AiFeedback from "./src/AiFeedback";
+import AiGuess from "./src/AiGuess";
+import AiHandoffCard from "./src/AiHandoffCard";
+import AiOrderCard from "./src/AiOrderCard";
+import AiProductsCard from "./src/AiProductsCard";
+import AiWelcome from "./src/AiWelcome";
+import ChatIcon from "./src/ChatIcon";
 import Emoji from "./src/Emoji";
+import OrderPicker from "./src/OrderPicker";
+import QuickEntries from "./src/QuickEntries";
+import VoiceOverlay from "./src/VoiceOverlay";
+import VoiceToast from "./src/VoiceToast";
 import EmojiHtml from "./src/EmojiHtml";
 import PromptTone, { type PromptToneRef } from "./src/PromptTone";
 
@@ -84,6 +100,16 @@ export default function ImIndex() {
     const [shopInfo, setShopInfo] = useState<any>({});
     const [platform, setPlatform] = useState("");
     const [triggerSetReadStatus, setTriggerSetReadStatus] = useState(false);
+// AI 客服：状态/接待态/转人工/选单/语音
+const [kefuStatus, setKefuStatus] = useState<KefuStatus | null>(null);
+const [receptionState, setReceptionState] = useState<string>("");
+const [handingOff, setHandingOff] = useState(false);
+const [orderPickerShow, setOrderPickerShow] = useState(false);
+const [decideBusy, setDecideBusy] = useState<Record<string, AiAgentDecision | "">>({});
+const [voiceOn, setVoiceOn] = useState(false);
+const [voiceView, setVoiceView] = useState<VoiceView>({ phase: "idle", cancel: false, text: "", remain: null});
+const [voiceToastText, setVoiceToastText] = useState("");
+const voiceStartRef = useRef<{ y: number; at: number; timer: any; remainTimer: any} | null>(null);
 
     const isRecordRef = useRef<boolean>(true);
     const lastScrollTopRef = useRef<number>(0);
@@ -706,7 +732,254 @@ export default function ImIndex() {
     const shopLogo = shopInfo.shopLogo ? shopInfo.shopLogo : baseInfo.shopLogo;
     const shopTitle = t(shopInfo.shopTitle || t("在线客服"));
 
-    /** websocket 逻辑处理  */
+    /** AI 客服：快捷入口（后端 ai/session 未下发，预置入口本地组装） */
+const quickEntries: AiQuickEntry[] = [
+{ code: "order", preset: true, text: "选择订单", action: { type: "orderPicker"}},
+{ code: "logistics", preset: true, text: "查物流", action: { type: "send", sendText: "查物流"}},
+{ code: "aftersale", preset: true, text: "售后进度", action: { type: "send", sendText: "售后进度"}},
+...(kefuStatus?.handoff? [{ code: "handoff", preset: true, text: "转人工", action: { type: "handoff"}} as AiQuickEntry]: [])
+];
+
+const appendLocalCard = (card: any) => {
+const local = {
+id: `local_${Date.now()}`,
+localKey: `local_${Date.now()}`,
+type: 2,
+messageType: "aiCard",
+sendTime: formatSendTime(),
+content: { card}
+};
+updateMessageList([...messageListRef.current, local]);
+Taro.nextTick(() => void scrollToBottom());
+};
+
+const doHandoff = async () => {
+if (handingOff) return;
+setHandingOff(true);
+try {
+const result: any = await kefuHandoff(filterParams.shopId);
+const data = result?.data?? result;
+const state = data?.reception || "";
+setReceptionState(state);
+if (state === "human") {
+appendLocalCard({
+kind: "agentJoined",
+version: 1,
+text: t("您好，人工客服很高兴为您服务！"),
+servant: { adminId: data?.servantId || 0, name: "", avatar: ""},
+via: "handoff"
+});
+} else if (state === "offline") {
+appendLocalCard({
+kind: "offline",
+version: 1,
+title: t("当前没有人工客服在线"),
+desc: t("您可以留言，客服上线后会回复您"),
+state: "pending",
+stateText: "",
+buttons: [
+{ type: "leaveMessage", text: t("留言"), primary: true},
+{ type: "continueBot", text: t("继续问智能客服"), primary: false}
+]
+});
+} else {
+appendLocalCard({ kind: "queue", version: 1, queueAhead: 0});
+}
+} catch (error: any) {
+void Taro.showToast({ title: error?.message || t("转人工失败，请重试"), icon: "none"});
+} finally {
+setHandingOff(false);
+}
+};
+
+const selectQuickEntry = (entry: AiQuickEntry) => {
+if (entry.action.type === "handoff") void doHandoff();
+else if (entry.action.type === "orderPicker") setOrderPickerShow(true);
+else if (entry.action.type === "send") {
+updateTextAreaValue(entry.action.sendText);
+void handleSendMessage();
+} else if (entry.action.type === "link") {
+const url = aiLinkUrl(entry.action.link);
+if (url) Taro.navigateTo({ url});
+}
+};
+
+const askQuestion = (question: { question: string}) => {
+updateTextAreaValue(question.question);
+void handleSendMessage();
+};
+
+const openAiLink = (link: AiLink) => {
+const url = aiLinkUrl(link);
+if (url) Taro.navigateTo({ url});
+};
+
+const decideAgentCard = async (message: any, card: any, decision: AiAgentDecision) => {
+const key = String(message.localKey || message.id);
+if (decideBusy[key]) return;
+setDecideBusy((prev) => ({...prev, [key]: decision}));
+try {
+const result: any =
+card.action === "cancelOrder"
+? await kefuCancelDecide(card.confirmId, decision)
+: await kefuRefundDecide(card.confirmId, decision);
+const nextCard = result?.data?.card?? result?.card;
+const status = nextCard?.status || (decision === "confirm"? "done": "dismissed");
+updateMessageList(
+messageListRef.current.map((item: any) =>
+String(item.localKey || item.id) === key
+? {...item, content: {...item.content, card: {...card, status, resultText: nextCard?.text || card.resultText || ""}}}
+: item
+)
+);
+} catch (error: any) {
+void Taro.showToast({ title: error?.message || t("操作失败，请重试"), icon: "none"});
+} finally {
+setDecideBusy((prev) => ({...prev, [key]: ""}));
+}
+};
+
+const sendPickedOrder = (order: AiCardOrder) => {
+setOrderPickerShow(false);
+void handleSendMessage("custom", {
+order: {
+orderId: order.orderId,
+orderSn: order.orderSn,
+picUrl: order.picUrl,
+productName: order.productName,
+productNum: order.productNum || 1,
+totalAmount: order.totalAmount,
+orderStatusName: order.orderStatusName
+}
+});
+};
+
+const showVoiceToast = (text: string) => {
+setVoiceToastText(text);
+setTimeout(() => setVoiceToastText(""), 1800);
+};
+
+/** 按住说话：整段录音上传转写（后端 ai/kefu/asr），文字回填输入框 */
+const voiceTouchStart = (e: any) => {
+if (!kefuStatus?.voiceInput) {
+showVoiceToast(t("语音输入暂不可用"));
+return;
+}
+const manager = (Taro as any).getRecorderManager?.();
+if (!manager) {
+showVoiceToast(t("当前环境不支持语音输入"));
+return;
+}
+const maxSeconds = kefuStatus.voiceMaxSeconds || 60;
+const startedAt = Date.now();
+const remainTimer = setInterval(() => {
+const remain = maxSeconds - Math.floor((Date.now() - startedAt) / 1000);
+setVoiceView((prev) => ({...prev, remain: remain <= 10? Math.max(remain, 0): null}));
+}, 500);
+voiceStartRef.current = {
+y: e?.touches?.[0]?.clientY?? e?.changedTouches?.[0]?.clientY?? 0,
+at: startedAt,
+timer: setTimeout(() => manager.stop(), maxSeconds * 1000),
+remainTimer
+};
+setVoiceView({ phase: "recording", cancel: false, text: t("正在聆听…"), remain: null});
+manager.onStop(async (res: any) => {
+const start = voiceStartRef.current;
+voiceStartRef.current = null;
+if (start) {
+clearTimeout(start.timer);
+clearInterval(start.remainTimer);
+}
+const cancelled = !!start?.cancel;
+if (cancelled ||!res?.tempFilePath) {
+setVoiceView({ phase: "idle", cancel: false, text: "", remain: null});
+return;
+}
+const durationMs = res.duration || Date.now() - startedAt;
+if (durationMs < 1000) {
+setVoiceView({ phase: "idle", cancel: false, text: "", remain: null});
+showVoiceToast(t("说话时间太短"));
+return;
+}
+setVoiceView({ phase: "waiting", cancel: false, text: t("识别中…"), remain: null});
+try {
+const { text} = await transcribeVoiceFile(res.tempFilePath, durationMs, "aac");
+if (text) updateTextAreaValue(textAreaValueRef.current? `${textAreaValueRef.current}${text}`: text);
+setHasTxt(true);
+} catch (error: any) {
+showVoiceToast(error?.message || t("识别失败，请用键盘输入"));
+} finally {
+setVoiceView({ phase: "idle", cancel: false, text: "", remain: null});
+}
+});
+manager.onError(() => {
+setVoiceView({ phase: "idle", cancel: false, text: "", remain: null});
+showVoiceToast(t("录音失败，请用键盘输入"));
+});
+manager.start({ duration: maxSeconds * 1000, sampleRate: 16000, numberOfChannels: 1, format: "aac"});
+};
+const voiceTouchMove = (e: any) => {
+const start = voiceStartRef.current;
+if (!start) return;
+const y = e?.touches?.[0]?.clientY?? 0;
+setVoiceView((prev) => ({...prev, cancel: start.y - y > 80}));
+};
+const voiceTouchEnd = () => {
+(Taro as any).getRecorderManager?.()?.stop();
+};
+
+const renderAiCard = (item: any) => {
+const card: any = aiCardOf(item);
+if (!card) return null;
+switch (card.kind) {
+case "welcome":
+return <AiWelcome card={card} greeting={card.greeting || ""} avatar="" onAsk={askQuestion} />;
+case "guess":
+return <AiGuess card={card} greeting={card.welcome? card.greeting: ""} inline onAsk={askQuestion} />;
+case "pickOrder":
+case "logistics":
+case "afterSales":
+case "actionEntry":
+case "agentConfirm":
+return (
+<AiOrderCard
+card={card}
+busy={decideBusy[String(item.localKey || item.id)] || ""}
+onPick={(order) => askQuestion({ question: `${t("查这单")}：${order.productName}`})}
+onOpen={openAiLink}
+onDecide={(decision) => void decideAgentCard(item, card, decision)}
+/>
+);
+case "products":
+return <AiProductsCard card={card} onOpen={(url) => Taro.navigateTo({ url})} />;
+case "assets":
+return <AiAssetsCard card={card} onOpen={(url) => Taro.navigateTo({ url})} />;
+case "agentJoined":
+case "offline":
+return (
+<AiHandoffCard
+card={card}
+avatar={card.kind === "agentJoined"? imageFormat(card.servant?.avatar || ""): ""}
+botName={t("智能客服")}
+onChoose={(type) => {
+// 后端 leaveMessage/continueBot 未备：留言走普通发消息，继续问直接恢复输入
+if (type === "continueBot") setReceptionState("bot");
+else showVoiceToast(t("请直接在下方输入留言"));
+}}
+/>
+);
+case "queue":
+return (
+<View className="message-time">
+<Text>{card.queueAhead > 0? t("正在为您转接人工客服，前面还有 {0} 人", { 0: card.queueAhead}): t("正在为您转接人工客服…")}</Text>
+</View>
+);
+default:
+return null;
+}
+};
+
+/** websocket 逻辑处理  */
     const onOpen = (_event: any) => {
         // console.log('连接成功', event)
     };
@@ -793,7 +1066,10 @@ export default function ImIndex() {
                 setPlatform(options.platform);
             }
 
-            if (options.token) {
+            void getKefuStatus()
+.then((result: any) => setKefuStatus(result?.data?? result))
+.catch(() => setKefuStatus(null));
+if (options.token) {
                 await Taro.setStorage({ key: "token", data: options.token });
                 void useUserStore.getState().getUserInfo();
                 filterParams.userFrom = useConfigStore.getState().XClientType;
@@ -832,7 +1108,7 @@ export default function ImIndex() {
     const headerTop = process.env.TARO_ENV === "weapp" ? `${menuButtonInfo.top}px` : `${safeAreaInsets.top}px`;
     const paddingRight = `${menuButtonInfo.width + 10}px`;
 
-    let footerNum = 100;
+    let footerNum = 100 + 92; // 快捷入口行
     if (moreEmoji) {
         footerNum += 324;
     }
@@ -1042,15 +1318,68 @@ export default function ImIndex() {
                 <View className="thanos-layout-main-content" onClick={handleSetRead} style={{ marginBottom: footerHight }}>
                     <ScrollView className="message-scroll" scrollTop={scrollTop} scrollY onScroll={handleScroll}>
                         <View className="message-box">
-                            {loadend && <View className="empty-text">{t("已经没有更多消息了")}</View>}
-                            {messageList.map((item) => renderMessage(item))}
+ {loadend && <View className="empty-text">{t("已经没有更多消息了")}</View>}
+{messageList.length === 0 && kefuStatus?.suggest && (
+<AiWelcome
+card={{
+kind: "welcome",
+version: 1,
+greeting: t("您好，我是智能客服"),
+text: t("有什么可以帮您？"),
+questions: [
+{ questionId: null, question: t("查订单进度")},
+{ questionId: null, question: t("退换货怎么办理")},
+{ questionId: null, question: t("优惠券怎么用")}
+],
+foldCount: 3
+}}
+greeting={t("您好，我是智能客服")}
+avatar=""
+onAsk={askQuestion}
+/>
+)}
+{messageList.map((item) => {
+const card = aiCardOf(item);
+if (card && item.messageType === "aiCard") {
+return <View key={String(item.localKey || item.id)}>{renderAiCard(item)}</View>;
+}
+return (
+<View key={String(item.localKey || item.id)}>
+{renderMessage(item)}
+{card && renderAiCard(item)}
+{aiMetadata(item).canFeedback && <AiFeedback message={item} />}
+</View>
+);
+})}
                         </View>
                     </ScrollView>
                 </View>
-                <View className="thanos-layout-footer" style={{ height: footerHight }}>
-                    <View className="wapim-inputer">
-                        <View className="thanos-hairline--top-bottom wapim-main-inputer">
-                            <View className="input-box">
+ <View className="thanos-layout-footer" style={{ height: footerHight}}>
+<QuickEntries
+entries={quickEntries}
+disabled={handingOff}
+handoffDisabled={["queue", "human", "offline", "waiting"].includes(receptionState)}
+onSelect={selectQuickEntry}
+/>
+<View className="wapim-inputer">
+ <View className="thanos-hairline--top-bottom wapim-main-inputer">
+{!!kefuStatus?.voiceInput && (
+<View className="chat-round-btn chat-voice-switch" onClick={() => setVoiceOn(!voiceOn)}>
+<ChatIcon name={voiceOn? "keyboard": "mic"} size={20} />
+</View>
+)}
+{voiceOn? (
+<View
+className={`chat-voice-hold${voiceView.phase!== "idle"? " on": ""}`}
+onTouchStart={voiceTouchStart}
+onTouchMove={voiceTouchMove}
+onTouchEnd={voiceTouchEnd}
+onTouchCancel={voiceTouchEnd}
+>
+{t("按住 说话")}
+</View>
+): (
+<View className="input-box">
                                 <View className="rich-input">
                                     <Input
                                         style={{ height: "100%" }}
@@ -1068,8 +1397,9 @@ export default function ImIndex() {
                                         onKeyboardHeightChange={handleKeyboardheightchange}
                                     />
                                 </View>
-                            </View>
-                            <View className="wapim-inputer-operation">
+ </View>
+)}
+<View className="wapim-inputer-operation">
                                 <Text
                                     className="operation face"
                                     onClick={showEmojiHandle}
@@ -1118,6 +1448,14 @@ export default function ImIndex() {
                 </View>
             </View>
             <PromptTone ref={promptToneRef} />
+<VoiceOverlay view={voiceView} />
+<VoiceToast text={voiceToastText} />
+<OrderPicker
+show={orderPickerShow}
+shopId={filterParams.shopId}
+onUpdateShow={setOrderPickerShow}
+onSend={sendPickedOrder}
+/>
         </View>
     );
 }

@@ -1,3 +1,4 @@
+import "./twoFactor.scss";
 /**
  * 会员双因素认证绑定页（原版有 · v6.0.1，对应 v6 uniapp 两步验证页）。
  * 状态/绑定（身份确认→扫码→动态码确认→备用码一次性展示）/
@@ -22,22 +23,6 @@ import {
 import type { TwoFactorCodeType } from "@/utils/twoFactorStepUp";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
-
-const card: React.CSSProperties = {
-    backgroundColor: "#fff",
-    borderRadius: "12rpx",
-    padding: "30rpx",
-    margin: "30rpx",
-    display: "flex",
-    flexDirection: "column",
-    gap: "24rpx"
-};
-
-const inputStyle: React.CSSProperties = {
-    border: "1rpx solid #ddd",
-    borderRadius: "8rpx",
-    padding: "16rpx"
-};
 
 function toastError(error: any, fallback: string) {
     void Taro.showToast({ title: error?.message || error?.msg || t(fallback), icon: "none" });
@@ -137,28 +122,21 @@ export default function SecurityTwoFactor() {
 
     return (
         <TigLayout title={t("两步验证")}>
-            <View style={card}>
+            <View className="um-tf-card">
                 {!status ? (
                     <Text>{t("加载中...")}</Text>
                 ) : !status.featureEnabled ? (
                     <Text>{t("两步验证未开启")}</Text>
                 ) : backupCodes ? (
                     <>
-                        <Text style={{ fontWeight: "bold" }}>{t("备用码")}</Text>
-                        <Text style={{ color: "#666" }}>
+                        <Text className="um-inline-ab813e9f" >{t("备用码")}</Text>
+                        <Text className="um-inline-87dcf280" >
                             {t("备用码仅显示这一次，每个只能使用一次，请妥善保存。")}
                         </Text>
-                        <View style={{ display: "flex", flexWrap: "wrap", gap: "16rpx" }}>
+                        <View className="um-inline-ea817bbc" >
                             {backupCodes.map((code) => (
-                                <Text
+                                <Text className="um-inline-50eaa442"
                                     key={code}
-                                    style={{
-                                        backgroundColor: "#f5f5f5",
-                                        borderRadius: "8rpx",
-                                        padding: "16rpx",
-                                        width: "42%",
-                                        textAlign: "center"
-                                    }}
                                 >
                                     {code}
                                 </Text>
@@ -192,11 +170,11 @@ export default function SecurityTwoFactor() {
                             </>
                         ) : (
                             <>
-                                <Text style={{ fontWeight: "bold" }}>
+                                <Text className="um-inline-ab813e9f" >
                                     {action === "disable" ? t("关闭两步验证") : t("重新生成备用码")}
                                 </Text>
                                 {action === "disable" && (
-                                    <View style={{ display: "flex", gap: "32rpx" }}>
+                                    <View className="um-inline-c5b40905" >
                                         <Text
                                             onClick={() => setActionCodeType("totp")}
                                             style={{ color: actionCodeType === "totp" ? "#e4393c" : "#333" }}
@@ -218,12 +196,12 @@ export default function SecurityTwoFactor() {
                                         actionCodeType === "totp" ? t("6 位动态码") : t("备用码（XXXXX-XXXXX）")
                                     }
                                     maxlength={actionCodeType === "totp" ? 6 : 11}
-                                    style={inputStyle}
+                                    className="um-tf-input"
                                 />
                                 <TigButton2 onClick={() => void confirmAction()}>
                                     {saving ? t("处理中...") : t("确认")}
                                 </TigButton2>
-                                <Text onClick={() => setAction(null)} style={{ textAlign: "center", color: "#666" }}>
+                                <Text className="um-inline-0afae787" onClick={() => setAction(null)} >
                                     {t("取消")}
                                 </Text>
                             </>
@@ -232,7 +210,7 @@ export default function SecurityTwoFactor() {
                 ) : !setup ? (
                     <>
                         <Text>{t("绑定前先确认本人身份。")}</Text>
-                        <View style={{ display: "flex", gap: "32rpx" }}>
+                        <View className="um-inline-c5b40905" >
                             {methods.map((item) => (
                                 <Text
                                     key={item}
@@ -253,7 +231,7 @@ export default function SecurityTwoFactor() {
                                 value={password}
                                 onInput={(e) => setPassword(e.detail.value)}
                                 placeholder={t("请输入登录密码")}
-                                style={inputStyle}
+                                className="um-tf-input"
                             />
                         ) : (
                             <>
@@ -261,10 +239,9 @@ export default function SecurityTwoFactor() {
                                     value={verifyCode}
                                     onInput={(e) => setVerifyCode(e.detail.value)}
                                     placeholder={t("请输入验证码")}
-                                    style={inputStyle}
+                                    className="um-tf-input"
                                 />
-                                <Text
-                                    style={{ color: "#e4393c" }}
+                                <Text className="um-inline-4c231322"
                                     onClick={async () => {
                                         try {
                                             await sendTwoFactorCode(method);
@@ -285,20 +262,18 @@ export default function SecurityTwoFactor() {
                 ) : (
                     <>
                         {setup.qrCode ? (
-                            <Image
+                            <Image className="um-inline-2b070ee2"
                                 src={setup.qrCode}
-                                style={{ width: "440rpx", height: "440rpx", alignSelf: "center" }}
-                            />
+ />
                         ) : null}
-                        <Text style={{ textAlign: "center", color: "#666" }}>
+                        <Text className="um-inline-0afae787" >
                             {t("使用验证器 App 扫描二维码，然后输入 6 位动态码。")}
                         </Text>
                         {showSecret ? (
-                            <Text style={{ wordBreak: "break-all", textAlign: "center" }}>{setup.secret}</Text>
+                            <Text className="um-inline-d3a5b620" >{setup.secret}</Text>
                         ) : (
-                            <Text
+                            <Text className="um-inline-843d0a84"
                                 onClick={() => setShowSecret(true)}
-                                style={{ textAlign: "center", color: "#e4393c" }}
                             >
                                 {t("无法扫码？手动输入密钥")}
                             </Text>
@@ -308,7 +283,7 @@ export default function SecurityTwoFactor() {
                             onInput={(e) => setBindCode(e.detail.value)}
                             placeholder={t("6 位动态码")}
                             maxlength={6}
-                            style={inputStyle}
+                            className="um-tf-input"
                         />
                         <TigButton2 onClick={() => void confirmEnable()}>
                             {saving ? t("处理中...") : t("确认绑定")}

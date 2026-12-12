@@ -617,7 +617,7 @@ fn to_vo(row: &PrintConfigRow) -> PrintConfigVO {
 
 /// 当前 Unix 秒（等价 Java `System.currentTimeMillis() / 1000` 存入 `int` 列）。
 fn now_secs_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 飞鹅云开放 API 签名：`SHA1(user + UKEY + stime)` 的小写 hex。

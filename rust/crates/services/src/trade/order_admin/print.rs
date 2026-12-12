@@ -14,7 +14,7 @@ impl OrderAdminService {
     /// 返回订单详情并补全 `host`（站点根地址）与 `printTime`
     /// （Java 从 `HttpServletRequest` 取 scheme/host/port 与 `DateUtil.date()`）。
     pub async fn order_print(&self, id: i32, host: &str) -> Result<OrderVO> {
-        let mut vo = self.detail(id).await?;
+        let mut vo = self.detail(id, None).await?;
         vo.host = Some(host.to_string());
         vo.print_time = Some(fmt_time(utils::now_seconds() as i32));
         Ok(vo)

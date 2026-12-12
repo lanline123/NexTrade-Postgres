@@ -102,14 +102,18 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
     // 按钱包类型选择提交接口
     const submitApi = wallet === "commission" ? updateCommissionWithdrawApply : updateWithdrawApply;
 
-    // D1107：提现到账方式按后台「提现设置」勾选项展示（余额/佣金共用该配置），未配置则全显示
+    // 提现到账方式/说明按后台「提现设置」对应组展示（R8：余额走会员组、
+    // 佣金走佣金组，与后端门禁同源），未配置则全显示
     const memberWithdrawalReceiptMethod = useConfigStore((s) => s.memberWithdrawalReceiptMethod);
     const memberWithdrawalDescription = useConfigStore((s) => s.memberWithdrawalDescription);
+    const commissionWithdrawalReceiptMethod = useConfigStore((s) => s.commissionWithdrawalReceiptMethod);
+    const commissionWithdrawalDescription = useConfigStore((s) => s.commissionWithdrawalDescription);
+    const receiptMethod = wallet === "commission" ? commissionWithdrawalReceiptMethod : memberWithdrawalReceiptMethod;
+    const description = wallet === "commission" ? commissionWithdrawalDescription : memberWithdrawalDescription;
 
-    // 后台「提现说明」仅会员余额提现展示；佣金提现复用本组件时不展示。空内容（含 wangEditor 空段落）不渲染（D1197）
+    // 后台「提现说明」按钱包展示对应组说明。空内容（含 wangEditor 空段落）不渲染（D1197）
     const withdrawalDescriptionHtml = useMemo(() => {
-        if (wallet === "commission") return "";
-        const html = unescapeRichHtml(String(memberWithdrawalDescription || ""));
+        const html = unescapeRichHtml(String(description || ""));
         if (!html) return "";
         const withEditorStyle = applyEditorHeadingSize(applyListMarkerColor(html));
         if (/<img\b/i.test(html)) return wrapEditorBody(formatRichText(withEditorStyle));
@@ -118,7 +122,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
             .replace(/&nbsp;/gi, " ")
             .trim();
         return text ? wrapEditorBody(formatRichText(withEditorStyle)) : "";
-    }, [wallet, memberWithdrawalDescription]);
+    }, [description]);
 
     const allTabs = useMemo(
         () => [
@@ -130,13 +134,12 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
     );
 
     const tabs = useMemo(() => {
-        // 佣金提现为分销核心能力，不受后台「余额提现方式」勾选限制，展示全部账户类型（D1107）
-        if (wallet === "commission") return allTabs;
-        const enabled = memberWithdrawalReceiptMethod;
+        // R8：佣金提现按佣金组勾选展示，与后端门禁同源
+        const enabled = receiptMethod;
         // 配置字段缺失（后端未下发）才兜底全显示；空数组=后台全部取消勾选=一个都不展示
         if (!Array.isArray(enabled)) return allTabs;
         return allTabs.filter((item) => enabled.includes(item.accountType));
-    }, [wallet, allTabs, memberWithdrawalReceiptMethod]);
+    }, [allTabs, receiptMethod]);
 
     const [activeTab, setActiveTab] = useState<number>(tabs[0]?.accountType ?? 1);
 

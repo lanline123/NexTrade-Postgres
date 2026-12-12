@@ -136,11 +136,11 @@
     text-decoration: none;
 }
 /* 轮播定高（2026-11-18）：高度由 Preview 按首图比例写入 --h5-banner-swiper-h；
-   不定高时 NutUI Swiper 按图片自然高度重测，模块会被方图撑高且随播放漂移 */
-.h5-banner .image-ad-con .nut-swiper {
+   不定高时 PreviewSwiper 按图片自然高度重测，模块会被方图撑高且随播放漂移 */
+.h5-banner .image-ad-con .preview-swiper {
     height: var(--h5-banner-swiper-h, 180px);
 }
-.h5-banner .image-ad-con .nut-swiper-item {
+.h5-banner .image-ad-con .preview-swiper-item {
     height: 100%;
 }
 .h5-banner .image-ad-item {

@@ -1,0 +1,23 @@
+.service-time-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 12px;
+    background: #fff;
+    font-size: 12px;
+    line-height: 18px;
+    color: #333;
+}
+.service-time-text {
+    flex: 1;
+    min-width: 0;
+    margin: 0 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.service-time-close {
+    display: flex;
+    color: #999;
+}

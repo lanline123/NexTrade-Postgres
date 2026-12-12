@@ -1788,7 +1788,7 @@ pub fn sort_store_records_by_distance(
 #[must_use]
 pub fn fmt_datetime(secs: Option<i32>) -> String {
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs.unwrap_or(0)), 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs.unwrap_or(0)), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }

@@ -303,7 +303,7 @@ impl WechatLiveSyncCallbackService {
 /// Java `StringUtils.getCurrentTime()`：秒级时间戳。
 #[must_use]
 pub fn current_seconds() -> i64 {
-    chrono::Utc::now().timestamp()
+    nextrade_core::time::now_seconds()
 }
 
 /// 请求体反序列化（对应 Spring 的 `@RequestBody` +

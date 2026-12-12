@@ -83,7 +83,7 @@ pub fn is_outbox_table_missing(err: &Error) -> bool {
 }
 
 fn now_secs() -> i64 {
-    chrono::Utc::now().timestamp()
+    nextrade_core::time::now_seconds()
 }
 
 /// outbox 事件行。

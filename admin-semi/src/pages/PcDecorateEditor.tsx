@@ -54,6 +54,7 @@ import {
 import { apiGet, apiPost } from '../api';
 import { loadMallSettings, resolveMallUrl } from '../mall';
 import i18nInstance, { useI18n } from '../i18n';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 /** 供模块级工具函数 / 字段定义使用的翻译（非组件作用域拿不到 useI18n，用 i18next 单例）。 */
 const tl = (key: string, params?: Record<string, string | number>) =>
@@ -177,7 +178,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
     const from = new URLSearchParams(window.location.search).get('from');
     const target = `${window.location.origin}/?page=pcDecorateEditor&id=${info.decorateId}${from ? `&from=${from}` : ''}`;
     if (dirtyRef.current) {
-      Modal.confirm({
+      confirmAction({
         title: t('当前页面有未保存的修改'),
         content: t('模板已导入为新页面，前往编辑新页面将丢失当前未保存的修改，确定前往吗？'),
         okText: t('前往新页面'),
@@ -840,7 +841,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       doExit();
       return;
     }
-    Modal.confirm({
+    confirmAction({
       title: t('有未保存的修改'),
       content: t('退出后未保存的修改将丢失，确定退出吗？'),
       okText: t('确定退出'),
@@ -3032,7 +3033,7 @@ function BenefitGroupsEditor({
                 type="danger"
                 icon={<IconDelete />}
                 onClick={() => {
-                  Modal.confirm({
+                  confirmDelete({
                     title: t('删除分组'),
                     content: t('确定删除第【{index}】组及组内所有提示吗？', { index: groupIndex + 1 }),
                     okText: t('删除'),

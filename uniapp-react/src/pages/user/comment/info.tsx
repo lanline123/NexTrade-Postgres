@@ -501,7 +501,7 @@ export default function CommentInfo() {
 
             {commentEnabled && pendingCommentItems.length > 0 && (
                 <View className="fixed-placeholder">
-                    <View className="fixed-content" style={{ backgroundColor: "#fff" }}>
+                    <View className="fixed-content um-inline-a2ea1d10" >
                         <View className="btn-box">
                             <TigButton2 className="btn" theme disabled={isSubmitting} loading={isSubmitting} onClick={onSubmit}>
                                 {submitButtonText}

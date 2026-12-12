@@ -1,3 +1,5 @@
+import "./giftClaim.scss";
+import "../../styles/um-shared.scss";
 import { useState } from "react";
 import { View, Text, Image } from "@tarojs/components";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
@@ -106,32 +108,25 @@ export default function GiftClaimPage() {
         Taro.redirectTo({ url: "/pages/user/giftReceived" });
     };
 
-    const cardStyle = {
-        background: "#fff",
-        borderRadius: "12rpx",
-        margin: "20rpx 24rpx 0",
-        padding: "28rpx"
-    };
-
     return (
         <TigLayout title={t("领取礼物")}>
             {loadError && (
-                <View style={cardStyle}>
-                    <Text style={{ fontSize: "30rpx", color: "#333" }}>{loadError}</Text>
+                <View className="um-gift-card">
+                    <Text className="um-inline-34b2910f" >{loadError}</Text>
                 </View>
             )}
             {preview && (
                 <>
-                    <View style={cardStyle}>
-                        <Text style={{ fontSize: "32rpx", fontWeight: 600, color: "#1a1a1a" }}>
+                    <View className="um-gift-card">
+                        <Text className="um-inline-a0ba8e71" >
                             {preview.buyerNameMasked} {t("送你一份礼物")}
                         </Text>
                         {preview.giftMessage ? (
-                            <Text style={{ display: "block", marginTop: "12rpx", fontSize: "28rpx", color: "#666" }}>
+                            <Text className="um-inline-73dbc4d8" >
                                 「{preview.giftMessage}」
                             </Text>
                         ) : null}
-                        <Text style={{ display: "block", marginTop: "12rpx", fontSize: "24rpx", color: "#999" }}>
+                        <Text className="um-inline-90349340" >
                             {t("状态")}：{preview.giftStatusName}
                             {preview.giftStatus === 1 && preview.expireTime
                                 ? ` · ${t("请在")} ${preview.expireTime} ${t("前领取")}`
@@ -139,19 +134,17 @@ export default function GiftClaimPage() {
                         </Text>
                     </View>
 
-                    <View style={cardStyle}>
+                    <View className="um-gift-card">
                         {preview.items.map((item) => (
-                            <View
+                            <View className="um-inline-dfc143aa"
                                 key={item.itemId}
-                                style={{ display: "flex", flexDirection: "row", marginBottom: "16rpx" }}
                             >
-                                <Image
+                                <Image className="um-inline-82f4f456"
                                     src={item.picThumb}
-                                    style={{ width: "120rpx", height: "120rpx", borderRadius: "12rpx", background: "#f7f8fa" }}
-                                />
-                                <View style={{ flex: 1, marginLeft: "20rpx" }}>
-                                    <Text style={{ fontSize: "28rpx", color: "#1a1a1a" }}>{item.productName}</Text>
-                                    <Text style={{ display: "block", fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+ />
+                                <View className="um-inline-d5e9a23d" >
+                                    <Text className="um-shared-1bc356bd" >{item.productName}</Text>
+                                    <Text className="um-inline-9685a2bd" >
                                         ×{item.quantity}
                                     </Text>
                                 </View>
@@ -160,24 +153,15 @@ export default function GiftClaimPage() {
                     </View>
 
                     {preview.giftStatus === 0 && (
-                        <View style={cardStyle}>
-                            <Text style={{ fontSize: "28rpx", color: "#666" }}>{t("好友还没完成付款，付款后即可领取")}</Text>
+                        <View className="um-gift-card">
+                            <Text className="um-shared-f73ff62c" >{t("好友还没完成付款，付款后即可领取")}</Text>
                         </View>
                     )}
 
                     {preview.giftStatus === 1 && !loggedIn && (
-                        <View style={cardStyle}>
-                            <Text style={{ fontSize: "28rpx", color: "#666" }}>{t("领取需要先登录，并填写你的收货地址")}</Text>
-                            <View
-                                style={{
-                                    marginTop: "20rpx",
-                                    background: "#65c4aa",
-                                    color: "#fff",
-                                    textAlign: "center",
-                                    padding: "20rpx 0",
-                                    borderRadius: "12rpx",
-                                    fontSize: "30rpx"
-                                }}
+                        <View className="um-gift-card">
+                            <Text className="um-shared-f73ff62c" >{t("领取需要先登录，并填写你的收货地址")}</Text>
+                            <View className="um-inline-205ce967"
                                 onClick={goLogin}
                             >
                                 {t("去登录")}
@@ -187,42 +171,28 @@ export default function GiftClaimPage() {
 
                     {preview.giftStatus === 1 && loggedIn && (
                         <>
-                            <View style={cardStyle}>
-                                <Text style={{ fontSize: "30rpx", fontWeight: 600 }}>{t("选择收货地址")}</Text>
+                            <View className="um-gift-card">
+                                <Text className="um-inline-63fd0399" >{t("选择收货地址")}</Text>
                                 {addresses.map((addr) => (
-                                    <View
+                                    <View className="um-inline-c4ce35dd"
                                         key={addr.addressId}
-                                        style={{
-                                            marginTop: "16rpx",
-                                            padding: "20rpx",
-                                            borderRadius: "12rpx",
-                                            border: selectedAddressId === addr.addressId ? "2rpx solid #65c4aa" : "2rpx solid #eee",
-                                            background: selectedAddressId === addr.addressId ? "#f2faf7" : "#fff"
-                                        }}
+                                        style={{ border: selectedAddressId === addr.addressId ? "2rpx solid #65c4aa" : "2rpx solid #eee", background: selectedAddressId === addr.addressId ? "#f2faf7" : "#fff" }}
                                         onClick={() => setSelectedAddressId(addr.addressId)}
                                     >
-                                        <Text style={{ fontSize: "28rpx", color: "#1a1a1a" }}>
+                                        <Text className="um-shared-1bc356bd" >
                                             {addr.consignee} {addr.mobile}
                                         </Text>
-                                        <Text style={{ display: "block", fontSize: "24rpx", color: "#999", marginTop: "6rpx" }}>
+                                        <Text className="um-shared-765ad699" >
                                             {regionText(addr.regionNames)} {addr.address}
                                         </Text>
                                     </View>
                                 ))}
-                                <View style={{ marginTop: "16rpx" }} onClick={goAddAddress}>
-                                    <Text style={{ fontSize: "26rpx", color: "#65c4aa" }}>{t("＋ 管理收货地址")}</Text>
+                                <View className="um-inline-c7973412"  onClick={goAddAddress}>
+                                    <Text className="um-shared-c05f25f1" >{t("＋ 管理收货地址")}</Text>
                                 </View>
                             </View>
-                            <View
-                                style={{
-                                    margin: "28rpx 24rpx 40rpx",
-                                    background: claiming ? "#bfe3d7" : "#65c4aa",
-                                    color: "#fff",
-                                    textAlign: "center",
-                                    padding: "24rpx 0",
-                                    borderRadius: "12rpx",
-                                    fontSize: "32rpx"
-                                }}
+                            <View className="um-inline-c312dbb6"
+                                style={{ background: claiming ? "#bfe3d7" : "#65c4aa" }}
                                 onClick={() => !claiming && void doClaim()}
                             >
                                 {claiming ? t("领取中…") : t("确认领取")}
@@ -231,26 +201,17 @@ export default function GiftClaimPage() {
                     )}
 
                     {preview.giftStatus === 2 && (
-                        <View style={cardStyle}>
-                            <Text style={{ fontSize: "30rpx", fontWeight: 600, color: "#1a1a1a" }}>{t("已领取")}</Text>
+                        <View className="um-gift-card">
+                            <Text className="um-shared-f24b38a6" >{t("已领取")}</Text>
                             {preview.units.map((unit) => (
-                                <View key={unit.orderId} style={{ marginTop: "14rpx" }}>
-                                    <Text style={{ fontSize: "26rpx", color: "#666" }}>
+                                <View className="um-inline-07274bb1" key={unit.orderId} >
+                                    <Text className="um-inline-b9db7371" >
                                         {t("订单")} {unit.orderSn} · {unit.orderStatusName}
                                         {unit.trackingNo ? ` · ${unit.logisticsName} ${unit.trackingNo}` : ""}
                                     </Text>
                                 </View>
                             ))}
-                            <View
-                                style={{
-                                    marginTop: "20rpx",
-                                    background: "#65c4aa",
-                                    color: "#fff",
-                                    textAlign: "center",
-                                    padding: "20rpx 0",
-                                    borderRadius: "12rpx",
-                                    fontSize: "30rpx"
-                                }}
+                            <View className="um-inline-205ce967"
                                 onClick={goReceived}
                             >
                                 {t("查看我收到的礼物")}
@@ -259,8 +220,8 @@ export default function GiftClaimPage() {
                     )}
 
                     {(preview.giftStatus === 3 || preview.giftStatus === 4) && (
-                        <View style={cardStyle}>
-                            <Text style={{ fontSize: "28rpx", color: "#666" }}>
+                        <View className="um-gift-card">
+                            <Text className="um-shared-f73ff62c" >
                                 {preview.giftStatus === 3
                                     ? t("这份礼物已关闭，款项已原路退回送礼人")
                                     : t("这份礼物已被送礼人取消")}

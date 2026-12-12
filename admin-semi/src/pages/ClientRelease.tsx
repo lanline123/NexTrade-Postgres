@@ -4,7 +4,6 @@ import {
   Card,
   Col,
   Form,
-  Modal,
   Row,
   Space,
   Spin,
@@ -15,6 +14,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 
 /**
  * 客户端发版登记（热更新 P4，我方新增）。
@@ -176,7 +176,7 @@ export default function ClientRelease({ onNavigate }: { onNavigate?: (page: stri
   }, [load]);
 
   const remove = (row: ReleaseRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除这条登记？'),
       content: t('删除后若该版本仍有发版要求，提醒会重新出现。纠错可删除后重新登记。'),
       onOk: async () => {

@@ -38,7 +38,7 @@ pub(super) fn fmt_time(secs: i32) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -117,7 +117,7 @@ pub(super) fn aftersales_ing_statuses() -> Vec<i32> {
 /// 重复申请时不会生成相同单号。
 pub(super) fn aftersales_sn(order_id: i32, now_secs: i32) -> String {
     use chrono::TimeZone;
-    let ts = chrono::Local
+    let ts = nextrade_core::time::platform_offset()
         .timestamp_opt(i64::from(now_secs), 0)
         .single()
         .map(|dt| dt.format("%Y%m%d%H%M%S").to_string())

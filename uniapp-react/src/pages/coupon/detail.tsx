@@ -284,7 +284,7 @@ export default function CouponDetail() {
         if (Number(discountAmount.productPrice) == 0) {
             text = t("快去选购商品参与优惠活动");
         } else if (discountAmount.couponUnit === 1) {
-            if (Number(discountAmount.productPrice) > Number(discountAmount.minOrderAmount)) {
+            if (Number(discountAmount.productPrice) >= Number(discountAmount.minOrderAmount)) {
                 text = isOverseas()
                     ? t("已满足优惠条件，用券下单立减{0}", { 0: formatDisplayMoney(discountAmount.discountMoney) })
                     : t("已满足优惠条件，用券下单立减{0}元", { 0: discountAmount.discountMoney });

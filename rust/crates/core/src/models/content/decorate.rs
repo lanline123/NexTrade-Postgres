@@ -31,7 +31,7 @@ pub fn to_json_string(value: &serde_json::Value) -> String {
 
 /// 秒级时间戳 → 毫秒（VO 层统一毫秒）。
 fn ms(sec: Option<i32>) -> Option<i64> {
-    sec.map(|s| i64::from(s) * 1000)
+    sec.map(|s| i64::from(s) /* T1: epoch 秒 */)
 }
 
 /// 逗号分隔整数列表解析（`decorateType=1,2`）。
@@ -144,7 +144,7 @@ pub struct DecorateVO {
     pub shop_name: Option<String>,
     /// 1:已发布 0:未发布
     pub status: Option<i32>,
-    /// 更新时间（毫秒时间戳）
+    /// 更新时间（epoch 秒，T1 起）
     pub update_time: Option<i64>,
     pub sort_order: Option<i32>,
     pub binded_h5_id: Option<i32>,
@@ -672,7 +672,7 @@ pub struct DecorateShareVO {
     pub sn: Option<String>,
     pub token: Option<String>,
     pub decorate_id: Option<i32>,
-    /// token 失效时间（毫秒时间戳）
+    /// token 失效时间（epoch 秒，T1 起）
     pub valid_time: Option<i64>,
     pub create_time: Option<i64>,
     pub update_time: Option<i64>,
@@ -687,9 +687,9 @@ impl From<&DecorateShare> for DecorateShareVO {
             sn: Some(s.share_sn.clone()),
             token: Some(s.share_token.clone()),
             decorate_id: Some(s.decorate_id),
-            valid_time: Some(i64::from(s.valid_time) * 1000),
-            create_time: Some(i64::from(s.create_time) * 1000),
-            update_time: Some(i64::from(s.update_time) * 1000),
+            valid_time: Some(i64::from(s.valid_time) /* T1: epoch 秒 */),
+            create_time: Some(i64::from(s.create_time) /* T1: epoch 秒 */),
+            update_time: Some(i64::from(s.update_time) /* T1: epoch 秒 */),
             api_url: Some(share_api_url(&s.share_sn, &s.share_token)),
         }
     }

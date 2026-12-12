@@ -140,7 +140,7 @@ impl ConfigBasicRepository {
             .execute(&mut **tx)
             .await
             .map_err(map_err)?;
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds();
         sqlx::query(
             "INSERT INTO config (biz_code, biz_val, create_time, create_by_id, create_by_name,
                                  update_time, update_by_id, update_by_name, is_del)

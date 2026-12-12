@@ -6,6 +6,7 @@
 //! - `refund_apply`：`refund_id` / `refund_type` / `order_id` / `user_id` /
 //!   `aftersale_id` / `refund_status` / `add_time` / `refund_note` /
 //!   `online_balance` / `offline_balance` / `refund_balance` /
+//!   `credit_balance`（R2 拆腿迁移 0XX）/
 //!   `is_online` / `is_offline` / `is_receive` / `paylog_refund_id` /
 //!   `shop_id` / `payment_voucher` / `initiator`（迁移 007，我方新增列）
 //! - `refund_log`：`log_id` / `refund_apply_id` / `refund_type` /
@@ -208,8 +209,9 @@ impl RefundApplyRepository {
              (refund_type, order_id, user_id, aftersale_id, refund_status,
               add_time, refund_note, online_balance, offline_balance,
               refund_balance, is_online, is_offline, is_receive,
-              paylog_refund_id, shop_id, payment_voucher, initiator)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING refund_id",
+              paylog_refund_id, shop_id, payment_voucher, initiator,
+              credit_balance)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING refund_id",
         )
         .bind(r.refund_type)
         .bind(r.order_id)
@@ -228,6 +230,7 @@ impl RefundApplyRepository {
         .bind(r.shop_id)
         .bind(&r.payment_voucher)
         .bind(r.initiator)
+        .bind(r.credit_balance)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
@@ -276,7 +279,8 @@ impl RefundApplyRepository {
         let affected = sqlx::query(
             "UPDATE refund_apply SET
                online_balance = $1, offline_balance = $2, refund_balance = $3,
-               is_online = $4, is_offline = $5, refund_note = $6
+               is_online = $4, is_offline = $5, refund_note = $6,
+               credit_balance = $8
              WHERE refund_id = $7",
         )
         .bind(r.online_balance)
@@ -286,6 +290,7 @@ impl RefundApplyRepository {
         .bind(r.is_offline)
         .bind(&r.refund_note)
         .bind(r.refund_id)
+        .bind(r.credit_balance)
         .execute(&self.pool)
         .await
         .map_err(map_err)?

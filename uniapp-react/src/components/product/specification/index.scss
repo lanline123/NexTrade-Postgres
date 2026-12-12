@@ -715,22 +715,3 @@
 
 /* 以下通用工具类自旧 App.vue 全局样式补齐（react 工程 app.scss 暂未引入，
    本组件模板使用了 flex / justify-between / align-center / line2） */
-.flex {
-    display: flex;
-}
-
-.justify-between {
-    justify-content: space-between;
-}
-
-.align-center {
-    align-items: center;
-}
-
-.line2 {
-    word-break: break-all;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}

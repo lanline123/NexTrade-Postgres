@@ -1,0 +1,110 @@
+/* 登录页样式（admin 收敛 M 级 styles.css 拆分第一刀，2026-12-13 自 styles.css 原样抽出，
+   由 styles.css @import 引入，相对级联顺序不变）。 */
+/* ============ 登录页（对齐原版 Vue 后台） ============ */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  background: #fff;
+}
+
+.login-visual {
+  width: 50%;
+  min-height: 100vh;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #f2f7ff 0%, #edf3ff 100%);
+}
+
+.login-visual-logo {
+  position: absolute;
+  top: 24px;
+  left: 34px;
+  width: 122px;
+  height: auto;
+}
+
+.login-visual-illustration {
+  width: min(640px, 78%);
+  max-height: 72vh;
+  object-fit: contain;
+}
+
+.login-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 9vw;
+}
+
+.login-title {
+  margin: 0 0 38px;
+  color: #1f2329;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.login-title span {
+  margin-left: 16px;
+  color: #646a73;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.login-card {
+  width: 460px;
+  padding: 10px 14px 18px;
+  border: 1px solid #e5e6eb;
+  border-radius: 6px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* 旧版 .login-tabs 下划线样式块已删除：新版分段控件见 5138 行起的 .login-tabs 定义，
+   其中 .is-active::after 曾因新版 button 无 position:relative 而泄漏为整卡片底部蓝线 */
+
+.login-card .semi-form-field {
+  margin-bottom: 22px;
+}
+
+.login-card .semi-input-wrapper {
+  height: 48px;
+  border: 1px solid #f2f3f5;
+  border-radius: 4px;
+  background: #f7f8fa;
+}
+
+.login-submit {
+  height: 48px !important;
+  border-radius: 4px;
+  font-size: 17px;
+  background: var(--primary) !important;
+}
+
+.login-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  color: #646a73;
+  font-size: 14px;
+}
+
+.login-agreement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  color: #646a73;
+  font-size: 13px;
+}
+
+.login-agreement a {
+  color: var(--primary);
+}

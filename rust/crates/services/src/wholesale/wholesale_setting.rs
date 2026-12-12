@@ -225,7 +225,7 @@ fn build_vo(values: [Option<&str>; 4]) -> WholesaleSettingVO {
 
 /// 当前 Unix 秒（`config.create_time` / `update_time` 为 `bigint` 秒级）。
 fn now_secs() -> i64 {
-    i64::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i64::MAX)
+    nextrade_core::time::now_seconds()
 }
 
 #[cfg(test)]

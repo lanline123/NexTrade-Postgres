@@ -13,7 +13,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useI18n } from '../../../i18n';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
-import './pcTitleAd.css';
+import '../modules/pc-title-ad/pcTitleAd.css';
 
 type AnyRecord = Record<string, any>;
 

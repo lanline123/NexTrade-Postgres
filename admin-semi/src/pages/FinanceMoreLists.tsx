@@ -33,6 +33,8 @@ import { useI18n } from '../i18n';
 import ImageUploader from '../components/ImageUploader';
 import CertImageUpload from '../components/CertImageUpload';
 import { unixToTimeShort as unixToDateTime } from '../utils/format';
+import './finance-more-lists.css';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -278,7 +280,7 @@ export function DepositRules() {
   };
 
   const remove = (row: Row) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除规则'),
       content: t('确定删除规则「{name}」？', { name: row.ruleName || '' }),
       onOk: async () => {
@@ -371,24 +373,24 @@ export function DepositRules() {
         okButtonProps={{ loading: saving }}
         width={720}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="fml-col-14">
           <div>
-            <div style={{ marginBottom: 6 }}>{t('规则名称')}</div>
+            <div className="fml-field-label">{t('规则名称')}</div>
             <Input value={form.ruleName} onChange={(v) => setField('ruleName', String(v))} placeholder={t('请输入规则名称')} maxLength={50} style={{ width: 400 }} />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('主体类型')}</div>
+            <div className="fml-field-label">{t('主体类型')}</div>
             <CheckboxGroup
               options={DEPOSIT_MERCHANT_TYPES.map((o) => ({ ...o, label: t(o.label) }))}
               value={form.merchantTypes}
               onChange={(values) => setField('merchantTypes', (values as number[]) || [])}
             />
-            <div style={{ color: 'var(--semi-color-text-2)', fontSize: 12, marginTop: 4 }}>
+            <div className="fml-hint">
               {t('限定规则适用商户资质，勾选类型的商户按本规则缴保')}
             </div>
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('适用组织')}</div>
+            <div className="fml-field-label">{t('适用组织')}</div>
             <RadioGroup value={form.shopType} onChange={(e) => setField('shopType', Number(e.target.value))}>
               {DEPOSIT_ORG_SCOPES.map((o) => (
                 <Radio key={o.value} value={o.value}>{t(o.label)}</Radio>
@@ -396,7 +398,7 @@ export function DepositRules() {
             </RadioGroup>
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('适用类目')}</div>
+            <div className="fml-field-label">{t('适用类目')}</div>
             <Select
               multiple
               filter
@@ -410,11 +412,11 @@ export function DepositRules() {
             />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('保证金金额')}</div>
+            <div className="fml-field-label">{t('保证金金额')}</div>
             <Input value={form.depositAmount} onChange={(v) => setField('depositAmount', String(v))} placeholder={t('请输入保证金金额')} style={{ width: 200 }} />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('生效时间')}</div>
+            <div className="fml-field-label">{t('生效时间')}</div>
             <RadioGroup
               value={form.effectiveMode}
               onChange={(e) => setField('effectiveMode', Number(e.target.value) as 1 | 2)}
@@ -422,7 +424,7 @@ export function DepositRules() {
               <Radio value={1}>{t('区间有效')}</Radio>
               <Radio value={2}>{t('长期有效')}</Radio>
             </RadioGroup>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+            <div className="fml-row-center-8-mt8">
               {form.effectiveMode === 1 ? (
                 <>
                   <DatePicker
@@ -456,7 +458,7 @@ export function DepositRules() {
             </div>
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('规则状态')}</div>
+            <div className="fml-field-label">{t('规则状态')}</div>
             <Switch checked={form.status === 1} onChange={(checked) => setField('status', checked ? 1 : 0)} />
           </div>
         </div>
@@ -532,7 +534,7 @@ export function DepositAccounts() {
   };
 
   const remove = (row: Row) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除收款账户'),
       content: t('确定删除账户「{name}」？', { name: row.accountName || '' }),
       onOk: async () => {
@@ -591,9 +593,9 @@ export function DepositAccounts() {
         okButtonProps={{ loading: saving }}
         width={560}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="fml-col-12">
           <div>
-            <div style={{ marginBottom: 6 }}>{t('账户类型')}</div>
+            <div className="fml-field-label">{t('账户类型')}</div>
             <Select
               style={{ width: '100%' }}
               value={form.accountType}
@@ -602,28 +604,28 @@ export function DepositAccounts() {
             />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('账户名称')}</div>
+            <div className="fml-field-label">{t('账户名称')}</div>
             <Input value={form.accountName} onChange={(v) => setField('accountName', String(v))} placeholder={t('请输入账户名称')} />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('账号')}</div>
+            <div className="fml-field-label">{t('账号')}</div>
             <Input value={form.accountNo} onChange={(v) => setField('accountNo', String(v))} placeholder={t('请输入账号')} />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('银行名称')}</div>
+            <div className="fml-field-label">{t('银行名称')}</div>
             <Input value={form.bankName} onChange={(v) => setField('bankName', String(v))} placeholder={t('请输入银行名称')} />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('开户支行')}</div>
+            <div className="fml-field-label">{t('开户支行')}</div>
             <Input value={form.bankBranch} onChange={(v) => setField('bankBranch', String(v))} placeholder={t('请输入开户支行')} />
           </div>
-          <div style={{ display: 'flex', gap: 24 }}>
+          <div className="fml-row-24">
             <div>
-              <div style={{ marginBottom: 6 }}>{t('状态')}</div>
+              <div className="fml-field-label">{t('状态')}</div>
               <Switch checked={form.status === 1} onChange={(checked) => setField('status', checked ? 1 : 0)} />
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ marginBottom: 6 }}>{t('排序')}</div>
+            <div className="fml-flex1">
+              <div className="fml-field-label">{t('排序')}</div>
               <Input value={String(form.sortOrder)} onChange={(v) => setField('sortOrder', Number(v) || 0)} />
             </div>
           </div>
@@ -726,8 +728,8 @@ export function DepositQuery() {
         width={480}
       >
         {action?.mode !== 'warn' && (
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ marginBottom: 6 }}>{t('金额')}</div>
+          <div className="fml-mb12">
+            <div className="fml-field-label">{t('金额')}</div>
             <Input
               value={amount}
               onChange={(next) => setAmount(String(next))}
@@ -737,7 +739,7 @@ export function DepositQuery() {
           </div>
         )}
         <div>
-          <div style={{ marginBottom: 6 }}>{t('原因 / 内容')}</div>
+          <div className="fml-field-label">{t('原因 / 内容')}</div>
           <TextArea value={reason} onChange={setReason} rows={3} />
         </div>
       </Modal>
@@ -819,7 +821,7 @@ export function DepositAudit() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div className="fml-row-8-mb12">
         <Button theme={isRefund ? 'solid' : 'light'} type="primary" onClick={() => { setMainTab('refund'); setReloadKey((k) => k + 1); }}>
           {t('退还审核')}
         </Button>
@@ -858,13 +860,13 @@ export function DepositAudit() {
 
       <Modal title={isRefund ? t('退还详情') : t('充值详情')} visible={!!detail} footer={null} onCancel={() => setDetail(null)} width={640}>
         {detail ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="fml-col-10">
             {Object.entries(detail)
               .filter(([key, value]) => value !== undefined && value !== null && value !== '' && !key.endsWith('Id') && typeof value !== 'object')
               .slice(0, 20)
               .map(([key, value]) => (
-                <div key={key} style={{ display: 'flex', gap: 16 }}>
-                  <span style={{ width: 180, color: '#8a919f' }}>{key}</span>
+                <div key={key} className="fml-row-16">
+                  <span className="fml-kv-key-180">{key}</span>
                   <span>{String(value)}</span>
                 </div>
               ))}
@@ -880,16 +882,16 @@ export function DepositAudit() {
         okText={t('提交审核')}
         okButtonProps={{ disabled: isRefund && auditPass && !voucherPhotos.length }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="fml-col-12">
           <div>{t('组织名称')}：{auditTarget?.shopName || auditTarget?.ownerName || '--'}</div>
           <div>{t('交易金额')}：¥{Number(auditTarget?.amount || 0).toFixed(2)}</div>
-          <div style={{ display: 'flex', gap: 16 }}>
+          <div className="fml-row-16">
             <label><input type="radio" checked={auditPass} onChange={() => setAuditPass(true)} /> {t('审核通过')}</label>
             <label><input type="radio" checked={!auditPass} onChange={() => setAuditPass(false)} /> {t('审核驳回')}</label>
           </div>
           {isRefund && auditPass && (
             <div>
-              <div style={{ marginBottom: 6 }}>{t('打款凭证（通过时必传）')}</div>
+              <div className="fml-field-label">{t('打款凭证（通过时必传）')}</div>
               <ImageUploader value={voucherPhotos} onChange={setVoucherPhotos} max={5} />
             </div>
           )}
@@ -987,12 +989,12 @@ export function DepositLogs() {
       />
       <Modal title={t('交易详情')} visible={Boolean(detail)} footer={null} onCancel={() => setDetail(null)} width={640}>
         {detail ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="fml-col-10">
             {Object.entries(detail)
               .filter(([, value]) => value !== undefined && value !== null && value !== '' && typeof value !== 'object')
               .map(([key, value]) => (
-                <div key={key} style={{ display: 'flex', gap: 16 }}>
-                  <span style={{ width: 190, color: 'var(--semi-color-text-2)' }}>{key}</span>
+                <div key={key} className="fml-row-16">
+                  <span className="fml-kv-key-190">{key}</span>
                   <span>{String(value)}</span>
                 </div>
               ))}
@@ -1166,7 +1168,7 @@ export function CategoryFeeRules() {
   };
 
   const remove = (row: Row) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除规则'),
       content: t('删除后规则将无法恢复，请确认是否删除该规则？'),
       onOk: async () => {
@@ -1244,13 +1246,13 @@ export function CategoryFeeRules() {
         okButtonProps={{ loading: saving }}
         width={720}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="fml-col-14">
           <div>
-            <div style={{ marginBottom: 6 }}>{t('规则名称')}</div>
+            <div className="fml-field-label">{t('规则名称')}</div>
             <Input value={form.ruleName} onChange={(v) => setField('ruleName', String(v))} placeholder={t('请输入规则名称')} maxLength={50} style={{ width: 400 }} />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('选择类目')}</div>
+            <div className="fml-field-label">{t('选择类目')}</div>
             <Select
               multiple
               filter
@@ -1264,7 +1266,7 @@ export function CategoryFeeRules() {
             />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('适用{organizationLabel}', { organizationLabel })}</div>
+            <div className="fml-field-label">{t('适用{organizationLabel}', { organizationLabel })}</div>
             <RadioGroup
               value={form.organizationMode}
               onChange={(e) => setField('organizationMode', String(e.target.value) as OrganizationMode)}
@@ -1274,7 +1276,7 @@ export function CategoryFeeRules() {
               <Radio value="EXCLUDE">{t('不含以下{organizationLabel}', { organizationLabel })}</Radio>
             </RadioGroup>
             {form.organizationMode !== 'ALL' && (
-              <div style={{ marginTop: 8 }}>
+              <div className="fml-mt8">
                 <Select
                   multiple
                   filter
@@ -1290,18 +1292,18 @@ export function CategoryFeeRules() {
             )}
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('服务费率')}</div>
+            <div className="fml-field-label">{t('服务费率')}</div>
             <Input value={form.serviceFeeRate} onChange={(v) => setField('serviceFeeRate', String(v))} placeholder={t('请输入服务费率')} style={{ width: 180 }} suffix="%" />
-            <div style={{ color: 'var(--semi-color-text-2)', fontSize: 12, marginTop: 4 }}>
+            <div className="fml-hint">
               {t('优先执行指定对象 + 精确匹配品类的专属规则，其次通用规则，最后采用系统全局默认费率')}
             </div>
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('备注')}</div>
+            <div className="fml-field-label">{t('备注')}</div>
             <TextArea value={form.remark} onChange={(v) => setField('remark', String(v))} placeholder={t('请输入备注')} maxCount={200} rows={3} />
           </div>
           <div>
-            <div style={{ marginBottom: 6 }}>{t('规则状态')}</div>
+            <div className="fml-field-label">{t('规则状态')}</div>
             <Switch checked={form.status === 1} onChange={(checked) => setField('status', checked ? 1 : 0)} />
           </div>
         </div>
@@ -1850,9 +1852,9 @@ function mapMerchantProfileToApplication(profile: Record<string, unknown> | null
 // ——————————————————————————————————————————————
 
 const MaSection = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div style={{ marginBottom: 26 }}>
-    <div style={{ display: 'flex', alignItems: 'center', fontSize: 14, fontWeight: 600, background: 'var(--semi-color-fill-0)', padding: '10px 12px', marginBottom: 18 }}>
-      <span style={{ width: 3, height: 14, background: 'var(--semi-color-primary)', marginRight: 8 }} />
+  <div className="fml-mb26">
+    <div className="fml-section-head">
+      <span className="fml-section-bar" />
       {title}
     </div>
     {children}
@@ -1860,20 +1862,20 @@ const MaSection = ({ title, children }: { title: string; children: ReactNode }) 
 );
 
 const MaItem = ({ label, required, error, children, labelWidth = 200 }: { label: ReactNode; required?: boolean; error?: string; children: ReactNode; labelWidth?: number }) => (
-  <div style={{ display: 'flex', marginBottom: 18 }}>
+  <div className="fml-row-mb18">
     <label style={{ width: labelWidth, flexShrink: 0, textAlign: 'right', paddingRight: 12, fontSize: 14, lineHeight: '32px', color: 'var(--semi-color-text-0)' }}>
-      {required ? <span style={{ color: 'var(--semi-color-danger)', marginRight: 2 }}>*</span> : null}
+      {required ? <span className="fml-required">*</span> : null}
       {label}
     </label>
-    <div style={{ flex: 1, minWidth: 0 }}>
+    <div className="fml-flex1-min0">
       {children}
-      {error ? <div style={{ color: 'var(--semi-color-danger)', fontSize: 12, marginTop: 4 }}>{error}</div> : null}
+      {error ? <div className="fml-error-hint">{error}</div> : null}
     </div>
   </div>
 );
 
 const MaDesc = ({ label, children, labelWidth = 150 }: { label: ReactNode; children: ReactNode; labelWidth?: number }) => (
-  <div style={{ display: 'flex', marginBottom: 14 }}>
+  <div className="fml-row-mb14">
     <span style={{ width: labelWidth, flexShrink: 0, textAlign: 'right', paddingRight: 12, fontSize: 14, lineHeight: '22px', color: 'var(--semi-color-text-1)' }}>{label}</span>
     <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: '22px', wordBreak: 'break-all', color: 'var(--semi-color-text-0)' }}>{children}</span>
   </div>
@@ -2039,7 +2041,7 @@ function CertificateMediaField({ applicationId, role, readonly, disabled, value,
         <img
           src={preview}
           alt={t('证件')}
-          style={{ width: 160, height: 100, objectFit: 'contain', border: '1px solid var(--semi-color-border)', borderRadius: 4, display: 'block', cursor: 'pointer' }}
+          className="fml-cert-img fml-pointer"
           onClick={() => window.open(preview, '_blank')}
         />
       ) : error ? (
@@ -2057,12 +2059,12 @@ function CertificateMediaField({ applicationId, role, readonly, disabled, value,
         </Typography.Text>
       )}
       {!readonly && (
-        <div style={{ marginTop: 8 }}>
+        <div className="fml-mt8">
           <input ref={inputRef} type="file" accept=".jpg,.jpeg,.png,.bmp" hidden onChange={(event) => void handleUpload(event.target.files?.[0])} />
           <Button size="small" loading={uploading} disabled={disabled || uploading} onClick={() => inputRef.current?.click()}>
             {t('上传证件')}
           </Button>
-          <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
+          <Typography.Text type="tertiary" size="small" className="fml-block-mt4">
             {t('支持 JPG、JPEG、PNG、BMP，单张不超过 5 MiB')}
           </Typography.Text>
         </div>
@@ -2364,7 +2366,7 @@ const WechatBankFields = forwardRef<WechatBankFieldsHandle, {
   return (
     <>
       <MaItem label={t('开户银行')} required error={banksFailed ? stageFailureText('banks', t) : ''}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className="fml-row-center-12">
           <Select
             filter
             remote
@@ -2394,7 +2396,7 @@ const WechatBankFields = forwardRef<WechatBankFieldsHandle, {
       {selectedBank?.needBankBranch ? (
         <>
           <MaItem label={t('银行所在省份')} required error={failedStage === 'provinces' ? stageError : ''}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="fml-row-center-12">
               <Select
                 filter
                 showClear
@@ -2414,7 +2416,7 @@ const WechatBankFields = forwardRef<WechatBankFieldsHandle, {
             </div>
           </MaItem>
           <MaItem label={t('银行所在城市')} required error={failedStage === 'cities' ? stageError : ''}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="fml-row-center-12">
               <Select
                 filter
                 showClear
@@ -2434,7 +2436,7 @@ const WechatBankFields = forwardRef<WechatBankFieldsHandle, {
             </div>
           </MaItem>
           <MaItem label={t('开户支行')} required error={failedStage === 'branches' ? stageError : ''}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="fml-row-center-12">
               <Select
                 filter
                 showClear
@@ -2966,19 +2968,19 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
       }
     >
       <Spin spinning={preparing}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          {snapshotMissing ? <Banner type="warning" closeIcon={null} description={t('原申请资料快照缺失或无效，请补全资料；无法自动重新申请')} style={{ marginBottom: 12 }} /> : null}
-          {source?.retryable ? <Banner type="warning" closeIcon={null} description={t('渠道结果尚未确认，请由平台使用重试提交，不能修改资料')} style={{ marginBottom: 12 }} /> : null}
-          {operationBlocked ? <Banner type="danger" closeIcon={null} description={operationBlocked} style={{ marginBottom: 12 }} /> : null}
+        <div className="fml-narrow-center">
+          {snapshotMissing ? <Banner type="warning" closeIcon={null} description={t('原申请资料快照缺失或无效，请补全资料；无法自动重新申请')} className="fml-mb12" /> : null}
+          {source?.retryable ? <Banner type="warning" closeIcon={null} description={t('渠道结果尚未确认，请由平台使用重试提交，不能修改资料')} className="fml-mb12" /> : null}
+          {operationBlocked ? <Banner type="danger" closeIcon={null} description={operationBlocked} className="fml-mb12" /> : null}
           {uncertain ? (
-            <div style={{ marginBottom: 12 }}>
+            <div className="fml-mb12">
               <Banner type="warning" closeIcon={null} description={t('提交结果尚未确认，请先查询申请记录，勿重复提交')} />
-              <Button style={{ marginTop: 8 }} loading={submitting} onClick={() => void checkSubmission()}>
+              <Button className="fml-mt8" loading={submitting} onClick={() => void checkSubmission()}>
                 {t('查询提交结果')}
               </Button>
             </div>
           ) : null}
-          {isEdit && !isReapply && isWechat ? <Banner type="info" closeIcon={null} description={t('修改后完整提交需重新上传证件，原证件仅供预览')} style={{ marginBottom: 12 }} /> : null}
+          {isEdit && !isReapply && isWechat ? <Banner type="info" closeIcon={null} description={t('修改后完整提交需重新上传证件，原证件仅供预览')} className="fml-mb12" /> : null}
 
           <MaSection title={t('主体信息')}>
             <MaItem label={t('支付渠道')} required error={errors.payChannel}>
@@ -2989,7 +2991,7 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
                 value={form.payChannel || PAY_CHANNEL_WECHAT}
                 onChange={(next) => setField('payChannel', String(next))}
               />
-              <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginTop: 4 }}>
+              <div className="fml-hint">
                 {t('选择进件的支付分账渠道，需与平台「分账设置」中的线上分账渠道一致')}
               </div>
             </MaItem>
@@ -2999,7 +3001,7 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
                 <Radio value={ORG_INDIVIDUAL}>{t('个体工商户')}</Radio>
                 <Radio value={ORG_PERSONAL}>{t('个人')}</Radio>
               </RadioGroup>
-              <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginTop: 4 }}>
+              <div className="fml-hint">
                 {isPersonal
                   ? t('“个人”为根据法律法规和相关规定免于办理工商登记，无营业执照的商家。')
                   : t('“个体工商户”在营业执照上的主体类型一般为：个体工商户。')}
@@ -3034,7 +3036,7 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
               />
             </MaItem> : null}
             {!isPersonal ? <MaItem label={t('营业执照有效期结束')} error={errors.licensePeriodEnd}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="fml-row-center-12">
                 <DatePicker
                   type="date"
                   format="yyyy-MM-dd"
@@ -3061,7 +3063,7 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
 
           <MaSection title={t('法人/经营者身份信息')}>
             <MaItem label={t('身份证姓名')} required error={errors.idCardName}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="fml-row-center-12">
                 <Input value={form.idCardName || ''} placeholder={t('请输入')} style={controlWidth} onChange={(next) => setField('idCardName', next)} />
                 {!isPersonal && form.legalPerson ? (
                   <Button theme="borderless" type="primary" size="small" onClick={() => setField('idCardName', form.legalPerson)}>
@@ -3084,7 +3086,7 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
               />
             </MaItem>
             <MaItem label={t('身份证有效期结束')} required={!cardLongTerm} error={errors.cardPeriodEnd}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="fml-row-center-12">
                 <DatePicker
                   type="date"
                   format="yyyy-MM-dd"
@@ -3116,10 +3118,10 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
             </MaItem>
             <MaItem label={t('客服电话')} error={errors.servicePhone}>
               <Input value={form.servicePhone || ''} placeholder={t('请输入')} style={controlWidth} onChange={(next) => setField('servicePhone', next)} />
-              <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginTop: 4 }}>{t('注：该字段仅做内部记录，不会提交到微信支付')}</div>
+              <div className="fml-hint">{t('注：该字段仅做内部记录，不会提交到微信支付')}</div>
             </MaItem>
             <MaItem label={t('店铺Url')} required error={errors.storeUrl}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="fml-row-center-12">
                 <Input value={form.storeUrl || ''} style={controlWidth} onChange={(next) => setField('storeUrl', next)} />
                 <Button theme="borderless" type="primary" size="small" onClick={() => void onAutoGetShopUrl()}>
                   {t('自动获取')}
@@ -3140,7 +3142,7 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
                 <Radio value={BANK_CORPORATE} disabled={isPersonal}>{t('对公')}</Radio>
                 <Radio value={BANK_PERSONAL} disabled={isEnterprise}>{t('对私')}</Radio>
               </RadioGroup>
-              <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginTop: 4 }}>
+              <div className="fml-hint">
                 {isEnterprise ? t('企业主体仅支持对公账户') : isPersonal ? t('个人主体仅支持对私账户') : ''}
               </div>
             </MaItem>
@@ -3200,7 +3202,7 @@ function SubmitFormModal({ visible, act, id, onClose, onSubmitted, onChanged }: 
                   placeholder={t('请填写 1～500 字的放弃原因')}
                   onChange={(next) => setAbandonReason(next)}
                 />
-                <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginTop: 8, lineHeight: 1.6 }}>
+                <div className="fml-hint-lh">
                   {t('重新申请将放弃原记录，但不会撤销微信侧申请。主体类型、申请主体和渠道不能更改。')}
                 </div>
               </MaItem>
@@ -3283,7 +3285,7 @@ function ApplicationDetailSheet({ target, onClose }: { target: { id: number | st
     isWechat ? (
       <CertificateMediaField applicationId={detail?.id} role={role} readonly />
     ) : url ? (
-      <img src={certFileSrc(url)} alt={t('证件')} style={{ width: 160, height: 100, objectFit: 'contain', border: '1px solid var(--semi-color-border)', borderRadius: 4, display: 'block' }} />
+      <img src={certFileSrc(url)} alt={t('证件')} className="fml-cert-img" />
     ) : (
       <Typography.Text type="tertiary">-</Typography.Text>
     );
@@ -3303,7 +3305,7 @@ function ApplicationDetailSheet({ target, onClose }: { target: { id: number | st
               {detail.abandoned === 1 ? <MaDesc label={t('放弃时间')}>{detail.abandonTime || '-'}</MaDesc> : null}
               {detail.sourceApplicationId != null ? <MaDesc label={t('原申请 ID')}>{detail.sourceApplicationId}</MaDesc> : null}
               {detail.retryable && detail.abandoned !== 1 ? (
-                <Banner type="warning" closeIcon={null} description={t('渠道结果尚未确认，请由平台使用重试提交，不能修改资料')} style={{ marginBottom: 12 }} />
+                <Banner type="warning" closeIcon={null} description={t('渠道结果尚未确认，请由平台使用重试提交，不能修改资料')} className="fml-mb12" />
               ) : null}
               <MaDesc label={t('支付渠道')}>{formatPayChannel(detail.payChannel, t)}</MaDesc>
               <MaDesc label={t('进件编号')}>{detail.businessCode || '-'}</MaDesc>
@@ -3311,7 +3313,7 @@ function ApplicationDetailSheet({ target, onClose }: { target: { id: number | st
               {detail.subMchId ? <MaDesc label={t('子商户号')}>{detail.subMchId}</MaDesc> : null}
               {canSignApplication(detail) ? (
                 <MaDesc label={t('签约链接')}>
-                  <a href={detail.signUrl} target="_blank" rel="noopener noreferrer" style={{ wordBreak: 'break-all' }}>
+                  <a href={detail.signUrl} target="_blank" rel="noopener noreferrer" className="fml-break">
                     {detail.signUrl}
                   </a>
                   <Button theme="borderless" type="primary" size="small" style={{ marginLeft: 8 }} onClick={() => void copySignUrl()}>
@@ -3437,7 +3439,7 @@ function RejectModal({ target, onClose, onChanged, onView }: {
       }
     >
       <div>
-        <div style={{ marginBottom: 8, fontSize: 14 }}>{t('驳回原因')}</div>
+        <div className="fml-mb8-fs14">{t('驳回原因')}</div>
         <TextArea rows={4} maxLength={500} value={reason} placeholder={t('请填写驳回原因，将展示给申请方')} onChange={setReason} />
       </div>
     </Modal>
@@ -3493,7 +3495,7 @@ function AbandonModal({ target, onClose, onChanged, onView }: {
         </Space>
       }
     >
-      <div style={{ marginBottom: 8, fontSize: 13, lineHeight: 1.7, color: 'var(--semi-color-text-1)' }}>
+      <div className="fml-reject-reason">
         {t('放弃后本系统将停止跟进该申请，该操作不会撤销微信侧申请。请填写放弃原因。')}
       </div>
       <TextArea rows={4} maxLength={500} value={reason} placeholder={t('请填写 1～500 字的放弃原因')} onChange={setReason} />
@@ -3666,7 +3668,7 @@ export function MerchantApplications() {
       return;
     }
     if (key === 'delete') {
-      Modal.confirm({
+      confirmDelete({
         title: t('删除记录'),
         content: t('删除后该记录将不再展示，历史申请和证件仍保留。此操作不会删除微信侧申请。'),
         onOk: async () => {
@@ -3686,7 +3688,7 @@ export function MerchantApplications() {
       return;
     }
     if (key === 'approve') {
-      Modal.confirm({
+      confirmAction({
         title: t('审核通过'),
         content: t('确认审核通过并提交进件吗？'),
         onOk: () => runApplicationAction('approve', id),
@@ -3967,7 +3969,7 @@ export function StatementDownload() {
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+      <div className="fml-row-end-mb12">
         <Button theme="solid" type="primary" loading={downloading} onClick={download}>
           {t('下载报表')}
         </Button>

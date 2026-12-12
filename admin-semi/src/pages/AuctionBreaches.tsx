@@ -4,6 +4,7 @@ import { apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text, Title } = Typography;
 
@@ -86,7 +87,7 @@ export default function AuctionBreaches() {
   };
 
   const unban = (row: BanRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认解除该会员的参拍封禁吗？'),
       onOk: async () => {
         try {

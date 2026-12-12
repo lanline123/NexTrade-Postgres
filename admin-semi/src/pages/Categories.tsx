@@ -18,6 +18,7 @@ import { useI18n } from '../i18n';
 import FormDrawer from '../framework/FormDrawer';
 import ImageUploader from '../components/ImageUploader';
 import type { CategoryRow } from '../types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -197,7 +198,7 @@ export default function Categories() {
   };
 
   const removeCategory = (record: CategoryRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除商品分类'),
       content: t('确定删除分类「{name}」？有子分类或商品时可能无法删除。', {
         name: record.categoryName,
@@ -237,7 +238,7 @@ export default function Categories() {
 
   const batchDelete = () => {
     if (!selectedKeys.length) return;
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除商品分类'),
       content: t('确定删除选中的 {count} 个分类？', { count: selectedKeys.length }),
       onOk: async () => {

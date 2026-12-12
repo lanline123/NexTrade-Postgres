@@ -18,6 +18,7 @@ use nextrade_core::{
 };
 use nextrade_infrastructure::db::repo::trade::order_admin::OrderPatch;
 use super::common::*;
+use super::vo::vendor_self_service;
 use super::OrderAdminService;
 
 /// 折扣按明细小计比例分摊（Java `modifyOrderMoney` 的分配算法）：
@@ -235,7 +236,7 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
-        let actions = self.order_actions(&order).await?;
+        let actions = self.order_actions(&order, None).await?;
         if !actions.modify_order_money {
             return Err(Error::biz_msg("订单状态错误"));
         }
@@ -359,7 +360,7 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
-        let actions = self.order_actions(&order).await?;
+        let actions = self.order_actions(&order, None).await?;
         if !actions.modify_order_consignee {
             return Err(Error::biz_msg("订单状态错误"));
         }
@@ -423,6 +424,7 @@ impl OrderAdminService {
         &self,
         param: &OrderModifyShippingParam,
         admin_id: i32,
+        operator_vendor_id: Option<i32>,
     ) -> Result<()> {
         let id = param
             .id
@@ -434,11 +436,14 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
-        // v6 B11：供应商订单配送信息由供应商维护，后台不得修改
-        if order.vendor_id.is_some_and(|v| v > 0) {
+        // v6 B11 + 裁定：供应商订单配送信息由供应商本人维护，
+        // 平台/店铺/其他供应商不得修改。
+        if order.vendor_id.is_some_and(|v| v > 0)
+            && !vendor_self_service(&order, operator_vendor_id)
+        {
             return Err(Error::biz_msg("供应商订单不支持修改配送信息"));
         }
-        let actions = self.order_actions(&order).await?;
+        let actions = self.order_actions(&order, operator_vendor_id).await?;
         if !actions.modify_shipping_info {
             return Err(Error::biz_msg("订单状态错误"));
         }
@@ -488,6 +493,14 @@ impl OrderAdminService {
             .order_admin
             .insert_order_log(id, &order.order_sn, "修改配送信息", admin_id, order.shop_id)
             .await?;
+        // 物流变更后微信发货重评估（原版有·v6.0.1 reevaluateAfterLogisticsChange）：
+        // 摘要变化才走第二次修正上报，同摘要账本幂等收口；不阻塞改配送。
+        if param.shipping_method.is_some() {
+            crate::trade::wechat_shipping::WechatShippingService::trigger_after_shipping(
+                self.repos.clone(),
+                id,
+            );
+        }
         Ok(())
     }
 
@@ -514,7 +527,7 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
-        let actions = self.order_actions(&order).await?;
+        let actions = self.order_actions(&order, None).await?;
         if !actions.modify_order_product {
             return Err(Error::biz_msg("当前订单状态不可执行此操作"));
         }

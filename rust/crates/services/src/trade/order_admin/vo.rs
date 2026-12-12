@@ -32,6 +32,8 @@ pub(super) struct VoInput<'a> {
     pub(super) now: i32,
     /// 最新一笔线下认款单（列表/详情按订单批量预取后回填；无认款或未预取为 None）
     pub(super) offline_claim: Option<OfflinePaymentClaim>,
+    /// 操作者供应商作用域（供应商账号为 Some(本 vendor_id)，平台/店铺为 None）
+    pub(super) operator_vendor_id: Option<i32>,
 }
 
 /// 组装订单 VO（对齐 Java `OrderVO` 构造 + `list` 循环内的派生字段）。
@@ -47,6 +49,7 @@ pub(super) fn build_vo(input: VoInput<'_>) -> OrderVO {
         way_bill,
         now,
         offline_claim,
+        operator_vendor_id,
     } = input;
 
     let region_names = parse_string_list(&o.region_names);
@@ -96,7 +99,7 @@ pub(super) fn build_vo(input: VoInput<'_>) -> OrderVO {
         None
     };
 
-    let mut actions = available_actions(o, full_aftersales, rebuy_available);
+    let mut actions = available_actions(o, full_aftersales, rebuy_available, operator_vendor_id);
     if deliver_blocked_by_groupon {
         actions.deliver = false;
     }
@@ -292,7 +295,12 @@ pub(super) fn to_shop_vo(s: &Shop) -> OrderShopVO {
 /// 依赖未迁移服务/配置的项取安全默认值（`to_aftersales` 恒 false：
 /// Java 由 `orderAfterSalesService.getOrderAfterSalesToAction` 判定）；
 /// `to_comment` 依赖配置项 `product_comment_enabled`，同样恒 false。
-pub(super) fn available_actions(o: &Order, full_aftersales: bool, rebuy_available: bool) -> OrderActionVO {
+pub(super) fn available_actions(
+    o: &Order,
+    full_aftersales: bool,
+    rebuy_available: bool,
+    operator_vendor_id: Option<i32>,
+) -> OrderActionVO {
     let mut a = OrderActionVO::default();
     match OrderStatus::of(o.order_status) {
         Some(OrderStatus::Pending) => {
@@ -346,11 +354,14 @@ pub(super) fn available_actions(o: &Order, full_aftersales: bool, rebuy_availabl
         a.set_unpaid = false;
     }
 
-    // v6 B11：供应商订单由供应商履约，平台/店铺/门店后台视角不下发
-    // 改配送信息与取消入口（服务层另有硬守卫，见 actions/modify）。
-    if is_vendor_order(o) {
+    // v6 B11 + 用户裁定 2026-12-13：供应商订单由供应商履约，平台/
+    // 店铺/其他供应商视角不下发改配送与取消入口并标受限（前端置灰
+    // 提示）；供应商本人视角按状态矩阵正常下发（服务层硬守卫同口径，
+    // 见 actions/modify）。
+    if is_vendor_order(o) && !vendor_self_service(o, operator_vendor_id) {
         a.modify_shipping_info = false;
         a.cancel_order = false;
+        a.vendor_order_restricted = true;
     }
 
     // 未支付拆单子单：只读，禁止所有操作
@@ -394,6 +405,16 @@ pub(super) fn is_pickup_order(o: &Order) -> bool {
 #[must_use]
 pub(super) fn is_vendor_order(o: &Order) -> bool {
     o.vendor_id.is_some_and(|v| v > 0)
+}
+
+/// 供应商本人自助判定（用户裁定 2026-12-13）：操作者供应商作用域
+/// 与订单归属供应商一致才算本人；平台/店铺（None）与跨供应商均否。
+#[must_use]
+pub(super) fn vendor_self_service(o: &Order, operator_vendor_id: Option<i32>) -> bool {
+    match (o.vendor_id.filter(|v| *v > 0), operator_vendor_id.filter(|v| *v > 0)) {
+        (Some(order_vendor), Some(operator_vendor)) => order_vendor == operator_vendor,
+        _ => false,
+    }
 }
 
 /// 拼团核销门判定（纯函数，供单测；我方新增，论坛帖 407906）。

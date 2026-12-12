@@ -104,8 +104,21 @@ impl RefundApplyService {
             .await?
             .ok_or_else(|| Error::NotFound("退款申请不存在".into()))?;
         let logs = self.repos.payment.refund_apply.find_logs(refund_id).await?;
+        let mut base = to_vo(&r);
+        // R2 拆腿：详情带未结算账期剩余（v6 isCreditOrder/creditAmount）
+        let credit_remaining = self
+            .repos
+            .payment
+            .credit_order
+            .unsettled_credit_amount(r.order_id)
+            .await
+            .unwrap_or(Decimal::ZERO);
+        if credit_remaining > Decimal::ZERO || r.credit_balance > Decimal::ZERO {
+            base.is_credit_order = 1;
+            base.credit_amount = credit_remaining;
+        }
         Ok(RefundApplyDetailVO {
-            base: to_vo(&r),
+            base,
             logs: logs.iter().map(to_log_vo).collect(),
         })
     }
@@ -164,7 +177,13 @@ impl RefundApplyService {
 
         let online = dto.online_balance.unwrap_or_default().max(Decimal::ZERO);
         let offline = dto.offline_balance.unwrap_or_default().max(Decimal::ZERO);
-        let total = total_refund(online, offline);
+        // R2 拆腿：账期腿由财务显式填写（v6 creditRefundAmount），
+        // 服务端在原子占用内按腿校验上限，不采信超额填写。
+        let credit = dto
+            .credit_refund_amount
+            .unwrap_or_default()
+            .max(Decimal::ZERO);
+        let total = total_refund(online, offline) + credit;
         if total <= Decimal::ZERO {
             return Err(Error::Validation("退款金额必须大于0".into()));
         }
@@ -193,8 +212,10 @@ impl RefundApplyService {
             payment_voucher: None,
             // 通用创建（财务手工）发起方恒为 0；主动退款走 create_proactive
             initiator: 0,
+            credit_balance: credit,
         };
-        let id = self.create_apply_atomic(&r, total, None).await?;
+        let mut r = r;
+        let id = self.create_apply_atomic(&mut r, total, None).await?;
         tracing::info!(
             "创建退款申请: id={id} order_id={order_id} amount={total}（线上{online}/线下{offline}）"
         );
@@ -221,7 +242,7 @@ impl RefundApplyService {
     /// 快速失败，并发下以此处为准）；其余路径传 None。
     async fn create_apply_atomic(
         &self,
-        apply: &RefundApply,
+        apply: &mut RefundApply,
         check_amount: Decimal,
         dedupe_initiator: Option<i32>,
     ) -> Result<i32> {
@@ -251,17 +272,39 @@ impl RefundApplyService {
             _ => Decimal::ZERO,
         };
 
-        // 事务内复核占用（口径同 sum_occupied_by_order：状态
-        // 0/1/2 计入；新申请尚无自身，不排除任何行）
-        let occupied: (Option<Decimal>,) = sqlx::query_as(
-            "SELECT SUM(refund_balance) FROM refund_apply \
+        // R2 拆腿：锁未结算账期行，账期腿基数与现金腿基数分开
+        // 记占用。现金占用 = 已占用申请的 online+offline（存量
+        // 售后行 online 即总额）；账期占用只计待处理/处理中
+        // credit_balance（已完成账期腿已从 credit_amount 扣减，
+        // 再计入会双扣）。已结算账期不进基数（现金腿处理）。
+        let credit_row: Option<(Decimal,)> = sqlx::query_as(
+            "SELECT credit_amount FROM credit_order \
+             WHERE order_id = $1 AND settlement_status IN (0, 3) \
+             ORDER BY credit_order_id ASC LIMIT 1 FOR UPDATE",
+        )
+        .bind(order_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        let credit_remaining = credit_row
+            .map(|(v,)| v.max(Decimal::ZERO))
+            .unwrap_or(Decimal::ZERO);
+        let leg_occupied: (Option<Decimal>, Option<Decimal>) = sqlx::query_as(
+            "SELECT SUM(online_balance + offline_balance), \
+                    SUM(CASE WHEN refund_status IN (0, 1) \
+                             THEN COALESCE(credit_balance, 0) ELSE 0 END) \
+             FROM refund_apply \
              WHERE order_id = $1 AND refund_status IN (0, 1, 2)",
         )
         .bind(order_id)
         .fetch_one(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
-        let occupied = occupied.0.unwrap_or(Decimal::ZERO);
+        let cash_occupied = leg_occupied.0.unwrap_or(Decimal::ZERO);
+        let credit_occupied = leg_occupied.1.unwrap_or(Decimal::ZERO);
+        let (cash_refundable, credit_refundable) =
+            refundable_legs(paid, cash_occupied, credit_remaining, credit_occupied);
+        let occupied = cash_occupied + credit_occupied;
 
         if let Some(initiator) = dedupe_initiator {
             let active: (i64,) = sqlx::query_as(
@@ -277,14 +320,50 @@ impl RefundApplyService {
                 return Err(Error::biz(400, "已提交取消退款申请，请勿重复提交"));
             }
             // 买家取消须整单全额可退：有任何占用即不成立
-            if occupied > Decimal::ZERO || check_amount > paid {
+            if occupied > Decimal::ZERO
+                || check_amount > cash_refundable + credit_refundable
+            {
                 return Err(Error::biz(
                     400,
                     "订单已有退款或售后处理中，请通过售后通道处理",
                 ));
             }
         } else {
-            refundable_check(paid, occupied, check_amount)?;
+            refundable_check(
+                cash_refundable + credit_refundable,
+                Decimal::ZERO,
+                check_amount,
+            )?;
+        }
+
+        // R2 拆腿落位：总额口径（售后/主动/系统/买家取消，
+        // online 占位为总额）按两腿可退比例分摊，online 改写为
+        // 现金腿、credit_balance 记账期腿；手工申请三腿已显式
+        // 填写，只做分腿上限校验（现金腿/账期腿各自不超可退）。
+        let total_caliber = apply.aftersale_id > 0 || apply.initiator > 0;
+        if total_caliber {
+            let (cash_part, credit_part) =
+                split_refund_legs(check_amount, cash_refundable, credit_refundable);
+            apply.online_balance = cash_part;
+            apply.offline_balance = Decimal::ZERO;
+            apply.credit_balance = credit_part;
+            apply.is_online = i32::from(cash_part > Decimal::ZERO);
+            apply.is_offline = 0;
+        } else {
+            if apply.online_balance + apply.offline_balance > cash_refundable {
+                return Err(Error::biz(
+                    400,
+                    format!("现金退款金额超出可退余额，本笔最多可退 {cash_refundable}"),
+                ));
+            }
+            if apply.credit_balance > credit_refundable {
+                return Err(Error::biz(
+                    400,
+                    format!(
+                        "账期退款金额超出未结算账期剩余，本笔最多可退 {credit_refundable}"
+                    ),
+                ));
+            }
         }
 
         let refund_id: i32 = sqlx::query_scalar(
@@ -292,8 +371,9 @@ impl RefundApplyService {
              (refund_type, order_id, user_id, aftersale_id, refund_status,
               add_time, refund_note, online_balance, offline_balance,
               refund_balance, is_online, is_offline, is_receive,
-              paylog_refund_id, shop_id, payment_voucher, initiator)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING refund_id",
+              paylog_refund_id, shop_id, payment_voucher, initiator,
+              credit_balance)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING refund_id",
         )
         .bind(apply.refund_type)
         .bind(order_id)
@@ -312,6 +392,7 @@ impl RefundApplyService {
         .bind(apply.shop_id)
         .bind(&apply.payment_voucher)
         .bind(apply.initiator)
+        .bind(apply.credit_balance)
         .fetch_one(&mut *tx)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
@@ -362,6 +443,13 @@ impl RefundApplyService {
             order_id: order.order_id,
             order_sn: order.order_sn.clone(),
             paid_amount: self.paid_amount(order_id).await?,
+            credit_amount: self
+                .repos
+                .payment
+                .credit_order
+                .unsettled_credit_amount(order_id)
+                .await
+                .unwrap_or(Decimal::ZERO),
             refundable_amount: self.refundable_amount(order_id).await?,
             is_settlement: order.is_settlement.unwrap_or(0),
         })
@@ -423,8 +511,9 @@ impl RefundApplyService {
             shop_id: order.shop_id,
             payment_voucher: None,
             initiator: i16::try_from(initiator).unwrap_or_default(),
+            credit_balance: Decimal::ZERO,
         };
-        let refund_id = self.create_apply_atomic(&apply, amount, None).await?;
+        let refund_id = self.create_apply_atomic(&mut apply, amount, None).await?;
         apply.refund_id = refund_id;
         let who = if initiator == RefundInitiator::Merchant as i32 {
             "商家"
@@ -514,8 +603,9 @@ impl RefundApplyService {
             shop_id: order.shop_id,
             payment_voucher: None,
             initiator: RefundInitiator::Platform as i16,
+            credit_balance: Decimal::ZERO,
         };
-        let refund_id = self.create_apply_atomic(&apply, amount, None).await?;
+        let refund_id = self.create_apply_atomic(&mut apply, amount, None).await?;
         apply.refund_id = refund_id;
         let _ = self.repos.payment.refund_apply.insert_log(&RefundLog {
             log_id: 0,
@@ -678,11 +768,18 @@ impl RefundApplyService {
         if apply.order_id <= 0 || apply.refund_id <= 0 {
             return;
         }
-        let total = refund_total_for_credit(
-            apply.online_balance,
-            apply.offline_balance,
-            apply.refund_balance,
-        );
+        // R2 拆腿：新行按落库账期腿精确恢复；存量行
+        // credit_balance=0 回落 W3B 总额口径（封顶剩余账期额，
+        // 已结算恒 0，不超恢复）。
+        let total = if apply.credit_balance > Decimal::ZERO {
+            apply.credit_balance
+        } else {
+            refund_total_for_credit(
+                apply.online_balance,
+                apply.offline_balance,
+                apply.refund_balance,
+            )
+        };
         if total <= Decimal::ZERO {
             return;
         }
@@ -859,9 +956,11 @@ impl RefundApplyService {
         {
             return Err(Error::biz(400, "已提交取消退款申请，请勿重复提交"));
         }
-        // 金额 = 整单实付；必须全额可退（部分占用说明已有售后/退款
-        // 在途，整单关闭语义不成立，引导回售后通道）
-        let amount = self.paid_amount(order_id).await?;
+        // 金额 = 整单可退（现金实付 + 未结算账期剩余，R2 拆腿；
+        // 纯账期单现金实付为 0 亦可整单取消恢复额度）；必须全额
+        // 可退（部分占用说明已有售后/退款在途，整单关闭语义不
+        // 成立，引导回售后通道）
+        let amount = self.refundable_amount(order_id).await?;
         if amount <= Decimal::ZERO {
             return Err(Error::biz(400, "订单无可退金额"));
         }
@@ -900,12 +999,13 @@ impl RefundApplyService {
             payment_voucher: None,
             initiator: i16::try_from(RefundInitiator::BuyerCancel as i32)
                 .unwrap_or_default(),
+            credit_balance: Decimal::ZERO,
         };
         // 原子占用入口内复核防重 + 全额可退（PR7-1）：函数前段的同名
         // 检查只是快速失败，事务内复核才是并发下的权威判定
         let refund_id = self
             .create_apply_atomic(
-                &apply,
+                &mut apply,
                 amount,
                 Some(RefundInitiator::BuyerCancel as i32),
             )
@@ -1332,8 +1432,15 @@ impl RefundApplyService {
             return;
         }
         let row: std::result::Result<(Decimal, Decimal), _> = sqlx::query_as(
-            "SELECT COALESCE(o.paid_amount, 0), \
-                    COALESCE((SELECT SUM(r.refund_balance) FROM refund_apply r \
+            "SELECT COALESCE(o.paid_amount, 0) + COALESCE(o.credit_amount, 0) \
+                    + COALESCE((SELECT SUM(COALESCE(r.credit_balance, 0)) \
+                                FROM refund_apply r \
+                                WHERE r.order_id = o.order_id \
+                                  AND r.refund_status = 2), 0), \
+                    COALESCE((SELECT SUM(GREATEST(r.refund_balance, \
+                        r.online_balance + r.offline_balance \
+                        + COALESCE(r.credit_balance, 0))) \
+                              FROM refund_apply r \
                               WHERE r.order_id = o.order_id AND r.refund_status = 2), 0) \
              FROM \"order\" o WHERE o.order_id = $1",
         )
@@ -1430,29 +1537,36 @@ impl RefundApplyService {
 
         let online = dto.online_balance.unwrap_or(existing.online_balance);
         let offline = dto.offline_balance.unwrap_or(existing.offline_balance);
-        let total = total_refund(online, offline);
+        let credit = dto
+            .credit_refund_amount
+            .unwrap_or(existing.credit_balance)
+            .max(Decimal::ZERO);
+        let total = total_refund(online, offline) + credit;
         if total <= Decimal::ZERO {
             return Err(Error::Validation("退款金额必须大于0".into()));
         }
 
-        // 差额校验：新总额不能超过可退额度；占用统计排除原申请自身
-        //（其待处理态金额本计入占用，与审核复核同一排除口径）
-        let occupied = self
-            .repos.payment.refund_apply
-            .sum_occupied_by_order(existing.order_id, existing.refund_id)
+        // 分腿校验：占用统计排除原申请自身（与审核复核同一口径）
+        let (cash_refundable, credit_refundable) = self
+            .refundable_legs(existing.order_id, existing.refund_id)
             .await?;
-        let paid = self.paid_amount(existing.order_id).await?;
-        let refundable = (paid - occupied).max(Decimal::ZERO);
-        if total > refundable {
+        if online + offline > cash_refundable {
             return Err(Error::biz(
                 400,
-                format!("退款金额超出可退余额，本笔最多可退 {refundable}"),
+                format!("现金退款金额超出可退余额，本笔最多可退 {cash_refundable}"),
+            ));
+        }
+        if credit > credit_refundable {
+            return Err(Error::biz(
+                400,
+                format!("账期退款金额超出未结算账期剩余，本笔最多可退 {credit_refundable}"),
             ));
         }
 
         let mut updated = existing.clone();
         updated.online_balance = online;
         updated.offline_balance = offline;
+        updated.credit_balance = credit;
         updated.refund_balance = total;
         updated.is_online = i32::from(online > Decimal::ZERO);
         updated.is_offline = i32::from(offline > Decimal::ZERO);
@@ -1627,7 +1741,16 @@ impl RefundApplyService {
                 // 同步执行完成 → mark_processed 置已处理（内含礼品卡
                 // 返还钩子）；渠道受理中/无自动退款轨 → 停在处理中，
                 // 等待渠道回调或人工收尾（钱未动前不置已处理）。
-                if existing.online_balance > rust_decimal::Decimal::ZERO {
+                if existing.online_balance <= rust_decimal::Decimal::ZERO
+                    && existing.credit_balance > rust_decimal::Decimal::ZERO
+                    && existing.offline_balance <= rust_decimal::Decimal::ZERO
+                {
+                    // R2 纯账期腿：无现金出款，审核通过即完成，
+                    // mark_processed 内完成点钩子恢复授信额度
+                    // （v6 handleCreditOrderRefund 审核即完成同口径）。
+                    self.mark_processed(dto.refund_id, "", Decimal::ZERO)
+                        .await?;
+                } else if existing.online_balance > rust_decimal::Decimal::ZERO {
                     // outbox 接线（PR7 §5）：执行前落 refund_execute
                     // 事件（持久化意图）并认领；资金执行结果未知
                     // （Err）时事件转重试，由 worker 以同一
@@ -2676,30 +2799,71 @@ impl RefundApplyService {
         refund_amount: Decimal,
         exclude_refund_id: i32,
     ) -> Result<()> {
-        let paid = self.paid_amount(order_id).await?;
-        let occupied = self
-            .repos.payment.refund_apply
-            .sum_occupied_by_order(order_id, exclude_refund_id)
-            .await?;
-        if (paid - occupied).max(Decimal::ZERO) <= Decimal::ZERO {
-            tracing::warn!(
-                "订单 {} 已无可退余额（实付 {}，已占用 {}）",
-                order_id,
-                paid,
-                occupied
-            );
+        let (cash_refundable, credit_refundable) =
+            self.refundable_legs(order_id, exclude_refund_id).await?;
+        let refundable = cash_refundable + credit_refundable;
+        if refundable <= Decimal::ZERO {
+            tracing::warn!("订单 {} 已无可退余额（现金腿+账期腿）", order_id);
         }
-        refundable_check(paid, occupied, refund_amount)
+        refundable_check(refundable, Decimal::ZERO, refund_amount)
     }
 
-    /// 订单可退余额（无申请自身上下文，占用不排除任何申请）。
+    /// 订单可退余额（现金腿 + 账期腿，无申请自身上下文）。
     pub async fn refundable_amount(&self, order_id: i32) -> Result<Decimal> {
+        let (cash_refundable, credit_refundable) =
+            self.refundable_legs(order_id, 0).await?;
+        Ok(cash_refundable + credit_refundable)
+    }
+
+    /// 分腿可退额（R2 拆腿）：现金腿 = 现金实付 − 已占用现金
+    /// （online+offline，状态 0/1/2）；账期腿 = 未结算账期剩余
+    /// − 待处理/处理中已占用账期腿（已完成账期腿已从
+    /// credit_amount 扣减，不再计占用防双扣）。已结算账期
+    /// 剩余恒 0，退款全走现金腿（v6 同口径）。
+    pub async fn refundable_legs(
+        &self,
+        order_id: i32,
+        exclude_refund_id: i32,
+    ) -> Result<(Decimal, Decimal)> {
         let paid = self.paid_amount(order_id).await?;
-        let occupied = self
-            .repos.payment.refund_apply
-            .sum_occupied_by_order(order_id, 0)
-            .await?;
-        Ok((paid - occupied).max(Decimal::ZERO))
+        let credit_remaining = self
+            .repos
+            .payment
+            .credit_order
+            .unsettled_credit_amount(order_id)
+            .await
+            .unwrap_or(Decimal::ZERO);
+        let row: (Option<Decimal>, Option<Decimal>) = sqlx::query_as(
+            "SELECT SUM(online_balance + offline_balance), \
+                    SUM(CASE WHEN refund_status IN (0, 1) \
+                             THEN COALESCE(credit_balance, 0) ELSE 0 END) \
+             FROM refund_apply \
+             WHERE order_id = $1 AND refund_status IN (0, 1, 2) \
+               AND refund_id <> $2",
+        )
+        .bind(order_id)
+        .bind(exclude_refund_id)
+        .fetch_one(&self.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        Ok(refundable_legs(
+            paid,
+            row.0.unwrap_or(Decimal::ZERO),
+            credit_remaining,
+            row.1.unwrap_or(Decimal::ZERO),
+        ))
+    }
+
+    /// 总额退款分腿（售后建单用）：按两腿可退比例分摊，
+    /// 返回 (现金腿, 账期腿)。
+    pub async fn split_legs_for_total(
+        &self,
+        order_id: i32,
+        total: Decimal,
+    ) -> Result<(Decimal, Decimal)> {
+        let (cash_refundable, credit_refundable) =
+            self.refundable_legs(order_id, 0).await?;
+        Ok(split_refund_legs(total, cash_refundable, credit_refundable))
     }
 
     // ————————————————————— 内部 —————————————————————
@@ -2798,6 +2962,53 @@ pub(crate) fn refund_total_for_credit(
 ) -> Decimal {
     (online_balance.max(Decimal::ZERO) + offline_balance.max(Decimal::ZERO))
         .max(refund_balance.max(Decimal::ZERO))
+}
+
+/// 分腿可退额（纯函数，供单测）：现金腿与账期腿各自封顶于
+/// 本腿基数减本腿占用，互不挪用（现金超退不能吃账期额度，
+/// 反之亦然）。
+pub(crate) fn refundable_legs(
+    cash_paid: Decimal,
+    cash_occupied: Decimal,
+    credit_remaining: Decimal,
+    credit_occupied_pending: Decimal,
+) -> (Decimal, Decimal) {
+    (
+        (cash_paid - cash_occupied).max(Decimal::ZERO),
+        (credit_remaining - credit_occupied_pending).max(Decimal::ZERO),
+    )
+}
+
+/// 总额退款按两腿可退比例分摊（纯函数，供单测；R2 拆腿）。
+/// v6 账期单整单账期、审核填 creditRefundAmount 即全额账期腿；
+/// NexTrade 混合支付（账期抵一部分、现金付余款）按构成比例
+/// 分摊，部分退款两腿同比例退、整单全退恒等于两腿构成，
+/// 尾差归现金腿。结果钳制于各腿可退上限，Σ 恒等于总额
+/// （总额超两腿可退之和时按上限截断，由上层额度校验拒绝）。
+pub(crate) fn split_refund_legs(
+    total: Decimal,
+    cash_refundable: Decimal,
+    credit_refundable: Decimal,
+) -> (Decimal, Decimal) {
+    let total = total.max(Decimal::ZERO);
+    let cash_refundable = cash_refundable.max(Decimal::ZERO);
+    let credit_refundable = credit_refundable.max(Decimal::ZERO);
+    let base = cash_refundable + credit_refundable;
+    if total <= Decimal::ZERO || base <= Decimal::ZERO {
+        return (total.min(cash_refundable), Decimal::ZERO);
+    }
+    if credit_refundable <= Decimal::ZERO {
+        return (total.min(cash_refundable), Decimal::ZERO);
+    }
+    if cash_refundable <= Decimal::ZERO {
+        return (Decimal::ZERO, total.min(credit_refundable));
+    }
+    let credit_part = (total * credit_refundable / base)
+        .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
+        .min(credit_refundable)
+        .min(total)
+        .max((total - cash_refundable).max(Decimal::ZERO));
+    (total - credit_part, credit_part)
 }
 
 pub(crate) fn cash_refund_amount(
@@ -3158,7 +3369,10 @@ fn to_vo(r: &RefundApply) -> RefundApplyVO {
         refund_note: r.refund_note.clone(),
         online_balance: r.online_balance,
         offline_balance: r.offline_balance,
+        credit_balance: r.credit_balance,
         refund_balance: r.refund_balance,
+        is_credit_order: 0,
+        credit_amount: Decimal::ZERO,
         is_online: r.is_online,
         is_offline: r.is_offline,
         is_receive: r.is_receive,
@@ -3348,6 +3562,73 @@ mod tests {
             refund_total_for_credit(dec("0"), dec("0"), dec("0")),
             Decimal::ZERO
         );
+    }
+
+    #[test]
+    fn split_legs_pure_credit_order() {
+        // 纯账期单：现金实付 0、未结算账期 100，全退/部分退
+        // 全额账期腿（恢复额度、不退现金，v6 同口径）
+        let (cash_ref, credit_ref) =
+            refundable_legs(dec("0"), dec("0"), dec("100"), dec("0"));
+        assert_eq!((cash_ref, credit_ref), (dec("0"), dec("100")));
+        assert_eq!(
+            split_refund_legs(dec("100"), cash_ref, credit_ref),
+            (dec("0"), dec("100"))
+        );
+        assert_eq!(
+            split_refund_legs(dec("30"), cash_ref, credit_ref),
+            (dec("0"), dec("30"))
+        );
+    }
+
+    #[test]
+    fn split_legs_mixed_order_proportional() {
+        // 混合单：现金实付 40 + 账期 60，部分退 50 按构成比例
+        // 分摊（现金 20 / 账期 30），整单全退恒等于两腿构成
+        assert_eq!(
+            split_refund_legs(dec("50"), dec("40"), dec("60")),
+            (dec("20"), dec("30"))
+        );
+        assert_eq!(
+            split_refund_legs(dec("100"), dec("40"), dec("60")),
+            (dec("40"), dec("60"))
+        );
+        // 尾差归现金腿，Σ 恒等于总额
+        let (cash, credit) = split_refund_legs(dec("10"), dec("33.33"), dec("66.67"));
+        assert_eq!(cash + credit, dec("10"));
+        assert!(credit <= dec("66.67") && cash <= dec("33.33"));
+    }
+
+    #[test]
+    fn split_legs_partial_after_prior_refund() {
+        // 已部分退：现金占用 20（已退）、账期已完成恢复 30 后
+        // 剩余 30，待处理账期占用 10 不再进可退
+        let (cash_ref, credit_ref) =
+            refundable_legs(dec("40"), dec("20"), dec("30"), dec("10"));
+        assert_eq!((cash_ref, credit_ref), (dec("20"), dec("20")));
+        assert_eq!(
+            split_refund_legs(dec("40"), cash_ref, credit_ref),
+            (dec("20"), dec("20"))
+        );
+        // 超额总额被两腿上限截断（上层额度校验拒绝）
+        let (cash, credit) = split_refund_legs(dec("999"), cash_ref, credit_ref);
+        assert!(cash <= cash_ref && credit <= credit_ref);
+    }
+
+    #[test]
+    fn split_legs_settled_credit_cash_only() {
+        // 已结算账期：未结算剩余恒 0（unsettled_credit_amount
+        // 口径），退款全走现金腿，不恢复额度
+        let (cash_ref, credit_ref) =
+            refundable_legs(dec("100"), dec("0"), dec("0"), dec("0"));
+        assert_eq!(
+            split_refund_legs(dec("100"), cash_ref, credit_ref),
+            (dec("100"), dec("0"))
+        );
+        // 现金超退不能挪用账期额度，反之亦然
+        let (cash_ref, credit_ref) =
+            refundable_legs(dec("10"), dec("10"), dec("90"), dec("0"));
+        assert_eq!((cash_ref, credit_ref), (dec("0"), dec("90")));
     }
 
     #[test]
@@ -3781,7 +4062,7 @@ mod tests {
             .find("\n    pub async fn ")
             .expect("update 后应有下一个方法");
         assert!(
-            utail[..uend].contains("sum_occupied_by_order(existing.order_id, existing.refund_id)"),
+            utail[..uend].contains("refundable_legs(existing.order_id, existing.refund_id)"),
             "update 差额校验必须排除原申请自身"
         );
         let r = src
@@ -3792,7 +4073,7 @@ mod tests {
             .find("\n    /// ")
             .expect("refundable_amount 后应有下一节注释");
         assert!(
-            rtail[..rend].contains("sum_occupied_by_order(order_id, 0)"),
+            rtail[..rend].contains("refundable_legs(order_id, 0)"),
             "refundable_amount 无申请上下文，排除参数必须传 0"
         );
     }

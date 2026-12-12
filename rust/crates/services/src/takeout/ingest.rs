@@ -69,7 +69,7 @@ impl TakeoutIngestService {
     }
 
     fn now() -> i32 {
-        i32::try_from(now_seconds()).unwrap_or(0)
+        nextrade_core::time::now_seconds_i32()
     }
 
     async fn log(

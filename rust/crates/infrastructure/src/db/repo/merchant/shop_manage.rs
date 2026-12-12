@@ -194,9 +194,9 @@ impl ShopManageRepository {
                 shop_contact_json, shop_open_close_json, shop_region_id,
                 shop_detailed_address, shop_longitude, shop_latitude,
                 shop_star, shop_star_num, shop_sales, use_shop_category,
-                shop_show_category, is_delete)
+                shop_show_category, is_delete, sms_mobile_area_code, sms_mobile)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-                     $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36)",
+                     $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)",
         )
         .bind(shop.shop_id)
         .bind(shop.shop_title.as_deref())
@@ -234,6 +234,8 @@ impl ShopManageRepository {
         .bind(shop.use_shop_category)
         .bind(shop.shop_show_category.as_deref())
         .bind(shop.is_delete)
+        .bind(shop.sms_mobile_area_code.as_deref())
+        .bind(shop.sms_mobile.as_deref())
         .execute(&self.pool)
         .await
         .map_err(map_err)?;
@@ -1082,7 +1084,7 @@ fn parse_ymd(date: &str) -> Result<(i32, u32, u32)> {
 /// 本地时区日期时间 → 秒级时间戳。
 fn local_seconds(y: i32, m: u32, d: u32, hh: u32, mm: u32, ss: u32) -> i32 {
     use chrono::TimeZone;
-    chrono::Local
+    nextrade_core::time::platform_offset()
         .with_ymd_and_hms(y, m, d, hh, mm, ss)
         .single()
         .map(|dt| dt.timestamp() as i32)

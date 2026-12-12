@@ -19,6 +19,7 @@ import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import type { OrderRow, PageResult, ProductRow } from '../types';
 import OrderDetailModal from '../components/OrderDetailModal';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -235,7 +236,7 @@ export default function StoreWorkbench() {
   /* ---------- 确认收货 / 完成配送 ---------- */
   const confirmReceipt = (row: OrderRow) => {
     const label = row.shippingTypeId === 3 ? t('完成配送') : t('确认收货');
-    Modal.confirm({
+    confirmAction({
       title: `${label}？`,
       content: row.orderSn,
       okText: t('确定'),

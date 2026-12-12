@@ -102,7 +102,7 @@ pub fn fmt_time(secs: i64) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }

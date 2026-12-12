@@ -33,6 +33,7 @@ import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
 import "./info.scss";
+import "../../../styles/um-shared.scss";
 
 /**
  * 订单详情页（自旧 pages/user/order/info.vue 移植）
@@ -736,29 +737,29 @@ export default function OrderInfo() {
                                 ) : null}
                                 {/* 拼团自提面板（我方新增，帖 407906）：自提点 + 核销码（订单号）+ 成团门提示 */}
                                 {(orderInfo as any)?.orderType === 2 && isPickupOrder ? (
-                                    <View className="card-space" style={{ background: "#fff", borderRadius: "12rpx", padding: "24rpx 28rpx", marginTop: "20rpx" }}>
-                                        <View style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                                            <Text style={{ fontSize: "30rpx", fontWeight: 600, color: "#1a1a1a" }}>{t("拼团自提")}</Text>
-                                            <Text style={{ fontSize: "26rpx", color: "#65c4aa" }}>{(orderInfo as any)?.joinStatusDesc || ""}</Text>
+                                    <View className="card-space um-card-space" >
+                                        <View className="um-row-between" >
+                                            <Text className="um-shared-f24b38a6" >{t("拼团自提")}</Text>
+                                            <Text className="um-shared-c05f25f1" >{(orderInfo as any)?.joinStatusDesc || ""}</Text>
                                         </View>
                                         {(orderInfo as any)?.pickupDetail ? (
-                                            <View style={{ fontSize: "26rpx", color: "#666", marginTop: "10rpx" }}>
+                                            <View className="um-inline-7951fa3c" >
                                                 {t("自提点")}：{(orderInfo as any).pickupDetail.pickupName || (orderInfo as any).pickupDetail.shopTitle || ""}
                                                 {(orderInfo as any).pickupDetail.address ? ` · ${(orderInfo as any).pickupDetail.address}` : ""}
                                             </View>
                                         ) : null}
                                         {(orderInfo as any)?.joinStatus === 1 ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("拼团成功后方可到店自提，请等待成团")}
                                             </View>
                                         ) : null}
                                         {(orderInfo as any)?.joinStatus === 2 ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("已成团，请凭订单号（核销码）到自提点取货")}：{orderInfo.orderSn}
                                             </View>
                                         ) : null}
                                         {(orderInfo as any)?.joinStatus === 3 ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("拼团失败，款项将自动原路退回，无需到店")}
                                             </View>
                                         ) : null}
@@ -766,42 +767,40 @@ export default function OrderInfo() {
                                 ) : null}
                                 {/* 送礼物面板（我方新增）：状态/赠言/分享/取消 */}
                                 {(orderInfo as any)?.isGiftOrder && (orderInfo as any)?.giftInfo ? (
-                                    <View className="card-space" style={{ background: "#fff", borderRadius: "12rpx", padding: "24rpx 28rpx", marginTop: "20rpx" }}>
-                                        <View style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                                            <Text style={{ fontSize: "30rpx", fontWeight: 600, color: "#1a1a1a" }}>{t("送礼物")}</Text>
-                                            <Text style={{ fontSize: "26rpx", color: "#65c4aa" }}>{(orderInfo as any).giftInfo.giftStatusName}</Text>
+                                    <View className="card-space um-card-space" >
+                                        <View className="um-row-between" >
+                                            <Text className="um-shared-f24b38a6" >{t("送礼物")}</Text>
+                                            <Text className="um-shared-c05f25f1" >{(orderInfo as any).giftInfo.giftStatusName}</Text>
                                         </View>
                                         {(orderInfo as any).giftInfo.giftMessage ? (
-                                            <View style={{ fontSize: "26rpx", color: "#666", marginTop: "10rpx" }}>
+                                            <View className="um-inline-7951fa3c" >
                                                 {t("赠言")}：「{(orderInfo as any).giftInfo.giftMessage}」
                                             </View>
                                         ) : null}
                                         {(orderInfo as any).giftInfo.giftStatus === 1 && (orderInfo as any).giftInfo.expireTime ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("好友需在")} {(orderInfo as any).giftInfo.expireTime} {t("前领取，超时自动退款")}
                                             </View>
                                         ) : null}
                                         {(orderInfo as any).giftInfo.giftStatus === 2 ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("已被")} {(orderInfo as any).giftInfo.claimUserNameMasked || ""} {t("领取")}
                                                 {(orderInfo as any).giftInfo.claimTime ? ` · ${(orderInfo as any).giftInfo.claimTime}` : ""}
                                             </View>
                                         ) : null}
                                         {(orderInfo as any).giftInfo.giftStatus === 3 && (orderInfo as any).giftInfo.closeReason ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {(orderInfo as any).giftInfo.closeReason}
                                             </View>
                                         ) : null}
                                         {((orderInfo as any).giftInfo.giftStatus === 0 || (orderInfo as any).giftInfo.giftStatus === 1) && (
-                                            <View style={{ display: "flex", flexDirection: "row", marginTop: "18rpx" }}>
-                                                <View
-                                                    style={{ background: "#65c4aa", color: "#fff", borderRadius: "10rpx", padding: "12rpx 26rpx", fontSize: "26rpx" }}
+                                            <View className="um-inline-fd52a52d" >
+                                                <View className="um-inline-b63ad5fe"
                                                     onClick={() => void handleShareGift(orderInfo.orderId)}
                                                 >
                                                     {t("分享给好友")}
                                                 </View>
-                                                <View
-                                                    style={{ border: "2rpx solid #ddd", color: "#666", borderRadius: "10rpx", padding: "12rpx 26rpx", fontSize: "26rpx", marginLeft: "16rpx" }}
+                                                <View className="um-inline-0d06bde8"
                                                     onClick={() => handleCancelGift(orderInfo.orderId)}
                                                 >
                                                     {t("取消送礼物")}
@@ -812,21 +811,21 @@ export default function OrderInfo() {
                                 ) : null}
                                 {/* 后厨面板（我方新增）：后厨进度 + 已催次数 */}
                                 {kitchenInfo?.inKitchen ? (
-                                    <View className="card-space" style={{ background: "#fff", borderRadius: "12rpx", padding: "24rpx 28rpx", marginTop: "20rpx" }}>
-                                        <View style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                                            <Text style={{ fontSize: "30rpx", fontWeight: 600, color: "#1a1a1a" }}>{t("后厨进度")}</Text>
-                                            <Text style={{ fontSize: "26rpx", color: "#65c4aa" }}>{kitchenInfo.kitchenStatusName}</Text>
+                                    <View className="card-space um-card-space" >
+                                        <View className="um-row-between" >
+                                            <Text className="um-shared-f24b38a6" >{t("后厨进度")}</Text>
+                                            <Text className="um-shared-c05f25f1" >{kitchenInfo.kitchenStatusName}</Text>
                                         </View>
                                         {kitchenInfo.kitchenStatus === 2 ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("餐品已出单，正在为您安排发货/取餐")}
                                             </View>
                                         ) : kitchenInfo.urgeCount > 0 ? (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("已催菜")} {kitchenInfo.urgeCount} {t("次，商家正在赶工")}
                                             </View>
                                         ) : (
-                                            <View style={{ fontSize: "24rpx", color: "#999", marginTop: "8rpx" }}>
+                                            <View className="um-hint-text" >
                                                 {t("久等了？可在下方点「催菜」提醒商家")}
                                             </View>
                                         )}
@@ -1086,7 +1085,7 @@ export default function OrderInfo() {
                                         {isOverseasSkin ? <Text>{t("(含增值税)")}</Text> : null}
                                     </View>
                                     <View className="money-price">
-                                        <View style={{ marginRight: "10rpx" }}>
+                                        <View className="um-inline-d86058ca" >
                                             <FormatPrice
                                                 showText={false}
                                                 isBottom={false}
@@ -1306,7 +1305,7 @@ export default function OrderInfo() {
                                     <View className="shippingInfo-title">
                                         {deliveryProgress.type === 2 ? t("服务进度") : t("配送进度")}
                                         {deliveryProgress.staffName ? (
-                                            <Text style={{ marginLeft: "16rpx", fontSize: "26rpx", color: "#666" }}>
+                                            <Text className="um-inline-ceac33f7" >
                                                 {deliveryProgress.type === 2 ? t("服务人员") : t("骑手")}：{deliveryProgress.staffName}
                                                 {deliveryProgress.staffPhone ? ` · ${deliveryProgress.staffPhone}` : ""}
                                             </Text>
@@ -1332,7 +1331,7 @@ export default function OrderInfo() {
                                         ))}
                                     </View>
                                     {deliveryProgress.status === 50 && deliveryProgress.cancelReason ? (
-                                        <View style={{ fontSize: "26rpx", color: "#999", marginTop: "8rpx" }}>
+                                        <View className="um-inline-dce400dc" >
                                             {t("取消原因")}：{deliveryProgress.cancelReason}
                                         </View>
                                     ) : null}
@@ -1438,8 +1437,7 @@ export default function OrderInfo() {
                                             {orderInfo.availableActions?.toPay && canShowToPay ? (
                                                 <TigButton2
                                                     theme
-                                                    style={{ height: "100%" }}
-                                                    className={showPresaleFinalPayBtn ? "presale-final-btn" : ""}
+                                                    className={`${showPresaleFinalPayBtn ? "presale-final-btn" : ""} um-inline-b023aeb4`}
                                                     disabled={isFinalPaymentBlocked}
                                                     onClick={() => handlePay(orderInfo.orderId)}
                                                 >
@@ -1501,7 +1499,7 @@ export default function OrderInfo() {
                                         </View>
                                     </View>
                                 </View>
-                                <View className="placeholder" style={{ paddingTop: "calc(100rpx + var(--safe-bottom))" }} />
+                                <View className="placeholder um-inline-27845d1d" />
                             </View>
                         ) : null}
                     </>

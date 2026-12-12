@@ -165,7 +165,7 @@ impl BuyerShowClientService {
 
     /// 当前秒级时间戳（Java `StringUtils.getCurrentTime()`）。
     fn now_seconds() -> i64 {
-        nextrade_common::utils::now_seconds()
+        nextrade_core::time::now_seconds()
     }
 
     // ═════════════════════ GET /list ═════════════════════

@@ -7,6 +7,7 @@ import FormDrawer from '../framework/FormDrawer';
 import ProductPicker from '../components/ProductPicker';
 import SendUserSelector, { type SendUserTarget } from '../components/SendUserSelector';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -153,7 +154,7 @@ export default function Seckills() {
   };
 
   const deleteSeckill = (row: SeckillRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该秒杀活动吗？'),
       onOk: async () => {
         try {
@@ -432,7 +433,7 @@ export default function Seckills() {
           <Button
             size="small"
             onClick={() => {
-              Modal.confirm({
+              confirmDelete({
                 title: t('您确认要批量删除所选数据吗？'),
                 onOk: async () => {
                   try {

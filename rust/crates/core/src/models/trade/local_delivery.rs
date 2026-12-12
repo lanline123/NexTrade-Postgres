@@ -24,6 +24,9 @@
 //!   3=活动价且优惠券/积分抵扣前（现行口径，默认）。起送价金额
 //!   本身仍来自门店 `shop_local_delivery_config.min_order_amount`，
 //!   本设置只变计算基数，不变金额来源。
+//! - 半径硬拦截（我方新增，用户 2026-12-13 裁定；v6 不拦截）：
+//!   同城下单时距离可证超过门店半径则拒绝，商家可开「超距也
+//!   接」豁免，见 [`radius_guard_rejects`]。
 
 use rust_decimal::Decimal;
 
@@ -146,6 +149,44 @@ pub fn min_order_shortfall(shop_amount: Decimal, min_order_amount: Decimal) -> O
     } else {
         None
     }
+}
+
+/// 同城配送半径下单硬拦截是否适用（我方新增，用户 2026-12-13
+/// 裁定收紧；v6 下单不拦截半径、仅展示/溢价）：仅同城配送
+/// （delivery_type / shipping_method = 3）且非 POS、非送礼物时
+/// 适用；自提（2）/快递物流（1）不拦，POS 恒自提、送礼物单
+/// 由领取环节定址，均不拦。
+#[must_use]
+pub fn radius_guard_applies(shipping_method: i32, pos_mode: bool, gift_mode: bool) -> bool {
+    shipping_method == 3 && !pos_mode && !gift_mode
+}
+
+/// 单店半径守卫判定（我方新增）：返回 true 表示拒绝下单。
+///
+/// 拦截条件须同时满足：同城配送已开启、商家未开启「超距也接」
+/// （`allow_over_range_delivery != 1`，默认 0 = 拦截）、半径
+/// 已配置且 > 0、距离可判且严格大于半径（恰在半径上放行，
+/// 与 `inLocalDeliveryRange` 的 `distance <= radius` 同界）。
+/// 无定位/无门店坐标（`distance_m = None`）、无半径配置
+/// （半径 <= 0）、同城未开启一律放行不误拦——与结算展示面
+/// 「距离不可判按超出范围标识」的展示口径不同：展示从严提示、
+/// 下单拦截只对可证超距者生效，避免坐标缺失的存量地址/门店
+/// 被整体误杀。距离与距离溢价计价共用同一 Haversine 计算
+/// （服务层 `local_delivery_distance_meters`），不另算一套。
+#[must_use]
+pub fn radius_guard_rejects(
+    enabled: i32,
+    allow_over_range_delivery: i32,
+    delivery_radius_m: Decimal,
+    distance_m: Option<Decimal>,
+) -> bool {
+    if enabled != 1 || allow_over_range_delivery == 1 {
+        return false;
+    }
+    if delivery_radius_m <= Decimal::ZERO {
+        return false;
+    }
+    matches!(distance_m, Some(d) if d > delivery_radius_m)
 }
 
 #[cfg(test)]
@@ -278,6 +319,35 @@ mod tests {
             min_order_shortfall(min_order_basis_amount(1, d("89.99"), d("100"), d("30")), d("60")),
             Some(d("0.01"))
         );
+    }
+
+    #[test]
+    fn radius_guard_applies_only_to_local_delivery() {
+        // 同城（3）适用；自提（2）/快递物流（1）不拦
+        assert!(radius_guard_applies(3, false, false));
+        assert!(!radius_guard_applies(2, false, false));
+        assert!(!radius_guard_applies(1, false, false));
+        // POS / 送礼物不拦
+        assert!(!radius_guard_applies(3, true, false));
+        assert!(!radius_guard_applies(3, false, true));
+    }
+
+    #[test]
+    fn radius_guard_rejects_only_proven_over_range() {
+        // 超距 + 开关关（默认）→ 拒
+        assert!(radius_guard_rejects(1, 0, d("3000"), Some(d("3000.01"))));
+        // 商家开「超距也接」→ 放行
+        assert!(!radius_guard_rejects(1, 1, d("3000"), Some(d("9000"))));
+        // 无定位（距离不可判）→ 放行不误拦
+        assert!(!radius_guard_rejects(1, 0, d("3000"), None));
+        // 无半径配置（0/负）→ 放行
+        assert!(!radius_guard_rejects(1, 0, Decimal::ZERO, Some(d("9000"))));
+        assert!(!radius_guard_rejects(1, 0, d("-1"), Some(d("9000"))));
+        // 同城未开启 → 放行
+        assert!(!radius_guard_rejects(0, 0, d("3000"), Some(d("9000"))));
+        // 恰在半径上 / 范围内 → 放行
+        assert!(!radius_guard_rejects(1, 0, d("3000"), Some(d("3000"))));
+        assert!(!radius_guard_rejects(1, 0, d("3000"), Some(d("2999"))));
     }
 
     #[test]

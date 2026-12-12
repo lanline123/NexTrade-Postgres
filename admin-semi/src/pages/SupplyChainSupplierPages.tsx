@@ -1502,7 +1502,7 @@ export function SupplierProducts() {
       dataIndex: 'purchasePrice',
       width: 140,
       render: (val: any) => (
-        <span style={{ fontWeight: 600, color: '#165dff' }}>
+        <span style={{ fontWeight: 600, color: 'var(--primary, #1456f0)' }}>
           {Number.isFinite(Number(val)) ? Number(val).toFixed(2) : '--'}
         </span>
       ),

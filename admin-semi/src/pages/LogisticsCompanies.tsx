@@ -4,6 +4,7 @@ import { apiPost, isDemo } from '../api';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -69,7 +70,7 @@ export default function LogisticsCompanies() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除物流公司'),
       content: t('确定删除选中的 {count} 个物流公司？', { count: ids.length }),
       onOk: async () => {
@@ -86,7 +87,7 @@ export default function LogisticsCompanies() {
   };
 
   const sync = (provider: 'kdn' | 'kuaidi100') => {
-    Modal.confirm({
+    confirmAction({
       title: provider === 'kdn' ? t('同步快递鸟数据') : t('同步快递100数据'),
       content: t('同步会覆盖当前物流公司基础数据，是否继续？'),
       onOk: async () => {

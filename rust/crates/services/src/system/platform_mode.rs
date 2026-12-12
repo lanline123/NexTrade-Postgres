@@ -23,7 +23,8 @@
 //!
 //! 治理口径：govern 下平台端经营类菜单隐藏、商品/订单/营销
 //! 等面只读（清单照 v6 `GovernModeRegistry` 映射到我方菜单
-//! key）；后端写路径拦截不在本线（见 REPORT 未做项），
+//! key）；后端写路径拦截由 admin 中间件
+//! `support::govern_guard` 执行（R3 补齐，照 v6 路由政策），
 //! 菜单显隐由 admin 前端消费 [`GOVERN_HIDDEN_MENUS`] 同表。
 //! 与 federation 的关系：联邦是跨站互联开关（hub 域），
 //! 本模式是单站经营形态，两者正交、不共享状态。

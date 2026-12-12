@@ -174,6 +174,17 @@ impl CategoryService {
             .await?;
         let mut entity = to_entity(dto)?;
         entity.category_id = id;
+        // R9：isShow/isHot 省略保持原状态（to_entity 的默认 1/0 只适用于新建）
+        if dto.is_show.is_none() || dto.is_hot.is_none() {
+            if let Some(existing) = self.repo().find_category(id).await? {
+                if dto.is_show.is_none() {
+                    entity.is_show = existing.is_show;
+                }
+                if dto.is_hot.is_none() {
+                    entity.is_hot = existing.is_hot;
+                }
+            }
+        }
         let _ = self.repo().update_category(&entity).await?;
         Ok(())
     }

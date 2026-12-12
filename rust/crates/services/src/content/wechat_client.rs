@@ -18,7 +18,6 @@
 //! 未配置时返回明确业务错误；微信返回的 `errcode != 0` 统一转为业务错误并保留 errcode/errmsg。
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use nextrade_core::{Error, Result};
@@ -91,10 +90,7 @@ pub async fn load_mp_config(repos: &Repositories) -> Result<Option<WechatMpConfi
 }
 
 fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds() as u64
 }
 
 type TokenCache = Mutex<HashMap<String, (String, u64)>>;

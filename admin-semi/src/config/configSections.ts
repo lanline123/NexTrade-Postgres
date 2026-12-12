@@ -9,7 +9,8 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "shopCompany",
         "poweredBy",
         "poweredByStatus",
-        "kefuAddress"
+        "kefuAddress",
+        "platformTimezone"
       ]
     },
     {

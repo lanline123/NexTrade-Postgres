@@ -1,3 +1,5 @@
+import "./giftReceived.scss";
+import "../../styles/um-shared.scss";
 import { useState } from "react";
 import { View, Text, Image } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
@@ -28,13 +30,6 @@ export default function GiftReceivedPage() {
         })();
     });
 
-    const cardStyle = {
-        background: "#fff",
-        borderRadius: "12rpx",
-        margin: "20rpx 24rpx 0",
-        padding: "28rpx"
-    };
-
     const goAftersale = (orderId: number, itemId: number) => {
         Taro.navigateTo({
             url: `/pages/user/afterSale/edit?itemId=${itemId}&orderId=${orderId}`
@@ -44,54 +39,45 @@ export default function GiftReceivedPage() {
     return (
         <TigLayout title={t("我收到的礼物")}>
             {loaded && list.length === 0 && (
-                <View style={cardStyle}>
-                    <Text style={{ fontSize: "28rpx", color: "#999" }}>{t("还没有收到礼物")}</Text>
+                <View className="um-gift-card">
+                    <Text className="um-inline-a7ab4d2e" >{t("还没有收到礼物")}</Text>
                 </View>
             )}
             {list.map((gift) => (
-                <View key={gift.orderId} style={cardStyle}>
-                    <Text style={{ fontSize: "30rpx", fontWeight: 600, color: "#1a1a1a" }}>
+                <View key={gift.orderId} className="um-gift-card">
+                    <Text className="um-shared-f24b38a6" >
                         {gift.buyerNameMasked} {t("送的礼物")}
                     </Text>
                     {gift.giftMessage ? (
-                        <Text style={{ display: "block", marginTop: "10rpx", fontSize: "26rpx", color: "#666" }}>
+                        <Text className="um-inline-dd574e6e" >
                             「{gift.giftMessage}」
                         </Text>
                     ) : null}
-                    <Text style={{ display: "block", marginTop: "8rpx", fontSize: "24rpx", color: "#999" }}>
+                    <Text className="um-inline-9685a2bd" >
                         {gift.giftStatusName}
                         {gift.claimTime ? ` · ${t("领取于")} ${gift.claimTime}` : ""}
                     </Text>
                     {gift.units.map((unit) => (
-                        <View key={unit.orderId} style={{ marginTop: "18rpx" }}>
-                            <Text style={{ fontSize: "26rpx", color: "#666" }}>
+                        <View className="um-inline-0902de43" key={unit.orderId} >
+                            <Text className="um-inline-b9db7371" >
                                 {t("订单")} {unit.orderSn} · {unit.orderStatusName}
                                 {unit.trackingNo ? ` · ${unit.logisticsName} ${unit.trackingNo}` : ""}
                             </Text>
                             {unit.items.map((item) => (
-                                <View
+                                <View className="um-inline-668f8bb8"
                                     key={item.itemId}
-                                    style={{ display: "flex", flexDirection: "row", marginTop: "12rpx", alignItems: "center" }}
                                 >
-                                    <Image
+                                    <Image className="um-inline-783ee66a"
                                         src={item.picThumb}
-                                        style={{ width: "100rpx", height: "100rpx", borderRadius: "10rpx", background: "#f7f8fa" }}
-                                    />
-                                    <View style={{ flex: 1, marginLeft: "18rpx" }}>
-                                        <Text style={{ fontSize: "27rpx", color: "#1a1a1a" }}>{item.productName}</Text>
-                                        <Text style={{ display: "block", fontSize: "24rpx", color: "#999", marginTop: "6rpx" }}>
+ />
+                                    <View className="um-inline-d4dcbfb5" >
+                                        <Text className="um-inline-d85e9d89" >{item.productName}</Text>
+                                        <Text className="um-shared-765ad699" >
                                             ×{item.quantity}
                                         </Text>
                                     </View>
                                     {(unit.orderStatus === 1 || unit.orderStatus === 2 || unit.orderStatus === 5) && (
-                                        <View
-                                            style={{
-                                                border: "2rpx solid #65c4aa",
-                                                color: "#65c4aa",
-                                                borderRadius: "10rpx",
-                                                padding: "8rpx 18rpx",
-                                                fontSize: "24rpx"
-                                            }}
+                                        <View className="um-inline-52dcbab3"
                                             onClick={() => goAftersale(unit.orderId, item.itemId)}
                                         >
                                             {t("申请售后")}
@@ -101,7 +87,7 @@ export default function GiftReceivedPage() {
                             ))}
                         </View>
                     ))}
-                    <Text style={{ display: "block", marginTop: "16rpx", fontSize: "22rpx", color: "#bbb" }}>
+                    <Text className="um-inline-c781cf27" >
                         {t("售后退款将原路退回送礼人的支付账户")}
                     </Text>
                 </View>

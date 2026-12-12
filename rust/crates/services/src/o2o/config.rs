@@ -104,6 +104,7 @@ impl O2oConfigService {
             ),
             booking_days: c.booking_days,
             cutoff_minutes: c.cutoff_minutes,
+            allow_over_range_delivery: c.allow_over_range_delivery,
             add_time: c.add_time,
         }))
     }
@@ -163,6 +164,16 @@ impl O2oConfigService {
                 } else {
                     v.max(0)
                 }
+            },
+            // 超距也接（我方新增）：仅 1 为开，其余归一 0（默认拦截）
+            allow_over_range_delivery: if p
+                .allow_over_range_delivery
+                .unwrap_or(base.allow_over_range_delivery)
+                == 1
+            {
+                1
+            } else {
+                0
             },
             add_time: if base.add_time > 0 { base.add_time } else { now },
         };

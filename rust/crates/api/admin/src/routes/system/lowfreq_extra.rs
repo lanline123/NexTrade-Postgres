@@ -835,7 +835,7 @@ async fn h_staff_update(
     };
     let gi = |k: &str| body.get(k).and_then(Value::as_i64).unwrap_or(0);
     sqlx::query(
-        "UPDATE service_staff SET name = $1, nickname = $2, avatar = $3, phone = $4, member_id = $5, store_id = $6, type = $7, status = $8, update_time = $9, id_card = $11, gender = $12, vehicle_type = $13, plate_no = $14, emergency_contact = $15, emergency_phone = $16, entry_time = CASE WHEN $17 > 0 THEN $17 ELSE entry_time END, admin_remark = $18 WHERE id = $10 AND is_delete = 0",
+        "UPDATE service_staff SET name = $1, nickname = $2, avatar = $3, phone = $4, member_id = $5, store_id = $6, type = $7, status = COALESCE($8,status), update_time = $9, id_card = $11, gender = $12, vehicle_type = $13, plate_no = $14, emergency_contact = $15, emergency_phone = $16, entry_time = CASE WHEN $17 > 0 THEN $17 ELSE entry_time END, admin_remark = $18 WHERE id = $10 AND is_delete = 0",
     )
     .bind(gs("name"))
     .bind(gs("nickname"))
@@ -847,7 +847,8 @@ async fn h_staff_update(
         _ => gi("storeId"),
     })
     .bind(body.get("type").and_then(Value::as_i64).unwrap_or(1))
-    .bind(body.get("status").and_then(Value::as_i64).unwrap_or(1))
+    // R9：status 省略 COALESCE 保旧值
+    .bind(body.get("status").and_then(Value::as_i64))
     .bind(now)
     .bind(gi("id"))
     .bind(gs("idCard"))

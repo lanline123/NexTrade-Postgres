@@ -64,11 +64,11 @@ const AUTHORIZER_TOKEN_CACHE_PREFIX: &str = "wechat:component:authorizer_token:"
 const TOKEN_REFRESH_MARGIN_SECS: i64 = 300;
 
 fn now_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 fn now_secs() -> i64 {
-    nextrade_common::utils::now_seconds()
+    nextrade_core::time::now_seconds()
 }
 
 fn biz(msg: impl Into<String>) -> Error {

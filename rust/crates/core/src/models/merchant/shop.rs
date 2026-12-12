@@ -17,7 +17,7 @@
 //! | `ClientShopDetailVO` | `vo.shop.ClientShopDetailVO` |
 //!
 //! 约定：金额一律 [`rust_decimal::Decimal`]，时间一律毫秒时间戳 `i64`
-//!（库列 `add_time` 为秒，出参统一 `* 1000`）。
+//!（库列 `add_time` 为秒，出参 epoch 秒（T1 起，原 *1000 毫秒））。
 
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -129,7 +129,7 @@ pub struct ShopVO {
     /// 骨架期兼容字段，值等于 `shop_title`。
     pub shop_name: String,
     pub shop_title: String,
-    /// 店铺创建时间（毫秒时间戳）。
+    /// 店铺创建时间（epoch 秒，T1 起）。
     pub add_time: i64,
     pub shop_logo: Option<String>,
     pub status: Option<i32>,
@@ -140,6 +140,10 @@ pub struct ShopVO {
     pub shop_money: Option<Decimal>,
     pub frozen_money: Option<Decimal>,
     pub contact_mobile: Option<String>,
+    /// 商家短信接收区号（平台代编/商家自填同一存储 shop.sms_mobile_area_code）。
+    pub sms_mobile_area_code: Option<String>,
+    /// 商家短信接收号码，空则不接收（shop.sms_mobile）。
+    pub sms_mobile: Option<String>,
     pub description: Option<String>,
     pub kefu_phone: Option<String>,
     pub kefu_weixin: Option<String>,
@@ -179,7 +183,7 @@ impl From<&Shop> for ShopVO {
             shop_id: s.shop_id,
             shop_name: shop_title.clone(),
             shop_title,
-            add_time: i64::from(s.add_time.unwrap_or(0)) * 1000,
+            add_time: i64::from(s.add_time.unwrap_or(0)) /* T1: epoch 秒 */,
             shop_logo: s.shop_logo.clone(),
             status: s.status,
             status_text: shop_status_text(s.status, s.shop_type),
@@ -188,6 +192,8 @@ impl From<&Shop> for ShopVO {
             shop_money: s.shop_money,
             frozen_money: s.frozen_money,
             contact_mobile: s.contact_mobile.clone(),
+            sms_mobile_area_code: s.sms_mobile_area_code.clone(),
+            sms_mobile: s.sms_mobile.clone(),
             description: s.description.clone(),
             kefu_phone: s.kefu_phone.clone(),
             kefu_weixin: s.kefu_weixin.clone(),
@@ -255,6 +261,10 @@ pub struct ShopUpdateDTO {
     pub shop_title: Option<String>,
     pub shop_logo: Option<String>,
     pub contact_mobile: Option<String>,
+    /// 商家短信接收区号（平台代编，None 未传保持原值，空串随号码清空）。
+    pub sms_mobile_area_code: Option<String>,
+    /// 商家短信接收号码（平台代编，None 未传保持原值，空串清空不接收）。
+    pub sms_mobile: Option<String>,
     /// 店铺类型（`StoreExtendedDto.shopType` 默认 1，与原 Java 一致总是参与更新）。
     pub shop_type: Option<i32>,
     /// 自提时传入门店 id。
@@ -276,6 +286,8 @@ impl Default for ShopUpdateDTO {
             shop_title: None,
             shop_logo: None,
             contact_mobile: None,
+            sms_mobile_area_code: None,
+            sms_mobile: None,
             // 原 Java `StoreExtendedDto.shopType` 字段默认 1
             shop_type: Some(1),
             store_parent_id: None,
@@ -450,7 +462,7 @@ impl From<&ShopProductCategory> for ShopProductCategoryVO {
             shop_id: c.shop_id,
             sort_order: c.sort_order,
             category_pic: c.category_pic.clone(),
-            add_time: i64::from(c.add_time.unwrap_or(0)) * 1000,
+            add_time: i64::from(c.add_time.unwrap_or(0)) /* T1: epoch 秒 */,
         }
     }
 }

@@ -4,7 +4,7 @@ import { View } from "@tarojs/components";
 
 import { useTabbarStore, useTabbarDerived } from "@/store/tabbar";
 import { useConfigStore } from "@/store/config";
-import { useThemeStore } from "@/store/theme";
+import { useThemeStore, nutuiThemeVars } from "@/store/theme";
 import { useI18nStore } from "@/store/i18n";
 import { isOverseas } from "@/utils";
 import { rpxToStyleLength } from "@/utils/styleLength";
@@ -88,6 +88,7 @@ const TigLayout = forwardRef<TigLayoutRef, Props>(function TigLayout(
     const cssVariable = useMemo(() => {
         return {
             ...themeStyle,
+            ...nutuiThemeVars(themeStyle),
             "--tabbar-height": `${tabbarHeightNum}px`,
             "--safe-bottom": `${safeBottom}px`,
             "--safe-top": `${height}px`,

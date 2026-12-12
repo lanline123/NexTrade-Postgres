@@ -33,7 +33,6 @@
 //! [`crate::merchant::shop_mini_program_auth`]；本模块不碰业务表。
 
 use std::sync::OnceLock;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -166,10 +165,7 @@ fn biz(msg: impl Into<String>) -> Error {
 }
 
 fn now_secs() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds()
 }
 
 /// 缓存中的 token 记录（绝对过期时间，秒；与 wechat_mini 同形态）。

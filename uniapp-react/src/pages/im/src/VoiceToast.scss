@@ -1,0 +1,22 @@
+.voice-toast {
+    position: fixed;
+    top: 44%;
+    right: 0;
+    left: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.voice-toast-box {
+    max-width: calc(100% - 64px);
+    padding: 10px 18px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font-size: 14px;
+    line-height: 21px;
+    text-align: center;
+    word-break: break-word;
+}

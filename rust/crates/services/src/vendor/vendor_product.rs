@@ -236,7 +236,7 @@ impl VendorProductService {
         if dto.edit_items.is_empty() {
             return Err(Error::Validation("editItems 不能为空".into()));
         }
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds(); // T1：update_time 改秒写
         self.product_repo().batch_edit(dto, now).await
     }
 
@@ -268,7 +268,7 @@ impl VendorProductService {
 
         let mut success: u64 = 0;
         let mut errors: Vec<String> = Vec::new();
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds(); // T1：update_time 改秒写
 
         for (idx, row) in rows.iter().enumerate().skip(1) {
             let get = |c: Option<usize>| c.and_then(|i| row.get(i)).map(|s| s.trim().to_string());

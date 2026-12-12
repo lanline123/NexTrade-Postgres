@@ -119,7 +119,7 @@ fn trim(v: Option<&str>) -> &str {
 }
 
 fn now_i32() -> i32 {
-    i32::try_from(now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 fn to_vo(row: TitleRow) -> UserInvoiceTitleVO {

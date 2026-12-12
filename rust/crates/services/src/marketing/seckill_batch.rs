@@ -281,13 +281,13 @@ fn sum_opt_i32(a: Option<i32>, b: Option<i32>) -> Option<i32> {
 }
 
 fn now_secs_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// Unix 秒 → `YYYY-MM-DD HH:mm:ss`（本地时区，与 Java 返回口径一致）。
 fn format_secs(secs: i32) -> Option<String> {
     use chrono::TimeZone;
-    chrono::Local
+    nextrade_core::time::platform_offset()
         .timestamp_opt(i64::from(secs), 0)
         .single()
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())

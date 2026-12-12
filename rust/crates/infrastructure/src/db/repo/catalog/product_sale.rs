@@ -15,10 +15,7 @@ impl ProductSaleRepository {
     }
 
     fn now() -> i64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0)
+        nextrade_core::time::now_seconds()
     }
 
     /// 定时禁售/恢复的读时结算；与 Java `SaleControl.settle` 一致。

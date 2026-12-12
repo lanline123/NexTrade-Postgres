@@ -242,11 +242,11 @@ impl VendorProductRepository {
         sku_stock: Option<i32>,
         limit_type: Option<i32>,
         limit_val: Option<rust_decimal::Decimal>,
-        now_millis: i64,
+        now_seconds: i64,
     ) -> Result<()> {
         let mut qb: QueryBuilder<'_, sqlx::Postgres> =
             QueryBuilder::new("UPDATE vendor_product_sku SET update_time = ");
-        qb.push_bind(now_millis);
+        qb.push_bind(now_seconds);
         if let Some(v) = supply_price {
             qb.push(", supply_price = ");
             qb.push_bind(v);
@@ -270,7 +270,7 @@ impl VendorProductRepository {
         sqlx::query(
             "UPDATE vendor_product SET update_time = $1 WHERE id = (SELECT vendor_product_id FROM vendor_product_sku WHERE id = $2)",
         )
-        .bind(now_millis)
+        .bind(now_seconds)
         .bind(sku_id)
         .execute(&self.pool)
         .await
@@ -285,7 +285,7 @@ impl VendorProductRepository {
     pub async fn batch_edit(
         &self,
         dto: &VendorProductBatchEditDTO,
-        now_millis: i64,
+        now_seconds: i64,
     ) -> Result<u64> {
         let mut affected: u64 = 0;
         for item in &dto.edit_items {
@@ -294,7 +294,7 @@ impl VendorProductRepository {
             };
             let mut qb: QueryBuilder<'_, sqlx::Postgres> =
                 QueryBuilder::new("UPDATE vendor_product SET update_time = ");
-            qb.push_bind(now_millis);
+            qb.push_bind(now_seconds);
             if let Some(v) = &item.product_name {
                 qb.push(", product_name = ");
                 qb.push_bind(v.clone());

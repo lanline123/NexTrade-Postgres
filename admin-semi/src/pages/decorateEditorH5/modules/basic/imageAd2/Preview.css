@@ -11,10 +11,10 @@
    单图模式图片按原版自然高显示（宽 100%、高 auto、不裁剪，矮图在幻灯内顶部对齐、下方留白，
    与原版 Swiper.js 行为一致）；分组模式原版 module.less 对 .swiper-main 内图片是
    height:100% 填满链，此处保留填满（无 object-fit，等同原版 <img> 双向拉伸）。 */
-.image-ad2-con--fixedh .nut-swiper {
+.image-ad2-con--fixedh .preview-swiper {
     height: 100%;
 }
-.image-ad2-con--fixedh .nut-swiper-item {
+.image-ad2-con--fixedh .preview-swiper-item {
     height: 100%;
 }
 .image-ad2-con--fixedh .swiper-main {

@@ -23,6 +23,7 @@ import type { ColumnConfig } from '../framework/types';
 import type { ArticleCategoryRow, ArticleRow } from '../types';
 import ImageUploader from '../components/ImageUploader';
 import RichTextEditor from '../components/RichTextEditor';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -223,7 +224,7 @@ export default function Content() {
     ids: number[],
     clear: () => void,
   ) => {
-    Modal.confirm({
+    confirmAction({
       title,
       content: t('将对 {count} 篇文章执行操作', { count: ids.length }),
       onOk: () => batchArticle(action, ids, clear),

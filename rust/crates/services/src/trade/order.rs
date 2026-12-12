@@ -911,6 +911,25 @@ impl OrderService {
         } else {
             std::collections::HashMap::new()
         };
+        // —— 同城配送半径硬拦截（我方新增，用户 2026-12-13 裁定）——
+        // 仅同城配送（method = 3）且非 POS、非送礼物时逐店校验：
+        // 距离可证超门店半径且商家未开「超距也接」则拒单；无定位/
+        // 无半径配置放行不误拦。自提（2）/快递（1）不拦。距离与
+        // 距离溢价共用同一计算（check::local_delivery_distance_meters）。
+        if nextrade_core::models::trade::local_delivery::radius_guard_applies(
+            effective_shipping_method,
+            pos_mode,
+            gift_mode,
+        ) {
+            let shop_ids: Vec<i32> = store_amounts.keys().copied().collect();
+            crate::trade::check::validate_local_delivery_radius(
+                &self.repos,
+                &local_cfgs,
+                &shop_ids,
+                dto.address_id,
+            )
+            .await?;
+        }
         let shipping_fee = shipping.total;
 
         // —— 积分抵扣（与结算页同一函数）——
@@ -2097,6 +2116,18 @@ impl OrderService {
             }
         }
 
+        // —— 费率快照（原版有·v6.0.1 RecordRateServiceImpl）——
+        // 拆单落定后父单+子单逐单写 record_rate，结算按快照扣平台
+        // 服务费（此前无人写表、费率恒 0，6 个费率字段零消费）。
+        // best-effort：失败记日志不阻断下单，结算缺行按 0 费率。
+        {
+            let record_rate =
+                crate::trade::record_rate::RecordRateService::new(self.repos.clone());
+            if let Err(e) = record_rate.save_order_record_rates(order_id).await {
+                tracing::error!("订单 {order_id} 费率快照写入失败（结算按 0 费率）: {e}");
+            }
+        }
+
         // —— 新订单通知（v6 B4 补齐，AdminMsgTypeEnum.NEW_ORDER = 11）——
 // 此前下单链整体无新订单消息。口径对齐 v6
 // `sendNewOrderMsgWithChildren`：店铺/平台由父单消息覆盖
@@ -2187,6 +2218,17 @@ child.order_id,
             if return_type == 2 {
                 shop_sms.send_order_pay_shop_sms(order_id).await;
             }
+        }
+
+        // —— 客服邮件通知（serviceEmail 接消费，best-effort）——
+        // 未开 sendServiceEmail/未填客服收件地址/SMTP 未配置恒跳过。
+        if !pos_mode {
+            crate::system::notify::send_service_email(
+                &self.repos,
+                &format!("新订单通知：{order_sn}"),
+                &format!("<p>您有新订单【{order_sn}】，金额：{total}，请注意查看。</p>"),
+            )
+            .await;
         }
 
         // 提交即付清（余额/礼品卡全额抵扣）时礼物同步转待领取；
@@ -3216,6 +3258,18 @@ child.order_id,
                 crate::system::shop_sms::ShopSmsService::new(self.repos.clone());
             shop_sms.send_order_pay_shop_sms(order_id).await;
         }
+
+        // 12. 客服邮件通知（serviceEmail 接消费，best-effort）：
+        // 支付完成通知客服收件地址；未配置恒跳过，内部吞失败。
+        crate::system::notify::send_service_email(
+            &self.repos,
+            &format!("订单支付完成通知：{}", order.order_sn),
+            &format!(
+                "<p>订单【{}】已支付完成，金额：{}，请注意查看。</p>",
+                order.order_sn, paid_amount
+            ),
+        )
+        .await;
     }
 
     /// 店铺会员记账的成交单元解析（钩子 8 本体）。
@@ -3968,7 +4022,7 @@ fn fmt_time(secs: i32) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }

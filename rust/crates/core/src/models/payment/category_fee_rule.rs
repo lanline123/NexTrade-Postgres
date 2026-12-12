@@ -215,9 +215,7 @@ pub fn map_order_column(field: &str) -> &'static str {
 /// `LocalDateTime.now()` 等价文本（MySQL `DATETIME`，UTC+8，`yyyy-MM-dd HH:mm:ss`）。
 #[must_use]
 pub fn now_datetime() -> String {
-    (chrono::Utc::now().naive_utc() + chrono::Duration::hours(8))
-        .format("%Y-%m-%d %H:%M:%S")
-        .to_string()
+    crate::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// `save/update` 入参的 Bean Validation（Java 注解逐条对齐）。

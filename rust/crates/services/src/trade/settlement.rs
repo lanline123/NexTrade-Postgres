@@ -33,7 +33,7 @@ use nextrade_core::Result;
 use nextrade_infrastructure::db::Repositories;
 
 fn now_i32() -> i32 {
-    i32::try_from(utils::now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 售后状态（Java `AftersalesStatusEnum`）：1 审核处理中 / 6 已完成。

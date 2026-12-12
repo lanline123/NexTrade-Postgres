@@ -1,0 +1,25 @@
+.quick-entries {
+    width: 100%;
+    white-space: nowrap;
+}
+.quick-entries-inner {
+    display: inline-flex;
+    padding: 8px 12px 6px;
+}
+.quick-entry {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 16px;
+    background: #fff;
+    font-size: 14px;
+    color: #222;
+    & + & {
+        margin-left: 8px;
+    }
+    &.disabled {
+        opacity: 0.6;
+    }
+}

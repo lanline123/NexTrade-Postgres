@@ -25,6 +25,7 @@ import { apiGet, apiPost, getToken, apiUpload } from '../api';
 import { formatMoney } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import OrderDetailModal from '../components/OrderDetailModal';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -413,7 +414,7 @@ export default function DeliverOrders({
     title: string,
     content?: ReactNode,
   ) => {
-    Modal.confirm({
+    confirmAction({
       title,
       content,
       onOk: async () => {

@@ -1,0 +1,21 @@
+.ai-feedback {
+    display: flex;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 18px;
+    color: #999;
+}
+.ai-feedback-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    & + & {
+        margin-left: 16px;
+    }
+    &.selected {
+        color: var(--general);
+    }
+    &.disabled {
+        opacity: 0.6;
+    }
+}

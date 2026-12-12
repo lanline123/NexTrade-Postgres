@@ -11,10 +11,11 @@ import {
   RadioGroup,
   Toast,
 } from '@douyinfe/semi-ui';
-import { IconClose, IconGallery, IconPlayCircle, IconSearch, IconVideo } from '@douyinfe/semi-icons';
+import { IconClose, IconGallery, IconTick, IconPlayCircle, IconSearch, IconVideo } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, apiUpload, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import './gallery-picker.css';
+import { confirmDelete } from '../framework/confirm';
 
 interface MediaItem {
   id?: number;
@@ -406,9 +407,8 @@ export default function GalleryPickerModal({
 
   const openDeleteFolder = (node: GalleryTreeNode) => {
     const choice = { mode: 'only_group' };
-    Modal.confirm({
+    confirmDelete({
       title: `${t('删除分组')}「${node.name}」`,
-      okType: 'danger',
       content: (
         <div className="gp-delete-body">
           <RadioGroup
@@ -437,7 +437,7 @@ export default function GalleryPickerModal({
   };
 
   const confirmDeleteItem = (item: MediaItem) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该{type}吗?', { type: isVideo ? t('视频') : t('图片') }),
       onOk: async () => {
         try {
@@ -846,7 +846,7 @@ export default function GalleryPickerModal({
                             <IconPlayCircle size="large" />
                           </span>
                         )}
-                        <span className="gp-item-check">{isSelected ? '✓' : ''}</span>
+                        <span className="gp-item-check">{isSelected ? <IconTick /> : null}</span>
                         {name && <span className="gp-name">{name}</span>}
                       </div>
                     </Dropdown>

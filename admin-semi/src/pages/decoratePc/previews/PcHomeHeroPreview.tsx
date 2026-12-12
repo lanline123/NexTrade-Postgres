@@ -26,7 +26,7 @@ import i18nInstance, { useI18n } from '../../../i18n';
 /** 非组件作用域的翻译：直接用 i18next 单例。 */
 const tl = (key: string, params?: Record<string, string | number>) => i18nInstance.t(key, params) as string;
 
-import './pcHomeHero.css';
+import '../modules/pc-home-hero/pcHomeHero.css';
 
 /** 图片加载失败/未配置时的占位图（原版 empty-img-bg.png，改为内联 SVG 等价占位）。 */
 const EMPTY_IMG_BG = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(

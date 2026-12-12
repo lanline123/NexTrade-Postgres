@@ -336,8 +336,7 @@ export default function CommentList() {
                                         <View className="item-btn-box">
                                             <TigButton2
                                                 plain
-                                                className="evaluate-btn"
-                                                style={{ height: "55rpx" }}
+                                                className="evaluate-btn um-inline-cdf911ed"
                                                 onClick={() => handleEvaluate(item.orderId)}
                                             >
                                                 {currentType == 0 ? t("去评价") : t("待晒单")}

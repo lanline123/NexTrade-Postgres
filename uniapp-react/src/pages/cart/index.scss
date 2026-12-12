@@ -1,18 +1,6 @@
 /* 自旧 pages/cart/index.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped、:deep() 平铺） */
 
 /* App.vue 全局工具类（旧工程由 App.vue 提供全局 .line1/.line2；目标工程仅有 .line1，补齐） */
-.line1 {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.line2 {
-    word-break: break-all;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
 
 /* 旧 :class 直接命中 format-price 根节点；React 版外层包 .price-box 还原命中 */
 .price-box {
@@ -844,7 +832,6 @@
     width: 100% !important;
     height: 100% !important;
 }
-
 
 /* NutUI Swipe 右侧操作按钮（对应旧 up-swipe-action-item :options 按钮样式，主题色由内联 style 注入） */
 .swipe-action-btn {

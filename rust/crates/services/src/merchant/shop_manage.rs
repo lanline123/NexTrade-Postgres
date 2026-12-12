@@ -240,7 +240,7 @@ pub fn fmt_shop_time(secs: Option<i32>) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -586,13 +586,14 @@ impl ShopManageService {
             ..Default::default()
         };
         apply_payload(&mut shop, p);
+        apply_sms_payload(&mut shop, p)?;
 
         self.repos.merchant.shop_manage.insert_shop(&shop).await?;
 
         // 门店标签（Java `create` 内 for 循环插入 store_tip）
         if let Some(tips) = p.shop_tips.as_ref().filter(|v| !v.is_empty()) {
             self.repos.merchant.shop_manage
-                .insert_store_tips(shop_id, tips, utils::now_millis())
+                .insert_store_tips(shop_id, tips, utils::now_seconds())
                 .await?;
         }
 
@@ -683,6 +684,7 @@ impl ShopManageService {
             ..Default::default()
         };
         apply_payload(&mut shop, p);
+        apply_sms_payload(&mut shop, p)?;
         // `store_parent_id` 在 Java 走 `checkStoreParam`（仅 o2o 门店/自提点），
         // 但 `update` 的 `BeanUtils.copyProperties` 也会复制该字段（DTO 有同名属性）
         shop.store_parent_id = p.store_parent_id;
@@ -696,7 +698,7 @@ impl ShopManageService {
         self.repos.merchant.shop_manage.delete_store_tips(shop_id).await?;
         if let Some(tips) = p.shop_tips.as_ref().filter(|v| !v.is_empty()) {
             self.repos.merchant.shop_manage
-                .insert_store_tips(shop_id, tips, utils::now_millis())
+                .insert_store_tips(shop_id, tips, utils::now_seconds())
                 .await?;
         }
         Ok(())
@@ -1049,6 +1051,7 @@ impl ShopManageService {
             ..Default::default()
         };
         apply_payload(&mut shop, p);
+        apply_sms_payload(&mut shop, p)?;
         if !self.repos.merchant.shop_manage.update_shop(&shop).await? {
             return Err(Error::biz_msg("没有此店铺"));
         }
@@ -1457,6 +1460,19 @@ fn admin_user_shop_vo(b: &AdminUserShop) -> ShopAdminUserShopVO {
         auth_list,
         add_time: fmt_shop_time(b.add_time),
     }
+}
+
+/// 商家短信号落位（平台代编/新建/商家自填同一存储与校验）：
+/// 未传保持原值，传空串清空（不接收），格式不合规报错不落库。
+fn apply_sms_payload(shop: &mut Shop, p: &ShopWritePayload) -> Result<()> {
+    if let Some((area_code, mobile)) = crate::system::shop_sms::normalize_sms_mobile(
+        p.sms_mobile_area_code.as_deref(),
+        p.sms_mobile.as_deref(),
+    )? {
+        shop.sms_mobile_area_code = Some(area_code);
+        shop.sms_mobile = Some(mobile);
+    }
+    Ok(())
 }
 
 /// 把入参 payload 的可空字段写入 `Shop` 实体（对应 Java `BeanUtils.copyProperties`

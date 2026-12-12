@@ -1,0 +1,42 @@
+/* FinanceMoreLists 内联样式迁回样板（admin 收敛 M 级，2026-12-13）。
+   数值逐字搬运自原 style={{}}，视觉零变化；类名 fml- 前缀防全局冲突。
+   Semi 组件宽度类（Input/Select width）未迁：内联优先级高于组件类，
+   迁类有被 Semi 内部宽度覆盖的风险，留待逐组件验证后收敛。 */
+.fml-field-label { margin-bottom: 6px; }
+.fml-mb12 { margin-bottom: 12px; }
+.fml-mb26 { margin-bottom: 26px; }
+.fml-mt8 { margin-top: 8px; }
+.fml-row-center-12 { display: flex; align-items: center; gap: 12px; }
+.fml-row-center-8-mt8 { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.fml-row-16 { display: flex; gap: 16px; }
+.fml-row-24 { display: flex; gap: 24px; }
+.fml-row-8-mb12 { display: flex; gap: 8px; margin-bottom: 12px; }
+.fml-row-mb18 { display: flex; margin-bottom: 18px; }
+.fml-row-mb14 { display: flex; margin-bottom: 14px; }
+.fml-row-end-mb12 { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.fml-col-14 { display: flex; flex-direction: column; gap: 14px; }
+.fml-col-12 { display: flex; flex-direction: column; gap: 12px; }
+.fml-col-10 { display: flex; flex-direction: column; gap: 10px; }
+.fml-hint { font-size: 12px; color: var(--semi-color-text-2); margin-top: 4px; }
+.fml-hint-lh { font-size: 12px; color: var(--semi-color-text-2); margin-top: 8px; line-height: 1.6; }
+.fml-error-hint { color: var(--semi-color-danger); font-size: 12px; margin-top: 4px; }
+.fml-required { color: var(--semi-color-danger); margin-right: 2px; }
+.fml-flex1 { flex: 1; }
+.fml-flex1-min0 { flex: 1; min-width: 0; }
+.fml-break { word-break: break-all; }
+.fml-block-mt4 { display: block; margin-top: 4px; }
+.fml-narrow-center { max-width: 760px; margin: 0 auto; }
+.fml-section-head {
+  display: flex; align-items: center; font-size: 14px; font-weight: 600;
+  background: var(--semi-color-fill-0); padding: 10px 12px; margin-bottom: 18px;
+}
+.fml-section-bar { width: 3px; height: 14px; background: var(--semi-color-primary); margin-right: 8px; }
+.fml-kv-key-180 { width: 180px; color: #8a919f; }
+.fml-kv-key-190 { width: 190px; color: var(--semi-color-text-2); }
+.fml-cert-img {
+  width: 160px; height: 100px; object-fit: contain;
+  border: 1px solid var(--semi-color-border); border-radius: 4px; display: block;
+}
+.fml-pointer { cursor: pointer; }
+.fml-mb8-fs14 { margin-bottom: 8px; font-size: 14px; }
+.fml-reject-reason { margin-bottom: 8px; font-size: 13px; line-height: 1.7; color: var(--semi-color-text-1); }

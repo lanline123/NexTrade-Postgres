@@ -143,7 +143,7 @@ fn build_detail_log(
 
 /// 当天日期（Java `DateUtil.today()`，`yyyy-MM-dd`）。
 fn today_date() -> String {
-    chrono::Local::now().format("%Y-%m-%d").to_string()
+    nextrade_core::time::platform_now().format("%Y-%m-%d").to_string()
 }
 
 #[cfg(test)]

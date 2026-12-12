@@ -14,6 +14,7 @@
  * 触发阈值后账号会被锁死只能等后端重启，现补齐）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { IconArrowRight, IconClose, IconTick } from '@douyinfe/semi-icons';
 import { Toast } from '@douyinfe/semi-ui';
 import { aesEncrypt } from '../lib/crypto';
 
@@ -264,7 +265,7 @@ export default function VerifySlide({ onSuccess, onError, open, onClose }: Verif
                   onTouchStart={(event) => startDrag(event.touches[0]?.clientX ?? 0)}
                   onTouchEnd={endDrag}
                 >
-                  {status === 'success' ? '✓' : status === 'fail' ? '✕' : '⇢'}
+                  {status === 'success' ? <IconTick /> : status === 'fail' ? <IconClose /> : <IconArrowRight />}
                 </div>
                 <span className="pc-verify__tip">
                   {status === 'success' ? '验证成功' : status === 'fail' ? '验证失败，请重试' : '拖动滑块完成拼图'}

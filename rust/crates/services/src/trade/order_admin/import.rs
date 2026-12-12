@@ -297,7 +297,7 @@ impl OrderAdminService {
         }
         let mut rows = Vec::new();
         for id in ids {
-            let vo = self.detail(*id).await?;
+            let vo = self.detail(*id, None).await?;
             let users = self
                 .repos
                 .trade
@@ -491,7 +491,7 @@ impl OrderAdminService {
                 );
                 continue;
             };
-            let actions = self.order_actions(&order).await?;
+            let actions = self.order_actions(&order, None).await?;
             if !actions.deliver {
                 push_fail(
                     &mut fail_details,
@@ -666,7 +666,7 @@ impl OrderAdminService {
                 );
                 continue;
             };
-            let actions = self.order_actions(&order).await?;
+            let actions = self.order_actions(&order, None).await?;
             if !actions.deliver {
                 push_all_import_errors(
                     &mut errors,

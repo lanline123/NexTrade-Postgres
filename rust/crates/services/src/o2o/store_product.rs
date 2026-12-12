@@ -77,7 +77,7 @@ impl StoreProductService {
             .find_products(product_ids)
             .await?;
 
-        let now = nextrade_common::utils::now_millis();
+        let now = nextrade_common::utils::now_seconds();
         let mut rows: Vec<AllocationRow> = Vec::new();
         for p in &products {
             for shop_id in &target_shops {

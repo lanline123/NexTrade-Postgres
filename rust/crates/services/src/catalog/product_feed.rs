@@ -55,7 +55,7 @@ impl ProductFeedService {
     }
 
     fn now(&self) -> i32 {
-        i32::try_from(utils::now_seconds()).unwrap_or(i32::MAX)
+        nextrade_core::time::now_seconds_i32()
     }
 
     fn default_rule(&self, key: &FeedKey) -> PriceRule {

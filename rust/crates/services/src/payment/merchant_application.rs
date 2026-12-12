@@ -801,9 +801,7 @@ pub fn supported_channels() -> [&'static str; 3] {
 
 /// `LocalDateTime.now()` 文本（UTC+8，MySQL DATETIME）。
 fn now_datetime() -> String {
-    (chrono::Utc::now().naive_utc() + chrono::Duration::hours(8))
-        .format("%Y-%m-%d %H:%M:%S")
-        .to_string()
+    nextrade_core::time::platform_now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// `BasePage` → `PageQuery`。

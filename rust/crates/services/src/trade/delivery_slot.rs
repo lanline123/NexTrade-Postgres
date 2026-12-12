@@ -74,7 +74,7 @@ impl DeliverySlotService {
         if defs.is_empty() {
             return Ok(None);
         }
-        let now = chrono::Local::now();
+        let now = nextrade_core::time::platform_now();
         let days = cfg.booking_days.clamp(1, 7);
         // 已约数：窗口内该店全部时段一次查回（按 slot_start 分组）
         let window_start = now.timestamp();
@@ -117,7 +117,7 @@ impl DeliverySlotService {
         shop_ids: &[i32],
         selection: Option<&DeliverySlotSelection>,
     ) -> Result<Option<ResolvedSlot>> {
-        let now = chrono::Local::now();
+        let now = nextrade_core::time::platform_now();
         let mut resolved: Option<ResolvedSlot> = None;
         let mut any_enabled = false;
         for shop_id in shop_ids {

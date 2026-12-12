@@ -19,6 +19,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import ImageUploader from '../components/ImageUploader';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -218,7 +219,7 @@ export default function Comments() {
           <Button
             size="small"
             onClick={() => {
-              Modal.confirm({
+              confirmDelete({
                 title: t('批量删除商品评价'),
                 content: t('确定删除选中的 {count} 条评价？', { count: rows.length }),
                 onOk: async () => {

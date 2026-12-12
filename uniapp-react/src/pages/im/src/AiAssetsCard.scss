@@ -1,0 +1,83 @@
+.as-card {
+    align-self: stretch;
+    margin-top: 8px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #fff;
+    box-sizing: border-box;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #222;
+}
+.as-head {
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+.as-coupon {
+    display: flex;
+    align-items: center;
+    margin-top: 8px;
+    border-radius: 8px;
+    background: var(--primary-light-9, #ffecec);
+    overflow: hidden;
+}
+.as-value {
+    flex: none;
+    width: 84px;
+    padding: 10px 0;
+    text-align: center;
+    color: var(--price);
+}
+.as-value-num {
+    font-size: 22px;
+    font-weight: 700;
+}
+.as-value-unit {
+    font-size: 12px;
+}
+.as-coupon-text {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #666;
+}
+.as-coupon-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: #222;
+}
+.as-go {
+    flex: none;
+    height: 26px;
+    margin-right: 10px;
+    padding: 0 10px;
+    border-radius: 13px;
+    background: var(--general);
+    font-size: 12px;
+    line-height: 26px;
+    color: #fff;
+}
+.as-cells {
+    display: flex;
+    margin: 8px 0 6px;
+    text-align: center;
+    &.is-first {
+        margin-top: 0;
+    }
+}
+.as-cell {
+    flex: 1;
+    min-width: 0;
+}
+.as-cell-value {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.as-cell-label {
+    font-size: 12px;
+    color: #999;
+}

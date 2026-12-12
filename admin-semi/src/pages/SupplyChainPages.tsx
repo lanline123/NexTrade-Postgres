@@ -6,7 +6,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   SideSheet,
   Space,
@@ -21,6 +20,7 @@ import { apiDownload, apiGet, apiPost } from '../api';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig, FilterConfig, FormDrawerConfig } from '../framework/types';
 import { useI18n } from '../i18n';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 /**
  * 供应链（v5.8.61 view/admin/src/views/supplyChain）
@@ -189,7 +189,7 @@ export function SupplierList() {
     }
   };
   const remove = (row: any) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该供应商？'),
       onOk: async () => {
         try {
@@ -399,7 +399,7 @@ export function PurchaseOrders() {
     }
   };
   const finish = (row: any) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认结束该采购订单？'),
       content: t('结束后订单不可继续入库。'),
       onOk: async () => {
@@ -706,7 +706,7 @@ export function PurchaseReturns() {
     }
   };
   const confirm = (row: any) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认该采购退货单？'),
       onOk: async () => {
         try {
@@ -720,7 +720,7 @@ export function PurchaseReturns() {
     });
   };
   const remove = (row: any) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该采购退货单？'),
       onOk: async () => {
         try {
@@ -814,7 +814,7 @@ export function PurchaseReconciliation() {
     }
   };
   const action = (row: any, path: string, title: string) => {
-    Modal.confirm({
+    confirmAction({
       title,
       onOk: async () => {
         try {

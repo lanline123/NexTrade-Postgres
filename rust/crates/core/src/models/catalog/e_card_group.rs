@@ -324,7 +324,7 @@ pub fn format_unix_time(secs: Option<i32>) -> String {
     let Some(utc) = chrono::DateTime::from_timestamp(i64::from(secs), 0) else {
         return String::new();
     };
-    (utc.naive_utc() + chrono::Duration::hours(8))
+    utc.with_timezone(&crate::time::platform_offset()).naive_local()
         .format("%Y-%m-%d %H:%M:%S")
         .to_string()
 }

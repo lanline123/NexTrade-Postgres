@@ -6,6 +6,7 @@ import EmptyState from '../framework/EmptyState';
 import ListPage from '../framework/ListPage';
 import { LinkField, type LinkValue } from '../components/LinkPicker';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 interface MessageLogRow {
   messageLogId: number;
@@ -256,7 +257,7 @@ export default function MessageLogs() {
   const reload = () => setReloadKey((key) => key + 1);
 
   const recallMessage = (row: MessageLogRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认要撤回该条消息吗？'),
       onOk: async () => {
         try {
@@ -271,7 +272,7 @@ export default function MessageLogs() {
   };
 
   const deleteMessage = (row: MessageLogRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该条消息吗？'),
       onOk: async () => {
         try {
@@ -386,7 +387,7 @@ export default function MessageLogs() {
         <Button
           size="small"
           onClick={() => {
-            Modal.confirm({
+            confirmDelete({
               title: t('您确认要批量撤回所选数据吗？'),
               onOk: async () => {
                 try {

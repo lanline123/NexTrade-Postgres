@@ -23,6 +23,7 @@ import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
 import ProductPicker from '../components/ProductPicker';
 import MultilingualField from '../components/MultilingualField';
 import './product-promotions.css';
+import { confirmDelete } from '../framework/confirm';
 
 /**
  * 满减活动（fullReductionManage）
@@ -649,7 +650,7 @@ export default function ProductPromotions() {
   };
 
   const deletePromotion = (row: PromotionRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该优惠活动吗？'),
       content: t('启用中的活动需先停用后才能删除'),
       onOk: async () => {
@@ -1012,7 +1013,7 @@ export default function ProductPromotions() {
           <Button
             size="small"
             onClick={() => {
-              Modal.confirm({
+              confirmDelete({
                 title: t('您确认要批量删除所选数据吗？'),
                 onOk: async () => {
                   try {

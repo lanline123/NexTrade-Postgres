@@ -201,7 +201,7 @@ fn to_vo(p: &Promotion) -> PromotionVO {
 }
 
 fn now_secs() -> i64 {
-    i64::try_from(nextrade_common::utils::now_seconds()).unwrap_or(i64::MAX)
+    nextrade_core::time::now_seconds()
 }
 
 #[cfg(test)]

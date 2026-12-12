@@ -637,6 +637,11 @@ pub struct RefundApply {
     /// 发起方标记（迁移 007，我方新增）：0 买家售后/财务手工
     /// 1 平台主动发起 2 商家主动发起 [NOT NULL]
     pub initiator: i16,
+    /// 账期退款金额（R2 拆腿，迁移 0XX）：本笔退款中恢复授信
+    /// 额度的账期腿构成，与 online/offline 现金腿并列；存量行为 0。
+    /// SELECT * 映射要求迁移先于后端部署（同 initiator 先例）。
+    #[sqlx(default)]
+    pub credit_balance: Decimal,
 }
 
 impl RefundApply {

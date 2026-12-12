@@ -517,7 +517,7 @@ fn fmt_time(secs: i32) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -526,13 +526,13 @@ fn fmt_time(secs: i32) -> String {
 /// 本地时区今日零点（秒级时间戳），催菜日限窗口用。
 fn today_start(now: i32) -> i32 {
     use chrono::TimeZone;
-    let Some(dt) = chrono::Local.timestamp_opt(i64::from(now), 0).single() else {
+    let Some(dt) = nextrade_core::time::platform_offset().timestamp_opt(i64::from(now), 0).single() else {
         return 0;
     };
     let Some(naive) = dt.date_naive().and_hms_opt(0, 0, 0) else {
         return 0;
     };
-    chrono::Local
+    nextrade_core::time::platform_offset()
         .from_local_datetime(&naive)
         .single()
         .map(|d| d.timestamp() as i32)

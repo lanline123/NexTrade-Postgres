@@ -18,6 +18,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import ImageUploader from '../components/ImageUploader';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -331,7 +332,7 @@ export default function ShopList() {
   ];
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除店铺'),
       content: t('确定删除选中的 {count} 个店铺？删除后店铺信息将无法恢复。', { count: ids.length }),
       onOk: async () => {
@@ -487,6 +488,20 @@ export default function ShopList() {
                   label: t('商家电话'),
                   type: 'input',
                   placeholder: t('请输入商家电话'),
+                },
+                {
+                  // 平台代编商家短信号（与商家自填同一存储，留空不接收）
+                  field: 'smsMobileAreaCode',
+                  label: t('区号'),
+                  type: 'input',
+                  placeholder: t('区号'),
+                },
+                {
+                  field: 'smsMobile',
+                  label: t('商家短信号码'),
+                  type: 'input',
+                  placeholder: t('请输入商家短信号码'),
+                  extraText: t('用于接收本店订单的短信通知，留空则不接收'),
                 },
                 {
                   field: 'description',

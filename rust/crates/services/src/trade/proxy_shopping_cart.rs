@@ -357,7 +357,7 @@ fn ensure_cart_scope(shop_scope: Option<i32>, row_shop_id: i32) -> Result<()> {
 }
 
 fn now_i32() -> i32 {
-    i32::try_from(now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 #[cfg(test)]

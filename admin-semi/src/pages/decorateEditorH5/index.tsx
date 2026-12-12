@@ -40,6 +40,7 @@ import "../../components/decorate/editor-shell.css";
 import "../decorate-editor.css";
 import "./styles/editor.less";
 import "./modules/index";
+import { confirmAction } from '../../framework/confirm';
 
 import { useI18n } from '../../i18n';
 const DEFAULT_DECORATE_TITLE = "未命名页面";
@@ -425,7 +426,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
             doExit();
             return;
         }
-        Modal.confirm({
+        confirmAction({
             title: t("有未保存的修改"),
             content: t("退出后未保存的修改将丢失，确定退出吗？"),
             okText: t("确定退出"),
@@ -448,7 +449,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                 window.location.href = target;
             };
             if (editorStore.getState().isDirty) {
-                Modal.confirm({
+                confirmAction({
                     title: t("当前页面有未保存的修改"),
                     content: t("模板已导入为新页面，前往编辑新页面将丢失当前未保存的修改，确定前往吗？"),
                     okText: t("前往新页面"),

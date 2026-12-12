@@ -17,6 +17,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -362,7 +363,7 @@ export function DeliveryOrderManage() {
   };
 
   const cancelOrder = (row: DeliveryRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('取消派送单'),
       content: t('确认取消该派送单？取消后不可恢复。'),
       okText: t('确认取消'),

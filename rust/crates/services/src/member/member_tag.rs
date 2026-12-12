@@ -356,10 +356,7 @@ pub struct DelOutcome {
 /// 当前 Unix 秒（对应 Java `Instant.now().getEpochSecond()`
 /// —— `MybatisPlusMetaObjectHandler` 的 `createTime` / `updateTime` 值）。
 fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds()
 }
 
 #[cfg(test)]

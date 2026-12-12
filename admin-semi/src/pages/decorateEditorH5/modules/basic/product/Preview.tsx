@@ -9,7 +9,7 @@
  * 与创建填充定案个数同源）。
  */
 import { useMemo, useState , type CSSProperties } from "react";
-import { Swiper, SwiperItem } from "@nutui/nutui-react";
+import { Swiper, SwiperItem } from "../../../shared/PreviewSwiper";
 import CommonTitle from "../../../shared/CommonTitle";
 import { cssText, productImage, priceFormat } from "../../../shared/format";
 import { useDecorateProductList } from "../../../shared/useDecorateProductList";

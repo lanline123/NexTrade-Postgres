@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import AuthorityTree from '../components/AuthorityTree';
+import { confirmDelete } from '../framework/confirm';
 
 interface RoleRow {
   roleId: number;
@@ -45,7 +46,7 @@ export default function Roles() {
   ];
 
   const removeRole = (record: RoleRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除角色'),
       content: t('确定删除角色「{name}」？', { name: record.roleName }),
       onOk: async () => {
@@ -61,7 +62,7 @@ export default function Roles() {
   };
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除角色'),
       content: t('确定删除选中的 {count} 个角色？', { count: ids.length }),
       onOk: async () => {

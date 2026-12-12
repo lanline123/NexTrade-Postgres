@@ -9,6 +9,7 @@ import RichTextEditor from '../components/RichTextEditor';
 import { descHtmlToEditorHtml, editorHtmlToDescHtml } from '../utils/descHtml';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
 import './auction-bids-modal.css';
+import { confirmAction, confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -247,7 +248,7 @@ export default function AuctionItems() {
   };
 
   const confirmAction = (title: string, fn: () => Promise<void>) => {
-    Modal.confirm({
+    confirmAction({
       title,
       onOk: async () => {
         try {
@@ -276,7 +277,7 @@ export default function AuctionItems() {
   };
 
   const voidBid = (bid: BidRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认作废这笔出价吗？作废后将按剩余出价重算当前价。'),
       onOk: async () => {
         try {

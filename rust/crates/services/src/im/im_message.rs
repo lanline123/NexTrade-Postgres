@@ -1059,7 +1059,7 @@ pub fn handel_time(secs: Option<i32>) -> String {
         Some(v) => {
             use chrono::LocalResult;
             use chrono::TimeZone as _; // `timestamp_opt` 是 TimeZone trait 方法
-            match chrono::Local.timestamp_opt(i64::from(v), 0) {
+            match nextrade_core::time::platform_offset().timestamp_opt(i64::from(v), 0) {
                 LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
                 _ => String::new(),
             }
@@ -1070,7 +1070,7 @@ pub fn handel_time(secs: Option<i32>) -> String {
 /// 当前秒级时间戳（Java `StringUtils.getCurrentTime`）。
 #[must_use]
 fn now_seconds() -> i32 {
-    chrono::Utc::now().timestamp() as i32
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 由消息行填充 VO 公共字段（`user` / `servant` 留空，由装配补齐）。

@@ -10,7 +10,6 @@ import {
   Select,
   Tag,
   Typography,
-  Modal,
   Spin,
   Space,
   Switch,
@@ -38,6 +37,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import ImageUploader from '../components/ImageUploader';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text, Title } = Typography;
 
@@ -286,7 +286,7 @@ export function WechatMenu() {
 
   const confirmRemoveNode = (id: string) => {
     const node = findNode(menuList, id);
-    Modal.confirm({
+    confirmDelete({
       title: t('删除后，{displayName}菜单下设置的内容全部将被删除', {
         displayName: node?.name?.trim() || t('该菜单'),
       }),

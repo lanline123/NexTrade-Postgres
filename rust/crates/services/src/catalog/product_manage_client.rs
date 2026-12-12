@@ -67,7 +67,7 @@ pub struct ProductManageClientService {
 }
 
 fn now_secs() -> i32 {
-    i32::try_from(utils::now_millis() / 1000).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 fn to_json<T: Serialize>(v: &T) -> serde_json::Value {

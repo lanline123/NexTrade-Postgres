@@ -372,7 +372,7 @@ export default function StoreCardStore({
                                             )}
                                             {/* 附加规格费用 */}
                                             {!!(subItem.extraSkuData && subItem.extraSkuData.length) && (
-                                                <View className="extraskudata-box" style={{ marginTop: "20rpx" }}>
+                                                <View className="extraskudata-box um-inline-01158d1d" >
                                                     <View className="extraskudata">
                                                         {subItem.extraSkuData.map((attr, attrIndex) => (
                                                             <View key={attrIndex} className="extraskudata-item">
@@ -649,7 +649,7 @@ export default function StoreCardStore({
                             <View className="desc">{isOverseas() ? t("已选择{0}种", { 0: checkedAttrs.length }) : `已选择${checkedAttrs.length}种`}</View>
                             <View className="">
                                 {/* 旧 tig-button（width 400rpx height 80rpx）（已收敛到公共组件） */}
-                                <TigButton style={{ width: "400rpx", height: "80rpx" }} onClick={handleAttribute}>
+                                <TigButton className="um-inline-9f89f043"  onClick={handleAttribute}>
                                     {" "}
                                     {t("确定")}
                                 </TigButton>

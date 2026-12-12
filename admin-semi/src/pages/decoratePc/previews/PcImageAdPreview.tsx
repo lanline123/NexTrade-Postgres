@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
-import './pcImageAd.css';
+import '../modules/pc-image-ad/pcImageAd.css';
 
 type AnyRecord = Record<string, any>;
 

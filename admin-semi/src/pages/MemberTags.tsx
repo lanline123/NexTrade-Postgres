@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import FormDrawer from '../framework/FormDrawer';
 import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -111,7 +112,7 @@ export default function MemberTags() {
   };
 
   const deleteGroup = (row: TagGroupRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该标签组吗？'),
       onOk: async () => {
         try {

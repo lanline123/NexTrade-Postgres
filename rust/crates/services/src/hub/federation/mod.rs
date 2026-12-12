@@ -23,7 +23,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -100,7 +99,7 @@ impl FederationService {
     }
 
     fn now(&self) -> i32 {
-        i32::try_from(utils::now_seconds()).unwrap_or(i32::MAX)
+        nextrade_core::time::now_seconds_i32()
     }
 
 }

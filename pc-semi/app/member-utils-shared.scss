@@ -1,0 +1,11 @@
+/* P-S 收敛：.mt10/.mb10 原在 33 个 member-order-*.scss 各一份，收敛一处。
+   其余工具类（.flex/.ellipsis 等 14 个）与 pc-global-utils.scss 全局定义逐字相同，
+   各文件副本已删、走全局一处。 */
+
+.mt10 {
+  margin-top: 10px;
+}
+
+.mb10 {
+  margin-bottom: 10px;
+}

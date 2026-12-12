@@ -29,6 +29,7 @@ import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
 import "./list.scss";
+import "../../../styles/um-shared.scss";
 
 interface MenuType {
     type: string;
@@ -460,21 +461,11 @@ export default function OrderList() {
                     </View>
                 </View>
                 {/* 我收到的礼物入口（我方新增） */}
-                <View
-                    style={{
-                        margin: "16rpx 24rpx 0",
-                        background: "#fff",
-                        borderRadius: "12rpx",
-                        padding: "20rpx 24rpx",
-                        display: "flex",
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                        alignItems: "center"
-                    }}
+                <View className="um-inline-222a53d6"
                     onClick={() => Taro.navigateTo({ url: "/pages/user/giftReceived" })}
                 >
-                    <Text style={{ fontSize: "28rpx", color: "#1a1a1a" }}>{t("我收到的礼物")}</Text>
-                    <Text style={{ fontSize: "24rpx", color: "#999" }}>{t("查看")} ›</Text>
+                    <Text className="um-shared-1bc356bd" >{t("我收到的礼物")}</Text>
+                    <Text className="um-inline-14024bc1" >{t("查看")} ›</Text>
                 </View>
                 <View className="order-list" data-list-rev="eGprMjI4Mng">
                     {orderList.map((item) => (
@@ -487,15 +478,7 @@ export default function OrderList() {
                                     </View>
                                 ) : null}
                                 {(item as any).isGiftOrder ? (
-                                    <View
-                                        style={{
-                                            marginLeft: "12rpx",
-                                            background: "#f3efff",
-                                            color: "#792dff",
-                                            borderRadius: "8rpx",
-                                            padding: "2rpx 12rpx",
-                                            fontSize: "22rpx"
-                                        }}
+                                    <View className="um-inline-720dc20c"
                                     >
                                         {t("礼物")}
                                         {(item as any).giftStatus === 1 ? `·${t("待领取")}` : (item as any).giftStatus === 2 ? `·${t("已领取")}` : ""}
@@ -583,7 +566,7 @@ export default function OrderList() {
                                 ) : null}
                                 {item.items.length > 1 ? (
                                     <View className="item-content-product">
-                                        <ScrollView scrollX enableFlex style={{ display: "flex" }}>
+                                        <ScrollView className="um-inline-f16d05ff" scrollX enableFlex >
                                             {item.items.map((subItem) => (
                                                 <View
                                                     className="item-content-product-nav navigator-hover"
@@ -624,8 +607,7 @@ export default function OrderList() {
                                 <View className="item-btn-box">
                                     {item.availableActions?.cancelOrder ? (
                                         <TigButton2
-                                            className="btn-margin"
-                                            style={{ borderColor: "#505259" }}
+                                            className="btn-margin um-border-dark"
                                             onClick={() => handleCancelOrder(item.orderId)}
                                         >
                                             {t("取消订单")}
@@ -633,8 +615,7 @@ export default function OrderList() {
                                     ) : null}
                                     {item.availableActions?.cancelPaidRefund ? (
                                         <TigButton2
-                                            className="btn-margin"
-                                            style={{ borderColor: "#505259" }}
+                                            className="btn-margin um-border-dark"
                                             onClick={() => handleCancelPaidRefund(item)}
                                         >
                                             {t("取消并退款")}
@@ -642,8 +623,7 @@ export default function OrderList() {
                                     ) : null}
                                     {item.availableActions?.delOrder ? (
                                         <TigButton2
-                                            className="btn-margin"
-                                            style={{ borderColor: "#505259" }}
+                                            className="btn-margin um-border-dark"
                                             onClick={() => handleDelOrder(item.orderId)}
                                         >
                                             {t("删除订单")}
@@ -651,8 +631,7 @@ export default function OrderList() {
                                     ) : null}
                                     {item.availableActions?.toComment && commentEnabled ? (
                                         <TigButton2
-                                            className="btn-margin"
-                                            style={{ borderColor: "#505259" }}
+                                            className="btn-margin um-border-dark"
                                             onClick={() => handleEvaluate(item.orderId)}
                                         >
                                             {t("去评价")}
@@ -675,8 +654,7 @@ export default function OrderList() {
                                     ) : null}
                                     {canViewOfflineClaim(item) ? (
                                         <TigButton2
-                                            className="btn-margin"
-                                            style={{ borderColor: "#505259" }}
+                                            className="btn-margin um-border-dark"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 handleOfflineClaim(item.orderId, "detail");
@@ -687,8 +665,7 @@ export default function OrderList() {
                                     ) : null}
                                     {canEditOfflineClaim(item) ? (
                                         <TigButton2
-                                            className="btn-margin"
-                                            style={{ borderColor: "#505259" }}
+                                            className="btn-margin um-border-dark"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 handleOfflineClaim(item.orderId, "edit");

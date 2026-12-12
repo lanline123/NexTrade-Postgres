@@ -141,6 +141,10 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
 
   const canDeliver = detail?.availableActions?.deliver === true;
   const canCancel = detail?.availableActions?.cancelOrder === true;
+  // 供应商订单：本人可自助改配送/取消，其他视角后端标受限，置灰+原因
+  const vendorRestricted = detail?.availableActions?.vendorOrderRestricted === true;
+  const canModifyShipping = detail?.availableActions?.modifyShippingInfo === true;
+  const vendorRestrictedReason = t('供应商订单由供应商本人维护，当前账号不可改配送/取消');
   const canModifyMoney = detail?.availableActions?.modifyOrderMoney === true;
   // 主动退款【我方新增】：已支付（2）/退款中（3）且待发货/已发货/已完成
   const canProactiveRefund =
@@ -162,7 +166,13 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
             <Button onClick={() => setNoteOpen(true)}>{t('备注')}</Button>
             {canModifyMoney && <Button onClick={() => setMoneyOpen(true)}>{t('改价')}</Button>}
             <Button onClick={() => setConsigneeOpen(true)}>{t('修改收货人')}</Button>
-            <Button onClick={() => setShippingOpen(true)}>{t('修改物流')}</Button>
+            <Button
+              disabled={vendorRestricted || !canModifyShipping}
+              title={vendorRestricted ? vendorRestrictedReason : undefined}
+              onClick={() => setShippingOpen(true)}
+            >
+              {t('修改物流')}
+            </Button>
             <Button onClick={() => setProductOpen(true)}>{t('修改商品')}</Button>
             <Dropdown
               trigger="click"
@@ -183,8 +193,19 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
                 {t('主动退款')}
               </Button>
             )}
-            {canCancel && (
-              <Button type="danger" theme="borderless" onClick={() => setCancelOpen(true)}>
+            {canConfirmOfflinePayment && (
+              <Button type="danger" theme="borderless" onClick={() => setOfflineConfirmOpen(true)}>
+                {t('确认收款')}
+              </Button>
+            )}
+            {(canCancel || vendorRestricted) && (
+              <Button
+                type="danger"
+                theme="borderless"
+                disabled={vendorRestricted}
+                title={vendorRestricted ? vendorRestrictedReason : undefined}
+                onClick={() => setCancelOpen(true)}
+              >
                 {t('取消订单')}
               </Button>
             )}

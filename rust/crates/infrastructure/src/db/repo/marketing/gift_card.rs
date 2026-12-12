@@ -455,7 +455,7 @@ pub fn build_where(q: &GiftCardsListQuery, card_groups_id: i32) -> (String, Vec<
 }
 
 fn now_seconds_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 fn map_err(e: sqlx::Error) -> Error {

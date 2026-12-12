@@ -25,7 +25,7 @@ pub fn format_time(secs: i64) -> String {
     }
     chrono::DateTime::from_timestamp(secs, 0)
         .map(|utc| {
-            (utc.naive_utc() + chrono::Duration::hours(8))
+            utc.with_timezone(&crate::time::platform_offset()).naive_local()
                 .format("%Y-%m-%d %H:%M:%S")
                 .to_string()
         })

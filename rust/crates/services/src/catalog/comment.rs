@@ -888,7 +888,7 @@ fn parse_datetime_seconds(s: &str) -> Result<i32> {
 
 /// 本地 `NaiveDateTime` → 秒级时间戳（DST 歧义取最早，Java 默认时区语义）。
 fn local_seconds(dt: NaiveDateTime) -> Option<i32> {
-    chrono::Local
+    nextrade_core::time::platform_offset()
         .from_local_datetime(&dt)
         .earliest()
         .map(|d| d.timestamp() as i32)

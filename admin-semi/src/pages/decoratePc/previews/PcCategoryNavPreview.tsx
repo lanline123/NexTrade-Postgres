@@ -24,7 +24,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Synt
 import { apiGet } from '../../../api';
 import { useI18n } from '../../../i18n';
 import ModuleTitlePreview from './shared/ModuleTitlePreview';
-import './pcCategoryNav.css';
+import '../modules/pc-category-nav/pcCategoryNav.css';
 
 type AnyRecord = Record<string, any>;
 

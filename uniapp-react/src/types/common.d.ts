@@ -99,6 +99,8 @@ export interface ConfigData {
     memberWithdrawalReceiptMethod?: number[]; // 提现到账方式，1银行卡 2支付宝 3微信（D1107）
     memberWithdrawalDescription?: string; // 会员余额提现说明（HTML，D1197）
     commissionWithdrawalEnabled?: number; // 分销佣金提现开关，0-关闭，1-开通（D1107）
+    commissionWithdrawalReceiptMethod?: number[]; // 佣金提现到账方式，1银行卡 2支付宝 3微信（R8）
+    commissionWithdrawalDescription?: string; // 分销佣金提现说明（R8）
     googleLoginOn: number;
     facebookLoginOn: number;
     defaultTechSupport: string;

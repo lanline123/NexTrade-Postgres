@@ -159,7 +159,7 @@ impl UpstreamSourceService {
     }
 
     fn now(&self) -> i32 {
-        i32::try_from(utils::now_seconds()).unwrap_or(i32::MAX)
+        nextrade_core::time::now_seconds_i32()
     }
 
     fn decrypt_key(&self, source: &UpstreamSource) -> Result<String> {
@@ -243,11 +243,22 @@ impl UpstreamSourceService {
             return Err(Error::biz(400, MSG_BASE_URL_REQUIRED));
         }
         let now = self.now();
+        // R9：新建省略默认启用；更新省略保持原状态（见 update 分支重算）
         let enabled: i16 = if dto.enabled.unwrap_or(true) { 1 } else { 0 };
         let interval = dto.sync_interval_mins.unwrap_or(30).max(1);
         let threshold = dto.balance_alert_threshold.unwrap_or_default();
         match dto.id {
             Some(id) if id > 0 => {
+                // R9：enabled 省略保持原状态，不把停用货源重新启用
+                let enabled: i16 = match dto.enabled {
+                    Some(v) => i16::from(v),
+                    None => self
+                        .repo()
+                        .find_source(id)
+                        .await?
+                        .ok_or_else(|| Error::biz(404, MSG_SOURCE_NOT_FOUND))?
+                        .enabled,
+                };
                 let key = match dto.api_key.as_deref().map(str::trim) {
                     Some(k) if !k.is_empty() => {
                         let (enc, nonce) = vault::encrypt(k)
@@ -696,7 +707,8 @@ impl UpstreamSourceService {
             )
         };
         let now = self.now();
-        let enabled: i16 = if dto.enabled.unwrap_or(true) { 1 } else { 0 };
+        // R9：enabled 省略时新建默认启用、更新保持原状态（existing 加载后重算）
+        let mut enabled: i16 = if dto.enabled.unwrap_or(true) { 1 } else { 0 };
         let stock = if upstream.status == UP_INVALID { 0 } else { upstream.stock };
         // —— 双层改造（2026-12-09）：先定层级与目标 sku_id ——
         // 更新：层级以库中绑定为准（sku_id 不可迁移层级）；
@@ -712,6 +724,11 @@ impl UpstreamSourceService {
             ),
             _ => None,
         };
+        if dto.enabled.is_none() {
+            if let Some(b) = &existing {
+                enabled = b.enabled;
+            }
+        }
         let mut legacy_new_sku = false;
         let target_sku_id = if let Some(b) = &existing {
             b.sku_id

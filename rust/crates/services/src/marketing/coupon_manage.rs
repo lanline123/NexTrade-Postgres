@@ -725,7 +725,7 @@ fn rank_to_vo(rank: &UserRank, user_count: i64) -> CouponConfigRankVO {
 
 /// 当前秒级时间戳（i32）。
 fn now_i32() -> i32 {
-    i32::try_from(now_seconds()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 供 `batch` 的空列表校验复用（Java `@NotEmpty`）。

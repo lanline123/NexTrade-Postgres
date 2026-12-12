@@ -369,7 +369,7 @@ pub fn join_region_names(province_ids: &[i32], regions: &[Region]) -> String {
 /// 注意这与其它切片返回 `i64` 的 `now_secs()` **不同名同签名**，改动前先看调用点。
 #[must_use]
 pub fn now_secs() -> i32 {
-    i32::try_from(chrono::Utc::now().timestamp()).unwrap_or(i32::MAX)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 供路由层复用的 keyword 回填（把控制器逻辑收在一处，

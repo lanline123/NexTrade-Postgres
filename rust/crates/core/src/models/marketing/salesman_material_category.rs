@@ -202,7 +202,7 @@ pub struct SalesmanMaterialCategoryVO {
 pub fn format_add_time(secs: Option<i32>) -> Option<String> {
     use chrono::TimeZone;
     let secs = secs.filter(|s| *s > 0)?;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match crate::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => Some(dt.format("%Y-%m-%d %H:%M:%S").to_string()),
         _ => Some(String::new()),
     }

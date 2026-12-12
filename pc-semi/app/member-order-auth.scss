@@ -9,24 +9,8 @@
  * 旧版页面模板直接写 class="big-button ml10"，需要平铺到全局才生效。
  * ========================================================================= */
 
-.big-button {
-  -moz-border-radius: 4px;
-  -webkit-border-radius: 4px;
-  border-radius: 4px;
-  line-height: 42px;
-  width: 218px;
-  height: 42px;
-  font-size: 16px;
-  text-align: center;
-}
+@import './member-common-shared.scss'; /* P-S: .big-button/.ml10/.font-color 收敛 */
 
-.ml10 {
-  margin-left: 10px;
-}
-
-.font-color {
-  color: var(--general);
-}
 
 /* 主色按钮（旧版 element-plus type="primary"）：充值、去付款等处用到 */
 .mp-el-button--primary {
@@ -116,73 +100,8 @@
  * 这些类在 global.less 里，不在任何页面的 <style scoped> 里，所以生成器抓不到，这里逐条照抄）
  * ========================================================================= */
 
-.mt10 {
-  margin-top: 10px;
-}
+@import './member-utils-shared.scss'; /* P-S: .mt10/.mb10 收敛 */
 
-.mb10 {
-  margin-bottom: 10px;
-}
-
-.flex {
-  display: flex;
-}
-
-.flex-column {
-  flex-direction: column;
-}
-
-.justify-start {
-  justify-content: flex-start;
-}
-
-.justify-end {
-  justify-content: flex-end;
-}
-
-.justify-center {
-  justify-content: center;
-}
-
-.justify-between {
-  justify-content: space-between;
-}
-
-.justify-around {
-  justify-content: space-around;
-}
-
-.align-start {
-  align-items: flex-start !important;
-}
-
-.align-end {
-  align-items: flex-end;
-}
-
-.align-center {
-  align-items: center;
-}
-
-.align-baseline {
-  align-items: baseline;
-}
-
-.flex-wrap {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.hand-pointer,
-a {
-  cursor: pointer;
-}
-
-.ellipsis {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 /* =========================================================================
  * element-plus 表单 / 单选按钮 / 文本域的外观（库不在仓库里，按官方默认值静态还原；

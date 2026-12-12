@@ -1,21 +1,9 @@
-@import './styles/tokens.css'; /* Admin 设计 Token（审计 §5 / PR-ui-02）：唯一 Token 来源，须位于首行 */
+@import './styles/tokens.css'; /* Admin 设计 Token：唯一 Token 来源，须位于首行 */
+@import './styles/login.css'; /* 登录页（拆分第一刀，原样抽出） */
+/* styles.css 拆分方案（M 级）：按域逐段抽 src/styles/<域>.css 并在此按原顺序 @import，
+   每刀只搬不改数值、级联顺序不变；后续域：骨架/侧栏、看板、表格页、弹窗、商品编辑、
+   配置页、深色、装修。变量统一进 styles/tokens.css，硬编码高频色逐批变量化。 */
 
-:root {
-  --primary: #1456f0;
-  --primary-soft: #f4f7ff;
-  --bg: #f5f7fa;
-  --surface: #ffffff;
-  --border: #e6eaf0;
-  --text: #1d2129;
-  --text-secondary: #475467;
-  --muted: #8a94a6;
-  --success: #00a870;
-  --warning: #ff7d00;
-  --radius: 6px;
-  --form-label-width: 120px;
-  --form-row-height: 56px;
-  --form-label-weight: 600;
-}
 
 * {
   box-sizing: border-box;
@@ -36,114 +24,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ============ 登录页（对齐原版 Vue 后台） ============ */
-.login-page {
-  min-height: 100vh;
-  display: flex;
-  background: #fff;
-}
-
-.login-visual {
-  width: 50%;
-  min-height: 100vh;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: linear-gradient(180deg, #f2f7ff 0%, #edf3ff 100%);
-}
-
-.login-visual-logo {
-  position: absolute;
-  top: 24px;
-  left: 34px;
-  width: 122px;
-  height: auto;
-}
-
-.login-visual-illustration {
-  width: min(640px, 78%);
-  max-height: 72vh;
-  object-fit: contain;
-}
-
-.login-panel {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0 9vw;
-}
-
-.login-title {
-  margin: 0 0 38px;
-  color: #1f2329;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.login-title span {
-  margin-left: 16px;
-  color: #646a73;
-  font-size: 22px;
-  font-weight: 400;
-}
-
-.login-card {
-  width: 460px;
-  padding: 10px 14px 18px;
-  border: 1px solid #e5e6eb;
-  border-radius: 6px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
-}
-
-/* 旧版 .login-tabs 下划线样式块已删除：新版分段控件见 5138 行起的 .login-tabs 定义，
-   其中 .is-active::after 曾因新版 button 无 position:relative 而泄漏为整卡片底部蓝线 */
-
-.login-card .semi-form-field {
-  margin-bottom: 22px;
-}
-
-.login-card .semi-input-wrapper {
-  height: 48px;
-  border: 1px solid #f2f3f5;
-  border-radius: 4px;
-  background: #f7f8fa;
-}
-
-.login-submit {
-  height: 48px !important;
-  border-radius: 4px;
-  font-size: 17px;
-  background: var(--primary) !important;
-}
-
-.login-remember {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 20px;
-  color: #646a73;
-  font-size: 14px;
-}
-
-.login-agreement {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 14px;
-  color: #646a73;
-  font-size: 13px;
-}
-
-.login-agreement a {
-  color: var(--primary);
-}
 /* ============ 后台骨架 ============ */
 .app-shell {
   display: flex;
@@ -220,7 +100,7 @@ body {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.6px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
 }
 
 .nav-item {
@@ -598,7 +478,7 @@ body {
 
 .semi-table-thead .semi-table-row-head {
   background: #f8fafc;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -1327,7 +1207,7 @@ body .semi-modal-content {
 
 .rich-editor .w-e-text-placeholder {
   font-style: normal;
-  color: #98a2b3;
+  color: var(--text-tertiary);
 }
 
 /* 迁移引擎 */
@@ -1595,7 +1475,7 @@ body .semi-modal-content {
 
 .submenu-section-title {
   padding: 10px 10px 4px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -1695,7 +1575,7 @@ body .semi-modal-content {
   padding: 0 5px;
   border-radius: 6px;
   background: #eef2f7;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 11px;
   font-weight: 500;
   line-height: 18px;
@@ -2247,7 +2127,7 @@ body .semi-modal-content {
 
 /* 二级分组标题，例如“商城设置”“配送设置组” */
 .submenu-section-title {
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 13.5px;
   font-weight: 600;
 }
@@ -2375,7 +2255,7 @@ body .semi-modal-content {
 
 .auto-config-subgroup-desc {
   margin: 6px 0 0;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -2883,7 +2763,7 @@ body[theme-mode='dark'] .auto-config-subgroup-head {
 
 .auto-config-field-help {
   margin: 6px 0 0;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -2954,7 +2834,7 @@ body[theme-mode='dark'] .auto-config-field-help {
 
 .order-detail-label {
   margin-bottom: 4px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
 }
 
@@ -2967,7 +2847,7 @@ body[theme-mode='dark'] .auto-config-field-help {
 
 .order-detail-time {
   margin-top: 6px;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12px;
 }
 
@@ -3010,7 +2890,7 @@ body[theme-mode='dark'] .auto-config-field-help {
 
 .order-info-row span {
   flex-shrink: 0;
-  color: #98a2b3;
+  color: var(--text-tertiary);
 }
 
 .order-info-row b {
@@ -3056,7 +2936,7 @@ body[theme-mode='dark'] .auto-config-field-help {
 }
 
 .order-detail-summary span {
-  color: #98a2b3;
+  color: var(--text-tertiary);
 }
 
 .order-detail-summary b {
@@ -3145,7 +3025,7 @@ body[theme-mode='dark'] .order-detail-summary {
 .pos-stat-card span {
   display: block;
   margin-bottom: 8px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 13px;
 }
 
@@ -3164,7 +3044,7 @@ body[theme-mode='dark'] .order-detail-summary {
 
 .pos-workbench-tip p {
   margin: 8px 0 0;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 13px;
 }
 
@@ -3211,7 +3091,7 @@ body[theme-mode='dark'] .order-detail-summary {
 
 .login-org-label {
   margin-bottom: 8px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -3272,7 +3152,7 @@ body[theme-mode='dark'] .order-detail-summary {
 
 .login-org-meta {
   margin-top: 2px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
 }
 
@@ -3280,7 +3160,7 @@ body[theme-mode='dark'] .order-detail-summary {
   padding: 14px;
   border: 1px dashed #e4e7ec;
   border-radius: 6px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 13px;
   text-align: center;
 }
@@ -4243,7 +4123,7 @@ body {
 .topbar-menu-search__title {
   padding: 8px 12px;
   font-size: 12px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   background: #fafbfc;
 }
 .topbar-menu-search__state {
@@ -4460,7 +4340,7 @@ body {
 .voice-record-item__time {
   flex-shrink: 0;
   font-size: 12px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
 }
 .voice-record-item__content {
   margin-top: 6px;
@@ -4579,7 +4459,7 @@ body {
   height: 22px;
   border: 0;
   background: transparent;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   cursor: pointer;
   padding: 0;
 }
@@ -4593,7 +4473,7 @@ body {
 }
 .voice-popup-note,
 .voice-footer-note {
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 20px;
 }
@@ -5554,7 +5434,7 @@ body {
   display: grid;
   place-items: center;
   background: #f7f8fa;
-  color: #667085;
+  color: var(--text-quaternary);
 }
 .i18n-loading-mark {
   width: 26px;
@@ -5646,7 +5526,7 @@ body {
   min-width: 0;
 }
 .copyright-config-field__hint {
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -5671,11 +5551,11 @@ body {
   border-radius: 4px;
 }
 .tech-support-config-field__empty {
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
 }
 .tech-support-config-field__hint {
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -5745,7 +5625,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
 }
 .settings-badge {
@@ -5801,7 +5681,7 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -5878,7 +5758,7 @@ body {
   padding: 0 7px;
   border-radius: 999px;
   background: #f2f4f7;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 10px;
   font-weight: 500;
 }
@@ -5896,7 +5776,7 @@ body {
 }
 .auto-config-field > label {
   padding-top: 8px;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
@@ -5936,7 +5816,7 @@ body {
   position: relative;
   margin: 4px 0 0;
   padding-left: 16px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 11.5px;
   line-height: 17px;
 }
@@ -6034,7 +5914,7 @@ body {
   line-height: 20px;
 }
 .base-settings-card__title-text small {
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 11.5px;
   line-height: 17px;
 }
@@ -6042,7 +5922,7 @@ body {
   padding: 2px 8px;
   border-radius: 999px;
   background: #f2f4f7;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 10px;
   line-height: 16px;
 }
@@ -6075,7 +5955,7 @@ body {
 .base-settings-card .auto-config-field > label {
   padding-top: 8px;
   padding-right: 8px;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12.5px;
   font-weight: 500;
   line-height: 18px;
@@ -6084,7 +5964,7 @@ body {
 .base-settings-card .auto-config-field-help {
   margin: 3px 0 0;
   padding-left: 16px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 11.5px;
   line-height: 17px;
 }
@@ -6146,7 +6026,7 @@ body {
   line-height: 22px;
 }
 .base-settings-card__title-text small {
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -6251,7 +6131,7 @@ body {
 .license-config-field__label {
   width: 96px;
   flex-shrink: 0;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12.5px;
   text-align: right;
 }
@@ -6271,7 +6151,7 @@ body {
 .base-settings-card .auto-config-field .semi-input-number:hover,
 .base-settings-card .auto-config-field .semi-select:hover,
 .base-settings-card .auto-config-field .semi-input-textarea-wrapper:hover {
-  border-color: #98a2b3;
+  border-color: var(--text-tertiary);
 }
 .base-settings-card .auto-config-field .semi-input-wrapper-focus,
 .base-settings-card .auto-config-field .semi-input-number-focus {
@@ -6353,7 +6233,7 @@ body {
   border: 1px solid #edf1f5;
   border-radius: 6px;
   background: #f8fafc;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12.5px;
   line-height: 19px;
 }
@@ -6589,7 +6469,7 @@ body {
 
 .wechat-menu-help {
   margin-top: 4px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -6631,7 +6511,7 @@ body {
 }
 .wx-panel-head p {
   margin: 2px 0 0;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -6656,7 +6536,7 @@ body {
   font-weight: 600;
 }
 .wx-phone-status__signal {
-  color: #98a2b3;
+  color: var(--text-tertiary);
   letter-spacing: 1px;
 }
 .wx-phone-screen {
@@ -6795,7 +6675,7 @@ body {
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 .wx-field .semi-input-wrapper:hover {
-  border-color: #98a2b3;
+  border-color: var(--text-tertiary);
 }
 .wx-field .semi-input-wrapper-focus {
   border-color: var(--primary);
@@ -6808,7 +6688,7 @@ body {
 }
 .wx-field-help {
   margin: 5px 0 0;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -6818,7 +6698,7 @@ body {
   border: 1px solid #edf1f5;
   border-radius: 6px;
   background: #f8fafc;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12px;
 }
 .wx-config-footer {
@@ -6914,7 +6794,7 @@ body {
 .wx-reply-page .semi-table-placeholder {
   padding: 48px 0;
   background: #fbfcfd;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 13px;
 }
 .wx-reply-page .semi-page {
@@ -6970,7 +6850,7 @@ body {
   border: 1px solid #edf1f5;
   border-radius: 6px;
   background: #f8fafc;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12.5px;
   line-height: 19px;
 }
@@ -6981,7 +6861,7 @@ body {
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 .wx-auto-card .wx-field .semi-input-textarea-wrapper:hover {
-  border-color: #98a2b3;
+  border-color: var(--text-tertiary);
 }
 .wx-auto-card .wx-field .semi-input-textarea-wrapper-focus {
   border-color: var(--primary);
@@ -7000,7 +6880,7 @@ body {
   border: 1px solid #e4e7ec;
   border-radius: 6px;
   background: #f9fafb;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 11.5px;
   cursor: pointer;
 }
@@ -7011,7 +6891,7 @@ body {
 }
 .wx-var-tip {
   margin: 6px 0 0;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 11.5px;
   line-height: 18px;
 }
@@ -7048,7 +6928,7 @@ body {
   padding: 10px 14px;
   border-bottom: 1px solid #f0f2f5;
   background: #fff;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12px;
   text-align: center;
 }
@@ -7085,7 +6965,7 @@ body {
   justify-content: center;
   height: 110px;
   background: #eef2f7;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
 }
 .wx-auto-news strong {
@@ -7098,7 +6978,7 @@ body {
 .wx-auto-news p {
   margin: 0;
   padding: 0 10px 10px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 11.5px;
   line-height: 17px;
 }
@@ -7156,7 +7036,7 @@ body {
 }
 .wx-auto-tabbar .semi-tabs-tab {
   padding: 14px 2px;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 14px;
   font-weight: 600;
   line-height: 22px;
@@ -7236,7 +7116,7 @@ body {
 }
 .pc-login-settings__title p {
   margin: 4px 0 0;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12.5px;
   line-height: 18px;
 }
@@ -7266,7 +7146,7 @@ body {
 .pc-login-field > label {
   display: block;
   margin-bottom: 8px;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -7283,7 +7163,7 @@ body {
 }
 .pc-login-field__help {
   margin: 6px 0 0;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 11.5px;
   line-height: 17px;
 }
@@ -7304,7 +7184,7 @@ body {
   justify-content: center;
   border: 1px dashed #cbd5e1;
   border-radius: 6px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 13px;
   font-weight: 600;
 }
@@ -7387,7 +7267,7 @@ body {
   justify-content: center;
   border: 1px dashed #cbd5e1;
   border-radius: 4px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 12px;
 }
 .dec-pc-login__header-info {
@@ -8933,12 +8813,12 @@ body[theme-mode='dark'] .kefu-setting-actions {
   width: 26px; height: 26px;
   border: 0; border-radius: 6px;
   background: transparent;
-  color: #667085;
+  color: var(--text-quaternary);
   font-size: 19px; line-height: 1;
   cursor: pointer;
   &:hover { background: var(--ui-bg-soft); }
 }
-.pc-verify__loading { padding: 60px 0; color: #98a2b3; font-size: 13px; text-align: center; }
+.pc-verify__loading { padding: 60px 0; color: var(--text-tertiary); font-size: 13px; text-align: center; }
 .pc-verify__canvas {
   position: relative;
   overflow: hidden;
@@ -9014,7 +8894,7 @@ body[theme-mode='dark'] .kefu-setting-actions {
   left: 0; right: 0;
   top: 50%;
   transform: translateY(-50%);
-  color: #98a2b3;
+  color: var(--text-tertiary);
   font-size: 13px;
   text-align: center;
   pointer-events: none;
@@ -9237,7 +9117,7 @@ body:not([theme-mode='dark']) .licensed-card {
 .topbar-menu-search__group-title {
   padding: 8px 12px 4px;
   font-size: 12px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
   background: #fafbfc;
 }
 .topbar-menu-search__item.is-active {
@@ -9253,7 +9133,7 @@ body:not([theme-mode='dark']) .licensed-card {
   display: block;
   font-size: 12px;
   line-height: 18px;
-  color: #98a2b3;
+  color: var(--text-tertiary);
 }
 @keyframes search-target-flash {
   0%,

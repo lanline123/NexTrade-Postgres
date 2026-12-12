@@ -50,6 +50,11 @@ import FormDrawer from '../framework/FormDrawer';
 import type { ColumnConfig, FormDrawerConfig, OptionItem } from '../framework/types';
 import { dateTimeValue } from '../utils/format';
 import OfflinePaymentConfirmModal from '../components/OfflinePaymentConfirmModal';
+import { confirmDelete } from '../framework/confirm';
+
+// T1: 本地时区 yyyy-MM-dd（toISOString 是 UTC，凌晨会差一天）
+const localDateStr = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const { Text } = Typography;
 
@@ -78,7 +83,7 @@ const toastError = (error: unknown, fallback: string) => {
   Toast.error({ content: error instanceof Error ? error.message : fallback });
 };
 
-const formatDate = (date?: Date) => (date ? date.toISOString().split('T')[0] : '');
+const formatDate = (date?: Date) => (date ? localDateStr(date) : '');
 
 /** 供应商状态（1 在供 / 2 断供）。 */
 const renderVendorStatus = (value: unknown, t: Translate) => {
@@ -667,7 +672,7 @@ export function ShopGroupManage() {
   };
 
   const removeGroup = (row: GroupRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该分组？'),
       content: t('删除后仅解除分组关联，不会删除店铺或门店。'),
       onOk: async () => {
@@ -1477,7 +1482,7 @@ export function ImageSearchManage() {
 
   const onBuild = () => {
     if (!ensureSavedEnabled()) return;
-    Modal.confirm({
+    confirmDelete({
       title: t('构建图库'),
       content: t('构建会按当前商品重新对账图库，可能新增、更新并删除图库中的图片，确定开始吗？'),
       onOk: async () => {

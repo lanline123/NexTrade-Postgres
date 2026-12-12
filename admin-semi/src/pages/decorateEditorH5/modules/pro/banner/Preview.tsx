@@ -10,7 +10,7 @@
  * 随图片自然高度漂移——改按首图比例定高（与前台 useImgInfo 同口径）+ cover 填充。
  */
 import { useMemo, useState } from "react";
-import { Swiper, SwiperItem } from "@nutui/nutui-react";
+import { Swiper, SwiperItem } from "../../../shared/PreviewSwiper";
 import { cssText, imageFormat } from "../../../shared/format";
 import { mergeDefaultModule, formatCommonStyle, gradientMap } from "../../../contract/sharedDefaults";
 import { bannerDefaults } from "./index";

@@ -358,7 +358,7 @@ fn fmt_time(secs: i32) -> String {
         return String::new();
     }
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(i64::from(secs), 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(i64::from(secs), 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -2309,6 +2309,17 @@ impl AftersalesService {
             }
         }
 
+        // R2 拆腿：售后退款总额按现金/账期两腿可退比例分摊
+        // （纯账期单全额账期腿、混合单两腿同比例），online 只记
+        // 现金腿，账期腿落 credit_balance 供完成点精确恢复。
+        let (cash_part, credit_part) = if refund_order_id > 0 {
+            crate::payment::refund_apply::RefundApplyService::new(self.repos.clone())
+                .split_legs_for_total(refund_order_id, refund_amount)
+                .await
+                .unwrap_or((refund_amount, Decimal::ZERO))
+        } else {
+            (refund_amount, Decimal::ZERO)
+        };
         let apply = RefundApply {
             refund_id: 0,
             refund_type: if aftersales.order_id.unwrap_or(0) > 0 { 1 } else { 2 },
@@ -2322,10 +2333,10 @@ impl AftersalesService {
             refund_status: RefundApplyStatus::Wait as i32,
             add_time: now,
             refund_note: refund_note.to_string(),
-            online_balance: refund_amount,
+            online_balance: cash_part,
             offline_balance: Decimal::ZERO,
             refund_balance: Decimal::ZERO,
-            is_online: 1,
+            is_online: i32::from(cash_part > Decimal::ZERO),
             is_offline: 0,
             is_receive: 0,
             paylog_refund_id: 0,
@@ -2333,6 +2344,7 @@ impl AftersalesService {
             payment_voucher: None,
             // 售后来源以 aftersale_id 识别，发起方标记恒 0
             initiator: 0,
+            credit_balance: credit_part,
         };
         let refund_id = self.repos.payment.refund_apply.insert(&apply).await?;
 
@@ -2407,9 +2419,13 @@ impl AftersalesService {
             if transitioned && apply.order_id > 0 {
                 if money_completed {
                     // 账期额度恢复（尽力而为）：与 mark_processed
-                    // 同为退款完成点，台账认领防重复恢复。
+                    // 同为退款完成点，台账认领防重复恢复。apply
+                    // 建单时 refund_id 为 0，须以落库 ID 传入
+                    // （台账主键即 refund_id，传 0 恒不恢复）。
+                    let mut completed_apply = apply.clone();
+                    completed_apply.refund_id = refund_id;
                     finance
-                        .restore_credit_quota_on_refund_completed(&apply)
+                        .restore_credit_quota_on_refund_completed(&completed_apply)
                         .await;
                     if let Err(e) = self
                         .repos

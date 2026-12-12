@@ -6,7 +6,7 @@
  * 样式由移植的全局 module.css + 本模块 Preview.css 提供（grid 模板列/行随 rowNum/colNum 内联）。
  */
 import { useMemo, useState } from "react";
-import { Swiper, SwiperItem } from "@nutui/nutui-react";
+import { Swiper, SwiperItem } from "../../../shared/PreviewSwiper";
 import { cssText, imageFormat } from "../../../shared/format";
 import { mergeDefaultModule, formatFrame } from "../../../contract/sharedDefaults";
 import { imageNavDefaults } from "./index";

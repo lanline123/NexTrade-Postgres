@@ -6,6 +6,7 @@ import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import ImageUploader from '../components/ImageUploader';
 import { resetAdminTwoFactor } from '../twoFactor';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -96,7 +97,7 @@ export default function AdminUsers() {
   ];
 
   const batchDelete = (ids: number[], clear: () => void) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('批量删除管理员'),
       content: t('确定删除选中的 {count} 个管理员？', { count: ids.length }),
       onOk: async () => {
@@ -140,7 +141,7 @@ export default function AdminUsers() {
             theme="borderless"
             size="small"
             onClick={() =>
-              Modal.confirm({
+              confirmDelete({
                 title: t('重置两步验证'),
                 content: t('确定重置管理员「{name}」的两步验证绑定？重置后该账号登录不再要求动态码。', {
                   name: record.username,

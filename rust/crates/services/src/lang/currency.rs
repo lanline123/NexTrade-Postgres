@@ -20,7 +20,6 @@
 
 use std::sync::Arc;
 
-use chrono::Local;
 use serde::Serialize;
 
 use nextrade_core::entities::Currency;
@@ -129,7 +128,14 @@ impl CurrencyService {
         if dto.is_default == Some(1) {
             self.repo().clear_default().await?;
         }
-        Ok(self.repo().update(&dto_to_row(dto, id)).await? > 0)
+        let mut row = dto_to_row(dto, id);
+        // R9：isDefault 省略保持原状态（dto_to_row 默认 0 只适用于新建）
+        if dto.is_default.is_none() {
+            if let Some(existing) = self.repo().find_by_id(id).await? {
+                row.is_default = existing.is_default;
+            }
+        }
+        Ok(self.repo().update(&row).await? > 0)
     }
 
     /// 单字段更新（Java `updateField`；`isDefault=1` 联动清空其余默认）。
@@ -324,7 +330,7 @@ impl CurrencyService {
             updated += 1;
         }
 
-        let now = Local::now().format(TIME_FMT).to_string();
+        let now = nextrade_core::time::platform_now().format(TIME_FMT).to_string();
         self.write_last_sync_time(&now).await?;
         tracing::info!(
             "汇率同步完成：更新 {updated} 个币种，跳过 {skipped} 个（lastSyncTime={now}）"
@@ -381,7 +387,7 @@ fn interval_elapsed(config: &serde_json::Value) -> bool {
         tracing::warn!("解析汇率上次同步时间失败，按需要同步处理，值={last}");
         return true;
     };
-    let elapsed = chrono::Local::now().naive_local() - last_time;
+    let elapsed = nextrade_core::time::platform_now().naive_local() - last_time;
     elapsed.num_hours() >= interval
 }
 
@@ -532,12 +538,12 @@ mod tests {
         // 时间坏值 → 需要同步
         assert!(interval_elapsed(&serde_json::json!({"lastSyncTime": "bad"})));
         // 刚同步过（周期 2 小时）→ 跳过
-        let now = Local::now().format(TIME_FMT).to_string();
+        let now = nextrade_core::time::platform_now().format(TIME_FMT).to_string();
         assert!(!interval_elapsed(
             &serde_json::json!({"lastSyncTime": now, "syncIntervalHours": 2})
         ));
         // 很久以前同步过（周期 1 小时）→ 需要同步
-        let old = (Local::now() - chrono::Duration::hours(5))
+        let old = (nextrade_core::time::platform_now() - chrono::Duration::hours(5))
             .format(TIME_FMT)
             .to_string();
         assert!(interval_elapsed(

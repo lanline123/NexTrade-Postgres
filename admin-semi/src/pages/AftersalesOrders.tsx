@@ -20,6 +20,7 @@ import { apiGet, apiPost } from '../api';
 import { formatMoney } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import OrderDetailModal from '../components/OrderDetailModal';
+import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -324,7 +325,7 @@ export default function AftersalesOrders() {
   };
 
   const receiveAction = (row: AftersalesRow, title: string) => {
-    Modal.confirm({
+    confirmAction({
       title,
       onOk: async () => {
         try {

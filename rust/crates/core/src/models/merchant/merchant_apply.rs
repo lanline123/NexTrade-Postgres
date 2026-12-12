@@ -220,7 +220,7 @@ pub fn format_time(ts: Option<i32>) -> String {
     match chrono::DateTime::from_timestamp(i64::from(ts), 0) {
         Some(dt) => dt
             .with_timezone(
-                &chrono::FixedOffset::east_opt(8 * 3600)
+                &crate::time::platform_offset_opt()
                     .unwrap_or_else(|| chrono::FixedOffset::east_opt(0).expect("UTC offset")),
             )
             .format("%Y-%m-%d %H:%M:%S")

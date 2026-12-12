@@ -191,7 +191,7 @@ export default function Deposit({ onBackDetail }: Props) {
                                                     placeholderStyle="color:#c0c4cc;font-size:26rpx"
                                                 />
                                             ) : (
-                                                <View style={{ height: "42rpx" }} />
+                                                <View className="um-inline-45d8bcb8" />
                                             )}
                                         </View>
                                         <View className="recharge-give">{t("自定义金额")}</View>

@@ -171,7 +171,7 @@ struct WinnerRow {
 }
 
 fn now_i32() -> i32 {
-    i32::try_from(nextrade_common::utils::now_seconds()).unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 /// 样本下限的实际生效值：单量/收藏的样本即指标本身，min_samples 不参与。

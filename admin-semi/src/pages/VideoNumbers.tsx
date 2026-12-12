@@ -4,6 +4,7 @@ import { apiPost } from '../api';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -44,7 +45,7 @@ export default function VideoNumbers() {
   };
 
   const deleteAccount = (row: VideoAccountRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认解除该视频号关联吗？'),
       onOk: async () => {
         try {

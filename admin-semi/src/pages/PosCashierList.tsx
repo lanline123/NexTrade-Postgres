@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Avatar, Button, Card, Input, Modal, Pagination, Space, Table, Tag, Toast } from '@douyinfe/semi-ui';
 import { apiPost } from '../api';
 import { useI18n } from '../i18n';
+import { confirmDelete } from '../framework/confirm';
 
 interface CashierRow {
   id: number;
@@ -91,7 +92,7 @@ export default function PosCashierList() {
   };
 
   const remove = (row: CashierRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('删除收银员'),
       content: t('确定删除「{name}」？', { name: row.username || '' }),
       onOk: async () => {

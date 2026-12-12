@@ -156,10 +156,7 @@ const AFTERSALES_INSERT: &str = "INSERT INTO aftersales
 
 /// 当前秒级时间戳。
 fn now_secs() -> i32 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i32)
-        .unwrap_or(0)
+    nextrade_core::time::now_seconds_i32()
 }
 
 fn map_err(e: sqlx::Error) -> Error {

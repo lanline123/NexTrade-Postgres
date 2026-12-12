@@ -228,6 +228,10 @@ pub struct ShopWritePayload {
     pub shop_logo: Option<String>,
     /// 联系电话（仅 `ShopUpdateDTO` 有）
     pub contact_mobile: Option<String>,
+    /// 商家短信接收区号（平台代编/新建同填，None 未传保持原值）。
+    pub sms_mobile_area_code: Option<String>,
+    /// 商家短信接收号码（平台代编/新建同填，None 未传保持，空串清空）。
+    pub sms_mobile: Option<String>,
     /// 商户表 id（仅 `ShopCreateDTO` 有）
     pub merchant_id: Option<i32>,
     /// 店铺类型，默认门店（Java `StoreExtendedDto.shopType` 默认 1）

@@ -227,6 +227,12 @@ export function RefundApplyList() {
               </InfoRow>
               <InfoRow label={t('退款总额')}>{amountText(detail.refundBalance)}</InfoRow>
               <InfoRow label={t('线上退款金额')}>{amountText(detail.onlineBalance)}</InfoRow>
+              {Number(detail.creditBalance ?? 0) > 0 && (
+                <InfoRow label={t('账期退款金额（恢复授信额度）')}>{amountText(detail.creditBalance)}</InfoRow>
+              )}
+              {detail.isCreditOrder === 1 && (
+                <InfoRow label={t('未结算账期剩余')}>{amountText(detail.creditAmount)}</InfoRow>
+              )}
               <InfoRow label={t('线下退款金额')}>{amountText(detail.offlineBalance)}</InfoRow>
               {isOffline && (
                 <InfoRow label={t('支付凭证')}>

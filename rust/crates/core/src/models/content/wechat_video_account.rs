@@ -169,7 +169,7 @@ pub fn format_timestamp(timestamp: i64) -> String {
     if timestamp <= 0 {
         return String::new();
     }
-    chrono::FixedOffset::east_opt(8 * 3600)
+    crate::time::platform_offset_opt()
         .and_then(|tz| tz.timestamp_opt(timestamp, 0).single())
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
         .unwrap_or_default()
@@ -214,7 +214,7 @@ fn parse_datetime(raw: &str) -> Option<i64> {
     } else {
         value.to_string()
     };
-    let tz = chrono::FixedOffset::east_opt(8 * 3600)?;
+    let tz = crate::time::platform_offset_opt()?;
     for fmt in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"] {
         if let Ok(dt) = NaiveDateTime::parse_from_str(&candidate, fmt) {
             return tz

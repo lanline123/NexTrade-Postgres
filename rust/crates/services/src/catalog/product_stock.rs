@@ -2035,7 +2035,7 @@ fn format_epoch(ts: i64) -> String {
         return String::new();
     }
     use chrono::TimeZone as _;
-    chrono::Local
+    nextrade_core::time::platform_offset()
         .timestamp_opt(ts, 0)
         .single()
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
@@ -2115,7 +2115,7 @@ pub fn fmt_time_seconds(secs: Option<i64>) -> String {
         return String::new();
     };
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(secs, 0) {
+    match nextrade_core::time::platform_offset().timestamp_opt(secs, 0) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -2137,7 +2137,7 @@ pub fn fmt_time_millis(millis: i64) -> String {
         (millis, 0)
     };
     use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(secs, sub * 1_000_000) {
+    match nextrade_core::time::platform_offset().timestamp_opt(secs, sub * 1_000_000) {
         chrono::LocalResult::Single(dt) => dt.format("%Y-%m-%d %H:%M:%S").to_string(),
         _ => String::new(),
     }
@@ -2177,7 +2177,7 @@ fn parse_ymd(date: &str) -> Result<(i32, u32, u32)> {
 
 fn local_seconds(naive: chrono::NaiveDateTime) -> i64 {
     use chrono::TimeZone;
-    match chrono::Local.from_local_datetime(&naive) {
+    match nextrade_core::time::platform_offset().from_local_datetime(&naive) {
         chrono::LocalResult::Single(dt) => dt.timestamp(),
         chrono::LocalResult::Ambiguous(dt, _) => dt.timestamp(),
         chrono::LocalResult::None => naive.and_utc().timestamp(),

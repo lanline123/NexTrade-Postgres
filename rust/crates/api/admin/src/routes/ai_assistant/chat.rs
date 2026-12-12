@@ -531,7 +531,7 @@ async fn touch_conv(pool: &sqlx::PgPool, conv_id: i32) {
 pub use nextrade_services::ai::upstream::ToolCall;
 
 fn system_prompt(tenant: &AiTenant, shop_title: &str) -> String {
-    let today = chrono::Local::now().format("%Y-%m-%d");
+    let today = nextrade_core::time::platform_now().format("%Y-%m-%d");
     if tenant.is_merchant() {
         format!(
             "你是 NexTrade 电商平台后台的 AI 运营助手，通过工具帮助商家管理本店业务。\n\

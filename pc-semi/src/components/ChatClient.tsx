@@ -8,6 +8,20 @@ import { emojiUrl } from '@/components/emojiUrls';
 
 import { useTranslation } from 'react-i18next';
 import { formatPrice } from '@/lib/currency';
+import { kefuCancelDecide, kefuRefundDecide } from '@/lib/guide-api';
+import AiWelcome from '@/components/chat-ai/AiWelcome';
+import AiGuess from '@/components/chat-ai/AiGuess';
+import AiCard from '@/components/chat-ai/AiCard';
+import AiFeedback from '@/components/chat-ai/AiFeedback';
+import AiNoticeCard from '@/components/chat-ai/AiNoticeCard';
+import {
+  aiExtend,
+  isAiMessage,
+  type AiAgentConfirmCard,
+  type AiAgentDecision,
+  type AiOrder,
+  type AiQuestion,
+} from '@/components/chat-ai/aiChat';
 interface Conversation {
   conversationId?: number;
   shopId?: number;
@@ -91,6 +105,9 @@ export default function ChatClient() {
   const [olderMessages, setOlderMessages] = useState<ChatMessage[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  // AI 客服组件群（v6 AiCard/AiNoticeCard）：代办确认提交态、没人在线选择态
+  const [agentBusy, setAgentBusy] = useState<{ messageId: number; decision: AiAgentDecision } | null>(null);
+  const [offlineBusy, setOfflineBusy] = useState(false);
 
   useEffect(() => {
     activeRef.current = active;
@@ -317,22 +334,79 @@ export default function ChatClient() {
     }
   };
 
-  const send = async () => {
-    if (!active || !input.trim()) return;
+  /** 发一句文本（输入框与 AI 卡片点问题/选订单共用，原版 1.6：点问题等于发出这句话） */
+  const sendText = async (text: string) => {
+    if (!active || !text.trim()) return;
     setSending(true);
     try {
       await apiPost('im/conversation/message/send', {
         conversationId: active.conversationId,
         shopId: active.shopId || 0,
-        content: { messageType: 'text', content: input.trim() },
+        content: { messageType: 'text', content: text.trim() },
       });
-      setInput('');
       loadMessages(active);
       loadConversations();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : '发送失败' });
     } finally {
       setSending(false);
+    }
+  };
+
+  const send = async () => {
+    if (!input.trim()) return;
+    const text = input;
+    setInput('');
+    await sendText(text);
+  };
+
+  /** AI 欢迎/猜你想问：点问题等于发出这句话（原版 1.5.1/1.5.2） */
+  const onAiQuestion = (question: AiQuestion) => {
+    void sendText(question.question);
+  };
+
+  /** AI 选择订单：点一行等于发出「查这单：商品名」（原版 1.5.3） */
+  const onAiPickOrder = (order: AiOrder) => {
+    void sendText(`${t('查这单')}：${order.productName}`);
+  };
+
+  /**
+   * AI 代办确认（原版 1.5.9）：决定走我方既有 ai/kefu/refund|cancel/decide
+   * （confirmId 同源）；结果卡片由后端消息下发刷新，本端只收口提交态。
+   */
+  const onAiAgent = async (message: ChatMessage, card: AiAgentConfirmCard, decision: AiAgentDecision) => {
+    if (agentBusy || !message.id) return;
+    setAgentBusy({ messageId: message.id, decision });
+    try {
+      if (card.action === 'cancelOrder') await kefuCancelDecide(card.confirmId, decision);
+      else await kefuRefundDecide(card.confirmId, decision);
+      loadMessages(active);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('操作失败，请重试') });
+    } finally {
+      setAgentBusy(null);
+    }
+  };
+
+  /**
+   * 没人在线卡片选择（原版 9.4/9.5）：我方后端尚无 im/ai/leaveMessage|
+   * continueBot 端点，先按 v6 路径调用、失败提示接口 message，端点补齐
+   * 后零改动生效（缺口见本线 REPORT）。
+   */
+  const onAiOfflineChoose = async (message: ChatMessage, type: 'leaveMessage' | 'continueBot') => {
+    if (offlineBusy || !active?.conversationId || !message.id) return;
+    setOfflineBusy(true);
+    try {
+      await apiPost(`im/ai/${type}`, {
+        shopId: active.shopId || 0,
+        conversationId: active.conversationId,
+        cardMessageId: message.id,
+      });
+      loadMessages(active);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('操作失败，请重试') });
+    } finally {
+      setOfflineBusy(false);
     }
   };
 
@@ -427,6 +501,63 @@ export default function ChatClient() {
                       const kind = messageKind(message);
                       const product = cardOf(message, 'product');
                       const order = cardOf(message, 'order');
+                      // AI 客服组件群（v6 AiWelcome/AiGuess/AiCard/AiFeedback/AiNoticeCard）：
+                      // extend.card 决定整卡形态；无卡片时 AI 消息与普通客服消息同行渲染，
+                      // 名称/头像优先 extend.aiName/aiAvatar，缺省回落店铺与「AI客服」。
+                      const ext = aiExtend(message);
+                      const ai = !self && isAiMessage(message);
+                      const aiCard = ai ? ext.card : undefined;
+                      const aiAvatar = ext.aiAvatar || active.shopLogo || '';
+                      if (aiCard?.kind === 'welcome') {
+                        return (
+                          <div className="message-item" key={message.id || index}>
+                            <AiWelcome card={aiCard} avatar={aiAvatar} disabled={sending} onQuestion={onAiQuestion} />
+                          </div>
+                        );
+                      }
+                      if (aiCard?.kind === 'guess') {
+                        return (
+                          <div className="message-item" key={message.id || index}>
+                            <AiGuess
+                              card={aiCard}
+                              avatar={aiAvatar}
+                              opening={ext.welcome === true}
+                              disabled={sending}
+                              onQuestion={onAiQuestion}
+                            />
+                          </div>
+                        );
+                      }
+                      if (aiCard?.kind === 'agentJoined' || aiCard?.kind === 'offline') {
+                        return (
+                          <div className="message-item" key={message.id || index}>
+                            <AiNoticeCard
+                              card={aiCard}
+                              avatar={aiCard.kind === 'agentJoined' ? aiCard.servant.avatar || aiAvatar : aiAvatar}
+                              busy={offlineBusy}
+                              continuedText={t('已选择继续问{{name}}', { name: ext.aiName || t('AI客服') })}
+                              onChoose={(type) => void onAiOfflineChoose(message, type)}
+                            />
+                          </div>
+                        );
+                      }
+                      if (aiCard?.kind === 'queue') {
+                        return (
+                          <div className="message-item" key={message.id || index}>
+                            <div className="system-msg">
+                              <span>
+                                {aiCard.queueAhead > 0
+                                  ? t('正在为您转接人工客服，前面还有 {{n}} 人', { n: aiCard.queueAhead })
+                                  : t('正在为您转接人工客服')}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      }
+                      const bubbleCard = aiCard && aiCard.kind !== 'welcome' && aiCard.kind !== 'guess'
+                        && aiCard.kind !== 'agentJoined' && aiCard.kind !== 'offline' && aiCard.kind !== 'queue'
+                        ? aiCard
+                        : undefined;
                       return (
                         <div className="message-item" key={message.id || index}>
                           {kind === 'system' ? (
@@ -438,12 +569,14 @@ export default function ChatClient() {
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 className={`avatar${self ? '' : ' shop-avatar'}`}
-                                src={self ? '' : active.shopLogo || ''}
+                                src={self ? '' : ai ? aiAvatar : active.shopLogo || ''}
                                 alt=""
                               />
                               <div className="msg-content-wrapper">
                                 <div className="msg-header">
-                                  <span className="name">{self ? '' : active.shopTitle || t('平台自营')}</span>
+                                  <span className="name">
+                                    {self ? '' : ai ? ext.aiName || t('AI客服') : active.shopTitle || t('平台自营')}
+                                  </span>
                                   <span className="time" style={self ? { marginRight: 8 } : { marginLeft: 8 }}>
                                     {message.sendTime || message.addTime || ''}
                                   </span>
@@ -478,11 +611,27 @@ export default function ChatClient() {
                                       </div>
                                     </div>
                                   </div>
-                                ) : (
+                                ) : textOf(message) || !bubbleCard ? (
                                   <div className={`bubble ${self ? 'blue' : 'white'}`}>
                                     <TextWithEmoji text={textOf(message) || t('[非文本消息]')} />
                                   </div>
-                                )}
+                                ) : null}
+                                {bubbleCard ? (
+                                  <AiCard
+                                    card={bubbleCard}
+                                    disabled={sending}
+                                    busy={agentBusy && agentBusy.messageId === message.id ? agentBusy.decision : null}
+                                    locked={!!agentBusy}
+                                    onPick={onAiPickOrder}
+                                    onAgent={(decision) =>
+                                      bubbleCard.kind === 'agentConfirm'
+                                        ? void onAiAgent(message, bubbleCard, decision)
+                                        : undefined}
+                                  />
+                                ) : null}
+                                {ai && ext.canFeedback && message.id ? (
+                                  <AiFeedback message={message} />
+                                ) : null}
                               </div>
                             </div>
                           )}

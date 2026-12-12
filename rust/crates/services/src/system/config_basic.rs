@@ -145,12 +145,30 @@ impl ConfigBasicService {
                     self.validate_proxy_split_rates(body).await?;
                     validate_reschedule_policy(body)?;
                 }
+                // T1 平台时区：保存前校验（未知时区拒绝不落库），保存后即时生效。
+                let tz_change = body
+                    .get(nextrade_core::time::PLATFORM_TIMEZONE_CODE)
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|v| !v.is_empty())
+                    .map(str::to_string);
+                if let Some(tz) = &tz_change {
+                    if nextrade_core::time::parse_timezone_offset(tz).is_none() {
+                        return Err(Error::biz(
+                            SERVICE_DATA_ERROR,
+                            "平台时区不合法（示例 Asia/Shanghai 或 UTC+08:00）",
+                        ));
+                    }
+                }
                 let pairs = collect_save_pairs(ep.fields, ep.nested, body);
                 if !pairs.is_empty() {
                     // 保存前快照已存值算变更字段（只记字段名）；快照失败不
                     // 阻断保存，退化为全部提交字段名。
                     let changed = self.changed_pairs(&pairs).await;
                     self.write_pairs(&pairs).await?;
+                    if let Some(tz) = &tz_change {
+                        nextrade_core::time::set_platform_timezone(tz);
+                    }
                     crate::identity::admin_log::record_config_save_best_effort(
                         &self.repos,
                         "admin",

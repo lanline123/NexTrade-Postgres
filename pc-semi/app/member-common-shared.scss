@@ -1,0 +1,20 @@
+/* P-S 收敛：.big-button/.ml10/.font-color 原在 9 个 member-order-*.scss 各一份，收敛一处。 */
+
+.big-button {
+  -moz-border-radius: 4px;
+  -webkit-border-radius: 4px;
+  border-radius: 4px;
+  line-height: 42px;
+  width: 218px;
+  height: 42px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.ml10 {
+  margin-left: 10px;
+}
+
+.font-color {
+  color: var(--general);
+}

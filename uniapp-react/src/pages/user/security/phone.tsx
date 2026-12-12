@@ -13,6 +13,7 @@ import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
 import "./phone.scss";
+import "../../../styles/um-shared.scss";
 
 /**
  * 手机号绑定/换绑页（自旧 pages/user/security/phone.vue 逐行移植）
@@ -160,7 +161,7 @@ export default function SecurityPhone() {
                         )}
                     </View>
 
-                    <View className="item" style={{ height: "60rpx" }}>
+                    <View className="item um-h60" >
                         <TigButton2 theme className="next" loading={submitting} disabled={isRegisterDisabled || submitting} onClick={onNext}>
                             {t("下一步")}
                         </TigButton2>

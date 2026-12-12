@@ -23,6 +23,7 @@ import { Button, Modal, Pagination, SideSheet, Table, Toast } from "@douyinfe/se
 import { apiGet } from "../../../api";
 import { editorStore } from "../store/editorStore";
 import { useI18n } from "../../../i18n";
+import { confirmDelete } from '../../../framework/confirm';
 
 const PAGE_SIZE = 10;
 
@@ -90,7 +91,7 @@ export default function CopyPageDrawer({ visible, decorateType, onClose }: Props
     /** 复制：先确认（原版文案），再拉源页已发布数据套用（applyTemplate 置脏走既有保存流） */
     const doCopy = useCallback(
         (row: any) => {
-            Modal.confirm({
+            confirmDelete({
                 title: t("提示"),
                 content: t("复制该模板将清空当前模板装修所有设置，是否继续操作？"),
                 okText: t("确定"),

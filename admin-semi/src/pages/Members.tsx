@@ -27,6 +27,7 @@ import {
   MemberTagsDrawer,
 } from '../components/MemberDrawers';
 import BlacklistAddModal from '../components/BlacklistAddModal';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -61,7 +62,7 @@ function MemberStatusSwitch({ record }: { record: MemberRow }) {
     }
     // 禁用方向影响该会员登录/下单，须二次确认；启用直通
     if (!next) {
-      Modal.confirm({
+      confirmDelete({
         title: t('禁用会员'),
         content: t('确定禁用会员「{name}」？禁用后该会员将无法登录与下单。', {
           name: record.username || String(record.userId),
@@ -507,7 +508,7 @@ export default function Members() {
                   node: 'item',
                   name: t('重置两步验证'),
                   onClick: () =>
-                    Modal.confirm({
+                    confirmDelete({
                       title: t('重置两步验证'),
                       content: t('确定重置该会员的两步验证绑定？重置后该账号登录不再要求动态码。'),
                       onOk: async () => {

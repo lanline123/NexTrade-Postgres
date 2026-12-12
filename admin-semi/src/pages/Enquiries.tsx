@@ -11,6 +11,7 @@ import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import { confirmDelete } from '../framework/confirm';
 
 const { Text } = Typography;
 
@@ -71,7 +72,7 @@ export default function Enquiries() {
   };
 
   const deleteEnquiry = (row: EnquiryRow) => {
-    Modal.confirm({
+    confirmDelete({
       title: t('确认删除该询价吗？'),
       onOk: async () => {
         try {
