@@ -589,7 +589,7 @@ WHERE shop_id=$1 AND question=$2 ORDER BY id LIMIT 1",
                     cond.push_str(" OR ");
                 }
                 cond.push_str(&format!(
-                    "(question ILIKE ${} ESCAPE '!' OR similar_questions ILIKE ${} ESCAPE '!')",
+                    "(question ILIKE ${0} ESCAPE '!' OR similar_questions ILIKE ${0} ESCAPE '!')",
                     i + 2
                 ));
             }
