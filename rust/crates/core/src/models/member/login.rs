@@ -658,6 +658,8 @@ mod tests {
             r#type: 2,
             token: None,
             open_data: None,
+            need_two_factor: false,
+            two_factor_ticket: None,
         };
         let v = serde_json::to_value(&wx).unwrap();
         assert_eq!(v["type"], 2);
