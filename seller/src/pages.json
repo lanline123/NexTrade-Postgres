@@ -1,0 +1,199 @@
+{
+    "pages": [
+        {
+            "path": "pages/login/index",
+            "style": {
+                "softinputMode": "adjustPan"
+            }
+        },
+        {
+            "path": "pages/login/selectShop"
+        },
+        {
+            "path": "pages/index/index"
+        },
+        {
+            "path": "pages/order/index"
+        },
+        {
+            "path": "pages/order/info",
+            "style": {
+                "navigationBarTitleText": "订单详情"
+            }
+        },
+        {
+            "path": "pages/order/aftersale/index",
+            "style": {
+                "navigationBarTitleText": "售后详情"
+            }
+        },
+        {
+            "path": "pages/order/deliver/index",
+            "style": {
+                "navigationBarTitleText": "订单发货"
+            }
+        },
+        {
+            "path": "pages/order/writeOff/index",
+            "style": {
+                "navigationBarTitleText": "订单核销"
+            }
+        },
+        {
+            "path": "pages/order/verify/index",
+            "style": {
+                "navigationBarTitleText": "我要核销"
+            }
+        },
+        {
+            "path": "pages/order/verify/manual",
+            "style": {
+                "navigationBarTitleText": "我要核销",
+                "softinputMode": "adjustResize"
+            }
+        },
+        {
+            "path": "pages/product/index"
+        },
+        {
+            "path": "pages/product/edit"
+        },
+        {
+            "path": "pages/product/spec"
+        },
+        {
+            "path": "pages/message/index"
+        },
+        {
+            "path": "pages/message/chat"
+        },
+        {
+            "path": "pages/message/detail"
+        },
+        {
+            "path": "pages/message/transfer"
+        },
+        {
+            "path": "pages/message/productSelect"
+        },
+        {
+            "path": "pages/message/orderSelect"
+        },
+        {
+            "path": "pages/message/queue"
+        },
+        {
+            "path": "pages/marketing/index"
+        },
+        {
+            "path": "pages/404"
+        },
+        {
+            "path": "pages/coupon/list"
+        },
+        {
+            "path": "pages/coupon/edit"
+        },
+        {
+            "path": "pages/search/index"
+        },
+        {
+            "path": "pages/search/common",
+            "style": {
+                "navigationBarTitleText": "搜索"
+            }
+        },
+        {
+            "path": "pages/im/index"
+        },
+        {
+            "path": "pages/im/list"
+        },
+        {
+            "path": "pages/im/page"
+        },
+        {
+            "path": "pages/shippingTemplate/list"
+        },
+        {
+            "path": "pages/shippingTemplate/edit"
+        },
+        {
+            "path": "pages/shippingTemplate/freight"
+        },
+        {
+            "path": "pages/address/list"
+        },
+        {
+            "path": "pages/address/edit"
+        },
+        {
+            "path": "pages/dataCenter/index"
+        },
+        {
+            "path": "pages/allFunctions/index"
+        },
+        {
+            "path": "pages/user/index"
+        },
+        {
+            "path": "pages/webviewPage/index"
+        }
+    ],
+    "globalStyle": {
+        "backgroundTextStyle": "dark",
+        "navigationBarBackgroundColor": "#fff",
+        "navigationBarTextStyle": "black",
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "",
+        "app-plus": {
+            "bounce": "none"
+        }
+    },
+    "tabBar": {
+        "color": "#999",
+        "selectedColor": "#007aff",
+        "backgroundColor": "#ffffff",
+        "borderStyle": "black",
+        "list": [
+            {
+                "pagePath": "pages/index/index"
+            },
+            {
+                "pagePath": "pages/order/index"
+            },
+            {
+                "pagePath": "pages/product/index"
+            },
+            {
+                "pagePath": "pages/message/index"
+            },
+            {
+                "pagePath": "pages/marketing/index"
+            }
+        ]
+    },
+    "easycom": {
+        "autoscan": true,
+        "custom": {
+            "^u--(.*)": "uview-plus/components/u-$1/u-$1.vue",
+            "^up-(.*)": "uview-plus/components/u-$1/u-$1.vue",
+            "^u-([^-].*)": "uview-plus/components/u-$1/u-$1.vue",
+            "tig-(.*)": "@/components/tig/tig-$1/tig-$1.vue",
+            "format-price": "@/components/format-price/format-price.vue",
+            "loading-box": "@/components/loading-box/loading-box.vue",
+            "empty-box": "@/components/empty-box/empty-box.vue",
+            "mobile-toggle": "@/components/mobile-toggle/mobile-toggle.vue"
+        }
+    },
+    "condition": {
+        "current": 0,
+        "list": [
+            {
+                "name": "",
+                "path": "/pages/login/index",
+                "query": ""
+            }
+        ]
+    }
+}

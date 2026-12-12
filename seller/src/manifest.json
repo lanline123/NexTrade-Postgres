@@ -1,0 +1,202 @@
+{
+    "name": "tigshop",
+    "appid": "__UNI__EA5711D",
+    "description": "",
+    "versionName": "1.0.0",
+    "versionCode": "100",
+    "transformPx": false,
+    /* 5+App特有相关 */
+    "app-plus": {
+        "usingComponents": true,
+        "nvueStyleCompiler": "tig-shop",
+        "compilerVersion": 3,
+        "splashscreen": {
+            "alwaysShowBeforeRender": true,
+            "waiting": true,
+            "autoclose": true,
+            "delay": 0
+        },
+        /* 模块配置 */
+        "modules": {
+            "Camera": {},
+            "Payment": {},
+            "Record": {}
+        },
+        /* 应用发布信息 */
+        "distribute": {
+            /* android打包配置 */
+            "android": {
+                "permissions": [
+                    "<uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\"/>",
+                    "<uses-feature android:name=\"android.hardware.camera\"/>",
+                    "<uses-feature android:name=\"android.hardware.camera.autofocus\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                    "<uses-permission android:name=\"android.permission.CHANGE_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.CHANGE_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.FLASHLIGHT\"/>",
+                    "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+                    "<uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\"/>",
+                    "<uses-permission android:name=\"android.permission.READ_PHONE_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.RECORD_AUDIO\"/>",
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
+                    "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\"/>"
+                ],
+                "permissionExternalStorage": {
+                    "request": "none",
+                    "prompt": "应用保存运行状态等信息，需要获取读写手机存储（系统提示为访问设备上的照片、媒体内容和文件）权限，请允许。"
+                },
+                "permissionPhoneState": {
+                    "request": "none",
+                    "prompt": "为保证您正常、安全地使用，需要获取设备识别码（部分手机提示为获取手机号码）使用权限，请允许。"
+                },
+                "schemes": "tigshop",
+                "abiFilters": ["armeabi-v7a", "arm64-v8a", "x86"],
+                "minSdkVersion": 21,
+                "targetSdkVersion": 30
+            },
+            /* ios打包配置 */
+            "ios": {
+                "capabilities": {
+                    "entitlements": {
+                        "com.apple.developer.associated-domains": []
+                    }
+                },
+                "privacyDescription": {
+                    "NSCameraUsageDescription": "此App会在拍摄自定义头像、拍摄商品图片搜索相似商品时访问您的相机权限",
+                    "NSPhotoLibraryUsageDescription": "此App会在选择自定义头像、选择图片搜索相似商品时访问您的相册权限",
+                    "NSMicrophoneUsageDescription": "此App会在客服聊天中按住说话时访问您的麦克风，录音只用于转成文字"
+                },
+                "dSYMs": false
+            },
+            /* SDK配置 */
+            "sdkConfigs": {
+                "payment": {
+                    "alipay": {
+                        "__platform__": ["ios", "android"]
+                    }
+                }
+            },
+            "splashscreen": {
+                "androidStyle": "common",
+                "useOriginalMsgbox": true
+            },
+            "icons": {
+                "android": {
+                    "hdpi": "static/app-icon.png",
+                    "xhdpi": "static/app-icon.png",
+                    "xxhdpi": "static/app-icon.png",
+                    "xxxhdpi": "static/app-icon.png"
+                },
+                "ios": {
+                    "appstore": "",
+                    "iphone": {
+                        "app@2x": "static/app-icon.png",
+                        "app@3x": "static/app-icon.png",
+                        "spotlight@2x": "",
+                        "spotlight@3x": "",
+                        "settings@2x": "",
+                        "settings@3x": ""
+                    }
+                }
+            }
+        }
+    },
+    /* 快应用特有相关 */
+    "quickapp": {},
+    /* 小程序特有相关 */
+    "mp-weixin": {
+        /* 占位：出微信小程序包前填 seller 自己的 appid（原借 v6，已按用户裁定清空） */
+        "appid": "",
+        "setting": {
+            "urlCheck": true,
+            "es6": true,
+            "minified": true
+        },
+        "optimization": {
+            "subPackages": true
+        },
+        "usingComponents": true,
+        "permission": {
+            "scope.userLocation": {
+                "desc": "用于为你匹配附近门店、展示门店距离和计算配送范围"
+            },
+            "scope.writePhotosAlbum": {
+                "desc": "为了更好地为您提供服务"
+            }
+        },
+        "lazyCodeLoading": "requiredComponents",
+        "mergeVirtualHostAttributes": true,
+        "requiredPrivateInfos": ["chooseLocation", "chooseAddress"]
+    },
+    "mp-xhs": {
+        /* 占位：出小红书小程序包前填 seller 自己的 appid（原借 v6，已按用户裁定清空） */
+        "appid": "",
+        "setting": {
+            "urlCheck": true,
+            "es6": true,
+            "minified": true
+        },
+        "optimization": {
+            "subPackages": true
+        },
+        "usingComponents": true,
+        "permission": {
+            "scope.userLocation": {
+                "desc": "用于为你匹配附近门店、展示门店距离和计算配送范围"
+            },
+            "scope.writePhotosAlbum": {
+                "desc": "为了更好地为您提供服务"
+            }
+        },
+        "lazyCodeLoading": "requiredComponents"
+    },
+    "mp-alipay": {
+        "usingComponents": true
+    },
+    "mp-baidu": {
+        "usingComponents": true
+    },
+    "mp-toutiao": {
+        "usingComponents": true
+    },
+    "uniStatistics": {
+        "enable": false
+    },
+    "h5": {
+        "template": "index.html",
+        "router": {
+            "mode": "history",
+            "base": "/seller"
+        },
+        "optimization": {
+            "treeShaking": {
+                "enable": true
+            }
+        },
+        "title": "Tigshop",
+        "sdkConfigs": {
+            "maps": {
+                "amap": {
+                    "key": "32e7b9225ab534ca64ab84ea3ec1c1e7"
+                }
+            }
+        }
+    },
+    "vueVersion": "3",
+    "locale": "auto",
+    "app-harmony": {
+        "distribute": {
+            "bundleName": "com.example.test.template",
+            "modules": {
+                "uni-payment": {
+                    "alipay": {}
+                }
+            }
+        }
+    }
+}
