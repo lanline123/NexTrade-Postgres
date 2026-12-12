@@ -3341,10 +3341,11 @@ mod tests {
     #[test]
     fn credit_restore_hook_wired_at_completion_points() {
         let src = include_str!("refund_apply.rs");
-        // 模块头注 1 + 定义 1 + 本文件四完成点调用（售后在 aftersales.rs）
+        // 模块头注 1 + 定义 1 + 本文件四完成点调用 + 本测试自引用 1
+        // （售后完成点在 aftersales.rs）
         assert_eq!(
             src.matches("restore_credit_quota_on_refund_completed").count(),
-            6
+            7
         );
     }
 

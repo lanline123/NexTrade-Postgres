@@ -399,8 +399,9 @@ mod tests {
 
     #[test]
     fn distance_expr_matches_java_case_shape() {
-        // Java：经纬度任一为 null → 0，否则球面余弦距离。
-        assert!(DISTANCE_EXPR.starts_with("CASE WHEN ? IS NULL OR ? IS NULL THEN CAST(0 AS DECIMAL(20,6))"));
+        // 经纬度任一为 null → NULL（修复批3：不再恒 0 误判在范围内；
+        // Java 原口径为 0），否则球面余弦距离。
+        assert!(DISTANCE_EXPR.starts_with("CASE WHEN ? IS NULL OR ? IS NULL THEN CAST(NULL AS DECIMAL(20,6))"));
         assert!(DISTANCE_EXPR.ends_with("END"));
     }
 

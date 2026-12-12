@@ -447,7 +447,7 @@ mod purchase_draft_tests {
             "\"supplyPrice\"))"
         )));
         // D2) 建档 INSERT 落 vendor_data；更新带未命中校验
-        assert!(src.contains(concat!("add_time, vendor", "_data) VALUES(2,")));
+        assert!(src.contains(concat!("add_time, vendor", "_data, purchase_enabled, purchase_scope) VALUES(2,")));
         assert!(src.contains(concat!("rows_affected() ", "== 0")));
         // D3) selection 路由指向专用查询而非通用列表
         assert!(src.contains(concat!(
