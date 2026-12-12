@@ -538,7 +538,7 @@ impl InvoiceChainService {
         let confirm_id = if red.12.trim().is_empty() {
             let inv_type = if row.invoice_type == 2 { "81" } else { "82" };
             let issue_date = row
-                .19
+                .invoicing_time
                 .map(|t| {
                     chrono::DateTime::from_timestamp(i64::from(t), 0)
                         .map(|d| (d.naive_utc() + chrono::Duration::hours(8)).format("%Y-%m-%d").to_string())
