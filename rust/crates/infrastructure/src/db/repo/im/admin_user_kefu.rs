@@ -44,6 +44,8 @@ pub struct KefuAdminUserRow {
     pub avatar: String,
     /// 关联会员 ID
     pub user_id: i32,
+    /// 是否停用：0=启用、1=停用（复用已有管理员时保留原状态用）
+    pub is_using: i32,
 }
 
 enum Bind {
@@ -210,7 +212,7 @@ impl AdminUserKefuRepository {
     /// 按手机号查管理员（Java `selectOne(eq(AdminUser::getMobile, mobile))`）。
     pub async fn find_admin_by_mobile(&self, mobile: &str) -> Result<Option<KefuAdminUserRow>> {
         sqlx::query_as::<_, KefuAdminUserRow>(
-            "SELECT admin_id, username, mobile, email, avatar, user_id FROM admin_user \
+            "SELECT admin_id, username, mobile, email, avatar, user_id, is_using FROM admin_user \
              WHERE mobile = $1 LIMIT 1",
         )
         .bind(mobile)
@@ -222,7 +224,7 @@ impl AdminUserKefuRepository {
     /// 按 ID 查管理员。
     pub async fn find_admin_by_id(&self, admin_id: i32) -> Result<Option<KefuAdminUserRow>> {
         sqlx::query_as::<_, KefuAdminUserRow>(
-            "SELECT admin_id, username, mobile, email, avatar, user_id FROM admin_user WHERE admin_id = $1",
+            "SELECT admin_id, username, mobile, email, avatar, user_id, is_using FROM admin_user WHERE admin_id = $1",
         )
         .bind(admin_id)
         .fetch_optional(&self.pool)

@@ -49,7 +49,10 @@ use nextrade_core::models::content::home::{
 use nextrade_core::Result;
 use nextrade_infrastructure::db::Repositories;
 
-use crate::content::decorate::resolve_locale_child;
+use crate::content::decorate::{
+    normalize_decorate_value, preview_belongs_to_platform, preview_source_data,
+    resolve_locale_child,
+};
 
 /// 平台店铺 ID（Java 首页装修固定 `shop_id = 0`）。
 const PLATFORM_SHOP_ID: i32 = 0;
@@ -242,9 +245,20 @@ impl HomeService {
         let decorate = self
             .find_page(DECORATE_TYPE_PC, PAGE_HOME, q.preview_id, locale_code)
             .await?;
+        // 预览草稿优先【原版有·v6修复移植】：v6 getPcHeader 预览态优先
+        // 读 draftData、草稿空回落已发布；归属隔离由 find_page 限平台页。
+        // 头部配置不做 camelCase 归一（v6 同：避免数值字段被改型）。
+        let is_preview = q.preview_id.is_some_and(|id| id > 0);
         let header = decorate
             .as_ref()
-            .and_then(|d| parse_json_opt(&d.data))
+            .and_then(|d| {
+                let source = if is_preview {
+                    preview_source_data(d.draft_data.as_deref(), d.data.as_deref(), false)
+                } else {
+                    d.data.clone()
+                };
+                parse_json_opt(&source)
+            })
             .and_then(|value| pc_header_from(&value))
             .unwrap_or(Value::Null);
         Ok(json!({ "pcHeader": header }))
@@ -392,18 +406,34 @@ impl HomeService {
     /// **偏差**：Java 会按模块类型展开商品/优惠券等数据；本实现返回装修页里
     /// 保存的模块配置（`module.data` 优先）。
     pub async fn get_recommend(&self, q: &RecommendQuery) -> Result<Value> {
-        let decorate = match q.decorate_id.filter(|id| *id > 0) {
-            Some(decorate_id) => self.find_decorate_by_id(decorate_id).await?,
-            None => {
+        // 归属隔离【原版有·v6修复移植】：本公开接口只服务平台装修页，
+        // 店铺页（含草稿）不得经 decorateId/previewId 枚举读取模块配置；
+        // 店铺模块数据走店铺装修接口。跨归属与不存在同口径返回 null。
+        let (decorate, is_preview) = match q.decorate_id.filter(|id| *id > 0) {
+            Some(decorate_id) => (
+                self.find_decorate_by_id(decorate_id)
+                    .await?
+                    .filter(|d| preview_belongs_to_platform(d.shop_id)),
+                false,
+            ),
+            None => (
                 // 原版 getRecommend 按已解析页取模块，不做语言解析
                 self.find_page(DECORATE_TYPE_H5, PAGE_HOME, q.preview_id, None)
-                    .await?
-            }
+                    .await?,
+                q.preview_id.is_some_and(|id| id > 0),
+            ),
         };
         let Some(decorate) = decorate else {
             return Ok(Value::Null);
         };
-        let value = parse_json_opt(&decorate.data).unwrap_or_else(|| json!({}));
+        // 预览草稿优先（v6 getPreviewDecorateModuleData），decorateId
+        // 访问已发布页面恒读已发布数据（v6 getDecorateModuleData）。
+        let source = if is_preview {
+            preview_source_data(decorate.draft_data.as_deref(), decorate.data.as_deref(), false)
+        } else {
+            decorate.data.clone()
+        };
+        let value = parse_json_opt(&source).unwrap_or_else(|| json!({}));
         let module = find_module(&value, q.module_index.as_deref());
         Ok(module.unwrap_or(Value::Null))
     }
@@ -436,9 +466,10 @@ impl HomeService {
         let decorate = self
             .find_page(decorate_type, page_type, preview_id, locale_code)
             .await?;
+        let is_preview = preview_id.is_some_and(|id| id > 0);
         Ok(decorate
             .as_ref()
-            .map(module_vo)
+            .map(|d| module_vo_preview(d, is_preview))
             .unwrap_or_else(|| DecorateModuleListVO {
                 is_home: Some(1),
                 module_list: Some(Vec::new()),
@@ -461,8 +492,12 @@ impl HomeService {
             let Some(decorate) = decorate else {
                 return Err(nextrade_core::Error::biz_msg("装修模板不存在!"));
             };
-            // Java 预览会同时校验页面类型：不匹配时视为无数据
-            if decorate.page_type == page_type {
+            // Java 预览会同时校验页面类型：不匹配时视为无数据。
+            // 归属隔离【原版有·v6修复移植】：公开预览只限平台页
+            // （shop_id = 0），店铺页草稿不得经首页/登录/搜索/分类/
+            // 会员/商品详情等公开接口枚举读取；跨归属与页面类型
+            // 不匹配同口径视为无数据，不泄露存在性。
+            if decorate.page_type == page_type && preview_belongs_to_platform(decorate.shop_id) {
                 return Ok(Some(decorate));
             }
             return Ok(None);
@@ -506,33 +541,39 @@ fn to_friend_link_vo(f: &FriendLinks) -> FriendLinkVO {
     }
 }
 
-/// 装修数据 JSON → `DecorateModuleListVO`（过滤隐藏模块，与既有
-/// `DecorateService::module_vo` 同一口径）。
+/// 装修数据 JSON → `DecorateModuleListVO`（已发布数据；格式统一口径
+/// 与 `DecorateService::module_vo` / 店铺装修共用
+/// [`normalize_decorate_value`]）。
 #[must_use]
 fn module_vo(d: &Decorate) -> DecorateModuleListVO {
+    module_vo_preview(d, false)
+}
+
+/// 同 [`module_vo`]，预览态草稿优先【原版有·v6修复移植】（v6
+/// `getPreviewDecorate`：登录/搜索/分类/会员/商品详情等页面型预览
+/// 均读草稿，此前本实现恒读已发布数据，预览看不到未发布修改）。
+#[must_use]
+fn module_vo_preview(d: &Decorate, is_preview: bool) -> DecorateModuleListVO {
     let mut vo = DecorateModuleListVO {
         decorate_id: Some(d.decorate_id),
         is_home: d.is_home,
         bind_decorate_id: d.binded_h5_id,
         ..DecorateModuleListVO::default()
     };
-    let Some(value) = parse_json_opt(&d.data) else {
+    let source = if is_preview {
+        preview_source_data(d.draft_data.as_deref(), d.data.as_deref(), false)
+    } else {
+        d.data.clone()
+    };
+    let Some(value) = parse_json_opt(&source) else {
         return vo;
     };
-    vo.page_module = value
-        .get("pageModule")
-        .or_else(|| value.get("page_module"))
-        .cloned();
+    let value = normalize_decorate_value(value);
+    vo.page_module = value.get("pageModule").cloned();
     vo.module_list = value
         .get("moduleList")
-        .or_else(|| value.get("module_list"))
         .and_then(Value::as_array)
-        .map(|arr| {
-            arr.iter()
-                .filter(|m| module_visible(m))
-                .cloned()
-                .collect::<Vec<_>>()
-        });
+        .cloned();
     vo
 }
 
@@ -759,6 +800,32 @@ mod tests {
         assert_eq!(vo.bind_decorate_id, Some(3));
         assert_eq!(vo.module_list.as_ref().unwrap().len(), 2);
         assert_eq!(vo.page_module.unwrap()["title"], "首页");
+    }
+
+    #[test]
+    fn module_vo_preview_prefers_draft_and_normalizes() {
+        // 预览草稿优先 + 格式统一（snake 键 camel 化、隐藏模块过滤）；
+        // 非预览恒读已发布数据。
+        let mut d = decorate(
+            r#"{"moduleList":[{"type":"banner","isShow":true}],"pageModule":{"title":"已发布"}}"#,
+        );
+        d.draft_data = Some(
+            r#"{"module_list":[{"type":"notice","is_show":true},{"type":"ad","isShow":false}],"page_module":{"title":"草稿"}}"#
+                .to_string(),
+        );
+        let vo = module_vo_preview(&d, true);
+        assert_eq!(vo.module_list.as_ref().unwrap().len(), 1);
+        assert_eq!(vo.module_list.as_ref().unwrap()[0]["type"], "notice");
+        assert_eq!(vo.page_module.unwrap()["title"], "草稿");
+
+        let vo = module_vo_preview(&d, false);
+        assert_eq!(vo.module_list.as_ref().unwrap()[0]["type"], "banner");
+        assert_eq!(vo.page_module.unwrap()["title"], "已发布");
+
+        // 草稿为空回落已发布
+        d.draft_data = Some("   ".to_string());
+        let vo = module_vo_preview(&d, true);
+        assert_eq!(vo.module_list.as_ref().unwrap()[0]["type"], "banner");
     }
 
     #[test]

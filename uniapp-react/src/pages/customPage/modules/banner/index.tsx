@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import ImageSearchEntry from "@/components/imageSearchEntry";
 import SwiperDots from "@/components/SwiperDots";
 import { designPxToDevicePx, designPxToRpx, formatCommonStyle, gradientMap } from "@/components/modules";
+import { HeaderLangEntryContext, showModuleLangEntry } from "@/components/mainHeader/langEntry";
 import TigSelectLang from "@/components/tig/tig-select-lang/TigSelectLang";
 import { useImgInfo } from "@/hooks/useDecorate";
 import { useSaveTopBoxHeight, useScrollTop } from "@/hooks/index";
@@ -155,6 +156,10 @@ export default function Banner({ module, index }: Props) {
     }, [module.bannerStyle]);
 
     // 旧版通过 selectLangRef 调用 tig-select-lang 的 handleclickLang 打开语言弹层（show-lang-btn=false 隐藏内置触发器）
+    // 去重【原版有·v5.8.67】：首页顶部入口占位时模块入口让位（常驻栏+吸顶栏同走
+    // renderSearchTop 一处判定）；无 Provider 的页面默认 false，行为与现状一致
+    const hasHeaderLangEntry = useContext(HeaderLangEntryContext);
+    const showModuleLang = showModuleLangEntry({ overseas: isOverseas(), hasHeaderLangEntry });
     const selectLangRef = useRef<any>(null);
     const handleclickLang = () => {
         selectLangRef.current && selectLangRef.current.handleclickLang && selectLangRef.current.handleclickLang();
@@ -264,7 +269,7 @@ export default function Banner({ module, index }: Props) {
             )}
             {/* 多语言地球【我方新增消费】：管理端新增 searchContent.showLang 开关（原版无此字段）；
                 存量数据无此字段，必须 ?? 1 缺省显示，只有显式 0 才隐藏 */}
-            {isOverseas() && (module.searchContent?.showLang ?? 1) == 1 && (
+            {showModuleLang && (module.searchContent?.showLang ?? 1) == 1 && (
                 // 旧版点击 globe 调 selectLangRef.handleclickLang（tig-select-lang 已移植 imperative 句柄）
                 // 地球字形改 IconPark earth 内嵌 SVG（布局数值仍按 TigSelectLang 对齐，见 index.scss）
                 <View onClick={handleclickLang}>
@@ -393,7 +398,7 @@ export default function Banner({ module, index }: Props) {
                 </View>
             </View>
             {/* 旧 <tig-select-lang ref="selectLangRef" :show-lang-btn="false" />：弹层挂载，内置触发器隐藏 */}
-            {isOverseas() && <TigSelectLang ref={selectLangRef} showLangBtn={false} />}
+            {showModuleLang && <TigSelectLang ref={selectLangRef} showLangBtn={false} />}
         </View>
     );
 }

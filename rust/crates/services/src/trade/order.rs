@@ -1992,7 +1992,85 @@ impl OrderService {
             }
         }
 
-        // 提交即付清（余额/礼品卡全额抵扣）时礼物同步转待领取；
+        // —— 新订单通知（v6 B4 补齐，AdminMsgTypeEnum.NEW_ORDER = 11）——
+// 此前下单链整体无新订单消息。口径对齐 v6
+// `sendNewOrderMsgWithChildren`：店铺/平台由父单消息覆盖
+// （按子单所属店铺去重各一条），拆单子单只通知各自供应商，
+// 避免同店多供应商时店铺收到多条、供应商收到他家子单消息。
+// best-effort：通知失败不阻断下单。
+{
+let children = self
+.repos
+.trade
+.order_admin
+.find_children(order_id)
+.await
+.unwrap_or_default();
+let title = format!("新订单通知：{},金额：{}", order_sn, total);
+let content = format!("您有新订单，请注意查看。", order_sn);
+let related = serde_json::json!({ "orderId": order_id}).to_string();
+let mut shop_ids: Vec<i32> = Vec::new();
+if children.is_empty() {
+shop_ids.push(header_shop_id(&items));
+} else {
+for child in &children {
+if!shop_ids.contains(&child.shop_id) {
+shop_ids.push(child.shop_id);
+}
+}
+}
+for shop_id in shop_ids {
+let _ = self
+.repos
+.system
+.admin_msg
+.create_message(11, shop_id, order_id, &title, &content, &related)
+.await;
+}
+if children.is_empty() {
+if let Some(vendor_id) =
+crate::trade::order_split::header_vendor_id(&items)
+{
+let _ = self
+.repos
+.system
+.admin_msg
+.create_vendor_message(
+11,
+vendor_id,
+header_shop_id(&items),
+order_id,
+&title,
+&content,
+&related,
+)
+.await;
+}
+} else {
+for child in &children {
+if let Some(vendor_id) = child.vendor_id.filter(|v| *v > 0) {
+let child_related =
+serde_json::json!({ "orderId": child.order_id}).to_string();
+let _ = self
+.repos
+.system
+.admin_msg
+.create_vendor_message(
+11,
+vendor_id,
+child.shop_id,
+child.order_id,
+&title,
+&content,
+&child_related,
+)
+.await;
+}
+}
+}
+}
+
+// 提交即付清（余额/礼品卡全额抵扣）时礼物同步转待领取；
         // 在线支付的单由付款成功钩子激活（run_post_payment_hooks）
         if gift_mode && return_type == 2 {
             let gift_svc = crate::trade::gift_order::GiftOrderService::new(self.repos.clone());
@@ -3616,7 +3694,8 @@ fn to_vo(o: &Order, items: &[OrderItem], claim: Option<&OfflinePaymentClaim>) ->
         "toPay": to_pay,
         "cancelOrder": to_pay,
         "delOrder": matches!(o.order_status, 3 | 4 | 5 | 40 | 50),
-        "confirmReceipt": o.order_status == 2,
+        // v6 B2：自提单不下发确认收货（靠核销完成）
+        "confirmReceipt": o.order_status == 2 && o.shipping_method != 2 && o.shipping_type_id != 2,
         // 待发货（1，已付款未发货）同样可申请售后：售后 create 只要求
         // pay_status=已付，aftersales_client 对 CONFIRMED 状态有专门的
         // 退款额口径，前端申请页对 status=1 只开放「仅退款」类型；

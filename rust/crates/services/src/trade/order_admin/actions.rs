@@ -19,6 +19,26 @@ use super::common::*;
 use super::vo::*;
 use super::OrderAdminService;
 
+/// v6 B11：供应商订单由供应商履约，平台/店铺/门店后台不得取消订单
+/// 或取消发货（`AdminPaidOrderCancelPolicy` 同文案）。
+fn assert_not_vendor_order(order: &Order) -> Result<()> {
+    if order.vendor_id.is_some_and(|v| v > 0) {
+        return Err(Error::biz_msg("供应商订单不支持取消订单或取消发货"));
+    }
+    Ok(())
+}
+
+/// v6 C2：未付拆单子单不得单独处理（支付/设已付），须等父单付清
+/// 后由激活链统一处理，避免积分重复赠送与重复扣款。
+fn assert_not_unpaid_split_child(order: &Order) -> Result<()> {
+    if order.parent_order_id.is_some_and(|p| p > 0)
+        && order.pay_status != PayStatus::Paid as i32
+    {
+        return Err(Error::biz_msg("拆单子单不能单独处理，请对父订单操作"));
+    }
+    Ok(())
+}
+
 impl OrderAdminService {
     /// 后台取消订单（对应 Java `OrderController.cancelOrderByAdmin` /
     /// `OrderServiceImpl#cancelOrderByAdmin`）。
@@ -44,6 +64,7 @@ impl OrderAdminService {
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
 
+        assert_not_vendor_order(&order)?;
         // Java：订单必须处于「已确认，待发货」，否则「已发货订单不能取消」
         if order.order_status != OrderStatus::Confirmed as i32 {
             return Err(Error::biz_msg("已发货订单不能取消"));
@@ -354,6 +375,7 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
+        assert_not_unpaid_split_child(&order)?;
         // 定金预售：按「待付定金 → 待付尾款 → 已完成」推进
         if order.presale_type == Some(2) {
             let presale = self
@@ -543,6 +565,7 @@ impl OrderAdminService {
                 }
             }
         }
+        assert_not_vendor_order(&order)?;
         let actions = self.order_actions(&order).await?;
         if !actions.cancel_order {
             return Err(Error::biz_msg("订单状态错误"));
@@ -946,6 +969,10 @@ impl OrderAdminService {
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
         if field != "orderStatus" {
             return Err(Error::Validation("仅支持修改订单状态".into()));
+        }
+        // v6 B11：供应商订单取消/取消发货一律硬拒（不看平台配置开关）
+        if val == OrderStatus::Cancelled as i32 {
+            assert_not_vendor_order(&order)?;
         }
         if val == OrderStatus::Cancelled as i32 {
             let mut admin_param = AftersalesApplyAdminParam {

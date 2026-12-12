@@ -3,6 +3,7 @@ import Taro from "@tarojs/taro";
 import { ScrollView, Text, View } from "@tarojs/components";
 import { ConfigProvider, Popup, Picker } from "@nutui/nutui-react-taro";
 
+import { currentCurrencyLabel } from "@/components/mainHeader/langEntry";
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import { useConfigStore } from "@/store/config";
 import { useCurrencyStore } from "@/store/currency";
@@ -140,19 +141,16 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
                             </View>
                         </ScrollView>
                     </View>
-                    {/* 旧 tig-fixed-placeholder height="50px" background-color="#fff" */}
-                    <FixedPlaceholder height="50px" backgroundColor="#fff">
-                        <View className="currency-box" onClick={handleclickCurrency}>
-                            {t("当前货币")}
-                            {/* 货币未初始化时 symbol/name 为 undefined，避免渲染出 "undefined-undefined" */}
-                            <Text className="currency-box-unit">
-                                {currentCurrencyData?.symbol && currentCurrencyData?.name
-                                    ? currentCurrencyData.symbol + "-" + currentCurrencyData.name
-                                    : ""}
-                            </Text>
-                            <Text className="currency-box-text">{t("去切换")}</Text>
-                        </View>
-                    </FixedPlaceholder>
+                    {/* 货币栏【原版有·v5.8.67】：货币未初始化（symbol/name 空）整栏不渲染 */}
+                    {currentCurrencyLabel(currentCurrencyData ?? {}) ? (
+                        <FixedPlaceholder height="50px" backgroundColor="#fff">
+                            <View className="currency-box" onClick={handleclickCurrency}>
+                                {t("当前货币")}
+                                <Text className="currency-box-unit">{currentCurrencyLabel(currentCurrencyData ?? {})}</Text>
+                                <Text className="currency-box-text">{t("去切换")}</Text>
+                            </View>
+                        </FixedPlaceholder>
+                    ) : null}
                 </View>
             </Popup>
 

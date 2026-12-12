@@ -60,6 +60,19 @@ impl UserOrderRepository {
     }
 
     /// 售后中数量（Java `count(user_id + status IN inProgressStatus)`）。
+    /// 某订单进行中售后数（确认收货守卫，v6 B2；状态集与
+    /// `count_aftersales_in_progress` 同口径）。
+    pub async fn count_order_aftersales_in_progress(&self, order_id: i32) -> Result<i64> {
+        let row: (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM aftersales WHERE order_id = $1 AND status IN (1, 2, 3, 4, 5, 21, 22)",
+        )
+        .bind(order_id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row.0)
+    }
+
     pub async fn count_aftersales_in_progress(&self, user_id: i32) -> Result<i64> {
         let row: (i64,) = sqlx::query_as(
             "SELECT COUNT(*) FROM aftersales WHERE user_id = $1 AND status IN (1, 2, 3, 4, 5, 21, 22)",
@@ -95,9 +108,10 @@ impl UserOrderRepository {
 
     /// 按 id + userId 查订单轻量行（Java `detail(id, userId)` 的归属校验部分）。
     pub async fn find_order_brief(&self, order_id: i32, user_id: i32) -> Result<Option<OrderBrief>> {
-        let row = sqlx::query_as::<_, (i32, String, i32, i32, i32, Option<i32>, i32, String, i32, i32)>(
+        let row = sqlx::query_as::<_, (i32, String, i32, i32, i32, Option<i32>, i32, String, i32, i32, i32, i32)>(
             "SELECT order_id, order_sn, order_status, shipping_status, comment_status,
-                    order_type, shop_id, tracking_no, logistics_id, is_del
+                    order_type, shop_id, tracking_no, logistics_id, is_del,
+                    COALESCE(shipping_method, 0), COALESCE(shipping_type_id, 0)
              FROM \"order\" WHERE order_id = $1 AND user_id = $2 LIMIT 1",
         )
         .bind(order_id)
@@ -116,6 +130,8 @@ impl UserOrderRepository {
             tracking_no: r.7,
             logistics_id: r.8,
             is_del: r.9,
+            shipping_method: r.10,
+            shipping_type_id: r.11,
         }))
     }
 

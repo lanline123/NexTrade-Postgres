@@ -18,15 +18,31 @@
 //!      （空白回退「商家」）、`admin_id` 取当前管理员 ID、`user_id = 0`、
 //!      `create_time = now`
 //!   5. 两步写入在同一事务内（等价 Java `@Transactional`）
+//!   6. 事务提交后 `sendInquiryReplyMessage` 给询价会员发站内信
+//!      （`user_message`，`type = 0` 通用通知，标题「询价回复通知」，
+//!      `link = {"path":"inquiry","id":<询价ID>}`）；`user_id <= 0`
+//!      （游客询价）不发；发送失败只记 error 日志、**不阻断回复**
+//!      （Java 同名方法整体 `try/catch` 只 `log.error`，与 v6 一致）。
+//!      每次商家回复各发一条，Java 无去重/幂等，本实现同样不去重。
+//!      会员回复（Java `replyByUser`）**不**给商家发站内信（v6 无此链），
+//!      本实现亦不发（见 member::user_price_inquiry）。
 //! - `del`：`removeById`，Java 控制器**不检查返回值**（删不存在的 ID 也成功）。
 //! - `batch`：对应 `BaseServiceImpl#batch` —— 仅 `type == "del"` 时
 //!   `removeByIds`；其它类型返回 `false`（Java 同样不报错）。
 //!
 //! # 未迁移 / 不确定点
 //!
-//! - Java `replyByAdmin` 第 5 步 `sendInquiryReplyMessage` 会写站内信
-//!   （`user_message` 表，属 member 域，尚无对应仓储）——**本实现跳过**，
-//!   见 `uncertain_points`。
+//! - 站内信发送时点与 Java 的一处适配差异：Java 在 `@Transactional` 内
+//!   调用 `sendInquiryReplyMessage`（靠 `catch` 吞异常防回滚；MySQL 单语句
+//!   失败不毒化事务）。PostgreSQL 任一语句失败会使整个事务进入 aborted
+//!   状态、提交必然回滚，故本实现改为**回复事务提交成功后**再 best-effort
+//!   发送：成功路径的落库内容与 Java 一致，失败不阻断回复的口径一致，
+//!   且回复回滚时不会留下「已回复」的幽灵通知。
+//! - Java `sendInquiryReplyMessage` 在 v6 治理模式自营入口下，若商品
+//!   `shop_id != 0` 会把商品名降级为「商品」（`OrgContext#isSelfOperatedEntry`）。
+//!   NexTrade 无治理模式/自营入口概念，且回复入口已由路由层
+//!   `ensure_row_shop` 做询价归属校验，故不复刻该降级：商品存在即用真名，
+//!   商品不存在（已删）才回退「商品」（与 Java 非自营路径一致）。
 //! - Java 用 `SecurityUtils.getCurrentUsername()` / `getCurrentAdminId()`
 //!   取登录态；Rust 侧由路由层从 `AuthUser` 显式传入 [`AdminOperator`]。
 //! - `@Sensitive(PHONE/EMAIL)` 脱敏仅在 `nextrade.is-demo=1` 时生效
@@ -56,6 +72,38 @@ pub const REPLY_TYPE_ADMIN: i32 = 1;
 
 /// 回复人名称兜底（Java `StrUtil.blankToDefault(currentUsername, "商家")`）。
 pub const REPLY_NAME_FALLBACK: &str = "商家";
+
+/// 询价回复站内信标题（Java `sendInquiryReplyMessage` 原文）。
+pub const INQUIRY_REPLY_MSG_TITLE: &str = "询价回复通知";
+
+/// 商品不存在时的站内信商品名兜底（Java `product != null ? name : "商品"`）。
+pub const INQUIRY_REPLY_PRODUCT_FALLBACK: &str = "商品";
+
+/// 构造询价回复站内信 `(title, content, link)`（纯逻辑，对应 Java
+/// `sendInquiryReplyMessage` 的文案拼装）。
+///
+/// - `user_id <= 0`（游客询价 / 无会员）⇒ `None`，不发送
+///   （Java `if (userId == null || userId <= 0) return;`；NexTrade
+///   `price_inquiry.user_id` 为 NOT NULL，游客为 0）。
+/// - `product_name = None`（商品已删/查不到）⇒ 兜底「商品」；
+///   `Some(name)` 原样拼入（不 trim、不转义，与 Java 字符串拼接一致，
+///   空名也原样保留）。
+/// - `link` 为 JSON `{"path":"inquiry","id":<询价ID>}`（Java
+///   `JsonUtils.toJsonStr(Map.of("path","inquiry","id",id))`）。
+#[must_use]
+pub fn build_inquiry_reply_message(
+    user_id: i32,
+    inquiry_id: i32,
+    product_name: Option<&str>,
+) -> Option<(&'static str, String, String)> {
+    if user_id <= 0 {
+        return None;
+    }
+    let product_name = product_name.unwrap_or(INQUIRY_REPLY_PRODUCT_FALLBACK);
+    let content = format!("您咨询的商品【{product_name}】已收到商家回复，请查看。");
+    let link = serde_json::json!({ "path": "inquiry", "id": inquiry_id }).to_string();
+    Some((INQUIRY_REPLY_MSG_TITLE, content, link))
+}
 
 /// 管理端操作人（替代 Java `SecurityUtils`）。
 #[derive(Debug, Clone, Default)]
@@ -220,12 +268,70 @@ impl PriceInquiryService {
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
 
-        // Java 还会 `sendInquiryReplyMessage`（站内信，member 域未迁移，跳过）
+        // Java `sendInquiryReplyMessage(priceInquiry)`：给询价会员发站内信。
+        // 提交后 best-effort 发送，失败不阻断回复（见文件头适配说明）。
+        self.send_inquiry_reply_message(&inquiry).await;
+
         tracing::info!(
             "商家回复询价成功: id={id}, admin_id={}",
             operator.admin_id
         );
         Ok(())
+    }
+
+    /// 商家回复后给询价会员发站内信（对应 Java
+    /// `PriceInquiryServiceImpl#sendInquiryReplyMessage`）。
+    ///
+    /// 口径逐条对齐 Java：
+    /// - `user_id <= 0`（游客询价）不发；
+    /// - 商品名取 `product.product_name`，商品不存在兜底「商品」；
+    /// - `type = 0`（通用通知，非订单通知）、未读、标题/正文/`link`
+    ///   见 [`build_inquiry_reply_message`]；
+    /// - **任何失败（查商品/写站内信）只记 error 日志，绝不向上抛**，
+    ///   不阻断已提交的回复主流程（Java 整体 `try/catch` 只 `log.error`）；
+    /// - 无去重：每次商家回复各发一条（Java 同样无幂等/防重）。
+    ///
+    /// 复用既有站内信通道 `member.user_message.insert_user_message`
+    /// （`message_log_id=0 / user_rank=0 / is_read=0 / message_template='' /
+    /// add_time=now`，与 Java builder 未设字段的库默认值一致）。
+    async fn send_inquiry_reply_message(&self, inquiry: &nextrade_core::entities::PriceInquiry) {
+        if inquiry.user_id <= 0 {
+            return;
+        }
+        // Java：查商品在 try 内，查询抛异常 ⇒ 整条不发、只记日志。
+        let product_name = match self
+            .repos
+            .catalog
+            .price_inquiry
+            .find_product_by_id(inquiry.product_id)
+            .await
+        {
+            Ok(product) => product.map(|p| p.product_name),
+            Err(e) => {
+                tracing::error!("发送询价回复站内信失败, inquiryId={}: {e}", inquiry.id);
+                return;
+            }
+        };
+        let Some((title, content, link)) =
+            build_inquiry_reply_message(inquiry.user_id, inquiry.id, product_name.as_deref())
+        else {
+            return;
+        };
+        if let Err(e) = self
+            .repos
+            .member
+            .user_message
+            .insert_user_message(
+                inquiry.user_id,
+                title,
+                &content,
+                nextrade_core::models::member::user_message::TYPE_GENERAL as i32,
+                Some(&link),
+            )
+            .await
+        {
+            tracing::error!("发送询价回复站内信失败, inquiryId={}: {e}", inquiry.id);
+        }
     }
 
     /// 删除询价（对应 Java `PriceInquiryController#del` → `removeById`）。
@@ -361,5 +467,62 @@ mod tests {
         let input = dto(Some(7), Some(" 已电话联系 "));
         let (_, remark) = validate_reply(&input).unwrap();
         assert_eq!(remark, " 已电话联系 ", "Java 直接写库，不 trim");
+    }
+
+    // ———————————————— 询价回复站内信（sendInquiryReplyMessage） ————————————————
+
+    #[test]
+    fn inquiry_reply_message_matches_java_copy_and_link() {
+        let (title, content, link) = build_inquiry_reply_message(42, 7, Some("锂电池组")).unwrap();
+        assert_eq!(title, "询价回复通知");
+        assert_eq!(content, "您咨询的商品【锂电池组】已收到商家回复，请查看。");
+        // link 为 JSON 对象 {path: "inquiry", id: <询价ID>}（键序不敏感，解析后比对）
+        let parsed: serde_json::Value = serde_json::from_str(&link).unwrap();
+        assert_eq!(parsed, serde_json::json!({ "path": "inquiry", "id": 7 }));
+    }
+
+    #[test]
+    fn inquiry_reply_message_skips_guest_inquiry() {
+        // Java: userId == null || userId <= 0 直接 return（游客询价不发）
+        assert!(build_inquiry_reply_message(0, 7, Some("锂电池组")).is_none());
+        assert!(build_inquiry_reply_message(-1, 7, Some("锂电池组")).is_none());
+    }
+
+    #[test]
+    fn inquiry_reply_message_falls_back_when_product_missing() {
+        // 商品已删/查不到 ⇒ 「商品」（Java product == null 分支）
+        let (_, content, _) = build_inquiry_reply_message(42, 7, None).unwrap();
+        assert_eq!(content, "您咨询的商品【商品】已收到商家回复，请查看。");
+        // 商品存在但名称为空/带空格 ⇒ 原样拼入，不 trim、不兜底（Java 拼接原样）
+        let (_, content, _) = build_inquiry_reply_message(42, 7, Some("")).unwrap();
+        assert_eq!(content, "您咨询的商品【】已收到商家回复，请查看。");
+        let (_, content, _) = build_inquiry_reply_message(42, 7, Some(" A 型 ")).unwrap();
+        assert_eq!(content, "您咨询的商品【 A 型 】已收到商家回复，请查看。");
+    }
+
+    #[test]
+    fn inquiry_reply_message_type_is_general_not_order() {
+        // Java type = 0L（通用通知）；订单通知 type = 1 会被默认列表排除，
+        // 询价通知必须落在默认可见的通用类。
+        assert_eq!(nextrade_core::models::member::user_message::TYPE_GENERAL, 0);
+        assert_ne!(
+            nextrade_core::models::member::user_message::TYPE_GENERAL,
+            nextrade_core::models::member::user_message::TYPE_ORDER
+        );
+    }
+
+    #[test]
+    fn reply_sends_message_after_commit_best_effort() {
+        // 顺序守卫：站内信必须在回复事务 commit 之后发送（PG 事务内语句
+        // 失败会毒化事务、连带回滚回复，违背 Java「失败不阻断」口径），
+        // 且发送走既有 insert_user_message 通道、失败只记日志不 `?` 上抛。
+        let src = include_str!("price_inquiry.rs");
+        let commit = src.find("tx.commit()").expect("reply 应提交事务");
+        let send = src
+            .find("self.send_inquiry_reply_message(&inquiry).await;")
+            .expect("reply 应在提交后发送站内信");
+        assert!(commit < send, "站内信发送必须位于 tx.commit() 之后");
+        assert!(src.contains("insert_user_message("));
+        assert!(src.contains("发送询价回复站内信失败, inquiryId="));
     }
 }

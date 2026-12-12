@@ -16,6 +16,13 @@ use nextrade_security::{
 use validator::Validate;
 
 use crate::identity::permission::is_shop_family_type;
+use crate::identity::two_factor::{CodeType, OwnerType, TwoFactorService};
+
+/// 后台登录结果：直接签发，或需要两步验证（v6 `needTwoFactor` 挑战）。
+pub enum AdminLoginOutcome {
+    Session(LoginVO),
+    TwoFactorChallenge { ticket: String },
+}
 use crate::system::account_security;
 
 pub struct AuthService {
@@ -41,7 +48,7 @@ impl AuthService {
     }
 
     /// 后台登录：校验参数 → 查用户 → 校验密码 → 签发令牌。
-    pub async fn login(&self, dto: &LoginDTO, client_ip: &str) -> Result<LoginVO> {
+    pub async fn login(&self, dto: &LoginDTO, client_ip: &str) -> Result<AdminLoginOutcome> {
         dto.validate()
             .map_err(|e| Error::Validation(e.to_string()))?;
 
@@ -103,14 +110,14 @@ impl AuthService {
         crate::system::captcha::reset_login_error(&dto.username);
         account_security::note_success(&cache, account_security::SCOPE_ADMIN, user.admin_id).await;
 
-        self.issue_for_user(&user, client_ip).await
+        self.first_factor_success(&user, "password", client_ip).await
     }
 
     /// 后台手机验证码登录。
     ///
     /// 验证码由 `POST /adminapi/login/sendMobileCode` 写入缓存
     /// `login + mobile`，与 Java `SmsCodeAuthenticationProvider` 一致。
-    pub async fn login_mobile(&self, dto: &MobileLoginDTO, client_ip: &str) -> Result<LoginVO> {
+    pub async fn login_mobile(&self, dto: &MobileLoginDTO, client_ip: &str) -> Result<AdminLoginOutcome> {
         dto.validate()
             .map_err(|e| Error::Validation(e.to_string()))?;
 
@@ -146,6 +153,55 @@ impl AuthService {
             return Err(Error::biz(403, "账号已被停用"));
         }
 
+        self.first_factor_success(&user, "mobile", client_ip).await
+    }
+
+    /// 第一因素通过：已绑定且开关开启时先发两步验证 ticket，不签发令牌
+    /// （v6 `AdminLoginSessionIssuer.onFirstFactorSuccess`）；否则直接签发。
+    async fn first_factor_success(
+        &self,
+        user: &AdminUser,
+        login_type: &str,
+        client_ip: &str,
+    ) -> Result<AdminLoginOutcome> {
+        let two_factor = TwoFactorService::new(self.repos.clone());
+        if two_factor.is_required(OwnerType::Admin, user.admin_id).await {
+            let ticket = two_factor
+                .create_login_ticket(OwnerType::Admin, user.admin_id, &user.username, login_type)
+                .await?;
+            return Ok(AdminLoginOutcome::TwoFactorChallenge { ticket });
+        }
+        Ok(AdminLoginOutcome::Session(
+            self.issue_for_user(user, client_ip).await?,
+        ))
+    }
+
+    /// 登录第二步验证（v6 `POST /adminapi/login/twoFactorVerify`）：
+    /// 兑换 ticket 后复核账号仍启用且身份未变，再签发令牌。
+    pub async fn login_two_factor_verify(
+        &self,
+        ticket: &str,
+        code: &str,
+        code_type: Option<&str>,
+        client_ip: &str,
+    ) -> Result<LoginVO> {
+        let two_factor = TwoFactorService::new(self.repos.clone());
+        let login = two_factor
+            .redeem_login_ticket(ticket, code, CodeType::parse(code_type)?, OwnerType::Admin)
+            .await?;
+        let user = self
+            .repos
+            .identity
+            .auth
+            .find_by_id(login.owner_id)
+            .await?
+            .ok_or_else(|| Error::biz(400, "账号已变更，请重新登录"))?;
+        if user.username != login.username {
+            return Err(Error::biz(400, "账号已变更，请重新登录"));
+        }
+        if !user.is_active_admin() {
+            return Err(Error::biz(403, "账号已被停用"));
+        }
         self.issue_for_user(&user, client_ip).await
     }
 

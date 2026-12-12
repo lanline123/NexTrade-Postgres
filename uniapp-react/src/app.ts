@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from "react";
+import { createElement, Fragment, type PropsWithChildren } from "react";
 import Taro, { useLaunch, useDidShow } from "@tarojs/taro";
 
 import { useConfigStore } from "@/store/config";
@@ -12,6 +12,7 @@ import init from "@/utils/init";
 import { isOverseas } from "@/utils";
 
 import { installInlineRpxH5 } from "@/utils/inlineRpxH5";
+import TwoFactorStepUpModal from "@/components/TwoFactorStepUpModal";
 
 import "./app.scss";
 // 全局装修样式（.module-ad-con 布局等）+ iconfont，自旧 App.vue 的 @import 平移
@@ -88,8 +89,9 @@ function App({ children }: PropsWithChildren<any>) {
             .catch(() => undefined);
     });
 
-    // children 即当前渲染的页面
-    return children;
+    // children 即当前渲染的页面；双因素 step-up 弹窗全局挂载（5010 时唤起）
+    // 本文件为 .ts，用 createElement 而非 JSX
+    return createElement(Fragment, null, children, createElement(TwoFactorStepUpModal));
 }
 
 export default App;

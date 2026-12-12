@@ -3,6 +3,7 @@ import { Avatar, Banner, Button, Input, Modal, Popconfirm, Select, Space, Table,
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
+import TwoFactorPanel from './TwoFactorPanel';
 import type { ColumnConfig } from '../framework/types';
 
 const { Text } = Typography;
@@ -120,6 +121,7 @@ export default function AccountManage() {
         tabList={[
           { itemKey: 'accounts', tab: t('账号管理') },
           { itemKey: 'apiToken', tab: t('API Token') },
+          { itemKey: 'twoFactor', tab: t('两步验证') },
         ]}
         style={{ marginBottom: 12 }}
       >
@@ -178,6 +180,9 @@ export default function AccountManage() {
         </Tabs.TabPane>
         <Tabs.TabPane itemKey="apiToken" tab={t('API Token')}>
           <ApiTokenPanel />
+        </Tabs.TabPane>
+        <Tabs.TabPane itemKey="twoFactor" tab={t('两步验证')}>
+          <TwoFactorPanel />
         </Tabs.TabPane>
       </Tabs>
 

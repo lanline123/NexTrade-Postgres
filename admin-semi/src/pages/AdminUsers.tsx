@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import ImageUploader from '../components/ImageUploader';
+import { resetAdminTwoFactor } from '../twoFactor';
 
 const { Text } = Typography;
 
@@ -119,7 +120,7 @@ export default function AdminUsers() {
       rowKey="adminId"
       pageSize={10}
       selectable
-      actionWidth={210}
+      actionWidth={320}
       filters={[
         {
           field: 'keyword',
@@ -134,6 +135,30 @@ export default function AdminUsers() {
         <Space>
           <Button theme="borderless" size="small" onClick={() => openLockStatus(record)}>
             {t('登录安全')}
+          </Button>
+          <Button
+            theme="borderless"
+            size="small"
+            onClick={() =>
+              Modal.confirm({
+                title: t('重置两步验证'),
+                content: t('确定重置管理员「{name}」的两步验证绑定？重置后该账号登录不再要求动态码。', {
+                  name: record.username,
+                }),
+                onOk: async () => {
+                  try {
+                    await resetAdminTwoFactor(record.adminId);
+                    Toast.success({ content: t('已重置') });
+                  } catch (error) {
+                    Toast.error({
+                      content: error instanceof Error ? error.message : t('重置失败'),
+                    });
+                  }
+                },
+              })
+            }
+          >
+            {t('重置两步验证')}
           </Button>
           <Button
             theme="borderless"

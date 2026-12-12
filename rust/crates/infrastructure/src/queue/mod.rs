@@ -1,13 +1,12 @@
-//! 消息队列（RabbitMQ）及异步事件总线抽象，替代原 Java Spring AMQP。
+//! 消息队列常数（对齐 Java `RabbitMQConfig`）与**未接线**的队列抽象。
 //!
-//! 提供：
-//! - 统一主题/队列与路由键常数定义（100% 对齐 Java RabbitMQConfig）
-//! - 消息发送（发布至交换机与路由键，支持 JSON 序列化）
-//! - 延迟消息调度（对齐 x-delayed-message）
-//! - 内存/无连接降级模式（单机/开发环境自给自足，不阻断系统运行）
+//! v6 优化3 尾巴处置：原 `QueueService` 是内存 mpsc 假 MQ——消费者只打
+//! 日志、不分发处理、无重试/死信，且进程从未装配。按「已有 MQ」预期往里
+//! 发消息会静默丢失。现明确标注未接线：`publish*` 一律返回错误（显式
+//! 失败，绝不假成功），可靠延迟投递改走通用延迟任务落库+补偿扫描
+//! （`services::system::delayed_task`，迁移 047）；支付/退款走 outbox。
+//! 交换机/路由键常数保留作原版对照。
 
-use std::sync::Arc;
-use tokio::sync::mpsc;
 use serde::Serialize;
 use nextrade_core::{Error, Result};
 
@@ -56,103 +55,80 @@ pub struct MqMessage {
     pub delay_millis: Option<u64>,
 }
 
-/// 队列服务句柄。
+/// 队列服务句柄（**未接线**，见模块头说明）。
 #[derive(Clone)]
+#[deprecated(
+    note = "假 MQ 未接线：可靠延迟投递用 services::system::delayed_task，支付/退款用 outbox"
+)]
 pub struct QueueService {
     url: String,
-    /// 内存通道供本地或无独立 RabbitMQ 服务时无缝退化
-    in_memory_tx: mpsc::Sender<MqMessage>,
 }
 
+#[allow(deprecated)]
 impl QueueService {
     pub fn new(url: String) -> Self {
-        let (tx, mut rx) = mpsc::channel::<MqMessage>(1000);
-
-        // 启动后台内存消息接收处理协程（作为基础消费者）
-        tokio::spawn(async move {
-            while let Some(msg) = rx.recv().await {
-                if let Some(delay) = msg.delay_millis {
-                    tokio::time::sleep(tokio::time::Duration::from_millis(delay)).await;
-                }
-                tracing::info!(
-                    "MQ 消息分发: exchange={}, routing_key={}, 载荷大小={} bytes",
-                    msg.exchange,
-                    msg.routing_key,
-                    msg.payload.len()
-                );
-            }
-        });
-
-        Self {
-            url,
-            in_memory_tx: tx,
-        }
+        Self { url }
     }
 
-    /// 连接可用性检查（启动自检）。
+    /// 连接可用性检查：未接线恒失败，避免误以为 MQ 可用。
     pub async fn health_check(&self) -> Result<()> {
-        if self.url.is_empty() {
-            return Err(Error::Cache("RabbitMQ 连接串为空".into()));
-        }
-        tracing::info!("RabbitMQ 配置检查通过: {}", self.url);
-        Ok(())
+        Err(Error::Internal(
+            "MQ 未接线：请使用通用延迟任务（delayed_task）或支付 outbox".into(),
+        ))
     }
 
     pub fn url(&self) -> &str {
         &self.url
     }
 
-    /// 发送消息（支持普通直连与延迟消息）。
+    /// 发送消息：未接线，显式失败（原内存假 MQ 会静默丢失，现禁止假成功）。
     pub async fn publish<T: Serialize>(
         &self,
         exchange: &str,
         routing_key: &str,
-        data: &T,
-        delay_millis: Option<u64>,
+        _data: &T,
+        _delay_millis: Option<u64>,
     ) -> Result<()> {
-        let payload = serde_json::to_vec(data)
-            .map_err(|e| Error::Validation(format!("MQ 消息序列化失败: {e}")))?;
-
-        let msg = MqMessage {
-            exchange: exchange.to_string(),
-            routing_key: routing_key.to_string(),
-            payload,
-            delay_millis,
-        };
-
-        self.in_memory_tx
-            .send(msg)
-            .await
-            .map_err(|e| Error::Internal(format!("发送 MQ 消息到总线失败: {e}")))?;
-
-        Ok(())
+        tracing::warn!(
+            "MQ 未接线，拒绝发布: exchange={exchange} routing_key={routing_key}（改走 delayed_task/outbox）"
+        );
+        Err(Error::Internal(format!(
+            "MQ 未接线，消息未投递: {exchange}/{routing_key}（请改走 delayed_task 或 outbox）"
+        )))
     }
 
-    /// 便捷方法：发布即时消息到直连交换机。
+    /// 便捷方法：发布即时消息（未接线，显式失败）。
     pub async fn publish_direct<T: Serialize>(&self, routing_key: &str, data: &T) -> Result<()> {
-        self.publish(exchanges::DIRECT_EXCHANGE, routing_key, data, None).await
+        self.publish(exchanges::DIRECT_EXCHANGE, routing_key, data, None)
+            .await
     }
 
-    /// 便捷方法：发布延迟消息到延迟交换机。
+    /// 便捷方法：发布延迟消息（未接线，显式失败；延迟任务见 delayed_task）。
     pub async fn publish_delayed<T: Serialize>(
         &self,
         routing_key: &str,
         data: &T,
         delay_millis: u64,
     ) -> Result<()> {
-        self.publish(exchanges::DELAY_EXCHANGE, routing_key, data, Some(delay_millis)).await
+        self.publish(
+            exchanges::DELAY_EXCHANGE,
+            routing_key,
+            data,
+            Some(delay_millis),
+        )
+        .await
     }
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn test_queue_service_publish() {
+    async fn unwired_queue_fails_explicitly_instead_of_silent_drop() {
         let qs = QueueService::new("amqp://admin:admin@localhost:5672/".into());
-        let res = qs.health_check().await;
-        assert!(res.is_ok());
+        assert!(qs.health_check().await.is_err());
 
         #[derive(Serialize)]
         struct OrderCancelNotice {
@@ -166,6 +142,6 @@ mod tests {
                 50,
             )
             .await;
-        assert!(sent.is_ok());
+        assert!(sent.is_err(), "未接线 MQ 必须显式失败，不得假成功静默丢失");
     }
 }

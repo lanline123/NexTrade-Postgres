@@ -407,16 +407,27 @@ impl ImMessageService {
 
     /// 会话重新接入（复刻 Java `status != 1` 重激活 / 进行中客服离线改派分支；
     /// **不含**自动回复投递）。
+    ///
+    /// 在线判定与改派分配一律按**会话所属店铺**（v6 `reassignIfServantUnavailable`
+    /// 取 `imConversation.getShopId()`，且 send 链先以会话店铺覆盖请求 `shopId`）；
+    /// 请求带来的 `shop_id` 仅在会话店铺为空时兜底。平台会话 `shop_id = 0`
+    /// 是有效店铺，不得被请求值覆盖。
     async fn activate_conversation_if_needed(
         &self,
         mut conv: nextrade_core::entities::ImConversation,
         shop_id: i32,
     ) -> Result<nextrade_core::entities::ImConversation> {
+        let conv_shop_id = conversation_shop_id(conv.shop_id, shop_id);
         if conv.status == Some(1) {
-            // 进行中：当前客服缺失或离线时按接入规则改派
+            // 进行中：当前客服缺失或在本店离线时按接入规则改派
             let current = conv.last_servant_id.unwrap_or(0);
-            if current == 0 || !self.repo().is_servant_online(current).await? {
-                if let Some(servant) = self.resolve_servant(shop_id, Some(current)).await? {
+            if current == 0
+                || !self
+                    .repo()
+                    .is_servant_online(current, conv_shop_id)
+                    .await?
+            {
+                if let Some(servant) = self.resolve_servant(conv_shop_id, Some(current)).await? {
                     let sid = servant.servant_id.unwrap_or(0);
                     self.repo().update_conversation_servant(conv.id, sid, 1).await?;
                     conv.last_servant_id = Some(sid);
@@ -429,8 +440,8 @@ impl ImMessageService {
             }
             return Ok(conv);
         }
-        // 非进行中：重新接入
-        if let Some(servant) = self.resolve_servant(shop_id, conv.last_servant_id).await? {
+        // 非进行中：重新接入（同样按会话所属店铺分配）
+        if let Some(servant) = self.resolve_servant(conv_shop_id, conv.last_servant_id).await? {
             let sid = servant.servant_id.unwrap_or(0);
             self.repo().update_conversation_servant(conv.id, sid, 1).await?;
             conv.last_servant_id = Some(sid);
@@ -905,6 +916,16 @@ fn dedup(ids: &[i32]) -> Vec<i32> {
     ids.iter().copied().filter(|v| *v > 0 && seen.insert(*v)).collect()
 }
 
+/// 既有会话的判定 / 分配店铺：会话所属店铺优先（含平台店 `0`），
+/// 会话店铺为空时才回退请求带来的 `shop_id`。
+///
+/// 对齐 v6：send 链以 `imConversation.getShopId()` 覆盖请求 `shopId` 后再做
+/// 在线判定（`isServantOnline(servantId, shopId)`）与客服分配（`resolveServant`），
+/// 同一管理员在 A 店在线不能让 B 店会话误判在线而不改派。
+fn conversation_shop_id(conv_shop_id: Option<i32>, request_shop_id: i32) -> i32 {
+    conv_shop_id.unwrap_or(request_shop_id)
+}
+
 /// `i64` → `i32` 夹取（客服接待数）。
 fn clamp_i32(v: i64) -> i32 {
     i32::try_from(v).unwrap_or(i32::MAX)
@@ -968,6 +989,18 @@ mod tests {
     fn dedup_filters_zero_and_duplicates() {
         assert_eq!(dedup(&[1, 1, 2, 0, 3, 2]), vec![1, 2, 3]);
         assert_eq!(dedup(&[]), Vec::<i32>::new());
+    }
+
+    #[test]
+    fn conversation_shop_id_prefers_conversation_shop() {
+        // 店铺会话：请求缺省 0 / 误传他店都不得改判店铺
+        assert_eq!(conversation_shop_id(Some(5), 0), 5);
+        assert_eq!(conversation_shop_id(Some(5), 9), 5);
+        // 平台会话 shop_id=0 是有效店铺，不被请求值覆盖
+        assert_eq!(conversation_shop_id(Some(0), 9), 0);
+        // 会话店铺为空才回退请求值（平台请求仍为 0）
+        assert_eq!(conversation_shop_id(None, 7), 7);
+        assert_eq!(conversation_shop_id(None, 0), 0);
     }
 
     #[test]

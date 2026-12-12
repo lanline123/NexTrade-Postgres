@@ -58,11 +58,22 @@ fn round2(v: Decimal) -> Decimal {
     v.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
 }
 
-/// 订单头供应商：明细循环逐行覆盖的最后一行 vendor
-/// （原版结算 `defaultVendorId`，OrderCheckServiceImpl L907/L1127/L1355）。
+/// 订单头供应商（v6 B4 修正）：全部明细同属一家供应商时才归属该
+/// 供应商；同店多供应商（或供应商/自营混合）时父单不归属任何一家，
+/// 避免其中一家供应商在供应商视角看到含他家商品的整单父单。
+/// 子单各自的 vendor 归属不受影响。
 #[must_use]
 pub fn header_vendor_id(items: &[OrderItem]) -> Option<i32> {
-    items.last().and_then(|i| i.vendor_id)
+    let mut distinct: Option<Option<i32>> = None;
+    for item in items {
+        let v = item.vendor_id.filter(|v| *v > 0);
+        match distinct {
+            None => distinct = Some(v),
+            Some(prev) if prev != v => return None,
+            _ => {}
+        }
+    }
+    distinct.flatten()
 }
 
 /// 配送分组（原版 `resolveSplitDeliveryGroup` L1596）：
@@ -1280,11 +1291,15 @@ mod tests {
 
     #[test]
     fn header_vendor_is_last_item() {
+        // 同店多供应商：父单不归属任何一家（v6 B4）
         let items = vec![item(1, 1, Some(7), "10", 1), item(2, 1, Some(9), "10", 1)];
-        assert_eq!(header_vendor_id(&items), Some(9));
-        // 最后一行无供应商 → 覆盖为 None（原版循环覆盖语义）
+        assert_eq!(header_vendor_id(&items), None);
+        // 供应商与自营混合：同样不归属
         let items2 = vec![item(1, 1, Some(7), "10", 1), item(2, 1, None, "10", 1)];
         assert_eq!(header_vendor_id(&items2), None);
+        // 单一供应商：归属该供应商
+        let items3 = vec![item(1, 1, Some(7), "10", 1), item(2, 1, Some(7), "10", 1)];
+        assert_eq!(header_vendor_id(&items3), Some(7));
         assert_eq!(header_vendor_id(&[]), None);
     }
 

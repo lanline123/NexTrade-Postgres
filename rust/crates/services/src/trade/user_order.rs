@@ -35,7 +35,7 @@ use std::sync::Arc;
 
 use nextrade_common::utils::now_seconds;
 use nextrade_core::models::trade::user_order::{
-    can_confirm_receipt, can_delete_order, parse_reason_enabled, parse_reason_list, OrderBrief,
+    can_confirm_receipt_guarded, can_delete_order, is_pickup_shipping, parse_reason_enabled, parse_reason_list, OrderBrief,
     OrderIdDTO, OrderNumVO, ReasonConfigVO, ShippingResult, ShippingTraceVO, COMMENT_STATUS_PENDING,
     CONFIG_REASON_ENABLED, CONFIG_REASON_LIST, MSG_ORDER_NOT_EXIST,
     MSG_ORDER_STATUS_ERROR, ORDER_STATUS_COMPLETED, ORDER_STATUS_CONFIRMED, ORDER_STATUS_PENDING,
@@ -162,7 +162,18 @@ impl UserOrderService {
             // Java：count <= 0 → return（静默）
             return Ok(());
         };
-        if !can_confirm_receipt(order.order_status, order.is_del) {
+        // v6 B2：自提单靠核销完成、进行中售后未结束时，买家确认收货
+        // 一律拦截（与后台 availableActions 同判定）。
+        let has_open_aftersales = repo
+            .count_order_aftersales_in_progress(order.order_id)
+            .await?
+            > 0;
+        if !can_confirm_receipt_guarded(
+            order.order_status,
+            order.is_del,
+            is_pickup_shipping(order.shipping_method, order.shipping_type_id),
+            has_open_aftersales,
+        ) {
             return Err(Error::biz_msg(MSG_ORDER_STATUS_ERROR));
         }
         let received_now = now_i32();

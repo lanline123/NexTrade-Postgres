@@ -89,6 +89,7 @@ pub fn spawn_all(repos: Arc<Repositories>, order: OrderService) -> Vec<JoinHandl
         tokio::spawn(exchange_rate_sync_loop(repos.clone())),
         tokio::spawn(upstream_sync_loop(repos.clone())),
         tokio::spawn(pay_outbox_loop(repos.clone())),
+        tokio::spawn(delayed_task_loop(repos.clone())),
         tokio::spawn(upstream_poll_loop(repos)),
     ]
 }
@@ -113,6 +114,30 @@ async fn pay_outbox_loop(repos: Arc<Repositories>) {
         let service = crate::payment::outbox::OutboxService::new(repos.clone());
         if let Err(e) = service.process_due(50).await {
             tracing::warn!("定时任务：支付 outbox 消费一轮失败: {e}");
+        }
+    }
+}
+
+/// 通用延迟任务补偿扫描循环（v6 优化3）：每
+/// `NEXTTRADE_SCHEDULER__DELAYED_TASK_SECS` 秒（默认 60）领取到期
+/// 任务分发，失败退避重试、执行中超时重置、超限转死信（语义见
+/// `system::delayed_task`）。表不存在（迁移 047 未执行）时只记日志。
+async fn delayed_task_loop(repos: Arc<Repositories>) {
+    tokio::time::sleep(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__DELAY_SECS", 30) + 45,
+    ))
+    .await;
+    let mut ticker = tokio::time::interval(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__DELAYED_TASK_SECS", 60).max(5),
+    ));
+    loop {
+        ticker.tick().await;
+        let service = crate::system::delayed_task::DelayedTaskService::new(repos.clone());
+        if let Err(e) = service
+            .process_due(crate::system::delayed_task::BATCH_SIZE)
+            .await
+        {
+            tracing::warn!("定时任务：延迟任务补偿扫描一轮失败: {e}");
         }
     }
 }

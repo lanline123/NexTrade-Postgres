@@ -744,50 +744,98 @@ impl ShopClientService {
 
     /// `GET /api/shop/shop/decorate?shopId=&previewId=`：店铺首页装修数据。
     ///
-    /// 对应 Java `DecorateServiceImpl#getShopIndexDecorateData`：
-    /// `previewId` 优先按 `decorate_id` 取；否则取该店铺已发布首页
+    /// 对应 Java `DecorateServiceImpl#getShopIndexDecorateData(shopId, previewId)`
+    /// 【原版有·v6修复移植】：
+    /// - 预览隔离：`previewId` 须四条件全符才命中——`decorateId` +
+    ///   属于传入 `shopId` + `decorateType=H5(1)` + `pageType=首页(1)`；
+    ///   跨店/跨类型与不存在同口径报「模板不存在」，不回落已发布首页
+    ///   （回落会掩盖预览错误，v6 同为直接报错）；
+    /// - 预览草稿优先：草稿非空用草稿、否则回落已发布数据（新建未发布
+    ///   模板不再预览为空，已发布模板能看到最新草稿）；非预览恒已发布；
+    /// - 格式与首页 `DecorateModuleListVO` 统一：键名 camelCase、模块
+    ///   DTO 信封映射、过滤 `isShow=false`（共用
+    ///   `content::decorate::normalize_decorate_value`），顶层保留原结构
+    ///   并补 `decorateId`/`bindDecorateId`/`isHome`，`moduleList`/
+    ///   `pageModule` 缺失时补空值——现行前端（pc-semi 店铺页、
+    ///   uniapp-react 店铺页）均按 `result.moduleList`/`result.pageModule`
+    ///   camelCase 消费，兼容不打断。
+    ///
+    /// 非预览取该店铺已发布首页
     /// （`is_home = 1 AND status = 1 AND decorate_type = 1`）。
-    /// 命中后按 `X-Locale-Code` 做一次子装修页回退，最后在 `data` JSON 上
-    /// 追加 `decorateId` 字段后原样返回。
+    /// 命中后按 `X-Locale-Code` 做一次语言子页解析（基准行
+    /// `locale_id = 0`、子行须同店，v6 同）。
     pub async fn shop_decorate(
         &self,
         q: &ShopDecorateQuery,
         locale_code: Option<&str>,
     ) -> Result<serde_json::Value> {
+        let shop_id = q.shop_id.unwrap_or(SELF_OPERATED_SHOP_ID);
+        let is_preview = q.preview_id.is_some();
         let mut decorate = match q.preview_id {
-            Some(id) => self.repo().find_decorate(id).await?,
-            None => {
-                self.repo()
-                    .find_shop_home_decorate(q.shop_id.unwrap_or(SELF_OPERATED_SHOP_ID))
-                    .await?
-            }
+            Some(id) => self
+                .repo()
+                .find_decorate(id)
+                .await?
+                .filter(|d| {
+                    crate::content::decorate::shop_preview_belongs(
+                        d.shop_id,
+                        d.decorate_type,
+                        d.page_type,
+                        shop_id,
+                    )
+                }),
+            None => self.repo().find_shop_home_decorate(shop_id).await?,
         }
         .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, ERR_DECORATE_TEMPLATE_NOT_EXIST))?;
 
-        if let Some(code) = locale_code.map(str::trim).filter(|c| !c.is_empty()) {
-            if let Some(locale) = self.repo().find_locale_by_code(code).await? {
-                if locale.is_default != Some(1) {
-                    if let Some(child) = self
-                        .repo()
-                        .find_decorate_child(decorate.decorate_id, locale.id)
-                        .await?
-                    {
-                        decorate = child;
+        if decorate.locale_id.unwrap_or(0) == 0 {
+            if let Some(code) = locale_code.map(str::trim).filter(|c| !c.is_empty()) {
+                if let Some(locale) = self.repo().find_locale_by_code(code).await? {
+                    if locale.is_default != Some(1) {
+                        if let Some(child) = self
+                            .repo()
+                            .find_decorate_child(decorate.decorate_id, locale.id)
+                            .await?
+                            .filter(|child| child.shop_id == shop_id)
+                        {
+                            decorate = child;
+                        }
                     }
                 }
             }
         }
 
-        let mut data = decorate
-            .data
+        let source = if is_preview {
+            crate::content::decorate::preview_source_data(
+                decorate.draft_data.as_deref(),
+                decorate.data.as_deref(),
+                false,
+            )
+        } else {
+            decorate.data.clone()
+        };
+        let parsed = source
             .as_deref()
             .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
             .unwrap_or_else(|| serde_json::json!({}));
+        let mut data = crate::content::decorate::normalize_decorate_value(parsed);
+        if !data.is_object() {
+            data = serde_json::json!({});
+        }
         if let Some(map) = data.as_object_mut() {
+            map.entry("moduleList".to_string())
+                .or_insert_with(|| serde_json::json!([]));
+            map.entry("pageModule".to_string())
+                .or_insert_with(|| serde_json::json!({}));
             map.insert(
                 "decorateId".to_string(),
                 serde_json::json!(decorate.decorate_id),
             );
+            map.insert(
+                "bindDecorateId".to_string(),
+                serde_json::json!(decorate.binded_h5_id),
+            );
+            map.insert("isHome".to_string(), serde_json::json!(decorate.is_home));
         }
         Ok(data)
     }
@@ -949,7 +997,9 @@ impl ShopClientService {
                 if should_insert_self_operated(&shop_ids, q.exclude_self_operated, only_local_delivery)
                 {
                     let s = self.self_operated_settings().await?;
-                    if !is_self_operated_suspended(&s) {
+                    if !is_self_operated_suspended(&s)
+                        && self_operated_matches_keyword(&s.name, q.keyword.as_deref())
+                    {
                         list.push(self.build_self_operated_store_vo(&s).await?);
                     }
                 }
@@ -977,7 +1027,9 @@ impl ShopClientService {
             && should_insert_self_operated(&filter.shop_ids, q.exclude_self_operated, only_local_delivery)
         {
             let s = self.self_operated_settings().await?;
-            if !is_self_operated_suspended(&s) {
+            if !is_self_operated_suspended(&s)
+                && self_operated_matches_keyword(&s.name, q.keyword.as_deref())
+            {
                 let vo = self.build_self_operated_store_vo(&s).await?;
                 records.insert(0, vo);
             }
@@ -1110,10 +1162,22 @@ impl ShopClientService {
                 vo.shop_star = Some(round_half_up_1(star));
             }
 
-            if location.is_some() {
-                // Java 会用 `GpsDistanceUtil` 的结果覆盖 SQL 距离
-                let dist = distances.get(&shop_id).copied().unwrap_or(Decimal::ZERO);
-                vo.distance = Some(dist);
+            if let Some((lng, lat)) = location {
+                // Java 会用 `GpsDistanceUtil` 的结果覆盖 SQL 距离。
+                // v6 B2：自营占位（shopId=0）不在 shop 表，须按自身配置
+                // 坐标算距离；无坐标时距离为 None（垫底），不再恒 0 居首。
+                vo.distance = if self_operated_placeholder {
+                    match (vo.longitude, vo.latitude) {
+                        (Some(slng), Some(slat))
+                            if slng != Decimal::ZERO && slat != Decimal::ZERO =>
+                        {
+                            Some(gps_distance_m(lng, lat, slng, slat))
+                        }
+                        _ => None,
+                    }
+                } else {
+                    distances.get(&shop_id).copied()
+                };
             }
             let Some(dist) = vo.distance else {
                 continue;
@@ -1135,6 +1199,12 @@ impl ShopClientService {
                     vo.in_home_service_range = true;
                 }
             }
+        }
+
+        // v6 B2：带坐标时全员按距离升序（自营占位按自身坐标插入，
+        // 无距离垫底）；选中门店置顶口径保留。
+        if location.is_some() {
+            sort_store_records_by_distance(&mut records, q.selected_shop_id);
         }
 
         // Java：分页 total 为 0 但存在记录（自营占位/选中门店）时以记录数兜底
@@ -1600,6 +1670,9 @@ impl ShopClientService {
             shop_title: Some(s.name.clone()),
             shop_logo: Some(logo),
             status: s.status,
+            address: (!s.address.trim().is_empty()).then(|| s.address.clone()),
+            longitude: s.longitude,
+            latitude: s.latitude,
             description: Some(s.description.clone()),
             contact_configs: Some(s.contact_configs.clone()),
             tip_names: Some(s.tip_names.clone()),
@@ -1614,6 +1687,52 @@ impl ShopClientService {
 }
 
 // ————————————————————— 纯函数（可单测） —————————————————————
+
+/// 自营占位关键字匹配（v6 `selfOperatedStoreMatchesFilters` 关键字子项）：
+/// 无关键字恒命中；有关键字时名称须包含（大小写不敏感）。
+#[must_use]
+pub fn self_operated_matches_keyword(name: &str, keyword: Option<&str>) -> bool {
+    match keyword.map(str::trim).filter(|k| !k.is_empty()) {
+        None => true,
+        Some(k) => name.to_lowercase().contains(&k.to_lowercase()),
+    }
+}
+
+/// GPS 距离（米，半径 6378137m haversine，与 `GpsDistanceUtil` 同口径）。
+#[must_use]
+pub fn gps_distance_m(lng1: Decimal, lat1: Decimal, lng2: Decimal, lat2: Decimal) -> Decimal {
+    use rust_decimal::prelude::ToPrimitive;
+    let (x1, y1, x2, y2) = (
+        lng1.to_f64().unwrap_or(0.0).to_radians(),
+        lat1.to_f64().unwrap_or(0.0).to_radians(),
+        lng2.to_f64().unwrap_or(0.0).to_radians(),
+        lat2.to_f64().unwrap_or(0.0).to_radians(),
+    );
+    let h = ((y2 - y1) / 2.0).sin().powi(2)
+        + y1.cos() * y2.cos() * ((x2 - x1) / 2.0).sin().powi(2);
+    let meters = 2.0 * 6_378_137.0 * h.sqrt().asin();
+    Decimal::from_f64_retain(meters).unwrap_or(Decimal::ZERO)
+}
+
+/// 门店记录按距离升序（无距离垫底、同距保序）；选中门店保持置顶。
+pub fn sort_store_records_by_distance(
+    records: &mut Vec<StoreListVO>,
+    selected_shop_id: Option<i32>,
+) {
+    let pinned = selected_shop_id
+        .filter(|v| *v > 0)
+        .and_then(|sel| records.iter().position(|r| r.shop_id == Some(sel)))
+        .map(|pos| records.remove(pos));
+    records.sort_by(|a, b| match (a.distance, b.distance) {
+        (Some(x), Some(y)) => x.cmp(&y),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    });
+    if let Some(vo) = pinned {
+        records.insert(0, vo);
+    }
+}
 
 /// 秒级时间戳 → `yyyy-MM-dd HH:mm:ss`（Java `SimpleDateFormat`，
 /// `None` 按 0 处理 → 本地时区的 1970-01-01；Java 侧 null 会 NPE）。
@@ -2422,5 +2541,27 @@ mod tests {
         assert_eq!(vo.shop_star, Some(decimal("4.8")));
         assert_eq!(vo.status_text.as_deref(), Some("开业"));
         assert_eq!(vo.add_time.as_deref().map(str::len), Some(19));
+    }
+
+    #[test]
+    fn self_operated_distance_sort_and_keyword() {
+        assert!(self_operated_matches_keyword("自营门店", None));
+        assert!(self_operated_matches_keyword("Self Store", Some("self")));
+        assert!(!self_operated_matches_keyword("自营门店", Some("别家")));
+        let d = gps_distance_m(decimal("116.4"), decimal("39.9"), decimal("116.4"), decimal("39.9"));
+        assert_eq!(d, Decimal::ZERO);
+        let mk = |id: i32, dist: Option<&str>| StoreListVO {
+            shop_id: Some(id),
+            distance: dist.map(decimal),
+            ..Default::default()
+        };
+        let mut rows = vec![mk(0, None), mk(2, Some("500")), mk(3, Some("100"))];
+        sort_store_records_by_distance(&mut rows, None);
+        assert_eq!(
+            rows.iter().map(|r| r.shop_id).collect::<Vec<_>>(),
+            vec![Some(3), Some(2), Some(0)]
+        );
+        sort_store_records_by_distance(&mut rows, Some(2));
+        assert_eq!(rows[0].shop_id, Some(2));
     }
 }

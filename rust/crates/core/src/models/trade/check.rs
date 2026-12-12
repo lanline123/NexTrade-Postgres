@@ -624,6 +624,74 @@ pub fn groupon_price_for(group_price_json: &str, group_num_key: Option<i32>) -> 
     list.iter().filter_map(price_of).min()
 }
 
+/// 拼团阶梯精确解析（v6 C3 `resolveGrouponPurchase` 口径）：
+/// - 参团（`record_min_group_num` 有值）：按开团记录人数精确命中一档；
+/// - 阶梯团（`group_type=2`）：按 `group_num_key` 精确命中一档；
+/// - 普通团（`group_type=1`）：`group_num` 须恰好一档。
+/// 任一不符返回 None（调用方拒绝），不回退最小人数/最低价。
+/// 返回 `(group_num_key, group_num)`。
+#[must_use]
+pub fn groupon_tier_exact(
+    group_num_json: &str,
+    group_type: i32,
+    group_num_key: Option<i32>,
+    record_min_group_num: Option<i32>,
+) -> Option<(i32, i32)> {
+    let value = serde_json::from_str::<serde_json::Value>(group_num_json).ok()?;
+    let list = value.as_array()?;
+    let tiers: Vec<(i32, i32)> = list
+        .iter()
+        .filter_map(|t| {
+            let key = i32::try_from(t.get("groupNumKey")?.as_i64()?).ok()?;
+            let num = i32::try_from(t.get("groupNum")?.as_i64()?).ok()?;
+            (num > 0).then_some((key, num))
+        })
+        .collect();
+    if tiers.len() != list.len() || tiers.is_empty() {
+        return None;
+    }
+    let matched: Vec<(i32, i32)> = if let Some(record_num) = record_min_group_num {
+        tiers.into_iter().filter(|(_, num)| *num == record_num).collect()
+    } else if group_type == 2 {
+        let key = group_num_key?;
+        tiers.into_iter().filter(|(k, _)| *k == key).collect()
+    } else if group_type == 1 {
+        tiers
+    } else {
+        return None;
+    };
+    if matched.len() == 1 {
+        matched.into_iter().next()
+    } else {
+        None
+    }
+}
+
+/// 拼团价精确解析（v6 C3）：按阶梯 key 精确命中，缺失返回 None，
+/// 不回退最低价、不采用客户端传入价。
+#[must_use]
+pub fn groupon_price_exact(group_price_json: &str, group_num_key: i32) -> Option<Decimal> {
+    let value = serde_json::from_str::<serde_json::Value>(group_price_json).ok()?;
+    let list = value.as_array()?;
+    let mut found = None;
+    for tier in list {
+        if tier.get("groupNumKey").and_then(serde_json::Value::as_i64)
+            == Some(i64::from(group_num_key))
+        {
+            let price = tier.get("price").and_then(|v| {
+                v.as_str()
+                    .and_then(|s| s.parse::<Decimal>().ok())
+                    .or_else(|| v.as_f64().and_then(Decimal::from_f64_retain))
+            })?;
+            if found.is_some() {
+                return None;
+            }
+            found = Some(price);
+        }
+    }
+    found.filter(|p| *p > Decimal::ZERO)
+}
+
 // ——————————————————————————————————————————————
 // 结算计算纯函数（结算页与下单共用，保证金额口径一致）
 // ——————————————————————————————————————————————
@@ -1266,6 +1334,16 @@ mod tests {
         assert_eq!(groupon_price_for(prices, Some(2)), Some(Decimal::from(35)));
         assert_eq!(groupon_price_for(prices, None), Some(Decimal::from(35)));
         assert_eq!(groupon_price_for("not-json", Some(1)), None);
+
+        // v6 C3 精确解析：阶梯 key 不命中/普通团多档/参团人数不命中均拒绝
+        assert_eq!(groupon_tier_exact(group_num, 2, Some(2), None), Some((2, 5)));
+        assert_eq!(groupon_tier_exact(group_num, 2, Some(9), None), None);
+        assert_eq!(groupon_tier_exact(group_num, 2, None, None), None);
+        assert_eq!(groupon_tier_exact(group_num, 1, None, None), None);
+        assert_eq!(groupon_tier_exact(group_num, 2, None, Some(3)), Some((1, 3)));
+        assert_eq!(groupon_tier_exact(group_num, 2, None, Some(4)), None);
+        assert_eq!(groupon_price_exact(prices, 2), Some(Decimal::from(35)));
+        assert_eq!(groupon_price_exact(prices, 9), None);
     }
 
     #[test]

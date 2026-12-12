@@ -33,7 +33,7 @@ use nextrade_core::models::trade::local_delivery::{local_delivery_fee, min_order
 use nextrade_core::models::catalog::exchange::CART_TYPE_EXCHANGE;
 use nextrade_core::models::trade::check::{
     allocate_discount, build_payment_types, calc_points, calc_shipping_fee, config_enabled,
-    coupon_rule_discount, groupon_min_group_num, groupon_price_for, parse_groupon_data,
+    coupon_rule_discount, groupon_price_exact, groupon_tier_exact, parse_groupon_data,
     parse_promotion_tiers, parse_sku_data, pick_promotion_tier, promotion_discount,
     gift_card_deduct_amount, resolve_gift_card_selection, AvailableGiftCardVO,
     CartStoreTotalVO, CheckCartByStoreVO, CheckCartVO, CheckCouponVO,
@@ -1369,12 +1369,23 @@ pub(crate) struct GrouponPrice {
     pub min_group_num: i32,
 }
 
-/// 批量加载购物车行上的拼团活动价：按 `(活动, 商品, SKU)` 校验并匹配阶梯价。
+/// 批量加载购物车行上的拼团活动价：按 `(活动, 商品, SKU)` 严格校验
+/// 并匹配阶梯价（v6 C3 `resolveGrouponPurchase` 口径）。
+///
+/// 严格性：带拼团上下文的行任一校验不符直接拒绝（抛错），不再静默
+/// 回退首个明细/最低价/客户端传入价，也不再把无效拼团行降级为
+/// 普通价成交。明细定位：`grouponDetailId > 0` 时按 ID 精确对齐
+/// （活动/活动商品/商品/isJoin 全对齐）；存量购物车未带 detailId 时
+/// 按 SKU 精确匹配唯一明细（无规格明细仅当商品 SKU 数 <= 1 时可用）。
+/// 参团行另校验开团记录（归属/待成团/未过期/未满员）。
 pub(crate) async fn load_groupon_prices(
     repos: &Repositories,
     carts: &[Cart],
     now: i64,
 ) -> Result<HashMap<i32, GrouponPrice>> {
+    fn invalid() -> Error {
+        Error::biz_msg("拼团信息已失效，请重新选择")
+    }
     let mut result = HashMap::new();
     for cart in carts {
         let Some(data) = parse_groupon_data(cart.extra_data.as_deref()) else {
@@ -1383,58 +1394,112 @@ pub(crate) async fn load_groupon_prices(
         let promotion_id = data.groupon_promotion_id.unwrap_or(0);
         let item_id = data.groupon_promotion_item_id.unwrap_or(0);
         if promotion_id <= 0 || item_id <= 0 {
-            continue;
+            return Err(invalid());
         }
-        let Some(promotion) = repos
+        let promotion = repos
             .marketing
             .groupon_promotion
             .find_promotion(promotion_id)
             .await?
-        else {
-            continue;
-        };
+            .ok_or_else(invalid)?;
         if now < promotion.start_time || now > promotion.end_time {
-            continue;
+            return Err(Error::biz_msg("拼团活动未开始或已结束"));
         }
-        let Some(item) = repos
+        let item = repos
             .marketing
             .groupon_promotion_item
             .find_item(item_id)
             .await?
-        else {
-            continue;
-        };
+            .ok_or_else(invalid)?;
         if item.groupon_promotion_id != promotion_id
             || item.product_id != i64::from(cart.product_id)
         {
-            continue;
+            return Err(invalid());
         }
         let details = repos
             .marketing
             .groupon_promotion_item
             .find_details_by_item(item_id)
             .await?;
-        let detail = details
-            .iter()
-            .find(|d| d.sku_id == i64::from(cart.sku_id.unwrap_or(0)))
-            .or_else(|| details.first());
-        let Some(detail) = detail else {
-            continue;
-        };
-        let price = groupon_price_for(&detail.group_price, data.group_num_key)
-            .or(data.price)
-            .unwrap_or_default();
-        if price <= Decimal::ZERO {
-            continue;
-        }
-        let min_group_num = {
-            let num = groupon_min_group_num(&item.group_num, data.group_num_key);
-            if num > 0 {
-                num
-            } else {
-                item.min_group_num
+        let cart_sku = i64::from(cart.sku_id.unwrap_or(0));
+        let detail_id = data.groupon_detail_id.unwrap_or(0);
+        let detail = if detail_id > 0 {
+            details
+                .iter()
+                .find(|d| d.groupon_detail_id == detail_id)
+                .filter(|d| {
+                    d.groupon_promotion_id == promotion_id
+                        && d.groupon_promotion_item_id == item_id
+                        && d.product_id == i64::from(cart.product_id)
+                        && d.is_join == 1
+                })
+                .ok_or_else(invalid)?
+        } else {
+            let matched: Vec<_> = details
+                .iter()
+                .filter(|d| d.is_join == 1 && d.sku_id == cart_sku)
+                .collect();
+            if matched.len() != 1 {
+                return Err(invalid());
             }
+            matched[0]
         };
+        // 明细 SKU 与购物车 SKU 对齐：无规格明细（sku=0）仅当商品
+        // SKU 数 <= 1 时可用，多规格未选规格一律拒绝。
+        if detail.sku_id != cart_sku {
+            if detail.sku_id != 0 {
+                return Err(invalid());
+            }
+            let sku_count = repos
+                .catalog
+                .product
+                .find_skus(cart.product_id)
+                .await?
+                .len();
+            if sku_count > 1 {
+                return Err(invalid());
+            }
+        }
+        // 参团：校验开团记录并以其人数定阶梯
+        let record_id = data.groupon_promotion_record_id.unwrap_or(0);
+        let record_min_group_num = if record_id > 0 {
+            let record = repos
+                .marketing
+                .groupon_promotion_record
+                .find_by_id(record_id)
+                .await?
+                .ok_or_else(invalid)?;
+            if record.open_group_record_id != record_id
+                || record.join_type != 1
+                || record.groupon_promotion_id != promotion_id
+                || record.groupon_promotion_item_id != item_id
+                || record.product_id != i64::from(cart.product_id)
+                || record.join_status != 1
+                || record.join_expiration_time <= now
+                || record.min_group_num <= 0
+            {
+                return Err(invalid());
+            }
+            let members = repos
+                .marketing
+                .groupon_promotion_record
+                .count_members(record_id)
+                .await?;
+            if members >= i64::from(record.min_group_num) {
+                return Err(Error::biz_msg("该拼团人数已满"));
+            }
+            Some(record.min_group_num)
+        } else {
+            None
+        };
+        let (tier_key, min_group_num) = groupon_tier_exact(
+            &item.group_num,
+            item.group_type,
+            data.group_num_key,
+            record_min_group_num,
+        )
+        .ok_or_else(invalid)?;
+        let price = groupon_price_exact(&detail.group_price, tier_key).ok_or_else(invalid)?;
         result.insert(
             cart.cart_id,
             GrouponPrice {
@@ -1766,7 +1831,7 @@ pub(crate) fn product_price(products: &HashMap<i32, Product>, cart: &Cart) -> De
 /// 同城配送费口径（2026-11-21 送达时间批核查 + 本批接线）：
 /// 本函数是运费模板计费的唯一实现——快递与同城配送
 /// （delivery_type = 3）共用同一模板计费，自提（2）恒 0；满额包邮
-/// 在 `calc_shipping_fee` 内按**店铺商品金额**与模板区域行
+/// 在 `calc_shipping_fee` 内按**该模板下商品金额**与模板区域行
 /// `free_price` 判定。门店同城配置的基础运费/起送价此前从未被
 /// 消费（同批核查登记为存量缺口）；现已接线，但**不在本函数内**
 /// 另起分支：结算与下单在取得本函数结果后，对同城单统一调用
@@ -1795,12 +1860,10 @@ pub(crate) async fn calculate_shipping(
         by_shop.entry(cart.shop_id).or_default().push(cart);
     }
     for (shop_id, lines) in by_shop {
-        let shop_amount: Decimal = lines
-            .iter()
-            .map(|c| product_price(products, c) * Decimal::from(c.quantity.max(1)))
-            .sum();
-        // tpl_id -> (件数, 重量, 体积)
-        let mut groups: BTreeMap<i32, (Decimal, Decimal, Decimal)> = BTreeMap::new();
+        // tpl_id -> (件数, 重量, 体积, 模板下商品金额)
+        // v6 B5：满额包邮门槛按该模板下商品金额判定（包邮商品不计入），
+        // 不再用整店金额凑额。
+        let mut groups: BTreeMap<i32, (Decimal, Decimal, Decimal, Decimal)> = BTreeMap::new();
         let mut missing_volume: BTreeMap<i32, String> = BTreeMap::new();
         for cart in &lines {
             let product = products.get(&cart.product_id);
@@ -1843,16 +1906,20 @@ pub(crate) async fn calculate_shipping(
                     missing_volume.entry(tpl_id).or_insert(name);
                 }
             }
-            let entry = groups
-                .entry(tpl_id)
-                .or_insert((Decimal::ZERO, Decimal::ZERO, Decimal::ZERO));
+            let entry = groups.entry(tpl_id).or_insert((
+                Decimal::ZERO,
+                Decimal::ZERO,
+                Decimal::ZERO,
+                Decimal::ZERO,
+            ));
             entry.0 += qty;
             entry.1 += weight;
             entry.2 += volume * qty;
+            entry.3 += product_price(products, cart) * qty;
         }
 
         let mut store_fee = Decimal::ZERO;
-        for (tpl_id, (quantity, weight, volume)) in groups {
+        for (tpl_id, (quantity, weight, volume, tpl_amount)) in groups {
             let Some(tpl) = repos.logistics.shipping_tpl.find_tpl_by_id(tpl_id).await? else {
                 continue;
             };
@@ -1887,7 +1954,7 @@ pub(crate) async fn calculate_shipping(
                 add_price: info.add_price,
                 free_price: info.free_price,
             };
-            store_fee += calc_shipping_fee(&rule, shop_amount, quantity, weight, volume);
+            store_fee += calc_shipping_fee(&rule, tpl_amount, quantity, weight, volume);
         }
         per_store.insert(shop_id, store_fee);
         total += store_fee;

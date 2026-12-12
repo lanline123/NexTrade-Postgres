@@ -11,6 +11,18 @@
 
 /// `(method, path_pattern, required_permissions[: any-of])`。
 pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
+    // 双因素重置（原版有 · v6.0.1）：生成链不可用，手工同步补齐，
+    // 权限名沿用 v6 @PreAuthorize 口径（adminUserUpdateManage / userModifyManage）。
+    (
+        "POST",
+        "/adminapi/authority/adminUser/twoFactor/reset",
+        &["adminUserUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/user/user/twoFactor/reset",
+        &["userModifyManage"],
+    ),
     (
         "GET",
         "/adminapi/authority/adminLog/list",

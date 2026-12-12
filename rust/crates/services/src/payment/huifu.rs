@@ -532,8 +532,27 @@ pub fn huifu_query_data(
     data
 }
 
+/// 微信 JSAPI/小程序交易是否必须带 openid（v6 A7：缺失时汇付拒单，
+/// 须在下单前拦截并给出明确授权引导）。
+#[must_use]
+pub fn huifu_wx_openid_required(wallet: &str, trade_type: &str) -> bool {
+    wallet == "wechat" && matches!(trade_type, "T_JSAPI" | "T_MINIAPP")
+}
+
+/// `sub_appid` 取哪个配置键：小程序端取小程序 AppID，公众号 JSAPI 取
+/// 公众号 AppID（与 openid 的授权来源同源，v6 A7）。
+#[must_use]
+pub fn huifu_sub_appid_config_key(client_type: &str) -> &'static str {
+    if matches!(client_type, "miniProgram" | "wechatMini") {
+        "wechatMiniProgramAppId"
+    } else {
+        "wechatAppId"
+    }
+}
+
 /// 下单业务参数（原版 `pay` 的 data 组装）。
 #[must_use]
+#[allow(clippy::too_many_arguments)]
 pub fn huifu_jspay_data(
     req_date: &str,
     req_seq_id: &str,
@@ -543,6 +562,7 @@ pub fn huifu_jspay_data(
     trans_amt: Decimal,
     notify_url: &str,
     openid: Option<&str>,
+    sub_appid: Option<&str>,
 ) -> Value {
     let mut data = json!({
         "req_date": req_date,
@@ -555,8 +575,13 @@ pub fn huifu_jspay_data(
         "delay_acct_flag": "N",
     });
     if let Some(openid) = openid.filter(|v| !v.trim().is_empty()) {
-        // 原版 wx_data 为 JSON 字符串（非嵌套对象）
-        data["wx_data"] = Value::String(json!({ "sub_openid": openid }).to_string());
+        // 原版 wx_data 为 JSON 字符串（非嵌套对象）；v6 A7：sub_appid 与
+        // sub_openid 成对且同源下发，appid 未配置时只带 sub_openid（v6 同口径）。
+        let mut wx_data = json!({ "sub_openid": openid });
+        if let Some(sub_appid) = sub_appid.filter(|v| !v.trim().is_empty()) {
+            wx_data["sub_appid"] = json!(sub_appid.trim());
+        }
+        data["wx_data"] = Value::String(wx_data.to_string());
     }
     data
 }
@@ -677,25 +702,72 @@ impl HuifuService {
         Ok(resp_json)
     }
 
-    /// 微信 openid（原版 pay 入参；本站按 user_authorize 取最近一条，
-    /// 取不到则不带 wx_data——原版同口径：openid 空白不组 wx_data）。
-    async fn lookup_openid(&self, user_id: i32, client_type: &str) -> Option<String> {
+    /// 微信身份（openid + 同源 sub_appid，v6 A7）。
+    ///
+    /// openid 按 `user_authorize` 授权作用域取：店铺独立绑定小程序作用域
+    /// 下取该店铺 appid 分键行、sub_appid 为店铺 appid；平台作用域取
+    /// app_id 空串哨兵行（平台/公众号落值口径），sub_appid 按端取配置
+    /// （小程序 `wechatMiniProgramAppId` / 公众号 `wechatAppId`）。保证
+    /// sub_appid 与 openid 的授权来源一致，不再跨 appid 取最近一条。
+    async fn lookup_wx_identity(
+        &self,
+        user_id: i32,
+        client_type: &str,
+    ) -> (Option<String>, Option<String>) {
         use sqlx::Row;
-        let auth_type: i32 = if matches!(client_type, "miniProgram" | "wechatMini") {
-            2
+        let is_mini = matches!(client_type, "miniProgram" | "wechatMini");
+        let auth_type: i32 = if is_mini { 2 } else { 1 };
+        // 店铺小程序作用域（我方新增，与 pay.rs 微信直连同口径）。
+        let shop_app_id = if is_mini {
+            let scope =
+                nextrade_infrastructure::db::repo::member::mini_shop_scope::MiniShopScope::current();
+            match scope.shop_id() {
+                Some(bound_shop_id) => {
+                    crate::merchant::shop_mini_program::find_binding_by_shop(
+                        &self.repos.pool,
+                        bound_shop_id,
+                    )
+                    .await
+                    .ok()
+                    .flatten()
+                    .filter(|r| {
+                        r.status == crate::merchant::shop_mini_program::STATUS_ENABLED
+                    })
+                    .map(|r| r.app_id)
+                }
+                None => None,
+            }
         } else {
-            1
+            None
         };
+        let scope_key = shop_app_id.clone().unwrap_or_default();
         let row = sqlx::query(
-            "SELECT open_id FROM user_authorize WHERE user_id=$1 AND authorize_type=$2 ORDER BY authorize_id DESC LIMIT 1",
+            "SELECT open_id FROM user_authorize WHERE user_id=$1 AND authorize_type=$2 \
+             AND COALESCE(app_id,'')=$3 ORDER BY authorize_id DESC LIMIT 1",
         )
         .bind(user_id)
         .bind(auth_type)
+        .bind(&scope_key)
         .fetch_optional(&self.repos.pool)
         .await
-        .ok()?;
-        row.and_then(|r| r.try_get::<String, _>("open_id").ok())
-            .filter(|s| !s.trim().is_empty())
+        .ok()
+        .flatten();
+        let openid = row
+            .and_then(|r| r.try_get::<String, _>("open_id").ok())
+            .filter(|s| !s.trim().is_empty());
+        let sub_appid = match shop_app_id {
+            Some(app_id) => Some(app_id),
+            None => self
+                .repos
+                .system
+                .config_basic
+                .find_by_code(huifu_sub_appid_config_key(client_type))
+                .await
+                .ok()
+                .flatten()
+                .filter(|v| !v.trim().is_empty()),
+        };
+        (openid, sub_appid)
     }
 
     /// 下单（原版 `pay`）：jspay 聚合支付，返回前端支付参数。
@@ -721,11 +793,22 @@ impl HuifuService {
         let req_date = chrono::Local::now().format("%Y%m%d").to_string();
         let pc = self.pc_domain().await;
         let notify_url = self.notify_url(&pc, "notify", "huifu");
-        let openid = if wallet == "wechat" {
-            self.lookup_openid(user_id, client_type).await
+        let (openid, sub_appid) = if wallet == "wechat" {
+            self.lookup_wx_identity(user_id, client_type).await
         } else {
-            None
+            (None, None)
         };
+        // v6 A7：微信 JSAPI/小程序缺 openid 时汇付必拒单，下单前拦截并
+        // 给出明确授权引导，不再让用户只看到笼统下单失败。
+        if huifu_wx_openid_required(wallet, trade_type) && openid.is_none() {
+            tracing::warn!(
+                "汇付微信下单缺少 openid: pay_sn={pay_sn} trade_type={trade_type} user_id={user_id}"
+            );
+            return Err(Error::biz(
+                1001,
+                "未获取到微信授权信息，请重新进入页面授权后再支付",
+            ));
+        }
         let data = huifu_jspay_data(
             &req_date,
             &req_seq_id,
@@ -735,6 +818,7 @@ impl HuifuService {
             order.unpaid_amount,
             &notify_url,
             openid.as_deref(),
+            sub_appid.as_deref(),
         );
         let resp = self.post(&cfg, PATH_JSPAY, &data).await?;
         if let Some(resp_code) = resp.get("resp_code").and_then(Value::as_str) {
@@ -1279,6 +1363,7 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
             Decimal::new(1234, 2),
             "https://shop.example.com/api/order/pay/notify/huifu",
             None,
+            None,
         );
         assert_eq!(data["req_date"], "20261210");
         assert_eq!(data["req_seq_id"], "P1-ab12cd34");
@@ -1298,11 +1383,14 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
             Decimal::new(100, 0),
             "",
             Some("openid-1"),
+            Some("wx-appid-1"),
         );
         // 金额整数位也要补足两小数位（原版 setScale(2) 口径）
         assert_eq!(data_wx["trans_amt"], "100.00");
         let wx_data = data_wx["wx_data"].as_str().expect("wx_data 为字符串");
         assert!(wx_data.contains("\"sub_openid\":\"openid-1\""));
+        // v6 A7：sub_appid 与 sub_openid 成对下发
+        assert!(wx_data.contains("\"sub_appid\":\"wx-appid-1\""));
 
         let env = huifu_envelope("SYS1", "PROD1", "{\"a\":1}", "SIGN==");
         assert_eq!(env["sys_id"], "SYS1");
@@ -1423,6 +1511,26 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         let data = huifu_query_data("66660001", "P1", "HF999", &HuifuMeta::default(), None);
         assert_eq!(data["org_hf_seq_id"], "HF999");
         assert!(data.get("org_req_seq_id").is_none());
+    }
+
+    #[test]
+    fn wx_openid_required_and_sub_appid_key_by_client() {
+        // JSAPI/小程序必须带 openid，扫码/H5/App 不强制（v6 A7）
+        assert!(huifu_wx_openid_required("wechat", "T_JSAPI"));
+        assert!(huifu_wx_openid_required("wechat", "T_MINIAPP"));
+        assert!(!huifu_wx_openid_required("wechat", "T_NATIVE"));
+        assert!(!huifu_wx_openid_required("wechat", "T_H5"));
+        assert!(!huifu_wx_openid_required("alipay", "A_JSAPI"));
+        // sub_appid 按端取配置键，与 openid 授权来源同源
+        assert_eq!(
+            huifu_sub_appid_config_key("miniProgram"),
+            "wechatMiniProgramAppId"
+        );
+        assert_eq!(
+            huifu_sub_appid_config_key("wechatMini"),
+            "wechatMiniProgramAppId"
+        );
+        assert_eq!(huifu_sub_appid_config_key("wechat"), "wechatAppId");
     }
 
     #[test]

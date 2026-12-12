@@ -13,6 +13,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost, apiUpload, getToken, isDemo } from '../api';
+import { resetUserTwoFactor } from '../twoFactor';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import TagFilter from '../framework/TagFilter';
@@ -502,6 +503,25 @@ export default function Members() {
                 { node: 'item', name: t('查看订单'), onClick: () => open('orders', record) },
                 { node: 'item', name: t('账目明细'), onClick: () => open('account', record) },
                 { node: 'item', name: t('加入黑名单'), onClick: () => setBlacklistSingle(record) },
+                {
+                  node: 'item',
+                  name: t('重置两步验证'),
+                  onClick: () =>
+                    Modal.confirm({
+                      title: t('重置两步验证'),
+                      content: t('确定重置该会员的两步验证绑定？重置后该账号登录不再要求动态码。'),
+                      onOk: async () => {
+                        try {
+                          await resetUserTwoFactor(record.userId);
+                          Toast.success({ content: t('已重置') });
+                        } catch (error) {
+                          Toast.error({
+                            content: error instanceof Error ? error.message : t('重置失败'),
+                          });
+                        }
+                      },
+                    }),
+                },
               ]}
             >
               <Button theme="borderless" size="small">

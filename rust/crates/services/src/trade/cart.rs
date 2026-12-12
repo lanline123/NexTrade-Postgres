@@ -256,6 +256,20 @@ impl CartService {
                 .ensure_min_buy(product_id, existing_total + quantity)
                 .await?;
         }
+        // v6 C3：多规格商品未选规格不得加购（拼团/普通同口径；
+        // 直调接口绕过前端规格弹窗时在此拦截）。
+        if sku_id.is_none() {
+            let sku_count = self
+                .repos
+                .catalog
+                .product
+                .find_skus(product_id)
+                .await?
+                .len();
+            if sku_count > 1 {
+                return Err(Error::biz_msg("请选择商品规格"));
+            }
+        }
         // 校验商品可购
         self.product.check_purchasable(product_id, sku_id, quantity).await?;
 

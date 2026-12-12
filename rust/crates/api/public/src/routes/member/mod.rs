@@ -13,6 +13,7 @@ pub mod user_invoice_client;
 pub mod user_invoice_title;
 pub mod user_message;
 pub mod user_price_inquiry;
+pub mod two_factor;
 pub mod user_sign;
 
 use axum::Router;
@@ -34,6 +35,7 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .merge(user_message::routes(state))
         .merge(user_price_inquiry::routes(state))
         .merge(user_sign::routes(state))
+        .merge(two_factor::routes(state))
 }
 
 /// 匿名可访问路由（无状态）。
@@ -75,5 +77,6 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(user_message::implemented_routes());
     out.extend(user_price_inquiry::implemented_routes());
     out.extend(user_sign::implemented_routes());
+    out.extend(two_factor::implemented_routes());
     out
 }

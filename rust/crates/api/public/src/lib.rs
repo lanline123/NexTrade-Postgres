@@ -145,6 +145,8 @@ pub fn router(state: PublicState) -> Router {
         // 原系统登录由 Spring Security 的 ClientLoginFilter 注册：
         // `setFilterProcessesUrl("/api/user/login/signin")`
         .route("/user/login/signin", post(user_login))
+        // 登录第二步验证（原版有 · v6.0.1）
+        .route("/user/login/twoFactorVerify", post(user_two_factor_verify))
         .route("/user/regist/registAct", post(user_register))
         .route("/health", get(health));
 
@@ -446,7 +448,11 @@ enum MemberLoginType {
 async fn user_login(
     State(state): State<PublicState>,
     Json(dto): Json<MemberSigninRequest>,
-) -> Result<(HeaderMap, Json<ApiResponse<LoginVO>>), AppError> {
+) -> Result<(HeaderMap, Json<ApiResponse<serde_json::Value>>), AppError> {
+    let login_type_name = match &dto.login_type {
+        MemberLoginType::Password => "password",
+        MemberLoginType::Mobile => "mobile",
+    };
     let user = match dto.login_type {
         MemberLoginType::Password => {
             let username = dto.username.as_deref().map(str::trim).filter(|s| !s.is_empty());
@@ -475,6 +481,41 @@ async fn user_login(
             .signin_by_mobile(dto.mobile.as_deref(), dto.mobile_code.as_deref())
             .await?,
     };
+    // 双因素挑战（原版有 · v6.0.1）：开关开启且已绑定时只发 ticket，
+    // 不签发令牌；前端凭 ticket 调 twoFactorVerify 完成登录。
+    let two_factor =
+        nextrade_services::identity::two_factor::TwoFactorService::new(state.repos.clone());
+    if two_factor
+        .is_required(
+            nextrade_services::identity::two_factor::OwnerType::User,
+            user.user_id,
+        )
+        .await
+    {
+        let ticket = two_factor
+            .create_login_ticket(
+                nextrade_services::identity::two_factor::OwnerType::User,
+                user.user_id,
+                &user.username,
+                login_type_name,
+            )
+            .await?;
+        return Ok((
+            HeaderMap::new(),
+            Json(ApiResponse::success(serde_json::json!({
+                "needTwoFactor": true,
+                "twoFactorTicket": ticket,
+            }))),
+        ));
+    }
+    Ok(issue_member_login(&state, &user)?)
+}
+
+/// 会员登录签发（第一因素直签与两步验证完成共用同一出口）。
+fn issue_member_login(
+    state: &PublicState,
+    user: &nextrade_core::entities::User,
+) -> Result<(HeaderMap, Json<ApiResponse<serde_json::Value>>), AppError> {
     let user_id = user.user_id;
     let username = user.display_name();
     let (access, refresh, expires_in) =
@@ -491,9 +532,7 @@ async fn user_login(
     if let Ok(value) = HeaderValue::from_str(&cookie) {
         headers.insert(header::SET_COOKIE, value);
     }
-    Ok((
-        headers,
-        Json(ApiResponse::success(LoginVO {
+    let vo = LoginVO {
             token: access.clone(),
             admin_type: None,
             access_token: access,
@@ -502,8 +541,41 @@ async fn user_login(
             expires_in,
             admin_id: user_id,
             username,
-        })),
-    ))
+    };
+    let value = serde_json::to_value(vo)
+        .map_err(|e| AppError(nextrade_core::Error::Internal(e.to_string())))?;
+    Ok((headers, Json(ApiResponse::success(value))))
+}
+
+/// 登录第二步验证请求（v6 `TwoFactorLoginDTO`）。
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TwoFactorLoginDTO {
+    ticket: String,
+    code: String,
+    code_type: Option<String>,
+}
+
+/// `POST /api/user/login/twoFactorVerify`：会员登录第二步验证。
+async fn user_two_factor_verify(
+    State(state): State<PublicState>,
+    Json(dto): Json<TwoFactorLoginDTO>,
+) -> Result<(HeaderMap, Json<ApiResponse<serde_json::Value>>), AppError> {
+    use nextrade_services::identity::two_factor::{CodeType, OwnerType, TwoFactorService};
+    let two_factor = TwoFactorService::new(state.repos.clone());
+    let login = two_factor
+        .redeem_login_ticket(&dto.ticket, &dto.code, CodeType::parse(dto.code_type.as_deref())?, OwnerType::User)
+        .await?;
+    let user = state
+        .member
+        .user
+        .find(login.owner_id)
+        .await?
+        .ok_or_else(|| AppError(nextrade_core::Error::biz(400, "账号已变更，请重新登录")))?;
+    if user.username != login.username {
+        return Err(AppError(nextrade_core::Error::biz(400, "账号已变更，请重新登录")));
+    }
+    issue_member_login(&state, &user)
 }
 
 /// `GET /api/user/user/detail`：当前会员资料（顶部导航/个人中心共用）。

@@ -3,12 +3,18 @@ import type { ReactNode } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 
+import TigSelectLang from "@/components/tig/tig-select-lang/TigSelectLang";
+import type { TigSelectLangRef } from "@/components/tig/tig-select-lang/TigSelectLang";
 import { useCartStore } from "@/store/cart";
 import { useConfigStore } from "@/store/config";
+import { useCurrencyStore } from "@/store/currency";
+import { useI18nStore } from "@/store/i18n";
 import { useUserStore } from "@/store/user";
-import { getElementRect, redirect, staticResource } from "@/utils";
+import { getElementRect, isOverseas, redirect, staticResource } from "@/utils";
 import { imageFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
+
+import { hasLangEntry, showHeaderLangIcon } from "./langEntry";
 
 import "./MainHeader.scss";
 
@@ -21,6 +27,8 @@ interface Props {
     position?: "sticky" | "static" | "fixed";
     title?: string;
     showLeft?: boolean;
+    /** 顶部语言/币种地球图标（旧 showLang prop，默认 false、仅首页开启）【原版有·v5.8.67】 */
+    showLang?: boolean;
     noSafeTop?: boolean;
     background?: string;
     onHeightChange?: (height: number) => void;
@@ -41,7 +49,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * - 旧 defineExpose → forwardRef/useImperativeHandle
  */
 const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
-    { position = "static", title = "", showLeft = true, noSafeTop = false, background = "#fff", onHeightChange, navbar, left, middle, right },
+    { position = "static", title = "", showLeft = true, showLang = false, noSafeTop = false, background = "#fff", onHeightChange, navbar, left, middle, right },
     ref
 ) {
     const baseInfo = useConfigStore((s) => s.baseInfo);
@@ -52,8 +60,23 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
     const logout = useUserStore((s) => s.logout);
     const cartCount = useCartStore((s) => s.cartCount);
     const fetchCartCount = useCartStore((s) => s.fetchCartCount);
+    // 语言/币种入口判定【原版有·v5.8.67】：跨境且（语言>1 或币种>1）才有入口，
+    // 顶部图标再叠 showLang（仅首页）；抽屉行不受 showLang 限制。判定纯函数见 ./langEntry
+    const langCount = useI18nStore((s) => s.langList.length);
+    const currencyCount = useCurrencyStore((s) => s.currencyList.length);
+    const langEntry = hasLangEntry({ overseas: isOverseas(), langCount, currencyCount });
+    const showLangIcon = showHeaderLangIcon({ showLang, overseas: isOverseas(), langCount, currencyCount });
+    const selectLangRef = useRef<TigSelectLangRef>(null);
+    const handleclickLang = () => {
+        selectLangRef.current?.handleclickLang();
+    };
 
     const [showMenu, setShowMenu] = useState(false);
+    // 抽屉行：先收起抽屉再打开选择弹层（弹层挂在抽屉外，收起不卸载）
+    const handleDrawerLang = () => {
+        setShowMenu(false);
+        handleclickLang();
+    };
     const isHeaderActiveRef = useRef(true);
     const headerId = `common-header-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
@@ -164,6 +187,13 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                                     <View className="iconfont-h5 icon-gouwuche4" />
                                     {cartCount && cartCount > 0 ? <View className="corner-mark">{cartCount}</View> : null}
                                 </View>
+                                {showLangIcon ? (
+                                    <View className="lang-icon" onClick={handleclickLang}>
+                                        <View className="iconfont-h5 icon-diqiu">
+                                            <View className="lang-caret" />
+                                        </View>
+                                    </View>
+                                ) : null}
                             </View>
                         </View>
                     </View>
@@ -288,9 +318,25 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                                 </View>
                             </View>
                         </View>
+
+                        {langEntry ? (
+                            <View className="lang-menu common-box flex align-center justify-between" onClick={handleDrawerLang}>
+                                <View className="lang-menu-left flex align-center">
+                                    <View className="iconfont-h5 icon-diqiu" />
+                                    <View className="lang-menu-text">{t("国家/地区和语言")}</View>
+                                </View>
+                                <View className="category-icon">
+                                    <Image src={staticResource("common/right_arrows.png")} />
+                                </View>
+                            </View>
+                        ) : null}
                     </View>
                 </View>
             ) : null}
+
+            {/* 语言/币种选择弹层挂载（内置触发器隐藏，顶部图标与抽屉行经 ref 打开）；
+                入口不存在时不挂载，与 v6 测试口径一致 */}
+            {langEntry ? <TigSelectLang ref={selectLangRef} showLangBtn={false} /> : null}
         </>
     );
 });

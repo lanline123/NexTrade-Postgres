@@ -3,6 +3,7 @@ import { apiGet, clearToken, enterDemo, getToken, isDemo } from './api';
 import { applyAppearance, saveAppearance, type AppearanceSettings } from './theme';
 import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from './globalSettings';
 import AdminLayout, { type PageKey } from './layout/AdminLayout';
+import TwoFactorStepUpModal from './components/TwoFactorStepUpModal';
 import { ensureDecorateIconfonts } from './decorateIconfont';
 import {
   resolveMallUrl,
@@ -1907,6 +1908,7 @@ export default function App() {
         setAuthed(false);
       }}
     >
+      <TwoFactorStepUpModal />
       <Suspense fallback={<PageLoadingFallback />}>
       {page === 'aiAssistantManage' && <AiAssistant />}
       {page === 'aiAssistant' && <AiAssistant />}

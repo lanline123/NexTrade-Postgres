@@ -358,6 +358,12 @@ export default function Profile() {
                             </View>
                         </ProfileRow>
                     )}
+                    <ProfileRow label={t("两步验证")} onClick={() => goPages("/pages/user/security/twoFactor")}>
+                        <View className="el-input-id">
+                            {t("设置")}
+                            <View className="iconfont icon-xiangyou" />
+                        </View>
+                    </ProfileRow>
                     {/* #ifdef H5 */}
                     {process.env.TARO_ENV === "h5" && XClientType == "wechat" && (
                         <ProfileRow label={t("公众号绑定")}>

@@ -5,7 +5,25 @@ import { invalidateRefDataForApi } from './refData';
 export interface LoginResult {
   token: string;
   adminType?: string;
+  /** 双因素挑战（原版有 · v6.0.1）：为 true 时无 token，凭 ticket 完成第二步。 */
+  needTwoFactor?: boolean;
+  twoFactorTicket?: string;
 }
+
+/**
+ * 双因素 step-up（原版有 · v6.0.1）：敏感接口回业务码 5010 时，
+ * 由已挂载的二次验证弹窗收集动态/备用码，换取单次凭证后自动重试一次。
+ */
+export type StepUpHandler = () => Promise<{ code: string; codeType: 'totp' | 'backup' } | null>;
+
+let stepUpHandler: StepUpHandler | null = null;
+
+export function setStepUpHandler(handler: StepUpHandler | null) {
+  stepUpHandler = handler;
+}
+
+export const TWO_FACTOR_REQUIRED_CODE = 5010;
+export const TWO_FACTOR_STEP_UP_HEADER = 'X-Two-Factor-Token';
 
 /**
  * 根级契约路径（IM 客服域 `/im/**`）：原 Java 控制器 `@RequestMapping`
@@ -123,6 +141,29 @@ export async function loginMobile(mobile: string, mobileCode: string): Promise<L
   return json.data as LoginResult;
 }
 
+/** 登录第二步验证（动态码或备用码），成功返回正式登录结果。 */
+export async function loginTwoFactorVerify(
+  ticket: string,
+  code: string,
+  codeType: 'totp' | 'backup',
+): Promise<LoginResult> {
+  const csrf = await getCsrfToken();
+  const res = await fetch(`${API_BASE}/login/twoFactorVerify`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrf,
+    },
+    body: JSON.stringify({ ticket, code, codeType }),
+  });
+  const json = await readJson(res);
+  if (!res.ok || json.code !== 0) {
+    throw new LoginApiError(json.msg || '验证失败', typeof json.code === 'number' ? json.code : undefined);
+  }
+  return json.data as LoginResult;
+}
+
 export function getToken(): string {
   return localStorage.getItem('admin_access_token') || '';
 }
@@ -205,18 +246,49 @@ export async function apiGet<T>(path: string, params?: Record<string, unknown>):
   return json.data as T;
 }
 
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  if (!path.startsWith('/')) path = `/${path}`;
-  const res = await fetch(`${resolveBase(path)}${path}`, {
+/** 弹窗收集验证码并换取 step-up 凭证；用户取消返回 null。 */
+async function requestStepUpCredential(): Promise<string | null> {
+  if (!stepUpHandler) return null;
+  const input = await stepUpHandler();
+  if (!input) return null;
+  const res = await fetch(`${API_BASE}/authority/adminUser/twoFactor/stepUp`, {
     method: 'POST',
-    headers: requestHeaders(path, {
+    headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${getToken()}`,
       ...getContextHeaders(),
-    }),
-    body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    body: JSON.stringify({ code: input.code, codeType: input.codeType }),
   });
   const json = await readJson(res);
+  if (!res.ok || json.code !== 0) {
+    throw new Error(json.msg || '二次验证失败');
+  }
+  return (json.data?.stepUpToken as string) || null;
+}
+
+export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  if (!path.startsWith('/')) path = `/${path}`;
+  const doFetch = (extra: Record<string, string>) =>
+    fetch(`${resolveBase(path)}${path}`, {
+      method: 'POST',
+      headers: requestHeaders(path, {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getToken()}`,
+        ...getContextHeaders(),
+        ...extra,
+      }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  let res = await doFetch({});
+  let json = await readJson(res);
+  if (json.code === TWO_FACTOR_REQUIRED_CODE && stepUpHandler) {
+    const credential = await requestStepUpCredential();
+    if (credential) {
+      res = await doFetch({ [TWO_FACTOR_STEP_UP_HEADER]: credential });
+      json = await readJson(res);
+    }
+  }
   if (res.status === 401 || json.code === 401) {
     clearToken();
     window.location.reload();
@@ -232,16 +304,26 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 /** PUT 请求（与 apiPost 同信封/同鉴权头）。 */
 export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
   if (!path.startsWith('/')) path = `/${path}`;
-  const res = await fetch(`${resolveBase(path)}${path}`, {
-    method: 'PUT',
-    headers: requestHeaders(path, {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${getToken()}`,
-      ...getContextHeaders(),
-    }),
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = await readJson(res);
+  const doFetch = (extra: Record<string, string>) =>
+    fetch(`${resolveBase(path)}${path}`, {
+      method: 'PUT',
+      headers: requestHeaders(path, {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getToken()}`,
+        ...getContextHeaders(),
+        ...extra,
+      }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  let res = await doFetch({});
+  let json = await readJson(res);
+  if (json.code === TWO_FACTOR_REQUIRED_CODE && stepUpHandler) {
+    const credential = await requestStepUpCredential();
+    if (credential) {
+      res = await doFetch({ [TWO_FACTOR_STEP_UP_HEADER]: credential });
+      json = await readJson(res);
+    }
+  }
   if (res.status === 401 || json.code === 401) {
     clearToken();
     window.location.reload();
@@ -257,14 +339,24 @@ export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
 /** DELETE 请求（与 apiPost 同信封/同鉴权头）。 */
 export async function apiDelete<T>(path: string): Promise<T> {
   if (!path.startsWith('/')) path = `/${path}`;
-  const res = await fetch(`${resolveBase(path)}${path}`, {
-    method: 'DELETE',
-    headers: requestHeaders(path, {
-      Authorization: `Bearer ${getToken()}`,
-      ...getContextHeaders(),
-    }),
-  });
-  const json = await readJson(res);
+  const doFetch = (extra: Record<string, string>) =>
+    fetch(`${resolveBase(path)}${path}`, {
+      method: 'DELETE',
+      headers: requestHeaders(path, {
+        Authorization: `Bearer ${getToken()}`,
+        ...getContextHeaders(),
+        ...extra,
+      }),
+    });
+  let res = await doFetch({});
+  let json = await readJson(res);
+  if (json.code === TWO_FACTOR_REQUIRED_CODE && stepUpHandler) {
+    const credential = await requestStepUpCredential();
+    if (credential) {
+      res = await doFetch({ [TWO_FACTOR_STEP_UP_HEADER]: credential });
+      json = await readJson(res);
+    }
+  }
   if (res.status === 401 || json.code === 401) {
     clearToken();
     window.location.reload();

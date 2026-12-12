@@ -7,6 +7,7 @@ pub mod admin_user;
 pub mod auth;
 pub mod authority;
 pub mod permission;
+pub mod two_factor;
 
 use std::sync::Arc;
 

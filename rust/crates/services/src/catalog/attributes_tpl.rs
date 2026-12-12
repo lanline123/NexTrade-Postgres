@@ -121,6 +121,7 @@
 //! 本实现保持与 Java 相同的结构，未额外加 `AND shop_id = ?` 到 UPDATE
 //! （那样会改变「影响行数为 0」的语义）。见 `uncertain_points`。
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use nextrade_core::models::catalog::attributes_tpl::{
@@ -178,27 +179,49 @@ impl AttributesTplService {
         Ok(PageResult::new(total, list, &page))
     }
 
-    /// 按类目获取属性模板（对应 Java `AttributesTplServiceImpl#listByCategory`）。
+    /// 按类目获取属性模板（对应 v6 `AttributesTplServiceImpl#listByCategoryForShop`）。
     ///
-    /// 逐条对照 Java：
-    /// ```text
-    /// this.lambdaQuery()
-    ///     .eq(AttributesTpl::getShopId, Optional.ofNullable(HeaderUtils.getShopId()).orElse(0))
-    ///     .eq(AttributesTpl::getCategoryId, categoryId)
-    ///     .list()
-    /// ```
+    /// 【原版有·v6修复移植】v5.8.66 修复9：模板绑在上级分类时，子分类商品
+    /// 编辑选不到该模板。v6 改为沿 `category.parent_id` 向上收集
+    /// 「本级 + 全部上级」分类 ID（`visited` 防环），再以
+    /// `shop_id = ? AND category_id IN (…)` 查询；`shop_id` 作用域不变。
+    /// 本实现照此口径：全量分类（含 `is_show = 0`，v6 `getById` 不过滤
+    /// 可见性）建 `(category_id, parent_id)` 对后走纯函数
+    /// [`ancestor_category_ids`]（与 `product_manage::descendant_category_ids`
+    /// 的子孙展开互为镜像、同一入参形态）。
+    ///
+    /// 边界（与 v6 逐条一致）：
+    /// - `category_id <= 0` ⇒ 直接返回空列表，不查库。⚠️ 这与移植前
+    ///   「`category_id = 0` 精确匹配、能查到绑 0 的模板」不同，是 v6
+    ///   `while (currentId > 0)` + 空集返回 `List.of()` 的既定口径。
+    /// - `category_id` 不存在于分类表 ⇒ 集合只含其自身，绑在该孤儿 ID
+    ///   上的模板仍可查到（与移植前精确匹配一致）；链上某上级 ID 缺失
+    ///   时该 ID 同样入集后停步（v6 先入集、再 `getById` 判空）。
+    ///
     /// **不分页**（Java 返回 `List<AttributesTplDTO>`）、**无 ORDER BY**。
     ///
     /// ⚠️ 控制器上是 `@RequestParam @NotNull(message = "商品类目不能为空")
     /// Integer categoryId`，缺失时 Java 返回 400。本实现在路由层用
     /// `i32` 反序列化，缺失时 axum 直接 400（语义一致）。
-    /// 注意 `categoryId = 0` 是**合法**入参（`@NotNull` 不排除 0）。
+    /// 注意 `categoryId = 0` 是**合法**入参（`@NotNull` 不排除 0），
+    /// 只是按上条口径返回空列表。
     pub async fn list_by_category(
         &self,
         category_id: i32,
         shop_id: i32,
     ) -> Result<Vec<AttributesTplDTO>> {
-        let rows = self.repo().find_by_category(category_id, shop_id).await?;
+        if category_id <= 0 {
+            return Ok(Vec::new());
+        }
+        // visible_only = false：v6 沿 parentId 回溯不看 is_show，
+        // 隐藏的上级分类上绑的模板同样要带出来。
+        let cats = self.repos.catalog.category.find_categories(false).await?;
+        let pairs: Vec<(i32, i32)> = cats
+            .iter()
+            .map(|c| (c.category_id, c.parent_id))
+            .collect();
+        let category_ids = ancestor_category_ids(&pairs, category_id);
+        let rows = self.repo().find_by_categories(&category_ids, shop_id).await?;
         Ok(rows.iter().map(AttributesTplDTO::from).collect())
     }
 
@@ -533,6 +556,37 @@ impl AttributesTplService {
     }
 }
 
+/// 分类祖先收集（对应 v6 `AttributesTplServiceImpl#listByCategoryForShop`
+/// 的回溯段）：返回「自身 + 沿 `parent_id` 向上的全部上级」，自下而上顺序。
+///
+/// `all` 为 `(category_id, parent_id)` 全量分类（与
+/// `product_manage::descendant_category_ids` 同一入参形态、方向相反）。
+///
+/// 与 v6 逐条一致的边界：
+/// - `category_id <= 0` ⇒ 空集（调用方据此直接返回空列表）；
+/// - 自身或链上上级不在 `all` 中 ⇒ 该 ID 仍入集、随后停步
+///   （v6 先 `categoryIds.add(currentId)` 再 `getById` 判空 `break`）；
+/// - `parent_id <= 0`（含顶级约定值 0）⇒ 停步，0 本身不入集；
+/// - 父链成环（含自环）⇒ `visited` 命中即停，不重复、不死循环。
+#[must_use]
+pub fn ancestor_category_ids(all: &[(i32, i32)], category_id: i32) -> Vec<i32> {
+    if category_id <= 0 {
+        return Vec::new();
+    }
+    let parent_by_id: HashMap<i32, i32> = all.iter().copied().collect();
+    let mut out = Vec::new();
+    let mut visited: HashSet<i32> = HashSet::new();
+    let mut current = category_id;
+    while current > 0 && visited.insert(current) {
+        out.push(current);
+        match parent_by_id.get(&current) {
+            Some(parent_id) => current = *parent_id,
+            None => break,
+        }
+    }
+    out
+}
+
 /// 解析当前请求的店铺 ID（对应 Java `AttributesTplServiceImpl#currentShopId`）：
 /// `Optional.ofNullable(HeaderUtils.getShopId()).orElse(0)`。
 ///
@@ -761,5 +815,48 @@ mod tests {
 
         // 与「id不能为空」区分开（后者只在别处使用）
         assert_ne!(MSG_TPL_NOT_FOUND, MSG_ID_REQUIRED);
+    }
+
+    // ————————————————————— 纯逻辑：分类祖先收集（v6 修复9） —————————————————————
+
+    /// 本级 + 全部上级，自下而上；顶级分类的 `parent_id = 0` 不入集。
+    #[test]
+    fn ancestor_category_ids_collects_self_and_parents() {
+        // 1 ─ 2 ─ 4 ; 1 ─ 3 ; 9 为无关顶级
+        let all = vec![(1, 0), (2, 1), (3, 1), (4, 2), (9, 0)];
+        assert_eq!(ancestor_category_ids(&all, 4), vec![4, 2, 1]);
+        assert_eq!(ancestor_category_ids(&all, 3), vec![3, 1]);
+        assert_eq!(ancestor_category_ids(&all, 1), vec![1]);
+        assert_eq!(ancestor_category_ids(&all, 9), vec![9]);
+    }
+
+    /// `category_id <= 0` ⇒ 空集（v6 返回空列表，不查绑 0 的模板）。
+    #[test]
+    fn ancestor_category_ids_non_positive_is_empty() {
+        let all = vec![(1, 0), (2, 1)];
+        assert!(ancestor_category_ids(&all, 0).is_empty());
+        assert!(ancestor_category_ids(&all, -3).is_empty());
+        assert!(ancestor_category_ids(&[], 0).is_empty());
+    }
+
+    /// 分类不存在 ⇒ 只含自身（绑孤儿 ID 的模板仍可查，与移植前一致）；
+    /// 链上上级缺失 ⇒ 缺失 ID 入集后停步（v6 先入集再判空）。
+    #[test]
+    fn ancestor_category_ids_missing_category_keeps_id() {
+        let all = vec![(1, 0), (2, 99)];
+        assert_eq!(ancestor_category_ids(&all, 7), vec![7]);
+        assert_eq!(ancestor_category_ids(&all, 2), vec![2, 99]);
+        assert_eq!(ancestor_category_ids(&[], 5), vec![5]);
+    }
+
+    /// 父链成环（含自环）⇒ `visited` 停步，不重复、不死循环。
+    #[test]
+    fn ancestor_category_ids_cycle_is_guarded() {
+        // 1 ⇄ 2 互为父级；3 自环；4 ─ 5 ─ 6 ─ 5 长环
+        let all = vec![(1, 2), (2, 1), (3, 3), (4, 5), (5, 6), (6, 5)];
+        assert_eq!(ancestor_category_ids(&all, 1), vec![1, 2]);
+        assert_eq!(ancestor_category_ids(&all, 2), vec![2, 1]);
+        assert_eq!(ancestor_category_ids(&all, 3), vec![3]);
+        assert_eq!(ancestor_category_ids(&all, 4), vec![4, 5, 6]);
     }
 }

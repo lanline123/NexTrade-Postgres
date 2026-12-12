@@ -167,6 +167,18 @@ impl BalancePayService {
         if order.user_id != user_id {
             return Err(Error::Forbidden("无权支付该订单".into()));
         }
+        // v6 C2：未付拆单子单不得单独余额支付（父单未付清时子单
+        // 提前入账会与父单付清重复赠分、重复扣款）；请对父订单支付。
+        if let Some(parent_id) = order.parent_order_id.filter(|p| *p > 0) {
+            if let Ok(Some(parent)) = self.repos.trade.order.find_by_id(parent_id).await {
+                if !parent.is_paid() {
+                    return Err(Error::biz(
+                        400,
+                        "拆单子单不能单独支付，请对父订单支付",
+                    ));
+                }
+            }
+        }
         if order.is_paid() {
             return Err(Error::biz(400, "订单已支付"));
         }

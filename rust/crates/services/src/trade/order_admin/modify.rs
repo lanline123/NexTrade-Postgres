@@ -434,6 +434,10 @@ impl OrderAdminService {
             .find_order(id)
             .await?
             .ok_or_else(|| Error::biz_msg("订单不存在"))?;
+        // v6 B11：供应商订单配送信息由供应商维护，后台不得修改
+        if order.vendor_id.is_some_and(|v| v > 0) {
+            return Err(Error::biz_msg("供应商订单不支持修改配送信息"));
+        }
         let actions = self.order_actions(&order).await?;
         if !actions.modify_shipping_info {
             return Err(Error::biz_msg("订单状态错误"));

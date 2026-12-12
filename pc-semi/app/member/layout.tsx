@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import MemberAuthGuard from '@/components/MemberAuthGuard';
+import { TwoFactorStepUpModal } from '@/components/TwoFactorClient';
 
 export const metadata: Metadata = { title: '会员中心', robots: { index: false, follow: false } };
 
@@ -11,5 +12,10 @@ export const metadata: Metadata = { title: '会员中心', robots: { index: fals
  * 见 (shell)/page.tsx），每页只下发本域用到的切片。
  */
 export default function SegmentLayout({ children }: { children: React.ReactNode }) {
-  return <MemberAuthGuard>{children}</MemberAuthGuard>;
+  return (
+    <MemberAuthGuard>
+      {children}
+      <TwoFactorStepUpModal />
+    </MemberAuthGuard>
+  );
 }

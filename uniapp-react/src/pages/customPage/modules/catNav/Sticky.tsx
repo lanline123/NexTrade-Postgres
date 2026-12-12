@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { View, Image, ScrollView } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import ImageSearchEntry from "@/components/imageSearchEntry";
+import { HeaderLangEntryContext, showModuleLangEntry } from "@/components/mainHeader/langEntry";
 import TigSelectLang from "@/components/tig/tig-select-lang/TigSelectLang";
 import { usecatnavStore } from "@/store/catnav";
 import { useConfigStore } from "@/store/config";
@@ -32,6 +33,9 @@ export default function CatNavSticky({ module, scrollTop = 0, onChangeCatNav, on
     const navHeight = useConfigStore((s) => s.navHeight);
     const previewId = useConfigStore((s) => s.previewId);
     const capsuleWidth = useConfigStore((s) => s.menuButtonInfo.width);
+    // 去重【原版有·v5.8.67】：首页顶部入口占位时模块入口让位；无 Provider 默认 false
+    const hasHeaderLangEntry = useContext(HeaderLangEntryContext);
+    const showModuleLang = showModuleLangEntry({ overseas: isOverseas(), hasHeaderLangEntry });
 
     const navItemStyle = useMemo(
         () => ({
@@ -113,7 +117,7 @@ export default function CatNavSticky({ module, scrollTop = 0, onChangeCatNav, on
                                             <ImageSearchEntry />
                                         </View>
                                     </View>
-                                    {isOverseas() && <TigSelectLang />}
+                                    {showModuleLang && <TigSelectLang />}
                                 </View>
                             </View>
 

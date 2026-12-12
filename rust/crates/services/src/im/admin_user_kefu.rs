@@ -34,6 +34,11 @@ use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::im::admin_user_kefu::AdminUserKefuRepository;
 use nextrade_infrastructure::db::Repositories;
 
+/// `is_using` 语义为「是否停用」：0=启用、1=停用。创建客服未显式
+/// 传 `isUsing` 时默认启用（v6 前端表单默认 `isUsing: 0`，后端空值
+/// 落库亦为列默认 0）；此前默认 1 会把新建客服账号与绑定一并停用。
+const DEFAULT_IS_USING: i32 = 0;
+
 /// 客服人员管理 域服务。
 pub struct AdminUserKefuService {
     repos: Arc<Repositories>,
@@ -127,11 +132,14 @@ impl AdminUserKefuService {
                 .email
                 .clone()
                 .unwrap_or_else(|| admin.email.clone());
-            let is_using = dto.is_using.unwrap_or(1);
+            // 新绑定默认启用；已有管理员本体未显式传值时保留其原状态，
+            // 不因被加为客服而被停用（旧默认 1）或被擅自重新启用。
+            let binding_is_using = dto.is_using.unwrap_or(DEFAULT_IS_USING);
+            let admin_is_using = dto.is_using.unwrap_or(admin.is_using);
             let now = now_secs();
             self.repo()
                 .update_admin(
-                    admin.admin_id, username, mobile, &email, &avatar, is_using,
+                    admin.admin_id, username, mobile, &email, &avatar, admin_is_using,
                     Some(role.role_id),
                 )
                 .await?;
@@ -144,7 +152,7 @@ impl AdminUserKefuService {
                     username,
                     &email,
                     &avatar,
-                    is_using,
+                    binding_is_using,
                     Some(role.role_id),
                     now,
                 )
@@ -154,7 +162,7 @@ impl AdminUserKefuService {
             .avatar
             .clone()
             .unwrap_or_else(|| default_avatar(mobile));
-        let is_using = dto.is_using.unwrap_or(1);
+        let is_using = dto.is_using.unwrap_or(DEFAULT_IS_USING);
         let now = now_secs();
         let email = dto.email.clone().unwrap_or_default();
         let admin_id = i32::try_from(
@@ -362,6 +370,17 @@ mod tests {
         let j = serde_json::to_value(&vo).unwrap();
         assert_eq!(j["adminId"], 9);
         assert_eq!(j["authList"][0], "all");
+    }
+
+    #[test]
+    fn create_default_is_using_is_enabled() {
+        // is_using 语义为「是否停用」：默认须为 0（启用），写 1 即
+        // 新建客服账号与绑定一并停用。
+        assert_eq!(DEFAULT_IS_USING, 0);
+        let dto_is_using: Option<i32> = None;
+        assert_eq!(dto_is_using.unwrap_or(DEFAULT_IS_USING), 0);
+        // 显式传值仍以调用方为准（可主动建停用客服）。
+        assert_eq!(Some(1).unwrap_or(DEFAULT_IS_USING), 1);
     }
 
     #[test]

@@ -217,7 +217,17 @@ impl ConfigClientService {
 
         // 4. 装修数据 + headerStyle
         let (decorate_page_module, header_style) = if let Some(preview_id) = q.preview_id {
-            let row = self.repos.system.config_client.find_decorate_by_id(preview_id).await?;
+            // 归属隔离【原版有·v6修复移植】：公开 previewId 只限平台页
+            // （shop_id = 0），店铺页不得经配置接口枚举读取 pageModule；
+            // 跨归属与不存在同口径（pageModule 为空）。数据源口径不变
+            // （v6 此处亦只读已发布 data，不读草稿）。
+            let row = self
+                .repos
+                .system
+                .config_client
+                .find_decorate_by_id(preview_id)
+                .await?
+                .filter(|d| crate::content::decorate::preview_belongs_to_platform(d.shop_id));
             // previewId 分支 **不计算** headerStyle（Java 只在 else 分支里算），
             // 保持初值 1。
             (page_module_of(row.as_ref()), DEFAULT_HEADER_STYLE)
@@ -477,7 +487,12 @@ impl ConfigClientService {
         let decorate_page_config = if let Some(preview_id) = q.preview_id {
             // Java `getPcIndexDecoratePageConfig(id)`：
             // `getOne(eq(decorate_id, id))` 再取 `pageModule`。
-            let row = decorates.find_decorate_by_id(preview_id).await?;
+            // 归属隔离【原版有·v6修复移植】：只限平台页（shop_id = 0），
+            // 跨归属与不存在同口径（pageModule 为空）；只读已发布 data。
+            let row = decorates
+                .find_decorate_by_id(preview_id)
+                .await?
+                .filter(|d| crate::content::decorate::preview_belongs_to_platform(d.shop_id));
             page_module_of(row.as_ref())
         } else {
             // Java 无 id 分支：`shop_id=0 AND decorate_type=H5(1) AND

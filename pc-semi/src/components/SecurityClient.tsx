@@ -5,6 +5,7 @@ import { Button, Modal, Toast } from '@douyinfe/semi-ui';
 import Right from '@icon-park/react/es/icons/Right';
 import { apiGet, apiPost } from '@/lib/client-api';
 import { SecurityFormSkeleton } from './MemberLoadingSkeleton';
+import TwoFactorPanel from './TwoFactorClient';
 
 import { useTranslation } from 'react-i18next';
 interface UserInfo { mobile?: string; email?: string; }
@@ -218,6 +219,7 @@ export default function SecurityClient() {
                 <Right size={24} />
               </div>
             </li>
+            <TwoFactorPanel />
             <li className="col">
               <div className="title">{t('登录密码')}</div>
               <div className="input-box">

@@ -153,12 +153,35 @@ async fn del_account(
 }
 
 /// `POST /api/user/withdrawApply/apply`：余额提现申请。
+/// 双因素 step-up 守卫（原版有 · v6.0.1）：提现/佣金提现须二次验证，
+/// 未绑定/开关关闭直接放行。
+async fn require_two_factor_step_up(
+    state: &PublicState,
+    user_id: i32,
+    headers: &axum::http::HeaderMap,
+) -> Result<(), AppError> {
+    let token = headers
+        .get(nextrade_services::identity::two_factor::STEP_UP_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    nextrade_services::identity::two_factor::TwoFactorService::new(state.repos.clone())
+        .require_step_up(
+            nextrade_services::identity::two_factor::OwnerType::User,
+            user_id,
+            token.as_deref(),
+        )
+        .await?;
+    Ok(())
+}
+
 async fn apply(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
+    headers: axum::http::HeaderMap,
     Json(dto): Json<WithdrawApplyDTO>,
 ) -> ApiResult<()> {
     let user_id = current_user(auth)?;
+    require_two_factor_step_up(&state, user_id, &headers).await?;
     state.payment.with_draw_apply_client.apply(user_id, &dto).await?;
     ok(())
 }
@@ -167,9 +190,11 @@ async fn apply(
 async fn apply_commission(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
+    headers: axum::http::HeaderMap,
     Json(dto): Json<WithdrawApplyDTO>,
 ) -> ApiResult<()> {
     let user_id = current_user(auth)?;
+    require_two_factor_step_up(&state, user_id, &headers).await?;
     state.payment.with_draw_apply_client.apply_commission(user_id, &dto).await?;
     ok(())
 }

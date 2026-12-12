@@ -29,6 +29,14 @@ const IM_MESSAGE_COLUMNS: &str = "id, conversation_id, content, message_type, \"
 /// 列表 / 发送 VO 需要的消息行（复用实体）。
 pub type MessageRow = ImMessage;
 
+/// 客服在指定店铺是否在线的判定 SQL（v6 `ImMessageServiceImpl#isServantOnline(servantId, shopId)`）。
+///
+/// 同一管理员在不同店铺各有一条 `im_servant` 记录、状态互相独立，
+/// 必须同时按 `servant_id` 与 `shop_id` 判定；平台店 `shop_id = 0` 同样精确匹配，
+/// 不得省略店铺条件（省略会把 A 店在线误判为 B 店在线、离线不改派）。
+const IS_SERVANT_ONLINE_SQL: &str =
+    "SELECT COUNT(*) AS total FROM im_servant WHERE servant_id = $1 AND shop_id = $2 AND status = 1";
+
 /// 用户简信息（Java `ImMessageListVO.UserVO` 装配来源）。
 #[derive(Debug, Clone, Default, FromRow)]
 pub struct UserBrief {
@@ -322,10 +330,18 @@ impl ImMessageRepository {
         .map_err(map_err)
     }
 
-    /// 客服是否在线（Java `isServantOnline`：`servant_id = ? AND status = 1`）。
-    pub async fn is_servant_online(&self, servant_id: i32) -> Result<bool> {
-        let row = sqlx::query("SELECT COUNT(*) AS total FROM im_servant WHERE servant_id = $1 AND status = 1")
+    /// 客服在指定店铺是否在线（v6 `isServantOnline(servantId, shopId)`：
+    /// `servant_id = ? AND shop_id = ? AND status = 1`）。
+    ///
+    /// `shop_id` 为会话所属店铺，平台店传 `0` 精确匹配平台客服记录；
+    /// `servant_id <= 0`（v6 的 null / 非正数）直接判离线、不查库。
+    pub async fn is_servant_online(&self, servant_id: i32, shop_id: i32) -> Result<bool> {
+        if !servant_online_guard(servant_id) {
+            return Ok(false);
+        }
+        let row = sqlx::query(IS_SERVANT_ONLINE_SQL)
             .bind(servant_id)
+            .bind(shop_id)
             .fetch_one(&self.pool)
             .await
             .map_err(map_err)?;
@@ -488,6 +504,12 @@ impl ImMessageRepository {
     }
 }
 
+/// 在线判定前置守卫（v6 `isServantOnline`：`servantId == null || servantId <= 0`
+/// 直接返回不在线）。Rust 侧 `servant_id` 非空，`<= 0` 即未分配 / 无效客服。
+fn servant_online_guard(servant_id: i32) -> bool {
+    servant_id > 0
+}
+
 /// 收集列表 WHERE 的绑定值（顺序须与 `page_messages` 拼接的 WHERE 片段一致）。
 fn list_bind_values(f: &MessageListFilter) -> Vec<i32> {
     let mut v = Vec::new();
@@ -536,6 +558,23 @@ mod tests {
     fn placeholders_expand() {
         assert_eq!(placeholders(1), "?");
         assert_eq!(placeholders(3), "?,?,?");
+    }
+
+    #[test]
+    fn is_servant_online_sql_scopes_to_shop() {
+        // 按店判定三条件齐全且占位顺序与 bind(servant_id).bind(shop_id) 一致；
+        // 平台店 shop_id=0 靠 $2 精确绑定，不存在省略店铺条件的分支。
+        assert_eq!(
+            IS_SERVANT_ONLINE_SQL,
+            "SELECT COUNT(*) AS total FROM im_servant WHERE servant_id = $1 AND shop_id = $2 AND status = 1"
+        );
+    }
+
+    #[test]
+    fn servant_online_guard_rejects_unassigned() {
+        assert!(!servant_online_guard(0));
+        assert!(!servant_online_guard(-1));
+        assert!(servant_online_guard(1));
     }
 
     #[test]

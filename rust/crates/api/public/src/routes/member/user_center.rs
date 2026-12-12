@@ -67,6 +67,26 @@ use nextrade_security::web::{ok, require_auth, ApiResult, AppError, AuthUser};
 
 use crate::PublicState;
 
+/// 双因素 step-up 守卫（原版有 · v6.0.1）：未绑定/开关关闭直接放行。
+async fn require_two_factor_step_up(
+    state: &PublicState,
+    user_id: i32,
+    headers: &HeaderMap,
+) -> Result<(), AppError> {
+    let token = headers
+        .get(nextrade_services::identity::two_factor::STEP_UP_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    nextrade_services::identity::two_factor::TwoFactorService::new(state.repos.clone())
+        .require_step_up(
+            nextrade_services::identity::two_factor::OwnerType::User,
+            user_id,
+            token.as_deref(),
+        )
+        .await?;
+    Ok(())
+}
+
 /// 用户中心域前台路由（挂载于 `/api` 下）。
 pub fn routes(state: &PublicState) -> Router<PublicState> {
     let authorized = Router::new()
@@ -236,8 +256,20 @@ async fn credit_detail(
 async fn update_information(
     State(state): State<PublicState>,
     Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
     Json(dto): Json<UpdateInformationDTO>,
 ) -> ApiResult<&'static str> {
+    // 改手机号/邮箱（确有变更）须 step-up（v6 updateInformation 口径）。
+    let contact_changed = match state.member.user.find(auth.id).await? {
+        Some(current) => {
+            dto.mobile.as_deref().is_some_and(|m| m != current.mobile)
+                || dto.email.as_deref().is_some_and(|e| e != current.email)
+        }
+        None => false,
+    };
+    if contact_changed {
+        require_two_factor_step_up(&state, auth.id, &headers).await?;
+    }
     state.member.user_center.update_information(auth.id, &dto).await?;
     ok("更新成功")
 }
@@ -277,8 +309,10 @@ async fn send_mobile_code_by_modify_password(
 async fn check_modify_password_mobile_code(
     State(state): State<PublicState>,
     Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
     Json(dto): Json<CheckModifyPasswordDTO>,
 ) -> ApiResult<&'static str> {
+    require_two_factor_step_up(&state, auth.id, &headers).await?;
     state.member.user_center
         .check_modify_password_mobile_code(auth.id, &dto)
         .await?;
@@ -352,8 +386,10 @@ async fn send_email_code_by_modify_email(
 async fn modify_mobile(
     State(state): State<PublicState>,
     Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
     Json(param): Json<ModifyMobileParam>,
 ) -> ApiResult<&'static str> {
+    require_two_factor_step_up(&state, auth.id, &headers).await?;
     state.member.user_center.modify_mobile(auth.id, &param).await?;
     ok("手机号修改成功")
 }
@@ -365,8 +401,10 @@ async fn modify_mobile(
 async fn modify_email(
     State(state): State<PublicState>,
     Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
     Json(param): Json<ModifyEmailParam>,
 ) -> ApiResult<&'static str> {
+    require_two_factor_step_up(&state, auth.id, &headers).await?;
     state.member.user_center.modify_email(auth.id, &param).await?;
     ok("邮箱修改成功")
 }
@@ -404,8 +442,13 @@ async fn email_validate_new(
 async fn email_validate(
     State(state): State<PublicState>,
     Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
     Json(dto): Json<CheckEmailModifyDTO>,
 ) -> ApiResult<&'static str> {
+    // type > 0 直接改绑邮箱时须 step-up（v6 emailValidate 口径）。
+    if dto.type_.is_some_and(|v| v > 0) {
+        require_two_factor_step_up(&state, auth.id, &headers).await?;
+    }
     state.member.user_center.email_validate(auth.id, &dto).await?;
     ok("验证通过")
 }

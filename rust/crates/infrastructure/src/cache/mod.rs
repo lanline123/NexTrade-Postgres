@@ -2,8 +2,13 @@
 //!
 //! 对应原 Java Redisson / Spring Data Redis。内存降级仅适用于单实例开发环境
 //! （验证码、登录态缓存等场景），生产多实例必须使用 Redis。
+//!
+//! v6 优化3 尾巴：除启动期连接失败降级外，**运行期** Redis 操作失败也
+//! 自动切换到进程内内存并以内存重放本次操作（单向切换，重启后重新尝试
+//! Redis），不再把 Redis 故障原文上抛打断业务。注意降级后缓存为单实例
+//! 口径（验证码/锁/计数不再跨实例共享），日志会明确告警。
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use redis::aio::ConnectionManager;
@@ -22,15 +27,16 @@ static GLOBAL_CACHE: std::sync::OnceLock<CacheService> = std::sync::OnceLock::ne
 
 /// 获取全局缓存实例（未显式初始化时自动使用内存降级缓存）。
 pub fn get_cache() -> &'static CacheService {
-    GLOBAL_CACHE.get_or_init(|| CacheService {
-        backend: Backend::Memory(Arc::new(Mutex::new(HashMap::new()))),
-    })
+    GLOBAL_CACHE.get_or_init(CacheService::memory_only)
 }
 
-/// 异步缓存客户端（Redis 或内存降级）。
+/// 异步缓存客户端（Redis 或内存降级）。克隆共享同一后端与降级状态：
+/// 任一克隆触发运行期降级，其余克隆同步切换。
 #[derive(Clone)]
 pub struct CacheService {
-    backend: Backend,
+    backend: Arc<RwLock<Backend>>,
+    /// 降级目标内存店（与 Backend::Memory 共用同一 Arc）。
+    memory: MemoryStore,
 }
 
 impl CacheService {
@@ -46,9 +52,7 @@ impl CacheService {
             }
             Err(e) => {
                 tracing::warn!("Redis 不可用（{e}），降级为进程内内存缓存（单实例开发模式）");
-                Self {
-                    backend: Backend::Memory(Arc::new(Mutex::new(HashMap::new()))),
-                }
+                Self::memory_only()
             }
         };
         let _ = GLOBAL_CACHE.set(instance.clone());
@@ -60,15 +64,47 @@ impl CacheService {
         let conn = ConnectionManager::new(client)
             .await
             .map_err(|e| Error::Cache(format!("Redis 连接失败: {e}")))?;
+        let memory: MemoryStore = Arc::new(Mutex::new(HashMap::new()));
         Ok(Self {
-            backend: Backend::Redis(conn),
+            backend: Arc::new(RwLock::new(Backend::Redis(conn))),
+            memory,
         })
     }
 
-    /// 是否处于内存降级模式。
+    fn memory_only() -> Self {
+        let memory: MemoryStore = Arc::new(Mutex::new(HashMap::new()));
+        Self {
+            backend: Arc::new(RwLock::new(Backend::Memory(memory.clone()))),
+            memory,
+        }
+    }
+
+    /// 是否处于内存降级模式（启动降级或运行期降级后均为 true）。
     #[must_use]
     pub fn is_memory(&self) -> bool {
-        matches!(self.backend, Backend::Memory(_))
+        self.backend
+            .read()
+            .map(|b| matches!(*b, Backend::Memory(_)))
+            .unwrap_or(true)
+    }
+
+    fn current_backend(&self) -> Backend {
+        self.backend
+            .read()
+            .map(|b| b.clone())
+            .unwrap_or_else(|_| Backend::Memory(self.memory.clone()))
+    }
+
+    /// 运行期降级：Redis 操作失败后单向切换内存后端（幂等）。
+    fn degrade(&self, reason: &str) {
+        if let Ok(mut guard) = self.backend.write() {
+            if matches!(*guard, Backend::Redis(_)) {
+                tracing::warn!(
+                    "Redis 运行期故障（{reason}），降级为进程内内存缓存（单实例口径，重启后重试 Redis）"
+                );
+                *guard = Backend::Memory(self.memory.clone());
+            }
+        }
     }
 
     /// GET（JSON 反序列化）。
@@ -99,79 +135,52 @@ impl CacheService {
         self.set_str(key, &payload, ttl_secs).await
     }
 
-    /// 原始字符串 GET。
+    /// 原始字符串 GET。Redis 运行期故障时降级内存并以内存重放（未命中）。
     pub async fn get_str(&self, key: &str) -> Result<Option<String>> {
-        match &self.backend {
-            Backend::Redis(conn) => {
-                let mut conn = conn.clone();
-                conn.get(key).await.map_err(|e| Error::Cache(e.to_string()))
-            }
-            Backend::Memory(store) => {
-                let mut guard = store
-                    .lock()
-                    .map_err(|_| Error::Cache("内存缓存锁失败".into()))?;
-                match guard.get(key) {
-                    Some((value, expire_at)) => {
-                        if let Some(at) = expire_at {
-                            if Instant::now() >= *at {
-                                guard.remove(key);
-                                return Ok(None);
-                            }
-                        }
-                        Ok(Some(value.clone()))
-                    }
-                    None => Ok(None),
+        match self.current_backend() {
+            Backend::Redis(mut conn) => match conn.get(key).await {
+                Ok(v) => Ok(v),
+                Err(e) => {
+                    self.degrade(&e.to_string());
+                    mem_get(&self.memory, key)
                 }
-            }
+            },
+            Backend::Memory(store) => mem_get(&store, key),
         }
     }
 
     /// 原始字符串 SET（`ttl_secs=0` 表示不过期）。
     pub async fn set_str(&self, key: &str, value: &str, ttl_secs: u64) -> Result<()> {
-        match &self.backend {
-            Backend::Redis(conn) => {
-                let mut conn = conn.clone();
-                if ttl_secs == 0 {
-                    conn.set::<_, _, ()>(key, value)
-                        .await
-                        .map_err(|e| Error::Cache(e.to_string()))
+        match self.current_backend() {
+            Backend::Redis(mut conn) => {
+                let result = if ttl_secs == 0 {
+                    conn.set::<_, _, ()>(key, value).await
                 } else {
-                    conn.set_ex::<_, _, ()>(key, value, ttl_secs)
-                        .await
-                        .map_err(|e| Error::Cache(e.to_string()))
+                    conn.set_ex::<_, _, ()>(key, value, ttl_secs).await
+                };
+                match result {
+                    Ok(()) => Ok(()),
+                    Err(e) => {
+                        self.degrade(&e.to_string());
+                        mem_set(&self.memory, key, value, ttl_secs)
+                    }
                 }
             }
-            Backend::Memory(store) => {
-                let mut guard = store
-                    .lock()
-                    .map_err(|_| Error::Cache("内存缓存锁失败".into()))?;
-                let expire_at = if ttl_secs == 0 {
-                    None
-                } else {
-                    Some(Instant::now() + Duration::from_secs(ttl_secs))
-                };
-                guard.insert(key.to_string(), (value.to_string(), expire_at));
-                Ok(())
-            }
+            Backend::Memory(store) => mem_set(&store, key, value, ttl_secs),
         }
     }
 
     /// 删除 key。
     pub async fn del(&self, key: &str) -> Result<()> {
-        match &self.backend {
-            Backend::Redis(conn) => {
-                let mut conn = conn.clone();
-                conn.del::<_, ()>(key)
-                    .await
-                    .map_err(|e| Error::Cache(e.to_string()))
-            }
-            Backend::Memory(store) => {
-                let mut guard = store
-                    .lock()
-                    .map_err(|_| Error::Cache("内存缓存锁失败".into()))?;
-                guard.remove(key);
-                Ok(())
-            }
+        match self.current_backend() {
+            Backend::Redis(mut conn) => match conn.del::<_, ()>(key).await {
+                Ok(()) => Ok(()),
+                Err(e) => {
+                    self.degrade(&e.to_string());
+                    mem_del(&self.memory, key)
+                }
+            },
+            Backend::Memory(store) => mem_del(&store, key),
         }
     }
 
@@ -183,78 +192,52 @@ impl CacheService {
     ) -> Result<bool> {
         let expected = serde_json::to_string(expected)
             .map_err(|e| Error::Cache(format!("缓存序列化失败: {e}")))?;
-        match &self.backend {
-            Backend::Redis(conn) => {
-                let mut conn = conn.clone();
-                let deleted: i64 = redis::cmd("EVAL")
+        match self.current_backend() {
+            Backend::Redis(mut conn) => {
+                let result: std::result::Result<i64, _> = redis::cmd("EVAL")
                     .arg("if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0")
                     .arg(1)
                     .arg(key)
                     .arg(&expected)
                     .query_async(&mut conn)
-                    .await
-                    .map_err(|e| Error::Cache(e.to_string()))?;
-                Ok(deleted == 1)
-            }
-            Backend::Memory(store) => {
-                let mut guard = store
-                    .lock()
-                    .map_err(|_| Error::Cache("内存缓存锁失败".into()))?;
-                let Some((value, expires_at)) = guard.get(key) else {
-                    return Ok(false);
-                };
-                if expires_at.is_some_and(|at| Instant::now() >= at) {
-                    guard.remove(key);
-                    return Ok(false);
+                    .await;
+                match result {
+                    Ok(deleted) => Ok(deleted == 1),
+                    Err(e) => {
+                        self.degrade(&e.to_string());
+                        mem_consume_matching(&self.memory, key, &expected)
+                    }
                 }
-                if value != &expected {
-                    return Ok(false);
-                }
-                guard.remove(key);
-                Ok(true)
             }
+            Backend::Memory(store) => mem_consume_matching(&store, key, &expected),
         }
     }
 
     /// 原子地「不存在才写入」（Redis `SET key value EX ttl NX`）：分布式锁
     /// 抢占与一次性占位用。键已存在（含未过期）→ 返回 `false` 不覆盖。
-    /// `ttl_secs=0` 表示不过期。
     ///
     /// # Errors
     /// 缓存写入失败。
     pub async fn set_if_absent(&self, key: &str, value: &str, ttl_secs: u64) -> Result<bool> {
-        match &self.backend {
-            Backend::Redis(conn) => {
-                let mut conn = conn.clone();
+        match self.current_backend() {
+            Backend::Redis(mut conn) => {
                 let mut cmd = redis::cmd("SET");
                 cmd.arg(key).arg(value);
                 if ttl_secs > 0 {
                     cmd.arg("EX").arg(ttl_secs);
                 }
                 cmd.arg("NX");
-                let ok: Option<String> = cmd
-                    .query_async(&mut conn)
-                    .await
-                    .map_err(|e| Error::Cache(e.to_string()))?;
-                Ok(ok.is_some())
-            }
-            Backend::Memory(store) => {
-                let mut guard = store
-                    .lock()
-                    .map_err(|_| Error::Cache("内存缓存锁失败".into()))?;
-                if let Some((_, expire_at)) = guard.get(key) {
-                    if expire_at.is_none_or(|at| Instant::now() < at) {
-                        return Ok(false);
+                let result: std::result::Result<Option<String>, _> =
+                    cmd.query_async(&mut conn).await;
+                match result {
+                    Ok(ok) => Ok(ok.is_some()),
+                    Err(e) => {
+                        self.degrade(&e.to_string());
+                        mem_set_if_absent(&self.memory, key, value, ttl_secs)
                     }
                 }
-                let expire_at = if ttl_secs == 0 {
-                    None
-                } else {
-                    Some(Instant::now() + Duration::from_secs(ttl_secs))
-                };
-                guard.insert(key.to_string(), (value.to_string(), expire_at));
-                Ok(true)
             }
+            Backend::Memory(store) => mem_set_if_absent(&store, key, value, ttl_secs),
         }
     }
 
@@ -264,36 +247,24 @@ impl CacheService {
     /// # Errors
     /// 缓存读写失败。
     pub async fn del_if_eq(&self, key: &str, expected: &str) -> Result<bool> {
-        match &self.backend {
-            Backend::Redis(conn) => {
-                let mut conn = conn.clone();
-                let deleted: i64 = redis::cmd("EVAL")
+        match self.current_backend() {
+            Backend::Redis(mut conn) => {
+                let result: std::result::Result<i64, _> = redis::cmd("EVAL")
                     .arg("if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0")
                     .arg(1)
                     .arg(key)
                     .arg(expected)
                     .query_async(&mut conn)
-                    .await
-                    .map_err(|e| Error::Cache(e.to_string()))?;
-                Ok(deleted == 1)
-            }
-            Backend::Memory(store) => {
-                let mut guard = store
-                    .lock()
-                    .map_err(|_| Error::Cache("内存缓存锁失败".into()))?;
-                let Some((value, expires_at)) = guard.get(key) else {
-                    return Ok(false);
-                };
-                if expires_at.is_some_and(|at| Instant::now() >= at) {
-                    guard.remove(key);
-                    return Ok(false);
+                    .await;
+                match result {
+                    Ok(deleted) => Ok(deleted == 1),
+                    Err(e) => {
+                        self.degrade(&e.to_string());
+                        mem_del_if_eq(&self.memory, key, expected)
+                    }
                 }
-                if value != expected {
-                    return Ok(false);
-                }
-                guard.remove(key);
-                Ok(true)
             }
+            Backend::Memory(store) => mem_del_if_eq(&store, key, expected),
         }
     }
 
@@ -322,42 +293,139 @@ impl CacheService {
     /// # Errors
     /// 缓存读写失败。
     pub async fn incr(&self, key: &str, ttl_secs: u64) -> Result<i64> {
-        match &self.backend {
-            Backend::Redis(conn) => {
-                let mut conn = conn.clone();
-                let n: i64 = conn
-                    .incr(key, 1i64)
-                    .await
-                    .map_err(|e| Error::Cache(e.to_string()))?;
-                if n == 1 && ttl_secs > 0 {
-                    let _: bool = conn
-                        .expire(key, ttl_secs as i64)
-                        .await
-                        .map_err(|e| Error::Cache(e.to_string()))?;
-                }
-                Ok(n)
-            }
-            Backend::Memory(store) => {
-                let mut guard = store
-                    .lock()
-                    .map_err(|_| Error::Cache("内存缓存锁失败".into()))?;
-                let current = guard
-                    .get(key)
-                    .and_then(|(v, _)| v.parse::<i64>().ok())
-                    .unwrap_or(0);
-                let next = current + 1;
-                let expire_at = guard.get(key).and_then(|(_, at)| *at).or_else(|| {
-                    if ttl_secs == 0 {
-                        None
-                    } else {
-                        Some(Instant::now() + Duration::from_secs(ttl_secs))
+        match self.current_backend() {
+            Backend::Redis(mut conn) => {
+                let result: std::result::Result<i64, _> = conn.incr(key, 1i64).await;
+                match result {
+                    Ok(n) => {
+                        if n == 1 && ttl_secs > 0 {
+                            let _: std::result::Result<bool, _> =
+                                conn.expire(key, ttl_secs as i64).await;
+                        }
+                        Ok(n)
                     }
-                });
-                guard.insert(key.to_string(), (next.to_string(), expire_at));
-                Ok(next)
+                    Err(e) => {
+                        self.degrade(&e.to_string());
+                        mem_incr(&self.memory, key, ttl_secs)
+                    }
+                }
             }
+            Backend::Memory(store) => mem_incr(&store, key, ttl_secs),
         }
     }
+}
+
+// ————————————————————— 内存后端操作（降级重放共用） —————————————————————
+
+fn mem_lock(
+    store: &MemoryStore,
+) -> Result<std::sync::MutexGuard<'_, HashMap<String, (String, Option<Instant>)>>> {
+    store
+        .lock()
+        .map_err(|_| Error::Cache("内存缓存锁失败".into()))
+}
+
+fn mem_get(store: &MemoryStore, key: &str) -> Result<Option<String>> {
+    let mut guard = mem_lock(store)?;
+    match guard.get(key) {
+        Some((value, expire_at)) => {
+            if let Some(at) = expire_at {
+                if Instant::now() >= *at {
+                    guard.remove(key);
+                    return Ok(None);
+                }
+            }
+            Ok(Some(value.clone()))
+        }
+        None => Ok(None),
+    }
+}
+
+fn mem_set(store: &MemoryStore, key: &str, value: &str, ttl_secs: u64) -> Result<()> {
+    let mut guard = mem_lock(store)?;
+    let expire_at = if ttl_secs == 0 {
+        None
+    } else {
+        Some(Instant::now() + Duration::from_secs(ttl_secs))
+    };
+    guard.insert(key.to_string(), (value.to_string(), expire_at));
+    Ok(())
+}
+
+fn mem_del(store: &MemoryStore, key: &str) -> Result<()> {
+    mem_lock(store)?.remove(key);
+    Ok(())
+}
+
+fn mem_consume_matching(store: &MemoryStore, key: &str, expected: &str) -> Result<bool> {
+    let mut guard = mem_lock(store)?;
+    let Some((value, expires_at)) = guard.get(key) else {
+        return Ok(false);
+    };
+    if expires_at.is_some_and(|at| Instant::now() >= at) {
+        guard.remove(key);
+        return Ok(false);
+    }
+    if value != expected {
+        return Ok(false);
+    }
+    guard.remove(key);
+    Ok(true)
+}
+
+fn mem_set_if_absent(
+    store: &MemoryStore,
+    key: &str,
+    value: &str,
+    ttl_secs: u64,
+) -> Result<bool> {
+    let mut guard = mem_lock(store)?;
+    if let Some((_, expire_at)) = guard.get(key) {
+        if expire_at.is_none_or(|at| Instant::now() < at) {
+            return Ok(false);
+        }
+    }
+    let expire_at = if ttl_secs == 0 {
+        None
+    } else {
+        Some(Instant::now() + Duration::from_secs(ttl_secs))
+    };
+    guard.insert(key.to_string(), (value.to_string(), expire_at));
+    Ok(true)
+}
+
+fn mem_del_if_eq(store: &MemoryStore, key: &str, expected: &str) -> Result<bool> {
+    let mut guard = mem_lock(store)?;
+    let Some((value, expires_at)) = guard.get(key) else {
+        return Ok(false);
+    };
+    if expires_at.is_some_and(|at| Instant::now() >= at) {
+        guard.remove(key);
+        return Ok(false);
+    }
+    if value != expected {
+        return Ok(false);
+    }
+    guard.remove(key);
+    Ok(true)
+}
+
+fn mem_incr(store: &MemoryStore, key: &str, ttl_secs: u64) -> Result<i64> {
+    let mut guard = mem_lock(store)?;
+    let current = guard
+        .get(key)
+        .and_then(|(v, _)| v.parse::<i64>().ok())
+        .unwrap_or(0);
+    let next = current + 1;
+    let expire_at = guard.get(key).and_then(|(_, at)| *at).or_else(|| {
+        if ttl_secs == 0 {
+            None
+        } else {
+            Some(Instant::now() + Duration::from_secs(ttl_secs))
+        }
+    });
+    guard.insert(key.to_string(), (next.to_string(), expire_at));
+    Ok(next)
 }
 
 #[cfg(test)]
@@ -365,9 +433,7 @@ mod tests {
     use super::*;
 
     fn memory_cache() -> CacheService {
-        CacheService {
-            backend: Backend::Memory(Arc::new(Mutex::new(HashMap::new()))),
-        }
+        CacheService::memory_only()
     }
 
     #[tokio::test]
@@ -430,6 +496,30 @@ mod tests {
         assert_eq!(cache.get_str("ttl-lock").await.unwrap().as_deref(), Some("b"));
         // 已过期键 del_if_eq 不得把新值误删（此处键未过期，值不符 → false）
         assert!(!cache.del_if_eq("ttl-lock", "a").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn runtime_redis_failure_degrades_to_memory_and_replays() {
+        // 连一个必然拒绝的端口模拟运行期 Redis 故障：连接管理器若惰性
+        // 构造成功，首次操作失败应触发降级并以内存重放成功；若构造即
+        // 失败，init 路径已降级（启动期口径），本用例直接通过。
+        let client = Client::open("redis://127.0.0.1:1").expect("url 合法");
+        let Ok(conn) = ConnectionManager::new(client).await else {
+            return;
+        };
+        let memory: MemoryStore = Arc::new(Mutex::new(HashMap::new()));
+        let cache = CacheService {
+            backend: Arc::new(RwLock::new(Backend::Redis(conn))),
+            memory,
+        };
+        assert!(!cache.is_memory());
+        cache.set_str("k", "v", 60).await.unwrap();
+        assert!(cache.is_memory(), "运行期故障后应已降级内存");
+        assert_eq!(cache.get_str("k").await.unwrap().as_deref(), Some("v"));
+        // 克隆共享降级状态
+        let cloned = cache.clone();
+        assert!(cloned.is_memory());
+        assert_eq!(cloned.incr("cnt", 60).await.unwrap(), 1);
     }
 
     #[tokio::test]

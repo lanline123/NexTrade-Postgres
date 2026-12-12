@@ -396,13 +396,16 @@ impl OrderAdminService {
         remark: Option<&str>,
         items: &[nextrade_core::entities::OrderItem],
     ) -> Result<(String, String, Option<String>)> {
-        let company = self
-            .repos
-            .logistics
-            .logistics_company
-            .find_by_id(logistics_id)
-            .await?
-            .ok_or_else(|| Error::biz_msg("物流公司不存在"))?;
+        // 公司账号参数按订单归属解析租户物流设置（店铺/供应商/平台行），
+        // 无租户行回落全局 logistics_company（见 logistics::waybill_settings）
+        let company = crate::logistics::waybill_settings::resolve_waybill_company(
+            &self.repos,
+            logistics_id,
+            order.shop_id,
+            order.vendor_id,
+        )
+        .await?
+        .ok_or_else(|| Error::biz_msg("物流公司不存在"))?;
         let exp_type = company
             .exp_type
             .as_deref()
@@ -410,28 +413,19 @@ impl OrderAdminService {
             .filter(|s| !s.is_empty())
             .ok_or_else(|| {
                 Error::biz_msg(format!(
-                    "物流公司[{}]未配置快递类型(ExpType)，请在后台物流公司管理中完善后再发货",
+                    "物流公司[{}]未配置快递类型(ExpType)，请在后台物流公司管理或配送设置-物流设置中完善后再发货",
                     company.logistics_name
                 ))
             })?
             .to_string();
         let client = crate::logistics::kdniao::KdniaoClient::from_repos(&self.repos).await?;
-        let cfg = self
-            .repos
-            .system
-            .config_basic
-            .find_by_codes(&[
-                "sender",
-                "mobile",
-                "provinceName",
-                "cityName",
-                "areaName",
-                "address",
-            ])
-            .await?
-            .into_iter()
-            .collect::<std::collections::HashMap<_, _>>();
-        let get = |key: &str| cfg.get(key).cloned().unwrap_or_default();
+        // 发货人按订单归属解析：供应商/店铺 ship_info → 平台配置
+        let sender_info = crate::logistics::waybill_settings::resolve_waybill_sender(
+            &self.repos,
+            order.shop_id,
+            order.vendor_id,
+        )
+        .await?;
         let region_names: Vec<String> =
             serde_json::from_str(&order.region_names).unwrap_or_default();
         let receiver = crate::logistics::kdniao::KdniaoAddress {
@@ -444,12 +438,12 @@ impl OrderAdminService {
             post_code: None,
         };
         let sender = crate::logistics::kdniao::KdniaoAddress {
-            name: get("sender"),
-            mobile: get("mobile"),
-            province_name: get("provinceName"),
-            city_name: get("cityName"),
-            exp_area_name: get("areaName"),
-            address: get("address"),
+            name: sender_info.sender,
+            mobile: sender_info.mobile,
+            province_name: sender_info.province_name,
+            city_name: sender_info.city_name,
+            exp_area_name: sender_info.area_name,
+            address: sender_info.address,
             post_code: Some("000000".to_string()),
         };
         let now = chrono::Local::now();
@@ -512,13 +506,16 @@ impl OrderAdminService {
         remark: Option<&str>,
         items: &[nextrade_core::entities::OrderItem],
     ) -> Result<(String, String, Option<String>)> {
-        let company = self
-            .repos
-            .logistics
-            .logistics_company
-            .find_by_id(logistics_id)
-            .await?
-            .ok_or_else(|| Error::biz_msg("未存在物流公司信息"))?;
+        // 公司账号参数（partner/网点/模板等）按订单归属解析租户物流设置，
+        // 无租户行回落全局 logistics_company（见 logistics::waybill_settings）
+        let company = crate::logistics::waybill_settings::resolve_waybill_company(
+            &self.repos,
+            logistics_id,
+            order.shop_id,
+            order.vendor_id,
+        )
+        .await?
+        .ok_or_else(|| Error::biz_msg("未存在物流公司信息"))?;
         let client = crate::logistics::kuaidi100::Kuaidi100Client::from_repos(&self.repos).await?;
         if !client.is_label_configured() {
             return Err(Error::biz_msg(
@@ -534,7 +531,7 @@ impl OrderAdminService {
             || print_type.eq_ignore_ascii_case("CLOUD");
         if need_template && company.kuaidi100_temp_id.trim().is_empty() {
             return Err(Error::biz_msg(format!(
-                "物流公司[{}]未配置快递100面单模板ID(tempId)，打印类型[{print_type}]无法生成面单，请在物流公司管理中补充",
+                "物流公司[{}]未配置快递100面单模板ID(tempId)，打印类型[{print_type}]无法生成面单，请在物流公司管理或配送设置-物流设置中补充",
                 company.logistics_name
             )));
         }
@@ -552,22 +549,13 @@ impl OrderAdminService {
             ))
         })?;
 
-        let cfg = self
-            .repos
-            .system
-            .config_basic
-            .find_by_codes(&[
-                "sender",
-                "mobile",
-                "provinceName",
-                "cityName",
-                "areaName",
-                "address",
-            ])
-            .await?
-            .into_iter()
-            .collect::<std::collections::HashMap<_, _>>();
-        let get = |key: &str| cfg.get(key).cloned().unwrap_or_default();
+        // 发货人按订单归属解析：供应商/店铺 ship_info → 平台配置
+        let sender_info = crate::logistics::waybill_settings::resolve_waybill_sender(
+            &self.repos,
+            order.shop_id,
+            order.vendor_id,
+        )
+        .await?;
         let region_names: Vec<String> =
             serde_json::from_str(&order.region_names).unwrap_or_default();
         let recv_addr = format!(
@@ -577,7 +565,11 @@ impl OrderAdminService {
             region_names.get(2).cloned().unwrap_or_default(),
             order.address
         );
-        let send_addr = format!("{}{}{}{}", get("provinceName"), get("cityName"), get("areaName"), get("address"));
+        let send_addr = format!(
+            "{}{}{}{}",
+            sender_info.province_name, sender_info.city_name, sender_info.area_name,
+            sender_info.address
+        );
         // Java 汇总 OrderItemVO.productWeight（商品联表值）；Rust OrderItem
         // 不携带该字段，取 1.0 兜底（与快递鸟路径同口径，已记 uncertain_points）。
         let weight_sum = 0.0_f64;
@@ -597,8 +589,8 @@ impl OrderAdminService {
                 print_addr: recv_addr,
             },
             send_man: crate::logistics::kuaidi100::Kuaidi100Man {
-                name: get("sender"),
-                mobile: get("mobile"),
+                name: sender_info.sender,
+                mobile: sender_info.mobile,
                 print_addr: send_addr,
             },
             weight: if weight_sum > 0.0 { weight_sum } else { 1.0 },

@@ -186,35 +186,51 @@ impl AttributesTplRepository {
         .map_err(map_err)
     }
 
-    /// 按类目查询当前店铺的全部属性模板
-    /// （对应 Java `AttributesTplServiceImpl#listByCategory`）：
+    /// 按类目集合查询当前店铺的全部属性模板
+    /// （对应 v6 `AttributesTplServiceImpl#listByCategoryForShop`）：
     /// ```text
     /// this.lambdaQuery()
-    ///     .eq(AttributesTpl::getShopId, Optional.ofNullable(HeaderUtils.getShopId()).orElse(0))
-    ///     .eq(AttributesTpl::getCategoryId, categoryId)
+    ///     .eq(AttributesTpl::getShopId, shopId)
+    ///     .in(AttributesTpl::getCategoryId, categoryIds)
     ///     .list()
     /// ```
+    /// `category_ids` 为服务层沿 `category.parent_id` 收集的
+    /// 「本级 + 全部上级」（【原版有·v6修复移植】v5.8.66 修复9，
+    /// 见服务层 `ancestor_category_ids`）；移植前此处是单值
+    /// `category_id = ?` 精确匹配，上级分类绑的模板在子分类下查不到。
+    /// `shop_id` 作用域不变（恒定等值过滤）。
     ///
-    /// ⚠️ Java 这条查询**没有任何 ORDER BY**，因此返回顺序由 MySQL 决定
+    /// 空集合直接返回空列表、不下发 SQL（v6 空集返回 `List.of()`；
+    /// 也避免生成非法的 `IN ()`）。
+    ///
+    /// ⚠️ Java 这条查询**没有任何 ORDER BY**，因此返回顺序由数据库决定
     /// （通常是主键序，但**不保证**）。本实现同样不追加 ORDER BY，
     /// 以逐字符复刻 Java 行为（见 `uncertain_points`）。
     ///
-    /// ⚠️ `category_id` 可空：`= ?` 对 NULL 不成立，与 Java
-    /// `eq(categoryId, categoryId)` 生成的 `category_id = ?` 行为一致
-    /// （NULL 行不会被选中）。
-    pub async fn find_by_category(
+    /// ⚠️ `category_id` 可空：`IN (…)` 对 NULL 不成立，与 Java
+    /// `in(categoryId, categoryIds)` 行为一致（NULL 行不会被选中）。
+    pub async fn find_by_categories(
         &self,
-        category_id: i32,
+        category_ids: &[i32],
         shop_id: i32,
     ) -> Result<Vec<ProductAttributesTpl>> {
-        sqlx::query_as::<_, ProductAttributesTpl>(&format!(
-            "{TPL_SELECT} WHERE shop_id = $1 AND category_id = $2"
-        ))
-        .bind(shop_id)
-        .bind(category_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(map_err)
+        if category_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut qb: QueryBuilder<'_, sqlx::Postgres> =
+            QueryBuilder::new(format!("{TPL_SELECT} WHERE shop_id = "));
+        qb.push_bind(shop_id);
+        qb.push(" AND category_id IN (");
+        let mut sep = qb.separated(", ");
+        for id in category_ids {
+            sep.push_bind(*id);
+        }
+        sep.push_unseparated(")");
+        drop(sep);
+        qb.build_query_as()
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_err)
     }
 
     // ————————————————————— 写入 —————————————————————

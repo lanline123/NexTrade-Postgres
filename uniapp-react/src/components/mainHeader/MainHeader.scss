@@ -80,6 +80,32 @@
                 }
             }
 
+            .lang-icon {
+                // v6 数值 padding: 12rpx 11rpx 12rpx 26rpx 的前提是 user/cart 间距 40rpx；
+                // NexTrade 现行间距 50rpx（25+25），左 padding 改 36rpx 使购物车—地球可见
+                // 间距同为 50rpx（36+购物车右 14），按 v6「间距一致」意图偏离字面值，待真机验收
+                padding: 12rpx 11rpx 12rpx 36rpx;
+
+                .icon-diqiu {
+                    display: block;
+                    position: relative;
+                    font-size: 40rpx;
+                    padding-right: 18rpx;
+
+                    // 用边框画三角，不用字体三角：窄屏最小字号会把字形撑大挤地球（v6 注释口径）
+                    .lang-caret {
+                        position: absolute;
+                        right: 2rpx;
+                        bottom: 6rpx;
+                        width: 0;
+                        height: 0;
+                        border-left: 6rpx solid transparent;
+                        border-right: 6rpx solid transparent;
+                        border-top: 8rpx solid #1a1a1a;
+                    }
+                }
+            }
+
             .cart-icon {
                 padding-left: 25rpx;
                 padding-right: 14rpx;
@@ -233,6 +259,24 @@
                         font-size: 25.3rpx;
                     }
                 }
+            }
+        }
+
+        .lang-menu {
+            margin-top: 16rpx;
+            padding: 29rpx;
+
+            .lang-menu-left {
+                column-gap: 16rpx;
+            }
+
+            .icon-diqiu {
+                font-size: 36rpx;
+                color: #1a1a1a;
+            }
+
+            .lang-menu-text {
+                font-size: 29rpx;
             }
         }
     }

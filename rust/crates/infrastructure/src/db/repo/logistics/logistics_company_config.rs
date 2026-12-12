@@ -99,6 +99,31 @@ impl LogisticsCompanyConfigRepository {
         .map_err(map_err)
     }
 
+    /// 按租户归属查询某物流公司的配置行（电子面单账号解析用）。
+    ///
+    /// 同一租户同物流公司理论上只有一行（`create` 判重），历史数据若有
+    /// 多行取 `config_id` 最大者，与 v6
+    /// `LogisticsWaybillAccountResolver` 的 `orderByDesc(configId) LIMIT 1`
+    /// 一致。启用状态不在此过滤，由调用方决定停用行是否回落。
+    pub async fn find_config_by_tenant(
+        &self,
+        logistics_id: i32,
+        shop_id: i32,
+        vendor_id: i32,
+    ) -> Result<Option<LogisticsCompanyConfig>> {
+        sqlx::query_as::<_, LogisticsCompanyConfig>(
+            "SELECT * FROM logistics_company_config
+             WHERE logistics_id = $1 AND shop_id = $2 AND vendor_id = $3
+             ORDER BY config_id DESC LIMIT 1",
+        )
+        .bind(logistics_id)
+        .bind(shop_id)
+        .bind(vendor_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
     /// 配置分页。
     ///
     /// 对应 Java `LogisticsCompanyConfigServiceImpl#list`：

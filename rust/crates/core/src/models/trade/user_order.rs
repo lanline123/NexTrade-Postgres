@@ -120,6 +120,24 @@ pub fn can_confirm_receipt(order_status: i32, is_del: i32) -> bool {
     is_del == 0 && order_status == ORDER_STATUS_PROCESSING
 }
 
+/// 确认收货完整守卫（v6 B2）：自提单靠门店核销完成、买家确认收货
+/// 不得绕过；有进行中售后时同样拦截，避免先结算后退款追账。
+#[must_use]
+pub fn can_confirm_receipt_guarded(
+    order_status: i32,
+    is_del: i32,
+    is_pickup: bool,
+    has_open_aftersales: bool,
+) -> bool {
+    can_confirm_receipt(order_status, is_del) && !is_pickup && !has_open_aftersales
+}
+
+/// 自提判定（建单口径：配送方式 2 = 到店自提，两列任一命中）。
+#[must_use]
+pub fn is_pickup_shipping(shipping_method: i32, shipping_type_id: i32) -> bool {
+    shipping_method == 2 || shipping_type_id == 2
+}
+
 /// 商品类型 → 购物车类型（Java `CartTypeEnum` 映射，用于 `buyAgain` 加购）。
 ///
 /// 1 普通→1；2 虚拟→6；3 卡密→8；9 预约到店→9；10 预约上门→10；11 礼品卡→11；
@@ -219,6 +237,10 @@ pub struct OrderBrief {
     pub tracking_no: String,
     pub logistics_id: i32,
     pub is_del: i32,
+    /// 配送方式（2 = 到店自提，确认收货守卫用）
+    pub shipping_method: i32,
+    /// 配送类型快照（2 = 到店自提）
+    pub shipping_type_id: i32,
 }
 
 /// 订单商品行（`buyAgain` 加购用）。
@@ -320,6 +342,16 @@ mod tests {
         let value = serde_json::to_value(&config).unwrap();
         assert_eq!(value["afterSalesReasonEnabled"], 1);
         assert_eq!(value["afterSalesReasonList"][0], "多拍/拍错/不喜欢");
+    }
+
+    #[test]
+    fn confirm_receipt_guard_blocks_pickup_and_open_aftersales() {
+        assert!(can_confirm_receipt_guarded(2, 0, false, false));
+        assert!(!can_confirm_receipt_guarded(2, 0, true, false));
+        assert!(!can_confirm_receipt_guarded(2, 0, false, true));
+        assert!(!can_confirm_receipt_guarded(1, 0, false, false));
+        assert!(is_pickup_shipping(2, 0) && is_pickup_shipping(1, 2));
+        assert!(!is_pickup_shipping(1, 1));
     }
 
     #[test]

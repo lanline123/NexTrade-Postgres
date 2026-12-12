@@ -237,6 +237,23 @@ mod tests {
         let a = available_actions(&order(2, 2), true, true);
         assert!(!a.confirm_receipt);
 
+        // v6 B2：自提单处理中不下发确认收货（靠核销）
+        let mut pickup = order(2, 2);
+        pickup.shipping_method = 2;
+        assert!(!available_actions(&pickup, false, true).confirm_receipt);
+        let mut pickup2 = order(2, 2);
+        pickup2.shipping_type_id = 2;
+        assert!(!available_actions(&pickup2, false, true).confirm_receipt);
+
+        // v6 B11：供应商订单不下发改配送/取消
+        let mut vendor = order(0, 0);
+        vendor.vendor_id = Some(7);
+        let a = available_actions(&vendor, false, true);
+        assert!(!a.modify_shipping_info && !a.cancel_order);
+        let mut vendor_processing = order(2, 2);
+        vendor_processing.vendor_id = Some(7);
+        assert!(!available_actions(&vendor_processing, false, true).modify_shipping_info);
+
         // 已完成：可再次购买（无在售商品时关闭）
         let a = available_actions(&order(5, 2), false, true);
         assert!(a.rebuy);

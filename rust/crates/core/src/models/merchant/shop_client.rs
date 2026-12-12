@@ -88,7 +88,8 @@ pub struct ShopIdQuery {
 pub struct ShopDecorateQuery {
     #[serde(default, deserialize_with = "de_opt_i32")]
     pub shop_id: Option<i32>,
-    /// 预览态：直接按 `decorate_id` 取（此时忽略 `shopId`）
+    /// 预览态：按 `decorate_id` 取且校验归属传入 `shopId`
+    /// （+ decorateType=H5 + pageType=首页，跨店拒绝；草稿优先）
     #[serde(default, deserialize_with = "de_opt_i32")]
     pub preview_id: Option<i32>,
 }

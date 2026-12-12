@@ -1825,6 +1825,13 @@ impl DecorateService {
     }
 
     /// 预览装修（草稿优先），对应 `DecorateServiceImpl#getPreviewDecorate`。
+    ///
+    /// 【原版有·v6修复移植】归属隔离：本入口是公开接口
+    /// （`/api/home/home/index?previewId=`、`/api/home/home/pcIndex?previewId=&id=`），
+    /// 只服务平台装修页（`shop_id = 0`）。店铺装修页（含草稿）不得经首页
+    /// 接口按 id 枚举读取——店铺预览走 `/api/shop/shop/decorate?shopId=&previewId=`
+    /// 并在该处校验归属。跨归属与不存在同口径报错，不泄露存在性、不回落
+    /// 已发布首页（回落会掩盖预览错误，v6 店铺预览同为直接报错）。
     async fn preview_decorate(
         &self,
         decorate_type: Option<i32>,
@@ -1837,18 +1844,15 @@ impl DecorateService {
             .find_by_id(decorate_id)
             .await?
             .filter(|d| decorate_type.is_none() || d.decorate_type == decorate_type)
+            .filter(|d| preview_belongs_to_platform(d.shop_id))
             .ok_or_else(|| Error::biz_msg("装修模板不存在!"))?;
 
         // 指定 id（已发布页面）用 data，否则草稿优先
-        let source = if id.is_some() {
-            decorate.data.clone()
-        } else {
-            decorate
-                .draft_data
-                .clone()
-                .filter(|s| !s.trim().is_empty())
-                .or_else(|| decorate.data.clone())
-        };
+        let source = preview_source_data(
+            decorate.draft_data.as_deref(),
+            decorate.data.as_deref(),
+            id.is_some(),
+        );
         let mut vo = Self::module_vo(decorate.decorate_id, &source);
         vo.bind_decorate_id = decorate.binded_h5_id;
         vo.is_home = decorate.is_home;
@@ -1874,7 +1878,9 @@ impl DecorateService {
         Ok(vo)
     }
 
-    /// 解析页面数据为 `DecorateModuleListVO`（过滤 `isShow = false` 的模块）。
+    /// 解析页面数据为 `DecorateModuleListVO`：与店铺装修共用
+    /// [`normalize_decorate_value`]（键名 camelCase、模块 DTO 信封映射、
+    /// 过滤 `isShow = false`），保证首页/店铺出参格式统一。
     fn module_vo(decorate_id: i32, raw: &Option<String>) -> DecorateModuleListVO {
         let mut vo = DecorateModuleListVO {
             decorate_id: Some(decorate_id),
@@ -1883,34 +1889,174 @@ impl DecorateService {
         let Some(value) = parse_json_opt(raw) else {
             return vo;
         };
-        let page_module = value
-            .get("pageModule")
-            .or_else(|| value.get("page_module"))
-            .cloned();
-        let modules = value
+        let value = normalize_decorate_value(value);
+        vo.page_module = value.get("pageModule").cloned();
+        vo.module_list = value
             .get("moduleList")
-            .or_else(|| value.get("module_list"))
             .and_then(serde_json::Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .filter(|m| Self::module_visible(m))
-                    .cloned()
-                    .collect::<Vec<_>>()
-            });
-        vo.module_list = modules;
-        vo.page_module = page_module;
+            .cloned();
         vo
     }
 
-    /// 模块是否展示（兼容 `isShow` 布尔 / 1 / 0 与 `is_show`）。
-    fn module_visible(m: &serde_json::Value) -> bool {
-        let fallback = serde_json::Value::Bool(true);
-        let flag = m.get("isShow").or_else(|| m.get("is_show")).unwrap_or(&fallback);
-        match flag {
-            serde_json::Value::Bool(b) => *b,
-            serde_json::Value::Number(n) => n.as_i64() != Some(0),
-            _ => true,
+}
+
+/// 首页/PC 公开预览归属判定（纯逻辑，单测覆盖）【原版有·v6修复移植】：
+/// 公开预览接口只允许平台装修页（`shop_id = 0`）；店铺页草稿只能经
+/// 带 `shopId` 归属校验的店铺装修接口预览（见 `merchant::shop_client`）。
+#[must_use]
+pub(crate) fn preview_belongs_to_platform(shop_id: i32) -> bool {
+    shop_id == DEFAULT_SHOP_ID
+}
+
+/// 店铺装修预览归属判定（纯逻辑，单测覆盖）【原版有·v6修复移植】：
+/// 对齐 v6 `DecorateServiceImpl.getShopIndexDecorateData(shopId, previewId)`
+/// 的四条件定位——`decorateId + shopId + decorateType=H5(1) + pageType=首页(1)`
+/// （v6 治理模式自营首页 pageType 变体在本仓无对应模式，不移植）。
+/// 任一不符即视为模板不存在（跨店不隔离读取、不回落已发布首页）。
+#[must_use]
+pub(crate) fn shop_preview_belongs(
+    decorate_shop_id: i32,
+    decorate_type: Option<i32>,
+    page_type: i32,
+    requested_shop_id: i32,
+) -> bool {
+    decorate_shop_id == requested_shop_id && decorate_type == Some(1) && page_type == 1
+}
+
+/// 预览数据源选择（纯逻辑，单测覆盖）：预览态草稿优先（草稿非空用草稿，
+/// 否则回落已发布数据——新建未发布模板 `data` 为空时不误报不存在，已发布
+/// 模板能看到最新草稿，与 v6 `getShopIndexDecorateData`/`getPreviewDecorate`
+/// 一致）；`published_by_id`（按 id 访问已发布页面）恒用已发布数据。
+#[must_use]
+pub(crate) fn preview_source_data(
+    draft_data: Option<&str>,
+    data: Option<&str>,
+    published_by_id: bool,
+) -> Option<String> {
+    if published_by_id {
+        return data.map(str::to_string);
+    }
+    draft_data
+        .filter(|s| !s.trim().is_empty())
+        .or(data)
+        .map(str::to_string)
+}
+
+/// snake_case 键名 → camelCase（纯逻辑，单测覆盖）：已是 camelCase 的键
+/// 原样保留；下划线后的字母大写、数字保留（如 `pic_url` → `picUrl`、
+/// `module_list` → `moduleList`）。对齐 v6 `JsonUtil.convertKeysToCamelCase`
+/// 的键名口径（其标量字符串化不移植，见 [`normalize_decorate_value`]）。
+#[must_use]
+pub(crate) fn camel_case_key(key: &str) -> String {
+    if !key.contains('_') {
+        return key.to_string();
+    }
+    let mut out = String::with_capacity(key.len());
+    let mut upper_next = false;
+    for ch in key.chars() {
+        if ch == '_' {
+            upper_next = true;
+        } else if upper_next {
+            out.extend(ch.to_uppercase());
+            upper_next = false;
+        } else {
+            out.push(ch);
         }
+    }
+    out
+}
+
+/// 模块信封是否展示：`isShow` 布尔 / 数字 / 字符串（`"false"`/`"0"`）兼容，
+/// 缺省展示。对齐 v6 DTO `Boolean isShow` 映射后 `removeIf(!isShow)`。
+fn module_envelope_visible(m: &serde_json::Value) -> bool {
+    match m.get("isShow") {
+        Some(serde_json::Value::Bool(b)) => *b,
+        Some(serde_json::Value::Number(n)) => n.as_i64() != Some(0),
+        Some(serde_json::Value::String(s)) => {
+            !matches!(s.trim().to_ascii_lowercase().as_str(), "false" | "0" | "")
+        }
+        _ => true,
+    }
+}
+
+/// 模块信封 DTO 映射（`DecorateModuleListDTO` 字段：active/type/isShow/
+/// label/url/moduleIndex/module）：已知字段做类型归一（`isShow`/`active`
+/// → 布尔、`moduleIndex` 字符串数字 → 数字），与 v6 Jackson 映射可观察
+/// 结果一致；未知信封键（如 PC 店铺页消费的 `fixed`）保留透传——v6 会
+/// 丢弃，但现行前端 `ShopDecorateData` 声明了该字段，保留是兼容超集，
+/// 不打断现行前端（见 item5 报告兼容方案）。
+fn normalize_module_envelope(m: serde_json::Value) -> serde_json::Value {
+    let serde_json::Value::Object(mut map) = m else {
+        return m;
+    };
+    for flag in ["isShow", "active"] {
+        if let Some(v) = map.get(flag) {
+            let normalized = match v {
+                serde_json::Value::Bool(b) => Some(*b),
+                serde_json::Value::Number(n) => Some(n.as_i64() != Some(0)),
+                serde_json::Value::String(s) => {
+                    match s.trim().to_ascii_lowercase().as_str() {
+                        "true" | "1" => Some(true),
+                        "false" | "0" => Some(false),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            if let Some(b) = normalized {
+                map.insert(flag.to_string(), serde_json::Value::Bool(b));
+            }
+        }
+    }
+    if let Some(serde_json::Value::String(s)) = map.get("moduleIndex") {
+        if let Ok(n) = s.trim().parse::<i64>() {
+            map.insert("moduleIndex".to_string(), serde_json::json!(n));
+        }
+    }
+    serde_json::Value::Object(map)
+}
+
+/// 装修数据格式统一（纯逻辑，单测覆盖）【原版有·v6修复移植】：首页与
+/// 店铺装修共用同一转换——递归键名转 camelCase、`moduleList`/
+/// `deliveryModuleList` 过滤 `isShow = false` 并做模块 DTO 信封映射、
+/// 顶层其余结构（`pageModule` 等）保留。
+///
+/// 与 v6 的一处刻意差异：v6 `convertKeysToCamelCase` 会把全部标量
+/// 字符串化（数字/布尔变字符串，再靠 DTO 映射把信封字段转回）；本仓
+/// 首页现行出参保留标量原类型、现行前端（pc-semi/uniapp-react）按
+/// 原类型消费（如 `isShow !== false`、`Number(isFluxWidth) === 1`），
+/// 故只统一键名与信封类型、保留标量原类型，避免打断现行前端。
+#[must_use]
+pub(crate) fn normalize_decorate_value(value: serde_json::Value) -> serde_json::Value {
+    let value = camel_case_value(value);
+    let serde_json::Value::Object(mut map) = value else {
+        return value;
+    };
+    for list_key in ["moduleList", "deliveryModuleList"] {
+        if let Some(serde_json::Value::Array(arr)) = map.remove(list_key) {
+            let modules: Vec<serde_json::Value> = arr
+                .into_iter()
+                .filter(module_envelope_visible)
+                .map(normalize_module_envelope)
+                .collect();
+            map.insert(list_key.to_string(), serde_json::Value::Array(modules));
+        }
+    }
+    serde_json::Value::Object(map)
+}
+
+/// 递归键名 camelCase 化（标量原样保留）。
+fn camel_case_value(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(map) => serde_json::Value::Object(
+            map.into_iter()
+                .map(|(k, v)| (camel_case_key(&k), camel_case_value(v)))
+                .collect(),
+        ),
+        serde_json::Value::Array(arr) => {
+            serde_json::Value::Array(arr.into_iter().map(camel_case_value).collect())
+        }
+        other => other,
     }
 }
 
@@ -2420,5 +2566,82 @@ mod tests {
         assert!(!locale_child_usable(false, None));
         assert!(!locale_child_usable(false, Some("")));
         assert!(!locale_child_usable(false, Some("   ")));
+    }
+
+    /// 预览归属隔离：首页公开预览只认平台页；店铺预览须 shopId +
+    /// decorateType=H5 + pageType=首页四条件全符（跨店/跨类型拒绝）。
+    #[test]
+    fn preview_ownership_isolation() {
+        assert!(preview_belongs_to_platform(0));
+        assert!(!preview_belongs_to_platform(7));
+
+        assert!(shop_preview_belongs(7, Some(1), 1, 7));
+        assert!(shop_preview_belongs(0, Some(1), 1, 0));
+        // 跨店预览拒绝
+        assert!(!shop_preview_belongs(7, Some(1), 1, 8));
+        assert!(!shop_preview_belongs(7, Some(1), 1, 0));
+        // 非 H5 / 非首页拒绝
+        assert!(!shop_preview_belongs(7, Some(2), 1, 7));
+        assert!(!shop_preview_belongs(7, None, 1, 7));
+        assert!(!shop_preview_belongs(7, Some(1), 3, 7));
+    }
+
+    /// 草稿选择：预览草稿优先、草稿空回落已发布、按 id 访问恒已发布。
+    #[test]
+    fn preview_source_prefers_draft() {
+        assert_eq!(
+            preview_source_data(Some("draft"), Some("data"), false).as_deref(),
+            Some("draft")
+        );
+        assert_eq!(
+            preview_source_data(Some("  "), Some("data"), false).as_deref(),
+            Some("data")
+        );
+        assert_eq!(
+            preview_source_data(None, Some("data"), false).as_deref(),
+            Some("data")
+        );
+        // 新建未发布：只有草稿
+        assert_eq!(
+            preview_source_data(Some("draft"), None, false).as_deref(),
+            Some("draft")
+        );
+        assert_eq!(preview_source_data(None, None, false), None);
+        // 已发布访问不读草稿
+        assert_eq!(
+            preview_source_data(Some("draft"), Some("data"), true).as_deref(),
+            Some("data")
+        );
+        assert_eq!(preview_source_data(Some("draft"), None, true), None);
+    }
+
+    /// 格式统一：键名 camelCase、过滤 isShow=false（含 0/"false"）、
+    /// 信封类型归一、未知信封键保留、标量原类型保留。
+    #[test]
+    fn normalize_decorate_value_unifies_format() {
+        let value = normalize_decorate_value(serde_json::json!({
+            "page_module": { "background_color": "#fff", "header_style": 2 },
+            "module_list": [
+                { "type": "banner", "is_show": true, "module_index": "3",
+                  "fixed": true, "module": { "pic_url": "/a.jpg", "row_num": 2 } },
+                { "type": "notice", "isShow": false, "module": {} },
+                { "type": "coupon", "isShow": 0, "module": {} },
+                { "type": "product", "isShow": "false", "module": {} },
+                { "type": "imageAd", "module": {} }
+            ]
+        }));
+        assert_eq!(value["pageModule"]["backgroundColor"], "#fff");
+        assert_eq!(value["pageModule"]["headerStyle"], 2);
+        let modules = value["moduleList"].as_array().unwrap();
+        assert_eq!(modules.len(), 2);
+        assert_eq!(modules[0]["type"], "banner");
+        assert_eq!(modules[0]["isShow"], true);
+        assert_eq!(modules[0]["moduleIndex"], 3);
+        assert_eq!(modules[0]["fixed"], true);
+        assert_eq!(modules[0]["module"]["picUrl"], "/a.jpg");
+        assert_eq!(modules[0]["module"]["rowNum"], 2);
+        assert_eq!(modules[1]["type"], "imageAd");
+        assert_eq!(camel_case_key("alreadyCamel"), "alreadyCamel");
+        assert_eq!(camel_case_key("pic_url"), "picUrl");
     }
 }

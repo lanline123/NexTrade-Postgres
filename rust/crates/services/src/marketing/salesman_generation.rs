@@ -311,6 +311,29 @@ pub fn pick_promoter(candidates: &[ChainSalesman], buyer_user_id: i32) -> Option
         .map(|s| s.salesman_id)
 }
 
+/// 自动招募黑名单判定结果（v6 v5.8.63 修复3）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoRecruitDecision {
+    /// 未命中限制，继续自动开通。
+    Proceed,
+    /// 命中「成为分销员」限制：跳过开通，下单照常。
+    SkipRestricted,
+    /// 限制查询失败：fail-closed 跳过开通，下单照常。
+    SkipCheckFailed,
+}
+
+/// 由黑名单查询结果定自动招募去留（纯函数，便于单测）。
+#[must_use]
+pub fn auto_recruit_blacklist_decision(
+    restriction: &Result<Option<crate::member::user_blacklist::RestrictionHit>>,
+) -> AutoRecruitDecision {
+    match restriction {
+        Ok(Some(_)) => AutoRecruitDecision::SkipRestricted,
+        Ok(None) => AutoRecruitDecision::Proceed,
+        Err(_) => AutoRecruitDecision::SkipCheckFailed,
+    }
+}
+
 /// 分销配置（salesmanConfig）的生成链视图。
 #[derive(Debug, Clone, PartialEq)]
 pub struct GenerationConfig {
@@ -642,6 +665,37 @@ impl SalesmanGenerationService {
     ) -> Result<()> {
         if !cfg.recruit_consume {
             return Ok(());
+        }
+        // v6 v5.8.63 修复3：自动招募须查黑名单「成为分销员」限制——命中只
+        // 跳过自动开通并记日志，绝不阻断本次下单（下单主链的下单行为限制
+        // 与分销加入限制相互独立）。无店铺上下文，仅平台全平台规则可命中，
+        // 与自助成为分销员入口（salesman_admin）同口径。黑名单查询本身失败
+        // 时 fail-closed 跳过开通（下单照常），避免限制被故障绕过。
+        let restriction = crate::member::user_blacklist::UserBlacklistService::new(
+            self.repos.clone(),
+        )
+        .find_restriction(
+            buyer_user_id,
+            nextrade_core::models::member::user_blacklist::PRODUCT_DISTRIBUTION,
+            nextrade_core::models::member::user_blacklist::BEHAVIOR_BECOME_SALESMAN,
+            None,
+        )
+        .await;
+        match auto_recruit_blacklist_decision(&restriction) {
+            AutoRecruitDecision::SkipRestricted => {
+                tracing::info!(
+                    "分销消费自动开通跳过：买家命中成为分销员限制 user={buyer_user_id}"
+                );
+                return Ok(());
+            }
+            AutoRecruitDecision::SkipCheckFailed => {
+                tracing::warn!(
+                    "分销消费自动开通跳过：黑名单限制查询失败 user={buyer_user_id} err={:?}",
+                    restriction.err()
+                );
+                return Ok(());
+            }
+            AutoRecruitDecision::Proceed => {}
         }
         if self.salesman_by_user_id(buyer_user_id).await?.is_some() {
             return Ok(());
@@ -1162,5 +1216,33 @@ mod tests {
         assert_eq!(arr[0].down_rate, Some(d("4")));
         assert!(parse_product_level_arr(None).is_empty());
         assert!(parse_product_level_arr(Some("not json")).is_empty());
+    }
+
+    #[test]
+    fn auto_recruit_blacklist_decision_covers_three_states() {
+        // 未命中 → 继续开通
+        assert_eq!(
+            auto_recruit_blacklist_decision(&Ok(None)),
+            AutoRecruitDecision::Proceed
+        );
+        // 命中「成为分销员」限制 → 跳过开通（下单不阻断由调用方保证）
+        let hit = crate::member::user_blacklist::RestrictionHit {
+            blacklist_id: 1,
+            owner_type: 1,
+            owner_shop_id: 0,
+            product_code: "distribution".to_string(),
+            behavior_code: "become_salesman".to_string(),
+            reason: String::new(),
+            shop_id: 0,
+        };
+        assert_eq!(
+            auto_recruit_blacklist_decision(&Ok(Some(hit))),
+            AutoRecruitDecision::SkipRestricted
+        );
+        // 查询失败 → fail-closed 跳过开通
+        assert_eq!(
+            auto_recruit_blacklist_decision(&Err(Error::Internal("db down".into()))),
+            AutoRecruitDecision::SkipCheckFailed
+        );
     }
 }

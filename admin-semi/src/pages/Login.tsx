@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Form, Input, Toast, Typography } from '@douyinfe/semi-ui';
 import { IconArrowLeft, IconHome, IconLock, IconPhone, IconSearch, IconUser } from '@douyinfe/semi-icons';
-import { apiGet, login, LoginApiError, loginMobile, sendMobileCode, setToken } from '../api';
+import { apiGet, login, LoginApiError, loginMobile, loginTwoFactorVerify, sendMobileCode, setToken, type LoginResult } from '../api';
 import VerifySlide from '../components/VerifySlide';
 import { useI18n } from '../i18n';
 import { applyAppearance, getStoredAppearance } from '../theme';
@@ -28,7 +28,12 @@ function tokenAdminType(token: string): string {
 export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState<'login' | 'org'>('login');
+  const [step, setStep] = useState<'login' | 'org' | 'twoFactor'>('login');
+  // 双因素挑战（原版有 · v6.0.1）：ticket 只放内存，验证通过才签发令牌。
+  const [twoFactorTicket, setTwoFactorTicket] = useState('');
+  const [twoFactorDisplayName, setTwoFactorDisplayName] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [twoFactorCodeType, setTwoFactorCodeType] = useState<'totp' | 'backup'>('totp');
   const [account, setAccount] = useState('');
   const [adminType, setAdminType] = useState('admin');
   const [shops, setShops] = useState<OrgShop[]>([]);
@@ -104,7 +109,15 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
     }
   };
 
-  const finishLogin = async (result: { token: string; adminType?: string }, displayName: string) => {
+  const finishLogin = async (result: LoginResult, displayName: string) => {
+    if (result.needTwoFactor && result.twoFactorTicket) {
+      setTwoFactorTicket(result.twoFactorTicket);
+      setTwoFactorDisplayName(displayName);
+      setTwoFactorCode('');
+      setTwoFactorCodeType('totp');
+      setStep('twoFactor');
+      return;
+    }
     setToken(result.token);
     localStorage.removeItem('adminType');
     localStorage.removeItem('shopId');
@@ -242,7 +255,87 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
             <strong>NexTrade</strong>
           </div>
           <div className="login-card">
-            {step === 'login' ? (
+            {step === 'twoFactor' ? (
+              <>
+                <div className="login-card-head">
+                  <span className="login-card-eyebrow">TWO-FACTOR</span>
+                  <h2>{t('两步验证')}</h2>
+                  <p>{t('请输入验证器动态码或备用码完成登录')}</p>
+                </div>
+                <Form
+                  onSubmit={async () => {
+                    const code = twoFactorCode.trim();
+                    if (!code) {
+                      Toast.warning({ content: t('请输入验证码') });
+                      return;
+                    }
+                    setLoading(true);
+                    try {
+                      const result = await loginTwoFactorVerify(twoFactorTicket, code, twoFactorCodeType);
+                      setTwoFactorTicket('');
+                      await finishLogin(result, twoFactorDisplayName);
+                    } catch (error) {
+                      Toast.error({ content: error instanceof Error ? error.message : t('验证失败') });
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  labelPosition="top"
+                  className="login-form"
+                >
+                  <div className="login-tabs" role="tablist">
+                    <button
+                      type="button"
+                      className={twoFactorCodeType === 'totp' ? 'is-active' : ''}
+                      role="tab"
+                      aria-selected={twoFactorCodeType === 'totp'}
+                      onClick={() => setTwoFactorCodeType('totp')}
+                    >
+                      {t('动态码')}
+                    </button>
+                    <button
+                      type="button"
+                      className={twoFactorCodeType === 'backup' ? 'is-active' : ''}
+                      role="tab"
+                      aria-selected={twoFactorCodeType === 'backup'}
+                      onClick={() => setTwoFactorCodeType('backup')}
+                    >
+                      {t('备用码')}
+                    </button>
+                  </div>
+                  <Input
+                    value={twoFactorCode}
+                    onChange={setTwoFactorCode}
+                    placeholder={twoFactorCodeType === 'totp' ? t('6 位动态码') : t('备用码（XXXXX-XXXXX）')}
+                    size="large"
+                    prefix={<IconLock />}
+                    autoComplete="one-time-code"
+                    maxLength={twoFactorCodeType === 'totp' ? 6 : 11}
+                  />
+                  <Button
+                    theme="solid"
+                    type="primary"
+                    htmlType="submit"
+                    loading={loading}
+                    block
+                    size="large"
+                    className="login-submit"
+                  >
+                    {t('验证并登录')}
+                  </Button>
+                  <Button
+                    theme="borderless"
+                    block
+                    onClick={() => {
+                      setTwoFactorTicket('');
+                      setStep('login');
+                    }}
+                  >
+                    {t('返回登录')}
+                  </Button>
+                </Form>
+              </>
+            ) : step === 'login' ? (
               <>
                 <div className="login-card-head">
                   <span className="login-card-eyebrow">WELCOME BACK</span>

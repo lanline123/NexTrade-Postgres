@@ -5,7 +5,10 @@
 //! - 表单参数：`RequestData` / `EBusinessID` / `RequestType` / `DataSign` / `DataType=2`
 //! - 签名：`Base64( hex( MD5(RequestData + ApiKey) ) )`
 //!   （注意：Base64 的输入是 MD5 的**十六进制字符串**，不是原始 16 字节）
-//! - 配置项：`kdniaoBusinessId` / `kdniaoApiKey`
+//! - 配置项：`kdniaoBusinessId` / `kdniaoApiKey`（平台级凭据：
+//!   `logistics_company_config` 租户行无对应字段，后台亦无租户级保存入口，
+//!   与 v6 一致仍读平台 `config`；面单公司账号参数与发货人按订单归属解析，
+//!   见 [`super::waybill_settings`]）
 //!
 //! 1002 的 SF 查询需要 `CustomerName`（收件人手机号后四位）；
 //! 极兔等承运商可不传。1007 需要发货人/收件人/物流公司面单账号等字段。

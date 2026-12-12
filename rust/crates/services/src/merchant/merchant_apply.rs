@@ -39,6 +39,18 @@ use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::merchant::merchant_apply::MerchantApplyRepository;
 use nextrade_infrastructure::db::Repositories;
 
+/// `is_using` 语义为「是否停用」：0=启用、1=停用（建表注释与 v6
+/// `MerchantApplyServiceImpl#createAdminUserShop` 一致）。入驻开店新建的
+/// 店主管理员与主账号绑定必须启用，否则切换组织/店铺列表查不到新店、
+/// 管理员本体亦无法登录。以下两条 INSERT 的 `is_using` 位恒为 0，
+/// 由单测 `open_shop_inserts_enable_admin_and_binding` 钉住，防再写反。
+const INSERT_SHOP_ADMIN_SQL: &str =
+    "INSERT INTO admin_user(username,admin_type,mobile,avatar,password,email,add_time,auth_list,user_id,suppliers_id,role_id,merchant_id,parent_id,shop_id,is_using,initial_password,is_deleted) \
+     VALUES($1, 'shop', $2, '', $3, $4, $5, '[]', $6, 0, 1, $7, 0, 0, 0, $8, 0) RETURNING admin_id";
+const INSERT_SHOP_BINDING_SQL: &str =
+    "INSERT INTO admin_user_shop(admin_id,user_id,shop_id,username,email,avatar,auth_list,is_using,is_admin,add_time,role_id,work_on_time,default_pos_login,last_login_system,device_code) \
+     VALUES($1,$2,$3,$4,$5,$6,'[\"all\"]',0,1,$7,$8,0,0,'','')";
+
 /// 入驻申请域服务。
 pub struct MerchantApplyService {
     repos: Arc<Repositories>,
@@ -433,10 +445,7 @@ impl MerchantApplyService {
         {
             Some(admin) => admin.admin_id,
             None => {
-                let r: i32 = sqlx::query_scalar(
-                    "INSERT INTO admin_user(username,admin_type,mobile,avatar,password,email,add_time,auth_list,user_id,suppliers_id,role_id,merchant_id,parent_id,shop_id,is_using,initial_password,is_deleted) \
-                     VALUES($1, 'shop', $2, '', $3, $4, $5, '[]', $6, 0, 1, $7, 0, 0, 1, $8, 0) RETURNING admin_id",
-                )
+                let r: i32 = sqlx::query_scalar(INSERT_SHOP_ADMIN_SQL)
                 .bind(&phone)
                 .bind(&phone)
                 .bind(&password)
@@ -553,10 +562,7 @@ impl MerchantApplyService {
         .bind(merchant_id)
         .execute(&self.repos.pool)
         .await;
-        sqlx::query(
-            "INSERT INTO admin_user_shop(admin_id,user_id,shop_id,username,email,avatar,auth_list,is_using,is_admin,add_time,role_id,work_on_time,default_pos_login,last_login_system,device_code) \
-             VALUES($1,$2,$3,$4,$5,$6,'[\"all\"]',1,1,$7,$8,0,0,'','')",
-        )
+        sqlx::query(INSERT_SHOP_BINDING_SQL)
         .bind(admin_id)
         .bind(apply.user_id.unwrap_or(0))
         .bind(shop_id)
@@ -625,6 +631,35 @@ mod tests {
         assert!(is_general_field(&apply_field_to_column(Some("status"))));
         assert!(!is_general_field(&apply_field_to_column(Some("shopTitle"))));
         assert!(!is_general_field(&apply_field_to_column(Some("unknown"))));
+    }
+
+    /// 取 INSERT 中指定列的字面量取值（列序与值序对位解析）。
+    fn insert_literal(sql: &str, column: &str) -> String {
+        let cols_start = sql.find('(').unwrap() + 1;
+        let cols_end = sql.find(')').unwrap();
+        let cols: Vec<&str> = sql[cols_start..cols_end]
+            .split(',')
+            .map(str::trim)
+            .collect();
+        let idx = cols.iter().position(|c| *c == column).unwrap();
+        let vals_start = sql.find("VALUES(").unwrap() + "VALUES(".len();
+        let vals_end = sql.rfind(')').unwrap();
+        let vals: Vec<&str> = sql[vals_start..vals_end]
+            .split(',')
+            .map(str::trim)
+            .collect();
+        assert_eq!(cols.len(), vals.len(), "列数与值数须对位: {sql}");
+        vals[idx].to_string()
+    }
+
+    #[test]
+    fn open_shop_inserts_enable_admin_and_binding() {
+        // is_using 语义为「是否停用」：0=启用。入驻新建店主管理员与
+        // 主账号绑定写 1 会停用（v5.8.62 修复5 同类），恒须为 0。
+        assert_eq!(insert_literal(INSERT_SHOP_ADMIN_SQL, "is_using"), "0");
+        assert_eq!(insert_literal(INSERT_SHOP_BINDING_SQL, "is_using"), "0");
+        // 绑定同时须为主账号（is_admin=1），防对位错位把两列写串。
+        assert_eq!(insert_literal(INSERT_SHOP_BINDING_SQL, "is_admin"), "1");
     }
 
     #[test]

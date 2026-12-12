@@ -9,7 +9,10 @@
 //! - 配置项：`kuaidi100Customer` / `kuaidi100Key` / `kuaidi100Secret` /
 //!   `kuaidi100PrintType`（HTML/IMAGE/CLOUD）/ `kuaidi100Siid`（云打印设备码）
 //! - 物流公司专属字段（partnerId/partnerKey/partnerSecret/net/checkMan/
-//!   expType/tempId 等）来自 `logistics_company` 行，与 Java 一致。
+//!   expType/tempId 等）由调用方按订单归属解析：租户行
+//!   `logistics_company_config` 非空字段覆盖全局 `logistics_company` 行
+//!   （见 [`super::waybill_settings`]）。凭据 customer/key/secret 与
+//!   printType/siid 在租户行无对应字段，仍为平台级，与 v6 一致。
 
 use std::collections::HashMap;
 

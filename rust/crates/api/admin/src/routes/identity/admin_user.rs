@@ -372,8 +372,36 @@ async fn batch(
 async fn modify_manage_accounts(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
     Json(dto): Json<AdminUserModifyManageAccountsDTO>,
 ) -> ApiResult<&'static str> {
+    // 双因素 step-up（原版有 · v6.0.1）：改邮箱（确有变更）/ 改密码 /
+    // 改手机号须二次验证；未绑定或开关关闭时守卫直接放行。
+    let modify_type = dto.modify_type.unwrap_or(1);
+    let sensitive = match modify_type {
+        2 | 3 => true,
+        1 => match &dto.email {
+            Some(email) => {
+                let current = state.identity.admin_user.detail(auth.id).await?;
+                current.email.as_deref() != Some(email.as_str())
+            }
+            None => false,
+        },
+        _ => false,
+    };
+    if sensitive {
+        let token = headers
+            .get(nextrade_services::identity::two_factor::STEP_UP_HEADER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        nextrade_services::identity::two_factor::TwoFactorService::new(state.repos.clone())
+            .require_step_up(
+                nextrade_services::identity::two_factor::OwnerType::Admin,
+                auth.id,
+                token.as_deref(),
+            )
+            .await?;
+    }
     state
         .identity
         .admin_user
@@ -440,8 +468,21 @@ async fn get_code(
 async fn api_token_generate(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    headers: HeaderMap,
     Json(dto): Json<AdminApiTokenGenerateDTO>,
 ) -> ApiResult<AdminApiTokenGenerateVO> {
+    // 双因素 step-up（原版有 · v6.0.1）：生成 API Token 须二次验证。
+    let token = headers
+        .get(nextrade_services::identity::two_factor::STEP_UP_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    nextrade_services::identity::two_factor::TwoFactorService::new(state.repos.clone())
+        .require_step_up(
+            nextrade_services::identity::two_factor::OwnerType::Admin,
+            auth.id,
+            token.as_deref(),
+        )
+        .await?;
     ok(state
         .identity
         .admin_user

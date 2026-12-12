@@ -156,12 +156,182 @@ impl PermissionService {
         Ok(Self::matches(&granted, required))
     }
 
+    /// 权限不足提示文案（v6 优化2 `PermissionDeniedMessageResolver`）：
+    /// 点名需要在角色权限中开通的菜单/操作，不返回权限码本身；目录里
+    /// 找不到所需权限时回「尚未配置」口径。只在拒绝时查一次目录，
+    /// 查询失败回退通用「权限不足」，不影响拒绝本身。
+    pub async fn denied_message(&self, required: &[&str]) -> String {
+        let rows: std::result::Result<Vec<(i32, String, String, i32, Option<String>)>, _> =
+            sqlx::query_as(
+                "SELECT authority_id, authority_sn, authority_name, parent_id, child_auth \
+                 FROM authority ORDER BY sort_order, authority_id",
+            )
+            .fetch_all(&self.repos.pool)
+            .await;
+        match rows {
+            Ok(rows) => {
+                let catalog: Vec<AuthorityCatalogEntry> = rows
+                    .into_iter()
+                    .map(
+                        |(authority_id, authority_sn, authority_name, parent_id, child_auth)| {
+                            AuthorityCatalogEntry {
+                                authority_id,
+                                authority_sn,
+                                authority_name,
+                                parent_id,
+                                child_auth,
+                            }
+                        },
+                    )
+                    .collect();
+                denied_message_from_catalog(required, &catalog)
+            }
+            Err(e) => {
+                tracing::warn!("权限不足提示目录查询失败，使用通用提示: {e}");
+                "权限不足".to_string()
+            }
+        }
+    }
+
     /// 使指定管理员权限缓存失效（角色/账号变更后调用；全部作用域一并失效）。
     pub fn invalidate(&self, admin_id: i32) {
         if let Ok(mut cache) = self.cache.lock() {
             cache.retain(|(id, _), _| *id != admin_id);
         }
     }
+}
+
+/// 权限目录一行（`authority` 表投影，供拒绝提示点名）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuthorityCatalogEntry {
+    pub authority_id: i32,
+    pub authority_sn: String,
+    pub authority_name: String,
+    pub parent_id: i32,
+    pub child_auth: Option<String>,
+}
+
+/// 菜单层级上限，防止 parent_id 数据成环时死循环（v6 同口径）。
+const MAX_MENU_DEPTH: usize = 10;
+
+/// 由权限目录组装拒绝提示（纯函数，文案对齐 v6 i18n
+/// `error.authorization.denied.*`）：先按菜单权限码找，再按菜单下操作
+/// 权限（child_auth，authSn/authName 与历史 auth_sn/auth_name 双读）找；
+/// 提示只给菜单路径与操作名，不含权限码。any-of 多项满足任意一项即可。
+#[must_use]
+pub fn denied_message_from_catalog(
+    required: &[&str],
+    catalog: &[AuthorityCatalogEntry],
+) -> String {
+    let by_id: HashMap<i32, &AuthorityCatalogEntry> =
+        catalog.iter().map(|a| (a.authority_id, a)).collect();
+    // 父级缺失/成环挂不上的目录行在角色页勾不到，不出现在提示中（v6 同口径）。
+    let reachable: Vec<&AuthorityCatalogEntry> = catalog
+        .iter()
+        .filter(|a| reaches_root(a, &by_id))
+        .collect();
+    let mut items: Vec<String> = Vec::new();
+    for code in required {
+        if let Some(item) = describe_permission(code, &reachable, &by_id) {
+            if !items.contains(&item) {
+                items.push(item);
+            }
+        }
+    }
+    if items.is_empty() {
+        return "权限不足：该操作所需权限尚未配置，请联系管理员".to_string();
+    }
+    if items.len() == 1 {
+        format!(
+            "权限不足：当前账号没有{}权限，请联系管理员在角色权限中开通",
+            items[0]
+        )
+    } else {
+        format!(
+            "权限不足：需要以下任意一项权限，请联系管理员在角色权限中开通：{}",
+            items.join("；")
+        )
+    }
+}
+
+fn reaches_root(
+    entry: &AuthorityCatalogEntry,
+    by_id: &HashMap<i32, &AuthorityCatalogEntry>,
+) -> bool {
+    let mut current = entry;
+    for _ in 0..MAX_MENU_DEPTH {
+        if current.parent_id <= 0 {
+            return true;
+        }
+        if current.parent_id == current.authority_id {
+            return false;
+        }
+        match by_id.get(&current.parent_id) {
+            Some(parent) => current = parent,
+            None => return false,
+        }
+    }
+    false
+}
+
+fn menu_path(
+    entry: &AuthorityCatalogEntry,
+    by_id: &HashMap<i32, &AuthorityCatalogEntry>,
+) -> String {
+    let mut names: Vec<String> = Vec::new();
+    let mut current = Some(entry);
+    for _ in 0..MAX_MENU_DEPTH {
+        let Some(node) = current else { break };
+        let name = node.authority_name.trim();
+        if !name.is_empty() {
+            names.push(name.to_string());
+        }
+        if node.parent_id <= 0 || node.parent_id == node.authority_id {
+            break;
+        }
+        current = by_id.get(&node.parent_id).copied();
+    }
+    names.reverse();
+    names.join(" / ")
+}
+
+fn describe_permission(
+    code: &str,
+    catalog: &[&AuthorityCatalogEntry],
+    by_id: &HashMap<i32, &AuthorityCatalogEntry>,
+) -> Option<String> {
+    for entry in catalog {
+        if entry.authority_sn == code {
+            return Some(format!("「{}」", menu_path(entry, by_id)));
+        }
+    }
+    for entry in catalog {
+        if let Some(action) = child_auth_name(entry.child_auth.as_deref(), code) {
+            return Some(format!("「{}」中的“{}”", menu_path(entry, by_id), action));
+        }
+    }
+    None
+}
+
+/// 菜单下操作权限的名称；历史数据 auth_sn/auth_name、新数据 authSn/authName。
+fn child_auth_name(child_auth: Option<&str>, code: &str) -> Option<String> {
+    let parsed: serde_json::Value = serde_json::from_str(child_auth?).ok()?;
+    for child in parsed.as_array()? {
+        let sn = child
+            .get("authSn")
+            .or_else(|| child.get("auth_sn"))
+            .and_then(serde_json::Value::as_str);
+        if sn != Some(code) {
+            continue;
+        }
+        let name = child
+            .get("authName")
+            .or_else(|| child.get("auth_name"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|v| !v.trim().is_empty());
+        return Some(name.unwrap_or(code).to_string());
+    }
+    None
 }
 
 /// 单个店铺绑定的有效权限（与选店 `choose` 的解析口径一致）：
@@ -327,6 +497,67 @@ mod tests {
         let mut base = vec!["a".to_string(), "b".to_string()];
         merge_grants(&mut base, vec!["b".to_string(), "c".to_string()]);
         assert_eq!(base, vec!["a".to_string(), "b".to_string(), "c".to_string()]);
+    }
+
+    fn catalog_entry(
+        id: i32,
+        sn: &str,
+        name: &str,
+        parent_id: i32,
+        child_auth: Option<&str>,
+    ) -> AuthorityCatalogEntry {
+        AuthorityCatalogEntry {
+            authority_id: id,
+            authority_sn: sn.to_string(),
+            authority_name: name.to_string(),
+            parent_id,
+            child_auth: child_auth.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn denied_message_names_menu_and_action_without_code() {
+        let catalog = vec![
+            catalog_entry(1, "order", "订单", 0, None),
+            catalog_entry(
+                2,
+                "orderManage",
+                "订单管理",
+                1,
+                Some(r#"[{"authSn":"orderDelete","authName":"删除订单"}]"#),
+            ),
+            catalog_entry(3, "productManage", "商品管理", 0, None),
+            // 父级缺失挂不上：不出现在提示中
+            catalog_entry(4, "orphanManage", "孤儿菜单", 99, None),
+        ];
+        // 菜单权限：点名菜单路径，不含权限码
+        let msg = denied_message_from_catalog(&["orderManage"], &catalog);
+        assert_eq!(
+            msg,
+            "权限不足：当前账号没有「订单 / 订单管理」权限，请联系管理员在角色权限中开通"
+        );
+        assert!(!msg.contains("orderManage"));
+        // 操作权限：点名菜单 + 操作名
+        let msg = denied_message_from_catalog(&["orderDelete"], &catalog);
+        assert_eq!(
+            msg,
+            "权限不足：当前账号没有「订单 / 订单管理」中的“删除订单”权限，请联系管理员在角色权限中开通"
+        );
+        // any-of 多项
+        let msg = denied_message_from_catalog(&["orderManage", "productManage"], &catalog);
+        assert_eq!(
+            msg,
+            "权限不足：需要以下任意一项权限，请联系管理员在角色权限中开通：「订单 / 订单管理」；「商品管理」"
+        );
+        // 目录外/挂不上 → 尚未配置口径
+        assert_eq!(
+            denied_message_from_catalog(&["orphanManage"], &catalog),
+            "权限不足：该操作所需权限尚未配置，请联系管理员"
+        );
+        assert_eq!(
+            denied_message_from_catalog(&["notInCatalog"], &catalog),
+            "权限不足：该操作所需权限尚未配置，请联系管理员"
+        );
     }
 
     #[test]

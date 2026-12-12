@@ -317,8 +317,9 @@ pub(super) fn available_actions(o: &Order, full_aftersales: bool, rebuy_availabl
             }
         }
         Some(OrderStatus::Processing) => {
-            // Java 另有「自提订单不展示确认收货」判断（`OrderVO.isPickup` 由 O2O 域写入，未迁移）
-            if !full_aftersales {
+            // v6 B2：自提单靠门店核销完成，不下发确认收货；整单售后
+            // 进行中同样拦截（availableActions 与接口共用本判定）。
+            if !full_aftersales && !is_pickup_order(o) {
                 a.confirm_receipt = true;
             }
             a.modify_shipping_info = true;
@@ -339,6 +340,13 @@ pub(super) fn available_actions(o: &Order, full_aftersales: bool, rebuy_availabl
 
     if o.pay_status == PayStatus::Paid as i32 {
         a.set_unpaid = false;
+    }
+
+    // v6 B11：供应商订单由供应商履约，平台/店铺/门店后台视角不下发
+    // 改配送信息与取消入口（服务层另有硬守卫，见 actions/modify）。
+    if is_vendor_order(o) {
+        a.modify_shipping_info = false;
+        a.cancel_order = false;
     }
 
     // 未支付拆单子单：只读，禁止所有操作
@@ -370,6 +378,18 @@ pub(super) fn available_actions(o: &Order, full_aftersales: bool, rebuy_availabl
         a.rebuy = false;
     }
     a
+}
+
+/// 自提订单判定（建单口径：`shipping_method`/`shipping_type_id` = 2 到店自提）。
+#[must_use]
+pub(super) fn is_pickup_order(o: &Order) -> bool {
+    o.shipping_method == 2 || o.shipping_type_id == 2
+}
+
+/// 供应商订单判定（订单头 `vendor_id > 0`）。
+#[must_use]
+pub(super) fn is_vendor_order(o: &Order) -> bool {
+    o.vendor_id.is_some_and(|v| v > 0)
 }
 
 /// 拼团核销门判定（纯函数，供单测；我方新增，论坛帖 407906）。

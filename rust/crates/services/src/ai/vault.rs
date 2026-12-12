@@ -17,22 +17,51 @@ use base64::Engine as _;
 const B64: base64::engine::general_purpose::GeneralPurpose =
     base64::engine::general_purpose::STANDARD;
 
+/// 主密钥原始字节（32 字节），与 [`cipher`] 同一来源、同一缓存口径。
+fn master_key() -> Result<[u8; 32], String> {
+    static MASTER: OnceLock<Result<[u8; 32], String>> = OnceLock::new();
+    *MASTER.get_or_init(|| {
+        let raw = std::env::var("NEXTTRADE_AI_MASTER_KEY")
+            .map_err(|_| "AI 主密钥未配置（服务器环境变量 NEXTTRADE_AI_MASTER_KEY 缺失）".to_string())?;
+        let bytes = B64
+            .decode(raw.trim())
+            .map_err(|_| "AI 主密钥格式错误（应为 Base64）".to_string())?;
+        bytes
+            .try_into()
+            .map_err(|_| "AI 主密钥长度错误（应为 32 字节）".to_string())
+    })
+}
+
 fn cipher() -> Result<Aes256Gcm, String> {
-    static CIPHER: OnceLock<Result<Aes256Gcm, String>> = OnceLock::new();
-    CIPHER
-        .get_or_init(|| {
-            let raw = std::env::var("NEXTTRADE_AI_MASTER_KEY")
-                .map_err(|_| "AI 主密钥未配置（服务器环境变量 NEXTTRADE_AI_MASTER_KEY 缺失）".to_string())?;
-            let bytes = B64
-                .decode(raw.trim())
-                .map_err(|_| "AI 主密钥格式错误（应为 Base64）".to_string())?;
-            if bytes.len() != 32 {
-                return Err("AI 主密钥长度错误（应为 32 字节）".to_string());
-            }
-            let key = Key::<Aes256Gcm>::from_slice(&bytes);
-            Ok(Aes256Gcm::new(key))
-        })
-        .clone()
+    let bytes = master_key()?;
+    Ok(Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&bytes)))
+}
+
+/// 主密钥是否已配置且格式合法（不暴露密钥本身，供功能开关前置判断）。
+#[must_use]
+pub fn is_configured() -> bool {
+    master_key().is_ok()
+}
+
+/// 以主密钥派生的子密钥计算 HMAC-SHA256 十六进制摘要。
+///
+/// 派生口径与 v6 双因素 `TwoFactorCrypto` 一致：子密钥 =
+/// HMAC-SHA256(主密钥, label)，摘要 = HMAC-SHA256(子密钥, value)。
+/// label 做域分离（如 `backup-code`），不同用途互不串扰；主密钥
+/// 未配置时报错，绝不回落无密钥哈希。
+pub fn hmac_sha256_hex(label: &str, value: &str) -> Result<String, String> {
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+
+    let master = master_key()?;
+    let mut derive = Hmac::<Sha256>::new_from_slice(&master)
+        .map_err(|_| "HMAC 初始化失败".to_string())?;
+    derive.update(label.as_bytes());
+    let sub_key = derive.finalize().into_bytes();
+    let mut mac = Hmac::<Sha256>::new_from_slice(&sub_key)
+        .map_err(|_| "HMAC 初始化失败".to_string())?;
+    mac.update(value.as_bytes());
+    Ok(hex::encode(mac.finalize().into_bytes()))
 }
 
 /// 加密一条凭据，返回 (密文 Base64, nonce Base64)。

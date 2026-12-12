@@ -12,6 +12,7 @@ pub mod shipping_list;
 pub mod shipping_tpl;
 pub mod shipping_type;
 pub mod sunmi_print_callback;
+pub mod waybill_settings;
 
 use std::sync::Arc;
 

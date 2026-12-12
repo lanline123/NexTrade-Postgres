@@ -103,14 +103,15 @@ pub(super) fn build_filter(q: &OrderListQuery, platform_view: bool) -> Result<(S
         conds.push("is_valid = 1".into());
     }
 
-    // 平台视角（Java `getShopId() <= 0 && getVendorId() <= 0`）：排除未支付的拆单子单
-    if platform_view {
-        conds.push(
-            "(parent_order_id <= 0 OR parent_order_id IS NULL OR pay_status <> 0 \
-             OR is_cycle_order = 1 OR is_card_order = 1)"
-                .into(),
-        );
-    }
+    // v6 B4：未支付拆单子单在所有视角（平台/店铺/供应商/门店）都不
+    // 进列表，避免与父单重复展示金额；付清激活后子单正常出现。
+    // `platform_view` 入参保留兼容调用方，不再决定本条过滤。
+    let _ = platform_view;
+    conds.push(
+        "(parent_order_id <= 0 OR parent_order_id IS NULL OR pay_status <> 0 \
+         OR is_cycle_order = 1 OR is_card_order = 1)"
+            .into(),
+    );
 
     if let Some(shop_id) = q.shop_id.filter(|v| *v > 0) {
         conds.push("shop_id = ?".into());

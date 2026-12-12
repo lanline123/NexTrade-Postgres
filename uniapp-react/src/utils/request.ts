@@ -6,6 +6,11 @@ import { baseUrl } from "@/utils/requestBaseUrl";
 import { formatArguments } from "@/utils/requestArguments";
 import { getRequestRuntime } from "@/utils/requestRuntime";
 import { useMiniShopStore } from "@/store/miniShop";
+import {
+    getStepUpHandler,
+    TWO_FACTOR_REQUIRED_CODE,
+    TWO_FACTOR_STEP_UP_HEADER
+} from "@/utils/twoFactorStepUp";
 
 export { baseUrl };
 
@@ -58,6 +63,8 @@ interface RequestConfig {
     cancelPrevious?: boolean;
     /** 请求唯一标识，用于取消请求 */
     requestKey?: string;
+    /** 内部：双因素 step-up 已重试过，避免循环弹窗 */
+    twoFactorRetried?: boolean;
 }
 
 /**
@@ -116,6 +123,41 @@ export default function request<T extends ResponseData>(config: RequestConfig): 
                     activeRequests.delete(config.requestKey);
                 }
                 const data = response.data as T;
+                // 双因素 step-up（原版有 · v6.0.1）：5010 时弹窗收集验证码，
+                // 换取单次凭证后带头重试原请求一次；取消则按原错误拒绝。
+                if (
+                    data.code === TWO_FACTOR_REQUIRED_CODE &&
+                    !config.twoFactorRetried &&
+                    getStepUpHandler()
+                ) {
+                    void (async () => {
+                        try {
+                            const input = await getStepUpHandler()!();
+                            if (!input) {
+                                reject(data);
+                                return;
+                            }
+                            const stepUp = await request<any>({
+                                url: "user/user/twoFactor/stepUp",
+                                method: "post",
+                                data: { code: input.code, codeType: input.codeType },
+                                twoFactorRetried: true
+                            });
+                            const retried = await request<T>({
+                                ...config,
+                                header: {
+                                    ...(config.header || {}),
+                                    [TWO_FACTOR_STEP_UP_HEADER]: stepUp.stepUpToken
+                                },
+                                twoFactorRetried: true
+                            });
+                            resolve(retried as T["data"]);
+                        } catch (error) {
+                            reject(error);
+                        }
+                    })();
+                    return;
+                }
                 if (data.code !== 0) {
                     if (data.code === 401 && !config.noSkipLogin) {
                         runtime.handleLogin();

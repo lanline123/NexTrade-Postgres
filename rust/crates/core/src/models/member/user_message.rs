@@ -28,6 +28,11 @@ use serde_json::Value;
 
 use crate::types::PageQuery;
 
+/// 消息类型：通用通知（Java `user_message.type = 0`，如询价回复通知
+/// `PriceInquiryServiceImpl#sendInquiryReplyMessage`、礼品卡发放通知）。
+/// 列表未传 `type` 时排除订单通知（`type <> 1`），故通用通知在默认列表可见。
+pub const TYPE_GENERAL: i64 = 0;
+
 /// 消息类型：订单通知（Java `user_message.type = 1`）。
 pub const TYPE_ORDER: i64 = 1;
 

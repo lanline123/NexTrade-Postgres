@@ -18,11 +18,14 @@ import LoadingBox from "@/components/loading-box";
 import TigLoadingPage from "@/components/tig/tig-loadingpage";
 import Masonry from "@/components/masonry/Masonry";
 import MainHeader from "@/components/mainHeader";
+import { HeaderLangEntryContext, showHeaderLangIcon } from "@/components/mainHeader/langEntry";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { getSplashAd, getCateProduct } from "@/api/home/home";
 import type { GetProductFilterResult } from "@/types/home/home";
 import { usecatnavStore } from "@/store/catnav";
 import { useConfigStore } from "@/store/config";
+import { useCurrencyStore } from "@/store/currency";
+import { useI18nStore } from "@/store/i18n";
 import { useMiniShopStore } from "@/store/miniShop";
 import { isOverseas, isDesktopBrowser, parseQueryString } from "@/utils";
 import { setPageMeta } from "@/utils/seo";
@@ -88,6 +91,16 @@ export default function Index() {
 
     /** 外贸风皮肤开关：跨境构建 true；纯 o2o 构建下分支隐藏 */
     const isOverseasSkin = isOverseas();
+    // 顶部语言入口占位信号【原版有·v5.8.67】：与 MainHeader 同一判定函数，保证
+    // 图标显隐与模块去重信号同帧一致（列表到达前计数 0，两边同时不显）
+    const langCount = useI18nStore((s) => s.langList.length);
+    const currencyCount = useCurrencyStore((s) => s.currencyList.length);
+    const hasHeaderLangEntry = showHeaderLangIcon({
+        showLang: true,
+        overseas: isOverseasSkin,
+        langCount,
+        currencyCount
+    });
 
     const pageRef = useRef(1);
     const loadendRef = useRef(false);
@@ -290,7 +303,7 @@ export default function Index() {
 
             <TigLayout>
                 {/* 旧注释：layout sticky 失效，用 fixed + 占位 */}
-                {isOverseasSkin && <MainHeader position="fixed" />}
+                {isOverseasSkin && <MainHeader position="fixed" showLang />}
                 {isOverseasSkin && <View className="main-header-spacer" style={{ height: `${commonHeaderHeight || 0}px` }} />}
 
                 {previewId > 0 && <PreviewTip />}
@@ -307,7 +320,9 @@ export default function Index() {
                 ) : (
                     <View className="index">
                         <View className="decorate-page-window" style={cssVariable as any}>
-                            <DecorateModules modules={modulesData} pageModles={pageModulesData} scrollTop={scrollTop} onLoadGoodsList={loadGoodsList} />
+                            <HeaderLangEntryContext.Provider value={hasHeaderLangEntry}>
+                                <DecorateModules modules={modulesData} pageModles={pageModulesData} scrollTop={scrollTop} onLoadGoodsList={loadGoodsList} />
+                            </HeaderLangEntryContext.Provider>
                             {currentCategoryId > 0 && commodityList.length > 0 && <Masonry commodityList={commodityList} styleMap={styleMap} />}
                             {currentCategoryId > 0 && cateLoading && <LoadingBox modelValue page={2} length={commodityList.length} />}
                             {currentCategoryId > 0 && !cateLoading && (

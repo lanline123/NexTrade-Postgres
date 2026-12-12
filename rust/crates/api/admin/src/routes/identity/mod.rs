@@ -5,6 +5,7 @@ pub mod admin_log;
 pub mod admin_role;
 pub mod admin_user;
 pub mod authority;
+pub mod two_factor;
 
 use axum::Router;
 
@@ -19,6 +20,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .merge(admin_role::routes(state))
         .merge(admin_user::routes(state))
         .merge(authority::routes(state))
+        .merge(two_factor::routes(state))
 }
 
 /// 免登录的域路由（对应 Java `URL_WHITELIST`，外层不套 require_auth）。
@@ -36,5 +38,6 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(admin_role::implemented_routes());
     out.extend(admin_user::implemented_routes());
     out.extend(authority::implemented_routes());
+    out.extend(two_factor::implemented_routes());
     out
 }

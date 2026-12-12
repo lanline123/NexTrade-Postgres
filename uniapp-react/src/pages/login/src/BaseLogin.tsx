@@ -11,6 +11,8 @@ import TigButton from "@/components/tig/tig-button/TigButton";
 import TigCheckbox from "@/components/tig/tig-checkbox/TigCheckbox";
 import TigMobileAreacode from "@/components/tig/tig-mobile-areacode/TigMobileAreacode";
 import { sendMobileCode, setMiniProgramOpenid, userSignin, csrfCreate, getOauth, getOauthUrl, getQuickLoginSetting, getWechartMobile } from "@/api/login/login";
+import { twoFactorVerify } from "@/api/user/twoFactor";
+import type { TwoFactorCodeType } from "@/utils/twoFactorStepUp";
 import { useUserStore } from "@/store/user";
 import { currentMiniAppId } from "@/store/miniShop";
 import { redirect, isOverseas, isWeixinBrowser, staticResource } from "@/utils";
@@ -87,6 +89,10 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
     const [isChecked, setIsChecked] = useState(false);
     const [verifyToken, setVerifyToken] = useState("");
     const [loginLoading, setLoginLoading] = useState(false);
+    // 双因素挑战（原版有 · v6.0.1）：ticket 只放内存，验证通过才签发令牌
+    const [twoFactorTicket, setTwoFactorTicket] = useState("");
+    const [twoFactorCode, setTwoFactorCode] = useState("");
+    const [twoFactorCodeType, setTwoFactorCodeType] = useState<TwoFactorCodeType>("totp");
     const signinPending = useRef(false);
     const verifyRef = useRef<{ show: () => void; refresh: () => void } | null>(null);
     const verificationCodeRef = useRef<VerificationCodeRef | null>(null);
@@ -372,6 +378,12 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
             const result = await userSignin(data, {
                 "X-CSRF-Token": csrfTokenToUse
             });
+            if (result?.needTwoFactor && result?.twoFactorTicket) {
+                setTwoFactorTicket(result.twoFactorTicket);
+                setTwoFactorCode("");
+                setTwoFactorCodeType("totp");
+                return;
+            }
             completeLogin(result.token);
         } catch (error: any) {
             if (error?.code == 1002 && verifyRef.current) {
@@ -392,6 +404,29 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
 
     const okCallback = ({ verifyToken: captchaToken }: { verifyToken: string }) => {
         void signin(captchaToken);
+    };
+
+    const submitTwoFactor = async () => {
+        const code = twoFactorCode.trim();
+        if (!code || signinPending.current) {
+            if (!code) void Taro.showToast({ title: t("请输入验证码"), icon: "none" });
+            return;
+        }
+        signinPending.current = true;
+        setLoginLoading(true);
+        try {
+            const csrfTokenToUse = isOverseasVer ? await refreshCsrf() : csrfToken;
+            const result: any = await twoFactorVerify(twoFactorTicket, code, twoFactorCodeType, {
+                "X-CSRF-Token": csrfTokenToUse
+            });
+            setTwoFactorTicket("");
+            completeLogin(result.token);
+        } catch (error: any) {
+            void Taro.showToast({ title: error?.message || t("验证失败"), icon: "none" });
+        } finally {
+            signinPending.current = false;
+            setLoginLoading(false);
+        }
     };
 
     const [passwordType, setPasswordType] = useState("password");
@@ -638,6 +673,54 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                             {t("同意")}
                         </View>
                     </View>
+                </View>
+            </Popup>
+
+            {/* 双因素第二步（原版有 · v6.0.1）：第一因素通过后凭 ticket 验证 */}
+            <Popup
+                visible={Boolean(twoFactorTicket)}
+                position="center"
+                closeOnOverlayClick={false}
+                closeable={false}
+                style={{ backgroundColor: "#fff", borderRadius: rpxToStyleLength(24) }}
+                zIndex={10082}
+            >
+                <View style={{ padding: "40rpx", width: "560rpx", display: "flex", flexDirection: "column", gap: "24rpx" }}>
+                    <Text style={{ fontSize: "32rpx", fontWeight: "bold" }}>{t("两步验证")}</Text>
+                    <Text style={{ color: "#666" }}>{t("请输入验证器动态码或备用码完成登录")}</Text>
+                    <View style={{ display: "flex", gap: "32rpx" }}>
+                        <Text
+                            onClick={() => setTwoFactorCodeType("totp")}
+                            style={{ color: twoFactorCodeType === "totp" ? "#e4393c" : "#333" }}
+                        >
+                            {t("动态码")}
+                        </Text>
+                        <Text
+                            onClick={() => setTwoFactorCodeType("backup")}
+                            style={{ color: twoFactorCodeType === "backup" ? "#e4393c" : "#333" }}
+                        >
+                            {t("备用码")}
+                        </Text>
+                    </View>
+                    <Input
+                        value={twoFactorCode}
+                        onInput={(e) => setTwoFactorCode(e.detail.value)}
+                        placeholder={twoFactorCodeType === "totp" ? t("6 位动态码") : t("备用码（XXXXX-XXXXX）")}
+                        maxlength={twoFactorCodeType === "totp" ? 6 : 11}
+                        style={{ border: "1rpx solid #ddd", borderRadius: "8rpx", padding: "16rpx" }}
+                    />
+                    <View
+                        onClick={() => void submitTwoFactor()}
+                        style={{ backgroundColor: "#e4393c", borderRadius: "8rpx", padding: "20rpx", textAlign: "center" }}
+                    >
+                        <Text style={{ color: "#fff" }}>{loginLoading ? t("验证中...") : t("验证并登录")}</Text>
+                    </View>
+                    <Text
+                        onClick={() => setTwoFactorTicket("")}
+                        style={{ textAlign: "center", color: "#666" }}
+                    >
+                        {t("返回登录")}
+                    </Text>
                 </View>
             </Popup>
         </>

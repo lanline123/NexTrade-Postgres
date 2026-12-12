@@ -137,6 +137,10 @@ export default function LoginClient({
    * sliderPurpose 区分本次滑块的用途（登录提交 / 发送验证码）。
    */
   const [verifyOpen, setVerifyOpen] = useState(false);
+  // 双因素挑战（原版有 · v6.0.1）：ticket 只放内存，验证通过才签发令牌。
+  const [twoFactorTicket, setTwoFactorTicket] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [twoFactorCodeType, setTwoFactorCodeType] = useState<'totp' | 'backup'>('totp');
   const sliderPurpose = useRef<'login' | 'sms'>('login');
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -248,6 +252,13 @@ export default function LoginClient({
           : { loginType: 'mobile', username: '', password: '', mobile: mobile.trim(), mobileCode: mobileCode.trim(), areaCode, verifyToken: effectiveVerifyToken },
         { 'X-CSRF-Token': csrf },
       );
+      if (result?.needTwoFactor && result?.twoFactorTicket) {
+        setTwoFactorTicket(result.twoFactorTicket);
+        setTwoFactorCode('');
+        setTwoFactorCodeType('totp');
+        setLoading(false);
+        return;
+      }
       const authToken = result?.token || result?.accessToken;
       if (!authToken) throw new Error('登录接口未返回 token');
       localStorage.setItem('accessToken', authToken);
@@ -524,6 +535,75 @@ export default function LoginClient({
           </div>
         </div>
       </div>
+
+      {/* 双因素第二步（原版有 · v6.0.1）：第一因素通过后凭 ticket 验证 */}
+      {twoFactorTicket ? (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+          }}
+        >
+          <form
+            style={{ background: '#fff', borderRadius: 12, padding: 24, width: 360, maxWidth: '92vw' }}
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const code = twoFactorCode.trim();
+              if (!code) return setError('请输入验证码');
+              setLoading(true);
+              setError('');
+              try {
+                const csrf = await getCsrf();
+                const result: any = await postJson(
+                  'user/login/twoFactorVerify',
+                  { ticket: twoFactorTicket, code, codeType: twoFactorCodeType },
+                  { 'X-CSRF-Token': csrf },
+                );
+                const authToken = result?.token || result?.accessToken;
+                if (!authToken) throw new Error('登录接口未返回 token');
+                setTwoFactorTicket('');
+                localStorage.setItem('accessToken', authToken);
+                document.cookie = `accessToken=${encodeURIComponent(authToken)}; path=/; max-age=604800; SameSite=Lax`;
+                Toast.success({ content: '登录成功' });
+                redirectAfterLogin();
+              } catch (reason) {
+                setError(reason instanceof Error ? reason.message : '验证失败');
+                setLoading(false);
+              }
+            }}
+          >
+            <h3 style={{ marginTop: 0 }}>{t('两步验证')}</h3>
+            <p>{t('请输入验证器动态码或备用码完成登录')}</p>
+            <div style={{ display: 'flex', gap: 16, marginBottom: 12 }}>
+              <label>
+                <input type="radio" checked={twoFactorCodeType === 'totp'} onChange={() => setTwoFactorCodeType('totp')} /> {t('动态码')}
+              </label>
+              <label>
+                <input type="radio" checked={twoFactorCodeType === 'backup'} onChange={() => setTwoFactorCodeType('backup')} /> {t('备用码')}
+              </label>
+            </div>
+            <input
+              value={twoFactorCode}
+              onChange={(event) => setTwoFactorCode(event.target.value)}
+              placeholder={twoFactorCodeType === 'totp' ? t('6 位动态码') : t('备用码（XXXXX-XXXXX）')}
+              maxLength={twoFactorCodeType === 'totp' ? 6 : 11}
+              autoComplete="one-time-code"
+              style={{ width: '100%', padding: '10px 12px', boxSizing: 'border-box' }}
+            />
+            {error ? <p style={{ color: '#d93025' }}>{error}</p> : null}
+            <button className="login-card__submit" type="submit" disabled={loading} style={{ width: '100%', marginTop: 16 }}>
+              {loading ? t('验证中...') : t('验证并登录')}
+            </button>
+            <button
+              type="button"
+              style={{ width: '100%', marginTop: 8, background: 'none', border: 'none', cursor: 'pointer' }}
+              onClick={() => setTwoFactorTicket('')}
+            >
+              {t('返回登录')}
+            </button>
+          </form>
+        </div>
+      ) : null}
 
       {/* 滑块行为验证码：密码登录提交前 / 短信发码前主动弹出；1002 时兜底重弹 */}
       <VerifySlide

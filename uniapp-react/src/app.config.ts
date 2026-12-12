@@ -65,6 +65,7 @@ export default defineAppConfig({
         "pages/user/security/phone",
         "pages/user/security/newPhone",
         "pages/user/security/password",
+        "pages/user/security/twoFactor",
         "pages/user/userCertification/index",
         "pages/user/merchantEnter/index",
         "pages/user/merchantEnter/principalType",
