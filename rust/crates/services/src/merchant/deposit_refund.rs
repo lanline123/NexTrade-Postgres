@@ -359,6 +359,9 @@ impl DepositRefundService {
 
     /// 平台端一步式审核退还单（Java `audit`，**单事务**）。
     ///
+    /// 【原版有·v6修复移植】A1 并发认领：事务内锁单据行 + 按「待审核」
+    /// 条件 CAS 认领（对照 v6 `DepositRefundServiceImpl:636`），认领
+    /// 成功后才出账；并发/重复审核影响 0 行直接拒绝，不重复扣账。
     /// 通过：打款凭证必填 → 账户出账 + 流水 `type = 2 提现出账` + 单据已完成；
     /// 驳回：单据未通过。
     pub async fn audit(&self, admin_id: Option<i32>, dto: &DepositRefundAuditDTO) -> Result<()> {
@@ -377,17 +380,42 @@ impl DepositRefundService {
             ));
         }
         let pass = dto.pass == Some(true);
-        let now = now_i32();
-        let mut updated = refund.clone();
-        if pass {
-            // 一步式：通过即代表已打款，打款凭证必填。
-            let Some(pay_voucher) = dto
+        // 一步式：通过即代表已打款，打款凭证必填（认领前校验，
+        // 凭证缺失不得消费待审核状态）。
+        let pay_voucher = if pass {
+            match dto
                 .pay_voucher
                 .as_deref()
                 .filter(|voucher| !voucher.trim().is_empty())
-            else {
-                return Err(Error::biz_msg(MSG_PAY_VOUCHER_REQUIRED));
-            };
+            {
+                Some(voucher) => Some(voucher.to_string()),
+                None => return Err(Error::biz_msg(MSG_PAY_VOUCHER_REQUIRED)),
+            }
+        } else {
+            None
+        };
+        let now = now_i32();
+        let mut updated = refund.clone();
+        updated.status = refund_audit_target(pass);
+        if let Some(voucher) = pay_voucher {
+            updated.pay_voucher = Some(voucher);
+        }
+        updated.audit_admin_id = admin_id.unwrap_or(0);
+        updated.audit_time = now;
+        updated.audit_remark = dto.audit_remark.clone();
+        updated.update_time = now;
+        // A1：先 CAS 认领（待审核→目标状态），认领失败即已被并发审核
+        // 处理，整事务回滚且不动钱；出账失败同样回滚、认领一并撤销。
+        if !repo
+            .update_refund_in_tx(&mut tx, &updated, REFUND_PENDING)
+            .await?
+        {
+            return Err(Error::biz(
+                DEPOSIT_REFUND_STATUS_INVALID,
+                MSG_REFUND_STATUS_INVALID,
+            ));
+        }
+        if pass {
             // Java 注释：退还金额沿用申请金额，统一按提现出账(WITHDRAW)记录，
             // 不再区分全额退还(REFUND)（余额不足由 changeDeposit 拦截）。
             let account = repo
@@ -417,22 +445,13 @@ impl DepositRefundService {
                 ..Default::default()
             };
             repo.insert_log_in_tx(&mut tx, &log).await?;
-            updated.status = REFUND_COMPLETED;
-            updated.pay_voucher = Some(pay_voucher.to_string());
             tracing::info!(
                 "保证金退还单 {} 已出账，paid {}→{}",
                 refund.shop_deposit_refund_id,
                 account.paid,
                 after_paid
             );
-        } else {
-            updated.status = REFUND_REJECTED;
         }
-        updated.audit_admin_id = admin_id.unwrap_or(0);
-        updated.audit_time = now;
-        updated.audit_remark = dto.audit_remark.clone();
-        updated.update_time = now;
-        repo.update_refund_in_tx(&mut tx, &updated).await?;
         tx.commit()
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
@@ -541,6 +560,16 @@ impl DepositRefundService {
     }
 }
 
+/// 审核认领目标状态（A1 纯判定）：通过→已完成，驳回→未通过；
+/// 两者均非待审核，CAS 认领后单据即被消费、不可再审。
+fn refund_audit_target(pass: bool) -> i32 {
+    if pass {
+        REFUND_COMPLETED
+    } else {
+        REFUND_REJECTED
+    }
+}
+
 /// 当前秒级时间戳（i32，列类型 `int unsigned`）。
 fn now_i32() -> i32 {
     i32::try_from(now_seconds()).unwrap_or(i32::MAX)
@@ -550,6 +579,15 @@ fn now_i32() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audit_target_consumes_pending_state() {
+        // A1：认领目标必须离开待审核，否则 CAS 不消费状态、可重复审核扣账。
+        assert_eq!(refund_audit_target(true), REFUND_COMPLETED);
+        assert_eq!(refund_audit_target(false), REFUND_REJECTED);
+        assert_ne!(refund_audit_target(true), REFUND_PENDING);
+        assert_ne!(refund_audit_target(false), REFUND_PENDING);
+    }
 
     #[test]
     fn audit_status_and_log_constants_match_java() {

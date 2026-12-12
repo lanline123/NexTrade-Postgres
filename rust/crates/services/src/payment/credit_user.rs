@@ -236,7 +236,7 @@ impl CreditUserService {
 
     // ————————————————————— 5) delete —————————————————————
 
-    /// 删除授信会员（Java `delete`：有待结算账期订单时拒绝）。
+    /// 删除授信会员（v6 `delete`：有待结算或退款中账期订单时拒绝）。
     pub async fn delete(&self, dto: &OperateDTO) -> Result<()> {
         let credit_user_id = dto.validate_id().map_err(Error::Validation)?;
         self.repo()

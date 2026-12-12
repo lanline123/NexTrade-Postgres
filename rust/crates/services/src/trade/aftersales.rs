@@ -58,6 +58,9 @@ use nextrade_core::models::trade::aftersales::{
     AftersalesListQuery, AftersalesLogVO, AftersalesReceiveParam, AftersalesRecordCreateParam,
     AftersalesVO,
 };
+use nextrade_core::models::trade::aftersales_client::{
+    clean_feedback_text, FEEDBACK_LOGISTICS_MAX_LENGTH, FEEDBACK_LOG_INFO_MAX_LENGTH,
+};
 use nextrade_core::types::PageResult;
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::trade::aftersales::{AftersalesItemRow, AftersalesRepository};
@@ -940,6 +943,16 @@ impl AftersalesService {
         let shop_id = Some(aftersales.shop_id);
         let vendor_id = aftersales.vendor_id.filter(|v| *v > 0);
 
+        // 【原版有·v6修复移植】拼团失败退款驳回守卫（v6
+        // `requireNotGrouponFailureRefund`，位置同 v6：状态门后、
+        // validParam 前）：新的拼团失败退款已由系统直接审核通过
+        // （见 `create_groupon_refund`），这里拦住此前已生成、仍在
+        // 待审核的存量单——拼团已失败的订单不会再发货，驳回后买家
+        // 的钱就退不回来。
+        if status == aftersales_status::REFUSE {
+            self.require_not_groupon_failure_refund(&aftersales).await?;
+        }
+
         // ——— Java `AftersalesEditParam#validParam` ———
         if status == aftersales_status::REFUSE && reply.trim().is_empty() {
             return Err(Error::Validation("拒绝请填原因".into()));
@@ -1589,9 +1602,25 @@ impl AftersalesService {
         self.complete_return_aftersales(aftersale_id, true).await
     }
 
-    /// 拼团失败自动发起退款售后（Java `GrouponPromotionRecordServiceImpl#buildAftersale`）。
+    /// 拼团失败自动发起退款售后（Java
+    /// `GrouponPromotionRecordServiceImpl#buildAftersale` →
+    /// `AftersalesService#systemRefundApply`）。
     ///
-    /// 仅创建售后单/明细/日志，实际退款仍由财务退款流程处理。
+    /// 【原版有·v6修复移植】系统代买家发起、无需商家审核的退款
+    /// （v6 `applyAftersales(param, systemApproved=true)`）：不看
+    /// 售后审核开关 `afterSalesReview`，建单后直接系统审核通过，
+    /// 走与商家审核通过完全相同的后续链（`update` 审核通过段：
+    /// 置已完成 → `create_refund_apply_and_handle_finance` 建财务
+    /// 退款申请并按财务审核配置执行/待财务审 → 优惠券释放 →
+    /// 退款结算收尾）。此前状态停在待审核，商家可驳回、买家款
+    /// 退不回来且不会重建。
+    ///
+    /// 幂等：订单已有未关闭的售后单（处理中/已完成等）不重复建、
+    /// 不重复退；存量已被驳回/取消的单不再拦截重建（修复前被
+    /// 商家驳回的拼团失败退款，任务重跑时可补建并系统直通）。
+    /// 系统审核通过失败时错误上抛给调用方记日志，售后单停在
+    /// 待审核，由 `update` 的驳回守卫兜底（商家只能通过、不能
+    /// 驳回），不会丢款。
     pub async fn create_groupon_refund(
         &self,
         order_id: i32,
@@ -1599,7 +1628,7 @@ impl AftersalesService {
         refund_amount: Decimal,
     ) -> Result<bool> {
         let existing = self.repo().find_by_order(order_id).await?;
-        if !existing.is_empty() {
+        if groupon_refund_blocked_by_existing(existing.iter().map(|a| a.status)) {
             return Ok(false);
         }
         let Some(order) = self.repo().find_orders(&[order_id]).await?.into_iter().next() else {
@@ -1663,7 +1692,65 @@ impl AftersalesService {
         tracing::info!(
             "拼团失败创建退款售后: order_id={order_id}, aftersale_id={aftersale_id}"
         );
+        // 【原版有·v6修复移植】系统直接审核通过（v6
+        // `applyAftersales` systemApproved 段构造同样的
+        // AftersalesEditParam 调 `this.update`）：不看售后审核
+        // 开关，金额沿用拼团记录实付额（`refund_amount` 入参），
+        // 后续财务退款/结算链与商家审核通过完全一致，不另建
+        // 平行退款链。reply「系统自动审核通过」使 `update` 内
+        // 协商记录归系统日志（既有口径）。
+        // Box::pin 断异步递归环：update → settlement
+        // on_refund_completed → dissolve_group_by_captain_refund
+        // → create_groupon_refund → update，不装箱 future 类型
+        // 无限嵌套（E0733）。实际运行深度有界：解散路径先把整团
+        // 置失败，成员单审核通过后的级联在 dissolve 的
+        // join_status=待成团门处即返回，不再下钻。
+        Box::pin(self.update(&AftersalesEditParam {
+            id: Some(aftersale_id),
+            status: Some(aftersales_status::APPROVED_FOR_PROCESSING),
+            refund_amount: Some(refund_amount),
+            reply: Some("系统自动审核通过".to_string()),
+            return_address: None,
+            return_goods_tip: Some("您的售后申请已通过".to_string()),
+        }))
+        .await?;
+        tracing::info!(
+            "拼团失败退款系统审核通过: order_id={order_id}, aftersale_id={aftersale_id}, \
+             refund_amount={refund_amount}"
+        );
         Ok(true)
+    }
+
+    /// 【原版有·v6修复移植】拼团失败退款驳回守卫（v6
+    /// `AftersalesServiceImpl#requireNotGrouponFailureRefund`）。
+    ///
+    /// 识别口径与 v6 逐字一致、无需新增标记字段/迁移：仅退款
+    /// （type=2）且订单存在拼团记录 `join_status = 3`（拼团
+    /// 失败）即认定。两个系统退款调用方（scheduler 到期任务、
+    /// settlement 团长退款整团解散）均在建单前先把整团置失败，
+    /// 故系统单必命中；普通售后订单无失败拼团记录，不误伤。
+    /// 买家在拼团失败订单上自发申请的仅退款同样不可驳回——与
+    /// v6 同口径：该订单不会再发货，款必须退回。
+    async fn require_not_groupon_failure_refund(&self, aftersales: &Aftersales) -> Result<()> {
+        let Some(order_id) = aftersales.order_id.filter(|id| *id > 0) else {
+            return Ok(());
+        };
+        if aftersales.aftersale_type != aftersales_type::PAY_RETURN {
+            return Ok(());
+        }
+        let group_failed: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM groupon_promotion_record \
+             WHERE order_id = $1 AND join_status = $2)",
+        )
+        .bind(i64::from(order_id))
+        .bind(GROUPON_JOIN_STATUS_FAIL)
+        .fetch_one(&self.repo().pool_clone())
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+        if is_groupon_failure_refund(aftersales.aftersale_type, Some(order_id), group_failed) {
+            return Err(Error::biz_msg("拼团失败的订单退款不能驳回"));
+        }
+        Ok(())
     }
 
     /// 完结退货售后（对应 Java `AftersalesServiceImpl#completeReturnAftersales`）。
@@ -2022,16 +2109,27 @@ impl AftersalesService {
             .ok_or_else(|| Error::biz_msg("售后信息不存在"))?;
 
         let now = utils::now_seconds() as i32;
-        let tracking_no = param
-            .tracking_no
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
-        let logistics_name = param
-            .logistics_name
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
+        // 【原版有·v6修复移植】v5.8.63 修复1 同口径：后台协商留言/物流
+        // 同样 trim + XSS 清洗 + 长度校验（留言 255、物流 80）。
+        let tracking_no = clean_feedback_text(
+            param.tracking_no.as_deref(),
+            FEEDBACK_LOGISTICS_MAX_LENGTH,
+            "物流单号",
+        )
+        .map_err(Error::Validation)?;
+        let logistics_name = clean_feedback_text(
+            param.logistics_name.as_deref(),
+            FEEDBACK_LOGISTICS_MAX_LENGTH,
+            "物流名称",
+        )
+        .map_err(Error::Validation)?;
+        let log_info = clean_feedback_text(
+            param.log_info.as_deref(),
+            FEEDBACK_LOG_INFO_MAX_LENGTH,
+            "留言内容",
+        )
+        .map_err(Error::Validation)?
+        .unwrap_or_default();
 
         // Java：`status == SEND_BACK && currentAdminId != null && currentAdminId != 0`
         if aftersales.status == aftersales_status::SEND_BACK
@@ -2049,8 +2147,8 @@ impl AftersalesService {
                     None,
                     Some(now),
                     None,
-                    tracking_no,
-                    logistics_name,
+                    tracking_no.as_deref(),
+                    logistics_name.as_deref(),
                 )
                 .await?;
         }
@@ -2069,7 +2167,7 @@ impl AftersalesService {
         self.repo()
             .insert_log(&build_log(
                 aftersale_id,
-                param.log_info.clone().unwrap_or_default(),
+                log_info,
                 now,
                 current_username.map(ToString::to_string),
                 admin_name,
@@ -2291,6 +2389,18 @@ impl AftersalesService {
                         );
                     }
                 }
+                // 积分返还【原版有·v6修复移植】（尽力而为）：与礼品卡
+                // 同完成点——仅资金同步完成时触发，渠道受理中时完成
+                // 点在回调 mark_processed，此处不提前返还。apply 的
+                // refund_id 字段建单时为 0，须以落库 ID 传入（积分
+                // 流水幂等键含退款申请号）。
+                if money_completed {
+                    let mut completed_apply = apply.clone();
+                    completed_apply.refund_id = refund_id;
+                    finance
+                        .return_use_points_on_refund_completed(&completed_apply)
+                        .await;
+                }
                 // 分销佣金回退（尽力而为）：自动执行退款与财务审核通过
                 // 同为分销回退触发点——Java 自动退款走
                 // RefundApplyServiceImpl#audit 的审核通过段调用
@@ -2328,6 +2438,34 @@ impl AftersalesService {
 }
 
 // ————————————————————— 内部辅助 —————————————————————
+
+/// 拼团记录状态：拼团失败（Java `JoinStatusEnum.FAIL` = 3；
+/// 1 待成团 / 2 拼团成功 / 3 拼团失败 / 4 已取消）。
+const GROUPON_JOIN_STATUS_FAIL: i32 = 3;
+
+/// 【原版有·v6修复移植】拼团失败退款判定纯逻辑（v6
+/// `requireNotGrouponFailureRefund` 的识别口径）：仅退款 +
+/// 有订单 + 该订单拼团记录已失败，三者齐备才认定为不可驳回
+/// 的拼团失败退款；任一不满足按普通售后处理，不误伤。
+fn is_groupon_failure_refund(
+    aftersale_type: i32,
+    order_id: Option<i32>,
+    group_failed: bool,
+) -> bool {
+    aftersale_type == aftersales_type::PAY_RETURN
+        && order_id.is_some_and(|id| id > 0)
+        && group_failed
+}
+
+/// 【原版有·v6修复移植】拼团失败系统退款的幂等判定纯逻辑：
+/// 订单已有任一未关闭售后单（待审核/处理中/已完成等）即不再
+/// 重建、不重复退；仅剩已驳回（3）/已取消（7）的存量单不
+/// 拦截，允许任务重跑时补建（修复前被商家驳回的单由此自愈）。
+fn groupon_refund_blocked_by_existing(statuses: impl IntoIterator<Item = i32>) -> bool {
+    statuses.into_iter().any(|s| {
+        s != aftersales_status::REFUSE && s != aftersales_status::CANCEL
+    })
+}
 
 /// 是否为供应商订单的退货退款售后（Java `isVendorReturnAftersales`）。
 fn is_vendor_return_aftersales(aftersales: &Aftersales) -> bool {
@@ -3354,6 +3492,86 @@ mod tests {
         );
     }
 
+    // ————————————————— 拼团失败退款（v6 修复移植） —————————————————
+
+    #[test]
+    fn groupon_failure_refund_requires_pay_return_order_and_failed_group() {
+        // 三者齐备：认定为不可驳回的拼团失败退款
+        assert!(is_groupon_failure_refund(
+            aftersales_type::PAY_RETURN,
+            Some(42),
+            true
+        ));
+        // 拼团未失败（待成团/成功/无记录）：普通售后，可驳回
+        assert!(!is_groupon_failure_refund(
+            aftersales_type::PAY_RETURN,
+            Some(42),
+            false
+        ));
+        // 退货退款/换货不属系统仅退款口径：不拦截
+        assert!(!is_groupon_failure_refund(
+            aftersales_type::RETURN,
+            Some(42),
+            true
+        ));
+        assert!(!is_groupon_failure_refund(
+            aftersales_type::EXCHANGE,
+            Some(42),
+            true
+        ));
+        // 无订单/订单号非法：不拦截
+        assert!(!is_groupon_failure_refund(
+            aftersales_type::PAY_RETURN,
+            None,
+            true
+        ));
+        assert!(!is_groupon_failure_refund(
+            aftersales_type::PAY_RETURN,
+            Some(0),
+            true
+        ));
+    }
+
+    #[test]
+    fn groupon_refund_idempotency_blocks_unclosed_existing_only() {
+        // 无存量单：可建
+        assert!(!groupon_refund_blocked_by_existing([]));
+        // 待审核/处理中/已完成：不重复建、不重复退
+        for st in [
+            aftersales_status::IN_REVIEW,
+            aftersales_status::APPROVED_FOR_PROCESSING,
+            aftersales_status::SEND_BACK,
+            aftersales_status::RETURNED,
+            aftersales_status::COMPLETE,
+            aftersales_status::WAIT_FOR_SUPPLIER_AUDIT,
+        ] {
+            assert!(groupon_refund_blocked_by_existing([st]), "status={st}");
+        }
+        // 仅已驳回/已取消存量（修复前被驳回）：允许补建自愈
+        assert!(!groupon_refund_blocked_by_existing([
+            aftersales_status::REFUSE
+        ]));
+        assert!(!groupon_refund_blocked_by_existing([
+            aftersales_status::CANCEL
+        ]));
+        assert!(!groupon_refund_blocked_by_existing([
+            aftersales_status::REFUSE,
+            aftersales_status::CANCEL
+        ]));
+        // 已驳回 + 一张未关闭：仍拦截
+        assert!(groupon_refund_blocked_by_existing([
+            aftersales_status::REFUSE,
+            aftersales_status::COMPLETE
+        ]));
+    }
+
+    #[test]
+    fn groupon_join_status_fail_matches_java_enum() {
+        // Java JoinStatusEnum.FAIL = 3，与仓储 mark_failed_by_open
+        // 置的 join_status = 3 同值，守卫查询才命得中系统单
+        assert_eq!(GROUPON_JOIN_STATUS_FAIL, 3);
+    }
+
     #[test]
     fn item_vo_maps_price_with_tax_and_sku_value() {
         let mut o = order(1, 0, "100.00", "0.00");
@@ -3591,6 +3809,30 @@ mod tests {
             .find("if transitioned && apply.order_id > 0")
             .expect("回退应以流转成功为前提");
         assert!(guard < hook, "分销佣金回退应受 transitioned 守卫");
+    }
+
+    /// 积分返还挂点不变量（v6 修复移植）：售后自动执行路径必须在
+    /// 退款申请流转成功（transitioned）且资金同步完成之后调用
+    /// `return_use_points_on_refund_completed`，与礼品卡返还同
+    /// 完成点，防止重构误删/误挂到渠道受理中提前返还。
+    #[test]
+    fn points_return_wired_after_auto_refund_transition() {
+        let src = include_str!("aftersales.rs");
+        let f = src
+            .find("pub async fn create_refund_apply_and_handle_finance")
+            .expect("create_refund_apply_and_handle_finance 应存在");
+        let tail = &src[f..];
+        let transition = tail
+            .find("财务审核关闭自动执行退款")
+            .expect("自动执行退款流转应存在");
+        let hook = tail
+            .find("return_use_points_on_refund_completed")
+            .expect("自动退款路径应挂积分返还");
+        assert!(transition < hook, "积分返还必须在自动退款流转之后执行");
+        let guard = tail
+            .find("if transitioned && apply.order_id > 0")
+            .expect("返还应以流转成功为前提");
+        assert!(guard < hook, "积分返还应受 transitioned 守卫");
     }
 
     // ————————————————— 换货（我方新增） —————————————————

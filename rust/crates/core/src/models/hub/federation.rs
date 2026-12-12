@@ -310,7 +310,9 @@ pub struct HubCredential {
     pub peer_base_url: String,
     pub cred_name: String,
     pub access_key: String,
+    #[serde(skip_serializing)]
     pub secret_hash: String,
+    #[serde(skip_serializing)]
     pub secret_enc: String,
     pub scopes: i64,
     pub scope_all_shops: i16,

@@ -162,15 +162,19 @@ impl UserRechargeOrderRepository {
         Ok(res.rows_affected())
     }
 
-    /// 整行更新（事务版，与 [`Self::update`] 同 SQL；充值撤销时与赠品记录
-    /// 作废同事务调用，我方新增 2026-11-21）。
+    /// 事务内按期望状态 CAS 认领整行更新（【原版有·v6修复移植】A1
+    /// 同类扫仓，对照 v6 `UserRechargeOrderServiceImpl:270` 按
+    /// 「待确认」认领）：仅当前状态仍为 `expected_status` 时落库，
+    /// 返回影响行数；0 行即已被并发审核/回调处理，调用方必须拒绝
+    /// 或跳过且不得入账。认领先于余额入账，同事务回滚一并撤销。
     pub async fn update_in_tx(
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         entity: &UserRechargeOrder,
+        expected_status: i32,
     ) -> Result<u64> {
         let res = sqlx::query(
-            "UPDATE user_recharge_order SET user_id = $1, amount = $2, discount_money = $3, add_time = $4, paid_time = $5, postscript = $6, status = $7, recharge_id = $8 WHERE order_id = $9",
+            "UPDATE user_recharge_order SET user_id = $1, amount = $2, discount_money = $3, add_time = $4, paid_time = $5, postscript = $6, status = $7, recharge_id = $8 WHERE order_id = $9 AND status = $10",
         )
         .bind(entity.user_id)
         .bind(entity.amount)
@@ -181,6 +185,7 @@ impl UserRechargeOrderRepository {
         .bind(entity.status)
         .bind(entity.recharge_id)
         .bind(entity.order_id)
+        .bind(expected_status)
         .execute(&mut **tx)
         .await
         .map_err(map_err)?;
@@ -346,6 +351,13 @@ mod tests {
             .next()
             .unwrap();
         assert_eq!(selected, RECHARGE_COLUMNS.join(", "));
+    }
+
+    #[test]
+    fn audit_claim_sql_guard() {
+        // A1：事务内认领更新必须带期望状态条件，缺失即并发重复入账。
+        let src = include_str!("user_recharge_order.rs");
+        assert!(src.contains("WHERE order_id = $9 AND status = $10"));
     }
 
     #[test]

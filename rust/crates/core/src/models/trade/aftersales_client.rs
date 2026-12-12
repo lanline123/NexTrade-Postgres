@@ -524,7 +524,7 @@ impl ClientAfterSalesUpdateParam {
 pub struct AftersalesFeedbackParam {
     /// 售后ID（Java 字段名 `id`）
     pub id: Option<i32>,
-    /// 日志信息（Java 收到但未使用）
+    /// 日志信息（协商留言原文；纯留言时落 `aftersales_log.log_info`）
     pub log_info: Option<String>,
     /// 反馈图片（写 `aftersales_log.return_pic`）
     pub return_pic: Option<Vec<serde_json::Value>>,
@@ -544,6 +544,65 @@ impl AftersalesFeedbackParam {
             None | Some([]) => "[]".to_string(),
             Some(v) => serde_json::to_string(v).unwrap_or_else(|_| "[]".to_string()),
         }
+    }
+}
+
+/// 【原版有·v6修复移植】售后留言长度上限（v6 `FEEDBACK_LOG_INFO_MAX_LENGTH`）。
+pub const FEEDBACK_LOG_INFO_MAX_LENGTH: usize = 255;
+/// 【原版有·v6修复移植】回寄物流名称/单号长度上限（v6 `FEEDBACK_LOGISTICS_MAX_LENGTH`）。
+pub const FEEDBACK_LOGISTICS_MAX_LENGTH: usize = 80;
+
+/// 清洗售后反馈文本（v6 `cleanFeedbackText`）：trim + XSS 清洗 + 长度校验。
+///
+/// 空白输入归一为 `None`（调用方据此判定「未携带」）；超长返回
+/// `"{field}不能超过{max}个字符"` 错误文案（按字符数计，与 Java
+/// `String.length` 的 BMP 口径一致到常用汉字/字母）。
+pub fn clean_feedback_text(
+    text: Option<&str>,
+    max_length: usize,
+    field_name: &str,
+) -> Result<Option<String>, String> {
+    let Some(raw) = text.map(str::trim).filter(|t| !t.is_empty()) else {
+        return Ok(None);
+    };
+    let cleaned = crate::models::member::feedback::xss_clean(raw);
+    if cleaned.chars().count() > max_length {
+        return Err(format!("{field_name}不能超过{max_length}个字符"));
+    }
+    Ok(Some(cleaned))
+}
+
+/// 售后反馈分流判定（v6 `submitFeedbackRecord`）：仅当请求携带物流
+/// 名称或单号时才视为回寄物流提交；纯留言只写协商记录，
+/// **不得覆盖已填回寄物流**（v5.8.63 修复1）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedbackDecision {
+    /// 是否回寄物流提交。
+    pub is_return_logistics: bool,
+    /// 落 `aftersales_log.log_info` 的文本（回寄说明或留言原文）。
+    pub log_info: String,
+}
+
+/// 按清洗后的三字段做分流判定（纯函数，单测覆盖留言不清空物流）。
+#[must_use]
+pub fn decide_feedback(
+    log_info: Option<&str>,
+    logistics_name: Option<&str>,
+    tracking_no: Option<&str>,
+) -> FeedbackDecision {
+    let is_return_logistics = logistics_name.is_some() || tracking_no.is_some();
+    let log_info = if is_return_logistics {
+        format!(
+            "会员已回寄，物流名称：{}，物流单号：{}",
+            logistics_name.unwrap_or_default(),
+            tracking_no.unwrap_or_default()
+        )
+    } else {
+        log_info.unwrap_or_default().to_string()
+    };
+    FeedbackDecision {
+        is_return_logistics,
+        log_info,
     }
 }
 
@@ -895,6 +954,66 @@ pub struct AftersalesConfigVO {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 【原版有·v6修复移植】纯留言不视为回寄提交、原文落记录；
+    /// 携带任一物流字段才走回寄说明。
+    #[test]
+    fn feedback_decision_message_only_keeps_logistics_untouched() {
+        let d = decide_feedback(Some("已寄出请查收"), None, None);
+        assert!(!d.is_return_logistics);
+        assert_eq!(d.log_info, "已寄出请查收");
+
+        let d = decide_feedback(Some("留言"), Some("顺丰"), None);
+        assert!(d.is_return_logistics);
+        assert_eq!(d.log_info, "会员已回寄，物流名称：顺丰，物流单号：");
+
+        let d = decide_feedback(None, None, Some("SF123"));
+        assert!(d.is_return_logistics);
+        assert_eq!(d.log_info, "会员已回寄，物流名称：，物流单号：SF123");
+
+        let d = decide_feedback(None, None, None);
+        assert!(!d.is_return_logistics);
+        assert_eq!(d.log_info, "");
+    }
+
+    /// 【原版有·v6修复移植】清洗：trim、XSS、长度上限（255/80）。
+    #[test]
+    fn clean_feedback_text_trims_cleans_and_limits() {
+        assert_eq!(
+            clean_feedback_text(Some("  你好  "), FEEDBACK_LOG_INFO_MAX_LENGTH, "留言内容")
+                .unwrap()
+                .as_deref(),
+            Some("你好")
+        );
+        assert_eq!(
+            clean_feedback_text(Some("   "), FEEDBACK_LOG_INFO_MAX_LENGTH, "留言内容").unwrap(),
+            None
+        );
+        assert_eq!(
+            clean_feedback_text(None, FEEDBACK_LOGISTICS_MAX_LENGTH, "物流单号").unwrap(),
+            None
+        );
+        let cleaned = clean_feedback_text(
+            Some("<script>alert(1)</script>单号"),
+            FEEDBACK_LOGISTICS_MAX_LENGTH,
+            "物流单号",
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!cleaned.contains("script"), "{cleaned}");
+        let too_long = "留".repeat(FEEDBACK_LOG_INFO_MAX_LENGTH + 1);
+        assert_eq!(
+            clean_feedback_text(Some(&too_long), FEEDBACK_LOG_INFO_MAX_LENGTH, "留言内容")
+                .unwrap_err(),
+            "留言内容不能超过255个字符"
+        );
+        let too_long = "1".repeat(FEEDBACK_LOGISTICS_MAX_LENGTH + 1);
+        assert_eq!(
+            clean_feedback_text(Some(&too_long), FEEDBACK_LOGISTICS_MAX_LENGTH, "物流单号")
+                .unwrap_err(),
+            "物流单号不能超过80个字符"
+        );
+    }
 
     #[test]
     fn type_name_matches_java_enum() {

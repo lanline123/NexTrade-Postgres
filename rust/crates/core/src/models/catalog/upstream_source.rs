@@ -211,8 +211,11 @@ pub struct UpstreamFulfillmentLink {
     pub order_log_id: i32,
     pub order_id: i32,
     pub user_id: i32,
+    #[serde(skip_serializing)]
     pub token_hash: String,
+    #[serde(skip_serializing)]
     pub token_enc: String,
+    #[serde(skip_serializing)]
     pub token_nonce: String,
     pub status: i16,
     pub expires_at: i32,

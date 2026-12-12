@@ -4,6 +4,7 @@ pub mod aftersales;
 pub mod aftersales_client;
 pub mod cart;
 pub mod groupon;
+pub mod cancel_return;
 pub mod cart_summary;
 pub mod check;
 pub mod delivery_slot;

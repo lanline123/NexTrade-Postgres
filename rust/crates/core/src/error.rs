@@ -97,6 +97,31 @@ impl Error {
         }
     }
 
+    /// 对外文案（响应体 `msg`/`message`）。
+    ///
+    /// 【原版有·v6修复移植】v6.0.1 修复5「接口不再返回异常详情」：
+    /// 业务/校验/权限类错误是代码构造的用户文案，照常透传；
+    /// Database/Cache/Internal/ThirdParty 携带 sqlx/Redis/内部异常原文，
+    /// 对外只回通用文案，原文由 [`From<Error>`] 落服务端日志。
+    pub fn client_message(&self) -> String {
+        match self {
+            Self::Biz { msg, .. } => msg.clone(),
+            Self::Database(_) | Self::Cache(_) | Self::Internal(_) => {
+                "系统繁忙，请稍后重试".into()
+            }
+            Self::ThirdParty { .. } => "第三方服务暂时不可用，请稍后重试".into(),
+            other => other.to_string(),
+        }
+    }
+
+    /// 是否为携带内部详情、只应落日志的错误。
+    fn is_internal_detail(&self) -> bool {
+        matches!(
+            self,
+            Self::Database(_) | Self::Cache(_) | Self::Internal(_) | Self::ThirdParty { .. }
+        )
+    }
+
     /// 业务码（用于响应体中的 code 字段）。
     pub fn business_code(&self) -> i32 {
         match self {
@@ -174,11 +199,11 @@ impl ApiResponse<()> {
 impl From<Error> for ApiResponse<()> {
     fn from(e: Error) -> Self {
         // 业务错误直接透传原始文案，与原 Java ResultWrapper.fail(code, msg) 完全一致；
-        // 其余错误使用 Display 文本。
-        match &e {
-            Error::Biz { code, msg } => ApiResponse::fail(*code, msg.clone()),
-            other => ApiResponse::fail(other.business_code(), other.to_string()),
+        // 内部详情类错误只回通用文案，原文落日志（v6.0.1 修复5）。
+        if e.is_internal_detail() {
+            tracing::error!(code = e.business_code(), detail = %e, "接口内部错误（详情仅落日志）");
         }
+        ApiResponse::fail(e.business_code(), e.client_message())
     }
 }
 
@@ -192,6 +217,43 @@ mod tests {
         let json = serde_json::to_string(&resp).unwrap();
         assert!(json.contains("\"code\":400"));
         assert!(json.contains("\"msg\":\"参数错误\""));
+    }
+
+    /// 【原版有·v6修复移植】内部详情不进响应，业务/校验文案照常透传。
+    #[test]
+    fn internal_detail_not_leaked_to_client() {
+        for e in [
+            Error::Database("duplicate key value violates unique constraint \"user_pkey\"".into()),
+            Error::Cache("redis connection refused 127.0.0.1:6379".into()),
+            Error::Internal("panicked at src/foo.rs:42".into()),
+        ] {
+            let resp: ApiResponse<()> = e.into();
+            assert_eq!(resp.code, 500);
+            assert_eq!(resp.msg, "系统繁忙，请稍后重试");
+            let json = serde_json::to_string(&resp).unwrap();
+            assert!(!json.contains("constraint"), "{json}");
+            assert!(!json.contains("redis"), "{json}");
+            assert!(!json.contains("panicked"), "{json}");
+        }
+        let resp: ApiResponse<()> = Error::ThirdParty {
+            service: "pay".into(),
+            reason: "gateway sign error detail".into(),
+        }
+        .into();
+        assert_eq!(resp.code, 502);
+        assert_eq!(resp.msg, "第三方服务暂时不可用，请稍后重试");
+    }
+
+    #[test]
+    fn business_and_validation_messages_still_pass_through() {
+        let resp: ApiResponse<()> = Error::biz(1001, "库存不足").into();
+        assert_eq!((resp.code, resp.msg.as_str()), (1001, "库存不足"));
+        let resp: ApiResponse<()> = Error::Validation("手机号格式不正确".into()).into();
+        assert_eq!(resp.code, 400);
+        assert!(resp.msg.contains("手机号格式不正确"), "{}", resp.msg);
+        let resp: ApiResponse<()> = Error::Forbidden("无权查看其他店铺记录".into()).into();
+        assert_eq!(resp.code, 403);
+        assert!(resp.msg.contains("无权查看其他店铺记录"), "{}", resp.msg);
     }
 
     #[test]

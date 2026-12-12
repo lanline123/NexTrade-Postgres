@@ -819,7 +819,7 @@ const lakalaTab: PaymentTabDef = {
     lakalaTermNo: '与商户号一并分配，在拉卡拉商户平台→终端管理中查看',
     lakalaSerialNo: '用拉卡拉提供的密钥/证书生成工具生成商户证书后获得（也可用 OpenSSL 查看 .cer 的 serial）',
     lakalaGatewayUrl: '以拉卡拉对接文档为准；生产环境一般为 https://s2.lakala.com，沙箱地址不同请勿混用',
-    lakalaSandbox: '沙箱用于联调，生产用于真实收款；上线前务必切生产，并与上方网关地址一致',
+    lakalaSandbox: '沙箱用于联调，生产用于真实收款；上线前务必切生产。沙箱开启且上方网关为空或生产默认地址时，自动走拉卡拉测试网关',
     lakalaMerchantPrivateKey:
       '用拉卡拉密钥生成工具生成（PKCS8 Base64），私钥仅本地保存、勿外泄。如无需更换，保持原样直接提交即可',
     lakalaPlatformCert:

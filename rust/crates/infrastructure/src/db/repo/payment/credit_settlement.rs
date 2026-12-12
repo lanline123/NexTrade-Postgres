@@ -243,8 +243,10 @@ impl CreditSettlementRepository {
         cancel_time: i64,
         update_time: i64,
     ) -> Result<u64> {
+        // 【原版有·v6修复移植】A1 同类扫仓：按「已结算」(1) 条件 CAS
+        // 认领撤销，0 行即已被并发撤销，调用方不得再扣额度。
         let res = sqlx::query(
-            "UPDATE credit_settlement SET settlement_status = 2, cancel_time = $1, cancel_reason = $2, update_time = $3 WHERE settlement_id = $4",
+            "UPDATE credit_settlement SET settlement_status = 2, cancel_time = $1, cancel_reason = $2, update_time = $3 WHERE settlement_id = $4 AND settlement_status = 1",
         )
         .bind(cancel_time)
         .bind(cancel_reason)
@@ -620,7 +622,12 @@ impl CreditSettlementRepository {
         qb.push_bind(now);
         qb.push(", update_time = ");
         qb.push_bind(now);
-        qb.push(" WHERE order_id IN (");
+        // 【原版有·v6修复移植】A1 同类扫仓：仅「待结算」订单可被
+        // 认领置已结算；影响行数少于提交订单数即有订单已被并发
+        // 结算，调用方必须整事务回滚、不得恢复额度。
+        qb.push(" WHERE settlement_status = ");
+        qb.push_bind(ORDER_STATUS_UNSETTLED);
+        qb.push(" AND order_id IN (");
         Self::push_int_list(&mut qb, order_ids);
         qb.push(")");
         let res = qb.build().execute(&mut **tx).await.map_err(map_err)?;
@@ -635,7 +642,7 @@ impl CreditSettlementRepository {
         now: i64,
     ) -> Result<u64> {
         let res = sqlx::query(
-            "UPDATE credit_order SET settlement_status = 0, update_time = $1 WHERE settlement_id = $2",
+            "UPDATE credit_order SET settlement_status = 0, update_time = $1 WHERE settlement_id = $2 AND settlement_status = 1",
         )
         .bind(now)
         .bind(settlement_id)
@@ -881,6 +888,15 @@ mod tests {
     use nextrade_core::models::payment::credit_settlement::{
         ORDER_COLUMNS, SETTLEMENT_COLUMNS,
     };
+
+    #[test]
+    fn settlement_claim_sql_guards() {
+        // A1：提交认领带待结算条件、撤销认领带已结算条件。
+        let src = include_str!("credit_settlement.rs");
+        assert!(src.contains("WHERE settlement_id = $4 AND settlement_status = 1"));
+        assert!(src.contains("WHERE settlement_id = $2 AND settlement_status = 1"));
+        assert!(src.contains("qb.push(\" WHERE settlement_status = \")"));
+    }
 
     #[test]
     fn settlement_select_matches_schema_columns() {

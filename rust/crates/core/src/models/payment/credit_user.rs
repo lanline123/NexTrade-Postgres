@@ -84,6 +84,8 @@ pub const SETTLEMENT_TYPE_QUARTERLY: i32 = 2;
 
 /// 账期订单结算状态：待结算（删除前置校验用）。
 pub const ORDER_SETTLEMENT_UNSETTLED: i32 = 0;
+/// 账期订单结算状态：退款中（删除前置校验用，v6 同口径）。
+pub const ORDER_SETTLEMENT_REFUNDING: i32 = 3;
 
 /// `updateField` 白名单（Java `CheckFieldConstants.CREDIT_USER_FIELDS`）。
 pub const CREDIT_USER_FIELDS: [&str; 1] = ["status"];
@@ -104,8 +106,8 @@ pub const MSG_COMPANY_NOT_VERIFIED: &str = "该会员未完成认证，无法添
 pub const MSG_ALREADY_CREDIT_USER: &str = "该会员已是授信会员";
 /// 结算账期类型不合法。
 pub const MSG_SETTLEMENT_TYPE_INVALID: &str = "请选择有效的结算账期类型";
-/// 存在待结算订单无法删除。
-pub const MSG_HAS_UNSETTLED_ORDERS: &str = "存在待结算的账期订单，无法删除";
+/// 存在待结算/退款中订单无法删除（v6 文案）。
+pub const MSG_HAS_UNSETTLED_ORDERS: &str = "存在待结算或退款中的账期订单，无法删除";
 /// 无效状态值。
 pub const MSG_INVALID_STATUS: &str = "无效的状态值";
 /// 请选择会员（`@NotNull`）。

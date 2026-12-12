@@ -32,8 +32,9 @@
 //!    `id` 最小的一行（`ORDER BY user_id, id`）以保证分页稳定。
 //! 6. `operatorName`：按 Java 查 `admin_user.username`，查不到回退「管理员」。
 //! 7. `submit` 的前置校验（流水号重复/订单归属/状态）在事务外读取，写入在事务内；
-//!    Java 整体在事务内，等价性仅受并发窗口影响（同一流水号并发提交由唯一索引
-//!    兜底，本切片未新增索引）。
+//!    【原版有·v6修复移植】A1 同类扫仓后并发窗口由事务内 CAS 认领收口：
+//!    提交按「待结算」认领订单且行数须全覆盖才恢复额度，撤销按
+//!    「已结算」认领后才扣额度；同一流水号并发提交另有唯一索引兜底。
 //! 8. 退款金额的运费判定只读 `order/order_item/aftersales/aftersales_item`，
 //!    与 Java 一致；`refund_apply` 仅取 `refund_status = 2`。
 
@@ -241,10 +242,15 @@ impl CreditSettlementService {
             update_time: Some(now),
         };
 
-        // 4) 事务：写结算记录 → 订单置已结算 → 恢复额度 → 周期起点
+        // 4) 事务：写结算记录 → 按「待结算」CAS 认领订单 → 恢复额度 → 周期起点
+        // 【原版有·v6修复移植】A1 同类扫仓：事务外状态快照挡不住并发
+        // 提交同一批订单（不同流水号）双双恢复额度；认领行数不足即
+        // 整事务回滚（含结算记录），不得恢复额度。重复订单 ID 同样
+        // 因认领行数不足被拒，避免金额重复汇总。
         let mut tx = self.repo().begin().await?;
         let settlement_id = self.repo().insert_settlement_in_tx(&mut tx, &entity).await?;
-        self.repo()
+        let claimed = self
+            .repo()
             .update_orders_settled_in_tx(
                 &mut tx,
                 &input.order_ids,
@@ -253,6 +259,12 @@ impl CreditSettlementService {
                 now,
             )
             .await?;
+        if !settlement_claim_complete(claimed, input.order_ids.len()) {
+            return Err(Error::biz(
+                500,
+                "订单已被并发结算，请刷新后重试",
+            ));
+        }
         let restored = self
             .repo()
             .restore_amount_in_tx(&mut tx, input.user_id, total_amount, now)
@@ -366,7 +378,10 @@ impl CreditSettlementService {
 
         let now = now_seconds();
         let mut tx = self.repo().begin().await?;
-        self.repo()
+        // A1：按「已结算」CAS 认领撤销，0 行即已被并发撤销，
+        // 不得再回退订单/扣减额度。
+        if self
+            .repo()
             .cancel_settlement_in_tx(
                 &mut tx,
                 settlement_id,
@@ -374,7 +389,11 @@ impl CreditSettlementService {
                 now,
                 now,
             )
-            .await?;
+            .await?
+            == 0
+        {
+            return Err(Error::biz(500, MSG_SETTLEMENT_ALREADY_CANCELLED));
+        }
         self.repo()
             .cancel_orders_in_tx(&mut tx, settlement_id, now)
             .await?;
@@ -752,6 +771,12 @@ fn group_by<T, K: std::hash::Hash + Eq>(items: Vec<T>, key: impl Fn(&T) -> K) ->
     map
 }
 
+/// 结算认领是否完整（A1 纯判定）：认领行数须恰等于提交订单数，
+/// 少一行即有订单已被并发结算（或提交含重复 ID），整单回滚。
+fn settlement_claim_complete(claimed: u64, submitted: usize) -> bool {
+    claimed == u64::try_from(submitted).unwrap_or(u64::MAX)
+}
+
 /// `BasePage` → `PageQuery`。
 fn to_page_query(page: Option<i64>, size: Option<i64>) -> nextrade_core::types::PageQuery {
     let (size, offset) = nextrade_core::models::payment::credit_settlement::limit_offset(page, size);
@@ -768,6 +793,14 @@ mod tests {
     use nextrade_core::models::payment::credit_settlement::{
         format_time, MSG_CANCEL_ID_REQUIRED, MSG_DATE_INVALID,
     };
+
+    #[test]
+    fn settlement_claim_must_cover_all_orders() {
+        assert!(settlement_claim_complete(3, 3));
+        assert!(!settlement_claim_complete(2, 3));
+        assert!(!settlement_claim_complete(0, 1));
+        assert!(!settlement_claim_complete(1, 2));
+    }
 
     fn order_brief(status: i32, shipping_status: i32, shipping_time: i32, fee: Decimal) -> OrderBriefRow {
         OrderBriefRow {

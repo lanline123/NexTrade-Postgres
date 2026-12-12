@@ -19,8 +19,9 @@
 //! | `GET`  | `/salesman/salesman/customerList` | `customerList` |
 //!
 //! # 权限
-//! Java 仅 `create/update` 带 `salesmanModifyManage`，其余仅登录；Rust 全局
-//! `require_auth` 只校验登录态（权限矩阵未实现）。
+//! Java 仅 `create/update` 带 `salesmanModifyManage`，其余仅登录。
+//! 【原版有·v6修复移植】v6.0.1 修复5 资金类数据按组织限定：分销佣金/余额
+//! 为平台级数据（无 shop 维度），整域 `platform_only`，店铺/供应商账号 403。
 
 use axum::{
     extract::{Query, State},
@@ -36,6 +37,7 @@ use nextrade_core::models::marketing::salesman_admin::{
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult};
 
+use crate::support::tenant::platform_only;
 use crate::AdminState;
 
 /// 本域 8 条路由（去掉 `/adminapi` 前缀）。不含基线已注册的 `list`。
@@ -100,6 +102,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/salesman/salesman/ranking", get(ranking))
         .route("/salesman/salesman/salesmanList", get(salesman_list))
         .route("/salesman/salesman/customerList", get(customer_list))
+        .layer(axum::middleware::from_fn(platform_only))
 }
 
 /// 本域已实现路由（覆盖率统计）。**不含**基线 `list`。

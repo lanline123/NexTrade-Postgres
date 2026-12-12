@@ -559,6 +559,25 @@ impl OrderAdminService {
             .ok()
             .flatten()
             .is_some();
+        // 原子认领取消：状态 CAS 流转即返还认领（与买家取消同一
+        // 口径，见 trade::cancel_return）。此前先回补/返还、后裸改
+        // 状态，并发取消可重复回补库存与重复返还资产（审计 B1）。
+        let claimed = self
+            .repos
+            .trade
+            .order
+            .transition_status(
+                id,
+                &[
+                    OrderStatus::Pending as i32,
+                    OrderStatus::Confirmed as i32,
+                ],
+                OrderStatus::Cancelled as i32,
+            )
+            .await?;
+        if !claimed {
+            return Err(Error::biz_msg("订单状态已变更，请刷新后重试"));
+        }
         for it in &items {
             let is_reservation_line = has_reservation
                 && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
@@ -570,67 +589,6 @@ impl OrderAdminService {
                     .order_admin
                     .restore_stock(it.product_id, it.sku_id, it.quantity)
                     .await?;
-            }
-            // 秒杀订单取消：回补秒杀库存并扣回秒杀销量。
-            if it.is_seckill == Some(1) {
-                let seckill = crate::marketing::seckill::SeckillService::new(self.repos.clone());
-                let sku_id = (it.sku_id > 0).then_some(it.sku_id);
-                let _ = seckill.inc_stock(it.product_id, sku_id, it.quantity).await;
-                let _ = seckill.dec_sales(it.product_id, sku_id, it.quantity).await;
-            }
-            // 礼品卡商品取消：返还卡组可用库存。
-            if let Some(product) = self
-                .repos
-                .catalog
-                .product_manage
-                .find_product(it.product_id)
-                .await?
-            {
-                if let Some(group_id) = product.gift_card_groups_id.filter(|v| *v > 0) {
-                    if let Some(group) = self
-                        .repos
-                        .marketing
-                        .gift_card
-                        .find_group(group_id)
-                        .await?
-                    {
-                        let _ = self
-                            .repos
-                            .marketing
-                            .gift_card
-                            .update_group_stock(
-                                group_id,
-                                group.availability_stock.unwrap_or(0) + it.quantity,
-                            )
-                            .await;
-                    }
-                }
-            }
-        }
-        // 拼团订单取消：待成团记录置已取消，并恢复明细可售数量。
-        if order.order_type == Some(order_type::PIN) {
-            let _ = self
-                .repos
-                .marketing
-                .groupon_promotion_record
-                .cancel_waiting_by_order(i64::from(order.order_id))
-                .await;
-            for it in &items {
-                if it.is_pin == 1 {
-                    if let Some(detail_id) = it
-                        .promotion_data
-                        .as_deref()
-                        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
-                        .and_then(|v| v.get("grouponDetailId").and_then(|x| x.as_i64()))
-                    {
-                        let _ = self
-                            .repos
-                            .marketing
-                            .groupon_promotion
-                            .inc_detail_limit(detail_id, it.quantity)
-                            .await;
-                    }
-                }
             }
         }
         // 预约订单取消：释放时段名额（尽力而为，失败仅告警）。
@@ -645,80 +603,14 @@ impl OrderAdminService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or("");
-        let mut patch = OrderPatch::new().i32_val("order_status", OrderStatus::Cancelled as i32);
         if !remark.is_empty() {
-            patch = patch.str_val("cancel_remark", remark);
+            let patch = OrderPatch::new().str_val("cancel_remark", remark);
+            self.repos.trade.order_admin.update_order(id, &patch).await?;
         }
-        self.repos.trade.order_admin.update_order(id, &patch).await?;
 
-        // 取消返还：未付款/兑换订单返还抵扣积分；余额原路返还；优惠券释放占用。
-        if order.use_points > 0
-            && (order.is_exchange_order == Some(1) || order.pay_status == 0)
-        {
-            self.repos
-                .member
-                .user_points_log
-                .inc_points(
-                    order.use_points,
-                    order.user_id,
-                    "订单取消返还积分",
-                    Some(order.order_id),
-                )
-                .await?;
-        }
-        if order.balance > Decimal::ZERO {
-            if let Some(user) = self.repos.member.user_manage.find_user(order.user_id).await? {
-                let before = user.balance;
-                if self
-                    .repos
-                    .member
-                    .user_manage
-                    .apply_balance_delta(
-                        order.user_id,
-                        nextrade_core::models::member::user_manage::CHANGE_TYPE_INC,
-                        order.balance,
-                    )
-                    .await?
-                    > 0
-                {
-                    let _ = self
-                        .repos
-                        .member
-                        .user_manage
-                        .insert_balance_log(&nextrade_core::entities::UserBalanceLog {
-                            log_id: 0,
-                            user_id: order.user_id,
-                            before_balance: before,
-                            balance: order.balance,
-                            after_balance: before + order.balance,
-                            frozen_balance: Decimal::ZERO,
-                            before_frozen_balance: Decimal::ZERO,
-                            after_frozen_balance: Decimal::ZERO,
-                            change_time: utils::now_seconds() as i32,
-                            change_desc: "订单取消返还余额".to_string(),
-                            change_type:
-                                nextrade_core::models::member::user_manage::CHANGE_TYPE_INC,
-                            wallet_type: 0,
-                            new_balance: before + order.balance,
-                            new_frozen_balance: Decimal::ZERO,
-                        })
-                        .await;
-                }
-            }
-        }
-        if order.coupon_amount > Decimal::ZERO {
-            let released = self.repos.marketing.coupon.release_by_order(id).await?;
-            if released == 0 {
-                if let Some(parent_id) = order.parent_order_id.filter(|v| *v > 0) {
-                    let _ = self
-                        .repos
-                        .marketing
-                        .coupon
-                        .release_by_order(parent_id)
-                        .await;
-                }
-            }
-        }
+        // 取消返还（积分/余额/优惠券/秒杀/拼团/礼品卡组）：与买家
+        // 取消同一实现，CAS 认领防重复返还（审计 B1）。
+        crate::trade::cancel_return::return_cancel_assets(&self.repos, &order, &items).await?;
 
         // 后台订单取消消息（Java AdminMsgTypeEnum.ORDER_CANCELED = 31）。
         let title = format!("订单已被取消：{},金额：{}", order.order_sn, order.total_amount);
@@ -759,16 +651,30 @@ impl OrderAdminService {
             if child.order_status == OrderStatus::Cancelled as i32 {
                 continue;
             }
-            self.repos
+            // 子单同样 CAS 流转，避免覆盖并发已变更的子单状态。
+            let child_claimed = self
+                .repos
                 .trade
-                .order_admin
-                .update_order(
+                .order
+                .transition_status(
                     child.order_id,
-                    &OrderPatch::new()
-                        .i32_val("order_status", OrderStatus::Cancelled as i32)
-                        .str_val("cancel_remark", "父订单取消，级联取消"),
+                    &[
+                        OrderStatus::Pending as i32,
+                        OrderStatus::Confirmed as i32,
+                    ],
+                    OrderStatus::Cancelled as i32,
                 )
                 .await?;
+            if child_claimed {
+                self.repos
+                    .trade
+                    .order_admin
+                    .update_order(
+                        child.order_id,
+                        &OrderPatch::new().str_val("cancel_remark", "父订单取消，级联取消"),
+                    )
+                    .await?;
+            }
         }
         Ok(())
     }
@@ -1099,7 +1005,24 @@ impl OrderAdminService {
                 .await?;
             return Ok(());
         }
-        let mut patch = OrderPatch::new().i32_val("order_status", target as i32);
+        // 未付单改状态取消：先 CAS 认领流转（返还防重口径同
+        // cancel_order / 买家取消，见 trade::cancel_return），
+        // 此前裸改状态且不返还积分/余额/券/秒杀（审计 B1 同类面）。
+        if target == OrderStatus::Cancelled {
+            let claimed = self
+                .repos
+                .trade
+                .order
+                .transition_status(id, &[old_status], OrderStatus::Cancelled as i32)
+                .await?;
+            if !claimed {
+                return Err(Error::biz_msg("订单状态已变更，请刷新后重试"));
+            }
+        }
+        let mut patch = OrderPatch::new();
+        if target != OrderStatus::Cancelled {
+            patch = patch.i32_val("order_status", target as i32);
+        }
         if target == OrderStatus::Cancelled {
             patch = patch.i32_val("pay_status", PayStatus::Unpaid as i32);
         }
@@ -1136,6 +1059,9 @@ impl OrderAdminService {
                 let _ =
                     crate::trade::reservation::release_for_order(&self.repos, id, &items).await;
             }
+            // 资产返还与买家/后台取消同一实现（CAS 已认领）。
+            crate::trade::cancel_return::return_cancel_assets(&self.repos, &order, &items)
+                .await?;
         } else if target == OrderStatus::Confirmed {
             patch = patch
                 .i32_val("shipping_status", ShippingStatus::Pending as i32)

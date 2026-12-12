@@ -58,6 +58,27 @@ const CFG_INTEGRAL_PERCENT_BASE: &str = "integralPercentBaseAmount";
 const CFG_USE_POINTS: &str = "usePoints";
 const CFG_USE_CREDIT: &str = "useCredit";
 
+/// 账期可用判定（v6 `getUserCreditInfo`：冻结 > 逾期 > 额度不足；
+/// 额度充足且订单金额为正才可用）。返回 `(canUseCredit, disableReason)`。
+#[must_use]
+pub fn credit_use_decision(
+    enabled: bool,
+    overdue: bool,
+    available: Decimal,
+    order_amount: Decimal,
+) -> (bool, &'static str) {
+    if !enabled {
+        return (false, "账期支付已冻结，无法使用账期支付");
+    }
+    if overdue {
+        return (false, "存在逾期未结算的账期订单，无法使用账期支付");
+    }
+    if available < order_amount {
+        return (false, "可用额度不足");
+    }
+    (order_amount > Decimal::ZERO, "")
+}
+
 /// 按地区匹配适用税率（Java `OrderCheckServiceImpl#resolveOrderTaxRate`）。
 ///
 /// 从末级区域到宏观区域依次查询启用的税率记录。
@@ -1161,6 +1182,38 @@ impl CheckService {
         })
     }
 
+    /// 是否逾期：本账期窗口起点之前存在待结算/退款中账期订单
+    /// （v6 `hasPendingBeforePeriod`，复用会员中心账期窗口口径）。
+    /// 查询失败时按未逾期处理（与本函数其余容错口径一致，额度与
+    /// 状态仍守卫）。
+    async fn credit_overdue(
+        &self,
+        row: &nextrade_core::entities::CreditUser,
+        settlement_days: i32,
+    ) -> bool {
+        use crate::member::user_center::{
+            base_start_date, current_period_window, date_of_epoch_secs, start_of_day_epoch_secs,
+        };
+        use nextrade_core::models::member::user_center::credit_order_status;
+        let today = date_of_epoch_secs(nextrade_common::utils::now_seconds());
+        let base_start = base_start_date(row.period_start_time, row.create_time, today);
+        let window = current_period_window(base_start, settlement_days, today);
+        self.repos
+            .member
+            .user_center
+            .count_credit_orders_before(
+                row.user_id,
+                &[
+                    credit_order_status::UNSETTLED,
+                    credit_order_status::REFUNDING,
+                ],
+                start_of_day_epoch_secs(window.start),
+            )
+            .await
+            .map(|c| c > 0)
+            .unwrap_or(false)
+    }
+
     /// 账期支付信息（Java `creditUserService.getUserCreditInfo`）。
     async fn credit_payment_info(
         &self,
@@ -1177,20 +1230,17 @@ impl CheckService {
             .flatten()?;
         let enabled = row.status == 1;
         let available = row.available_amount.max(Decimal::ZERO);
-        let can_use = enabled && available >= order_amount && order_amount > Decimal::ZERO;
         let settlement_days = if row.settlement_type == 2 { 90 } else { 30 };
         let settlement_text = if row.settlement_type == 2 {
             "季结90天"
         } else {
             "月结30天"
         };
-        let disable_reason = if !enabled {
-            "授信已禁用"
-        } else if available < order_amount {
-            "可用额度不足"
-        } else {
-            ""
-        };
+        // 逾期拦截（v6 getUserCreditInfo：本账期之前有待结算/退款中
+        // 账期订单即逾期，冻结 > 逾期 > 额度不足的判定序）
+        let overdue = self.credit_overdue(&row, settlement_days).await;
+        let (can_use, disable_reason) =
+            credit_use_decision(enabled, overdue, available, order_amount);
         Some(serde_json::json!({
             "creditUserId": row.credit_user_id,
             "creditLimit": row.credit_limit.to_string(),
@@ -2108,6 +2158,35 @@ fn format_epoch(ts: i32) -> String {
 mod tests {
     use super::*;
     use nextrade_core::models::trade::check::MSG_LOGIN_REQUIRED;
+
+    #[test]
+    fn credit_decision_frozen_overdue_then_amount() {
+        let amt = Decimal::new(100, 0);
+        // 冻结优先于逾期与额度
+        assert_eq!(
+            credit_use_decision(false, true, Decimal::ZERO, amt),
+            (false, "账期支付已冻结，无法使用账期支付")
+        );
+        // 逾期拦截（额度充足也不行）
+        assert_eq!(
+            credit_use_decision(true, true, Decimal::new(10000, 0), amt),
+            (false, "存在逾期未结算的账期订单，无法使用账期支付")
+        );
+        // 额度不足
+        assert_eq!(
+            credit_use_decision(true, false, Decimal::new(50, 0), amt),
+            (false, "可用额度不足")
+        );
+        // 正常可用 / 金额为零不可用
+        assert_eq!(
+            credit_use_decision(true, false, Decimal::new(100, 0), amt),
+            (true, "")
+        );
+        assert_eq!(
+            credit_use_decision(true, false, Decimal::new(100, 0), Decimal::ZERO),
+            (false, "")
+        );
+    }
 
     #[test]
     fn empty_cart_message_is_explicit() {

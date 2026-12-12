@@ -62,6 +62,7 @@ pub struct SiteCloneKey {
     pub key_id: i32,
     pub key_code: String,
     pub key_name: String,
+    #[serde(skip_serializing)]
     pub secret_hash: String,
     /// 授权域逗号分隔：`products,settings`。
     pub scopes: String,

@@ -281,11 +281,17 @@ impl ShopWithdrawService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .ok_or_else(|| ValidationError("请上传打款凭证"))?;
-        self.repos
+        // A1：按「待打款」CAS 认领，0 行即已被并发上传处理，
+        // 不得再释放冻结（快照状态判断挡不住并发双上传）。
+        let claimed = self
+            .repos
             .merchant
             .shop_withdraw
-            .update_voucher(id, voucher, STATUS_AUDIT_PASS)
+            .update_voucher(id, voucher, STATUS_AUDIT_PASS, STATUS_WAIT_PAYMENT)
             .await?;
+        if claimed == 0 {
+            return Err(ValidationError("状态错误"));
+        }
         // 账户余额完成联动：释放冻结金额并写入 shop_account_log 流水（对齐 Java completeWithDrawLog）
         if let Err(e) = self.repos.merchant.shop.complete_withdraw(&detail).await {
             tracing::warn!(

@@ -16,8 +16,14 @@
 //!   `SUCCESS`/`FAIL`。
 //! - **退款**：POST `/v2/trade/payment/scanpay/refund`，`trans_stat=S` 同步
 //!   成功、`P` 处理中；退款回调同验签口径，`req_seq_id` 即 refund_sn。
+//!   原交易定位按 v6 口径：下单把真实 `req_date`/收款商户号存
+//!   `paylog.notify_data` 元信息（`hfReqDate`/`hfHuifuId`），支付回调
+//!   并入汇付全局流水号 `hfSeqId`；退款/查单优先 `org_hf_seq_id`、
+//!   兜底按 transactionId 形态选 `org_req_seq_id`/`org_hf_seq_id`，
+//!   且必带 `org_req_date`（优先真实 req_date，旧单以 add_time 推导）。
+//!   同 paySn 多行（拆包裹子单沿用父单 paySn）取已支付最早一条原记录。
 //! - **查单**：POST `/v2/trade/payment/scanpay/query`，供 checkStatus 兜底
-//!   轮询（与新聚合通道同模式）。
+//!   轮询（与新聚合通道同模式），定位口径与退款一致。
 //!
 //! 配置键与原版 `HuifuSettingsVO` 同名（`huifu_config.rs` 已定义）：
 //! useHuifu/huifuSysId/huifuProductId/huifuMerchantId/huifuRsaPrivateKey/
@@ -357,6 +363,175 @@ fn goods_desc(order_sn: &str) -> String {
     name.chars().take(100).collect()
 }
 
+/// paylog.notify_data 中的汇付原交易定位元信息（v6 `huifuMeta`）：
+/// 下单存 `hfReqDate`/`hfHuifuId`，支付回调并入 `hfSeqId`。
+/// 历史旧单 notify_data 为回调原文/非 JSON 时各字段为空，走兜底定位。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HuifuMeta {
+    pub hf_seq_id: String,
+    pub hf_req_date: String,
+    pub hf_huifu_id: String,
+}
+
+/// 解析 notify_data 元信息（非 JSON / 缺字段一律空串，不报错）。
+#[must_use]
+pub fn huifu_meta(notify_data: &str) -> HuifuMeta {
+    let Ok(v) = serde_json::from_str::<Value>(notify_data) else {
+        return HuifuMeta::default();
+    };
+    let get = |k: &str| {
+        v.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+    HuifuMeta {
+        hf_seq_id: get("hfSeqId"),
+        hf_req_date: get("hfReqDate"),
+        hf_huifu_id: get("hfHuifuId"),
+    }
+}
+
+/// 组装下单时写入 notify_data 的元信息 JSON（v6 下单暂存口径）。
+#[must_use]
+pub fn huifu_meta_json(req_date: &str, huifu_id: &str) -> String {
+    json!({ "hfReqDate": req_date, "hfHuifuId": huifu_id }).to_string()
+}
+
+/// 支付回调并入元信息：保留下单存的 hfReqDate，以汇付回传的
+/// hf_seq_id / huifu_id 覆盖（v6 payNotify 合并口径，幂等）。
+#[must_use]
+pub fn merge_huifu_meta(existing_notify_data: &str, hf_seq_id: &str, huifu_id: &str) -> String {
+    let mut meta = huifu_meta(existing_notify_data);
+    if !hf_seq_id.trim().is_empty() {
+        meta.hf_seq_id = hf_seq_id.trim().to_string();
+    }
+    if !huifu_id.trim().is_empty() {
+        meta.hf_huifu_id = huifu_id.trim().to_string();
+    }
+    let mut obj = serde_json::Map::new();
+    if !meta.hf_req_date.is_empty() {
+        obj.insert("hfReqDate".into(), json!(meta.hf_req_date));
+    }
+    if !meta.hf_seq_id.is_empty() {
+        obj.insert("hfSeqId".into(), json!(meta.hf_seq_id));
+    }
+    if !meta.hf_huifu_id.is_empty() {
+        obj.insert("hfHuifuId".into(), json!(meta.hf_huifu_id));
+    }
+    Value::Object(obj).to_string()
+}
+
+/// 我方请求流水号形态：`{paySn}-{8位小写hex}`（下单 req_seq_id），
+/// 或兜底的 paySn 本身（v6 `OWN_REQ_SEQ` + paySn 等值）。
+#[must_use]
+pub fn is_own_req_seq(locator: &str, pay_sn: &str) -> bool {
+    if locator == pay_sn {
+        return true;
+    }
+    let Some((head, tail)) = locator.rsplit_once('-') else {
+        return false;
+    };
+    !head.is_empty()
+        && tail.len() == 8
+        && tail
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+}
+
+/// 未记录汇付流水号时按 locator 形态定位原交易（v6 `setOriginalTrade`）：
+/// 我方请求流水号上送 `org_req_seq_id`，其余视为汇付全局流水号
+/// 上送 `org_hf_seq_id`。
+pub fn apply_original_trade(data: &mut Value, locator: &str, pay_sn: &str) {
+    if is_own_req_seq(locator, pay_sn) {
+        data["org_req_seq_id"] = json!(locator);
+    } else {
+        data["org_hf_seq_id"] = json!(locator);
+    }
+}
+
+/// org_req_date：优先下单存的真实 req_date，旧单以 paylog.add_time
+/// 推导，再缺失退回今天（v6 `reqDateOfPaylog` 兜底链）。
+#[must_use]
+pub fn org_req_date(meta: &HuifuMeta, add_time: Option<i32>) -> String {
+    if !meta.hf_req_date.is_empty() {
+        return meta.hf_req_date.clone();
+    }
+    add_time
+        .and_then(|ts| chrono::Local.timestamp_opt(i64::from(ts), 0).single())
+        .map(|dt| dt.format("%Y%m%d").to_string())
+        .unwrap_or_else(|| chrono::Local::now().format("%Y%m%d").to_string())
+}
+
+/// 退款业务参数（v6 `payRefund` 定位口径）：`org_hf_seq_id` 优先，
+/// 缺失按 transactionId 形态兜底（再缺失用 paySn），`org_req_date` 必带，
+/// `huifu_id` 用原交易收款商户号（元信息优先，缺失用配置商户号）。
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn huifu_refund_data(
+    req_date: &str,
+    refund_sn: &str,
+    cfg_merchant_id: &str,
+    refund_amount: Decimal,
+    notify_url: &str,
+    pay_sn: &str,
+    transaction_id: &str,
+    meta: &HuifuMeta,
+    add_time: Option<i32>,
+) -> Value {
+    let huifu_id = if meta.hf_huifu_id.is_empty() {
+        cfg_merchant_id
+    } else {
+        &meta.hf_huifu_id
+    };
+    let mut data = json!({
+        "req_date": req_date,
+        "req_seq_id": refund_sn,
+        "huifu_id": huifu_id,
+        "ord_amt": amount2(refund_amount),
+        "org_req_date": org_req_date(meta, add_time),
+        "notify_url": notify_url,
+    });
+    if !meta.hf_seq_id.is_empty() {
+        data["org_hf_seq_id"] = json!(meta.hf_seq_id);
+    } else {
+        let locator = if transaction_id.trim().is_empty() {
+            pay_sn
+        } else {
+            transaction_id.trim()
+        };
+        apply_original_trade(&mut data, locator, pay_sn);
+    }
+    data
+}
+
+/// 查单业务参数（v6 `payPlatformStatus` 定位口径，与退款一致）。
+#[must_use]
+pub fn huifu_query_data(
+    cfg_merchant_id: &str,
+    pay_sn: &str,
+    transaction_id: &str,
+    meta: &HuifuMeta,
+    add_time: Option<i32>,
+) -> Value {
+    let huifu_id = if meta.hf_huifu_id.is_empty() {
+        cfg_merchant_id
+    } else {
+        &meta.hf_huifu_id
+    };
+    let mut data = json!({
+        "huifu_id": huifu_id,
+        "org_req_date": org_req_date(meta, add_time),
+    });
+    if !meta.hf_seq_id.is_empty() {
+        data["org_hf_seq_id"] = json!(meta.hf_seq_id);
+    } else {
+        apply_original_trade(&mut data, transaction_id.trim(), pay_sn);
+    }
+    data
+}
+
 /// 下单业务参数（原版 `pay` 的 data 组装）。
 #[must_use]
 pub fn huifu_jspay_data(
@@ -568,12 +743,16 @@ impl HuifuService {
                 return Err(Error::biz(1001, format!("汇付下单失败：{desc}")));
             }
         }
-        // 回写 req_seq_id 到 paylog.transaction_id（原版同口径，失败仅告警不阻断）
-        let updated = sqlx::query("UPDATE paylog SET transaction_id=$1 WHERE pay_sn=$2")
-            .bind(&req_seq_id)
-            .bind(pay_sn)
-            .execute(&self.repos.pool)
-            .await;
+        // 回写 req_seq_id 到 paylog.transaction_id，并把真实 req_date、
+        // 收款商户号存入 notify_data 元信息，供退款/查询定位原交易
+        // （v6 口径，失败仅告警不阻断）
+        let updated =
+            sqlx::query("UPDATE paylog SET transaction_id=$1, notify_data=$2 WHERE pay_sn=$3")
+                .bind(&req_seq_id)
+                .bind(huifu_meta_json(&req_date, &cfg.merchant_id))
+                .bind(pay_sn)
+                .execute(&self.repos.pool)
+                .await;
         if let Err(e) = updated {
             tracing::warn!("汇付暂存 req_seq_id 到 paylog 失败: pay_sn={pay_sn}, err={e}");
         }
@@ -598,19 +777,30 @@ impl HuifuService {
         let cfg = self.config().await?;
         cfg.require_configured()?;
         let pc = self.pc_domain().await;
-        let org_req_seq_id = if paylog.transaction_id.trim().is_empty() {
-            paylog.pay_sn.clone()
-        } else {
-            paylog.transaction_id.clone()
-        };
-        let data = json!({
-            "req_date": chrono::Local::now().format("%Y%m%d").to_string(),
-            "req_seq_id": refund_sn,
-            "huifu_id": cfg.merchant_id,
-            "ord_amt": amount2(refund_amount),
-            "org_req_seq_id": org_req_seq_id,
-            "notify_url": self.notify_url(&pc, "refundNotify", "huifu"),
-        });
+        // 原交易定位以同 paySn 已支付最早一条原记录为准（拆包裹子单
+        // 沿用父单 paySn，传入行可能是无交易号的分摊行）；取不到时
+        // 回落调用方传入的 paylog。
+        let original = self
+            .repos
+            .payment
+            .paylog
+            .find_original_by_pay_sn(&paylog.pay_sn)
+            .await
+            .ok()
+            .flatten();
+        let base = original.as_ref().unwrap_or(paylog);
+        let meta = huifu_meta(&base.notify_data);
+        let data = huifu_refund_data(
+            &chrono::Local::now().format("%Y%m%d").to_string(),
+            refund_sn,
+            &cfg.merchant_id,
+            refund_amount,
+            &self.notify_url(&pc, "refundNotify", "huifu"),
+            &base.pay_sn,
+            &base.transaction_id,
+            &meta,
+            base.add_time,
+        );
         let resp = self.post(&cfg, PATH_REFUND, &data).await?;
         let trans_stat = resp.get("trans_stat").and_then(Value::as_str).unwrap_or("");
         let resp_code = resp.get("resp_code").and_then(Value::as_str).unwrap_or("");
@@ -635,26 +825,25 @@ impl HuifuService {
         if cfg.require_configured().is_err() {
             return None;
         }
+        // 同 paySn 多行取已支付最早一条原记录（v6 originalPaylog）
         let paylog = self
             .repos
             .payment
             .paylog
-            .find_latest_by_pay_sn(pay_sn)
+            .find_original_by_pay_sn(pay_sn)
             .await
             .ok()??;
-        if paylog.transaction_id.trim().is_empty() {
+        let meta = huifu_meta(&paylog.notify_data);
+        if paylog.transaction_id.trim().is_empty() && meta.hf_seq_id.is_empty() {
             return None;
         }
-        let org_req_date = paylog
-            .add_time
-            .and_then(|ts| chrono::Local.timestamp_opt(i64::from(ts), 0).single())
-            .map(|dt| dt.format("%Y%m%d").to_string())
-            .unwrap_or_else(|| chrono::Local::now().format("%Y%m%d").to_string());
-        let data = json!({
-            "huifu_id": cfg.merchant_id,
-            "org_req_seq_id": paylog.transaction_id,
-            "org_req_date": org_req_date,
-        });
+        let data = huifu_query_data(
+            &cfg.merchant_id,
+            pay_sn,
+            &paylog.transaction_id,
+            &meta,
+            paylog.add_time,
+        );
         let resp = self.post(&cfg, PATH_QUERY, &data).await.ok()?;
         let trade_no = resp
             .get("hf_seq_id")
@@ -709,6 +898,15 @@ impl HuifuService {
     /// 入账回 SUCCESS；paylog 不存在 → 原版同样视为「已处理」跳过
     /// 入账回 SUCCESS（只告警留痕）。**不核金额**（照原版）。
     ///
+    /// 【原版有·v6修复移植】A1 并发认领：以 `mark_paid_by_pay_sn`
+    /// 的 CAS 影响行数为认领结果——只有认领成功（>0 行）才走与其他
+    /// 渠道一致的 `settle_claimed` 结算认领链；0 行（重复/并发通知
+    /// 已被他人认领，或交易号已被其它支付单绑定）直接跳过结算回
+    /// SUCCESS。原实现忽略行数直调 `settle_order_by_pay_sn`，并发
+    /// 重复通知可双双结算，部分付款 `apply_partial_payment` 无幂等
+    /// 键会被重复累加；认领口径下部分付款只随唯一认领结算一次
+    /// （结算事件同事务落 outbox，崩溃由 worker 重放）。
+    ///
     /// # Errors
     /// 数据库读取失败。
     pub async fn pay_notify(&self, params: &BTreeMap<String, String>) -> Result<bool> {
@@ -731,8 +929,31 @@ impl HuifuService {
             .repos
             .payment
             .paylog
-            .find_latest_by_pay_sn(&pay_sn)
+            .find_original_by_pay_sn(&pay_sn)
             .await?;
+        // 把汇付全局流水号、收款商户号并入 notify_data 元信息（保留
+        // 下单存的 hfReqDate），供退款/查询 org_hf_seq_id 定位；
+        // 已支付重复通知也合并（v6 口径，幂等）。
+        let hf_seq_id = data.get("hf_seq_id").and_then(Value::as_str).unwrap_or("");
+        let callback_huifu_id = data.get("huifu_id").and_then(Value::as_str).unwrap_or("");
+        let merged_meta = paylog.as_ref().map(|p| {
+            merge_huifu_meta(&p.notify_data, hf_seq_id, callback_huifu_id)
+        });
+        if let Some(meta_json) = &merged_meta {
+            if paylog
+                .as_ref()
+                .is_some_and(|p| p.pay_status == PAYLOG_STATUS_PAID)
+            {
+                let updated = sqlx::query("UPDATE paylog SET notify_data=$1 WHERE pay_sn=$2")
+                    .bind(meta_json)
+                    .bind(&pay_sn)
+                    .execute(&self.repos.pool)
+                    .await;
+                if let Err(e) = updated {
+                    tracing::warn!("汇付回写 hf_seq_id 元信息失败: pay_sn={pay_sn}, err={e}");
+                }
+            }
+        }
         match paylog {
             None => {
                 tracing::warn!("汇付支付通知 paylog 不存在，按原版口径跳过入账: pay_sn={pay_sn}");
@@ -740,15 +961,29 @@ impl HuifuService {
             }
             Some(p) if p.pay_status == PAYLOG_STATUS_PAID => Ok(true),
             Some(_) => {
-                let hf_seq_id = data.get("hf_seq_id").and_then(Value::as_str).unwrap_or("");
                 let trade_no = if hf_seq_id.is_empty() { req_seq_id } else { hf_seq_id };
-                let notify_data = params.get("requestBody").cloned().unwrap_or_default();
+                // notify_data 落合并后的定位元信息（不再落回调原文，
+                // 原文中的 hf_seq_id/huifu_id 已并入元信息）
+                let notify_data = merged_meta.unwrap_or_default();
                 let paylog_svc = crate::payment::paylog::PaylogService::new(self.repos.clone());
-                paylog_svc
+                // A1：CAS 认领行数即结算资格——0 行说明并发/重复通知
+                // 已被他人认领（或交易号绑定冲突），不得再结算，
+                // 否则部分付款重复累加。认领成功才走 settle_claimed
+                // （与其他渠道同一认领链，事件键 pay_sn+交易号）。
+                let claimed = paylog_svc
                     .mark_paid_by_pay_sn(&pay_sn, trade_no, &notify_data)
                     .await?;
-                if let Err(e) = paylog_svc.settle_order_by_pay_sn(&pay_sn, trade_no).await {
-                    tracing::warn!("汇付回调推进订单失败: pay_sn={pay_sn}, err={e}");
+                match huifu_settle_action(claimed) {
+                    HuifuSettleAction::SettleClaimed => {
+                        if let Err(e) = paylog_svc.settle_claimed(&pay_sn, trade_no).await {
+                            tracing::warn!("汇付回调推进订单失败: pay_sn={pay_sn}, err={e}");
+                        }
+                    }
+                    HuifuSettleAction::SkipAlreadyClaimed => {
+                        tracing::info!(
+                            "汇付支付通知已被并发认领，跳过重复结算: pay_sn={pay_sn}"
+                        );
+                    }
                 }
                 Ok(true)
             }
@@ -792,23 +1027,37 @@ impl HuifuService {
         if row.status == Some(1) {
             return Ok(true);
         }
-        self.repos
-            .payment
-            .paylog
+        // 【原版有·v6修复移植】A1 同类扫仓：原实现无条件更新状态 +
+        // 裸调累加，并发重复通知可双双通过快照判断重复累加
+        // refund_amount。改走拉卡拉/YabandPay 同一统一落点
+        // `PaylogService::update_refund_status`（仓储 CAS 只认领
+        // 处理中流水，成功累加恰好一次）。
+        crate::payment::paylog::PaylogService::new(self.repos.clone())
             .update_refund_status(
                 row.paylog_refund_id,
-                1,
-                nextrade_common::utils::now_seconds() as i32,
+                nextrade_core::models::payment::paylog::RefundStatus::Success,
             )
             .await?;
-        if let Some(paylog_id) = row.paylog_id {
-            self.repos
-                .payment
-                .paylog
-                .add_refund_amount(paylog_id, row.refund_amount)
-                .await?;
-        }
         Ok(true)
+    }
+}
+
+/// 汇付支付回调结算动作（A1 纯判定）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HuifuSettleAction {
+    /// 本次 CAS 认领成功：走 `settle_claimed` 结算（恰好一次）。
+    SettleClaimed,
+    /// 认领 0 行：已被并发/重复通知认领或交易号冲突，跳过结算。
+    SkipAlreadyClaimed,
+}
+
+/// `mark_paid_by_pay_sn` 影响行数 → 结算动作：>0 才有结算资格，
+/// 部分付款随唯一认领累加一次，重复通知不重复累加。
+fn huifu_settle_action(claimed_rows: u64) -> HuifuSettleAction {
+    if claimed_rows > 0 {
+        HuifuSettleAction::SettleClaimed
+    } else {
+        HuifuSettleAction::SkipAlreadyClaimed
     }
 }
 
@@ -865,6 +1114,36 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         }
         out.push_str(&format!("-----END {label}-----"));
         out
+    }
+
+    #[test]
+    fn settle_only_on_successful_claim() {
+        // A1：认领 0 行（重复/并发通知）不得结算，部分付款不重复累加；
+        // 合单多行认领（>1）同样只结算一次。
+        assert_eq!(huifu_settle_action(0), HuifuSettleAction::SkipAlreadyClaimed);
+        assert_eq!(huifu_settle_action(1), HuifuSettleAction::SettleClaimed);
+        assert_eq!(huifu_settle_action(3), HuifuSettleAction::SettleClaimed);
+        // 接线钉：pay_notify 不得再直调 settle_order_by_pay_sn 绕过认领链，
+        // refund_notify 不得再裸调仓储无条件更新/累加。
+        let src = include_str!("huifu.rs");
+        let pay = src
+            .split("pub async fn pay_notify")
+            .nth(1)
+            .expect("pay_notify 应存在")
+            .split("pub async fn refund_notify")
+            .next()
+            .expect("pay_notify 段");
+        assert!(pay.contains("settle_claimed"));
+        assert!(!pay.contains("settle_order_by_pay_sn"));
+        let refund = src
+            .split("pub async fn refund_notify")
+            .nth(1)
+            .expect("refund_notify 应存在")
+            .split("enum HuifuSettleAction")
+            .next()
+            .expect("refund_notify 段");
+        assert!(refund.contains("PaylogService::new"));
+        assert!(!refund.contains("add_refund_amount"));
     }
 
     #[test]
@@ -1030,6 +1309,120 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         assert_eq!(env["product_id"], "PROD1");
         assert_eq!(env["data"], "{\"a\":1}");
         assert_eq!(env["sign"], "SIGN==");
+    }
+
+    #[test]
+    fn meta_roundtrip_and_merge_preserves_req_date() {
+        let created = huifu_meta_json("20261210", "66660001");
+        let merged = merge_huifu_meta(&created, "HF123", "66660002");
+        let meta = huifu_meta(&merged);
+        assert_eq!(meta.hf_req_date, "20261210");
+        assert_eq!(meta.hf_seq_id, "HF123");
+        assert_eq!(meta.hf_huifu_id, "66660002");
+        // 历史旧单：回调原文/非 JSON 解析为空元信息，不报错
+        assert_eq!(huifu_meta(""), HuifuMeta::default());
+        assert_eq!(huifu_meta("not-json"), HuifuMeta::default());
+        assert_eq!(
+            huifu_meta(r#"{"req_seq_id":"P1-ab12cd34"}"#),
+            HuifuMeta::default()
+        );
+    }
+
+    #[test]
+    fn own_req_seq_shape() {
+        assert!(is_own_req_seq("P202612100001", "P202612100001"));
+        assert!(is_own_req_seq("P202612100001-ab12cd34", "P202612100001"));
+        assert!(!is_own_req_seq("HF202612100001", "P202612100001"));
+        assert!(!is_own_req_seq("P202612100001-AB12CD34", "P202612100001"));
+        assert!(!is_own_req_seq("P202612100001-ab12", "P202612100001"));
+    }
+
+    #[test]
+    fn refund_data_prefers_hf_seq_id_and_carries_org_req_date() {
+        let meta = HuifuMeta {
+            hf_seq_id: "HF123".into(),
+            hf_req_date: "20261210".into(),
+            hf_huifu_id: "66660002".into(),
+        };
+        let data = huifu_refund_data(
+            "20261212",
+            "R1",
+            "66660001",
+            Decimal::new(1234, 2),
+            "https://example.com/refundNotify",
+            "P1",
+            "P1-ab12cd34",
+            &meta,
+            Some(1_700_000_000),
+        );
+        assert_eq!(data["org_hf_seq_id"], "HF123");
+        assert!(data.get("org_req_seq_id").is_none());
+        assert_eq!(data["org_req_date"], "20261210");
+        assert_eq!(data["huifu_id"], "66660002");
+        assert_eq!(data["ord_amt"], "12.34");
+    }
+
+    #[test]
+    fn refund_data_fallback_locator_by_shape() {
+        let empty = HuifuMeta::default();
+        // transaction_id 已被回调覆盖为汇付全局流水号 → org_hf_seq_id
+        let data = huifu_refund_data(
+            "20261212",
+            "R1",
+            "66660001",
+            Decimal::ONE,
+            "",
+            "P1",
+            "HF999",
+            &empty,
+            None,
+        );
+        assert_eq!(data["org_hf_seq_id"], "HF999");
+        assert!(data.get("org_req_seq_id").is_none());
+        assert!(data["org_req_date"].as_str().is_some_and(|d| d.len() == 8));
+        // transaction_id 为我方请求流水号 → org_req_seq_id
+        let data = huifu_refund_data(
+            "20261212",
+            "R1",
+            "66660001",
+            Decimal::ONE,
+            "",
+            "P1",
+            "P1-ab12cd34",
+            &empty,
+            None,
+        );
+        assert_eq!(data["org_req_seq_id"], "P1-ab12cd34");
+        assert!(data.get("org_hf_seq_id").is_none());
+        // 交易号缺失 → paySn 兜底 org_req_seq_id（拆包裹/缺流水号场景）
+        let data = huifu_refund_data(
+            "20261212",
+            "R1",
+            "66660001",
+            Decimal::ONE,
+            "",
+            "P1",
+            "",
+            &empty,
+            None,
+        );
+        assert_eq!(data["org_req_seq_id"], "P1");
+    }
+
+    #[test]
+    fn query_data_same_locator_rules() {
+        let meta = HuifuMeta {
+            hf_seq_id: "HF123".into(),
+            hf_req_date: "20261210".into(),
+            hf_huifu_id: String::new(),
+        };
+        let data = huifu_query_data("66660001", "P1", "P1-ab12cd34", &meta, None);
+        assert_eq!(data["org_hf_seq_id"], "HF123");
+        assert_eq!(data["org_req_date"], "20261210");
+        assert_eq!(data["huifu_id"], "66660001");
+        let data = huifu_query_data("66660001", "P1", "HF999", &HuifuMeta::default(), None);
+        assert_eq!(data["org_hf_seq_id"], "HF999");
+        assert!(data.get("org_req_seq_id").is_none());
     }
 
     #[test]

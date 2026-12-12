@@ -11,7 +11,9 @@
 //!
 //! # 权限
 //! `list` 仅登录；`batch` 需 `salesmanOrderBatch`、`settlement` 需
-//! `salesmanSettlementManage`（Rust 全局只校验登录态）。
+//! `salesmanSettlementManage`。
+//! 【原版有·v6修复移植】v6.0.1 修复5：业绩订单/佣金结算为平台级资金数据，
+//! 整域 `platform_only`。
 
 use axum::{
     extract::{Query, State},
@@ -24,6 +26,7 @@ use nextrade_core::models::marketing::salesman_order::{
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult};
 
+use crate::support::tenant::platform_only;
 use crate::AdminState;
 
 /// 本域 3 条管理端路由（去掉 `/adminapi` 前缀）。
@@ -52,6 +55,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/salesman/order/list", get(list))
         .route("/salesman/order/batch", post(batch))
         .route("/salesman/order/settlement", post(settlement))
+        .layer(axum::middleware::from_fn(platform_only))
 }
 
 /// 本域已实现路由（覆盖率统计）。

@@ -133,6 +133,61 @@ fn parse_pickup_shop_id(address: &str) -> Option<i32> {
     digits.parse::<i32>().ok().filter(|id| *id > 0)
 }
 
+/// 下单优惠券 id 去重（保序、剔除非正 id）。
+///
+/// 【原版有·v6修复移植】此前入参重复传同一 id 可叠加抵扣（审计 B1）。
+#[must_use]
+pub fn dedupe_coupon_ids(ids: &[i32]) -> Vec<i32> {
+    let mut seen = std::collections::HashSet::new();
+    ids.iter()
+        .copied()
+        .filter(|id| *id > 0 && seen.insert(*id))
+        .collect()
+}
+
+/// 解析 `coupon.send_range_data`（Java `List.toString()` 形态 `[1, 2]`，
+/// 亦兼容 JSON 数组）：非数字片段忽略，空白/空数组 → 空集合。
+#[must_use]
+pub fn parse_send_range_data(raw: &str) -> Vec<i32> {
+    raw.split(|c: char| !(c.is_ascii_digit() || c == '-'))
+        .filter(|s| !s.is_empty() && *s != "-")
+        .filter_map(|s| s.parse::<i32>().ok())
+        .collect()
+}
+
+/// 优惠券适用范围内的抵扣基数（店铺范围 × 商品范围双重过滤）。
+///
+/// `lines` 为 `(product_id, brand_id, shop_id, subtotal)`；
+/// `coupon_shop_id = 0` 为平台券（不限店铺），否则只计该店行。
+/// `send_range` 口径：0 全部商品；1 指定商品（NexTrade 后台写入值）；
+/// 2 指定品牌（v6 SelectGoodsRange）；3 以下商品（v6 写入值，与 1 同义）；
+/// 4 不含以下商品。未知取值返回 `None`（调用方拒绝下单，不静默放行）。
+#[must_use]
+pub fn coupon_eligible_base(
+    send_range: i32,
+    range_data: &[i32],
+    coupon_shop_id: i32,
+    lines: &[(i32, i32, i32, Decimal)],
+) -> Option<Decimal> {
+    let mut base = Decimal::ZERO;
+    for (product_id, brand_id, shop_id, subtotal) in lines {
+        if coupon_shop_id > 0 && *shop_id != coupon_shop_id {
+            continue;
+        }
+        let in_range = match send_range {
+            0 => true,
+            1 | 3 => range_data.contains(product_id),
+            2 => range_data.contains(brand_id),
+            4 => !range_data.contains(product_id),
+            _ => return None,
+        };
+        if in_range {
+            base += *subtotal;
+        }
+    }
+    Some(base)
+}
+
 impl OrderService {
     pub fn new(repos: Arc<Repositories>, product: ProductService, cart: CartService) -> Self {
         Self { repos, product, cart }
@@ -654,40 +709,97 @@ impl OrderService {
                 }
             };
 
-        // —— 优惠券抵扣（店铺范围 + 门槛校验，与结算页同口径）——
-        // 前端结算表单提交 `useCouponIds`；兼容旧字段 `couponId`。
-        let coupon_used: Vec<i32> = dto
-            .use_coupon_ids
-            .clone()
-            .filter(|ids| !ids.is_empty())
-            .or_else(|| dto.coupon_id.filter(|id| *id > 0).map(|id| vec![id]))
-            .unwrap_or_default();
+        // —— 优惠券抵扣（持有/状态/范围/门槛校验，与结算页同口径）——
+        // 前端结算表单提交 `useCouponIds`，语义为**用户券 id**
+        // （user_coupon.id，结算页 valid_selected 与 DTO 注释同口径）；
+        // 兼容旧字段 `couponId`（同为用户券 id）。
+        //
+        // 【原版有·v6修复移植】此前把入参当优惠券定义 id 算抵扣，
+        // 不验持有/已用/过期/适用范围、重复 id 可叠加，核销又在
+        // 事务外 best-effort——任意买家传任意 coupon_id 即可反复
+        // 抵扣（审计 B1）。现改为：去重 → 按用户券 id 查持有 →
+        // 验未用/未占用/有效期 → 按定义验店铺与商品适用范围算
+        // 基数 → 建单事务内原子核销，核销失败整单回滚。
+        let coupon_used: Vec<i32> = dedupe_coupon_ids(
+            &dto.use_coupon_ids
+                .clone()
+                .filter(|ids| !ids.is_empty())
+                .or_else(|| dto.coupon_id.filter(|id| *id > 0).map(|id| vec![id]))
+                .unwrap_or_default(),
+        );
         let mut coupon_amount = Decimal::ZERO;
+        // 已校验通过的用户券 id（建单事务内核销对象）。
         let mut valid_coupons: Vec<i32> = Vec::new();
-        // 逐券明细（coupon_id, 券归属店铺, 本券抵扣额）：下单后落
+        // 逐券明细（coupon 定义 id, 券归属店铺, 本券抵扣额）：下单后落
         // order_coupon_detail / order_amount_detail，作拆单金额明细数据源。
         let mut coupon_details: Vec<(i32, i32, Decimal)> = Vec::new();
         if !coupon_used.is_empty() {
-            let coupons = self
+            let now_coupon = utils::now_seconds();
+            let user_coupons = self
                 .repos
                 .marketing
                 .coupon
-                .find_by_ids(&coupon_used)
+                .find_user_coupons_by_ids(user_id, &coupon_used)
                 .await?;
-            let by_id: std::collections::HashMap<i32, nextrade_core::entities::Coupon> = coupons
-                .into_iter()
-                .map(|c| (c.coupon_id, c))
+            if user_coupons.len() != coupon_used.len() {
+                return Err(Error::biz(
+                    1001,
+                    "优惠券不存在或不属于当前用户".to_string(),
+                ));
+            }
+            let uc_by_id: std::collections::HashMap<i32, nextrade_core::entities::UserCoupon> =
+                user_coupons.into_iter().map(|uc| (uc.id, uc)).collect();
+            let definition_ids: Vec<i32> =
+                uc_by_id.values().map(|uc| uc.coupon_id).collect();
+            let definitions: std::collections::HashMap<i32, nextrade_core::entities::Coupon> =
+                self.repos
+                    .marketing
+                    .coupon
+                    .find_by_ids(&definition_ids)
+                    .await?
+                    .into_iter()
+                    .map(|c| (c.coupon_id, c))
+                    .collect();
+            // 适用范围基数行：(product_id, brand_id, shop_id, 行小计)
+            let scope_lines: Vec<(i32, i32, i32, Decimal)> = items
+                .iter()
+                .map(|it| {
+                    (
+                        it.product_id,
+                        products.get(&it.product_id).map(|p| p.brand_id).unwrap_or(0),
+                        it.shop_id,
+                        it.price * Decimal::from(it.quantity),
+                    )
+                })
                 .collect();
-            for coupon_id in &coupon_used {
-                let coupon = by_id.get(coupon_id).ok_or_else(|| {
-                    Error::biz(1001, format!("优惠券不存在: {coupon_id}"))
+            for user_coupon_id in &coupon_used {
+                let uc = uc_by_id.get(user_coupon_id).ok_or_else(|| {
+                    Error::biz(1001, "优惠券不存在或不属于当前用户".to_string())
                 })?;
+                if uc.used_time != 0 || uc.order_id != 0 {
+                    return Err(Error::biz(1001, "优惠券已使用".to_string()));
+                }
+                if i64::from(uc.start_date) > now_coupon {
+                    return Err(Error::biz(1001, "优惠券未生效".to_string()));
+                }
+                if i64::from(uc.end_date) < now_coupon {
+                    return Err(Error::biz(1001, "优惠券已过期".to_string()));
+                }
+                let coupon = definitions.get(&uc.coupon_id).ok_or_else(|| {
+                    Error::biz(1001, format!("优惠券不存在: {}", uc.coupon_id))
+                })?;
+                if coupon.is_delete == Some(1) {
+                    return Err(Error::biz(1001, "优惠券已失效".to_string()));
+                }
                 let shop_id = coupon.shop_id.unwrap_or(0);
-                let base = if shop_id > 0 {
-                    store_amounts.get(&shop_id).copied().unwrap_or(Decimal::ZERO)
-                } else {
-                    product_amount
-                };
+                let range_data = parse_send_range_data(&coupon.send_range_data);
+                let base = coupon_eligible_base(
+                    coupon.send_range,
+                    &range_data,
+                    shop_id,
+                    &scope_lines,
+                )
+                .ok_or_else(|| Error::biz(1001, "优惠券适用范围不支持".to_string()))?;
                 if base <= Decimal::ZERO {
                     return Err(Error::biz(1001, "优惠券不适用于当前店铺商品".to_string()));
                 }
@@ -702,8 +814,8 @@ impl OrderService {
                     base,
                 );
                 coupon_amount += this_discount;
-                coupon_details.push((*coupon_id, shop_id, this_discount));
-                valid_coupons.push(*coupon_id);
+                coupon_details.push((uc.coupon_id, shop_id, this_discount));
+                valid_coupons.push(*user_coupon_id);
             }
         }
 
@@ -1151,6 +1263,43 @@ impl OrderService {
                     .await;
             }
 
+            // 优惠券原子核销（与建单同事务）：任一券核销失败
+            // （并发已被占用/过期/不属于买家）整单回滚，抵扣
+            // 不得脱离核销生效（审计 B1）。
+            if result.is_ok() && !valid_coupons.is_empty() {
+                if let Some(order_id) = result.as_ref().ok().copied() {
+                    let now_coupon = utils::now_seconds();
+                    for user_coupon_id in &valid_coupons {
+                        match self
+                            .repos
+                            .marketing
+                            .coupon
+                            .try_mark_used_in_tx(
+                                &mut tx,
+                                *user_coupon_id,
+                                user_id,
+                                order_id,
+                                now_coupon,
+                            )
+                            .await
+                        {
+                            Ok(true) => {}
+                            Ok(false) => {
+                                result = Err(Error::biz(
+                                    1001,
+                                    "优惠券已被使用或已过期，请刷新后重试".to_string(),
+                                ));
+                                break;
+                            }
+                            Err(e) => {
+                                result = Err(e);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
             // 幂等登记回填订单号（与建单同事务）：事务提交后登记行即
             // 完整，窗口内同键提交由 create 入口的重放查询返回原单。
             if result.is_ok() {
@@ -1536,15 +1685,8 @@ impl OrderService {
             tracing::warn!("清理购物车失败: {e}");
         }
 
-        // 占用优惠券（尽力而为；失败仅告警，避免订单已建但接口失败）
-        if !valid_coupons.is_empty() {
-            if let Err(e) = crate::marketing::coupon::CouponService::new(self.repos.clone())
-                .use_coupons(user_id, &valid_coupons, order_id)
-                .await
-            {
-                tracing::warn!("订单 {order_id} 优惠券占用失败: {e}");
-            }
-        }
+        // 优惠券已在建单事务内原子核销（失败整单回滚），此处不再
+        // 事务外 best-effort 占用（审计 B1）。
 
         // 扣减积分（与结算页口径一致；失败仅告警，避免已建订单接口失败）。
         // 注：订单事务已提交，此处 DB 异常同样只告警——曾用 `?` 上抛，
@@ -2579,6 +2721,15 @@ impl OrderService {
             .await
         {
             tracing::warn!("取消订单 {order_id} 礼品卡返还失败: {e}");
+        }
+        // 资产返还（积分/余额/优惠券/秒杀/拼团/礼品卡组）：与后台
+        // 取消同一实现（cancel_return）。上方状态 CAS 流转即返还
+        // 认领，并发取消只有赢家走到这里，不会重复返还。此前买家
+        // 取消/超时自动取消不返还上述资产（审计 B1）。
+        if let Err(e) =
+            crate::trade::cancel_return::return_cancel_assets(&self.repos, &order, &items).await
+        {
+            tracing::error!("取消订单 {order_id} 资产返还失败: {e}");
         }
         // 送礼物联动（我方新增）：未付款取消后礼物行转「未付款取消」
         // （非礼物订单无礼物行、空转；买家礼物取消入口另有退款路径，
@@ -4092,6 +4243,104 @@ mod post_payment_hooks_tests {
         assert!(
             guard_block.contains("return Ok(())"),
             "!marked 时必须在钩子前返回"
+        );
+    }
+
+    /// 审计 B1 回归钉：重复传同一用户券 id 只抵扣一次（去重保序），
+    /// 非正 id 剔除——此前重复 id 可叠加抵扣。
+    #[test]
+    fn coupon_ids_deduped_before_discount() {
+        assert_eq!(dedupe_coupon_ids(&[7, 7, 7]), vec![7]);
+        assert_eq!(dedupe_coupon_ids(&[3, 1, 3, 0, -2, 1]), vec![3, 1]);
+        assert!(dedupe_coupon_ids(&[]).is_empty());
+    }
+
+    /// 审计 B1 回归钉：优惠券适用范围基数只计范围内行，
+    /// 指定商品（1/3 双口径）/品牌（2）/排除商品（4）/店铺范围。
+    #[test]
+    fn coupon_eligible_base_respects_range_and_shop() {
+        // (product_id, brand_id, shop_id, subtotal)
+        let lines = vec![
+            (10, 100, 1, Decimal::from(50)),
+            (11, 101, 1, Decimal::from(30)),
+            (12, 100, 2, Decimal::from(20)),
+        ];
+        // 平台券全部商品
+        assert_eq!(
+            coupon_eligible_base(0, &[], 0, &lines),
+            Some(Decimal::from(100))
+        );
+        // 店铺券只计本店
+        assert_eq!(
+            coupon_eligible_base(0, &[], 1, &lines),
+            Some(Decimal::from(80))
+        );
+        // 指定商品：NexTrade 后台口径 1 与 v6 口径 3 同义
+        assert_eq!(
+            coupon_eligible_base(1, &[10], 0, &lines),
+            Some(Decimal::from(50))
+        );
+        assert_eq!(
+            coupon_eligible_base(3, &[10, 12], 0, &lines),
+            Some(Decimal::from(70))
+        );
+        // 指定品牌
+        assert_eq!(
+            coupon_eligible_base(2, &[100], 0, &lines),
+            Some(Decimal::from(70))
+        );
+        // 不含以下商品
+        assert_eq!(
+            coupon_eligible_base(4, &[10], 0, &lines),
+            Some(Decimal::from(50))
+        );
+        // 范围内无商品 → 基数 0（下单侧拒绝抵扣）
+        assert_eq!(
+            coupon_eligible_base(1, &[999], 0, &lines),
+            Some(Decimal::ZERO)
+        );
+        // 未知范围取值 → None（拒绝，不静默放行）
+        assert_eq!(coupon_eligible_base(9, &[], 0, &lines), None);
+    }
+
+    #[test]
+    fn send_range_data_parses_java_list_form() {
+        assert_eq!(parse_send_range_data("[1, 2, 30]"), vec![1, 2, 30]);
+        assert_eq!(parse_send_range_data("[]"), Vec::<i32>::new());
+        assert_eq!(parse_send_range_data(""), Vec::<i32>::new());
+    }
+
+    /// 审计 B1 回归钉：建单必须按用户券 id 验持有并在事务内核销，
+    /// 不得再事务外 best-effort use_coupons。
+    #[test]
+    fn create_validates_coupon_ownership_and_marks_used_in_tx() {
+        let body = fn_body(ORDER_RS, "pub async fn create(", "pub async fn cancel(");
+        assert!(
+            body.contains("find_user_coupons_by_ids"),
+            "建单必须按用户券 id 查持有"
+        );
+        assert!(
+            body.contains("try_mark_used_in_tx"),
+            "核销必须在建单事务内原子执行"
+        );
+        assert!(
+            !body.contains(".use_coupons("),
+            "不得再事务外 best-effort 核销"
+        );
+    }
+
+    /// 审计 B1 回归钉：买家取消必须走共享资产返还链
+    /// （积分/余额/券/秒杀），与后台取消同口径。
+    #[test]
+    fn buyer_cancel_returns_assets_via_shared_chain() {
+        let body = fn_body(
+            ORDER_RS,
+            "pub async fn cancel(",
+            "pub async fn on_payment_success",
+        );
+        assert!(
+            body.contains("cancel_return::return_cancel_assets"),
+            "买家取消必须调用共享返还链"
         );
     }
 

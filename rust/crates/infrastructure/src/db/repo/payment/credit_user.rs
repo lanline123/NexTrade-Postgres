@@ -18,7 +18,7 @@ use sqlx::{FromRow,Postgres,PgPool, QueryBuilder};
 
 use nextrade_core::entities::CreditUser;
 use nextrade_core::models::payment::credit_user::{
-    limit_offset, CreditUserListQuery, ORDER_SETTLEMENT_UNSETTLED,
+    limit_offset, CreditUserListQuery, ORDER_SETTLEMENT_REFUNDING, ORDER_SETTLEMENT_UNSETTLED,
 };
 use nextrade_core::{Error, Result};
 
@@ -299,13 +299,16 @@ impl CreditUserRepository {
         Ok(out)
     }
 
-    /// 待结算账期订单数（删除前置校验；Java `settlement_status = 0`）。
+    /// 待结算/退款中账期订单数（删除前置校验；v6
+    /// `settlement_status IN (UNSETTLED, REFUNDING)`——退款审核通过后
+    /// 需恢复额度，授信记录不能先删除）。
     pub async fn count_unsettled_orders(&self, credit_user_id: i32) -> Result<i64> {
         let row: (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM credit_order WHERE credit_user_id = $1 AND settlement_status = $2",
+            "SELECT COUNT(*) FROM credit_order WHERE credit_user_id = $1 AND settlement_status IN ($2, $3)",
         )
         .bind(credit_user_id)
         .bind(ORDER_SETTLEMENT_UNSETTLED)
+        .bind(ORDER_SETTLEMENT_REFUNDING)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;

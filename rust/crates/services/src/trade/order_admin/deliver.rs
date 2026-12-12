@@ -195,8 +195,24 @@ impl OrderAdminService {
                 remain_order.total_amount = (order.total_amount * ratio).round_dp(2);
                 remain_order.paid_amount = (order.paid_amount * ratio).round_dp(2);
                 remain_order.unpaid_amount = (remain_order.total_amount - remain_order.paid_amount).max(Decimal::ZERO);
+                // 积分抵扣按剩余商品占比分摊【原版有·v6修复移植】：
+                // 此前剩余子单由 order.clone() 生成，points_amount /
+                // use_points 全额复制原单，退款返还时与原单重复计份额
+                // （退款侧另有父单家族封顶兜底）。use_points 向下取整，
+                // 与拆单分摊口径一致。
+                remain_order.points_amount = (order.points_amount * ratio).round_dp(2);
+                remain_order.use_points = {
+                    use rust_decimal::prelude::ToPrimitive;
+                    (Decimal::from(order.use_points.max(0)) * ratio)
+                        .trunc()
+                        .to_i32()
+                        .unwrap_or(0)
+                        .max(0)
+                };
             } else {
                 remain_order.total_amount = remain_product_amount;
+                remain_order.points_amount = Decimal::ZERO;
+                remain_order.use_points = 0;
             }
 
             let remain_order_id = self.repos.trade.order.insert_order(&remain_order, &remain_items).await?;

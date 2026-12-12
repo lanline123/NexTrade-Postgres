@@ -112,6 +112,103 @@ impl UserPointsLogRepository {
         Ok(())
     }
 
+    /// 幂等增加积分【原版有·v6修复移植】：同一 `(user_id,
+    /// relation_id, change_desc)` 只入账一次，返回是否实际入账。
+    ///
+    /// 退款返还积分以「退款申请号」编入 `change_desc`（见服务层
+    /// `refund_points_desc`），同一退款申请的完成点钩子被并发/
+    /// 重试重复触发时靠本方法收敛。`user_points_log` 无唯一约束，
+    /// 故事务内先 `SELECT ... FOR UPDATE` 锁用户行串行化同一用户
+    /// 的幂等入账，再查存、更新余额、写流水，同一事务提交——
+    /// 与既有 `inc_points`（两条独立语句、无防重）相比，本方法
+    /// 保证「余额增加」与「流水落库」原子且只发生一次。
+    pub async fn inc_points_once(
+        &self,
+        points: i32,
+        user_id: i32,
+        desc: &str,
+        relation_id: i32,
+    ) -> Result<bool> {
+        if points <= 0 || user_id <= 0 {
+            return Ok(false);
+        }
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        // 锁用户行：同一用户的并发幂等入账在此串行化；用户不存在
+        // 时无从入账，返回未入账由调用方告警。
+        let locked: Option<(i32,)> = sqlx::query_as(
+            "SELECT \"user_id\" FROM \"user\" WHERE \"user_id\" = $1 FOR UPDATE",
+        )
+        .bind(user_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        if locked.is_none() {
+            return Ok(false);
+        }
+        let exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM \"user_points_log\" WHERE \"user_id\" = $1 AND \"relation_type\" = 1 AND \"relation_id\" = $2 AND \"change_desc\" = $3",
+        )
+        .bind(user_id)
+        .bind(relation_id)
+        .bind(desc)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        if exists > 0 {
+            return Ok(false);
+        }
+        sqlx::query(
+            "UPDATE \"user\" SET \"points\" = \"points\" + $1 WHERE \"user_id\" = $2",
+        )
+        .bind(points)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        let now = nextrade_common::utils::now_seconds() as i32;
+        sqlx::query(
+            "INSERT INTO \"user_points_log\" (\"user_id\", \"points\", \"change_time\", \"change_desc\", \"change_type\", \"relation_type\", \"relation_id\") VALUES ($1, $2, $3, $4, 1, 1, $5)",
+        )
+        .bind(user_id)
+        .bind(points)
+        .bind(now)
+        .bind(desc)
+        .bind(relation_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        tx.commit().await.map_err(map_err)?;
+        Ok(true)
+    }
+
+    /// 一组订单（本单 + 父单/兄弟子单）已返还的抵扣积分累计
+    /// 【原版有·v6修复移植】：只计退款返还流水（`change_desc`
+    /// 含「退款返还」，服务层 `refund_points_desc` 的固定标记），
+    /// 供返还计算做本单份额与父单总份额双重封顶，防拆单子单
+    /// 存量全额复制 `use_points` 时多倍返还。
+    pub async fn sum_refund_returned_points(
+        &self,
+        user_id: i32,
+        order_ids: &[i32],
+    ) -> Result<i32> {
+        if user_id <= 0 || order_ids.is_empty() {
+            return Ok(0);
+        }
+        let placeholders = vec!["?"; order_ids.len()].join(", ");
+        let sql = crate::db::to_pg_placeholders(&format!(
+            "SELECT COALESCE(SUM(\"points\"), 0) FROM \"user_points_log\" \
+             WHERE \"user_id\" = ? AND \"relation_type\" = 1 \
+               AND \"relation_id\" IN ({placeholders}) \
+               AND \"change_desc\" LIKE '%退款返还%'"
+        ));
+        let mut q = sqlx::query_scalar::<_, i64>(&sql).bind(user_id);
+        for id in order_ids {
+            q = q.bind(*id);
+        }
+        let total = q.fetch_one(&self.pool).await.map_err(map_err)?;
+        Ok(i32::try_from(total.max(0)).unwrap_or(i32::MAX))
+    }
+
     /// 该订单是否已发放过同名赠分流水（PR #8 INV-5 积分钩子防重）。
     ///
     /// `inc_points` 写流水时 `change_type=1`、`relation_type=1`、

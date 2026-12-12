@@ -44,6 +44,9 @@ use nextrade_infrastructure::db::Repositories;
 /// 拉卡拉生产网关（配置缺省值，与原版 `DEFAULT_GATEWAY` 一致）。
 pub const DEFAULT_GATEWAY: &str = "https://s2.lakala.com";
 
+/// 拉卡拉测试（沙箱）网关（v6 `SANDBOX_GATEWAY`）。
+pub const SANDBOX_GATEWAY: &str = "https://test.wsmsd.cn/sit";
+
 /// 授权方案标识（Authorization 头前缀）。
 pub const LKLAPI_SCHEME: &str = "LKLAPI-SHA256withRSA";
 
@@ -80,6 +83,8 @@ pub struct LakalaConfig {
     pub term_no: String,
     /// `lakalaGatewayUrl`
     pub gateway_url: String,
+    /// `lakalaSandbox`（1=沙箱/测试环境，0=生产）
+    pub sandbox: bool,
     /// `lakalaWxSubAppid`
     pub wx_sub_appid: String,
     /// `lakalaWxMiniAppid`
@@ -112,15 +117,27 @@ impl LakalaConfig {
         self.missing().is_empty()
     }
 
-    /// 网关地址（去尾 `/`；空时回退生产网关）。
+    /// 网关地址（v6 `resolveGateway` 口径）：沙箱开启且网关为空或仍是
+    /// 生产默认值时走测试网关；其余尊重显式配置，未配置走生产。
     #[must_use]
     pub fn gateway(&self) -> &str {
-        let url = self.gateway_url.trim().trim_end_matches('/');
-        if url.is_empty() {
-            DEFAULT_GATEWAY
-        } else {
-            url
-        }
+        resolve_gateway(self.sandbox, &self.gateway_url)
+    }
+}
+
+/// 按沙箱开关解析网关（v6 `LakalaServiceImpl.resolveGateway` 同口径）。
+#[must_use]
+pub fn resolve_gateway(sandbox: bool, gateway_url: &str) -> &str {
+    let url = gateway_url.trim().trim_end_matches('/');
+    let unset_or_prod = url.is_empty() || url.eq_ignore_ascii_case(DEFAULT_GATEWAY);
+    if sandbox && unset_or_prod {
+        SANDBOX_GATEWAY
+    } else if url.is_empty() {
+        DEFAULT_GATEWAY
+    } else {
+        // SAFETY of lifetime: url borrows gateway_url；但 trim_end_matches
+        // 可能缩短，返回子串仍借自入参，生命周期一致。
+        url
     }
 }
 
@@ -145,6 +162,7 @@ pub async fn load_lakala_config(repos: &Repositories) -> Result<LakalaConfig> {
         merchant_no: get("lakalaMerchantNo"),
         term_no: get("lakalaTermNo"),
         gateway_url: get("lakalaGatewayUrl"),
+        sandbox: get("lakalaSandbox").trim() == "1",
         wx_sub_appid: get("lakalaWxSubAppid"),
         wx_mini_appid: get("lakalaWxMiniAppid"),
     })
@@ -1024,6 +1042,7 @@ mod tests {
             merchant_no: "822100041120001".to_string(),
             term_no: "12345678".to_string(),
             gateway_url: DEFAULT_GATEWAY.to_string(),
+            sandbox: false,
             wx_sub_appid: String::new(),
             wx_mini_appid: String::new(),
         }
@@ -1176,6 +1195,34 @@ mod tests {
         assert_eq!(info["provider"], "alipay");
         assert_eq!(info["codeUrl"], "https://qr.example/x");
         assert_eq!(info["url"], "https://pay.example/y");
+    }
+
+    #[test]
+    fn sandbox_gateway_resolution_follows_v6() {
+        // 沙箱开 + 网关空/生产默认（含尾斜杠/大小写）→ 测试网关
+        assert_eq!(resolve_gateway(true, ""), SANDBOX_GATEWAY);
+        assert_eq!(resolve_gateway(true, DEFAULT_GATEWAY), SANDBOX_GATEWAY);
+        assert_eq!(
+            resolve_gateway(true, "https://S2.LAKALA.COM/"),
+            SANDBOX_GATEWAY
+        );
+        // 沙箱开 + 显式自定义网关 → 尊重配置
+        assert_eq!(
+            resolve_gateway(true, "https://custom.example/"),
+            "https://custom.example"
+        );
+        // 沙箱关：空→生产，显式→显式
+        assert_eq!(resolve_gateway(false, ""), DEFAULT_GATEWAY);
+        assert_eq!(
+            resolve_gateway(false, "https://custom.example"),
+            "https://custom.example"
+        );
+        // 配置对象贯通：sandbox=true 且网关为设置页默认值（生产）时走沙箱
+        let mut cfg = test_cfg("unused");
+        cfg.sandbox = true;
+        assert_eq!(cfg.gateway(), SANDBOX_GATEWAY);
+        cfg.sandbox = false;
+        assert_eq!(cfg.gateway(), DEFAULT_GATEWAY);
     }
 
     #[test]

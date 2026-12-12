@@ -489,6 +489,11 @@ impl DepositAccountRepository {
     }
 
     /// 赔付扣除：写流水 + 扣减实缴（Java `deduct` 核心写库）。
+    ///
+    /// 【原版有·v6修复移植】A1 同类扫仓：同一事务内锁账户行后
+    /// 读实缴、写流水、扣减。原实现事务外快照 + 两条独立写，
+    /// 并发扣除双双以同一 `before` 计算 `after`，流水记两次而
+    /// 实缴只扣一次（丢失更新）。是否允许扣成负数沿原口径不变。
     pub async fn apply_deduct(
         &self,
         dto: &DepositDeductDTO,
@@ -497,11 +502,19 @@ impl DepositAccountRepository {
         admin_id: i32,
         now: i32,
     ) -> Result<bool> {
-        let Some(account) = self.find_by_owner(owner_type, owner_id).await? else {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let row: Option<(Decimal,)> = sqlx::query_as(
+            "SELECT paid FROM shop_deposit WHERE owner_type = $1 AND owner_id = $2 FOR UPDATE",
+        )
+        .bind(owner_type)
+        .bind(owner_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_err)?;
+        let Some((before,)) = row else {
             return Ok(false);
         };
         let amount = dto.amount.unwrap_or(Decimal::ZERO);
-        let before = account.paid;
         let after = before - amount;
         sqlx::query(
             "INSERT INTO shop_deposit_log (owner_type, owner_id, type, change_amount, before_paid, after_paid, related_id, order_id, admin_id, remark, add_time) VALUES ($1, $2, 4, $3, $4, $5, 0, $6, $7, $8, $9)",
@@ -515,7 +528,7 @@ impl DepositAccountRepository {
         .bind(admin_id)
         .bind(dto.reason.as_deref())
         .bind(now)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(map_err)?;
         sqlx::query("UPDATE shop_deposit SET paid = $1, update_time = $2 WHERE owner_type = $3 AND owner_id = $4")
@@ -523,9 +536,10 @@ impl DepositAccountRepository {
             .bind(now)
             .bind(owner_type)
             .bind(owner_id)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await
             .map_err(map_err)?;
+        tx.commit().await.map_err(map_err)?;
         Ok(true)
     }
 

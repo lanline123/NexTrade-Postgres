@@ -1033,7 +1033,47 @@ impl PosCashierService {
             use_gift_card_id: None,
             use_gift_card_sn: None,
             flow_type: None,
-            use_coupon_ids: dto.use_coupon_ids.clone(),
+            // POS 券列表下发的是优惠券定义 id（visible-list 可领取券），
+            // 下单链 useCouponIds 语义为用户券 id：先逐张领取换成
+            // 用户券 id 再下单（审计 B1 同类面，此前定义 id 直传
+            // 下单链按定义算抵扣、核销错位）。
+            use_coupon_ids: {
+                let definition_ids = crate::trade::order::dedupe_coupon_ids(
+                    dto.use_coupon_ids.as_deref().unwrap_or_default(),
+                );
+                if definition_ids.is_empty() {
+                    None
+                } else {
+                    let coupon_svc =
+                        crate::marketing::coupon::CouponService::new(self.repos.clone());
+                    let mut user_coupon_ids = Vec::with_capacity(definition_ids.len());
+                    for definition_id in definition_ids {
+                        match coupon_svc.claim(user_id, definition_id).await {
+                            Ok(user_coupon_id) => user_coupon_ids.push(user_coupon_id),
+                            Err(claim_err) => {
+                                // 已达限领等情形：找会员已持有且可用的同券。
+                                let usable = self
+                                    .repos
+                                    .marketing
+                                    .coupon
+                                    .find_usable_user_coupons(
+                                        user_id,
+                                        nextrade_common::utils::now_seconds(),
+                                    )
+                                    .await?;
+                                match usable
+                                    .iter()
+                                    .find(|uc| uc.coupon_id == definition_id)
+                                {
+                                    Some(uc) => user_coupon_ids.push(uc.id),
+                                    None => return Err(claim_err),
+                                }
+                            }
+                        }
+                    }
+                    Some(user_coupon_ids)
+                }
+            },
             invoice_data: None,
             order_source: Some("pos".into()),
             pos_user_id: Some(admin_id),

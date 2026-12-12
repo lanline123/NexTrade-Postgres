@@ -442,6 +442,34 @@ impl RefundApplyRepository {
         .map_err(map_err)?;
         Ok(row.0.unwrap_or(Decimal::ZERO).max(Decimal::ZERO))
     }
+
+    /// 已完成退款的总额累计（全来源，积分返还的按额比例基数）
+    /// 【原版有·v6修复移植】：总额口径来源（售后 / 主动 / 系统 /
+    /// 买家取消）取 `online_balance`（建单写入的退款总额），手工
+    /// 申请取 `refund_balance`（线上 + 线下总额）；只计已处理
+    /// （refund_status = 2），排除指定申请自身。线下确认到账
+    /// （`offline_audit`）不置已处理，其金额不入此累计，由完成点
+    /// 以本笔金额计入累计比例。
+    pub async fn sum_completed_refund_amount_by_order(
+        &self,
+        order_id: i32,
+        exclude_refund_id: i32,
+    ) -> Result<Decimal> {
+        let row: (Option<Decimal>,) = sqlx::query_as(
+            "SELECT COALESCE(SUM(CASE WHEN aftersale_id > 0 OR initiator > 0 \
+                    THEN online_balance ELSE refund_balance END), 0) \
+             FROM refund_apply \
+             WHERE order_id = $1 \
+               AND refund_status = 2 \
+               AND refund_id <> $2",
+        )
+        .bind(order_id)
+        .bind(exclude_refund_id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row.0.unwrap_or(Decimal::ZERO).max(Decimal::ZERO))
+    }
 }
 
 fn map_err(e: sqlx::Error) -> Error {

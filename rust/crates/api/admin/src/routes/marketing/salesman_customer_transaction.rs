@@ -8,7 +8,9 @@
 //! | `GET`  | `/salesman/customerTransaction/list` | `listCustomerTransaction` |
 //!
 //! # 权限
-//! Java 仅登录（无 `@PreAuthorize`）；Rust 全局 `require_auth` 只校验登录态。
+//! Java 仅登录（无 `@PreAuthorize`）。
+//! 【原版有·v6修复移植】v6.0.1 修复5：客户成交含佣金金额，平台级资金数据
+//! 整域 `platform_only`。
 
 use axum::{
     extract::{Query, State},
@@ -21,6 +23,7 @@ use nextrade_core::models::marketing::salesman_customer_transaction::{
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult};
 
+use crate::support::tenant::platform_only;
 use crate::AdminState;
 
 /// 本域 1 条路由（去掉 `/adminapi` 前缀）。
@@ -33,7 +36,9 @@ const ROUTE_TABLE: [(&str, &str, &str); 1] = [(
 /// 客户交易管理路由（`/adminapi` 下，全局 `require_auth` 已生效）。
 pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
-    Router::new().route("/salesman/customerTransaction/list", get(list))
+    Router::new()
+        .route("/salesman/customerTransaction/list", get(list))
+        .layer(axum::middleware::from_fn(platform_only))
 }
 
 /// 本域已实现路由（覆盖率统计）。

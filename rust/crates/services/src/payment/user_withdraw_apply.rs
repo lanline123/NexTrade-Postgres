@@ -9,7 +9,9 @@
 //!
 //! - `create`：事务内「插入申请 → 增加冻结余额 → 减少可用余额」（余额账户
 //!   `wallet_type=0` 语义；管理端创建默认 0），两条 `user_balance_log` 流水。
-//! - `update`：旧状态必须 `<= 0`；置 1 扣减冻结，置其它返还可用 + 扣减冻结；
+//! - `update`：旧状态必须 `<= 0`；置 1 扣减冻结，置 2 返还可用 + 扣减冻结，
+//!   置 0/未传只改备注不动钱（【原版有·v6修复移植】A1 并发认领：
+//!   同事务锁行 + 待处理条件 CAS 认领后动钱，冻结扣减带下限守卫）；
 //!   `wallet_type=1` 时操作佣金账户。
 //!
 //! # 偏差
@@ -186,12 +188,21 @@ impl UserWithdrawApplyService {
     // ————————————————————— 4) update —————————————————————
 
     /// 更新提现申请（Java `update`）。
+    ///
+    /// 【原版有·v6修复移植】A1 并发认领：同一事务内锁单据行复查
+    /// 状态、按「待处理」条件 CAS 认领后才扣冻结/返余额（对照 v6
+    /// `UserWithdrawApplyServiceImpl#update`）；认领 0 行即已被并发
+    /// 审核处理，拒绝且不动钱。状态仍为待处理（0/未传）只改备注、
+    /// 不动资金（原逻辑走拒绝分支返还且可反复提交）。冻结扣减带
+    /// 下限守卫（仓储 `checked_balance_change`），不足整事务回滚。
     pub async fn update(
         &self,
         dto: &UserWithdrawApplyUpdateDTO,
         shop_scope: Option<i32>,
     ) -> Result<()> {
         let input = dto.validate().map_err(Error::Validation)?;
+        let action = withdraw_audit_action(input.status)
+            .map_err(|msg| Error::biz(500, msg))?;
         let existing = self
             .repo()
             .find_by_id(input.id)
@@ -201,18 +212,33 @@ impl UserWithdrawApplyService {
         if self.repo().find_users(&[existing.user_id]).await?.is_empty() {
             return Err(Error::biz(500, MSG_USER_NOT_EXISTS));
         }
-        if existing.status > STATUS_WAIT {
-            return Err(Error::biz(500, MSG_ALREADY_FINISHED));
-        }
         let now = i32::try_from(now_seconds()).unwrap_or_default();
-        let merged = merge_withdraw_update(&existing, &input, now);
-        let is_commission = existing.wallet_type == WALLET_COMMISSION;
-        let amount = existing.amount;
-        let user_id = existing.user_id;
 
         let mut tx = self.repo().begin().await?;
-        self.repo().update(&merged).await?;
-        if input.status == Some(1) {
+        // 锁行后以库内最新状态为准（事务外 existing 仅作归属/存在性预检）。
+        let locked = self
+            .repo()
+            .find_by_id_in_tx(&mut tx, input.id)
+            .await?
+            .ok_or_else(|| Error::biz(500, MSG_NOT_EXISTS))?;
+        if locked.status > STATUS_WAIT {
+            return Err(Error::biz(500, MSG_ALREADY_FINISHED));
+        }
+        let merged = merge_withdraw_update(&locked, &input, now);
+        let is_commission = locked.wallet_type == WALLET_COMMISSION;
+        let amount = locked.amount;
+        let user_id = locked.user_id;
+        if self.repo().claim_update_in_tx(&mut tx, &merged).await? == 0 {
+            return Err(Error::biz(500, "该笔提现申请已处理，请刷新后重试"));
+        }
+        if action == WithdrawAuditAction::PostscriptOnly {
+            tx.commit()
+                .await
+                .map_err(|e| Error::Database(e.to_string()))?;
+            tracing::info!("更新提现申请备注: id={}", input.id);
+            return Ok(());
+        }
+        if action == WithdrawAuditAction::Approve {
             // 审核通过：扣减对应账户的冻结
             let change = BalanceChange {
                 user_id,
@@ -342,6 +368,28 @@ impl UserWithdrawApplyService {
     }
 }
 
+/// 提现审核动作（A1 纯判定，对照 v6 `update` 状态口径）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WithdrawAuditAction {
+    /// 仍为待处理：只改备注，不动资金。
+    PostscriptOnly,
+    /// 已完成：扣减冻结。
+    Approve,
+    /// 拒绝申请：返还可用 + 扣减冻结。
+    Reject,
+}
+
+/// 目标状态 → 审核动作：0/未传只改备注，1 通过，2 拒绝，
+/// 其余非法（原逻辑非 1 一律走拒绝返还，含未传/任意值，可反复动钱）。
+fn withdraw_audit_action(status: Option<i32>) -> Result<WithdrawAuditAction, &'static str> {
+    match status {
+        None | Some(0) => Ok(WithdrawAuditAction::PostscriptOnly),
+        Some(1) => Ok(WithdrawAuditAction::Approve),
+        Some(2) => Ok(WithdrawAuditAction::Reject),
+        Some(_) => Err("审核结果只能为已完成或拒绝申请"),
+    }
+}
+
 // ——————————————————————————————————————————————
 // VO 装配
 // ——————————————————————————————————————————————
@@ -428,6 +476,29 @@ mod tests {
             },
         );
         map
+    }
+
+    #[test]
+    fn audit_action_only_terminal_status_moves_money() {
+        // A1：待处理/未传不得走拒绝返还分支；非法状态直接拒绝。
+        assert_eq!(
+            withdraw_audit_action(None),
+            Ok(WithdrawAuditAction::PostscriptOnly)
+        );
+        assert_eq!(
+            withdraw_audit_action(Some(0)),
+            Ok(WithdrawAuditAction::PostscriptOnly)
+        );
+        assert_eq!(
+            withdraw_audit_action(Some(1)),
+            Ok(WithdrawAuditAction::Approve)
+        );
+        assert_eq!(
+            withdraw_audit_action(Some(2)),
+            Ok(WithdrawAuditAction::Reject)
+        );
+        assert!(withdraw_audit_action(Some(3)).is_err());
+        assert!(withdraw_audit_action(Some(-1)).is_err());
     }
 
     #[test]

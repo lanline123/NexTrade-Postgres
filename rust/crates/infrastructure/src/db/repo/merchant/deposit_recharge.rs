@@ -402,14 +402,16 @@ impl DepositRechargeRepository {
 
     // ————————————————————— 审核（事务内） —————————————————————
 
-    /// 事务内按 id 查充值单。
+    /// 事务内按 id 查充值单并锁行（【原版有·v6修复移植】A1 并发认领：
+    /// 无锁快照下两名管理员并发审核可双双读到「待审核」重复入账；
+    /// `FOR UPDATE` 使后到审核等前一事务提交后读到终态被状态校验拒绝）。
     pub async fn find_recharge_in_tx(
         &self,
         tx: &mut sqlx::Transaction<'_, Postgres>,
         id: i32,
     ) -> Result<Option<ShopDepositRecharge>> {
         sqlx::query_as::<_, ShopDepositRecharge>(
-            "SELECT * FROM shop_deposit_recharge WHERE shop_deposit_recharge_id = $1 LIMIT 1",
+            "SELECT * FROM shop_deposit_recharge WHERE shop_deposit_recharge_id = $1 LIMIT 1 FOR UPDATE",
         )
         .bind(id)
         .fetch_optional(&mut **tx)
@@ -517,16 +519,22 @@ impl DepositRechargeRepository {
         Ok(res)
     }
 
-    /// 事务内更新充值单（Java `this.updateById(recharge)`：仅写审核相关列）。
+    /// 事务内按「待审核」条件 CAS 认领充值单（【原版有·v6修复移植】A1，
+    /// 对照 v6 `DepositRechargeServiceImpl:492`）：仅 `expected_status`
+    /// （待审核）可流转到目标状态，返回是否认领成功；影响 0 行即已被
+    /// 并发审核处理，调用方必须拒绝且不得动钱。与
+    /// [`Self::find_recharge_in_tx`] 的行锁双保险（认领先于入账，
+    /// 入账失败整事务回滚、认领一并撤销）。
     pub async fn update_recharge_in_tx(
         &self,
         tx: &mut sqlx::Transaction<'_, Postgres>,
         recharge: &ShopDepositRecharge,
+        expected_status: i32,
     ) -> Result<bool> {
         let affected = sqlx::query(
             "UPDATE shop_deposit_recharge SET status = $1, pay_voucher = $2,
                audit_admin_id = $3, audit_time = $4, audit_remark = $5, update_time = $6
-             WHERE shop_deposit_recharge_id = $7",
+             WHERE shop_deposit_recharge_id = $7 AND status = $8",
         )
         .bind(recharge.status)
         .bind(&recharge.pay_voucher)
@@ -535,6 +543,7 @@ impl DepositRechargeRepository {
         .bind(&recharge.audit_remark)
         .bind(recharge.update_time)
         .bind(recharge.shop_deposit_recharge_id)
+        .bind(expected_status)
         .execute(&mut **tx)
         .await
         .map_err(map_err)?
@@ -563,6 +572,14 @@ mod tests {
             nextrade_core::models::merchant::deposit_recharge::page_params(Some(3), Some(500)),
             (3, 100)
         );
+    }
+
+    /// A1 并发认领 SQL 钉：审核读单必须锁行、认领更新必须带待审核状态条件。
+    #[test]
+    fn audit_claim_sql_guards() {
+        let src = include_str!("deposit_recharge.rs");
+        assert!(src.contains("WHERE shop_deposit_recharge_id = $1 LIMIT 1 FOR UPDATE"));
+        assert!(src.contains("WHERE shop_deposit_recharge_id = $7 AND status = $8"));
     }
 
     /// 查询对象的 ownerId 兼容口径（ownerId 优先，回退 shopId，非正数忽略）。

@@ -71,6 +71,23 @@ impl PaylogRepository {
         .map_err(map_err)
     }
 
+    /// 按支付号取原始支付记录（v6 `originalPaylog`）：同 paySn 多行
+    /// （拆包裹子单沿用父单 paySn）取已支付里最早的一条，即下单写入
+    /// 请求日期、回调写入全局流水号的原记录。NexTrade pay_status
+    /// 2=已退款，故以「已支付优先」而非状态值降序表达同一口径。
+    pub async fn find_original_by_pay_sn(&self, pay_sn: &str) -> Result<Option<Paylog>> {
+        sqlx::query_as::<_, Paylog>(
+            "SELECT * FROM paylog WHERE pay_sn = $1
+             ORDER BY CASE WHEN pay_status = $2 THEN 0 ELSE 1 END, paylog_id ASC
+             LIMIT 1",
+        )
+        .bind(pay_sn)
+        .bind(PAYLOG_STATUS_PAID)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
     /// 取该业务单据最新一条支付日志。
     ///
     /// **必须同时限定 `order_type`**：`paylog` 被商品订单/充值单/付费会员

@@ -14,12 +14,16 @@ use nextrade_core::models::{SalesmanListQuery, SalesmanVO};
 use nextrade_core::types::PageResult;
 use nextrade_security::web::{ok, ApiResult};
 
+use crate::support::tenant::platform_only;
 use crate::AdminState;
 
 /// 分销员域路由（挂载于 `/adminapi` 下）。
 pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
-    Router::new().route("/salesman/salesman/list", get(salesman_list))
+    // 【原版有·v6修复移植】分销员列表含佣金/余额汇总，平台级数据整域守卫。
+    Router::new()
+        .route("/salesman/salesman/list", get(salesman_list))
+        .layer(axum::middleware::from_fn(platform_only))
 }
 
 /// 本域已实现路由（用于 `/openapi/coverage` 覆盖率统计）。

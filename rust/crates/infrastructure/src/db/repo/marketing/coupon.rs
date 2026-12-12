@@ -504,6 +504,36 @@ impl CouponRepository {
         Ok(r.rows_affected() > 0)
     }
 
+    /// 事务内原子核销（下单事务专用）：条件同 [`Self::try_mark_used`]，
+    /// 返回 `false` 表示券已被占用/过期/不属于该用户，调用方须整单回滚。
+    ///
+    /// 【原版有·v6修复移植】此前下单后才在事务外 best-effort 核销，
+    /// 核销失败仅告警、抵扣照常生效，可无券反复抵扣（审计 B1）。
+    pub async fn try_mark_used_in_tx(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        user_coupon_id: i32,
+        user_id: i32,
+        order_id: i32,
+        now: i64,
+    ) -> Result<bool> {
+        let r = sqlx::query(
+            "UPDATE user_coupon SET order_id = $1, used_time = $2
+             WHERE id = $3 AND user_id = $4 AND order_id = 0 AND used_time = 0
+               AND start_date <= $5 AND end_date >= $6",
+        )
+        .bind(order_id)
+        .bind(now as i32)
+        .bind(user_coupon_id)
+        .bind(user_id)
+        .bind(now)
+        .bind(now)
+        .execute(&mut **tx)
+        .await
+        .map_err(map_err)?;
+        Ok(r.rows_affected() > 0)
+    }
+
     /// 订单取消/退款时回退优惠券占用。
     pub async fn release_by_order(&self, order_id: i32) -> Result<u64> {
         let r = sqlx::query(

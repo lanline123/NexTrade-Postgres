@@ -810,7 +810,9 @@ pub async fn run_groupon_expire(repos: &Repositories) -> Result<usize> {
             .await?;
         if affected > 0 {
             count += 1;
-            // 拼团失败：为真实成员订单自动发起退款售后（实际退款仍需财务处理）
+            // 拼团失败：为真实成员订单自动发起退款售后并系统审核通过
+            // 直通财务退款（【原版有·v6修复移植】不经商家审核，见
+            // aftersales::create_groupon_refund）
             let members = repos
                 .marketing
                 .groupon_promotion_record

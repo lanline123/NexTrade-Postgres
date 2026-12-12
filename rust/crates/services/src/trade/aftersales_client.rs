@@ -45,7 +45,9 @@ use nextrade_core::models::trade::aftersales_client::{
     AfterSalesApplyDataVO, AfterSalesClientDetailVO, AfterSalesClientItemVO, AfterSalesClientVO,
     AfterSalesDetailVO, AftersalesApplyItem, AftersalesConfigVO, AftersalesFeedbackParam,
     AftersalesItemVO, AftersalesListQuery, AftersalesLogVO, AftersalesVO, ExchangeSkuVO,
-    AftersalesCancelParam, ClientAfterSalesUpdateParam, CreateAftersalesParam, SkuDataVO, StepStatusVO,
+    clean_feedback_text, decide_feedback, AftersalesCancelParam, ClientAfterSalesUpdateParam,
+    CreateAftersalesParam, SkuDataVO, StepStatusVO, FEEDBACK_LOGISTICS_MAX_LENGTH,
+    FEEDBACK_LOG_INFO_MAX_LENGTH,
     StepVO, ERR_AFTERSALES_NOT_EXIST, ERR_AFTERSALES_TIME_EXPIRED, ERR_APPLY_NOT_EXIST,
     ERR_FULL_REFUND_ONLY, ERR_GIFTCARD_NOT_ALLOWED, ERR_ORDER_ITEM_NOT_EXIST, ERR_ORDER_NOT_EXIST,
     ERR_POS_NOT_ALLOWED, ERR_PRODUCT_HAS_APPLIED, ERR_QUANTITY_INSUFFICIENT,
@@ -2194,10 +2196,37 @@ impl AftersalesClientService {
         // 归属校验（我方新增，原版无）：只能回寄自己的售后单。
         ensure_aftersale_owner(a.user_id, user_id)?;
 
+        // 【原版有·v6修复移植】v5.8.63 修复1：清洗+长度校验，留言与回寄
+        // 物流解耦——仅携带物流信息时才写回寄物流，纯留言不清空已填物流、
+        // 留言原文落协商记录。
+        let log_info = clean_feedback_text(
+            param.log_info.as_deref(),
+            FEEDBACK_LOG_INFO_MAX_LENGTH,
+            "留言内容",
+        )
+        .map_err(Error::Validation)?;
+        let logistics_name = clean_feedback_text(
+            param.logistics_name.as_deref(),
+            FEEDBACK_LOGISTICS_MAX_LENGTH,
+            "物流名称",
+        )
+        .map_err(Error::Validation)?;
+        let tracking_no = clean_feedback_text(
+            param.tracking_no.as_deref(),
+            FEEDBACK_LOGISTICS_MAX_LENGTH,
+            "物流单号",
+        )
+        .map_err(Error::Validation)?;
+        let decision = decide_feedback(
+            log_info.as_deref(),
+            logistics_name.as_deref(),
+            tracking_no.as_deref(),
+        );
+
         let before_status = a.status;
-        if can_submit_return_logistics(a.status) {
-            a.tracking_no = param.tracking_no.clone().unwrap_or_default();
-            a.logistics_name = param.logistics_name.clone().unwrap_or_default();
+        if decision.is_return_logistics && can_submit_return_logistics(a.status) {
+            a.tracking_no = tracking_no.clone().unwrap_or_default();
+            a.logistics_name = logistics_name.clone().unwrap_or_default();
             a.deal_time = utils::now_seconds() as i32;
             if a.status == aftersales_status::SEND_BACK {
                 a.status = if a.vendor_id.is_some_and(|v| v > 0) {
@@ -2216,11 +2245,7 @@ impl AftersalesClientService {
         let log = AftersalesLog {
             log_id: 0,
             aftersale_id: id,
-            log_info: format!(
-                "会员已回寄，物流名称：{}，物流单号：{}",
-                param.logistics_name.clone().unwrap_or_default(),
-                param.tracking_no.clone().unwrap_or_default()
-            ),
+            log_info: decision.log_info,
             add_time: utils::now_seconds() as i32,
             admin_name: String::new(),
             refund_money: Decimal::ZERO,

@@ -14,8 +14,18 @@
 //! 未迁移（依赖其他域）：
 //! - 售后单状态同步（`aftersales` 域）
 //! - 信用订单退款（`credit_order`）
-//! - 积分退还（`returnUsePoints`）
 //! - 渠道实际扣款（依赖各支付渠道实现）
+//!
+//! 已补齐【原版有·v6修复移植】：积分退还（v6 `returnUsePoints`）
+//! 照迁为 [`RefundApplyService::return_use_points_on_refund_completed`]，
+//! 挂全部退款完成点（与礼品卡返还同点）：售后自动执行、财务审核
+//! 同步完成 / 渠道回调收尾（`mark_processed`）、线下确认到账
+//! （`offline_audit`）、主动/系统退款自动执行、买家取消直退自动
+//! 执行。售后按 v6 口径（普通抵扣单本单份额 × 退货数量比例、
+//! 累计全退返全部份额、拆单子单按父单份额分摊、兑换单按兑换
+//! 积分）；无退货项的主动/买家取消/手工退款按累计退款金额比例
+//! （买家取消整单退返剩余份额）。同一退款申请只返一次（积分
+//! 流水描述含退款申请号，仓储 `inc_points_once` 幂等入账）。
 //!
 //! 已补齐（2026-11-20）：分销佣金回退——Java `handleSalesmanOrderOnRefund`
 //! 照迁为 [`RefundApplyService::handle_salesman_order_on_refund`]，触发点
@@ -643,6 +653,9 @@ impl RefundApplyService {
                     );
                 }
             }
+            // 积分返还（与礼品卡同完成点）：主动/系统退款无退货项，
+            // 按累计退款金额比例返还抵扣积分份额。
+            self.return_use_points_on_refund_completed(apply).await;
             self.settle_proactive_refund(refund_id, apply).await;
             self.sync_order_pay_status_after_refund(apply.order_id).await;
         }
@@ -991,6 +1004,9 @@ impl RefundApplyService {
                     );
                 }
             }
+            // 积分返还（与礼品卡同完成点）：买家取消整单全额退款，
+            // 返还抵扣积分剩余份额。
+            self.return_use_points_on_refund_completed(apply).await;
             self.settle_proactive_refund(refund_id, apply).await;
             self.close_order_for_buyer_cancel(apply.order_id).await;
         }
@@ -1144,9 +1160,9 @@ impl RefundApplyService {
     ///
     /// 收尾口径与既有链对齐，不另定：库存回补同买家取消未支付单
     /// （`OrderService::cancel`）；优惠券释放同售后完成/后台取消
-    /// （`release_by_order` + 父单兜底）；积分按已付退款既定口径
-    /// 不返还（售后与主动退款完成链均无积分返还，本服务模块头注
-    /// 亦载明积分退还未在退款链迁移）。
+    /// （`release_by_order` + 父单兜底）；抵扣积分由退款完成点
+    /// 钩子返还（`return_use_points_on_refund_completed`，整单
+    /// 全额退款返剩余份额），不在关单收尾重复处理。
     pub async fn close_order_for_buyer_cancel(&self, order_id: i32) {
         if order_id <= 0 {
             return;
@@ -1686,6 +1702,10 @@ impl RefundApplyService {
                 );
             }
         }
+        // 积分返还（与礼品卡同完成点）：线下退款以确认到账为完成
+        // 点；同一申请线上部分另经 mark_processed 完成时，积分
+        // 流水幂等键保证只返一次。
+        self.return_use_points_on_refund_completed(&existing).await;
         Ok(())
     }
 
@@ -1767,6 +1787,10 @@ impl RefundApplyService {
                 );
             }
         }
+        // 积分返还（与礼品卡同完成点）：售后按退货数量比例/兑换
+        // 积分、主动与买家取消按各自口径，见钩子文档；渠道受理中
+        // 不提前返还，完成收尾到此处才触发。
+        self.return_use_points_on_refund_completed(&existing).await;
         // 主动退款（initiator > 0）完成收尾：已结算订单从商家结算
         // 款扣回（best-effort）。售后来源申请的同等收尾由售后域
         // on_refund_completed 承担，两条路径互不重复触发。
@@ -1785,6 +1809,296 @@ impl RefundApplyService {
                 .await;
         }
         Ok(())
+    }
+
+    // ————————————————————— 积分返还（完成点钩子） —————————————————————
+
+    /// 退款完成点返还下单抵扣积分【原版有·v6修复移植】（v6
+    /// `RefundApplyServiceImpl.returnUsePoints`）：全部退款完成点
+    /// 共用本钩子（与礼品卡返还同点挂载）——售后自动执行、财务
+    /// 审核同步完成 / 渠道回调收尾（`mark_processed`）、线下确认
+    /// 到账（`offline_audit`）、主动/系统退款自动执行、买家取消
+    /// 直退自动执行。尽力而为：失败只告警、不回滚已完成的退款
+    /// （与礼品卡返还口径一致）。
+    ///
+    /// 计算口径：
+    /// - 先定本单份额（[`Self::resolve_points_share`]）：未拆单 =
+    /// `use_points`；拆单子单按父单份额 × 本单 `points_amount`
+    /// 占比向下取整、兄弟分摊完毕时末子单承尾差（次卡兑换子单
+    /// `points_amount` 为 0，份额 0，积分随次卡主订单返还）；
+    /// 且不盲信子单 `use_points`——存量子单全额复制父单值时以
+    /// 父单份额占比封顶，新拆子单已分摊落库（见 `order_split`）。
+    /// - 售后退款（`aftersale_id > 0`，照 v6）：兑换订单按退货项
+    /// 兑换积分（配置 `exchange_integral` × 退货数量）返还；普通
+    /// 抵扣单按退货数量比例返还，多次售后累计全退返全部份额
+    /// （[`normal_order_return_points`]）。售后无明细行时回落
+    /// 按额比例（v6 空项不返，我方仅退款无明细时避免资产单向
+    /// 损失，此为与 v6 的一处有意差异）。
+    /// - 无退货项退款（主动/系统/手工，v6 无此链、按任务口径
+    /// 扩展）：按累计已完成退款额 / 实付额比例返还份额
+    /// （[`amount_ratio_return_points`]，分次退累计封顶份额）；
+    /// 买家取消为整单全额退款，直接返剩余份额。
+    /// - 双重封顶：累计返还不超过本单份额，且同一父单家族
+    /// （父单 + 全部子单）累计不超过父单总份额，防存量子单
+    /// 全额复制或部分发货剩余子单与原单重复返还。
+    /// - 幂等：流水描述含退款申请号（[`refund_points_desc`]），
+    /// 仓储 `inc_points_once` 同一申请只入账一次，并发/重试
+    /// 不重复返；完成点本身另有状态流转认领（transition /
+    /// confirm_receive）保证钩子只被胜出方触发。
+    pub async fn return_use_points_on_refund_completed(&self, apply: &RefundApply) {
+        if apply.order_id <= 0 || apply.refund_id <= 0 {
+            return;
+        }
+        if let Err(e) = self.return_use_points_inner(apply).await {
+            tracing::warn!(
+                "退款完成 积分返还失败 refund_id={} order_id={}: {e}",
+                apply.refund_id, apply.order_id
+            );
+        }
+    }
+
+    async fn return_use_points_inner(&self, apply: &RefundApply) -> Result<()> {
+        let Some(order) = self.repos.trade.order.find_by_id(apply.order_id).await? else {
+            return Ok(());
+        };
+        // 收款人取退款申请归属（送礼物订单已在建单时改写为买家），
+        // 申请无归属时回落订单归属。
+        let user_id = if apply.user_id > 0 {
+            apply.user_id
+        } else {
+            order.user_id
+        };
+        if user_id <= 0 {
+            return Ok(());
+        }
+        let (share, pool_total, family_ids) = self.resolve_points_share(&order).await?;
+        if share <= 0 {
+            return Ok(());
+        }
+        let points_log = &self.repos.member.user_points_log;
+        let own_already = points_log
+            .sum_refund_returned_points(user_id, &[order.order_id])
+            .await?;
+        let pool_already = if family_ids.len() > 1 {
+            points_log
+                .sum_refund_returned_points(user_id, &family_ids)
+                .await?
+        } else {
+            own_already
+        };
+
+        let computed = if apply.aftersale_id > 0 {
+            match self
+                .aftersale_return_points(apply, &order, share)
+                .await?
+            {
+                Some(points) => points,
+                // 售后无明细行：回落按额比例（见钩子文档差异说明）
+                None => self
+                    .amount_ratio_return_points_for(apply, &order, share, own_already)
+                    .await?,
+            }
+        } else if apply.initiator == RefundInitiator::BuyerCancel as i16 {
+            // 买家取消整单全额退款：返剩余份额（封顶在 cap 内收口）
+            share
+        } else {
+            self.amount_ratio_return_points_for(apply, &order, share, own_already)
+                .await?
+        };
+        let points = cap_points_return(computed, share, own_already, pool_total, pool_already);
+        if points <= 0 {
+            return Ok(());
+        }
+        let integral_name = self
+            .repos
+            .system
+            .config_basic
+            .find_by_code("integralName")
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let desc = refund_points_desc(&integral_name, apply.refund_id);
+        let granted = points_log
+            .inc_points_once(points, user_id, &desc, order.order_id)
+            .await?;
+        if granted {
+            tracing::info!(
+                "退款完成 积分返还 refund_id={} order_id={} user_id={user_id} points={points}",
+                apply.refund_id, order.order_id
+            );
+        }
+        Ok(())
+    }
+
+    /// 本单可返还积分份额 + 父单总份额 + 家族订单 ID 集
+    /// （v6 `resolveOrderUsePoints` 口径）：子单按父单份额与
+    /// `points_amount` 占比分摊（存量子单 `use_points` 全额复制
+    /// 父单值，不盲信）；父单找不到时份额 0 不返（v6 同口径）。
+    async fn resolve_points_share(
+        &self,
+        order: &nextrade_core::entities::Order,
+    ) -> Result<(i32, i32, Vec<i32>)> {
+        let parent_id = order.parent_order_id.filter(|v| *v > 0);
+        let Some(parent_id) = parent_id else {
+            let share = order.use_points.max(0);
+            let mut family_ids = vec![order.order_id];
+            if let Ok(children) = self.repos.trade.order_admin.find_children(order.order_id).await
+            {
+                family_ids.extend(children.iter().map(|c| c.order_id));
+            }
+            return Ok((share, share, family_ids));
+        };
+        let Some(parent) = self.repos.trade.order.find_by_id(parent_id).await? else {
+            tracing::warn!(
+                "子单找不到父单，不返还抵扣积分 order_id={} parent_order_id={parent_id}",
+                order.order_id
+            );
+            return Ok((0, 0, vec![order.order_id]));
+        };
+        let siblings = self
+            .repos
+            .trade
+            .order_admin
+            .find_children(parent_id)
+            .await
+            .unwrap_or_default();
+        let sibling_shares: Vec<(i32, Decimal)> = siblings
+            .iter()
+            .map(|c| (c.order_id, c.points_amount))
+            .collect();
+        let resolved = resolve_child_points_share(
+            parent.use_points,
+            parent.points_amount,
+            order.order_id,
+            order.points_amount,
+            &sibling_shares,
+        );
+        // 新拆子单 use_points 已分摊落库、存量子单为父单全额复制：
+        // 取两者较小者，任一口径都不会多返。
+        let share = resolved.min(order.use_points.max(0));
+        let mut family_ids = vec![parent_id];
+        family_ids.extend(siblings.iter().map(|c| c.order_id));
+        if !family_ids.contains(&order.order_id) {
+            family_ids.push(order.order_id);
+        }
+        Ok((share, parent.use_points.max(0), family_ids))
+    }
+
+    /// 售后退款应返积分（v6 `calculateExchangeOrderReturnPoints` /
+    /// `calculateNormalOrderReturnPoints`）；售后无明细行返回
+    /// `None`，由调用方回落按额比例。
+    async fn aftersale_return_points(
+        &self,
+        apply: &RefundApply,
+        order: &nextrade_core::entities::Order,
+        share: i32,
+    ) -> Result<Option<i32>> {
+        let rows = self
+            .repos
+            .trade
+            .aftersales
+            .find_items_by_aftersale_id(apply.aftersale_id)
+            .await?;
+        if rows.is_empty() {
+            return Ok(None);
+        }
+        if order.is_exchange_order == Some(1) {
+            // 积分兑换订单：按退货商品实际兑换积分返还（配置已删/
+            // 改价时照 v6 取当前配置，无配置的退货项不返该部分）
+            let mut pairs: Vec<(i32, i32)> = Vec::new();
+            for row in &rows {
+                let number = row.item.number.unwrap_or(0);
+                let integral = match &row.order_item {
+                    Some(item) => self
+                        .repos
+                        .marketing
+                        .points_exchange
+                        .find_by_product(item.product_id, item.sku_id)
+                        .await
+                        .ok()
+                        .flatten()
+                        .map(|cfg| cfg.exchange_integral)
+                        .unwrap_or(0),
+                    None => 0,
+                };
+                pairs.push((integral, number));
+            }
+            return Ok(Some(exchange_order_return_points(&pairs)));
+        }
+        // 普通抵扣单：退货数量比例。订单商品总数量取本单明细
+        // （子单明细为拆分后的本单行，份额与数量同为本单口径）。
+        let order_items = self.repos.trade.order.find_items(order.order_id).await?;
+        let total_qty: i32 = order_items.iter().map(|i| i.quantity.max(0)).sum();
+        let current_qty: i32 = rows.iter().map(|r| r.item.number.unwrap_or(0).max(0)).sum();
+        // 此前已完成售后（不含本次）的退货数量（v6 同口径）
+        let completed = self
+            .repos
+            .trade
+            .aftersales
+            .find_aftersales_by_order_and_status(
+                order.order_id,
+                &[nextrade_core::models::trade::aftersales::aftersales_status::COMPLETE],
+            )
+            .await?;
+        let previous_ids: Vec<i32> = completed
+            .iter()
+            .map(|a| a.aftersale_id)
+            .filter(|id| *id != apply.aftersale_id)
+            .collect();
+        let previous_qty = if previous_ids.is_empty() {
+            0
+        } else {
+            self.repos
+                .trade
+                .aftersales
+                .find_items_by_aftersale_ids(&previous_ids)
+                .await?
+                .iter()
+                .map(|r| r.item.number.unwrap_or(0).max(0))
+                .sum()
+        };
+        Ok(Some(normal_order_return_points(
+            share,
+            total_qty,
+            previous_qty,
+            current_qty,
+        )))
+    }
+
+    /// 无退货项退款（主动/系统/手工）的按额比例应返积分：累计
+    /// 已完成退款额（含本笔）/ 实付额 × 份额 − 已返还。基数取
+    /// 实付额（现金退款累计上限即实付，全额退时恰返全部份额；
+    /// 与礼品卡以订单总额为基数的差异源于卡构成包含在售后退款
+    /// 总额内、而主动退款金额为现金口径），无支付流水时回落
+    /// 订单总额。
+    async fn amount_ratio_return_points_for(
+        &self,
+        apply: &RefundApply,
+        order: &nextrade_core::entities::Order,
+        share: i32,
+        own_already: i32,
+    ) -> Result<i32> {
+        let prior = self
+            .repos
+            .payment
+            .refund_apply
+            .sum_completed_refund_amount_by_order(order.order_id, apply.refund_id)
+            .await?;
+        let this = if apply.aftersale_id > 0 || apply.initiator > 0 {
+            apply.online_balance
+        } else {
+            apply.refund_balance
+        };
+        let paid = self.paid_amount(order.order_id).await?;
+        let base = if paid > Decimal::ZERO {
+            paid
+        } else {
+            order.total_amount
+        };
+        Ok(amount_ratio_return_points(
+            share, base, prior, this, own_already,
+        ))
     }
 
     // ————————————————————— 资金执行 —————————————————————
@@ -2447,6 +2761,166 @@ pub(crate) fn gift_card_refund_part(
     let target = (share * cumulative / base)
         .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
     (target - already_returned).max(Decimal::ZERO).min(remaining)
+}
+
+/// 退款返还积分流水描述【原版有·v6修复移植】：含固定标记
+/// 「退款返还」（累计查询据此识别）与退款申请号（幂等键，
+/// 同一申请只返一次）；积分名称取配置 `integralName`，
+/// 空时回落「积分」（v6 同口径）。
+#[must_use]
+pub(crate) fn refund_points_desc(integral_name: &str, refund_id: i32) -> String {
+    let name = integral_name.trim();
+    let name = if name.is_empty() { "积分" } else { name };
+    format!("退款返还{name}（退款申请#{refund_id}）")
+}
+
+/// 子单积分份额的向下取整分摊（v6 `floorPointsShare`）：
+/// `floor(父单积分 × 子单 points_amount / 父单 points_amount)`；
+/// 任一金额 ≤ 0（次卡兑换子单 `points_amount` 为 0 等）份额 0。
+#[must_use]
+pub(crate) fn floor_points_share(
+    parent_use_points: i32,
+    child_points_amount: Decimal,
+    parent_points_amount: Decimal,
+) -> i32 {
+    use rust_decimal::prelude::ToPrimitive;
+    if parent_use_points <= 0
+        || child_points_amount <= Decimal::ZERO
+        || parent_points_amount <= Decimal::ZERO
+    {
+        return 0;
+    }
+    (Decimal::from(parent_use_points) * child_points_amount / parent_points_amount)
+        .trunc()
+        .to_i32()
+        .unwrap_or(0)
+        .max(0)
+}
+
+/// 拆单子单可返还积分份额（v6 `resolveOrderUsePoints` 子单段）：
+/// 按 `points_amount` 占比向下取整；兄弟子单 `points_amount`
+/// 已分摊完毕（合计 ≥ 父单）时，`order_id` 最大的子单承担
+/// 尾差，保证各子单份额之和等于父单积分。周期购配送子单未
+/// 生成完毕时合计未达父单，各子单只取向下取整份额（v6 同
+/// 口径，尾差随最后一期配送子单出现后归其承担）。
+#[must_use]
+pub(crate) fn resolve_child_points_share(
+    parent_use_points: i32,
+    parent_points_amount: Decimal,
+    order_id: i32,
+    child_points_amount: Decimal,
+    siblings: &[(i32, Decimal)],
+) -> i32 {
+    if parent_use_points <= 0 || parent_points_amount <= Decimal::ZERO {
+        return 0;
+    }
+    if child_points_amount <= Decimal::ZERO {
+        return 0;
+    }
+    let siblings_amount: Decimal = siblings.iter().map(|(_, amount)| *amount).sum();
+    let last_sibling_id = siblings.iter().map(|(id, _)| *id).max();
+    if siblings_amount >= parent_points_amount && last_sibling_id == Some(order_id) {
+        let others: i32 = siblings
+            .iter()
+            .filter(|(id, _)| *id != order_id)
+            .map(|(_, amount)| floor_points_share(parent_use_points, *amount, parent_points_amount))
+            .sum();
+        return (parent_use_points - others).max(0);
+    }
+    floor_points_share(parent_use_points, child_points_amount, parent_points_amount)
+}
+
+/// 普通抵扣单售后应返积分（v6 `calculateNormalOrderReturnPoints`
+/// 数量段，纯函数）：先定本单份额，再按退货数量比例——
+/// `round(份额 × 累计退货数量 / 订单总数量) − round(份额 ×
+/// 此前退货数量 / 订单总数量)`，累计全退时返全部剩余份额；
+/// 四舍五入与 Java `Math.round` 同口径（正数半入）。
+#[must_use]
+pub(crate) fn normal_order_return_points(
+    share: i32,
+    total_qty: i32,
+    previous_qty: i32,
+    current_qty: i32,
+) -> i32 {
+    if share <= 0 || total_qty <= 0 || current_qty <= 0 {
+        return 0;
+    }
+    let round_share = |qty: i32| -> i32 {
+        // floor(share*qty/total + 1/2)，i64 防溢出
+        let numerator = 2i64 * i64::from(share) * i64::from(qty.max(0)) + i64::from(total_qty);
+        i32::try_from(numerator / (2i64 * i64::from(total_qty))).unwrap_or(i32::MAX)
+    };
+    let previous = previous_qty.max(0);
+    let already = if previous > 0 { round_share(previous) } else { 0 };
+    let total_return_qty = previous + current_qty;
+    let should = if total_return_qty >= total_qty {
+        share
+    } else {
+        round_share(total_return_qty)
+    };
+    (should - already).max(0)
+}
+
+/// 积分兑换订单售后应返积分（v6
+/// `calculateExchangeOrderReturnPoints`，纯函数）：
+/// Σ 单件兑换积分 × 退货数量（无配置的退货项以 0 传入）。
+#[must_use]
+pub(crate) fn exchange_order_return_points(items: &[(i32, i32)]) -> i32 {
+    items
+        .iter()
+        .map(|(integral, number)| {
+            i64::from((*integral).max(0)) * i64::from((*number).max(0))
+        })
+        .sum::<i64>()
+        .clamp(0, i64::from(i32::MAX)) as i32
+}
+
+/// 无退货项退款的按额比例应返积分（纯函数）：
+/// `round(份额 × min(此前已完成退款累计 + 本笔, 基数) / 基数)
+/// − 已返还`，钳制于 [0, 份额 − 已返还]；累计达到基数
+/// （全额退）时恒返剩余份额，分次退 Σ 恒等于份额。基数 ≤ 0
+/// （异常数据）返回 0，不产生返还（与礼品卡构成同守卫）。
+#[must_use]
+pub(crate) fn amount_ratio_return_points(
+    share: i32,
+    base: Decimal,
+    prior_refunded: Decimal,
+    this_refund: Decimal,
+    already_returned: i32,
+) -> i32 {
+    use rust_decimal::prelude::ToPrimitive;
+    if share <= 0 || base <= Decimal::ZERO {
+        return 0;
+    }
+    let remaining = (share - already_returned.max(0)).max(0);
+    if remaining <= 0 {
+        return 0;
+    }
+    let cumulative = (prior_refunded + this_refund).min(base).max(Decimal::ZERO);
+    let target = (Decimal::from(share) * cumulative / base)
+        .round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero)
+        .to_i32()
+        .unwrap_or(0);
+    (target - already_returned.max(0)).max(0).min(remaining)
+}
+
+/// 积分返还双重封顶（纯函数）：本笔不超过本单份额剩余
+/// （份额 − 本单已返还），且同一父单家族累计不超过父单总
+/// 份额剩余（总份额 − 家族已返还），防存量子单全额复制
+/// `use_points`、部分发货剩余子单与原单重复返还等场景多倍
+/// 返还。`pool_total` 为本单自身时第二重封顶与第一重等价。
+#[must_use]
+pub(crate) fn cap_points_return(
+    computed: i32,
+    share: i32,
+    own_already: i32,
+    pool_total: i32,
+    pool_already: i32,
+) -> i32 {
+    computed
+        .max(0)
+        .min((share - own_already.max(0)).max(0))
+        .min((pool_total - pool_already.max(0)).max(0))
 }
 
 /// 主动退款的订单状态门（纯函数，供单测）：返回 `Some(拒绝原因)`
@@ -3295,5 +3769,156 @@ mod tests {
             !prod.contains("format!(\"RF{}{}\", utils::now_seconds(), refund_id)"),
             "refund_sn 不得再用时间戳现场生成（PR7-5）"
         );
+    }
+
+    /// 普通抵扣单整单退货返全部份额。
+    #[test]
+    fn points_return_full_refund_returns_all_share() {
+        assert_eq!(normal_order_return_points(100, 4, 0, 4), 100);
+        // 退货数量超过订单总量（异常数据）同样封顶全部份额
+        assert_eq!(normal_order_return_points(100, 4, 0, 9), 100);
+    }
+
+    /// 部分退货按数量比例四舍五入
+    /// （Java Math.round 口径）。
+    #[test]
+    fn points_return_partial_by_quantity_ratio() {
+        assert_eq!(normal_order_return_points(100, 4, 0, 1), 25);
+        assert_eq!(normal_order_return_points(10, 3, 0, 1), 3);
+        assert_eq!(normal_order_return_points(10, 3, 0, 2), 7);
+        // 半入：5 * 1/2 = 2.5 → 3
+        assert_eq!(normal_order_return_points(5, 2, 0, 1), 3);
+        assert_eq!(normal_order_return_points(0, 4, 0, 1), 0);
+        assert_eq!(normal_order_return_points(100, 0, 0, 1), 0);
+        assert_eq!(normal_order_return_points(100, 4, 0, 0), 0);
+    }
+
+    /// 多次售后累计全退返全部份额且
+    /// 累计封顶：逐笔之和恒等于份额，尾差在最后一笔归一。
+    #[test]
+    fn points_return_cumulative_caps_at_share() {
+        // 份额 10、共 3 件：3 + 4 + 3 = 10
+        let first = normal_order_return_points(10, 3, 0, 1);
+        let second = normal_order_return_points(10, 3, 1, 1);
+        let third = normal_order_return_points(10, 3, 2, 1);
+        assert_eq!((first, second, third), (3, 4, 3));
+        assert_eq!(first + second + third, 10);
+        // 已全退后再退恒 0
+        assert_eq!(normal_order_return_points(10, 3, 3, 1), 0);
+    }
+
+    /// 拆单子单份额：按 points_amount
+    /// 占比向下取整、末子单承尾差、次卡兑换子单份额 0。
+    #[test]
+    fn points_share_child_split_and_tail() {
+        let siblings = [(11, dec("3.00")), (12, dec("7.00"))];
+        // 父单 100 积分 / 10.00 元：子单份额 30 / 70
+        assert_eq!(
+            resolve_child_points_share(100, dec("10.00"), 11, dec("3.00"), &siblings),
+            30
+        );
+        assert_eq!(
+            resolve_child_points_share(100, dec("10.00"), 12, dec("7.00"), &siblings),
+            70
+        );
+        // 尾差：父单 10 积分三等分金额，末子单承尾差 10-3-3=4
+        let thirds = [(11, dec("1.00")), (12, dec("1.00")), (13, dec("1.00"))];
+        assert_eq!(
+            resolve_child_points_share(10, dec("3.00"), 11, dec("1.00"), &thirds),
+            3
+        );
+        assert_eq!(
+            resolve_child_points_share(10, dec("3.00"), 13, dec("1.00"), &thirds),
+            4
+        );
+        // 次卡兑换子单 points_amount 为 0，份额 0
+        assert_eq!(
+            resolve_child_points_share(100, dec("10.00"), 11, dec("0"), &siblings),
+            0
+        );
+        // 兄弟未分摊完毕（周期购未生成完）：末子单也只取向下取整
+        let partial = [(11, dec("3.00"))];
+        assert_eq!(
+            resolve_child_points_share(100, dec("10.00"), 11, dec("3.00"), &partial),
+            30
+        );
+        assert_eq!(floor_points_share(100, dec("3.00"), dec("0")), 0);
+    }
+
+    /// 兑换订单按兑换积分 × 退货数量。
+    #[test]
+    fn points_return_exchange_order() {
+        assert_eq!(exchange_order_return_points(&[(500, 2), (300, 1)]), 1300);
+        // 无配置的退货项（0）不返该部分
+        assert_eq!(exchange_order_return_points(&[(0, 2), (300, 1)]), 300);
+        assert_eq!(exchange_order_return_points(&[]), 0);
+    }
+
+    /// 无退货项退款按额比例：分次退
+    /// 累计封顶份额，全额退返剩余份额。
+    #[test]
+    fn points_return_amount_ratio_sequence() {
+        // 份额 100、实付 200：先退 50 → 25，再退 150 → 75
+        let first = amount_ratio_return_points(100, dec("200"), dec("0"), dec("50"), 0);
+        assert_eq!(first, 25);
+        let second =
+        amount_ratio_return_points(100, dec("200"), dec("50"), dec("150"), first);
+        assert_eq!(second, 75);
+        assert_eq!(first + second, 100);
+        // 已全额返还后再退恒 0；基数异常不返
+        assert_eq!(
+            amount_ratio_return_points(100, dec("200"), dec("200"), dec("10"), 100),
+            0
+        );
+        assert_eq!(
+            amount_ratio_return_points(100, dec("0"), dec("0"), dec("10"), 0),
+            0
+        );
+    }
+
+    /// 双重封顶：本单份额剩余与父单
+    /// 家族总份额剩余取小，防存量子单多倍返还。
+    #[test]
+    fn points_return_double_cap() {
+        assert_eq!(cap_points_return(100, 30, 0, 100, 0), 30);
+        assert_eq!(cap_points_return(30, 30, 20, 100, 90), 10);
+        assert_eq!(cap_points_return(30, 30, 30, 100, 30), 0);
+        assert_eq!(cap_points_return(-5, 30, 0, 100, 0), 0);
+    }
+
+    /// 流水描述含固定标记与退款申请号
+    /// （幂等键），积分名称空时回落「积分」。
+    #[test]
+    fn points_return_desc_carries_refund_id() {
+        assert_eq!(refund_points_desc("积分", 42), "退款返还积分（退款申请#42）");
+        assert_eq!(refund_points_desc("", 42), "退款返还积分（退款申请#42）");
+        assert_eq!(refund_points_desc("金币", 7), "退款返还金币（退款申请#7）");
+    }
+
+    /// 挂点不变量：四个退款完成点
+    /// （主动/系统自动执行、买家取消自动执行、线下确认到账、
+    /// mark_processed）都必须挂积分返还钩子，且 mark_processed
+    /// 在状态流转到已处理之后触发，防止重构误删/误挂。
+    #[test]
+    fn points_return_wired_at_completion_points() {
+        let src = include_str!("refund_apply.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("测试段应存在")];
+        assert_eq!(
+            prod.matches("self.return_use_points_on_refund_completed(")
+                .count(),
+            4,
+            "四个完成点都应挂积分返还钩子"
+        );
+        let mp = prod
+            .find("pub async fn mark_processed")
+            .expect("mark_processed 应存在");
+        let tail = &prod[mp..];
+        let transition = tail
+            .find("RefundApplyStatus::Processed as i32")
+            .expect("mark_processed 应流转到已处理");
+        let hook = tail
+            .find("return_use_points_on_refund_completed")
+            .expect("mark_processed 应挂积分返还");
+        assert!(transition < hook, "积分返还必须在退款完成流转之后执行");
     }
 }

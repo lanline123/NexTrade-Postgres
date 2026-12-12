@@ -50,6 +50,24 @@ pub struct BalanceChange {
     pub change_time: i32,
 }
 
+/// 余额/冻结变动下限守卫（A1 纯判定）：增加恒可；减少不得扣成负数，
+/// 不足返回 `None`，调用方报错回滚整事务（冻结不足即审核不得落账，
+/// 不得靠并发重复扣减把冻结扣负）。
+#[must_use]
+pub fn checked_balance_change(
+    current: Decimal,
+    amount: Decimal,
+    change_type: i32,
+) -> Option<Decimal> {
+    if change_type == 1 {
+        Some(current + amount)
+    } else if current >= amount {
+        Some(current - amount)
+    } else {
+        None
+    }
+}
+
 /// 提现申请域仓储。
 #[derive(Clone)]
 pub struct UserWithdrawApplyRepository {
@@ -178,6 +196,47 @@ impl UserWithdrawApplyRepository {
         Ok(res)
     }
 
+    /// 事务内按主键查询并锁行（【原版有·v6修复移植】A1 并发认领：
+    /// 审核必须在同一事务内锁单据行复查状态，事务外快照判断下并发
+    /// 审核可双双通过并重复动钱）。
+    pub async fn find_by_id_in_tx(
+        &self,
+        tx: &mut sqlx::Transaction<'_, Postgres>,
+        id: i32,
+    ) -> Result<Option<UserWithdrawApply>> {
+        sqlx::query_as::<_, UserWithdrawApply>(&format!(
+            "{WITHDRAW_SELECT} WHERE id = $1 LIMIT 1 FOR UPDATE"
+        ))
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(map_err)
+    }
+
+    /// 事务内按「待处理」（`status <= 0`）条件 CAS 认领审核
+    /// （【原版有·v6修复移植】A1，对照 v6
+    /// `UserWithdrawApplyServiceImpl#update` 认领口径）：仅写审核可改
+    /// 的备注/状态/完成时间，返回影响行数；0 行即已被并发审核处理，
+    /// 调用方必须拒绝且不得动钱。认领先于冻结/余额变动，动钱失败
+    /// 整事务回滚、认领一并撤销。
+    pub async fn claim_update_in_tx(
+        &self,
+        tx: &mut sqlx::Transaction<'_, Postgres>,
+        entity: &UserWithdrawApply,
+    ) -> Result<u64> {
+        let res = sqlx::query(
+            "UPDATE user_withdraw_apply SET postscript = $1, status = $2, finished_time = $3 WHERE id = $4 AND status <= 0",
+        )
+        .bind(&entity.postscript)
+        .bind(entity.status)
+        .bind(entity.finished_time)
+        .bind(entity.id)
+        .execute(&mut **tx)
+        .await
+        .map_err(map_err)?;
+        Ok(res.rows_affected())
+    }
+
     /// 整行更新（Java `updateById`，服务层按 NOT_NULL 语义合并后调用）。
     pub async fn update(&self, entity: &UserWithdrawApply) -> Result<u64> {
         let res = sqlx::query(
@@ -303,18 +362,12 @@ impl UserWithdrawApplyRepository {
         let mut balance = row.balance;
         let mut frozen = row.frozen_balance;
         if let Some(amount) = change.balance_amount {
-            balance = if change.change_type == 1 {
-                balance + amount
-            } else {
-                balance - amount
-            };
+            balance = checked_balance_change(balance, amount, change.change_type)
+                .ok_or_else(|| Error::biz(500, "可用余额不足"))?;
         }
         if let Some(amount) = change.frozen_amount {
-            frozen = if change.change_type == 1 {
-                frozen + amount
-            } else {
-                frozen - amount
-            };
+            frozen = checked_balance_change(frozen, amount, change.change_type)
+                .ok_or_else(|| Error::biz(500, "冻结余额不足"))?;
         }
         sqlx::query("UPDATE \"user\" SET balance = $1, frozen_balance = $2 WHERE user_id = $3")
             .bind(balance)
@@ -339,18 +392,12 @@ impl UserWithdrawApplyRepository {
         let mut balance = row.commission_balance;
         let mut frozen = row.frozen_commission_balance;
         if let Some(amount) = change.balance_amount {
-            balance = if change.change_type == 1 {
-                balance + amount
-            } else {
-                balance - amount
-            };
+            balance = checked_balance_change(balance, amount, change.change_type)
+                .ok_or_else(|| Error::biz(500, "可用佣金余额不足"))?;
         }
         if let Some(amount) = change.frozen_amount {
-            frozen = if change.change_type == 1 {
-                frozen + amount
-            } else {
-                frozen - amount
-            };
+            frozen = checked_balance_change(frozen, amount, change.change_type)
+                .ok_or_else(|| Error::biz(500, "冻结佣金余额不足"))?;
         }
         sqlx::query(
             "UPDATE \"user\" SET commission_balance = $1, frozen_commission_balance = $2 WHERE user_id = $3",
@@ -445,6 +492,35 @@ mod tests {
             .next()
             .unwrap();
         assert_eq!(selected, WITHDRAW_COLUMNS.join(", "));
+    }
+
+    #[test]
+    fn frozen_decrement_never_goes_negative() {
+        // A1：冻结扣减下限守卫——足额/恰好扣完可，差一分即拒绝回滚。
+        assert_eq!(
+            checked_balance_change(Decimal::new(10000, 2), Decimal::new(4000, 2), 2),
+            Some(Decimal::new(6000, 2))
+        );
+        assert_eq!(
+            checked_balance_change(Decimal::new(10000, 2), Decimal::new(10000, 2), 2),
+            Some(Decimal::ZERO)
+        );
+        assert_eq!(
+            checked_balance_change(Decimal::new(9999, 2), Decimal::new(10000, 2), 2),
+            None
+        );
+        assert_eq!(
+            checked_balance_change(Decimal::ZERO, Decimal::new(10000, 2), 1),
+            Some(Decimal::new(10000, 2))
+        );
+    }
+
+    #[test]
+    fn audit_claim_sql_guards() {
+        // A1：审核读单锁行 + 待处理条件 CAS 认领，缺一即并发重复动钱。
+        let src = include_str!("user_withdraw_apply.rs");
+        assert!(src.contains("WHERE id = $1 LIMIT 1 FOR UPDATE"));
+        assert!(src.contains("WHERE id = $4 AND status <= 0"));
     }
 
     #[test]

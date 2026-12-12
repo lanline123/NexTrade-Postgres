@@ -344,8 +344,22 @@ impl PayService {
                     if trade_state.eq_ignore_ascii_case("S") {
                         let paylog_svc =
                             crate::payment::paylog::PaylogService::new(self.repos.clone());
+                        // notify_data 落合并后的定位元信息（保留下单存的
+                        // hfReqDate 并入查单拿到的 hf_seq_id），供退款定位
+                        let existing = self
+                            .repos
+                            .payment
+                            .paylog
+                            .find_original_by_pay_sn(&pay_sn)
+                            .await
+                            .ok()
+                            .flatten()
+                            .map(|p| p.notify_data)
+                            .unwrap_or_default();
+                        let meta_json =
+                            crate::payment::huifu::merge_huifu_meta(&existing, &trade_no, "");
                         paylog_svc
-                            .mark_paid_by_pay_sn(&pay_sn, &trade_no, "checkStatus汇付查单兜底")
+                            .mark_paid_by_pay_sn(&pay_sn, &trade_no, &meta_json)
                             .await?;
                         if let Err(e) = paylog_svc.settle_claimed(&pay_sn, &trade_no).await {
                             tracing::warn!("checkStatus 汇付查单置已付后推进订单失败: pay_sn={pay_sn}, err={e}");
@@ -1296,9 +1310,11 @@ impl PayService {
         let pay_code = paylog.pay_code.as_str();
         let pay_sn = paylog.pay_sn.as_str();
         // 拉卡拉退款以 origin_out_trade_no（pay_sn）定位、origin_trade_no
-        // 仅可选（原版口径），不因交易号缺失拦截。
+        // 仅可选（原版口径），不因交易号缺失拦截；汇付退款同理有
+        // org_hf_seq_id 元信息 / paySn 兜底定位（v6 口径），不拦截。
         if paylog.transaction_id.trim().is_empty()
             && !crate::payment::lakala::is_lakala_pay_code(pay_code)
+            && !crate::payment::huifu::is_huifu_pay_code(pay_code)
         {
             return Err(Error::biz(500, "原支付交易号缺失，无法退款"));
         }

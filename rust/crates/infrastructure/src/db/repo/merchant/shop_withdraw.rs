@@ -112,13 +112,24 @@ impl ShopWithdrawRepository {
     }
 
     /// 打款凭证回填 + 状态置「完成」（Java `uploadPayVoucher`）。
-    pub async fn update_voucher(&self, id: i32, voucher: &str, status: i32) -> Result<u64> {
+    ///
+    /// 【原版有·v6修复移植】A1 同类扫仓：按期望状态（待打款）CAS
+    /// 认领，返回影响行数；0 行即已被并发上传凭证处理，调用方不得
+    /// 再释放冻结（原无条件更新下并发上传可双双核销冻结）。
+    pub async fn update_voucher(
+        &self,
+        id: i32,
+        voucher: &str,
+        status: i32,
+        expected_status: i32,
+    ) -> Result<u64> {
         let r = sqlx::query(
-            "UPDATE shop_withdraw SET payment_voucher = $1, status = $2 WHERE shop_withdraw_log_id = $3",
+            "UPDATE shop_withdraw SET payment_voucher = $1, status = $2 WHERE shop_withdraw_log_id = $3 AND status = $4",
         )
         .bind(voucher)
         .bind(status)
         .bind(id)
+        .bind(expected_status)
         .execute(&self.pool)
         .await
         .map_err(map_err)?;
@@ -349,6 +360,13 @@ fn map_err(e: sqlx::Error) -> Error {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn voucher_claim_sql_guard() {
+        // A1：凭证认领必须带待打款状态条件，缺失即并发双核销冻结。
+        let src = include_str!("shop_withdraw.rs");
+        assert!(src.contains("WHERE shop_withdraw_log_id = $3 AND status = $4"));
+    }
+
     #[test]
     fn insert_statement_column_placeholder_parity() {
         // 插入语句 11 个绑定列 + 2 个常量列（channel_withdraw_id/channel_status）

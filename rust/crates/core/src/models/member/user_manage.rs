@@ -533,8 +533,8 @@ pub const FUND_TAG_POINTS: i32 = 4;
 
 /// 会员列表 / 详情条目（Java `UserDTO`）。
 ///
-/// 与 Java 一致：`password` 恒为空串（Java `convertToDTO` 里
-/// `userDTO.setPassword("")`），`password` 字段保留以维持响应结构。
+/// 【原版有·v6修复移植】v6.0.1 修复5：`password`/`pwdConfirm`
+/// 出参摘除（`skip_serializing`），不再下发空串占位字段。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserVO {
@@ -555,9 +555,11 @@ pub struct UserVO {
     pub email_validated: i32,
     /// 昵称
     pub nickname: Option<String>,
-    /// 密码（恒为空串）
+    /// 密码（仅占位构造，出参摘除）
+    #[serde(skip_serializing)]
     pub password: String,
-    /// 旧密码（Java `UserDTO.pwdConfirm`，查询链路恒为 null）
+    /// 确认密码（查询链路恒为 null，出参摘除）
+    #[serde(skip_serializing)]
     pub pwd_confirm: Option<String>,
     /// 生日
     pub birthday: Option<String>,
@@ -959,6 +961,9 @@ mod tests {
         assert_eq!(v["member_tags"][0]["groupId"], 1);
         // 不应出现把整个 UserVO 包一层的键
         assert!(v.get("user").is_none());
+        // v6.0.1 修复5：出参不含密码字段名
+        assert!(v.get("password").is_none());
+        assert!(v.get("pwdConfirm").is_none());
     }
 
     #[test]

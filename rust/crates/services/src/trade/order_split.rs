@@ -299,6 +299,68 @@ pub fn compute_child_amounts(
     }
 }
 
+/// 子单 `use_points` 分摊【原版有·v6修复移植】（纯函数）：
+/// 与 `points_amount` 一致的占比——按各子单 `points_amount`
+/// 权重占父单 `points_amount` 的比例向下取整（与退款侧 v6
+/// 份额解析 `floorPointsShare` 同口径，落库值与返还份额一致），
+/// 最后一个子单承担尾差，子单之和恒等于父单 `use_points`。
+/// 父单 `points_amount` 为 0 而 `use_points` 大于 0 时（兑换单
+/// 抵扣金额为 0 等），调用方以商品金额为权重传入（见
+/// `create_children`）。权重合计因金额四舍五入略超父单时，
+/// 向下取整之和可能溢出，自末位向前削减保恒等。
+#[must_use]
+pub fn allocate_child_use_points(
+    parent_use_points: i32,
+    weights: &[Decimal],
+    total_weight: Decimal,
+) -> Vec<i32> {
+    use rust_decimal::prelude::ToPrimitive;
+    if weights.is_empty() {
+        return Vec::new();
+    }
+    if parent_use_points <= 0 {
+        return vec![0; weights.len()];
+    }
+    if total_weight <= zero() {
+        // 无权重基数：全部归最后一个子单（与尾差落点一致），
+        // 保证子单之和仍等于父单，不复制全额到每个子单。
+        let mut out = vec![0; weights.len()];
+        *out.last_mut().expect("weights 非空") = parent_use_points;
+        return out;
+    }
+    let mut out: Vec<i32> = weights
+        .iter()
+        .map(|w| {
+            if *w <= zero() {
+                0
+            } else {
+                (Decimal::from(parent_use_points) * *w / total_weight)
+                    .trunc()
+                    .to_i32()
+                    .unwrap_or(0)
+                    .max(0)
+            }
+        })
+        .collect();
+    let allocated: i32 = out.iter().sum();
+    let remainder = parent_use_points - allocated;
+    if remainder >= 0 {
+        *out.last_mut().expect("weights 非空") += remainder;
+    } else {
+        // 权重合计超基数导致取整溢出：自末位向前削减至恒等
+        let mut excess = -remainder;
+        for v in out.iter_mut().rev() {
+            let cut = (*v).min(excess);
+            *v -= cut;
+            excess -= cut;
+            if excess == 0 {
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// 子单 paylog 金额（原版 `resolveSplitPaylogAmount` L4450，我方单金额形态）：
 /// 父 paylog 已支付 → balance 码取子单 balance、offline 码取 offlinePaid、
 /// 其余取 onlinePaid；未支付 → 子单 unpaid。
@@ -640,22 +702,48 @@ impl OrderSplitService {
         }
         let parent_data = serde_json::to_string(parent).unwrap_or_default();
         let now = utils::now_seconds() as i32;
+        // 先逐组算金额计划，再统一分摊 use_points【原版有·v6修复
+        // 移植】：此前子单由 parent.clone() 生成、use_points 未
+        // 分摊，每个子单全额复制父单值，退款按子单返还会多倍。
+        // 分摊权重与 points_amount 一致（子单 points_amount /
+        // 父单 points_amount），末子单承尾差、子单之和等于父单；
+        // 父单 points_amount 为 0 时以商品金额为权重兜底。
+        let amounts_list: Vec<ChildAmounts> = groups
+            .iter()
+            .map(|group| {
+                let single_vendor =
+                    shop_group_count.get(&group.shop_id).copied().unwrap_or(0) == 1;
+                let detail = if single_vendor {
+                    details
+                        .iter()
+                        .find(|d| d.shop_id == Some(group.shop_id))
+                        .map(|d| ShopDetailAmounts {
+                            coupon: d.coupon_amount.unwrap_or_default(),
+                            shipping: d.shipping_fee.unwrap_or_default(),
+                            discount: d.discount_amount.unwrap_or_default(),
+                        })
+                } else {
+                    None
+                };
+                compute_child_amounts(parent, group.product_amount(), detail)
+            })
+            .collect();
+        let use_points_list = if parent.points_amount > zero() {
+            let weights: Vec<Decimal> =
+                amounts_list.iter().map(|a| a.points_amount).collect();
+            allocate_child_use_points(parent.use_points, &weights, parent.points_amount)
+        } else {
+            let weights: Vec<Decimal> =
+                amounts_list.iter().map(|a| a.product_amount).collect();
+            allocate_child_use_points(parent.use_points, &weights, parent.product_amount)
+        };
         let mut out: Vec<CreatedChild> = Vec::new();
-        for group in groups {
+        for ((group, amounts), child_use_points) in groups
+            .iter()
+            .zip(amounts_list.iter())
+            .zip(use_points_list.iter())
+        {
             let single_vendor = shop_group_count.get(&group.shop_id).copied().unwrap_or(0) == 1;
-            let detail = if single_vendor {
-                details
-                    .iter()
-                    .find(|d| d.shop_id == Some(group.shop_id))
-                    .map(|d| ShopDetailAmounts {
-                        coupon: d.coupon_amount.unwrap_or_default(),
-                        shipping: d.shipping_fee.unwrap_or_default(),
-                        discount: d.discount_amount.unwrap_or_default(),
-                    })
-            } else {
-                None
-            };
-            let amounts = compute_child_amounts(parent, group.product_amount(), detail);
             let mut child = parent.clone();
             child.order_id = 0;
             child.order_sn = self.unique_order_sn().await?;
@@ -676,6 +764,7 @@ impl OrderSplitService {
             child.discount_amount = amounts.discount_amount;
             child.gift_card_amount = amounts.gift_card_amount;
             child.points_amount = amounts.points_amount;
+            child.use_points = *child_use_points;
             child.service_fee = amounts.service_fee;
             child.invoice_fee = amounts.invoice_fee;
             child.round_off_cents_amount = amounts.round_off_cents;
@@ -1022,6 +1111,19 @@ impl OrderSplitService {
             parent.gift_card_amount,
             sum(|o| o.gift_card_amount),
         );
+        // use_points 尾差与 points_amount 同落点【原版有·v6修复
+        // 移植】：末子单 = 父单 − 其余子单之和，保证子单之和恒
+        // 等于父单（create_children 已分摊，此处防金额尾差调整
+        // 后份额漂移；存量子单全额复制时此式可能为负，钳制 0 且
+        // 不回写存量——存量口径见退款侧份额封顶）。
+        let others_use_points: i32 = firsts.iter().map(|o| o.use_points.max(0)).sum();
+        let adjusted_use_points = (parent.use_points - others_use_points).max(0);
+        if adjusted_use_points != last.use_points
+            && others_use_points <= parent.use_points.max(0)
+        {
+            last.use_points = adjusted_use_points;
+            changed = true;
+        }
         if !changed {
             return Ok(());
         }
@@ -1093,6 +1195,7 @@ impl OrderSplitService {
     /// 全额字段回写（尾差/税差调整后的子单金额落库）。
     async fn persist_amounts(&self, o: &Order) -> Result<()> {
         let patch = OrderPatch::new()
+            .i32_val("use_points", o.use_points)
             .decimal("total_amount", o.total_amount)
             .decimal("paid_amount", o.paid_amount)
             .decimal("unpaid_amount", o.unpaid_amount)
@@ -1399,6 +1502,50 @@ mod tests {
         assert!(
             body.contains("insert_order_item_full"),
             "子单明细应以全列新行插入"
+        );
+    }
+
+    /// 子单 use_points 分摊：向下取整 + 末子单承尾差，
+    /// 子单之和恒等于父单（v6 修复移植）。
+    #[test]
+    fn allocate_use_points_remainder_on_last_child() {
+        // 父单 100 积分、权重 3/7：30/70
+        assert_eq!(
+            allocate_child_use_points(100, &[d("3.00"), d("7.00")], d("10.00")),
+            vec![30, 70]
+        );
+        // 父单 10 积分三等分：3/3/4，尾差归末子单
+        let out = allocate_child_use_points(10, &[d("1"), d("1"), d("1")], d("3"));
+        assert_eq!(out, vec![3, 3, 4]);
+        assert_eq!(out.iter().sum::<i32>(), 10);
+        // 单子单全额；零积分全零；空权重空集
+        assert_eq!(allocate_child_use_points(50, &[d("5")], d("5")), vec![50]);
+        assert_eq!(allocate_child_use_points(0, &[d("5"), d("5")], d("10")), vec![0, 0]);
+        assert!(allocate_child_use_points(50, &[], d("5")).is_empty());
+        // 无权重基数：全部归末子单，不复制全额
+        assert_eq!(
+            allocate_child_use_points(50, &[d("0"), d("0")], d("0")),
+            vec![0, 50]
+        );
+        // 权重合计超基数（金额四舍五入）：削减保恒等
+        let out = allocate_child_use_points(10, &[d("6"), d("6")], d("10"));
+        assert_eq!(out.iter().sum::<i32>(), 10);
+        assert!(out.iter().all(|v| *v >= 0));
+    }
+
+    /// 源码不变量：create_children 必须分摊 use_points，
+    /// 不得再全额复制父单值（v6 修复移植）。
+    #[test]
+    fn create_children_allocates_use_points() {
+        let src = include_str!("order_split.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("测试段应存在")];
+        assert!(
+            prod.contains("allocate_child_use_points(parent.use_points"),
+            "create_children 应按占比分摊 use_points"
+        );
+        assert!(
+            prod.contains("child.use_points = *child_use_points"),
+            "子单 use_points 应写分摊值而非父单复制值"
         );
     }
 }

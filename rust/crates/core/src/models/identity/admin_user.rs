@@ -102,11 +102,14 @@ pub struct AdminUserDTO {
     pub shop_id: Option<i32>,
     /// 是否停用：1 是 0 否
     pub is_using: Option<i32>,
-    /// 旧密码（仅 `create` / `update` 入参使用）
+    /// 旧密码（仅 `create` / `update` 入参使用；出参摘除，v6.0.1 修复5）
+    #[serde(skip_serializing)]
     pub old_password: Option<String>,
-    /// 确认密码（仅入参使用）
+    /// 确认密码（仅入参使用；出参摘除）
+    #[serde(skip_serializing)]
     pub pwd_confirm: Option<String>,
-    /// 初始密码（仅入参使用）
+    /// 初始密码（仅入参使用；出参摘除）
+    #[serde(skip_serializing)]
     pub initial_password: Option<String>,
     /// 店铺绑定（`detail` 填充，Java `AdminUserDTO.userShop`）
     pub user_shop: Option<Vec<UserShopDTO>>,
@@ -348,8 +351,11 @@ mod tests {
         assert_eq!(v["username"], "root");
         assert_eq!(v["addTime"], "2026-01-01 00:00:00");
         assert_eq!(v["authList"][0], "a");
-        // Rust 出参不含密码哈希
+        // Rust 出参不含密码哈希及入参密码字段名（v6.0.1 修复5）
         assert!(v.get("password").is_none());
+        assert!(v.get("oldPassword").is_none());
+        assert!(v.get("pwdConfirm").is_none());
+        assert!(v.get("initialPassword").is_none());
     }
 
     #[test]

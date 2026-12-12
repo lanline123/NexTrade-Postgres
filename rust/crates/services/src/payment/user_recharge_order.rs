@@ -40,7 +40,8 @@ use nextrade_core::models::payment::user_recharge_order::{
     merge_recharge_update, recharge_credit_amount, status_type, validate_status_change,
     UserRechargeOrderCreateDTO, UserRechargeOrderListQuery,
     UserRechargeOrderUpdateDTO, UserRechargeOrderVO, UserRechargeOrderUserVO, BatchDTO, OperateDTO,
-    UpdateFieldDTO, DESC_RECHARGE_INC, MSG_NOT_EXISTS, STATUS_SUCCESS,
+    UpdateFieldDTO, DESC_RECHARGE_INC, MSG_NOT_EXISTS, MSG_STATUS_ERROR, STATUS_SUCCESS,
+    STATUS_WAIT,
 };
 use nextrade_core::types::PageResult;
 use nextrade_core::{Error, Result};
@@ -154,30 +155,35 @@ impl UserRechargeOrderService {
         validate_status_change(new_status, existing.status).map_err(Error::biz_msg)?;
 
         let merged = merge_recharge_update(&existing, &input);
-        if new_status == STATUS_SUCCESS {
+        // 【原版有·v6修复移植】A1 同类扫仓：三分支统一在同一事务内
+        // 按读到的旧状态 CAS 认领后才动钱/作废赠品（对照 v6
+        // `UserRechargeOrderServiceImpl:270`）。原实现快照判断后
+        // 入账、单据更新甚至不在同一事务，并发审核/回调可重复入账，
+        // 非入账分支无条件更新还可覆盖已入账状态再审一次。
+        let mut tx = self.repo().begin().await?;
+        if self
+            .repo()
+            .update_in_tx(&mut tx, &merged, existing.status)
+            .await?
+            == 0
+        {
+            return Err(Error::biz_msg(MSG_STATUS_ERROR));
+        }
+        if new_status == STATUS_SUCCESS && existing.status != STATUS_SUCCESS {
             let amount = input.amount.unwrap_or(existing.amount);
             let discount = input.discount_money.or(existing.discount_money);
             let credit = recharge_credit_amount(amount, discount);
-            let mut tx = self.repo().begin().await?;
             self.credit_paid_in_tx(&mut tx, &merged, credit).await?;
-            self.repo().update(&merged).await?;
-            tx.commit()
-                .await
-                .map_err(|e| Error::Database(e.to_string()))?;
-        } else if existing.status == STATUS_SUCCESS {
+        } else if existing.status == STATUS_SUCCESS && new_status != STATUS_SUCCESS {
             // 从「已支付」改回待确认（撤销）：同事务作废未领取/异常赠品记录
-            // 并更新充值单（已领取记录不自动追回，口径见 recharge_gift 服务）。
-            let mut tx = self.repo().begin().await?;
+            // （已领取记录不自动追回，口径见 recharge_gift 服务）。
             crate::marketing::recharge_gift::RechargeGiftService::new(self.repos.clone())
                 .void_open_in_tx(&mut tx, merged.order_id)
                 .await?;
-            self.repo().update_in_tx(&mut tx, &merged).await?;
-            tx.commit()
-                .await
-                .map_err(|e| Error::Database(e.to_string()))?;
-        } else {
-            self.repo().update(&merged).await?;
         }
+        tx.commit()
+            .await
+            .map_err(|e| Error::Database(e.to_string()))?;
         tracing::info!("更新充值记录: order_id={}", input.order_id);
         Ok(())
     }
@@ -237,8 +243,18 @@ impl UserRechargeOrderService {
         merged.paid_time = i32::try_from(now_seconds()).unwrap_or_default();
         let credit = recharge_credit_amount(merged.amount, merged.discount_money);
         let mut tx = self.repo().begin().await?;
+        // A1：按「待确认」CAS 认领后才入账——与后台审核并发时只有
+        // 一方认领成功，另一方 0 行跳过，不重复入账。
+        if self
+            .repo()
+            .update_in_tx(&mut tx, &merged, STATUS_WAIT)
+            .await?
+            == 0
+        {
+            tracing::info!("充值单 {order_id} 已被并发处理，回调结算跳过");
+            return Ok(false);
+        }
         self.credit_paid_in_tx(&mut tx, &merged, credit).await?;
-        self.repo().update_in_tx(&mut tx, &merged).await?;
         tx.commit()
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
@@ -358,6 +374,31 @@ mod tests {
     use nextrade_core::models::payment::user_recharge_order::{
         MSG_AMOUNT_ERROR, MSG_ID_REQUIRED_DTO, MSG_STATUS_ERROR,
     };
+
+    #[test]
+    fn credit_only_after_cas_claim() {
+        // A1 接线钉：update 与回调结算都必须先 CAS 认领再入账，
+        // 不得回到事务外无条件 update。
+        let src = include_str!("user_recharge_order.rs");
+        let update = src
+            .split("pub async fn update(")
+            .nth(1)
+            .expect("update 应存在")
+            .split("async fn credit_paid_in_tx")
+            .next()
+            .expect("update 段");
+        let claim = update.find("update_in_tx").expect("update 应 CAS 认领");
+        let credit = update.find("credit_paid_in_tx").expect("update 应入账");
+        assert!(claim < credit, "认领必须先于入账");
+        assert!(!update.contains("self.repo().update(&merged)"));
+        let settle = src
+            .split("pub async fn settle_paid_by_callback")
+            .nth(1)
+            .expect("settle_paid_by_callback 应存在");
+        let claim = settle.find("update_in_tx").expect("回调应 CAS 认领");
+        let credit = settle.find("credit_paid_in_tx").expect("回调应入账");
+        assert!(claim < credit, "回调认领必须先于入账");
+    }
 
     fn entity() -> UserRechargeOrder {
         UserRechargeOrder {

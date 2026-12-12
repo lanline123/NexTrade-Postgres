@@ -362,14 +362,16 @@ impl DepositRefundRepository {
 
     // ————————————————————— 审核（事务内） —————————————————————
 
-    /// 事务内按 id 查退还单。
+    /// 事务内按 id 查退还单并锁行（【原版有·v6修复移植】A1 并发认领：
+    /// 无锁快照下并发审核可双双读到「待审核」重复扣账；`FOR UPDATE`
+    /// 使后到审核等前一事务提交后读到终态被状态校验拒绝）。
     pub async fn find_refund_in_tx(
         &self,
         tx: &mut sqlx::Transaction<'_, Postgres>,
         id: i32,
     ) -> Result<Option<ShopDepositRefund>> {
         sqlx::query_as::<_, ShopDepositRefund>(
-            "SELECT * FROM shop_deposit_refund WHERE shop_deposit_refund_id = $1 LIMIT 1",
+            "SELECT * FROM shop_deposit_refund WHERE shop_deposit_refund_id = $1 LIMIT 1 FOR UPDATE",
         )
         .bind(id)
         .fetch_optional(&mut **tx)
@@ -476,16 +478,22 @@ impl DepositRefundRepository {
         Ok(res)
     }
 
-    /// 事务内更新退还单（Java `this.updateById(refund)`：仅写审核相关列）。
+    /// 事务内按「待审核」条件 CAS 认领退还单（【原版有·v6修复移植】A1，
+    /// 对照 v6 `DepositRefundServiceImpl:636`）：仅 `expected_status`
+    /// （待审核）可流转到目标状态，返回是否认领成功；影响 0 行即已被
+    /// 并发审核处理，调用方必须拒绝且不得动钱。与
+    /// [`Self::find_refund_in_tx`] 的行锁双保险（认领先于出账，
+    /// 出账失败整事务回滚、认领一并撤销）。
     pub async fn update_refund_in_tx(
         &self,
         tx: &mut sqlx::Transaction<'_, Postgres>,
         refund: &ShopDepositRefund,
+        expected_status: i32,
     ) -> Result<bool> {
         let affected = sqlx::query(
             "UPDATE shop_deposit_refund SET status = $1, pay_voucher = $2,
                audit_admin_id = $3, audit_time = $4, audit_remark = $5, update_time = $6
-             WHERE shop_deposit_refund_id = $7",
+             WHERE shop_deposit_refund_id = $7 AND status = $8",
         )
         .bind(refund.status)
         .bind(&refund.pay_voucher)
@@ -494,6 +502,7 @@ impl DepositRefundRepository {
         .bind(&refund.audit_remark)
         .bind(refund.update_time)
         .bind(refund.shop_deposit_refund_id)
+        .bind(expected_status)
         .execute(&mut **tx)
         .await
         .map_err(map_err)?
@@ -517,6 +526,14 @@ mod tests {
     #[test]
     fn ongoing_order_status_matches_java() {
         assert_eq!(ONGOING_ORDER_STATUS, [0, 1, 2]);
+    }
+
+    /// A1 并发认领 SQL 钉：审核读单必须锁行、认领更新必须带待审核状态条件。
+    #[test]
+    fn audit_claim_sql_guards() {
+        let src = include_str!("deposit_refund.rs");
+        assert!(src.contains("WHERE shop_deposit_refund_id = $1 LIMIT 1 FOR UPDATE"));
+        assert!(src.contains("WHERE shop_deposit_refund_id = $7 AND status = $8"));
     }
 
     /// ownerId 兼容口径（ownerId 优先，回退 shopId，非正数忽略）。

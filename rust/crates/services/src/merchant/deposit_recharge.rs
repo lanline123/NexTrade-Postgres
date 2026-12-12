@@ -315,6 +315,9 @@ impl DepositRechargeService {
 
     /// 平台端审核充值单（Java `audit`，**单事务**）。
     ///
+    /// 【原版有·v6修复移植】A1 并发认领：事务内锁单据行 + 按「待审核」
+    /// 条件 CAS 认领（对照 v6 `DepositRechargeServiceImpl:492`），认领
+    /// 成功后才入账；并发/重复审核影响 0 行直接拒绝，不重复入账。
     /// 通过：账户入账（`paid += amount`）+ 流水 `type = 1` + 单据已入账；
     /// 驳回：单据未通过。审核字段统一回填。
     pub async fn audit(&self, admin_id: Option<i32>, dto: &DepositRechargeAuditDTO) -> Result<()> {
@@ -335,6 +338,22 @@ impl DepositRechargeService {
         let pass = dto.pass == Some(true);
         let now = now_i32();
         let mut updated = recharge.clone();
+        updated.status = recharge_audit_target(pass);
+        updated.audit_admin_id = admin_id.unwrap_or(0);
+        updated.audit_time = now;
+        updated.audit_remark = dto.audit_remark.clone();
+        updated.update_time = now;
+        // A1：先 CAS 认领（待审核→目标状态），认领失败即已被并发审核
+        // 处理，整事务回滚且不动钱；入账失败同样回滚、认领一并撤销。
+        if !repo
+            .update_recharge_in_tx(&mut tx, &updated, RECHARGE_PENDING)
+            .await?
+        {
+            return Err(Error::biz(
+                DEPOSIT_RECHARGE_STATUS_INVALID,
+                MSG_RECHARGE_STATUS_INVALID,
+            ));
+        }
         if pass {
             // Java `depositAccountService.changeDeposit(..., RECHARGE, rechargeId, 0,
             // adminId, auditRemark)`：入账 + 流水。
@@ -365,21 +384,13 @@ impl DepositRechargeService {
                 ..Default::default()
             };
             repo.insert_log_in_tx(&mut tx, &log).await?;
-            updated.status = RECHARGE_CREDITED;
             tracing::info!(
                 "保证金充值单 {} 已入账，paid {}→{}",
                 recharge.shop_deposit_recharge_id,
                 account.paid,
                 after_paid
             );
-        } else {
-            updated.status = RECHARGE_REJECTED;
         }
-        updated.audit_admin_id = admin_id.unwrap_or(0);
-        updated.audit_time = now;
-        updated.audit_remark = dto.audit_remark.clone();
-        updated.update_time = now;
-        repo.update_recharge_in_tx(&mut tx, &updated).await?;
         tx.commit()
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
@@ -486,6 +497,16 @@ impl DepositRechargeService {
     }
 }
 
+/// 审核认领目标状态（A1 纯判定）：通过→已入账，驳回→未通过；
+/// 两者均非待审核，CAS 认领后单据即被消费、不可再审。
+fn recharge_audit_target(pass: bool) -> i32 {
+    if pass {
+        RECHARGE_CREDITED
+    } else {
+        RECHARGE_REJECTED
+    }
+}
+
 /// 收款账户实体 → VO（Java `DepositPayeeAccountServiceImpl#toVO`）。
 fn payee_account_vo(entity: &nextrade_core::entities::ShopDepositPayeeAccount) -> DepositPayeeAccountVO {
     DepositPayeeAccountVO {
@@ -553,6 +574,15 @@ fn now_i32() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audit_target_consumes_pending_state() {
+        // A1：认领目标必须离开待审核，否则 CAS 不消费状态、可重复审核入账。
+        assert_eq!(recharge_audit_target(true), RECHARGE_CREDITED);
+        assert_eq!(recharge_audit_target(false), RECHARGE_REJECTED);
+        assert_ne!(recharge_audit_target(true), RECHARGE_PENDING);
+        assert_ne!(recharge_audit_target(false), RECHARGE_PENDING);
+    }
 
     #[test]
     fn recharge_audit_vo_maps_all_display_fields() {

@@ -74,6 +74,7 @@ pub struct FeedKey {
     pub feed_key_id: i32,
     pub key_name: String,
     pub access_key: String,
+    #[serde(skip_serializing)]
     pub secret_hash: String,
     pub status: i16,
     pub scope_mode: i16,
