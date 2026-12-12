@@ -120,12 +120,21 @@ export function renderSeoTemplate(
     const prevMissing = i > 0 && 'value' in segs[i - 1] && !(segs[i - 1] as { value: string | null }).value;
     const nextMissing =
       i + 1 < segs.length && 'value' in segs[i + 1] && !(segs[i + 1] as { value: string | null }).value;
-    if (prevMissing) {
-      while (text && (/\s/.test(text[0]) || CONNECTORS.test(text[0]))) text = text.slice(1);
-    }
-    if (nextMissing) {
-      while (text && (/\s/.test(text[text.length - 1]) || CONNECTORS.test(text[text.length - 1]))) {
-        text = text.slice(0, -1);
+    // 纯连接符段夹缺失变量只保留一份（镜像后端 render_seo_template）
+    const pureConnector =
+      text.trim().length > 0 && [...text].every((c) => /\s/.test(c) || CONNECTORS.test(c));
+    if (pureConnector && (prevMissing || nextMissing)) {
+      const presentBefore = segs.slice(0, i).some((s) => 'value' in s && s.value);
+      const presentAfter = segs.slice(i + 1).some((s) => 'value' in s && s.value);
+      if (!(nextMissing && !prevMissing && presentBefore && presentAfter)) return;
+    } else {
+      if (prevMissing) {
+        while (text && (/\s/.test(text[0]) || CONNECTORS.test(text[0]))) text = text.slice(1);
+      }
+      if (nextMissing) {
+        while (text && (/\s/.test(text[text.length - 1]) || CONNECTORS.test(text[text.length - 1]))) {
+          text = text.slice(0, -1);
+        }
       }
     }
     out += text;

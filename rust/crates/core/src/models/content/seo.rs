@@ -770,15 +770,31 @@ pub fn render_seo_template(
                 let prev_missing = i > 0 && matches!(&segs[i - 1], Seg::Var(None));
                 let next_missing =
                     i + 1 < segs.len() && matches!(&segs[i + 1], Seg::Var(None));
-                if prev_missing {
-                    text = text.trim_start_matches(|c: char| {
-                        c.is_whitespace() || SEO_CONNECTORS.contains(c)
-                    });
-                }
-                if next_missing {
-                    text = text.trim_end_matches(|c: char| {
-                        c.is_whitespace() || SEO_CONNECTORS.contains(c)
-                    });
+                // 纯连接符段（如 " - "）夹缺失变量时只保留一份：
+                // 中间缺失保留前一份连接符、吞掉后一份；首尾缺失整段吞掉。
+                let pure_connector = !text.trim().is_empty()
+                    && text
+                        .chars()
+                        .all(|c| c.is_whitespace() || SEO_CONNECTORS.contains(c));
+                if pure_connector && (prev_missing || next_missing) {
+                    let present_before =
+                        segs[..i].iter().any(|s| matches!(s, Seg::Var(Some(_))));
+                    let present_after =
+                        segs[i + 1..].iter().any(|s| matches!(s, Seg::Var(Some(_))));
+                    if !(next_missing && !prev_missing && present_before && present_after) {
+                        continue;
+                    }
+                } else {
+                    if prev_missing {
+                        text = text.trim_start_matches(|c: char| {
+                            c.is_whitespace() || SEO_CONNECTORS.contains(c)
+                        });
+                    }
+                    if next_missing {
+                        text = text.trim_end_matches(|c: char| {
+                            c.is_whitespace() || SEO_CONNECTORS.contains(c)
+                        });
+                    }
                 }
                 out.push_str(text);
             }
