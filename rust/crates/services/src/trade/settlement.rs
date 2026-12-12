@@ -525,6 +525,37 @@ impl SettlementService {
 
         let mut paid_amount = order.paid_amount - refund_amount - vendor_amount - commission;
 
+        // 供应商逐单收益明细（原版有·v6 VendorSettlementOrder）：
+        // 结算时落未归集行，供周期结算单生成归集（C-LOW-3）。
+        // amount 为净应得（供应价收益 − 已完成售后供应商退款）；
+        // order_id 唯一，重复结算不双落；生成时金额现算刷新，
+        // 故此处尽力而为、失败不阻断店铺结算。
+        if is_vendor_order && vendor_amount > Decimal::ZERO {
+            let vendor_refund = if aftersales.is_empty() {
+                Decimal::ZERO
+            } else {
+                self.vendor_refund_amount(order_id, None)
+                    .await
+                    .unwrap_or(Decimal::ZERO)
+            };
+            let _ = sqlx::query(
+                "INSERT INTO vendor_settlement_order \
+                 (order_id, shop_id, vendor_id, amount, add_time, \
+                  gross_amount, refund_amount) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7) \
+                 ON CONFLICT (order_id) DO NOTHING",
+            )
+            .bind(order_id)
+            .bind(order.shop_id)
+            .bind(order.vendor_id)
+            .bind((vendor_amount - vendor_refund).round_dp(2))
+            .bind(i64::from(now_i32()))
+            .bind(vendor_amount.round_dp(2))
+            .bind(vendor_refund.round_dp(2))
+            .execute(self.pool())
+            .await;
+        }
+
         // 代客跨店单（我方新增）：有 proxy_order_ext 记录才走三方分成。
         let proxy_ext = self.load_proxy_order_ext(order_id).await?;
 

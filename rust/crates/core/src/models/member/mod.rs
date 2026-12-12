@@ -5,6 +5,7 @@ pub mod collect_product;
 pub mod feedback;
 pub mod login;
 pub mod member_audience;
+pub mod member_benefit;
 pub mod member_lists;
 pub mod member_tag;
 pub mod member_tag_group;

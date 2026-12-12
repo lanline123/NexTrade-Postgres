@@ -3,6 +3,7 @@
 pub mod captcha_api;
 pub mod collect_product;
 pub mod login;
+pub mod member_benefit;
 pub mod member_lists;
 pub mod oauth;
 pub mod user_address_client;
@@ -25,6 +26,7 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
     let _ = state;
     Router::new()
         .merge(collect_product::routes(state))
+        .merge(member_benefit::routes(state))
         .merge(login::routes(state))
         .merge(user_address_client::routes(state))
         .merge(user_center::routes(state))
@@ -66,6 +68,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(captcha_api::implemented_routes());
     out.extend(collect_product::implemented_routes());
     out.extend(login::implemented_routes());
+    out.extend(member_benefit::implemented_routes());
     out.extend(member_lists::implemented_routes());
     out.extend(oauth::implemented_routes());
     out.extend(user_address_client::implemented_routes());

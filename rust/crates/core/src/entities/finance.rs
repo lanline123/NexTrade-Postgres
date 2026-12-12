@@ -942,6 +942,12 @@ pub struct UserCashLog {
     /// 资金事件幂等键（DB2，非空唯一）
     #[sqlx(default)]
     pub event_key: Option<String>,
+    /// 会员ID（C-LOW-3 补列，存量行可空，查询 join 回填）
+    #[sqlx(default)]
+    pub user_id: Option<i32>,
+    /// 记录时间（C-LOW-3 补列，存量行可空）
+    #[sqlx(default)]
+    pub add_time: Option<i64>,
 }
 
 impl UserCashLog {

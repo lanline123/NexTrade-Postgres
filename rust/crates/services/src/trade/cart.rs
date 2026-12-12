@@ -572,6 +572,23 @@ impl CartService {
                 .await?
         };
 
+        let member_discount = {
+            let rank_id = self
+                .repos
+                .member
+                .user
+                .find_by_id(user_id)
+                .await?
+                .map(|u| u.rank_id);
+            match rank_id {
+                Some(rid) => {
+                    crate::member::member_benefit::MemberBenefitService::new(self.repos.clone())
+                        .resolve_discount(user_id, rid)
+                        .await?
+                }
+                None => None,
+            }
+        };
         let mut shop_order = Vec::new();
         let mut groups: HashMap<i32, Vec<Cart>> = HashMap::new();
         for cart in carts {
@@ -689,7 +706,19 @@ impl CartService {
                     sale_status,
                     sale_mode: product.map_or(0, |p| p.sale_mode),
                     product_price: product.map_or(base_price, |p| p.product_price),
-                    member_price: base_price,
+                    // 会员价（原版有 · v6 CartServiceImpl memberPrice：
+                    // 基础价套等级折扣；批发/兑换线不套，与定价引擎同守卫）
+                    member_price: if cart.is_wholesale_line == 1
+                        || cart.r#type
+                            == nextrade_core::models::catalog::exchange::CART_TYPE_EXCHANGE
+                    {
+                        base_price
+                    } else {
+                        nextrade_core::models::member::member_benefit::apply_discount(
+                            base_price,
+                            member_discount,
+                        )
+                    },
                     price,
                     origin_price,
                     stock,

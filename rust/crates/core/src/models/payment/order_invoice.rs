@@ -438,6 +438,14 @@ pub struct OrderInvoiceVO {
     /// 合并开票的全部订单号（is_merged=1 时按分摊表下发，单订单为空数组；
     /// order_sn 仍为首单号，兼容既有展示）。
     pub merged_order_sns: Vec<String>,
+    /// 来源：1订单 2充值（C-INV）
+    pub source_type: i32,
+    /// 累计已红冲金额（C-INV）
+    pub red_amount: Decimal,
+    /// 红冲状态：0无 1待红冲 2红冲中 3部分红冲 4全部红冲 5失败（C-INV）
+    pub red_status: i32,
+    /// 归档状态（C-INV）
+    pub archive_status: i32,
 }
 
 #[cfg(test)]

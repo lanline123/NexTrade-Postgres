@@ -287,11 +287,12 @@ impl CheckService {
             param.line_price_overrides.as_ref(),
         )
         .await?;
-        let (seckill_total, groupon_total, time_discount_total, full_reduce_total) = (
+        let (seckill_total, groupon_total, time_discount_total, full_reduce_total, member_total) = (
             pricing.seckill.values().copied().sum::<Decimal>(),
             pricing.groupon.values().copied().sum::<Decimal>(),
             pricing.time.values().copied().sum::<Decimal>(),
             pricing.full_reduce.values().copied().sum::<Decimal>(),
+            pricing.member.values().copied().sum::<Decimal>(),
         );
         let mut shop_groups: BTreeMap<i32, Vec<&Cart>> = BTreeMap::new();
         let mut store_amounts: BTreeMap<i32, Decimal> = BTreeMap::new();
@@ -346,13 +347,22 @@ impl CheckService {
             .unwrap_or(PAYMENT_TYPE_ONLINE);
         let flow_type = param.flow_type.unwrap_or(1);
 
-        // —— 运费模板 ——
+        // —— 运费模板（会员包邮整单免运费，原版有）——
+        let member_free_shipping = match user.as_ref() {
+            Some(u) => {
+                crate::member::member_benefit::MemberBenefitService::new(self.repos.clone())
+                    .resolve_free_shipping(user_id, u.rank_id)
+                    .await?
+            }
+            None => false,
+        };
         let mut shipping = calculate_shipping(
             &self.repos,
             &carts,
             &products,
             &region_ids,
             param.delivery_type,
+            member_free_shipping,
         )
         .await?;
 
@@ -368,7 +378,9 @@ impl CheckService {
         } else {
             HashMap::new()
         };
-        if is_local_delivery {
+        // 会员包邮时同城基础运费亦不改写（包邮承诺优先于同城配置；
+        // 起送价判定不受包邮影响，仍按 is_local_delivery 走）
+        if is_local_delivery && !member_free_shipping {
             apply_local_delivery_fees(
                 &self.repos,
                 &local_cfgs,
@@ -731,6 +743,7 @@ impl CheckService {
             let store_groupon_amount = pricing.groupon.get(shop_id).copied().unwrap_or_default();
             let store_full_reduce = pricing.full_reduce.get(shop_id).copied().unwrap_or_default();
             let store_time_amount = pricing.time.get(shop_id).copied().unwrap_or_default();
+            let store_member_amount = pricing.member.get(shop_id).copied().unwrap_or_default();
             cart_list.push(CheckCartByStoreVO {
                 shop_id: *shop_id,
                 shop_title: if *shop_id == 0 {
@@ -756,7 +769,8 @@ impl CheckService {
                         + store_seckill_amount
                         + store_groupon_amount
                         + store_full_reduce
-                        + store_time_amount,
+                        + store_time_amount
+                        + store_member_amount,
                     ..Default::default()
                 },
                 used_promotions: Vec::new(),
@@ -790,7 +804,8 @@ impl CheckService {
                 + seckill_total
                 + groupon_total
                 + full_reduce_total
-                + time_discount_total,
+                + time_discount_total
+                + member_total,
             discount_after: Some((product_amount - coupons.total).max(Decimal::ZERO).to_string()),
             total_count: total_quantity,
             discount_coupon_amount: coupons.total,
@@ -799,7 +814,11 @@ impl CheckService {
             discount_product_promotion_amount: groupon_total,
             discount_discount_amount: full_reduce_total,
             discount_time_discount_amount: time_discount_total,
-            discount_amount: seckill_total + groupon_total + full_reduce_total + time_discount_total,
+            discount_amount: seckill_total
+                + groupon_total
+                + full_reduce_total
+                + time_discount_total
+                + member_total,
             shipping_fee: shipping.total,
             store_shipping_fee: shipping.per_store,
             total_amount,
@@ -1637,6 +1656,8 @@ pub(crate) struct CartActivityPricing {
     pub groupon: BTreeMap<i32, Decimal>,
     pub time: BTreeMap<i32, Decimal>,
     pub full_reduce: BTreeMap<i32, Decimal>,
+    /// 会员等级折扣优惠（原版有 · MemberBenefit resolveDiscount），逐店分桶。
+    pub member: BTreeMap<i32, Decimal>,
     pub gifts: Vec<AppliedGift>,
 }
 
@@ -1656,6 +1677,23 @@ pub(crate) async fn price_cart_activities(
     let seckill = load_seckill_prices(repos, carts, now).await?;
     let groupon = load_groupon_prices(repos, carts, i64::from(now)).await?;
     let time = crate::marketing::time_discount::TimeDiscountService::new(repos.clone());
+    // 会员权益（原版有 · v6 MemberBenefitService.resolveDiscount）：
+    // 等级折扣先套基础价，活动价再与其取低（同 v6 getProductFinalPrice
+    // 先折扣后促销的口径）；批发线/积分兑换线不套（v6 同守卫）。
+    let rank_id = repos
+        .member
+        .user
+        .find_by_id(user_id)
+        .await?
+        .map(|u| u.rank_id);
+    let member_discount = match rank_id {
+        Some(rid) => {
+            crate::member::member_benefit::MemberBenefitService::new(repos.clone())
+                .resolve_discount(user_id, rid)
+                .await?
+        }
+        None => None,
+    };
     for cart in carts {
         // 代客跨店履约行（我方新增）：履约门店价即最终价，不叠加任何
         // 活动价/满减，优惠分桶记 0。overrides 为空时不进此分支。
@@ -1666,7 +1704,16 @@ pub(crate) async fn price_cart_activities(
             }
         }
         let sku = super::cart::cart_line_sku(skus, cart);
-        let base_price = super::cart::cart_base_price(products.get(&cart.product_id), sku, cart);
+        let raw_base_price =
+            super::cart::cart_base_price(products.get(&cart.product_id), sku, cart);
+        let base_price = if cart.is_wholesale_line == 1 || cart.r#type == CART_TYPE_EXCHANGE {
+            raw_base_price
+        } else {
+            nextrade_core::models::member::member_benefit::apply_discount(
+                raw_base_price,
+                member_discount,
+            )
+        };
         let seckill_item = seckill
             .get(&(cart.product_id, cart.sku_id.unwrap_or(0)))
             .or_else(|| seckill.get(&(cart.product_id, 0)));
@@ -1682,6 +1729,8 @@ pub(crate) async fn price_cart_activities(
             .unwrap_or(activity_price)
             .min(activity_price);
         let quantity = Decimal::from(cart.quantity.max(1));
+        *result.member.entry(cart.shop_id).or_default() +=
+            (raw_base_price - base_price).max(Decimal::ZERO) * quantity;
         let activity_discount = (base_price - activity_price) * quantity;
         let by_shop = if groupon_item.is_some() {
             &mut result.groupon
@@ -1692,12 +1741,6 @@ pub(crate) async fn price_cart_activities(
         *result.time.entry(cart.shop_id).or_default() += (activity_price - final_price) * quantity;
         result.prices.insert(cart.cart_id, final_price);
     }
-    let rank_id = repos
-        .member
-        .user
-        .find_by_id(user_id)
-        .await?
-        .map(|u| u.rank_id);
     // 跨店履约行不参与满减/满赠（履约价即最终价）：从满减入参中剔除。
     let fr_carts: Vec<Cart>;
     let fr_input: &[Cart] = match line_price_overrides {
@@ -1959,11 +2002,14 @@ pub(crate) async fn calculate_shipping(
     products: &HashMap<i32, Product>,
     region_ids: &[i32],
     delivery_type: Option<i32>,
+    member_free_shipping: bool,
 ) -> Result<ShippingCalc> {
     let mut per_store: HashMap<i32, Decimal> = HashMap::new();
     let mut total = Decimal::ZERO;
-    // 自提/虚拟发货不收运费
-    if delivery_type == Some(2) {
+    // 自提/虚拟发货不收运费；会员包邮（原版有 · v6
+    // MemberBenefitService.resolveFreeShipping，结算整单免运费，
+    // v6 getShippingFee 中 freeShipping 时逐店 continue 同口径）
+    if delivery_type == Some(2) || member_free_shipping {
         for cart in carts {
             per_store.entry(cart.shop_id).or_insert(Decimal::ZERO);
         }

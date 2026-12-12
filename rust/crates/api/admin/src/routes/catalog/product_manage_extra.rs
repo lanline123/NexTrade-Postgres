@@ -18,13 +18,19 @@
 //! | `POST /product/product/getParticiple` | jwt+perm | **未迁移**（ES 分词） |
 //! | `POST /product/product/initAllToEs` | jwt+perm | **未迁移**（ES 客户端） |
 //! | `GET  /product/product/post` | jwt+perm | **未迁移**（短链/小程序码） |
+//! | `GET  /product/product/auditQueue/list` | govern+productAuditManage | 已实现 |
+//! | `GET  /product/product/auditQueue/detail` | govern+productAuditManage | 已实现 |
+//! | `POST /product/product/auditQueue/audit` | govern+productAuditModifyManage | 已实现 |
+//! | `POST /product/product/auditQueue/batchApprove` | govern+productAuditModifyManage | 已实现 |
 //!
-//! > 权限矩阵未实现（仅 `require_auth`）；权限码见契约。
+//! 审核队列照 v6 `ProductAuditQueueController`：权限登记在
+//! supplemental 表，另加治理平台门（`isGovernPlatform`：治理模式 +
+//! 平台账号，经营模式/商户账号直达一律 403 通用文案）。
 
 use axum::{
     extract::{Query, State},
     routing::{get, post},
-    Json, Router,
+    Extension, Json, Router,
 };
 use serde::Deserialize;
 use nextrade_core::models::catalog::product_manage_extra::{
@@ -32,12 +38,15 @@ use nextrade_core::models::catalog::product_manage_extra::{
     ProductRecycleDTO, ProductSkuListQuery, ProductUpdateFieldDTO,
 };
 use nextrade_core::types::PageResult;
-use nextrade_security::web::{ok, ApiResult};
+use nextrade_core::Error;
+use nextrade_security::web::{ok, ApiResult, AuthUser};
+use nextrade_services::catalog::product_manage_extra::AuditQueueQuery;
+use nextrade_services::system::platform_mode;
 
 use crate::AdminState;
 
-/// 本文件 12 条路由（去 `/adminapi` 前缀的路径 + 原 Java handler）。
-const ROUTE_TABLE: [(&str, &str, &str); 12] = [
+/// 本文件 16 条路由（去 `/adminapi` 前缀的路径 + 原 Java handler）。
+const ROUTE_TABLE: [(&str, &str, &str); 16] = [
     (
         "GET",
         "/product/product/getWaitingCheckedCount",
@@ -90,6 +99,26 @@ const ROUTE_TABLE: [(&str, &str, &str); 12] = [
         "ProductController.initAllToEs",
     ),
     ("GET", "/product/product/post", "ProductController.post"),
+    (
+        "GET",
+        "/product/product/auditQueue/list",
+        "ProductAuditQueueController.list",
+    ),
+    (
+        "GET",
+        "/product/product/auditQueue/detail",
+        "ProductAuditQueueController.detail",
+    ),
+    (
+        "POST",
+        "/product/product/auditQueue/audit",
+        "ProductAuditQueueController.audit",
+    ),
+    (
+        "POST",
+        "/product/product/auditQueue/batchApprove",
+        "ProductAuditQueueController.batchApprove",
+    ),
 ];
 
 /// 管理端商品剩余路由（挂载于 `/adminapi` 下）。
@@ -111,6 +140,13 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/product/product/getParticiple", post(get_participle))
         .route("/product/product/initAllToEs", post(init_all_to_es))
         .route("/product/product/post", get(post_page))
+        .route("/product/product/auditQueue/list", get(audit_queue_list))
+        .route("/product/product/auditQueue/detail", get(audit_queue_detail))
+        .route("/product/product/auditQueue/audit", post(audit_queue_audit))
+        .route(
+            "/product/product/auditQueue/batchApprove",
+            post(audit_queue_batch_approve),
+        )
 }
 
 /// 本文件已实现路由（用于 `/openapi/coverage` 覆盖率统计）。
@@ -223,6 +259,109 @@ async fn audit_again(
     Query(q): Query<AuditAgainQuery>,
 ) -> ApiResult<bool> {
     ok(state.catalog.product_manage_extra.audit_again(q.id).await?)
+}
+
+/// 治理平台门（v6 `isGovernPlatform`）：治理模式 + 平台账号。
+/// 判定在权限中间件之后（无权限者先吃点名 403），拒绝回通用文案
+/// 不泄漏治理口径；与 R3 govern_guard 衔接：队列写路径须在 R3
+/// GOVERN_ACTIONS 放行（见 REPORT-c 合并注意）。
+async fn ensure_govern_platform(state: &AdminState, auth: &AuthUser) -> Result<(), Error> {
+    let effective = platform_mode::load_effective(&state.repos.pool).await;
+    if auth.is_platform() && platform_mode::is_govern(&effective) {
+        Ok(())
+    } else {
+        Err(Error::Forbidden("权限不足".into()))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AuditQueueListQuery {
+    page: Option<i64>,
+    size: Option<i64>,
+    keyword: Option<String>,
+    check_status: Option<i32>,
+    shop_id: Option<i32>,
+    category_id: Option<i32>,
+    brand_id: Option<i32>,
+}
+
+/// `GET /adminapi/product/product/auditQueue/list`
+async fn audit_queue_list(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<AuditQueueListQuery>,
+) -> ApiResult<serde_json::Value> {
+    ensure_govern_platform(&state, &auth).await?;
+    let query = AuditQueueQuery {
+        page: q.page.unwrap_or(1),
+        size: q.size.unwrap_or(20),
+        keyword: q.keyword,
+        check_status: q.check_status,
+        shop_id: q.shop_id,
+        category_id: q.category_id,
+        brand_id: q.brand_id,
+    };
+    ok(state
+        .catalog
+        .product_manage_extra
+        .audit_queue_list(&query)
+        .await?)
+}
+
+/// `GET /adminapi/product/product/auditQueue/detail?id=`
+async fn audit_queue_detail(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<AuditAgainQuery>,
+) -> ApiResult<serde_json::Value> {
+    ensure_govern_platform(&state, &auth).await?;
+    if q.id <= 0 {
+        return Err(Error::Validation("商品id不能为空".into()));
+    }
+    ok(state
+        .catalog
+        .product_manage_extra
+        .audit_queue_detail(q.id)
+        .await?)
+}
+
+/// `POST /adminapi/product/product/auditQueue/audit`（通过/驳回，
+/// 与单审同落点：上架方式按平台设置，队列标记由仓储置位）。
+async fn audit_queue_audit(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(dto): Json<ProductAuditDTO>,
+) -> ApiResult<bool> {
+    ensure_govern_platform(&state, &auth).await?;
+    if dto.id <= 0
+        || dto
+            .check_reason
+            .as_deref()
+            .is_some_and(|r| r.chars().count() > 255)
+    {
+        return Err(Error::Validation("审核参数无效".into()));
+    }
+    ok(state.catalog.product_manage_extra.audit(&dto).await?)
+}
+
+#[derive(Debug, Deserialize)]
+struct BatchApproveDTO {
+    ids: Vec<i32>,
+}
+
+/// `POST /adminapi/product/product/auditQueue/batchApprove`
+async fn audit_queue_batch_approve(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(dto): Json<BatchApproveDTO>,
+) -> ApiResult<Vec<serde_json::Value>> {
+    ensure_govern_platform(&state, &auth).await?;
+    ok(state
+        .catalog
+        .product_manage_extra
+        .audit_queue_batch_approve(&dto.ids)
+        .await?)
 }
 
 #[derive(Debug, Deserialize)]

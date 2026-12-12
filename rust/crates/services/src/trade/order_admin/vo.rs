@@ -233,6 +233,8 @@ pub(super) fn build_vo(input: VoInput<'_>) -> OrderVO {
         // 资金模式快照由 list/detail 在 build_vo 后回填（默认门店入账）
         fund_mode: 1,
         fund_mode_name: "门店入账".to_string(),
+        // 多包裹由 detail 在 build_vo 后回填（列表恒空）
+        shipments: Vec::new(),
     }
 }
 

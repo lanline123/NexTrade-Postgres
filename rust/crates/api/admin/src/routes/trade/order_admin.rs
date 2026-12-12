@@ -73,10 +73,10 @@ use nextrade_security::web::{ok, ApiResult, AppError, AuthUser, TenantContext};
 
 use crate::AdminState;
 
-/// 订单管理域全部 35 条路由（`/adminapi` 前缀之后 + 原 Java 方法名）。
+/// 订单管理域全部 38 条路由（35 条原 Java + 3 条多包裹 C-MID-B）（`/adminapi` 前缀之后 + 原 Java 方法名）。
 /// 最后一条 `writeOff` 来自新版管理端前端契约（Java `OrderController`
 /// 未含该端点，见 `view/admin/src/api/order/order.ts#writeOffOrder`）。
-const ROUTE_TABLE: [(&str, &str, &str); 35] = [
+const ROUTE_TABLE: [(&str, &str, &str); 38] = [
     ("GET", "/order/order/list", "OrderController.list"),
     (
         "GET",
@@ -224,6 +224,13 @@ const ROUTE_TABLE: [(&str, &str, &str); 35] = [
         "OrderController.downloadDeliverTemplate",
     ),
     ("POST", "/order/order/writeOff", "OrderController.writeOff"),
+    ("GET", "/order/order/shipments", "OrderShipmentController.list"),
+    ("POST", "/order/order/shipment/add", "OrderShipmentController.add"),
+    (
+        "POST",
+        "/order/order/shipment/revoke",
+        "OrderShipmentController.revoke",
+    ),
 ];
 
 /// 订单管理域路由（挂载于 `/adminapi` 下，外层统一套 `require_auth`）。
@@ -257,6 +264,9 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/order/order/saveExportItem", post(save_export_item))
         .route("/order/order/orderExport", get(order_export))
         .route("/order/order/shippingInfo", get(shipping_info))
+        .route("/order/order/shipments", get(order_shipments))
+        .route("/order/order/shipment/add", post(order_shipment_add))
+        .route("/order/order/shipment/revoke", post(order_shipment_revoke))
         .route(
             "/order/order/getOrderPageConfig",
             get(get_order_page_config),
@@ -886,6 +896,59 @@ async fn shipping_info(
     ok(state.trade.order_admin.shipping_info(q.id, auth.id).await?)
 }
 
+/// `GET /adminapi/order/order/shipments?id=`：多包裹列表（C-MID-B，
+/// 家族聚合、包裹优先、存量快照回落）。
+async fn order_shipments(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<IdQuery>,
+) -> ApiResult<Vec<nextrade_core::models::trade::order_admin::OrderShipmentVO>> {
+    ensure_order_access(&state, &auth, q.id).await?;
+    ok(
+        nextrade_services::trade::order_shipment::OrderShipmentService::new(
+            state.repos.clone(),
+        )
+        .list_family(q.id)
+        .await?,
+    )
+}
+
+/// `POST /adminapi/order/order/shipment/add`：已发货订单追加包裹
+/// （一单多运单），返回新包裹 id。
+async fn order_shipment_add(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<nextrade_services::trade::order_shipment::AddParcelParam>,
+) -> ApiResult<serde_json::Value> {
+    if let Some(id) = param.order_id {
+        ensure_order_access(&state, &auth, id).await?;
+    }
+    let shipment_id =
+        nextrade_services::trade::order_shipment::OrderShipmentService::new(
+            state.repos.clone(),
+        )
+        .add_parcel(&param, i64::from(auth.id))
+        .await?;
+    ok(serde_json::json!({ "shipmentId": shipment_id }))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RevokeShipmentBody {
+    shipment_id: i64,
+}
+
+/// `POST /adminapi/order/order/shipment/revoke`：撤回单个包裹。
+async fn order_shipment_revoke(
+    State(state): State<AdminState>,
+    Json(body): Json<RevokeShipmentBody>,
+) -> ApiResult<()> {
+    nextrade_services::trade::order_shipment::OrderShipmentService::new(state.repos.clone())
+        .revoke_parcel(body.shipment_id)
+        .await?;
+    ok(())
+}
+
 /// `GET /adminapi/order/order/getOrderPageConfig`：订单列表页配置。
 async fn get_order_page_config(State(state): State<AdminState>) -> ApiResult<OrderPageConfigVO> {
     ok(state.trade.order_admin.order_page_config().await?)
@@ -1008,7 +1071,7 @@ mod tests {
     #[test]
     fn implemented_routes_match_java_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 35, "订单管理域共 35 条接口");
+        assert_eq!(docs.len(), 38, "订单管理域共 38 条接口");
         assert_eq!(docs.len(), ROUTE_TABLE.len());
 
         let expected = [
@@ -1201,7 +1264,7 @@ mod tests {
         assert_eq!(unique.len(), docs.len(), "implemented_routes() 存在重复项");
     }
 
-    /// `routes()` 注册的路径必须与 [`ROUTE_TABLE`] 完全一致（35/35）。
+    /// `routes()` 注册的路径必须与 [`ROUTE_TABLE`] 完全一致（38/38）。
     #[test]
     fn routes_registers_all_table_paths() {
         let registered = [
@@ -1240,6 +1303,9 @@ mod tests {
             ("POST", "/order/order/getBatchDeliverImportErrorData"),
             ("GET", "/order/order/downloadDeliverTemplate"),
             ("POST", "/order/order/writeOff"),
+            ("GET", "/order/order/shipments"),
+            ("POST", "/order/order/shipment/add"),
+            ("POST", "/order/order/shipment/revoke"),
         ];
         assert_eq!(registered.len(), ROUTE_TABLE.len());
         for (method, path) in registered {

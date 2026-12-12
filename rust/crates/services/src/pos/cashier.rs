@@ -340,6 +340,24 @@ impl PosCashierService {
         if dto.money <= Decimal::ZERO {
             return Err(Error::Validation("充值金额必须大于 0".into()));
         }
+        // 现金口径（C-LOW-3，照 v6）：现金充值校验实收−找零=充值额，
+        // 校验在余额入账前，金额不对整单拒绝、不先入账后补日志。
+        let is_cash = dto
+            .pay_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map_or(true, |t| t == "cash");
+        let cash_amount = dto.cash_amount.unwrap_or(dto.money);
+        let cash_change = dto.cash_change_amount.unwrap_or(Decimal::ZERO);
+        if is_cash {
+            nextrade_core::models::payment::user_cash_log::validate_cash(
+                cash_amount,
+                cash_change,
+                dto.money,
+            )
+            .map_err(Error::Validation)?;
+        }
         let user = self
             .repos
             .member
@@ -393,7 +411,28 @@ impl PosCashierService {
             status: 1,
             ..Default::default()
         };
-        self.repos.payment.user_recharge_order.insert(&order).await
+        let order_id = self.repos.payment.user_recharge_order.insert(&order).await?;
+        if is_cash {
+            // 现金日志（C-LOW-3）：与余额日志分工——此处记柜台
+            // 实收/找零供现金对账，余额增减已由上方 balance_log 记。
+            // 写入失败不回滚已入账充值（日志可由管理端补录），只告警。
+            if let Err(e) = crate::payment::user_cash_log::UserCashLogService::new(
+                self.repos.clone(),
+            )
+            .record(
+                order_id,
+                nextrade_core::models::payment::user_cash_log::CASH_ORDER_TYPE_RECHARGE,
+                dto.user_id,
+                cash_amount,
+                cash_change,
+                dto.money,
+            )
+            .await
+            {
+                tracing::warn!("POS 现金充值现金日志写入失败 order={order_id} err={e}");
+            }
+        }
+        Ok(order_id)
     }
 
     /// 最近订单备注（POS 收银台展示）。

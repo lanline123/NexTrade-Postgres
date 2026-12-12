@@ -18,8 +18,9 @@ interface RequestOptions {
   previewId?: number;
   revalidate?: number;
   /** 非默认语言短码（`serverDecorateLocaleCode()`）：带 `X-Locale-Code` 头让后端
-   * 解析装修语言子页，并改走 no-store（不进跨访客共享 Data Cache，防语言串味）。
-   * 缺省/默认语言时行为与既往逐字一致。 */
+   * 解析装修语言子页；语言同时并入 URL 查询串进 Data Cache 键（A 方案，
+   * 2026-12-13 定案），非默认语言与默认同享 60s 共享缓存+发布秒失效，
+   * 键含语言防串味。缺省/默认语言时行为与既往逐字一致。 */
   localeCode?: string;
 }
 
@@ -48,11 +49,14 @@ export const HOME_DECORATE_TAG = 'home-decorate';
 export async function getHomeDecorate(options: RequestOptions = {}): Promise<HomeDecorateResponse> {
   const params = new URLSearchParams();
   if (options.previewId) params.set('previewId', String(options.previewId));
+  // A 方案：语言并入 URL 进 Data Cache 键（后端 Query 忽略未知参数，语言仍以
+  // X-Locale-Code 头为准解析子页）；preview 仍 no-store 不进共享缓存。
+  if (!options.previewId && options.localeCode) params.set('locale', options.localeCode);
   const query = params.toString() ? `?${params.toString()}` : '';
   const localeHeaders = options.localeCode ? { 'X-Locale-Code': options.localeCode } : undefined;
   const response = await fetch(`${SERVER_API_BASE}/api/home/home/pcIndex${query}`, {
     ...(localeHeaders ? { headers: localeHeaders } : {}),
-    ...(options.previewId || localeHeaders
+    ...(options.previewId
       ? { cache: 'no-store' as const }
       : { next: { revalidate: options.revalidate ?? 60, tags: [HOME_DECORATE_TAG] } }),
   });
@@ -300,15 +304,18 @@ export async function getIntegralName(fallback = '积分'): Promise<string> {
 }
 
 /** PC 公共头部：通常已经包含在 pageModule.pcHeader 中，此接口用于独立刷新。
- * `localeCode` 非默认语言时带 `X-Locale-Code` 解析头部所属首页的语言子页并走
- * no-store（口径同 getHomeDecorate）。正式模式同挂 HOME_DECORATE_TAG，装修
+ * `localeCode` 非默认语言时带 `X-Locale-Code` 解析头部所属首页的语言子页，
+ * 语言并入 URL 进缓存键（口径同 getHomeDecorate）。正式模式同挂 HOME_DECORATE_TAG，装修
  * 发布失效时头部配置一并刷新（HP-09）。 */export async function getPcHeader(previewId?: number, localeCode?: string): Promise<Record<string, unknown> | null> {
-  const query = previewId ? `?previewId=${previewId}` : '';
+  const params = new URLSearchParams();
+  if (previewId) params.set('previewId', String(previewId));
+  else if (localeCode) params.set('locale', localeCode);
+  const query = params.toString() ? `?${params.toString()}` : '';
   const localeHeaders = localeCode ? { 'X-Locale-Code': localeCode } : undefined;
   const [headerResponse, configResponse] = await Promise.all([
     fetch(`${SERVER_API_BASE}/api/home/home/pcHeader${query}`, {
       ...(localeHeaders ? { headers: localeHeaders } : {}),
-      ...(previewId || localeHeaders ? { cache: 'no-store' as const } : { next: { revalidate: 60, tags: [HOME_DECORATE_TAG] } }),
+      ...(previewId ? { cache: 'no-store' as const } : { next: { revalidate: 60, tags: [HOME_DECORATE_TAG] } }),
     }),
     fetch(`${SERVER_API_BASE}/api/common/config/base`, {
       next: { revalidate: 300 },

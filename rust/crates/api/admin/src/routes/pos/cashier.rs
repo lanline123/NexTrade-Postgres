@@ -1313,6 +1313,26 @@ async fn order_pay_create(
 ) -> ApiResult<serde_json::Value> {
     // 线下收银：直接记已支付（pay_type=cash 默认）；线上支付需联调后接支付网关
     let pay_type = dto.pay_type.clone().unwrap_or_else(|| "cash".into());
+    // 现金日志（C-LOW-3）：现金支付且传实收时落 user_cash_log
+    // （order_type=2），净额校验对订单应收，不符整单拒绝。
+    if pay_type == "cash" {
+        if let Some(cash) = dto.cash_amount {
+            state
+                .payment
+                .user_cash_log
+                .record_by_dto(
+                    &nextrade_core::models::payment::user_cash_log::UserCashLogRecordDTO {
+                        order_id: Some(dto.order_id),
+                        order_type: Some(
+                            nextrade_core::models::payment::user_cash_log::CASH_ORDER_TYPE_ORDER,
+                        ),
+                        cash_amount: Some(cash),
+                        cash_change_amount: dto.cash_change_amount,
+                    },
+                )
+                .await?;
+        }
+    }
     ok(serde_json::json!({
         "orderId": dto.order_id,
         "payType": pay_type,

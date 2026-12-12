@@ -7,8 +7,12 @@
 //! 其余未登记端点一律 403 并告警。新端点准入：重跑
 //! `tools/compat/gen_admin_permissions.py` 登记，对账测试未登记即红。
 //!
-//! 拒绝响应与 Java `JwtAccessDeniedHandler` 一致：HTTP 403 +
-//! `{"code":1001,"msg":"参数校验异常"}`。
+//! 拒绝响应：HTTP 403 + `{"code":1001,"msg":...}`。已登记端点权限
+//! 不足时照 v6 `AuthorizationDeniedMessageResolver` 点名所需权限
+//! （中文菜单路径/操作名，见 `PermissionService::denied_message`，
+//! 不回权限码）；未登记默认拒绝与无身份仍回 Java
+//! `JwtAccessDeniedHandler` 的「参数校验异常」，不泄漏登记口径。
+//! 判定序不变：本层在治理写拦截（R3）外层，无权限者先吃本层 403。
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
@@ -56,7 +60,8 @@ pub async fn enforce(
     // 按令牌携带的店铺作用域解析；平台账号 shop_id 为空/0，不受影响。
     match permission.check_scoped(admin_id, shop_scope, required).await {
         Ok(true) => next.run(req).await,
-        Ok(false) => denied(),
+        // 点名所需权限（中文名优先，目录查不到回「尚未配置」口径）。
+        Ok(false) => denied_with(permission.denied_message(required).await),
         Err(e) => {
             tracing::warn!("权限校验失败: admin_id={admin_id} path={path} err={e}");
             denied()
@@ -111,11 +116,18 @@ pub fn required_permissions(method: &str, path: &str) -> Option<&'static [&'stat
         .map(|(_, _, perms)| *perms)
 }
 
-/// Java `JwtAccessDeniedHandler`：403 + code 1001。
+/// Java `JwtAccessDeniedHandler`：403 + code 1001（未登记/无身份/校验
+/// 异常的通用拒绝，不点名、不泄漏登记与治理口径）。
 fn denied() -> Response {
+    denied_with("参数校验异常".to_string())
+}
+
+/// 权限不足点名拒绝：403 + code 1001 + 点名文案（前端 api 层把
+/// `msg` 原样抛为 Error 提示，见 admin-semi `api.ts`）。
+fn denied_with(msg: String) -> Response {
     (
         StatusCode::FORBIDDEN,
-        Json(ApiResponse::<()>::fail(1001, "参数校验异常")),
+        Json(ApiResponse::<()>::fail(1001, msg)),
     )
         .into_response()
 }
@@ -128,6 +140,12 @@ mod tests {
     fn denied_body_matches_java() {
         let resp = denied();
         assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        // 点名拒绝同为 403（文案组装单测在 services::identity::permission）。
+        let named = denied_with(
+            "权限不足：当前账号没有「商品 / 商品审核」权限，请联系管理员在角色权限中开通"
+                .to_string(),
+        );
+        assert_eq!(named.status(), StatusCode::FORBIDDEN);
     }
 
     #[test]

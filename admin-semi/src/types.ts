@@ -7,6 +7,14 @@ export interface PageResult<T> {
 }
 
 export interface DashboardData {
+  /** 治理待办（v6 governTodos）：仅治理模式平台账号返回，逐项按
+   * 菜单权限出现/缺席；经营模式恒缺席。 */
+  governTodos?: {
+    pendingProductAudit?: number;
+    pendingBrandAudit?: number;
+    pendingRefundAudit?: number;
+    pendingMerchantApply?: number;
+  };
   awaitAfterSale: number;
   awaitComment: number;
   awaitPay: number;

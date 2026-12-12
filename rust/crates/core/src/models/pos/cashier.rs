@@ -116,6 +116,10 @@ pub struct PosRechargeCreateDTO {
     pub user_id: i32,
     pub money: Decimal,
     pub pay_type: Option<String>,
+    /// 现金实收（C-LOW-3，照 v6 POS 现金充值：cash = money + 找零；
+    /// 缺省按 cash=money、找零 0 记录现金日志）
+    pub cash_amount: Option<Decimal>,
+    pub cash_change_amount: Option<Decimal>,
 }
 
 // ————————————————————— 购物车 / 挂单 —————————————————————
@@ -315,6 +319,10 @@ pub struct PosProductQuery {
 pub struct PosOrderPayCreateDTO {
     pub order_id: i32,
     pub pay_type: Option<String>,
+    /// 现金实收/找零（C-LOW-3：pay_type=cash 且传实收时落现金日志，
+    /// 校验实收−找零=订单应收）
+    pub cash_amount: Option<Decimal>,
+    pub cash_change_amount: Option<Decimal>,
 }
 
 pub const POS_ADMIN_USER_FIELDS: [&str; 3] = ["username", "email", "is_using"];

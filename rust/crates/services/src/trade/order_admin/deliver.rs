@@ -362,6 +362,51 @@ impl OrderAdminService {
             return Err(Error::Conflict("订单状态已变更，请刷新后重试".into()));
         }
 
+        // 多包裹（C-MID-B）：本次发货落一条包裹（整单/部分发货同口径；
+        // 部分发货的剩余子单后续发货再落其包裹，家族聚合展示）。
+        // 包裹写失败不回滚发货主链（订单快照已更新，读面快照回落兜底），
+        // 但记 error 日志供排障（表未迁移为最常见因，部署先 SQL 后后端）。
+        {
+            let item_map: HashMap<i32, &OrderItem> =
+                items.iter().map(|it| (it.item_id, it)).collect();
+            let shipment_svc =
+                crate::trade::order_shipment::OrderShipmentService::new(self.repos.clone());
+            let create = crate::trade::order_shipment::ShipmentCreate {
+                order_id,
+                shop_id: order.shop_id,
+                shipping_method: method,
+                logistics_provider,
+                logistics_id,
+                logistics_name: logistics_name.clone(),
+                tracking_no: tracking_no.clone(),
+                bill_remark: param.bill_remark.clone().unwrap_or_default(),
+                shipping_time: i64::from(now),
+                source: crate::trade::order_shipment::SOURCE_MANUAL,
+                operator_type: "admin".to_string(),
+                operator_id: 0,
+                request_key: None,
+                items: plan
+                    .deliver
+                    .iter()
+                    .filter_map(|(item_id, qty)| {
+                        item_map.get(item_id).map(|it| {
+                            crate::trade::order_shipment::ShipmentItemCreate {
+                                order_item_id: *item_id,
+                                product_id: it.product_id,
+                                sku_id: it.sku_id,
+                                product_name: it.product_name.clone(),
+                                sku_data: Some(it.sku_data.clone()),
+                                quantity: *qty,
+                            }
+                        })
+                    })
+                    .collect(),
+            };
+            if let Err(e) = shipment_svc.create_shipment(&create).await {
+                tracing::error!("订单发货包裹落库失败 order_id={order_id}: {e}");
+            }
+        }
+
         // 发货后置动作：赠送积分（发货节点 Node 2）及向用户发送发货站内信通知
         let order_svc = crate::trade::order::OrderService::from_repos(self.repos.clone());
         if let Ok(Some(full_order)) = self.repos.trade.order.find_by_id(order_id).await {

@@ -507,6 +507,10 @@ export const navGroups: NavGroup[] = [
             "label": "商品列表"
           },
           {
+            "key": "productAuditManage",
+            "label": "商品审核"
+          },
+          {
             "key": "categoryManage",
             "label": "商品类目"
           },
@@ -1164,6 +1168,10 @@ export const navGroups: NavGroup[] = [
             "label": "对账单明细"
           },
           {
+            "key": "vendorSettlementManage",
+            "label": "供应商结算单"
+          },
+          {
             "key": "vendorWithdrawApplyManage",
             "label": "提现管理"
           },
@@ -1219,6 +1227,14 @@ export const navGroups: NavGroup[] = [
           {
             "key": "orderInvoiceManage",
             "label": "发票申请"
+          },
+          {
+            "key": "invoiceCorrectionManage",
+            "label": "更正审核"
+          },
+          {
+            "key": "invoiceSubjectManage",
+            "label": "开票主体"
           }
         ]
       },
@@ -1280,6 +1296,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "userBalanceLogManage",
             "label": "余额日志"
+          },
+          {
+            "key": "userCashLogManage",
+            "label": "现金日志"
           }
         ]
       },
@@ -1383,6 +1403,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "messageLogManage",
             "label": "站内信"
+          },
+          {
+            "key": "pushLogManage",
+            "label": "推送日志"
           }
         ]
       },
@@ -1518,6 +1542,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "baseReceiptManage",
             "label": "小票打印"
+          },
+          {
+            "key": "printLogManage",
+            "label": "打印日志"
           },
           {
             "key": "personalizedManage",
@@ -1666,6 +1694,10 @@ export const navGroups: NavGroup[] = [
             "label": "延迟任务"
           },
           {
+            "key": "logisticsApiLogManage",
+            "label": "物流接口日志"
+          },
+          {
             "key": "clientReleaseManage",
             "label": "客户端发版登记"
           },
@@ -1741,6 +1773,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "baseNoticeManage",
             "label": "通知设置"
+          },
+          {
+            "key": "mailTemplateManage",
+            "label": "邮件模板"
           },
           {
             "key": "messageTypeManage",
@@ -1875,6 +1911,7 @@ export const pageTitles: Record<string, string> = {
   "wechatLiveProduct": "直播商品",
   "videoNumber": "视频号列表",
   "products": "商品列表",
+  "productAuditManage": "商品审核",
   "upstreamSourceManage": "上游货源",
   "categoryManage": "商品类目",
   "brandManage": "商品品牌",
@@ -2026,6 +2063,11 @@ export const pageTitles: Record<string, string> = {
   "termMemberManage": "授信客户",
   "userInvoiceManage": "资质审核",
   "orderInvoiceManage": "发票申请",
+  "invoiceCorrectionManage": "更正审核",
+  "invoiceSubjectManage": "开票主体",
+  "pushLogManage": "推送日志",
+  "printLogManage": "打印日志",
+  "mailTemplateManage": "邮件模板",
   "depositSettingManage": "保证金设置",
   "depositRuleManage": "保证金规则",
   "depositPayeeAccountManage": "保证金账户",
@@ -2036,6 +2078,8 @@ export const pageTitles: Record<string, string> = {
   "refundLogManage": "退款日志",
   "payLogManage": "交易日志",
   "userBalanceLogManage": "余额日志",
+  "userCashLogManage": "现金日志",
+  "vendorSettlementManage": "供应商结算单",
   "deliveryFundSettingsManage": "配送设置",
   "serverFundSettingsManage": "服务设置",
   "staffFundWalletManage": "资金总览",
@@ -2121,6 +2165,7 @@ export const pageTitles: Record<string, string> = {
   "appVersionManage": "APP版本",
   "systemUpdate": "系统更新",
   "delayedTaskManage": "延迟任务",
+  "logisticsApiLogManage": "物流接口日志",
   "clientReleaseManage": "客户端发版登记",
   "regionManage": "地区管理",
   "friendLinksManage": "友情链接",

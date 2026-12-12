@@ -2,6 +2,8 @@
 
 pub mod ai_kefu;
 pub mod ai_knowledge;
+pub mod ai_unmatched;
+pub mod ai_shop_trial;
 pub mod im_config;
 pub mod im_message;
 pub mod im_servant;
@@ -23,6 +25,8 @@ pub fn merge_protected(state: &AdminState) -> Router<AdminState> {
         .merge(im_servant::routes(state))
         .merge(ai_kefu::routes(state))
         .merge(ai_knowledge::routes(state))
+        .merge(ai_unmatched::routes(state))
+        .merge(ai_shop_trial::routes(state))
         .layer(axum::middleware::from_fn(tenant_scope_layer))
 }
 
@@ -41,5 +45,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(im_servant::implemented_routes());
     out.extend(ai_kefu::implemented_routes());
     out.extend(ai_knowledge::implemented_routes());
+    out.extend(ai_unmatched::implemented_routes());
+    out.extend(ai_shop_trial::implemented_routes());
     out
 }

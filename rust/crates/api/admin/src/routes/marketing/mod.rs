@@ -32,6 +32,7 @@ pub mod salesman_material_category;
 pub mod salesman_order;
 pub mod salesman_product;
 pub mod salesman_shop;
+pub mod salesman_tmp_order;
 pub mod seckill;
 pub mod seckill_batch;
 pub mod sign_in_setting;
@@ -77,6 +78,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .merge(salesman_material::routes(state))
         .merge(salesman_material_category::routes(state))
         .merge(salesman_order::routes(state))
+        .merge(salesman_tmp_order::routes(state))
         .merge(salesman_product::routes(state))
         .merge(salesman_shop::routes(state))
         .merge(seckill::routes(state))
@@ -126,6 +128,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(salesman_material::implemented_routes());
     out.extend(salesman_material_category::implemented_routes());
     out.extend(salesman_order::implemented_routes());
+    out.extend(salesman_tmp_order::implemented_routes());
     out.extend(salesman_product::implemented_routes());
     out.extend(seckill::implemented_routes());
     out.extend(seckill_batch::implemented_routes());

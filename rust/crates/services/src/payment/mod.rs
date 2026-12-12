@@ -31,6 +31,8 @@ pub mod statement;
 pub mod sub_merchant;
 pub mod tax_rate;
 pub mod user_balance_log;
+pub mod user_cash_log;
+pub mod vendor_settlement;
 pub mod user_invoice;
 pub mod user_recharge_order;
 pub mod user_withdraw_apply;
@@ -76,4 +78,6 @@ pub struct Services {
     pub refund_apply_admin: Arc<refund_apply_admin::RefundApplyAdminService>,
     pub account_panel: Arc<account_panel::AccountPanelService>,
     pub credit_order: Arc<credit_order::CreditOrderService>,
+    pub vendor_settlement: Arc<vendor_settlement::VendorSettlementService>,
+    pub user_cash_log: Arc<user_cash_log::UserCashLogService>,
 }

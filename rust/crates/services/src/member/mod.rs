@@ -6,6 +6,7 @@ pub mod feedback;
 pub mod login;
 pub mod oauth_overseas;
 pub mod member_audience;
+pub mod member_benefit;
 pub mod member_lists;
 pub mod member_tag;
 pub mod member_tag_group;
@@ -58,6 +59,7 @@ pub struct Services {
     pub user_invoice_title: Arc<user_invoice_title::UserInvoiceTitleService>,
     pub user_price_inquiry: Arc<user_price_inquiry::UserPriceInquiryService>,
     pub member_audience: Arc<member_audience::MemberAudienceService>,
+    pub member_benefit: Arc<member_benefit::MemberBenefitService>,
     pub user_feedback_client: Arc<user_feedback_client::UserFeedbackClientService>,
     pub user_sign: Arc<user_sign::UserSignService>,
 }

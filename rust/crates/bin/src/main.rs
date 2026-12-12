@@ -170,6 +170,7 @@ use nextrade_services::member::user_message::UserMessageService;
 use nextrade_services::member::user_message_log::UserMessageLogService;
 use nextrade_services::member::user_points_log::UserPointsLogService;
 use nextrade_services::member::user_price_inquiry::UserPriceInquiryService;
+use nextrade_services::member::member_benefit::MemberBenefitService;
 use nextrade_services::member::user_rank::UserRankService;
 use nextrade_services::member::user_sign::UserSignService;
 use nextrade_services::merchant::admin_user_shop::AdminUserShopService;
@@ -203,6 +204,8 @@ use nextrade_services::payment::apple_pay_config::ApplePayConfigService;
 use nextrade_services::payment::balance_pay::BalancePayService;
 use nextrade_services::payment::category_fee_rule::CategoryFeeRuleService;
 use nextrade_services::payment::credit_order::CreditOrderService;
+use nextrade_services::payment::user_cash_log::UserCashLogService;
+use nextrade_services::payment::vendor_settlement::VendorSettlementService;
 use nextrade_services::payment::credit_settlement::CreditSettlementService;
 use nextrade_services::payment::credit_user::CreditUserService;
 use nextrade_services::payment::huifu::HuifuService;
@@ -624,6 +627,7 @@ async fn main() -> anyhow::Result<()> {
         gift_order: gift_order.clone(),
         kitchen: kitchen.clone(),
         parcel_invoice: Arc::new(nextrade_services::trade::parcel_invoice::ParcelInvoiceService::new(repos.clone())),
+        invoice_chain: Arc::new(nextrade_services::trade::invoice_chain::InvoiceChainService::new(repos.clone())),
     });
     let merchant_application = Arc::new(MerchantApplicationService::new(repos.clone()));
     let category_fee_rule = Arc::new(CategoryFeeRuleService::new(repos.clone()));
@@ -652,6 +656,8 @@ async fn main() -> anyhow::Result<()> {
     let refund_apply_admin = Arc::new(RefundApplyAdminService::new(repos.clone()));
     let account_panel = Arc::new(AccountPanelService::new(repos.clone()));
     let credit_order = Arc::new(CreditOrderService::new(repos.clone()));
+    let vendor_settlement = Arc::new(VendorSettlementService::new(repos.clone()));
+    let user_cash_log = Arc::new(UserCashLogService::new(repos.clone()));
     // ---- payment 域 ----
     let payment = Arc::new(nextrade_services::payment::Services {
         balance_pay: balance_pay.clone(),
@@ -687,6 +693,8 @@ async fn main() -> anyhow::Result<()> {
         refund_apply_admin: refund_apply_admin.clone(),
         account_panel: account_panel.clone(),
         credit_order: credit_order.clone(),
+        vendor_settlement: vendor_settlement.clone(),
+        user_cash_log: user_cash_log.clone(),
     });
     let groupon_promotion = Arc::new(GrouponPromotionService::new(repos.clone()));
     let coupon_manage = Arc::new(CouponManageService::new(repos.clone()));
@@ -777,6 +785,7 @@ async fn main() -> anyhow::Result<()> {
     let user_invoice_title = Arc::new(UserInvoiceTitleService::new(repos.clone()));
     let user_price_inquiry = Arc::new(UserPriceInquiryService::new(repos.clone()));
     let member_audience = Arc::new(MemberAudienceService::new(repos.clone()));
+    let member_benefit = Arc::new(MemberBenefitService::new(repos.clone()));
     let user_feedback_client = Arc::new(UserFeedbackClientService::new(repos.clone()));
     let user_sign = Arc::new(UserSignService::new(repos.clone()));
     // ---- member 域 ----
@@ -805,6 +814,7 @@ async fn main() -> anyhow::Result<()> {
         user_invoice_title: user_invoice_title.clone(),
         user_price_inquiry: user_price_inquiry.clone(),
         member_audience: member_audience.clone(),
+        member_benefit: member_benefit.clone(),
         user_feedback_client: user_feedback_client.clone(),
         user_sign: user_sign.clone(),
     });

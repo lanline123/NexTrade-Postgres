@@ -1,6 +1,7 @@
 //! logistics 领域服务。
 
 pub mod kdniao;
+pub mod logistics_api_log;
 pub mod kuaidi100;
 pub mod logistics_company;
 pub mod logistics_company_config;

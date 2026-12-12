@@ -347,6 +347,20 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
                 { label: t('待付款订单'), value: data?.awaitPay ?? 0, page: 'orders' as PageKey, icon: <IconCreditCard /> },
                 { label: t('待审核售后'), value: data?.awaitAfterSale ?? 0, page: 'aftersales' as PageKey, icon: <IconComment /> },
                 { label: t('待回复评价'), value: data?.awaitComment ?? 0, page: 'marketing' as PageKey, icon: <IconGift /> },
+                // 治理待办聚合（v6 governTodos）：后端仅治理平台按权限
+                // 逐项下发，缺席即不渲染；点卡直达对应审核面。
+                ...(data?.governTodos?.pendingProductAudit !== undefined
+                  ? [{ label: t('待审核商品'), value: data.governTodos.pendingProductAudit, page: 'productAuditManage' as PageKey, icon: <IconShoppingBag /> }]
+                  : []),
+                ...(data?.governTodos?.pendingBrandAudit !== undefined
+                  ? [{ label: t('待审核品牌'), value: data.governTodos.pendingBrandAudit, page: 'brandManage' as PageKey, icon: <IconGift /> }]
+                  : []),
+                ...(data?.governTodos?.pendingRefundAudit !== undefined
+                  ? [{ label: t('待审核退款'), value: data.governTodos.pendingRefundAudit, page: 'refundApplyManage' as PageKey, icon: <IconCreditCard /> }]
+                  : []),
+                ...(data?.governTodos?.pendingMerchantApply !== undefined
+                  ? [{ label: t('待审核入驻'), value: data.governTodos.pendingMerchantApply, page: 'applyManage' as PageKey, icon: <IconUser /> }]
+                  : []),
               ].map((item) => (
                 <button
                   className="todo-row"

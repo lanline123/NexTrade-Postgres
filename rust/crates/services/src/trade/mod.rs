@@ -15,7 +15,9 @@ pub mod order_admin;
 pub mod order_invoice_client;
 pub mod invoice_channel_jcsk;
 pub mod order_log;
+pub mod order_shipment;
 pub mod parcel_invoice;
+pub mod invoice_chain;
 pub mod order_split;
 pub mod proxy_hall;
 pub mod record_rate;
@@ -30,6 +32,7 @@ pub mod proxy_shopping_user_coupon;
 pub mod reservation;
 pub mod reschedule;
 pub mod settlement;
+pub mod shipment_fulfill_recheck;
 pub mod shop_order_config;
 pub mod user_order;
 pub mod wechat_shipping;
@@ -61,4 +64,5 @@ pub struct Services {
     pub gift_order: Arc<gift_order::GiftOrderService>,
     pub kitchen: Arc<kitchen::KitchenService>,
     pub parcel_invoice: Arc<parcel_invoice::ParcelInvoiceService>,
+    pub invoice_chain: Arc<invoice_chain::InvoiceChainService>,
 }

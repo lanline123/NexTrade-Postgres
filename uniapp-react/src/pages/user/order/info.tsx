@@ -17,7 +17,7 @@ import TigImage from "@/components/tig/tig-image/TigImage";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigNavbar from "@/components/tig/tig-navbar/TigNavbar";
 import PresaleCard from "./src/PresaleCard";
-import { getOrder, confirmReceipt, getShippingInfo, cancelPaidRefund } from "@/api/user/order";
+import { getOrder, confirmReceipt, getShippingInfo, getOrderShipments, cancelPaidRefund, type OrderShipment } from "@/api/user/order";
 import { regenerateGiftShareToken, cancelGiftOrder } from "@/api/order/gift";
 import { getKitchenInfo, urgeOrder, type KitchenInfoVO } from "@/api/order/kitchen";
 import { buyerDeliveryProgress } from "@/api/rider/rider";
@@ -56,6 +56,8 @@ export default function OrderInfo() {
     const [orderInfo, setOrderInfo] = useState<OrderInfoResponseItem>({} as OrderInfoResponseItem);
     const [itemsGroup, setItemsGroup] = useState<any[][]>([]);
     const [shippingInfo, setShippingInfo] = useState<ShippingInfoTrace[]>([]);
+    // 多包裹（C-MID-B）：>1 个包裹时逐包展示运单
+    const [parcels, setParcels] = useState<OrderShipment[]>([]);
     // 同城配送/上门服务派送进度（自营骑手 MVP，我方新增；无派送单时为 null 不渲染）
     const [deliveryProgress, setDeliveryProgress] = useState<any>(null);
     const [emptyText] = useState<string>("");
@@ -403,6 +405,15 @@ export default function OrderInfo() {
         }
     }
 
+    async function __getParcels() {
+        try {
+            const result = await getOrderShipments({ id: idRef.current });
+            setParcels(Array.isArray(result) ? result : []);
+        } catch {
+            setParcels([]);
+        }
+    }
+
     async function __getShippingInfo() {
         try {
             const result = await getShippingInfo({ id: idRef.current });
@@ -429,7 +440,7 @@ export default function OrderInfo() {
                 Taro.showLoading({
                     title: t("加载中")
                 });
-                void Promise.all([__getOrder(), __getShippingInfo(), __getDeliveryProgress()]);
+                void Promise.all([__getOrder(), __getShippingInfo(), __getDeliveryProgress(), __getParcels()]);
             } catch (error) {
                 console.error(error);
             }
@@ -444,7 +455,7 @@ export default function OrderInfo() {
             return;
         }
         if (idRef.current) {
-            void Promise.all([__getOrder(), __getShippingInfo(), __getDeliveryProgress()]);
+            void Promise.all([__getOrder(), __getShippingInfo(), __getDeliveryProgress(), __getParcels()]);
         }
     });
 
@@ -1348,6 +1359,22 @@ export default function OrderInfo() {
                                         <View className="shippingInfo-title">{t("物流信息")}</View>
                                     ) : null}
 
+                                    {parcels.length > 1 ? (
+                                        <View className="expressage-box">
+                                            <View className="expressage-info">
+                                                <View className="">{t("本订单共")} {parcels.length} {t("个包裹")}</View>
+                                                {parcels.map((parcel) => (
+                                                    <View key={`${parcel.orderId}-${parcel.shipmentId}-${parcel.shipmentNo}`} className="">
+                                                        {t("包裹")} {parcel.shipmentNo}：{parcel.logisticsName}
+                                                        {parcel.trackingNo ? ` · ${parcel.trackingNo}` : ""}
+                                                        {parcel.items.length > 0
+                                                            ? ` · ${parcel.items.map((i) => `${i.productName}×${i.quantity}`).join("、")}`
+                                                            : ""}
+                                                    </View>
+                                                ))}
+                                            </View>
+                                        </View>
+                                    ) : null}
                                     <View className="expressage-box">
                                         <View className="expressage-info">
                                             <View className="">{orderInfo.logisticsName}</View>

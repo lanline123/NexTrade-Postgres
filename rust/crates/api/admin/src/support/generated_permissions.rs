@@ -1978,6 +1978,56 @@ pub static PERMISSIONS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "POST",
+        "/adminapi/finance/orderInvoice/manualRed",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/executeRed",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/bookRed",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/cancelRed",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/correctionAudit",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/void",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/archive",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/orderInvoice/recheck",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/invoiceSubject/save",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
+        "/adminapi/finance/invoiceSubject/delete",
+        &["orderInvoiceUpdateManage"],
+    ),
+    (
+        "POST",
         "/adminapi/finance/payLog/batch",
         &["payLogBatchManage"],
     ),

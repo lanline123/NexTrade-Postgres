@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, InputNumber, Radio, RadioGroup, Switch, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Input, InputNumber, Radio, RadioGroup, Switch, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import { TrialCard } from './AiShopDataTrial';
 
 const { Text } = Typography;
 
@@ -148,6 +149,57 @@ export default function KefuAccessSettings() {
             <p className="auto-config-field-help">{t('仅人工优先时生效')}</p>
           </div>
         </div>
+        <div className="auto-config-field" data-search-target="config:botName">
+          <label>{t('AI 客服名称')}</label>
+          <div className="auto-config-control">
+            <Input
+              value={String(aiForm.botName ?? '')}
+              onChange={(v) => setAiForm((c) => ({ ...c, botName: v }))}
+              placeholder={t('如：智能客服小幕')}
+            />
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('AI 客服头像')}</label>
+          <div className="auto-config-control">
+            <Input
+              value={String(aiForm.botAvatar ?? '')}
+              onChange={(v) => setAiForm((c) => ({ ...c, botAvatar: v }))}
+              placeholder={t('头像图片 URL，留空用默认头像')}
+            />
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('欢迎语')}</label>
+          <div className="auto-config-control">
+            <TextArea
+              value={String(aiForm.welcomeText ?? '')}
+              onChange={(v) => setAiForm((c) => ({ ...c, welcomeText: v }))}
+              rows={2}
+              placeholder={t('买家进入客服时 AI 的第一句问候')}
+            />
+            <p className="auto-config-field-help">{t('常见问题取自 AI 知识库启用条目，在知识库页维护')}</p>
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('人工服务时间')}</label>
+          <div className="auto-config-control">
+            <Input
+              value={String(aiForm.humanHours ?? '')}
+              onChange={(v) => setAiForm((c) => ({ ...c, humanHours: v }))}
+              placeholder={t('如：09:00-21:00')}
+            />
+          </div>
+        </div>
+        <div className="auto-config-field">
+          <label>{t('展示服务时间')}</label>
+          <div className="auto-config-control">
+            <Switch
+              checked={aiForm.serviceTimeShow !== false}
+              onChange={(next) => setAiForm((c) => ({ ...c, serviceTimeShow: next }))}
+            />
+          </div>
+        </div>
         <div className="auto-config-field">
           <label>{t('人工会话冷却（分钟）')}</label>
           <div className="auto-config-control">
@@ -168,6 +220,7 @@ export default function KefuAccessSettings() {
           {t('保存 AI 接待设置')}
         </Button>
       </div>
+      <TrialCard settings={aiForm} />
     </Card>
   );
 }

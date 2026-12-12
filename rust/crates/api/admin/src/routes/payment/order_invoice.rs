@@ -31,7 +31,7 @@ use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
 use crate::AdminState;
 
 /// 本域 7 条路由（去掉 `/adminapi` 前缀后的路径 + 原 Java handler）。
-const ROUTE_TABLE: [(&str, &str, &str); 9] = [
+const ROUTE_TABLE: [(&str, &str, &str); 22] = [
     (
         "GET",
         "/finance/orderInvoice/list",
@@ -77,6 +77,19 @@ const ROUTE_TABLE: [(&str, &str, &str); 9] = [
         "/finance/orderInvoice/toManual",
         "OrderInvoiceController.toManual",
     ),
+    ("GET", "/finance/orderInvoice/redList", "InvoiceRedController.redList"),
+    ("POST", "/finance/orderInvoice/manualRed", "InvoiceRedController.manualRed"),
+    ("POST", "/finance/orderInvoice/executeRed", "InvoiceRedController.executeRed"),
+    ("POST", "/finance/orderInvoice/bookRed", "InvoiceRedController.bookRed"),
+    ("POST", "/finance/orderInvoice/cancelRed", "InvoiceRedController.cancelRed"),
+    ("POST", "/finance/orderInvoice/correctionAudit", "InvoiceCorrectionController.audit"),
+    ("POST", "/finance/orderInvoice/void", "OrderInvoiceController.void"),
+    ("POST", "/finance/orderInvoice/archive", "OrderInvoiceController.archive"),
+    ("GET", "/finance/orderInvoice/export", "InvoiceRecordExportController.export"),
+    ("POST", "/finance/orderInvoice/recheck", "InvoiceRecheckController.recheck"),
+    ("GET", "/finance/invoiceSubject/list", "InvoiceSellerSubjectController.list"),
+    ("POST", "/finance/invoiceSubject/save", "InvoiceSellerSubjectController.save"),
+    ("POST", "/finance/invoiceSubject/delete", "InvoiceSellerSubjectController.delete"),
 ];
 
 /// 发票申请域路由（挂载于 `/adminapi` 下，外层 `require_auth`）。
@@ -92,6 +105,20 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/finance/orderInvoice/batch", post(batch))
         .route("/finance/orderInvoice/autoIssue", post(auto_issue))
         .route("/finance/orderInvoice/toManual", post(to_manual))
+        .route("/finance/orderInvoice/redList", get(red_list))
+        .route("/finance/orderInvoice/manualRed", post(manual_red))
+        .route("/finance/orderInvoice/executeRed", post(execute_red))
+        .route("/finance/orderInvoice/bookRed", post(book_red))
+        .route("/finance/orderInvoice/cancelRed", post(cancel_red))
+        .route("/finance/orderInvoice/correctionList", get(correction_list))
+        .route("/finance/orderInvoice/correctionAudit", post(correction_audit))
+        .route("/finance/orderInvoice/void", post(void_invoice))
+        .route("/finance/orderInvoice/archive", post(archive))
+        .route("/finance/orderInvoice/export", get(export_csv))
+        .route("/finance/orderInvoice/recheck", post(recheck))
+        .route("/finance/invoiceSubject/list", get(subject_list))
+        .route("/finance/invoiceSubject/save", post(subject_save))
+        .route("/finance/invoiceSubject/delete", post(subject_delete))
 }
 
 /// 本模块已实现路由（覆盖率统计，完整契约路径）。
@@ -246,6 +273,235 @@ async fn to_manual(
     ok("已转手动开票")
 }
 
+// ————————————————— C-INV 发票全链 —————————————————
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RedParam {
+    id: Option<i32>,
+    red_id: Option<i64>,
+    amount: Option<rust_decimal::Decimal>,
+    reason: Option<String>,
+    red_invoice_no: Option<String>,
+}
+
+async fn red_list(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<IdQuery>,
+) -> ApiResult<Vec<nextrade_services::trade::invoice_chain::RedApplyVO>> {
+    ensure_invoice_access(&state, &auth, Some(q.id)).await?;
+    ok(state.trade.invoice_chain.red_list(q.id).await?)
+}
+
+async fn manual_red(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<RedParam>,
+) -> ApiResult<i64> {
+    let id = param.id.ok_or_else(|| {
+        AppError(nextrade_core::Error::Validation("发票ID不能为空".into()))
+    })?;
+    ok(state
+        .trade
+        .invoice_chain
+        .manual_red(auth.scoped_shop_id(), auth.id, id, param.amount, param.reason.as_deref().unwrap_or_default())
+        .await?)
+}
+
+async fn execute_red(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<RedParam>,
+) -> ApiResult<nextrade_services::trade::invoice_chain::RedApplyVO> {
+    let red_id = param.red_id.ok_or_else(|| {
+        AppError(nextrade_core::Error::Validation("红冲单ID不能为空".into()))
+    })?;
+    ok(state
+        .trade
+        .invoice_chain
+        .execute_red(auth.scoped_shop_id(), auth.id, red_id)
+        .await?)
+}
+
+async fn book_red(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<RedParam>,
+) -> ApiResult<nextrade_services::trade::invoice_chain::RedApplyVO> {
+    let red_id = param.red_id.ok_or_else(|| {
+        AppError(nextrade_core::Error::Validation("红冲单ID不能为空".into()))
+    })?;
+    ok(state
+        .trade
+        .invoice_chain
+        .book_red(red_id, param.red_invoice_no.as_deref().unwrap_or_default(), auth.id)
+        .await?)
+}
+
+async fn cancel_red(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<RedParam>,
+) -> ApiResult<&'static str> {
+    let red_id = param.red_id.ok_or_else(|| {
+        AppError(nextrade_core::Error::Validation("红冲单ID不能为空".into()))
+    })?;
+    state
+        .trade
+        .invoice_chain
+        .cancel_red(auth.scoped_shop_id(), auth.id, red_id)
+        .await?;
+    ok("红冲单已取消")
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorrectionListQuery {
+    status: Option<i32>,
+}
+
+async fn correction_list(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<CorrectionListQuery>,
+) -> ApiResult<Vec<nextrade_services::trade::invoice_chain::CorrectionVO>> {
+    ok(state
+        .trade
+        .invoice_chain
+        .correction_list(auth.scoped_shop_id(), q.status)
+        .await?)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorrectionAuditParam {
+    correction_id: i64,
+    approve: bool,
+    reason: Option<String>,
+}
+
+async fn correction_audit(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<CorrectionAuditParam>,
+) -> ApiResult<&'static str> {
+    state
+        .trade
+        .invoice_chain
+        .audit_correction(
+            auth.scoped_shop_id(),
+            auth.id,
+            param.correction_id,
+            param.approve,
+            param.reason.as_deref().unwrap_or_default(),
+        )
+        .await?;
+    ok("更正审核完成")
+}
+
+async fn void_invoice(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<RedParam>,
+) -> ApiResult<&'static str> {
+    let id = param.id.ok_or_else(|| {
+        AppError(nextrade_core::Error::Validation("发票ID不能为空".into()))
+    })?;
+    state
+        .trade
+        .invoice_chain
+        .void_invoice(auth.scoped_shop_id(), auth.id, id, param.reason.as_deref().unwrap_or_default())
+        .await?;
+    ok("发票已作废")
+}
+
+async fn archive(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<AutoIssueParam>,
+) -> ApiResult<&'static str> {
+    state
+        .trade
+        .invoice_chain
+        .archive(auth.scoped_shop_id(), auth.id, param.id)
+        .await?;
+    ok("发票已归档")
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExportQuery {
+    status: Option<i32>,
+    keyword: Option<String>,
+}
+
+async fn export_csv(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<ExportQuery>,
+) -> ApiResult<String> {
+    ok(state
+        .trade
+        .invoice_chain
+        .export_csv(auth.scoped_shop_id(), q.status, q.keyword.as_deref())
+        .await?)
+}
+
+async fn recheck(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<AutoIssueParam>,
+) -> ApiResult<nextrade_services::trade::invoice_chain::RecheckResult> {
+    ok(state
+        .trade
+        .invoice_chain
+        .recheck(auth.scoped_shop_id(), auth.id, param.id)
+        .await?)
+}
+
+async fn subject_list(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+) -> ApiResult<Vec<nextrade_services::trade::invoice_chain::SellerSubjectVO>> {
+    ok(state
+        .trade
+        .invoice_chain
+        .subject_list(auth.scoped_shop_id())
+        .await?)
+}
+
+async fn subject_save(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<nextrade_services::trade::invoice_chain::SellerSubjectParam>,
+) -> ApiResult<i64> {
+    ok(state
+        .trade
+        .invoice_chain
+        .subject_save(auth.scoped_shop_id(), &param)
+        .await?)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubjectDeleteParam {
+    id: i64,
+}
+
+async fn subject_delete(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<SubjectDeleteParam>,
+) -> ApiResult<&'static str> {
+    state
+        .trade
+        .invoice_chain
+        .subject_delete(auth.scoped_shop_id(), param.id)
+        .await?;
+    ok("开票主体已停用")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,7 +509,7 @@ mod tests {
     #[test]
     fn implemented_routes_match_java_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 9);
+        assert_eq!(docs.len(), 22);
         let expected = [
             ("GET", "/adminapi/finance/orderInvoice/list"),
             ("GET", "/adminapi/finance/orderInvoice/detail"),
@@ -289,6 +545,19 @@ mod tests {
             ("POST", "/finance/orderInvoice/batch"),
             ("POST", "/finance/orderInvoice/autoIssue"),
             ("POST", "/finance/orderInvoice/toManual"),
+            ("GET", "/finance/orderInvoice/redList"),
+            ("POST", "/finance/orderInvoice/manualRed"),
+            ("POST", "/finance/orderInvoice/executeRed"),
+            ("POST", "/finance/orderInvoice/bookRed"),
+            ("POST", "/finance/orderInvoice/cancelRed"),
+            ("POST", "/finance/orderInvoice/correctionAudit"),
+            ("POST", "/finance/orderInvoice/void"),
+            ("POST", "/finance/orderInvoice/archive"),
+            ("GET", "/finance/orderInvoice/export"),
+            ("POST", "/finance/orderInvoice/recheck"),
+            ("GET", "/finance/invoiceSubject/list"),
+            ("POST", "/finance/invoiceSubject/save"),
+            ("POST", "/finance/invoiceSubject/delete"),
         ];
         assert_eq!(paths.len(), ROUTE_TABLE.len());
         for (m, p) in paths {

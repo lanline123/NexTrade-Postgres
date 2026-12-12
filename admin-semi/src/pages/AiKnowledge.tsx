@@ -17,6 +17,8 @@ import ListPage from '../framework/ListPage';
 import type { ColumnConfig} from '../framework/types';
 import { apiDownload, apiGet, apiPost, apiUpload} from '../api';
 import { useI18n} from '../i18n';
+import AiUnmatchedPanel from './AiUnmatchedPanel';
+import { ShopDataCard} from './AiShopDataTrial';
 
 const { Text} = Typography;
 
@@ -152,6 +154,7 @@ render: (v: number) => (v === 1? <Tag color="green">{t('启用')}</Tag>: <Tag>{t
 
 return (
 <div>
+<ShopDataCard />
 <ListPage<KnowledgeRow>
 key={reloadKey}
 api="/im/aiKefu/knowledge/list"
@@ -344,6 +347,7 @@ Toast.error({ content: e instanceof Error? e.message: t('操作失败')});
 </Space>
 </Space>
 </Modal>
+<AiUnmatchedPanel onSupplemented={refresh} />
 </div>
 );
 }

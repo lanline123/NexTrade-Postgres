@@ -29,6 +29,17 @@ interface TraceNode {
   checkpointStatus?: string;
 }
 
+interface OrderShipment {
+  shipmentId: number;
+  orderId: number;
+  shipmentNo: number;
+  logisticsName: string;
+  trackingNo: string;
+  shippingTime: number;
+  legacy: boolean;
+  items: Array<{ productName: string; quantity: number }>;
+}
+
 interface ShippingResult {
   shipperCode?: string;
   logisticCode?: string;
@@ -60,6 +71,7 @@ export default function MemberLogisticsDialog({
   const [traces, setTraces] = useState<TraceNode[]>([]);
   const [shipperCode, setShipperCode] = useState('');
   const [logisticCode, setLogisticCode] = useState('');
+  const [parcels, setParcels] = useState<OrderShipment[]>([]);
 
   const load = useCallback(async () => {
     if (!orderId) return;
@@ -80,6 +92,13 @@ export default function MemberLogisticsDialog({
       Toast.error({ content: error instanceof Error ? error.message : t('物流查询失败') });
     } finally {
       setLoading(false);
+    }
+    // 多包裹（C-MID-B）：家族包裹列表，失败静默（单包裹轨迹照常展示）。
+    try {
+      const list = await apiGet<OrderShipment[]>('user/order/shipments', { id: orderId });
+      setParcels(Array.isArray(list) ? list : []);
+    } catch {
+      setParcels([]);
     }
   }, [orderId, t]);
 
@@ -113,6 +132,20 @@ export default function MemberLogisticsDialog({
                 <>{t('快递类型')}：{company || '-'}</>
               )}
             </div>
+            {parcels.length > 1 && (
+              <div className="member-logistics__parcels">
+                <div>{t('本订单共')} {parcels.length} {t('个包裹')}：</div>
+                {parcels.map((parcel) => (
+                  <div key={`${parcel.orderId}-${parcel.shipmentId}-${parcel.shipmentNo}`}>
+                    {t('包裹')} {parcel.shipmentNo}：{parcel.logisticsName || '-'}
+                    {parcel.trackingNo ? ` · ${parcel.trackingNo}` : ''}
+                    {parcel.items.length > 0
+                      ? ` · ${parcel.items.map((i) => `${i.productName}×${i.quantity}`).join('、')}`
+                      : ''}
+                  </div>
+                ))}
+              </div>
+            )}
             {traces.length ? (
               <ul className="member-logistics__list">
                 {traces.map((node, index) => {

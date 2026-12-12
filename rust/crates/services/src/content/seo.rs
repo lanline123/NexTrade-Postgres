@@ -19,25 +19,25 @@
 //! | [`SeoService::sitemap_articles`] | `getSitemapArticles` | `is_show = 1` + 秒→毫秒换算 |
 //! | [`SeoService::sitemap_brands`] | `getSitemapBrands` | 先取有上架商品的品牌，再取 `is_show = 1` |
 //!
-//! # 未迁移依赖（**如实拒绝，不伪造实现**）
+//! # SEO 标识翻译生成（SEO-6 接线，原版有）
 //!
-//! 1. **翻译服务（火山引擎机器翻译）**：Java 的
-//!    `TranslationsService#getTranslations` / `#getTranslationsResponse` 依赖
-//!    `com.volcengine` SDK + 配置项 `langVolcengineAccessKey` /
-//!    `langVolcengineSecret`（`SettingsEnum`）+ 配置服务（`ConfigService`），
-//!    本构建均未迁移。因此以下 3 条链路的**成功路径无法实现**，统一返回业务码
-//!    1001 与明确文案：
-//!    - `GET  /adminapi/setting/seo/translateToSeoIdentification`（中文→英文并格式化）
-//!    - `POST /adminapi/setting/seo/batchUpdateCategoryLink`
-//!    - `POST /adminapi/setting/seo/batchUpdateProductLink`
+//! 三端点接既有翻译座位 [`crate::content::translate::translate_text`]
+//! （`langType` 口径：1 火山 / 2 百炼，`langOn` 关时明确报错）：
+//! - `GET  /adminapi/setting/seo/translateToSeoIdentification`（中文→英文并格式化）
+//! - `POST /adminapi/setting/seo/batchUpdateCategoryLink`
+//! - `POST /adminapi/setting/seo/batchUpdateProductLink`
 //!
-//!    > ⚠️ 与原 Java 的行为差异（**有意为之**）：Java 的
-//!    > `generateAndUpdateCategorySeoIdentification` /
-//!    > `generateAndUpdateProductSeoIdentification` 标注了 `@Async` + `void`，
-//!    > 接口**总是立即返回成功**，翻译失败只在日志里 `log.error`（静默不生效）；
-//!    > 且方法体内部用 `try { ... } catch (Exception e)` 吞掉全部异常。
-//!    > Rust 侧没有等价的后台任务基础设施，若照抄「返回成功」会变成
-//!    > **静默空操作**（更难排查），故按项目约定返回显式业务错误。
+//! 批量口径（与 Java `@Async` 静默吞错的差异，有意为之）：同步执行并
+//! 返回汇总（total/updated/skipped/failed）；逐条翻译失败只记 failed
+//! 不中断整批（Java 吞错继续的等价面），但汇总如实回给调用方，不再
+//! 静默。标识与已有/同批冲突时加 `-2`/`-3` 后缀去重（分类反查
+//! LIMIT 1，重复标识会歧义）；回写仅当标识仍为空，防覆盖人工填写。
+//! 名称本身已是英文/数字（无 CJK）时直接格式化，不耗翻译调用。
+//!
+//! # 未迁移依赖
+//!
+//! 1. **Redis 缓存清理**：Java 分类批量后清 `seo_link_category::getCatFloor*`；
+//!    本构建分类楼层不走该缓存键（见下 Redis 兜底论证），无等价清理对象。
 //!
 //! 2. **Redis 兜底查询**：Java `getCategoryIdBySeoLink` 在库内查不到分类时，会再查
 //!    `redisCache.getCacheObject(SEO_LINK_CATEGORY + seoIdentification)`
@@ -69,19 +69,47 @@ use nextrade_infrastructure::db::Repositories;
 /// 通用业务失败码（Java `SERVICE_DATA_ERROR`，也是 `GlobalException` 的默认码）。
 pub const SERVICE_DATA_ERROR: i32 = 1001;
 
-/// Java `SeoServiceImpl.MAX_BATCH_TRANSLATE_SIZE`：批量翻译单批最大条数。
-///
-/// 保留在 Rust 侧作为对照常量（批量链路因翻译服务未迁移而不可用）。
+/// Java `SeoServiceImpl.MAX_BATCH_TRANSLATE_SIZE`：批量翻译单批条数
+/// （我方逐条调用翻译座位，分批仅作进度日志粒度）。
 pub const MAX_BATCH_TRANSLATE_SIZE: usize = 50;
 
-/// 翻译服务未迁移时的统一错误文案（`translateToSeoIdentification`）。
-///
-/// Java 在密钥缺失时抛的文案是「请检查语言翻译服务密钥配置」；本构建连
-/// 火山引擎 SDK 与配置服务都未迁移，故给出更前置、可操作的说明。
-pub const TRANSLATION_UNMIGRATED_MSG: &str = "翻译服务尚未迁移（依赖火山引擎机器翻译 SDK 与配置项 langVolcengineAccessKey/langVolcengineSecret），无法完成中文转英文，请在 Java 侧执行或先迁移翻译服务";
+/// 批量生成汇总（同步返回，替代 Java `@Async` 静默成功）。
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeoBatchResult {
+    /// 待生成总数（标识为空且名称非空）。
+    pub total: u32,
+    /// 成功回写数。
+    pub updated: u32,
+    /// 跳过数（翻译结果格式化为空/回写时已被人工填写）。
+    pub skipped: u32,
+    /// 失败数（逐条翻译/回写失败，不中断整批）。
+    pub failed: u32,
+    /// 首个失败原因（无失败为空串，便于运营排查配置）。
+    pub first_error: String,
+}
 
-/// SEO 标识批量生成未迁移时的统一错误文案。
-pub const BATCH_SEO_UNMIGRATED_MSG: &str = "批量生成 SEO 标识依赖尚未迁移的翻译服务（火山引擎机器翻译 SDK）与 Redis 缓存清理，Rust 侧无法执行，请在 Java 侧执行或先迁移翻译服务";
+/// 标识去重：与已有/同批冲突时加 `-2`/`-3`… 后缀（纯函数）。
+#[must_use]
+pub fn dedupe_slug(base: &str, taken: &std::collections::HashSet<String>) -> String {
+    if !taken.contains(base) {
+        return base.to_string();
+    }
+    let mut n = 2u32;
+    loop {
+        let candidate = format!("{base}-{n}");
+        if !taken.contains(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
+/// 名称是否含 CJK（不含则可直接格式化为标识，免翻译调用）。
+#[must_use]
+pub fn needs_translation(name: &str) -> bool {
+    name.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+}
 
 /// Java 里分类 SEO 链接缓存的键前缀（`Constants.SEO_LINK_CATEGORY`）。
 ///
@@ -102,6 +130,12 @@ pub fn validate_chinese_text(chinese_text: Option<&str>) -> Result<&str> {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| Error::biz(SERVICE_DATA_ERROR, "chineseText 不能为空"))
+}
+
+#[derive(Debug, Clone, Copy)]
+enum BatchKind {
+    Category,
+    Product,
 }
 
 /// SEO 域服务。
@@ -131,19 +165,23 @@ impl SeoService {
     /// `TranslationsService#getTranslations("en", chineseText)` +
     /// `SeoIdentificationUtil#formatEnglishText`。
     ///
-    /// **未迁移**：翻译服务不可用（见模块头），因此这里在完成入参校验后
-    /// 直接返回业务码 1001 的明确错误，**不会**退化成「对中文直接跑格式化」
-    /// （那样会把中文全部删空，得到空串并静默写坏数据）。
+    /// 接翻译座位（langType 火山/百炼）；名称无 CJK 时直接格式化。
+    /// **不会**退化成「对中文直接跑格式化」（那样会把中文全部删空）。
     ///
     /// # Errors
     /// - 业务码 1001：`chineseText` 缺失/空白；
-    /// - 业务码 1001：[`TRANSLATION_UNMIGRATED_MSG`]（翻译服务未迁移）。
+    /// - 翻译座位错误（未配置凭据/langOn 关闭）原样透出；
+    /// - 业务码 1001：翻译结果格式化为空。
     pub async fn translate_to_seo_identification(
         &self,
         chinese_text: Option<&str>,
     ) -> Result<String> {
         let text = validate_chinese_text(chinese_text)?;
-        let english = crate::content::translate::translate_text(&self.repos, "en", text).await?;
+        let english = if needs_translation(text) {
+            crate::content::translate::translate_text(&self.repos, "en", text).await?
+        } else {
+            text.to_string()
+        };
         let seo = format_english_text(&english);
         if seo.is_empty() {
             return Err(Error::biz(
@@ -158,79 +196,104 @@ impl SeoService {
     // POST /adminapi/setting/seo/batchUpdateCategoryLink
     // ——————————————————————————————————————————————
 
-    /// 商品类目链接批量更新。
+    /// 商品类目链接批量更新（同步，返回汇总）。
     ///
     /// 对应 Java `SeoController#batchUpdateCategoryLink` →
-    /// `SeoServiceImpl#generateAndUpdateCategorySeoIdentification`
-    /// （`@Async` + `@Transactional`）：
-    /// 1. 查 `seo_identification` 为 NULL 或 `''` 的分类；
-    /// 2. 过滤掉 `category_name` 为空的分类；
-    /// 3. 按 [`MAX_BATCH_TRANSLATE_SIZE`] 分批调用翻译服务（`"en"`）；
-    /// 4. 逐条 `UPDATE category SET seo_identification = ?`；
-    /// 5. 有过更新时清理 `seo_link_category::getCatFloor*` Redis 缓存。
-    ///
-    /// **未迁移**：第 3 步（翻译服务）与第 5 步（Redis 缓存）均不可用，
-    /// 前两步单独执行不产生任何效果，故整条链路显式拒绝（业务码 1001）。
-    /// 详见模块头「未迁移依赖」第 1 条对 `@Async` 语义差异的说明。
-    ///
-    /// # Errors
-    /// 恒定返回 [`BATCH_SEO_UNMIGRATED_MSG`]（业务码 1001）。
-    pub async fn batch_update_category_link(&self) -> Result<()> {
+    /// `SeoServiceImpl#generateAndUpdateCategorySeoIdentification`：
+    /// 查标识为空的分类 → 逐条翻译（"en"，无 CJK 直接格式化）→
+    /// 去重后仅空回写。逐条失败记 failed 不中断（见模块头口径）。
+    pub async fn batch_update_category_link(&self) -> Result<SeoBatchResult> {
         let rows = self.repo().find_categories_missing_seo().await?;
-        let mut updated = 0u32;
-        for batch in rows.chunks(MAX_BATCH_TRANSLATE_SIZE) {
-            for (category_id, category_name) in batch {
-                let english = crate::content::translate::translate_text(&self.repos, "en", category_name).await?;
-                let seo = format_english_text(&english);
-                if seo.is_empty() {
-                    continue;
-                }
-                if self.repo().update_category_seo(*category_id, &seo).await? > 0 {
-                    updated += 1;
-                }
-            }
-        }
-        tracing::info!("批量生成分类SEO标识完成，更新数量: {updated}");
-        Ok(())
+        let taken: std::collections::HashSet<String> = self
+            .repo()
+            .existing_category_seo_slugs()
+            .await?
+            .into_iter()
+            .collect();
+        let result = self
+            .run_batch(rows, taken, BatchKind::Category)
+            .await;
+        tracing::info!(
+            "批量生成分类SEO标识完成 total={} updated={} skipped={} failed={}",
+            result.total, result.updated, result.skipped, result.failed
+        );
+        Ok(result)
     }
 
     // ——————————————————————————————————————————————
     // POST /adminapi/setting/seo/batchUpdateProductLink
     // ——————————————————————————————————————————————
 
-    /// 商品链接批量更新。
-    ///
-    /// 对应 Java `SeoController#batchUpdateProductLink` →
-    /// `SeoServiceImpl#generateAndUpdateProductSeoIdentification`
-    /// （`@Async` + `@Transactional`）：
-    /// 1. 查 `seo_identification` 为 NULL 或 `''` 的商品；
-    /// 2. 过滤掉 `product_name` 为空的商品；
-    /// 3. 分批翻译（`"en"`）；
-    /// 4. 逐条 `UPDATE product SET seo_identification = ?`。
-    ///
-    /// 与分类批量更新不同，Java 的**商品**批量更新**没有** Redis 清理步骤。
-    ///
-    /// **未迁移**：同 [`SeoService::batch_update_category_link`]。
-    ///
-    /// # Errors
-    /// 恒定返回 [`BATCH_SEO_UNMIGRATED_MSG`]（业务码 1001）。
-    pub async fn batch_update_product_link(&self) -> Result<()> {
+    /// 商品链接批量更新（同步，返回汇总）。口径同分类批量。
+    pub async fn batch_update_product_link(&self) -> Result<SeoBatchResult> {
         let rows = self.repo().find_products_missing_seo().await?;
-        let mut updated = 0u32;
+        let taken: std::collections::HashSet<String> = self
+            .repo()
+            .existing_product_seo_slugs()
+            .await?
+            .into_iter()
+            .collect();
+        let result = self.run_batch(rows, taken, BatchKind::Product).await;
+        tracing::info!(
+            "批量生成商品SEO标识完成 total={} updated={} skipped={} failed={}",
+            result.total, result.updated, result.skipped, result.failed
+        );
+        Ok(result)
+    }
+
+    /// 批量生成共用链：逐条翻译→格式化→去重→仅空回写。
+    async fn run_batch(
+        &self,
+        rows: Vec<(i32, String)>,
+        mut taken: std::collections::HashSet<String>,
+        kind: BatchKind,
+    ) -> SeoBatchResult {
+        let mut result = SeoBatchResult {
+            total: u32::try_from(rows.len()).unwrap_or(u32::MAX),
+            ..Default::default()
+        };
         for batch in rows.chunks(MAX_BATCH_TRANSLATE_SIZE) {
-            for (product_id, product_name) in batch {
-                let english = crate::content::translate::translate_text(&self.repos, "en", product_name).await?;
-                let seo = format_english_text(&english);
-                if seo.is_empty() {
+            for (id, name) in batch {
+                let english = if needs_translation(name) {
+                    match crate::content::translate::translate_text(&self.repos, "en", name).await {
+                        Ok(v) => v,
+                        Err(e) => {
+                            result.failed += 1;
+                            if result.first_error.is_empty() {
+                                result.first_error = e.to_string();
+                            }
+                            continue;
+                        }
+                    }
+                } else {
+                    name.clone()
+                };
+                let base = format_english_text(&english);
+                if base.is_empty() {
+                    result.skipped += 1;
                     continue;
                 }
-                if self.repo().update_product_seo(*product_id, &seo).await? > 0 {
-                    updated += 1;
+                let slug = dedupe_slug(&base, &taken);
+                let written = match kind {
+                    BatchKind::Category => self.repo().update_category_seo(*id, &slug).await,
+                    BatchKind::Product => self.repo().update_product_seo(*id, &slug).await,
+                };
+                match written {
+                    Ok(0) => result.skipped += 1,
+                    Ok(_) => {
+                        taken.insert(slug);
+                        result.updated += 1;
+                    }
+                    Err(e) => {
+                        result.failed += 1;
+                        if result.first_error.is_empty() {
+                            result.first_error = e.to_string();
+                        }
+                    }
                 }
             }
         }
-        tracing::info!("批量生成商品SEO标识完成，更新数量: {updated}");
-        Ok(())
+        result
     }
 
     // ——————————————————————————————————————————————
@@ -746,15 +809,16 @@ mod tests {
     }
 
     #[test]
-    fn unmigrated_messages_are_explicit_and_actionable() {
-        // 「未迁移」必须给出明确、可操作的文案，绝不能静默成功
-        assert!(TRANSLATION_UNMIGRATED_MSG.contains("尚未迁移"));
-        assert!(TRANSLATION_UNMIGRATED_MSG.contains("langVolcengineAccessKey"));
-        assert!(BATCH_SEO_UNMIGRATED_MSG.contains("尚未迁移"));
-        assert!(!BATCH_SEO_UNMIGRATED_MSG.is_empty());
-        // 错误码必须是 Java 的默认业务码
-        let err = Error::biz(SERVICE_DATA_ERROR, TRANSLATION_UNMIGRATED_MSG);
-        assert_eq!(err.business_code(), 1001);
+    fn slug_dedupe_and_translation_gate() {
+        let taken: std::collections::HashSet<String> =
+            ["phones".to_string(), "phones-2".to_string()].into_iter().collect();
+        assert_eq!(dedupe_slug("phones", &taken), "phones-3");
+        assert_eq!(dedupe_slug("tablets", &taken), "tablets");
+        assert!(needs_translation("手机"));
+        assert!(needs_translation("iPhone 手机壳"));
+        assert!(!needs_translation("Phone Case 15"));
+        let r = SeoBatchResult::default();
+        assert_eq!((r.total, r.updated, r.failed), (0, 0, 0));
     }
 
     #[test]

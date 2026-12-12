@@ -19,16 +19,9 @@
 //! > 仅由 Spring Security 登录过滤器拦截；Rust 侧依赖 `/adminapi` 内层统一的
 //! > `require_auth`（`crates/api/admin/src/lib.rs`），不追加额外权限校验。
 //! >
-//! > **⚠️ 未迁移依赖（3 条端点的成功路径均不可用）**：Java 全部实现依赖翻译服务
-//! > `TranslationsService`（火山引擎机器翻译 SDK + 配置项
-//! > `langVolcengineAccessKey` / `langVolcengineSecret`）；批量更新还依赖
-//! > Redis 缓存清理。该服务在 Rust 侧未迁移，故 3 条端点均返回业务码 1001 与
-//! > 明确文案（**不伪造实现、不静默成功**），详见
-//! > [`nextrade_services::content::seo`] 模块头「未迁移依赖」。
-//! >
-//! > **返回结构说明**：Java 两条批量更新接口是 `@Async` + `void`（**总是返回成功**，
-//! > 失败只写日志），Rust 侧改为同步返回明确错误——这是**有意**的差异，
-//! > 见服务层模块注释。
+//! > **SEO-6 接线（原版有）**：三端点接翻译座位（langType 火山/百炼）；
+//! > 批量同步执行返回汇总（total/updated/skipped/failed），逐条失败不中断、
+//! > 标识去重、仅空回写，口径见服务层模块头。
 
 use axum::{
     extract::{Query, State},
@@ -112,8 +105,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
 /// `TranslationsService#getTranslations("en", chineseText)` +
 /// `SeoIdentificationUtil#formatEnglishText`。
 ///
-/// **未迁移**：翻译服务不可用，恒定返回业务码 1001（文案见
-/// [`nextrade_services::content::seo::TRANSLATION_UNMIGRATED_MSG`]）。
+/// 接翻译座位（langType 火山/百炼）；无 CJK 名称直接格式化。
 /// Java 返回裸 `String`，经 `GlobalResponseAdvice` 包成 `AjaxResult`，
 /// 故 Rust 侧返回 `ApiResult<String>`（`data` 为格式化后的英文）。
 async fn translate_to_seo_identification(
@@ -129,24 +121,21 @@ async fn translate_to_seo_identification(
 
 /// `POST /adminapi/setting/seo/batchUpdateCategoryLink`：商品类目链接批量更新。
 ///
-/// 对应 Java `SeoController.batchUpdateCategoryLink()` →
-/// `SeoServiceImpl#generateAndUpdateCategorySeoIdentification`（`@Async`）。
-///
-/// **未迁移**：依赖翻译服务与 Redis 缓存清理，恒定返回业务码 1001。
-async fn batch_update_category_link(State(state): State<AdminState>) -> ApiResult<()> {
-    state.content.seo.batch_update_category_link().await?;
-    ok(())
+/// 对应 Java `SeoController.batchUpdateCategoryLink()`（Java `@Async`
+/// 静默；我方同步返回汇总，见服务层口径）。
+async fn batch_update_category_link(
+    State(state): State<AdminState>,
+) -> ApiResult<nextrade_services::content::seo::SeoBatchResult> {
+    ok(state.content.seo.batch_update_category_link().await?)
 }
 
 /// `POST /adminapi/setting/seo/batchUpdateProductLink`：商品链接批量更新。
 ///
-/// 对应 Java `SeoController.batchUpdateProductLink()` →
-/// `SeoServiceImpl#generateAndUpdateProductSeoIdentification`（`@Async`）。
-///
-/// **未迁移**：依赖翻译服务，恒定返回业务码 1001。
-async fn batch_update_product_link(State(state): State<AdminState>) -> ApiResult<()> {
-    state.content.seo.batch_update_product_link().await?;
-    ok(())
+/// 对应 Java `SeoController.batchUpdateProductLink()`（同步汇总，同分类）。
+async fn batch_update_product_link(
+    State(state): State<AdminState>,
+) -> ApiResult<nextrade_services::content::seo::SeoBatchResult> {
+    ok(state.content.seo.batch_update_product_link().await?)
 }
 
 

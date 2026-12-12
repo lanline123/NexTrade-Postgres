@@ -161,14 +161,16 @@ pub struct LogisticsApiLog {
     pub id: i32,
     /// 商城订单号
     pub order_id: Option<i32>,
+    /// 面单所属包裹ID，0为历史数据（v6 shipment_id，迁移 0XX 补齐）[NOT NULL]
+    pub shipment_id: i64,
     /// 实际创建面单的物流服务商：0未知，1快递鸟，2快递100 [NOT NULL]
     pub provider_type: i32,
     /// 快递订单编号
     pub order_code: Option<String>,
     /// 物流单号
     pub logistic_code: Option<String>,
-    /// 发起时间
-    pub add_time: Option<i32>,
+    /// 发起时间（v6 bigint，迁移 0XX 拓宽）
+    pub add_time: Option<i64>,
     /// 返回模板
     pub print_template: Option<String>,
 }
@@ -689,6 +691,21 @@ pub struct OrderInvoice {
     /// 下次可重试时间秒（迁移 048，0=可立即）
     #[sqlx(default)]
     pub next_retry_time: i32,
+    /// 来源（C-INV）：1 订单 2 充值
+    #[sqlx(default)]
+    pub source_type: i32,
+    /// 充值单 ID（C-INV）
+    #[sqlx(default)]
+    pub recharge_order_id: i32,
+    /// 累计已红冲金额（C-INV）
+    #[sqlx(default)]
+    pub red_amount: Decimal,
+    /// 红冲状态（C-INV）：0无 1待红冲 2红冲中 3部分 4全部 5失败
+    #[sqlx(default)]
+    pub red_status: i32,
+    /// 归档状态（C-INV）
+    #[sqlx(default)]
+    pub archive_status: i32,
 }
 
 impl OrderInvoice {

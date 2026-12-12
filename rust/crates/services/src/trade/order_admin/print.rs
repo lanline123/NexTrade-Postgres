@@ -34,6 +34,7 @@ impl OrderAdminService {
             .map(|log| LogisticsApiLogVO {
                 id: log.id,
                 order_id: log.order_id,
+                shipment_id: log.shipment_id,
                 provider_type: log.provider_type,
                 order_code: log.order_code,
                 logistic_code: log.logistic_code,

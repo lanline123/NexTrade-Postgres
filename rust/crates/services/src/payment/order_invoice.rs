@@ -224,6 +224,11 @@ impl OrderInvoiceService {
             retry_count: 0,
             last_error: String::new(),
             next_retry_time: 0,
+            source_type: 1,
+            recharge_order_id: 0,
+            red_amount: rust_decimal::Decimal::ZERO,
+            red_status: 0,
+            archive_status: 0,
         };
         let id = self.repo().insert(&entity).await?;
         tracing::info!("创建发票申请: id={id}");
@@ -409,6 +414,10 @@ fn to_vo(row: &OrderInvoice) -> OrderInvoiceVO {
         apply_status: row.apply_status,
         last_error: row.last_error.clone(),
         merged_order_sns: Vec::new(),
+        source_type: row.source_type,
+        red_amount: row.red_amount,
+        red_status: row.red_status,
+        archive_status: row.archive_status,
     }
 }
 

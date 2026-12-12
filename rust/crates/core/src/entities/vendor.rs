@@ -618,10 +618,19 @@ pub struct VendorSettlementOrder {
     pub shop_id: Option<i32>,
     /// 供应商ID
     pub vendor_id: Option<i32>,
-    /// 收益总额
+    /// 收益总额（净应得 = gross_amount - refund_amount）
     pub amount: Option<Decimal>,
     /// 生成时间
-    pub add_time: Option<i32>,
+    pub add_time: Option<i64>,
+    /// 归集的周期结算单（C-LOW-3 我方新增，NULL=未归集）
+    #[sqlx(default)]
+    pub statement_id: Option<i32>,
+    /// 供应价收益总额（构成，生成时现算刷新）
+    #[sqlx(default)]
+    pub gross_amount: Option<Decimal>,
+    /// 供应商退款额（构成）
+    #[sqlx(default)]
+    pub refund_amount: Option<Decimal>,
 }
 
 impl VendorSettlementOrder {

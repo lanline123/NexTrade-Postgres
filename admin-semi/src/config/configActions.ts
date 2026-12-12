@@ -29,7 +29,7 @@ export const configActions: Record<string, ConfigAction[]> = {
       label: '批量更新商品类目链接',
       section: '链接设置',
       confirm: '仅更新 SEO 链接为空的商品类目，请勿刷新页面，确认更新？',
-      success: '批量更新任务已提交',
+      success: '批量更新完成（仅补空标识，失败条数见后端日志）',
       run: async ({ apiPost }) => {
         await apiPost('/setting/seo/batchUpdateCategoryLink');
       },
@@ -38,7 +38,7 @@ export const configActions: Record<string, ConfigAction[]> = {
       label: '批量更新商品链接',
       section: '链接设置',
       confirm: '仅更新 SEO 链接为空的商品，请勿刷新页面，确认更新？',
-      success: '批量更新任务已提交',
+      success: '批量更新完成（仅补空标识，失败条数见后端日志）',
       run: async ({ apiPost }) => {
         await apiPost('/setting/seo/batchUpdateProductLink');
       },

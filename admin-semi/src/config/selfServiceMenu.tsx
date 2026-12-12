@@ -69,6 +69,7 @@ export const vendorNavGroups: NavGroup[] = [
       { key: 'withdrawManage', label: '提现管理', icon: <IconExport /> },
       { key: 'accountListManage', label: '收款账户', icon: <IconCreditCard /> },
       { key: 'financialLogManage', label: '财务日志', icon: <IconNoteMoney /> },
+      { key: 'vendorSettlementManage', label: '结算单', icon: <IconNoteMoney /> },
     ],
   },
   {

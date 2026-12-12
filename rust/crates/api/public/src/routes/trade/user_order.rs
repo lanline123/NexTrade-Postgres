@@ -40,7 +40,7 @@ use nextrade_security::JwtService;
 use crate::PublicState;
 
 /// 本域全部 6 条路由（去掉 `/api` 前缀后的路径 + 原 Java 方法名）。
-const ROUTE_TABLE: [(&str, &str, &str); 6] = [
+const ROUTE_TABLE: [(&str, &str, &str); 7] = [
     ("GET", "/user/order/orderNum", "UserOrderController.orderNum"),
     (
         "GET",
@@ -59,6 +59,11 @@ const ROUTE_TABLE: [(&str, &str, &str); 6] = [
         "UserOrderController.shippingInfo",
     ),
     ("POST", "/user/order/buyAgain", "UserOrderController.buyAgain"),
+    (
+        "GET",
+        "/user/order/shipments",
+        "UserOrderController.shipments",
+    ),
 ];
 
 /// 前台用户订单路由（挂载于 `/api` 下）。
@@ -70,6 +75,7 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/user/order/confirmReceipt", post(confirm_receipt))
         .route("/user/order/shippingInfo", get(shipping_info))
         .route("/user/order/buyAgain", post(buy_again))
+        .route("/user/order/shipments", get(shipments))
         .layer(middleware::from_fn_with_state(
             state.jwt.clone(),
             optional_auth,
@@ -180,6 +186,26 @@ async fn shipping_info(
     ok(state.trade.user_order.shipping_info(user_id, q.id).await?)
 }
 
+/// `GET /api/user/order/shipments`：多包裹列表（C-MID-B，家族聚合、
+/// 包裹优先、存量快照回落；仅本人订单）。
+async fn shipments(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Query(q): Query<OrderIdQuery>,
+) -> ApiResult<Vec<nextrade_core::models::trade::order_admin::OrderShipmentVO>> {
+    let user_id = current_user_id(auth)?;
+    let Some(id) = q.id.filter(|id| *id > 0) else {
+        return ok(Vec::new());
+    };
+    ok(
+        nextrade_services::trade::order_shipment::OrderShipmentService::new(
+            state.repos.clone(),
+        )
+        .list_for_buyer(user_id, id)
+        .await?,
+    )
+}
+
 /// `POST /api/user/order/buyAgain`：再次购买。
 async fn buy_again(
     State(state): State<PublicState>,
@@ -196,7 +222,7 @@ mod tests {
     use super::*;
     use axum::http::HeaderValue;
 
-    /// `implemented_routes()` 必须与 Java 契约逐字符一致（6 条，含 `/api` 前缀）。
+    /// `implemented_routes()` 必须与 Java 契约逐字符一致（6 条 Java + 1 条多包裹，含 `/api` 前缀）。
     #[test]
     fn implemented_routes_match_java_contract() {
         let expected = [
@@ -206,9 +232,10 @@ mod tests {
             ("POST", "/api/user/order/confirmReceipt"),
             ("GET", "/api/user/order/shippingInfo"),
             ("POST", "/api/user/order/buyAgain"),
+            ("GET", "/api/user/order/shipments"),
         ];
         let docs = implemented_routes();
-        assert_eq!(docs.len(), expected.len(), "契约中本域共 6 条接口");
+        assert_eq!(docs.len(), expected.len(), "契约中本域共 7 条接口");
         for (doc, (method, path)) in docs.iter().zip(expected.iter()) {
             assert_eq!(doc.method, *method, "方法不匹配: {path}");
             assert_eq!(doc.path, *path, "路径不匹配");

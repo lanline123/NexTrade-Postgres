@@ -89,7 +89,41 @@ async fn index(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
 ) -> ApiResult<Value> {
-    ok(state.analytics.panel.index(auth.scoped_shop_id()).await?)
+    let mut panel = state.analytics.panel.index(auth.scoped_shop_id()).await?;
+    // 治理待办聚合（原版有·v6 PanelAdminService.index）：仅治理模式
+    // 平台账号注入 governTodos，逐项按对应菜单权限 put（无权不出现
+    // 该键，前端据此不渲染卡）；经营模式/商户账号响应不变。
+    if auth.is_platform() {
+        let effective =
+            nextrade_services::system::platform_mode::load_effective(&state.repos.pool).await;
+        if nextrade_services::system::platform_mode::is_govern(&effective) {
+            if let Ok(counts) = state.catalog.product_manage_extra.govern_todo_counts().await {
+                let mut todos = serde_json::Map::new();
+                for (key, permission) in [
+                    ("pendingProductAudit", "productManage"),
+                    ("pendingBrandAudit", "brandManage"),
+                    ("pendingRefundAudit", "refundApplyManage"),
+                    ("pendingMerchantApply", "applyManage"),
+                ] {
+                    let allowed = state
+                        .identity
+                        .permission
+                        .check_scoped(auth.id, auth.shop_id, &[permission])
+                        .await
+                        .unwrap_or(false);
+                    if allowed {
+                        if let Some(value) = counts.get(key) {
+                            todos.insert(key.to_string(), value.clone());
+                        }
+                    }
+                }
+                if let Some(obj) = panel.as_object_mut() {
+                    obj.insert("governTodos".to_string(), Value::Object(todos));
+                }
+            }
+        }
+    }
+    ok(panel)
 }
 
 async fn vendor_index(

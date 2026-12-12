@@ -393,6 +393,8 @@ pub enum ShippingStatus {
     InTransit = 4,
     /// 已发货，待配送
     SentWaitingDelivery = 5,
+    /// 部分发货（v6 PARTIAL；我方拆单口径不产生，履约复核承接）
+    Partial = 6,
 }
 
 impl ShippingStatus {
@@ -406,6 +408,7 @@ impl ShippingStatus {
             3 => Some(Self::Failed),
             4 => Some(Self::InTransit),
             5 => Some(Self::SentWaitingDelivery),
+            6 => Some(Self::Partial),
             _ => None,
         }
     }
@@ -420,6 +423,7 @@ impl ShippingStatus {
             Self::Failed => "配送失败",
             Self::InTransit => "配送中",
             Self::SentWaitingDelivery => "已发货，待配送",
+            Self::Partial => "部分发货",
         }
     }
 
@@ -1061,6 +1065,53 @@ pub struct OrderVO {
     pub fund_mode: i32,
     /// 资金模式文案（门店入账 / 总部统收），与 `fund_mode` 同步回填。
     pub fund_mode_name: String,
+
+    // *** 多包裹（原版有·v6 order_shipment，C-MID-B） ***
+    /// 本订单家族（本单 + 部分发货拆单子单）的包裹列表，包裹优先；
+    /// 无包裹行的存量已发货订单由订单物流快照合成一条 `legacy=true`
+    /// 包裹回落。仅 detail 回填，列表恒空（`build_vo` 默认空）。
+    pub shipments: Vec<OrderShipmentVO>,
+}
+
+/// 订单包裹 VO（对应 v6 `OrderShipmentVO`，C-MID-B 多包裹一单多运单）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OrderShipmentVO {
+    /// 包裹ID；0 = 由订单物流快照合成的历史回落包裹（未落库）。
+    pub shipment_id: i64,
+    pub order_id: i32,
+    pub shop_id: i32,
+    /// 订单内包裹序号，从 1 开始。
+    pub shipment_no: i32,
+    /// 1 有效 0 已撤回。
+    pub status: i32,
+    /// 1 快递 2 商家配送 3 无需配送 4 电子面单。
+    pub shipping_method: i32,
+    /// 物流服务商：0 未知或不适用，1 快递鸟，2 快递100。
+    pub logistics_provider: i32,
+    pub logistics_id: i32,
+    pub logistics_name: String,
+    pub tracking_no: String,
+    pub bill_remark: String,
+    /// 本包裹发货时间（epoch 秒，0 未知）。
+    pub shipping_time: i64,
+    /// 1 后台手动 2 批量导入 3 系统自动 9 历史回填。
+    pub source: i32,
+    /// 是否为存量快照合成包裹（无 order_shipment 行时回落）。
+    pub legacy: bool,
+    pub items: Vec<OrderShipmentItemVO>,
+}
+
+/// 包裹商品 VO（对应 v6 `OrderShipmentItemVO`）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OrderShipmentItemVO {
+    pub order_item_id: i32,
+    pub product_id: i32,
+    pub sku_id: i32,
+    pub product_name: String,
+    /// 本包裹数量。
+    pub quantity: i32,
 }
 
 /// 资金模式快照文案：2 总部统收，其余（含缺失/非法）门店入账。
@@ -1706,14 +1757,16 @@ pub struct ProductAddInfoVO {
 pub struct LogisticsApiLogVO {
     pub id: i32,
     pub order_id: Option<i32>,
+    /// 面单所属包裹ID，0为历史数据（v6 shipmentId）
+    pub shipment_id: i64,
     /// 实际创建面单的物流服务商：0 未知，1 快递鸟，2 快递100
     pub provider_type: i32,
     /// 快递订单编号
     pub order_code: Option<String>,
     /// 物流单号
     pub logistic_code: Option<String>,
-    /// 发起时间（Java 实体为秒级时间戳原值）
-    pub add_time: Option<i32>,
+    /// 发起时间（Java 实体为秒级时间戳原值，v6 bigint）
+    pub add_time: Option<i64>,
     /// 返回模板（JSON 串）
     pub print_template: Option<String>,
 }
@@ -1807,7 +1860,8 @@ mod tests {
         assert_eq!(PayStatus::name_of(7), "");
         assert_eq!(ShippingStatus::name_of(1), "已发货");
         assert_eq!(ShippingStatus::name_of(5), "已发货，待配送");
-        assert_eq!(ShippingStatus::name_of(6), "");
+        assert_eq!(ShippingStatus::name_of(6), "部分发货");
+        assert_eq!(ShippingStatus::name_of(7), "");
     }
 
     #[test]

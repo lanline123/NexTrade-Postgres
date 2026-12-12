@@ -68,7 +68,7 @@ export async function fetchPlatformMode(): Promise<PlatformModeSettings> {
 /**
  * 治理模式隐藏菜单（照 v6 GovernModeRegistry.HIDDEN_MENUS 映射我方 key，
  * 与后端 GOVERN_HIDDEN_MENUS 同表）。只读面（READ_ONLY）前端暂不做
- * 控件级禁用，后端写路径拦截亦未做，见施工报告未做项。
+ * 控件级禁用，后端写拦截由 R3 govern_guard 承担。
  */
 export const GOVERN_HIDDEN_MENUS = new Set([
   'productGroupManage',
@@ -85,22 +85,29 @@ export const GOVERN_HIDDEN_MENUS = new Set([
   'baseReceiptManage',
 ]);
 
-/** 治理菜单门控（仅渲染层，不拦 ?page= 直达，与 systemMode 同口径）。 */
+/**
+ * 治理专属菜单（照 v6 GOVERN_ONLY_MENUS，与后端同表）：经营模式
+ * 隐藏、治理模式显形。v6 的 productOverviewManage 我方无对应面不列。
+ */
+export const GOVERN_ONLY_MENUS = new Set(['productAuditManage']);
+
+/** 治理菜单门控（仅渲染层，不拦 ?page= 直达，与 systemMode 同口径；
+ * 直达由后端治理平台门 403 兜底）。 */
 export function filterNavGroupsByPlatformMode(
   groups: NavGroup[],
   settings: PlatformModeSettings,
 ): NavGroup[] {
-  if (settings.mode !== 'govern') return groups;
+  const hidden = settings.mode === 'govern' ? GOVERN_HIDDEN_MENUS : GOVERN_ONLY_MENUS;
   const prune = (items: NavGroup['items']): NavGroup['items'] =>
     items
-      .filter((item) => !GOVERN_HIDDEN_MENUS.has(item.key))
+      .filter((item) => !hidden.has(item.key))
       .map((item) => ({
         ...item,
         children: item.children
-          ? item.children.filter((child) => !GOVERN_HIDDEN_MENUS.has(child.key))
+          ? item.children.filter((child) => !hidden.has(child.key))
           : item.children,
       }));
   return groups
-    .filter((group) => !GOVERN_HIDDEN_MENUS.has(group.key))
+    .filter((group) => !hidden.has(group.key))
     .map((group) => ({ ...group, items: prune(group.items) }));
 }

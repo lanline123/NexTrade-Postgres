@@ -20,6 +20,8 @@ pub const SCENE_TRANSLATE: &str = "translate";
 /// 场景：AI 接待自动回复/摘要（AI1/AI2 接待线记账座位，成本守卫
 /// 预算聚合已预先纳入，见 `cost_guard::BUDGET_SCENES`）。
 pub const SCENE_RECEPTION: &str = "reception";
+/// 场景：AI 试聊体验卡（AI-11，只记账不扣预算名额）。
+pub const SCENE_TRIAL: &str = "trial";
 
 /// 用途 kind：1 对话 / 2 图片 / 3 翻译 / 4 消除（与表注释一致）。
 pub const KIND_CHAT: i32 = 1;

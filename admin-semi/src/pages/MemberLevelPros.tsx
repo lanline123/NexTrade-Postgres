@@ -29,6 +29,7 @@ import {
 import { apiGet, apiPost, apiUpload, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import ImageUploader from '../components/ImageUploader';
+import MemberBenefitPanel from './MemberBenefitPanel';
 import './member-level-pros.css';
 
 /**
@@ -898,6 +899,9 @@ export default function MemberLevelPros() {
           empty={loading ? undefined : t('暂无数据')}
         />
       </Card>
+
+      {/* 会员权益总览（只读，生效值核对；编辑走上方会员方案） */}
+      <MemberBenefitPanel />
 
       {/* 编辑会员方案抽屉（旧 Info.vue，1100px 抽屉表单） */}
       <SideSheet

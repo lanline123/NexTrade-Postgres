@@ -21,7 +21,7 @@ use nextrade_core::models::payment::order_invoice::OrderInvoicePageQuery;
 use nextrade_core::{Error, Result};
 
 /// `order_invoice` 固定 SELECT 列清单（顺序与实体一致）。
-const INVOICE_SELECT: &str = "SELECT id, user_id, order_id, invoice_type, status, apply_reply, title_type, company_code, company_name, company_address, company_phone, company_bank, company_account, invoice_content, invoice_no, amount, mobile, email, add_time, NULL AS invoice_attachment, NULL AS invoicing_time FROM order_invoice";
+const INVOICE_SELECT: &str = "SELECT id, user_id, order_id, invoice_type, status, apply_reply, title_type, company_code, company_name, company_address, company_phone, company_bank, company_account, invoice_content, invoice_no, amount, mobile, email, add_time, invoice_attachment, invoicing_time,     CAST(COALESCE(is_merged,0) AS int) AS is_merged, CAST(COALESCE(invoice_mode,1) AS int) AS invoice_mode,     COALESCE(channel_code,'') AS channel_code, CAST(COALESCE(handler_type,0) AS int) AS handler_type,     COALESCE(handler_shop_id,0) AS handler_shop_id, CAST(COALESCE(apply_status,1) AS int) AS apply_status,     COALESCE(channel_bill_no,'') AS channel_bill_no, COALESCE(retry_count,0) AS retry_count,     COALESCE(last_error,'') AS last_error, COALESCE(next_retry_time,0) AS next_retry_time,     CAST(COALESCE(source_type,1) AS int) AS source_type, COALESCE(recharge_order_id,0) AS recharge_order_id,     COALESCE(red_amount,0) AS red_amount, CAST(COALESCE(red_status,0) AS int) AS red_status,     CAST(COALESCE(archive_status,0) AS int) AS archive_status FROM order_invoice";
 
 /// 发票申请域仓储。
 #[derive(Clone)]

@@ -159,9 +159,34 @@ impl SeoRepository {
         .map_err(map_err)
     }
 
-    /// 回写分类 SEO 标识。
+    /// 已占用的分类 SEO 标识集（批量生成去重，避免反查 LIMIT 1 歧义）。
+    pub async fn existing_category_seo_slugs(&self) -> Result<Vec<String>> {
+        sqlx::query_scalar(
+            "SELECT seo_identification FROM category \
+             WHERE seo_identification IS NOT NULL AND seo_identification <> ''",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
+    /// 已占用的商品 SEO 标识集（批量生成去重）。
+    pub async fn existing_product_seo_slugs(&self) -> Result<Vec<String>> {
+        sqlx::query_scalar(
+            "SELECT seo_identification FROM product \
+             WHERE seo_identification IS NOT NULL AND seo_identification <> ''",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
+    /// 回写分类 SEO 标识（仅当仍为空，防并发覆盖人工填写）。
     pub async fn update_category_seo(&self, category_id: i32, seo: &str) -> Result<u64> {
-        let res = sqlx::query("UPDATE category SET seo_identification = $1 WHERE category_id = $2")
+        let res = sqlx::query(
+            "UPDATE category SET seo_identification = $1 WHERE category_id = $2 \
+             AND (seo_identification IS NULL OR seo_identification = '')",
+        )
             .bind(seo)
             .bind(category_id)
             .execute(&self.pool)
@@ -183,9 +208,12 @@ impl SeoRepository {
         .map_err(map_err)
     }
 
-    /// 回写商品 SEO 标识。
+    /// 回写商品 SEO 标识（仅当仍为空，防并发覆盖人工填写）。
     pub async fn update_product_seo(&self, product_id: i32, seo: &str) -> Result<u64> {
-        let res = sqlx::query("UPDATE product SET seo_identification = $1 WHERE product_id = $2")
+        let res = sqlx::query(
+            "UPDATE product SET seo_identification = $1 WHERE product_id = $2 \
+             AND (seo_identification IS NULL OR seo_identification = '')",
+        )
             .bind(seo)
             .bind(product_id)
             .execute(&self.pool)

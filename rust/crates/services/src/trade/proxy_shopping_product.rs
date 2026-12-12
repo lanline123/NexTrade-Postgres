@@ -429,21 +429,15 @@ impl ProxyShoppingProductService {
         })
     }
 
-    /// 会员等级折扣（Java `MemberBenefitService#resolveDiscount`）。
+    /// 会员等级折扣（Java `MemberBenefitService#resolveDiscount`，
+    /// 统一走 member::member_benefit 解析层，不再直查等级行）。
     async fn member_discount(&self, user_id: i32) -> Result<Option<Decimal>> {
         let Some(user) = self.repos.member.user_manage.find_user(user_id).await? else {
             return Ok(None);
         };
-        let Some(rank) = self
-            .repos
-            .member
-            .user_center
-            .find_user_rank(user.rank_id)
-            .await?
-        else {
-            return Ok(None);
-        };
-        Ok(Some(rank.discount))
+        crate::member::member_benefit::MemberBenefitService::new(self.repos.clone())
+            .resolve_discount(user_id, user.rank_id)
+            .await
     }
 
     /// O2O 距离（Java `GpsDistanceUtil.getDistance`，单位米）。

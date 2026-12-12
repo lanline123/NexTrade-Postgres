@@ -101,6 +101,8 @@ pub const ALLOWED_ACTIONS: &[(&str, &str)] = &[
     ("/adminapi/product/product/saleStatus", "productSaleStatus"),
     ("/adminapi/product/product/audit", "productAudit"),
     ("/adminapi/product/product/auditAgain", "productAuditAgain"),
+    ("/adminapi/product/product/auditQueue/audit", "productAudit"),
+    ("/adminapi/product/product/auditQueue/batchApprove", "productAuditBatch"),
     ("/adminapi/order/order/saveExportItem", "exportPreference"),
     ("/adminapi/finance/refundApply/audit", "refundAudit"),
     ("/adminapi/finance/refundApply/offlineAudit", "refundOfflineAudit"),
@@ -224,6 +226,17 @@ pub fn allowed_body(action: &str, body: &[u8]) -> bool {
                     obj.get("checkStatus").and_then(serde_json::Value::as_i64),
                     Some(1 | 2)
                 )
+        }
+        "productAuditBatch" => {
+            keys_ok(&["ids"])
+                && obj
+                    .get("ids")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|a| {
+                        !a.is_empty()
+                            && a.len() <= 100
+                            && a.iter().all(|v| v.as_i64().is_some_and(|n| n > 0))
+                    })
         }
         "productSaleStatus" => {
             keys_ok(&["productId", "shopId", "saleStatus", "saleBanTime", "saleRecoverTime"])

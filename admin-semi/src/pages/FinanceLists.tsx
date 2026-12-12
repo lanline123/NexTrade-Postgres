@@ -18,6 +18,7 @@ import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
 import ImageUploader from '../components/ImageUploader';
+import { exportInvoiceRecords } from './InvoiceSeats';
 import { unixToDateTime } from '../utils/format';
 
 interface FinanceRow extends Record<string, any> {
@@ -849,6 +850,16 @@ export function OrderInvoiceList() {
         row.statusName || ORDER_INVOICE_STATUS.find((o) => o.value === Number(value))?.label || String(value ?? '-'),
     },
     {
+      title: t('红冲状态'),
+      dataIndex: 'redStatus',
+      width: 130,
+      render: (value: unknown, row: FinanceRow) => {
+        const labels: Record<number, string> = { 0: '-', 1: '待红冲', 2: '红冲中', 3: '部分红冲', 4: '全部红冲', 5: '红冲失败' };
+        const label = labels[Number(value ?? 0)] || '-';
+        return Number(row.redAmount) > 0 ? `${t(label)} ${amountText(row.redAmount)}` : t(label);
+      },
+    },
+    {
       // 自动开票状态/失败原因（此前 VO 下发 lastError 无人看，商家无从知晓失败原因）
       title: t('自动开票'),
       dataIndex: 'applyStatus',
@@ -882,6 +893,9 @@ export function OrderInvoiceList() {
         rowKey="id"
         pageSize={10}
         query={listQuery}
+        toolbarExtra={
+          <Button onClick={() => void exportInvoiceRecords({})}>{t('导出开票记录')}</Button>
+        }
         filters={[
           { field: 'keyword', label: t('会员'), type: 'input', placeholder: t('输入会员名称'), width: 220 },
           {
@@ -946,6 +960,96 @@ export function OrderInvoiceList() {
                 </Button>
               </>
             ) : null}
+            {Number(row.applyStatus) === 5 && Number(row.redStatus) !== 4 ? (
+              <Button
+                theme="borderless"
+                size="small"
+                onClick={() =>
+                  void apiPost('/finance/orderInvoice/manualRed', { id: row.id, reason: '销货退回' })
+                    .then(() => {
+                      Toast.success({ content: t('红冲单已创建') });
+                      setReloadToken((token) => token + 1);
+                    })
+                    .catch((error: unknown) =>
+                      Toast.error({ content: error instanceof Error ? error.message : t('操作失败') }),
+                    )
+                }
+              >
+                {t('红冲')}
+              </Button>
+            ) : null}
+            {[1, 5].includes(Number(row.redStatus)) ? (
+              <Button
+                theme="borderless"
+                size="small"
+                onClick={() =>
+                  void apiGet('/finance/orderInvoice/redList', { id: row.id })
+                    .then((list: any) => {
+                      const pending = (Array.isArray(list) ? list : []).find((r: any) => [1, 4].includes(Number(r.status)));
+                      if (!pending) throw new Error(t('无待执行红冲单'));
+                      return apiPost('/finance/orderInvoice/executeRed', { redId: pending.id });
+                    })
+                    .then(() => {
+                      Toast.success({ content: t('红冲完成') });
+                      setReloadToken((token) => token + 1);
+                    })
+                    .catch((error: unknown) =>
+                      Toast.error({ content: error instanceof Error ? error.message : t('红冲失败') }),
+                    )
+                }
+              >
+                {t('执行红冲')}
+              </Button>
+            ) : null}
+            {Number(row.applyStatus) !== 5 ? (
+              <Button
+                theme="borderless"
+                size="small"
+                onClick={() =>
+                  void apiPost('/finance/orderInvoice/void', { id: row.id, reason: '后台作废' })
+                    .then(() => {
+                      Toast.success({ content: t('发票已作废') });
+                      setReloadToken((token) => token + 1);
+                    })
+                    .catch((error: unknown) =>
+                      Toast.error({ content: error instanceof Error ? error.message : t('操作失败') }),
+                    )
+                }
+              >
+                {t('作废')}
+              </Button>
+            ) : null}
+            {Number(row.applyStatus) === 5 && Number(row.archiveStatus) !== 1 ? (
+              <Button
+                theme="borderless"
+                size="small"
+                onClick={() =>
+                  void apiPost('/finance/orderInvoice/archive', { id: row.id })
+                    .then(() => {
+                      Toast.success({ content: t('发票已归档') });
+                      setReloadToken((token) => token + 1);
+                    })
+                    .catch((error: unknown) =>
+                      Toast.error({ content: error instanceof Error ? error.message : t('操作失败') }),
+                    )
+                }
+              >
+                {t('归档')}
+              </Button>
+            ) : null}
+            <Button
+              theme="borderless"
+              size="small"
+              onClick={() =>
+                void apiPost('/finance/orderInvoice/recheck', { id: row.id })
+                  .then((r: any) => Toast.success({ content: String(r?.note || t('复核完成')) }))
+                  .catch((error: unknown) =>
+                    Toast.error({ content: error instanceof Error ? error.message : t('复核失败') }),
+                  )
+              }
+            >
+              {t('复核')}
+            </Button>
           </>
         )}
       />

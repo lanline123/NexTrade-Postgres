@@ -287,6 +287,15 @@ impl OrderAdminService {
             vo.fund_mode_name = fund_mode_name(*mode).to_string();
         }
 
+        // 多包裹回填（C-MID-B，仅详情）：家族包裹优先，无包裹行时
+        // 已发货订单按物流快照合成 legacy 包裹回落。
+        vo.shipments = crate::trade::order_shipment::OrderShipmentService::new(
+            self.repos.clone(),
+        )
+        .list_family(order_id)
+        .await
+        .unwrap_or_default();
+
         // 后台状态头文案覆盖：仅当当前状态名仍为标准文案时覆盖（Java 用字符串相等判断）
         if let Some(admin) = OrderStatus::of(order.order_status)
             .and_then(OrderStatus::admin_name)

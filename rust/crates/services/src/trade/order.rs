@@ -432,6 +432,27 @@ impl OrderService {
             .as_ref()
             .unwrap_or(&empty_line_overrides);
 
+        // 会员折扣（原版有 · v6 MemberBenefitService.resolveDiscount，
+        // 与结算页 price_cart_activities 同口径；POS/批发/兑换线不套）
+        let member_discount = if pos_mode {
+            None
+        } else {
+            let rank_id = self
+                .repos
+                .member
+                .user
+                .find_by_id(user_id)
+                .await?
+                .map(|u| u.rank_id);
+            match rank_id {
+                Some(rid) => {
+                    crate::member::member_benefit::MemberBenefitService::new(self.repos.clone())
+                        .resolve_discount(user_id, rid)
+                        .await?
+                }
+                None => None,
+            }
+        };
         // 预计算活动单价（秒杀/拼团），再应用满减/满折得到最终结算价
         let mut line_prices: std::collections::HashMap<i32, Decimal> =
             std::collections::HashMap::new();
@@ -442,11 +463,23 @@ impl OrderService {
             }
             let pid = line.product_id;
             let sku_id = line.sku_id.unwrap_or(0);
-            let base_price = if pos_mode {
+            let raw_base_price = if pos_mode {
                 line.original_price
             } else {
                 super::cart::cart_base_price(
                     products.get(&pid), super::cart::cart_line_sku(&skus, line), line,
+                )
+            };
+            let base_price = if pos_mode
+                || line.is_wholesale_line == 1
+                || line.r#type
+                    == nextrade_core::models::catalog::exchange::CART_TYPE_EXCHANGE
+            {
+                raw_base_price
+            } else {
+                nextrade_core::models::member::member_benefit::apply_discount(
+                    raw_base_price,
+                    member_discount,
                 )
             };
             let mut price = if pos_mode {
@@ -873,7 +906,24 @@ impl OrderService {
             }
         }
 
-        // —— 运费模板（与结算页同一函数）——
+        // —— 运费模板（与结算页同一函数；会员包邮整单免运费，原版有）——
+        let member_free_shipping = {
+            let rank_id = self
+                .repos
+                .member
+                .user
+                .find_by_id(user_id)
+                .await?
+                .map(|u| u.rank_id);
+            match rank_id {
+                Some(rid) => {
+                    crate::member::member_benefit::MemberBenefitService::new(self.repos.clone())
+                        .resolve_free_shipping(user_id, rid)
+                        .await?
+                }
+                None => false,
+            }
+        };
         let mut shipping = crate::trade::check::calculate_shipping(
             &self.repos,
             &lines,
@@ -884,6 +934,7 @@ impl OrderService {
             } else {
                 None
             },
+            member_free_shipping,
         )
         .await?;
 
@@ -898,15 +949,18 @@ impl OrderService {
             let shop_ids: Vec<i32> = store_amounts.keys().copied().collect();
             let cfgs = crate::trade::check::load_local_delivery_cfgs(&self.repos, &shop_ids)
                 .await?;
-            crate::trade::check::apply_local_delivery_fees(
-                &self.repos,
-                &cfgs,
-                &mut shipping,
-                &lines,
-                &products,
-                dto.address_id,
-            )
-            .await?;
+            // 会员包邮时不改写（包邮优先；local_cfgs 仍供起送价校验）
+            if !member_free_shipping {
+                crate::trade::check::apply_local_delivery_fees(
+                    &self.repos,
+                    &cfgs,
+                    &mut shipping,
+                    &lines,
+                    &products,
+                    dto.address_id,
+                )
+                .await?;
+            }
             cfgs
         } else {
             std::collections::HashMap::new()
@@ -3396,9 +3450,32 @@ child.order_id,
             .await?
             .unwrap_or_else(|| "积分".into());
 
+        // 会员赠分倍率（原版有 · v6 OrderPointServiceImpl：
+        // 基础赠分向上取整后乘 resolvePointMultiplier 再向上取整；
+        // 此前我方只发基础赠分，等级多倍积分配置从未生效）
+        let point_multiplier = {
+            let rank_id = self
+                .repos
+                .member
+                .user
+                .find_by_id(order.user_id)
+                .await?
+                .map(|u| u.rank_id);
+            match rank_id {
+                Some(rid) => {
+                    crate::member::member_benefit::MemberBenefitService::new(self.repos.clone())
+                        .resolve_point_multiplier(order.user_id, rid)
+                        .await?
+                }
+                None => Decimal::ONE,
+            }
+        };
         // 大额赠分超 i32 时钳制到 i32::MAX 并告警留痕【原版有·v6修复移植 C4】，
         // 不再 parse 失败 unwrap_or(0) 静默丢弃整笔赠分。
-        let raw_points = (order.total_amount * rate).ceil();
+        let raw_points = nextrade_core::models::member::member_benefit::apply_point_multiplier(
+            (order.total_amount * rate).ceil(),
+            point_multiplier,
+        );
         let (base_points, clamped) =
             nextrade_core::models::member::user_points_log::clamp_points_to_i32(raw_points);
         if clamped {

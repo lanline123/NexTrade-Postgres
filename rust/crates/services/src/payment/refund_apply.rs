@@ -749,6 +749,7 @@ impl RefundApplyService {
             // 按累计退款金额比例返还抵扣积分份额。
             self.return_use_points_on_refund_completed(apply).await;
             self.restore_credit_quota_on_refund_completed(apply).await;
+            self.enqueue_invoice_red_on_refund_completed(apply).await;
             self.settle_proactive_refund(refund_id, apply).await;
             self.sync_order_pay_status_after_refund(apply.order_id).await;
         }
@@ -764,6 +765,16 @@ impl RefundApplyService {
     /// 重复）。五完成点共用：mark_processed / offline_audit /
     /// auto_execute_proactive / execute_buyer_cancel_now /
     /// 售后自动执行（aftersales 域同点调用）。
+    /// 发票红冲建单（C-INV，与积分/授信同完成点，尽力而为）：
+    /// 已开票订单退款完成 → 建红冲单待执行/人工入账，同退款幂等，
+    /// 失败只告警不回滚退款。金额为本笔退款总额，服务层按票面封顶。
+    pub async fn enqueue_invoice_red_on_refund_completed(&self, apply: &RefundApply) {
+        let total = apply.online_balance + apply.offline_balance + apply.refund_balance;
+        crate::trade::invoice_chain::InvoiceChainService::new(self.repos.clone())
+            .enqueue_red_for_refund(apply.order_id, apply.refund_id, total)
+            .await;
+    }
+
     pub async fn restore_credit_quota_on_refund_completed(&self, apply: &RefundApply) {
         if apply.order_id <= 0 || apply.refund_id <= 0 {
             return;
@@ -1160,6 +1171,7 @@ impl RefundApplyService {
             // 返还抵扣积分剩余份额。
             self.return_use_points_on_refund_completed(apply).await;
             self.restore_credit_quota_on_refund_completed(apply).await;
+            self.enqueue_invoice_red_on_refund_completed(apply).await;
             self.settle_proactive_refund(refund_id, apply).await;
             self.close_order_for_buyer_cancel(apply.order_id).await;
         }
@@ -1884,6 +1896,7 @@ impl RefundApplyService {
         self.return_use_points_on_refund_completed(&existing).await;
         self.restore_credit_quota_on_refund_completed(&existing)
             .await;
+        self.enqueue_invoice_red_on_refund_completed(&existing).await;
         Ok(())
     }
 
@@ -1974,6 +1987,7 @@ impl RefundApplyService {
         // on_refund_completed 承担，两条路径互不重复触发。
         self.restore_credit_quota_on_refund_completed(&existing)
             .await;
+        self.enqueue_invoice_red_on_refund_completed(&existing).await;
         if existing.initiator > 0 {
             self.settle_proactive_refund(refund_id, &existing).await;
         }

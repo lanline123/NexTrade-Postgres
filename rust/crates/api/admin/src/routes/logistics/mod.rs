@@ -1,5 +1,6 @@
 //! 管理端 logistics 路由。
 
+pub mod logistics_api_log;
 pub mod logistics_company;
 pub mod logistics_company_config;
 pub mod print;
@@ -19,6 +20,7 @@ use super::super::AdminState;
 pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
     Router::new()
+        .merge(logistics_api_log::routes(state))
         .merge(logistics_company::routes(state))
         .merge(logistics_company_config::routes(state))
         .merge(print::routes(state))
@@ -39,6 +41,7 @@ pub fn public_routes(state: &AdminState) -> Router<AdminState> {
 #[must_use]
 pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     let mut out = Vec::new();
+    out.extend(logistics_api_log::implemented_routes());
     out.extend(logistics_company::implemented_routes());
     out.extend(logistics_company_config::implemented_routes());
     out.extend(print::implemented_routes());

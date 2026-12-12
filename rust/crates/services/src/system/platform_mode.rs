@@ -23,9 +23,9 @@
 //!
 //! 治理口径：govern 下平台端经营类菜单隐藏、商品/订单/营销
 //! 等面只读（清单照 v6 `GovernModeRegistry` 映射到我方菜单
-//! key）；后端写路径拦截由 admin 中间件
-//! `support::govern_guard` 执行（R3 补齐，照 v6 路由政策），
-//! 菜单显隐由 admin 前端消费 [`GOVERN_HIDDEN_MENUS`] 同表。
+//! key）；后端写路径拦截由 R3 `govern_guard` 承担（判定序在
+//! 权限层内侧），菜单显隐由 admin 前端消费同表；治理专属的
+//! 商品审核队列见 [`GOVERN_ONLY_MENUS`]（经营下隐藏）。
 //! 与 federation 的关系：联邦是跨站互联开关（hub 域），
 //! 本模式是单站经营形态，两者正交、不共享状态。
 
@@ -202,9 +202,10 @@ pub const GOVERN_READ_ONLY_MENUS: &[&str] = &[
     "salesmanProductManage",
 ];
 
-/// 治理专属菜单（经营模式下隐藏；我方暂无商品审核队列面，
-/// 清单保留座位，见 REPORT 未做项）。
-pub const GOVERN_ONLY_MENUS: &[&str] = &[];
+/// 治理专属菜单（经营模式下隐藏，照 v6 GOVERN_ONLY_MENUS）：
+/// 商品审核队列。v6 另一项 productOverviewManage 我方无对应面，
+/// 不列（有面时再补，勿先占空键）。
+pub const GOVERN_ONLY_MENUS: &[&str] = &["productAuditManage"];
 
 /// 菜单在当前模式下是否隐藏（平台端）。
 #[must_use]
@@ -355,5 +356,8 @@ mod tests {
         let op = default_platform_mode();
         assert!(!menu_hidden(&op, "wholesaleProductManage"));
         assert!(!menu_read_only(&op, "products"));
+        // 治理专属：经营隐藏、治理显形。
+        assert!(menu_hidden(&op, "productAuditManage"));
+        assert!(!menu_hidden(&gov, "productAuditManage"));
     }
 }

@@ -90,6 +90,7 @@ pub fn spawn_all(repos: Arc<Repositories>, order: OrderService) -> Vec<JoinHandl
         tokio::spawn(upstream_sync_loop(repos.clone())),
         tokio::spawn(pay_outbox_loop(repos.clone())),
         tokio::spawn(delayed_task_loop(repos.clone())),
+        tokio::spawn(shipment_fulfill_recheck_loop(repos.clone())),
         tokio::spawn(upstream_poll_loop(repos)),
     ]
 }
@@ -138,6 +139,42 @@ async fn delayed_task_loop(repos: Arc<Repositories>) {
             .await
         {
             tracing::warn!("定时任务：延迟任务补偿扫描一轮失败: {e}");
+        }
+    }
+}
+
+/// 发货履约复核循环（C-LOW-1，v6 ShipmentFulfillRecheckTask 每
+/// 10 分钟）：扫 PARTIAL(6)+已完成退款订单重算履约，游标内存
+/// 推进、满页续扫否则回绕；语义见
+/// `trade::shipment_fulfill_recheck`。节奏可由
+/// `NEXTTRADE_SCHEDULER__FULFILL_RECHECK_SECS` 调整（默认 600）。
+async fn shipment_fulfill_recheck_loop(repos: Arc<Repositories>) {
+    tokio::time::sleep(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__DELAY_SECS", 30) + 55,
+    ))
+    .await;
+    let mut ticker = tokio::time::interval(Duration::from_secs(
+        env_secs("NEXTTRADE_SCHEDULER__FULFILL_RECHECK_SECS", 600).max(60),
+    ));
+    let mut cursor: i32 = 0;
+    loop {
+        ticker.tick().await;
+        let service =
+            crate::trade::shipment_fulfill_recheck::ShipmentFulfillRecheckService::new(
+                repos.clone(),
+            );
+        match service.run_page(cursor).await {
+            Ok(outcome) => {
+                if outcome.fulfilled > 0 {
+                    tracing::info!(
+                        "定时任务：发货履约复核扫描 {} 单，履约完成 {} 单",
+                        outcome.scanned,
+                        outcome.fulfilled
+                    );
+                }
+                cursor = outcome.next_cursor;
+            }
+            Err(e) => tracing::warn!("定时任务：发货履约复核一轮失败: {e}"),
         }
     }
 }

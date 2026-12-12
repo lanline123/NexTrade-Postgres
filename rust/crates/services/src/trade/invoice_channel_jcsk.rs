@@ -59,8 +59,22 @@ pub ofd_url: String,
 pub xml_url: String,
 }
 
+
+/// 红冲确认单状态（v6 ChannelRedConfirm 同构子集）。
+#[derive(Debug, Clone, Default)]
+pub struct JcskRedConfirm {
+    pub confirm_id: String,
+    pub red_status: String,
+    pub red_invoice_flag: bool,
+    pub red_invoice_id: String,
+    pub full_red_flag: i64,
+    pub source_digital_inv_no: String,
+    pub total_amount: String,
+}
+
 const LOGIN_PATH: &str = "/admin/api/v1/auth/login";
 const ISSUE_PATH: &str = "/invoice-hub/api/v1/openApiInvoiceIssuance/issue";
+const RED_PATH: &str = "/invoice-hub/api/v1/openApiRedBill/";
 const REQUEST_FAILED: &str = "渠道请求失败，请检查接入配置或网络";
 
 /// 金财客户端（无状态；每次开票先登录取令牌，避免令牌缓存失效面）。
@@ -108,6 +122,55 @@ ofd_url: str_field(&data, "ofdUrl"),
 xml_url: str_field(&data, "xmlUrl"),
 })
 }
+
+    /// 红冲申请提交（v6 redSubmit）：返回确认单 id。
+    /// 失败分两类由上层区分：业务拒绝（Err 文案）与结果不确定同走 Err，
+    /// 上层以确认单查询/人工核实收口，不盲目重提。
+    pub async fn red_submit(&self, body: &Value) -> Result<String, String> {
+        let token = self.login().await?;
+        let resp = self.post(&format!("{RED_PATH}submit"), body, Some(&token), 15_000).await?;
+        if !resp_ok(&resp) {
+            let msg = resp.get("msg").and_then(Value::as_str).unwrap_or("渠道红冲申请失败");
+            return Err(sanitize(msg, &self.cfg));
+        }
+        let id = resp.get("data").and_then(|d| d.get("id")).and_then(Value::as_str).unwrap_or_default().to_string();
+        if id.is_empty() {
+            return Err("渠道未返回红冲确认单 id".into());
+        }
+        Ok(id)
+    }
+
+    /// 红冲确认单详情（v6 redConfirm）。
+    pub async fn red_confirm(&self, confirm_id: &str) -> Result<JcskRedConfirm, String> {
+        let token = self.login().await?;
+        let resp = self.post(&format!("{RED_PATH}detail"), &json!({"id": confirm_id}), Some(&token), 15_000).await?;
+        if !resp_ok(&resp) {
+            let msg = resp.get("msg").and_then(Value::as_str).unwrap_or("渠道红冲确认单查询失败");
+            return Err(sanitize(msg, &self.cfg));
+        }
+        let data = resp.get("data").cloned().unwrap_or(Value::Null);
+        Ok(JcskRedConfirm {
+            confirm_id: str_field(&data, "id"),
+            red_status: str_field(&data, "redStatus"),
+            red_invoice_flag: data.get("redInvoiceFlag").and_then(Value::as_str) == Some("Y"),
+            red_invoice_id: str_field(&data, "redInvoiceId"),
+            full_red_flag: data.get("fullRedFlag").and_then(Value::as_i64).unwrap_or(0),
+            source_digital_inv_no: str_field(&data, "sourceDigitalInvNo"),
+            total_amount: data.get("totalAmount").map(|v| v.to_string()).unwrap_or_default(),
+        })
+    }
+
+    /// 红冲开具（v6 redIssue）：确认单审核通过后开红票。
+    pub async fn red_issue(&self, confirm_id: &str, inv_type: &str) -> Result<(), String> {
+        let token = self.login().await?;
+        let body = json!({"id": confirm_id, "account_id": self.cfg.digital_account_id, "inv_type": inv_type});
+        let resp = self.post(&format!("{RED_PATH}issue"), &body, Some(&token), 15_000).await?;
+        if !resp_ok(&resp) {
+            let msg = resp.get("msg").and_then(Value::as_str).unwrap_or("渠道红冲开具失败");
+            return Err(sanitize(msg, &self.cfg));
+        }
+        Ok(())
+    }
 
 async fn login(&self) -> Result<String, String> {
 let params = json!({

@@ -5,7 +5,9 @@ import {
   Button,
   Dropdown,
   Form,
+  Input,
   InputNumber,
+  Select,
   Modal,
   SideSheet,
   Space,
@@ -73,6 +75,18 @@ interface OrderDetail extends Record<string, any> {
   items: OrderItem[];
 }
 
+interface OrderShipment {
+  shipmentId: number;
+  orderId: number;
+  shipmentNo: number;
+  shippingMethod: number;
+  logisticsName: string;
+  trackingNo: string;
+  shippingTime: number;
+  legacy: boolean;
+  items: Array<{ orderItemId: number; productName: string; quantity: number }>;
+}
+
 interface LogisticsOption {
   id: number;
   name: string;
@@ -112,6 +126,10 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
   const [offlineConfirmOpen, setOfflineConfirmOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [parcelOpen, setParcelOpen] = useState(false);
+  const [parcelLogisticsId, setParcelLogisticsId] = useState<number | undefined>(undefined);
+  const [parcelTrackingNo, setParcelTrackingNo] = useState('');
+  const [parcelQty, setParcelQty] = useState<Record<number, number>>({});
 
   useEffect(() => {
     if (!visible || !orderId) return;
@@ -370,6 +388,42 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
               </div>
             </div>
 
+            {Array.isArray(detail.shipments) && detail.shipments.length > 0 && (
+              <div className="order-detail-card">
+                <div className="order-detail-card-title">
+                  {t('包裹')}（{detail.shipments.length}）
+                  {(Number(detail.orderStatus) === 2 || Number(detail.orderStatus) === 5) && (
+                    <Button
+                      theme="borderless"
+                      size="small"
+                      style={{ marginLeft: 8 }}
+                      onClick={() => setParcelOpen(true)}
+                    >
+                      {t('追加包裹')}
+                    </Button>
+                  )}
+                </div>
+                {(detail.shipments as OrderShipment[]).map((parcel) => (
+                  <div key={`${parcel.orderId}-${parcel.shipmentId}-${parcel.shipmentNo}`} className="order-info-row is-block">
+                    <span>
+                      {t('包裹')} {parcel.shipmentNo}
+                      {parcel.legacy ? `（${t('历史快照')}）` : ''}
+                    </span>
+                    <b>
+                      {parcel.logisticsName || '-'}
+                      {parcel.trackingNo ? ` · ${parcel.trackingNo}` : ''}
+                      {parcel.shippingTime
+                        ? ` · ${new Date(parcel.shippingTime * 1000).toLocaleString()}`
+                        : ''}
+                      {parcel.items.length > 0
+                        ? ` · ${parcel.items.map((i) => `${i.productName}×${i.quantity}`).join('、')}`
+                        : ''}
+                    </b>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {detail.proxySplit && (
               <div className="order-detail-card">
                 <div className="order-detail-card-title">{t('跨店履约分成')}</div>
@@ -551,6 +605,79 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
           refresh();
         }}
       />
+
+      <Modal
+        title={t('追加包裹（一单多运单）')}
+        visible={parcelOpen}
+        onCancel={() => setParcelOpen(false)}
+        width={560}
+        footer={
+          <Space>
+            <Button onClick={() => setParcelOpen(false)}>{t('取消')}</Button>
+            <Button
+              type="primary"
+              disabled={!parcelLogisticsId || !parcelTrackingNo.trim()}
+              onClick={async () => {
+                if (!detail) return;
+                const items = (detail.items || [])
+                  .map((item) => ({ itemId: item.itemId, quantity: parcelQty[item.itemId] || 0 }))
+                  .filter((item) => item.quantity > 0);
+                if (items.length === 0) {
+                  Toast.warning({ content: t('请选择包裹内商品及数量') });
+                  return;
+                }
+                try {
+                  await apiPost('/order/order/shipment/add', {
+                    orderId: detail.orderId,
+                    shippingMethod: 1,
+                    logisticsId: parcelLogisticsId,
+                    trackingNo: parcelTrackingNo.trim(),
+                    items,
+                  });
+                  Toast.success({ content: t('包裹已追加') });
+                  setParcelOpen(false);
+                  setParcelTrackingNo('');
+                  setParcelQty({});
+                  refresh();
+                } catch (error) {
+                  Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
+                }
+              }}
+            >
+              {t('追加包裹')}
+            </Button>
+          </Space>
+        }
+      >
+        <Space vertical align="start" style={{ width: '100%' }}>
+          <Text type="tertiary">{t('分箱发货时追加新运单；累计包裹数量不能超过购买数量。')}</Text>
+          <Select
+            placeholder={t('请选择物流公司')}
+            style={{ width: '100%' }}
+            value={parcelLogisticsId}
+            onChange={(v) => setParcelLogisticsId(Number(v))}
+            optionList={logistics.map((item) => ({ label: item.name, value: item.id }))}
+          />
+          <Input
+            placeholder={t('物流单号')}
+            value={parcelTrackingNo}
+            onChange={setParcelTrackingNo}
+          />
+          {(detail?.items || []).map((item) => (
+            <Space key={item.itemId}>
+              <Text style={{ minWidth: 260 }}>{`${item.productName}（${t('购买')} ${item.quantity}）`}</Text>
+              <InputNumber
+                min={0}
+                max={item.quantity}
+                value={parcelQty[item.itemId] || 0}
+                onChange={(v) =>
+                  setParcelQty((prev) => ({ ...prev, [item.itemId]: Number(v) || 0 }))
+                }
+              />
+            </Space>
+          ))}
+        </Space>
+      </Modal>
 
       <OrderCancelModal
         visible={cancelOpen}

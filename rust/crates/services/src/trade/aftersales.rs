@@ -2427,6 +2427,9 @@ impl AftersalesService {
                     finance
                         .restore_credit_quota_on_refund_completed(&completed_apply)
                         .await;
+                    finance
+                        .enqueue_invoice_red_on_refund_completed(&apply)
+                        .await;
                     if let Err(e) = self
                         .repos
                         .marketing

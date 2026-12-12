@@ -18,6 +18,8 @@ pub mod statement;
 pub mod sub_merchant;
 pub mod tax_rate;
 pub mod user_balance_log;
+pub mod user_cash_log;
+pub mod vendor_settlement;
 pub mod user_invoice;
 pub mod user_recharge_order;
 pub mod user_withdraw_apply;

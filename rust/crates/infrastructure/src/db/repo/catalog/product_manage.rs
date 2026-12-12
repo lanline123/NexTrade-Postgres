@@ -1629,6 +1629,11 @@ impl ProductManageRepository {
     }
 
     /// 批量更新审核状态与审核意见（`audit` / `auditAgain`）。
+    ///
+    /// 审核队列标记（v6 `decisionUpdate`，迁移 0XX_product_audit_queue
+    /// 须先于本后端部署）：出结论（通过/驳回）置 `audit_reviewed = 1`
+    /// 进队列历史；重置待审（auditAgain）清标记并刷新
+    /// `audit_submitted_at`（epoch 秒）作队列排序键。
     pub async fn update_product_audit(
         &self,
         product_id: i32,
@@ -1637,7 +1642,12 @@ impl ProductManageRepository {
         product_status: Option<i32>,
     ) -> Result<u64> {
         let r = sqlx::query(
-            "UPDATE product SET check_status = $1, check_reason = $2, product_status = COALESCE($3, product_status) WHERE product_id = $4",
+            "UPDATE product SET check_status = $1, check_reason = $2, \
+             product_status = COALESCE($3, product_status), \
+             audit_reviewed = CASE WHEN $1 = 0 THEN NULL ELSE 1 END, \
+             audit_submitted_at = CASE WHEN $1 = 0 \
+                 THEN EXTRACT(EPOCH FROM NOW())::bigint ELSE audit_submitted_at END \
+             WHERE product_id = $4",
         )
         .bind(check_status)
         .bind(check_reason.unwrap_or_default())

@@ -2,6 +2,7 @@
 
 pub mod feedback;
 pub mod member_audience;
+pub mod member_benefit;
 pub mod member_lists;
 pub mod member_tag;
 pub mod member_tag_group;
@@ -24,6 +25,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
     Router::new()
         .merge(feedback::routes(state))
         .merge(member_audience::routes(state))
+        .merge(member_benefit::routes(state))
         .merge(member_lists::routes(state))
         .merge(member_tag::routes(state))
         .merge(member_tag_group::routes(state))
@@ -49,6 +51,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     let mut out = Vec::new();
     out.extend(feedback::implemented_routes());
     out.extend(member_audience::implemented_routes());
+    out.extend(member_benefit::implemented_routes());
     out.extend(member_lists::implemented_routes());
     out.extend(member_tag::implemented_routes());
     out.extend(member_tag_group::implemented_routes());

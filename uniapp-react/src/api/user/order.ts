@@ -131,6 +131,26 @@ export const getShippingInfo = (params: object) => {
     });
 };
 
+/** 多包裹（C-MID-B）：家族包裹列表，包裹优先、存量快照回落。 */
+export interface OrderShipment {
+    shipmentId: number;
+    orderId: number;
+    shipmentNo: number;
+    logisticsName: string;
+    trackingNo: string;
+    shippingTime: number;
+    legacy: boolean;
+    items: Array<{ productName: string; quantity: number }>;
+}
+
+export const getOrderShipments = (params: object) => {
+    return request<OrderShipment[]>({
+        url: "user/order/shipments",
+        method: "get",
+        params
+    });
+};
+
 export const submitOfflinePaymentClaim = (data: OfflinePaymentClaimSubmitParams) => {
     return request<OfflinePaymentClaimSubmitResponse>({ url: "user/order/offlinePaymentClaim/submit", method: "post", data });
 };

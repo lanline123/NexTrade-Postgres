@@ -30,7 +30,7 @@ use nextrade_security::JwtService;
 use crate::PublicState;
 
 /// 本域 4 条路由（末条为 5.8.57 前端新增，不在原契约内）。
-const ROUTE_TABLE: [(&str, &str, &str); 5] = [
+const ROUTE_TABLE: [(&str, &str, &str); 7] = [
     ("GET", "/user/orderInvoice/detail", "OrderInvoiceClientController.detail"),
     ("POST", "/user/orderInvoice/create", "OrderInvoiceClientController.create"),
     ("POST", "/user/orderInvoice/update", "OrderInvoiceClientController.update"),
@@ -39,6 +39,16 @@ const ROUTE_TABLE: [(&str, &str, &str); 5] = [
         "POST",
         "/user/orderInvoice/createMerged",
         "OrderInvoiceClientController.createMerged",
+    ),
+    (
+        "POST",
+        "/user/orderInvoice/createRecharge",
+        "InvoiceRechargeApplyController.create",
+    ),
+    (
+        "POST",
+        "/user/orderInvoice/correction",
+        "InvoiceCorrectionController.create",
     ),
 ];
 
@@ -50,6 +60,8 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/user/orderInvoice/update", post(update))
         .route("/user/orderInvoice/del", post(del))
         .route("/user/orderInvoice/createMerged", post(create_merged))
+        .route("/user/orderInvoice/createRecharge", post(create_recharge))
+        .route("/user/orderInvoice/correction", post(create_correction))
         .layer(middleware::from_fn_with_state(
             state.jwt.clone(),
             optional_auth,
@@ -172,6 +184,34 @@ async fn create_merged(
         .trade
         .parcel_invoice
         .create_merged_invoice(user_id, &param)
+        .await?)
+}
+
+/// `POST /api/user/orderInvoice/createRecharge`：充值开票申请（C-INV）。
+async fn create_recharge(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Json(param): Json<nextrade_services::trade::invoice_chain::RechargeInvoiceParam>,
+) -> ApiResult<i32> {
+    let user_id = current_user_id(auth)?;
+    ok(state
+        .trade
+        .invoice_chain
+        .create_recharge_invoice(user_id, &param)
+        .await?)
+}
+
+/// `POST /api/user/orderInvoice/correction`：已开票更正申请（C-INV，仅本人）。
+async fn create_correction(
+    State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    Json(param): Json<nextrade_services::trade::invoice_chain::CorrectionParam>,
+) -> ApiResult<i64> {
+    let user_id = current_user_id(auth)?;
+    ok(state
+        .trade
+        .invoice_chain
+        .create_correction(&param, user_id, Some(user_id))
         .await?)
 }
 
