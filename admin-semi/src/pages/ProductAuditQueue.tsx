@@ -250,7 +250,7 @@ export default function ProductAuditQueue() {
         title={t('驳回商品')}
         visible={rejecting !== null}
         onCancel={() => setRejecting(null)}
-        onOk={() => rejecting && void audit(rejecting, 2, rejectReason.trim())}
+        onOk={() => { if (rejecting) void audit(rejecting, 2, rejectReason.trim()); }}
         okText={t('确认驳回')}
         cancelText={t('取消')}
         confirmLoading={actingId !== null}

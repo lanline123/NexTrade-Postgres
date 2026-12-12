@@ -266,7 +266,7 @@ export default function VendorSettlementStatements() {
       <Modal
         title="驳回结算单"
         visible={!!rejectOf}
-        onOk={() => rejectOf && void audit(rejectOf, false, rejectRemark)}
+        onOk={() => { if (rejectOf) void audit(rejectOf, false, rejectRemark); }}
         onCancel={() => setRejectOf(null)}
       >
         <Input
