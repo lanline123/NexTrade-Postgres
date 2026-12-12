@@ -992,12 +992,14 @@ fn object_seo_vo(
     issues: Vec<String>,
 ) -> ObjectSeoVO {
     let title = effective_title(row.seo_title.as_deref(), &row.name);
-    let effective_desc = row
+    let description_length = row
         .seo_description
         .as_deref()
         .map(str::trim)
         .filter(|d| !d.is_empty())
-        .or_else(|| row.description.as_deref().map(str::trim).filter(|d| !d.is_empty()));
+        .or_else(|| row.description.as_deref().map(str::trim).filter(|d| !d.is_empty()))
+        .map(display_length)
+        .unwrap_or(0);
     ObjectSeoVO {
         object_type: object_type.to_string(),
         object_id: row.object_id,
@@ -1009,7 +1011,7 @@ fn object_seo_vo(
         keywords: row.keywords,
         description: row.description,
         title_length: display_length(&title),
-        description_length: effective_desc.map(display_length).unwrap_or(0),
+        description_length,
         title,
         issues,
     }

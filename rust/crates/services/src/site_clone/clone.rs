@@ -1167,6 +1167,8 @@ pub(crate) fn build_save_dto(
         product_service_ids: Some(service_ids),
         product_name: Some(p.product_name.clone()),
         seo_identification: p.seo_identification.clone(),
+        seo_title: None,
+        seo_description: None,
         product_sn: if p.product_sn.is_empty() { None } else { Some(p.product_sn.clone()) },
         product_tsn: p.product_tsn.clone(),
         product_price: Some(p.product_price),
