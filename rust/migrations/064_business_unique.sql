@@ -76,8 +76,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_product_sn_shop ON product (shop_id, COALES
 -- 空编码不占用。
 CREATE UNIQUE INDEX IF NOT EXISTS uk_product_sku_sn ON product_sku (product_id, sku_sn) WHERE sku_sn IS NOT NULL AND sku_sn <> '';
 
--- 权限编号全局唯一 (菜单/权限点名以它为键), 空值不占用。
-CREATE UNIQUE INDEX IF NOT EXISTS uk_authority_sn ON authority (authority_sn) WHERE authority_sn <> '';
+-- 权限编号按面板唯一: 平台/商家/门店/自提点四面板共用同一套
+-- 编号 (panel/orderManagement 等跨 admin_type 重名是设计, 种子
+-- 迁移 049/059/072 判重均为 authority_sn + admin_type), 故复合
+-- 唯一 (admin_type, authority_sn), 空值不占用。
+CREATE UNIQUE INDEX IF NOT EXISTS uk_authority_sn ON authority (admin_type, authority_sn) WHERE authority_sn <> '';
 
 -- order.out_trade_no 不加唯一: Rust 侧无写入 (渠道单号走
 -- paylog.pay_sn, 归 DB 整改 P0 线), 列为历史残留, 见 REPORT。
