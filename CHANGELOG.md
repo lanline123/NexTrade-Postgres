@@ -1,3 +1,10 @@
+## 2026-12-16 · H5 批发 UI 第七批（优惠券详情页批发价 + WholesaleListSpec 宿主）
+
+### 变更
+
+- **`pages/coupon/detail.tsx`**：商品行命中 `isWholesaleCard(item)` 时价格改渲染 `firstWholesalePrice`（否则原 `item.price`）；`handleBuy` 批发卡不设零售 `productId`，改设 `wholesaleProductId=cardProductId(item)` 唤起 `WholesaleListSpec`；`wholesaleLoadEnd` 收到 `wholesale:true` 调 `handleShowPopup()`，`false` 回退零售 `Specification`（`productId` 设回商品 ID）；关闭/加载完成复位 `isCheck`。
+- **校验**：`tsc --noEmit` 全绿。
+
 ## 2026-12-16 · H5 批发 UI 第六批（商品卡片批发价展示）
 
 ### 变更

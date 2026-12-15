@@ -9,6 +9,8 @@ import FormatPrice from "@/components/format-price/FormatPrice";
 import EmptyBox from "@/components/empty-box/EmptyBox";
 import Specification from "@/components/product/specification";
 import type { SpecificationRef } from "@/components/product/specification";
+import WholesaleListSpec, { type WholesaleListSpecRef } from "@/components/wholesale/WholesaleListSpec";
+import { cardProductId, isWholesaleCard } from "@/hooks/useProductCardBuy";
 import { getMyCouponInfo, addCoupon, getCouponDiscount } from "@/api/coupon/coupon";
 import type { CouponDetailItem, DiscountAmountData } from "@/types/coupon/coupon";
 import { getCategoryProduct } from "@/api/search/search";
@@ -103,6 +105,8 @@ export default function CouponDetail() {
         quantityCount: 0
     });
     const [productId, setProductId] = useState(0);
+    const [wholesaleProductId, setWholesaleProductId] = useState(0);
+    const wholesaleSpecRef = useRef<WholesaleListSpecRef | null>(null);
     const specificationRef = useRef<SpecificationRef | null>(null);
     const currentItemRef = useRef<any>({});
 
@@ -337,7 +341,28 @@ export default function CouponDetail() {
         setProductList((prev) =>
             prev.map((it) => (it.productId === item.productId ? { ...it, isCheck: true } : it))
         );
+        if (isWholesaleCard(item)) {
+            // 批发卡片：走独立批发列表规格弹层（与零售 specification 互斥）
+            setWholesaleProductId(cardProductId(item));
+            return;
+        }
         setProductId(item.productId);
+    };
+    const wholesaleLoadEnd = (payload: { wholesale: boolean }) => {
+        if (!payload.wholesale) {
+            // 非批发商品或加载失败：回退零售规格半窗
+            currentItemRef.current.isCheck = false;
+            setProductList((prev) => prev.map((it) => (it.productId === currentItemRef.current.productId ? { ...it, isCheck: false } : it)));
+            setProductId(cardProductId(currentItemRef.current));
+            setWholesaleProductId(0);
+            return;
+        }
+        wholesaleSpecRef.current?.handleShowPopup();
+        currentItemRef.current.isCheck = false;
+        setProductList((prev) => prev.map((it) => (it.productId === currentItemRef.current.productId ? { ...it, isCheck: false } : it)));
+    };
+    const handleWholesaleClose = () => {
+        setWholesaleProductId(0);
     };
     const loadEnd = () => {
         specificationRef.current?.handleShowPopup();
@@ -504,18 +529,27 @@ export default function CouponDetail() {
                                             {item.productName}
                                         </View>
                                         <View className="item-right-price">
-                                            <FormatPrice
-                                                decimalsStyle={{
-                                                    fontSize: "24rpx",
-                                                    fontWeight: "bold"
-                                                }}
-                                                currencyStyle={{
-                                                    fontSize: "23rpx",
-                                                    fontWeight: "bold"
-                                                }}
-                                                fontStyle={{ fontSize: "32rpx" }}
-                                                priceData={item.price}
-                                            />
+                                            {isWholesaleCard(item) ? (
+                                                <FormatPrice
+                                                    decimalsStyle={{ fontSize: "24rpx", fontWeight: "bold" }}
+                                                    currencyStyle={{ fontSize: "23rpx", fontWeight: "bold" }}
+                                                    fontStyle={{ fontSize: "32rpx" }}
+                                                    priceData={(item as any).firstWholesalePrice}
+                                                />
+                                            ) : (
+                                                <FormatPrice
+                                                    decimalsStyle={{
+                                                        fontSize: "24rpx",
+                                                        fontWeight: "bold"
+                                                    }}
+                                                    currencyStyle={{
+                                                        fontSize: "23rpx",
+                                                        fontWeight: "bold"
+                                                    }}
+                                                    fontStyle={{ fontSize: "32rpx" }}
+                                                    priceData={item.price}
+                                                />
+                                            )}
                                         </View>
                                         <View className="buy_icon">
                                             <View className="buy_btn" onClick={() => handleBuy(item)}>
@@ -564,6 +598,12 @@ export default function CouponDetail() {
                         onAddCardSucceed={getAddCardSucceed}
                         onLoadEnd={loadEnd}
                         onClose={handleClose}
+                    />
+                    <WholesaleListSpec
+                        ref={wholesaleSpecRef}
+                        productId={wholesaleProductId}
+                        onLoadEnd={wholesaleLoadEnd}
+                        onClose={handleWholesaleClose}
                     />
                     <TigBackTop scrollTop={scrollTop} bottom={90} />
                 </>
