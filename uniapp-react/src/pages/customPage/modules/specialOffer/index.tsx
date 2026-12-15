@@ -16,9 +16,10 @@ interface Props {
     module: any;
     moduleIndex?: number;
     index?: number;
+    shopId?: number;
 }
 
-export default function SpecialOffer({ module }: Props) {
+export default function SpecialOffer({ module, shopId = -1 }: Props) {
     const [list, setList] = useState<any[]>([]);
     const { styleMap } = useProductStyle(list);
 
@@ -30,6 +31,7 @@ export default function SpecialOffer({ module }: Props) {
     const getProductsListData = async () => {
         if (module.productSource) {
             const params: any = {};
+            params.shopId = shopId > -1 ? shopId : undefined;
             if (module.productSource === "products") {
                 const ids = (module.productList ?? []).map((item: any) => item.productId);
                 params.ids = ids.join(",");

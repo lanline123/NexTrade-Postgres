@@ -16,6 +16,7 @@ interface Props {
     module: any;
     moduleIndex?: number;
     index?: number;
+    shopId?: number;
 }
 
 const picScaleMap: { [key: string]: string } = {
@@ -32,7 +33,7 @@ const formtMap: { [key: string]: string } = {
     秒: "ss"
 };
 
-export default function Countdown({ module }: Props) {
+export default function Countdown({ module, shopId = -1 }: Props) {
     const commonStyle = useMemo(() => {
         return formatCommonStyle(module.moduleStyle ?? {}, module.contentStyle ?? {}, module.subTitle ?? {});
     }, [module.moduleStyle, module.contentStyle, module.subTitle]);
@@ -65,7 +66,11 @@ export default function Countdown({ module }: Props) {
     const getProductsListData = async () => {
         try {
             const ids = module.pruductList.map((item: any) => item.productId);
-            const result = await getProductsList({ ids: ids.join(","), size: ids.length });
+            const result = await getProductsList({
+                ids: ids.join(","),
+                size: ids.length,
+                shopId: shopId > -1 ? shopId : undefined
+            });
             setList(result.records);
         } catch (error) {
             console.error(error);

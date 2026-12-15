@@ -16,9 +16,10 @@ interface Props {
     module: any;
     moduleIndex?: number;
     index?: number;
+    shopId?: number;
 }
 
-export default function ProductGrouping({ module }: Props) {
+export default function ProductGrouping({ module, shopId = -1 }: Props) {
     const commonStyle = useMemo(() => {
         return formatCommonStyle(module.moduleStyle, module.contentStyle);
     }, [module.moduleStyle, module.contentStyle]);
@@ -130,7 +131,10 @@ export default function ProductGrouping({ module }: Props) {
 
     const getGroupProductList = async (currentGroupData: any) => {
         try {
-            const result = await getCateProduct(currentGroupData);
+            const result = await getCateProduct({
+                ...currentGroupData,
+                shopId: shopId > -1 ? shopId : undefined
+            });
             setList(result.records);
         } catch (error) {
             console.error(error);

@@ -31,9 +31,10 @@ interface Props {
     module: any;
     moduleIndex?: number;
     index?: number;
+    shopId?: number;
 }
 
-export default function MixedProductDisplay({ module }: Props) {
+export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
     // React 版用组件根节点 ref 替代 Vue getCurrentInstance()，供选择器查询圈定范围
     const rootRef = useRef<any>(null);
 
@@ -55,7 +56,11 @@ export default function MixedProductDisplay({ module }: Props) {
                 if (ids.length === 0) {
                     return { index, data: [] };
                 }
-                const result = await getProductsList({ ids: ids.join(","), size: ids.length });
+                const result = await getProductsList({
+                    ids: ids.join(","),
+                    size: ids.length,
+                    shopId: shopId > -1 ? shopId : undefined
+                });
                 return { index, data: result.records };
             } catch (error) {
                 console.error(`Error fetching product group ${index}:`, error);

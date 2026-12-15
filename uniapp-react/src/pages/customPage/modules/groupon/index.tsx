@@ -22,6 +22,7 @@ interface Props {
     module: any;
     moduleIndex?: number;
     index?: number;
+    shopId?: number;
 }
 
 type GrouponListItem = any & {
@@ -52,7 +53,7 @@ export const getMaxGroupNumFromJson = (groupNum: string) => {
     }
 };
 
-export default function Groupon({ module }: Props) {
+export default function Groupon({ module, shopId = -1 }: Props) {
     const { frame } = module;
 
     // 购买按钮「跟随全局」解析（读时、不回写）：buyBtnStyle=-1 时取全局样式
@@ -142,8 +143,13 @@ export default function Groupon({ module }: Props) {
 
     // 旧 uni.navigateTo("/pages/product/index?id=") → redirect（与 seckill React 版同口径，进商品详情后再走规格/拼团购买链路）
     // TODO(MIGRATION)：如需装修页内直接唤起拼团下单，可挂 Specification 弹层（forwardRef handleShowPopup/refresh）替代跳转
+    const productUrl = (id: any) => {
+        const shopQuery = shopId > -1 ? `&shopId=${shopId}` : "";
+        return "/pages/product/index?id=" + id + shopQuery;
+    };
+
     const buy = (id: any) => {
-        redirect({ url: "/pages/product/index?id=" + id });
+        redirect({ url: productUrl(id) });
     };
 
     const [grouponItemList, setGrouponItemList] = useState<GrouponListItem[]>([]);
@@ -177,9 +183,11 @@ export default function Groupon({ module }: Props) {
                 sortField: "",
                 keyword: "",
                 sortOrder: "",
-                grouponPromotionId: 0
+                grouponPromotionId: 0,
+                shopId: undefined as number | undefined
             };
             filterParams.grouponPromotionId = module.grouponActivityItem.grouponPromotionId;
+            if (shopId > -1) filterParams.shopId = shopId;
             // 根据模式设置显示的参数（style=7 轮播保持默认 20 条分页滑动）
             if (module.style < 5) {
                 filterParams.size = Number(module.style);
@@ -268,7 +276,7 @@ export default function Groupon({ module }: Props) {
                                                                 <View
                                                                     className="item-image-a"
                                                                     onClick={() =>
-                                                                        redirect({ url: "/pages/product/index?id=" + item.productId })
+                    redirect({ url: productUrl(item.productId) })
                                                                     }
                                                                 >
                                                                     <TigImage src={pickPic(item)} mode="widthFix" />
@@ -295,7 +303,7 @@ export default function Groupon({ module }: Props) {
                                                                                 className="item-name-link"
                                                                                 onClick={() =>
                                                                                     redirect({
-                                                                                        url: "/pages/product/index?id=" + item.productId
+                    url: productUrl(item.productId)
                                                                                     })
                                                                                 }
                                                                             >
@@ -348,7 +356,7 @@ export default function Groupon({ module }: Props) {
                                                     {/* 旧 navigator :url → View onClick + redirect */}
                                                     <View
                                                         className="item-image-a"
-                                                        onClick={() => redirect({ url: "/pages/product/index?id=" + item.productId })}
+                        onClick={() => redirect({ url: productUrl(item.productId) })}
                                                     >
                                                         <TigImage src={pickPic(item)} mode="widthFix" />
                                                     </View>
@@ -378,7 +386,7 @@ export default function Groupon({ module }: Props) {
                                                                 </View>
                                                                 <View
                                                                     className="item-name-link"
-                                                                    onClick={() => redirect({ url: "/pages/product/index?id=" + item.productId })}
+                    onClick={() => redirect({ url: productUrl(item.productId) })}
                                                                 >
                                                                     {item.productName ?? ""}
                                                                 </View>
