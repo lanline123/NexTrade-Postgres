@@ -9,6 +9,7 @@ import FormatPrice from "@/components/format-price/FormatPrice";
 import ProductShare from "../productShare";
 import ActivityCard, { isActivityVisible } from "@/components/masonry/ActivityCard";
 import { staticResource, rpx2px } from "@/utils";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { isShowB2bPriceText } from "@/utils/b2bPrice";
 import { ensureShareLogin } from "@/utils/shareLogin";
 import { useConfigStore } from "@/store/config";
@@ -192,7 +193,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
     // ===== 标题装修（风格一）：字号与行数截断，与标准风视觉一致 =====
     const titleSizeMap: Record<string, string> = { large: "36rpx", medium: "31rpx", small: "28rpx" };
 
-    const titleFontStyle = titleSize ? { fontSize: titleSizeMap[titleSize] || "31rpx" } : {};
+    const titleFontStyle = titleSize ? { fontSize: convertInlineRpx(titleSizeMap[titleSize] || "31rpx") } : {};
 
     // 配置了最大行数时用 line-clamp 截断，替代默认展开/收起逻辑
     const nameClampStyle = useMemo(() => {
@@ -419,7 +420,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                             <View className="activity-bg-content">
                                 <View className="activity-bg-price-row">
                                     {priceOverrideText ? (
-                                        <View className="price-override-text" style={{ fontSize: "48rpx", fontWeight: "bold" }}>
+                                        <View className="price-override-text" style={{ fontSize: convertInlineRpx("48rpx"), fontWeight: "bold" }}>
                                             {priceOverrideText}
                                         </View>
                                     ) : (
@@ -466,7 +467,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                     )}
                                     <View className="vortmall-price">
                                         {priceOverrideText ? (
-                                            <View className="price-override-text" style={{ fontSize: "49rpx", fontWeight: "600" }}>
+                                            <View className="price-override-text" style={{ fontSize: convertInlineRpx("49rpx"), fontWeight: "600" }}>
                                                 {priceOverrideText}
                                             </View>
                                         ) : (
