@@ -1,3 +1,11 @@
+## 2026-12-16 · H5 批发 UI 第八批（购物车批发行接线 + 结算门禁）
+
+### 变更
+
+- **`hooks/useWholesaleCart.ts`**（自 Java `hooks/useWholesaleCart.ts` 等价移植）：`isWholesaleLine(line)` 以稳定字段 `wholesaleScope` 判定批发行（不用 `isWholesaleLine` 动态字段）；`validateCheckout(checkedLines)` 本地校验倍数（`isMultipleValid`，SKU 维度用行 moq、SPU 维度单行时用 moq）+ 起批量（`isMoqMet`，dimension=1 按 productId 合计），返回首条提示或 null，不读后端 `wholesaleHint`。
+- **购物车页（`pages/cart/index.tsx`）**：`isRetailLine` 改为批发行返回 false；`cart-num-box` 内批发行渲染 `WholesaleCartStepper`（`multiple=wholesaleMultiple`、`moq=wholesaleMoqDimension===2 ? wholesaleMoq : 0`、`max=stock`、禁用同零售行、改量走 `updateCartItem`、减到 0 走 `handleDel`）；`executeCheckout` 在勾选校验后、预售校验前接入 `validateCheckout(getSelectedGoods())`，不通过 toast 返回。
+- **校验**：`tsc --noEmit` 全绿。
+
 ## 2026-12-16 · H5 批发 UI 第七批（优惠券详情页批发价 + WholesaleListSpec 宿主）
 
 ### 变更

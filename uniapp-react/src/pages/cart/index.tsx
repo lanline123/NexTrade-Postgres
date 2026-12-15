@@ -25,6 +25,8 @@ import type { updateCartCheckitem } from "@/types/cart/cart";
 import { createKeyedLatestTaskScheduler, createLatestRequestGuard } from "./src/cartAsync";
 import Checkbox from "./src/Checkbox";
 import NumberStepper from "./src/NumberStepper";
+import WholesaleCartStepper from "@/components/wholesale/WholesaleCartStepper";
+import { useWholesaleCart } from "@/hooks/useWholesaleCart";
 import CartHeard from "./src/CartHeard";
 import CartEmpty from "./src/CartEmpty";
 import ToLogin from "./src/ToLogin";
@@ -173,7 +175,10 @@ export default function Cart() {
      * 是否按零售计步器渲染该行
      * - 批发判定包在 wholesale 切割块内，关闭批发时退化为恒 true（所有行走零售控件），行为零变化
      */
-    const isRetailLine = (_goods: any): boolean => {
+    const wholesaleCart = useWholesaleCart();
+
+    const isRetailLine = (goods: any): boolean => {
+        if (wholesaleCart.isWholesaleLine(goods)) return false;
         return true;
     };
 
@@ -529,6 +534,13 @@ export default function Cart() {
         if (!(await refreshSaleBeforeCheckout())) return;
         if (totalRef.current.checkedCount == 0 || getSelectedGoods().length === 0) {
             Taro.showToast({ title: t("请选择商品"), icon: "none" });
+            return;
+        }
+
+        // 批发结算门禁：本地校验倍数 + 起批量（前端自生成文案，不读后端 wholesaleHint）
+        const wholesaleTip = wholesaleCart.validateCheckout(getSelectedGoods());
+        if (wholesaleTip) {
+            Taro.showToast({ title: wholesaleTip, icon: "none", duration: 2500 });
             return;
         }
 
@@ -980,8 +992,21 @@ export default function Cart() {
                                                                                         withExact priceData={goods.price}
                                                                                     />
                                                                                 </View>
-                                                                                <View className={`cart-num-box ${isQuantityDisabled(goods) ? "cart-num-box-disabled" : ""}`}>
-                                                                                    {isRetailLine(goods) && (
+                                                                            <View
+                                                                                className={`cart-num-box ${isQuantityDisabled(goods) ? "cart-num-box-disabled" : ""}`}
+                                                                            >
+                                                                                {wholesaleCart.isWholesaleLine(goods) && (
+                                                                                    <WholesaleCartStepper
+                                                                                        value={goods.quantity}
+                                                                                        multiple={goods.wholesaleMultiple}
+                                                                                        moq={goods.wholesaleMoqDimension === 2 ? goods.wholesaleMoq || 0 : 0}
+                                                                                        max={goods.stock}
+                                                                                        disabled={isQuantityDisabled(goods)}
+                                                                                        onChangeValue={(q) => updateCartItem(goods.cartId, q)}
+                                                                                        onDelete={() => handleDel(goods.cartId)}
+                                                                                    />
+                                                                                )}
+                                                                                {isRetailLine(goods) && (
                                                                                         <NumberStepper
                                                                                             value={goods.quantity}
                                                                                             disabled={isQuantityDisabled(goods)}
