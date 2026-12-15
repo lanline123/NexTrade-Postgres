@@ -3,6 +3,7 @@ import { Text, View } from "@tarojs/components";
 
 import { formatFrame } from "@/components/modules";
 import { redirect } from "@/utils";
+import { urlFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
 
 import "./index.scss";
@@ -19,6 +20,9 @@ export default function TitleAd({ module }: Props) {
     const frameFormat = useMemo(() => {
         return formatFrame(frame ?? {});
     }, [frame]);
+    // Java titleAd：moreLink 由 SelectLink 存成链接对象（默认为空数组），
+    // 统一走 urlFormat 取地址；此前 React 直接取 moreLink[0] 会把对象当 url 传入。
+    const moreUrl = urlFormat(module?.title?.moreLink);
 
     const allFormat = useMemo(() => {
         return {
@@ -54,7 +58,7 @@ export default function TitleAd({ module }: Props) {
                                                 className="more-link"
                                                 style={allFormat.moreColor}
                                                 onClick={() => {
-                                                    module.title.moreLink?.[0] && redirect({ url: module.title.moreLink[0] });
+                                                    moreUrl && redirect({ url: moreUrl });
                                                 }}
                                             >
                                                 <View className="flex align-center">
