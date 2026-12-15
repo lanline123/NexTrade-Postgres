@@ -1,5 +1,6 @@
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { View, Text, Image } from "@tarojs/components";
+import Taro from "@tarojs/taro";
 import dayjs from "dayjs";
 
 import { productImage } from "@/utils/format";
@@ -12,6 +13,8 @@ import { staticResource } from "@/utils";
 import { shouldShowSoldOut } from "@/utils/productSoldOut";
 import { t } from "@/utils/i18n";
 import type { ProductActiveStyleVO } from "@/types/product/productStyle";
+import WholesaleListSpec, { type WholesaleListSpecRef } from "@/components/wholesale/WholesaleListSpec";
+import { cardProductId, isWholesaleCard } from "@/hooks/useProductCardBuy";
 
 import "./ProductItem.scss";
 
@@ -90,6 +93,18 @@ export default function ProductItem({
     const resolvedBuyBtn = resolveH5BuyBtnStyle(buyBtnStyle, globalBuyStyle);
     const effBuyBtnStyle = resolvedBuyBtn.style;
     const showBuyBtn = effBuyBtnStyle !== 0;
+    // 批发卡片（firstWholesalePrice 存在）：购买按钮唤起 WholesaleListSpec 半窗，不直接走零售加购
+    const wholesaleCard = isWholesaleCard(item);
+    const [wholesaleProductId, setWholesaleProductId] = useState(0);
+    const wholesaleSpecRef = useRef<WholesaleListSpecRef | null>(null);
+    const openWholesaleSpec = () => setWholesaleProductId(cardProductId(item));
+    const onWholesaleLoadEnd = (payload: { wholesale: boolean }) => {
+        if (payload.wholesale) {
+            wholesaleSpecRef.current?.handleShowPopup();
+        } else {
+            void Taro.navigateTo({ url: `/pages/product/index?id=${cardProductId(item)}` });
+        }
+    };
 
     const itemClasses = useMemo(() => {
         const cls: string[] = [];
@@ -209,6 +224,10 @@ export default function ProductItem({
                             style={resolvedBuyBtn.iconColor ? ({ "--general": resolvedBuyBtn.iconColor } as CSSProperties) : undefined}
                             onClick={(e) => {
                                 e.stopPropagation();
+                                if (wholesaleCard) {
+                                    openWholesaleSpec();
+                                    return;
+                                }
                                 onClickBuy?.(item);
                             }}
                         >
@@ -250,6 +269,14 @@ export default function ProductItem({
                     </View>
                 )}
             </View>
+            {wholesaleCard && (
+                <WholesaleListSpec
+                    ref={wholesaleSpecRef}
+                    productId={wholesaleProductId}
+                    onLoadEnd={onWholesaleLoadEnd}
+                    onClose={() => setWholesaleProductId(0)}
+                />
+            )}
         </View>
     );
 }

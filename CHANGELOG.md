@@ -1,3 +1,10 @@
+## 2026-12-16 · H5 批发 UI 第五批（商品卡片购买按钮接入 WholesaleListSpec）
+
+### 变更
+
+- **ProductItem**（`uniapp-react/src/components/masonry/ProductItem.tsx`）：卡片命中批发（`isWholesaleCard`，即 `firstWholesalePrice` 存在）时，购买按钮不再走零售 `onClickBuy`，改为设置 `wholesaleProductId=cardProductId(item)` 唤起 `WholesaleListSpec` 宿主；`onLoadEnd` 按 `wholesale` 判定打开半窗（`ref.handleShowPopup()`）或回退跳商品详情；关闭时 `wholesaleProductId` 归零。
+- **校验**：`tsc --noEmit` 全绿。后续剩余：购物车 `WholesaleCartStepper` 行接线、coupon/detail 与 styleThreeCate 列表页宿主、聊天页 v6、发票 v6。
+
 ## 2026-12-16 · H5 批发 UI 第四批（WholesaleSkuPopup 弹层 + 详情页/列表宿主接线）
 
 ### 变更
