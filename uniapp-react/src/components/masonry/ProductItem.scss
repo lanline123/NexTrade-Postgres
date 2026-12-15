@@ -5,9 +5,10 @@
     background: var(--pi-item-bg, #fff);
     border-radius: var(--pi-image-radius, 12rpx);
     overflow: hidden;
+    padding-bottom: 10rpx;
 
     &--exchange {
-        border-radius: 12rpx !important;
+        border-radius: 16rpx !important;
     }
 }
 
@@ -37,12 +38,13 @@
 }
 
 .info {
-    /* 原版 card.vue .info 无 padding，间距由 .detail margin 与 .action/.shop padding 承担 */
+    /* 原版 product-item.vue：信息区自己承担 10rpx 顶距与 16rpx 左右留白 */
+    padding: 10rpx 16rpx 0;
     box-sizing: border-box;
 }
 
 .detail {
-    margin: 0 20rpx 10rpx;
+    margin: 0 0 10rpx;
     line-height: 40rpx;
     max-height: 80rpx;
     overflow: hidden;
@@ -114,7 +116,7 @@
     padding: 0 16rpx 10rpx;
 
     .shop-name {
-        width: 70%;
+        width: 55%;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
@@ -132,23 +134,21 @@
 }
 
 .action {
-    padding: 0 16rpx 10rpx;
+    padding: 0 0 10rpx;
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
 .buy_btn {
-    /* 原版 card.vue .buy_btn{margin-right:10rpx;margin-top:6rpx}、图标 46rpx */
-    margin-right: 10rpx;
-    margin-top: 6rpx;
+    /* 原版 product-item.vue：图标按钮不再额外加 margin，图标 42rpx */
     color: var(--pi-theme, var(--general));
     display: flex;
     align-items: center;
     justify-content: center;
 
     .buy_btn_icon {
-        font-size: 46rpx;
+        font-size: 42rpx;
     }
 
     .buy_btn_text {
@@ -231,9 +231,9 @@
     justify-content: center;
 
     .outsale {
-        /* 原版 card.vue .outsale{width:50%;height:50%}：随图区尺寸缩放 */
-        width: 50%;
-        height: 50%;
+        /* 原版 product-item.vue：售罄圆标固定 180rpx 见方 */
+        width: 180rpx;
+        height: 180rpx;
         line-height: 180rpx;
         background: rgba(0, 0, 0, 0.4);
         font-size: 38rpx;

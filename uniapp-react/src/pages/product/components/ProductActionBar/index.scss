@@ -54,8 +54,8 @@
                 font-weight: bold;
                 color: var(--main-text);
                 background-color: var(--main-bg);
-                height: 88rpx;
-                border-radius: 12rpx;
+                height: 70rpx;
+                border-radius: 100rpx;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -106,21 +106,21 @@
         .btn {
             flex: 1;
             text-align: center;
-            line-height: 88rpx;
-            height: 88rpx;
+            line-height: 70rpx;
+            height: 70rpx;
             color: #fff;
             font-size: 24rpx;
         }
 
         .cart {
             background: var(--vice-bg);
-            border-radius: 12rpx 0 0 12rpx;
+            border-radius: 100rpx 0 0 100rpx;
             color: var(--vice-text);
         }
 
         .buy {
             background: var(--general);
-            border-radius: 0 12rpx 12rpx 0;
+            border-radius: 0 100rpx 100rpx 0;
             color: var(--main-text);
         }
 
@@ -133,12 +133,13 @@
 .isBuyBtn {
     flex: 1;
     font-weight: 700;
-    height: 88rpx;
-    border-radius: 12rpx;
+    height: 70rpx;
+    border-radius: 100rpx;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 28rpx;
+    cursor: not-allowed;
 
     // 旧 tig-button :disabled="true" → 置灰不可点
     &.isBuyBtn--disabled {
@@ -212,7 +213,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 88rpx;
+            height: 63rpx;
             font-size: 24.5rpx;
             font-weight: 700;
             line-height: normal;
@@ -220,7 +221,7 @@
 
         .other-products-btn,
         .isBuyBtn {
-            height: 88rpx;
+            height: 63rpx;
             font-size: 24.5rpx;
             font-weight: 700;
         }
