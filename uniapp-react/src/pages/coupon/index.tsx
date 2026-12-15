@@ -11,6 +11,7 @@ import { addCoupon, getCouponList, getMyCouponList } from "@/api/coupon/coupon";
 import type { CouponData, CouponFilterParams, CouponFilterResult } from "@/types/coupon/coupon";
 import { useConfigStore } from "@/store/config";
 import { isOverseas, staticResource } from "@/utils";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { setPageMeta } from "@/utils/seo";
 import { t } from "@/utils/i18n";
 
@@ -306,7 +307,7 @@ export default function CouponIndex() {
                                                     {/* 旧 tig-button plain-main-color :custom-style height 55rpx :disabled（已收敛到公共组件，plain 描边对齐旧版） */}
                                                     <TigButton
                                                         plain
-                                                        customStyle={{ height: "88rpx" }}
+                                                        customStyle={{ height: convertInlineRpx("88rpx") }}
                                                         disabled={
                                                             claimingSet.has(item.couponId) ||
                                                             couponStatus(item.isReceive, item.limitNum, item.receiveNum) === "已领取"
@@ -400,7 +401,7 @@ export default function CouponIndex() {
                         <View className="txt">{loadFailed ? t("加载失败，请检查网络后重试") : t("暂无优惠券！")}</View>
                         {loadFailed && (
                             <View
-                                style={{ marginTop: "24rpx", color: "var(--general)", fontSize: "28rpx" }}
+                                style={{ marginTop: convertInlineRpx("24rpx"), color: "var(--general)", fontSize: convertInlineRpx("28rpx") }}
                                 onClick={() => {
                                     filterParamsRef.current.page = 1;
                                     void __getCouponList();
@@ -432,9 +433,9 @@ export default function CouponIndex() {
                             theme
                             style={{
                                 width: "100%",
-                                height: "88rpx",
-                                borderRadius: "12rpx",
-                                fontSize: "30rpx",
+                                height: convertInlineRpx("88rpx"),
+                                borderRadius: convertInlineRpx("12rpx"),
+                                fontSize: convertInlineRpx("30rpx"),
                                 fontWeight: "bold"
                             }}
                             onClick={() => setShowRulePopup(false)}
