@@ -230,3 +230,23 @@ html body:not([theme-mode='dark']) .submenu-flyout-card {
   border-radius: 10px;
   box-shadow: 0 8px 28px rgba(31, 45, 80, 0.14);
 }
+
+/* 左侧菜单：不论主题（含深色）与布局模式，滚动容器都不显示右侧原生滚动条。
+   同时覆盖外层 .submenu（深色/旧布局的滚动容器）、.submenu-list、一级 .rail 与折叠浮层，
+   保留原有 overflow-y:auto 的滚动能力，仅隐藏滚动条轨道与滑块。 */
+.app-shell .submenu,
+.app-shell .submenu-list,
+.app-shell .rail,
+.submenu-flyout-list {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.app-shell .submenu::-webkit-scrollbar,
+.app-shell .submenu-list::-webkit-scrollbar,
+.app-shell .rail::-webkit-scrollbar,
+.submenu-flyout-list::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
