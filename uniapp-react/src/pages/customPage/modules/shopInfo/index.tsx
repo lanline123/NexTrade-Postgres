@@ -1,8 +1,10 @@
+import { useMemo } from "react";
 import { Input, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import ShopLabelChips from "@/components/shop-label-chips/ShopLabelChips";
+import { formatFrame } from "@/components/modules";
 import { shopCollection } from "@/api/shop/shop";
 import type { ShopDetailItem } from "@/types/shop/shop";
 import { imageFormat } from "@/utils/format";
@@ -31,6 +33,10 @@ export default function ShopInfoModule({ module, shopInfo, onRefreshShopDetail }
     // 守卫口径：shopInfo 完全缺失时用空快照渲染结构空态（店名/计数为空、未收藏）
     const shop = (shopInfo ?? {}) as Partial<ShopDetailItem>;
     const shopId = shop.shopId ?? 0;
+    // Java shopInfo：外层 module-ad-con 承担 frame 外间距，内层 .module-store_info
+    // 承担 backgroundColor / boxRadius / innerPadding。React 此前只保留了模块自己的白底，
+    // 后台装修配置的圆角、内边距、背景色全部没生效。
+    const frameFormat = useMemo(() => formatFrame(module?.frame ?? {}), [module?.frame]);
     // 旧 computed：背景图列表为 OSS 内置 10 张，backgroundDefault=0 时取自定义图
     const imgList = () => {
         const arr: string[] = [];
@@ -115,9 +121,15 @@ export default function ShopInfoModule({ module, shopInfo, onRefreshShopDetail }
     };
 
     return (
-        <View className={`module-ad-con module-store_info ad-store_style__${module?.style}`}>
+        <View
+            className={`module-ad-con module-store_info ad-store_style__${module?.style}`}
+            style={frameFormat.boxPadding + frameFormat.boxPaddingTop + frameFormat.boxPaddingBottom}
+        >
             {module && (
-                <View className="module-ad-content">
+                <View
+                    className="module-ad-content"
+                    style={frameFormat.backgroundColor + frameFormat.boxRadius + frameFormat.innerPadding + "overflow:hidden;"}
+                >
                     <View className="cap-store-banner">
                         <View className="cap-store-banner__cover" style={`background-image: url(${backgroundImg});`}>
                             <View className="cap-store-banner__cover-mask" />
