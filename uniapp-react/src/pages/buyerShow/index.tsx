@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, useLoad } from "@tarojs/taro";
@@ -221,7 +222,7 @@ export default function BuyerShowIndex() {
                                 type="text"
                                 value=""
                                 placeholder={t("点击搜索")}
-                                placeholderStyle="color: #999; font-size: 26rpx;"
+                                placeholderStyle={convertInlineRpx("color: #999; font-size: 26rpx;")}
                             />
                         </View>
                     </View>

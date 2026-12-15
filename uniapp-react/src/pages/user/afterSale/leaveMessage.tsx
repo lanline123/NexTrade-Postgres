@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Text, Textarea, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
@@ -107,7 +108,7 @@ export default function AfterSaleLeaveMessage() {
                             maxlength={100}
                             autoHeight
                             placeholder={t("为保障你的权益，请尽可能详细的描述，最多200字")}
-                            placeholderStyle="font-size: 26rpx;"
+                            placeholderStyle={convertInlineRpx("font-size: 26rpx;")}
                             onInput={(e) => setForm((prev) => ({ ...prev, logInfo: e.detail.value }))}
                         />
                     </View>

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Input, Navigator, RichText, Text, Textarea, View } from "@tarojs/components";
@@ -368,7 +369,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                                     value={formState.accountData.accountName || ""}
                                     placeholder={`${t("请选择")}${accountPlaceholder}${t("账号")}`}
                                     disabled
-                                    placeholderStyle="color:#c0c4cc;font-size:24rpx"
+                                    placeholderStyle={convertInlineRpx("color:#c0c4cc;font-size:24rpx")}
                                 />
                             </FormItem>
                             {formState.accountData.accountType === 1 ? (
@@ -394,7 +395,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                                             amount: e.detail.value
                                         })
                                     }
-                                    placeholderStyle="color:#c0c4cc;font-size:24rpx"
+                                    placeholderStyle={convertInlineRpx("color:#c0c4cc;font-size:24rpx")}
                                 />
                             </FormItem>
                         </View>

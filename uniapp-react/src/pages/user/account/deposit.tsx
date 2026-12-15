@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Input, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -188,7 +189,7 @@ export default function Deposit({ onBackDetail }: Props) {
                                                     type="digit"
                                                     value={pay.amount === null || pay.amount === undefined ? "" : String(pay.amount)}
                                                     onInput={(e) => setPay({ ...pay, amount: e.detail.value })}
-                                                    placeholderStyle="color:#c0c4cc;font-size:26rpx"
+                                                    placeholderStyle={convertInlineRpx("color:#c0c4cc;font-size:26rpx")}
                                                 />
                                             ) : (
                                                 <View className="um-inline-45d8bcb8" />

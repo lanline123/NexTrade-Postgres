@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, Textarea, View } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
@@ -199,7 +200,7 @@ export default function AddBuyerShow() {
                                     value={form.content}
                                     maxlength={500}
                                     placeholder={t("请输入内容（必填）")}
-                                    placeholderStyle="background-color: #FAFAFA; padding: 0; color: #9A9A9A; font-size: 24rpx;"
+                                    placeholderStyle={convertInlineRpx("background-color: #FAFAFA; padding: 0; color: #9A9A9A; font-size: 24rpx;")}
                                     onInput={(event) => setForm((prev) => ({ ...prev, content: event.detail.value }))}
                                 />
                                 <Text className="textarea-count">{form.content.length}/500</Text>

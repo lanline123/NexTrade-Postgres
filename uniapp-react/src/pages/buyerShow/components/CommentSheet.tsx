@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Image, Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -206,7 +207,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                         <Input
                             value={content}
                             placeholder={replyPlaceholder}
-                            placeholderStyle="font-size: 26rpx;"
+                            placeholderStyle={convertInlineRpx("font-size: 26rpx;")}
                             focus={isFocus}
                             cursorSpacing={60}
                             holdKeyboard

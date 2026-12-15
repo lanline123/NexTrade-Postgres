@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Popup } from "@nutui/nutui-react-taro";
 import { View, Text, Textarea } from "@tarojs/components";
@@ -49,7 +50,7 @@ export default function Remark({ value = "", onValueChange }: Props) {
                             value={value}
                             maxlength={250}
                             placeholder={t("备注建议提前协商（250字以内）")}
-                            placeholderStyle="background-color:#FAFAFA;padding:0;color:#9A9A9A;font-size:24rpx"
+                            placeholderStyle={convertInlineRpx("background-color:#FAFAFA;padding:0;color:#9A9A9A;font-size:24rpx")}
                             onInput={(e) => onValueChange?.(e.detail.value)}
                         />
                         <Text className="textarea-count">

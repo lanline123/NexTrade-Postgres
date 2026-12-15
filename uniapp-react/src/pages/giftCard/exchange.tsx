@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { Input, Text, View } from "@tarojs/components";
@@ -154,7 +155,7 @@ export default function GiftCardExchange() {
                                         className="input"
                                         value={formState.cardNumber}
                                         placeholder={t("请输入卡号")}
-                                        placeholderStyle="color:#bfbfbf;font-size:28rpx"
+                                        placeholderStyle={convertInlineRpx("color:#bfbfbf;font-size:28rpx")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, cardNumber: e.detail.value }))}
                                     />
                                     {errors.cardNumber ? <View className="form-error">{errors.cardNumber}</View> : null}
@@ -166,7 +167,7 @@ export default function GiftCardExchange() {
                                         password
                                         value={formState.cardPassword}
                                         placeholder={t("请输入卡密")}
-                                        placeholderStyle="color:#bfbfbf;font-size:28rpx"
+                                        placeholderStyle={convertInlineRpx("color:#bfbfbf;font-size:28rpx")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, cardPassword: e.detail.value }))}
                                     />
                                     {errors.cardPassword ? <View className="form-error">{errors.cardPassword}</View> : null}

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Input, Picker, Text, View } from "@tarojs/components";
@@ -317,7 +318,7 @@ export default function Profile() {
                             className="profile-input"
                             value={form.nickname || ""}
                             placeholder={t("请输入昵称")}
-                            placeholderStyle="color:rgb(192, 196, 204);font-size:26rpx;text-align:right"
+                            placeholderStyle={convertInlineRpx("color:rgb(192, 196, 204);font-size:26rpx;text-align:right")}
                             onInput={(e) => setForm((prev: any) => ({ ...prev, nickname: e.detail.value }))}
                         />
                     </ProfileRow>
