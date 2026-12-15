@@ -15,6 +15,7 @@ import type { BuyRule } from "@/types/wholesale/buyRule";
 import type { WholesalePriceTier } from "@/types/wholesale/price";
 import type { AttrList, ProductAmountItem, ProductItem, SkuList } from "@/types/product/product";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import WholesaleStepper from "./WholesaleStepper";
 import type { WholesaleDisplayModel, RenderTier } from "./WholesalePriceTable";
@@ -552,7 +553,7 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
             position="bottom"
             zIndex={9999}
             closeable={false}
-            style={{ borderRadius: "24rpx 24rpx 0 0", overflow: "hidden" }}
+            style={{ borderRadius: convertInlineRpx("24rpx 24rpx 0 0"), overflow: "hidden" }}
             onClose={handleClose}
         >
             <View className="wholesale-sku-popup">
@@ -717,21 +718,21 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
                             <View className="footer-btn-box">
                                 <TigButton2
                                     disabled={isFooterDisabled}
-                                    style={{ height: "70rpx", borderColor: "#505259", borderWidth: "2px" } as any}
+                                    style={{ height: convertInlineRpx("70rpx"), borderColor: "#505259", borderWidth: "2px" } as any}
                                     onClick={() => void handleConfirm(false)}
                                 >
                                     {submittingAction === "cart" ? t("处理中...") : t("批量加入购物车")}
                                 </TigButton2>
                             </View>
                             <View className="footer-btn-box">
-                                <TigButton2 disabled={isFooterDisabled} style={{ height: "70rpx" }} theme onClick={() => void handleConfirm(true)}>
+                                <TigButton2 disabled={isFooterDisabled} style={{ height: convertInlineRpx("70rpx") }} theme onClick={() => void handleConfirm(true)}>
                                     {submittingAction === "buy" ? t("处理中...") : t("立即购买")}
                                 </TigButton2>
                             </View>
                         </View>
                     ) : (
                         <View className="footer-single">
-                            <TigButton2 disabled={submitting} style={{ height: "70rpx" }} theme onClick={() => void handleConfirm()}>
+                            <TigButton2 disabled={submitting} style={{ height: convertInlineRpx("70rpx") }} theme onClick={() => void handleConfirm()}>
                                 {submitting ? t("处理中...") : t("确定")}
                             </TigButton2>
                         </View>
