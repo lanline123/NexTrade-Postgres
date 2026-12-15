@@ -1,3 +1,11 @@
+## 2026-12-16 · H5 门店聚合搜索卡片正式移植（storeSearchCard 占位 → 原版实现）
+
+### 变更
+
+- **背景**：`pages/search/result.tsx` 的门店聚合搜索分支（`isStoreStyle`）与 `/o2o/storeSearch/getStoreProduct` 接口均已接好，但 `components/storeSearchCard/index.tsx` 一直是 `return null` 占位（TODO B2-1b），导致门店聚合搜索结果页门店卡片与商品横滑整块为空；Rust 后端 `/o2o/storeSearch/getStoreProduct` 已实现。
+- **组件实现**（`uniapp-react/src/components/storeSearchCard/index.tsx` + 新增 `index.scss`，自 Java `components/storeSearchCard/index.vue` 等价移植）：门店头部（门店标签 `store/tag-bg.png` 背景、标题装修色/字号/字重、关注/已关注按钮走 `shop/shop/collect` 并 `Taro.eventCenter.trigger("shopCollectionChanged")`、评分 `formatPadZero` 默认 5.0、起送价/配送费/免配送费、距离 m/km、`showRangeTag` 超出配送范围）；商品横滑（`pickPic`、名称 1/2 行、`FormatPrice` 价格三档字号）。装修配置 px 值按项目口径 ×2 转 rpx；`bare`/`manageListGap`/`applyCardStyle` 同原版；TigImage 根节点自带 100% 撑满，无需 `:deep(uni-tig-image)`。
+- **校验**：完整 `tsc --noEmit` 通过（含 result.tsx 调用点 props 对齐）；新增 SCSS dart-sass 编译通过。
+
 ## 2026-12-16 · H5 样式与 Java uniapp 对齐（px/rpx 单位修正 + 缺失规则补齐）
 
 ### 变更

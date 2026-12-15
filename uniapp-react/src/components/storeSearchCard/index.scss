@@ -1,0 +1,199 @@
+/* 自旧 components/storeSearchCard/index.vue <style lang="scss" scoped> 平移（去 scoped、
+   :deep(uni-tig-image) 去除——React 版 TigImage 根节点 .base-image-box 已自带 100% 宽高、
+   v-bind(tagBg) 改组件内联 style）。 */
+.store-search-card {
+    background-color: #fff; /* 无装修时兜底；有 itemBackgroundColor 时由 cardStyle 覆盖 */
+    border-radius: 16rpx;
+    padding: 24rpx;
+    margin-bottom: 20rpx;
+
+    .card-header {
+        display: flex;
+        align-items: flex-start;
+
+        .shop-logo {
+            flex-shrink: 0;
+            width: 80rpx;
+            height: 80rpx;
+            border-radius: 50%;
+            overflow: hidden;
+            background-color: #f5f5f5;
+        }
+
+        .shop-main {
+            flex: 1;
+            width: 0;
+            margin-left: 16rpx;
+            display: flex;
+            flex-direction: column;
+            gap: 6rpx;
+        }
+
+        .title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            column-gap: 8rpx;
+
+            .store-tag {
+                flex-shrink: 0;
+                /* background-image 由组件内联 style 提供（原 v-bind(tagBg)） */
+                background-size: cover;
+                background-position: center;
+                background-repeat: no-repeat;
+                min-width: 106rpx;
+                height: 26rpx;
+                font-size: 16rpx;
+                color: #ffffff;
+                padding-left: 30rpx;
+                padding-right: 10rpx;
+                line-height: 26rpx;
+            }
+
+            .shop-title {
+                flex: 1;
+                width: 0;
+                line-height: 42rpx;
+            }
+
+            .collect-btn {
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                height: 48rpx;
+                padding: 0 20rpx;
+                border-radius: 24rpx;
+                background-color: var(--search-theme, var(--general));
+                color: #fff;
+
+                &.collected {
+                    background-color: #f5f5f5;
+                    color: #999;
+                }
+
+                .collect-icon {
+                    font-size: 22rpx;
+                    margin-right: 6rpx;
+                }
+
+                .collect-text {
+                    font-size: 22rpx;
+                    line-height: 1;
+                }
+            }
+        }
+
+        .tipNames {
+            /* 标签最多显示两行，单行时不额外占用底部间距 */
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8rpx;
+            max-height: 68rpx;
+            overflow: hidden;
+            .tipName {
+                display: block;
+                align-items: center;
+                height: 30rpx;
+                line-height: 30rpx;
+                font-size: 22rpx;
+                font-weight: 400;
+                color: #50607a;
+                background-color: #f3f6f8;
+                border-radius: 6rpx;
+                box-sizing: border-box;
+                padding: 0 10rpx;
+                white-space: nowrap;
+            }
+        }
+
+        .meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            column-gap: 16rpx;
+            row-gap: 6rpx;
+
+            .shop-star {
+                font-size: 22rpx;
+                font-weight: 600;
+                color: var(--search-theme, var(--general));
+            }
+
+            .meta-item {
+                font-size: 22rpx;
+                color: #999;
+
+                /* 超出配送范围：同原型的提醒色 */
+                &.out-of-range {
+                    color: #c75f00;
+                }
+
+                &.meta-price {
+                    display: flex;
+                    align-items: center;
+                    column-gap: 4rpx;
+                }
+
+                &.free-delivery {
+                    // color: var(--general);
+                }
+            }
+        }
+    }
+
+    .product-scroll {
+        width: 100%;
+        margin-top: 20rpx;
+        white-space: nowrap;
+
+        &--align-info {
+            // 与门店信息左侧对齐：Logo 宽 80rpx，加上文字区左间距 16rpx。
+            margin-left: 96rpx;
+            width: calc(100% - 96rpx);
+        }
+
+        .product-row {
+            display: flex;
+        }
+
+        .product-item {
+            flex-shrink: 0;
+            width: 156rpx;
+
+            .product-image {
+                width: 156rpx;
+                height: 156rpx;
+                border-radius: 12rpx; /* 无装修时兜底；有 productImageRadius 时由 productImageStyle 覆盖 */
+                overflow: hidden;
+                background-color: #f5f5f5;
+            }
+
+            .product-name {
+                margin-top: 10rpx;
+                font-size: 24rpx;
+                color: #333;
+                line-height: 34rpx;
+
+                &.line1 {
+                    overflow: hidden;
+                    white-space: nowrap;
+                    text-overflow: ellipsis;
+                }
+
+                &.line2 {
+                    display: -webkit-box;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                    white-space: normal;
+                }
+            }
+
+            .product-price {
+                margin-top: 4rpx;
+                color: var(--search-theme, var(--general));
+            }
+        }
+    }
+}
