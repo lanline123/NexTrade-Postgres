@@ -22,6 +22,7 @@ import { useConfigStore } from "@/store/config";
 import { useThemeStore } from "@/store/theme";
 import { useCartStore } from "@/store/cart";
 import { rpxToStyleLength } from "@/utils/styleLength";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { loginReturnUrl, redirectAfterLogin } from "@/utils/loginReturn";
 
 import "./BaseLogin.scss";
@@ -707,10 +708,10 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                 style={{ backgroundColor: "#fff", borderRadius: rpxToStyleLength(24) }}
                 zIndex={10082}
             >
-                <View style={{ padding: "40rpx", width: "560rpx", display: "flex", flexDirection: "column", gap: "24rpx" }}>
-                    <Text style={{ fontSize: "32rpx", fontWeight: "bold" }}>{t("两步验证")}</Text>
+                <View style={{ padding: convertInlineRpx("40rpx"), width: convertInlineRpx("560rpx"), display: "flex", flexDirection: "column", gap: convertInlineRpx("24rpx") }}>
+                    <Text style={{ fontSize: convertInlineRpx("32rpx"), fontWeight: "bold" }}>{t("两步验证")}</Text>
                     <Text style={{ color: "#666" }}>{t("请输入验证器动态码或备用码完成登录")}</Text>
-                    <View style={{ display: "flex", gap: "32rpx" }}>
+                    <View style={{ display: "flex", gap: convertInlineRpx("32rpx") }}>
                         <Text
                             onClick={() => setTwoFactorCodeType("totp")}
                             style={{ color: twoFactorCodeType === "totp" ? "#e4393c" : "#333" }}
@@ -729,11 +730,11 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                         onInput={(e) => setTwoFactorCode(e.detail.value)}
                         placeholder={twoFactorCodeType === "totp" ? t("6 位动态码") : t("备用码（XXXXX-XXXXX）")}
                         maxlength={twoFactorCodeType === "totp" ? 6 : 11}
-                        style={{ border: "1rpx solid #ddd", borderRadius: "8rpx", padding: "16rpx" }}
+                        style={{ border: convertInlineRpx("1rpx solid #ddd"), borderRadius: convertInlineRpx("8rpx"), padding: convertInlineRpx("16rpx") }}
                     />
                     <View
                         onClick={() => void submitTwoFactor()}
-                        style={{ backgroundColor: "#e4393c", borderRadius: "8rpx", padding: "20rpx", textAlign: "center" }}
+                        style={{ backgroundColor: "#e4393c", borderRadius: convertInlineRpx("8rpx"), padding: convertInlineRpx("20rpx"), textAlign: "center" }}
                     >
                         <Text style={{ color: "#fff" }}>{loginLoading ? t("验证中...") : t("验证并登录")}</Text>
                     </View>
