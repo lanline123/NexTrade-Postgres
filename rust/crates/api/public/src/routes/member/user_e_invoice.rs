@@ -1,4 +1,4 @@
-//! Java v6 电子发票公开契约（member::user_e_invoice）——标题库 + 申请提交首批。
+//! Java v6 电子发票公开契约（member::user_e_invoice）——标题库 + 申请提交/列表/详情。
 //!
 //! 路由对齐 Java `api/user/eInvoice.ts` 的 `user/invoice/title/*` 新契约；
 //! 持久化复用现有 `user_invoice_title`（006 迁移）与 `UserInvoiceTitleService`，
@@ -9,21 +9,25 @@
 //!
 //! `apply/submit` 复用 `ParcelInvoiceService::create_merged_invoice`（v6 单/多订单同入口）；
 //! `apply/submitRecharge` 复用 `InvoiceChainService::create_recharge_invoice`。
-//! 注意：申请列表/详情/预览/修改/撤回/更正仍待后续批次按 v6 契约实现。
+//! `apply/list`、`apply/detail` 以现有 `order_invoice`（含 051/082 扩展列）投影为 v6
+//! `InvoiceApply`，金额/状态/关联订单/最新更正单均读真实数据，不返回伪造占位值。
+//! 注意：预览/修改/撤回/更正仍待后续批次按 v6 契约实现。
 
 use axum::{
-    extract::State,
+    extract::{Query, State},
     routing::{get, post},
     Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
 
 use nextrade_core::models::member::user_invoice_title::{UserInvoiceTitleDTO, UserInvoiceTitleVO};
+use nextrade_core::Error;
 use nextrade_security::web::{ok, ApiResult, AuthUser};
+use rust_decimal::Decimal;
 
 use crate::PublicState;
 
-const ROUTE_TABLE: [(&str, &str, &str); 7] = [
+const ROUTE_TABLE: [(&str, &str, &str); 9] = [
     (
         "GET",
         "/user/invoice/title/list",
@@ -59,6 +63,16 @@ const ROUTE_TABLE: [(&str, &str, &str); 7] = [
         "/user/invoice/apply/submitRecharge",
         "EInvoiceApplyController.submitRecharge",
     ),
+    (
+        "GET",
+        "/user/invoice/apply/list",
+        "EInvoiceApplyController.list",
+    ),
+    (
+        "GET",
+        "/user/invoice/apply/detail",
+        "EInvoiceApplyController.detail",
+    ),
 ];
 
 pub fn routes(state: &PublicState) -> Router<PublicState> {
@@ -70,6 +84,8 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/user/invoice/title/setDefault", post(set_default))
         .route("/user/invoice/apply/submit", post(submit))
         .route("/user/invoice/apply/submitRecharge", post(submit_recharge))
+        .route("/user/invoice/apply/list", get(list_applies))
+        .route("/user/invoice/apply/detail", get(apply_detail))
         .layer(axum::middleware::from_fn_with_state(
             state.jwt.clone(),
             nextrade_security::web::require_auth,
@@ -325,6 +341,309 @@ async fn submit_recharge(
         .await?)
 }
 
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct ApplyQuery {
+    apply_id: Option<i32>,
+    page: Option<i64>,
+    size: Option<i64>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+struct ApplyProjection {
+    id: i32,
+    user_id: i32,
+    order_id: i32,
+    invoice_type: i32,
+    title_type: i32,
+    company_name: String,
+    company_code: String,
+    company_address: String,
+    company_phone: String,
+    company_bank: String,
+    company_account: String,
+    mobile: String,
+    email: String,
+    amount: Decimal,
+    add_time: i32,
+    invoice_no: String,
+    invoice_attachment: String,
+    invoicing_time: Option<i32>,
+    apply_status: i32,
+    invoice_mode: i32,
+    channel_bill_no: String,
+    last_error: String,
+    red_amount: Decimal,
+    red_status: i32,
+    source_type: i32,
+    handler_shop_id: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EInvoiceRelation {
+    source_type: i32,
+    source_id: i32,
+    source_sn: String,
+    apply_amount: String,
+    shop_id: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EInvoiceApply {
+    id: i32,
+    apply_sn: String,
+    apply_kind: i32,
+    apply_status: i32,
+    invoice_mode: i32,
+    buyer_version: i32,
+    apply_amount: String,
+    issued_amount: String,
+    status_text: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status_sub_text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wait_reason: Option<String>,
+    order_sns: Vec<String>,
+    add_time: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invoice_no: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invoice_attachment: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invoicing_time: Option<i32>,
+    invoice_type: i32,
+    title_type: i32,
+    company_name: String,
+    company_code: String,
+    company_address: String,
+    company_phone: String,
+    company_bank: String,
+    company_account: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    receive_email: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    receive_mobile: Option<String>,
+    /// 与来源订单一一对应的分摊；合并申请有值，普通单订单申请为空。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    relations: Vec<EInvoiceRelation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    correction_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    correction_status: Option<i32>,
+    can_correct: bool,
+    can_cancel_correction: bool,
+    can_withdraw: bool,
+    can_review: bool,
+    can_terminate: bool,
+    can_retry_issue: bool,
+    can_book_by_channel: bool,
+    can_book_red: bool,
+    can_retry_red: bool,
+    can_review_correction: bool,
+    can_register: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EInvoicePage<T> {
+    records: Vec<T>,
+    total: i64,
+    current: i64,
+    size: i64,
+}
+
+fn apply_status_label(s: i32) -> &'static str {
+    match s {
+        1 => "待处理",
+        2 => "已驳回",
+        3 => "待开票",
+        4 => "开票中",
+        5 => "已开票",
+        6 => "开票失败",
+        7 => "已撤回",
+        8 => "已关闭",
+        _ => "未知",
+    }
+}
+
+async fn project_apply(state: &PublicState, row: ApplyProjection) -> Result<EInvoiceApply, Error> {
+    let order_ids: Vec<i32> = if row.order_id > 0 {
+        vec![row.order_id]
+    } else {
+        Vec::new()
+    };
+    let mut order_sns = Vec::new();
+    for order_id in &order_ids {
+        if let Some(sn) = sqlx::query_scalar::<_, String>(
+            "SELECT order_sn FROM \"order\" WHERE order_id = $1 LIMIT 1",
+        )
+        .bind(order_id)
+        .fetch_optional(&state.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?
+        {
+            order_sns.push(sn);
+        }
+    }
+    let allocations: Vec<(i32, Decimal)> = sqlx::query_as(
+        "SELECT order_id, amount FROM invoice_apply_order WHERE apply_id = $1 ORDER BY order_id",
+    )
+    .bind(row.id)
+    .fetch_all(&state.repos.pool)
+    .await
+    .map_err(|e| Error::Database(e.to_string()))?;
+    let mut relations = Vec::new();
+    for (order_id, amount) in allocations {
+        let source_sn = sqlx::query_scalar::<_, String>(
+            "SELECT order_sn FROM \"order\" WHERE order_id = $1 LIMIT 1",
+        )
+        .bind(order_id)
+        .fetch_optional(&state.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?
+        .unwrap_or_default();
+        relations.push(EInvoiceRelation {
+            source_type: 1,
+            source_id: order_id,
+            source_sn,
+            apply_amount: amount.to_string(),
+            shop_id: row.handler_shop_id,
+        });
+    }
+    let latest_correction: Option<(i64, i32)> = sqlx::query_as(
+        "SELECT id, status FROM invoice_correction WHERE apply_id = $1 ORDER BY id DESC LIMIT 1",
+    )
+    .bind(row.id)
+    .fetch_optional(&state.repos.pool)
+    .await
+    .map_err(|e| Error::Database(e.to_string()))?;
+    let (correction_id, correction_status) = match latest_correction {
+        Some((id, status)) => (Some(id), Some(status)),
+        None => (None, None),
+    };
+    let active_correction = matches!(correction_status, Some(1 | 3));
+    let issued = if row.apply_status == 5 {
+        (row.amount - row.red_amount).max(Decimal::ZERO)
+    } else {
+        Decimal::ZERO
+    };
+    let apply_sn = if row.channel_bill_no.is_empty() {
+        format!("INV{}", row.id)
+    } else {
+        row.channel_bill_no.clone()
+    };
+    let last_error = row.last_error.trim().to_string();
+    let nonempty = |s: String| (!s.trim().is_empty()).then_some(s);
+    Ok(EInvoiceApply {
+        id: row.id,
+        apply_sn,
+        apply_kind: row.source_type,
+        apply_status: row.apply_status,
+        invoice_mode: row.invoice_mode,
+        buyer_version: 1,
+        apply_amount: row.amount.to_string(),
+        issued_amount: issued.to_string(),
+        status_text: apply_status_label(row.apply_status),
+        status_sub_text: nonempty(last_error.clone()),
+        wait_reason: nonempty(last_error),
+        order_sns,
+        add_time: row.add_time,
+        invoice_no: nonempty(row.invoice_no),
+        invoice_attachment: nonempty(row.invoice_attachment),
+        invoicing_time: row.invoicing_time,
+        invoice_type: row.invoice_type,
+        title_type: row.title_type,
+        company_name: row.company_name,
+        company_code: row.company_code,
+        company_address: row.company_address,
+        company_phone: row.company_phone,
+        company_bank: row.company_bank,
+        company_account: row.company_account,
+        receive_email: nonempty(row.email),
+        receive_mobile: nonempty(row.mobile),
+        relations,
+        correction_id,
+        correction_status,
+        can_correct: row.apply_status == 5 && row.red_status != 4 && !active_correction,
+        can_cancel_correction: correction_status == Some(1),
+        can_withdraw: matches!(row.apply_status, 1 | 3),
+        can_review: false,
+        can_terminate: false,
+        can_retry_issue: false,
+        can_book_by_channel: false,
+        can_book_red: false,
+        can_retry_red: false,
+        can_review_correction: false,
+        can_register: false,
+    })
+}
+
+const APPLY_SELECT: &str = "SELECT id, user_id, order_id, invoice_type, title_type, \
+    company_name, company_code, company_address, company_phone, company_bank, company_account, \
+    mobile, email, amount, add_time, invoice_no, \
+    COALESCE(invoice_attachment::text,'') AS invoice_attachment, invoicing_time, \
+    COALESCE(apply_status,1) AS apply_status, COALESCE(invoice_mode,1) AS invoice_mode, \
+    COALESCE(channel_bill_no,'') AS channel_bill_no, COALESCE(last_error,'') AS last_error, \
+    COALESCE(red_amount,0) AS red_amount, COALESCE(red_status,0) AS red_status, \
+    COALESCE(source_type,1) AS source_type, COALESCE(handler_shop_id,0) AS handler_shop_id \
+    FROM order_invoice";
+
+async fn list_applies(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<ApplyQuery>,
+) -> ApiResult<EInvoicePage<EInvoiceApply>> {
+    let current = q.page.unwrap_or(1).max(1);
+    let size = q.size.unwrap_or(10).clamp(1, 100);
+    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM order_invoice WHERE user_id = $1")
+        .bind(auth.id)
+        .fetch_one(&state.repos.pool)
+        .await
+        .map_err(|e| Error::Database(e.to_string()))?;
+    let rows: Vec<ApplyProjection> = sqlx::query_as(&format!(
+        "{APPLY_SELECT} WHERE user_id = $1 ORDER BY add_time DESC, id DESC LIMIT $2 OFFSET $3"
+    ))
+    .bind(auth.id)
+    .bind(size)
+    .bind((current - 1) * size)
+    .fetch_all(&state.repos.pool)
+    .await
+    .map_err(|e| Error::Database(e.to_string()))?;
+    let mut records = Vec::with_capacity(rows.len());
+    for row in rows {
+        records.push(project_apply(&state, row).await?);
+    }
+    ok(EInvoicePage {
+        records,
+        total,
+        current,
+        size,
+    })
+}
+
+async fn apply_detail(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<ApplyQuery>,
+) -> ApiResult<EInvoiceApply> {
+    let id = q
+        .apply_id
+        .filter(|id| *id > 0)
+        .ok_or_else(|| Error::Validation("applyId不能为空".into()))?;
+    let row: Option<ApplyProjection> = sqlx::query_as(&format!(
+        "{APPLY_SELECT} WHERE id = $1 AND user_id = $2 LIMIT 1"
+    ))
+    .bind(id)
+    .bind(auth.id)
+    .fetch_optional(&state.repos.pool)
+    .await
+    .map_err(|e| Error::Database(e.to_string()))?;
+    let row = row.ok_or_else(|| Error::biz_msg("发票申请不存在"))?;
+    ok(project_apply(&state, row).await?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,13 +651,16 @@ mod tests {
     #[test]
     fn routes_match_v6_title_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 7);
+        assert_eq!(docs.len(), 9);
         assert_eq!(docs[0].method, "GET");
         assert_eq!(docs[0].path, "/api/user/invoice/title/list");
         assert_eq!(docs[1].path, "/api/user/invoice/title/create");
         assert_eq!(docs[4].path, "/api/user/invoice/title/setDefault");
         assert_eq!(docs[5].path, "/api/user/invoice/apply/submit");
         assert_eq!(docs[6].path, "/api/user/invoice/apply/submitRecharge");
+        assert_eq!(docs[7].method, "GET");
+        assert_eq!(docs[7].path, "/api/user/invoice/apply/list");
+        assert_eq!(docs[8].path, "/api/user/invoice/apply/detail");
     }
 
     #[test]
@@ -390,5 +712,13 @@ mod tests {
         let recharge = p.into_recharge();
         assert_eq!(recharge.recharge_order_id, 0);
         assert_eq!(recharge.company_name.as_deref(), Some("示例公司"));
+    }
+
+    #[test]
+    fn apply_status_labels_match_v6_chain() {
+        assert_eq!(apply_status_label(1), "待处理");
+        assert_eq!(apply_status_label(5), "已开票");
+        assert_eq!(apply_status_label(7), "已撤回");
+        assert_eq!(apply_status_label(99), "未知");
     }
 }
