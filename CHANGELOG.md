@@ -1,3 +1,12 @@
+## 2026-12-16 · H5 批发 UI 第三批（数量核心 + WholesaleStepper / WholesaleCartStepper）
+
+### 变更
+
+- **数量核心**（`uniapp-react/src/utils/wholesaleQuantity.ts`，自 Java `hooks/useWholesaleQuantity.ts` 等价移植为纯函数）：`stepOf / snapToValid / plusTarget / minusTarget / normalize / plusTargetWithMoq / minusTargetWithMoq / normalizeWithMoq / isMultipleValid / isMoqMet`（合法值 {0}∪{multiple 倍数}，带起批量时 {0}∪{moq}∪{≥moq 倍数}）。
+- **WholesaleStepper**（`components/wholesale/WholesaleStepper.tsx + .scss`）：`value/moq/jumpToMoq/multiple/max/disabled/onChangeValue/onChange`；聚焦本地文本不即时回传、失焦静默吸附后 emit；+ 无合法值 toast「库存不足」；+ 图标以文本 + 颜色替代 uni-icons。
+- **WholesaleCartStepper**（`components/wholesale/WholesaleCartStepper.tsx + .scss`）：复用 `.tig-number-step` 外观（静态图路径按 `src/static/images/common/*` 换算）；步长=multiple、先吸附后步进；减到 0 / 手输 0 触发 `onDelete`，减号在只剩一个步长时显示删除图标；到上限禁用加号。
+- **校验**：`tsc --noEmit` 全绿；两份 SCSS dart-sass 编译通过；静态图资源已核对存在。下批：`WholesaleSkuPopup` 本体（1342 行）+ `WholesaleListSpec` 宿主 + 商品页规格入口切换。
+
 ## 2026-12-16 · H5 批发 UI 第二批（useWholesale + 商品详情页批发价接入）
 
 ### 变更
