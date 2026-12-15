@@ -201,6 +201,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                         props.channelBarColor = channelContext.barColor;
                         props.channelBarEdge = channelContext.barEdge;
                         props.channelPageBg = channelContext.pageBg;
+                        props.channelStickyTop = channelContext.stickyTop;
                         props.isFirstVisible = index === firstVisibleModuleIndex;
                     }
                     // 店铺上下文分发（镜像 ShopModules 的原版口径）：SHOP_ID 类模块带

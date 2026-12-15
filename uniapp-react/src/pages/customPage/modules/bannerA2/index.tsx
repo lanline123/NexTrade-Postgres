@@ -28,6 +28,8 @@ interface Props {
     channelBarColor?: string;
     channelBarEdge?: { color: string; gradient: string } | null;
     channelPageBg?: string;
+    /** Java channelStickyTop：频道栏底边 px，ceiling 固定搜索行贴在其下 */
+    channelStickyTop?: number;
     isFirstVisible?: boolean;
     /** Java stickyHead：频道首个模块、跟随频道栏、无轮播图且 ceiling 时整块吸顶 */
     stickyHead?: boolean;
@@ -75,6 +77,7 @@ export default function BannerA2({
     channelBarColor,
     channelBarEdge,
     channelPageBg,
+    channelStickyTop = 0,
     isFirstVisible,
     stickyHead = false
 }: Props) {
@@ -203,16 +206,23 @@ export default function BannerA2({
     }, []);
 
     const [bannerRectTop, setBannerRectTop] = useState(0);
+    const [barMetrics, setBarMetrics] = useState({ height: 0, left: 0, right: 0 });
     // 旧版 logoRectHeight 声明后从未赋值，恒为 0，这里保持一致
     const logoRectHeight = useRef(0).current;
+    const ceilingTop = channelBarColor ? channelStickyTop : 0;
 
     const fixed = useMemo(() => {
         let value = false;
-        if (module.bannerStyle.effectType == "ceiling" && scrollTop > bannerRectTop + logoRectHeight) {
+        // Java ceilingFixed：stickyHead 整块吸顶时禁用；阈值扣除固定栏顶部位置。
+        if (
+            module.bannerStyle?.effectType == "ceiling" &&
+            !stickyHead &&
+            scrollTop > Math.max(0, bannerRectTop + logoRectHeight - ceilingTop)
+        ) {
             value = true;
         }
         return value;
-    }, [module.bannerStyle, scrollTop, bannerRectTop, logoRectHeight]);
+    }, [module.bannerStyle, scrollTop, bannerRectTop, logoRectHeight, stickyHead, ceilingTop]);
 
     const selectColor = useMemo(() => {
         return module.bannerContent.swiperPageColor || "#333";
@@ -267,6 +277,20 @@ export default function BannerA2({
                 if (bannerRes) {
                     setBannerRectTop(bannerRes.top);
                 }
+                const barRes = await getElementRect(".bar", rootRef.current);
+                if (barRes) {
+                    let windowWidth = 375;
+                    try {
+                        windowWidth = Taro.getWindowInfo().windowWidth || 375;
+                    } catch {
+                        windowWidth = 375;
+                    }
+                    setBarMetrics({
+                        height: Number(barRes.height) || 0,
+                        left: Math.max(0, Number(barRes.left) || 0),
+                        right: Math.max(0, windowWidth - (Number(barRes.right) || 0))
+                    });
+                }
             }
             // 定位模式下拉取最近收货地址作为默认展示
             if (!isShopMode) {
@@ -303,6 +327,26 @@ export default function BannerA2({
         }
         return { background: channelFadeBackground(edge, "220rpx", pageBg) };
     }, [followBar, channelBarColor, channelBarEdge, channelPageBg, stickyHead, stickyHeadHeight]);
+
+    // Java fixedBarStyle：频道内贴频道栏底边并接其浅色端/斜向渐变；其他页面用模块背景色或白底。
+    const fixedBarStyle = useMemo<Record<string, string>>(() => {
+        if (!fixed) return {};
+        const background = channelBarColor
+            ? channelBarEdge?.color || mixWhite(channelBarColor, 0.3)
+            : module.moduleStyle?.backgroundColor || "#ffffff";
+        return {
+            position: "fixed",
+            left: 0,
+            right: 0,
+            top: `${ceilingTop}px`,
+            zIndex: 98,
+            boxSizing: "border-box",
+            backgroundColor: background,
+            ...(channelBarColor && channelBarEdge?.gradient ? { backgroundImage: channelBarEdge.gradient } : {}),
+            paddingLeft: `${barMetrics.left}px`,
+            paddingRight: `${barMetrics.right}px`
+        };
+    }, [fixed, channelBarColor, channelBarEdge, ceilingTop, barMetrics.left, barMetrics.right, module.moduleStyle?.backgroundColor]);
 
     useEffect(() => {
         if (!stickyHead || !channelBarColor) {
@@ -352,7 +396,8 @@ export default function BannerA2({
                 }
             >
                 <View className="banner" style={`margin-top:${designPxToRpx(module.moduleStyle?.bannerMarginTop)};`}>
-                    <View className="bar">
+                    <View className="bar-holder" style={fixed ? { height: `${barMetrics.height}px` } : undefined}>
+                    <View className={`bar${fixed ? " bar--fixed" : ""}`} style={fixedBarStyle as any}>
                         <NavbarContent height={navbarHeightValue} needStatusBar={needStatusBar}>
                             <View className="search-top">
                                 <View
@@ -374,6 +419,7 @@ export default function BannerA2({
                                 </View>
                             </View>
                         </NavbarContent>
+                    </View>
                     </View>
 
                     {/* 旧版此处有一段被注释的吸顶 search-top 模板，按原样不迁移 */}
