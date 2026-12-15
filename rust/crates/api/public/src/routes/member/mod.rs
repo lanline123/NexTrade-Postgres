@@ -9,6 +9,7 @@ pub mod oauth;
 pub mod user_address_client;
 pub mod user_center;
 pub mod user_company_client;
+pub mod user_e_invoice;
 pub mod user_feedback_client;
 pub mod user_invoice_client;
 pub mod user_invoice_title;
@@ -31,6 +32,7 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .merge(user_address_client::routes(state))
         .merge(user_center::routes(state))
         .merge(user_company_client::routes(state))
+        .merge(user_e_invoice::routes(state))
         .merge(user_feedback_client::routes(state))
         .merge(user_invoice_client::routes(state))
         .merge(user_invoice_title::routes(state))
@@ -74,6 +76,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(user_address_client::implemented_routes());
     out.extend(user_center::implemented_routes());
     out.extend(user_company_client::implemented_routes());
+    out.extend(user_e_invoice::implemented_routes());
     out.extend(user_feedback_client::implemented_routes());
     out.extend(user_invoice_client::implemented_routes());
     out.extend(user_invoice_title::implemented_routes());
