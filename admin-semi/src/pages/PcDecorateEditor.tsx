@@ -858,12 +858,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       className={`pc-decorate-editor${isLoginPage ? ' pc-decorate-editor--login' : ''}`}
       topbar={(
         <>
-      <div
-        style={{
-          display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px',
-          background: '#fff', borderBottom: '1px solid var(--semi-color-border)', flexShrink: 0,
-        }}
-      >
+      <div className="dec-editor-topbar pc-decorate-topbar">
         <Button
           icon={<IconArrowLeft />}
           onClick={handleExit}
@@ -5490,7 +5485,6 @@ function FieldControl({
       return null;
   }
 }
-
 
 
 

@@ -495,3 +495,296 @@
 .dec-settings-scope .semi-select {
   border-radius: 6px;
 }
+
+/* ============================================================
+ * 2026-12 统一现代化外壳：PC / H5 编辑器共用
+ * 设计基调：轻量玻璃顶栏、低对比冷灰画布、柔和主色反馈、
+ * 8px 圆角与 150ms 过渡；H5 与 PC 不再各自维护两套顶栏风格。
+ * ============================================================ */
+.dec-shell-root {
+  --dec-editor-primary: var(--semi-color-primary, #2563eb);
+  --dec-editor-primary-soft: #eff6ff;
+  --dec-editor-text: #1d2939;
+  --dec-editor-text-secondary: #667085;
+  --dec-editor-border: #e7ebf3;
+  --dec-editor-surface: #ffffff;
+  --dec-editor-canvas: #f1f4f9;
+  background: var(--dec-editor-canvas);
+  color: var(--dec-editor-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 顶栏：PC 原来是无类名内联样式，H5 原来是 fixed 深色条；现共用同一视觉与文档流布局。 */
+.dec-shell-root .dec-editor-topbar,
+.dec-editor-topbar {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 64px !important;
+  min-height: 64px;
+  padding: 0 20px !important;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  overflow: visible;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-bottom: 1px solid var(--dec-editor-border) !important;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 18px -12px rgba(16, 24, 40, 0.16);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  z-index: 100;
+  color: var(--dec-editor-text);
+}
+
+.dec-shell-root .dec-editor-topbar .decorate-topbar-con {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  background: transparent !important;
+}
+
+.dec-editor-topbar .topbar-left,
+.dec-editor-topbar .topbar-right,
+.dec-editor-topbar .topbar-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dec-editor-topbar .topbar-left { flex: 1; }
+.dec-editor-topbar .topbar-right { flex-shrink: 0; padding-right: 0; }
+.dec-editor-topbar .topbar-logo { display: none !important; }
+
+.dec-editor-topbar .topbar-now-txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #475467;
+  font-size: 13px;
+  line-height: 36px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.dec-editor-topbar .topbar-now-txt:hover {
+  color: var(--dec-editor-primary);
+  background: var(--dec-editor-primary-soft);
+}
+
+.dec-editor-topbar .topbar-now-txt .tit {
+  color: #98a2b3;
+  font-weight: 400;
+}
+
+.dec-editor-topbar .topbar-now-txt-title {
+  max-width: 280px;
+  overflow: hidden;
+  color: #101828;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.dec-editor-topbar .topbar-now-txt-title:hover { color: var(--dec-editor-primary); }
+
+.dec-editor-topbar .topbar-now-txt-input {
+  width: 220px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #b8cdf8;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #101828;
+  font-size: 13px;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* H5 顶栏动作按钮此前只有 className、没有任何规则，会退回浏览器默认按钮；
+   这里统一为 34px 高的次级按钮与渐变主按钮。 */
+.dec-editor-topbar .dec-topbar-btn,
+.dec-editor-topbar .topbar-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid #d9e0eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dec-editor-topbar .dec-topbar-btn:hover:not(:disabled),
+.dec-editor-topbar .topbar-more-btn:hover {
+  color: var(--dec-editor-primary);
+  border-color: #a9c4fb;
+  background: var(--dec-editor-primary-soft);
+}
+
+.dec-editor-topbar .dec-topbar-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+.dec-editor-topbar .dec-topbar-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #2563eb 0%, #1677ff 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -4px rgba(37, 99, 235, 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.dec-editor-topbar .dec-topbar-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+  box-shadow: 0 6px 16px -5px rgba(37, 99, 235, 0.62);
+}
+
+.dec-editor-topbar .dec-topbar-btn-primary:active:not(:disabled) { transform: translateY(1px); }
+.dec-editor-topbar .dec-topbar-btn-primary:disabled { opacity: 0.52; cursor: not-allowed; box-shadow: none; }
+.dec-editor-topbar .dec-topbar-btn:focus-visible,
+.dec-editor-topbar .dec-topbar-btn-primary:focus-visible,
+.dec-editor-topbar .topbar-now-txt-title:focus-visible {
+  outline: 2px solid var(--dec-editor-primary);
+  outline-offset: 2px;
+}
+
+/* PC 顶栏内 Semi 按钮统一圆角与焦点反馈；不改按钮尺寸，避免破坏原有密集工具布局。 */
+.pc-decorate-topbar .semi-button {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pc-decorate-topbar .semi-input-wrapper {
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.pc-decorate-topbar .semi-input-wrapper:hover,
+.pc-decorate-topbar .semi-input-wrapper-focus {
+  background: #fff;
+}
+
+/* 三栏：统一表面层级、细微描边与细滚动条。 */
+.dec-shell-root .dec-shell__lib {
+  width: 300px;
+  min-width: 300px;
+  background: #fbfcfe;
+  border-right: 1px solid var(--dec-editor-border);
+  scrollbar-width: thin;
+  scrollbar-color: #d5dce8 transparent;
+}
+
+.dec-shell-root .dec-shell__props {
+  width: 392px;
+  min-width: 392px;
+  background: #f7f9fc;
+  border-left: 1px solid var(--dec-editor-border);
+  scrollbar-width: thin;
+  scrollbar-color: #d5dce8 transparent;
+}
+
+.dec-shell-root .dec-shell__canvas {
+  background:
+    radial-gradient(1200px 520px at 50% -120px, rgba(255, 255, 255, 0.9), transparent 72%),
+    var(--dec-editor-canvas);
+  scrollbar-width: thin;
+  scrollbar-color: #cfd7e4 transparent;
+}
+
+.dec-shell-root .dec-shell__lib::-webkit-scrollbar,
+.dec-shell-root .dec-shell__props::-webkit-scrollbar,
+.dec-shell-root .dec-shell__canvas::-webkit-scrollbar { width: 8px; height: 8px; }
+.dec-shell-root .dec-shell__lib::-webkit-scrollbar-thumb,
+.dec-shell-root .dec-shell__props::-webkit-scrollbar-thumb,
+.dec-shell-root .dec-shell__canvas::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #cbd5e1;
+  background-clip: padding-box;
+}
+
+/* 模块库：从整块高饱和蓝底悬停，改为浅蓝卡片式反馈；图标与文字统一过渡。 */
+.dec-shell-root .dec-lib__inside { margin-top: 22px; padding-bottom: 16px; }
+.dec-shell-root .dec-lib__head {
+  height: 36px;
+  margin: 0 10px 2px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: #344054;
+  transition: background-color 0.15s ease;
+}
+.dec-shell-root .dec-lib__head:hover { background: #f2f4f7; }
+.dec-shell-root .dec-lib__head > span:first-child { color: #344054; font-size: 13px; font-weight: 650; }
+.dec-shell-root .dec-lib__arrow { color: #98a2b3; margin-right: 4px; }
+.dec-shell-root .dec-lib__list { padding: 4px 10px 10px; gap: 4px; }
+.dec-shell-root .dec-lib__item {
+  width: calc(33.333% - 3px);
+  padding: 12px 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #475467;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.dec-shell-root .dec-lib__item:hover {
+  background: var(--dec-editor-primary-soft);
+  border-color: #dbeafe;
+  color: #1d4ed8;
+  transform: translateY(-1px);
+}
+.dec-shell-root .dec-lib__pic { height: 36px; }
+.dec-shell-root .dec-lib__pic svg { color: #667085; }
+.dec-shell-root .dec-lib__item:hover .dec-lib__pic svg { color: var(--dec-editor-primary); }
+.dec-shell-root .dec-lib__content { height: 20px; font-size: 12px; color: #475467; }
+.dec-shell-root .dec-lib__item:hover .dec-lib__content { color: #1d4ed8; }
+
+/* 右栏：H5 不再白底直出，与 PC 共用浅冷灰表面与白色卡片的层级。 */
+.dec-shell-root .dec-settings-scope.h5-editor-settings { background: #f7f9fc; }
+.dec-shell-root .dec-settings-scope .dec-edit-title { background: #fff; }
+.dec-shell-root .dec-settings-scope .dec-edit-group { transition: background-color 0.15s ease; }
+.dec-shell-root .dec-settings-scope .dec-edit-group:hover { background: #fafbff; }
+
+@media (max-width: 1280px) {
+  .dec-shell-root .dec-shell__lib { width: 268px; min-width: 268px; }
+  .dec-shell-root .dec-shell__props { width: 360px; min-width: 360px; }
+  .dec-editor-topbar .topbar-now-txt { padding-left: 6px; padding-right: 6px; }
+  .dec-editor-topbar .dec-topbar-btn { padding-left: 9px; padding-right: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dec-editor-topbar *,
+  .dec-shell-root .dec-lib__item { transition: none !important; }
+}

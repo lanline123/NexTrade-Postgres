@@ -508,7 +508,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                 settings={<SettingsPanel />}
                 preview={preview}
                 topbar={
-            <div className="decorate-topbar-warp">
+            <div className="dec-editor-topbar decorate-topbar-warp">
                 <div className="decorate-topbar-con">
                     <div className="topbar-left">
                         <div className="topbar-logo" />
