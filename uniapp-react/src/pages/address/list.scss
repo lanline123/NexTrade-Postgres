@@ -1,6 +1,6 @@
 /* 自旧 pages/address/list.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped，:deep 平铺） */
 .address-empty {
-    height: calc(100vh - var(--nav-height) - 120rpx - var(--safe-bottom, 0px));
+    height: calc(100vh - var(--nav-height) - 120rpx - var(--safe-bottom, 0));
 }
 
 /* 旧 tig-fixed-placeholder + tig-button2 等价补充样式 */
@@ -235,4 +235,18 @@
         background-color: #07c160;
         margin-bottom: 20rpx;
     }
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.address-list .address-item.is-selected {
+    background-color: var(--primary-light-9, #f5f5f5);
+}
+.address-list .address-item + .address-item {
+    margin-top: 20rpx;
+}
+.address-list .address-item.address-item-disabled .address-item-content .address-item-middle {
+    opacity: 0.5;
+}
+.address-list .address-item.address-item-disabled .address-item-middle, .operation {
+    filter: grayscale(100%);
 }

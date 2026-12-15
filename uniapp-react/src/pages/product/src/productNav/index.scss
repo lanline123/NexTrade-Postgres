@@ -104,7 +104,7 @@
 
         .product-nav-middle {
             box-sizing: content-box;
-            padding: 10px 60rpx;
+            padding: 20rpx 60rpx;
             display: flex;
             align-items: center;
             width: 100%;
@@ -138,8 +138,8 @@
         justify-content: flex-start;
         background-color: var(--product-content-bg, #fff);
         box-sizing: border-box;
-        height: calc(77rpx + var(--product-nav-safe-top, 0px));
-        padding: var(--product-nav-safe-top, 0px) calc(28rpx + var(--product-nav-safe-right, 0px)) 0 28rpx;
+        height: calc(77rpx + var(--product-nav-safe-top, 0));
+        padding: var(--product-nav-safe-top, 0) calc(28rpx + var(--product-nav-safe-right, 0)) 0 28rpx;
 
         .nav-left {
             width: 56rpx;
@@ -159,8 +159,8 @@
             display: flex;
             align-items: baseline;
             justify-content: flex-start;
-            gap: 12px;
-            font-size: 12px;
+            gap: 24rpx;
+            font-size: 24rpx;
             padding: 0;
             width: auto;
             background-color: transparent;
@@ -174,9 +174,9 @@
             .module-list {
                 display: inline-flex;
                 flex: 1;
-                gap: 12px;
+                gap: 24rpx;
                 color: #000;
-                font-size: 12px;
+                font-size: 24rpx;
                 overflow-x: auto;
                 scrollbar-width: none;
                 align-items: center;
@@ -191,8 +191,8 @@
                         &::after {
                             content: "";
                             position: absolute;
-                            width: 24px;
-                            height: 2px;
+                            width: 48rpx;
+                            height: 4rpx;
                             bottom: 0;
                             left: 50%;
                             transform: translateX(-50%);

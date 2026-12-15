@@ -99,3 +99,13 @@
     height: 0;
     padding-top: var(--nav-height);
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.product-nav .product-nav-container .product-nav-icon {
+    display: flex;
+    align-items: center;
+    padding-top: 0;
+}
+.product-nav .product-nav-container .product-nav-middle {
+    padding-bottom: 0;
+}

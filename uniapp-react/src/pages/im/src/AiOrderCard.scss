@@ -1,23 +1,23 @@
 /* 原型 .oc：白底卡片，画在小T气泡下面 */
 .ao-card {
     align-self: stretch;
-    margin-top: 8px;
-    padding: 12px 14px;
-    border-radius: 12px;
+    margin-top: 16rpx;
+    padding: 24rpx 28rpx;
+    border-radius: 24rpx;
     background: #fff;
     box-sizing: border-box;
-    font-size: 14px;
+    font-size: 28rpx;
     line-height: 1.5;
     color: #222;
 }
 .ao-head {
-    margin-bottom: 8px;
-    font-size: 15px;
+    margin-bottom: 16rpx;
+    font-size: 30rpx;
     font-weight: 600;
 }
 .ao-head-sub {
-    margin-left: 6px;
-    font-size: 12px;
+    margin-left: 12rpx;
+    font-size: 24rpx;
     font-weight: 400;
     color: #999;
 }
@@ -26,8 +26,8 @@
 .ao-order {
     display: flex;
     align-items: center;
-    padding: 10px 0;
-    border-top: 1px solid #f2f2f2;
+    padding: 20rpx 0;
+    border-top: 2rpx solid #f2f2f2;
     &.is-first {
         padding-top: 0;
         border-top: 0;
@@ -35,16 +35,16 @@
 }
 .ao-pic {
     flex: none;
-    width: 52px;
-    height: 52px;
-    border-radius: 6px;
+    width: 104rpx;
+    height: 104rpx;
+    border-radius: 12rpx;
     background: #f4f5f7;
 }
 .ao-order-text {
     flex: 1;
     min-width: 0;
-    margin: 0 10px;
-    font-size: 13px;
+    margin: 0 20rpx;
+    font-size: 26rpx;
     line-height: 1.5;
     color: #999;
     .ao-order:not(.is-link) & {
@@ -55,7 +55,7 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 14px;
+    font-size: 28rpx;
     color: #222;
 }
 .ao-amount {
@@ -63,29 +63,29 @@
 }
 /* 第二行“{状态} {金额}”：状态和金额之间留间距，不用间隔号；状态缺失时只显示金额 */
 .ao-amount.has-status {
-    margin-left: 8px;
+    margin-left: 16rpx;
 }
 
 /* 物流轨迹（原型 .lg .ln） */
 .ao-trace {
     display: flex;
-    padding-top: 6px;
+    padding-top: 12rpx;
 }
 .ao-trace-dot {
     flex: none;
-    width: 9px;
-    height: 9px;
-    margin: 6px 10px 0 0;
+    width: 18rpx;
+    height: 18rpx;
+    margin: 12rpx 20rpx 0 0;
     border-radius: 50%;
     background: #d9d9d9;
     .is-on & {
         background: var(--general);
-        box-shadow: 0 0 0 3px var(--primary-light-9, #ffecec);
+        box-shadow: 0 0 0 6rpx var(--primary-light-9, #ffecec);
     }
 }
 .ao-trace-text {
-    padding-bottom: 6px;
-    font-size: 13px;
+    padding-bottom: 12rpx;
+    font-size: 26rpx;
     line-height: 1.5;
     color: #999;
     .is-on & {
@@ -93,7 +93,7 @@
     }
 }
 .ao-trace-time {
-    font-size: 12px;
+    font-size: 24rpx;
     color: #999;
 }
 
@@ -102,10 +102,10 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 6px;
-    padding-top: 10px;
-    border-top: 1px solid #f2f2f2;
-    font-size: 13px;
+    margin-top: 12rpx;
+    padding-top: 20rpx;
+    border-top: 2rpx solid #f2f2f2;
+    font-size: 26rpx;
     color: #999;
 }
 .ao-foot-link {
@@ -115,26 +115,26 @@
     color: #222;
 }
 .ao-foot-text {
-    margin-right: 2px;
+    margin-right: 4rpx;
 }
 
 /* 售后进度条（原型 .steps） */
 .ao-steps {
     position: relative;
     display: flex;
-    margin: 8px 0 6px;
+    margin: 16rpx 0 12rpx;
 }
 .ao-steps-line {
     position: absolute;
-    top: 5px;
-    height: 2px;
+    top: 10rpx;
+    height: 4rpx;
     background: #eee;
 }
 .ao-step {
     position: relative;
     flex: 1;
-    padding-top: 16px;
-    font-size: 12px;
+    padding-top: 32rpx;
+    font-size: 24rpx;
     text-align: center;
     color: #999;
     &.is-done {
@@ -145,10 +145,10 @@
     position: absolute;
     top: 0;
     left: 50%;
-    width: 12px;
-    height: 12px;
-    margin-left: -6px;
-    border: 2px solid #fff;
+    width: 24rpx;
+    height: 24rpx;
+    margin-left: -12rpx;
+    border: 4rpx solid #fff;
     border-radius: 50%;
     background: #e5e5e5;
     box-sizing: border-box;
@@ -161,22 +161,22 @@
 .ao-acts {
     display: flex;
     justify-content: flex-end;
-    margin-top: 6px;
-    padding: 10px 0 4px;
-    border-top: 1px solid #f2f2f2;
+    margin-top: 12rpx;
+    padding: 20rpx 0 8rpx;
+    border-top: 2rpx solid #f2f2f2;
 }
 .ao-btn {
-    height: 30px;
-    padding: 0 14px;
-    border: 1px solid var(--general);
-    border-radius: 15px;
+    height: 60rpx;
+    padding: 0 28rpx;
+    border: 2rpx solid var(--general);
+    border-radius: 30rpx;
     background: var(--general);
     box-sizing: border-box;
-    font-size: 13px;
-    line-height: 28px;
+    font-size: 26rpx;
+    line-height: 56rpx;
     color: #fff;
     & + & {
-        margin-left: 8px;
+        margin-left: 16rpx;
     }
     &.is-plain {
         background: #fff;
@@ -192,7 +192,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 12rpx;
     }
     &.is-busy {
         display: inline-flex;
@@ -203,10 +203,10 @@
     }
 }
 .ao-spin {
-    width: 12px;
-    height: 12px;
-    margin-right: 6px;
-    border: 2px solid currentColor;
+    width: 24rpx;
+    height: 24rpx;
+    margin-right: 12rpx;
+    border: 4rpx solid currentColor;
     border-right-color: transparent;
     border-radius: 50%;
     box-sizing: border-box;

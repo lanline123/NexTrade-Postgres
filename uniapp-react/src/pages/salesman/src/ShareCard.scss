@@ -6,7 +6,7 @@
     width: 28rpx;
     height: 28rpx;
     transform: translateY(-50%);
-    padding: 10px;
+    padding: 20rpx;
     box-sizing: content-box;
 
     &::before,
@@ -88,4 +88,13 @@
             }
         }
     }
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.salesman-share-box .salesman-share-title .iconfont-h5 {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #c8c9cc;
 }

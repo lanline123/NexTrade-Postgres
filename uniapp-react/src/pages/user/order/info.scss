@@ -324,11 +324,11 @@
         }
 
         .icon {
-            width: 16px;
-            margin-right: 8px;
+            width: 32rpx;
+            margin-right: 16rpx;
             margin-top: 2rpx;
             .iconfont-h5 {
-                font-size: 16px;
+                font-size: 32rpx;
             }
         }
         .info {
@@ -453,7 +453,7 @@
                     border-radius: 10rpx;
                     overflow: hidden;
                     margin-right: 20rpx;
-                    box-shadow: 0px 2px 8px 0px rgba(0, 0, 0, 0.04);
+                    box-shadow: 0 4rpx 16rpx 0 rgba(0, 0, 0, 0.04);
                     position: relative;
                 }
             }

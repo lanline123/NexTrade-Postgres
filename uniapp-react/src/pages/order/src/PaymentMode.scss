@@ -36,8 +36,8 @@
     }
 
     .payment-radio {
-        width: 14px;
-        height: 14px;
+        width: 28rpx;
+        height: 28rpx;
         border-radius: 50%;
         border: 3rpx solid #525252;
         position: relative;
@@ -49,8 +49,8 @@
             &::after {
                 content: "";
                 position: absolute;
-                width: 7px;
-                height: 7px;
+                width: 14rpx;
+                height: 14rpx;
                 background-color: var(--general);
                 border-radius: 50%;
                 top: 50%;

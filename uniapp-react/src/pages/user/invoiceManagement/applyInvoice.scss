@@ -183,3 +183,14 @@
         font-size: 28rpx;
     }
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.title-default {
+    background-color: var(--tag-bg);
+    margin-left: 12rpx;
+    padding: 2rpx 8rpx;
+    border-radius: 4rpx;
+}
+.invoice-popup-content {
+    font-size: 28rpx;
+}

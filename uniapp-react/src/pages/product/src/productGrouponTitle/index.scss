@@ -97,8 +97,8 @@
 
         .countdown {
             .countdown-text {
-                font-size: 11px;
-                line-height: 11px;
+                font-size: 22rpx;
+                line-height: 22rpx;
                 display: flex;
                 align-items: center;
                 color: #fff;
@@ -109,15 +109,15 @@
             }
 
             .splitor {
-                padding: 0 2.8px;
-                font-size: 9.42857px;
+                padding: 0 5.6rpx;
+                font-size: 18.857rpx;
             }
 
             .countdown-bg {
                 color: var(--general);
                 background-color: #fff;
-                padding: 2.4px;
-                border-radius: 2.5px;
+                padding: 4.8rpx;
+                border-radius: 5rpx;
                 display: inline-flex;
                 overflow: hidden;
                 justify-content: center;

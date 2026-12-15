@@ -13,10 +13,10 @@
 
 /* 旧 up-form 全局内边距（平铺到自绘 form-row） */
 .form-box .form-row {
-    padding: 15px 0;
+    padding: 30rpx 0;
 }
 .form-box .special-item {
-    padding-bottom: 5px;
+    padding-bottom: 10rpx;
 }
 .form-box .noflex .form-row-content {
     display: block;
@@ -28,7 +28,7 @@
 }
 
 .input-text {
-    font-size: 15px;
+    font-size: 30rpx;
     width: 100%;
     text-align: right;
 }
@@ -92,9 +92,9 @@
         display: flex;
         height: 100rpx;
         align-items: center;
-        padding-top: 10px;
+        padding-top: 20rpx;
         &:first-child {
-            padding-top: 10px;
+            padding-top: 20rpx;
         }
     }
 
@@ -377,7 +377,7 @@
 }
 /* U-M 内联样式迁回（数值不变） */
 .um-inline-5a3930fb.um-inline-5a3930fb {
-    font-size: 15px;
+    font-size: 30rpx;
 }
 .um-inline-64afcc36.um-inline-64afcc36 {
     padding-top: 10rpx;

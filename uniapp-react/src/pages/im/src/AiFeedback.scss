@@ -1,16 +1,16 @@
 .ai-feedback {
     display: flex;
-    margin-top: 6px;
-    font-size: 12px;
-    line-height: 18px;
+    margin-top: 12rpx;
+    font-size: 24rpx;
+    line-height: 36rpx;
     color: #999;
 }
 .ai-feedback-item {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 6rpx;
     & + & {
-        margin-left: 16px;
+        margin-left: 32rpx;
     }
     &.selected {
         color: var(--general);

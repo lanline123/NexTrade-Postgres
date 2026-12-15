@@ -1,14 +1,14 @@
 /* 自旧 pages/salesman/assetsCenter.vue 的 <style lang="scss" scoped> 逐条移植（去 scoped） */
 .assets-block {
     .head-info {
-        padding: 50px 0 0;
+        padding: 100rpx 0 0;
         border-width: 0;
         -webkit-border-image: none;
         border-image: none;
         background-color: initial;
         .rmb_logo {
-            width: 160px;
-            height: 70px;
+            width: 320rpx;
+            height: 140rpx;
             margin: 0 auto;
             /* background-image: url('@/static/images/salesman/rmb@2x.png');（旧已注释） */
             background-size: cover;
@@ -16,8 +16,8 @@
         }
         .useful-money {
             text-align: center;
-            padding: 16px 0 8px;
-            font-size: 16px;
+            padding: 32rpx 0 16rpx;
+            font-size: 32rpx;
         }
         .profit-sum {
             text-align: center;
@@ -25,14 +25,14 @@
         }
     }
     .btn-block {
-        padding: 20px 10px;
-        margin-top: 20px;
+        padding: 40rpx 20rpx;
+        margin-top: 40rpx;
         display: block;
         .apply {
-            border-radius: 2px;
+            border-radius: 4rpx;
             background-color: #07c160 !important;
             border: 2rpx solid #07c160 !important;
-            height: 50px;
+            height: 100rpx;
         }
     }
 }
@@ -80,9 +80,9 @@
     box-sizing: border-box;
     content: " ";
     pointer-events: none;
-    right: 16px;
+    right: 32rpx;
     bottom: 0;
-    left: 16px;
+    left: 32rpx;
     border-bottom: 2rpx solid #ebedf0;
     -webkit-transform: scaleY(0.5);
     transform: scaleY(0.5);

@@ -10,13 +10,13 @@
     pointer-events: none;
 }
 .voice-toast-box {
-    max-width: calc(100% - 64px);
-    padding: 10px 18px;
-    border-radius: 8px;
+    max-width: calc(100% - 128rpx);
+    padding: 20rpx 36rpx;
+    border-radius: 16rpx;
     background: rgba(0, 0, 0, 0.75);
     color: #fff;
-    font-size: 14px;
-    line-height: 21px;
+    font-size: 28rpx;
+    line-height: 42rpx;
     text-align: center;
     word-break: break-word;
 }

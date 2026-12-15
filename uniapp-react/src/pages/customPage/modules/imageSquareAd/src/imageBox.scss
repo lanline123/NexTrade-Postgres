@@ -5,7 +5,7 @@
     width: 100%;
     position: relative;
     // 小程序端父组件选择器无法跨组件生效，圆角通过继承的 CSS 变量在组件内部应用
-    border-radius: var(--img-radius, 0px);
+    border-radius: var(--img-radius, 0);
     overflow: hidden;
 }
 .image-square-box .item-img-bg {

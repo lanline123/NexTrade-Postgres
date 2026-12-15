@@ -155,11 +155,11 @@
             padding-bottom: 13rpx;
         }
         .uni-scroll-view::-webkit-scrollbar {
-            height: 6px;
+            height: 12rpx;
         }
         .uni-scroll-view::-webkit-scrollbar-thumb {
             background: rgba(0, 0, 0, 0.25);
-            border-radius: 999px;
+            border-radius: 1998rpx;
         }
         .uni-scroll-view::-webkit-scrollbar-track {
             background: transparent;
@@ -330,7 +330,7 @@
             align-items: center;
             justify-content: center;
             border: 2rpx solid #d7d7d7;
-            border-radius: 5px;
+            border-radius: 10rpx;
             height: 56rpx;
             line-height: 22rpx;
             font-size: 22rpx;

@@ -114,13 +114,13 @@
         padding-top: 14rpx;
 
         .title-top-time {
-            font-size: 11px;
+            font-size: 22rpx;
             color: #fff;
             padding-right: 8rpx;
         }
 
         .stock-progress {
-            font-size: 11px;
+            font-size: 22rpx;
             color: #fff;
             display: flex;
             align-items: center;
@@ -128,10 +128,10 @@
             padding-top: 6rpx;
 
             .progress-line-box {
-                width: 64px;
-                height: 4px;
-                margin-right: 8px;
-                border-radius: 4px;
+                width: 128rpx;
+                height: 8rpx;
+                margin-right: 16rpx;
+                border-radius: 8rpx;
                 background: rgba(0, 0, 0, 0.15);
                 overflow: hidden;
                 .progress-line {

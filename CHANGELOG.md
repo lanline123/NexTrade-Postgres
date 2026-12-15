@@ -1,3 +1,11 @@
+## 2026-12-16 · H5 样式与 Java uniapp 对齐（px/rpx 单位修正 + 缺失规则补齐）
+
+### 变更
+
+- **px/rpx 单位口径修正【重要】**：Taro 4（`postcss-pxtransform`，`designWidth: 750`）下 H5/小程序的源码 `1px ≡ 1rpx`（同一 rem 换算系数），而 Java uni-app 源码里的 `px` 是真实物理像素。逐文件比对 Java 对应文件后，把 React 端照抄 Java `px` 原值的声明统一换算为 2 倍 `rpx`（如 `8px → 16rpx`、`12px 14px → 24rpx 28rpx`、`calc(... - 64px)` 内同步换算）：第一批 87 文件 438 条，第二批按类名重叠补捞 31 文件 93 条，两批合计 **118 文件 531 条声明**（与规则补齐合并后共改动 127 个 SCSS）。修正前这批规则在 H5/小程序里整体缩小 50%（AI 客服卡片群、分销、商家入驻表单、商品标题区、售后退款、认证页、上传、主头部等受影响最明显）。
+- **缺失样式规则补齐**：按「Java 页面/组件 `<style>` ↔ React 同路径 SCSS（含子目录与 tsx 引入的共享 SCSS）」逐条比对（规则=选择器+规范化声明，Java `px` 先折 2×rpx，跳过 v-bind/:deep/uview 专属/标签选择器，要求类名在对应 React tsx 中真实存在、且同选择器同属性无既存定义以免覆盖我方 UX 调整），补回 23 文件 61 组规则块：会员中心（`.member` 徽标等）、售后协商、聊天页（`.chat-item+`/`.chat-round-btn`/`.message-image`）、登录页 footer-row、购物车/购物车跳转（`.check-item` 内边距/居中、`.product-style-border`、`.cart-row-invalid`）、确认订单卡片右价位对齐（`StoreCardStore`/`ProductItem`）、消息中心、地址列表选中/禁用态、分销列表/分享卡/等级页、礼品卡订单与导航、确认页/发票信息字号、装修模块（bannerA2 bar 过渡、productA1 划线价）。通用短选择器（`.store`/`.user`/`.name`）按页面根类收敛为后代选择器，避免去 scoped 后全局串味。
+- **校验**：改动 127 个 SCSS 全部经 dart-sass 1.107 编译通过；未改动任何 TSX/接口/业务逻辑，CI 走 frontend-pr-checks 的 H5 typecheck+build。
+
 ## 2026-12-15 · PC 首页提示页缓存缺陷修复（渲染前健康探活）
 
 ### 变更

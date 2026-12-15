@@ -432,7 +432,7 @@
 }
 .cart_list_wrap .cart_store_title.free-weight-tit .tip {
     background-color: #e93b3d;
-    border-radius: 2px;
+    border-radius: 4rpx;
     color: #fff;
     display: inline-block;
     font-size: 22rpx;
@@ -886,4 +886,18 @@
 /* 旧 :deep(.u-checkbox__icon-wrap)：复选框描边加粗（仅购物车页局部生效） */
 .shoppingCart .u-checkbox__icon-wrap {
     border-width: 4rpx;
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.goods-list-cart .cart_item .check-item {
+    padding-left: 28rpx;
+    text-align: center;
+}
+.goods-list-cart .cart_item .photo .photo-img .product-style-border {
+    left: 0;
+    top: 0;
+}
+.cart-row-invalid {
+    display: flex;
+    flex-direction: column;
 }

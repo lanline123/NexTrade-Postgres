@@ -395,7 +395,7 @@
 }
 
 .user .user_wrapper {
-    padding: 0 10px;
+    padding: 0 20rpx;
 }
 .user .user_wrapper .legacy-account {
     margin-top: -20rpx;
@@ -479,4 +479,22 @@
 }
 .user .list-group.my-order {
     position: relative;
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.user.overseas-legacy .overseas-order .wrap .li .content .txt {
+    padding: 0;
+}
+.user .user_header .picTxt .text .member {
+    padding: 0 20rpx;
+    height: 32rpx;
+    color: #333;
+    font-size: 20rpx;
+    border-radius: 30rpx;
+    line-height: 32rpx;
+    display: inline-block;
+    margin-top: 10rpx;
+}
+.user.overseas-legacy .overseas-order .wrap .li .content .num {
+    line-height: normal;
 }

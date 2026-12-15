@@ -217,3 +217,9 @@ Taro scss 无 uniapp 条件编译，直接引入会破坏 H5 端样式；TODO(MI
         justify-content: center;
     }
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.bar {
+    background-color: transparent;
+    transition: background-color 0.2s ease;
+}

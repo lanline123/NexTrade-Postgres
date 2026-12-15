@@ -647,3 +647,23 @@
 .login-root-MjI4MnJhdHQ .login-page .login-btn.is-disabled {
     color: #fff;
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.login-page {
+    box-sizing: border-box;
+}
+.login-page .form-box .item .text {
+    width: 100%;
+}
+.login-page .footer-row {
+    margin-left: calc(0 - var(--login-padding-x, 60rpx));
+    margin-right: calc(0 - var(--login-padding-x, 60rpx));
+    padding-top: 20rpx;
+}
+.login-page .footer-row .login-other {
+    padding: 0 70rpx;
+    column-gap: 80rpx;
+}
+.login-page .footer-row .desc-box {
+    padding-bottom: 50rpx;
+}

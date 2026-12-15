@@ -5,17 +5,17 @@ page {
 
 .seckill-title {
     background-color: #ff0000;
-    padding-top: 10px;
-    padding-bottom: 8px;
+    padding-top: 20rpx;
+    padding-bottom: 16rpx;
     .head-box {
         color: #fff;
         font-size: 30rpx;
         font-weight: 500;
-        margin-left: 12px;
+        margin-left: 24rpx;
         display: flex;
         flex-direction: row;
         align-items: center;
-        margin-right: 16px;
+        margin-right: 32rpx;
         margin-bottom: 20rpx;
         .iconfont {
             font-size: 38rpx;
@@ -34,14 +34,14 @@ page {
             }
         }
         .tit-img {
-            height: 26px;
+            height: 52rpx;
         }
     }
     .label-box {
-        margin-left: 18px;
+        margin-left: 36rpx;
         display: flex;
         align-items: center;
-        margin-right: 16px;
+        margin-right: 32rpx;
         gap: 30rpx;
         margin-bottom: 15rpx;
         .item {
@@ -160,7 +160,7 @@ page {
             align-items: center;
             height: 80rpx;
             margin-top: 20rpx;
-            margin-right: 16px;
+            margin-right: 32rpx;
             background: linear-gradient(90deg, #fff6e8, #fff9ee);
             border-radius: 6px;
             .qianggou-num {
