@@ -1,17 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Dropdown, Input, Popover, Tooltip } from '@douyinfe/semi-ui';
-import {
-  IconBell,
-  IconChevronLeft,
-  IconExit,
-  IconHelpCircle,
-  IconMenu,
-  IconRefresh,
-  IconSearch,
-  IconShoppingBag,
-  IconUserGroup,
-  IconUserSetting,
-} from '@douyinfe/semi-icons';
+import AdminGlyph from '../components/AdminGlyph';
 // 语言切换图标：IconPark 的 Translate（outline），对齐跨境版 LocaleSwitcher 的纯图标形态。
 // 深度导入单个图标文件（而非 import { Translate } from '@icon-park/react'），
 // 避免把整包 2000+ 图标的入口一起拉进依赖图，打包体积更可控。
@@ -682,7 +671,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                   aria-label={t('收起菜单')}
                   onClick={toggleCollapsed}
                 >
-                  <IconChevronLeft />
+                  <AdminGlyph name="chevron-left" />
                 </button>
               </div>
               <div className="submenu-list">
@@ -773,7 +762,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           {!collapsed ? (
             <>
               <div className="side-help">
-                <IconHelpCircle />
+                <AdminGlyph name="help" />
                 <span>{t('帮助与文档')}</span>
                 <span className="side-version">v0.1.0 · Semi UI</span>
               </div>
@@ -781,7 +770,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           ) : (
             <Tooltip content={t('帮助与文档')} position="right">
               <button type="button" className="rail-help">
-                <IconHelpCircle />
+                <AdminGlyph name="help" />
               </button>
             </Tooltip>
           )}
@@ -878,7 +867,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           </div>
           <div className="topbar-left">
             <Button
-              icon={<IconMenu />}
+              icon={<AdminGlyph name="menu" />}
               theme="borderless"
               className="collapse-btn"
               onClick={toggleCollapsed}
@@ -931,7 +920,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 overflowCount={99}
               >
                 <Button
-                  icon={<IconBell />}
+                  icon={<AdminGlyph name="bell" />}
                   theme="borderless"
                   className="icon-btn"
                   title={t('消息中心')}
@@ -951,7 +940,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
               <VoiceBroadcast />
             </Suspense>
             <Button
-              icon={<IconShoppingBag />}
+              icon={<AdminGlyph name="package" />}
               theme="borderless"
               className="topbar-text-btn"
               onClick={() => window.open(mallUrl, '_blank', 'noopener')}
@@ -990,7 +979,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       icon-qingchuhuancun → IconRefresh（清除缓存）
                       icon-tuichudenglu → IconExit（退出登录） */}
                   {showSwitchOrg && (
-                    <Dropdown.Item icon={<IconUserGroup />} onClick={switchOrganization}>
+                    <Dropdown.Item icon={<AdminGlyph name="users" />} onClick={switchOrganization}>
                       {t('切换组织')}
                     </Dropdown.Item>
                   )}
@@ -998,19 +987,19 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       只在窄屏（顶栏按钮被 .topbar-text-btn 隐藏）时才补进下拉 */}
                   {isNarrowScreen && (
                     <Dropdown.Item
-                      icon={<IconShoppingBag />}
+                      icon={<AdminGlyph name="package" />}
                       onClick={() => window.open(mallUrl, '_blank', 'noopener')}
                     >
                       {t('查看商城')}
                     </Dropdown.Item>
                   )}
-                  <Dropdown.Item icon={<IconUserSetting />} onClick={() => onPageChange('accountManage')}>
+                  <Dropdown.Item icon={<AdminGlyph name="users" />} onClick={() => onPageChange('accountManage')}>
                     {t('管理账号')}
                   </Dropdown.Item>
-                  <Dropdown.Item icon={<IconRefresh />} onClick={clearCache}>
+                  <Dropdown.Item icon={<AdminGlyph name="refresh" />} onClick={clearCache}>
                     {t('清除缓存')}
                   </Dropdown.Item>
-                  <Dropdown.Item icon={<IconExit />} onClick={onLogout}>
+                  <Dropdown.Item icon={<AdminGlyph name="exit" />} onClick={onLogout}>
                     {t('退出登录')}
                   </Dropdown.Item>
                 </Dropdown.Menu>
