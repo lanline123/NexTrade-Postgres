@@ -11,7 +11,9 @@
 //! `apply/submitRecharge` 复用 `InvoiceChainService::create_recharge_invoice`。
 //! `apply/list`、`apply/detail` 以现有 `order_invoice`（含 051/082 扩展列）投影为 v6
 //! `InvoiceApply`，金额/状态/关联订单/最新更正单均读真实数据，不返回伪造占位值。
-//! 注意：预览/修改/撤回/更正仍待后续批次按 v6 契约实现。
+//! `apply/correct` 复用 `InvoiceChainService::create_correction`；`cancelCorrection`
+//! 按会员归属把待审核更正单置为失效并写操作日志。
+//! 注意：预览/修改/撤回仍待后续批次按 v6 契约实现。
 
 use axum::{
     extract::{Query, State},
@@ -27,7 +29,7 @@ use rust_decimal::Decimal;
 
 use crate::PublicState;
 
-const ROUTE_TABLE: [(&str, &str, &str); 9] = [
+const ROUTE_TABLE: [(&str, &str, &str); 11] = [
     (
         "GET",
         "/user/invoice/title/list",
@@ -73,6 +75,16 @@ const ROUTE_TABLE: [(&str, &str, &str); 9] = [
         "/user/invoice/apply/detail",
         "EInvoiceApplyController.detail",
     ),
+    (
+        "POST",
+        "/user/invoice/apply/correct",
+        "EInvoiceApplyController.correct",
+    ),
+    (
+        "POST",
+        "/user/invoice/apply/cancelCorrection",
+        "EInvoiceApplyController.cancelCorrection",
+    ),
 ];
 
 pub fn routes(state: &PublicState) -> Router<PublicState> {
@@ -86,6 +98,11 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/user/invoice/apply/submitRecharge", post(submit_recharge))
         .route("/user/invoice/apply/list", get(list_applies))
         .route("/user/invoice/apply/detail", get(apply_detail))
+        .route("/user/invoice/apply/correct", post(correct))
+        .route(
+            "/user/invoice/apply/cancelCorrection",
+            post(cancel_correction),
+        )
         .layer(axum::middleware::from_fn_with_state(
             state.jwt.clone(),
             nextrade_security::web::require_auth,
@@ -644,6 +661,88 @@ async fn apply_detail(
     ok(project_apply(&state, row).await?)
 }
 
+/// v6 `correctInvoice(Partial<InvoiceBuyer> & { applyId, reason })`：
+/// 公司抬头六字段平铺在顶层，其余未知字段原样收进更正 changes。
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct ECorrectParam {
+    apply_id: Option<i32>,
+    reason: Option<String>,
+    title_type: Option<i32>,
+    invoice_type: Option<i32>,
+    #[serde(flatten)]
+    changes: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct CorrectionIdParam {
+    correction_id: Option<i64>,
+}
+
+async fn correct(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<ECorrectParam>,
+) -> ApiResult<i64> {
+    let apply_id = param
+        .apply_id
+        .filter(|id| *id > 0)
+        .ok_or_else(|| Error::Validation("applyId不能为空".into()))?;
+    let reason = param.reason.unwrap_or_default().trim().to_string();
+    if reason.is_empty() {
+        return Err(Error::Validation("请填写纠错原因".into()).into());
+    }
+    let correction = nextrade_services::trade::invoice_chain::CorrectionParam {
+        apply_id,
+        reason: Some(reason),
+        changes: Some(serde_json::Value::Object(param.changes)),
+    };
+    ok(state
+        .trade
+        .invoice_chain
+        .create_correction(&correction, auth.id, Some(auth.id))
+        .await?)
+}
+
+async fn cancel_correction(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<CorrectionIdParam>,
+) -> ApiResult<()> {
+    let correction_id = param
+        .correction_id
+        .filter(|id| *id > 0)
+        .ok_or_else(|| Error::Validation("correctionId不能为空".into()))?;
+    let now = nextrade_common::utils::now_seconds();
+    let apply_id: Option<i32> = sqlx::query_scalar(
+        "UPDATE invoice_correction c SET status = 5, update_time = $3 \
+           FROM order_invoice o \
+          WHERE c.id = $1 AND c.apply_id = o.id AND o.user_id = $2 AND c.status = 1 \
+          RETURNING c.apply_id",
+    )
+    .bind(correction_id)
+    .bind(auth.id)
+    .bind(now)
+    .fetch_optional(&state.repos.pool)
+    .await
+    .map_err(|e| Error::Database(e.to_string()))?;
+    let Some(apply_id) = apply_id else {
+        return Err(Error::biz_msg("更正单不存在或状态已变化").into());
+    };
+    let _ = sqlx::query(
+        "INSERT INTO invoice_operation_log (apply_id, action, operator_id, detail, add_time) \
+         VALUES ($1, 'correctionCancel', $2, $3, $4)",
+    )
+    .bind(apply_id)
+    .bind(auth.id)
+    .bind(format!("correctionId={correction_id}"))
+    .bind(now)
+    .execute(&state.repos.pool)
+    .await;
+    ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -651,7 +750,7 @@ mod tests {
     #[test]
     fn routes_match_v6_title_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 9);
+        assert_eq!(docs.len(), 11);
         assert_eq!(docs[0].method, "GET");
         assert_eq!(docs[0].path, "/api/user/invoice/title/list");
         assert_eq!(docs[1].path, "/api/user/invoice/title/create");
@@ -661,6 +760,8 @@ mod tests {
         assert_eq!(docs[7].method, "GET");
         assert_eq!(docs[7].path, "/api/user/invoice/apply/list");
         assert_eq!(docs[8].path, "/api/user/invoice/apply/detail");
+        assert_eq!(docs[9].path, "/api/user/invoice/apply/correct");
+        assert_eq!(docs[10].path, "/api/user/invoice/apply/cancelCorrection");
     }
 
     #[test]
@@ -720,5 +821,24 @@ mod tests {
         assert_eq!(apply_status_label(5), "已开票");
         assert_eq!(apply_status_label(7), "已撤回");
         assert_eq!(apply_status_label(99), "未知");
+    }
+
+    #[test]
+    fn correction_flat_buyer_fields_become_changes_map() {
+        let p: ECorrectParam = serde_json::from_value(serde_json::json!({
+            "applyId": 5, "reason": "抬头写错", "titleType": 2, "invoiceType": 1,
+            "companyName": "新名称", "companyCode": "91330000", "companyBank": "新银行"
+        }))
+        .unwrap();
+        assert_eq!(p.apply_id, Some(5));
+        assert_eq!(p.title_type, Some(2));
+        assert_eq!(
+            p.changes.get("companyName").and_then(|v| v.as_str()),
+            Some("新名称")
+        );
+        assert_eq!(
+            p.changes.get("companyBank").and_then(|v| v.as_str()),
+            Some("新银行")
+        );
     }
 }
