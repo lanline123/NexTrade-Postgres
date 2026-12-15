@@ -1,5 +1,6 @@
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import { useConfigStore } from "@/store/config";
 import { channelBadgeStyle, channelBarEnd, channelBarGradient, solidColor } from "@/utils/channelColor";
@@ -114,7 +115,7 @@ export default function ChannelBar({
                     right: 0,
                     display: "flex",
                     alignItems: "center",
-                    padding: "0 28rpx",
+                    padding: convertInlineRpx("0 28rpx"),
                     boxSizing: "border-box",
                     top: `${rowTop}px`,
                     height: `${rowHeight}px`,
@@ -122,7 +123,7 @@ export default function ChannelBar({
                 }}
             >
                 {isCapsule ? (
-                    <View style={{ display: "flex", padding: "6rpx", borderRadius: "40rpx", background: "rgba(255,255,255,0.24)" }}>
+                    <View style={{ display: "flex", padding: convertInlineRpx("6rpx"), borderRadius: convertInlineRpx("40rpx"), background: "rgba(255,255,255,0.24)" }}>
                         {channel.list.map((item) => {
                             const isActive = item.key === activeKey;
                             return (
@@ -132,11 +133,11 @@ export default function ChannelBar({
                                     style={{
                                         position: "relative",
                                         flexShrink: 0,
-                                        padding: "10rpx 30rpx",
-                                        borderRadius: "34rpx",
-                                        fontSize: "30rpx",
+                                        padding: convertInlineRpx("10rpx 30rpx"),
+                                        borderRadius: convertInlineRpx("34rpx"),
+                                        fontSize: convertInlineRpx("30rpx"),
                                         fontWeight: 600,
-                                        lineHeight: "42rpx",
+                                        lineHeight: convertInlineRpx("42rpx"),
                                         whiteSpace: "nowrap",
                                         color: isActive ? barBackground : "#ffffff",
                                         background: isActive ? "#ffffff" : "transparent"
@@ -148,7 +149,7 @@ export default function ChannelBar({
                         })}
                     </View>
                 ) : (
-                    <View style={{ display: "flex", alignItems: "flex-end", columnGap: "48rpx" }}>
+                    <View style={{ display: "flex", alignItems: "flex-end", columnGap: convertInlineRpx("48rpx") }}>
                         {channel.list.map((item) => {
                             const isActive = item.key === activeKey;
                             return (
@@ -158,7 +159,7 @@ export default function ChannelBar({
                                     style={{
                                         position: "relative",
                                         flexShrink: 0,
-                                        padding: "8rpx 0 14rpx",
+                                        padding: convertInlineRpx("8rpx 0 14rpx"),
                                         color: isActive ? "#ffffff" : "rgba(255,255,255,0.82)",
                                         whiteSpace: "nowrap"
                                     }}
@@ -166,9 +167,9 @@ export default function ChannelBar({
                                     <Text
                                         className="channel-name"
                                         style={{
-                                            fontSize: isActive ? "40rpx" : "34rpx",
+                                            fontSize: isActive ? convertInlineRpx("40rpx") : convertInlineRpx("34rpx"),
                                             fontWeight: isActive ? 700 : 500,
-                                            lineHeight: isActive ? "56rpx" : "48rpx"
+                                            lineHeight: isActive ? convertInlineRpx("56rpx") : convertInlineRpx("48rpx")
                                         }}
                                     >
                                         {t(item.name)}
@@ -178,16 +179,16 @@ export default function ChannelBar({
                                             className="channel-badge"
                                             style={{
                                                 position: "absolute",
-                                                top: "-6rpx",
+                                                top: convertInlineRpx("-6rpx"),
                                                 left: "100%",
-                                                marginLeft: "4rpx",
-                                                padding: "0 8rpx",
-                                                borderRadius: "14rpx 14rpx 14rpx 4rpx",
+                                                marginLeft: convertInlineRpx("4rpx"),
+                                                padding: convertInlineRpx("0 8rpx"),
+                                                borderRadius: convertInlineRpx("14rpx 14rpx 14rpx 4rpx"),
                                                 background: badgeColors?.background || "#ffe14d",
                                                 color: badgeColors?.color || "#6b4300",
-                                                fontSize: "20rpx",
+                                                fontSize: convertInlineRpx("20rpx"),
                                                 fontWeight: 700,
-                                                lineHeight: "30rpx",
+                                                lineHeight: convertInlineRpx("30rpx"),
                                                 whiteSpace: "nowrap"
                                             }}
                                         >
@@ -199,11 +200,11 @@ export default function ChannelBar({
                                             style={{
                                                 position: "absolute",
                                                 left: "50%",
-                                                bottom: "2rpx",
-                                                width: "40rpx",
-                                                height: "8rpx",
-                                                marginLeft: "-20rpx",
-                                                borderRadius: "4rpx",
+                                                bottom: convertInlineRpx("2rpx"),
+                                                width: convertInlineRpx("40rpx"),
+                                                height: convertInlineRpx("8rpx"),
+                                                marginLeft: convertInlineRpx("-20rpx"),
+                                                borderRadius: convertInlineRpx("4rpx"),
                                                 background: "#ffffff"
                                             }}
                                         />
