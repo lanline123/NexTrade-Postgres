@@ -3,6 +3,7 @@ import { ScrollView, View, Text } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
 
 import { getCategoryList } from "@/api/productCate/productCate";
+import { useConfigStore } from "@/store/config";
 import type { filterSeleted } from "@/types/productCate/productCate";
 import type { CateCenterV2Data } from "@/components/modules/cate-center/cate-center-v2/types";
 import { t } from "@/utils/i18n";
@@ -41,6 +42,8 @@ export default function SelectCate({
 }: Props) {
     const [scrollLeft, setScrollLeft] = useState(0);
     const [show, setShow] = useState(false);
+    // Java/uni-app 内置 --status-bar-height；Taro H5 不注入此变量，直接读取配置中的安全区顶部值补上。
+    const statusBarHeight = useConfigStore((s) => s.safeAreaInsets.top);
 
     const getMenuList = async (id: number) => {
         try {
@@ -130,7 +133,7 @@ export default function SelectCate({
                 onClose={() => setShow(false)}
                 style={{ backgroundColor: "#fff" }}
             >
-                <View className="cate-popup">
+                <View className="cate-popup" style={{ "--status-bar-height": `${statusBarHeight || 0}px` } as any}>
                     <View className="cate-popup-title">{catePopupTitle}</View>
                     <View className="cate-popup-list-box">
                         <View className="cate-popup-list">
