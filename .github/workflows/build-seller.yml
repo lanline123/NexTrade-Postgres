@@ -1,85 +1,79 @@
 name: build-seller-frontend
 
-# 在 GitHub Actions（Linux）上构建商家后台 seller（Vue uniapp H5），产出可部署的
-# 静态 dist 包。手动触发，产物同时上传 Artifact 和 Release 资产。
-#
-# 2026-12-15 新增：seller 八批重构 2026-12-13 入仓（seller/），此前
-# 没有任何 CI 出包通道，出包构建实证一直未做。部署形态与原版 demo 一致：
-# 站点 /seller/ 子路径（manifest h5 router base=/seller），API 走同源
-# location.origin + /adminapi/，无写死域名。seller 无 lockfile，首次构建用
-# npm install（版本漂移风险在 ^ 范围依赖，见 seller/BATCH8.md §7）。
+# Seller H5 build (Vue uniapp) on GitHub Actions, deployable static dist.
+# Manual dispatch; artifact also published as a Release asset.
+# 2026-12-15 new: seller had no CI build channel since entering the repo
+# on 2026-12-13. Deploy form matches the original demo: /seller/ subpath
+# (manifest h5 router base=/seller), API same-origin /adminapi/.
+# No lockfile in seller/, first build uses npm install.
 on:
-workflow_dispatch:
+  workflow_dispatch:
 
 permissions:
-contents: write
+  contents: write
 
 jobs:
-build:
-runs-on: ubuntu-22.04
-steps:
-- uses: actions/checkout@v4
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
 
-- uses: actions/setup-node@v4
-with:
-node-version: 22
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-- name: Install seller dependencies
-working-directory: seller
-run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Install seller dependencies
+        working-directory: seller
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
-- name: Build seller H5
-working-directory: seller
-env:
-NODE_OPTIONS: --max-old-space-size=4096
-run: npm run build:h5
+      - name: Build seller H5
+        working-directory: seller
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:h5
 
-- name: Package dist
-working-directory: seller
-run: |
-set -euo pipefail
-DIST=dist/build/h5
-test -f "$DIST/index.html" || { echo "$DIST/index.html missing"; find dist -maxdepth 3 | head -50; exit 1;}
-grep -q '/seller/assets/' "$DIST/index.html" || { echo "index.html asset paths lack /seller/ prefix"; grep -oE '(src|href)="[^"]+"' "$DIST/index.html" | head -20; exit 1;}
-ENTRY=$(basename "$(ls $DIST/assets/index-*.js | head -n 1)")
-echo "entry: ${ENTRY}"
-cat > /tmp/DEPLOY_INFO.txt <<EOF
-commit ${GITHUB_SHA}
-build ${GITHUB_RUN_NUMBER}
-entry ${ENTRY}
-EOF
-tar -czf /tmp/nextrade-seller.tgz -C "$DIST".
-sha256sum /tmp/nextrade-seller.tgz > /tmp/nextrade-seller.tgz.sha256
-ls -lh /tmp/nextrade-seller.tgz
-cat /tmp/nextrade-seller.tgz.sha256
-cat /tmp/DEPLOY_INFO.txt
+      - name: Package dist
+        working-directory: seller
+        run: |
+          set -euo pipefail
+          DIST=dist/build/h5
+          test -f "$DIST/index.html" || { echo "$DIST/index.html missing"; find dist -maxdepth 3 | head -50; exit 1; }
+          grep -q '/seller/assets/' "$DIST/index.html" || { echo 'index.html asset paths lack /seller/ prefix'; grep -oE '(src|href)="[^"]+"' "$DIST/index.html" | head -20; exit 1; }
+          ENTRY=$(basename "$(ls $DIST/assets/index-*.js | head -n 1)")
+          echo "entry: ${ENTRY}"
+          printf 'commit %s\nbuild %s\nentry %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$ENTRY" > /tmp/DEPLOY_INFO.txt
+          tar -czf /tmp/nextrade-seller.tgz -C "$DIST" .
+          sha256sum /tmp/nextrade-seller.tgz > /tmp/nextrade-seller.tgz.sha256
+          ls -lh /tmp/nextrade-seller.tgz
+          cat /tmp/nextrade-seller.tgz.sha256
+          cat /tmp/DEPLOY_INFO.txt
 
-- uses: actions/upload-artifact@v4
-with:
-name: nextrade-seller-dist
-path: |
-/tmp/nextrade-seller.tgz
-/tmp/nextrade-seller.tgz.sha256
-/tmp/DEPLOY_INFO.txt
-if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextrade-seller-dist
+          path: |
+            /tmp/nextrade-seller.tgz
+            /tmp/nextrade-seller.tgz.sha256
+            /tmp/DEPLOY_INFO.txt
+          if-no-files-found: error
 
-- name: Publish release
-env:
-GH_TOKEN: ${{ secrets.GITHUB_TOKEN}}
-run: |
-set -euo pipefail
-TAG="seller-build-${GITHUB_RUN_NUMBER}"
-AUTH="Authorization: Bearer ${GH_TOKEN}"
-API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
-curl -fsS -X POST -H "${AUTH}" -H "Accept: application/vnd.github+json" \
-"${API}/releases" \
--d "{\"tag_name\":\"${TAG}\",\"name\":\"${TAG}\",\"body\":\"seller commit ${GITHUB_SHA}\"}" \
--o /tmp/release.json
-RID=$(node -e "console.log(require('/tmp/release.json').id)")
-curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
---data-binary @/tmp/nextrade-seller.tgz \
-"https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-seller.tgz"
-curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
---data-binary @/tmp/nextrade-seller.tgz.sha256 \
-"https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-seller.tgz.sha256"
-echo "release: ${TAG}"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="seller-build-${GITHUB_RUN_NUMBER}"
+          AUTH="Authorization: Bearer ${GH_TOKEN}"
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          curl -fsS -X POST -H "${AUTH}" -H "Accept: application/vnd.github+json" \
+            "${API}/releases" \
+            -d "{\"tag_name\":\"${TAG}\",\"name\":\"${TAG}\",\"body\":\"seller commit ${GITHUB_SHA}\"}" \
+            -o /tmp/release.json
+          RID=$(node -e "console.log(require('/tmp/release.json').id)")
+          curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
+            --data-binary @/tmp/nextrade-seller.tgz \
+            "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-seller.tgz"
+          curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
+            --data-binary @/tmp/nextrade-seller.tgz.sha256 \
+            "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-seller.tgz.sha256"
+          echo "release: ${TAG}"
