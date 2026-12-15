@@ -1,4 +1,4 @@
-import { ApiUnavailableError, getHomeDecorate, getProducts } from '@/lib/api';
+import { ApiUnavailableError, getHomeDecorate, getProducts, probeApiHealth } from '@/lib/api';
 import ApiUnavailablePage from '@/components/ApiUnavailablePage';
 import { formatDisplayPrice } from '@/lib/currency';
 import Link from 'next/link';
@@ -104,6 +104,14 @@ export default async function HomePage({
 
   // 服务端分段计时（HP-10）：decorate 段 = 装修取数；layout 段已由根布局记入同一收集器
   const timing = getServerTiming();
+
+  // 渲染前 no-store 健康探活：装修 fetch 的 Data Cache 在后端挂时会供旧
+  // 缓存而不抛错，提示页永不触发；先探 /api/health，不通整页出提示页。
+  // 预览模式不探（保持原降级便于编辑排查）。
+  if (previewId <= 0 && !(await probeApiHealth())) {
+    return <ApiUnavailablePage />;
+  }
+
   const decorateStartedAt = performance.now();
   let data: HomeDecorateResponse | null = null;
   let error = '';

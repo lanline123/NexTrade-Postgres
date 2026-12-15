@@ -38,6 +38,29 @@ export class ApiUnavailableError extends Error {
 
 const API_UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
 
+/**
+ * 首页渲染前轻量健康探活（no-store）：装修 fetch 挂 Data Cache
+ * （revalidate:60），后端挂时 stale-while-revalidate 会供旧缓存、fetch
+ * 不抛错，ApiUnavailableError 永不命中、提示页不触发。故正式模式渲染前
+ * 先直连后端 /api/health 探活：网络失败/超时/非 2xx/data 非 UP 一律判
+ * 接口不可用（口径与 ApiUnavailableError 一致），整页出提示页；探活
+ * 成功才走原装修取数，Data Cache 性能保留。本机直连、2 秒超时上限，
+ * 正常时仅多一次本机往返，不拖慢首页。
+ */
+export async function probeApiHealth(): Promise<boolean> {
+  try {
+    const response = await fetch(`${SERVER_API_BASE}/api/health`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!response.ok) return false;
+    const json: any = await response.json().catch(() => null);
+    return Boolean(json) && (json.code === undefined || json.code === 0) && json.data === 'UP';
+  } catch {
+    return false;
+  }
+}
+
 function isApiUnavailableCause(reason: unknown): boolean {
   if (reason instanceof ApiUnavailableError) return true;
   if (reason instanceof TypeError) return true; // fetch 网络层失败

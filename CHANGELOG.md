@@ -1,3 +1,9 @@
+## 2026-12-15 · PC 首页提示页缓存缺陷修复（渲染前健康探活）
+
+### 变更
+
+- **探活修复【我方新增】**：五端提示页部署后停后端实测发现 PC 默认中文首页始终出旧缓存首页、提示页不触发——装修 fetch 挂 Next Data Cache（revalidate:60），后端挂时 stale-while-revalidate 供旧缓存、fetch 不抛错，`ApiUnavailableError` 永不命中（未缓存的 /en 路径可正确出提示页）。修复：正式模式首页渲染前加 no-store 轻量探活 `probeApiHealth`（服务端直连 `PC_API_BASE/api/health`，2 秒超时，网络失败/超时/非 2xx/data 非 UP 判接口不可用，口径与 `ApiUnavailableError` 一致），不通整页渲染 `ApiUnavailablePage`；探活成功才走原装修取数，Data Cache 保留。预览模式不探。其它 PC 页面核查：分类/搜索/店铺/商品 SSR 取数均为 no-store，后端挂时为空态/404 形态、不靠缓存冒充正常；头部/页脚/导航/主题 300s 缓存只影响外围区块，本批不扩改，清单登记待后续统一收敛。
+
 ## 2026-12-15 · PC 首页 API 不可用独立提示页
 
 ### 变更
