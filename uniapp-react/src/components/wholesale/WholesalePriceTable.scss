@@ -1,0 +1,73 @@
+/* 自 Java components/wholesale/WholesalePriceTable.vue <style lang="scss" scoped> 平移（去 scoped） */
+.wholesale-price-table {
+    background: var(--product-content-bg, #fff);
+    border-radius: 12rpx;
+    padding: 0 28rpx 20rpx;
+
+    // 多规格区间：价格区间 + 数量同行（基线对齐）
+    .tier-range {
+        display: flex;
+        align-items: baseline;
+
+        .tier-range-price {
+            display: flex;
+            align-items: baseline;
+
+            .range-sep {
+                margin: 0 28rpx;
+                font-size: 30rpx;
+                font-weight: bold;
+                color: var(--product-price-color, #2a3145);
+            }
+        }
+
+        .tier-range-qty {
+            margin-left: 12rpx;
+            font-size: 24rpx;
+            color: #999;
+        }
+
+        // 单价（单规格 / 多规格价格相同）：与多档一致，上价格、下「≥N件」竖排，价格左对齐、数量居中
+        &.vertical {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: flex-start;
+
+            .tier-range-qty {
+                align-self: center;
+                margin-left: 0;
+                margin-top: 6rpx;
+            }
+        }
+    }
+
+    .tier-scroll {
+        flex: 1;
+        white-space: nowrap;
+        overflow-x: auto;
+    }
+
+    .tier-list {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        gap: 80rpx;
+    }
+
+    .tier-item {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+
+        // 第一档价格贴左：内容左对齐，与卡片左边缘对齐
+        &:first-child {
+            align-items: flex-start;
+        }
+
+        .tier-qty {
+            align-self: center;
+            margin-top: 6rpx;
+            font-size: 24rpx;
+            color: #999;
+        }
+    }
+}

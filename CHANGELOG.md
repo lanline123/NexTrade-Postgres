@@ -1,3 +1,12 @@
+## 2026-12-16 · H5 批发 UI 第一批（身份/起批/报价 API + 批发价阶梯表组件）
+
+### 变更
+
+- **类型与接口**（`uniapp-react/src/types/wholesale/{buyRule,identity,price}.d.ts` + `api/wholesale/{me,product}.ts`，自 Java uniapp 等价移植）：`GET /wholesale/me`（noSkipLogin，未登录返回 isWholesaler=false）、`GET /wholesale/product/buyRule`（仅起批规则）；对应 Rust 后端 `/api/wholesale/me`、`/api/wholesale/product/buyRule` 已实现。
+- **批发身份 store**（`store/wholesale.ts`，Pinia→zustand）：`identity / identityLoaded / showWholesale(= globalEnabled && isWholesaler) / loadIdentity(带缓存+并发复用) / reset`，与零售 user store 独立。
+- **WholesalePriceTable**（`components/wholesale/WholesalePriceTable.tsx + .scss`，自 Java 297 行组件等价移植）：生效阶梯选择（当前等级优先→通用 gradeId=0→兜底）、同 tierMinQty 取最低价、SKU 过滤（selectedSkuId 保留该 SKU+通用）、单档区间（零售价 ≥ 阶梯价才作上界）、数量文案（moq 首档「N件起批」/ 中间 a~b-1件 / 末档 ≥a件 / 单档 N件）、多档横向滚动条；支持外部 `model`（弹层广播）优先。
+- **校验**：`tsc --noEmit` 全绿；新 SCSS dart-sass 编译通过。后续批次：WholesaleSkuPopup（1342 行）、WholesaleStepper/WholesaleListSpec/WholesaleCartStepper、`useWholesale` 组合式与商品详情页接线。
+
 ## 2026-12-16 · H5 首焦轮播A2「跟随频道栏」补齐（装修模块唯一功能级缺口）
 
 ### 变更
