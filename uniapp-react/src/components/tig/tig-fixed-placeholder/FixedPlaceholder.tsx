@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { View } from "@tarojs/components";
 
 import { useTabbarDerived } from "@/store/tabbar";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./FixedPlaceholder.scss";
 
@@ -25,7 +26,9 @@ const addUnit = (value: number | string) => (/^\d+(\.\d+)?$/.test(String(value))
 export default function FixedPlaceholder({ height = 120, backgroundColor = "transparent", border = true, children }: Props) {
     const { currentActiveValue } = useTabbarDerived();
     const hasTabbar = currentActiveValue > -1;
-    const heightValue = addUnit(height);
+    // 这里的高度既用于 fixed 操作栏，也用于 placeholder paddingTop 的 calc；
+    // H5 运行时不会转换内联 rpx，统一转 rem 后固定栏与占位高度才能一致。
+    const heightValue = convertInlineRpx(addUnit(height));
 
     const contentStyle: CSSProperties = {
         height: heightValue,

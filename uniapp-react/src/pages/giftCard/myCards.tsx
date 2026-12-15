@@ -9,6 +9,7 @@ import { getMyGiftCards } from "@/api/giftCard/giftCard";
 import type { MyGiftCardItem } from "@/api/giftCard/giftCard";
 import { redirect } from "@/utils";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { usePageGuards } from "@/utils/pageMixin";
 
 import "./myCards.scss";
@@ -74,10 +75,10 @@ export default function MyGiftCards() {
                 {/* 原版口径：页头「购买礼品卡」= 搜索过滤 onlyGiftCardProduct=1（无专属频道页） */}
                 <View
                     className="buy-entry"
-                    style={{ display: "flex", justifyContent: "flex-end", marginBottom: "16rpx" }}
+                    style={{ display: "flex", justifyContent: "flex-end", marginBottom: convertInlineRpx("16rpx") }}
                     onClick={() => redirect({ url: "/pages/search/result?onlyGiftCardProduct=1" })}
                 >
-                    <Text style={{ color: "var(--general)", fontSize: "26rpx" }}>{t("购买礼品卡")}</Text>
+                    <Text style={{ color: "var(--general)", fontSize: convertInlineRpx("26rpx") }}>{t("购买礼品卡")}</Text>
                 </View>
                 <View className="tabs">
                     {[
@@ -112,7 +113,7 @@ export default function MyGiftCards() {
                     <View className="empty">
                         {t("暂无礼品卡")}
                         <View
-                            style={{ marginTop: "20rpx", color: "var(--general)", fontSize: "28rpx" }}
+                            style={{ marginTop: convertInlineRpx("20rpx"), color: "var(--general)", fontSize: convertInlineRpx("28rpx") }}
                             onClick={() => redirect({ url: "/pages/search/result?onlyGiftCardProduct=1" })}
                         >
                             {t("去购买礼品卡")}

@@ -26,6 +26,7 @@ import useList from "@/hooks/useList";
 import { useProductStyle } from "@/hooks/useProductStyle";
 import { getIndex } from "@/api/home/home";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./list.scss";
 import { usePageGuards } from "@/utils/pageMixin";
@@ -368,7 +369,7 @@ export default function GrouponList() {
                                                 </View>
                                                 <Text
                                                     className="iconfont-h5 icon-gengduo1"
-                                                    style={{ fontSize: "22rpx", color: "#bfbfbf" }}
+                                                    style={{ fontSize: convertInlineRpx("22rpx"), color: "#bfbfbf" }}
                                                 />
                                             </View>
                                         </View>
@@ -390,13 +391,13 @@ export default function GrouponList() {
                                                 <View className="price-ico-box flex flex-column">
                                                     <Text
                                                         className={`iconfont-h5 icon-up ${item.order === "asc" ? "order" : ""}`}
-                                                        style={{ fontSize: "14rpx" }}
+                                                        style={{ fontSize: convertInlineRpx("14rpx") }}
                                                     />
                                                     <Text
                                                         className={`iconfont-h5 icon-arrowdown ${
                                                             item.order === "desc" ? "order" : ""
                                                         }`}
-                                                        style={{ fontSize: "14rpx" }}
+                                                        style={{ fontSize: convertInlineRpx("14rpx") }}
                                                     />
                                                 </View>
                                             )}

@@ -17,6 +17,7 @@ import { useScrollTop } from "@/hooks";
 import { copy, getSkuText, hasSkuText, isO2o, redirect, toStoreOrShopHome } from "@/utils";
 import { pickPic } from "@/utils/format";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import GiftCardNav from "../src/GiftCardNav";
 import GiftCard from "../src/GiftCard";
 import GiftCardShare from "../src/GiftCardShare";
@@ -350,7 +351,7 @@ export default function GiftCardOrderInfo() {
                                                                 >
                                                                     <TigButton2
                                                                         plain
-                                                                        style={{ height: "55rpx" }}
+                                                                        style={{ height: convertInlineRpx("55rpx") }}
                                                                         onClick={(e) => e.stopPropagation()}
                                                                     >
                                                                         {t("联系客服")}
@@ -391,7 +392,7 @@ export default function GiftCardOrderInfo() {
                                     <View className="item-right">
                                         <TigButton2
                                             className="btn-copy"
-                                            style={{ color: "#8C8C8C", height: "28rpx", width: "64rpx" }}
+                                            style={{ color: "#8C8C8C", height: convertInlineRpx("28rpx"), width: convertInlineRpx("64rpx") }}
                                             plain
                                             onClick={() => handleCopy(orderInfo.orderSn)}
                                         >
@@ -429,7 +430,7 @@ export default function GiftCardOrderInfo() {
                                     <View className="item-right">
                                         <TigButton2
                                             className="btn-copy"
-                                            style={{ color: "#8C8C8C", height: "28rpx", width: "64rpx" }}
+                                            style={{ color: "#8C8C8C", height: convertInlineRpx("28rpx"), width: convertInlineRpx("64rpx") }}
                                             plain
                                             onClick={() => handleCopy(orderInfo.orderSn)}
                                         >
