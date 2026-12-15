@@ -10,7 +10,7 @@
     border-bottom-left-radius: 21rpx;
     border-bottom-right-radius: 21rpx;
     max-height: calc(100vh - 398rpx);
-    overflow-y: auto;
+    overflow-y: scroll;
 
     .sort-filter-title {
         width: 100%;
