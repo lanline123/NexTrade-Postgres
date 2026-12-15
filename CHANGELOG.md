@@ -1,3 +1,10 @@
+## 2026-12-16 · 装修模块样式逐项核对（65 个模块）+ catNav 吸顶搜索行补齐
+
+### 变更
+
+- **逐模块核对**：按注册表 65 个主模块（+ 10 个别名、1 个 catNavSticky 变体）对 Java v6 uniapp 逐个比对样式规则（选择器+规范化声明，Java 物理 px 折 2×rpx、等价 rgba 归一）：customPage/modules 47 个有 Java 同目录对照 + 9 个会员模块对照 `pages/member/components/decorate/*`（userInfo3 为类名前缀 `dec-user-info-v3 ↔ dec-user-info` 改名，归一化后 471 行样式等价）；其余 11 个（account/article/categoryNavA3/imageAd2/mixedNotice/orderEntryV2/product2/searchBar2/seckill2/storeNav/storeOrderCard）Java v6.0.1-beta 无对应实现，无对照基准。核对结论：除下面一条外，剩余差异均为有意改名隔离（`.main→.noticea2-main/.combo-main/.countdown-mod`）、组件替换（iconfont→IconPark、navigator→View、TigImage 撑满）、UX 圆角/热区收敛、或 Java 专属条件编译（`#ifdef MP` 150rpx 截断等）。
+- **修复 catNav 吸顶搜索行宽度**：`catNav/index.scss` 补 `.module-cat_nav .catNav-warp.fixed .search-lang-box { width: 100% }`（原 sticky.vue 有；React 缺该条，吸顶时搜索行容器作为 flex 子项收缩不到剩余宽度）。
+
 ## 2026-12-16 · H5 门店聚合搜索卡片正式移植（storeSearchCard 占位 → 原版实现）
 
 ### 变更
