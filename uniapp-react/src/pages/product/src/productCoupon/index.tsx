@@ -20,6 +20,7 @@ import { isShowB2bPriceText } from "@/utils/b2bPrice";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./index.scss";
 
@@ -247,7 +248,7 @@ export default function ProductCoupon({
             onClose={() => {
                 setShowCoupon(false);
             }}
-            style={{ background: "#fff", borderRadius: "12rpx 12rpx 0 0", zIndex: 999 }}
+            style={{ background: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0"), zIndex: 999 }}
         >
             <View className="coupon-content">
                 <View className="coupon-title">{t("优惠")}</View>
@@ -406,12 +407,12 @@ export default function ProductCoupon({
                                                         <View
                                                             className="coupon-claim-btn"
                                                             style={{
-                                                                height: "55rpx",
-                                                                borderRadius: "12rpx",
+                                                                height: convertInlineRpx("55rpx"),
+                                                                borderRadius: convertInlineRpx("12rpx"),
                                                                 background: "var(--main-bg)",
                                                                 color: "#fff",
-                                                                fontSize: "22rpx",
-                                                                padding: "0 25rpx",
+                                                                fontSize: convertInlineRpx("22rpx"),
+                                                                padding: convertInlineRpx("0 25rpx"),
                                                                 display: "flex",
                                                                 alignItems: "center",
                                                                 justifyContent: "center"
@@ -449,11 +450,11 @@ export default function ProductCoupon({
                                 <View
                                     className="coupon-ensure-btn"
                                     style={{
-                                        height: "80rpx",
-                                        borderRadius: "12rpx",
+                                        height: convertInlineRpx("80rpx"),
+                                        borderRadius: convertInlineRpx("12rpx"),
                                         background: "var(--main-bg)",
                                         color: "#fff",
-                                        fontSize: "28rpx"
+                                        fontSize: convertInlineRpx("28rpx")
                                     }}
                                     onClick={() => {
                                         setShowCoupon(false);
