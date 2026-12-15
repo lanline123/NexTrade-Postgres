@@ -196,7 +196,29 @@ export default function ProductItem({
                 )}
 
                 <View className="action">
-                    <View className="pricenum">
+                    {wholesaleCard && (
+                        <>
+                            <View className="pricenum wholesale-pricenum">
+                                <Text className="wholesale-label">{t("批发价")}</Text>
+                                <FormatPrice
+                                    fontStyle={{ fontSize: "32rpx" }}
+                                    currencyStyle={{ fontSize: "22rpx", position: "relative", top: "3rpx" }}
+                                    priceData={item.firstWholesalePrice}
+                                />
+                                <Text className="wholesale-suffix">{t("起")}</Text>
+                            </View>
+                            <View
+                                className="wholesale-cta"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    openWholesaleSpec();
+                                }}
+                            >
+                                {t("选规格")}
+                            </View>
+                        </>
+                    )}
+                    <View className="pricenum" style={wholesaleCard ? { display: "none" } : undefined}>
                         {type === "exchange" ? (
                             <View className="exchange-box">
                                 <FormatPrice displayPrice
@@ -218,7 +240,7 @@ export default function ProductItem({
                         )}
                     </View>
 
-                    {showBuyBtn && (
+                    {!wholesaleCard && showBuyBtn && (
                         <View
                             className={`buy_btn ${effBuyBtnStyle && effBuyBtnStyle >= 1 && effBuyBtnStyle <= 8 ? `buy_btn--style${effBuyBtnStyle}` : ""}`}
                             style={resolvedBuyBtn.iconColor ? ({ "--general": resolvedBuyBtn.iconColor } as CSSProperties) : undefined}

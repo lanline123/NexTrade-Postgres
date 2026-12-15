@@ -1,3 +1,10 @@
+## 2026-12-16 · H5 批发 UI 第六批（商品卡片批发价展示）
+
+### 变更
+
+- **ProductItem 批发态价格区**（`uniapp-react/src/components/masonry/ProductItem.tsx + .scss`）：`firstWholesalePrice` 存在时价格行改为「批发价」标签 + 批发起价 + 「起」后缀，右侧显示「选规格」CTA（唤 `WholesaleListSpec`），隐藏零售价行与零售加购按钮；补齐 `.wholesale-pricenum/.wholesale-label/.wholesale-suffix/.wholesale-cta` 样式（自 Java `components/product/card.vue` 批发态规则平移）。
+- **校验**：`tsc --noEmit` 全绿；SCSS dart-sass 编译通过。
+
 ## 2026-12-16 · H5 批发 UI 第五批（商品卡片购买按钮接入 WholesaleListSpec）
 
 ### 变更
