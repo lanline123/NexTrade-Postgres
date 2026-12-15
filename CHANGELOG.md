@@ -1,3 +1,12 @@
+## 2026-12-16 · H5 首焦轮播A2「跟随频道栏」补齐（装修模块唯一功能级缺口）
+
+### 变更
+
+- **频道配色工具**（`uniapp-react/src/utils/channelColor.ts` 新增，自 Java `hooks/useDecorateChannel.ts` 纯函数移植）：`solidColor / mixWhite / mixColor / withAlpha / channelBarEnd / channelBarEdge / channelFadeBackground / normalizeGradientAngle`。
+- **首页频道上下文**（`pages/index/index.tsx`）：开启分频道时按 `channel.colorType`（自定义频道色 / 主题 `--general`）解析当前频道栏色、结束色、渐变角度与底边色（频道栏行高 92 设计稿 rpx 换算设备 px），组装 `channelContext` 经 `DecorateModules` 下发给各模块（新增 `channelKey/channelBarColor/channelBarEdge/channelPageBg/isFirstVisible` 五个可选 props，非首页/未分频道不传）。
+- **bannerA2 跟随频道栏**（`pages/customPage/modules/bannerA2/index.tsx + index.scss`）：分频道首页、模块为该频道首个可见模块、且未配模糊背景（`bgType !== 1`）时：根节点加 `.bannerA2--channel` 并绘制「频道栏底边色 → 页面背景」220rpx 渐变带（斜角渐变按 Java 双层渐变口径），`.banner-bg` 隐藏（`visibility:hidden`，保留图片 load 测比例）、不画 `.bg-gradient`、`.bar` 透明底 + 0.2s 过渡。非频道/非首块/模糊模式行为不变。
+- **校验**：`tsc --noEmit` 全绿；bannerA2 SCSS dart-sass 编译通过。
+
 ## 2026-12-16 · 装修模块样式逐项核对（65 个模块）+ catNav 吸顶搜索行补齐
 
 ### 变更

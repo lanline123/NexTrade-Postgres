@@ -28,6 +28,8 @@ import { useConfigStore } from "@/store/config";
 import { useCurrencyStore } from "@/store/currency";
 import { useI18nStore } from "@/store/i18n";
 import { useMiniShopStore } from "@/store/miniShop";
+import { useThemeStore } from "@/store/theme";
+import { channelBarEdge, channelBarEnd, normalizeGradientAngle, solidColor } from "@/utils/channelColor";
 import { isOverseas, isDesktopBrowser, parseQueryString } from "@/utils";
 import { setPageMeta } from "@/utils/seo";
 import { handleDecorateLoadError } from "@/utils/handleDecorateLoadError";
@@ -190,6 +192,34 @@ export default function Index() {
             console.error("获取开屏广告失败:", error);
         }
     };
+
+    // 分频道首页频道上下文（同 Java pages/index/index.vue channelBarColorOf/channelEdgeOf 口径）：
+    // 自定义色（colorType=2 且该频道填了颜色）用频道色，否则用主题 --general；底边色按频道栏高度与角度求，
+    // 供首焦轮播A2「跟随频道栏」画频道色 220rpx 渐变带；未开启分频道时为空、模块走缺省逻辑。
+    const themeStyle = useThemeStore((s) => s.themeStyle);
+    const channelCfg = normalizeChannel(pageModulesData?.channel);
+    const channelCtx = (() => {
+        if (!channelCfg.enabled) return null;
+        const active = channelCfg.list.find((c) => c.key === activeChannel);
+        const rawColor = channelCfg.colorType === 2 && active?.color ? active.color : themeStyle?.["--general"] || "#ff4444";
+        const barColor = solidColor(rawColor);
+        const end = channelBarEnd(barColor, channelCfg.colorType === 2 ? active?.color2 || "" : "");
+        const angle = normalizeGradientAngle(channelCfg.gradientAngle);
+        let windowWidth = 375;
+        try {
+            windowWidth = Taro.getWindowInfo().windowWidth || 375;
+        } catch {
+            windowWidth = 375;
+        }
+        // 频道栏行高 92 设计稿 rpx（同 Java CHANNEL_ROW_HEIGHT_RPX）换算为设备 px
+        const barHeight = (92 * windowWidth) / 750;
+        return {
+            key: activeChannel,
+            barColor,
+            barEdge: channelBarEdge(barColor, end, angle, windowWidth, barHeight),
+            pageBg: pageModulesData?.backgroundColor || "#f6f6f6"
+        };
+    })();
 
     const getIndexData = async (forceRefresh = false) => {
         setLoading(true);
@@ -359,6 +389,7 @@ export default function Index() {
                                     pageModles={pageModulesData}
                                     scrollTop={scrollTop}
                                     onLoadGoodsList={loadGoodsList}
+                                    channelContext={channelCtx}
                                 />
                             </HeaderLangEntryContext.Provider>
                             {currentCategoryId > 0 && commodityList.length > 0 && <Masonry commodityList={commodityList} styleMap={styleMap} />}

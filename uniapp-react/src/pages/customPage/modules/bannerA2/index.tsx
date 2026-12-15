@@ -14,6 +14,7 @@ import { useUserStore } from "@/store/user";
 import { redirect, getPx, getElementRect } from "@/utils";
 import { imageFormat, urlFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
+import { channelFadeBackground } from "@/utils/channelColor";
 
 import "./index.scss";
 
@@ -22,6 +23,12 @@ interface Props {
     moduleIndex?: number;
     index?: number;
     needStatusBar?: boolean;
+    /** 首页频道上下文（仅分频道首页由分发器下发；其余场景不传，走原逻辑） */
+    channelKey?: string;
+    channelBarColor?: string;
+    channelBarEdge?: { color: string; gradient: string } | null;
+    channelPageBg?: string;
+    isFirstVisible?: boolean;
 }
 
 /**
@@ -58,7 +65,16 @@ function NavbarContent({ height = 45, needStatusBar = true, children }: { height
     );
 }
 
-export default function BannerA2({ module, index, needStatusBar = true }: Props) {
+export default function BannerA2({
+    module,
+    index,
+    needStatusBar = true,
+    channelKey,
+    channelBarColor,
+    channelBarEdge,
+    channelPageBg,
+    isFirstVisible
+}: Props) {
     // React 版用组件根节点 ref 替代 Vue getCurrentInstance()，供选择器查询圈定范围
     const rootRef = useRef<any>(null);
 
@@ -256,6 +272,16 @@ export default function BannerA2({ module, index, needStatusBar = true }: Props)
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // 首焦轮播A2「跟随频道栏」（同 Java followBar 口径）：分频道首页、是频道第一个显示的模块、
+    // 且没配模糊背景（bgType=1 模糊）时生效——不画模糊轮播图，接着频道栏底边往下 220rpx 淡出到页面背景。
+    const BANNER_A2_BG_BLUR = 1;
+    const followBar = !!channelBarColor && !!isFirstVisible && Number(module?.bgType) !== BANNER_A2_BG_BLUR;
+    const followBarStyle = useMemo<Record<string, string>>((): Record<string, string> => {
+        if (!followBar) return {};
+        const edge = channelBarEdge || { color: channelBarColor as string, gradient: "" };
+        return { background: channelFadeBackground(edge, "220rpx", channelPageBg || "#f6f6f6") };
+    }, [followBar, channelBarColor, channelBarEdge, channelPageBg]);
+
     if (picList.length === 0) {
         return null;
     }
@@ -263,15 +289,15 @@ export default function BannerA2({ module, index, needStatusBar = true }: Props)
     return (
         <View
             ref={rootRef}
-            className="bannerA2 module-ad-con"
-            style={{ "--select-color": selectColor, "--indicator-color": indicatorColor } as Record<string, string>}
+            className={`bannerA2 module-ad-con${channelKey ? " bannerA2--channel" : ""}`}
+            style={{ "--select-color": selectColor, "--indicator-color": indicatorColor, ...followBarStyle } as Record<string, string>}
         >
-            <View className="banner-bg">
+            <View className={`banner-bg${followBar ? " bg-hidden" : ""}`}>
                 {/* className 落 Taro H5 宿主 taro-image-core 承接满幅+模糊样式（原 scss 的 image 元素
                     选择器在 H5 不命中宿主，背景图曾落默认 320×240 无模糊，2026-11-21 修复） */}
                 <Image className="banner-bg-img" src={currentImageUrl} onLoad={handleImageLoad} />
             </View>
-            <View className="bg-gradient" />
+            {!followBar && <View className="bg-gradient" />}
             <View
                 className="banner-box"
                 style={

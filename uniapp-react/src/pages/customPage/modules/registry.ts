@@ -32,6 +32,13 @@ immersive?: boolean;
 standaloneTitle?: boolean;
 /** 编辑器嵌入预览态（我方新增口径）：仅编辑器嵌入预览页（decoratePreview）经分发器透传为 true；真实店面恒不传。commonTitle 独立形态据此在 showTitle 关闭时出占位条而非零输出 */
 editorPreview?: boolean;
+/** 首页频道上下文（自 Java useDecorateChannel 精简等价）：仅首页分频道时由首页经分发器下发，其余页面恒不传 */
+channelKey?: string;
+channelBarColor?: string;
+channelBarEdge?: { color: string; gradient: string } | null;
+channelPageBg?: string;
+/** 本模块是否当前频道第一个显示的模块（bannerA2「跟随频道栏」判定用） */
+isFirstVisible?: boolean;
 }
 
 type ModuleLoader = () => Promise<{ default: ComponentType<DecorateModuleProps>}>;
