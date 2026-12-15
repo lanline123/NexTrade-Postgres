@@ -178,7 +178,7 @@ export default function MessageLog() {
                                         <View className="message">
                                             <View className="title">
                                                 {item.isRead === 0 && !readIds[item.messageId] && <Text className="dot" />}
-                                                <Text>{item.title}</Text>
+                                                <Text className="title-text">{item.title}</Text>
                                             </View>
                                             <View className="txt">{item.content}</View>
                                             <View className="time">{item.addTime}</View>

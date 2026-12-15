@@ -187,7 +187,7 @@
     height: 200rpx;
     text-align: center;
     background: #f5f6fa;
-    border-radius: 12rpx;
+    border-radius: 16rpx;
 }
 .overseas-order .wrap .li .content {
     position: relative;
@@ -208,7 +208,7 @@
     left: 108rpx;
     min-width: 25rpx;
     padding: 2rpx 6rpx;
-    border-radius: 12rpx;
+    border-radius: 20rpx;
     color: #fff;
     background-color: var(--main-bg);
     font-size: 20rpx;
@@ -420,7 +420,7 @@
 .user .list-group {
     background: #fff;
     margin: 20rpx 0;
-    border-radius: 12rpx;
+    border-radius: 18rpx;
     overflow: hidden;
 }
 .user .list-group .wrap .iconfont {
@@ -497,4 +497,15 @@
 }
 .user.overseas-legacy .overseas-order .wrap .li .content .num {
     line-height: normal;
+}
+
+/* 补回海外旧皮肤对通用规则的覆盖（Java member/index.vue 同选择器、同数值）。 */
+.user.overseas-legacy .overseas-order .wrap .li .content .icon.iconfont-h5 {
+    font-size: 40rpx;
+}
+.user.overseas-legacy .overseas-order .wrap .li .content {
+    position: static;
+}
+.user.overseas-legacy .overseas-order .wrap .li .content .num {
+    background-color: #2f2f34;
 }
