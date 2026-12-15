@@ -840,7 +840,7 @@ export default function ProductV1Index() {
     const [isCollectState, setIsCollectState] = useState(false);
 
     return (
-        <View>
+        <View className="product-v1-legacy">
             <TigLayout ref={layoutRef} immediateLog={false} productId={productId} shopId={product.shopId}>
                 {!failLoad ? (
                     <View style={{ display: !loadEndStatus ? undefined : "none" }}>

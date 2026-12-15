@@ -458,3 +458,52 @@
     font-size: 28rpx;
     cursor: not-allowed;
 }
+
+/* Java productV1 旧版详情独立视觉：子组件当前与新版 product/src 共用实现，
+   这里用 V1 页面根作用域覆盖版本间差异，避免修改新版 A1/A2/A3 的样式。 */
+.product-v1-legacy {
+    // 旧版标题卡/活动区固定白底，活动态商品名卡层级 20（新版为 2）
+    .product-title-info {
+        .title-info-top,
+        .product-name-card,
+        .activity-box {
+            background: #fff;
+        }
+        .product-name-card.has-activity {
+            z-index: 20;
+        }
+    }
+
+    // 旧版头图组件根即 .product-pic-con（无外层 .product-img），固定 750rpx 宽高基准、白底
+    .product-pic-con {
+        width: 750rpx;
+    }
+    .product-bg {
+        height: 750rpx;
+        background: #fff;
+    }
+
+    // 旧版导航中间栏白底
+    .product-nav .product-nav-container .product-nav-middle {
+        background-color: #fff;
+    }
+
+    // 旧版评价卡白底，“更多”箭头垂直位置 3rpx
+    .product-comment-card {
+        background-color: #fff;
+        .comment-title .more .more-arrows {
+            top: 3rpx;
+        }
+    }
+
+    // 旧版拼团时间盒贴左上方
+    .product-group-title .group-time-box {
+        align-self: flex-start;
+        padding-top: 14rpx;
+    }
+
+    // 旧版内容卡白底
+    .product-card-row {
+        background-color: #fff;
+    }
+}
