@@ -136,10 +136,12 @@ export const getProductList = (params: object) => {
  * @description 获取首页秒杀活动
  * @returns 秒杀活动及商品列表
  */
-export const getHomeSeckill = async () => {
+export const getHomeSeckill = async (shopId?: number) => {
     const result = await request<SeckillListResponse>({
         url: "home/home/getSeckill",
-        method: "get"
+        method: "get",
+        // Java v6 home.ts：店铺装修下只取该店铺秒杀（未传/负数保持全站）。
+        params: shopId !== undefined && shopId >= 0 ? { shopId } : undefined
     });
     // 编辑器嵌入预览的真实价格回填【我方新增】（2026-11-20，价格注册表二期）：
     // 秒杀 feed 与商品列表同受 isIdentity 门控遮罩，画布内按商品 id 回填被

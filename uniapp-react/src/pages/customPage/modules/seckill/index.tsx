@@ -19,6 +19,8 @@ interface Props {
     module: any;
     moduleIndex?: number;
     index?: number;
+    /** 店铺装修：秒杀接口与商品跳转均带 shopId（Java shopModules 口径） */
+    shopId?: number;
 }
 
 /**
@@ -90,7 +92,7 @@ function TigCountdown({ endTime }: { endTime: string }) {
     );
 }
 
-export default function Seckill({ module }: Props) {
+export default function Seckill({ module, shopId = -1 }: Props) {
     const { frame } = module;
 
     // 购买按钮「跟随全局」解析（读时、不回写）：buyBtnStyle=-1 时取全局样式
@@ -136,16 +138,21 @@ export default function Seckill({ module }: Props) {
         }
     }, [styleValue]);
 
+    const productUrl = (id: any) => {
+        const shopQuery = shopId > -1 ? `&shopId=${shopId}` : "";
+        return "/pages/product/index?id=" + id + shopQuery;
+    };
+
     // 旧 uni.navigateTo → redirect（默认 navigateTo 模式）
     const buy = (id: any) => {
-        redirect({ url: "/pages/product/index?id=" + id });
+        redirect({ url: productUrl(id) });
     };
 
     const [seckillList, setSeckillList] = useState<any[]>([]);
     const { styleMap } = useProductStyle(seckillList);
     const getData = async () => {
         try {
-            const result = await getHomeSeckill();
+            const result = await getHomeSeckill(shopId > -1 ? shopId : undefined);
             setSeckillList(result.records);
         } catch (error) {
             console.error(error);
@@ -156,7 +163,7 @@ export default function Seckill({ module }: Props) {
     useEffect(() => {
         void getData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [shopId]);
 
     return (
         seckillList && seckillList?.length > 0 && (
@@ -207,7 +214,7 @@ export default function Seckill({ module }: Props) {
                                                 {/* 旧 navigator :url → View onClick + redirect */}
                                                 <View
                                                     className="item-image-a"
-                                                    onClick={() => redirect({ url: "/pages/product/index?id=" + item.productId })}
+                                                    onClick={() => redirect({ url: productUrl(item.productId) })}
                                                 >
                                                     <TigImage src={pickPic(item)} mode={styleValue == 6 ? "aspectFill" : "widthFix"} />
                                                 </View>
@@ -229,7 +236,7 @@ export default function Seckill({ module }: Props) {
                                                     <View className="item-name">
                                                         <View
                                                             className="item-name-a"
-                                                            onClick={() => redirect({ url: "/pages/product/index?id=" + item.productId })}
+                                                            onClick={() => redirect({ url: productUrl(item.productId) })}
                                                         >
                                                             {item.productName ?? ""}
                                                         </View>
