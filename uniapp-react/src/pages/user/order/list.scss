@@ -424,6 +424,13 @@
                         margin-right: 0;
                     }
                 }
+
+                /* Java TigButton2 默认按钮为白底深字（rgb(26,26,26)），只有 theme 才是实底。
+                   线上实测普通操作按钮继承到半透明白字，白底上“删除订单/去评价”看不见；
+                   在订单卡作用域显式保护非主题按钮文字色。 */
+                .tig-button2:not(.theme):not(.plain) {
+                    color: rgb(26, 26, 26);
+                }
             }
         }
     }
