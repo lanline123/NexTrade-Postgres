@@ -1,5 +1,5 @@
-import { ref } from "vue";
-import { onReachBottom, onUnload, getCurrentInstance } from "@dcloudio/uni-app";
+import { ref, getCurrentInstance } from "vue";
+import { onReachBottom, onUnload } from "@dcloudio/uni-app";
 import { getProductPromotion } from "@/api/product";
 
 export interface UseListOptions {
