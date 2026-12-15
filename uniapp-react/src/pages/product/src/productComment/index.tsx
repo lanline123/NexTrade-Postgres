@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
@@ -191,7 +192,7 @@ export default function ProductComment({ productId, shopId }: Props) {
                         toPage(`/pages/product/comment?id=${productId}`);
                     }}
                 >
-                    <Text className="iconfont-h5 icon-chat" style={{ fontSize: "36rpx", height: "26rpx", color: "#333" }} />
+                    <Text className="iconfont-h5 icon-chat" style={{ fontSize: convertInlineRpx("36rpx"), height: convertInlineRpx("26rpx"), color: "#333" }} />
                     <Text>
                         {t("全部评价")}({comment.total ?? 0})
                     </Text>
@@ -203,7 +204,7 @@ export default function ProductComment({ productId, shopId }: Props) {
                         toConsultation();
                     }}
                 >
-                    <Text className="iconfont-h5 icon-chatboxes" style={{ fontSize: "36rpx", height: "26rpx", color: "#333" }} />
+                    <Text className="iconfont-h5 icon-chatboxes" style={{ fontSize: convertInlineRpx("36rpx"), height: convertInlineRpx("26rpx"), color: "#333" }} />
                     <Text>
                         {t("购买咨询")}({consultationTotal ?? 0})
                     </Text>

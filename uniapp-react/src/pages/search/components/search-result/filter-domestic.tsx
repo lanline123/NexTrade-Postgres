@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Text, View } from "@tarojs/components";
 
 import { t } from "@/utils/i18n";
@@ -38,11 +39,11 @@ export default function FilterDomestic({ tabList, tabIndex, onChangeTab, onShowD
                             <View className="price-ico-box flex flex-column">
                                 <Text
                                     className={`iconfont-h5 icon-up${active && item.order === "asc" ? " order" : ""}`}
-                                    style={{ fontSize: "16rpx" }}
+                                    style={{ fontSize: convertInlineRpx("16rpx") }}
                                 />
                                 <Text
                                     className={`iconfont-h5 icon-arrowdown${active && item.order === "desc" ? " order" : ""}`}
-                                    style={{ fontSize: "16rpx" }}
+                                    style={{ fontSize: convertInlineRpx("16rpx") }}
                                 />
                             </View>
                         ) : null}

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useMemo } from "react";
 import { Text, View } from "@tarojs/components";
 
@@ -78,7 +79,7 @@ export default function FilterOverseas({
                             onHandleSort?.();
                         }}
                     >
-                        <View style={{ marginRight: "8rpx" }}>{t("排序")}</View>
+                        <View style={{ marginRight: convertInlineRpx("8rpx") }}>{t("排序")}</View>
                         {sortPopup ? <Text className="iconfont-h5 icon-up" /> : <Text className="iconfont-h5 icon-arrowdown" />}
                     </View>
 
@@ -89,7 +90,7 @@ export default function FilterOverseas({
                                 onBrandClick?.();
                             }}
                         >
-                            <View style={{ marginRight: "8rpx" }}>
+                            <View style={{ marginRight: convertInlineRpx("8rpx") }}>
                                 {t("品牌")}
                                 {brandIds.length > 0 ? <Text>({brandIds.length})</Text> : null}
                             </View>
@@ -105,7 +106,7 @@ export default function FilterOverseas({
                                 onAttrClick?.(attr, index);
                             }}
                         >
-                            <View style={{ marginRight: "8rpx" }}>
+                            <View style={{ marginRight: convertInlineRpx("8rpx") }}>
                                 {t(attr.name)}
                                 {getSelectedAttrCount(attr.name) > 0 ? <Text>({getSelectedAttrCount(attr.name)})</Text> : null}
                             </View>

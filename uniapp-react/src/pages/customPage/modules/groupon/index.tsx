@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Fragment, useEffect, useMemo, useState , type CSSProperties } from "react";
 import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
 
@@ -325,7 +326,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                                         </View>
                                                                     </View>
                                                                 ) : (
-                                                                    <View className="blank" style={{ height: "20rpx" }} />
+                                                                    <View className="blank" style={{ height: convertInlineRpx("20rpx") }} />
                                                                 )}
                                                             </View>
                                                         </View>
@@ -408,7 +409,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                                     priceData={item.minGrouponPrice}
                                                                 />
                                                                 {(module.style == 1 || module.style == 5) && (
-                                                                    <View style={{ marginLeft: "8rpx" }}>
+                                                                    <View style={{ marginLeft: convertInlineRpx("8rpx") }}>
                                                                         <FormatPrice displayPrice
                                                                             fontStyle={{ fontSize: "20rpx", color: "#ccc", textDecoration: "line-through" } as any}
                                                                             currencyStyle={{ fontSize: "20rpx", color: "#ccc", textDecoration: "line-through" } as any}
@@ -431,7 +432,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                             </View>
                                                         </View>
                                                     ) : (
-                                                        <View className="blank" style={{ height: "20rpx" }} />
+                                                        <View className="blank" style={{ height: convertInlineRpx("20rpx") }} />
                                                     )}
                                                 </View>
                                             </View>

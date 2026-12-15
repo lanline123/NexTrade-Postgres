@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo } from "react";
 import { Image, Radio, RadioGroup, View } from "@tarojs/components";
 
@@ -138,7 +139,7 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
                                 color={generalColor}
                                 checked={payment === modelValue}
                                 disabled={payment === "balance" && balanceDisabled}
-                                style={{ marginRight: "20rpx", transform: "scale(0.9)" }}
+                                style={{ marginRight: convertInlineRpx("20rpx"), transform: "scale(0.9)" }}
                             />
                         </View>
                     ))}

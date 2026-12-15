@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -391,7 +392,7 @@ export default function Product({ module, shopId = -1 }: Props) {
                                                                             </View>
                                                                         </View>
                                                                     ) : (
-                                                                        <View className="blank" style={{ height: "20rpx" }} />
+                                                                        <View className="blank" style={{ height: convertInlineRpx("20rpx") }} />
                                                                     )}
                                                                 </View>
                                                             </View>
@@ -464,7 +465,7 @@ export default function Product({ module, shopId = -1 }: Props) {
                                                                     </View>
                                                                 </View>
                                                             ) : (
-                                                                <View className="blank" style={{ height: "20rpx" }} />
+                                                                <View className="blank" style={{ height: convertInlineRpx("20rpx") }} />
                                                             )}
                                                         </View>
                                                     </View>

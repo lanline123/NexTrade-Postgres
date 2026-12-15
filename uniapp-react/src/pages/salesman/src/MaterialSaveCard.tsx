@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { ScrollView, Video, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -123,7 +124,7 @@ export default function MaterialSaveCard({ modelValue = false, currentPics = [],
                                     controls
                                     showCenterPlayBtn
                                     objectFit="contain"
-                                    style={{ width: "320rpx", height: "320rpx", background: "#000" }}
+                                    style={{ width: convertInlineRpx("320rpx"), height: convertInlineRpx("320rpx"), background: "#000" }}
                                 />
                             </View>
                         ) : null}

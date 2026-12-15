@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { View } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
@@ -78,7 +79,7 @@ export default function SalesmanUpQrcode() {
                         <View className="preview__overlay">
                             <TigImage src={personalData.avatar} className="van-image__img" />
                         </View>
-                        <View className="van-image" style={{ width: "560rpx", height: "688rpx" }}>
+                        <View className="van-image" style={{ width: convertInlineRpx("560rpx"), height: convertInlineRpx("688rpx") }}>
                             {/* 旧 <img :src="defaultQrcode" class="van-image__img"> 已注释 */}
                         </View>
                     </View>
@@ -87,7 +88,7 @@ export default function SalesmanUpQrcode() {
                         <View className="preview__overlay" style={{ display: loading ? "flex" : "none" }}>
                             二维码加载中...
                         </View>
-                        <View className="van-image" style={{ width: "560rpx", height: "688rpx" }}>
+                        <View className="van-image" style={{ width: convertInlineRpx("560rpx"), height: convertInlineRpx("688rpx") }}>
                             {/* 旧 <img :src="defaultQrcode" class="van-image__img"> 已注释 */}
                         </View>
                     </View>

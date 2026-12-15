@@ -238,7 +238,7 @@ export default function Register() {
                                         placeholder={t("邮箱验证码")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, emailCode: e.detail.value }))}
                                     />
-                                    <View style={{ height: "88rpx", width: "200rpx", flexShrink: 0, marginLeft: "20rpx" }}>
+                                    <View style={{ height: convertInlineRpx("88rpx"), width: convertInlineRpx("200rpx"), flexShrink: 0, marginLeft: convertInlineRpx("20rpx") }}>
                                         <VerificationCode
                                             ref={verificationCodeRef}
                                             isChecked={isChecked}
@@ -289,7 +289,7 @@ export default function Register() {
                                         placeholder={t("手机验证码")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, mobileCode: e.detail.value }))}
                                     />
-                                    <View style={{ height: "88rpx", width: "200rpx", flexShrink: 0, marginLeft: "20rpx" }}>
+                                    <View style={{ height: convertInlineRpx("88rpx"), width: convertInlineRpx("200rpx"), flexShrink: 0, marginLeft: convertInlineRpx("20rpx") }}>
                                         <VerificationCode
                                             ref={verificationCodeRef}
                                             isChecked={isChecked}

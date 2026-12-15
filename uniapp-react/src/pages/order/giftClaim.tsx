@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import "./giftClaim.scss";
 import "../../styles/um-shared.scss";
 import { useState } from "react";
@@ -176,7 +177,7 @@ export default function GiftClaimPage() {
                                 {addresses.map((addr) => (
                                     <View className="um-inline-c4ce35dd"
                                         key={addr.addressId}
-                                        style={{ border: selectedAddressId === addr.addressId ? "2rpx solid #65c4aa" : "2rpx solid #eee", background: selectedAddressId === addr.addressId ? "#f2faf7" : "#fff" }}
+                                        style={{ border: selectedAddressId === addr.addressId ? convertInlineRpx("2rpx solid #65c4aa") : convertInlineRpx("2rpx solid #eee"), background: selectedAddressId === addr.addressId ? "#f2faf7" : "#fff" }}
                                         onClick={() => setSelectedAddressId(addr.addressId)}
                                     >
                                         <Text className="um-shared-1bc356bd" >

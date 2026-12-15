@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useState } from "react";
 import { Input, ScrollView, Text, View } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -150,7 +151,7 @@ export default function DrawerDomestic({
             position="right"
             zIndex={900}
             closeable={false}
-            style={{ borderRadius: "12rpx 0 0 0" }}
+            style={{ borderRadius: convertInlineRpx("12rpx 0 0 0") }}
             onClose={() => onShowChange?.(false)}
         >
             <View

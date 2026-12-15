@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { View, Text, Input } from "@tarojs/components";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
@@ -1921,7 +1922,7 @@ export default function Check() {
                             style={{ background: formState.isGiftOrder ? "#65c4aa" : "#e5e5e5" }}
                         >
                             <View className="um-inline-9b83027a"
-                                style={{ left: formState.isGiftOrder ? "44rpx" : "4rpx" }}
+                                style={{ left: formState.isGiftOrder ? convertInlineRpx("44rpx") : convertInlineRpx("4rpx") }}
  />
                         </View>
                     </View>
@@ -1987,7 +1988,7 @@ export default function Check() {
                                                 formState.deliveryTimeSlot = { date: activeDate, start: slot.start, end: slot.end };
                                                 rerender();
                                             }}
-                                            style={{ border: selected ? "2rpx solid #65c4aa" : "2rpx solid #eeeeee", background: selected ? "#eefaf5" : disabled ? "#f7f7f7" : "#fff" }}
+                                            style={{ border: selected ? convertInlineRpx("2rpx solid #65c4aa") : convertInlineRpx("2rpx solid #eeeeee"), background: selected ? "#eefaf5" : disabled ? "#f7f7f7" : "#fff" }}
                                         >
                                             <Text className="um-inline-bd7b2934" style={{ color: disabled ? "#bbbbbb" : selected ? "#1a9e78" : "#333333" }}>
                                                 {slot.label}

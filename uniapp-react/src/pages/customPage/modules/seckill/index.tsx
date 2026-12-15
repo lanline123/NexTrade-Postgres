@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useRef, useState , type CSSProperties } from "react";
 import { Image, Text, View } from "@tarojs/components";
 
@@ -269,7 +270,7 @@ export default function Seckill({ module, shopId = -1 }: Props) {
                                                         </View>
                                                     </View>
                                                 ) : (
-                                                    <View className="blank" style={{ height: "20rpx" }} />
+                                                    <View className="blank" style={{ height: convertInlineRpx("20rpx") }} />
                                                 )}
                                             </View>
                                         </View>

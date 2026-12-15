@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -190,7 +191,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                     {/* TODO(MIGRATION)：tig-button2 的 ripple 涟漪/延迟点击动效未移植，保留即时点击 */}
                     <View
                         className="btn btn--default"
-                        style={{ height: "70rpx" }}
+                        style={{ height: convertInlineRpx("70rpx") }}
                         onClick={() => {
                             onReset?.();
                         }}
@@ -199,7 +200,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                     </View>
                     <View
                         className="btn btn--theme"
-                        style={{ height: "70rpx" }}
+                        style={{ height: convertInlineRpx("70rpx") }}
                         onClick={() => {
                             if (isLoading) return;
                             onShowChange?.(false);

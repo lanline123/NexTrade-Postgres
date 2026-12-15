@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -126,7 +127,7 @@ export default function ProductGrouponMore({
             onClose={() => {
                 setShow(false);
             }}
-            style={{ background: "#fff", borderRadius: "12rpx 12rpx 0 0", zIndex: 999 }}
+            style={{ background: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0"), zIndex: 999 }}
         >
             <View className="groupon-container">
                 <View className="groupon-title">{t("可参与的拼团")}</View>

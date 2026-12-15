@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useMemo, useState } from "react";
 import { View } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -73,7 +74,7 @@ export default function ShareCard({
             position="bottom"
             zIndex={999}
             closeable={false}
-            style={{ backgroundColor: "#fff", borderRadius: "12rpx 12rpx 0 0" }}
+            style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
             onClose={handleClose}
         >
             <View className="salesman-share-box">

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Image, View } from "@tarojs/components";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
@@ -58,7 +59,7 @@ export default function ProductItem({ product, productStyle = null }: Props) {
                 ) : null}
                 <View className="product-price">
                     {/* 旧 :style 作用在 format-price 根节点 → 外层容器承载同款内联样式 */}
-                    <View style={{ fontSize: "36rpx", color: "#A9781B" }}>
+                    <View style={{ fontSize: convertInlineRpx("36rpx"), color: "#A9781B" }}>
                         <FormatPrice displayPrice
                             currencyStyle={{
                                 fontSize: "24rpx"

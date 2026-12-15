@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
 
@@ -114,7 +115,7 @@ export default function GrouponItem({
                                 <TigButton2
                                     plain
                                     className="groupon-act-btn"
-                                    style={{ height: "80rpx", borderColor: "var(--main-bg)" }}
+                                    style={{ height: convertInlineRpx("80rpx"), borderColor: "var(--main-bg)" }}
                                     onClick={() => handleStartGroup(item)}
                                 >
                                     {t("我要开团")}
@@ -123,7 +124,7 @@ export default function GrouponItem({
                                 <TigButton2
                                     plain
                                     className="groupon-act-btn"
-                                    style={{ height: "80rpx", borderColor: "var(--main-bg)" }}
+                                    style={{ height: convertInlineRpx("80rpx"), borderColor: "var(--main-bg)" }}
                                     onClick={() => handleBuy(item)}
                                 >
                                     {t("原价购买")}

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -111,7 +112,7 @@ export default function BuyerShowShare({ modelValue, buyerShowId, content, buyer
                 round
                 closeable={false}
                 onClose={() => emitModelValue(false)}
-                style={{ backgroundColor: "#fff", borderRadius: "12rpx 12rpx 0 0" }}
+                style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
             >
                 <View className="share-title">{t("分享")}</View>
                 <View className="share-content">

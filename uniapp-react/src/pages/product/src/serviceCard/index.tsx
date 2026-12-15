@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -42,7 +43,7 @@ export default function ServiceCard({ serviceList = [], separated = false }: Pro
                 onClose={() => {
                     setShow(false);
                 }}
-                style={{ background: "#fff", borderRadius: "12rpx 12rpx 0 0" }}
+                style={{ background: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
             >
                 <View className="service-popup">
                     <View className="popup-title-box">

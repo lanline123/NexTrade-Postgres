@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Text, Textarea, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
@@ -112,7 +113,7 @@ export default function CustomerDetailPage() {
                             position="bottom"
                             zIndex={999}
                             closeable={false}
-                            style={{ backgroundColor: "#fff", borderRadius: "12rpx 12rpx 0 0" }}
+                            style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
                             onClose={() => setShowRemarkEditor(false)}
                         >
                             <View className="remark-editor" style={{ paddingBottom: `${safeBottom + 20}px` }}>
@@ -165,7 +166,7 @@ export default function CustomerDetailPage() {
                             position="center"
                             zIndex={999}
                             closeable={false}
-                            style={{ backgroundColor: "#fff", borderRadius: "12rpx" }}
+                            style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx") }}
                             onClose={() => setShowAmountTipPopup(false)}
                         >
                             <View className="amount-tip-popup">

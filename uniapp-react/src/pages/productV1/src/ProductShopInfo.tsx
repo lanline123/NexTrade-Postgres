@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Text, View } from "@tarojs/components";
 
 import type { StoreDetailData } from "@/types/store/store";
@@ -82,7 +83,7 @@ export default function ProductShopInfo({ storeInfo, productId, shopId, formType
             >
                 <View>{formType ? t("进入门店") : t("切换门店")}</View>
                 <View className="right-arrows">
-                    <Text className="iconfont-h5 icon-gengduo1" style={{ fontSize: "22rpx", color: "#bfbfbf" }} />
+                    <Text className="iconfont-h5 icon-gengduo1" style={{ fontSize: convertInlineRpx("22rpx"), color: "#bfbfbf" }} />
                 </View>
             </View>
         </View>

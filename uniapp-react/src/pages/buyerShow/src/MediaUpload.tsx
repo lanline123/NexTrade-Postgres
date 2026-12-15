@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useRef, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -360,7 +361,7 @@ export default function MediaUpload({
                                 </View>
                             </View>
                         )}
-                        <Text className="iconfont-h5 icon-clear delete-btn" style={{ fontSize: "50rpx", color: "#cccccc" }} onClick={() => removeMedia(index)} />
+                        <Text className="iconfont-h5 icon-clear delete-btn" style={{ fontSize: convertInlineRpx("50rpx"), color: "#cccccc" }} onClick={() => removeMedia(index)} />
                     </View>
                 ))}
                 {list.length < maxCount && (

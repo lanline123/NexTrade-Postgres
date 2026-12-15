@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Image, Input, Picker, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -352,7 +353,7 @@ export default function UserCertification() {
                                                 <RadioItem
                                                     checked={formState.type == 1}
                                                     label={t("个人")}
-                                                    style={{ paddingRight: "15rpx" }}
+                                                    style={{ paddingRight: convertInlineRpx("15rpx") }}
                                                     onSelect={() => updateFormState({ type: 1 })}
                                                 />
                                             )}

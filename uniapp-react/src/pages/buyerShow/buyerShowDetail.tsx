@@ -510,7 +510,7 @@ export default function BuyerShowDetail() {
                                     <View className="productImg">
                                         <Image
                                             src={imageFormat(item.picUrl)}
-                                            style={{ width: "200rpx", height: "200rpx" }}
+                                            style={{ width: convertInlineRpx("200rpx"), height: convertInlineRpx("200rpx") }}
                                             mode="aspectFit"
                                         />
                                         {buyerShowProductStyleMap[item.productId]?.borderImage && (

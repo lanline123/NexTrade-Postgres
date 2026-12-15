@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
@@ -231,7 +232,7 @@ export default function GrouponMyList() {
                                             <TigButton2
                                                 plain
                                                 className="groupon-share-btn"
-                                                style={{ height: "80rpx", borderColor: "var(--main-bg)" }}
+                                                style={{ height: convertInlineRpx("80rpx"), borderColor: "var(--main-bg)" }}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     e.preventDefault?.();
@@ -245,7 +246,7 @@ export default function GrouponMyList() {
                                             <TigButton2
                                                 plain
                                                 className="groupon-detail-btn"
-                                                style={{ height: "80rpx", borderColor: "#9A9A9A", color: "#9A9A9A" }}
+                                                style={{ height: convertInlineRpx("80rpx"), borderColor: "#9A9A9A", color: "#9A9A9A" }}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     e.preventDefault?.();

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Image, Input, Picker, Text, Textarea, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -335,7 +336,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                         <RadioItem
                                             checked={firstForm.sex == 1}
                                             label={t("男")}
-                                            style={{ paddingRight: "15rpx" }}
+                                            style={{ paddingRight: convertInlineRpx("15rpx") }}
                                             onSelect={() => updateFirst("sex", 1)}
                                         />
                                         <RadioItem checked={firstForm.sex == 2} label={t("女")} onSelect={() => updateFirst("sex", 2)} />

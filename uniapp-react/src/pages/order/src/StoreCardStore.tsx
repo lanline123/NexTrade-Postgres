@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Fragment, useState } from "react";
 import { Popup } from "@nutui/nutui-react-taro";
 import { View, Text, Image } from "@tarojs/components";
@@ -342,7 +343,7 @@ export default function StoreCardStore({
                         </View>
                     )}
 
-                    <View className="store-card-item" style={{ paddingTop: item.isNotReachMinOrderAmount ? "0rpx" : "20rpx" }}>
+                    <View className="store-card-item" style={{ paddingTop: item.isNotReachMinOrderAmount ? convertInlineRpx("0rpx") : convertInlineRpx("20rpx") }}>
                         <View className="store-card-item-title" onClick={() => handleLink(`/pages/shop/index?shopId=`, item.shopId)}>
                             {item.shopId === 0 && <View className="store-card-item-label">{t("自营")}</View>}
                             <View className="store-card-item-name">{item.shopTitle ? item.shopTitle : t("自营")}</View>

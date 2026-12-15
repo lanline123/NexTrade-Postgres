@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -272,7 +273,7 @@ export default function SalesmanLevel() {
                             <View key={rule.id} className="rules-item">
                                 <View
                                     className="label"
-                                    style={{ backgroundImage: containerBg, backgroundSize: "48rpx 48rpx" }}
+                                    style={{ backgroundImage: containerBg, backgroundSize: convertInlineRpx("48rpx 48rpx") }}
                                 >
                                     {rule.name}
                                 </View>

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -41,7 +42,7 @@ export default function SalesmanAssetsCenter() {
                 <View className="btn-block">
                     <TigButton2
                         className="apply"
-                        style={{ width: "100%", fontSize: "30rpx", backgroundColor: "#07c160", borderColor: "#07c160", color: "#fff" }}
+                        style={{ width: "100%", fontSize: convertInlineRpx("30rpx"), backgroundColor: "#07c160", borderColor: "#07c160", color: "#fff" }}
                         onClick={() => goPages("/pages/salesman/withdraw")}
                     >
                         {t("提现")}

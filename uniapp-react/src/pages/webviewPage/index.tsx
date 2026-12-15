@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { View, WebView } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
@@ -16,14 +17,14 @@ export default function WebviewPage() {
     if (!url) {
         // 此前直接 return null 白屏：参数丢失/外链失效时用户无路可走，改为与 404 同构的兜底
         return (
-            <View style={{ paddingTop: "120rpx" }}>
+            <View style={{ paddingTop: convertInlineRpx("120rpx") }}>
                 <EmptyBox height="auto" text={t("链接无效或已失效")} actionText={t("回到首页")} onAction={() => void Taro.reLaunch({ url: "/pages/index/index" })} />
             </View>
         );
     }
     if (loadFailed) {
         return (
-            <View style={{ paddingTop: "120rpx" }}>
+            <View style={{ paddingTop: convertInlineRpx("120rpx") }}>
                 <EmptyBox
                     height="auto"
                     text={t("页面加载失败，请检查网络后重试")}

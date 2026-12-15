@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Image, RichText, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useShareAppMessage, useUnload } from "@tarojs/taro";
@@ -899,7 +900,7 @@ export default function LotteryIndex() {
                             length={recordList.length}
                         />
                         {recordList.length === 0 && !recordLoading && (
-                            <View style={{ marginTop: "200rpx" }}>
+                            <View style={{ marginTop: convertInlineRpx("200rpx") }}>
                                 <EmptyBox background="transparent" height="auto" text={t("暂无中奖记录")} />
                             </View>
                         )}

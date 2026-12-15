@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Popup } from "@nutui/nutui-react-taro";
 import { Image, Text, View } from "@tarojs/components";
@@ -67,7 +68,7 @@ export default function AbandonPayDialog({
             closeable
             onClose={onPopupClose}
             onClick={() => {}}
-            style={{ backgroundColor: "#fff", borderRadius: "12rpx 12rpx 0 0" }}
+            style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
         >
             <View className="abandon">
                 {!iconFailed && (

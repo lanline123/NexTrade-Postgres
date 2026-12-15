@@ -518,7 +518,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                 <View className={`title-info-top ${isOverseasLayout ? "title-info-top--overseas" : ""}`}>
                                     <View className="title-top-price" style={priceColor ? { color: priceColor } : {}}>
                                         {priceOverrideText ? (
-                                            <View className="price-override-text" style={{ fontSize: "48rpx", fontWeight: "bold" }}>
+                                            <View className="price-override-text" style={{ fontSize: convertInlineRpx("48rpx"), fontWeight: "bold" }}>
                                                 {priceOverrideText}
                                             </View>
                                         ) : (

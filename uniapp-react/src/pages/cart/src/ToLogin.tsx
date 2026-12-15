@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { View, Text, Image } from "@tarojs/components";
 
 import { staticResource } from "@/utils";
@@ -20,7 +21,7 @@ export default function ToLogin() {
             <Image src={staticResource("common/login.png")} mode="widthFix" />
             <Text className="to-login-text">{t("暂未登录")}</Text>
             <View style={{ width: "114px" }}>
-                <View className="to-login-btn" style={{ height: "60rpx" } as any} onClick={handleLogin}>
+                <View className="to-login-btn" style={{ height: convertInlineRpx("60rpx") } as any} onClick={handleLogin}>
                     {t("去登录")}
                 </View>
             </View>

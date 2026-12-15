@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useRef } from "react";
 import { View } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
@@ -99,7 +100,7 @@ export default function MyBuyerShowList() {
                     />
                 </View>
                 {hasToken ? (
-                    <View className="publish" style={{ bottom: "40rpx" }} onClick={addBuyerShow}>
+                    <View className="publish" style={{ bottom: convertInlineRpx("40rpx") }} onClick={addBuyerShow}>
                         <View className="iconfont-h5 icon-xiangji1" />
                         <View className="text">{t("发布")}</View>
                     </View>

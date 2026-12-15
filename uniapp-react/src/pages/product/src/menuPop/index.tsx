@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -86,7 +87,7 @@ export default function MenuPop({ showDownload = false, downloadBusy = false, mo
             onClose={() => {
                 setShow(false);
             }}
-            style={{ background: "#fff", borderRadius: "0 0 12rpx 12rpx" }}
+            style={{ background: "#fff", borderRadius: convertInlineRpx("0 0 12rpx 12rpx") }}
         >
             <View className="menu-box">
                 <View className="menu-title">{t("快捷入口")}</View>

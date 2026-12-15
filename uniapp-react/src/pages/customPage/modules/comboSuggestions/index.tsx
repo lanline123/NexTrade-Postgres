@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Swiper, SwiperItem, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -152,7 +153,7 @@ export default function ComboSuggestions({ module, shopId = -1 }: Props) {
             <View className="combo-main">
                 {(module.comboGroups || []).map((group: any, index: number) => (
                     <View key={index} className="list" style={listStyle + `${Number(index) > 1 ? "margin-top: 20rpx;" : ""}`}>
-                        <View style={{ padding: "12rpx" }}>
+                        <View style={{ padding: convertInlineRpx("12rpx") }}>
                             <View
                                 className="top"
                                 onClick={() => {

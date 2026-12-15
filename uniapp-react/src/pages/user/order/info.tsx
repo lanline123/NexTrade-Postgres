@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { RichText, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, useRouter, useUnload } from "@tarojs/taro";
@@ -728,7 +729,7 @@ export default function OrderInfo() {
                                 )}
 
                                 {showAddressBox && !isMeituanDelivery ? (
-                                    <View className="address-box" style={{ marginTop: showPresaleCard ? "0" : "40rpx" }}>
+                                    <View className="address-box" style={{ marginTop: showPresaleCard ? "0" : convertInlineRpx("40rpx") }}>
                                         <View className="icon">
                                             <Text className="iconfont-h5 icon-dizhi" />
                                         </View>

@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Image, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useReachBottom, useRouter } from "@tarojs/taro";
@@ -192,7 +193,7 @@ export default function ProductConsultPage() {
                 visible={consultationLoading}
                 closeable={false}
                 onClose={() => setConsultationLoading(false)}
-                style={{ borderRadius: "12rpx" }}
+                style={{ borderRadius: convertInlineRpx("12rpx") }}
             >
                 <View className="popup-content">
                     <View className="popup-header">

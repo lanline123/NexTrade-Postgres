@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Canvas, Image, Text, View } from "@tarojs/components";
 import Taro, { usePageScroll } from "@tarojs/taro";
@@ -420,7 +421,7 @@ export default function TermPayDetail() {
                 visible={showRemittancePopup}
                 position="bottom"
                 round
-                style={{ overflow: "hidden", borderTopLeftRadius: "20rpx", borderTopRightRadius: "20rpx" }}
+                style={{ overflow: "hidden", borderTopLeftRadius: convertInlineRpx("20rpx"), borderTopRightRadius: convertInlineRpx("20rpx") }}
                 onClose={() => setShowRemittancePopup(false)}
             >
                 <View className="remit-popup" onTouchMove={(e) => e.stopPropagation()}>

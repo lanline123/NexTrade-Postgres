@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Text, View } from "@tarojs/components";
 
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
@@ -60,10 +61,10 @@ export default function BrandFilter({
             </View>
 
             <View className="brand-btn">
-                <TigButton2 className="btn" style={{ height: "63rpx" }} loading={isLoading} onClick={() => onBrandReset?.()}>
+                <TigButton2 className="btn" style={{ height: convertInlineRpx("63rpx") }} loading={isLoading} onClick={() => onBrandReset?.()}>
                     {t("重置")}
                 </TigButton2>
-                <TigButton2 className="btn" style={{ height: "63rpx" }} theme onClick={() => onClose?.()}>
+                <TigButton2 className="btn" style={{ height: convertInlineRpx("63rpx") }} theme onClick={() => onClose?.()}>
                     <Text>
                         {t("显示")} {Number(total) || 0} {t("个结果")}
                     </Text>
