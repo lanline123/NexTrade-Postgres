@@ -250,3 +250,66 @@ html body:not([theme-mode='dark']) .submenu-flyout-card {
   width: 0 !important;
   height: 0 !important;
 }
+
+/* 商城概览：对齐 Java panel/Index.vue 的实时数据五指标（今日 / 昨日全天 / 日环比）。 */
+.realtime-card .semi-card-body {
+  padding: 18px 20px 14px;
+}
+.realtime-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.realtime-cell {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #eef0f5;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fafbff 0%, #fff 100%);
+}
+.realtime-name {
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 20px;
+}
+.realtime-value {
+  margin-top: 4px;
+  color: #1d2129;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.realtime-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  color: #8a8f99;
+  font-size: 12px;
+  line-height: 18px;
+}
+.realtime-compare b {
+  color: #4b5563;
+  font-weight: 500;
+}
+.realtime-compare b.trend-up { color: #e5484d; }
+.realtime-compare b.trend-down { color: #16a36a; }
+.realtime-compare b.trend-flat { color: #8a8f99; }
+.realtime-more {
+  margin-top: 12px;
+  color: var(--primary, #1677ff);
+  font-size: 13px;
+  line-height: 22px;
+  text-align: right;
+  cursor: pointer;
+}
+.realtime-more:hover { opacity: 0.8; }
+@media (max-width: 1280px) {
+  .realtime-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .realtime-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

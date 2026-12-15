@@ -35,6 +35,24 @@ export interface DashboardData {
     todayViewNum: number;
     todayVisitNum: number;
   };
+  /** Java PanelIndexVO.realTimeData：概览实时数据的今日/昨日/日环比 */
+  realTimeData?: {
+    todayOrderAmount: number;
+    yesterdayOrderAmount: number;
+    orderAmountGrowthRate: number;
+    todayVisitNum: number;
+    yesterdayVisitNum: number;
+    visitGrowthRate: number;
+    todayBuyerNum: number;
+    yesterdayBuyerNum: number;
+    buyerGrowthRate: number;
+    todayViewNum: number;
+    yesterdayViewNum: number;
+    viewGrowthRate: number;
+    todayOrderNum: number;
+    yesterdayOrderNum: number;
+    orderGrowthRate: number;
+  };
   panelStatisticalData: {
     buyerGrowthRate: number;
     orderAmountGrowthRate: number;

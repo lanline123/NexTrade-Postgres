@@ -11,7 +11,6 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import {
-  IconArrowUp,
   IconComment,
   IconCreditCard,
   IconFile,
@@ -164,35 +163,16 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
     return () => { alive = false; };
   }, [accessDays]);
 
-  const stats = [
-    {
-      label: t('今日订单'),
-      value: String(data?.consoleData.todayOrderNum ?? 0),
-      growth: data?.orderGrowthRate ?? 0,
-      icon: <IconOrderedList />,
-      tone: 'blue',
-    },
-    {
-      label: t('今日成交额'),
-      value: money(data?.consoleData.todayOrderAmount ?? 0, t),
-      growth: data?.orderAmountGrowthRate ?? 0,
-      icon: <IconCreditCard />,
-      tone: 'green',
-    },
-    {
-      label: t('在售商品'),
-      value: String(data?.consoleData.productOnSaleNum ?? 0),
-      growth: 0,
-      icon: <IconShoppingBag />,
-      tone: 'purple',
-    },
-    {
-      label: t('今日访客'),
-      value: String(data?.consoleData.todayVisitNum ?? 0),
-      growth: 0,
-      icon: <IconUser />,
-      tone: 'orange',
-    },
+
+  // Java 商城概览：支付金额/访客数/支付买家数/浏览量/支付订单数，
+  // 每项同时展示今日、昨日全天与日环比。优先 realTimeData，旧响应回退 panelStatisticalData。
+  const realtimeSource: any = data?.realTimeData || data?.panelStatisticalData || {};
+  const realtimeMetrics = [
+    { key: 'orderAmount', label: t('支付金额'), today: realtimeSource.todayOrderAmount ?? data?.consoleData?.todayOrderAmount ?? 0, yesterday: realtimeSource.yesterdayOrderAmount ?? 0, rate: realtimeSource.orderAmountGrowthRate ?? data?.orderAmountGrowthRate ?? 0, money: true },
+    { key: 'visit', label: t('访客数'), today: realtimeSource.todayVisitNum ?? data?.consoleData?.todayVisitNum ?? 0, yesterday: realtimeSource.yesterdayVisitNum ?? 0, rate: realtimeSource.visitGrowthRate ?? 0, money: false },
+    { key: 'buyer', label: t('支付买家数'), today: realtimeSource.todayBuyerNum ?? data?.consoleData?.todayBuyerNum ?? 0, yesterday: realtimeSource.yesterdayBuyerNum ?? 0, rate: realtimeSource.buyerGrowthRate ?? data?.buyerGrowthRate ?? 0, money: false },
+    { key: 'view', label: t('浏览量'), today: realtimeSource.todayViewNum ?? data?.consoleData?.todayViewNum ?? 0, yesterday: realtimeSource.yesterdayViewNum ?? 0, rate: realtimeSource.viewGrowthRate ?? 0, money: false },
+    { key: 'orderNum', label: t('支付订单数'), today: realtimeSource.todayOrderNum ?? data?.consoleData?.todayOrderNum ?? 0, yesterday: realtimeSource.yesterdayOrderNum ?? 0, rate: realtimeSource.orderGrowthRate ?? data?.orderGrowthRate ?? 0, money: false },
   ];
 
   return (
@@ -203,35 +183,24 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
             选择器）会盖掉 .full-width 的 width:100%，且该 Spin 是纵向 Space 的 flex 子项，
             width:auto 会让统计行收缩到内容固有宽度、四卡不再等分整行（2026-12-10 修复）。 */}
         <Spin spinning={panelLoading} style={{ width: '100%' }}>
-        <Row gutter={16} style={{ width: '100%' }}>
-          {stats.map((stat) => (
-            <Col span={6} key={stat.label}>
-              <Card shadows="hover" className={`stat-card tone-${stat.tone}`}>
-                <div className="stat-row">
-                  <span className="stat-icon">{stat.icon}</span>
-                  <div className="stat-main">
-                    <div className="stat-label">{stat.label}</div>
-                    <div className="stat-value">{stat.value}</div>
+          <Card shadows="hover" className="realtime-card" title={t('实时数据')}>
+            <div className="realtime-grid">
+              {realtimeMetrics.map((metric) => {
+                const rate = Number(metric.rate) || 0;
+                return (
+                  <div className="realtime-cell" key={metric.key}>
+                    <div className="realtime-name">{metric.label}</div>
+                    <div className="realtime-value">{metric.money ? money(Number(metric.today), t) : metric.today}</div>
+                    <div className="realtime-compare">
+                      <span>{t('昨日全天')} <b>{metric.money ? money(Number(metric.yesterday), t) : metric.yesterday}</b></span>
+                      <span>{t('日环比')} <b className={rate > 0 ? 'trend-up' : rate < 0 ? 'trend-down' : 'trend-flat'}>{rate}%</b></span>
+                    </div>
                   </div>
-                </div>
-                <div className="stat-foot">
-                  {stat.growth !== 0 ? (
-                    <span className={stat.growth > 0 ? 'trend-up' : 'trend-down'}>
-                      <IconArrowUp
-                        size="small"
-                        style={{ transform: stat.growth > 0 ? 'none' : 'rotate(180deg)' }}
-                      />
-                      {Math.abs(stat.growth).toFixed(1)}%
-                    </span>
-                  ) : (
-                    <span className="trend-flat">—</span>
-                  )}
-                  <span className="stat-compare">{t('较昨日')}</span>
-                </div>
-              </Card>
-            </Col>
-          ))}
-        </Row>
+                );
+              })}
+            </div>
+            <div className="realtime-more" onClick={() => onNavigate('statisticsSale' as any)}>{t('查看更多销售统计')} →</div>
+          </Card>
         </Spin>
 
         <Row gutter={16} style={{ width: '100%' }}>
