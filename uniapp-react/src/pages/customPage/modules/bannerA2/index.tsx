@@ -276,6 +276,8 @@ export default function BannerA2({
     // 且没配模糊背景（bgType=1 模糊）时生效——不画模糊轮播图，接着频道栏底边往下 220rpx 淡出到页面背景。
     const BANNER_A2_BG_BLUR = 1;
     const followBar = !!channelBarColor && !!isFirstVisible && Number(module?.bgType) !== BANNER_A2_BG_BLUR;
+    // Java bannerA2：配送频道（HOME_CHANNEL.Delivery）内搜索默认搜门店。
+    const isStoreSearch = channelKey === "delivery";
     const followBarStyle = useMemo<Record<string, string>>((): Record<string, string> => {
         if (!followBar) return {};
         const edge = channelBarEdge || { color: channelBarColor as string, gradient: "" };
@@ -316,7 +318,7 @@ export default function BannerA2({
                                     className="search"
                                     style={searchStyle}
                                     onClick={() => {
-                                        redirect({ url: "/pages/search/index" });
+                                        redirect({ url: isStoreSearch ? "/pages/search/index?searchType=store" : "/pages/search/index" });
                                     }}
                                 >
                                     <View className="search-icon" style={`color:${module.bannerStyle?.searchIconColor}`}>
