@@ -8,6 +8,7 @@ import { Input, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { setStepUpHandler, type TwoFactorCodeType } from "@/utils/twoFactorStepUp";
 
 type Resolver = (value: { code: string; codeType: TwoFactorCodeType } | null) => void;
@@ -52,12 +53,12 @@ export default function TwoFactorStepUpModal() {
                 justifyContent: "center"
             }}
         >
-            <View style={{ backgroundColor: "#fff", borderRadius: "16rpx", padding: "40rpx", width: "80%" }}>
-                <Text style={{ fontSize: "32rpx", fontWeight: "bold" }}>{t("两步验证")}</Text>
-                <Text style={{ display: "block", marginTop: "16rpx", color: "#666" }}>
+            <View style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("16rpx"), padding: convertInlineRpx("40rpx"), width: "80%" }}>
+                <Text style={{ fontSize: convertInlineRpx("32rpx"), fontWeight: "bold" }}>{t("两步验证")}</Text>
+                <Text style={{ display: "block", marginTop: convertInlineRpx("16rpx"), color: "#666" }}>
                     {t("该操作需要二次验证，请输入验证器动态码或备用码")}
                 </Text>
-                <View style={{ display: "flex", gap: "32rpx", marginTop: "24rpx" }}>
+                <View style={{ display: "flex", gap: convertInlineRpx("32rpx"), marginTop: convertInlineRpx("24rpx") }}>
                     <Text onClick={() => setCodeType("totp")} style={{ color: codeType === "totp" ? "#e4393c" : "#333" }}>
                         {t("动态码")}
                     </Text>
@@ -70,12 +71,12 @@ export default function TwoFactorStepUpModal() {
                     onInput={(e) => setCode(e.detail.value)}
                     placeholder={codeType === "totp" ? t("6 位动态码") : t("备用码（XXXXX-XXXXX）")}
                     maxlength={codeType === "totp" ? 6 : 11}
-                    style={{ border: "1rpx solid #ddd", borderRadius: "8rpx", padding: "16rpx", marginTop: "24rpx" }}
+                    style={{ border: convertInlineRpx("1rpx solid #ddd"), borderRadius: convertInlineRpx("8rpx"), padding: convertInlineRpx("16rpx"), marginTop: convertInlineRpx("24rpx") }}
                 />
-                <View style={{ display: "flex", gap: "24rpx", marginTop: "32rpx" }}>
+                <View style={{ display: "flex", gap: convertInlineRpx("24rpx"), marginTop: convertInlineRpx("32rpx") }}>
                     <View
                         onClick={() => finish(null)}
-                        style={{ flex: 1, textAlign: "center", padding: "20rpx", border: "1rpx solid #ddd", borderRadius: "8rpx" }}
+                        style={{ flex: 1, textAlign: "center", padding: convertInlineRpx("20rpx"), border: convertInlineRpx("1rpx solid #ddd"), borderRadius: convertInlineRpx("8rpx") }}
                     >
                         <Text>{t("取消")}</Text>
                     </View>
@@ -87,7 +88,7 @@ export default function TwoFactorStepUpModal() {
                             }
                             finish({ code: code.trim(), codeType });
                         }}
-                        style={{ flex: 1, textAlign: "center", padding: "20rpx", backgroundColor: "#e4393c", borderRadius: "8rpx" }}
+                        style={{ flex: 1, textAlign: "center", padding: convertInlineRpx("20rpx"), backgroundColor: "#e4393c", borderRadius: convertInlineRpx("8rpx") }}
                     >
                         <Text style={{ color: "#fff" }}>{t("验证")}</Text>
                     </View>
