@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Image, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
@@ -120,23 +121,23 @@ export default function RiderDetail() {
         <View className="rider-page">
             <View className="rider-card">
                 <View className="rider-row">
-                    <Text style={{ fontSize: "26rpx", color: "#5c6167" }}>{row.deliveryOrderSn}</Text>
+                    <Text style={{ fontSize: convertInlineRpx("26rpx"), color: "#5c6167" }}>{row.deliveryOrderSn}</Text>
                     <Text className={row.status === 40 ? "rider-tag rider-tag--green" : row.status === 50 ? "rider-tag rider-tag--grey" : "rider-tag"}>
                         {t(DELIVERY_STATUS_TEXT[row.status] || "")}
                     </Text>
                 </View>
-                <View className="rider-row" style={{ marginTop: "14rpx" }}>
+                <View className="rider-row" style={{ marginTop: convertInlineRpx("14rpx") }}>
                     <Text className="rider-sub">{t("订单")} {row.orderSn}</Text>
                     <Text className="rider-amount">¥{Number(row.orderAmount || 0).toFixed(2)}</Text>
                 </View>
-                {row.serviceTime ? <View className="rider-sub" style={{ marginTop: "6rpx" }}>{t("预约时间")}：{fmtTime(row.serviceTime)}</View> : null}
-                {row.buyerNote ? <View className="rider-sub" style={{ marginTop: "6rpx" }}>{t("买家备注")}：{row.buyerNote}</View> : null}
+                {row.serviceTime ? <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>{t("预约时间")}：{fmtTime(row.serviceTime)}</View> : null}
+                {row.buyerNote ? <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>{t("买家备注")}：{row.buyerNote}</View> : null}
             </View>
 
             <View className="rider-card">
                 <View className="rider-addr-label">{isService ? t("出发（店铺）") : t("取货（店铺）")}</View>
                 <View className="rider-addr">{(row.pickupRegionNames || "") + (row.pickupAddress || "")}</View>
-                <View className="rider-row" style={{ marginTop: "16rpx" }}>
+                <View className="rider-row" style={{ marginTop: convertInlineRpx("16rpx") }}>
                     <View className="rider-btn rider-btn--plain" onClick={() => callPhone(row.pickupPhone)}>{t("联系店铺")}</View>
                     <View className="rider-btn rider-btn--plain" onClick={() => navigateToPlace(t("店铺"), (row.pickupRegionNames || "") + (row.pickupAddress || ""), null, null)}>
                         {t("复制地址")}
@@ -147,8 +148,8 @@ export default function RiderDetail() {
             <View className="rider-card">
                 <View className="rider-addr-label">{isService ? t("服务地址") : t("送货地址")}</View>
                 <View className="rider-addr">{(row.regionNames || "") + (row.address || "")}</View>
-                <View className="rider-sub" style={{ marginTop: "6rpx" }}>{row.consignee} · {row.mobile}</View>
-                <View className="rider-row" style={{ marginTop: "16rpx" }}>
+                <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>{row.consignee} · {row.mobile}</View>
+                <View className="rider-row" style={{ marginTop: convertInlineRpx("16rpx") }}>
                     <View className="rider-btn rider-btn--plain" onClick={() => callPhone(row.mobile)}>{t("联系买家")}</View>
                     <View
                         className="rider-btn rider-btn--plain"
@@ -165,30 +166,30 @@ export default function RiderDetail() {
                         {row.status === 20 ? (isService ? t("开始服务凭证") : t("取货凭证")) : isService ? t("服务完成凭证") : t("送达凭证")}
                         {photoRequired ? `（${t("必传")}）` : `（${t("选传")}）`}
                     </View>
-                    <View style={{ display: "flex", gap: "16rpx", flexWrap: "wrap" }}>
+                    <View style={{ display: "flex", gap: convertInlineRpx("16rpx"), flexWrap: "wrap" }}>
                         {photos.map((p) => (
-                            <Image key={p} src={p} style={{ width: "150rpx", height: "150rpx" }} mode="aspectFill" />
+                            <Image key={p} src={p} style={{ width: convertInlineRpx("150rpx"), height: convertInlineRpx("150rpx") }} mode="aspectFill" />
                         ))}
                         {photos.length < 3 && (
                             <View
-                                style={{ width: "150rpx", height: "150rpx", border: "1rpx dashed #c3c7cd", textAlign: "center", lineHeight: "150rpx", color: "#8a8f98", fontSize: "44rpx" }}
+                                style={{ width: convertInlineRpx("150rpx"), height: convertInlineRpx("150rpx"), border: convertInlineRpx("1rpx dashed #c3c7cd"), textAlign: "center", lineHeight: convertInlineRpx("150rpx"), color: "#8a8f98", fontSize: convertInlineRpx("44rpx") }}
                                 onClick={() => void addPhoto()}
                             >
                                 +
                             </View>
                         )}
                     </View>
-                    <View className="rider-btn" style={{ marginTop: "24rpx" }} onClick={() => void act(row.status === 20 ? "pickup" : "complete")}>
+                    <View className="rider-btn" style={{ marginTop: convertInlineRpx("24rpx") }} onClick={() => void act(row.status === 20 ? "pickup" : "complete")}>
                         {busy ? t("提交中…") : row.status === 20 ? (isService ? t("确认开始服务") : t("确认取货")) : isService ? t("确认服务完成") : t("确认送达")}
                     </View>
                     {!showCancel ? (
-                        <View className="rider-btn rider-btn--danger" style={{ marginTop: "16rpx" }} onClick={() => setShowCancel(true)}>
+                        <View className="rider-btn rider-btn--danger" style={{ marginTop: convertInlineRpx("16rpx") }} onClick={() => setShowCancel(true)}>
                             {t("取消派送")}
                         </View>
                     ) : (
-                        <View style={{ marginTop: "20rpx" }}>
+                        <View style={{ marginTop: convertInlineRpx("20rpx") }}>
                             <Input className="rider-input" placeholder={t("取消原因")} value={cancelReason} onInput={(e) => setCancelReason(e.detail.value)} />
-                            <View className="rider-btn rider-btn--danger" style={{ marginTop: "14rpx" }} onClick={() => void act("cancel")}>
+                            <View className="rider-btn rider-btn--danger" style={{ marginTop: convertInlineRpx("14rpx") }} onClick={() => void act("cancel")}>
                                 {t("确认取消")}
                             </View>
                         </View>

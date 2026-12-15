@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow, usePullDownRefresh } from "@tarojs/taro";
@@ -79,7 +80,7 @@ export default function RiderOrders() {
             {rows.map((row) => (
                 <View key={row.deliveryOrderId} className="rider-card" onClick={() => Taro.navigateTo({ url: `/pages/rider/detail?id=${row.deliveryOrderId}` })}>
                     <View className="rider-row">
-                        <Text style={{ fontSize: "26rpx", color: "#5c6167" }}>{row.deliveryOrderSn}</Text>
+                        <Text style={{ fontSize: convertInlineRpx("26rpx"), color: "#5c6167" }}>{row.deliveryOrderSn}</Text>
                         <Text
                             className={
                                 row.status === 40 ? "rider-tag rider-tag--green" : row.status === 50 ? "rider-tag rider-tag--grey" : "rider-tag"
@@ -88,23 +89,23 @@ export default function RiderOrders() {
                             {t(DELIVERY_STATUS_TEXT[row.status] || "")}
                         </Text>
                     </View>
-                    <View className="rider-addr" style={{ marginTop: "14rpx" }}>
+                    <View className="rider-addr" style={{ marginTop: convertInlineRpx("14rpx") }}>
                         {(row.regionNames || "") + (row.address || "")}
                     </View>
-                    <View className="rider-row" style={{ marginTop: "10rpx" }}>
+                    <View className="rider-row" style={{ marginTop: convertInlineRpx("10rpx") }}>
                         <Text className="rider-sub">
                             {row.consignee} · {fmtTime(row.createTime)}
                         </Text>
                         <Text className="rider-amount">¥{Number(row.orderAmount || 0).toFixed(2)}</Text>
                     </View>
                     {row.status === 40 && Number(row.serviceFee || 0) > 0 ? (
-                        <View className="rider-sub" style={{ marginTop: "6rpx" }}>
+                        <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>
                             {t("服务费")} ¥{Number(row.serviceFee).toFixed(2)} {t("已入账")}
                         </View>
                     ) : null}
                     {row.status === 50 ? (
                         <>
-                            <View className="rider-sub" style={{ marginTop: "6rpx" }}>
+                            <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>
                                 {t("取消原因")}：{row.cancelReason || "-"} · {fmtTime(row.cancelTime)}
                             </View>
                             <View className="rider-remove-row">

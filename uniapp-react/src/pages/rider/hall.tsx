@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow, usePullDownRefresh } from "@tarojs/taro";
@@ -59,7 +60,7 @@ export default function RiderHall() {
         <View className="rider-page">
             {!canTake && (
                 <View className="rider-card" style={{ borderColor: "#f0c1c1" }}>
-                    <Text style={{ color: "#e93d3d", fontSize: "27rpx" }}>{t("当前已下线，上线后才能抢单")}</Text>
+                    <Text style={{ color: "#e93d3d", fontSize: convertInlineRpx("27rpx") }}>{t("当前已下线，上线后才能抢单")}</Text>
                 </View>
             )}
             {loaded && rows.length === 0 && <View className="rider-empty">{t("暂无待抢订单")}</View>}
@@ -69,11 +70,11 @@ export default function RiderHall() {
                         <Text className="rider-tag">{row.type === 2 ? t("上门服务") : t("同城配送")}</Text>
                         <Text className="rider-amount">¥{Number(row.orderAmount || 0).toFixed(2)}</Text>
                     </View>
-                    <View style={{ marginTop: "18rpx" }}>
+                    <View style={{ marginTop: convertInlineRpx("18rpx") }}>
                         <View className="rider-addr-label">{row.type === 2 ? t("出发（店铺）") : t("取货（店铺）")}</View>
                         <View className="rider-addr">{(row.pickupRegionNames || "") + (row.pickupAddress || "")}</View>
                     </View>
-                    <View style={{ marginTop: "14rpx" }}>
+                    <View style={{ marginTop: convertInlineRpx("14rpx") }}>
                         <View className="rider-addr-label">{row.type === 2 ? t("服务地址") : t("送货地址")}</View>
                         <View className="rider-addr">{(row.regionNames || "") + (row.address || "")}</View>
                         <View className="rider-sub">
@@ -84,7 +85,7 @@ export default function RiderHall() {
                     </View>
                     <View
                         className={canTake ? "rider-btn" : "rider-btn rider-btn--plain"}
-                        style={{ marginTop: "20rpx" }}
+                        style={{ marginTop: convertInlineRpx("20rpx") }}
                         onClick={() => canTake && void grab(row)}
                     >
                         {grabbing === row.deliveryOrderId ? t("抢单中…") : t("抢单")}

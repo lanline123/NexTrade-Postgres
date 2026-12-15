@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
@@ -89,15 +90,15 @@ export default function RiderIndex() {
                 <View className="rider-card">
                     <View className="rider-title">{t("成为骑手 / 服务人员")}</View>
                     <View className="rider-sub">{t("入驻店铺后可接同城配送与上门服务订单，服务费实时入账钱包")}</View>
-                    <View className="rider-btn" style={{ marginTop: "28rpx" }} onClick={() => Taro.navigateTo({ url: "/pages/rider/apply" })}>
+                    <View className="rider-btn" style={{ marginTop: convertInlineRpx("28rpx") }} onClick={() => Taro.navigateTo({ url: "/pages/rider/apply" })}>
                         {t("申请入驻")}
                     </View>
                 </View>
                 {applies.length > 0 && (
                     <View className="rider-card">
-                        <View className="rider-title" style={{ fontSize: "30rpx" }}>{t("我的申请")}</View>
+                        <View className="rider-title" style={{ fontSize: convertInlineRpx("30rpx") }}>{t("我的申请")}</View>
                         {applies.map((a) => (
-                            <View key={a.applyId} className="rider-row" style={{ padding: "16rpx 0", borderTop: "1rpx solid #f0f1f3" }}>
+                            <View key={a.applyId} className="rider-row" style={{ padding: convertInlineRpx("16rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }}>
                                 <View>
                                     <Text>{a.type === 2 ? t("服务员") : t("配送员")} · {t("店铺")} #{a.shopId}</Text>
                                     {a.status === 2 && a.auditRemark ? <View className="rider-sub">{a.auditRemark}</View> : null}
@@ -129,7 +130,7 @@ export default function RiderIndex() {
                     </Text>
                 </View>
                 {info.status === 1 && (
-                    <View className={online ? "rider-btn rider-btn--plain" : "rider-btn"} style={{ marginTop: "24rpx" }} onClick={toggleWork}>
+                    <View className={online ? "rider-btn rider-btn--plain" : "rider-btn"} style={{ marginTop: convertInlineRpx("24rpx") }} onClick={toggleWork}>
                         {toggling ? t("切换中…") : online ? t("下线休息") : t("上线接单")}
                     </View>
                 )}
@@ -157,16 +158,16 @@ export default function RiderIndex() {
             )}
 
             <View className="rider-card">
-                <View className="rider-row" style={{ padding: "22rpx 0" }} onClick={() => Taro.navigateTo({ url: "/pages/rider/hall" })}>
-                    <Text style={{ fontSize: "30rpx" }}>{t("接单大厅")}</Text>
+                <View className="rider-row" style={{ padding: convertInlineRpx("22rpx 0") }} onClick={() => Taro.navigateTo({ url: "/pages/rider/hall" })}>
+                    <Text style={{ fontSize: convertInlineRpx("30rpx") }}>{t("接单大厅")}</Text>
                     <Text className="rider-sub">{t("本店待抢订单")} ›</Text>
                 </View>
-                <View className="rider-row" style={{ padding: "22rpx 0", borderTop: "1rpx solid #f0f1f3" }} onClick={() => Taro.navigateTo({ url: "/pages/rider/orders" })}>
-                    <Text style={{ fontSize: "30rpx" }}>{t("我的派送")}</Text>
+                <View className="rider-row" style={{ padding: convertInlineRpx("22rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }} onClick={() => Taro.navigateTo({ url: "/pages/rider/orders" })}>
+                    <Text style={{ fontSize: convertInlineRpx("30rpx") }}>{t("我的派送")}</Text>
                     <Text className="rider-sub">{t("待取货 / 配送中 / 已完成")} ›</Text>
                 </View>
-                <View className="rider-row" style={{ padding: "22rpx 0", borderTop: "1rpx solid #f0f1f3" }} onClick={() => Taro.navigateTo({ url: "/pages/rider/wallet" })}>
-                    <Text style={{ fontSize: "30rpx" }}>{t("我的钱包")}</Text>
+                <View className="rider-row" style={{ padding: convertInlineRpx("22rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }} onClick={() => Taro.navigateTo({ url: "/pages/rider/wallet" })}>
+                    <Text style={{ fontSize: convertInlineRpx("30rpx") }}>{t("我的钱包")}</Text>
                     <Text className="rider-sub">{t("余额 / 明细 / 提现")} ›</Text>
                 </View>
             </View>

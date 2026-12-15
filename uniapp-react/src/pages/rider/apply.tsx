@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
@@ -54,7 +55,7 @@ export default function RiderApply() {
             <View className="rider-card">
                 <View className="rider-field">
                     <View className="rider-field-label">{t("申请身份")}</View>
-                    <View className="rider-row" style={{ gap: "16rpx" }}>
+                    <View className="rider-row" style={{ gap: convertInlineRpx("16rpx") }}>
                         <View className={type === 1 ? "rider-btn" : "rider-btn rider-btn--plain"} style={{ flex: 1 }} onClick={() => setType(1)}>
                             {t("配送员")}
                         </View>
@@ -85,8 +86,8 @@ export default function RiderApply() {
                 <View className="rider-field-label">{t("选择入驻店铺")}</View>
                 {shops.length === 0 && <View className="rider-empty">{t("暂无可选店铺")}</View>}
                 {shops.map((s) => (
-                    <View key={s.shopId} className="rider-row" style={{ padding: "16rpx 0", borderTop: "1rpx solid #f0f1f3" }} onClick={() => setShopId(s.shopId)}>
-                        <Text style={{ fontSize: "28rpx" }}>
+                    <View key={s.shopId} className="rider-row" style={{ padding: convertInlineRpx("16rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }} onClick={() => setShopId(s.shopId)}>
+                        <Text style={{ fontSize: convertInlineRpx("28rpx") }}>
                             {shopId === s.shopId ? "● " : "○ "}
                             {s.shopTitle}
                         </Text>

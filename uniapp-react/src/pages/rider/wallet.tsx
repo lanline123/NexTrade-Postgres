@@ -1,3 +1,4 @@
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
@@ -122,7 +123,7 @@ export default function RiderWallet() {
         <View className="rider-page">
             <View className="rider-card">
                 <View className="rider-addr-label">{t("钱包余额（元）")}</View>
-                <View style={{ fontSize: "56rpx", fontWeight: 700 }}>¥{Number(wallet?.balance || 0).toFixed(2)}</View>
+                <View style={{ fontSize: convertInlineRpx("56rpx"), fontWeight: 700 }}>¥{Number(wallet?.balance || 0).toFixed(2)}</View>
                 <View className="rider-sub">
                     {t("累计收入")} ¥{Number(wallet?.totalIncome || 0).toFixed(2)}
                     {Number(wallet?.frozenBalance || 0) > 0 ? ` · ${t("冻结")} ¥${Number(wallet?.frozenBalance).toFixed(2)}` : ""}
@@ -130,9 +131,9 @@ export default function RiderWallet() {
             </View>
 
             <View className="rider-card">
-                <View className="rider-title" style={{ fontSize: "30rpx" }}>{t("申请提现")}</View>
+                <View className="rider-title" style={{ fontSize: convertInlineRpx("30rpx") }}>{t("申请提现")}</View>
                 {cfg ? (
-                    <View className="rider-sub" style={{ margin: "8rpx 0 16rpx" }}>
+                    <View className="rider-sub" style={{ margin: convertInlineRpx("8rpx 0 16rpx") }}>
                         {t("最低")} ¥{Number(cfg.minWithdrawAmount || 0).toFixed(2)}
                         {Number(cfg.withdrawFeeRate || 0) > 0 ? ` · ${t("手续费")} ${cfg.withdrawFeeRate}%` : ""}
                     </View>
@@ -147,10 +148,10 @@ export default function RiderWallet() {
                         <View
                             key={a.accountId}
                             className="rider-row"
-                            style={{ padding: "22rpx 0", borderTop: "1rpx solid #f0f1f3" }}
+                            style={{ padding: convertInlineRpx("22rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }}
                             onClick={() => setAccountId(Number(a.accountId))}
                         >
-                            <Text style={{ fontSize: "27rpx" }}>
+                            <Text style={{ fontSize: convertInlineRpx("27rpx") }}>
                                 {Number(a.accountId) === accountId ? "● " : "○ "}
                                 {a.accountName} · {a.accountNo}
                                 {a.bankName ? ` · ${a.bankName}` : ""}
@@ -158,7 +159,7 @@ export default function RiderWallet() {
                         </View>
                     ))
                 )}
-                <View className="rider-row" style={{ marginTop: "18rpx", gap: "16rpx" }}>
+                <View className="rider-row" style={{ marginTop: convertInlineRpx("18rpx"), gap: convertInlineRpx("16rpx") }}>
                     <View className="rider-btn rider-btn--plain" style={{ flex: 1 }} onClick={() => setShowAccountForm(!showAccountForm)}>
                         {t("添加收款账号")}
                     </View>
@@ -167,7 +168,7 @@ export default function RiderWallet() {
                     </View>
                 </View>
                 {showAccountForm && (
-                    <View style={{ marginTop: "20rpx" }}>
+                    <View style={{ marginTop: convertInlineRpx("20rpx") }}>
                         <View className="rider-field">
                             <Input className="rider-input" placeholder={t("收款人姓名")} value={accName} onInput={(e) => setAccName(e.detail.value)} />
                         </View>
@@ -184,11 +185,11 @@ export default function RiderWallet() {
 
             {withdraws.length > 0 && (
                 <View className="rider-card">
-                    <View className="rider-title" style={{ fontSize: "30rpx" }}>{t("提现记录")}</View>
+                    <View className="rider-title" style={{ fontSize: convertInlineRpx("30rpx") }}>{t("提现记录")}</View>
                     {withdraws.map((w) => (
-                        <View key={w.withdrawId} className="rider-row" style={{ padding: "14rpx 0", borderTop: "1rpx solid #f0f1f3" }}>
+                        <View key={w.withdrawId} className="rider-row" style={{ padding: convertInlineRpx("14rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }}>
                             <View>
-                                <Text style={{ fontSize: "28rpx" }}>¥{Number(w.amount || 0).toFixed(2)}</Text>
+                                <Text style={{ fontSize: convertInlineRpx("28rpx") }}>¥{Number(w.amount || 0).toFixed(2)}</Text>
                                 <View className="rider-sub">{fmtTime(w.applyTime)}</View>
                             </View>
                             <Text className="rider-tag rider-tag--grey">{t(WITHDRAW_STATUS[Number(w.status)] || "")}</Text>
@@ -198,15 +199,15 @@ export default function RiderWallet() {
             )}
 
             <View className="rider-card">
-                <View className="rider-title" style={{ fontSize: "30rpx" }}>{t("收支明细")}</View>
+                <View className="rider-title" style={{ fontSize: convertInlineRpx("30rpx") }}>{t("收支明细")}</View>
                 {logs.length === 0 && <View className="rider-empty">{t("暂无明细")}</View>}
                 {logs.map((l) => (
-                    <View key={l.logId} className="rider-row" style={{ padding: "14rpx 0", borderTop: "1rpx solid #f0f1f3" }}>
+                    <View key={l.logId} className="rider-row" style={{ padding: convertInlineRpx("14rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }}>
                         <View>
-                            <Text style={{ fontSize: "27rpx" }}>{l.remark || (Number(l.type) === 1 ? t("服务费收入") : t("提现"))}</Text>
+                            <Text style={{ fontSize: convertInlineRpx("27rpx") }}>{l.remark || (Number(l.type) === 1 ? t("服务费收入") : t("提现"))}</Text>
                             <View className="rider-sub">{l.transactionSn || ""} · {fmtTime(l.createTime)}</View>
                         </View>
-                        <Text style={{ fontSize: "29rpx", color: Number(l.type) === 1 ? "#12a150" : "#e93d3d" }}>
+                        <Text style={{ fontSize: convertInlineRpx("29rpx"), color: Number(l.type) === 1 ? "#12a150" : "#e93d3d" }}>
                             {Number(l.type) === 1 ? "+" : "-"}¥{Number(l.amount || 0).toFixed(2)}
                         </Text>
                     </View>
