@@ -242,7 +242,7 @@
     padding: 25rpx;
 }
 .payment {
-    border-radius: 12rpx;
+    border-radius: 18rpx;
     background: #fff;
     padding: 30rpx 0rpx 0;
     display: flex;
@@ -446,7 +446,7 @@
         .store-card-item-content-left {
             width: 165rpx;
             height: 165rpx;
-            border-radius: 12rpx;
+            border-radius: 15rpx;
             overflow: hidden;
             box-shadow: 0 4rpx 16rpx 0 rgba(0, 0, 0, 0.04);
             .store-card-item-img {
@@ -536,7 +536,7 @@
 
             .store-card-item-content-right-price {
                 font-size: 28rpx;
-                display: inline-block;
+                display: flex;
                 margin-right: 10rpx;
             }
 

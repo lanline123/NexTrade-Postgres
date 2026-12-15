@@ -15,7 +15,7 @@
             width: 700rpx;
             height: 60rpx;
             background-color: #f5f5f5;
-            border-radius: 12rpx;
+            border-radius: 50rpx;
             box-sizing: border-box;
             padding: 0 25rpx;
 
@@ -43,7 +43,7 @@
 
     .container {
         // 迁移植：旧 #ifdef H5 / APP-PLUS / MP-WEIXIN 的差异由页面 inline style 提供（见 index.tsx containerStyle）
-        margin-top: calc(var(--nav-height));
+        margin-top: calc(var(--nav-height) + 80rpx);
         box-sizing: border-box;
     }
 }
@@ -85,7 +85,7 @@
     width: 590rpx;
     height: 340rpx;
     background: #ffffff;
-    border-radius: 12rpx;
+    border-radius: 16rpx;
 
     .title {
         text-align: center;
