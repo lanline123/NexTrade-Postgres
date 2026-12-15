@@ -10,20 +10,12 @@ import {
   Tag,
   Typography,
 } from '@douyinfe/semi-ui';
-import {
-  IconComment,
-  IconCreditCard,
-  IconFile,
-  IconGift,
-  IconOrderedList,
-  IconShoppingBag,
-  IconUser,
-} from '@douyinfe/semi-icons';
 import { apiGet, isDemo } from '../api';
 import { mockDashboard, mockOrders } from '../mock';
 import type { DashboardData, OrderRow } from '../types';
 import type { PageKey } from '../layout/AdminLayout';
 import ClientUpdateAlert from '../components/ClientUpdateAlert';
+import AdminGlyph from '../components/AdminGlyph';
 import AdminPage from '../framework/AdminPage';
 
 // 图表库（echarts / vendor-charts）真懒加载：不在 Dashboard 模块图内静态引入，
@@ -312,23 +304,23 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
             >
               <Spin spinning={panelLoading}>
               {[
-                { label: t('待发货订单'), value: data?.awaitShip ?? 0, page: 'orders' as PageKey, icon: <IconOrderedList /> },
-                { label: t('待付款订单'), value: data?.awaitPay ?? 0, page: 'orders' as PageKey, icon: <IconCreditCard /> },
-                { label: t('待审核售后'), value: data?.awaitAfterSale ?? 0, page: 'aftersales' as PageKey, icon: <IconComment /> },
-                { label: t('待回复评价'), value: data?.awaitComment ?? 0, page: 'marketing' as PageKey, icon: <IconGift /> },
+                { label: t('待发货订单'), value: data?.awaitShip ?? 0, page: 'orders' as PageKey, icon: <AdminGlyph name="truck" /> },
+                { label: t('待付款订单'), value: data?.awaitPay ?? 0, page: 'orders' as PageKey, icon: <AdminGlyph name="wallet" /> },
+                { label: t('待审核售后'), value: data?.awaitAfterSale ?? 0, page: 'aftersales' as PageKey, icon: <AdminGlyph name="shield-check" /> },
+                { label: t('待回复评价'), value: data?.awaitComment ?? 0, page: 'marketing' as PageKey, icon: <AdminGlyph name="message" /> },
                 // 治理待办聚合（v6 governTodos）：后端仅治理平台按权限
                 // 逐项下发，缺席即不渲染；点卡直达对应审核面。
                 ...(data?.governTodos?.pendingProductAudit !== undefined
-                  ? [{ label: t('待审核商品'), value: data.governTodos.pendingProductAudit, page: 'productAuditManage' as PageKey, icon: <IconShoppingBag /> }]
+                  ? [{ label: t('待审核商品'), value: data.governTodos.pendingProductAudit, page: 'productAuditManage' as PageKey, icon: <AdminGlyph name="package" /> }]
                   : []),
                 ...(data?.governTodos?.pendingBrandAudit !== undefined
-                  ? [{ label: t('待审核品牌'), value: data.governTodos.pendingBrandAudit, page: 'brandManage' as PageKey, icon: <IconGift /> }]
+                  ? [{ label: t('待审核品牌'), value: data.governTodos.pendingBrandAudit, page: 'brandManage' as PageKey, icon: <AdminGlyph name="badge-check" /> }]
                   : []),
                 ...(data?.governTodos?.pendingRefundAudit !== undefined
-                  ? [{ label: t('待审核退款'), value: data.governTodos.pendingRefundAudit, page: 'refundApplyManage' as PageKey, icon: <IconCreditCard /> }]
+                  ? [{ label: t('待审核退款'), value: data.governTodos.pendingRefundAudit, page: 'refundApplyManage' as PageKey, icon: <AdminGlyph name="refund" /> }]
                   : []),
                 ...(data?.governTodos?.pendingMerchantApply !== undefined
-                  ? [{ label: t('待审核入驻'), value: data.governTodos.pendingMerchantApply, page: 'applyManage' as PageKey, icon: <IconUser /> }]
+                  ? [{ label: t('待审核入驻'), value: data.governTodos.pendingMerchantApply, page: 'applyManage' as PageKey, icon: <AdminGlyph name="store" /> }]
                   : []),
               ].map((item) => (
                 <button
@@ -354,10 +346,10 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
             <Card title={t('快捷入口')} shadows="hover" className="quick-card">
               <div className="quick-grid">
                 {[
-                  { label: t('商品管理'), page: 'products' as PageKey, icon: <IconShoppingBag /> },
-                  { label: t('订单处理'), page: 'orders' as PageKey, icon: <IconOrderedList /> },
-                  { label: t('内容管理'), page: 'content' as PageKey, icon: <IconFile /> },
-                  { label: t('会员管理'), page: 'members' as PageKey, icon: <IconUser /> },
+                  { label: t('商品管理'), page: 'products' as PageKey, icon: <AdminGlyph name="package" /> },
+                  { label: t('订单处理'), page: 'orders' as PageKey, icon: <AdminGlyph name="clipboard" /> },
+                  { label: t('内容管理'), page: 'content' as PageKey, icon: <AdminGlyph name="file-text" /> },
+                  { label: t('会员管理'), page: 'members' as PageKey, icon: <AdminGlyph name="users" /> },
                 ].map((item) => (
                   <button className="quick-item" key={item.label} onClick={() => onNavigate(item.page)} type="button">
                     <span className="quick-icon">{item.icon}</span>
