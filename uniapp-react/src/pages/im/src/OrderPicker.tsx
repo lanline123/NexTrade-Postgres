@@ -3,7 +3,7 @@ import { ScrollView, Text, View} from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
-import { getAiOrders} from "@/api/im/aiKefu";
+import { getAiOrders } from "@/api/im/im";
 import type { AiCardOrder} from "@/types/im/aiKefu";
 import { ORDER_TABS} from "@/utils/aiChat";
 import { t} from "@/utils/i18n";

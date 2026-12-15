@@ -2,6 +2,7 @@ import { useState} from "react";
 import { Text, View} from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
+import { feedbackAi } from "@/api/im/im";
 import type { AiFeedback as AiFeedbackValue} from "@/types/im/aiKefu";
 import { aiMetadata} from "@/utils/aiChat";
 import { t} from "@/utils/i18n";
@@ -35,16 +36,13 @@ export default function AiFeedback({
     const feedback = localFeedback?? aiMetadata(message).feedback;
     const rate = async (value: AiFeedbackValue) => {
         if (submitting || feedback === value) return;
-        if (!onRate) {
-            void Taro.showToast({ title: t("反馈暂不可用"), icon: "none"});
-            return;
-        }
         setSubmitting(true);
         try {
-            const result = await onRate(message.id, value === "up");
-            setLocalFeedback(result);
-            onChange?.(result);
-            void Taro.showToast({ title: t(result === "down"? "感谢反馈，我们会继续改进": "感谢反馈"), icon: "none"});
+            const result: AiFeedbackValue | undefined = onRate ? await onRate(message.id, value === "up") : (await feedbackAi({ messageId: message.id, helpful: value === "up" }))?.feedback;
+            const next = result || value;
+            setLocalFeedback(next);
+            onChange?.(next);
+            void Taro.showToast({ title: t(next === "down"? "感谢反馈，我们会继续改进": "感谢反馈"), icon: "none"});
         } catch (error: any) {
             void Taro.showToast({ title: error?.message || t("操作失败，请重试"), icon: "none"});
         } finally {

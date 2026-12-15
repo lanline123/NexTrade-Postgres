@@ -1,22 +1,425 @@
-/* === 页面全局（旧文件独立 style 块，非 scoped；H5 可能不命中 page 选择器） === */
+/* 聊天详情页（Java v6 页面样式；Java px 按 1px≡2rpx 换算） */
 page {
-    background-color: #f5f5f5;
+    background-color: #f4f5f7;
 }
 
+.chat-page {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #f4f5f7;
+    color: #222;
+    font-size: 28rpx;
+    line-height: 1.5;
+}
+
+/* 弹窗组件放在布局外，避免占用竖向空间 */
+.chat-layout {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* 导航栏：主题色浅色渐变到页面灰底 */
+.chat-head {
+    flex: none;
+    background: linear-gradient(180deg, var(--primary-light-9, #ffecec) 0%, #f4f5f7 100%);
+}
+.chat-nav {
+    display: flex;
+    align-items: center;
+    padding: 0 24rpx 0 20rpx;
+    box-sizing: border-box;
+}
+.chat-nav-back {
+    display: flex;
+    color: #111;
+}
+.chat-nav-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0 16rpx;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 34rpx;
+    font-weight: 600;
+    line-height: 42rpx;
+    color: #111;
+}
+.chat-nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    color: #222;
+    & + & {
+        margin-left: 16rpx;
+    }
+}
+
+/* 消息区 */
+.chat-main {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
 .message-scroll {
     width: 100%;
     height: 100%;
 }
-
-.icon-houtui {
-    color: #000;
-    font-size: 40rpx;
-    padding-left: 20rpx;
+.message-box {
+    display: flex;
+    flex-direction: column;
+    padding: 12rpx 24rpx 16rpx;
+}
+.chat-item + .chat-item {
+    margin-top: 28rpx;
+}
+.chat-empty {
+    padding: 16rpx 0;
+    font-size: 24rpx;
+    text-align: center;
+    color: #999;
+}
+.chat-time {
+    margin-bottom: 28rpx;
+    font-size: 24rpx;
+    line-height: 32rpx;
+    text-align: center;
+    color: #999;
+}
+.chat-sys {
+    padding: 0 48rpx;
+    font-size: 24rpx;
+    line-height: 36rpx;
+    text-align: center;
+    color: #999;
+}
+.msg-row {
+    display: flex;
+    align-items: flex-start;
+    &.is-me {
+        flex-direction: row-reverse;
+    }
+}
+.msg-avatar {
+    flex: none;
+    width: 72rpx;
+    height: 72rpx;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #e5e6eb;
+    /* 小T头像：不加底色，图片什么样就显示什么样（头像只来自 AI 客服设置）；没配时只画浅灰圆 */
+    &.is-bot {
+        background: transparent;
+    }
+    &.is-empty {
+        background: #e5e6eb;
+    }
+}
+.msg-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    max-width: 76%;
+    margin-left: 16rpx;
+    .is-me & {
+        align-items: flex-end;
+        margin-right: 16rpx;
+        margin-left: 0;
+    }
+}
+// 带订单类卡片的小T消息占满整行（原型 .bd.w：减去头像 36 + 间距 8）
+.msg-row.is-wide .msg-body {
+    width: calc(100% - 88rpx);
+    max-width: calc(100% - 88rpx);
+}
+.msg-name {
+    margin-bottom: 8rpx;
+    font-size: 24rpx;
+    line-height: 32rpx;
+    color: #999;
+}
+.msg-line {
+    display: flex;
+    align-items: flex-end;
+    max-width: 100%;
+}
+.msg-read {
+    flex: none;
+    margin-right: 12rpx;
+    font-size: 24rpx;
+    line-height: 32rpx;
+    color: #999;
+    &.unread {
+        color: #555;
+    }
+}
+.msg-bubble {
+    min-width: 0;
+    padding: 20rpx 24rpx;
+    border-radius: 8rpx 28rpx 28rpx 28rpx;
+    background: #fff;
+    font-size: 30rpx;
+    line-height: 1.55;
+    color: #222;
+    word-break: break-word;
+    .is-me & {
+        border-radius: 28rpx 8rpx 28rpx 28rpx;
+        background: var(--primary-light-8, #ffdada);
+    }
+    .is-me &.is-card {
+        background: #fff;
+    }
+    &.is-media {
+        padding: 0;
+        background: transparent !important;
+    }
+}
+/* 气泡里的按钮（原型 IBTN）：主题色描边，主按钮实心 */
+.msg-actions {
+    white-space: normal;
+}
+.msg-action {
+    display: inline-flex;
+    align-items: center;
+    height: 60rpx;
+    margin-top: 20rpx;
+    padding: 0 28rpx;
+    border: 2rpx solid var(--general);
+    border-radius: 30rpx;
+    box-sizing: border-box;
+    color: var(--general);
+    font-size: 26rpx;
+    line-height: 1;
+    vertical-align: top;
+    // 用右间距，折行后第二排也从左边对齐
+    margin-right: 16rpx;
+    &:last-child {
+        margin-right: 0;
+    }
+    &.is-primary {
+        background: var(--general);
+        color: #fff;
+    }
+    &.is-disabled {
+        border-color: #dcdee0;
+        background: #fff;
+        color: #c8c9cc;
+    }
+    &.is-primary.is-disabled {
+        background: #dcdee0;
+        color: #fff;
+    }
+}
+/* 正在回复：小T位置的白气泡，三个点轮流变亮 */
+.msg-typing {
+    display: flex;
+    align-items: center;
+    height: 80rpx;
+    padding: 0 28rpx;
+    border-radius: 8rpx 28rpx 28rpx 28rpx;
+    background: #fff;
+    box-sizing: border-box;
+}
+.msg-typing-dot {
+    width: 12rpx;
+    height: 12rpx;
+    border-radius: 50%;
+    background: #c9cdd4;
+    opacity: 0.4;
+    animation: msg-typing 1.2s infinite;
+    & + & {
+        margin-left: 8rpx;
+    }
+    &:nth-child(2) {
+        animation-delay: 0.2s;
+    }
+    &:nth-child(3) {
+        animation-delay: 0.4s;
+    }
+}
+@keyframes msg-typing {
+    0%,
+    60%,
+    100% {
+        opacity: 0.4;
+    }
+    30% {
+        opacity: 1;
+    }
+}
+.msg-text {
+    white-space: pre-wrap;
+    .emoji {
+        vertical-align: sub;
+        height: 40rpx;
+        margin: 0 4rpx;
+    }
 }
 
+/* 底部：快捷入口与输入栏 */
+.chat-footer {
+    position: relative;
+    flex: none;
+}
+.new-messages {
+    position: absolute;
+    bottom: calc(100% + 16rpx);
+    right: 24rpx;
+    z-index: 3;
+    padding: 14rpx 24rpx;
+    border-radius: 36rpx;
+    background: #fff;
+    box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.08);
+    color: var(--general);
+    font-size: 24rpx;
+}
+.chat-input-bar {
+    display: flex;
+    align-items: center;
+    padding: 12rpx 24rpx calc(12rpx + env(safe-area-inset-bottom));
+    padding-bottom: max(24rpx, calc(12rpx + env(safe-area-inset-bottom)));
+}
+.chat-input {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    height: 80rpx;
+    padding: 0 24rpx 0 28rpx;
+    border-radius: 40rpx;
+    background: #fff;
+}
+.chat-input-field {
+    flex: 1;
+    min-width: 0;
+    height: 80rpx;
+    font-size: 28rpx;
+    color: #222;
+}
+.chat-input-emoji {
+    display: flex;
+    margin-left: 16rpx;
+    color: #333;
+}
+.chat-round-btn {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 80rpx;
+    height: 80rpx;
+    margin-left: 16rpx;
+    border-radius: 50%;
+    background: #fff;
+    color: #333;
+}
+/* 语音输入：左边麦克风 / 键盘，中间“按住 说话”（原型 H7） */
+.chat-voice-switch {
+    margin-right: 16rpx;
+    margin-left: 0;
+}
+.chat-hold {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 80rpx;
+    border-radius: 40rpx;
+    background: #fff;
+    color: #222;
+    font-size: 32rpx;
+    font-weight: 600;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    &.on {
+        background: #e5e6eb;
+    }
+}
+.chat-send {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 72rpx;
+    margin-left: 16rpx;
+    padding: 0 32rpx;
+    border-radius: 36rpx;
+    background: var(--general);
+    color: #fff;
+    font-size: 28rpx;
+    &.is-sending {
+        opacity: 0.6;
+    }
+}
+.chat-plugin {
+    border-top: 2rpx solid #ebedf0;
+    background: #f4f5f7;
+}
+
+/* 图片消息（原型 H8 .pic）：112 方图，圆角 8 */
 .message-image {
-    width: 300rpx;
-    height: 300rpx;
+    width: 224rpx;
+    height: 224rpx;
+    border-radius: 16rpx;
+    overflow: hidden;
+    background: #e5e6eb;
+}
+/* 输入栏上方待发的图（11.12.2）：64 方图，右上角删除，上传中遮罩 */
+.chat-pending {
+    padding: 12rpx 24rpx 0;
+}
+.chat-pending-pic {
+    position: relative;
+    width: 128rpx;
+    height: 128rpx;
+}
+.chat-pending-img {
+    display: block;
+    width: 128rpx;
+    height: 128rpx;
+    border-radius: 16rpx;
+    background: #e5e6eb;
+}
+.chat-pending-mask {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16rpx;
+    background: rgba(0, 0, 0, 0.45);
+}
+.chat-pending-spin {
+    width: 40rpx;
+    height: 40rpx;
+    border: 4rpx solid #fff;
+    border-right-color: transparent;
+    border-radius: 50%;
+    box-sizing: border-box;
+    animation: chat-pending-spin 0.8s linear infinite;
+}
+@keyframes chat-pending-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+.chat-pending-del {
+    position: absolute;
+    top: -12rpx;
+    right: -12rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36rpx;
+    height: 36rpx;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
 }
 
 .message-video {
@@ -30,7 +433,6 @@ page {
     }
 
     .chat-video--compact {
-        /* 旧 :deep(.uni-video-*) 平铺；H5 端 Taro Video 结构不同，选择器可能不命中 */
         .uni-video-current-time,
         .uni-video-duration,
         .uni-video-cover-duration,
@@ -104,199 +506,58 @@ page {
     }
 }
 
-.page-content {
+.custom-message-product {
     display: flex;
-    height: 100vh;
-    flex: 1;
-    width: 100vw;
-    overflow: auto;
-    color: #333;
-}
-
-.thanos-layout {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    width: 100%;
-    height: 100%;
-
-    .thanos-layout-header {
-        /* height / padding-top / padding-right 由旧 v-bind(headerHeight|headerTop|paddingRight) 改为内联 style */
-        box-sizing: content-box;
-        display: flex;
-        align-items: flex-end;
-        background-color: #fff;
+    min-width: 400rpx;
+    .product-img {
+        width: 120rpx;
+        margin-right: 16rpx;
     }
-
-    .thanos-layout-main-content {
+    .product-info {
         flex: 1;
-        overflow: auto;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        padding-bottom: env(safe-area-inset-bottom);
-        /* margin-bottom 由旧 v-bind(footerHight) 改为内联 style */
-        transition: all 0.1s;
-        box-sizing: border-box;
-    }
-
-    .thanos-layout-footer {
-        position: fixed;
-        box-sizing: content-box;
-        padding-bottom: env(safe-area-inset-bottom);
-        left: 0;
-        bottom: 0;
-        width: 100%;
-        /* height 由旧 v-bind(footerHight) 改为内联 style */
-        transition: all 0.1s;
-    }
-}
-
-.thanos-inputer {
-    resize: none;
-    width: 100%;
-    height: 100%;
-    max-height: 200rpx;
-    box-sizing: border-box;
-    border-radius: 8rpx;
-    padding: 10rpx;
-    line-height: 48rpx;
-    font-size: 28rpx;
-    border: none;
-
-    &:focus {
-        border: none;
-        outline: none;
-    }
-}
-
-.wapim-conversation-banner {
-    height: 100%;
-    width: 100%;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    box-sizing: content-box;
-
-    .shop-info {
-        font-size: 30rpx;
-        position: relative;
-        z-index: 2;
-    }
-
-    .banner-title {
-        position: absolute;
-        left: 140rpx;
-        right: 140rpx;
-        top: 0;
-        bottom: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        z-index: 1;
-        pointer-events: none;
-        font-size: 32rpx;
-    }
-
-    .right-opt {
-        height: 100%;
-        display: flex;
-        align-items: center;
-        position: relative;
-        z-index: 2;
-
-        .ico-history {
-            width: 80rpx;
-            height: 48rpx;
-            /* 旧 background 由 v-bind(talkBg) 提供，模板中该节点已注释，迁移未接线 */
-            background-size: 48rpx 40rpx;
+        .product-name {
+            margin-bottom: 20rpx;
+            font-size: 28rpx;
+            line-height: 30rpx;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-
-        .wapim-conversation-banner-history {
-            display: inline-block;
-            position: relative;
-            margin-right: 20rpx;
+        .product-price {
+            color: var(--price, #fc0000);
         }
     }
 }
-
-.wapim-inputer {
-    position: relative;
-    background-color: #f5f5f7;
-    height: 100%;
-
-    .wapim-main-inputer {
+.custom-message-order {
+    min-width: 400rpx;
+    .tit {
+        font-size: 28rpx;
+        font-weight: bold;
+        margin-bottom: 10rpx;
+    }
+    .info {
         display: flex;
-        align-items: center;
-        box-sizing: border-box;
-        position: relative;
-
-        .input-box {
-            width: calc(100vw - 150rpx);
+        .product-img {
+            width: 120rpx;
+            margin-right: 16rpx;
         }
-
-        .rich-input {
-            margin: 16rpx 0;
-            margin-left: 20rpx;
-            min-height: 60rpx;
-            padding: 0 10rpx;
-            background-color: #fff;
-            color: #333;
-            border-radius: 10rpx;
-            height: 100%;
-            display: flex;
-            align-items: center;
-
-            .emoji {
-                vertical-align: sub;
-                cursor: default;
-                height: 40rpx;
-                margin: 0 4rpx;
+        .product-info {
+            flex: 1;
+            .product-name {
+                margin-bottom: 20rpx;
+                font-size: 26rpx;
+                line-height: 35rpx;
+                display: -webkit-box;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: 2;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
-        }
-
-        .wapim-inputer-operation {
-            margin-left: 20rpx;
-            width: 200rpx;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            .operation {
-                /* 表情/更多按钮热区（原 60rpx≈30px）：盒扩到 88rpx 高，图标背景仍 60rpx 居中 */
-                width: 88rpx;
-                height: 88rpx;
-                margin-right: 14rpx;
-                background-position: center;
-            }
-
-            .face {
-                /* 旧 background 由 v-bind(icoFaceBg) 改为内联 style */
-                background-size: 60rpx 60rpx;
-                left: 20rpx;
-            }
-
-            .plus {
-                /* 旧 background 由 v-bind(plusBg) 改为内联 style */
-                background-size: 60rpx 60rpx;
-                position: relative;
-            }
-
-            .send {
-                width: 96rpx;
-                height: 88rpx;
-                background-color: #0983f6;
-                border-radius: 4rpx;
-                line-height: 88rpx;
-                text-align: center;
-                font-size: 28rpx;
-                color: #fff;
+            .product-txt {
+                font-size: 22rpx;
+                color: #999;
             }
         }
     }
@@ -326,412 +587,83 @@ page {
         box-sizing: border-box;
         border-width: 0;
         border-radius: 4rpx;
-
-        input {
-            width: 100%;
-            height: 100%;
-            opacity: 0;
-            display: inline-block;
-        }
     }
 
     .pic-item .photo {
-        /* 旧 background 由 v-bind("goodspicBg") 改为内联 style */
+        background-color: #fff;
+        background-position: center;
+        background-repeat: no-repeat;
         background-size: 64rpx;
     }
 
-    .video-item .photo {
-        /* 旧 background 由 v-bind("gallaryBg") 提供，模板中该节点已注释，迁移未接线 */
-        background-size: 64rpx;
+    .camera-item .camera-icon {
+        background: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
-
-    .goods-list-item .icon {
-        padding: 12rpx;
-        /* 旧 background 由 v-bind("gallaryBg") 提供，模板中该节点已注释，迁移未接线 */
-        background-size: 64rpx;
+    .camera-icon-body {
         position: relative;
+        width: 52rpx;
+        height: 40rpx;
+        border: 4rpx solid #333;
+        border-radius: 8rpx;
+        box-sizing: border-box;
+        &::before {
+            content: "";
+            position: absolute;
+            top: -10rpx;
+            left: 12rpx;
+            width: 18rpx;
+            height: 6rpx;
+            border-radius: 4rpx 4rpx 0 0;
+            background: #333;
+        }
+        &::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 18rpx;
+            height: 18rpx;
+            margin: -9rpx 0 0 -9rpx;
+            border: 4rpx solid #333;
+            border-radius: 50%;
+            box-sizing: border-box;
+        }
+    }
+    .order-item .order-icon {
+        background: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .order-icon-paper {
+        width: 44rpx;
+        height: 54rpx;
+        border: 4rpx solid #333;
+        border-radius: 6rpx;
+        box-sizing: border-box;
+        background:
+            linear-gradient(#333, #333) center 16rpx / 22rpx 4rpx no-repeat,
+            linear-gradient(#333, #333) center 28rpx / 22rpx 4rpx no-repeat;
     }
 }
 
 .file-emoji-plugin {
     padding: 20rpx;
     height: 18vh;
-    display: -webkit-box;
-    display: -webkit-flex;
     display: flex;
     overflow-y: scroll;
 }
 
-.bg-pic {
-    display: inline-block;
-    width: 90rpx;
-    height: 90rpx;
-    overflow: hidden;
-    margin: 0;
-
-    .bg-pic-content {
-        background-size: contain;
-        width: 100%;
-        height: 100%;
-        background-repeat: no-repeat;
-        background-position: center;
-    }
-}
-
-.self-service-menu {
-    position: relative;
-    height: 76rpx;
-    z-index: 1;
-    background: #f5f5f7;
-    box-shadow: 0 -2rpx 0 #e5e5e5;
-    -webkit-transform: translateY(2rpx);
-    transform: translateY(2rpx);
-    display: -webkit-box;
-    display: -webkit-flex;
-    display: flex;
-    -webkit-box-align: end;
-    -webkit-align-items: flex-end;
-    align-items: flex-end;
-    overflow: auto;
-    gap: 16rpx;
-    margin-left: 32rpx;
-
-    .menu-item {
-        -webkit-flex-shrink: 0;
-        flex-shrink: 0;
-        font-size: 24rpx;
-        background: #f5f5f7;
-        color: #666;
-        padding: 12rpx 20rpx;
-        border: 0.1rpx solid #bbb;
-        border-radius: 24rpx;
-        -webkit-user-select: none;
-        user-select: none;
-        cursor: pointer;
-    }
-}
-
-.empty-text {
-    align-items: center;
-    font-size: 24rpx;
-    text-align: center;
-    color: #666;
-    margin: 24rpx 0;
-}
-
-.message-box {
-    height: auto;
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    padding: 15rpx 0;
-
-    .message-time {
-        text-align: center;
-        font-size: 24rpx;
-        line-height: 28rpx;
-        margin-bottom: 30rpx;
-        color: #999;
-
-        span {
-            padding: 6rpx 10rpx;
-            background-color: #dbdbdb;
-            display: inline-block;
-            border-radius: 6rpx;
-            min-width: 120rpx;
-            color: #fff;
-        }
-    }
-
-    .message-content {
-        overflow: hidden;
-        position: relative;
-
-        .message-content-left {
-            padding-left: 2em;
-        }
-
-        .message-avatar {
-            width: 80rpx;
-            height: 80rpx;
-            vertical-align: middle;
-            box-sizing: border-box;
-            border-radius: 50%;
-            position: relative;
-            overflow: hidden;
-            margin: 0;
-            float: right;
-        }
-
-        .message-content-inner {
-            position: relative;
-            width: auto;
-            max-width: 70%;
-            padding: 18rpx 24rpx;
-            font-size: 32rpx;
-            color: #333;
-            vertical-align: middle;
-            border-radius: 6rpx;
-        }
-    }
-}
-
-.thanos-rich-message {
-    margin-bottom: 40rpx;
-    padding: 0 30rpx;
-
-    .thanos-text-message {
-        white-space: pre-wrap;
-        word-break: break-word;
-        word-wrap: break-word;
-        overflow-wrap: break-word;
-        line-height: 1.4em;
-
-        .van-image__img {
-            border-radius: 10rpx;
-        }
-
-        .emoji {
-            vertical-align: sub;
-            cursor: default;
-            height: 40rpx;
-            margin: 0 4rpx;
-        }
-
-        .custom-message-product {
-            display: flex;
-            min-width: 400rpx;
-
-            .product-img {
-                width: 120rpx;
-                margin-right: 16rpx;
-            }
-
-            .product-info {
-                flex: 1;
-
-                .product-name {
-                    margin-bottom: 20rpx;
-                    font-size: 28rpx;
-                    line-height: 30rpx;
-                    display: -webkit-box; /* 使用WebKit的盒模型 */
-                    -webkit-box-orient: vertical; /* 垂直排列 */
-                    -webkit-line-clamp: 2; /* 显示的行数 */
-                    overflow: hidden; /* 隐藏溢出的内容 */
-                    text-overflow: ellipsis; /* 显示省略号 */
-                }
-
-                .product-price {
-                    color: red;
-                }
-            }
-        }
-
-        .custom-message-order {
-            min-width: 400rpx;
-
-            .tit {
-                font-size: 28rpx;
-                font-weight: bold;
-                margin-bottom: 10rpx;
-            }
-
-            .info {
-                display: flex;
-
-                .product-img {
-                    width: 120rpx;
-                    margin-right: 16rpx;
-                }
-
-                .product-info {
-                    flex: 1;
-
-                    .product-name {
-                        margin-bottom: 20rpx;
-                        font-size: 26rpx;
-                        line-height: 35rpx;
-                        display: -webkit-box; /* 使用WebKit的盒模型 */
-                        -webkit-box-orient: vertical; /* 垂直排列 */
-                        -webkit-line-clamp: 2; /* 显示的行数 */
-                        overflow: hidden; /* 隐藏溢出的内容 */
-                        text-overflow: ellipsis; /* 显示省略号 */
-                    }
-
-                    .product-txt {
-                        font-size: 22rpx;
-                        color: #999;
-                    }
-                }
-            }
-        }
-    }
-
-    &.out .message-content-inner {
-        float: right;
-        margin-right: 24rpx;
-        background-color: #a0e75a;
-
-        &::after {
-            position: absolute;
-            top: 20rpx;
-            content: "";
-            border: 20rpx solid transparent;
-        }
-
-        &::after {
-            border-left-color: #a0e75a;
-            right: -32rpx;
-        }
-
-        &.card-message {
-            background-color: #fff;
-            width: 70%;
-        }
-
-        &.card-message::after {
-            border-left-color: #fff;
-        }
-    }
-
-    &.in .message-avatar {
-        float: left;
-    }
-
-    &.in .message-content-inner {
-        float: left;
-        margin-left: 24rpx;
-        background-color: #fff;
-
-        &::after {
-            position: absolute;
-            top: 20rpx;
-            content: "";
-            border: 20rpx solid transparent;
-        }
-
-        &::after {
-            border-right-color: #fff;
-            left: -32rpx;
-        }
-    }
-
-    .read-status {
-        font-size: 26rpx;
-        padding-top: 8rpx;
-        margin-right: 102rpx;
-        display: flex;
-        justify-content: flex-end;
-        clear: both;
-
-        &.read {
-            color: #969799;
-        }
-
-        &.unread {
-            color: #1989fa;
-        }
-    }
-
-    &.card-type .message-content-inner {
-        background-color: #fff;
-
-        &::after {
-            border-left-color: #fff;
-        }
-
-        &.card-message {
-            background-color: #fff;
-        }
-
-        &.card-message::after {
-            border-left-color: #fff;
-        }
-    }
-
-    &.image-type .message-content-inner {
-        padding: 0;
-        background-color: rgba(0, 0, 0, 0);
-
-        &::after {
-            border-left-color: rgba(0, 0, 0, 0);
-            border-right-color: rgba(0, 0, 0, 0);
-        }
-
-        &.card-message {
-            background-color: rgba(0, 0, 0, 0);
-        }
-
-        &.card-message::after {
-            border-left-color: rgba(0, 0, 0, 0);
-        }
-    }
-}
-
-.goods-card-message {
-    color: #333;
-    padding: 12rpx 0;
-    display: flex;
-    flex: 1;
-}
-
-.thanos-goods-card {
-    background-color: #fff;
-    text-align: left;
-    display: flex;
-    width: 100%;
-    min-width: 336rpx;
-
-    .goods-cover {
-        flex: 0 0 120rpx;
-        height: 120rpx;
-    }
-
-    .goods-image {
-        display: flex;
-        align-content: center;
-        justify-content: center;
-        overflow: hidden;
-    }
-
-    .goods-text-info {
-        margin-left: 16rpx;
-        font-size: 28rpx;
-        line-height: 40rpx;
-        min-width: 200rpx;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-
-        .goods-title {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            word-break: break-all;
-            word-wrap: normal;
-            white-space: pre-wrap;
-            flex: 1 0 80rpx;
-        }
-
-        .goods-price {
-            bottom: 0;
-            color: #ff3434;
-            word-break: break-all;
-
-            .currency {
-                font-size: 20rpx;
-                margin-right: 4rpx;
-            }
-        }
-    }
-}
-
+/* 从商品进来时的“发送宝贝”卡片（沿用） */
 .im-goods-card {
     background-color: #fff;
     text-align: center;
-    margin: 0 32rpx 32rpx;
     display: flex;
     flex-direction: column;
-    border-radius: 8rpx;
+    border-radius: 24rpx;
     padding: 32rpx 32rpx 0 32rpx;
     color: #333;
 
@@ -784,52 +716,7 @@ page {
         justify-content: center;
         align-items: center;
         line-height: 32rpx;
-        color: #1989fa;
+        color: var(--general);
         font-weight: 500;
     }
-}
-
-/* AI 客服【原版有·v6.0.1】：语音切换钮与按住说话条（数值照 v6 聊天页） */
-.chat-round-btn {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 72rpx;
-    height: 72rpx;
-    color: #333;
-}
-.chat-voice-hold {
-    flex: 1;
-    height: 80rpx;
-    margin: 0 16rpx;
-    border-radius: 40rpx;
-    background: #fff;
-    font-size: 30rpx;
-    font-weight: 600;
-    line-height: 80rpx;
-    text-align: center;
-    color: #222;
-    &.on {
-        background: #e5e6eb;
-    }
-}
-
-/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.chat-item + .chat-item {
-    margin-top: 28rpx;
-}
-.chat-round-btn {
-    margin-left: 16rpx;
-    border-radius: 50%;
-    background: #fff;
-}
-.chat-voice-switch {
-    margin-right: 16rpx;
-    margin-left: 0;
-}
-.message-image {
-    border-radius: 16rpx;
-    overflow: hidden;
-    background: #e5e6eb;
 }

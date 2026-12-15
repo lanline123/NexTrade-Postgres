@@ -1,3 +1,22 @@
+## 2026-12-16 · PR #14 工作单落地 main（H5 聊天页 v6 整页移植）
+
+### 变更
+
+- **落地方式**：PR #14（分支 `feat/h5-im-v6` @ `6a0bf6bf`，1 提交 / 11 文件）按工作单口径将内容落到 main，未合并 PR、未关闭 PR；落地时 main 基线 `2efde00f`（PR base `38ea0e3d` 后新增 4 提交为发票/pcMobile，与本 PR 11 文件零重叠），10 文件逐 blob 对齐 PR head，本条为落地追加、PR 自带条目见下。
+- **内容**：聊天页 v6 整页移植（AI 客服会话面 + 类型解析层 + 接口补全），细节见下方条目。
+
+## 2026-12-16 · H5 聊天页 v6 整页移植（AI 客服会话面 + 新布局类体系）
+
+### 变更
+
+- **AI 类型与解析层**：`types/im/aiKefu.ts` 补齐 v6 全量类型（AiSession/ImMessage/AiAction/AiTypingEvent/AiCardUpdateEvent/AiAsrTicket 等）；`utils/aiChat.ts` 自 Java 661 行等价移植（normalizeAiSession/visibleChatMessages/normalizeQuickEntry/senderProfile/welcomeCardOf/orderCardOf/assetsCardOf/guessCardOf/productsCardOf/handoffCardOf/queueText/normalizeCardUpdate/normalizeTypingEvent/createAiTyping/showChatTime/formatChatTime/mergeImHistory/agentConfirmConflictCard 等），保留既有 `aiCardOf/assetsCouponUrl/splitPrice/pointsText` 兼容导出；新增 `utils/aiImage.ts`（选图校验 + 上传响应解析）。
+- **AI 接口**：`api/im/im.ts` 补齐 `getAiSession / getAiOrders / handoffAi / leaveMessageAi / continueBotAi / feedbackAi / agentConfirmAi / uploadAiImage`，路径按我方后端适配（`/api/ai/*`、`/api/ai/kefu/handoff`、`cancel|refund/decide`、`user/user/uploadImg`），`getAiOrders` 归一 `{ list }`。
+- **聊天页（`pages/im/index.tsx + index.scss`）**：按 Java v6 新布局类体系（`chat-page/chat-head/chat-nav/chat-main/message-scroll/chat-item/msg-row/msg-body/msg-bubble/chat-footer/chat-input-bar/chat-plugin`）整页重写，支持小T接待会话、欢迎卡/猜你想问/快捷入口/服务时间条、正在回复三点、卡片消息与气泡按钮、没人在线留言/继续问小T、代办确认、待发图片（先传后发）、视频进度占位、语音输入（沿用整段上传转写）、新消息浮标、编辑态已读/未读；样式自 Java v6 style 换算（px→2rpx）。
+- **后端消息适配**：Rust 消息（小T `extend.ai` 无 `senderType`、卡片落 `content.card`、数值 `sendTime`、简化 `aiTyping {typing}`、`aiCardUpdate` 无 `shopId`、代办回执无 `order`/`status=submitted`）在页面/接口层归一为 v6 口径。
+- **Rust 补口**：`ContentVO` 增加 `card` 字段（skip_serializing_if none），避免消息列表/发送回执序列化丢弃 AI 卡片。
+- **组件更新**：`AiFeedback` 默认直连 `feedbackAi`（不再要求父级注入 onRate）；`OrderPicker` 改走新 `getAiOrders`；`renderTextWithEmoji.ts` 补 `messageText`（人工旧 HTML 转纯文本）。
+- **校验**：`tsc --noEmit` 全绿；SCSS dart-sass 编译通过（本地 node_modules 缺 SWC 原生绑定，H5 build 交由 CI 验证）。
+
 ## 2026-12-16 · PR #13 工作单落地 main（H5 样式对齐 + 批发 UI 八批）
 
 ### 变更
