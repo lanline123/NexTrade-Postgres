@@ -33,6 +33,7 @@ import { handleDecorateLoadError } from "@/utils/handleDecorateLoadError";
 import { handleLogin } from "@/utils/handleLogin";
 import { t } from "@/utils/i18n";
 import { rpxToStyleLength } from "@/utils/styleLength";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { currentSystemMode, onSystemModeReady, type SystemMode } from "@/utils/systemMode";
 
 import "./index.scss";
@@ -612,7 +613,7 @@ export default function Member() {
                                                 </View>
                                             </View>
                                         )}
-                                        <View className="gap" style={{ height: "16rpx", background: "#f5f6fa" }} />
+                                        <View className="gap" style={{ height: convertInlineRpx("16rpx"), background: "#f5f6fa" }} />
                                         {legacyBanner?.picUrl ? <Advertising data={legacyBanner} /> : null}
                                         {legacyMenuList.length > 0 ? <MyService data={legacyMenuList} menuType={legacyMenuType} /> : null}
                                         <View className="legacy-account">
@@ -697,19 +698,19 @@ export default function Member() {
                 ) : (
                     /* 骨架屏试点：装修配置返回前此前整页空白。用既有 Skeleton 单块组件拼会员页骨架
                        （头像行 + 数据条 + 两组列表块），全站骨架推广与否待本试点效果拍板 */
-                    <View style={{ padding: "30rpx" }}>
-                        <View style={{ display: "flex", alignItems: "center", gap: "24rpx", marginBottom: "30rpx" }}>
+                    <View style={{ padding: convertInlineRpx("30rpx") }}>
+                        <View style={{ display: "flex", alignItems: "center", gap: convertInlineRpx("24rpx"), marginBottom: convertInlineRpx("30rpx") }}>
                             <Skeleton width="120rpx" height="120rpx" animated />
                             <View style={{ flex: 1 }}>
                                 <Skeleton width="40%" height="36rpx" animated />
-                                <View style={{ height: "16rpx" }} />
+                                <View style={{ height: convertInlineRpx("16rpx") }} />
                                 <Skeleton width="65%" height="28rpx" animated />
                             </View>
                         </View>
                         <Skeleton width="100%" height="120rpx" animated />
-                        <View style={{ height: "24rpx" }} />
+                        <View style={{ height: convertInlineRpx("24rpx") }} />
                         <Skeleton width="100%" height="300rpx" animated />
-                        <View style={{ height: "24rpx" }} />
+                        <View style={{ height: convertInlineRpx("24rpx") }} />
                         <Skeleton width="100%" height="300rpx" animated />
                     </View>
                 )}
