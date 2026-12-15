@@ -17,6 +17,7 @@ import type { MaterialCategoryItem, MaterialListFilterResult } from "@/types/sal
 import { copy, getDownloadFileInfo, saveImageToAlbum, saveVideoToAlbum, staticResource } from "@/utils";
 import { imageFormat, pickPic } from "@/utils/format";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { navigateBack } from "@/utils/navigation";
 import { usePageGuards } from "@/utils/pageMixin";
 
@@ -271,7 +272,7 @@ export default function SalesmanMaterial() {
                                     onChange={handleKeywordChange}
                                     onConfirm={handleSearch}
                                     onClear={handleSearchClear}
-                                    customStyle={{ width: "100%", backgroundColor: "#f7f8fa", borderRadius: "12rpx", padding: "10rpx 15rpx" }}
+                                    customStyle={{ width: "100%", backgroundColor: "#f7f8fa", borderRadius: convertInlineRpx("12rpx"), padding: convertInlineRpx("10rpx 15rpx") }}
                                 />
                             </View>
                         </View>
