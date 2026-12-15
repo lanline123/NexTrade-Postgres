@@ -17,6 +17,7 @@ import { isShowB2bPriceText } from "@/utils/b2bPrice";
 import { imageFormat } from "@/utils/format";
 import { isReservationProductType, isSubCardReservationProduct as checkIsSubCardReservationProduct, shouldShowSoldOut } from "@/utils/productSoldOut";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useRegionStore } from "@/store/region";
 import { useConfigStore } from "@/store/config";
 
@@ -1343,7 +1344,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         if (isA3SimpleStyle) return configuredButtonRadius ?? 6;
         return 100;
     })();
-    const specificationFooterStyle = { "--spec-button-radius": `${specificationButtonRadius}rpx` } as any;
+    const specificationFooterStyle = { "--spec-button-radius": convertInlineRpx(`${specificationButtonRadius}rpx`) } as any;
 
     const showBulkPurchaseTab = computeShowBulkPurchaseTab();
     // 预约到店/上门商品，以及未配置头部数量控件的风格，不显示数量选择器。
@@ -1386,9 +1387,10 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
 
     // 弹层高度（旧 v-bind(height) 改为内联 style）
     const popupHeight = isB2B() ? "75vh" : "65vh";
-    const footerOffset = isB2B() && s.current.tabIndex === 1 ? "170rpx" : "100rpx";
+    // 内联 CSS var / calc 中的 rpx 在 Taro H5 不会经 PostCSS 转换，这里统一转 rem。
+    const footerOffset = convertInlineRpx(isB2B() && s.current.tabIndex === 1 ? "170rpx" : "100rpx");
     const specificationHeight = `calc(${popupHeight} - ${footerOffset} - 15px - var(--safe-bottom))`;
-    const specificationPaddingBottom = "20rpx";
+    const specificationPaddingBottom = convertInlineRpx("20rpx");
 
     // ---------- 底部按钮区（对应旧 footer 模板的 v-if/v-else 分支） ----------
     const {
