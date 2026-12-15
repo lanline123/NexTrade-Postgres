@@ -284,7 +284,9 @@ export default function BannerA2({
         return { background: channelFadeBackground(edge, "220rpx", channelPageBg || "#f6f6f6") };
     }, [followBar, channelBarColor, channelBarEdge, channelPageBg]);
 
-    if (picList.length === 0) {
+    // Java：picList.length > 0 || followBar。分频道首页第一个模块跟随频道栏时，
+    // 即使没有轮播图也必须渲染搜索行（频道头部），此前 React 一律 return null 整块消失。
+    if (picList.length === 0 && !followBar) {
         return null;
     }
 
@@ -294,11 +296,13 @@ export default function BannerA2({
             className={`bannerA2 module-ad-con${channelKey ? " bannerA2--channel" : ""}`}
             style={{ "--select-color": selectColor, "--indicator-color": indicatorColor, ...followBarStyle } as Record<string, string>}
         >
-            <View className={`banner-bg${followBar ? " bg-hidden" : ""}`}>
-                {/* className 落 Taro H5 宿主 taro-image-core 承接满幅+模糊样式（原 scss 的 image 元素
-                    选择器在 H5 不命中宿主，背景图曾落默认 320×240 无模糊，2026-11-21 修复） */}
-                <Image className="banner-bg-img" src={currentImageUrl} onLoad={handleImageLoad} />
-            </View>
+            {picList.length > 0 && (
+                <View className={`banner-bg${followBar ? " bg-hidden" : ""}`}>
+                    {/* className 落 Taro H5 宿主 taro-image-core 承接满幅+模糊样式（原 scss 的 image 元素
+                        选择器在 H5 不命中宿主，背景图曾落默认 320×240 无模糊，2026-11-21 修复） */}
+                    <Image className="banner-bg-img" src={currentImageUrl} onLoad={handleImageLoad} />
+                </View>
+            )}
             {!followBar && <View className="bg-gradient" />}
             <View
                 className="banner-box"
@@ -328,7 +332,7 @@ export default function BannerA2({
                                         <View className="search-input" style={searchTnputStyle}>
                                             <View className="search-placeholder">{module.searchContent?.searchText}</View>
                                         </View>
-                                        <ImageSearchEntry color={module.bannerStyle?.searchIconColor} />
+                                        {!isStoreSearch && <ImageSearchEntry color={module.bannerStyle?.searchIconColor} />}
                                     </View>
                                 </View>
                             </View>
