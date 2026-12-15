@@ -1635,7 +1635,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 position="bottom"
                 zIndex={9999}
                 closeable={false}
-                style={{ borderRadius: "10rpx 10rpx 0 0" }}
+                style={{ borderRadius: convertInlineRpx("10rpx 10rpx 0 0") }}
                 onClose={handlePopupClose}
             >
                 <ScrollView
@@ -1774,7 +1774,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                             {isDecoratedHeaderStyle ? (
                                 <Image className="close-img" src={staticResource("order/close.png")} />
                             ) : (
-                                <Text className="iconfont-h5 icon-chacha" style={{ color: "#c8c9cc", fontSize: "42rpx" }} />
+                                <Text className="iconfont-h5 icon-chacha" style={{ color: "#c8c9cc", fontSize: convertInlineRpx("42rpx") }} />
                             )}
                         </View>
                     </View>
