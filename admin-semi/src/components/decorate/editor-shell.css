@@ -188,6 +188,10 @@
   background: #fff;
 }
 .dec-settings-scope .settings-tabs-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
   width: auto;
   max-width: none;
   height: 32px;
@@ -196,11 +200,16 @@
   border-radius: 6px;
   background: #f2f4f7;
   color: #475467;
+  font-family: inherit;
   font-size: 13px;
   line-height: 32px;
   text-align: center;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
+}
+.dec-settings-scope .settings-tabs-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--semi-color-primary);
 }
 .dec-settings-scope .settings-tabs-item:hover {
   background: #e9edf3;

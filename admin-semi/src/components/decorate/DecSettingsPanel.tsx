@@ -49,15 +49,33 @@ export default function DecSettingsPanel({
                 {extra}
             </div>
             {tabs && tabs.length > 0 ? (
-                <div className="settings-tabs-nav">
-                    {tabs.map((tab) => (
-                        <div
+                <div className="settings-tabs-nav" role="tablist" aria-label={typeof title === "string" ? title : undefined}>
+                    {tabs.map((tab, index) => (
+                        <button
+                            type="button"
+                            role="tab"
                             key={tab.key}
                             className={`settings-tabs-item${tab.key === activeTab ? " active" : ""}`}
+                            aria-selected={tab.key === activeTab}
+                            tabIndex={tab.key === activeTab ? 0 : -1}
                             onClick={() => onTabChange?.(tab.key)}
+                            onKeyDown={(e) => {
+                                let next = index;
+                                if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+                                else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+                                else if (e.key === "Home") next = 0;
+                                else if (e.key === "End") next = tabs.length - 1;
+                                else return;
+                                e.preventDefault();
+                                onTabChange?.(tabs[next].key);
+                                window.requestAnimationFrame(() => {
+                                    const group = e.currentTarget.parentElement;
+                                    (group?.children[next] as HTMLElement | undefined)?.focus();
+                                });
+                            }}
                         >
                             {tab.label}
-                        </div>
+                        </button>
                     ))}
                 </div>
             ) : null}
