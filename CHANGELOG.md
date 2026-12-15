@@ -1,3 +1,13 @@
+## 2026-12-16 · H5 批发 UI 第四批（WholesaleSkuPopup 弹层 + 详情页/列表宿主接线）
+
+### 变更
+
+- **WholesaleSkuPopup**（`uniapp-react/src/components/wholesale/WholesaleSkuPopup.tsx + .scss`，自 Java 1342 行组件等价移植）：顶部商品缩略图+多档价横滑（选中命中档主题色，单档区间/多档阶梯）；前 N-1 维图块标签选择（首维选项已选角标）；末维 SKU 列表（缩略图已选角标、当前档单价、库存文案、WholesaleStepper 步进）；实时合计「已选 K 款 J 个 / 商品金额」（`product/product/getProductAmount` 防抖 200ms）；命中档判定混批总额或当前 SKU 数量；`display-change` 广播展示模型给详情页价表；本地校验起批量/倍数（`isMoqMet`/`isMultipleValid`，错误码 5300 段不带 `[错误]` 前缀）；加车 `cart/cart/addToCart` 一次带 `skuItem` 数组 + 刷新角标 + `add-success`；`listMode` 双按钮（批量加车/立即购买），详情态单确定（`handleShowPopup(isQuick)` 决定）。
+- **立即购买口径差异（已标注）**：React 结算页尚无 Java v6 的 `buyNow` query 体系，弹层立即购买沿用现网 `components/product/buy` 的 `isQuick: 1` 加车 + `/pages/order/check?flowType=` 跳转。
+- **WholesaleListSpec**（`components/wholesale/WholesaleListSpec.tsx`）：列表页宿主，`productId` 变更拉详情；无 `wholesalePriceList` 时 `onLoadEnd({ wholesale: false })` 供回退零售。
+- **商品详情页切换**（`pages/product/index.tsx`）：批发态唤起 `WholesaleSkuPopup`（规格/开团入口短路批发弹层）、价表传 `wholesaleDisplayModel`（随弹层选中规格联动）；移除上一批「零售规格弹层兜底」，恢复 `!isWholesaleMode` 互斥。
+- **校验**：`tsc --noEmit` 全绿；弹层 SCSS dart-sass 编译通过。
+
 ## 2026-12-16 · H5 批发 UI 第三批（数量核心 + WholesaleStepper / WholesaleCartStepper）
 
 ### 变更

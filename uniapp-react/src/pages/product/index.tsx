@@ -9,6 +9,7 @@ import ProductImg from "./src/productImg";
 import ProductImgDecorate from "./src/productImgDecorate";
 import ProductTitleInfo, { type ProductTitleInfoRef } from "./src/productTitleInfo";
 import WholesalePriceTable from "@/components/wholesale/WholesalePriceTable";
+import WholesaleSkuPopup, { type WholesaleSkuPopupRef } from "@/components/wholesale/WholesaleSkuPopup";
 import { useWholesale } from "./composables/useWholesale";
 import { useWholesaleStore } from "@/store/wholesale";
 import ProductComment from "./src/productComment";
@@ -140,6 +141,7 @@ export default function ProductIndex() {
     // ===== 页面级状态 =====
     const [type, typeRef, setTypeBoth] = useStateWithRef("");
     const specificationRef = useRef<SpecificationRef | null>(null);
+    const wholesaleSkuRef = useRef<WholesaleSkuPopupRef | null>(null);
     const titleInfoRef = useRef<ProductTitleInfoRef | null>(null);
     const layoutRef = useRef<TigLayoutRef | null>(null);
     const actionBarRef = useRef<ProductActionBarRef | null>(null);
@@ -312,10 +314,14 @@ export default function ProductIndex() {
     wholesaleRef.current = wholesale;
     const {
         wholesalePriceList,
+        wholesaleProductPriceMode,
+        wholesaleBuyRule,
         wholesaleBuyRuleLoaded,
         wholesaleDisplayModel,
+        setWholesaleDisplayModel,
         wholesaleRetailMax,
-        wholesaleMoq
+        wholesaleMoq,
+        onWholesaleAddSuccess
     } = wholesale;
 
     // 优惠行只按「能渲染出可见标签」的促销条目判定存在（与瀑布流卡 / productTitleInfo 同口径，
@@ -504,6 +510,10 @@ export default function ProductIndex() {
      * @param isQuick true=立即购买（加车后进结算页）；其余（含点击事件对象）=加入购物车
      */
     const onShowSpecification = (_isQuick?: unknown) => {
+        if (isWholesaleMode) {
+            wholesaleSkuRef.current?.handleShowPopup(_isQuick === true);
+            return;
+        }
         showSpecification();
     };
 
@@ -511,6 +521,10 @@ export default function ProductIndex() {
      * @description 开团入口：批发态短路唤起批发弹层（批发不参与拼团开团，退化为加购），否则委托零售开团
      */
     const onShowGrouponPopup = () => {
+        if (isWholesaleMode) {
+            wholesaleSkuRef.current?.handleShowPopup(false);
+            return;
+        }
         showGrouponPopup();
     };
 
@@ -1471,9 +1485,22 @@ export default function ProductIndex() {
                             onToCart={() => toPage(userToken ? "/pages/cartJump/index" : "/pages/cart/index")}
                         />
 
-                        {/* TODO(wholesale-popup)：WholesaleSkuPopup 未移植前保留零售规格弹层兜底，避免批发态下单入口无响应；
-                            弹层移植后按 Java 口径改回 !isWholesaleMode 才渲染 */}
-                        {(
+                        {isWholesaleMode && (
+                            <WholesaleSkuPopup
+                                ref={wholesaleSkuRef}
+                                product={product}
+                                skuList={detail.skuList || []}
+                                attrList={attrList}
+                                priceList={wholesalePriceList}
+                                currentGradeId={useWholesaleStore.getState().identity.gradeId}
+                                wholesalePriceMode={wholesaleProductPriceMode}
+                                buyRule={wholesaleBuyRule}
+                                onDisplayChange={setWholesaleDisplayModel}
+                                onAddSuccess={onWholesaleAddSuccess}
+                            />
+                        )}
+
+                        {!isWholesaleMode && (
                             <Specification
                                 ref={specificationRef}
                                 productId={Number(specificationId)}
