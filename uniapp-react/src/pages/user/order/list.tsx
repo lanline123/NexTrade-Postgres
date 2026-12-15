@@ -113,9 +113,10 @@ export default function OrderList() {
         .toLowerCase()
         .includes("zh");
     const shouldTabsScrollable = isNonChinese || windowWidth <= 390;
-    const tabTextStyle = {
-        padding: windowWidth <= 375 ? "0 4rpx" : windowWidth <= 390 ? "0 8rpx" : "0 12rpx"
-    };
+    // Taro H5 的 React 内联 style 不会把字符串 rpx 转成 px（实测 padding 被浏览器丢弃，
+    // 五个页签紧贴成「全部订单待支付…」）。这里按 750 设计宽显式换算为设备 px。
+    const tabPaddingPx = ((windowWidth <= 375 ? 4 : windowWidth <= 390 ? 8 : 12) * windowWidth) / 750;
+    const tabTextStyle = { padding: `0 ${tabPaddingPx.toFixed(2)}px` };
 
     // 次卡子订单
     const isSubCard = (item: OrderListFilterResult) => {
