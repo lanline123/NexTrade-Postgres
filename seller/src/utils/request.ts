@@ -4,6 +4,7 @@ import { useI18nStore } from "@/store/i18n";
 import { getSecret } from "@/utils/crypto";
 import { TOKEN_KEY, ADMIN_TYPE_KEY, SHOP_ID_KEY } from "@/utils/storage";
 import { currentFullPath } from "@/utils/index";
+import { gotoServiceUnavailable, isUnavailableStatus } from "@/utils/serviceUnavailable";
 
 export interface RequestOptions {
     url: string;
@@ -90,6 +91,12 @@ export function request<T = any>(options: RequestOptions): Promise<T> {
             header,
             success: (res: any) => {
                 if (options.requestKey) pendingRequests.delete(options.requestKey);
+                // 服务不可达（网关 502/503/504）：切独立提示页，业务错误不走这里
+                if (isUnavailableStatus(res.statusCode)) {
+                    gotoServiceUnavailable();
+                    reject({ code: res.statusCode, message: "服务暂时不可用", data: null });
+                    return;
+                }
                 const body = res.data;
                 if (body.code !== 0) {
                     if (body.code === 401 && !options.noSkipLogin) {
@@ -106,6 +113,8 @@ export function request<T = any>(options: RequestOptions): Promise<T> {
                 if (err && err.errMsg && err.errMsg.indexOf("abort") !== -1) {
                     reject({ code: -1, message: "请求已取消", data: null });
                 } else {
+                    // 网络失败 / 超时：服务不可达，切独立提示页
+                    gotoServiceUnavailable();
                     reject(err);
                 }
             }

@@ -13,6 +13,7 @@ import { isOverseas } from "@/utils";
 
 import { installInlineRpxH5 } from "@/utils/inlineRpxH5";
 import TwoFactorStepUpModal from "@/components/TwoFactorStepUpModal";
+import ServiceUnavailableOverlay from "@/components/ServiceUnavailableOverlay";
 
 import "./app.scss";
 // 全局装修样式（.module-ad-con 布局等）+ iconfont，自旧 App.vue 的 @import 平移
@@ -91,7 +92,14 @@ function App({ children }: PropsWithChildren<any>) {
 
     // children 即当前渲染的页面；双因素 step-up 弹窗全局挂载（5010 时唤起）
     // 本文件为 .ts，用 createElement 而非 JSX
-    return createElement(Fragment, null, children, createElement(TwoFactorStepUpModal));
+    return createElement(
+        Fragment,
+        null,
+        children,
+        createElement(TwoFactorStepUpModal),
+        // 服务不可用整页提示（我方新增）：接口不可达时覆盖全屏
+        createElement(ServiceUnavailableOverlay)
+    );
 }
 
 export default App;

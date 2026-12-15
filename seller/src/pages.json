@@ -89,6 +89,12 @@
             "path": "pages/404"
         },
         {
+            "path": "pages/serviceUnavailable/index",
+            "style": {
+                "navigationStyle": "custom"
+            }
+        },
+        {
             "path": "pages/coupon/list"
         },
         {

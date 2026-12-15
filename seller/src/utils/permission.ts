@@ -4,7 +4,14 @@ import { useAuthorityStore } from "@/store/authority";
 import { TOKEN_KEY, IDENTITY_READY_KEY, SHOP_ID_KEY } from "@/utils/storage";
 
 // 免登录白名单 4 页
-export const whiteList = ["/pages/login/index", "/pages/login/selectShop", "/pages/404", "/pages/webviewPage/index"];
+export const whiteList = [
+    "/pages/login/index",
+    "/pages/login/selectShop",
+    "/pages/404",
+    "/pages/webviewPage/index",
+    // 服务不可用提示页（我方新增）：接口挂时免登录可达
+    "/pages/serviceUnavailable/index"
+];
 
 // 10 页 authoritySn 权限门（任一命中放行）
 export const pageAuthMap: Record<string, string | string[]> = {

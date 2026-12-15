@@ -11,6 +11,7 @@ import {
     TWO_FACTOR_REQUIRED_CODE,
     TWO_FACTOR_STEP_UP_HEADER
 } from "@/utils/twoFactorStepUp";
+import { isUnavailableStatus, notifyServiceUnavailable } from "@/utils/serviceUnavailable";
 
 export { baseUrl };
 
@@ -122,6 +123,12 @@ export default function request<T extends ResponseData>(config: RequestConfig): 
                 if (config.requestKey) {
                     activeRequests.delete(config.requestKey);
                 }
+                // 服务不可达（网关 502/503/504）：整页提示，业务错误不走这里
+                if (isUnavailableStatus(response.statusCode)) {
+                    notifyServiceUnavailable();
+                    reject({ code: response.statusCode, message: t("服务暂时不可用"), data: null });
+                    return;
+                }
                 const data = response.data as T;
                 // 双因素 step-up（原版有 · v6.0.1）：5010 时弹窗收集验证码，
                 // 换取单次凭证后带头重试原请求一次；取消则按原错误拒绝。
@@ -182,6 +189,8 @@ export default function request<T extends ResponseData>(config: RequestConfig): 
                 if (err && err.errMsg && err.errMsg.indexOf("abort") !== -1) {
                     reject({ code: -1, message: t("请求已取消"), data: null });
                 } else {
+                    // 网络失败 / 超时：服务不可达，整页提示
+                    notifyServiceUnavailable();
                     reject(err);
                 }
             }

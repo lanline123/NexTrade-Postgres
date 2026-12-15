@@ -1,0 +1,128 @@
+/* 服务不可用整页提示（我方新增）：现代化居中布局、柔和渐变与光晕、
+   状态点呼吸动画。仅 H5 覆盖层使用，不依赖接口数据。 */
+.service-unavailable {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48rpx;
+    box-sizing: border-box;
+    background: linear-gradient(160deg, #f7f9ff 0%, #eef3ff 55%, #e8efff 100%);
+    overflow: hidden;
+
+    &__glow {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(60rpx);
+        pointer-events: none;
+
+        &--one {
+            width: 520rpx;
+            height: 520rpx;
+            top: -180rpx;
+            right: -140rpx;
+            background: rgba(96, 140, 255, 0.28);
+        }
+
+        &--two {
+            width: 460rpx;
+            height: 460rpx;
+            bottom: -160rpx;
+            left: -160rpx;
+            background: rgba(120, 200, 255, 0.22);
+        }
+    }
+
+    &__card {
+        position: relative;
+        width: 100%;
+        max-width: 640rpx;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    &__icon {
+        width: 168rpx;
+        height: 168rpx;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.85);
+        box-shadow: 0 24rpx 64rpx rgba(61, 94, 254, 0.16);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 48rpx;
+    }
+
+    &__icon-img {
+        width: 88rpx;
+        height: 88rpx;
+    }
+
+    &__title {
+        font-size: 44rpx;
+        font-weight: 600;
+        color: #1c2440;
+        letter-spacing: 1rpx;
+    }
+
+    &__subtitle {
+        margin-top: 20rpx;
+        font-size: 28rpx;
+        line-height: 1.6;
+        color: #6b7694;
+    }
+
+    &__status {
+        margin-top: 40rpx;
+        display: flex;
+        align-items: center;
+        gap: 14rpx;
+        font-size: 26rpx;
+        color: #8a94b5;
+    }
+
+    &__dot {
+        width: 16rpx;
+        height: 16rpx;
+        border-radius: 50%;
+        background: #f5a623;
+        animation: service-unavailable-breathe 1.6s ease-in-out infinite;
+    }
+
+    &__button {
+        margin-top: 56rpx;
+        min-width: 360rpx;
+        height: 92rpx;
+        padding: 0 56rpx;
+        border: none;
+        border-radius: 46rpx;
+        background: linear-gradient(90deg, #3d5efe 0%, #5b8cff 100%);
+        box-shadow: 0 18rpx 40rpx rgba(61, 94, 254, 0.32);
+        color: #ffffff;
+        font-size: 30rpx;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        &--disabled {
+            opacity: 0.65;
+        }
+    }
+}
+
+@keyframes service-unavailable-breathe {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.35;
+        transform: scale(0.78);
+    }
+}
