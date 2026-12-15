@@ -91,12 +91,10 @@ export default function PayStatus() {
         return hexToRgba(themeStyle["--general"], 0.1);
     }, [themeStyle, hexToRgba]);
 
-    const btnActiveStyle = { backgroundColor: primaryBg } as any;
-
     return (
         <TigLayout>
             {!isLoading && (
-                <View className="pay-status">
+                <View className="pay-status" style={{ "--pay-status-primary-bg": primaryBg } as any}>
                     {resultState === "success" && (
                         <View className="pay-status-content">
                             <View className="status-content">
@@ -163,7 +161,7 @@ export default function PayStatus() {
                             <View className="error-title">{t("支付结果暂未确认")}</View>
                             <View className="error-desc">{t("请重新加载，或前往订单列表查看最新状态")}</View>
                             <View className="error-btns">
-                                <View className="error-btn primary" style={btnActiveStyle} onClick={retryPayResult}>
+                                <View className="error-btn primary" onClick={retryPayResult}>
                                     {t("重新加载")}
                                 </View>
                                 <View className="error-btn" onClick={() => redirect({ url: "/pages/user/order/list" })}>

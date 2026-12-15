@@ -71,8 +71,8 @@
                     border-color: var(--general);
 
                     &:active {
-                        /* 旧 v-bind(primaryBg) → 内联 style（active 态背景，payStatus.tsx btnActiveStyle） */
-                        background-color: rgba(0, 0, 0, 0.02);
+                        /* 旧 v-bind(primaryBg)：根节点注入主题派生色变量，仅按压态生效 */
+                        background-color: var(--pay-status-primary-bg);
                     }
                 }
             }
@@ -137,8 +137,8 @@
                     border-color: var(--general);
 
                     &:active {
-                        /* 旧 v-bind(primaryBg) → 内联 style（payStatus.tsx btnActiveStyle） */
-                        background-color: rgba(0, 0, 0, 0.02);
+                        /* 旧 v-bind(primaryBg)：根节点注入主题派生色变量，仅按压态生效 */
+                        background-color: var(--pay-status-primary-bg);
                     }
                 }
             }

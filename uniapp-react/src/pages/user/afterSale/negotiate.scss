@@ -1,7 +1,8 @@
 .negotiate {
     padding: 30rpx 30rpx;
     .negotiate-item {
-        width: 88vw;
+        width: 84%;
+        box-sizing: border-box;
         background-color: #fff;
         border-radius: 10rpx;
         padding: 20rpx 30rpx 20rpx 20rpx;
@@ -11,13 +12,16 @@
         .negotiate-item-title {
             border-bottom: 1rpx solid #0000001f;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
+            row-gap: 8rpx;
             padding-bottom: 15rpx;
             font-size: 28rpx;
 
             .negotiate-title-text {
                 font-weight: bold;
                 padding-right: 30rpx;
+                overflow-wrap: anywhere;
             }
 
             .negotiate-title-time {
@@ -37,6 +41,7 @@
                 font-size: 24rpx;
                 color: #4e504b;
                 padding-top: 20rpx;
+                overflow-wrap: anywhere;
             }
 
             .negotiate-pics {
@@ -69,31 +74,32 @@
     }
 }
 .store {
+    margin-right: auto;
+    margin-left: 20rpx;
     .triangle {
         width: 0;
         height: 0;
-        border-left: 18rpx solid transparent;
-        border-right: 18rpx solid transparent;
-        border-bottom: 24rpx solid #fff;
+        border-top: 12rpx solid transparent;
+        border-bottom: 12rpx solid transparent;
+        border-right: 18rpx solid #fff;
         position: absolute;
         top: 28rpx;
-        left: -26rpx;
-        transform: rotate(270deg);
+        left: -18rpx;
     }
 }
 
 .user {
-    left: 30rpx;
+    margin-left: auto;
+    margin-right: 20rpx;
     .triangle {
         width: 0;
         height: 0;
-        border-left: 18rpx solid transparent;
-        border-right: 18rpx solid transparent;
-        border-bottom: 24rpx solid #b2e56e;
+        border-top: 12rpx solid transparent;
+        border-bottom: 12rpx solid transparent;
+        border-left: 18rpx solid #b2e56e;
         position: absolute;
         top: 28rpx;
-        right: -26rpx;
-        transform: rotate(90deg);
+        right: -18rpx;
     }
 }
 
