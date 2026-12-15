@@ -93,6 +93,32 @@ export function channelFadeBackground(edge: ChannelBarEdge, fade: string, pageBg
 /** 频道栏渐变角度默认值：从上到下 */
 export const CHANNEL_GRADIENT_ANGLE_DEFAULT = 180;
 
+/** Java channelBarGradient：按配置角度从频道色渐变到结束色 */
+export function channelBarGradient(color: string, end: string, angle: number): string {
+    return `linear-gradient(${angle}deg, ${color}, ${end})`;
+}
+
+/** 频道色是否偏黄（色相 30°–80° 且不过灰/过暗），用于角标反色 */
+export function isYellowish(color: string): boolean {
+    const rgb = parseColor(color);
+    if (!rgb) return false;
+    const [r, g, b] = rgb.map((v) => v / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    if (d === 0) return false;
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    return h >= 30 && h <= 80 && s >= 0.25 && l >= 0.35;
+}
+
+/** Java channelBadgeStyle：默认黄底棕字；偏黄频道栏改白底 + 频道色文字 */
+export function channelBadgeStyle(barColor: string): { background: string; color: string } | undefined {
+    return isYellowish(barColor) ? { background: "#ffffff", color: barColor } : undefined;
+}
+
 /** 渐变角度取 0–360 的整数；没设置或不是数字时用默认值 */
 export function normalizeGradientAngle(raw: unknown): number {
     if (raw === undefined || raw === null || raw === "") return CHANNEL_GRADIENT_ANGLE_DEFAULT;

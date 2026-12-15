@@ -373,6 +373,9 @@ export default function Index() {
                                     <ChannelBar
                                         channel={channel}
                                         activeKey={activeChannel}
+                                        edge={channelCtx?.barEdge || null}
+                                        // 预览提示 fixed 高度 100rpx；频道栏外边距与 sticky top 同时避让
+                                        offsetTop={previewId > 0 ? (100 * (Taro.getWindowInfo().windowWidth || 375)) / 750 : 0}
                                         onSwitch={(key) => {
                                             setActiveChannel(key);
                                             Taro.setStorageSync("homeChannel", key);
