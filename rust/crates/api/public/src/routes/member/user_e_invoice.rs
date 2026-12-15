@@ -1,4 +1,4 @@
-//! Java v6 电子发票公开契约（member::user_e_invoice）——标题库 5 端点首批。
+//! Java v6 电子发票公开契约（member::user_e_invoice）——标题库 + 申请提交首批。
 //!
 //! 路由对齐 Java `api/user/eInvoice.ts` 的 `user/invoice/title/*` 新契约；
 //! 持久化复用现有 `user_invoice_title`（006 迁移）与 `UserInvoiceTitleService`，
@@ -7,8 +7,9 @@
 //! - v6 `companyBank/companyAccount` ↔ 旧 `bankName/bankAccount`；
 //! - Java v6 的 `mobile/email` 抬头字段当前库无列，先返回空串（不伪造）。
 //!
-//! 注意：`user/invoice/apply/*` 申请聚合与提交/撤回/更正不在本文件范围，
-//! 后续批次继续按 v6 `InvoiceApply/InvoicePreview/InvoiceCandidate` 契约实现。
+//! `apply/submit` 复用 `ParcelInvoiceService::create_merged_invoice`（v6 单/多订单同入口）；
+//! `apply/submitRecharge` 复用 `InvoiceChainService::create_recharge_invoice`。
+//! 注意：申请列表/详情/预览/修改/撤回/更正仍待后续批次按 v6 契约实现。
 
 use axum::{
     extract::State,
@@ -22,7 +23,7 @@ use nextrade_security::web::{ok, ApiResult, AuthUser};
 
 use crate::PublicState;
 
-const ROUTE_TABLE: [(&str, &str, &str); 5] = [
+const ROUTE_TABLE: [(&str, &str, &str); 7] = [
     (
         "GET",
         "/user/invoice/title/list",
@@ -48,6 +49,16 @@ const ROUTE_TABLE: [(&str, &str, &str); 5] = [
         "/user/invoice/title/setDefault",
         "EInvoiceTitleController.setDefault",
     ),
+    (
+        "POST",
+        "/user/invoice/apply/submit",
+        "EInvoiceApplyController.submit",
+    ),
+    (
+        "POST",
+        "/user/invoice/apply/submitRecharge",
+        "EInvoiceApplyController.submitRecharge",
+    ),
 ];
 
 pub fn routes(state: &PublicState) -> Router<PublicState> {
@@ -57,6 +68,8 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
         .route("/user/invoice/title/update", post(update))
         .route("/user/invoice/title/del", post(del))
         .route("/user/invoice/title/setDefault", post(set_default))
+        .route("/user/invoice/apply/submit", post(submit))
+        .route("/user/invoice/apply/submitRecharge", post(submit_recharge))
         .layer(axum::middleware::from_fn_with_state(
             state.jwt.clone(),
             nextrade_security::web::require_auth,
@@ -152,6 +165,82 @@ struct TitleIdParam {
     title_id: Option<i32>,
 }
 
+/// v6 `InvoiceBuyer & { orderIds }` / `InvoiceBuyer & { rechargeOrderId }`。
+/// 前端字段为 receiveEmail/receiveMobile；两条提交路径共用本入参。
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct EInvoiceSubmitParam {
+    order_ids: Vec<i32>,
+    recharge_order_id: Option<i32>,
+    invoice_type: Option<i32>,
+    title_type: Option<i32>,
+    company_name: Option<String>,
+    company_code: Option<String>,
+    company_address: Option<String>,
+    company_phone: Option<String>,
+    company_bank: Option<String>,
+    company_account: Option<String>,
+    receive_email: Option<String>,
+    receive_mobile: Option<String>,
+    #[serde(alias = "email")]
+    buyer_email: Option<String>,
+    #[serde(alias = "mobile")]
+    buyer_mobile: Option<String>,
+    buyer_title_id: Option<i32>,
+}
+
+impl EInvoiceSubmitParam {
+    fn email(&self) -> Option<String> {
+        self.receive_email
+            .clone()
+            .or_else(|| self.buyer_email.clone())
+    }
+
+    fn mobile(&self) -> Option<String> {
+        self.receive_mobile
+            .clone()
+            .or_else(|| self.buyer_mobile.clone())
+    }
+
+    fn into_merged(self) -> nextrade_services::trade::parcel_invoice::MergedInvoiceParam {
+        let email = self.email();
+        let mobile = self.mobile();
+        nextrade_services::trade::parcel_invoice::MergedInvoiceParam {
+            order_ids: self.order_ids,
+            invoice_type: self.invoice_type,
+            title_type: self.title_type,
+            company_name: self.company_name,
+            company_code: self.company_code,
+            company_address: self.company_address,
+            company_phone: self.company_phone,
+            company_bank: self.company_bank,
+            company_account: self.company_account,
+            invoice_content: None,
+            mobile,
+            email,
+        }
+    }
+
+    fn into_recharge(self) -> nextrade_services::trade::invoice_chain::RechargeInvoiceParam {
+        let email = self.email();
+        let mobile = self.mobile();
+        nextrade_services::trade::invoice_chain::RechargeInvoiceParam {
+            recharge_order_id: self.recharge_order_id.unwrap_or(0),
+            invoice_type: self.invoice_type,
+            title_type: self.title_type,
+            company_name: self.company_name,
+            company_code: self.company_code,
+            company_address: self.company_address,
+            company_phone: self.company_phone,
+            company_bank: self.company_bank,
+            company_account: self.company_account,
+            invoice_content: None,
+            mobile,
+            email,
+        }
+    }
+}
+
 async fn list(
     State(state): State<PublicState>,
     Extension(auth): Extension<AuthUser>,
@@ -211,6 +300,31 @@ async fn set_default(
     ok(())
 }
 
+async fn submit(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<EInvoiceSubmitParam>,
+) -> ApiResult<i32> {
+    let result = state
+        .trade
+        .parcel_invoice
+        .create_merged_invoice(auth.id, &param.into_merged())
+        .await?;
+    ok(result.apply_id)
+}
+
+async fn submit_recharge(
+    State(state): State<PublicState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(param): Json<EInvoiceSubmitParam>,
+) -> ApiResult<i32> {
+    ok(state
+        .trade
+        .invoice_chain
+        .create_recharge_invoice(auth.id, &param.into_recharge())
+        .await?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,11 +332,13 @@ mod tests {
     #[test]
     fn routes_match_v6_title_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 5);
+        assert_eq!(docs.len(), 7);
         assert_eq!(docs[0].method, "GET");
         assert_eq!(docs[0].path, "/api/user/invoice/title/list");
         assert_eq!(docs[1].path, "/api/user/invoice/title/create");
         assert_eq!(docs[4].path, "/api/user/invoice/title/setDefault");
+        assert_eq!(docs[5].path, "/api/user/invoice/apply/submit");
+        assert_eq!(docs[6].path, "/api/user/invoice/apply/submitRecharge");
     }
 
     #[test]
@@ -257,5 +373,22 @@ mod tests {
         assert_eq!(p.title_id, Some(9));
         assert_eq!(p.company_bank.as_deref(), Some("旧银行"));
         assert_eq!(p.company_account.as_deref(), Some("旧账号"));
+    }
+
+    #[test]
+    fn submit_buyer_maps_to_merged_and_recharge_params() {
+        let p: EInvoiceSubmitParam = serde_json::from_value(serde_json::json!({
+            "orderIds": [11, 12], "invoiceType": 1, "titleType": 2,
+            "companyName": "示例公司", "receiveEmail": "a@example.com",
+            "receiveMobile": "13800000000"
+        }))
+        .unwrap();
+        let merged = p.clone().into_merged();
+        assert_eq!(merged.order_ids, vec![11, 12]);
+        assert_eq!(merged.email.as_deref(), Some("a@example.com"));
+        assert_eq!(merged.mobile.as_deref(), Some("13800000000"));
+        let recharge = p.into_recharge();
+        assert_eq!(recharge.recharge_order_id, 0);
+        assert_eq!(recharge.company_name.as_deref(), Some("示例公司"));
     }
 }
