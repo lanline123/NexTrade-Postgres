@@ -1,3 +1,10 @@
+## 2026-12-15 · admin/POS「服务暂时不可用」独立提示页
+
+### 变更
+
+- **不可用提示页**：admin-semi 与 pos-semi 新增全屏独立提示页（现代化居中卡片、柔和渐变光晕、状态点呼吸动画、内联 SVG 图标），文案「服务暂时不可用 / 后台服务正在恢复中，请稍后再试」，10 秒自动重试倒计时 +「立即重试」按钮，探活（`/adminapi/common/csrf/create`）成功后刷新回原页面；提示页本身不依赖接口数据渲染。
+- **触发口径**：请求层统一守卫（各端 `src/serviceUnavailable.ts` 的 `fetchWithUnavailableGuard`）——adminapi 请求网络失败、网关 502/503/504、超时（普通请求 30 秒，导出/上传不设超时只做状态与网络守卫）时整页接管；业务错误（4xx、业务 code 非 0、401 登录过期跳登录、双因素 5010）保持原有处理不误伤。admin 全部 api.ts 出口（登录/验证码/双因素/apiGet/apiPost/apiPut/apiDelete/导出/上传/step-up）与 POS 统一 request 均已接入。
+
 ## 2026-12-15 · 前端域名适配 shop.recy.cc 单域名子路径（PC/H5/admin/POS 重打）
 
 ### 变更

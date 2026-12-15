@@ -10,6 +10,7 @@ import { I18nProvider } from './i18n';
 import { applyAppearance, getStoredAppearance } from './theme';
 import { applyCachedAdminFont } from './fontRegistry';
 import { setupToast } from './framework/toastConfig';
+import ServiceUnavailableGate from './components/ServiceUnavailableGate';
 
 /**
  * 首帧就把外观（主题色 --primary / --primary-soft）落到 <html> 上。
@@ -34,6 +35,7 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <I18nProvider>
       <App />
+      <ServiceUnavailableGate />
     </I18nProvider>
   </React.StrictMode>,
 );

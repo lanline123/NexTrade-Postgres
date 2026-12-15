@@ -1,5 +1,7 @@
 const API_BASE = '/adminapi';
 
+import { fetchWithUnavailableGuard } from './serviceUnavailable';
+
 export class ApiError extends Error {
   readonly code: number;
 
@@ -37,7 +39,7 @@ function requestHeaders(): Record<string, string> {
 }
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, query?: Query): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}${buildQuery(query)}`, {
+  const res = await fetchWithUnavailableGuard(`${API_BASE}${path}${buildQuery(query)}`, {
     method,
     headers: requestHeaders(),
     body: body === undefined ? undefined : JSON.stringify(body),

@@ -1,6 +1,7 @@
 const API_BASE = '/adminapi';
 
 import { invalidateRefDataForApi } from './refData';
+import { fetchWithUnavailableGuard } from './serviceUnavailable';
 
 export interface LoginResult {
   token: string;
@@ -63,7 +64,7 @@ async function readJson(res: Response) {
 }
 
 export async function getCsrfToken(): Promise<string> {
-  const res = await fetch(`${API_BASE}/common/csrf/create`, {
+  const res = await fetchWithUnavailableGuard(`${API_BASE}/common/csrf/create`, {
     credentials: 'include',
   });
   const json = await readJson(res);
@@ -86,7 +87,7 @@ export class LoginApiError extends Error {
 
 export async function login(username: string, password: string, captchaVerification?: string): Promise<LoginResult> {
   const csrf = await getCsrfToken();
-  const res = await fetch(`${API_BASE}/login/signin`, {
+  const res = await fetchWithUnavailableGuard(`${API_BASE}/login/signin`, {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -110,7 +111,7 @@ export async function login(username: string, password: string, captchaVerificat
 
 /** 发送后台登录短信验证码（event=login）。 */
 export async function sendMobileCode(mobile: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/login/sendMobileCode`, {
+  const res = await fetchWithUnavailableGuard(`${API_BASE}/login/sendMobileCode`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -125,7 +126,7 @@ export async function sendMobileCode(mobile: string): Promise<void> {
 /** 后台手机验证码登录。 */
 export async function loginMobile(mobile: string, mobileCode: string): Promise<LoginResult> {
   const csrf = await getCsrfToken();
-  const res = await fetch(`${API_BASE}/login/mobileSignin`, {
+  const res = await fetchWithUnavailableGuard(`${API_BASE}/login/mobileSignin`, {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -148,7 +149,7 @@ export async function loginTwoFactorVerify(
   codeType: 'totp' | 'backup',
 ): Promise<LoginResult> {
   const csrf = await getCsrfToken();
-  const res = await fetch(`${API_BASE}/login/twoFactorVerify`, {
+  const res = await fetchWithUnavailableGuard(`${API_BASE}/login/twoFactorVerify`, {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -228,7 +229,7 @@ export async function apiGet<T>(path: string, params?: Record<string, unknown>):
     }
   });
   const suffix = query.toString() ? `?${query.toString()}` : '';
-  const res = await fetch(`${resolveBase(basePath)}${basePath}${suffix}`, {
+  const res = await fetchWithUnavailableGuard(`${resolveBase(basePath)}${basePath}${suffix}`, {
     headers: requestHeaders(basePath, {
       Authorization: `Bearer ${getToken()}`,
       ...getContextHeaders(),
@@ -251,7 +252,7 @@ async function requestStepUpCredential(): Promise<string | null> {
   if (!stepUpHandler) return null;
   const input = await stepUpHandler();
   if (!input) return null;
-  const res = await fetch(`${API_BASE}/authority/adminUser/twoFactor/stepUp`, {
+  const res = await fetchWithUnavailableGuard(`${API_BASE}/authority/adminUser/twoFactor/stepUp`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -270,7 +271,7 @@ async function requestStepUpCredential(): Promise<string | null> {
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   if (!path.startsWith('/')) path = `/${path}`;
   const doFetch = (extra: Record<string, string>) =>
-    fetch(`${resolveBase(path)}${path}`, {
+    fetchWithUnavailableGuard(`${resolveBase(path)}${path}`, {
       method: 'POST',
       headers: requestHeaders(path, {
         'Content-Type': 'application/json',
@@ -305,7 +306,7 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
   if (!path.startsWith('/')) path = `/${path}`;
   const doFetch = (extra: Record<string, string>) =>
-    fetch(`${resolveBase(path)}${path}`, {
+    fetchWithUnavailableGuard(`${resolveBase(path)}${path}`, {
       method: 'PUT',
       headers: requestHeaders(path, {
         'Content-Type': 'application/json',
@@ -340,7 +341,7 @@ export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
 export async function apiDelete<T>(path: string): Promise<T> {
   if (!path.startsWith('/')) path = `/${path}`;
   const doFetch = (extra: Record<string, string>) =>
-    fetch(`${resolveBase(path)}${path}`, {
+    fetchWithUnavailableGuard(`${resolveBase(path)}${path}`, {
       method: 'DELETE',
       headers: requestHeaders(path, {
         Authorization: `Bearer ${getToken()}`,
@@ -378,12 +379,16 @@ export async function apiDownload(path: string, params?: Record<string, unknown>
     if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
   });
   const suffix = query.toString() ? `?${query.toString()}` : '';
-  const res = await fetch(`${API_BASE}${basePath}${suffix}`, {
-    headers: {
-      Authorization: `Bearer ${getToken()}`,
-      ...getContextHeaders(),
+  const res = await fetchWithUnavailableGuard(
+    `${API_BASE}${basePath}${suffix}`,
+    {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        ...getContextHeaders(),
+      },
     },
-  });
+    0,
+  );
   if (res.status === 401) {
     clearToken();
     window.location.reload();
@@ -418,14 +423,18 @@ export async function apiUpload<T>(
   const form = new FormData();
   form.append('file', file);
   Object.entries(fields || {}).forEach(([key, value]) => form.append(key, value));
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${getToken()}`,
-      ...getContextHeaders(),
+  const res = await fetchWithUnavailableGuard(
+    `${API_BASE}${path}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        ...getContextHeaders(),
+      },
+      body: form,
     },
-    body: form,
-  });
+    0,
+  );
   const json = await readJson(res);
   if (res.status === 401 || json.code === 401) {
     clearToken();
