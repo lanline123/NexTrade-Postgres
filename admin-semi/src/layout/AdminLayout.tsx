@@ -154,6 +154,8 @@ interface AdminLayoutProps {
 export default function AdminLayout({ page, layout = 'default', logo, mallUrl: mallUrlProp, onPageChange, onLogout, children }: AdminLayoutProps) {
   const { locale, setLocale, t } = useI18n();
   const [collapsed, setCollapsed] = useState<boolean>(loadSidebarCollapsed);
+  /** 对齐 Java pageTopMenu：内容区下滚超过 10px 后顶栏才渐显 header-bg.png。 */
+  const [isScrolled, setIsScrolled] = useState(false);
   /** 二级分组展开态（S-E）：缺省全展开（保持现行可见性），箭头钮切换收起/展开 */
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   /** 收起态悬停浮层（S-E）：当前悬停的一级组 key 与浮层顶坐标 */
@@ -861,7 +863,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
         })()}
 
       <div className="main-shell">
-        <header className="topbar">
+        <header className={`topbar${isScrolled ? ' is-scrolled' : ''}`}>
           <div
             className="topbar-brand"
             role="button"
@@ -1025,7 +1027,10 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           </div>
         </header>
 
-        <main className="page-content">
+        <main
+          className="page-content"
+          onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 10)}
+        >
           {/* 语音播报引导条只在首页显示（用户要求） */}
           {page === 'dashboard' && (
             <Suspense fallback={null}>

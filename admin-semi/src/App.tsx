@@ -2014,7 +2014,7 @@ export default function App() {
 
   return (
     <AdminLayout
-      layout={appearance.layout}
+      layout="default"
       logo={appearance.adminLightLogo}
       mallUrl={resolveMallUrl(mallSettings)}
       page={page as PageKey}

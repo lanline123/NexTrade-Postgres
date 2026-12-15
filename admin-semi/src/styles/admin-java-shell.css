@@ -1,0 +1,232 @@
+/*
+ * Admin 框架样式对齐 Java v6（2026-12-16 用户口径）：
+ * 一级菜单仍固定在左侧（布局 forced default），其余框架视觉全部以 Java admin 为准。
+ * 依据：
+ *   layouts/base/lib/components/View.vue        .layout-basic 背景 / .layout-main 透明内容区
+ *   .../src/pageTopMenu.vue                     .page-top 60px / 下滚后 header-bg.png
+ *   .../src/pageLeftMenu.vue                    .child-menu 浮卡 / child-tit / 二级·三级菜单
+ * 本文件最后加载，专门覆盖此前的“半透明开关/自行设计渐变”等实现，不改业务页面内部样式。
+ */
+
+/* ── 整页背景：原版 main-bg.jpg，顶栏透明叠在背景上 ───────────────────── */
+html body:not([theme-mode='dark']) .app-shell.layout-default {
+  background: #e8edf7 url('../assets/layout/main-bg.jpg') no-repeat center center;
+  background-size: cover;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .page-content {
+  background: transparent;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .sidebar {
+  background: transparent;
+  border-right: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ── 顶栏：Java 浅色主题默认透明；内容下滚 >10px 才渐显 header-bg.png ────── */
+html body:not([theme-mode='dark']) .app-shell.layout-default .topbar {
+  height: 60px;
+  background: transparent;
+  border-bottom: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  isolation: isolate;
+  transition: background 0.3s ease;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('../assets/layout/header-bg.png') no-repeat center center;
+  background-size: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .topbar.is-scrolled::before {
+  opacity: 1;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .topbar-brand {
+  background: transparent;
+}
+
+/* 顶栏文字按钮沿用原版深色文字；主色仍由 --primary 跟随主题配置 */
+html body:not([theme-mode='dark']) .app-shell.layout-default .topbar .semi-button {
+  color: #222;
+}
+
+/* ── 一级菜单：保持左侧。只将栏宽/底色沿用 Java .main-menu 口径 ───────── */
+html body:not([theme-mode='dark']) .app-shell.layout-default .rail {
+  background: #eef2ff;
+}
+
+/* ── 二级菜单：Java .child-menu 浮卡 ─────────────────────────────────── */
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu {
+  width: 250px;
+  min-width: 250px;
+  max-width: 250px;
+  height: calc(100% - 15px);
+  margin: 0 0 15px 15px;
+  padding: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(rgba(255, 255, 255, 0.5), #fff 100px);
+  border: 1px solid #fff;
+  border-radius: 10px;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* .child-tit：18px 粗体、50px 高、左右 10px 外边距、底部细分隔线 */
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-title {
+  flex-shrink: 0;
+  height: 50px;
+  line-height: 50px;
+  margin: 0 10px;
+  padding: 0 0 0 2px;
+  gap: 8px;
+  border-bottom: 1px solid #f2f3f7;
+  color: #3b3b3b;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-collapse-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  color: #8a8c99;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-collapse-btn:hover {
+  color: var(--primary);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+/* .child_warp：左右 10px；每个顶层 .menu-item 上距 5px */
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  gap: 5px;
+  padding: 0 10px 30px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 二级项：40px 行高、14px、圆角 4、左 padding 2、默认 #222 */
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item {
+  height: 40px;
+  line-height: 40px;
+  padding: 0 2px;
+  gap: 8px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: transparent;
+  color: #222;
+  font-size: 14px;
+  font-weight: 400;
+  transition: all 0.2s ease;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-icon {
+  width: 20px;
+  font-size: 18px;
+  color: currentColor;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item:hover {
+  background: transparent;
+  color: var(--primary);
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item.is-active {
+  background: transparent;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* 含下级的分组行（.menu-item.has-children）：40px，图标 + 文字 + 右侧箭头 */
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 10px;
+  row-gap: 5px;
+  align-items: start;
+  margin-bottom: 0;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-section-title {
+  grid-column: 1 / -1;
+  height: 40px;
+  min-height: 40px;
+  line-height: 40px;
+  margin-top: 0;
+  padding: 0 3px 0 2px;
+  gap: 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: #222;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-section-title.is-clickable:hover {
+  background: transparent;
+  color: var(--primary);
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-section-arrow {
+  color: #bdbfc7;
+}
+
+/* 三级菜单：Java .menu-list 双列（2 × 95px，列距 10、行距 5）；35px 行高、#8a8c99 */
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child {
+  width: 100%;
+  height: 35px;
+  line-height: 35px;
+  padding: 0 0 0 10px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: transparent;
+  color: #8a8c99;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child:hover {
+  background: transparent;
+  color: var(--primary);
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child.is-active {
+  background: transparent;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* 收起态悬停浮层沿用同一张 Java 白卡 */
+html body:not([theme-mode='dark']) .app-shell.layout-default ~ .submenu-flyout .submenu-flyout-card,
+html body:not([theme-mode='dark']) .submenu-flyout-card {
+  background: linear-gradient(rgba(255, 255, 255, 0.5), #fff 100px);
+  border: 1px solid #fff;
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(31, 45, 80, 0.14);
+}

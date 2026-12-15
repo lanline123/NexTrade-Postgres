@@ -5,6 +5,8 @@ import ReactDOM from 'react-dom/client';
 // 因此膨胀到约 800KB）。vite.config 的 '@semi-css' alias 保留备用，不要恢复此 import，
 // 否则 Semi 样式会回到双份下发。
 import './styles.css';
+// 框架皮对齐 Java admin（背景/顶栏/二级菜单）；置最后，覆盖此前的自行渐变与半透明开关口径。
+import './styles/admin-java-shell.css';
 import App from './App';
 import { I18nProvider } from './i18n';
 import { applyAppearance, getStoredAppearance } from './theme';
