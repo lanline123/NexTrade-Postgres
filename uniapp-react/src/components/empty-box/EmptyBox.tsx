@@ -3,6 +3,7 @@ import { Image, View } from "@tarojs/components";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import { staticResource } from "@/utils";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./EmptyBox.scss";
 
@@ -45,10 +46,15 @@ export default function EmptyBox({
     return (
         <View
             className={`empty-box empty-shell-aGZ0dzIyODI${centerContent ? " empty-box--center-content" : ""}`}
-            style={{ height, background }}
+            style={{ height: convertInlineRpx(height), background }}
         >
             <View className="empty-icon">
-                <Image className="empty-img" src={staticResource(icon)} mode="aspectFit" style={{ width: iconWidth, height: iconHeight }} />
+                <Image
+                    className="empty-img"
+                    src={staticResource(icon)}
+                    mode="aspectFit"
+                    style={{ width: convertInlineRpx(iconWidth), height: convertInlineRpx(iconHeight) }}
+                />
             </View>
             <View className="empty-text">{displayText}</View>
             {actionText && onAction ? (
