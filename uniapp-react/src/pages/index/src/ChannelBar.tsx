@@ -67,6 +67,9 @@ const background = custom
 return (
 <View
 style={{
+// Java 分频道栏固定在页面顶部（channelStickyTop = offsetTop + barHeight），
+// 后面的首焦A2 stickyHead 以它底边为吸顶位置；React 此前普通流布局一滚就消失。
+position: "sticky", top: 0, zIndex: 999,
 background,
 color: "#fff",
 padding: "18rpx 28rpx 14rpx",

@@ -14,7 +14,7 @@ import { useUserStore } from "@/store/user";
 import { redirect, getPx, getElementRect } from "@/utils";
 import { imageFormat, urlFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
-import { channelFadeBackground } from "@/utils/channelColor";
+import { channelFadeBackground, mixColor, mixWhite, solidColor, withAlpha } from "@/utils/channelColor";
 
 import "./index.scss";
 
@@ -29,6 +29,8 @@ interface Props {
     channelBarEdge?: { color: string; gradient: string } | null;
     channelPageBg?: string;
     isFirstVisible?: boolean;
+    /** Java stickyHead：频道首个模块、跟随频道栏、无轮播图且 ceiling 时整块吸顶 */
+    stickyHead?: boolean;
 }
 
 /**
@@ -73,7 +75,8 @@ export default function BannerA2({
     channelBarColor,
     channelBarEdge,
     channelPageBg,
-    isFirstVisible
+    isFirstVisible,
+    stickyHead = false
 }: Props) {
     // React 版用组件根节点 ref 替代 Vue getCurrentInstance()，供选择器查询圈定范围
     const rootRef = useRef<any>(null);
@@ -85,6 +88,7 @@ export default function BannerA2({
     }, [module?.bannerContent?.picList]);
 
     const [realIndex, setRealIndex] = useState(0);
+    const [stickyHeadHeight, setStickyHeadHeight] = useState(0);
 
     const currentImageUrl = useMemo(() => {
         if (!picList.length) return "";
@@ -280,9 +284,42 @@ export default function BannerA2({
     const isStoreSearch = channelKey === "delivery";
     const followBarStyle = useMemo<Record<string, string>>((): Record<string, string> => {
         if (!followBar) return {};
-        const edge = channelBarEdge || { color: channelBarColor as string, gradient: "" };
-        return { background: channelFadeBackground(edge, "220rpx", channelPageBg || "#f6f6f6") };
-    }, [followBar, channelBarColor, channelBarEdge, channelPageBg]);
+        const edge = channelBarEdge || { color: mixWhite(channelBarColor as string, 0.3), gradient: "" };
+        const pageBg = channelPageBg || "#f6f6f6";
+        if (stickyHead) {
+            // Java：整块吸顶要不透明，底边颜色=频道色在 220rpx 内淡到页面背景的进度；
+            // 斜向渐变时底层沿用频道栏横向渐变，其上加页面背景色透明→对应比例。
+            let fadeLength = 0;
+            try {
+                fadeLength = (220 * (Taro.getWindowInfo().windowWidth || 375)) / 750;
+            } catch {
+                fadeLength = 0;
+            }
+            const ratio = stickyHeadHeight > 0 && fadeLength > 0 ? Math.min(1, stickyHeadHeight / fadeLength) : 0;
+            const bottom = mixColor(edge.color, pageBg, ratio);
+            if (!edge.gradient) return { background: `linear-gradient(180deg, ${edge.color}, ${bottom}) ${bottom}` };
+            const bg = solidColor(pageBg);
+            return { background: `linear-gradient(180deg, ${withAlpha(bg, 0)}, ${withAlpha(bg, ratio)}), ${edge.gradient} ${bottom}` };
+        }
+        return { background: channelFadeBackground(edge, "220rpx", pageBg) };
+    }, [followBar, channelBarColor, channelBarEdge, channelPageBg, stickyHead, stickyHeadHeight]);
+
+    useEffect(() => {
+        if (!stickyHead || !channelBarColor) {
+            setStickyHeadHeight(0);
+            return;
+        }
+        let cancelled = false;
+        const timer = setTimeout(() => {
+            void getElementRect(".banner-box", rootRef.current).then((rect: any) => {
+                if (!cancelled && rect?.height) setStickyHeadHeight(Number(rect.height));
+            });
+        }, 0);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [stickyHead, channelBarColor, module.bannerStyle?.searchHeight]);
 
     // Java：picList.length > 0 || followBar。分频道首页第一个模块跟随频道栏时，
     // 即使没有轮播图也必须渲染搜索行（频道头部），此前 React 一律 return null 整块消失。

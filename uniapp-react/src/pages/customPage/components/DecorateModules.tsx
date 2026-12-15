@@ -41,6 +41,8 @@ interface Props {
         barColor: string;
         barEdge: { color: string; gradient: string } | null;
         pageBg: string;
+        /** 频道栏底边到视口顶部距离（px），首焦A2 stickyHead 的 top */
+        stickyTop?: number;
     } | null;
     onRefreshShopDetail?: (shopId?: number) => void;
     /** 模块渲染失败时显示占位提示块（编辑器嵌入预览用）；默认静默空占位（线上口径） */
@@ -75,6 +77,18 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
     const effectiveShopId = shopId ?? shopInfo?.shopId;
     /** 首个可见模块下标（会员页 MemberDecorate 同口径：isShow !== false 即可见，供 userInfo3 沉浸式判定） */
     const firstVisibleModuleIndex = (modules ?? []).findIndex((m: any) => m?.isShow !== false);
+    // Java stickyHeadIndex：频道首个可见模块是带频道跟随、无轮播图的 ceiling A2 时整块吸顶。
+    const stickyHeadIndex = (() => {
+        if (!channelContext?.barColor) return -1;
+        const idx = (modules ?? []).findIndex((m: any) => m?.isShow);
+        const item = idx >= 0 ? modules[idx] : null;
+        if (!item || item.type !== "bannerA2") return -1;
+        const mod = item.module || {};
+        if (mod.bannerStyle?.effectType !== "ceiling" || Number(mod.bgType) === 1) return -1;
+        const pics = mod.bannerContent?.picList;
+        if (Array.isArray(pics) && pics.some((pic: any) => pic?.picUrl || pic?.picThumb)) return -1;
+        return idx;
+    })();
     const [showCatNav, setShowCatNav] = useState(0);
     const [show, setShow] = useState(false);
     const catIdRef = useRef(0);
@@ -178,6 +192,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                     const props: DecorateModuleProps = { module: mod.module, moduleIndex: mod.moduleIndex, index };
                     if (mod.type === "bannerA2") {
                         props.needStatusBar = !(pageModles && pageModles.title !== "");
+                        props.stickyHead = index === stickyHeadIndex;
                     }
                     // 频道上下文（首页分频道时）：与 Java 模块分发器把 channelContext 注入每个模块同口径，
                     // 当前消费方为 bannerA2（跟随频道栏），未分频道/其他页面不传、模块按缺省值走原逻辑
@@ -214,7 +229,11 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                         if (moduleErrorPlaceholder) props.editorPreview = true;
                     }
                     return (
-                        <View key={mod.moduleIndex} className={show ? "show" : ""}>
+                        <View
+                            key={mod.moduleIndex}
+                            className={show ? "show" : ""}
+                            style={index === stickyHeadIndex ? { position: "sticky", top: channelContext?.stickyTop ?? 0, zIndex: 98 } : undefined}
+                        >
                             {wrapSlot(
                                 mod.type,
                                 mod,

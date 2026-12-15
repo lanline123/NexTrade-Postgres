@@ -217,7 +217,9 @@ export default function Index() {
             key: activeChannel,
             barColor,
             barEdge: channelBarEdge(barColor, end, angle, windowWidth, barHeight),
-            pageBg: pageModulesData?.backgroundColor || "#f6f6f6"
+            pageBg: pageModulesData?.backgroundColor || "#f6f6f6",
+            // 同 Java channelStickyTop：预览提示偏移 + 频道栏高度（px）。
+            stickyTop: (previewId > 0 ? (100 * windowWidth) / 750 : 0) + barHeight
         };
     })();
 

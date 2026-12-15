@@ -37,6 +37,8 @@ channelKey?: string;
 channelBarColor?: string;
 channelBarEdge?: { color: string; gradient: string } | null;
 channelPageBg?: string;
+/** 首焦A2整块吸顶（Java stickyHead）：频道首个可见、跟随频道栏且无轮播图的 ceiling 模块 */
+stickyHead?: boolean;
 /** 本模块是否当前频道第一个显示的模块（bannerA2「跟随频道栏」判定用） */
 isFirstVisible?: boolean;
 }
