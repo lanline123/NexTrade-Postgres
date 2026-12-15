@@ -1,4 +1,5 @@
 import { View, Text } from "@tarojs/components";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 export interface ShopLabelData {
     labelId?: number;
@@ -21,17 +22,17 @@ export default function ShopLabelChips({ labels }: { labels?: ShopLabelData[] | 
                     key={item.labelId ?? index}
                     style={{
                         backgroundColor: item.color || "#E93B3D",
-                        height: "32rpx",
-                        lineHeight: "32rpx",
-                        paddingLeft: "10rpx",
-                        paddingRight: "10rpx",
-                        marginLeft: index === 0 ? "0" : "8rpx",
-                        marginTop: "4rpx",
-                        marginBottom: "4rpx",
+                        height: convertInlineRpx("32rpx"),
+                        lineHeight: convertInlineRpx("32rpx"),
+                        paddingLeft: convertInlineRpx("10rpx"),
+                        paddingRight: convertInlineRpx("10rpx"),
+                        marginLeft: index === 0 ? "0" : convertInlineRpx("8rpx"),
+                        marginTop: convertInlineRpx("4rpx"),
+                        marginBottom: convertInlineRpx("4rpx"),
                         flexShrink: 0
                     }}
                 >
-                    <Text style={{ color: "#fff", fontSize: "20rpx" }}>{item.labelName}</Text>
+                    <Text style={{ color: "#fff", fontSize: convertInlineRpx("20rpx") }}>{item.labelName}</Text>
                 </View>
             ))}
         </View>
