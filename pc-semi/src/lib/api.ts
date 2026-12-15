@@ -24,6 +24,27 @@ interface RequestOptions {
   localeCode?: string;
 }
 
+/**
+ * 接口不可达（网络失败 / 超时 / 网关 502·503·504）专用错误类型。
+ * 与业务错误、数据为空严格区分：只有此类错误才触发整页「服务暂时不可用」
+ * 提示页（见 components/ApiUnavailablePage），其余错误保持原有降级口径。
+ */
+export class ApiUnavailableError extends Error {
+  constructor(message = 'api unavailable') {
+    super(message);
+    this.name = 'ApiUnavailableError';
+  }
+}
+
+const API_UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
+
+function isApiUnavailableCause(reason: unknown): boolean {
+  if (reason instanceof ApiUnavailableError) return true;
+  if (reason instanceof TypeError) return true; // fetch 网络层失败
+  const name = reason instanceof Error ? reason.name : '';
+  return name === 'TimeoutError' || name === 'AbortError';
+}
+
 async function readData<T>(response: Response): Promise<T> {
   const text = await response.text();
   let json: any;
@@ -54,12 +75,22 @@ export async function getHomeDecorate(options: RequestOptions = {}): Promise<Hom
   if (!options.previewId && options.localeCode) params.set('locale', options.localeCode);
   const query = params.toString() ? `?${params.toString()}` : '';
   const localeHeaders = options.localeCode ? { 'X-Locale-Code': options.localeCode } : undefined;
-  const response = await fetch(`${SERVER_API_BASE}/api/home/home/pcIndex${query}`, {
-    ...(localeHeaders ? { headers: localeHeaders } : {}),
-    ...(options.previewId
-      ? { cache: 'no-store' as const }
-      : { next: { revalidate: options.revalidate ?? 60, tags: [HOME_DECORATE_TAG] } }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${SERVER_API_BASE}/api/home/home/pcIndex${query}`, {
+      ...(localeHeaders ? { headers: localeHeaders } : {}),
+      signal: AbortSignal.timeout(5000),
+      ...(options.previewId
+        ? { cache: 'no-store' as const }
+        : { next: { revalidate: options.revalidate ?? 60, tags: [HOME_DECORATE_TAG] } }),
+    });
+  } catch (reason) {
+    if (isApiUnavailableCause(reason)) throw new ApiUnavailableError();
+    throw reason;
+  }
+  if (API_UNAVAILABLE_STATUSES.has(response.status)) {
+    throw new ApiUnavailableError(`gateway HTTP ${response.status}`);
+  }
   return readData<HomeDecorateResponse>(response);
 }
 

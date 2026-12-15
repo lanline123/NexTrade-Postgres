@@ -1,4 +1,5 @@
-import { getHomeDecorate, getProducts } from '@/lib/api';
+import { ApiUnavailableError, getHomeDecorate, getProducts } from '@/lib/api';
+import ApiUnavailablePage from '@/components/ApiUnavailablePage';
 import { formatDisplayPrice } from '@/lib/currency';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -106,12 +107,23 @@ export default async function HomePage({
   const decorateStartedAt = performance.now();
   let data: HomeDecorateResponse | null = null;
   let error = '';
+  let apiUnavailable = false;
   try {
     data = await getHomeDecorate({ previewId, localeCode: serverDecorateLocaleCode() });
   } catch (reason) {
-    error = reason instanceof Error ? reason.message : '装修数据加载失败';
+    if (reason instanceof ApiUnavailableError) {
+      apiUnavailable = true;
+    } else {
+      error = reason instanceof Error ? reason.message : '装修数据加载失败';
+    }
   }
   timing.mark('decorate', performance.now() - decorateStartedAt);
+
+  // 接口不可达（网络失败/超时/502·503·504）：整页独立提示页，不切默认首页
+  // 冒充正常、不带页头页脚、不依赖接口数据；预览模式保持原降级便于编辑排查。
+  if (apiUnavailable && previewId <= 0) {
+    return <ApiUnavailablePage />;
+  }
 
   // 「模板不存在」跳 404；其余错误吞掉保持页面可用（对齐旧版 handleDecorateLoadError）
   if (error === '模板不存在') {
@@ -183,7 +195,6 @@ export default async function HomePage({
       ) : null}
       <PcHeader config={data?.pageModule?.pcHeader} />
       <main className="pc-home" style={pageBackground(data?.pageModule)}>
-        {error ? <div className="legacy-home__notice">装修数据暂不可用：{error}，已切换为默认首页。</div> : null}
         {useLegacy ? (
           <div className="pc-container">
             <LegacyHome />
