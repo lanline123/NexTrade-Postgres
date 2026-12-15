@@ -6,7 +6,7 @@
  * .dec-lib* 段。调用方只给分组与条目数据（图标为 ReactNode），
  * 添加动作走 onAdd 回调（各端自己的 store/校验）。
  */
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { IconChevronDown } from "@douyinfe/semi-icons";
 import "./editor-shell.css";
 
@@ -41,43 +41,82 @@ export interface LibraryPanelProps {
 
 export default function LibraryPanel({ groups, onAdd, header, flush, onDragStartItem, onItemPointerDown }: LibraryPanelProps) {
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    const [query, setQuery] = useState("");
+    const keyword = query.trim().toLowerCase();
+    const visibleGroups = useMemo(() => {
+        if (!keyword) return groups;
+        return groups
+            .map((group) => ({
+                ...group,
+                items: group.items.filter((item) => {
+                    const label = typeof item.label === "string" ? item.label : "";
+                    return `${label} ${item.title || ""} ${item.key}`.toLowerCase().includes(keyword);
+                })
+            }))
+            .filter((group) => group.items.length > 0);
+    }, [groups, keyword]);
+    const totalMatches = visibleGroups.reduce((sum, group) => sum + group.items.length, 0);
     return (
         <div className="dec-lib">
             {header}
+            <div className="dec-lib__search" role="search">
+                <svg className="dec-lib__search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
+                    placeholder="搜索模块…"
+                    aria-label="搜索装修模块"
+                />
+                {query ? (
+                    <button type="button" className="dec-lib__search-clear" aria-label="清除模块搜索" onClick={() => setQuery("")}>×</button>
+                ) : null}
+            </div>
             <div className="dec-lib__inside" style={flush ? { marginTop: 0 } : undefined}>
-                {groups.map((group) => {
-                    const isCollapsed = !!collapsed[group.key];
+                {visibleGroups.map((group) => {
+                    const isCollapsed = !keyword && !!collapsed[group.key];
                     return (
                         <div key={group.key}>
-                            <div
+                            <button
+                                type="button"
                                 className="dec-lib__head"
+                                aria-expanded={!isCollapsed}
                                 onClick={() => setCollapsed((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
                             >
                                 <span>{group.title}</span>
                                 <span className={`dec-lib__arrow${isCollapsed ? "" : " dec-lib__arrow--open"}`}>
                                     <IconChevronDown />
                                 </span>
-                            </div>
+                            </button>
                             {!isCollapsed ? (
                                 <div className="dec-lib__list">
                                     {group.items.map((item) => (
-                                        <div
+                                        <button
+                                            type="button"
                                             key={item.key}
                                             className="dec-lib__item"
+                                            title={item.title || (typeof item.label === "string" ? item.label : item.key)}
                                             onClick={(e) => onAdd(group.key, item, e)}
                                             draggable={!!onDragStartItem}
                                             onDragStart={onDragStartItem ? (e) => onDragStartItem(group.key, item, e) : undefined}
                                             onPointerDown={onItemPointerDown ? (e) => onItemPointerDown(group.key, item, e) : undefined}
                                         >
                                             <span className="dec-lib__pic">{item.icon}</span>
-                                            <span className="dec-lib__content" title={item.title}>{item.label}</span>
-                                        </div>
+                                            <span className="dec-lib__content">{item.label}</span>
+                                        </button>
                                     ))}
                                 </div>
                             ) : null}
                         </div>
                     );
                 })}
+                {keyword && totalMatches === 0 ? (
+                    <div className="dec-lib__empty" role="status">没有找到匹配的模块</div>
+                ) : null}
             </div>
         </div>
     );
