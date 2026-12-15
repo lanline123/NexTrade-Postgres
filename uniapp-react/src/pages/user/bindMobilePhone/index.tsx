@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Input, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -131,7 +132,7 @@ export default function BindMobilePhone() {
                         className="form-input"
                         value={form.mobile}
                         placeholder={t("请输入手机号")}
-                        placeholderStyle="font-size:28rpx;color:#c0c4cc"
+                        placeholderStyle={convertInlineRpx("font-size:28rpx;color:#c0c4cc")}
                         onInput={(e) => setForm((prev) => ({ ...prev, mobile: e.detail.value }))}
                     />
                 </View>
@@ -141,7 +142,7 @@ export default function BindMobilePhone() {
                             className="form-input flex1"
                             value={form.mobileCode}
                             placeholder={t("请输入验证码")}
-                            placeholderStyle="font-size:28rpx;color:#c0c4cc"
+                            placeholderStyle={convertInlineRpx("font-size:28rpx;color:#c0c4cc")}
                             onInput={(e) => setForm((prev) => ({ ...prev, mobileCode: e.detail.value }))}
                         />
                         <View className="verify-wrap">
@@ -162,7 +163,7 @@ export default function BindMobilePhone() {
                         value={form.password}
                         password
                         placeholder={t("请输入密码")}
-                        placeholderStyle="font-size:28rpx;color:#c0c4cc"
+                        placeholderStyle={convertInlineRpx("font-size:28rpx;color:#c0c4cc")}
                         onInput={(e) => setForm((prev) => ({ ...prev, password: e.detail.value }))}
                     />
                 </View>

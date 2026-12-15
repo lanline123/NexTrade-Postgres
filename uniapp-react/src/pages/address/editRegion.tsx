@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import type { ReactNode } from "react";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
 import { Image, Input, PickerView, PickerViewColumn, ScrollView, Text, View } from "@tarojs/components";
@@ -869,7 +870,7 @@ export default function EditRegion() {
                                 className="uni-input-input"
                                 placeholder={t("请输入姓名")}
                                 placeholderClass="uni-input-placeholder"
-                                placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                 onInput={(e) => {
                                     form.consignee = e.detail.value;
                                     clearError("consignee");
@@ -887,7 +888,7 @@ export default function EditRegion() {
                                     className="uni-input-input"
                                     placeholder={t("请输入手机号码")}
                                     placeholderClass="uni-input-placeholder"
-                                    placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                    placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                     onInput={(e) => {
                                         form.mobile = e.detail.value;
                                         clearError("mobile");
@@ -918,7 +919,7 @@ export default function EditRegion() {
                                             className="uni-input-input"
                                             placeholder={t(level.placeholder)}
                                             placeholderClass="uni-input-placeholder"
-                                            placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                            placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                             onInput={(e) => {
                                                 crossBorderFieldsRef.current[level.key] = e.detail.value;
                                                 clearError(level.key);
@@ -936,7 +937,7 @@ export default function EditRegion() {
                                             className="uni-input-input"
                                             placeholder={t(field.placeholder)}
                                             placeholderClass="uni-input-placeholder"
-                                            placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                            placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                             onInput={(e) => {
                                                 crossBorderFieldsRef.current[field.key] = e.detail.value;
                                                 clearError(field.key);
@@ -964,7 +965,7 @@ export default function EditRegion() {
                                     className="uni-input-input"
                                     placeholder={t("请您填写详细收货地址，例如：XX小区X栋X单元X室")}
                                     placeholderClass="uni-input-placeholder"
-                                    placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                    placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                     onInput={(e) => {
                                         form.address = e.detail.value;
                                         clearError("address");
@@ -983,7 +984,7 @@ export default function EditRegion() {
                                     className="uni-input-input"
                                     placeholder={t("例如：SW1A 1AA, EC1A 1BB")}
                                     placeholderClass="uni-input-placeholder"
-                                    placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                    placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                     onInput={(e) => {
                                         form.postcode = e.detail.value;
                                         clearError("postcode");
@@ -1002,7 +1003,7 @@ export default function EditRegion() {
                                         className="uni-input-input"
                                         placeholder={t("请输入固定电话")}
                                         placeholderClass="uni-input-placeholder"
-                                        placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                        placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                         onInput={(e) => {
                                             form.telephone = e.detail.value;
                                             rerender();
@@ -1016,7 +1017,7 @@ export default function EditRegion() {
                                         className="uni-input-input"
                                         placeholder={t("请输入邮箱地址")}
                                         placeholderClass="uni-input-placeholder"
-                                        placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                        placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                         onInput={(e) => {
                                             form.email = e.detail.value;
                                             rerender();
@@ -1054,7 +1055,7 @@ export default function EditRegion() {
                                                 className="uni-input-input"
                                                 placeholder={t("限5字")}
                                                 placeholderClass="uni-input-placeholder"
-                                                placeholderStyle="font-size:24rpx;color:#c4c6ce;"
+                                                placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                                 onInput={(e) => handleCustomTagInput(e.detail.value)}
                                             />
                                             <Text className="count">{customTag.length}/5</Text>

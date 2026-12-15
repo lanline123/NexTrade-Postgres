@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { View, Text, Input } from "@tarojs/components";
 
@@ -218,7 +219,7 @@ export default function Register() {
                                         focus
                                         type="text"
                                         className="uni-input item-input"
-                                        placeholderStyle="font-size: 28rpx;"
+                                        placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="placeholder"
                                         placeholder={t("请输入邮箱")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, email: e.detail.value }))}
@@ -232,7 +233,7 @@ export default function Register() {
                                         value={formState.emailCode}
                                         type="text"
                                         className="uni-input item-input input"
-                                        placeholderStyle="font-size: 28rpx;"
+                                        placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="placeholder"
                                         placeholder={t("邮箱验证码")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, emailCode: e.detail.value }))}
@@ -269,7 +270,7 @@ export default function Register() {
                                         focus
                                         type="text"
                                         className="uni-input item-input"
-                                        placeholderStyle="font-size: 28rpx;"
+                                        placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="placeholder"
                                         placeholder={t("请输入手机号")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, mobile: e.detail.value }))}
@@ -283,7 +284,7 @@ export default function Register() {
                                         value={formState.mobileCode}
                                         type="text"
                                         className="uni-input item-input input"
-                                        placeholderStyle="font-size: 28rpx;"
+                                        placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="placeholder"
                                         placeholder={t("手机验证码")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, mobileCode: e.detail.value }))}
@@ -311,7 +312,7 @@ export default function Register() {
                                 type="text"
                                 password={!showPassword}
                                 className="uni-input item-input"
-                                placeholderStyle="font-size: 28rpx;"
+                                placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                 placeholderClass="placeholder"
                                 placeholder={t("请输入密码")}
                                 onInput={(e) => setFormState((prev) => ({ ...prev, password: e.detail.value }))}

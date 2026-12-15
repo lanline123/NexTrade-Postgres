@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Image, Input, ScrollView, Swiper, SwiperItem, Text, Video, View } from "@tarojs/components";
 import Taro, { useDidHide, useLoad, useUnload } from "@tarojs/taro";
 
@@ -545,7 +546,7 @@ export default function BuyerShowDetail() {
                             className="footer-input-inner"
                             value={content}
                             placeholder={t(configStore.buyerShowGuidanceContent || "说点什么吧~")}
-                            placeholderStyle="font-size: 26rpx;"
+                            placeholderStyle={convertInlineRpx("font-size: 26rpx;")}
                             focus={isFocus}
                             cursorSpacing={60}
                             holdKeyboard
