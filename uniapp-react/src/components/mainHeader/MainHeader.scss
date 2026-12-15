@@ -69,7 +69,7 @@
 
         .box-right {
             .user-icon {
-                padding-right: 25rpx;
+                padding-right: 20rpx;
                 image {
                     width: 36rpx;
                     height: 39rpx;
@@ -84,7 +84,7 @@
                 // v6 数值 padding: 12rpx 11rpx 12rpx 26rpx 的前提是 user/cart 间距 40rpx；
                 // NexTrade 现行间距 50rpx（25+25），左 padding 改 36rpx 使购物车—地球可见
                 // 间距同为 50rpx（36+购物车右 14），按 v6「间距一致」意图偏离字面值，待真机验收
-                padding: 12rpx 11rpx 12rpx 36rpx;
+                padding: 12rpx 11rpx 12rpx 26rpx;
 
                 .icon-diqiu {
                     display: block;
@@ -107,7 +107,7 @@
             }
 
             .cart-icon {
-                padding-left: 25rpx;
+                padding-left: 20rpx;
                 padding-right: 14rpx;
                 position: relative;
                 image {
@@ -121,7 +121,7 @@
 
                 .corner-mark {
                     position: absolute;
-                    left: 43rpx;
+                    left: 38rpx;
                     top: -9rpx;
                     max-width: 65rpx;
                     height: 25rpx;
