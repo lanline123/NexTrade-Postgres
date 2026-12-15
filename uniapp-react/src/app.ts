@@ -10,6 +10,7 @@ import { handleLogin } from "@/utils/handleLogin";
 import { useI18nStore } from "@/store/i18n";
 import init from "@/utils/init";
 import { isOverseas } from "@/utils";
+import { redirectDesktopBrowser, shouldRedirectDesktop } from "@/utils/pcMobile";
 
 import { installInlineRpxH5 } from "@/utils/inlineRpxH5";
 import TwoFactorStepUpModal from "@/components/TwoFactorStepUpModal";
@@ -27,7 +28,8 @@ let lastBaseConfigAt = 0;
 
 function App({ children }: PropsWithChildren<any>) {
     useLaunch(() => {
-        lastBaseConfigAt = Date.now();
+        const bootstrap = () => {
+            lastBaseConfigAt = Date.now();
         // 店铺独立绑定小程序：先解析本小程序作用域（店铺模式后续请求
         // 全带 X-Mini-App-Id 头），解析完成后在店铺模式下尝试静默登录
         void resolveMiniShop().then(() => miniShopSilentLogin());
@@ -72,7 +74,18 @@ function App({ children }: PropsWithChildren<any>) {
         // 运营代码（论坛帖 477914 批次）：启动拉取一次并注入第三方代码
         // （headCode/bodyCode）与移动端客服 JS（wapKefuJavascript）；
         // 未配置时零注入，小程序/App 端无 DOM 自动跳过
-        void fetchOpsCode();
+            void fetchOpsCode();
+        };
+
+        // PC 直接访问移动端 H5：等待基础配置后跳 PC 预览壳 /pcMobile?path=...，
+        // 其 iframe 内再次进入本 App 时 shouldRedirectDesktop 会因 iframe 检测返回 false。
+        if (shouldRedirectDesktop()) {
+            void redirectDesktopBrowser().then((redirected) => {
+                if (!redirected) bootstrap();
+            });
+            return;
+        }
+        bootstrap();
     });
 
     // 基础配置回前台刷新（2026-11-21 修复）：此前配置只在启动时拉一次，
