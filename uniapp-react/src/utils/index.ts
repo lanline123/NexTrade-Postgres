@@ -20,6 +20,10 @@ export const isPro = () => {
 export const isB2B = () => {
     return process.env.TARO_APP_IS_B2B === "1";
 };
+/** 是否为供应商/S2B2C 站点（Java VITE_IS_VENDOR 对应 Taro 构建变量）。 */
+export const isS2b2c = () => {
+    return process.env.TARO_APP_IS_VENDOR === "1";
+};
 export const isOverseas = () => {
     return process.env.TARO_APP_IS_OVERSEAS === "1";
 };
