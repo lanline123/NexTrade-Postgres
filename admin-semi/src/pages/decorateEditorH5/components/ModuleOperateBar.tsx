@@ -46,9 +46,12 @@ export default function ModuleOperateBar({ moduleData, index }: { moduleData: De
             {operateItems
                 .filter((item) => !item.hidden)
                 .map((item) => (
-                    <div
+                    <button
+                        type="button"
                         key={item.key}
                         className="module-operate-item"
+                        aria-label={item.tip}
+                        title={item.tip}
                         onClick={(e) => {
                             e.stopPropagation();
                             item.onClick();
@@ -56,7 +59,7 @@ export default function ModuleOperateBar({ moduleData, index }: { moduleData: De
                     >
                         {item.icon}
                         <div className="opt-tip">{item.tip}</div>
-                    </div>
+                    </button>
                 ))}
         </div>
     );

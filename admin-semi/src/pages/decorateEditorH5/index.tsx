@@ -504,6 +504,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
             {/* 标准编辑器壳（Step 2）：顶栏槽 + 三栏（左库 295 / 画布 / 右栏 380），
                 壳尺寸与底色见 components/decorate/editor-shell.css */}
             <EditorShell
+                className="h5-editor-shell"
                 library={<ModuleToolbar pageType={pageType} isShop={localStorage.getItem("adminType") === "shop"} />}
                 settings={<SettingsPanel />}
                 preview={preview}
