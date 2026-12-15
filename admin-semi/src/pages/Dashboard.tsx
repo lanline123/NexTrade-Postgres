@@ -8,6 +8,7 @@ import {
   Spin,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, isDemo } from '../api';
@@ -16,6 +17,7 @@ import type { DashboardData, OrderRow } from '../types';
 import type { PageKey } from '../layout/AdminLayout';
 import ClientUpdateAlert from '../components/ClientUpdateAlert';
 import AdminGlyph from '../components/AdminGlyph';
+import { DepositWarningBanner, SettingsGuide } from '../components/OverviewExtras';
 import AdminPage from '../framework/AdminPage';
 
 // 图表库（echarts / vendor-charts）真懒加载：不在 Dashboard 模块图内静态引入，
@@ -52,6 +54,9 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
   const [ordersLoading, setOrdersLoading] = useState(!isDemo());
   const [salesLoading, setSalesLoading] = useState(!isDemo());
   const [accessLoading, setAccessLoading] = useState(!isDemo());
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [updatedAt, setUpdatedAt] = useState(() => new Date().toLocaleString('zh-CN', { hour12: false }));
+  const isPlatformAdmin = isDemo() || (localStorage.getItem('adminType') || 'admin') === 'admin';
 
   // 统计卡/待办：只等 panel/index
   useEffect(() => {
@@ -68,10 +73,11 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
         setData(mockDashboard);
       })
       .finally(() => alive && setPanelLoading(false));
+      .finally(() => { if (alive) setUpdatedAt(new Date().toLocaleString('zh-CN', { hour12: false })); });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [refreshTick]);
 
   // 最新订单：只等 order/list
   useEffect(() => {
@@ -171,11 +177,43 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
     <AdminPage variant="list" width="fluid">
     <Space vertical align="start" spacing={16} style={{ width: '100%' }} className="dashboard-page">
         <ClientUpdateAlert onNavigate={onNavigate} />
+        <DepositWarningBanner onNavigate={onNavigate} />
+        {isPlatformAdmin && (
+          <div className="panel-card panel-card--guide overview-guide-card">
+            <SettingsGuide onNavigate={onNavigate} />
+          </div>
+        )}
         {/* 宽度必须走内联 style：Semi 的 .semi-spin-block.semi-spin{width:auto}（双类
             选择器）会盖掉 .full-width 的 width:100%，且该 Spin 是纵向 Space 的 flex 子项，
             width:auto 会让统计行收缩到内容固有宽度、四卡不再等分整行（2026-12-10 修复）。 */}
         <Spin spinning={panelLoading} style={{ width: '100%' }}>
-          <Card shadows="hover" className="realtime-card" title={t('实时数据')}>
+          <Card
+            shadows="hover"
+            className="realtime-card"
+            title={t('实时数据')}
+            headerExtraContent={
+              <div className="realtime-head-extra">
+                <Tooltip
+                  trigger="click"
+                  content={
+                    <div className="realtime-help-tip">
+                      <p>1、支付金额：今日凌晨至更新时间，在商城中支付的订单金额数，按支付成功时间（不含充值订单）</p>
+                      <p>2、访客数：今日凌晨至更新时间，在商城中访问客户数量</p>
+                      <p>3、支付买家数：今日凌晨至更新时间，在商城中支付的订单的人数（不含充值订单）</p>
+                      <p>4、浏览量：今日凌晨至更新时间，商城页面被浏览的次数。</p>
+                      <p>5、支付订单数：今日凌晨至更新时间，在店铺中支付的订单单数，按支付成功时间（不含充值订单）</p>
+                    </div>
+                  }
+                >
+                  <button type="button" className="realtime-help-icon" aria-label="实时数据说明">?</button>
+                </Tooltip>
+                <button type="button" className="realtime-refresh" disabled={panelLoading} onClick={() => setRefreshTick((v) => v + 1)}>
+                  {t('更新时间：{newTime}', { newTime: updatedAt })}
+                  <span className={panelLoading ? 'realtime-refresh-icon is-spinning' : 'realtime-refresh-icon'}>↻</span>
+                </button>
+              </div>
+            }
+          >
             <div className="realtime-grid">
               {realtimeMetrics.map((metric) => {
                 const rate = Number(metric.rate) || 0;
