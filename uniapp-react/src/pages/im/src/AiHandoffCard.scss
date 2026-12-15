@@ -1,33 +1,33 @@
 .ai-kfc {
     position: relative;
     align-self: center;
-    width: 250px;
+    width: 500rpx;
     max-width: 100%;
     box-sizing: border-box;
-    margin: 22px auto 0;
-    padding: 30px 12px 14px;
-    border-radius: 12px;
+    margin: 44rpx auto 0;
+    padding: 60rpx 24rpx 28rpx;
+    border-radius: 24rpx;
     background: #fff;
     text-align: center;
-    font-size: 14px;
+    font-size: 28rpx;
     line-height: 1.5;
     color: #222;
 }
 .ai-kfc-avatar {
     position: absolute;
-    top: -22px;
+    top: -44rpx;
     left: 50%;
-    width: 44px;
-    height: 44px;
-    margin-left: -22px;
+    width: 88rpx;
+    height: 88rpx;
+    margin-left: -44rpx;
     box-sizing: border-box;
-    border: 1px solid #ebebeb;
+    border: 2rpx solid #ebebeb;
     border-radius: 50%;
     background: #fff;
     overflow: hidden;
 }
 .ai-kfc-title {
-    font-size: 14px;
+    font-size: 28rpx;
     font-weight: 500;
     color: #222;
 }
@@ -39,7 +39,7 @@
 }
 .ai-kfc--joined {
     width: fit-content;
-    min-width: 250px;
+    min-width: 500rpx;
     .ai-kfc-title {
         white-space: nowrap;
         overflow: hidden;
@@ -47,13 +47,13 @@
     }
 }
 .ai-kfc-desc {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: 8rpx;
+    font-size: 24rpx;
     color: #999;
 }
 .ai-kfc-state {
-    margin-top: 12px;
-    font-size: 12px;
+    margin-top: 24rpx;
+    font-size: 24rpx;
     color: #999;
 }
 .ai-kfc-btns {
@@ -63,17 +63,17 @@
 .ai-kfc-btn {
     display: inline-flex;
     align-items: center;
-    height: 30px;
-    margin-top: 12px;
-    padding: 0 14px;
-    border: 1px solid var(--general);
-    border-radius: 15px;
+    height: 60rpx;
+    margin-top: 24rpx;
+    padding: 0 28rpx;
+    border: 2rpx solid var(--general);
+    border-radius: 30rpx;
     box-sizing: border-box;
     color: var(--general);
-    font-size: 13px;
+    font-size: 26rpx;
     line-height: 1;
     & + & {
-        margin-left: 8px;
+        margin-left: 16rpx;
     }
     &.is-primary {
         background: var(--general);

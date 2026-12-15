@@ -1,6 +1,6 @@
 /* 自旧 pages/user/invoiceManagement/index.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
 .invoice-management {
-    min-height: calc(100vh - var(--nav-height) - var(--safe-bottom, 0px));
+    min-height: calc(100vh - var(--nav-height) - var(--safe-bottom, 0));
     display: flex;
     flex-direction: column;
 }

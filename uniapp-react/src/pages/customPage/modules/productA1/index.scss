@@ -274,3 +274,8 @@
         background-color: var(--general);
     }
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.module-product_a1 .market_price {
+    text-decoration: line-through;
+}

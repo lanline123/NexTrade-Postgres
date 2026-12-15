@@ -99,7 +99,7 @@
 
 .attribute {
     min-height: 50vh;
-    padding: 0rpx 40rpx 65px;
+    padding: 0rpx 40rpx 130rpx;
     overflow: hidden;
     overflow-y: auto;
     .title {
@@ -298,17 +298,17 @@
 
 .payment {
     background: #f7f8fc;
-    border-radius: 4px;
-    margin: 16px 0 0;
-    padding: 8px;
+    border-radius: 8rpx;
+    margin: 32rpx 0 0;
+    padding: 16rpx;
     display: flex;
     justify-content: space-between;
     align-items: center;
 
     .payment-title {
         font-weight: 400;
-        font-size: 14px;
-        line-height: 20px;
+        font-size: 28rpx;
+        line-height: 40rpx;
         color: #505259;
     }
 
@@ -319,15 +319,15 @@
 
         .payment-text {
             font-weight: 700;
-            font-size: 14px;
-            line-height: 20px;
+            font-size: 28rpx;
+            line-height: 40rpx;
             color: #000;
         }
     }
 }
 
 .payment-popup {
-    padding: 40rpx 40rpx 65px;
+    padding: 40rpx 40rpx 130rpx;
     height: 50vh;
     .title {
         padding-left: 0;

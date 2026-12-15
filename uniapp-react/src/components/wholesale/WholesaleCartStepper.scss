@@ -1,0 +1,61 @@
+/* 自 Java components/wholesale/WholesaleCartStepper.vue <style lang="scss" scoped> 平移（去 scoped；
+   图片路径按 React 目录换算为 src/static/images/common/*，与零售 NumberStepper 同源） */
+.tig-number-step {
+    background: #f7f8fc;
+    border-radius: 8rpx;
+
+    .value {
+        width: 61rpx;
+        height: 47rpx;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+
+        .stepper-input,
+        input {
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            text-align: center;
+            height: 100%;
+        }
+    }
+
+    .minus {
+        background-image: url("../../static/images/common/minus.png");
+        &.del {
+            background-image: url("../../static/images/common/delete.png");
+        }
+        &.disabled {
+            background-image: url("../../static/images/common/minus2.png");
+        }
+    }
+
+    .plus {
+        background-image: url("../../static/images/common/plus.png");
+        &.disabled {
+            background-image: url("../../static/images/common/plus2.png");
+        }
+    }
+
+    .btn {
+        width: 47rpx;
+        height: 47rpx;
+        flex-shrink: 0;
+        justify-content: center;
+        background-repeat: no-repeat;
+        background-position: 50% 50%;
+        background-size: 21rpx 21rpx;
+        position: relative;
+        z-index: 1;
+
+        &::after {
+            content: "";
+            position: absolute;
+            left: -20rpx;
+            right: -20rpx;
+            top: -20rpx;
+            bottom: -20rpx;
+        }
+    }
+}

@@ -75,6 +75,10 @@ Taro scss 无 uniapp 条件编译，直接引入会破坏 H5 端样式；TODO(MI
     }
 }
 
+.bg-hidden {
+    visibility: hidden;
+}
+
 .bannerA2 .bg-gradient {
     position: absolute;
     left: 0;
@@ -107,6 +111,9 @@ Taro scss 无 uniapp 条件编译，直接引入会破坏 H5 端样式；TODO(MI
     overflow: hidden;
     padding: 0 0 20rpx;
     z-index: 9;
+    background-color: transparent;
+    /* 固定时底色淡入，避免一下子出现色块 */
+    transition: background-color 0.2s ease;
 }
 
 .bannerA2 .search-top {
@@ -216,4 +223,10 @@ Taro scss 无 uniapp 条件编译，直接引入会破坏 H5 端样式；TODO(MI
         align-items: center;
         justify-content: center;
     }
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.bar {
+    background-color: transparent;
+    transition: background-color 0.2s ease;
 }

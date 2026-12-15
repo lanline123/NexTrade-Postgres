@@ -31,10 +31,10 @@
 
             .bottom-choose-title {
                 margin: 0 auto;
-                padding: 16px 0;
+                padding: 32rpx 0;
                 font-weight: 400;
-                font-size: 14px;
-                line-height: 18px;
+                font-size: 28rpx;
+                line-height: 36rpx;
                 text-align: center;
                 color: #323233;
             }
@@ -45,8 +45,8 @@
                 color: #c8c9cc;
                 font-size: 44rpx;
                 line-height: 1;
-                top: 12px;
-                right: 14px;
+                top: 24rpx;
+                right: 28rpx;
             }
         }
 
@@ -103,7 +103,7 @@
     }
 
     .poster-box {
-        width: 300px;
+        width: 600rpx;
         position: fixed;
         max-height: 100%;
         background-color: #fff;
@@ -158,7 +158,7 @@
         }
 
         .poster-wrap {
-            max-height: 400px;
+            max-height: 800rpx;
             overflow: auto;
 
             .poster-img {
@@ -169,8 +169,8 @@
 
     .canvas-content {
         position: fixed;
-        width: 300px;
-        top: -9999px;
-        left: -9999px;
+        width: 600rpx;
+        top: -19998rpx;
+        left: -19998rpx;
     }
 }

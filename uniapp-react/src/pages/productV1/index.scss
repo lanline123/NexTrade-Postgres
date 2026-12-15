@@ -249,32 +249,32 @@
             &::before {
                 content: "";
                 position: absolute;
-                left: -3px;
+                left: -6rpx;
                 top: 0;
                 bottom: 0;
-                width: 6px;
+                width: 12rpx;
                 height: 100%;
                 color: var(--general);
                 background: var(--general);
-                -webkit-mask: radial-gradient(circle at 2px, #0000 2px, var(--general) 0);
-                -webkit-mask-position: -3px;
-                -webkit-mask-size: 100% 6px;
+                -webkit-mask: radial-gradient(circle at 4rpx, #0000 4rpx, var(--general) 0);
+                -webkit-mask-position: -6rpx;
+                -webkit-mask-size: 100% 12rpx;
             }
 
             &::after {
                 content: "";
                 content: "";
                 position: absolute;
-                right: -3px;
+                right: -6rpx;
                 top: 0;
                 bottom: 0;
-                width: 6px;
+                width: 12rpx;
                 height: 100%;
                 color: #fff;
                 background: var(--general);
-                -webkit-mask: radial-gradient(circle at 2px, #0000 2px, var(--general) 0);
-                -webkit-mask-position: 5px;
-                -webkit-mask-size: 100% 6px;
+                -webkit-mask: radial-gradient(circle at 4rpx, #0000 4rpx, var(--general) 0);
+                -webkit-mask-position: 10rpx;
+                -webkit-mask-size: 100% 12rpx;
             }
         }
     }

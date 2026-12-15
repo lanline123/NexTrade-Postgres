@@ -27,10 +27,10 @@
 }
 
 .canvas-content {
-    width: 345px;
+    width: 690rpx;
     /* height 由内联 style 提供（旧 v-bind("boxInfo.height + 'px'")） */
     background-color: #ffffff;
     overflow: visible;
     position: fixed;
-    top: 9999px;
+    top: 19998rpx;
 }

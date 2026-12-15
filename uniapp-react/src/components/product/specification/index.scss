@@ -183,7 +183,7 @@
             .del-box {
                 padding: 5rpx 0;
                 display: template;
-                font-size: 12px;
+                font-size: 24rpx;
                 color: #969799;
                 text-decoration: line-through;
             }
@@ -316,7 +316,7 @@
                     color: #1a1a1a;
                     background: transparent;
                     border: 2rpx solid #c2c4cc;
-                    border-radius: 4px;
+                    border-radius: 8rpx;
 
                     &.checked {
                         color: var(--general);
@@ -476,11 +476,11 @@
     background-color: #fff;
     width: 100%;
     box-sizing: border-box;
-    padding-bottom: calc(var(--safe-bottom) + 15px);
+    padding-bottom: calc(var(--safe-bottom) + 30rpx);
     flex-shrink: 0;
 
     &.shadow {
-        box-shadow: 0 0 10px rgba(125, 126, 128, 0.16);
+        box-shadow: 0 0 20rpx rgba(125, 126, 128, 0.16);
     }
 
     .b2b-btn {

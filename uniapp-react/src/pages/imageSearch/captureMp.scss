@@ -52,7 +52,7 @@
         height: 72rpx;
         padding: 0 32rpx;
         line-height: 72rpx;
-        border-radius: 18px;
+        border-radius: 36rpx;
         background-color: rgba(0, 0, 0, 0.45);
         font-size: 28rpx;
         color: #fff;
@@ -86,7 +86,7 @@
         height: 80rpx;
         padding: 0 48rpx;
         line-height: 80rpx;
-        border-radius: 20px;
+        border-radius: 40rpx;
         background-color: #fff;
         font-size: 30rpx;
         color: #111;
@@ -100,7 +100,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 16px;
+        border-radius: 32rpx;
         background-color: rgba(0, 0, 0, 0.35);
     }
 
@@ -133,7 +133,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 22px;
+        border-radius: 44rpx;
         background-color: rgba(255, 255, 255, 0.16);
     }
 
@@ -154,7 +154,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 36px;
+        border-radius: 72rpx;
         border: 6rpx solid #fff;
         box-sizing: border-box;
 
@@ -166,7 +166,7 @@
     &__shutter-inner {
         width: 112rpx;
         height: 112rpx;
-        border-radius: 28px;
+        border-radius: 56rpx;
         background-color: #fff;
     }
 }

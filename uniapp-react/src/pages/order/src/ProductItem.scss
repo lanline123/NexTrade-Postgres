@@ -67,13 +67,27 @@
         color: #888b94;
         display: flex;
         align-items: center;
-        font-size: 12px;
+        font-size: 24rpx;
 
         .discount-text {
             font-weight: 600;
-            padding-left: 4px;
+            padding-left: 8rpx;
         }
     }
 }
 
 /* 旧 App.vue 全局 .line1（React 工程无全局定义，随组件补入） */
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.store-card-item-content-right .right-price-box {
+    align-items: baseline;
+    min-width: 0;
+}
+.store-card-item-content-right .store-card-item-content-right-price {
+    align-items: baseline;
+    flex: 1;
+    min-width: 0;
+}
+.store-card-item-content-right .store-card-item-content-right-num {
+    flex-shrink: 0;
+}

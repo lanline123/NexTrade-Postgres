@@ -304,3 +304,11 @@
 .van-tag--default.van-tag--plain {
     color: #969799;
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.level .level-dashboard .container {
+    background-size: 100% 100%;
+}
+.level .level-rules .rules-item .label {
+    background-size: 48rpx 48rpx;
+}

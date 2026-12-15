@@ -269,3 +269,36 @@
         }
     }
 }
+
+/* 批发卡片价格行（自 Java components/product/card.vue 批发态样式平移） */
+.wholesale-pricenum {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+.wholesale-label {
+    font-size: 20rpx;
+    color: var(--general);
+    background: rgba(252, 65, 65, 0.08);
+    padding: 2rpx 8rpx;
+    border-radius: 4rpx;
+    margin-right: 8rpx;
+    line-height: 1.2;
+    flex-shrink: 0;
+}
+.wholesale-suffix {
+    font-size: 22rpx;
+    color: var(--general);
+    margin-left: 4rpx;
+}
+.wholesale-cta {
+    margin-right: 10rpx;
+    margin-top: 6rpx;
+    padding: 8rpx 20rpx;
+    color: #fff;
+    background: var(--general, #ff3700);
+    font-size: 24rpx;
+    border-radius: 30rpx;
+    line-height: 1.2;
+}

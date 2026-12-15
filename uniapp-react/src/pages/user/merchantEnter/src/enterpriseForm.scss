@@ -1,6 +1,6 @@
 /* 自旧 java-b2b2c-overseas-v5.8.61/view/uniapp/src/pages/user/merchantEnter/src/enterpriseForm.vue 迁移：样式逐行保留（去 scoped、:deep 平铺） */
 .form-box .special-item .u-form-item__body {
-    padding-bottom: 5px;
+    padding-bottom: 10rpx;
 }
 .form-box .noflex .u-form-item__body__right__content__slot {
     display: block;
@@ -35,7 +35,7 @@
     }
 }
 .input-text {
-    font-size: 15px;
+    font-size: 30rpx;
     flex: 1;
     display: flex;
     flex-wrap: wrap;
@@ -119,9 +119,9 @@
         display: flex;
         height: 100rpx;
         align-items: center;
-        padding-top: 10px;
+        padding-top: 20rpx;
         &:first-child {
-            padding-top: 10px;
+            padding-top: 20rpx;
         }
     }
 
@@ -181,14 +181,14 @@
 .form-textarea {
     flex: 1;
     width: 100%;
-    min-height: 22px;
+    min-height: 44rpx;
     padding: 0;
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 30rpx;
+    line-height: 44rpx;
     color: #303133;
     text-align: right;
     &--fixed {
-        height: 48px;
+        height: 96rpx;
     }
 }
 
@@ -198,7 +198,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 15px 0;
-    font-size: 15px;
+    font-size: 30rpx;
     color: #303133;
     box-sizing: border-box;
 
@@ -238,7 +238,7 @@
 .form-input {
     flex: 1;
     width: 100%;
-    font-size: 15px;
+    font-size: 30rpx;
     text-align: right;
     color: #303133;
 
@@ -299,7 +299,7 @@
     }
 }
 .radio-label {
-    font-size: 15px;
+    font-size: 30rpx;
     color: #303133;
 }
 
@@ -362,5 +362,5 @@
 
 /* U-M 内联样式迁回（数值不变） */
 .um-inline-5a3930fb.um-inline-5a3930fb {
-    font-size: 15px;
+    font-size: 30rpx;
 }

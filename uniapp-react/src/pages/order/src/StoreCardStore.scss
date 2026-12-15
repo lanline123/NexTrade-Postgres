@@ -43,7 +43,7 @@
 
 .attribute {
     min-height: 50vh;
-    padding: 0rpx 40rpx 65px;
+    padding: 0rpx 40rpx 130rpx;
     overflow: hidden;
     overflow-y: auto;
     .title {
@@ -329,7 +329,7 @@
 }
 
 .payment-popup {
-    padding: 40rpx 40rpx 65px;
+    padding: 40rpx 40rpx 130rpx;
     height: 50vh;
     .title {
         padding-left: 0;
@@ -448,7 +448,7 @@
             height: 165rpx;
             border-radius: 12rpx;
             overflow: hidden;
-            box-shadow: 0px 2px 8px 0px rgba(0, 0, 0, 0.04);
+            box-shadow: 0 4rpx 16rpx 0 rgba(0, 0, 0, 0.04);
             .store-card-item-img {
                 width: inherit;
                 height: inherit;
@@ -611,4 +611,18 @@
 .um-inline-9f89f043.um-inline-9f89f043 {
     width: 400rpx;
     height: 80rpx;
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.store-card .store-card-item-content .store-card-item-content-right .right-price-box {
+    align-items: baseline;
+    min-width: 0;
+}
+.store-card .store-card-item-content .store-card-item-content-right .store-card-item-content-right-price {
+    align-items: baseline;
+    flex: 1;
+    min-width: 0;
+}
+.store-card .store-card-item-content .store-card-item-content-right .store-card-item-content-right-num {
+    flex-shrink: 0;
 }

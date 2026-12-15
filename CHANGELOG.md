@@ -1,3 +1,109 @@
+## 2026-12-16 · PR #13 工作单落地 main（H5 样式对齐 + 批发 UI 八批）
+
+### 变更
+
+- **落地方式**：PR #13（分支 `fix/h5-style-parity` @ `0689385e`，12 提交 / 160 文件）按工作单口径将内容落到 main，未合并 PR、未关闭 PR；main 基线 `5b66942e` 与 PR base 一致，160 文件逐 blob 对齐 PR head，仅本条 CHANGELOG 为落地追加。
+- **内容**【原版有】：uniapp-react 样式对齐 Java uniapp（px/rpx 单位换算修正 + 缺失规则补齐）、storeSearchCard 移植、bannerA2 频道跟随、批发 UI 第一至八批；细节见下方各批条目。批发 C 端接口 `wholesale/me`、`wholesale/product/buyRule` 后端 main 已有。
+
+## 2026-12-16 · H5 批发 UI 第八批（购物车批发行接线 + 结算门禁）
+
+### 变更
+
+- **`hooks/useWholesaleCart.ts`**（自 Java `hooks/useWholesaleCart.ts` 等价移植）：`isWholesaleLine(line)` 以稳定字段 `wholesaleScope` 判定批发行（不用 `isWholesaleLine` 动态字段）；`validateCheckout(checkedLines)` 本地校验倍数（`isMultipleValid`，SKU 维度用行 moq、SPU 维度单行时用 moq）+ 起批量（`isMoqMet`，dimension=1 按 productId 合计），返回首条提示或 null，不读后端 `wholesaleHint`。
+- **购物车页（`pages/cart/index.tsx`）**：`isRetailLine` 改为批发行返回 false；`cart-num-box` 内批发行渲染 `WholesaleCartStepper`（`multiple=wholesaleMultiple`、`moq=wholesaleMoqDimension===2 ? wholesaleMoq : 0`、`max=stock`、禁用同零售行、改量走 `updateCartItem`、减到 0 走 `handleDel`）；`executeCheckout` 在勾选校验后、预售校验前接入 `validateCheckout(getSelectedGoods())`，不通过 toast 返回。
+- **校验**：`tsc --noEmit` 全绿。
+
+## 2026-12-16 · H5 批发 UI 第七批（优惠券详情页批发价 + WholesaleListSpec 宿主）
+
+### 变更
+
+- **`pages/coupon/detail.tsx`**：商品行命中 `isWholesaleCard(item)` 时价格改渲染 `firstWholesalePrice`（否则原 `item.price`）；`handleBuy` 批发卡不设零售 `productId`，改设 `wholesaleProductId=cardProductId(item)` 唤起 `WholesaleListSpec`；`wholesaleLoadEnd` 收到 `wholesale:true` 调 `handleShowPopup()`，`false` 回退零售 `Specification`（`productId` 设回商品 ID）；关闭/加载完成复位 `isCheck`。
+- **校验**：`tsc --noEmit` 全绿。
+
+## 2026-12-16 · H5 批发 UI 第六批（商品卡片批发价展示）
+
+### 变更
+
+- **ProductItem 批发态价格区**（`uniapp-react/src/components/masonry/ProductItem.tsx + .scss`）：`firstWholesalePrice` 存在时价格行改为「批发价」标签 + 批发起价 + 「起」后缀，右侧显示「选规格」CTA（唤 `WholesaleListSpec`），隐藏零售价行与零售加购按钮；补齐 `.wholesale-pricenum/.wholesale-label/.wholesale-suffix/.wholesale-cta` 样式（自 Java `components/product/card.vue` 批发态规则平移）。
+- **校验**：`tsc --noEmit` 全绿；SCSS dart-sass 编译通过。
+
+## 2026-12-16 · H5 批发 UI 第五批（商品卡片购买按钮接入 WholesaleListSpec）
+
+### 变更
+
+- **ProductItem**（`uniapp-react/src/components/masonry/ProductItem.tsx`）：卡片命中批发（`isWholesaleCard`，即 `firstWholesalePrice` 存在）时，购买按钮不再走零售 `onClickBuy`，改为设置 `wholesaleProductId=cardProductId(item)` 唤起 `WholesaleListSpec` 宿主；`onLoadEnd` 按 `wholesale` 判定打开半窗（`ref.handleShowPopup()`）或回退跳商品详情；关闭时 `wholesaleProductId` 归零。
+- **校验**：`tsc --noEmit` 全绿。后续剩余：购物车 `WholesaleCartStepper` 行接线、coupon/detail 与 styleThreeCate 列表页宿主、聊天页 v6、发票 v6。
+
+## 2026-12-16 · H5 批发 UI 第四批（WholesaleSkuPopup 弹层 + 详情页/列表宿主接线）
+
+### 变更
+
+- **WholesaleSkuPopup**（`uniapp-react/src/components/wholesale/WholesaleSkuPopup.tsx + .scss`，自 Java 1342 行组件等价移植）：顶部商品缩略图+多档价横滑（选中命中档主题色，单档区间/多档阶梯）；前 N-1 维图块标签选择（首维选项已选角标）；末维 SKU 列表（缩略图已选角标、当前档单价、库存文案、WholesaleStepper 步进）；实时合计「已选 K 款 J 个 / 商品金额」（`product/product/getProductAmount` 防抖 200ms）；命中档判定混批总额或当前 SKU 数量；`display-change` 广播展示模型给详情页价表；本地校验起批量/倍数（`isMoqMet`/`isMultipleValid`，错误码 5300 段不带 `[错误]` 前缀）；加车 `cart/cart/addToCart` 一次带 `skuItem` 数组 + 刷新角标 + `add-success`；`listMode` 双按钮（批量加车/立即购买），详情态单确定（`handleShowPopup(isQuick)` 决定）。
+- **立即购买口径差异（已标注）**：React 结算页尚无 Java v6 的 `buyNow` query 体系，弹层立即购买沿用现网 `components/product/buy` 的 `isQuick: 1` 加车 + `/pages/order/check?flowType=` 跳转。
+- **WholesaleListSpec**（`components/wholesale/WholesaleListSpec.tsx`）：列表页宿主，`productId` 变更拉详情；无 `wholesalePriceList` 时 `onLoadEnd({ wholesale: false })` 供回退零售。
+- **商品详情页切换**（`pages/product/index.tsx`）：批发态唤起 `WholesaleSkuPopup`（规格/开团入口短路批发弹层）、价表传 `wholesaleDisplayModel`（随弹层选中规格联动）；移除上一批「零售规格弹层兜底」，恢复 `!isWholesaleMode` 互斥。
+- **校验**：`tsc --noEmit` 全绿；弹层 SCSS dart-sass 编译通过。
+
+## 2026-12-16 · H5 批发 UI 第三批（数量核心 + WholesaleStepper / WholesaleCartStepper）
+
+### 变更
+
+- **数量核心**（`uniapp-react/src/utils/wholesaleQuantity.ts`，自 Java `hooks/useWholesaleQuantity.ts` 等价移植为纯函数）：`stepOf / snapToValid / plusTarget / minusTarget / normalize / plusTargetWithMoq / minusTargetWithMoq / normalizeWithMoq / isMultipleValid / isMoqMet`（合法值 {0}∪{multiple 倍数}，带起批量时 {0}∪{moq}∪{≥moq 倍数}）。
+- **WholesaleStepper**（`components/wholesale/WholesaleStepper.tsx + .scss`）：`value/moq/jumpToMoq/multiple/max/disabled/onChangeValue/onChange`；聚焦本地文本不即时回传、失焦静默吸附后 emit；+ 无合法值 toast「库存不足」；+ 图标以文本 + 颜色替代 uni-icons。
+- **WholesaleCartStepper**（`components/wholesale/WholesaleCartStepper.tsx + .scss`）：复用 `.tig-number-step` 外观（静态图路径按 `src/static/images/common/*` 换算）；步长=multiple、先吸附后步进；减到 0 / 手输 0 触发 `onDelete`，减号在只剩一个步长时显示删除图标；到上限禁用加号。
+- **校验**：`tsc --noEmit` 全绿；两份 SCSS dart-sass 编译通过；静态图资源已核对存在。下批：`WholesaleSkuPopup` 本体（1342 行）+ `WholesaleListSpec` 宿主 + 商品页规格入口切换。
+
+## 2026-12-16 · H5 批发 UI 第二批（useWholesale + 商品详情页批发价接入）
+
+### 变更
+
+- **`utils/wholesale.ts`**（节选）：`getRepresentativeMoq`（未配置/0 返回 0，阶梯表回退档位门槛）。
+- **`pages/product/composables/useWholesale.ts`**（自 Java 143 行组合式等价移植，Vue ref → React state）：`wholesalePriceList / wholesaleProductPriceMode / wholesaleDisplayModel / wholesaleBuyRule / wholesaleBuyRuleLoaded / isWholesaleMode(=showWholesale && priceList 非空) / wholesaleRetailMax（各 SKU 零售价最高，无 SKU 回落 SPU） / wholesaleMoq / populate(从详情原始响应落地批发字段) / loadWholesaleBuyRule(防并发、失败也置 loaded)`；进页 `loadIdentity()`，批发态就绪自动补拉起批规则（兼容详情/身份返回乱序）。
+- **商品详情页接线**（`pages/product/index.tsx`）：`onDetailLoaded` 经 ref 调 `populate(result)`；`isWholesaleMode` 由恒 false 改为动态；批发态在 `productDetail-content` 头部渲染 `.wholesale-price-block`（阶梯表 `v-if loaded` + 非海外版商品名，复用既有 SCSS）；页面既有 `!isWholesaleMode` 条件（标题价格、优惠/活动位等）随之自动生效。
+- **临时兜底**：`WholesaleSkuPopup` 未移植前，规格弹层保持挂载（不隐藏），点击加购/立即购买仍走零售规格流程，避免批发态下单入口无响应；弹层批次完成后按 Java 口径改回互斥。
+- **校验**：`tsc --noEmit` 全绿。
+
+## 2026-12-16 · H5 批发 UI 第一批（身份/起批/报价 API + 批发价阶梯表组件）
+
+### 变更
+
+- **类型与接口**（`uniapp-react/src/types/wholesale/{buyRule,identity,price}.d.ts` + `api/wholesale/{me,product}.ts`，自 Java uniapp 等价移植）：`GET /wholesale/me`（noSkipLogin，未登录返回 isWholesaler=false）、`GET /wholesale/product/buyRule`（仅起批规则）；对应 Rust 后端 `/api/wholesale/me`、`/api/wholesale/product/buyRule` 已实现。
+- **批发身份 store**（`store/wholesale.ts`，Pinia→zustand）：`identity / identityLoaded / showWholesale(= globalEnabled && isWholesaler) / loadIdentity(带缓存+并发复用) / reset`，与零售 user store 独立。
+- **WholesalePriceTable**（`components/wholesale/WholesalePriceTable.tsx + .scss`，自 Java 297 行组件等价移植）：生效阶梯选择（当前等级优先→通用 gradeId=0→兜底）、同 tierMinQty 取最低价、SKU 过滤（selectedSkuId 保留该 SKU+通用）、单档区间（零售价 ≥ 阶梯价才作上界）、数量文案（moq 首档「N件起批」/ 中间 a~b-1件 / 末档 ≥a件 / 单档 N件）、多档横向滚动条；支持外部 `model`（弹层广播）优先。
+- **校验**：`tsc --noEmit` 全绿；新 SCSS dart-sass 编译通过。后续批次：WholesaleSkuPopup（1342 行）、WholesaleStepper/WholesaleListSpec/WholesaleCartStepper、`useWholesale` 组合式与商品详情页接线。
+
+## 2026-12-16 · H5 首焦轮播A2「跟随频道栏」补齐（装修模块唯一功能级缺口）
+
+### 变更
+
+- **频道配色工具**（`uniapp-react/src/utils/channelColor.ts` 新增，自 Java `hooks/useDecorateChannel.ts` 纯函数移植）：`solidColor / mixWhite / mixColor / withAlpha / channelBarEnd / channelBarEdge / channelFadeBackground / normalizeGradientAngle`。
+- **首页频道上下文**（`pages/index/index.tsx`）：开启分频道时按 `channel.colorType`（自定义频道色 / 主题 `--general`）解析当前频道栏色、结束色、渐变角度与底边色（频道栏行高 92 设计稿 rpx 换算设备 px），组装 `channelContext` 经 `DecorateModules` 下发给各模块（新增 `channelKey/channelBarColor/channelBarEdge/channelPageBg/isFirstVisible` 五个可选 props，非首页/未分频道不传）。
+- **bannerA2 跟随频道栏**（`pages/customPage/modules/bannerA2/index.tsx + index.scss`）：分频道首页、模块为该频道首个可见模块、且未配模糊背景（`bgType !== 1`）时：根节点加 `.bannerA2--channel` 并绘制「频道栏底边色 → 页面背景」220rpx 渐变带（斜角渐变按 Java 双层渐变口径），`.banner-bg` 隐藏（`visibility:hidden`，保留图片 load 测比例）、不画 `.bg-gradient`、`.bar` 透明底 + 0.2s 过渡。非频道/非首块/模糊模式行为不变。
+- **校验**：`tsc --noEmit` 全绿；bannerA2 SCSS dart-sass 编译通过。
+
+## 2026-12-16 · 装修模块样式逐项核对（65 个模块）+ catNav 吸顶搜索行补齐
+
+### 变更
+
+- **逐模块核对**：按注册表 65 个主模块（+ 10 个别名、1 个 catNavSticky 变体）对 Java v6 uniapp 逐个比对样式规则（选择器+规范化声明，Java 物理 px 折 2×rpx、等价 rgba 归一）：customPage/modules 47 个有 Java 同目录对照 + 9 个会员模块对照 `pages/member/components/decorate/*`（userInfo3 为类名前缀 `dec-user-info-v3 ↔ dec-user-info` 改名，归一化后 471 行样式等价）；其余 11 个（account/article/categoryNavA3/imageAd2/mixedNotice/orderEntryV2/product2/searchBar2/seckill2/storeNav/storeOrderCard）Java v6.0.1-beta 无对应实现，无对照基准。核对结论：除下面一条外，剩余差异均为有意改名隔离（`.main→.noticea2-main/.combo-main/.countdown-mod`）、组件替换（iconfont→IconPark、navigator→View、TigImage 撑满）、UX 圆角/热区收敛、或 Java 专属条件编译（`#ifdef MP` 150rpx 截断等）。
+- **修复 catNav 吸顶搜索行宽度**：`catNav/index.scss` 补 `.module-cat_nav .catNav-warp.fixed .search-lang-box { width: 100% }`（原 sticky.vue 有；React 缺该条，吸顶时搜索行容器作为 flex 子项收缩不到剩余宽度）。
+
+## 2026-12-16 · H5 门店聚合搜索卡片正式移植（storeSearchCard 占位 → 原版实现）
+
+### 变更
+
+- **背景**：`pages/search/result.tsx` 的门店聚合搜索分支（`isStoreStyle`）与 `/o2o/storeSearch/getStoreProduct` 接口均已接好，但 `components/storeSearchCard/index.tsx` 一直是 `return null` 占位（TODO B2-1b），导致门店聚合搜索结果页门店卡片与商品横滑整块为空；Rust 后端 `/o2o/storeSearch/getStoreProduct` 已实现。
+- **组件实现**（`uniapp-react/src/components/storeSearchCard/index.tsx` + 新增 `index.scss`，自 Java `components/storeSearchCard/index.vue` 等价移植）：门店头部（门店标签 `store/tag-bg.png` 背景、标题装修色/字号/字重、关注/已关注按钮走 `shop/shop/collect` 并 `Taro.eventCenter.trigger("shopCollectionChanged")`、评分 `formatPadZero` 默认 5.0、起送价/配送费/免配送费、距离 m/km、`showRangeTag` 超出配送范围）；商品横滑（`pickPic`、名称 1/2 行、`FormatPrice` 价格三档字号）。装修配置 px 值按项目口径 ×2 转 rpx；`bare`/`manageListGap`/`applyCardStyle` 同原版；TigImage 根节点自带 100% 撑满，无需 `:deep(uni-tig-image)`。
+- **校验**：完整 `tsc --noEmit` 通过（含 result.tsx 调用点 props 对齐）；新增 SCSS dart-sass 编译通过。
+
+## 2026-12-16 · H5 样式与 Java uniapp 对齐（px/rpx 单位修正 + 缺失规则补齐）
+
+### 变更
+
+- **px/rpx 单位口径修正【重要】**：Taro 4（`postcss-pxtransform`，`designWidth: 750`）下 H5/小程序的源码 `1px ≡ 1rpx`（同一 rem 换算系数），而 Java uni-app 源码里的 `px` 是真实物理像素。逐文件比对 Java 对应文件后，把 React 端照抄 Java `px` 原值的声明统一换算为 2 倍 `rpx`（如 `8px → 16rpx`、`12px 14px → 24rpx 28rpx`、`calc(... - 64px)` 内同步换算）：第一批 87 文件 438 条，第二批按类名重叠补捞 31 文件 93 条，两批合计 **118 文件 531 条声明**（与规则补齐合并后共改动 127 个 SCSS）。修正前这批规则在 H5/小程序里整体缩小 50%（AI 客服卡片群、分销、商家入驻表单、商品标题区、售后退款、认证页、上传、主头部等受影响最明显）。
+- **缺失样式规则补齐**：按「Java 页面/组件 `<style>` ↔ React 同路径 SCSS（含子目录与 tsx 引入的共享 SCSS）」逐条比对（规则=选择器+规范化声明，Java `px` 先折 2×rpx，跳过 v-bind/:deep/uview 专属/标签选择器，要求类名在对应 React tsx 中真实存在、且同选择器同属性无既存定义以免覆盖我方 UX 调整），补回 23 文件 61 组规则块：会员中心（`.member` 徽标等）、售后协商、聊天页（`.chat-item+`/`.chat-round-btn`/`.message-image`）、登录页 footer-row、购物车/购物车跳转（`.check-item` 内边距/居中、`.product-style-border`、`.cart-row-invalid`）、确认订单卡片右价位对齐（`StoreCardStore`/`ProductItem`）、消息中心、地址列表选中/禁用态、分销列表/分享卡/等级页、礼品卡订单与导航、确认页/发票信息字号、装修模块（bannerA2 bar 过渡、productA1 划线价）。通用短选择器（`.store`/`.user`/`.name`）按页面根类收敛为后代选择器，避免去 scoped 后全局串味。
+- **校验**：改动 127 个 SCSS 全部经 dart-sass 1.107 编译通过；未改动任何 TSX/接口/业务逻辑，CI 走 frontend-pr-checks 的 H5 typecheck+build。
+
 ## 2026-12-15 · PC 首页提示页缓存缺陷修复（渲染前健康探活）
 
 ### 变更
@@ -1125,3 +1231,4 @@
 ### 修复
 
 - **迁移 001/002 改写为 PostgreSQL 语法并幂等化（用户 2026-11-22 裁决方案 1：PG 改写、正式补跑/补登记、序列做完整）**：`rust/migrations/001_core_tables.sql`（核心表）与 `002_pos_tables.sql`（POS 表）原为移植早期遗留的 MySQL 语法，从未在生产 PostgreSQL 执行、未登记 `sys_schema_migration`（现登记 003–046 共 44 行），热更新清单若将 002 列为待执行会跑挂并堵住带迁移的更新任务。本次逐语句改写为 PG 语法且全语句幂等可重跑：CREATE TABLE/INDEX 全部 IF NOT EXISTS、002 两条 ALTER 改为 ADD COLUMN IF NOT EXISTS 并加表级 IF EXISTS 守卫；类型映射 INT→INT、BIGINT→BIGINT、TINYINT→SMALLINT（001）/INT（002，对齐生产既有列 integer 口径）、DECIMAL→NUMERIC、AUTO_INCREMENT→GENERATED BY DEFAULT AS IDENTITY，列/表 COMMENT 转文件内注释，ENGINE/反引号删除。2026-11-22 生产只读探针逐表对账：002 的三张表与两条 ALTER 目标列在生产均已存在且为文件意图的超集（移植期实体口径建出、后续迁移再加列），改写稿在生产补跑时全程 no-op，索引名已对齐生产既有命名以免产生同列重复索引；**发现项：001 的 admin_login_log 与 paylog_rust 两表在生产实际不存在、全仓代码零引用（生产支付流水在 paylog 表），补跑将真实新建两张空表、无数据影响**——与「目标表已等价建出」的旧认知不符，以探针实测为准。发版侧注意：两文件 sha256 已变（001 `b6ff2492…`、002 `54fbfc28…`），补登记必须登记新 sha——migrate-runner 对「已登记但 sha 与清单不一致」是中止 job 而非跳过，登记口径与克隆双测、生产执行步骤见报告 ~/workspace/push-queue/migration-001-002-pg/REPORT.md。验收：本包入 main 后先在克隆环境双测（全量 schema 库跑两遍、第二遍全程 no-op；空库从零建表对账），再由部署线按报告计划在生产补跑 + 补登记（登记后总数 46、pendingMigrations 复核为空）。
+

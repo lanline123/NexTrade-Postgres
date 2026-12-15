@@ -257,3 +257,20 @@ page {
     padding: 0 30rpx;
     box-sizing: content-box;
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.tig-button {
+    margin-right: 10rpx;
+}
+.tig-button:last-child {
+    margin-right: 0;
+}
+.loading {
+    line-height: 100rpx;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+.loading .text {
+    z-index: 2;
+}

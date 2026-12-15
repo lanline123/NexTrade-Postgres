@@ -82,7 +82,7 @@
             .txt {
                 flex: 1;
                 min-width: 0;
-                font-size: 16px;
+                font-size: 32rpx;
                 font-weight: 700;
                 color: #1a1a1a;
                 overflow: hidden;
@@ -113,7 +113,7 @@
 
                 .active {
                     outline: 3rpx solid #1a1a1a;
-                    outline-offset: -1px;
+                    outline-offset: -2rpx;
                     color: #1a1a1a;
                     background-color: #f7f8fc;
                 }

@@ -88,6 +88,11 @@
         opacity: 1;
     }
 }
+/* 原 sticky.vue:186-190：吸顶版 .search-lang-box 为 flex 子项且需撑满剩余宽度（普通版无此宽度，
+   不加则吸顶搜索框收缩不到行宽，右侧语言入口与输入区挤在一起） */
+.module-cat_nav .catNav-warp.fixed .search-lang-box {
+    width: 100%;
+}
 /* 原 sticky.vue:341-347：吸顶版搜索文字截断（普通版无此限制，故只挂 .fixed 作用域） */
 .module-cat_nav .catNav-warp.fixed .catnav-search-text {
     max-width: 300rpx;

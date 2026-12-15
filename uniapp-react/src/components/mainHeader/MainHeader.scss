@@ -44,7 +44,7 @@
 
         .box-left {
             flex: 1;
-            column-gap: 8px;
+            column-gap: 16rpx;
 
             .menu-icon {
                 image {
@@ -252,7 +252,7 @@
                 }
 
                 .item-right {
-                    column-gap: 8px;
+                    column-gap: 16rpx;
 
                     .right-text {
                         color: #888b94;
@@ -286,7 +286,7 @@
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 8px 12px;
+    padding: 16rpx 24rpx;
     position: relative;
 
     .left {
@@ -310,7 +310,7 @@
         right: 0;
 
         .title {
-            font-size: 18px;
+            font-size: 36rpx;
         }
     }
 

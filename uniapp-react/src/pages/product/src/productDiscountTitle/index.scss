@@ -110,16 +110,16 @@
             .discountStock {
                 color: #fff;
                 position: relative;
-                font-size: 10px;
-                padding: 0 6px;
-                margin-left: 6px;
+                font-size: 20rpx;
+                padding: 0 12rpx;
+                margin-left: 12rpx;
                 &::before {
                     position: absolute;
                     content: "";
                     left: 0;
-                    top: 4px;
-                    width: 0.5px;
-                    height: 8px;
+                    top: 8rpx;
+                    width: 1rpx;
+                    height: 16rpx;
                     opacity: 0.5;
                     background-color: #fff;
                 }
@@ -131,7 +131,7 @@
         padding-top: 14rpx;
 
         .title-top-time {
-            font-size: 11px;
+            font-size: 22rpx;
             color: #fff;
             padding-right: 8rpx;
         }

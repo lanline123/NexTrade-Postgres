@@ -35,6 +35,13 @@ interface Props {
      */
     shopInfo?: ShopDetailItem;
     shopId?: number;
+    /** 首页频道上下文（可选）：分频道首页传入，转发给模块（当前仅 bannerA2 跟随频道栏消费） */
+    channelContext?: {
+        key: string;
+        barColor: string;
+        barEdge: { color: string; gradient: string } | null;
+        pageBg: string;
+    } | null;
     onRefreshShopDetail?: (shopId?: number) => void;
     /** 模块渲染失败时显示占位提示块（编辑器嵌入预览用）；默认静默空占位（线上口径） */
     moduleErrorPlaceholder?: boolean;
@@ -51,7 +58,7 @@ interface Props {
  * - navbar（页面标题装修）+ 按 moduleIndex 顺序渲染已注册模块
  * - catNav 选中分类后的二级展示（banner 轮播 / 子分类 / 品牌）
  */
-export default function DecorateModules({ modules, pageModles, scrollTop, onLoadGoodsList, shopInfo, shopId, onRefreshShopDetail, moduleErrorPlaceholder, moduleEmptyPlaceholder }: Props) {
+export default function DecorateModules({ modules, pageModles, scrollTop, onLoadGoodsList, shopInfo, shopId, onRefreshShopDetail, moduleErrorPlaceholder, moduleEmptyPlaceholder, channelContext }: Props) {
     /**
      * 编辑器空态壳：仅嵌入预览开启时包裹槽位内容（量测为空补占位高度）；
      * 关闭时原样返回节点，前台 DOM 逐字不变。壳恒为槽位内的单根节点，
@@ -169,6 +176,15 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                     const props: DecorateModuleProps = { module: mod.module, moduleIndex: mod.moduleIndex, index };
                     if (mod.type === "bannerA2") {
                         props.needStatusBar = !(pageModles && pageModles.title !== "");
+                    }
+                    // 频道上下文（首页分频道时）：与 Java 模块分发器把 channelContext 注入每个模块同口径，
+                    // 当前消费方为 bannerA2（跟随频道栏），未分频道/其他页面不传、模块按缺省值走原逻辑
+                    if (channelContext) {
+                        props.channelKey = channelContext.key;
+                        props.channelBarColor = channelContext.barColor;
+                        props.channelBarEdge = channelContext.barEdge;
+                        props.channelPageBg = channelContext.pageBg;
+                        props.isFirstVisible = index === firstVisibleModuleIndex;
                     }
                     // 店铺上下文分发（镜像 ShopModules 的原版口径）：SHOP_ID 类模块带
                     // shopId，shopInfo 模块另带 shopInfo 与刷新回调；未传上下文时不带，

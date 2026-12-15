@@ -2,17 +2,17 @@
     display: inline-flex;
     align-items: center;
     max-width: 92%;
-    height: 44px;
-    padding-right: 14px;
+    height: 88rpx;
+    padding-right: 28rpx;
     box-sizing: border-box;
-    border-radius: 22px 14px 14px 22px;
+    border-radius: 44rpx 28rpx 28rpx 44rpx;
     background: #fff;
 }
 .ai-greet-avatar {
     flex: none;
-    width: 44px;
-    height: 44px;
-    margin-right: 10px;
+    width: 88rpx;
+    height: 88rpx;
+    margin-right: 20rpx;
     border-radius: 50%;
     &.is-empty {
         background: #e5e6eb;
@@ -23,22 +23,22 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: 26rpx;
     font-weight: 500;
-    line-height: 20px;
+    line-height: 40rpx;
     color: #222;
 }
 .ai-welcome-card {
     width: 92%;
-    margin-top: 14px;
-    padding: 14px 14px 4px;
+    margin-top: 28rpx;
+    padding: 28rpx 28rpx 8rpx;
     box-sizing: border-box;
-    border-radius: 12px;
+    border-radius: 24rpx;
     background: #fff;
 }
 .ai-welcome-text {
-    margin-bottom: 6px;
-    font-size: 14px;
+    margin-bottom: 12rpx;
+    font-size: 28rpx;
     line-height: 1.6;
     color: #333;
     word-break: break-word;
@@ -47,10 +47,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 11px 0;
-    border-top: 1px solid #f2f2f2;
-    font-size: 15px;
+    gap: 16rpx;
+    padding: 22rpx 0;
+    border-top: 2rpx solid #f2f2f2;
+    font-size: 30rpx;
     line-height: 1.5;
     color: #222;
 }
@@ -62,10 +62,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    padding: 10px 0;
-    border-top: 1px solid #f2f2f2;
-    font-size: 13px;
-    line-height: 20px;
+    gap: 4rpx;
+    padding: 20rpx 0;
+    border-top: 2rpx solid #f2f2f2;
+    font-size: 26rpx;
+    line-height: 40rpx;
     color: #999;
 }

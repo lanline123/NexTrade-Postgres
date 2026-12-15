@@ -43,7 +43,7 @@
     background-color: #fff;
     z-index: 88;
     position: relative;
-    box-shadow: 0 0 10px rgba(125, 126, 128, 0.16);
+    box-shadow: 0 0 20rpx rgba(125, 126, 128, 0.16);
 
     .salesman-content {
         padding: 20rpx;
@@ -176,4 +176,16 @@
     height: 100%;
     z-index: 5;
     pointer-events: none;
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.salesman-menu .salesman-content .salesman-item .price-icon {
+    font-size: 10rpx;
+    padding-left: 5rpx;
+}
+.salesman-menu .salesman-content .salesman-item .price-icon.order {
+    color: rgb(255, 114, 13);
+}
+.salesman-menu .salesman-content .salesman-item .price-icon:first-child {
+    padding-bottom: 5rpx;
 }

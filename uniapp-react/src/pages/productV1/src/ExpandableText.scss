@@ -24,12 +24,12 @@
 
     .measure-canvas {
         position: fixed;
-        left: -9999px;
-        top: -9999px;
+        left: -19998rpx;
+        top: -19998rpx;
         opacity: 0;
         pointer-events: none;
-        width: 1px;
-        height: 1px;
+        width: 2rpx;
+        height: 2rpx;
     }
 }
 

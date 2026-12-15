@@ -22,7 +22,7 @@
     background: #fff;
 }
 .search-wrap {
-    padding: 24rpx 10px 12rpx;
+    padding: 24rpx 20rpx 12rpx;
     background: #fff;
     display: flex;
     align-items: center;
@@ -58,7 +58,7 @@
     display: flex;
     align-items: center;
     gap: 28rpx;
-    padding: 0 10px;
+    padding: 0 20rpx;
     background: #fff;
     overflow-x: auto;
 }
@@ -91,15 +91,15 @@
     }
 }
 .time-tabs {
-    padding: 20rpx 10px;
+    padding: 20rpx 20rpx;
     box-shadow: 0 6rpx 12rpx rgba(125, 126, 128, 0.16);
     gap: 14rpx;
 }
 .time-tab {
     box-sizing: border-box;
-    height: 22px;
-    line-height: 22px;
-    padding: 0 10px;
+    height: 44rpx;
+    line-height: 44rpx;
+    padding: 0 20rpx;
     border-radius: 24rpx;
     color: #999;
     background: #f7f8fa;
@@ -134,7 +134,7 @@
     }
 }
 .total {
-    padding: 10px 24rpx;
+    padding: 20rpx 24rpx;
     color: #999;
 }
 .total-count {
@@ -194,4 +194,11 @@
     padding: 80rpx 0;
     text-align: center;
     color: #999;
+}
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.customer-page .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

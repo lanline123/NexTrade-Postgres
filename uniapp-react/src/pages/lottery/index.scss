@@ -3,7 +3,7 @@
     // 注意：外层 tig-layout 还包含 navbar + safe-bottom，占用高度。
     // 这里如果直接 min-height:100vh，会导致“内容一屏能放下仍出现滚动条”。
     min-height: 100vh;
-    min-height: calc(100vh - var(--nav-height, 0px) - var(--safe-bottom, 0px));
+    min-height: calc(100vh - var(--nav-height, 0) - var(--safe-bottom, 0));
     background-color: transparent;
     background-size: cover;
     background-position: center;

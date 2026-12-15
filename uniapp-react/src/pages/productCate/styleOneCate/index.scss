@@ -165,7 +165,7 @@
         display: flex;
         flex-direction: column;
         row-gap: 20rpx;
-        min-height: calc(100vh - var(--tabbar-height, 0px));
+        min-height: calc(100vh - var(--tabbar-height, 0));
 
         .listw {
             width: 100%;

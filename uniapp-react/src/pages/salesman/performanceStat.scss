@@ -98,14 +98,14 @@
 
 .explaination {
     background-color: #fff;
-    padding: 0 16px;
-    height: 400px;
+    padding: 0 32rpx;
+    height: 800rpx;
     overflow-y: scroll;
     .explaination__item {
-        padding: 16px 8px;
+        padding: 32rpx 16rpx;
         .van-cell__title {
             display: flex;
-            font-size: 16px;
+            font-size: 32rpx;
             &:before {
                 content: "•";
                 color: #ff720d;
@@ -114,13 +114,13 @@
             }
         }
         .explaination__item-title {
-            line-height: 22px;
-            font-size: 16px;
+            line-height: 44rpx;
+            font-size: 32rpx;
             font-weight: 700;
             text-align: left;
         }
         .explaination__item-desc {
-            font-size: 14px;
+            font-size: 28rpx;
             color: #646566;
         }
     }
@@ -193,9 +193,9 @@
     box-sizing: border-box;
     content: " ";
     pointer-events: none;
-    right: 16px;
+    right: 32rpx;
     bottom: 0;
-    left: 16px;
+    left: 32rpx;
     border-bottom: 2rpx solid #ebedf0;
     -webkit-transform: scaleY(0.5);
     transform: scaleY(0.5);

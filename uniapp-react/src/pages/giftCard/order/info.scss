@@ -597,3 +597,13 @@
         }
     }
 }
+
+/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
+.order-info-content .money-card {
+    display: flex;
+    flex-direction: column;
+    gap: 20rpx;
+}
+.order-info-content .money-card .money-card-item {
+    align-items: center;
+}
