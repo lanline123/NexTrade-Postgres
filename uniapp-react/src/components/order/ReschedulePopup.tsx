@@ -10,6 +10,7 @@ import {
     rescheduleReservation
 } from "@/api/user/order";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./ReschedulePopup.scss";
 
@@ -180,7 +181,7 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
             onClose={() => {
                 if (!submittingRef.current) setShow(false);
             }}
-            style={{ backgroundColor: "#fff", borderRadius: "12rpx 12rpx 0 0" }}
+            style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
         >
             <View className="reschedule-popup">
                 <View className="popup-title">{kind === "reservation" ? t("修改预约时间") : t("修改自提时间")}</View>

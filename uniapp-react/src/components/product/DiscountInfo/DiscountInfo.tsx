@@ -4,6 +4,7 @@ import { Popup } from "@nutui/nutui-react-taro";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { staticResource } from "@/utils";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./DiscountInfo.scss";
 
@@ -32,7 +33,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
             zIndex={999}
             closeable={false}
             onClose={() => onShowChange?.(false)}
-            style={{ backgroundColor: "#fff", borderRadius: "12rpx 12rpx 0 0", overflow: "hidden" }}
+            style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0"), overflow: "hidden" }}
         >
             <View className="discount">
                 <View className="discount-title">

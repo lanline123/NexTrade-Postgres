@@ -7,6 +7,7 @@ import { cancelOrder, getOrderReasonConfig } from "@/api/user/order";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import { buildCancelOrderPayload, keepValidSelection } from "@/utils/orderReason";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./CancelOrderReasonPopup.scss";
 
@@ -112,7 +113,7 @@ const CancelOrderReasonPopup = forwardRef<CancelOrderReasonPopupRef, Props>(func
             onClose={() => {
                 if (!submitting) setShow(false);
             }}
-            style={{ backgroundColor: "#fff", borderRadius: "12rpx 12rpx 0 0" }}
+            style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
         >
             <View className="cancel-reason-popup">
                 <View className="popup-title">{t("请选择取消订单原因")}</View>

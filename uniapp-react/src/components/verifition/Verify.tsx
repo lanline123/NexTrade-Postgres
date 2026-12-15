@@ -5,6 +5,7 @@ import { Popup } from "@nutui/nutui-react-taro";
 
 import VerifySlide from "./Verify/VerifySlide";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./Verify.scss";
 
@@ -64,7 +65,7 @@ const Verify = forwardRef<{ show: () => void; refresh: () => void }, Props>(func
             position="center"
             closeOnOverlayClick={false}
             closeable={false}
-            style={{ width: imgSize.width, boxSizing: "content-box", padding: "10rpx 30rpx", backgroundColor: "#fff" }}
+            style={{ width: imgSize.width, boxSizing: "content-box", padding: convertInlineRpx("10rpx 30rpx"), backgroundColor: "#fff" }}
             onClose={() => {
                 setVisible(false);
             }}
