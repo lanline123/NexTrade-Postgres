@@ -574,6 +574,7 @@
   border-radius: 8px;
   background: transparent;
   color: #475467;
+  font-family: inherit;
   font-size: 13px;
   line-height: 36px;
   white-space: nowrap;
@@ -631,6 +632,7 @@
   border-radius: 8px;
   background: #fff;
   color: #344054;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
@@ -647,6 +649,12 @@
 }
 
 .dec-editor-topbar .dec-topbar-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.dec-editor-topbar .dec-topbar-btn.is-active {
+  color: var(--dec-editor-primary);
+  border-color: #a9c4fb;
+  background: var(--dec-editor-primary-soft);
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.12);
+}
 
 .dec-editor-topbar .dec-topbar-btn-primary {
   display: inline-flex;

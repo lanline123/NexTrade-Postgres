@@ -508,14 +508,14 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                 settings={<SettingsPanel />}
                 preview={preview}
                 topbar={
-            <div className="dec-editor-topbar decorate-topbar-warp">
+            <div className="dec-editor-topbar decorate-topbar-warp" role="toolbar" aria-label={t('装修编辑器工具栏')}>
                 <div className="decorate-topbar-con">
                     <div className="topbar-left">
                         <div className="topbar-logo" />
-                        <div className="topbar-now-txt h5-editor-exit" onClick={handleExit}>
+                        <button type="button" className="topbar-now-txt h5-editor-exit" onClick={handleExit}>
                             <IconExit style={{ marginRight: 8 }} />
                             {t('退出编辑')}
-                        </div>
+                        </button>
                         <div className="topbar-now-txt topbar-now-txt-edit">
                             <span className="tit">{t('正在装修：')}</span>
                             {isLocaleChild ? (
@@ -578,17 +578,17 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                                 <IconRedo style={{ marginRight: 4, verticalAlign: -2 }} />
                                 {t('重做')}
                             </button>
-                            <button type="button" className="dec-topbar-btn" onClick={() => setPreview((v) => !v)}>
+                            <button type="button" className={`dec-topbar-btn${preview ? ' is-active' : ''}`} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>
                                 {preview ? t('退出预览') : t('预览')}
                             </button>
                             <button type="button" className="dec-topbar-btn" onClick={() => setTplImportVisible(true)}>
                                 {t('从模板导入')}
                             </button>
-                            <button type="button" className="dec-topbar-btn" disabled={saving} onClick={onSavetoDraft}>
-                                {t('存至草稿')}
+                            <button type="button" className="dec-topbar-btn" disabled={saving} aria-busy={saving} onClick={onSavetoDraft}>
+                                {saving ? t('保存中…') : t('存至草稿')}
                             </button>
-                            <button type="button" className="dec-topbar-btn-primary" disabled={saving} onClick={onPublish}>
-                                {t('保存并发布')}
+                            <button type="button" className="dec-topbar-btn-primary" disabled={saving} aria-busy={saving} onClick={onPublish}>
+                                {saving ? t('发布中…') : t('保存并发布')}
                             </button>
                         </div>
                         {/* 更多菜单：原版海外版含复制/删除页面；复制已功能化（原版有·我方补齐），删除不放（列表侧已有删除能力） */}
@@ -601,10 +601,10 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                                 </Dropdown.Menu>
                             }
                         >
-                            <div className="lang-btn topbar-more-btn">
+                            <button type="button" className="lang-btn topbar-more-btn">
                                 {t('更多')}
                                 <IconChevronDown style={{ marginLeft: 6 }} />
-                            </div>
+                            </button>
                         </Dropdown>
                     </div>
                 </div>

@@ -858,7 +858,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       className={`pc-decorate-editor${isLoginPage ? ' pc-decorate-editor--login' : ''}`}
       topbar={(
         <>
-      <div className="dec-editor-topbar pc-decorate-topbar">
+      <div className="dec-editor-topbar pc-decorate-topbar" role="toolbar" aria-label={t('装修编辑器工具栏')}>
         <Button
           icon={<IconArrowLeft />}
           onClick={handleExit}
@@ -5485,7 +5485,6 @@ function FieldControl({
       return null;
   }
 }
-
 
 
 
