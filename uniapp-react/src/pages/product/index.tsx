@@ -8,6 +8,9 @@ import ProductNav from "./src/productNav";
 import ProductImg from "./src/productImg";
 import ProductImgDecorate from "./src/productImgDecorate";
 import ProductTitleInfo, { type ProductTitleInfoRef } from "./src/productTitleInfo";
+import WholesalePriceTable from "@/components/wholesale/WholesalePriceTable";
+import { useWholesale } from "./composables/useWholesale";
+import { useWholesaleStore } from "@/store/wholesale";
 import ProductComment from "./src/productComment";
 import EvaluateCard from "./src/evaluateCard";
 import MerchantShopInfo from "./src/merchantShopInfo";
@@ -249,9 +252,12 @@ export default function ProductIndex() {
     };
 
     // ===== 商品详情数据 =====
+    // 批发状态在 useProductDetail 之后声明，onDetailLoaded 是异步回调，用 ref 桥接避免闭包 TDZ
+    const wholesaleRef = useRef<any>(null);
     const detail = useProductDetail({
         type,
         onDetailLoaded: (result?: any) => {
+            wholesaleRef.current?.populate(result);
             // 对应旧 nextTick(() => layoutRef.value?.handleLog())
             setTimeout(() => {
                 layoutRef.current?.handleLog();
@@ -300,6 +306,17 @@ export default function ProductIndex() {
         setProductPrice,
         setProduct
     } = detail;
+
+    // ===== B2B 批发能力（身份驱动，与零售 specification 互斥；弹层批次前的展示切片）=====
+    const wholesale = useWholesale({ product, skuList: detail.skuList || [], productPrice });
+    wholesaleRef.current = wholesale;
+    const {
+        wholesalePriceList,
+        wholesaleBuyRuleLoaded,
+        wholesaleDisplayModel,
+        wholesaleRetailMax,
+        wholesaleMoq
+    } = wholesale;
 
     // 优惠行只按「能渲染出可见标签」的促销条目判定存在（与瀑布流卡 / productTitleInfo 同口径，
     // 见 components/masonry/ActivityCard 的 isActivityVisible）：无可见条目时整行不渲染，
@@ -479,8 +496,8 @@ export default function ProductIndex() {
         getGrouponRecords
     } = action;
 
-    // 批发态：纯零售构建恒为 false（对应旧 computed isWholesaleMode）
-    const isWholesaleMode = false;
+    // 批发态（批发商身份 + 总开关 + 商品命中批发 wholesalePriceList 非空）
+    const isWholesaleMode = wholesale.isWholesaleMode;
 
     /**
      * @description 规格入口（加购 / 立即购买 / 单独购买）：批发态短路唤起批发弹层，否则委托零售逻辑
@@ -1273,6 +1290,25 @@ export default function ProductIndex() {
                             }`}
                             style={{ paddingBottom: productContentBottomPadding }}
                         >
+                            {isWholesaleMode && (
+                                <View className="wholesale-price-block">
+                                    {/* 起批规则就绪前不渲染：首档「N件起批」文案依赖 buyRule 的 moq，过早渲染会先闪现「a-b件」区间文案再跳变 */}
+                                    {wholesaleBuyRuleLoaded && (
+                                        <WholesalePriceTable
+                                            model={wholesaleDisplayModel}
+                                            priceList={wholesalePriceList}
+                                            currentGradeId={useWholesaleStore.getState().identity.gradeId}
+                                            retailMaxPrice={wholesaleRetailMax}
+                                            moq={wholesaleMoq}
+                                        />
+                                    )}
+                                    {!isOverseasStyle && (
+                                        <View className="wholesale-product-name">
+                                            <View className="wholesale-product-name-inner">{product?.productName}</View>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
                             {/* A1 批发态：标题组件会跳过内部插槽，预约信息和门店入口在价格块后独立渲染。 */}
                             {isVortmallStyle && isWholesaleMode && isReservation && renderReserveCard()}
 
@@ -1435,7 +1471,9 @@ export default function ProductIndex() {
                             onToCart={() => toPage(userToken ? "/pages/cartJump/index" : "/pages/cart/index")}
                         />
 
-                        {!isWholesaleMode && (
+                        {/* TODO(wholesale-popup)：WholesaleSkuPopup 未移植前保留零售规格弹层兜底，避免批发态下单入口无响应；
+                            弹层移植后按 Java 口径改回 !isWholesaleMode 才渲染 */}
+                        {(
                             <Specification
                                 ref={specificationRef}
                                 productId={Number(specificationId)}

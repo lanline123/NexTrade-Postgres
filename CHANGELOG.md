@@ -1,3 +1,13 @@
+## 2026-12-16 · H5 批发 UI 第二批（useWholesale + 商品详情页批发价接入）
+
+### 变更
+
+- **`utils/wholesale.ts`**（节选）：`getRepresentativeMoq`（未配置/0 返回 0，阶梯表回退档位门槛）。
+- **`pages/product/composables/useWholesale.ts`**（自 Java 143 行组合式等价移植，Vue ref → React state）：`wholesalePriceList / wholesaleProductPriceMode / wholesaleDisplayModel / wholesaleBuyRule / wholesaleBuyRuleLoaded / isWholesaleMode(=showWholesale && priceList 非空) / wholesaleRetailMax（各 SKU 零售价最高，无 SKU 回落 SPU） / wholesaleMoq / populate(从详情原始响应落地批发字段) / loadWholesaleBuyRule(防并发、失败也置 loaded)`；进页 `loadIdentity()`，批发态就绪自动补拉起批规则（兼容详情/身份返回乱序）。
+- **商品详情页接线**（`pages/product/index.tsx`）：`onDetailLoaded` 经 ref 调 `populate(result)`；`isWholesaleMode` 由恒 false 改为动态；批发态在 `productDetail-content` 头部渲染 `.wholesale-price-block`（阶梯表 `v-if loaded` + 非海外版商品名，复用既有 SCSS）；页面既有 `!isWholesaleMode` 条件（标题价格、优惠/活动位等）随之自动生效。
+- **临时兜底**：`WholesaleSkuPopup` 未移植前，规格弹层保持挂载（不隐藏），点击加购/立即购买仍走零售规格流程，避免批发态下单入口无响应；弹层批次完成后按 Java 口径改回互斥。
+- **校验**：`tsc --noEmit` 全绿。
+
 ## 2026-12-16 · H5 批发 UI 第一批（身份/起批/报价 API + 批发价阶梯表组件）
 
 ### 变更
