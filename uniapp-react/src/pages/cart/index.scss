@@ -798,8 +798,10 @@
 }
 .inline-delete {
     flex-shrink: 0;
-    /* 失效商品「删除」热区（原高 48rpx≈24px 易误触/点不中） */
-    height: 64rpx;
+    /* 视觉尺寸严格按 Java 48rpx；热区用透明伪元素上下各扩 20rpx（总 88rpx≈44px），
+       不改变按钮高度、不挤动失效提示行布局。 */
+    position: relative;
+    height: 48rpx;
     box-sizing: border-box;
     padding: 8rpx 22rpx;
     border-radius: 10rpx;
@@ -809,6 +811,15 @@
     line-height: 32rpx;
     display: flex;
     align-items: center;
+
+    &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -20rpx;
+        bottom: -20rpx;
+    }
 }
 .photo-disabled {
     opacity: 0.5;
