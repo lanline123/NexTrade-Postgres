@@ -1,0 +1,71 @@
+/* 自 Java pages/search/components/{brandFilter,attrFilter}.vue 的同一份 <style scoped> 平移。
+   两个海外弹层结构/样式完全相同，共用本文件避免双份漂移。 */
+.brand-box {
+    position: relative;
+    top: calc(var(--safe-top, 0px) * -1);
+
+    .brand-box-content {
+        padding: 21rpx 28rpx 120rpx;
+        border-bottom-left-radius: 21rpx;
+        border-bottom-right-radius: 21rpx;
+        background-color: #fff;
+        max-height: 600rpx;
+        overflow: hidden;
+        overflow-y: auto;
+    }
+
+    .brand-title {
+        padding-bottom: 32rpx;
+        font-weight: 700;
+        font-size: 28rpx;
+    }
+
+    .brand-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 25rpx 14rpx;
+
+        .brand-item {
+            display: flex;
+            align-items: center;
+            max-width: 317rpx;
+            padding: 9rpx 21rpx;
+            overflow: hidden;
+            background: #f5f6fa;
+            border: 1rpx solid #f5f6fa;
+            border-radius: 7rpx;
+            outline: none;
+            color: #505259;
+            font-size: 25rpx;
+            cursor: pointer;
+            transition:
+                background-color 0.2s ease,
+                color 0.2s ease;
+
+            &.active {
+                outline: 3rpx solid #1a1a1a;
+                outline-offset: -2rpx;
+                color: #1a1a1a;
+                background-color: #f7f8fc;
+            }
+        }
+    }
+
+    .brand-btn {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        padding: 21rpx 28rpx;
+        gap: 14rpx;
+        background-color: #fff;
+        border-bottom-left-radius: 21rpx;
+        border-bottom-right-radius: 21rpx;
+        overflow: hidden;
+
+        .btn {
+            flex: 1;
+        }
+    }
+}

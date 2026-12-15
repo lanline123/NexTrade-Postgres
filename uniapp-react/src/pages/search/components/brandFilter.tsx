@@ -1,7 +1,12 @@
-import type { Brand } from "@/types/search/search";
+import { Text, View } from "@tarojs/components";
 
-// TODO(B2-1b)：随抽屉/筛选批次移植（对应旧 pages/search/components/brandFilter.vue）
-// 渲染 null 保持 props 形状，保证本批可编译。
+import TigButton2 from "@/components/tig/tig-button2/TigButton2";
+import type { Brand } from "@/types/search/search";
+import { t } from "@/utils/i18n";
+
+import { toggleBrandId } from "../composables";
+
+import "./filterPanel.scss";
 
 interface Props {
     brandList?: Brand[];
@@ -15,6 +20,55 @@ interface Props {
     onClose?: () => void;
 }
 
-export default function BrandFilter(_props: Props) {
-    return null;
+/**
+ * 海外版品牌下拉面板（自 Java pages/search/components/brandFilter.vue 移植）。
+ * 受控组件：点击只回传新数组，接口刷新与选中态的 ref 镜像由结果页统一维护。
+ */
+export default function BrandFilter({
+    brandList = [],
+    brandIds = [],
+    total = 0,
+    isLoading = false,
+    onBrandIdsChange,
+    onChange,
+    onBrandReset,
+    onClose
+}: Props) {
+    const onChangeBrand = (item: Brand) => {
+        onBrandIdsChange?.(toggleBrandId(brandIds, item.brandId));
+        onChange?.();
+    };
+
+    return (
+        <View className="brand-box" onClick={(event) => event.stopPropagation()}>
+            <View className="brand-box-content">
+                <View className="brand-title">{t("品牌")}</View>
+                <View className="brand-list">
+                    {brandList.map((item, index) => {
+                        const active = brandIds.includes(item.brandId);
+                        return (
+                            <View
+                                className={`brand-item${active ? " active" : ""}`}
+                                key={item.brandId || index}
+                                onClick={() => onChangeBrand(item)}
+                            >
+                                <Text className="line1">{item.brandName}</Text>
+                            </View>
+                        );
+                    })}
+                </View>
+            </View>
+
+            <View className="brand-btn">
+                <TigButton2 className="btn" style={{ height: "63rpx" }} loading={isLoading} onClick={() => onBrandReset?.()}>
+                    {t("重置")}
+                </TigButton2>
+                <TigButton2 className="btn" style={{ height: "63rpx" }} theme onClick={() => onClose?.()}>
+                    <Text>
+                        {t("显示")} {Number(total) || 0} {t("个结果")}
+                    </Text>
+                </TigButton2>
+            </View>
+        </View>
+    );
 }

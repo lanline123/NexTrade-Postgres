@@ -1,0 +1,73 @@
+/* 自 Java pages/search/components/sortFilter.vue <style lang="scss" scoped> 平移（去 scoped）。
+   uview radio 的 :deep 规则改写到本组件的 .sort-item / .sort-radio-* 等价结构上；Java px 按 2×rpx 换算。 */
+.sort-filter-box {
+    position: relative;
+    top: calc(var(--safe-top, 0px) * -1);
+    width: 100%;
+    padding: 21rpx 32rpx;
+    box-sizing: border-box;
+    background: #fff;
+    border-bottom-left-radius: 21rpx;
+    border-bottom-right-radius: 21rpx;
+    max-height: calc(100vh - 398rpx);
+    overflow-y: auto;
+
+    .sort-filter-title {
+        width: 100%;
+        font-weight: 700;
+        margin-bottom: 20rpx;
+    }
+
+    .sort-radio-group {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .sort-item {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        padding-bottom: 20rpx;
+        cursor: pointer;
+    }
+
+    .sort-radio-icon-wrap {
+        width: 34rpx;
+        height: 34rpx;
+        flex-shrink: 0;
+        margin-right: 28rpx;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+        border: 2rpx solid #c8c9cc;
+        border-radius: 50%;
+        box-sizing: border-box;
+    }
+
+    .sort-radio-dot {
+        display: none;
+        width: 20rpx;
+        height: 20rpx;
+        border-radius: 50%;
+        background: #1a1a1a;
+    }
+
+    .sort-radio-text {
+        flex: 1;
+        font-size: 30rpx;
+        line-height: normal;
+        color: #1a1a1a;
+    }
+
+    .sort-item.active {
+        .sort-radio-icon-wrap {
+            border-width: 4rpx;
+            border-color: #1a1a1a;
+        }
+
+        .sort-radio-dot {
+            display: block;
+        }
+    }
+}
