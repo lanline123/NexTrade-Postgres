@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Text, View } from "@tarojs/components";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import ImageSearchSourceSheet, { type ImageSearchSourceSheetRef } from "@/components/imageSearchSourceSheet";
 import { useImageSearchStore } from "@/store/imageSearch";
@@ -60,7 +61,7 @@ export default function ImageSearchEntry({ shopId, size = "40rpx", color = "#666
                         open();
                     }}
                 >
-                    <Text className="iconfont-h5 icon-xiangji1" style={{ fontSize: size, color }} />
+                <Text className="iconfont-h5 icon-xiangji1" style={{ fontSize: convertInlineRpx(size), color }} />
                 </View>
             )}
             {isH5() && <ImageSearchSourceSheet ref={setSourceSheetRef} />}
