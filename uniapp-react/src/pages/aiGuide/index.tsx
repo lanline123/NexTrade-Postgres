@@ -26,6 +26,7 @@ import { useUserStore } from "@/store/user";
 import { handleLogin } from "@/utils/handleLogin";
 import { priceGateCopy } from "@/utils/inquiry";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./index.scss";
 
@@ -210,7 +211,7 @@ function GuideTable({ seg }: { seg: Extract<GuideSegment, { type: "table" }> }) 
     const renderRow = (cells: string[], rowIdx: number, isHead: boolean) => (
         <View key={rowIdx} className={`guide-table__row${isHead ? " guide-table__row--head" : ""}`}>
             {cells.map((c, j) => (
-                <View key={j} className="guide-table__cell" style={{ width: `${widths[j]}rpx` }}>
+                        <View key={j} className="guide-table__cell" style={{ width: convertInlineRpx(`${widths[j]}rpx`) }}>
                     <Text
                         className={`guide-table__celltext${isHead ? " guide-table__celltext--head" : ""}`}
                         style={{ textAlign: seg.aligns[j] || "left" }}
@@ -223,7 +224,7 @@ function GuideTable({ seg }: { seg: Extract<GuideSegment, { type: "table" }> }) 
     );
     return (
         <ScrollView className="guide-tablewrap" scrollX>
-            <View className="guide-table" style={{ width: `${total}rpx` }}>
+                    <View className="guide-table" style={{ width: convertInlineRpx(`${total}rpx`) }}>
                 {renderRow(seg.header, -1, true)}
                 {seg.rows.map((r, i) => renderRow(r, i, false))}
             </View>
