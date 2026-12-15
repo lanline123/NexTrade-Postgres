@@ -122,12 +122,12 @@ export default function ShopInfoModule({ module, shopInfo, onRefreshShopDetail }
 
     return (
         <View
-            className={`module-ad-con module-store_info ad-store_style__${module?.style}`}
+            className="module-ad-con"
             style={frameFormat.boxPadding + frameFormat.boxPaddingTop + frameFormat.boxPaddingBottom}
         >
             {module && (
                 <View
-                    className="module-ad-content"
+                    className={`module-ad-content module-store_info ad-store_style__${module?.style}`}
                     style={frameFormat.backgroundColor + frameFormat.boxRadius + frameFormat.innerPadding + "overflow:hidden;"}
                 >
                     <View className="cap-store-banner">
