@@ -17,12 +17,14 @@ import "../catNav/index.scss";
 interface Props {
     module: any;
     scrollTop?: number;
+    /** 店铺内分类导航：搜索/以图搜图带上店铺作用域 */
+    shopId?: number;
     onChangeCatNav?: (data: any) => void;
     onIsCut?: (val: boolean) => void;
 }
 
 /** catNav 吸顶变体（自旧 catNav/sticky.vue 移植）：滚动超过 80px 后固定顶部的联动导航 */
-export default function CatNavSticky({ module, scrollTop = 0, onChangeCatNav, onIsCut }: Props) {
+export default function CatNavSticky({ module, scrollTop = 0, shopId = -1, onChangeCatNav, onIsCut }: Props) {
     const navLeft = usecatnavStore((s) => s.navLeft);
     const currentCatnavId = usecatnavStore((s) => s.currentCatnavId);
     const catColor = usecatnavStore((s) => s.catColor);
@@ -59,7 +61,7 @@ export default function CatNavSticky({ module, scrollTop = 0, onChangeCatNav, on
 
     const handleSkip = () => {
         Taro.navigateTo({
-            url: "/pages/search/index"
+            url: shopId > -1 ? `/pages/search/index?shopId=${shopId}` : "/pages/search/index"
         }).catch(() => {});
     };
 
@@ -114,7 +116,7 @@ export default function CatNavSticky({ module, scrollTop = 0, onChangeCatNav, on
                                             <View className="catnav-search-text" style={searchFormat.searchTextColor}>
                                                 {searchText}
                                             </View>
-                                            <ImageSearchEntry />
+                            <ImageSearchEntry shopId={shopId} />
                                         </View>
                                     </View>
                                     {showModuleLang && <TigSelectLang />}

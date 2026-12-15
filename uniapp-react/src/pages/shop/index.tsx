@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "@tarojs/components";
-import Taro, { useLoad, useShareAppMessage } from "@tarojs/taro";
+import Taro, { useLoad, usePageScroll, useShareAppMessage } from "@tarojs/taro";
 
 import EmptyBox from "@/components/empty-box/EmptyBox";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
@@ -44,6 +44,8 @@ export default function ShopIndex() {
     /** 店铺信息加载结局：此前失败/无参时页面只剩空壳，无 loading、无空态、无文案 */
     const [infoLoaded, setInfoLoaded] = useState(false);
     const [infoFailed, setInfoFailed] = useState(false);
+    const [scrollTop, setScrollTop] = useState(0);
+    usePageScroll((e) => setScrollTop(e.scrollTop));
 
     const getShopInfo = useCallback(async () => {
         try {
@@ -149,7 +151,7 @@ export default function ShopIndex() {
         >
             <View className="decorate-page-window" style={cssVariable}>
                 {Object.keys(shopInfo).length > 0 ? (
-                    <ShopModules modules={modulesList} shopInfo={shopInfo} onRefreshShopDetail={getShopInfo} />
+                    <ShopModules modules={modulesList} shopInfo={shopInfo} scrollTop={scrollTop} onRefreshShopDetail={getShopInfo} />
                 ) : shopId === 0 && miniShopResolved && miniShopMode !== "shop" ? (
                     <EmptyBox height="auto" text={t("未指定店铺")} actionText={t("回到首页")} onAction={() => void Taro.switchTab({ url: "/pages/index/index" })} />
                 ) : infoFailed ? (

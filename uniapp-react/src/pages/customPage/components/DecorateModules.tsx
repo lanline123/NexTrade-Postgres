@@ -130,7 +130,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                         mod.type,
                         mod,
                         <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
-                            <ModuleById type="searchBar" module={mod.module} />
+                            <ModuleById type="searchBar" module={mod.module} channelKey={channelContext?.key} />
                         </ModuleErrorBoundary>,
                         mod.moduleIndex
                     );
@@ -155,6 +155,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                                     type="catNav"
                                     module={mod.module}
                                     scrollTop={scrollTop}
+                                    shopId={effectiveShopId}
                                     onChangeCatNav={onChangeCatNav}
                                     onIsCut={setShow}
                                 />
@@ -162,6 +163,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                                     type="catNavSticky"
                                     module={mod.module}
                                     scrollTop={scrollTop}
+                                    shopId={effectiveShopId}
                                     onChangeCatNav={onChangeCatNav}
                                     onIsCut={setShow}
                                 />

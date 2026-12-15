@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { ComponentType } from "react";
 import { View } from "@tarojs/components";
 
-import { MODULE_REGISTRY } from "./registry";
+import { MODULE_REGISTRY, STICKY_REGISTRY } from "./registry";
 import ModuleErrorBoundary from "@/pages/customPage/components/ModuleErrorBoundary";
 import type { ShopDetailItem } from "@/types/shop/shop";
 
@@ -17,6 +17,8 @@ const SHOP_MODULE_TYPES = [
     "seckill2",
     "videoNumber",
     "bannerA2",
+    "searchBar",
+    "catNav",
     "notice",
     "titleAd",
     "imageAd",
@@ -63,18 +65,20 @@ const SHOP_MODULE_TYPES = [
 const SHOP_MODULE_TYPE_SET = new Set(SHOP_MODULE_TYPES);
 
 /** 旧模板里带 :shop-id="props.shopInfo.shopId" 的模块 */
-const SHOP_ID_MODULE_TYPES = new Set(["coupon", "product", "product2", "productA1", "limitedSpecial", "productSlide", "productCarousel", "shopInfo", "storeNav", "storeOrderCard"]);
+const SHOP_ID_MODULE_TYPES = new Set(["searchBar", "catNav", "coupon", "product", "product2", "productA1", "limitedSpecial", "productSlide", "productCarousel", "shopInfo", "storeNav", "storeOrderCard"]);
 
 interface Props {
     modules: any[];
     shopInfo: ShopDetailItem;
+    /** 页面滚动距离（Java shopModules 给 catNav/sticky 透传 props.scrollTop） */
+    scrollTop?: number;
     /** 对应旧 @refresh-shop-detail（shopInfo 模块收藏后触发，页面重拉店铺详情） */
     onRefreshShopDetail?: (shopId?: number) => void;
     /** 模块渲染失败时显示占位提示块；默认静默空占位（线上店铺页口径） */
     moduleErrorPlaceholder?: boolean;
 }
 
-export default function ShopModules({ modules, shopInfo, onRefreshShopDetail, moduleErrorPlaceholder }: Props) {
+export default function ShopModules({ modules, shopInfo, scrollTop = 0, onRefreshShopDetail, moduleErrorPlaceholder }: Props) {
     return (
         <View>
             {(modules ?? []).map((mod: any, index: number) => {
@@ -90,7 +94,8 @@ export default function ShopModules({ modules, shopInfo, onRefreshShopDetail, mo
                 const props: Record<string, any> = {
                     module: mod.module,
                     moduleIndex: mod.moduleIndex,
-                    index
+                    index,
+                    scrollTop
                 };
                 if (SHOP_ID_MODULE_TYPES.has(mod.type)) {
                     props.shopId = shopInfo?.shopId;
@@ -104,6 +109,24 @@ export default function ShopModules({ modules, shopInfo, onRefreshShopDetail, mo
                 if (mod.type === "commonTitle") {
                     props.standaloneTitle = true;
                     if (moduleErrorPlaceholder) props.editorPreview = true;
+                }
+                // Java shopModules 的 catNav 分支同时渲染主分类导航与 sticky 吸顶变体
+                // （两者都带 shopId 与 scrollTop）。此前白名单漏掉 catNav/searchBar，
+                // 店铺装修顶部的搜索/分类模块被整段过滤掉。
+                if (mod.type === "catNav") {
+                    const Sticky = STICKY_REGISTRY.catNav as ComponentType<any>;
+                    return (
+                        <ModuleErrorBoundary key={mod.moduleIndex ?? index} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
+                            <View>
+                                <Suspense fallback={null}>
+                                    <Registered {...props} />
+                                </Suspense>
+                                <Suspense fallback={null}>
+                                    <Sticky {...props} />
+                                </Suspense>
+                            </View>
+                        </ModuleErrorBoundary>
+                    );
                 }
                 return (
                     <ModuleErrorBoundary key={mod.moduleIndex ?? index} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
