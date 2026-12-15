@@ -393,7 +393,19 @@ export default function NewcomerCombo({ module, shopId = -1 }: Props) {
                                         className="product-item"
                                         style={productItemStyle}
                                         // 旧 navigator :url → View onClick + redirect
-                                        onClick={() => item.productId && redirect({ url: urlFormat({ path: "product", data: { id: item.productId } }) })}
+                                        onClick={() =>
+                                            item.productId &&
+                                            redirect({
+                                                url: urlFormat({
+                                                    path: "product",
+                                                    data: {
+                                                        id: item.productId,
+                                                        // Java newcomerCombo 商品链接：店铺装修时一并携带 shopId
+                                                        ...(shopId > -1 ? { shopId } : {})
+                                                    }
+                                                })
+                                            })
+                                        }
                                     >
                                         <View className="product-photo" style={productPhotoStyle}>
                                             <View className="product-img-wrap" style={productImgWrapStyle}>
