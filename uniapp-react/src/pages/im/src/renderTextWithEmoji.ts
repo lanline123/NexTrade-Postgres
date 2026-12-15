@@ -1,6 +1,25 @@
 import emojiElements from "./emojiElements";
 import { escapeHtml } from "@/utils/escapeHtml";
 
+/** 人工客服旧格式可能含 HTML，转纯文本；买家与小T的字面标签按普通文本展示 */
+function htmlToPlainText(html: string): string {
+    return html
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, '"');
+}
+
+/** 仅兼容人工客服旧格式；买家和 AI 的字面标签继续按普通文本展示。 */
+export function messageText(message: { type?: number; senderType?: number | null; content?: { content?: unknown } }): string {
+    const text = String(message?.content?.content ?? "");
+    return message?.type === 2 && message?.senderType !== 1 ? htmlToPlainText(text) : text;
+}
+
+
 const EMOJI_BASE_URL = "https://nlatstore.cn-qingdao.oss.aliyuncs.com/official/emoji/";
 
 const emojiIdByName = new Map<string, string>(emojiElements.map((e) => [e.name, e.id]));

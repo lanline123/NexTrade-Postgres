@@ -66,6 +66,9 @@ pub struct ContentVO {
     pub order: Option<OrderInfoVO>,
     /// 商品信息
     pub product: Option<ProductInfoVO>,
+    /// AI 卡片（后端落库 content.card，读取回传时须保留，否则刷新历史丢卡片）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub card: Option<serde_json::Value>,
 }
 
 impl ContentVO {
