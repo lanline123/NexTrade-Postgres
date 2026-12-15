@@ -46,7 +46,7 @@ export default async function BrandLandingPage({ params, searchParams }: PagePro
   const brand = await getBrandSeo(brandId);
   if (brand === undefined) notFound();
   const canonical = canonicalBrandPath(brandId);
-  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  const siteUrl = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
   const breadcrumb = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',

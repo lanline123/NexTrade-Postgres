@@ -8,7 +8,7 @@
  * 失败口径：数据源失败返回 null（与「真的没有」区分），调用方据此降级而非误判 404。
  */
 
-const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 async function fetchSeoJson<T>(path: string, revalidate = 3600): Promise<T | null> {
   try {

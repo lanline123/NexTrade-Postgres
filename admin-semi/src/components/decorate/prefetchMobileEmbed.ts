@@ -18,7 +18,7 @@
  */
 
 /** 前台根地址：与 decorateEditorH5/components/canvasBridge.ts 的 EMBED_ORIGIN 保持一致 */
-const MOBILE_ROOT = "https://battery.recy.cc/mobile/";
+const MOBILE_ROOT = "https://shop.recy.cc/mobile/";
 
 let scheduled = false;
 const injected = new Set<string>();

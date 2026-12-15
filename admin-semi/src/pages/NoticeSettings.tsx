@@ -12,8 +12,8 @@ import { useI18n } from '../i18n';
  * getDingConfig / getWXWorkConfig），不是单一配置页。
  */
 
-const DING_EXAMPLE_IMG = '/admin-assets/ding.png';
-const WXWORK_EXAMPLE_IMG = '/admin-assets/wxwork.png';
+const DING_EXAMPLE_IMG = `${import.meta.env.BASE_URL}admin-assets/ding.png`;
+const WXWORK_EXAMPLE_IMG = `${import.meta.env.BASE_URL}admin-assets/wxwork.png`;
 
 /** 旧版 isMaskedOrFilled：密文字段含 * 或非空即视为已填写。 */
 function isMaskedOrFilled(v: unknown): boolean {

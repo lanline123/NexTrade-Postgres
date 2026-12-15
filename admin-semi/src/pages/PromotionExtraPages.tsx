@@ -86,7 +86,7 @@ const ACTIVITY_TABS: Array<{ label: string; value: number; typeParam?: string }>
 ];
 
 const gotoPage = (page: string) => {
-  window.location.href = `${window.location.origin}/?page=${page}`;
+  window.location.href = `${window.location.origin}/admin/?page=${page}`;
 };
 
 export function PromotionOverview() {

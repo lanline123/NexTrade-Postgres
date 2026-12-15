@@ -40,7 +40,7 @@ export async function generateMetadata({ searchParams }: ArticlePageProps): Prom
         buildLocaleAlternates(`/article/issue/info?categoryId=${encodeURIComponent(categoryId)}`, locale),
         '/article/issue/info',
         `?categoryId=${encodeURIComponent(categoryId)}`,
-        (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+        (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, ''),
       ),
     };
   }
@@ -51,7 +51,7 @@ export async function generateMetadata({ searchParams }: ArticlePageProps): Prom
       buildLocaleAlternates(`/article/issue/info?articleId=${articleId}`, locale),
       '/article/issue/info',
       articleId ? `?articleId=${articleId}` : '',
-      (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+      (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, ''),
     ),
     openGraph: {
       type: 'article',
@@ -89,7 +89,7 @@ export default async function ArticleIssueInfoPage({ searchParams }: { searchPar
   ]);
   const item = data?.item || null;
   const pageCount = Math.max(1, Math.ceil((listData.total || 0) / 10));
-  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  const siteUrl = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
   const articleJsonLd = item ? {
     '@context': 'https://schema.org',
     '@type': 'Article',

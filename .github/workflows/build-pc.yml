@@ -29,7 +29,9 @@ jobs:
       - name: Build pc-semi
         working-directory: pc-semi
         env:
-          PC_API_BASE: https://battery.recy.cc
+          PC_SITE_URL: https://shop.recy.cc
+          PC_API_BASE: http://127.0.0.1:8181
+          PC_ADMIN_API_BASE: http://127.0.0.1:8080
           NODE_ENV: production
           NEXT_TELEMETRY_DISABLED: "1"
         run: |
@@ -47,14 +49,15 @@ jobs:
           rsync -a --exclude cache --exclude standalone --exclude trace .next/ "$OUT/.next/"
           if [ -d public ]; then cp -a public "$OUT/public"; fi
           cp -a next.config.mjs "$OUT/"
-          # 关键：不打包 node_modules，也不生成 package.json。
-          # 线上 /www/wwwroot/battery.recy.cc 是「完整依赖常驻 + 增量替换 .next」的模型，
-          # 整包覆盖 node_modules/package.json 会破坏 semi/i18next 等运行期依赖与 scripts。
-          # 本包只做 .next 增量替换，配合 tools/deploy-pc.sh 部署。
+          # 不打包 node_modules（体积大）；带 package.json + package-lock.json，
+          # 新机部署（shop.recy.cc）先在部署目录 npm ci --omit=dev 再放 .next，
+          # 运行期 env 须设 PC_SITE_URL/PC_API_BASE/PC_ADMIN_API_BASE 与构建期一致。
+          cp -a package.json package-lock.json "$OUT/"
           cat > "$OUT/DEPLOY_INFO.txt" <<EOF
           commit ${GITHUB_SHA}
           build ${GITHUB_RUN_NUMBER}
-          api https://battery.recy.cc
+          site https://shop.recy.cc
+          api http://127.0.0.1:8181
           buildId $(cat .next/BUILD_ID)
           EOF
           du -sh "$OUT" "$OUT/.next"

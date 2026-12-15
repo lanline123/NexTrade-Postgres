@@ -21,7 +21,7 @@ import { withMobileAlternate } from '@/lib/seo-mobile';
  */
 export const dynamic = 'force-dynamic';
 
-const SITE_URL = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+const SITE_URL = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
 
 interface PageProps {
   params: { id: string };

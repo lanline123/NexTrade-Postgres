@@ -48,7 +48,7 @@ import {
   recommendPageParams,
 } from './prefetch-shared';
 
-const SERVER_API_BASE = process.env.PC_API_BASE || 'https://battery.recy.cc';
+const SERVER_API_BASE = process.env.PC_API_BASE || 'https://shop.recy.cc';
 const FETCH_TIMEOUT_MS = 3000;
 
 /** 预取 fetch 并发上限（HP-01）：关键与后台预取共用同一道闸。 */

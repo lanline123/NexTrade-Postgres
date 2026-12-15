@@ -12,7 +12,7 @@ import {
 import i18n from '@/i18n';
 import type { PcNavSeed } from '@/lib/nav-seed';
 
-const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 interface RequestOptions {
   previewId?: number;

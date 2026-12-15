@@ -100,6 +100,8 @@ function posPreviewPlugin(): Plugin {
 }
 
 export default defineConfig({
+  // shop.recy.cc 单域名子路径部署：admin 挂 /admin/（路由 ?page= 与 /adminapi 绝对路径不受影响）
+  base: '/admin/',
   plugins: [react(), posPreviewPlugin()],
   build: {
     rollupOptions: {
@@ -138,24 +140,24 @@ export default defineConfig({
     port: 3002,
     proxy: {
       '/adminapi': {
-        target: 'https://battery.recy.cc',
+        target: 'https://shop.recy.cc',
         changeOrigin: true,
         secure: false,
       },
       '/static': {
-        target: 'https://battery.recy.cc',
+        target: 'https://shop.recy.cc',
         changeOrigin: true,
         secure: false,
       },
       // IM 客服域走根级契约路径（不带 /adminapi），生产 nginx 按
       // X-Client-Type: admin 头分流到管理端 8080
       '/im': {
-        target: 'https://battery.recy.cc',
+        target: 'https://shop.recy.cc',
         changeOrigin: true,
         secure: false,
       },
       '/ws': {
-        target: 'https://battery.recy.cc',
+        target: 'https://shop.recy.cc',
         changeOrigin: true,
         secure: false,
         ws: true,

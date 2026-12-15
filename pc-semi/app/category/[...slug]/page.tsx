@@ -86,7 +86,7 @@ export default async function CategoryLandingPage({ params, searchParams }: Page
   if (!isCanonicalPath(currentPath, canonical)) {
     permanentRedirect(`${canonical}${querySuffix(searchParams)}`);
   }
-  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  const siteUrl = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
   const breadcrumb = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',

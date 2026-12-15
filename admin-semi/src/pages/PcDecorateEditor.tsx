@@ -176,7 +176,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
   const handleTplImported = (info: { decorateId: number }) => {
     setTplImportVisible(false);
     const from = new URLSearchParams(window.location.search).get('from');
-    const target = `${window.location.origin}/?page=pcDecorateEditor&id=${info.decorateId}${from ? `&from=${from}` : ''}`;
+    const target = `${window.location.origin}/admin/?page=pcDecorateEditor&id=${info.decorateId}${from ? `&from=${from}` : ''}`;
     if (dirtyRef.current) {
       confirmAction({
         title: t('当前页面有未保存的修改'),
@@ -834,7 +834,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
 
   const doExit = () => {
     if (onExit) onExit();
-    else window.location.href = `${window.location.origin}/?page=pcDecorateManage`;
+    else window.location.href = `${window.location.origin}/admin/?page=pcDecorateManage`;
   };
   const handleExit = () => {
     if (!dirtyRef.current) {

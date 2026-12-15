@@ -18,7 +18,7 @@ let loading: Promise<IconParkEntry[]> | null = null;
 export function loadIconParkCatalog(): Promise<IconParkEntry[]> {
   if (entries) return Promise.resolve(entries);
   if (!loading) {
-    loading = fetch('/iconpark-catalog.json')
+    loading = fetch(`${import.meta.env.BASE_URL}iconpark-catalog.json`)
       .then((r) => {
         if (!r.ok) throw new Error(`iconpark catalog ${r.status}`);
         return r.json();

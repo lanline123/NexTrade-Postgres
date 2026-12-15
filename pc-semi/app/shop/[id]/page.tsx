@@ -57,7 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       buildLocaleAlternates(`/shop/${params.id}`, locale),
       `/shop/${params.id}`,
       '',
-      (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+      (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, ''),
     ),
     openGraph: {
       type: 'website',
@@ -103,7 +103,7 @@ export default async function ShopDetailPage({ params, searchParams }: PageProps
   ]);
   const hasDecorate = head?.pcDefaultStyle !== '1' && Boolean(decorate?.moduleList?.length);
   const pages = Math.max(1, Math.ceil(products.total / size));
-  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  const siteUrl = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
   const shopJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Store',

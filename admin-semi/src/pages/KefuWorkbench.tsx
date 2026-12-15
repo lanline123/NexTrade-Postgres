@@ -1149,7 +1149,7 @@ export function KefuWorkbenchStandalone() {
         <Button
           theme="borderless"
           onClick={() => {
-            window.location.href = `${window.location.origin}/?page=dashboard`;
+            window.location.href = `${window.location.origin}/admin/?page=dashboard`;
           }}
         >
           {t('返回后台')}

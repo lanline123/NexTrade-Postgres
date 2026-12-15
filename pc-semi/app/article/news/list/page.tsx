@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const articleId = Number(readParam(searchParams?.articleId)) || 0;
-  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  const siteUrl = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
   if (!articleId) {
     return {
       title: '资讯中心',
@@ -119,7 +119,7 @@ export default async function ArticleNewsPage({ searchParams }: PageProps) {
       ? (await Promise.all(productIds.map((pid) => getProductDetail(pid).catch(() => null)))).filter(Boolean)
       : [];
     // 结构化数据（SEO 缺口 7）：资讯此前无 Article/BreadcrumbList（帮助文章已有）。
-    const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+    const siteUrl = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
     const articleDescription = String(item.description || '')
       .replace(/<[^>]*>/g, ' ')
       .replace(/\s+/g, ' ')

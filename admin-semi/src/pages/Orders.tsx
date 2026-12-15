@@ -546,7 +546,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
           <Button
             onClick={() => {
               if (onNavigate) onNavigate('orderExportManage');
-              else window.location.href = `${window.location.origin}/?page=orderExportManage`;
+              else window.location.href = `${window.location.origin}/admin/?page=orderExportManage`;
             }}
           >
             {t('导出订单')}

@@ -16,7 +16,7 @@ import { withMobileAlternate } from '@/lib/seo-mobile';
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   // 自带 alternates 会覆盖布局，补 media alternate 指 H5 首页
-  const siteUrl = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+  const siteUrl = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
   return {
     alternates: await withMobileAlternate(buildLocaleAlternates('/', resolveRequestLocale()), '/', '', siteUrl),
   };

@@ -68,7 +68,7 @@ import "./index.scss";
  * 方案：~/workspace/editor-unify/iframe-canvas-design.md
  */
 
-const ALLOWED_ORIGINS = ["https://admin.recy.cc", "https://battery.recy.cc"];
+const ALLOWED_ORIGINS = ["https://shop.recy.cc"];
 
 function isAllowedOrigin(origin: string): boolean {
     if (ALLOWED_ORIGINS.includes(origin)) return true;

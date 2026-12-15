@@ -16,7 +16,7 @@ import {
 } from '@/lib/seo-canonical';
 import { DEFAULT_LOCALE, LOCALE_URL_PREFIXES, localizedPath } from '@/i18n/locale';
 
-const BASE = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+const BASE = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
 
 /**
  * sitemap（SEO-2）：消费后端四数据源（/api/sys/seo/{products,categories,articles,brands}），

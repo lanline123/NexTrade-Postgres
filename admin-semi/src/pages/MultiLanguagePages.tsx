@@ -619,7 +619,7 @@ export function CurrencyManagement() {
               <a
                 style={{ color: 'var(--semi-color-primary)', cursor: 'pointer', marginLeft: 4 }}
                 onClick={() => {
-                  window.location.href = `${window.location.origin}/?page=baseProductManage`;
+                  window.location.href = `${window.location.origin}/admin/?page=baseProductManage`;
                 }}
               >
                 {t('去设置')}

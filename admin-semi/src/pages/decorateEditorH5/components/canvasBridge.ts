@@ -16,8 +16,8 @@
  */
 import { useSyncExternalStore } from "react";
 
-/** 前台来源（编辑器在 admin.recy.cc，前台在 battery.recy.cc，跨源 postMessage） */
-export const EMBED_ORIGIN = "https://battery.recy.cc";
+/** 前台来源（编辑器在 shop.recy.cc/admin，前台在 shop.recy.cc，同源 postMessage） */
+export const EMBED_ORIGIN = "https://shop.recy.cc";
 /** 前台装修嵌入预览页（Phase 1，uniapp-react pages/decoratePreview） */
 export const EMBED_URL = `${EMBED_ORIGIN}/mobile/pages/decoratePreview/index?embed=1`;
 

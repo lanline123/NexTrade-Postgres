@@ -45,7 +45,7 @@ import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
 
-const NEXTRADE_TECH_SUPPORT = '/admin-assets/nextrade-tech-support.svg';
+const NEXTRADE_TECH_SUPPORT = '/admin/admin-assets/nextrade-tech-support.svg';
 
 const CONFIG_SECTION_ICONS: Record<string, ReactNode> = {
   商城信息: <IconHome />,

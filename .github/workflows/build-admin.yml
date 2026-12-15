@@ -40,6 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f dist/index.html || { echo "dist/index.html missing"; ls -la; exit 1; }
+          grep -q '/admin/assets/' dist/index.html || { echo 'index.html asset paths lack /admin/ prefix'; grep -oE '(src|href)="[^"]+"' dist/index.html | head -20; exit 1; }
           tar -czf /tmp/nextrade-admin.tgz -C dist .
           sha256sum /tmp/nextrade-admin.tgz > /tmp/nextrade-admin.tgz.sha256
           ls -lh /tmp/nextrade-admin.tgz

@@ -29,13 +29,13 @@ http://127.0.0.1:3004
 后端默认代理到：
 
 ```text
-https://battery.recy.cc
+https://shop.recy.cc
 ```
 
 可用环境变量覆盖：
 
 ```bash
-PC_API_BASE=https://battery.recy.cc npm run dev
+PC_API_BASE=https://shop.recy.cc npm run dev
 ```
 
 ## 当前范围
@@ -43,8 +43,8 @@ PC_API_BASE=https://battery.recy.cc npm run dev
 线上：
 
 ```text
-https://battery.recy.cc/      新版 PC
-https://battery.recy.cc/pc/   旧版 PC（保留回滚）
+https://shop.recy.cc/      新版 PC
+https://shop.recy.cc/pc/   旧版 PC（保留回滚）
 ```
 
 已完成：
@@ -232,4 +232,4 @@ src/
 
 ## 部署
 
-线上已部署到 `https://battery.recy.cc/`，旧 PC 保留 `/pc/`。详见 [DEPLOY.md](./DEPLOY.md)。
+线上已部署到 `https://shop.recy.cc/`，旧 PC 保留 `/pc/`。详见 [DEPLOY.md](./DEPLOY.md)。

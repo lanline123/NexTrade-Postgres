@@ -410,7 +410,7 @@ export function PcDecorateHome() {
             size="small"
             onClick={() =>
               window.open(
-                `${window.location.origin}/?page=pcDecorateEditor&id=${row.decorateId}`,
+                `${window.location.origin}/admin/?page=pcDecorateEditor&id=${row.decorateId}`,
                 '_blank',
               )
             }
@@ -634,7 +634,7 @@ export function PcDecorateHome() {
           setTplImportVisible(false);
           loadList();
           window.open(
-            `${window.location.origin}/?page=pcDecorateEditor&id=${info.decorateId}`,
+            `${window.location.origin}/admin/?page=pcDecorateEditor&id=${info.decorateId}`,
             '_blank',
           );
         }}
@@ -2134,7 +2134,7 @@ export function PcCustomPage() {
             type="primary"
             size="small"
             onClick={() => {
-              window.open(`${window.location.origin}/?page=pcDecorateEditor&id=${row.decorateId}&from=pcDecorateCustomManage`, '_blank');
+              window.open(`${window.location.origin}/admin/?page=pcDecorateEditor&id=${row.decorateId}&from=pcDecorateCustomManage`, '_blank');
             }}
           >
             {t('装修')}

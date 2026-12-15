@@ -20,7 +20,7 @@ import { withMobileAlternate } from '@/lib/seo-mobile';
  * 源码对照：pages/product/[...slug].vue —— URL 使用商品 SN（可带 "." 前缀的 SEO 片段），
  * 由 utils/seo-url.ts extractProductSnFromSlug 解析后请求 product/product/detail?sn=
  */
-const SITE_URL = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+const SITE_URL = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
 
 export function normalizeSlug(slug: string | string[] | undefined): string[] {
   if (Array.isArray(slug)) return slug.map((item) => String(item));
@@ -115,7 +115,7 @@ export async function buildProductMetadata(slug: string | string[] | undefined):
 }
 
 /** 结构化数据取数（SEO 缺口 7）：评价统计与分类名，失败一律降级为缺字段，不编造。 */
-const SEO_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const SEO_API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 async function fetchCommentStat(productId: number, shopId: number): Promise<Record<string, any> | null> {
   if (!productId) return null;

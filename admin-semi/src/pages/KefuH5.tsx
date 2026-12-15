@@ -695,7 +695,7 @@ export function KefuH5Workbench() {
           {t('客服工作台')}
           {totalUnread > 0 ? <span className="kefu-h5-badge">{totalUnread > 99 ? '99+' : totalUnread}</span> : null}
         </span>
-        <a className="kefu-h5-pc-link" href={`${window.location.origin}/?page=dashboard`}>
+        <a className="kefu-h5-pc-link" href={`${window.location.origin}/admin/?page=dashboard`}>
           {t('返回后台')}
         </a>
       </div>

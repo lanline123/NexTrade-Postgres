@@ -418,7 +418,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
 
     // 未保存提醒（2026-11-17）：脏标记用 store 既有 isDirty（任何增删改置 true，
     // 存至草稿/保存并发布成功后 markAsSaved 清零、初始化为 false）。
-    const doExit = onExit ?? (() => (window.location.href = window.location.origin));
+    const doExit = onExit ?? (() => (window.location.href = `${window.location.origin}/admin/`));
     /** 已确认退出标记：避免确认后整页跳转再被 beforeunload 二次拦截 */
     const exitConfirmedRef = useRef(false);
     const handleExit = useCallback(() => {
@@ -443,7 +443,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
     const handleTplImported = useCallback(
         (info: TemplateImportedInfo) => {
             setTplImportVisible(false);
-            const target = `${window.location.origin}/?page=h5DecorateEditor&id=${info.decorateId}&pageType=${info.pageType}`;
+            const target = `${window.location.origin}/admin/?page=h5DecorateEditor&id=${info.decorateId}&pageType=${info.pageType}`;
             const go = () => {
                 exitConfirmedRef.current = true;
                 window.location.href = target;

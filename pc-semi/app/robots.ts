@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { fetchSeoBaseConfig, normalizeOrigin } from '@/lib/seo-mobile';
 
-const ENV_BASE = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+const ENV_BASE = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
 
 /**
  * 不参与索引的路径：
@@ -60,7 +60,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   // v6 口径）；配置缺失或读取失败回落 env PC_SITE_URL。
   const config = await fetchSeoBaseConfig();
   const base = normalizeOrigin(config?.pcDomain) || ENV_BASE;
-  let host = 'battery.recy.cc';
+  let host = 'shop.recy.cc';
   try {
     // `Host:`（Yandex 等使用）只接受 host[:port]，不接受协议前缀。
     host = new URL(base).host;

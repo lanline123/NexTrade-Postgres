@@ -99,7 +99,7 @@ async function serveVerifyFile(pathname: string): Promise<NextResponse | null> {
   if (!VERIFY_FILE_PATH_RE.test(pathname)) return null;
   try {
     if (!verifyFileMemo || Date.now() - verifyFileMemo.at > 60_000) {
-      const base = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+      const base = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
       const response = await fetch(`${base}/api/common/config/opsCode`, {
         signal: AbortSignal.timeout(2000),
       });

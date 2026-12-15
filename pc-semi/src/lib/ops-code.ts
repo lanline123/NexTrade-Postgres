@@ -15,7 +15,7 @@
  * 语义。与 `getThemeSettings` 同口径：300s ISR 缓存、失败返回 null。
  */
 
-const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 export interface OpsCodeSettings {
   verifyGoogle?: string;

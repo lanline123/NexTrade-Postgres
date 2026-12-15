@@ -15,7 +15,7 @@ import { LOCALE_COOKIE, normalizeLocale, toApiLocale } from './locale';
  * 实例按语言缓存，互不串扰。
  */
 
-const API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 const instances = new Map<string, I18nInstance>();
 

@@ -1,0 +1,81 @@
+name: build-pos-frontend
+
+# POS 收银台（pos-semi，React+Vite）在 GitHub Actions 上构建，产出可部署静态 dist 包。
+# 手动触发，产物同时上传 Artifact 和 Release 资产，与 build-admin/build-h5 同形态。
+# 2026-12-15 新增：此前 pos-semi 无任何 CI 出包通道。
+# 部署形态：shop.recy.cc 单域名子路径 /pos/（vite.config 默认 base=/pos/，
+# BrowserRouter basename 取 BASE_URL），API 同源相对 /adminapi，无写死域名；
+# 未登录门禁跳转后台走 VITE_ADMIN_URL，子路径部署下须为 /admin/。
+on:
+workflow_dispatch:
+
+permissions:
+contents: write
+
+jobs:
+build:
+runs-on: ubuntu-22.04
+steps:
+- uses: actions/checkout@v4
+
+- uses: actions/setup-node@v4
+with:
+node-version: 22
+cache: npm
+cache-dependency-path: pos-semi/package-lock.json
+
+- name: Install pos-semi dependencies
+working-directory: pos-semi
+run: npm ci --no-audit --no-fund
+
+- name: Build pos-semi
+working-directory: pos-semi
+env:
+NODE_OPTIONS: --max-old-space-size=4096
+VITE_ADMIN_URL: /admin/
+run: npm run build
+
+- name: Package dist
+working-directory: pos-semi
+run: |
+set -euo pipefail
+test -f dist/index.html || { echo "dist/index.html missing"; ls -la; exit 1;}
+grep -q '/pos/assets/' dist/index.html || { echo 'index.html asset paths lack /pos/ prefix'; grep -oE '(src|href)="[^"]+"' dist/index.html | head -20; exit 1;}
+ENTRY=$(basename "$(ls dist/assets/index-*.js | head -n 1)")
+echo "entry: ${ENTRY}"
+printf 'commit %s\nbuild %s\nentry %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$ENTRY" > /tmp/DEPLOY_INFO.txt
+tar -czf /tmp/nextrade-pos.tgz -C dist.
+sha256sum /tmp/nextrade-pos.tgz > /tmp/nextrade-pos.tgz.sha256
+ls -lh /tmp/nextrade-pos.tgz
+cat /tmp/nextrade-pos.tgz.sha256
+cat /tmp/DEPLOY_INFO.txt
+
+- uses: actions/upload-artifact@v4
+with:
+name: nextrade-pos-dist
+path: |
+/tmp/nextrade-pos.tgz
+/tmp/nextrade-pos.tgz.sha256
+/tmp/DEPLOY_INFO.txt
+if-no-files-found: error
+
+- name: Publish release
+env:
+GH_TOKEN: ${{ secrets.GITHUB_TOKEN}}
+run: |
+set -euo pipefail
+TAG="pos-build-${GITHUB_RUN_NUMBER}"
+AUTH="Authorization: Bearer ${GH_TOKEN}"
+API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+curl -fsS -X POST -H "${AUTH}" -H "Accept: application/vnd.github+json" \
+"${API}/releases" \
+-d "{\"tag_name\":\"${TAG}\",\"name\":\"${TAG}\",\"body\":\"pos-semi commit ${GITHUB_SHA}\"}" \
+-o /tmp/release.json
+RID=$(node -e "console.log(require('/tmp/release.json').id)")
+curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
+--data-binary @/tmp/nextrade-pos.tgz \
+"https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-pos.tgz"
+curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
+--data-binary @/tmp/nextrade-pos.tgz.sha256 \
+"https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-pos.tgz.sha256"
+echo "release: ${TAG}"

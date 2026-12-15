@@ -24,7 +24,7 @@ export interface SeoTemplateSettings {
   templates: Record<SeoTemplateType, SeoTemplate>;
 }
 
-const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 const DEFAULT_TITLES: Record<SeoTemplateType, string> = {
   product: '{productName} - {siteName}',

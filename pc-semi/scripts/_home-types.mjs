@@ -1,6 +1,6 @@
 // 打印首页装修返回的模块 type 列表（只读，不改任何东西）。
 // 用法: node scripts/_home-types.mjs [previewId]
-const BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 const previewId = Number(process.argv[2] || 0) || 0;
 const url = `${BASE}/api/home/home/pcIndex${previewId ? `?previewId=${previewId}` : ''}`;
 const res = await fetch(url, { headers: { accept: 'application/json' } });

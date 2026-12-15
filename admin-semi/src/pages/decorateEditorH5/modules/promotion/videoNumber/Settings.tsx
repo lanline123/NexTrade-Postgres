@@ -175,7 +175,7 @@ optionList={options.map((o) => ({ value: String(o.finderId), label: String(o.fin
 />
 <div style={{ marginTop: 8, color: "#999", fontSize: 12, lineHeight: "18px"}}>
 跳转的视频号需要与小程序为同主体或者关联主体
-<a href="/?page=videoNumber" target="_blank" rel="noreferrer" style={{ marginLeft: 4, color: "#155bd4"}}>
+<a href="/admin/?page=videoNumber" target="_blank" rel="noreferrer" style={{ marginLeft: 4, color: "#155bd4"}}>
 去添加
 </a>
 </div>

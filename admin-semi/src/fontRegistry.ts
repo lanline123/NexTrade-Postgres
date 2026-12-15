@@ -4,7 +4,7 @@
  *
  * 配置（config code `fontSettings`）只存 fontId 引用；每款字体的
  * font-family 名与切片 CSS 地址在本表登记。字体文件自托管于主站
- * 静态目录（battery.recy.cc/fonts/<fontId>/font.css，unicode-range
+ * 静态目录（shop.recy.cc/fonts/<fontId>/font.css，unicode-range
  * 分片，浏览器按实际用字下载）。
  *
  * 性能口径（2026-12-11 字体专项）：未明确配置的槽位 = 系统字体，
@@ -22,7 +22,7 @@ export interface FontDef {
   cssUrl: string;
 }
 
-const FONT_BASE = 'https://battery.recy.cc/fonts';
+const FONT_BASE = 'https://shop.recy.cc/fonts';
 
 export const FONT_REGISTRY: FontDef[] = [
   { id: 'alibaba-puhuiti', name: '阿里巴巴普惠体 3.0', family: 'Alibaba PuHuiTi 3', cssUrl: `${FONT_BASE}/alibaba-puhuiti/font.css` },

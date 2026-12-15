@@ -1,3 +1,13 @@
+## 2026-12-15 · 前端域名适配 shop.recy.cc 单域名子路径（PC/H5/admin/POS 重打）
+
+### 变更
+
+- **部署形态**【我方新增】：NexTrade 迁 1Panel 新机，单域名子路径全家桶——PC=`shop.recy.cc/`、H5=`/mobile/`、admin=`/admin/`、seller=`/seller/`、POS=`/pos/`、API 同域 `/api`（8181）+`/adminapi`（8080）反代，零新增 DNS、零跨域。DB config 的 pcDomain/h5Domain/adminDomain 须在恢复后改新地址（不在本批代码内）。
+- **PC**：build-pc workflow 构建 env 改 `PC_SITE_URL=https://shop.recy.cc`、`PC_API_BASE=http://127.0.0.1:8181`、`PC_ADMIN_API_BASE=http://127.0.0.1:8080`（rewrites 构建期固化；next.config.mjs 的 /adminapi rewrite 改走 adminApiBase，未设时由 apiBase 的 :8181 推导 :8080，公网域名形态不变）；pc-semi 内 env 缺省回落域名 battery.recy.cc 全量改 shop.recy.cc；产物包新增 package.json+package-lock.json（新机先 npm ci --omit=dev，运行期 env 须与构建期一致），仍不带 node_modules。
+- **admin**：vite base 改 `/admin/`（路由 ?page= 与 /adminapi 绝对路径不受影响），build-admin 打包步断言 dist/index.html 资源带 /admin/assets/ 前缀；连带修复根绝对引用——origin/?page= 跳转全量改 origin/admin/?page=、编辑器退出回 /admin/、iconpark-catalog 与 admin-assets 图改 BASE_URL 前缀、pcBuyButton.css mask 图标改 /admin/assets/。
+- **写死旧域名清零**：装修编辑器 EMBED_ORIGIN、MOBILE_ROOT、H5 decoratePreview ALLOWED_ORIGINS、admin/pc 两处 FONT_BASE 全改 shop.recy.cc（同源后 postMessage 校验更简单）；admin/pos dev proxy 目标改 shop.recy.cc。全仓 sweep 后功能性写死无残留（tools/ 旧运维脚本、rust 测试夹具、placeholder 示例除外，tpl/auth 独立系统未动）。
+- **POS 出包通道**【我方新增】：新增 `.github/workflows/build-pos.yml`（手动触发，Node 22，pos-semi npm ci + npm run build，base 默认 /pos/、VITE_ADMIN_URL=/admin/），产物 nextrade-pos.tgz 上传 Artifact（nextrade-pos-dist）与 Release 资产（pos-build-N），打包步断言 index.html 资源带 /pos/assets/ 前缀。此前 pos-semi 无 CI 出包通道。
+
 ## 2026-12-15 · seller 出包通道（build-seller workflow 新增）
 
 ### 变更

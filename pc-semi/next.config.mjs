@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
-const apiBase = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const apiBase = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
+// /adminapi 在后端 8080、/api 在 8181：PC_API_BASE 直连本机 8181 时 adminapi 须单独指 8080，
+// 旧形态 PC_API_BASE 为公网域名靠 nginx 分流，两者同值。未设 PC_ADMIN_API_BASE 时由 apiBase 推导。
+const adminApiBase = (process.env.PC_ADMIN_API_BASE || apiBase.replace(':8181', ':8080')).replace(/\/$/, '');
 
 // 并行会话同时构建会互相清理同一个 .next；允许用环境变量隔离输出目录，
 // 默认仍为 .next，不改变既有部署行为。
@@ -55,7 +58,7 @@ const nextConfig = {
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${apiBase}/api/:path*` },
-      { source: '/adminapi/:path*', destination: `${apiBase}/adminapi/:path*` },
+      { source: '/adminapi/:path*', destination: `${adminApiBase}/adminapi/:path*` },
       // 注意：不要再给 /static 加同名 rewrite。生产 PC_API_BASE 就是公网域名本身，
       // 而 nginx 又把 /static 反代回本 Next 服务，加了就会构成自环（请求在
       // Next → 公网域名 → nginx → Next 之间打转，socket hang up、整路径 500）。

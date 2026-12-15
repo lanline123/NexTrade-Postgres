@@ -755,7 +755,7 @@ export function MobileDecoratePageList({
                 const idKey = (editPage === 'pcDecorateEditor' || editPage === 'mobileDecorateEditor') ? 'id' : 'decorateId';
                 // 装修编辑器一律新开窗口（用户 2026-11-19 指令）：与 PC 装修列表「编辑」/自定义页「装修」
                 // 既有的 window.open('_blank') 口径统一；编辑器内「返回」行为不变（仍跳回列表页）。
-                window.open(`${window.location.origin}/?page=${editPage}&${idKey}=${row.decorateId}${pageType ? `&pageType=${pageType}` : ''}${returnPage ? `&from=${returnPage}` : ''}`, '_blank');
+                window.open(`${window.location.origin}/admin/?page=${editPage}&${idKey}=${row.decorateId}${pageType ? `&pageType=${pageType}` : ''}${returnPage ? `&from=${returnPage}` : ''}`, '_blank');
               }}
             >
               {t('装修')}
@@ -813,7 +813,7 @@ export function MobileDecoratePageList({
             ? {
                 onCreateClick: () => {
                   window.open(
-                    `${window.location.origin}/?page=mobileDecorateEditor&pageType=${pageType ?? 1}`,
+                    `${window.location.origin}/admin/?page=mobileDecorateEditor&pageType=${pageType ?? 1}`,
                     '_blank',
                   );
                 },
@@ -842,7 +842,7 @@ export function MobileDecoratePageList({
           const targetPage = editPage || 'h5DecorateEditor';
           const idKey = (targetPage === 'pcDecorateEditor' || targetPage === 'mobileDecorateEditor') ? 'id' : 'decorateId';
           window.open(
-            `${window.location.origin}/?page=${targetPage}&${idKey}=${info.decorateId}&pageType=${info.pageType}${returnPage ? `&from=${returnPage}` : ''}`,
+            `${window.location.origin}/admin/?page=${targetPage}&${idKey}=${info.decorateId}&pageType=${info.pageType}${returnPage ? `&from=${returnPage}` : ''}`,
             '_blank',
           );
         }}
@@ -924,7 +924,7 @@ export function MobileDecoratePages(props: {
             theme="borderless"
             type="primary"
             onClick={() => {
-              window.location.href = `${window.location.origin}/?page=mobileUserManage`;
+              window.location.href = `${window.location.origin}/admin/?page=mobileUserManage`;
             }}
           >
             {t('前往会员首页')}

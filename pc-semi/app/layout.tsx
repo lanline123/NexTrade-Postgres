@@ -30,7 +30,7 @@ import { getServerTiming, SERVER_TIMING_SCRIPT_ID } from '@/lib/server-timing';
 import { headers } from 'next/headers';
 import { setStorageUrl } from '@/lib/image';
 
-const SITE_URL = (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, '');
+const SITE_URL = (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, '');
 const SITE_NAME = '万物新生';
 const SITE_TITLE = '万物新生 · 退役动力电池循环利用产业服务平台';
 const SITE_DESCRIPTION = '万物新生，退役动力电池循环利用产业服务平台，安全合规、高效协同、绿色循环。';

@@ -13,12 +13,12 @@ export default defineConfig(({ mode }) => {
       port: 3003,
       proxy: {
         '/adminapi': {
-          target: 'https://battery.recy.cc',
+          target: 'https://shop.recy.cc',
           changeOrigin: true,
           secure: false,
         },
         '/static': {
-          target: 'https://battery.recy.cc',
+          target: 'https://shop.recy.cc',
           changeOrigin: true,
           secure: false,
         },

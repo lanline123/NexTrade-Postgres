@@ -26,7 +26,7 @@ export interface FontDef {
   cssUrl: string;
 }
 
-const FONT_BASE = 'https://battery.recy.cc/fonts';
+const FONT_BASE = 'https://shop.recy.cc/fonts';
 
 export const FONT_REGISTRY: FontDef[] = [
   { id: 'alibaba-puhuiti', name: '阿里巴巴普惠体 3.0', family: 'Alibaba PuHuiTi 3', cssUrl: `${FONT_BASE}/alibaba-puhuiti/font.css` },

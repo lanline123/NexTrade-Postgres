@@ -189,7 +189,7 @@ export interface SeoBaseConfig {
   pcDomain: string;
 }
 
-const API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 let baseConfigMemo: { at: number; ttl: number; value: SeoBaseConfig | null } | null = null;
 

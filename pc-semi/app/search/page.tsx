@@ -35,7 +35,7 @@ export const dynamic = 'force-dynamic';
  * ES 属性筛选（URL `attr=名称::值`，可多值）+「全部商品 / 店铺」Tab。
  */
 
-const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://battery.recy.cc').replace(/\/$/, '');
+const SERVER_API_BASE = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
 
 interface PageProps {
   searchParams?: { [key: string]: string | string[] | undefined };
@@ -396,7 +396,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       buildLocaleAlternates(path, locale),
       '/search',
       alternateSearch,
-      (process.env.PC_SITE_URL || 'https://battery.recy.cc').replace(/\/$/, ''),
+      (process.env.PC_SITE_URL || 'https://shop.recy.cc').replace(/\/$/, ''),
     ),
     robots: keyword ? { index: false, follow: true } : { index: true, follow: true },
     openGraph: { title, description, url: localizedPath(path, locale) },

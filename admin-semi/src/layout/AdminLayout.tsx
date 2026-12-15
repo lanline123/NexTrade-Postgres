@@ -177,11 +177,11 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
    */
   const openPage = (key: PageKey, params?: Record<string, string>) => {
     if (key === 'customerService0' || key === 'imWorkbench') {
-      window.open(`${window.location.origin}/?page=imWorkbench`, '_blank');
+      window.open(`${window.location.origin}/admin/?page=imWorkbench`, '_blank');
       return;
     }
     if (key === 'kefuH5') {
-      window.open(`${window.location.origin}/?page=kefuH5`, '_blank');
+      window.open(`${window.location.origin}/admin/?page=kefuH5`, '_blank');
       return;
     }
     if (key === page && params) {
