@@ -464,12 +464,17 @@
 .product-v1-legacy {
     // 旧版标题卡/活动区固定白底，活动态商品名卡层级 20（新版为 2）
     .product-title-info {
+        border-radius: 24rpx;
         .title-info-top,
         .product-name-card,
         .activity-box {
             background: #fff;
         }
+        .title-info-top {
+            border-radius: 24rpx 24rpx 0 0;
+        }
         .product-name-card.has-activity {
+            border-radius: 24rpx;
             z-index: 20;
         }
     }
@@ -477,6 +482,8 @@
     // 旧版头图组件根即 .product-pic-con（无外层 .product-img），固定 750rpx 宽高基准、白底
     .product-pic-con {
         width: 750rpx;
+        // 旧版为静态 750rpx；共享新版用内联动态图片高度，这里仅 V1 提高优先级还原
+        height: 750rpx !important;
     }
     .product-bg {
         height: 750rpx;
@@ -491,6 +498,7 @@
     // 旧版评价卡白底，“更多”箭头垂直位置 3rpx
     .product-comment-card {
         background-color: #fff;
+        border-radius: 20rpx;
         .comment-title .more .more-arrows {
             top: 3rpx;
         }
@@ -505,5 +513,11 @@
     // 旧版内容卡白底
     .product-card-row {
         background-color: #fff;
+        border-radius: 20rpx;
+    }
+
+    // 旧版优惠券活动块的圆角为 16rpx
+    .coupon-content .activity-box .activity-item {
+        border-radius: 16rpx;
     }
 }
