@@ -72,8 +72,11 @@ export default function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) 
         if (!alive) return;
         setData(mockDashboard);
       })
-      .finally(() => alive && setPanelLoading(false));
-      .finally(() => { if (alive) setUpdatedAt(new Date().toLocaleString('zh-CN', { hour12: false })); });
+      .finally(() => {
+        if (!alive) return;
+        setPanelLoading(false);
+        setUpdatedAt(new Date().toLocaleString('zh-CN', { hour12: false }));
+      });
     return () => {
       alive = false;
     };
