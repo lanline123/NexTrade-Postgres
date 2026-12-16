@@ -18,6 +18,17 @@
     min-height: 100vh;
 }
 
+/* 样式二、三共用固定高度容器。国内和海外的导航都在容器内，只扣一次底栏高度。 */
+.product-cate-style-two-cate-category-layout-two,
+.product-cate-style-three-cate-category-layout-three {
+    height: calc(100vh - var(--tabbar-height));
+    height: calc(100dvh - var(--tabbar-height));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
 /* 分类页内全部滚动条隐藏（用户要求 2026-11-19）：左栏竖滚、右侧商品列表竖滚、
  * 横向二级分类/主分类横滚、弹窗竖滚全部只滚不显条；滚动功能本身保留。
  * H5 靠 ::-webkit-scrollbar + scrollbar-width，小程序靠各 ScrollView 的 showScrollbar={false}。 */
