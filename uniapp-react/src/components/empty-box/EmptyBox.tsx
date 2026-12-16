@@ -45,7 +45,7 @@ export default function EmptyBox({
 
     return (
         <View
-            className={`empty-box-empty-box-empty-box empty-shell-aGZ0dzIyODI${centerContent ? " empty-box--center-content" : ""}`}
+            className={`empty-box empty-shell-aGZ0dzIyODI${centerContent ? " empty-box--center-content" : ""}`}
             style={{ height: convertInlineRpx(height), background }}
         >
             <View className="empty-icon">

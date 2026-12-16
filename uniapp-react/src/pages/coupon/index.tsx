@@ -394,7 +394,7 @@ export default function CouponIndex() {
                     </View>
                 ) : null}
                 {!loading && couponList && couponList.length === 0 && (
-                    <View className="coupon-empty-box">
+                    <View className="empty-box">
                         <View className="pictrue">
                             <Image lazyLoad src={staticResource("common/data_empty.png")} />
                         </View>

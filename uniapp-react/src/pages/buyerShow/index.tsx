@@ -260,7 +260,7 @@ export default function BuyerShowIndex() {
                     <LoadingBox modelValue={isLoadMore} page={filterParamsRef.current.page} length={buyerShowListData.length} />
                 </View>
                 {!isLoading && total === 0 && (
-                    <View className="buyer-show-empty-box">
+                    <View className="empty-box">
                         <EmptyBox icon="salesman/no_order.png" text={t("暂无数据")} />
                     </View>
                 )}

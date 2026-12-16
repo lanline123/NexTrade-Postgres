@@ -100,7 +100,7 @@ export default function TigLazyImage({ src = "", mode = "widthFix", threshold = 
 
     return (
         <View className="tig-lazy-image" ref={rootRef as any}>
-            <View className={`tig-tig-lazy-image-tig-lazy-image-base-image-box tig-tig-lazy-image-tig-lazy-image-base-image-box${elUid}`}>
+            <View className={`base-image-box base-image-box${elUid}`}>
                 {!isError && show && (
                     <Image className={`base-image ${!isLoading ? "loading-end" : ""}`} src={srcData} mode={mode as any} onLoad={handleLoad} onError={handleError} />
                 )}

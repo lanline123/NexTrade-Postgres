@@ -287,7 +287,7 @@ export default function ProductConsultPage() {
             ) : null}
             <View className="product-comment-loading-box">
                 {consultationList.length < 1 ? (
-                    <View className="activity-empty-box">
+                    <View className="empty-box">
                         <View className="pictrue">
                             <Image src={staticResource("common/data_empty.png")} />
                         </View>

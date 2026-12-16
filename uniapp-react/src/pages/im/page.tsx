@@ -241,7 +241,7 @@ export default function ImPage() {
                                 </View>
                             ))}
                         {msgList.length === 0 && isLoadEnd && (
-                            <View className="im-page-empty-box">
+                            <View className="empty-box">
                                 <EmptyBox mode="message" text={t("暂无消息")} />
                             </View>
                         )}

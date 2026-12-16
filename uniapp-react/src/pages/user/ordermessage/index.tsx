@@ -138,7 +138,7 @@ export default function OrderMessageIndex() {
                 </View>
 
                 {messageList.length === 0 && !isLoading && (
-                    <View className="user-comment-list-empty-box">
+                    <View className="empty-box">
                         <EmptyBox mode="message" text={t("暂无消息")} />
                     </View>
                 )}

@@ -76,7 +76,7 @@ export default function PointDetail() {
                 </View>
             )}
             {!isLoading && total === 0 && (
-                <View className="user-comment-list-empty-box">
+                <View className="empty-box">
                     <View className="pictrue">
                         <Image src={staticResource("common/data_empty.png")} />
                     </View>

@@ -281,7 +281,7 @@ export default function StyleThreeCate({ module = {} as CateCenterV2Data }: Prop
                                 </ScrollView>
                             )}
                             {!isLoading && total === 0 && (
-                                <View className="product-cate-style-three-cate-empty-box">
+                                <View className="empty-box">
                                     {/* 旧 <up-empty>（uview）→ Image + Text 等价重写 */}
                                     <Image className="empty-img" src={staticResource("salesman/no_order.png")} mode="aspectFit" />
                                     <Text className="product-cate-style-three-cate-empty-text">{t("暂无数据")}</Text>

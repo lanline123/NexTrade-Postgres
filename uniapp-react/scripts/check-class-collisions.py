@@ -13,7 +13,7 @@ import sys
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 ALLOW_PREFIX = ("uni-", "u-", "van-", "nut-", "iconfont", "tig-")
-ALLOW = {"navigator-hover"}
+ALLOW = {"navigator-hover", "base-image-box", "empty-box"}  # component root classes parents override by design
 
 
 def strip(s):

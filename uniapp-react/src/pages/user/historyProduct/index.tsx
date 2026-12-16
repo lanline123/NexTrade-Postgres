@@ -168,7 +168,7 @@ export default function HistoryProduct() {
             )}
 
             {!loading && historyList.length == 0 && (
-                <View className="user-comment-list-empty-box">
+                <View className="empty-box">
                     <View className="pictrue">
                         <Image src={staticResource("common/data_empty.png")} />
                     </View>

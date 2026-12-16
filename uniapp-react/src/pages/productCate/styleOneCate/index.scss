@@ -111,8 +111,8 @@
     overflow: hidden;
 }
 
-/* 原 `image` 元素选择器 → TigImage 渲染结构（.product-cate-style-one-cate-base-image-box > .base-image） */
-.category-layout-one .productSort .conter .list .item .picture .product-cate-style-one-cate-base-image-box {
+/* 原 `image` 元素选择器 → TigImage 渲染结构（.base-image-box > .base-image） */
+.category-layout-one .productSort .conter .list .item .picture .base-image-box {
     width: 100%;
     height: 100%;
 

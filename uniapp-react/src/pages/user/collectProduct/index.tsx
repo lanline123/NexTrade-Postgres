@@ -198,7 +198,7 @@ export default function CollectProduct() {
                 </View>
             )}
             {collectList.length === 0 && loadend === true && (
-                <View className="user-comment-list-empty-box">
+                <View className="empty-box">
                     <View className="pictrue">
                         <Image src={staticResource("common/data_empty.png")} />
                     </View>

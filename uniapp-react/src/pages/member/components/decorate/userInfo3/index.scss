@@ -101,7 +101,7 @@
         height: 100%;
         border-radius: 50%;
 
-        .member-components-decorate-user-info3-base-image-box,
+        .base-image-box,
         .base-image {
             width: 100%;
             height: 100%;
@@ -471,7 +471,7 @@
     }
 }
 
-/* 设置/通知图标固定尺寸：同 userInfo，抬权重防 .member-components-decorate-user-info3-base-image-box{100%} 按 chunk 顺序胜出撑大图标 */
+/* 设置/通知图标固定尺寸：同 userInfo，抬权重防 .base-image-box{100%} 按 chunk 顺序胜出撑大图标 */
 .dec-user-info-v3 .dec-user-info-v3__action-icon {
     width: 48rpx;
     height: 48rpx;

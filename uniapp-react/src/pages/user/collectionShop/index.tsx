@@ -147,7 +147,7 @@ export default function CollectionShop() {
                     </View>
                 )}
                 {collectionShopList.length === 0 && !loading && !loaded && (
-                    <View className="user-comment-list-empty-box">
+                    <View className="empty-box">
                         <View className="pictrue">
                             <Image src={staticResource("common/data_empty.png")} />
                         </View>

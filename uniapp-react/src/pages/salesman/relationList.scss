@@ -159,11 +159,11 @@
     overflow: hidden;
     flex: 0 0 84rpx;
     min-width: 84rpx;
-    /* 旧 :deep(.base-image) / :deep(.salesman-relation-list-base-image-box) 平铺 */
+    /* 旧 :deep(.base-image) / :deep(.base-image-box) 平铺 */
     .base-image {
         opacity: 1;
     }
-    .salesman-relation-list-base-image-box {
+    .base-image-box {
         width: 100%;
         height: 100%;
     }

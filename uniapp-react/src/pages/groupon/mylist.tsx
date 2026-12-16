@@ -263,7 +263,7 @@ export default function GrouponMyList() {
                     ))}
                 </View>
                 {!isLoading && total === 0 && (
-                    <View className="groupon-list-empty-box">
+                    <View className="empty-box">
                         <EmptyBox icon="salesman/no_order.png" text={t("暂无数据")} />
                     </View>
                 )}
