@@ -8,7 +8,7 @@ import BaseLogin from "./src/BaseLogin";
 import { useConfigStore } from "@/store/config";
 import { useUserStore } from "@/store/user";
 import { usePageGuards } from "@/utils/pageMixin";
-import { loginReturnUrl, redirectAfterLogin } from "@/utils/loginReturn";
+import { loginReturnUrl, loginSourceUrl, redirectAfterLogin } from "@/utils/loginReturn";
 
 import "./index.scss";
 
@@ -46,7 +46,8 @@ export default function Login() {
     // 对应旧 onLoad（useRouter.params + useEffect）
     useEffect(() => {
         const options = router.params;
-        const returnUrl = loginReturnUrl(options?.url);
+        // 来源优先级：?url= 参数 > 页面栈上一页（直跳入口未带 url 时补）> 此前存下的 URL
+        const returnUrl = loginReturnUrl(options?.url) || loginSourceUrl();
         if (Taro.getStorageSync("token") || useUserStore.getState().token) {
             redirectAfterLogin(returnUrl);
             return;

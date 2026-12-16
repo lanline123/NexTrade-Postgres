@@ -417,16 +417,19 @@ export const prevRoute = () => {
  * 获取当前所有路径
  * Taro 页面实例没有 uni 的 $page.fullPath，改用 router.path + params 拼接
  */
-export const currFullPath = () => {
+export const currFullPath = (fromEnd = 0) => {
     const pages = Taro.getCurrentPages();
-    const route = pages[pages.length - 1] as any;
+    const route = pages[pages.length - 1 - fromEnd] as any;
     if (!route) return "";
     const router = route.router;
     if (router?.path) {
-        const qs = router.params ? buildQueryString(router.params as Record<string, unknown>) : "";
+        // stamp 是 Taro H5 内部参数，不进回跳地址
+        const params = { ...(router.params as Record<string, unknown> | undefined) };
+        delete params.stamp;
+        const qs = buildQueryString(params);
         // 同 pageMixin：剥掉 H5 basename 前缀，保证回跳地址是 /pages/... 形式
         const pagesIdx = router.path.indexOf("pages/");
-        const cleanPath = pagesIdx > 0 ? router.path.slice(pagesIdx - 1) : router.path;
+        const cleanPath = (pagesIdx > 0 ? router.path.slice(pagesIdx - 1) : router.path).split(/[?#]/)[0];
         return `${cleanPath}${qs}`;
     }
     return route.path ? `/${route.path}` : "";
