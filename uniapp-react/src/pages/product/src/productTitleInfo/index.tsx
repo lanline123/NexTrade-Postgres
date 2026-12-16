@@ -7,6 +7,7 @@ import type { PresaleInfo } from "@/types/presale/presale";
 import { getCollectProduct, delCollectProduct, updateCollectProduct } from "@/api/product/product";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import ProductShare from "../productShare";
+import ProductCouponEntry from "../productCouponEntry";
 import ActivityCard, { isActivityVisible } from "@/components/masonry/ActivityCard";
 import { staticResource, rpx2px } from "@/utils";
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
@@ -503,13 +504,11 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                     {/* A1 门店卡与活动/批发态使用同一外层宽度，避免被标题内容的横向内边距挤窄。 */}
                                     <View className="vortmall-store-switch">{storeSwitchSlot}</View>
                                     {visiblePromotionList.length > 0 && (
-                                        <View className="vortmall-coupon" onClick={handleCoupon}>
-                                            <View className="vortmall-coupon-text line1">{visiblePromotionList[0]?.promotionName || t("优惠活动")}</View>
-                                            <View className="vortmall-coupon-more">
-                                                {t("更多优惠券")}
-                                                <Text className="iconfont-h5 icon-a-gengduo20" />
-                                            </View>
-                                        </View>
+                                        <ProductCouponEntry
+                                            variant="inline"
+                                            title={visiblePromotionList[0]?.promotionName || t("优惠活动")}
+                                            onClick={handleCoupon}
+                                        />
                                     )}
                                     {!!productInfo.productBrief && <View className="product-brief-text">{productInfo.productBrief}</View>}
                                 </View>
@@ -547,13 +546,11 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                     </View>
                                     {/* 跨境风（A3）：优惠券条与价格同处一张白底卡片，样式与标准风（A1）一致 */}
                                     {isOverseasLayout && visiblePromotionList.length > 0 && (
-                                        <View className="vortmall-coupon" onClick={handleCoupon}>
-                                            <View className="vortmall-coupon-text line1">{visiblePromotionList[0]?.promotionName || t("优惠活动")}</View>
-                                            <View className="vortmall-coupon-more">
-                                                {t("更多优惠券")}
-                                                <Text className="iconfont-h5 icon-a-gengduo20" />
-                                            </View>
-                                        </View>
+                                        <ProductCouponEntry
+                                            variant="overseas"
+                                            title={visiblePromotionList[0]?.promotionName || t("优惠活动")}
+                                            onClick={handleCoupon}
+                                        />
                                     )}
                                 </View>
                             )}

@@ -19,6 +19,7 @@ import MerchantShopInfo from "./src/merchantShopInfo";
 import Specification, { type SpecificationRef, type SpecificationSendValuePayload } from "@/components/product/specification";
 import { isActivityVisible } from "@/components/masonry/ActivityCard";
 import ProductCoupon from "./src/productCoupon";
+import ProductCouponEntry from "./src/productCouponEntry";
 import ProductGrouponMore from "./src/productGrouponMore";
 import ProductContent from "./src/productContent";
 import AttrCard from "./src/attrCard";
@@ -984,16 +985,11 @@ export default function ProductIndex() {
             (isSeckill || isDiscount || isGroupon || isPresale || isCycleBuy) &&
             visiblePromotionList.length > 0 ? (
                 <View className="overseas-activity-coupon-box">
-                    <View
-                        className="overseas-activity-coupon"
+                    <ProductCouponEntry
+                        variant="overseas-activity"
+                        title={visiblePromotionList[0]?.promotionName || t("优惠活动")}
                         onClick={() => setShowCoupon(true)}
-                    >
-                        <View className="coupon-title line1">{visiblePromotionList[0]?.promotionName || t("优惠活动")}</View>
-                        <View className="coupon-more">
-                            {t("更多优惠券")}
-                            <Text className="iconfont-h5 icon-a-gengduo20" />
-                        </View>
-                    </View>
+                    />
                 </View>
     ) : null;
     // A1 预售优惠券条（位于门店入口下方，对齐 vortmall 商详的信息顺序）
@@ -1005,15 +1001,12 @@ export default function ProductIndex() {
                 !!(isSeckill || isDiscount || isGroupon || isCycleBuy || isSubCard || isPresale || activityBgImage);
             if (!showVortmallStandaloneCoupon) return null;
             return (
-                <View className="vortmall-presale-coupon" onClick={() => setShowCoupon(true)}>
-                    {/* 类名须唯一：coupon-content 是优惠券弹层容器类（height:60vh 纵列），共用会把入口撑成巨大空白框 */}
-                    <View className="vortmall-presale-coupon-bar">
-                        <View className="vortmall-presale-coupon-title line1">{visiblePromotionList[0]?.promotionName || t("优惠活动")}</View>
-                        <View className="vortmall-presale-coupon-more">
-                            {t("更多优惠券")}
-                            <Text className="iconfont-h5 icon-a-gengduo20" />
-                        </View>
-                    </View>
+                <View className="vortmall-presale-coupon">
+                    <ProductCouponEntry
+                        variant="activity"
+                        title={visiblePromotionList[0]?.promotionName || t("优惠活动")}
+                        onClick={() => setShowCoupon(true)}
+                    />
                 </View>
             );
     })();

@@ -1,0 +1,85 @@
+/* 商详优惠券入口条：四处（A1/A3 x 普通/活动）共享，样式只此一处，类名全站唯一 */
+.pd-coupon-entry {
+    display: flex;
+    flex-direction: row;
+    height: auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+    padding: 20rpx 24rpx;
+    border-radius: 16rpx;
+    background: #f7f8fa;
+
+    .pd-coupon-entry-title {
+        flex: 1;
+        min-width: 0;
+        font-size: 26rpx;
+        font-weight: 600;
+        color: #ff4d4f;
+    }
+
+    .pd-coupon-entry-more {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 4rpx;
+        font-size: 24rpx;
+        color: #888b94;
+
+        .iconfont-h5 {
+            font-size: 22rpx;
+        }
+    }
+
+    /* A1 普通：标题卡内，距价格区 20rpx */
+    &--inline {
+        margin-top: 20rpx;
+    }
+
+    /* A3 普通：与价格同卡纵排，整宽 */
+    &--overseas {
+        width: 100%;
+        margin-top: 12rpx;
+    }
+
+    /* A1/A3 活动：页面层独立条（外层 wrapper 管页面边距），券名粗体 */
+    &--activity,
+    &--overseas-activity {
+        width: 100%;
+        padding: 21rpx;
+        border-radius: 14rpx;
+        background: #f7f8fc;
+
+        .pd-coupon-entry-title {
+            font-size: 25rpx;
+            font-weight: 700;
+        }
+
+        .pd-coupon-entry-more {
+            gap: 8rpx;
+            margin-left: 10rpx;
+            color: #333;
+
+            .iconfont-h5 {
+                color: #888b94;
+                font-size: 16rpx;
+            }
+        }
+    }
+
+    &--activity .pd-coupon-entry-title {
+        color: var(--general);
+    }
+
+    &--overseas-activity {
+        padding: 20rpx 24rpx;
+
+        .pd-coupon-entry-title {
+            color: #1a1a1a;
+        }
+
+        .pd-coupon-entry-more {
+            margin-left: 0;
+        }
+    }
+}

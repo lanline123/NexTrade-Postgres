@@ -103,7 +103,7 @@ describe("ProductTitleInfo 促销行可见性（无可见标签不占位，与�
                 promotionList={[{ promotionId: 11, type: 0, promotionName: "不应显示", data: {} } as any]}
             />
         );
-        expect(container.querySelector(".vortmall-coupon")).toBeNull();
+        expect(container.querySelector(".pd-coupon-entry")).toBeNull();
         expect(container.textContent).not.toContain("不应显示");
         rerender(
             <ProductTitleInfo
@@ -118,7 +118,7 @@ describe("ProductTitleInfo 促销行可见性（无可见标签不占位，与�
                 }
             />
         );
-        expect(container.querySelector(".vortmall-coupon")).not.toBeNull();
-        expect(container.querySelector(".vortmall-coupon-text")?.textContent).toBe("满减活动");
+        expect(container.querySelector(".pd-coupon-entry")).not.toBeNull();
+        expect(container.querySelector(".pd-coupon-entry-title")?.textContent).toBe("满减活动");
     });
 });

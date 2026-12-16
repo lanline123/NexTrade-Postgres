@@ -403,39 +403,6 @@
 .vortmall-presale-coupon {
     padding: 20rpx 28rpx 35rpx;
     background: var(--product-content-bg, #fff);
-
-    .vortmall-presale-coupon-bar {
-        display: flex;
-        flex-direction: row;
-        height: auto;
-        align-items: center;
-        width: 100%;
-        padding: 21rpx;
-        border-radius: 14rpx;
-        background: #f7f8fc;
-    }
-
-    .vortmall-presale-coupon-title {
-        flex: 1;
-        color: var(--general);
-        font-size: 25rpx;
-        font-weight: 700;
-    }
-
-    .vortmall-presale-coupon-more {
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        gap: 8rpx;
-        margin-left: 10rpx;
-        color: #333;
-        font-size: 24rpx;
-
-        .iconfont-h5 {
-            color: #888b94;
-            font-size: 16rpx;
-        }
-    }
 }
 
 .vortmall-reserve-card {
@@ -600,32 +567,3 @@
     background: #fff;
 }
 
-.overseas-activity-coupon {
-    display: flex;
-    align-items: center;
-    gap: 16rpx;
-    padding: 20rpx 24rpx;
-    border-radius: 14rpx;
-    background: #f7f8fc;
-
-    .coupon-title {
-        flex: 1;
-        color: #1a1a1a;
-        font-size: 25rpx;
-        font-weight: 700;
-    }
-
-    .coupon-more {
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        gap: 8rpx;
-        color: #333;
-        font-size: 24rpx;
-
-        .iconfont-h5 {
-            color: #888b94;
-            font-size: 16rpx;
-        }
-    }
-}
