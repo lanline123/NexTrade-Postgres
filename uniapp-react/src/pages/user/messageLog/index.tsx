@@ -55,6 +55,22 @@ export default function MessageLog() {
 
     // 旧实现直接改 data.isRead（Vue 响应式），React 用覆盖表保持同样的未读点显隐
     const [readIds, setReadIds] = useState<Record<number, number>>({});
+    // 原版标题/正文各最多 2 行、超出展开/收起；React 侧以文本长度估算是否可折叠
+    const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
+    const isFoldable = (item: UserMsgFilterState) => (item.title || "").length > 40 || (item.content || "").length > 54;
+    const toggleFold = async (item: UserMsgFilterState) => {
+        const next = !expandedIds[item.messageId];
+        setExpandedIds((prev) => ({ ...prev, [item.messageId]: next }));
+        // 展开即看完了全文，标记已读但不跳转（原版口径）
+        if (next && item.isRead !== 1 && !readIds[item.messageId]) {
+            try {
+                await addMessageRead(item.messageId);
+                setReadIds((prev) => ({ ...prev, [item.messageId]: 1 }));
+            } catch (error: any) {
+                Taro.showToast({ title: error.message, icon: "none", duration: 1000 });
+            }
+        }
+    };
 
     const __delMessage = (id: number, index: number) => {
         Taro.showModal({
@@ -178,10 +194,24 @@ export default function MessageLog() {
                                         <View className="message">
                                             <View className="user-message-log-title">
                                                 {item.isRead === 0 && !readIds[item.messageId] && <Text className="dot" />}
-                                                <Text className="title-text">{item.title}</Text>
+                                                <Text className={`title-text${expandedIds[item.messageId] ? "" : " msglog-folded"}`}>{item.title}</Text>
                                             </View>
-                                            <View className="txt">{item.content}</View>
-                                            <View className="time">{item.addTime}</View>
+                                            <View className={`txt${expandedIds[item.messageId] ? "" : " msglog-folded"}`}>{item.content}</View>
+                                            <View className="msglog-foot">
+                                                <Text className="msglog-time">{item.addTime}</Text>
+                                                {isFoldable(item) && (
+                                                    <View
+                                                        className="msglog-fold-btn"
+                                                        onClick={(e: any) => {
+                                                            e.stopPropagation?.();
+                                                            void toggleFold(item);
+                                                        }}
+                                                    >
+                                                        <Text>{expandedIds[item.messageId] ? t("收起") : t("展开")}</Text>
+                                                        <Text className={`msglog-fold-arrow iconfont-h5 icon-up${expandedIds[item.messageId] ? "" : " is-down"}`} />
+                                                    </View>
+                                                )}
+                                            </View>
                                         </View>
                                     </View>
                                 </Swipe>
@@ -190,11 +220,11 @@ export default function MessageLog() {
                     </View>
                 )}
                 {!isLoading && total === 0 && (
-                    <View className="empty-box">
-                        <View className="pictrue">
+                    <View className="msglog-empty-box">
+                        <View className="msglog-empty-pic">
                             <Image src={staticResource("common/data_empty.png")} />
                         </View>
-                        <View className="txt">{t("暂无站内消息！")}</View>
+                        <View className="msglog-empty-txt">{t("暂无站内消息！")}</View>
                     </View>
                 )}
                 <LoadingBox modelValue={!isLoading} page={filterParams.page} length={messageList.length} />

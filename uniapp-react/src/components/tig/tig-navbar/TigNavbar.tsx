@@ -83,8 +83,8 @@ export default function TigNavbar({
             >
                 <View className="navbar">
                     <View className="navbar-content" style={rightSlot ? getCapsuleReserveStyle() : ""}>
-                        <View className="left">
-                            {showLeft && (leftSlot ?? <View className="iconfont icon-houtui" onClick={handleIcon} />)}
+                        <View className="left" onClick={showLeft && !leftSlot ? handleIcon : undefined}>
+                            {showLeft && (leftSlot ?? <View className="iconfont icon-houtui" />)}
                         </View>
 
                         <View className="middle">

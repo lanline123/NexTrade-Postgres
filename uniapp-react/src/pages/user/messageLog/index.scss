@@ -49,16 +49,13 @@
             border-radius: 20rpx;
 
             .user-message-log-title {
-                white-space: nowrap; /* 不换行 */
-                overflow: hidden; /* 隐藏多余的文字 */
-                text-overflow: ellipsis; /* 超出部分显示省略号 */
                 position: relative;
-                height: 46rpx;
+                line-height: 46rpx;
                 color: #333;
                 font-weight: 700;
                 font-size: 32rpx;
                 display: flex;
-                width: 430rpx;
+                align-items: flex-start;
 
                 .dot {
                     display: inline-block;
@@ -77,13 +74,41 @@
                 font-size: 24rpx;
             }
 
-            .time {
-                position: absolute;
-                top: 20rpx;
-                right: 20rpx;
+            .msglog-folded {
+                display: -webkit-box;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: 2;
+                overflow: hidden;
+            }
+            .msglog-foot {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding-top: 16rpx;
+            }
+            .msglog-time {
+                line-height: 32rpx;
                 color: #999;
                 font-weight: 400;
                 font-size: 22rpx;
+            }
+            .msglog-fold-btn {
+                display: flex;
+                align-items: center;
+                flex-shrink: 0;
+                padding: 10rpx 0 10rpx 30rpx;
+                margin: -10rpx 0;
+                color: #666;
+                font-size: 24rpx;
+                line-height: 32rpx;
+                .msglog-fold-arrow {
+                    display: inline-block;
+                    margin-left: 4rpx;
+                    font-size: 24rpx;
+                    &.is-down {
+                        transform: rotate(180deg);
+                    }
+                }
             }
         }
     }
@@ -141,6 +166,17 @@
     word-wrap: break-word;
     overflow-wrap: break-word;
 }
-.messages-list .mitem .message .time {
-    line-height: 32rpx;
+/* 空态本地样式（原 empty-box 全局样式不随本页 chunk 加载，直达时无样式） */
+.msglog-empty-box {
+    padding-top: 200rpx;
+    text-align: center;
+    .msglog-empty-pic image {
+        width: 320rpx;
+        height: 320rpx;
+    }
+    .msglog-empty-txt {
+        color: #999;
+        font-size: 26rpx;
+        padding-top: 20rpx;
+    }
 }
