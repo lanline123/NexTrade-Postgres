@@ -133,7 +133,7 @@ export default function SelectCate({
                 onClose={() => setShow(false)}
                 style={{ backgroundColor: "#fff" }}
             >
-                <View className="cate-popup" style={{ "--status-bar-height": `${statusBarHeight || 0}px` } as any}>
+                <View className="product-cate-select-cate-cate-popup" style={{ "--status-bar-height": `${statusBarHeight || 0}px` } as any}>
                     <View className="cate-popup-title">{catePopupTitle}</View>
                     <View className="cate-popup-list-box">
                         <View className="cate-popup-list">

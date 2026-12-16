@@ -120,7 +120,7 @@ export default function SalesmanOrderPromote() {
                                     </View>
                                 </View>
                                 <View className="item-product-right">
-                                    <View className="item-product-right-name line2">{item.userOrderItem?.productName}</View>
+                                    <View className="item-product-right-name cart-line2">{item.userOrderItem?.productName}</View>
                                     {/* 旧模板中佣金比例行已注释 */}
                                     <View className="item-product-right-num">x{item.userOrderItem?.quantity}</View>
                                 </View>

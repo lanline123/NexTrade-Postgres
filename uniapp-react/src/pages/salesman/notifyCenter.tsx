@@ -74,12 +74,12 @@ export default function SalesmanNotifyCenter() {
                         <View className="notifycenter-item" key={item.id} onClick={() => handleClick(item.id)}>
                             <View className="notifycenter-item-left">
                                 <View className="item-left-title">
-                                    <View className="item-left-title-info line2">
+                                    <View className="item-left-title-info cart-line2">
                                         {item.isTop === 1 ? <View className="title-tip">{t("置顶")}</View> : null}
                                         {item.title}
                                     </View>
                                 </View>
-                                {item.describe ? <View className="item-left-desc line2">{item.describe}</View> : null}
+                                {item.describe ? <View className="item-left-desc cart-line2">{item.describe}</View> : null}
                                 <View className="item-left-time">{item.startTime}</View>
                             </View>
                             <View className="notifycenter-item-right">

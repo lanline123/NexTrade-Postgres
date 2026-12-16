@@ -120,7 +120,7 @@ export default function StepTow({ onStepChange, mobileKey, onMobileKeyChange }: 
                     type="text"
                     password={passwordType[0] === "password"}
                     placeholder={t("请输入新密码")}
-                    placeholderClass="placeholder"
+                    placeholderClass="reset-placeholder"
                     className="text password-text"
                     value={fristPassword}
                     onInput={(e) => setFristPassword(e.detail.value)}
@@ -135,7 +135,7 @@ export default function StepTow({ onStepChange, mobileKey, onMobileKeyChange }: 
                     type="text"
                     password={passwordType[1] === "password"}
                     placeholder={t("请再次确认新密码")}
-                    placeholderClass="placeholder"
+                    placeholderClass="reset-placeholder"
                     className="text password-text"
                     value={secondPassword}
                     onInput={(e) => setSecondPassword(e.detail.value)}
@@ -146,7 +146,7 @@ export default function StepTow({ onStepChange, mobileKey, onMobileKeyChange }: 
                 />
             </View>
 
-            <View className="btn2-css3">
+            <View className="reset-btn2-css3">
                 {/* 旧 tig-button :loading-text :loading :disabled（已收敛到公共组件） */}
                 <TigButton
                     loading={isLoading}

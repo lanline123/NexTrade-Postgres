@@ -176,7 +176,7 @@ export default function SalesmanPortalPoster() {
             <Canvas
                 id="myCanvas"
                 canvasId="myCanvas"
-                className="canvas-content"
+                className="salesman-portal-poster-canvas-content"
                 style={{ height: `${boxInfo.height}px`, width: `${boxInfo.width}px` }}
                 width={`${boxInfo.width}`}
                 height={`${boxInfo.height}`}
@@ -186,7 +186,7 @@ export default function SalesmanPortalPoster() {
                 }}
             />
             <View className="portalPoster-box">
-                <View className="img-box" style={{ height: `${boxInfo.height}px` }}>
+                <View className="salesman-portal-poster-img-box" style={{ height: `${boxInfo.height}px` }}>
                     {img ? (
                         <Image
                             src={img}

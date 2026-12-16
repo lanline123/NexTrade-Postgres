@@ -6,7 +6,7 @@
         padding: 16rpx;
         background-color: #fff;
 
-        .container {
+        .salesman-level-container {
             /* background-image 由内联 style 提供（旧动态背景绑定 containerBg） */
             box-sizing: border-box;
             padding: 8rpx 16rpx 20rpx;
@@ -17,7 +17,7 @@
                 align-items: center;
                 margin: 34rpx 0 0 40rpx;
 
-                .avatar {
+                .salesman-level-avatar {
                     display: block;
                     width: 88rpx;
                     height: 88rpx;
@@ -181,7 +181,7 @@
         padding: 40rpx 32rpx;
         line-height: 1.5;
 
-        .title {
+        .salesman-level-title {
             font-size: 36rpx;
             font-weight: 700;
             margin-bottom: 40rpx;
@@ -228,7 +228,7 @@
         background-color: #fff;
         padding: 40rpx 30rpx;
 
-        .title {
+        .salesman-level-title {
             font-size: 36rpx;
             font-weight: 700;
             margin-bottom: 40rpx;
@@ -306,7 +306,7 @@
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.level .level-dashboard .container {
+.level .level-dashboard .salesman-level-container {
     background-size: 100% 100%;
 }
 .level .level-rules .rules-item .label {

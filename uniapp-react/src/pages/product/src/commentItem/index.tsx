@@ -18,7 +18,7 @@ interface Props {
  */
 export default function CommentItem({ item, className }: Props) {
     return (
-        <View className={`comment-item ${className ?? ""}`}>
+        <View className={`product-comment-item-comment-item ${className ?? ""}`}>
             <View className="comment-item-header">
                 <View className="header-left">
                     <View className="header-picture">

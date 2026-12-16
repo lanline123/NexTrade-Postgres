@@ -19,10 +19,10 @@ interface Props {
  */
 export default function SearchBox({ placeholder = "搜索商品", needMenu = false, onMenu, onSearch }: Props) {
     return (
-        <View className="search-box">
+        <View className="product-cate-search-search-box">
             {needMenu && (
                 <View
-                    className="btn-box"
+                    className="product-cate-search-btn-box"
                     onClick={(e) => {
                         e.stopPropagation();
                         onMenu?.();

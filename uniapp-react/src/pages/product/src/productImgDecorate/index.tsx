@@ -273,7 +273,7 @@ export default function ProductImgDecorate({
                                         </View>
                                     )}
                                     {isOutSale ? (
-                                        <View className="product-status-box">
+                                        <View className="product-product-img-decorate-product-status-box">
                                             <View className="outsale">{t("已售罄")}</View>
                                         </View>
                                     ) : null}

@@ -5,7 +5,7 @@
     flex-direction: column;
     align-items: center;
 
-    .img-box {
+    .salesman-portal-poster-img-box {
         width: 100%;
         padding: 0 60rpx;
         /* height 由内联 style 提供（旧 v-bind("boxInfo.height + 'px'")） */
@@ -26,7 +26,7 @@
     }
 }
 
-.canvas-content {
+.salesman-portal-poster-canvas-content {
     width: 690rpx;
     /* height 由内联 style 提供（旧 v-bind("boxInfo.height + 'px'")） */
     background-color: #ffffff;

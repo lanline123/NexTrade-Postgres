@@ -30,7 +30,7 @@ export default function Agreement() {
 
     return (
         <TigLayout title="注册协议">
-            <View className="agreement-box">
+            <View className="register-agreement-agreement-box">
                 <RichText nodes={content} />
             </View>
         </TigLayout>

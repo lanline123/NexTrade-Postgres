@@ -1,5 +1,5 @@
 /* 自旧 productContent.vue <style lang="scss" scoped> 原样拷出（去 scoped） */
-.product-card-row {
+.product-product-content-product-card-row {
     background-color: var(--product-content-bg, #fff);
     padding: 20rpx;
     border-radius: 20rpx;
@@ -7,7 +7,7 @@
     .cart-item {
         font-size: 26rpx;
         margin: 25rpx 0;
-        .title {
+        .product-product-content-title {
             min-width: 110rpx;
             color: #81838e;
             padding-right: 10rpx;

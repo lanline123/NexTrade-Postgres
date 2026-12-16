@@ -53,7 +53,7 @@
 }
 
 /* 旧 up-form-item（label-width=100、border-bottom）→ 自绘表单行 */
-.form-item {
+.salesman-personal-info-form-item {
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -129,7 +129,7 @@
         width: 120rpx;
     }
 }
-.btn-box {
+.salesman-personal-info-btn-box {
     padding: 25rpx;
 
     .salesman-btn {

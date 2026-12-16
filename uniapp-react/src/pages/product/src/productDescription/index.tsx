@@ -32,7 +32,7 @@ export default function ProductDescription({ product = {}, overseas = false }: P
                         <Text className={`iconfont-h5 icon-a-gengduo20 ${showMore ? "actvie" : ""}`} />
                     </View>
                     {/* 旧 v-show → display 控制 */}
-                    <View className="tab_body" style={{ display: showMore ? undefined : "none" }}>
+                    <View className="product-product-description-tab_body" style={{ display: showMore ? undefined : "none" }}>
                         <RichText nodes={product.productBrief} />
                     </View>
                 </View>

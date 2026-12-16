@@ -90,7 +90,7 @@ export default function SalesmanPersonalInfo() {
         <TigLayout title={t("个人信息")} safeTopBgColor="#f5f5f5">
             <View className="personal-title">{t("个人信息")}</View>
             <View className="personal-info">
-                <View className="form-item form-item--border">
+                <View className="salesman-personal-info-form-item form-item--border">
                     <View className="form-item__label">{t("头像")}</View>
                     <View className="form-item__content">
                         <View className="salesman-avatar">
@@ -98,7 +98,7 @@ export default function SalesmanPersonalInfo() {
                         </View>
                     </View>
                 </View>
-                <View className="form-item form-item--border">
+                <View className="salesman-personal-info-form-item form-item--border">
                     <View className="form-item__label">{t("昵称")}</View>
                     <View className="form-item__content">
                         <Input
@@ -113,7 +113,7 @@ export default function SalesmanPersonalInfo() {
             </View>
             <View className="personal-title">{t("联系方式")}</View>
             <View className="personal-info">
-                <View className="form-item form-item--border">
+                <View className="salesman-personal-info-form-item form-item--border">
                     <View className="form-item__label">{t("手机号")}</View>
                     <View className="form-item__content">
                         <Input
@@ -129,7 +129,7 @@ export default function SalesmanPersonalInfo() {
             </View>
             {/* 旧模板中「销售权益」区块已注释 */}
             <FixedPlaceholder backgroundColor="#fff">
-                <View className="btn-box">
+                <View className="salesman-performance-stat-btn-box">
                     <TigButton2
                         className="salesman-btn"
                         style={{

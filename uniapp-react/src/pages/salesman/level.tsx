@@ -137,12 +137,12 @@ export default function SalesmanLevel() {
         <TigLayout title={t("分销员等级")}>
             <View className="level">
                 <View className="level-dashboard">
-                    <View className="container" style={{ backgroundImage: containerBg, backgroundSize: "100% 100%" }}>
+                    <View className="salesman-level-container" style={{ backgroundImage: containerBg, backgroundSize: "100% 100%" }}>
                         <View className="header">
                             {member.avatar ? (
-                                <TigImage className="avatar" src={member.avatar} />
+                                <TigImage className="salesman-business-card-avatar" src={member.avatar} />
                             ) : (
-                                <Image src={staticResource("salesman/avatar.png")} className="avatar" />
+                                <Image src={staticResource("salesman/avatar.png")} className="salesman-business-card-avatar" />
                             )}
                             <View className="level-name">{salesmanData.levelName}</View>
                         </View>
@@ -185,7 +185,7 @@ export default function SalesmanLevel() {
                 </View>
                 {nextLevelData ? (
                     <View className="level-schedule">
-                        <View className="title">
+                        <View className="salesman-level-title">
                             {t("满足以下规则可升级为")}
                             {nextLevelData.name}
                         </View>

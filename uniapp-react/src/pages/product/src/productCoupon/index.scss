@@ -8,7 +8,7 @@
     padding-bottom: var(--safe-bottom);
 }
 
-.btn-box {
+.product-product-coupon-btn-box {
     padding: 25rpx;
 }
 .coupon-content {
@@ -71,7 +71,7 @@
         }
     }
 
-    .activity-box {
+    .product-product-coupon-activity-box {
         padding-bottom: 20rpx;
         .activity-item {
             min-height: 145rpx;
@@ -160,7 +160,7 @@
     }
 }
 
-.coupon-box {
+.product-product-coupon-coupon-box {
     .coupon-item {
         border-radius: 10rpx;
         box-sizing: border-box;
@@ -196,7 +196,7 @@
                     min-width: 70rpx;
                 }
 
-                .title {
+                .product-product-coupon-title {
                     font-weight: bold;
                     font-size: 28rpx;
                     overflow: hidden; /* 隐藏超出 div 元素的内容 */

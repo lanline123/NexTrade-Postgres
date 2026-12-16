@@ -125,7 +125,7 @@ export default function ProductComment({ productId, shopId }: Props) {
     );
 
     return (
-        <View className="product-comment-card" onClick={toComment}>
+        <View className="product-product-comment-product-comment-card" onClick={toComment}>
             <View className="comment-title flex justify-between align-center">
                 <View className="txt">
                     {t("评价")}
@@ -148,7 +148,7 @@ export default function ProductComment({ productId, shopId }: Props) {
             {commentList.length > 0 ? (
                 <>
                     {commentList.slice(0, 2).map((item, index) => (
-                        <View key={index} className="comment-item">
+                        <View key={index} className="product-product-comment-comment-item">
                             <View className="user-info flex justify-between align-center">
                                 <View className="user-name flex align-center">
                                     <View className="head_logo">

@@ -1,5 +1,5 @@
 /* 自旧 pages/salesman/list.vue 的 <style lang="scss" scoped> 逐条移植（去 scoped、v-bind 改内联 style） */
-.search-box {
+.salesman-list-search-box {
     background-color: #fff;
 
     .status-bar {
@@ -85,7 +85,7 @@
                     border-top: 8rpx solid #969799;
                 }
 
-                &.order {
+                &.salesman-list-order {
                     &.up {
                         border-bottom-color: rgb(255, 114, 13);
                     }
@@ -130,7 +130,7 @@
                 flex-direction: column;
                 justify-content: space-between;
 
-                .name {
+                .salesman-list-name {
                     font-size: 26rpx;
                 }
 
@@ -183,7 +183,7 @@
     font-size: 10rpx;
     padding-left: 5rpx;
 }
-.salesman-menu .salesman-content .salesman-item .price-icon.order {
+.salesman-menu .salesman-content .salesman-item .price-icon.salesman-list-order {
     color: rgb(255, 114, 13);
 }
 .salesman-menu .salesman-content .salesman-item .price-icon:first-child {

@@ -77,18 +77,18 @@
     padding-top: 20rpx;
 }
 
-.category-layout-one .productSort .conter .listw .title {
+.category-layout-one .productSort .conter .listw .product-cate-style-one-cate-title {
     height: 50rpx;
     justify-content: left;
 }
 
-.category-layout-one .productSort .conter .listw .title .line {
+.category-layout-one .productSort .conter .listw .product-cate-style-one-cate-title .product-cate-style-one-cate-line {
     width: 100rpx;
     height: 2rpx;
     background-color: #999;
 }
 
-.category-layout-one .productSort .conter .listw .title .name {
+.category-layout-one .productSort .conter .listw .product-cate-style-one-cate-title .product-cate-style-one-cate-name {
     font-size: 28rpx;
     color: var(--cate-group-title, #333);
     margin: 0 30rpx;
@@ -111,8 +111,8 @@
     overflow: hidden;
 }
 
-/* 原 `image` 元素选择器 → TigImage 渲染结构（.base-image-box > .base-image） */
-.category-layout-one .productSort .conter .list .item .picture .base-image-box {
+/* 原 `image` 元素选择器 → TigImage 渲染结构（.product-cate-style-one-cate-base-image-box > .base-image） */
+.category-layout-one .productSort .conter .list .item .picture .product-cate-style-one-cate-base-image-box {
     width: 100%;
     height: 100%;
 
@@ -122,7 +122,7 @@
     }
 }
 
-.category-layout-one .productSort .conter .list .item .name {
+.category-layout-one .productSort .conter .list .item .product-cate-style-one-cate-name {
     font-size: 24rpx;
     color: var(--cate-name, #333);
     height: 56rpx;
@@ -174,13 +174,13 @@
             border-radius: 12rpx;
             box-sizing: border-box;
 
-            .title {
+            .product-cate-style-one-cate-title {
                 height: auto;
                 min-height: 50rpx;
                 margin-bottom: 20rpx;
                 justify-content: flex-start;
 
-                .name {
+                .product-cate-style-one-cate-name {
                     margin: 0;
                     font-size: 26rpx;
                     color: var(--cate-group-title, #1a1a1a);
@@ -207,7 +207,7 @@
                     background-color: #f9f9f9;
                 }
 
-                .name {
+                .product-cate-style-one-cate-name {
                     margin-top: 12rpx;
                     height: auto;
                     min-height: 32rpx;

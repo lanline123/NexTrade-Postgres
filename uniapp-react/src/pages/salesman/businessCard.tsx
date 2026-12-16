@@ -39,7 +39,7 @@ export default function SalesmanBusinessCard() {
                             <View className="user-info-card--info-wrap van-hairline--bottom">
                                 <View className="user-info-card--avatar-wrap">
                                     <View
-                                        className="avatar avatar--type-image avatar--size-default avatar--shape-circle"
+                                        className="salesman-business-card-avatar avatar--type-image avatar--size-default avatar--shape-circle"
                                         style={{ width: "96px", height: "96px" }}
                                     >
                                         <TigImage src={userInfo.avatar} className="avatar-image" />

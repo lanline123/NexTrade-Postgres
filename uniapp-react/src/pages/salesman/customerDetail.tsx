@@ -93,15 +93,15 @@ export default function CustomerDetailPage() {
         <TigLayout title={t("客户信息")} needSafeBottom={false}>
             <View className="detail-page">
                 {loading ? (
-                    <View className="loading">{t("加载中")}</View>
+                    <View className="salesman-customer-detail-loading">{t("加载中")}</View>
                 ) : (
                     <>
-                        <View className="card profile">
-                            <View className="avatar">
+                        <View className="salesman-customer-detail-card profile">
+                            <View className="salesman-business-card-avatar">
                                 <TigImage src={imageFormat(detail.avatar || defaultAvatar)} />
                             </View>
                             <View className="profile-info">
-                                <View className="name">{detail.nickname || "-"}</View>
+                                <View className="salesman-customer-detail-name">{detail.nickname || "-"}</View>
                             </View>
                             <View className="remark-entry" onClick={openRemarkEditor}>
                                 <Text>{detail.remark || t("备注")}</Text>
@@ -124,7 +124,7 @@ export default function CustomerDetailPage() {
                                     </View>
                                 </View>
                                 <Textarea
-                                    className="remark-textarea"
+                                    className="salesman-customer-detail-remark-textarea"
                                     value={remarkDraft}
                                     placeholder={t("请输入备注")}
                                     maxlength={255}
@@ -138,7 +138,7 @@ export default function CustomerDetailPage() {
                                 </View>
                             </View>
                         </Popup>
-                        <View className="card statistics">
+                        <View className="salesman-customer-detail-card statistics">
                             <View className="stat">
                                 <Text>{detail.orderCount || 0}</Text>
                                 <View>{t("订单数量")}</View>
@@ -177,7 +177,7 @@ export default function CustomerDetailPage() {
                                 </TigButton2>
                             </View>
                         </Popup>
-                        <View className="card relation">
+                        <View className="salesman-customer-detail-card relation">
                             <View className="relation-title">{t("客户关系")}</View>
                             <View className="relation-row">
                                 <Text>{t("手机号")}</Text>

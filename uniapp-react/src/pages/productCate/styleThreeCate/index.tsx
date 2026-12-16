@@ -181,7 +181,7 @@ export default function StyleThreeCate({ module = {} as CateCenterV2Data }: Prop
 
 
     return (
-        <View className={`category-layout-three ${isOverseasSkin ? "category-layout--overseas" : ""}`} style={decorateVars as any}>
+        <View className={`product-cate-style-three-cate-category-layout-three ${isOverseasSkin ? "category-layout--overseas" : ""}`} style={decorateVars as any}>
             {/* fixed：父级 tig-layout overflow:hidden 会裁切 sticky，导致头部上顶 */}
             {isOverseasSkin && <TopHeader placeholder={searchPlaceholder} />}
             {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
@@ -209,11 +209,11 @@ export default function StyleThreeCate({ module = {} as CateCenterV2Data }: Prop
                                 <ScrollView scrollY showScrollbar={false} className="list-scroll" onScrollToLower={reachBottom}>
                                     <View className={`product-list ${productListClasses.join(" ")}`}>
                                         {list.map((item: any) => (
-                                            <View key={item.productId} className="product-item">
+                                            <View key={item.productId} className="product-cate-style-three-cate-product-item">
                                                 <View className="item-left" onClick={() => handleToDetail(item.productId as number)}>
                                                     <TigLazyImage src={productImage(item)} />
                                                     {(shouldShowSoldOut(item) || item.productStatus == 0) && (
-                                                        <View className="product-status-box">
+                                                        <View className="product-cate-style-three-cate-product-status-box">
                                                             <View className="outsale">{t(shouldShowSoldOut(item) ? "已售罄" : "已下架")}</View>
                                                         </View>
                                                     )}
@@ -281,10 +281,10 @@ export default function StyleThreeCate({ module = {} as CateCenterV2Data }: Prop
                                 </ScrollView>
                             )}
                             {!isLoading && total === 0 && (
-                                <View className="empty-box">
+                                <View className="product-cate-style-three-cate-empty-box">
                                     {/* 旧 <up-empty>（uview）→ Image + Text 等价重写 */}
                                     <Image className="empty-img" src={staticResource("salesman/no_order.png")} mode="aspectFit" />
-                                    <Text className="empty-text">{t("暂无数据")}</Text>
+                                    <Text className="product-cate-style-three-cate-empty-text">{t("暂无数据")}</Text>
                                 </View>
                             )}
                         </View>

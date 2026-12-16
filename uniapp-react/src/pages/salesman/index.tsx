@@ -193,7 +193,7 @@ export default function SalesmanIndex() {
                                 {member.mobile}
                             </View>
                         </View>
-                        <View className="arrow-right" />
+                        <View className="salesman-arrow-right" />
                     </View>
                     {salesmanData.level && (salesmanData.salesmanConfig?.level?.length || 0) > 1 ? (
                         <View
@@ -348,7 +348,7 @@ export default function SalesmanIndex() {
                             <View className="van-cell__value cash-block--withdraw">
                                 <Text>{member.commissionBalance || 0}</Text>
                             </View>
-                            <View className="arrow-right" />
+                            <View className="salesman-arrow-right" />
                         </View>
                         <View
                             className="asset-icon"

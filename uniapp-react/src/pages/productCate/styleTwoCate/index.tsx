@@ -193,7 +193,7 @@ export default function StyleTwoCate({ module = {} as CateCenterV2Data }: Props)
         ));
 
     return (
-        <View className={`category-layout-two ${isOverseasSkin ? "category-layout--overseas" : ""}`} style={decorateVars as any}>
+        <View className={`product-cate-style-two-cate-category-layout-two ${isOverseasSkin ? "category-layout--overseas" : ""}`} style={decorateVars as any}>
             {/* fixed：父级 tig-layout overflow:hidden 会裁切 sticky，导致头部上顶 */}
             {isOverseasSkin && <TopHeader placeholder={searchPlaceholder} />}
             {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
@@ -226,10 +226,10 @@ export default function StyleTwoCate({ module = {} as CateCenterV2Data }: Props)
                                 </ScrollView>
                             )}
                             {!isLoading && total === 0 && (
-                                <View className="empty-box">
+                                <View className="product-cate-style-two-cate-empty-box">
                                     {/* 旧 <up-empty>（uview）→ Image + Text 等价重写 */}
                                     <Image className="empty-img" src={staticResource("salesman/no_order.png")} mode="aspectFit" />
-                                    <Text className="empty-text">{t("暂无数据")}</Text>
+                                    <Text className="product-cate-style-two-cate-empty-text">{t("暂无数据")}</Text>
                                 </View>
                             )}
                         </View>

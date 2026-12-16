@@ -322,7 +322,7 @@ export default function ProductCoupon({
                             </View>
                         )}
                         {activityList.length > 0 || giftList.length > 0 ? (
-                            <View className="activity-box">
+                            <View className="product-product-coupon-activity-box">
                                 <View className="public-title">{t("促销")}</View>
                                 {activityList.length > 0 ? (
                                     <>
@@ -389,13 +389,13 @@ export default function ProductCoupon({
                             </View>
                         ) : null}
                         {couponList.length > 0 ? (
-                            <View className="coupon-box">
+                            <View className="product-product-coupon-coupon-box">
                                 <View className="public-title">{t("可领优惠券")}</View>
                                 {couponList.map((item) => (
                                     <View key={item.couponId} className="coupon-item">
                                         <View className="left">
                                             <View className="col-1">
-                                                <View className="title">{item.couponName}</View>
+                                                <View className="product-product-coupon-title">{item.couponName}</View>
                                             </View>
                                             {item.couponDesc ? <View className="col-2">{item.couponDesc}</View> : null}
                                             {item.sendType === 1 ? (
@@ -487,7 +487,7 @@ export default function ProductCoupon({
                 </ScrollView>
                 {/* 旧 <tig-fixed-placeholder background-color="#fff"> → 布局流内底栏（不覆盖列表，safe-bottom 由样式承接） */}
                 <View className="coupon-fixed-placeholder" style={{ background: "#fff" }}>
-                        <View className="btn-box">
+                        <View className="product-product-coupon-btn-box">
                             <View
                                 className="coupon-ensure-btn"
                                 style={{

@@ -189,7 +189,7 @@ export default function ProductConsultPage() {
                     <Image lazyLoad className="product-img" src={productImage(product)} />
                 </View>
                 <View>
-                    <View className="product-info-title line2">{product.productName}</View>
+                    <View className="product-info-title cart-line2">{product.productName}</View>
                     {product.marketPrice && Number(product.marketPrice) > 0 ? (
                         <View className="product-info-price">
                             <FormatPrice displayPrice isBottom={false} priceData={product.marketPrice} />
@@ -202,7 +202,7 @@ export default function ProductConsultPage() {
                     <View key={index} className="consult-item">
                         <View className="consult-item-tit flex justify-between">
                             <View className="time">{item.addTime}</View>
-                            <View className="name">{item.username}</View>
+                            <View className="product-consult-name">{item.username}</View>
                         </View>
                         <View className="consult-con line1">
                             <Text>Q</Text>
@@ -218,7 +218,7 @@ export default function ProductConsultPage() {
                 ))}
             </View>
             <FixedPlaceholder backgroundColor="#fff">
-                <View className="btn-box">
+                <View className="product-consult-btn-box">
                     <TigButton2 className="btn" onClick={customerService}>
                         {t("咨询客服")}
                     </TigButton2>
@@ -231,7 +231,7 @@ export default function ProductConsultPage() {
                 onClose={() => setConsultationLoading(false)}
                 style={{ borderRadius: convertInlineRpx("20rpx 20rpx 0 0") }}
             >
-                <View className="popup-content">
+                <View className="product-consult-popup-content">
                     <View className="popup-header">
                         <View className="flex">
                             <View className="product-Slot">
@@ -277,17 +277,17 @@ export default function ProductConsultPage() {
                 </View>
             </Popup>
             {page > 1 ? (
-                <View className="loading-box">
+                <View className="product-comment-loading-box">
                     {loading ? (
                         <View className="bottomLoading">
-                            <Image lazyLoad className="loading" src={staticResource("common/loading.gif")} />
+                            <Image lazyLoad className="salesman-customer-detail-loading" src={staticResource("common/loading.gif")} />
                         </View>
                     ) : null}
                 </View>
             ) : null}
-            <View className="loading-box">
+            <View className="product-comment-loading-box">
                 {consultationList.length < 1 ? (
-                    <View className="empty-box">
+                    <View className="activity-empty-box">
                         <View className="pictrue">
                             <Image src={staticResource("common/data_empty.png")} />
                         </View>

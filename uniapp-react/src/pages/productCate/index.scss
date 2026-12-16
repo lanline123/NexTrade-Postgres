@@ -1,7 +1,7 @@
 /* 自旧 pages/productCate/index.vue <style> 原样拷出（原为兼容小程序的 page 背景色） */
 .category-layout-one,
-.category-layout-two,
-.category-layout-three {
+.product-cate-category-layout-two,
+.product-cate-category-layout-three {
     background-color: #fff;
 }
 
@@ -18,10 +18,10 @@
  * 横向二级分类/主分类横滚、弹窗竖滚全部只滚不显条；滚动功能本身保留。
  * H5 靠 ::-webkit-scrollbar + scrollbar-width，小程序靠各 ScrollView 的 showScrollbar={false}。 */
 .category-layout-one,
-.category-layout-two,
-.category-layout-three,
-.cate-popup,
-.category-popup {
+.product-cate-category-layout-two,
+.product-cate-category-layout-three,
+.product-cate-cate-popup,
+.product-cate-category-popup {
     scrollbar-width: none;
 
     * {

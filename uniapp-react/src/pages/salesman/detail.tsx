@@ -117,7 +117,7 @@ export default function SalesmanDetail() {
                 </View>
 
                 <FixedPlaceholder backgroundColor="#fff">
-                    <View className="bottom-btns">
+                    <View className="salesman-detail-bottom-btns">
                         <View className="bottom-btn" onClick={() => handleLink(`/pages/product/index?id=${detailData.productId}`)}>
                             <View className="bottom-btn-text"> {t("立即购买")} </View>
                         </View>

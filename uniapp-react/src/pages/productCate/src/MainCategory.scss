@@ -1,6 +1,6 @@
 /* 自旧 pages/productCate/src/mainCategory.vue <style lang="scss" scoped> 原样拷出（去 scoped）。
  * 原 `image` 元素选择器 → Image 组件统一加 .cate-img class（Taro H5 DOM 无 image 标签）。 */
-.category-content {
+.product-cate-main-category-category-content {
     height: 178rpx;
     width: 100%;
     padding: 0 20rpx;
@@ -95,7 +95,7 @@
     }
 }
 
-.category-popup {
+.product-cate-main-category-category-popup {
     max-height: 60vh;
     overflow: hidden;
     overflow-y: auto;

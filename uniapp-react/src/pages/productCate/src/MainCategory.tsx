@@ -69,7 +69,7 @@ export default function MainCategory({ shopId = 0, currentMainCateId, onCurrentM
 
     return (
         <>
-            <View className="category-content">
+            <View className="product-cate-main-category-category-content">
                 <ScrollView scrollX showScrollbar={false} scrollIntoView={scrollIntoView} className="category-scroll">
                     {menuList.map((item, index) => renderItem(item, index))}
                 </ScrollView>
@@ -90,7 +90,7 @@ export default function MainCategory({ shopId = 0, currentMainCateId, onCurrentM
 
             {/* 旧 <tig-popup position="top" :z-index="999" :show-close="false" background-color="#f4f4f4"> → NutUI Popup */}
             <Popup visible={show} position="top" zIndex={999} closeable={false} onClose={() => setShow(false)} style={{ backgroundColor: "#f4f4f4" }}>
-                <View className="category-popup">
+                <View className="product-cate-main-category-category-popup">
                     <View className="category-list">
                         {menuList.map((item, index) => (
                             <View

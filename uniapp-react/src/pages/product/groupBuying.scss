@@ -14,7 +14,7 @@
     }
 }
 
-.product-card {
+.product-group-buying-product-card {
     display: flex;
     gap: 12rpx;
     padding: 20rpx 50rpx 20rpx 20rpx !important;
@@ -27,7 +27,7 @@
         overflow: hidden;
     }
 
-    .detail {
+    .product-group-buying-detail {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -218,7 +218,7 @@
                 }
             }
 
-            .name {
+            .product-group-buying-name {
                 max-width: 100rpx;
                 font-weight: 500;
                 font-size: 24rpx;
@@ -290,12 +290,12 @@
     }
 }
 
-.store-card {
+.product-group-buying-store-card {
     padding: 28rpx 26rpx !important;
     padding-bottom: 32rpx;
     flex-direction: column;
 
-    .shop-info {
+    .product-group-buying-shop-info {
         display: flex;
         gap: 20rpx;
         align-items: center;
@@ -339,7 +339,7 @@
     }
 }
 
-.footer {
+.product-group-buying-footer {
     width: 750rpx;
     background: #ffffff;
     box-shadow: 0rpx -4rpx 6rpx 0rpx rgba(234, 234, 234, 0.55);
@@ -355,7 +355,7 @@
     border-top: 1rpx solid #f5f5f5;
     box-sizing: content-box;
 
-    .bottom-bar {
+    .product-group-buying-bottom-bar {
         height: 110rpx;
         padding: 0 20rpx;
         position: relative;
@@ -380,7 +380,7 @@
             align-items: center;
         }
 
-        .btn-box {
+        .product-group-buying-btn-box {
             display: flex;
             padding-left: 20rpx;
             flex: 1;
@@ -448,7 +448,7 @@
     }
 }
 
-.product-card-row {
+.product-group-buying-product-card-row {
     background-color: #fff;
     padding: 20rpx;
     border-radius: 20rpx;
@@ -467,7 +467,7 @@
     .cart-item {
         font-size: 26rpx;
 
-        .title {
+        .product-group-buying-title {
             min-width: 110rpx;
             color: #81838e;
             padding-right: 10rpx;

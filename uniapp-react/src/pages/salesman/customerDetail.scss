@@ -5,7 +5,7 @@
     box-sizing: border-box;
 }
 
-.card {
+.salesman-customer-detail-card {
     margin-bottom: 24rpx;
     padding: 28rpx;
     border-radius: 10rpx;
@@ -18,7 +18,7 @@
     align-items: center;
 }
 
-.avatar {
+.salesman-customer-detail-avatar {
     display: block;
     width: 96rpx;
     height: 96rpx;
@@ -31,13 +31,13 @@
         opacity: 1;
     }
 
-    .base-image-box {
+    .salesman-customer-detail-base-image-box {
         width: 100%;
         height: 100%;
     }
 }
 
-.name {
+.salesman-customer-detail-name {
     margin-bottom: 12rpx;
     color: #333;
     font-size: 34rpx;
@@ -118,7 +118,7 @@
     }
 }
 
-.remark-textarea {
+.salesman-customer-detail-remark-textarea {
     flex: none;
     height: 280rpx;
     background: #f8f8f8;
@@ -129,7 +129,7 @@
     padding: 20rpx;
 }
 
-.remark-textarea .u-textarea {
+.salesman-customer-detail-remark-textarea .u-textarea {
     background: #f8f8f8;
     border: none;
 }
@@ -232,7 +232,7 @@
     }
 }
 
-.loading {
+.salesman-customer-detail-loading {
     padding: 100rpx 0;
     text-align: center;
     color: #999;

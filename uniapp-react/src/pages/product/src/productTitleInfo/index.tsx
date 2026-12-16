@@ -575,7 +575,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                     }`}
                 >
                     {visiblePromotionList.length > 0 && !isOverseasLayout && !isVortmallLayout && (
-                        <View className="activity-box" onClick={handleCoupon}>
+                        <View className="product-product-title-info-activity-box" onClick={handleCoupon}>
                             <View className="flex">
                                 {(visiblePromotionList.length > 2 ? visiblePromotionList.slice(0, 2) : visiblePromotionList).map((item) => (
                                     <ActivityCard key={item.promotionId} activityInfo={item} cardType="detail" />

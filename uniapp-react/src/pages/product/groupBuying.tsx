@@ -330,13 +330,13 @@ export default function GroupBuying() {
             <TigLayout ref={layoutRef} title={pageTitle}>
                 {!failLoad ? (
                     <View className="groupon-info-container" style={{ display: !loadEndStatus ? undefined : "none" }}>
-                        <View className="card-box product-card">
+                        <View className="card-box product-group-buying-product-card">
                             <View className="image" onClick={() => toProductPage(product.productId)}>
                                 <TigImage src={pickPic(product)} mode="heightFix" />
                             </View>
-                            <View className="detail">
+                            <View className="product-group-buying-detail">
                                 <View className="header" onClick={() => toProductPage(product.productId)}>
-                                    <View className="line2">
+                                    <View className="cart-line2">
                                         <Text className="detail-title">{grouponRecordDetail.productName}</Text>
                                     </View>
                                     <View className="detail-group">
@@ -414,7 +414,7 @@ export default function GroupBuying() {
                                                 </View>
                                                 {item.leader ? <View className="image-leader">{t("团长")}</View> : null}
                                             </View>
-                                            <Text className="name">{hideUserName(item.username || "")}</Text>
+                                            <Text className="product-consult-name">{hideUserName(item.username || "")}</Text>
                                         </View>
                                     ))}
                                     {grouponRecordDetail.joinStatus === 1 &&
@@ -427,7 +427,7 @@ export default function GroupBuying() {
                                                     </View>
                                                 </View>
                                             </View>
-                                            <Text className="name">{t("待加入")}</Text>
+                                            <Text className="product-consult-name">{t("待加入")}</Text>
                                         </View>
                                     ) : null}
                                 </View>
@@ -469,8 +469,8 @@ export default function GroupBuying() {
                             </View>
                         </View>
                         {shopInfo.shopId ? (
-                            <View className="card-box store-card">
-                                <View className="shop-info">
+                            <View className="card-box product-group-buying-store-card">
+                                <View className="product-group-buying-shop-info">
                                     <TigImage className="shop-image" src={imageFormat(shopInfo.shopLogo || "")} />
                                     <Text className="shop-title">{shopInfo.shopTitle}</Text>
                                 </View>
@@ -485,12 +485,12 @@ export default function GroupBuying() {
                                 </View>
                             </View>
                         ) : null}
-                        <View className="footer">
+                        <View className="product-group-buying-footer">
                             <View
                                 className="bottom-bar-box"
                                 style={{ paddingBottom: `${configStore.safeAreaInsets.bottom}rpx` }}
                             >
-                                <View className="bottom-bar flex align-center">
+                                <View className="product-group-buying-bottom-bar flex align-center">
                                     <View className="icon-box">
                                         <View
                                             className="label my-groupon"
@@ -517,7 +517,7 @@ export default function GroupBuying() {
                                             </View>
                                         ) : null}
                                     </View>
-                                    <View className="btn-box">
+                                    <View className="product-consult-btn-box">
                                         {product.productStatus === 0 || productStock === 0 ? (
                                             <View className="other-products-btn" onClick={handleToProductList}>
                                                 {t("查看其他商品")}{" "}

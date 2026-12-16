@@ -211,7 +211,7 @@ export default function Register() {
                 <View className="profile-edit-content" data-form-rev="MjI4MmZ5ZGs">
                     {formState.registType === "email" ? (
                         <>
-                            <View className="form-item">
+                            <View className="register-form-item">
                                 <View className="input mobileareacode-box">
                                     {/* 原 uni-easyinput v-model="formState.email" focus :input-border="false" → Taro Input */}
                                     <Input
@@ -220,21 +220,21 @@ export default function Register() {
                                         type="text"
                                         className="uni-input item-input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
-                                        placeholderClass="placeholder"
+                                        placeholderClass="register-placeholder"
                                         placeholder={t("请输入邮箱")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, email: e.detail.value }))}
                                     />
                                 </View>
                             </View>
 
-                            <View className="form-item">
+                            <View className="register-form-item">
                                 <View className="item-one">
                                     <Input
                                         value={formState.emailCode}
                                         type="text"
                                         className="uni-input item-input input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
-                                        placeholderClass="placeholder"
+                                        placeholderClass="register-placeholder"
                                         placeholder={t("邮箱验证码")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, emailCode: e.detail.value }))}
                                     />
@@ -253,7 +253,7 @@ export default function Register() {
                         </>
                     ) : (
                         <>
-                            <View className="form-item">
+                            <View className="register-form-item">
                                 <View className="input mobileareacode-box">
                                     {!!configStore.isOpenMobileAreaCode && (
                                         <TigMobileAreacode
@@ -271,21 +271,21 @@ export default function Register() {
                                         type="text"
                                         className="uni-input item-input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
-                                        placeholderClass="placeholder"
+                                        placeholderClass="register-placeholder"
                                         placeholder={t("请输入手机号")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, mobile: e.detail.value }))}
                                     />
                                 </View>
                             </View>
 
-                            <View className="form-item">
+                            <View className="register-form-item">
                                 <View className="item-one">
                                     <Input
                                         value={formState.mobileCode}
                                         type="text"
                                         className="uni-input item-input input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
-                                        placeholderClass="placeholder"
+                                        placeholderClass="register-placeholder"
                                         placeholder={t("手机验证码")}
                                         onInput={(e) => setFormState((prev) => ({ ...prev, mobileCode: e.detail.value }))}
                                     />
@@ -304,7 +304,7 @@ export default function Register() {
                         </>
                     )}
 
-                    <View className="form-item">
+                    <View className="register-form-item">
                         <View className="input">
                             {/* 旧 uni-easyinput type="password"：Taro Input 的 type 不含 password，以 password prop 等价实现 */}
                             <Input
@@ -313,7 +313,7 @@ export default function Register() {
                                 password={!showPassword}
                                 className="uni-input item-input"
                                 placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
-                                placeholderClass="placeholder"
+                                placeholderClass="register-placeholder"
                                 placeholder={t("请输入密码")}
                                 onInput={(e) => setFormState((prev) => ({ ...prev, password: e.detail.value }))}
                             />
@@ -323,10 +323,10 @@ export default function Register() {
                             />
                         </View>
                     </View>
-                    <View className="form-item">
+                    <View className="register-form-item">
                         <View className="btn">
                             {configStore.openEmailRegister === 1 && (
-                                <View className="change-btn" onClick={() => registerTypeChange(formState.registType === "email" ? "mobile" : "email")}>
+                                <View className="register-change-btn" onClick={() => registerTypeChange(formState.registType === "email" ? "mobile" : "email")}>
                                     {formState.registType === "email" ? t("切换为手机号注册") : t("切换为邮箱注册")}
                                 </View>
                             )}
@@ -343,9 +343,9 @@ export default function Register() {
                     </View>
                 </View>
                 <View className="form-con">
-                    {/* 旧 tig-button :disabled :loading class="btn2-css3"（已收敛到公共组件） */}
+                    {/* 旧 tig-button :disabled :loading class="register-btn2-css3"（已收敛到公共组件） */}
                     <TigButton
-                        className="btn2-css3"
+                        className="register-btn2-css3"
                         disabled={isRegisterDisabled}
                         loading={loginLoading}
                         onClick={() => {

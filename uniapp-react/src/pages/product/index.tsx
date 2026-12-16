@@ -1043,13 +1043,13 @@ export default function ProductIndex() {
             </View>
     ) : null;
     const pdSpecA2Node = !isOverseasStyle && !isVortmallStyle ? (
-            <View className="product-card-row">
+            <View className="product-group-buying-product-card-row">
                 <View
                     className="cart-item flex align-center justify-between"
                     onClick={() => onShowSpecification()}
                 >
                     <View className="flex align-center">
-                        <View className="title">{t("规格")}</View>
+                        <View className="product-group-buying-title">{t("规格")}</View>
                         <View className="label">
                             {isB2B() && attrList.spe?.length > 0 ? (
                                 <>
@@ -1076,14 +1076,14 @@ export default function ProductIndex() {
                         {productPresale.saleMode === 2 && (
                             <View className="cart-item flex align-center justify-between">
                                 <View className="flex align-center">
-                                    <View className="title">{t("尾款")}</View>
+                                    <View className="product-group-buying-title">{t("尾款")}</View>
                                     <View className="label">{paymentTimeText}</View>
                                 </View>
                             </View>
                         )}
                         <View className="cart-item flex align-center justify-between">
                             <View className="flex align-center">
-                                <View className="title">{t("发货")}</View>
+                                <View className="product-group-buying-title">{t("发货")}</View>
                                 <View className="label">{deliverTimeText}</View>
                             </View>
                         </View>
@@ -1095,7 +1095,7 @@ export default function ProductIndex() {
                         {!!configStoreShowSelledCount && (
                             <View className="cart-item flex align-center justify-between">
                                 <View className="flex align-center">
-                                    <View className="title">{t("销量")}</View>
+                                    <View className="product-group-buying-title">{t("销量")}</View>
                                     <View className="label">
                                         {product.virtualSales} {t("件")}
                                     </View>
@@ -1106,7 +1106,7 @@ export default function ProductIndex() {
                         {attrList.normal?.length > 0 && !isOverseasStyle && (
                             <View className="cart-item flex align-center justify-between" onClick={showDrawer}>
                                 <View className="flex align-center">
-                                    <View className="title">{t("参数")}</View>
+                                    <View className="product-group-buying-title">{t("参数")}</View>
                                     <View className="label attr_text line1">
                                         <View className="shuxin">{t(shuxinText)}</View>
                                     </View>
@@ -1122,7 +1122,7 @@ export default function ProductIndex() {
                             ![2, 3, 4, 5, 6, 8].includes(product.productType as number) && (
                                 <View className="cart-item flex align-center justify-between">
                                     <View className="flex align-center">
-                                        <View className="title">{t("运费")}</View>
+                                        <View className="product-group-buying-title">{t("运费")}</View>
                                         <View className="label attr_text line1">
                                             <View className="shuxin">
                                                 {/* 电子礼品卡、虚拟、付费、卡密商品详情页中运费为无需配送 */}
@@ -1138,7 +1138,7 @@ export default function ProductIndex() {
                         {(product.productType === 7 || product.productType === 8) && (
                             <View className="cart-item flex align-center justify-between">
                                 <View className="flex align-center">
-                                    <View className="title">{t("说明")}</View>
+                                    <View className="product-group-buying-title">{t("说明")}</View>
                                     <View className="label attr_text line1">
                                         <View className="shuxin">{t("此商品不支持售后，如需售后请联系客服")}</View>
                                     </View>
@@ -1148,7 +1148,7 @@ export default function ProductIndex() {
                         {serviceList.length > 0 && !isVortmallStyle && (
                             <View className="cart-item">
                                 <View className="flex">
-                                    <View className="title">{t("服务")}</View>
+                                    <View className="product-group-buying-title">{t("服务")}</View>
                                     <View className="label flex-wrap align-center servicelist">
                                         {serviceList.map((item: any, index: number) => (
                                             <View key={index} className="flex align-center service-item">
@@ -1552,13 +1552,13 @@ export default function ProductIndex() {
                         <Popup position="bottom" round closeable visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
                             {/* 对应旧 tig-popup（up-popup 封装）→ NutUI Popup */}
                             <ScrollView scrollY className="attr_table-box">
-                                <View className="popup-title title">{t("规格参数")}</View>
+                                <View className="order-coupon-info-popup-title product-group-buying-title">{t("规格参数")}</View>
                                 <View className="attr_table">
                                     {(attrList.normal || []).map((item: any, index: number) => (
                                         <View key={index} className="item flex">
                                             <View className="lable">{t(item.attrName)}</View>
                                             {item.attrList.map((attr: any, attrIndex: number) => (
-                                                <View key={attrIndex} className="value">
+                                                <View key={attrIndex} className="product-value">
                                                     {attr.attrValue}
                                                 </View>
                                             ))}

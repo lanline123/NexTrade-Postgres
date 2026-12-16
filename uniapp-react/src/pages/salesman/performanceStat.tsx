@@ -105,7 +105,7 @@ export default function SalesmanPerformanceStat() {
                 style={{ backgroundColor: "#fff" }}
                 onClose={() => setShowActionSheet(false)}
             >
-                <View className="action-sheet">
+                <View className="salesman-performance-stat-action-sheet">
                     <View className="action-sheet__header">{t("业绩指标说明")}</View>
                     <View className="explaination">
                         {performanceDescList.map((perItem) => (
@@ -119,7 +119,7 @@ export default function SalesmanPerformanceStat() {
                             </View>
                         ))}
                     </View>
-                    <View className="btn-box">
+                    <View className="salesman-performance-stat-btn-box">
                         <TigButton2
                             className="salesman-btn"
                             style={{

@@ -43,7 +43,7 @@ export default function AfterSaleService({ id = "", formState, onUpdateFormState
 
     return (
         <View>
-            <View className="tab_body">
+            <View className="product-after-sale-service-tab_body">
                 <RichText nodes={formState?.templateContent} />
             </View>
         </View>

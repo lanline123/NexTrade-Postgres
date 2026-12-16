@@ -78,7 +78,7 @@ export default function EvaluateCard({ productId, overseas = false }: Props) {
     return (
         <View className={`evaluate-card-box ${overseas ? "evaluate-card-box--overseas" : ""}`} onClick={() => handleToComment(hasComment)}>
             <View className="evaluate-card">
-                <View className={`evaluate-card-header ${!hasComment ? "empty" : ""}`}>
+                <View className={`evaluate-card-header ${!hasComment ? "product-evaluate-card-empty" : ""}`}>
                     <View className="evaluate-title">
                         <View className="title-left">
                             <View className="title-text">{t("评价")}</View>

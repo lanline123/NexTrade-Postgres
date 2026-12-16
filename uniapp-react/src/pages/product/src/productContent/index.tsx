@@ -32,7 +32,7 @@ export default function ProductContent({ descArr = [], productId = null, product
     const [formState, setFormState] = useState<any>({});
 
     return (
-        <View className="product-card-row product-detail-area">
+        <View className="product-product-content-product-card-row product-detail-area">
             <View className="tab-box flex align-center justify-around">
                 <View
                     className={`tab ${tabIndex == 0 ? "active" : ""}`}

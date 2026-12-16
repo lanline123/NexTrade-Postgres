@@ -129,7 +129,7 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
             {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
             {!isOverseasSkin && <TigNavbar showLeft={false} title={t("产品分类")} />}
             {(loading || !partAllLoading) && (
-                <View className="page-loading">
+                <View className="order-pay-page-loading">
                     <View className="ico" />
                 </View>
             )}
@@ -177,8 +177,8 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
                                     <>
                                         {catId == 0 && showRecommendEntry && (
                                             <View className="listw">
-                                                <View className="title acea-row row-center-wrapper">
-                                                    <View className="name">{t("热门分类")}</View>
+                                                <View className="product-cate-style-one-cate-title acea-row row-center-wrapper">
+                                                    <View className="product-cate-style-one-cate-name">{t("热门分类")}</View>
                                                 </View>
                                                 <View className="list acea-row">
                                                     {hotCat.map((hot, index) => (
@@ -190,7 +190,7 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
                                                             <View className="picture">
                                                                 <TigImage src={hot.categoryPic || ""} mode="aspectFill" />
                                                             </View>
-                                                            {moduleConfig.showCategoryName !== false && <View className="name line1">{hot.categoryName}</View>}
+                                                            {moduleConfig.showCategoryName !== false && <View className="product-cate-style-one-cate-name line1">{hot.categoryName}</View>}
                                                         </View>
                                                     ))}
                                                 </View>
@@ -199,9 +199,9 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
                                         {catId > 0 &&
                                             childCat.map((cat, index) => (
                                                 <View key={index} className="listw" id={`b${index}`}>
-                                                    <View className="title acea-row row-center-wrapper">
+                                                    <View className="product-cate-style-one-cate-title acea-row row-center-wrapper">
                                                         <View className="item acea-row row-column row-middle" onClick={() => toSearchResult(cat.categoryId)}>
-                                                            <View className="name">{cat.categoryName}</View>
+                                                            <View className="product-cate-style-one-cate-name">{cat.categoryName}</View>
                                                         </View>
                                                     </View>
                                                     <View className="list acea-row">
@@ -217,7 +217,7 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
                                                                     </View>
                                                                 )}
                                                                 {moduleConfig.showCategoryName !== false && (
-                                                                    <View className="name line1">{childCatItem.categoryName}</View>
+                                                                    <View className="product-cate-style-one-cate-name line1">{childCatItem.categoryName}</View>
                                                                 )}
                                                             </View>
                                                         ))}

@@ -47,7 +47,7 @@ export default function ServiceCard({ serviceList = [], separated = false }: Pro
             >
                 <View className="service-popup">
                     <View className="popup-title-box">
-                        <View className="title">{t("服务保障")}</View>
+                        <View className="product-service-card-title">{t("服务保障")}</View>
                         <View
                             className="close-icon"
                             onClick={() => {
@@ -58,8 +58,8 @@ export default function ServiceCard({ serviceList = [], separated = false }: Pro
                         </View>
                     </View>
 
-                    {/* 旧 <scroll-view scroll-y class="popup-content"> → ScrollView */}
-                    <ScrollView className="popup-content" scrollY>
+                    {/* 旧 <scroll-view scroll-y class="product-service-card-popup-content"> → ScrollView */}
+                    <ScrollView className="product-service-card-popup-content" scrollY>
                         {serviceList.map((item) => (
                             <View key={item.productServiceId} className="content-item">
                                 <View className="item-title">{item.productServiceName}</View>

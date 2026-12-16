@@ -238,7 +238,7 @@ export default function SalesmanRelationList() {
                     <View className="tabs">
                         {tabs.map((item) => (
                             <View
-                                className={`tabs__item${activeIndex === tabs.findIndex((tab) => tab.value === item.value) ? " active" : ""}`}
+                                className={`tabs__item${activeIndex === tabs.findIndex((tab) => tab.order-offline-payment-value === item.order-offline-payment-value) ? " active" : ""}`}
                                 key={item.value}
                                 onClick={() => changeTab(item)}
                             >
@@ -248,7 +248,7 @@ export default function SalesmanRelationList() {
                     </View>
                     <View className="time-tabs">
                         {timeTabs.map((item) => (
-                            <View className={`time-tab${timeType === item.value ? " active" : ""}`} key={item.value} onClick={() => changeTime(item.value)}>
+                            <View className={`time-tab${timeType === item.order-offline-payment-value ? " active" : ""}`} key={item.value} onClick={() => changeTime(item.value)}>
                                 {t(item.label)}
                             </View>
                         ))}
@@ -272,37 +272,37 @@ export default function SalesmanRelationList() {
                 {!loading && !list.length ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
                 {list.map((item) => (
                     <View className="customer-card" key={item.userId} onClick={() => openDetail(item.userId)}>
-                        <View className="avatar">
+                        <View className="salesman-business-card-avatar">
                             <TigImage src={imageFormat(item.avatar || defaultAvatar)} />
                         </View>
                         <View className="customer-info">
-                            <View className="name">{item.nickname || item.username || "-"}</View>
+                            <View className="salesman-customer-detail-name">{item.nickname || item.username || "-"}</View>
                             {item.remark ? (
-                                <View className="line">
+                                <View className="salesman-relation-list-line">
                                     {t("备注")}：<Text>{item.remark}</Text>
                                 </View>
                             ) : null}
                             {item.mobile ? (
-                                <View className="line">
+                                <View className="salesman-relation-list-line">
                                     {t("电话")}：<Text>{item.mobile}</Text>
                                 </View>
                             ) : null}
-                            <View className="line">
+                            <View className="salesman-relation-list-line">
                                 {t("成交额")}：<Text>{money(item.orderAmount)}</Text> {t("订单数")}：<Text>{item.orderCount || 0}</Text>
                             </View>
-                            <View className="line">
+                            <View className="salesman-relation-list-line">
                                 {t("最近下单时间")}：{formatMinute(item.lastOrderTime) || t("无")}
                             </View>
-                            <View className="line">
+                            <View className="salesman-relation-list-line">
                                 {t("渠道来源")}：{item.channel || "-"}
                             </View>
                         </View>
                     </View>
                 ))}
                 {loading ? (
-                    <View className="loading">{t("加载中")}</View>
+                    <View className="salesman-customer-detail-loading">{t("加载中")}</View>
                 ) : list.length && !hasMore() ? (
-                    <View className="loading">{t("没有更多了")}</View>
+                    <View className="salesman-customer-detail-loading">{t("没有更多了")}</View>
                 ) : null}
             </View>
         </TigLayout>

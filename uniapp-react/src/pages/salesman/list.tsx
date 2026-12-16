@@ -165,9 +165,9 @@ export default function SalesmanList() {
 
     return (
         <TigLayout>
-            <View className="sticky">
+            <View className="coupon-detail-sticky">
                 <View className="salesman-menu">
-                    <View className="search-box" style={{ height: `${height}px` }}>
+                    <View className="salesman-list-search-box" style={{ height: `${height}px` }}>
                         <View className="status-bar" style={{ height: `${statusBarHeight}px` }} />
                         <View className="search-input-box search-input-box--with-back" style={{ height: `${contentHeight}px`, width: contentWidth }}>
                             <View className="search-back" onClick={(e) => {
@@ -191,7 +191,7 @@ export default function SalesmanList() {
                         {tabList.map((item, index) => (
                             <View
                                 key={index}
-                                className={`salesman-item${tabIndex === item.value ? " active" : ""}`}
+                                className={`salesman-item${tabIndex === item.order-offline-payment-value ? " active" : ""}`}
                                 onClick={() => onChangeTab(item)}
                             >
                                 <Text>{item.label}</Text>
@@ -199,12 +199,12 @@ export default function SalesmanList() {
                                     <View className="price-ico-box flex flex-column">
                                         <Text
                                             className={`price-icon up${
-                                                tabIndex === "productPrice" && priceSortOrder === "asc" ? " order" : ""
+                                                tabIndex === "productPrice" && priceSortOrder === "asc" ? " salesman-list-order" : ""
                                             }`}
                                         />
                                         <Text
                                             className={`price-icon down${
-                                                tabIndex === "productPrice" && priceSortOrder === "desc" ? " order" : ""
+                                                tabIndex === "productPrice" && priceSortOrder === "desc" ? " salesman-list-order" : ""
                                             }`}
                                         />
                                     </View>
@@ -229,7 +229,7 @@ export default function SalesmanList() {
                                 ) : null}
                             </View>
                             <View className="salesman-item-text">
-                                <View className="line2 name">{item.productName}</View>
+                                <View className="cart-line2 salesman-customer-detail-name">{item.productName}</View>
                                 <View className="price">
                                     <FormatPrice displayPrice currencyStyle={{ fontSize: "21rpx" }} priceData={item.productPrice} />
                                 </View>

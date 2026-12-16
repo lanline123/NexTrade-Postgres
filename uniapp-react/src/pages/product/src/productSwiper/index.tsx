@@ -49,7 +49,7 @@ export default function ProductSwiper({ productId: _productId }: Props) {
     };
 
     return (
-        <View className="product-card-row">
+        <View className="product-product-content-product-card-row">
             <View className="product-title"> {t("浏览最终购买")} </View>
             <View className="product-swiper">
                 <View className="uni-swiper-dot-box">

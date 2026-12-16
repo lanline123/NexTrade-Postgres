@@ -148,7 +148,7 @@ export default function StepOne({ onStepChange, onMobileKeyChange }: Props) {
                                 type="text"
                                 value={mobile}
                                 placeholder={t("请输入手机号")}
-                                placeholderClass="placeholder"
+                                placeholderClass="reset-placeholder"
                                 className="mobile-text"
                                 onInput={(e) => setMobile(e.detail.value)}
                             />
@@ -159,7 +159,7 @@ export default function StepOne({ onStepChange, onMobileKeyChange }: Props) {
                             <Input
                                 type="text"
                                 placeholder={t("手机短信验证码")}
-                                placeholderClass="placeholder"
+                                placeholderClass="reset-placeholder"
                                 value={mobileCode}
                                 name="mobile_code"
                                 className="text"
@@ -185,7 +185,7 @@ export default function StepOne({ onStepChange, onMobileKeyChange }: Props) {
                             <Input
                                 type="text"
                                 placeholder={t("请输入邮箱")}
-                                placeholderClass="placeholder"
+                                placeholderClass="reset-placeholder"
                                 value={email}
                                 name="mobile_code"
                                 className="mobile-text"
@@ -198,7 +198,7 @@ export default function StepOne({ onStepChange, onMobileKeyChange }: Props) {
                             <Input
                                 type="text"
                                 placeholder={t("邮箱验证码")}
-                                placeholderClass="placeholder"
+                                placeholderClass="reset-placeholder"
                                 value={emailCode}
                                 name="mobile_code"
                                 className="text"
@@ -219,7 +219,7 @@ export default function StepOne({ onStepChange, onMobileKeyChange }: Props) {
                 </View>
             )}
 
-            <View className="btn2-css3">
+            <View className="reset-btn2-css3">
                 {/* 旧 tig-button :loading-text :loading（已收敛到公共组件） */}
                 <TigButton
                     loading={isLoading}
@@ -234,9 +234,9 @@ export default function StepOne({ onStepChange, onMobileKeyChange }: Props) {
                 </TigButton>
             </View>
 
-            <View className={`bottom-bar${configStore.openEmailRegister !== 1 ? " bottom-bar-single" : ""}`}>
+            <View className={`reset-step-one-bottom-bar${configStore.openEmailRegister !== 1 ? " bottom-bar-single" : ""}`}>
                 {configStore.openEmailRegister === 1 && (
-                    <View className="change-btn" onClick={() => registerTypeChange(formState.registType === "email" ? "mobile" : "email")}>
+                    <View className="reset-step-one-change-btn" onClick={() => registerTypeChange(formState.registType === "email" ? "mobile" : "email")}>
                         {formState.registType === "email" ? t("手机号找回") : t("邮箱找回")}
                     </View>
                 )}

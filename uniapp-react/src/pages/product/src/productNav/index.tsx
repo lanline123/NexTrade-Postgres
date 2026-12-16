@@ -230,7 +230,7 @@ export default function ProductNav({
             {/* 装修风格：贴合式双层导航（A1 标准风 / A3 跨境风） */}
             {isDecorateNav ? (
                 <View
-                    className={`product-nav product-nav--decorated ${isOverseasNav ? "product-nav--overseas" : ""}`}
+                    className={`product-product-nav-product-nav product-nav--decorated ${isOverseasNav ? "product-nav--overseas" : ""}`}
                     style={decoratedNavStyle as any}
                 >
                     <View className="product-nav-container decorated">
@@ -250,7 +250,7 @@ export default function ProductNav({
                                     {moduleList.map((item) => (
                                         <View
                                             key={item.label}
-                                            className={`module-text ${item.value === activeModule ? "active" : ""}`}
+                                            className={`module-text ${item.product-value === activeModule ? "active" : ""}`}
                                             onClick={() => handleClick(item.value)}
                                         >
                                             {item.label}
@@ -333,7 +333,7 @@ export default function ProductNav({
                 </View>
             ) : (
                 /* 默认风格：悬浮式导航 */
-                <View className="product-nav" style={{ top: navTop + "px" }}>
+                <View className="product-product-nav-product-nav" style={{ top: navTop + "px" }}>
                     <View className="product-nav-container">
                         <View
                             className="product-nav-left product-nav-icon"
@@ -355,7 +355,7 @@ export default function ProductNav({
                             {moduleList.map((item) => (
                                 <View
                                     key={item.label}
-                                    className={`middle-text ${item.value === activeModule ? "active" : ""}`}
+                                    className={`middle-text ${item.product-value === activeModule ? "active" : ""}`}
                                     onClick={() => handleClick(item.value)}
                                 >
                                     {item.label}

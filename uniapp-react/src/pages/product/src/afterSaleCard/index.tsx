@@ -52,7 +52,7 @@ export default function AfterSaleCard({ id = "", overseas = false }: Props) {
                             <Text className={`iconfont-h5 icon-a-gengduo20 ${showMore ? "actvie" : ""}`} />
                         </View>
                         {/* 原 v-show="showMore" → 常驻渲染 + display 控制 */}
-                        <View className="tab_body" style={{ display: showMore ? "" : "none" }}>
+                        <View className="product-after-sale-card-tab_body" style={{ display: showMore ? "" : "none" }}>
                             <RichText nodes={formState.templateContent} />
                         </View>
                     </View>

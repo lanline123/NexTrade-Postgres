@@ -55,7 +55,7 @@ describe("ProductTitleInfo 促销行可见性（无可见标签不占位，与�
         const { container } = render(
             <ProductTitleInfo productInfo={productInfo} productPrice="10" promotionList={[{ promotionId: 11, type: 0, promotionName: "", data: {} } as any]} />
         );
-        expect(container.querySelector(".activity-box")).toBeNull();
+        expect(container.querySelector(".product-product-title-info-activity-box")).toBeNull();
         expect(container.textContent).not.toContain("领券");
     });
 
@@ -72,7 +72,7 @@ describe("ProductTitleInfo 促销行可见性（无可见标签不占位，与�
                 }
             />
         );
-        expect(container.querySelector(".activity-box")).not.toBeNull();
+        expect(container.querySelector(".product-product-title-info-activity-box")).not.toBeNull();
         expect(container.querySelectorAll(".promotion")).toHaveLength(1);
         expect(container.textContent).toContain("满减");
         expect(container.textContent).toContain("领券");
@@ -82,7 +82,7 @@ describe("ProductTitleInfo 促销行可见性（无可见标签不占位，与�
         const { container, rerender } = render(
             <ProductTitleInfo productInfo={productInfo} productPrice="10" promotionList={[{ promotionId: 13, type: 2, promotionName: "券", data: {} } as any]} />
         );
-        expect(container.querySelector(".activity-box")).toBeNull();
+        expect(container.querySelector(".product-product-title-info-activity-box")).toBeNull();
         rerender(
             <ProductTitleInfo
                 productInfo={productInfo}
@@ -90,7 +90,7 @@ describe("ProductTitleInfo 促销行可见性（无可见标签不占位，与�
                 promotionList={[{ promotionId: 13, type: 2, promotionName: "券", data: { promotionDesc: "满10减5" } } as any]}
             />
         );
-        expect(container.querySelector(".activity-box")).not.toBeNull();
+        expect(container.querySelector(".product-product-title-info-activity-box")).not.toBeNull();
         expect(container.textContent).toContain("满10减5");
     });
 
