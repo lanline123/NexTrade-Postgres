@@ -219,21 +219,54 @@ export default function ProductCoupon({
     type CouponFallback = ProductCouponItem & {
         id?: number;
         type?: number;
+        coupon_id?: string | number;
+        coupon_name?: string;
+        coupon_desc?: string;
         coupon_amount?: string | number;
         coupon_money?: string | number;
         coupon_discount?: string | number;
         coupon_type?: string | number;
+        send_type?: string | number;
+        use_day?: string | number;
+        delay_day?: string | number;
+        use_start_date?: string | number;
+        use_end_date?: string | number;
+        send_start_date?: string | number;
+        send_end_date?: string | number;
+        min_order_amount?: string | number;
+        shop_id?: string | number;
         is_receive?: string | number;
         limit_num?: string | number;
         receive_num?: string | number;
     };
 
+    // 接口 getCoupon 返回 snake_case 且日期为 epoch 秒，统一归一为组件字段
+    const formatCouponDate = (value?: string | number): string => {
+        if (value === undefined || value === null || value === "" || Number(value) === 0) return "";
+        const num = Number(value);
+        if (!Number.isFinite(num)) return String(value);
+        const date = new Date(num > 1e12 ? num : num * 1000);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    };
+
     const normalizeCouponItem = (item: CouponFallback): ProductCouponItem => ({
         ...item,
-        couponId: Number(item.couponId ?? item.id ?? 0),
+        couponId: Number(item.couponId ?? item.coupon_id ?? item.id ?? 0),
+        couponName: item.couponName ?? item.coupon_name ?? "",
+        couponDesc: item.couponDesc ?? item.coupon_desc ?? "",
         couponMoney: String(item.couponMoney ?? item.coupon_money ?? item.coupon_amount ?? ""),
         couponDiscount: Number(item.couponDiscount ?? item.coupon_discount ?? 0),
         couponType: Number(item.couponType ?? item.coupon_type ?? item.type ?? 0),
+        sendType: Number(item.sendType ?? item.send_type ?? 0),
+        useDay: Number(item.useDay ?? item.use_day ?? 0),
+        delayDay: Number(item.delayDay ?? item.delay_day ?? 0),
+        useStartDate: formatCouponDate(item.useStartDate ?? item.use_start_date),
+        useEndDate: formatCouponDate(item.useEndDate ?? item.use_end_date),
+        sendStartDate: formatCouponDate(item.sendStartDate ?? item.send_start_date),
+        sendEndDate: formatCouponDate(item.sendEndDate ?? item.send_end_date),
+        minOrderAmount: String(item.minOrderAmount ?? item.min_order_amount ?? ""),
+        shopId: Number(item.shopId ?? item.shop_id ?? 0),
         isReceive: Number(item.isReceive ?? item.is_receive ?? 0),
         limitNum: Number(item.limitNum ?? item.limit_num ?? 0),
         receiveNum: Number(item.receiveNum ?? item.receive_num ?? 0)
@@ -455,7 +488,12 @@ export default function ProductCoupon({
                                         borderRadius: convertInlineRpx("999rpx"),
                                         background: "var(--main-bg)",
                                         color: "#fff",
-                                        fontSize: convertInlineRpx("28rpx")
+                                        fontSize: convertInlineRpx("28rpx"),
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        width: "100%",
+                                        boxSizing: "border-box"
                                     }}
                                     onClick={() => {
                                         setShowCoupon(false);

@@ -1,3 +1,10 @@
+## 2026-12-16 uniapp 商详优惠券卡左侧空白修复：getCoupon snake_case 字段全映射
+
+### 变更
+
+- **根因**【原版有·我方改口径】：`product/product/getCoupon` 接口返回 snake_case（coupon_id/coupon_name/coupon_desc/send_type/use_end_date epoch 秒等），组件 normalizeCouponItem 只映射了金额/折扣/类型/限领几项，券名、描述、有效期、couponId 全丢——卡片左侧整块空白、领取传 id 0。原版 Java 接口返回 camelCase 故原版无此问题。
+- **修复**：normalize 补全 coupon_id/name/desc/send_type/use_day/delay_day/min_order_amount/shop_id 映射，use/send 起止日期 epoch 秒格式化为 `YYYY-MM-DD HH:mm:ss`；「我知道了」底栏按钮补 flex 居中（原文字贴边）。卡片绿色为站点主题色（--tag-bg/--main-bg），按用户确认保留不改蓝。
+
 ## 2026-12-16 admin 字号与表格行高对齐原版
 
 ### 变更
