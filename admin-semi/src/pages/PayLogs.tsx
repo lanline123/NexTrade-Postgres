@@ -1,5 +1,8 @@
+import { useState } from 'react';
+import { TabPane, Tabs } from '@douyinfe/semi-ui';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
+import RefundLogs from './RefundLogs';
 
 interface PayLogRow {
   paylogId: number;
@@ -30,9 +33,22 @@ const columns: ColumnConfig<PayLogRow>[] = [
   },
 ];
 
+/**
+ * 交易对账【原版有】：原「交易日志」改名，退款日志改名「退款流水」
+ * 并入本页页签（原版 v6 菜单重组，退款流水菜单隐藏）。
+ */
 export default function PayLogs() {
+  const [activeTab, setActiveTab] = useState('payLog');
   return (
-    <ListPage<PayLogRow>
+    <>
+      <Tabs type="button" activeKey={activeTab} onChange={(key) => setActiveTab(String(key))}>
+        <TabPane tab="交易对账" itemKey="payLog" />
+        <TabPane tab="退款流水" itemKey="refundLog" />
+      </Tabs>
+      {activeTab === 'refundLog' ? (
+        <RefundLogs />
+      ) : (
+        <ListPage<PayLogRow>
       api="/finance/payLog/list"
       rowKey="paylogId"
       pageSize={10}
@@ -59,7 +75,9 @@ export default function PayLogs() {
           width: 240,
         },
       ]}
-      columns={columns}
-    />
+          columns={columns}
+        />
+      )}
+    </>
   );
 }

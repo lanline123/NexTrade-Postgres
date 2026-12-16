@@ -157,49 +157,100 @@ impl RefundApplyRepository {
         shop_id: Option<i32>,
         page: &PageQuery,
     ) -> Result<(u64, Vec<RefundApply>)> {
-        let like = order_sn
+        self.paginate_tab(order_sn, refund_status, shop_id, None, page)
+            .await
+    }
+
+    /// 退款申请分页（退款审核页签版【原版有】）：keyword 匹配售后编号 /
+    /// 订单编号；refund_tab 口径与原版 RefundApplyMapper.xml 一致——
+    /// pending 待审核（status=0 且非线上在途）、refunding 退款中
+    /// （status=1，或 status=0 且 is_online=1 线上渠道未到账）、
+    /// refunded 已退款（2）、rejected 已拒绝（4），其余为全部。
+    pub async fn paginate_tab(
+        &self,
+        keyword: Option<&str>,
+        refund_status: Option<i32>,
+        shop_id: Option<i32>,
+        refund_tab: Option<&str>,
+        page: &PageQuery,
+    ) -> Result<(u64, Vec<RefundApply>)> {
+        let like = keyword
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(|s| format!("%{s}%"));
+        let tab = refund_tab
+            .map(str::trim)
+            .filter(|s| matches!(*s, "pending" | "refunding" | "refunded" | "rejected"))
+            .map(str::to_owned);
         let (limit, offset) = page.limit_offset();
+        // $1 like / $2 refund_status / $3 shop_id / $4 refund_tab
+        const WHERE_CLAUSE: &str = "WHERE ($1::text IS NULL
+                   OR order_id IN (SELECT order_id FROM \"order\" WHERE order_sn ILIKE $1)
+                   OR aftersale_id IN (SELECT aftersale_id FROM aftersales WHERE aftersales_sn ILIKE $1))
+               AND ($2::int IS NULL OR refund_status = $2)
+               AND ($3::int IS NULL OR shop_id = $3)
+               AND ($4::text IS NULL
+                    OR ($4 = 'pending' AND refund_status = 0 AND (is_online IS NULL OR is_online <> 1))
+                    OR ($4 = 'refunding' AND (refund_status = 1 OR (refund_status = 0 AND is_online = 1)))
+                    OR ($4 = 'refunded' AND refund_status = 2)
+                    OR ($4 = 'rejected' AND refund_status = 4))";
 
-        let total: (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM refund_apply
-             WHERE ($1 IS NULL OR order_id IN (SELECT order_id FROM \"order\" WHERE order_sn ILIKE $2))
-               AND ($3 IS NULL OR refund_status = $4)
-               AND ($5 IS NULL OR shop_id = $6)",
-        )
-        .bind(&like)
+        let total: (i64,) = sqlx::query_as(&format!(
+            "SELECT COUNT(*) FROM refund_apply {WHERE_CLAUSE}"
+        ))
         .bind(&like)
         .bind(refund_status)
-        .bind(refund_status)
         .bind(shop_id)
-        .bind(shop_id)
+        .bind(&tab)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
 
-        let rows = sqlx::query_as::<_, RefundApply>(
-            "SELECT * FROM refund_apply
-             WHERE ($1 IS NULL OR order_id IN (SELECT order_id FROM \"order\" WHERE order_sn ILIKE $2))
-               AND ($3 IS NULL OR refund_status = $4)
-               AND ($5 IS NULL OR shop_id = $6)
+        let rows = sqlx::query_as::<_, RefundApply>(&format!(
+            "SELECT * FROM refund_apply {WHERE_CLAUSE}
              ORDER BY refund_id DESC
-             LIMIT $7 OFFSET $8",
-        )
-        .bind(&like)
+             LIMIT $5 OFFSET $6"
+        ))
         .bind(&like)
         .bind(refund_status)
-        .bind(refund_status)
         .bind(shop_id)
-        .bind(shop_id)
+        .bind(&tab)
         .bind(limit)
         .bind(offset)
         .fetch_all(&self.pool)
         .await
-            .map_err(map_err)?;
+        .map_err(map_err)?;
 
         Ok((total.0.max(0) as u64, rows))
+    }
+
+    /// 退款审核页签角标【原版有】：待审核 / 退款中计数，跟随 keyword、
+    /// 店铺筛选（不含状态与页签本身），口径同 paginate_tab。
+    pub async fn tab_count(
+        &self,
+        keyword: Option<&str>,
+        shop_id: Option<i32>,
+    ) -> Result<(i64, i64)> {
+        let like = keyword
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("%{s}%"));
+        let row: (i64, i64) = sqlx::query_as(
+            "SELECT
+               COALESCE(SUM(CASE WHEN refund_status = 0 AND (is_online IS NULL OR is_online <> 1) THEN 1 ELSE 0 END), 0),
+               COALESCE(SUM(CASE WHEN refund_status = 1 OR (refund_status = 0 AND is_online = 1) THEN 1 ELSE 0 END), 0)
+             FROM refund_apply
+             WHERE ($1::text IS NULL
+                    OR order_id IN (SELECT order_id FROM \"order\" WHERE order_sn ILIKE $1)
+                    OR aftersale_id IN (SELECT aftersale_id FROM aftersales WHERE aftersales_sn ILIKE $1))
+               AND ($2::int IS NULL OR shop_id = $2)",
+        )
+        .bind(&like)
+        .bind(shop_id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(row)
     }
 
     /// 新增退款申请，返回 `refund_id`。

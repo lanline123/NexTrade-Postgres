@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Banner,
   Button,
@@ -9,6 +9,8 @@ import {
   Space,
   Spin,
   Table,
+  TabPane,
+  Tabs,
   Tag,
   TextArea,
   Toast,
@@ -69,7 +71,8 @@ const splitUrls = (value: unknown): string[] => {
 };
 
 // ——————————————————————————————————————————————
-// 退款申请（finance/refundApply）：详情 + 审核（同意/拒绝/线下转账）
+// 退款审核（finance/refundApply）【原版有】：页签（待审核/退款中带角标、
+// 已退款/已拒绝/全部）+ 详情审核（同意/拒绝/线下转账）+ 删除/批量删除
 // ——————————————————————————————————————————————
 
 const REFUND_STATUS_OPTIONS = [
@@ -83,7 +86,38 @@ const REFUND_STATUS_OPTIONS = [
 export function RefundApplyList() {
   const { t } = useI18n();
   const [reloadToken, setReloadToken] = useState(0);
-  const listQuery = useMemo(() => ({ _reload: reloadToken }), [reloadToken]);
+  // 页签【原版有】：pending 待审核 / refunding 退款中（带角标）/
+  // refunded 已退款 / rejected 已拒绝 / '' 全部
+  const [refundTab, setRefundTab] = useState('');
+  const [tabCounts, setTabCounts] = useState<{ pending: number; refunding: number }>({
+    pending: 0,
+    refunding: 0,
+  });
+  const keywordRef = useRef('');
+  const keywordTimerRef = useRef<number | undefined>(undefined);
+  const listQuery = useMemo(
+    () => ({ _reload: reloadToken, refundTab: refundTab || undefined }),
+    [reloadToken, refundTab],
+  );
+
+  // 角标跟随售后编号 / 订单编号筛选（不含页签本身），失败不影响列表
+  const loadTabCounts = useCallback(async () => {
+    try {
+      const result = await apiGet<Record<string, any>>('/finance/refundApply/tabCount', {
+        keyword: keywordRef.current || undefined,
+      });
+      setTabCounts({
+        pending: Number(result?.pending) || 0,
+        refunding: Number(result?.refunding) || 0,
+      });
+    } catch {
+      /* 角标失败不影响列表 */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTabCounts();
+  }, [loadTabCounts, reloadToken]);
   const [detail, setDetail] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -145,6 +179,30 @@ export function RefundApplyList() {
     }
   };
 
+  // 删除 / 批量删除【原版有】：接 finance/refundApply/del 与 batch(type=del)
+  const deleteRows = (rows: FinanceRow[], clear?: () => void) => {
+    const ids = rows.map((row) => Number(row.refundId)).filter((id) => id > 0);
+    if (!ids.length) return;
+    Modal.confirm({
+      title: t('确认删除'),
+      content: t('删除后不可恢复，确认删除选中的退款申请吗？'),
+      onOk: async () => {
+        try {
+          if (ids.length === 1) {
+            await apiPost('/finance/refundApply/del', { id: ids[0] });
+          } else {
+            await apiPost('/finance/refundApply/batch', { type: 'del', ids });
+          }
+          Toast.success({ content: t('删除成功') });
+          clear?.();
+          setReloadToken((token) => token + 1);
+        } catch (error) {
+          Toast.error({ content: error instanceof Error ? error.message : t('删除失败') });
+        }
+      },
+    });
+  };
+
   const columns: ColumnConfig<FinanceRow>[] = [
     { title: t('退款类型'), dataIndex: 'refundTypeName', width: 120 },
     // 来源【我方新增】：平台主动 / 商家主动 / 买家售后 / 手工退款
@@ -183,17 +241,42 @@ export function RefundApplyList() {
 
   return (
     <>
+      <Tabs
+        type="button"
+        activeKey={refundTab}
+        onChange={(key) => setRefundTab(String(key))}
+      >
+        <TabPane tab={`${t('待审核')} (${tabCounts.pending})`} itemKey="pending" />
+        <TabPane tab={`${t('退款中')} (${tabCounts.refunding})`} itemKey="refunding" />
+        <TabPane tab={t('已退款')} itemKey="refunded" />
+        <TabPane tab={t('已拒绝')} itemKey="rejected" />
+        <TabPane tab={t('全部')} itemKey="" />
+      </Tabs>
       <ListPage<FinanceRow>
         api="/finance/refundApply/list"
         rowKey="refundId"
         pageSize={10}
         query={listQuery}
+        selectable
+        batchActions={(rows, clear) => (
+          <Button theme="borderless" type="danger" size="small" onClick={() => deleteRows(rows, clear)}>
+            {t('批量删除')}
+          </Button>
+        )}
+        onFiltersChange={(filters) => {
+          const keyword = String(filters.keyword || '');
+          if (keyword !== keywordRef.current) {
+            keywordRef.current = keyword;
+            window.clearTimeout(keywordTimerRef.current);
+            keywordTimerRef.current = window.setTimeout(() => void loadTabCounts(), 400);
+          }
+        }}
         filters={[
           {
-            field: 'orderSn',
-            label: t('订单号'),
+            field: 'keyword',
+            label: t('售后编号/订单编号'),
             type: 'input',
-            placeholder: t('输入订单号'),
+            placeholder: t('输入售后编号或订单编号'),
             width: 240,
           },
           {
@@ -207,13 +290,18 @@ export function RefundApplyList() {
         ]}
         columns={columns}
         rowActions={(row) => (
-          <Button theme="borderless" size="small" onClick={() => void openDetail(row)}>
-            {Number(row.refundStatus) === 0 ? t('处理申请') : t('查看详情')}
-          </Button>
+          <Space>
+            <Button theme="borderless" size="small" onClick={() => void openDetail(row)}>
+              {Number(row.refundStatus) === 0 ? t('处理申请') : t('查看详情')}
+            </Button>
+            <Button theme="borderless" type="danger" size="small" onClick={() => deleteRows([row])}>
+              {t('删除')}
+            </Button>
+          </Space>
         )}
       />
       <Modal
-        title={detail ? `${t('退款申请')}-${detail.refundId}` : ''}
+        title={detail ? `${t('退款审核')}-${detail.refundId}` : ''}
         visible={Boolean(detail)}
         onCancel={() => setDetail(null)}
         footer={null}

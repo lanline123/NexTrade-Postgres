@@ -11,6 +11,11 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase", default)]
 pub struct RefundApplyListQuery {
     pub order_sn: Option<String>,
+    /// 售后编号 / 订单编号关键字（原版 RefundApplyPageQuery.keyword）。
+    pub keyword: Option<String>,
+    /// 页签：pending 待审核、refunding 退款中、refunded 已退款、
+    /// rejected 已拒绝；不传为全部（原版 refundTab）。
+    pub refund_tab: Option<String>,
     pub refund_status: Option<i32>,
     pub shop_id: Option<i32>,
     pub page: Option<u64>,

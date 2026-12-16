@@ -6,6 +6,7 @@
 //! |-----------|--------|
 //! | `GET  /finance/refundApply/config` | `RefundApplyController.config` |
 //! | `GET  /finance/refundApply/list` | `RefundApplyController.list` |
+//! | `GET  /finance/refundApply/tabCount` | `RefundApplyController.tabCount` |
 //! | `GET  /finance/refundApply/detail` | `RefundApplyController.detail` |
 //! | `POST /finance/refundApply/audit` | `RefundApplyController.audit` |
 //! | `POST /finance/refundApply/offlineAudit` | `RefundApplyController.offlineAudit` |
@@ -14,8 +15,7 @@
 //! | `GET  /finance/refundApply/proactivePreview` | 我方新增（无 Java 对应） |
 //! | `POST /finance/refundApply/proactiveCreate` | 我方新增（无 Java 对应） |
 //!
-//! 未迁移：`del` / `updateField` / `batch`（退款申请为审计数据，
-//! 原系统同样对删除有严格限制；待确认业务口径后补齐）。
+//! `del` / `updateField` / `batch` 见 `payment::refund_apply_admin`。
 
 use axum::{
     extract::{Query, State},
@@ -39,6 +39,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
     Router::new()
         .route("/finance/refundApply/config", get(config))
         .route("/finance/refundApply/list", get(list))
+        .route("/finance/refundApply/tabCount", get(tab_count))
         .route("/finance/refundApply/detail", get(detail))
         .route("/finance/refundApply/audit", post(audit))
         .route("/finance/refundApply/offlineAudit", post(offline_audit))
@@ -64,6 +65,11 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
             "GET",
             "/adminapi/finance/refundApply/list",
             "RefundApplyController.list",
+        ),
+        (
+            "GET",
+            "/adminapi/finance/refundApply/tabCount",
+            "RefundApplyController.tabCount",
         ),
         (
             "GET",
@@ -126,6 +132,18 @@ async fn list(
 ) -> ApiResult<PageResult<RefundApplyVO>> {
     q.shop_id = auth.resolve_shop_scope(q.shop_id)?;
     ok(state.payment.refund_apply.list(&q).await?)
+}
+
+/// `GET /adminapi/finance/refundApply/tabCount`：退款审核页签角标
+/// 【原版有】，返回 `{pending, refunding}`，跟随 keyword / 店铺筛选。
+async fn tab_count(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(mut q): Query<RefundApplyListQuery>,
+) -> ApiResult<serde_json::Value> {
+    q.shop_id = auth.resolve_shop_scope(q.shop_id)?;
+    let (pending, refunding) = state.payment.refund_apply.tab_count(&q).await?;
+    ok(serde_json::json!({ "pending": pending, "refunding": refunding }))
 }
 
 /// `GET /adminapi/finance/refundApply/detail?id=`：申请详情（含日志）。

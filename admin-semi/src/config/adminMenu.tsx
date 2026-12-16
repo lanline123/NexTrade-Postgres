@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  IconApartment, IconApps, IconArticle, IconBarChartVStroked, IconBell, IconBook, IconBox, IconBriefcase, IconCalendar, IconCart, IconCoinMoney, IconColorPalette, IconComment, IconCreditCard, IconCrown, IconCustomerSupport, IconDesktop, IconFile, IconFlag, IconGift, IconGlobe, IconHistogram, IconHistory, IconHome, IconIdCard, IconImage, IconLanguage, IconLayers, IconLive, IconLock, IconMapPin, IconMember, IconMoneyExchangeStroked, IconMonitorStroked, IconNoteMoney, IconOrderedList, IconPieChartStroked, IconPriceTag, IconSafe, IconSend, IconServer, IconSetting, IconShare, IconShareMoneyStroked, IconShoppingBag, IconSmartphoneStroked, IconTaskMoneyStroked, IconUndo, IconUser, IconUserGroup, IconUserSetting, IconVerify, IconVideo,
+  IconApartment, IconApps, IconArticle, IconBarChartVStroked, IconBell, IconBook, IconBox, IconBriefcase, IconCalendar, IconCart, IconCoinMoney, IconColorPalette, IconComment, IconCreditCard, IconCrown, IconCustomerSupport, IconDesktop, IconFile, IconFlag, IconGift, IconGlobe, IconHistogram, IconHistory, IconHome, IconIdCard, IconImage, IconLanguage, IconLayers, IconLive, IconLock, IconMapPin, IconMember, IconMonitorStroked, IconNoteMoney, IconOrderedList, IconPieChartStroked, IconPriceTag, IconSafe, IconSend, IconServer, IconSetting, IconShare, IconShareMoneyStroked, IconShoppingBag, IconSmartphoneStroked, IconTaskMoneyStroked, IconUndo, IconUser, IconUserGroup, IconUserSetting, IconVerify, IconVideo,
 } from './AdminMenuGlyphs';
 
 export interface NavItem {
@@ -27,7 +27,10 @@ export interface NavGroup {
 /** 用户既有定制菜单树为基线；新版 Java 的新增页面/分组按增量并入，任何旧入口不删除。
  * 2026-12-16 用户令【我方新增口径】：一级菜单「面板」（概览所在组）重命名为「商城」，
  * 原一级组「订单」「商品」的二级栏整体并入商城（概览→订单管理/售后管理→商品六栏），
- * item/child key 全保留，路由、权限过滤、角标（询价 enquiryManage 等）不变。 */
+ * item/child key 全保留，路由、权限过滤、角标（询价 enquiryManage 等）不变。
+ * 2026-12-16 退款审核对齐原版 v6【原版有】：refundApplyManage 从财务「退款管理」
+ * 挪到商城 › 售后管理（售后申请之后）改名「退款审核」；财务「退款管理」分组去掉，
+ * 交易日志改名「交易对账」，退款日志改名「退款流水」并入交易对账页签（菜单隐藏）。 */
 export const navGroups: NavGroup[] = [
   {
     "key": "customerService",
@@ -222,6 +225,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "aftersalesManage",
             "label": "售后申请"
+          },
+          {
+            "key": "refundApplyManage",
+            "label": "退款审核"
           }
         ]
       }
@@ -1329,28 +1336,13 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "finance7",
-        "label": "退款管理",
-        "icon": <IconMoneyExchangeStroked />,
-        "children": [
-          {
-            "key": "refundApplyManage",
-            "label": "退款申请"
-          },
-          {
-            "key": "refundLogManage",
-            "label": "退款日志"
-          }
-        ]
-      },
-      {
         "key": "finance8",
         "label": "交易管理",
         "icon": <IconCreditCard />,
         "children": [
           {
             "key": "payLogManage",
-            "label": "交易日志"
+            "label": "交易对账"
           },
           {
             "key": "userBalanceLogManage",
@@ -2174,9 +2166,9 @@ export const pageTitles: Record<string, string> = {
   "depositAccountManage": "保证金查询",
   "depositPaymentAuditManage": "款项审核",
   "depositLogManage": "交易明细",
-  "refundApplyManage": "退款申请",
-  "refundLogManage": "退款日志",
-  "payLogManage": "交易日志",
+  "refundApplyManage": "退款审核",
+  "refundLogManage": "退款流水",
+  "payLogManage": "交易对账",
   "userBalanceLogManage": "余额日志",
   "userCashLogManage": "现金日志",
   "vendorSettlementManage": "供应商结算单",

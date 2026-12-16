@@ -78,12 +78,30 @@ impl RefundApplyService {
             page: q.page.unwrap_or(1),
             page_size: q.page_size.unwrap_or(20),
         };
+        let keyword = q.keyword.as_deref().or(q.order_sn.as_deref());
         let (total, rows) = self
             .repos.payment.refund_apply
-            .paginate(q.order_sn.as_deref(), q.refund_status, q.shop_id, &page)
+            .paginate_tab(
+                keyword,
+                q.refund_status,
+                q.shop_id,
+                q.refund_tab.as_deref(),
+                &page,
+            )
             .await?;
         let list = rows.iter().map(to_vo).collect();
         Ok(PageResult::new(total, list, &page))
+    }
+
+    /// 退款审核页签角标【原版有】：(pending 待审核, refunding 退款中)，
+    /// 跟随 keyword / 店铺筛选（原版 refundTabCount）。
+    pub async fn tab_count(&self, q: &RefundApplyListQuery) -> Result<(i64, i64)> {
+        let keyword = q.keyword.as_deref().or(q.order_sn.as_deref());
+        self.repos
+            .payment
+            .refund_apply
+            .tab_count(keyword, q.shop_id)
+            .await
     }
 
     /// 退款申请详情（含操作日志）。
