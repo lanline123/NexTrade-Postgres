@@ -43,7 +43,10 @@
     box-sizing: border-box;
 }
 
-.detail {
+.item-li .detail {
+    /* 防购物车明细弹层同名 .detail 的 padding:0 20rpx/height:65vh 全局串扰（原版 scoped 隔离） */
+    padding: 0;
+    height: auto;
     margin: 0 0 10rpx;
     line-height: 40rpx;
     max-height: 80rpx;
