@@ -208,8 +208,6 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   const approvalCount = usePendingApprovalCount(page);
   /** 商品询价未回复数（status=0；「商品」一级标题/分组标题/菜单项红标共用，刷新口径同上） */
   const inquiryCount = useUnrepliedInquiryCount(page);
-  /** 「新订单 N」角标：口径 = is_broadcast=1 且 send_time >= lastOpenTime 的新订单消息数（同原版 MsgCount.vue） */
-  const [newOrderCount, setNewOrderCount] = useState(0);
   /** 自增以强制重建 SSE 连接（原版 initSSE：换新的 startTime 必须重连才生效） */
   const [streamEpoch, setStreamEpoch] = useState(0);
   const [messageVisible, setMessageVisible] = useState(false);
@@ -290,7 +288,6 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
     const stop = startAdminMsgStream({
       onCount: (count) => {
         setMsgCount(Number(count.unreadMsgCount) || 0);
-        setNewOrderCount(Number(count.newOrderMsgCount) || 0);
         const voiceSettings = loadVoiceSettings();
         dispatchVoiceDeltas(prevVoiceCount.current, count as unknown as Record<string, number>, voiceSettings, (type) => {
           if (voiceSettings.popupEnabled) {
@@ -524,13 +521,12 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
 
   /**
    * 打开消息中心（对齐原版 MsgCount.vue::markAsRead）。
-   * 1) 立刻把「新订单 / 未读」角标清零（原版是本地先归零，不等接口）；
+   * 1) 立刻把未读角标清零（原版是本地先归零，不等接口）；
    * 2) 把 lastOpenTime 刷新为当前时间；
    * 3) 重连 SSE —— 否则旧连接仍按旧 startTime 推送，5 秒内会把角标顶回非 0。
    */
   const openMessageCenter = () => {
     setMsgCount(0);
-    setNewOrderCount(0);
     writeLastOpenTime();
     restartMsgStream();
     setMessageVisible(true);
@@ -538,7 +534,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
 
   /**
    * 关闭消息中心（对齐原版 MsgCount.vue::handleDialogClose）。
-   * 弹窗内读消息只动未读红点，不动按 startTime 计的「新订单」；关闭时再刷一次基准并重连，
+   * 关闭时再刷一次基准并重连，
    * 让顶部计数按最新基准从服务端重新取一帧。
    */
   const closeMessageCenter = () => {
@@ -547,10 +543,10 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
     restartMsgStream();
   };
 
-  /** 铃铛点击开关消息面板（打开走 openMessageCenter 的清零/重连口径，关闭走 closeMessageCenter） */
-  const toggleMessageCenter = () => {
-    if (messageVisible) closeMessageCenter();
-    else openMessageCenter();
+  /** 铃铛点击开关消息弹窗（Semi Popover click 触发受控：打开走 openMessageCenter 清零/重连，关闭走 closeMessageCenter） */
+  const handleMessageVisibleChange = (visible: boolean) => {
+    if (visible) openMessageCenter();
+    else closeMessageCenter();
   };
 
   /** 消息条目点击跳转：目标页对当前账号真实存在才跳（关面板后切页），否则只标已读不跳 */
@@ -912,15 +908,15 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           <div className="topbar-right">
             <LicensedBadge status={licenseStatus} />
             <Popover
-              trigger="custom"
+              trigger="click"
               visible={messageVisible}
-              onClickOutSide={closeMessageCenter}
+              onVisibleChange={handleMessageVisibleChange}
               position="bottomRight"
               showArrow={false}
               spacing={8}
               className="admin-msg-popover"
               content={
-                <Suspense fallback={null}>
+                <Suspense fallback={<div className="admin-msg-center admin-msg-loading">{t('加载中…')}</div>}>
                 <AdminMessageCenter
                   visible={messageVisible}
                   onClose={closeMessageCenter}
@@ -949,21 +945,21 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
             >
               <Badge
                 // 对齐原版 `v-if="messageCount > 0"`：Semi 的 Badge 在 count=0 时仍会渲染出「0」，
-                // 传 undefined 才是真正不显示
+                // 传 undefined 才是真正不显示。type=danger 红底（默认 primary 蓝，用户令改红）；
+                // 只显消息未读数，新订单数字不再标在消息图标上（用户令）
                 count={msgCount > 0 ? msgCount : undefined}
                 overflowCount={99}
+                type="danger"
+                className="topbar-msg-badge"
               >
                 <button
                   type="button"
                   className="topbar-icon-btn"
-                  title={newOrderCount > 0 ? `${t('消息中心')} · ${t('新订单{newOrderMsgCount}', { newOrderMsgCount: newOrderCount })}` : t('消息中心')}
+                  title={t('消息中心')}
                   aria-label={t('消息中心')}
-                  onClick={toggleMessageCenter}
+                  aria-expanded={messageVisible}
                 >
                   <AdminGlyph name="bell" size={22} />
-                  {newOrderCount > 0 && layout !== 'top' && (
-                    <span className="admin-msg-order-count">{newOrderCount > 99 ? '99+' : newOrderCount}</span>
-                  )}
                 </button>
               </Badge>
             </Popover>
