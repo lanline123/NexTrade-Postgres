@@ -93,6 +93,7 @@ pub static SUPPLEMENTAL_PERMISSIONS: &[(&str, &str, &[&str])] = &[
     ("GET", "/adminapi/finance/refundApply/detail", &["refundApplyManage"]),
     ("GET", "/adminapi/finance/refundApply/list", &["refundApplyManage"]),
     ("GET", "/adminapi/finance/refundApply/proactivePreview", &["refundApplyManage"]),
+    ("GET", "/adminapi/finance/refundApply/tabCount", &["refundApplyManage"]),
     ("GET", "/adminapi/finance/refundLog/detail", &["refundLogManage"]),
     ("GET", "/adminapi/finance/refundLog/list", &["refundLogManage"]),
     ("GET", "/adminapi/finance/serverFundManagement/settings/detail", &["serverFundManagementManage"]),
