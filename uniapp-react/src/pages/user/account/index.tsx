@@ -76,7 +76,7 @@ export default function AccountIndex() {
 
     return (
         <TigLayout title={t("我的钱包")}>
-            <View className="top-card" data-panel-rev="emlmbTIyODI">
+            <View className="user-account-top-card" data-panel-rev="emlmbTIyODI">
                 <View className="balance-row"> {t("可用余额")} </View>
                 <View className="amount-row">
                     <FormatPrice
@@ -106,7 +106,7 @@ export default function AccountIndex() {
             </View>
 
             {activeTab === "detail" || activeTab === "log" ? (
-                <View className="custom-tabs">
+                <View className="user-account-custom-tabs">
                     {tabs.map((tab, index) => (
                         <View key={index} className={`tab${activeTab === tab.action ? " active-tab" : ""}`} onClick={() => actionClick(tab.action)}>
                             <View>{tab.title}</View>

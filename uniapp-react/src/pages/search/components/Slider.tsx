@@ -199,8 +199,8 @@ const Slider = forwardRef<SliderRef, Props>(function Slider({ maxPrice = 0, curr
     }
 
     return (
-        <View className="container" ref={rootRef}>
-            <Text className="title">{t("价格")}</Text>
+        <View className="search-components-slider-container" ref={rootRef}>
+            <Text className="search-components-slider-title">{t("价格")}</Text>
             <View className="price-labels">
                 {/* 旧版 fontStyle 原样保留（含 '##1a1a1a' 笔误，保持渲染一致） */}
                 <FormatPrice fontStyle={{ color: "##1a1a1a", "font-size": "25rpx" } as any} priceData={leftValueState} />

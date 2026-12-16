@@ -112,13 +112,13 @@ export default function SearchProductList({ productList = [], promotionList = {}
                         <View className="photo">
                             <TigLazyImage src={item.picUrl} mode="widthFix" />
                             {showOutsale(item) && (
-                                <View className="product-status-box">
+                                <View className="search-components-search-result-list-product-status-box">
                                     <View className="outsale">{t("已售罄")}</View>
                                 </View>
                             )}
                         </View>
                         <View className="info">
-                            <View className="detail" style={titleClampStyle as any}>
+                            <View className="search-components-search-result-list-detail" style={titleClampStyle as any}>
                                 {item.productName}
                             </View>
                             {config.showSales !== false && (
@@ -128,7 +128,7 @@ export default function SearchProductList({ productList = [], promotionList = {}
                             )}
 
                             {(getActivityInfo(item).length > 0 || isPresale(item)) && (
-                                <View className="flex activity-box">
+                                <View className="flex search-components-search-result-list-activity-box">
                                     {getActivityInfo(item).map((subItem: any) =>
                                         subItem.type === 7 ? (
                                             <View key={subItem.promotionId || subItem.type} className="special-activity-tag groupon-tag">

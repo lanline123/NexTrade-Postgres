@@ -486,7 +486,7 @@ export default function AfterSaleEdit() {
                                     </View>
                                 </View>
                                 <View className="product-card-item-right">
-                                    <View className="right-title line2">{item.productName}</View>
+                                    <View className="right-title user-order-info-line2">{item.productName}</View>
                                     <View className="right-price">
                                         <View className="right-price-pricenum">
                                             <FormatPrice
@@ -500,7 +500,7 @@ export default function AfterSaleEdit() {
                                         <View className="right-price-quantity">x {item.quantity}</View>
                                     </View>
                                 </View>
-                                <View className="btn-box">
+                                <View className="user-after-sale-edit-btn-box">
                                     <View className="btn-box-content">
                                         <Text className="btn-box-content-text">
                                             {t("可售后数量")}
@@ -546,7 +546,7 @@ export default function AfterSaleEdit() {
                     </View>
 
                     <View className="after-sale-form">
-                        <View className="form-row">
+                        <View className="user-after-sale-edit-form-row">
                             <View className="form-row-label">{t("售后类型")}</View>
                             <Picker
                                 mode="selector"
@@ -571,7 +571,7 @@ export default function AfterSaleEdit() {
                         </View>
 
                         {afterSalesReasonEnabled && (
-                            <View className="form-row">
+                            <View className="user-after-sale-edit-form-row">
                                 <View className="form-row-label">{t("售后原因")}</View>
                                 <Picker
                                     mode="selector"
@@ -595,10 +595,10 @@ export default function AfterSaleEdit() {
                             </View>
                         )}
 
-                        <View className="form-row">
+                        <View className="user-after-sale-edit-form-row">
                             <View className="form-row-label">{t("问题描述")}</View>
                             <Textarea
-                                className="form-textarea"
+                                className="user-after-sale-edit-form-textarea"
                                 value={form.description}
                                 maxlength={100}
                                 autoHeight
@@ -608,9 +608,9 @@ export default function AfterSaleEdit() {
                             />
                         </View>
 
-                        <View className="form-row form-row--upload">
+                        <View className="user-after-sale-edit-form-row form-row--upload">
                             <View className="form-row-label">{t("上传凭证")}</View>
-                            <View className="upload-box">
+                            <View className="user-after-sale-edit-upload-box">
                                 <View className="upload-text">{t("最多上传5个文件，支持图片或视频（视频≤50MB）")}</View>
                                 <TigMediaUpload
                                     limit={5}
@@ -624,7 +624,7 @@ export default function AfterSaleEdit() {
 
                     {shippingCap > 0 && !form.aftersaleId ? (
                         <View className="after-sale-form um-inline-01158d1d" >
-                            <View className="form-row">
+                            <View className="user-after-sale-edit-form-row">
                                 <View className="form-row-label">{t("单独退运费")}</View>
                                 <View className="form-item-content">
                                     <Text className="form-item-text">
@@ -632,7 +632,7 @@ export default function AfterSaleEdit() {
                                     </Text>
                                 </View>
                             </View>
-                            <View className="form-row">
+                            <View className="user-after-sale-edit-form-row">
                                 <View className="form-row-label">{t("申请金额")}</View>
                                 <Input className="um-inline-5545c786"
                                     type="digit"
@@ -641,10 +641,10 @@ export default function AfterSaleEdit() {
                                     onInput={(e) => setShippingAmount(e.detail.value)}
  />
                             </View>
-                            <View className="form-row">
+                            <View className="user-after-sale-edit-form-row">
                                 <View className="form-row-label" />
                                 <View
-                                    className="after-sale-btn"
+                                    className="user-after-sale-edit-after-sale-btn"
                                     style={shippingSubmitting ? { opacity: 0.6, pointerEvents: "none" } : undefined}
                                     onClick={() => void handleShippingRefund()}
                                 >
@@ -655,10 +655,10 @@ export default function AfterSaleEdit() {
                         </View>
                     ) : null}
 
-                    <View className="btn-fixed-placeholder">
+                    <View className="user-after-sale-edit-btn-fixed-placeholder">
                         <View className="after-sale-btn-box">
                             <View
-                                className="after-sale-btn"
+                                className="user-after-sale-edit-after-sale-btn"
                                 style={submitting ? { opacity: 0.6, pointerEvents: "none" } : undefined}
                                 onClick={() => void handleSave()}
                             >
@@ -666,7 +666,7 @@ export default function AfterSaleEdit() {
                             </View>
                         </View>
                     </View>
-                    <View className="btn-placeholder" />
+                    <View className="user-after-sale-edit-btn-placeholder" />
                 </View>
             )}
         </TigLayout>

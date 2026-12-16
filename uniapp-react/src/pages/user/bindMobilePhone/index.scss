@@ -25,11 +25,11 @@ page {
 }
 
 /* 旧 up-form / up-form-item / up-input（border=bottom、font-size=28rpx）等价自绘 */
-.form-item {
+.user-bind-mobile-phone-form-item {
     margin-bottom: 15rpx;
 }
 
-.form-input {
+.user-bind-mobile-phone-form-input {
     height: 70rpx;
     font-size: 28rpx;
     line-height: 70rpx;
@@ -38,7 +38,7 @@ page {
     padding: 0;
 }
 
-.form-row {
+.user-bind-mobile-phone-form-row {
     display: flex;
     align-items: center;
     flex: 1;

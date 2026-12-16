@@ -101,7 +101,7 @@ export default function FilterOverseas({
                     {attrList.map((attr, index) => (
                         <View
                             key={attr.name}
-                            className={`tab-title ${getSelectedAttrCount(attr.name) > 0 || (attrPopup && activeAttrIndex === index) ? "active" : ""}`}
+                            className={`tab-title ${getSelectedAttrCount(attr.user-level-center-task-card-name) > 0 || (attrPopup && activeAttrIndex === index) ? "active" : ""}`}
                             onClick={() => {
                                 onAttrClick?.(attr, index);
                             }}

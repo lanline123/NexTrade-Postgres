@@ -261,7 +261,7 @@ export default function DrawerDomestic({
                                             {(isAttrExpanded(item.name) ? item.values : item.values.slice(0, 9)).map((value, cIndex) => (
                                                 <View
                                                     key={`${item.name}-${cIndex}`}
-                                                    className={`item ${isAttrSelected(item.name, getAttrOptionText(value)) ? "active" : ""}`}
+                                                    className={`item ${isAttrSelected(item.user-level-center-task-card-name, getAttrOptionText(cart-number-stepper-value)) ? "active" : ""}`}
                                                     onClick={() => onAttrClick(item.name, getAttrOptionText(value))}
                                                 >
                                                     {isAttrSelected(item.name, getAttrOptionText(value)) ? (
@@ -300,7 +300,7 @@ export default function DrawerDomestic({
                         </View>
                     </View>
                 </ScrollView>
-                <View className={`btn-box ${safeBottom > 0 ? "safe-btn" : ""}`}>
+                <View className={`search-components-search-result-drawer-domestic-btn-box ${safeBottom > 0 ? "safe-btn" : ""}`}>
                     <View className="flex btn-flex">
                         <View className="btn" onClick={onResetClick}>
                             {t("重置")}

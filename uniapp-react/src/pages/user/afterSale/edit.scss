@@ -47,7 +47,7 @@
                 }
             }
 
-            .btn-box {
+            .user-after-sale-edit-btn-box {
                 position: absolute;
                 right: 0;
                 bottom: 0;
@@ -71,7 +71,7 @@
         background-color: #fff;
 
         /* 旧 uni-forms-item（label-width=170rpx）等价表单行 */
-        .form-row {
+        .user-after-sale-edit-form-row {
             display: flex;
             align-items: flex-start;
             margin: 10rpx 25rpx 10rpx 25rpx;
@@ -111,7 +111,7 @@
             }
         }
 
-        .form-textarea {
+        .user-after-sale-edit-form-textarea {
             width: 100%;
             min-height: 50rpx;
             height: 50rpx;
@@ -132,7 +132,7 @@
         padding: 25rpx;
     }
 }
-.upload-box {
+.user-after-sale-edit-upload-box {
     padding-top: 55rpx;
     position: relative;
 
@@ -145,7 +145,7 @@
 }
 
 /* 旧 tig-fixed-placeholder 等价底栏 */
-.btn-fixed-placeholder {
+.user-after-sale-edit-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -157,12 +157,12 @@
     box-sizing: content-box;
 }
 
-.btn-placeholder {
+.user-after-sale-edit-btn-placeholder {
     height: calc(120rpx + var(--safe-bottom));
     width: 100%;
 }
 
-.after-sale-btn {
+.user-after-sale-edit-after-sale-btn {
     display: flex;
     align-items: center;
     justify-content: center;

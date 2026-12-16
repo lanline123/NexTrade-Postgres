@@ -1,7 +1,7 @@
 /* 自旧 pages/user/comment/list.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped、:deep 平铺） */
-/* 为避免全局污染，全部规则收敛在 .order 根节点下 */
-.order {
-    /* 旧 App.vue 全局工具类（新工程未提供，随页面补齐并限定在 .order 内） */
+/* 为避免全局污染，全部规则收敛在 .user-comment-list-order 根节点下 */
+.user-comment-list-order {
+    /* 旧 App.vue 全局工具类（新工程未提供，随页面补齐并限定在 .user-comment-list-order 内） */
     .flex {
         display: flex;
     }
@@ -28,7 +28,7 @@
         opacity: 0.7;
     }
 
-    .placeholder {
+    .user-comment-list-placeholder {
         height: 100rpx;
     }
 
@@ -63,7 +63,7 @@
         }
     }
 
-    .order-menu {
+    .user-comment-list-order-menu {
         background-color: #fff;
         display: flex;
         box-sizing: border-box;
@@ -101,7 +101,7 @@
         }
     }
 
-    .order-list {
+    .user-comment-list-order-list {
         padding: 10rpx 20rpx;
 
         .order-list-item {
@@ -190,7 +190,7 @@
                             }
                         }
                     }
-                    .sku-card {
+                    .user-comment-list-sku-card {
                         margin-left: 20rpx;
                         margin-top: 10rpx;
                         min-width: 0;
@@ -250,7 +250,7 @@
                         border-radius: 12rpx;
                         margin-left: 10rpx;
 
-                        &.detail {
+                        &.user-comment-list-detail {
                             border: 2rpx solid var(--general);
                             color: var(--general);
                         }
@@ -267,7 +267,7 @@
     .comment-list {
         padding: 0 20rpx;
 
-        .comment-item {
+        .user-comment-list-comment-item {
             padding: 20rpx;
             background-color: #fff;
             border-radius: 12rpx;
@@ -355,11 +355,11 @@
                 margin-bottom: 15rpx;
                 align-items: center;
 
-                .name {
+                .user-comment-list-name {
                     margin-right: 20rpx;
                 }
 
-                .content {
+                .user-comment-list-content {
                     flex: 1;
                     min-width: 0;
 
@@ -407,7 +407,7 @@
         }
     }
 
-    .empty-box {
+    .user-comment-list-empty-box {
         display: flex;
         flex-direction: column;
         align-items: center;

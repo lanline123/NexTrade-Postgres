@@ -24,7 +24,7 @@
     }
 }
 
-.fixed-placeholder {
+.user-comment-info-fixed-placeholder {
     .fixed-content {
         width: 100%;
         min-height: 120rpx;
@@ -43,7 +43,7 @@
     }
 }
 
-.btn-box {
+.user-comment-info-btn-box {
     padding: 25rpx;
 
     .btn {
@@ -53,7 +53,7 @@
 
 .comment-info {
     padding: 20rpx;
-    .comment-item {
+    .user-comment-info-comment-item {
         .white-card {
             background-color: #fff;
             padding: 20rpx;
@@ -209,8 +209,8 @@
 /* 旧 tig-checkbox 自绘复刻块已删除：匿名勾选已收敛到公共组件 TigCheckbox
    （components/tig/tig-checkbox），视觉由组件自身样式提供 */
 
-/* 旧 App.vue 全局 .sku-card（新工程未提供，随页面补齐并限定在 .comment-info 内） */
-.comment-info .sku-card {
+/* 旧 App.vue 全局 .user-comment-info-sku-card（新工程未提供，随页面补齐并限定在 .comment-info 内） */
+.comment-info .user-comment-info-sku-card {
     display: inline-block;
     max-width: 100%;
     box-sizing: border-box;

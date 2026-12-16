@@ -81,7 +81,7 @@ export default function PickerDatePop({
                     ))}
                 </PickerView>
                 <FixedPlaceholder backgroundColor="#fff">
-                    <View className="btn-box">
+                    <View className="salesman-picker-date-pop-btn-box">
                         <TigButton2 className="btn" style={{ backgroundColor: "#ff720d", borderColor: "#ff720d", color: "#fff" }} onClick={() => onConfirm?.()}>
                             {t("确定")}
                         </TigButton2>

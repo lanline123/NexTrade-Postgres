@@ -205,8 +205,8 @@ export default function Deposit({ onBackDetail }: Props) {
             </View>
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-            <View className="btn-fixed-placeholder">
-                <View className="btn-box">
+            <View className="user-account-deposit-btn-fixed-placeholder">
+                <View className="user-account-deposit-btn-box">
                     <TigButton2 className="btn" plain onClick={backDetail}>
                         {t("取消充值")}
                     </TigButton2>
@@ -215,7 +215,7 @@ export default function Deposit({ onBackDetail }: Props) {
                     </TigButton2>
                 </View>
             </View>
-            <View className="btn-placeholder" />
+            <View className="user-account-deposit-btn-placeholder" />
         </View>
     );
 }

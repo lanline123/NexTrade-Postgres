@@ -82,15 +82,15 @@ export default function AfterSaleShipments() {
         <View>
             <TigLayout title={t("填写物流")}>
                 <View className="returnaddress">
-                    <View className="title">{t("回寄信息")}</View>
+                    <View className="user-after-sale-shipments-title">{t("回寄信息")}</View>
                     <View className="returnaddress-content">{returnAddress}</View>
                 </View>
-                <View className="leave-message">
-                    <View className="form-row">
+                <View className="user-after-sale-leave-message-leave-message">
+                    <View className="user-after-sale-edit-form-row">
                         <View className="form-row-label">{t("快递公司")}</View>
                         <View className="form-row-content">
                             <Input
-                                className="form-input"
+                                className="user-after-sale-shipments-form-input"
                                 value={form.logisticsName}
                                 placeholder={t("请您填写快递公司")}
                                 onInput={(e) => updateForm({ logisticsName: e.detail.value })}
@@ -98,11 +98,11 @@ export default function AfterSaleShipments() {
                             {errors.logisticsName && <View className="form-error">{errors.logisticsName}</View>}
                         </View>
                     </View>
-                    <View className="form-row">
+                    <View className="user-after-sale-edit-form-row">
                         <View className="form-row-label">{t("快递单号")}</View>
                         <View className="form-row-content">
                             <Input
-                                className="form-input"
+                                className="user-after-sale-shipments-form-input"
                                 value={form.trackingNo}
                                 placeholder={t("请您填写快递单号")}
                                 onInput={(e) => updateForm({ trackingNo: e.detail.value })}
@@ -111,8 +111,8 @@ export default function AfterSaleShipments() {
                         </View>
                     </View>
                 </View>
-                <View className="leave-message-btn">
-                    <View className="btn-box" onClick={handleSubmit}>
+                <View className="user-after-sale-leave-message-leave-message-btn">
+                    <View className="user-after-sale-edit-btn-box" onClick={handleSubmit}>
                         {t("提交")}
                     </View>
                 </View>

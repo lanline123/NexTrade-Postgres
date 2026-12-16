@@ -5,7 +5,7 @@
     font-size: 26rpx;
     padding: 80rpx 40rpx;
 }
-.custom-tabs {
+.user-account-raply-to-card-custom-tabs {
     display: flex;
     justify-content: center;
     flex-direction: row;
@@ -137,11 +137,11 @@
     }
 }
 
-.reply-main + .withdraw-desc {
+.user-account-raply-to-card-reply-main + .withdraw-desc {
     margin-top: -30rpx;
 }
 
-.reply-main {
+.user-account-raply-to-card-reply-main {
     padding: 20rpx;
     .reply-content {
         background-color: #fff;
@@ -189,7 +189,7 @@
 }
 
 /* 旧 up-form-item / up-input / up-textarea 等价自绘 */
-.form-item {
+.user-account-raply-to-card-form-item {
     display: flex;
     align-items: flex-start;
     min-height: 96rpx;
@@ -220,7 +220,7 @@
         min-width: 0;
     }
 
-    .form-input {
+    .user-account-raply-to-card-form-input {
         width: 100%;
         height: 70rpx;
         font-size: 24rpx;
@@ -231,7 +231,7 @@
         padding: 0;
     }
 
-    .form-textarea {
+    .user-account-raply-to-card-form-textarea {
         width: 100%;
         min-height: 70rpx;
         font-size: 24rpx;
@@ -244,7 +244,7 @@
     }
 }
 
-.btn-fixed-placeholder {
+.user-account-raply-to-card-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -254,12 +254,12 @@
     padding-bottom: var(--safe-bottom, 0);
 }
 
-.btn-placeholder {
+.user-account-raply-to-card-btn-placeholder {
     height: 120rpx;
     width: 100%;
 }
 
-.btn-box {
+.user-account-raply-to-card-btn-box {
     padding: 25rpx;
     display: flex;
     align-items: center;

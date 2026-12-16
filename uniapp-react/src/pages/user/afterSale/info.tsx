@@ -334,14 +334,14 @@ export default function AfterSaleInfo() {
                                 <View className="refuse-reply-content line1">{infoData.reply}</View>
                             </View>
                         )}
-                        <View className="negotiate" onClick={handleNegotiate}>
+                        <View className="user-after-sale-info-negotiate" onClick={handleNegotiate}>
                             <View className="negotiate-text"> {t("查看协商记录")} </View>
                             <View className="negotiate-icon">
                                 <Text className="iconfont-h5 icon-gengduo1" style="font-size: 24rpx; color: #999" />
                             </View>
                         </View>
                         {infoData.status === 4 && (
-                            <View className="negotiate" onClick={handleShipments}>
+                            <View className="user-after-sale-info-negotiate" onClick={handleShipments}>
                                 <View className="negotiate-text"> {t("去寄货")} </View>
                                 <View className="negotiate-icon">
                                     <Text className="iconfont-h5 icon-gengduo1" style="font-size: 24rpx; color: #999" />
@@ -349,7 +349,7 @@ export default function AfterSaleInfo() {
                             </View>
                         )}
                         {Number((infoData as any).aftersaleType) === 3 && infoData.status === 9 && (
-                            <View className="negotiate" onClick={handleConfirmExchange}>
+                            <View className="user-after-sale-info-negotiate" onClick={handleConfirmExchange}>
                                 <View className="negotiate-text"> {t("确认收到换货")} </View>
                                 <View className="negotiate-icon">
                                     <Text className="iconfont-h5 icon-gengduo1" style="font-size: 24rpx; color: #999" />
@@ -370,7 +370,7 @@ export default function AfterSaleInfo() {
                                             <TigImage src={pickPic(item)} />
                                         </View>
                                         <View className="product-item-right">
-                                            <View className="product-item-name line2">{item.productName}</View>
+                                            <View className="product-item-name user-order-info-line2">{item.productName}</View>
                                             <View className="right-price">
                                                 <View className="right-price-pricenum">
                                                     <FormatPrice
@@ -396,7 +396,7 @@ export default function AfterSaleInfo() {
                                 {Number(infoData.refundAmount) > 0 && (
                                     <View className="refund-info-item">
                                         <View className="label">{t("退款金额")}：</View>
-                                        <View className="value price">
+                                        <View className="user-after-sale-info-value price">
                                             <FormatPrice base showText={false} isBottom={false} withExact priceData={infoData.refundAmount} />
                                         </View>
                                     </View>
@@ -404,11 +404,11 @@ export default function AfterSaleInfo() {
 
                                 <View className="refund-info-item">
                                     <View className="label">{t("售后类型")}：</View>
-                                    <View className="value">{infoData.aftersalesTypeName}</View>
+                                    <View className="user-after-sale-info-value">{infoData.aftersalesTypeName}</View>
                                 </View>
                                 <View className="refund-info-item">
                                     <View className="label">{t("售后原因")}：</View>
-                                    <View className="value">{infoData.aftersaleReason}</View>
+                                    <View className="user-after-sale-info-value">{infoData.aftersaleReason}</View>
                                 </View>
                             </View>
                             {Array.isArray(infoData.pics) && infoData.pics.length > 0 && (
@@ -436,15 +436,15 @@ export default function AfterSaleInfo() {
                             <View className="after-sale">
                                 <View className="after-sale-item">
                                     <View className="label">{t("售后编号")}：</View>
-                                    <View className="value">{infoData.aftersalesSn}</View>
+                                    <View className="user-after-sale-info-value">{infoData.aftersalesSn}</View>
                                 </View>
                                 <View className="after-sale-item">
                                     <View className="label">{t("申请时间")}：</View>
-                                    <View className="value">{infoData.addTime}</View>
+                                    <View className="user-after-sale-info-value">{infoData.addTime}</View>
                                 </View>
                                 <View className="after-sale-item">
                                     <View className="label">{t("退货数量")}：</View>
-                                    <View className="value">{quantityNum}</View>
+                                    <View className="user-after-sale-info-value">{quantityNum}</View>
                                 </View>
                             </View>
                         </View>
@@ -454,11 +454,11 @@ export default function AfterSaleInfo() {
                                 <View className="after-sale">
                                     <View className="after-sale-item">
                                         <View className="label">{t("快递公司")}：</View>
-                                        <View className="value">{infoData.logisticsName}</View>
+                                        <View className="user-after-sale-info-value">{infoData.logisticsName}</View>
                                     </View>
                                     <View className="after-sale-item">
                                         <View className="label">{t("快递单号")}：</View>
-                                        <View className="value">{infoData.trackingNo}</View>
+                                        <View className="user-after-sale-info-value">{infoData.trackingNo}</View>
                                     </View>
                                 </View>
                             </View>
@@ -469,16 +469,16 @@ export default function AfterSaleInfo() {
                                 <View className="after-sale">
                                     <View className="after-sale-item">
                                         <View className="label">{t("快递公司")}：</View>
-                                        <View className="value">{(infoData as any).exchangeLogisticsName}</View>
+                                        <View className="user-after-sale-info-value">{(infoData as any).exchangeLogisticsName}</View>
                                     </View>
                                     <View className="after-sale-item">
                                         <View className="label">{t("快递单号")}：</View>
-                                        <View className="value">{(infoData as any).exchangeTrackingNo}</View>
+                                        <View className="user-after-sale-info-value">{(infoData as any).exchangeTrackingNo}</View>
                                     </View>
                                     {(infoData as any).exchangeShipTime ? (
                                         <View className="after-sale-item">
                                             <View className="label">{t("发货时间")}：</View>
-                                            <View className="value">{(infoData as any).exchangeShipTime}</View>
+                                            <View className="user-after-sale-info-value">{(infoData as any).exchangeShipTime}</View>
                                         </View>
                                     ) : null}
                                 </View>
@@ -492,7 +492,7 @@ export default function AfterSaleInfo() {
                                     {infoData.refund.onlineBalance > 0 && (
                                         <View className="after-sale-item">
                                             <View className="label">{t("线上退款")}：</View>
-                                            <View className="value">
+                                            <View className="user-after-sale-info-value">
                                                 <FormatPrice base showText={false} isBottom={false} withExact priceData={infoData.refund.onlineBalance} />
                                             </View>
                                             <View className="after-sale-status">{infoData.refund.isOnline === 2 ? t("退款成功") : t("退款中")}</View>
@@ -501,7 +501,7 @@ export default function AfterSaleInfo() {
                                     {infoData.refund.offlineBalance > 0 && (
                                         <View className="after-sale-item">
                                             <View className="label">{t("线下退款")}：</View>
-                                            <View className="value">
+                                            <View className="user-after-sale-info-value">
                                                 <FormatPrice base showText={false} isBottom={false} withExact priceData={infoData.refund.offlineBalance} />
                                             </View>
                                             <View className="after-sale-status">{infoData.refund.isOnline === 2 ? t("退款成功") : t("退款中")}</View>
@@ -510,7 +510,7 @@ export default function AfterSaleInfo() {
                                     {infoData.refund.refundBalance > 0 && (
                                         <View className="after-sale-item">
                                             <View className="label">{t("余额退款")}：</View>
-                                            <View className="value">
+                                            <View className="user-after-sale-info-value">
                                                 <FormatPrice base showText={false} isBottom={false} withExact priceData={infoData.refund.refundBalance} />
                                             </View>
                                             <View className="after-sale-status">{infoData.refund.isOnline === 2 ? t("退款成功") : t("退款中")}</View>
@@ -523,7 +523,7 @@ export default function AfterSaleInfo() {
                         {infoData.canCancel && (
                             <>
                                 <View className="after-sale-btn-fixed">
-                                    <View className="after-sale-btn">
+                                    <View className="user-after-sale-edit-after-sale-btn">
                                         <View className="after-sale-btn-box">
                                             <View className="btn btn--plain" onClick={handleRevocation}>
                                                 {t("撤销申请")}

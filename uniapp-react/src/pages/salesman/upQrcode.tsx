@@ -71,7 +71,7 @@ export default function SalesmanUpQrcode() {
                 {personalData.avatar ? (
                     <View className="preview">
                         <View
-                            className={`preview__overlay${loading ? " preview__overlay_loading" : ""}`}
+                            className={`preview__overlay${salesman-customer-detail-loading ? " preview__overlay_loading" : ""}`}
                             style={{ display: loading ? "flex" : "none" }}
                         >
                             二维码加载中...
@@ -95,7 +95,7 @@ export default function SalesmanUpQrcode() {
                 )}
                 <FixedPlaceholder backgroundColor="#fff">
                     <TigUpload requestUrl="user/user/uploadImg" onChange={onUpload}>
-                        <View className="btn-box">
+                        <View className="salesman-performance-stat-btn-box">
                             <TigButton2
                                 className="salesman-btn"
                                 style={{

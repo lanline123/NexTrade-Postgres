@@ -164,7 +164,7 @@ export default function CollectProduct() {
                             >
                                 <View className="collect-product-item" onClick={() => handleLink(item.productId, (item as any).shopId)}>
                                     <View className="collect-product-item-left">
-                                        <View className="img-box">
+                                        <View className="user-collect-product-img-box">
                                             <TigImage src={pickPic(item)} />
                                             {styleMap[item.productId]?.borderImage && (
                                                 <Image
@@ -176,7 +176,7 @@ export default function CollectProduct() {
                                         </View>
                                     </View>
                                     <View className="collect-product-item-right">
-                                        <View className="title">{item.productName}</View>
+                                        <View className="user-collect-product-title">{item.productName}</View>
                                         <View className="item-bottom">
                                             <View className="price">
                                                 <FormatPrice
@@ -198,7 +198,7 @@ export default function CollectProduct() {
                 </View>
             )}
             {collectList.length === 0 && loadend === true && (
-                <View className="empty-box">
+                <View className="user-comment-list-empty-box">
                     <View className="pictrue">
                         <Image src={staticResource("common/data_empty.png")} />
                     </View>

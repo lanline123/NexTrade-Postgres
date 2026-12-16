@@ -314,7 +314,7 @@ export default function CommentInfo() {
                 // 旧根节点 data-form-rev="Y2V3bTIyODI" 为表单版本标记，无业务逻辑，不再输出
                 <View className="comment-info">
                     {formState.map((item, index) => (
-                        <View className="comment-item" key={index}>
+                        <View className="user-comment-info-comment-item" key={index}>
                             {!item.isShowed && (
                                 <View className="white-card">
                                     <View className="product flex">
@@ -327,7 +327,7 @@ export default function CommentInfo() {
                                                 <FormatPrice showText={false} isBottom={false} priceData={item.price} />
                                             </View>
                                             {hasSkuText(item.skuData) && (
-                                                <View className="sku-card">
+                                                <View className="user-comment-info-sku-card">
                                                     <View className="sku-item line1">{getSkuText(item.skuData)}</View>
                                                 </View>
                                             )}
@@ -500,9 +500,9 @@ export default function CommentInfo() {
             )}
 
             {commentEnabled && pendingCommentItems.length > 0 && (
-                <View className="fixed-placeholder">
+                <View className="user-comment-info-fixed-placeholder">
                     <View className="fixed-content um-inline-a2ea1d10" >
-                        <View className="btn-box">
+                        <View className="user-comment-info-btn-box">
                             <TigButton2 className="btn" theme disabled={isSubmitting} loading={isSubmitting} onClick={onSubmit}>
                                 {submitButtonText}
                             </TigButton2>

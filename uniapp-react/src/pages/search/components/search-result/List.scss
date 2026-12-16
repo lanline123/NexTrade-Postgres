@@ -22,7 +22,7 @@
         width: 100%;
     }
 
-    .product-status-box {
+    .search-components-search-result-list-product-status-box {
         position: absolute;
         top: 50%;
         left: 50%;
@@ -46,7 +46,7 @@
     flex-direction: column;
     gap: 10rpx;
 
-    .detail {
+    .search-components-search-result-list-detail {
         font-size: 28rpx;
         font-weight: 500;
         line-height: 40rpx;
@@ -58,7 +58,7 @@
         font-size: 22rpx;
     }
 
-    .activity-box {
+    .search-components-search-result-list-activity-box {
         align-items: center;
         flex-wrap: wrap;
         gap: 5rpx;

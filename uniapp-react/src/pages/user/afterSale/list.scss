@@ -1,4 +1,4 @@
-.order-list {
+.user-after-sale-list-order-list {
     padding: 10rpx 20rpx;
 
     .order-list-item {
@@ -112,7 +112,7 @@
                     border: 2rpx solid #ddd;
                     border-radius: 30rpx;
                     margin-left: 10rpx;
-                    &.detail {
+                    &.user-after-sale-list-detail {
                         border: 2rpx solid var(--general);
                         color: var(--general);
                     }

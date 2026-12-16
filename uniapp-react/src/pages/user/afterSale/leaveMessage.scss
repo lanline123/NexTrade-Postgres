@@ -3,12 +3,12 @@ page {
     background-color: #fff;
 }
 
-.leave-message {
+.user-after-sale-leave-message-leave-message {
     height: 100%;
     padding: 0 20rpx;
 
     /* 旧 uni-forms-item（label-width=170rpx）等价表单行 */
-    .form-row {
+    .user-after-sale-leave-message-form-row {
         display: flex;
         align-items: flex-start;
         margin: 10rpx 25rpx 10rpx 25rpx;
@@ -33,7 +33,7 @@ page {
         }
     }
 
-    .form-textarea {
+    .user-after-sale-leave-message-form-textarea {
         width: 100%;
         min-height: 50rpx;
         font-size: 26rpx;
@@ -69,7 +69,7 @@ page {
     width: 100%;
 }
 
-.leave-message-btn {
+.user-after-sale-leave-message-leave-message-btn {
     padding: 25rpx;
 
     .btn {
@@ -87,7 +87,7 @@ page {
         }
     }
 
-    .btn-box {
+    .user-after-sale-leave-message-btn-box {
         width: 100%;
         height: 80rpx;
         display: flex;

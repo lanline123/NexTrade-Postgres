@@ -59,7 +59,7 @@ export default function SalesmanWallet() {
 
     return (
         <TigLayout title={t("我的佣金")}>
-            <View className="top-card">
+            <View className="salesman-wallet-top-card">
                 <View className="balance-row">{t("可用佣金")}</View>
                 <View className="amount-row">
                     <FormatPrice

@@ -208,7 +208,7 @@ export default function AccountList() {
                                     }
                                 >
                                     <View className="mitem">
-                                        <View className="card">
+                                        <View className="user-account-list-card">
                                             <View className="txt-item">
                                                 <View className="tit">{t("真实姓名")}</View>
                                                 <View className="txt">{item.accountName}</View>

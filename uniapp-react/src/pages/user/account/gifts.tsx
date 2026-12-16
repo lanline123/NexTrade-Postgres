@@ -100,7 +100,7 @@ export default function Gifts() {
     return (
         <View className="gifts-page">
             {records.map((record) => (
-                <View key={record.recordId} className="gift-card">
+                <View key={record.recordId} className="user-account-gifts-gift-card">
                     <View className="gift-main">
                         {record.giftPic ? (
                             <Image className="gift-pic" src={record.giftPic} mode="aspectFill" />

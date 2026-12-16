@@ -147,7 +147,7 @@ export default function SeckillList() {
                             )}
                         </View>
                         <View className="qianggou-info">
-                            <View className="qianggou-tit line2">{item.productName}</View>
+                            <View className="qianggou-tit cart-line2">{item.productName}</View>
                             <View className="progress-box flex align-center">
                                 <View className="progress-bar">
                                     <View

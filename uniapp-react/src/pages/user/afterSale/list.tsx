@@ -109,7 +109,7 @@ export default function AfterSaleList() {
     return (
         <TigLayout title={t("申请列表")}>
             <View className="after-sale-list">
-                <View className="order-list">
+                <View className="user-after-sale-list-order-list">
                     {afterSaleList.map((item) => (
                         <View className="order-list-item" key={item.orderId}>
                             <View className="order-list-item-header">
@@ -152,7 +152,7 @@ export default function AfterSaleList() {
                             </View>
                             <View className="order-list-item-btn">
                                 <View className="item-btn-box">
-                                    <View className="base-item-btn detail" onClick={() => handleAfterSaleDetail(item.aftersaleId)}>
+                                    <View className="base-item-btn user-after-sale-list-detail" onClick={() => handleAfterSaleDetail(item.aftersaleId)}>
                                         {t("售后详情")}
                                     </View>
                                 </View>

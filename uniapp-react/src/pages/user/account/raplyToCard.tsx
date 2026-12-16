@@ -79,7 +79,7 @@ const wrapEditorBody = (html: string) => `<div style="font-size:14px;line-height
 /** 表单行（对齐旧 up-form-item：label 宽 170rpx） */
 function FormItem({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
     return (
-        <View className="form-item">
+        <View className="user-account-edit-form-item">
             <View className="form-label">
                 {required ? <Text className="is-required">*</Text> : null}
                 <Text className="form-label-text">{`${label}:`}</Text>
@@ -332,7 +332,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
     return (
         <View>
             {tabs.length > 0 ? (
-                <View className="custom-tabs">
+                <View className="user-account-custom-tabs">
                     {tabs.map((tab, index) => (
                         <View key={index} className={`tab${activeTab === tab.accountType ? " active-tab" : ""}`} onClick={() => actionClick(tab.accountType)}>
                             <View>{t(tab.title)}</View>
@@ -343,7 +343,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
             {tabs.length === 0 ? <View className="empty-method">{t("暂无可用提现方式")}</View> : null}
 
             {tabs.length > 0 ? (
-                <View className="reply-main">
+                <View className="user-account-raply-to-card-reply-main">
                     <View className="reply-content">
                         <View className="form">
                             <FormItem label={t("提现至")}>
@@ -365,7 +365,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                             </View>
                             <FormItem label={t("提现姓名")}>
                                 <Input
-                                    className="form-input"
+                                    className="user-account-edit-form-input"
                                     value={formState.accountData.accountName || ""}
                                     placeholder={`${t("请选择")}${accountPlaceholder}${t("账号")}`}
                                     disabled
@@ -375,7 +375,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                             {formState.accountData.accountType === 1 ? (
                                 <FormItem label={t("银行详情")}>
                                     <Textarea
-                                        className="form-textarea"
+                                        className="user-account-raply-to-card-form-textarea"
                                         value={formState.accountData.bankName || ""}
                                         placeholder={t("请选择银行卡账号")}
                                         disabled
@@ -385,7 +385,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                             ) : null}
                             <FormItem label={t("提现金额")} required>
                                 <Input
-                                    className="form-input"
+                                    className="user-account-edit-form-input"
                                     type="number"
                                     value={formState.amount || ""}
                                     placeholder={t("请输入提现金额")}
@@ -411,8 +411,8 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
             ) : null}
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-            <View className="btn-fixed-placeholder">
-                <View className="btn-box">
+            <View className="user-account-deposit-btn-fixed-placeholder">
+                <View className="user-account-deposit-btn-box">
                     <TigButton2 className="btn" plain onClick={() => backDetail()}>
                         {t("返回列表")}
                     </TigButton2>
@@ -423,7 +423,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                     ) : null}
                 </View>
             </View>
-            <View className="btn-placeholder" />
+            <View className="user-account-deposit-btn-placeholder" />
 
             {/* 旧 up-picker → NutUI Picker */}
             <Picker

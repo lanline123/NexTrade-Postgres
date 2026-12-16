@@ -38,11 +38,11 @@ export default function FilterDomestic({ tabList, tabIndex, onChangeTab, onShowD
                         {isPrice ? (
                             <View className="price-ico-box flex flex-column">
                                 <Text
-                                    className={`iconfont-h5 icon-up${active && item.order === "asc" ? " order" : ""}`}
+                                    className={`iconfont-h5 icon-up${active && item.search-components-search-result-filter-domestic-order === "asc" ? " search-components-search-result-filter-domestic-order" : ""}`}
                                     style={{ fontSize: convertInlineRpx("16rpx") }}
                                 />
                                 <Text
-                                    className={`iconfont-h5 icon-arrowdown${active && item.order === "desc" ? " order" : ""}`}
+                                    className={`iconfont-h5 icon-arrowdown${active && item.search-components-search-result-filter-domestic-order === "desc" ? " search-components-search-result-filter-domestic-order" : ""}`}
                                     style={{ fontSize: convertInlineRpx("16rpx") }}
                                 />
                             </View>

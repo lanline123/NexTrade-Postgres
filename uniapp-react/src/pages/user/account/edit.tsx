@@ -17,7 +17,7 @@ import "./edit.scss";
 /** 表单行（对齐旧 uni-forms-item：label 宽 170rpx + 必填星号 + 错误提示） */
 function FormItem({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) {
     return (
-        <View className="form-item">
+        <View className="user-account-edit-form-item">
             <View className="form-label">
                 {required ? <Text className="is-required">*</Text> : null}
                 <Text className="form-label-text">{`${label}:`}</Text>
@@ -226,39 +226,39 @@ export default function AccountEdit() {
                                 {accountTypeList[selectedAccountType]}
                             </View>
                         ) : (
-                            <Input className="form-input disabled" value={accountPlaceholder} disabled />
+                            <Input className="user-account-edit-form-input disabled" value={accountPlaceholder} disabled />
                         )}
                     </FormItem>
 
                     <FormItem label={t("真实姓名")} required error={errors.accountName}>
-                        <Input className="form-input" placeholder={t("请输入真实姓名")} {...inputProps("accountName")} />
+                        <Input className="user-account-edit-form-input" placeholder={t("请输入真实姓名")} {...inputProps("accountName")} />
                     </FormItem>
 
                     <FormItem label={t("身份证号")} required error={errors.identity}>
-                        <Input className="form-input" placeholder={t("请输入身份证号码")} {...inputProps("identity")} />
+                        <Input className="user-account-edit-form-input" placeholder={t("请输入身份证号码")} {...inputProps("identity")} />
                     </FormItem>
 
                     <FormItem label={t("{0}号", { 0: accountPlaceholder })} required error={errors.accountNo}>
-                        <Input className="form-input" placeholder={t("请输入{0}账号", { 0: accountPlaceholder })} {...inputProps("accountNo")} />
+                        <Input className="user-account-edit-form-input" placeholder={t("请输入{0}账号", { 0: accountPlaceholder })} {...inputProps("accountNo")} />
                     </FormItem>
 
                     {formState.accountType === 1 ? (
                         <FormItem label={t("银行卡详情")}>
-                            <Input className="form-input" placeholder={t("请输入银行卡详情")} {...inputProps("bankName")} />
+                            <Input className="user-account-edit-form-input" placeholder={t("请输入银行卡详情")} {...inputProps("bankName")} />
                         </FormItem>
                     ) : null}
                 </View>
             </View>
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-            <View className="btn-fixed-placeholder">
-                <View className="btn-box">
+            <View className="user-account-deposit-btn-fixed-placeholder">
+                <View className="user-account-deposit-btn-box">
                     <TigButton2 className="btn" theme onClick={onSubmit}>
                         {id ? t("保存修改") : t("新增账号")}
                     </TigButton2>
                 </View>
             </View>
-            <View className="btn-placeholder" />
+            <View className="user-account-deposit-btn-placeholder" />
 
             {/* 旧 uni picker mode="selector" → NutUI Picker */}
             <Picker

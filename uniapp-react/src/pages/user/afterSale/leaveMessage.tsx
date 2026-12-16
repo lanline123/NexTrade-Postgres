@@ -99,11 +99,11 @@ export default function AfterSaleLeaveMessage() {
     return (
         <View>
             <TigLayout title={t("发表留言")}>
-                <View className="leave-message">
-                    <View className="form-row">
+                <View className="user-after-sale-leave-message-leave-message">
+                    <View className="user-after-sale-edit-form-row">
                         <View className="form-row-label">{t("问题描述")}</View>
                         <Textarea
-                            className="form-textarea"
+                            className="user-after-sale-edit-form-textarea"
                             value={form.logInfo}
                             maxlength={100}
                             autoHeight
@@ -112,7 +112,7 @@ export default function AfterSaleLeaveMessage() {
                             onInput={(e) => setForm((prev) => ({ ...prev, logInfo: e.detail.value }))}
                         />
                     </View>
-                    <View className="form-row">
+                    <View className="user-after-sale-edit-form-row">
                         <View className="form-row-label">{t("上传凭证")}</View>
                         <View className="upload-content">
                             <View className="upload-title">{t("最多选择3个文件，支持图片或视频（视频≤50MB）")}</View>
@@ -127,7 +127,7 @@ export default function AfterSaleLeaveMessage() {
                     </View>
                 </View>
                 <View className="leave-message-btn-fixed">
-                    <View className="leave-message-btn">
+                    <View className="user-after-sale-leave-message-leave-message-btn">
                         <View className="btn" onClick={handleSubmit}>
                             {t("提交")}
                         </View>

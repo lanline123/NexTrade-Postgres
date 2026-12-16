@@ -26,13 +26,13 @@ const renderWithActivity = (activityInfo: any[]) =>
 describe("SearchProductList 活动行可见性收口（拼团标保留）", () => {
     it("只有不可见条目（type=0）时不渲染活动行", () => {
         const { container } = renderWithActivity([{ promotionId: 11, type: 0, data: {} }]);
-        expect(container.querySelector(".activity-box")).toBeNull();
+        expect(container.querySelector(".search-components-search-result-list-activity-box")).toBeNull();
         expect(container.querySelector(".promotion")).toBeNull();
     });
 
     it("type=7 拼团条目走独立「拼团」标，不被可见性过滤吞掉", () => {
         const { container } = renderWithActivity([{ promotionId: 12, type: 7, data: {} }]);
-        expect(container.querySelector(".activity-box")).not.toBeNull();
+        expect(container.querySelector(".search-components-search-result-list-activity-box")).not.toBeNull();
         expect(container.querySelector(".groupon-tag")?.textContent).toBe("拼团");
         expect(container.querySelector(".promotion")).toBeNull();
     });
@@ -42,19 +42,19 @@ describe("SearchProductList 活动行可见性收口（拼团标保留）", () =
             { promotionId: 11, type: 0, data: {} },
             { promotionId: 13, type: 3, data: {} }
         ]);
-        expect(container.querySelector(".activity-box")).not.toBeNull();
+        expect(container.querySelector(".search-components-search-result-list-activity-box")).not.toBeNull();
         expect(container.querySelectorAll(".promotion")).toHaveLength(1);
         expect(container.textContent).toContain("满减");
     });
 
     it("type=2 优惠券按原口径不展示（即使带券面描述）", () => {
         const { container } = renderWithActivity([{ promotionId: 14, type: 2, data: { promotionDesc: "满10减5" } }]);
-        expect(container.querySelector(".activity-box")).toBeNull();
+        expect(container.querySelector(".search-components-search-result-list-activity-box")).toBeNull();
         expect(container.textContent).not.toContain("满10减5");
     });
 
     it("type=8 抽奖条目不可见，不占行", () => {
         const { container } = renderWithActivity([{ promotionId: 15, type: 8, data: {} }]);
-        expect(container.querySelector(".activity-box")).toBeNull();
+        expect(container.querySelector(".search-components-search-result-list-activity-box")).toBeNull();
     });
 });

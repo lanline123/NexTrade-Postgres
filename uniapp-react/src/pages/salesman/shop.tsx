@@ -138,7 +138,7 @@ export default function ShellShop() {
                                             <TigImage src={item.picUrl} />
                                         </View>
                                         <View className="shell-shop-item-text">
-                                            <View className="shell-shop-item-name line2">{item.productName}</View>
+                                            <View className="shell-shop-item-name cart-line2">{item.productName}</View>
                                             <View className="shell-shop-item-price">
                                                 <FormatPrice displayPrice priceData={item.productPrice} />
                                                 <Text className="iconfont-h5 icon-gouwuche3" />
@@ -153,7 +153,7 @@ export default function ShellShop() {
                 )}
 
                 <FixedPlaceholder backgroundColor="#fff">
-                    <View className="bottom-btns">
+                    <View className="salesman-detail-bottom-btns">
                         {tabbarList.map((item, index) => (
                             <View
                                 className={`bottom-btns-item${index === 0 ? " active" : ""}`}

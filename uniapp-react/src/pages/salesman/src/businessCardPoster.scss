@@ -1,5 +1,5 @@
 /* 自旧 pages/salesman/src/businessCardPoster.vue 的 <style lang="scss" scoped> 逐条移植（去 scoped；v-bind 高度改内联 style） */
-.my-canvas-box {
+.salesman-business-card-poster-my-canvas-box {
     width: 100vw;
     height: 100vh;
     position: fixed;
@@ -31,7 +31,7 @@
         }
     }
 
-    .img-box {
+    .salesman-business-card-poster-img-box {
         width: 100%;
         padding: 0 60rpx;
         /* height 由内联 style 提供（旧 v-bind("boxInfo.height + 'px'")） */
@@ -44,7 +44,7 @@
         }
     }
 
-    .canvas-content {
+    .salesman-business-card-poster-canvas-content {
         width: 690rpx;
         /* height 由内联 style 提供（旧 v-bind("boxInfo.height + 'px'")） */
         background-color: #ffffff;

@@ -4,7 +4,7 @@
     padding: 0 20rpx;
     margin-top: 20rpx;
 }
-.shop-info {
+.search-shop-info-shop-info {
     background-color: #fff;
     overflow: hidden;
     border-radius: 12rpx;
@@ -135,7 +135,7 @@
 }
 
 /* 旧工程 App.vue 全局工具类 .line1（单行省略），React 工程无全局定义，组件内补齐 */
-.shop-info .line1 {
+.search-shop-info-shop-info .line1 {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

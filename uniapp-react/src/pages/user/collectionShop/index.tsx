@@ -129,7 +129,7 @@ export default function CollectionShop() {
                                                 </View>
                                             )}
                                             {item.shop?.description && <View className="shop-desc line1">{item.shop.description}</View>}
-                                            <View className="shop-info">
+                                            <View className="user-collection-shop-shop-info">
                                                 <Text className="shop-info-text">
                                                     {t("上架商品：")}
                                                     {item.productCount}
@@ -147,7 +147,7 @@ export default function CollectionShop() {
                     </View>
                 )}
                 {collectionShopList.length === 0 && !loading && !loaded && (
-                    <View className="empty-box">
+                    <View className="user-comment-list-empty-box">
                         <View className="pictrue">
                             <Image src={staticResource("common/data_empty.png")} />
                         </View>

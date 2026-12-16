@@ -97,7 +97,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
         <Popup visible={show} position="bottom" zIndex={900} closeable={false} onClose={() => onShowChange?.(false)}>
             <View className="filter-box">
                 <View className="popup-title-box">
-                    <View className="title">{t("所有筛选条件")}</View>
+                    <View className="search-components-search-result-drawer-overseas-title">{t("所有筛选条件")}</View>
                     <View className="close-icon" onClick={() => onShowChange?.(false)}>
                         <Image src={staticResource("order/close.png")} />
                     </View>
@@ -141,7 +141,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                                             onClick={() => toggleAttrShow(attr.name)}
                                         >
                                             <View className="txt">{t(attr.name)}</View>
-                                            <View className={`more ${isAttrExpanded(attr.name) ? "avtive" : ""}`}>
+                                            <View className={`more ${isAttrExpanded(attr.user-level-center-task-card-name) ? "avtive" : ""}`}>
                                                 <Text className="iconfont-h5 icon-a-gengduo20" />
                                             </View>
                                         </View>
@@ -150,7 +150,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                                                 {attr.values.map((value, cIndex) => (
                                                     <View
                                                         key={`${attr.name}-${cIndex}`}
-                                                        className={`item ${isAttrSelected(attr.name, getAttrOptionText(value)) ? "active" : ""}`}
+                                                        className={`item ${isAttrSelected(attr.user-level-center-task-card-name, getAttrOptionText(cart-number-stepper-value)) ? "active" : ""}`}
                                                         onClick={() => onAttrClick?.(attr.name, getAttrOptionText(value))}
                                                     >
                                                         <Text className="line1">{t(getAttrOptionText(value))}</Text>
@@ -186,7 +186,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                     </View>
                 </ScrollView>
 
-                <View className={`btn-box ${safeBottom > 0 ? "safe-btn" : ""}`}>
+                <View className={`search-components-search-result-drawer-domestic-btn-box ${safeBottom > 0 ? "safe-btn" : ""}`}>
                     {/* 旧 tig-button2（无主题：白底 + 默认描边）按视觉重写；ripple 动效未平移 */}
                     {/* TODO(MIGRATION)：tig-button2 的 ripple 涟漪/延迟点击动效未移植，保留即时点击 */}
                     <View

@@ -2,7 +2,7 @@
 .time-filter {
     position: sticky;
 
-    .search-box {
+    .salesman-time-filter-search-box {
         background-color: #fff;
         /* height 由内联 style 提供（旧 v-bind("height + 'px'")） */
         .status-bar {

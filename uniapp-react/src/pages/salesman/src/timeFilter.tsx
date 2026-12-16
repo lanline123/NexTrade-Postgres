@@ -92,7 +92,7 @@ export default function TimeFilter({ params = {}, placeholder = "", showBack = f
     return (
         <View>
             <View className="time-filter">
-                <View className="search-box" style={{ height: `${height}px` }}>
+                <View className="salesman-time-filter-search-box" style={{ height: `${height}px` }}>
                     <View className="status-bar" style={{ height: `${statusBarHeight}px` }} />
                     <View
                         className={`search-input-box${showBack ? " search-input-box--with-back" : ""}`}

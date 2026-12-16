@@ -127,19 +127,19 @@ export default function BindMobilePhone() {
         <TigLayout title={t("绑定")}>
             <View className="bindMobilePhone">
                 <View className="bindMobilePhone-title">{t("手机号绑定")}</View>
-                <View className="form-item" data-prop="mobile">
+                <View className="user-bind-mobile-phone-form-item" data-prop="mobile">
                     <Input
-                        className="form-input"
+                        className="user-bind-mobile-phone-form-input"
                         value={form.mobile}
                         placeholder={t("请输入手机号")}
                         placeholderStyle={convertInlineRpx("font-size:28rpx;color:#c0c4cc")}
                         onInput={(e) => setForm((prev) => ({ ...prev, mobile: e.detail.value }))}
                     />
                 </View>
-                <View className="form-item" data-prop="mobileCode">
-                    <View className="form-row">
+                <View className="user-bind-mobile-phone-form-item" data-prop="mobileCode">
+                    <View className="user-bind-mobile-phone-form-row">
                         <Input
-                            className="form-input flex1"
+                            className="user-bind-mobile-phone-form-input flex1"
                             value={form.mobileCode}
                             placeholder={t("请输入验证码")}
                             placeholderStyle={convertInlineRpx("font-size:28rpx;color:#c0c4cc")}
@@ -157,9 +157,9 @@ export default function BindMobilePhone() {
                         </View>
                     </View>
                 </View>
-                <View className="form-item" data-prop="password">
+                <View className="user-bind-mobile-phone-form-item" data-prop="password">
                     <Input
-                        className="form-input"
+                        className="user-bind-mobile-phone-form-input"
                         value={form.password}
                         password
                         placeholder={t("请输入密码")}

@@ -110,7 +110,7 @@ export default function MaterialSaveCard({ modelValue = false, currentPics = [],
             onClose={() => onChange?.(false)}
         >
             <View
-                className="share-cube"
+                className="salesman-material-save-card-share-cube"
                 style={{ backgroundImage: `url(${staticResource("salesman/materialPopup.png")})` }}
             >
                 <ScrollView className="list-box" scrollX>

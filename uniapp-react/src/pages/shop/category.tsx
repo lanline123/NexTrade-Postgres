@@ -67,9 +67,9 @@ export default function ShopCategory() {
                 </View>
             </View>
 
-            <View className="category-content">
+            <View className="shop-category-category-content">
                 <View className="category-content-item">
-                    <View className="item-box special" onClick={() => handleToSearchResult(0)}>
+                    <View className="shop-category-item-box special" onClick={() => handleToSearchResult(0)}>
                         <View className="item-left">{t("全部商品")}</View>
                         <View className="item-right">
                             <Text className="iconfont-h5 icon-youjiantou youjiantou-icon special" />
@@ -78,7 +78,7 @@ export default function ShopCategory() {
                 </View>
                 {categoryList.map((item) => (
                     <View key={item.categoryId} className="category-content-item">
-                        <View className="item-box" onClick={() => handleToSearchResult(item.categoryId)}>
+                        <View className="shop-category-item-box" onClick={() => handleToSearchResult(item.categoryId)}>
                             <View className="item-left">{item.categoryName}</View>
                             <View className="item-right">
                                 <Text className="iconfont-h5 icon-youjiantou youjiantou-icon" />

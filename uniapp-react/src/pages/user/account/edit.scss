@@ -29,7 +29,7 @@
 }
 
 /* 旧 uni-forms-item / uni-easyinput 等价自绘 */
-.form-item {
+.user-account-edit-form-item {
     display: flex;
     align-items: flex-start;
     min-height: 96rpx;
@@ -64,7 +64,7 @@
         min-width: 0;
     }
 
-    .form-input {
+    .user-account-edit-form-input {
         width: 100%;
         height: 70rpx;
         font-size: 26rpx;
@@ -76,7 +76,7 @@
         padding: 0;
     }
 
-    .form-input.disabled {
+    .user-account-edit-form-input.disabled {
         background-color: #fff !important;
     }
 
@@ -99,7 +99,7 @@
     }
 }
 
-.btn-fixed-placeholder {
+.user-account-edit-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -109,12 +109,12 @@
     padding-bottom: var(--safe-bottom, 0);
 }
 
-.btn-placeholder {
+.user-account-edit-btn-placeholder {
     height: 120rpx;
     width: 100%;
 }
 
-.btn-box {
+.user-account-edit-btn-box {
     padding: 25rpx;
 
     .btn {

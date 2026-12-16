@@ -119,7 +119,7 @@ export default function HistoryProduct() {
                     {historyList.map((item) => (
                         <View className="history-product-item" key={item.productId} onClick={() => handleLink(item.productId, item.shopId)}>
                             <View className="history-product-item-top">
-                                <View className="img-box">
+                                <View className="user-history-product-img-box">
                                     <TigImage src={pickPic(item)} mode="aspectFill" />
                                     {styleMap[item.productId]?.borderImage && (
                                         <Image
@@ -131,7 +131,7 @@ export default function HistoryProduct() {
                                 </View>
                             </View>
                             <View className="history-product-item-bottom">
-                                <View className="detail line2">{item.productName}</View>
+                                <View className="user-history-product-detail user-order-info-line2">{item.productName}</View>
                                 <View className="price">
                                     <FormatPrice
                                         fontStyle={{
@@ -155,7 +155,7 @@ export default function HistoryProduct() {
                                         handleItemCheck(item.productId);
                                     }}
                                 >
-                                    <View className="btn-box">
+                                    <View className="user-history-product-btn-box">
                                         <View
                                             className={`tig-check-circle${checkboxValue.includes(item.productId) ? " is-checked" : ""}`}
                                         />
@@ -168,7 +168,7 @@ export default function HistoryProduct() {
             )}
 
             {!loading && historyList.length == 0 && (
-                <View className="empty-box">
+                <View className="user-comment-list-empty-box">
                     <View className="pictrue">
                         <Image src={staticResource("common/data_empty.png")} />
                     </View>

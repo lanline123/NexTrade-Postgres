@@ -77,7 +77,7 @@ export default function SaveImageTextCard({ modelValue = false, currentData = {}
             onClose={() => onChange?.(false)}
         >
             <View className="share-popup">
-                <View className="share-cube">
+                <View className="salesman-material-save-card-share-cube">
                     <View className="share-cube-tip">
                         <View>
                             <View className="icon-dagou" />

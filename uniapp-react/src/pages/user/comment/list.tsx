@@ -261,8 +261,8 @@ export default function CommentList() {
     return (
         <TigLayout title={t("订单评价")} customBack onBack={handleBack}>
             {commentEnabled ? (
-                <View className="order">
-                    <View className="order-menu">
+                <View className="user-comment-list-order">
+                    <View className="user-comment-list-order-menu">
                         {menuList.map((item) => (
                             <View
                                 key={item.type}
@@ -282,9 +282,9 @@ export default function CommentList() {
                             </View>
                         ))}
                     </View>
-                    <View className="placeholder" />
+                    <View className="user-comment-list-placeholder" />
                     {currentType < 2 ? (
-                        <View className="order-list">
+                        <View className="user-comment-list-order-list">
                             {filterState.map((item) => (
                                 <View className="order-list-item" key={item.orderId}>
                                     <View className="order-list-item-header">
@@ -321,7 +321,7 @@ export default function CommentList() {
                                                                     <View className="product-item-quantity">x {subItem.quantity} </View>
                                                                 </View>
                                                             </View>
-                                                            <View className={`sku-card${!hasSkuText(subItem.skuData) ? " nodata" : ""}`}>
+                                                            <View className={`user-comment-info-sku-card${!hasSkuText(subItem.skuData) ? " nodata" : ""}`}>
                                                                 {hasSkuText(subItem.skuData) && (
                                                                     <View className="sku-item line1">{getSkuText(subItem.skuData)}</View>
                                                                 )}
@@ -349,28 +349,28 @@ export default function CommentList() {
                     ) : (
                         <View className="comment-list">
                             {filterState.map((item) => (
-                                <View className="comment-item flex" key={item.orderId}>
+                                <View className="user-comment-info-comment-item flex" key={item.orderId}>
                                     <View className="comment-header">
                                         {pickPic(item) && <TigImage className="head" src={pickPic(item)} mode="aspectFill" />}
                                     </View>
                                     <View className="comment-info">
                                         <View className="comment-label flex align-center">
-                                            <View className="name">{t("评价")}:</View>
-                                            <View className="content flex align-center justify-between">
+                                            <View className="user-comment-list-name">{t("评价")}:</View>
+                                            <View className="user-comment-list-content flex align-center justify-between">
                                                 <Rate value={item.commentRank} color="#bfbfbf" readonly activeColor="#ffa800" size={18} />
                                                 <View className="time">{item.addTime}</View>
                                             </View>
                                         </View>
                                         <View className="comment-label flex" onClick={() => handleToDetail(item.productId!)}>
-                                            <View className="name">{t("商品名称")}:</View>
-                                            <View className="content">
+                                            <View className="user-comment-list-name">{t("商品名称")}:</View>
+                                            <View className="user-comment-list-content">
                                                 <View className="product-name line1">{item.productName || "--"}</View>
                                             </View>
                                         </View>
                                         {item.skuData && item.skuData.length > 0 && (
                                             <View className="comment-label flex">
-                                                <View className="name">{t("商品规格")}:</View>
-                                                <View className="content flex-wrap">
+                                                <View className="user-comment-list-name">{t("商品规格")}:</View>
+                                                <View className="user-comment-list-content flex-wrap">
                                                     {item.skuData.map((skuItem: any) => (
                                                         <View className="product-tag" key={skuItem.value}>
                                                             {skuItem.value}
@@ -380,8 +380,8 @@ export default function CommentList() {
                                             </View>
                                         )}
                                         <View className="comment-label flex">
-                                            <View className="name">{t("评价标签")}:</View>
-                                            <View className="content flex-wrap">
+                                            <View className="user-comment-list-name">{t("评价标签")}:</View>
+                                            <View className="user-comment-list-content flex-wrap">
                                                 {(item.commentTag || []).map((tag: string) => (
                                                     <View className="product-tag" key={tag}>
                                                         {tag}
@@ -390,15 +390,15 @@ export default function CommentList() {
                                             </View>
                                         </View>
                                         <View className="comment-label flex">
-                                            <View className="name">{t("评价内容")}:</View>
-                                            <View className="content">
+                                            <View className="user-comment-list-name">{t("评价内容")}:</View>
+                                            <View className="user-comment-list-content">
                                                 <View className="cont">{item.content}</View>
                                             </View>
                                         </View>
                                         {Number(item.isDefault) === 1 && (
                                             <View className="comment-label flex">
-                                                <View className="name">{t("评价来源")}:</View>
-                                                <View className="content">
+                                                <View className="user-comment-list-name">{t("评价来源")}:</View>
+                                                <View className="user-comment-list-content">
                                                     <View className="product-tag">{t("系统自动评价")}</View>
                                                 </View>
                                             </View>
@@ -444,9 +444,9 @@ export default function CommentList() {
                                             </View>
                                         )}
                                         <View className="comment-label flex">
-                                            <View className="name">{t("晒单")}:</View>
+                                            <View className="user-comment-list-name">{t("晒单")}:</View>
                                             {item.showPics?.length > 0 && (
-                                                <View className="content flex-wrap">
+                                                <View className="user-comment-list-content flex-wrap">
                                                     {item.showPics.map((product: any) => (
                                                         <View
                                                             className="product-pic"
@@ -465,7 +465,7 @@ export default function CommentList() {
                         </View>
                     )}
                     {!isLoading && filterState.length == 0 && (
-                        <View className="empty-box">
+                        <View className="user-comment-list-empty-box">
                             <View className="pictrue">
                                 <Image src={staticResource("common/data_empty.png")} />
                             </View>

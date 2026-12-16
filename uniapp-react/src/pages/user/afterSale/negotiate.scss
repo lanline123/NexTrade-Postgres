@@ -1,4 +1,4 @@
-.negotiate {
+.user-after-sale-negotiate-negotiate {
     padding: 30rpx 30rpx;
     .negotiate-item {
         width: 84%;
@@ -103,7 +103,7 @@
     }
 }
 
-.btn-box {
+.user-after-sale-negotiate-btn-box {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -118,7 +118,7 @@
 }
 
 /* 旧 tig-fixed-placeholder 等价底栏 */
-.btn-fixed-placeholder {
+.user-after-sale-negotiate-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -131,33 +131,33 @@
     height: 120rpx;
 }
 
-.btn-placeholder {
+.user-after-sale-negotiate-btn-placeholder {
     height: calc(120rpx + var(--safe-bottom));
     width: 100%;
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.negotiate .negotiate-item {
+.user-after-sale-negotiate-negotiate .negotiate-item {
     box-sizing: border-box;
 }
-.negotiate .negotiate-item .negotiate-item-title {
+.user-after-sale-negotiate-negotiate .negotiate-item .negotiate-item-title {
     flex-wrap: wrap;
     row-gap: 8rpx;
 }
-.negotiate .negotiate-item .negotiate-item-title .negotiate-title-text {
+.user-after-sale-negotiate-negotiate .negotiate-item .negotiate-item-title .negotiate-title-text {
     overflow-wrap: anywhere;
 }
-.negotiate .negotiate-item .negotiate-item-content .negotiate-content-text {
+.user-after-sale-negotiate-negotiate .negotiate-item .negotiate-item-content .negotiate-content-text {
     overflow-wrap: anywhere;
 }
-.negotiate .store {
+.user-after-sale-negotiate-negotiate .store {
     margin-right: auto;
     margin-left: 20rpx;
 }
-.negotiate .user .triangle {
+.user-after-sale-negotiate-negotiate .user .triangle {
     border-top: 12rpx solid transparent;
 }
-.negotiate .user {
+.user-after-sale-negotiate-negotiate .user {
     margin-left: auto;
     margin-right: 20rpx;
 }

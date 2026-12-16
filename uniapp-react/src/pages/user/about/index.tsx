@@ -29,7 +29,7 @@ export default function About() {
 
     return (
         <TigLayout title={t("关于")} borderBottom>
-            <View className="container">
+            <View className="user-about-container">
                 <View className="version-info">
                     <View className="logo">
                         <Image className="image" mode="widthFix" src={imageFormat(shopLogo)} />

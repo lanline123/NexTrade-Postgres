@@ -192,7 +192,7 @@ export default function MaterialChoosePoster({ modelValue = false, currentData =
                     </View>
                 </View>
             ) : null}
-            <View className="poster-box">
+            <View className="salesman-material-choose-poster-poster-box">
                 <View className="preview-wrap">
                     <View className="poster-wrap">
                         <View className="poster-img" style={{ height: `${boxHeight}px` }}>
@@ -212,7 +212,7 @@ export default function MaterialChoosePoster({ modelValue = false, currentData =
             <Canvas
                 id="myCanvas"
                 canvasId="myCanvas"
-                className="canvas-content"
+                className="salesman-material-choose-poster-canvas-content"
                 width={`${CONTAINERWIDTH}`}
                 height={`${boxHeight}`}
                 style={{ height: `${boxHeight}px` }}

@@ -183,7 +183,7 @@ export default function SearchIndex() {
                                 focus
                                 type="text"
                                 placeholder={t(placeholder)}
-                                placeholderClass="placeholder"
+                                placeholderClass="search-placeholder"
                                 placeholderStyle="color:#bbb"
                                 onInput={(e) => setKeyWords(e.detail.value)}
                                 onConfirm={() => searchSubmit()}
@@ -203,7 +203,7 @@ export default function SearchIndex() {
                                 focus
                                 type="text"
                                 placeholder={t(placeholder)}
-                                placeholderClass="placeholder"
+                                placeholderClass="search-placeholder"
                                 placeholderStyle="color:#bbb"
                                 onInput={(e) => setKeyWords(e.detail.value)}
                                 onConfirm={() => searchSubmit()}
@@ -228,7 +228,7 @@ export default function SearchIndex() {
                 {searchHistory.length > 0 && (
                     <View className="search_init_box">
                         <View className="search_history_box">
-                            <View className="title">
+                            <View className="search-title">
                                 {t("搜索历史")}
                                 <View
                                     className="clear_history"

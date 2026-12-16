@@ -53,7 +53,7 @@ export default function ShopList() {
                     ) : null}
                 </View>
             ) : (
-                <View className="empty">{t("当前站点不支持此页面")}</View>
+                <View className="shop-list-empty">{t("当前站点不支持此页面")}</View>
             )}
         </TigLayout>
     );

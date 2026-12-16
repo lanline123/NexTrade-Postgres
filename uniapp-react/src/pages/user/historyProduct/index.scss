@@ -20,7 +20,7 @@
             left: 0;
             z-index: 2;
 
-            .btn-box {
+            .user-history-product-btn-box {
                 position: absolute;
                 right: 10rpx;
                 top: 10rpx;
@@ -28,14 +28,14 @@
         }
 
         .history-product-item-top {
-            .img-box {
+            .user-history-product-img-box {
                 position: relative;
                 width: 100%;
                 aspect-ratio: 1;
                 overflow: hidden;
 
-                /* 旧 :deep(.base-image-box) / :deep(.base-image) 平铺 */
-                .base-image-box,
+                /* 旧 :deep(.user-history-product-base-image-box) / :deep(.base-image) 平铺 */
+                .user-history-product-base-image-box,
                 .base-image {
                     width: 100%;
                     height: 100%;
@@ -44,7 +44,7 @@
         }
 
         .history-product-item-bottom {
-            .detail {
+            .user-history-product-detail {
                 font-weight: bold;
                 color: #2a3145;
                 font-size: 26rpx;

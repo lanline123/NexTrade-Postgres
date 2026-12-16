@@ -67,7 +67,7 @@ export default function ShopInfo({ info = null, keyword = "", shopId = null }: P
 
     return (
         <View className="shop-info-box">
-            <View className="shop-info">
+            <View className="search-shop-info-shop-info">
                 <View className="shop-title" onClick={() => handleLink(shopLink)}>
                     <View className="shop-logo">
                         <TigImage src={infoData.shopLogo} mode="aspectFit" />
