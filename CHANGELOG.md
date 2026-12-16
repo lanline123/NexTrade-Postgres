@@ -1,3 +1,10 @@
+## 2026-12-16 admin 悬浮窗「概览」与「订单管理」左对齐修复
+
+### 变更
+
+- **根因**【原版有·我方改口径】：悬浮窗叶子项（概览）是 `.submenu-item`，被 admin-java-shell.css 的 Java 框架规则拉到 padding-left 2px / 40px；分组行（订单管理）不在那条规则内，仍是 styles.css 的 padding 0 10px / 36px。图标与文字左缘因此差 8px（复刻现网 CSS 量实：图标 13 vs 21、文字 41 vs 49），行高也差 4px——此前按 styles.css 单文件算的「左缘同为 34px」漏了最后加载的 java-shell 覆盖。
+- **修复**：admin-java-shell.css 内把悬浮窗分组行一并拉到 Java 几何（40px、padding 0 3px 0 2px、400 字重），叶子项去掉常开栏的 margin-top 5px；复刻量实两行图标左缘同 13、文字同 41、行高同 40。
+
 ## 2026-12-16 PC pcmobile path 参数随 H5 内导航同步回写
 
 ### 变更

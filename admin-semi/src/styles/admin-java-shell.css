@@ -232,6 +232,24 @@ html body:not([theme-mode='dark']) .submenu-flyout-card {
   box-shadow: 0 8px 28px rgba(31, 45, 80, 0.14);
 }
 
+/* 悬浮窗分组行与叶子项同几何：叶子项（概览等）是 .submenu-item，已被上方
+   Java 规则拉到 padding-left 2px / 40px；分组行（订单管理等）不在那条
+   规则内，仍是 styles.css 的 padding 0 10px / 36px，图标与文字左缘比
+   叶子项右移 8px（2026-12-16 用户实测悬浮窗概览不对齐，复刻量实
+   图标 13 vs 21、文字 41 vs 49）。分组行一并拉到 Java 几何，叶子项
+   去掉常开栏的 margin-top 5px，两行图标/文字左缘一致。 */
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout-section-title {
+  height: 40px;
+  min-height: 40px;
+  line-height: 40px;
+  padding: 0 3px 0 2px;
+  font-weight: 400;
+}
+
+html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .submenu-item-leaf {
+  margin-top: 0;
+}
+
 /* 左侧菜单：不论主题（含深色）与布局模式，滚动容器都不显示右侧原生滚动条。
    同时覆盖外层 .submenu（深色/旧布局的滚动容器）、.submenu-list、一级 .rail 与折叠浮层，
    保留原有 overflow-y:auto 的滚动能力，仅隐藏滚动条轨道与滑块。 */
