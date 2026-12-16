@@ -284,7 +284,7 @@ export default function OfflinePayment() {
                     </View>
                     <View className="form-line" onClick={() => mode !== "detail" && setShowDatetime(true)}>
                         <Text>{t("转账时间")}</Text>
-                        <Text className={`order-check-placeholder${form.transferTime || mode === "product-group-buying-detail" ? " selected" : ""}`}>
+                        <Text className={`order-offline-payment-placeholder${form.transferTime || mode === "detail" ? " selected" : ""}`}>
                             {form.transferTime || (mode === "detail" ? "--" : t("请选择"))}
                             {mode !== "detail" && <Text className="arrow">?</Text>}
                         </Text>
