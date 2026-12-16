@@ -153,6 +153,8 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   /** 浮层实测后的视口安全 top：通常贴齐一级项，底部放不下时整体上移，超高时从视口顶部起内部滚动。 */
   const [flyoutTop, setFlyoutTop] = useState(12);
   const flyoutCardRef = useRef<HTMLDivElement | null>(null);
+  /** 二级菜单列表容器（切一级组时回顶，见下方 effect） */
+  const submenuListRef = useRef<HTMLDivElement | null>(null);
 
   const toggleCollapsed = () => {
     setHoverFlyout(null);
@@ -453,6 +455,13 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
       ),
     ) || groups[0];
 
+  // 切换一级组时二级栏回顶：列表 DOM 跨组复用、滚动位置会保留且滚动条隐藏，
+  // 商城组二级栏合并订单/商品后变长，从滚到底的其他组切过来时首项「概览」
+  // 会被顶到可视区上方，看起来像菜单不见了（2026-12-16 用户报告）。
+  useEffect(() => {
+    if (submenuListRef.current) submenuListRef.current.scrollTop = 0;
+  }, [activeGroup.key]);
+
   const activeParent = activeGroup.items.find(
     (item) => item.key === page || item.children?.some((child) => child.key === page),
   );
@@ -705,7 +714,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                   <AdminGlyph name="chevron-left" />
                 </button>
               </div>
-              <div className="submenu-list">
+              <div className="submenu-list" ref={submenuListRef}>
                 {activeGroup.items.map((item) =>
                   item.children?.length ? (
                     <div className="submenu-section" key={item.key}>
