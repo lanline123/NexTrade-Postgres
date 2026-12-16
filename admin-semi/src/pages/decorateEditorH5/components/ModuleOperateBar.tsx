@@ -1,8 +1,8 @@
 /**
  * 模块操作条（画布右侧外 −40px 白底竖排：上移/下移/显隐/复制/删除）
  *
- * 兼容渲染（Canvas 的 ModuleItem）与真实渲染（IframeCanvas 的覆盖层槽位）共用，
- * 保证两种模式的操作口径一致（原版 .module-operate，样式在 decorate.css）。
+ * 由真实渲染画布 IframeCanvas 的覆盖层槽位使用
+ * （原版 .module-operate，样式在 decorate.css）。
  * fixed 模块隐藏显隐/复制/删除三项（与原版一致）。
  */
 import { Toast } from "@douyinfe/semi-ui";

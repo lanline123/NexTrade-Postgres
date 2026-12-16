@@ -7,14 +7,14 @@
  * 覆盖层完成，iframe 纯展示。
  *
  * 口径：
- * - 标题栏：父侧在 iframe 之上渲染与兼容模式同一个 PageHeaderPreview（Canvas 的
- *   真实模式分支，bare 模式挂载）——嵌入页不渲染编辑器口径的标题栏（2026-11-18
+ * - 标题栏：父侧在 iframe 之上渲染 PageHeaderPreview（Canvas 以 bare 模式挂载 IframeCanvas）
+ *   ——嵌入页不渲染编辑器口径的标题栏（2026-11-18
  *   线上验收实证：真实模式曾直接从首模块开始、无状态栏图与居中标题，「前台自带
  *   navbar、父侧不重复画」的旧假设不成立，已废止）。覆盖层坐标全部相对 iframe
  *   内容（本组件的 wrap 内部），标题栏在 wrap 之外、之上，不影响槽位对齐；覆盖层
  *   顶部点击区（首模块 top 之上的区域）仍映射到页面设置，与标题栏点击口径一致。
  * - 隐藏模块（isShow=false）前台不渲染、无布局槽位：覆盖层按其顺序位置锚定一个
- *   模块名标签供点选/操作（显隐/删除/上下移），拖拽排序请用操作条或切兼容渲染。
+ *   模块名标签供点选/操作（显隐/删除/上下移），拖拽排序由覆盖层与操作条承担。
  * - 页面背景：窗口底色沿用编辑器 pageBackgroundStyle（windowStyle 传入）；前台根
  *   节点按 pageModule.backgroundColor 自行着色（与真前台一致）。
  */
@@ -64,19 +64,12 @@ const CANVAS_MIN_HEIGHT = 844;
 export default function IframeCanvas({
     preview = false,
     windowStyle,
-    bare = false,
-    active = true
+    bare = false
 }: {
     preview?: boolean;
     windowStyle?: React.CSSProperties;
-    /** bare=true 时不渲染 .decorate-page-window 外框（由 Canvas 真实模式分支统一渲染外框 + PageHeaderPreview） */
+    /** bare=true 时不渲染 .decorate-page-window 外框（由 Canvas 统一渲染外框 + PageHeaderPreview） */
     bare?: boolean;
-    /**
-     * active=false 时本画布被保活隐藏（兼容渲染模式下，2026-11-19 起两模式
-     * 共存挂载、切回真实模式不再重载 iframe）：不注册模块库落点解析（归当前
-     * 可见画布），其余通信与布局回传照常，方便切回即已就绪。
-     */
-    active?: boolean;
 }) {
     const { t } = useI18n();
     const s = useEditorState();
@@ -228,7 +221,7 @@ export default function IframeCanvas({
     // ---------------- 模块库拖入：落点解析（真实模式） ----------------
 
     useEffect(() => {
-        if (preview || !active) return;
+        if (preview) return;
         return registerDropResolver((clientX, clientY) => {
             const wrap = wrapRef.current;
             if (!wrap) return null;
@@ -245,7 +238,7 @@ export default function IframeCanvas({
                 lineY: last ? last.top + last.height : layoutRef.current?.totalHeight ?? Math.round(r.height)
             };
         });
-    }, [preview, active]);
+    }, [preview]);
 
     // 画布真正卸载（详情加载失败切错误卡、离开编辑器）时复位就绪状态机：
     // 下次挂载的是一张全新 iframe，旧会话的 ready/layout 不能沿用。

@@ -3,10 +3,9 @@
  *
  * 三件事：
  * 1. iframe 嵌入常量：前台 decoratePreview 页地址与来源（postMessage 严格校验 origin）。
- * 2. 落点解析注册表：当前画布（真实渲染 = iframe 覆盖层布局数据 / 兼容渲染 = 旧画布
- *    DOM 位置）注册一个 (clientX, clientY) → 插入下标 的解析器，模块库拖拽据此
- *    判断落点；lineY 为插入指示线在「该模式画线容器」内的纵坐标（真实模式 = 覆盖
- *    层内、兼容模式 = 画布窗内），由各自画布组件消费本文件的拖拽状态渲染。
+ * 2. 落点解析注册表：真实渲染画布（IframeCanvas 覆盖层布局数据）注册一个
+ *    (clientX, clientY) → 插入下标 的解析器，模块库拖拽据此判断落点；lineY 为
+ *    插入指示线在覆盖层内的纵坐标，由 IframeCanvas 消费本文件的拖拽状态渲染。
  * 3. 模块库拖拽控制器：pointer 事件实现（长按 220ms 或移动 >8px 进入拖拽态），
  *    拖拽影子跟随指针；松手时若解析出插入下标则回调 onDrop 并抑制紧随的一次
  *    click，避免拖入画布后又被点击重复添加；未落入画布（在库内取消拖拽）则
@@ -33,19 +32,6 @@ export interface EmbedLayout {
     totalHeight: number;
 }
 
-// ==================== 画布渲染模式（真实/兼容） ====================
-
-/** 渲染模式本地存储键（编辑器入口加载门同读此口径：兼容模式无需等 iframe 首帧） */
-export const RENDER_MODE_STORAGE_KEY = "h5-editor-render-mode";
-
-export function getStoredRenderMode(): "real" | "compat" {
-    try {
-        return localStorage.getItem(RENDER_MODE_STORAGE_KEY) === "compat" ? "compat" : "real";
-    } catch {
-        return "real";
-    }
-}
-
 // ==================== 落点解析注册表 ====================
 
 export interface DropResolution {
@@ -59,11 +45,7 @@ type DropResolver = (clientX: number, clientY: number) => DropResolution | null;
 
 let dropResolver: DropResolver | null = null;
 
-/**
- * 注册落点解析器，返回注销函数。注销时仅当当前注册的仍是本解析器才清除：
- * 真实/兼容两画布保活共存后（2026-11-19），模式切换时父子 effect 的清理顺序
- * 不固定，无条件清 null 会把刚注册上的另一画布的解析器误清。
- */
+/** 注册落点解析器，返回注销函数；仅当当前注册的仍是本解析器时才清除。 */
 export function registerDropResolver(fn: DropResolver | null): () => void {
     dropResolver = fn;
     return () => {

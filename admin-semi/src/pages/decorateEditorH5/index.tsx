@@ -28,7 +28,6 @@ import TemplateLibraryModal from "./components/TemplateLibraryModal";
 import EditorShell from "../../components/decorate/EditorShell";
 import EditorLocaleSwitch from "../../components/decorate/EditorLocaleSwitch";
 import DecorateLoading from "../components/DecorateLoading";
-import { getStoredRenderMode } from "./components/canvasBridge";
 import { beginEmbedDataEpoch, resetEmbedReadiness, useEmbedReadiness } from "./components/embedReadiness";
 import { setStorageUrl } from "./shared/format";
 import { ensureFixedModules } from "./contract/normalize";
@@ -101,9 +100,6 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
     /** 加载门撤下闩锁：条件满足或超时撤下后，本次会话不再把守 */
     const [gateLifted, setGateLifted] = useState(false);
     const embed = useEmbedReadiness();
-    /** 进入时的渲染模式（仅用于加载门判定：兼容模式本地渲染、无需等 iframe 首帧） */
-    const initialModeRef = useRef(getStoredRenderMode());
-
     // 初始化 store（含固定模块注入，空白页也有默认结构）
     useEffect(() => {
         editorStore.reset();
@@ -216,8 +212,8 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialId]);
 
-    // 加载门撤下条件：数据就绪 且（兼容模式 || iframe 首帧已渲染）
-    const frameReady = initialModeRef.current === "compat" || embed.firstFrameRendered;
+    // 加载门撤下条件：数据就绪 且 唯一画布（真实 iframe）已完成首帧渲染。
+    const frameReady = embed.firstFrameRendered;
     useEffect(() => {
         if (dataReady && frameReady) setGateLifted(true);
     }, [dataReady, frameReady]);

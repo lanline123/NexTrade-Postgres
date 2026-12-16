@@ -7,8 +7,8 @@
  * （页面 10019 实证，2026-11-20 用户报）。
  *
  * 口径：编辑器是管理面、预览必须显示真实价格。父页面（本文件所在的管理
- * 端，管理员登录口径）按页面内各商品来源——与兼容渲染各 Preview 的取数
- * 口径完全一致（useDecorateProductList 同参数）——经管理端商品列表接口
+ * 端，管理员登录口径）按页面内各商品来源取数，与前台 useDecorateProductList
+ * 口径一致（同参数）——经管理端商品列表接口
  * 预取真实价格，只保留价格字段（与后端 price_gate 的 PRICE_KEYS 同名单），
  * 按商品 id 组表，随 decorate-data 的 productData 字段下发；嵌入页在商品
  * 列表响应上按 id 回填被遮罩的价格。价格只走已鉴权的管理端通道，不经
@@ -46,7 +46,7 @@ function idsFromList(list: any[]): Array<string | number> {
         .filter((n) => Number.isFinite(n) && n > 0);
 }
 /**
- * 递归收集模块数据里的全部商品来源，与兼容渲染各 Preview 的取数集合一致：
+ * 递归收集模块数据里的全部商品来源：
  * - 带 productSelectType 的对象（product/product2/productA1/productSlide/
  *   limitedSpecial/newcomerCombo 等模块的 products 配置）；
  * - 带 pruductList 的对象（mixedProductDisplay 的 productGroups 分组等），
@@ -266,4 +266,3 @@ export async function fetchPreviewFeedData(
     }
     return { recordsById };
 }
-
