@@ -3,7 +3,7 @@
     padding: 32rpx;
     background: #fff;
 }
-.popup-title {
+.order-cancel-order-reason-popup-popup-title {
     /* 覆盖 App.vue 全局 .popup-title 的固定高度、行高、左内边距和背景 */
     height: auto;
     padding-left: 0;
@@ -41,7 +41,7 @@
         border-color: var(--general);
     }
 
-    .radio-dot {
+    .order-cancel-order-reason-popup-radio-dot {
         width: 20rpx;
         height: 20rpx;
         border-radius: 50%;
@@ -53,7 +53,7 @@
     gap: 20rpx;
     margin-top: 32rpx;
 }
-.action-button {
+.order-cancel-order-reason-popup-action-button {
     flex: 1;
     height: 80rpx;
     border-radius: 40rpx;
@@ -61,7 +61,7 @@
     line-height: 80rpx;
     border: none;
 }
-.action-button::after {
+.order-cancel-order-reason-popup-action-button::after {
     border: 0;
 }
 .secondary {

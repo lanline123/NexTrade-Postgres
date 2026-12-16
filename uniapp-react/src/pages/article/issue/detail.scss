@@ -1,9 +1,9 @@
 page {
     background-color: #fff;
 }
-.article-center {
+.article-issue-detail-article-center {
     padding: 24rpx;
-    .title {
+    .article-issue-detail-title {
         line-height: 1.5;
         font-weight: 600;
         text-align: left;
@@ -16,7 +16,7 @@ page {
         text-align: center;
         font-size: 24rpx;
     }
-    .content {
+    .article-issue-detail-content {
         padding: 24rpx 12rpx;
         .v-html {
             overflow: hidden;
@@ -33,7 +33,7 @@ page {
         }
     }
 }
-.empty {
+.article-issue-detail-empty {
     color: #999;
     padding: 48rpx 0;
     text-align: center;

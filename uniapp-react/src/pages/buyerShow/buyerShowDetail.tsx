@@ -490,14 +490,14 @@ export default function BuyerShowDetail() {
                     )}
                 </View>
             )}
-            <View className="container">
+            <View className="buyer-show-buyer-show-detail-container">
                 <View className="userBox">
                     <View className="photo">
                         <TigImage src={buyerShowDetailData.buyerPhoto || ""} className="content-image" mode="wid" />
                     </View>
                     <View className="userName">{buyerShowDetailData.buyerName || ""}</View>
                 </View>
-                <View className="content">{buyerShowDetailData.content || ""}</View>
+                <View className="buyer-show-buyer-show-detail-content">{buyerShowDetailData.content || ""}</View>
                 <View className="addTime">
                     {t("发布于")}
                     {buyerShowDetailData.addTime}
@@ -505,7 +505,7 @@ export default function BuyerShowDetail() {
                 <ScrollView scrollX>
                     <View className="productListBox">
                         {(buyerShowDetailData.productList || []).map((item: any, index: number) => (
-                            <View className="productList" key={index} onClick={() => toProductDetail(item)}>
+                            <View className="buyer-show-product-list-productList" key={index} onClick={() => toProductDetail(item)}>
                                 <View className="productListInfo">
                                     <View className="productImg">
                                         <Image
@@ -525,7 +525,7 @@ export default function BuyerShowDetail() {
                                         )}
                                     </View>
                                     <View className="productRight">
-                                        <View className="title">{t(item.productName)}</View>
+                                        <View className="buyer-show-buyer-show-detail-title">{t(item.productName)}</View>
                                         {item.productPrice && <View className="price">¥{item.productPrice}</View>}
                                     </View>
                                 </View>
@@ -540,7 +540,7 @@ export default function BuyerShowDetail() {
                 </View>
             </View>
             <FixedPlaceholder height={isFocus ? "200rpx" : "100rpx"} backgroundColor="#fff">
-                <View className="footer">
+                <View className="buyer-show-add-buyer-show-footer">
                     <View className="input">
                         <Input
                             className="footer-input-inner"
@@ -559,7 +559,7 @@ export default function BuyerShowDetail() {
                     </View>
                     <View className="countBox">
                         <View className="LikeBox" onClick={() => void likeComment()}>
-                            <View className={`iconfont-h5 ${buyerShowDetailData.isLike ? "icon-yiguanzhu" : "icon-guanzhu"}`} />
+                            <View className={`iconfont-h5 ${buyerShowDetailData.isLike ? "buyer-show-buyer-show-detail-icon-yiguanzhu" : "icon-guanzhu"}`} />
                             <View className={`likes${buyerShowDetailData.isLike ? " liked" : ""}`}>
                                 {Number(buyerShowDetailData.likeCount) > 0 ? buyerShowDetailData.likeCount : 0}
                             </View>

@@ -1,12 +1,12 @@
 /* 省市区选择弹层（自旧 components/region/selectRegion.vue 的 scoped 样式平移，:deep 无） */
-/* 旧 scoped 样式在本项目会全局生效，统一收敛到 .select-region-main 下，避免 .content 等通用类名串页 */
+/* 旧 scoped 样式在本项目会全局生效，统一收敛到 .select-region-main 下，避免 .region-select-region-content 等通用类名串页 */
 .select-region-main {
     height: 60vh;
     display: flex;
     flex-direction: column;
 
-    /* 旧 App.vue 全局 .popup-title 视觉（本项目无全局定义，限定在弹层内复刻） */
-    .popup-title {
+    /* 旧 App.vue 全局 .region-select-region-popup-title 视觉（本项目无全局定义，限定在弹层内复刻） */
+    .region-select-region-popup-title {
         font-size: 32rpx;
         font-weight: bold;
         text-align: left;
@@ -16,7 +16,7 @@
         background: #fff;
     }
 
-    .content {
+    .region-select-region-content {
         position: relative;
         flex: 1;
         display: flex;

@@ -89,7 +89,7 @@ export default function TigNavbar({
 
                         <View className="middle">
                             {titleSlot ?? (
-                                <View className="title line1" style={`color: ${color};`}>
+                                <View className="tig-tig-navbar-tig-navbar-title line1" style={`color: ${color};`}>
                                     <Text>{t(title)}</Text>
                                 </View>
                             )}

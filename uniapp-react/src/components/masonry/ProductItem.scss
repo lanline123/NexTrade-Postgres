@@ -43,8 +43,8 @@
     box-sizing: border-box;
 }
 
-.item-li .detail {
-    /* 防购物车明细弹层同名 .detail 的 padding:0 20rpx/height:65vh 全局串扰（原版 scoped 隔离） */
+.item-li .masonry-product-item-detail {
+    /* 防购物车明细弹层同名 .masonry-product-item-detail 的 padding:0 20rpx/height:65vh 全局串扰（原版 scoped 隔离） */
     padding: 0;
     height: auto;
     margin: 0 0 10rpx;
@@ -106,7 +106,7 @@
     }
 }
 
-.activity-box {
+.masonry-product-item-activity-box {
     height: 55rpx;
 }
 
@@ -202,7 +202,7 @@
 
 // ===== 装修配置：文本对齐 / 文字粗细 / 名称行数 =====
 .item-li--align-2 {
-    .detail {
+    .masonry-product-item-detail {
         text-align: center;
     }
 
@@ -212,11 +212,11 @@
     }
 }
 
-.item-li--weight-1 .detail {
+.item-li--weight-1 .masonry-product-item-detail {
     font-weight: normal;
 }
 
-.item-li--name-row-1 .detail {
+.item-li--name-row-1 .masonry-product-item-detail {
     max-height: 40rpx;
     -webkit-line-clamp: 1;
     line-clamp: 1;

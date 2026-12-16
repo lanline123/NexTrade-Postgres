@@ -1,5 +1,5 @@
 /* 自旧 components/storeSearchCard/index.vue <style lang="scss" scoped> 平移（去 scoped、
-   :deep(uni-tig-image) 去除——React 版 TigImage 根节点 .base-image-box 已自带 100% 宽高、
+   :deep(uni-tig-image) 去除——React 版 TigImage 根节点 .store-search-card-base-image-box 已自带 100% 宽高、
    v-bind(tagBg) 改组件内联 style）。 */
 .store-search-card {
     background-color: #fff; /* 无装修时兜底；有 itemBackgroundColor 时由 cardStyle 覆盖 */
@@ -156,7 +156,7 @@
             display: flex;
         }
 
-        .product-item {
+        .store-search-card-product-item {
             flex-shrink: 0;
             width: 156rpx;
 
@@ -180,7 +180,7 @@
                     text-overflow: ellipsis;
                 }
 
-                &.line2 {
+                &.store-search-card-line2 {
                     display: -webkit-box;
                     overflow: hidden;
                     text-overflow: ellipsis;

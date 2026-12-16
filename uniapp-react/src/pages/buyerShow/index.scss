@@ -41,7 +41,7 @@
         z-index: 9;
     }
 
-    .container {
+    .buyer-show-container {
         // 迁移植：旧 #ifdef H5 / APP-PLUS / MP-WEIXIN 的差异由页面 inline style 提供（见 index.tsx containerStyle）
         margin-top: calc(var(--nav-height) + 80rpx);
         box-sizing: border-box;
@@ -87,7 +87,7 @@
     background: #ffffff;
     border-radius: 16rpx;
 
-    .title {
+    .buyer-show-title {
         text-align: center;
         font-weight: bold;
         font-size: 32rpx;
@@ -114,6 +114,6 @@
 }
 
 /* 旧模板中的空态容器（up-empty 由 EmptyBox 承载） */
-.empty-box {
+.buyer-show-empty-box {
     padding-top: 120rpx;
 }

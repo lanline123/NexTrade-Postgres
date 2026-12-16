@@ -511,7 +511,7 @@ export default function BuyerShowPoster({ modelValue, buyerShowId, buyerName, bu
     return (
         <View>
             {/* 生成海报的 canvas（离屏绘制） */}
-            <Canvas id={CANVAS_ID} canvasId={CANVAS_ID} className="canvas-content" />
+            <Canvas id={CANVAS_ID} canvasId={CANVAS_ID} className="buyer-show-components-buyer-show-poster-canvas-content" />
             <Popup
                 visible={modelValue && show}
                 position="center"
@@ -520,7 +520,7 @@ export default function BuyerShowPoster({ modelValue, buyerShowId, buyerName, bu
                 style={{ backgroundColor: "transparent" }}
             >
                 <View
-                    className="poster-box"
+                    className="buyer-show-components-buyer-show-poster-poster-box"
                     onTouchMove={(event) => {
                         event.stopPropagation();
                         (event as any).preventDefault?.();

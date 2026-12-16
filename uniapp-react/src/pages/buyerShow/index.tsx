@@ -229,7 +229,7 @@ export default function BuyerShowIndex() {
                     <View className="tabs">
                         <HorizontalTabs tabs={tabList} currentTab={currentTab} onCurrentTabChange={setCurrentTab} />
                     </View>
-                    <View className="container" style={containerStyle}>
+                    <View className="buyer-show-buyer-show-detail-container" style={containerStyle}>
                         <WaterfallLayout
                             list={buyerShowListData}
                             hasMore={hasMore}
@@ -260,7 +260,7 @@ export default function BuyerShowIndex() {
                     <LoadingBox modelValue={isLoadMore} page={filterParamsRef.current.page} length={buyerShowListData.length} />
                 </View>
                 {!isLoading && total === 0 && (
-                    <View className="empty-box">
+                    <View className="buyer-show-empty-box">
                         <EmptyBox icon="salesman/no_order.png" text={t("暂无数据")} />
                     </View>
                 )}

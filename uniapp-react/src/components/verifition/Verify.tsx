@@ -70,8 +70,8 @@ const Verify = forwardRef<{ show: () => void; refresh: () => void }, Props>(func
                 setVisible(false);
             }}
         >
-            <View className="content">
-                <Text className="title">{t("请完成安全验证")}</Text>
+            <View className="verifition-verify-content">
+                <Text className="verifition-verify-title">{t("请完成安全验证")}</Text>
                 {visible && (
                     // 原 VerifySlide type="2"：旧组件未声明该 prop（走 $attrs），无实际作用，不透传
                     <VerifySlide

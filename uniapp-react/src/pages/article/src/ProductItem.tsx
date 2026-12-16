@@ -94,9 +94,9 @@ export default function ArticleProductItem({ productIds = [] }: Props) {
     }, [productIds]);
 
     return (
-        <View className="productList">
+        <View className="article-product-item-productList">
             {productList.map((product, index) => (
-                <View className="product-item" key={index}>
+                <View className="article-product-item-product-item" key={index}>
                     <View className="content-item" onClick={() => handleLink(product.productId)}>
                         <View className="product-item-left">
                             <TigImage className="product-item-img" src={pickPic(product)} />
@@ -109,7 +109,7 @@ export default function ArticleProductItem({ productIds = [] }: Props) {
                             )}
                         </View>
                         <View className="product-item-right">
-                            <View className="product-item-title line2">{product.productName}</View>
+                            <View className="product-item-title article-product-item-line2">{product.productName}</View>
                             <View className="product-item-price-box">
                                 <View className="product-item-price">
                                     <FormatPrice displayPrice

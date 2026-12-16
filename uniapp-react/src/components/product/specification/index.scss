@@ -11,14 +11,14 @@
     width: 100%;
     display: flex;
     position: relative;
-    .line,
+    .product-specification-line,
     .subline {
         position: absolute;
         width: 50%;
         height: 4rpx;
         background-color: var(--general);
     }
-    .line {
+    .product-specification-line {
         top: 0;
     }
     .subline {
@@ -63,7 +63,7 @@
         .left {
             font-size: 24rpx;
             flex: 1;
-            .title {
+            .product-specification-title {
                 padding-bottom: 6rpx;
                 padding-right: 40rpx;
             }
@@ -74,7 +74,7 @@
                 color: #c1c1c1;
                 align-items: center;
                 height: 35rpx;
-                .line {
+                .product-specification-line {
                     width: 2rpx;
                     height: 100%;
                     background-color: #dadada;
@@ -137,7 +137,7 @@
             border-radius: 20rpx;
             overflow: hidden;
 
-            .product-status-box {
+            .product-specification-product-status-box {
                 position: absolute;
                 left: 0;
                 top: 0;
@@ -194,7 +194,7 @@
                 font-size: 36rpx;
                 margin-bottom: 10rpx;
             }
-            .name {
+            .product-specification-name {
                 color: #c3c0c0;
                 font-size: 24rpx;
             }
@@ -241,7 +241,7 @@
                     background: transparent;
                 }
 
-                .name {
+                .product-specification-name {
                     position: relative;
                     top: -8rpx;
                     color: #666;
@@ -288,7 +288,7 @@
     .product-info .info {
         justify-content: flex-start;
 
-        .name {
+        .product-specification-name {
             top: 0;
             margin-top: 8rpx;
         }

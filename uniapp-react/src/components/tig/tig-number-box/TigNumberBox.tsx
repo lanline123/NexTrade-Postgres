@@ -108,7 +108,7 @@ export default function TigNumberBox({
     return (
         <View className={`u-number-box ${disabled ? "u-number-box--disabled" : ""}`}>
             <View
-                className={`u-number-box__minus u-number-box__btn ${Number(value) <= Number(min) ? "u-number-box__btn--disabled" : ""}`}
+                className={`u-number-box__minus u-number-box__btn ${Number(wholesale-wholesale-cart-stepper-value) <= Number(min) ? "u-number-box__btn--disabled" : ""}`}
                 style={{ width: `${buttonWidth}px`, height: `${buttonSize}px` }}
                 onClick={handleMinus}
             >
@@ -127,7 +127,7 @@ export default function TigNumberBox({
                 onBlur={handleBlur}
             />
             <View
-                className={`u-number-box__plus u-number-box__btn ${Number(value) >= Number(max) ? "u-number-box__btn--disabled" : ""}`}
+                className={`u-number-box__plus u-number-box__btn ${Number(wholesale-wholesale-cart-stepper-value) >= Number(max) ? "u-number-box__btn--disabled" : ""}`}
                 style={{ width: `${buttonWidth}px`, height: `${buttonSize}px` }}
                 onClick={handlePlus}
             >

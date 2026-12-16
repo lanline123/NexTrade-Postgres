@@ -141,7 +141,7 @@ page {
     top: 37rpx;
     left: 22rpx;
 }
-.index .specialArea .name {
+.index .specialArea .activity-name {
     font-size: 30rpx;
     color: #fff;
 }
@@ -168,35 +168,35 @@ page {
     top: 23rpx;
     left: 28rpx;
 }
-.index .wrapper .title {
+.index .wrapper .activity-title {
     border-top: 1rpx solid #eee;
     padding-top: 34rpx;
     margin: 0 30rpx;
 }
-.index .wrapper .title .text {
+.index .wrapper .activity-title .text {
     font-size: 24rpx;
     color: #999;
     width: 530rpx;
 }
-.index .wrapper .title .text .name {
+.index .wrapper .activity-title .text .activity-name {
     color: #282828;
     font-size: 30rpx;
     font-weight: bold;
     margin-bottom: 5rpx;
     position: relative;
 }
-.index .wrapper .title .text .name .new {
+.index .wrapper .activity-title .text .activity-name .new {
     position: absolute;
     top: 2rpx;
     left: 130rpx;
     font-size: 16rpx;
     font-weight: bold;
 }
-.index .wrapper .title .more {
+.index .wrapper .activity-title .more {
     font-size: 26rpx;
     color: #333;
 }
-.index .wrapper .title .more .iconfont {
+.index .wrapper .activity-title .more .iconfont {
     margin-left: 9rpx;
     font-size: 26rpx;
     vertical-align: 3rpx;
@@ -280,21 +280,21 @@ page {
     color: #fff;
     margin-top: 15rpx;
 }
-.index .hotList .hot-bg .title {
+.index .hotList .hot-bg .activity-title {
     height: 87rpx;
 }
-.index .hotList .hot-bg .title .text {
+.index .hotList .hot-bg .activity-title .text {
     width: 575rpx;
 }
-.index .hotList .hot-bg .title .text .label {
+.index .hotList .hot-bg .activity-title .text .label {
     font-size: 30rpx;
     font-weight: bold;
     margin-right: 20rpx;
 }
-.index .hotList .hot-bg .title .more {
+.index .hotList .hot-bg .activity-title .more {
     font-size: 26rpx;
 }
-.index .hotList .hot-bg .title .more .iconfont {
+.index .hotList .hot-bg .activity-title .more .iconfont {
     font-size: 25rpx;
     vertical-align: 2rpx;
     margin-left: 10rpx;
@@ -333,7 +333,7 @@ page {
     top: 7rpx;
     left: 7rpx;
 }
-.index .hotList .list .item .name {
+.index .hotList .list .item .activity-name {
     font-size: 26rpx;
     color: #282828;
     margin-top: 12rpx;
@@ -756,36 +756,36 @@ page {
 .goods-box-content .product-list {
     padding: 20rpx 0;
 }
-.goods-box-content .product-list .product-item {
+.goods-box-content .product-list .activity-product-item {
     display: inline-block;
     width: 30%;
     font-size: 28rpx;
     vertical-align: top;
 }
-.goods-box-content .product-list .product-item.last {
+.goods-box-content .product-list .activity-product-item.last {
     width: 66rpx;
     margin: 0;
 }
-.goods-box-content .product-list .product-item .product-box {
+.goods-box-content .product-list .activity-product-item .product-box {
     display: block;
     width: 100%;
 }
-.goods-box-content .product-list .product-item .product-box .pic-wrap {
+.goods-box-content .product-list .activity-product-item .product-box .pic-wrap {
     background-color: #fff;
     padding: 16rpx;
 }
-.goods-box-content .product-list .product-item .product-box .pic-wrap .pic {
+.goods-box-content .product-list .activity-product-item .product-box .pic-wrap .pic {
     position: relative;
     background-size: 120rpx auto;
 }
-.goods-box-content .product-list .product-item .product-box .pic-wrap .pic image {
+.goods-box-content .product-list .activity-product-item .product-box .pic-wrap .pic image {
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
     height: 100%;
 }
-.goods-box-content .product-list .product-item .product-box .pic-wrap .pic .tag {
+.goods-box-content .product-list .activity-product-item .product-box .pic-wrap .pic .tag {
     font-size: 20rpx;
     color: #fff;
     background: #f23030;
@@ -800,20 +800,20 @@ page {
     height: 24rpx;
     border-radius: 14rpx 4rpx 14rpx 4rpx;
 }
-.goods-box-content .product-list .product-item .product-box .pic-wrap .pic::after {
+.goods-box-content .product-list .activity-product-item .product-box .pic-wrap .pic::after {
     content: "";
     display: block;
     width: 100%;
     padding-top: 100%;
 }
-.goods-box-content .product-list .product-item .product-box .price-box {
+.goods-box-content .product-list .activity-product-item .product-box .price-box {
     display: -webkit-box;
     display: -webkit-flex;
     display: -ms-flexbox;
     display: flex;
     padding-top: 20rpx;
 }
-.goods-box-content .product-list .product-item .product-box .now-price {
+.goods-box-content .product-list .activity-product-item .product-box .now-price {
     -webkit-box-flex: 1;
     -webkit-flex: 1;
     -ms-flex: 1;
@@ -822,22 +822,22 @@ page {
     overflow: hidden;
     text-align: center;
 }
-.goods-box-content .product-list .product-item .product-box .now-price .price {
+.goods-box-content .product-list .activity-product-item .product-box .now-price .price {
     font-size: 24rpx;
 }
-.goods-box-content .product-list .product-item .product-box .market-price {
+.goods-box-content .product-list .activity-product-item .product-box .market-price {
     font-size: 20rpx;
     color: #999;
 }
-.goods-box-content .product-list .product-item .product-box .reference {
+.goods-box-content .product-list .activity-product-item .product-box .reference {
     text-align: center;
     overflow: hidden;
 }
-.goods-box-content .product-list .product-item .product-box .reference .jayemart-buy {
+.goods-box-content .product-list .activity-product-item .product-box .reference .jayemart-buy {
     width: 45rpx;
     height: 45rpx;
 }
-.goods-box-content .product-list .product-item .product-box .reference .jayemart-buy image {
+.goods-box-content .product-list .activity-product-item .product-box .reference .jayemart-buy image {
     width: 100%;
     height: 100%;
 }
@@ -929,7 +929,7 @@ page {
     color: #fff;
     position: relative;
 }
-.index .special-mod .special-mod-con .cat-default-tit .name {
+.index .special-mod .special-mod-con .cat-default-tit .activity-name {
     color: #fff;
     padding: 16rpx 10rpx 0 20rpx;
     display: block;
@@ -939,7 +939,7 @@ page {
     font-size: 26rpx;
     font-weight: bold;
 }
-.index .special-mod .special-mod-con .cat-default-tit .name text {
+.index .special-mod .special-mod-con .cat-default-tit .activity-name text {
     position: absolute;
     left: 0;
     top: 22rpx;
@@ -991,7 +991,7 @@ page {
 .home-bar-live {
     display: flex;
 }
-.home-bar-live .line {
+.home-bar-live .activity-line {
     height: 30rpx;
     border-left: 1rpx solid #ddd;
     position: absolute;
@@ -1067,7 +1067,7 @@ page {
     z-index: 3;
     color: #fff;
 }
-.live-list .live-item .live-content .title {
+.live-list .live-item .live-content .activity-title {
     font-size: 22rpx;
     padding-left: 15rpx;
     padding-bottom: 10rpx;
@@ -1076,7 +1076,7 @@ page {
     padding-right: 20rpx;
     overflow: hidden;
 }
-.live-list .live-item .live-content .name {
+.live-list .live-item .live-content .activity-name {
     font-size: 22rpx;
     padding-left: 15rpx;
 }
@@ -1149,7 +1149,7 @@ page {
     background: #fff;
     z-index: 1;
 }
-.homeTopBar .title-box .title {
+.homeTopBar .title-box .activity-title {
     height: 120rpx;
     line-height: 60rpx;
     text-align: center;
@@ -1157,26 +1157,26 @@ page {
     font-size: 24rpx;
     flex: 1;
 }
-.homeTopBar .title-box .title .text-fit {
+.homeTopBar .title-box .activity-title .text-fit {
     white-space: nowrap;
 }
-.homeTopBar .title-box .title:last-child {
+.homeTopBar .title-box .activity-title:last-child {
     margin-right: 0;
 }
-.homeTopBar .title-box .title .name {
+.homeTopBar .title-box .activity-title .activity-name {
     color: #333;
 }
-.homeTopBar .title-box .title.current .name {
+.homeTopBar .title-box .activity-title.current .activity-name {
     color: #f23030;
     font-size: 120% !important;
     font-weight: 500;
 }
-.homeTopBar .title-box .title .desc {
+.homeTopBar .title-box .activity-title .desc {
     font-size: 20rpx;
     height: 40rpx;
     line-height: 40rpx;
 }
-.homeTopBar .title-box .title.current .desc {
+.homeTopBar .title-box .activity-title.current .desc {
     background: linear-gradient(to right, #f23030, #f23030);
     color: #fff;
     border-radius: 0 20rpx 20rpx 20rpx;
@@ -1219,7 +1219,7 @@ page {
     font-size: 24rpx;
 }
 
-.empty-box {
+.activity-empty-box {
     height: 500rpx;
     padding-bottom: 200rpx;
     display: flex;

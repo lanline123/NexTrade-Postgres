@@ -184,16 +184,16 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
             style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
         >
             <View className="reschedule-popup">
-                <View className="popup-title">{kind === "reservation" ? t("修改预约时间") : t("修改自提时间")}</View>
+                <View className="order-cancel-order-reason-popup-popup-title">{kind === "reservation" ? t("修改预约时间") : t("修改自提时间")}</View>
                 {currentText ? (
                     <View className="current-text">
                         {t("当前时间")}：{currentText}
                     </View>
                 ) : null}
                 {loading ? (
-                    <View className="empty-text">{t("加载中")}</View>
+                    <View className="order-reschedule-popup-empty-text">{t("加载中")}</View>
                 ) : dates.length === 0 ? (
-                    <View className="empty-text">{t("暂无可改约时段")}</View>
+                    <View className="order-reschedule-popup-empty-text">{t("暂无可改约时段")}</View>
                 ) : (
                     <>
                         <ScrollView scrollX className="date-row">
@@ -232,7 +232,7 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
                 )}
                 <View className="popup-actions">
                     <View
-                        className="action-button secondary"
+                        className="order-cancel-order-reason-popup-action-button secondary"
                         onClick={() => {
                             if (!submittingRef.current) setShow(false);
                         }}
@@ -240,7 +240,7 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
                         {t("取消")}
                     </View>
                     <View
-                        className={`action-button primary${!selected || submitting ? " action-button--disabled" : ""}`}
+                        className={`order-cancel-order-reason-popup-action-button primary${!selected || submitting ? " action-button--disabled" : ""}`}
                         onClick={() => void submit()}
                     >
                         {t("确定")}

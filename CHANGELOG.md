@@ -1,3 +1,10 @@
+## 2026-12-16 uniapp H5 类名撞车全量收敛 + CI 门禁
+
+### 变更
+
+- **裸类名撞车全量改唯一前缀**【原版有·我方改口径】：全站 458 个 SCSS 复扫，裸单类选择器在多文件定义且声明互异的撞车 122 个（购物车 `.detail`、商详 `.activity-box`、结算 `.popup-content` 三处炸点，`.btn-box` 27 文件为首的通用类，四活动标题与入驻表单同名类均在内）。116 个类按定义文件路径加唯一前缀改名（如 `cart-detail-detail`），定义、嵌套引用、className/placeholderClass 用法与测试选择器同步；第三方覆盖类（uni-/u-/van-/nut-/iconfont/tig-）与 navigator-hover 白名单保留。改后复扫 differing 裸撞车只剩白名单。
+- **CI 门禁防复发**【我方新增】：新增 `uniapp-react/scripts/check-class-collisions.py`（同口径检测，npm `check:class-names`），挂入 frontend-pr-checks 的 h5 job，push/PR 触 uniapp-react 时先跑，撞车即红。
+
 ## 2026-12-16 uniapp 猜你喜欢卡片商品名缩进修复
 
 ### 变更

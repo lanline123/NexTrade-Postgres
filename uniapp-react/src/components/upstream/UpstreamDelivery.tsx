@@ -49,7 +49,7 @@ export default function UpstreamDelivery({ orderId }: { orderId: number }) {
     };
 
     return (
-        <View className="upstream-delivery card-space">
+        <View className="upstream-delivery user-order-info-card-space">
             <View className="upstream-delivery__title">{t("上游货源交付")}</View>
             {rows.map((row, index) => {
                 const kind = upstreamStatusKind(row.status, row);

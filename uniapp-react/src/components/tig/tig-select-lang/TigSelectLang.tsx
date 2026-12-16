@@ -121,7 +121,7 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
                 onClose={() => setShow(false)}
                 style={{ backgroundColor: "#fff" } as React.CSSProperties}
             >
-                <View className="lang-content">
+                <View className="tig-tig-select-lang-tig-select-lang-lang-content">
                     <View className="lang-list">
                         <View className="lang-title">{t("选择语言")}</View>
                         {/* 旧 up-radio-group placement="column" icon-placement="right" → 自绘单选列表（label 左 / 圆点右） */}

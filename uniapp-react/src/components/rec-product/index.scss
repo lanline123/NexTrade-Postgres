@@ -4,14 +4,14 @@
     background: #fff;
     border-radius: 18rpx;
 
-    .title {
+    .rec-product-title {
         display: flex;
         flex-wrap: nowrap;
         height: 100rpx;
         line-height: 100rpx;
         justify-content: space-between;
 
-        .bg {
+        .rec-product-bg {
             width: 400rpx;
             background-image: url("https://demo.nextrade.cn/static/mini/images/user/qiandao/3.png");
             background-repeat: no-repeat;
@@ -65,7 +65,7 @@
                 pointer-events: none;
             }
 
-            .name {
+            .rec-product-name {
                 padding: 0 30rpx;
                 height: 40rpx;
                 line-height: 40rpx;

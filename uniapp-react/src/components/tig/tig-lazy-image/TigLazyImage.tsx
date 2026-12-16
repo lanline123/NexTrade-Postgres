@@ -100,11 +100,11 @@ export default function TigLazyImage({ src = "", mode = "widthFix", threshold = 
 
     return (
         <View className="tig-lazy-image" ref={rootRef as any}>
-            <View className={`base-image-box base-image-box${elUid}`}>
+            <View className={`tig-tig-lazy-image-tig-lazy-image-base-image-box tig-tig-lazy-image-tig-lazy-image-base-image-box${elUid}`}>
                 {!isError && show && (
                     <Image className={`base-image ${!isLoading ? "loading-end" : ""}`} src={srcData} mode={mode as any} onLoad={handleLoad} onError={handleError} />
                 )}
-                {!isLoading && isError && <Image className="base-image empty" src={staticResource("common/empty-img-bg3.png")} mode={mode as any} />}
+                {!isLoading && isError && <Image className="base-image tig-tig-lazy-image-tig-lazy-image-empty" src={staticResource("common/empty-img-bg3.png")} mode={mode as any} />}
                 {!isLoadingEnd && !isError && (
                     <View className="base-skeleton shan">
                         <View className="block" />

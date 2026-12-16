@@ -24,7 +24,7 @@ export default function ShopListEmpty({ text }: Props) {
     return (
         <View className="empty-container shop-empty-bHcyMjgydWI">
             <Image className="empty-image" src={staticResource("empty/emptyProduct.png")} mode="aspectFit" />
-            <Text className="empty-text">{text}</Text>
+            <Text className="shop-list-empty-empty-text">{text}</Text>
             <TigButton2 className="empty-btn" onClick={toHomePage}>
                 {t("返回首页")}
             </TigButton2>

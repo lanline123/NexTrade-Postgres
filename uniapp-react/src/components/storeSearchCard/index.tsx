@@ -166,7 +166,7 @@ export default function StoreSearchCard({
     const themeColorValue = themeColor || "var(--general)";
     const themeTextStyle = { color: themeColorValue };
 
-    const productNameRowClass = Number(productNameRow) === 2 ? "line2" : "line1";
+    const productNameRowClass = Number(productNameRow) === 2 ? "store-search-card-line2" : "line1";
 
     const [isCollect, setIsCollect] = useState<boolean>(Boolean(store.collectShop));
     const [collectLoading, setCollectLoading] = useState(false);
@@ -324,7 +324,7 @@ export default function StoreSearchCard({
                 <ScrollView className={`product-scroll${bare ? " product-scroll--align-info" : ""}`} scrollX showScrollbar={false}>
                     <View className="product-row" style={{ columnGap: productGapStyle }}>
                         {productList.map((item) => (
-                            <View className="product-item" key={item.productId} onClick={(e) => handleToProduct(item, e)}>
+                            <View className="store-search-card-product-item" key={item.productId} onClick={(e) => handleToProduct(item, e)}>
                                 <View className="product-image" style={productImageStyle as CSSProperties}>
                                     <TigImage src={pickPic(item as any)} mode="aspectFill" />
                                 </View>

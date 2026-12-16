@@ -3,7 +3,7 @@
     padding: 40rpx 0;
 }
 
-.comment-item {
+.buyer-show-buyer-show-compnents-comment-list-comment-item {
     margin-bottom: 40rpx;
     padding-bottom: 30rpx;
     border-bottom: 1rpx solid #f0f0f0;
@@ -185,7 +185,7 @@
     }
 }
 
-.reply-item {
+.buyer-show-buyer-show-compnents-comment-list-reply-item {
     margin-bottom: 30rpx;
 
     &:last-child {
@@ -193,7 +193,7 @@
     }
 }
 
-.reply-main {
+.buyer-show-buyer-show-compnents-comment-list-reply-main {
     display: flex;
     gap: 15rpx;
 }
@@ -274,6 +274,6 @@
     margin-left: 10rpx;
 }
 
-.icon-yiguanzhu {
+.buyer-show-buyer-show-compnents-comment-list-icon-yiguanzhu {
     color: var(--general) !important;
 }

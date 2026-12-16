@@ -84,7 +84,7 @@ export default function MyBuyerShowList() {
     return (
         <TigLayout title={t("我的买家秀")}>
             <View className="buyerShowBox">
-                <View className="container" style={{ marginTop: "calc(var(--nav-height))" }}>
+                <View className="buyer-show-buyer-show-detail-container" style={{ marginTop: "calc(var(--nav-height))" }}>
                     <WaterfallLayout
                         list={myListData}
                         hasMore
@@ -108,12 +108,12 @@ export default function MyBuyerShowList() {
                 <LoadingBox modelValue={isLoadMore} page={filterParamsRef.current.page} length={myListData.length} />
             </View>
             {!hasToken && (
-                <View className="empty-box" onClick={handleLogin}>
+                <View className="buyer-show-empty-box" onClick={handleLogin}>
                     <EmptyBox icon="salesman/no_order.png" text={t("请先登录后查看我的买家秀")} />
                 </View>
             )}
             {hasToken && !isLoading && total === 0 && (
-                <View className="empty-box">
+                <View className="buyer-show-empty-box">
                     <EmptyBox icon="salesman/no_order.png" text={t("暂无买家秀")} />
                 </View>
             )}

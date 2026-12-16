@@ -4,7 +4,7 @@
 }
 
 /* 旧 tig-fixed-placeholder + tig-button2 等价补充样式 */
-.btn-fixed-placeholder {
+.address-list-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -14,12 +14,12 @@
     padding-bottom: var(--safe-bottom, 0);
 }
 
-.btn-placeholder {
+.address-list-btn-placeholder {
     height: 123rpx;
     width: 100%;
 }
 
-.btn-box {
+.address-list-btn-box {
     padding: 25rpx;
 
     .btn {
@@ -120,7 +120,7 @@
                     word-break: break-word;
                 }
 
-                .name {
+                .address-list-name {
                     margin-right: 10rpx;
                 }
 
@@ -230,7 +230,7 @@
     }
 }
 /* 【批次D · 小程序一键获取收货地址】列表页微信导入按钮（仅 weapp 渲染） */
-.btn-box {
+.address-list-btn-box {
     .btn--wechat {
         background-color: #07c160;
         margin-bottom: 20rpx;

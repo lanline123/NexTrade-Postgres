@@ -196,14 +196,14 @@ export default function AddBuyerShow() {
                         <View className="form-value">
                             <View className="textarea-box">
                                 <Textarea
-                                    className="form-textarea"
+                                    className="buyer-show-add-buyer-show-form-textarea"
                                     value={form.content}
                                     maxlength={500}
                                     placeholder={t("请输入内容（必填）")}
                                     placeholderStyle={convertInlineRpx("background-color: #FAFAFA; padding: 0; color: #9A9A9A; font-size: 24rpx;")}
                                     onInput={(event) => setForm((prev) => ({ ...prev, content: event.detail.value }))}
                                 />
-                                <Text className="textarea-count">{form.content.length}/500</Text>
+                                <Text className="buyer-show-add-buyer-show-textarea-count">{form.content.length}/500</Text>
                             </View>
                         </View>
                     </View>
@@ -224,7 +224,7 @@ export default function AddBuyerShow() {
                 </View>
             </View>
             <FixedPlaceholder height="120rpx" backgroundColor="#fff">
-                <View className="footer">
+                <View className="buyer-show-add-buyer-show-footer">
                     <TigButton2 theme onClick={handleClick}>
                         {t("发布")}
                     </TigButton2>

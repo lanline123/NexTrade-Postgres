@@ -21,16 +21,16 @@ export default function LoadingBox({ modelValue, page, length, color = "", finis
     void color;
     if (modelValue && (page > 1 || showFirstPage)) {
         return (
-            <View className="loading-box">
+            <View className="loading-box-loading-box">
                 <View className="bottomLoading">
-                    <Image lazyLoad className="loading" src={staticResource("common/loading.gif")} />
+                    <Image lazyLoad className="loading-box-loading" src={staticResource("common/loading.gif")} />
                 </View>
             </View>
         );
     }
     if (finished && !modelValue && length > 0) {
         return (
-            <View className="loading-box">
+            <View className="loading-box-loading-box">
                 <View className="finished-text">没有更多了</View>
             </View>
         );

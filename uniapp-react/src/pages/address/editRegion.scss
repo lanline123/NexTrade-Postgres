@@ -251,7 +251,7 @@
     }
 }
 
-.btn-box {
+.address-edit-region-btn-box {
     padding: 25rpx;
     font-weight: 600;
 
@@ -273,7 +273,7 @@
 }
 
 /* 旧 tig-fixed-placeholder 等价外壳与占位 */
-.btn-fixed-placeholder {
+.address-edit-region-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -283,7 +283,7 @@
     padding-bottom: var(--safe-bottom, 0);
 }
 
-.btn-placeholder {
+.address-edit-region-btn-placeholder {
     height: 123rpx;
     width: 100%;
 }

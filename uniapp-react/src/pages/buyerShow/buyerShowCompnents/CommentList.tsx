@@ -188,7 +188,7 @@ export default function CommentList({
         <View className="comment-list">
             {/* 评论列表 */}
             {comments.map((comment, index) => (
-                <View className="comment-item" key={index}>
+                <View className="buyer-show-buyer-show-compnents-comment-list-comment-item" key={index}>
                     {/* 主评论 */}
                     <View className="comment-main">
                         {/* 用户头像 */}
@@ -209,7 +209,7 @@ export default function CommentList({
                                     ) : null}
                                 </View>
                                 <View className="action-item" onClick={() => likeComment(comment)}>
-                                    <Text className={`iconfont-h5 ${comment.isLike ? "icon-yiguanzhu" : "icon-guanzhu"}`} />
+                                    <Text className={`iconfont-h5 ${comment.isLike ? "buyer-show-buyer-show-compnents-comment-list-icon-yiguanzhu" : "icon-guanzhu"}`} />
                                     <Text className={`like-count${comment.isLike ? " liked" : ""}`}>
                                         {(comment.likeCount || 0) > 0 ? comment.likeCount : ""}
                                     </Text>
@@ -248,8 +248,8 @@ export default function CommentList({
                     {comment.replies && comment.replies.length > 0 && comment.showAllReplies && (
                         <View className="replies-list">
                             {comment.replies.map((reply: any, replyIndex: number) => (
-                                <View className="reply-item" key={replyIndex}>
-                                    <View className="reply-main">
+                                <View className="buyer-show-buyer-show-compnents-comment-list-reply-item" key={replyIndex}>
+                                    <View className="buyer-show-buyer-show-compnents-comment-list-reply-main">
                                         <View className="user-userPhoto">
                                             <TigImage src={reply.userPhoto || ""} className="userPhoto-img small" mode="aspectFill" />
                                         </View>
@@ -265,7 +265,7 @@ export default function CommentList({
                                                     ) : null}
                                                 </View>
                                                 <View className="action-item" onClick={() => likeReply(comment, reply)}>
-                                                    <Text className={`iconfont-h5 ${reply.isLike ? "icon-yiguanzhu" : "icon-guanzhu"}`} />
+                                                    <Text className={`iconfont-h5 ${reply.isLike ? "buyer-show-buyer-show-compnents-comment-list-icon-yiguanzhu" : "icon-guanzhu"}`} />
                                                     <Text className={`like-count${reply.isLike ? " liked" : ""}`}>
                                                         {(reply.likeCount || 0) > 0 ? reply.likeCount : ""}
                                                     </Text>

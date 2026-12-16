@@ -1,5 +1,5 @@
 /* 自旧 components/shopListEmpty/index.vue <style scoped lang="scss"> 原样拷出，去 scoped。
-   元素选择器 text 保留并补 .empty-text（Taro H5 端 Text 渲染为非 text 标签，元素选择器可能不命中）。 */
+   元素选择器 text 保留并补 .shop-list-empty-empty-text（Taro H5 端 Text 渲染为非 text 标签，元素选择器可能不命中）。 */
 .empty-container {
     padding-top: 150rpx;
     display: flex;
@@ -12,7 +12,7 @@
         flex-shrink: 0;
     }
     text,
-    .empty-text {
+    .shop-list-empty-empty-text {
         font-size: 28rpx;
         color: #999;
     }

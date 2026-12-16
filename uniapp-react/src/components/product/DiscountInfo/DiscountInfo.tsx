@@ -53,7 +53,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                             <FormatPrice showText={false} isBottom={false} {...priceMode} priceData={(total as any).productAmount} />
                         </View>
                     </View>
-                    <View className="line" />
+                    <View className="product-discount-info-discount-info-line" />
                     {/* serviceFee 以 Number(...)>0 单独成门：原 `x && x>0 &&` 链在 x 为数字 0 时会漏渲染文本「0」
                         （原版 Vue v-if 无此问题，React 直译引入）；线上金额为字符串时两式等价，渲染口径不变 */}
                     {Number((total as any).serviceFee) > 0 && (
@@ -89,7 +89,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                             </View>
                         </View>
                     )}
-                    <View className="line" />
+                    <View className="product-discount-info-discount-info-line" />
                     <View className="discount-item-box discount-total">
                         <View className="item-label fontWeight">{t("合计")}</View>
                         <View className="item-value">

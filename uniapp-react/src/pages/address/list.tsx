@@ -352,7 +352,7 @@ export default function AddressList() {
                         <View className="address-item-content" onClick={() => handleSelectAddress(item)}>
                             <View className="address-item-middle">
                                 <View className="user-info">
-                                    <View className="name">{item.consignee}</View>
+                                    <View className="address-list-name">{item.consignee}</View>
                                     {item.isDefault === 1 && <View className="default-badge">{t("默认")}</View>}
                                     {item.addressTag && <View className="address-tag">{item.addressTag}</View>}
                                     <View className="phone">{displayMobile(item)}</View>
@@ -411,7 +411,7 @@ export default function AddressList() {
                         <View className="address-item-content" onClick={() => handleSelectAddress(item)}>
                             <View className="address-item-middle">
                                 <View className="user-info">
-                                    <View className="name">{item.consignee}</View>
+                                    <View className="address-list-name">{item.consignee}</View>
                                     {item.isDefault === 1 && <View className="default-badge">{t("默认")}</View>}
                                     {item.addressTag && <View className="address-tag">{item.addressTag}</View>}
                                     <View className="phone">{displayMobile(item)}</View>
@@ -458,8 +458,8 @@ export default function AddressList() {
 
             {/* 旧 tig-fixed-placeholder + tig-button2（style="height: 88rpx"）→ 固定底栏 + 等高占位（等价重写） */}
             {/* TODO(MIGRATION)：tig-button2 尚无 React 版，按主题色实底按钮等价重写 */}
-            <View className="btn-fixed-placeholder">
-                <View className="btn-box">
+            <View className="address-edit-region-btn-fixed-placeholder">
+                <View className="address-edit-region-btn-box">
                     {/* 【批次D】微信收货地址快捷导入：仅小程序端渲染，H5 不出现 */}
                     {process.env.TARO_ENV === "weapp" && (
                         <View className="btn btn--wechat" style="height: 88rpx" onClick={() => void handleImportWechatAddress()}>
@@ -472,7 +472,7 @@ export default function AddressList() {
                     </View>
                 </View>
             </View>
-            <View className="btn-placeholder" />
+            <View className="address-edit-region-btn-placeholder" />
 
             <TigLoadingPage modelValue={isLoading} />
         </TigLayout>

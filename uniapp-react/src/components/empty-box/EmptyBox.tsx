@@ -45,7 +45,7 @@ export default function EmptyBox({
 
     return (
         <View
-            className={`empty-box empty-shell-aGZ0dzIyODI${centerContent ? " empty-box--center-content" : ""}`}
+            className={`empty-box-empty-box-empty-box empty-shell-aGZ0dzIyODI${centerContent ? " empty-box--center-content" : ""}`}
             style={{ height: convertInlineRpx(height), background }}
         >
             <View className="empty-icon">
@@ -56,7 +56,7 @@ export default function EmptyBox({
                     style={{ width: convertInlineRpx(iconWidth), height: convertInlineRpx(iconHeight) }}
                 />
             </View>
-            <View className="empty-text">{displayText}</View>
+            <View className="empty-box-empty-box-empty-text">{displayText}</View>
             {actionText && onAction ? (
                 <View className="empty-action">
                     <TigButton2 theme onClick={onAction}>

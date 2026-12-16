@@ -1,4 +1,4 @@
-.article-center {
+.article-news-list-article-center {
     min-height: calc(100vh - var(--nav-height) - var(--safe-bottom, 0));
     padding: 24rpx;
     box-sizing: border-box;
@@ -102,7 +102,7 @@
     display: inline-block;
     padding: 0 16rpx;
 }
-.empty {
+.article-news-list-empty {
     color: #999;
     padding: 48rpx 0;
     text-align: center;

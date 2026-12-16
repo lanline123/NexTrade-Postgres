@@ -1078,8 +1078,8 @@ export default function EditRegion() {
                 </View>
 
                 {/* 旧 tig-fixed-placeholder + tig-button2（style="height: 73rpx"）→ 固定底栏 + 等高占位 */}
-                <View className="btn-fixed-placeholder">
-                    <View className="btn-box">
+                <View className="address-edit-region-btn-fixed-placeholder">
+                    <View className="address-edit-region-btn-box">
                         <View
                             className={`btn${isLoading ? " is-loading" : ""}`}
                             style="height: 88rpx"
@@ -1092,7 +1092,7 @@ export default function EditRegion() {
                         </View>
                     </View>
                 </View>
-                <View className="btn-placeholder" />
+                <View className="address-edit-region-btn-placeholder" />
             </TigLayout>
 
             <SelectRegion

@@ -94,7 +94,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
         >
             <View className="comment-sheet" style={sheetStyle}>
                 <View className="sheet-header">
-                    <Text className="title">{isOverseas() ? t("共{0}条评论", { 0: displayTotal }) : `共${displayTotal}条评论`}</Text>
+                    <Text className="buyer-show-components-comment-sheet-title">{isOverseas() ? t("共{0}条评论", { 0: displayTotal }) : `共${displayTotal}条评论`}</Text>
                     <View className="close" onClick={() => onShowChange?.(false)}>
                         <View className="iconfont-h5 icon-chacha close-icon" />
                     </View>
@@ -115,7 +115,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                                         ) : null}
                                     </View>
                                     <View className="c-like" onClick={() => handleLike(item)}>
-                                        <View className={`iconfont-h5 c-like-icon ${item.isLike ? "icon-yiguanzhu is-like" : "icon-guanzhu"}`} />
+                                        <View className={`iconfont-h5 c-like-icon ${item.isLike ? "buyer-show-buyer-show-compnents-comment-list-icon-yiguanzhu is-like" : "icon-guanzhu"}`} />
                                         <Text className="c-like-num">{Number(item.likeCount) > 0 ? item.likeCount : ""}</Text>
                                     </View>
                                 </View>
@@ -143,7 +143,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                                 {item.showAllReplies && item.replies && item.replies.length > 0 && (
                                     <View className="replies">
                                         {item.replies.map((reply, rIndex) => (
-                                            <View className="reply-item" key={reply.buyerShowCommentId || rIndex}>
+                                            <View className="buyer-show-components-comment-sheet-reply-item" key={reply.buyerShowCommentId || rIndex}>
                                                 <Image className="c-avatar c-avatar--sm" src={reply.buyerPhoto || ""} mode="aspectFill" />
                                                 <View className="c-main">
                                                     <View className="c-top">
@@ -158,7 +158,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                                                         <View className="c-like" onClick={() => handleLike(reply)}>
                                                             <View
                                                                 className={`iconfont-h5 c-like-icon ${
-                                                                    reply.isLike ? "icon-yiguanzhu is-like" : "icon-guanzhu"
+                                                                    reply.isLike ? "buyer-show-buyer-show-compnents-comment-list-icon-yiguanzhu is-like" : "icon-guanzhu"
                                                                 }`}
                                                             />
                                                             <Text className="c-like-num">
@@ -218,7 +218,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                             onConfirm={handleSend}
                         />
                     </View>
-                    <View className={`footer-send${content ? " active" : ""}`} onClick={handleSend}>
+                    <View className={`footer-send${buyer-show-buyer-show-item-content ? " active" : ""}`} onClick={handleSend}>
                         {t("发送")}
                     </View>
                 </View>

@@ -116,23 +116,23 @@ const CancelOrderReasonPopup = forwardRef<CancelOrderReasonPopupRef, Props>(func
             style={{ backgroundColor: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
         >
             <View className="cancel-reason-popup">
-                <View className="popup-title">{t("请选择取消订单原因")}</View>
+                <View className="order-cancel-order-reason-popup-popup-title">{t("请选择取消订单原因")}</View>
                 <View className="reason-list">
                     {reasons.map((reason) => (
                         <View className="reason-item" key={reason} onClick={() => setSelectedReason(reason)}>
                             <Text>{reason}</Text>
                             <View className={`radio${selectedReason === reason ? " radio--checked" : ""}`}>
-                                {selectedReason === reason && <View className="radio-dot" />}
+                                {selectedReason === reason && <View className="order-cancel-order-reason-popup-radio-dot" />}
                             </View>
                         </View>
                     ))}
                 </View>
                 <View className="popup-actions">
-                    <TigButton2 className="action-button secondary" disabled={submitting} onClick={() => setShow(false)}>
+                    <TigButton2 className="order-cancel-order-reason-popup-action-button secondary" disabled={submitting} onClick={() => setShow(false)}>
                         {t("取消")}
                     </TigButton2>
                     <TigButton2
-                        className="action-button primary"
+                        className="order-cancel-order-reason-popup-action-button primary"
                         disabled={!selectedReason || submitting}
                         onClick={submitWithReason}
                     >

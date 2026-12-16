@@ -202,7 +202,7 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                         (title ? (
                             <View className="navbar-content">
                                 <View className="left">{showLeft ? left ?? <View className="iconfont icon-houtui" onClick={handleIcon} /> : null}</View>
-                                <View className="middle">{middle ?? <View className="title line1">{t(title)}</View>}</View>
+                                <View className="middle">{middle ?? <View className="main-header-main-header-title line1">{t(title)}</View>}</View>
                                 <View className="right">{right}</View>
                             </View>
                         ) : null)}

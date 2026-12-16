@@ -91,7 +91,7 @@ export default function AppUpdatePop() {
                                         </View>
                                     </View>
                                 ) : (
-                                    <View className="btn-box" onClick={handleUpdate}>
+                                    <View className="app-update-pop-app-update-pop-btn-box" onClick={handleUpdate}>
                                         {t("立即更新")}
                                     </View>
                                 )}

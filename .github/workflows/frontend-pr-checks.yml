@@ -82,6 +82,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Class-name collision gate
+        run: python3 uniapp-react/scripts/check-class-collisions.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -1648,7 +1648,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                             <View className="product-info-img" onClick={() => handlePreviewImg(productImage)}>
                                 <TigImage src={productImage} />
                                 {showOutsaleMask && (
-                                    <View className="product-status-box">
+                                    <View className="product-specification-product-status-box">
                                         <View className="outsale">{t("已售罄")}</View>
                                     </View>
                                 )}
@@ -1694,7 +1694,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                         <FormatPrice displayPrice isBottom={false} priceData={productOriginPrice} fontStyle={{ textDecoration: "line-through" }} />
                                     </View>
                                 ) : null}
-                                <View className="name line2">{productName}</View>
+                                <View className="product-specification-name store-search-card-line2">{productName}</View>
                                 {isDecoratedHeaderStyle && showQuantitySelector && (
                                     <View className="sku-num flex align-center">
                                         {isSeckill && maxProductNumber > 0 ? (
@@ -1790,7 +1790,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                     {t("批量采购")}
                                     {tabIndex === 0 && <Image className="image" style={{ left: 0 }} src={staticResource("product/shadow-left.png")} />}
                                 </View>
-                                <View className="line" style={tabIndex === 0 ? "left: 0" : "right: 0"} />
+                                <View className="product-specification-line" style={tabIndex === 0 ? "left: 0" : "right: 0"} />
                                 <View className="subline" style={tabIndex === 0 ? "right: 0" : "left: 0"} />
                             </View>
                         </>
@@ -1807,9 +1807,9 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                                 {item.attrList.map((value: any, subIdx: number) => (
                                                     <View
                                                         key={String(value.attributesId ?? subIdx)}
-                                                        className={`tag ${value.checked ? "checked" : ""} ${
-                                                            !value.checked && (Number(value.skuStock) === 0 || value.subCardDisabled || value.notInGroupon) ? "disabled" : ""
-                                                        } ${Boolean(value.attrPicThumb) ? "tag--image" : ""}`}
+                                                        className={`tag ${wholesale-wholesale-cart-stepper-value.checked ? "checked" : ""} ${
+                                                            !wholesale-wholesale-cart-stepper-value.checked && (Number(wholesale-wholesale-cart-stepper-value.skuStock) === 0 || wholesale-wholesale-cart-stepper-value.subCardDisabled || wholesale-wholesale-cart-stepper-value.notInGroupon) ? "disabled" : ""
+                                                        } ${Boolean(wholesale-wholesale-cart-stepper-value.attrPicThumb) ? "tag--image" : ""}`}
                                                         onClick={() => handleChecked(index, Number(subIdx))}
                                                     >
                                                         {value.attrPicThumb && (
@@ -1835,12 +1835,12 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                     {b2bSkuList.map((item: any) => (
                                         <View key={item.skuId} className="allskulist-item">
                                             <View className="left">
-                                                <View className="title line2">{item.title}</View>
+                                                <View className="product-specification-title store-search-card-line2">{item.title}</View>
                                                 <View className="desc">
                                                     <View className="price">
                                                         <FormatPrice displayPrice priceData={item.price} />
                                                     </View>
-                                                    <View className="line" />
+                                                    <View className="product-specification-line" />
                                                     <View className="stock">
                                                         {t("库存：")}
                                                         {item.stock}
@@ -1883,7 +1883,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                                 }}
                                             >
                                                 <View className="label">{subItem.attrValue}</View>
-                                                <View className="value">
+                                                <View className="wholesale-wholesale-cart-stepper-value">
                                                     <FormatPrice displayPrice priceData={subItem.attrPrice} />
                                                 </View>
                                             </View>

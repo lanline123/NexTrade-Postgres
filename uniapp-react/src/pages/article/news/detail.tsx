@@ -108,15 +108,15 @@ export default function ArticleNewsDetail() {
     return (
         <TigLayout title={t("资讯中心")}>
             {!loading && (
-                <View className="article-center">
-                    <View className="title">{formArticleState.articleTitle}</View>
+                <View className="article-news-detail-article-center">
+                    <View className="article-news-detail-title">{formArticleState.articleTitle}</View>
                     {formArticleState.addTime && (
                         <View className="time">
                             {t("时间")}：{formArticleState.addTime}
                         </View>
                     )}
                     {formArticleState.content ? (
-                        <View className="content">
+                        <View className="article-news-detail-content">
                             {formArticleState.articleThumb && <TigImage src={formArticleState.articleThumb} />}
                             <RichText className="v-html" nodes={processedContent} />
                             {productIds && productIds.length ? <ProductItem productIds={productIds} /> : null}

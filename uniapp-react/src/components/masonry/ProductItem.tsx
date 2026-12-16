@@ -168,7 +168,7 @@ export default function ProductItem({
             <View className="photo" style={{ borderRadius: productCardRadius } as any}>
                 <TigLazyImage src={productImage(item)} mode="widthFix" />
                 {(showOutsale || isOffShelf) && (
-                    <View className="product-status-box">
+                    <View className="masonry-product-item-product-status-box">
                         <View className="outsale">{showOutsale ? t("已售罄") : t("已下架")}</View>
                     </View>
                 )}
@@ -176,7 +176,7 @@ export default function ProductItem({
             </View>
             <View className="info">
                 {showName && (
-                    <View className="detail presale-box" style={detailStyle as any}>
+                    <View className="masonry-product-item-detail masonry-product-item-presale-box" style={detailStyle as any}>
                         {hasGrouponActivity && <Text className="groupon-tag">{t("拼")}</Text>}
                         {(item.saleMode && item.saleMode > 0) || item.productSaleMode ? (
                             <>
@@ -188,7 +188,7 @@ export default function ProductItem({
                     </View>
                 )}
                 {hasPromotionInfo && (
-                    <View className="flex activity-box">
+                    <View className="flex masonry-masonry-activity-box">
                         {visiblePromotionInfo.map((subItem: any) => (
                             <ActivityCard key={subItem.promotionId} activityInfo={subItem} themeColor={themeColor} />
                         ))}

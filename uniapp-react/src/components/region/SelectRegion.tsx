@@ -158,8 +158,8 @@ export default function SelectRegion({
     return (
         <Popup visible={show} position="bottom" onClose={() => onShowChange?.(false)}>
             <View className="select-region-main region-panel-Y2IyMjgyZWU" style={{ height }}>
-                <View className="popup-title">{t("选择地区")}</View>
-                <View className="content">
+                <View className="region-select-region-popup-title">{t("选择地区")}</View>
+                <View className="region-select-region-content">
                     <View className="region-menu">
                         {regionNames.map((item, index) => (
                             <View

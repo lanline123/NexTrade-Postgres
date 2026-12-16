@@ -58,8 +58,8 @@ export default function RecProduct({ url }: Props) {
 
     return (
         <View className="recgoods-box">
-            <View className="title">
-                <View className="bg" />
+            <View className="rec-product-title">
+                <View className="rec-product-bg" />
                 <View className="moregoods" onClick={() => Taro.navigateTo({ url: "/pages/search/index" })}>
                     {t("查看更多")} <Text className="iconfont icon-xiangyou" />
                 </View>
@@ -74,7 +74,7 @@ export default function RecProduct({ url }: Props) {
                             )}
                         </View>
                         <View className="info">
-                            <View className="name">{item.productName}</View>
+                            <View className="rec-product-name">{item.productName}</View>
                             <View className="price">
                                 <FormatPrice displayPrice priceData={item.productPrice} />
                             </View>

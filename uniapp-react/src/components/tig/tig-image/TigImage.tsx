@@ -139,7 +139,7 @@ export default function TigImage({ src, mode = "widthFix", preview = false, clas
                     onError={handleError}
                 />
             )}
-            {!isLoading && isError && <Image className="base-image empty" src={staticResource("common/empty-img-bg3.png")} mode={mode as any} />}
+            {!isLoading && isError && <Image className="base-image tig-tig-image-tig-image-empty" src={staticResource("common/empty-img-bg3.png")} mode={mode as any} />}
         </View>
     );
 }

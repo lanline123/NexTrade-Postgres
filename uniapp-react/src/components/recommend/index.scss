@@ -2,21 +2,21 @@
 .recommend_wrapper {
     margin-top: 20rpx;
 }
-.recommend_wrapper .title {
+.recommend_wrapper .recommend-title {
     padding: 20rpx;
 }
-.recommend_wrapper .title .text {
+.recommend_wrapper .recommend-title .text {
     font-size: 24rpx;
     color: #999;
 }
-.recommend_wrapper .title .text .name {
+.recommend_wrapper .recommend-title .text .recommend-name {
     color: #282828;
     font-size: 30rpx;
     font-weight: bold;
     margin-bottom: 5rpx;
     display: inline-block;
 }
-.recommend_wrapper .title .text .desc {
+.recommend_wrapper .recommend-title .text .desc {
     display: inline-block;
     padding-left: 20rpx;
 }
