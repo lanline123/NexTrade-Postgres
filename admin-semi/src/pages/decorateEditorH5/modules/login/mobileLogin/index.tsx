@@ -19,6 +19,7 @@ const loginIcon = `
 registerModule({
     type: "mobileLogin",
     label: "登录页",
+    desc: "自定义登录页颜色和内容间距",
     icon: loginIcon,
     url: "mobileLogin",
     platform: "mobile-login",

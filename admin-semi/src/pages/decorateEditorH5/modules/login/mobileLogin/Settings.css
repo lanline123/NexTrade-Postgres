@@ -1,0 +1,16 @@
+/* 移动端登录页设置：还原原版 Settings.vue 的 scoped .dec-edit-section-title。 */
+.dec-settings-scope.h5-editor-settings .dec-mobile-login-settings .dec-edit-section-title {
+    position: static;
+    margin: 0;
+    padding: 6px 16px;
+    border-bottom: 0;
+    background: transparent;
+    color: #323233;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: normal;
+}
+
+.dec-settings-scope.h5-editor-settings .dec-mobile-login-settings .dec-edit-section-title::before {
+    display: none;
+}

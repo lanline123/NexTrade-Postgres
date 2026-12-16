@@ -2,13 +2,17 @@
  * 移动端登录页 预览（移植自 view/admin editor/modules/mobileLogin/mobileLogin/Preview.vue）
  *
  * 整页登录 mock：国内 ml-* 与海外 ol-* 双变体，由 isOverseas() 判定（与原版一致，
- * 非模块数据字段）。原版社交图标为 google.png/facebook.png/twitter.svg 图片，
- * admin-semi 无对应静态资源，此处以内联品牌 SVG 等尺寸（45×45）复刻。
+ * 非模块数据字段）。品牌图标与国内手机登录入口图直接使用原版 Admin 资源，
+ * 避免用近似 SVG 造成颜色/造型与 Java 原版不一致。
  */
 import { useMemo } from "react";
 import { mergeDefaultModule, defaultMobileLogin } from "../../../contract/sharedDefaults";
 import { isOverseas } from "../../../contract/version";
 import { mobileLoginDefaults } from "./index";
+import googleIcon from "../../../../../assets/decorate/mobileLogin/google.png";
+import facebookIcon from "../../../../../assets/decorate/mobileLogin/facebook.png";
+import twitterIcon from "../../../../../assets/decorate/mobileLogin/twitter.svg";
+import phoneIcon from "../../../../../assets/decorate/mobileLogin/phone.png";
 import "./Preview.css";
 
 function EyeIcon({ size = 20 }: { size?: number }) {
@@ -122,17 +126,15 @@ export default function MobileLoginPreview({ data }: { data: Record<string, any>
                         </div>
                         <div className="ol-socials">
                             <div>
-                                <GoogleIcon />
+                                <img src={googleIcon} alt="Google" />
                                 <span>Google登录</span>
                             </div>
                             <div>
-                                <FacebookIcon />
+                                <img src={facebookIcon} alt="Facebook" />
                                 <span>Facebook登录</span>
                             </div>
                             <div>
-                                <span className="ol-twitter-icon">
-                                    <TwitterIcon />
-                                </span>
+                                <img className="ol-twitter-icon" src={twitterIcon} alt="Twitter/X" />
                                 <span>Twitter/X登录</span>
                             </div>
                         </div>
@@ -175,7 +177,7 @@ export default function MobileLoginPreview({ data }: { data: Record<string, any>
                 </div>
                 <div className="ml-quick">
                     <span className="ml-quick-ico">
-                        <PhoneLoginIcon />
+                        <img src={phoneIcon} alt="" />
                     </span>
                     <span className="ml-quick-text">手机号登录</span>
                 </div>

@@ -375,8 +375,9 @@ export default function SettingsPanel() {
     const s = useEditorState();
     const activeModule = s.activeModuleIndex !== null ? s.moduleList[s.activeModuleIndex] : null;
     const isModuleMode = s.editMode === "module" && !!activeModule;
-    // 原版：pageType 6/8 不提供页面设置，未选中模块时面板为空内容区
-    const showPageSettings = !isModuleMode && s.pageType !== 6 && s.pageType !== 8;
+    // 原版 SettingPanel：只有显式进入 editMode="page"（点击顶部页面头）才显示页面设置；
+    // 初始化 editMode=null 时右栏为空，pageType 6/8 永不提供页面设置。
+    const showPageSettings = s.editMode === "page" && s.pageType !== 6 && s.pageType !== 8;
 
     const SettingsComp = useMemo(() => {
         if (!isModuleMode || !activeModule) return null;

@@ -1178,20 +1178,31 @@
   outline-offset: 2px;
   border-radius: 6px;
 }
-.h5-editor-shell .module-topbar-warp .module-topbar-con {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 0 18px;
-  box-sizing: border-box;
+/* 页面头模拟件按原版 MobilePageHeaderPreview / commonPage View.vue：
+   标题绝对定位于 89px 手机头部的底部导航行，180px 宽居中（left:50%;margin-left:-90px），
+   不能改成 width:100% —— 那会把标题中心推右 105px，与右侧小程序胶囊重叠。 */
+.h5-editor-shell .module-topbar-title-con {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 180px;
+  min-width: 0;
+  margin-left: -90px;
+  color: #000;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 45px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
-.h5-editor-shell .module-topbar-title-con { min-width: 0; width: 100%; text-align: center; }
 .h5-editor-shell .module-topbar-title-con .title-item {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 24px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
 }

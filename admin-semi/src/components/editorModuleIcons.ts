@@ -125,7 +125,6 @@ export const MODULE_ICONPARK: Record<string, IconParkIcon> = {
     userInfo: User,
     userInfoV2: User,
     userInfo3: User,
-    mobileLogin: User,
     myWallet: WalletOne,
     myWalletV2: WalletOne,
     orderEntry: Notebook,

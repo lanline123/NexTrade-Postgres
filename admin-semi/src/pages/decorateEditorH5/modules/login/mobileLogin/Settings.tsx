@@ -8,6 +8,7 @@
  */
 import { SettingGroup, ColorField, RangeField, DecDivider } from "../../../shared/settingWidgets";
 import { defaultMobileLogin } from "../../../contract/sharedDefaults";
+import "./Settings.css";
 
 const COLOR_FIELDS: Array<{ field: string; label: string }> = [
     { field: "titleColor", label: "标题颜色" },
@@ -19,7 +20,7 @@ const COLOR_FIELDS: Array<{ field: string; label: string }> = [
 
 export default function MobileLoginSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
-        <div className="h5-editor-settings-body">
+        <div className="h5-editor-settings-body dec-mobile-login-settings">
             <SettingGroup title="颜色" variant="section">
                 {COLOR_FIELDS.map((item) => (
                     <ColorField
