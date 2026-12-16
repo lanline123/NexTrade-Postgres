@@ -225,10 +225,11 @@ export default function ProductConsultPage() {
                 </View>
             </FixedPlaceholder>
             <Popup
+                position="bottom"
                 visible={consultationLoading}
                 closeable={false}
                 onClose={() => setConsultationLoading(false)}
-                style={{ borderRadius: convertInlineRpx("12rpx") }}
+                style={{ borderRadius: convertInlineRpx("20rpx 20rpx 0 0") }}
             >
                 <View className="popup-content">
                     <View className="popup-header">

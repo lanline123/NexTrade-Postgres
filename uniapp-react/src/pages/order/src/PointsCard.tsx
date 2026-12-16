@@ -3,6 +3,7 @@ import { View, Text, Input } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
 import Taro from "@tarojs/taro";
 
+import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import { useConfigStore } from "@/store/config";
 import { useCurrencyStore } from "@/store/currency";
@@ -123,7 +124,7 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
                 </View>
             </View>
 
-            <Popup visible={showPoints} onClose={() => setShowPoints(false)} style={{ backgroundColor: "#f5f5f5" } as any}>
+            <Popup position="bottom" round closeable visible={showPoints} onClose={() => setShowPoints(false)} style={{ backgroundColor: "#f5f5f5" } as any}>
                 <View className="points-popup">
                     <View className="popup-title">{t(configIntegralName)}</View>
                     <View className="form-usePoints">
@@ -145,15 +146,14 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
                     <View className="points-popup-text">
                         {t("该订单最多可用")} {availablePoints}
                     </View>
-                    {/* 旧 tig-fixed-placeholder → 固定底栏（安全区由 --safe-bottom 提供） */}
-                    <View className="fixed-placeholder">
-                        <View className="btn-box">
+                    <FixedPlaceholder backgroundColor="#fff">
+                        <View className="checkout-points-actions">
                             {/* 旧 tig-button2 theme（已收敛到 TigButton2） */}
                             <TigButton2 className="um-shared-a6ef4915" theme  onClick={onSubmit}>
                                 {t("确定")}
                             </TigButton2>
                         </View>
-                    </View>
+                    </FixedPlaceholder>
                 </View>
             </Popup>
         </View>

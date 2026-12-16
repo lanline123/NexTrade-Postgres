@@ -1,3 +1,4 @@
+import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Popup } from "@nutui/nutui-react-taro";
@@ -39,7 +40,7 @@ export default function Remark({ value = "", onValueChange }: Props) {
             </View>
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
-            <Popup visible={showPopup} onClose={() => setShowPopup(false)} style={{ backgroundColor: "#fff" } as any}>
+            <Popup position="bottom" round closeable visible={showPopup} onClose={() => setShowPopup(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="popup-content">
                     <View className="popup-content-title">{t("备注")}</View>
                     <View>
@@ -57,15 +58,14 @@ export default function Remark({ value = "", onValueChange }: Props) {
                             {value.length}/250
                         </Text>
                     </View>
-                    {/* 旧 tig-fixed-placeholder → 固定底栏（安全区由 --safe-bottom 提供） */}
-                    <View className="fixed-placeholder">
-                        <View className="footer um-inline-8ba1fe3a" >
+                    <FixedPlaceholder backgroundColor="#fff" height={100}>
+                        <View className="checkout-remark-actions">
                             {/* 旧 tig-button（height 70rpx）（已收敛到公共组件；旧 theme 属性非 tig-button prop，实际为默认主题色实底） */}
                             <TigButton className="um-shared-a6ef4915"  onClick={() => setShowPopup(false)}>
                                 <Text className="submit-btn-text">{t("确定")}</Text>
                             </TigButton>
                         </View>
-                    </View>
+                    </FixedPlaceholder>
                 </View>
             </Popup>
         </View>

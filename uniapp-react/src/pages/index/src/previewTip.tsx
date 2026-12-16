@@ -19,7 +19,7 @@ export default function PreviewTip() {
                     <Text>{t("移动端")}</Text>
                 </View>
             </View>
-            <View className="placeholder" />
+            <View className="preview-tip-spacer" />
         </View>
     );
 }

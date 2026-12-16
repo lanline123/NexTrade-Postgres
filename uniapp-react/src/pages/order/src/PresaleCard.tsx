@@ -198,7 +198,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
             )}
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
-            <Popup visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="popup-container">
                     <View className="popup-title">{t("预售规则")}</View>
                     <View className="popup-content">

@@ -1544,7 +1544,7 @@ export default function ProductIndex() {
                             skuId={selectedSkuRow ? Number((selectedSkuRow as any).skuId) : undefined}
                             skuValue={selectedSkuRow ? String((selectedSkuRow as any).skuValue ?? "").replace(/\|/g, "，") : undefined}
                         />
-                        <Popup visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
+                        <Popup position="bottom" round closeable visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
                             {/* 对应旧 tig-popup（up-popup 封装）→ NutUI Popup */}
                             <ScrollView scrollY className="attr_table-box">
                                 <View className="popup-title title">{t("规格参数")}</View>

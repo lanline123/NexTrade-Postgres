@@ -4,6 +4,7 @@ import { Popup } from "@nutui/nutui-react-taro";
 import { Image, Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
+import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import { getCheckInvoice, getInvoiceStatus } from "@/api/order/invoice";
 import { useConfigStore } from "@/store/config";
 import { staticResource } from "@/utils";
@@ -312,7 +313,7 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
             </View>
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
-            <Popup visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="invoice-popup-content">
                     <View className="invoice-popup-box">
                         <View className="popup-title title">{t("发票")}</View>
@@ -413,9 +414,8 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
                             )}
                         </View>
 
-                        {/* 旧 tig-fixed-placeholder → 弹层内固定底栏 */}
-                        <View className="fixed-placeholder">
-                            <View className="btn-box">
+                        <FixedPlaceholder backgroundColor="#fff">
+                            <View className="checkout-invoice-actions">
                                 <View className={`btn btn--plain${disabled ? " disabled" : ""}`} onClick={() => !disabled && onCancel()}>
                                     {t("暂不开票")}
                                 </View>
@@ -423,7 +423,7 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
                                     {t("提交")}
                                 </View>
                             </View>
-                        </View>
+                        </FixedPlaceholder>
                     </View>
                 </ScrollView>
             </Popup>

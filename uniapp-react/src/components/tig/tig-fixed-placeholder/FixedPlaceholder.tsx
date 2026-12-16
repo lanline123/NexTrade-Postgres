@@ -11,7 +11,7 @@ interface Props {
     height?: number | string;
     /** 旧 background-color */
     backgroundColor?: string;
-    /** 旧 border（true：无阴影 + 顶部 1px 分隔线） */
+    /** 旧 border（true：无阴影） */
     border?: boolean;
     children?: ReactNode;
 }
@@ -35,14 +35,14 @@ export default function FixedPlaceholder({ height = 120, backgroundColor = "tran
         backgroundColor,
         ...(hasTabbar ? { bottom: "var(--tabbar-height)", paddingBottom: 0 } : {})
     };
-    const paddingTop = hasTabbar ? `calc(${heightValue} + var(--tabbar-height))` : `calc(${heightValue} + var(--safe-bottom))`;
+    const paddingTop = hasTabbar ? `calc(${heightValue} + var(--tabbar-height))` : `calc(${heightValue} + var(--safe-bottom, 0px))`;
 
     return (
-        <View className="fixed-placeholder">
-            <View className={`content${border ? " border" : ""}`} style={contentStyle}>
+        <View className="tig-fixed-placeholder">
+            <View className={`tig-fixed-placeholder__content${border ? " border" : ""}`} style={contentStyle}>
                 {children}
             </View>
-            <View className="placeholder" style={{ paddingTop }} />
+            <View className="tig-fixed-placeholder__spacer" style={{ paddingTop }} />
         </View>
     );
 }

@@ -1,0 +1,11 @@
+// 主题变量不包含组件布局。按实际使用的组件加载样式及其依赖。
+@import "@nutui/nutui-react-taro/dist/styles/variables.scss";
+@import "@nutui/nutui-react-taro/dist/styles/mixins/index.scss";
+@import "@nutui/nutui-react-taro/dist/styles/animation/index.scss";
+@import "@nutui/nutui-react-taro/dist/es/packages/overlay/style/overlay.scss";
+@import "@nutui/nutui-react-taro/dist/es/packages/popup/style/popup.scss";
+@import "@nutui/nutui-react-taro/dist/es/packages/pickerview/style/pickerview.scss";
+@import "@nutui/nutui-react-taro/dist/es/packages/picker/style/picker.scss";
+@import "@nutui/nutui-react-taro/dist/es/packages/divider/style/divider.scss";
+@import "@nutui/nutui-react-taro/dist/es/packages/searchbar/style/searchbar.scss";
+@import "@nutui/nutui-react-taro/dist/es/packages/swipe/style/swipe.scss";

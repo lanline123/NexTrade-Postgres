@@ -80,6 +80,7 @@ export default defineConfig(async (merge) => {
                 chunkFilename: "css/[name].[chunkhash].css"
             },
             postcss: {
+                "./config/uniapp-h5.cjs": { enable: true },
                 autoprefixer: {
                     enable: true,
                     config: {}

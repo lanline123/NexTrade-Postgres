@@ -3,6 +3,7 @@ import { Popup } from "@nutui/nutui-react-taro";
 import { View, Text } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
+import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigButton from "@/components/tig/tig-button/TigButton";
 import { t } from "@/utils/i18n";
 
@@ -152,7 +153,7 @@ export default function DatePop({ multiple = false, maxSelect = 1, defaultSelect
 
     return (
         /* 旧 tig-popup（:z-index 999、background #fff）→ NutUI Popup */
-        <Popup visible={show} zIndex={999} onClose={handlePopupClose} style={{ backgroundColor: "#fff" } as any}>
+        <Popup position="bottom" round closeable visible={show} zIndex={999} onClose={handlePopupClose} style={{ backgroundColor: "#fff" } as any}>
             <View className="datepop">
                 <View className="header">
                     <View className="title">{displayTitle}</View>
@@ -183,15 +184,14 @@ export default function DatePop({ multiple = false, maxSelect = 1, defaultSelect
                     ))}
                 </View>
 
-                {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏，安全区由 .fixed-placeholder 让出 */}
-                <View className="fixed-placeholder">
-                    <View className="btns">
+                <FixedPlaceholder backgroundColor="#fff">
+                    <View className="checkout-date-actions">
                         {/* 旧 tig-button（已收敛到公共组件） */}
                         <TigButton className="btn" onClick={handleConfirm}>
                             {t("确认")}
                         </TigButton>
                     </View>
-                </View>
+                </FixedPlaceholder>
             </View>
         </Popup>
     );

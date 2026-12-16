@@ -90,11 +90,30 @@ describe("登录页", () => {
         expect(checkbox?.style.borderColor).toBe("rgb(0, 126, 135)");
     });
 
-    it("表单未填写时点击登录仍显示协议弹窗，同意后等待填写", () => {
+    it("账号密码填写完整前禁用登录，不触发协议弹窗", () => {
         renderLogin("password");
-        fireEvent.click(screen.getByRole("button", { name: "登录" }));
-        expect(screen.getByText("温馨提示")).toBeTruthy();
-        fireEvent.click(screen.getByText("同意", { exact: true }));
+        const button = screen.getByRole<HTMLButtonElement>("button", { name: "登录" });
+        expect(button.disabled).toBe(true);
+        fireEvent.click(button);
+        fireEvent.change(screen.getByPlaceholderText("用户名/手机/邮箱"), { target: { value: "alice" } });
+        expect(button.disabled).toBe(true);
+        fireEvent.click(button);
+        expect(screen.queryByText("温馨提示")).toBeNull();
+        fireEvent.change(screen.getByPlaceholderText("请输入密码"), { target: { value: "test-password" } });
+        expect(button.disabled).toBe(false);
+        fireEvent.change(screen.getByPlaceholderText("用户名/手机/邮箱"), { target: { value: " " } });
+        expect(button.disabled).toBe(true);
+        expect(userSignin).not.toHaveBeenCalled();
+    });
+
+    it("验证码登录缺少发码令牌时保持禁用", () => {
+        renderLogin("mobile");
+        fireEvent.change(screen.getByPlaceholderText("请输入手机号"), { target: { value: "13800000000" } });
+        fireEvent.change(screen.getByPlaceholderText("手机短信验证码"), { target: { value: "123456" } });
+        const button = screen.getByRole<HTMLButtonElement>("button", { name: "登录" });
+        expect(button.disabled).toBe(true);
+        fireEvent.click(button);
+        expect(screen.queryByText("温馨提示")).toBeNull();
         expect(userSignin).not.toHaveBeenCalled();
     });
 

@@ -1,30 +1,4 @@
 /* 自旧 pages/order/src/remark.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-/* 旧 tig-fixed-placeholder 底栏与 tig-button theme 按钮为等价补充样式 */
-.fixed-placeholder {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #fff;
-    padding-bottom: var(--safe-bottom, 0);
-    z-index: 20;
-}
-
-.footer {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: var(--general);
-    color: #fff;
-    font-size: 26rpx;
-    border-radius: 12rpx;
-    height: 70rpx;
-
-    &:active {
-        opacity: 0.7;
-    }
-}
-
 .remark {
     border-radius: 0;
     background: #fff;
@@ -104,7 +78,6 @@
     padding: 6rpx 10rpx 0;
 }
 
-/* U-M 内联样式迁回（数值不变） */
-.um-inline-8ba1fe3a.um-inline-8ba1fe3a {
+.checkout-remark-actions {
     padding: 15rpx 30rpx;
 }

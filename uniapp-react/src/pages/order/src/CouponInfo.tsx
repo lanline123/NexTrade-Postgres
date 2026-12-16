@@ -2,6 +2,7 @@ import { useReducer, useRef, useState } from "react";
 import { View, Text, ScrollView } from "@tarojs/components";
 import { Popup } from "@nutui/nutui-react-taro";
 
+import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import TigCheckbox from "@/components/tig/tig-checkbox/TigCheckbox";
@@ -217,7 +218,7 @@ export default function CouponInfo({
                 </View>
             </View>
 
-            <Popup visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="coupon-container">
                     <View className="popup-title">{t("优惠券")}</View>
                     <View className="coupon-menu">
@@ -317,15 +318,14 @@ export default function CouponInfo({
                             </View>
                         )}
                     </View>
-                    {/* 旧 tig-fixed-placeholder → 固定底栏（安全区由 --safe-bottom 提供） */}
-                    <View className="fixed-placeholder">
-                        <View className="btn-box">
+                    <FixedPlaceholder backgroundColor="#fff">
+                        <View className="checkout-coupon-actions">
                             {/* 旧 tig-button2 theme（已收敛到 TigButton2） */}
                             <TigButton2 className="um-shared-a6ef4915" theme  onClick={handlecConfirm}>
                                 {t("确定")}
                             </TigButton2>
                         </View>
-                    </View>
+                    </FixedPlaceholder>
                 </ScrollView>
             </Popup>
         </>

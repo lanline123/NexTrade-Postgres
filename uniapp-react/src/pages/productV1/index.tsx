@@ -1255,7 +1255,7 @@ export default function ProductV1Index() {
                             promotionList={promotionList}
                             shopId={shopId}
                         />
-                        <Popup visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
+                        <Popup position="bottom" round closeable visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
                             <ScrollView scrollY className="attr_table-box">
                                 <View className="popup-title title">{t("规格参数")}</View>
                                 <View className="attr_table">

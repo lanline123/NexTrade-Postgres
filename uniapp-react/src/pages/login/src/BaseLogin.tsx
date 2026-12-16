@@ -106,6 +106,9 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
     const [mobileAreaCode, setMobileAreaCode] = useState("86");
     const phone = mobile.trim();
     const signinMobile = phone && (configStore.isOpenMobileAreaCode ? mobileAreaCode + phone : phone);
+    const loginDisabled = loginType === "password"
+        ? !username.trim() || !password
+        : !signinMobile || !mobileCode.trim() || !verifyToken;
 
     const [agreementAction, setAgreementAction] = useState<"get-code" | (() => void) | null>(null);
 
@@ -290,16 +293,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
     };
 
     const submitLogin = () => {
-        if (loginType === "password" && (!username.trim() || !password)) {
-            void Taro.showToast({ title: t(!username.trim() ? "请输入账号" : "请输入密码"), icon: "none" });
-            return;
-        }
-        if (loginType === "mobile" && (!signinMobile || !mobileCode.trim() || !verifyToken)) {
-            const message = !signinMobile ? "请输入手机号" : "请输入短信验证码";
-            void Taro.showToast({ title: t(message), icon: "none" });
-            return;
-        }
-        void signin();
+        if (!loginDisabled) runAfterAgreement(() => void signin());
     };
 
     // 跨境分支：Tab 切换登录方式
@@ -565,11 +559,12 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                     <View className="btn2-css3">
                         {/* 旧 tig-button :loading :disabled :color size=normal（已收敛到公共组件；禁用态灰色对齐旧 type="info"） */}
                         <TigButton
+                            disabled={loginDisabled}
                             loading={loginLoading}
                             loadingText={t("登录中")}
                             color={buttonColorFinal}
                             className="login-btn"
-                            onClick={() => runAfterAgreement(submitLogin)}
+                            onClick={submitLogin}
                         >
                             {t("登录")}
                         </TigButton>
@@ -703,7 +698,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                 position="center"
                 closeOnOverlayClick={false}
                 closeable={false}
-                style={{ backgroundColor: "#fff", borderRadius: rpxToStyleLength(24) }}
+                style={{ backgroundColor: "#fff", borderRadius: rpxToStyleLength(24), maxWidth: "100vw" }}
                 zIndex={10081}
             >
                 <View className="agreement-modal" style={{ ...(themeStyle as any), ...(loginStyleVars as any) } as any}>
@@ -736,7 +731,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                 position="center"
                 closeOnOverlayClick={false}
                 closeable={false}
-                style={{ backgroundColor: "#fff", borderRadius: rpxToStyleLength(24) }}
+                style={{ backgroundColor: "#fff", borderRadius: rpxToStyleLength(24), maxWidth: "100vw" }}
                 zIndex={10082}
             >
                 <View style={{ padding: convertInlineRpx("40rpx"), width: convertInlineRpx("560rpx"), display: "flex", flexDirection: "column", gap: convertInlineRpx("24rpx") }}>

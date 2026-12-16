@@ -3,6 +3,7 @@ import { Popup } from "@nutui/nutui-react-taro";
 import { ScrollView, View, Text, Image } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
+import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import TigButton from "@/components/tig/tig-button/TigButton";
 import FormatPrice from "@/components/format-price/FormatPrice";
@@ -256,7 +257,7 @@ export default function StoreCard({
             ))}
 
             {/* 旧 tig-popup（v-model:show）→ NutUI Popup */}
-            <Popup visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="payment-popup">
                     <View className="popup-title title">{t("选择配送方式")}</View>
                     <View className="payment-btn">
@@ -275,20 +276,19 @@ export default function StoreCard({
                         <View className="payment-desc-text"> {t(currentShippingType?.shippingTimeDesc || "")} </View>
                     </View>
 
-                    {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏，安全区由 .fixed-placeholder 让出 */}
-                    <View className="fixed-placeholder">
-                        <View className="btn-box">
+                    <FixedPlaceholder backgroundColor="#fff">
+                        <View className="checkout-store-actions">
                             {/* 旧 tig-button（已收敛到公共组件） */}
                             <TigButton onClick={handlecConfirm}>
                                 {" "}
                                 {t("提交")}
                             </TigButton>
                         </View>
-                    </View>
+                    </FixedPlaceholder>
                 </View>
             </Popup>
 
-            <Popup visible={showProductPopup} onClose={() => setShowProductPopup(false)} closeable={false} style={{ backgroundColor: "#fff" } as any}>
+            <Popup position="bottom" round visible={showProductPopup} onClose={() => setShowProductPopup(false)} closeable={false} style={{ backgroundColor: "#fff" } as any}>
                 <View className="product-popup">
                     <View className="popup-title-box">
                         <View className="title"> {t("所有商品")}{`(${currentPopupProducts.length})`} </View>
@@ -308,7 +308,7 @@ export default function StoreCard({
                 </View>
             </Popup>
 
-            <Popup visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
+            <Popup position="bottom" round closeable visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="attribute">
                     <View className="popup-title title">{t("附加")}</View>
                     <View className="attribute-list">
@@ -338,7 +338,7 @@ export default function StoreCard({
                         ))}
                     </View>
 
-                    <View className="fixed-placeholder">
+                    <FixedPlaceholder backgroundColor="#fff">
                         <View className="attribute-btn">
                             <View className="desc">{isOverseas() ? t("已选择{0}种", { 0: checkedAttrs.length }) : `已选择${checkedAttrs.length}种`}</View>
                             <View className="">
@@ -349,7 +349,7 @@ export default function StoreCard({
                                 </TigButton>
                             </View>
                         </View>
-                    </View>
+                    </FixedPlaceholder>
                 </View>
             </Popup>
         </>

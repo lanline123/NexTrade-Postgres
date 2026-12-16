@@ -66,7 +66,7 @@ export default function ShippingFeePop({ show = false, onShowChange, storeShippi
     }, [storeShippingRule, cartList]);
 
     return (
-        <Popup visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
+        <Popup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
             <ScrollView scrollY className="popup-container">
                 <View className="popup-title">{t(shippingRuleTitle)}</View>
                 <View className="popup-content">

@@ -182,9 +182,6 @@
     background: #f5f5f5;
 }
 
-/* 旧 :deep(.fixed-placeholder) .content → 平铺 */
-.fixed-placeholder {
-    .content {
-        transform: translateY(4rpx);
-    }
+.gift-card-container > .tig-fixed-placeholder .tig-fixed-placeholder__content {
+    transform: translateY(4rpx);
 }

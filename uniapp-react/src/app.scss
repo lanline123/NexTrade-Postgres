@@ -19,6 +19,11 @@ view {
     box-sizing: border-box;
 }
 
+/* 对齐 uni-app H5 的默认行高，避免 Taro 外层的 1.6 拉高未指定行高的文字。 */
+.taro_page {
+    line-height: 1.4;
+}
+
 /* 原版 App.vue 全局工具类（ref App.vue:246-258,333-335,368）平移：原版各模块模板直接引用，
    此前重构版无全局定义，仅个别模块自补，导致 slidingImage/imageNav/titleAd/bannerA2 等丢样式 */
 .line1 {

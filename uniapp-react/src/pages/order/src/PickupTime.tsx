@@ -108,7 +108,7 @@ export default function PickupTime({ shippingType: _shippingType, timeList = [],
     const dayAfterTomorrowLabel = getDateLabel(2);
 
     return (
-        <Popup visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
+        <Popup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
             <View className="pickuptime-popup">
                 <View className="popup-title">{t("请选择自提时间")}</View>
                 <View className="pickuptime-content">

@@ -1780,8 +1780,8 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     </View>
                     {showBulkPurchaseTab && (
                         <>
-                            <View className="placeholder" />
-                            <View className="tab">
+                            <View className="sku-popup-placeholder" />
+                            <View className="sku-popup-tab">
                                 <View className={`tab-item ${tabIndex === 0 ? "active" : ""}`} onClick={() => handleTabChange(0)}>
                                     {t("单品采购")}
                                     {tabIndex === 1 && <Image className="image" style={{ right: 0 }} src={staticResource("product/shadow-right.png")} />}
@@ -1868,7 +1868,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     )}
 
                     {additionAttribute.length > 0 && (
-                        <View className="product-sku-info attribute">
+                        <View className="product-sku-info sku-popup-attribute">
                             {additionAttribute.map((item, index) => (
                                 <View key={index} className="attribute-item">
                                     <View className="item-title">{item.attrName}</View>
@@ -1914,14 +1914,14 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 </ScrollView>
 
                 {productType === 4 && productIsBuy === 1 ? (
-                    <View className="footer">
+                    <View className="sku-popup-footer">
                         <View className="exchange-btn">
                             <View className="btn disabled-div">{t("商品已购买")}</View>
                         </View>
                     </View>
                 ) : (
                     <View
-                        className={`footer ${isBatch ? "shadow" : ""} ${isA1SimpleStyle || isA2Style ? "footer--a1-simple" : ""} ${
+                        className={`sku-popup-footer ${isBatch ? "shadow" : ""} ${isA1SimpleStyle || isA2Style ? "footer--a1-simple" : ""} ${
                             isA1ClassicStyle ? "footer--a1-classic" : ""
                         } ${isA3SimpleStyle ? "footer--a3-simple" : ""} ${isA3ClassicStyle ? "footer--a3-classic" : ""}`}
                         style={specificationFooterStyle as any}

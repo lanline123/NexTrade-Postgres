@@ -16,6 +16,7 @@ import { installInlineRpxH5 } from "@/utils/inlineRpxH5";
 import TwoFactorStepUpModal from "@/components/TwoFactorStepUpModal";
 import ServiceUnavailableOverlay from "@/components/ServiceUnavailableOverlay";
 
+import "./styles/nutui.scss";
 import "./app.scss";
 // 全局装修样式（.module-ad-con 布局等）+ iconfont，自旧 App.vue 的 @import 平移
 import "@/static/css/style.css";

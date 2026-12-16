@@ -2,12 +2,12 @@
    - 去掉 scoped 与 :deep()（平铺为普通后代选择器）
    - v-bind(height) / v-bind(paddingBottom) 改为组件内联 style（见 index.tsx ScrollView）
    - $tig-color-error（uni.scss，= $tig-color-primary = #39bf3e）替换为字面量 */
-.placeholder {
+.sku-popup-placeholder {
     background-color: #f7f8fa;
     padding: 10rpx;
 }
 
-.tab {
+.sku-popup-tab {
     width: 100%;
     display: flex;
     position: relative;
@@ -86,7 +86,7 @@
     }
 }
 
-.attribute {
+.sku-popup-attribute {
     color: #333;
     .attribute-item {
         margin-bottom: 30rpx;
@@ -474,7 +474,7 @@
     }
 }
 
-.footer {
+.sku-popup-footer {
     background-color: #fff;
     width: 100%;
     box-sizing: border-box;
