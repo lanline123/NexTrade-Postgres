@@ -1807,9 +1807,9 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                                 {item.attrList.map((value: any, subIdx: number) => (
                                                     <View
                                                         key={String(value.attributesId ?? subIdx)}
-                                                        className={`tag ${wholesale-wholesale-cart-stepper-value.checked ? "checked" : ""} ${
-                                                            !wholesale-wholesale-cart-stepper-value.checked && (Number(wholesale-wholesale-cart-stepper-value.skuStock) === 0 || wholesale-wholesale-cart-stepper-value.subCardDisabled || wholesale-wholesale-cart-stepper-value.notInGroupon) ? "disabled" : ""
-                                                        } ${Boolean(wholesale-wholesale-cart-stepper-value.attrPicThumb) ? "tag--image" : ""}`}
+                                                        className={`tag ${value.checked ? "checked" : ""} ${
+                                                            !value.checked && (Number(value.skuStock) === 0 || value.subCardDisabled || value.notInGroupon) ? "disabled" : ""
+                                                        } ${Boolean(value.attrPicThumb) ? "tag--image" : ""}`}
                                                         onClick={() => handleChecked(index, Number(subIdx))}
                                                     >
                                                         {value.attrPicThumb && (

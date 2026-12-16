@@ -175,7 +175,7 @@ export interface ConfigState {
 
 export const useConfigStore = create<ConfigState>((set, get) => ({
     storageUrl: "",
-    navHeight: 97, // 默认导航内容高（rpx）；getSystemInfo 后按状态栏高修正，避免首帧高度塌 0
+    navHeight: 0,
     commonHeaderHeight: 0,
     previewId: 0,
     XClientType: "",
@@ -299,13 +299,8 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     getSystemInfo() {
         const { safeAreaInsets, statusBarHeight, windowWidth } = Taro.getSystemInfoSync() as any;
 
-        // Taro H5 的 statusBarHeight 为 NaN（原版 uniapp H5 为 0），?? 兜不住 NaN，
-        // navHeight 会变 NaN 使 --nav-height 失效、static 导航栏高度塌 0 标题被顶出页面。
-        const safeStatusBarHeight = Number.isFinite(statusBarHeight) ? statusBarHeight : 0;
-        const safeWindowWidth = Number.isFinite(windowWidth) && windowWidth > 0 ? windowWidth : 750;
-
         set({
-            navHeight: safeStatusBarHeight * (750 / safeWindowWidth) + 97,
+            navHeight: (statusBarHeight ?? 0) * (750 / windowWidth) + 97,
             safeAreaInsets: safeAreaInsets ?? { top: 0, right: 0, bottom: 0, left: 0 }
         });
 

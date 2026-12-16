@@ -123,7 +123,7 @@ export default function MyGiftCards() {
                     list.map((card) => (
                         <View
                             key={card.giftCardsId}
-                            className={`card-item${im-page-card.isValid ? "" : " invalid"}`}
+                            className={`card-item${card.isValid ? "" : " invalid"}`}
                             onClick={() => redirect({ url: `/pages/giftCard/myCardDetail?giftCardsId=${card.giftCardsId}` })}
                         >
                             {card.imageUrl ? <Image className="card-img" src={card.imageUrl} mode="aspectFill" /> : null}
@@ -147,7 +147,7 @@ export default function MyGiftCards() {
                                     </View>
                                 ) : null}
                             </View>
-                            <Text className={`card-state${im-page-card.isValid ? "" : " off"}`}>{card.stateText}</Text>
+                            <Text className={`card-state${card.isValid ? "" : " off"}`}>{card.stateText}</Text>
                         </View>
                     ))
                 )}

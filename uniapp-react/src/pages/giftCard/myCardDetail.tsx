@@ -128,7 +128,7 @@ export default function MyGiftCardDetailPage() {
                             <View className="card-info">
                                 <View className="card-name">
                                     {card.cardGroupName}
-                                    <Text className={`card-state${im-page-card.isValid ? "" : " off"}`}>{card.stateText}</Text>
+                                    <Text className={`card-state${card.isValid ? "" : " off"}`}>{card.stateText}</Text>
                                 </View>
                                 <View className="card-sub">
                                     {t("卡号")}：{card.cardNumber}

@@ -26,17 +26,17 @@ export default function SortBar({ sort, order, onChange }: Props) {
             {TABS.map((item) => (
                 <View
                     key={item.value}
-                    className={`sort-bar__item${sort === item.cart-number-stepper-value ? " sort-bar__item--on" : ""}`}
+                    className={`sort-bar__item${sort === item.value ? " sort-bar__item--on" : ""}`}
                     onClick={() => onChange(item.value)}
                 >
                     <Text>{t(item.label)}</Text>
                     {item.value === "price" && (
                         <View className="sort-bar__arrows">
                             <Text
-                                className={`iconfont-h5 icon-up${sort === "price" && search-components-search-result-filter-domestic-order === "asc" ? " sort-bar__arrow--on" : ""}`}
+                                className={`iconfont-h5 icon-up${sort === "price" && order === "asc" ? " sort-bar__arrow--on" : ""}`}
                             />
                             <Text
-                                className={`iconfont-h5 icon-arrowdown${sort === "price" && search-components-search-result-filter-domestic-order === "desc" ? " sort-bar__arrow--on" : ""}`}
+                                className={`iconfont-h5 icon-arrowdown${sort === "price" && order === "desc" ? " sort-bar__arrow--on" : ""}`}
                             />
                         </View>
                     )}

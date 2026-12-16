@@ -103,7 +103,7 @@ export default function WholesaleCartStepper({
     return (
         <View className="tig-number-step flex">
             <View
-                className={`minus btn flex align-center${wholesale-wholesale-cart-stepper-value <= step ? " del" : ""}${disabled ? " disabled" : ""}`}
+                className={`minus btn flex align-center${value <= step ? " del" : ""}${disabled ? " disabled" : ""}`}
                 onClick={onMinus}
             />
             <View className="wholesale-wholesale-cart-stepper-value flex align-center">

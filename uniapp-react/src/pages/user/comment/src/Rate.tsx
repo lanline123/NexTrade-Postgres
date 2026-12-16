@@ -28,7 +28,7 @@ export default function Rate({ value = 0, readonly = false, size = 18, color = "
             {[1, 2, 3, 4, 5].map((n) => (
                 <Text
                     key={n}
-                    className={`rate-item${n <= Number(user-after-sale-info-value) ? " active" : ""}`}
+                    className={`rate-item${n <= Number(value) ? " active" : ""}`}
                     style={{ fontSize: `${size}px`, color: n <= Number(value) ? activeColor : color }}
                     onClick={() => {
                         if (readonly) return;

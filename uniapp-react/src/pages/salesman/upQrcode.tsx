@@ -71,7 +71,7 @@ export default function SalesmanUpQrcode() {
                 {personalData.avatar ? (
                     <View className="preview">
                         <View
-                            className={`preview__overlay${salesman-customer-detail-loading ? " preview__overlay_loading" : ""}`}
+                            className={`preview__overlay${loading ? " preview__overlay_loading" : ""}`}
                             style={{ display: loading ? "flex" : "none" }}
                         >
                             二维码加载中...

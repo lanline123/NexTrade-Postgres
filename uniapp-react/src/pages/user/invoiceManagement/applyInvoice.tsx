@@ -497,7 +497,7 @@ export default function ApplyInvoice() {
                         {titles.map((title: any) => (
                             <View
                                 key={title.id}
-                                className={`invoice-typemenu-item${selectedTitleId === Number(user-after-sale-shipments-title.id) ? " active" : ""}`}
+                                className={`invoice-typemenu-item${selectedTitleId === Number(title.id) ? " active" : ""}`}
                                 onClick={() => fillFromTitle(title)}
                             >
                                 {title.titleName}

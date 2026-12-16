@@ -179,7 +179,7 @@ export default function DatePop({ multiple = false, maxSelect = 1, defaultSelect
                 <View className="grid">
                     {calendarCells.map((cell, idx) => (
                         <View key={idx} className={`cell ${cell.isEmpty ? "order-date-pop-empty" : ""}`} onClick={() => handleCellClick(cell)}>
-                            {!cell.isEmpty && <View className={`day ${isSelected(cell.order-offline-payment-value) ? "selected" : ""} ${cell.isToday ? "today" : ""}`}>{cell.text}</View>}
+                            {!cell.isEmpty && <View className={`day ${isSelected(cell.value) ? "selected" : ""} ${cell.isToday ? "today" : ""}`}>{cell.text}</View>}
                         </View>
                     ))}
                 </View>

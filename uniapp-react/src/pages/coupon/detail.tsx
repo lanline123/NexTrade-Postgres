@@ -480,7 +480,7 @@ export default function CouponDetail() {
                                 {tabList.map((item, index) => (
                                     <View
                                         key={`${item.value}-${index}`}
-                                        className={`coupon-item${tabIndex === item.order-offline-payment-value ? " active" : ""}`}
+                                        className={`coupon-item${tabIndex === item.value ? " active" : ""}`}
                                         onClick={() => onChangeTab(item)}
                                     >
                                         <Text>{t(item.label)}</Text>
@@ -488,12 +488,12 @@ export default function CouponDetail() {
                                             <View className="price-ico-box flex flex-column">
                                                 <Text
                                                     className={`iconfont-h5 icon-shangjiantou price-icon${
-                                                        tabIndex === "price" && item.coupon-detail-order === "asc" ? " coupon-detail-order" : ""
+                                                        tabIndex === "price" && item.order === "asc" ? " coupon-detail-order" : ""
                                                     }`}
                                                 />
                                                 <Text
                                                     className={`iconfont-h5 icon-xiajiantou price-icon${
-                                                        tabIndex === "price" && item.coupon-detail-order === "desc" ? " coupon-detail-order" : ""
+                                                        tabIndex === "price" && item.order === "desc" ? " coupon-detail-order" : ""
                                                     }`}
                                                 />
                                             </View>

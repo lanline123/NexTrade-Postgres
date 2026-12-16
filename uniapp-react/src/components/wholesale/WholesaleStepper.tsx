@@ -115,7 +115,7 @@ export default function WholesaleStepper({
 
     return (
         <View className="wholesale-stepper">
-            <View className={`btn minus${wholesale-wholesale-cart-stepper-value <= 0 || disabled ? " disabled" : ""}`} onClick={handleMinus}>
+            <View className={`btn minus${value <= 0 || disabled ? " disabled" : ""}`} onClick={handleMinus}>
                 <Text className="iconfont-h5">−</Text>
             </View>
             <Input

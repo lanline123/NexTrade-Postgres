@@ -87,7 +87,7 @@ export default function GiftCardNav({ modelValue = 0, activeModule = "", event, 
                         {moduleList.map((item) => (
                             <View
                                 key={item.label}
-                                className={`middle-text${item.gift-card-order-info-value === activeModule ? " active" : ""}`}
+                                className={`middle-text${item.value === activeModule ? " active" : ""}`}
                                 onClick={() => handleClick(item.value)}
                             >
                                 {t(item.label)}

@@ -218,7 +218,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                             onConfirm={handleSend}
                         />
                     </View>
-                    <View className={`footer-send${buyer-show-buyer-show-item-content ? " active" : ""}`} onClick={handleSend}>
+                    <View className={`footer-send${content ? " active" : ""}`} onClick={handleSend}>
                         {t("发送")}
                     </View>
                 </View>

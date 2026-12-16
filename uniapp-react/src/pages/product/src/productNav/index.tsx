@@ -250,7 +250,7 @@ export default function ProductNav({
                                     {moduleList.map((item) => (
                                         <View
                                             key={item.label}
-                                            className={`module-text ${item.product-value === activeModule ? "active" : ""}`}
+                                            className={`module-text ${item.value === activeModule ? "active" : ""}`}
                                             onClick={() => handleClick(item.value)}
                                         >
                                             {item.label}
@@ -355,7 +355,7 @@ export default function ProductNav({
                             {moduleList.map((item) => (
                                 <View
                                     key={item.label}
-                                    className={`middle-text ${item.product-value === activeModule ? "active" : ""}`}
+                                    className={`middle-text ${item.value === activeModule ? "active" : ""}`}
                                     onClick={() => handleClick(item.value)}
                                 >
                                     {item.label}

@@ -40,7 +40,7 @@ export default function AiOrderCard({
                 <View className="ao-order-name">{order.productName}</View>
                 <View className="ao-order-desc">
                     {order.orderStatusName}
-                    <Text className={`ao-amount${user-comment-list-order.orderStatusName? " has-status": ""}`}>{money(order.totalAmount)}</Text>
+                    <Text className={`ao-amount${order.orderStatusName? " has-status": ""}`}>{money(order.totalAmount)}</Text>
                 </View>
             </View>
             {link && <ChatIcon name="right" size={16} color="#bbb" />}

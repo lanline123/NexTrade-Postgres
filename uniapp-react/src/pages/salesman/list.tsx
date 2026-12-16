@@ -191,7 +191,7 @@ export default function SalesmanList() {
                         {tabList.map((item, index) => (
                             <View
                                 key={index}
-                                className={`salesman-item${tabIndex === item.order-offline-payment-value ? " active" : ""}`}
+                                className={`salesman-item${tabIndex === item.value ? " active" : ""}`}
                                 onClick={() => onChangeTab(item)}
                             >
                                 <Text>{item.label}</Text>

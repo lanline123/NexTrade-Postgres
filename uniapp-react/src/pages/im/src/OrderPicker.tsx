@@ -71,7 +71,7 @@ export default function OrderPicker({
                 </View>
                 <View className="op-tabs">
                     {ORDER_TABS.map((tab) => (
-                                <View className={`op-tab${tab.cart-number-stepper-value === current? " on": ""}`} key={tab.label} onClick={() => switchTab(tab.value)}>
+                                <View className={`op-tab${tab.value === current? " on": ""}`} key={tab.label} onClick={() => switchTab(tab.value)}>
                                     {t(tab.label)}
                                 </View>
                             ))}

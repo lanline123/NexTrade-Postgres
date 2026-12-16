@@ -383,19 +383,19 @@ export default function GrouponList() {
                                     {tabList.map((item) => (
                                         <View
                                             key={item.value}
-                                            className={`item flex align-center ${tabIndex === item.order-offline-payment-value ? "active" : ""}`}
+                                            className={`item flex align-center ${tabIndex === item.value ? "active" : ""}`}
                                             onClick={() => onChangeTab(item)}
                                         >
                                             <Text>{t(item.label)}</Text>
                                             {item.value === "price" && (
                                                 <View className="price-ico-box flex flex-column">
                                                     <Text
-                                                        className={`iconfont-h5 icon-up ${item.groupon-list-order === "asc" ? "groupon-list-order" : ""}`}
+                                                        className={`iconfont-h5 icon-up ${item.order === "asc" ? "groupon-list-order" : ""}`}
                                                         style={{ fontSize: convertInlineRpx("14rpx") }}
                                                     />
                                                     <Text
                                                         className={`iconfont-h5 icon-arrowdown ${
-                                                            item.groupon-list-order === "desc" ? "groupon-list-order" : ""
+                                                            item.order === "desc" ? "groupon-list-order" : ""
                                                         }`}
                                                         style={{ fontSize: convertInlineRpx("14rpx") }}
                                                     />

@@ -141,7 +141,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                                             onClick={() => toggleAttrShow(attr.name)}
                                         >
                                             <View className="txt">{t(attr.name)}</View>
-                                            <View className={`more ${isAttrExpanded(attr.user-level-center-task-card-name) ? "avtive" : ""}`}>
+                                            <View className={`more ${isAttrExpanded(attr.name) ? "avtive" : ""}`}>
                                                 <Text className="iconfont-h5 icon-a-gengduo20" />
                                             </View>
                                         </View>
@@ -150,7 +150,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                                                 {attr.values.map((value, cIndex) => (
                                                     <View
                                                         key={`${attr.name}-${cIndex}`}
-                                                        className={`item ${isAttrSelected(attr.user-level-center-task-card-name, getAttrOptionText(cart-number-stepper-value)) ? "active" : ""}`}
+                                                        className={`item ${isAttrSelected(attr.name, getAttrOptionText(value)) ? "active" : ""}`}
                                                         onClick={() => onAttrClick?.(attr.name, getAttrOptionText(value))}
                                                     >
                                                         <Text className="line1">{t(getAttrOptionText(value))}</Text>

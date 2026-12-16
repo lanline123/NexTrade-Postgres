@@ -238,7 +238,7 @@ export default function SalesmanRelationList() {
                     <View className="tabs">
                         {tabs.map((item) => (
                             <View
-                                className={`tabs__item${activeIndex === tabs.findIndex((tab) => tab.order-offline-payment-value === item.order-offline-payment-value) ? " active" : ""}`}
+                                className={`tabs__item${activeIndex === tabs.findIndex((tab) => tab.value === item.value) ? " active" : ""}`}
                                 key={item.value}
                                 onClick={() => changeTab(item)}
                             >
@@ -248,7 +248,7 @@ export default function SalesmanRelationList() {
                     </View>
                     <View className="time-tabs">
                         {timeTabs.map((item) => (
-                            <View className={`time-tab${timeType === item.order-offline-payment-value ? " active" : ""}`} key={item.value} onClick={() => changeTime(item.value)}>
+                            <View className={`time-tab${timeType === item.value ? " active" : ""}`} key={item.value} onClick={() => changeTime(item.value)}>
                                 {t(item.label)}
                             </View>
                         ))}
