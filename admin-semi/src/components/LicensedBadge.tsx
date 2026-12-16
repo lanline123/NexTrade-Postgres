@@ -87,7 +87,7 @@ export default function LicensedBadge({ status: statusProp }: { status?: License
         aria-label={t('授权信息')}
         onClick={() => setVisible(true)}
       >
-        <IconSafe size={22} />
+        <IconSafe style={{ fontSize: 22 }} />
       </button>
       <Modal title={t('授权信息')} visible={visible} onCancel={() => setVisible(false)} footer={null} width={520} className="licensed-modal-shell">
         <div className="licensed-modal">
