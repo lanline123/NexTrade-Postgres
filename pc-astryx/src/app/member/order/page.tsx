@@ -18,7 +18,11 @@ export default function MemberOrderPage() {
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('type') || '';
     setTab(t);
-    apiGet('user/order/list', { page: 1, size: 20, type: t })
+    apiGet('user/order/list', {
+        page: 1, size: 20, sortField: 'addTime', sortOrder: 'desc', payStatus: -1, dateType: 1,
+        orderStatus: ({ awaitPay: 0, awaitShipping: 1, awaitReceived: 2 } as any)[t] ?? -1,
+        commentStatus: t === 'awaitComment' ? 0 : -1,
+      })
       .then((d: any) => setRows(d?.records || d?.list || (Array.isArray(d) ? d : [])))
       .catch((e: any) => setErr(e?.message || '加载失败'));
   }, []);
@@ -40,7 +44,7 @@ export default function MemberOrderPage() {
                 <tr key={i}>
                   <td>{o.orderSn || o.orderId}</td>
                   <td>{(o.items || o.orderItems || []).map((it: any) => it.productName).join('、') || o.productName || ''}</td>
-                  <td>¥{money(o.orderAmount ?? o.totalAmount ?? o.unpaidAmount)}</td>
+                  <td>¥{money(o.totalAmount ?? o.orderAmount ?? o.unpaidAmount)}</td>
                   <td>{o.orderStatusName || o.statusName || o.orderStatus}</td>
                   <td>{Number(o.unpaidAmount || 0) > 0 && <Link href={`/order/pay?id=${o.orderId}`}>去支付</Link>}</td>
                 </tr>

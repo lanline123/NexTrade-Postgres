@@ -10,9 +10,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const base: any = await serverGetOrNull('common/config/base');
   const siteName = base?.shopName || base?.siteName || base?.name || 'NexTrade';
   const navRaw: any = await serverGetOrNull('common/pc/getNav');
-  const list: any[] = Array.isArray(navRaw) ? navRaw : navRaw?.records || navRaw?.list || [];
+  const list: any[] = Array.isArray(navRaw) ? navRaw : navRaw?.mainNav || navRaw?.records || navRaw?.list || [];
   const nav = list
-    .map((n: any) => ({ name: String(n.navName || n.name || n.title || ''), href: String(n.navUrl || n.url || n.link || '/') }))
+    .map((n: any) => ({ name: String(n.title || n.navName || n.name || ''), href: String(typeof n.link === 'string' ? n.link : n.link?.link || n.navUrl || n.url || '/') }))
     .filter((n) => n.name)
     .slice(0, 10);
   return (

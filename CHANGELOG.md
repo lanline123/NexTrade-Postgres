@@ -1,3 +1,9 @@
+## 2026-12-17 pc-astryx 首页装修渲染与契约对齐
+
+### 变更
+
+- **首页装修 Astryx 渲染器**【我方新增】：同 home/home/pcIndex 数据，新链 kebab 与旧链 camelCase 主要模块（hero/banner/图片广告/快捷导航/分类导航/标题/公告/分割/留白/秒杀/优惠券/商品组/推荐/分类商品）渲染，未知模块降级隐藏；选品按 productSelectType 取数，picLink 路径解析。分类页改 common/pc/getCatFloor，导航改 common/pc/getNav mainNav 形状，订单列表参数按 pc-semi Tab 映射。
+
 ## 2026-12-17 pc-astryx 二三期门面与交易链
 
 ### 变更
