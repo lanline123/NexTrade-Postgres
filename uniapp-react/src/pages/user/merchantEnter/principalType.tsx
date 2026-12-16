@@ -5,7 +5,7 @@ import Taro from "@tarojs/taro";
 
 import { getMyMerchant } from "@/api/user/merchantEnter";
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
-import TigButton2 from "@/components/tig/tig-button2/TigButton2";
+import TigButton from "@/components/tig/tig-button/TigButton";
 import TigCheckbox from "@/components/tig/tig-checkbox/TigCheckbox";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { useConfigStore } from "@/store/config";
@@ -100,34 +100,34 @@ export default function MerchantPrincipalType() {
         <View className="user-merchant-enter-principal-type-container">
             {loaded && (
                 <TigLayout title={t("选择主体类型")}>
-                    <View className="type-title">{t("选择主体类型和经营类目")}</View>
+                    <View className="user-merchant-enter-principal-type-title">{t("选择主体类型和经营类目")}</View>
                     {personApplyEnabled === 1 && (
-                        <View className={`type-box${type === 1 ? " active" : ""}`} onClick={() => setType(1)}>
-                            <Text className="iconfont-h5 icon-geren icon-size" /> {t("个人")}
+                        <View className={`user-merchant-enter-principal-type-box${type === 1 ? " active" : ""}`} onClick={() => setType(1)}>
+                            <Text className="iconfont-h5 icon-geren user-merchant-enter-principal-type-icon" /> {t("个人")}
                         </View>
                     )}
 
-                    <View className={`type-box${type === 2 ? " active" : ""}`} onClick={() => setType(2)}>
-                        <Text className="iconfont-h5 icon-qiye icon-size" /> {t("企业")}
+                    <View className={`user-merchant-enter-principal-type-box${type === 2 ? " active" : ""}`} onClick={() => setType(2)}>
+                        <Text className="iconfont-h5 icon-qiye user-merchant-enter-principal-type-icon" /> {t("企业")}
                     </View>
 
-                    <View className={`type-box${type === 3 ? " active" : ""}`} onClick={() => setType(3)}>
-                        <Text className="iconfont-h5 icon-qiye icon-size" /> {t("个体工商户")}
+                    <View className={`user-merchant-enter-principal-type-box${type === 3 ? " active" : ""}`} onClick={() => setType(3)}>
+                        <Text className="iconfont-h5 icon-qiye user-merchant-enter-principal-type-icon" /> {t("个体工商户")}
                     </View>
 
                     <FixedPlaceholder border={false} backgroundColor="#fff">
                         <View className="user-merchant-enter-principal-type-btn-box">
-                            <TigButton2 theme className="btn" onClick={handleAffirm}>
-                                {" "}
-                                {t("确认")}{" "}
-                            </TigButton2>
-                            <View className="agreement">
+                            {/* 原版 tig-button（up-button circle 胶囊、normal 80rpx 全宽），非 tig-button2 小方钮 */}
+                            <TigButton shape="circle" className="user-merchant-enter-principal-type-confirm-btn" onClick={handleAffirm}>
+                                {t("确认")}
+                            </TigButton>
+                            <View className="user-merchant-enter-principal-type-agreement">
                                 {/* 旧 tig-checkbox v-model:checked（已收敛到公共组件；iconSize 对齐旧 32rpx 圆盒视觉） */}
                                 <TigCheckbox checked={isChecked} iconSize="32rpx" onUpdateChecked={() => setIsChecked((prev) => !prev)} />
-                                <Text className="agreement-text" onClick={() => setIsChecked((prev) => !prev)}>
+                                <Text className="user-merchant-enter-principal-type-agreement-text" onClick={() => setIsChecked((prev) => !prev)}>
                                     {t("我已阅读并同意")}
                                 </Text>
-                                <Text className="agreement-link" onClick={handleLink}>
+                                <Text className="user-merchant-enter-principal-type-agreement-link" onClick={handleLink}>
                                     《{t("商户入驻协议")}》
                                 </Text>
                             </View>

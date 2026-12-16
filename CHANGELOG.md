@@ -1,3 +1,10 @@
+## 2026-12-17 uniapp 商家入驻主体类型页与原版对齐
+
+### 变更
+
+- **确认按钮恢复原版组件形态**【原版有】：原版用 `tig-button`（up-button circle 胶囊、normal 80rpx 高、全宽、主题色），我方误用 `TigButton2` 小方钮（8rpx 圆角、内边距撑高约 46rpx），底部固定栏内按钮明显偏矮、协议行绝对定位随之偏移。改回 `TigButton shape="circle"`，字号 28rpx 按原版 `.btn-box .btn` 保留。选项卡片（650×270rpx、选中白底/未选半透、图标+文案）、标题、个人开关显隐、协议勾选拦截、已有申请 redirect、重新申请带 id 跳转与原版逐项一致未动；卡片毛玻璃改回原版 `blur(4px)`。
+- **页面裸类名改唯一前缀**【原版有·我方改口径】：`.type-title/.type-box/.icon-size/.agreement*` 原版靠 Vue scoped 隔离，我方全局 SCSS 无隔离，改 `user-merchant-enter-principal-type-*` 唯一名防撞车，形态不变。
+
 ## 2026-12-17 uniapp 地址列表页与原版对齐
 
 ### 变更

@@ -2,7 +2,7 @@
 .user-merchant-enter-principal-type-container {
     padding: 50rpx;
 }
-.type-title {
+.user-merchant-enter-principal-type-title {
     padding-top: 50rpx;
     font-weight: 600;
     font-size: 42rpx;
@@ -11,12 +11,12 @@
     padding-bottom: 63rpx;
     color: var(--general);
 }
-.type-box {
+.user-merchant-enter-principal-type-box {
     width: 650rpx;
     height: 270rpx;
     background-color: rgba(255, 255, 255, 0.2); /* 白色背景，50%透明度 */
     border-radius: 20rpx;
-    backdrop-filter: blur(8rpx);
+    backdrop-filter: blur(4px);
     margin-bottom: 40rpx;
     display: flex;
     align-items: center;
@@ -30,7 +30,7 @@
     }
 }
 
-.icon-size {
+.user-merchant-enter-principal-type-icon {
     font-size: 40rpx;
     padding-right: 10rpx;
 }
@@ -39,11 +39,11 @@
     padding: 25rpx;
     position: relative;
 
-    .btn {
+    .user-merchant-enter-principal-type-confirm-btn {
         font-size: 28rpx;
     }
 
-    .agreement {
+    .user-merchant-enter-principal-type-agreement {
         position: absolute;
         right: 0;
         bottom: 0;
@@ -56,7 +56,7 @@
         align-items: center;
         justify-content: center;
 
-        .agreement-link {
+        .user-merchant-enter-principal-type-agreement-link {
             color: var(--general);
         }
     }
