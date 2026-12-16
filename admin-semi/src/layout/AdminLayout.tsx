@@ -1046,12 +1046,10 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 10)}
         >
           <PageTabs page={page} onPageChange={openPage} />
-          {/* 语音播报引导条只在首页显示（用户要求） */}
-          {page === 'dashboard' && (
-            <Suspense fallback={null}>
-              <VoiceBroadcastTip />
-            </Suspense>
-          )}
+          {/* 语音播报引导条全站页面显示（原版有：标签栏下方、内容卡上方对齐） */}
+          <Suspense fallback={null}>
+            <VoiceBroadcastTip />
+          </Suspense>
           <div className="page-inner">
             {!HIDE_PAGE_TITLE_PAGES.has(page) && (
               <div className="page-heading">

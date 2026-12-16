@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { IconVolume2 } from '@douyinfe/semi-icons';
 import { useI18n } from '../i18n';
 import { activateVoice, isVoiceSupported, loadVoiceSettings, saveVoiceSettings } from '../voice';
 
@@ -44,11 +43,20 @@ export default function VoiceBroadcastTip() {
 
   return (
     <div className="voice-broadcast-tip">
-      <span className="voice-tip-icon"><IconVolume2 /></span>
+      {/* 原版有：橙色麦克风图标（VoiceBroadcast 引导条） */}
+      <span className="voice-tip-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="2" width="6" height="12" rx="3" />
+          <path d="M5 10a7 7 0 0 0 14 0" />
+          <path d="M12 19v3" />
+        </svg>
+      </span>
       <span className="voice-tip-text">{t('开启语音播报，新订单、售后等重要消息将自动语音提醒。')}</span>
-      <button type="button" className="voice-tip-btn voice-tip-btn-plain" onClick={dismissForever}>{t('不再提醒')}</button>
-      <button type="button" className="voice-tip-btn voice-tip-btn-primary" onClick={() => void activate()}>{t('立即开启')}</button>
-      <button type="button" className="voice-tip-btn voice-tip-btn-plain" onClick={() => setSessionDismissed(true)}>{t('暂不')}</button>
+      <span className="voice-tip-actions">
+        <button type="button" className="voice-tip-btn voice-tip-btn-plain" onClick={dismissForever}>{t('不再提醒')}</button>
+        <button type="button" className="voice-tip-btn voice-tip-btn-plain" onClick={() => setSessionDismissed(true)}>{t('暂不')}</button>
+        <button type="button" className="voice-tip-btn voice-tip-btn-primary" onClick={() => void activate()}>{t('立即开启')}</button>
+      </span>
     </div>
   );
 }

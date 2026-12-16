@@ -4484,19 +4484,23 @@ body {
   margin-top: 16px;
 }
 
-/* 语音播报首次引导条（对齐跨境版 VoiceBroadcastTip）；
-   margin 与上下内容保持间距（用户要求：只在首页显示，且与上下保持距离） */
+/* 语音播报首次引导条【原版有】：浅橙圆角卡片条，全站页面标签栏下方、
+   与内容卡左右对齐（.page-content 内边距内 margin 横向为 0） */
 .voice-broadcast-tip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 24px;
-  margin: 8px 0 16px;
-  background: #fffbe6;
-  border-bottom: 1px solid #ffe7a3;
-  font-size: 13px;
-  line-height: 36px;
-  color: #ad7a00;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 13px 20px;
+  margin: 0 0 16px;
+  background: #ffefe6;
+  border: 1px solid #ffe6d7;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--text, #1d2129);
 }
 .voice-tip-icon {
   display: inline-flex;
@@ -4504,22 +4508,25 @@ body {
   justify-content: center;
   width: 18px;
   height: 18px;
-  color: #faad14;
+  color: #ed6a18;
   flex-shrink: 0;
 }
 .voice-tip-text {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 220px;
+}
+.voice-tip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 .voice-tip-btn {
-  height: 26px;
+  height: 28px;
   padding: 0 14px;
-  margin-left: 8px;
-  font-size: 12px;
-  line-height: 24px;
+  font-size: 13px;
+  line-height: 26px;
   border-radius: 4px;
   border: 1px solid transparent;
   cursor: pointer;
@@ -4532,8 +4539,39 @@ body {
   border-color: var(--primary);
 }
 .voice-tip-btn-plain {
-  color: #ad7a00;
-  border-color: #ffd591;
+  background: #fff;
+  color: var(--text, #1d2129);
+  border-color: #e5e6eb;
+}
+@media (max-width: 900px) {
+  .voice-tip-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
+/* 语音播报顶栏入口【原版有】：铃铛广播 + 播报，灰蓝字，hover 浅底，
+   全关静音变灰；窄屏文字由 .topbar-text-btn 断点隐藏、只留图标 */
+.voice-topbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #788d9b;
+  font-size: 13px;
+  cursor: pointer;
+}
+.voice-topbar-btn:hover {
+  background: #fafcff;
+}
+.voice-topbar-btn.is-muted {
+  color: #b6becc;
+}
+.voice-topbar-btn .topbar-text-btn {
+  color: inherit !important;
 }
 
 
@@ -4609,19 +4647,6 @@ body {
   border-radius: 6px;
   font-size: 12px;
   line-height: 20px;
-}
-
-.voice-broadcast-tip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 24px;
-  margin: 8px 0 16px;
-  background: #fffbe6;
-  border-bottom: 1px solid #ffe7a3;
-  font-size: 13px;
-  line-height: 36px;
-  color: #ad7a00;
 }
 
 /* ---- 选择组织弹窗 ---- */
