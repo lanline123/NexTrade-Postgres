@@ -404,8 +404,10 @@
     padding: 20rpx 28rpx 35rpx;
     background: var(--product-content-bg, #fff);
 
-    .coupon-content {
+    .vortmall-presale-coupon-bar {
         display: flex;
+        flex-direction: row;
+        height: auto;
         align-items: center;
         width: 100%;
         padding: 21rpx;
@@ -413,14 +415,14 @@
         background: #f7f8fc;
     }
 
-    .coupon-title {
+    .vortmall-presale-coupon-title {
         flex: 1;
         color: var(--general);
         font-size: 25rpx;
         font-weight: 700;
     }
 
-    .coupon-more {
+    .vortmall-presale-coupon-more {
         flex-shrink: 0;
         display: flex;
         align-items: center;

@@ -1006,9 +1006,10 @@ export default function ProductIndex() {
             if (!showVortmallStandaloneCoupon) return null;
             return (
                 <View className="vortmall-presale-coupon" onClick={() => setShowCoupon(true)}>
-                    <View className="coupon-content">
-                        <View className="coupon-title line1">{visiblePromotionList[0]?.promotionName || t("优惠活动")}</View>
-                        <View className="coupon-more">
+                    {/* 类名须唯一：coupon-content 是优惠券弹层容器类（height:60vh 纵列），共用会把入口撑成巨大空白框 */}
+                    <View className="vortmall-presale-coupon-bar">
+                        <View className="vortmall-presale-coupon-title line1">{visiblePromotionList[0]?.promotionName || t("优惠活动")}</View>
+                        <View className="vortmall-presale-coupon-more">
                             {t("更多优惠券")}
                             <Text className="iconfont-h5 icon-a-gengduo20" />
                         </View>
