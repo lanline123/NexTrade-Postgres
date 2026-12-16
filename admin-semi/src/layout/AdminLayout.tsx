@@ -35,6 +35,7 @@ import MenuSearch from '../components/MenuSearch';
 import { consumeSearchAnchorFromUrl } from '../search/navigation';
 import type { MsgAccountKind } from '../components/AdminMessageCenter';
 import LicensedBadge from '../components/LicensedBadge';
+import PageTabs from './PageTabs';
 
 // 首屏治理（2026-12-10）：消息中心面板、店铺选择弹窗、语音播报（含首页引导条）
 // 改 React.lazy 按需加载，不再进入口首屏静态图。消息中心点铃铛打开时才需要
@@ -1004,6 +1005,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           className="page-content"
           onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 10)}
         >
+          <PageTabs page={page} onPageChange={openPage} />
           {/* 语音播报引导条只在首页显示（用户要求） */}
           {page === 'dashboard' && (
             <Suspense fallback={null}>

@@ -936,48 +936,25 @@
 
 // ---------------- Phase 2：iframe 真实渲染 + 拖拽交互层（2026-11-18） ----------------
 
-// 左侧模块库隐藏垂直滚动条（用户口径：只动左栏；滚动条本体隐藏，滚轮/触控滚动保留。
-// 左栏实际滚动容器是 .theme-con-box，壳列 .dec-shell__lib 一并处理；选择器收在
-// .h5-editor-root 下，PC 编辑器与画布/右栏的滚动表现不受影响）
+// 左侧模块库隐藏垂直滚动条，并回收滚动条占用的布局宽度（只动左栏；滚轮/触控滚动保留）。
+// 现代壳中真正的滚动容器是 Semi Tabs 当前 pane（overflow-y:auto），
+// .theme-con-box/.dec-shell__lib 只是外层壳；此前只隐藏外层，pane 仍按 classic
+// scrollbar 预留 15px，表现为右侧多余空槽。这里显式处理实际滚动容器。
 .h5-editor-root .theme-con-box,
-.h5-editor-root .dec-shell__lib {
+.h5-editor-root .dec-shell__lib,
+.h5-editor-root .h5-editor-toolbar-tabs .semi-tabs-pane,
+.h5-editor-root .h5-editor-toolbar-tabs .semi-tabs-pane-motion-overlay {
     scrollbar-width: none;
     -ms-overflow-style: none;
+    scrollbar-gutter: auto;
 }
 .h5-editor-root .theme-con-box::-webkit-scrollbar,
-.h5-editor-root .dec-shell__lib::-webkit-scrollbar {
+.h5-editor-root .dec-shell__lib::-webkit-scrollbar,
+.h5-editor-root .h5-editor-toolbar-tabs .semi-tabs-pane::-webkit-scrollbar,
+.h5-editor-root .h5-editor-toolbar-tabs .semi-tabs-pane-motion-overlay::-webkit-scrollbar {
     display: none;
     width: 0;
     height: 0;
-}
-
-// 画布渲染模式开关（画布区右上浮动分段控件）
-.h5-editor-mode-switch {
-    position: absolute;
-    top: 12px;
-    right: 16px;
-    z-index: 60;
-    display: flex;
-    padding: 2px;
-    background: #fff;
-    border: 1px solid #e4e7ed;
-    border-radius: 8px;
-    box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.06);
-}
-.h5-editor-mode-switch button {
-    border: none;
-    background: transparent;
-    padding: 5px 14px;
-    font-size: 12.5px;
-    line-height: 20px;
-    color: #475467;
-    border-radius: 6px;
-    cursor: pointer;
-}
-.h5-editor-mode-switch button.active {
-    background: var(--semi-color-primary);
-    color: #fff;
-    font-weight: 600;
 }
 
 // iframe 真实渲染：包裹层与 iframe 本体（宽 390 与画布窗一致，高度由前台布局回传驱动）

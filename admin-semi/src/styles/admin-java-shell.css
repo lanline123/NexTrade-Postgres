@@ -73,7 +73,8 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu {
   min-width: 250px;
   max-width: 250px;
   height: calc(100% - 15px);
-  margin: 0 0 15px 15px;
+  /* 一级菜单滚动条已完全隐藏且不占布局宽度；二级白卡紧贴 112px 一级栏，不再保留 15px 左槽。 */
+  margin: 0 15px 15px 0;
   padding: 0;
   box-sizing: border-box;
   display: flex;
