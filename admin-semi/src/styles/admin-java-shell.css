@@ -327,40 +327,185 @@ html body:not([theme-mode='dark']) .submenu-flyout-card {
 .deposit-warning-text { flex: 1; }
 .deposit-warning-link { border: 0; padding: 0; background: transparent; color: var(--primary, #1677ff); font-weight: 600; cursor: pointer; }
 .deposit-warning-close { border: 0; padding: 0 2px; background: transparent; color: #b08555; font-size: 18px; line-height: 18px; cursor: pointer; }
-.overview-guide-card { padding: 0; overflow: hidden; border-radius: 10px; }
+/* 设置引导：按原版 panel/Index.vue + panel/src/SettingsGuide.vue 完整还原。
+   Dashboard 的 Semi Space 是 align-items:flex-start，子项必须显式 width:100% 才会铺满，
+   不能依赖原版 .panel-cards 的默认 stretch。 */
+.overview-guide-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 16px 0 rgba(0, 0, 0, 0.035);
+}
 .overview-guide-card .settings-guide {
-  display: flex; min-height: 250px; padding: 16px; box-sizing: border-box;
-  background: linear-gradient(90deg, #fff 0%, #fafbff 55%, #f3f7ff 100%);
+  display: flex;
+  height: 277px;
+  padding: 20px 16px;
+  box-sizing: border-box;
+  background: linear-gradient(90deg, #fff 0%, #fafbff 50%, #f5f7fe 100%);
 }
-.guide-menu { flex-shrink: 0; width: 178px; display: flex; flex-direction: column; border-right: 1px solid #edf0f5; }
-.guide-menu-item {
-  flex: 1; min-height: 34px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 12px 0 20px; border: 0; border-left: 3px solid transparent; background: transparent;
-  color: #8a8c99; font-size: 13px; text-align: left; cursor: pointer; transition: all .18s ease;
+.overview-guide-card .guide-menu {
+  flex-shrink: 0;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #edf0f5;
 }
-.guide-menu-item:hover { color: var(--primary, #1677ff); }
-.guide-menu-item.active { border-left-color: var(--primary, #1677ff); background: rgba(22,119,255,.06); color: var(--primary, #1677ff); font-weight: 600; }
-.guide-done {
-  width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50%; background: #e8f7ef; color: #17a66b; font-size: 10px; font-weight: 700;
+.overview-guide-card .guide-menu-item {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 30px;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #8a8c99;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
 }
-.guide-main { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 6px 26px; }
-.guide-content { max-width: 620px; }
-.guide-label { color: var(--primary, #1677ff); font-size: 13px; font-weight: 600; line-height: 22px; }
-.guide-title { margin-top: 4px; color: #1d2129; font-size: 20px; font-weight: 700; line-height: 30px; }
-.guide-desc { margin-top: 8px; color: #7b8494; font-size: 13px; line-height: 22px; }
-.guide-btn { margin-top: 16px; min-width: 96px; border-radius: 6px; }
-.guide-visual { position: relative; width: 150px; height: 128px; flex-shrink: 0; margin: 0 12px; }
-.guide-visual-orbit { position: absolute; right: 0; top: 4px; width: 112px; height: 112px; border-radius: 34px; background: linear-gradient(145deg, #dce9ff, #eef4ff); transform: rotate(9deg); }
-.guide-visual-card {
-  position: absolute; left: 12px; top: 24px; width: 92px; height: 78px; display: flex; align-items: center; justify-content: center;
-  border-radius: 14px; background: #fff; color: var(--primary, #1677ff); font-size: 28px; font-weight: 800;
-  box-shadow: 0 10px 24px rgba(45,104,210,.16); transform: rotate(-5deg);
+.overview-guide-card .guide-menu-item:hover { color: var(--tig-primary, var(--primary, #1456f0)); }
+.overview-guide-card .guide-menu-item.active {
+  color: #8a8c99;
+  background: #e8efff;
+  border-left-color: var(--tig-primary, var(--primary, #1456f0));
 }
-.guide-visual-lines { position: absolute; left: 28px; bottom: 12px; display: flex; gap: 5px; transform: rotate(-5deg); }
-.guide-visual-lines i { display: block; width: 18px; height: 5px; border-radius: 4px; background: #91b7ff; }
-.guide-visual-lines i:nth-child(2) { width: 28px; background: #5b93ff; }
-.guide-visual-lines i:nth-child(3) { width: 12px; background: #c3d6ff; }
+.overview-guide-card .guide-menu-item:focus-visible {
+  outline: 2px solid var(--tig-primary, var(--primary, #1456f0));
+  outline-offset: -2px;
+}
+.overview-guide-card .guide-menu-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-guide-card .guide-menu-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #fff;
+}
+.overview-guide-card .guide-menu-done svg { display: block; }
+.overview-guide-card .guide-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+}
+.overview-guide-card .guide-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 0 20px 30px;
+}
+.overview-guide-card .guide-label {
+  color: #222;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+}
+.overview-guide-card .guide-title {
+  margin-top: 6px;
+  color: #222;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 34px;
+}
+.overview-guide-card .guide-desc {
+  margin-top: 8px;
+  color: #666;
+  font-size: 14px;
+  line-height: 20px;
+}
+.overview-guide-card .guide-btn {
+  margin-top: 0;
+  width: 120px;
+  min-width: 120px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 30px;
+}
+.overview-guide-card .guide-illustration {
+  flex-shrink: 0;
+  align-self: flex-end;
+  display: block;
+  width: 326px;
+  height: auto;
+  margin: 0 48px 0 24px;
+}
+/* 原版按概览区实际宽度切换（窗口宽度含侧栏，不能用窗口断点）。 */
+.dashboard-page {
+  container-name: panel-overview;
+  container-type: inline-size;
+}
+@container panel-overview (width < 1100px) {
+  .overview-guide-card .guide-illustration {
+    width: 240px;
+    margin-right: 24px;
+  }
+}
+@container panel-overview (width < 820px) {
+  .overview-guide-card .guide-illustration {
+    display: none;
+  }
+}
+@container panel-overview (width < 620px) {
+  .overview-guide-card .settings-guide {
+    flex-direction: column;
+    height: auto;
+    padding: 0;
+  }
+  .overview-guide-card .guide-menu {
+    width: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 2px 8px;
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 1px solid #edf0f5;
+  }
+  .overview-guide-card .guide-menu-item {
+    min-height: 36px;
+    padding: 0 12px;
+    column-gap: 6px;
+  }
+  .overview-guide-card .guide-content {
+    justify-content: flex-start;
+    row-gap: 16px;
+    padding: 16px;
+  }
+  .overview-guide-card .guide-title {
+    font-size: 18px;
+    line-height: 26px;
+  }
+}
 .realtime-head-extra { display: flex; align-items: center; gap: 12px; }
 .realtime-help-icon {
   width: 18px; height: 18px; padding: 0; border: 1px solid #c9d2e3; border-radius: 50%; background: #fff;
@@ -375,11 +520,3 @@ html body:not([theme-mode='dark']) .submenu-flyout-card {
 .realtime-refresh-icon { display: inline-block; font-size: 15px; line-height: 15px; }
 .realtime-refresh-icon.is-spinning { animation: realtime-spin .8s linear infinite; }
 @keyframes realtime-spin { to { transform: rotate(360deg); } }
-@media (max-width: 900px) {
-  .overview-guide-card .settings-guide { flex-direction: column; }
-  .guide-menu { width: 100%; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid #edf0f5; padding-bottom: 8px; }
-  .guide-menu-item { flex: 0 0 33.33%; min-height: 32px; border-left: 0; border-bottom: 2px solid transparent; }
-  .guide-menu-item.active { border-left-color: transparent; border-bottom-color: var(--primary, #1677ff); }
-  .guide-main { padding: 16px 8px 4px; }
-  .guide-visual { display: none; }
-}

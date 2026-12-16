@@ -2,6 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { apiGet, isDemo } from '../api';
 import type { PageKey } from '../layout/AdminLayout';
+import guideLicensedImg from '../assets/panel/overview/guide-licensed.png';
+import guideShippingImg from '../assets/panel/overview/guide-shipping.png';
+import guidePaymentImg from '../assets/panel/overview/guide-payment.png';
+import guideProductImg from '../assets/panel/overview/guide-product.png';
+import guideDecorateImg from '../assets/panel/overview/guide-decorate.png';
+import guideServiceImg from '../assets/panel/overview/guide-service.png';
 
 /** 概览顶部保证金预警：平台管理员不展示；店铺/供应商待补缴金额>0时展示。 */
 export function DepositWarningBanner({ onNavigate }: { onNavigate: (page: PageKey) => void }) {
@@ -34,6 +40,16 @@ export function DepositWarningBanner({ onNavigate }: { onNavigate: (page: PageKe
 }
 
 interface GuideItem { key: string; title: string; label: string; headline: string; desc: string; page: PageKey; action: string; done: boolean; }
+
+/** 各设置项的原始插图；与原版 admin SettingsGuide.vue 的 guideImages 一致。 */
+const guideImages: Record<string, string> = {
+    licensed: guideLicensedImg,
+    shipping: guideShippingImg,
+    payment: guidePaymentImg,
+    product: guideProductImg,
+    decorate: guideDecorateImg,
+    service: guideServiceImg,
+};
 
 /** 平台端概览设置引导：左侧完成清单，右侧当前项说明与跳转。 */
 export function SettingsGuide({ onNavigate }: { onNavigate: (page: PageKey) => void }) {
@@ -70,23 +86,25 @@ export function SettingsGuide({ onNavigate }: { onNavigate: (page: PageKey) => v
             className={`guide-menu-item${item.key === current.key && (!allDone || userSelected) ? ' active' : ''}`}
             onClick={() => { setUserSelected(true); setActiveKey(item.key); }}
           >
-            <span>{item.title}</span>
-            {item.done && <span className="guide-done" title="已完成">✓</span>}
+            <span className="guide-menu-text">{item.title}</span>
+            {item.done && (
+              <span className="guide-menu-done" title="已完成">
+                <svg viewBox="0 0 24 24" width="10" height="10" fill="none" aria-hidden="true">
+                  <path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            )}
           </button>
         ))}
       </div>
       <div className="guide-main">
         <div className="guide-content">
-          <div className="guide-label">{current.label}{current.done ? ' · 已完成' : ''}</div>
+          <div className="guide-label">{current.label}</div>
           <div className="guide-title">{current.headline}</div>
           <div className="guide-desc">{current.desc}</div>
           <Button theme="solid" type="primary" className="guide-btn" onClick={() => onNavigate(current.page)}>{current.action}</Button>
         </div>
-        <div className="guide-visual" aria-hidden="true">
-          <div className="guide-visual-orbit" />
-          <div className="guide-visual-card"><span>✓</span></div>
-          <div className="guide-visual-lines"><i /><i /><i /></div>
-        </div>
+        <img className="guide-illustration" src={guideImages[current.key] || guideImages.licensed} alt="" />
       </div>
     </div>
   );
