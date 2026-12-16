@@ -9439,14 +9439,17 @@ body:not([theme-mode='dark']) .app-shell.layout-default .side-footer {
 /* 收起态悬停浮层：贴图标栏（72px）右侧，8px 透明桥防悬停断裂 */
 .submenu-flyout {
   position: fixed;
-  left: 72px;
+  /* 跟随实测一级栏宽（折叠态 112px，多语言也不重叠）；内层 8px 透明桥承接鼠标。 */
+  left: var(--rail-width, 112px);
   z-index: 1100;
   padding-left: 8px;
 }
 
 .submenu-flyout-card {
   width: 224px;
-  max-height: calc(100vh - 24px);
+  /* 顶部栏 60px 以下完整展示，底部留 12px；超高时仅列表区内部滚动。 */
+  max-height: calc(100vh - 72px);
+  max-height: calc(100dvh - 72px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -9470,7 +9473,10 @@ body:not([theme-mode='dark']) .app-shell.layout-default .side-footer {
 }
 
 .submenu-flyout-list {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px 10px 10px;
   scrollbar-width: none;
 }

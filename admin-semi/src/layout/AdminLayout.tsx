@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Dropdown, Input, Popover } from '@douyinfe/semi-ui';
 import AdminGlyph from '../components/AdminGlyph';
 // 语言切换图标：IconPark 的 Translate（outline），对齐跨境版 LocaleSwitcher 的纯图标形态。
@@ -150,6 +150,9 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   /** 收起态悬停浮层（S-E）：当前悬停的一级组 key 与浮层顶坐标 */
   const [hoverFlyout, setHoverFlyout] = useState<{ key: string; top: number } | null>(null);
+  /** 浮层实测后的视口安全 top：通常贴齐一级项，底部放不下时整体上移，超高时从视口顶部起内部滚动。 */
+  const [flyoutTop, setFlyoutTop] = useState(12);
+  const flyoutCardRef = useRef<HTMLDivElement | null>(null);
 
   const toggleCollapsed = () => {
     setHoverFlyout(null);
@@ -395,6 +398,33 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
     const extra = visibleNavGroups.filter((group) => !orderedKeys.includes(group.key));
     return [...ordered, ...extra];
   }, [orderedKeys, visibleNavGroups]);
+
+  /**
+   * 折叠态二级浮层纵向定位：原实现只把 top 钳在 window.innerHeight-120，
+   * 但浮层自身可高达视口高度；一级项靠下时卡片仍从该项顶部向下画，底部被视口裁掉。
+   * 这里实测卡片高度后做 collision shift：
+   * - 内容不高且下方放得下：top 贴齐一级项；
+   * - 下方空间不足：整体上移到能完整容纳的位置（底部留 12px）；
+   * - 内容比视口还高：top=60px（不盖住顶部栏），由卡片 max-height + 内部列表滚动承载。
+   */
+  useLayoutEffect(() => {
+    if (!collapsed || !hoverFlyout) return;
+    const card = flyoutCardRef.current;
+    if (!card) return;
+    const calculate = () => {
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const cardHeight = card.getBoundingClientRect().height;
+      const top = Math.max(60, Math.min(hoverFlyout.top, viewportHeight - cardHeight - 12));
+      setFlyoutTop(Math.round(top));
+    };
+    calculate();
+    window.addEventListener('resize', calculate);
+    window.visualViewport?.addEventListener('resize', calculate);
+    return () => {
+      window.removeEventListener('resize', calculate);
+      window.visualViewport?.removeEventListener('resize', calculate);
+    };
+  }, [collapsed, hoverFlyout, groups]);
 
   /** 当前账号菜单内真实存在的页面 key 集合（消息中心点击跳转的守卫：目标不在集合内就不跳，避免落到占位页） */
   const navigablePageKeys = useMemo(() => {
@@ -772,12 +802,13 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           if (!flyoutGroup) return null;
           return (
             <div
+              key={hoverFlyout.key}
               className="submenu-flyout"
-              style={{ top: Math.max(8, Math.min(hoverFlyout.top, window.innerHeight - 120)) }}
+              style={{ top: flyoutTop }}
               onMouseEnter={() => setHoverFlyout(hoverFlyout)}
               onMouseLeave={() => setHoverFlyout(null)}
             >
-              <div className="submenu-flyout-card">
+              <div className="submenu-flyout-card" ref={flyoutCardRef}>
                 <div className="submenu-flyout-title">{t(flyoutGroup.label)}</div>
                 <div className="submenu-flyout-list">
                   {flyoutGroup.items.map((item) =>
