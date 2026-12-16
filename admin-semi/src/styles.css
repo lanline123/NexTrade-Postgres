@@ -226,7 +226,7 @@ body {
   border-radius: 6px;
   background: transparent;
   color: #4a5a78;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -235,7 +235,7 @@ body {
   width: 18px;
   display: inline-flex;
   justify-content: center;
-  font-size: 17px;
+  font-size: 18px;
 }
 
 .rail-label {
@@ -480,7 +480,7 @@ body {
 }
 
 .semi-card-header .semi-typography {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -491,16 +491,16 @@ body {
 .semi-table-thead .semi-table-row-head {
   background: #f8fafc;
   color: var(--text-quaternary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   border-bottom: 1px solid var(--border);
 }
 
 .semi-table-tbody .semi-table-row-cell {
-  padding-top: 11px;
-  padding-bottom: 11px;
-  font-size: 13px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  font-size: 14px;
 }
 
 .semi-table-tbody .semi-table-row:hover .semi-table-row-cell {
@@ -512,7 +512,7 @@ body {
 }
 
 .semi-tabs-tab {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .semi-button {
@@ -4053,7 +4053,7 @@ body {
 }
 
 .semi-table-tbody .semi-table-row > .semi-table-row-cell {
-  padding: 12px 8px;
+  padding: 16px 8px;
   border-bottom: 1px solid #f0f0f0;
 }
 
