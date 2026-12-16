@@ -1,3 +1,10 @@
+## 2026-12-16 admin TDK 独立三级入口「TDK与分享」+ 页面卡片现代化
+
+### 变更
+
+- **菜单**【我方改口径，用户令】：TDK 模板与分享设置原埋在「设置 › SEO › SEO设置」页下方（体量比 SEO设置本体两个链接开关大得多，查找路径不通），现独立为三级入口「TDK与分享」（短名，用户令优化长名）与 SEO设置并列；SEO设置只留链接开关。新增 key `seoTdkManage`，菜单/预加载/knownPages/页面标题登记齐。
+- **页面**：SeoTemplateEditor 从 seoSettings 页拆出独立成页，接口不变（`/setting/seo/templates` 读写、`/setting/seo/preview` 预览，不动后端）；接入 AdminPage 基座，卡片现代化：基础分享卡（网站名称/默认分享图双列 + 分享图预览）、模板卡（五类页签、变量 pill 标签）、搜索结果与分享卡片双预览、长度进度提示。
+
 ## 2026-12-16 uniapp 删除旧版商详 productV1，全部到新商详
 
 ### 变更

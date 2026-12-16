@@ -1776,6 +1776,10 @@ export const navGroups: NavGroup[] = [
             "label": "SEO设置"
           },
           {
+            "key": "seoTdkManage",
+            "label": "TDK与分享"
+          },
+          {
             "key": "seoCheckManage",
             "label": "收录与内容检查"
           },
@@ -2248,6 +2252,7 @@ export const pageTitles: Record<string, string> = {
   "logisticsCompanyConfigManage": "物流设置",
   "globalSetting": "全局设置",
   "seoSettings": "SEO设置",
+  "seoTdkManage": "TDK与分享",
   "opsCodeSettings": "运营代码与验证",
   "seoCheckManage": "收录与内容检查",
   "loginSetting": "登录设置",
