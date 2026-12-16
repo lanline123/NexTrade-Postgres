@@ -70,7 +70,8 @@ function ApprovalPill({ count }: { count: number }) {
  */
 const HIDE_PAGE_TITLE_PAGES = new Set<string>(['materialCenter']);
 
-// v2：新版 Java 一级菜单已重排/合并（商城、营销、组织、批发、装修、分销、直播、内容、财务、会员、客服、数据、权限、设置）；
+// v2：新版 Java 一级菜单已重排/合并（商城、营销、组织、批发、装修、分销、直播、内容、财务、会员、客服、数据、权限、设置），
+// 并保留按历史用户要求单独抽出的顶级 AI 组（AI 助手 / MCP 管理 / AI 设置）；
 // 旧版 19 组的拖拽顺序不再适用，换 key 让存量用户直接按新原版顺序展示。
 const NAV_ORDER_KEY = 'admin_nav_order_v2';
 /**
@@ -101,6 +102,7 @@ const defaultOrder = [
   'data',
   'authority',
   'setting',
+  'ai',
 ];
 
 function loadNavOrder(): string[] {

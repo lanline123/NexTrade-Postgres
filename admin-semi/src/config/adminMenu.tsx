@@ -1182,17 +1182,6 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "aiSetting",
-        "label": "AI 设置",
-        "icon": <IconApps />,
-        "children": [
-          {
-            "key": "aiAssistantManage",
-            "label": "模型与功能"
-          }
-        ]
-      },
-      {
         "key": "messageSetting",
         "label": "消息设置",
         "icon": <IconBell />,
@@ -1246,11 +1235,70 @@ export const navGroups: NavGroup[] = [
         ]
       }
     ]
+  },
+  {
+    "key": "ai",
+    "label": "AI",
+    "icon": <IconApps />,
+    "items": [
+      {
+        "key": "aiAssistantManage",
+        "label": "AI 助手",
+        "children": [
+          {
+            "key": "aiAssistant",
+            "label": "AI 助手对话"
+          },
+          {
+            "key": "aiChannels",
+            "label": "渠道配置"
+          },
+          {
+            "key": "aiUsage",
+            "label": "用量记录"
+          },
+          {
+            "key": "aiGuideSettings",
+            "label": "导购配置"
+          }
+        ]
+      },
+      {
+        "key": "aiMcpManage",
+        "label": "MCP 管理",
+        "children": [
+          {
+            "key": "aiMcpSettings",
+            "label": "商品 MCP 设置"
+          },
+          {
+            "key": "aiMcpApprovals",
+            "label": "审批中心"
+          },
+          {
+            "key": "aiMcpLogs",
+            "label": "操作日志"
+          }
+        ]
+      },
+      {
+        "key": "aiSetting",
+        "label": "AI 设置",
+        "icon": <IconApps />,
+        "children": [
+          {
+            "key": "aiServiceManage",
+            "label": "模型与功能"
+          }
+        ]
+      }
+    ]
   }
 ];
 
 export const pageTitles: Record<string, string> = {
-  "aiAssistantManage": "模型与功能",
+  "aiAssistantManage": "AI 助手",
+  "aiServiceManage": "模型与功能",
   "aiAssistant": "AI 助手对话",
   "aiChannels": "渠道配置",
   "aiUsage": "用量记录",
