@@ -4301,16 +4301,37 @@ body {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-/* 授权弹窗高度自适应（2026-12-09 修复底部实例标识被裁）：内容整体最高不超过
-   视口（配合全局垂直居中，上下各留 24px），超出时正文区内部滚动，
-   实例标识块永远完整可见、不被 .semi-modal-content 的 overflow:hidden 裁掉。 */
-.licensed-modal-shell .semi-modal-content {
-  max-height: calc(100vh - 48px);
-  max-height: calc(100dvh - 48px);
+/* 授权弹窗高度自适应（2026-12-09 初修、2026-12-16 续修底部实例标识仍被遮）：
+   内容按实际高度撑开、最高不超过视口（配合全局垂直居中，上下各留 16px）；
+   正文区是 flex 列里唯一可收缩项（flex:1 1 auto + min-height:0），超出时
+   内部滚动而不是被 .semi-modal-content 的 overflow:hidden 裁掉；滚动内容
+   底部留白，实例标识块（含复制图标）完整可见、不贴边被遮。 */
+body .licensed-modal-shell .semi-modal-content {
+  height: auto;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
 }
-.licensed-modal-shell .semi-modal-body-wrapper {
+body .licensed-modal-shell .semi-modal-body-wrapper {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.licensed-modal {
+  padding-bottom: 4px;
+}
+.licensed-key {
+  flex: none;
+}
+.licensed-key__box {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  box-sizing: border-box;
+}
+.licensed-key__box .semi-typography {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* 语音播报 */
