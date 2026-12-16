@@ -758,23 +758,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           )}
         </div>
 
-        <div className="side-footer">
-          {!collapsed ? (
-            <>
-              <div className="side-help">
-                <AdminGlyph name="help" />
-                <span>{t('帮助与文档')}</span>
-                <span className="side-version">v0.1.0 · Semi UI</span>
-              </div>
-            </>
-          ) : (
-            <Tooltip content={t('帮助与文档')} position="right">
-              <button type="button" className="rail-help">
-                <AdminGlyph name="help" />
-              </button>
-            </Tooltip>
-          )}
-        </div>
+        {/* 原版 v6 左侧固定栏底部无「帮助与文档」模块（pageLeftMenu 底部仅 80px 空隔），对齐摘除 */}
       </aside>
 
       {/* 收起态悬停子菜单浮层（S-E，照 v6 收起图标栏悬停弹出子菜单）：

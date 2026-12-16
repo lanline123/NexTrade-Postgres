@@ -220,8 +220,8 @@ body {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 6px;
+  padding: 0 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -241,6 +241,9 @@ body {
 .rail-label {
   line-height: 18px;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rail-item:hover {
@@ -5477,15 +5480,15 @@ body {
   100% { background-position: -80% 0; }
 }
 
-/* 侧边栏两级菜单：宽度随多语言文案自适应 */
+/* 侧边栏两级菜单：一级菜单固定原版 v6 宽度 112px（.main-menu），二级随文案自适应 */
 .sidebar {
   width: max-content;
   min-width: 280px;
   max-width: 560px;
 }
 .rail {
-  width: max-content;
-  min-width: 112px;
+  width: 112px;
+  flex-shrink: 0;
 }
 .submenu {
   width: max-content;

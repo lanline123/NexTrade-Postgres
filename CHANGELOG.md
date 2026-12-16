@@ -1,3 +1,10 @@
+## 2026-12-16 admin 左栏对齐 v6：摘「帮助与文档」、一级菜单固定 112px
+
+### 变更
+
+- **帮助与文档**【原版没有·我方摘除】：新版 Java admin 左侧固定栏底部无此模块（b2b2b `view/admin/src/layouts/base/lib/components/src/pageLeftMenu.vue` 一级菜单底部仅 80px 空隔，全仓无「帮助与文档」文案）；我方 AdminLayout side-footer 的帮助入口（含收起态 rail-help 与版本号）对齐摘除。
+- **一级菜单宽度**【原版有】：原版 `.main-menu` 固定 112px；我方 rail 原为 max-content 自适应（随文案/角标撑宽），改回固定 112px，rail-item 内边距 12→8、间距 8→6，标签超长省略，二级菜单自适应不变。
+
 ## 2026-12-16 admin orgOverview style convergence
 
 ### Changes
