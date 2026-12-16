@@ -1,3 +1,9 @@
+## 2026-12-16 uniapp 分类页顶部背景色修复
+
+### 变更
+
+- **样式二/三根节点白底恢复**【原版有】：原版分类页 `page{background-color:#fff !important}` 整页白底，搜索栏与二级分类条（全部商品处）为透明区、透出白底。我方 index.scss 把白底挂在 `.product-cate-category-layout-{two,three}`，与样式二/三实际根类名 `product-cate-style-{two,three}-cate-category-layout-{two,three}` 对不上，白底从未生效，透明区透出全局页面灰底 `#f5f5f5`，顶部背景色与原版不一致。选择器改实际根类名（滚动条隐藏同组选择器一并修正）；搜索框本体 `#f8f8f8`、全部商品药丸 `#f6f6f6`/激活态与原版一致未动。
+
 ## 2026-12-16 uniapp 分类页商品与底部固定栏之间空白修复
 
 ### 变更
