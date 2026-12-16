@@ -756,7 +756,13 @@ export const navGroups: NavGroup[] = [
       {
         "key": "promotion2",
         "label": "营销样式",
-        "icon": <IconColorPalette />
+        "icon": <IconColorPalette />,
+        "children": [
+          {
+            "key": "promotionStyleManage",
+            "label": "营销配图"
+          }
+        ]
       }
     ]
   },
@@ -2057,6 +2063,7 @@ export const pageTitles: Record<string, string> = {
   "giftCardManage": "礼品卡",
   "lotteryManage": "抽奖",
   "promotion2": "营销样式",
+  "promotionStyleManage": "营销配图",
   "orders": "全部订单",
   "cycleBuyManage": "周期购订单",
   "deliverManage": "发货管理",

@@ -19,6 +19,7 @@ import {
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
+import ImageUploader from '../components/ImageUploader';
 import type { ColumnConfig } from '../framework/types';
 
 const { Text, Title } = Typography;
@@ -242,90 +243,248 @@ export function PromotionOverview() {
 }
 
 /* =========================================================================
- * 2. PromotionStyle (promotion2 / promotionStyleManage 营销样式)
- * 契约对齐: java/view/admin/src/views/promotion/productStyle/List.vue
- * labels: 商品边框, 活动背景, 活动未开始, 活动进行中, 活动已结束, 名称, 类型, 商品数, 活动状态, 起止时间, 是否开启, 创建时间, 操作
- * props: styleId, styleName, styleTypeName, productCount, status, addTime
- * ========================================================================= */
-export function PromotionStyle() {
-  const { t } = useI18n();
-  const columns: ColumnConfig<any>[] = [
-    { title: 'ID', dataIndex: 'styleId', width: 80 },
-    { title: '名称', dataIndex: 'styleName', width: 160 },
-    {
-      title: '类型',
-      dataIndex: 'styleTypeName',
-      width: 130,
-      render: (v: any) => v || '--',
-    },
-    { title: '商品数', dataIndex: 'productCount', width: 100, render: (v: any) => v ?? 0 },
-    {
-      title: '活动状态',
-      dataIndex: 'status',
-      width: 120,
-      render: (s: any) => {
-        const text = s === 1 ? t('活动进行中') : s === 2 ? t('活动已结束') : t('活动未开始');
-        const color = s === 1 ? 'green' : s === 2 ? 'grey' : 'orange';
-        return <Tag color={color}>{text}</Tag>;
-      },
-    },
-    { title: '起止时间', dataIndex: 'timeRange', width: 220, render: (v: any) => v || '--' },
-    {
-      title: '是否开启',
-      dataIndex: 'isEnabled',
-      width: 100,
-      render: (v: any) => <Tag color={v !== false ? 'green' : 'grey'}>{v !== false ? t('开启') : t('关闭')}</Tag>,
-    },
-    { title: '创建时间', dataIndex: 'addTime', width: 170 },
-    // 编辑/删除由 ListPage 的 drawer（createApi / deleteApi）渲染，
-    // 这里不再放无 onClick 的假按钮，避免同表格出现两个「操作」列。
-  ];
+* 2. PromotionStyle (promotionStyleManage 营销配图，挂 营销 › 营销样式 三级)
+* tigshop v6 view/admin/src/views/promotion/productStyle/{List,Info}.vue，
+* 菜单 authority：promotion（营销）› promotionStyle（营销样式）›
+* promotionStyleManage（营销配图）；后端 /promotion/productStyle/* 已有。
+* labels: 商品边框, 活动背景, 边框图, H5背景图, PC背景图, 活动名称, 活动时间,
+* 活动未开始, 活动进行中, 活动已结束, 名称, 类型, 商品数, 活动状态,
+* 起止时间, 是否开启, 创建时间, 操作
+* props: styleId, styleName, styleType, styleTypeName, styleImage, pcImage,
+* startTime, endTime, status, productCount, activityStatus, addTime,
+* productIds, groupIds, brandIds
+* ========================================================================= */
+function fmtEpoch(v: any): string {
+const n = Number(v);
+if (!Number.isFinite(n) || n <= 0) return '--';
+const d = new Date(n * 1000);
+const p = (x: number) => String(x).padStart(2, '0');
+return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
 
-  return (
-    <div>
-      <ListPage
-        api="/promotion/productStyle/list"
-        rowKey="styleId"
-        columns={columns}
-        filters={[
-          { field: 'styleName', label: '名称', type: 'input' },
-        ]}
-        drawer={{
-          title: '营销样式配置',
-          addText: '添加样式',
-          width: 600,
-          createApi: '/promotion/productStyle/create',
-          updateApi: '/promotion/productStyle/update',
-          deleteApi: '/promotion/productStyle/del',
-          sections: [
-            {
-              key: 'basic',
-              title: '基础配置',
-              fields: [
-                { field: 'styleName', label: t('样式名称'), type: 'input', required: true },
-                {
-                  field: 'styleType',
-                  label: t('样式类型'),
-                  type: 'select',
-                  options: [
-                    { label: t('商品边框'), value: 1 },
-                    { label: t('活动背景'), value: 2 },
-                  ],
-                },
-                {
-                  field: 'isEnabled',
-                  label: t('是否开启'),
-                  type: 'switch',
-                  checkedText: t('开启'),
-                  uncheckedText: t('关闭'),
-                },
-              ],
-            },
-          ],
-        }}
-      />
-    </div>
-  );
+function timeFieldValue(v: any): string {
+if (v === null || v === undefined || v === '') return '';
+if (typeof v === 'number' || /^\d+$/.test(String(v))) {
+const s = fmtEpoch(v);
+return s === '--'? '': s;
+}
+return String(v);
+}
+
+function idsFieldValue(v: any): string {
+if (Array.isArray(v)) return v.join(',');
+return v === null || v === undefined? '': String(v);
+}
+
+function parseIds(v: any): number[] {
+if (Array.isArray(v)) return v.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+return String(v || '')
+.split(/[,，\s]+/)
+.map(Number)
+.filter((n) => Number.isFinite(n) && n > 0);
+}
+
+function normalizeTime(v: any, endOfDay: boolean): string {
+const s = timeFieldValue(v).trim();
+if (!s) return '';
+if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return `${s} ${endOfDay? '23:59:59': '00:00:00'}`;
+return s;
+}
+
+export function PromotionStyle() {
+const { t} = useI18n();
+const columns: ColumnConfig<any>[] = [
+{ title: 'ID', dataIndex: 'styleId', width: 70},
+{
+title: '配图',
+dataIndex: 'styleImage',
+width: 90,
+render: (v: any) =>
+v? (
+<img
+src={v}
+alt=""
+style={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 4, background: 'var(--semi-color-fill-0)'}}
+/>
+): (
+'--'
+),
+},
+{ title: '名称', dataIndex: 'styleName', width: 160},
+{
+title: '类型',
+dataIndex: 'styleTypeName',
+width: 120,
+render: (v: any, row: any) => v || (row?.styleType === 2? t('活动背景'): t('商品边框')),
+},
+{ title: '商品数', dataIndex: 'productCount', width: 90, render: (v: any) => v?? 0},
+{
+title: '活动状态',
+dataIndex: 'activityStatus',
+width: 110,
+render: (s: any, row: any) => {
+const text =
+row?.activityStatusName ||
+(s === 2? t('活动进行中'): s === 3? t('活动已结束'): t('活动未开始'));
+const color = s === 2? 'green': s === 3? 'grey': 'orange';
+return <Tag color={color}>{text}</Tag>;
+},
+},
+{
+title: '起止时间',
+dataIndex: 'startTime',
+width: 300,
+render: (_: any, row: any) => `${fmtEpoch(row?.startTime)} ~ ${fmtEpoch(row?.endTime)}`,
+},
+{
+title: '是否开启',
+dataIndex: 'status',
+width: 100,
+render: (v: any) => (
+<Tag color={Number(v) === 1? 'green': 'grey'}>{Number(v) === 1? t('开启'): t('关闭')}</Tag>
+),
+},
+{ title: '创建时间', dataIndex: 'addTime', width: 170, render: (v: any) => fmtEpoch(v)},
+// 编辑/删除由 ListPage 的 drawer（createApi / deleteApi）渲染，
+// 这里不再放无 onClick 的假按钮，避免同表格出现两个「操作」列。
+];
+
+const imageField = (field: string, label: string, required = false) => ({
+field,
+label: t(label),
+type: 'custom' as const,
+required,
+render: ({ formApi, values}: any) => (
+<ImageUploader
+value={values[field]? [values[field]]: []}
+onChange={(urls: string[]) => formApi?.setValue(field, urls[0] || '')}
+max={1}
+/>
+),
+});
+
+const timeField = (field: string, label: string) => ({
+field,
+label: t(label),
+type: 'custom' as const,
+render: ({ formApi, values}: any) => (
+<Input
+value={timeFieldValue(values[field])}
+placeholder="yyyy-MM-dd HH:mm:ss"
+onChange={(v: string) => formApi?.setValue(field, v)}
+/>
+),
+});
+
+const idsField = (field: string, label: string) => ({
+field,
+label: t(label),
+type: 'custom' as const,
+render: ({ formApi, values}: any) => (
+<Input
+value={idsFieldValue(values[field])}
+placeholder={t('多个 ID 用逗号分隔，留空表示不限制')}
+onChange={(v: string) => formApi?.setValue(field, v)}
+/>
+),
+});
+
+return (
+<div>
+<ListPage
+api="/promotion/productStyle/list"
+rowKey="styleId"
+columns={columns}
+filters={[
+{ field: 'keyword', label: '活动名称', type: 'input'},
+{
+field: 'styleType',
+label: '活动类型',
+type: 'select',
+options: [
+{ label: '商品边框', value: 1},
+{ label: '活动背景', value: 2},
+],
+},
+{
+field: 'activityStatus',
+label: '活动状态',
+type: 'select',
+options: [
+{ label: '活动未开始', value: 1},
+{ label: '活动进行中', value: 2},
+{ label: '活动已结束', value: 3},
+],
+},
+]}
+drawer={{
+title: '营销配图',
+addText: '新增配图',
+width: 640,
+createApi: '/promotion/productStyle/create',
+updateApi: '/promotion/productStyle/update',
+deleteApi: '/promotion/productStyle/del',
+detailApi: '/promotion/productStyle/detail',
+idField: 'styleId',
+toPayload: (values: Record<string, any>) => ({
+styleName: values.styleName,
+styleType: Number(values.styleType || 1),
+styleImage: values.styleImage || '',
+pcImage: values.pcImage || '',
+startTime: normalizeTime(values.startTime, false),
+endTime: normalizeTime(values.endTime, true),
+status: Number(values.status?? 1),
+productIds: parseIds(values.productIds),
+groupIds: parseIds(values.groupIds),
+brandIds: parseIds(values.brandIds),
+}),
+sections: [
+{
+key: 'basic',
+title: '基础配置',
+fields: [
+{ field: 'styleName', label: t('活动名称'), type: 'input', required: true},
+{
+field: 'styleType',
+label: t('样式类型'),
+type: 'select',
+required: true,
+initValue: 1,
+options: [
+{ label: t('商品边框'), value: 1},
+{ label: t('活动背景'), value: 2},
+],
+},
+imageField('styleImage', '边框图 / H5背景图', true),
+imageField('pcImage', 'PC背景图'),
+timeField('startTime', '活动开始时间'),
+timeField('endTime', '活动结束时间'),
+{
+field: 'status',
+label: t('是否开启'),
+type: 'radio',
+initValue: 1,
+options: [
+{ label: t('开启'), value: 1},
+{ label: t('关闭'), value: 0},
+],
+},
+],
+},
+{
+key: 'scope',
+title: '适用范围',
+fields: [
+idsField('productIds', '适用商品 ID'),
+idsField('groupIds', '适用分组 ID'),
+idsField('brandIds', '适用品牌 ID'),
+],
+},
+],
+}}
+/>
+</div>
+);
 }
 
 /* =========================================================================

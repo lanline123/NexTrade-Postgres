@@ -1,3 +1,10 @@
+## 2026-12-16 admin 补齐「营销配图」三级菜单入口及页面
+
+### 变更
+
+- **营销配图**：tigshop v6 菜单为 营销 › 营销样式（分组）› 营销配图（authority `promotion` › `promotionStyle` › `promotionStyleManage`），页面 `view/admin/src/views/promotion/productStyle/{List,Info}.vue`，后端 `/promotion/productStyle/*` 我方 Rust 已有。我方此前「营销样式」是二级叶子页、无三级子项，现补三级入口「营销配图」（key `promotionStyleManage`）挂 营销 › 营销样式 下，旧 `promotion2` 路由保留兼容。
+- **页面字段对齐原版**：列表补配图缩略图列，活动状态改读 `activityStatus`（1 未开始/2 进行中/3 已结束）、是否开启改读 `status`、起止/创建时间按 epoch 格式化；筛选补活动名称（keyword）/活动类型/活动状态。编辑抽屉补边框图·H5背景图（styleImage，图库上传）、PC背景图（pcImage）、活动起止时间、是否开启单选、适用商品/分组/品牌 ID，详情走 `detailApi` 回填，提交经 `toPayload` 归一为后端 DTO 字段。
+
 ## 2026-12-16 admin 样式三批收敛（orgOverview 同类全站扫）
 
 ### 变更
