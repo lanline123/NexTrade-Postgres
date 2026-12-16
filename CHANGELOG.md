@@ -1,3 +1,9 @@
+## 2026-12-16 uniapp 商详优惠券领取按钮过宽修复
+
+### 变更
+
+- **「马上领」按钮贴合文字宽度**【原版有】：按钮原为无宽度约束的块级 flex View，宽度靠父级 flex 收缩决定，右栏被拉伸时按钮跟着变宽（原版 tig-button/up-button normal 是 padding 撑宽的胶囊钮）。内联样式与 SCSS 双处加 width:fit-content + min-width:140rpx + white-space:nowrap + flex-shrink:0；券卡左右栏补 box-sizing:border-box 与 min-width:0，60%/40% 为真实占比、左侧长券名不再挤压右栏。
+
 ## 2026-12-16 uniapp 商详优惠券弹层底部遮挡修复
 
 ### 变更

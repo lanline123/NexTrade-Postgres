@@ -177,6 +177,8 @@
             display: flex;
             flex-direction: column;
             width: 60%;
+            box-sizing: border-box;
+            min-width: 0;
 
             .col-1 {
                 display: flex;
@@ -224,6 +226,8 @@
             display: flex;
             flex-direction: column;
             width: 40%;
+            box-sizing: border-box;
+            min-width: 0;
             gap: 18rpx;
             justify-content: center;
             position: relative;
@@ -250,6 +254,17 @@
                 display: flex;
                 justify-content: center;
                 align-items: center;
+                width: 100%;
+                /* 领取按钮贴合文字宽度，不随右栏 flex 拉伸（原版 tig-button
+                   up-button normal 口径：padding 撑宽、非整栏宽） */
+                .coupon-claim-btn {
+                    width: fit-content;
+                    min-width: 140rpx;
+                    max-width: 100%;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                    box-sizing: border-box;
+                }
                 .coupon-btn-con {
                     font-size: 22rpx;
                     padding: 10rpx 25rpx;

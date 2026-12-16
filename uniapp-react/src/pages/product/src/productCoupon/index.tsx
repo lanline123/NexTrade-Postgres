@@ -449,7 +449,12 @@ export default function ProductCoupon({
                                                                 padding: convertInlineRpx("0 25rpx"),
                                                                 display: "flex",
                                                                 alignItems: "center",
-                                                                justifyContent: "center"
+                                                                justifyContent: "center",
+                                                                width: "fit-content",
+                                                                minWidth: convertInlineRpx("140rpx"),
+                                                                whiteSpace: "nowrap",
+                                                                flexShrink: 0,
+                                                                boxSizing: "border-box"
                                                             }}
                                                             onClick={() => {
                                                                 void getCoupon(item);
