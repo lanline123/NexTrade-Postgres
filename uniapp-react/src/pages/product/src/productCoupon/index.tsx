@@ -486,7 +486,7 @@ export default function ProductCoupon({
                     </View>
                 </ScrollView>
                 {/* 旧 <tig-fixed-placeholder background-color="#fff"> → 布局流内底栏（不覆盖列表，safe-bottom 由样式承接） */}
-                <View className="fixed-placeholder" style={{ background: "#fff" }}>
+                <View className="coupon-fixed-placeholder" style={{ background: "#fff" }}>
                         <View className="btn-box">
                             <View
                                 className="coupon-ensure-btn"
