@@ -125,3 +125,14 @@
         white-space: nowrap;
     }
 }
+
+/* 订单入口图标固定尺寸：同 userInfo，抬权重防 .base-image-box{100%} 按 chunk 顺序胜出撑大图标 */
+.dec-order-entry .dec-order-entry__icon-img {
+    width: 56rpx;
+    height: 56rpx;
+    flex-shrink: 0;
+}
+.dec-order-entry .dec-order-entry__list--style1 .dec-order-entry__icon-img {
+    width: 48rpx;
+    height: 48rpx;
+}

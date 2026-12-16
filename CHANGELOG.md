@@ -1,3 +1,10 @@
+## 2026-12-16 uniapp 会员中心设置 icon 偶发超级大修复：图标尺寸抬权重
+
+### 变更
+
+- **根因**：会员中心 userInfo 装修模块右上角「设置」图标（现网装修配了自定义图标图，走 TigImage）尺寸类 `.dec-user-info__shortcut-icon{32rpx}` 与 TigImage 根节点 `.base-image-box{width/height:100%}` 同为单类选择器同权重，胜负取决于 CSS chunk 加载顺序（进入路径不同顺序不同）；顺序不利时 100% 胜出，图标撑满整行变得超级大，pcmobile 嵌入时最显眼。无自定义图时走 iconfont 28rpx 不受影响，故偶发。
+- **修复**：userInfo 设置/签到图标、userInfo3 设置/通知图标、orderEntry/orderEntryV2 订单入口图标（同类缺陷全扫）改后代选择器抬权重并 `flex-shrink:0`，尺寸与加载顺序无关。
+
 ## 2026-12-16 admin 语音播报样式对齐原版：引导条 + 顶栏入口
 
 ### 变更
