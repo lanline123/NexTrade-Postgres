@@ -159,7 +159,7 @@ export default function CategoryNavA2({ module }: Props) {
                                     style={animationFormat + transitionDuration(index) + itemStyle}
                                     onClick={() => handleLink(item.picLink, item.picTitle)}
                                 >
-                                    <View className="item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>
+                                    <View className="custom-page-modules-category-nav-a2-item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>
                                         <View className="category-nav-item-img" style={`background-image:url(${imageFormat(item.picUrl)});` + imgStyle} />
                                         {module.subTitle?.showTitle && (
                                             <View
@@ -177,7 +177,7 @@ export default function CategoryNavA2({ module }: Props) {
                 </View>
                 {module.listStyleType !== "list" && Number(module.indicatorBar) === 1 && (
                     <View className="line-box">
-                        <View style={lineStyle.baseStyle} className="line">
+                        <View style={lineStyle.baseStyle} className="custom-page-modules-mixed-product-display-line">
                             <View style={lineStyle.onStyle} />
                         </View>
                     </View>

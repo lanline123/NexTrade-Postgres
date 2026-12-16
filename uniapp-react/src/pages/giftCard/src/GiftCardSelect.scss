@@ -12,7 +12,7 @@
     .card-list {
         height: calc(60vh - 123rpx - 120rpx);
     }
-    .btn-box {
+    .gift-card-gift-card-select-btn-box {
         padding: 25rpx;
     }
 }
@@ -21,7 +21,7 @@
     flex-direction: column;
     gap: 20rpx;
     padding: 0 30rpx;
-    .radio-item {
+    .gift-card-gift-card-select-radio-item {
         flex: 1;
         width: 100%;
         display: flex;
@@ -32,7 +32,7 @@
 }
 
 /* 旧 uview radio → 基础组件自绘单选（仅补替换点样式，其余原样保留） */
-.radio-dot {
+.gift-card-gift-card-select-radio-dot {
     width: 36rpx;
     height: 36rpx;
     border: 2rpx solid #c8c9cc;

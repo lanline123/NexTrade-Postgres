@@ -73,7 +73,7 @@ const BuyerShowCloseTip = forwardRef<BuyerShowCloseTipRef, Props>(function Buyer
             style={{ backgroundColor: "transparent" }}
         >
             <View className="popupBox">
-                <View className="title">{t("提醒")}</View>
+                <View className="buyer-show-buyer-show-close-tip-title">{t("提醒")}</View>
                 <View className="tip">{t("买家秀功能已暂停使用，您仍可通过商品评价功能查看真实反馈")}</View>
                 <View className="btn" onClick={() => handleLink("home")}>
                     {t("返回首页")}

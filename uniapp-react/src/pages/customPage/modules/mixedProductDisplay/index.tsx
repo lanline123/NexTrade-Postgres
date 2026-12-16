@@ -247,7 +247,7 @@ export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
                                 {t(module.productGroups[0]?.groupSubTitle)}
                             </View>
                         </View>
-                        <View className="item-box">
+                        <View className="custom-page-modules-mixed-product-display-item-box">
                             {/* 旧 tig-swiper（:display-multiple-items="2"）一屏两卡：circular 固定 true、autoplay=false、dot=false；
                                 Taro 4.3.2 H5 原生支持 displayMultipleItems（映射 slidesPerView），按原口径直用，
                                 不再走异步量测 margin 方案（margin 迟到不重排、恒显 1 个，2026-11-21 修复） */}
@@ -303,7 +303,7 @@ export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
                         </View>
                     </View>
                     <View className="line-box">
-                        <View className="line" style={`background:${module.moduleColor.lineColor}`} />
+                        <View className="custom-page-modules-mixed-product-display-line" style={`background:${module.moduleColor.lineColor}`} />
                     </View>
                     <View className="cont">
                         <View
@@ -321,7 +321,7 @@ export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
                                 {t(module.productGroups[1]?.groupSubTitle)}
                             </View>
                         </View>
-                        <View className="item-box">
+                        <View className="custom-page-modules-mixed-product-display-item-box">
                             <Swiper
                                 displayMultipleItems={2}
                                 style={{ height: height + "px" }}

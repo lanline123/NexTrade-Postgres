@@ -844,12 +844,12 @@ export default function CartJump() {
                                                                             className={`cart-name-link ${isProductUnavailable(goods) ? "product-link-disabled" : ""}`}
                                                                             onClick={() => handleToProduct(goods, item.shopId)}
                                                                         >
-                                                                            <View className={`name line2 ${isCartLineInvalid(goods) ? "product-name-disabled" : ""}`}>{goods.productName}</View>
+                                                                            <View className={`activity-name cart-jump-line2 ${isCartLineInvalid(goods) ? "product-name-disabled" : ""}`}>{goods.productName}</View>
                                                                         </View>
                                                                         {!!getSkuValueText(goods.skuData) && <View className="cart-sku-text line1">{getSkuValueText(goods.skuData)}</View>}
 
                                                                         {formatActivityList(goods.activityInfo, item.usedPromotions).length > 0 && !isCartLineInvalid(goods) && (
-                                                                            <View className="activity-box">
+                                                                            <View className="cart-cart-product-card-activity-box">
                                                                                 {formatActivityList(goods.activityInfo, item.usedPromotions).map((subItem: any) => (
                                                                                     <View key={subItem.promotionId}>
                                                                                         <ActivityCard activityInfo={subItem} cardType="sub" />
@@ -900,7 +900,7 @@ export default function CartJump() {
                                                                                         {goods.sku?.isEnabled === 0 ? t("请重新选择规格") : t("暂不支持购买")}
                                                                                     </Text>
                                                                                     <View
-                                                                                        className="inline-delete"
+                                                                                        className="cart-jump-inline-delete"
                                                                                         onClick={(e) => {
                                                                                             e.stopPropagation();
                                                                                             handleDel(goods.cartId);
@@ -927,11 +927,11 @@ export default function CartJump() {
                                                                                 {goods.extraSkuData.length === 1 ? (
                                                                                     goods.extraSkuData.map((attr: any, attrIndex: number) => (
                                                                                         <View className="extraskudata-item" key={attrIndex}>
-                                                                                            <View className="title line1">{attr.attrName}</View>
+                                                                                            <View className="cart-jump-title line1">{attr.attrName}</View>
                                                                                             <View className="line-box">
-                                                                                                <View className="line" />
+                                                                                                <View className="cart-jump-line" />
                                                                                             </View>
-                                                                                            <View className="content">
+                                                                                            <View className="cart-jump-content">
                                                                                                 <Text className="line1 content-text">{attr.attrValue}</Text>
                                                                                                 <View className="price price-box">
                                                                                                     <FormatPrice showText={false} displayPrice priceData={attr.totalAttrPrice} />
@@ -942,11 +942,11 @@ export default function CartJump() {
                                                                                     ))
                                                                                 ) : (
                                                                                     <View className="extraskudata-item">
-                                                                                        <View className="title">{t("附加")}</View>
+                                                                                        <View className="cart-jump-title">{t("附加")}</View>
                                                                                         <View className="line-box">
-                                                                                            <View className="line" />
+                                                                                            <View className="cart-jump-line" />
                                                                                         </View>
-                                                                                        <View className="content">
+                                                                                        <View className="cart-jump-content">
                                                                                             <Text className="line1 content-text">{`已选${goods.extraSkuData.length}项`}</Text>
                                                                                             <View className="price price-box">
                                                                                                 <FormatPrice showText={false} displayPrice priceData={goods.serviceFee} />
@@ -966,7 +966,7 @@ export default function CartJump() {
                                                 </View>
 
                                                 {item.gift.length > 0 && (
-                                                    <View className="gift-box">
+                                                    <View className="cart-jump-gift-box">
                                                         <View className="gift-title">{t("赠品")}</View>
                                                         <View className="gift-content">
                                                             {item.gift.map((subItem: any) => (
@@ -1021,7 +1021,7 @@ export default function CartJump() {
                                                 <View className="l_a_tool lt_delete" onClick={checkClearCart}>{t("清空购物车")}</View>
                                                 */}
                                                 <View
-                                                    className={`cart-edit-footer-btn ${getCartIds().length === 0 ? "is-disabled" : ""}`}
+                                                    className={`cart-jump-cart-edit-footer-btn ${getCartIds().length === 0 ? "is-disabled" : ""}`}
                                                     onClick={delCartItem}
                                                 >
                                                     {t("删除")}

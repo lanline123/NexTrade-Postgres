@@ -164,7 +164,7 @@ export default function SpecialOffer({ module, shopId = -1 }: Props) {
                         )}
                     </View>
                     <View className="lists" style={`border-radius: ${designPxToRpx(module.contentStyle.boxRadius)}`}>
-                        <View className="item-box">
+                        <View className="custom-page-modules-special-offer-item-box">
                             {list.map((item: any, index: number) => (
                                 <View
                                     key={index}

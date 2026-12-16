@@ -388,15 +388,15 @@ export default function CouponDetail() {
                     <View className="coupon-detail-title">
                         <View className="detail-title-box">
                             {isZh ? (
-                                <Image className="img-box" src={staticResource("coupon/coupon-bg1.png")} />
+                                <Image className="coupon-detail-img-box" src={staticResource("coupon/coupon-bg1.png")} />
                             ) : (
                                 <View className="img-box-con">
-                                    <Image className="img-box" src={staticResource("coupon/overseas-coupon-bg.png")} />
+                                    <Image className="coupon-detail-img-box" src={staticResource("coupon/overseas-coupon-bg.png")} />
                                     <View className="img-box-text">{t("用券买 更划算")}</View>
                                 </View>
                             )}
 
-                            <View className="coupon-box">
+                            <View className="coupon-detail-coupon-box">
                                 <View className="coupon-item" style={{ backgroundImage: couponBg }}>
                                     <View className="left">
                                         {detailData.couponType === 2 ? (
@@ -455,7 +455,7 @@ export default function CouponDetail() {
                         </View>
                     </View>
                     <View
-                        className="sticky"
+                        className="coupon-detail-sticky"
                         style={process.env.TARO_ENV === "weapp" ? { top: "var(--nav-height)" } : undefined}
                     >
                         <View className="coupon-menu">
@@ -480,7 +480,7 @@ export default function CouponDetail() {
                                 {tabList.map((item, index) => (
                                     <View
                                         key={`${item.value}-${index}`}
-                                        className={`coupon-item${tabIndex === item.value ? " active" : ""}`}
+                                        className={`coupon-item${tabIndex === item.order-offline-payment-value ? " active" : ""}`}
                                         onClick={() => onChangeTab(item)}
                                     >
                                         <Text>{t(item.label)}</Text>
@@ -488,12 +488,12 @@ export default function CouponDetail() {
                                             <View className="price-ico-box flex flex-column">
                                                 <Text
                                                     className={`iconfont-h5 icon-shangjiantou price-icon${
-                                                        tabIndex === "price" && item.order === "asc" ? " order" : ""
+                                                        tabIndex === "price" && item.coupon-detail-order === "asc" ? " coupon-detail-order" : ""
                                                     }`}
                                                 />
                                                 <Text
                                                     className={`iconfont-h5 icon-xiajiantou price-icon${
-                                                        tabIndex === "price" && item.order === "desc" ? " order" : ""
+                                                        tabIndex === "price" && item.coupon-detail-order === "desc" ? " coupon-detail-order" : ""
                                                     }`}
                                                 />
                                             </View>
@@ -506,10 +506,10 @@ export default function CouponDetail() {
                     {productList.length > 0 && (
                         <View className="product-list">
                             {productList.map((item) => (
-                                <View className="product-item" key={item.productId}>
+                                <View className="coupon-detail-product-item" key={item.productId}>
                                     <View className="item-left" onClick={() => handleToDetail(item.productId!)}>
                                         <TigImage src={pickPic(item)} />
-                                        <View className="product-status-box">
+                                        <View className="coupon-detail-product-status-box">
                                             {(shouldShowSoldOut(item) || item.productStatus == 0) && (
                                                 <View className="outsale">
                                                     {shouldShowSoldOut(item) ? t("已售罄") : t("已下架")}
@@ -525,7 +525,7 @@ export default function CouponDetail() {
                                         )}
                                     </View>
                                     <View className="item-right">
-                                        <View className="item-right-title line2" onClick={() => handleToDetail(item.productId!)}>
+                                        <View className="item-right-title cart-line2" onClick={() => handleToDetail(item.productId!)}>
                                             {item.productName}
                                         </View>
                                         <View className="item-right-price">
@@ -568,8 +568,8 @@ export default function CouponDetail() {
                     )}
                     {!loading && total === 0 && <EmptyBox text={t("好狠的筛选条件啊，把相关的商品都埋没了！")} />}
                     {/* TODO(MIGRATION)：旧 tig-fixed-placeholder 未移植，暂内联等价固定底栏 + 安全区占位 */}
-                    <View className="fixed-placeholder">
-                        <View className="btn-box">
+                    <View className="coupon-detail-fixed-placeholder">
+                        <View className="coupon-detail-btn-box">
                             <View className="btn-box-left">
                                 <View className="left-text"> {t("合计")}： </View>
                                 <View className="total-money">
@@ -588,10 +588,10 @@ export default function CouponDetail() {
                             <View className="btn-box-right" onClick={handleToCart}>
                                 {t("去购物车")}
                             </View>
-                            <View className="tip line2">{tipText}</View>
+                            <View className="tip cart-line2">{tipText}</View>
                         </View>
                     </View>
-                    <View className="btn-placeholder" />
+                    <View className="coupon-detail-btn-placeholder" />
                     <Specification
                         ref={specificationRef}
                         productId={productId}

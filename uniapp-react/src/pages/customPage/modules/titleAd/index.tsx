@@ -34,7 +34,7 @@ export default function TitleAd({ module }: Props) {
 
     return (
         <View
-            className={`module-ad-con  module-title_ad  ad-title_align__${module?.title?.titleAlign}`}
+            className={`module-ad-con  module-title_ad  ad-title_align__${module?.custom-page-modules-combo-suggestions-title?.titleAlign}`}
             style={frameFormat.boxPadding + frameFormat.boxPaddingTop + frameFormat.boxPaddingBottom}
         >
             <View className="module-ad-content" style={frameFormat.backgroundColor + " " + frameFormat.boxRadius}>
@@ -42,7 +42,7 @@ export default function TitleAd({ module }: Props) {
                     <View className="title-ad-con">
                         <View className="title-ad-item">
                             <View className="item-content">
-                                <View className={`image-ad-title ad-title_style__${module?.title?.titleStyle}`}>
+                                <View className={`image-ad-title ad-title_style__${module?.custom-page-modules-combo-suggestions-title?.titleStyle}`}>
                                     <View className="image-ad-title-l">
                                         <View className="image-ad-title-h" style={allFormat.titleColor}>
                                             {t(module.title?.titleText)}

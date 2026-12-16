@@ -32,7 +32,7 @@
                 text-align: center;
                 overflow: hidden;
                 position: relative;
-                .line {
+                .custom-page-modules-product-grouping-line {
                     content: "";
                     border-right: #dadada solid 2rpx;
                     position: absolute;
@@ -74,7 +74,7 @@
         box-sizing: border-box;
         width: 100%;
 
-        .item-box {
+        .custom-page-modules-product-grouping-item-box {
             display: flex;
             flex-wrap: wrap;
             flex-direction: row;

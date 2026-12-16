@@ -179,17 +179,17 @@ export default function VideoNumber({ module }: Props) {
                             </View>
 
                             <View className="live-content">
-                                <View className="live-title line2" style={{ color: liveTitleColor }}>
+                                <View className="live-title article-product-item-line2" style={{ color: liveTitleColor }}>
                                     {liveTitle}
                                 </View>
 
                                 <View className="product-list">
                                     {productImageList.length > 0 ? (
                                         productImageList.map((item, productIndex) => (
-                                            <Image key={`${item}-${productIndex}`} className="product-item" src={item} mode="aspectFill" />
+                                            <Image key={`${item}-${productIndex}`} className="custom-page-modules-video-number-product-item" src={item} mode="aspectFill" />
                                         ))
                                     ) : (
-                                        [1, 2, 3].map((item) => <View key={item} className="product-item product-item--placeholder" />)
+                                        [1, 2, 3].map((item) => <View key={item} className="custom-page-modules-video-number-product-item product-item--placeholder" />)
                                     )}
                                 </View>
 

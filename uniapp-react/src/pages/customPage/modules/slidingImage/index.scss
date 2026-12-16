@@ -17,7 +17,7 @@
     transition-duration: 0ms;
     transition-timing-function: linear;
 }
-.decorate-sliding-image .item-box {
+.decorate-sliding-image .custom-page-modules-sliding-image-item-box {
     flex-shrink: 0;
 }
 .decorate-sliding-image .item {
@@ -50,7 +50,7 @@
         transform: scale(0.9);
     }
 }
-.decorate-sliding-image .title {
+.decorate-sliding-image .custom-page-modules-sliding-image-title {
     overflow: hidden;
     margin: 12rpx 0 6rpx 0;
 }

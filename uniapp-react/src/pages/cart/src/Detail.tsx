@@ -21,9 +21,9 @@ interface Props {
 export default function Detail({ show, onShowChange, detail = {} }: Props) {
     return (
         <Popup visible={show} position="bottom" zIndex={999} closeable={false} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#f6f6f6" }}>
-            <View className="detail">
-                <View className="title">{t("商品明细")}</View>
-                <View className="content">
+            <View className="cart-detail-detail">
+                <View className="cart-delivery-product-pop-title">{t("商品明细")}</View>
+                <View className="cart-delivery-product-pop-content">
                     <View className="product">
                         <View className="product-img">
                             {/* 原 :style backgroundImage 内联样式等价平移 */}
@@ -42,7 +42,7 @@ export default function Detail({ show, onShowChange, detail = {} }: Props) {
                         </View>
                     </View>
                     <View className="attr">
-                        <View className="attr-list">
+                        <View className="cart-detail-attr-list">
                             {(detail.extraSkuData || []).map((attr: any, index: number) => (
                                 <View className="attr-item" key={index}>
                                     <View className="sub-title">{attr.attrName}</View>

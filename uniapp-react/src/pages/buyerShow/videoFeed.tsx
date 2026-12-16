@@ -377,7 +377,7 @@ export default function VideoFeed() {
                                         event.stopPropagation();
                                         void toggleLike(item);
                                     }}>
-                                        <View className={`iconfont-h5 side-icon ${item.isLike ? "icon-yiguanzhu is-like" : "icon-yishoucang1"}`} />
+                                        <View className={`iconfont-h5 side-icon ${item.isLike ? "buyer-show-buyer-show-detail-icon-yiguanzhu is-like" : "icon-yishoucang1"}`} />
                                         <Text className="side-num">{formatCount(item.likeCount)}</Text>
                                     </View>
                                     <View
@@ -400,9 +400,9 @@ export default function VideoFeed() {
                                 </View>
 
                                 {/* 底部信息 */}
-                                <View className="bottom-bar" style={bottomBarStyle}>
+                                <View className="buyer-show-video-feed-bottom-bar" style={bottomBarStyle}>
                                     {item.productList && item.productList.length > 0 && (
-                                        <View className="product-card" onClick={(event) => {
+                                        <View className="buyer-show-video-feed-product-card" onClick={(event) => {
                                             event.stopPropagation();
                                             goProduct(item.productList[0]);
                                         }}>

@@ -168,7 +168,7 @@ export default function ComboSuggestions({ module, shopId = -1 }: Props) {
                                             {t(group.groupTitle)}
                                         </View>
                                     )}
-                                    <View className="title line1" style={`background:${group.groupColor}`}>
+                                    <View className="custom-page-modules-combo-suggestions-title line1" style={`background:${group.groupColor}`}>
                                         {t(group.groupSubTitle)}
                                     </View>
                                 </View>

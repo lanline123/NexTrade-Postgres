@@ -219,29 +219,29 @@
 /*通用暂无数据样式*/
 /* 迁移说明：旧 scoped 样式去 scoped 后为全局，统一加页面根前缀，避免污染通用 EmptyBox 组件 */
 .coupon-index-page {
-    .empty-box {
+    .coupon-empty-box {
         background-color: #fff;
         padding: 60rpx 0;
     }
 
-    .empty-box .pictrue {
+    .coupon-empty-box .pictrue {
         width: 200rpx;
         height: 200rpx;
         margin: 0 auto;
     }
 
-    .empty-box .pictrue image {
+    .coupon-empty-box .pictrue image {
         width: 100%;
         height: 100%;
     }
 
-    .empty-box .txt {
+    .coupon-empty-box .txt {
         color: #999;
         text-align: center;
     }
 }
 
-.coupon-box {
+.coupon-coupon-box {
     display: flex;
     flex-direction: column;
     gap: 20rpx;
@@ -283,7 +283,7 @@
                     min-width: 70rpx;
                 }
 
-                .title {
+                .coupon-title {
                     font-weight: bold;
                     font-size: 28rpx;
                 }

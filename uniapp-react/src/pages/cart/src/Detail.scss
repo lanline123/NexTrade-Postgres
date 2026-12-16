@@ -1,9 +1,9 @@
 /* 自旧 detail.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-.detail {
+.cart-detail-detail {
     height: 65vh;
     padding: 0 20rpx;
 
-    .title {
+    .cart-detail-title {
         font-size: 36rpx;
         font-weight: 600;
         height: 100rpx;
@@ -11,7 +11,7 @@
         text-align: center;
     }
 
-    .content {
+    .cart-detail-content {
         // padding-top: 20rpx;
         .product {
             display: flex;
@@ -62,7 +62,7 @@
             overflow: hidden;
             padding: 20rpx 15rpx;
 
-            .attr-list {
+            .cart-detail-attr-list {
                 .attr-item {
                     margin-bottom: 20rpx;
 

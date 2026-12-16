@@ -390,7 +390,7 @@ export default function NewcomerCombo({ module, shopId = -1 }: Props) {
                                 {productList.map((item: any, idx: number) => (
                                     <View
                                         key={(item.productId || 0) + "_" + idx}
-                                        className="product-item"
+                                        className="custom-page-modules-newcomer-combo-product-item"
                                         style={productItemStyle}
                                         // 旧 navigator :url → View onClick + redirect
                                         onClick={() =>

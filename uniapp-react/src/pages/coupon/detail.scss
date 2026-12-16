@@ -3,7 +3,7 @@ page {
     background-color: #fff;
 }
 
-.img-box {
+.coupon-detail-img-box {
     width: 100%;
     height: 441rpx;
     position: relative;
@@ -24,7 +24,7 @@ page {
         text-align: center;
     }
 }
-.sticky {
+.coupon-detail-sticky {
     position: sticky;
     top: 0;
     z-index: 10;
@@ -38,7 +38,7 @@ page {
         margin-bottom: -26rpx;
     }
 
-    .coupon-box {
+    .coupon-detail-coupon-box {
         position: absolute;
         bottom: 64rpx;
         width: 100%;
@@ -212,7 +212,7 @@ page {
                 color: #969799;
                 padding-left: 5rpx;
 
-                &.order {
+                &.coupon-detail-order {
                     color: #f44;
                 }
 
@@ -232,7 +232,7 @@ page {
     flex-direction: column;
     row-gap: 20rpx;
 
-    .product-item {
+    .coupon-detail-product-item {
         display: flex;
         .item-left {
             width: 171rpx;
@@ -280,7 +280,7 @@ page {
     }
 }
 
-.btn-box {
+.coupon-detail-btn-box {
     width: 100%;
     height: 100%;
     display: flex;
@@ -328,7 +328,7 @@ page {
     }
 }
 
-.product-status-box {
+.coupon-detail-product-status-box {
     width: 100%;
     height: 100%;
     position: absolute;
@@ -354,7 +354,7 @@ page {
 }
 
 /* ===== 旧 tig-fixed-placeholder 等价底栏样式 ===== */
-.fixed-placeholder {
+.coupon-detail-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -367,7 +367,7 @@ page {
     z-index: 10;
 }
 
-.btn-placeholder {
+.coupon-detail-btn-placeholder {
     width: 100%;
     height: 0;
     padding-top: calc(120rpx + var(--safe-bottom, 0px));

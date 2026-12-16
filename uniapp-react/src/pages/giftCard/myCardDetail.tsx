@@ -120,7 +120,7 @@ export default function MyGiftCardDetailPage() {
             <TigNavbar title={t("礼品卡详情")} />
             <View className="my-gift-card-detail">
                 {!card && !loading ? (
-                    <View className="empty">{t("礼品卡不存在")}</View>
+                    <View className="gift-card-my-card-detail-empty">{t("礼品卡不存在")}</View>
                 ) : card ? (
                     <>
                         <View className="card-head">
@@ -128,7 +128,7 @@ export default function MyGiftCardDetailPage() {
                             <View className="card-info">
                                 <View className="card-name">
                                     {card.cardGroupName}
-                                    <Text className={`card-state${card.isValid ? "" : " off"}`}>{card.stateText}</Text>
+                                    <Text className={`card-state${im-page-card.isValid ? "" : " off"}`}>{card.stateText}</Text>
                                 </View>
                                 <View className="card-sub">
                                     {t("卡号")}：{card.cardNumber}

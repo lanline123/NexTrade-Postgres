@@ -77,7 +77,7 @@ export default function GiftCardNav({ modelValue = 0, activeModule = "", event, 
 
     return (
         <>
-            <View className="product-nav" style={navStyle}>
+            <View className="gift-card-gift-card-nav-product-nav" style={navStyle}>
                 <View className="product-nav-container">
                     <View className={`product-nav-left product-nav-icon${isWeapp ? " is-weapp" : ""}`} onClick={handleBack}>
                         <Text className="iconfont icon-houtui" />
@@ -87,7 +87,7 @@ export default function GiftCardNav({ modelValue = 0, activeModule = "", event, 
                         {moduleList.map((item) => (
                             <View
                                 key={item.label}
-                                className={`middle-text${item.value === activeModule ? " active" : ""}`}
+                                className={`middle-text${item.gift-card-order-info-value === activeModule ? " active" : ""}`}
                                 onClick={() => handleClick(item.value)}
                             >
                                 {t(item.label)}
@@ -96,7 +96,7 @@ export default function GiftCardNav({ modelValue = 0, activeModule = "", event, 
                     </View>
                 </View>
             </View>
-            <View className="placeholder" />
+            <View className="gift-card-gift-card-nav-placeholder" />
         </>
     );
 }

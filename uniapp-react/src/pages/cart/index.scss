@@ -1,6 +1,6 @@
 /* 自旧 pages/cart/index.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped、:deep() 平铺） */
 
-/* App.vue 全局工具类（旧工程由 App.vue 提供全局 .line1/.line2；目标工程仅有 .line1，补齐） */
+/* App.vue 全局工具类（旧工程由 App.vue 提供全局 .line1/.cart-line2；目标工程仅有 .line1，补齐） */
 
 /* 旧 :class 直接命中 format-price 根节点；React 版外层包 .price-box 还原命中 */
 .price-box {
@@ -20,10 +20,10 @@
         display: flex;
         line-height: 40rpx;
 
-        .title {
+        .cart-title {
             max-width: 150rpx;
         }
-        .content {
+        .cart-content {
             flex: 1;
             display: flex;
             align-items: center;
@@ -47,7 +47,7 @@
         .line-box {
             width: 25rpx;
             position: relative;
-            .line {
+            .cart-line {
                 width: 1rpx;
                 height: 15rpx;
                 background-color: #c0c0c0;
@@ -60,7 +60,7 @@
     }
 }
 
-.gift-box {
+.cart-gift-box {
     font-size: 26rpx;
     position: relative;
     margin: 0 40rpx;
@@ -614,7 +614,7 @@
     line-height: 36rpx;
     color: #888b94;
 }
-.cart-edit-footer-btn {
+.cart-cart-edit-footer-btn {
     height: 72rpx;
     min-width: 240rpx;
     border-radius: 10rpx;
@@ -752,7 +752,7 @@
     text-overflow: ellipsis;
     display: block;
 }
-.inline-delete {
+.cart-inline-delete {
     flex-shrink: 0;
     /* 视觉尺寸严格按 Java 48rpx；热区用透明伪元素上下各扩 20rpx（总 88rpx≈44px），
        不改变按钮高度、不挤动失效提示行布局。 */

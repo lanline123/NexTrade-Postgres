@@ -241,12 +241,12 @@ export default function CouponIndex() {
                 {couponList && couponList.length ? (
                     <View className="tmcscoupon-list">
                         {pageType == 1 && (
-                            <View className="coupon-box">
+                            <View className="coupon-detail-coupon-box">
                                 {couponList.map((item, index) => (
                                     <View className="coupon-item" key={`${item.couponId}-${index}`}>
                                         <View className="left">
                                             <View className="col-1">
-                                                <View className="title line2">{item.couponName}</View>
+                                                <View className="coupon-title cart-line2">{item.couponName}</View>
                                             </View>
                                             {hasValidityText(item) && (
                                                 <View className="col-3">
@@ -326,7 +326,7 @@ export default function CouponIndex() {
                         )}
 
                         {pageType == 2 && (
-                            <View className="coupon-box">
+                            <View className="coupon-detail-coupon-box">
                                 {couponList.map((item, index) => (
                                     <View
                                         key={`${item.couponId}-${index}`}
@@ -350,7 +350,7 @@ export default function CouponIndex() {
 
                                         <View className="left">
                                             <View className="col-1">
-                                                <View className="title line2">{t(item.couponName)}</View>
+                                                <View className="coupon-title cart-line2">{t(item.couponName)}</View>
                                             </View>
                                             {item.endDate && (
                                                 <View className="col-3">
@@ -394,7 +394,7 @@ export default function CouponIndex() {
                     </View>
                 ) : null}
                 {!loading && couponList && couponList.length === 0 && (
-                    <View className="empty-box">
+                    <View className="coupon-empty-box">
                         <View className="pictrue">
                             <Image lazyLoad src={staticResource("common/data_empty.png")} />
                         </View>

@@ -250,24 +250,24 @@ export default function GiftCardOrderInfo() {
     return (
         <TigLayout>
             <GiftCardNav modelValue={scrollTop} event={handleScrollTo} title={t("订单详情")} />
-            <View className="bg" />
-            <View className="order-info">
+            <View className="gift-card-order-info-bg" />
+            <View className="gift-card-order-info-order-info">
                 {Object.keys(orderInfo).length ? (
                     <>
-                        <View className="order-info-content">
+                        <View className="gift-card-order-info-order-info-content">
                             <View className="order-info-content-status">
                                 <View className="order-info-content-status-title">{orderInfo?.orderStatusName}</View>
                                 <View className="order-info-content-status-desc">
                                     {t("为了您的财产安全，请妥善保管卡密信息，切勿将卡号、卡密、二维码截图等任何信息发送他人，谨防上当受骗！")}
                                 </View>
                             </View>
-                            <View className="product-card card-space">
+                            <View className="gift-card-order-info-product-card gift-card-order-info-card-space">
                                 <View className="product-card-shop-title" onClick={() => handleToShop(orderInfo.shop?.shopId)}>
                                     <Text className="iconfont-h5 icon-dianpu" />
                                     <View>{orderInfo.shopId == 0 ? t("自营") : orderInfo.shop?.shopTitle}</View>
                                 </View>
                                 {orderInfo.items?.map((item) => (
-                                    <View className="item-box" key={item.productId}>
+                                    <View className="gift-card-order-info-item-box" key={item.productId}>
                                         <View className="product-card-item">
                                             <View className="product-card-content">
                                                 <View className="product-card-item-left" onClick={() => handleLink(item.productId)}>
@@ -278,7 +278,7 @@ export default function GiftCardOrderInfo() {
                                                 <View className="product-card-item-right" onClick={() => handleLink(item.productId)}>
                                                     <View className="product-info">
                                                         <View className="product-top">
-                                                            <View className="right-title line2">
+                                                            <View className="right-title article-product-item-line2">
                                                                 <Text>{item.productName}</Text>
                                                             </View>
                                                             <View className="right-price">
@@ -300,7 +300,7 @@ export default function GiftCardOrderInfo() {
                                                         <View className="product-bottom">
                                                             <View>
                                                                 <View
-                                                                    className={`sku-card${!hasSkuText(item.skuData) ? " nodata" : ""}`}
+                                                                    className={`gift-card-order-info-sku-card${!hasSkuText(item.skuData) ? " nodata" : ""}`}
                                                                 >
                                                                     {hasSkuText(item.skuData) ? (
                                                                         <View className="sku-item line1">{getSkuText(item.skuData)}</View>
@@ -311,11 +311,11 @@ export default function GiftCardOrderInfo() {
                                                                         <View className="extraskudata">
                                                                             {item.extraSkuData.map((attr: any) => (
                                                                                 <View className="extraskudata-item" key={attr}>
-                                                                                    <View className="title">{attr.attrName}</View>
+                                                                                    <View className="gift-card-order-info-title">{attr.attrName}</View>
                                                                                     <View className="line-box">
-                                                                                        <View className="line" />
+                                                                                        <View className="gift-card-order-info-line" />
                                                                                     </View>
-                                                                                    <View className="content">
+                                                                                    <View className="gift-card-order-info-content">
                                                                                         <Text className="line1 content-text">
                                                                                             {attr.attrValue}
                                                                                         </Text>
@@ -367,9 +367,9 @@ export default function GiftCardOrderInfo() {
                                 ))}
                             </View>
                             {showGiftCards && orderInfo.giftCardOrder?.num ? (
-                                <View className="gift-card-box card-space">
+                                <View className="gift-card-order-info-gift-card-box gift-card-order-info-card-space">
                                     <View className="gift-card-header">
-                                        <Text className="title">{t("卡片信息")}</Text>
+                                        <Text className="gift-card-order-info-title">{t("卡片信息")}</Text>
                                         <Text className="count">
                                             （{t("共") + orderInfo.giftCardOrder?.num + t("张")}）
                                         </Text>
@@ -383,10 +383,10 @@ export default function GiftCardOrderInfo() {
                                     </View>
                                 </View>
                             ) : null}
-                            <View className="order-card card-space">
+                            <View className="order-card gift-card-order-info-card-space">
                                 <View className="order-card-item flex justify-between">
                                     <View className="item-left">
-                                        <Text className="order-item-label">{t("订单编号")}：</Text>
+                                        <Text className="gift-card-order-info-order-item-label">{t("订单编号")}：</Text>
                                         <Text>{orderInfo.orderSn}</Text>
                                     </View>
                                     <View className="item-right">
@@ -401,15 +401,15 @@ export default function GiftCardOrderInfo() {
                                     </View>
                                 </View>
                                 <View className="order-card-item">
-                                    <Text className="order-item-label">{t("创建时间")}：</Text>
+                                    <Text className="gift-card-order-info-order-item-label">{t("创建时间")}：</Text>
                                     <Text>{orderInfo.addTime}</Text>
                                 </View>
                                 <View className="order-card-item">
-                                    <Text className="order-item-label">{t("付款时间")}：</Text>
+                                    <Text className="gift-card-order-info-order-item-label">{t("付款时间")}：</Text>
                                     <Text>{orderInfo.addTime}</Text>
                                 </View>
                                 <View className="pay-card-item">
-                                    <Text className="order-item-label">{t("支付方式")}：</Text>
+                                    <Text className="gift-card-order-info-order-item-label">{t("支付方式")}：</Text>
                                     {isGiftCardExchangeOrder ? (
                                         <Text>{t("礼品卡兑换")}</Text>
                                     ) : (
@@ -424,7 +424,7 @@ export default function GiftCardOrderInfo() {
                                 </View>
                                 <View className="order-card-item flex justify-between">
                                     <View className="item-left">
-                                        <Text className="order-item-label">{t("交易单号")}：</Text>
+                                        <Text className="gift-card-order-info-order-item-label">{t("交易单号")}：</Text>
                                         <Text>{orderInfo.orderSn}</Text>
                                     </View>
                                     <View className="item-right">
@@ -440,7 +440,7 @@ export default function GiftCardOrderInfo() {
                                 </View>
                                 {orderInfo.buyerNote ? (
                                     <View className="order-card-item">
-                                        <Text className="order-item-label">{t("订单备注")}：</Text>
+                                        <Text className="gift-card-order-info-order-item-label">{t("订单备注")}：</Text>
                                         <Text>{orderInfo.buyerNote}</Text>
                                     </View>
                                 ) : null}
@@ -448,12 +448,12 @@ export default function GiftCardOrderInfo() {
                             {orderInfo.orderId &&
                             (orderInfo.orderStatus === 2 || orderInfo.orderStatus === 5) &&
                             orderInfo.shippingMethod == 1 ? (
-                                <View className="expressage-card card-space">
+                                <View className="expressage-card gift-card-order-info-card-space">
                                     {shippingInfo.length === 0 ? (
                                         <View className="shippingInfo-title"> {t("物流信息")} </View>
                                     ) : null}
 
-                                    <View className="expressage-box">
+                                    <View className="gift-card-order-info-expressage-box">
                                         <View className="expressage-info">
                                             <View className="">{orderInfo.logisticsName}</View>
                                             <View className="">{orderInfo.trackingNo}</View>
@@ -470,7 +470,7 @@ export default function GiftCardOrderInfo() {
                                                 className={`shippingInfo-box-content${!showMore ? " dim" : ""}${showMore ? " more-height" : ""}`}
                                             >
                                                 {/* 旧 up-steps（uview-plus，column/dot）→ 自绘时间轴 */}
-                                                <View className="shipping-steps">
+                                                <View className="gift-card-order-info-shipping-steps">
                                                     {shippingInfo.map((item, index) => (
                                                         <View className="shipping-step" key={index}>
                                                             <View className={`step-dot${index === 0 ? " active" : ""}`} />
@@ -492,14 +492,14 @@ export default function GiftCardOrderInfo() {
                                     )}
                                 </View>
                             ) : null}
-                            <View className="money-card card-space">
+                            <View className="money-card gift-card-order-info-card-space">
                                 <View className="money-card-item">
-                                    <Text className="order-item-label">{t("订单金额")}：</Text>
+                                    <Text className="gift-card-order-info-order-item-label">{t("订单金额")}：</Text>
                                     <FormatPrice showText={false} isBottom={false} withExact priceData={orderInfo.productAmount} />
                                 </View>
                                 {/* 旧注释保留：附加费用行已停用 */}
                                 <View className="money-card-item">
-                                    <Text className="order-item-label">{t("优惠券")}：</Text>
+                                    <Text className="gift-card-order-info-order-item-label">{t("优惠券")}：</Text>
                                     <FormatPrice showText={false} isBottom={false} withExact priceData={orderInfo.couponAmount} />
                                 </View>
                                 {/* 旧注释保留：快递 / 其他优惠行已停用 */}
@@ -507,7 +507,7 @@ export default function GiftCardOrderInfo() {
                         </View>
                         {orderInfo.availableActions?.confirmReceipt || showExchange ? (
                             <FixedPlaceholder height="100rpx" backgroundColor="#fff">
-                                <View className="order-info-btn">
+                                <View className="gift-card-order-info-order-info-btn">
                                     <View className="order-info-btn-box">
                                         {orderInfo.availableActions?.confirmReceipt ? (
                                             <TigButton2

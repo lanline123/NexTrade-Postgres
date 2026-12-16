@@ -121,7 +121,7 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
                                     </View>
                                 </View>
                                 <View
-                                    className="item-box"
+                                    className="custom-page-modules-group-sliding-item-box"
                                     style={`border-radius: ${designPxToRpx(module.groupRadius)}; background:${module.moduleColor.productBackgroundColor}`}
                                 >
                                     {(productGroupsList[index] || []).map((item: any, itemIndex: number) => (

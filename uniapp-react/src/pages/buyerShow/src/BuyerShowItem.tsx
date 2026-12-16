@@ -66,7 +66,7 @@ export default function BuyerShowItem({ buyerShowItem, buyerShowIndex, buyerShow
             {/* 迁移修正：旧模板 v-if 无 else，避免空 src 的懒加载图占位 */}
             {img ? <TigLazyImage src={img} mode="widthFix" /> : null}
             <View className="buyerShow-info">
-                <View className="content">{buyerShowItem.content}</View>
+                <View className="buyer-show-buyer-show-item-content">{buyerShowItem.content}</View>
                 <View className="buyerUser">
                     <View className="imgBox">
                         <View className="user-image">
@@ -76,7 +76,7 @@ export default function BuyerShowItem({ buyerShowItem, buyerShowIndex, buyerShow
                     </View>
                     <View className="likeBox">
                         <View className="action-buyerShowItem" onClick={() => likeComment(buyerShowItem, buyerShowIndex)}>
-                            <Text className={`iconfont-h5 ${buyerShowItem.isLike ? "icon-yiguanzhu" : "icon-guanzhu"}`} />
+                            <Text className={`iconfont-h5 ${buyerShowItem.isLike ? "buyer-show-buyer-show-item-icon-yiguanzhu" : "icon-guanzhu"}`} />
                             <Text className={`like-count${buyerShowItem.isLike ? " liked" : ""}`}>
                                 {(buyerShowItem.likeCount || 0) > 0 ? buyerShowItem.likeCount : ""}
                             </Text>

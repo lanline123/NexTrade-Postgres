@@ -169,7 +169,7 @@ export default function ExchangeList() {
                             </View>
                         )}
                         {total === 0 && (
-                            <View className="empty-box">
+                            <View className="activity-empty-box">
                                 <EmptyBox
                                     background="transparent"
                                     height="auto"

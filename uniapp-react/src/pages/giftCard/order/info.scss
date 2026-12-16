@@ -2,7 +2,7 @@
 
 /* 旧 App.vue 全局工具类（目标工程未全局注册，本页按原名等价补齐） */
 
-.bg {
+.gift-card-order-info-bg {
     position: absolute;
     top: 0;
     left: 0;
@@ -42,7 +42,7 @@
             font-size: 22rpx;
             display: flex;
             line-height: 40rpx;
-            .content {
+            .gift-card-order-info-content {
                 flex: 1;
                 display: flex;
                 align-items: center;
@@ -62,7 +62,7 @@
             .line-box {
                 width: 25rpx;
                 position: relative;
-                .line {
+                .gift-card-order-info-line {
                     width: 1rpx;
                     height: 15rpx;
                     background-color: #c0c0c0;
@@ -76,13 +76,13 @@
     }
 }
 
-.item-box {
+.gift-card-order-info-item-box {
     // padding-bottom: 20rpx;
 
     &:last-child {
         padding-bottom: 0;
     }
-    .shop-info {
+    .gift-card-order-info-shop-info {
         display: flex;
         align-items: center;
         font-size: 26rpx;
@@ -90,7 +90,7 @@
         margin-bottom: 20rpx;
     }
 }
-.virtualsample-box {
+.gift-card-order-info-virtualsample-box {
     border-top: 2rpx solid #f2f2f2;
     margin-top: 20rpx;
     padding-top: 20rpx;
@@ -103,7 +103,7 @@
             .label {
                 color: #999;
             }
-            .value {
+            .gift-card-order-info-value {
                 color: #333;
             }
         }
@@ -115,7 +115,7 @@
     }
 }
 
-.card-space {
+.gift-card-order-info-card-space {
     padding: 20rpx;
     border-radius: 20rpx;
     background-color: #fff;
@@ -125,12 +125,12 @@
     width: calc(100% - 160rpx);
     text-align: end;
 }
-.order-item-label {
+.gift-card-order-info-order-item-label {
     color: #999;
     // max-width: 160rpx;
 }
 
-.order-info-content {
+.gift-card-order-info-order-info-content {
     padding: 10rpx 20rpx;
     .order-info-content-status {
         margin-top: 10rpx;
@@ -180,7 +180,7 @@
         }
     }
 
-    .product-card {
+    .gift-card-order-info-product-card {
         .product-card-shop-title {
             font-weight: bold;
             font-size: 32rpx;
@@ -255,7 +255,7 @@
                         color: #8c8c8c;
                     }
                 }
-                .sku-card {
+                .gift-card-order-info-sku-card {
                     margin-bottom: 0;
                 }
                 .right-price-quantity {
@@ -423,12 +423,12 @@
         }
     }
 }
-.order-info {
+.gift-card-order-info-order-info {
     position: relative;
     z-index: 1;
 }
 
-.order-info-btn {
+.gift-card-order-info-order-info-btn {
     height: 100%;
     display: flex;
     justify-content: flex-end;
@@ -452,7 +452,7 @@
     padding-bottom: 20rpx;
 }
 
-.expressage-box {
+.gift-card-order-info-expressage-box {
     display: flex;
     font-size: 26rpx;
     justify-content: space-between;
@@ -509,7 +509,7 @@
 }
 
 /* 旧 up-steps（uview-plus，direction=column，dot）→ 自绘时间轴等价样式 */
-.shipping-steps {
+.gift-card-order-info-shipping-steps {
     display: flex;
     flex-direction: column;
     padding: 10rpx 0;
@@ -567,7 +567,7 @@
     font-size: 40rpx;
     padding-right: 10rpx;
 }
-.gift-card-box {
+.gift-card-order-info-gift-card-box {
     padding: 0 20rpx;
     .gift-card-header {
         display: flex;
@@ -575,7 +575,7 @@
         gap: 0rpx;
         padding: 20rpx 0;
         border-bottom: 2rpx solid #f4f4f4;
-        .title {
+        .gift-card-order-info-title {
             font-size: 32rpx;
             font-weight: bold;
         }
@@ -599,11 +599,11 @@
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.order-info-content .money-card {
+.gift-card-order-info-order-info-content .money-card {
     display: flex;
     flex-direction: column;
     gap: 20rpx;
 }
-.order-info-content .money-card .money-card-item {
+.gift-card-order-info-order-info-content .money-card .money-card-item {
     align-items: center;
 }

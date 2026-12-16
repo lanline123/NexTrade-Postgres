@@ -75,13 +75,13 @@ export default function DeliveryProductPop({ show, onShowChange, pickupProductDa
         >
             <View className="delivery-pop">
                 <View className="popup-title-box">
-                    <View className="title">{t("选择配送方式")}</View>
+                    <View className="cart-delivery-product-pop-title">{t("选择配送方式")}</View>
                     <View className="close-icon" onClick={() => onShowChange?.(false)}>
                         <Image src={closeImg} />
                     </View>
                 </View>
                 <View className="tip">{t("不同的配送方式的商品，暂不支持同时结算下单")}</View>
-                <View className="content">
+                <View className="cart-delivery-product-pop-content">
                     {renderSection(deliveryProducts, "icon-daishouhuo1", configStoreDefaultLogisticsName || "商家配送", 1)}
                     {renderSection(pickupProductData, "icon-mendianziti", "到店自提", 2)}
                     {renderSection(localDeliveryProducts, "icon-tongcheng1", "同城配送", 3)}

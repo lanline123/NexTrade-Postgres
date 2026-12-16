@@ -258,7 +258,7 @@ export default function SlidingImage({ module }: Props) {
                         >
                             {list.map((item: any, index: number) => (
                                 <View
-                                    className="item-box"
+                                    className="custom-page-modules-sliding-image-item-box"
                                     key={index}
                                     style={`width: ${itemWidth}px`}
                                     onClick={() => {
@@ -302,7 +302,7 @@ export default function SlidingImage({ module }: Props) {
                                         </View>
                                         {module.subTitle?.showTitle && (
                                             <View
-                                                className="title line2"
+                                                className="custom-page-modules-sliding-image-title article-product-item-line2"
                                                 style={commonStyle.moduleSubTitle.textFontSize + commonStyle.moduleSubTitle.textBlod + commonStyle.moduleSubTitle.textColor}
                                             >
                                                 {t(item.picTitle ?? "")}

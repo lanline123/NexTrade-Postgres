@@ -3,7 +3,7 @@
     display: none;
     height: 0;
 }
-/* P1 隔离：.module-ad-con/.item-box 去 scoped 后与 categoryRec 同名全局冲突，收回本模块根类作用域 */
+/* P1 隔离：.module-ad-con/.custom-page-modules-category-nav-item-box 去 scoped 后与 categoryRec 同名全局冲突，收回本模块根类作用域 */
 .decorate-category-nav.module-ad-con.module-category-nav {
     overflow: hidden;
     background-size: cover;
@@ -24,7 +24,7 @@
 .decorate-category-nav .category-nav-item {
     overflow: hidden;
 }
-.decorate-category-nav.module-category-nav .item-box {
+.decorate-category-nav.module-category-nav .custom-page-modules-category-nav-item-box {
     display: block;
     overflow: hidden;
     width: 100%;

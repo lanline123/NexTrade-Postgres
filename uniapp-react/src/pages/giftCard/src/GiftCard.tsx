@@ -142,10 +142,10 @@ export default function GiftCard({ cardSize = "small", cardInfo = {} as GiftCard
 
     return (
         <View
-            className={`gift-card-box size-${cardSize}`}
+            className={`gift-card-gift-card-gift-card-box size-${cardSize}`}
             style={{ "--gift-card-bg": cardBackgroundImg } as CSSProperties}
         >
-            <View className="gift-card">
+            <View className="gift-card-gift-card-gift-card">
                 <View className="gift-shop-info">
                     {/* 旧注释保留：店铺 logo 分支已停用，仅展示店铺名 */}
                     <View className="shop-title">{cardInfo?.shopTitle}</View>

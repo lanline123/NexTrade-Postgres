@@ -1,5 +1,5 @@
 /* === 礼品卡兑换（旧 pages/giftCard/exchange.vue scoped 样式逐条平移，去 scoped / :deep 平铺） === */
-.bg {
+.gift-card-exchange-bg {
     height: 617rpx;
     // 旧 v-bind(backgroundImg)（url("@/static/images/giftCard/exchange_bg.png") center no-repeat）
     background: var(--exchange-bg);
@@ -10,13 +10,13 @@
     width: 100%;
     z-index: 0;
 }
-.container {
+.gift-card-exchange-container {
     position: relative;
     z-index: 1;
 }
 .card-title {
     padding-left: 33rpx;
-    .title {
+    .gift-card-exchange-title {
         // 字体颜色渐变
         background: linear-gradient(90deg, #975204 30%, #5c2b00);
         font-weight: bold;
@@ -29,7 +29,7 @@
 .card-subtitle {
     display: flex;
     margin-top: 23rpx;
-    .title {
+    .gift-card-exchange-title {
         border: 1rpx solid #fff;
         border-top-right-radius: 30rpx;
         border-bottom-right-radius: 30rpx;
@@ -46,7 +46,7 @@
         letter-spacing: 9rpx;
     }
 }
-.gift-card {
+.gift-card-exchange-gift-card {
     position: relative;
     z-index: 1;
     padding: 20rpx;
@@ -85,7 +85,7 @@
                 font-size: 28rpx;
             }
         }
-        .form-item {
+        .gift-card-exchange-form-item {
             .form-label {
                 font-size: 32rpx;
                 font-weight: bold;
@@ -145,7 +145,7 @@
         flex-direction: column;
         gap: 20rpx;
         padding: 30rpx;
-        .title {
+        .gift-card-exchange-title {
             color: #262626;
             font-size: 32rpx;
         }

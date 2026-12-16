@@ -136,20 +136,20 @@ export default function GiftCardExchange() {
         <View>
             <TigLayout>
                 <TigNavbar background="transparent" />
-                <View className="bg" style={{ "--exchange-bg": backgroundImg } as CSSProperties} />
-                <View className="container">
+                <View className="gift-card-exchange-bg" style={{ "--exchange-bg": backgroundImg } as CSSProperties} />
+                <View className="gift-card-exchange-container">
                     <View className="card-title">
-                        <Text className="title">{t("礼品卡兑换")}</Text>
+                        <Text className="gift-card-exchange-title">{t("礼品卡兑换")}</Text>
                     </View>
                     <View className="card-subtitle">
-                        <View className="title">
+                        <View className="gift-card-exchange-title">
                             <Text>{t("一卡在手，好礼不愁")}</Text>
                         </View>
                     </View>
-                    <View className="gift-card">
+                    <View className="gift-card-exchange-gift-card">
                         <View className="card-box exchange-form">
                             <View className="card-edit-content">
-                                <View className="form-item">
+                                <View className="gift-card-exchange-form-item">
                                     <View className="form-label">{t("卡号")}</View>
                                     <Input
                                         className="input"
@@ -160,7 +160,7 @@ export default function GiftCardExchange() {
                                     />
                                     {errors.cardNumber ? <View className="form-error">{errors.cardNumber}</View> : null}
                                 </View>
-                                <View className="form-item">
+                                <View className="gift-card-exchange-form-item">
                                     <View className="form-label">{t("卡密")}</View>
                                     <Input
                                         className="input"
@@ -181,7 +181,7 @@ export default function GiftCardExchange() {
                         </View>
                         <View className="card-box">
                             <View className="card-content">
-                                <View className="title">{t("兑换说明")}</View>
+                                <View className="gift-card-exchange-title">{t("兑换说明")}</View>
                                 <View className="tips">
                                     <View>{t("1.储值卡：输入卡密完成兑换，卡片自动存入「我的礼品卡」，下单结算时可直接抵扣卡内余额。")}</View>
                                     <View>{t("2.兑换卡：输入卡密完成兑换，卡片自动存入卡包；选择心仪商品下单，即可自动核销使用。")}</View>

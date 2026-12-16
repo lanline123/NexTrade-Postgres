@@ -51,7 +51,7 @@ export default function ProductList({ products = [], total = 0, productListHeigh
     if (!total) return null;
 
     return (
-        <View className="productList">
+        <View className="buyer-show-product-list-productList">
             <View className="total">
                 {selectedCount}/{total}
             </View>
@@ -61,8 +61,8 @@ export default function ProductList({ products = [], total = 0, productListHeigh
                         <SoldOut showOutsale={item.storeProductStock === 0} item={item} stockField="storeProductStock" onClick={() => toProductDetail(item)}>
                             <TigLazyImage src={pickPic(item)} mode="aspectFit" />
                         </SoldOut>
-                        <View className="content">
-                            <View className="title">{item.productName}</View>
+                        <View className="buyer-show-buyer-show-item-content">
+                            <View className="buyer-show-buyer-show-close-tip-title">{item.productName}</View>
                             {/* 旧 format-price 根节点带 class="price"，这里包一层保留 .content .price 样式 */}
                             <View className="price">
                                 <FormatPrice displayPrice priceData={item.productPrice} fontStyle={{ fontSize: "28rpx" }} />

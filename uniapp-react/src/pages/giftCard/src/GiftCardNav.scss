@@ -1,5 +1,5 @@
 /* === 礼品卡订单详情导航（旧 pages/giftCard/src/giftCardNav.vue scoped 样式平移） === */
-.product-nav {
+.gift-card-gift-card-nav-product-nav {
     position: fixed;
     left: 0;
     // top: v-bind(topNum);
@@ -94,18 +94,18 @@
         }
     }
 }
-.placeholder {
+.gift-card-gift-card-nav-placeholder {
     width: 100%;
     height: 0;
     padding-top: var(--nav-height);
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.product-nav .product-nav-container .product-nav-icon {
+.gift-card-gift-card-nav-product-nav .product-nav-container .product-nav-icon {
     display: flex;
     align-items: center;
     padding-top: 0;
 }
-.product-nav .product-nav-container .product-nav-middle {
+.gift-card-gift-card-nav-product-nav .product-nav-container .product-nav-middle {
     padding-bottom: 0;
 }

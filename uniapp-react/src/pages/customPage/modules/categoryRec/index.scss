@@ -1,5 +1,5 @@
 /* 自旧 categoryRec/index.vue <style lang="scss" scoped> 原样平铺移植（去 scoped，无 :deep()/v-bind()） */
-/* P1 隔离：.module-ad-con/.item-box 去 scoped 后与 categoryNav 族同名全局冲突，收回本模块根类作用域 */
+/* P1 隔离：.module-ad-con/.custom-page-modules-category-rec-item-box 去 scoped 后与 categoryNav 族同名全局冲突，收回本模块根类作用域 */
 .module-category-rec.module-ad-con.module-category-rec {
     background-size: cover;
     background-repeat: no-repeat;
@@ -9,7 +9,7 @@
 .module-category-rec .categoryrec {
     overflow: hidden;
 }
-.module-category-rec .item-box {
+.module-category-rec .custom-page-modules-category-rec-item-box {
     width: calc(100% + 20rpx);
     display: flex;
     align-items: center;

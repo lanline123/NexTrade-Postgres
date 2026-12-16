@@ -135,7 +135,7 @@ export default function CategoryNavA1({ module }: Props) {
                                     style={animationFormat + transitionDuration(index) + itemStyle}
                                     onClick={() => handleLink(item.picLink, item.picTitle)}
                                 >
-                                    <View className="item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>
+                                    <View className="custom-page-modules-category-nav-a1-item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>
                                         <View className="category-nav-item-img" style={`background-image:url(${imageFormat(item.picUrl)});` + imgStyle} />
                                         {module.subTitle?.showTitle && (
                                             <View

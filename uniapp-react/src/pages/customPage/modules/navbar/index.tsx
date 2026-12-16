@@ -33,7 +33,7 @@ export default function NavbarModule({ module }: Props) {
                         </View>
 
                         <View className="middle">
-                            <View className="title line1" style={`color: ${module?.titleColor};`}>
+                            <View className="custom-page-modules-navbar-title line1" style={`color: ${module?.titleColor};`}>
                                 <Text>{t(module?.title ?? "")}</Text>
                             </View>
                         </View>
@@ -42,7 +42,7 @@ export default function NavbarModule({ module }: Props) {
                     </View>
                 </View>
             </View>
-            <View className="placeholder" />
+            <View className="custom-page-modules-navbar-placeholder" />
         </View>
     );
 }

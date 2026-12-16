@@ -62,7 +62,7 @@ export default function CategoryRec({ module }: Props) {
                 }
             >
                 <View className="categoryrec">
-                    <View className="item-box">
+                    <View className="custom-page-modules-category-rec-item-box">
                         {(module.categoryList ?? []).map((item: any, index: number) => (
                             <View
                                 key={index}

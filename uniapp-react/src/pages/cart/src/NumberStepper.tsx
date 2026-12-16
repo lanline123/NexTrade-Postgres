@@ -121,7 +121,7 @@ export default function NumberStepper({ value = 1, disabled = false, max = 100, 
     return (
         <View className="tig-number-step flex stepper-shell-Y3RoeTIyODI">
             <View className={`minus btn flex align-center${minusClass}`} onClick={() => step("minus")} />
-            <View className="value flex align-center">
+            <View className="cart-number-stepper-value flex align-center">
                 <Input className="stepper-input" disabled={disabled} value={focused && !disabled ? inputText : String(currentValueRef.current)} type="number" placeholder="" onFocus={onFocus} onInput={onInput} onBlur={onBlur} />
             </View>
             <View className={`plus btn flex align-center${plusClass}`} onClick={() => step("add")} />

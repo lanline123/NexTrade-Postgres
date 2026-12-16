@@ -194,7 +194,7 @@ export default function ProductGrouping({ module, shopId = -1 }: Props) {
                                 <View key={index} className="tablist-item" onClick={() => switchTab(Number(index))}>
                                     <View className="tab-text">
                                         <View className="nav-item">
-                                            {Number(index) > 0 && <View className="line" style={`border-color:${module.groupTitle.splitLineColor}`} />}
+                                            {Number(index) > 0 && <View className="custom-page-modules-product-grouping-line" style={`border-color:${module.groupTitle.splitLineColor}`} />}
                                             <View className="nav-item-box" style={{ padding: groupTitlePadding }}>
                                                 {Number(module.groupTitle.showTitle) === 1 && (
                                                     <View
@@ -234,7 +234,7 @@ export default function ProductGrouping({ module, shopId = -1 }: Props) {
 
                     <View className="productlist">
                         <View className="productlist-item">
-                            <View className="item-box">
+                            <View className="custom-page-modules-product-grouping-item-box">
                                 {displayList.map((item: any, index: number) => (
                                     <View
                                         key={index}

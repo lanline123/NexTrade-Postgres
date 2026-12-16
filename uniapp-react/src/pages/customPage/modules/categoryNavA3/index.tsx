@@ -156,7 +156,7 @@ export default function CategoryNavA3({ module }: Props) {
                         <View className={` decorate-slide-box ${module.listStyleType}`} style={`width:${flexWidth}px;${slideBoxStyle}`}>
                             {(module.categoryList ?? []).map((item: any, index: number) => (
                                 <View key={index} className="category-nav-item" style={itemStyle} onClick={() => handleLink(item.picLink, item.picTitle)}>
-                                    <View className="item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>
+                                    <View className="custom-page-modules-category-nav-a3-item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>
                                         <View className="category-nav-item-img" style={`background-image:url(${imageFormat(item.picUrl)});` + imgStyle} />
                                         {module.subTitle?.showTitle && (
                                             <View
@@ -178,7 +178,7 @@ export default function CategoryNavA3({ module }: Props) {
                 </View>
                 {module.listStyleType !== "list" && Number(module.indicatorBar) === 1 && (
                     <View className="line-box">
-                        <View style={lineStyle.baseStyle} className="line">
+                        <View style={lineStyle.baseStyle} className="custom-page-modules-mixed-product-display-line">
                             <View style={lineStyle.onStyle} />
                         </View>
                     </View>

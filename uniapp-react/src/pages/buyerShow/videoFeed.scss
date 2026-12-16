@@ -158,7 +158,7 @@
     }
 }
 
-.bottom-bar {
+.buyer-show-video-feed-bottom-bar {
     position: absolute;
     left: 0;
     /* 让出右侧互动栏的点击区，避免长文案盒子横向盖住点赞/评论/收藏 */
@@ -167,7 +167,7 @@
     box-sizing: border-box;
     z-index: 10;
 
-    .product-card {
+    .buyer-show-video-feed-product-card {
         display: inline-flex;
         align-items: center;
         max-width: 520rpx;

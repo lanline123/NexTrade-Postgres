@@ -56,7 +56,7 @@ export default function ImageTextComponent({ module }: Props) {
                     </View>
                     <View className="intro-box">
                         <View
-                            className="title"
+                            className="custom-page-modules-image-text-component-title"
                             style={`color: ${module.titColor}; text-align:  ${module.titTextAlignment}; margin-bottom: ${designPxToRpx(module.titMarginBottom)}`}
                         >
                             {t(module.title)}

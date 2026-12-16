@@ -110,7 +110,7 @@ export default function Product2({ module, shopId = -1 }: Props) {
     return (
         productList.length > 0 && (
             <View
-                className={`module-ad-con decorate-product2 module-goods_ad ad-style__${module.style} ad-buy_btn_style__${resolvedBuyBtnStyle} ad-goods_style__${module.goodsStyle} ad-goods_radio_style__${module.goodsRadioStyle} ad-text_align__${module.textAlign} ad-text_weight__${module.textWeight} ad-goods_name_row__${module.goodsNameRow} ad-goods_name_padding__${module.goodsNamePadding} ad-goods-title_style__${module.title?.titleStyle}`}
+                className={`module-ad-con decorate-product2 module-goods_ad ad-style__${module.style} ad-buy_btn_style__${resolvedBuyBtnStyle} ad-goods_style__${module.goodsStyle} ad-goods_radio_style__${module.goodsRadioStyle} ad-text_align__${module.textAlign} ad-text_weight__${module.textWeight} ad-goods_name_row__${module.goodsNameRow} ad-goods_name_padding__${module.goodsNamePadding} ad-goods-title_style__${module.custom-page-modules-combo-suggestions-title?.titleStyle}`}
                 style={frameFormat.boxPadding + frameFormat.boxPaddingTop + frameFormat.boxPaddingBottom}
             >
                 <View
@@ -412,14 +412,14 @@ function Product2MasonryItem({
                 {/* P1：与通用卡一致改用 TigLazyImage（视口懒加载 + 骨架屏 + 失败占位），原为普通 TigImage 仅淡入 */}
                 <TigLazyImage src={productImage(item)} mode="widthFix" />
                 {showOutsale && (
-                    <View className="product-status-box">
+                    <View className="custom-page-modules-product2-product-status-box">
                         <View className="outsale">{t("已售罄")}</View>
                     </View>
                 )}
                 {currentStyle?.borderImage && <Image className="product-style-border" src={currentStyle.borderImage} mode="scaleToFill" />}
             </View>
             <View className="info">
-                <View className="detail presale-box">
+                <View className="custom-page-modules-product2-detail custom-page-modules-product2-presale-box">
                     {(item.saleMode && item.saleMode > 0) || item.productSaleMode ? (
                         <>
                             <Text className="presale-tag">{t("预售")}</Text>
