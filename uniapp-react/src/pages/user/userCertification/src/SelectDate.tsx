@@ -165,7 +165,7 @@ export default function SelectDate({
                         </PickerViewColumn>
                     ))}
                 </PickerView>
-                <View className="btn-box">
+                <View className="user-user-certification-select-date-btn-box">
                     <View className="picker-btn" onClick={confirm}>
                         {t("确定")}
                     </View>

@@ -1,12 +1,12 @@
-/* 旧 App.vue 全局工具类（新工程未提供，随页面补齐并限定在 .order-info 内） */
-.order-info {
+/* 旧 App.vue 全局工具类（新工程未提供，随页面补齐并限定在 .user-order-info-order-info 内） */
+.user-order-info-order-info {
     .line1 {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .line2 {
+    .user-order-info-line2 {
         word-break: break-all;
         display: -webkit-box;
         -webkit-line-clamp: 2;
@@ -25,7 +25,7 @@
     text-decoration: none;
 }
 
-.sku-card {
+.user-order-info-sku-card {
     background-color: #fff !important;
     padding: 0;
 }
@@ -46,11 +46,11 @@
             display: flex;
             line-height: 40rpx;
 
-            .title {
+            .user-order-info-title {
                 flex-shrink: 0;
             }
 
-            .content {
+            .user-order-info-content {
                 flex: 1;
                 display: flex;
                 align-items: center;
@@ -72,7 +72,7 @@
             .line-box {
                 width: 25rpx;
                 position: relative;
-                .line {
+                .user-order-info-line {
                     width: 1rpx;
                     height: 15rpx;
                     background-color: #c0c0c0;
@@ -86,7 +86,7 @@
     }
 }
 
-.item-box {
+.user-order-info-item-box {
     padding-bottom: 20rpx;
 
     &:last-child {
@@ -94,7 +94,7 @@
     }
 }
 
-.shop-info {
+.user-order-info-shop-info {
     display: flex;
     align-items: center;
     font-size: 26rpx;
@@ -113,7 +113,7 @@
     margin: 0 20rpx 20rpx 0;
 }
 
-.virtualsample-box {
+.user-order-info-virtualsample-box {
     padding-top: 0;
 
     .virtualsample-header {
@@ -171,7 +171,7 @@
                 margin-right: 8rpx;
             }
 
-            .value {
+            .user-order-info-value {
                 color: #333;
             }
         }
@@ -196,7 +196,7 @@
     }
 }
 
-.card-space {
+.user-order-info-card-space {
     padding: 20rpx 0;
     background-color: #fff;
     margin-top: 15rpx;
@@ -262,7 +262,7 @@
     text-align: end;
 }
 
-.order-item-label {
+.user-order-info-order-item-label {
     color: #1a1a1a;
 }
 
@@ -334,11 +334,11 @@
         .info {
             flex: 1;
             font-size: 26rpx;
-            .title {
+            .user-order-info-title {
                 display: flex;
                 align-items: center;
                 gap: 10rpx;
-                .name {
+                .user-order-info-name {
                     font-weight: bold;
                 }
             }
@@ -349,15 +349,15 @@
     }
 }
 
-.order-info {
+.user-order-info-order-info {
     &.order-info--meituan {
-        .order-info-content {
+        .user-order-info-order-info-content {
             position: relative;
             z-index: 2;
         }
     }
 
-    .bg {
+    .user-order-info-bg {
         position: fixed;
         top: 0;
         left: 0;
@@ -387,7 +387,7 @@
     }
 }
 
-.order-info-content {
+.user-order-info-order-info-content {
     .order-card {
         padding: 20rpx;
         .order-card-item {
@@ -417,7 +417,7 @@
         }
     }
 
-    .product-card {
+    .user-order-info-product-card {
         padding: 0 0 30rpx 20rpx;
         .product-card-title {
             font-size: 28rpx;
@@ -632,7 +632,7 @@
     color: #999;
 }
 
-.order-info-btn {
+.user-order-info-order-info-btn {
     height: 100%;
     width: 100%;
     display: flex;
@@ -702,7 +702,7 @@
     padding-bottom: 20rpx;
 }
 
-.expressage-box {
+.user-order-info-expressage-box {
     display: flex;
     font-size: 26rpx;
     justify-content: space-between;
@@ -771,7 +771,7 @@
 /* -------- 迁移补充：旧组件依赖的等价视觉 -------- */
 
 /* 旧 up-steps（uview-plus，column/dot，active-color=var(--general)）→ 自绘时间轴 */
-.shipping-steps {
+.user-order-info-shipping-steps {
     padding-top: 10rpx;
 
     .shipping-step {
@@ -819,8 +819,8 @@
 }
 
 /* 旧 tig-fixed-placeholder（height=100rpx、background=#fff、默认 border）→ 固定底栏 + 占位 */
-.fixed-placeholder {
-    .content {
+.user-order-info-fixed-placeholder {
+    .user-order-info-content {
         width: 100%;
         height: 100rpx;
         position: fixed;
@@ -834,7 +834,7 @@
         border-top: 2rpx solid #eee;
     }
 
-    .placeholder {
+    .user-order-info-placeholder {
         width: 100%;
         height: 0;
     }

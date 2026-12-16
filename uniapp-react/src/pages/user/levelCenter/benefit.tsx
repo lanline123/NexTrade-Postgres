@@ -87,7 +87,7 @@ export default function Benefit() {
 
     return (
         <TigLayout title={t("特权详情")}>
-            <View className="level_container" style={cssVariable as any}>
+            <View className="user-level-center-benefit-level_container" style={cssVariable as any}>
                 <View className="level_rights_list">
                     <ScrollView scrollX showScrollbar={false} className="rights-scroll">
                         {currentRightUnion.map((item, index) =>
@@ -104,7 +104,7 @@ export default function Benefit() {
                                             <Image className="icon" src={item.icon} />
                                         </View>
                                     ) : null}
-                                    <View className="name">{item.rightName || item.name}</View>
+                                    <View className="user-level-center-benefit-name">{item.rightName || item.name}</View>
                                 </View>
                             ) : null
                         )}
@@ -114,7 +114,7 @@ export default function Benefit() {
                 {currentRightUnion.length > 0 && (
                     <View className="level_info">
                         <View className="info">
-                            <View className="title">{currentRightUnion[current].name}</View>
+                            <View className="user-level-center-benefit-title">{currentRightUnion[current].name}</View>
                             <View className="tips">{currentRightUnion[current].describe}</View>
                         </View>
                     </View>

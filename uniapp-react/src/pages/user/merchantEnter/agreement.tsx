@@ -33,7 +33,7 @@ export default function MerchantAgreement() {
 
     return (
         <TigLayout title={t("商家入驻协议")}>
-            <View className="agreement-box">
+            <View className="user-merchant-enter-agreement-agreement-box">
                 <RichText nodes={content} />
             </View>
         </TigLayout>

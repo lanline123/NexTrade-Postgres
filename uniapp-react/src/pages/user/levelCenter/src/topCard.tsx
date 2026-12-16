@@ -227,7 +227,7 @@ export default function TopCard({ list = [] }: Props) {
                             <>
                                 {/* 固定权益 */}
                                 <View className={`icon_img ${item.iconImg}`} />
-                                <View className="name">{item.rightName}</View>
+                                <View className="user-level-center-task-card-name">{item.rightName}</View>
                             </>
                         ) : (
                             item.isChecked === 1 && (
@@ -236,7 +236,7 @@ export default function TopCard({ list = [] }: Props) {
                                     <View className="icon_wapper">
                                         <Image className="icon" src={item?.icon ?? ""} />
                                     </View>
-                                    <View className="name">{item?.name}</View>
+                                    <View className="user-level-center-task-card-name">{item?.name}</View>
                                 </>
                             )
                         )}
@@ -249,7 +249,7 @@ export default function TopCard({ list = [] }: Props) {
                             <View className="num">{currentRightUnion.length}</View>
                             <View className="txt">{t("项")}</View>
                         </View>
-                        <View className="name">{t("全部权益")}</View>
+                        <View className="user-level-center-task-card-name">{t("全部权益")}</View>
                     </View>
                 )}
             </View>

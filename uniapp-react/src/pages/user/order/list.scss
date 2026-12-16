@@ -1,10 +1,10 @@
 /* 自旧 pages/user/order/list.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-.order {
+.user-order-list-order {
     min-height: calc(100vh - var(--safe-bottom, 0));
     display: flex;
     flex-direction: column;
 
-    /* 旧 App.vue 全局工具类（新工程未提供，随页面补齐并限定在 .order 内） */
+    /* 旧 App.vue 全局工具类（新工程未提供，随页面补齐并限定在 .user-order-list-order 内） */
     .line1 {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -42,11 +42,11 @@
             display: flex;
             line-height: 40rpx;
 
-            .title {
+            .user-order-list-title {
                 flex-shrink: 0;
             }
 
-            .content {
+            .user-order-list-content {
                 flex: 1;
                 display: flex;
                 align-items: center;
@@ -72,7 +72,7 @@
                 width: 25rpx;
                 position: relative;
 
-                .line {
+                .user-order-list-line {
                     width: 1rpx;
                     height: 15rpx;
                     background-color: #c0c0c0;
@@ -86,7 +86,7 @@
     }
 }
 
-.attr-list {
+.user-order-list-attr-list {
     padding-bottom: 10rpx;
 
     .attr-item {
@@ -132,7 +132,7 @@
     }
 }
 
-.order-menu {
+.user-order-list-order-menu {
     background-color: #fff;
     margin-bottom: 20rpx;
     position: static;
@@ -211,7 +211,7 @@
     }
 }
 
-.order-list {
+.user-order-list-order-list {
     padding-bottom: 10rpx;
 
     .order-list-item {

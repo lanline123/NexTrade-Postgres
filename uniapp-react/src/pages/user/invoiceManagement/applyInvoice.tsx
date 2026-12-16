@@ -83,7 +83,7 @@ const parseInvoiceData = (result: any) => {
 /** 表单行（对齐旧 uni-forms-item：label 宽 170rpx + 必填星号 + 错误提示） */
 function FormItem({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) {
     return (
-        <View className="form-item">
+        <View className="user-invoice-management-apply-invoice-form-item">
             <View className="form-label">
                 {required ? <Text className="is-required">*</Text> : null}
                 <Text className="form-label-text">{`${label}:`}</Text>
@@ -99,7 +99,7 @@ function FormItem({ label, required, error, children }: { label: string; require
 /** 只读信息行（增值税专用发票资质回填） */
 function ReadonlyItem({ label, value }: { label: string; value?: string }) {
     return (
-        <View className="form-item">
+        <View className="user-invoice-management-apply-invoice-form-item">
             <View className="form-label">
                 <Text className="form-label-text">{`${label}:`}</Text>
             </View>
@@ -474,7 +474,7 @@ export default function ApplyInvoice() {
 
     return (
         <TigLayout title={mergedOrderIds.length > 1 ? t("合并开票申请") : t("发票申请")}>
-            <View className="invoice-popup-content">
+            <View className="user-invoice-management-apply-invoice-invoice-popup-content">
                 <View className="invoice-typemenu">
                     <View className="invoice-explain">
                         {t("我公司依法开具发票，请您按照税法规定使用发票。根据现行税收政策，部分公司提供数电票")},
@@ -497,7 +497,7 @@ export default function ApplyInvoice() {
                         {titles.map((title: any) => (
                             <View
                                 key={title.id}
-                                className={`invoice-typemenu-item${selectedTitleId === Number(title.id) ? " active" : ""}`}
+                                className={`invoice-typemenu-item${selectedTitleId === Number(user-after-sale-shipments-title.id) ? " active" : ""}`}
                                 onClick={() => fillFromTitle(title)}
                             >
                                 {title.titleName}
@@ -518,47 +518,47 @@ export default function ApplyInvoice() {
                         <>
                             <FormItem label={t("发票抬头")} required>
                                 <View className="item-layout">
-                                    <View className="radio-item" onClick={() => handleTitleType(1)}>
-                                        <View className={`radio-dot${formState.titleType === 1 ? " active" : ""}`} />
-                                        <Text className="radio-label">{t("个人")}</Text>
+                                    <View className="user-invoice-management-apply-invoice-radio-item" onClick={() => handleTitleType(1)}>
+                                        <View className={`user-invoice-management-apply-invoice-radio-dot${formState.titleType === 1 ? " active" : ""}`} />
+                                        <Text className="user-invoice-management-apply-invoice-radio-label">{t("个人")}</Text>
                                     </View>
-                                    <View className="radio-item" onClick={() => handleTitleType(2)}>
-                                        <View className={`radio-dot${formState.titleType === 2 ? " active" : ""}`} />
-                                        <Text className="radio-label">{t("企业")}</Text>
+                                    <View className="user-invoice-management-apply-invoice-radio-item" onClick={() => handleTitleType(2)}>
+                                        <View className={`user-invoice-management-apply-invoice-radio-dot${formState.titleType === 2 ? " active" : ""}`} />
+                                        <Text className="user-invoice-management-apply-invoice-radio-label">{t("企业")}</Text>
                                     </View>
                                 </View>
                             </FormItem>
                             {formState.titleType == 1 ? (
                                 <FormItem label={t("个人名称")} required error={errors.companyName}>
-                                    <Input className="form-input" placeholder={t("请输入个人名称")} {...inputProps("companyName")} />
+                                    <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入个人名称")} {...inputProps("companyName")} />
                                 </FormItem>
                             ) : (
                                 <>
                                     <FormItem label={t("企业名称")} required error={errors.companyName}>
-                                        <Input className="form-input" placeholder={t("请输入企业名称")} {...inputProps("companyName")} />
+                                        <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入企业名称")} {...inputProps("companyName")} />
                                     </FormItem>
                                     <FormItem label={t("纳税人识号")} required error={errors.companyCode}>
-                                        <Input className="form-input" placeholder={t("请输入纳税人识号")} {...inputProps("companyCode")} />
+                                        <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入纳税人识号")} {...inputProps("companyCode")} />
                                     </FormItem>
                                     <FormItem label={t("单位地址")}>
-                                        <Input className="form-input" placeholder={t("请输入单位地址")} {...inputProps("companyAddress")} />
+                                        <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入单位地址")} {...inputProps("companyAddress")} />
                                     </FormItem>
                                     <FormItem label={t("单位电话")} error={errors.companyPhone}>
-                                        <Input className="form-input" placeholder={t("请输入单位电话")} {...inputProps("companyPhone")} />
+                                        <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入单位电话")} {...inputProps("companyPhone")} />
                                     </FormItem>
                                     <FormItem label={t("开户银行")}>
-                                        <Input className="form-input" placeholder={t("请输入开户银行")} {...inputProps("companyBank")} />
+                                        <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入开户银行")} {...inputProps("companyBank")} />
                                     </FormItem>
                                     <FormItem label={t("银行账户")} error={errors.companyAccount}>
-                                        <Input className="form-input" placeholder={t("请输入银行账户")} {...inputProps("companyAccount")} />
+                                        <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入银行账户")} {...inputProps("companyAccount")} />
                                     </FormItem>
                                 </>
                             )}
                             <FormItem label={t("收票人手机")} error={errors.mobile}>
-                                <Input className="form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
                             </FormItem>
                             <FormItem label={t("收票人邮箱")} error={errors.email}>
-                                <Input className="form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
                             </FormItem>
                         </>
                     ) : formState.invoiceType === 2 && invoiceStatus ? (
@@ -570,14 +570,14 @@ export default function ApplyInvoice() {
                             <ReadonlyItem label={t("开户银行")} value={formState.companyBank} />
                             <ReadonlyItem label={t("银行账户")} value={formState.companyAccount} />
                             <FormItem label={t("收票人手机")} error={errors.mobile}>
-                                <Input className="form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
                             </FormItem>
                             <FormItem label={t("收票人邮箱")} error={errors.email}>
-                                <Input className="form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
                             </FormItem>
                         </>
                     ) : (
-                        <View className="notPass">
+                        <View className="user-invoice-management-apply-invoice-notPass">
                             <View>
                                 {t("您还未通过增票资质申请，暂时无法开具增值税专用发票")}
                                 <Text className="notPassBtn" onClick={handleApply}>
@@ -590,14 +590,14 @@ export default function ApplyInvoice() {
             </View>
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-            <View className="btn-fixed-placeholder">
-                <View className="btn-box">
+            <View className="user-invoice-management-apply-invoice-btn-fixed-placeholder">
+                <View className="user-invoice-management-apply-invoice-btn-box">
                     <TigButton2 className="btn" theme disabled={disabled} onClick={onSubmit}>
                         {t("提交")}
                     </TigButton2>
                 </View>
             </View>
-            <View className="btn-placeholder" />
+            <View className="user-invoice-management-apply-invoice-btn-placeholder" />
         </TigLayout>
     );
 }

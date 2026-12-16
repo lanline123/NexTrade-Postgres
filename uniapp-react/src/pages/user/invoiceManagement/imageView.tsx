@@ -68,7 +68,7 @@ export default function ImageView() {
 
     return (
         <TigLayout title={`${title}/${fileList.length}`}>
-            <View className="container" style={`height: calc(100vh - ${navHeight + 120}rpx)`}>
+            <View className="user-invoice-management-image-view-container" style={`height: calc(100vh - ${navHeight + 120}rpx)`}>
                 <View className="image-view">
                     <Swiper className="swiper" indicatorDots={false} circular onAnimationFinish={handleFinish}>
                         {fileList.map((item, index) => (
@@ -79,14 +79,14 @@ export default function ImageView() {
                     </Swiper>
                 </View>
                 {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-                <View className="btn-fixed-placeholder">
-                    <View className="btn-box">
+                <View className="user-invoice-management-apply-invoice-btn-fixed-placeholder">
+                    <View className="user-invoice-management-apply-invoice-btn-box">
                         <TigButton2 className="btn" theme onClick={handleDownload}>
                             {t("下载图片")}
                         </TigButton2>
                     </View>
                 </View>
-                <View className="btn-placeholder" />
+                <View className="user-invoice-management-apply-invoice-btn-placeholder" />
             </View>
         </TigLayout>
     );

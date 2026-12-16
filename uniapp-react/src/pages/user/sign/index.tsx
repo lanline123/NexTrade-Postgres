@@ -119,7 +119,7 @@ export default function Sign() {
     return (
         <TigLayout title={t("签到")}>
             <View className="qiandaoBox">
-                <View className="title">{`${t("每日打卡领")}${integralName}`}</View>
+                <View className="user-sign-title">{`${t("每日打卡领")}${integralName}`}</View>
                 <View className="wrap" style={{ backgroundImage: `url(${staticResource("qiandao/bg.png")})` }}>
                     <View className="samll-title">
                         {t("今天打卡得")}
@@ -128,7 +128,7 @@ export default function Sign() {
                     </View>
                     <ScrollView className="selected-scroll" scrollX scrollLeft={scrollLeft} showScrollbar={false}>
                         <View className="selectedBox" style={{ width: `${Math.max(signInfo.days.length, 1) * 50}px` }}>
-                            <View className="line" />
+                            <View className="user-sign-line" />
                             {signInfo.days.map((day, index) => (
                                 <View className={`item${completed >= index + 1 ? " selected" : ""}`} key={index}>
                                     <View className="item-content">
@@ -156,8 +156,8 @@ export default function Sign() {
             </View>
             {signInfo.recommendGoods && (
                 <View className="recgoodsBox">
-                    <View className="title">
-                        <View className="bg" style={{ backgroundImage: `url(${staticResource("qiandao/hot_bg.png")})` }}>
+                    <View className="user-sign-title">
+                        <View className="user-sign-bg" style={{ backgroundImage: `url(${staticResource("qiandao/hot_bg.png")})` }}>
                             {t("今日特卖 发现好货")}
                         </View>
                         <View className="moregoods" onClick={() => Taro.navigateTo({ url: "/pages/search/result?intro=hot" })}>
@@ -169,7 +169,7 @@ export default function Sign() {
                             <View className="item" key={index} onClick={() => toProductPage(item)}>
                                 <Image className="rec-img" mode="aspectFill" lazyLoad src={productImage(item as any)} />
                                 <View className="info">
-                                    <View className="name">{item.productName}</View>
+                                    <View className="user-sign-name">{item.productName}</View>
                                     <View className="price">
                                         <FormatPrice isBottom={false} priceData={item.productPrice} />
                                     </View>

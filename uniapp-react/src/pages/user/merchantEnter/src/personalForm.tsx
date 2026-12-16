@@ -316,7 +316,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
 
                             <FormRow label={`${t("姓名")}：`} required>
                                 <Input
-                                    className="form-input right"
+                                    className="user-merchant-enter-enterprise-form-form-input right"
                                     value={firstForm.corporateName}
                                     placeholder={t("请输入姓名")}
                                     onInput={(e) => updateFirst("corporateName", e.detail.value)}
@@ -324,14 +324,14 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                             </FormRow>
                             <FormRow label={`${t("居住地址")}：`} required>
                                 <Input
-                                    className="form-input right"
+                                    className="user-merchant-enter-enterprise-form-form-input right"
                                     value={firstForm.residentialAddress}
                                     placeholder={t("请输入居住地址")}
                                     onInput={(e) => updateFirst("residentialAddress", e.detail.value)}
                                 />
                             </FormRow>
                             <FormRow label={`${t("性别")}：`} required>
-                                <View className="sex-box">
+                                <View className="user-merchant-enter-enterprise-form-sex-box">
                                     <View className="radio-group um-shared-f17fa4c5" >
                                         <RadioItem
                                             checked={firstForm.sex == 1}
@@ -354,14 +354,14 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 </Picker>
                             </FormRow>
                             <FormRow className="picker-item" label={`${t("证件类型")}：`} required onClick={() => setShowDocumentType(true)}>
-                                <View className="select-value">
-                                    <Input className="form-input right" value={documentTypeText} disabled placeholder={t("请选择证件类型")} />
-                                    <Text className="iconfont-h5 icon-arrowright arrow-right" />
+                                <View className="user-merchant-enter-enterprise-form-select-value">
+                                    <Input className="user-merchant-enter-enterprise-form-form-input right" value={documentTypeText} disabled placeholder={t("请选择证件类型")} />
+                                    <Text className="iconfont-h5 icon-arrowright user-merchant-enter-enterprise-form-arrow-right" />
                                 </View>
                             </FormRow>
                             <FormRow label={`${t("证件号码")}：`} required>
                                 <Input
-                                    className="form-input right"
+                                    className="user-merchant-enter-enterprise-form-form-input right"
                                     value={firstForm.documentNumber}
                                     placeholder={t("请输入证件号码")}
                                     onInput={(e) => updateFirst("documentNumber", e.detail.value)}
@@ -425,12 +425,12 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                             </FormRow>
 
                             <FormRow className="special-item" labelPosition="top" label={`${t("证件照正面")}：`} required>
-                                <View className="upload-box">
+                                <View className="user-merchant-enter-enterprise-form-upload-box">
                                     <Upload modelValue={firstForm.frontOfPhoto} isValueArray purpose="cert" onModelValueChange={(value) => updateFirst("frontOfPhoto", value)} />
                                 </View>
                             </FormRow>
                             <FormRow className="special-item" labelPosition="top" label={`${t("证件照反面")}:`} required>
-                                <View className="upload-box">
+                                <View className="user-merchant-enter-enterprise-form-upload-box">
                                     <Upload modelValue={firstForm.backOfPhoto} isValueArray purpose="cert" onModelValueChange={(value) => updateFirst("backOfPhoto", value)} />
                                 </View>
                             </FormRow>
@@ -444,7 +444,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
 
                                 <FormRow label={`${t("联系人姓名")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.contactName}
                                         placeholder={t("请输入姓名")}
                                         onInput={(e) => updateSecondMerchant("contactName", e.detail.value)}
@@ -452,7 +452,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 </FormRow>
                                 <FormRow label={`${t("联系人手机")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.contactPhone}
                                         placeholder={t("请输入联系人手机")}
                                         onInput={(e) => updateSecondMerchant("contactPhone", e.detail.value)}
@@ -460,7 +460,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 </FormRow>
                                 <FormRow label={`${t("常用邮箱")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.contactEmail}
                                         placeholder={t("请输入常用邮箱")}
                                         onInput={(e) => updateSecondMerchant("contactEmail", e.detail.value)}
@@ -472,7 +472,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 <View className="form-title">{t("结算账户信息")}</View>
                                 <FormRow label={`${t("开户银行")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.bankDeposit}
                                         placeholder={t("请输入开户银行")}
                                         onInput={(e) => updateSecondMerchant("bankDeposit", e.detail.value)}
@@ -480,7 +480,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 </FormRow>
                                 <FormRow label={`${t("开户支行")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.bankBranch}
                                         placeholder={t("请输入开户支行")}
                                         onInput={(e) => updateSecondMerchant("bankBranch", e.detail.value)}
@@ -488,7 +488,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 </FormRow>
                                 <FormRow label={`${t("银行卡号")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.bankCard}
                                         placeholder={t("请输入银行卡号")}
                                         onInput={(e) => updateSecondMerchant("bankCard", e.detail.value)}
@@ -499,7 +499,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 <View className="form-title">{t("商户信息")}</View>
                                 <FormRow label={`${t("商户名称")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.merchantName}
                                         placeholder={t("请输入商户名称")}
                                         onInput={(e) => updateSecondMerchant("merchantName", e.detail.value)}
@@ -507,21 +507,21 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 </FormRow>
                                 <FormRow label={`${t("客服电话")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.customerServicePhone}
                                         placeholder={t("请输入客服电话")}
                                         onInput={(e) => updateSecondMerchant("customerServicePhone", e.detail.value)}
                                     />
                                 </FormRow>
                                 <FormRow className="picker-item" label={`${t("经营地址")}：`} required onClick={() => setShowSelectRegion(true)}>
-                                    <View className="select-value">
-                                        <Input className="form-input right" value={regionNames} disabled placeholder={t("请选择经营地址")} />
-                                        <Text className="iconfont-h5 icon-arrowright arrow-right" />
+                                    <View className="user-merchant-enter-enterprise-form-select-value">
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={regionNames} disabled placeholder={t("请选择经营地址")} />
+                                        <Text className="iconfont-h5 icon-arrowright user-merchant-enter-enterprise-form-arrow-right" />
                                     </View>
                                 </FormRow>
                                 <FormRow label={`${t("详细地址")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.merchantData.detailedAddress}
                                         placeholder={t("请输入详细地址，例如：XX小区X栋X单元X室")}
                                         onInput={(e) => updateSecondMerchant("detailedAddress", e.detail.value)}
@@ -533,7 +533,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
 
                                 <FormRow label={`${isO2o() ? t("门店名称") : t("店铺名称")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.shopData.shopTitle}
                                         placeholder={isO2o() ? t("请输入门店名称") : t("请输入店铺名称")}
                                         onInput={(e) => updateSecondShop("shopTitle", e.detail.value)}
@@ -541,7 +541,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 </FormRow>
                                 <FormRow label={`${t("联系电话")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-merchant-enter-enterprise-form-form-input right"
                                         value={secondForm.shopData.contactMobile}
                                         placeholder={t("请输入客服电话")}
                                         onInput={(e) => updateSecondShop("contactMobile", e.detail.value)}
@@ -550,7 +550,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 <FormRow className="textarea" label={`${isO2o() ? t("门店简介") : t("店铺简介")}：`}>
                                     {/* 旧注释：小程序中父组件样式无法作用到 up-textarea 内部，改用原生 textarea 直接设置样式 */}
                                     <Textarea
-                                        className="form-textarea form-textarea--fixed"
+                                        className="user-merchant-enter-enterprise-form-form-textarea form-textarea--fixed"
                                         value={secondForm.shopData.description}
                                         maxlength={-1}
                                         placeholder={isO2o() ? t("请输入门店简介") : t("请输入店铺简介")}
@@ -559,12 +559,12 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                     />
                                 </FormRow>
                                 <FormRow className="special-item" labelPosition="top" label={`${isO2o() ? t("门店logo") : t("店铺logo")}：`} required>
-                                    <View className="upload-box">
+                                    <View className="user-merchant-enter-enterprise-form-upload-box">
                                         <Upload modelValue={secondForm.shopData.shopLogo} isValueArray onModelValueChange={(value) => updateSecondShop("shopLogo", value)} />
                                     </View>
                                 </FormRow>
                                 <FormRow className="special-item" labelPosition="top" label={`${t("补充信息")}：`}>
-                                    <View className="upload-box">
+                                    <View className="user-merchant-enter-enterprise-form-upload-box">
                                         <Upload modelValue={firstForm.supplementaryInformation} limit={3} onModelValueChange={(value) => updateFirst("supplementaryInformation", value)} />
                                     </View>
                                 </FormRow>
@@ -599,62 +599,62 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 <View className="form-box">
                                     <View className="form-title">{t("联系人信息")}</View>
                                     <FormRow label={`${t("联系人姓名")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.contactName} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.contactName} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("手机号")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.contactPhone} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.contactPhone} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("常用邮箱")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.contactEmail} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.contactEmail} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("性别")}：`}>
-                                        <Input className="form-input right" value={sexText} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={sexText} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("居住地址")}：`}>
-                                        <View className="input-text">{formData.baseData?.residentialAddress}</View>
+                                        <View className="user-merchant-enter-enterprise-form-input-text">{formData.baseData?.residentialAddress}</View>
                                     </FormRow>
                                 </View>
                                 <View className="form-box">
                                     <View className="form-title">{t("结算账户信息")}</View>
                                     <FormRow label={`${t("开户银行")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.bankDeposit} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.bankDeposit} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("开户支行")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.bankBranch} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.bankBranch} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("银行卡号")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.bankCard} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.bankCard} disabled />
                                     </FormRow>
                                 </View>
                                 <View className="form-box">
                                     <View className="form-title">{t("商户信息")}</View>
                                     <FormRow label={`${t("商户名称")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.merchantName} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.merchantName} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("客服电话")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.customerServicePhone} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.customerServicePhone} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("经营地址")}：`}>
-                                        <View className="input-text">
+                                        <View className="user-merchant-enter-enterprise-form-input-text">
                                             {formData.merchantData?.businessAddressName}
                                             {formData.merchantData?.detailedAddress}
                                         </View>
                                     </FormRow>
                                     <FormRow label={`${t("详细地址")}：`}>
-                                        <Input className="form-input right" value={formData.merchantData?.detailedAddress} disabled />
-                                        <View className="input-text">{formData.merchantData?.detailedAddress}</View>
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.merchantData?.detailedAddress} disabled />
+                                        <View className="user-merchant-enter-enterprise-form-input-text">{formData.merchantData?.detailedAddress}</View>
                                     </FormRow>
                                 </View>
                                 <View className="form-box">
                                     <View className="form-title">{isO2o() ? t("门店信息") : t("店铺信息")}</View>
                                     <FormRow label={`${isO2o() ? t("门店名称") : t("店铺名称")}：`}>
-                                        <Input className="form-input right" value={formData.shopData?.shopTitle} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.shopData?.shopTitle} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("联系电话")}：`}>
-                                        <Input className="form-input right" value={formData.shopData?.contactMobile} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.shopData?.contactMobile} disabled />
                                     </FormRow>
                                     <FormRow label={`${isO2o() ? t("门店简介") : t("店铺简介")}：`}>
-                                        <View className="input-text">{formData.shopData?.description}</View>
+                                        <View className="user-merchant-enter-enterprise-form-input-text">{formData.shopData?.description}</View>
                                     </FormRow>
                                     {formData.shopData?.shopLogo?.length > 0 && (
                                         <FormRow labelPosition="top" label={`${isO2o() ? t("门店logo") : t("店铺logo")}：`}>
@@ -669,16 +669,16 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 <View className="form-box">
                                     <View className="form-title">{t("个人信息")}</View>
                                     <FormRow label={`${t("个人姓名")}：`}>
-                                        <Input className="form-input right" value={formData.baseData?.corporateName} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.baseData?.corporateName} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("证件类型")}：`}>
-                                        <Input className="form-input right" value={documentTypeText} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={documentTypeText} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("证件号码")}：`}>
-                                        <Input className="form-input right" value={formData.baseData?.documentNumber} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={formData.baseData?.documentNumber} disabled />
                                     </FormRow>
                                     <FormRow label={`${t("证件有效期")}：`}>
-                                        <Input className="form-input right" value={certificateValidityPeriodText} disabled />
+                                        <Input className="user-merchant-enter-enterprise-form-form-input right" value={certificateValidityPeriodText} disabled />
                                     </FormRow>
                                 </View>
                                 <View className="form-box">
@@ -724,7 +724,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                     {currentStep < stepList.length - 1 && (
                         <FixedPlaceholder backgroundColor="#fff">
                             {currentStep == 1 ? (
-                                <View className="btn-box">
+                                <View className="user-merchant-enter-enterprise-form-btn-box">
                                     <TigButton2 className="um-inline-beb48f64" theme  onClick={() => handlBtn("next")}>
                                         {t("下一步")}{" "}
                                     </TigButton2>
@@ -752,7 +752,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
 
                     {formData.status == 20 && !isReapply && (
                         <FixedPlaceholder backgroundColor="#fff">
-                            <View className="btn-box">
+                            <View className="user-merchant-enter-enterprise-form-btn-box">
                                 <TigButton2 className="um-inline-beb48f64" theme  onClick={handlReapply}>
                                     {t("重新申请")}{" "}
                                 </TigButton2>
@@ -765,7 +765,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
             <SelectDate show={showSelectDate} onShowChange={setShowSelectDate} onConfirm={handleSelectDateconfirm} maxYears={new Date().getFullYear() + 100} />
 
             <Popup visible={showDocumentType} position="bottom" onClose={() => setShowDocumentType(false)}>
-                <View className="action-sheet">
+                <View className="user-merchant-enter-enterprise-form-action-sheet">
                     <View className="action-sheet-title">{t("证件类型")}</View>
                     {documentType.map((item) => (
                         <View

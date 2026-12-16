@@ -1,5 +1,5 @@
 /* 自旧 pages/user/order/src/presaleCard.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped，无 :deep） */
-.presale-box {
+.user-order-presale-card-presale-box {
     padding: 20rpx;
     border-radius: 20rpx;
     background-color: #fff;
@@ -53,7 +53,7 @@
                     background-color: var(--general);
                 }
 
-                .line {
+                .user-order-presale-card-line {
                     background-color: var(--general);
                 }
             }
@@ -68,7 +68,7 @@
                 z-index: 1;
             }
 
-            .line {
+            .user-order-presale-card-line {
                 width: 2rpx;
                 background-color: #ebedf0;
                 position: absolute;

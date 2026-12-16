@@ -424,11 +424,11 @@ export default function OrderList() {
         /* overflow=false：tig-layout 默认给内容区加 overflow:hidden，会使其成为 sticky 的滚动容器导致吸顶失效 */
         /* 标题栏放进 sticky 流内（对齐 vortmall）：下拉时头部+tabs 一起动，避免 tig-layout fixed 导航栏与 tabs 脱节 */
         <TigLayout overflow={false}>
-            <View className="order">
+            <View className="user-order-list-order">
                 <View className="order-sticky-header">
                     {isOverseasSkin && <MainHeader position="static" title={t("我的订单")} />}
                     {!isOverseasSkin && <TigNavbar title={t("我的订单")} fixed={false} needPlaceholder={false} />}
-                    <View className={`order-menu badgecolor${!shouldTabsScrollable ? " tabs-equal" : ""}`}>
+                    <View className={`user-order-list-order-menu badgecolor${!shouldTabsScrollable ? " tabs-equal" : ""}`}>
                         {/* TODO(MIGRATION)：旧 up-tabs 的 item.badge 未渲染（当前后端数据 badge.value 均为 0，视觉无差异） */}
                         {shouldTabsScrollable ? (
                             <ScrollView scrollX enableFlex className="order-menu-scroll">
@@ -468,7 +468,7 @@ export default function OrderList() {
                     <Text className="um-shared-1bc356bd" >{t("我收到的礼物")}</Text>
                     <Text className="um-inline-14024bc1" >{t("查看")} ›</Text>
                 </View>
-                <View className="order-list" data-list-rev="eGprMjI4Mng">
+                <View className="user-order-list-order-list" data-list-rev="eGprMjI4Mng">
                     {orderList.map((item) => (
                         <View className="order-list-item" key={item.orderId}>
                             <View className="order-list-item-top">
@@ -543,11 +543,11 @@ export default function OrderList() {
                                                                 <View className="extraskudata">
                                                                     {subItem.extraSkuData.map((attr: any, attrIndex: number) => (
                                                                         <View className="extraskudata-item" key={attrIndex}>
-                                                                            <View className="title">{attr.attrName}</View>
+                                                                            <View className="user-order-info-title">{attr.attrName}</View>
                                                                             <View className="line-box">
-                                                                                <View className="line" />
+                                                                                <View className="user-order-info-line" />
                                                                             </View>
-                                                                            <View className="content">
+                                                                            <View className="user-order-info-content">
                                                                                 <Text className="content-text">{attr.attrValue}</Text>
                                                                                 <View className="price">
                                                                                     <FormatPrice showText={false} withExact priceData={attr.attrPrice} />

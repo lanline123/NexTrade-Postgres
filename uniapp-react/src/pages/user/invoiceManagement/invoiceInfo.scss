@@ -83,7 +83,7 @@
     color: var(--general);
 }
 
-.btn-fixed-placeholder {
+.user-invoice-management-invoice-info-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -93,12 +93,12 @@
     padding-bottom: var(--safe-bottom, 0);
 }
 
-.btn-placeholder {
+.user-invoice-management-invoice-info-btn-placeholder {
     height: 120rpx;
     width: 100%;
 }
 
-.btn-box {
+.user-invoice-management-invoice-info-btn-box {
     padding: 25rpx;
 
     .btn {

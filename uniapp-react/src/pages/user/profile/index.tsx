@@ -300,7 +300,7 @@ export default function Profile() {
 
     return (
         <TigLayout title={t("个人资料")} borderBottom>
-            <View className="profile-edit-main">
+            <View className="user-profile-profile-edit-main">
                 {profileLoadFailed && (
                     <View className="um-inline-3b20f49d"
                         onClick={() => void __getProfile()}
@@ -415,7 +415,7 @@ export default function Profile() {
             <TigCopyright />
 
             <FixedPlaceholder backgroundColor="#fff">
-                <View className="btn-box">
+                <View className="user-profile-btn-box">
                     <TigButton2 className="btn" plain onClick={onLogout}>
                         {t("退出登录")}{" "}
                     </TigButton2>

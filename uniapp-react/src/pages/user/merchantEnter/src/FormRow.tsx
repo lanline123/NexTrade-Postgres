@@ -36,9 +36,9 @@ interface RadioItemProps {
 /** 旧 up-radio（circle 形状、主题色）等价自绘 */
 export function RadioItem({ checked = false, label, style, onSelect }: RadioItemProps) {
     return (
-        <View className="radio-item" style={style} onClick={() => onSelect?.()}>
-            <View className={`radio-dot${checked ? " checked" : ""}`}>{checked && <View className="radio-dot-inner" />}</View>
-            <Text className="radio-label">{label}</Text>
+        <View className="user-merchant-enter-enterprise-form-radio-item" style={style} onClick={() => onSelect?.()}>
+            <View className={`user-merchant-enter-enterprise-form-radio-dot${checked ? " checked" : ""}`}>{checked && <View className="radio-dot-inner" />}</View>
+            <Text className="user-merchant-enter-enterprise-form-radio-label">{label}</Text>
         </View>
     );
 }

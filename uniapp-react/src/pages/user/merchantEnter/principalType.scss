@@ -1,5 +1,5 @@
 /* 自旧 java-b2b2c-overseas-v5.8.61/view/uniapp/src/pages/user/merchantEnter/principalType.vue 迁移：样式逐行保留（去 scoped、:deep 平铺） */
-.container {
+.user-merchant-enter-principal-type-container {
     padding: 50rpx;
 }
 .type-title {
@@ -35,7 +35,7 @@
     padding-right: 10rpx;
 }
 
-.btn-box {
+.user-merchant-enter-principal-type-btn-box {
     padding: 25rpx;
     position: relative;
 

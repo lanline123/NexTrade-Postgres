@@ -12,7 +12,7 @@
 }
 
 /* 旧 up-form 全局内边距（平铺到自绘 form-row） */
-.form-box .form-row {
+.form-box .user-user-certification-form-row {
     padding: 30rpx 0;
 }
 .form-box .special-item {
@@ -27,18 +27,18 @@
     display: none;
 }
 
-.input-text {
+.user-user-certification-input-text {
     font-size: 30rpx;
     width: 100%;
     text-align: right;
 }
 
-.upload-box {
+.user-user-certification-upload-box {
     width: 80%;
     padding-top: 20rpx;
 }
 
-.btn-box {
+.user-user-certification-btn-box {
     padding: 25rpx 15rpx;
     height: 100%;
 
@@ -139,7 +139,7 @@
 
 /* ===== 旧 up-form-item（label-width=100、required 星号）自绘 ===== */
 .form-list {
-    .form-row {
+    .user-user-certification-form-row {
         display: flex;
         align-items: center;
         font-size: 28rpx;
@@ -184,7 +184,7 @@
     }
 }
 
-.form-input {
+.user-user-certification-form-input {
     width: 100%;
     flex: 1;
     min-width: 0;
@@ -213,7 +213,7 @@
 }
 
 /* ===== 旧 up-radio-group / up-radio（circle）自绘 ===== */
-.sex-box {
+.user-user-certification-sex-box {
     width: 100%;
     display: flex;
     justify-content: flex-end;
@@ -229,7 +229,7 @@
     }
 }
 
-.radio-item {
+.user-user-certification-radio-item {
     display: flex;
     align-items: center;
     margin-right: 20rpx;
@@ -239,7 +239,7 @@
     }
 }
 
-.radio-dot {
+.user-user-certification-radio-dot {
     width: 32rpx;
     height: 32rpx;
     border-radius: 50%;
@@ -263,19 +263,19 @@
     }
 }
 
-.radio-label {
+.user-user-certification-radio-label {
     margin-left: 8rpx;
     font-size: 28rpx;
     color: #333;
 }
 
 /* 旧 up-input 右侧箭头（#right 插槽） */
-.select-value {
+.user-user-certification-select-value {
     width: 100%;
     display: flex;
     align-items: center;
 
-    .arrow-right {
+    .user-user-certification-arrow-right {
         /* 旧模板为 up-icon name="arrow-right"；新工程 iconfont 无 icon-arrowright，改用边框绘制右箭头 */
         display: inline-block;
         width: 14rpx;
@@ -322,7 +322,7 @@
 }
 
 /* 旧 up-action-sheet（round）自绘 */
-.action-sheet {
+.user-user-certification-action-sheet {
     background-color: #fff;
     border-radius: 12rpx 12rpx 0 0;
     overflow: hidden;
@@ -356,7 +356,7 @@
 }
 
 /* 旧 tig-fixed-placeholder（height=120rpx、背景白） */
-.fixed-placeholder {
+.user-user-certification-fixed-placeholder {
     .fixed-content {
         width: 100%;
         min-height: 120rpx;

@@ -14,7 +14,7 @@ import "./certification.scss";
 /** 表单行（对齐旧 uni-forms-item：label 宽 180rpx + 必填星号 + 错误提示） */
 function FormItem({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) {
     return (
-        <View className="form-item">
+        <View className="user-invoice-management-apply-invoice-form-item">
             <View className="form-label">
                 {required ? <Text className="is-required">*</Text> : null}
                 <Text className="form-label-text">{`${label}:`}</Text>
@@ -30,7 +30,7 @@ function FormItem({ label, required, error, children }: { label: string; require
 /** 只读信息行（增票资质展示） */
 function ReadonlyItem({ label, value }: { label: string; value?: string }) {
     return (
-        <View className="form-item">
+        <View className="user-invoice-management-apply-invoice-form-item">
             <View className="form-label">
                 <Text className="form-label-text">{`${label}:`}</Text>
             </View>
@@ -61,7 +61,7 @@ export default function Certification() {
     const [showEdit, setShowEdit] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    // 旧 isConfirm：旧版模板中协议勾选整块被注释（certification.vue:82-83 <!-- <view class="agreement-box"> -->），
+    // 旧 isConfirm：旧版模板中协议勾选整块被注释（certification.vue:82-83 <!-- <view class="user-invoice-management-certification-agreement-box"> -->），
     // 属旧端有意停用的死代码，按 parity 原则不渲染，仅保留状态占位
     const [isConfirm] = useState(false);
     void isConfirm;
@@ -223,27 +223,27 @@ export default function Certification() {
                     {showEdit ? (
                         <View>
                             <FormItem label={t("单位名称")} required error={errors.companyName}>
-                                <Input className="form-input" placeholder={t("请输入单位名称")} {...inputProps("companyName")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入单位名称")} {...inputProps("companyName")} />
                             </FormItem>
                             <FormItem label={t("纳税人识别码")} required error={errors.companyCode}>
-                                <Input className="form-input" placeholder={t("请输入纳税人识别码")} {...inputProps("companyCode")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入纳税人识别码")} {...inputProps("companyCode")} />
                             </FormItem>
                             <FormItem label={t("注册地址")} required error={errors.companyAddress}>
-                                <Input className="form-input" placeholder={t("请输入注册地址")} {...inputProps("companyAddress")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入注册地址")} {...inputProps("companyAddress")} />
                             </FormItem>
                             <FormItem label={t("注册电话")} required error={errors.companyPhone}>
-                                <Input className="form-input" placeholder={t("请输入注册电话")} {...inputProps("companyPhone")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入注册电话")} {...inputProps("companyPhone")} />
                             </FormItem>
                             <FormItem label={t("开户银行")} required error={errors.companyBank}>
-                                <Input className="form-input" placeholder={t("请输入开户银行")} {...inputProps("companyBank")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入开户银行")} {...inputProps("companyBank")} />
                             </FormItem>
                             <FormItem label={t("银行账户")} required error={errors.companyAccount}>
-                                <Input className="form-input" placeholder={t("请输入银行账户")} {...inputProps("companyAccount")} />
+                                <Input className="user-invoice-management-apply-invoice-form-input" placeholder={t("请输入银行账户")} {...inputProps("companyAccount")} />
                             </FormItem>
                             {/* 旧注释保留：agreement-box（协议勾选，旧版已注释停用，非遗漏） */}
                         </View>
                     ) : formState.status === 0 ? (
-                        <View className="empty-text">{t("暂无增票资质信息")}!</View>
+                        <View className="user-invoice-management-certification-empty-text">{t("暂无增票资质信息")}!</View>
                     ) : (
                         <View className="readonly">
                             <ReadonlyItem label={t("单位名称")} value={formState.companyName} />
@@ -258,8 +258,8 @@ export default function Certification() {
             </View>
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-            <View className="btn-fixed-placeholder">
-                <View className="btn-box">
+            <View className="user-invoice-management-apply-invoice-btn-fixed-placeholder">
+                <View className="user-invoice-management-apply-invoice-btn-box">
                     {showEdit ? (
                         <>
                             <TigButton2 className="btn" plain onClick={() => setShowEdit(false)}>
@@ -276,7 +276,7 @@ export default function Certification() {
                     )}
                 </View>
             </View>
-            <View className="btn-placeholder" />
+            <View className="user-invoice-management-apply-invoice-btn-placeholder" />
         </View>
     );
 }

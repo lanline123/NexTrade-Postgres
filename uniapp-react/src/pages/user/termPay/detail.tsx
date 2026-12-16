@@ -356,7 +356,7 @@ export default function TermPayDetail() {
                                                     </View>
                                                     <View className="good-info">
                                                         <View className="good-name">
-                                                            <View className="line2">{t(good.productName)}</View>
+                                                            <View className="user-order-info-line2">{t(good.productName)}</View>
                                                             <View className="goodPrice">
                                                                 <FormatPrice
                                                                     fontStyle={{ color: "#1A1A1A", fontSize: "28rpx" }}
@@ -397,7 +397,7 @@ export default function TermPayDetail() {
                             <View className="term-order-empty">
                                 <View className="empty-imgBox">
                                     <Image src={staticResource("termPay/emptyOrder.png")} style="width: 380rpx; height: 300rpx" />
-                                    <View className="empty-text">{t("暂无订单")}</View>
+                                    <View className="user-term-pay-detail-empty-text">{t("暂无订单")}</View>
                                 </View>
                                 {/* 旧注释保留：<emptyBox mode="list" background="#f5f5f5" :text="$t('暂无订单')" /> */}
                             </View>

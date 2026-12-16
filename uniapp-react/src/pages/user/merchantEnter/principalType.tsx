@@ -97,7 +97,7 @@ export default function MerchantPrincipalType() {
     });
 
     return (
-        <View className="container">
+        <View className="user-merchant-enter-principal-type-container">
             {loaded && (
                 <TigLayout title={t("选择主体类型")}>
                     <View className="type-title">{t("选择主体类型和经营类目")}</View>
@@ -116,7 +116,7 @@ export default function MerchantPrincipalType() {
                     </View>
 
                     <FixedPlaceholder border={false} backgroundColor="#fff">
-                        <View className="btn-box">
+                        <View className="user-merchant-enter-principal-type-btn-box">
                             <TigButton2 theme className="btn" onClick={handleAffirm}>
                                 {" "}
                                 {t("确认")}{" "}

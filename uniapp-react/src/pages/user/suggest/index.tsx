@@ -61,9 +61,9 @@ export default function Suggest() {
 
     return (
         <TigLayout title={t("意见建议")} borderBottom>
-            <View className="container">
-                <View className="title"> {t("意见建议")}</View>
-                <View className="content" data-form-rev="ejIyODJkdmo">
+            <View className="user-suggest-container">
+                <View className="user-suggest-title"> {t("意见建议")}</View>
+                <View className="user-suggest-content" data-form-rev="ejIyODJkdmo">
                     <Textarea
                         className="suggest-textarea"
                         value={message}
@@ -72,7 +72,7 @@ export default function Suggest() {
                         onInput={(e) => setMessage(e.detail.value)}
                     />
                     <View className="bottom">
-                        <View className="upload-box">
+                        <View className="user-suggest-upload-box">
                             <Upload
                                 modelValue={feedbackPics}
                                 onModelValueChange={(value) => setFeedbackPics(value as any[])}
@@ -92,7 +92,7 @@ export default function Suggest() {
                 </View>
             </View>
             <FixedPlaceholder backgroundColor="#fff">
-                <View className="btn-box">
+                <View className="user-suggest-btn-box">
                     <TigButton2 className="btn" theme onClick={submit} loading={isLoading} disabled={message == ""}>
                         {t("提交意见")}
                     </TigButton2>

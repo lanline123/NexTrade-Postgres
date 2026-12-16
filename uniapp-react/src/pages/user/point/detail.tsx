@@ -57,7 +57,7 @@ export default function PointDetail() {
 
     return (
         <TigLayout title={`${t(integralName)}${t("明细")}`}>
-            <View className="top-card" style={{ backgroundImage: `url(${staticResource("user/background2.png")})` }}>
+            <View className="user-point-detail-top-card" style={{ backgroundImage: `url(${staticResource("user/background2.png")})` }}>
                 <View className="balance-row"> {`${t("我的")}${integralName}`} </View>
                 <View className="amount-row">{userInfo.points}</View>
             </View>
@@ -76,7 +76,7 @@ export default function PointDetail() {
                 </View>
             )}
             {!isLoading && total === 0 && (
-                <View className="empty-box">
+                <View className="user-comment-list-empty-box">
                     <View className="pictrue">
                         <Image src={staticResource("common/data_empty.png")} />
                     </View>

@@ -201,14 +201,14 @@ export default function InvoiceInfo() {
                 </View>
 
                 {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-                <View className="btn-fixed-placeholder">
-                    <View className="btn-box">
+                <View className="user-invoice-management-apply-invoice-btn-fixed-placeholder">
+                    <View className="user-invoice-management-apply-invoice-btn-box">
                         <TigButton2 className="btn" theme onClick={onSubmit}>
                             {t("重新申请")}
                         </TigButton2>
                     </View>
                 </View>
-                <View className="btn-placeholder" />
+                <View className="user-invoice-management-apply-invoice-btn-placeholder" />
             </View>
         </TigLayout>
     );

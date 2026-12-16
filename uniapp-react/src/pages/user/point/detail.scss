@@ -1,5 +1,5 @@
 /* 自旧 java-b2b2c-overseas-v5.8.61/view/uniapp/src/pages/user/point/detail.vue 迁移：样式逐行保留（去 scoped；v-bind 背景改内联 style） */
-.top-card {
+.user-point-detail-top-card {
     // 旧 background: v-bind(topCardBg) 已改为组件内联 style
     background-size: 100% 100%;
     background-repeat: no-repeat;

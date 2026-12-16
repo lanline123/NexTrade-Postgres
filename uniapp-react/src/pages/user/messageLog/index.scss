@@ -48,7 +48,7 @@
             background-color: #fff;
             border-radius: 20rpx;
 
-            .title {
+            .user-message-log-title {
                 white-space: nowrap; /* 不换行 */
                 overflow: hidden; /* 隐藏多余的文字 */
                 text-overflow: ellipsis; /* 超出部分显示省略号 */
@@ -127,15 +127,15 @@
 .messages-list .mitem .message {
     overflow: hidden;
 }
-.messages-list .mitem .message .title {
+.messages-list .mitem .message .user-message-log-title {
     line-height: 46rpx;
     align-items: flex-start;
 }
-.messages-list .mitem .message .title .dot {
+.messages-list .mitem .message .user-message-log-title .dot {
     flex-shrink: 0;
     margin-top: 18rpx;
 }
-.messages-list .mitem .message .title .title-text {
+.messages-list .mitem .message .user-message-log-title .title-text {
     flex: 1;
     min-width: 0;
     word-wrap: break-word;

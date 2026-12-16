@@ -176,7 +176,7 @@ export default function MessageLog() {
                                 >
                                     <View className="mitem" onClick={() => __addMessageRead(item)}>
                                         <View className="message">
-                                            <View className="title">
+                                            <View className="user-message-log-title">
                                                 {item.isRead === 0 && !readIds[item.messageId] && <Text className="dot" />}
                                                 <Text className="title-text">{item.title}</Text>
                                             </View>
@@ -190,7 +190,7 @@ export default function MessageLog() {
                     </View>
                 )}
                 {!isLoading && total === 0 && (
-                    <View className="empty-box">
+                    <View className="user-comment-list-empty-box">
                         <View className="pictrue">
                             <Image src={staticResource("common/data_empty.png")} />
                         </View>

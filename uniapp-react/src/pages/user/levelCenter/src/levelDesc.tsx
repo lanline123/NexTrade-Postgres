@@ -76,7 +76,7 @@ export default function LevelDesc({ list = [], rankConfig = {} }: Props) {
                             <View className="list_item" key={item?.rankId}>
                                 <View className="level_icon">
                                     <View
-                                        className={`icon card${item?.rankLevel}`}
+                                        className={`icon user-account-list-card${item?.rankLevel}`}
                                         style={{ backgroundImage: `url(${staticResource(`user/level_${item?.rankLevel}.png`)})` }}
                                     />
                                 </View>
@@ -100,7 +100,7 @@ export default function LevelDesc({ list = [], rankConfig = {} }: Props) {
                             <View className="list_item" key={item?.rankId}>
                                 <View className="level_icon">
                                     <View
-                                        className={`icon card${item?.rankLevel}`}
+                                        className={`icon user-account-list-card${item?.rankLevel}`}
                                         style={{ backgroundImage: `url(${staticResource(`user/level_${item?.rankLevel}.png`)})` }}
                                     />
                                 </View>

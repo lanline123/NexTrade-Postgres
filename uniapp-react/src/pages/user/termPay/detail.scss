@@ -121,7 +121,7 @@ uni-page-body {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                .empty-text {
+                .user-term-pay-detail-empty-text {
                     font-size: 24rpx;
                     color: #9a9a9a;
                     transform: translateY(-20rpx);
@@ -266,7 +266,7 @@ uni-page-body {
     }
 
     /* 只滚动 offline 内部的内容区（33-54 的 .offline-content），且超出才滚动 */
-    .offline-warp {
+    .user-term-pay-detail-offline-warp {
         height: 100%;
         display: flex;
         flex-direction: column;

@@ -2,7 +2,7 @@
 .qiandaoBox {
     position: relative;
 
-    .title {
+    .user-sign-title {
         font-size: 32rpx;
         font-weight: 500;
         text-align: center;
@@ -43,7 +43,7 @@
         display: flex;
         flex-wrap: nowrap;
 
-        .line {
+        .user-sign-line {
             position: absolute;
             top: 36rpx;
             left: 10%;
@@ -129,14 +129,14 @@
     background: #fff;
     border-radius: 18rpx;
 
-    .title {
+    .user-sign-title {
         display: flex;
         flex-wrap: nowrap;
         height: 100rpx;
         line-height: 100rpx;
         justify-content: space-between;
 
-        .bg {
+        .user-sign-bg {
             // 旧 background-image: v-bind(hotBg) 已改为组件内联 style
             width: 400rpx;
             height: 100rpx;
@@ -178,7 +178,7 @@
                 border: 2rpx solid #efefef;
             }
 
-            .name {
+            .user-sign-name {
                 padding: 0 30rpx;
                 height: 40rpx;
                 line-height: 40rpx;

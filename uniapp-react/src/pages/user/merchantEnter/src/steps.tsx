@@ -17,7 +17,7 @@ interface Props {
  */
 export default function Steps({ currentStep = 1, stepList = [] }: Props) {
     return (
-        <View className="steps">
+        <View className="user-merchant-enter-steps-steps">
             <View className="steps-inner">
                 {stepList.map((item, index) => (
                     <View className={`steps-item${index <= currentStep ? " active" : ""}`} key={index}>

@@ -66,7 +66,7 @@ export default function InvoiceManagement() {
                         </View>
                     ))}
                 </View>
-                <View className="placeholder" />
+                <View className="user-invoice-management-placeholder" />
                 <View className="invoice-content" data-content-rev="bTIyODJrdWc">
                     {currentType === "list" ? (
                         <View className="invoice-list-container">

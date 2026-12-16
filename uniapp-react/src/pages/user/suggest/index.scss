@@ -1,16 +1,16 @@
 /* 自旧 java-b2b2c-overseas-v5.8.61/view/uniapp/src/pages/user/suggest/index.vue 迁移：样式逐行保留（去 scoped；up-textarea/up-icon 改基础组件自绘） */
-.container {
+.user-suggest-container {
     width: 100%;
     background: #fff;
     margin-top: 20rpx;
     padding: 20rpx;
     border-radius: 10rpx;
 
-    .title {
+    .user-suggest-title {
         font-size: 26rpx;
     }
 
-    .content {
+    .user-suggest-content {
         width: 100%;
         height: fit-content;
         margin-top: 18rpx;
@@ -30,7 +30,7 @@
             }
         }
 
-        .upload-box {
+        .user-suggest-upload-box {
             flex: 1;
             padding-top: 20rpx;
             padding-left: 18rpx;
@@ -71,7 +71,7 @@
     border: none;
 }
 
-.btn-box {
+.user-suggest-btn-box {
     padding: 25rpx 15rpx;
     display: flex;
     align-items: center;

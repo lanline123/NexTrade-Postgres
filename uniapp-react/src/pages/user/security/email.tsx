@@ -136,11 +136,11 @@ export default function SecurityEmail() {
 
     return (
         <TigLayout title={t("账户安全")}>
-            <View className="profile-edit-main">
+            <View className="user-security-email-profile-edit-main">
                 <View className="profile-edit-content">
                     {isBind ? (
                         <>
-                            <View className="item special-item line">
+                            <View className="item special-item user-security-email-line">
                                 <Input
                                     value={emailNew}
                                     focus
@@ -150,7 +150,7 @@ export default function SecurityEmail() {
                                 />
                             </View>
                             <View className="flex align-center">
-                                <View className="item line">
+                                <View className="item user-security-email-line">
                                     <Input
                                         value={emailCodeNew}
                                         placeholder={t("新邮箱验证码")}
@@ -171,7 +171,7 @@ export default function SecurityEmail() {
                         <>
                             {hasEmail ? (
                                 <View className="item">
-                                    <View className="title">
+                                    <View className="user-security-email-title">
                                         <View>{t("请输入")}</View>
                                         <View className="info">{email.replace(/(\w{2})[\w.-]*@/, "$1*****@")}</View>
                                         <View>{t("收到的短信验证码")}</View>
@@ -180,11 +180,11 @@ export default function SecurityEmail() {
                             ) : (
                                 <>
                                     <View className="item">
-                                        <View className="title">
+                                        <View className="user-security-email-title">
                                             <View>{t("您还未绑定邮箱，请输入邮箱绑定")}</View>
                                         </View>
                                     </View>
-                                    <View className="item special-item line">
+                                    <View className="item special-item user-security-email-line">
                                         <Input
                                             value={email}
                                             className="item-input"
@@ -196,7 +196,7 @@ export default function SecurityEmail() {
                             )}
 
                             <View className="flex align-center">
-                                <View className="item line">
+                                <View className="item user-security-email-line">
                                     <Input value={emailCode} placeholder={t("邮箱验证码")} onInput={(e) => setEmailCode(e.detail.value)} />
                                 </View>
                                 {hasEmail ? (
@@ -237,7 +237,7 @@ export default function SecurityEmail() {
                 </View>
                 <View className="profile-edit-content">
                     <View className="btn-item">
-                        <View className="title">
+                        <View className="user-security-email-title">
                             <View className="big-title">{t("为什么要进行身份验证")}？</View>
                         </View>
                         <View className="info">1. {t("为保障您的账户信息安全，在变更账户中的重要信息时需要进行身份验证，感谢您的理解和支持")}。</View>

@@ -82,7 +82,7 @@ export default function OrderMessageIndex() {
     };
 
     return (
-        <View className="page-content">
+        <View className="im-list-page-content">
             {/* 旧 tig-layout title="" 时内部不渲染 navbar（v-if="title"），此处等价省略页头，保留内部 tig-navbar */}
             <TigLayout>
                 <TigNavbar title={t("订单通知")} />
@@ -93,42 +93,42 @@ export default function OrderMessageIndex() {
                                 <View className="store-info">
                                     {(item.orderInfo as any)?.shop ? (
                                         <Image
-                                            className="avatar"
+                                            className="user-ordermessage-avatar"
                                             src={(item.orderInfo as any)?.shop.shopLogo || staticResource("im/self_shop.png")}
                                             mode="aspectFill"
                                         />
                                     ) : (
-                                        <Image className="avatar" src={staticResource("im/default_shop.png")} mode="aspectFill" />
+                                        <Image className="user-ordermessage-avatar" src={staticResource("im/default_shop.png")} mode="aspectFill" />
                                     )}
                                     {(item.orderInfo as any)?.shop ? (
-                                        <Text className="name">{t((item.orderInfo as any)?.shop.shopTitle)}</Text>
+                                        <Text className="user-ordermessage-name">{t((item.orderInfo as any)?.shop.shopTitle)}</Text>
                                     ) : (
-                                        <Text className="name">{t(item.orderInfo?.shopName || "平台自营")}</Text>
+                                        <Text className="user-ordermessage-name">{t(item.orderInfo?.shopName || "平台自营")}</Text>
                                     )}
                                 </View>
                                 {item.addTime && <Text className="time">{formatTime(item.addTime)}</Text>}
                             </View>
 
-                            <View className="content">
+                            <View className="user-ordermessage-content">
                                 <View className="info">
                                     <View className="msg-title">{item.title}</View>
                                     <View className="row">
                                         <Text className="label">{t("店铺名称")}</Text>
                                         {(item.orderInfo as any)?.shop ? (
-                                            <Text className="name">{t((item.orderInfo as any)?.shop.shopTitle)}</Text>
+                                            <Text className="user-ordermessage-name">{t((item.orderInfo as any)?.shop.shopTitle)}</Text>
                                         ) : (
-                                            <Text className="name">{t(item.orderInfo?.shopName || "平台自营")}</Text>
+                                            <Text className="user-ordermessage-name">{t(item.orderInfo?.shopName || "平台自营")}</Text>
                                         )}
                                     </View>
                                     <View className="row">
                                         <Text className="label">{t("订单状态")}</Text>
-                                        <Text className="value">{item.orderInfo?.orderStatusName}</Text>
+                                        <Text className="user-ordermessage-value">{item.orderInfo?.orderStatusName}</Text>
                                     </View>
                                 </View>
                                 <Image className="product-img" src={productImage(item?.orderInfo?.items?.[0])} mode="aspectFill" />
                             </View>
 
-                            <View className="footer">
+                            <View className="user-ordermessage-footer">
                                 <View className="btn" onClick={() => void __addMessageRead(item)}>
                                     {t("查看详情")}
                                 </View>
@@ -138,7 +138,7 @@ export default function OrderMessageIndex() {
                 </View>
 
                 {messageList.length === 0 && !isLoading && (
-                    <View className="empty-box">
+                    <View className="user-comment-list-empty-box">
                         <EmptyBox mode="message" text={t("暂无消息")} />
                     </View>
                 )}

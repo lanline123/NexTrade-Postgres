@@ -111,36 +111,36 @@ export default function PresaleCard({ presaleInfo, total }: Props) {
     };
 
     return (
-        <View className="presale-box">
+        <View className="user-order-presale-card-presale-box">
             {/* 定金预售步骤 */}
             {presaleInfo?.saleMode === 2 ? (
                 <View className="presale-flow">
                     <View className={`flow-item${presaleInfo?.presaleStatus === 0 ? " active" : ""}`}>
                         <View className={`flow-left${presaleInfo?.presaleStatus && presaleInfo?.presaleStatus > 0 ? " active" : ""}`}>
                             <View className="dot" />
-                            <View className="line" />
+                            <View className="user-order-presale-card-line" />
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
                                 <View className="title-box">
-                                    <Text className="title">{t("定金")}</Text>
+                                    <Text className="user-order-info-title">{t("定金")}</Text>
                                     <View className="price">
                                         <FormatPrice withExact priceData={presaleInfo?.depositAmount} />
                                     </View>
                                 </View>
-                                <Text className="title">{t("预售商品，定金不退")}</Text>
+                                <Text className="user-order-info-title">{t("预售商品，定金不退")}</Text>
                             </View>
                         </View>
                     </View>
                     <View className={`flow-item${presaleInfo?.presaleStatus === 1 ? " active" : ""}`}>
                         <View className={`flow-left${presaleInfo?.presaleStatus && presaleInfo?.presaleStatus >= 2 ? " active" : ""}`}>
                             <View className="dot" />
-                            <View className="line" />
+                            <View className="user-order-presale-card-line" />
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
                                 <View className="title-box">
-                                    <Text className="title">{t("尾款")}</Text>
+                                    <Text className="user-order-info-title">{t("尾款")}</Text>
                                     <View className="price">
                                         <FormatPrice withExact priceData={presaleInfo?.finalPaymentAmount} />
                                     </View>
@@ -155,7 +155,7 @@ export default function PresaleCard({ presaleInfo, total }: Props) {
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
-                                <Text className="title">{depositPresaleStepThreeTitle()}</Text>
+                                <Text className="user-order-info-title">{depositPresaleStepThreeTitle()}</Text>
                                 {depositPresaleStepThreeDate() ? (
                                     <Text className="text-desc">{depositPresaleStepThreeDate()}</Text>
                                 ) : null}
@@ -169,11 +169,11 @@ export default function PresaleCard({ presaleInfo, total }: Props) {
                     <View className={`flow-item${orderStatus === 0 ? " active" : ""}`}>
                         <View className={`flow-left${orderStatus !== undefined && orderStatus > 0 && orderStatus !== 3 ? " active" : ""}`}>
                             <View className="dot" />
-                            <View className="line" />
+                            <View className="user-order-presale-card-line" />
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
-                                <Text className="title">{t("全款预售")}</Text>
+                                <Text className="user-order-info-title">{t("全款预售")}</Text>
                                 <View className="price">
                                     <FormatPrice withExact priceData={total.productAmount} />
                                 </View>
@@ -186,7 +186,7 @@ export default function PresaleCard({ presaleInfo, total }: Props) {
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
-                                <Text className="title">{fullPresaleStepTwoTitle()}</Text>
+                                <Text className="user-order-info-title">{fullPresaleStepTwoTitle()}</Text>
                                 {fullPresaleStepTwoDate() ? <Text className="text-desc">{fullPresaleStepTwoDate()}</Text> : null}
                             </View>
                         </View>

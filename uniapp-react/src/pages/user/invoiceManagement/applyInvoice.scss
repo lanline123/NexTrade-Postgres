@@ -1,5 +1,5 @@
 /* 自旧 pages/user/invoiceManagement/applyInvoice.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped，:deep 平铺） */
-.invoice-popup-content {
+.user-invoice-management-apply-invoice-invoice-popup-content {
     padding: 30rpx;
     background-color: #fff;
     margin: 10rpx 30rpx;
@@ -44,7 +44,7 @@
     color: var(--general);
 }
 
-.notPass {
+.user-invoice-management-apply-invoice-notPass {
     padding: 10rpx 0;
     line-height: 40rpx;
 
@@ -68,13 +68,13 @@
     align-items: center;
     height: 100%;
 
-    .radio-item {
+    .user-invoice-management-apply-invoice-radio-item {
         display: flex;
         align-items: center;
         margin-right: 22rpx;
     }
 
-    .radio-dot {
+    .user-invoice-management-apply-invoice-radio-dot {
         width: 34rpx;
         height: 34rpx;
         border-radius: 50%;
@@ -100,7 +100,7 @@
         }
     }
 
-    .radio-label {
+    .user-invoice-management-apply-invoice-radio-label {
         font-size: 26rpx;
         color: #333;
         margin-left: 12rpx;
@@ -108,7 +108,7 @@
 }
 
 /* 旧 uni-forms-item / uni-easyinput 等价自绘（label 宽 170rpx，必填星号悬挂在标签左侧） */
-.form-item {
+.user-invoice-management-apply-invoice-form-item {
     display: flex;
     align-items: flex-start;
     min-height: 96rpx;
@@ -139,7 +139,7 @@
         min-width: 0;
     }
 
-    .form-input {
+    .user-invoice-management-apply-invoice-form-input {
         width: 100%;
         height: 70rpx;
         font-size: 26rpx;
@@ -160,7 +160,7 @@
     }
 }
 
-.btn-fixed-placeholder {
+.user-invoice-management-apply-invoice-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -170,12 +170,12 @@
     padding-bottom: var(--safe-bottom, 0);
 }
 
-.btn-placeholder {
+.user-invoice-management-apply-invoice-btn-placeholder {
     height: 120rpx;
     width: 100%;
 }
 
-.btn-box {
+.user-invoice-management-apply-invoice-btn-box {
     padding: 25rpx;
 
     .btn {
@@ -191,6 +191,6 @@
     padding: 2rpx 8rpx;
     border-radius: 4rpx;
 }
-.invoice-popup-content {
+.user-invoice-management-apply-invoice-invoice-popup-content {
     font-size: 28rpx;
 }

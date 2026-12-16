@@ -181,17 +181,17 @@ export default function SecurityPassword() {
 
     return (
         <TigLayout title={t("账户安全")}>
-            <View className="profile-edit-main">
+            <View className="user-security-email-profile-edit-main">
                 <View className="profile-edit-content">
                     <View className="item">
-                        <View className="title">
+                        <View className="user-security-email-title">
                             <View>{t("请输入")}</View>
                             <View className="info">{mobile.replace(/(\d{2})\d*(\d{4})$/, "$1*****$2")}</View>
                             <View>{t("收到的短信验证码")}</View>
                         </View>
                     </View>
                     <View className="form-list">
-                        <View className="form-item">
+                        <View className="user-security-password-form-item">
                             <View className="form-label">
                                 <Text className="required">*</Text>
                                 {t("验证码")}
@@ -221,7 +221,7 @@ export default function SecurityPassword() {
                                 </View>
                             </View>
                         </View>
-                        <View className="form-item">
+                        <View className="user-security-password-form-item">
                             <View className="form-label">
                                 <Text className="required">*</Text>
                                 {t("新密码")}
@@ -244,7 +244,7 @@ export default function SecurityPassword() {
                                 </View>
                             </View>
                         </View>
-                        <View className="form-item">
+                        <View className="user-security-password-form-item">
                             <View className="form-label">
                                 <Text className="required">*</Text>
                                 {t("确认密码")}
@@ -276,7 +276,7 @@ export default function SecurityPassword() {
                 </View>
                 <View className="profile-edit-content">
                     <View className="btn-item">
-                        <View className="title">
+                        <View className="user-security-email-title">
                             <View className="big-title">{t("为什么要进行身份验证")}？</View>
                         </View>
                         <View className="info">1. {t("为保障您的账户信息安全，在变更账户中的重要信息时需要进行身份验证，感谢您的理解和支持")}。</View>

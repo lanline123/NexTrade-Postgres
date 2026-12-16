@@ -120,7 +120,7 @@ export default function Ranks() {
     return (
         <TigLayout title={t("会员等级")}>
             <View className="member-level">
-                <View className="content">
+                <View className="user-ranks-content">
                     <View className="content__header">
                         <Image className="member-level-head-background" mode="scaleToFill" src="http://localhost/lyecs7/public/static/mobile/images/ranks/bg.png" />
                         <View className="content__header__portrait">
@@ -158,7 +158,7 @@ export default function Ranks() {
                                                 <Text>{userInfo.rankPoints}</Text>
                                             </View>
                                             <View className="progress-container swiper__slider__item__progress">
-                                                <View className="line" style={{ width: cardItem.rate + "%" }} />
+                                                <View className="user-ranks-line" style={{ width: cardItem.rate + "%" }} />
                                             </View>
                                             <View className="long-with">
                                                 <Text>{t("成长值")}</Text>

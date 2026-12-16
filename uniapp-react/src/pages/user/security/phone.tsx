@@ -96,11 +96,11 @@ export default function SecurityPhone() {
 
     return (
         <TigLayout title={t("账户安全")}>
-            <View className="profile-edit-main">
+            <View className="user-security-email-profile-edit-main">
                 <View className="profile-edit-content">
                     {hasMobile ? (
                         <View className="item">
-                            <View className="title">
+                            <View className="user-security-email-title">
                                 <View>{t("请输入")}</View>
                                 <View className="info">{mobile.replace(/(\d{2})\d*(\d{4})$/, "$1*****$2")}</View>
                                 <View>{t("收到的短信验证码")}</View>
@@ -109,11 +109,11 @@ export default function SecurityPhone() {
                     ) : (
                         <>
                             <View className="item">
-                                <View className="title">
+                                <View className="user-security-email-title">
                                     <View>{t("您还未绑定手机号，请输入手机号绑定")}</View>
                                 </View>
                             </View>
-                            <View className="item special-item line">
+                            <View className="item special-item user-security-email-line">
                                 <View className="mobile-input-wrap">
                                     {isOverseas() && isOpenMobileAreaCode === 1 && (
                                         <TigMobileAreacode value={mobileAreaCode} onChange={setMobileAreaCode} />
@@ -131,7 +131,7 @@ export default function SecurityPhone() {
                     )}
 
                     <View className="flex align-center">
-                        <View className="item line">
+                        <View className="item user-security-email-line">
                             <Input
                                 value={mobileCode}
                                 focus={hasMobile}
@@ -170,7 +170,7 @@ export default function SecurityPhone() {
 
                 <View className="profile-edit-content">
                     <View className="btn-item">
-                        <View className="title">
+                        <View className="user-security-email-title">
                             <View className="big-title">{t("为什么要进行身份验证")}？</View>
                         </View>
                         <View className="info">1. {t("为保障您的账户信息安全，在变更账户中的重要信息时需要进行身份验证，感谢您的理解和支持")}。</View>

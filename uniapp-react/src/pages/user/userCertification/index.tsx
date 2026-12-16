@@ -60,9 +60,9 @@ interface RadioItemProps {
 /** 旧 up-radio（circle 形状、主题色）自绘 */
 function RadioItem({ checked = false, label, style, onSelect }: RadioItemProps) {
     return (
-        <View className="radio-item" style={style} onClick={() => onSelect?.()}>
-            <View className={`radio-dot${checked ? " checked" : ""}`}>{checked && <View className="radio-dot-inner" />}</View>
-            <Text className="radio-label">{label}</Text>
+        <View className="user-user-certification-radio-item" style={style} onClick={() => onSelect?.()}>
+            <View className={`user-user-certification-radio-dot${checked ? " checked" : ""}`}>{checked && <View className="radio-dot-inner" />}</View>
+            <Text className="user-user-certification-radio-label">{label}</Text>
         </View>
     );
 }
@@ -347,7 +347,7 @@ export default function UserCertification() {
                         <View className="form-box">
                             <View className="form-list">
                                 <FormRow label={`${t("主体类型")}：`} required>
-                                    <View className="sex-box">
+                                    <View className="user-user-certification-sex-box">
                                         <View className="radio-group um-shared-f17fa4c5" >
                                             {companyDataType != 1 && (
                                                 <RadioItem
@@ -364,7 +364,7 @@ export default function UserCertification() {
                                 {formState.type == 1 && (
                                     <FormRow label={`${t("姓名")}：`} required>
                                         <Input
-                                            className="form-input right"
+                                            className="user-user-certification-form-input right"
                                             value={formState.companyData.corporateName || ""}
                                             placeholder={t("请输入姓名")}
                                             onInput={(e) => updateCompanyData("corporateName", e.detail.value)}
@@ -374,7 +374,7 @@ export default function UserCertification() {
                                 {formState.type == 2 && (
                                     <FormRow label={`${t("法人姓名")}：`} required>
                                         <Input
-                                            className="form-input right"
+                                            className="user-user-certification-form-input right"
                                             value={formState.companyData.corporateName || ""}
                                             placeholder={t("请输入姓名")}
                                             onInput={(e) => updateCompanyData("corporateName", e.detail.value)}
@@ -383,7 +383,7 @@ export default function UserCertification() {
                                 )}
                                 <FormRow label={`${t("联系人手机")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-user-certification-form-input right"
                                         value={formState.companyData.contactPhone || ""}
                                         placeholder={t("请输入联系人手机")}
                                         onInput={(e) => updateCompanyData("contactPhone", e.detail.value)}
@@ -391,7 +391,7 @@ export default function UserCertification() {
                                 </FormRow>
                                 <FormRow label={`${t("居住地址")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-user-certification-form-input right"
                                         value={formState.companyData.residentialAddress || ""}
                                         placeholder={t("请输入居住地址")}
                                         onInput={(e) => updateCompanyData("residentialAddress", e.detail.value)}
@@ -410,19 +410,19 @@ export default function UserCertification() {
                                     </Picker>
                                 </FormRow>
                                 <FormRow label={`${t("证件类型")}：`} required onClick={() => setShowDocumentType(true)}>
-                                    <View className="select-value">
+                                    <View className="user-user-certification-select-value">
                                         <Input
-                                            className="form-input right"
+                                            className="user-user-certification-form-input right"
                                             value={documentTypeText}
                                             disabled
                                             placeholder={t("请选择证件类型")}
                                         />
-                                        <Text className="iconfont-h5 icon-arrowright arrow-right" />
+                                        <Text className="iconfont-h5 icon-arrowright user-user-certification-arrow-right" />
                                     </View>
                                 </FormRow>
                                 <FormRow label={`${t("证件号码")}：`} required>
                                     <Input
-                                        className="form-input right"
+                                        className="user-user-certification-form-input right"
                                         value={formState.companyData.documentNumber || ""}
                                         placeholder={t("请输入证件号码")}
                                         onInput={(e) => updateCompanyData("documentNumber", e.detail.value)}
@@ -496,7 +496,7 @@ export default function UserCertification() {
                                 </FormRow>
 
                                 <FormRow label={`${t("证件照正面")}：`} required labelPosition="top" className="special-item">
-                                    <View className="upload-box">
+                                    <View className="user-user-certification-upload-box">
                                         <TigImageUpload
                                             limit={1}
                                             modelValue={formState.companyData.frontOfPhoto || []}
@@ -505,7 +505,7 @@ export default function UserCertification() {
                                     </View>
                                 </FormRow>
                                 <FormRow label={`${t("证件照反面")}:`} required labelPosition="top" className="special-item">
-                                    <View className="upload-box">
+                                    <View className="user-user-certification-upload-box">
                                         <TigImageUpload
                                             limit={1}
                                             modelValue={formState.companyData.backOfPhoto || []}
@@ -517,26 +517,26 @@ export default function UserCertification() {
                                     <>
                                         <FormRow label={`${t("企业名称")}：`} required>
                                             <Input
-                                                className="form-input right"
+                                                className="user-user-certification-form-input right"
                                                 value={formState.companyData.companyName || ""}
                                                 placeholder={t("请输入企业名称")}
                                                 onInput={(e) => updateCompanyData("companyName", e.detail.value)}
                                             />
                                         </FormRow>
                                         <FormRow label={`${t("注册地址")}：`} required onClick={handleShowRegisteredAddress}>
-                                            <View className="select-value">
+                                            <View className="user-user-certification-select-value">
                                                 <Input
-                                                    className="form-input right"
+                                                    className="user-user-certification-form-input right"
                                                     value={registeredAddress}
                                                     disabled
                                                     placeholder={t("请选择注册地址")}
                                                 />
-                                                <Text className="iconfont-h5 icon-arrowright arrow-right" />
+                                                <Text className="iconfont-h5 icon-arrowright user-user-certification-arrow-right" />
                                             </View>
                                         </FormRow>
                                         <FormRow label={`${t("详细地址")}：`} required>
                                             <Input
-                                                className="form-input right"
+                                                className="user-user-certification-form-input right"
                                                 value={formState.companyData.businessLicenseAddress || ""}
                                                 placeholder={t("请输入详细地址，例如：XX小区X栋X单元X室")}
                                                 onInput={(e) => updateCompanyData("businessLicenseAddress", e.detail.value)}
@@ -544,7 +544,7 @@ export default function UserCertification() {
                                         </FormRow>
                                         <FormRow label={`${t("经营范围")}：`} required>
                                             <Input
-                                                className="form-input right"
+                                                className="user-user-certification-form-input right"
                                                 value={formState.companyData.businessScope || ""}
                                                 placeholder={t("请输入经营范围")}
                                                 onInput={(e) => updateCompanyData("businessScope", e.detail.value)}
@@ -552,7 +552,7 @@ export default function UserCertification() {
                                         </FormRow>
                                         <FormRow label={`${t("社会信用代码")}：`} required>
                                             <Input
-                                                className="form-input right"
+                                                className="user-user-certification-form-input right"
                                                 value={formState.companyData.businessLicenseId || ""}
                                                 placeholder={t("请输入统一社会信用代码")}
                                                 onInput={(e) => updateCompanyData("businessLicenseId", e.detail.value)}
@@ -622,7 +622,7 @@ export default function UserCertification() {
                                             </View>
                                         </FormRow>
                                         <FormRow label={`${t("营业执照")}：`} required labelPosition="top" className="special-item">
-                                            <View className="upload-box">
+                                            <View className="user-user-certification-upload-box">
                                                 <TigImageUpload
                                                     limit={1}
                                                     modelValue={formState.companyData.businessLicenseImg || []}
@@ -696,7 +696,7 @@ export default function UserCertification() {
                                     <View className="form-input-text right">{formState.companyData.contactPhone}</View>
                                 </FormRow>
                                 <FormRow label={`${t("居住地址")}：`}>
-                                    <View className="input-text">{formState.companyData.residentialAddress}</View>
+                                    <View className="user-user-certification-input-text">{formState.companyData.residentialAddress}</View>
                                 </FormRow>
                             </View>
                             <View className="form-box">
@@ -727,7 +727,7 @@ export default function UserCertification() {
                                         <View className="form-input-text right">{formState.companyData.companyName}</View>
                                     </FormRow>
                                     <FormRow label={`${t("注册地址")}：`}>
-                                        <View className="input-text">
+                                        <View className="user-user-certification-input-text">
                                             {(formState.companyData.licenseAddrProvinceName ||
                                                 formState.companyData.businessLicenseAddress) && (
                                                 <View className="input-content">
@@ -738,7 +738,7 @@ export default function UserCertification() {
                                         </View>
                                     </FormRow>
                                     <FormRow label={`${t("经营范围")}：`}>
-                                        <View className="input-text">
+                                        <View className="user-user-certification-input-text">
                                             <View className="input-content">{formState.companyData.businessScope}</View>
                                         </View>
                                     </FormRow>
@@ -777,7 +777,7 @@ export default function UserCertification() {
             <SelectDate show={showSelectDate} onShowChange={setShowSelectDate} onConfirm={handleSelectDateconfirm} />
 
             <Popup visible={showDocumentType} position="bottom" onClose={() => setShowDocumentType(false)}>
-                <View className="action-sheet">
+                <View className="user-user-certification-action-sheet">
                     <View className="action-sheet-title">{t("证件类型")}</View>
                     {documentType.map((item) => (
                         <View
@@ -806,9 +806,9 @@ export default function UserCertification() {
             />
 
             {!loadStatus && (formState.status == 0 || formState.status == 3) && (
-                <View className="fixed-placeholder">
+                <View className="user-user-certification-fixed-placeholder">
                     <View className="fixed-content um-inline-a2ea1d10" >
-                        <View className="btn-box">
+                        <View className="user-user-certification-btn-box">
                             {formState.status == 0 && (
                                 <TigButton2 theme className="btn" onClick={() => handlBtn("next")}>
                                     {t("提交")}{" "}

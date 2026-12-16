@@ -1,5 +1,5 @@
 /* 自旧 pages/user/invoiceManagement/src/imageView.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-.container {
+.user-invoice-management-image-view-container {
     display: flex;
     align-items: center;
     width: 100%;
@@ -20,7 +20,7 @@
     }
 }
 
-.btn-fixed-placeholder {
+.user-invoice-management-image-view-btn-fixed-placeholder {
     position: fixed;
     left: 0;
     right: 0;
@@ -30,12 +30,12 @@
     padding-bottom: var(--safe-bottom, 0);
 }
 
-.btn-placeholder {
+.user-invoice-management-image-view-btn-placeholder {
     height: 120rpx;
     width: 100%;
 }
 
-.btn-box {
+.user-invoice-management-image-view-btn-box {
     padding: 25rpx;
 
     .btn {
@@ -54,7 +54,7 @@
             margin-left: 20rpx;
         }
     }
-    .empty {
+    .user-invoice-management-image-view-empty {
         margin: 0 auto;
         &-img {
             width: 258rpx;
