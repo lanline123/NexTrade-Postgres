@@ -4318,7 +4318,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   scrollbar-gutter: stable;
 }
 .licensed-modal {
-  padding-bottom: 4px;
+  padding-bottom: 24px;
 }
 .licensed-key {
   flex: none;
