@@ -1,3 +1,4 @@
+import { rpxToStyleLength } from "@/utils/styleLength";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow, useRouter, useShareAppMessage, useShareTimeline, useUnload } from "@tarojs/taro";
@@ -392,12 +393,12 @@ export default function ProductIndex() {
         setDescShowMore(!!descArr?.length);
     }, [descArr?.length]);
 
-    // A3 固定购买栏高 120rpx（H5 其他风格保持原 100rpx）；售罄提示再额外占用 60rpx，避免遮住最后一个模块的底部间距。
     const productContentBottomPadding = useMemo(() => {
-        const actionBarHeight = isOverseasStyle ? 120 : 100;
+        const actionBarHeight = isOverseasStyle ? 120 : 110;
         const hasProductStatus = detailLoaded && (product.productStatus === 0 || productStock === 0);
         const statusHeight = hasProductStatus ? 60 : 0;
-        let paddingBottom = `${actionBarHeight + statusHeight}rpx`;
+        const safeInset = isOverseasStyle ? `max(0px, env(safe-area-inset-bottom, 0px) - ${rpxToStyleLength(35)})` : "env(safe-area-inset-bottom, 0px)";
+        let paddingBottom = `calc(${rpxToStyleLength(actionBarHeight + statusHeight)} + ${safeInset})`;
 
         // 对应旧 #ifdef MP-WEIXIN：微信端底栏实际为 110rpx；安全区是 px。A3 内部已有 35rpx，仅补足超出的部分。
         if (process.env.TARO_ENV === "weapp") {

@@ -1,3 +1,4 @@
+import { rpxToStyleLength } from "@/utils/styleLength";
 import { useReducer, useRef, useState } from "react";
 import { View, Text, Image } from "@tarojs/components";
 import Taro, { useDidShow, useDidHide, useUnload } from "@tarojs/taro";
@@ -868,11 +869,11 @@ export default function CartJump() {
                                                                                         showText={false}
                                                                                         fontStyle={{ fontWeight: "bold" }}
                                                                                         decimalsStyle={{
-                                                                                            fontSize: "22rpx",
+                                                                                            fontSize: rpxToStyleLength(22),
                                                                                             fontWeight: "bold"
                                                                                         }}
                                                                                         currencyStyle={{
-                                                                                            fontSize: "23rpx",
+                                                                                            fontSize: rpxToStyleLength(23),
                                                                                             fontWeight: "bold"
                                                                                         }}
                                                                                         priceData={goods.price}
@@ -1059,8 +1060,8 @@ export default function CartJump() {
                                                                 isBottom={false}
                                                                 priceData={total.discountAfter}
                                                                 fontStyle={{ fontWeight: "bold" }}
-                                                                currencyStyle={{ fontSize: "22rpx", fontWeight: "bold" }}
-                                                                decimalsStyle={{ fontSize: "22rpx", fontWeight: "bold" }}
+                                                                currencyStyle={{ fontSize: rpxToStyleLength(22), fontWeight: "bold" }}
+                                                                decimalsStyle={{ fontSize: rpxToStyleLength(22), fontWeight: "bold" }}
                                                             />
                                                         </View>
                                                         <View className="cart-footer-discount-row">

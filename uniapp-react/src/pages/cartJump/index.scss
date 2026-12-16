@@ -524,6 +524,7 @@
 }
 
 .checkOutBar {
+    left: 0;
     width: 100%;
     background-color: #fff;
     position: fixed;
@@ -844,10 +845,6 @@
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.goods-list-cart .cart_item .check-item {
-    padding-left: 28rpx;
-    text-align: center;
-}
 .goods-list-cart .cart_item .photo .photo-img .product-style-border {
     left: 0;
     top: 0;

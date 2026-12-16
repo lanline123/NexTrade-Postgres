@@ -1,3 +1,4 @@
+import { rpxToStyleLength } from "@/utils/styleLength";
 import { forwardRef, useImperativeHandle, useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -155,12 +156,10 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
     const isVortmallSimpleBar = isVortmallBar && decorateConfig?.buyBarStyle !== 2;
     const isVortmallClassicBar = isVortmallBar && decorateConfig?.buyBarStyle === 2;
 
-    /**
-     * 底部安全区：H5 保持原有 rpx 逻辑；微信端使用系统返回的真实 px。
-     * A3 自身已有 35rpx 底部留白，仅补足超过该留白的安全区，避免重复叠加。
-     */
     const actionBarSafeBottomStyle = useMemo(() => {
-        let paddingBottom = `${configStoreSafeBottom}rpx`;
+        let paddingBottom = isOverseasBar
+            ? `max(0px, env(safe-area-inset-bottom, 0px) - ${rpxToStyleLength(35)})`
+            : "env(safe-area-inset-bottom, 0px)";
         // 对应旧 #ifdef MP-WEIXIN
         if (process.env.TARO_ENV === "weapp") {
             const windowWidth = Taro.getSystemInfoSync().windowWidth || 375;
@@ -178,8 +177,8 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
 
     // ===== 装修字段：A1 简约风使用可配圆角；A2/A3 的直角风继续使用原有圆角覆盖 =====
     const isSquareBar = !isVortmallBar && decorateConfig?.buyBarStyle === 2;
-    const btnRadius = `${decorateConfig?.buttonRadius ?? 8}rpx`;
-    const vortmallSimpleRadius = `${Number(decorateConfig?.buttonRadius ?? 5) * 2}rpx`;
+    const btnRadius = rpxToStyleLength(decorateConfig?.buttonRadius ?? 8);
+    const vortmallSimpleRadius = rpxToStyleLength(Number(decorateConfig?.buttonRadius ?? 5) * 2);
     const fullBtnStyle = useMemo(() => {
         if (isVortmallSimpleBar) return `border-radius:${vortmallSimpleRadius}`;
         return isSquareBar ? `border-radius:${btnRadius}` : "";
@@ -190,7 +189,7 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
         if (isVortmallSimpleBar) return `border-radius:${vortmallSimpleRadius}`;
         if (isO2oSimpleBar) return `border-radius:${btnRadius}`;
         if (isOverseasSimpleBar) return `border-radius:${btnRadius}`;
-        if (isOverseasClassicBar) return "border-radius:12rpx 0 0 12rpx";
+        if (isOverseasClassicBar) return `border-radius:${rpxToStyleLength(100)} 0 0 ${rpxToStyleLength(100)}`;
         return isSquareBar ? `border-radius:${btnRadius} 0 0 ${btnRadius}` : "";
     }, [isVortmallSimpleBar, isO2oSimpleBar, isOverseasSimpleBar, isOverseasClassicBar, isSquareBar, vortmallSimpleRadius, btnRadius]);
 
@@ -198,7 +197,7 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
         if (isVortmallSimpleBar) return `border-radius:${vortmallSimpleRadius}`;
         if (isO2oSimpleBar) return `border-radius:${btnRadius}`;
         if (isOverseasSimpleBar) return `border-radius:${btnRadius}`;
-        if (isOverseasClassicBar) return "border-radius:0 12rpx 12rpx 0";
+        if (isOverseasClassicBar) return `border-radius:0 ${rpxToStyleLength(100)} ${rpxToStyleLength(100)} 0`;
         return isSquareBar ? `border-radius:0 ${btnRadius} ${btnRadius} 0` : "";
     }, [isVortmallSimpleBar, isO2oSimpleBar, isOverseasSimpleBar, isOverseasClassicBar, isSquareBar, vortmallSimpleRadius, btnRadius]);
 
@@ -221,7 +220,7 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
         /** 购物车入口位置（加购动画飞入终点） */
         getCartPositionRect: () => getRect(".cart-position"),
         /** 加购按钮位置（加购动画飞出起点） */
-        getCartBtnRect: () => getRect(".cart")
+        getCartBtnRect: () => getRect(".product-action-cart")
     }));
 
     const showOfflineStatus = (product.productStatus === 0 || productStock === 0) && !isSubCardReservationProduct;
@@ -229,15 +228,15 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
     return (
         <View
             style={actionBarSafeBottomStyle as any}
-            className={`bottom-bar-box ${isOverseasBar ? "bottom-bar-box--overseas" : ""} ${
-                isOverseasSimpleBar ? "bottom-bar-box--overseas-simple" : ""
-            } ${isOverseasClassicBar ? "bottom-bar-box--overseas-classic" : ""} ${isVortmallSimpleBar ? "bottom-bar-box--vortmall-simple" : ""} ${
-                isVortmallClassicBar ? "bottom-bar-box--vortmall-classic" : ""
-            } ${isO2oSimpleBar ? "bottom-bar-box--o2o-simple" : ""}`}
+            className={`product-action-bar ${isOverseasBar ? "product-action-bar--overseas" : ""} ${
+                isOverseasSimpleBar ? "product-action-bar--overseas-simple" : ""
+            } ${isOverseasClassicBar ? "product-action-bar--overseas-classic" : ""} ${isVortmallSimpleBar ? "product-action-bar--vortmall-simple" : ""} ${
+                isVortmallClassicBar ? "product-action-bar--vortmall-classic" : ""
+            } ${isO2oSimpleBar ? "product-action-bar--o2o-simple" : ""}`}
         >
-            <View className="bottom-bar flex align-center">
+            <View className="product-action-row flex align-center">
                 {!isOverseasBar && (
-                    <View className="icon-box">
+                    <View className="product-action-icons">
                         {decShowHome && (
                             <View
                                 className="label"
@@ -289,7 +288,7 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                         )}
                     </View>
                 )}
-                <View className="btn-box">
+                <View className="product-action-buttons">
                     {product.productType === 4 && product.isBuy === 1 ? (
                         <View className="isBuyBtn isBuyBtn--disabled" style={fullBtnStyle as any}>
                             {t("商品已购买")}
@@ -354,11 +353,11 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                                                     <FormatPrice displayPrice
                                                         fontStyle={{ fontWeight: "bold" }}
                                                         decimalsStyle={{
-                                                            fontSize: "24rpx",
+                                                            fontSize: rpxToStyleLength(24),
                                                             fontWeight: "bold"
                                                         }}
                                                         currencyStyle={{
-                                                            fontSize: "24rpx",
+                                                            fontSize: rpxToStyleLength(24),
                                                             fontWeight: "bold"
                                                         }}
                                                         priceData={productPresale.depositAmount}
@@ -375,7 +374,7 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                                                 isGroupon ? (
                                                     <>
                                                         <View
-                                                            className="btn cart"
+                                                            className="product-action-button product-action-cart"
                                                             style={cartBtnStyle as any}
                                                             onClick={() => {
                                                                 onShowSpecification?.();
@@ -384,12 +383,12 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                                                             {t("单独购买")}
                                                         </View>
                                                         {grouponRestricted ? (
-                                                            <View className="btn buy btn-restricted" style={buyBtnStyle as any}>
+                                                            <View className="product-action-button product-action-buy btn-restricted" style={buyBtnStyle as any}>
                                                                 {t("我要开团")}
                                                             </View>
                                                         ) : (
                                                             <View
-                                                                className="btn buy"
+                                                                className="product-action-button product-action-buy"
                                                                 style={buyBtnStyle as any}
                                                                 onClick={() => {
                                                                     onShowGrouponPopup?.();
@@ -413,17 +412,17 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                                                             </View>
                                                         ) : memberRestricted ? (
                                                             <>
-                                                                <View className="btn cart btn-restricted" style={cartBtnStyle as any}>
+                                                                <View className="product-action-button product-action-cart btn-restricted" style={cartBtnStyle as any}>
                                                                     {t("加入购物车")}
                                                                 </View>
-                                                                <View className="btn buy btn-restricted" style={buyBtnStyle as any}>
+                                                                <View className="product-action-button product-action-buy btn-restricted" style={buyBtnStyle as any}>
                                                                     {t("立即购买")}
                                                                 </View>
                                                             </>
                                                         ) : (
                                                             <>
                                                                 <View
-                                                                    className="btn cart"
+                                                                    className="product-action-button product-action-cart"
                                                                     style={cartBtnStyle as any}
                                                                     onClick={() => {
                                                                         onShowSpecification?.();
@@ -432,7 +431,7 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                                                                     {t("加入购物车")}
                                                                 </View>
                                                                 <View
-                                                                    className="btn buy"
+                                                                    className="product-action-button product-action-buy"
                                                                     style={buyBtnStyle as any}
                                                                     onClick={() => {
                                                                         onShowSpecification?.(true);

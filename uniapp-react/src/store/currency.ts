@@ -25,9 +25,11 @@ export const useCurrencyStore = create<CurrencyState>((set, get) => ({
     async fetchCurrencyList() {
         try {
             const result = await getCurrencyList();
+            if (!Array.isArray(result)) return;
             set({ currencyList: result });
+            if (!result.length) return;
 
-            const defaultData = result.find((item) => item.isDefault === 1)!;
+            const defaultData = result.find((item) => item.isDefault === 1) ?? result[0];
             const cached = Taro.getStorageSync(CURRENCY_STORAGE_KEY) as CurrencyItem | "";
 
             if (cached && cached.id) {

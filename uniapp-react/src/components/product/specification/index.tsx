@@ -585,9 +585,9 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     s.current.presaleInfo.depositAmount = Number(result.item.presaleInfo.depositAmount ?? 0);
                 }
             }
-            s.current.specificationList = result.attrList.spe;
-            s.current.additionAttribute = result.attrList.extra;
-            s.current.skuList = result.skuList;
+            s.current.specificationList = result.attrList?.spe ?? [];
+            s.current.additionAttribute = result.attrList?.extra ?? [];
+            s.current.skuList = result.skuList ?? [];
             s.current.selectionMapsDirty = true;
             s.current.productShopId = result.shopId || 0;
             rerender();

@@ -47,6 +47,9 @@ jobs:
           set -euo pipefail
           test -f dist/index.html || { echo "dist/index.html missing"; ls -la; exit 1; }
           test -d dist/static/mini || { echo "dist/static/mini missing"; ls dist; exit 1; }
+          for asset in product/home.png product/service.png product/cart.png cart/cart-empty.png; do
+            test -s "dist/static/mini/images/$asset" || { echo "Missing $asset"; exit 1; }
+          done
           ENTRY=$(basename "$(ls dist/js/app.*.js | head -n 1)")
           echo "entry: ${ENTRY}"
           cat > /tmp/DEPLOY_INFO.txt <<EOF
