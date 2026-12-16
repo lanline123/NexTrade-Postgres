@@ -1,3 +1,10 @@
+## 2026-12-16 admin orgOverview style convergence
+
+### Changes
+
+- orgOverview page (our addition, federation P1) carried its own Title and padding:16 inside AdminLayout page-heading + page-content padding, causing double title and double spacing; stat cards Row span=4 x5 occupied only 20/24 columns.
+- Fix: adopt framework/AdminPage base (variant=detail, loading state), drop own title/padding, stat cards auto-fit equal grid, federation settings summary via Semi Descriptions. Data and API unchanged.
+
 ## 2026-12-16 · PR #14 工作单落地 main（H5 聊天页 v6 整页移植）
 
 ### 变更

@@ -1,11 +1,13 @@
 // 我方新增（万象互联 P1）：组织概览页（万象互联 → 组织概览）。
+// 样式收敛（2026-12-16）：接入 AdminPage 基座；标题行与外部留白归
+// AdminLayout（.page-heading + .page-content 15/20/20），本页不再自带
+// 标题与 padding，与其他页面同形。
 import { useEffect, useState } from 'react';
-import { Card, Col, Row, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Card, Descriptions, Tag, Toast } from '@douyinfe/semi-ui';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
 import { normalizeFederationSettings } from '../federation';
-
-const { Text, Title } = Typography;
+import AdminPage from '../framework/AdminPage';
 
 interface HubOverview {
   settings?: Record<string, any>;
@@ -35,14 +37,6 @@ export default function OrgOverview() {
     })();
   }, [t]);
 
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-
   const settings = normalizeFederationSettings(overview?.settings);
   const cards: Array<{ label: string; value: number; color: string }> = [
     { label: '待审批连接', value: overview?.linksPending || 0, color: 'orange' },
@@ -56,71 +50,41 @@ export default function OrgOverview() {
   );
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Title heading={4} style={{ margin: 0 }}>
-        {t('组织概览')}
-      </Title>
-      <Row gutter={16}>
+    <AdminPage variant="detail" state={loading ? 'loading' : 'ready'}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: 16,
+        }}
+      >
         {cards.map((card) => (
-          <Col span={4} key={card.label} style={{ marginBottom: 16 }}>
-            <Card shadows="hover" style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 28, fontWeight: 600 }}>{card.value}</div>
-              <Tag color={card.color as any} style={{ marginTop: 8 }}>
-                {t(card.label)}
-              </Tag>
-            </Card>
-          </Col>
+          <Card key={card.label} style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 28, fontWeight: 600 }}>{card.value}</div>
+            <Tag color={card.color as any} style={{ marginTop: 8 }}>
+              {t(card.label)}
+            </Tag>
+          </Card>
         ))}
-      </Row>
+      </div>
 
       <Card title={t('当前联邦设置')}>
-        <div style={{ display: 'grid', gap: 10, maxWidth: 720 }}>
-          <div>
-            <Text strong>{t('总开关')}：</Text>
-            {boolTag(settings.enabled)}
-          </div>
-          <div>
-            <Text strong>{t('实例名称')}：</Text>
-            <Text>{settings.instanceName || '-'}</Text>
-          </div>
-          <div>
-            <Text strong>{t('实例 UUID')}：</Text>
-            <Text>{settings.instanceUuid || '-'}</Text>
-          </div>
-          <div>
-            <Text strong>{t('对外地址')}：</Text>
-            <Text>{settings.instanceBaseUrl || '-'}</Text>
-          </div>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <span>
-              <Text strong>{t('对外供货')}：</Text>
-              {boolTag(settings.capabilities.supplyOut)}
-            </span>
-            <span>
-              <Text strong>{t('接入供货')}：</Text>
-              {boolTag(settings.capabilities.supplyIn)}
-            </span>
-            <span>
-              <Text strong>{t('全联邦')}：</Text>
-              {boolTag(settings.capabilities.federation)}
-            </span>
-          </div>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <span>
-              <Text strong>{t('商品模块')}：</Text>
-              {boolTag(settings.modules.product)}
-            </span>
-            <span>
-              <Text strong>{t('会员模块')}：</Text>
-              {boolTag(settings.modules.member)}
-            </span>
-            <span>
-              <Text strong>{t('订单模块')}：</Text>
-              {boolTag(settings.modules.order)}
-            </span>
-          </div>
-        </div>
+        <Descriptions
+          row
+          data={[
+            { key: t('总开关'), value: boolTag(settings.enabled) },
+            { key: t('实例名称'), value: settings.instanceName || '-' },
+            { key: t('实例 UUID'), value: settings.instanceUuid || '-' },
+            { key: t('对外地址'), value: settings.instanceBaseUrl || '-' },
+            { key: t('对外供货'), value: boolTag(settings.capabilities.supplyOut) },
+            { key: t('接入供货'), value: boolTag(settings.capabilities.supplyIn) },
+            { key: t('全联邦'), value: boolTag(settings.capabilities.federation) },
+            { key: t('商品模块'), value: boolTag(settings.modules.product) },
+            { key: t('会员模块'), value: boolTag(settings.modules.member) },
+            { key: t('订单模块'), value: boolTag(settings.modules.order) },
+          ]}
+        />
       </Card>
-    </div>
+    </AdminPage>
   );
 }
