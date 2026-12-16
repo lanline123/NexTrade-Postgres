@@ -35,7 +35,7 @@ interface Props {
  * - 支持分类筛选和商品搜索
  * - 支持 cateCenterV2 装修配置
  */
-export default function StyleTwoCate({ height: heightProp = 0, module = {} as CateCenterV2Data }: Props) {
+export default function StyleTwoCate({ module = {} as CateCenterV2Data }: Props) {
     const configStoreCommonHeaderHeight = useConfigStore((s) => s.commonHeaderHeight);
 
     const [currentCateId, setCurrentCateId] = useState(0);
@@ -127,14 +127,6 @@ export default function StyleTwoCate({ height: heightProp = 0, module = {} as Ca
         });
     };
 
-    /** 旧 scroll-box 的 v-bind("height") → 内联 style（注释原位置：.scroll-box { height: v-bind("height") }） */
-    const scrollBoxHeight = (() => {
-        // props.height 已减 --nav-height；海外用 spacer(commonHeaderHeight) 占位，需吐回 nav 再减实测头高
-        if (isOverseasSkin) {
-            return `calc(${heightProp} + var(--nav-height) - ${configStoreCommonHeaderHeight || 0}px)`;
-        }
-        return `calc(${heightProp} - 90rpx)`;
-    })();
 
     // ===================== 旧 masonry.vue 内置的规格弹窗加购流程（随瀑布流一并移植） =====================
     const [productIdState, setProductIdState] = useState(0);
@@ -201,13 +193,13 @@ export default function StyleTwoCate({ height: heightProp = 0, module = {} as Ca
         ));
 
     return (
-        <View className="category-layout-two" style={decorateVars as any}>
+        <View className={`category-layout-two ${isOverseasSkin ? "category-layout--overseas" : ""}`} style={decorateVars as any}>
             {/* fixed：父级 tig-layout overflow:hidden 会裁切 sticky，导致头部上顶 */}
             {isOverseasSkin && <TopHeader placeholder={searchPlaceholder} />}
             {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
             {!isOverseasSkin && <TigNavbar title={t("产品分类")} showLeft={false} />}
             {!isOverseasSkin && <SearchBox needMenu placeholder={searchPlaceholder} onMenu={handleMenu} onSearch={handleSearch} />}
-            <View className="scroll-box" style={{ height: scrollBoxHeight }}>
+            <View className="scroll-box">
                 <View className="content-box">
                     <View className="side">
                         <MenuBox currentCateId={currentCateId} onCurrentCateIdChange={setCurrentCateId} onChange={() => reset()} />

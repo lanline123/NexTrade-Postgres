@@ -71,3 +71,53 @@
     color: #999;
     margin-top: 20rpx;
 }
+
+/* [2026-12-16 修复] 分类页头部固定【原版有·我方改口径】：原版样式二/三靠 JS 算高
+ * （windowHeight - tabbar - nav - 搜索90rpx）把搜索栏+横向分类栏留在滚动区外，
+ * 但 JS windowHeight 在 H5 地址栏收放/pcMobile 嵌入时大于实际可视高，整页多出
+ * 可滚距离，搜索栏与分类栏随整页被顶走。改口径为 CSS 视口高定高 flex 列：
+ * 导航占位(nav) + 本布局 + tabbar 占位恰好一屏，搜索栏/分类栏 flex 不收缩固定
+ * 在头部，只有左侧菜单与商品列表在盒内滚动；海外皮肤无导航占位，布局高只减 tabbar。 */
+.category-layout-two {
+    height: calc(100vh - var(--nav-height) - var(--tabbar-height));
+    height: calc(100dvh - var(--nav-height) - var(--tabbar-height));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+.category-layout-two.category-layout--overseas {
+    height: calc(100vh - var(--tabbar-height));
+    height: calc(100dvh - var(--tabbar-height));
+}
+
+.category-layout-two .search-box,
+.category-layout-two .main-header-spacer {
+    flex: 0 0 auto;
+}
+
+.category-layout-two .scroll-box {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.category-layout-two .content-box .list-box {
+    display: flex;
+    flex-direction: column;
+}
+
+.category-layout-two .content-box .list-box .cate-box {
+    flex: 0 0 auto;
+}
+
+.category-layout-two .content-box .list-box .list-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+}
+
+.category-layout-two .list-scroll,
+.category-layout-two .menu-scroll {
+    overscroll-behavior: contain;
+}

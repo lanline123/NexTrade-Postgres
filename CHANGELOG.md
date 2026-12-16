@@ -1,3 +1,10 @@
+## 2026-12-16 uniapp 分类页头部固定：搜索栏+分类栏不随页滚动
+
+### 变更
+
+- **核对结论**【原版有·我方改口径】：现网分类页为样式三（cateCenterV2 styleType=3），原版样式二/三结构为搜索栏在滚动盒外、横向分类栏（SelectCate）在商品列表滚动区上方，靠 JS 算高（windowHeight - tabbar - nav - 搜索 90rpx）定高；我方移植同构，但 JS windowHeight 在 H5 地址栏收放/pcMobile 嵌入时大于实际可视高，整页多出可滚距离，搜索栏与分类栏随整页滚动被顶走。样式一搜索条与左栏本为 fixed，不受影响。
+- **修复**：样式二/三改 CSS 视口高定高 flex 列（100dvh，100vh 兜底；国内减 nav+tabbar、海外减 tabbar），搜索栏与分类栏 flex 不收缩固定在头部，scroll-box/list-content 改 flex 占满剩余高，只有左侧菜单与商品列表盒内滚动，并加 overscroll-behavior 防滚动链传到整页；删 JS 内联算高（height prop 保留兼容父级传参）。
+
 ## 2026-12-16 admin 商城「概览」二级菜单恢复可见：二级栏切组回顶
 
 ### 变更

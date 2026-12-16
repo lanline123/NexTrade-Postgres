@@ -37,7 +37,7 @@ interface Props {
  * - 顶部分类Tab+商品列表
  * - 支持SKU弹窗快速加购
  */
-export default function StyleThreeCate({ height: heightProp = 0, module = {} as CateCenterV2Data }: Props) {
+export default function StyleThreeCate({ module = {} as CateCenterV2Data }: Props) {
     const configStoreCommonHeaderHeight = useConfigStore((s) => s.commonHeaderHeight);
 
     const [currentCateId, setCurrentCateId] = useState(0);
@@ -179,23 +179,15 @@ export default function StyleThreeCate({ height: heightProp = 0, module = {} as 
         setProductIdState(0);
     };
 
-    /** 旧 scroll-box 的 v-bind("height") → 内联 style（注释原位置：.scroll-box { height: v-bind("height") }） */
-    const scrollBoxHeight = (() => {
-        // props.height 已减 --nav-height；海外用 spacer(commonHeaderHeight) 占位，需吐回 nav 再减实测头高
-        if (isOverseasSkin) {
-            return `calc(${heightProp} + var(--nav-height) - ${configStoreCommonHeaderHeight || 0}px)`;
-        }
-        return `calc(${heightProp} - 90rpx)`;
-    })();
 
     return (
-        <View className="category-layout-three" style={decorateVars as any}>
+        <View className={`category-layout-three ${isOverseasSkin ? "category-layout--overseas" : ""}`} style={decorateVars as any}>
             {/* fixed：父级 tig-layout overflow:hidden 会裁切 sticky，导致头部上顶 */}
             {isOverseasSkin && <TopHeader placeholder={searchPlaceholder} />}
             {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
             {!isOverseasSkin && <TigNavbar title={t("产品分类")} showLeft={false} />}
             {!isOverseasSkin && <SearchBox needMenu placeholder={searchPlaceholder} onMenu={handleMenu} onSearch={handleSearch} />}
-            <View className="scroll-box" style={{ height: scrollBoxHeight }}>
+            <View className="scroll-box">
                 <View className="content-box">
                     <View className="side">
                         <MenuBox currentCateId={currentCateId} onCurrentCateIdChange={setCurrentCateId} onChange={() => reset()} />
