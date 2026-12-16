@@ -6333,9 +6333,14 @@ img {
 .claim-uploading { color: #999; font-size: 12px; }
 
 
-/* PC 嵌入 H5 预览：桌面呈手机宽壳（居中列、两侧留底色），窄屏自动全宽 */
-.pc-mobile-shell { display: flex; justify-content: center; min-height: 100vh; min-height: 100dvh; background: #e9edf2; }
-.pc-mobile-iframe { display: block; width: min(430px, 100%); height: 100vh; height: 100dvh; border: 0; background: #fff; box-shadow: 0 0 32px rgba(16, 24, 40, 0.18); }
+/* PC 嵌入 H5 预览：对齐 Java 原版 pcMobile/index.vue 的 .mobile-iframe 口径——
+   width:100% + min-width:375px + max-width:458px + margin 居中，≤768px 全宽，无阴影。
+   两侧露出 body 的 --pc-bg（#f2f3f5，与原版 global.css body 同值），故壳不设底色。 */
+.pc-mobile-shell { display: flex; justify-content: center; min-height: 100vh; min-height: 100dvh; }
+.pc-mobile-iframe { display: block; width: 100%; min-width: 375px; max-width: 458px; height: 100vh; height: 100dvh; box-sizing: border-box; overflow: visible; border: 0; background: #fff; }
+@media (max-width: 768px) {
+    .pc-mobile-iframe { max-width: 100%; min-width: 100%; }
+}
 
 
 /* 我的拼团（对齐 Java JoiningOrderList.vue：标题 / 双 Tab / 四段式卡片） */
