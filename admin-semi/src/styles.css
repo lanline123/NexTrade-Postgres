@@ -282,6 +282,15 @@ body {
   gap: 2px;
 }
 
+/* 二级栏子项禁止 flex 压缩：列表超高滚动时，分组 div 有内容撑高不能压，
+   无子项的叶子按钮（概览/营销概览等）因 .submenu-item overflow:hidden
+   自动最小高为 0，会被单独压到 0 高而看不见（2026-12-16 商城概览报告，
+   悬浮窗列表为块布局不受影响）。 */
+.submenu-list > *,
+.submenu-flyout-list > * {
+  flex-shrink: 0;
+}
+
 .submenu-item {
   width: 100%;
   height: 40px;
@@ -9426,11 +9435,15 @@ body:not([theme-mode='dark']) .app-shell.layout-default .side-footer {
   transform: rotate(90deg);
 }
 
-/* 二级叶子项：40px（现行同高），字色对齐 v6 二级行 */
+/* 二级叶子项：与二级分组行同几何（40px、margin-top 5px、padding 0 4px 0 10px、
+   500 字重），标签左缘同为 10+16+8=34px，与其他二级标题对齐 */
 .app-shell.layout-default .submenu-item-leaf {
   height: 40px;
+  margin-top: 5px;
+  padding: 0 4px 0 10px;
   color: var(--submenu-group-color);
   font-size: 14px;
+  font-weight: 500;
 }
 
 /* 三级项单列（用户更正不做双列）：35px、灰字、当前项主题色+600 无底色块 */
@@ -9537,10 +9550,14 @@ body:not([theme-mode='dark']) .app-shell.layout-default .side-footer {
   font-weight: 600;
 }
 
+/* 悬浮窗叶子项与悬浮窗分组行同几何：36px（原 40px 比分组行高 4px 不对齐）、
+   padding 0 10px、500 字重，标签左缘同为 34px */
 .submenu-flyout .submenu-item-leaf {
-  height: 40px;
+  height: 36px;
+  padding: 0 10px;
   color: var(--submenu-group-color, #222);
   font-size: 14px;
+  font-weight: 500;
 }
 
 /* 窄屏维持现行：二级菜单隐藏、图标栏（浮层仍可用） */
