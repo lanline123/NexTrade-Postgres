@@ -181,11 +181,11 @@ export default function ImPage() {
     void total;
 
     return (
-        <View className="page-content">
+        <View className="im-list-page-content">
             <TigLayout background="#f6f6f6">
                 <ImNav title={titleText} background="#f6f6f6" borderBottom={false} onReadAll={handleReadAll} />
-                <View className="content-wrapper">
-                    <View className="card system-card">
+                <View className="im-page-content-wrapper">
+                    <View className="im-page-card system-card">
                         {systemMessages.map((sys, index) => (
                             <View className="system-item" key={index} onClick={() => handleSystemClick(sys)}>
                                 <View className="icon-box">
@@ -199,17 +199,17 @@ export default function ImPage() {
                                 <View className="sys-content">
                                     <Text className="sys-title">{sys.title}</Text>
                                 </View>
-                                <View className="arrow-right" />
+                                <View className="im-page-arrow-right" />
                             </View>
                         ))}
                     </View>
-                    <View className="card chat-card">
+                    <View className="im-page-card chat-card">
                         {msgList.length > 0 &&
                             msgList.map((item: any, index: number) => (
                                 <View className="chat-item" key={index} onClick={() => handleLink(item)}>
                                     <View className="avatar-box">
                                         <Image
-                                            className="avatar"
+                                            className="im-page-avatar"
                                             src={
                                                 item.shop
                                                     ? staticResource(item.shop.shopLogo)
@@ -227,7 +227,7 @@ export default function ImPage() {
                                     <View className="chat-content">
                                         <View className="top-row">
                                             <View className="name-box">
-                                                <Text className="name">
+                                                <Text className="im-page-name">
                                                     {item.shop ? item.shop.shopTitle : baseInfo.shopTitle || t("平台自营")}
                                                 </Text>
                                                 {isOfficial(item) && <View className="official-tag">{t("官方")}</View>}
@@ -241,7 +241,7 @@ export default function ImPage() {
                                 </View>
                             ))}
                         {msgList.length === 0 && isLoadEnd && (
-                            <View className="empty-box">
+                            <View className="im-page-empty-box">
                                 <EmptyBox mode="message" text={t("暂无消息")} />
                             </View>
                         )}

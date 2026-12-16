@@ -88,7 +88,7 @@ const parseInvoiceData = (result: any) => {
 /** 表单行（对齐旧 uni-forms-item：label 宽 170rpx + 必填星号 + 错误提示） */
 function FormItem({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) {
     return (
-        <View className="form-item">
+        <View className="order-invoice-info-form-item">
             <View className="form-label">
                 {required && <Text className="is-required">*</Text>}
                 <Text className="form-label-text">{`${label}:`}</Text>
@@ -314,9 +314,9 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
             <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
-                <ScrollView scrollY className="invoice-popup-content">
+                <ScrollView scrollY className="order-invoice-info-invoice-popup-content">
                     <View className="invoice-popup-box">
-                        <View className="popup-title title">{t("发票")}</View>
+                        <View className="order-coupon-info-popup-title order-coupon-info-title">{t("发票")}</View>
                         <View className="invoice-typemenu">
                             <View
                                 className={`invoice-typemenu-item${formState.invoiceType === 1 ? " active" : ""}`}
@@ -344,47 +344,47 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
                                 <>
                                     <FormItem label={t("发票抬头")} required>
                                         <View className="item-layout">
-                                            <View className="radio-item" onClick={() => radioChange(1)}>
-                                                <View className={`radio-dot${formState.titleType === 1 ? " active" : ""}`} />
-                                                <Text className="radio-label">{t("个人")}</Text>
+                                            <View className="order-invoice-info-radio-item" onClick={() => radioChange(1)}>
+                                                <View className={`order-invoice-info-radio-dot${formState.titleType === 1 ? " active" : ""}`} />
+                                                <Text className="order-invoice-info-radio-label">{t("个人")}</Text>
                                             </View>
-                                            <View className="radio-item" onClick={() => radioChange(2)}>
-                                                <View className={`radio-dot${formState.titleType === 2 ? " active" : ""}`} />
-                                                <Text className="radio-label">{t("企业")}</Text>
+                                            <View className="order-invoice-info-radio-item" onClick={() => radioChange(2)}>
+                                                <View className={`order-invoice-info-radio-dot${formState.titleType === 2 ? " active" : ""}`} />
+                                                <Text className="order-invoice-info-radio-label">{t("企业")}</Text>
                                             </View>
                                         </View>
                                     </FormItem>
                                     {formState.titleType === 1 ? (
                                         <FormItem label={t("个人名称")} required error={errors.companyName}>
-                                            <Input className="form-input" placeholder={t("请输入个人名称")} {...inputProps("companyName")} />
+                                            <Input className="order-invoice-info-form-input" placeholder={t("请输入个人名称")} {...inputProps("companyName")} />
                                         </FormItem>
                                     ) : (
                                         <>
                                             <FormItem label={t("企业名称")} required error={errors.companyName}>
-                                                <Input className="form-input" placeholder={t("请输入企业名称")} {...inputProps("companyName")} />
+                                                <Input className="order-invoice-info-form-input" placeholder={t("请输入企业名称")} {...inputProps("companyName")} />
                                             </FormItem>
                                             <FormItem label={t("纳税人识号")} required error={errors.companyCode}>
-                                                <Input className="form-input" placeholder={t("请输入纳税人识号")} {...inputProps("companyCode")} />
+                                                <Input className="order-invoice-info-form-input" placeholder={t("请输入纳税人识号")} {...inputProps("companyCode")} />
                                             </FormItem>
                                             <FormItem label={t("单位地址")}>
-                                                <Input className="form-input" placeholder={t("请输入单位地址")} {...inputProps("companyAddress")} />
+                                                <Input className="order-invoice-info-form-input" placeholder={t("请输入单位地址")} {...inputProps("companyAddress")} />
                                             </FormItem>
                                             <FormItem label={t("单位电话")}>
-                                                <Input className="form-input" placeholder={t("请输入单位电话")} {...inputProps("companyPhone")} />
+                                                <Input className="order-invoice-info-form-input" placeholder={t("请输入单位电话")} {...inputProps("companyPhone")} />
                                             </FormItem>
                                             <FormItem label={t("开户银行")}>
-                                                <Input className="form-input" placeholder={t("请输入开户银行")} {...inputProps("companyBank")} />
+                                                <Input className="order-invoice-info-form-input" placeholder={t("请输入开户银行")} {...inputProps("companyBank")} />
                                             </FormItem>
                                             <FormItem label={t("银行账户")}>
-                                                <Input className="form-input" placeholder={t("请输入银行账户")} {...inputProps("companyAccount")} />
+                                                <Input className="order-invoice-info-form-input" placeholder={t("请输入银行账户")} {...inputProps("companyAccount")} />
                                             </FormItem>
                                         </>
                                     )}
                                     <FormItem label={t("收票人手机")}>
-                                        <Input className="form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
+                                        <Input className="order-invoice-info-form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
                                     </FormItem>
                                     <FormItem label={t("收票人邮箱")}>
-                                        <Input className="form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
+                                        <Input className="order-invoice-info-form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
                                     </FormItem>
                                 </>
                             ) : formState.invoiceType === 2 && invoiceStatus ? (
@@ -396,14 +396,14 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
                                     <ReadonlyItem label={t("开户银行")} value={formState.companyBank} />
                                     <ReadonlyItem label={t("银行账户")} value={formState.companyAccount} />
                                     <FormItem label={t("收票人手机")}>
-                                        <Input className="form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
+                                        <Input className="order-invoice-info-form-input" placeholder={t("请输入收票人手机")} {...inputProps("mobile")} />
                                     </FormItem>
                                     <FormItem label={t("收票人邮箱")}>
-                                        <Input className="form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
+                                        <Input className="order-invoice-info-form-input" placeholder={t("请输入收票人邮箱")} {...inputProps("email")} />
                                     </FormItem>
                                 </>
                             ) : (
-                                <View className="notPass">
+                                <View className="order-invoice-info-notPass">
                                     <View>
                                         {t("您还未通过增票资质申请，暂时无法开具增值税专用发票")}
                                         <Text className="notPassBtn" onClick={handleApply}>

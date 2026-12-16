@@ -13,7 +13,7 @@
 
 .header {
     padding-bottom: 20rpx;
-    .title {
+    .order-date-pop-title {
         font-size: 32rpx;
         color: #2a2a2a;
         font-weight: 600;
@@ -54,7 +54,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    &.empty {
+    &.order-date-pop-empty {
         opacity: 0;
     }
 }

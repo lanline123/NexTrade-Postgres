@@ -278,13 +278,13 @@ export default function OfflinePayment() {
                 <View className="form-card">
                     <View className="form-line">
                         <Text>{t("付款金额")}</Text>
-                        <View className="value">
+                        <View className="order-offline-payment-value">
                             <FormatPrice showText={false} isBottom={false} withExact priceData={amount} />
                         </View>
                     </View>
                     <View className="form-line" onClick={() => mode !== "detail" && setShowDatetime(true)}>
                         <Text>{t("转账时间")}</Text>
-                        <Text className={`placeholder${form.transferTime || mode === "detail" ? " selected" : ""}`}>
+                        <Text className={`order-check-placeholder${form.transferTime || mode === "product-group-buying-detail" ? " selected" : ""}`}>
                             {form.transferTime || (mode === "detail" ? "--" : t("请选择"))}
                             {mode !== "detail" && <Text className="arrow">?</Text>}
                         </Text>

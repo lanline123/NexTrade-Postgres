@@ -483,7 +483,7 @@ export default function GrouponPoster({
             <Canvas
                 id="myCanvas"
                 canvasId="myCanvas"
-                className="canvas-content"
+                className="groupon-poster-canvas-content"
                 style={{ height: `${canvasHeight}px` }}
             />
             <Popup
@@ -494,7 +494,7 @@ export default function GrouponPoster({
                 onClose={() => onChange?.(false)}
             >
                 <View
-                    className="poster-box"
+                    className="groupon-poster-poster-box"
                     style={{ height: `${canvasHeight}px` }}
                     catchMove
                     onTouchMove={(e: any) => {

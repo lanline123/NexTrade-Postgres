@@ -57,7 +57,7 @@ export default function ProductItem({ product }: Props) {
                 )}
 
                 {!isOverseas() && activityTags.length > 0 && (
-                    <View className="activity-box">
+                    <View className="order-product-item-activity-box">
                         {activityTags.map((activityItem, activityIndex) => (
                             <ActivityCard key={activityIndex} fontSize="22rpx" activityInfo={activityItem} cardType="sub" />
                         ))}

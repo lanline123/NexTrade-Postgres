@@ -94,7 +94,7 @@ export default function ImNav({
 
                         {/* 中间标题 */}
                         <View className="middle">
-                            <Text className="title line1" style={{ color: titleColor }}>
+                            <Text className="im-im-nav-title line1" style={{ color: titleColor }}>
                                 {displayTitle}
                             </Text>
                         </View>
@@ -110,7 +110,7 @@ export default function ImNav({
                 </View>
             </View>
             {/* 占位元素，防止内容被导航栏遮挡 */}
-            <View className="placeholder" style={{ paddingTop: navHeight }} />
+            <View className="im-im-nav-placeholder" style={{ paddingTop: navHeight }} />
         </View>
     );
 }

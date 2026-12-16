@@ -626,7 +626,7 @@ export default function Pay() {
     return (
         <TigLayout title={navbarTitle}>
             {loading && (
-                <View className="page-loading">
+                <View className="order-pay-page-loading">
                     <View className="ico" />
                 </View>
             )}
@@ -676,13 +676,13 @@ export default function Pay() {
 
                     {Number(order.payTypeId) !== 3 ? (
                         // 旧 tig-fixed-placeholder + tig-button（已收敛到公共组件）
-                        <View className="btn-box pay-fixed-footer">
+                        <View className="order-pay-btn-box order-cashier-pay-fixed-footer">
                             <TigButton disabled={paymentDisabled} onClick={handlePay}>
                                 {paymentDisabled ? t("支付中...") : t("立即支付")}
                             </TigButton>
                         </View>
                     ) : (
-                        <View className="offline-pay-footer pay-fixed-footer">
+                        <View className="offline-pay-footer order-cashier-pay-fixed-footer">
                             <TigButton onClick={goOfflinePaymentConfirm}>{t("付款完成")}</TigButton>
                         </View>
                     )}

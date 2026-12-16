@@ -63,7 +63,7 @@ export default function Offline({ offlinePaymentList }: Props) {
     const activeContent = activeField ? ((offlinePaymentList as any)?.[activeField] ?? "") : "";
 
     return (
-        <View className="offline-warp">
+        <View className="order-offline-offline-warp">
             <View className={`offline-menu ${enabledPaymentTypes.length > 1 ? "" : "single-menu"}`}>
                 {paymentTypeMap.map((item) =>
                     isEnabled(item.field as keyof OfflinePaymentList) ? (

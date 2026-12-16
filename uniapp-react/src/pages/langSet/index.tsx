@@ -154,7 +154,7 @@ export default function LangSet() {
 
             {/* 旧 tig-popup v-model:show :z-index="9999"（up-popup 默认带右上角关闭）→ NutUI Popup */}
             <Popup visible={showLang} position="bottom" zIndex={9999} closeable={false} onClose={() => setShowLang(false)} style={{ backgroundColor: "#fff" } as any}>
-                <View className="lang-content">
+                <View className="lang-set-lang-content">
                     <View className="u-popup__content__close" onClick={() => setShowLang(false)}>
                         <View className="u-icon__icon">
                             <Text>×</Text>
@@ -209,7 +209,7 @@ export default function LangSet() {
                 onClose={() => setShowCurrency(false)}
                 style={{ backgroundColor: "#fff" } as any}
             >
-                <View className="lang-content">
+                <View className="lang-set-lang-content">
                     <View className="u-popup__content__close" onClick={() => setShowCurrency(false)}>
                         <View className="u-icon__icon">
                             <Text>×</Text>

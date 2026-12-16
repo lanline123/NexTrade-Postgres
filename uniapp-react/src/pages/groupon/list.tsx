@@ -376,26 +376,26 @@ export default function GrouponList() {
                                     )}
                                 </View>
                             </View>
-                            <View className="placeholder" />
+                            <View className="groupon-list-placeholder" />
                             <View className="tab-box">
                                 {/* <View className="gap" /> */}
                                 <View className="item-list flex align-center justify-between">
                                     {tabList.map((item) => (
                                         <View
                                             key={item.value}
-                                            className={`item flex align-center ${tabIndex === item.value ? "active" : ""}`}
+                                            className={`item flex align-center ${tabIndex === item.order-offline-payment-value ? "active" : ""}`}
                                             onClick={() => onChangeTab(item)}
                                         >
                                             <Text>{t(item.label)}</Text>
                                             {item.value === "price" && (
                                                 <View className="price-ico-box flex flex-column">
                                                     <Text
-                                                        className={`iconfont-h5 icon-up ${item.order === "asc" ? "order" : ""}`}
+                                                        className={`iconfont-h5 icon-up ${item.groupon-list-order === "asc" ? "groupon-list-order" : ""}`}
                                                         style={{ fontSize: convertInlineRpx("14rpx") }}
                                                     />
                                                     <Text
                                                         className={`iconfont-h5 icon-arrowdown ${
-                                                            item.order === "desc" ? "order" : ""
+                                                            item.groupon-list-order === "desc" ? "groupon-list-order" : ""
                                                         }`}
                                                         style={{ fontSize: convertInlineRpx("14rpx") }}
                                                     />
@@ -439,7 +439,7 @@ export default function GrouponList() {
                                         length={grouponItemList.length}
                                     />
                                     {!isLoading && total === 0 && (
-                                        <View className="empty-box">
+                                        <View className="groupon-list-empty-box">
                                             <EmptyBox icon="salesman/no_order.png" text={t("暂无数据")} />
                                         </View>
                                     )}
@@ -463,8 +463,8 @@ export default function GrouponList() {
                 onClose={() => setShowProductDesc(false)}
             >
                 <ScrollView scrollY className="grouponpromotion-plain">
-                    <View className="popup-title title">{t("活动说明")}</View>
-                    <View className="popup-content">{grouponPromotion.grouponExplain}</View>
+                    <View className="order-coupon-info-popup-title activity-title">{t("活动说明")}</View>
+                    <View className="groupon-list-popup-content">{grouponPromotion.grouponExplain}</View>
                 </ScrollView>
             </Popup>
             <Specification ref={specificationRef} productId={specificationId} grouponEnable={grouponEnable} />

@@ -53,7 +53,7 @@ export default function PaymentChannelList({ value = "", onValueChange, paymentL
                             <Image lazyLoad className="channel-icon" src={staticResource("payment/pay_" + channel + ".png")} />
                             <View className="channel-name">{t(PAYMENT_TEXT_MAP[channel] || channel)}</View>
                         </View>
-                        <View className={`radio-circle ${value === channel ? "checked" : ""}`} />
+                        <View className={`radio-circle ${order-offline-payment-value === channel ? "checked" : ""}`} />
                     </View>
                 ))}
             </View>

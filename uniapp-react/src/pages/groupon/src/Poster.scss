@@ -1,5 +1,5 @@
 /* 自旧 pages/groupon/src/poster.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped、:deep 平铺） */
-.my-canvas-box {
+.groupon-poster-my-canvas-box {
     width: 100vw;
     height: 100vh;
     position: fixed;
@@ -19,7 +19,7 @@
     text-align: center;
 }
 
-.canvas-content {
+.groupon-poster-canvas-content {
     width: 500rpx;
     // height: 900rpx;
     // background-color: #ffffff;
@@ -28,7 +28,7 @@
     left: -19998rpx;
 }
 
-.poster-box {
+.groupon-poster-poster-box {
     width: 500rpx;
     height: 900rpx;
     border-radius: 20rpx;

@@ -126,9 +126,9 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
 
             <Popup position="bottom" round closeable visible={showPoints} onClose={() => setShowPoints(false)} style={{ backgroundColor: "#f5f5f5" } as any}>
                 <View className="points-popup">
-                    <View className="popup-title">{t(configIntegralName)}</View>
+                    <View className="order-coupon-info-popup-title">{t(configIntegralName)}</View>
                     <View className="form-usePoints">
-                        <View className="form-item">
+                        <View className="order-invoice-info-form-item">
                             <View className="form-item-label">
                                 {t("使用")}
                                 {configIntegralName}

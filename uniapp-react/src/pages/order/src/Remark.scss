@@ -46,7 +46,7 @@
     }
 }
 
-.popup-content {
+.order-remark-popup-content {
     height: 80vh;
     padding: 30rpx;
 
@@ -60,7 +60,7 @@
 }
 
 /* 旧 :deep(.u-textarea) → Taro Textarea 等价样式 */
-.remark-textarea {
+.order-remark-remark-textarea {
     padding: 10rpx;
     height: 300rpx;
     width: 100%;
@@ -70,7 +70,7 @@
 }
 
 /* 旧 up-textarea count 字数统计（uview 内置右下角 n/maxlength）等价补充样式 */
-.textarea-count {
+.order-remark-textarea-count {
     display: block;
     text-align: right;
     font-size: 22rpx;

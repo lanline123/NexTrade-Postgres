@@ -127,7 +127,7 @@ export default function DeliveryTypeCard({
             <View className="card-box">
                 {deliveryType === 1 || deliveryType === 3 ? (
                     <View
-                        className="address-box card"
+                        className="address-box order-delivery-type-card-card"
                         onClick={() =>
                             handleLink(
                                 deliveryType === 3 && shopIds && shopIds.length > 0

@@ -100,7 +100,7 @@
     }
 }
 
-.placeholder {
+.groupon-list-placeholder {
     // height: 699rpx;
 }
 
@@ -151,7 +151,7 @@
             color: #c3c0c0 !important;
         }
 
-        .order {
+        .groupon-list-order {
             color: var(--general) !important;
         }
     }
@@ -183,12 +183,12 @@
     height: 60vh;
     padding-top: 20rpx;
 
-    .popup-content {
+    .groupon-list-popup-content {
         padding: 30rpx;
     }
 }
 
-.empty-box {
+.groupon-list-empty-box {
     display: flex;
     align-items: center;
     justify-content: center;

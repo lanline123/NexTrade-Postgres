@@ -110,7 +110,7 @@ export default function PickupTime({ shippingType: _shippingType, timeList = [],
     return (
         <Popup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
             <View className="pickuptime-popup">
-                <View className="popup-title">{t("请选择自提时间")}</View>
+                <View className="order-coupon-info-popup-title">{t("请选择自提时间")}</View>
                 <View className="pickuptime-content">
                     <View className="pickuptime-menu">
                         {list[0] && list[0].length > 0 && (

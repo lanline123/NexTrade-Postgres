@@ -334,7 +334,7 @@ export default function Animation(_props: {}, ref?: any) {
     });
 
     return (
-        // 旧 <canvas id="myCanvas" class="canvas-content" hidpi canvas-id="myCanvas">
-        <Canvas id="myCanvas" canvasId="myCanvas" className="canvas-content" onError={handleCanvasError} />
+        // 旧 <canvas id="myCanvas" class="order-animation-canvas-content" hidpi canvas-id="myCanvas">
+        <Canvas id="myCanvas" canvasId="myCanvas" className="order-animation-canvas-content" onError={handleCanvasError} />
     );
 }

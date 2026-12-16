@@ -463,7 +463,7 @@ export default function Member() {
                                                 />
                                             </View>
                                             <View className="text">
-                                                <View className="name" onClick={handleLogin}>
+                                                <View className="member-name" onClick={handleLogin}>
                                                     {isOverseasSkin ? t("登录") : t("登录/注册")}
                                                 </View>
                                                 {isOverseasSkin ? <View className="desc">{t("为了获得最佳体验")}</View> : null}
@@ -479,7 +479,7 @@ export default function Member() {
                                             <View className="text">
                                                 {isOverseasSkin ? (
                                                     <>
-                                                        <View className="name line1">{userInfo.nickname || userInfo.username}</View>
+                                                        <View className="member-name line1">{userInfo.nickname || userInfo.username}</View>
                                                         {userInfo.rankName ? (
                                                             <View className="logo" onClick={() => goRankPages("/pages/user/levelCenter/index")}>
                                                                 <Text>{t(userInfo.rankName)}</Text>
@@ -494,7 +494,7 @@ export default function Member() {
                                                                     <TigAuthBadge verified={!!userInfo.isCompanyAuth} />
                                                                 </View>
                                                             ) : null}
-                                                            <View className="name line1">{userInfo.nickname || userInfo.username}</View>
+                                                            <View className="member-name line1">{userInfo.nickname || userInfo.username}</View>
                                                             {userInfo?.showSign ? (
                                                                 <View className="acea-row qiandao" onClick={() => goPages("/pages/user/sign/index")}>
                                                                     <View className="iconfont icon-qiandao" />
@@ -556,7 +556,7 @@ export default function Member() {
                                         {hasToken ? (
                                             <>
                                                 <View className="list-group my-order overseas-order">
-                                                    <View className="title acea-row row-between-wrapper">
+                                                    <View className="member-title acea-row row-between-wrapper">
                                                         <View className="order-title">{t("订单")}</View>
                                                         <View className="more" onClick={() => goPages("/pages/user/order/list")}>
                                                             <View>{t("查看更多")}</View>
@@ -565,21 +565,21 @@ export default function Member() {
                                                     </View>
                                                     <View className="wrap">
                                                         <View className="li" onClick={() => goPages("/pages/user/order/list?type=awaitPay")}>
-                                                            <View className="content">
+                                                            <View className="member-content">
                                                                 {Number(orderNum.awaitPay) > 0 ? <View className="num">{orderNum.awaitPay}</View> : null}
                                                                 <View className="icon iconfont-h5 icon-a-pending-payment" />
                                                                 <View className="txt">{t("待付款")}</View>
                                                             </View>
                                                         </View>
                                                         <View className="li" onClick={() => goPages("/pages/user/order/list?type=awaitReceived")}>
-                                                            <View className="content">
+                                                            <View className="member-content">
                                                                 {Number(orderNum.awaitReceived) > 0 ? <View className="num">{orderNum.awaitReceived}</View> : null}
                                                                 <View className="icon iconfont-h5 icon-dadao" />
                                                                 <View className="txt">{t("进行中")}</View>
                                                             </View>
                                                         </View>
                                                         <View className="li" onClick={() => goPages("/pages/user/order/list?type=awaitComment")}>
-                                                            <View className="content">
+                                                            <View className="member-content">
                                                                 <View className="icon iconfont-h5 icon-complete" />
                                                                 <View className="txt">{t("已完成")}</View>
                                                             </View>
@@ -623,7 +623,7 @@ export default function Member() {
                                 ) : (
                                     <>
                                         <View className="list-group my-order">
-                                            <View className="title acea-row row-between-wrapper">
+                                            <View className="member-title acea-row row-between-wrapper">
                                                 <View>{t("我的订单")}</View>
                                                 <View className="more" onClick={() => goPages("/pages/user/order/list")}>
                                                     <View>{t("全部订单")}</View>
@@ -654,7 +654,7 @@ export default function Member() {
                                         </View>
 
                                         <View className="list-group my-wallet">
-                                            <View className="title acea-row row-between-wrapper">
+                                            <View className="member-title acea-row row-between-wrapper">
                                                 <View>{t("我的钱包")}</View>
                                                 <View className="more" onClick={() => goPages("/pages/user/account/index")}>
                                                     <View>{t("进入钱包")}</View>

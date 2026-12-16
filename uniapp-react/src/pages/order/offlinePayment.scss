@@ -62,7 +62,7 @@
     font-size: 28rpx;
 }
 
-.value,
+.order-offline-payment-value,
 .line-input {
     margin-left: auto;
     text-align: right;
@@ -76,12 +76,12 @@
     padding-left: 20rpx;
 }
 
-.placeholder {
+.order-offline-payment-placeholder {
     margin-left: auto;
     color: #aaa;
 }
 
-.placeholder.selected {
+.order-offline-payment-placeholder.selected {
     color: #333;
 }
 

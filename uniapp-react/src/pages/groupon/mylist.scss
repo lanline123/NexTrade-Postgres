@@ -1,5 +1,5 @@
 /* 自旧 pages/groupon/mylist.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped、:deep 平铺） */
-.placeholder {
+.groupon-mylist-placeholder {
     height: 88rpx;
 }
 
@@ -25,7 +25,7 @@
  * :active-style="{ padding: '0 10rpx', fontWeight: 'bold', color: '#1A1A1A' }"
  * :inactive-style="{ padding: '0 10rpx' }" :scrollable="false"
  */
-.order-menu {
+.groupon-mylist-order-menu {
     display: flex;
     align-items: center;
     height: 100%;
@@ -188,7 +188,7 @@
     }
 }
 
-.empty-box {
+.groupon-mylist-empty-box {
     display: flex;
     align-items: center;
     justify-content: center;

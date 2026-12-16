@@ -1,9 +1,9 @@
 /* 自旧 pages/product/comment.vue <style lang="scss" scoped> 原样拷出（去 scoped） */
-.product-comment-card {
+.product-comment-product-comment-card {
     background-color: #fff;
     padding: 20rpx 20rpx 0 20rpx;
     border-top: 1rpx solid #eee;
-    .comment-item {
+    .product-comment-comment-item {
         border-bottom: 1rpx solid #eee;
         padding-bottom: 20rpx;
         padding-top: 20rpx;
@@ -104,7 +104,7 @@
         }
     }
 }
-.loading-box {
+.product-comment-loading-box {
     padding: 30rpx;
     font-size: 24rpx;
 }

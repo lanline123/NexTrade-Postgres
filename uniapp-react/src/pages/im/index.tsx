@@ -1443,12 +1443,12 @@ export default function ImIndex() {
             return (
                 <View className={`chat-item${enteringClass ? ` ${enteringClass}` : ""}`} key={key}>
                     <View className="im-goods-card">
-                        <View className="content">
+                        <View className="im-content">
                             <View className="pic">
                                 <TigImage mode="widthFix" src={pickPic(item)} />
                             </View>
                             <View className="desc">
-                                <View className="title">{t(item.productName)}</View>
+                                <View className="im-title">{t(item.productName)}</View>
                                 <View className="price">
                                     <FormatPrice
                                         fontStyle={{ fontSize: "32rpx" }}
@@ -1459,7 +1459,7 @@ export default function ImIndex() {
                                 </View>
                             </View>
                         </View>
-                        <View className="line" />
+                        <View className="im-line" />
                         <View className="send" onClick={() => sendGoods(item)}>
                             {t("发送宝贝")}
                         </View>
@@ -1782,19 +1782,19 @@ export default function ImIndex() {
                         <View className="file-inputer-plugin">
                             <View className="pic-item plugin-item" onClick={chooseMediaFile}>
                                 <View className="photo icon" style={{ backgroundImage: goodspicBg }} />
-                                <Text className="title">{t("相册")}</Text>
+                                <Text className="im-title">{t("相册")}</Text>
                             </View>
                             <View className="camera-item plugin-item" onClick={chooseCamera}>
                                 <View className="photo icon camera-icon">
                                     <View className="camera-icon-body" />
                                 </View>
-                                <Text className="title">{t("拍照")}</Text>
+                                <Text className="im-title">{t("拍照")}</Text>
                             </View>
                             <View className="order-item plugin-item" onClick={() => openOrderPicker()}>
                                 <View className="photo icon order-icon">
                                     <View className="order-icon-paper" />
                                 </View>
-                                <Text className="title">{t("订单")}</Text>
+                                <Text className="im-title">{t("订单")}</Text>
                             </View>
                         </View>
                     </View>

@@ -44,7 +44,7 @@
     overflow: hidden;
     background-color: #fff;
 
-    .popup-title {
+    .order-coupon-info-popup-title {
         font-size: 30rpx;
         font-weight: bold;
         padding: 30rpx 0 20rpx;
@@ -96,7 +96,7 @@
     height: 300rpx;
 }
 
-.coupon-box {
+.order-coupon-info-coupon-box {
     display: flex;
     flex-direction: column;
     gap: 20rpx;
@@ -144,7 +144,7 @@
                     min-width: 70rpx;
                 }
 
-                .title {
+                .order-coupon-info-title {
                     font-weight: bold;
                     font-size: 28rpx;
                     overflow: hidden; /* 隐藏超出 div 元素的内容 */
@@ -283,6 +283,6 @@
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.coupon-box .coupon-item .right .right-1 .zhe {
+.order-coupon-info-coupon-box .coupon-item .right .right-1 .zhe {
     self-align: end;
 }

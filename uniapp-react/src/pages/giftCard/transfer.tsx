@@ -119,7 +119,7 @@ export default function GiftCardTransfer() {
                 {loading ? <TigLoadingPage /> : null}
                 {!loading && !loadFailed ? (
                     <>
-                        <View className="bg" />
+                        <View className="gift-card-exchange-bg" />
                         <View className="gift-card-container">
                             <View className="card-info">
                                 <View className="card-wrapper">
@@ -128,9 +128,9 @@ export default function GiftCardTransfer() {
                             </View>
                             <View className="use-step group">
                                 <View className="use-step-header group-header">
-                                    <View className="line left" />
+                                    <View className="gift-card-transfer-line left" />
                                     <View className="group-title">{t("使用方法")}</View>
-                                    <View className="line right" />
+                                    <View className="gift-card-transfer-line right" />
                                 </View>
                                 <View className="use-step-content">
                                     <View className="use-step-item step-1">
@@ -171,9 +171,9 @@ export default function GiftCardTransfer() {
                             {giftCardInfo?.giftCardProducts?.length ? (
                                 <View className="products group">
                                     <View className="group-header">
-                                        <View className="line left" />
+                                        <View className="gift-card-transfer-line left" />
                                         <View className="group-title">{t("兑换商品")}</View>
-                                        <View className="line right" />
+                                        <View className="gift-card-transfer-line right" />
                                     </View>
                                     <View className="group-sub-header">{t("该兑换卡可兑换商品")}</View>
                                     <View className="product-box">
@@ -187,9 +187,9 @@ export default function GiftCardTransfer() {
                             ) : null}
                             <View className="exchange-flow group">
                                 <View className="group-header">
-                                    <View className="line left" />
+                                    <View className="gift-card-transfer-line left" />
                                     <View className="group-title">{t("兑换流程")}</View>
-                                    <View className="line right" />
+                                    <View className="gift-card-transfer-line right" />
                                 </View>
                                 <View className="group-sub-header">{t("该兑换卡可兑换商品")}</View>
                                 <View className="flows">
@@ -234,7 +234,7 @@ export default function GiftCardTransfer() {
                                 </View>
                             </View>
                             <FixedPlaceholder height="104rpx" backgroundColor="#fff">
-                                <View className="order-info-btn">
+                                <View className="gift-card-transfer-order-info-btn">
                                     <View className="order-info-btn-box">
                                         <TigButton2
                                             className="btn"

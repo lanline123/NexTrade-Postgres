@@ -86,7 +86,7 @@
     font-size: 24rpx;
 }
 
-.login-root-MjI4MnJhdHQ .wechat-login-box .wechat-login-dtit .line {
+.login-root-MjI4MnJhdHQ .wechat-login-box .wechat-login-dtit .login-base-login-line {
     display: inline-block;
     border-bottom: 1rpx solid #999;
     height: 30rpx;
@@ -97,7 +97,7 @@
     z-index: 1;
 }
 
-.login-root-MjI4MnJhdHQ .wechat-login-box .wechat-login-dtit .line2 {
+.login-root-MjI4MnJhdHQ .wechat-login-box .wechat-login-dtit .login-base-login-line2 {
     left: auto;
     right: -60rpx;
 }
@@ -162,7 +162,7 @@
     display: flex;
 }
 
-.login-root-MjI4MnJhdHQ .placeholder {
+.login-root-MjI4MnJhdHQ .login-base-login-placeholder {
     font-size: 28rpx;
     font-weight: normal;
     // 未配置装修时回退浅灰占位色，避免变量失效被继承成输入框深色（老用户零变化）
@@ -192,7 +192,7 @@
     line-height: 1.5;
 }
 
-.login-root-MjI4MnJhdHQ .wechat-login-warp .btn2-css3 {
+.login-root-MjI4MnJhdHQ .wechat-login-warp .login-base-login-btn2-css3 {
     width: 100%;
     height: 90rpx;
     line-height: 90rpx;
@@ -317,7 +317,7 @@
     font-size: 24rpx;
 }
 
-.login-root-MjI4MnJhdHQ .btns-box .login-dtit .line {
+.login-root-MjI4MnJhdHQ .btns-box .login-dtit .login-base-login-line {
     display: inline-block;
     border-bottom: 1rpx solid var(--login-divider, #ddd);
     height: 30rpx;
@@ -328,7 +328,7 @@
     z-index: 1;
 }
 
-.login-root-MjI4MnJhdHQ .btns-box .login-dtit .line2 {
+.login-root-MjI4MnJhdHQ .btns-box .login-dtit .login-base-login-line2 {
     left: auto;
     right: -250rpx;
 }
@@ -534,7 +534,7 @@
                 color: var(--login-input, #333);
             }
 
-            .placeholder,
+            .login-base-login-placeholder,
             .text .weui-input::placeholder {
                 color: var(--login-placeholder, #dadada);
             }
@@ -624,7 +624,7 @@
 }
 
 /* 原 tig-button（loading/disabled/主按钮）按视觉等价补充的类（TODO(MIGRATION)：随公共 tig-button 统一替换） */
-.login-root-MjI4MnJhdHQ .login-page .btn2-css3 {
+.login-root-MjI4MnJhdHQ .login-page .login-base-login-btn2-css3 {
     width: 100%;
     height: 90rpx;
     line-height: 90rpx;
@@ -679,7 +679,7 @@
 }
 
 /* 主按钮：原版新版为轻量胶囊（高 40px、14px、全圆角）；颜色仍取租户主题与装修配置。 */
-.login-root-MjI4MnJhdHQ .login-page .btn2-css3 {
+.login-root-MjI4MnJhdHQ .login-page .login-base-login-btn2-css3 {
     height: auto;
     line-height: normal;
     padding: 0;

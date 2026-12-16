@@ -156,7 +156,7 @@ export default function DatePop({ multiple = false, maxSelect = 1, defaultSelect
         <Popup position="bottom" round closeable visible={show} zIndex={999} onClose={handlePopupClose} style={{ backgroundColor: "#fff" } as any}>
             <View className="datepop">
                 <View className="header">
-                    <View className="title">{displayTitle}</View>
+                    <View className="order-coupon-info-title">{displayTitle}</View>
                     <View className="sub">
                         <Text className="month">{monthLabel}</Text>
                         {multiple && (
@@ -178,8 +178,8 @@ export default function DatePop({ multiple = false, maxSelect = 1, defaultSelect
 
                 <View className="grid">
                     {calendarCells.map((cell, idx) => (
-                        <View key={idx} className={`cell ${cell.isEmpty ? "empty" : ""}`} onClick={() => handleCellClick(cell)}>
-                            {!cell.isEmpty && <View className={`day ${isSelected(cell.value) ? "selected" : ""} ${cell.isToday ? "today" : ""}`}>{cell.text}</View>}
+                        <View key={idx} className={`cell ${cell.isEmpty ? "order-date-pop-empty" : ""}`} onClick={() => handleCellClick(cell)}>
+                            {!cell.isEmpty && <View className={`day ${isSelected(cell.order-offline-payment-value) ? "selected" : ""} ${cell.isToday ? "today" : ""}`}>{cell.text}</View>}
                         </View>
                     ))}
                 </View>

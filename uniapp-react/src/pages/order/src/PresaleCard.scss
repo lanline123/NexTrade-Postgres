@@ -1,5 +1,5 @@
 /* 自旧 pages/order/src/presaleCard.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-.presale-box {
+.order-presale-card-presale-box {
     padding-top: 30rpx;
 
     .presale-flow {
@@ -47,7 +47,7 @@
                 .dot {
                     background-color: var(--general);
                 }
-                .line {
+                .order-presale-card-line {
                     background-color: var(--general);
                 }
             }
@@ -62,7 +62,7 @@
                 z-index: 1;
             }
 
-            .line {
+            .order-presale-card-line {
                 width: 3rpx;
                 background-color: #ebedf0;
                 position: absolute;
@@ -124,7 +124,7 @@
     border-radius: 18rpx 18rpx 0 0;
     overflow: hidden;
 
-    .popup-content {
+    .order-presale-card-popup-content {
         padding: 0 30rpx 30rpx;
         display: flex;
         flex-direction: column;

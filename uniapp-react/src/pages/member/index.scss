@@ -93,7 +93,7 @@
     .text {
         margin-left: 24rpx;
     }
-    .name {
+    .member-name {
         font-size: 32rpx;
         color: #1a1a1a;
     }
@@ -114,7 +114,7 @@
     padding-left: 32rpx !important;
     padding-right: 32rpx !important;
 }
-.user .user_header.overseas-user-header .picTxt .text .name {
+.user .user_header.overseas-user-header .picTxt .text .member-name {
     font-size: 32rpx;
     width: auto;
 }
@@ -150,7 +150,7 @@
     padding-left: 0;
     padding-right: 0;
 }
-.user.overseas-legacy .overseas-order .title,
+.user.overseas-legacy .overseas-order .member-title,
 .user.overseas-legacy .overseas-order .wrap,
 .user.overseas-legacy .overseas-other-menu {
     padding-left: 0;
@@ -162,7 +162,7 @@
 .user.overseas-legacy .overseas-order {
     margin: 0;
 }
-.user.overseas-legacy .overseas-order .title {
+.user.overseas-legacy .overseas-order .member-title {
     font-size: 30rpx;
 }
 .user.overseas-legacy .overseas-order .more {
@@ -189,20 +189,20 @@
     background: #f5f6fa;
     border-radius: 16rpx;
 }
-.overseas-order .wrap .li .content {
+.overseas-order .wrap .li .member-content {
     position: relative;
     color: #1a1a1a;
 }
-.overseas-order .wrap .li .content .icon {
+.overseas-order .wrap .li .member-content .icon {
     font-size: 40rpx;
 }
-.overseas-order .wrap .li .content .txt {
+.overseas-order .wrap .li .member-content .txt {
     display: block;
     margin-top: 24rpx;
     font-size: 30rpx;
     font-weight: 500;
 }
-.overseas-order .wrap .li .content .num {
+.overseas-order .wrap .li .member-content .num {
     position: absolute;
     top: 25rpx;
     left: 108rpx;
@@ -299,7 +299,7 @@
     min-width: 0;
     margin-left: 24rpx;
 }
-.user .user_header .picTxt .text .name {
+.user .user_header .picTxt .text .member-name {
     font-size: 28rpx;
     width: 240rpx;
 }
@@ -326,7 +326,7 @@
     width: 100%;
 }
 /* 名字占据左侧，签到 / 设置图标推到右侧成组 */
-.user .user_header .picTxt .text .member-profile-info .name {
+.user .user_header .picTxt .text .member-profile-info .member-name {
     width: auto;
     max-width: 240rpx;
     margin-right: auto;
@@ -400,20 +400,20 @@
 .user .user_wrapper .legacy-account {
     margin-top: -20rpx;
 }
-.user .user_wrapper .title {
+.user .user_wrapper .member-title {
     height: 88rpx;
     padding: 0 30rpx;
     font-size: 26rpx;
     font-weight: bold;
 }
-.user .user_wrapper .title .more {
+.user .user_wrapper .member-title .more {
     display: flex;
     align-items: center;
     font-size: 22rpx;
     color: #999999;
     font-weight: normal;
 }
-.user .user_wrapper .title .more .iconfont {
+.user .user_wrapper .member-title .more .iconfont {
     font-size: 24rpx;
     padding-top: 4rpx;
 }
@@ -482,7 +482,7 @@
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.user.overseas-legacy .overseas-order .wrap .li .content .txt {
+.user.overseas-legacy .overseas-order .wrap .li .member-content .txt {
     padding: 0;
 }
 .user .user_header .picTxt .text .member {
@@ -495,17 +495,17 @@
     display: inline-block;
     margin-top: 10rpx;
 }
-.user.overseas-legacy .overseas-order .wrap .li .content .num {
+.user.overseas-legacy .overseas-order .wrap .li .member-content .num {
     line-height: normal;
 }
 
 /* 补回海外旧皮肤对通用规则的覆盖（Java member/index.vue 同选择器、同数值）。 */
-.user.overseas-legacy .overseas-order .wrap .li .content .icon.iconfont-h5 {
+.user.overseas-legacy .overseas-order .wrap .li .member-content .icon.iconfont-h5 {
     font-size: 40rpx;
 }
-.user.overseas-legacy .overseas-order .wrap .li .content {
+.user.overseas-legacy .overseas-order .wrap .li .member-content {
     position: static;
 }
-.user.overseas-legacy .overseas-order .wrap .li .content .num {
+.user.overseas-legacy .overseas-order .wrap .li .member-content .num {
     background-color: #2f2f34;
 }

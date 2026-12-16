@@ -147,7 +147,7 @@ export default function GrouponMyList() {
             <View className="groupon">
                 <View className="groupon-menu">
                     {/* 旧 up-tabs（v-model:current + line-color/line-width/line-height + active/inactive-style）以基础组件自绘 */}
-                    <View className="order-menu badgecolor">
+                    <View className="groupon-mylist-order-menu badgecolor">
                         {menuList.map((item, index) => (
                             <View
                                 key={item.value}
@@ -160,7 +160,7 @@ export default function GrouponMyList() {
                         ))}
                     </View>
                 </View>
-                <View className="placeholder" />
+                <View className="groupon-list-placeholder" />
                 <View className="groupon-list">
                     {grouponRecordList.map((item, index) => (
                         <View
@@ -175,7 +175,7 @@ export default function GrouponMyList() {
                                     </View>
                                     <View className="groupon-info">
                                         <View className="flex flex-column main-info">
-                                            <View className="groupon-tit line2">{item.productName}</View>
+                                            <View className="groupon-tit groupon-groupon-item-line2">{item.productName}</View>
                                             <View className="detail-group">
                                                 <Text className="btn">
                                                     {item.minGroupNum}
@@ -263,7 +263,7 @@ export default function GrouponMyList() {
                     ))}
                 </View>
                 {!isLoading && total === 0 && (
-                    <View className="empty-box">
+                    <View className="groupon-list-empty-box">
                         <EmptyBox icon="salesman/no_order.png" text={t("暂无数据")} />
                     </View>
                 )}

@@ -68,8 +68,8 @@ export default function ShippingFeePop({ show = false, onShowChange, storeShippi
     return (
         <Popup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
             <ScrollView scrollY className="popup-container">
-                <View className="popup-title">{t(shippingRuleTitle)}</View>
-                <View className="popup-content">
+                <View className="order-coupon-info-popup-title">{t(shippingRuleTitle)}</View>
+                <View className="order-presale-card-popup-content">
                     {Object.entries(formatstoreShippingRule).map(([key, value]: any) => (
                         <View className="shippingfee-item" key={key}>
                             <View className="store-title"> {`${value?.shopTitle}${ruleTitleSuffix}`}</View>

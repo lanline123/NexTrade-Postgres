@@ -448,7 +448,7 @@ export default function Cashier() {
                     </View>
 
                     {/* 底部重新支付：旧 tig-fixed-placeholder + tig-button → 固定底栏 View */}
-                    <View className="cashier-footer pay-fixed-footer">
+                    <View className="cashier-footer order-cashier-pay-fixed-footer">
                         <View
                             className={`pay-btn pay-submit-btn ${paymentDisabled || payExpired || !paymentType ? "is-disabled" : ""}`}
                             onClick={handlePay}

@@ -41,20 +41,20 @@ export default function Remark({ value = "", onValueChange }: Props) {
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
             <Popup position="bottom" round closeable visible={showPopup} onClose={() => setShowPopup(false)} style={{ backgroundColor: "#fff" } as any}>
-                <View className="popup-content">
+                <View className="order-presale-card-popup-content">
                     <View className="popup-content-title">{t("备注")}</View>
                     <View>
                         {/* 旧 up-textarea（maxlength 250 + count）→ Taro Textarea + 等价字数统计
                             （本版 Taro Textarea 无 count prop，统计按 uview「n/250」样式补齐） */}
                         <Textarea
-                            className="remark-textarea"
+                            className="order-remark-remark-textarea"
                             value={value}
                             maxlength={250}
                             placeholder={t("备注建议提前协商（250字以内）")}
                             placeholderStyle={convertInlineRpx("background-color:#FAFAFA;padding:0;color:#9A9A9A;font-size:24rpx")}
                             onInput={(e) => onValueChange?.(e.detail.value)}
                         />
-                        <Text className="textarea-count">
+                        <Text className="order-remark-textarea-count">
                             {value.length}/250
                         </Text>
                     </View>

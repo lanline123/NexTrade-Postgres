@@ -1,5 +1,5 @@
 /* 自旧 pages/im/page.vue 的 <style scoped lang="scss"> 逐条拷入（去 scoped） */
-.page-content {
+.im-page-page-content {
     min-height: 100vh;
     width: 100%;
     background-color: #f6f6f6;
@@ -21,7 +21,7 @@
     }
 }
 
-.content-wrapper {
+.im-page-content-wrapper {
     padding: 20rpx 0 0;
     display: flex;
     flex-direction: column;
@@ -29,7 +29,7 @@
     box-sizing: border-box;
 }
 
-.card {
+.im-page-card {
     background: #fff;
     overflow: hidden;
     margin-bottom: 20rpx;
@@ -97,7 +97,7 @@
         position: relative;
         flex-shrink: 0;
 
-        .avatar {
+        .im-page-avatar {
             width: 100%;
             height: 100%;
             border-radius: 50%;
@@ -126,7 +126,7 @@
                 overflow: hidden;
                 margin-right: 20rpx;
 
-                .name {
+                .im-page-name {
                     font-size: 30rpx;
                     color: #1e1e1e;
                     font-weight: 500;
@@ -170,7 +170,7 @@
     }
 }
 
-.empty-box {
+.im-page-empty-box {
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -228,7 +228,7 @@
 }
 
 /* 旧 <u-icon name="arrow-right" color="#333333" size="16" /> 自绘 */
-.arrow-right {
+.im-page-arrow-right {
     width: 16rpx;
     height: 16rpx;
     margin-left: 12rpx;

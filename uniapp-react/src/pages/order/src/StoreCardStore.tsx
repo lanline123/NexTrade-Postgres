@@ -334,7 +334,7 @@ export default function StoreCardStore({
     return (
         <>
             {cartList.map((item, index) => (
-                <View key={index} className="store-card">
+                <View key={index} className="order-store-card-store-card">
                     {item.isNotReachMinOrderAmount && (
                         <View className="card-tip">
                             <Text className="iconfont-h5 icon-tishi" />
@@ -359,14 +359,14 @@ export default function StoreCardStore({
                                             <TigImage src={subItem.picThumb} />
                                         </View>
                                         <View className="store-card-item-content-right">
-                                            <View className="store-card-item-content-right-title line2">{subItem.productName}</View>
+                                            <View className="store-card-item-content-right-title order-store-card-line2">{subItem.productName}</View>
                                             {hasSkuText(subItem.skuData) && (
-                                                <View className="sku-card">
+                                                <View className="order-store-card-sku-card">
                                                     <View className="sku-item">{getSkuText(subItem.skuData)}</View>
                                                 </View>
                                             )}
                                             {subItem.activityInfo && activityList(subItem.activityInfo).length > 0 && (
-                                                <View className="activity-box">
+                                                <View className="order-product-item-activity-box">
                                                     {activityList(subItem.activityInfo).map((activityItem, activityIndex) => (
                                                         <ActivityCard key={activityIndex} fontSize="22rpx" activityInfo={activityItem} cardType="sub" />
                                                     ))}
@@ -378,11 +378,11 @@ export default function StoreCardStore({
                                                     <View className="extraskudata">
                                                         {subItem.extraSkuData.map((attr, attrIndex) => (
                                                             <View key={attrIndex} className="extraskudata-item">
-                                                                <View className="title">{attr.attrName}</View>
+                                                                <View className="order-coupon-info-title">{attr.attrName}</View>
                                                                 <View className="line-box">
-                                                                    <View className="line" />
+                                                                    <View className="order-presale-card-line" />
                                                                 </View>
-                                                                <View className="content">
+                                                                <View className="order-store-card-store-content">
                                                                     <Text className="line1 content-text">{attr.attrValue}</Text>
                                                                     <View className="price">
                                                                         {/* 旧 <format-price :show-text="false">：外层 View 承接类名钩子 */}
@@ -434,7 +434,7 @@ export default function StoreCardStore({
                                     <View className="attr-box" onClick={() => handleShowAttr(subItem)}>
                                         <View className="attr-label">{t("附加")}</View>
                                         {subItem.extraSkuData && subItem.extraSkuData.length ? (
-                                            <View className="attr-list">
+                                            <View className="order-store-card-attr-list">
                                                 {subItem.extraSkuData.map((attr, attrIndex) => (
                                                     <View key={attrIndex} className="attr-item">
                                                         <View className="item-content">
@@ -460,7 +460,7 @@ export default function StoreCardStore({
                         ))}
 
                         {item.gift && item.gift.length > 0 && (
-                            <View className="gift-box">
+                            <View className="order-store-card-gift-box">
                                 <View className="gift-title">{t("赠品")}</View>
                                 <View className="gift-content">
                                     {item.gift.map((subItem, giftIndex) => (
@@ -471,7 +471,7 @@ export default function StoreCardStore({
                                             <View className="gift-item-right">
                                                 <View className="gift-item-name line1">{subItem.productName}</View>
                                                 {hasSkuText(subItem.skuData) && (
-                                                    <View className="sku-card">
+                                                    <View className="order-store-card-sku-card">
                                                         <View className="sku-item">{getSkuText(subItem.skuData)}</View>
                                                     </View>
                                                 )}
@@ -490,7 +490,7 @@ export default function StoreCardStore({
                         {!!deliveryType && deliveryType === 2 && !isCycleBuy && !isSubCard && (
                             <>
                                 {shippingType && shippingType[item.shopId] && shippingType[item.shopId].pickupTime && (
-                                    <View className="payment" onClick={() => handleChangePickupTime(item.shopId)}>
+                                    <View className="order-store-card-payment" onClick={() => handleChangePickupTime(item.shopId)}>
                                         <View className="payment-title">{t("自提时间")}</View>
 
                                         <View className="payment-content">
@@ -510,7 +510,7 @@ export default function StoreCardStore({
                         {!!deliveryType && deliveryType === 2 && !isSubCard && (
                             <>
                                 {shippingType && shippingType[item.shopId] && shippingType[item.shopId].pickupId && (
-                                    <View className="payment" onClick={() => handleChange(item.shopId)}>
+                                    <View className="order-store-card-payment" onClick={() => handleChange(item.shopId)}>
                                         <View className="payment-title">{t("自提点")}</View>
 
                                         <View className="payment-content">
@@ -527,7 +527,7 @@ export default function StoreCardStore({
                         <>
                             {dateStockList.length > 0 ? (
                                 <>
-                                    <View className="payment stock">
+                                    <View className="order-store-card-payment stock">
                                         <View className="payment-title">
                                             <Text className="iconfont-h5 icon-bitian" />
                                             {reserveTextMap[flowType]}
@@ -566,7 +566,7 @@ export default function StoreCardStore({
                                     )}
                                 </>
                             ) : (
-                                <View className="payment stock no-stock">
+                                <View className="order-store-card-payment stock no-stock">
                                     <View className="payment-title">
                                         <Text className="iconfont-h5 icon-bitian" />
                                         {reserveTextMap[flowType]}
@@ -586,7 +586,7 @@ export default function StoreCardStore({
             {/* 旧 tig-popup（v-model:show）→ NutUI Popup */}
             <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="payment-popup">
-                    <View className="popup-title title">{t("选择配送方式")}</View>
+                    <View className="order-coupon-info-popup-title order-coupon-info-title">{t("选择配送方式")}</View>
                     <View className="payment-btn">
                         {shippingTypeList[shippingTypeKey]?.map((item, index) => (
                             <View
@@ -617,7 +617,7 @@ export default function StoreCardStore({
 
             <Popup position="bottom" round closeable visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="attribute">
-                    <View className="popup-title title">{t("附加")}</View>
+                    <View className="order-coupon-info-popup-title order-coupon-info-title">{t("附加")}</View>
                     <View className="attribute-list">
                         {currentAttr.extraSkuAllData?.extra?.map((item: any, index: number) => (
                             <View key={index} className="attribute-item">
@@ -634,7 +634,7 @@ export default function StoreCardStore({
                                             >
                                                 <View className="label">{subItem.attrValue}</View>
                                                 <View className="line-box" />
-                                                <View className="value">
+                                                <View className="order-offline-payment-value">
                                                     <FormatPrice withExact priceData={subItem.attrPrice} />
                                                 </View>
                                             </View>

@@ -1,7 +1,7 @@
 /* 自旧 pages/product/consult.vue <style lang="scss" scoped> 原样拷出（去 scoped；
    旧 :deep(.util) 平铺为后代选择器；旧 $tig-color-error = $tig-color-primary = #39bf3e（src/uni.scss），
    目标端无该全局 Sass 变量，按字面值内联） */
-.loading-box {
+.product-consult-loading-box {
     padding: 30rpx;
     font-size: 24rpx;
 }
@@ -40,7 +40,7 @@
     }
 }
 
-.popup-content {
+.product-consult-popup-content {
     .popup-header {
         display: flex;
         justify-content: space-between;
@@ -123,7 +123,7 @@
             padding: 10rpx 0;
 
             .time,
-            .name {
+            .product-consult-name {
                 color: #666;
                 font-size: 22rpx;
             }
@@ -151,7 +151,7 @@
     }
 }
 
-.btn-box {
+.product-consult-btn-box {
     padding: 25rpx;
     .btn {
         background: #c3a769;

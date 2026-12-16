@@ -1,5 +1,5 @@
 /* === 礼品卡转赠领取（旧 pages/giftCard/transfer.vue scoped 样式逐条平移，去 scoped / :deep 平铺） === */
-.bg {
+.gift-card-transfer-bg {
     position: fixed;
     inset: 0;
     background: #fbeede;
@@ -19,7 +19,7 @@
     .card-wrapper {
         width: 546rpx;
         height: 330rpx;
-        .gift-card-box {
+        .gift-card-transfer-gift-card-box {
             box-shadow: 0rpx 12rpx 9rpx 0rpx rgba(0, 14, 43, 0.17);
         }
     }
@@ -35,7 +35,7 @@
             font-size: 40rpx;
             color: #a9781b;
         }
-        .line {
+        .gift-card-transfer-line {
             height: 2rpx;
             width: 100rpx;
             &.left {
@@ -155,7 +155,7 @@
         }
     }
 }
-.order-info-btn {
+.gift-card-transfer-order-info-btn {
     height: 100%;
     width: 100%;
     display: flex;

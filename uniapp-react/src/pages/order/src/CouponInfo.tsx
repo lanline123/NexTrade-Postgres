@@ -220,7 +220,7 @@ export default function CouponInfo({
 
             <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="coupon-container">
-                    <View className="popup-title">{t("优惠券")}</View>
+                    <View className="order-coupon-info-popup-title">{t("优惠券")}</View>
                     <View className="coupon-menu">
                         <View className={`coupon-menu-item ${tabsActive === "可用优惠券" ? "active" : ""}`} onClick={() => handleTabsActive("可用优惠券")}>
                             {t("可用优惠券")}({enableCoupons.length})
@@ -235,13 +235,13 @@ export default function CouponInfo({
 
                     <View className="coupon-container-content">
                         {tabsActive === "可用优惠券" && (
-                            <View className="coupon-box">
+                            <View className="order-coupon-info-coupon-box">
                                 {enableCoupons.map((item: any, idx: number) => (
                                     <View key={idx} className="coupon-item" onClick={() => handleCheck(item)}>
                                         <View className="coupon-click-area" />
                                         <View className="left">
                                             <View className="col-1">
-                                                <View className="title">{item.couponName}</View>
+                                                <View className="order-coupon-info-title">{item.couponName}</View>
                                             </View>
                                             {item.couponDesc && <View className="col-2">{item.couponDesc}</View>}
                                             <View className={`col-3 ${!item.couponDesc ? "special-col" : ""}`}>
@@ -277,12 +277,12 @@ export default function CouponInfo({
                             </View>
                         )}
                         {tabsActive === "不可用优惠券" && (
-                            <View className="coupon-box">
+                            <View className="order-coupon-info-coupon-box">
                                 {disableCoupons.map((item: any, idx: number) => (
                                     <View key={idx} className="coupon-item grayScaleDiv">
                                         <View className="left">
                                             <View className="col-1">
-                                                <View className="title">{item.couponName}</View>
+                                                <View className="order-coupon-info-title">{item.couponName}</View>
                                             </View>
                                             {item.disableReason && <View className="col-2">{item.disableReason}</View>}
                                             <View className={`col-3 ${!item.couponDesc ? "special-col" : ""}`}>

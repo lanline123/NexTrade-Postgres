@@ -1,5 +1,5 @@
 /* 自旧 pages/order/src/storeCardStore.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-/* 旧 App.vue 全局 .popup-title（React 工程无全局定义，随组件补入） */
+/* 旧 App.vue 全局 .order-store-card-store-popup-title（React 工程无全局定义，随组件补入） */
 
 /* 旧 tig-button 内联尺寸（width 400rpx height 80rpx） */
 .attr-btn {
@@ -9,7 +9,7 @@
 
 /* 旧 App.vue 全局工具类（React 工程无全局定义，随组件补入） */
 
-.line2 {
+.order-store-card-store-line2 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -21,7 +21,7 @@
     padding: 0rpx 40rpx 130rpx;
     overflow: hidden;
     overflow-y: auto;
-    .title {
+    .order-store-card-store-title {
         padding-left: 0;
         height: 90rpx;
         line-height: 90rpx;
@@ -115,7 +115,7 @@
         transform: rotate(-90deg);
     }
 }
-.attr-list {
+.order-store-card-store-attr-list {
     flex: 1;
     overflow: hidden;
     .attr-item {
@@ -150,7 +150,7 @@
     }
 }
 
-.sku-card {
+.order-store-card-store-sku-card {
     display: inline-flex;
     font-size: 22rpx;
     border-radius: 5rpx;
@@ -158,11 +158,11 @@
     margin: 10rpx 0;
 }
 
-.activity-box {
+.order-store-card-store-activity-box {
     margin-bottom: 10rpx;
 }
 
-.gift-box {
+.order-store-card-store-gift-box {
     margin-top: 10rpx;
     padding-top: 15rpx;
     font-size: 26rpx;
@@ -216,7 +216,7 @@
 .checkout-store-order-actions {
     padding: 25rpx;
 }
-.payment {
+.order-store-card-store-payment {
     border-radius: 18rpx;
     background: #fff;
     padding: 30rpx 0rpx 0;
@@ -306,7 +306,7 @@
 .payment-popup {
     padding: 40rpx 40rpx 130rpx;
     height: 50vh;
-    .title {
+    .order-store-card-store-title {
         padding-left: 0;
         height: 90rpx;
         line-height: 50rpx;
@@ -345,7 +345,7 @@
         }
     }
 
-    .button-position {
+    .order-store-card-store-button-position {
         position: fixed;
         bottom: 30rpx;
         left: 0;
@@ -355,7 +355,7 @@
     }
 }
 
-.store-card {
+.order-store-card-store-store-card {
     box-sizing: border-box;
     background-color: #fff;
     border-radius: 0;
@@ -458,7 +458,7 @@
                         display: flex;
                         line-height: 40rpx;
 
-                        .content {
+                        .order-store-card-store-content {
                             flex: 1;
                             display: flex;
                             align-items: center;
@@ -482,7 +482,7 @@
                             width: 25rpx;
                             position: relative;
 
-                            .line {
+                            .order-store-card-store-line {
                                 width: 1rpx;
                                 height: 15rpx;
                                 background-color: #c0c0c0;
@@ -589,15 +589,15 @@
 }
 
 /* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.store-card .store-card-item-content .store-card-item-content-right .right-price-box {
+.order-store-card-store-store-card .store-card-item-content .store-card-item-content-right .right-price-box {
     align-items: baseline;
     min-width: 0;
 }
-.store-card .store-card-item-content .store-card-item-content-right .store-card-item-content-right-price {
+.order-store-card-store-store-card .store-card-item-content .store-card-item-content-right .store-card-item-content-right-price {
     align-items: baseline;
     flex: 1;
     min-width: 0;
 }
-.store-card .store-card-item-content .store-card-item-content-right .store-card-item-content-right-num {
+.order-store-card-store-store-card .store-card-item-content .store-card-item-content-right .store-card-item-content-right-num {
     flex-shrink: 0;
 }

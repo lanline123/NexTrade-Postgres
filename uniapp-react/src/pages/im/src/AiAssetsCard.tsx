@@ -45,7 +45,7 @@ export default function AiAssetsCard({ card, onOpen}: { card: AiAssetsCardData; 
                 </View>
             ))}
     {cells.length > 0 && (
-            <View className={`as-cells${card.coupons.length? "": " is-first"}`}>
+            <View className={`as-cells${im-page-card.coupons.length? "": " is-first"}`}>
                 {cells.map((cell) => (
                             <View className="as-cell" key={cell.label}>
                                 <View className="as-cell-value">{cell.value}</View>

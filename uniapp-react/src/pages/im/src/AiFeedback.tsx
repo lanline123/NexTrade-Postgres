@@ -53,7 +53,7 @@ export default function AiFeedback({
         <View className="ai-feedback">
             {OPTIONS.map((option) => (
                         <View
-                        className={`ai-feedback-item${feedback === option.value? " selected": ""}${submitting? " disabled": ""}`}
+                        className={`ai-feedback-item${feedback === option.cart-number-stepper-value? " selected": ""}${submitting? " disabled": ""}`}
                         key={option.value}
                         onClick={() => void rate(option.value)}
                         >

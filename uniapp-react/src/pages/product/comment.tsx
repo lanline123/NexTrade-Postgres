@@ -151,9 +151,9 @@ export default function ProductCommentPage() {
         <TigLayout title={t("商品评价")}>
             {commentEnabled ? (
                 <>
-                    <View className="product-comment-card">
+                    <View className="product-comment-product-comment-card">
                         {commentList.map((item, index) => (
-                            <View key={index} className="comment-item">
+                            <View key={index} className="product-comment-comment-item">
                                 <View className="user-info flex justify-between align-center">
                                     <View className="user-name flex align-center">
                                         <View className="head_logo">
@@ -230,15 +230,15 @@ export default function ProductCommentPage() {
                         ))}
                     </View>
                     {page > 1 ? (
-                        <View className="loading-box">
+                        <View className="product-comment-loading-box">
                             {loading ? (
                                 <View className="bottomLoading">
-                                    <Image lazyLoad className="loading" src={staticResource("common/loading.gif")} />
+                                    <Image lazyLoad className="salesman-customer-detail-loading" src={staticResource("common/loading.gif")} />
                                 </View>
                             ) : null}
                         </View>
                     ) : null}
-                    <View className="loading-box">
+                    <View className="product-comment-loading-box">
                         {commentList.length < 1 ? <View>{t("暂无评价")}</View> : null}
                     </View>
                 </>

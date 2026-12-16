@@ -52,7 +52,7 @@ const BalanceCard = forwardRef<BalanceCardInstance, Props>(({ balance, balanceAm
     };
 
     return (
-        <View className="balance">
+        <View className="order-balance-card-balance">
             <View className="balance-title" onClick={handleToBalance}>
                 {t("余额")}
                 {isOverseas() ? (

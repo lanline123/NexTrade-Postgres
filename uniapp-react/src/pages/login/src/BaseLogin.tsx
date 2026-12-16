@@ -497,7 +497,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                         value={mobile}
                                         type="text"
                                         placeholder={t("请输入手机号")}
-                                        placeholderClass="placeholder"
+                                        placeholderClass="login-base-login-placeholder"
                                         className="mobile-text text"
                                         onInput={(e) => setMobile(e.detail.value)}
                                     />
@@ -507,7 +507,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                         <Input
                                             type="text"
                                             placeholder={t("手机短信验证码")}
-                                            placeholderClass="placeholder"
+                                            placeholderClass="login-base-login-placeholder"
                                             name="mobile_code"
                                             className="text"
                                             value={mobileCode}
@@ -533,7 +533,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                         value={username}
                                         type="text"
                                         placeholder={t(configStore.openEmailRegister === 1 ? t("用户名/手机/邮箱") : t("用户名/手机号"))}
-                                        placeholderClass="placeholder"
+                                        placeholderClass="login-base-login-placeholder"
                                         className="text"
                                         onInput={(e) => setUsername(e.detail.value)}
                                     />
@@ -543,7 +543,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                         type="text"
                                         password={passwordType === "password"}
                                         placeholder={t("请输入密码")}
-                                        placeholderClass="placeholder"
+                                        placeholderClass="login-base-login-placeholder"
                                         className="text password-text"
                                         value={password}
                                         onInput={(e) => setPassword(e.detail.value)}
@@ -556,7 +556,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                             </>
                         )}
                     </View>
-                    <View className="btn2-css3">
+                    <View className="login-base-login-btn2-css3">
                         {/* 旧 tig-button :loading :disabled :color size=normal（已收敛到公共组件；禁用态灰色对齐旧 type="info"） */}
                         <TigButton
                             disabled={loginDisabled}

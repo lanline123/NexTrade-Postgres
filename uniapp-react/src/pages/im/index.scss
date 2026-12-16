@@ -575,7 +575,7 @@ page {
         width: 90rpx;
         text-align: center;
 
-        .title {
+        .im-title {
             font-size: 24rpx;
             color: #666;
             line-height: 64rpx;
@@ -667,7 +667,7 @@ page {
     padding: 32rpx 32rpx 0 32rpx;
     color: #333;
 
-    .content {
+    .im-content {
         display: flex;
 
         .pic {
@@ -686,7 +686,7 @@ page {
             flex: 1;
             padding-bottom: 32rpx;
 
-            .title {
+            .im-title {
                 overflow: hidden;
                 text-overflow: ellipsis;
                 word-break: break-all;
@@ -706,7 +706,7 @@ page {
         }
     }
 
-    .line {
+    .im-line {
         height: 0.1rpx;
         background-color: #ebedf0;
     }

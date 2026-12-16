@@ -48,7 +48,7 @@
         height: 100%;
         border-radius: 50%;
 
-        .base-image-box,
+        .member-components-decorate-user-info-base-image-box,
         .base-image {
             width: 100%;
             height: 100%;
@@ -187,7 +187,7 @@
     white-space: nowrap;
 }
 
-/* 设置/签到图标固定尺寸：TigImage 根节点同时带 .base-image-box{width/height:100%}，
+/* 设置/签到图标固定尺寸：TigImage 根节点同时带 .member-components-decorate-user-info-base-image-box{width/height:100%}，
    与 &__shortcut-icon 同为单类选择器同权重，胜负取决于 CSS chunk 加载顺序——
    顺序不利时图标被撑满整行（pcmobile 右上角设置 icon 偶发超级大）。
    用后代选择器抬权重，顺序无关。 */

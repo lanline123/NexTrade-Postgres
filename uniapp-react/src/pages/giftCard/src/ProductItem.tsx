@@ -43,7 +43,7 @@ export default function ProductItem({ product, productStyle = null }: Props) {
     };
 
     return (
-        <View className="product-item" onClick={() => toProductPage(product.productId)}>
+        <View className="gift-card-product-item-product-item" onClick={() => toProductPage(product.productId)}>
             <View className="product-img">
                 <TigImage className="img" src={pickPic(product)} mode="aspectFill" />
                 {productStyle?.borderImage ? (

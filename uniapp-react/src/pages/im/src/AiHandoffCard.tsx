@@ -25,7 +25,7 @@ export default function AiHandoffCard({
     : card.stateText || (card.state === "continued" && botName? t("已选择继续问{0}", { 0: botName}): "");
     const disabled = card.kind!== "offline" || card.state!== "pending" || busy;
     return (
-        <View className={`ai-kfc${card.kind === "agentJoined"? " ai-kfc--joined": ""}`}>
+        <View className={`ai-kfc${im-page-card.kind === "agentJoined"? " ai-kfc--joined": ""}`}>
             {avatar? <Image className="ai-kfc-avatar" mode="aspectFit" src={avatar} />: <View className="ai-kfc-avatar is-empty" />}
             {card.kind === "agentJoined"? (
                     <>

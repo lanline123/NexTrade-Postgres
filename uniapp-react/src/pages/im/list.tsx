@@ -75,7 +75,7 @@ export default function ImList() {
     });
 
     return (
-        <View className="page-content">
+        <View className="im-list-page-content">
             <TigLayout title={t("消息列表")}>
                 <View className="thanos-layout conversation-list-layout">
                     <View className="thanos-layout-main-content">

@@ -1843,8 +1843,8 @@ export default function Check() {
             )}
 
             {/* O2O 需要门店卡中的预约日期/时间段、自提点和自提时间能力。
-                旧 <stroeCard class="store-card"> → 外层 View 保留 .store-card 锚点（提交前滚动定位用） */}
-            <View className="store-card">
+                旧 <stroeCard class="order-store-card-store-card"> → 外层 View 保留 .store-card 锚点（提交前滚动定位用） */}
+            <View className="order-store-card-store-card">
                 <StoreCard
                     shippingType={formState.shippingType}
                     onShippingTypeChange={(val: any) => {
@@ -2139,7 +2139,7 @@ export default function Check() {
                 onShowShippingFee={handleShowShippingFee}
             />
 
-            {isBeyondDelivery() && <View className="placeholder" />}
+            {isBeyondDelivery() && <View className="order-check-placeholder" />}
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏，安全区由 .submit-fixed-placeholder 让出 */}
             <View className="submit-fixed-placeholder">

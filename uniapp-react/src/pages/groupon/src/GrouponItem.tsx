@@ -72,16 +72,16 @@ export default function GrouponItem({
     return (
         <>
             {mode === "list" && (
-                <View className="product-card">
+                <View className="groupon-groupon-item-product-card">
                     <View className="image" onClick={() => toDetail(item.productId)}>
                         <TigLazyImage src={pickPic(item)} mode="aspectFill" />
                         {productStyle?.borderImage && (
                             <Image className="product-style-border" src={productStyle.borderImage} mode="scaleToFill" />
                         )}
                     </View>
-                    <View className="detail">
+                    <View className="groupon-groupon-item-detail">
                         <View className="flex flex-column main-info" onClick={() => toDetail(item.productId)}>
-                            <View className="line2">
+                            <View className="groupon-groupon-item-line2">
                                 <Text className="detail-title">{item.productName}</Text>
                             </View>
                             <View className="detail-group">
@@ -136,16 +136,16 @@ export default function GrouponItem({
             )}
             {mode === "waterfall" && (
                 <View className="waterfall-item">
-                    <View className="product-card">
+                    <View className="groupon-groupon-item-product-card">
                         <View className="image" onClick={() => toDetail(item.productId)}>
                             <TigLazyImage src={pickPic(item)} mode="widthFix" />
                             {productStyle?.borderImage && (
                                 <Image className="product-style-border" src={productStyle.borderImage} mode="scaleToFill" />
                             )}
                         </View>
-                        <View className="detail">
+                        <View className="groupon-groupon-item-detail">
                             <View className="flex flex-column main-info" onClick={() => toDetail(item.productId)}>
-                                <View className="line2">
+                                <View className="groupon-groupon-item-line2">
                                     <Text className="group-num">
                                         {maxGroupNum}
                                         {t("人团")}
