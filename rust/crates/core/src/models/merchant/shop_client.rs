@@ -411,7 +411,12 @@ pub struct ClientShopVO {
     pub collect_count: Option<i64>,
     /// 上架商品数（含平台分配到门店的商品）
     pub listing_count: Option<i64>,
-    /// 上架商品预览（原样返回 `product` 行）
+    /// 上架商品预览（`product` 全字段，键名 camelCase，见 serde_helpers 包装）
+    #[serde(
+        default,
+        serialize_with = "crate::models::serde_helpers::serialize_opt_product_list_camel",
+        deserialize_with = "crate::models::serde_helpers::deserialize_opt_product_list_camel"
+    )]
     pub listing_product: Option<Vec<crate::entities::Product>>,
     /// 评星：评价数 < 100 固定 4.8，否则取 `shop_star`
     pub shop_star: Option<Decimal>,
@@ -479,6 +484,11 @@ pub struct ClientShopDetailVO {
     pub kefu_inlet: Option<String>,
     pub collect_count: Option<i64>,
     pub listing_count: Option<i64>,
+    #[serde(
+        default,
+        serialize_with = "crate::models::serde_helpers::serialize_opt_product_list_camel",
+        deserialize_with = "crate::models::serde_helpers::deserialize_opt_product_list_camel"
+    )]
     pub listing_product: Option<Vec<crate::entities::Product>>,
     pub merchant: Option<ClientShopMerchantVO>,
     /// 商品总数（店铺自建 + 平台分配门店商品）

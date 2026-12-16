@@ -19,6 +19,8 @@ pub use nextrade_infrastructure::db::repo::o2o::pickup_client::{
 /// 字段与前端 `StoreSearchParams` 契约一一对应）。
 #[derive(Debug, Clone, Default)]
 pub struct StoreSearchParams {
+    /// 当前会员（游客 0）：`collectShop` 收藏标记用。
+    pub user_id: i32,
     pub keyword: String,
     pub longitude: Option<Decimal>,
     pub latitude: Option<Decimal>,
@@ -100,9 +102,27 @@ impl PickupClientService {
         self.repos.o2o.pickup_client.delete(user_id, id).await
     }
 
-    /// 门店自提模板（门店级 → 平台默认回退）。
-    pub async fn shop_pickup_tpl(&self, shop_id: i64) -> Result<Option<ShopPickupTplVO>> {
-        self.repos.o2o.pickup_client.find_pickup_tpl(shop_id).await
+    /// 门店自提模板（门店级 → 平台默认回退），C 端契约形状为数组：
+    /// `[{shopId, pickupTimeStatus, timeList, appointmentTime}]`，
+    /// `pickup_time_json`（`{timeList, appointmentTime}`）解析摊平；
+    /// 无模板时空数组。回退到平台默认模板时 `shopId` 仍回请求门店，
+    /// 前端按 `item.shopId` 建索引。
+    pub async fn shop_pickup_tpl(&self, shop_id: i64) -> Result<Vec<Value>> {
+        let Some(tpl) = self.repos.o2o.pickup_client.find_pickup_tpl(shop_id).await? else {
+            return Ok(Vec::new());
+        };
+        let parsed: Value = tpl
+            .pickup_time_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or(Value::Null);
+        Ok(vec![serde_json::json!({
+            "shopId": shop_id,
+            "shopPickupTplId": tpl.shop_pickup_tpl_id,
+            "pickupTimeStatus": tpl.pickup_time_status,
+            "timeList": parsed.get("timeList").cloned().unwrap_or_else(|| Value::Array(Vec::new())),
+            "appointmentTime": parsed.get("appointmentTime").cloned().unwrap_or_else(|| serde_json::json!({})),
+        })])
     }
 
     /// 订单自提配送单。
@@ -198,6 +218,40 @@ impl PickupClientService {
             .into_iter()
             .map(|c| (c.shop_id, c))
             .collect();
+        // collectShop（当前用户收藏）+ tipNames（store_tip → tip），
+        // 与 storeList 同源同口径批量预取
+        let collected: std::collections::HashSet<i32> = if params.user_id > 0 {
+            shop_repo
+                .find_collects_by_shops(&shop_ids)
+                .await?
+                .into_iter()
+                .filter(|c| c.user_id == params.user_id)
+                .map(|c| c.shop_id)
+                .collect()
+        } else {
+            Default::default()
+        };
+        let store_tips = shop_repo.find_store_tips(&shop_ids).await?;
+        let tip_ids: Vec<i32> = {
+            let set: std::collections::HashSet<i32> =
+                store_tips.iter().map(|t| t.tip_id).collect();
+            set.into_iter().collect()
+        };
+        let tip_name_map: std::collections::HashMap<i32, String> = shop_repo
+            .find_tips(&tip_ids)
+            .await?
+            .into_iter()
+            .map(|t| (t.tip_id, t.tip_name))
+            .collect();
+        let mut tip_names_by_shop: std::collections::HashMap<i32, Vec<String>> = Default::default();
+        for tip in &store_tips {
+            if let Some(name) = tip_name_map.get(&tip.tip_id) {
+                tip_names_by_shop
+                    .entry(tip.shop_id)
+                    .or_default()
+                    .push(name.clone());
+            }
+        }
         let candidates = self
             .repos
             .o2o
@@ -223,22 +277,28 @@ impl PickupClientService {
                 distance,
                 matched,
                 products,
+                collected.contains(&row.shop_id),
+                tip_names_by_shop
+                    .get(&row.shop_id)
+                    .cloned()
+                    .unwrap_or_default(),
             ));
         }
         Ok((total as i64, records))
     }
 
-    /// 到店预约库存日历（未来 days 天）。
+    /// 到店预约库存日历（C 端契约形状，见仓储 `stock_calendar_detail`）。
     pub async fn stock_calendar(
         &self,
         product_id: i32,
         shop_id: Option<i64>,
+        sku_id: Option<i32>,
         days: u32,
-    ) -> Result<Vec<StockDayVO>> {
+    ) -> Result<Value> {
         self.repos
             .o2o
             .pickup_client
-            .stock_calendar(product_id, shop_id, days)
+            .stock_calendar_detail(product_id, shop_id, sku_id, days)
             .await
     }
 
@@ -486,6 +546,8 @@ fn build_store_search_record(
     distance: Option<Decimal>,
     matched: i64,
     products: Vec<serde_json::Value>,
+    collect_shop: bool,
+    tip_names: Vec<String>,
 ) -> serde_json::Value {
     let local = cfg.filter(|c| c.enabled == 1);
     let in_range = match (local, distance) {
@@ -494,19 +556,27 @@ fn build_store_search_record(
     };
     serde_json::json!({
         "shopId": row.shop_id,
+        // 前端 StoreSearchRecord 契约名（shopTitle/address/hitProductCount），
+        // 旧键 shopName/shopAddress/matchedProductCount 留别名兼容存量消费
+        "shopTitle": row.shop_title,
         "shopName": row.shop_title,
         "shopLogo": row.shop_logo,
+        "address": row.address,
         "shopAddress": row.address,
         "shopRegionNames": Vec::<String>::new(),
         "longitude": row.longitude,
         "latitude": row.latitude,
         "distance": distance,
         "shopStar": row.shop_star,
+        "shopStarNum": row.shop_star_num,
         "shopSales": row.shop_sales,
+        "collectShop": collect_shop,
+        "tipNames": tip_names,
         "localDeliveryEnabled": local.is_some(),
         "minOrderAmount": local.map(|c| c.min_order_amount),
         "deliveryFee": local.map(|c| c.base_delivery_fee),
         "inLocalDeliveryRange": in_range,
+        "hitProductCount": matched,
         "matchedProductCount": matched,
         "productList": products,
     })

@@ -20,8 +20,9 @@
 //! 4. `copy` 只复制商品主表（SKU/图册/属性未复制，Java 全量复制）。
 //! 5. `getProductAvailability` 返回 sku 维度的价格/库存子集；`promotion` 与
 //!    定金（`depositAmount`/`finalPaymentAmount`，仅定金预售）已按 Java 口径
-//!    补齐（2026-11-19，见 `availability` 文档）。Java VO 其余字段仍未迁移：
-//!    `sku`（完整 SKU DTO）、`distance`（需 addressId + 店铺经纬度）、
+//!    补齐（2026-11-19，见 `availability` 文档）；`data`（所选 SKU 的
+//!    `skuData` 解析数组）与 `sku`（完整 SKU DTO，camelCase）已按原版形态
+//!    补齐。Java VO 其余字段仍未迁移：`distance`（需 addressId + 店铺经纬度）、
 //!    `giftCardGroupsId`，以及价格链的会员等级折扣 / 积分兑换旁路 /
 //!    批发作用域排除（均需登录用户上下文，本端点现不接收 userId）。
 //! 6. 收藏/历史等依赖登录态的端点：未登录时返回空/false（同 Java）。
@@ -44,7 +45,7 @@ use nextrade_core::entities::{
 use nextrade_core::models::catalog::product_manage_client::{
     coupon_promotion_desc, fixed_promotion_desc, handel_time_string, html_escape, inquiry_summary,
     parse_promotion_type_data, product_list_item, product_promotion_desc, promotion_time_string,
-    promotion_time_text, BatchAvailabilityQuery, CommentListQuery, FeedbackListQuery,
+    promotion_time_text, BatchAvailabilityQuery, FeedbackListQuery,
     HistoryProductQuery, PresaleDepositQuery, ProductAmountDTO, ProductAvailabilityQuery,
     ProductConfigQuery, ProductCopyDTO, ProductIdParam, ProductPriceInquiryDTO,
     ProductShareInfoDTO, ProductShareInfoVO, ProductsPromotionDTO, SelectProductListQuery,
@@ -310,60 +311,6 @@ impl ProductManageClientService {
         }))
     }
 
-    /// 评论列表（Java `getCommentList`：默认 10/页，type==5 只查展示中）。
-    pub async fn comment_list(
-        &self,
-        q: &CommentListQuery,
-    ) -> Result<PageResult<serde_json::Value>> {
-        let page = q.page_query();
-        let limit = u64::from(page.page_size);
-        let offset = u64::from(page.page - 1) * limit;
-        let is_showed = if q.type_ == Some(5) { Some(1) } else { None };
-        let (total, rows, replies) = self
-            .repo()
-            .paginate_client_comments(&[q.id], q.shop_id, q.type_, is_showed, limit, offset)
-            .await?;
-        let parent_ids: Vec<i32> = rows.iter().map(|c| c.comment_id).collect();
-        let reply_rows = if parent_ids.is_empty() {
-            Vec::new()
-        } else {
-            self.repo().find_comment_replies(&parent_ids).await?
-        };
-        let reply_json: Vec<serde_json::Value> = reply_rows.iter().map(|x| to_json(x)).collect();
-        let user_ids: Vec<i32> = rows.iter().map(|c| c.user_id).collect();
-        let nicks = self.repo().find_user_nicks(&user_ids).await?;
-        let nick_map: std::collections::HashMap<i32, Option<String>> =
-            nicks.into_iter().collect();
-        let list = rows
-            .iter()
-            .map(|c| {
-                let mut v = to_json(c);
-                if let Some(o) = v.as_object_mut() {
-                    o.insert(
-                        "username".into(),
-                        serde_json::json!(nick_map.get(&c.user_id).cloned().flatten()),
-                    );
-                    // 系统自动评价来源标记（实体序列化为 is_default，
-                    // 显式补 camelCase 键供 PC/H5 展示「系统自动评价」标注）
-                    o.insert("isDefault".into(), serde_json::json!(c.is_default));
-                    let parent = c.comment_id;
-                    o.insert(
-                        "replies".into(),
-                        serde_json::Value::Array(
-                            reply_json
-                                .iter()
-                                .filter(|r| i64_of(r, &["parent_id"]) == i64::from(parent))
-                                .cloned()
-                                .collect(),
-                        ),
-                    );
-                }
-                v
-            })
-            .collect();
-        Ok(PageResult::new(total, list, &page))
-    }
-
     /// 商品咨询列表（Java `getFeedbackList`）。
     pub async fn feedback_list(
         &self,
@@ -418,6 +365,12 @@ impl ProductManageClientService {
     /// - `sale_mode = 2`（定金预售）且有预售行时补 `depositAmount` /
     ///   `finalPaymentAmount`（Java 同口径，定金经既有 `presale_deposit` 计算）。
     ///
+    /// `data` / `sku` 按原版 `ProductAvailabilityVO` 形态：`data` 为所选 SKU
+    /// 的 `sku_data` 解析数组（`{name, value, attrPicThumb}`，缩略图口径同
+    /// 代购域 `build_sku_data`：属性图命中用之、否则回退商品主图），`sku`
+    /// 为所选 SKU 的 camelCase DTO（复用代购域 `to_availability_sku_list`
+    /// 转换）；无 SKU 时 `data = []`、`sku = null`。
+    ///
     /// sku 子集口径（既有）：SKU 仅取启用行，Java 的禁用 SKU 分支（promotion
     /// 为空、库存 0）不可达；其余未迁移字段见模块偏差登记 5/7。
     pub async fn availability(&self, q: &ProductAvailabilityQuery) -> Result<serde_json::Value> {
@@ -447,6 +400,63 @@ impl ProductManageClientService {
             .assemble_detail_promotions(&product, sku_id, &product_sku_ids, price)
             .await?;
         let final_price = promo_price.unwrap_or(price);
+        // 原版形态：data = 所选 SKU 的 sku_data 解析数组（name/value/attrPicThumb），
+        // 不再下发全部 SKU 实体 snake 数组；sku = 所选 SKU 的 camelCase DTO。
+        let mut data_items: Vec<
+            nextrade_core::models::trade::proxy_shopping_product::SkuAvailabilityDataVO,
+        > = sku
+            .and_then(|s| s.sku_data.as_deref())
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+            .and_then(|v| match v {
+                serde_json::Value::Array(arr) => Some(
+                    arr.iter()
+                        .map(|item| {
+                            nextrade_core::models::trade::proxy_shopping_product::SkuAvailabilityDataVO {
+                                name: item
+                                    .get("name")
+                                    .and_then(|x| x.as_str())
+                                    .unwrap_or_default()
+                                    .to_string(),
+                                value: item
+                                    .get("value")
+                                    .and_then(|x| x.as_str())
+                                    .unwrap_or_default()
+                                    .to_string(),
+                                attr_pic_thumb: None,
+                            }
+                        })
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .unwrap_or_default();
+        if !data_items.is_empty() {
+            let pairs: Vec<(String, String)> = data_items
+                .iter()
+                .map(|i| (i.name.clone(), i.value.clone()))
+                .collect();
+            let thumbs = self
+                .repos
+                .trade
+                .proxy_shopping_product
+                .find_sku_attr_pic_thumbs(product.product_id, &pairs)
+                .await?;
+            for (item, thumb) in data_items.iter_mut().zip(thumbs) {
+                // Java：属性缩略图为空时回退商品主图 `pic_thumb`
+                item.attr_pic_thumb =
+                    Some(thumb.unwrap_or_else(|| product.pic_thumb.clone()));
+            }
+        }
+        let sku_json = sku
+            .and_then(|s| {
+                crate::trade::proxy_shopping_product::to_availability_sku_list(
+                    std::slice::from_ref(s),
+                )
+                .into_iter()
+                .next()
+            })
+            .map(|v| to_json(&v))
+            .unwrap_or(serde_json::Value::Null);
         let mut resp = serde_json::json!({
             "id": product.product_id,
             "productId": product.product_id,
@@ -461,7 +471,8 @@ impl ProductManageClientService {
             "startProductPrice": price,
             "stock": promo_stock.unwrap_or(stock),
             "promotion": promotion,
-            "data": skus.iter().map(|x| to_json(x)).collect::<Vec<_>>(),
+            "data": data_items,
+            "sku": sku_json,
         });
         // 定金预售（Java saleMode == 2 且有预售行才设置两字段）
         if product.sale_mode == 2 {

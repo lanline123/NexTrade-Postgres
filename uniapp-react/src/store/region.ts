@@ -199,14 +199,16 @@ export const useRegionStore = create<RegionState>((set, get) => {
         setCurrentSelectedAddressId(0);
     };
 
-    const applyLocatedRegion = (region: ByLocationData, coordinates: LocationCoordinates, source: "gps" | "ip") => {
-        set({ realTimeRegion: region, realTimeLocationInfo: coordinates });
+    // coordinates 为 null = 坐标未知（如 IP 定位无 centor）：只应用地区，
+    // 不覆盖现有坐标、不伪造中心点
+    const applyLocatedRegion = (region: ByLocationData, coordinates: LocationCoordinates | null, source: "gps" | "ip") => {
+        set(coordinates ? { realTimeRegion: region, realTimeLocationInfo: coordinates } : { realTimeRegion: region });
 
         // IP 城市中心仅用于首次兜底，不能降级已有的 GPS 位置或覆盖手选地址
         const { currentRegion, currentLocationSource } = get();
         const canApply = source === "gps" || !currentRegion.regionId || currentLocationSource === "ip";
         if (shouldApplyLocated && canApply) {
-            setCurrentLocation(coordinates);
+            if (coordinates) setCurrentLocation(coordinates);
             setCurrentRegion(region, source);
             shouldApplyLocated = false;
             void get().getNearestShopId();
@@ -217,8 +219,9 @@ export const useRegionStore = create<RegionState>((set, get) => {
     const getLocationByIpData = async (): Promise<boolean> => {
         try {
             const res = await getLocationByIp();
+            // centor 非必填：有 regionId 即应用地区，坐标缺失时保留现有坐标
             const coordinates = parseLocation(res?.centor || "");
-            if (!res?.regionId || !coordinates) return false;
+            if (!res?.regionId) return false;
             applyLocatedRegion(res as ByLocationData, coordinates, "ip");
             return true;
         } catch (error) {

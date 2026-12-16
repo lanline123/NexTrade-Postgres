@@ -84,12 +84,12 @@ interface SkuRow {
 interface CommentRow {
   commentId?: number;
   content?: string;
-  rank?: number;
+  commentRank?: number;
   addTime?: string;
   username?: string;
   nickname?: string;
   avatar?: string;
-  pics?: Array<string | Record<string, any>>;
+  showPics?: Array<string | Record<string, any>>;
   replies?: Array<Record<string, any>>;
 }
 
@@ -2065,13 +2065,13 @@ export default function ProductDetailClient({
       {comments.length ? (
         <>
           {comments.map((comment, index) => {
-            const pics = Array.isArray(comment.pics) ? comment.pics : [];
+            const pics = Array.isArray(comment.showPics) ? comment.showPics : [];
             return (
               <div className="pds-comment" key={comment.commentId || index}>
                 <div className="pds-comment__head">
                   {comment.avatar ? <img src={comment.avatar} alt="" /> : null}
                   <b>{comment.username || comment.nickname || '匿名用户'}</b>
-                  <span className="pds-comment__stars">{'★'.repeat(Number(comment.rank || 5))}</span>
+                  <span className="pds-comment__stars">{'★'.repeat(Number(comment.commentRank || 5))}</span>
                   <span className="pds-comment__time">{formatDateTime(comment.addTime)}</span>
                 </div>
                 <p className="pds-comment__text">{comment.content || ''}</p>

@@ -467,6 +467,8 @@ struct SelfOperatedSettings {
     status: i32,
     description: String,
     phone: String,
+    /// 门店服务提示名（`storeSelfOperatedTipsJson` 的 tipId 列表 → `tip` 表）
+    tip_names: Vec<String>,
 }
 
 impl SelfOperatedSettings {
@@ -1323,12 +1325,16 @@ impl UserCenterService {
             .trim()
             .parse::<i32>()
             .unwrap_or(shop_status::OPEN);
+        let tip_ids: Vec<i32> =
+            serde_json::from_str(&self.config_val("storeSelfOperatedTipsJson").await?)
+                .unwrap_or_default();
         Ok(SelfOperatedSettings {
             name: self.config_val("storeSelfOperatedName").await?,
             logo: self.config_val("storeSelfOperatedLogo").await?,
             status,
             description: self.config_val("storeSelfOperatedDescription").await?,
             phone: self.config_val("storeSelfOperatedPhone").await?,
+            tip_names: self.tip_names_for_ids(&tip_ids).await?,
         })
     }
 
@@ -1361,6 +1367,7 @@ impl UserCenterService {
             kefu_link: None,
             is_contact_kefu: 0,
             kefu_inlet: None,
+            tip_names: settings.tip_names.clone(),
             hot_product: self
                 .repos.member.user_center
                 .top_products_by_flag(SELF_OPERATED_SHOP_ID, flag_of("is_hot"), SHOP_PRODUCT_LIMIT)
@@ -1376,8 +1383,39 @@ impl UserCenterService {
         })
     }
 
+    /// tipId 列表 → 提示名（保持入参顺序，缺行跳过；与 shop_client 同源 `tip` 表）。
+    async fn tip_names_for_ids(&self, tip_ids: &[i32]) -> Result<Vec<String>> {
+        if tip_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let name_map: HashMap<i32, String> = self
+            .repos
+            .merchant
+            .shop_client
+            .find_tips(tip_ids)
+            .await?
+            .into_iter()
+            .map(|t| (t.tip_id, t.tip_name))
+            .collect();
+        Ok(tip_ids
+            .iter()
+            .filter_map(|id| name_map.get(id).cloned())
+            .collect())
+    }
+
     /// 店铺行 → `CollectShopVO.ShopVO`（Java `toCollectShopVO` 的普通店铺分支）。
     async fn build_shop_vo(&self, shop: &Shop) -> Result<CollectShopShopVO> {
+        // 门店服务提示（Java `ShopVO.tipNames`）：store_tip 按 sort 序 → tip 名
+        let tip_ids: Vec<i32> = self
+            .repos
+            .merchant
+            .shop_client
+            .find_shop_store_tips(shop.shop_id)
+            .await?
+            .into_iter()
+            .map(|t| t.tip_id)
+            .collect();
+        let tip_names = self.tip_names_for_ids(&tip_ids).await?;
         Ok(CollectShopShopVO {
             status_text: shop_status::type_name(shop.status),
             shop_id: shop.shop_id,
@@ -1398,6 +1436,7 @@ impl UserCenterService {
             is_contact_kefu: shop.is_contact_kefu,
             // Java：目标 List<Integer> ← 源 String，静默跳过 → null
             kefu_inlet: None,
+            tip_names,
             hot_product: self
                 .repos.member.user_center
                 .top_products_by_flag(shop.shop_id, flag_of("is_hot"), SHOP_PRODUCT_LIMIT)

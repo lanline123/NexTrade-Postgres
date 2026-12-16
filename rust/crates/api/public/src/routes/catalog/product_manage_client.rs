@@ -31,6 +31,9 @@ use axum::{
     routing::{get, post},
     Extension, Json, Router,
 };
+use nextrade_core::models::catalog::comment::{
+    CommentListQuery as ClientCommentListQuery, CommentVO,
+};
 use nextrade_core::models::catalog::product_manage_client::{
     BatchAvailabilityQuery, CommentListQuery, FeedbackListQuery, HistoryProductQuery,
     PresaleDepositQuery, ProductAmountDTO, ProductAvailabilityQuery, ProductIdParam,
@@ -140,11 +143,28 @@ async fn get_comment(
 }
 
 /// `GET /api/product/product/getCommentList?id=&page=&type=&shopId=`
+///
+/// 走评价域 `CommentService::list_for_client`（Java `listForClient`）下发
+/// camelCase `CommentVO`（时间格式化 / 标签晒图数组 / 匿名脱敏），不再直吐
+/// `Comment` 实体 snake 字段。Java 口径：固定 10/页、`type == 5` 只查展示中
+/// （`isShowed = 1`）、按 `isTop` 降序（仓储内另有 `addTime` 降序在前）。
 async fn get_comment_list(
     State(state): State<PublicState>,
     Query(q): Query<CommentListQuery>,
-) -> ApiResult<nextrade_core::types::PageResult<serde_json::Value>> {
-    ok(state.catalog.product_manage_client.comment_list(&q).await?)
+) -> ApiResult<nextrade_core::types::PageResult<CommentVO>> {
+    let query = ClientCommentListQuery {
+        keyword: None,
+        page: q.page.map(u64::from),
+        page_size: Some(10),
+        sort_field: Some("isTop".to_string()),
+        sort_order: Some("desc".to_string()),
+        is_showed: (q.type_ == Some(5)).then_some(1),
+        product_id: Some(q.id),
+        user_id: None,
+        r#type: q.type_,
+        shop_id: q.shop_id,
+    };
+    ok(state.catalog.comment.list_for_client(&query).await?)
 }
 
 /// `GET /api/product/product/getFeedbackList?productId=&page=&size=`

@@ -16,9 +16,10 @@
 //! （与 `content/seo.rs` 一致），`routes()` 由 sync_routes 并入 `merge_public`。
 //!
 //! # `category`
-//! Java 返回 `List<SalesmanMaterialCategory>` 实体（snake_case → Java
-//! camelCase），本实现直接返回实体序列化结构（`nextrade_core::entities`
-//! 的 serde 配置与其它实体一致）。
+//! Java 返回 `List<SalesmanMaterialCategory>` 实体（Jackson camelCase）；
+//! Rust 实体序列化为 snake_case，故转现成 `SalesmanMaterialCategoryVO`
+//! （camelCase，admin 在用）再返回。`addTime` 为格式化字符串而非 Java
+//! 的 epoch 整数（H5 不读，接受）。
 
 use axum::{
     extract::{Extension, Query, Request, State},
@@ -32,6 +33,7 @@ use serde::Deserialize;
 use nextrade_core::models::marketing::salesman_material::{
     SalesmanMaterialApiQuery, SalesmanMaterialVO,
 };
+use nextrade_core::models::marketing::salesman_material_category::SalesmanMaterialCategoryVO;
 use nextrade_core::types::PageResult;
 use nextrade_core::Error;
 use nextrade_openapi::RouteDoc;
@@ -122,7 +124,7 @@ async fn detail(
 #[allow(clippy::unused_async)]
 async fn category(
     State(state): State<PublicState>,
-) -> ApiResult<Vec<nextrade_core::entities::SalesmanMaterialCategory>> {
+) -> ApiResult<Vec<SalesmanMaterialCategoryVO>> {
     ok(state.marketing.salesman_material.all_categories().await?)
 }
 

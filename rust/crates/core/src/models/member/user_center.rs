@@ -633,11 +633,29 @@ pub struct CollectShopShopVO {
     pub kefu_link: Option<String>,
     pub is_contact_kefu: i32,
     pub kefu_inlet: Option<Vec<i32>>,
-    /// 热销商品（Java 返回 `List<Product>` 实体全字段）
+    /// 门店服务提示（Java `ShopVO.tipNames`）：`store_tip` ⋈ `tip` 按
+    /// `sort` 序的名称列表；平台自营走 `storeSelfOperatedTipsJson` 配置。
+    pub tip_names: Vec<String>,
+    /// 热销商品（Java 返回 `List<Product>` 实体全字段，键名 camelCase）
+    #[serde(
+        default,
+        serialize_with = "crate::models::serde_helpers::serialize_product_list_camel",
+        deserialize_with = "crate::models::serde_helpers::deserialize_product_list_camel"
+    )]
     pub hot_product: Vec<crate::entities::Product>,
     /// 新品
+    #[serde(
+        default,
+        serialize_with = "crate::models::serde_helpers::serialize_product_list_camel",
+        deserialize_with = "crate::models::serde_helpers::deserialize_product_list_camel"
+    )]
     pub new_product: Vec<crate::entities::Product>,
     /// 推荐商品
+    #[serde(
+        default,
+        serialize_with = "crate::models::serde_helpers::serialize_product_list_camel",
+        deserialize_with = "crate::models::serde_helpers::deserialize_product_list_camel"
+    )]
     pub best_product: Vec<crate::entities::Product>,
 }
 

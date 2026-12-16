@@ -25,6 +25,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use nextrade_core::entities::SalesmanMaterial;
+use nextrade_core::models::marketing::salesman_material_category::SalesmanMaterialCategoryVO;
 use nextrade_core::models::marketing::salesman_material::{
     format_time, normalize_field, resolve_media_type, validate_material_media, BatchDTO,
     OperateDTO, SalesmanMaterialApiQuery, SalesmanMaterialEditDTO, SalesmanMaterialListQuery,
@@ -283,10 +284,20 @@ impl SalesmanMaterialService {
 
     /// 全部分类（Java `getAllCategory`，public `category`）。
     ///
+    /// Java 直返实体（Jackson camelCase）；Rust 实体序列化为 snake_case，
+    /// 故转现成 camelCase VO 再返回（`addTime` 为格式化字符串，见 VO 的
+    /// `From` 注释）。
+    ///
     /// # Errors
     /// 数据库错误 → `Error::Database`。
-    pub async fn all_categories(&self) -> Result<Vec<nextrade_core::entities::SalesmanMaterialCategory>> {
-        self.repo().find_categories(None).await
+    pub async fn all_categories(&self) -> Result<Vec<SalesmanMaterialCategoryVO>> {
+        Ok(self
+            .repo()
+            .find_categories(None)
+            .await?
+            .iter()
+            .map(SalesmanMaterialCategoryVO::from)
+            .collect())
     }
 
     /// 批量组装 VO：解析 `pics`、回填分类与商品精简对象。
@@ -296,10 +307,14 @@ impl SalesmanMaterialService {
         }
         let category_ids: Vec<i32> = rows.iter().filter_map(|m| m.category_id).collect();
         let categories = self.repo().find_categories(Some(&category_ids)).await?;
+        // 分类内嵌对象同样走 camelCase VO（原直塞实体为 snake_case，
+        // admin 素材列表分类列 / H5 读 categoryName 落空）
         let category_map: HashMap<i32, Value> = categories
             .iter()
             .filter_map(|c| {
-                serde_json::to_value(c).ok().map(|v| (c.category_id, v))
+                serde_json::to_value(SalesmanMaterialCategoryVO::from(c))
+                    .ok()
+                    .map(|v| (c.category_id, v))
             })
             .collect();
         let product_ids: Vec<i32> = rows.iter().filter_map(|m| m.product_id).collect();

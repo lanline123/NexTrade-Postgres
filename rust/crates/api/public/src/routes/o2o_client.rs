@@ -33,7 +33,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use nextrade_openapi::RouteDoc;
 use nextrade_security::web::{ok, ApiResult, AuthUser};
-use nextrade_services::o2o::pickup_client::{StockDayVO, StoreSearchParams};
+use nextrade_services::o2o::pickup_client::StoreSearchParams;
 
 use crate::PublicState;
 
@@ -137,10 +137,20 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
             state.jwt.clone(),
             optional_auth,
         ));
+    // 配送选项（按当前用户勾选购物车）与门店聚合搜索（collectShop
+    // 收藏标记）需要可选登录态；游客仍可访问，collectShop 恒 false。
+    let user_scoped = Router::new()
+        .route("/o2o/orderPickup/getDeliveryOptions", get(delivery_options))
+        .route("/o2o/storeSearch/getStoreProduct", get(store_product))
+        .layer(middleware::from_fn_with_state(
+            state.jwt.clone(),
+            optional_auth,
+        ));
     Router::new()
         .merge(pickup)
         .merge(delivery)
         .merge(reschedule)
+        .merge(user_scoped)
         .route(
             "/o2o/orderPickup/getShopPickupTpl",
             get(shop_pickup_tpl),
@@ -149,12 +159,10 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
             "/o2o/orderPickup/getOrderPickupShipment",
             get(order_pickup_shipment),
         )
-        .route("/o2o/orderPickup/getDeliveryOptions", get(delivery_options))
         .route(
             "/o2o/OrderReservation/getStockCalendar",
             get(stock_calendar),
         )
-        .route("/o2o/storeSearch/getStoreProduct", get(store_product))
 }
 
 /// 已实现路由（契约完整路径）。
@@ -168,11 +176,37 @@ pub fn implemented_routes() -> Vec<RouteDoc> {
 
 // ————————————————————— 自提人 —————————————————————
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PickupListQuery {
+    pub page: Option<u64>,
+    pub size: Option<u64>,
+}
+
+/// 自提人列表：PageResult 形状 `{records,total,size,current,pages}`
+/// （前端按 `result.records` 读）；未传分页时整表一页。
 async fn get_user_pickups(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
-) -> ApiResult<Vec<nextrade_infrastructure::db::repo::o2o::pickup_client::UserPickupVO>> {
-    ok(state.o2o.pickup_client.list_pickups(current_user_id(auth)?).await?)
+    Query(q): Query<PickupListQuery>,
+) -> ApiResult<Value> {
+    let all = state
+        .o2o
+        .pickup_client
+        .list_pickups(current_user_id(auth)?)
+        .await?;
+    let total = all.len() as u64;
+    let page = q.page.unwrap_or(1).max(1);
+    let size = q.size.unwrap_or(total.max(1)).clamp(1, 100);
+    let start = ((page - 1) * size) as usize;
+    let records: Vec<_> = all.into_iter().skip(start).take(size as usize).collect();
+    ok(serde_json::json!({
+        "records": records,
+        "total": total,
+        "size": size,
+        "current": page,
+        "pages": total.div_ceil(size),
+    }))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -535,7 +569,8 @@ async fn delivery_statistics(
     let (pending, _) = state.o2o.pickup_client.delivery_list(staff_id, Some("pending"), 1, 1).await?;
     let (processing, _) = state.o2o.pickup_client.delivery_list(staff_id, Some("processing"), 1, 1).await?;
     let (completed, _) = state.o2o.pickup_client.delivery_list(staff_id, Some("completed"), 1, 1).await?;
-    ok(serde_json::json!({"total": total, "pending": pending, "processing": processing, "completed": completed}))
+    let (cancelled, _) = state.o2o.pickup_client.delivery_list(staff_id, Some("cancelled"), 1, 1).await?;
+    ok(serde_json::json!({"total": total, "pending": pending, "processing": processing, "completed": completed, "cancelled": cancelled}))
 }
 
 async fn delivery_tab_counts(
@@ -894,12 +929,13 @@ async fn shop_pickup_tpl(
     State(state): State<PublicState>,
     Query(q): Query<PickupTplQuery>,
 ) -> ApiResult<Value> {
-    let vo = state
+    // 数组形状 [{shopId,pickupTimeStatus,timeList,appointmentTime}]
+    let rows = state
         .o2o
         .pickup_client
         .shop_pickup_tpl(q.shop_id.unwrap_or(0))
         .await?;
-    ok(serde_json::to_value(vo).unwrap_or(Value::Null))
+    ok(Value::Array(rows))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -920,24 +956,19 @@ async fn order_pickup_shipment(
     ok(serde_json::to_value(vo).unwrap_or(Value::Null))
 }
 
-/// 配送方式：存在自提单 → 自提（pickup），否则为空列表（物流引擎未迁移）。
+/// 配送方式选项（购物车结算前预检）：按当前用户已勾选购物车复用
+/// 结算 `build_delivery_option`，出参 `{deliveryType, deliveryProducts,
+/// pickupProducts, shopDeliveryProducts, ...}`；未登录/无勾选回空
+/// 对象，前端回退直进结算页。
 async fn delivery_options(
     State(state): State<PublicState>,
-    Query(q): Query<OrderPickupQuery>,
+    auth: Option<Extension<AuthUser>>,
 ) -> ApiResult<Value> {
-    let shipment = state
-        .o2o
-        .pickup_client
-        .order_shipment(q.order_id.unwrap_or(0))
-        .await?;
-    let options = match shipment {
-        Some(_) => serde_json::json!([{
-            "type": "pickup",
-            "name": "到店自提",
-        }]),
-        None => serde_json::json!([]),
-    };
-    ok(options)
+    let user_id = auth
+        .map(|Extension(user)| user.id)
+        .filter(|id| *id > 0)
+        .unwrap_or(0);
+    ok(state.trade.check.delivery_option_for_user(user_id).await?)
 }
 
 
@@ -996,19 +1027,21 @@ async fn reschedule_pickup(
 pub struct StockCalendarQuery {
     pub product_id: Option<i32>,
     pub shop_id: Option<i64>,
+    pub sku_id: Option<i32>,
     pub days: Option<u32>,
 }
 
 async fn stock_calendar(
     State(state): State<PublicState>,
     Query(q): Query<StockCalendarQuery>,
-) -> ApiResult<Vec<StockDayVO>> {
+) -> ApiResult<Value> {
     ok(state
         .o2o
         .pickup_client
         .stock_calendar(
             q.product_id.unwrap_or(0),
             q.shop_id,
+            q.sku_id,
             q.days.unwrap_or(14).clamp(1, 31),
         )
         .await?)
@@ -1052,12 +1085,18 @@ fn parse_csv_i32(raw: Option<&str>) -> Vec<i32> {
 
 async fn store_product(
     State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
     Query(q): Query<StoreProductQuery>,
 ) -> ApiResult<Value> {
+    let user_id = auth
+        .map(|Extension(user)| user.id)
+        .filter(|id| *id > 0)
+        .unwrap_or(0);
     let page = q.page.unwrap_or(1).max(1);
     let size = q.size.unwrap_or(10).clamp(1, 50);
     if q.shop_ids.is_some() || q.shop_id.is_none() {
         let params = StoreSearchParams {
+            user_id,
             keyword: q.keyword.clone().unwrap_or_default(),
             longitude: q.longitude,
             latitude: q.latitude,

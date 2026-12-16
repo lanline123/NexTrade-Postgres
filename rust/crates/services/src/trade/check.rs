@@ -797,7 +797,68 @@ impl CheckService {
             });
         }
 
+        // —— 配送规则弹窗数据（total.storeShippingRule）——
+        // 前端 ShippingFeePop 按 shopId 索引读：同城 deliveryRadius(km)/
+        // baseDeliveryFee/distancePricing，上门 serviceRadius(米，前端
+        // 自行 /1000)/homeFee/distancePricing。配置来源与计费同源
+        // （shop_local_delivery_config / shop_home_service_config +
+        // 距离溢价行，threshold/unit 为 km 口径）。仅同城
+        // （deliveryType=3）或预约上门（flowType=10）组装，其余为
+        // None，前端不展示规则入口；未开启配置的店铺不入表。
+        let store_shipping_rule: Option<serde_json::Value> = if flow_type == 10 {
+            let mut map = serde_json::Map::new();
+            for shop_id in shop_groups.keys() {
+                if let Some(cfg) = self.repos.o2o.config.find_home_service(*shop_id).await? {
+                    if cfg.enabled == 1 {
+                        let pricing = self.repos.o2o.config.find_home_pricing(*shop_id).await?;
+                        map.insert(
+                            shop_id.to_string(),
+                            serde_json::json!({
+                                "shopId": shop_id,
+                                "serviceRadius": cfg.service_radius,
+                                "homeFee": cfg.home_fee,
+                                "distancePricingEnabled": cfg.distance_pricing_enabled,
+                                "distancePricing": pricing.iter().map(|(threshold, unit, fee, _)| serde_json::json!({
+                                    "distanceThreshold": threshold,
+                                    "distanceUnit": unit,
+                                    "additionalFee": fee,
+                                })).collect::<Vec<_>>(),
+                            }),
+                        );
+                    }
+                }
+            }
+            (!map.is_empty()).then_some(serde_json::Value::Object(map))
+        } else if is_local_delivery {
+            let mut map = serde_json::Map::new();
+            for (shop_id, cfg) in &local_cfgs {
+                if cfg.enabled == 1 {
+                    let pricing = self.repos.o2o.config.find_local_pricing(*shop_id).await?;
+                    map.insert(
+                        shop_id.to_string(),
+                        serde_json::json!({
+                            "shopId": shop_id,
+                            // 库内半径为米；前端同城口径按 km 直读
+                            "deliveryRadius": cfg.delivery_radius / Decimal::from(1000),
+                            "baseDeliveryFee": cfg.base_delivery_fee,
+                            "minOrderAmount": cfg.min_order_amount,
+                            "distancePricingEnabled": cfg.distance_pricing_enabled,
+                            "distancePricing": pricing.iter().map(|(threshold, unit, fee, _)| serde_json::json!({
+                                "distanceThreshold": threshold,
+                                "distanceUnit": unit,
+                                "additionalFee": fee,
+                            })).collect::<Vec<_>>(),
+                        }),
+                    );
+                }
+            }
+            (!map.is_empty()).then_some(serde_json::Value::Object(map))
+        } else {
+            None
+        };
+
         let total = CheckTotalVO {
+            store_shipping_rule,
             product_amount,
             checked_count: total_quantity,
             discounts: coupons.total
@@ -889,6 +950,50 @@ impl CheckService {
         })
     }
 
+    /// `GET /o2o/orderPickup/getDeliveryOptions`（购物车结算前预检）：
+    /// 按当前用户已勾选购物车复用 `build_delivery_option` 出参
+    /// （deliveryType/deliveryProducts/pickupProducts/shopDeliveryProducts）。
+    /// 未登录/无勾选商品回空对象，前端回退直进结算页。
+    pub async fn delivery_option_for_user(&self, user_id: i32) -> Result<serde_json::Value> {
+        if user_id <= 0 {
+            return Ok(serde_json::json!({}));
+        }
+        let carts: Vec<Cart> = self
+            .repos
+            .trade
+            .cart
+            .find_by_user(user_id, None)
+            .await?
+            .into_iter()
+            .filter(Cart::is_checked)
+            .collect();
+        if carts.is_empty() {
+            return Ok(serde_json::json!({}));
+        }
+        let mut product_ids: Vec<i32> = Vec::new();
+        for cart in &carts {
+            if !product_ids.contains(&cart.product_id) {
+                product_ids.push(cart.product_id);
+            }
+        }
+        let products = load_products(&self.repos, &product_ids).await?;
+        let address_id = self
+            .repos
+            .member
+            .user
+            .find_by_id(user_id)
+            .await?
+            .map(|u| u.address_id)
+            .unwrap_or(0);
+        self.build_delivery_option(
+            &carts,
+            products.values().collect::<Vec<_>>(),
+            address_id,
+            None,
+        )
+        .await
+    }
+
     /// Java `ProductServiceImpl#getDeliveryOption`：按商品配送能力分组
     /// （商城配送 / 到店自提 / 同城配送），驱动 H5 确认订单页的配送区块与
     /// 收货地址编辑区。此前恒 `None`，H5 三个配送开关全灭导致地址区不渲染。
@@ -905,8 +1010,25 @@ impl CheckService {
     ) -> Result<serde_json::Value> {
         use serde_json::json;
 
-        let product_json =
-            |p: &Product| serde_json::to_value(p).unwrap_or(serde_json::Value::Null);
+        // 边界手工 camel 子集（不给 Product 实体全局 rename）：前端
+        // 购物车弹窗/结算页实际读 productId + 取图三键，其余为同族
+        // 商品卡常用键；整实体 snake 序列化不再外泄。
+        let product_json = |p: &Product| {
+            json!({
+                "productId": p.product_id,
+                "productName": p.product_name,
+                "productSn": p.product_sn,
+                "picThumb": p.pic_thumb,
+                "picUrl": p.pic_url,
+                "picLarge": p.pic_large,
+                "productPrice": p.product_price,
+                "marketPrice": p.market_price,
+                "productStock": p.product_stock,
+                "productType": p.product_type,
+                "shopId": p.shop_id,
+                "isInquiry": p.is_inquiry,
+            })
+        };
 
         if carts.is_empty() {
             return Ok(json!({}));
@@ -1059,9 +1181,25 @@ impl CheckService {
                 .map_err(|e| Error::Database(e.to_string()))?;
                 if let Some(shop) = shop {
                     let entry = pickup_groups.entry(shop_id).or_default();
-                    entry
-                        .0
-                        .push(serde_json::to_value(&shop).unwrap_or(serde_json::Value::Null));
+                    // 边界手工 camel 子集（不给 Shop 实体全局 rename）：
+                    // 前端 getOrderPickupParams 读 pickups[0].shopId/shopTitle，
+                    // 其余为自提点展示常用键。
+                    let pickup_json = json!({
+                        "shopId": shop.shop_id,
+                        "shopTitle": shop.shop_title,
+                        "shopLogo": shop.shop_logo,
+                        "shopType": shop.shop_type,
+                        "storeParentId": shop.store_parent_id,
+                        "address": shop.shop_detailed_address,
+                        "shopDetailedAddress": shop.shop_detailed_address,
+                        "longitude": shop.shop_longitude,
+                        "latitude": shop.shop_latitude,
+                        "contactMobile": shop.contact_mobile,
+                        "status": shop.status,
+                    });
+                    if !entry.0.iter().any(|v| v["shopId"] == pickup_json["shopId"]) {
+                        entry.0.push(pickup_json);
+                    }
                     entry.1.push(product_json(product));
                 }
             }

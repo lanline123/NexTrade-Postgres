@@ -253,6 +253,37 @@ impl ShopClientService {
                 vo.labels = Some(label_map.get(&id).cloned().unwrap_or_default());
             }
         }
+        // 服务提示名 tipNames：store_tip ⋈ tip 批量回填（原 build_shop_vos 从不回填恒 null）
+        let tips = self.repo().find_store_tips(&shop_ids).await?;
+        let tip_ids: Vec<i32> = {
+            let set: HashSet<i32> = tips.iter().map(|t| t.tip_id).collect();
+            set.into_iter().collect()
+        };
+        let tip_name_map: HashMap<i32, String> = self
+            .repo()
+            .find_tips(&tip_ids)
+            .await?
+            .into_iter()
+            .map(|t| (t.tip_id, t.tip_name))
+            .collect();
+        let mut shop_tips_map: HashMap<i32, Vec<StoreTip>> = HashMap::new();
+        for t in tips {
+            shop_tips_map.entry(t.shop_id).or_default().push(t);
+        }
+        for vo in &mut list {
+            if let Some(id) = vo.shop_id {
+                vo.tip_names = Some(
+                    shop_tips_map
+                        .get(&id)
+                        .map(|list| {
+                            list.iter()
+                                .filter_map(|t| tip_name_map.get(&t.tip_id).cloned())
+                                .collect::<Vec<String>>()
+                        })
+                        .unwrap_or_default(),
+                );
+            }
+        }
         Ok(list)
     }
 

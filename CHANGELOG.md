@@ -1,3 +1,13 @@
+## 2026-12-16 字段命名全修：后端出参对齐原版 camelCase（确证4+潜伏2+O2O 11处）
+
+### 变更
+
+- **商品评价 / 订单评价页**【原版有】：`getCommentList` 改走现成 `CommentVO` 链（星级/时间/标签/晒图/回复展开恢复，含匿名脱敏与评价开关守卫，排序按 Java 口径）；`user/comment/detail` 平铺 `OrderVO` 并回填 `commentInfo/isShowed`（商品名/图/规格与提交 id 恢复）；PC 商详评价改读 `commentRank/showPics`。
+- **店铺街/搜索店铺卡、收藏店铺、店铺详情内嵌商品**【原版有】：内嵌 Product 实体 snake 出参改共享 camel 序列化包装（图/价/点击 id 恢复，PC 店铺街与收藏店铺同治）；收藏店铺与店铺街补 `tipNames` 真实回填。
+- **分销素材分类**【原版有】：public 分类与素材内嵌分类改现成 camel VO（tab 名/点击 id、admin 素材列表分类列恢复；`addTime` 为格式化字符串，H5 不读）。
+- **商品可用性**【原版有】：`data` 改原版所选 SKU 规格对 `[{name,value,attrPicThumb}]` 并补 `sku` camel 对象（原为全 SKU snake 数组、无消费者）。
+- **O2O 十一处**【原版有·我方改口径】：自提模板改数组摊平（自提时段生效）；混合配送选项接真实勾选购物车（弹窗可出）；门店搜索卡 `shopTitle/address/hitProductCount/collectShop/tipNames/shopStarNum` 补齐；同城/上门强制拍照字段补齐并前端改读对齐名；IP 定位去掉无数据源的 centor 硬要求（有 regionId 即应用、不伪造坐标）；结算自提点/配送商品改 camel 子集（自提点可选、弹窗图与勾选联动）；自提联系人改 PageResult 形状；预约库存日历改 `dateStockList` 时段形状（enable 以可用库存判定，表无启停列）；骑手详情/列表补地区名与服务费、买家进度补取消原因、已取消页签与计数、结算同城/上门配送规则 `storeShippingRule` 按店组装。
+
 ## 2026-12-16 admin 授权信息弹窗底部留白加大
 
 ### 变更

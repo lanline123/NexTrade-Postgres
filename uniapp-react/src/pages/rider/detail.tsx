@@ -44,9 +44,9 @@ export default function RiderDetail() {
                 const cfg = d.type === 2 ? await riderHomeConfig(d.shopId).catch(() => null) : await riderLocalConfig(d.shopId).catch(() => null);
                 if (cfg) {
                     if (d.status === 20) {
-                        setPhotoRequired(Number(d.type === 2 ? cfg.serviceStartPhotoEnabled : cfg.pickupPhotoEnabled) === 1);
+                        setPhotoRequired(Number(d.type === 2 ? cfg.beforeServicePhotoEnabled : cfg.pickupPhotoEnabled) === 1);
                     } else if (d.status === 30) {
-                        setPhotoRequired(Number(d.type === 2 ? cfg.serviceCompletePhotoEnabled : cfg.deliveryPhotoEnabled) === 1);
+                        setPhotoRequired(Number(d.type === 2 ? cfg.afterServicePhotoEnabled : cfg.deliveryCompletePhotoEnabled) === 1);
                     } else {
                         setPhotoRequired(false);
                     }

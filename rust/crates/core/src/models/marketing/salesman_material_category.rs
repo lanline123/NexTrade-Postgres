@@ -193,6 +193,22 @@ pub struct SalesmanMaterialCategoryVO {
     pub sort_order: Option<i32>,
 }
 
+/// 实体 → VO（`addTime` 格式化为字符串，与 admin `list` 同口径）。
+///
+/// 注意与 Java public `category` 的差异：Java 直返实体，`addTime` 为
+/// epoch 整数；本 VO 为格式化字符串（H5 不读该字段，字段名批 B 组接受）。
+impl From<&crate::entities::SalesmanMaterialCategory> for SalesmanMaterialCategoryVO {
+    fn from(c: &crate::entities::SalesmanMaterialCategory) -> Self {
+        Self {
+            category_id: c.category_id,
+            category_name: c.category_name.clone(),
+            add_time: format_add_time(c.add_time),
+            shop_id: c.shop_id,
+            sort_order: c.sort_order,
+        }
+    }
+}
+
 /// 秒级时间戳 → `yyyy-MM-dd HH:mm:ss`
 /// （Java `DateUtil.date(addTime * 1000)` + `DateUtil.format(.., DATE_FORMAT)`）。
 ///

@@ -443,6 +443,72 @@ impl PickupClientRepository {
             .collect())
     }
 
+    /// 到店预约库存日历（C 端契约形状，我方新增组装）：
+    /// `{productId, shopId, dateStockList:[{stockDate, day, weekDay,
+    /// timeSlotStockList:[{productReservationTimeId, startTime, endTime,
+    /// totalStock, usedStock, availableStock, enable}]}]}`。
+    /// 时段经 `product_reservation_time` join 取起止时间；库存行缺失的
+    /// 日期仍出空时段列表（窗口与 `stock_calendar` 同口径：今日起
+    /// `days` 天、含两端）。`shop_id` 缺省时跨店按日期×时段汇总，
+    /// `shopId` 回 0；`sku_id > 0` 时按 SKU 过滤。`enable` 仅以
+    /// 可用库存 > 0 判定（表内无时段启停列，不伪造）。
+    pub async fn stock_calendar_detail(
+        &self,
+        product_id: i32,
+        shop_id: Option<i64>,
+        sku_id: Option<i32>,
+        days: u32,
+    ) -> Result<Value> {
+        use chrono::Datelike;
+        let today = chrono::Utc::now().date_naive();
+        let end = today + chrono::Duration::days(i64::from(days.min(31)));
+        let sku = sku_id.filter(|v| *v > 0);
+        // (stock_date, time_id, start, end, total, used)
+        type SlotRow = (String, i32, Option<String>, Option<String>, i64, i64);
+        let rows: Vec<SlotRow> = sqlx::query_as(
+            "SELECT s.stock_date, s.product_reservation_time_id,                     MIN(t.start_time), MIN(t.end_time),                     SUM(s.total_stock)::bigint, SUM(s.used_stock)::bigint              FROM product_reservation_stock s              LEFT JOIN product_reservation_time t                ON t.product_reservation_time_id = s.product_reservation_time_id              WHERE s.product_id = $1                AND ($2::bigint IS NULL OR s.shop_id = $2)                AND ($3::int IS NULL OR s.sku_id = $3)                AND s.stock_date BETWEEN $4 AND $5              GROUP BY s.stock_date, s.product_reservation_time_id              ORDER BY s.stock_date, MIN(t.start_time), s.product_reservation_time_id",
+        )
+        .bind(product_id)
+        .bind(shop_id)
+        .bind(sku)
+        .bind(today.format("%Y-%m-%d").to_string())
+        .bind(end.format("%Y-%m-%d").to_string())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)?;
+        let mut slots_by_date: std::collections::BTreeMap<String, Vec<Value>> = Default::default();
+        for (date, time_id, start, finish, total, used) in rows {
+            let available = (total - used).max(0);
+            slots_by_date.entry(date).or_default().push(serde_json::json!({
+                "productReservationTimeId": time_id,
+                "startTime": start.unwrap_or_default(),
+                "endTime": finish.unwrap_or_default(),
+                "totalStock": total,
+                "usedStock": used,
+                "availableStock": available,
+                "enable": i32::from(available > 0),
+            }));
+        }
+        const WEEK_DAYS: [&str; 7] = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+        let mut date_stock_list: Vec<Value> = Vec::new();
+        let mut day = today;
+        while day <= end {
+            let key = day.format("%Y-%m-%d").to_string();
+            date_stock_list.push(serde_json::json!({
+                "stockDate": key,
+                "day": format!("{:02}", day.day()),
+                "weekDay": WEEK_DAYS[day.weekday().num_days_from_sunday() as usize],
+                "timeSlotStockList": slots_by_date.remove(&key).unwrap_or_default(),
+            }));
+            day += chrono::Duration::days(1);
+        }
+        Ok(serde_json::json!({
+            "productId": product_id,
+            "shopId": shop_id.unwrap_or(0),
+            "dateStockList": date_stock_list,
+        }))
+    }
+
     // ————————————————————— C 端派送员/服务员 —————————————————————
 
     /// 当前会员绑定的服务人员。
@@ -719,7 +785,7 @@ impl PickupClientRepository {
     /// 门店同城配送配置 + 距离溢价。
     pub async fn local_delivery_config(&self, shop_id: i32) -> Result<Value> {
         let row: Option<(Value,)> = sqlx::query_as(
-            "SELECT json_build_object('shopId', shop_id, 'enabled', enabled, 'deliveryRadius', delivery_radius, 'minOrderAmount', min_order_amount, 'baseDeliveryFee', base_delivery_fee, 'distancePricingEnabled', distance_pricing_enabled) FROM shop_local_delivery_config WHERE shop_id = $1",
+            "SELECT json_build_object('shopId', shop_id, 'enabled', enabled, 'deliveryRadius', delivery_radius, 'minOrderAmount', min_order_amount, 'baseDeliveryFee', base_delivery_fee, 'distancePricingEnabled', distance_pricing_enabled, 'pickupPhotoEnabled', pickup_photo_enabled, 'deliveryCompletePhotoEnabled', delivery_complete_photo_enabled) FROM shop_local_delivery_config WHERE shop_id = $1",
         )
         .bind(shop_id)
         .fetch_optional(&self.pool)
@@ -769,6 +835,7 @@ impl PickupClientRepository {
             "pending" => ("AND status = ?", Some(20)),
             "processing" => ("AND status = ?", Some(30)),
             "completed" => ("AND status = ?", Some(40)),
+            "cancelled" => ("AND status = ?", Some(50)),
             _ => ("", None),
         };
         let offset = (page.max(1) - 1) * size;
@@ -782,7 +849,7 @@ impl PickupClientRepository {
         }
         let (total,) = count_q.fetch_one(&self.pool).await.map_err(map_err)?;
         let list_sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT json_build_object('deliveryOrderId', delivery_order_id, 'deliveryOrderSn', delivery_order_sn, 'orderId', order_id, 'orderSn', order_sn, 'shopId', shop_id, 'type', type, 'dispatchMode', dispatch_mode, 'status', status, 'staffId', staff_id, 'staffName', staff_name, 'staffPhone', staff_phone, 'consignee', consignee, 'mobile', mobile, 'address', address, 'regionNames', region_names, 'orderAmount', order_amount, 'buyerNote', buyer_note, 'dispatchTime', dispatch_time, 'grabTime', grab_time, 'pickupTime', pickup_time, 'completeTime', complete_time, 'cancelTime', cancel_time, 'cancelReason', cancel_reason, 'createTime', create_time) FROM delivery_order WHERE staff_id = ? {status_cond} ORDER BY delivery_order_id DESC LIMIT ? OFFSET ?"
+            "SELECT json_build_object('deliveryOrderId', delivery_order_id, 'deliveryOrderSn', delivery_order_sn, 'orderId', order_id, 'orderSn', order_sn, 'shopId', shop_id, 'type', type, 'dispatchMode', dispatch_mode, 'status', status, 'staffId', staff_id, 'staffName', staff_name, 'staffPhone', staff_phone, 'consignee', consignee, 'mobile', mobile, 'address', address, 'regionNames', region_names, 'pickupAddress', pickup_address, 'pickupRegionNames', pickup_region_names, 'pickupPhone', pickup_phone, 'serviceFee', service_fee, 'orderAmount', order_amount, 'buyerNote', buyer_note, 'dispatchTime', dispatch_time, 'grabTime', grab_time, 'pickupTime', pickup_time, 'completeTime', complete_time, 'cancelTime', cancel_time, 'cancelReason', cancel_reason, 'createTime', create_time) FROM delivery_order WHERE staff_id = ? {status_cond} ORDER BY delivery_order_id DESC LIMIT ? OFFSET ?"
         ));
         let mut q = sqlx::query_as::<_, (Value,)>(&list_sql)
         .bind(staff_id);
@@ -796,7 +863,7 @@ impl PickupClientRepository {
     /// C 端派送订单详情（只允许本人订单）。
     pub async fn delivery_detail(&self, staff_id: i32, id: i32) -> Result<Option<Value>> {
         let row: Option<(Value,)> = sqlx::query_as(
-            "SELECT json_build_object('deliveryOrderId', delivery_order_id, 'deliveryOrderSn', delivery_order_sn, 'orderId', order_id, 'orderSn', order_sn, 'shopId', shop_id, 'type', type, 'dispatchMode', dispatch_mode, 'status', status, 'staffId', staff_id, 'staffName', staff_name, 'staffPhone', staff_phone, 'consignee', consignee, 'mobile', mobile, 'address', address, 'regionNames', region_names, 'latitude', latitude, 'longitude', longitude, 'pickupAddress', pickup_address, 'pickupPhone', pickup_phone, 'serviceTime', service_time, 'orderAmount', order_amount, 'buyerNote', buyer_note, 'dispatchTime', dispatch_time, 'grabTime', grab_time, 'pickupTime', pickup_time, 'completeTime', complete_time, 'cancelTime', cancel_time, 'cancelReason', cancel_reason, 'createTime', create_time) FROM delivery_order WHERE delivery_order_id = $1 AND staff_id = $2",
+            "SELECT json_build_object('deliveryOrderId', delivery_order_id, 'deliveryOrderSn', delivery_order_sn, 'orderId', order_id, 'orderSn', order_sn, 'shopId', shop_id, 'type', type, 'dispatchMode', dispatch_mode, 'status', status, 'staffId', staff_id, 'staffName', staff_name, 'staffPhone', staff_phone, 'consignee', consignee, 'mobile', mobile, 'address', address, 'regionNames', region_names, 'latitude', latitude, 'longitude', longitude, 'pickupAddress', pickup_address, 'pickupRegionNames', pickup_region_names, 'pickupPhone', pickup_phone, 'serviceFee', service_fee, 'serviceTime', service_time, 'orderAmount', order_amount, 'buyerNote', buyer_note, 'dispatchTime', dispatch_time, 'grabTime', grab_time, 'pickupTime', pickup_time, 'completeTime', complete_time, 'cancelTime', cancel_time, 'cancelReason', cancel_reason, 'createTime', create_time) FROM delivery_order WHERE delivery_order_id = $1 AND staff_id = $2",
         )
         .bind(id)
         .bind(staff_id)
@@ -1345,7 +1412,7 @@ impl PickupClientRepository {
     /// 买家侧派送进度（按主订单取最新一张派送单；归属校验在服务层做）。
     pub async fn buyer_delivery_by_order(&self, order_id: i32) -> Result<Option<Value>> {
         let row: Option<(Value,)> = sqlx::query_as(
-            "SELECT json_build_object('deliveryOrderId', delivery_order_id, 'deliveryOrderSn', delivery_order_sn, 'orderId', order_id, 'type', type, 'status', status, 'staffName', staff_name, 'staffPhone', staff_phone, 'createTime', create_time, 'dispatchTime', dispatch_time, 'grabTime', grab_time, 'pickupTime', pickup_time, 'completeTime', complete_time, 'cancelTime', cancel_time, 'serviceFee', service_fee) FROM delivery_order WHERE order_id = $1 AND is_delete = 0 ORDER BY delivery_order_id DESC LIMIT 1",
+            "SELECT json_build_object('deliveryOrderId', delivery_order_id, 'deliveryOrderSn', delivery_order_sn, 'orderId', order_id, 'type', type, 'status', status, 'staffName', staff_name, 'staffPhone', staff_phone, 'createTime', create_time, 'dispatchTime', dispatch_time, 'grabTime', grab_time, 'pickupTime', pickup_time, 'completeTime', complete_time, 'cancelTime', cancel_time, 'cancelReason', cancel_reason, 'serviceFee', service_fee) FROM delivery_order WHERE order_id = $1 AND is_delete = 0 ORDER BY delivery_order_id DESC LIMIT 1",
         )
         .bind(order_id)
         .fetch_optional(&self.pool)

@@ -31,10 +31,9 @@
 //! >    `orderStatus` / `keyword`，其余过滤条件（`commentStatus` / `isShowed` /
 //! >    `payStatus` / 时间区间等）**未生效**；`orderStatus` 也仅取逗号分隔串的
 //! >    第一个数字。前端「待晒单」筛选需要订单域补齐后再接。
-//! > 2. `detail` 返回结构：Java 返回完整 `OrderVO`（含订单项）；Rust 订单服务
-//! >    的 `OrderVO` 是精简投影，订单项需单独取。为与 `public/src/lib.rs`
-//! >    既有 `/user/order/detail` 响应保持一致，这里返回
-//! >    `{ "order": OrderVO, "items": [OrderItem] }`。
+//! > 2. `detail` 返回结构：与 `public/src/lib.rs` 既有 `/user/order/detail`
+//! >    一致平铺 `OrderVO`（订单字段 + camelCase `items`），并逐 item 回填
+//! >    `commentInfo` / `isShowed`（原版评价详情页口径）。
 //! > 3. `evaluate` 的评论送积分 / 晒单送积分 / 会员等级重算未迁移
 //! >    （见 `nextrade_services::catalog::comment` 模块头）。
 
@@ -48,7 +47,8 @@ use axum::{
 };
 use serde::Deserialize;
 use nextrade_core::models::catalog::comment::{
-    CommentEvaluateParam, CommentListQuery, CommentSubNumVO, CommentVO, OrderListQuery,
+    parse_show_pics, parse_string_list_json, CommentEvaluateParam, CommentListQuery,
+    CommentSubNumVO, CommentVO, OrderListQuery,
 };
 use nextrade_core::models::OrderVO;
 use nextrade_core::types::PageResult;
@@ -203,7 +203,11 @@ async fn list(
 /// `GET /api/user/comment/detail?id=`：订单详情（评价详情页复用订单详情接口）。
 ///
 /// 对应 Java `CommentController.detail(@RequestParam Integer id)` →
-/// `orderService.detail(id, userId)`；归属校验由订单服务负责。
+/// `orderService.detail(id, userId)`；归属校验由订单服务负责。响应平铺
+/// `OrderVO`（同 `/user/order/detail`），`items` 为 camelCase JSON 数组；
+/// 逐 item 按 `itemId` 回填该会员对该订单项的评价 `commentInfo`
+/// （无评价为 `null`）与顶层 `isShowed`（无评价为 0），供评价页回显
+/// 星级/内容/标签/晒图与「已晒单」判定。
 async fn detail(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
@@ -211,7 +215,63 @@ async fn detail(
 ) -> ApiResult<serde_json::Value> {
     let user_id = current_user_id(&auth);
     let (order, items) = state.trade.order.detail(q.id, Some(user_id)).await?;
-    ok(serde_json::json!({ "order": order, "items": items }))
+    let mut value = serde_json::to_value(order).map_err(|e| {
+        AppError(Error::Internal(format!("订单详情序列化失败: {e}")))
+    })?;
+    if let Some(vo_items) = value
+        .get_mut("items")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for vo_item in vo_items.iter_mut() {
+            let Some(item_id) = vo_item
+                .get("itemId")
+                .and_then(serde_json::Value::as_i64)
+                .and_then(|v| i32::try_from(v).ok())
+            else {
+                continue;
+            };
+            // 订单项实体与 VO items 同源同序；以 itemId 对齐取 order_id 兜底。
+            let order_id = items
+                .iter()
+                .find(|it| it.item_id == item_id)
+                .map_or(q.id, |it| it.order_id);
+            let comment = state
+                .repos
+                .catalog
+                .comment
+                .find_one_by_order_item(user_id, order_id, item_id)
+                .await?;
+            if let Some(obj) = vo_item.as_object_mut() {
+                let (comment_info, is_showed, show_pics) = match &comment {
+                    Some(c) => {
+                        let show_pics = parse_show_pics(c.show_pics.as_deref())
+                            .unwrap_or_default();
+                        (
+                            serde_json::json!({
+                                "commentId": c.comment_id,
+                                "commentRank": c.comment_rank,
+                                "content": c.content,
+                                "commentTag": parse_string_list_json(c.comment_tag.as_deref()),
+                                "showPics": show_pics,
+                                "shopId": c.shop_id,
+                                "isShowed": c.is_showed,
+                                "isDefault": c.is_default,
+                                "isAnonymous": c.is_anonymous,
+                            }),
+                            c.is_showed,
+                            serde_json::json!(show_pics),
+                        )
+                    }
+                    None => (serde_json::Value::Null, 0, serde_json::json!([])),
+                };
+                obj.insert("commentInfo".into(), comment_info);
+                obj.insert("isShowed".into(), serde_json::json!(is_showed));
+                // PC 评价页直接读 item.showPics 回显已晒图（H5 经 commentInfo 合并）
+                obj.insert("showPics".into(), show_pics);
+            }
+        }
+    }
+    ok(value)
 }
 
 /// `POST /api/user/comment/evaluate`：商品评价 / 晒单。
