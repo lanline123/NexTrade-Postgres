@@ -160,7 +160,7 @@ export default function GrouponMyList() {
                         ))}
                     </View>
                 </View>
-                <View className="groupon-list-placeholder" />
+                <View className="groupon-mylist-placeholder" />
                 <View className="groupon-list">
                     {grouponRecordList.map((item, index) => (
                         <View
@@ -263,8 +263,8 @@ export default function GrouponMyList() {
                     ))}
                 </View>
                 {!isLoading && total === 0 && (
-                    <View className="empty-box">
-                        <EmptyBox icon="salesman/no_order.png" text={t("暂无数据")} />
+                    <View className="groupon-mylist-empty">
+                        <EmptyBox icon="salesman/no_order.png" text={t("暂无数据")} height="auto" background="transparent" />
                     </View>
                 )}
                 <GrouponShare

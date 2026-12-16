@@ -188,10 +188,13 @@
     }
 }
 
-.empty-box {
+/* 空态容器改唯一类名：原 .empty-box 与 EmptyBox 组件根类名全局撞车，
+   且内层默认 300rpx 白底块与原版透明空态（透出页面灰底 #f5f5f5）不符 */
+.groupon-mylist-empty {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100%;
     width: 100%;
+    padding: 160rpx 0;
+    box-sizing: border-box;
 }

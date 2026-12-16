@@ -1,3 +1,10 @@
+## 2026-12-17 uniapp 我的拼团页空态图与背景修复
+
+### 变更
+
+- **固定菜单占位恢复**【原版有】：占位元素类名 `groupon-list-placeholder` 与样式定义的 `groupon-mylist-placeholder` 对不上，88rpx 占位从未生效，固定菜单压住空态图顶部、图片显示不完全；类名改回样式定义名。
+- **空态背景与原版一致**【原版有】：原版空态为透明 up-empty 透出页面灰底 `#f5f5f5`；我方 EmptyBox 默认 300rpx 高白底块、且外层 `.empty-box` 与组件根类名全局撞车，整页背景出现白块。外层改唯一类名 `groupon-mylist-empty`，内层改 `height=auto`/透明背景。
+
 ## 2026-12-17 uniapp 站内信页返回键与展开收起修复
 
 ### 变更
