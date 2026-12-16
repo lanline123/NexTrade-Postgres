@@ -169,6 +169,9 @@ export default function ProductIndex() {
     // ===== 商详装修配置（pageType=8）=====
     const [decorateConfig, setDecorateConfig] = useState<ProductDecorateConfig>({});
     const [decorateModuleType, setDecorateModuleType] = useState<string | undefined>(undefined);
+    // 装修配置是否已落地（成功或失败都算）：纳入 loading 闸，防首帧按兜底风格渲染后闪切
+    // 【原版有·我方改口径】原版 loading 闸只等详情+规格，装修接口慢时先露兜底 A2 再切配置风格
+    const [decorateLoaded, setDecorateLoaded] = useState(false);
     const decorateStyle = decorateConfig.decorateStyle;
 
     // ===== 商详风格决策（A1 / A2 / A3 三风格切换入口）=====
@@ -253,6 +256,8 @@ export default function ProductIndex() {
             console.error(error);
             setDecorateConfig({});
             setDecorateModuleType(undefined);
+        } finally {
+            setDecorateLoaded(true);
         }
     };
 
@@ -1204,11 +1209,14 @@ export default function ProductIndex() {
         return idx >= 0 ? pdNodes[pdSorted[idx]] : null;
     };
 
+    // loading 闸 = 详情/规格双闸（loadEndStatus）+ 装修配置落地；失败走 catch 兜底风格，不卡闸
+    const pageLoading = loadEndStatus || !decorateLoaded;
+
     return (
         <View className={`product-detail-page product-detail-page--${productStyle}`} style={pageStyle as any}>
             <TigLayout ref={layoutRef} immediateLog={false} overflow={!isOverseasStyle} productId={productId} shopId={product.shopId}>
                 {!failLoad ? (
-                    <View style={{ display: !loadEndStatus ? undefined : "none" }}>
+                    <View style={{ display: !pageLoading ? undefined : "none" }}>
                         {/* 旧 <mainHeader v-if="showMainHeader" position="sticky" background="var(--product-content-bg, #fff)" />
                             （B6 批次已移植，实挂；sticky 保持在文档流内，无需额外占位） */}
                         {showMainHeader && <MainHeader position="sticky" background="var(--product-content-bg, #fff)" />}
@@ -1591,7 +1599,7 @@ export default function ProductIndex() {
                     </>
                 )}
             </TigLayout>
-            <TigLoadingPage modelValue={loadEndStatus} />
+            <TigLoadingPage modelValue={pageLoading} />
         </View>
     );
 }

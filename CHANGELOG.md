@@ -1,3 +1,10 @@
+## 2026-12-16 uniapp 商详闪切修复：装修配置纳入 loading 闸
+
+### 变更
+
+- **根因**【原版有】：商详风格（A1/A2/A3）只来自装修接口（pageType=8），原版与我方均为异步拉取不等、loading 闸只等详情+规格双闸；装修接口慢于双闸时首帧先按兜底风格（非跨境 A2）渲染，配置到达后切到 admin 设置的风格（现网 A1），形成闪切。原版环境装修接口快、闪切被遮罩盖住，现网装修接口约 320–520ms 慢于详情，竞态暴露。
+- **修复**【原版有·我方改口径，用户选推荐方案】：`fetchDecorateConfig` 完成（成功或失败都算，失败走 catch 兜底风格）后才允许打开 loading 闸——新增 `decorateLoaded` 状态，页面显隐与 `TigLoadingPage` 改读 `pageLoading = loadEndStatus || !decorateLoaded`。风格决策口径不变，代价为 loading 最多多等装修接口时长。
+
 ## 2026-12-16 uniapp 分类页头部固定：搜索栏+分类栏不随页滚动
 
 ### 变更
