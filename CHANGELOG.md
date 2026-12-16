@@ -1,3 +1,9 @@
+## 2026-12-16 uniapp 我的订单标题看不到修复（navHeight NaN）
+
+### 变更
+
+- **导航高度 NaN 兜底**【原版有】：Taro H5 的 `getSystemInfoSync().statusBarHeight` 为 NaN（原版 uniapp H5 为 0），`??` 兜不住 NaN，`navHeight` 变 NaN 使 `--nav-height` 失效；订单列表页 static 导航栏高度塌 0、标题行被顶出页面上方（下拉才看得到「我的订单」）。`getSystemInfo` 对 statusBarHeight/windowWidth 做有限数兜底（NaN→0），navHeight 初值改 97rpx 防首帧塌陷；所有用 `--nav-height` 的页面同治。
+
 ## 2026-12-16 uniapp 商详优惠券入口收敛为共享组件
 
 ### 变更
