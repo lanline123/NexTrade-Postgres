@@ -107,3 +107,19 @@ export function money(v: unknown): string {
 const n = Number(v?? 0);
 return Number.isFinite(n)? n.toFixed(2): '0.00';
 }
+
+/** 服务端 POST（搜索等 SSR 取数）。 */
+export async function serverPost<T>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch(`${SERVER_API_BASE}/api/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(6000),
+    cache: 'no-store',
+  });
+  if ([502, 503, 504].includes(r.status)) throw new ApiUnavailableError(`gateway ${r.status}`);
+  return readData<T>(r);
+}
+export async function serverPostOrNull<T>(path: string, body?: unknown): Promise<T | null> {
+  try { return await serverPost<T>(path, body); } catch { return null; }
+}

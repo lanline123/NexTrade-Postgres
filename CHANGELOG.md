@@ -1,3 +1,9 @@
+## 2026-12-17 pc-astryx 二三期门面与交易链
+
+### 变更
+
+- **门面与交易链复刻**【我方新增】：搜索（search/search/getProduct）、分类、商详（规格匹配 skuData、加购/立即购买）、购物车（勾选同步 updateCheck、改量、删除、去结算）、结算（check/index、地址、submit 幂等键）、收银台（pay/index、create、codeUrl 扫码轮询）、登录（CSRF + user/login/signin、token 双写 localStorage+Cookie）、会员订单/地址/优惠券。接口口径同 pc-semi，后端零改动。
+
 ## 2026-12-17 pc-astryx 一期骨架（Astryx 版 PC 并行新端）
 
 ### 变更
