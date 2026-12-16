@@ -411,7 +411,7 @@ export function ShopTeamSettings() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Spin spinning={loading}>
         <Card title={t('店铺团队设置')}>
           <div className="shop-team-form">
@@ -539,7 +539,7 @@ export function ShopInfoDashboard() {
   ];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Spin spinning={loading}>
         <Card title={t('店铺信息')}>
           <div className="shop-team-form">

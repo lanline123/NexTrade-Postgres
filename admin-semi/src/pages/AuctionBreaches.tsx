@@ -143,7 +143,7 @@ export default function AuctionBreaches() {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <div>
       <Title heading={5} style={{ marginBottom: 8 }}>
         {t('违约记录')}
       </Title>

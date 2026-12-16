@@ -41,8 +41,9 @@ import {
   type AdCampaign,
   type AdSettings,
 } from '../adCampaignShared';
+import AdminPage from '../../framework/AdminPage';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /** 后端内置默认（公开配置拉取失败时兜底展示，实际计价以后端为准）。 */
 const FALLBACK_SETTINGS: AdSettings = {
@@ -254,11 +255,9 @@ export default function AdPromotionManage() {
   ];
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <AdminPage variant="list">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Title heading={4} style={{ margin: 0 }}>
-          {t('我的推广')}
-        </Title>
         <Button type="primary" theme="solid" onClick={() => void openCreate()}>
           {t('新建投放')}
         </Button>
@@ -384,6 +383,7 @@ export default function AdPromotionManage() {
           </Card>
         </Space>
       </Modal>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

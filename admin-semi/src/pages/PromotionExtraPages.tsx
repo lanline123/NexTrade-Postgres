@@ -162,7 +162,7 @@ export function PromotionOverview() {
   const typeQuery = activeTab?.typeParam ? { type: activeTab.typeParam } : {};
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Row gutter={16} style={{ marginBottom: 20 }}>
         {cards.map((card) => (
           <Col span={8} key={card.type}>

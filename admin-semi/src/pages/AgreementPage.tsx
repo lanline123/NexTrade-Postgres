@@ -11,7 +11,7 @@ interface AgreementPageProps {
   description: string;
 }
 
-export default function AgreementPage({ code, title, description }: AgreementPageProps) {
+export default function AgreementPage({ code, description }: AgreementPageProps) {
   const [show, setShow] = useState(0);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
@@ -44,7 +44,6 @@ export default function AgreementPage({ code, title, description }: AgreementPag
     <Card className="agreement-page" shadows="hover">
       <div className="agreement-head">
         <div>
-          <h3>{title}</h3>
           <Text type="tertiary" size="small">
             {description}
           </Text>

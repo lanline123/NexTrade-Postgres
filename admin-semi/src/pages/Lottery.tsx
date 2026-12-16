@@ -988,7 +988,7 @@ export default function Lottery() {
   );
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Space style={{ marginBottom: 16 }}>
         <Input style={{ width: 240 }} value={keyword} onChange={setKeyword} placeholder={t('活动名称')} />
         <Button type="primary" onClick={() => { setPage(1); load(1); }}>{t('搜索')}</Button>

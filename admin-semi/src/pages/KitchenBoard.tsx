@@ -13,8 +13,9 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
+import AdminPage from '../framework/AdminPage';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 interface KitchenItemVO {
   itemId: number;
@@ -247,15 +248,15 @@ export default function KitchenBoard() {
   );
 
   return (
-    <div style={{ padding: 16 }}>
+    <AdminPage variant="workspace">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <Title heading={4} style={{ marginBottom: 4 }}>
-            后厨出单
-            {(board?.urgeUnreadCount ?? 0) > 0 ? (
-              <Badge count={board?.urgeUnreadCount} style={{ marginLeft: 10 }} />
-            ) : null}
-          </Title>
+          {(board?.urgeUnreadCount ?? 0) > 0 ? (
+            <div style={{ marginBottom: 4 }}>
+              <Badge count={board?.urgeUnreadCount} />
+            </div>
+          ) : null}
           <Text type="tertiary">
             已付款待发货订单的后厨队列：待制作 → 制作中 → 已出单。出单后订单回归发货/核销流程；带红色标记的是被买家催菜的订单。
           </Text>
@@ -301,6 +302,7 @@ export default function KitchenBoard() {
           ))}
         </div>
       </Spin>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

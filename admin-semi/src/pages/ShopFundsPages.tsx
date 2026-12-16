@@ -183,7 +183,7 @@ export function ShopAccountOverview() {
   ];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Spin spinning={loading}>
         <SectionTitle>{t('所有店铺总余额: 截止时间:')} [{capturedAt || '--'}]</SectionTitle>
         <Card style={{ marginBottom: 8 }}>
@@ -550,7 +550,7 @@ export function ShopFundsManage() {
 export function ShopFinancialLogManage() {
   const { t } = useI18n();
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('资金日志')}>
         <ShopFundLogTable />
       </Card>

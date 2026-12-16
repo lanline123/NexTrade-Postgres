@@ -131,7 +131,7 @@ export function VendorInfoManage() {
     }
   };
 
-  if (!info) return <div style={{ padding: 20 }}><Empty description={t('加载中')} /></div>;
+  if (!info) return <div><Empty description={t('加载中')} /></div>;
   const fields: Array<[string, string]> = [
     ['vendorName', t('供应商名称')],
     ['contactName', t('联系人')],
@@ -140,7 +140,7 @@ export function VendorInfoManage() {
     ['address', t('地址')],
   ];
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('供应商信息')}>
         <div style={{ display: 'grid', gap: 12 }}>
           {fields.map(([key, label]) => (
@@ -199,7 +199,7 @@ export function VendorEmployeeManage() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Space style={{ marginBottom: 16 }}>
         <Button theme="solid" type="primary" onClick={() => setEditing({ username: '', nickname: '', phone: '' })}>{t('添加员工')}</Button>
       </Space>
@@ -260,7 +260,7 @@ export function VendorBindShopManage() {
   }, []);
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Table
         loading={loading}
         dataSource={rows}
@@ -324,7 +324,7 @@ export function VendorProductStockManage() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Space style={{ marginBottom: 16 }}>
         <Input style={{ width: 220 }} value={keyword} onChange={setKeyword} placeholder={t('商品名称')} />
         <Button type="primary" onClick={() => { setPage(1); load(1); }}>{t('搜索')}</Button>
@@ -386,7 +386,7 @@ export function VendorStockLogManage() {
   }, [page]);
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Table
         loading={loading}
         dataSource={rows}
@@ -432,7 +432,7 @@ export function ShopInfoManage() {
     }
   };
 
-  if (!info) return <div style={{ padding: 20 }}><Empty description={t('加载中')} /></div>;
+  if (!info) return <div><Empty description={t('加载中')} /></div>;
   const fields: Array<[string, string]> = [
     ['shopTitle', t('店铺名称')],
     ['shopMobile', t('联系电话')],
@@ -442,7 +442,7 @@ export function ShopInfoManage() {
   ];
   const shopId = Number((info as Record<string, any>).shopId || localStorage.getItem('shopId') || 0);
   return (
-    <div style={{ padding: 20, display: 'grid', gap: 16 }}>
+    <div style={{ display: 'grid', gap: 16 }}>
       <Card title={t('店铺信息')}>
         <div style={{ display: 'grid', gap: 12 }}>
           {fields.map(([key, label]) => (
@@ -596,7 +596,7 @@ export function ShopProductCategoryManage() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Space style={{ marginBottom: 16 }}>
         <Button theme="solid" type="primary" onClick={() => setEditing({ categoryName: '', sortOrder: 50 })}>{t('添加分类')}</Button>
       </Space>

@@ -24,8 +24,9 @@ import {
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { unixToDateTime } from '../utils/format';
+import AdminPage from '../framework/AdminPage';
 
-const { Text, Title, Paragraph } = Typography;
+const { Text, Paragraph } = Typography;
 
 interface ChannelView {
   channel: string;
@@ -283,10 +284,8 @@ export default function TakeoutManage() {
   };
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Title heading={4} style={{ margin: 0 }}>
-        外卖聚合
-      </Title>
+    <AdminPage variant="detail">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Paragraph type="tertiary" style={{ margin: 0 }}>
         第三方渠道订单汇入本系统统一履约（美团闪购、淘宝闪购、抖音生活服务三渠道）。凭据未配置时渠道为未启用状态，回调会被诚实拒绝并留日志；
         外部订单资金在渠道侧结算，不进入平台结算与分销。抖音为团购核销模型（待核销/已核销），无接单、物流同步与退款应答动作，操作会返回平台侧真实说明。
@@ -687,6 +686,7 @@ export default function TakeoutManage() {
           </div>
         )}
       </Modal>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

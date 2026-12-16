@@ -15,7 +15,7 @@ import { IconDelete, IconPlus } from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /**
  * 全站价格显示（设置 → 商城设置 → 价格显示）。
@@ -284,9 +284,6 @@ export default function PriceDisplaySettings() {
   return (
     <Card className="auto-config-card" shadows="hover">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Title heading={4} style={{ margin: 0 }}>
-          {t('价格显示')}
-        </Title>
       </div>
 
       <div className="auto-config-section">

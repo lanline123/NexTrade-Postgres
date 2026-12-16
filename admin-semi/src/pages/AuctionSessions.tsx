@@ -188,7 +188,7 @@ export default function AuctionSessions() {
   };
 
   return (
-    <div style={{ padding: 16 }}>
+    <div>
       <div style={{ marginBottom: 12 }}>
         <Button theme="solid" type="primary" onClick={openCreate}>
           {t('新建场次')}

@@ -11,8 +11,9 @@ import {
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import AdminPage from '../framework/AdminPage';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /**
  * 分销小店（店中店，我方新增，论坛帖 257876041323848173）。
@@ -172,10 +173,8 @@ export default function SalesmanShopManage() {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
-      <Title heading={4} style={{ marginBottom: 4 }}>
-        {t('分销小店')}
-      </Title>
+    <AdminPage variant="list">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Text type="tertiary">
         {t('分销员的个性化店面外壳（店中店）。禁用只关闭外壳展示，不影响分销员身份、客户绑定与佣金。')}
       </Text>
@@ -210,6 +209,7 @@ export default function SalesmanShopManage() {
           }}
         />
       </Spin>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

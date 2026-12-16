@@ -173,7 +173,7 @@ export default function InvestmentContent() {
   const items = modules[currentTab] || [];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card
         title={
           <Tabs

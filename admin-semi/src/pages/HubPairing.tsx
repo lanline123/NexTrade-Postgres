@@ -4,8 +4,9 @@ import { Button, Card, Input, Modal, Popconfirm, Space, Table, Tag, Toast, Typog
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import { unixToDateTime } from '../utils/format';
+import AdminPage from '../framework/AdminPage';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 interface PairingRow {
   id: number;
@@ -125,10 +126,8 @@ export default function HubPairing() {
   ];
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Title heading={4} style={{ margin: 0 }}>
-        {t('配对审批')}
-      </Title>
+    <AdminPage variant="list">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Card title={t('生成配对码')}>
         <Space>
           <Input
@@ -183,6 +182,7 @@ export default function HubPairing() {
           </Text>
         </div>
       </Modal>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

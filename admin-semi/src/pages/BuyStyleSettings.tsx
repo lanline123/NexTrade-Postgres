@@ -8,8 +8,9 @@ import BuyBtnStylePicker, { H5_BUY_BTN_TYPE_OPTIONS } from '../components/BuyBtn
 import { DEFAULT_OBJ_STYLE, sanitizeObjStyle, type ObjBuyStyle } from '../components/buyStyleObj';
 import { PcBuyButtonVisual, resolvePcBuyBtn } from './decoratePc/previews/shared/PcBuyButton';
 import { BuyBtnTypeIcon } from './decorateEditorH5/shared/BuyButton';
+import AdminPage from '../framework/AdminPage';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /**
  * 全站购买按钮样式（设置 → 商城设置 → 购买按钮样式；2026-11-21 由
@@ -338,11 +339,9 @@ export default function BuyStyleSettings() {
   const shellVars = { '--pc-primary': themeColor } as CSSProperties;
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <AdminPage variant="form">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Title heading={4} style={{ margin: 0 }}>
-          {t('购买按钮样式')}
-        </Title>
       </div>
 
       <Card>
@@ -803,6 +802,7 @@ export default function BuyStyleSettings() {
           setObjPickerOpen(false);
         }}
       />
-    </div>
+      </div>
+    </AdminPage>
   );
 }

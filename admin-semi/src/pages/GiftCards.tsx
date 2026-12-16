@@ -1190,7 +1190,7 @@ export default function GiftCards() {
   ];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <p style={{ fontWeight: 500, marginBottom: 8 }}>{t('按使用场景快速创建')}</p>
       <Space style={{ marginBottom: 20 }} wrap>
         {isAdmin && (

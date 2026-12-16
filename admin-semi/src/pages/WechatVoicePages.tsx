@@ -985,7 +985,7 @@ export function VoiceBroadcast() {
   ];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('语音播报设置')} style={{ marginBottom: 20 }}>
         <Row gutter={[24, 16]}>
           <Col span={8}>

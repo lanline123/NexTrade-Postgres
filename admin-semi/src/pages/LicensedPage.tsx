@@ -79,7 +79,7 @@ export default function LicensedPage() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Spin spinning={loading}>
         <Card title={t('授权信息')}>
           <div className="licensed-form">

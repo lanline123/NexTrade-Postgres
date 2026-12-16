@@ -211,7 +211,6 @@ export default function ClientRelease({ onNavigate }: { onNavigate?: (page: stri
     <Spin spinning={loading}>
       <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
         <Card className="table-card" shadows="hover" style={{ width: '100%' }}>
-          <h3>{t('客户端发版登记')}</h3>
           <p>
             {t(
               '最新产品版本 {version}。小程序与 App 不能随 Web 端热更新，发版后在此登记即可消警；未登记者会在首页持续提醒。',

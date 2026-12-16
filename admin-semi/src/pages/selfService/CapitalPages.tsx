@@ -75,7 +75,7 @@ export function makeCapitalOverview(config: { indexApi: string; logApi: string; 
     ];
 
     return (
-      <div style={{ padding: 20 }}>
+      <div>
         <Row gutter={16} style={{ marginBottom: 20 }}>
           {cards.map((c) => (
             <Col span={6} key={c.label}>
@@ -135,7 +135,7 @@ export function makeBalanceLogPage(config: { logApi: string; filters?: boolean }
     };
 
     return (
-      <div style={{ padding: 20 }}>
+      <div>
         <Space style={{ marginBottom: 16 }}>
           <Input style={{ width: 200 }} value={keyword} onChange={setKeyword} placeholder={t('关键词')} />
           {config.filters && (
@@ -280,7 +280,7 @@ export function makeAccountListPage(config: AccountPageConfig) {
     ];
 
     return (
-      <div style={{ padding: 20 }}>
+      <div>
         <Space style={{ marginBottom: 16 }}>
           {!readOnly && (
             <Button theme="solid" icon={<IconPlus />} onClick={() => { setCreating(true); setEditing(null); setForm({ status: 1 }); }}>{t('添加收款账户')}</Button>
@@ -416,7 +416,7 @@ export function makeWithdrawPage(config: { configApi: string; createApi: string;
     };
 
     return (
-      <div style={{ padding: 20 }}>
+      <div>
         <Space style={{ marginBottom: 16 }}>
           <Button theme="solid" type="primary" icon={<IconPlus />} onClick={openApply}>{t('申请提现')}</Button>
           {balance && <span style={{ color: 'var(--semi-color-text-2)' }}>{t('可用余额')}：{formatMoneyOrDash(balance.shopMoney ?? balance.shop_money)}</span>}
@@ -718,7 +718,7 @@ export function makeDepositPage(config: {
             ];
 
     return (
-      <div style={{ padding: 20 }}>
+      <div>
         <Row gutter={16} style={{ marginBottom: 20 }}>
           {cards.map((c) => (
             <Col span={6} key={c.label}>

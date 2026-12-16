@@ -81,7 +81,7 @@ export default function AuctionDeposits() {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <div>
       <ListPage<DepositRow>
         api="/promotion/auction/deposit/list"
         rowKey="depositId"

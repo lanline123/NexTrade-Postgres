@@ -84,7 +84,7 @@ export default function AiMcpLogs() {
   return (
     <div style={{ background: '#fff', borderRadius: 6, padding: '16px 20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <h3 style={{ margin: 0 }}>操作日志（{total}）</h3>
+        <span style={{ color: 'var(--semi-color-text-2)' }}>共 {total} 条</span>
         <div style={{ display: 'flex', gap: 8 }}>
           <Button type="danger" theme="light" onClick={() => setCleanupVisible(true)}>
             清理日志

@@ -441,7 +441,7 @@ export default function AuctionItems() {
   }, null);
 
   return (
-    <div style={{ padding: 16 }}>
+    <div>
       {stats ? (
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
           {[

@@ -3,7 +3,7 @@ import { Button, Card, InputNumber, Select, Space, Spin, Switch, Toast, Typograp
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /**
  * 拍卖设置（商品 → 拍卖 → 拍卖设置）。
@@ -132,9 +132,6 @@ export default function AuctionSettings() {
 
   return (
     <Card className="auto-config-card" shadows="hover">
-      <Title heading={4} style={{ marginBottom: 12 }}>
-        {t('拍卖设置')}
-      </Title>
 
       <div className="auto-config-section">
         <h4>{t('参拍与保证金')}</h4>

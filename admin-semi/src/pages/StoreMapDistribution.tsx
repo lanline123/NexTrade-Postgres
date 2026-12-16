@@ -71,7 +71,6 @@ export default function StoreMapDistribution() {
   return (
     <div className="store-map-page">
       <Card className="store-map-page__head">
-        <Title heading={5} style={{ margin: 0 }}>门店分布图</Title>
         <Text type="tertiary">
           共 {stores.length} 家门店，已定位 {located.length} 家，已设配送范围 {withRadius.length} 家。
           点击地图标记或右侧名单可定位门店；配送范围的新增与修改请到对应门店的配送设置中操作。

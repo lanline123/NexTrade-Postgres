@@ -266,7 +266,7 @@ export default function ProxyHall() {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text strong style={{ fontSize: 16 }}>
           {t('接单大厅')}

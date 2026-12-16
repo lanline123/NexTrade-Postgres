@@ -17,6 +17,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
+import AdminPage from '../framework/AdminPage';
 
 const { Text, Title } = Typography;
 
@@ -263,10 +264,8 @@ export function WholesaleSummary() {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
-      <Title heading={4} style={{ marginBottom: 12 }}>
-        {t('批发汇总')}
-      </Title>
+    <AdminPage variant="detail">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
       <Space style={{ marginBottom: 16 }}>
         <DatePicker
@@ -284,18 +283,18 @@ export function WholesaleSummary() {
       </Space>
 
       <Spin spinning={loading}>
-        <Row gutter={12} style={{ marginBottom: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
           {cards
             .filter((c) => !c.hidden)
             .map((c) => (
-              <Col key={c.label} span={4} style={{ marginBottom: 12 }}>
+              <div key={c.label}>
                 <Card>
                   <Text type="tertiary">{c.label}</Text>
                   <div style={{ fontSize: 22, fontWeight: 600, marginTop: 6 }}>{c.value}</div>
                 </Card>
-              </Col>
+              </div>
             ))}
-        </Row>
+        </div>
 
         {!isMerchant && (
           <>
@@ -379,6 +378,7 @@ export function WholesaleSummary() {
         }}
         empty={<Text type="tertiary">{t('暂无批发商品')}</Text>}
       />
-    </div>
+      </div>
+    </AdminPage>
   );
 }

@@ -79,7 +79,7 @@ export function AccountPanel() {
   }, []);
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card style={{ marginBottom: 20 }}>
         <Space>
           <DatePicker
@@ -191,7 +191,7 @@ export function DistributionCommission() {
   ];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Tabs activeKey={activeTab} onChange={(k: string) => setActiveTab(k)}>
         <TabPane tab={t('分销佣金')} itemKey="commission">
           <SalesmanPerformanceSettlement />
@@ -386,7 +386,7 @@ export function StaffFundWallet() {
   ];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Row gutter={16} style={{ marginBottom: 20 }}>
         <Col span={6}>
           <Card>

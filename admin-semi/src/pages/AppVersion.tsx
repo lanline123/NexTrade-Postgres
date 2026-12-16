@@ -77,7 +77,6 @@ export default function AppVersion() {
   return (
     <Card className="table-card" shadows="hover">
       <div className="app-version-header">
-        <h3>{t('APP版本')}</h3>
         <p>{t('配置 Android / iOS 版本号与热更新包下载地址。')}</p>
       </div>
       <Form

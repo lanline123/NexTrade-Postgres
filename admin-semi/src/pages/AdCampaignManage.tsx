@@ -41,6 +41,7 @@ import {
   targetLabel,
   type AdCampaign,
 } from './adCampaignShared';
+import AdminPage from '../framework/AdminPage';
 
 const { Text, Title } = Typography;
 
@@ -242,11 +243,9 @@ export default function AdCampaignManage() {
   ];
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <AdminPage variant="list">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Title heading={4} style={{ margin: 0 }}>
-          {t('投流管理')}
-        </Title>
         <Button
           type="primary"
           theme="solid"
@@ -353,6 +352,7 @@ export default function AdCampaignManage() {
           </Space>
         </Space>
       </Modal>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

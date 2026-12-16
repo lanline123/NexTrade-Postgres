@@ -212,7 +212,6 @@ export default function SystemUpdate() {
       <Card className="table-card" shadows="hover" style={{ width: '100%' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <h3 style={{ margin: 0 }}>{t('系统更新')}</h3>
             <p style={{ color: 'var(--semi-color-text-2)', margin: '6px 0 0' }}>
               {t('当前版本')} v{status?.currentProductVersion}（{status?.currentGitSha}）
               {status?.latestProductVersion

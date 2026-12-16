@@ -648,7 +648,6 @@ export default function SiteClone() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Card>
-        <Title heading={4} style={{ margin: 0 }}>站点搬家</Title>
         <Paragraph type="tertiary" style={{ marginTop: 8, marginBottom: 0 }}>
           把本站的商品与设置分享给另一个 NexTrade 站点（生成搬家口令），或把别站分享的内容一键拉到本站，实现快速开店。
           支付渠道、各类 API 密钥、站点身份与会员/订单/财务数据不在分享范围内，不会被复制；营销只搬活动模板（不搬已发放的券/卡）、店铺只搬基础资料壳（不搬商户账号/资金/费率）；导入设置前会自动留存快照，可一键回滚。对方站不在线时可用「离线包」兜底（密钥行上导出、导入侧上传验签）。

@@ -449,7 +449,7 @@ export function PcDecorateHome() {
   ];
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card className="table-card" shadows="hover">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
           <Space>
@@ -2203,7 +2203,7 @@ export function PcProductStyle() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('PC端商品详情页风格')} loading={loading}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 30 }}>
           {styles.map((item) => (
@@ -2268,7 +2268,7 @@ export function PcSearchStyle() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('搜索页风格：')} loading={loading}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 30 }}>
           {styles.map((item) => (
@@ -2304,7 +2304,7 @@ export function PcSearchStyle() {
 export function PcDecorateOther() {
   const { t } = useI18n();
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('其它页面')}>
         <Text type="secondary">{t('会员登录背景已迁移至「登录页装修」，此页暂无可配置项。')}</Text>
       </Card>

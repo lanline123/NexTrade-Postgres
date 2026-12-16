@@ -16,6 +16,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import AdminPage from '../framework/AdminPage';
 
 const { Text, Title } = Typography;
 
@@ -1046,12 +1047,10 @@ export default function ShopMiniProgramManage() {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <AdminPage variant="list">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Space style={{ marginBottom: 12, width: '100%', justifyContent: 'space-between' }}>
         <div>
-          <Title heading={5} style={{ margin: 0 }}>
-            {t('店铺小程序')}
-          </Title>
           <Text type="tertiary" size="small">
             {t('店铺绑定自有微信小程序：买家在该小程序内只看到本店商品与订单，支付仍走平台收款与结算。')}
           </Text>
@@ -1660,6 +1659,7 @@ export default function ShopMiniProgramManage() {
           </Space>
         </Spin>
       </Modal>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

@@ -378,7 +378,7 @@ export default function PrintDesigner() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Space style={{ marginBottom: 16 }}>
         <Button type={tab === 'printer' ? 'primary' : 'tertiary'} onClick={() => setTab('printer')}>{t('云打印机')}</Button>
         <Button type={tab === 'template' ? 'primary' : 'tertiary'} onClick={() => setTab('template')}>{t('打印模板设计')}</Button>

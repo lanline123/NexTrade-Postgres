@@ -332,7 +332,7 @@ export function ThemeStyle() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('主题风格')} loading={loading}>
         <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
           <div style={{ width: 520, borderRight: '1px solid #e0e0e0', paddingRight: 32 }}>
@@ -1023,7 +1023,7 @@ export function MobileSplashAd() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('开屏广告')} loading={loading}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
           <div style={{ display: 'flex', gap: 16 }}>
@@ -1524,7 +1524,7 @@ export function ClassifyDecorate() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('移动端分类页样式')} loading={loading}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32 }}>
           {styles.map((item) => (
@@ -1623,7 +1623,7 @@ export function MobileUserDecorate() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('会员中心首页装修')} loading={loading}>
         <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start' }}>
           <div style={{ width: 375, flexShrink: 0, border: '1px solid #e5e6eb', borderRadius: 6, overflow: 'hidden', background: 'linear-gradient(90deg,#fcf6fc,#f3f3fe)', padding: 8 }}>
@@ -1733,7 +1733,7 @@ export function MobileSearchStyle() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <Card title={t('移动端搜索风格')}>
         <div style={{ marginBottom: 20 }}>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>{t('搜索框形状：')}</Text>

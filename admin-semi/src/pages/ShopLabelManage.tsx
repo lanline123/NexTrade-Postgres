@@ -14,6 +14,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import AdminPage from '../framework/AdminPage';
 
 const { Text, Title } = Typography;
 
@@ -583,12 +584,10 @@ export default function ShopLabelManage() {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <AdminPage variant="list">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Space style={{ marginBottom: 12, width: '100%', justifyContent: 'space-between' }}>
         <div>
-          <Title heading={5} style={{ margin: 0 }}>
-            {t('店铺标签')}
-          </Title>
           <Text type="tertiary" size="small">
             {t('平台标签库，分配在「店铺列表 → 标签」；标签会展示在买家侧店铺名旁。')}
           </Text>
@@ -870,6 +869,7 @@ export default function ShopLabelManage() {
           />
         )}
       </Modal>
-    </div>
+      </div>
+    </AdminPage>
   );
 }
