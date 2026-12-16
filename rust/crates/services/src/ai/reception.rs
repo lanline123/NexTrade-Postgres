@@ -427,6 +427,7 @@ merge_config(&platform, shop.as_ref())
 async fn ai_available(&self, shop_id: i32) -> bool {
 let settings = guide::load_guide_settings(&self.repos).await;
 settings.enabled
+&& super::policy::Policy::load(&self.repos).await.is_ok_and(|p| p.features.reply)
 && channel::resolve_channel_model(self.pool(), shop_id, None, None)
 .await
 .is_ok()
@@ -624,6 +625,15 @@ return self
 .handoff(conversation_id, shop_id, user_id, HandoffTrigger::UnsupportedType)
 .await;
 };
+let Ok(policy) = super::policy::Policy::load(&self.repos).await else {
+return self.handoff_reason(conversation_id, shop_id, user_id, "ai_error").await;
+};
+if !policy.features.reply {
+return self.handoff_reason(conversation_id, shop_id, user_id, "disabled").await;
+}
+if policy.sensitive(&text) {
+return self.handoff(conversation_id, shop_id, user_id, HandoffTrigger::SensitiveWord).await;
+}
 if let Some(trigger) = detect_trigger(&text, &cfg.sensitive_words) {
 return self.handoff(conversation_id, shop_id, user_id, trigger).await;
 }
@@ -637,6 +647,7 @@ kb.record_hits(shop_id, i64::from(conversation_id), "reception", &kb_hits)
 .await;
 }
 if let Some(verbatim_text) = verbatim {
+if policy.blocked(&verbatim_text) { return self.handoff(conversation_id, shop_id, user_id, HandoffTrigger::SensitiveWord).await; }
 if self.conversation_ai_active(conversation_id).await {
 self.insert_ai_message(conversation_id, shop_id, user_id, &verbatim_text)
 .await;
@@ -659,7 +670,7 @@ let answer = self
 .generate(shop_id, user_id, conversation_id, &kb_block, &facts.prompt_text())
 .await;
 push_ai_typing(user_id, conversation_id, false);
-match answer {
+match answer.map(|reply| reply.filter(|s| !policy.blocked(s))) {
 Ok(Some(text)) => {
 // 生成期间人工可能已接入，落库前复查。
 if self.conversation_ai_active(conversation_id).await {
@@ -696,7 +707,7 @@ self.insert_ai_message(
 conversation_id,
 shop_id,
 user_id,
-"这个问题我暂时无法准确回答，正在为您转接人工客服。",
+&policy.safety.fallback_reply,
 )
 .await;
 self.handoff_reason(conversation_id, shop_id, user_id, "ai_miss")

@@ -67,7 +67,7 @@ fn model_vo(m: &ModelRow) -> Value {
     })
 }
 
-async fn channel_vo(pool: &sqlx::PgPool, ch: &ChannelRow, official_readonly: bool) -> Value {
+async fn channel_vo(pool: &sqlx::PgPool, ch: &ChannelRow, official_readonly: bool) -> Result<Value, nextrade_security::web::AppError> {
     let models: Vec<ModelRow> = sqlx::query_as(
         "SELECT model_id, channel_id, model_code, display_name, capabilities, context_tokens, is_enabled, sort
          FROM ai_model WHERE channel_id = $1 AND is_del = 0 ORDER BY sort, model_id",
@@ -75,14 +75,14 @@ async fn channel_vo(pool: &sqlx::PgPool, ch: &ChannelRow, official_readonly: boo
     .bind(ch.channel_id)
     .fetch_all(pool)
     .await
-    .unwrap_or_default();
+    .map_err(|e| err_validation(e.to_string()))?;
     // 官方渠道对商家只下发名称与模型，密钥信息一律不下发（连打码都不给）。
     let (key_mask, extra_mask) = if official_readonly {
         (String::new(), String::new())
     } else {
         load_key_masks(pool, ch.channel_id).await
     };
-    json!({
+    Ok(json!({
         "channelId": ch.channel_id,
         "shopId": ch.shop_id,
         "name": ch.name,
@@ -92,11 +92,13 @@ async fn channel_vo(pool: &sqlx::PgPool, ch: &ChannelRow, official_readonly: boo
         "isDefault": ch.is_default == 1,
         "sort": ch.sort,
         "keyMask": key_mask,
+        "extraKeyMask": extra_mask,
         "extraMask": extra_mask,
+        "hasExtraKey": !extra_mask.is_empty(),
         "hasKey": !key_mask.is_empty() || !extra_mask.is_empty(),
         "official": official_readonly,
         "models": models.iter().map(model_vo).collect::<Vec<_>>(),
-    })
+    }))
 }
 
 /// 取当前租户自有渠道（owner 必须与会话租户一致），否则按不存在处理。
@@ -128,14 +130,18 @@ pub async fn load_channel_secret(
 
 /// 保存/轮换密钥：旧现行行置为已轮换，新行加密落库。
 async fn store_key(
-    pool: &sqlx::PgPool,
+    conn: &mut sqlx::PgConnection,
     channel_id: i32,
     api_key: Option<&str>,
     extra_key: Option<&str>,
 ) -> Result<(), String> {
-    let (existing_key, existing_extra) = load_channel_secret(pool, channel_id)
-        .await
-        .unwrap_or_default();
+    let row: Option<(String,String,String,String)> = sqlx::query_as(
+        "SELECT key_cipher, key_nonce, extra_cipher, extra_nonce FROM ai_channel_key
+         WHERE channel_id=$1 AND status=1 ORDER BY key_id DESC LIMIT 1")
+        .bind(channel_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
+    let (kc, kn, ec, en) = row.unwrap_or_default();
+    let existing_key = if kc.is_empty() || api_key.is_some_and(|s| !s.trim().is_empty()) { String::new() } else { vault::decrypt(&kc, &kn)? };
+    let existing_extra = if ec.is_empty() || extra_key.is_some_and(|s| !s.trim().is_empty()) { String::new() } else { vault::decrypt(&ec, &en)? };
     let final_key = api_key
         .map(str::trim)
         .filter(|s| !s.is_empty())
@@ -161,7 +167,7 @@ async fn store_key(
     };
     sqlx::query("UPDATE ai_channel_key SET status = 0 WHERE channel_id = $1 AND status = 1")
         .bind(channel_id)
-        .execute(pool)
+        .execute(&mut *conn)
         .await
         .map_err(|e| e.to_string())?;
     sqlx::query(
@@ -176,7 +182,7 @@ async fn store_key(
     .bind(en)
     .bind(vault::mask_of(&final_extra))
     .bind(now_secs())
-    .execute(pool)
+    .execute(&mut *conn)
     .await
     .map_err(|e| e.to_string())?;
     Ok(())
@@ -251,7 +257,7 @@ pub async fn list(
     .map_err(|e| err_validation(e.to_string()))?;
     let mut out = Vec::new();
     for ch in &own {
-        out.push(channel_vo(pool, ch, false).await);
+        out.push(channel_vo(pool, ch, false).await?);
     }
     // 商家视角：官方渠道只读条目（名称 + 模型，无任何密钥信息）。
     if tenant.is_merchant() {
@@ -263,10 +269,10 @@ pub async fn list(
         .await
         .unwrap_or_default();
         for ch in &official {
-            out.push(channel_vo(pool, ch, true).await);
+            out.push(channel_vo(pool, ch, true).await?);
         }
     }
-    ok(json!({ "channels": out }))
+    ok(json!({ "channels": out, "presets": channel_presets() }))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -358,6 +364,7 @@ fn channel_changed_fields(body: &ChannelBody, existing: Option<&ChannelRow>) -> 
                 "isEnabled",
                 body.is_enabled.is_some_and(|v| v != (old.is_enabled == 1)),
             );
+            push("models", body.models.is_some());
             push("sort", body.sort.is_some_and(|v| v != old.sort));
         }
     }
@@ -370,6 +377,18 @@ fn channel_changed_fields(body: &ChannelBody, existing: Option<&ChannelRow>) -> 
         body.extra_key.as_deref().is_some_and(|v| !v.trim().is_empty()),
     );
     out
+}
+
+fn validate_models(models: Option<&[ModelBody]>) -> Result<(), nextrade_security::web::AppError> {
+    let mut codes = std::collections::HashSet::new();
+    let mut ids = std::collections::HashSet::new();
+    for model in models.unwrap_or_default() {
+        let code = model.model_code.trim();
+        if code.is_empty() || !codes.insert(code) || model.model_id.is_some_and(|id| !ids.insert(id)) {
+            return Err(err_validation("模型编码不能为空或重复"));
+        }
+    }
+    Ok(())
 }
 
 pub async fn create(
@@ -388,6 +407,8 @@ pub async fn create(
         return Err(err_validation("渠道类型不合法"));
     }
     let pool = &state.repos.pool;
+    validate_models(body.models.as_deref())?;
+    let mut tx = pool.begin().await.map_err(|e| err_validation(e.to_string()))?;
     let now = now_secs();
     let row: (i32,) = sqlx::query_as(
         "INSERT INTO ai_channel (shop_id, name, kind, base_url, is_enabled, is_default, sort, create_by, create_time, update_time, is_del)
@@ -401,18 +422,19 @@ pub async fn create(
     .bind(body.sort.unwrap_or(0))
     .bind(tenant.admin_id)
     .bind(now)
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await
     .map_err(|e| err_validation(e.to_string()))?;
     let channel_id = row.0;
-    store_key(pool, channel_id, body.api_key.as_deref(), body.extra_key.as_deref())
+    store_key(&mut tx, channel_id, body.api_key.as_deref(), body.extra_key.as_deref())
         .await
         .map_err(err_validation)?;
     if let Some(models) = &body.models {
         for m in models {
-            insert_model(pool, channel_id, m).await?;
+            insert_model(&mut tx, channel_id, m).await?;
         }
     }
+    tx.commit().await.map_err(|e| err_validation(e.to_string()))?;
     log_channel(
         &state,
         &tenant,
@@ -423,11 +445,11 @@ pub async fn create(
     )
     .await;
     let ch = load_own_channel(&state, &tenant, channel_id).await?;
-    ok(channel_vo(pool, &ch, false).await)
+    ok(channel_vo(pool, &ch, false).await?)
 }
 
 async fn insert_model(
-    pool: &sqlx::PgPool,
+    pool: &mut sqlx::PgConnection,
     channel_id: i32,
     m: &ModelBody,
 ) -> Result<(), nextrade_security::web::AppError> {
@@ -463,6 +485,8 @@ pub async fn update(
         return Err(err_validation("渠道类型不可修改"));
     }
     let pool = &state.repos.pool;
+    validate_models(body.models.as_deref())?;
+    let mut tx = pool.begin().await.map_err(|e| err_validation(e.to_string()))?;
     sqlx::query(
         "UPDATE ai_channel SET name = $1, base_url = $2, is_enabled = $3, sort = $4, update_time = $5
          WHERE channel_id = $6",
@@ -473,17 +497,36 @@ pub async fn update(
     .bind(body.sort.unwrap_or(existing.sort))
     .bind(now_secs())
     .bind(id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await
     .map_err(|e| err_validation(e.to_string()))?;
     // 密钥字段只写：传了非空才轮换，留空 = 不修改。
     if body.api_key.as_deref().is_some_and(|s| !s.trim().is_empty())
         || body.extra_key.as_deref().is_some_and(|s| !s.trim().is_empty())
     {
-        store_key(pool, id, body.api_key.as_deref(), body.extra_key.as_deref())
+        store_key(&mut tx, id, body.api_key.as_deref(), body.extra_key.as_deref())
             .await
             .map_err(err_validation)?;
     }
+    if let Some(models) = &body.models {
+        let keep: Vec<i32> = models.iter().filter_map(|m| m.model_id).collect();
+        sqlx::query("UPDATE ai_model SET is_del=1 WHERE channel_id=$1 AND is_del=0 AND NOT (model_id=ANY($2))")
+            .bind(id).bind(&keep).execute(&mut *tx).await.map_err(|e| err_validation(e.to_string()))?;
+        for m in models {
+            if let Some(mid) = m.model_id {
+                let changed = sqlx::query("UPDATE ai_model SET model_code=$1, display_name=$2, capabilities=$3, context_tokens=$4, is_enabled=$5, sort=$6
+                    WHERE channel_id=$7 AND model_id=$8 AND is_del=0")
+                    .bind(m.model_code.trim()).bind(m.display_name.as_deref().unwrap_or_default())
+                    .bind(m.capabilities.as_deref().unwrap_or("chat")).bind(m.context_tokens.unwrap_or_default())
+                    .bind(i32::from(m.is_enabled.unwrap_or(true))).bind(m.sort.unwrap_or_default()).bind(id).bind(mid)
+                    .execute(&mut *tx).await.map_err(|e| err_validation(e.to_string()))?;
+                if changed.rows_affected() != 1 { return Err(err_validation("渠道模型已变化，请刷新后重试")); }
+            } else {
+                insert_model(&mut tx, id, m).await?;
+            }
+        }
+    }
+    tx.commit().await.map_err(|e| err_validation(e.to_string()))?;
     log_channel(
         &state,
         &tenant,
@@ -494,7 +537,7 @@ pub async fn update(
     )
     .await;
     let ch = load_own_channel(&state, &tenant, id).await?;
-    ok(channel_vo(pool, &ch, false).await)
+    ok(channel_vo(pool, &ch, false).await?)
 }
 
 pub async fn remove(
@@ -574,7 +617,8 @@ pub async fn create_model(
 ) -> ApiResult<Value> {
     let tenant = AiTenant::from_auth(&auth)?;
     load_own_channel(&state, &tenant, id).await?;
-    insert_model(&state.repos.pool, id, &body).await?;
+    let mut conn = state.repos.pool.acquire().await.map_err(|e| err_validation(e.to_string()))?;
+    insert_model(&mut conn, id, &body).await?;
     log_channel(
         &state,
         &tenant,
@@ -692,7 +736,7 @@ pub async fn test_connection(
         Some(m) => m.to_string(),
         None => {
             let row: Option<(String,)> = sqlx::query_as(
-                "SELECT model_code FROM ai_model WHERE channel_id = $1 AND is_del = 0 AND is_enabled = 1
+                "SELECT model_code FROM ai_model WHERE channel_id = $1 AND is_del = 0 AND is_enabled = 1 AND capabilities LIKE '%chat%'
                  ORDER BY sort, model_id LIMIT 1",
             )
             .bind(id)

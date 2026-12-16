@@ -304,12 +304,13 @@ pub async fn vision_model_for(
     channel_id: i32,
     bound_model: &str,
 ) -> Option<String> {
+    if let Some(model) = channel::channel_capability_model(pool, channel_id, "vision").await { return Some(model); }
     if let Some(caps) = channel::model_capabilities(pool, channel_id, bound_model).await {
         if channel::has_capability(&caps, "vision") {
             return Some(bound_model.to_string());
         }
     }
-    channel::channel_capability_model(pool, channel_id, "vision").await
+    None
 }
 
 #[cfg(test)]

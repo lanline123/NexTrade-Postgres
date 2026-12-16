@@ -177,7 +177,8 @@ impl AiTrialService {
         }
         // 平台可用性（v6 platformAvailable）：导购总开关 + 有可用渠道。
         let guide_settings = guide::load_guide_settings(&self.repos).await;
-        if !guide_settings.enabled
+        let policy = super::policy::Policy::load(&self.repos).await.map_err(Error::Internal)?;
+        if !policy.features.reply || !guide_settings.enabled
             || channel::resolve_channel_model(self.pool(), shop_id, None, None).await.is_err()
         {
             return Err(Error::Validation("平台AI服务暂不可用".to_string()));
@@ -209,6 +210,7 @@ impl AiTrialService {
             let reason = if !enabled { "disabled" } else { "human_only" };
             return Ok(handoff_vo(reason));
         }
+        if policy.sensitive(question) { return Ok(handoff_vo("sensitive_word")); }
         if let Some(trigger) = detect_trigger(question, &sensitive) {
             return Ok(handoff_vo(trigger_reason(trigger)));
         }
@@ -228,6 +230,7 @@ impl AiTrialService {
             .map(|h| json!({"type": "knowledge", "id": h.id, "title": h.question, "exact": h.exact}))
             .collect();
         if let Some(text) = verbatim {
+            if policy.blocked(&text) { return Ok(handoff_vo("sensitive_word")); }
             return Ok(TrialVO { reply: text, basis, ..Default::default() });
         }
         let mut toggles = AiShopDataService::new(self.repos.clone()).toggles(shop_id).await;
@@ -248,7 +251,7 @@ impl AiTrialService {
         }
         if kb_block.trim().is_empty() && facts.is_empty() && orders_block.is_empty() {
             return Ok(TrialVO {
-                reply: FALLBACK.to_string(),
+                reply: policy.safety.fallback_reply.clone(),
                 basis: vec![json!({"type": "none", "title": "未找到依据"})],
                 handoff: Some(handoff_value("ai_miss")),
                 ..Default::default()
@@ -256,7 +259,7 @@ impl AiTrialService {
         }
 
         self.generate(shop_id, admin_id, question, &normalize_history(&dto.history),
-                      &kb_block, &facts.prompt_text(), &orders_block, basis)
+                      &kb_block, &facts.prompt_text(), &orders_block, basis, &policy)
             .await
     }
 
@@ -270,6 +273,7 @@ impl AiTrialService {
         shop_facts: &str,
         orders_block: &str,
         basis: Vec<Value>,
+        policy: &super::policy::Policy,
     ) -> Result<TrialVO> {
         let (channel_id, model_code) =
             channel::resolve_channel_model(self.pool(), shop_id, None, None)
@@ -334,7 +338,7 @@ impl AiTrialService {
         .await;
         let outcome = outcome.map_err(Error::biz_msg)?;
         let (answer, found) = parse_answer(&outcome.text);
-        if found && !answer.trim().is_empty() {
+        if found && !answer.trim().is_empty() && !policy.blocked(&answer) {
             Ok(TrialVO {
                 reply: answer.trim().chars().take(2000).collect(),
                 basis,
@@ -345,7 +349,7 @@ impl AiTrialService {
             })
         } else {
             Ok(TrialVO {
-                reply: FALLBACK.to_string(),
+                reply: policy.safety.fallback_reply.clone(),
                 basis: vec![json!({"type": "none", "title": "未找到依据"})],
                 handoff: Some(handoff_value("ai_miss")),
                 model: model_code,

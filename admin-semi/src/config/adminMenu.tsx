@@ -1893,10 +1893,6 @@ export const navGroups: NavGroup[] = [
             "label": "AI 助手对话"
           },
           {
-            "key": "aiChannels",
-            "label": "渠道配置"
-          },
-          {
             "key": "aiUsage",
             "label": "用量记录"
           },
@@ -1930,8 +1926,16 @@ export const navGroups: NavGroup[] = [
         "icon": <IconApps />,
         "children": [
           {
-            "key": "aiServiceManage",
-            "label": "模型与功能"
+            "key": "aiChannels",
+            "label": "渠道与模型"
+          },
+          {
+            "key": "aiFeatures",
+            "label": "功能开关"
+          },
+          {
+            "key": "aiSafety",
+            "label": "内容安全"
           }
         ]
       }
@@ -1942,7 +1946,7 @@ export const navGroups: NavGroup[] = [
 export const pageTitles: Record<string, string> = {
   "aiAssistantManage": "AI 助手",
   "aiAssistant": "AI 助手对话",
-  "aiChannels": "渠道配置",
+  "aiChannels": "渠道与模型",
   "aiUsage": "用量记录",
   "aiGuideSettings": "导购配置",
   "aiMcpManage": "MCP 管理",
@@ -2284,6 +2288,7 @@ export const pageTitles: Record<string, string> = {
   "liveManage": "微信直播",
   "aiKefuSetting": "接待设置",
   "aiReceptionRecord": "接待记录",
-  "aiServiceManage": "模型与功能",
+  "aiFeatures": "功能开关",
+  "aiSafety": "内容安全",
   "invoiceSettingManage": "开票设置"
 };

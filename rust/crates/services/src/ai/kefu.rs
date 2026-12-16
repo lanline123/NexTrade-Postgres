@@ -180,7 +180,7 @@ fn pool(&self) -> &sqlx::PgPool {
 /// 只看不消费名额；转人工/退款代办不依赖 AI 配置与预算，恒可用。
 pub async fn status(&self, shop_id: i32, admin_id: i32) -> AiKefuStatus {
 let settings = guide::load_guide_settings(&self.repos).await;
-let (suggest, reason) = if!settings.enabled {
+let (suggest, reason) = if !settings.enabled || !super::policy::Policy::load(&self.repos).await.is_ok_and(|p| p.features.suggest) {
 (false, "disabled".to_string())
 } else if channel::resolve_channel_model(self.pool(), shop_id, None, None)
 .await
@@ -266,6 +266,8 @@ if user_id <= 0 {
 return Err(Error::biz(401, "token数据验证失败"));
 }
 let im = ImMessageService::new(self.repos.clone());
+let policy = super::policy::Policy::load(&self.repos).await.ok();
+let summary = summary.filter(|s| policy.is_some_and(|p| p.features.summary && !p.blocked(s)));
 im.handoff_as_user(user_id, shop_id, summary, user_from)
 .await
 }
@@ -318,7 +320,8 @@ status: "none".to_string(),
 });
 };
 let reply_to = Some(*reply_to);
-if question.trim().is_empty() {
+let policy = super::policy::Policy::load(&self.repos).await.map_err(Error::Internal)?;
+if question.trim().is_empty() || policy.sensitive(question) {
 return Ok(SuggestResult {
 status: "none".to_string(),
 reply_to,
@@ -416,6 +419,7 @@ outcome.completion_tokens,
 let (draft, found) = parse_suggestion(&outcome.text);
 let draft = draft.trim().to_string();
 if!found
+|| policy.blocked(&draft)
 || draft.is_empty()
 || previous.iter().any(|p| draft == p.trim())
 {

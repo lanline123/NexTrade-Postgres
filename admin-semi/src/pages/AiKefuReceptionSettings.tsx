@@ -145,7 +145,7 @@ export default function AiKefuReceptionSettings() {
   }
 
   const platformReason = form.platformUnavailableReason === 'notConfigured'
-    ? '平台还没有接入 AI 模型，暂时不能开启。请联系平台在“设置 › AI 设置 › 模型与功能”完成接入。'
+    ? '平台还没有接入 AI 模型，暂时不能开启。请联系平台在“AI › AI 设置 › 渠道与模型”完成接入。'
     : form.platformUnavailableReason === 'testFailed'
       ? '平台 AI 模型测试失败，暂时不能开启，请联系平台处理。'
       : form.platformUnavailableReason === 'featureOff'

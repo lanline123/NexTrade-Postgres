@@ -236,6 +236,7 @@ ai_cycle_start: cycle,
 async fn ai_available(&self, shop_id: i32) -> bool {
 let settings = guide::load_guide_settings(&self.repos).await;
 settings.enabled
+&& super::policy::Policy::load(&self.repos).await.is_ok_and(|p| p.features.reply)
 && channel::resolve_channel_model(self.pool(), shop_id, None, None)
 .await
 .is_ok()

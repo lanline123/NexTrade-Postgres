@@ -49,7 +49,7 @@ interface Preset {
   name: string;
   provider: string;
   baseUrl: string;
-  models: { modelCode: string; displayName: string; capabilities: string }[];
+  models: { modelCode: string; displayName: string; capabilities: string; contextTokens?: number }[];
 }
 
 const KIND_LABEL: Record<number, string> = {
@@ -124,7 +124,7 @@ export default function AiChannels() {
         modelCode: m.modelCode,
         displayName: m.displayName,
         capabilities: m.capabilities,
-        contextTokens: 0,
+        contextTokens: m.contextTokens ?? 0,
         isEnabled: true,
       }));
     }
@@ -156,6 +156,11 @@ export default function AiChannels() {
       Toast.warning({ content: '请填写接口地址（Base URL）' });
       return;
     }
+    const codes = form.models.map((m) => m.modelCode.trim());
+    if (codes.some((code) => !code) || new Set(codes).size !== codes.length) {
+      Toast.warning({ content: '请填写模型编码，且同一渠道内不能重复' });
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -166,9 +171,8 @@ export default function AiChannels() {
         apiKey: form.apiKey || undefined,
         extraKey: form.extraKey || undefined,
         extraKeyName: form.extraKeyName || undefined,
-        models: form.models
-          .filter((m) => m.modelCode.trim())
-          .map((m) => ({
+        models: form.kind !== 2 ? undefined : form.models.map((m, sort) => ({
+            sort,
             modelId: m.modelId,
             modelCode: m.modelCode.trim(),
             displayName: m.displayName,
@@ -332,7 +336,7 @@ export default function AiChannels() {
   return (
     <div>
       <Card
-        title="AI 渠道与密钥"
+        title="渠道与模型"
         headerExtraContent={
           <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <Select
@@ -404,6 +408,7 @@ export default function AiChannels() {
                 <div className="ai-channel-field ai-channel-field-kind">
                   <div className="ai-channel-label">渠道类型</div>
                   <Select
+                    disabled={Boolean(form.channelId)}
                     value={form.kind}
                     onChange={(v) => setForm({ ...form, kind: Number(v) })}
                     style={{ width: '100%' }}
@@ -474,7 +479,7 @@ export default function AiChannels() {
           {form.kind === 2 && (
             <div className="ai-channel-section">
               <div className="ai-channel-section-head">
-                <div className="ai-channel-section-title">模型列表</div>
+                <div className="ai-channel-section-title">模型列表（同一能力优先使用靠前的已启用模型）</div>
                 <Button
                   size="small"
                   onClick={() =>
@@ -539,11 +544,20 @@ export default function AiChannels() {
                     >
                       <Select.Option value="chat">对话</Select.Option>
                       <Select.Option value="chat,vision">对话+视觉</Select.Option>
+                      <Select.Option value="vision">视觉</Select.Option>
+                      <Select.Option value="asr">语音识别</Select.Option>
+                      <Select.Option value="embedding">向量重排（知识库候选问题）</Select.Option>
                       <Select.Option value="image_gen">图片生成</Select.Option>
                       <Select.Option value="chat,vision,image_gen">对话+视觉+生图</Select.Option>
                     </Select>
                   </div>
                   <div className="ai-model-card-actions">
+                    <Button size="small" disabled={i === 0} onClick={() => {
+                      const models = [...form.models];
+                      models.splice(i, 1);
+                      models.unshift(m);
+                      setForm({ ...form, models });
+                    }}>置顶</Button>
                     <Switch
                       checked={m.isEnabled}
                       onChange={(checked) => {

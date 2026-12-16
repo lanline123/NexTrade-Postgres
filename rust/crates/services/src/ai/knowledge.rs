@@ -12,9 +12,7 @@
 //!
 //! 检索：关键词打底（分词/虚词过滤/命中词数排序，照 v6 `keywords/score`），
 //! 精确命中（忽略标点空格大小写与礼貌前后缀，照 v6 `exactMatch`）排最前。
-//! 仓内暂无 embedding 座位，向量检索只预留 [`VectorRetriever`] 接口与
-//! `ai_vector` 表，不伪造向量结果；接入时实现该 trait 并在 `retrieve`
-//! 合并排序即可（v6 口径：向量结果在前、关键词补齐）。
+//! 已配置向量模型时，仅对本租户非精确候选重排，接口不可用则保留关键词顺序。
 //!
 //! 注入拼装 [`prompt_block`]：每条带引用标记 `[K{id}]` 与来源作用域，
 //! 并明示「无依据不编造」；命中落 `ai_knowledge_hit` 可溯。
@@ -571,7 +569,9 @@ WHERE shop_id=$1 AND question=$2 ORDER BY id LIMIT 1",
     /// 关键词检索：本店 + 平台（shop_id=0 时仅平台），启用条目，
     /// 精确命中最前、其余按命中词数（同分本店优先、再按 id）。
     pub async fn retrieve(&self, shop_id: i32, message: &str) -> Vec<KnowledgeHit> {
-        self.retrieve_with(shop_id, message, &NoVector).await
+        let mut hits = self.retrieve_with(shop_id, message, &NoVector).await;
+        super::embedding::rerank(self.pool(), shop_id, message, &mut hits).await;
+        hits
     }
 
     pub async fn retrieve_with(
@@ -580,6 +580,8 @@ WHERE shop_id=$1 AND question=$2 ORDER BY id LIMIT 1",
         message: &str,
         vectors: &dyn VectorRetriever,
     ) -> Vec<KnowledgeHit> {
+        let include_similar = super::policy::Policy::load(&self.repos).await
+            .is_ok_and(|p| p.features.similar);
         let terms = keywords(message);
         let mut hits: Vec<KnowledgeHit> = Vec::new();
         if !terms.is_empty() {
@@ -587,6 +589,10 @@ WHERE shop_id=$1 AND question=$2 ORDER BY id LIMIT 1",
             for (i, _) in terms.iter().enumerate() {
                 if i > 0 {
                     cond.push_str(" OR ");
+                }
+                if !include_similar {
+                    cond.push_str(&format!("question ILIKE ${} ESCAPE '!'", i + 2));
+                    continue;
                 }
                 cond.push_str(&format!(
                     "(question ILIKE ${0} ESCAPE '!' OR similar_questions ILIKE ${0} ESCAPE '!')",
@@ -603,7 +609,7 @@ WHERE status = 1 AND (shop_id = $1 OR ($1 > 0 AND shop_id = 0)) AND ({cond})"
             }
             if let Ok(rows) = q.fetch_all(self.pool()).await {
                 for row in rows {
-                    let similar = parse_similar(&row.4);
+                    let similar = if include_similar { parse_similar(&row.4) } else { Vec::new() };
                     let score = score_of(&row.3, &similar, &terms);
                     if score <= 0 {
                         continue;

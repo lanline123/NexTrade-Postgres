@@ -68,6 +68,7 @@ pub async fn resolve_channel_model(
             "SELECT channel_id, kind FROM ai_channel
              WHERE is_del = 0 AND is_enabled = 1
                AND (shop_id = $1 OR (kind = 1 AND shop_id = 0))
+               AND EXISTS (SELECT 1 FROM ai_model m WHERE m.channel_id=ai_channel.channel_id AND m.is_enabled=1 AND m.is_del=0 AND m.capabilities LIKE '%chat%')
              ORDER BY (shop_id = $1) DESC, is_default DESC, sort, channel_id LIMIT 1",
         )
         .bind(owner_shop_id)
@@ -76,7 +77,7 @@ pub async fn resolve_channel_model(
         .map_err(|e| e.to_string())?
     };
     let Some((cid, _kind)) = channel else {
-        return Err("没有可用的渠道，请先在「渠道配置」中添加渠道与密钥".to_string());
+        return Err("没有可用的渠道，请先在「渠道与模型」中添加渠道与密钥".to_string());
     };
     if let Some(m) = model_code.filter(|s| !s.trim().is_empty()) {
         let exists: Option<(i32,)> = sqlx::query_as(
@@ -102,7 +103,7 @@ pub async fn resolve_channel_model(
     .map_err(|e| e.to_string())?;
     match model {
         Some((m,)) => Ok((cid, m)),
-        None => Err("该渠道下没有可用的对话模型，请先在「渠道配置」中添加".to_string()),
+        None => Err("该渠道下没有可用的对话模型，请先在「渠道与模型」中添加".to_string()),
     }
 }
 

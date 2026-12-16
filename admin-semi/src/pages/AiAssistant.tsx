@@ -233,7 +233,7 @@ export default function AiAssistant() {
   }, [messages, liveText]);
 
   const pickDefaultChannel = useCallback(() => {
-    const usable = channels.filter((c) => c.isEnabled && c.kind === 2);
+    const usable = channels.filter((c) => c.isEnabled && c.kind === 2 && c.models.some((m) => m.isEnabled && m.capabilities.includes('chat')));
     const def = usable.find((c) => c.isDefault) || usable[0];
     if (def) {
       setSelChannel(def.channelId);
@@ -334,7 +334,7 @@ export default function AiAssistant() {
     const content = input.trim();
     if (!content || streaming) return;
     if (!selChannel) {
-      Toast.warning({ content: '请先在「渠道配置」中添加渠道与密钥' });
+      Toast.warning({ content: '请先在「渠道与模型」中添加渠道与密钥' });
       return;
     }
     setInput('');
