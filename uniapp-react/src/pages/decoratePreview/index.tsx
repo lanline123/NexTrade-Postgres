@@ -1,3 +1,4 @@
+import { applyModulePatch } from "./modulePatch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import { useRouter } from "@tarojs/taro";
@@ -127,6 +128,7 @@ export default function DecoratePreview() {
     const shopIdRef = useRef(0);
     const shopFetchTokenRef = useRef(0);
     const renderedForRef = useRef<any[] | null>(null);
+    const receivedModules = useRef<any[]>([]);
     const seqRef = useRef<number | null>(null);
     const stateRef = useRef({ modulesData, pageModule, received, pageType });
     stateRef.current = { modulesData, pageModule, received, pageType };
@@ -142,13 +144,28 @@ export default function DecoratePreview() {
     // 接收编辑器数据 + 挂载后通知 ready
     useEffect(() => {
         const onMessage = (e: MessageEvent) => {
-            if (!isAllowedOrigin(e.origin)) return;
+            if (e.source !== window.parent || !isAllowedOrigin(e.origin)) return;
             const data = e.data as any;
+            if (data?.type === "decorate-patch") {
+                const next = applyModulePatch(receivedModules.current, seqRef.current, data);
+                if (!next) {
+                    postToParent({ type: "decorate-resync" });
+                    return;
+                }
+                // Messages can arrive before React commits the previous update.
+                receivedModules.current = next;
+                seqRef.current = data.seq;
+                setModulesData(next);
+                return;
+            }
             if (!data || data.type !== "decorate-data") return;
             parentOriginRef.current = e.origin;
             parentDataRef.current = true;
             if (typeof data.seq === "number") seqRef.current = data.seq;
-            if (Array.isArray(data.moduleList)) setModulesData(data.moduleList);
+            if (Array.isArray(data.moduleList)) {
+                receivedModules.current = data.moduleList;
+                setModulesData(data.moduleList);
+            }
             if (data.pageModule && typeof data.pageModule === "object") setPageModule(data.pageModule);
             // 页面类型（整页配置型分支判定；旧编辑器不下发时保持 0，向后兼容）
             if (typeof data.pageType === "number") setPageType(data.pageType);
@@ -167,7 +184,7 @@ export default function DecoratePreview() {
             setReceived(true);
         };
         window.addEventListener("message", onMessage);
-        postToParent({ type: "decorate-ready" });
+        postToParent({ type: "decorate-ready", patchVersion: 1 });
         return () => window.removeEventListener("message", onMessage);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

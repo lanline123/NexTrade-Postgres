@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Toast } from "@douyinfe/semi-ui";
 import { IconEyeClosed } from "@douyinfe/semi-icons";
-import { editorStore, useEditorState } from "../store/editorStore";
+import { editorStore, useEditorSelector } from "../store/editorStore";
 import type { DecorateModuleBase } from "../contract/types";
 import ModuleOperateBar from "./ModuleOperateBar";
 import {
@@ -74,11 +74,20 @@ export default function IframeCanvas({
     minHeight?: number;
 }) {
     const { t } = useI18n();
-    const s = useEditorState();
+    const s = {
+        activeModuleIndex: useEditorSelector(state => state.activeModuleIndex),
+        editMode: useEditorSelector(state => state.editMode),
+        moduleList: useEditorSelector(state => state.moduleList),
+        pageModule: useEditorSelector(state => state.pageModule),
+        previewProductId: useEditorSelector(state => state.previewProductId),
+        shopId: useEditorSelector(state => state.shopId),
+        pageType: useEditorSelector(state => state.pageType)
+    };
     const libDrag = useLibraryDragState();
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const wrapRef = useRef<HTMLDivElement>(null);
     const [ready, setReady] = useState(false);
+    const [loaded, setLoaded] = useState(false);
     const [layout, setLayout] = useState<EmbedLayout | null>(null);
     const layoutRef = useRef<EmbedLayout | null>(null);
     layoutRef.current = layout;
@@ -103,46 +112,45 @@ export default function IframeCanvas({
     // ---------------- 与嵌入页通信 ----------------
 
     const latestSeq = useRef(0);
+    const supportsPatch = useRef(false);
+    const sent = useRef<{ state: ReturnType<typeof editorStore.getState>; products: typeof productData } | null>(null);
     const sendData = useCallback(() => {
         const win = iframeRef.current?.contentWindow;
         if (!win) return;
         const st = editorStore.getState();
-        // seq 随每次下发递增：供就绪状态机判定 layout 对应哪一轮数据；嵌入页
-        // 回带 seq 时忽略过期布局（见 embedReadiness 的 ready 依赖点说明）。
+        const products = productDataRef.current;
+        const last = sent.current;
+        const prev = last?.state;
+        const sameContext = prev && prev.pageModule === st.pageModule && prev.shopId === st.shopId &&
+            prev.pageType === st.pageType && prev.activeChannel === st.activeChannel &&
+            prev.previewProductId === st.previewProductId && last.products === products;
+        if (sameContext && prev.moduleList === st.moduleList) return;
+
+        // Only replace existing slots. Structural edits and channel switches establish a fresh base.
+        const changes: { index: number; item: DecorateModuleBase }[] = [];
+        const patch = supportsPatch.current && sameContext && prev.moduleList.length === st.moduleList.length &&
+            st.moduleList.every((item, index) => {
+                const old = prev.moduleList[index];
+                if (item === old) return true;
+                if (old.moduleIndex !== item.moduleIndex || old.type !== item.type) return false;
+                changes.push({ index, item });
+                return true;
+            }) && changes.length > 0 && changes.length < st.moduleList.length;
         const seq = markEmbedDataSent();
-        latestSeq.current = seq;
         try {
-            // shopId 随数据下发（店铺模板页才有值）：嵌入页据此拉真实店铺详情喂
-            // shopInfo 等店铺模块；旧版嵌入页忽略未知字段，向后兼容。
-            // pageType 随数据下发（2026-11-19 整页配置型页型修复）：登录(5)/搜索(6)/
-            // 商品详情(8)的模块是「整页配置型」——前台页面本体消费 module 作整页
-            // 配置、没有积木渲染器，嵌入页须按 pageType 走整页分支渲染真实页面；
-            // 此前不下发 pageType 时嵌入页无从分支，三类页真实渲染整页空白。
-            // 旧版嵌入页忽略未知字段，向后兼容。
-            win.postMessage(
-                {
-                    type: "decorate-data",
-                    seq,
-                    moduleList: st.moduleList,
-                    pageModule: st.pageModule,
-                    shopId: st.shopId || 0,
-                    pageType: st.pageType || 0,
-                    // 预览样例商品（2026-11-21 方案二）：商品详情整页分支据此
-                    // 选样例商品验活动态/价格门控；0 = 默认第一条在售商品。
-                    // 旧版嵌入页忽略未知字段，向后兼容。
-                    previewProductId: st.previewProductId || 0,
-                    // 真实价格表（管理员口径预取，见 productData 状态）：嵌入页
-                    // 据此回填被门控遮罩的价格；旧版嵌入页忽略未知字段。
-                    productData: productDataRef.current
-                },
-                EMBED_ORIGIN
-            );
+            win.postMessage(patch ? {
+                type: "decorate-patch", seq, baseSeq: latestSeq.current, changes
+            } : {
+                type: "decorate-data", seq, moduleList: st.moduleList, pageModule: st.pageModule,
+                shopId: st.shopId || 0, pageType: st.pageType || 0,
+                previewProductId: st.previewProductId || 0, productData: products
+            }, EMBED_ORIGIN);
+            latestSeq.current = seq;
+            sent.current = { state: st, products };
         } catch {
-            /* iframe 未就绪时忽略，就绪握手会补发 */
+            sent.current = null;
         }
     }, []);
-    const sendDataRef = useRef(sendData);
-    sendDataRef.current = sendData;
 
     useEffect(() => {
         const onMessage = (e: MessageEvent) => {
@@ -152,7 +160,12 @@ export default function IframeCanvas({
             if (d.type === "decorate-ready") {
                 markEmbedReady();
                 setReady(true);
-                sendDataRef.current();
+                supportsPatch.current = d.patchVersion === 1;
+                sent.current = null;
+                sendData();
+            } else if (d.type === "decorate-resync") {
+                sent.current = null;
+                sendData();
             } else if (d.type === "decorate-layout" && Array.isArray(d.items)) {
                 // layout 是嵌入页渲染完成后的测量回传：加载门据此判定首帧已渲染
                 // （ready 信号的唯一依赖点，见 embedReadiness.ts）。
@@ -164,24 +177,35 @@ export default function IframeCanvas({
                         .map((it: any) => ({ index: it.index, top: Number(it.top) || 0, height: Number(it.height) || 0 })),
                     totalHeight: Number(d.totalHeight) || 0
                 };
-                setLayout((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+                setLayout(prev => {
+                    if (!prev || prev.totalHeight !== next.totalHeight || prev.items.length !== next.items.length) return next;
+                    return next.items.every((item, i) => {
+                        const old = prev.items[i];
+                        return old.index === item.index && old.top === item.top && old.height === item.height;
+                    }) ? prev : next;
+                });
             }
         };
         window.addEventListener("message", onMessage);
         return () => window.removeEventListener("message", onMessage);
-    }, []);
+    }, [sendData]);
 
-    // 数据变更防抖 200ms 下发（不刷新 iframe）
-    const sendTimer = useRef<number | undefined>(undefined);
+    // load can precede the H5 message listener. Prefer its ready handshake and
+    // give older embeds that miss the handshake one delayed full snapshot.
     useEffect(() => {
-        window.clearTimeout(sendTimer.current);
-        sendTimer.current = window.setTimeout(sendData, 200);
-        return () => window.clearTimeout(sendTimer.current);
-    }, [s.moduleList, s.pageModule, s.previewProductId, productData, sendData]);
+        if (!loaded || ready) return;
+        const timer = window.setTimeout(() => {
+            setReady(true);
+            sendData();
+        }, 2000);
+        return () => window.clearTimeout(timer);
+    }, [loaded, ready, sendData]);
 
     useEffect(() => {
-        if (ready) sendData();
-    }, [ready, sendData]);
+        if (!ready) return;
+        const timer = window.setTimeout(sendData, 200);
+        return () => window.clearTimeout(timer);
+    }, [ready, s.moduleList, s.pageModule, s.previewProductId, s.pageType, s.shopId, productData, sendData]);
 
     // 商品/活动来源集合变化时（防抖 250ms）以管理员口径预取真实价格：
     // 来源键不变（只改样式/文案等）不重复请求；结果按内容比对、无变化不
@@ -213,7 +237,7 @@ export default function IframeCanvas({
                         recordsById[id] = { ...(recordsById[id] || {}), ...entry };
                     }
                 }
-                const data = { recordsById };
+                const data = Object.keys(recordsById).length ? { recordsById } : null;
                 setProductData((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
             });
         }, 250);
@@ -415,7 +439,7 @@ export default function IframeCanvas({
                     style={{ height: frameHeight }}
                     onLoad={() => {
                         markEmbedIframeLoaded();
-                        sendData();
+                        setLoaded(true);
                     }}
                 />
                 {!ready && !preview ? <div className="h5-editor-iframe-loading">{t("正在加载真实前台…")}</div> : null}

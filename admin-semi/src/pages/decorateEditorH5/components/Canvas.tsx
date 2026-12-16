@@ -12,19 +12,18 @@
  * 所有编辑会话始终挂载同一个真实渲染 iframe。
  */
 import { useMemo } from "react";
-import { editorStore, useEditorState } from "../store/editorStore";
+import { editorStore, useEditorSelector } from "../store/editorStore";
 import IframeCanvas from "./IframeCanvas";
 
 
 /** 页面背景（与 view/admin editor/Index.vue format() 口径一致） */
-function pageBackgroundStyle(pageModule: Record<string, any>, pageType: number): React.CSSProperties {
+function pageBackgroundStyle(pageModule: Record<string, any>, pageType: number, searchBackground?: string): React.CSSProperties {
     const backgroundRepeat: Record<number, string> = { 1: "no-repeat", 2: "repeat", 3: "repeat-y", 4: "repeat-x", 5: "no-repeat" };
     const backgroundSize: Record<number, string> = { 1: "100% auto", 2: "auto 100%", 3: "100% 100%", 4: "100% auto" };
     let pageBg = pageModule?.backgroundColor as string | undefined;
     if (pageType === 6) {
         // 搜索页无页面设置入口：取搜索结果模块的 backgroundColor（与旧编辑器一致）
-        const searchMod = editorStore.getState().moduleList.find((m) => m.type === "mobileSearchResult");
-        pageBg = (searchMod?.module as { backgroundColor?: string } | undefined)?.backgroundColor || pageBg || "#f5f5f5";
+        pageBg = searchBackground || pageBg || "#f5f5f5";
     }
     const style: Record<string, string> = {
         backgroundColor: pageBg ? "background-color:" + pageBg + ";" : "",
@@ -64,7 +63,11 @@ function hasMemberTopBackground(pageModule: Record<string, any>): boolean {
 
 /** 页面头模拟件（原版 src/modules/src/commonPage/View.vue，经 MobilePageHeaderPreview 包装） */
 function PageHeaderPreview({ preview }: { preview?: boolean }) {
-    const s = useEditorState();
+    const s = {
+        editMode: useEditorSelector(state => state.editMode),
+        pageModule: useEditorSelector(state => state.pageModule),
+        pageType: useEditorSelector(state => state.pageType)
+    };
     // 原版 Index.vue：pageType 6（搜索）/8（商品详情）不渲染页面头
     if (s.pageType === 6 || s.pageType === 8) return null;
     const immersive = s.pageType === 2 && !!s.pageModule.immersive;
@@ -105,8 +108,14 @@ function PageHeaderPreview({ preview }: { preview?: boolean }) {
 }
 
 export default function Canvas({ preview = false, minHeight }: { preview?: boolean; minHeight: number }) {
-    const s = useEditorState();
-    const windowStyle = useMemo(() => pageBackgroundStyle(s.pageModule as Record<string, any>, s.pageType), [s.pageModule, s.pageType]);
+    const s = {
+        pageModule: useEditorSelector(state => state.pageModule),
+        pageType: useEditorSelector(state => state.pageType)
+    };
+    const searchBackground = useEditorSelector(state => state.pageType === 6
+        ? state.moduleList.find(m => m.type === "mobileSearchResult")?.module?.backgroundColor : undefined);
+    const windowStyle = useMemo(() => pageBackgroundStyle(s.pageModule, s.pageType, searchBackground),
+        [s.pageModule, s.pageType, searchBackground]);
 
     return (
         <div className="decorate-page-window" style={windowStyle}>

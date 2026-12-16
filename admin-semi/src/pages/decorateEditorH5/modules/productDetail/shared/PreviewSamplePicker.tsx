@@ -10,12 +10,12 @@
 import { useState } from "react";
 import { Button } from "@douyinfe/semi-ui";
 import ProductPickerModal from "../../../../../components/ProductPickerModal";
-import { editorStore, useEditorState } from "../../../store/editorStore";
+import { editorStore, useEditorSelector } from "../../../store/editorStore";
 import { useI18n } from "../../../../../i18n";
 
 export default function PreviewSamplePicker() {
     const { t } = useI18n();
-    const previewProductId = useEditorState().previewProductId;
+    const previewProductId = useEditorSelector(state => state.previewProductId);
     const [pickerVisible, setPickerVisible] = useState(false);
     /** 本会话内经弹窗选中的商品名（store 只存 id；未选过时以「商品 #id」兜底展示） */
     const [pickedName, setPickedName] = useState("");

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useI18n } from "../../../i18n";
-import { editorStore, useEditorState } from "../store/editorStore";
+import { editorStore, useEditorSelector } from "../store/editorStore";
 import { canUseChannel, normalizeChannelConfig } from "../contract/channel";
 import Canvas from "./Canvas";
 
@@ -8,7 +8,13 @@ const devices = [[320, 568], [375, 667], [390, 844], [430, 932]];
 
 export default function Workspace({ preview }: { preview: boolean }) {
     const { t } = useI18n();
-    const s = useEditorState();
+    const s = {
+        activeChannel: useEditorSelector(state => state.activeChannel),
+        decorateType: useEditorSelector(state => state.decorateType),
+        pageType: useEditorSelector(state => state.pageType),
+        editMode: useEditorSelector(state => state.editMode),
+        pageModule: useEditorSelector(state => state.pageModule)
+    };
     const [device, setDevice] = useState(2);
     const [width, height] = devices[device];
     const [zoom, setZoom] = useState(0);

@@ -19,8 +19,9 @@ import { Button, Dropdown, Modal, Spin, Toast } from "@douyinfe/semi-ui";
 import { IconChevronDown, IconExit, IconRedo, IconUndo } from "@douyinfe/semi-icons";
 import { apiGet, apiPost } from "../../api";
 import TemplateImportModal, { type TemplateImportedInfo } from "../../components/TemplateImportModal";
-import { editorStore, useEditorState } from "./store/editorStore";
+import { editorStore, useEditorSelector } from "./store/editorStore";
 import ModuleToolbar from "./components/ModuleToolbar";
+import LocalRecovery from "./components/LocalRecovery";
 import Workspace from "./components/Workspace";
 import SettingsPanel from "./components/SettingsPanel";
 import CopyPageDrawer from "./components/CopyPageDrawer";
@@ -57,7 +58,12 @@ interface Props {
 
 export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTypeProp, decorateType = 1, onExit }: Props) {
     const { t } = useI18n();
-    const s = useEditorState();
+    const s = {
+        canUndo: useEditorSelector(state => state.canUndo),
+        canRedo: useEditorSelector(state => state.canRedo),
+        decorateTitle: useEditorSelector(state => state.decorateTitle),
+        hasDraft: useEditorSelector(state => state.hasDraft)
+    };
 
     const query = useMemo(() => new URLSearchParams(window.location.search), []);
     const initialId = idProp ?? Number(query.get("id") || 0);
@@ -351,15 +357,30 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
     const onContinueDraft = useCallback(async () => {
         try {
             const result = await apiGet<any>("/decorate/decorate/loadDraftData", { id: editorStore.getState().decorateId });
-            editorStore.restoreFromDraft({
-                pageModule: result?.pageModule ?? editorStore.getState().pageModule,
-                moduleList: result?.moduleList ?? [],
-                deliveryModuleList: result?.deliveryModuleList ?? []
-            });
+            if (!Array.isArray(result?.moduleList)) throw new Error(t("未获取到有效草稿"));
+            const draft = {
+                pageModule: result.pageModule ?? editorStore.getState().pageModule,
+                moduleList: result.moduleList,
+                deliveryModuleList: result.deliveryModuleList ?? []
+            };
+            if (editorStore.getState().isDirty) {
+                confirmAction({
+                    title: t("当前画布有未保存的修改"),
+                    content: t("加载服务器草稿将替换当前内容，之后可以撤销。"),
+                    okText: t("加载草稿"),
+                    cancelText: t("取消"),
+                    onOk: () => {
+                        editorStore.restoreAsEdit(draft);
+                        setDraftDismissed(true);
+                    }
+                });
+            } else {
+                editorStore.restoreFromDraft(draft);
+            }
         } catch (error: any) {
             Toast.error(error.message || t("恢复草稿失败"));
         }
-    }, []);
+    }, [t]);
 
     const commitTitle = async () => {
         // 语言子页标题继承父页，不独立改名（改名只在默认语言会话）
@@ -372,23 +393,14 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
         }
         if (val === oldVal) return;
         if (!editorStore.getState().decorateId) {
-            editorStore.updatePageModule({});
-            // 未创建记录：仅本地暂存，首次保存时随 create 提交
-            editorStore.initDecorate({
-                decorateId: editorStore.getState().decorateId,
-                decorateType: decorateType as any,
-                pageType,
-                decorateTitle: val,
-                pageModule: editorStore.getState().pageModule,
-                moduleList: editorStore.getChannelLists().moduleList,
-                deliveryModuleList: editorStore.getChannelLists().deliveryModuleList,
-                hasDraft: editorStore.getState().hasDraft,
-                shopId: editorStore.getState().shopId
-            });
+            editorStore.setTitle(val);
+            setDecorateTitleDraft(val);
             return;
         }
         try {
             await apiPost("/decorate/decorate/updateField", { id: editorStore.getState().decorateId, field: "decorateTitle", val });
+            editorStore.setTitle(val);
+            setDecorateTitleDraft(val);
             Toast.success(t("页面名称修改成功"));
         } catch (error: any) {
             Toast.error(error.message || t("修改失败"));
@@ -616,6 +628,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                     </div>
                 ) : (
                     <>
+                        {dataReady && <LocalRecovery parentId={queryParentId} localeId={queryLocaleId} onTitle={setDecorateTitleDraft} />}
                         {s.hasDraft && dataReady && !preview && !draftDismissed ? (
                             <div className="decorate-page-alert">
                                 <span className="decorate-page-alert-txt">{t('该页面有一条草稿记录，您可以还原草稿继续编辑。')}</span>

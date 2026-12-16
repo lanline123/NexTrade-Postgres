@@ -127,11 +127,23 @@ let savedDocJson = "";
 let lastCoalesceKey: string | null = null;
 let lastCoalesceAt = 0;
 
+// Store actions replace edited modules. Reuse private copies of unchanged modules across
+// undo steps, never exposing a history object to controls that may mutate nested fields.
+const historyCopies = new WeakMap<DecorateModuleBase, DecorateModuleBase>();
+function historyCopy(item: DecorateModuleBase) {
+    let copy = historyCopies.get(item);
+    if (!copy) {
+        copy = cloneDeep(item);
+        historyCopies.set(item, copy);
+    }
+    return copy;
+}
+
 function docSnapshot(): DocSnapshot {
     return {
         pageModule: cloneDeep(state.pageModule),
-        moduleList: cloneDeep(state.moduleList),
-        otherChannelList: cloneDeep(state.otherChannelList),
+        moduleList: state.moduleList.map(historyCopy),
+        otherChannelList: state.otherChannelList.map(historyCopy),
         activeChannel: state.activeChannel
     };
 }
@@ -184,7 +196,12 @@ function recordHistory(coalesceKey?: string) {
     }
     const snap = docSnapshot();
     const top = historyPast[historyPast.length - 1];
-    if (!top || docJsonOf(top) !== docJsonOf(snap)) {
+    if (!top || top.activeChannel !== snap.activeChannel ||
+        top.moduleList.length !== snap.moduleList.length ||
+        top.otherChannelList.length !== snap.otherChannelList.length ||
+        top.moduleList.some((m, i) => m !== snap.moduleList[i]) ||
+        top.otherChannelList.some((m, i) => m !== snap.otherChannelList[i]) ||
+        JSON.stringify(top.pageModule) !== JSON.stringify(snap.pageModule)) {
         historyPast.push(snap);
         if (historyPast.length > HISTORY_LIMIT) historyPast.shift();
     }
@@ -356,6 +373,10 @@ export const editorStore = {
 
     // -------------------- 初始化 --------------------
 
+    setTitle(decorateTitle: string) {
+        set({ decorateTitle });
+    },
+
     /** 设置预览样例商品（瞬态视图状态：不置 isDirty、不进保存数据） */
     setPreviewProductId(id: number) {
         set({ previewProductId: id > 0 ? Math.floor(id) : 0 });
@@ -408,6 +429,25 @@ export const editorStore = {
         resetHistoryBaseline();
     },
 
+    /** Restoring over a live edit keeps the previous document available to undo. */
+    restoreAsEdit(data: DecorateData) {
+        const list = normalizeProductDetailStyles(updateModuleListWithUrls(cloneDeep(data.moduleList)));
+        ensureFixedModules(list, state.pageType);
+        const delivery = normalizeProductDetailStyles(updateModuleListWithUrls(cloneDeep(data.deliveryModuleList ?? [])));
+        recordHistory();
+        pdVariantsStash = null;
+        set({
+            pageModule: cloneDeep(data.pageModule ?? {}),
+            moduleList: list,
+            otherChannelList: delivery,
+            activeChannel: "mall",
+            editMode: null,
+            activeModuleIndex: null,
+            isDirty: true,
+            ...historyFlags()
+        });
+    },
+
     /** 从草稿恢复：只注入固定模块，不回填 url（草稿保存时已带 url） */
     restoreFromDraft(draftData: DecorateData) {
         const list = normalizeProductDetailStyles(cloneDeep(draftData.moduleList ?? []));
@@ -419,6 +459,7 @@ export const editorStore = {
             otherChannelList: normalizeProductDetailStyles(cloneDeep(draftData.deliveryModuleList ?? [])),
             activeChannel: "mall",
             hasDraft: false,
+            isDirty: false,
             activeModuleIndex: null,
             editMode: null,
             canUndo: false,
@@ -508,6 +549,7 @@ export const editorStore = {
         const list = [...state.moduleList];
         const target = list[index];
         if (target) {
+            if (Object.keys(data).every(key => Object.is(data[key], target.module?.[key]))) return;
             recordHistory(`upd:${index}:${Object.keys(data).sort().join(",")}`);
             list[index] = { ...target, module: { ...target.module, ...data } };
             set({ moduleList: list, isDirty: true, ...historyFlags() });
@@ -555,6 +597,7 @@ export const editorStore = {
 
     /** 更新页面设置；同字段高频变更在窗口内合并为一步 */
     updatePageModule(data: Partial<PageModule>) {
+        if (Object.keys(data).every(key => Object.is(state.pageModule[key], data[key]))) return;
         recordHistory(`page:${Object.keys(data).sort().join(",")}`);
         set({ pageModule: { ...state.pageModule, ...data }, isDirty: true, ...historyFlags() });
     },

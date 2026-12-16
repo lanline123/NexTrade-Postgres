@@ -180,8 +180,8 @@ describe("国内版排序筛选栏 FilterDomestic", () => {
 
         expect(container.querySelectorAll(".item")).toHaveLength(4);
         expect(container.querySelector(".item.active")?.textContent).toContain("价格");
-        expect(container.querySelector(".icon-arrowdown.order")).not.toBeNull();
-        expect(container.querySelector(".icon-up.order")).toBeNull();
+        expect(container.querySelector(".icon-arrowdown.search-components-search-result-filter-domestic-order")).not.toBeNull();
+        expect(container.querySelector(".icon-up.search-components-search-result-filter-domestic-order")).toBeNull();
         expect(getByText("筛选")).toBeTruthy();
     });
 

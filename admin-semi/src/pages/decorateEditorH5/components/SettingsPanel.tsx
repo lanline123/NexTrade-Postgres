@@ -11,7 +11,7 @@
 import { Suspense, useMemo } from "react";
 import { Input, Switch } from "@douyinfe/semi-ui";
 import DecSettingsPanel from "../../../components/decorate/DecSettingsPanel";
-import { editorStore, useEditorState } from "../store/editorStore";
+import { editorStore, useEditorSelector } from "../store/editorStore";
 import { getLazyModuleComponent } from "../contract/lazyModule";
 import { getModuleDefinition } from "../contract/moduleRegistry";
 import ModuleErrorBoundary from "./ModuleErrorBoundary";
@@ -372,8 +372,14 @@ function PageSettings({
 
 export default function SettingsPanel() {
     const { t } = useI18n();
-    const s = useEditorState();
-    const activeModule = s.activeModuleIndex !== null ? s.moduleList[s.activeModuleIndex] : null;
+    const s = {
+        editMode: useEditorSelector(state => state.editMode),
+        pageType: useEditorSelector(state => state.pageType),
+        decorateType: useEditorSelector(state => state.decorateType),
+        pageModule: useEditorSelector(state => state.pageModule),
+        activeChannel: useEditorSelector(state => state.activeChannel)
+    };
+    const activeModule = useEditorSelector(state => state.activeModuleIndex === null ? null : state.moduleList[state.activeModuleIndex]);
     const isModuleMode = s.editMode === "module" && !!activeModule;
     // 原版 SettingPanel：只有显式进入 editMode="page"（点击顶部页面头）才显示页面设置；
     // 初始化 editMode=null 时右栏为空，pageType 6/8 永不提供页面设置。

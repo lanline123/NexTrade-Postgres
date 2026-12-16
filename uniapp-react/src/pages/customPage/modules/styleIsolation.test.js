@@ -23,8 +23,8 @@ describe.each([{ reverse: false }, { reverse: true }])("mixed decoration modules
         document.body.innerHTML = `
             <div class="decorate-banner module-ad-con"><div class="fixed"></div></div>
             <div class="decorate-category-nav-a1 module-ad-con"><div class="list"></div></div>
-            <div class="decorate-sliding-image module-ad-con"><div class="item-box"></div></div>
-            <div class="decorate-special-offer module-ad-con"><div class="item-box"></div></div>
+            <div class="decorate-sliding-image module-ad-con"><div class="custom-page-modules-sliding-image-item-box"></div></div>
+            <div class="decorate-special-offer module-ad-con"><div class="custom-page-modules-special-offer-item-box"></div></div>
             <div class="decorate-notice-a2 module-ad-con"><div class="headlines-text"></div></div>
             <div class="decorate-slide-large-image module-ad-con"><div class="slidelarge-image-box"></div></div>
             <aside><span class="fixed list item-box"></span></aside>`;
@@ -32,10 +32,10 @@ describe.each([{ reverse: false }, { reverse: true }])("mixed decoration modules
 
         expect(css(".decorate-banner .fixed").position).toBe("fixed");
         expect(css(".decorate-category-nav-a1 .list").display).toBe("flex");
-        expect(css(".decorate-sliding-image .item-box").flexShrink).toBe("0");
-        expect(css(".decorate-sliding-image .item-box").display).not.toBe("flex");
-        expect(css(".decorate-special-offer .item-box").display).toBe("flex");
-        expect(css(".decorate-special-offer .item-box").flexShrink).not.toBe("0");
+        expect(css(".decorate-sliding-image .custom-page-modules-sliding-image-item-box").flexShrink).toBe("0");
+        expect(css(".decorate-sliding-image .custom-page-modules-sliding-image-item-box").display).not.toBe("flex");
+        expect(css(".decorate-special-offer .custom-page-modules-special-offer-item-box").display).toBe("flex");
+        expect(css(".decorate-special-offer .custom-page-modules-special-offer-item-box").flexShrink).not.toBe("0");
         expect(css("aside span").position).not.toBe("fixed");
         expect(css("aside span").display).not.toBe("flex");
 
