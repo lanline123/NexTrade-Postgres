@@ -37,6 +37,7 @@ import { normalizeChannelConfig, validateChannelNames } from "./contract/channel
 import "./styles/css/module.css";
 import "./styles/css/decorate.css";
 import "../../components/decorate/editor-shell.css";
+import "./styles/right-rail-original.css";
 import "../decorate-editor.css";
 import "./styles/editor.less";
 import "./modules/index";

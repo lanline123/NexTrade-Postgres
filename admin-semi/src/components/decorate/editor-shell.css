@@ -938,10 +938,18 @@
   box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.35);
 }
 
+.dec-shell-root.h5-editor-shell .dec-shell__canvas {
+  /* 原版 .decorate-page-wrap 底色 #f7f8fa；画布与页面窗口周围使用同一浅灰。 */
+  background: #f7f8fa;
+}
+
 .h5-editor-shell .decorate-page-window {
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 14px 40px -18px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.05);
+  /* 原版 H5 画布是标准长方形手机视口，不加设备样机圆角。 */
+  width: 390px;
+  max-width: calc(100% - 24px);
+  border-radius: 0;
+  background: #f7f8fa;
+  box-shadow: 0 0 14px 0 rgba(0, 0, 0, 0.1);
   overflow: hidden;
 }
 
@@ -1186,8 +1194,4 @@
   font-size: 17px;
   font-weight: 600;
   line-height: 24px;
-}
-
-@media (max-width: 1280px) {
-  .h5-editor-shell .decorate-page-window { width: 375px; max-width: calc(100% - 24px); }
 }

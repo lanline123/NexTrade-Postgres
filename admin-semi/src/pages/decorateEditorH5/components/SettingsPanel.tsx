@@ -384,10 +384,18 @@ export default function SettingsPanel() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isModuleMode, activeModule?.type, activeModule?.url, activeModule?.moduleIndex]);
 
-    const headerTitle = isModuleMode && activeModule ? activeModule.label || activeModule.type : "页面设置";
+    // 原版三种商详的 Settings.vue 标题统一为「商品详情」，A1/A2/A3 风格由模块内容体现；
+    // 模块库/画布上的名称才带样式后缀，右栏标题不带。
+    const isProductDetailModule = !!activeModule && ["productDetailA1", "productDetailA2", "productDetailA3"].includes(activeModule.type);
+    const headerTitle = isModuleMode && activeModule ? (isProductDetailModule ? "商品详情" : activeModule.label || activeModule.type) : "页面设置";
     // 标题区说明：原版各模块 Settings 标题下自带一句说明，我方移植时漏传（壳层 DecSettingsPanel 早已支持 desc）；
     // 口径对齐 PC 编辑器——说明挂在模块注册定义（ModuleDefinition.desc）上，仅声明了的模块显示。
     const headerDesc = isModuleMode && activeModule ? getModuleDefinition(activeModule.type, activeModule.url)?.desc : undefined;
+
+    // 原版商品详情/搜索页不提供独立页面设置；未选中模块时右栏只有固定白底容器，不显示标题。
+    if (!isModuleMode && !showPageSettings) {
+        return <div className="dec-settings-scope dec-settings-panel h5-editor-settings h5-editor-settings--empty" aria-hidden="true" />;
+    }
 
     return (
         <DecSettingsPanel title={t(headerTitle)} desc={headerDesc ? t(headerDesc) : undefined} className="h5-editor-settings">

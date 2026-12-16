@@ -1,0 +1,209 @@
+/**
+ * H5 装修编辑器 · 右侧固定设置栏（原版还原）
+ *
+ * 参照 Java admin：
+ *   views/decorate/decorate/src/css/decorate.less
+ *   .decorate-edit-wrap / .dec-edit-title / .dec-edit-title-box / .dec-edit-group
+ *
+ * React 编辑器已纳入共享三栏壳，滚动由 .dec-shell__props 承担，因此这里把原版
+ * fixed right:0;width:380px;background:#fff 折算到壳的右列，不重复设 fixed。
+ * 所有规则只作用于 H5 编辑器，PC 编辑器不受影响；仅还原原版表单排版与配色，
+ * Semi 控件仍可正常交互。
+ */
+
+/* 右栏固定宽度 380px、整栏白底；窄窗口也不把原版固定栏缩成其他宽度。 */
+.dec-shell-root.h5-editor-shell .dec-shell__props {
+    width: 380px;
+    min-width: 380px;
+    background: #fff;
+    border-left: 1px solid #f0f2f5;
+    box-sizing: border-box;
+}
+
+/* 原版滚动容器末尾有 100px 留白（.decorate-edit-con:after），最后一项不贴底。 */
+.dec-shell-root.h5-editor-shell .dec-shell__props > .dec-settings-scope.h5-editor-settings {
+    min-height: 100%;
+    padding-bottom: 100px;
+    box-sizing: border-box;
+    background: #fff;
+}
+
+/* 模块标题区：24px 16px，底部分隔线，18px/600/#323233，描述 14px/#666。 */
+.h5-editor-shell .dec-settings-scope.h5-editor-settings > .dec-edit-title {
+    padding: 24px 16px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #f2f4f6;
+    background: #fff;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings > .dec-edit-title h3 {
+    margin: 0;
+    color: #323233;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
+    text-align: left;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings > .dec-edit-title .dec-edit-desc {
+    margin-top: 10px;
+    color: #666;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
+}
+
+/* 分组标题：原版为 #f5f5f5 横带，文字左侧 3px 主题蓝竖线，不用现代浅蓝条。 */
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-title-box {
+    margin: 0;
+    padding: 15px 2px;
+    border-bottom: 0;
+    background: #f5f5f5;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-title-box .title {
+    position: static;
+    padding-left: 10px;
+    border-left: 3px solid #155bd4;
+    color: #333;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-title-box .title::before {
+    display: none;
+}
+
+/* 平面分组标题（部分旧模块使用）。 */
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-spread-title {
+    padding: 12px 16px;
+    border-bottom: 0;
+    background: transparent;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-spread-title .title {
+    position: static;
+    padding-left: 0;
+    color: #333333;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 20px;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-spread-title .title::before {
+    display: none;
+}
+
+/* 字段行：10px 16px，原版无分隔线、无悬浮变色。 */
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 10px 16px;
+    border-bottom: 0;
+    background: transparent;
+    transition: none;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group:hover,
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group.dec-edit-group-block:hover {
+    background: transparent;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group.dec-edit-group-block {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+/* 字段标签列：原版不设 84px 固定列宽，文字 14px、灰 #969799，随内容宽度排列。 */
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group-title {
+    display: flex;
+    align-items: flex-start;
+    flex-shrink: 0;
+    min-width: 0;
+    padding-top: 8px;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group.dec-edit-group-block .dec-edit-group-title {
+    padding-top: 0;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group-title .label {
+    margin-right: 16px;
+    color: #969799;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group-title .title {
+    margin-right: 16px;
+    color: #323233;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group-title .value {
+    margin-right: 16px;
+    color: #323233;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group-desc {
+    flex: initial;
+    margin-top: 10px;
+    color: #999;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group .dec-edit-group-con,
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group .dec-edit-group-con > .semi-slider {
+    flex: 1;
+    min-width: 0;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-edit-group.dec-edit-group-block .dec-edit-group-con {
+    display: block;
+    margin-top: 10px;
+}
+
+/* 原版右栏的滑块/颜色/输入控件字号与节奏。 */
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-range-group {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 30px;
+    padding: 8px 0;
+    box-sizing: content-box;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-color-group .dec-color-button {
+    display: flex;
+    align-items: center;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-color-group .dec-color-button .dec-color-reset {
+    height: 32px;
+    margin-right: 10px;
+    font-size: 14px;
+    line-height: 32px;
+}
+
+.h5-editor-shell .dec-settings-scope.h5-editor-settings .dec-divider-line {
+    height: 1px;
+    padding: 12px 16px;
+    background-clip: content-box;
+    background-color: #ebedf0;
+}
+
