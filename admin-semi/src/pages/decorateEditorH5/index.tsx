@@ -259,6 +259,11 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                 Toast.error(t("创建失败"));
                 return false;
             }
+            // 后端 create 成功后，后续 saveDraft/publish 必须带这个新 id。
+            // 此前只回写了 URL，没有同步 editorStore.decorateId：首次保存仍发送
+            // id=0，后端把它当成“按 parentId 新建多语言子页”，parentId 又为 0，
+            // 于是误报「父级装修页面不存在」。这里先同步会话 id，再更新地址栏。
+            editorStore.setDecorateId(newId);
             const url = new URL(window.location.href);
             url.searchParams.set("id", String(newId));
             window.history.replaceState(null, "", url.toString());
