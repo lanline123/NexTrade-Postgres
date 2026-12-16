@@ -9,6 +9,7 @@
 * 标题对齐原版为 iconfont-admin 图标钮，现走共享视觉选择器
 * 。
 */
+import { noticeA2Defaults } from "./index";
 import { TextArea} from "@douyinfe/semi-ui";
 import { SettingGroup, SettingRow, SegmentedRadio, RangeField, ColorField, RadioRowField, SinglePicField, PicLinkField} from "../../../shared/settingWidgets";
 import { TemplateIconRadioRowField} from "../../../shared/templateIcon";
@@ -84,7 +85,7 @@ options={[
 ]}
 />
 ): (
-<RangeField data={data} onChange={onChange} field="scrollSpeed" label="滚动耗时" min={5} max={40} />
+<RangeField data={{ scrollSpeed: data?.scrollSpeed ?? noticeA2Defaults.scrollSpeed }} onChange={onChange} field="scrollSpeed" label="滚动耗时" min={5} max={40} />
 )}
 <SettingRow label="公告图标类型">
 <SegmentedRadio

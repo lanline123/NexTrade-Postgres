@@ -22,6 +22,7 @@ export const noticeA2Defaults = {
 registerModule({
     type: "noticeA2",
     label: "商城公告2",
+    desc: "设置公告内容、跳转链接、滚动效果与关闭按钮。",
     icon: '<i class="h5-mod-ico">📢</i>',
     url: "mobilePro",
     platform: "mobile",

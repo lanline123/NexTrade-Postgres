@@ -49,29 +49,12 @@ const { t} = useI18n();
 const [active, setActive] = useState(0);
 return (
 <div className="h5-settings-tabs">
-<div
-className="h5-settings-tabs-head"
-style={{ display: "flex", flexWrap: "wrap", gap: 6, borderBottom: "1px solid #f2f4f6", margin: 0, padding: "12px 14px 8px"}}
->
-{tabs.map((label, i) => (
-<div
-key={label}
-onClick={() => setActive(i)}
-style={{
-padding: "0 14px",
-height: 32,
-lineHeight: "32px",
-fontSize: 13,
-cursor: "pointer",
-borderRadius: 6,
-background: active === i? "var(--semi-color-primary)": "#f2f4f7",
-color: active === i? "#fff": "#475467",
-fontWeight: active === i? 600: 400
-}}
->
-{t(label)}
-</div>
-))}
+<div className="h5-settings-tabs-head">
+    {tabs.map((label, i) => (
+        <button type="button" key={label} aria-pressed={active === i} onClick={() => setActive(i)}>
+            {t(label)}
+        </button>
+    ))}
 </div>
 <div className="h5-settings-tabs-panel">{children[active]?? null}</div>
 </div>

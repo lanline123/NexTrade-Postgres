@@ -64,12 +64,14 @@ const CANVAS_MIN_HEIGHT = 844;
 export default function IframeCanvas({
     preview = false,
     windowStyle,
+    minHeight = CANVAS_MIN_HEIGHT,
     bare = false
 }: {
     preview?: boolean;
     windowStyle?: React.CSSProperties;
     /** bare=true 时不渲染 .decorate-page-window 外框（由 Canvas 统一渲染外框 + PageHeaderPreview） */
     bare?: boolean;
+    minHeight?: number;
 }) {
     const { t } = useI18n();
     const s = useEditorState();
@@ -96,17 +98,19 @@ export default function IframeCanvas({
     const modules = s.moduleList;
     // 画布高 = max(内容高, 一屏)：未回传/空页/内容不足一屏都保持一屏高，
     // 内容超一屏随内容增长（滚动由中间列 .decorate-page-wrap 承担）。
-    const frameHeight = Math.max(layout?.totalHeight || 0, CANVAS_MIN_HEIGHT);
+    const frameHeight = Math.max(layout?.totalHeight || 0, minHeight);
 
     // ---------------- 与嵌入页通信 ----------------
 
+    const latestSeq = useRef(0);
     const sendData = useCallback(() => {
         const win = iframeRef.current?.contentWindow;
         if (!win) return;
         const st = editorStore.getState();
         // seq 随每次下发递增：供就绪状态机判定 layout 对应哪一轮数据；嵌入页
-        // 将来回带 seq 时可精确对齐（见 embedReadiness 的 ready 依赖点说明）。
+        // 回带 seq 时忽略过期布局（见 embedReadiness 的 ready 依赖点说明）。
         const seq = markEmbedDataSent();
+        latestSeq.current = seq;
         try {
             // shopId 随数据下发（店铺模板页才有值）：嵌入页据此拉真实店铺详情喂
             // shopInfo 等店铺模块；旧版嵌入页忽略未知字段，向后兼容。
@@ -142,7 +146,7 @@ export default function IframeCanvas({
 
     useEffect(() => {
         const onMessage = (e: MessageEvent) => {
-            if (e.origin !== EMBED_ORIGIN) return;
+            if (e.origin !== EMBED_ORIGIN || e.source !== iframeRef.current?.contentWindow) return;
             const d = e.data as any;
             if (!d || typeof d !== "object") return;
             if (d.type === "decorate-ready") {
@@ -152,6 +156,7 @@ export default function IframeCanvas({
             } else if (d.type === "decorate-layout" && Array.isArray(d.items)) {
                 // layout 是嵌入页渲染完成后的测量回传：加载门据此判定首帧已渲染
                 // （ready 信号的唯一依赖点，见 embedReadiness.ts）。
+                if (typeof d.seq === "number" && d.seq < latestSeq.current) return;
                 markEmbedLayout(typeof d.seq === "number" ? d.seq : undefined);
                 const next: EmbedLayout = {
                     items: d.items
@@ -227,7 +232,7 @@ export default function IframeCanvas({
             if (!wrap) return null;
             const r = wrap.getBoundingClientRect();
             if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
-            const relY = clientY - r.top;
+            const relY = (clientY - r.top) * wrap.offsetHeight / r.height;
             const items = layoutRef.current?.items ?? [];
             for (const it of items) {
                 if (relY < it.top + it.height / 2) return { insertIndex: it.index, lineY: it.top };
@@ -235,7 +240,7 @@ export default function IframeCanvas({
             const last = items[items.length - 1];
             return {
                 insertIndex: editorStore.getState().moduleList.length,
-                lineY: last ? last.top + last.height : layoutRef.current?.totalHeight ?? Math.round(r.height)
+                lineY: last ? last.top + last.height : layoutRef.current?.totalHeight ?? wrap.offsetHeight
             };
         });
     }, [preview]);
@@ -305,24 +310,28 @@ export default function IframeCanvas({
         if (preview || e.button !== 0) return;
         const wrap = wrapRef.current;
         if (!wrap) return;
-        const wrapTop = wrap.getBoundingClientRect().top;
+        const logicalY = (y: number) => {
+            const rect = wrap.getBoundingClientRect();
+            return (y - rect.top) * wrap.offsetHeight / rect.height;
+        };
+        const origin = logicalY(e.clientY);
         const startY = e.clientY;
         let dragging = false;
 
         const onMove = (ev: PointerEvent) => {
-            const dy = ev.clientY - startY;
-            if (!dragging && Math.abs(dy) > DRAG_THRESHOLD) dragging = true;
+            const dy = logicalY(ev.clientY) - origin;
+            if (!dragging && Math.abs(ev.clientY - startY) > DRAG_THRESHOLD) dragging = true;
             if (dragging) {
-                setReorder({ from: index, dy, insertPos: insertionPosForY(ev.clientY - wrapTop) });
+                setReorder({ from: index, dy, insertPos: insertionPosForY(logicalY(ev.clientY)) });
             }
         };
         const onUp = (ev: PointerEvent) => {
             window.removeEventListener("pointermove", onMove, true);
             window.removeEventListener("pointerup", onUp, true);
             window.removeEventListener("pointercancel", onUp, true);
-            if (dragging) {
+            if (dragging && ev.type !== "pointercancel") {
                 lastDragEndRef.current = Date.now();
-                commitReorder(index, insertionPosForY(ev.clientY - wrapTop));
+                commitReorder(index, insertionPosForY(logicalY(ev.clientY)));
             }
             setReorder(null);
         };

@@ -52,7 +52,7 @@ const TAB_ORDER = ["toolList", "advancedList", "memberList", "cateCenterList", "
 /** 折叠分组段头（原版 GROUP_LABELS）及段顺序 */
 const GROUP_LABELS: Record<ToolbarGroup, string> = {
     basic: "基础模块",
-    other: "其它模块",
+    other: "营销模块",
     live: "直播模块",
     advanced: "高级模块",
     member: "会员模块",

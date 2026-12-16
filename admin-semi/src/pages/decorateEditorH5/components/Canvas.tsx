@@ -6,16 +6,15 @@
  *   模块操作条、拖拽排序、落点解析全部由 IframeCanvas 承担。
  * - 画布顶部模块 .modules-item-topbar 是原版手机页面头模拟件；点击进入页面设置。
  * - preview=true 时只展示画布内容，隐藏页面设置浮标与编辑覆盖层。
- * - 悬浮「页面设置」仅在非搜索/非商品详情页提供。
+ * - 页面设置与设备切换位于独立工具栏。
  *
  * 兼容渲染画布已彻底移除：不存在渲染模式状态、切换按钮或本地存储开关，
  * 所有编辑会话始终挂载同一个真实渲染 iframe。
  */
 import { useMemo } from "react";
-import { IconSetting } from "@douyinfe/semi-icons";
 import { editorStore, useEditorState } from "../store/editorStore";
 import IframeCanvas from "./IframeCanvas";
-import { useI18n } from "../../../i18n";
+
 
 /** 页面背景（与 view/admin editor/Index.vue format() 口径一致） */
 function pageBackgroundStyle(pageModule: Record<string, any>, pageType: number): React.CSSProperties {
@@ -105,28 +104,14 @@ function PageHeaderPreview({ preview }: { preview?: boolean }) {
     );
 }
 
-export default function Canvas({ preview = false }: { preview?: boolean }) {
-    const { t } = useI18n();
+export default function Canvas({ preview = false, minHeight }: { preview?: boolean; minHeight: number }) {
     const s = useEditorState();
     const windowStyle = useMemo(() => pageBackgroundStyle(s.pageModule as Record<string, any>, s.pageType), [s.pageModule, s.pageType]);
-    const showPageConfig = !preview && s.pageType !== 6 && s.pageType !== 8;
 
     return (
-        <>
-            <div className="decorate-page-window" style={windowStyle}>
-                <PageHeaderPreview preview={preview} />
-                <IframeCanvas preview={preview} bare />
-            </div>
-            {showPageConfig ? (
-                <div className="decorate-page-config-warp">
-                    <div className={`page-config-item${s.editMode === "page" ? " current" : ""}`} onClick={() => editorStore.selectPage()}>
-                        <span className="page-config-icon">
-                            <IconSetting />
-                        </span>
-                        {t("页面设置")}
-                    </div>
-                </div>
-            ) : null}
-        </>
+        <div className="decorate-page-window" style={windowStyle}>
+            <PageHeaderPreview preview={preview} />
+            <IframeCanvas minHeight={minHeight} preview={preview} bare />
+        </div>
     );
 }

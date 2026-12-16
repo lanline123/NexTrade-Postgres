@@ -139,14 +139,14 @@ function docSnapshot(): DocSnapshot {
 function docJsonOf(doc: DocSnapshot): string {
     return JSON.stringify({
         pageModule: doc.pageModule,
-        moduleList: doc.moduleList,
-        otherChannelList: doc.otherChannelList,
-        activeChannel: doc.activeChannel
+        // 频道切换只是视图变化，比较保存点时按固定频道顺序排列。
+        moduleList: doc.activeChannel === "mall" ? doc.moduleList : doc.otherChannelList,
+        deliveryModuleList: doc.activeChannel === "mall" ? doc.otherChannelList : doc.moduleList
     });
 }
 
 function currentDocJson(): string {
-    return docJsonOf(docSnapshot());
+    return docJsonOf(state);
 }
 
 function historyFlags(): { canUndo: boolean; canRedo: boolean } {
@@ -163,8 +163,8 @@ function resetHistoryBaseline() {
 }
 
 /** 保存成功后推进保存点；历史保留（可继续撤销跨越保存点），合并键复位（跨保存点不合并） */
-function advanceSavedBaseline() {
-    savedDocJson = currentDocJson();
+function advanceSavedBaseline(submitted: string) {
+    savedDocJson = submitted;
     lastCoalesceKey = null;
     lastCoalesceAt = 0;
 }
@@ -747,10 +747,15 @@ export const editorStore = {
         applyHistorySnapshot(next);
     },
 
-    markAsSaved() {
-        set({ isDirty: false, hasDraft: false });
-        // 保存点推进到当前文档（历史保留：保存后仍可撤销跨越保存点）
-        advanceSavedBaseline();
+    captureSavePoint() {
+        // 请求未结束时用户仍可编辑，避免后续输入与已提交内容合并成一步。
+        lastCoalesceKey = null;
+        return currentDocJson();
+    },
+
+    markAsSaved(submitted: string) {
+        advanceSavedBaseline(submitted);
+        set({ isDirty: currentDocJson() !== submitted, hasDraft: false });
     },
 
     /** 语言子页首次保存后回填子记录 id（原版 syncLocaleChildId）：

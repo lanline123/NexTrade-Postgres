@@ -127,15 +127,13 @@ const matched = matchRadioOption(raw, options);
 return matched? matched.value: raw;
 }
 
-/** 裸单选组（无字段行外壳，供 dec-edit-group-block 等容器内嵌使用）
-* 模块字段口径（用户裁定 2026-11-19 以 PC 编辑器为准）：普通 Semi RadioGroup
-* 圆点形态，无 type——同 PcDecorateEditor FieldControl 的 kind:'radio' 写法。
-* 函数名沿用 SegmentedRadio（近百处模块调用点不改名），仅形态变更。 */
+/** 短选项使用分段按钮，长标签保留可换行的单选组。 */
 export function SegmentedRadio({ value, options, onChange}: { value: any; options: RadioOption[]; onChange: (v: number | string) => void}) {
 const { t} = useI18n();
 const matched = matchRadioOption(value, options);
 return (
 <RadioGroup
+type={options.length <= 3 && options.every(o => t(o.label).length <= 4) ? "button" : "default"}
 value={matched? matched.value: value}
 onChange={(e: any) => onChange(radioChangeValue(e?.target?.value, options))}
 >
@@ -321,6 +319,12 @@ export function IconStyleRadioField({
 
 // ---------------- 滑杆（原版 .dec-range-group：el-slider show-input 无步进钮） ----------------
 
+// 旧模板可能缺少字段或含有过期的取值。只约束控件显示，避免控件挂载时回写文档。
+function sliderDisplayValue(raw: unknown, min: number, max: number) {
+    const value = Number(raw ?? 0);
+    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+}
+
 export function RangeField({
     data,
     onChange,
@@ -330,7 +334,7 @@ export function RangeField({
     max = 30,
     step = 1
 }: FieldProps & { field: string; label: string; min?: number; max?: number; step?: number }) {
-    const value = Number(data?.[field] ?? 0);
+    const value = sliderDisplayValue(data?.[field], min, max);
     return (
         <SettingRow label={label}>
             <div className="dec-range-group">
@@ -351,7 +355,7 @@ export function NumberField({
     step = 1,
     suffix
 }: FieldProps & { field: string; label: string; min?: number; max?: number; step?: number; suffix?: string }) {
-    const value = Number(data?.[field] ?? 0);
+    const value = sliderDisplayValue(data?.[field], min, max);
     return (
         <SettingRow label={label}>
             <div className="dec-range-group">

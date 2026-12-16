@@ -1,0 +1,96 @@
+/* H5 controls are outside the scaled phone and stay usable at any device width. */
+.h5-settings-tabs-head {
+  display: flex;
+  padding: 0 10px;
+  background: white;
+  border-bottom: 1px solid #e5e7eb;
+}
+.h5-settings-tabs-head button {
+  flex: 1;
+  min-height: 42px;
+  padding: 6px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: #475467;
+  cursor: pointer;
+}
+.h5-settings-tabs-head button[aria-pressed=true] {
+  border-bottom-color: #155eef;
+  color: #155eef;
+  font-weight: 600;
+}
+.h5-editor-shell .decorate-page-alert { max-width: 580px; gap: 8px; }
+.h5-view-tools {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 4px;
+  background: #f7f8fa;
+}
+.h5-view-tools select, .h5-view-tools button {
+  border: 1px solid #dce1ea;
+  border-radius: 6px;
+  background: white;
+  height: 30px;
+  padding: 0 8px;
+  color: #344054;
+  font-size: 12px;
+  cursor: pointer;
+}
+.h5-view-tools button[aria-pressed=true], .h5-view-tools button:hover {
+  color: #155eef;
+  border-color: #84adff;
+}
+.h5-stage {
+  /* Clip only beyond the entire scaled workspace, including both editing rails. */
+  overflow: clip;
+  margin: 0 auto;
+}
+.h5-device {
+  transform-origin: top left;
+  width: var(--device-width);
+  box-sizing: content-box;
+  padding-top: 12px;
+}
+.h5-editor-shell .h5-device .decorate-page-window { margin: 0; }
+.h5-device .modules-item.module-item-active { z-index: 15; }
+.h5-device .h5-editor-overlay-slot .module-ad-con { min-height: 0; }
+.h5-editor-shell .dec-editor-topbar .topbar-right { flex: 0 0 auto; }
+.h5-editor-shell .dec-editor-topbar .topbar-left { min-width: 0; }
+.h5-editor-shell .topbar-left .lang-btn { flex-shrink: 0; white-space: nowrap; }
+.h5-editor-shell .dec-editor-topbar .topbar-now-txt-edit { min-width: 0; flex: 0 1 auto; }
+.h5-editor-shell .dec-editor-topbar .topbar-now-txt-title,
+.h5-editor-shell .dec-editor-topbar .topbar-now-txt-input {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.h5-editor-shell .dec-editor-topbar button { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 1360px) {
+  .h5-editor-shell .dec-editor-topbar .history-action { font-size: 0; padding: 0 9px; min-width: 32px; }
+  .h5-editor-shell .dec-editor-topbar .history-action .semi-icon { font-size: 15px; margin: 0 !important; }
+  .h5-editor-shell .dec-editor-topbar .topbar-now-txt .tit { display: none; }
+}
+@media (min-width: 1151px) {
+  .semi-dropdown-menu .h5-template-overflow { display: none; }
+}
+@media (max-width: 1150px) {
+  .h5-editor-shell .dec-editor-topbar .template-action { display: none; }
+  .h5-editor-shell .dec-editor-topbar .topbar-now-txt-title { max-width: 128px; }
+  .h5-editor-shell .dec-shell__lib { width: 230px; min-width: 230px; }
+  .h5-editor-shell .dec-lib__item { padding-inline: 0; }
+  .h5-editor-shell .dec-lib__content { padding-inline: 0; white-space: normal; height: auto; overflow-wrap: anywhere; }
+}
+@media (max-width: 960px) {
+  .h5-editor-shell .dec-editor-topbar .decorate-topbar-con { min-width: 930px; }
+  .h5-editor-shell .dec-editor-topbar { overflow-x: auto; }
+  .h5-editor-shell .dec-shell { overflow-x: auto; }
+  .h5-editor-shell .dec-shell__canvas { min-width: 340px; }
+}

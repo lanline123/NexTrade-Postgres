@@ -15,6 +15,7 @@ export const noticeDefaults = {
 registerModule({
     type: "notice",
     label: "公告",
+    desc: "设置公告文字、图标与滚动方式。",
     icon: '<i class="h5-mod-ico">📢</i>',
     url: "mobile",
     platform: "mobile",

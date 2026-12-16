@@ -13,6 +13,31 @@ const moduleRegistry = new Map<string, ModuleDefinition>();
 
 const keyOf = (type: string, url: string) => `${type}@${url}`;
 
+/** 组件库悬停提示与属性面板共用，模块自己的说明优先。 */
+const moduleHints: Record<string, string> = {
+    imageAd: "添加广告图片，为每张图片设置跳转链接。",
+    imageAd2: "选择轮播模板，设置图片和指示器样式。",
+    imageSquareAd: "选择拼图布局，分别设置各区域的图片。",
+    imageHotarea: "在图片上绘制可点击区域并设置跳转链接。",
+    whiteLine: "用分割线区分上下两个内容区域。",
+    whiteBlank: "调整相邻模块之间的留白高度。",
+    imageNav: "设置导航图标、文字与跳转链接。",
+    titleAd: "编辑标题文字和显示样式。",
+    product: "选择展示商品，设置商品卡片和购买按钮。",
+    product2: "选择展示商品并调整商品列表样式。",
+    searchBar: "设置商品搜索入口的提示文字与外观。",
+    searchBar2: "调整商品搜索框的显示效果。",
+    catNav: "选择要展示的商品分类并配置导航样式。",
+    article: "选择展示的文章内容并调整列表样式。",
+    mixedNotice: "组合图标、文字等公告内容。",
+    coupon: "设置要展示的优惠券与领取入口。",
+    seckill: "选择秒杀活动并设置商品展示样式。",
+    seckill2: "设置限时活动与商品展示样式。",
+    groupon: "设置拼团活动的商品展示。",
+    live: "配置小程序直播入口。",
+    videoNumber: "配置视频号展示内容。"
+};
+
 /** 注册模块 */
 export function registerModule(definition: ModuleDefinition) {
     const key = keyOf(definition.type, definition.url);
@@ -22,7 +47,8 @@ export function registerModule(definition: ModuleDefinition) {
     moduleRegistry.set(key, {
         visible: true,
         order: 100,
-        ...definition
+        ...definition,
+        desc: definition.desc || moduleHints[definition.type]
     });
 }
 

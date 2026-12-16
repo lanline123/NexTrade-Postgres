@@ -945,12 +945,12 @@
 
 .h5-editor-shell .decorate-page-window {
   /* 原版 H5 画布是标准长方形手机视口，不加设备样机圆角。 */
-  width: 390px;
-  max-width: calc(100% - 24px);
+  width: var(--device-width, 390px);
   border-radius: 0;
   background: #f7f8fa;
   box-shadow: 0 0 14px 0 rgba(0, 0, 0, 0.1);
-  overflow: hidden;
+  /* Only the iframe clips its contents. Editing controls live outside the phone. */
+  overflow: visible;
 }
 
 /* 草稿提示条、加载/错误状态卡、空画布：原本 className 存在但无样式。 */
@@ -1084,7 +1084,7 @@
 .h5-editor-shell .h5-editor-iframe-wrap {
   position: relative;
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
   background: #fff;
 }
 .h5-editor-shell .h5-editor-iframe-wrap > iframe {

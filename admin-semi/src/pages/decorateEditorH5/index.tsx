@@ -21,7 +21,7 @@ import { apiGet, apiPost } from "../../api";
 import TemplateImportModal, { type TemplateImportedInfo } from "../../components/TemplateImportModal";
 import { editorStore, useEditorState } from "./store/editorStore";
 import ModuleToolbar from "./components/ModuleToolbar";
-import Canvas from "./components/Canvas";
+import Workspace from "./components/Workspace";
 import SettingsPanel from "./components/SettingsPanel";
 import CopyPageDrawer from "./components/CopyPageDrawer";
 import TemplateLibraryModal from "./components/TemplateLibraryModal";
@@ -39,6 +39,7 @@ import "../../components/decorate/editor-shell.css";
 import "./styles/right-rail-original.css";
 import "../decorate-editor.css";
 import "./styles/editor.less";
+import "./styles/workspace.css";
 import "./modules/index";
 import { confirmAction } from '../../framework/confirm';
 
@@ -72,10 +73,11 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
     const topPageId = isLocaleChild ? queryParentId : initialId;
 
     const [decorateTitleDraft, setDecorateTitleDraft] = useState("");
-    const [saving, setSaving] = useState(false);
+    const [saving, setSaving] = useState<"saveDraft" | "publish" | null>(null);
     /** 顶栏标题点击编辑态（原版 topbar-now-txt-title ↔ input 切换） */
     const [editingTitle, setEditingTitle] = useState(false);
     /** 预览态：隐藏编辑外壳（模块库/设置面板/画布操作件），只看画布 */
+    const [draftDismissed, setDraftDismissed] = useState(false);
     const [preview, setPreview] = useState(false);
     /** 「从模板导入」弹窗（模板平台 tpl.recy.cc，我方新增）：导入成功后跳到新页继续编辑 */
     const [tplImportVisible, setTplImportVisible] = useState(false);
@@ -318,56 +320,33 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
     const channelNameError = () =>
         validateChannelNames(normalizeChannelConfig(editorStore.getState().pageModule.channel));
 
-    const onSavetoDraft = useCallback(async () => {
-        if (saving) return;
+    const save = async (action: "saveDraft" | "publish") => {
+        if (saving || !dataReady) return;
         const nameError = channelNameError();
         if (nameError) {
             Toast.warning(t(nameError));
             editorStore.selectPage();
             return;
         }
-        if (!(await ensureCreated())) return;
-        setSaving(true);
+        setSaving(action);
         try {
-            await apiPost("/decorate/decorate/saveDraft", buildSavePayload(editorStore.getSaveData()));
-            Toast.success(t("操作成功"));
-            await syncLocaleChildId();
-            editorStore.markAsSaved();
-        } catch (error: any) {
-            Toast.error(error.message || t("保存草稿失败"));
-        } finally {
-            setSaving(false);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [saving]);
-
-    const onPublish = useCallback(async () => {
-        if (saving) return;
-        const nameError = channelNameError();
-        if (nameError) {
-            Toast.warning(t(nameError));
-            editorStore.selectPage();
-            return;
-        }
-        if (!(await ensureCreated())) return;
-        setSaving(true);
-        try {
+            if (!(await ensureCreated())) return;
+            const submitted = editorStore.captureSavePoint();
             const saveData = editorStore.getSaveData();
-            // 个人中心页：pageModule 标记为新版，供前台识别（与 view/admin 一致）
-            if (pageType === 2) {
+            if (action === "publish" && pageType === 2) {
                 saveData.pageModule = { ...saveData.pageModule, homeStyleVersion: "new" };
             }
-            await apiPost("/decorate/decorate/publish", buildSavePayload(saveData));
-            Toast.success(t("操作成功"));
+            const path = action === "publish" ? "/decorate/decorate/publish" : "/decorate/decorate/saveDraft";
+            await apiPost(path, buildSavePayload(saveData));
             await syncLocaleChildId();
-            editorStore.markAsSaved();
+            editorStore.markAsSaved(submitted);
+            Toast.success(editorStore.getState().isDirty ? t("操作成功，仍有新修改未保存") : t("操作成功"));
         } catch (error: any) {
-            Toast.error(error.message || t("发布失败"));
+            Toast.error(error.message || (action === "publish" ? t("发布失败") : t("保存草稿失败")));
         } finally {
-            setSaving(false);
+            setSaving(null);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [saving]);
+    };
 
     const onContinueDraft = useCallback(async () => {
         try {
@@ -573,25 +552,25 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                     <div className="topbar-right">
                         <div className="topbar-btn-group">
                             {/* 会话级撤销/重做（我方新增）：可用性由 store 历史栈派生 */}
-                            <button type="button" className="dec-topbar-btn" disabled={!s.canUndo} title={t('撤销 (Ctrl+Z)')} onClick={() => editorStore.undo()}>
+                            <button type="button" className="dec-topbar-btn history-action" disabled={!s.canUndo} title={t('撤销 (Ctrl+Z)')} onClick={() => editorStore.undo()}>
                                 <IconUndo style={{ marginRight: 4, verticalAlign: -2 }} />
                                 {t('撤销')}
                             </button>
-                            <button type="button" className="dec-topbar-btn" disabled={!s.canRedo} title={t('重做 (Ctrl+Shift+Z)')} onClick={() => editorStore.redo()}>
+                            <button type="button" className="dec-topbar-btn history-action" disabled={!s.canRedo} title={t('重做 (Ctrl+Shift+Z)')} onClick={() => editorStore.redo()}>
                                 <IconRedo style={{ marginRight: 4, verticalAlign: -2 }} />
                                 {t('重做')}
                             </button>
                             <button type="button" className={`dec-topbar-btn${preview ? ' is-active' : ''}`} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>
                                 {preview ? t('退出预览') : t('预览')}
                             </button>
-                            <button type="button" className="dec-topbar-btn" onClick={() => setTplImportVisible(true)}>
+                            <button type="button" className="dec-topbar-btn template-action" onClick={() => setTplImportVisible(true)}>
                                 {t('从模板导入')}
                             </button>
-                            <button type="button" className="dec-topbar-btn" disabled={saving} aria-busy={saving} onClick={onSavetoDraft}>
-                                {saving ? t('保存中…') : t('存至草稿')}
+                            <button type="button" className="dec-topbar-btn" disabled={!!saving || !dataReady} aria-busy={saving === "saveDraft"} onClick={() => void save("saveDraft")}>
+                                {saving === 'saveDraft' ? t('保存中…') : t('存至草稿')}
                             </button>
-                            <button type="button" className="dec-topbar-btn-primary" disabled={saving} aria-busy={saving} onClick={onPublish}>
-                                {saving ? t('发布中…') : t('保存并发布')}
+                            <button type="button" className="dec-topbar-btn-primary" disabled={!!saving || !dataReady} aria-busy={saving === "publish"} onClick={() => void save("publish")}>
+                                {saving === 'publish' ? t('发布中…') : t('保存并发布')}
                             </button>
                         </div>
                         {/* 更多菜单：原版海外版含复制/删除页面；复制已功能化（原版有·我方补齐），删除不放（列表侧已有删除能力） */}
@@ -600,6 +579,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                             position="bottomRight"
                             render={
                                 <Dropdown.Menu>
+                                    <Dropdown.Item className="h5-template-overflow" onClick={() => setTplImportVisible(true)}>{t('从模板导入')}</Dropdown.Item>
                                     <Dropdown.Item onClick={() => setCopyVisible(true)}>{t('从其他页面复制')}</Dropdown.Item>
                                 </Dropdown.Menu>
                             }
@@ -636,15 +616,16 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                     </div>
                 ) : (
                     <>
-                        {s.hasDraft && dataReady && !preview ? (
+                        {s.hasDraft && dataReady && !preview && !draftDismissed ? (
                             <div className="decorate-page-alert">
                                 <span className="decorate-page-alert-txt">{t('该页面有一条草稿记录，您可以还原草稿继续编辑。')}</span>
                                 <Button size="small" onClick={onContinueDraft}>{t('继续编辑')}</Button>
+                                <Button size="small" aria-label={t('关闭提示')} onClick={() => setDraftDismissed(true)}>×</Button>
                             </div>
                         ) : null}
                         {/* 画布自编辑器挂载即渲染（与详情请求并行）：iframe 提前开始
                             加载嵌入页；双就绪前由加载门全屏覆盖，不可交互 */}
-                        <Canvas preview={preview} />
+                        <Workspace preview={preview} />
                         {!gateLifted ? <DecorateLoading title={t('正在加载编辑器…')} /> : null}
                     </>
                 )}
