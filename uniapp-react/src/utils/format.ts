@@ -279,6 +279,12 @@ function normalizeShopId(value: unknown): number | null {
     return Number.isFinite(id) ? id : null;
 }
 
+// 旧版商详 productV1 已删除（全部到新商详）：存量装修自定义链接/站内跳转
+// 若写的是旧路由，整段改写到新商详同名子页（index/comment/consult/groupBuying），参数透传。
+function rewriteLegacyProductLink(url: string): string {
+    return url ? url.replace(/pages\/productV1\//g, "pages/product/") : url;
+}
+
 // 链接格式化
 export function urlFormat(params: string | { path: string; [key: string]: any }, _title?: string): string {
     if (!params) return "";
@@ -293,7 +299,7 @@ export function urlFormat(params: string | { path: string; [key: string]: any },
                 return "";
             }
         }
-        return params;
+        return rewriteLegacyProductLink(params);
     } else if (typeof params === "object" && Object.values(params).length) {
         // 地址栏参数
         let urlParameter;
@@ -362,12 +368,12 @@ export function urlFormat(params: string | { path: string; [key: string]: any },
                 return url;
             case "custom":
                 // 自定义链接
-                return params.appLink;
+                return rewriteLegacyProductLink(params.appLink);
             case "decorate":
                 // 自定义装修页面
                 return `/pages/customPage/index?id=${params.data.id}`;
             case "default":
-                return params.link;
+                return rewriteLegacyProductLink(params.link);
             case "order":
                 return `/pages/user/order/info?id=${params.id}`;
             case "inquiry": {
@@ -380,7 +386,7 @@ export function urlFormat(params: string | { path: string; [key: string]: any },
             case "reservationOrder": // 预约订单详情
                 return `/pages/store/order/reserveInfo?id=${params.id}`;
             default:
-                return params.path;
+                return rewriteLegacyProductLink(params.path);
         }
     }
     return "";

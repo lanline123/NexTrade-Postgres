@@ -1,3 +1,10 @@
+## 2026-12-16 uniapp 删除旧版商详 productV1，全部到新商详
+
+### 变更
+
+- **删除**【原版有·我方改口径，用户令】：原版新旧商详双页并存（`pages/product` + `pages/productV1`），我方此前照原版保留旧版整套（index/comment/consult/groupBuying 及 src 组件共 26 文件，站内无入口）。现整套删除，`app.config.ts` 摘除 4 条 productV1 路由注册，商详只剩新版一套。
+- **旧链接改写**：全仓扫 productV1 引用，站内跳转无一处写旧路由（仅路由注册与注释）；存量装修自定义链接/站内信等数据若写旧路由，由链接中央格式化 `urlFormat` 整段改写 `pages/productV1/` → `pages/product/`（新商详有同名 comment/consult/groupBuying 子页，商品参数透传），不留兼容页。
+
 ## 2026-12-16 uniapp 商详闪切修复：装修配置纳入 loading 闸
 
 ### 变更
