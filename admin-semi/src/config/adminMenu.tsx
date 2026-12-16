@@ -96,6 +96,10 @@ export const navGroups: NavGroup[] = [
             "label": "商品列表"
           },
           {
+            "key": "productOverviewManage",
+            "label": "商品概览"
+          },
+          {
             "key": "productAuditManage",
             "label": "商品审核"
           },
@@ -269,6 +273,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "rechargeSettingManage",
             "label": "余额充值"
+          },
+          {
+            "key": "liveManage",
+            "label": "微信直播"
           },
           {
             "key": "eCardManage",
@@ -955,8 +963,16 @@ export const navGroups: NavGroup[] = [
         "icon": <IconCustomerSupport />,
         "children": [
           {
+            "key": "aiKefuSetting",
+            "label": "接待设置"
+          },
+          {
             "key": "aiKnowledgeList",
             "label": "知识库"
+          },
+          {
+            "key": "aiReceptionRecord",
+            "label": "接待记录"
           }
         ]
       }
@@ -1100,6 +1116,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "baseOrderManage",
             "label": "订单设置"
+          },
+          {
+            "key": "invoiceSettingManage",
+            "label": "开票设置"
           },
           {
             "key": "paymentSetting",
@@ -1247,6 +1267,8 @@ export const pageTitles: Record<string, string> = {
   "kefuAccountInfo": "账户信息",
   "kefuManageList": "客服列表",
   "aiKnowledgeList": "知识库",
+  "aiKefuSetting": "接待设置",
+  "aiReceptionRecord": "接待记录",
   "kefuSetting": "客服设置",
   "kefuAccessSetting": "接入规则",
   "pos0": "收银工作台",
@@ -1299,6 +1321,7 @@ export const pageTitles: Record<string, string> = {
   "wechatLiveProduct": "直播商品",
   "videoNumber": "视频号列表",
   "products": "商品列表",
+  "productOverviewManage": "商品概览",
   "productAuditManage": "商品审核",
   "upstreamSourceManage": "上游货源",
   "categoryManage": "商品类目",
@@ -1343,6 +1366,7 @@ export const pageTitles: Record<string, string> = {
   "giftCardManage": "礼品卡",
   "lotteryManage": "抽奖",
   "promotion2": "营销配图",
+  "liveManage": "微信直播",
   "orders": "全部订单",
   "cycleBuyManage": "周期购订单",
   "deliverManage": "发货管理",
@@ -1550,6 +1574,7 @@ export const pageTitles: Record<string, string> = {
   "accountSecuritySettings": "账号安全",
   "storeWorkbench": "门店工作台",
   "paymentSetting": "支付设置",
+  "invoiceSettingManage": "开票设置",
   "appVersionManage": "APP版本",
   "systemUpdate": "系统更新",
   "delayedTaskManage": "延迟任务",

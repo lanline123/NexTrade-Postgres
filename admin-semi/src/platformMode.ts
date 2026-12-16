@@ -87,9 +87,9 @@ export const GOVERN_HIDDEN_MENUS = new Set([
 
 /**
  * 治理专属菜单（照 v6 GOVERN_ONLY_MENUS，与后端同表）：经营模式
- * 隐藏、治理模式显形。v6 的 productOverviewManage 我方无对应面不列。
+ * 隐藏、治理模式显形。商品概览已补齐（productOverviewManage），纳入治理显形表。
  */
-export const GOVERN_ONLY_MENUS = new Set(['productAuditManage']);
+export const GOVERN_ONLY_MENUS = new Set(['productAuditManage', 'productOverviewManage']);
 
 /** 治理菜单门控（仅渲染层，不拦 ?page= 直达，与 systemMode 同口径；
  * 直达由后端治理平台门 403 兜底）。 */

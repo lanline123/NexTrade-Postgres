@@ -1,0 +1,144 @@
+/* 补齐新版 Java 菜单对应的业务页（商品概览 / AI接待 / 开票设置）共用样式。 */
+.new-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #222;
+}
+.new-page-card {
+  padding: 18px 20px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  background: linear-gradient(rgba(255, 255, 255, 0.3), #fff 100px);
+  box-shadow: 0 2px 8px rgba(31, 45, 80, 0.04);
+}
+.new-page-card h3 {
+  margin: 0 0 14px;
+  padding-left: 10px;
+  border-left: 3px solid var(--primary, #1456f0);
+  font-size: 14px;
+  line-height: 18px;
+}
+.new-page-muted {
+  color: #8a8c99;
+  font-size: 12px;
+  line-height: 18px;
+}
+.new-page-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.new-page-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.new-page-field > label {
+  flex: 0 0 142px;
+  padding-top: 7px;
+  color: #555;
+  text-align: right;
+}
+.new-page-field-body {
+  flex: 1;
+  min-width: 0;
+}
+.new-page-field-body .semi-input-wrapper,
+.new-page-field-body .semi-textArea {
+  max-width: 560px;
+}
+.new-page-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 4px 0;
+}
+.new-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.new-metric {
+  padding: 16px 18px;
+  border: 1px solid #eef1f6;
+  border-radius: 8px;
+  background: #f8faff;
+}
+.new-metric-label {
+  color: #666;
+  font-size: 13px;
+}
+.new-metric-value {
+  display: block;
+  margin-top: 8px;
+  color: #1d2129;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 30px;
+}
+.new-metric-value small {
+  margin-left: 3px;
+  color: #666;
+  font-size: 13px;
+  font-weight: 400;
+}
+.new-page-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  color: #666;
+  font-size: 13px;
+}
+.new-page-check-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-top: 4px;
+}
+.new-page-channel {
+  max-width: 680px;
+  padding: 16px 18px;
+  border-radius: 8px;
+  background: #f6f7f9;
+}
+.new-record-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px;
+  gap: 10px;
+  margin: 14px 0;
+}
+.new-record-message {
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #f0f2f5;
+  font-size: 13px;
+  line-height: 21px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.new-record-message b {
+  flex: 0 0 74px;
+  color: #555;
+  font-weight: 500;
+}
+@media (max-width: 767px) {
+  .new-page-field {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .new-page-field > label {
+    flex-basis: auto;
+    text-align: left;
+  }
+  .new-record-filter {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Image, Modal, Space, Toast } from '@douyinfe/semi-ui';
-import { apiPost } from '../api';
+import { apiGet, apiPost } from '../api';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
@@ -27,7 +27,8 @@ export default function WechatLives() {
   const refreshLives = async () => {
     setRefreshing(true);
     try {
-      await apiPost('/promotion/wechatLive/refresh', {});
+      // 原版 api/promotion/live.ts getLiveRefresh：GET promotion/wechatLive/refresh。
+      await apiGet('/promotion/wechatLive/refresh');
       Toast.success({ content: t('同步成功') });
       reload();
     } catch (error) {
