@@ -1,0 +1,42 @@
+@import '@astryxdesign/theme-neutral/fonts.css';
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+@import '@astryxdesign/theme-neutral/theme.css';
+
+/* pc-astryx 自有布局样式：类名统一 pc2- 前缀防全局撞车。 */
+:root { --pc2-max: 1200px; --pc2-brand: #3d5efe;}
+body { margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1a1a1a; background: #f5f5f5;}
+a { color: inherit; text-decoration: none;}
+.pc2-wrap { max-width: var(--pc2-max); margin: 0 auto; padding: 0 16px;}
+.pc2-topbar { background: #fff; border-bottom: 1px solid #eee; position: sticky; top: 0; z-index: 50;}
+.pc2-topbar-in { display: flex; align-items: center; gap: 24px; height: 64px;}
+.pc2-logo { font-size: 22px; font-weight: 700; color: var(--pc2-brand); white-space: nowrap;}
+.pc2-search { flex: 1; display: flex; gap: 8px;}
+.pc2-search input { flex: 1; height: 38px; border: 1px solid #ddd; border-radius: 19px; padding: 0 16px; font-size: 14px;}
+.pc2-nav { background: #fff; border-bottom: 1px solid #f0f0f0;}
+.pc2-nav-in { display: flex; gap: 28px; height: 42px; align-items: center; font-size: 15px; overflow-x: auto; white-space: nowrap;}
+.pc2-nav-in a:hover { color: var(--pc2-brand);}
+.pc2-main { min-height: 60vh; padding: 20px 0 40px;}
+.pc2-footer { background: #fff; border-top: 1px solid #eee; padding: 32px 0; color: #666; font-size: 13px;}
+.pc2-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px;}
+.pc2-card { background: #fff; border-radius: 12px; overflow: hidden; display: block;}
+.pc2-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #fafafa;}
+.pc2-card-body { padding: 10px 12px 14px;}
+.pc2-card-name { font-size: 14px; line-height: 1.45; height: 40px; overflow: hidden;}
+.pc2-price { color: #e1251b; font-size: 18px; font-weight: 700; margin-top: 6px;}
+.pc2-price s { color: #999; font-size: 13px; font-weight: 400; margin-left: 6px;}
+.pc2-section { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px;}
+.pc2-section h2 { margin: 0 0 16px; font-size: 20px;}
+.pc2-banner img { width: 100%; border-radius: 12px; display: block;}
+.pc2-empty { text-align: center; color: #999; padding: 60px 0;}
+.pc2-btn { display: inline-block; background: var(--pc2-brand); color: #fff; border: 0; border-radius: 20px; padding: 10px 28px; font-size: 15px; cursor: pointer;}
+.pc2-btn:disabled { opacity:.5; cursor: default;}
+.pc2-btn-ghost { background: #fff; color: var(--pc2-brand); border: 1px solid var(--pc2-brand);}
+.pc2-input { height: 42px; border: 1px solid #ddd; border-radius: 8px; padding: 0 14px; font-size: 15px; width: 100%; box-sizing: border-box;}
+.pc2-form { max-width: 420px; margin: 40px auto; background: #fff; border-radius: 12px; padding: 32px; display: flex; flex-direction: column; gap: 16px;}
+.pc2-table { width: 100%; border-collapse: collapse; font-size: 14px;}
+.pc2-table td,.pc2-table th { padding: 12px 8px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle;}
+.pc2-tabs { display: flex; gap: 24px; margin-bottom: 16px; font-size: 15px;}
+.pc2-tabs a.on { color: var(--pc2-brand); font-weight: 700;}
+.pc2-side { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start;}
+.pc2-side-nav { background: #fff; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 15px;}

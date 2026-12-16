@@ -1,0 +1,85 @@
+name: build-pc-astryx
+
+# 在 GitHub Actions 构建 pc-astryx（Astryx 版 PC，与 pc-semi 并行），产出精简包。
+# 手动触发，产物同时上传 Artifact 和 Release 资产。部署并行子路径 /pc2（容器 3006），不替换现网 PC。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install deps
+        working-directory: pc-astryx
+        run: npm install --no-audit --no-fund
+
+      - name: Build pc-astryx
+        working-directory: pc-astryx
+        env:
+          PC_SITE_URL: https://shop.recy.cc
+          PC_API_BASE: http://127.0.0.1:8181
+          PC_ADMIN_API_BASE: http://127.0.0.1:8080
+          PC2_BASE_PATH: /pc2
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npx next build
+
+      - name: Package deployable bundle
+        working-directory: pc-astryx
+        run: |
+          set -euo pipefail
+          OUT=/tmp/pc2-out
+          rm -rf "$OUT"
+          mkdir -p "$OUT/.next"
+          rsync -a --exclude cache --exclude standalone --exclude trace .next/ "$OUT/.next/"
+          if [ -d public ]; then cp -a public "$OUT/public"; fi
+          cp -a next.config.mjs package.json package-lock.json "$OUT/"
+          cat > "$OUT/DEPLOY_INFO.txt" <<EOF
+          commit ${GITHUB_SHA}
+          build ${GITHUB_RUN_NUMBER}
+          site https://shop.recy.cc/pc2
+          api http://127.0.0.1:8181
+          buildId $(cat .next/BUILD_ID)
+          EOF
+          tar -czf /tmp/nextrade-pc-astryx.tgz -C "$OUT" .
+          ls -lh /tmp/nextrade-pc-astryx.tgz
+          sha256sum /tmp/nextrade-pc-astryx.tgz > /tmp/nextrade-pc-astryx.tgz.sha256
+          cat /tmp/nextrade-pc-astryx.tgz.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextrade-pc-astryx-linux
+          path: |
+            /tmp/nextrade-pc-astryx.tgz
+            /tmp/nextrade-pc-astryx.tgz.sha256
+          if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="pc-astryx-build-${GITHUB_RUN_NUMBER}"
+          AUTH="Authorization: Bearer ${GH_TOKEN}"
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          curl -fsS -X POST -H "${AUTH}" -H "Accept: application/vnd.github+json" \
+            "${API}/releases" \
+            -d "{\"tag_name\":\"${TAG}\",\"name\":\"${TAG}\",\"body\":\"pc-astryx commit ${GITHUB_SHA}\"}" \
+            -o /tmp/release.json
+          RID=$(node -e "console.log(require('/tmp/release.json').id)")
+          curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
+            --data-binary @/tmp/nextrade-pc-astryx.tgz \
+            "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-pc-astryx.tgz"
+          curl -fsS -X POST -H "${AUTH}" -H "Content-Type: application/octet-stream" \
+            --data-binary @/tmp/nextrade-pc-astryx.tgz.sha256 \
+            "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RID}/assets?name=nextrade-pc-astryx.tgz.sha256"
+          echo "release: ${TAG}"

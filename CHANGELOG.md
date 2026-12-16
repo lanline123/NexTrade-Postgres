@@ -1,3 +1,10 @@
+## 2026-12-17 pc-astryx 一期骨架（Astryx 版 PC 并行新端）
+
+### 变更
+
+- **新建 pc-astryx/**【我方新增】：仓库根与 pc-semi/admin-semi/uniapp-react 并列，Next.js 15 + React 19 + Meta Astryx（@astryxdesign/core 锁 0.7.16、neutral 主题、预编译 CSS）。顶栏/导航/页脚骨架、接口层按 pc-semi api/client-api 口径移植（服务端 PC_API_BASE 直连、浏览器同域 /api、信封 code/msg/data、token 同键 accessToken）、登录态顶栏切换。后端零改动共用 /api 与装修数据。
+- **构建链**【我方新增】：新增 build-pc-astryx.yml 照 build-pc.yml，构建期 PC2_BASE_PATH=/pc2，精简包 + Release 资产；部署走并行子路径/独立容器 3006，不替换现网 PC。
+
 ## 2026-12-17 uniapp 礼品卡兑换页输入框占位位置修复
 
 ### 变更

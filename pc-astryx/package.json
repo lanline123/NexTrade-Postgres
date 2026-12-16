@@ -1,0 +1,26 @@
+{
+  "dependencies": {
+    "@astryxdesign/core": "0.7.16",
+    "@astryxdesign/theme-neutral": "0.7.16",
+    "next": "15.5.3",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.16",
+    "@types/node": "22.9.0",
+    "@types/react": "19.1.13",
+    "@types/react-dom": "19.1.9",
+    "typescript": "5.6.3"
+  },
+  "name": "@nextrade/pc-astryx",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev -p 3006",
+    "start": "next start -p 3006",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
