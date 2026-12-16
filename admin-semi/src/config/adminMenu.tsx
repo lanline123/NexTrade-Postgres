@@ -24,7 +24,10 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** 用户既有定制菜单树为基线；新版 Java 的新增页面/分组按增量并入，任何旧入口不删除。 */
+/** 用户既有定制菜单树为基线；新版 Java 的新增页面/分组按增量并入，任何旧入口不删除。
+ * 2026-12-16 用户令【我方新增口径】：一级菜单「面板」（概览所在组）重命名为「商城」，
+ * 原一级组「订单」「商品」的二级栏整体并入商城（概览→订单管理/售后管理→商品六栏），
+ * item/child key 全保留，路由、权限过滤、角标（询价 enquiryManage 等）不变。 */
 export const navGroups: NavGroup[] = [
   {
     "key": "customerService",
@@ -164,14 +167,220 @@ export const navGroups: NavGroup[] = [
   },
   {
     "key": "panel",
-    "label": "面板",
+    "label": "商城",
     "icon": <IconHome />,
     "items": [
       {
         "key": "dashboard",
         "label": "概览",
         "icon": <IconHome />
+      },
+      {
+        "key": "order0",
+        "label": "订单管理",
+        "icon": <IconOrderedList />,
+        "children": [
+          {
+            "key": "orders",
+            "label": "全部订单"
+          },
+          {
+            "key": "cycleBuyManage",
+            "label": "周期购订单"
+          },
+          {
+            "key": "deliverManage",
+            "label": "发货管理"
+          },
+          {
+            "key": "kitchenBoard",
+            "label": "后厨出单"
+          },
+          {
+            "key": "exchangeOrderManage",
+            "label": "积分订单"
+          },
+          {
+            "key": "orderExportManage",
+            "label": "订单导出"
+          },
+          {
+            "key": "proxyShoppingManage",
+            "label": "代客下单"
+          },
+          {
+            "key": "proxyHallManage",
+            "label": "接单大厅"
+          }
+        ]
+      },
+      {
+        "key": "order1",
+        "label": "售后管理",
+        "icon": <IconUndo />,
+        "children": [
+          {
+            "key": "aftersalesManage",
+            "label": "售后申请"
+          }
+        ]
       }
+    ,
+      {
+        "key": "product0",
+        "label": "商品管理",
+        "icon": <IconShoppingBag />,
+        "children": [
+          {
+            "key": "products",
+            "label": "商品列表"
+          },
+          {
+            "key": "productOverviewManage",
+            "label": "商品概览"
+          },
+          {
+            "key": "productAuditManage",
+            "label": "商品审核"
+          },
+          {
+            "key": "categoryManage",
+            "label": "商品类目"
+          },
+          {
+            "key": "brandManage",
+            "label": "商品品牌"
+          },
+          {
+            "key": "productGroupManage",
+            "label": "商品分组"
+          },
+          {
+            "key": "commentManage",
+            "label": "商品评价"
+          },
+          {
+            "key": "productAttributesTplManage",
+            "label": "属性模板"
+          },
+          {
+            "key": "productServicesManage",
+            "label": "商品服务"
+          },
+          {
+            "key": "afterSalesServiceManage",
+            "label": "商品售后服务"
+          }
+        ]
+      },
+      {
+        "key": "product1",
+        "label": "批量操作",
+        "icon": <IconLayers />,
+        "children": [
+          {
+            "key": "productBatchExportManage",
+            "label": "批量导出"
+          },
+          {
+            "key": "productBatchAddManage",
+            "label": "批量上传"
+          },
+          {
+            "key": "productBatchEditManage",
+            "label": "批量修改"
+          }
+        ]
+      },
+      {
+        "key": "product2",
+        "label": "库存管理",
+        "icon": <IconBox />,
+        "children": [
+          {
+            "key": "storeInventoryCalendarManage",
+            "label": "库存日历"
+          },
+          {
+            "key": "inventoryQueryManage",
+            "label": "库存查询"
+          },
+          {
+            "key": "inventoryGoodsArePutIntoStorageManage",
+            "label": "商品入库"
+          },
+          {
+            "key": "inventoryGoodsArePutOutOfStorageManage",
+            "label": "商品出库"
+          },
+          {
+            "key": "inventoryAdjustmentManage",
+            "label": "库存调整"
+          },
+          {
+            "key": "storeInventoryTransferManage",
+            "label": "库存调拨"
+          },
+          {
+            "key": "productInventoryLogManage",
+            "label": "库存日志"
+          },
+          {
+            "key": "stockWarningManage",
+            "label": "库存预警"
+          }
+        ]
+      },
+      {
+        "key": "product3",
+        "label": "询价管理",
+        "icon": <IconPriceTag />,
+        "children": [
+          {
+            "key": "enquiryManage",
+            "label": "商品询价"
+          }
+        ]
+      },
+      {
+        "key": "product4",
+        "label": "拍卖",
+        "icon": <IconCoinMoney />,
+        "children": [
+          {
+            "key": "auctionItemManage",
+            "label": "拍卖商品"
+          },
+          {
+            "key": "auctionSessionManage",
+            "label": "拍卖场次"
+          },
+          {
+            "key": "auctionDepositManage",
+            "label": "拍卖保证金流水"
+          },
+          {
+            "key": "auctionBreachManage",
+            "label": "拍卖违约处理"
+          },
+          {
+            "key": "auctionSettings",
+            "label": "拍卖设置"
+          }
+        ]
+      },
+      {
+        "key": "product5",
+        "label": "商品对接",
+        "icon": <IconLayers />,
+        "children": [
+          {
+            "key": "upstreamSourceManage",
+            "label": "上游货源"
+          }
+        ]
+      }
+    
     ]
   },
   {
@@ -508,167 +717,6 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
-    "key": "product",
-    "label": "商品",
-    "icon": <IconShoppingBag />,
-    "items": [
-      {
-        "key": "product0",
-        "label": "商品管理",
-        "icon": <IconShoppingBag />,
-        "children": [
-          {
-            "key": "products",
-            "label": "商品列表"
-          },
-          {
-            "key": "productOverviewManage",
-            "label": "商品概览"
-          },
-          {
-            "key": "productAuditManage",
-            "label": "商品审核"
-          },
-          {
-            "key": "categoryManage",
-            "label": "商品类目"
-          },
-          {
-            "key": "brandManage",
-            "label": "商品品牌"
-          },
-          {
-            "key": "productGroupManage",
-            "label": "商品分组"
-          },
-          {
-            "key": "commentManage",
-            "label": "商品评价"
-          },
-          {
-            "key": "productAttributesTplManage",
-            "label": "属性模板"
-          },
-          {
-            "key": "productServicesManage",
-            "label": "商品服务"
-          },
-          {
-            "key": "afterSalesServiceManage",
-            "label": "商品售后服务"
-          }
-        ]
-      },
-      {
-        "key": "product1",
-        "label": "批量操作",
-        "icon": <IconLayers />,
-        "children": [
-          {
-            "key": "productBatchExportManage",
-            "label": "批量导出"
-          },
-          {
-            "key": "productBatchAddManage",
-            "label": "批量上传"
-          },
-          {
-            "key": "productBatchEditManage",
-            "label": "批量修改"
-          }
-        ]
-      },
-      {
-        "key": "product2",
-        "label": "库存管理",
-        "icon": <IconBox />,
-        "children": [
-          {
-            "key": "storeInventoryCalendarManage",
-            "label": "库存日历"
-          },
-          {
-            "key": "inventoryQueryManage",
-            "label": "库存查询"
-          },
-          {
-            "key": "inventoryGoodsArePutIntoStorageManage",
-            "label": "商品入库"
-          },
-          {
-            "key": "inventoryGoodsArePutOutOfStorageManage",
-            "label": "商品出库"
-          },
-          {
-            "key": "inventoryAdjustmentManage",
-            "label": "库存调整"
-          },
-          {
-            "key": "storeInventoryTransferManage",
-            "label": "库存调拨"
-          },
-          {
-            "key": "productInventoryLogManage",
-            "label": "库存日志"
-          },
-          {
-            "key": "stockWarningManage",
-            "label": "库存预警"
-          }
-        ]
-      },
-      {
-        "key": "product3",
-        "label": "询价管理",
-        "icon": <IconPriceTag />,
-        "children": [
-          {
-            "key": "enquiryManage",
-            "label": "商品询价"
-          }
-        ]
-      },
-      {
-        "key": "product4",
-        "label": "拍卖",
-        "icon": <IconCoinMoney />,
-        "children": [
-          {
-            "key": "auctionItemManage",
-            "label": "拍卖商品"
-          },
-          {
-            "key": "auctionSessionManage",
-            "label": "拍卖场次"
-          },
-          {
-            "key": "auctionDepositManage",
-            "label": "拍卖保证金流水"
-          },
-          {
-            "key": "auctionBreachManage",
-            "label": "拍卖违约处理"
-          },
-          {
-            "key": "auctionSettings",
-            "label": "拍卖设置"
-          }
-        ]
-      },
-      {
-        "key": "product5",
-        "label": "商品对接",
-        "icon": <IconLayers />,
-        "children": [
-          {
-            "key": "upstreamSourceManage",
-            "label": "上游货源"
-          }
-        ]
-      }
-    ]
-  },
-  {
     "key": "promotion",
     "label": "营销",
     "icon": <IconGift />,
@@ -761,63 +809,6 @@ export const navGroups: NavGroup[] = [
           {
             "key": "promotionStyleManage",
             "label": "营销配图"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "key": "order",
-    "label": "订单",
-    "icon": <IconOrderedList />,
-    "items": [
-      {
-        "key": "order0",
-        "label": "订单管理",
-        "icon": <IconOrderedList />,
-        "children": [
-          {
-            "key": "orders",
-            "label": "全部订单"
-          },
-          {
-            "key": "cycleBuyManage",
-            "label": "周期购订单"
-          },
-          {
-            "key": "deliverManage",
-            "label": "发货管理"
-          },
-          {
-            "key": "kitchenBoard",
-            "label": "后厨出单"
-          },
-          {
-            "key": "exchangeOrderManage",
-            "label": "积分订单"
-          },
-          {
-            "key": "orderExportManage",
-            "label": "订单导出"
-          },
-          {
-            "key": "proxyShoppingManage",
-            "label": "代客下单"
-          },
-          {
-            "key": "proxyHallManage",
-            "label": "接单大厅"
-          }
-        ]
-      },
-      {
-        "key": "order1",
-        "label": "售后管理",
-        "icon": <IconUndo />,
-        "children": [
-          {
-            "key": "aftersalesManage",
-            "label": "售后申请"
           }
         ]
       }

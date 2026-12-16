@@ -70,7 +70,7 @@ function ApprovalPill({ count }: { count: number }) {
  */
 const HIDE_PAGE_TITLE_PAGES = new Set<string>(['materialCenter']);
 
-// v3：恢复用户原有的完整定制菜单树（19 组），新版 Java 新增项只做增量并入；重置上一版误删入口产生的临时顺序。
+// v3：恢复用户原有的完整定制菜单树（原 19 组，2026-12-16 订单/商品并入商城后 17 组），新版 Java 新增项只做增量并入；重置上一版误删入口产生的临时顺序。
 const NAV_ORDER_KEY = 'admin_nav_order_v3';
 /**
  * 侧栏折叠持久化（照 v6 收起偏好存 localStorage 口径）：
@@ -91,9 +91,7 @@ const defaultOrder = [
   'pos',
   'organize',
   'live',
-  'product',
   'promotion',
-  'order',
   'supplyChain',
   'customerService',
   'decorate',
