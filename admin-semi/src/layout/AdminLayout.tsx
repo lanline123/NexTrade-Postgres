@@ -505,16 +505,6 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   const showSwitchOrg =
     isMerchantBuild === '1' || isVendorBuild === '1' || isStoreBuild === '1';
 
-  /** 窄屏判定：与 styles.css 里隐藏 .topbar-text-btn 的 1280px 断点保持一致 */
-  const [isNarrowScreen, setIsNarrowScreen] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth <= 1280,
-  );
-  useEffect(() => {
-    const onResize = () => setIsNarrowScreen(window.innerWidth <= 1280);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
   /**
    * 切换组织弹窗 —— 对齐跨境版 MsgCount.vue 的 `switchShop()`：
    * 点击后打开 SelectShop 弹窗，由弹窗列出「管理后台 / 店铺 / 门店 / 供应商」
@@ -963,34 +953,32 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 count={msgCount > 0 ? msgCount : undefined}
                 overflowCount={99}
               >
-                <Button
-                  icon={<AdminGlyph name="bell" />}
-                  theme="borderless"
-                  className="icon-btn"
-                  title={t('消息中心')}
+                <button
+                  type="button"
+                  className="topbar-icon-btn"
+                  title={newOrderCount > 0 ? `${t('消息中心')} · ${t('新订单{newOrderMsgCount}', { newOrderMsgCount: newOrderCount })}` : t('消息中心')}
                   aria-label={t('消息中心')}
                   onClick={toggleMessageCenter}
                 >
-                  <span className="topbar-text-btn">{t('消息')}</span>
+                  <AdminGlyph name="bell" size={22} />
                   {newOrderCount > 0 && layout !== 'top' && (
-                    <span className="admin-msg-order-count">
-                      {t('新订单{newOrderMsgCount}', { newOrderMsgCount: newOrderCount })}
-                    </span>
+                    <span className="admin-msg-order-count">{newOrderCount > 99 ? '99+' : newOrderCount}</span>
                   )}
-                </Button>
+                </button>
               </Badge>
             </Popover>
             <Suspense fallback={null}>
               <VoiceBroadcast />
             </Suspense>
-            <Button
-              icon={<AdminGlyph name="package" />}
-              theme="borderless"
-              className="topbar-text-btn"
+            <button
+              type="button"
+              className="topbar-icon-btn"
+              title={t('查看商城')}
+              aria-label={t('查看商城')}
               onClick={() => window.open(mallUrl, '_blank', 'noopener')}
             >
-              {t('查看商城')}
-            </Button>
+              <AdminGlyph name="package" size={22} />
+            </button>
             <Dropdown
               position="bottomRight"
               trigger="click"
@@ -1004,13 +992,14 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 </Dropdown.Menu>
               }
             >
-              <Button
-                theme="borderless"
-                className="icon-btn topbar-lang-btn"
+              <button
+                type="button"
+                className="topbar-icon-btn"
                 title={t('切换语言')}
                 aria-label={t('切换语言')}
-                icon={<Translate theme="outline" size={24} fill="currentColor" />}
-              />
+              >
+                <Translate theme="outline" size={22} fill="currentColor" />
+              </button>
             </Dropdown>
             <Dropdown
               position="bottomRight"
@@ -1027,16 +1016,6 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       {t('切换组织')}
                     </Dropdown.Item>
                   )}
-                  {/* 对齐原版 MsgCount.vue：下拉里原本没有「查看商城」，
-                      只在窄屏（顶栏按钮被 .topbar-text-btn 隐藏）时才补进下拉 */}
-                  {isNarrowScreen && (
-                    <Dropdown.Item
-                      icon={<AdminGlyph name="package" />}
-                      onClick={() => window.open(mallUrl, '_blank', 'noopener')}
-                    >
-                      {t('查看商城')}
-                    </Dropdown.Item>
-                  )}
                   <Dropdown.Item icon={<AdminGlyph name="users" />} onClick={() => onPageChange('accountManage')}>
                     {t('管理账号')}
                   </Dropdown.Item>
@@ -1049,12 +1028,8 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 </Dropdown.Menu>
               }
             >
-              <div className="account">
+              <div className="account topbar-account-btn" title={`admin · ${t('平台管理员')}`}>
                 <Avatar color="blue" size="small">管</Avatar>
-                <div className="account-text">
-                  <span className="account-name">admin</span>
-                  <span className="account-role">{t('平台管理员')}</span>
-                </div>
               </div>
             </Dropdown>
           </div>

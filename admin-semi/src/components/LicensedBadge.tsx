@@ -80,16 +80,15 @@ export default function LicensedBadge({ status: statusProp }: { status?: License
 
   return (
     <>
-      <span title={t('授权信息')}>
-        <Tag
-          color={color}
-          size="large"
-          onClick={() => setVisible(true)}
-          style={{ cursor: 'pointer' }}
-        >
-          {label}
-        </Tag>
-      </span>
+      <button
+        type="button"
+        className={`topbar-icon-btn licensed-topbar-btn is-${color}`}
+        title={`${t('授权信息')} · ${label}`}
+        aria-label={t('授权信息')}
+        onClick={() => setVisible(true)}
+      >
+        <IconSafe size={22} />
+      </button>
       <Modal title={t('授权信息')} visible={visible} onCancel={() => setVisible(false)} footer={null} width={520} className="licensed-modal-shell">
         <div className="licensed-modal">
           <div className={`licensed-hero licensed-hero--${color}`}>

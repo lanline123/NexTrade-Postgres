@@ -4395,10 +4395,19 @@ body {
 }
 
 .admin-msg-order-count {
-  margin-left: 4px;
-  font-size: 11px;
-  color: #ff7d00;
-  white-space: nowrap;
+  position: absolute;
+  right: -2px;
+  bottom: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ff7d00;
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  box-sizing: border-box;
 }
 
 @media (max-width: 1280px) {
@@ -4408,9 +4417,6 @@ body {
   .topbar-menu-search {
     width: 280px;
     max-width: 32vw;
-  }
-  .admin-msg-order-count {
-    display: none;
   }
 }
 @media (max-width: 1100px) {
@@ -4558,29 +4564,46 @@ body {
     justify-content: flex-end;
   }
 }
-/* 语音播报顶栏入口【原版有】：铃铛广播 + 播报，灰蓝字，hover 浅底，
-   全关静音变灰；窄屏文字由 .topbar-text-btn 断点隐藏、只留图标 */
-.voice-topbar-btn {
+/* 顶栏右侧纯图标入口【我方改口径】：全部入口去掉文字，统一播报入口样式
+   （灰蓝 icon 22px、40px 方钮、圆角 5px、hover 浅底），title 提示语义 */
+.topbar-right {
+  gap: 4px;
+}
+.topbar-icon-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  width: 40px;
   height: 40px;
-  padding: 0 10px;
+  padding: 0;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: #788d9b;
-  font-size: 13px;
   cursor: pointer;
+  flex-shrink: 0;
 }
-.voice-topbar-btn:hover {
+.topbar-icon-btn:hover {
   background: #fafcff;
+}
+.topbar-icon-btn svg {
+  display: block;
 }
 .voice-topbar-btn.is-muted {
   color: #b6becc;
 }
-.voice-topbar-btn .topbar-text-btn {
-  color: inherit !important;
+.licensed-topbar-btn.is-green { color: #00b42a; }
+.licensed-topbar-btn.is-red { color: #f53f3f; }
+.licensed-topbar-btn.is-grey { color: #b6becc; }
+.topbar-account-btn {
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.topbar-account-btn:hover {
+  background: #fafcff;
 }
 
 

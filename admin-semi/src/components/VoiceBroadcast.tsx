@@ -135,20 +135,20 @@ export default function VoiceBroadcast() {
 
   return (
     <>
-      {/* 原版有：顶栏铃铛广播入口，全关时静音图标变灰，窄屏只留图标 */}
+      {/* 顶栏小喇叭入口：纯图标，全关时静音斜杠变灰 */}
       <button
         type="button"
-        className={`voice-topbar-btn${enabledTypes.length === 0 ? ' is-muted' : ''}`}
+        className={`topbar-icon-btn voice-topbar-btn${enabledTypes.length === 0 ? ' is-muted' : ''}`}
         title={t('播报')}
         aria-label={t('播报')}
         onClick={() => setDrawerOpen(true)}
       >
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
-          <path d="M13.7 20a2 2 0 0 1-3.4 0" />
+          <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M18.5 5.5a9.4 9.4 0 0 1 0 13" />
           {enabledTypes.length === 0 && <path d="M3 3l18 18" />}
         </svg>
-        <span className="topbar-text-btn">{t('播报')}</span>
       </button>
 
       <SideSheet
