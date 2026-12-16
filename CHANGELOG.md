@@ -1,3 +1,10 @@
+## 2026-12-16 PC pcmobile path 参数随 H5 内导航同步回写
+
+### 变更
+
+- **根因**【原版有·我方改口径】：原版 pcMobile 与我方旧实现都是静态 iframe，`path` 只在进页时读一次拼 iframe 地址，iframe 内 SPA 跳转从不回写父页，地址栏永远停在入口页（如 `path=/pages/index/index`），刷新/分享也回入口页。
+- **修复**（pc-semi pcmobile 页）：H5 与父页同源（h5Domain 同域 `/mobile`），父页定时读 iframe 当前地址，剥 H5 部署前缀后把 `path` + 其余参数 `replaceState` 回父页 URL；不重渲染、不重载 iframe，刷新/分享可直达当前 H5 页。`src` 模式同步 `src` 全址；跨源读不到时静默跳过、保持旧行为。
+
 ## 2026-12-16 uniapp 商详「更多优惠券」弹层整屏变灰修复：zIndex 改走 Popup 属性
 
 ### 变更
