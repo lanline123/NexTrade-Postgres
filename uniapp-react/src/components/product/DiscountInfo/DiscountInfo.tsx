@@ -21,6 +21,7 @@ interface Props {
  * 移植时按原计划上移到 components/product/ 共享，购物车页改为引用本组件。
  */
 export default function DiscountInfo({ show, onShowChange, total = {}, discountType = "" }: Props) {
+    const priceMode = discountType === "order" ? { withExact: true } : { displayPrice: true };
     // 购物车传「已勾选件数」，订单确认页只有 totalCount，取不到则为 0（模板里不渲染件数）
     const itemCount = Number((total as any)?.checkedCount ?? (total as any)?.totalCount ?? 0) || 0;
 
@@ -49,7 +50,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                             {itemCount > 0 && <Text className="item-label-text">{`(${itemCount}${t("件")})`}</Text>}
                         </View>
                         <View className="item-value">
-                            <FormatPrice showText={false} isBottom={false} withExact priceData={(total as any).productAmount} />
+                            <FormatPrice showText={false} isBottom={false} {...priceMode} priceData={(total as any).productAmount} />
                         </View>
                     </View>
                     <View className="line" />
@@ -59,7 +60,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                         <View className="discount-item-box">
                             <View className="item-label">{t("附加费用")}</View>
                             <View className="item-value">
-                                <FormatPrice showText={false} isBottom={false} withExact priceData={(total as any).serviceFee} />
+                                <FormatPrice showText={false} isBottom={false} {...priceMode} priceData={(total as any).serviceFee} />
                             </View>
                         </View>
                     )}
@@ -67,7 +68,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                         <View className="item-label">{t("共优惠")}</View>
                         <View className="item-value discounts-value" style={{ color: "var(--general)" } as any}>
                             -
-                            <FormatPrice showText={false} isBottom={false} withExact priceData={(total as any).discounts} />
+                            <FormatPrice showText={false} isBottom={false} {...priceMode} priceData={(total as any).discounts} />
                         </View>
                     </View>
                     {(total as any).discountCouponAmount > 0 && (
@@ -75,7 +76,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                             <View className="item-label">{t("优惠券")}</View>
                             <View className="item-value discounts-value">
                                 -
-                                <FormatPrice showText={false} isBottom={false} withExact priceData={(total as any).discountCouponAmount} />
+                                <FormatPrice showText={false} isBottom={false} {...priceMode} priceData={(total as any).discountCouponAmount} />
                             </View>
                         </View>
                     )}
@@ -84,7 +85,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                             <View className="item-label">{t("其他优惠")}</View>
                             <View className="item-value discounts-value">
                                 -
-                                <FormatPrice showText={false} isBottom={false} withExact priceData={(total as any).discountDiscountAmount} />
+                                <FormatPrice showText={false} isBottom={false} {...priceMode} priceData={(total as any).discountDiscountAmount} />
                             </View>
                         </View>
                     )}
@@ -92,7 +93,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                     <View className="discount-item-box discount-total">
                         <View className="item-label fontWeight">{t("合计")}</View>
                         <View className="item-value">
-                            <FormatPrice showText={false} isBottom={false} withExact priceData={(total as any).discountAfter || (total as any).totalAmount} fontStyle={{}} />
+                            <FormatPrice showText={false} isBottom={false} {...priceMode} priceData={(total as any).discountAfter || (total as any).totalAmount} fontStyle={{}} />
                         </View>
                     </View>
                     {!discountType && <View className="discount-desc">{t("以上优惠不包含运费，实际优惠金额请以确认订单页为准")}</View>}

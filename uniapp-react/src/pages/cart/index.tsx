@@ -990,7 +990,7 @@ export default function Cart() {
                                                                                             fontSize: rpxToStyleLength(23),
                                                                                             fontWeight: "bold"
                                                                                         }}
-                                                                                        withExact priceData={goods.price}
+                                                                                        displayPrice priceData={goods.price}
                                                                                     />
                                                                                 </View>
                                                                             <View
@@ -1041,7 +1041,7 @@ export default function Cart() {
                                                                         {!isCartLineInvalid(goods) && goods.price && goods.originPrice !== goods.price && (
                                                                             <View className="origin-price">
                                                                                 {t("每件预计到手")}
-                                                                                <FormatPrice showText={false} isBottom={false} withExact priceData={goods.price} />
+                                                                                <FormatPrice showText={false} isBottom={false} displayPrice priceData={goods.price} />
                                                                             </View>
                                                                         )}
                                                                         {goods.extraSkuData?.length > 0 && (
@@ -1061,7 +1061,7 @@ export default function Cart() {
                                                                                             <View className="content">
                                                                                                 <Text className="line1 content-text">{attr.attrValue}</Text>
                                                                                                 <View className="price price-box">
-                                                                                                    <FormatPrice showText={false} withExact priceData={attr.totalAttrPrice} />
+                                                                                                    <FormatPrice showText={false} displayPrice priceData={attr.totalAttrPrice} />
                                                                                                 </View>
                                                                                                 <Text className="iconfont-h5 icon-xiajiantou1-copy" />
                                                                                             </View>
@@ -1076,7 +1076,7 @@ export default function Cart() {
                                                                                         <View className="content">
                                                                                             <Text className="line1 content-text">{`已选${goods.extraSkuData.length}项`}</Text>
                                                                                             <View className="price price-box">
-                                                                                                <FormatPrice showText={false} withExact priceData={goods.serviceFee} />
+                                                                                                <FormatPrice showText={false} displayPrice priceData={goods.serviceFee} />
                                                                                             </View>
 
                                                                                             <Text className="iconfont-h5 icon-xiajiantou1-copy" />
@@ -1185,7 +1185,7 @@ export default function Cart() {
                                                             <FormatPrice
                                                                 showText={false}
                                                                 isBottom={false}
-                                                                withExact priceData={total.discountAfter}
+                                                                displayPrice priceData={total.discountAfter}
                                                                 fontStyle={{ fontWeight: "bold" }}
                                                                 currencyStyle={{ fontSize: rpxToStyleLength(22), fontWeight: "bold" }}
                                                                 decimalsStyle={{ fontSize: rpxToStyleLength(22), fontWeight: "bold" }}
@@ -1195,7 +1195,7 @@ export default function Cart() {
                                                             {total.discounts > 0 && (
                                                                 <View className="cart-footer-discount">
                                                                     {t("优惠")}：
-                                                                    <FormatPrice showText={false} isBottom={false} withExact priceData={total.discounts} />
+                                                                    <FormatPrice showText={false} isBottom={false} displayPrice priceData={total.discounts} />
                                                                 </View>
                                                             )}
                                                             <View

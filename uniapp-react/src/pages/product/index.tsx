@@ -33,6 +33,7 @@ import Recommend from "@/components/recommend";
 import ProductActionBar, { type ProductActionBarRef } from "./components/ProductActionBar";
 import InquiryForm from "./src/inquiryForm";
 import { priceGateCopy, resolveInquiryState, skuIsInquiry } from "@/utils/inquiry";
+import { usePageGuards } from "@/utils/pageMixin";
 import TigLayout, { type TigLayoutRef } from "@/components/tig/tig-layout/TigLayout";
 import MainHeader from "@/components/mainHeader";
 import TigImage from "@/components/tig/tig-image/TigImage";
@@ -130,6 +131,7 @@ function useStateWithRef<T>(initial: T) {
 }
 
 export default function ProductIndex() {
+    usePageGuards();
     const router = useRouter();
 
     const configStoreShowSelledCount = useConfigStore((s) => s.showSelledCount);

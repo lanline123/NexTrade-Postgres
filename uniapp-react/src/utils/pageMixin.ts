@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import Taro, { useRouter } from "@tarojs/taro";
+import { useCallback, useEffect } from "react";
+import Taro, { useDidShow, useRouter } from "@tarojs/taro";
 
 import { useTabbarStore } from "@/store/tabbar";
 import { clearSeoOnNavigate, guardPage } from "@/utils/permission";
@@ -14,18 +14,15 @@ export function useSyncCurrRoute() {
     const router = useRouter();
     const setCurrRoute = useTabbarStore((s) => s.setCurrRoute);
 
-    useEffect(() => {
-        const rawRoute = (Taro.getCurrentPages().slice(-1)[0]?.path || router.path || "").replace(/^\//, "").split("?")[0];
-        // H5 子路径部署时页面 path 带 basename 前缀（如 mobile/pages/...），且
-        // getCurrentPages 的 path 还可能带 ?stamp= 查询串；两者都要剥掉，
-        // 归一化到 pages/... 再存，否则 tabbar 的当前页匹配永远失败、底部导航不渲染
-        const pagesIdx = rawRoute.indexOf("pages/");
-        const route = pagesIdx > 0 ? rawRoute.slice(pagesIdx) : rawRoute;
-        if (route) {
-            setCurrRoute(route);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [router.path]);
+    const syncRoute = useCallback(() => {
+        // setCurrRoute 统一处理 H5 的部署前缀和 stamp 参数。
+        const path = Taro.getCurrentPages().slice(-1)[0]?.path || router.path;
+        if (path) setCurrRoute(path);
+    }, [router.path, setCurrRoute]);
+
+    // 对齐原版 mixin 的 onLoad 和 onShow。返回缓存页面时挂载逻辑不会再次执行。
+    useEffect(syncRoute, [syncRoute]);
+    useDidShow(syncRoute);
 }
 
 /**

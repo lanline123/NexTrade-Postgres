@@ -20,3 +20,12 @@ it("uses the smaller currency size for cents and honors an explicit decimal size
     expect(getByText("0")).toBeTruthy();
     expect(getByText(".05").style.fontSize).toBe("13px");
 });
+
+it("购物车只展示缩写，订单保留精确金额，普通价格仍显示到分", () => {
+    const { container, rerender } = render(<FormatPrice displayPrice priceData={2000000} />);
+    expect(container.textContent).toBe("￥200万");
+    rerender(<FormatPrice withExact priceData={2000000} />);
+    expect(container.textContent).toBe("￥200万（￥2000000.00）");
+    rerender(<FormatPrice displayPrice priceData={89.9} />);
+    expect(container.textContent).toBe("￥89.90");
+});

@@ -7,8 +7,8 @@
  * GET /api/common/config/priceDisplay 下发，基础配置拉取时一并写入
  * config store（见 store/config 的 loadBaseConfigData，随回前台刷新同路更新）。
  *
- * 展示场景走纯缩写（FormatPrice 的 displayPrice 标记，与 PC 同名同口径）；
- * 购物车 / 结算 / 订单等对账金额走双段（FormatPrice 的 withExact 标记 /
+ * 购物车等展示场景走纯缩写（FormatPrice 的 displayPrice 标记，与 PC 同名同口径）；
+ * 结算 / 订单等对账金额走双段（FormatPrice 的 withExact 标记 /
  * 本文件 formatDisplayPriceWithExact，与 PC formatDisplayPriceWithExact 同口径：
  * 缩写在前、精确到分在全角括号内，未触发缩写时只显示精确额）。
  * 配置缺失/未拉到时用内置默认（与后端默认、PC 内置默认一致），行为零漂移。

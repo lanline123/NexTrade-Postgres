@@ -26,9 +26,9 @@ interface Props {
     showDecimals?: boolean;
     showText?: boolean;
     base?: boolean;
-    /** 展示价标记：按后台「价格显示设置」缩写大额（≥1万显示 XX万 等），与 PC FormatPrice 同名同口径；缺省精确显示，购物车/结算/订单等对账场景不传 */
+    /** 展示价标记：按后台「价格显示设置」缩写大额（≥1万显示 XX万 等），与 PC FormatPrice 同名同口径；缺省精确显示，结算/订单等对账场景不传 */
     displayPrice?: boolean;
-    /** 对账价标记：与 PC formatDisplayPriceWithExact 同口径——触发缩写时渲染「缩写（符号+精确到分）」双段（如 ¥6.5万（¥65000.00），全角括号、精确段固定两位小数），未触发时与缺省精确渲染逐字一致；购物车/结算/收银台/订单/售后等对账场景传，与 displayPrice 二选一 */
+    /** 对账价标记：与 PC formatDisplayPriceWithExact 同口径——触发缩写时渲染「缩写（符号+精确到分）」双段（如 ¥6.5万（¥65000.00），全角括号、精确段固定两位小数），未触发时与缺省精确渲染逐字一致；结算/收银台/订单/售后等对账场景传，与 displayPrice 二选一 */
     withExact?: boolean;
 }
 

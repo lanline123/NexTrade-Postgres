@@ -143,8 +143,6 @@
     .price-one {
         font-size: 30rpx;
         color: var(--general);
-        /* Java 原版不禁止换行：B2B 长价格（￥890万（￥8900000.00））在窄屏
-           应于价格行内换行，不能挤压/裁掉右侧数量步进器。 */
     }
 
     .cart-num-box {
