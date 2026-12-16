@@ -155,6 +155,8 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   const flyoutCardRef = useRef<HTMLDivElement | null>(null);
   /** 二级菜单列表容器（切一级组时回顶，见下方 effect） */
   const submenuListRef = useRef<HTMLDivElement | null>(null);
+  /** 二级菜单外层容器：非 default 布局下滚动容器是它而非列表，回顶须一并重置 */
+  const submenuRef = useRef<HTMLDivElement | null>(null);
 
   const toggleCollapsed = () => {
     setHoverFlyout(null);
@@ -459,8 +461,25 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   // 商城组二级栏合并订单/商品后变长，从滚到底的其他组切过来时首项「概览」
   // 会被顶到可视区上方，看起来像菜单不见了（2026-12-16 用户报告）。
   useEffect(() => {
-    if (submenuListRef.current) submenuListRef.current.scrollTop = 0;
-  }, [activeGroup.key]);
+    // 组内切页也要处理：人在商城组深处（二级栏已滚下）点一级「商城」落到
+    // 首项「概览」时 activeGroup 不变、只监听组变化不会回顶，概览仍在
+    // 可视区上方（2026-12-16 再次报告）。落到组首项时回顶，其余页把
+    // 当前项滚进可视区（nearest，不打扰组内正常浏览位置）。
+    const raf = window.requestAnimationFrame(() => {
+      const firstItem = activeGroup.items[0];
+      const firstKey = firstItem?.children?.[0]?.key || firstItem?.key;
+      if (page === firstKey) {
+        if (submenuListRef.current) submenuListRef.current.scrollTop = 0;
+        if (submenuRef.current) submenuRef.current.scrollTop = 0;
+        return;
+      }
+      submenuListRef.current
+        ?.querySelector('.submenu-item.is-active')
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeGroup.key, page]);
 
   const activeParent = activeGroup.items.find(
     (item) => item.key === page || item.children?.some((child) => child.key === page),
@@ -688,7 +707,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
           </div>
 
           {!collapsed && (
-            <div className="submenu">
+            <div className="submenu" ref={submenuRef}>
               <div className="submenu-title">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <span>{t(activeGroup.label)}</span>
