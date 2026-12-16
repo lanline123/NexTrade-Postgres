@@ -1168,12 +1168,27 @@ export const navGroups: NavGroup[] = [
             "label": "登录设置"
           },
           {
-            "key": "seoSettings",
-            "label": "SEO 设置"
-          },
-          {
             "key": "regionManage",
             "label": "地区管理"
+          }
+        ]
+      },
+      {
+        "key": "setting6",
+        "label": "SEO",
+        "icon": <IconGlobe />,
+        "children": [
+          {
+            "key": "seoSettings",
+            "label": "SEO设置"
+          },
+          {
+            "key": "seoCheckManage",
+            "label": "收录与内容检查"
+          },
+          {
+            "key": "opsCodeSettings",
+            "label": "运营代码与验证"
           },
           {
             "key": "friendLinksManage",
