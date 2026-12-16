@@ -24,70 +24,496 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/**
- * 对齐新版 Java Admin asyncRoutes 的三级菜单树（14 个一级组）。
- * 标题/分组/顺序以 Java 为准；内部 key 映射到 React 已实现页面，
- * React 尚无对应页面的少量新增三级入口不展示死链。
- */
+/** 用户既有定制菜单树为基线；新版 Java 的新增页面/分组按增量并入，任何旧入口不删除。 */
 export const navGroups: NavGroup[] = [
   {
-    "key": "product",
-    "label": "商城",
+    "key": "customerService",
+    "label": "客服",
+    "icon": <IconComment />,
+    "items": [
+      {
+        "key": "customerService0",
+        "label": "客服工作台",
+        "icon": <IconCustomerSupport />,
+        "blank": true
+      },
+      {
+        "key": "kefuH5",
+        "label": "客服工作台（移动端）",
+        "icon": <IconCustomerSupport />,
+        "blank": true
+      },
+      {
+        "key": "customerService1",
+        "label": "历史会话",
+        "icon": <IconHistory />,
+        "children": [
+          {
+            "key": "kefuHistoryList",
+            "label": "历史会话列表"
+          }
+        ]
+      },
+      {
+        "key": "customerService3",
+        "label": "客服管理",
+        "icon": <IconUserSetting />,
+        "children": [
+          {
+            "key": "kefuManageList",
+            "label": "客服列表"
+          }
+        ]
+      },
+      {
+        "key": "customerService2",
+        "label": "个人设置",
+        "icon": <IconUser />,
+        "children": [
+          {
+            "key": "kefuQuickReply",
+            "label": "快捷回复"
+          },
+          {
+            "key": "kefuAccountInfo",
+            "label": "账户信息"
+          }
+        ]
+      },
+      {
+        "key": "customerService4",
+        "label": "系统设置",
+        "icon": <IconSetting />,
+        "children": [
+          {
+            "key": "kefuSetting",
+            "label": "客服设置"
+          },
+          {
+            "key": "kefuAccessSetting",
+            "label": "接入规则"
+          }
+        ]
+      },
+      {
+        "key": "kefuAi",
+        "label": "智能客服",
+        "icon": <IconCustomerSupport />,
+        "children": [
+          {
+            "key": "aiKefuSetting",
+            "label": "接待设置"
+          },
+          {
+            "key": "aiKnowledgeList",
+            "label": "知识库"
+          },
+          {
+            "key": "aiReceptionRecord",
+            "label": "接待记录"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "pos",
+    "label": "收银",
     "icon": <IconShoppingBag />,
+    "items": [
+      {
+        "key": "pos0",
+        "label": "收银工作台",
+        "icon": <IconDesktop />
+      },
+      {
+        "key": "pos1",
+        "label": "收银设置",
+        "icon": <IconSetting />,
+        "children": [
+          {
+            "key": "posOrderSetting",
+            "label": "收银设置"
+          },
+          {
+            "key": "posCashierDeviceList",
+            "label": "设备管理"
+          },
+          {
+            "key": "posReceiptPrint",
+            "label": "小票打印"
+          },
+          {
+            "key": "printDesignerManage",
+            "label": "打印设计器"
+          }
+        ]
+      },
+      {
+        "key": "pos2",
+        "label": "收银员管理",
+        "icon": <IconUserGroup />,
+        "children": [
+          {
+            "key": "posCashierList",
+            "label": "收银员列表"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "panel",
+    "label": "面板",
+    "icon": <IconHome />,
     "items": [
       {
         "key": "dashboard",
         "label": "概览",
         "icon": <IconHome />
-      },
+      }
+    ]
+  },
+  {
+    "key": "data",
+    "label": "数据",
+    "icon": <IconBarChartVStroked />,
+    "items": [
       {
-        "key": "orderManagement",
-        "label": "订单管理",
-        "icon": <IconOrderedList />,
+        "key": "panel1",
+        "label": "销售统计",
+        "icon": <IconHistogram />,
         "children": [
           {
-            "key": "orders",
-            "label": "全部订单"
+            "key": "statisticsOrder",
+            "label": "销售概览"
           },
           {
-            "key": "deliverManage",
-            "label": "发货管理"
+            "key": "statisticsSale",
+            "label": "销售明细"
           },
           {
-            "key": "exchangeOrderManage",
-            "label": "积分订单"
+            "key": "saleTargets",
+            "label": "销售指标"
           },
           {
-            "key": "orderExportManage",
-            "label": "订单导出"
-          },
-          {
-            "key": "proxyShoppingManage",
-            "label": "代客下单"
-          },
-          {
-            "key": "baseReceiptManage",
-            "label": "小票打印"
+            "key": "statisticsGoods",
+            "label": "销售排行"
           }
         ]
       },
       {
-        "key": "aftersaleManagement",
-        "label": "售后管理",
-        "icon": <IconUndo />,
+        "key": "panel2",
+        "label": "用户统计",
+        "icon": <IconPieChartStroked />,
         "children": [
           {
-            "key": "aftersalesManage",
-            "label": "售后订单"
+            "key": "statisticsUser",
+            "label": "用户概览"
           },
           {
-            "key": "refundApplyManage",
-            "label": "退款审核"
+            "key": "statisticsAccess",
+            "label": "访问统计"
+          },
+          {
+            "key": "consumerRanking",
+            "label": "消费排行"
+          },
+          {
+            "key": "newMembers",
+            "label": "新增会员"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "organize",
+    "label": "组织",
+    "icon": <IconApartment />,
+    "items": [
+      {
+        "key": "organize0",
+        "label": "店铺管理",
+        "icon": <IconApartment />,
+        "children": [
+          {
+            "key": "shopManage",
+            "label": "店铺列表"
+          },
+          {
+            "key": "adCampaignManage",
+            "label": "投流管理"
+          },
+          {
+            "key": "shopGroupManage",
+            "label": "店铺分组"
+          },
+          {
+            "key": "shopSettingsManage",
+            "label": "店铺设置"
+          },
+          {
+            "key": "shopTipManage",
+            "label": "标签管理"
+          },
+          {
+            "key": "shopLabelManage",
+            "label": "店铺标签"
+          },
+          {
+            "key": "shopMiniProgramManage",
+            "label": "店铺小程序"
+          },
+          {
+            "key": "ShopInfoManage",
+            "label": "店铺信息"
+          },
+          {
+            "key": "ShopTeamManage",
+            "label": "团队管理"
+          },
+          {
+            "key": "EmployeeManagement",
+            "label": "商家员工"
+          },
+          {
+            "key": "EmployeeLogManagement",
+            "label": "员工日志"
           }
         ]
       },
       {
-        "key": "commodityManage",
+        "key": "organize1",
+        "label": "供应商管理",
+        "icon": <IconBriefcase />,
+        "children": [
+          {
+            "key": "vendorProductManage",
+            "label": "供应商商品（平台）"
+          },
+          {
+            "key": "vendorOrderManage",
+            "label": "供应商订单"
+          },
+          {
+            "key": "vendorListManage",
+            "label": "供应商列表"
+          },
+          {
+            "key": "vendorSettingManage",
+            "label": "供应商设置"
+          },
+          {
+            "key": "vendorUserManage",
+            "label": "供应商员工"
+          },
+          {
+            "key": "bindShopManager",
+            "label": "绑定店铺"
+          }
+        ]
+      },
+      {
+        "key": "organize2",
+        "label": "门店管理",
+        "icon": <IconMapPin />,
+        "children": [
+          {
+            "key": "storeListManage",
+            "label": "门店列表"
+          },
+          {
+            "key": "storeMapManage",
+            "label": "门店分布图"
+          },
+          {
+            "key": "storeSettingsManage",
+            "label": "门店设置"
+          },
+          {
+            "key": "storeAreaManage",
+            "label": "区域管理"
+          },
+          {
+            "key": "storeTipManage",
+            "label": "标签管理"
+          }
+        ]
+      },
+      {
+        "key": "organize3",
+        "label": "自提点管理",
+        "icon": <IconFlag />,
+        "children": [
+          {
+            "key": "storeSelfPackListManage",
+            "label": "自提点列表"
+          }
+        ]
+      },
+      {
+        "key": "organize4",
+        "label": "员工管理",
+        "icon": <IconUserGroup />,
+        "children": [
+          {
+            "key": "deliverymanList",
+            "label": "配送员管理"
+          },
+          {
+            "key": "servicemanList",
+            "label": "服务员管理"
+          },
+          {
+            "key": "staffApplyManage",
+            "label": "入驻审核"
+          },
+          {
+            "key": "deliveryOrderManage",
+            "label": "派送单管理"
+          },
+          {
+            "key": "riderTrackManage",
+            "label": "骑手定位轨迹"
+          }
+        ]
+      },
+      {
+        "key": "organize5",
+        "label": "商户管理",
+        "icon": <IconIdCard />,
+        "children": [
+          {
+            "key": "applyManage",
+            "label": "入驻申请"
+          },
+          {
+            "key": "adminMerchantManage",
+            "label": "商户管理"
+          },
+          {
+            "key": "investmentManage",
+            "label": "招商内容"
+          },
+          {
+            "key": "adminMerchantSettingsManage",
+            "label": "商户设置"
+          }
+        ]
+      },
+      {
+        "key": "organize6",
+        "label": "万象互联",
+        "icon": <IconGlobe />,
+        "children": [
+          {
+            "key": "orgOverview",
+            "label": "组织概览"
+          },
+          {
+            "key": "hubLinks",
+            "label": "成员连接"
+          },
+          {
+            "key": "hubPairing",
+            "label": "配对审批"
+          },
+          {
+            "key": "myLinks",
+            "label": "我的连接"
+          },
+          {
+            "key": "hubCredentials",
+            "label": "API 凭证"
+          },
+          {
+            "key": "hubAggregation",
+            "label": "联邦商品聚合"
+          },
+          {
+            "key": "hubMembers",
+            "label": "会员联邦"
+          },
+          {
+            "key": "hubOrders",
+            "label": "订单上行"
+          },
+          {
+            "key": "hubSso",
+            "label": "登录互认"
+          },
+          {
+            "key": "hubConfig",
+            "label": "配置分发"
+          },
+          {
+            "key": "hubXOrders",
+            "label": "跨店订单"
+          },
+          {
+            "key": "hubWallet",
+            "label": "中央账本"
+          },
+          {
+            "key": "hubSettlement",
+            "label": "联邦结算"
+          }
+        ]
+      },
+      {
+        "key": "organize7",
+        "label": "商品流通",
+        "icon": <IconLayers />,
+        "children": [
+          {
+            "key": "feedKeyManage",
+            "label": "对接 API 管理"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "live",
+    "label": "直播",
+    "icon": <IconLive />,
+    "items": [
+      {
+        "key": "live0",
+        "label": "小程序直播",
+        "icon": <IconLive />,
+        "children": [
+          {
+            "key": "wechatLive",
+            "label": "小程序直播"
+          },
+          {
+            "key": "wechatLiveProduct",
+            "label": "直播商品"
+          }
+        ]
+      },
+      {
+        "key": "live1",
+        "label": "视频号",
+        "icon": <IconVideo />,
+        "children": [
+          {
+            "key": "videoNumber",
+            "label": "视频号列表"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "product",
+    "label": "商品",
+    "icon": <IconShoppingBag />,
+    "items": [
+      {
+        "key": "product0",
         "label": "商品管理",
         "icon": <IconShoppingBag />,
         "children": [
@@ -105,10 +531,6 @@ export const navGroups: NavGroup[] = [
           },
           {
             "key": "categoryManage",
-            "label": "商品类目"
-          },
-          {
-            "key": "shopProductCategoryManage",
             "label": "商品类目"
           },
           {
@@ -138,7 +560,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "productBatch",
+        "key": "product1",
         "label": "批量操作",
         "icon": <IconLayers />,
         "children": [
@@ -157,14 +579,10 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "stockControl",
+        "key": "product2",
         "label": "库存管理",
         "icon": <IconBox />,
         "children": [
-          {
-            "key": "productInventoryLogManage",
-            "label": "库存日志"
-          },
           {
             "key": "storeInventoryCalendarManage",
             "label": "库存日历"
@@ -190,19 +608,61 @@ export const navGroups: NavGroup[] = [
             "label": "库存调拨"
           },
           {
+            "key": "productInventoryLogManage",
+            "label": "库存日志"
+          },
+          {
             "key": "stockWarningManage",
             "label": "库存预警"
           }
         ]
       },
       {
-        "key": "quotationManage",
+        "key": "product3",
         "label": "询价管理",
         "icon": <IconPriceTag />,
         "children": [
           {
             "key": "enquiryManage",
             "label": "商品询价"
+          }
+        ]
+      },
+      {
+        "key": "product4",
+        "label": "拍卖",
+        "icon": <IconCoinMoney />,
+        "children": [
+          {
+            "key": "auctionItemManage",
+            "label": "拍卖商品"
+          },
+          {
+            "key": "auctionSessionManage",
+            "label": "拍卖场次"
+          },
+          {
+            "key": "auctionDepositManage",
+            "label": "拍卖保证金流水"
+          },
+          {
+            "key": "auctionBreachManage",
+            "label": "拍卖违约处理"
+          },
+          {
+            "key": "auctionSettings",
+            "label": "拍卖设置"
+          }
+        ]
+      },
+      {
+        "key": "product5",
+        "label": "商品对接",
+        "icon": <IconLayers />,
+        "children": [
+          {
+            "key": "upstreamSourceManage",
+            "label": "上游货源"
           }
         ]
       }
@@ -217,17 +677,6 @@ export const navGroups: NavGroup[] = [
         "key": "promotion0",
         "label": "营销概览",
         "icon": <IconBarChartVStroked />
-      },
-      {
-        "key": "promotionStyle",
-        "label": "营销样式",
-        "icon": <IconColorPalette />,
-        "children": [
-          {
-            "key": "promotion2",
-            "label": "营销配图"
-          }
-        ]
       },
       {
         "key": "promotion1",
@@ -275,6 +724,14 @@ export const navGroups: NavGroup[] = [
             "label": "余额充值"
           },
           {
+            "key": "rechargeGiftRecordManage",
+            "label": "充值赠品记录"
+          },
+          {
+            "key": "marketingDistributionManage",
+            "label": "活动下发"
+          },
+          {
             "key": "liveManage",
             "label": "微信直播"
           },
@@ -295,94 +752,126 @@ export const navGroups: NavGroup[] = [
             "label": "抽奖"
           }
         ]
+      },
+      {
+        "key": "promotion2",
+        "label": "营销样式",
+        "icon": <IconColorPalette />
       }
     ]
   },
   {
-    "key": "organize",
-    "label": "组织",
-    "icon": <IconApartment />,
+    "key": "order",
+    "label": "订单",
+    "icon": <IconOrderedList />,
     "items": [
       {
-        "key": "shopManagement",
-        "label": "店铺管理",
-        "icon": <IconApartment />,
+        "key": "order0",
+        "label": "订单管理",
+        "icon": <IconOrderedList />,
         "children": [
           {
-            "key": "shopManage",
-            "label": "店铺列表"
+            "key": "orders",
+            "label": "全部订单"
           },
           {
-            "key": "shopGroupManage",
-            "label": "店铺分组"
+            "key": "cycleBuyManage",
+            "label": "周期购订单"
           },
           {
-            "key": "shopSettingsManage",
-            "label": "店铺设置"
+            "key": "deliverManage",
+            "label": "发货管理"
           },
           {
-            "key": "shopTipManage",
-            "label": "标签管理"
+            "key": "kitchenBoard",
+            "label": "后厨出单"
+          },
+          {
+            "key": "exchangeOrderManage",
+            "label": "积分订单"
+          },
+          {
+            "key": "orderExportManage",
+            "label": "订单导出"
+          },
+          {
+            "key": "proxyShoppingManage",
+            "label": "代客下单"
+          },
+          {
+            "key": "proxyHallManage",
+            "label": "接单大厅"
           }
         ]
       },
       {
-        "key": "adminMerchant",
-        "label": "商户管理",
-        "icon": <IconIdCard />,
+        "key": "order1",
+        "label": "售后管理",
+        "icon": <IconUndo />,
         "children": [
           {
-            "key": "adminMerchantManage",
-            "label": "商户列表"
-          },
-          {
-            "key": "applyManage",
-            "label": "入驻申请"
-          },
-          {
-            "key": "adminMerchantSettingsManage",
-            "label": "商户设置"
-          },
-          {
-            "key": "investmentManage",
-            "label": "招商内容"
+            "key": "aftersalesManage",
+            "label": "售后申请"
           }
         ]
       }
     ]
   },
   {
-    "key": "wholesale",
-    "label": "批发",
-    "icon": <IconBox />,
+    "key": "supplyChain",
+    "label": "供应链",
+    "icon": <IconServer />,
     "items": [
       {
-        "key": "wholesalerGroup",
-        "label": "批发商",
+        "key": "supplyChain0",
+        "label": "采购管理",
+        "icon": <IconCart />,
+        "children": [
+          {
+            "key": "purchaseOrderManage",
+            "label": "采购订单"
+          },
+          {
+            "key": "purchaseReceiptManage",
+            "label": "采购入库单"
+          },
+          {
+            "key": "purchaseReturnManage",
+            "label": "采购退货单"
+          },
+          {
+            "key": "purchaseReconciliationManage",
+            "label": "采购对账单"
+          }
+        ]
+      },
+      {
+        "key": "supplyChain1",
+        "label": "供应商管理",
         "icon": <IconBriefcase />,
         "children": [
           {
-            "key": "wholesalerManage",
-            "label": "批发商列表"
+            "key": "selfVendorManage",
+            "label": "供应商资料"
           },
           {
-            "key": "wholesalerGradeManage",
-            "label": "等级管理"
+            "key": "selfVendorCategoryManage",
+            "label": "供应商分类"
           },
           {
-            "key": "wholesaleSettingManage",
-            "label": "批发设置"
+            "key": "selfVendorProductManage",
+            "label": "采购商品关联"
           }
         ]
       },
       {
-        "key": "wholesaleProductGroup",
-        "label": "批发商品",
-        "icon": <IconBox />,
+        "key": "supplyChain2",
+        "label": "设置",
+        "icon": <IconSetting />,
         "children": [
           {
-            "key": "wholesaleProductManage",
-            "label": "批发商品列表"
+            "key": "purchaseSettingManage",
+            "label": "采购设置"
           }
         ]
       }
@@ -399,7 +888,7 @@ export const navGroups: NavGroup[] = [
         "icon": <IconColorPalette />
       },
       {
-        "key": "mobileDecorate",
+        "key": "decorate1",
         "label": "移动端装修",
         "icon": <IconSmartphoneStroked />,
         "children": [
@@ -422,7 +911,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "pcDecorate",
+        "key": "decorate2",
         "label": "PC端装修",
         "icon": <IconMonitorStroked />,
         "children": [
@@ -477,7 +966,7 @@ export const navGroups: NavGroup[] = [
         "icon": <IconShare />
       },
       {
-        "key": "distributionSettings",
+        "key": "salesman1",
         "label": "分销设置",
         "icon": <IconSetting />,
         "children": [
@@ -488,7 +977,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "salesmanProduct",
+        "key": "salesman2",
         "label": "分销商品",
         "icon": <IconShoppingBag />,
         "children": [
@@ -503,13 +992,21 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "salesmanManage",
+        "key": "salesman3",
         "label": "分销员",
         "icon": <IconUserGroup />,
         "children": [
           {
             "key": "promoterManage",
             "label": "分销员管理"
+          },
+          {
+            "key": "salesmanShopManage",
+            "label": "分销小店"
+          },
+          {
+            "key": "customerTransactionsManage",
+            "label": "客户成交"
           },
           {
             "key": "subgroupManage",
@@ -522,15 +1019,11 @@ export const navGroups: NavGroup[] = [
           {
             "key": "salesmanDetailedManage",
             "label": "分销员明细"
-          },
-          {
-            "key": "customerTransactionsManage",
-            "label": "客户成交"
           }
         ]
       },
       {
-        "key": "performanceSettlement",
+        "key": "salesman4",
         "label": "分销结算",
         "icon": <IconCoinMoney />,
         "children": [
@@ -545,7 +1038,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "noticeManage",
+        "key": "salesman5",
         "label": "内容管理",
         "icon": <IconArticle />,
         "children": [
@@ -566,45 +1059,23 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
-    "key": "live",
-    "label": "直播",
-    "icon": <IconLive />,
-    "items": [
-      {
-        "key": "wechatLiveManagement",
-        "label": "小程序直播",
-        "icon": <IconLive />,
-        "children": [
-          {
-            "key": "wechatLive",
-            "label": "小程序直播"
-          },
-          {
-            "key": "wechatLiveProduct",
-            "label": "直播商品"
-          }
-        ]
-      },
-      {
-        "key": "videoNumberManagement",
-        "label": "视频号",
-        "icon": <IconVideo />,
-        "children": [
-          {
-            "key": "videoNumber",
-            "label": "视频号列表"
-          }
-        ]
-      }
-    ]
-  },
-  {
     "key": "content",
     "label": "内容",
     "icon": <IconFile />,
     "items": [
       {
-        "key": "articleManagement",
+        "key": "content0",
+        "label": "素材管理",
+        "icon": <IconImage />,
+        "children": [
+          {
+            "key": "materialCenter",
+            "label": "素材中心"
+          }
+        ]
+      },
+      {
+        "key": "content1",
         "label": "文章管理",
         "icon": <IconArticle />,
         "children": [
@@ -619,18 +1090,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "materialManagement",
-        "label": "素材管理",
-        "icon": <IconImage />,
-        "children": [
-          {
-            "key": "materialCenter",
-            "label": "素材中心"
-          }
-        ]
-      },
-      {
-        "key": "protocolManagement",
+        "key": "content2",
         "label": "协议管理",
         "icon": <IconFile />,
         "children": [
@@ -641,6 +1101,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "privacyAgreement",
             "label": "隐私政策"
+          },
+          {
+            "key": "afterSaleService",
+            "label": "售后服务"
           }
         ]
       }
@@ -652,7 +1116,7 @@ export const navGroups: NavGroup[] = [
     "icon": <IconCreditCard />,
     "items": [
       {
-        "key": "userfundsManagement",
+        "key": "finance0",
         "label": "会员资金管理",
         "icon": <IconMember />,
         "children": [
@@ -661,16 +1125,16 @@ export const navGroups: NavGroup[] = [
             "label": "资金总览"
           },
           {
+            "key": "distributionCommissionManage",
+            "label": "分销佣金"
+          },
+          {
             "key": "userWithdrawApplyManage",
-            "label": "会员提现"
+            "label": "提现管理"
           },
           {
             "key": "userRechargeOrderManage",
             "label": "充值管理"
-          },
-          {
-            "key": "distributionCommissionManage",
-            "label": "分销佣金"
           },
           {
             "key": "integralLogManage",
@@ -679,7 +1143,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "profitsharingManage",
+        "key": "finance1",
         "label": "分账管理",
         "icon": <IconShareMoneyStroked />,
         "children": [
@@ -688,60 +1152,29 @@ export const navGroups: NavGroup[] = [
             "label": "分账设置"
           },
           {
-            "key": "categoryFeeRuleManage",
-            "label": "服务费率"
-          },
-          {
             "key": "withdrawalSettingManage",
             "label": "提现设置"
           },
           {
-            "key": "profitSharingSettlementManage",
-            "label": "分账结算"
+            "key": "categoryFeeRuleManage",
+            "label": "服务费率"
+          },
+          {
+            "key": "merchantApplicationManage",
+            "label": "进件管理"
           },
           {
             "key": "subMerchantManage",
             "label": "子商户管理"
           },
           {
-            "key": "merchantApplicationManage",
-            "label": "进件管理"
+            "key": "profitSharingSettlementManage",
+            "label": "分账结算"
           }
         ]
       },
       {
-        "key": "depositManage",
-        "label": "保证金管理",
-        "icon": <IconSafe />,
-        "children": [
-          {
-            "key": "depositSettingManage",
-            "label": "保证金设置"
-          },
-          {
-            "key": "depositRuleManage",
-            "label": "保证金规则"
-          },
-          {
-            "key": "depositPayeeAccountManage",
-            "label": "保证金账户"
-          },
-          {
-            "key": "depositAccountManage",
-            "label": "保证金查询"
-          },
-          {
-            "key": "depositPaymentAuditManage",
-            "label": "款项审核"
-          },
-          {
-            "key": "depositLogManage",
-            "label": "收支明细"
-          }
-        ]
-      },
-      {
-        "key": "shopUserfundsManagement",
+        "key": "finance2",
         "label": "店铺资金管理",
         "icon": <IconNoteMoney />,
         "children": [
@@ -776,7 +1209,57 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "termPayManagement",
+        "key": "finance3",
+        "label": "供应商资金管理",
+        "icon": <IconCoinMoney />,
+        "children": [
+          {
+            "key": "vendorAccountManage",
+            "label": "资金概览"
+          },
+          {
+            "key": "vendorFundsManage",
+            "label": "供应商资金"
+          },
+          {
+            "key": "vendorStatementDownload",
+            "label": "对账单下载"
+          },
+          {
+            "key": "vendorStatementDetails",
+            "label": "对账单明细"
+          },
+          {
+            "key": "vendorSettlementManage",
+            "label": "供应商结算单"
+          },
+          {
+            "key": "vendorWithdrawApplyManage",
+            "label": "提现管理"
+          },
+          {
+            "key": "vendorWithdrawApplySummary",
+            "label": "提现汇总"
+          },
+          {
+            "key": "vendorFinancialLogManage",
+            "label": "资金日志"
+          }
+        ]
+      },
+      {
+        "key": "financeOrderAudit",
+        "label": "订单审核",
+        "icon": <IconVerify />,
+        "children": [
+          {
+            "key": "offlinePaymentClaimManage",
+            "label": "线下收款审核"
+          }
+        ]
+      },
+      {
+        "key": "finance4",
         "label": "账期支付",
         "icon": <IconCalendar />,
         "children": [
@@ -795,7 +1278,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "userInvoice",
+        "key": "finance5",
         "label": "发票管理",
         "icon": <IconBook />,
         "children": [
@@ -806,25 +1289,110 @@ export const navGroups: NavGroup[] = [
           {
             "key": "orderInvoiceManage",
             "label": "发票申请"
+          },
+          {
+            "key": "invoiceCorrectionManage",
+            "label": "更正审核"
+          },
+          {
+            "key": "invoiceSubjectManage",
+            "label": "开票主体"
           }
         ]
       },
       {
-        "key": "transactionManagement",
+        "key": "finance6",
+        "label": "保证金管理",
+        "icon": <IconSafe />,
+        "children": [
+          {
+            "key": "depositSettingManage",
+            "label": "保证金设置"
+          },
+          {
+            "key": "depositRuleManage",
+            "label": "保证金规则"
+          },
+          {
+            "key": "depositPayeeAccountManage",
+            "label": "保证金账户"
+          },
+          {
+            "key": "depositAccountManage",
+            "label": "保证金查询"
+          },
+          {
+            "key": "depositPaymentAuditManage",
+            "label": "款项审核"
+          },
+          {
+            "key": "depositLogManage",
+            "label": "交易明细"
+          }
+        ]
+      },
+      {
+        "key": "finance7",
+        "label": "退款管理",
+        "icon": <IconMoneyExchangeStroked />,
+        "children": [
+          {
+            "key": "refundApplyManage",
+            "label": "退款申请"
+          },
+          {
+            "key": "refundLogManage",
+            "label": "退款日志"
+          }
+        ]
+      },
+      {
+        "key": "finance8",
         "label": "交易管理",
         "icon": <IconCreditCard />,
         "children": [
           {
             "key": "payLogManage",
-            "label": "交易对账"
-          },
-          {
-            "key": "refundLogManage",
-            "label": "退款流水"
+            "label": "交易日志"
           },
           {
             "key": "userBalanceLogManage",
             "label": "余额日志"
+          },
+          {
+            "key": "userCashLogManage",
+            "label": "现金日志"
+          }
+        ]
+      },
+      {
+        "key": "finance9",
+        "label": "员工收益管理",
+        "icon": <IconTaskMoneyStroked />,
+        "children": [
+          {
+            "key": "deliveryFundSettingsManage",
+            "label": "配送设置"
+          },
+          {
+            "key": "serverFundSettingsManage",
+            "label": "服务设置"
+          },
+          {
+            "key": "staffFundWalletManage",
+            "label": "资金总览"
+          },
+          {
+            "key": "staffFundWalletLogManage",
+            "label": "资金日志"
+          },
+          {
+            "key": "deliveryStaffWithdrawManage",
+            "label": "配送员提现管理"
+          },
+          {
+            "key": "serverStaffWithdrawManage",
+            "label": "服务员提现管理"
           }
         ]
       }
@@ -836,42 +1404,46 @@ export const navGroups: NavGroup[] = [
     "icon": <IconUser />,
     "items": [
       {
-        "key": "userManagement",
+        "key": "user0",
         "label": "会员管理",
         "icon": <IconUser />,
         "children": [
           {
             "key": "members",
-            "label": "客户管理"
-          },
-          {
-            "key": "levelManageManage",
-            "label": "等级权益"
-          },
-          {
-            "key": "userLevelProManage",
-            "label": "等级权益"
-          },
-          {
-            "key": "memberTagManage",
-            "label": "客户标签"
-          },
-          {
-            "key": "shopMemberSettingManage",
-            "label": "客户设置"
+            "label": "会员列表"
           },
           {
             "key": "customerBlacklistManage",
-            "label": "黑名单管理"
+            "label": "客户黑名单"
+          },
+          {
+            "key": "userLevelProManage",
+            "label": "会员等级设置"
+          },
+          {
+            "key": "levelManageManage",
+            "label": "会员等级设置"
+          },
+          {
+            "key": "shopMemberSettingManage",
+            "label": "会员设置"
+          },
+          {
+            "key": "shopMemberCustomerManage",
+            "label": "店铺客户"
           },
           {
             "key": "feedbackManage",
-            "label": "留言反馈"
+            "label": "会员留言"
+          },
+          {
+            "key": "memberTagManage",
+            "label": "会员标签"
           }
         ]
       },
       {
-        "key": "realNameAuthentication",
+        "key": "user1",
         "label": "实名认证",
         "icon": <IconIdCard />,
         "children": [
@@ -881,151 +1453,37 @@ export const navGroups: NavGroup[] = [
           },
           {
             "key": "userCertificationManage",
-            "label": "客户认证"
+            "label": "会员认证"
           }
         ]
       },
       {
-        "key": "messagegManage",
+        "key": "user2",
         "label": "消息管理",
         "icon": <IconBell />,
         "children": [
           {
             "key": "messageLogManage",
             "label": "站内信"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "key": "customerService",
-    "label": "客服",
-    "icon": <IconComment />,
-    "items": [
-      {
-        "key": "customerService0",
-        "label": "客服工作台",
-        "blank": true,
-        "icon": <IconCustomerSupport />
-      },
-      {
-        "key": "kefuHistory",
-        "label": "历史会话",
-        "icon": <IconHistory />,
-        "children": [
+          },
           {
-            "key": "kefuHistoryList",
-            "label": "历史会话列表"
+            "key": "pushLogManage",
+            "label": "推送日志"
           }
         ]
       },
       {
-        "key": "kefuManage",
-        "label": "客服管理",
-        "icon": <IconUserSetting />,
+        "key": "user3",
+        "label": "付费会员",
+        "icon": <IconCrown />,
         "children": [
           {
-            "key": "kefuManageList",
-            "label": "客服列表"
-          }
-        ]
-      },
-      {
-        "key": "kefuPersonal",
-        "label": "个人设置",
-        "icon": <IconUser />,
-        "children": [
-          {
-            "key": "kefuQuickReply",
-            "label": "快捷回复"
+            "key": "premiumMemberManage",
+            "label": "付费会员"
           },
           {
-            "key": "kefuAccountInfo",
-            "label": "账户信息"
-          }
-        ]
-      },
-      {
-        "key": "kefuSystemSetting",
-        "label": "系统设置",
-        "icon": <IconSetting />,
-        "children": [
-          {
-            "key": "kefuSetting",
-            "label": "客服设置"
-          }
-        ]
-      },
-      {
-        "key": "kefuAi",
-        "label": "智能客服",
-        "icon": <IconCustomerSupport />,
-        "children": [
-          {
-            "key": "aiKefuSetting",
-            "label": "接待设置"
-          },
-          {
-            "key": "aiKnowledgeList",
-            "label": "知识库"
-          },
-          {
-            "key": "aiReceptionRecord",
-            "label": "接待记录"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "key": "data",
-    "label": "数据",
-    "icon": <IconBarChartVStroked />,
-    "items": [
-      {
-        "key": "salesOverview",
-        "label": "销售统计",
-        "icon": <IconHistogram />,
-        "children": [
-          {
-            "key": "statisticsOrder",
-            "label": "销售概览"
-          },
-          {
-            "key": "statisticsSale",
-            "label": "销售明细"
-          },
-          {
-            "key": "saleTargets",
-            "label": "销售指标"
-          },
-          {
-            "key": "statisticsGoods",
-            "label": "销售排行"
-          }
-        ]
-      },
-      {
-        "key": "userOverview",
-        "label": "用户统计",
-        "icon": <IconPieChartStroked />,
-        "children": [
-          {
-            "key": "statisticsUser",
-            "label": "用户概览"
-          },
-          {
-            "key": "statisticsAccess",
-            "label": "访问统计"
-          },
-          {
-            "key": "consumerRanking",
-            "label": "消费排行"
-          },
-          {
-            "key": "newMembers",
-            "label": "新增会员"
+            "key": "premiumMemberRightManage",
+            "label": "权益中心"
           }
         ]
       }
@@ -1037,7 +1495,7 @@ export const navGroups: NavGroup[] = [
     "icon": <IconIdCard />,
     "items": [
       {
-        "key": "administrator",
+        "key": "authority0",
         "label": "管理员",
         "icon": <IconUserSetting />,
         "children": [
@@ -1046,12 +1504,12 @@ export const navGroups: NavGroup[] = [
             "label": "管理员列表"
           },
           {
-            "key": "accountManage",
-            "label": "账号管理"
-          },
-          {
             "key": "adminRoleManage",
             "label": "角色列表"
+          },
+          {
+            "key": "accountManage",
+            "label": "账号管理"
           },
           {
             "key": "adminLogManage",
@@ -1060,7 +1518,7 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "privilege",
+        "key": "authority1",
         "label": "系统权限",
         "icon": <IconLock />,
         "children": [
@@ -1073,12 +1531,53 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
+    "key": "wholesale",
+    "label": "批发",
+    "icon": <IconBox />,
+    "items": [
+      {
+        "key": "wholesale0",
+        "label": "批发商",
+        "icon": <IconBriefcase />,
+        "children": [
+          {
+            "key": "wholesalerManage",
+            "label": "批发商列表"
+          },
+          {
+            "key": "wholesalerGradeManage",
+            "label": "等级管理"
+          },
+          {
+            "key": "wholesaleSettingManage",
+            "label": "批发设置"
+          }
+        ]
+      },
+      {
+        "key": "wholesale1",
+        "label": "批发商品",
+        "icon": <IconBox />,
+        "children": [
+          {
+            "key": "wholesaleProductManage",
+            "label": "批发商品列表"
+          },
+          {
+            "key": "wholesaleSummaryManage",
+            "label": "批发汇总"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "key": "setting",
     "label": "设置",
     "icon": <IconSetting />,
     "items": [
       {
-        "key": "configManage",
+        "key": "setting0",
         "label": "商城设置",
         "icon": <IconSetting />,
         "children": [
@@ -1091,49 +1590,98 @@ export const navGroups: NavGroup[] = [
             "label": "商品设置"
           },
           {
-            "key": "personalizedManage",
-            "label": "个性化设置"
-          },
-          {
-            "key": "imageSearchManage",
-            "label": "图像搜索"
-          },
-          {
-            "key": "taxRateManage",
-            "label": "税率管理"
-          }
-        ]
-      },
-      {
-        "key": "businessSetting",
-        "label": "经营设置",
-        "icon": <IconSetting />,
-        "children": [
-          {
             "key": "baseShoppingManage",
             "label": "交易设置"
-          },
-          {
-            "key": "baseOrderManage",
-            "label": "订单设置"
           },
           {
             "key": "invoiceSettingManage",
             "label": "开票设置"
           },
           {
-            "key": "paymentSetting",
-            "label": "支付设置"
+            "key": "baseOrderManage",
+            "label": "订单设置"
+          },
+          {
+            "key": "afterSalesTemplateManage",
+            "label": "售后模板设置"
+          },
+          {
+            "key": "baseReceiptManage",
+            "label": "小票打印"
+          },
+          {
+            "key": "printLogManage",
+            "label": "打印日志"
+          },
+          {
+            "key": "personalizedManage",
+            "label": "个性化设置"
+          },
+          {
+            "key": "priceDisplaySettings",
+            "label": "价格显示"
+          },
+          {
+            "key": "paidCancelRefundSettings",
+            "label": "买家取消退款"
+          },
+          {
+            "key": "giftOrderSettings",
+            "label": "送礼物设置"
+          },
+          {
+            "key": "buyStyleSettings",
+            "label": "购买按钮样式"
+          },
+          {
+            "key": "fontSettings",
+            "label": "网站字体"
+          },
+          {
+            "key": "systemMode",
+            "label": "系统模式"
           },
           {
             "key": "platformMode",
-            "label": "经营模式"
+            "label": "平台模式"
+          },
+          {
+            "key": "federationSettings",
+            "label": "万象互联"
+          },
+          {
+            "key": "siteClone",
+            "label": "站点搬家"
+          },
+          {
+            "key": "takeoutManage",
+            "label": "外卖聚合"
+          },
+          {
+            "key": "adSettingsManage",
+            "label": "投流定价"
+          },
+          {
+            "key": "taxRateManage",
+            "label": "税率管理"
+          },
+          {
+            "key": "imageSearchManage",
+            "label": "图像搜索"
+          },
+          {
+            "key": "wechatLiveMiniAppSetting",
+            "label": "小程序设置"
+          },
+          {
+            "key": "storeEntryRuleSetting",
+            "label": "进店规则"
           }
         ]
       },
       {
-        "key": "shipping",
-        "label": "配送",
+        "key": "setting1",
+        "label": "配送设置组",
         "icon": <IconSend />,
         "children": [
           {
@@ -1141,23 +1689,47 @@ export const navGroups: NavGroup[] = [
             "label": "配送设置"
           },
           {
+            "key": "storePickupSettingManage",
+            "label": "自提设置"
+          },
+          {
+            "key": "storeAppointmentTplManage",
+            "label": "预约模板"
+          },
+          {
+            "key": "intraCityDeliveryManage",
+            "label": "同城配送"
+          },
+          {
+            "key": "storeAmapSetting",
+            "label": "地图设置"
+          },
+          {
+            "key": "homeServiceManage",
+            "label": "上门服务"
+          },
+          {
             "key": "logisticsCompanyManage",
             "label": "物流公司"
           },
           {
-            "key": "logisticsCompanyConfigManage",
-            "label": "物流设置"
+            "key": "shippingTypeManage",
+            "label": "配送类型"
           },
           {
             "key": "shippingTplManage",
             "label": "运费模板"
+          },
+          {
+            "key": "logisticsCompanyConfigManage",
+            "label": "物流设置"
           }
         ]
       },
       {
-        "key": "config",
+        "key": "setting2",
         "label": "系统设置",
-        "icon": <IconSetting />,
+        "icon": <IconServer />,
         "children": [
           {
             "key": "globalSetting",
@@ -1168,8 +1740,40 @@ export const navGroups: NavGroup[] = [
             "label": "登录设置"
           },
           {
+            "key": "accountSecuritySettings",
+            "label": "账号安全"
+          },
+          {
+            "key": "paymentSetting",
+            "label": "支付设置"
+          },
+          {
+            "key": "appVersionManage",
+            "label": "APP版本"
+          },
+          {
+            "key": "systemUpdate",
+            "label": "系统更新"
+          },
+          {
+            "key": "delayedTaskManage",
+            "label": "延迟任务"
+          },
+          {
+            "key": "logisticsApiLogManage",
+            "label": "物流接口日志"
+          },
+          {
+            "key": "clientReleaseManage",
+            "label": "客户端发版登记"
+          },
+          {
             "key": "regionManage",
             "label": "地区管理"
+          },
+          {
+            "key": "licensed",
+            "label": "授权信息"
           }
         ]
       },
@@ -1197,7 +1801,38 @@ export const navGroups: NavGroup[] = [
         ]
       },
       {
-        "key": "messageSetting",
+        "key": "setting3",
+        "label": "多语言管理",
+        "icon": <IconLanguage />,
+        "children": [
+          {
+            "key": "languagesListManage",
+            "label": "语言管理"
+          },
+          {
+            "key": "aiImageSettingManage",
+            "label": "图片智能处理"
+          },
+          {
+            "key": "translationContentManage",
+            "label": "翻译内容维护"
+          },
+          {
+            "key": "currencyManagementManage",
+            "label": "币种管理"
+          },
+          {
+            "key": "areaCodeManage",
+            "label": "区号管理"
+          },
+          {
+            "key": "verbalAssociationManage",
+            "label": "语言关联设置"
+          }
+        ]
+      },
+      {
+        "key": "setting4",
         "label": "消息设置",
         "icon": <IconBell />,
         "children": [
@@ -1206,15 +1841,27 @@ export const navGroups: NavGroup[] = [
             "label": "通知设置"
           },
           {
+            "key": "mailTemplateManage",
+            "label": "邮件模板"
+          },
+          {
             "key": "messageTypeManage",
             "label": "消息管理"
+          },
+          {
+            "key": "platformAnnouncement",
+            "label": "平台公告"
+          },
+          {
+            "key": "voiceBroadcastManage",
+            "label": "语音播报"
           }
         ]
       },
       {
-        "key": "wechatMp",
-        "label": "渠道",
-        "icon": <IconSend />,
+        "key": "setting5",
+        "label": "微信公众号",
+        "icon": <IconComment />,
         "children": [
           {
             "key": "wechatMenu",
@@ -1227,25 +1874,6 @@ export const navGroups: NavGroup[] = [
           {
             "key": "wechatAutoReply",
             "label": "自动回复设置"
-          },
-          {
-            "key": "wechatLiveMiniAppSetting",
-            "label": "小程序设置"
-          },
-          {
-            "key": "appVersionManage",
-            "label": "APP版本"
-          }
-        ]
-      },
-      {
-        "key": "licensedSetting",
-        "label": "授权设置",
-        "icon": <IconSafe />,
-        "children": [
-          {
-            "key": "licensed",
-            "label": "授权信息"
           }
         ]
       }
@@ -1313,7 +1941,6 @@ export const navGroups: NavGroup[] = [
 
 export const pageTitles: Record<string, string> = {
   "aiAssistantManage": "AI 助手",
-  "aiServiceManage": "模型与功能",
   "aiAssistant": "AI 助手对话",
   "aiChannels": "渠道配置",
   "aiUsage": "用量记录",
@@ -1329,9 +1956,7 @@ export const pageTitles: Record<string, string> = {
   "kefuQuickReply": "快捷回复",
   "kefuAccountInfo": "账户信息",
   "kefuManageList": "客服列表",
-  "aiKnowledgeList": "知识库",
-  "aiKefuSetting": "接待设置",
-  "aiReceptionRecord": "接待记录",
+  "aiKnowledgeList": "AI知识库",
   "kefuSetting": "客服设置",
   "kefuAccessSetting": "接入规则",
   "pos0": "收银工作台",
@@ -1377,14 +2002,13 @@ export const pageTitles: Record<string, string> = {
   "riderTrackManage": "骑手定位轨迹",
   "servicemanList": "服务员管理",
   "applyManage": "入驻申请",
-  "adminMerchantManage": "商户列表",
+  "adminMerchantManage": "商户管理",
   "investmentManage": "招商内容",
   "adminMerchantSettingsManage": "商户设置",
   "wechatLive": "小程序直播",
   "wechatLiveProduct": "直播商品",
   "videoNumber": "视频号列表",
   "products": "商品列表",
-  "productOverviewManage": "商品概览",
   "productAuditManage": "商品审核",
   "upstreamSourceManage": "上游货源",
   "categoryManage": "商品类目",
@@ -1428,8 +2052,7 @@ export const pageTitles: Record<string, string> = {
   "buyerShowManage": "买家秀",
   "giftCardManage": "礼品卡",
   "lotteryManage": "抽奖",
-  "promotion2": "营销配图",
-  "liveManage": "微信直播",
+  "promotion2": "营销样式",
   "orders": "全部订单",
   "cycleBuyManage": "周期购订单",
   "deliverManage": "发货管理",
@@ -1438,7 +2061,7 @@ export const pageTitles: Record<string, string> = {
   "orderExportManage": "订单导出",
   "proxyShoppingManage": "代客下单",
   "proxyHallManage": "接单大厅",
-  "aftersalesManage": "售后订单",
+  "aftersalesManage": "售后申请",
   "purchaseOrderManage": "采购订单",
   "purchaseReceiptManage": "采购入库单",
   "purchaseReturnManage": "采购退货单",
@@ -1494,7 +2117,7 @@ export const pageTitles: Record<string, string> = {
   "afterSaleService": "售后服务",
   "accountPanelManage": "资金总览",
   "distributionCommissionManage": "分销佣金",
-  "userWithdrawApplyManage": "会员提现",
+  "userWithdrawApplyManage": "提现管理",
   "userRechargeOrderManage": "充值管理",
   "integralLogManage": "积分日志",
   "profitsharingSettingManage": "分账设置",
@@ -1521,7 +2144,7 @@ export const pageTitles: Record<string, string> = {
   "shopDepositManage": "店铺保证金",
   "vendorDepositManage": "供应商保证金",
   "merchantApplyManage": "商户进件",
-  "shopProductCategoryManage": "商品类目",
+  "shopProductCategoryManage": "店铺商品分类",
   "adPromotionManage": "我的推广",
   "vendorInfoManage": "供应商信息",
   "vendorProductStockManage": "商品库存",
@@ -1548,10 +2171,10 @@ export const pageTitles: Record<string, string> = {
   "depositPayeeAccountManage": "保证金账户",
   "depositAccountManage": "保证金查询",
   "depositPaymentAuditManage": "款项审核",
-  "depositLogManage": "收支明细",
-  "refundApplyManage": "退款审核",
-  "refundLogManage": "退款流水",
-  "payLogManage": "交易对账",
+  "depositLogManage": "交易明细",
+  "refundApplyManage": "退款申请",
+  "refundLogManage": "退款日志",
+  "payLogManage": "交易日志",
   "userBalanceLogManage": "余额日志",
   "userCashLogManage": "现金日志",
   "vendorSettlementManage": "供应商结算单",
@@ -1561,16 +2184,16 @@ export const pageTitles: Record<string, string> = {
   "staffFundWalletLogManage": "资金日志",
   "deliveryStaffWithdrawManage": "配送员提现管理",
   "serverStaffWithdrawManage": "服务员提现管理",
-  "members": "客户管理",
-  "customerBlacklistManage": "黑名单管理",
-  "userLevelProManage": "等级权益",
-  "levelManageManage": "等级权益",
-  "shopMemberSettingManage": "客户设置",
+  "members": "会员列表",
+  "customerBlacklistManage": "客户黑名单",
+  "userLevelProManage": "会员等级设置",
+  "levelManageManage": "会员等级设置",
+  "shopMemberSettingManage": "会员设置",
   "shopMemberCustomerManage": "店铺客户",
-  "feedbackManage": "留言反馈",
-  "memberTagManage": "客户标签",
+  "feedbackManage": "会员留言",
+  "memberTagManage": "会员标签",
   "userAuthenticationManage": "认证设置",
-  "userCertificationManage": "客户认证",
+  "userCertificationManage": "会员认证",
   "messageLogManage": "站内信",
   "premiumMemberManage": "付费会员",
   "premiumMemberRightManage": "权益中心",
@@ -1597,7 +2220,7 @@ export const pageTitles: Record<string, string> = {
   "buyStyleSettings": "购买按钮样式",
   "fontSettings": "网站字体",
   "systemMode": "系统模式",
-  "platformMode": "经营模式",
+  "platformMode": "平台模式",
   "orgOverview": "组织概览",
   "hubLinks": "成员连接",
   "hubPairing": "配对审批",
@@ -1630,14 +2253,13 @@ export const pageTitles: Record<string, string> = {
   "shippingTplManage": "运费模板",
   "logisticsCompanyConfigManage": "物流设置",
   "globalSetting": "全局设置",
-  "seoSettings": "SEO 设置",
+  "seoSettings": "SEO设置",
   "opsCodeSettings": "运营代码与验证",
   "seoCheckManage": "收录与内容检查",
   "loginSetting": "登录设置",
   "accountSecuritySettings": "账号安全",
   "storeWorkbench": "门店工作台",
   "paymentSetting": "支付设置",
-  "invoiceSettingManage": "开票设置",
   "appVersionManage": "APP版本",
   "systemUpdate": "系统更新",
   "delayedTaskManage": "延迟任务",
@@ -1657,5 +2279,11 @@ export const pageTitles: Record<string, string> = {
   "voiceBroadcastManage": "语音播报",
   "wechatMenu": "公众号菜单",
   "wechatKeywordReply": "关键字回复",
-  "wechatAutoReply": "自动回复设置"
+  "wechatAutoReply": "自动回复设置",
+  "productOverviewManage": "商品概览",
+  "liveManage": "微信直播",
+  "aiKefuSetting": "接待设置",
+  "aiReceptionRecord": "接待记录",
+  "aiServiceManage": "模型与功能",
+  "invoiceSettingManage": "开票设置"
 };

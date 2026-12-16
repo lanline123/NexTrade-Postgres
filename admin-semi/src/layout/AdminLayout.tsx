@@ -70,10 +70,8 @@ function ApprovalPill({ count }: { count: number }) {
  */
 const HIDE_PAGE_TITLE_PAGES = new Set<string>(['materialCenter']);
 
-// v2：新版 Java 一级菜单已重排/合并（商城、营销、组织、批发、装修、分销、直播、内容、财务、会员、客服、数据、权限、设置），
-// 并保留按历史用户要求单独抽出的顶级 AI 组（AI 助手 / MCP 管理 / AI 设置）；
-// 旧版 19 组的拖拽顺序不再适用，换 key 让存量用户直接按新原版顺序展示。
-const NAV_ORDER_KEY = 'admin_nav_order_v2';
+// v3：恢复用户原有的完整定制菜单树（19 组），新版 Java 新增项只做增量并入；重置上一版误删入口产生的临时顺序。
+const NAV_ORDER_KEY = 'admin_nav_order_v3';
 /**
  * 侧栏折叠持久化（照 v6 收起偏好存 localStorage 口径）：
  * 唯一 key/一处读写，刷新/重登保持上次形态。
@@ -88,19 +86,23 @@ function loadSidebarCollapsed(): boolean {
   }
 }
 const defaultOrder = [
+  'panel',
+  'data',
+  'pos',
+  'organize',
+  'live',
   'product',
   'promotion',
-  'organize',
-  'wholesale',
+  'order',
+  'supplyChain',
+  'customerService',
   'decorate',
   'salesman',
-  'live',
   'content',
   'finance',
   'user',
-  'customerService',
-  'data',
   'authority',
+  'wholesale',
   'setting',
   'ai',
 ];
