@@ -156,8 +156,12 @@
             padding-right: 60rpx;
         }
     }
-    .input {
-        // flex: 1;
+    // 原版 uni-easyinput 内容区 90rpx 高、文字垂直居中；Taro Input 外层
+    // taro-input-core 为 block，内层 .weui-input 仅 1.47059em 高贴顶，
+    // 须 flex 居中内层，占位/输入文字才落在灰框正中（类名唯一防全局串扰）
+    .gift-card-exchange-input {
+        display: flex;
+        align-items: center;
         height: 90rpx;
         background: #f4f4f4;
         border-radius: 8rpx;
@@ -165,6 +169,10 @@
         padding: 0 30rpx;
         font-size: 28rpx;
 
+        .weui-input {
+            height: auto;
+            line-height: normal;
+        }
         .input-placeholder {
             color: #bfbfbf;
         }

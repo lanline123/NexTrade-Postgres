@@ -1,3 +1,9 @@
+## 2026-12-17 uniapp 礼品卡兑换页输入框占位位置修复
+
+### 变更
+
+- **卡号/卡密占位文字垂直居中**【原版有】：原版 uni-easyinput 内容区 90rpx 高、文字居中；我方自绘 `.input` 只给 Taro Input 外层 taro-input-core 定高 90rpx，内层 .weui-input 仅 1.47059em 高贴顶，「请输入卡号/卡密」偏在灰框上方。改唯一类名 `gift-card-exchange-input` 并 flex 居中内层，占位与输入文字落灰框正中。
+
 ## 2026-12-17 uniapp 我的拼团页空态图与背景修复
 
 ### 变更

@@ -152,7 +152,7 @@ export default function GiftCardExchange() {
                                 <View className="gift-card-exchange-form-item">
                                     <View className="form-label">{t("卡号")}</View>
                                     <Input
-                                        className="input"
+                                        className="gift-card-exchange-input"
                                         value={formState.cardNumber}
                                         placeholder={t("请输入卡号")}
                                         placeholderStyle={convertInlineRpx("color:#bfbfbf;font-size:28rpx")}
@@ -163,7 +163,7 @@ export default function GiftCardExchange() {
                                 <View className="gift-card-exchange-form-item">
                                     <View className="form-label">{t("卡密")}</View>
                                     <Input
-                                        className="input"
+                                        className="gift-card-exchange-input"
                                         password
                                         value={formState.cardPassword}
                                         placeholder={t("请输入卡密")}
