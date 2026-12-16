@@ -667,3 +667,195 @@
 .login-page .footer-row .desc-box {
     padding-bottom: 50rpx;
 }
+
+/* ===== H5 登录页视觉修复：与新版原版 Tab 登录页布局对齐，保留当前租户主题色 ===== */
+.login-root-MjI4MnJhdHQ .login-page {
+    color: var(--login-title, #333333);
+}
+
+/* uni-view 默认行高 1.4；Taro 宿主默认 1.6 会让 Tab 比原版高约 5px。 */
+.login-root-MjI4MnJhdHQ .login-page .tab-row {
+    line-height: 1.4;
+}
+
+/* 主按钮：原版新版为轻量胶囊（高 40px、14px、全圆角）；颜色仍取租户主题与装修配置。 */
+.login-root-MjI4MnJhdHQ .login-page .btn2-css3 {
+    height: auto;
+    line-height: normal;
+    padding: 0;
+    font-size: 14px;
+}
+
+.login-root-MjI4MnJhdHQ .login-page .login-btn {
+    height: 40px;
+    line-height: 40px;
+    padding: 0 12px;
+    border-radius: 100px;
+    font-size: 14px;
+    font-weight: 400;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease,
+        filter 0.15s ease;
+}
+
+.login-root-MjI4MnJhdHQ .login-page .login-btn:active {
+    transform: scale(0.985);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    filter: brightness(0.97);
+}
+
+.login-root-MjI4MnJhdHQ .login-page .login-btn:focus-visible {
+    outline: 2px solid var(--main-bg, #65c4aa);
+    outline-offset: 3px;
+}
+
+.login-root-MjI4MnJhdHQ .login-page .footer-row {
+    padding-top: 0;
+    padding-bottom: calc(56rpx + var(--safe-bottom, 0px));
+}
+
+/* NutUI Divider 仅输出类名，本项目未引入其组件 CSS；补齐居中分隔线与原版字号/颜色。 */
+.login-root-MjI4MnJhdHQ .login-page .footer-row > .nut-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: auto;
+    height: auto;
+    margin: 0 20rpx;
+    padding: 0;
+    border: 0;
+    color: var(--login-subtext, #909399);
+    font-size: 28rpx;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.login-root-MjI4MnJhdHQ .login-page .footer-row > .nut-divider .nut-divider-before,
+.login-root-MjI4MnJhdHQ .login-page .footer-row > .nut-divider .nut-divider-after {
+    display: block;
+    flex: 1 1 0;
+    height: 1px;
+    min-width: 0;
+    margin: 0;
+    background: var(--login-divider, #e9e9e9);
+}
+
+.login-root-MjI4MnJhdHQ .login-page .footer-row > .nut-divider .nut-divider-before {
+    margin-right: 28rpx;
+}
+
+.login-root-MjI4MnJhdHQ .login-page .footer-row > .nut-divider .nut-divider-after {
+    margin-left: 28rpx;
+}
+
+/* 第三方登录：统一为等宽圆形图标入口 + 下方平台名，垂直节奏对齐新版原版。 */
+.login-root-MjI4MnJhdHQ .login-page .footer-row .login-other {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20rpx 24rpx;
+    margin: 28rpx 0 128rpx;
+    padding: 0;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-item {
+    display: flex;
+    flex: 0 0 100rpx;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    margin: 0;
+    padding: 0;
+    width: 100rpx;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+    appearance: none;
+    -webkit-appearance: none;
+    font-family: inherit;
+    line-height: normal;
+    text-align: center;
+    color: var(--login-subtext, #999999);
+    font-size: 20rpx;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-item::after {
+    border: 0;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 90rpx;
+    height: 90rpx;
+    border: 1px solid #e5e5e5;
+    border-radius: 50%;
+    background: #ffffff;
+    transition:
+        border-color 0.15s ease,
+        background-color 0.15s ease,
+        transform 0.15s ease;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-brand-img {
+    display: block;
+    width: 44rpx;
+    height: 44rpx;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-label {
+    margin-top: 10rpx;
+    color: var(--login-subtext, #999999);
+    font-size: 20rpx;
+    font-weight: 400;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-wechat-glyph {
+    color: #07c160;
+    font-size: 48rpx;
+    line-height: 1;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-brand-fallback {
+    color: var(--login-subtext, #666666);
+    font-size: 36rpx;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-item:active .oauth-brand {
+    border-color: var(--main-bg, #65c4aa);
+    background: #f7fbfa;
+    transform: scale(0.96);
+}
+
+.login-root-MjI4MnJhdHQ .login-other .oauth-item.is-disabled {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.login-root-MjI4MnJhdHQ .login-page .footer-row .desc-box {
+    padding-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-root-MjI4MnJhdHQ .login-page .login-btn,
+    .login-root-MjI4MnJhdHQ .login-other .oauth-brand {
+        transition: none;
+    }
+}

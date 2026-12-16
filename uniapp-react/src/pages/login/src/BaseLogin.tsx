@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, Input, Image } from "@tarojs/components";
+import { View, Text, Input, Image, Button } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import VerificationCode, { type VerificationCodeRef } from "@/components/verificationCode/VerificationCode";
@@ -603,9 +603,10 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                     <View className="footer-row">
                         {(showWechatLogin || oauthProviders.length > 0) && (
                             <>
-                                <Divider>{t("其他登录方式")}</Divider>
-                                <View className="login-other">
-                                    {showWechatLogin && (
+                                <Divider className="login-other-divider">{t("其他登录方式")}</Divider>
+                                <View className="login-other oauth-grid">
+                                    {/* 小程序端保留 getPhoneNumber 原生按钮；H5 与其它 OAuth 渠道统一为圆形图标入口。 */}
+                                    {showWechatLogin && !isH5 && (
                                         <TigButton
                                             plain
                                             size="small"
@@ -613,23 +614,53 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                             className="wechat-login-button"
                                             openType={isWeapp && isChecked ? "getPhoneNumber" : undefined}
                                             onGetPhoneNumber={handleWechatPhone}
-                                            onClick={() => runAfterAgreement(() => {
-                                                if (isH5) void handleOtherLogin("wechat");
-                                            })}
+                                            onClick={() => {
+                                                runAfterAgreement(() => undefined);
+                                            }}
                                         >
                                             {t(isWeapp ? "手机号快捷登入" : "微信登录")}
                                         </TigButton>
                                     )}
-                                    {oauthProviders.map((provider) => (
-                                        <View key={provider.id} className="item" onClick={() => runAfterAgreement(() => { void handleOtherLogin(provider.id); })}>
-                                            {provider.image ? (
-                                                <Image src={staticResource(provider.image)} className={provider.id === "twitter" ? "icon twitter-icon" : "icon"} mode="widthFix" />
-                                            ) : (
-                                                <View className="icon">{provider.label.charAt(0)}</View>
-                                            )}
-                                            <View>{t(provider.label)}</View>
-                                        </View>
-                                    ))}
+                                    {showWechatLogin && isH5 && (
+                                        <Button
+                                            className={`item oauth-item oauth-item--wechat${loginLoading ? " is-disabled" : ""}`}
+                                            hoverClass="none"
+                                            aria-label={t("微信登录")}
+                                            aria-disabled={loginLoading}
+                                            onClick={() => {
+                                                if (loginLoading) return;
+                                                runAfterAgreement(() => {
+                                                    void handleOtherLogin("wechat");
+                                                });
+                                            }}
+                                        >
+                                            <View className="oauth-brand">
+                                                <Text className="iconfont icon-weixin oauth-wechat-glyph" />
+                                            </View>
+                                            <View className="oauth-label">{t("微信")}</View>
+                                        </Button>
+                                    )}
+                                    {oauthProviders.map((provider) => {
+                                        const label = provider.label.replace(/登录$/, "");
+                                        return (
+                                            <Button
+                                                key={provider.id}
+                                                className="item oauth-item"
+                                                hoverClass="none"
+                                                aria-label={t(provider.label)}
+                                                onClick={() => runAfterAgreement(() => { void handleOtherLogin(provider.id); })}
+                                            >
+                                                <View className="oauth-brand">
+                                                    {provider.image ? (
+                                                        <Image src={staticResource(provider.image)} className="oauth-brand-img" mode="aspectFit" />
+                                                    ) : (
+                                                        <Text className="oauth-brand-fallback">{label.charAt(0)}</Text>
+                                                    )}
+                                                </View>
+                                                <View className="oauth-label">{t(label)}</View>
+                                            </Button>
+                                        );
+                                    })}
                                 </View>
                             </>
                         )}

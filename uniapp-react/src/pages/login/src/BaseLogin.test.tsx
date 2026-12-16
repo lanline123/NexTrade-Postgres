@@ -14,6 +14,7 @@ const { loginFlags, setToken } = vi.hoisted(() => ({
 vi.mock("@tarojs/components", () => ({
     View: ({ children, ...props }: { children?: ReactNode }) => <div {...props}>{children}</div>,
     Text: ({ children, ...props }: { children?: ReactNode }) => <span {...props}>{children}</span>,
+    Button: ({ children, hoverClass: _hoverClass, ...props }: { children?: ReactNode; hoverClass?: string }) => <button {...props}>{children}</button>,
     Image: () => null,
     Input: ({ value, placeholder, password, onInput }: any) => (
         <input value={value} placeholder={placeholder} type={password ? "password" : "text"} onChange={(event) => onInput({ detail: { value: event.target.value } })} />
@@ -116,10 +117,13 @@ describe("登录页", () => {
         Object.assign(loginFlags, { openWechatOauth: 1, googleLoginOn: 1, twitterLoginOn: 1 });
         renderLogin("password");
         expect(screen.getByRole("button", { name: "微信登录" })).toBeTruthy();
-        expect(screen.getByText("Google登录")).toBeTruthy();
-        expect(screen.getByText("Twitter/X登录")).toBeTruthy();
-        expect(screen.queryByText("Facebook登录")).toBeNull();
-        fireEvent.click(screen.getByText("Google登录"));
+        // 第三方入口改为统一的圆形品牌图标，平台名只展示品牌本身；无障碍名称保留“登录”。
+        expect(screen.getByText("微信")).toBeTruthy();
+        expect(screen.getByText("Google")).toBeTruthy();
+        expect(screen.getByText("Twitter/X")).toBeTruthy();
+        expect(screen.queryByText("Facebook")).toBeNull();
+        expect(screen.getByRole("button", { name: "Google登录" })).toBeTruthy();
+        fireEvent.click(screen.getByText("Google"));
         expect(screen.getByText("温馨提示")).toBeTruthy();
     });
 

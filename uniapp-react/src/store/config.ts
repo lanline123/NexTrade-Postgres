@@ -474,7 +474,9 @@ function loadBaseConfigData(set: (partial: Partial<ConfigState>) => void, get: (
                 showSelledCount: res.showSelledCount,
                 isIdentity: Number(res.isIdentity ?? gate?.isIdentity ?? 0),
                 isLogin: Number(res.isLogin ?? gate?.isLogin ?? 0),
-                shopRegClosed: res.shopRegClosed,
+        // 接口未配置时返回 null，语义等同默认值 0（允许注册）。不能让 null 覆盖默认 0，
+        // 否则登录页会误判为“关闭注册”并把「新用户 · 注册」入口隐藏。
+        shopRegClosed: res.shopRegClosed ?? 0,
                 closeOrder: res.closeOrder,
                 useCoupon: res.useCoupon,
                 usePoints: res.usePoints,
