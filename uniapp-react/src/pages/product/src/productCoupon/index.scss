@@ -1,12 +1,11 @@
 /* 自旧 productCoupon.vue <style lang="scss" scoped> 原样拷出（去 scoped） */
-/* 旧 tig-fixed-placeholder（fixed 底栏 + safe-bottom）对应样式 */
+/* 底栏改为布局流内固定于弹层底部（flex 列末项），不再 fixed 覆盖列表，
+   优惠券再多滚到底最后一张也完整可见 */
 .fixed-placeholder {
-    position: fixed;
-    bottom: 0;
-    left: 0;
+    flex-shrink: 0;
     width: 100%;
+    box-sizing: border-box;
     padding-bottom: var(--safe-bottom);
-    z-index: 90;
 }
 
 .btn-box {
@@ -14,8 +13,9 @@
 }
 .coupon-content {
     height: 60vh;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
-    overflow-y: auto;
 
     .public-title {
         font-size: 23rpx;
@@ -23,6 +23,7 @@
     }
 
     .coupon-title {
+        flex-shrink: 0;
         height: 84rpx;
         display: flex;
         align-items: center;
@@ -30,7 +31,8 @@
         font-size: 28rpx;
     }
     .promotion-box {
-        height: calc(100% - 84rpx);
+        flex: 1;
+        min-height: 0;
 
         .promotion-content {
             padding: 0 28rpx;

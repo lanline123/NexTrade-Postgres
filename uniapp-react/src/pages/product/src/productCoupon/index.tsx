@@ -478,33 +478,33 @@ export default function ProductCoupon({
                                 ))}
                             </View>
                         ) : null}
-                        {/* 旧 <tig-fixed-placeholder background-color="#fff"> → fixed 底栏（safe-bottom 由样式承接） */}
-                        <View className="fixed-placeholder" style={{ background: "#fff" }}>
-                            <View className="btn-box">
-                                <View
-                                    className="coupon-ensure-btn"
-                                    style={{
-                                        height: convertInlineRpx("80rpx"),
-                                        borderRadius: convertInlineRpx("999rpx"),
-                                        background: "var(--main-bg)",
-                                        color: "#fff",
-                                        fontSize: convertInlineRpx("28rpx"),
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        width: "100%",
-                                        boxSizing: "border-box"
-                                    }}
-                                    onClick={() => {
-                                        setShowCoupon(false);
-                                    }}
-                                >
-                                    {t("我知道了")}
-                                </View>
+                    </View>
+                </ScrollView>
+                {/* 旧 <tig-fixed-placeholder background-color="#fff"> → 布局流内底栏（不覆盖列表，safe-bottom 由样式承接） */}
+                <View className="fixed-placeholder" style={{ background: "#fff" }}>
+                        <View className="btn-box">
+                            <View
+                                className="coupon-ensure-btn"
+                                style={{
+                                    height: convertInlineRpx("80rpx"),
+                                    borderRadius: convertInlineRpx("999rpx"),
+                                    background: "var(--main-bg)",
+                                    color: "#fff",
+                                    fontSize: convertInlineRpx("28rpx"),
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    width: "100%",
+                                    boxSizing: "border-box"
+                                }}
+                                onClick={() => {
+                                    setShowCoupon(false);
+                                }}
+                            >
+                                {t("我知道了")}
                             </View>
                         </View>
                     </View>
-                </ScrollView>
             </View>
         </Popup>
     );
