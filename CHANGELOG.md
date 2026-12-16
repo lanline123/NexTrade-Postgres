@@ -1,3 +1,10 @@
+## 2026-12-16 uniapp 商详「更多优惠券」弹层整屏变灰修复：zIndex 改走 Popup 属性
+
+### 变更
+
+- **根因**【原版有】：原版 tig-popup 的 `:z-index="999"` 传给 up-popup，遮罩与内容同层级体系；我方移植时把 `zIndex: 999` 写进 NutUI Popup 的 `style`，只压低了内容层，遮罩仍是 NutUI 默认更高层级，弹层内容被遮罩盖住——点「更多优惠券」整屏变灰、优惠券卡在灰罩下样式发暗。优惠券卡 SCSS 与原版 productCoupon.vue scoped 样式逐项一致，非卡片样式本身问题。
+- **修复**：`zIndex={999}` 改走 Popup 属性（与 coupon 页规则弹层同口径），遮罩与内容层级一致；领取/「我知道了」按钮圆角 12rpx 改回原版 tig-button 默认 circle 胶囊形。
+
 ## 2026-12-16 admin 商城「概览」两形态修复：常开栏被 flex 压到 0 高 + 悬浮窗对齐
 
 ### 变更

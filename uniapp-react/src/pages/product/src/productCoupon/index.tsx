@@ -245,10 +245,11 @@ export default function ProductCoupon({
             visible={showCoupon}
             position="bottom"
             closeable={false}
+            zIndex={999}
             onClose={() => {
                 setShowCoupon(false);
             }}
-            style={{ background: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0"), zIndex: 999 }}
+            style={{ background: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
         >
             <View className="coupon-content">
                 <View className="coupon-title">{t("优惠")}</View>
@@ -408,7 +409,7 @@ export default function ProductCoupon({
                                                             className="coupon-claim-btn"
                                                             style={{
                                                                 height: convertInlineRpx("55rpx"),
-                                                                borderRadius: convertInlineRpx("12rpx"),
+                                                                borderRadius: convertInlineRpx("999rpx"),
                                                                 background: "var(--main-bg)",
                                                                 color: "#fff",
                                                                 fontSize: convertInlineRpx("22rpx"),
@@ -451,7 +452,7 @@ export default function ProductCoupon({
                                     className="coupon-ensure-btn"
                                     style={{
                                         height: convertInlineRpx("80rpx"),
-                                        borderRadius: convertInlineRpx("12rpx"),
+                                        borderRadius: convertInlineRpx("999rpx"),
                                         background: "var(--main-bg)",
                                         color: "#fff",
                                         fontSize: convertInlineRpx("28rpx")
