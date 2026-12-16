@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Avatar, Badge, Button, Dropdown, Input, Popover, Tooltip } from '@douyinfe/semi-ui';
+import { Avatar, Badge, Button, Dropdown, Input, Popover } from '@douyinfe/semi-ui';
 import AdminGlyph from '../components/AdminGlyph';
 // 语言切换图标：IconPark 的 Translate（outline），对齐跨境版 LocaleSwitcher 的纯图标形态。
 // 深度导入单个图标文件（而非 import { Translate } from '@icon-park/react'），
@@ -559,10 +559,11 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
               )
                 ? inquiryCount
                 : 0;
-              // 收起态悬停改出子菜单浮层（S-E），原 Tooltip 与浮层重叠，停用
+              // 一级菜单不再包 Tooltip：展开态悬停不显示任何黑底文字提示；
+              // 收起态仅由 onMouseEnter 显示完整的子菜单浮层。
               return (
-                <Tooltip content={t(group.label)} position="right" disabled key={group.key}>
-                  <button
+                <button
+                    key={group.key}
                     type="button"
                     className={`rail-item ${active ? 'is-active' : ''} ${
                       draggingKey === group.key ? 'is-dragging' : ''
@@ -642,8 +643,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                         <ApprovalPill count={groupInquiryCount} />
                       </span>
                     )}
-                  </button>
-                </Tooltip>
+                </button>
               );
             })}
           </div>
