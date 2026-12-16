@@ -1,3 +1,21 @@
+/* 对齐 uni-app 框架内置全局滚动条隐藏（原版 uni.db2296d5.css / index-*.css：
+   ::-webkit-scrollbar{display:none;width:0!important;height:0!important}
+   + scrollbar-width:none）。滚动能力保留，仅去掉滚动条视觉与占宽——
+   PC pcmobile 嵌入预览时 iframe 内才不会出现右侧竖条把内容挤窄。
+   小程序端不支持 ::-webkit-scrollbar，本规则无节点、无副作用；
+   手机真机滚动条本为 overlay 隐藏态，视觉零变化。 */
+::-webkit-scrollbar {
+    display: none;
+    width: 0 !important;
+    height: 0 !important;
+    -webkit-appearance: none;
+    background: transparent;
+}
+* {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
 /* NutUI-React 默认主题：全套 --nutui-* CSS 变量挂载在 :root, page 上。
    后续换肤直接覆盖这些变量（如把后台下发的主题色写入 --nutui-brand-color）。 */
 @import "@nutui/nutui-react-taro/dist/styles/theme-default.scss";
