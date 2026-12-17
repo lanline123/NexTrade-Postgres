@@ -493,7 +493,7 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                   <div className={`dec-pc-home-hero__banner-viewport${bannerSwipe.dragging ? ' is-dragging' : ''}`} {...bannerSwipe.handlers}>
                     <div className="dec-pc-home-hero__banner-track" style={{ transform: `translateX(calc(-${bannerIndex * 100}% + ${bannerSwipe.offset}px))` }}>
                       {banners.map((banner, index) => (
-                        <div className="dec-pc-home-hero__banner-slide" key={String(banner.picId ?? index)}>
+                        <div className="dec-pc-home-hero__banner-slide" key={`${banner.picId || 'banner'}-${index}`}>
                           <div className="dec-pc-home-hero__banner-link" onClick={() => openLink(banner.picLink)}>
                             <img className="dec-pc-home-hero__banner-img" src={picSrc(banner)} alt={banner.picTitle || ''} loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'low'} />
                           </div>
@@ -504,7 +504,7 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                       <div className="dec-pc-home-hero__banner-dots">
                         {banners.map((banner, index) => (
                           <span
-                            key={String(banner.picId ?? index)}
+                            key={`${banner.picId || 'banner'}-${index}`}
                             className={`dec-pc-home-hero__banner-dot${index === bannerIndex ? ' is-active' : ''}`}
                             onClick={() => setBannerIndex(index)}
                           />

@@ -996,7 +996,7 @@ export default function PcHomeHeroPreview({ data }: { data: Record<string, any> 
                       style={{ transform: `translateX(-${bannerIndex * 100}%)` }}
                     >
                       {banners.map((banner, index) => (
-                        <div className="dec-pc-home-hero__banner-slide" key={String(banner.picId ?? index)}>
+                        <div className="dec-pc-home-hero__banner-slide" key={`${banner.picId || 'banner'}-${index}`}>
                           <a
                             className="dec-pc-home-hero__banner-link"
                             href={bannerLink(banner)}
@@ -1017,7 +1017,7 @@ export default function PcHomeHeroPreview({ data }: { data: Record<string, any> 
                       <div className="dec-pc-home-hero__banner-dots">
                         {banners.map((banner, index) => (
                           <span
-                            key={String(banner.picId ?? index)}
+                            key={`${banner.picId || 'banner'}-${index}`}
                             className={`dec-pc-home-hero__banner-dot${
                               index === bannerIndex ? ' is-active' : ''
                             }`}

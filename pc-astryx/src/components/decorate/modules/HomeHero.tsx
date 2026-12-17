@@ -446,7 +446,7 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                   <div {...bannerSwipe.handlers} style={{ height: '100%' }}>
                     <div className={`pc2dec-hero__banner-track${bannerSwipe.dragging ? ' is-dragging' : ''}`} style={{ transform: `translateX(calc(-${bannerIndex * 100}% + ${bannerSwipe.offset}px))` }}>
                       {banners.map((banner, index) => (
-                        <div className="pc2dec-hero__banner-slide" key={String(banner.picId ?? index)}>
+                        <div className="pc2dec-hero__banner-slide" key={`${banner.picId || 'banner'}-${index}`}>
                           <img
                             className="pc2dec-hero__banner-img"
                             src={picSrc(banner)}
@@ -463,7 +463,7 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                     <div className="pc2dec-hero__banner-dots">
                       {banners.map((banner, index) => (
                         <span
-                          key={String(banner.picId ?? index)}
+                          key={`${banner.picId || 'banner'}-${index}`}
                           className={`pc2dec-hero__banner-dot${index === bannerIndex ? ' is-active' : ''}`}
                           onClick={() => setBannerIndex(index)}
                         />

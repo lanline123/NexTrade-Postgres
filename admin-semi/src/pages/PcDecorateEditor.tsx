@@ -1059,7 +1059,16 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                   // 分段（不像前台把通栏批提到顶部），拖拽/选中口径不变；登录页
                   // （pageType=5）/搜索页（6）前台布局独立，不套首页容器。
                   const FLUX_TYPES = new Set(['pc-banner-hero']);
-                  const FULL_WIDTH_TYPES = new Set(['pc-custom-ad1', 'pc-custom-ad2', 'pc-recommend-manual']);
+                  // 与前台 home-warp 的整行口径同步。营销通栏根节点启用 container-type，
+                  // 在 flex 中的固有宽度为 0，必须显式独占整行，否则编辑器预览会被压成 0px。
+                  const FULL_WIDTH_TYPES = new Set([
+                    'pc-custom-ad1',
+                    'pc-custom-ad2',
+                    'pc-recommend-manual',
+                    'pc-group-banner',
+                    'pc-home-coupon',
+                    'pc-home-hero',
+                  ]);
                   const useHomeContainer = !isLoginPage && !isSearchPage;
                   const renderCanvasModule = (item: EditorModule, index: number) => {
                     const isActive = activeIndex === index;

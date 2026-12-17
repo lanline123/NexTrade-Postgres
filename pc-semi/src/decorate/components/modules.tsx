@@ -54,7 +54,8 @@ export function DecorateRenderer({
    * 首页容器内是 flex 两列（.home-warp），宽模块（分类商品系 608px）占一列、
    * 窄模块并排另一列；横贯模块需独占整行。旧链下线后按新链 kebab 类型判定：
    * 迁移的 custom-ad / recommend-manual 与其余横贯类型（group-banner / coupon，
-   * 旧 camelCase 形态本就整行）同口径。
+   * 旧 camelCase 形态本就整行）同口径。营销通栏根节点启用 container-type，
+   * 固有宽度为 0，也必须显式独占整行。
    */
   const FULL_WIDTH_TYPES = new Set([
     'pc-custom-ad1',
@@ -62,6 +63,7 @@ export function DecorateRenderer({
     'pc-recommend-manual',
     'pc-group-banner',
     'pc-home-coupon',
+    'pc-home-hero',
   ]);
   let visibleIndex = -1;
   return (
