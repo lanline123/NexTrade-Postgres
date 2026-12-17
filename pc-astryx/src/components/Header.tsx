@@ -28,6 +28,8 @@ export default function Header({ siteName, nav }: { siteName: string; nav: { nam
             <input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="搜索商品" />
             <Button label="搜索" variant="primary" />
           </form>
+          <Link href="/chat">客服</Link>
+          <Link href="/join">商家入驻</Link>
           <Link href="/cart">购物车</Link>
           {logged ? (
             <>
@@ -42,6 +44,9 @@ export default function Header({ siteName, nav }: { siteName: string; nav: { nam
       <nav className="pc2-nav">
         <div className="pc2-wrap pc2-nav-in">
           <Link href="/category">全部商品分类</Link>
+          <Link href="/shop">店铺街</Link>
+          <Link href="/seckill">限时秒杀</Link>
+          <Link href="/joining">拼团</Link>
           {nav.map((n, i) => (
             <Link key={i} href={n.href}>{n.name}</Link>
           ))}

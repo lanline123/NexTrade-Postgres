@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@astryxdesign/core/Button';
 import { apiPost, getToken, money } from '@/lib/api';
+import ProductCollectButton from '@/components/ProductCollectButton';
+import ProductComments from '@/components/ProductComments';
+import ProductCoupons from '@/components/ProductCoupons';
 
 export default function ProductDetail({ data }: { data: any }) {
   const router = useRouter();
@@ -31,6 +34,8 @@ export default function ProductDetail({ data }: { data: any }) {
   }, [sel, spe, skuList]);
   const price = sku?.skuPrice ?? sku?.price ?? item.productPrice;
   const stock = sku?.skuStock ?? item.productStock;
+  const productId = Number(item.productId) || 0;
+  const shopId = Number(data?.shopId ?? item.shopId) || 0;
 
   async function add(isQuick: number) {
     if (!getToken()) { router.push(`/login?redirect=/product/${item.productId}`); return; }
@@ -65,6 +70,7 @@ export default function ProductDetail({ data }: { data: any }) {
           <div style={{ color: '#888', fontSize: 13, margin: '8px 0 20px' }}>
             库存 {stock ?? '-'} · 已售 {Number(item.sales || 0) + Number(item.virtualSales || 0)}
           </div>
+          <ProductCoupons productId={productId} shopId={shopId} />
           {spe.map((g: any) => (
             <div key={g.attrName} style={{ marginBottom: 16 }}>
               <div style={{ marginBottom: 8, color: '#666' }}>{g.attrName}</div>
@@ -85,9 +91,10 @@ export default function ProductDetail({ data }: { data: any }) {
             <span style={{ minWidth: 32, textAlign: 'center' }}>{num}</span>
             <button className="pc2-btn pc2-btn-ghost" style={{ padding: '6px 14px' }} onClick={() => setNum(num + 1)}>+</button>
           </div>
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <span onClick={() => add(0)}><Button label="加入购物车" variant="secondary" /></span>
             <span onClick={() => add(1)}><Button label="立即购买" variant="primary" /></span>
+            <ProductCollectButton productId={productId} shopId={shopId} />
           </div>
           {msg && <div style={{ marginTop: 12, color: msg.includes('已加入') ? '#1a9e54' : '#e1251b' }}>{msg}</div>}
         </div>
@@ -99,6 +106,7 @@ export default function ProductDetail({ data }: { data: any }) {
             : d.html ? <div key={i} dangerouslySetInnerHTML={{ __html: d.html }} /> : null)}
         {!data?.descArr?.length && <div className="pc2-empty">暂无详情</div>}
       </section>
+      <ProductComments productId={productId} shopId={shopId} />
     </div>
   );
 }

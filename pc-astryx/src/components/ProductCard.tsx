@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { money } from '@/lib/api';
+import { productHref } from '@/lib/seo-canonical';
 
 export interface ProductLike {
   productId?: number; id?: number; productName?: string; name?: string;
@@ -23,7 +24,7 @@ export function productPrice(p: ProductLike): number {
 export default function ProductCard({ p }: { p: ProductLike }) {
   const pic = productPic(p);
   return (
-    <Link href={`/product/${productId(p)}`} className="pc2-card">
+    <Link href={productHref(p as any) || `/product/${productId(p)}`} className="pc2-card">
       {pic ? <img src={pic} alt={productName(p)} loading="lazy" /> : <div style={{ aspectRatio: '1', background: '#fafafa' }} />}
       <div className="pc2-card-body">
         <div className="pc2-card-name">{productName(p)}</div>
