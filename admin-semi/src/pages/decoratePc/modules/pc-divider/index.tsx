@@ -10,8 +10,8 @@ const def: ModuleDef = {
     { kind: 'radio', key: 'lineType', label: '分割类型', options: [{ label: '空白', value: 1 }, { label: '分割线', value: 2 }] },
     { kind: 'radio', key: 'lineStyle', label: '选择样式', options: [{ label: '实线', value: 1 }, { label: '虚线', value: 2 }, { label: '点状线', value: 3 }] },
     // 原版：组件高度在扩展设置顶部（无分组标题），容器设置标题之后才是一般容器项
-    { kind: 'slider', key: 'frame.itemHeight', label: '组件高度', min: 0, max: 100 },
-    ...containerFields().map((f, index) => (index === 0 ? { ...f, section: '容器设置' } : f)),
+    { kind: 'slider', key: 'frame.itemHeight', label: '组件高度', min: 0, max: 100, section: '组件样式' },
+    ...containerFields(),
   ],
   summary: (m) => (Number(m.lineType) === 1 ? tl('空白') : '分割线'),
 };

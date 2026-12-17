@@ -15,7 +15,7 @@ const def: ModuleDef = {
     ...containerFields(),
     // 组件高度：线上老数据无 frame.boxHeight，缺省显示 328（与前台 CSS 固定值一致）。
     // pc-semi 的 CategoryNav 同步改为读取 frame.boxHeight，避免「后台可改、C 端不跟随」。
-    { kind: 'slider', key: 'frame.boxHeight', label: '组件高度', min: 200, max: 600, defaultValue: 328 },
+    { kind: 'slider', key: 'frame.boxHeight', label: '组件高度', min: 200, max: 600, defaultValue: 328 , section: '组件样式' },
   ],
   summary: (m) => `${getPath(m, 'title.titleText') || m.titleName || ''} · 每屏 ${m.displayNum}`,
 };

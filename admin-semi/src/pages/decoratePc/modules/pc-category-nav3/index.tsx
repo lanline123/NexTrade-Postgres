@@ -18,7 +18,7 @@ const def: ModuleDef = {
     // 扩展设置：frame.* 自动归入「扩展设置」Tab。前台/预览均读取 frame.boxHeight 与容器边距，
     // 此前编辑器无入口，线上 10023 的 boxHeight=300 只能在数据层修改。
     // 模块已有独立的「模块背景颜色」（前台 backgroundColor 优先于 frame.backgroundColor），容器背景色不再重复。
-    { kind: 'slider', key: 'frame.boxHeight', label: '组件高度', min: 200, max: 600, defaultValue: 352 },
+    { kind: 'slider', key: 'frame.boxHeight', label: '组件高度', min: 200, max: 600, defaultValue: 352 , section: '组件样式' },
     ...containerFields().filter((f) => f.key !== 'frame.backgroundColor'),
   ],
   summary: (m) => `${getPath(m, 'title.titleText') || m.titleText || ''} · ${((m.picList || []) as PicItem[]).length} 卡`,

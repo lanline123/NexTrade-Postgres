@@ -365,15 +365,20 @@ export function setPath(obj: Record<string, any>, path: string, value: unknown):
   return clone;
 }
 
+/**
+ * 容器（frame）字段集：与 H5 编辑器 FrameSettingsField 同分组同文案——
+ * 「模块外观」（背景颜色/模块圆角）+「内外间距」（内边距/左右·上·下外边距），
+ * section 驱动面板分组卡，禁止再退回单张「容器设置/外边距」卡平铺。
+ */
 export const containerFields = (opts: { showInnerPadding?: boolean } = {}): SettingFieldDef[] => [
-  { kind: 'color', key: 'frame.backgroundColor', label: '背景颜色', resetValue: '#ffffff' },
-  { kind: 'slider', key: 'frame.boxRadius', label: '容器圆角', max: 30 },
-  { kind: 'slider', key: 'frame.boxPadding', label: '左右边距', max: 30 },
-  { kind: 'slider', key: 'frame.boxPaddingTop', label: '上边距', max: 30 },
-  { kind: 'slider', key: 'frame.boxPaddingBottom', label: '下边距', max: 30 },
+  { kind: 'color', key: 'frame.backgroundColor', label: '背景颜色', resetValue: '#ffffff', section: '模块外观' },
+  { kind: 'slider', key: 'frame.boxRadius', label: '模块圆角', max: 30, section: '模块外观' },
   ...(opts.showInnerPadding
-    ? [{ kind: 'slider' as const, key: 'frame.leftAndRightPadding', label: '左右内边距', max: 30 }]
+    ? [{ kind: 'slider' as const, key: 'frame.leftAndRightPadding', label: '左右内边距', max: 30, section: '内外间距' }]
     : []),
+  { kind: 'slider', key: 'frame.boxPadding', label: '左右外边距', max: 30, section: '内外间距' },
+  { kind: 'slider', key: 'frame.boxPaddingTop', label: '上外边距', max: 30, section: '内外间距' },
+  { kind: 'slider', key: 'frame.boxPaddingBottom', label: '下外边距', max: 30, section: '内外间距' },
 ];
 
 /** 购买按钮统一枚举选项（与 pc-semi 前台 lib/buy-style 的 BUY_BUTTON_OPTIONS 同表）。 */
@@ -451,38 +456,38 @@ export const titleFields = (opts: {
     showMoreOn(m) && (!opts.moreType || Number(getPath(m, at('moreType'))) !== 2);
   const descVisible = (m: Record<string, any>) => showTitleOn(m) && Boolean(getPath(m, at('descText')));
   return [
-    { kind: 'switch', key: at('showTitle'), label: '显示标题' },
-    { kind: 'radio', key: at('titleStyle'), label: '标题样式', options: [{ label: '样式一', value: 1 }, { label: '样式二', value: 2 }, { label: '样式三', value: 3 }], showIf: showTitleOn },
-    { kind: 'radio', key: at('titleAlign'), label: '标题对齐', options: [{ label: '左对齐', value: 1 }, { label: '居中', value: 2 }, { label: '右对齐', value: 3 }], showIf: showTitleOn },
-    { kind: 'slider', key: at('titleFontSize'), label: '标题字号', min: 12, max: 48, defaultValue: 18, showIf: showTitleOn },
-    { kind: 'input', key: at('titleText'), label: '标题内容', showIf: showTitleOn },
-    { kind: 'color', key: at('titleColor'), label: '标题颜色', resetValue: '#2a3145', showIf: showTitleOn },
-    { kind: 'input', key: at('descText'), label: '描述内容', showIf: showTitleOn },
-    { kind: 'color', key: at('descColor'), label: '描述颜色', resetValue: '#aaaaaa', showIf: showTitleOn },
-    { kind: 'slider', key: at('descFontSize'), label: '描述字号', min: 10, max: 32, defaultValue: 13, showIf: descVisible },
-    { kind: 'radio', key: at('descLayout'), label: '描述排版', options: [{ label: '跟随标题后', value: 1 }, { label: '另起一行', value: 2 }], showIf: descVisible },
-    { kind: 'color', key: at('titleBackground'), label: '背景颜色', showIf: showTitleOn },
-    { kind: 'slider', key: at('titleRadius'), label: '标题圆角', max: 30, showIf: showTitleOn },
+    { kind: 'switch', key: at('showTitle'), label: '显示标题', section: '显示标题栏' },
+    { kind: 'radio', key: at('titleStyle'), label: '标题风格', section: '标题样式', options: [{ label: '样式一', value: 1 }, { label: '样式二', value: 2 }, { label: '样式三', value: 3 }], showIf: showTitleOn },
+    { kind: 'radio', key: at('titleAlign'), label: '标题位置', section: '标题样式', options: [{ label: '左对齐', value: 1 }, { label: '居中', value: 2 }, { label: '右对齐', value: 3 }], showIf: showTitleOn },
+    { kind: 'slider', key: at('titleFontSize'), label: '标题字号', section: '标题样式', min: 12, max: 48, defaultValue: 18, showIf: showTitleOn },
+    { kind: 'input', key: at('titleText'), label: '标题', section: '显示标题栏', showIf: showTitleOn },
+    { kind: 'color', key: at('titleColor'), label: '标题颜色', section: '标题样式', resetValue: '#2a3145', showIf: showTitleOn },
+    { kind: 'input', key: at('descText'), label: '描述', section: '显示标题栏', showIf: showTitleOn },
+    { kind: 'color', key: at('descColor'), label: '描述颜色', section: '标题样式', resetValue: '#aaaaaa', showIf: showTitleOn },
+    { kind: 'slider', key: at('descFontSize'), label: '描述字号', section: '标题样式', min: 10, max: 32, defaultValue: 13, showIf: descVisible },
+    { kind: 'radio', key: at('descLayout'), label: '描述排版', section: '标题样式', options: [{ label: '跟随标题后', value: 1 }, { label: '另起一行', value: 2 }], showIf: descVisible },
+    { kind: 'color', key: at('titleBackground'), label: '背景颜色', section: '标题样式', showIf: showTitleOn },
+    { kind: 'slider', key: at('titleRadius'), label: '标题圆角', section: '标题样式', max: 30, showIf: showTitleOn },
     // 标题左右边距：0 = 紧贴模块最左/最右；默认 10 与旧样式一致；上限 60（比通用 30 更宽，便于大留白）
-    { kind: 'slider', key: at('titlePaddingLeft'), label: '标题左边距', max: 60, defaultValue: 10, showIf: showTitleOn },
-    { kind: 'slider', key: at('titlePaddingRight'), label: '标题右边距', max: 60, defaultValue: 10, showIf: showTitleOn },
+    { kind: 'slider', key: at('titlePaddingLeft'), label: '标题左边距', section: '标题样式', max: 60, defaultValue: 10, showIf: showTitleOn },
+    { kind: 'slider', key: at('titlePaddingRight'), label: '标题右边距', section: '标题样式', max: 60, defaultValue: 10, showIf: showTitleOn },
     ...(opts.verticalPadding
       ? [
-          { kind: 'slider' as const, key: at('titlePaddingTop'), label: '标题上边距', max: 60 },
-          { kind: 'slider' as const, key: at('titlePaddingBottom'), label: '标题下边距', max: 60 },
+          { kind: 'slider' as const, key: at('titlePaddingTop'), label: '标题上边距', max: 60, section: '标题样式' },
+          { kind: 'slider' as const, key: at('titlePaddingBottom'), label: '标题下边距', max: 60, section: '标题样式' },
         ]
       : []),
-    { kind: 'switch', key: at('showMore'), label: opts.moreType ? tl('显示右侧内容') : '显示更多链接', showIf: showTitleOn },
+    { kind: 'switch', key: at('showMore'), label: opts.moreType ? tl('显示右侧内容') : '显示更多链接', section: '更多链接', showIf: showTitleOn },
     ...(opts.moreType
       ? [
-          { kind: 'radio' as const, key: at('moreType'), label: '右侧内容', options: [{ label: '显示更多', value: 1 }, { label: '显示倒计时', value: 2 }], showIf: showMoreOn },
-          { kind: 'input' as const, key: at('countdownLabel'), label: '前缀文字', showIf: countdownMode },
+          { kind: 'radio' as const, key: at('moreType'), label: '右侧内容', section: '更多链接', options: [{ label: '显示更多', value: 1 }, { label: '显示倒计时', value: 2 }], showIf: showMoreOn },
+          { kind: 'input' as const, key: at('countdownLabel'), label: '前缀文字', section: '更多链接', showIf: countdownMode },
         ]
       : []),
-    { kind: 'input', key: at('moreLink.title'), label: '链接文字', showIf: linkMode },
-    { kind: 'color', key: at('moreColor'), label: opts.moreType ? tl('文字颜色') : '链接颜色', resetValue: moreColorDefault, showIf: countdownMode },
-    { kind: 'color', key: at('moreColor'), label: '链接颜色', resetValue: moreColorDefault, showIf: (m) => linkMode(m) && (!opts.moreType || Number(getPath(m, at('moreType'))) !== 2) },
-    { kind: 'link', key: at('moreLink'), label: '链接地址', showIf: linkMode },
+    { kind: 'input', key: at('moreLink.title'), label: '链接文字', section: '更多链接', showIf: linkMode },
+    { kind: 'color', key: at('moreColor'), label: opts.moreType ? tl('文字颜色') : '链接颜色', section: '更多链接', resetValue: moreColorDefault, showIf: countdownMode },
+    { kind: 'color', key: at('moreColor'), label: '链接颜色', section: '更多链接', resetValue: moreColorDefault, showIf: (m) => linkMode(m) && (!opts.moreType || Number(getPath(m, at('moreType'))) !== 2) },
+    { kind: 'link', key: at('moreLink'), label: '跳转链接', section: '更多链接', showIf: linkMode },
   ];
 };
 

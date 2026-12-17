@@ -46,12 +46,10 @@ const def: ModuleDef = {
     { kind: 'slider', key: 'imgPadding', label: '图片边距', max: 30 },
     { kind: 'radio', key: 'picRadioStyle', label: '图片边角', options: [{ label: '直角', value: 1 }, { label: '圆角', value: 2 }] },
     { kind: 'title', key: 'title', label: '标题设置', titleHideMoreType: true },
-    { kind: 'radio', key: 'isFluxWidth', label: '是否通宽排版', options: [{ label: '是', value: 1 }, { label: '否', value: 0 }], extend: true },
+    { kind: 'radio', key: 'isFluxWidth', label: '是否通宽排版', options: [{ label: '是', value: 1 }, { label: '否', value: 0 }], extend: true, section: '组件样式' },
     // 原版 ModuleContainerSettings hide-horizontal-spacing：通宽排版时隐藏"左右边距"
-    ...containerFields().map((f, index) => ({
-      ...(f.key === 'frame.boxPadding' ? { ...f, showIf: (m: Record<string, any>) => Number(m.isFluxWidth) !== 1 } : f),
-      ...(index === 0 ? { section: '容器设置' } : {}),
-    })),
+    ...containerFields().map((f) =>
+      f.key === 'frame.boxPadding' ? { ...f, showIf: (m: Record<string, any>) => Number(m.isFluxWidth) !== 1 } : f),
   ],
   summary: (m) => `模板${m.picType} · ${((m.picList || []) as PicItem[]).length} 图`,
 };

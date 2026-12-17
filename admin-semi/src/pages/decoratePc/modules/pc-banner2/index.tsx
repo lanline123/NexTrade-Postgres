@@ -17,7 +17,7 @@ const def: ModuleDef = {
     { kind: 'picList', key: 'picList', label: '轮播图', hint: '可拖拽排序，建议尺寸 1264*280' },
     // 组件高度：原版无此设置（高度跟随图片比例），按用户要求新增。
     // 0 = 跟随图片比例自适应（线上老数据无 frame.boxHeight，默认即 0）。
-    { kind: 'slider', key: 'frame.boxHeight', label: '组件高度', min: 0, max: 600, defaultValue: 0, hint: '0 = 高度跟随图片比例自适应' },
+    { kind: 'slider', key: 'frame.boxHeight', label: '组件高度', min: 0, max: 600, defaultValue: 0, hint: '0 = 高度跟随图片比例自适应' , section: '组件样式' },
     ...containerFields(),
   ],
   summary: (m) => `${((m.picList || []) as PicItem[]).length} 图`,

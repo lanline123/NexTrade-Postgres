@@ -30,12 +30,12 @@ const def: ModuleDef = {
     ...buyBtnFields(),
     // 原版顺序：模板/类型/活动/卡片/边距在前，标题设置位于内容设置末尾
     { kind: 'title', key: 'title', label: '标题设置' },
-    { kind: 'color', key: 'backgroundColor', label: '背景颜色', resetValue: '#ffffff', extend: true },
-    { kind: 'slider', key: 'boxRadius', label: '圆角', max: 30, extend: true },
-    { kind: 'slider', key: 'innerPadding', label: '内边距', max: 30, extend: true },
-    { kind: 'slider', key: 'boxPadding', label: '左右边距', max: 30, extend: true },
-    { kind: 'slider', key: 'boxPaddingTop', label: '上边距', max: 30, extend: true },
-    { kind: 'slider', key: 'boxPaddingBottom', label: '下边距', max: 30, extend: true },
+    { kind: 'color', key: 'backgroundColor', label: '背景颜色', resetValue: '#ffffff', extend: true, section: '模块外观' },
+    { kind: 'slider', key: 'boxRadius', label: '模块圆角', max: 30, extend: true, section: '模块外观' },
+    { kind: 'slider', key: 'innerPadding', label: '内边距', max: 30, extend: true, section: '内外间距' },
+    { kind: 'slider', key: 'boxPadding', label: '左右外边距', max: 30, extend: true, section: '内外间距' },
+    { kind: 'slider', key: 'boxPaddingTop', label: '上外边距', max: 30, extend: true, section: '内外间距' },
+    { kind: 'slider', key: 'boxPaddingBottom', label: '下外边距', max: 30, extend: true, section: '内外间距' },
   ],
   summary: (m) => (m.grouponActivityItem ? m.grouponActivityItem.name : '未选择活动'),
 };

@@ -10,7 +10,7 @@
  * - 加载: GET decorate/decorate/detail?id&decorateType=2&localeId=0&parentId=0
  * - 保存: POST decorate/decorate/saveDraft | publish  body {id, decorateType:2, pageType:1, localeId:0, parentId:0, data}
  */
-import { Component, useEffect, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Fragment, useEffect, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from 'react';
 import {
   Button,
   ColorPicker,
@@ -3485,27 +3485,6 @@ function ModuleSettingsPanel({
     : def.settings;
   const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'buyBtnStyle']);
   const contentTabLabel = def.type === 'pc-product-group' ? t('商品设置') : '内容设置';
-  const EXTEND_TITLES: Record<string, string> = {
-    // pc-banner2：原版为「外边距」，新增「组件高度」后改「容器设置」（与分类导航3 同款，组件高度在标题下第一项）
-    'pc-banner2': '容器设置',
-    'pc-group-banner': '外边距',
-    'pc-category-nav': '外边距',
-    'pc-category-nav3': '容器设置',
-    'pc-home-coupon': '容器设置',
-    'pc-home-groupon': '容器设置',
-    'pc-home-hero': '外边距',
-    'pc-home-quick-nav': '容器设置',
-    'pc-home-seckill': '外边距',
-    'pc-image-hotarea': '容器设置',
-    'pc-image-nav': '容器设置',
-    'pc-image-square-ad': '容器设置',
-    'pc-notice': '容器设置',
-    'pc-product': '容器设置',
-    'pc-recommend-product': '外边距',
-    'pc-spacer': '外边距',
-    'pc-title-ad': '容器设置',
-  };
-  const extendTitle = EXTEND_TITLES[def.type];
   const resetModuleToDefaults = async () => {
     // 重置同新建：演示商品先真实化（用户口径 2026-11-21），不把编造商品带回页面
     const fresh = JSON.parse(JSON.stringify(def.defaults()));
@@ -3517,10 +3496,7 @@ function ModuleSettingsPanel({
     'pc-group-banner': '添加分组Banner轮播大图',
     'pc-home-quick-nav': '内容设置',
     'pc-category-nav3': '内容设置',
-    'pc-home-groupon': '标题设置',
-    'pc-home-seckill': '标题设置',
     'pc-product-group': '内容设置',
-    'pc-title-ad': '标题设置',
   };
   const contentTitle = CONTENT_TITLES[def.type];
 
@@ -3554,7 +3530,7 @@ function ModuleSettingsPanel({
         {(() => {
           // 与 H5 编辑器同口径：字段按 section 收进共享 Section 分组卡，
           // 不再逐项直出（模块样式等一组字段在一张卡内呈现）。
-          type Group = { title: string | null; nodes: ReactNode[] };
+          type Group = { title: string | null; nodes: ReactNode[]; bare?: boolean };
           const groups: Group[] = [];
           const pushGroup = (title: string | null) => {
             const g: Group = { title, nodes: [] };
@@ -3562,8 +3538,9 @@ function ModuleSettingsPanel({
             return g;
           };
           let current: Group | null = null;
-          const headTitle = tabbed && activeTab === 'extend' ? extendTitle
-            : ((tabbed && activeTab === 'content') || !tabbed) ? contentTitle : undefined;
+          // 扩展页不再套单张「容器设置/外边距」头卡：frame 字段自带
+          // 模块外观/内外间距 section（与 H5 FrameSettingsField 同口径）。
+          const headTitle = ((tabbed && activeTab === 'content') || !tabbed) ? contentTitle : undefined;
           if (headTitle) current = pushGroup(headTitle);
           let lastSection: string | null = null;
           visibleSettings.forEach((field) => {
@@ -3577,7 +3554,12 @@ function ModuleSettingsPanel({
             if (sectionList.length) lastSection = sectionList[sectionList.length - 1];
             const isSection = field.kind === 'title' || field.kind === 'container';
             if (isSection) {
-              const g = field.hideSection ? (current ?? pushGroup(null)) : pushGroup(field.label);
+              // 标题设置与 H5 一致单独成卡组（显示标题栏/标题样式/更多链接），
+              // 不再套一层「标题设置」外卡平铺全部字段。
+              const g = field.kind === 'title'
+                ? { ...pushGroup(null), bare: true }
+                : field.hideSection ? (current ?? pushGroup(null)) : pushGroup(field.label);
+              if (field.kind === 'title') groups[groups.length - 1] = g;
               current = g;
               g.nodes.push(
                 <div key={field.key}>
@@ -3613,9 +3595,11 @@ function ModuleSettingsPanel({
           });
           return groups
             .filter((g) => g.nodes.length > 0)
-            .map((g, i) => g.title
-              ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
-              : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
+            .map((g, i) => g.bare
+              ? <Fragment key={`bare-${i}`}>{g.nodes}</Fragment>
+              : g.title
+                ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
+                : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
         })()}
         </div>
       </div>
@@ -5093,16 +5077,42 @@ function FieldControl({
       const titleData = (value && typeof value === 'object' ? value : standardTitle()) as Record<string, any>;
       // rootKey:'' —— fields 的 key 与 showIf 都基于「标题对象本身」，与下面 data={titleData} 一致。
       // 不要再套 title. 前缀，否则 showIf 恒 false、标题子项全部隐藏。
+      // 分组与 H5 TitleSettingsField 一致：显示标题栏 / 标题样式 / 更多链接
+      // 三张独立卡，显示开关上卡头；PC 独有字段（字号/边距/倒计时等）保留在对应卡内。
+      const fields = titleFields({
+        rootKey: '',
+        moreType: !field.titleHideMoreType,
+        verticalPadding: !field.titleHideVerticalPadding,
+      });
+      const titleOn = Number(titleData.showTitle) === 1;
+      const moreOn = Number(titleData.showMore) === 1;
+      const cards: Array<{ title: string; action?: ReactNode; keys: (f: SettingFieldDef) => boolean }> = [
+        {
+          title: '显示标题栏',
+          action: <Switch aria-label={t('显示标题栏')} checked={titleOn} onChange={(v) => set({ ...titleData, showTitle: v ? 1 : 0 })} />,
+          keys: (f) => f.section === '显示标题栏' && f.key !== 'showTitle',
+        },
+        { title: '标题样式', keys: (f) => f.section === '标题样式' },
+        {
+          title: '更多链接',
+          action: <Switch aria-label={t('更多链接')} checked={moreOn} onChange={(v) => set({ ...titleData, showMore: v ? 1 : 0 })} />,
+          keys: (f) => f.section === '更多链接' && f.key !== 'showMore',
+        },
+      ];
       return (
-        <SettingsFieldRows
-          fields={titleFields({
-            rootKey: '',
-            moreType: !field.titleHideMoreType,
-            verticalPadding: !field.titleHideVerticalPadding,
+        <>
+          {cards.map((card) => {
+            const rows = fields.filter(card.keys);
+            if (card.title !== '显示标题栏' && !titleOn) return null;
+            return (
+              <Section key={card.title} title={card.title} action={card.action}>
+                {titleOn
+                  ? <SettingsFieldRows fields={rows} data={titleData} onChange={(next) => set(next)} />
+                  : <p className="ad-hint" style={{ margin: 0 }}>{t('开启后可设置标题、描述和更多链接。')}</p>}
+              </Section>
+            );
           })}
-          data={titleData}
-          onChange={(next) => set(next)}
-        />
+        </>
       );
     }
     case 'container': {
