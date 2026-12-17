@@ -7,17 +7,22 @@ import { shopCollection } from "@/api/shop/shop";
 import { getStoreDetail } from "@/api/store/store";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import type { ModuleStyle, ModuleContentStyle } from "@/types/decorate/decorate.d";
-import { designPxToRpx, formatCommonStyle } from "@/components/modules";
+import { rpxToStyleLength } from "@/utils/styleLength";
+import { formatCommonStyle } from "@/components/modules";
 import { useRegionStore } from "@/store/region";
 import type { StoreSearchParams, StoreSearchProduct, StoreSearchRecord } from "@/types/search/storeSearch";
-import { redirect, staticResource } from "@/utils";
+import { redirect } from "@/utils";
 import { formatPadZero, imageFormat, productImage } from "@/utils/format";
 import { t } from "@/utils/i18n";
 
 import "./index.scss";
 
+// Taro H5 的对象样式不能直接使用 rpx。
+const lengthFor = (px: number) => rpxToStyleLength(px * 2);
+
 interface Props {
     module: any;
+    editorPreview?: boolean;
     moduleIndex?: number;
     index?: number;
     shopId?: number;
@@ -26,6 +31,7 @@ interface Props {
 /** 标题样式组（subTitle / storeTitleStyle 共用形状，对齐编辑器 SubTitleSettingsField） */
 interface TitleStyle {
     showTitle?: number;
+    titleText?: string;
     titleColor?: string;
     titleFontSize?: number;
     titleFontBold?: number;
@@ -135,21 +141,15 @@ const formatScore = (shopStar: unknown): string => {
 
 /**
  * 门店导航装修模块（type=storeNav）。
- * 契约以原版编辑器 mobilePro/storeNav（index.ts/types.ts）为准，布局对齐
- * 编辑器 Preview（样式一）与原版 uniapp 门店聚合卡 storeSearchCard（样式二）：
- * - 样式一：标题行（固定文案「附近门店」，subTitle 控样式与显隐）+ 门店列表
- *   （68px Logo、店名、评分、地址、距离胶囊）；
- * - 样式二：门店卡（星级标签/店名/关注钮、评分/起送/配送费/距离 meta 行）
- *   + 每店商品横滑行（名称/价格受开关控制）。
  * 取数统一走门店聚合通道 getStoreProduct（o2o/storeSearch/getStoreProduct，
  * 与搜索页门店样式同一接口）：自动模式按 storeNum（钳制 1~20）拉取；
  * 指定模式传 shopIds 按 storeList 顺序回排，接口未返回的门店再用
  * getStoreDetail 按 shopId 补拉详情，仍补不到就只渲染 storeList 原始条目
  * （shopId/shopTitle/shopLogo），不编造评分/距离/商品。
  * 关注钮走真实收藏接口 shopCollection（原版卡片同口径）。
- * 无门店数据（加载中/接口空/指定列表为空）时整模块不渲染（与邻居模块一致）。
+ * 无数据时仅编辑器显示占位，前台隐藏。
  */
-export default function StoreNav({ module }: Props) {
+export default function StoreNav({ module, editorPreview }: Props) {
     const d = useMemo<StoreNavData>(() => {
         const raw: Record<string, any> =
             module?.data && typeof module.data === "object" ? { ...module, ...module.data } : { ...(module ?? {}) };
@@ -278,11 +278,14 @@ export default function StoreNav({ module }: Props) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [d.storeSource, d.storeNum, assignIdsKey]);
 
-    if (!stores || stores.length === 0) return null;
+    if (!stores?.length && !editorPreview) return null;
+    const rows = stores ?? [];
+    const emptyMessage = stores === null ? t("加载中…")
+        : d.storeSource === 2 && !d.storeList.length ? t("请在右侧选择门店") : t("暂无门店数据");
 
     const sts = d.storeTitleStyle;
     const storeTitleStyle: CSSProperties = {
-        fontSize: designPxToRpx(sts.titleFontSize ?? 14),
+        fontSize: lengthFor(sts.titleFontSize ?? 14),
         color: sts.titleColor || "#1a1a1a",
         fontWeight: sts.titleFontBold ?? 700
     };
@@ -292,10 +295,10 @@ export default function StoreNav({ module }: Props) {
 
     const boxBase = (index: number): CSSProperties => ({
         backgroundColor: d.storeBackgroundColor || "#ffffff",
-        padding: `${designPxToRpx(d.storePaddingY)} ${designPxToRpx(d.storePaddingX)}`,
-        borderRadius: designPxToRpx(d.storeRadius),
+        padding: `${lengthFor(d.storePaddingY)} ${lengthFor(d.storePaddingX)}`,
+        borderRadius: lengthFor(d.storeRadius),
         overflow: "hidden",
-        ...(index > 0 ? { marginTop: designPxToRpx(d.storeGap) } : {})
+        ...(index > 0 ? { marginTop: lengthFor(d.storeGap) } : {})
     });
 
     const toStore = (shopId: number) => {
@@ -325,48 +328,50 @@ export default function StoreNav({ module }: Props) {
         }
     };
 
+    const logo = (store: StoreSearchRecord) => (
+        <View className="store-nav__logo">
+            {store.shopLogo ? <Image src={imageFormat(store.shopLogo)} mode="aspectFill" /> :
+                <Text>{Array.from(store.shopTitle || t("店"))[0]}</Text>}
+        </View>
+    );
+
     const renderStyleOne = () => (
         <View className="store-nav__style-one">
             {Number(d.subTitle.showTitle ?? 1) !== 0 ? (
                 <View
                     className="store-nav__header"
-                    style={{ padding: `${designPxToRpx(d.titlePaddingY)} ${designPxToRpx(d.titlePaddingX)}` }}
+                    style={{ padding: `${lengthFor(d.titlePaddingY)} ${lengthFor(d.titlePaddingX)}` }}
                 >
+                    <View className="store-nav__pin" />
                     <Text
-                        className="store-nav__header-title"
+                        className="store-nav__header-title store-nav__line1"
                         style={commonStyle.moduleSubTitle.textFontSize + commonStyle.moduleSubTitle.textColor + commonStyle.moduleSubTitle.textBlod}
                     >
-                        {t("附近门店")}
+                        {String(d.subTitle.titleText ?? "").trim() || t("附近门店")}
                     </Text>
-                    <View className="store-nav__header-more">
-                        <Text>{t("更多")}</Text>
-                        <Text className="store-nav__header-more-arrow">›</Text>
-                    </View>
+                    {rows.length > 0 && <Text className="store-nav__count">{rows.length} {t("家")}</Text>}
                 </View>
             ) : null}
             <View>
-                {stores.map((store, index) => {
+                {rows.map((store, index) => {
                     const score = showRating ? formatScore(store.shopStar) : "";
-                    const distance = formatDistance(store.distance, hasLocation);
+                    const distance = d.showDistance === 1 ? formatDistance(store.distance, hasLocation) : "";
                     return (
                         <View key={store.shopId ?? index} className="store-nav__list-item" style={boxBase(index)} onClick={() => toStore(Number(store.shopId))}>
-                            <View className="store-nav__list-logo">
-                                {store.shopLogo ? <Image src={imageFormat(store.shopLogo)} mode="aspectFit" /> : null}
-                            </View>
+                            {logo(store)}
                             <View className="store-nav__list-main">
-                                {showStoreTitle ? (
-                                    <Text className="store-nav__shop-title store-nav__line1" style={storeTitleStyle}>
-                                        {store.shopTitle || ""}
-                                    </Text>
-                                ) : null}
-                                {score ? <Text className="store-nav__list-score">{score}</Text> : null}
-                                {store.address || distance ? (
-                                    <View className="store-nav__list-address-row">
-                                        <Text className="store-nav__list-address store-nav__line1">{store.address || ""}</Text>
-                                        {distance ? <Text className="store-nav__distance-pill">{distance}</Text> : null}
+                                {showStoreTitle && <Text className="store-nav__shop-title store-nav__line1" style={storeTitleStyle}>
+                                    {store.shopTitle}
+                                </Text>}
+                                {(score || distance) && (
+                                    <View className="store-nav__meta-row">
+                                        {score && <Text className="store-nav__star">★ {score}</Text>}
+                                        {distance && <Text className="store-nav__distance">{distance}</Text>}
                                     </View>
-                                ) : null}
+                                )}
+                                {store.address && <Text className="store-nav__address store-nav__line1">{store.address}</Text>}
                             </View>
+                            <View className="store-nav__arrow" />
                         </View>
                     );
                 })}
@@ -376,9 +381,9 @@ export default function StoreNav({ module }: Props) {
 
     const renderStyleTwo = () => (
         <View className="store-nav__style-two">
-            {stores.map((store, index) => {
+            {rows.map((store, index) => {
                 const score = showRating ? formatScore(store.shopStar) : "";
-                const distance = formatDistance(store.distance, hasLocation);
+                const distance = d.showDistance === 1 ? formatDistance(store.distance, hasLocation) : "";
                 const isCollect = collectOverrides[Number(store.shopId)] ?? Boolean(store.collectShop);
                 const products: StoreSearchProduct[] = Array.isArray(store.productList) ? store.productList : [];
                 // 起送/配送费仅在门店开启同城配送时展示（原版 storeSearchCard 口径）
@@ -389,19 +394,9 @@ export default function StoreNav({ module }: Props) {
                 return (
                     <View key={store.shopId ?? index} className="store-nav__card" style={boxBase(index)} onClick={() => toStore(Number(store.shopId))}>
                         <View className="store-nav__card-header">
-                            <View className="store-nav__card-logo">
-                                {store.shopLogo ? <Image src={imageFormat(store.shopLogo)} mode="aspectFill" /> : null}
-                            </View>
+                            {logo(store)}
                             <View className="store-nav__card-main">
                                 <View className="store-nav__title-row">
-                                    {showRating ? (
-                                        <View
-                                            className="store-nav__tag"
-                                            style={{ backgroundImage: `url(${staticResource("store/tag-bg.png")})` }}
-                                        >
-                                            <Text>{t("星级门店")}</Text>
-                                        </View>
-                                    ) : null}
                                     {showStoreTitle ? (
                                         <Text className="store-nav__shop-title store-nav__line1" style={storeTitleStyle}>
                                             {store.shopTitle || ""}
@@ -419,15 +414,15 @@ export default function StoreNav({ module }: Props) {
                                     ) : null}
                                 </View>
                                 <View className="store-nav__meta-row">
-                                    {score ? <Text className="store-nav__star">{score}{t("分")}</Text> : null}
+                                    {score ? <Text className="store-nav__star">★ {score}</Text> : null}
                                     {showMinOrder ? (
                                         <View className="store-nav__meta-item store-nav__meta-price">
                                             <Text>{t("起送")}</Text>
                                             <FormatPrice
                                                 priceData={store.minOrderAmount as any}
-                                                fontStyle={{ fontSize: "22rpx", color: "#999" }}
-                                                currencyStyle={{ fontSize: "22rpx", color: "#999" }}
-                                                decimalsStyle={{ fontSize: "22rpx", color: "#999" }}
+                                                fontStyle={{ fontSize: "22rpx", color: "#697383" }}
+                                                currencyStyle={{ fontSize: "22rpx", color: "#697383" }}
+                                                decimalsStyle={{ fontSize: "22rpx", color: "#697383" }}
                                             />
                                         </View>
                                     ) : null}
@@ -439,16 +434,16 @@ export default function StoreNav({ module }: Props) {
                                                 <Text>{t("配送费")}</Text>
                                                 <FormatPrice
                                                     priceData={store.deliveryFee as any}
-                                                    fontStyle={{ fontSize: "22rpx", color: "#999" }}
-                                                    currencyStyle={{ fontSize: "22rpx", color: "#999" }}
-                                                    decimalsStyle={{ fontSize: "22rpx", color: "#999" }}
+                                                    fontStyle={{ fontSize: "22rpx", color: "#697383" }}
+                                                    currencyStyle={{ fontSize: "22rpx", color: "#697383" }}
+                                                    decimalsStyle={{ fontSize: "22rpx", color: "#697383" }}
                                                 />
                                             </View>
                                         )
                                     ) : null}
-                                    {d.showDistance === 1 && distance ? (
-                                        <Text className="store-nav__meta-item">
-                                            {t("距离")} {distance}
+                                    {distance ? (
+                                        <Text className="store-nav__distance">
+                                            {distance}
                                         </Text>
                                     ) : null}
                                 </View>
@@ -456,9 +451,11 @@ export default function StoreNav({ module }: Props) {
                         </View>
                         {products.length > 0 ? (
                             <ScrollView className="store-nav__product-scroll" scrollX>
-                                <View className="store-nav__product-row" style={{ columnGap: designPxToRpx(d.productGap) }}>
+                                <View className="store-nav__product-row" style={{ columnGap: lengthFor(d.productGap) }}>
                                     {products.map((item) => (
-                                        <View key={item.productId} className="store-nav__product-item" onClick={(e) => toProduct(e, item, Number(store.shopId))}>
+                                        <View key={item.productId} className="store-nav__product-item"
+                                            style={{ width: `calc(25% - ${lengthFor(d.productGap * 0.75)})` }}
+                                            onClick={(e) => toProduct(e, item, Number(store.shopId))}>
                                             <View className="store-nav__product-image">
                                                 <Image src={productImage(item as any)} mode="aspectFill" />
                                             </View>
@@ -506,6 +503,12 @@ export default function StoreNav({ module }: Props) {
                 }
             >
                 {d.storeStyle === 2 ? renderStyleTwo() : renderStyleOne()}
+                {!rows.length && (
+                    <View className="store-nav__empty">
+                        <View className="store-nav__empty-icon" />
+                        <Text>{emptyMessage}</Text>
+                    </View>
+                )}
             </View>
         </View>
     );

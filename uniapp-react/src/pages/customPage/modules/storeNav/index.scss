@@ -1,10 +1,7 @@
-/* 门店导航（storeNav）：样式一列表 / 样式二门店卡，尺寸对齐编辑器 Preview.css
-   单位口径（2026-11-21 修复）：Preview.css 的 px 是 375 宽画布的设计 px（原版编辑器
-   Preview.vue 注释明载「按 375 宽画布做 rpx -> px 折算」，原版移动端 storeSearchCard
-   的同元素尺寸恰为其 2 倍 rpx）。本文件原误写 px 字面量，经 pxtransform /40 转 rem 后
-   在 375 屏实际渲染减半；现全量按 设计px×2 改写为 rpx，与预览面逐项对齐。 */
+/* 375 设计稿，尺寸与管理端预览保持 2rpx = 1px。 */
 .module-store-nav {
     .store-nav__line1 {
+        display: block;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
@@ -13,206 +10,158 @@
     .store-nav__line2 {
         display: -webkit-box;
         overflow: hidden;
-        text-overflow: ellipsis;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         white-space: normal;
     }
 
-    .store-nav__shop-title-flex {
-        flex: 1;
-    }
-
-    /* ---------- 样式一 ---------- */
-    .store-nav__header {
-        display: flex;
-        align-items: center;
-        border-bottom: 2rpx solid #f4f4f4;
-    }
-
-    .store-nav__header-title {
-        font-weight: 600;
-        font-size: 28rpx;
-        color: #1a1a1a;
-    }
-
-    .store-nav__header-more {
-        margin-left: auto;
-        display: flex;
-        align-items: center;
-        font-weight: 500;
-        font-size: 24rpx;
-        color: #2a2a2a;
-        column-gap: 4rpx;
-    }
-
-    .store-nav__list-item {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        column-gap: 24rpx;
-        box-sizing: border-box;
-    }
-
-    .store-nav__list-logo {
-        width: 136rpx;
-        height: 136rpx;
-        border-radius: 16rpx;
-        overflow: hidden;
-        background-color: #f5f5f5;
-        flex: none;
-
-        image {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-    }
-
-    .store-nav__list-main {
-        flex: 1;
-        min-height: 136rpx;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        padding-top: 4rpx;
-    }
-
-    .store-nav__list-score {
-        font-weight: 400;
-        font-size: 28rpx;
-        color: #1a1a1a;
-    }
-
-    .store-nav__list-address-row {
-        display: flex;
-        align-items: center;
-        column-gap: 40rpx;
-    }
-
-    .store-nav__list-address {
-        font-weight: 500;
-        font-size: 28rpx;
-        color: #1a1a1a;
-        flex: 1;
-        overflow: hidden;
-    }
-
-    .store-nav__distance-pill {
-        background: #f4f4f4;
-        font-size: 24rpx;
-        color: #666666;
-        border-radius: 1998rpx;
-        padding: 8rpx 12rpx;
-        flex: none;
-    }
-
-    /* ---------- 样式二 ---------- */
-    .store-nav__card-header {
-        display: flex;
-        align-items: flex-start;
-    }
-
-    .store-nav__card-logo {
-        flex: none;
-        width: 80rpx;
-        height: 80rpx;
-        border-radius: 50%;
-        overflow: hidden;
-        background-color: #f5f5f5;
-
-        image {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-    }
-
-    .store-nav__card-main {
-        flex: 1;
-        width: 0;
-        margin-left: 16rpx;
-    }
-
-    .store-nav__title-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        column-gap: 8rpx;
-    }
-
-    .store-nav__tag {
-        flex-shrink: 0;
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-        min-width: 106rpx;
-        height: 26rpx;
-        font-size: 16rpx;
-        color: #ffffff;
-        padding-left: 30rpx;
-        padding-right: 10rpx;
-        line-height: 26rpx;
-        box-sizing: border-box;
-    }
-
-    .store-nav__shop-title {
-        flex: 1;
-        width: 0;
-        line-height: 42rpx;
-    }
-
-    .store-nav__collect-btn {
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        height: 48rpx;
-        padding: 0 20rpx;
-        border-radius: 24rpx;
-        background-color: #ff4a1e;
-        color: #ffffff;
-
-        &--collected {
-            background-color: #f5f5f5;
-            color: #999999;
-        }
-    }
-
-    .store-nav__collect-text {
-        font-size: 22rpx;
-        line-height: 1;
-    }
-
-    .store-nav__meta-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        margin-top: 10rpx;
-        column-gap: 16rpx;
-        row-gap: 6rpx;
-    }
-
-    .store-nav__star {
-        font-weight: 600;
-        font-size: 22rpx;
-        color: #ff4a1e;
-    }
-
-    .store-nav__meta-item {
-        font-size: 22rpx;
-        color: #999999;
-    }
-
+    .store-nav__header,
+    .store-nav__list-item,
+    .store-nav__card-header,
+    .store-nav__title-row,
+    .store-nav__meta-row,
     .store-nav__meta-price {
         display: flex;
         align-items: center;
-        column-gap: 4rpx;
+    }
+
+    .store-nav__header {
+        gap: 16rpx;
+        margin-bottom: 12rpx;
+        line-height: 1.4;
+    }
+
+    .store-nav__pin {
+        flex: none;
+        width: 28rpx;
+        height: 28rpx;
+        margin: 0 4rpx 6rpx;
+        background: #ff582e;
+        border-radius: 50% 50% 50% 0;
+        transform: rotate(-45deg);
+
+        &::after {
+            content: "";
+            display: block;
+            margin: 9rpx;
+            height: 10rpx;
+            background: white;
+            border-radius: 50%;
+        }
+    }
+
+    .store-nav__count {
+        flex: none;
+        margin-left: auto;
+        font-size: 24rpx;
+        color: #697383;
+    }
+
+    .store-nav__list-item,
+    .store-nav__card-header {
+        gap: 22rpx;
+    }
+
+    .store-nav__logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: 116rpx;
+        height: 116rpx;
+        border-radius: 20rpx;
+        overflow: hidden;
+        background: #fff1e9;
+        color: #d65320;
+        font-size: 44rpx;
+        font-weight: 700;
+    }
+
+    .store-nav__card .store-nav__logo {
+        width: 88rpx;
+        height: 88rpx;
+        font-size: 36rpx;
+    }
+
+    .store-nav__logo,
+    .store-nav__product-image {
+        image, taro-image-core, img {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    .store-nav__list-main,
+    .store-nav__card-main,
+    .store-nav__shop-title,
+    .store-nav__shop-title-flex {
+        flex: 1;
+        min-width: 0;
+        line-height: 1.4;
+    }
+
+    .store-nav__meta-row {
+        flex-wrap: wrap;
+        gap: 6rpx 14rpx;
+        font-size: 22rpx;
+        color: #697383;
+    }
+
+    .store-nav__meta-row:not(:empty),
+    .store-nav__address {
+        margin-top: 6rpx;
+    }
+
+    .store-nav__star {
+        border-radius: 8rpx;
+        padding: 1rpx 8rpx;
+        font-size: 22rpx;
+        color: #be4d0a;
+        background: #fff2dd;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .store-nav__distance,
+    .store-nav__address {
+        font-size: 24rpx;
+        color: #697383;
+    }
+
+    .store-nav__arrow {
+        flex: none;
+        width: 12rpx;
+        height: 12rpx;
+        margin-right: 6rpx;
+        border: solid #a0a9b6;
+        border-width: 3rpx 3rpx 0 0;
+        transform: rotate(45deg);
+    }
+
+    .store-nav__title-row {
+        gap: 12rpx;
+    }
+
+    .store-nav__collect-btn {
+        flex: none;
+        padding: 0 20rpx;
+        line-height: 48rpx;
+        border-radius: 28rpx;
+        font-size: 24rpx;
+        font-weight: 600;
+        background: #fff0eb;
+        color: #d73c15;
+
+        &--collected {
+            background: #f3f5f8;
+            color: #697383;
+        }
     }
 
     .store-nav__product-scroll {
         width: 100%;
-        margin-top: 20rpx;
+        margin-top: 24rpx;
     }
 
     .store-nav__product-row {
@@ -220,32 +169,55 @@
     }
 
     .store-nav__product-item {
-        flex-shrink: 0;
-        width: 156rpx;
+        flex: none;
+        min-width: 138rpx;
     }
 
     .store-nav__product-image {
-        width: 156rpx;
-        height: 156rpx;
-        border-radius: 12rpx;
+        aspect-ratio: 1;
+        border-radius: 16rpx;
         overflow: hidden;
-        background-color: #f5f5f5;
-
-        image {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
+        background: #f3f5f8;
     }
 
     .store-nav__product-name {
         margin-top: 10rpx;
         font-size: 24rpx;
         line-height: 34rpx;
-        color: #333333;
+        color: #333;
     }
 
     .store-nav__product-price {
         margin-top: 4rpx;
+    }
+
+    .store-nav__empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24rpx;
+        color: #697383;
+        background: white;
+        border: 2rpx dashed #d8dfe9;
+        border-radius: 20rpx;
+        padding: 48rpx 0;
+        font-size: 26rpx;
+    }
+
+    .store-nav__empty-icon {
+        position: relative;
+        width: 56rpx;
+        height: 40rpx;
+        border-radius: 6rpx;
+        background: linear-gradient(90deg, #e3e9f4 40%, #a1b1ce 40% 72%, #e3e9f4 72%);
+
+        &::before {
+            content: "";
+            position: absolute;
+            inset: -6rpx -6rpx auto;
+            height: 20rpx;
+            border-radius: 6rpx;
+            background: repeating-linear-gradient(90deg, #ff8663 0 14rpx, #ffd7cb 14rpx 28rpx);
+        }
     }
 }

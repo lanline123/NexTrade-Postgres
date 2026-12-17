@@ -12563,5 +12563,21 @@
   "码支付-微信支付": "CodePay - WeChat Pay",
   "码支付-QQ钱包": "CodePay - QQ Wallet",
   "背景图半透明": "Translucent Background Image",
-  "AI知识库": "AI Knowledge Base"
+  "AI知识库": "AI Knowledge Base",
+  "上下内边距": "Vertical padding",
+  "上下间距": "Vertical spacing",
+  "关注按钮": "Follow button",
+  "内容区": "Content area",
+  "内容区圆角": "Corner radius",
+  "卡片背景": "Card background",
+  "商品卡片": "Product cards",
+  "家": "stores",
+  "展示门店": "Show stores",
+  "文字大小": "Font size",
+  "模块外观": "Module appearance",
+  "获取定位后，优先展示附近门店。": "Nearby stores appear first when location is available.",
+  "门店卡片": "Store cards",
+  "门店布局": "Store layout",
+  "门店来源": "Store source",
+  "门店间距": "Store spacing"
 }

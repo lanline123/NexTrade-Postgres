@@ -1,168 +1,180 @@
-/**
- * 门店导航 设置（对齐 view/admin mobilePro/storeNav/Settings.vue）
- *
- * 页签：内容设置 / 扩展设置（原版扩展页仅 ModuleStyleEdit type="noticeA2"；
- * ContentStyleEdit type="noticeA2" 在原版位于内容页签内，照此保留）。
- * 指定门店的「选择门店」为 SelectStorePop 弹窗（同目录组件，复刻原版弹窗口径：
- * 搜索/分页/多选跨页保留/上限 20，确认后回写 { shopId, shopTitle, shopLogo }）；
- * 已选门店以列表承接（可删除/上下移排序，替代原版拖拽）。CommonSubTitleEdit 以
- * SubTitleSettingsField type="categoryRec" 承接（原版两处均为该 type）。
- */
 import { useState } from "react";
-import { Button } from "@douyinfe/semi-ui";
-import SelectStorePop, { type StoreNavShopItem } from "./SelectStorePop";
-import {
-    SettingGroup,
-    SettingRow,
-    RadioRowField,
-    RangeField,
-    NumberField,
-    ColorField
-} from "../../../shared/settingWidgets";
-import { SettingsTabs, SubTitleSettingsField, ContentStyleSettingsField, ModuleStyleSettingsField } from "../../../shared/styleEdits";
+import { Button, Input, Switch } from "@douyinfe/semi-ui";
+import { IconChevronDown, IconChevronUp, IconDelete, IconPlus } from "@douyinfe/semi-icons";
 import { useI18n } from "../../../../../i18n";
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
+import { ColorField, Pixels, Section } from "../../../shared/InspectorFields";
+import { RadioRowField, SettingRow } from "../../../shared/settingWidgets";
+import { SettingsTabs } from "../../../shared/SettingsTabs";
+import { imageFormat } from "../../../shared/format";
+import SelectStorePop, { STORE_NAV_MAX_STORE, type StoreNavShopItem } from "./SelectStorePop";
+import { storeNavDefaults } from "./index";
+import "./Settings.css";
 
-type Patch = Record<string, any>;
+type Data = Record<string, any>;
 interface Props {
-    data: Record<string, any>;
-    onChange: (patch: Patch) => void;
+    data: Data;
+    onChange: (patch: Data) => void;
 }
 
-const SHOW_OPTIONS = [
-    { value: 1, label: "显示" },
-    { value: 0, label: "不显示" }
-];
+function LayoutSample({ products }: { products: boolean }) {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 104 48" fill="currentColor">
+            {[3, ...(!products ? [27] : [])].map(y => (
+                <g key={y} transform={`translate(2 ${y})`}>
+                    <rect width="18" height="18" rx="4" opacity=".45" />
+                    <rect x="24" y="2" width="42" height="5" rx="2.5" />
+                    <rect x="24" y="11" width="29" height="4" rx="2" opacity=".4" />
+                    {products ? <rect x="78" y="4" width="22" height="10" rx="5" /> :
+                        <path d="M94 5l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="2" />}
+                </g>
+            ))}
+            {products && [2, 28, 54, 80].map(x => <rect key={x} x={x} y="26" width="22" height="19" rx="3" opacity=".4" />)}
+        </svg>
+    );
+}
+
+function StorePicker({ list, update }: { list: StoreNavShopItem[]; update: (list: StoreNavShopItem[]) => void }) {
+    const { t } = useI18n();
+    const [open, setOpen] = useState(false);
+    const move = (index: number, delta: number) => {
+        const next = [...list];
+        const target = index + delta;
+        [next[index], next[target]] = [next[target], next[index]];
+        update(next);
+    };
+    return (
+        <>
+            <div className="stn-picker">
+                <Button theme="light" aria-label={t("选择门店")} icon={<IconPlus />} onClick={() => setOpen(true)}>{t("选择门店")}</Button>
+                <span className="ad-count">{list.length} / {STORE_NAV_MAX_STORE}</span>
+            </div>
+            {list.map((store, index) => {
+                const name = store.shopTitle || t("门店") + store.shopId;
+                return (
+                    <div className="stn-selection" key={store.shopId}>
+                        <span className="stn-avatar">{store.shopLogo ? <img src={imageFormat(store.shopLogo)} alt="" /> : Array.from(name)[0]}</span>
+                        <span className="stn-name" title={name}>{name}</span>
+                        <Button theme="borderless" type="tertiary" size="small" icon={<IconChevronUp />}
+                            aria-label={t("上移") + name} disabled={!index} onClick={() => move(index, -1)} />
+                        <Button theme="borderless" type="tertiary" size="small" icon={<IconChevronDown />}
+                            aria-label={t("下移") + name} disabled={index === list.length - 1} onClick={() => move(index, 1)} />
+                        <Button theme="borderless" type="danger" size="small" icon={<IconDelete />}
+                            aria-label={t("删除") + name} onClick={() => update(list.filter((_, i) => i !== index))} />
+                    </div>
+                );
+            })}
+            {open && <SelectStorePop visible selectedList={list} onCancel={() => setOpen(false)}
+                onConfirm={next => { update(next); setOpen(false); }} />}
+        </>
+    );
+}
 
 export default function StoreNavSettings({ data, onChange }: Props) {
     const { t } = useI18n();
-    const [storePickerOpen, setStorePickerOpen] = useState(false);
-    const isTwo = Number(data?.storeStyle) === 2;
-    const storeList: Array<Record<string, any>> = Array.isArray(data?.storeList) ? data.storeList : [];
-    const moveStore = (index: number, delta: number) => {
-        const target = index + delta;
-        if (target < 0 || target >= storeList.length) return;
-        const next = [...storeList];
-        [next[index], next[target]] = [next[target], next[index]];
-        onChange({ storeList: next });
+    const values: Data = { ...storeNavDefaults, ...data };
+    const fields = { data: values, onChange };
+    const nested = (field: "subTitle" | "storeTitleStyle" | "contentStyle" | "moduleStyle"): Props => ({
+        data: { ...storeNavDefaults[field], ...data[field] },
+        onChange: patch => onChange({ [field]: { ...data[field], ...patch } })
+    });
+    const content = nested("contentStyle");
+    const outer = nested("moduleStyle");
+    const products = Number(values.storeStyle) === 2;
+    const toggle = (field: string, label: string, props = fields) => (
+        <Switch size="small" aria-label={t(label)} checked={Number(props.data[field]) === 1}
+            onChange={checked => props.onChange({ [field]: Number(checked) })} />
+    );
+    const option = (field: string, label: string) => (
+        <label><span>{t(label)}</span>{toggle(field, label)}</label>
+    );
+    const titleSection = (field: "subTitle" | "storeTitleStyle", label: string) => {
+        const props = nested(field);
+        return (
+            <Section title={label} action={toggle("showTitle", label, props)}>
+                {Number(props.data.showTitle) === 1 && <>
+                    {field === "subTitle" && <SettingRow label="标题文字">
+                        <Input value={props.data.titleText ?? ""} maxLength={24} placeholder={t("附近门店")}
+                            onChange={titleText => props.onChange({ titleText })} />
+                    </SettingRow>}
+                    <ColorField {...props} field="titleColor" label="文字颜色" resetValue={storeNavDefaults[field].titleColor} />
+                    <Pixels {...props} field="titleFontSize" label="文字大小" min={10} max={24} />
+                    <RadioRowField {...props} field="titleFontBold" label="文字粗细"
+                        options={[{ value: 400, label: "常规体" }, { value: 700, label: "加粗体" }]} />
+                    {field === "subTitle" && <>
+                        <Pixels {...fields} field="titlePaddingY" label="上下间距" />
+                        <Pixels {...fields} field="titlePaddingX" label="左右间距" />
+                    </>}
+                </>}
+            </Section>
+        );
     };
 
     return (
-        <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "标题", "扩展设置"]}>
+        <div className="h5-editor-settings-body stn-settings">
+            <SettingsTabs tabs={["内容", "标题", "样式"]}>
                 <>
-                    <SettingGroup title="样式设置">
-                        <RadioRowField
-                            data={data}
-                            onChange={onChange}
-                            field="storeStyle"
-                            label="门店样式"
-                            options={[
-                                { value: 1, label: "样式一" },
-                                { value: 2, label: "样式二" }
-                            ]}
-                        />
-                        <RadioRowField
-                            data={data}
-                            onChange={onChange}
-                            field="storeSource"
-                            label="展示门店"
-                            options={[
-                                { value: 1, label: "自动获取" },
-                                { value: 2, label: "指定门店" }
-                            ]}
-                        />
-                        {Number(data?.storeSource) === 1 ? (
+                    <Section title="门店布局">
+                        <ChoiceGroup label="门店布局" tiles value={values.storeStyle}
+                            options={[{ value: 1, label: "门店列表" }, { value: 2, label: "商品卡片" }]}
+                            render={item => <LayoutSample products={item.value === 2} />}
+                            onChange={storeStyle => onChange({ storeStyle })} />
+                    </Section>
+                    <Section title="门店来源">
+                        <RadioRowField {...fields} field="storeSource" label="展示门店"
+                            options={[{ value: 1, label: "自动获取" }, { value: 2, label: "指定门店" }]} />
+                        {Number(values.storeSource) === 2 ?
+                            <StorePicker list={Array.isArray(values.storeList) ? values.storeList : []} update={storeList => onChange({ storeList })} /> :
                             <>
-                                <NumberField data={data} onChange={onChange} field="storeNum" label="门店数量" min={1} max={20} />
-                                <div style={{ padding: "0 16px 8px", color: "#999", fontSize: 12 }}>{t("根据定位数据展示由近到远门店择优展示")}</div>
-                            </>
-                        ) : (
-                            <>
-                                <SettingRow label="选择门店" block>
-                                    <Button theme="solid" type="primary" onClick={() => setStorePickerOpen(true)}>
-                                        {t("选择门店")}
-                                    </Button>
-                                    <div style={{ color: "#999", fontSize: 12, marginTop: 8 }}>{t("最多支持20个门店")}</div>
-                                </SettingRow>
-                                <SelectStorePop
-                                    visible={storePickerOpen}
-                                    selectedList={storeList as StoreNavShopItem[]}
-                                    onCancel={() => setStorePickerOpen(false)}
-                                    onConfirm={(list: StoreNavShopItem[]) => {
-                                        onChange({ storeList: list });
-                                        setStorePickerOpen(false);
-                                    }}
-                                />
-                                {storeList.length > 0 ? (
-                                    <div style={{ padding: "0 16px 10px" }}>
-                                        {storeList.map((store, index) => (
-                                            <div
-                                                key={store.shopId ?? index}
-                                                style={{ display: "flex", alignItems: "center", gap: 8, backgroundColor: "#fff", borderRadius: 2, boxShadow: "0 0 4px 0 rgba(10, 42, 97, 0.2)", padding: "8px 10px", marginTop: 8 }}
-                                            >
-                                                <span style={{ flex: 1, fontSize: 13 }}>{store.shopTitle || `门店${store.shopId ?? ""}`}</span>
-                                                <Button size="small" theme="borderless" disabled={index === 0} onClick={() => moveStore(index, -1)}>
-                                                    上移
-                                                </Button>
-                                                <Button size="small" theme="borderless" disabled={index === storeList.length - 1} onClick={() => moveStore(index, 1)}>
-                                                    下移
-                                                </Button>
-                                                <Button size="small" theme="borderless" type="danger" onClick={() => onChange({ storeList: storeList.filter((_, i) => i !== index) })}>
-                                                    删除
-                                                </Button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : null}
-                            </>
-                        )}
-                    </SettingGroup>
-                    <RadioRowField data={data} onChange={onChange} field="showRating" label="门店评分" options={SHOW_OPTIONS} />
-                    {isTwo ? (
-                        <>
-                            <RadioRowField data={data} onChange={onChange} field="showFollow" label="关注按钮" options={SHOW_OPTIONS} />
-                            <RadioRowField data={data} onChange={onChange} field="showMinOrder" label="起送价" options={SHOW_OPTIONS} />
-                            <RadioRowField data={data} onChange={onChange} field="showDeliveryFee" label="配送费" options={SHOW_OPTIONS} />
-                            <RadioRowField data={data} onChange={onChange} field="showDistance" label="距离" options={SHOW_OPTIONS} />
-                        </>
-                    ) : null}
-                    <ContentStyleSettingsField data={data} onChange={onChange} type="noticeA2" />
-                    <RangeField data={data} onChange={onChange} field="storeGap" label="门店间距" max={30} />
-                    <ColorField data={data} onChange={onChange} field="storeBackgroundColor" label="门店背景颜色" resetValue="#ffffff" />
-                    <RangeField data={data} onChange={onChange} field="storePaddingY" label="门店上下间距" max={30} />
-                    <RangeField data={data} onChange={onChange} field="storePaddingX" label="门店左右间距" max={30} />
-                    <RangeField data={data} onChange={onChange} field="storeRadius" label="门店圆角半径" max={30} />
-                    {isTwo ? (
-                        <>
-                            <RangeField data={data} onChange={onChange} field="productGap" label="商品项间距" max={30} />
-                            <RadioRowField data={data} onChange={onChange} field="showProductName" label="商品名称" options={SHOW_OPTIONS} />
-                            {Number(data?.showProductName) === 1 ? (
-                                <RadioRowField
-                                    data={data}
-                                    onChange={onChange}
-                                    field="productNameRow"
-                                    label="商品名称行数"
-                                    options={[
-                                        { value: 1, label: "一行" },
-                                        { value: 2, label: "两行" }
-                                    ]}
-                                />
-                            ) : null}
-                            <RadioRowField data={data} onChange={onChange} field="showProductPrice" label="商品价格" options={SHOW_OPTIONS} />
-                        </>
-                    ) : null}
+                                <Pixels {...fields} field="storeNum" label="门店数量" min={1} max={STORE_NAV_MAX_STORE} suffix={t("家")} />
+                                <p className="ad-hint">{t("获取定位后，优先展示附近门店。")}</p>
+                            </>}
+                    </Section>
+                    <Section title="门店信息">
+                        <div className="stn-options">
+                            {option("showRating", "门店评分")}
+                            {option("showDistance", "距离")}
+                            {products && <>
+                                {option("showFollow", "关注按钮")}
+                                {option("showMinOrder", "起送价")}
+                                {option("showDeliveryFee", "配送费")}
+                            </>}
+                        </div>
+                    </Section>
+                    {products && <Section title="商品信息">
+                        <div className="stn-options">
+                            {option("showProductName", "商品名称")}
+                            {option("showProductPrice", "商品价格")}
+                        </div>
+                        {Number(values.showProductName) === 1 && <RadioRowField {...fields} field="productNameRow" label="名称行数"
+                            options={[{ value: 1, label: "一行" }, { value: 2, label: "两行" }]} />}
+                        <Pixels {...fields} field="productGap" label="商品间距" />
+                    </Section>}
                 </>
-                <div>{!isTwo ? (
-                        <>
-                            <SubTitleSettingsField data={data} onChange={onChange} field="subTitle" title="标题" type="categoryRec" />
-                            <RangeField data={data} onChange={onChange} field="titlePaddingY" label="标题上下间距" max={30} />
-                            <RangeField data={data} onChange={onChange} field="titlePaddingX" label="标题左右间距" max={30} />
-                        </>
-                    ) : null}
-                    <SubTitleSettingsField data={data} onChange={onChange} field="storeTitleStyle" title="门店标题" type="categoryRec" />
-                    </div>
-<>
-                    <ModuleStyleSettingsField data={data} onChange={onChange} type="noticeA2" />
+                <>
+                    {!products && titleSection("subTitle", "模块标题")}
+                    {titleSection("storeTitleStyle", "门店名称")}
+                </>
+                <>
+                    <Section title="门店卡片">
+                        <ColorField {...fields} field="storeBackgroundColor" label="卡片背景" resetValue="#ffffff" />
+                        <Pixels {...fields} field="storeRadius" label="卡片圆角" />
+                        <Pixels {...fields} field="storeGap" label="门店间距" />
+                        <Pixels {...fields} field="storePaddingY" label="上下内边距" />
+                        <Pixels {...fields} field="storePaddingX" label="左右内边距" />
+                    </Section>
+                    <Section title="内容区">
+                        <ColorField {...content} field="backgroundColor" label="背景颜色" resetValue={storeNavDefaults.contentStyle.backgroundColor} />
+                        <Pixels {...content} field="boxRadius" label="内容区圆角" max={40} />
+                        <Pixels {...content} field="paddingTopBottom" label="上下内边距" max={40} />
+                        <Pixels {...content} field="paddingLeftRight" label="左右内边距" max={20} />
+                        <SettingRow label="内容区投影">{toggle("boxShadow", "内容区投影", content)}</SettingRow>
+                    </Section>
+                    <Section title="模块外观">
+                        <ColorField {...outer} field="backgroundColor" label="背景颜色" />
+                        <Pixels {...outer} field="boxPaddingTopBottom" label="上下间距" max={40} />
+                        <Pixels {...outer} field="boxPadding" label="左右间距" />
+                    </Section>
                 </>
             </SettingsTabs>
         </div>

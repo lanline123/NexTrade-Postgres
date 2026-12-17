@@ -15,8 +15,6 @@
 * - 样式二商品行：按店铺真实拉取 GET /product/product/list（shopId + productStatus=1 + checkStatus=1，
 * size=4，对齐原版演示行的 4 项版式），无商品的门店不渲染商品行；名称/价格受
 * showProductName/productNameRow/showProductPrice 控制。
-* 样式结构（storeStyle 1/2 布局、间距/颜色/圆角/开关布局）与 frame/moduleStyle 容器处理对齐原版 Preview.vue；
-* 评分标签图 store-tag.png 为原版 admin 本地资源，本工程无此资源文件，预览中略去该图，仅保留评分文案。
 */
 import "./Preview.css";
 import { useEffect, useMemo, useState} from "react";
@@ -206,115 +204,65 @@ overflow: "hidden",
 ...(index > 0? { marginTop: `${m.storeGap?? 15}px`}: {})
 });
 const storeTitle = (store: PreviewStore) => store.shopTitle || (store.shopId? `门店${store.shopId}`: "");
-const emptyText = loading? "加载中…": isAssign? "未选择门店": "暂无门店数据";
+const emptyText = loading ? "加载中…" : isAssign ? "请在右侧选择门店" : "暂无门店数据";
+const gap = Number(m.productGap ?? 8);
 
 return (
-<div className="stn-root" style={outerStyle}>
-<div style={contentStyle}>
-{!isTwo? (
-<div className="stn-store-nav-box">
-<div className="stn-store-header" style={{ padding: `${m.titlePaddingY?? 0}px ${m.titlePaddingX?? 0}px`}}>
-<div className="stn-header-title" style={titleStyle}>
-附近门店
-</div>
-<div className="stn-header-more">
-更多<span aria-hidden="true">›</span>
-</div>
-</div>
-<div>
-{stores.length === 0? (
-<div className="stn-empty">{emptyText}</div>
-): (
-stores.map((store, index) => (
-<div className="stn-stores-item" key={store.shopId || index} style={boxBase(index)}>
-<div className="stn-item-left">
-{store.shopLogo? <img src={imageFormat(store.shopLogo)} alt="" />: null}
-</div>
-<div className="stn-item-right">
-<div style={storeTitleStyle}>{storeTitle(store)}</div>
-{Number(m.showRating) === 1 && store.rating? <div className="stn-store-desc">{store.rating.toFixed(2)}</div>: null}
-{store.address || (Number(m.showDistance) === 1 && store.distance !== undefined)? (
-<div className="stn-store-address-info">
-{store.address? <div className="stn-address stn-line1">{store.address}</div>: null}
-{Number(m.showDistance) === 1 && store.distance !== undefined? <div className="stn-distance">{formatDistance(store.distance)}</div>: null}
-</div>
-): null}
-</div>
-</div>
-))
-)}
-</div>
-</div>
-): (
-<div className="stn-store-card-box">
-{stores.length === 0? (
-<div className="stn-empty">{emptyText}</div>
-): (
-stores.map((store, index) => {
-const products = productsMap[store.shopId]?? [];
-return (
-<div className="stn-store-card" key={store.shopId || index} style={boxBase(index)}>
-<div className="stn-card-header">
-<div className="stn-shop-logo">
-{store.shopLogo? <img src={imageFormat(store.shopLogo)} alt="" />: null}
-</div>
-<div className="stn-shop-main">
-<div className="stn-title-row">
-<div className="stn-shop-title stn-line1" style={storeTitleStyle}>
-{storeTitle(store)}
-</div>
-{Number(m.showFollow) === 1? (
-<div className="stn-collect-btn">
-<span className="stn-collect-text">关注</span>
-</div>
-): null}
-</div>
-{Number(m.showRating) === 1 && store.rating? (
-<div className="stn-meta-row">
-<span className="stn-shop-star">{store.rating.toFixed(2)}分</span>
-</div>
-): null}
-{(() => {
-const feeItems: string[] = [];
-if (Number(m.showMinOrder) === 1 && store.minOrder !== undefined) feeItems.push(`起送 ¥${store.minOrder}`);
-if (Number(m.showDeliveryFee) === 1 && store.deliveryFee !== undefined) feeItems.push(Number(store.deliveryFee) === 0? "免配送费": `配送费 ¥${store.deliveryFee}`);
-if (Number(m.showDistance) === 1 && store.distance !== undefined) feeItems.push(formatDistance(store.distance));
-return feeItems.length > 0? (
-<div className="stn-fee-row">
-{feeItems.map((text) => (
-<span key={text}>{text}</span>
-))}
-</div>
-): null;
-})()}
-</div>
-</div>
-{products.length > 0? (
-<div className="stn-product-scroll">
-<div className="stn-product-row" style={{ columnGap: `${m.productGap?? 8}px`}}>
-{products.map((product, productIndex) => (
-<div className="stn-product-item" key={product.productId?? productIndex}>
-<div className="stn-product-image">
-{product.picThumb || product.picUrl? <img src={imageFormat(product.picThumb || product.picUrl)} alt="" />: null}
-</div>
-{Number(m.showProductName) === 1 && product.productName? (
-<div className={`stn-product-name ${Number(m.productNameRow) === 2? "stn-line2": "stn-line1"}`}>{product.productName}</div>
-): null}
-{Number(m.showProductPrice) === 1 && product.productPrice!== undefined && product.productPrice!== null && product.productPrice!== ""? (
-<div className="stn-product-price">¥{product.productPrice}</div>
-): null}
-</div>
-))}
-</div>
-</div>
-): null}
-</div>
-);
-})
-)}
-</div>
-)}
-</div>
-</div>
+    <div className="stn-root" style={outerStyle}>
+        <div style={contentStyle}>
+            {!isTwo && Number(m.subTitle?.showTitle ?? 1) !== 0 && (
+                <div className="stn-header" style={{ padding: `${m.titlePaddingY ?? 0}px ${m.titlePaddingX ?? 0}px` }}>
+                    <span className="stn-pin" />
+                    <span className="stn-line1" style={titleStyle}>{String(m.subTitle?.titleText ?? "").trim() || "附近门店"}</span>
+                    {stores.length > 0 && <span className="stn-count">{stores.length} 家</span>}
+                </div>
+            )}
+            {!stores.length && <div className="stn-empty">{emptyText}</div>}
+            {stores.map((store, index) => {
+                const products = productsMap[store.shopId] ?? [];
+                const title = storeTitle(store);
+                return (
+                    <div key={store.shopId ?? index} className={isTwo ? "stn-card" : "stn-list"} style={boxBase(index)}>
+                        <div className="stn-row">
+                            <div className="stn-logo">
+                                {store.shopLogo ? <img src={imageFormat(store.shopLogo)} alt="" /> : Array.from(title || "店")[0]}
+                            </div>
+                            <div className="stn-main">
+                                <div className="stn-title">
+                                    {Number(sts.showTitle ?? 1) !== 0 && <span className="stn-line1" style={storeTitleStyle}>{title}</span>}
+                                    {isTwo && Number(m.showFollow) === 1 && <span className="stn-follow">关注</span>}
+                                </div>
+                                <div className="stn-meta">
+                                    {Number(m.showRating) === 1 && store.rating != null && <span className="stn-star">★ {store.rating.toFixed(1)}</span>}
+                                    {isTwo && Number(m.showMinOrder) === 1 && store.minOrder != null && <span>起送 ¥{store.minOrder}</span>}
+                                    {isTwo && Number(m.showDeliveryFee) === 1 && store.deliveryFee != null &&
+                                        <span>{Number(store.deliveryFee) === 0 ? "免配送费" : `配送费 ¥${store.deliveryFee}`}</span>}
+                                    {Number(m.showDistance) === 1 && store.distance != null && <span>{formatDistance(store.distance)}</span>}
+                                </div>
+                                {!isTwo && store.address && <div className="stn-address stn-line1">{store.address}</div>}
+                            </div>
+                            {!isTwo && <span className="stn-arrow">›</span>}
+                        </div>
+                        {isTwo && products.length > 0 && (
+                            <div className="stn-products" style={{ gap }}>
+                                {products.map((product, productIndex) => (
+                                    <div className="stn-product" key={product.productId ?? productIndex} style={{ width: `calc(25% - ${gap * 0.75}px)` }}>
+                                        <div className="stn-product-image">
+                                            {(product.picThumb || product.picUrl) && <img src={imageFormat(product.picThumb || product.picUrl)} alt="" />}
+                                        </div>
+                                        {Number(m.showProductName) === 1 && product.productName && (
+                                            <div className={Number(m.productNameRow) === 2 ? "stn-line2" : "stn-line1"}>{product.productName}</div>
+                                        )}
+                                        {Number(m.showProductPrice) === 1 && product.productPrice != null && product.productPrice !== "" &&
+                                            <div className="stn-price">¥{product.productPrice}</div>}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    </div>
 );
 }
