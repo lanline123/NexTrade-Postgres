@@ -1,9 +1,9 @@
 'use client';
 
 import { productHref } from '@/lib/link';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { formatDisplayPrice, splitDisplayPrice } from '@/lib/currency';
+import { splitDisplayPrice } from '@/lib/currency';
 import { resolveInquiryState, withInquiryParam } from '@/lib/inquiry';
 import { cardGateCopy, hasAccessToken, usePriceAccess } from '@/lib/price-gate';
 import FormatPrice from '@/components/FormatPrice';
@@ -11,12 +11,14 @@ import { useTranslation } from 'react-i18next';
 import { BuyButtonVisual, buyBtnClassName, resolveBuyBtnStyle } from '../BuyButton';
 import { activityTagsOf, buyProduct, picSrc, productSoldOut, px, themeAwareColor } from './shared';
 import type { ModuleProps, ProductItem } from './shared';
+import { orderedProducts, productGroupColumns, productGroupTabQuery, selectedIds } from '../../../../../shared/pc-product-group/products';
 
 export function ProductGroup({ module, initialData }: ModuleProps) {
     const { t } = useTranslation();
   const priceAccess = usePriceAccess();
   const groups: Array<Record<string, any>> = Array.isArray(module.productGroups) ? module.productGroups : [];
-  const [active, setActive] = useState(0);
+  const [selection, setActive] = useState(0);
+  const active = Number(module.groupTitle?.showTitle ?? 1) === 1 && groups[selection] ? selection : 0;
   const [products, setProducts] = useState<ProductItem[]>(() => initialData?.products ?? []);
   const [loading, setLoading] = useState(() => initialData === undefined);
   // 服务端注水的首个分组商品（只消费一次：首个 effect 跳过商品取数、只补拉活动标签）
@@ -33,9 +35,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
   const listStyle = Number(module.listStyle ?? 4);
   const cardRadius = px(module.cardRadius, 4);
   /* 旧版 getColumnsCount（取数 size=cols*3 用）：{4:4, 6:5, 7:6}，其余兜底 4 */
-  const columns = listStyle === 6 ? 5 : listStyle === 7 ? 6 : 4;
-  /* 渲染列数（旧 itemWidthStyle 语义）：1~4=listStyle 列，5=瀑布（2列+每3项跨全行），6=5列，7=6列 */
-  const gridColumns = listStyle === 5 ? 2 : listStyle >= 1 && listStyle <= 4 ? listStyle : columns;
+  const columns = productGroupColumns(module);
   const showGroupTitle = Number(groupTitle.showTitle ?? 1) === 1;
   const showName = Number(module.showProductName ?? 1) !== 0;
   const showPrice = Number(module.showProductPrice ?? 1) !== 0;
@@ -146,69 +146,38 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     } else {
       setLockedHeight(null);
     }
-    setLoading(true);
-    if (group.sourceType === 'all' || (group.sourceType === 'productGroup' && group.productGroupId)) {
-      // sourceType=all（全部商品，我方新增）：与分组同 size 口径、无 productGroupId 过滤
-      const params = new URLSearchParams({ page: '1', size: String(columns * 3) });
-      if (group.sourceType === 'productGroup') params.set('productGroupId', String(group.productGroupId));
-      fetch(`/api/product/product/list?${params.toString()}`)
-        .then((response) => response.json())
-        .then((json) => {
-          if (cancelled) return;
-          const records = json?.data?.records || json?.data || json?.records || [];
-          const list = Array.isArray(records) ? records : [];
-          setProducts(list);
-          requestPromotions(list, () => cancelled);
-        })
-        .catch(() => {
-          if (!cancelled) setProducts([]);
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setLoading(false);
-            setLockedHeight(null);
-          }
-        });
-    } else {
-      const fromList = Array.isArray(group.productList) ? group.productList : [];
-      const ids = fromList
-        .map((item: any) => item.productId ?? item.id)
-        .filter((id: any) => Boolean(id) && String(id) !== '0');
-      if (!ids.length) {
-        setProducts([]);
-        setLoading(false);
-        setLockedHeight(null);
-        return undefined;
-      }
-      const params = new URLSearchParams({ ids: ids.join(','), size: String(ids.length) });
-      fetch(`/api/product/product/list?${params.toString()}`)
-        .then((response) => response.json())
-        .then((json) => {
-          if (cancelled) return;
-          const records = json?.data?.records || json?.data || json?.records || [];
-          const list = Array.isArray(records) ? records : [];
-          setProducts(list);
-          requestPromotions(list, () => cancelled);
-        })
-        .catch(() => {
-          // 旧版：接口异常时降级使用装修数据中已有的商品信息
-          if (!cancelled) {
-            setProducts(fromList);
-            requestPromotions(fromList, () => cancelled);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setLoading(false);
-            setLockedHeight(null);
-          }
-        });
+    const query = productGroupTabQuery(group, columns);
+    if (!query) {
+      setProducts([]);
+      setLoading(false);
+      setLockedHeight(null);
+      return;
     }
+    setLoading(true);
+    const display = (rows: ProductItem[]) => {
+      if (cancelled) return;
+      const list = orderedProducts(group, rows);
+      setProducts(list);
+      requestPromotions(list, () => cancelled);
+    };
+    fetch(`/api/product/product/list?${query}`)
+      .then(response => response.json())
+      .then(json => {
+        const rows = json?.data?.records ?? json?.data?.list ?? json?.data ?? json?.records;
+        display(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => display(selectedIds(group).length && Array.isArray(group.productList) ? group.productList : []))
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setLockedHeight(null);
+        }
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(groups), active]);
+  }, [JSON.stringify(groups[active]), active, columns]);
 
   if (!groups.length) return null;
   const cssVars: Record<string, any> = {
@@ -252,15 +221,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
      在配置里已知，此前一律按取数上限 columns*3（如 18 张、约 1311px）渲染，
      与数据态（如 5 件、约 510px）高度差在数据到达时整段跳变。ids 型改用清单
      有效个数；productGroup/all 型个数未知，维持取数上限口径。 */
-  const activeGroup = groups[active];
-  const activeGroupIdsCount =
-    activeGroup &&
-    activeGroup.sourceType !== 'all' &&
-    !(activeGroup.sourceType === 'productGroup' && activeGroup.productGroupId)
-      ? (Array.isArray(activeGroup.productList) ? activeGroup.productList : [])
-          .map((item: any) => item.productId ?? item.id)
-          .filter((id: any) => Boolean(id) && String(id) !== '0').length
-      : 0;
+  const activeGroupIdsCount = selectedIds(groups[active]).length;
   const skeletonCount =
     products.length > 0 ? products.length : activeGroupIdsCount > 0 ? activeGroupIdsCount : columns * 3;
   return (
@@ -271,7 +232,8 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
       {/* 旧版 __container 背景来自 contentStyle.backgroundColor（--dec-content-bg），勿再叠画 moduleStyle 背景 */}
       <div className="dec-product-group__container">
         {showGroupTitle ? (
-          <div className="dec-product-group__tabs-wrapper">
+          <div className="dec-product-group__tabs-wrapper"
+            style={{ paddingLeft: 'var(--dec-tab-active-margin-l)', paddingRight: 'var(--dec-tab-active-margin-r)' }}>
             {showLeftArrow ? (
               <div className="dec-product-group__arrow dec-product-group__arrow--left" onClick={() => scrollTabs('left')}>
                 <span className="dec-product-group__arrow-btn">
@@ -286,6 +248,13 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
                 <div
                   className={`dec-product-group__tab${index === active ? ' dec-product-group__tab--active' : ''}`}
                   key={index}
+                  role="button" tabIndex={0} aria-pressed={active === index}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleTabClick(index);
+                    }
+                  }}
                   onClick={() => handleTabClick(index)}
                 >
                   {index > 0 ? <div className="dec-product-group__tab-line" /> : null}

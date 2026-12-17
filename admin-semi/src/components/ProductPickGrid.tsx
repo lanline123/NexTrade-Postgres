@@ -104,10 +104,12 @@ export default function ProductPickGrid({
   // 历史数据只有 ids、没有展示缓存时，按 ids 一次性拉取商品信息补全缩略图/名称/价格。
   // 取数口径与 usePreviewProducts 一致：ids + size + 上架/审核过滤。
   const missingKey = ids.filter((id) => !infoById.has(Number(id))).join(',');
-  const fillingRef = useRef(false);
+  // 切换分组、改标题或拖排期间，旧请求不能覆盖当前设置。
+  const latest = useRef({ ids, list, onChange });
+  latest.current = { ids, list, onChange };
   useEffect(() => {
-    if (!missingKey || fillingRef.current) return;
-    fillingRef.current = true;
+    if (!missingKey) return;
+    let alive = true;
     const missing = missingKey.split(',').map(Number);
     apiGet<{ records?: Array<Record<string, any>>; list?: Array<Record<string, any>> }>(
       '/product/product/list',
@@ -115,16 +117,14 @@ export default function ProductPickGrid({
     )
       .then((res) => {
         const found = res.records || res.list || [];
-        if (!found.length) return;
-        onChange(ids, mergePickedItems(ids, found, list));
+        if (!alive || !found.length) return;
+        const current = latest.current;
+        current.onChange(current.ids, mergePickedItems(current.ids, found, current.list));
       })
       .catch(() => {
         // 拉取失败保持占位显示，不打断编辑
-      })
-      .finally(() => {
-        fillingRef.current = false;
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { alive = false; };
   }, [missingKey]);
 
   const emit = (nextIds: number[], nextList?: LooseRow[]) =>

@@ -144,44 +144,7 @@ export function recommendManualPageParams(
   return params;
 }
 
-/** ProductGroup 取数列数（与组件内 listStyle → columns 口径一致）。 */
-export function productGroupColumns(module: Record<string, any>): number {
-  const listStyle = Number(module.listStyle ?? 4);
-  return listStyle === 6 ? 5 : listStyle === 7 ? 6 : 4;
-}
-
-/**
- * ProductGroup 首个（或指定）分组的查询串，与组件 effect 内的构造逐字一致：
- * - sourceType=productGroup：page=1&size=columns*3&productGroupId=…
- * - sourceType=all：page=1&size=columns*3（全部商品，我方新增，无过滤）
- * - 指定商品：ids=…&size=ids 个数（无 page 参数）
- * 返回 null 表示该分组不会发请求（无分组 / 指定商品为空）。
- */
-export function productGroupTabQuery(
-  group: Record<string, any> | undefined,
-  columns: number,
-): string | null {
-  if (!group) return null;
-  if (group.sourceType === 'productGroup' && group.productGroupId) {
-    return new URLSearchParams({
-      page: '1',
-      size: String(columns * 3),
-      productGroupId: String(group.productGroupId),
-    }).toString();
-  }
-  if (group.sourceType === 'all') {
-    return new URLSearchParams({
-      page: '1',
-      size: String(columns * 3),
-    }).toString();
-  }
-  const fromList = Array.isArray(group.productList) ? group.productList : [];
-  const ids = fromList
-    .map((item: any) => item.productId ?? item.id)
-    .filter((id: any) => Boolean(id) && String(id) !== '0');
-  if (!ids.length) return null;
-  return new URLSearchParams({ ids: ids.join(','), size: String(ids.length) }).toString();
-}
+export { productGroupColumns, productGroupTabQuery } from '../../../shared/pc-product-group/products';
 
 /** HomeHero 分组卡位取数查询串（page=1&size=2&productGroupId=…）。 */
 export function heroGroupProductsQuery(productGroupId: unknown): string {

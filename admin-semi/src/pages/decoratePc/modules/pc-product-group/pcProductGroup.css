@@ -31,6 +31,7 @@
 }
 
 .dec-pc-product-group__tabs {
+  position: relative;
   display: flex;
   gap: var(--dec-tab-margin-lr, 5px);
   overflow-x: auto;
@@ -196,6 +197,17 @@
   overflow: hidden;
 }
 
+.dec-pc-product-group__empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 144px;
+  color: var(--semi-color-text-2);
+  background: var(--semi-color-fill-0);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
 .dec-pc-product-group__list {
   display: flex;
   flex-wrap: wrap;
@@ -328,7 +340,7 @@
 .dec-pc-product-group__price-currency {
   font-size: 14px;
   font-weight: 400;
-  color: var(--primary-dark-2, var(--dec-price-color));
+  color: var(--dec-price-color);
 }
 
 .dec-pc-product-group__price-originCurrency {
@@ -340,13 +352,13 @@
   font-size: var(--dec-price-size, 22px);
   font-weight: 600;
   line-height: var(--dec-price-size, 22px);
-  color: var(--primary-dark-2, var(--dec-price-color));
+  color: var(--dec-price-color);
 }
 
 .dec-pc-product-group__price-dec {
   font-size: 14px;
   font-weight: 400;
-  color: var(--primary-dark-2, var(--dec-price-color));
+  color: var(--dec-price-color);
 }
 
 /* ========== 购买按钮 ========== */

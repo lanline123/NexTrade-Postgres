@@ -92,6 +92,8 @@ const { Text } = Typography;
 /* ===================== 共享默认值构造（原版 _shared/types.ts 逐字段） ===================== */
 
 import { allPcModuleDefs, getPcModuleDef, PC_MODULE_PREVIEWS } from './decoratePc/modules';
+import GroupListEditor, { type GroupSelection } from './decoratePc/modules/pc-product-group/GroupListEditor';
+import PcProductGroupPreview from './decoratePc/modules/pc-product-group/Preview';
 import NoticeSettings from './decoratePc/modules/pc-notice/Settings';
 import { PC_LOGIN_DEFAULTS } from './decoratePc/modules/pcLogin';
 import { PC_SEARCH_RESULT_DEFAULTS } from './decoratePc/modules/pcSearchResult';
@@ -808,6 +810,12 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
     markDirty();
   };
 
+  // 当前编辑的分组只属于编辑器，不写入装修数据或撤销历史。
+  const [groupTabs, setGroupTabs] = useState<Record<number, number>>({});
+  const groupSelection = (item: EditorModule): GroupSelection => ({
+    index: Math.min(groupTabs[item.moduleIndex] ?? 0, Math.max(0, (item.module.productGroups?.length ?? 0) - 1)),
+    select: index => setGroupTabs(prev => ({ ...prev, [item.moduleIndex]: index })),
+  });
   const activeModule = activeIndex >= 0 && activeIndex < moduleList.length ? moduleList[activeIndex] : null;
 
   /** 「从其他页面复制」套用（原版有·我方补齐）：源页已发布 data 整页套用到当前页——
@@ -1042,7 +1050,9 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
               />
             ) : activeModule && activeDef ? (
               <ModuleSettingsPanel
+                key={activeModule.type === 'pc-product-group' ? activeModule.moduleIndex : undefined}
                 def={activeDef}
+                groupTab={activeModule.type === 'pc-product-group' ? groupSelection(activeModule) : undefined}
                 moduleData={activeModule.module}
                 onChange={(next) => updateActiveModule(() => next)}
               />
@@ -1148,9 +1158,11 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                         setPanelTab('module');
                       }}
                     >
-                      {isActive && <span className="pc-decorate-module__tag">{t(item.label)}</span>}
+                      {isActive && <span className="pc-decorate-module__tag" style={item.type === 'pc-product-group' ? { left: 'auto', right: 0 } : undefined}>{t(item.label)}</span>}
                       <ModuleErrorBoundary key={item.moduleIndex} label={item.type}>
-                        <ModulePreview type={item.type} data={item.module} />
+                        {item.type === 'pc-product-group'
+                          ? <PcProductGroupPreview data={item.module} selection={groupSelection(item)} />
+                          : <ModulePreview type={item.type} data={item.module} />}
                       </ModuleErrorBoundary>
                     </div>
                     );
@@ -3435,10 +3447,12 @@ function UnknownModulePanel({
 }
 
 function ModuleSettingsPanel({
+  groupTab,
   def,
   moduleData,
   onChange,
 }: {
+  groupTab?: GroupSelection;
   def: ModuleDef;
   moduleData: Record<string, any>;
   onChange: (next: Record<string, any>) => void;
@@ -3457,23 +3471,30 @@ function ModuleSettingsPanel({
     if (field.kind === 'container') return field.extend !== false;
     return Boolean(field.extend);
   };
-  const hasExtend = def.settings.some(isExtendField);
+  const hasExtend = !!groupTab || def.settings.some(isExtendField);
   // 与 H5 编辑器同页签口径（商品/样式/标题/边距）：标题单独成页与边距并列，
   // 不再埋在内容页；原「扩展设置」改名「边距」（非边距项如组件样式
   // H5 本就放在边距页内分组呈现）。
-  const hasTitle = def.settings.some((field) => field.kind === 'title');
+  const hasTitle = !!groupTab || def.settings.some((field) => field.kind === 'title');
   // 无内容字段的模块（如 pc-title-ad 只有标题+边距）不显空的「内容」页签，与 H5 同口径
   const hasContent = def.settings.some((field) => !isExtendField(field) && field.kind !== 'title');
   const tabbed = [hasContent, hasTitle, hasExtend || isQuickNav].filter(Boolean).length > 1;
   const firstTab = hasContent ? 'content' : hasTitle ? 'title' : 'extend';
-  const [activeTab, setActiveTab] = useState<'content' | 'title' | 'extend'>(firstTab);
+  const [activeTab, setActiveTab] = useState<'content' | 'products' | 'title' | 'extend'>(firstTab);
   const [squareSlot, setSquareSlot] = useState(0);
   useEffect(() => {
     setActiveTab(firstTab);
     setSquareSlot(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def.type]);
-  const visibleSettings = tabbed
+  const visibleSettings = groupTab
+    ? def.settings.filter(field => {
+      if (field.kind === 'groupList') return activeTab === 'content';
+      if (field.key.startsWith('groupTitle.')) return activeTab === 'title';
+      if (field.key.startsWith('moduleStyle.') || field.key.startsWith('contentStyle.')) return activeTab === 'extend';
+      return activeTab === 'products';
+    })
+    : tabbed
     ? def.settings.filter((field) => (activeTab === 'extend'
       ? isExtendField(field)
       : activeTab === 'title'
@@ -3502,12 +3523,13 @@ function ModuleSettingsPanel({
       desc={def.desc ? t(def.desc) : undefined}
       tabs={tabbed ? [
         // 页签 label 传中文原名：DecSettingsPanel 按 H5 口径配 icon、去「设置」后缀并翻译
-        ...(hasContent ? [{ key: 'content', label: contentTabLabel }] : []),
+        ...(hasContent ? [{ key: 'content', label: groupTab ? '分组' : contentTabLabel }] : []),
+        ...(groupTab ? [{ key: 'products', label: '商品' }] : []),
         ...(hasTitle ? [{ key: 'title', label: '标题' }] : []),
         ...(hasExtend || isQuickNav ? [{ key: 'extend', label: '边距' }] : []),
       ] : undefined}
       activeTab={activeTab}
-      onTabChange={(key) => setActiveTab(key as 'content' | 'title' | 'extend')}
+      onTabChange={(key) => setActiveTab(key as 'content' | 'products' | 'title' | 'extend')}
     >
       <div className="ad-inspector">
         <div className="ad-content">
@@ -3516,7 +3538,7 @@ function ModuleSettingsPanel({
         {(() => {
           // 与 H5 编辑器同口径：字段按 section 收进共享 Section 分组卡，
           // 不再逐项直出（模块样式等一组字段在一张卡内呈现）。
-          type Group = { title: string | null; nodes: ReactNode[]; bare?: boolean; fields: SettingFieldDef[]; containerField?: SettingFieldDef };
+          type Group = { title: string | null; nodes: ReactNode[]; bare?: boolean; fields: SettingFieldDef[] };
           const groups: Group[] = [];
           const pushGroup = (title: string | null) => {
             const g: Group = { title, nodes: [], fields: [] };
@@ -3546,7 +3568,6 @@ function ModuleSettingsPanel({
                 ? { ...pushGroup(null), bare: true }
                 : field.hideSection ? (current ?? pushGroup(null)) : pushGroup(field.label);
               if (field.kind === 'title') groups[groups.length - 1] = g;
-              if (field.kind === 'container') g.containerField = field;
               current = g;
               // 不再套裸 <div> 包裹：container/title 展开的字段行须是 Section 直属子，
               // 否则逃过 inspector 分组卡行 padding 清零（行内边距多 12/14px）。
@@ -3555,6 +3576,19 @@ function ModuleSettingsPanel({
                   <FieldControl field={field} moduleData={moduleData} onChange={onChange} />
                   {fieldHint(field, moduleData) && <div className="dec-edit-group-desc">{t(fieldHint(field, moduleData))}</div>}
                 </Fragment>,
+              );
+              return;
+            }
+            if (field.kind === 'groupList' && groupTab) {
+              current = pushGroup(null);
+              current.bare = true;
+              current.nodes.push(
+                <GroupListEditor key={field.key} data={moduleData} selection={groupTab}
+                  onChange={productGroups => onChange({ ...moduleData, productGroups })}
+                  picture={(group, update) => <SinglePicField value={group.titlePic} hint={t('建议使用正方形透明图标')} onChange={titlePic => update({ titlePic })} />}
+                  groupPicker={(group, excluded, confirm, cancel) => <ProductGroupPickerModal visible
+                    current={group} excluded={excluded} onOk={confirm} onCancel={cancel} />}
+                />,
               );
               return;
             }
@@ -3587,8 +3621,8 @@ function ModuleSettingsPanel({
             // 内外间距与 H5 FrameSettingsField 同呈现：卡头重置间距 + 间距示意图，
             // 共用共享 SpacingDiagram/ResetSpacingButton，禁止 PC 另写一套。
             const bySuffix = (suffix: string) => g.fields.find((f) => f.key === suffix || f.key.endsWith(`.${suffix}`));
-            const num = (f?: SettingFieldDef) => Number(f ? getPath(moduleData, f.key) : 0) || 0;
-            const innerField = bySuffix('innerPadding') || bySuffix('leftAndRightPadding') || bySuffix('itemPadding');
+            const num = (f?: SettingFieldDef) => Number(f ? getPath(moduleData, f.key) ?? f.defaultValue : 0) || 0;
+            const innerField = bySuffix('innerPadding') || bySuffix('leftAndRightPadding') || bySuffix('paddingLeftRight') || bySuffix('itemPadding');
             const radiusField = def.settings.find((f) => f.key === 'boxRadius' || f.key.endsWith('.boxRadius'));
             const resetSpacing = () => {
               const defaults = def.defaults() as Record<string, any>;
@@ -3609,47 +3643,15 @@ function ModuleSettingsPanel({
               </Section>
             );
           };
-          // pc-product-group 边距页的模块样式/内容区样式卡同享示意图+重置：
-          // 此前卡名不是「内外间距」不触发，且 contentStyle 的 padding 无入口（已补滑杆）。
-          const containerSpacingGroup = (g: Group, i: number) => {
-            const field = g.containerField!;
-            const data = (getPath(moduleData, field.key) || {}) as Record<string, any>;
-            const isModule = field.containerType === 'moduleStyle';
-            const spacingKeys = isModule
-              ? ['boxPaddingTop', 'boxPaddingBottom', 'boxPadding']
-              : ['paddingTop', 'paddingBottom', 'paddingLeftRight'];
-            const content = (getPath(moduleData, 'contentStyle') || {}) as Record<string, any>;
-            const resetSpacing = () => {
-              const defaults = (def.defaults() as Record<string, any>)[field.key] || {};
-              onChange(setPath(moduleData, field.key, {
-                ...data,
-                ...Object.fromEntries(spacingKeys.map((k) => [k, defaults[k] ?? 0])),
-              }));
-            };
-            return (
-              <Section key={`${g.title}-${i}`} title={g.title!} action={<ResetSpacingButton onClick={resetSpacing} />}>
-                <SpacingDiagram
-                  top={Number(isModule ? data.boxPaddingTop : data.paddingTop) || 0}
-                  leftRight={Number(isModule ? data.boxPadding : data.paddingLeftRight) || 0}
-                  bottom={Number(isModule ? data.boxPaddingBottom : data.paddingBottom) || 0}
-                  inner={Number(content.paddingLeftRight) || 0}
-                  radius={Number(content.boxRadius) || 0}
-                />
-                {g.nodes}
-              </Section>
-            );
-          };
           return groups
             .filter((g) => g.nodes.length > 0)
             .map((g, i) => g.bare
               ? <Fragment key={`bare-${i}`}>{g.nodes}</Fragment>
-              : g.containerField && ['moduleStyle', 'contentStyle'].includes(g.containerField.containerType || '')
-                ? containerSpacingGroup(g, i)
-                : g.title === '内外间距'
-                  ? spacingGroup(g, i)
-                  : g.title
-                    ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
-                    : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
+              : g.title === '内外间距'
+                ? spacingGroup(g, i)
+                : g.title
+                  ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
+                  : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
         })()}
         </div>
       </div>
@@ -3686,6 +3688,7 @@ function useCategoryOptions() {
 }
 
 function ProductGroupPickerModal({
+  excluded = [],
   visible,
   current,
   onOk,
@@ -3693,6 +3696,7 @@ function ProductGroupPickerModal({
 }: {
   visible: boolean;
   current?: Record<string, any>;
+  excluded?: number[];
   onOk: (group: { productGroupId: number; productGroupName: string }) => void;
   onCancel: () => void;
 }) {
@@ -3703,9 +3707,9 @@ function ProductGroupPickerModal({
   const [picked, setPicked] = useState<{ productGroupId: number; productGroupName: string } | null>(
     current && current.productGroupId ? { productGroupId: Number(current.productGroupId), productGroupName: String(current.productGroupName ?? '') } : null,
   );
-  const load = () => {
+  const load = (search = keyword) => {
     setLoading(true);
-    apiGet<{ records?: any[]; list?: any[] }>('/product/productGroup/list', { page: 1, size: 50, keyword: keyword || undefined })
+    apiGet<{ records?: any[]; list?: any[] }>('/product/productGroup/list', { page: 1, size: 50, keyword: search || undefined })
       .then((res) => setRows((res.records || res.list || []).map((row: any) => ({ productGroupId: Number(row.productGroupId), productGroupName: String(row.productGroupName || '') }))))
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
@@ -3734,20 +3738,23 @@ function ProductGroupPickerModal({
     >
       <div className="dec-group-picker">
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <Input value={keyword} onChange={setKeyword} placeholder={t('输入分组名称')} onEnterPress={load} showClear onClear={() => { setKeyword(''); setTimeout(load, 0); }} />
-          <Button onClick={load} loading={loading}>{t('搜索')}</Button>
+          <Input value={keyword} onChange={setKeyword} placeholder={t('输入分组名称')} onEnterPress={() => load()} showClear onClear={() => { setKeyword(''); load(''); }} />
+          <Button onClick={() => load()} loading={loading}>{t('搜索')}</Button>
         </div>
         <div className="dec-group-picker__list">
           {rows.map((row) => {
+            const used = excluded.includes(row.productGroupId) && Number(current?.productGroupId) !== row.productGroupId;
             const active = picked?.productGroupId === row.productGroupId;
             return (
               <div
                 key={row.productGroupId}
                 className={`dec-group-picker__item${active ? ' is-active' : ''}`}
-                onClick={() => setPicked(row)}
+                aria-disabled={used}
+                onClick={() => !used && setPicked(row)}
               >
                 <span className="dec-group-picker__name">{row.productGroupName}</span>
                 <span className="dec-group-picker__id">ID {row.productGroupId}</span>
+                {used && <span>{t('已使用')}</span>}
                 {active && <span className="dec-group-picker__check">✓</span>}
               </div>
             );
@@ -3946,51 +3953,6 @@ function SinglePicField({
     </div>
   );
 }
-
-/** 命名容器（非 frame）的字段集：pc-product-group 的扩展设置（对齐原版 components/*Settings.vue） */
-const CONTAINER_VARIANTS: Record<string, SettingFieldDef[]> = {
-  // 原 buyBtn 变体（对象型 showBtn/btnType 三样式）已随购买样式全站统一移除：
-  // 商品分组改用模块级 buyBtnFields() 统一字段，存量对象数据由 normalizeLegacyBuyBtn 归一化。
-  // 对齐原版 Settings.vue 扩展设置"商品颜色设置"
-  productColor: [
-    { kind: 'slider', key: 'infoLeftRightPadding', label: '商品间距', max: 20 },
-    { kind: 'color', key: 'backgroundColor', label: '商品背景颜色' },
-    { kind: 'color', key: 'titleColor', label: '商品标题颜色' },
-    { kind: 'color', key: 'priceColor', label: '商品价格颜色' },
-    { kind: 'color', key: 'crossedOutPriceColor', label: '商品划线价颜色', resetValue: '#999999' },
-  ],
-  // 对齐原版 Settings.vue 扩展设置"分组标题设置"（标题分割线颜色不受"分组标题"开关控制）
-  groupTitle: [
-    { kind: 'slider', key: 'marginLeftRight', label: '分组标题间距', max: 50 },
-    { kind: 'radio', key: 'showTitle', label: '分组标题', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
-    // 与其它模块的「标题字号」一致：滑块 + 数字输入，可自定义 px，不再只有小/中/大三档
-    { kind: 'slider', key: 'bigTitleFontSize', label: '标题大小', min: 12, max: 36, defaultValue: 14, showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'color', key: 'titleColor', label: '标题默认颜色', showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'color', key: 'activeTitleColor', label: '标题选中颜色', showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'color', key: 'activeTitleBgColor', label: '标题选中背景色', showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'slider', key: 'activeBgMarginLeft', label: '标题选中背景色左边距', max: 60, showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'slider', key: 'activeBgMarginRight', label: '标题选中背景色右边距', max: 60, showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'slider', key: 'titlePaddingTopBottom', label: '标题上下内边距', max: 30, showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'slider', key: 'titlePaddingLeftRight', label: '标题左右内边距', max: 30, showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'slider', key: 'titleRadius', label: '标题圆角', max: 20, showIf: (m) => Number(m.showTitle) === 1 },
-    { kind: 'color', key: 'splitLineColor', label: '标题分割线颜色', resetValue: 'transparent' },
-  ],
-  // 对齐原版 ModuleStyleSettings.vue
-  moduleStyle: [
-    { kind: 'slider', key: 'boxPaddingTop', label: '模块顶部间距', max: 30 },
-    { kind: 'slider', key: 'boxPaddingBottom', label: '模块底部间距', max: 30 },
-    { kind: 'slider', key: 'boxPadding', label: '模块左右间距', max: 30 },
-    { kind: 'color', key: 'backgroundColor', label: '模块背景颜色' },
-  ],
-  // 对齐原版 ContentStyleSettings.vue：padding 三字段此前只有默认值无入口，补齐滑杆
-  contentStyle: [
-    { kind: 'slider', key: 'paddingTop', label: '内容区上内边距', max: 60 },
-    { kind: 'slider', key: 'paddingBottom', label: '内容区下内边距', max: 60 },
-    { kind: 'slider', key: 'paddingLeftRight', label: '内容区左右内边距', max: 60 },
-    { kind: 'slider', key: 'boxRadius', label: '内容区圆角半径', max: 40 },
-    { kind: 'color', key: 'backgroundColor', label: '内容区背景颜色', resetValue: '#ffffff' },
-  ],
-};
 
 function SettingsFieldRows({
   fields,
@@ -4883,9 +4845,6 @@ function FieldControl({
   const [pickerVisible, setPickerVisible] = useState(false);
   const [grouponVisible, setGrouponVisible] = useState(false);
   const [heroPicker, setHeroPicker] = useState<{ cardIndex: number; productIndex: number } | null>(null);
-  const [groupPickerIndex, setGroupPickerIndex] = useState<number | null>(null);
-  /** 商品分组里「选择商品」弹窗当前作用于第几组；不能用共享的 boolean，否则多组会同时弹窗 */
-  const [groupProductPicker, setGroupProductPicker] = useState<number | null>(null);
   const [heroGroupPicker, setHeroGroupPicker] = useState<number | null>(null);
   const [catDrawerVisible, setCatDrawerVisible] = useState(false);
   const categoryTree = useCategoryTree();
@@ -5018,7 +4977,7 @@ function FieldControl({
     case 'slider':
       return (
         <SliderWithInput
-          value={typeof value === 'number' ? value : (field.defaultValue ?? 0)}
+          value={value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : (field.defaultValue ?? 0)}
           min={field.min ?? 0}
           max={field.max ?? 30}
           step={1}
@@ -5144,7 +5103,7 @@ function FieldControl({
       // 单色外壳走共享 components/ColorField（重置链 + AlphaColorInput；重置值口径不变）
       return (
         <SharedColorField
-          value={String(value || '')}
+          value={String(value ?? (field.key.startsWith('groupTitle.') || field.key.startsWith('productColor.') ? field.resetValue : '') ?? '')}
           onChange={(v) => set(v)}
           resetValue={String(field.resetValue ?? '')}
         />
@@ -5370,10 +5329,6 @@ function FieldControl({
       );
     }
     case 'container': {
-      if (field.containerType && field.containerType !== 'frame') {
-        const group = (value && typeof value === 'object' ? value : {}) as Record<string, any>;
-        return <SettingsFieldRows fields={CONTAINER_VARIANTS[field.containerType] || []} data={group} onChange={(next) => set(next)} />;
-      }
       const frame = (getPath(moduleData, field.key) && typeof getPath(moduleData, field.key) === 'object' ? getPath(moduleData, field.key) : standardFrame()) as Record<string, any>;
       return (
         <SettingsFieldRows
@@ -5639,128 +5594,6 @@ function FieldControl({
           picList={pics}
           onChange={(nextPics) => onChange(setPath(moduleData, 'picList', nextPics))}
         />
-      );
-    }
-    case 'groupList': {
-      const groups = (Array.isArray(value) ? value : []) as Array<Record<string, any>>;
-      // 「选择商品」卡片网格复用通用组件 ProductPickGrid（compact 适配分组内的窄容器）。
-      // 本分支只负责把组件返回的 ids / 展示缓存写回分组的 productIds / productList
-      // ——预览组件按 productList 取数，字段名不能改。
-      return (
-        <div className="dec-group-list">
-          {groups.map((g, index) => {
-            const groupIds = (g.productIds || []) as number[];
-            return (
-            <div key={index} className="dec-group-list__item">
-              <div className="dec-group-list__title">{t('第【{index}】组', { index: index + 1 })}{index === 0 ? t('（固定，不可删除/拖动）') : ''}</div>
-              <div>
-                <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>{t('标题')}</Text>
-                <Input value={g.title || ''} onChange={(v) => set(groups.map((x, i) => (i === index ? { ...x, title: v } : x)))} placeholder={t('请输入标题内容')} />
-              </div>
-              <div>
-                <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>{t('标题图片')}</Text>
-                <FieldControl
-                  field={{ kind: 'pic', key: 'titlePic', label: '标题图片' }}
-                  moduleData={g}
-                  onChange={(nextGroup) => set(groups.map((x, i) => (i === index ? nextGroup : x)))}
-                />
-              </div>
-              <div className="dec-group-list__mode">
-                <ChoiceGroup label="分组来源" value={g.sourceType || 'products'} options={[
-                  { value: 'products', label: '选择商品' },
-                  { value: 'productGroup', label: '商品分组' },
-                  { value: 'all', label: '全部商品' },
-                ]} onChange={(type) => {
-                  if ((g.sourceType || 'products') === type) return;
-                  // 对齐原版 handleSourceTypeChange：切换来源时清空对应数据；
-                  // 「全部商品」（我方新增来源）两边数据都清（无手选、无分组绑定）
-                  set(groups.map((x, i) => (i === index
-                    ? (type === 'products'
-                      ? { ...x, sourceType: type, productGroupId: undefined, productGroupName: undefined }
-                      : type === 'productGroup'
-                        ? { ...x, sourceType: type, productList: [] }
-                        : { ...x, sourceType: type, productList: [], productGroupId: undefined, productGroupName: undefined })
-                    : x)));
-                }} />
-              </div>
-              {(g.sourceType || 'products') === 'all' ? (
-                <div style={{ color: '#646a73', fontSize: 12, lineHeight: 1.6 }}>
-                  {t('自动展示全站上架商品（含门店商品），新上架商品会自动进入。')}
-                </div>
-              ) : (g.sourceType || 'products') === 'products' ? (
-                <ProductPickGrid
-                  compact
-                  ids={groupIds}
-                  items={(g.productList || []) as any[]}
-                  addText={t('选择商品')}
-                  onChange={(nextIds, nextItems) => set(groups.map((x, i) => (
-                    i === index ? { ...x, productIds: nextIds, productList: nextItems } : x
-                  )))}
-                  onRequestPick={() => setGroupProductPicker(index)}
-                />
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <button type="button" className="dec-prod-pick__add dec-group-list__group-add" onClick={() => setGroupPickerIndex(index)}>
-                    <IconPlus />
-                    <span>{g.productGroupName ? t('更换商品分组') : t('添加商品分组')}</span>
-                  </button>
-                  {g.productGroupName ? (
-                    <div className="dec-group-list__selected">
-                      <span className="dec-group-list__selected-name">{g.productGroupName}</span>
-                      <button
-                        type="button"
-                        className="dec-group-list__selected-remove"
-                        aria-label={t('移除')}
-                        onClick={() => set(groups.map((x, i) => (i === index ? { ...x, productGroupId: undefined, productGroupName: undefined } : x)))}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-              {index > 0 && (
-                <Button size="small" theme="borderless" type="danger" icon={<IconClose />} onClick={() => set(groups.filter((_, i) => i !== index))}>
-                  {t('删除该组')}
-                </Button>
-              )}
-            </div>
-            );
-          })}
-          <AddItemButton style={{ marginTop: 0 }} onClick={() => set([...groups, { sourceType: 'products', title: '', titlePic: { picUrl: '', picThumb: '' }, titleLink: { link: '', name: '' }, bannerPic: { picUrl: '', picThumb: '' }, bannerLink: { link: '', name: '' }, productIds: [], productList: [] }])}>
-            {t('添加一组')}
-          </AddItemButton>
-          {groupPickerIndex !== null && (
-            <ProductGroupPickerModal
-              visible
-              current={groups[groupPickerIndex]}
-              onOk={(group) => {
-                set(groups.map((x, i) => (i === groupPickerIndex ? { ...x, productGroupId: group.productGroupId, productGroupName: group.productGroupName, sourceType: 'productGroup' } : x)));
-                setGroupPickerIndex(null);
-              }}
-              onCancel={() => setGroupPickerIndex(null)}
-            />
-          )}
-          {/* 选品弹窗放在分组列表外层，按组索引只挂载一个；原先挂在每组内部的共享 boolean 会让多组同时弹窗 */}
-          {groupProductPicker !== null && (
-            <ProductPickerModal
-              visible
-              selectedIds={(groups[groupProductPicker]?.productIds || []) as number[]}
-              onOk={(nextIds, rows) => {
-                const target = groups[groupProductPicker];
-                set(groups.map((x, i) => (i === groupProductPicker
-                  ? {
-                      ...x,
-                      productIds: nextIds,
-                      productList: mergePickedItems(nextIds, rows, (target?.productList || []) as any[]),
-                    }
-                  : x)));
-                setGroupProductPicker(null);
-              }}
-              onCancel={() => setGroupProductPicker(null)}
-            />
-          )}
-        </div>
       );
     }
     default:

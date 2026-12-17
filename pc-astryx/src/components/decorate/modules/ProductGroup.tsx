@@ -27,11 +27,13 @@ import {
   type ModuleProps,
   type ProductItem,
 } from '../shared';
+import { orderedProducts, productGroupColumns, productGroupTabQuery, selectedIds } from '../../../../../shared/pc-product-group/products';
 
 export function ProductGroup({ module, initialData }: ModuleProps) {
   const priceAccess = usePriceAccess();
   const groups: Array<Record<string, any>> = Array.isArray(module.productGroups) ? module.productGroups : [];
-  const [active, setActive] = useState(0);
+  const [selection, setActive] = useState(0);
+  const active = Number(module.groupTitle?.showTitle ?? 1) === 1 && groups[selection] ? selection : 0;
   const [products, setProducts] = useState<ProductItem[]>(() => initialData?.products ?? []);
   const [loading, setLoading] = useState(() => initialData === undefined);
   const seededProductsRef = useRef<ProductItem[] | undefined>(initialData?.products);
@@ -44,7 +46,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
   const contentStyle = module.contentStyle || {};
   const listStyle = Number(module.listStyle ?? 4);
   const cardRadius = px(module.cardRadius, 4);
-  const columns = listStyle === 6 ? 5 : listStyle === 7 ? 6 : 4;
+  const columns = productGroupColumns(module);
   const gridColumns = listStyle === 5 ? 2 : listStyle >= 1 && listStyle <= 4 ? listStyle : columns;
   const showGroupTitle = Number(groupTitle.showTitle ?? 1) === 1;
   const showName = Number(module.showProductName ?? 1) !== 0;
@@ -145,65 +147,38 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     } else {
       setLockedHeight(null);
     }
-    setLoading(true);
-    if (group.sourceType === 'all' || (group.sourceType === 'productGroup' && group.productGroupId)) {
-      const params = new URLSearchParams({ page: '1', size: String(columns * 3) });
-      if (group.sourceType === 'productGroup') params.set('productGroupId', String(group.productGroupId));
-      fetch(`/api/product/product/list?${params.toString()}`)
-        .then((response) => response.json())
-        .then((json) => {
-          if (cancelled) return;
-          const records = json?.data?.records || json?.data || json?.records || [];
-          const list = Array.isArray(records) ? records : [];
-          setProducts(list);
-          requestPromotions(list, () => cancelled);
-        })
-        .catch(() => {
-          if (!cancelled) setProducts([]);
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setLoading(false);
-            setLockedHeight(null);
-          }
-        });
-    } else {
-      const fromList = Array.isArray(group.productList) ? group.productList : [];
-      const ids = fromList.map((item: any) => item.productId ?? item.id).filter((id: any) => Boolean(id) && String(id) !== '0');
-      if (!ids.length) {
-        setProducts([]);
-        setLoading(false);
-        setLockedHeight(null);
-        return undefined;
-      }
-      const params = new URLSearchParams({ ids: ids.join(','), size: String(ids.length) });
-      fetch(`/api/product/product/list?${params.toString()}`)
-        .then((response) => response.json())
-        .then((json) => {
-          if (cancelled) return;
-          const records = json?.data?.records || json?.data || json?.records || [];
-          const list = Array.isArray(records) ? records : [];
-          setProducts(list);
-          requestPromotions(list, () => cancelled);
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setProducts(fromList);
-            requestPromotions(fromList, () => cancelled);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setLoading(false);
-            setLockedHeight(null);
-          }
-        });
+    const query = productGroupTabQuery(group, columns);
+    if (!query) {
+      setProducts([]);
+      setLoading(false);
+      setLockedHeight(null);
+      return;
     }
+    setLoading(true);
+    const display = (rows: ProductItem[]) => {
+      if (cancelled) return;
+      const list = orderedProducts(group, rows);
+      setProducts(list);
+      requestPromotions(list, () => cancelled);
+    };
+    fetch(`/api/product/product/list?${query}`)
+      .then(response => response.json())
+      .then(json => {
+        const rows = json?.data?.records ?? json?.data?.list ?? json?.data ?? json?.records;
+        display(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => display(selectedIds(group).length && Array.isArray(group.productList) ? group.productList : []))
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setLockedHeight(null);
+        }
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(groups), active]);
+  }, [JSON.stringify(groups[active]), active, columns]);
 
   if (!groups.length) return null;
   const cssVars: Record<string, any> = {
@@ -240,13 +215,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     '--dec-tab-active-margin-l': `${px(groupTitle.activeBgMarginLeft, 0)}px`,
     '--dec-tab-active-margin-r': `${px(groupTitle.activeBgMarginRight, 0)}px`,
   };
-  const activeGroup = groups[active];
-  const activeGroupIdsCount =
-    activeGroup && activeGroup.sourceType !== 'all' && !(activeGroup.sourceType === 'productGroup' && activeGroup.productGroupId)
-      ? (Array.isArray(activeGroup.productList) ? activeGroup.productList : [])
-          .map((item: any) => item.productId ?? item.id)
-          .filter((id: any) => Boolean(id) && String(id) !== '0').length
-      : 0;
+  const activeGroupIdsCount = selectedIds(groups[active]).length;
   const skeletonCount = products.length > 0 ? products.length : activeGroupIdsCount > 0 ? activeGroupIdsCount : columns * 3;
 
   return (
@@ -261,7 +230,14 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
             ) : null}
             <div className="pc2dec-group__tabs" ref={tabsRef} onScroll={updateArrows}>
               {groups.map((group, index) => (
-                <div className={`pc2dec-group__tab${index === active ? ' pc2dec-group__tab--active' : ''}`} key={index} onClick={() => handleTabClick(index)}>
+                <div className={`pc2dec-group__tab${index === active ? ' pc2dec-group__tab--active' : ''}`} key={index} role="button" tabIndex={0} aria-pressed={active === index}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleTabClick(index);
+                    }
+                  }}
+                  onClick={() => handleTabClick(index)}>
                   {index > 0 ? <div className="pc2dec-group__tab-line" /> : null}
                   <div className="pc2dec-group__tab-content">
                     {picSrc(group.titlePic) ? <img className="pc2dec-group__tab-icon" src={picSrc(group.titlePic)} alt="" /> : null}

@@ -273,8 +273,6 @@ export interface SettingFieldDef {
   numberMin?: number;
   numberMax?: number;
   numberStep?: number;
-  /** container 字段的子结构类型 */
-  containerType?: 'frame' | 'buyBtn' | 'productColor' | 'groupTitle' | 'moduleStyle' | 'contentStyle';
   /** color 字段"重置"按钮写回的值（原版各 SelectColor 的 dec-color-reset 语义），缺省为 '' */
   resetValue?: unknown;
   /** title 字段是否隐藏"更多链接/倒计时"二选（原版 enableMoreType 未开启的模块） */

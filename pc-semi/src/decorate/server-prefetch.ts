@@ -50,6 +50,8 @@ import {
   recommendPageParams,
 } from './prefetch-shared';
 
+import { orderedProducts, selectedIds } from '../../../shared/pc-product-group/products';
+
 const SERVER_API_BASE = process.env.PC_API_BASE || 'https://shop.recy.cc';
 const FETCH_TIMEOUT_MS = 3000;
 
@@ -176,20 +178,14 @@ async function prefetchProductGroup(module: AnyRecord): Promise<{ products: Prod
   if (!group) return undefined;
   const columns = productGroupColumns(module);
   const query = productGroupTabQuery(group, columns);
-  if (query === null) {
-    // ids 分支且清单为空：客户端直接用清单兜底（空数组），无请求
-    const fromList: AnyRecord[] = Array.isArray(group.productList) ? group.productList : [];
-    return { products: fromList };
-  }
+  if (query === null) return { products: [] };
   const data = await fetchData(`product/product/list?${query}`);
   if (data == null) {
-    // ids 分支客户端在取数失败时回落清单商品；分组分支失败则保持空白（回落客户端重试）
-    if (group.sourceType === 'productGroup' && group.productGroupId) return undefined;
-    const fromList: AnyRecord[] = Array.isArray(group.productList) ? group.productList : [];
-    return { products: fromList };
+    if (!selectedIds(group).length) return undefined;
+    return { products: orderedProducts(group, Array.isArray(group.productList) ? group.productList : []) };
   }
-  const records = (data as AnyRecord)?.records || data;
-  return { products: Array.isArray(records) ? records : [] };
+  const records = (data as AnyRecord).records ?? (data as AnyRecord).list ?? data;
+  return { products: orderedProducts(group, Array.isArray(records) ? records : []) };
 }
 
 /**

@@ -1,23 +1,9 @@
-/**
- * 商品分组模块 - 预览组件（迁移自 java-b2b2c-overseas-v5.8.61
- * view/admin/src/views/decorate/decorate/editor/modules/pcHome/pc-product-group/Preview.vue）
- *
- * 结构：分组标题栏（可横向滚动 + 左右箭头 + 标题图/分割线/选中态）+ 商品列表（多种列宽/一大两小）。
- * 取数：
- * - sourceType=productGroup：product/product/list?productGroupId=...&page=1&size=cols*3
- * - sourceType=all：product/product/list?page=1&size=cols*3（全部商品，我方新增，无过滤）
- * - sourceType=products：优先 ids 批量取数，失败/为空回退配置内商品列表
- * - 组内无已选商品时（或仅存演示条目）以在售商品池随机真实商品展示
- *   （共享 demoProductFill 的 fetchOnSaleProductPool，纯显示层不落盘；
- *   2026-11-21 用户口径收口，代旧版配置内演示商品回退）；池空/取数失败
- *   时列表为空（诚实空态）
- *
- * 与旧版差异：Vue <Transition> 的进出场动画迁移为 key 变化时的 CSS 入场动画；其余结构/样式一致。
- */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { apiGet } from '../../../../api';
-import { fetchOnSaleProductPool } from '../../../../components/demoProductFill';
+import { orderedProducts, productGroupColumns, productGroupTabQuery, selectedIds } from '../../../../../../shared/pc-product-group/products';
+import type { GroupSelection } from './GroupListEditor';
+import def from './index';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle } from '../../previews/shared/PcBuyButton';
 import './pcProductGroup.css';
 
@@ -43,106 +29,13 @@ interface ProductGroupItem {
   id?: string | number;
   sourceType?: 'products' | 'productGroup' | 'all';
   productGroupId?: string | number;
+  productIds?: number[];
   title?: string;
   titlePic?: { picUrl?: string; picThumb?: string };
   productList?: ProductItem[];
 }
 
-const defaultProductColor = {
-  infoLeftRightPadding: 10,
-  backgroundColor: '#ffffff',
-  titleColor: '#19191b',
-  priceColor: '',
-  crossedOutPriceColor: '#999999',
-};
-
-const defaultGroupTitle = {
-  marginLeftRight: 5,
-  showTitle: 1,
-  bigTitleFontSize: 14,
-  titleColor: '#444444',
-  activeTitleColor: '#FF0F23',
-  activeTitleBgColor: '#ffebf1',
-  titleMinWidth: 80,
-  titlePaddingTopBottom: 8,
-  titlePaddingLeftRight: 12,
-  titleRadius: 4,
-  splitLineColor: 'transparent',
-  activeBgMarginLeft: 0,
-  activeBgMarginRight: 0,
-};
-
-/**
- * 内置默认分组结构（组标题/标题图为原版演示文案与图片，非商品，
- * 不在演示商品真实化口径内，保留）；商品列表恒为空，展示时由
- * 在售商品池填充（见下方取数 effect）。
- */
-const defaultProductGroups: ProductGroupItem[] = [
-  {
-    sourceType: 'products',
-    title: '为你推荐',
-    titlePic: {
-      picUrl: 'https://oss.vortmall.com/demo/upload/c4ca4238/2026/02/07/147580fe25834bb09199267ee601b834.png',
-      picThumb: 'https://oss.vortmall.com/demo/upload/c4ca4238/2026/02/07/147580fe25834bb09199267ee601b834.png',
-    },
-    productList: [],
-  },
-  {
-    sourceType: 'products',
-    title: '热卖',
-    titlePic: { picUrl: '', picThumb: '' },
-    productList: [],
-  },
-  {
-    sourceType: 'products',
-    title: '折扣',
-    titlePic: { picUrl: '', picThumb: '' },
-    productList: [],
-  },
-  {
-    sourceType: 'products',
-    title: '预售',
-    titlePic: { picUrl: '', picThumb: '' },
-    productList: [],
-  },
-];
-
-/** 商品分组模块默认值（对应旧版 productGroupDefaults）。 */
-const productGroupDefaults: AnyRecord = {
-  productSource: 'products',
-  productGroups: defaultProductGroups,
-  groupList: [],
-  productCardStyle: 1,
-  listStyle: 4,
-  cardPadding: 0,
-  cardRadius: 4,
-  showProductName: 1,
-  productNameRow: 1,
-  productNameWeight: 400,
-  productNameSize: 16,
-  showProductPrice: 1,
-  productPriceMarginTop: 10,
-  productPriceWeight: 600,
-  productPriceSize: 28,
-  crossedOutPrice: 1,
-  showSales: 1,
-  showShopTag: 1,
-  // 购买按钮默认值改全站统一枚举：3（加号描边）≡ 旧对象型 {showBtn:1, btnType:1}
-  buyBtnStyle: 3,
-  productColor: defaultProductColor,
-  groupTitle: defaultGroupTitle,
-  moduleStyle: { boxPaddingTop: 0, boxPaddingBottom: 0, boxPadding: 10, backgroundColor: '' },
-  contentStyle: {
-    paddingTop: 0,
-    paddingBottom: 0,
-    paddingLeftRight: 13,
-    boxRadius: 0,
-    backgroundColor: '',
-    backgroundPic: { picUrl: '', picThumb: '' },
-    backgroundPicFillType: 'cover',
-    boxShadow: 0,
-  },
-};
+const productGroupDefaults = { ...def.defaults(), productGroups: [] };
 
 function isPlainObject(value: unknown): value is AnyRecord {
   return Object.prototype.toString.call(value) === '[object Object]';
@@ -185,8 +78,8 @@ function formatImage(url?: string): string {
 /** 与 PC 端 themeAwareColor 一致：空值或旧版品牌红一律回落主题价格色 var(--price)，自定义色透传 */
 const LEGACY_BRAND_REDS = new Set(['#ff4e4e', '#e1251b', '#e60012', '#ff4141']);
 function themeAwarePriceColor(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) return 'var(--price)';
-  return LEGACY_BRAND_REDS.has(value.trim().toLowerCase()) ? 'var(--price)' : value;
+  if (typeof value !== 'string' || !value.trim()) return 'var(--price, #e1251b)';
+  return LEGACY_BRAND_REDS.has(value.trim().toLowerCase()) ? 'var(--price, #e1251b)' : value;
 }
 
 function formatPriceParts(price?: number | string): { int: string; dec: string } {
@@ -198,18 +91,24 @@ function formatPriceParts(price?: number | string): { int: string; dec: string }
   return { int: parts[0] || '0', dec: parts[1] || '00' };
 }
 
-export default function PcProductGroupPreview({ data }: { data: Record<string, any> }) {
-    const { t } = useI18n();
-  const config = useMemo(() => deepMerge(productGroupDefaults as AnyRecord, data), [JSON.stringify(data)]);
+export default function PcProductGroupPreview({ data, selection }: { data: AnyRecord; selection?: GroupSelection }) {
+  const { t } = useI18n();
+  const config = useMemo(() => deepMerge<AnyRecord>(productGroupDefaults, data), [data]);
   const tabsRef = useRef<HTMLDivElement | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [slideDirection, setSlideDirection] = useState<'slide-left' | 'slide-right'>('slide-left');
+  const [localIndex, setLocalIndex] = useState(0);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(false);
-  const [currentProductList, setCurrentProductList] = useState<ProductItem[]>([]);
-
-  const productGroups = (config.productGroups || []) as ProductGroupItem[];
-  const groupTitle = (config.groupTitle || {}) as AnyRecord;
+  const productGroups: ProductGroupItem[] = Array.isArray(config.productGroups) ? config.productGroups : [];
+  const groupTitle = config.groupTitle || {};
+  const showGroupTitle = Number(groupTitle.showTitle ?? 1) === 1;
+  const activeIndex = showGroupTitle ? (selection?.index ?? localIndex) : 0;
+  const previous = useRef(activeIndex);
+  const slideDirection = activeIndex >= previous.current ? 'slide-left' : 'slide-right';
+  const group = productGroups[activeIndex];
+  const query = productGroupTabQuery(group, productGroupColumns(config));
+  const [result, setResult] = useState<{ query: string; rows: ProductItem[]; failed?: boolean }>();
+  const loading = !!query && query !== result?.query;
+  const currentProductList = query && result?.query === query ? result.rows : [];
 
   const updateArrows = () => {
     const el = tabsRef.current;
@@ -222,10 +121,18 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
     setShowRightArrow(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
   };
 
-  // Tab 列表变化 / 挂载后刷新箭头可见性（对应旧版 watch(tabList) + onMounted nextTick）
   useEffect(() => {
+    previous.current = activeIndex;
+    const el = tabsRef.current;
+    if (!el) return;
+    const tab = el.children[activeIndex] as HTMLElement | undefined;
+    if (tab) el.scrollTo({ left: tab.offsetLeft + (tab.offsetWidth - el.clientWidth) / 2, behavior: 'smooth' });
     updateArrows();
-  }, [productGroups.length]);
+    const observer = new ResizeObserver(updateArrows);
+    observer.observe(el);
+    Array.from(el.children).forEach(child => observer.observe(child));
+    return () => observer.disconnect();
+  }, [activeIndex, productGroups.length, showGroupTitle]);
 
   const scrollTabs = (direction: 'left' | 'right') => {
     const el = tabsRef.current;
@@ -234,89 +141,30 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
     el.scrollBy({ left: direction === 'left' ? -step : step, behavior: 'smooth' });
   };
 
-  const getColumnsCount = (): number => {
-    const listStyle = config.listStyle ?? 4;
-    const map: Record<number, number> = { 4: 4, 6: 5, 7: 6 };
-    return map[listStyle] || 4;
-  };
-
-  const groupsKey = JSON.stringify(productGroups);
-
+  // 只在实际查询变化时取数，编辑标题、改色或拖排分组不刷新商品。
   useEffect(() => {
+    if (!query) return;
     let alive = true;
-    const run = async () => {
-      const groups = productGroups;
-      const index = activeIndex;
-      if (!groups.length || !groups[index]) {
-        if (alive) setCurrentProductList([]);
-        return;
-      }
-      const group = groups[index];
-      const sourceType = group.sourceType || 'products';
+    const params = Object.fromEntries(new URLSearchParams(query));
+    apiGet<{ records?: ProductItem[]; list?: ProductItem[] }>('/product/product/list', {
+      ...params, page: 1, productStatus: 1, checkStatus: 1,
+    }).then(response => {
+      if (!alive) return;
+      const rows = Array.isArray(response) ? response : response.records ?? response.list ?? [];
+      setResult({ query, rows: orderedProducts(group, rows) });
+    }).catch(() => {
+      if (!alive) return;
+      const rows = selectedIds(group).length ? orderedProducts(group, group.productList || []) : [];
+      setResult({ query, rows, failed: true });
+    });
+    return () => { alive = false; };
+  }, [query]);
 
-      if (sourceType === 'productGroup') {
-        if (!group.productGroupId) {
-          if (alive) setCurrentProductList([]);
-          return;
-        }
-        try {
-          const cols = getColumnsCount();
-          const result = await apiGet<{ records?: ProductItem[]; list?: ProductItem[] }>('/product/product/list', {
-            productGroupId: group.productGroupId,
-            page: 1,
-            size: cols * 3,
-          });
-          if (alive) setCurrentProductList(result.records || result.list || []);
-        } catch {
-          if (alive) setCurrentProductList([]);
-        }
-        return;
-      }
-
-      if (sourceType === 'all') {
-        // 全部商品（我方新增）：无过滤取全站上架商品，size 口径与商品分组一致（cols*3）
-        try {
-          const cols = getColumnsCount();
-          const result = await apiGet<{ records?: ProductItem[]; list?: ProductItem[] }>('/product/product/list', {
-            page: 1,
-            size: cols * 3,
-          });
-          if (alive) setCurrentProductList(result.records || result.list || []);
-        } catch {
-          if (alive) setCurrentProductList([]);
-        }
-        return;
-      }
-
-      // 手动选择商品
-      const productIds = group.productList?.map((p) => p.productId).filter((id): id is number => !!id && id > 0);
-      if (productIds && productIds.length > 0) {
-        try {
-          const result = await apiGet<{ records?: ProductItem[]; list?: ProductItem[] }>('/product/product/list', {
-            ids: productIds.join(','),
-            page: 1,
-            size: 100,
-          });
-          if (!alive) return;
-          const records = result.records || result.list || [];
-          setCurrentProductList(records.length ? records : group.productList || []);
-        } catch {
-          if (alive) setCurrentProductList(group.productList || []);
-        }
-      } else {
-        // 无已选商品（组内为空或仅存演示条目）：以在售池随机真实商品
-        // 展示（纯显示层，不落盘）；池空/失败为空列表（诚实空态）
-        const pool = await fetchOnSaleProductPool();
-        if (alive) setCurrentProductList(pool.slice(0, 6) as ProductItem[]);
-      }
-    };
-    void run();
-    return () => {
-      alive = false;
-    };
-  }, [groupsKey, activeIndex]);
-
-  const showGroupTitle = Number(groupTitle.showTitle ?? 1) === 1;
+  const emptyText = !group ? t('请添加分组')
+    : group.sourceType === 'productGroup' && !query ? t('请选择商品分组')
+    : !query ? t('请在右侧选择商品')
+    : loading ? t('加载中…')
+    : result?.failed ? t('商品加载失败') : t('暂无商品');
   // 显示开关统一做数字归一化：保存后重新载入时这些值可能为字符串 "0"/"1"
   const showProductName = Number(config.showProductName ?? 1) !== 0;
   const showProductPrice = Number(config.showProductPrice ?? 1) !== 0;
@@ -328,17 +176,13 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
   const globalBuy = usePcGlobalBuyStyle();
   const buyBtn = resolvePcBuyBtn(config.buyBtnStyle, { moduleIcon: config.buyBtnIcon, global: globalBuy });
 
-  const handleTabClick = (index: number) => {
-    setSlideDirection(index > activeIndex ? 'slide-left' : 'slide-right');
-    setActiveIndex(index);
-  };
+  const handleTabClick = selection?.select ?? setLocalIndex;
 
-  const moduleClasses = `dec-pc-product-group--card-style-${config.productCardStyle ?? 1} dec-pc-product-group--list-style-${config.listStyle ?? 2}`;
+  const moduleClasses = `dec-pc-product-group--card-style-${config.productCardStyle ?? 1} dec-pc-product-group--list-style-${config.listStyle ?? 4}`;
 
   const pc = (config.productColor || {}) as AnyRecord;
   const ms = (config.moduleStyle || {}) as AnyRecord;
   const cs = (config.contentStyle || {}) as AnyRecord;
-  const DEFAULT_PRICE_WEIGHT = 400;
   const DEFAULT_PRICE_INT_SIZE = 28;
   const DEFAULT_PRICE_MARGIN_TOP = 10;
 
@@ -388,7 +232,7 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
   } as CSSProperties;
 
   const itemWidthStyle = (index: number): CSSProperties => {
-    const listStyle = config.listStyle ?? 2;
+    const listStyle = Number(config.listStyle ?? 4);
     const gap = 'var(--dec-item-gap, 3px)';
     if (listStyle === 5) {
       // 一大两小布局：第一个占100%，后续占50%
@@ -445,6 +289,13 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
                 <div
                   key={index}
                   className={`dec-pc-product-group__tab${index === activeIndex ? ' dec-pc-product-group__tab--active' : ''}`}
+                  role="button" tabIndex={0} aria-pressed={index === activeIndex}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleTabClick(index);
+                    }
+                  }}
                   onClick={() => handleTabClick(index)}
                 >
                   {index > 0 ? <div className="dec-pc-product-group__tab-line" /> : null}
@@ -452,7 +303,7 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
                     {productImage(item.titlePic) ? (
                       <img className="dec-pc-product-group__tab-icon" src={productImage(item.titlePic)} alt="" />
                     ) : null}
-                    <div className="dec-pc-product-group__tab-title">{item.title}</div>
+                    <div className="dec-pc-product-group__tab-title">{item.title || t('分组 {n}', { n: index + 1 })}</div>
                   </div>
                 </div>
               ))}
@@ -489,6 +340,7 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
             key={activeIndex}
             className={`dec-pc-product-group__list dec-pc-product-group__list--enter-${slideDirection}`}
           >
+            {!currentProductList.length && <div role="status" className="dec-pc-product-group__empty">{emptyText}</div>}
             {currentProductList.map((product, index) => {
               const priceParts = formatPriceParts(product.productPrice);
               return (
@@ -520,7 +372,7 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
                               <span className="dec-pc-product-group__price-dec">.{priceParts.dec}</span>
                             </span>
                           ) : null}
-                          {showCrossedOutPrice ? (
+                          {showCrossedOutPrice && Number(product.marketPrice) > 0 ? (
                             <span className="dec-pc-product-group__origin-price">
                               <span className="dec-pc-product-group__price-originCurrency">¥</span>
                               {product.marketPrice}

@@ -1,0 +1,45 @@
+.pg-rows {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  max-height: 228px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.pg-row, .pg-binding {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  padding: 0 10px 0 4px;
+  color: var(--semi-color-text-0);
+  background: var(--semi-color-bg-0);
+  border: 1px solid var(--semi-color-border);
+}
+.pg-row { position: relative; }
+.pg-row:hover { border-color: var(--semi-color-primary-light-active); }
+.pg-row.is-selected {
+  color: var(--semi-color-primary);
+  border-color: currentColor;
+  background: var(--semi-color-primary-light-default);
+}
+.pg-row button, .pg-row > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  height: 37px;
+}
+.pg-row > span, .pg-row .pg-handle { width: 28px; color: var(--semi-color-text-2); cursor: default; }
+.pg-row .pg-handle { cursor: grab; touch-action: none; }
+.pg-row .pg-select { min-width: 0; flex: 1; gap: 10px; text-align: left; }
+.pg-select strong, .pg-select small, .pg-binding > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pg-select strong { flex: 1; font-weight: 500; font-size: 13px; }
+.pg-select small { color: var(--semi-color-text-2); max-width: 46%; font-size: 12px; }
+.pg-binding { justify-content: space-between; padding: 6px 8px 6px 12px; font-size: 13px; }
+
+.pg-products, .pg-binding, .pg-binding + button, .pg-rows + .ad-hint { margin-top: 10px; }
+.pg-binding, .pg-binding + button, .pg-binding + button + .ad-hint { margin-bottom: 8px; }
