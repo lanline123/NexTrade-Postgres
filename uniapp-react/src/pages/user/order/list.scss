@@ -464,22 +464,6 @@
     }
 }
 /* U-M 内联样式迁回（数值不变） */
-.um-inline-14024bc1.um-inline-14024bc1 {
-    font-size: 24rpx;
-    color: #999;
-}
-.um-inline-222a53d6.um-inline-222a53d6 {
-    /* 上方页签栏已有 margin-bottom:20rpx，下方与订单卡留同距，
-       避免白卡与首张订单白卡粘连成一片（背景 bug） */
-    margin: 0 24rpx 20rpx;
-    background: #fff;
-    border-radius: 12rpx;
-    padding: 20rpx 24rpx;
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-}
 .um-inline-720dc20c.um-inline-720dc20c {
     margin-left: 12rpx;
     background: #f3efff;

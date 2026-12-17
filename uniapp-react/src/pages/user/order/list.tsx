@@ -461,13 +461,6 @@ export default function OrderList() {
                         )}
                     </View>
                 </View>
-                {/* 我收到的礼物入口（我方新增） */}
-                <View className="um-inline-222a53d6"
-                    onClick={() => Taro.navigateTo({ url: "/pages/user/giftReceived" })}
-                >
-                    <Text className="um-shared-1bc356bd" >{t("我收到的礼物")}</Text>
-                    <Text className="um-inline-14024bc1" >{t("查看")} ›</Text>
-                </View>
                 <View className="user-order-list-order-list" data-list-rev="eGprMjI4Mng">
                     {orderList.map((item) => (
                         <View className="order-list-item" key={item.orderId}>

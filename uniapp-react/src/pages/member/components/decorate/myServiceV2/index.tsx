@@ -81,6 +81,19 @@ export default function MyServiceV2({ data = {} }: { data: MyServiceData }) {
         ];
     }
 
+    // 我收到的礼物入口（送礼物订单流，我方新增）：程式化补入我的服务模块；
+    // 装修数据里已配置同名入口时不重复添加。图标留空口径同我的买家秀补入项。
+    if (!serviceList.some((item) => safeT(item.picTitle) === t("我收到的礼物"))) {
+        serviceList = [
+            ...serviceList,
+            {
+                picTitle: "我收到的礼物",
+                picUrl: "",
+                picLink: "/pages/user/giftReceived"
+            }
+        ];
+    }
+
     const cssVars = useFrameVars(data, {
         backgroundColor: "#ffffff",
         boxRadius: 10,
