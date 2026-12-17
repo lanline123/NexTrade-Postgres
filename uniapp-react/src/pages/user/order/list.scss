@@ -469,7 +469,9 @@
     color: #999;
 }
 .um-inline-222a53d6.um-inline-222a53d6 {
-    margin: 16rpx 24rpx 0;
+    /* 上方页签栏已有 margin-bottom:20rpx，下方与订单卡留同距，
+       避免白卡与首张订单白卡粘连成一片（背景 bug） */
+    margin: 0 24rpx 20rpx;
     background: #fff;
     border-radius: 12rpx;
     padding: 20rpx 24rpx;
