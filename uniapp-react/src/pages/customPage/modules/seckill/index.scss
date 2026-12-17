@@ -1,7 +1,31 @@
 /* 自旧 seckill/index.vue <style lang="scss" scoped> 原样平铺移植（去 scoped，无 :deep()/v-bind） */
-/* 旧 tig-countdown 的 :deep(.uni-countdown__number){width:auto!important} 平铺到本模块 */
+/*
+ * 原版 tig-countdown 内部使用 uni-countdown，基础样式来自 uni-ui，本模块只额外覆盖
+ * width:auto。React 从原版局部组件重建后不再加载 uni-ui，故这里按 uni-ui 1.5.x 的
+ * timeStyle/splitorStyle 及基础 SCSS 把必要样式收在本模块，避免 H5 宿主元素变成块级节点后
+ * 把数字纵向堆起来；尺寸与秒杀传入的 fontSize=12、backgroundColor='' 完全一致。
+ */
+.decorate-seckill .tig-countdown {
+    display: flex;
+    flex-direction: row;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    align-items: center;
+    color: #fff;
+    white-space: nowrap;
+}
+
 .decorate-seckill .uni-countdown__number {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: center;
+    align-items: center;
     width: auto !important;
+    color: #fff;
+    font-size: 12px;
+    line-height: 17.142857px;
+    text-align: center;
+    border-radius: 2.571429px;
 }
 
 .decorate-seckill .item-photo {
@@ -28,8 +52,11 @@
 
 .decorate-seckill .tig-countdown__splitor {
     display: flex;
+    flex: 0 0 auto;
     justify-content: center;
-    line-height: 44rpx;
-    padding: 0 8rpx;
-    font-size: 24rpx;
+    align-items: center;
+    margin: 0 2px;
+    color: #fff;
+    font-size: 10.285714px;
+    line-height: 17.142857px;
 }

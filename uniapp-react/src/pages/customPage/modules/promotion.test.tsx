@@ -32,7 +32,7 @@ vi.mock("@tarojs/components", async () => {
     return {
         View,
         SwiperItem: View,
-        Text: ({ children }: any) => <span>{children}</span>,
+        Text: ({ children, className }: any) => <span className={className}>{children}</span>,
         Image: ({ src, className }: any) => <img className={className} src={src} />,
         Input: (props: any) => <input {...props} />,
         Swiper: ({ children, style, circular, autoplay }: any) => (
@@ -258,6 +258,32 @@ describe("直播模块", () => {
 });
 
 describe("秒杀与商品详情配置", () => {
+    it("秒杀四种模板都能渲染活动数据且倒计时保持横向数字节点", async () => {
+        vi.mocked(getHomeSeckill).mockResolvedValue({
+            list: [
+                {
+                    productId: 42,
+                    productName: "FlatSeckill",
+                    seckillPrice: 88,
+                    seckillEndTime: 4102444800,
+                    picUrl: "pic"
+                }
+            ],
+            total: 1
+        } as any);
+        for (const style of [1, 2, 5, 6]) {
+            const ui = render(<Seckill module={promotionConfig("seckill", { style: String(style) })} />);
+            await ui.findByText("FlatSeckill");
+            const root = ui.container.querySelector(`.decorate-seckill.ad-style__${style}`);
+            expect(root).toBeTruthy();
+            const countdown = root?.querySelector(".tig-countdown");
+            expect(countdown).toBeTruthy();
+            expect(countdown?.querySelectorAll(".uni-countdown__number")).toHaveLength(4);
+            expect(countdown?.querySelectorAll(".tig-countdown__splitor")).toHaveLength(3);
+            ui.unmount();
+        }
+    });
+
     it("秒杀切换店铺重新请求，过滤无效商品并按字符串开关隐藏名称价格", async () => {
         vi.mocked(getHomeSeckill).mockResolvedValue({
             records: [
