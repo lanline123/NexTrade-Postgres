@@ -1,5 +1,5 @@
 import { View, Text, Image } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { staticResource } from "@/utils";
@@ -28,7 +28,7 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
     // P1：原版 tig-popup 的可见圆角由 .discount-info-root 自身 28rpx 承担；NutUI 容器为方形白底会把圆角衬成直角，
     // 故容器同步 28rpx 上圆角 + overflow:hidden 对齐（不使用 NutUI round，其默认圆角值与原版不一致）
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="bottom"
             zIndex={999}
@@ -99,6 +99,6 @@ export default function DiscountInfo({ show, onShowChange, total = {}, discountT
                     {!discountType && <View className="discount-info-desc">{t("以上优惠不包含运费，实际优惠金额请以确认订单页为准")}</View>}
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

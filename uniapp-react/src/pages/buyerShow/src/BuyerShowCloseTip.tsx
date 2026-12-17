@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { redirect } from "@/utils";
 import { t } from "@/utils/i18n";
@@ -63,7 +63,7 @@ const BuyerShowCloseTip = forwardRef<BuyerShowCloseTipRef, Props>(function Buyer
     }, [buyerShowEnabled]);
 
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="center"
             closeable={false}
@@ -79,7 +79,7 @@ const BuyerShowCloseTip = forwardRef<BuyerShowCloseTipRef, Props>(function Buyer
                     {t("返回首页")}
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 });
 

@@ -5,7 +5,8 @@ import Taro from "@tarojs/taro";
 import VerificationCode, { type VerificationCodeRef } from "@/components/verificationCode/VerificationCode";
 import Verify from "@/components/verifition/Verify";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
-import { Divider, Popup } from "@nutui/nutui-react-taro";
+import { Divider } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import TigNavbar from "@/components/tig/tig-navbar/TigNavbar";
 import TigButton from "@/components/tig/tig-button/TigButton";
 import TigCheckbox from "@/components/tig/tig-checkbox/TigCheckbox";
@@ -693,7 +694,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
 
             {/* 协议确认弹窗：未勾选服务协议时以弹窗代替 toast 提示 */}
             {/* 弹窗在 tig-layout 外，需自行注入 themeStyle + 登录装修变量，否则主题色/--login-link 无效 */}
-            <Popup
+            <TigPopup
                 visible={agreementAction !== null && !isChecked}
                 position="center"
                 closeOnOverlayClick={false}
@@ -723,10 +724,10 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                         </View>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
 
             {/* 双因素第二步（原版有 · v6.0.1）：第一因素通过后凭 ticket 验证 */}
-            <Popup
+            <TigPopup
                 visible={Boolean(twoFactorTicket)}
                 position="center"
                 closeOnOverlayClick={false}
@@ -771,7 +772,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                         {t("返回登录")}
                     </Text>
                 </View>
-            </Popup>
+            </TigPopup>
         </>
     );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Input, PickerView, PickerViewColumn, Text, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import Taro, { useRouter } from "@tarojs/taro";
 import dayjs from "dayjs";
 
@@ -95,7 +95,7 @@ function TransferTimePicker({ visible, value, onCancel, onConfirm }: TransferPic
     };
 
     return (
-        <Popup visible={visible} position="bottom" zIndex={999} onClose={onCancel} style={{ backgroundColor: "#fff" } as any}>
+        <TigPopup visible={visible} position="bottom" zIndex={999} onClose={onCancel} style={{ backgroundColor: "#fff" } as any}>
             <View className="transfer-picker">
                 <View className="transfer-picker__actions">
                     <Text className="transfer-picker__btn" onClick={onCancel}>
@@ -143,7 +143,7 @@ function TransferTimePicker({ visible, value, onCancel, onConfirm }: TransferPic
                     </PickerViewColumn>
                 </PickerView>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }
 

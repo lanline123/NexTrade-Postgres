@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
@@ -548,7 +548,7 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="bottom"
             zIndex={9999}
@@ -739,7 +739,7 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
                     )}
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, usePullDownRefresh, useReachBottom, useRouter } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigButton from "@/components/tig/tig-button/TigButton";
@@ -414,7 +414,7 @@ export default function CouponIndex() {
                 )}
             </TigLayout>
 
-            <Popup
+            <TigPopup
                 visible={showRulePopup}
                 position="center"
                 round
@@ -444,7 +444,7 @@ export default function CouponIndex() {
                         </TigButton2>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

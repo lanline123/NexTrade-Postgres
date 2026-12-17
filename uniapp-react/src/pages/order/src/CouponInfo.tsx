@@ -1,6 +1,6 @@
 import { useReducer, useRef, useState } from "react";
 import { View, Text, ScrollView } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import FormatPrice from "@/components/format-price/FormatPrice";
@@ -218,7 +218,7 @@ export default function CouponInfo({
                 </View>
             </View>
 
-            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="coupon-container">
                     <View className="order-coupon-info-popup-title">{t("优惠券")}</View>
                     <View className="coupon-menu">
@@ -327,7 +327,7 @@ export default function CouponInfo({
                         </View>
                     </FixedPlaceholder>
                 </ScrollView>
-            </Popup>
+            </TigPopup>
         </>
     );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Canvas, Image, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { getQrCode } from "@/api/common";
 import { useConfigStore } from "@/store/config";
@@ -95,7 +95,7 @@ const createH5Context = () => {
 /**
  * 买家秀海报（自旧 components/buyerShowPoster.vue 移植）
  * - 离屏 canvas 绘制封面、头像、正文、二维码
- * - 旧 tig-popup → NutUI Popup（center + 透明背景 + 无关闭按钮）
+ * - 旧 tig-popup → TigPopup 共享座位（center + 透明背景 + 无关闭按钮）
  *
  * - H5 端 canvasToTempFilePath 由 canvas.toDataURL 兜底；H5 壳内保存相册经桥 saveImageToAlbum（对齐旧 APP-PLUS）
  */
@@ -512,7 +512,7 @@ export default function BuyerShowPoster({ modelValue, buyerShowId, buyerName, bu
         <View>
             {/* 生成海报的 canvas（离屏绘制） */}
             <Canvas id={CANVAS_ID} canvasId={CANVAS_ID} className="buyer-show-components-buyer-show-poster-canvas-content" />
-            <Popup
+            <TigPopup
                 visible={modelValue && show}
                 position="center"
                 closeable={false}
@@ -532,7 +532,7 @@ export default function BuyerShowPoster({ modelValue, buyerShowId, buyerName, bu
                 >
                     <Image src={img} style={{ height: "100%", width: "100%" }} />
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

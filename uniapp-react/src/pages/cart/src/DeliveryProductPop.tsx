@@ -1,5 +1,5 @@
 import { View, Text, Image, ScrollView } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { productImage } from "@/utils/format";
 import { useConfigStore } from "@/store/config";
@@ -65,7 +65,7 @@ export default function DeliveryProductPop({ show, onShowChange, pickupProductDa
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="bottom"
             zIndex={1000}
@@ -87,6 +87,6 @@ export default function DeliveryProductPop({ show, onShowChange, pickupProductDa
                     {renderSection(localDeliveryProducts, "icon-tongcheng1", "同城配送", 3)}
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

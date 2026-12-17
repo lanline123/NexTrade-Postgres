@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import type { ProductItem } from "@/types/product/product";
 import GrouponPoster from "@/pages/groupon/src/Poster";
@@ -107,7 +107,7 @@ export default function GrouponShare({
 
     return (
         <View className="share">
-            <Popup visible={modelValue} position="bottom" round closeable onClose={() => onChange?.(false)}>
+            <TigPopup visible={modelValue} position="bottom" round closeable onClose={() => onChange?.(false)}>
                 <View className="share-title"> {t("分享")} </View>
                 <View className="share-content">
                     {showShareFriend && (
@@ -132,7 +132,7 @@ export default function GrouponShare({
                         <Text className="share-item-text">{t("生成商品海报")}</Text>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
             {showPoster && (
                 <GrouponPoster
                     modelValue={showPoster}

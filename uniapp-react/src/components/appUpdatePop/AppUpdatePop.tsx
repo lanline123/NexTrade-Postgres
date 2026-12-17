@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { useAppVersionStore } from "@/store/appVersion";
 import { staticResource } from "@/utils";
@@ -69,7 +69,7 @@ export default function AppUpdatePop() {
     };
 
     return (
-        <Popup visible={show} position="center" onClose={handleClose} closeable={false} closeOnOverlayClick={false} style={{ backgroundColor: "transparent" } as any}>
+        <TigPopup visible={show} position="center" onClose={handleClose} closeable={false} closeOnOverlayClick={false} style={{ backgroundColor: "transparent" } as any}>
             <View className="hot-update-box">
                 <View className="box-bg">
                     <Image className="box-bg-img" src={staticResource("common/hot-update-bg.png")} />
@@ -100,6 +100,6 @@ export default function AppUpdatePop() {
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

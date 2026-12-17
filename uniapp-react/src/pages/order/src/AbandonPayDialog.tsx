@@ -1,6 +1,6 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { Image, Text, View } from "@tarojs/components";
 
 import { PAYMENT_TEXT_MAP } from "@/hooks/usePayment";
@@ -61,7 +61,7 @@ export default function AbandonPayDialog({
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="bottom"
             zIndex={1002}
@@ -125,6 +125,6 @@ export default function AbandonPayDialog({
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

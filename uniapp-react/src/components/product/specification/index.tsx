@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { forwardRef, useEffect, useImperativeHandle, useReducer, useRef } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import type { SkuList, SkuPromotion, ProductAmountItem, GrouponDetail } from "@/types/product/product";
 import type { GrouponBuyData, GrouponLaderItem, GrouponSkuItem } from "@/types/groupon/groupon";
@@ -1630,7 +1630,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
     return (
         <>
             <View onClick={handleShowPopup}>{children}</View>
-            <Popup
+            <TigPopup
                 visible={showPopup}
                 position="bottom"
                 zIndex={9999}
@@ -1929,7 +1929,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                         {footerInner}
                     </View>
                 )}
-            </Popup>
+            </TigPopup>
         </>
     );
 });

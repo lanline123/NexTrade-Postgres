@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Image, Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import type { VideoFeedCommentRow } from "@/types/buyerShow/videoFeed";
 import { isOverseas } from "@/utils";
@@ -25,7 +25,7 @@ interface Props {
  * 买家秀视频流评论弹层（自旧 components/commentSheet.vue 移植）
  * - 一级评论分页加载，二级回复按需展开
  * - 点赞、回复、发送均复用 useVideoComments
- * - 旧 tig-popup → NutUI Popup（bottom + 16 圆角）
+ * - 旧 tig-popup → TigPopup 共享座位（bottom + 16 圆角）
  */
 export default function CommentSheet({ show, buyerShowId, commentCount = 0, onShowChange, onCommentCountChange }: Props) {
     const { list, total, loading, hasMore, replyPlaceholder, reload, loadMore, like, send, setReplyTarget, clearReplyTarget, toggleReplies } =
@@ -85,7 +85,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="bottom"
             closeable={false}
@@ -223,6 +223,6 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

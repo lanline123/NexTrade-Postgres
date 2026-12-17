@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useState } from "react";
 import Taro from "@tarojs/taro";
 import { ScrollView, Text, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { currentCurrencyLabel } from "@/components/mainHeader/langEntry";
 import TigSelectCurrency from "@/components/tig/tig-select-currency/TigSelectCurrency";
@@ -89,7 +89,7 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
             )}
 
             {/* 旧 tig-popup v-model:show :z-index="9999"（bottom/round/#fff/closeable）→ NutUI Popup */}
-            <Popup
+            <TigPopup
                 visible={show}
                 position="bottom"
                 zIndex={9999}
@@ -127,7 +127,7 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
                         </View>
                     ) : null}
                 </View>
-            </Popup>
+            </TigPopup>
 
             {/* 旧 <tig-select-currency v-model:show="showCurrency" />：88vh 单选列表 + 保存 */}
             <TigSelectCurrency show={showCurrency} onUpdateShow={setShowCurrency} />

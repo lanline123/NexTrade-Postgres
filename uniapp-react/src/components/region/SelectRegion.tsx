@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { ScrollView, View } from "@tarojs/components";
 
 import { getRegionByIds, getRegionListByRegionId } from "@/api/region";
@@ -26,7 +26,7 @@ interface Props {
  * 省市区选择弹层（自旧 components/region/selectRegion.vue 移植）
  * - 默认按 getRegionByIds 一次性取整条地区链
  * - 传入 rootRegionId 时从国家根节点开始逐级懒加载
- * - 旧 tig-popup → NutUI Popup（bottom）
+ * - 旧 tig-popup → TigPopup 共享座位（bottom）
  */
 export default function SelectRegion({
     show = false,
@@ -156,7 +156,7 @@ export default function SelectRegion({
     const regionNames = computeNames(regionList, idsRef.current);
 
     return (
-        <Popup visible={show} position="bottom" onClose={() => onShowChange?.(false)}>
+        <TigPopup visible={show} position="bottom" onClose={() => onShowChange?.(false)}>
             <View className="select-region-main region-panel-Y2IyMjgyZWU" style={{ height }}>
                 <View className="region-select-region-popup-title">{t("选择地区")}</View>
                 <View className="region-select-region-content">
@@ -191,6 +191,6 @@ export default function SelectRegion({
                     )}
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

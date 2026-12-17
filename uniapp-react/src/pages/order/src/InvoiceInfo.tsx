@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { Image, Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -313,7 +313,7 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
             </View>
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
-            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="order-invoice-info-invoice-popup-content">
                     <View className="invoice-popup-box">
                         <View className="order-coupon-info-popup-title order-coupon-info-title">{t("发票")}</View>
@@ -426,7 +426,7 @@ export default function InvoiceInfo({ getAddressInfo = {}, invoiceInfo = {}, onI
                         </FixedPlaceholder>
                     </View>
                 </ScrollView>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

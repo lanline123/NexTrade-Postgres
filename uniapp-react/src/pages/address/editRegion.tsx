@@ -3,7 +3,8 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import type { ReactNode } from "react";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
 import { Image, Input, PickerView, PickerViewColumn, ScrollView, Text, View } from "@tarojs/components";
-import { Picker, Popup } from "@nutui/nutui-react-taro";
+import { Picker } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import SelectRegion from "@/components/region/SelectRegion";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
@@ -1109,7 +1110,7 @@ export default function EditRegion() {
 
             {isOverseasMode &&
                 (process.env.TARO_ENV === "h5" ? (
-                    <Popup visible={showCountryPicker} position="bottom" closeable={false} onClose={() => setShowCountryPicker(false)} style={{ backgroundColor: "#fff" } as any}>
+                    <TigPopup visible={showCountryPicker} position="bottom" closeable={false} onClose={() => setShowCountryPicker(false)} style={{ backgroundColor: "#fff" } as any}>
                         <View className="country-picker">
                             <View className="country-picker__toolbar">
                                 <Text className="country-picker__cancel" onClick={() => setShowCountryPicker(false)}>
@@ -1130,7 +1131,7 @@ export default function EditRegion() {
                                 </PickerViewColumn>
                             </PickerView>
                         </View>
-                    </Popup>
+                    </TigPopup>
                 ) : (
                     /* 非 H5：旧 up-picker columns=[countryOptions] key-name="labelName" → NutUI Picker */
                     <Picker
@@ -1142,7 +1143,7 @@ export default function EditRegion() {
                     />
                 ))}
 
-            <Popup
+            <TigPopup
                 visible={showDynamicRegionPicker}
                 position="bottom"
                 closeable={false}
@@ -1200,7 +1201,7 @@ export default function EditRegion() {
                         </View>
                     )}
                 </View>
-            </Popup>
+            </TigPopup>
         </>
     );
 }

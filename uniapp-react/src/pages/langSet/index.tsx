@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Taro from "@tarojs/taro";
 import { ScrollView, Text, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { useConfigStore } from "@/store/config";
@@ -153,7 +153,7 @@ export default function LangSet() {
             </View>
 
             {/* 旧 tig-popup v-model:show :z-index="9999"（up-popup 默认带右上角关闭）→ NutUI Popup */}
-            <Popup visible={showLang} position="bottom" zIndex={9999} closeable={false} onClose={() => setShowLang(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup visible={showLang} position="bottom" zIndex={9999} closeable={false} onClose={() => setShowLang(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="lang-set-lang-content">
                     <View className="u-popup__content__close" onClick={() => setShowLang(false)}>
                         <View className="u-icon__icon">
@@ -199,9 +199,9 @@ export default function LangSet() {
                         </View>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
 
-            <Popup
+            <TigPopup
                 visible={showCurrency}
                 position="bottom"
                 zIndex={9999}
@@ -253,7 +253,7 @@ export default function LangSet() {
                         </View>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </TigLayout>
     );
 }

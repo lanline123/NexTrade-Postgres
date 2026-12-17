@@ -1,6 +1,6 @@
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { copy } from "@/utils";
 import { t } from "@/utils/i18n";
@@ -16,7 +16,7 @@ interface Props {
 
 /**
  * 礼品卡转赠分享弹层（自旧 pages/giftCard/src/giftCardShare.vue 移植）
- * - 旧 tig-popup → NutUI Popup（bottom）
+ * - 旧 tig-popup → TigPopup 共享座位（bottom）
  * - 复制链接后关闭并 toast
  */
 export default function GiftCardShare({ modelValue, linkUrl, onUpdateModelValue }: Props) {
@@ -32,7 +32,7 @@ export default function GiftCardShare({ modelValue, linkUrl, onUpdateModelValue 
 
     return (
         <View className="share">
-            <Popup
+            <TigPopup
                 visible={modelValue}
                 position="bottom"
                 round
@@ -46,7 +46,7 @@ export default function GiftCardShare({ modelValue, linkUrl, onUpdateModelValue 
                         <Text className="share-item-text">{t("复制链接")}</Text>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

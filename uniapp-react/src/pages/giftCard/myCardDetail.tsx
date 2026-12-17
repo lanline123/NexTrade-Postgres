@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
@@ -189,7 +189,7 @@ export default function MyGiftCardDetailPage() {
             </View>
 
             {/* 任选选品弹窗（原版 detail 页内 selectProduct 组件口径） */}
-            <Popup
+            <TigPopup
                 visible={showSelect}
                 position="bottom"
                 zIndex={999}
@@ -242,7 +242,7 @@ export default function MyGiftCardDetailPage() {
                         </View>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </TigLayout>
     );
 }

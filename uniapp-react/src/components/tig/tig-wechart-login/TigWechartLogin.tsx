@@ -3,7 +3,7 @@ import { View, Text, Button } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { getOauthInfo, getOauthUrl, getQuickLoginSetting, getWechartMobile, setMiniProgramOpenid } from "@/api/login/login";
 import { currentMiniAppId } from "@/store/miniShop";
@@ -209,7 +209,7 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
     });
 
     return (
-        <Popup visible={show} zIndex={10080} position="bottom" round closeable onClose={close}>
+        <TigPopup visible={show} zIndex={10080} position="bottom" round closeable onClose={close}>
             {show && (
                 <View className="wechart-login-content" style={!showOtherLogin ? { minHeight: "19vh" } : {}}>
                     <View className="wechart-login-box">
@@ -275,6 +275,6 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
                     </View>
                 </View>
             )}
-        </Popup>
+        </TigPopup>
     );
 }

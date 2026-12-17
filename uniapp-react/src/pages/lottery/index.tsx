@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Image, RichText, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useShareAppMessage, useUnload } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigImage from "@/components/tig/tig-image/TigImage";
@@ -798,7 +798,7 @@ export default function LotteryIndex() {
             </View>
 
             {/* 抽奖结果弹窗 */}
-            <Popup
+            <TigPopup
                 visible={resultPopupVisible}
                 position="center"
                 closeable={false}
@@ -844,10 +844,10 @@ export default function LotteryIndex() {
                     className="iconfont-h5 icon-jiaochacross80 close-btn"
                     onClick={() => setResultPopupVisible(false)}
                 />
-            </Popup>
+            </TigPopup>
 
             {/* 提示弹窗：用于支持换行的提示文案（showToast 在部分端不支持 \n） */}
-            <Popup
+            <TigPopup
                 visible={tipPopupVisible}
                 position="center"
                 closeable={false}
@@ -857,10 +857,10 @@ export default function LotteryIndex() {
                 <View className="tip-popup">
                     <Text className="tip-popup-text">{tipMessage}</Text>
                 </View>
-            </Popup>
+            </TigPopup>
 
             {/* 中奖记录弹窗 */}
-            <Popup visible={showRecordPopup} position="bottom" round onClose={() => setShowRecordPopup(false)}>
+            <TigPopup visible={showRecordPopup} position="bottom" round onClose={() => setShowRecordPopup(false)}>
                 <View className="record-popup">
                     <View className="record-header">
                         <Text className="record-title">{t("奖品")}</Text>
@@ -906,7 +906,7 @@ export default function LotteryIndex() {
                         )}
                     </ScrollView>
                 </View>
-            </Popup>
+            </TigPopup>
 
             <TigLoadingPage modelValue={isLoading} />
         </TigLayout>

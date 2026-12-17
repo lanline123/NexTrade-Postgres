@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import {
     getPickupRescheduleTimes,
@@ -173,7 +173,7 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
     const activeSlots = dates.find((day) => day.date === activeDate)?.slots || [];
 
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="bottom"
             round
@@ -247,7 +247,7 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 });
 

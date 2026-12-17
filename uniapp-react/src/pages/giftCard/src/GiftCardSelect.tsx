@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * 礼品卡选择弹层（自旧 pages/giftCard/src/giftCardSelect.vue 移植）
- * - 旧 tig-popup → NutUI Popup（bottom / z-index 999 / 无关闭按钮 / 白底）
+ * - 旧 tig-popup → TigPopup 共享座位（bottom / z-index 999 / 无关闭按钮 / 白底）
  * - 旧 radio-group + radio → 基础组件自绘单选，选中色沿用 --general
  */
 export default function GiftCardSelect({ modelValue = false, cards, onUpdateModelValue, okCallBack }: Props) {
@@ -59,7 +59,7 @@ export default function GiftCardSelect({ modelValue = false, cards, onUpdateMode
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={modelValue}
             position="bottom"
             zIndex={999}
@@ -99,6 +99,6 @@ export default function GiftCardSelect({ modelValue = false, cards, onUpdateMode
                     </View>
                 </FixedPlaceholder>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

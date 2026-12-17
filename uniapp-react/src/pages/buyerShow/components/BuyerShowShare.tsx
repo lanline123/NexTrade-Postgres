@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { copy } from "@/utils";
 import { useConfigStore } from "@/store/config";
@@ -42,7 +42,7 @@ const truncateDesc = (text: string): string => {
 
 /**
  * 买家秀分享弹层（自旧 components/buyerShowShare.vue 移植）
- * - 旧 tig-popup → NutUI Popup（bottom）
+ * - 旧 tig-popup → TigPopup 共享座位（bottom）
  * - 生成海报走子组件 BuyerShowPoster
  */
 export default function BuyerShowShare({ modelValue, buyerShowId, content, buyerName, buyerPhoto, cover, onModelValueChange }: Props) {
@@ -106,7 +106,7 @@ export default function BuyerShowShare({ modelValue, buyerShowId, content, buyer
 
     return (
         <View className="buyer-show-share">
-            <Popup
+            <TigPopup
                 visible={modelValue}
                 position="bottom"
                 round
@@ -125,7 +125,7 @@ export default function BuyerShowShare({ modelValue, buyerShowId, content, buyer
                         <Text className="share-item-text">{t("生成海报")}</Text>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
             {showPoster && (
                 <BuyerShowPoster
                     modelValue={showPoster}

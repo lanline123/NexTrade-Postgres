@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Canvas, Image, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { imageFormat } from "@/utils/format";
 import type { ProductItem } from "@/types/product/product";
@@ -486,7 +486,7 @@ export default function GrouponPoster({
                 className="groupon-poster-canvas-content"
                 style={{ height: `${canvasHeight}px` }}
             />
-            <Popup
+            <TigPopup
                 visible={show}
                 position="center"
                 closeable={false}
@@ -506,7 +506,7 @@ export default function GrouponPoster({
                     <Image src={img} style={{ height: "100%", width: "100%" }} mode="aspectFit" />
                 </View>
                 <View className="canvas-tip">{t("长按可保存海报")}</View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

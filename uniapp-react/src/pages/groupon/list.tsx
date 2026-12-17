@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Image, Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import LoadingBox from "@/components/loading-box";
@@ -455,7 +455,7 @@ export default function GrouponList() {
                 </>
             )}
             <TigLoadingPage modelValue={isLoading} />
-            <Popup
+            <TigPopup
                 visible={showProductDesc}
                 position="bottom"
                 round
@@ -466,7 +466,7 @@ export default function GrouponList() {
                     <View className="popup-title activity-title">{t("活动说明")}</View>
                     <View className="groupon-list-popup-content">{grouponPromotion.grouponExplain}</View>
                 </ScrollView>
-            </Popup>
+            </TigPopup>
             <Specification ref={specificationRef} productId={specificationId} grouponEnable={grouponEnable} />
         </TigLayout>
     );

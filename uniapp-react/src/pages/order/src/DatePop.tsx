@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { View, Text } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -153,7 +153,7 @@ export default function DatePop({ multiple = false, maxSelect = 1, defaultSelect
 
     return (
         /* 旧 tig-popup（:z-index 999、background #fff）→ NutUI Popup */
-        <Popup position="bottom" round closeable visible={show} zIndex={999} onClose={handlePopupClose} style={{ backgroundColor: "#fff" } as any}>
+        <TigPopup position="bottom" round closeable visible={show} zIndex={999} onClose={handlePopupClose} style={{ backgroundColor: "#fff" } as any}>
             <View className="datepop">
                 <View className="header">
                     <View className="order-coupon-info-title">{displayTitle}</View>
@@ -193,6 +193,6 @@ export default function DatePop({ multiple = false, maxSelect = 1, defaultSelect
                     </View>
                 </FixedPlaceholder>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

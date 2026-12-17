@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { cancelOrder, getOrderReasonConfig } from "@/api/user/order";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
@@ -24,7 +24,7 @@ interface Props {
 /**
  * 取消订单原因弹层（自旧 components/order/CancelOrderReasonPopup.vue 移植）
  * - 后台关闭取消原因开关时直接走 showModal 二次确认
- * - 旧 tig-popup → NutUI Popup；旧 radio-group/cancel-reason-radio → 基础组件自绘单选
+ * - 旧 tig-popup → TigPopup 共享座位；旧 radio-group/cancel-reason-radio → 基础组件自绘单选
  */
 const CancelOrderReasonPopup = forwardRef<CancelOrderReasonPopupRef, Props>(function CancelOrderReasonPopup({ onSuccess }, ref) {
     const [show, setShow] = useState(false);
@@ -105,7 +105,7 @@ const CancelOrderReasonPopup = forwardRef<CancelOrderReasonPopupRef, Props>(func
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="bottom"
             round
@@ -140,7 +140,7 @@ const CancelOrderReasonPopup = forwardRef<CancelOrderReasonPopupRef, Props>(func
                     </TigButton2>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 });
 

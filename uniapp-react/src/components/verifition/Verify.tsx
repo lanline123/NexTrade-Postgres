@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import VerifySlide from "./Verify/VerifySlide";
 import { t } from "@/utils/i18n";
@@ -24,7 +24,7 @@ interface Props {
 
 /**
  * Verify 验证码组件（自旧 components/verifition/Verify.vue 移植）
- * @description 分发验证码使用（旧 tig-popup 包 VerifySlide → NutUI Popup）
+ * @description 分发验证码使用（旧 tig-popup 包 VerifySlide → TigPopup 共享座位）
  */
 const Verify = forwardRef<{ show: () => void; refresh: () => void }, Props>(function Verify(
     { captchaType, figure, arith, mode = "pop", vSpace, explain, imgSize = { width: "310px", height: "155px" }, blockSize, barSize, onOkCallback },
@@ -60,7 +60,7 @@ const Verify = forwardRef<{ show: () => void; refresh: () => void }, Props>(func
 
     return (
         // 原 tig-popup v-model:show :mask-click="false" :custom-style="{ width, box-sizing, padding }" position="center" → NutUI Popup
-        <Popup
+        <TigPopup
             visible={visible}
             position="center"
             closeOnOverlayClick={false}
@@ -90,7 +90,7 @@ const Verify = forwardRef<{ show: () => void; refresh: () => void }, Props>(func
                     />
                 )}
             </View>
-        </Popup>
+        </TigPopup>
     );
 });
 

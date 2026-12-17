@@ -1,5 +1,5 @@
 import { View, Text } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { productImage } from "@/utils/format";
@@ -20,7 +20,7 @@ interface Props {
  */
 export default function Detail({ show, onShowChange, detail = {} }: Props) {
     return (
-        <Popup visible={show} position="bottom" zIndex={999} closeable={false} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#f6f6f6" }}>
+        <TigPopup visible={show} position="bottom" zIndex={999} closeable={false} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#f6f6f6" }}>
             <View className="cart-detail-detail">
                 <View className="cart-delivery-product-pop-title">{t("商品明细")}</View>
                 <View className="cart-delivery-product-pop-content">
@@ -61,6 +61,6 @@ export default function Detail({ show, onShowChange, detail = {} }: Props) {
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

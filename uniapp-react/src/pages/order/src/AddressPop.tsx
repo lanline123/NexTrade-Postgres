@@ -1,4 +1,4 @@
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { View } from "@tarojs/components";
 
 import TigButton from "@/components/tig/tig-button/TigButton";
@@ -22,7 +22,7 @@ interface Props {
  */
 export default function AddressPop({ show = false, onShowChange, onLink }: Props) {
     return (
-        <Popup
+        <TigPopup
             visible={show}
             position="center"
             onClose={() => onShowChange?.(false)}
@@ -41,6 +41,6 @@ export default function AddressPop({ show = false, onShowChange, onLink }: Props
                     </TigButton>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }
