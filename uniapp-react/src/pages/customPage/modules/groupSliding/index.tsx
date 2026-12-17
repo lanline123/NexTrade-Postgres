@@ -143,12 +143,12 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
                                                     background-size: cover;
                                                     background-image: url(${productImage(item)});`}
                                                     />
-                                                    {itemIndex <= 2 && Number(module.showRanking) === 1 && (
+                                                    {itemIndex <= 2 && !!module.showRanking && (
                                                         <Image mode="widthFix" className="ranking" src={rankingImgs[itemIndex]} />
                                                     )}
                                                 </View>
                                                 <View className="goods-info" style={`justify-content: center; padding: 0 0 0 20rpx`}>
-                                                    {Number(module.showProductName) === 1 && (
+                                                    {!!module.showProductName && (
                                                         <View
                                                             className="goods-title"
                                                             style={`margin-top: 0;
@@ -159,10 +159,10 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
                                                         color: rgb(51, 51, 51);
                                                         font-size: ${designPxToRpx(module.productNameSize)};`}
                                                         >
-                                                            {t(item.productName)}
+                                                            {item.productName}
                                                         </View>
                                                     )}
-                                                    {Number(module.showProductLabel) === 1 && formatLabel(group.label)[itemIndex] && (
+                                                    {!!module.showProductLabel && formatLabel(group.label)[itemIndex] && (
                                                         <View className="tag">
                                                             <View
                                                                 className="span line1"
@@ -179,7 +179,7 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
                                                         <View className="price-origin-sale">
                                                             <View className="price-origin-icon">
                                                                 <View className="price-icon">
-                                                                    {Number(module.showProductPrice) === 1 && (
+                                                                    {!!module.showProductPrice && (
                                                                         <View
                                                                             className="price"
                                                                             style={`color: ${module.moduleColor.productPriceColor}; font-weight: 700; font-family: font1`}
@@ -192,12 +192,13 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
                                                                                 decimalsStyle={{
                                                                                     fontSize: "23rpx"
                                                                                 }}
-                                                                                priceData={item.productPrice}
+                                                                                priceData={item.price ?? item.productPrice}
                                                                             />
                                                                         </View>
                                                                     )}
                                                                 </View>
-                                                                {Number(module.crossedOutPrice) === 1 &&
+                                                                {!!module.crossedOutPrice &&
+                                                                    item.marketPrice &&
                                                                     Number(item.marketPrice) > 0 &&
                                                                     !showB2bText && (
                                                                         <View

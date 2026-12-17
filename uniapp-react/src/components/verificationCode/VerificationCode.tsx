@@ -229,10 +229,10 @@ const VerificationCode = forwardRef<VerificationCodeRef, Props>(function Verific
     }));
 
     return (
-        <View className="box verify-shell-MjI4Mmxqb2U">
+        <View className="verification-code-box verify-shell-MjI4Mmxqb2U">
             {btnType === "button" && (
                 // 旧 <tig-button plain :disabled @click>（已收敛到公共组件）
-                <TigButton plain disabled={btnDisabled} className="btn-verify" onClick={handBtn}>
+                <TigButton plain disabled={btnDisabled} className="verification-code-btn" onClick={handBtn}>
                     {" "}
                     {btnText}{" "}
                 </TigButton>

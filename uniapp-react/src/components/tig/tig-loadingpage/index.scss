@@ -20,6 +20,17 @@
             animation: tig-loading-page-spin 0.8s linear infinite;
         }
 
+        .tig-loading-page__image {
+            width: 120rpx;
+            height: 120rpx;
+        }
+
+        .tig-loading-page__spinner--semicircle {
+            border-color: transparent;
+            border-top-color: var(--general, #4f6ef2);
+            border-right-color: var(--general, #4f6ef2);
+        }
+
         .tig-loading-page__text {
             margin-top: 20rpx;
             color: #999;

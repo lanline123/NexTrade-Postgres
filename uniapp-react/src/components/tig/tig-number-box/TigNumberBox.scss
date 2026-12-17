@@ -3,6 +3,10 @@
     display: flex;
     align-items: center;
 
+    &--disabled {
+        opacity: 0.5;
+    }
+
     .u-number-box__btn {
         display: flex;
         align-items: center;

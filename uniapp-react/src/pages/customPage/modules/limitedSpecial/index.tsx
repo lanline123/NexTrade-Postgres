@@ -151,7 +151,7 @@ export default function LimitedSpecial({ module, shopId = -1 }: Props) {
 
     const getSales = (item: any) => Number(item.salesVolume ?? item.virtualSales ?? item.salesCount ?? 0);
     const getComment = (item: any) => Number(item.commentCount ?? item.commentNumber ?? 0);
-    const marketPriceVisible = (item: any) => Number(item.marketPrice) > Number(item.productPrice);
+    const marketPriceVisible = (item: any) => Number(item.marketPrice) > Number(item.price ?? item.productPrice);
 
     const [productList, setProductList] = useState<any[]>([]);
     const _getProductList = async () => {
@@ -224,7 +224,7 @@ export default function LimitedSpecial({ module, shopId = -1 }: Props) {
                                                     <FormatPrice displayPrice
                                                         fontStyle={priceFontStyle as any}
                                                         currencyStyle={priceCurrencyStyle as any}
-                                                        priceData={item.deliveryMode === 2 ? item.cyclePrice : item.productPrice}
+                                                        priceData={item.deliveryMode === 2 ? item.cyclePrice : (item.price ?? item.productPrice)}
                                                     />
                                                 </View>
                                             ) : null}

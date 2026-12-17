@@ -14,7 +14,7 @@ interface Props {
 
 /**
  * 店铺列表空状态（自旧 components/shopListEmpty/index.vue 移植）：
- * - 空图 + 文案 + 「返回首页」按钮（旧 tig-button2 → TigButton2，class 保留 .empty-btn 供样式命中）
+ * - 空图 + 文案 + 「返回首页」按钮（旧 tig-button2 → TigButton2，class 保留 .shop-list-empty-btn 供样式命中）
  */
 export default function ShopListEmpty({ text }: Props) {
     const toHomePage = () => {
@@ -22,10 +22,10 @@ export default function ShopListEmpty({ text }: Props) {
     };
 
     return (
-        <View className="empty-container shop-empty-bHcyMjgydWI">
-            <Image className="empty-image" src={staticResource("empty/emptyProduct.png")} mode="aspectFit" />
+        <View className="shop-list-empty-container shop-empty-bHcyMjgydWI">
+            <Image className="shop-list-empty-image" src={staticResource("empty/emptyProduct.png")} mode="aspectFit" />
             <Text className="shop-list-empty-empty-text">{text}</Text>
-            <TigButton2 className="empty-btn" onClick={toHomePage}>
+            <TigButton2 className="shop-list-empty-btn" onClick={toHomePage}>
                 {t("返回首页")}
             </TigButton2>
         </View>

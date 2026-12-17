@@ -100,10 +100,6 @@
     }
 
     &.active {
-        .lang-radio__label {
-            color: var(--general);
-        }
-
         .lang-radio__icon {
             border-color: var(--general);
             /* 选中实心点 */
@@ -115,7 +111,7 @@
 
 .currency-box {
     flex-shrink: 0;
-    height: 100rpx;
+    height: 50px;
     display: flex;
     align-items: center;
     font-size: 28rpx;

@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import Taro from "@tarojs/taro";
 import { Map, View } from "@tarojs/components";
 import { Text } from "@tarojs/components";
 
@@ -13,7 +15,24 @@ export interface TigMapMarker {
     iconPath?: string;
     width?: number;
     height?: number;
+    anchor?: { x: number; y: number };
+    callout?: Record<string, any>;
+    joinCluster?: boolean;
+    /** 天地图分支自定义 DOM 片段（原生分支忽略，走 iconPath） */
+    html?: string;
+    htmlSize?: { width: number; height: number };
+    htmlAnchor?: { x: number; y: number };
     [key: string]: any;
+}
+
+export interface TigMapRegionChange {
+    type: "begin" | "end";
+    centerLocation: { latitude: number; longitude: number } | null;
+}
+
+export interface TigMapRef {
+    /** 平移到指定坐标（旧 moveToLocation） */
+    moveToLocation: (latitude: number, longitude: number) => void;
 }
 
 interface Props {
@@ -32,6 +51,10 @@ interface Props {
     onMarkerTap?: (e: any) => void;
     onUpdated?: (e: any) => void;
     onError?: (e: any) => void;
+    className?: string;
+    style?: CSSProperties;
+    /** 旧默认 slot（悬浮层内容，浮在底图之上） */
+    children?: ReactNode;
 }
 
 /** 天地图托管页路径（src/static/tianditu-map.html 经 copy 发布为 /mobile/static/…）。 */
@@ -56,7 +79,13 @@ const toTiandituPayload = (longitude: number, latitude: number, scale: number, m
                 title: marker.title,
                 iconPath: marker.iconPath,
                 width: marker.width,
-                height: marker.height
+                height: marker.height,
+                anchor: marker.anchor,
+                callout: marker.callout,
+                joinCluster: marker.joinCluster,
+                html: marker.html,
+                htmlSize: marker.htmlSize,
+                htmlAnchor: marker.htmlAnchor
             };
         })
     };
@@ -77,6 +106,7 @@ function TiandituMapFrame({ longitude, latitude, scale, markers, onTap, onMarker
     const containerIdRef = useRef(`tig-tianditu-${Math.random().toString(36).slice(2, 10)}`);
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
     const readyRef = useRef(false);
+    const [mapError, setMapError] = useState("");
     const callbacksRef = useRef({ onTap, onMarkerTap, onUpdated, onError });
     callbacksRef.current = { onTap, onMarkerTap, onUpdated, onError };
     const payloadRef = useRef(toTiandituPayload(longitude, latitude, scale, markers));
@@ -118,7 +148,9 @@ function TiandituMapFrame({ longitude, latitude, scale, markers, onTap, onMarker
             } else if (data.type === "tianditu:markertap") {
                 callbacks.onMarkerTap?.({ detail: { markerId: data.markerId } });
             } else if (data.type === "tianditu:error") {
-                callbacks.onError?.(new Error(String(data.message || "天地图加载失败")));
+                const message = String(data.message || "天地图加载失败");
+                setMapError(message);
+                callbacks.onError?.(new Error(message));
             }
         };
         window.addEventListener("message", onMessage);
@@ -146,7 +178,34 @@ function TiandituMapFrame({ longitude, latitude, scale, markers, onTap, onMarker
         );
     }, [longitude, latitude, scale, markers]);
 
-    return <View id={containerIdRef.current} style={{ width: "100%", height: "300px", background: "#f5f5f5" }} />;
+    return (
+        <View id={containerIdRef.current} style={{ position: "relative", width: "100%", height: "100%", background: "#f5f5f5" }}>
+            {mapError ? (
+                <View
+                    style={
+                        {
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            zIndex: 1,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: "24rpx",
+                            background: "#f5f5f5",
+                            color: "#666",
+                            fontSize: "26rpx",
+                            textAlign: "center"
+                        } as any
+                    }
+                >
+                    <Text>{mapError}</Text>
+                </View>
+            ) : null}
+        </View>
+    );
 }
 
 /**
@@ -157,64 +216,126 @@ function TiandituMapFrame({ longitude, latitude, scale, markers, onTap, onMarker
  * - 天地图 H5 分支 → TiandituMapFrame（iframe 嵌天地图 JS API 托管页真渲染，
  *   协议见 src/static/tianditu-map.html 头注）。
  */
-export default function TigMap({
-    longitude = 0,
-    latitude = 0,
-    scale = 16,
-    markers = [],
-    showLocation = false,
-    enable3D = false,
-    showCompass = false,
-    enableOverlooking = false,
-    enableRotate = false,
-    onRegionChange,
-    onTap,
-    onMarkerTap,
-    onUpdated,
-    onError
-}: Props) {
+const TigMap = forwardRef<TigMapRef, Props>(function TigMap(
+    {
+        mapId = "tigMap",
+        longitude = 0,
+        latitude = 0,
+        scale = 16,
+        markers = [],
+        showLocation = false,
+        enable3D = false,
+        showCompass = false,
+        enableOverlooking = false,
+        enableRotate = false,
+        onRegionChange,
+        onTap,
+        onMarkerTap,
+        onUpdated,
+        onError,
+        className,
+        style,
+        children
+    },
+    ref
+) {
+    // moveToLocation 平移目标（天地图分支靠中心点覆盖下发；props 变化后清除覆盖）
+    const [panTarget, setPanTarget] = useState<{ latitude: number; longitude: number } | null>(null);
+    useEffect(() => {
+        setPanTarget(null);
+    }, [longitude, latitude]);
+
+    useImperativeHandle(ref, () => ({
+        moveToLocation: (lat: number, lng: number) => {
+            if (isNativeMapProvider()) {
+                try {
+                    Taro.createMapContext(mapId).moveToLocation({ latitude: lat, longitude: lng } as any);
+                } catch {
+                    setPanTarget({ latitude: lat, longitude: lng });
+                }
+                return;
+            }
+            setPanTarget({ latitude: lat, longitude: lng });
+        }
+    }));
+
+    const centerLongitude = panTarget ? panTarget.longitude : longitude;
+    const centerLatitude = panTarget ? panTarget.latitude : latitude;
+
+    // 旧 onNativeRegionChange 归一化：{ type, centerLocation }
+    const handleRegionChange = (e: any) => {
+        const detail = e?.detail ?? {};
+        const center = detail.centerLocation;
+        onRegionChange?.({
+            type: detail.type ?? e?.type,
+            centerLocation: center ? { latitude: center.latitude, longitude: center.longitude } : null,
+            detail
+        } as TigMapRegionChange & { detail: any });
+    };
+
+    let body: ReactNode;
     if (!isNativeMapProvider()) {
         if (!getTiandituJsTk()) {
             // 防御分支：判定与取 TK 口径一致时不可达；万一配置竞态，
             // 保留信息占位而不是嵌一个必然失败的 iframe。
-            return (
-                <View className="tig-map-fallback" style={{ width: "100%", height: "300px", display: "flex", alignItems: "center", justifyContent: "center", background: "#f5f5f5" }}>
+            body = (
+                <View
+                    className="tig-map-fallback"
+                    style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#f5f5f5" }}
+                >
                     <Text style={{ color: "#999", fontSize: "12px" }}>
                         天地图未配置 JS TK（中心 {longitude},{latitude}，标记 {markers.length}）
                     </Text>
                 </View>
             );
+        } else {
+            body = (
+                <TiandituMapFrame
+                    longitude={centerLongitude}
+                    latitude={centerLatitude}
+                    scale={scale}
+                    markers={markers}
+                    onTap={onTap}
+                    onMarkerTap={onMarkerTap}
+                    onUpdated={onUpdated}
+                    onError={onError}
+                />
+            );
         }
-        return (
-            <TiandituMapFrame
-                longitude={longitude}
-                latitude={latitude}
+    } else {
+        body = (
+            <Map
+                id={mapId}
+                longitude={centerLongitude}
+                latitude={centerLatitude}
                 scale={scale}
-                markers={markers}
+                markers={markers as any}
+                showLocation={showLocation}
+                enableZoom
+                enableScroll
+                enable3D={enable3D}
+                showCompass={showCompass}
+                enableOverlooking={enableOverlooking}
+                enableRotate={enableRotate}
+                style={{ width: "100%", height: "100%" }}
+                onRegionChange={handleRegionChange}
                 onTap={onTap}
                 onMarkerTap={onMarkerTap}
                 onUpdated={onUpdated}
-                onError={onError}
+                onError={onError || (() => {})}
             />
         );
     }
+
+    // 旧 .tig-map / .tig-map__inner：宽高 100% 由父容器定高，slot 浮在底图之上
     return (
-        <Map
-            longitude={longitude}
-            latitude={latitude}
-            scale={scale}
-            markers={markers as any}
-            showLocation={showLocation}
-            enable3D={enable3D}
-            showCompass={showCompass}
-            enableOverlooking={enableOverlooking}
-            enableRotate={enableRotate}
-            style={{ width: "100%", height: "300px" }}
-            onRegionChange={onRegionChange}
-            onTap={onTap}
-            onMarkerTap={onMarkerTap}
-            onUpdated={onUpdated}
-            onError={onError || (() => {})}
-        />
+        <View className={`tig-map${className ? ` ${className}` : ""}`} style={{ position: "relative", width: "100%", height: "100%", ...style }}>
+            {body}
+            {children ? (
+                <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none" } as any}>{children}</View>
+            ) : null}
+        </View>
     );
-}
+});
+
+export default TigMap;

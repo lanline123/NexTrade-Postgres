@@ -248,7 +248,7 @@ export default function ComboSuggestions({ module, shopId = -1 }: Props) {
                                                                 module.regularPriceSize || 14
                                                             )};`}
                                                         >
-                                                            <FormatPrice displayPrice priceData={item.productPrice} />
+                                                            <FormatPrice displayPrice priceData={item.price ?? item.productPrice} />
                                                         </View>
                                                     </View>
                                                 </View>

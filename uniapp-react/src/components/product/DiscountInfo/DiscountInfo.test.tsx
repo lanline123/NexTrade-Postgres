@@ -29,8 +29,8 @@ describe("DiscountInfo serviceFee 门（Number>0 单独成门）", () => {
     it("serviceFee 为数字 0 时不渲染附加费用行，也不漏出文本「0」", () => {
         const { container } = render(<DiscountInfo show total={{ ...baseTotal, serviceFee: 0 }} />);
         expect(container.textContent).not.toContain("附加费用");
-        // 漏渲染的「0」会成为 .discount-content 的裸文本子节点（价格文本都在 FormatPrice 的 span 内，不在此列）
-        const bareTextNodes = Array.from(container.querySelector(".discount-content")?.childNodes ?? [])
+        // 漏渲染的「0」会成为 .discount-info-content 的裸文本子节点（价格文本都在 FormatPrice 的 span 内，不在此列）
+        const bareTextNodes = Array.from(container.querySelector(".discount-info-content")?.childNodes ?? [])
             .filter((node) => node.nodeType === 3)
             .map((node) => node.textContent?.trim());
         expect(bareTextNodes).not.toContain("0");

@@ -47,7 +47,9 @@ export default function Product2({ module, shopId = -1 }: Props) {
             boxPaddingTop: `margin-top: ${designPxToRpx(module.boxPaddingTop)};`,
             boxRadius: `border-radius: ${designPxToRpx(module.boxRadius)};`,
             innerPadding: `padding: ${designPxToRpx(module.innerPadding)};`,
-            goodsPadding: `padding: ${designPxToRpx(module.goodsPadding)};`
+            goodsPadding: `padding: ${designPxToRpx(module.goodsPadding)};`,
+            // 原版 Preview item-content = goodsPadding + goodsRadius；此前 goodsPadding 算而未用、goodsRadius 未读，装修设置不生效
+            goodsRadius: `border-radius: ${designPxToRpx(module.goodsRadius)};`
         };
     }, [module]);
 
@@ -126,7 +128,7 @@ export default function Product2({ module, shopId = -1 }: Props) {
                         allFormat.innerPadding
                     }
                 >
-                    {productList.length > 0 && <Product2Masonry commodityList={productList} styleMap={styleMap} buyBtnStyle={resolvedBuyBtnStyle} buyBtnIconColor={buyBtn.iconColor} />}
+                    {productList.length > 0 && <Product2Masonry commodityList={productList} styleMap={styleMap} buyBtnStyle={resolvedBuyBtnStyle} buyBtnIconColor={buyBtn.iconColor} cardStyle={(module.goodsPadding != null ? allFormat.goodsPadding : "") + (module.goodsRadius != null ? allFormat.goodsRadius : "")} imageBackgroundColor={module.imageBackgroundColor} />}
                 </View>
             </View>
         )
@@ -154,10 +156,16 @@ function Product2Masonry({
     commodityList,
     styleMap,
     buyBtnStyle,
-    buyBtnIconColor
+    buyBtnIconColor,
+    cardStyle,
+    imageBackgroundColor
 }: {
     commodityList: any[];
     styleMap: Record<number, any>;
+    /** 装修商品卡内边距/圆角（goodsPadding/goodsRadius，未配置为空串走卡片默认样式） */
+    cardStyle?: string;
+    /** 装修图片背景色（imageBackgroundColor，原版 Preview item-image-bg） */
+    imageBackgroundColor?: string;
     /** 购买按钮样式（已在模块层完成跟随全局解析，透传给内联卡，口径同 Product2MasonryItem） */
     buyBtnStyle?: number;
     /** 跟随全局时的全局图标色（非空时以 --general 局部变量作用于按钮元素） */
@@ -355,6 +363,8 @@ function Product2Masonry({
                                 styleMap={styleMap}
                                 buyBtnStyle={buyBtnStyle}
                                 buyBtnIconColor={buyBtnIconColor}
+                                cardStyle={cardStyle}
+                                imageBackgroundColor={imageBackgroundColor}
                                 onClickItem={handleClickItem}
                                 onClickBuy={handleBuy}
                             />
@@ -384,6 +394,8 @@ function Product2MasonryItem({
     styleMap,
     buyBtnStyle,
     buyBtnIconColor,
+    cardStyle,
+    imageBackgroundColor,
     onClickItem,
     onClickBuy
 }: {
@@ -393,6 +405,8 @@ function Product2MasonryItem({
     buyBtnStyle?: number;
     /** 跟随全局时的全局图标色（作用于按钮元素本身，不外溢） */
     buyBtnIconColor?: string;
+    cardStyle?: string;
+    imageBackgroundColor?: string;
     onClickItem: (item: any) => void;
     onClickBuy: (item: any) => void;
 }) {
@@ -407,8 +421,8 @@ function Product2MasonryItem({
     }, [item]);
 
     return (
-        <View className="item-li" onClick={() => onClickItem(item)}>
-            <View className="photo">
+        <View className="item-li" style={cardStyle || undefined} onClick={() => onClickItem(item)}>
+            <View className="photo" style={imageBackgroundColor ? { backgroundColor: imageBackgroundColor } : undefined}>
                 {/* P1：与通用卡一致改用 TigLazyImage（视口懒加载 + 骨架屏 + 失败占位），原为普通 TigImage 仅淡入 */}
                 <TigLazyImage src={productImage(item)} mode="widthFix" />
                 {showOutsale && (

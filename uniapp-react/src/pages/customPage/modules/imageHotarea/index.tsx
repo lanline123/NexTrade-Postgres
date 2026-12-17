@@ -116,7 +116,7 @@ export default function ImageHotarea({ module }: Props) {
                     </View>
                 ) : null}
                 {module.picList && (
-                    <View className="image-nav-warp image-hotarea-warp" style={frameFormat.innerPadding}>
+                    <View className="image-ad-warp image-hotarea-warp" style={frameFormat.innerPadding}>
                         <View className="image-ad-con">
                             {module.picList.map((item: any, itemIndex: number) => (
                                 <View className="image-ad-item" key={item.picId ?? itemIndex}>

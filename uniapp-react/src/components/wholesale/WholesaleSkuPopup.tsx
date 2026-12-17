@@ -558,7 +558,7 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
         >
             <View className="wholesale-sku-popup">
                 {/* 顶部：商品图 + 多档价 + 关闭 */}
-                <View className="popup-head">
+                <View className="wholesale-sku-popup-head">
                     <View className="product-thumb">
                         <TigImage src={productImage} mode="aspectFill" />
                     </View>
@@ -618,9 +618,9 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
                 </View>
 
                 {/* 规格区 */}
-                <ScrollView scrollY className="popup-body">
+                <ScrollView scrollY className="wholesale-sku-popup-body">
                     {frontDims.map((dim, dimIdx) => (
-                        <View key={dim.specId} className="dim-section">
+                        <View key={dim.specId} className="wholesale-sku-dim-section">
                             <View className="dim-title">{dim.specName}</View>
                             <View className="dim-options">
                                 {dim.options.map((opt) => (
@@ -644,7 +644,7 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
                         </View>
                     ))}
 
-                    <View className="sku-section">
+                    <View className="wholesale-sku-sku-section">
                         {lastDimPicks.length > 0 && <View className="dim-title">{lastDimName}</View>}
                         {lastDimPicks.map((pick) => (
                             <View key={pick.skuId} className="sku-row">
@@ -689,7 +689,7 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
                 </ScrollView>
 
                 {/* 底部：合计 + 操作按钮 */}
-                <View className="popup-footer">
+                <View className="wholesale-sku-popup-footer">
                     <View className="footer-summary">
                         <View className="summary-text">
                             {selectedSkuCount > 0 && (

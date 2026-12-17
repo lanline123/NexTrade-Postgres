@@ -56,13 +56,13 @@ export default function Recommend({ titleBg = "", onCallback }: Props) {
     return (
         <View className="recommend_wrapper">
             <View className="recommend-title" style={{ background: titleBg }}>
-                <View className="text">
+                <View className="recommend-text">
                     {/* 后台保存的是语言包 key（如"猜你喜欢"），展示时需经过本地翻译。 */}
                     <View className="recommend-name">{t(guestLikeGoodsName || "")}</View>
-                    <View className="desc">{t("您还可以逛一逛")}</View>
+                    <View className="recommend-desc">{t("您还可以逛一逛")}</View>
                 </View>
             </View>
-            <View className="masonry-content">
+            <View className="recommend-masonry-content">
                 <Masonry commodityList={guessLike} promotionList={promotionList} styleMap={productStyleMap} onCallback={onCallback} />
             </View>
         </View>

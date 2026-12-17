@@ -3,14 +3,18 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 76rpx;
-    height: 76rpx;
+    width: 80rpx;
+    height: 80rpx;
     border-radius: 50%;
+
+    &--square {
+        border-radius: 8rpx;
+    }
     box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.12);
 
     .tig-back-top__icon {
-        width: 36rpx;
-        height: 36rpx;
+        width: 32rpx;
+        height: 32rpx;
         transform: rotate(-90deg);
     }
 }

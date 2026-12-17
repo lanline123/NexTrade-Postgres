@@ -144,12 +144,12 @@ export default function Countdown({ module, shopId = -1 }: Props) {
                                         />
                                     </View>
                                     <View className="goods-info" style={`padding-bottom: 0; text-align: ${module.textAlignment}`}>
-                                        {Number(module.showProductName) === 1 && (
+                                        {!!module.showProductName && (
                                             <View className="custom-page-modules-countdown-title line2" style={`color: ${module.moduleColor.productNameColor}`}>
-                                                {item.productName ? t(item.productName) : t("商品名称")}
+                                                {item.productName ? item.productName : t("商品名称")}
                                             </View>
                                         )}
-                                        {Number(module.showProductPrice) === 1 && (
+                                        {!!module.showProductPrice && (
                                             <View className="priceBox" style={`justify-content: ${module.textAlignment}`}>
                                                 <View
                                                     className="price"
@@ -157,7 +157,7 @@ export default function Countdown({ module, shopId = -1 }: Props) {
                                                 >
                                                     <FormatPrice displayPrice fontStyle={{ fontSize: "22rpx" }} priceData={item.price} />
                                                 </View>
-                                                {Number(module.crossedOutPrice) === 1 && Number(item.marketPrice) > 0 && !showB2bText && (
+                                                {!!module.crossedOutPrice && item.marketPrice && item.marketPrice > 0 && !showB2bText && (
                                                     <View className="origin" style={`color: ${module.moduleColor.crossedOutPriceColor}`}>
                                                         <FormatPrice displayPrice
                                                             fontStyle={{ fontSize: "20rpx", textDecoration: "line-through" }}
@@ -173,7 +173,7 @@ export default function Countdown({ module, shopId = -1 }: Props) {
                         ))}
                     </View>
                 </View>
-                {Number(module.countdownData.showCountdown) === 1 && (
+                {!!module.countdownData.showCountdown && (
                     <View
                         className="countdown-mod"
                         style={`margin-top: -${designPxToRpx(module.countdownData.countdownPicBottom)}; border-radius: 0 0 12rpx 12rpx`}

@@ -1,4 +1,4 @@
-import { View } from "@tarojs/components";
+import { Image, View } from "@tarojs/components";
 
 import { t } from "@/utils/i18n";
 
@@ -22,8 +22,8 @@ interface Props {
 export default function TigLoadingPage({
     modelValue = true,
     loadingText = "加载中",
-    mode: _mode = "circle",
-    image: _image = "",
+    mode = "circle",
+    image = "",
     fontSize = "16",
     bgColor = "#ffffff"
 }: Props) {
@@ -32,7 +32,11 @@ export default function TigLoadingPage({
     return (
         <View className="tig-loading-page" style={{ backgroundColor: bgColor }}>
             <View className="tig-loading-page__content">
-                <View className="tig-loading-page__spinner" />
+                {image ? (
+                    <Image className="tig-loading-page__image" src={image} mode="aspectFit" />
+                ) : (
+                    <View className={`tig-loading-page__spinner${mode === "semicircle" ? " tig-loading-page__spinner--semicircle" : ""}`} />
+                )}
                 <View className="tig-loading-page__text" style={{ fontSize: `${fontSize}px` }}>
                     {t(loadingText)}
                 </View>

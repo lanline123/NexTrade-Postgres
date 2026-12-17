@@ -1,7 +1,7 @@
 import { Text, View } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
-import { isB2B, isOverseas, isPro, redirect } from "@/utils";
+import { isB2B, isO2o, isOverseas, isPro, redirect } from "@/utils";
 import { pickPic, productImage, urlFormat } from "@/utils/format";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
 import { useUserStore } from "@/store/user";
@@ -49,29 +49,26 @@ export default function MyServiceV2({ data = {} }: { data: MyServiceData }) {
         overflow: "hidden"
     };
 
+    // 分销员入口按标题或链接识别（原版口径：装修改名后仍按 /pages/salesman/index 链接过滤/拦截）
+    const isSalesmanEntry = (item: ServiceItem) =>
+        safeT(item.picTitle) === t("分销员中心") || (item.picLink && /\/pages\/salesman\/index(?:[?#]|$)/.test(urlFormat(item.picLink as any)));
+
     let serviceList: ServiceItem[] = data?.serviceList || [];
-    if (isOverseas()) {
+    // 发票管理以装修配置为准：后台删除后不再强制补回，仅在海外版或未开启发票时隐藏（原版口径）
+    if (isOverseas() || canInvoice !== 1) {
         serviceList = serviceList.filter((item) => safeT(item.picTitle) !== t("发票管理"));
-    } else if (canInvoice !== 1) {
-        serviceList = serviceList.filter((item) => safeT(item.picTitle) !== t("发票管理"));
-    } else if (!serviceList.some((item) => safeT(item.picTitle) === t("发票管理"))) {
-        serviceList = [
-            ...serviceList,
-            {
-                picTitle: "发票管理",
-                picUrl: "",
-                picLink: "/pages/user/invoiceManagement/index"
-            }
-        ];
     }
     if (!isPro() || Object.keys(userInfo).length === 0 || !userInfo.salesman) {
-        serviceList = serviceList.filter((item) => safeT(item.picTitle) !== t("分销员中心"));
+        serviceList = serviceList.filter((item) => !isSalesmanEntry(item));
     }
     if (!isB2B() || closeAuth === 0) {
         serviceList = serviceList.filter((item) => safeT(item.picTitle) !== t("实名认证"));
     }
-    // 我的买家秀入口（论坛 757744 个人买家秀列表）：买家秀功能开启时程式化补入
-    // （同上方发票管理的补入口径）；装修数据里已配置同名入口时不重复添加。
+    if (!isO2o()) {
+        serviceList = serviceList.filter((item) => safeT(item.picTitle) !== t("联系人管理"));
+    }
+    // 我的买家秀入口（论坛 757744 个人买家秀列表，我方新增）：买家秀功能开启时程式化补入；
+    // 装修数据里已配置同名入口时不重复添加。
     // 图标沿发票管理补入项口径留空（pickPic 为空时本组件不渲染图标位）。
     if (buyerShowEnabled === 1 && !serviceList.some((item) => safeT(item.picTitle) === t("我的买家秀"))) {
         serviceList = [
@@ -94,6 +91,7 @@ export default function MyServiceV2({ data = {} }: { data: MyServiceData }) {
     });
 
     const handleClick = (item: ServiceItem) => {
+        if (isSalesmanEntry(item) && (!isPro() || !userInfo.salesman)) return;
         if (item.picLink) {
             redirect({ url: urlFormat(item.picLink as any) });
         }

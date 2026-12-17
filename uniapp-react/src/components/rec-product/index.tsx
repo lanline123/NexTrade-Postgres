@@ -73,7 +73,7 @@ export default function RecProduct({ url }: Props) {
                                 <Image className="product-style-border" mode="scaleToFill" src={styleMap[item.productId].borderImage ?? ""} />
                             )}
                         </View>
-                        <View className="info">
+                        <View className="rec-product-info">
                             <View className="rec-product-name">{item.productName}</View>
                             <View className="price">
                                 <FormatPrice displayPrice priceData={item.productPrice} />

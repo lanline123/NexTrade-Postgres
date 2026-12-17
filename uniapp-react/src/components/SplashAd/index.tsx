@@ -26,7 +26,7 @@ interface Props {
  * - 兜底：素材加载失败（image/video @error）立即关闭；挂载 10 秒仍未加载完成也自动关闭，
  *   避免坏素材/慢网络把用户卡在黑屏开屏上回不了首页（旧实现无此兜底）；
  * - 点击素材：redirectType == "1" 时按 redirectUrl 跳转并关闭，其余类型只打日志（旧代码注释掉的分支同样保留为注释语义）；
- * - 旧 close-btn 的端差异（weapp 左上 / h5 右上）改为 TARO_ENV 下不同 className。
+ * - 旧 splash-ad-close-btn 的端差异（weapp 左上 / h5 右上）改为 TARO_ENV 下不同 className。
  */
 export default function SplashAd({ adType, adUrl, duration = 3, redirectType, redirectUrl, onClose }: Props) {
     const [show, setShow] = useState(true);
@@ -100,17 +100,17 @@ export default function SplashAd({ adType, adUrl, duration = 3, redirectType, re
     };
 
     const isWeapp = process.env.TARO_ENV === "weapp";
-    const closeBtnClass = `close-btn${isWeapp ? " close-btn--weapp" : " close-btn--h5"}`;
+    const closeBtnClass = `splash-ad-close-btn${isWeapp ? " splash-ad-close-btn--weapp" : " splash-ad-close-btn--h5"}`;
 
     if (!show) return null;
 
     return (
-        <View className="splash-ad">
+        <View className="splash-ad-root">
             {adType === "image" ? (
-                <Image className="ad-img" src={imageFormat(adUrl)} mode="aspectFill" onLoad={onLoaded} onError={onLoadError} onClick={handleAdClick} />
+                <Image className="splash-ad-img" src={imageFormat(adUrl)} mode="aspectFill" onLoad={onLoaded} onError={onLoadError} onClick={handleAdClick} />
             ) : (
                 <Video
-                    className="ad-video"
+                    className="splash-ad-video"
                     src={imageFormat(adUrl)}
                     objectFit="cover"
                     autoplay
@@ -126,7 +126,7 @@ export default function SplashAd({ adType, adUrl, duration = 3, redirectType, re
                     onClick={handleAdClick}
                 >
                     {loaded && (
-                        <CoverView className={`${closeBtnClass} close-btn--cover`} onClick={(e) => { e.stopPropagation(); closeAd(); }}>
+                        <CoverView className={`${closeBtnClass} splash-ad-close-btn--cover`} onClick={(e) => { e.stopPropagation(); closeAd(); }}>
                             {countdown} {t("跳过")}
                         </CoverView>
                     )}

@@ -14,7 +14,7 @@
     overflow: hidden;
 }
 
-.popup-head {
+.wholesale-sku-popup-head {
     display: flex;
     align-items: flex-start;
     padding: 60rpx 30rpx 24rpx 30rpx;
@@ -146,7 +146,7 @@
     }
 }
 
-.popup-body {
+.wholesale-sku-popup-body {
     flex: 1;
     height: 0;
     overflow-y: auto;
@@ -155,7 +155,7 @@
     box-sizing: border-box;
 }
 
-.dim-section {
+.wholesale-sku-dim-section {
     padding: 24rpx 0 16rpx;
 
     .dim-title {
@@ -231,7 +231,7 @@
     }
 }
 
-.sku-section {
+.wholesale-sku-sku-section {
     padding-bottom: 20rpx;
 
     .dim-title {
@@ -326,7 +326,7 @@
     }
 }
 
-.popup-footer {
+.wholesale-sku-popup-footer {
     flex-shrink: 0;
     border-top: 1rpx solid #f5f5f5;
     padding: 24rpx 30rpx calc(24rpx + env(safe-area-inset-bottom)) 30rpx;

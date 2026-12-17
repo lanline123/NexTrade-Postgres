@@ -1,3 +1,4 @@
+/* uni-swiper-dot 指示器视觉（dot 圆点 / index 数字 / nav 标题条） */
 .tig-swiper {
     position: relative;
     width: 100%;
@@ -13,15 +14,37 @@
         right: 0;
         display: flex;
         justify-content: center;
-        gap: 6px;
-        pointer-events: none;
     }
 
     &__dot {
-        width: 12px;
-        height: 3px;
-        border-radius: 2px;
-        background: #fff;
-        opacity: 0.4;
+        width: 6px;
+        height: 6px;
+        margin: 0 3px;
+        border-radius: 50%;
+    }
+
+    &__index {
+        position: absolute;
+        right: 10px;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.3);
+        color: #fff;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    &__nav {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 6px 10px;
+        background: rgba(0, 0, 0, 0.3);
+    }
+
+    &__nav-text {
+        color: #fff;
+        font-size: 13px;
     }
 }

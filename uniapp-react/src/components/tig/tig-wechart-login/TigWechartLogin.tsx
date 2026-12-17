@@ -1,15 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, Button } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import { Popup } from "@nutui/nutui-react-taro";
 
-import { getOauthInfo, getOauthUrl, getWechartMobile, setMiniProgramOpenid } from "@/api/login/login";
+import { getOauthInfo, getOauthUrl, getQuickLoginSetting, getWechartMobile, setMiniProgramOpenid } from "@/api/login/login";
 import { currentMiniAppId } from "@/store/miniShop";
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
-import Checkbox from "@/pages/cart/src/Checkbox";
+import TigCheckbox from "@/components/tig/tig-checkbox/TigCheckbox";
+import { useWholesaleStore } from "@/store/wholesale";
 import { currFullPath } from "@/utils";
 import { loginReturnUrl } from "@/utils/loginReturn";
 import { t } from "@/utils/i18n";
@@ -33,6 +34,29 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
     const configStore = useConfigStore();
 
     const isWechatH5 = configStore.XClientType === "wechat";
+
+    // 微信 H5 其他登录方式开关（旧 configStore.wechatH5Mobile/PasswordLoginEnabled，
+    // 默认 0、后台开启才为 1）：非微信 H5 恒显示；微信 H5 按快捷登录设置拉取
+    const [wechatLoginFlags, setWechatLoginFlags] = useState({ mobile: 0, password: 0 });
+    useEffect(() => {
+        if (!isWechatH5) return;
+        let alive = true;
+        getQuickLoginSetting()
+            .then((res: any) => {
+                if (!alive || !res) return;
+                setWechatLoginFlags({
+                    mobile: Number(res.wechatH5MobileLoginEnabled ?? res.wechatH5MobileLogin) === 1 ? 1 : 0,
+                    password: Number(res.wechatH5PasswordLoginEnabled ?? res.wechatH5PasswordLogin) === 1 ? 1 : 0
+                });
+            })
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    }, [isWechatH5]);
+    const showMobileLogin = !isWechatH5 || wechatLoginFlags.mobile === 1;
+    const showPasswordLogin = !isWechatH5 || wechatLoginFlags.password === 1;
+    const showOtherLogin = showMobileLogin || showPasswordLogin;
 
     // 原 computed show：get 读 userStore.authType，set 关闭即清空 authType（NutUI onClose 回调承接 set/close）
     const show = !!userStore.authType;
@@ -81,6 +105,8 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
                 // 已注册过，直接登录
                 useUserStore.getState().setToken(result.token);
                 await useUserStore.getState().getUserInfo();
+                // 登录后强制刷新批发身份，避免沿用启动时未登录态缓存
+                void useWholesaleStore.getState().loadIdentity(true);
                 Taro.removeStorageSync("URL");
                 onLoginSuccess?.();
                 useUserStore.getState().setAuthType("");
@@ -112,10 +138,18 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
 
     const getPhoneNumber = async (e: any) => {
         try {
+            const bindSalesmanId = Taro.getStorageSync("bindSalesmanId");
             // 店铺小程序带自身 appId：服务端按绑定 Secret 解密手机号
-            const result = await getWechartMobile({ code: e.detail.code, appId: currentMiniAppId() || undefined });
+            const result = await getWechartMobile({
+                code: e.detail.code,
+                salesmanId: bindSalesmanId || undefined,
+                appId: currentMiniAppId() || undefined
+            });
+            // 与 H5 注册页一致：登录成功后清除邀请人，避免后续换号注册时重复归属
+            Taro.removeStorageSync("bindSalesmanId");
             useUserStore.getState().setToken(result);
             useUserStore.getState().getUserInfo();
+            void useWholesaleStore.getState().loadIdentity(true);
             onLoginSuccess?.();
             useUserStore.getState().setAuthType("");
             if (process.env.TARO_ENV === "weapp") {
@@ -175,9 +209,9 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
     });
 
     return (
-        <Popup visible={show} zIndex={10080} position="bottom" closeOnOverlayClick={false} onClose={close}>
+        <Popup visible={show} zIndex={10080} position="bottom" round closeable onClose={close}>
             {show && (
-                <View className="wechart-login-content" style={isWechatH5 ? { height: "19vh" } : {}}>
+                <View className="wechart-login-content" style={!showOtherLogin ? { minHeight: "19vh" } : {}}>
                     <View className="wechart-login-box">
                         {process.env.TARO_ENV === "weapp" ? (
                             // 原 #ifdef MP-WEIXIN
@@ -186,12 +220,12 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
                                     className="wechart-btn"
                                     openType="getPhoneNumber"
                                     onGetPhoneNumber={getPhoneNumber}
-                                    style={{ borderRadius: convertInlineRpx("12rpx"), height: convertInlineRpx("95rpx"), width: "100%" }}
+                                    style={{ borderRadius: convertInlineRpx("20rpx"), height: convertInlineRpx("95rpx"), width: "100%" }}
                                 >
                                     {t("手机号快捷登入")}
                                 </Button>
                             ) : (
-                                <View className="wechart-btn" style={{ borderRadius: convertInlineRpx("12rpx"), height: convertInlineRpx("95rpx") }} onClick={mobileLogin}>
+                                <View className="wechart-btn" style={{ borderRadius: convertInlineRpx("20rpx"), height: convertInlineRpx("95rpx") }} onClick={mobileLogin}>
                                     {t("手机号快捷登入")}
                                 </View>
                             )
@@ -199,7 +233,7 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
                         isChecked ? (
                             <View
                                 className="wechart-btn"
-                                style={{ borderRadius: convertInlineRpx("12rpx"), height: convertInlineRpx("95rpx") }}
+                                style={{ borderRadius: convertInlineRpx("20rpx"), height: convertInlineRpx("95rpx") }}
                                 onClick={() => {
                                     if (loginLoading) return;
                                     setLoginLoading(true);
@@ -209,13 +243,13 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
                                 {t("微信授权")}
                             </View>
                         ) : (
-                            <View className="wechart-btn" style={{ borderRadius: convertInlineRpx("12rpx"), height: convertInlineRpx("95rpx") }} onClick={mobileLogin}>
+                            <View className="wechart-btn" style={{ borderRadius: convertInlineRpx("20rpx"), height: convertInlineRpx("95rpx") }} onClick={mobileLogin}>
                                 {t("微信授权")}
                             </View>
                         )}
 
                         <View className="rule-text">
-                            <Checkbox checked={isChecked} onChange={() => setIsChecked(!isChecked)} />
+                            <TigCheckbox checked={isChecked} onUpdateChecked={() => setIsChecked(!isChecked)} />
                             <View className="rule-xieyi">
                                 <Text onClick={() => setIsChecked(!isChecked)}>{t("登录即为同意")}</Text>
                                 <Text className="special-color" onClick={showAgreement}>
@@ -224,14 +258,18 @@ export default function TigWechartLogin({ onLoginSuccess }: Props) {
                             </View>
                         </View>
 
-                        {!isWechatH5 && (
-                            <View className="other-login">
-                                <View className="mobile-login" onClick={() => handleLink("mobile")}>
-                                    {t("手机登录")}
-                                </View>
-                                <View className="account-login" onClick={() => handleLink("password")}>
-                                    {t("账号登录")}
-                                </View>
+                        {showOtherLogin && (
+                            <View className={`other-login${showMobileLogin && showPasswordLogin ? " has-both-logins" : ""}`}>
+                                {showMobileLogin && (
+                                    <View className="mobile-login" onClick={() => handleLink("mobile")}>
+                                        {t("手机登录")}
+                                    </View>
+                                )}
+                                {showPasswordLogin && (
+                                    <View className="account-login" onClick={() => handleLink("password")}>
+                                        {t("账号登录")}
+                                    </View>
+                                )}
                             </View>
                         )}
                     </View>

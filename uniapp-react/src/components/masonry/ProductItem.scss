@@ -1,5 +1,5 @@
 /* --pi-* 由装修配置下发（见 decorateVars），未配置时 fallback 即原有硬编码值 */
-.item-li {
+.masonry-product-item-li {
     width: 100%;
     margin-bottom: 15rpx;
     background: var(--pi-item-bg, #fff);
@@ -12,10 +12,10 @@
     }
 }
 
-/* 收进 .item-li 作用域：原版 product-item.vue 为 scoped 样式，此规则只作用于瀑布流卡自身；
-   此前无作用域的全局 .photo 会串扰购物车等页面的同名类（购物车 .photo 被压入 20rpx 内边距） */
-.item-li .photo {
-    /* 现行原版 product-item.vue 的 .photo 无 padding（快照仓 components/masonry/product-item.vue L276 起，scoped）：
+/* 收进 .masonry-product-item-li 作用域：原版 product-item.vue 为 scoped 样式，此规则只作用于瀑布流卡自身；
+   此前无作用域的全局 .masonry-product-item-photo 会串扰购物车等页面的同名类（购物车 .masonry-product-item-photo 被压入 20rpx 内边距） */
+.masonry-product-item-li .masonry-product-item-photo {
+    /* 现行原版 product-item.vue 的 .masonry-product-item-photo 无 padding（快照仓 components/masonry/product-item.vue L276 起，scoped）：
        图片满幅；此前一行的 padding:20rpx 系更早代际口径残留，用户 2026-11-19 拍板按现行原版去掉 */
     text-align: center;
     position: relative;
@@ -37,13 +37,13 @@
     }
 }
 
-.info {
+.masonry-product-item-info {
     /* 原版 product-item.vue：信息区自己承担 10rpx 顶距与 16rpx 左右留白 */
     padding: 10rpx 16rpx 0;
     box-sizing: border-box;
 }
 
-.item-li .masonry-product-item-detail {
+.masonry-product-item-li .masonry-product-item-detail {
     /* 防购物车明细弹层同名 .masonry-product-item-detail 的 padding:0 20rpx/height:65vh 全局串扰（原版 scoped 隔离） */
     padding: 0;
     height: auto;
@@ -110,7 +110,7 @@
     height: 55rpx;
 }
 
-.shop {
+.masonry-product-item-shop {
     height: 50rpx;
     font-size: 26rpx;
     display: flex;
@@ -118,14 +118,14 @@
     justify-content: space-between;
     padding: 0 16rpx 10rpx;
 
-    .shop-name {
+    .masonry-product-item-shop-name {
         width: 55%;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
     }
 
-    .shop-btn {
+    .masonry-product-item-shop-btn {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -136,42 +136,42 @@
     }
 }
 
-.action {
+.masonry-product-item-action {
     padding: 0 0 10rpx;
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
-.buy_btn {
+.masonry-product-item-buy-btn {
     /* 原版 product-item.vue：图标按钮不再额外加 margin，图标 42rpx */
     color: var(--pi-theme, var(--general));
     display: flex;
     align-items: center;
     justify-content: center;
 
-    .buy_btn_icon {
+    .masonry-product-item-buy-btn-icon {
         font-size: 42rpx;
     }
 
-    .buy_btn_text {
+    .masonry-product-item-buy-btn-text {
         font-size: 24rpx;
         white-space: nowrap;
     }
 
     // 装修按钮 1-4：单图标，与原有视觉接近
-    &.buy_btn--style1,
-    &.buy_btn--style2,
-    &.buy_btn--style3,
-    &.buy_btn--style4 {
-        .buy_btn_icon {
+    &.masonry-product-item-buy-btn--style1,
+    &.masonry-product-item-buy-btn--style2,
+    &.masonry-product-item-buy-btn--style3,
+    &.masonry-product-item-buy-btn--style4 {
+        .masonry-product-item-buy-btn-icon {
             color: var(--pi-theme, var(--general));
         }
     }
 
     // 装修按钮 5 / 7：直角描边
-    &.buy_btn--style5,
-    &.buy_btn--style7 {
+    &.masonry-product-item-buy-btn--style5,
+    &.masonry-product-item-buy-btn--style7 {
         height: 44rpx;
         padding: 0 16rpx;
         box-sizing: border-box;
@@ -180,43 +180,43 @@
         background-color: transparent;
         color: var(--pi-theme, var(--general));
 
-        .buy_btn_text {
+        .masonry-product-item-buy-btn-text {
             color: var(--pi-theme, var(--general));
         }
     }
 
     // 装修按钮 6 / 8：圆角实心
-    &.buy_btn--style6,
-    &.buy_btn--style8 {
+    &.masonry-product-item-buy-btn--style6,
+    &.masonry-product-item-buy-btn--style8 {
         height: 44rpx;
         padding: 0 20rpx;
         border-radius: 44rpx;
         background-color: var(--pi-theme, var(--general));
         color: #fff;
 
-        .buy_btn_text {
+        .masonry-product-item-buy-btn-text {
             color: #fff;
         }
     }
 }
 
 // ===== 装修配置：文本对齐 / 文字粗细 / 名称行数 =====
-.item-li--align-2 {
+.masonry-product-item-li--align-2 {
     .masonry-product-item-detail {
         text-align: center;
     }
 
-    .action {
+    .masonry-product-item-action {
         justify-content: center;
         column-gap: 16rpx;
     }
 }
 
-.item-li--weight-1 .masonry-product-item-detail {
+.masonry-product-item-li--weight-1 .masonry-product-item-detail {
     font-weight: normal;
 }
 
-.item-li--name-row-1 .masonry-product-item-detail {
+.masonry-product-item-li--name-row-1 .masonry-product-item-detail {
     max-height: 40rpx;
     -webkit-line-clamp: 1;
     line-clamp: 1;
@@ -249,7 +249,7 @@
     }
 }
 
-.pricenum {
+.masonry-product-item-pricenum {
     color: var(--pi-price-color, var(--general));
     height: inherit;
 
@@ -274,7 +274,7 @@
 }
 
 /* 批发卡片价格行（自 Java components/product/card.vue 批发态样式平移） */
-.wholesale-pricenum {
+.masonry-product-item-wholesale-pricenum {
     display: flex;
     align-items: baseline;
     flex-wrap: nowrap;

@@ -17,5 +17,9 @@ interface Props {
  * 本组件按旧 props 提供单块占位，组合多块即可拼列表骨架。
  */
 export default function Skeleton({ bg = "#efefef", width = "100px", height = "100px", animated = false }: Props) {
-    return <View className={`skeleton-box${animated ? " shan" : ""}`} style={{ background: bg, width, height }} />;
+    return (
+        <View className={`skeleton-box${animated ? " skeleton-shan" : ""}`} style={{ width, height }}>
+            <View className="skeleton-block" style={{ backgroundColor: bg }} />
+        </View>
+    );
 }

@@ -1,11 +1,11 @@
-.promotion {
+.activity-card-promotion {
     padding-bottom: 2rpx;
     overflow: hidden;
     display: flex;
     margin-bottom: 20rpx;
     margin-right: 5rpx;
 
-    .activity {
+    .activity-card-activity {
         max-width: 250rpx;
         /* 有主题色时用派生色；未传时保持原 solid 主色 */
         background-color: var(--activity-theme-bg, var(--general));
@@ -15,7 +15,7 @@
         margin-right: 10rpx;
         white-space: nowrap;
     }
-    .ticket {
+    .activity-card-ticket {
         display: flex;
         background-color: var(--activity-theme-bg, var(--tag-bg));
         color: var(--activity-theme-color, var(--tag-text));
@@ -23,11 +23,11 @@
         padding-bottom: 2rpx;
         width: 100%;
 
-        .ticket-type {
+        .activity-card-ticket-type {
             padding: 0 6rpx;
             position: relative;
 
-            .ticket-line {
+            .activity-card-ticket-line {
                 position: absolute;
                 display: inline-block;
                 height: 100%;
@@ -56,7 +56,7 @@
                 );
             }
         }
-        .ticket-content {
+        .activity-card-ticket-content {
             padding: 0 8rpx;
             max-width: 200rpx;
             overflow: hidden;
@@ -64,17 +64,17 @@
             white-space: nowrap;
         }
     }
-    &.subbg {
+    &.activity-card-subbg {
         margin: 10rpx;
         margin-bottom: 0;
         margin-left: 0;
         padding: 0;
-        .activity {
+        .activity-card-activity {
             background-color: var(--activity-theme-bg, var(--tag-bg));
             color: var(--activity-theme-color, var(--tag-text));
         }
     }
-    &.promotion-disabled {
+    &.activity-card-promotion-disabled {
         opacity: 0.5;
     }
 }

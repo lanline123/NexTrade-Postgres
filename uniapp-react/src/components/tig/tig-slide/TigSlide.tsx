@@ -25,13 +25,15 @@ export default function TigSlide({ threshold = 40, onSlide, onSlideLeft, onSlide
     return (
         <View
             onTouchStart={(e) => {
-                const t = (e as any).touches[0];
+                const t = (e as any).touches?.[0];
+                if (!t) return;
                 startRef.current = { x: t.clientX, y: t.clientY };
                 firedRef.current = false;
             }}
             onTouchMove={(e) => {
                 if (!startRef.current || firedRef.current) return;
-                const t = (e as any).touches[0];
+                const t = (e as any).touches?.[0];
+                if (!t) return;
                 const dx = t.clientX - startRef.current.x;
                 const dy = t.clientY - startRef.current.y;
                 if (Math.abs(dx) < threshold || Math.abs(dx) <= Math.abs(dy)) return;

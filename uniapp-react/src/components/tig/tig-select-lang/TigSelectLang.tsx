@@ -1,10 +1,10 @@
-import { forwardRef, useImperativeHandle, useMemo, useState } from "react";
+import { forwardRef, useImperativeHandle, useState } from "react";
 import Taro from "@tarojs/taro";
 import { ScrollView, Text, View } from "@tarojs/components";
-import { ConfigProvider, Popup, Picker } from "@nutui/nutui-react-taro";
+import { Popup } from "@nutui/nutui-react-taro";
 
 import { currentCurrencyLabel } from "@/components/mainHeader/langEntry";
-import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
+import TigSelectCurrency from "@/components/tig/tig-select-currency/TigSelectCurrency";
 import { useConfigStore } from "@/store/config";
 import { useCurrencyStore } from "@/store/currency";
 import { useI18nStore } from "@/store/i18n";
@@ -28,7 +28,7 @@ interface Props {
  * 跨境语言/货币切换弹层（自旧 components/tig/tig-select-lang/tig-select-lang.vue 逐行移植）
  * - 默认触发器：地球图标（showLangBtn=false 时由外部经 ref 调 handleclickLang）
  * - 语言弹层：底部弹窗（z-index 9999、50vh），单选列表立即切换并 reLaunch
- * - 底部货币栏：当前货币 + 去切换 → up-picker 车轮选择器 → setDefaultData + reLaunch
+ * - 底部货币栏：当前货币 + 去切换 → tig-select-currency 单选列表弹层（88vh）
  * - 旧 up-radio-group active-color="var(--general)"：旧项目未定义该变量，此处落到 NutUI 品牌色
  */
 const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang({ showLangBtn = true, children }, ref) {
@@ -36,11 +36,10 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
     const langCode = useI18nStore((s) => s.langCode);
     const getLangData = useI18nStore((s) => s.getLangData);
 
-    const currencyList = useCurrencyStore((s) => s.currencyList);
     const currentCurrencyData = useCurrencyStore((s) => s.currentCurrencyData);
-    const setDefaultData = useCurrencyStore((s) => s.setDefaultData);
 
     const getBaseConfigData = useConfigStore((s) => s.getBaseConfigData);
+    const setHomeDecorateData = useConfigStore((s) => s.setHomeDecorateData);
 
     const [show, setShow] = useState(false);
     const [showCurrency, setShowCurrency] = useState(false);
@@ -48,18 +47,6 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
     useImperativeHandle(ref, () => ({
         handleclickLang: () => setShow(true)
     }));
-
-    /** 旧 columns：symbol - name + 展开 item（NutUI Picker 需要 value，取货币 id） */
-    const pickerOptions = useMemo(() => {
-        return currencyList.map((item) => ({
-            label: `${item.symbol} - ${item.name}`,
-            value: item.id
-        }));
-    }, [currencyList]);
-
-    const defaultIndex = useMemo(() => {
-        return currencyList.findIndex((item) => item.id === currentCurrencyData?.id);
-    }, [currencyList, currentCurrencyData]);
 
     const reload = () => {
         const page = currFullPath();
@@ -72,29 +59,19 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
     /** 旧 handleChange：选中即切换语言包 → 刷新基础配置 → reLaunch（无确认按钮） */
     const handleChange = async (val: string) => {
         setShow(false);
-        const shouldReload = await getLangData(val);
+        const shouldReload = await getLangData(val, { clearLocaleGuard: true });
         if (!shouldReload) return;
+        setHomeDecorateData(null as any);
         await getBaseConfigData();
         reload();
     };
 
-    /** 旧 handleclickCurrency：先关语言弹层，nextTick 后开车轮选择器 */
+    /** 旧 handleclickCurrency：先关语言弹层，nextTick 后开货币弹层 */
     const handleclickCurrency = () => {
         setShow(false);
         setTimeout(() => {
             setShowCurrency(true);
         }, 100);
-    };
-
-    /** 旧 handleConfirm：setDefaultData(val.value[0]) + reLaunch */
-    const handleConfirm = (selectedOptions: { value: unknown }[], _selectedValue: unknown[]) => {
-        const picked = selectedOptions?.[0]?.value;
-        const target = currencyList.find((item) => item.id === picked);
-        if (target) {
-            setDefaultData(target);
-        }
-        setShowCurrency(false);
-        reload();
     };
 
     return (
@@ -143,30 +120,17 @@ const TigSelectLang = forwardRef<TigSelectLangRef, Props>(function TigSelectLang
                     </View>
                     {/* 货币栏【原版有·v5.8.67】：货币未初始化（symbol/name 空）整栏不渲染 */}
                     {currentCurrencyLabel(currentCurrencyData ?? {}) ? (
-                        <FixedPlaceholder height="50px" backgroundColor="#fff">
-                            <View className="currency-box" onClick={handleclickCurrency}>
-                                {t("当前货币")}
-                                <Text className="currency-box-unit">{currentCurrencyLabel(currentCurrencyData ?? {})}</Text>
-                                <Text className="currency-box-text">{t("去切换")}</Text>
-                            </View>
-                        </FixedPlaceholder>
+                        <View className="currency-box" onClick={handleclickCurrency}>
+                            {t("当前货币")}
+                            <Text className="currency-box-unit">{currentCurrencyLabel(currentCurrencyData ?? {})}</Text>
+                            <Text className="currency-box-text">{t("去切换")}</Text>
+                        </View>
                     ) : null}
                 </View>
             </Popup>
 
-            {/* 旧 up-picker :columns="[columns]" key-name="label" :default-index="[defaultIndex]" close-on-click-overlay
-                → NutUI Picker；取消/确认文案随语言走（ConfigProvider locale） */}
-            <ConfigProvider locale={(langCode.startsWith("zh") ? "zh-CN" : "en-US") as never}>
-                <Picker
-                    visible={showCurrency}
-                    options={[pickerOptions]}
-                    defaultValue={defaultIndex > -1 ? [currencyList[defaultIndex].id] : undefined}
-                    closeOnOverlayClick
-                    onClose={() => setShowCurrency(false)}
-                    onCancel={() => setShowCurrency(false)}
-                    onConfirm={handleConfirm as never}
-                />
-            </ConfigProvider>
+            {/* 旧 <tig-select-currency v-model:show="showCurrency" />：88vh 单选列表 + 保存 */}
+            <TigSelectCurrency show={showCurrency} onUpdateShow={setShowCurrency} />
         </View>
     );
 });

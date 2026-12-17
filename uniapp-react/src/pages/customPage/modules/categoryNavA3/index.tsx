@@ -22,9 +22,13 @@ export default function CategoryNavA3({ module }: Props) {
         return formatCommonStyle(module.moduleStyle ?? {}, module.contentStyle ?? {}, module.subTitle ?? {});
     }, [module.moduleStyle, module.contentStyle, module.subTitle]);
 
+    // 原版 Preview 两层：img-box 承接比例/宽度/圆角，内含 imageBackgroundColor 背景层 + 绝对定位图片层
+    const imgBoxStyle = useMemo(() => {
+        return `padding-top:${module.picPercent}%;width:${module.picPercent}%;border-radius:${designPxToRpx(module.radius)};`;
+    }, [module.picPercent, module.radius]);
     const imgStyle = useMemo(() => {
-        return `padding-top:${module.picPercent}%;width:${module.picPercent}%;border-radius:${designPxToRpx(module.radius)};background-size:${module.picFillType};`;
-    }, [module.picPercent, module.radius, module.picFillType]);
+        return `border-radius:${designPxToRpx(module.radius)};background-size:${module.picFillType};`;
+    }, [module.radius, module.picFillType]);
 
     // Vue ref 同步读写 → React「state + ref 镜像」：itemWidth/flexWidth 由 boxWidth 驱动渲染
     const [boxWidthState, setBoxWidthState] = useState(0);
@@ -57,16 +61,6 @@ export default function CategoryNavA3({ module }: Props) {
         return padding ? `transform: translate(${designPxToRpx(-Number(module.categoryPadding))}, 0);` : "";
     }, [module.categoryPadding]);
 
-    // 指示条滑块位置（Vue ref → state，滚动回调里 setState 即时反映到渲染）
-    const [onlinePosition, setOnlinePosition] = useState(0);
-
-    const lineStyle = useMemo(() => {
-        return {
-            baseStyle: `margin: 0 auto;width:${module.barWidth}%;height:${designPxToRpx(module.barHeight)};border-radius: 8rpx;background: ${module.barColor};overflow: hidden;`,
-            onStyle: `width:${module.barWidthOn}%;height:${designPxToRpx(module.barHeight)};border-radius: 20rpx;background:${module.barColorOn};transition: 0.1s;position: relative;left:${onlinePosition}%;`
-        };
-    }, [module.barWidth, module.barHeight, module.barColor, module.barWidthOn, module.barColorOn, onlinePosition]);
-
     const flexWidth = useMemo(() => {
         let num = 0;
         switch (module.listStyleType) {
@@ -81,19 +75,6 @@ export default function CategoryNavA3({ module }: Props) {
         }
     }, [itemWidth, module.listStyleType, module.categoryList]);
 
-    const getOnlinePosition = (scrollLeft: number) => {
-        if (typeof flexWidth === "number" && flexWidth > 0) {
-            let num = Number((scrollLeft / (flexWidth - boxWidthRef.current)).toFixed(2)) * 100;
-            if (num < 100 - module.barWidthOn) {
-                setOnlinePosition(num);
-            } else {
-                setOnlinePosition(100 - module.barWidthOn);
-            }
-        }
-    };
-    const handleScoll = (e: any) => {
-        getOnlinePosition(e.detail.scrollLeft);
-    };
 
     const getBoxWidth = async () => {
         const res = await getElementRect(".category-nav", rootRef.current);
@@ -152,12 +133,18 @@ export default function CategoryNavA3({ module }: Props) {
                 }
             >
                 <View className="category-nav">
-                    <ScrollView scrollX className="scroll-box" onScroll={handleScoll}>
+                    <ScrollView scrollX className="scroll-box">
                         <View className={` decorate-slide-box ${module.listStyleType}`} style={`width:${flexWidth}px;${slideBoxStyle}`}>
                             {(module.categoryList ?? []).map((item: any, index: number) => (
                                 <View key={index} className="category-nav-item" style={itemStyle} onClick={() => handleLink(item.picLink, item.picTitle)}>
-                                    <View className="custom-page-modules-category-nav-a3-item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>
-                                        <View className="category-nav-item-img" style={`background-image:url(${imageFormat(item.picUrl)});` + imgStyle} />
+                                    <View
+                                        className="custom-page-modules-category-nav-a3-item-box"
+                                        style={`padding-left:${designPxToRpx(module.categoryPadding)};`}
+                                    >
+                                        <View className="img-box" style={imgBoxStyle}>
+                                            <View className="img-box-bg" style={`background-color:${module.imageBackgroundColor};`} />
+                                            <View className="category-nav-item-img" style={`background-image:url(${imageFormat(item.picUrl)});` + imgStyle} />
+                                        </View>
                                         {module.subTitle?.showTitle && (
                                             <View
                                                 className="category-nav-item-text line1"
@@ -176,13 +163,6 @@ export default function CategoryNavA3({ module }: Props) {
                         </View>
                     </ScrollView>
                 </View>
-                {module.listStyleType !== "list" && Number(module.indicatorBar) === 1 && (
-                    <View className="line-box">
-                        <View style={lineStyle.baseStyle} className="custom-page-modules-mixed-product-display-line">
-                            <View style={lineStyle.onStyle} />
-                        </View>
-                    </View>
-                )}
             </View>
         </View>
     );

@@ -5,22 +5,22 @@
 .recommend_wrapper .recommend-title {
     padding: 20rpx;
 }
-.recommend_wrapper .recommend-title .text {
+.recommend_wrapper .recommend-title .recommend-text {
     font-size: 24rpx;
     color: #999;
 }
-.recommend_wrapper .recommend-title .text .recommend-name {
+.recommend_wrapper .recommend-title .recommend-text .recommend-name {
     color: #282828;
     font-size: 30rpx;
     font-weight: bold;
     margin-bottom: 5rpx;
     display: inline-block;
 }
-.recommend_wrapper .recommend-title .text .desc {
+.recommend_wrapper .recommend-title .recommend-text .recommend-desc {
     display: inline-block;
     padding-left: 20rpx;
 }
 
-.masonry-content {
+.recommend-masonry-content {
     padding: 0 20rpx;
 }

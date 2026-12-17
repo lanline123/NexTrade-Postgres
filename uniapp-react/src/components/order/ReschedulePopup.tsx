@@ -186,7 +186,7 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
             <View className="reschedule-popup">
                 <View className="order-cancel-order-reason-popup-popup-title">{kind === "reservation" ? t("修改预约时间") : t("修改自提时间")}</View>
                 {currentText ? (
-                    <View className="current-text">
+                    <View className="reschedule-current-text">
                         {t("当前时间")}：{currentText}
                     </View>
                 ) : null}
@@ -196,11 +196,11 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
                     <View className="order-reschedule-popup-empty-text">{t("暂无可改约时段")}</View>
                 ) : (
                     <>
-                        <ScrollView scrollX className="date-row">
+                        <ScrollView scrollX className="reschedule-date-row">
                             {dates.map((day) => (
                                 <View
                                     key={day.date}
-                                    className={`date-item${day.date === activeDate ? " date-item--active" : ""}`}
+                                    className={`reschedule-date-item${day.date === activeDate ? " reschedule-date-item--active" : ""}`}
                                     onClick={() => {
                                         setActiveDate(day.date);
                                         setSelected(null);
@@ -210,29 +210,29 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
                                 </View>
                             ))}
                         </ScrollView>
-                        <View className="slot-grid">
+                        <View className="reschedule-slot-grid">
                             {activeSlots.map((slot) => (
                                 <View
                                     key={slot.key}
-                                    className={`slot-item${selected?.key === slot.key ? " slot-item--selected" : ""}${
-                                        !slot.enable ? " slot-item--disabled" : ""
+                                    className={`reschedule-slot-item${selected?.key === slot.key ? " reschedule-slot-item--selected" : ""}${
+                                        !slot.enable ? " reschedule-slot-item--disabled" : ""
                                     }`}
                                     onClick={() => {
                                         if (slot.enable) setSelected(slot);
                                     }}
                                 >
-                                    <Text className="slot-time">
+                                    <Text className="reschedule-slot-time">
                                         {slot.startTime}-{slot.endTime}
                                     </Text>
-                                    {slot.stockText ? <Text className="slot-stock">{slot.stockText}</Text> : null}
+                                    {slot.stockText ? <Text className="reschedule-slot-stock">{slot.stockText}</Text> : null}
                                 </View>
                             ))}
                         </View>
                     </>
                 )}
-                <View className="popup-actions">
+                <View className="order-popup-actions">
                     <View
-                        className="order-cancel-order-reason-popup-action-button secondary"
+                        className="order-cancel-order-reason-popup-action-button order-popup-secondary"
                         onClick={() => {
                             if (!submittingRef.current) setShow(false);
                         }}
@@ -240,7 +240,7 @@ const ReschedulePopup = forwardRef<ReschedulePopupRef, Props>(function Reschedul
                         {t("取消")}
                     </View>
                     <View
-                        className={`order-cancel-order-reason-popup-action-button primary${!selected || submitting ? " action-button--disabled" : ""}`}
+                        className={`order-cancel-order-reason-popup-action-button order-popup-primary${!selected || submitting ? " order-popup-action-button--disabled" : ""}`}
                         onClick={() => void submit()}
                     >
                         {t("确定")}

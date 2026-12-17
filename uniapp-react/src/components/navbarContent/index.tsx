@@ -49,7 +49,7 @@ export default function NavbarContent({
     return (
         <>
             <View
-                className="navbar-box"
+                className="navbar-content-box"
                 style={{
                     position: fixed ? "fixed" : "static",
                     top: fixed ? `${offsetTop}px` : undefined,
@@ -59,9 +59,9 @@ export default function NavbarContent({
                     zIndex
                 }}
             >
-                {needStatusBar && <View className="status-bar" style={{ paddingTop: `${statusBarTop}px` }} />}
+                {needStatusBar && <View className="navbar-content-status-bar" style={{ paddingTop: `${statusBarTop}px` }} />}
                 <View
-                    className="navbar"
+                    className="navbar-content-navbar"
                     style={{ height: `${navbarHeight}px`, paddingRight: needStatusBar ? `${paddingRight}px` : undefined }}
                 >
                     {children}

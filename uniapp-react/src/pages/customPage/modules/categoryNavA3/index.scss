@@ -32,17 +32,39 @@
 .decorate-category-nav-a3 .category-nav-item {
     overflow: hidden;
 }
+.decorate-category-nav-a3 .category-nav {
+    overflow: hidden;
+}
 .decorate-category-nav-a3.module-category-nav .custom-page-modules-category-nav-a3-item-box {
     display: block;
+    text-align: center;
     overflow: hidden;
     width: 100%;
+
+    .img-box {
+        position: relative;
+        width: 100%;
+        height: 0;
+        overflow: hidden;
+        margin: 0 auto;
+
+        .img-box-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+    }
 }
 .decorate-category-nav-a3 .category-nav-item-img {
+    position: absolute;
+    top: 0;
+    left: 0;
     width: 100%;
-    height: 0;
+    height: 100%;
     background-repeat: no-repeat;
     background-position: center;
-    margin: 0 auto;
 }
 .decorate-category-nav-a3 .category-nav-item-text {
     text-align: center;
@@ -51,7 +73,7 @@
     line-height: 40rpx;
     margin-top: 16rpx;
     font-size: 28rpx;
-    width: inherit;
+    width: 100%;
 }
 
 .decorate-category-nav-a3 .category-nav-item-desc {
@@ -74,10 +96,6 @@
         height: 32rpx;
         margin-right: 8rpx;
     }
-}
-
-.decorate-category-nav-a3 .line-box {
-    padding: 10rpx 0 20rpx;
 }
 
 /* 旧版来自 App.vue 全局 .line1（React 工程无全局定义，随模块补入） */

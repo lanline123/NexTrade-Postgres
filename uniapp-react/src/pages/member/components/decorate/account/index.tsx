@@ -106,11 +106,10 @@ export default function MemberAccount({ data = {} }: { data: AccountData }) {
     return (
         <View className="dec-account" style={cssVars}>
             <View className="dec-account__container">
-                {data.moduleTitle ? (
-                    <View className="dec-account__header">
-                        <View className="dec-account__title">{safeT(data.moduleTitle, t("账号"))}</View>
-                    </View>
-                ) : null}
+                {/* 原版 Preview 恒显标题、空值回退「账号」（moduleTitle || "账号"），不因清空标题整行消失 */}
+                <View className="dec-account__header">
+                    <View className="dec-account__title">{safeT(data.moduleTitle, t("账号"))}</View>
+                </View>
 
                 <View className="dec-account__list">
                     {accountList.map((item, index) => (

@@ -65,7 +65,6 @@ export default function TigTabbar({ backgroundColor = "#fff", color = "#000", ac
                             >
                                 <View className="icon-wrapper">
                                     <Image
-                                        v-show={currentActiveValue === index ? undefined : undefined}
                                         className="tabbar-icon-img"
                                         src={imageFormat(currentActiveValue === index ? item.activeImage : item.image)}
                                     />

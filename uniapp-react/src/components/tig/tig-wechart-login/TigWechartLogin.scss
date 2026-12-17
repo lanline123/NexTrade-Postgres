@@ -1,6 +1,6 @@
 /* 自旧 components/tig/tig-wechart-login/tig-wechart-login.vue <style lang="scss" scoped> 原样拷出，去 scoped、:deep() 平铺 */
 .wechart-login-content {
-    height: 25vh;
+    min-height: 25vh;
     box-sizing: content-box;
     padding: 30rpx;
     .wechart-login-box {
@@ -18,7 +18,7 @@
     height: 30rpx;
     font-size: 24rpx;
     width: 100%;
-    .mobile-login {
+    &.has-both-logins .mobile-login {
         padding-right: 25rpx;
         position: relative;
         &::after {
@@ -32,7 +32,7 @@
         }
     }
 
-    .account-login {
+    &.has-both-logins .account-login {
         padding-left: 25rpx;
     }
 }

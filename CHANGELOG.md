@@ -1,3 +1,12 @@
+## 2026-12-17 uniapp H5 组件全量对齐（159 组件逐个对照原版，改 84 文件）
+
+### 变更
+
+- **tig-* 共享组件对齐**：29 个逐个对照原版 uniapp tig 组件，21 个修差异——back-top 尺寸/阈值、button2 全 props 与水波纹、checkbox size 语义、layout 空标题不渲染导航、loadingpage image/mode 生效、map 高度/props/regionchange、number-stepper 原版形态重做、popup maskClick/zIndex/round 半径、qrcode success 语义与 ref、select-lang 货币栏与清缓存、swiper 高度单位/指示点/mode、wechart-login 其他登录开关与弹层等；我方缺失的 tig-select-currency 按原版新建并接回 select-lang。tig-button shape 默认 square 为既定圆角收敛口径保留。
+- **非 tig 共享组件对齐**：50 个逐个对照，29 文件改——通用类名改唯一前缀防全局串扰（SplashAd/masonry/navbarContent/order 弹层/DiscountInfo/recommend/shopListEmpty/upload/verificationCode/WholesaleSkuPopup 等，测试选择器同步），skeleton 按原版 2px 圆角+斜切高光重写，imageSearchSourceSheet 取消项灰色、service productId 类型等视觉/props 差异修复。禁改件（TigPopup/CustomTabbar/TigTabbar/EmptyBox/FormatPrice 本体）仅记录未改。
+- **装修模块对齐**：customPage/modules 前后半 48 个 + member decorate 13 个逐个对照——banner/bannerA2 类名与吸顶、catNav 搜索文案与 dataset 闭包、categoryNavA3 img-box 背景层字段、commonCountdown 格式口径、countdown/groupSliding 真值门控恢复、groupon style=7 高度、imageNav 等 warp 类名、myService/myServiceV2 过滤条件、userInfo3 圆角；我方独有 20 模块核查全部原版有（编辑器 Preview/Settings 为据），修 account 标题门控、orderEntryV2 picLink/角标、product2 间距圆角字段下发。mixedNotice moduleColor 死设置、orderEntryV2 默认链接映射待裁定未擅改。
+- 已知依赖缺口记录未动：`src/static/tianditu-map.html` 与 `src/static/images/common/*.png` 本树缺失（tig-map 天地图分支、tig-number-stepper 按钮图依赖）；product/buy isQuick 直跳结算需补 utils/buyNow，超出本批范围。
+
 ## 2026-12-17 uniapp H5 样式名错位一档全修（96 处 + 8 个无定义类名）
 
 ### 变更

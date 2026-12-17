@@ -106,17 +106,23 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
         }
     };
 
-    const handleListClick = (_item: EntryItem, index: number) => {
+    const handleListClick = (item: EntryItem, index: number) => {
         if (!isLoggedIn) {
             handleLogin();
             return;
         }
-        redirect({ url: DEFAULT_LIST_LINKS[index] || "/pages/user/order/list" });
+        // 与卡片行一致：装修配置的 picLink 优先，未配置才走默认链接
+        if (item.picLink?.link) {
+            redirect({ url: urlFormat(item.picLink as any) });
+        } else {
+            redirect({ url: DEFAULT_LIST_LINKS[index] || "/pages/user/order/list" });
+        }
     };
 
     const getCardBadge = (index: number): number => {
         if (!isLoggedIn) return 0;
-        const keys = ["awaitPay", "awaitShipping", "awaitReceived"] as const;
+        // 第三卡「已完成」无角标（原版 Preview demoCardBadges=["183","5",""]）；此前误取 awaitReceived
+        const keys = ["awaitPay", "awaitShipping", ""] as const;
         const key = keys[index];
         return Number(orderNum[key] ?? 0);
     };

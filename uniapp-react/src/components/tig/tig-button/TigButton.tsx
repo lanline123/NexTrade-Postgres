@@ -6,7 +6,7 @@ import { t } from "@/utils/i18n";
 import "./TigButton.scss";
 
 type Shape = "circle" | "square";
-type Type = "primary" | "success" | "warning" | "info";
+type Type = "primary" | "success" | "warning" | "info" | "error" | "text";
 type Size = "normal" | "large" | "small";
 
 interface Props {

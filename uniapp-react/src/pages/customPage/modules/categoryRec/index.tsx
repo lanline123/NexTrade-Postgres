@@ -18,7 +18,7 @@ interface Props {
 export default function CategoryRec({ module }: Props) {
     // React 版用组件根节点 ref 替代 Vue getCurrentInstance()，供 IntersectionObserver 圈定观察范围
     const rootRef = useRef<any>(null);
-    const { animationFormat, transitionDuration } = useAnimation(".item-box", module.animation, rootRef);
+    const { animationFormat, transitionDuration } = useAnimation(".custom-page-modules-category-rec-item-box", module.animation, rootRef);
 
     const commonStyle = useMemo(() => {
         return formatCommonStyle(module.moduleStyle ?? {}, module.contentStyle ?? {}, module.subTitle ?? {});

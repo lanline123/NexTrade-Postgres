@@ -14,11 +14,11 @@
     font-weight: 600;
     text-align: center;
 }
-.reason-list {
+.cancel-reason-list {
     display: flex;
     flex-direction: column;
 }
-.reason-item {
+.cancel-reason-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -26,8 +26,8 @@
     border-bottom: 1rpx solid #eee;
     font-size: 28rpx;
 }
-/* 旧 radio（uview/uni-ui）自绘：外圈 + 选中内点 */
-.radio {
+/* 旧 cancel-reason-radio（uview/uni-ui）自绘：外圈 + 选中内点 */
+.cancel-reason-radio {
     width: 36rpx;
     height: 36rpx;
     border: 2rpx solid #c8c9cc;
@@ -37,7 +37,7 @@
     justify-content: center;
     box-sizing: border-box;
 
-    &.radio--checked {
+    &.cancel-reason-radio--checked {
         border-color: var(--general);
     }
 
@@ -48,7 +48,7 @@
         background-color: var(--general);
     }
 }
-.popup-actions {
+.order-popup-actions {
     display: flex;
     gap: 20rpx;
     margin-top: 32rpx;
@@ -64,15 +64,17 @@
 .order-cancel-order-reason-popup-action-button::after {
     border: 0;
 }
-.secondary {
+.order-popup-secondary {
     color: #333;
     background: #f5f5f5;
 }
-.primary {
+.order-popup-primary {
     color: #fff;
     background: var(--general);
 }
-.primary[disabled] {
+.order-popup-primary[disabled] {
     color: #fff;
+    /* 小程序原生 button[disabled] 会覆盖背景色，禁用态显式保留主题色（原版同） */
+    background: var(--general);
     opacity: 0.5;
 }

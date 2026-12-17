@@ -1,11 +1,11 @@
 /* 自旧 components/verificationCode/index.vue <style lang="scss" scoped> 原样拷出，去 scoped、:deep() 平铺 */
-.box {
+.verification-code-box {
     height: inherit;
     display: flex;
     align-items: center;
 }
 
-.btn-verify {
+.verification-code-btn {
     color: #333;
     min-width: 200rpx;
     padding: 0 5rpx;
@@ -15,7 +15,7 @@
     justify-content: center;
 }
 
-.btn-verify.is-disabled {
+.verification-code-btn.is-disabled {
     opacity: 0.5;
 }
 

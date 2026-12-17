@@ -1,0 +1,76 @@
+/* 自旧 tig-select-currency.vue scoped 样式移植（类名加 tig-select-currency 前缀；
+   旧 :deep(.u-radio) 覆盖值直接落到自绘 radio 上） */
+.tig-select-currency__content {
+    display: flex;
+    flex-direction: column;
+    height: 88vh;
+
+    .tig-select-currency__title {
+        display: flex;
+        justify-content: center;
+        margin: 35rpx 30rpx 30rpx;
+        font-size: 30rpx;
+        font-weight: 700;
+        text-transform: capitalize;
+    }
+
+    .tig-select-currency__scroll {
+        flex: 1;
+        min-height: 0;
+
+        .tig-select-currency__list {
+            padding: 0 30rpx;
+
+            .tig-select-currency__item {
+                display: flex;
+                align-items: center;
+                height: 110rpx;
+            }
+
+            .tig-select-currency__radio {
+                width: 25rpx;
+                height: 25rpx;
+                margin-right: 28rpx;
+                background: #fff;
+                border: 3rpx solid #dcdfe6;
+                border-radius: 50%;
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+
+                &.active {
+                    border-color: var(--general);
+                }
+
+                .tig-select-currency__radio-dot {
+                    width: 12rpx;
+                    height: 12rpx;
+                    border-radius: 50%;
+                    background: var(--general);
+                }
+            }
+
+            .tig-select-currency__label {
+                flex: 1;
+                font-size: 30rpx;
+                color: #1a1a1a;
+            }
+        }
+    }
+
+    .tig-select-currency__footer {
+        flex-shrink: 0;
+        padding: 30rpx;
+        padding-bottom: calc(30rpx + var(--safe-bottom, 0px));
+        background-color: #fff;
+        border-top: 1px solid #f0f0f0;
+
+        .tig-select-currency__btn {
+            width: 100%;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+    }
+}

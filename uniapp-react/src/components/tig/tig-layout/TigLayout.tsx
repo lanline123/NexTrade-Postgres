@@ -114,7 +114,7 @@ const TigLayout = forwardRef<TigLayoutRef, Props>(function TigLayout(
         <View className={`layout layout-root-a2FvbC10aWdzaG9w ${!isZh && isOverseas() ? "not-zh" : ""}`} style={{ ...cssVariable } as any}>
             {needSafeTop && <View className="safe-top-box" style={`background: ${safeTopBgColor};`} />}
 
-            {title !== undefined && (
+            {title ? (
                 <TigNavbar
                     title={title}
                     borderBottom={borderBottom}

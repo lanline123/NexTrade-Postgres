@@ -308,7 +308,7 @@ export default function Banner({ module, index }: Props) {
     );
 
     const renderSwiper = () => (
-        <View className="image-nav-warp">
+        <View className="image-ad-warp">
             <View className="image-ad-con swiper-dots-anchor">
                 {/* 旧 tig-swiper（v-model="module.bannerContent.picList"）等价展开：
                     circular、autoplay 默认 true、interval 默认 3000、duration 默认 500；height 为 px 字符串。
@@ -355,7 +355,7 @@ export default function Banner({ module, index }: Props) {
     return (
         <View
             ref={rootRef}
-            className={`banner module-ad-con decorate-banner ad-pic_page_type__2  ad-pic_page_type__${module.bannerContent.picPageType}`}
+            className={`banner module-ad-con decorate-banner ad-pic_type__2 ad-pic_page_type__${module.bannerContent.picPageType}`}
             style={
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +

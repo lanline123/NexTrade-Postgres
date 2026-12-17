@@ -20,11 +20,40 @@ interface Props {
     children?: (data: { days: number; hours: number; minutes: number; seconds: number }) => ReactNode;
 }
 
-const timeDateMap: { [key: string]: string } = {
-    DD: "days",
-    HH: "hours",
-    mm: "minutes",
-    ss: "seconds"
+// 原版 utils/countdownFormat 同口径（只改本目录，故内联）：
+// 指定时间可为毫秒时间戳/数字字符串/日期字符串，解析不了返回 null（不显示）；
+// 剩余超过一天且格式无“天”时在最前面补天数；最大单位吸收缺失的更大单位。
+type CountdownToken = "DD" | "HH" | "mm" | "ss";
+const TOKENS: CountdownToken[] = ["DD", "HH", "mm", "ss"];
+const UNIT_MS: Record<CountdownToken, number> = { DD: 86400000, HH: 3600000, mm: 60000, ss: 1000 };
+const parseCountdownTarget = (value: unknown): number | null => {
+    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : null;
+    if (typeof value !== "string") return null;
+    const text = value.trim();
+    if (!text) return null;
+    if (/^\d+(\.\d+)?$/.test(text)) {
+        const num = Number(text);
+        return num > 0 ? num : null;
+    }
+    const time = new Date(text.includes("T") ? text : text.replace(/-/g, "/")).getTime();
+    return Number.isFinite(time) ? time : null;
+};
+const resolveCountdownTokens = (format: string, remainMs: number): CountdownToken[] => {
+    const tokens = (format || "").split(":").filter((token): token is CountdownToken => (TOKENS as string[]).includes(token));
+    if (tokens.length && !tokens.includes("DD") && remainMs >= UNIT_MS.DD) {
+        return ["DD", ...tokens];
+    }
+    return tokens;
+};
+const getCountdownParts = (tokens: CountdownToken[], remainMs: number): Record<string, string> => {
+    let rest = Math.max(0, Math.floor(remainMs / 1000) * 1000);
+    const parts: Record<string, string> = {};
+    TOKENS.filter((token) => tokens.includes(token)).forEach((token) => {
+        const value = Math.floor(rest / UNIT_MS[token]);
+        rest -= value * UNIT_MS[token];
+        parts[token] = String(value).padStart(2, "0");
+    });
+    return parts;
 };
 
 // 中文单位后缀（zh=true 时替代 ":" 分隔符）
@@ -95,7 +124,9 @@ export default function CommonCountdown({
             const num = Number(timeInfo.dailyEndTime) - now;
             return num > 0 ? num : 0;
         }
-        const num = Number(specifyTime) - now;
+        const target = parseCountdownTarget(specifyTime);
+        if (target === null) return 0;
+        const num = target - now;
         return num > 0 ? num : 0;
     };
 
@@ -121,22 +152,23 @@ export default function CommonCountdown({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [countdownType, dailyTime, specifyTime, timeInfo.dailyStarTime, timeInfo.dailyEndTime]);
 
-    // 格式化时间，保证两位数显示
-    const formatTime = (time: string | number) => {
-        return time?.toString().padStart(2, "0");
-    };
-
-    const arr = format.split(":");
+    // 剩余毫秒（秒精度，与原版 up-count-down change 事件同口径）→ 显示单位与分段值
+    const remainMs =
+        timeData.days * UNIT_MS.DD + timeData.hours * UNIT_MS.HH + timeData.minutes * UNIT_MS.mm + timeData.seconds * UNIT_MS.ss;
+    const arr = resolveCountdownTokens(format, remainMs);
+    const parts = getCountdownParts(arr, remainMs);
+    // 指定时间解析不了时不显示（原版 specifyTarget !== null 才渲染，避免一直 00:00:00）
+    const specifyInvalid = countdownType !== "dailyCycle" && parseCountdownTarget(specifyTime) === null;
 
     return (
         <View className="countdown-box decorate-common-countdown">
             {/* 旧 components/commonCountdown 的 $slots.default 分支：传入插槽时仅渲染插槽内容（seckill2 的「距结束」样式） */}
             {children ? (
                 children(timeData)
-            ) : (
+            ) : specifyInvalid ? null : (
                 arr.map((item: string, index: number) => (
-                    <Text key={item} className="time-item" style={{ color, ...timeStyle } as any}>
-                        {formatTime(timeData[timeDateMap[item] as keyof typeof timeData])}
+                    <Text key={item} className="time-item" style={{ ...timeStyle, color } as any}>
+                        {parts[item]}
                         {!zh ? (
                             <Text className="time-item-unit" style={unitStyle as any}>
                                 {index < arr.length - 1 ? ":" : ""}

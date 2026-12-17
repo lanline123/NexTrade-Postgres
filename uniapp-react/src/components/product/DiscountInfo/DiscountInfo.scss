@@ -1,5 +1,5 @@
 /* 自旧 discountInfo.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-.fontWeight {
+.discount-info-font-weight {
     font-weight: 700;
 }
 
@@ -11,19 +11,19 @@
     background-color: #f5f6fa;
 }
 
-.discount {
+.discount-info-root {
     min-height: 60vh;
     border-radius: 28rpx 28rpx 0 0;
     overflow: hidden;
 }
 
-.discount-title {
+.discount-info-title {
     display: flex;
     justify-content: center;
     padding: 35rpx 28rpx 28rpx;
     background-color: #fff;
 
-    .title-text {
+    .discount-info-title-text {
         flex: 1;
         display: flex;
         justify-content: center;
@@ -32,7 +32,7 @@
         font-weight: 700;
     }
 
-    .close-icon {
+    .discount-info-close-icon {
         display: flex;
         align-items: center;
 
@@ -43,27 +43,27 @@
     }
 }
 
-.discount-content {
+.discount-info-content {
     padding: 28rpx;
     padding-top: 0;
     font-size: 24.5rpx;
 
-    .discount-item-box {
+    .discount-info-item-box {
         display: flex;
         align-items: center;
         justify-content: space-between;
         height: 60rpx;
 
-        &.discount-total {
+        &.discount-info-total {
             height: 84rpx;
         }
 
-        .item-label-text {
+        .discount-info-item-label-text {
             font-weight: 400;
             margin-left: 7rpx;
         }
 
-        .item-value {
+        .discount-info-item-value {
             font-size: 24.5rpx;
         }
 
@@ -72,7 +72,7 @@
         }
     }
 
-    .discount-desc {
+    .discount-info-desc {
         font-size: 21rpx;
         color: #969799;
         letter-spacing: 0;

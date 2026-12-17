@@ -45,7 +45,7 @@ export default function CatNav({ module, shopId = -1, onChangeCatNav, onIsCut }:
     );
 
     const logoHeight = "height:" + designPxToRpx(module.logoHeight) + ";";
-    const searchText = module.searchText ? module.searchText : t("搜索商品");
+    const searchText = module.searchText ? t(module.searchText) : t("搜索商品");
     const searchFormat = useMemo(
         () => ({
             itemBackgroundColor: "background-color:" + module.itemBackgroundColor + ";",
@@ -63,7 +63,7 @@ export default function CatNav({ module, shopId = -1, onChangeCatNav, onIsCut }:
         }).catch(() => {});
     };
 
-    const changeCatNav = (e: any) => {
+    const changeCatNav = (e: any, navData?: any) => {
         onIsCut?.(false);
         const { id, categoryid, catcolor, index } = e.currentTarget.dataset;
         const leadingMargin = designPxToDevicePx(10, Taro.getWindowInfo().windowWidth);
@@ -75,7 +75,8 @@ export default function CatNav({ module, shopId = -1, onChangeCatNav, onIsCut }:
         setShowCatNav(id > 0 ? 1 : 0);
         setCurrentCatnavId(Number(id));
 
-        const { imgUrl = [], childCatInfo = [], brandInfo = [] } = e.currentTarget.dataset.alldata ?? {};
+        // 原版 dataset.alldata 传对象；Taro H5 dataset 只存字符串，改闭包直传 nav 对象
+        const { imgUrl = [], childCatInfo = [], brandInfo = [] } = navData ?? {};
 
         onChangeCatNav?.({
             id: Number(id),
@@ -149,8 +150,7 @@ export default function CatNav({ module, shopId = -1, onChangeCatNav, onIsCut }:
                                             data-categoryid={nav.categoryId}
                                             data-index={index}
                                             data-catcolor={nav.catColor}
-                                            data-alldata={nav}
-                                            onClick={changeCatNav}
+                                            onClick={(e: any) => changeCatNav(e, nav)}
                                         >
                                             <View className="tit" style={`color: ${module.textColor};`}>
                                                 {nav.categoryName}

@@ -1,20 +1,22 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Swiper, SwiperItem, View } from "@tarojs/components";
+import { Swiper, SwiperItem, Text, View } from "@tarojs/components";
 
 import "./TigSwiper.scss";
 
 interface Props {
     /** 轮播数据（旧 modelValue） */
     list?: any[];
-    /** 指示点选中色（旧 selectColor，优先于 color） */
+    /** 指示点选中色（旧 selectColor） */
     selectColor?: string;
+    /** 指示点未选色（旧 color，空则 uni-swiper-dot 默认半透明黑） */
     color?: string;
-    /** 指示模式（旧 mode：dot） */
-    mode?: string;
+    /** 指示模式（旧 mode：dot 圆点 / index 数字 / nav 标题条） */
+    mode?: "dot" | "index" | "nav" | string;
+    /** 高度：数字按 rpx（旧 getHeight 数字拼 rpx），字符串原样 */
     height?: number | string;
     /** 指示点距底部（旧 bottom，px） */
-    bottom?: number;
+    bottom?: number | string;
     dot?: boolean;
     displayMultipleItems?: number;
     interval?: number;
@@ -29,9 +31,11 @@ interface Props {
 
 /**
  * 轮播（自旧 tig-swiper.vue 等价封装：uni-swiper-dot + swiper）。
- * 此前各装修模块均直接展开 Taro 原生 Swiper 并自理指示点；本组件按旧
- * props 收口（数据 list + renderItem，或直接传 SwiperItem children），
- * 指示点行为与旧版一致（dot 模式、selectColor 选中色）。
+ * 与旧版一致的细节：
+ * - height 数字为 rpx；dot 分支 autoplay/interval 写死 true/3000（不读 props），
+ *   无 dot 分支才读 autoplay/interval props；
+ * - 指示点为 6px 圆点（uni-swiper-dot dot 模式），可点击跳转（clickItem）；
+ * - mode=index 显示「当前/总数」，mode=nav 显示当前项 content 标题条。
  */
 export default function TigSwiper({
     list,
@@ -54,15 +58,18 @@ export default function TigSwiper({
     const [current, setCurrent] = useState(0);
     const items = list || [];
     const count = items.length || (children ? 1 : 0);
-    const activeColor = selectColor || color || "#fff";
+
+    const clickItem = (index: number) => {
+        setCurrent(index);
+    };
 
     return (
-        <View className="tig-swiper" style={{ height: typeof height === "number" ? `${height}px` : height }}>
+        <View className="tig-swiper" style={{ height: typeof height === "number" ? `${height}rpx` : height }}>
             <Swiper
                 className="tig-swiper__body"
                 current={current}
-                autoplay={autoplay}
-                interval={interval}
+                autoplay={dot ? true : autoplay}
+                interval={dot ? 3000 : interval}
                 duration={duration}
                 circular={count > 1}
                 vertical={vertical}
@@ -77,15 +84,30 @@ export default function TigSwiper({
                     ? children
                     : items.map((item, index) => <SwiperItem key={index}>{renderItem ? renderItem(item, index) : null}</SwiperItem>)}
             </Swiper>
-            {dot && mode === "dot" && count > 1 ? (
-                <View className="tig-swiper__dots" style={{ bottom: `${bottom}px` }}>
+            {dot && count > 1 && mode === "dot" ? (
+                <View className="tig-swiper__dots" style={{ bottom: `${Number(bottom) || 0}px` }}>
                     {Array.from({ length: count }).map((_, i) => (
                         <View
                             key={i}
                             className="tig-swiper__dot"
-                            style={i === current ? { background: activeColor, opacity: 1 } : undefined}
+                            style={{
+                                background: i === current ? selectColor || "#fff" : color || "rgba(0, 0, 0, 0.3)"
+                            }}
+                            onClick={() => clickItem(i)}
                         />
                     ))}
+                </View>
+            ) : null}
+            {dot && count > 1 && mode === "index" ? (
+                <View className="tig-swiper__index" style={{ bottom: `${Number(bottom) || 0}px` }}>
+                    <Text>
+                        {current + 1}/{count}
+                    </Text>
+                </View>
+            ) : null}
+            {dot && count > 0 && mode === "nav" ? (
+                <View className="tig-swiper__nav">
+                    <Text className="tig-swiper__nav-text">{items[current]?.content || ""}</Text>
                 </View>
             ) : null}
         </View>

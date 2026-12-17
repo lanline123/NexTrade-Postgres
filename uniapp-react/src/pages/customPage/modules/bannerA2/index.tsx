@@ -209,7 +209,8 @@ export default function BannerA2({
     const [barMetrics, setBarMetrics] = useState({ height: 0, left: 0, right: 0 });
     // 旧版 logoRectHeight 声明后从未赋值，恒为 0，这里保持一致
     const logoRectHeight = useRef(0).current;
-    const ceilingTop = channelBarColor ? channelStickyTop : 0;
+    // 原版 ceilingTop：分频道贴频道栏底边；不分频道预览时让出顶部预览提示 100rpx
+    const ceilingTop = channelBarColor ? channelStickyTop : Number(configStore.previewId) > 0 ? (100 * windowWidth) / 750 : 0;
 
     const fixed = useMemo(() => {
         let value = false;
@@ -334,6 +335,13 @@ export default function BannerA2({
         const background = channelBarColor
             ? channelBarEdge?.color || mixWhite(channelBarColor, 0.3)
             : module.moduleStyle?.backgroundColor || "#ffffff";
+        // 原版 ceilingEdge：不分频道时上边距至少 10px（小程序与胶囊对齐），
+        // 搜索行自带状态栏占位时只补差额；没带时右侧让出胶囊
+        const menu = configStore.menuButtonInfo || ({} as any);
+        const safeTop = Number(configStore.safeAreaInsets?.top) || 0;
+        const want = menu.top ? Math.max(menu.top - 2, 10) : Math.max(safeTop, 10);
+        const own = needStatusBar ? (menu.top ? menu.top - 2 : safeTop) : 0;
+        const edge = channelBarColor ? { top: 0, right: 0 } : { top: Math.max(want - own, 0), right: !needStatusBar && menu.width ? menu.width + 5 : 0 };
         return {
             position: "fixed",
             left: 0,
@@ -343,10 +351,11 @@ export default function BannerA2({
             boxSizing: "border-box",
             backgroundColor: background,
             ...(channelBarColor && channelBarEdge?.gradient ? { backgroundImage: channelBarEdge.gradient } : {}),
+            paddingTop: `${edge.top}px`,
             paddingLeft: `${barMetrics.left}px`,
-            paddingRight: `${barMetrics.right}px`
+            paddingRight: `${barMetrics.right + edge.right}px`
         };
-    }, [fixed, channelBarColor, channelBarEdge, ceilingTop, barMetrics.left, barMetrics.right, module.moduleStyle?.backgroundColor]);
+    }, [fixed, channelBarColor, channelBarEdge, ceilingTop, barMetrics.left, barMetrics.right, module.moduleStyle?.backgroundColor, configStore.menuButtonInfo, configStore.safeAreaInsets, needStatusBar]);
 
     useEffect(() => {
         if (!stickyHead || !channelBarColor) {
@@ -424,7 +433,8 @@ export default function BannerA2({
 
                     {/* 旧版此处有一段被注释的吸顶 search-top 模板，按原样不迁移 */}
 
-                    <View className="image-nav-warp">
+                    {picList.length > 0 && (
+                    <View className="image-ad-warp">
                         <View className="image-ad-con">
                             {/* 旧 tig-swiper（:model-value="picList" :dot="false"）等价展开：
                                 circular、autoplay 默认 true、interval 默认 3000、duration 默认 500；
@@ -464,6 +474,7 @@ export default function BannerA2({
                             </View>
                         </View>
                     </View>
+                    )}
                 </View>
             </View>
         </View>

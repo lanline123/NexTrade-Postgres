@@ -108,11 +108,11 @@ export default function ProductItem({
 
     const itemClasses = useMemo(() => {
         const cls: string[] = [];
-        if (type === "exchange") cls.push("item-li--exchange");
-        if (textAlign === 2) cls.push("item-li--align-2");
-        if (textWeight === 1) cls.push("item-li--weight-1");
+        if (type === "exchange") cls.push("masonry-product-item-li--exchange");
+        if (textAlign === 2) cls.push("masonry-product-item-li--align-2");
+        if (textWeight === 1) cls.push("masonry-product-item-li--weight-1");
         const row = goodsNameRow ?? productTitleLine;
-        if (row === 1) cls.push("item-li--name-row-1");
+        if (row === 1) cls.push("masonry-product-item-li--name-row-1");
         return cls.join(" ");
     }, [type, textAlign, textWeight, goodsNameRow, productTitleLine]);
 
@@ -161,11 +161,11 @@ export default function ProductItem({
 
     return (
         <View
-            className={`item-li ${itemClasses}`}
+            className={`masonry-product-item-li ${itemClasses}`}
             style={{ ...decorateVars, backgroundColor: itemBackgroundColor || undefined, borderRadius: productCardRadius } as any}
             onClick={() => onClickItem?.(item)}
         >
-            <View className="photo" style={{ borderRadius: productCardRadius } as any}>
+            <View className="masonry-product-item-photo" style={{ borderRadius: productCardRadius } as any}>
                 <TigLazyImage src={productImage(item)} mode="widthFix" />
                 {(showOutsale || isOffShelf) && (
                     <View className="masonry-product-item-product-status-box">
@@ -174,7 +174,7 @@ export default function ProductItem({
                 )}
                 {currentStyle?.borderImage && <Image className="product-style-border" src={currentStyle.borderImage} mode="scaleToFill" />}
             </View>
-            <View className="info">
+            <View className="masonry-product-item-info">
                 {showName && (
                     <View className="masonry-product-item-detail masonry-product-item-presale-box" style={detailStyle as any}>
                         {hasGrouponActivity && <Text className="groupon-tag">{t("拼")}</Text>}
@@ -195,10 +195,10 @@ export default function ProductItem({
                     </View>
                 )}
 
-                <View className="action">
+                <View className="masonry-product-item-action">
                     {wholesaleCard && (
                         <>
-                            <View className="pricenum wholesale-pricenum">
+                            <View className="masonry-product-item-pricenum masonry-product-item-wholesale-pricenum">
                                 <Text className="wholesale-label">{t("批发价")}</Text>
                                 <FormatPrice
                                     fontStyle={{ fontSize: "32rpx" }}
@@ -218,7 +218,7 @@ export default function ProductItem({
                             </View>
                         </>
                     )}
-                    <View className="pricenum" style={wholesaleCard ? { display: "none" } : undefined}>
+                    <View className="masonry-product-item-pricenum" style={wholesaleCard ? { display: "none" } : undefined}>
                         {type === "exchange" ? (
                             <View className="exchange-box">
                                 <FormatPrice displayPrice
@@ -242,7 +242,7 @@ export default function ProductItem({
 
                     {!wholesaleCard && showBuyBtn && (
                         <View
-                            className={`buy_btn ${effBuyBtnStyle && effBuyBtnStyle >= 1 && effBuyBtnStyle <= 8 ? `buy_btn--style${effBuyBtnStyle}` : ""}`}
+                            className={`masonry-product-item-buy-btn ${effBuyBtnStyle && effBuyBtnStyle >= 1 && effBuyBtnStyle <= 8 ? `masonry-product-item-buy-btn--style${effBuyBtnStyle}` : ""}`}
                             style={resolvedBuyBtn.iconColor ? ({ "--general": resolvedBuyBtn.iconColor } as CSSProperties) : undefined}
                             onClick={(e) => {
                                 e.stopPropagation();
@@ -254,22 +254,22 @@ export default function ProductItem({
                             }}
                         >
                             {item.isCheck ? (
-                                <Text className="buy_btn_text">…</Text>
+                                <Text className="masonry-product-item-buy-btn-text">…</Text>
                             ) : effBuyBtnStyle === 5 || effBuyBtnStyle === 6 ? (
-                                <Text className="buy_btn_text">{t("购买")}</Text>
+                                <Text className="masonry-product-item-buy-btn-text">{t("购买")}</Text>
                             ) : effBuyBtnStyle === 7 || effBuyBtnStyle === 8 ? (
-                                <Text className="buy_btn_text">{t("马上抢")}</Text>
+                                <Text className="masonry-product-item-buy-btn-text">{t("马上抢")}</Text>
                             ) : effBuyBtnStyle === 1 ? (
-                                <Text className="iconfont-h5 buy_btn_icon icon-gouwuche" />
+                                <Text className="iconfont-h5 masonry-product-item-buy-btn-icon icon-gouwuche" />
                             ) : effBuyBtnStyle === 2 ? (
-                                <Text className="iconfont-h5 buy_btn_icon icon-gouwuche1" />
+                                <Text className="iconfont-h5 masonry-product-item-buy-btn-icon icon-gouwuche1" />
                             ) : effBuyBtnStyle === 3 ? (
-                                <Text className="iconfont-h5 buy_btn_icon icon-jia" />
+                                <Text className="iconfont-h5 masonry-product-item-buy-btn-icon icon-jia" />
                             ) : effBuyBtnStyle === 4 ? (
-                                <Text className="iconfont-h5 buy_btn_icon icon-jia1" />
+                                <Text className="iconfont-h5 masonry-product-item-buy-btn-icon icon-jia1" />
                             ) : type !== "exchange" ? (
                                 // 未传 buyBtnStyle 时沿用旧图标（其他场景不受影响）
-                                <Text className="iconfont-h5 icon-gouwuche3 buy_btn_icon" />
+                                <Text className="iconfont-h5 icon-gouwuche3 masonry-product-item-buy-btn-icon" />
                             ) : null}
                         </View>
                     )}
@@ -277,14 +277,14 @@ export default function ProductItem({
 
                 {showShop !== false && item.shop && (
                     <View
-                        className="shop"
+                        className="masonry-product-item-shop"
                         onClick={(e) => {
                             e.stopPropagation();
                             onClickShop?.(item.shop.shopId);
                         }}
                     >
-                        <View className="shop-name">{item.shop.shopTitle}</View>
-                        <View className="shop-btn">
+                        <View className="masonry-product-item-shop-name">{item.shop.shopTitle}</View>
+                        <View className="masonry-product-item-shop-btn">
                             {t("进店")}
                             <Text className="iconfont-h5 icon-youjiantou" />
                         </View>

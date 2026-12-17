@@ -1,7 +1,7 @@
 import { Text, View } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
-import { isOverseas, isPro, redirect, staticResource } from "@/utils";
+import { isB2B, isO2o, isPro, redirect, staticResource } from "@/utils";
 import { urlFormat } from "@/utils/format";
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
@@ -19,16 +19,20 @@ interface ServiceItem {
 export default function MyService({ data = [], menuType = 1 }: { data: ServiceItem[]; menuType?: number | string }) {
     const userInfo = useUserStore((s) => s.userInfo) || {};
     const closeAuth = useConfigStore((s) => s.closeAuth);
+    const canInvoice = useConfigStore((s) => s.canInvoice);
 
     let list = data || [];
-    if (isOverseas()) {
+    if (canInvoice !== 1) {
         list = list.filter((item) => item.picTitle !== "发票管理");
     }
     if (!isPro() || Object.keys(userInfo).length === 0 || !userInfo.salesman) {
         list = list.filter((item) => item.picTitle !== "分销员中心");
     }
-    if (closeAuth === 0) {
+    if (!isB2B() || closeAuth === 0) {
         list = list.filter((item) => item.picTitle !== "实名认证");
+    }
+    if (!isO2o()) {
+        list = list.filter((item) => item.picTitle !== "联系人管理");
     }
 
     const handleClick = (item: ServiceItem) => {

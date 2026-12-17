@@ -1,5 +1,5 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
-import { Fragment, useEffect, useMemo, useState , type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState , type CSSProperties } from "react";
 import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
 
 import { designPxToDevicePx, designPxToRpx, formatFrame } from "@/components/modules";
@@ -11,7 +11,7 @@ import { getHomeGrouponList } from "@/api/home/home";
 import { useConfigStore } from "@/store/config";
 import { resolveH5BuyBtnStyle } from "@/utils/buyStyle";
 import { useProductStyle } from "@/hooks/useProductStyle";
-import { redirect } from "@/utils";
+import { getElementRect, redirect } from "@/utils";
 import { t } from "@/utils/i18n";
 import FormatPrice from "@/components/format-price/FormatPrice";
 
@@ -55,6 +55,7 @@ export const getMaxGroupNumFromJson = (groupNum: string) => {
 };
 
 export default function Groupon({ module, shopId = -1 }: Props) {
+    const rootRef = useRef<any>(null);
     const { frame } = module;
 
     // 购买按钮「跟随全局」解析（读时、不回写）：buyBtnStyle=-1 时取全局样式
@@ -209,12 +210,27 @@ export default function Groupon({ module, shopId = -1 }: Props) {
         [isSwiper, grouponItemList]
     );
     const [swiperCurrent, setSwiperCurrent] = useState(0);
+    // 原版轮播高度实测：卡片实际高度 + 指示器上下间距（各 10 设计px）+ 指示条 2px；
+    // 测到前用 480rpx（240 设计px）。此前固定 240 设计px，卡片更高时下半截被裁。
+    const [swiperHeight, setSwiperHeight] = useState(() => designPxToDevicePx(240));
+    useEffect(() => {
+        if (!isSwiper || !swiperList.length) return;
+        const timer = setTimeout(async () => {
+            const rects = await getElementRect(".swiper-goods-item", rootRef.current, true);
+            const itemHeight = Math.max(0, ...(rects || []).map((rect: any) => rect?.height || 0));
+            if (!itemHeight) return;
+            setSwiperHeight(Math.ceil(itemHeight + designPxToDevicePx(10) * 2 + 2));
+        }, 0);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isSwiper, swiperList]);
     const selectColor = module.swiperPageColor || "#333";
     const titleModule = useMemo(() => grouponTitleModule(module), [module]);
 
     return (
         grouponItemList && grouponItemList?.length > 0 && (
             <View
+                ref={rootRef}
                 className={
                     "module-ad-con decorate-groupon module-goods_ad module-seckill-goods_ad ad-style__" +
                     module?.style +
@@ -256,7 +272,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                         <View className="goods-ad-con">
                             <View
                                 className="goods-ad-swiper swiper-dots-anchor"
-                                style={{ height: designPxToDevicePx(240) + "px" }}
+                                style={{ height: swiperHeight + "px" }}
                             >
                                 <Swiper
                                     circular
@@ -412,8 +428,8 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                                     <View style={{ marginLeft: convertInlineRpx("8rpx") }}>
                                                                         <FormatPrice displayPrice
                                                                             fontStyle={{ fontSize: "20rpx", color: "#ccc", textDecoration: "line-through" } as any}
-                                                                            currencyStyle={{ fontSize: "20rpx", color: "#ccc", textDecoration: "line-through" } as any}
-                                                                            decimalsStyle={{ fontSize: "20rpx", color: "#ccc", textDecoration: "line-through" } as any}
+                                                                            currencyStyle={{ fontSize: "18rpx", color: "#ccc", textDecoration: "line-through" } as any}
+                                                                            decimalsStyle={{ fontSize: "18rpx", color: "#ccc", textDecoration: "line-through" } as any}
                                                                             priceData={item.productPrice}
                                                                         />
                                                                     </View>

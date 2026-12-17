@@ -24,7 +24,7 @@ interface Props {
 /**
  * 取消订单原因弹层（自旧 components/order/CancelOrderReasonPopup.vue 移植）
  * - 后台关闭取消原因开关时直接走 showModal 二次确认
- * - 旧 tig-popup → NutUI Popup；旧 radio-group/radio → 基础组件自绘单选
+ * - 旧 tig-popup → NutUI Popup；旧 radio-group/cancel-reason-radio → 基础组件自绘单选
  */
 const CancelOrderReasonPopup = forwardRef<CancelOrderReasonPopupRef, Props>(function CancelOrderReasonPopup({ onSuccess }, ref) {
     const [show, setShow] = useState(false);
@@ -117,22 +117,22 @@ const CancelOrderReasonPopup = forwardRef<CancelOrderReasonPopupRef, Props>(func
         >
             <View className="cancel-reason-popup">
                 <View className="order-cancel-order-reason-popup-popup-title">{t("请选择取消订单原因")}</View>
-                <View className="reason-list">
+                <View className="cancel-reason-list">
                     {reasons.map((reason) => (
-                        <View className="reason-item" key={reason} onClick={() => setSelectedReason(reason)}>
+                        <View className="cancel-reason-item" key={reason} onClick={() => setSelectedReason(reason)}>
                             <Text>{reason}</Text>
-                            <View className={`radio${selectedReason === reason ? " radio--checked" : ""}`}>
+                            <View className={`cancel-reason-radio${selectedReason === reason ? " cancel-reason-radio--checked" : ""}`}>
                                 {selectedReason === reason && <View className="order-cancel-order-reason-popup-radio-dot" />}
                             </View>
                         </View>
                     ))}
                 </View>
-                <View className="popup-actions">
-                    <TigButton2 className="order-cancel-order-reason-popup-action-button secondary" disabled={submitting} onClick={() => setShow(false)}>
+                <View className="order-popup-actions">
+                    <TigButton2 className="order-cancel-order-reason-popup-action-button order-popup-secondary" disabled={submitting} onClick={() => setShow(false)}>
                         {t("取消")}
                     </TigButton2>
                     <TigButton2
-                        className="order-cancel-order-reason-popup-action-button primary"
+                        className="order-cancel-order-reason-popup-action-button order-popup-primary"
                         disabled={!selectedReason || submitting}
                         onClick={submitWithReason}
                     >

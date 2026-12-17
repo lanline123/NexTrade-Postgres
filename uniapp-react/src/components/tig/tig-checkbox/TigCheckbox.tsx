@@ -8,15 +8,15 @@ import "./TigCheckbox.scss";
 interface Props {
     /** 勾选框右侧文案 */
     checkedText?: string;
-    /** 勾选框缩放系数（旧 checked-size，up-checkbox 默认 20px 基准） */
+    /** 旧 checked-size：原版定义后从未传入 up-checkbox（死字段），保留 prop 兼容、不生效 */
     checkedSize?: number;
     checked?: boolean;
     disabled?: boolean;
     /** circle（圆形）/ square（方角圆角矩形） */
     shape?: "circle" | "square";
-    /** 文案字号（旧 size，单位 px） */
+    /** 勾选框盒尺寸（旧 size 直传 up-checkbox :size，单位 px） */
     size?: string;
-    /** 勾选图标大小（如 "36rpx"）；留空用 20px * checkedSize */
+    /** 勾形图标大小（旧 icon-size 直传 up-checkbox，单位 px）；留空用 up-checkbox 默认约 12px */
     iconSize?: string;
     /** 选中色；留空取主题色 --general */
     activeColor?: string;
@@ -38,7 +38,7 @@ interface Props {
  */
 export default function TigCheckbox({
     checkedText = "",
-    checkedSize = 0.8,
+    checkedSize: _checkedSize = 0.8,
     checked = false,
     disabled = false,
     shape = "circle",
@@ -55,7 +55,15 @@ export default function TigCheckbox({
     const themeGeneral = useThemeStore((s) => s.themeStyle["--general"]);
     const checkedColor = activeColor || themeGeneral || "#ee0a24";
 
-    const icon = iconSize || `${Math.round(20 * checkedSize)}px`;
+    void _checkedSize;
+    // 盒尺寸 = size(px)；勾字号 = iconSize(px)，但不得超过盒尺寸（兼容旧调用点把 iconSize 当盒尺寸传的写法）
+    const boxSize = `${Number(size) || 15}px`;
+    // 旧 React 调用点曾把 iconSize 当盒尺寸通道传（iconSize 与 size 同值，如 size="20" iconSize="20px"）：
+    // 该情形勾字号回 up-checkbox 默认 12px，避免勾形撑满盒面（原版该调用点未传 icon-size）
+    const glyphRaw = iconSize && parseFloat(iconSize) !== Number(size) ? parseFloat(iconSize) : 12;
+    const glyphUnit = iconSize && /rpx$/.test(iconSize) ? "rpx" : "px";
+    const glyphCap = glyphUnit === "rpx" ? (Number(size) || 15) * 2 : Number(size) || 15;
+    const glyphSize = `${Math.min(glyphRaw || 12, glyphCap)}${glyphUnit}`;
 
     const handleCheck = (event: any) => {
         onClick?.(event);
@@ -68,11 +76,15 @@ export default function TigCheckbox({
         <View className={`check tig-checkbox${disabled ? " tig-checkbox--disabled" : ""}${className ? ` ${className}` : ""}`} style={style as any} onClick={handleCheck}>
             <View
                 className={`u-checkbox__icon-wrap u-checkbox__icon-wrap--${shape}${checked ? " u-checkbox__icon-wrap--checked" : ""}`}
-                style={{ width: icon, height: icon, borderColor: checked ? checkedColor : "#c8c9cc", backgroundColor: checked ? checkedColor : "#fff" } as any}
+                style={{ width: boxSize, height: boxSize, borderColor: checked ? checkedColor : "#c8c9cc", backgroundColor: checked ? checkedColor : "#fff" } as any}
             >
-                {checked ? <Text className="u-checkbox__icon">✓</Text> : null}
+                {checked ? (
+                    <Text className="u-checkbox__icon" style={{ fontSize: glyphSize } as any}>
+                        ✓
+                    </Text>
+                ) : null}
             </View>
-            {checkedText ? <Text className="u-checkbox__label" style={{ fontSize: `${size}px` } as any}>{checkedText}</Text> : null}
+            {checkedText ? <Text className="u-checkbox__label">{checkedText}</Text> : null}
             {children}
         </View>
     );

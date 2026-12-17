@@ -51,4 +51,9 @@
         font-size: 32rpx;
         color: #303133;
     }
+
+    /* 取消项文字灰（up-action-sheet 取消项口径；此前被 __action-text 的 #303133 覆盖） */
+    &__cancel &__action-text {
+        color: #909399;
+    }
 }

@@ -8,7 +8,7 @@ import { handleLogin } from "@/utils/handleLogin";
 import { copy, isPro } from "@/utils";
 
 interface Props {
-    productId?: number;
+    productId?: number | string;
     shopId?: number;
     orderId?: number;
     phone?: string;

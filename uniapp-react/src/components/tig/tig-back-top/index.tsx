@@ -31,7 +31,7 @@ export default function TigBackTop({
     duration = 500,
     scrollTop = 0,
     zIndex = 999,
-    mode: _mode = "circle",
+    mode = "circle",
     iconStyle = { fontSize: "32rpx", color: "#333" },
     customStyle = { backgroundColor: "#fff" }
 }: Props) {
@@ -61,8 +61,8 @@ export default function TigBackTop({
         };
     }, [right, bottom, tabbarHeightNum, safeBottom]);
 
-    // uview 默认行为：滚动超过一屏后显示
-    const show = useMemo(() => Number(scrollTop) > 500, [scrollTop]);
+    // uview u-back-top 默认 top=400：滚动超过 400 后显示（原 tig-back-top 未传 top，走默认值）
+    const show = useMemo(() => Number(scrollTop) > 400, [scrollTop]);
     if (!show) return null;
 
     const handleClick = () => {
@@ -70,7 +70,7 @@ export default function TigBackTop({
     };
 
     return (
-        <View className="tig-back-top" style={{ ...styleFormat, zIndex, ...customStyle } as any} onClick={handleClick}>
+        <View className={`tig-back-top${mode === "square" ? " tig-back-top--square" : ""}`} style={{ ...styleFormat, zIndex, ...customStyle } as any} onClick={handleClick}>
             {/* 本仓库无 uview 内置上箭头资源，复用右箭头图旋转 -90° 呈现向上箭头 */}
             <Image className="tig-back-top__icon" src={staticResource("common/right_arrows.png")} mode="widthFix" style={iconStyle as any} />
         </View>

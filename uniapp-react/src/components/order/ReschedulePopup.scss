@@ -13,7 +13,7 @@
     font-weight: 600;
     text-align: center;
 }
-.current-text {
+.reschedule-current-text {
     margin-bottom: 24rpx;
     font-size: 26rpx;
     color: #666;
@@ -25,11 +25,11 @@
     color: #999;
     text-align: center;
 }
-.date-row {
+.reschedule-date-row {
     white-space: nowrap;
     margin-bottom: 24rpx;
 }
-.date-item {
+.reschedule-date-item {
     display: inline-block;
     padding: 12rpx 24rpx;
     margin-right: 16rpx;
@@ -38,16 +38,16 @@
     font-size: 28rpx;
     color: #333;
 }
-.date-item--active {
+.reschedule-date-item--active {
     border-color: var(--general);
     color: var(--general);
 }
-.slot-grid {
+.reschedule-slot-grid {
     display: flex;
     flex-wrap: wrap;
     gap: 16rpx;
 }
-.slot-item {
+.reschedule-slot-item {
     width: calc((100% - 32rpx) / 3);
     box-sizing: border-box;
     padding: 20rpx 8rpx;
@@ -55,24 +55,24 @@
     border-radius: 12rpx;
     text-align: center;
 }
-.slot-item--selected {
+.reschedule-slot-item--selected {
     border-color: var(--general);
     color: var(--general);
 }
-.slot-item--disabled {
+.reschedule-slot-item--disabled {
     opacity: 0.45;
 }
-.slot-time {
+.reschedule-slot-time {
     display: block;
     font-size: 28rpx;
 }
-.slot-stock {
+.reschedule-slot-stock {
     display: block;
     margin-top: 6rpx;
     font-size: 22rpx;
     color: #999;
 }
-.popup-actions {
+.order-popup-actions {
     display: flex;
     gap: 20rpx;
     margin-top: 32rpx;
@@ -85,14 +85,14 @@
     line-height: 80rpx;
     text-align: center;
 }
-.secondary {
+.order-popup-secondary {
     color: #333;
     background: #f5f5f5;
 }
-.primary {
+.order-popup-primary {
     color: #fff;
     background: var(--general);
 }
-.action-button--disabled {
+.order-popup-action-button--disabled {
     opacity: 0.5;
 }

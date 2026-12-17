@@ -60,19 +60,19 @@ export default function ActivityCard({ activityInfo = {}, cardType = "list", fon
 
     return (
         <View
-            className={`promotion ${cardType !== "list" ? "subbg" : ""} ${activityInfo.canJoin === false ? "promotion-disabled" : ""}`}
+            className={`activity-card-promotion ${cardType !== "list" ? "activity-card-subbg" : ""} ${activityInfo.canJoin === false ? "activity-card-promotion-disabled" : ""}`}
             style={{ fontSize, ...cssVars } as any}
         >
             {getActivityText(activityInfo.type) && (
-                <View className="activity">{t(getActivityText(activityInfo.type))}</View>
+                <View className="activity-card-activity">{t(getActivityText(activityInfo.type))}</View>
             )}
             {Number(activityInfo.type) === 2 && activityInfo.data?.promotionDesc != null && (
-                <View className="ticket">
-                    <View className="ticket-type">
+                <View className="activity-card-ticket">
+                    <View className="activity-card-ticket-type">
                         {t("券")}
-                        <Text className="ticket-line" />
+                        <Text className="activity-card-ticket-line" />
                     </View>
-                    <View className="ticket-content">{activityInfo.data.promotionDesc}</View>
+                    <View className="activity-card-ticket-content">{activityInfo.data.promotionDesc}</View>
                 </View>
             )}
         </View>

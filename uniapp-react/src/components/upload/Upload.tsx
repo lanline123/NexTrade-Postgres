@@ -311,12 +311,12 @@ export default function Upload({
     };
 
     return (
-        <View className="upload">
-            <View className="upload-grid">
+        <View className="upload-media-root">
+            <View className="upload-media-grid">
                 {fileLists.map((file, index) => (
-                    <View className="upload-item" key={`${file.url}-${index}`}>
+                    <View className="upload-media-item" key={`${file.url}-${index}`}>
                         <Image
-                            className="upload-item-img"
+                            className="upload-media-item-img"
                             src={file.url}
                             mode="aspectFill"
                             onClick={() => {
@@ -327,7 +327,7 @@ export default function Upload({
                             }}
                         />
                         <View
-                            className="upload-item-delete"
+                            className="upload-media-item-delete"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 handlePicDelete(index);
@@ -338,8 +338,8 @@ export default function Upload({
                     </View>
                 ))}
                 {fileLists.length < limit && (
-                    <View className="upload-trigger" onClick={handleChoose}>
-                        {isCustom && children ? children : allowPdf ? <Text className="iconfont-h5 icon-camera upload-camera" /> : <Text className="upload-plus">＋</Text>}
+                    <View className="upload-media-trigger" onClick={handleChoose}>
+                        {isCustom && children ? children : allowPdf ? <Text className="iconfont-h5 icon-camera upload-media-camera" /> : <Text className="upload-media-plus">＋</Text>}
                     </View>
                 )}
             </View>
