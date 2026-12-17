@@ -1,3 +1,10 @@
+## 2026-12-18 PC 编辑器图片列表整类迁 H5 行内直改【原版有·我方改口径】
+
+- 判断核实：PC 全部 picList 字段（15 个模块 24 个字段：banner2、group-banner、image-ad、image-nav、image-square-ad、image-hotarea、home-quick-nav、category-nav3、home-hero×2、banner-hero×3、custom-ad1×3、custom-ad2×3、cat-product-normal×2、cat-product-wide×2、cat-product-simple）此前走旧 PicListEditor 网格卡+点卡弹窗编辑，H5 同类字段走 AdPictureList 单列行卡行内直改，整类异形态且 PC 无计数，用户裁定整类迁。
+- 修复：PcDecorateEditor 的 picList 唯一出口改调 H5 同一共享件 AdPictureList（不复制两套）——拖拽柄排序、标题行内编辑+编辑 icon、链接行+清除、40px 虚线添加条、N/max 计数（无 picMax 的字段上限取 H5 同款 20，hero 入口 4/图片魔方 2-4 的既有上限不变）；--ad-accent 经共享件可选 accent 覆写为编辑器固定蓝 #2467ef（行卡+编辑弹窗），不跟商城 --primary，H5 不传该选项维持原口径。
+- 数据口径/回写键不变：整表回写同一字段键、条目自有字段展开合并保留，showDesc/showLink/showText 映射不变；商品批量选图经共享件可选 makeProductItem 保持 PC 旧形状（picName/picTitle=商品名、picDesc 空串、picLink.link=/product/{id}），不写 H5 的 path/data 链接形状。
+- 旧 PicListEditor 全仓无其他实际引用，退役删除（含 .dec-pic-grid 网格样式）；PicItem 类型定义迁至 PicItemEditModal（其 TitleColorField 仍被 AdPictureDialog 使用，文件保留）。未部署。
+
 ## 2026-12-18 PC 编辑器右栏扫尾线E（确证 7/8/9/11/15/17/18）【原版有·我方改口径】
 
 - 第7条：pc-product-group 边距页模块样式/内容区样式两卡补共享 SpacingDiagram 示意图+ResetSpacingButton 重置（重置只回间距键默认值，不动颜色/圆角）；contentStyle 的 paddingTop/Bottom/LeftRight 三字段此前只有默认值无入口，补滑杆；container/title 展开行去掉裸 div 包裹、成为 Section 直属子，嵌套行 padding 不再逃逸清零。

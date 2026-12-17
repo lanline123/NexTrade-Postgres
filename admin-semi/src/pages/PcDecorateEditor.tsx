@@ -65,7 +65,7 @@ import BuyBtnStylePicker, { BUY_BTN_STYLE_OPTIONS_UNIFIED } from '../components/
 import { fillDemoProducts } from '../components/demoProductFill';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle, SEARCH_LEGACY_MAP } from './decoratePc/previews/shared/PcBuyButton';
 import ImageUploader from '../components/ImageUploader';
-import PicListEditor from '../components/PicListEditor';
+import { AdPictureList, MAX_PICTURES } from './decorateEditorH5/shared/AdPictureList';
 import GalleryPickerModal from '../components/GalleryPickerModal';
 import LinkPickerModal, { LinkField } from '../components/LinkPicker';
 import SliderWithInput from '../components/SliderWithInput';
@@ -5137,30 +5137,72 @@ function FieldControl({
         />
       );
     case 'picList': {
-      const list = (value as PicItem[]) || [];
+      // 图片列表整类迁 H5 AdPictureList 行内直改（2026-12-18 用户裁定整类迁，
+      // 与 H5 同一共享件不复制两套）：单列行卡（拖拽柄排序 + 标题行内编辑 +
+      // 编辑 icon + 链接行/清除 + 虚线添加条）+ N/max 计数。数据口径/回写键
+      // 不变：整表经 set(v) 回写同一 field.key，条目自有字段展开合并保留；
+      // 商品批量选图经 makeProductItem 保持 PC 旧口径（picName/picTitle =
+      // 商品名、picDesc 空串、picLink.link = /product/{id}），不写 H5 的
+      // path/data 链接形状。无 picMax/picMaxFor 的字段上限取 H5 同款
+      // MAX_PICTURES（20，此前 PC 无上限）；--ad-accent 覆写编辑器固定蓝
+      // #2467ef，不跟商城 --primary（H5 侧不传 accent、维持原口径）。
+      const list = (Array.isArray(value) ? value : []) as PicItem[];
+      const max = (field.picMaxFor ? field.picMaxFor(moduleData) : field.picMax) ?? MAX_PICTURES;
+      const picOptions = {
+        showDesc: field.picDesc,
+        showLink: !field.picNoLink,
+        showText: !field.picNoText,
+        accent: '#2467ef',
+        makeProductItem: (picked: { url: string; productName: string; productId: number | string }) => ({
+          picUrl: picked.url,
+          picThumb: picked.url,
+          picName: picked.productName,
+          picTitle: picked.productName,
+          picDesc: '',
+          picLink: {
+            link: `/product/${picked.productId}`,
+            name: picked.productName,
+            label: t('商品详情页'),
+          },
+        }),
+      };
       if (field.squareSlot) {
         // 图片魔方单槽编辑：只编辑布局实图选中的图片位，槽位定长不增删
-        // （弹窗内删除 = 清空该位，与 H5 clearCurrent 同口径）。
+        // （行内删除 = 清空该位，与 H5 clearCurrent 同口径）；计数仍按整表
+        // 条数/布局固定张数（picMaxFor），单槽列表本身 max=1 且不显添加条。
         const slot = Math.min(squareSlot.slot, Math.max(0, list.length - 1));
         const currentItem = list[slot];
         if (!currentItem) return <div style={{ fontSize: 12, color: '#999' }}>{t('请先选择布局并选中图片位后编辑')}</div>;
         return (
-          <PicListEditor
-            key={slot}
-            value={[currentItem]}
-            max={1}
-            showDesc={field.picDesc}
-            showLink={!field.picNoLink}
-            showText={!field.picNoText}
-            onChange={(next) => {
-              const updated = [...list];
-              updated[slot] = next[0] || { picId: '0', picUrl: '', picThumb: '', picName: '', picTitle: '', picLink: { link: '', name: '' } };
-              set(updated);
-            }}
-          />
+          <div className="pc-picture-field">
+            <span className="ad-count pc-picture-field__count">{list.length} / {max}</span>
+            <AdPictureList
+              key={slot}
+              items={[currentItem] as any}
+              max={1}
+              fixed
+              options={picOptions}
+              onChange={(next) => {
+                const updated = [...list];
+                updated[slot] = (next[0] as PicItem) || { picId: '0', picUrl: '', picThumb: '', picName: '', picTitle: '', picLink: { link: '', name: '' } };
+                set(updated);
+              }}
+            />
+          </div>
         );
       }
-      return <PicListEditor value={list} onChange={(v) => set(v)} showDesc={field.picDesc} addText={field.picAddTextFor ? field.picAddTextFor(moduleData) : field.picAddText} showLink={!field.picNoLink} showText={!field.picNoText} max={field.picMaxFor ? field.picMaxFor(moduleData) : field.picMax} />;
+      return (
+        <div className="pc-picture-field">
+          <span className="ad-count pc-picture-field__count">{list.length} / {max}</span>
+          <AdPictureList
+            items={list as any}
+            onChange={(v) => set(v)}
+            max={max}
+            addText={field.picAddTextFor ? field.picAddTextFor(moduleData) : field.picAddText}
+            options={picOptions}
+          />
+        </div>
+      );
     }
     case 'pic':
       return <SinglePicField value={value} onChange={(v) => set(v)} resetValue={field.resetValue} />;

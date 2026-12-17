@@ -34,7 +34,7 @@ const def: ModuleDef = {
         const picType = Number(m.picType);
         const size = picType === 2 ? '建议宽度至少 1500 px，图片高度保持一致。'
           : picType === 1 ? '建议宽度 1500 px，高度自适应。' : '';
-        return `${size}长按卡片拖动排序，点击卡片编辑图片标题与链接。`;
+        return `${size}拖动手柄排序，点击标题或链接直接修改。`;
       } },
     { kind: 'radio', key: 'picPageType', label: '指示器', section: '轮播设置', iconRadio: true, showIf: (m) => Number(m.picType) === 2,
       // 原版：el-radio-button + ico-decorate icon-dec-indicator-1/2/3 + el-tooltip「样式一/二/三」；

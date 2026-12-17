@@ -54,6 +54,17 @@ export interface PictureOptions {
     showColor?: boolean;
     showTitleColor?: boolean;
     colorPalette?: [string, string][];
+    /**
+     * 覆写 --ad-accent（缺省取商城 --primary，H5 现行口径不变）。
+     * PC 编辑器传编辑器固定蓝 #2467ef，不跟商城主题色。
+     */
+    accent?: string;
+    /**
+     * 商品批量选图的条目构造覆写（缺省 H5 productPicPatch 的 path/data
+     * 链接形状）。PC 编辑器传旧 PicListEditor 口径（picLink.link =
+     * /product/{id}），保证迁 AdPictureList 后回写键不变。
+     */
+    makeProductItem?: (picked: PickedImage) => Partial<PicItem>;
 }
 
 export function AdPictureDialog({ options = {}, onPickManyProducts, item, hint, remaining, onSave, onCancel, onDelete }: {
@@ -97,7 +108,7 @@ export function AdPictureDialog({ options = {}, onPickManyProducts, item, hint, 
             return;
         }
         const available = remainingSlots + (url ? 0 : 1);
-        const picked = products.slice(0, available).map(product => showText && showLink ? productPicPatch({}, product, t("商品详情页")) : {picUrl: product.url, picThumb: product.url});
+        const picked = products.slice(0, available).map(product => options.makeProductItem ? options.makeProductItem(product) : showText && showLink ? productPicPatch({}, product, t("商品详情页")) : {picUrl: product.url, picThumb: product.url});
         if (picked.length < products.length) Toast.warning(t("图片数量已达上限，部分商品未加入"));
         if (picked.length) {
             const next = [...drafts];
@@ -111,6 +122,7 @@ export function AdPictureDialog({ options = {}, onPickManyProducts, item, hint, 
     return (
         <>
             <Modal className="ad-pic-dialog" centered width="min(536px, 94vw)" visible
+                style={options.accent ? {"--ad-accent": options.accent} as React.CSSProperties : undefined}
                 title={<span className="ad-pic-heading"><IconImageStroked />{showImage ? (item ? t("编辑图片") : t("添加图片")) : t("文字与链接")}</span>}
                 onCancel={onCancel} closeOnEsc={!picker} maskClosable={!picker}
                 footer={

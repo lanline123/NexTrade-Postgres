@@ -143,7 +143,8 @@ export function AdPictureList({ items, hint, onChange, max = MAX_PICTURES, addTe
         setEditing(null);
     };
     return (
-        <div className="ad-pictures" ref={listRef}>
+        <div className="ad-pictures" ref={listRef}
+            style={options.accent ? {"--ad-accent": options.accent} as React.CSSProperties : undefined}>
             <DndContext sensors={sensors} collisionDetection={nearestRow}
                 autoScroll={{
                     interval: 10, acceleration: 8, threshold: { x: 0.05, y: 0.13 },

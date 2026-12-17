@@ -64,7 +64,28 @@ import { useI18n } from '../i18n';
 import AlphaColorInput from './AlphaColorInput';
 import ImageUploader from './ImageUploader';
 import { LinkField } from './LinkPicker';
-import type { PicItem } from './PicListEditor';
+/**
+ * 图片条目（与 decoratePc/contract 的 PicItem 逐字段同形）。
+ * 原定义在 components/PicListEditor，2026-12-18 PC 图片列表整类迁 H5
+ * AdPictureList 后 PicListEditor 退役删除，类型定义迁至本文件（本弹窗与
+ * TitleColorField 仍为共享件，AdPictureDialog 在用）。
+ */
+export interface PicItem {
+  picId?: string;
+  picUrl: string;
+  picThumb?: string;
+  picName?: string;
+  picTitle?: string;
+  picDesc?: string;
+  /** 分类导航3 卡片级图片背景色（原版 PcCategoryNav3Item） */
+  imageBackgroundColor?: string;
+  /** 逐项渐变色 A/B（原版 PicList showColor 字段，小图滑动等模块逐项消费） */
+  gradientColorA?: string;
+  gradientColorB?: string;
+  /** 条目级标题颜色（我方新增 2026-11-21；缺失/空串 = 不设条目色、消费方回退模块级标题颜色） */
+  titleColor?: string;
+  picLink?: { link?: string; name?: string; title?: string };
+}
 
 export interface PicItemEditModalProps {
   visible: boolean;
