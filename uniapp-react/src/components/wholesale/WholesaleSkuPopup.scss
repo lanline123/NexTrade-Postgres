@@ -103,9 +103,14 @@
             color: #999;
             margin-top: 6rpx;
 
-            // &.active {
-            //     color: var(--price);
-            // }
+            &.active {
+                color: var(--price);
+            }
+        }
+
+        // 命中档位高亮（价格色由 headPriceStyle 内联，数量文案随之变色）
+        &.head-price-primary .head-price-qty {
+            color: var(--price);
         }
 
         // 单档区间：区间价 + 件数同行（横排），区别于单价档的竖排

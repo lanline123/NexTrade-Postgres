@@ -302,7 +302,7 @@ export default function SlidingImage({ module }: Props) {
                                         </View>
                                         {module.subTitle?.showTitle && (
                                             <View
-                                                className="custom-page-modules-sliding-image-title article-product-item-line2"
+                                                className="custom-page-modules-sliding-image-title line2"
                                                 style={commonStyle.moduleSubTitle.textFontSize + commonStyle.moduleSubTitle.textBlod + commonStyle.moduleSubTitle.textColor}
                                             >
                                                 {t(item.picTitle ?? "")}

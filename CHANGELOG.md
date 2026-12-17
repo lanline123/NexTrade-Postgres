@@ -1,3 +1,10 @@
+## 2026-12-17 uniapp H5 样式名错位一档全修（96 处 + 8 个无定义类名）
+
+### 变更
+
+- **引用改回本页定义**【原版有】：类名收敛时 SCSS 定义按各页前缀改对、TSX 引用却统一成别页前缀的一档真炸点 96 处全修——发票/账户/售后/支付固定底栏与占位、海报离屏画布、表单行/输入框、按钮区/空态/吸顶、line2 两行截断家族（恢复全局 `.line2`）等，引用改回本页已定义的同后缀类。
+- **无定义类名补齐**【原版有】：`cart-line2/cart-jump-line2` 改全局 `line2`；商户入驻 `icon-arrowright/icon-info` 改 iconfont 已有字形 `icon-youjiantou/icon-information`（userCertification 边框箭头补偿保留）；批发命中价 `head-price-primary`、秒杀倒计时 `tig-countdown__splitor`、购物车空态 `cart-empty-text`、分销吸顶 `salesman-*-sticky` 补本页定义；文章 `article-center--with-tabs` 改本页展开名；主头部抽屉空 `left-icon` 死节点删除；商详加购飞入动画孤儿样式 `animation/index.scss` 补 import 并改唯一类名 `product-animation-*`；搜索页死类名 `productSort` 摘除。中置信/待人工附录未盲修。
+
 ## 2026-12-17 pc-astryx 首页装修渲染与契约对齐
 
 ### 变更

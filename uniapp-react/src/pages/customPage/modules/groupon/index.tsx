@@ -293,7 +293,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                             <View className="item-info">
                                                                 <View className="item-name">
                                                                     {module.showName && (
-                                                                        <View className="item-name-a article-product-item-line2">
+                                                                        <View className="item-name-a line2">
                                                                             <View className="group-num">
                                                                                 <Text className="group-num-text">
                                                                                     {item.maxGroupNum || 0}
@@ -378,7 +378,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                 <View className="item-info">
                                                     <View className="item-name">
                                                         {module.showName && (
-                                                            <View className="item-name-a article-product-item-line2">
+                                                            <View className="item-name-a line2">
                                                                 <View className="group-num">
                                                                     <Text className="group-num-text">
                                                                         {item.maxGroupNum || 0}

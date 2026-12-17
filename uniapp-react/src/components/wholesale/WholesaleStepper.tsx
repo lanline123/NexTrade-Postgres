@@ -119,7 +119,7 @@ export default function WholesaleStepper({
                 <Text className="iconfont-h5">−</Text>
             </View>
             <Input
-                className="wholesale-wholesale-cart-stepper-value"
+                className="wholesale-wholesale-stepper-value"
                 type="number"
                 value={displayValue}
                 disabled={disabled}

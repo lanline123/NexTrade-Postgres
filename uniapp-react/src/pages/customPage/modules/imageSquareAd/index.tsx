@@ -36,7 +36,7 @@ export default function ImageSquareAd({ module }: Props) {
             <View className="module-ad-content" style={frameFormat.backgroundColor + " " + frameFormat.boxRadius}>
                 {module.title?.showTitle == 1 && <CommonTitle module={module.title} />}
                 {(module.picList?.length ?? 0) > 0 && (
-                    <View className="image-ad-warp" style={frameFormat.innerPadding}>
+                    <View className="image-nav-warp" style={frameFormat.innerPadding}>
                         <View className="image-ad-con">
                             {module.picList && (
                                 <>

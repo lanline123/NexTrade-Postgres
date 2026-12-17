@@ -145,7 +145,7 @@ export default function Countdown({ module, shopId = -1 }: Props) {
                                     </View>
                                     <View className="goods-info" style={`padding-bottom: 0; text-align: ${module.textAlignment}`}>
                                         {Number(module.showProductName) === 1 && (
-                                            <View className="custom-page-modules-countdown-title article-product-item-line2" style={`color: ${module.moduleColor.productNameColor}`}>
+                                            <View className="custom-page-modules-countdown-title line2" style={`color: ${module.moduleColor.productNameColor}`}>
                                                 {item.productName ? t(item.productName) : t("商品名称")}
                                             </View>
                                         )}

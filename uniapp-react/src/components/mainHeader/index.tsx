@@ -249,7 +249,6 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                         <View className="page-menu common-box">
                             <View className="page-item flex align-center justify-between" onClick={() => handleLink("/pages/user/order/list")}>
                                 <View className="item-left">
-                                    <View className="left-icon" />
                                     <View className="left-text">{t("订单")}</View>
                                 </View>
                                 <View className="item-right flex align-center">
@@ -260,7 +259,6 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                             </View>
                             <View className="page-item flex align-center justify-between" onClick={() => handleLink("/pages/user/messageLog/index")}>
                                 <View className="item-left">
-                                    <View className="left-icon" />
                                     <View className="left-text">{t("消息")}</View>
                                 </View>
                                 <View className="item-right flex align-center">
@@ -274,7 +272,6 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                                 onClick={() => handleLink("/pages/user/collectProduct/index")}
                             >
                                 <View className="item-left flex">
-                                    <View className="left-icon" />
                                     <View className="left-text">{t("心愿单")}</View>
                                 </View>
                                 <View className="item-right flex align-center">
@@ -285,7 +282,6 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                             </View>
                             <View className="page-item flex align-center justify-between" onClick={() => handleLink("/pages/coupon/index?type=2")}>
                                 <View className="item-left">
-                                    <View className="left-icon" />
                                     <View className="left-text">{t("优惠券")}</View>
                                 </View>
                                 <View className="item-right flex align-center">
@@ -297,7 +293,6 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                             </View>
                             <View className="page-item flex align-center justify-between" onClick={() => handleLink("/pages/address/list")}>
                                 <View className="item-left">
-                                    <View className="left-icon" />
                                     <View className="left-text">{t("地址")}</View>
                                 </View>
                                 <View className="item-right flex align-center">
@@ -308,7 +303,6 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                             </View>
                             <View className="page-item flex align-center justify-between" onClick={() => handleLink("/pages/user/profile/index")}>
                                 <View className="item-left">
-                                    <View className="left-icon" />
                                     <View className="left-text">{t("设置")}</View>
                                 </View>
                                 <View className="item-right flex align-center">

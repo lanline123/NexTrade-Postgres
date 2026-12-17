@@ -657,7 +657,7 @@ const WholesaleSkuPopup = forwardRef<WholesaleSkuPopupRef, WholesaleSkuPopupProp
                                     </View>
                                 )}
                                 <View className="sku-info">
-                                    <View className="sku-name store-search-card-line2">{pick.skuName}</View>
+                                    <View className="sku-name line2">{pick.skuName}</View>
                                     <View className="sku-meta">
                                         <FormatPrice
                                             priceData={rowUnitPrice(pick.skuId, pick.unitPrice)}

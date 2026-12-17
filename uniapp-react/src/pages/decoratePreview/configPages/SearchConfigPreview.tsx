@@ -174,7 +174,7 @@ export default function SearchConfigPreview({ module }: { module: any }) {
         ));
 
     return (
-        <View className="pageMain productSort mobile-search-results" style={themeVars as any}>
+        <View className="pageMain mobile-search-results" style={themeVars as any}>
             {layoutStyle === 2 ? (
                 <>
                     <MainHeader position="sticky" />

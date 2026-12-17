@@ -126,7 +126,7 @@ export default function ImageNav({ module }: Props) {
         >
             <View className="module-ad-content" style={frameFormat.innerPadding + frameFormat.backgroundColor + frameFormat.boxRadius}>
                 {mod.navType == 2 ? (
-                    <View className="image-ad-warp">
+                    <View className="image-nav-warp">
                         <View className="image-ad-con swiper-dots-anchor">
                             {/* 旧 tig-swiper（v-model="swiperList"）等价展开：
                                 circular、autoplay 默认 true、interval 默认 3000、duration 默认 500、height 为字符串时按原单位使用；

@@ -81,13 +81,13 @@ function TigCountdown({ endTime }: { endTime: string }) {
             {timeData.days > 0 && (
                 <>
                     <Text className="uni-countdown__number">{formatTime(timeData.days)}</Text>
-                    <Text className="uni-countdown__splitor">{t("天")}</Text>
+                    <Text className="tig-countdown__splitor">{t("天")}</Text>
                 </>
             )}
             <Text className="uni-countdown__number">{formatTime(timeData.hours)}</Text>
-            <Text className="uni-countdown__splitor">:</Text>
+            <Text className="tig-countdown__splitor">:</Text>
             <Text className="uni-countdown__number">{formatTime(timeData.minutes)}</Text>
-            <Text className="uni-countdown__splitor">:</Text>
+            <Text className="tig-countdown__splitor">:</Text>
             <Text className="uni-countdown__number">{formatTime(timeData.seconds)}</Text>
         </View>
     );

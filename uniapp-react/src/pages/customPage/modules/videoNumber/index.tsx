@@ -179,7 +179,7 @@ export default function VideoNumber({ module }: Props) {
                             </View>
 
                             <View className="live-content">
-                                <View className="live-title article-product-item-line2" style={{ color: liveTitleColor }}>
+                                <View className="live-title line2" style={{ color: liveTitleColor }}>
                                     {liveTitle}
                                 </View>
 

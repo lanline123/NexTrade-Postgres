@@ -188,7 +188,7 @@ export default function ProductItem({
                     </View>
                 )}
                 {hasPromotionInfo && (
-                    <View className="flex masonry-masonry-activity-box">
+                    <View className="flex masonry-product-item-activity-box">
                         {visiblePromotionInfo.map((subItem: any) => (
                             <ActivityCard key={subItem.promotionId} activityInfo={subItem} themeColor={themeColor} />
                         ))}

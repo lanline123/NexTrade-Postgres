@@ -424,7 +424,7 @@ export default function BannerA2({
 
                     {/* 旧版此处有一段被注释的吸顶 search-top 模板，按原样不迁移 */}
 
-                    <View className="image-ad-warp">
+                    <View className="image-nav-warp">
                         <View className="image-ad-con">
                             {/* 旧 tig-swiper（:model-value="picList" :dot="false"）等价展开：
                                 circular、autoplay 默认 true、interval 默认 3000、duration 默认 500；

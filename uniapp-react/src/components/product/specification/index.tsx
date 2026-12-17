@@ -1694,7 +1694,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                         <FormatPrice displayPrice isBottom={false} priceData={productOriginPrice} fontStyle={{ textDecoration: "line-through" }} />
                                     </View>
                                 ) : null}
-                                <View className="product-specification-name store-search-card-line2">{productName}</View>
+                                <View className="product-specification-name line2">{productName}</View>
                                 {isDecoratedHeaderStyle && showQuantitySelector && (
                                     <View className="sku-num flex align-center">
                                         {isSeckill && maxProductNumber > 0 ? (
@@ -1835,7 +1835,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                     {b2bSkuList.map((item: any) => (
                                         <View key={item.skuId} className="allskulist-item">
                                             <View className="left">
-                                                <View className="product-specification-title store-search-card-line2">{item.title}</View>
+                                                <View className="product-specification-title line2">{item.title}</View>
                                                 <View className="desc">
                                                     <View className="price">
                                                         <FormatPrice displayPrice priceData={item.price} />
