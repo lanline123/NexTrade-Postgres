@@ -1,3 +1,8 @@
+## 2026-12-18 H5 现代化层/小字核查 + 礼品卡浅灰加深【原版有·我方改口径】
+
+- 判断核实：H5 无 PC 式现代化层小字问题。uniapp-react 样式 font-size 分布（24rpx 24.8%/28rpx 18.2%/26rpx 12.1%/22rpx 8.5%）与原版 view/uniapp（25.2%/16.3%/11.4%/8.3%）基本一致，无 *-modern 文件；全局正文档 app.scss 为 28rpx，商详/购物车等正文 28rpx 抽查属实；类名多处重复（.btn/.item/.price 等）系原版 scoped 样式逐页移植的通用名，已有类名撞车 CI 门禁把关。字号不动。
+- 仅修浅灰：#98a2b3（5 处）、#667085（3 处）原版均无、系我方引入，集中在礼品卡 myCards/myCardDetail 两文件次级文字，加深一档 #98a2b3→#667085、#667085→#475467，与 PC 前台同日口径一致。未部署。
+
 ## 2026-12-18 PC 前台正文升 14px + 浅灰加深 + 商详悬停切图【原版有·我方改口径】
 
 - 判断核实：PC 前台看起来小不是缩放、不是基准字号（html/body 12px、版心 1600/38 与原版新版口径一致），是我方现代化层把正文从原版 14px 降到 13px——13px 声明占比原版 3.9%、我方 17.1%，集中在 globals dec-*、product-detail-styles 与 *-modern 系列新写样式；标题/价格反比原版大，小只在正文/说明层。修复：现代化层 16 个手工维护文件（globals、product-detail-styles、auth/cart/member-*-modern、modern、auction、member-home、login-modes、coupon、guide-chat、inquiry-form）正文级 13px 全升 14px；原版逐字搬运层（pages-*/-source/生成文件/core-*）的 13px 是原版数值，不动；12px 辅助档保留（原版亦占 26%）。

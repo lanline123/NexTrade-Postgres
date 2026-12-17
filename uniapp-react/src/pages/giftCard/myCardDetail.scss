@@ -2,7 +2,7 @@
     padding: 20rpx;
     .gift-card-my-card-detail-empty {
         text-align: center;
-        color: #98a2b3;
+        color: #667085;
         font-size: 28rpx;
         padding: 120rpx 0;
     }
@@ -28,13 +28,13 @@
                     color: #12b76a;
                     margin-left: 12rpx;
                     &.off {
-                        color: #98a2b3;
+                        color: #667085;
                     }
                 }
             }
             .card-sub {
                 font-size: 26rpx;
-                color: #667085;
+                color: #475467;
                 line-height: 1.7;
             }
         }
@@ -65,7 +65,7 @@
         }
         .section-body {
             font-size: 26rpx;
-            color: #667085;
+            color: #475467;
         }
         .usage-row {
             display: flex;
@@ -108,7 +108,7 @@
             }
             .gift-select-sub {
                 font-size: 24rpx;
-                color: #98a2b3;
+                color: #667085;
                 margin-top: 4rpx;
             }
         }
