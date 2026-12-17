@@ -3,7 +3,7 @@
 /**
  * pc-home-groupon：grouponActivityItem.grouponPromotionId（必填才取数）、
  * style（1→3列/2→4列/3→5列/4→6列/6 横向6列，默认 4）、goodsPadding、
- * innerPadding/boxPadding*/backgroundColor/boxRadius、showName/showPrice（===1 显示）、
+ * innerPadding/boxPadding/backgroundColor/boxRadius、showName/showPrice（===1 显示）、
  * cardStyle（1=倒计时条卡）、textAlign/textWeight、buyBtnStyle（同秒杀口径）、title。
  * 数据 promotion/groupon/itemList?page=1&size=20，只显未结束活动。
  */
