@@ -1855,27 +1855,27 @@
 .dec-pic-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
+  gap: 8px;
+  margin-top: 12px;
   width: 100%;
 }
 .dec-pic-grid__card {
   position: relative;
-  border: 1px solid #edf0f4;
-  border-radius: 0;
+  border: 1px solid #e0e6ef;
+  border-radius: 10px;
   overflow: hidden;
-  background: #f7f9fb;
+  background: #fff;
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .dec-pic-grid__card:hover {
-  transform: translateY(-2px);
-  border-color: #dfe5ec;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+  border-color: color-mix(in srgb, #2467ef 36%, white);
+  box-shadow: 0 3px 10px rgba(21, 52, 91, 0.04);
 }
 .dec-pic-grid__card.is-dragging { opacity: 0.5; }
 .dec-pic-grid__card.is-drop-target {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: #2467ef;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #2467ef 14%, transparent);
 }
 .dec-pic-grid__thumb {
   position: relative;
@@ -1949,15 +1949,20 @@
 .dec-pic-grid.is-sorting .dec-pic-grid__card.is-dragging {
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
 }
-.dec-pic-grid__meta { padding: 10px 12px 12px; }
+.dec-pic-grid__meta { padding: 8px 10px 10px; display: grid; gap: 3px; }
 .dec-pic-grid__title {
-  color: #1f2937;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex; align-items: center; gap: 5px; min-height: 28px;
+  padding: 0 5px; border-radius: 6px; color: #26354c; font-size: 13px; font-weight: 600;
 }
+.dec-pic-grid__title > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dec-pic-grid__title .semi-icon { flex-shrink: 0; color: #8392a8; }
+.dec-pic-grid__card:hover .dec-pic-grid__title { background: #f4f6fa; }
+.dec-pic-grid__link {
+  display: flex; align-items: center; gap: 5px; min-height: 28px;
+  padding: 0 5px; border-radius: 6px; color: #2467ef; font-size: 12px;
+}
+.dec-pic-grid__link > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dec-pic-grid__card:hover .dec-pic-grid__link { background: color-mix(in srgb, #2467ef 6%, white); }
 .dec-pic-grid__desc {
   margin-top: 3px;
   color: #8a94a3;
@@ -1977,27 +1982,24 @@
   justify-content: center;
   gap: 6px;
   min-height: 120px;
-  border: 1.5px dashed #d7dee8;
-  border-radius: 0;
-  background: #fbfcfe;
-  color: #7c8796;
+  border: 1px dashed color-mix(in srgb, #2467ef 36%, white);
+  border-radius: 9px;
+  background: color-mix(in srgb, #2467ef 6%, white);
+  color: #2467ef;
+  font-weight: 500;
   font-size: 12px;
   cursor: pointer;
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
-.dec-pic-grid__add:hover {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
+.dec-pic-grid__add:hover { border-color: #2467ef; background: #fff; color: #2467ef; }
 .dec-pic-grid__add-icon {
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 0;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  border-radius: 8px;
+  background: transparent;
+  color: #2467ef;
   font-size: 16px;
 }
 /* 图片列表编辑弹窗（2026-11-21 现代化，用户指示）：直角扁平弹窗壳（描边 +

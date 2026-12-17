@@ -63,7 +63,7 @@
  */
 import { useRef, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
-import { IconClose, IconPlus } from '@douyinfe/semi-icons';
+import { IconChainStroked, IconClose, IconEditStroked, IconPlus } from '@douyinfe/semi-icons';
 import { useI18n } from '../i18n';
 import ProductImagePickerModal, { type PickedImage } from './ProductImagePicker';
 import PicItemEditModal from './PicItemEditModal';
@@ -294,7 +294,16 @@ export function PicListEditor({
             )}
             <div className="dec-pic-grid__meta">
               {/* 条目级标题颜色在场时卡片标题同步以该色呈现（设置列表所见即所得）；无字段零变化 */}
-              <div className="dec-pic-grid__title" style={item.titleColor ? { color: item.titleColor } : undefined}>{item.picTitle || t('未命名')}</div>
+              <div className="dec-pic-grid__title" style={item.titleColor ? { color: item.titleColor } : undefined}>
+                <span>{item.picTitle || t('输入图片标题')}</span>
+                <IconEditStroked size="small" />
+              </div>
+              {showLink && (
+                <div className="dec-pic-grid__link">
+                  <IconChainStroked size="small" />
+                  <span>{item.picLink?.name || item.picLink?.title || item.picLink?.link || t('设置链接')}</span>
+                </div>
+              )}
               {showDesc && item.picDesc ? (
                 <div className="dec-pic-grid__desc">{item.picDesc}</div>
               ) : linkText ? (
