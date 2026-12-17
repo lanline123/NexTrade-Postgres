@@ -13,7 +13,8 @@ import AlphaColorInput from "../../../components/AlphaColorInput";
 type Data = Record<string, any>;
 type Props = { data: Data; onChange: (patch: Data) => void };
 
-export { Section } from "../../../components/decorate/Section";
+import { Section } from "../../../components/decorate/Section";
+export { Section };
 
 export function Choices({ data, onChange, field, label, options, icons }: Props & {
     field: string; label: string; options: string[]; icons?: string[];
