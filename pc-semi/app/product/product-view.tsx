@@ -98,8 +98,9 @@ export async function buildProductMetadata(slug: string | string[] | undefined):
     ...(keywords.length ? { keywords } : {}),
     alternates,
     openGraph: {
-      // 商品页 OG type 应为 product（此前误为 website，审计缺口 7）
-      type: 'product' as any,
+      // Next metadata 不接受 og:type=product（运行时抛 Invalid OpenGraph type 整页 500），
+      // 商品语义由 JSON-LD Product 承载，og:type 回落 website。
+      type: 'website',
       url: alternates.canonical,
       title: tdk.title,
       description: tdk.description || description,
