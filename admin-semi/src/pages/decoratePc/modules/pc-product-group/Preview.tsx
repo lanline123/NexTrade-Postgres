@@ -208,7 +208,7 @@ export default function PcProductGroupPreview({ data, selection }: { data: AnyRe
     '--dec-info-padding-lr': `${pc.infoLeftRightPadding ?? 3}px`,
     '--dec-title-color': pc.titleColor || '#19191b',
     '--dec-title-weight': config.productNameWeight ?? 400,
-    '--dec-title-size': `${config.productNameSize ?? 16}px`,
+    '--dec-title-size': `${config.productNameSize ?? 18}px`,
     '--dec-title-rows': config.productNameRow ?? 1,
     '--dec-price-color': themeAwarePriceColor(pc.priceColor),
     '--dec-price-weight': String(config.productPriceWeight ?? 600),

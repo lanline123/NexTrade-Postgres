@@ -8332,14 +8332,18 @@ position: relative;
                         transform: scale(1.005);
                     }
                     img {
+                        display: block;
                         width: 100%;
-                        object-fit: contain;
-
+                        height: 100%;
+                        object-fit: cover;
                     }
                 }
             }
             .right {
-                width: 950px;
+                /* 原版 950px 按 1200 版心定（230+12+950=1192）；我方版心 1524，
+                   写死会在右侧留约 332px 空白。占满剩余宽，1200 下等效原版。 */
+                flex: 1;
+                min-width: 0;
             }
             .goods-wrap {
                 .pic {

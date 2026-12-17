@@ -63,8 +63,10 @@
 }
 
 .dec-pc-cat-simple__imgs img {
+  display: block;
   width: 100%;
-  object-fit: contain;
+  height: 100%;
+  object-fit: cover;
 }
 
 .dec-pc-cat-simple__right {
@@ -73,9 +75,11 @@
 }
 
 .dec-pc-cat-simple__contnt.is-left-layout .dec-pc-cat-simple__right {
-  flex: none;
-  width: 950px;
-  max-width: calc(100% - 242px);
+  /* 原版右栏写死 950px 是按 1200 版心（230+12+950=1192）定的；我方画布/前台
+     版心已扩到 1524，写死 950 会在右侧留约 332px 空白、网格不填满。
+     改为占满剩余宽，1200 版心下与原版等效（958≈950）。 */
+  flex: 1;
+  min-width: 0;
 }
 
 .dec-pc-cat-simple__grid {
@@ -173,6 +177,17 @@
   opacity: 0.5;
   /* 原版 .oldprice 删除线（此前预览与前台 decorate-source 同缺，一并补） */
   text-decoration: line-through;
+}
+
+.dec-pc-cat-simple__left-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 210px;
+  background: #f2f4f6;
+  color: #999;
+  font-size: 13px;
 }
 
 /* 空态（前台无商品整块隐藏；编辑器保留标题 + 占位以便选中模块） */

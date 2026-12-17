@@ -299,7 +299,7 @@ export default function PcCatProductSimplePreview({ data }: { data: Record<strin
           <MoreArrow />
         </a>
       </div>
-      {products.length ? (
+      {products.length || (baseStyle === 2 && firstPic) ? (
         <div className={`dec-pc-cat-simple__contnt${baseStyle === 2 ? ' is-left-layout' : ''}`}>
           {baseStyle === 2 ? (
             <div className="dec-pc-cat-simple__left">
@@ -307,10 +307,13 @@ export default function PcCatProductSimplePreview({ data }: { data: Record<strin
                 <a className="dec-pc-cat-simple__imgs" href="javascript:;">
                   <img src={picSrc(firstPic)} alt={titleText} />
                 </a>
-              ) : null}
+              ) : (
+                <div className="dec-pc-cat-simple__left-empty">{t('添加左侧大图')}</div>
+              )}
             </div>
           ) : null}
           <div className="dec-pc-cat-simple__right">
+            {products.length ? (
             <div className="dec-pc-cat-simple__grid">
               {products.map((item, i) => (
                 <a className="dec-pc-cat-simple__item" key={String(item.productId ?? item.id ?? i)} href="javascript:;">
@@ -337,6 +340,12 @@ export default function PcCatProductSimplePreview({ data }: { data: Record<strin
                 </a>
               ))}
             </div>
+            ) : (
+              <div className="dec-pc-cat-simple__empty">
+                <div className="dec-pc-cat-simple__empty-icon" />
+                <div className="dec-pc-cat-simple__empty-text">{t('点击添加商品')}</div>
+              </div>
+            )}
           </div>
         </div>
       ) : (

@@ -384,7 +384,8 @@ export const DECORATE_CSS = `
 .pc2dec-simple__tit{font-size:19px;font-weight:700}
 .pc2dec-simple__more{font-size:13px;color:#666;display:inline-flex;align-items:center;gap:2px}
 .pc2dec-simple__content{display:grid;gap:14px}
-.pc2dec-simple__content--with-left{grid-template-columns:280px 1fr}
+.pc2dec-simple__content--with-left{grid-template-columns:230px 1fr;gap:12px}
+.pc2dec-simple__content--with-left .pc2dec-simple__pic img{height:210px;aspect-ratio:auto;object-fit:contain}
 .pc2dec-simple__left img{width:100%;height:100%;object-fit:cover;border-radius:4px;display:block}
 .pc2dec-simple__goods{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .pc2dec-simple__item{display:block}

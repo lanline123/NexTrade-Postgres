@@ -46,7 +46,7 @@ const def: ModuleDef = {
       productGroups: [demoGroup('为你推荐', true), demoGroup('热卖', false), demoGroup('折扣', false), demoGroup('预售', false)],
       groupList: [],
       productCardStyle: 1, listStyle: 4, cardPadding: 0, cardRadius: 4,
-      showProductName: 1, productNameRow: 1, productNameWeight: 400, productNameSize: 16,
+      showProductName: 1, productNameRow: 1, productNameWeight: 400, productNameSize: 18,
       showProductPrice: 1, productPriceMarginTop: 10, productPriceWeight: 400, productPriceSize: 28,
       crossedOutPrice: 1, showSales: 1, showShopTag: 1,
       // 购买按钮改全站统一枚举：旧对象型默认 {showBtn:1, btnType:1(加号)} ≡ 新枚举 3（加号描边）
@@ -67,7 +67,7 @@ const def: ModuleDef = {
     { kind: 'radio', key: 'showProductName', section: '商品信息', label: '商品标题', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
     { kind: 'radio', key: 'productNameRow', label: '标题行数', options: [{ label: '一行', value: 1 }, { label: '两行', value: 2 }], showIf: (m) => Number(m.showProductName ?? 1) === 1 },
     { kind: 'radio', key: 'productNameWeight', label: '标题粗细', options: [{ label: '常规', value: 400 }, { label: '加粗', value: 700 }], showIf: (m) => Number(m.showProductName ?? 1) === 1 },
-    { kind: 'slider', key: 'productNameSize', defaultValue: 16, label: '标题大小', min: 12, max: 16, showIf: (m) => Number(m.showProductName ?? 1) === 1 },
+    { kind: 'slider', key: 'productNameSize', defaultValue: 18, label: '标题大小', min: 12, max: 30, showIf: (m) => Number(m.showProductName ?? 1) === 1 },
     { kind: 'radio', key: 'showProductPrice', label: '商品价格', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
     { kind: 'radio', key: 'crossedOutPrice', label: '商品划线价', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
     { kind: 'radio', key: 'showSales', label: '已售', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },

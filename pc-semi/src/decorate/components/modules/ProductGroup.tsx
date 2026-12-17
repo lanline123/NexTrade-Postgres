@@ -196,7 +196,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     '--dec-info-padding-lr': `${px(productColor.infoLeftRightPadding, 3)}px`,
     '--dec-title-color': productColor.titleColor ?? '#19191b',
     '--dec-title-weight': String(module.productNameWeight ?? 400),
-    '--dec-title-size': `${px(module.productNameSize, 16)}px`,
+    '--dec-title-size': `${px(module.productNameSize, 18)}px`,
     '--dec-title-rows': String(module.productNameRow ?? 1),
     '--dec-price-color': themeAwareColor(productColor.priceColor, 'var(--price)'),
     // 旧版 itemGap = productColor.infoLeftRightPadding（默认 3），同时是商品间距
