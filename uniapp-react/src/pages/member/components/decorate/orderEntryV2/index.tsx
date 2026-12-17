@@ -122,9 +122,9 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
     const getCardBadge = (index: number): number => {
         if (!isLoggedIn) return 0;
         // 第三卡「已完成」无角标（原版 Preview demoCardBadges=["183","5",""]）；此前误取 awaitReceived
-        const keys = ["awaitPay", "awaitShipping", ""] as const;
+        const keys = ["awaitPay", "awaitShipping", null] as const;
         const key = keys[index];
-        return Number(orderNum[key] ?? 0);
+        return key ? Number(orderNum[key] ?? 0) : 0;
     };
 
     const formatBadge = (count: number): string => (count > 99 ? "99+" : String(count));
