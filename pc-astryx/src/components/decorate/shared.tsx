@@ -775,7 +775,7 @@ const PRICE_GATE_COPY: Record<Exclude<PriceAccessState, 'visible'>, { text: stri
 };
 
 export function cardGateCopy(
-  item: { priceVisible?: boolean; priceGate?: string | null } | null | undefined,
+  item: { priceVisible?: boolean; priceGate?: string | null; [k: string]: unknown } | null | undefined,
   priceValue: unknown,
   state: PriceAccessState,
   inquiryAll: boolean,
