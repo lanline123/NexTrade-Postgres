@@ -17,26 +17,28 @@
     pointer-events: none;
 }
 .swiper-dots__dot {
-    width: 16rpx;
-    height: 16rpx;
-    border-radius: 50%;
-    margin: 0 8rpx;
+    flex: none;
+    margin-left: 12rpx;
+}
+.swiper-dots__dot:first-child {
+    margin-left: 0;
 }
 
-/* 横条式（imageNav picPageType==1）：容器 bottom 与 product style=7 既有自绘分页同为 30rpx */
-.swiper-dots--bars {
-    bottom: 30rpx;
-}
-.swiper-dots--bars .swiper-dots__dot {
-    width: 24rpx;
-    height: 4rpx;
+/* uni-swiper-dot mode="default"：6px×3px 横条，当前项宽度翻倍 */
+.swiper-dots--default .swiper-dots__dot {
+    width: 12rpx;
+    height: 6rpx;
     border-radius: 0;
-    margin: 0 2rpx;
-    background: #000;
-    opacity: 0.2;
 }
-.swiper-dots--bars .swiper-dots__dot.active {
-    opacity: 1;
+.swiper-dots--default .swiper-dots__dot.active {
+    width: 24rpx;
+}
+
+/* uni-swiper-dot mode="dot"：6px 圆点 */
+.swiper-dots--dot .swiper-dots__dot {
+    width: 12rpx;
+    height: 12rpx;
+    border-radius: 50%;
 }
 
 /* 胶囊式（picPageType==3）：底盒值取原 App.vue:154-162 全局样式 */
@@ -52,10 +54,19 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    box-sizing: border-box;
+    /* 原 App.vue 的胶囊未设 box-sizing，100rpx 是内容宽度 */
+    box-sizing: content-box;
 }
 .swiper-dots--capsule .swiper-dots__dot {
     width: 12rpx;
     height: 12rpx;
-    margin: 0 4rpx;
+    margin-left: 12rpx;
+}
+.swiper-dots--capsule .swiper-dots__dot:first-child {
+    margin-left: 0;
+}
+
+.swiper-dots--clickable .swiper-dots__dot {
+    pointer-events: auto;
+    cursor: pointer;
 }

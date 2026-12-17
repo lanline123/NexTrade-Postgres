@@ -158,7 +158,6 @@ export default function ImageNav({ module }: Props) {
                                 picPageType={mod.picPageType}
                                 color={mod.picPageType == 3 ? "#fff" : ""}
                                 selectColor={selectColor}
-                                variant={mod.picPageType == 1 ? "bars" : "dots"}
                             />
                         </View>
                     </View>

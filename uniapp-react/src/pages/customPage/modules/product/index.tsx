@@ -259,12 +259,12 @@ export default function Product({ module, shopId = -1 }: Props) {
                                                     </SwiperItem>
                                                 ))}
                                             </Swiper>
-                                            {/* 原 tig-swiper mode="default" 恒有圆点指示（picPageType==3 时另加胶囊底盒 + dot 色 #fff）；
-                                                此前自绘横条仅 picPageType==3 渲染且选中色不对，现统一走 SwiperDots 三式 */}
+                                            {/* 原 tig-swiper 固定 mode="default" 横条指示；picPageType==3 时另加胶囊底盒 + #fff */}
                                             <SwiperDots
                                                 count={swiperList.length}
                                                 current={current}
                                                 picPageType={Number(module.picPageType) || 1}
+                                                mode="default"
                                                 color={module.picPageType == 3 ? "#fff" : ""}
                                                 selectColor={selectColor}
                                                 bottom={swiperBottom}

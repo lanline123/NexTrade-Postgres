@@ -2,8 +2,9 @@ import { View } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { redirect } from "@/utils";
-import { pickPic, productImage, urlFormat } from "@/utils/format";
+import { pickPic, productImage } from "@/utils/format";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
+import { memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
@@ -18,7 +19,7 @@ interface PicLink {
 }
 
 interface AdImageData extends ModuleDataWithFrame {
-    pic?: PicItem;
+    pic?: PicItem | string;
     picLink?: PicLink;
 }
 
@@ -33,20 +34,19 @@ export default function MemberAdImage({ data = {} }: { data: AdImageData }) {
         boxPaddingBottom: 0
     });
 
+    const pic = typeof data.pic === "string" ? { picUrl: data.pic, picThumb: data.pic } : data.pic;
     const handleClick = () => {
-        const link = (data.picLink?.link as string | undefined)?.trim() || "";
-        if (link) {
-            redirect({ url: urlFormat(data.picLink as any) });
-        }
+        const url = memberLinkUrl(data.picLink);
+        if (url) redirect({ url });
     };
 
-    if (!pickPic(data.pic)) return null;
+    if (!pickPic(pic)) return null;
 
     return (
         <View className="dec-ad-image" style={cssVars}>
             <View className="dec-ad-image__wrapper" onClick={handleClick}>
                 <View className="dec-ad-image__img">
-                    <TigImage src={productImage(data.pic)} mode="widthFix" />
+                    <TigImage src={productImage(pic)} mode="widthFix" />
                 </View>
             </View>
         </View>

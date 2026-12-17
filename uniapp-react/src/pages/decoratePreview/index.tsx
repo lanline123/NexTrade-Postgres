@@ -12,6 +12,7 @@ import { setPreviewPriceData } from "@/utils/previewProductData";
 import { getShopDetail } from "@/api/shop/shop";
 import { useThemeStore, nutuiThemeVars } from "@/store/theme";
 import type { ShopDetailItem } from "@/types/shop/shop";
+import { decorateFlag } from "@/utils/decorateModuleData";
 
 import "./index.scss";
 
@@ -83,7 +84,7 @@ const SPECIAL_SLOT_TYPES = new Set(["searchBar", "searchBar2", "catNav"]);
 function visibleSlotIndices(modules: any[]): number[] {
     const indices: number[] = [];
     modules.forEach((mod, i) => {
-        if (!mod?.isShow) return;
+        if (!decorateFlag(mod?.isShow, false)) return;
         if (SPECIAL_SLOT_TYPES.has(mod.type) || MODULE_REGISTRY[mod.type]) indices.push(i);
     });
     return indices;

@@ -4,12 +4,13 @@ import Taro from "@tarojs/taro";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { redirect } from "@/utils";
-import { pickPic, productImage, urlFormat } from "@/utils/format";
+import { pickPic, productImage } from "@/utils/format";
 import { handleLogin } from "@/utils/handleLogin";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
+import { memberFlag, memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
@@ -67,8 +68,8 @@ export default function OrderEntry({ data = {} }: { data: OrderEntryData }) {
     const productCommentEnabled = useConfigStore((s) => s.productCommentEnabled);
 
     const isLoggedIn = Boolean(token || Taro.getStorageSync("token"));
-    const currentLayoutStyle = data?.layoutStyle ?? 1;
-    const showHeader = currentLayoutStyle === 2 ? false : data?.showTitle !== false;
+    const currentLayoutStyle = Number(data?.layoutStyle) === 2 ? 2 : 1;
+    const showHeader = currentLayoutStyle === 2 ? false : memberFlag(data?.showTitle, true);
 
     const getDefaultBadgeBgColor = (layoutStyle?: number) => (layoutStyle === 1 ? "#4d9be4" : "#ff4d4f");
     const badgeStyle = {
@@ -76,7 +77,7 @@ export default function OrderEntry({ data = {} }: { data: OrderEntryData }) {
         color: data?.badgeTextColor || "#fff"
     };
 
-    const entryList = data?.entryList || [];
+    const entryList = Array.isArray(data?.entryList) ? data.entryList.filter(Boolean) : [];
 
     const cssVars = useFrameVars(data, {
         backgroundColor: "#ffffff",
@@ -119,9 +120,9 @@ export default function OrderEntry({ data = {} }: { data: OrderEntryData }) {
             handleLogin();
             return;
         }
-        const customLink = (item.picLink?.link as string | undefined)?.trim() || "";
+        const customLink = memberLinkUrl(item.picLink);
         if (customLink) {
-            redirect({ url: urlFormat(item.picLink as any) });
+            redirect({ url: customLink });
         } else {
             const links = currentLayoutStyle === 1 ? STYLE1_ORDER_LINKS : STYLE2_ORDER_LINKS;
             redirect({ url: links[index] || "/pages/user/order/list" });
@@ -135,9 +136,8 @@ export default function OrderEntry({ data = {} }: { data: OrderEntryData }) {
      */
     const isEntryVisible = (item: EntryItem, index: number): boolean => {
         if (productCommentEnabled === 1) return true;
-        const customLink = (item.picLink?.link as string | undefined)?.trim() || "";
         const links = currentLayoutStyle === 1 ? STYLE1_ORDER_LINKS : STYLE2_ORDER_LINKS;
-        const target = customLink ? urlFormat(item.picLink as any) : links[index] || "";
+        const target = memberLinkUrl(item.picLink) || links[index] || "";
         return !/type=await_?comment/i.test(target) && !target.includes("/pages/user/comment/");
     };
 
@@ -159,7 +159,7 @@ export default function OrderEntry({ data = {} }: { data: OrderEntryData }) {
                 {showHeader ? (
                     <View className="dec-order-entry__header">
                         <View className="dec-order-entry__title">{safeT(data.title, t("我的订单"))}</View>
-                        {data.showAllOrders !== false ? (
+                        {memberFlag(data.showAllOrders, true) ? (
                             <View className="dec-order-entry__more" onClick={handleAllOrdersClick}>
                                 <Text>{t("全部订单")}</Text>
                                 <View className="dec-order-entry__arrow iconfont-h5 icon-a-gengduo20" />

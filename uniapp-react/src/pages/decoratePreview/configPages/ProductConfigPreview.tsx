@@ -56,7 +56,8 @@ const toDecorateBool = (val: unknown) => {
 };
 const toDecorateNumber = (val: unknown) => {
     if (val === undefined || val === null || val === "") return undefined;
-    return Number(val);
+    const value = Number(val);
+    return Number.isFinite(value) ? value : undefined;
 };
 
 export default function ProductConfigPreview({ module, type, previewProductId }: { module: any; type: string; previewProductId?: number }) {

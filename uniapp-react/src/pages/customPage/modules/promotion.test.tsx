@@ -112,6 +112,14 @@ const groupItem = (productId: number, name: string, endTime = future) => ({
 });
 
 describe("promotionConfig", () => {
+    it("归一 JSON 字符串布尔", () => {
+        expect(promotionConfig("coupon", { showTitle: "true", colorStyle: "2" })).toMatchObject({
+            showTitle: 1,
+            colorStyle: 2
+        });
+        expect(promotionConfig("coupon", { showTitle: "false" }).showTitle).toBe(0);
+    });
+
     it("归一化字符串开关、非法列数和缺失配置，且不修改输入对象", () => {
         const input = {
             style: "7",

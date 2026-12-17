@@ -14,6 +14,7 @@
 import { createElement, lazy, useMemo } from "react";
 import { advancedConfig, advancedContentKey } from "./advancedConfig";
 import { promotionConfig } from "./promotionConfig";
+import { memberConfig } from "@/pages/member/decorateConfig";
 import type { ComponentType} from "react";
 
 export interface DecorateModuleProps {
@@ -69,18 +70,26 @@ function promotionModule(type: string, loader: ModuleLoader): ComponentType<Deco
     };
 }
 
+function memberModule(type: string, loader: ModuleLoader): ComponentType<DecorateModuleProps> {
+    const Component = lazyModule(loader);
+    return function MemberModule(props) {
+        const module = useMemo(() => memberConfig(type, props.module), [props.module]);
+        return createElement(Component, { ...props, module });
+    };
+}
+
 // 会员中心模块的懒加载组件（camelCase 与 kebab-case 别名共用同一实例，见 MODULE_REGISTRY 会员段注释）
-const MEMBER_USER_INFO = lazyModule(() => import(/* webpackChunkName: "mod-userInfo" */ "./userInfo/index"));
-const MEMBER_USER_INFO_V2 = lazyModule(() => import(/* webpackChunkName: "mod-userInfoV2" */ "./userInfoV2/index"));
-const MEMBER_USER_INFO_3 = lazyModule(() => import(/* webpackChunkName: "mod-userInfo3" */ "./userInfo3/index"));
-const MEMBER_ORDER_ENTRY = lazyModule(() => import(/* webpackChunkName: "mod-orderEntry" */ "./orderEntry/index"));
-const MEMBER_ORDER_ENTRY_V2 = lazyModule(() => import(/* webpackChunkName: "mod-orderEntryV2" */ "./orderEntryV2/index"));
-const MEMBER_MY_WALLET = lazyModule(() => import(/* webpackChunkName: "mod-myWallet" */ "./myWallet/index"));
-const MEMBER_MY_WALLET_V2 = lazyModule(() => import(/* webpackChunkName: "mod-myWalletV2" */ "./myWalletV2/index"));
-const MEMBER_AD_IMAGE = lazyModule(() => import(/* webpackChunkName: "mod-adImage" */ "./adImage/index"));
-const MEMBER_MY_SERVICE = lazyModule(() => import(/* webpackChunkName: "mod-myService" */ "./myService/index"));
-const MEMBER_ACCOUNT = lazyModule(() => import(/* webpackChunkName: "mod-account" */ "./account/index"));
-const MEMBER_FIXED_FUNCTIONAL_AREA = lazyModule(() => import(/* webpackChunkName: "mod-fixedFunctionalArea" */ "./fixedFunctionalArea/index"));
+const MEMBER_USER_INFO = memberModule("userInfo", () => import(/* webpackChunkName: "mod-userInfo" */ "./userInfo/index"));
+const MEMBER_USER_INFO_V2 = memberModule("userInfoV2", () => import(/* webpackChunkName: "mod-userInfoV2" */ "./userInfoV2/index"));
+const MEMBER_USER_INFO_3 = memberModule("userInfo3", () => import(/* webpackChunkName: "mod-userInfo3" */ "./userInfo3/index"));
+const MEMBER_ORDER_ENTRY = memberModule("orderEntry", () => import(/* webpackChunkName: "mod-orderEntry" */ "./orderEntry/index"));
+const MEMBER_ORDER_ENTRY_V2 = memberModule("orderEntryV2", () => import(/* webpackChunkName: "mod-orderEntryV2" */ "./orderEntryV2/index"));
+const MEMBER_MY_WALLET = memberModule("myWallet", () => import(/* webpackChunkName: "mod-myWallet" */ "./myWallet/index"));
+const MEMBER_MY_WALLET_V2 = memberModule("myWalletV2", () => import(/* webpackChunkName: "mod-myWalletV2" */ "./myWalletV2/index"));
+const MEMBER_AD_IMAGE = memberModule("adImage", () => import(/* webpackChunkName: "mod-adImage" */ "./adImage/index"));
+const MEMBER_MY_SERVICE = memberModule("myService", () => import(/* webpackChunkName: "mod-myService" */ "./myService/index"));
+const MEMBER_ACCOUNT = memberModule("account", () => import(/* webpackChunkName: "mod-account" */ "./account/index"));
+const MEMBER_FIXED_FUNCTIONAL_AREA = memberModule("fixedFunctionalArea", () => import(/* webpackChunkName: "mod-fixedFunctionalArea" */ "./fixedFunctionalArea/index"));
 
 export const MODULE_REGISTRY: Record<string, ComponentType<DecorateModuleProps>> = {
 navbar: lazyModule(() => import(/* webpackChunkName: "mod-navbar" */ "./navbar/index")),

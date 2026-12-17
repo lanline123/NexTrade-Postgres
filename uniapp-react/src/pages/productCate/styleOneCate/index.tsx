@@ -42,8 +42,9 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
 
     const searchPlaceholder = moduleConfig.searchPlaceholder || cateCenterV1Defaults.searchPlaceholder || t("点击搜索商品信息");
     const isOverseasSkin = isOverseas();
-    const recommendText = (moduleConfig.recommendText ?? "").trim();
-    const showRecommendEntry = moduleConfig.showRecommend !== false && recommendText.length > 0;
+    const recommendText = String(moduleConfig.recommendText ?? "").trim();
+    const showRecommendValue = moduleConfig.showRecommend as unknown;
+    const showRecommendEntry = !(showRecommendValue === false || showRecommendValue === 0 || showRecommendValue === "0" || showRecommendValue === "false") && recommendText.length > 0;
 
     /** 外贸皮肤 mainHeader 占位（fixed 后脱离文档流） */
     const mainHeaderSpacerStyle = isOverseasSkin ? { height: `${configStoreCommonHeaderHeight || 0}px` } : undefined;
@@ -78,8 +79,19 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
         setPartAllLoading(true);
         try {
             const result: any = await getCategoryAll();
-            const list = result || [];
+            const list = Array.isArray(result) ? result : [];
             setCateList(list);
+            const requestedId = Number(catIdRef.current) || 0;
+            const selected = requestedId > 0
+                ? list.find((item: any) => Number(item?.categoryId) === requestedId)
+                : null;
+            if (selected) {
+                const nextId = Number(selected.categoryId) || 0;
+                catIdRef.current = nextId;
+                onCatIdChange?.(nextId);
+                setChildCat(Array.isArray(selected.children) ? selected.children : []);
+                return;
+            }
             // 推荐入口关闭时，默认选中第一个分类，避免右侧空白
             if (!showRecommendEntryRef.current && list.length > 0 && catIdRef.current === 0) {
                 const first = list[0];
@@ -104,10 +116,11 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
     const getHotCatList = async () => {
         try {
             const result: any = await getCategoryHot();
-            setHotCat(result || []);
-            setLoading(false);
+            setHotCat(Array.isArray(result) ? result : []);
         } catch (err) {
             console.error(err);
+        } finally {
+            setLoading(false);
         }
     };
 

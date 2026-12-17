@@ -17,6 +17,13 @@ vi.mock("@tarojs/components", () => ({
 vi.mock("./LoginConfigPreview", () => ({
     default: ({ module }: { module: any }) => <div data-testid="login-preview">{JSON.stringify(module)}</div>
 }));
+vi.mock("./CategoryConfigPreview", () => ({
+    default: ({ module, type }: { module: any; type: string }) => (
+        <div data-testid="category-preview">
+            {type}:{JSON.stringify(module)}
+        </div>
+    )
+}));
 vi.mock("./SearchConfigPreview", () => ({
     default: ({ module }: { module: any }) => <div data-testid="search-preview">{JSON.stringify(module)}</div>
 }));
@@ -31,6 +38,15 @@ vi.mock("./ProductConfigPreview", () => ({
 afterEach(cleanup);
 
 describe("ConfigPagePreview 整页分支分发", () => {
+    it("pt4 渲染分类中心分支，版式 type 与 module 一并透传", async () => {
+        const branch: ConfigPageBranch = { pageType: 4, index: 0, type: "cateCenterV2", module: { styleType: "3" } };
+        const { findByTestId, queryByTestId } = render(<ConfigPagePreview branch={branch} />);
+        const el = await findByTestId("category-preview");
+        expect(el.textContent).toContain("cateCenterV2");
+        expect(el.textContent).toContain('"styleType":"3"');
+        expect(queryByTestId("login-preview")).toBeNull();
+    });
+
     it("pt5 渲染登录分支，module 原样透传", async () => {
         const branch: ConfigPageBranch = { pageType: 5, index: 0, type: "mobileLogin", module: { titleColor: "#333333" } };
         const { findByTestId, queryByTestId } = render(<ConfigPagePreview branch={branch} />);

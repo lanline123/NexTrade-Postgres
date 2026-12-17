@@ -2,10 +2,10 @@ import { Text, View } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { isB2B, isO2o, isPro, redirect, staticResource } from "@/utils";
-import { urlFormat } from "@/utils/format";
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
+import { memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
@@ -21,7 +21,7 @@ export default function MyService({ data = [], menuType = 1 }: { data: ServiceIt
     const closeAuth = useConfigStore((s) => s.closeAuth);
     const canInvoice = useConfigStore((s) => s.canInvoice);
 
-    let list = data || [];
+    let list = Array.isArray(data) ? data.filter((item) => item && typeof item === "object") : [];
     if (canInvoice !== 1) {
         list = list.filter((item) => item.picTitle !== "发票管理");
     }
@@ -36,7 +36,8 @@ export default function MyService({ data = [], menuType = 1 }: { data: ServiceIt
     }
 
     const handleClick = (item: ServiceItem) => {
-        redirect({ url: urlFormat(item.picLink) });
+        const url = memberLinkUrl(item.picLink);
+        if (url) redirect({ url });
     };
 
     if (list.length === 0) {

@@ -4,17 +4,19 @@ import Taro from "@tarojs/taro";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { redirect } from "@/utils";
-import { imageFormat, urlFormat } from "@/utils/format";
+import { imageFormat } from "@/utils/format";
 import { handleLogin } from "@/utils/handleLogin";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
 import { useUserStore } from "@/store/user";
 
 import { t } from "@/utils/i18n";
+import { memberFlag, memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
 interface EntryItem {
     picUrl?: string;
+    picThumb?: string;
     picTitle?: string;
     picLink?: { link?: string; [key: string]: unknown };
 }
@@ -51,8 +53,8 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
 
     const isLoggedIn = Boolean(token || Taro.getStorageSync("token"));
 
-    const cardList = data?.cardList || [];
-    const listItems = data?.listItems || [];
+    const cardList = Array.isArray(data?.cardList) ? data.cardList.filter(Boolean) : [];
+    const listItems = Array.isArray(data?.listItems) ? data.listItems.filter(Boolean) : [];
 
     const baseVars = useFrameVars(data, {
         backgroundColor: "#ffffff",
@@ -99,8 +101,9 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
             handleLogin();
             return;
         }
-        if (item.picLink?.link) {
-            redirect({ url: urlFormat(item.picLink as any) });
+        const customLink = memberLinkUrl(item.picLink);
+        if (customLink) {
+            redirect({ url: customLink });
         } else {
             redirect({ url: DEFAULT_ORDER_LINKS[index] || "/pages/user/order/list" });
         }
@@ -112,8 +115,9 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
             return;
         }
         // 与卡片行一致：装修配置的 picLink 优先，未配置才走默认链接
-        if (item.picLink?.link) {
-            redirect({ url: urlFormat(item.picLink as any) });
+        const customLink = memberLinkUrl(item.picLink);
+        if (customLink) {
+            redirect({ url: customLink });
         } else {
             redirect({ url: DEFAULT_LIST_LINKS[index] || "/pages/user/order/list" });
         }
@@ -147,10 +151,10 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
     return (
         <View className="dec-order-entry-v2" style={cssVars as any}>
             <View className="dec-order-entry-v2__container">
-                {data.showTitle !== false ? (
+                {memberFlag(data.showTitle, true) ? (
                     <View className="dec-order-entry-v2__header">
                         <View className="dec-order-entry-v2__title">{safeT(data.title, t("订单"))}</View>
-                        {data.showMore !== false ? (
+                        {memberFlag(data.showMore, true) ? (
                             <View className="dec-order-entry-v2__more" onClick={handleMoreClick}>
                                 <Text>{t("查看更多")}</Text>
                                 <View className="dec-order-entry-v2__arrow iconfont icon-xiangyou" />
@@ -164,8 +168,8 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
                         {cardList.map((item, index) => (
                             <View className="dec-order-entry-v2__card" key={index} onClick={() => handleCardClick(item, index)}>
                                 <View className="dec-order-entry-v2__card-icon">
-                                    {item.picUrl ? (
-                                        <TigImage className="dec-order-entry-v2__icon-img" src={imageFormat(item.picUrl)} mode="aspectFit" />
+                                    {item.picUrl || item.picThumb ? (
+                                        <TigImage className="dec-order-entry-v2__icon-img" src={imageFormat(item.picUrl || item.picThumb || "")} mode="aspectFit" />
                                     ) : (
                                         <View className={`dec-order-entry-v2__icon-default iconfont ${getCardIconClass(index)}`} />
                                     )}
@@ -187,8 +191,8 @@ export default function OrderEntryV2({ data = {} }: { data: OrderEntryV2Data }) 
                             <View className="dec-order-entry-v2__list-item" key={index} onClick={() => handleListClick(item, index)}>
                                 <View className="dec-order-entry-v2__list-left">
                                     <View className="dec-order-entry-v2__list-icon">
-                                        {item.picUrl ? (
-                                            <TigImage className="dec-order-entry-v2__list-icon-img" src={imageFormat(item.picUrl)} mode="aspectFit" />
+                                        {item.picUrl || item.picThumb ? (
+                                            <TigImage className="dec-order-entry-v2__list-icon-img" src={imageFormat(item.picUrl || item.picThumb || "")} mode="aspectFit" />
                                         ) : (
                                             <View className={`dec-order-entry-v2__list-icon-default iconfont ${getListIconClass(index)}`} />
                                         )}

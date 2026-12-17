@@ -7,13 +7,14 @@ import TigImage from "@/components/tig/tig-image/TigImage";
 import TigUpload from "@/components/tig/tig-upload/TigUpload";
 import { getUserLevelList } from "@/api/user/levelCenter";
 import { isMerchant, isO2o, isPro, redirect, staticResource } from "@/utils";
-import { imageFormat, urlFormat } from "@/utils/format";
+import { imageFormat } from "@/utils/format";
 import { handleLogin } from "@/utils/handleLogin";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
 import { rpxToStyleLength } from "@/utils/styleLength";
+import { memberFlag, memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
@@ -138,7 +139,8 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
     const [upgradeText, setUpgradeText] = useState("");
 
     const isLoggedIn = Boolean(token || Taro.getStorageSync("token"));
-    const layoutStyle = data?.layoutStyle ?? 1;
+    const configuredLayoutStyle = Number(data?.layoutStyle);
+    const layoutStyle = [1, 2, 3, 4].includes(configuredLayoutStyle) ? configuredLayoutStyle : 1;
     const layoutClass = [`dec-user-info-v3--style${layoutStyle}`, immersive ? "dec-user-info-v3--immersive" : ""].filter(Boolean).join(" ");
 
     const defaults = STYLE_TEXT_COLOR_DEFAULTS[layoutStyle] || STYLE_TEXT_COLOR_DEFAULTS[1];
@@ -172,7 +174,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
         const colorB = legacy || g.colorB || d.colorB;
         const dir = GRADIENT_DIR_MAP[g.gradientType || "leftRight"] || "to right";
         const grad = `linear-gradient(${dir}, ${colorA}, ${colorB})`;
-        if (data?.backgroundImageShow !== false && data?.backgroundImage?.picUrl) {
+        if (memberFlag(data?.backgroundImageShow, true) && data?.backgroundImage?.picUrl) {
             styles.backgroundImage = `url(${data.backgroundImage.picUrl}), ${grad}`;
             styles.backgroundSize = "cover";
             styles.backgroundPosition = "center";
@@ -194,7 +196,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
         return { background: `linear-gradient(${dir}, ${colorA}, ${colorB})` };
     })();
 
-    const showMemberBar = data?.memberBar?.show !== false;
+    const showMemberBar = memberFlag(data?.memberBar?.show, true);
 
     const memberBarStyle = (() => {
         const bar = data?.memberBar;
@@ -211,7 +213,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
     })();
 
     // --- Style 4: 居中头像 + 成长值卡 ---
-    const showEditIcon = data?.showEditIcon !== false;
+    const showEditIcon = memberFlag(data?.showEditIcon, true);
 
     // 样式四背景渐变：独立图层，仅覆盖到成长值卡片的一半高度；无卡片时覆盖头部
     // bottom 值 = 成长值卡 margin-bottom(20rpx) + 卡片高度(156rpx)的一半(78rpx) = 98rpx
@@ -244,7 +246,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
         return { borderRadius: rpxToStyleLength(r * 2), background: `linear-gradient(135deg, ${colorA}, ${colorB})` };
     })();
 
-    const showBottomArc = layoutStyle === 1 && data?.bottomArc?.show !== false;
+    const showBottomArc = layoutStyle === 1 && memberFlag(data?.bottomArc?.show, true);
 
     const arcHeight = data?.bottomArc?.height ?? 24;
     const arcStyle = { height: rpxToStyleLength(arcHeight * 2) };
@@ -253,14 +255,14 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 ${arcHeight}" preserveAspectRatio="none"><path d="M 0 0 Q 187.5 ${arcHeight * 1.4} 375 0 L 375 ${arcHeight} L 0 ${arcHeight} Z" fill="#f5f5f5"/></svg>`
     )}`;
 
-    const showStats = data?.stats?.show !== false;
+    const showStats = memberFlag(data?.stats?.show, true);
 
     const visibleStats = (() => {
-        const items = data?.stats?.items || DEFAULT_STATS;
+        const items = Array.isArray(data?.stats?.items) ? data.stats.items.filter((item: any) => item && typeof item === "object") : DEFAULT_STATS;
         const followLabel = isO2o() ? "门店关注" : "店铺收藏";
         // 单商户版无「门店关注/店铺收藏」入口，与 userInfo 模块口径一致
         return items
-            .filter((item) => item.show !== false && (item.key !== "follow" || isMerchant() || isO2o()))
+            .filter((item) => memberFlag(item.show, true) && (item.key !== "follow" || isMerchant() || isO2o()))
             .map((item) => {
                 // 融合版：默认「门店关注/店铺收藏」文案按 TARO_APP_IS_STORE 覆盖，后台自定义文案保留
                 if (item.key === "follow" && (!item.label || item.label === "门店关注" || item.label === "店铺关注" || item.label === "店铺收藏")) {
@@ -299,10 +301,8 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
     const memberBarButtonText = safeT(data?.memberBar?.buttonText, "查看") || "查看";
 
     const handleMemberBarClick = () => {
-        const link = data?.memberBar?.buttonLink;
-        if (link?.link) {
-            redirect({ url: urlFormat(link as any) });
-        }
+        const url = memberLinkUrl(data?.memberBar?.buttonLink);
+        if (url) redirect({ url });
     };
 
     const fetchUpgradeInfo = async () => {
@@ -312,7 +312,13 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
         }
         try {
             const result = await getUserLevelList();
-            const list = (result as any)?.item || (result as any)?.data?.item || [];
+            const list = Array.isArray((result as any)?.item)
+                ? (result as any).item
+                : Array.isArray((result as any)?.data?.item)
+                  ? (result as any).data.item
+                  : Array.isArray(result)
+                    ? result
+                    : [];
             const currentLevel = parseInt(userInfo.rankLevel || "0");
             const nextRank = list.find((r: any) => parseInt(r.rankLevel) > currentLevel);
             if (!nextRank) {
@@ -344,7 +350,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
     };
 
     const maskedPhone = (() => {
-        const mobile = userInfo.mobile || "";
+        const mobile = String(userInfo.mobile || "");
         if (mobile.length >= 7) {
             return mobile.slice(0, 3) + "****" + mobile.slice(-4);
         }
@@ -522,14 +528,14 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                                     </Text>
                                                 </View>
                                                 <View className="dec-user-info-v3__action-icons">
-                                                    {data.settings?.show !== false && data.settings?.icon?.picUrl ? (
+                                                    {memberFlag(data.settings?.show, true) && data.settings?.icon?.picUrl ? (
                                                         <TigImage
                                                             className="dec-user-info-v3__action-icon"
                                                             src={imageFormat(data.settings.icon.picUrl)}
                                                             onClick={() => handleShortcutClick("settings")}
                                                         />
                                                     ) : null}
-                                                    {data.notification?.show !== false ? (
+                                                    {memberFlag(data.notification?.show, true) ? (
                                                         <View className="dec-user-info-v3__action-icon-wrap" onClick={handleNotificationClick}>
                                                             {data.notification?.icon?.picUrl ? (
                                                                 <TigImage

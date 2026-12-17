@@ -1,10 +1,11 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import type { ComponentType } from "react";
 import { View } from "@tarojs/components";
 
 import { MODULE_REGISTRY, STICKY_REGISTRY } from "./registry";
 import ModuleErrorBoundary from "@/pages/customPage/components/ModuleErrorBoundary";
 import type { ShopDetailItem } from "@/types/shop/shop";
+import { decorateFlag, normalizeDecorateModuleData } from "@/utils/decorateModuleData";
 
 /** 当前编辑器可投放的店铺模块，以及历史店铺装修使用的模块。 */
 const SHOP_MODULE_TYPES = [
@@ -79,20 +80,25 @@ interface Props {
 }
 
 export default function ShopModules({ modules, shopInfo, scrollTop = 0, onRefreshShopDetail, moduleErrorPlaceholder }: Props) {
+    const normalizedModules = useMemo(
+        () => (modules ?? []).map((mod: any) => ({ ...mod, module: normalizeDecorateModuleData(mod?.module) })),
+        [modules]
+    );
     return (
         <View>
-            {(modules ?? []).map((mod: any, index: number) => {
-                if (mod.isShow === false || !SHOP_MODULE_TYPE_SET.has(mod.type)) return null;
+            {normalizedModules.map((mod: any, index: number) => {
+                if (!decorateFlag(mod.isShow, true) || !SHOP_MODULE_TYPE_SET.has(mod.type)) return null;
                 const Registered = MODULE_REGISTRY[mod.type] as ComponentType<any> | undefined;
                 if (!Registered) {
                     console.warn(`[ShopModules] 模块类型 ${mod.type} 尚未迁移`);
                     return null;
                 }
                 // 旧模板只有 seckill 分支判 isShow，其余类型无 isShow 过滤
-                if (mod.type === "seckill" && !mod?.isShow) return null;
+                if (mod.type === "seckill" && !decorateFlag(mod?.isShow, false)) return null;
 
+                const moduleData = mod.module;
                 const props: Record<string, any> = {
-                    module: mod.module,
+                    module: moduleData,
                     moduleIndex: mod.moduleIndex,
                     index,
                     scrollTop

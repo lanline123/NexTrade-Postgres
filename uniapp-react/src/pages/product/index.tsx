@@ -45,6 +45,7 @@ import { asyncGetCartCount } from "@/api/cart/cart";
 import { getUpstreamSpecs, type UpstreamSpec } from "@/api/upstream";
 import UpstreamSpecSelector from "@/components/upstream/UpstreamSpecSelector";
 import { getH5ProductDetailDecorate } from "@/api/home/home";
+import { parseDecorateModule } from "@/utils/decorateModuleData";
 import { resolveMiniScene } from "@/api/common";
 import { redirect, staticResource, isB2B, parseQueryString, isMerchant, isO2o, isOverseas, rpx2px } from "@/utils";
 import { normalizeProductShareUrl, resolveProductShopId } from "@/utils/productShare";
@@ -209,7 +210,8 @@ export default function ProductIndex() {
     };
     const toDecorateNumber = (val: unknown) => {
         if (val === undefined || val === null || val === "") return undefined;
-        return Number(val);
+        const value = Number(val);
+        return Number.isFinite(value) ? value : undefined;
     };
 
     // A3 头部是否展示由运行环境、装修风格与显隐配置共同决定；兼容接口下发 false / 0 / "0"。
@@ -240,10 +242,14 @@ export default function ProductIndex() {
      */
     const fetchDecorateConfig = async (previewId?: string | number) => {
         try {
-            const result = await getH5ProductDetailDecorate(previewId);
-            const moduleList = Array.isArray(result?.moduleList) ? result.moduleList : [];
+            const result: any = await getH5ProductDetailDecorate(previewId);
+            const moduleList = Array.isArray(result?.moduleList)
+                ? result.moduleList
+                : Array.isArray(result?.data?.moduleList)
+                  ? result.data.moduleList
+                  : [];
             const item = moduleList.find((m: any) => ["productDetailA1", "productDetailA2", "productDetailA3"].includes(m.type ?? "")) ?? moduleList[0];
-            const moduleData = { ...(item?.module || {}) } as ProductDecorateConfig;
+            const moduleData = parseDecorateModule(item?.module) as ProductDecorateConfig;
             const moduleType = item?.type ?? "";
             setDecorateModuleType(moduleType || undefined);
             // 接口未回 decorateStyle 时，按模块 type 回填，避免 A1 误落成门店风

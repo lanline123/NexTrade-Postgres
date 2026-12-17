@@ -97,6 +97,17 @@ describe("DecorateModules 店铺上下文分发 + 模块错误隔离", () => {
         expect(receivedProps.product?.shopId).toBeUndefined();
     });
 
+    it("统一处理后端布尔脏值与 JSON 字符串模块", () => {
+        const modules = [
+            { isShow: "false", type: "product", moduleIndex: 1, module: '{"style":"2"}' },
+            { isShow: "1", type: "product", moduleIndex: 2, module: '{"style":"3","showName":"1"}' }
+        ];
+        const { getAllByTestId } = render(<DecorateModules modules={modules} pageModles={{}} scrollTop={0} />);
+        expect(getAllByTestId("product")).toHaveLength(1);
+        expect(receivedProps.product?.module).toMatchObject({ style: "3", showName: true });
+        expect(receivedProps.product?.index).toBe(1);
+    });
+
     it("单模块抛错被隔离：兄弟模块照常渲染，placeholder 模式出提示块且占位节点仍在", () => {
         const modules = [
             { isShow: true, type: "boom", moduleIndex: 1, module: {} },

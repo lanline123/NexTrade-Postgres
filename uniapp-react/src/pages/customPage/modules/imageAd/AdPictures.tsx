@@ -91,6 +91,7 @@ function Carousel({ module, variant, pictures, columns, innerPadding }: Props & 
                 <Swiper
                     className={dotStyle === 3 ? "uni-swiper-dot-box" : ""}
                     style={{ height }}
+                    current={current}
                     circular={pages.length > 1}
                     autoplay={pages.length > 1}
                     interval={3000}
@@ -110,7 +111,9 @@ function Carousel({ module, variant, pictures, columns, innerPadding }: Props & 
                 </Swiper>
                 {(variant === 1 || Number(module.showIndicator ?? 1) === 1) && (
                     <SwiperDots count={pages.length} current={current} picPageType={dotStyle}
-                        color={dotStyle === 3 ? "#fff" : ""} selectColor={module.swiperPageColor || "#333"} />
+                        mode={dotStyle === 1 ? "default" : "dot"}
+                        color={dotStyle === 3 ? "#fff" : ""} selectColor={module.swiperPageColor || "#333"}
+                        onSelect={setCurrent} />
                 )}
             </View>
         </View>

@@ -1,3 +1,5 @@
+import { normalizeDecorateModuleData } from "@/utils/decorateModuleData";
+
 type Data = Record<string, any>;
 
 function record(value: any): value is Data {
@@ -20,8 +22,11 @@ function positive(value: unknown, fallback: number) {
 function flags(value: Data) {
     const data = { ...value };
     for (const key of Object.keys(data)) {
-        if (/^(show[A-Z]|autoPlay|autoplay|crossedOutPrice|closeIcon|indicatorBar)/.test(key) &&
-            (data[key] === "0" || data[key] === "1")) data[key] = Number(data[key]);
+        if (!/^(show[A-Z]|autoPlay|autoplay|crossedOutPrice|closeIcon|indicatorBar)/.test(key)) continue;
+        if (typeof data[key] === "boolean") data[key] = Number(data[key]);
+        else if (data[key] === "0" || data[key] === "1") data[key] = Number(data[key]);
+        else if (data[key] === "true") data[key] = true;
+        else if (data[key] === "false") data[key] = false;
     }
     return data;
 }
@@ -41,7 +46,7 @@ const columns: Record<string, number> = {
 
 // Normalize only the render input. Do not modify the editor's saved objects or remove valid empty image slots.
 export function advancedConfig(type: string, value: unknown): Data {
-    const raw = record(value) ? value : {};
+    const raw = normalizeDecorateModuleData(value);
     const d = flags(record(raw.data) ? { ...raw, ...raw.data } : raw);
     if (record(raw.data)) delete d.data;
     for (const field of ["moduleColor", "moduleStyle", "contentStyle", "subTitle", "moduleTitle", "groupTitle", "productColor", "frame"]) {

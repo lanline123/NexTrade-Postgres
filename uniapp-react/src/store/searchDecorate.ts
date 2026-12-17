@@ -50,6 +50,7 @@ export const useSearchDecorateStore = create<SearchDecorateState>((set, get) => 
             if (get().isLoaded) return;
             if (pending) return pending;
         }
+        if (isPreviewMode) requestVersion += 1;
 
         const requestTask = (async () => {
             const currentVersion = requestVersion;

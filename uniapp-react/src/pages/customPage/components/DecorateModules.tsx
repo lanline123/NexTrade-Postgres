@@ -1,10 +1,11 @@
-import { Suspense, useRef, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { View, Image, Swiper, SwiperItem } from "@tarojs/components";
 
 import { MODULE_REGISTRY, STICKY_REGISTRY, type DecorateModuleProps } from "@/pages/customPage/modules/registry";
 import type { ShopDetailItem } from "@/types/shop/shop";
 import { redirect, getElementRect } from "@/utils";
 import { imageFormat } from "@/utils/format";
+import { decorateFlag, normalizeDecorateModuleData } from "@/utils/decorateModuleData";
 
 import ModuleErrorBoundary from "./ModuleErrorBoundary";
 import EditorEmptyShell from "./EditorEmptyShell";
@@ -74,16 +75,21 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
         ) : (
             node
         );
+    const pageModuleData = useMemo(() => normalizeDecorateModuleData(pageModles), [pageModles]);
+    const normalizedModules = useMemo(
+        () => (modules ?? []).map((mod: any) => ({ ...mod, module: normalizeDecorateModuleData(mod?.module) })),
+        [modules]
+    );
     const effectiveShopId = shopId ?? shopInfo?.shopId;
     /** 首个可见模块下标（会员页 MemberDecorate 同口径：isShow !== false 即可见，供 userInfo3 沉浸式判定） */
-    const firstVisibleModuleIndex = (modules ?? []).findIndex((m: any) => m?.isShow !== false);
+    const firstVisibleModuleIndex = normalizedModules.findIndex((m: any) => decorateFlag(m?.isShow, true));
     // Java stickyHeadIndex：频道首个可见模块是带频道跟随、无轮播图的 ceiling A2 时整块吸顶。
     const stickyHeadIndex = (() => {
         if (!channelContext?.barColor) return -1;
-        const idx = (modules ?? []).findIndex((m: any) => m?.isShow);
-        const item = idx >= 0 ? modules[idx] : null;
+        const idx = normalizedModules.findIndex((m: any) => decorateFlag(m?.isShow, false));
+        const item = idx >= 0 ? normalizedModules[idx] : null;
         if (!item || item.type !== "bannerA2") return -1;
-        const mod = item.module || {};
+        const mod = item.module;
         if (mod.bannerStyle?.effectType !== "ceiling" || Number(mod.bgType) === 1) return -1;
         const pics = mod.bannerContent?.picList;
         if (Array.isArray(pics) && pics.some((pic: any) => pic?.picUrl || pic?.picThumb)) return -1;
@@ -128,38 +134,39 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
 
     return (
         <View ref={instanceRef as any}>
-            {pageModles && pageModles.title && pageModles.title !== "" && (
+            {pageModuleData.title && pageModuleData.title !== "" && (
                 <ModuleErrorBoundary moduleType="navbar" resetKey={pageModles} placeholder={moduleErrorPlaceholder}>
-                    <ModuleById type="navbar" module={pageModles} />
+                    <ModuleById type="navbar" module={pageModuleData} />
                 </ModuleErrorBoundary>
             )}
 
-            {(modules ?? []).map((mod: any, index: number) => {
+            {normalizedModules.map((mod: any, index: number) => {
                 // navbar（页面导航）不是列表模块：原版分发器（旧 modules/index.vue）仅在
                 // 列表之前以 pageModles 渲染页面级标题栏，模块循环内无 navbar 分支。
                 // 列表中的 navbar 条目一律不渲染（标题栏配置走页面设置 pageModule）。
                 if (mod.type === "navbar") return null;
-                if (mod.type === "searchBar" && mod?.isShow) {
+                const moduleData = mod.module;
+                if (mod.type === "searchBar" && decorateFlag(mod?.isShow, false)) {
                     return wrapSlot(
                         mod.type,
                         mod,
                         <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
-                            <ModuleById type="searchBar" module={mod.module} channelKey={channelContext?.key} />
+                            <ModuleById type="searchBar" module={moduleData} channelKey={channelContext?.key} />
                         </ModuleErrorBoundary>,
                         mod.moduleIndex
                     );
                 }
-                if (mod.type === "searchBar2" && mod?.isShow) {
+                if (mod.type === "searchBar2" && decorateFlag(mod?.isShow, false)) {
                     return wrapSlot(
                         mod.type,
                         mod,
                         <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
-                            <ModuleById type="searchBar2" module={mod.module} />
+                            <ModuleById type="searchBar2" module={moduleData} />
                         </ModuleErrorBoundary>,
                         mod.moduleIndex
                     );
                 }
-                if (mod.type === "catNav" && mod?.isShow) {
+                if (mod.type === "catNav" && decorateFlag(mod?.isShow, false)) {
                     return wrapSlot(
                         mod.type,
                         mod,
@@ -167,7 +174,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                             <View>
                                 <ModuleById
                                     type="catNav"
-                                    module={mod.module}
+                                    module={moduleData}
                                     scrollTop={scrollTop}
                                     shopId={effectiveShopId}
                                     onChangeCatNav={onChangeCatNav}
@@ -175,7 +182,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                                 />
                                 <ModuleById
                                     type="catNavSticky"
-                                    module={mod.module}
+                                    module={moduleData}
                                     scrollTop={scrollTop}
                                     shopId={effectiveShopId}
                                     onChangeCatNav={onChangeCatNav}
@@ -188,10 +195,10 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                 }
 
                 const Registered = MODULE_REGISTRY[mod.type];
-                if (Registered && mod?.isShow && showCatNav === 0) {
-                    const props: DecorateModuleProps = { module: mod.module, moduleIndex: mod.moduleIndex, index };
+                if (Registered && decorateFlag(mod?.isShow, false) && showCatNav === 0) {
+                    const props: DecorateModuleProps = { module: moduleData, moduleIndex: mod.moduleIndex, index };
                     if (mod.type === "bannerA2") {
-                        props.needStatusBar = !(pageModles && pageModles.title !== "");
+                        props.needStatusBar = !pageModuleData.title;
                         props.stickyHead = index === stickyHeadIndex;
                     }
                     // 频道上下文（首页分频道时）：与 Java 模块分发器把 channelContext 注入每个模块同口径，
@@ -218,7 +225,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                     // pageModule.immersive 为真且本模块是首个可见模块时沉浸，
                     // 其渐变背景才延伸到页面顶部；其余情况 immersive=false。
                     if (mod.type === "userInfo3" || mod.type === "user-info3") {
-                        props.immersive = !!(pageModles && pageModles.immersive) && index === firstVisibleModuleIndex;
+                        props.immersive = !!pageModuleData.immersive && index === firstVisibleModuleIndex;
                     }
                     // 贴附标题条独立分发标记（2026-11-21）：经本分发器顶层分发的
                     // commonTitle 是独立模块形态（消费 titleAlign/titleWeight、编辑器
@@ -247,7 +254,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                         </View>
                     );
                 }
-                if (mod?.isShow && !Registered && showCatNav === 0) {
+                if (decorateFlag(mod?.isShow, false) && !Registered && showCatNav === 0) {
                     console.warn(`[DecorateModules] 模块类型 ${mod.type} 尚未迁移（TODO B1-B6）`);
                 }
                 return null;

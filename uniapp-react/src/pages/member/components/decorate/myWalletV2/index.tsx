@@ -16,7 +16,7 @@ import "./index.scss";
 interface WalletV2Item {
     key: string;
     label: string;
-    icon?: { picUrl?: string };
+    icon?: { picUrl?: string; picThumb?: string };
 }
 
 interface MyWalletV2Data extends ModuleDataWithFrame {
@@ -54,7 +54,8 @@ export default function MyWalletV2({ data = {} }: { data: MyWalletV2Data }) {
 
     const isLoggedIn = Boolean(token || Taro.getStorageSync("token"));
 
-    const displayItems = data?.items && data.items.length > 0 ? data.items : DEFAULT_ITEMS;
+    const configuredItems = Array.isArray(data?.items) ? data.items.filter((item) => item && typeof item === "object") : [];
+    const displayItems = configuredItems.length > 0 ? configuredItems : DEFAULT_ITEMS;
 
     const cssVars = useFrameVars(data, {
         backgroundColor: "#ffffff",
@@ -104,12 +105,12 @@ export default function MyWalletV2({ data = {} }: { data: MyWalletV2Data }) {
                             ]
                                 .filter(Boolean)
                                 .join(" ")}
-                            key={item.key}
+                            key={`${item.key ?? "item"}-${index}`}
                             onClick={() => handleCellClick(item.key)}
                         >
-                            {item.icon?.picUrl ? (
+                            {item.icon?.picUrl || item.icon?.picThumb ? (
                                 <View className="dec-wallet-v2__icon">
-                                    <TigImage src={imageFormat(item.icon.picUrl)} mode="aspectFit" />
+                                    <TigImage src={imageFormat(item.icon.picUrl || item.icon.picThumb || "")} mode="aspectFit" />
                                 </View>
                             ) : null}
                             <Text className="dec-wallet-v2__label">{safeT(item.label)}</Text>

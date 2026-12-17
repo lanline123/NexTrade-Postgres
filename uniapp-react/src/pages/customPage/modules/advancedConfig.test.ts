@@ -3,6 +3,11 @@ import { advancedConfig, advancedContentKey } from "./advancedConfig";
 import { indicatorPosition } from "./categoryNav/useCategoryWidth";
 
 describe("高级装修模块配置", () => {
+    it("兼容后端 JSON 字符串并保留默认结构", () => {
+        const d = advancedConfig("noticeA2", '{"noticeContent":"历史公告","nociceEffect":"still"}');
+        expect(d).toMatchObject({ noticeContent: "历史公告", nociceEffect: "still" });
+    });
+
     it.each(["banner", "bannerA2"])("%s 补齐轮播结构并保留旧版指示器", type => {
         const input = { picPageType: 3, bannerContent: { picList: [null, { picThumb: "thumb" }] } };
         const d = advancedConfig(type, input);
@@ -36,6 +41,10 @@ describe("高级装修模块配置", () => {
     it("保留大图的半列效果，关闭自动播放并修复异常间隔", () => {
         expect(advancedConfig("slideLargeImage", { rowNum: 1.5 }).rowNum).toBe(1.5);
         expect(advancedConfig("slidingImage", { autoPlay: "0", interval: -2 })).toMatchObject({ autoPlay: 0, interval: 5 });
+        expect(advancedConfig("slidingImage", { autoPlay: "false", interval: "5" })).toMatchObject({
+            autoPlay: 0,
+            interval: 5
+        });
     });
 
     it("保留旧图文、标签和公告链接，清理空分组", () => {

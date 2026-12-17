@@ -1,3 +1,5 @@
+import { normalizeDecorateModuleData } from "@/utils/decorateModuleData";
+
 type Data = Record<string, any>;
 
 function record(value: unknown): value is Data {
@@ -15,6 +17,11 @@ function rows(value: unknown): Data[] {
 function flag(value: unknown, fallback: number): number {
     if (value === undefined || value === null || value === "") return fallback;
     if (typeof value === "boolean") return value ? 1 : 0;
+    if (typeof value === "string") {
+        const normalized = value.trim().toLowerCase();
+        if (normalized === "true" || normalized === "1") return 1;
+        if (normalized === "false" || normalized === "0") return 0;
+    }
     return Number(value) === 1 ? 1 : 0;
 }
 
@@ -57,7 +64,7 @@ function normalizeTitle(module: Data) {
 
 // Normalize the render input only. Saved modules and their empty-array configs stay untouched.
 export function promotionConfig(type: string, value: unknown): Data {
-    const raw = record(value) ? value : {};
+    const raw = normalizeDecorateModuleData(value);
     const module = { ...raw };
 
     switch (type) {

@@ -11,6 +11,11 @@ import { useTabbarDerived } from "@/store/tabbar";
 
 import { getH5CategoryDecorate } from "@/api/home/home";
 import { handleDecorateLoadError } from "@/utils/handleDecorateLoadError";
+import {
+    normalizeCategoryModuleValues,
+    normalizeCategoryStyleType,
+    parseDecorateModule
+} from "@/utils/decorateModuleData";
 
 import type { CateCenterV1Data } from "@/components/modules/cate-center/cate-center-v1/types";
 import type { CateCenterV2Data } from "@/components/modules/cate-center/cate-center-v2/types";
@@ -47,34 +52,7 @@ export default function ProductCate() {
     const [decorateStyleType, setDecorateStyleType] = useState<number | null>(null);
     const [decorateLoaded, setDecorateLoaded] = useState(false);
 
-    const effectiveStyleType = decorateStyleType ?? configStoreCategoryDecorateType;
-
-    /**
-     * 把后台 JSON 反序列化产生的"true"/"false"/"1"/"0" 等字符串值统一转回真实类型。
-     * 后端 module 字段以 JSON 字符串存储，反序列化后所有原生 boolean/number 都会变成字符串，
-     * 在前端使用前必须规范化，避免类似 `showRecommend !== false` 这种判断失效。
-     */
-    const normalizeModuleValues = (raw: Record<string, any> | undefined | null): Record<string, any> => {
-        if (!raw || typeof raw !== "object") return {};
-        const result: Record<string, any> = {};
-        Object.keys(raw).forEach((key) => {
-            const val = raw[key];
-            if (typeof val === "string") {
-                if (val === "true") {
-                    result[key] = true;
-                } else if (val === "false") {
-                    result[key] = false;
-                } else if (val !== "" && !isNaN(Number(val)) && /^-?\d+(\.\d+)?$/.test(val)) {
-                    result[key] = Number(val);
-                } else {
-                    result[key] = val;
-                }
-            } else {
-                result[key] = val;
-            }
-        });
-        return result;
-    };
+    const effectiveStyleType = normalizeCategoryStyleType(decorateStyleType ?? configStoreCategoryDecorateType);
 
     /**
      * 拉取分类页装修配置
@@ -83,25 +61,21 @@ export default function ProductCate() {
     const fetchCategoryDecorate = async (previewId: string | number) => {
         try {
             const result: any = await getH5CategoryDecorate(previewId);
-            const moduleList: any[] = result?.moduleList || result?.data?.moduleList || [];
+            const rawModuleList = result?.moduleList || result?.data?.moduleList;
+            const moduleList: any[] = Array.isArray(rawModuleList) ? rawModuleList : [];
 
             for (const m of moduleList) {
-                let data: any = m?.module;
-                if (typeof data === "string") {
-                    try {
-                        data = JSON.parse(data);
-                    } catch {
-                        // ignore
-                    }
-                }
-                const normalized = normalizeModuleValues(data);
-                if ((m?.type === "cate-center-v1" || m?.type === "cateCenterV1") && Object.keys(normalized).length > 0) {
+                const data = parseDecorateModule(m?.module);
+                const isV1 = m?.type === "cate-center-v1" || m?.type === "cateCenterV1";
+                const isV2 = m?.type === "cate-center-v2" || m?.type === "cateCenterV2";
+                const normalized = normalizeCategoryModuleValues(isV1 ? "v1" : "v2", data);
+                if (isV1 && Object.keys(normalized).length > 0) {
                     setModuleConfigV1({ ...cateCenterV1Defaults, ...normalized });
                     setDecorateStyleType(1);
                 }
-                if ((m?.type === "cate-center-v2" || m?.type === "cateCenterV2") && Object.keys(normalized).length > 0) {
+                if (isV2 && Object.keys(normalized).length > 0) {
                     setModuleConfigV2({ ...cateCenterV2Defaults, ...normalized });
-                    setDecorateStyleType(normalized.styleType ?? 2);
+                    setDecorateStyleType(normalizeCategoryStyleType(normalized.styleType, 2));
                 }
             }
         } catch (error) {

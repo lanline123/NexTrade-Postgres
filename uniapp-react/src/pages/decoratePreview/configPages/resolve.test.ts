@@ -46,6 +46,15 @@ const MODULE_LIST_10105 = [
 ];
 
 describe("resolveConfigPageBranch 整页配置型分支判定", () => {
+    it("pt4 命中分类中心 V1/V2", () => {
+        expect(resolveConfigPageBranch(4, [
+            { isShow: true, type: "cateCenterV1", moduleIndex: 1, module: { showRecommend: "0" } }
+        ])?.type).toBe("cateCenterV1");
+        expect(resolveConfigPageBranch(4, [
+            { isShow: true, type: "cateCenterV2", moduleIndex: 1, module: { styleType: "3" } }
+        ])?.type).toBe("cateCenterV2");
+    });
+
     it("pt5 命中 mobileLogin，index 与 module 原样带出", () => {
         const branch = resolveConfigPageBranch(5, MODULE_LIST_10103);
         expect(branch).not.toBeNull();
@@ -80,8 +89,8 @@ describe("resolveConfigPageBranch 整页配置型分支判定", () => {
         expect(configPageSlotIndices(5, modules)).toEqual([1]);
     });
 
-    it("pt1/2/3/4 不误入分支（即使混入同名 type 也按页型隔离）", () => {
-        for (const pageType of [1, 2, 3, 4, 0]) {
+    it("pt1/2/3 不误入分支（即使混入同名 type 也按页型隔离）", () => {
+        for (const pageType of [1, 2, 3, 0]) {
             expect(resolveConfigPageBranch(pageType, MODULE_LIST_10103)).toBeNull();
             expect(resolveConfigPageBranch(pageType, MODULE_LIST_10104)).toBeNull();
             expect(resolveConfigPageBranch(pageType, MODULE_LIST_10105)).toBeNull();
@@ -106,5 +115,30 @@ describe("resolveConfigPageBranch 整页配置型分支判定", () => {
         const modules = [{ isShow: false, type: "mobileLogin", moduleIndex: 1, module: {} }];
         expect(resolveConfigPageBranch(5, modules)).toBeNull();
         expect(configPageSlotIndices(5, modules)).toBeNull();
+    });
+
+    it.each([false, 0, "0", "false"])("配置模块 isShow=%p 时不误渲染", isShow => {
+        const modules = [{ isShow, type: "mobileLogin", moduleIndex: 1, module: {} }];
+        expect(resolveConfigPageBranch(5, modules)).toBeNull();
+        expect(configPageSlotIndices(5, modules)).toBeNull();
+    });
+
+    it.each([true, 1, "1", "true"])("配置模块 isShow=%p 时正常命中", isShow => {
+        const modules = [{ isShow, type: "mobileLogin", moduleIndex: 1, module: {} }];
+        expect(resolveConfigPageBranch(5, modules)?.type).toBe("mobileLogin");
+    });
+
+    it("配置模块为 JSON 字符串时先解析再下发预览", () => {
+        const modules = [{
+            isShow: true,
+            type: "mobileSearchResult",
+            moduleIndex: 1,
+            module: '{"listStyle":"2","showCoupon":"false","themeColor":"#ff0000"}'
+        }];
+        expect(resolveConfigPageBranch(6, modules)?.module).toEqual({
+            listStyle: "2",
+            showCoupon: false,
+            themeColor: "#ff0000"
+        });
     });
 });

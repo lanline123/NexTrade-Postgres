@@ -2,11 +2,12 @@ import { Text, View } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { isB2B, isO2o, isOverseas, isPro, redirect } from "@/utils";
-import { pickPic, productImage, urlFormat } from "@/utils/format";
+import { pickPic, productImage } from "@/utils/format";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
+import { memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
@@ -40,20 +41,24 @@ export default function MyServiceV2({ data = {} }: { data: MyServiceData }) {
     const closeAuth = useConfigStore((s) => s.closeAuth);
     const buyerShowEnabled = useConfigStore((s) => s.buyerShowEnabled);
 
-    const layoutStyle = data?.layoutStyle || 1;
+    const layoutStyle = Number(data?.layoutStyle) === 2 ? 2 : 1;
+    const rawIconRadius = data?.iconRadius as unknown;
+    const iconRadius = rawIconRadius !== undefined && rawIconRadius !== null && rawIconRadius !== "" && Number.isFinite(Number(rawIconRadius))
+        ? Number(rawIconRadius)
+        : 0;
 
     const moduleTitle = data?.moduleTitle ? safeT(data.moduleTitle) : t("我的服务");
 
     const iconStyle = {
-        borderRadius: `${data?.iconRadius ?? 0}%`,
+        borderRadius: `${iconRadius}%`,
         overflow: "hidden"
     };
 
     // 分销员入口按标题或链接识别（原版口径：装修改名后仍按 /pages/salesman/index 链接过滤/拦截）
     const isSalesmanEntry = (item: ServiceItem) =>
-        safeT(item.picTitle) === t("分销员中心") || (item.picLink && /\/pages\/salesman\/index(?:[?#]|$)/.test(urlFormat(item.picLink as any)));
+        safeT(item.picTitle) === t("分销员中心") || (item.picLink && /\/pages\/salesman\/index(?:[?#]|$)/.test(memberLinkUrl(item.picLink)));
 
-    let serviceList: ServiceItem[] = data?.serviceList || [];
+    let serviceList: ServiceItem[] = Array.isArray(data?.serviceList) ? data.serviceList.filter((item) => item && typeof item === "object") : [];
     // 发票管理以装修配置为准：后台删除后不再强制补回，仅在海外版或未开启发票时隐藏（原版口径）
     if (isOverseas() || canInvoice !== 1) {
         serviceList = serviceList.filter((item) => safeT(item.picTitle) !== t("发票管理"));
@@ -106,7 +111,8 @@ export default function MyServiceV2({ data = {} }: { data: MyServiceData }) {
     const handleClick = (item: ServiceItem) => {
         if (isSalesmanEntry(item) && (!isPro() || !userInfo.salesman)) return;
         if (item.picLink) {
-            redirect({ url: urlFormat(item.picLink as any) });
+            const url = memberLinkUrl(item.picLink);
+            if (url) redirect({ url });
         }
     };
 

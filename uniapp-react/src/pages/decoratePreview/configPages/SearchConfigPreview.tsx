@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 
 import { getCategoryProduct, getStoreProduct } from "@/api/search/search";
@@ -14,7 +14,10 @@ import { t } from "@/utils/i18n";
 
 import HeaderDomestic from "@/pages/search/components/search-result/HeaderDomestic";
 import HeaderOverseas from "@/pages/search/components/search-result/header-overseas";
+import FilterDomestic from "@/pages/search/components/search-result/filter-domestic";
+import FilterOverseas from "@/pages/search/components/search-result/FilterOverseas";
 import SearchProductList from "@/pages/search/components/search-result/List";
+import { useConfigStore } from "@/store/config";
 import "@/pages/search/result.scss";
 
 /**
@@ -45,10 +48,25 @@ const toRpx = (px: number | undefined, fallback: number) => `${(px ?? fallback) 
 
 export default function SearchConfigPreview({ module }: { module: any }) {
     const config: SearchResultModuleData = useMemo(() => mergeConfig(module ?? {}), [module]);
+    const mode = Number(config.searchResultType) === 2 ? "store" : "product";
+    return <SearchConfigPreviewBody key={mode} config={config} />;
+}
+
+function SearchConfigPreviewBody({ config }: { config: SearchResultModuleData }) {
+    const commonHeaderHeight = useConfigStore((s) => s.commonHeaderHeight);
     const isStoreStyle = Number(config.searchResultType) === 2;
     /** 布局样式：1-国内版，2-海外版；门店聚合搜索固定国内版搜索头（同 result.tsx） */
     const layoutStyle = isStoreStyle ? 1 : Number(config.layoutStyle ?? 1);
     const listStyle = Number(config.listStyle ?? 1);
+    const [tabIndex] = useState("default");
+    const tabList = useMemo(
+        () => [
+            { label: t("默认"), value: "default" },
+            { label: t("销量"), value: "sale" },
+            { label: t("价格"), value: "price", order: "desc" }
+        ],
+        []
+    );
 
     // 与 result.tsx 同构的请求参数（useList 会原地维护 page/size，须用 ref 持有同一对象）
     const filterParams = useRef({
@@ -92,6 +110,8 @@ export default function SearchConfigPreview({ module }: { module: any }) {
 
     // ===== 样式计算（自 result.tsx 同名 computed 移植，hasDecorate 恒真：配置由编辑器实时下发） =====
     const waiting = isStoreStyle ? storeIsLoading : isLoading;
+    const topFixedStyle = layoutStyle === 2 ? { top: `${commonHeaderHeight || 0}px` } : undefined;
+    const mainHeaderSpacerStyle = layoutStyle === 2 ? { height: `${commonHeaderHeight || 0}px` } : undefined;
     const themeVars = (() => {
         const style: Record<string, string> = {
             "--search-theme": config.themeColor || "var(--general)",
@@ -177,17 +197,48 @@ export default function SearchConfigPreview({ module }: { module: any }) {
         <View className="pageMain mobile-search-results" style={themeVars as any}>
             {layoutStyle === 2 ? (
                 <>
-                    <MainHeader position="sticky" />
-                    <HeaderOverseas keyword={SEARCH_PREVIEW_KEYWORD} scrollLeft={0} onToSearch={() => {}} />
+                    <MainHeader position="fixed" />
+                    <View className="mobile-search-header-spacer" style={mainHeaderSpacerStyle as any} />
+                    <View className="search-result-overseas-fixed" style={topFixedStyle as any}>
+                        <HeaderOverseas keyword={SEARCH_PREVIEW_KEYWORD} scrollLeft={0} onToSearch={() => {}} />
+                        {!isStoreStyle && (
+                            <FilterOverseas
+                                selectedAttrs={[]}
+                                sort=""
+                                brandList={[]}
+                                brandIds={[]}
+                                attrList={[]}
+                                onShowDrawer={() => {}}
+                                onHandleSort={() => {}}
+                                onBrandClick={() => {}}
+                                onAttrClick={() => {}}
+                                onToggleNew={() => {}}
+                            />
+                        )}
+                    </View>
+                    {!isStoreStyle && <View className="search-result-overseas-spacer" />}
                 </>
             ) : (
-                <HeaderDomestic
-                    keyword={SEARCH_PREVIEW_KEYWORD}
-                    filterParams={filterParams as any}
-                    showImageSearch={!isStoreStyle}
-                    onToSearch={() => {}}
-                    onBack={() => {}}
-                />
+                <>
+                    <View className="search-result-domestic-fixed">
+                        <HeaderDomestic
+                            keyword={SEARCH_PREVIEW_KEYWORD}
+                            filterParams={filterParams as any}
+                            showImageSearch={!isStoreStyle}
+                            onToSearch={() => {}}
+                            onBack={() => {}}
+                        />
+                        {!isStoreStyle && (
+                            <FilterDomestic
+                                tabList={tabList}
+                                tabIndex={tabIndex}
+                                onChangeTab={() => {}}
+                                onShowDrawer={() => {}}
+                            />
+                        )}
+                    </View>
+                    <View className={`search-result-domestic-spacer ${isStoreStyle ? "search-result-domestic-spacer--store" : ""}`} />
+                </>
             )}
 
             {isStoreStyle ? (

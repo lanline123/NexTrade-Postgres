@@ -9,6 +9,7 @@ import { useConfigStore } from "@/store/config";
 import { useUserStore } from "@/store/user";
 import { usePageGuards } from "@/utils/pageMixin";
 import { loginReturnUrl, loginSourceUrl, redirectAfterLogin } from "@/utils/loginReturn";
+import { parseDecorateModule } from "@/utils/decorateModuleData";
 
 import "./index.scss";
 
@@ -34,10 +35,14 @@ export default function Login() {
 
     const fetchLoginDecorate = async (previewId?: string | number) => {
         try {
-            const result = await getMobileLoginDecorate(previewId);
-            const moduleList = Array.isArray(result?.moduleList) ? result.moduleList : [];
-            const item = moduleList.find((m: any) => m.type === "mobileLogin") ?? moduleList[0];
-            setDecorateConfig(item?.module || {});
+            const result: any = await getMobileLoginDecorate(previewId);
+            const moduleList = Array.isArray(result?.moduleList)
+                ? result.moduleList
+                : Array.isArray(result?.data?.moduleList)
+                  ? result.data.moduleList
+                  : [];
+            const item = moduleList.find((m: any) => m.type === "mobileLogin" || m.type === "mobile-login") ?? moduleList[0];
+            setDecorateConfig(parseDecorateModule(item?.module));
         } catch (error) {
             setDecorateConfig({});
         }

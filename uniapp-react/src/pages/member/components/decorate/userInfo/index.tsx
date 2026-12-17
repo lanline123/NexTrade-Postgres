@@ -12,6 +12,7 @@ import { useFrame, useFrameVars, type ModuleDataWithFrame } from "@/utils/decora
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
+import { memberFlag } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
@@ -72,7 +73,7 @@ export default function UserInfo({ data = {} }: { data: UserInfoData }) {
     };
 
     const showCollectShop = isMerchant() || isO2o();
-    const showSignIn = data?.signIn?.show === false ? false : Boolean(userInfo?.showSign);
+    const showSignIn = memberFlag(data?.signIn?.show, true) && memberFlag(userInfo?.showSign, false);
 
     const baseVars = useFrameVars(data, FRAME_DEFAULTS);
     const gradient = data?.gradient || {};
@@ -184,7 +185,7 @@ export default function UserInfo({ data = {} }: { data: UserInfoData }) {
                                 </View>
                             ) : null}
 
-                            {data.settings?.show !== false ? (
+                            {memberFlag(data.settings?.show, true) ? (
                                 <View className="dec-user-info__shortcut-item dec-user-info__settings" onClick={() => handleShortcutClick("settings")}>
                                     {data.settings?.icon?.picUrl ? (
                                         <TigImage className="dec-user-info__shortcut-icon" src={imageFormat(data.settings.icon.picUrl)} />

@@ -2,9 +2,10 @@ import { View, Text } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { isOverseas, redirect } from "@/utils";
-import { pickPic, productImage, urlFormat } from "@/utils/format";
+import { pickPic, productImage } from "@/utils/format";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
 import { t } from "@/utils/i18n";
+import { memberFlag, memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import "./index.scss";
 
@@ -73,12 +74,13 @@ export default function MemberAccount({ data = {} }: { data: AccountData }) {
         boxPaddingBottom: 0
     });
 
-    const accountList = (data?.accountList?.length ? data.accountList : DEFAULT_ACCOUNT_ITEMS).filter((item) => {
-        if (item.isShow === false) return false;
+    const configuredItems = Array.isArray(data?.accountList) ? data.accountList.filter((item) => item && typeof item === "object") : [];
+    const accountList = (configuredItems.length ? configuredItems : DEFAULT_ACCOUNT_ITEMS).filter((item) => {
+        if (!memberFlag(item.isShow, true)) return false;
         if (isOverseas()) return true;
         const title = safeT(item.picTitle);
         if (OVERSEAS_ACCOUNT_TITLE_KEYS.some((key) => title === t(key))) return false;
-        const link = (item.picLink?.link as string | undefined) || "";
+        const link = memberLinkUrl(item.picLink);
         return !link.includes("/pages/langSet/index");
     });
 
@@ -96,8 +98,8 @@ export default function MemberAccount({ data = {} }: { data: AccountData }) {
     };
 
     const handleItemClick = (item: AccountItem, index: number) => {
-        const customLink = (item.picLink?.link as string | undefined)?.trim() || "";
-        const url = customLink ? urlFormat(item.picLink as any) : getDefaultLink(item, index);
+        const customLink = memberLinkUrl(item.picLink);
+        const url = customLink || getDefaultLink(item, index);
         if (url) {
             redirect({ url });
         }

@@ -21,8 +21,8 @@
 /* 样式二、三共用固定高度容器。国内和海外的导航都在容器内，只扣一次底栏高度。 */
 .product-cate-style-two-cate-category-layout-two,
 .product-cate-style-three-cate-category-layout-three {
-    height: calc(100vh - var(--tabbar-height));
-    height: calc(100dvh - var(--tabbar-height));
+    height: calc(100vh - var(--tabbar-height, 0px));
+    height: calc(100dvh - var(--tabbar-height, 0px));
     display: flex;
     flex-direction: column;
     overflow: hidden;

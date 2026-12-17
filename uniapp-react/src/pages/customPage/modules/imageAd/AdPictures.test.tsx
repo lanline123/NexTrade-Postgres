@@ -10,7 +10,8 @@ vi.mock("@tarojs/components", async () => {
         <div ref={ref} className={className} onClick={onClick}>{children}</div>);
     return {
         View, SwiperItem: View,
-        Swiper: ({ children, style }: any) => <div data-testid="swiper" style={style}>{children}</div>,
+        Swiper: ({ children, style, current }: any) =>
+            <div data-testid="swiper" data-current={current} style={style}>{children}</div>,
         Image: ({ src, onLoad }: any) => <img src={src} onLoad={e => onLoad?.({ currentTarget: e.currentTarget.parentElement, detail: {
             width: "400", height: src === "tall" ? "400" : "100"
         } })} />
@@ -19,7 +20,13 @@ vi.mock("@tarojs/components", async () => {
 vi.mock("@tarojs/taro", () => ({
     default: { getSystemInfoSync: () => ({ windowWidth: 390 }), onWindowResize: vi.fn(), offWindowResize: vi.fn() }
 }));
-vi.mock("@/components/SwiperDots", () => ({ default: ({ count }: any) => <span data-testid="dots">{count}</span> }));
+vi.mock("@/components/SwiperDots", () => ({
+    default: ({ count, mode, current, onSelect }: any) => (
+        <button data-testid="dots" data-mode={mode} data-current={current} onClick={() => onSelect?.(1)}>
+            {count}
+        </button>
+    )
+}));
 vi.mock("@/utils", () => ({ getElementRect: async () => ({ width: 360 }), redirect: vi.fn() }));
 vi.mock("@/utils/format", () => ({ imageFormat: (src: string) => src, urlFormat: (link: string) => link }));
 
@@ -66,5 +73,18 @@ describe("图片广告轮播", () => {
         ui.getAllByRole("img").forEach(el => fireEvent.load(el));
         await waitFor(() => expect(ui.getByTestId("swiper").style.height).toBe("90px"));
         expect(ui.queryByTestId("dots")).toBeNull();
+    });
+
+    it("图片广告 1 按三种设置传入正确指示器形态，点击后切换当前页", () => {
+        const ui = render(<AdPictures module={{ picType: "2", picPageType: "1" }} pictures={pictures} innerPadding="" variant={1} />);
+        expect(ui.getByTestId("dots").getAttribute("data-mode")).toBe("default");
+        fireEvent.click(ui.getByTestId("dots"));
+        expect(ui.getByTestId("swiper").getAttribute("data-current")).toBe("1");
+
+        ui.rerender(<AdPictures module={{ picType: "2", picPageType: "2" }} pictures={pictures} innerPadding="" variant={1} />);
+        expect(ui.getByTestId("dots").getAttribute("data-mode")).toBe("dot");
+
+        ui.rerender(<AdPictures module={{ picType: "2", picPageType: "3" }} pictures={pictures} innerPadding="" variant={1} />);
+        expect(ui.getByTestId("dots").getAttribute("data-mode")).toBe("dot");
     });
 });

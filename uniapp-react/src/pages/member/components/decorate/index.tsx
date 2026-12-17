@@ -1,6 +1,7 @@
 import { View } from "@tarojs/components";
 
 import type { MemberDecorateModule } from "@/types/decorate/member-decorate";
+import { memberConfig, memberFlag } from "@/pages/member/decorateConfig";
 
 import UserInfo from "./userInfo";
 import UserInfoV2 from "./userInfoV2";
@@ -27,13 +28,25 @@ interface Props {
  * - 根据后台配置的模块类型动态渲染组件
  */
 export default function MemberDecorate({ modules = [], immersive = false }: Props) {
-    const firstVisibleIndex = modules.findIndex((item) => item.isShow !== false);
+    const firstVisibleIndex = modules.findIndex((item) => memberFlag(item.isShow, true));
 
     return (
         <>
             {modules.map((item, index) => {
-                if (item.isShow === false) return null;
-                const data = item.module || {};
+                if (!memberFlag(item.isShow, true)) return null;
+                const type = ({
+                    "user-info": "userInfo",
+                    "user-info-v2": "userInfoV2",
+                    "user-info3": "userInfo3",
+                    "order-entry": "orderEntry",
+                    "order-entry-v2": "orderEntryV2",
+                    "my-wallet": "myWallet",
+                    "my-wallet-v2": "myWalletV2",
+                    "ad-image": "adImage",
+                    "my-service": "myService",
+                    "fixed-functional-area": "fixedFunctionalArea"
+                } as Record<string, string>)[item.type ?? ""] || item.type || "";
+                const data = memberConfig(type, item.module || {});
 
                 switch (item.type) {
                     // 用户信息

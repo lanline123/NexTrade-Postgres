@@ -24,7 +24,7 @@ const STAT_URL_MAP: Record<string, string> = {
 
 interface MyWalletData extends ModuleDataWithFrame {
     layoutStyle?: number;
-    walletIcon?: { picUrl?: string };
+    walletIcon?: { picUrl?: string; picThumb?: string };
 }
 
 /** 我的钱包（自旧 pages/member/components/decorate/myWallet/index.vue 移植） */
@@ -34,9 +34,10 @@ export default function MyWallet({ data = {} }: { data: MyWalletData }) {
     const integralName = useConfigStore((s) => s.integralName);
 
     const isLoggedIn = Boolean(token || Taro.getStorageSync("token"));
-    const currentLayoutStyle = data?.layoutStyle ?? 1;
+    const currentLayoutStyle = Number(data?.layoutStyle) === 2 ? 2 : 1;
 
-    const walletIconUrl = data?.walletIcon?.picUrl ? imageFormat(data.walletIcon.picUrl) : DEFAULT_WALLET_ICON;
+    const walletIcon = data?.walletIcon?.picUrl || data?.walletIcon?.picThumb;
+    const walletIconUrl = walletIcon ? imageFormat(walletIcon) : DEFAULT_WALLET_ICON;
 
     const walletStats = {
         balance: userInfo.totalBalance || userInfo.balance || 0,
