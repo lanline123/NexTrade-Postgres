@@ -252,7 +252,7 @@
       border-bottom: 1px solid var(--cart-border-light);
 
       .cartHeadTitle-count {
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 400;
         color: var(--cart-text-3);
         letter-spacing: 0;
@@ -298,7 +298,7 @@
       padding: 0 14px;
       border: 1px solid var(--cart-border);
       border-radius: var(--cart-radius-xs);
-      font-size: 13px;
+      font-size: 14px;
       color: var(--cart-text-2);
       background: var(--cart-white);
       box-sizing: border-box;
@@ -415,7 +415,7 @@
                 height: 80px;
                 background-color: rgba(29, 33, 41, 0.5);
                 color: #fff;
-                font-size: 13px;
+                font-size: 14px;
                 font-weight: 500;
                 display: flex;
                 align-items: center;
@@ -489,7 +489,7 @@
 
       .cart-invalid-text {
         color: var(--cart-text-3) !important;
-        font-size: 13px;
+        font-size: 14px;
         display: inline-flex;
         align-items: center;
         height: 32px;
@@ -625,22 +625,22 @@
 
     .price {
       color: var(--cart-text-4);
-      font-size: 13px;
+      font-size: 14px;
       text-decoration: line-through;
 
       .util {
         margin-right: 0 !important;
-        font-size: 13px;
+        font-size: 14px;
       }
 
-      .num { font-size: 13px; font-weight: 400; }
-      .decimal { font-size: 13px; font-weight: 400; padding-top: 0; }
+      .num { font-size: 14px; font-weight: 400; }
+      .decimal { font-size: 14px; font-weight: 400; padding-top: 0; }
     }
   }
 
   /* ---------------- 赠品 ---------------- */
   .gift-box {
-    font-size: 13px;
+    font-size: 14px;
     position: relative;
     margin: 0 24px;
     padding: 14px 0 16px;
@@ -1026,7 +1026,7 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 8px;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 20px;
 
     .lbl {
@@ -1053,7 +1053,7 @@
         color: inherit;
 
         .util { font-size: 12px; font-weight: 500; }
-        .num { font-size: 13px; font-weight: 500; }
+        .num { font-size: 14px; font-weight: 500; }
         .decimal { font-size: 12px; font-weight: 500; padding-top: 0; }
       }
     }
@@ -1065,7 +1065,7 @@
     justify-content: flex-end;
     margin-bottom: 4px;
     padding: 10px 20px 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     white-space: nowrap;
@@ -1309,10 +1309,10 @@
       margin-bottom: 0 !important;
       justify-content: flex-start !important;
 
-      .final-label { font-size: 13px; }
+      .final-label { font-size: 14px; }
 
       .price .num { font-size: 20px; }
-      .price .decimal { font-size: 13px; padding-top: 3px; }
+      .price .decimal { font-size: 14px; padding-top: 3px; }
     }
 
     .settle-discount-toggle {

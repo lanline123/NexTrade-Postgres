@@ -4,7 +4,7 @@
 
 /* ===== /member/comment 评价晒单（面板结构对齐 /member/order/list：pc-order-panel + member-order） ===== */
 .comment-center__consignee {
-  color: var(--ui-text-3, #98a2b3);
+  color: var(--ui-text-3, #475467);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -34,7 +34,7 @@
   align-items: center;
   justify-content: center;
   background: var(--ui-bg-soft, #f2f3f5);
-  color: var(--ui-text-3, #98a2b3);
+  color: var(--ui-text-3, #475467);
   font-size: 12px;
   font-weight: 600;
 }
@@ -44,7 +44,7 @@
   align-items: baseline;
   gap: 6px;
   flex-shrink: 0;
-  color: var(--ui-text-3, #98a2b3);
+  color: var(--ui-text-3, #475467);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -85,7 +85,7 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 8px;
-  color: var(--ui-text-3, #98a2b3);
+  color: var(--ui-text-3, #475467);
   font-size: 12px;
 }
 
@@ -136,7 +136,7 @@
 
 .comment-list__reply small {
   margin-left: 8px;
-  color: var(--ui-text-3, #98a2b3);
+  color: var(--ui-text-3, #475467);
   font-size: 12px;
 }
 

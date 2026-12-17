@@ -119,15 +119,15 @@
 /* 顶部：面包屑 + 分享 */
 .pdp__top {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 40px; margin-bottom: 16px; color: #667085; font-size: 13px;
+  gap: 40px; margin-bottom: 16px; color: #475467; font-size: 13px;
 }
 .pdp__crumb { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pdp__crumb a { color: #667085; text-decoration: none; }
+.pdp__crumb a { color: #475467; text-decoration: none; }
 .pdp__crumb a:hover { color: var(--pc-primary, #165dff); }
 .pdp__crumb span:last-child { color: #101828; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdp__share { display: flex; flex-shrink: 0; align-items: center; gap: 14px; }
 .pdp__share-title { padding-left: 14px; border-left: 1px solid #eaecf0; }
-.pdp__share button { border: 0; background: transparent; color: #667085; font-size: 13px; cursor: pointer; }
+.pdp__share button { border: 0; background: transparent; color: #475467; font-size: 13px; cursor: pointer; }
 .pdp__share button:hover { color: var(--pc-primary, #165dff); }
 
 /* 店铺卡（Semi 卡片风格） */
@@ -136,7 +136,7 @@
 .pdp__shop-logo img { width: 100%; height: 100%; object-fit: cover; }
 .pdp__shop-info { flex: 1; min-width: 0; }
 .pdp__shop-name { display: flex; align-items: center; gap: 8px; color: #101828; font-size: 15px; }
-.pdp__shop-meta { margin-top: 4px; color: #98a2b3; font-size: 12px; }
+.pdp__shop-meta { margin-top: 4px; color: #475467; font-size: 12px; }
 .pdp__shop-actions { flex: 0 0 auto; }
 
 /* 主体网格（默认跨境：752 + 496，Tab 归左栏） */
@@ -423,9 +423,9 @@
   border-radius: 6px;
   background: #f5f6fa;
 }
-.pdp-price__label { color: #667085; font-size: 13px; }
+.pdp-price__label { color: #475467; font-size: 13px; }
 .pdp-price__value { color: var(--pc-primary, #1677ff); font-size: 24px; font-weight: 700; line-height: 1; }
-.pdp-price__origin { color: #98a2b3; font-size: 13px; }
+.pdp-price__origin { color: #475467; font-size: 13px; }
 
 .pdp-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .pdp-pill {
@@ -437,14 +437,14 @@
   font-size: 12px;
   line-height: 20px;
 }
-.pdp-pill__more { color: #667085; font-size: 12px; text-decoration: none; }
+.pdp-pill__more { color: #475467; font-size: 12px; text-decoration: none; }
 .pdp-pill__more:hover { color: var(--pc-primary, #1677ff); }
 
-.pdp-sales { margin-bottom: 14px; color: #667085; font-size: 13px; }
+.pdp-sales { margin-bottom: 14px; color: #475467; font-size: 13px; }
 .pdp-sales b { color: #101828; font-weight: 600; }
 
 .pdp-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; }
-.pdp-qty__label { color: #667085; font-size: 13px; }
+.pdp-qty__label { color: #475467; font-size: 13px; }
 .pdp-stepper { display: inline-flex; align-items: center; border: 1px solid #d0d5dd; border-radius: 6px; overflow: hidden; }
 .pdp-stepper button {
   width: 34px; height: 34px; border: 0; background: #fff; color: #344054;
@@ -456,7 +456,7 @@
   width: 52px; height: 34px; border: 0; border-left: 1px solid #eaecf0; border-right: 1px solid #eaecf0;
   text-align: center; font-size: 14px; color: #101828; outline: none;
 }
-.pdp-qty__stock { color: #98a2b3; font-size: 12px; }
+.pdp-qty__stock { color: #475467; font-size: 12px; }
 
 .pdp-accordion { margin-top: 14px; border-top: 1px solid #f2f4f7; }
 .pdp-accordion__row { border-bottom: 1px solid #f2f4f7; }
@@ -465,8 +465,8 @@
   width: 100%; padding: 13px 0; border: 0; background: transparent;
   color: #101828; font-size: 14px; cursor: pointer;
 }
-.pdp-accordion__row > button i { color: #98a2b3; font-style: normal; font-size: 12px; }
-.pdp-accordion__row p { margin: 0 0 12px; color: #667085; font-size: 13px; line-height: 1.7; }
+.pdp-accordion__row > button i { color: #475467; font-style: normal; font-size: 12px; }
+.pdp-accordion__row p { margin: 0 0 12px; color: #475467; font-size: 13px; line-height: 1.7; }
 
 /* 店铺头药丸按钮 */
 .pdp__shop-actions .semi-button { border-radius: 6px; }

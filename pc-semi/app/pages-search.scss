@@ -70,7 +70,7 @@
 }
 .pc-list-head h1 { font-size: 22px; font-weight: 700; color: #101828; }
 
-.pc-search-tabs a, .pc-search-tabs button { padding-bottom: 10px; color: #667085; font-size: 15px; }
+.pc-search-tabs a, .pc-search-tabs button { padding-bottom: 10px; color: #475467; font-size: 15px; }
 .pc-search-tabs a.is-active, .pc-search-tabs button.is-active { color: #101828; font-weight: 600; border-bottom: 2px solid var(--pc-primary, #1456f0); }
 
 .pc-search-filter-row {
@@ -79,7 +79,7 @@
   gap: 12px;
   padding: 10px 0;
 }
-.pc-search-filter-row__label { color: #98a2b3; font-size: 13px; line-height: 24px; }
+.pc-search-filter-row__label { color: #475467; font-size: 13px; line-height: 24px; }
 .pc-search-filter-row__values { display: flex; flex-wrap: wrap; gap: 8px; }
 .pc-search-filter-row__values a {
   padding: 2px 12px;
@@ -174,7 +174,7 @@
   width: 28px; height: 28px;
   border: 0; border-radius: 6px;
   background: transparent;
-  color: #667085;
+  color: #475467;
   font-size: 20px; line-height: 1;
   cursor: pointer;
   &:hover { background: var(--ui-bg-soft); }
@@ -224,7 +224,7 @@
   font-size: 13px;
   cursor: pointer;
 }
-.pc-search-filter-panel__empty { padding: 32px 0; color: #98a2b3; font-size: 13px; text-align: center; }
+.pc-search-filter-panel__empty { padding: 32px 0; color: #475467; font-size: 13px; text-align: center; }
 .pc-search-filter-panel__footer { padding: 14px 20px; border-top: 1px solid var(--ui-border); }
 .pc-search-filter-panel__reset {
   display: block;
@@ -238,7 +238,7 @@
   text-align: center;
   text-decoration: none;
   line-height: 34px;
-  &.is-disabled { color: #98a2b3; pointer-events: none; }
+  &.is-disabled { color: #475467; pointer-events: none; }
 }
 
 .pc-search-price-form { display: flex; align-items: center; gap: 8px; }

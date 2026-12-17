@@ -78,7 +78,7 @@
     gap: 10px;
     min-width: 300px;
     justify-content: flex-end;
-    font-size: 13px;
+    font-size: 14px;
     color: #4e5969;
   }
 
@@ -244,7 +244,7 @@
     padding: 0;
     border: 0;
     background: none;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--general);
     cursor: pointer;
 
@@ -260,7 +260,7 @@
     border-radius: 6px;
     background: color-mix(in srgb, #e5484d 10%, #ffffff);
     color: #e5484d;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
   }
 
@@ -270,7 +270,7 @@
     flex-wrap: wrap;
     gap: 4px;
     margin-top: 18px;
-    font-size: 13px;
+    font-size: 14px;
     color: #4e5969;
   }
 
@@ -345,7 +345,7 @@
   .login-glass__forgot {
     margin-top: 14px;
     text-align: right;
-    font-size: 13px;
+    font-size: 14px;
 
     a {
       color: #4e5969;
@@ -362,7 +362,7 @@
     align-items: center;
     gap: 16px;
     margin-top: 30px;
-    font-size: 13px;
+    font-size: 14px;
     color: #6b7684;
 
     &::before,
@@ -416,7 +416,7 @@
       border: 1px solid rgba(255, 255, 255, 0.75);
       border-radius: 6px;
       background: rgba(255, 255, 255, 0.55);
-      font-size: 13px;
+      font-size: 14px;
       color: #4e5969;
       cursor: pointer;
       transition: border-color 0.2s, color 0.2s;
@@ -533,7 +533,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: #6b7280;
 }
 
@@ -585,7 +585,7 @@
 
 .login-card__qr-sub {
   margin: 0 0 18px;
-  font-size: 13px;
+  font-size: 14px;
   color: #9aa1ab;
 }
 
@@ -607,7 +607,7 @@
 }
 
 .login-card__qr-empty {
-  font-size: 13px;
+  font-size: 14px;
   color: #9aa1ab;
 }
 
@@ -721,7 +721,7 @@
 }
 
 .login-card__error {
-  font-size: 13px;
+  font-size: 14px;
   color: #e5484d;
   background: #fdf1f1;
   border-radius: 6px;
@@ -801,7 +801,7 @@
   border: 0;
   border-radius: 0;
   background: none;
-  font-size: 13px;
+  font-size: 14px;
   color: #4b5563;
   cursor: pointer;
 }
@@ -815,7 +815,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: 13px;
+  font-size: 14px;
   color: #4b5563;
   cursor: pointer;
   white-space: nowrap;
@@ -841,7 +841,7 @@
 .login-card__links {
   display: flex;
   gap: 16px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .login-card__links a {
@@ -879,7 +879,7 @@
   justify-content: center;
   border: 1px solid #eceef0;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: #9aa1ab;
 }
 

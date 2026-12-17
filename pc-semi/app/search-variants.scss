@@ -25,7 +25,7 @@
   border-bottom: 1px solid #f0f0f0;
 
   h3 { margin: 0; font-size: 16px; }
-  a { color: #98a2b3; font-size: 12px; }
+  a { color: #475467; font-size: 12px; }
 }
 
 .pc-search-side-block {
@@ -53,7 +53,7 @@
     &.is-active { border-color: var(--pc-primary, #ff4d4f); color: var(--pc-primary, #ff4d4f); background: #fff5f5; }
   }
 
-  em { margin-right: 4px; color: #98a2b3; font-style: normal; }
+  em { margin-right: 4px; color: #475467; font-style: normal; }
 }
 
 .pc-search-side-price {
@@ -101,7 +101,7 @@
   font-size: 12px;
 }
 
-.pc-search-selected__label { color: #667085; }
+.pc-search-selected__label { color: #475467; }
 .pc-search-selected__chip {
   padding: 3px 10px;
   border: 0;
@@ -110,7 +110,7 @@
   color: #d92d20;
   i { margin-left: 6px; font-style: normal; }
 }
-.pc-search-selected__clear { color: #98a2b3; }
+.pc-search-selected__clear { color: #475467; }
 
 .pc-search-variant-sort .pc-search-price-form {
   display: flex;
@@ -165,7 +165,7 @@
   border-radius: 6px;
   background: #fff;
   font-size: 12px;
-  color: #667085;
+  color: #475467;
 }
 
 .pc-search-modern-pager {
@@ -214,7 +214,7 @@
       padding: 3px 10px;
       border-radius: 999px;
       background: rgba(var(--general-rgb, 101, 196, 170), 0.1);
-      color: #667085;
+      color: #475467;
       font-size: 12px;
       line-height: 18px;
 
@@ -464,7 +464,7 @@
         &:focus { border-color: var(--general, var(--pc-primary, #ff4d4f)); outline: none; }
       }
 
-      em, span { color: #98a2b3; font-size: 12px; }
+      em, span { color: #475467; font-size: 12px; }
 
       button {
         height: 30px;
@@ -492,7 +492,7 @@
     .ccs-productsNO {
       display: flex;
       align-items: center;
-      color: #667085;
+      color: #475467;
       font-size: 13px;
 
       em { margin: 0 3px; color: var(--general, var(--pc-primary, #ff4d4f)); font-style: normal; font-weight: 700; }
@@ -501,7 +501,7 @@
     .ccs-pageInfo {
       display: flex;
       align-items: center;
-      color: #667085;
+      color: #475467;
 
       .ccs-page_number { padding-right: 4px; font-size: 13px; }
       .ccs-page-btn {
@@ -558,7 +558,7 @@
   text-align: center;
 
   h1 { margin: 0 0 10px; font-size: 30px; }
-  p { margin: 0; color: #667085; }
+  p { margin: 0; color: #475467; }
 }
 
 .legacy-home__nav {

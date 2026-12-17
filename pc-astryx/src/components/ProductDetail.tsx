@@ -56,7 +56,7 @@ export default function ProductDetail({ data }: { data: any }) {
           <img src={pics[pic]?.picUrl || pics[pic]?.picThumb || ''} alt={item.productName} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12, background: '#fafafa' }} />
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             {pics.slice(0, 6).map((p: any, i: number) => (
-              <img key={i} src={p.picThumb || p.picUrl} alt="" onClick={() => setPic(i)}
+              <img key={i} src={p.picThumb || p.picUrl} alt="" onMouseEnter={() => setPic(i)} onClick={() => setPic(i)}
                 style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, cursor: 'pointer', outline: i === pic ? '2px solid var(--pc2-brand)' : 'none' }} />
             ))}
           </div>

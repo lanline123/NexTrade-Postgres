@@ -1222,6 +1222,11 @@ export default function ProductDetailClient({
             key={pic.picId || index}
             type="button"
             className={index === activeImage && !skuPic && playingVideo < 0 ? 'is-active' : ''}
+            onMouseEnter={() => {
+              setSkuPic('');
+              setActiveImage(index);
+              setPlayingVideo(-1);
+            }}
             onClick={() => {
               setSkuPic('');
               setActiveImage(index);
@@ -1236,6 +1241,7 @@ export default function ProductDetailClient({
             key={`video-${index}`}
             type="button"
             className={playingVideo === index ? 'is-active' : ''}
+            onMouseEnter={() => setPlayingVideo(index)}
             onClick={() => setPlayingVideo(index)}
           >
             <img src={video.videoCover || pictures[0]?.picThumb || ''} alt={t('商品视频')} />
