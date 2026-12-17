@@ -360,7 +360,10 @@
 }
 .dec-shell-root .dec-settings-panel .ad-tabs { gap: 6px; padding: 0 12px; }
 .dec-shell-root .dec-settings-panel .ad-tabs > button {
-    flex: 1 1 auto;
+    /* 页签等宽固定槽位：基底 0 不按内容宽，选中加粗只改字重不改槽宽，
+       点击切签各页签位置不动（原 flex:1 1 auto 基底=内容宽，选中变宽挤移邻签，
+       商品分组四签最明显）；两端共用，H5 三签同受益。 */
+    flex: 1 1 0;
     padding: 12px 3px;
     min-width: 0;
     overflow-wrap: anywhere;

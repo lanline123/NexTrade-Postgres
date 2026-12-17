@@ -686,6 +686,9 @@
   min-width: 392px;
   background: #f7f9fc;
   border-left: 1px solid var(--dec-editor-border);
+  /* 滚动槽常驻预留：各页签内容高度不同，滚动条出现/消失不再让整栏宽跳 8px、
+     页签跟着横移（与页签等宽槽位同为切签位置固定的两半）。 */
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #d5dce8 transparent;
 }
