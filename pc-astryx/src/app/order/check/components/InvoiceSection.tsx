@@ -1,4 +1,5 @@
 'use client';
+import type { CSSProperties } from 'react';
 
 // 发票区：摘要行 + 修改弹窗。
 // invoiceType 0 不开 / 1 电子普通 / 2 增值税专用（须 user/invoice/getStatus 资质，未通过禁用）；

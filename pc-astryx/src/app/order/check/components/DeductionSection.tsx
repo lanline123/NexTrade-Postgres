@@ -1,4 +1,5 @@
 'use client';
+import type { CSSProperties } from 'react';
 
 // 抵扣区：积分 / 余额 / 账期 / 礼品卡。
 // 语义对齐 pc-semi：积分输入失焦（或回车）提交重算、上限 availablePoints；
