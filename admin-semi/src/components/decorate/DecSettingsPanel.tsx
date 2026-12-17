@@ -8,6 +8,7 @@
  */
 import type { ReactNode } from "react";
 import "./editor-shell.css";
+import "./inspector.css";
 
 export interface DecSettingsTab {
     key: string;
@@ -49,7 +50,7 @@ export default function DecSettingsPanel({
                 {extra}
             </div>
             {tabs && tabs.length > 0 ? (
-                <div className="settings-tabs-nav" role="tablist" aria-label={typeof title === "string" ? title : undefined}>
+                <div className="ad-tabs settings-tabs-nav" role="tablist" aria-label={typeof title === "string" ? title : undefined}>
                     {tabs.map((tab, index) => (
                         <button
                             type="button"

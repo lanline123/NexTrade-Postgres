@@ -74,17 +74,8 @@
   .h5-editor-shell .dec-shell__canvas { min-width: 340px; }
 }
 
-/* H5 工作区的工具和模块库不参与手机预览缩放。 */
-.dec-shell-root.h5-editor-shell {
-  --studio-blue: var(--primary, #2467ef);
-  --studio-soft: color-mix(in srgb, var(--studio-blue) 7%, white);
-  --studio-line: #e4e9f1;
-}
-.h5-editor-shell .dec-editor-topbar {
-  background: white;
-  border-bottom: 1px solid var(--studio-line);
-  box-shadow: 0 2px 12px #1c365309;
-}
+/* Studio 共享样式（顶栏/画布点阵/模块库卡片）已上收 components/decorate/editor-shell.css，
+   与 PC 编辑器共用；此处只留 H5 专属（顶栏内部结构/视图工具条/设备框）。 */
 .h5-editor-shell .dec-editor-topbar .decorate-topbar-con { padding-inline: 18px; gap: 12px; }
 .h5-editor-shell .dec-editor-topbar .topbar-btn-group { display: flex; align-items: center; gap: 6px; }
 .h5-editor-shell .dec-editor-topbar .topbar-btn-group button,
@@ -114,9 +105,6 @@
 }
 .h5-editor-shell .dec-editor-topbar button:disabled { opacity: .45; cursor: not-allowed; }
 .h5-editor-shell .dec-editor-topbar .dec-topbar-btn-primary:hover:not(:disabled) { filter: brightness(.93); }
-.dec-shell-root.h5-editor-shell .dec-shell__canvas {
-  background: radial-gradient(#d7dfeb 0.9px, transparent 1px) center / 18px 18px, #f2f5fa;
-}
 .h5-editor-root .h5-editor-shell .decorate-page-wrap { background: transparent; }
 .h5-editor-shell .h5-view-tools {
   width: fit-content;
@@ -134,24 +122,4 @@
 .h5-editor-shell .h5-view-tools :is(select,button):hover,
 .h5-editor-shell .h5-view-tools button[aria-pressed=true] { background: var(--studio-soft); color: var(--studio-blue); }
 .h5-editor-shell .h5-device .decorate-page-window { box-shadow: 0 10px 34px #19365f18, 0 0 0 1px #dce2ec; }
-.h5-editor-shell .dec-shell__lib .dec-lib__head { width: calc(100% - 24px); box-sizing: border-box; margin-inline: 12px; border-radius: 8px; background: #f5f7fb; }
-.h5-editor-shell .dec-shell__lib .dec-lib__list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 10px 12px 16px; gap: 7px; }
-.h5-editor-shell .dec-shell__lib .dec-lib__item {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--studio-line);
-  border-radius: 10px;
-  padding: 9px 2px;
-  background: white;
-}
-.h5-editor-shell .dec-shell__lib .dec-lib__content { white-space: normal; height: auto; overflow-wrap: anywhere; line-height: 17px; }
-.h5-editor-shell .dec-shell__lib .dec-lib__item:is(:hover,:focus-visible) {
-  background: var(--studio-soft);
-  border-color: var(--studio-blue);
-  box-shadow: 0 3px 8px #152e5a10;
-}
-.h5-editor-shell .dec-shell__lib .dec-lib__search input { border-radius: 9px; }
 .h5-editor-shell .module-operate .module-operate-item { border-radius: 7px; }
-@media (max-width: 1150px) {
-  .h5-editor-shell .dec-shell__lib .dec-lib__list { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}

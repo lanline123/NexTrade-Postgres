@@ -1,5 +1,4 @@
 import { ChoiceGroup } from "./ChoiceGroup";
-import { type ReactNode } from "react";
 import { InputNumber, Slider, Switch } from "@douyinfe/semi-ui";
 import { IconRefresh2 } from "@douyinfe/semi-icons";
 import { useI18n } from "../../../i18n";
@@ -14,15 +13,7 @@ import AlphaColorInput from "../../../components/AlphaColorInput";
 type Data = Record<string, any>;
 type Props = { data: Data; onChange: (patch: Data) => void };
 
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children?: ReactNode }) {
-    const { t } = useI18n();
-    return (
-        <section className="ad-section">
-            <header><h4>{t(title)}</h4>{action}</header>
-            {children}
-        </section>
-    );
-}
+export { Section } from "../../../components/decorate/Section";
 
 export function Choices({ data, onChange, field, label, options, icons }: Props & {
     field: string; label: string; options: string[]; icons?: string[];

@@ -81,6 +81,7 @@ import EditorLocaleSwitch from '../components/decorate/EditorLocaleSwitch';
 import { ensureFontCss, resolveFontForLocale, type FontSettingsConfig } from '../fontRegistry';
 import LibraryPanel from '../components/decorate/LibraryPanel';
 import DecSettingsPanel from '../components/decorate/DecSettingsPanel';
+import { Section } from '../components/decorate/Section';
 import ViewGridList from '@icon-park/react/es/icons/ViewGridList';
 import Local from '@icon-park/react/es/icons/Local';
 import './decorate-editor.css';
@@ -168,7 +169,13 @@ const HISTORY_COALESCE_MS = 800;
  * 产生新的组件类型，React 会整棵卸载重挂其子树——输入框打字时逐字丢焦点/丢字
  * （v46 验收发现的页面设置/头部设置丢字问题即此）。 */
 const SettingsCard = ({ children }: { children: ReactNode }) => (
-  <div style={{ background: '#fff', margin: 12, border: '1px solid #eaecf0', borderRadius: 6, padding: 16 }}>{children}</div>
+  <div className="dec-settings-scope dec-settings-panel">
+    <div className="ad-inspector">
+      <div className="ad-content">
+        <section className="ad-section">{children}</section>
+      </div>
+    </div>
+  </div>
 );
 
 export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEditorProps) {
@@ -1005,7 +1012,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       )}
     >
         {/* 中间画布：1600px 整页窗口，模块按前台首页容器分区渲染（通栏/容器内） */}
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minWidth: 0, background: '#eef1f6' }}>
+        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <div ref={canvasViewportRef} className="pc-decorate-canvas-viewport" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 0 60px', position: 'relative' }}>
               {/* 1600px 整页窗口（等比缩放到容器宽度，背景取页面设置）。
@@ -3478,42 +3485,6 @@ function ModuleSettingsPanel({
     : def.settings;
   const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'buyBtnStyle']);
   const contentTabLabel = def.type === 'pc-product-group' ? t('商品设置') : '内容设置';
-  const SECTION_LEVELS: Record<string, 1 | 2> = {
-    // 模块级 / 内容级 / 扩展级
-    '内容设置': 1,
-    '标题设置': 1,
-    '商品设置': 1,
-    '选择布局': 1,
-    '添加图片': 1,
-    '添加导航项': 1,
-    '添加轮播图片': 1,
-    '添加分组Banner轮播大图': 1,
-    '外边距': 1,
-    '容器设置': 1,
-    '商品颜色设置': 1,
-    '分组标题设置': 1,
-    '模块样式设置': 1,
-    '内容区样式设置': 1,
-    // 营销通栏一级区
-    '左侧分类导航': 1,
-    '中间焦点区': 1,
-    '右侧会员卡': 1,
-    '快捷入口区': 1,
-    '整体样式': 1,
-    // 二级子分组
-    '轮播广告': 2,
-    '推荐卡位': 2,
-    '入口列表': 2,
-    '商品参数设置': 2,
-    '参数设置': 2,
-    '样式设置': 2,
-    '图标设置': 2,
-    '布局设置': 2,
-    '购买按钮': 2,
-  };
-  const sectionClass = (name: string) => (
-    `dec-edit-title-box${SECTION_LEVELS[name] === 1 ? ' dec-edit-title-box--primary' : ' dec-edit-title-box--secondary'}`
-  );
   const EXTEND_TITLES: Record<string, string> = {
     // pc-banner2：原版为「外边距」，新增「组件高度」后改「容器设置」（与分类导航3 同款，组件高度在标题下第一项）
     'pc-banner2': '容器设置',
@@ -3576,19 +3547,27 @@ function ModuleSettingsPanel({
         </Popconfirm>
       ) : undefined}
     >
-      <div className="pc-module-settings__body">
-        {tabbed && activeTab === 'extend' && extendTitle && (
-          <div className={sectionClass(extendTitle)}><div className="title">{t(extendTitle)}</div></div>
-        )}
-        {((tabbed && activeTab === 'content') || !tabbed) && contentTitle && (
-          <div className={sectionClass(contentTitle)}><div className="title">{t(contentTitle)}</div></div>
-        )}
-        {def.note && <div className="dec-edit-group-desc" style={{ padding: '0 16px 8px' }}>{t(def.note)}</div>}
-        {visibleSettings.length === 0 && <div className="dec-edit-group-desc" style={{ padding: '12px 16px' }}>{t('该模块无可配置项')}</div>}
+      <div className="ad-inspector">
+        <div className="ad-content">
+        {def.note && <p className="ad-hint" style={{ margin: 0 }}>{t(def.note)}</p>}
+        {visibleSettings.length === 0 && <p className="ad-hint" style={{ margin: 0 }}>{t('该模块无可配置项')}</p>}
         {(() => {
+          // 与 H5 编辑器同口径：字段按 section 收进共享 Section 分组卡，
+          // 不再逐项直出（模块样式等一组字段在一张卡内呈现）。
+          type Group = { title: string | null; nodes: ReactNode[] };
+          const groups: Group[] = [];
+          const pushGroup = (title: string | null) => {
+            const g: Group = { title, nodes: [] };
+            groups.push(g);
+            return g;
+          };
+          let current: Group | null = null;
+          const headTitle = tabbed && activeTab === 'extend' ? extendTitle
+            : ((tabbed && activeTab === 'content') || !tabbed) ? contentTitle : undefined;
+          if (headTitle) current = pushGroup(headTitle);
           let lastSection: string | null = null;
-          return visibleSettings.map((field) => {
-            if (field.showIf && !field.showIf(moduleData)) return null;
+          visibleSettings.forEach((field) => {
+            if (field.showIf && !field.showIf(moduleData)) return;
             let section = isQuickNav && activeTab === 'content' ? quickNavSection(field) : field.section;
             if (def.type === 'pc-image-nav' && field.key === 'picList') {
               section = Number(moduleData.navStyle) === 3 ? tl('添加导航项') : '添加图片';
@@ -3596,49 +3575,49 @@ function ModuleSettingsPanel({
             const sectionList = (field.sections?.length ? field.sections : section ? [section] : [])
               .filter((item) => item !== lastSection);
             if (sectionList.length) lastSection = sectionList[sectionList.length - 1];
-            const showSection = sectionList.length > 0;
             const isSection = field.kind === 'title' || field.kind === 'container';
             if (isSection) {
-              return (
+              const g = field.hideSection ? (current ?? pushGroup(null)) : pushGroup(field.label);
+              current = g;
+              g.nodes.push(
                 <div key={field.key}>
-                  {!field.hideSection && (
-                    <div className={sectionClass(field.label)}><div className="title">{t(field.label)}</div></div>
-                  )}
                   <FieldControl field={field} moduleData={moduleData} onChange={onChange} />
-                  {/* 此前 isSection 分支不渲染 hint，导致 kind:'title' 传的提示（如秒杀「秒杀商品由营销-秒杀决定」）是死参数 */}
                   {fieldHint(field, moduleData) && <div className="dec-edit-group-desc">{t(fieldHint(field, moduleData))}</div>}
-                </div>
+                </div>,
               );
+              return;
             }
             if (field.kind === 'heroCards') {
-              return (
-                <div key={field.key}>
-                  <div className={sectionClass(field.section || field.label)}><div className="title">{t(field.section || field.label)}</div></div>
+              current = pushGroup(field.section || field.label);
+              current.nodes.push(
+                <FieldControl key={field.key} field={field} moduleData={moduleData} onChange={onChange} />,
+              );
+              return;
+            }
+            sectionList.forEach((item) => { current = pushGroup(item); });
+            if (!current) current = pushGroup(null);
+            const block = blockKinds.has(field.kind);
+            current.nodes.push(
+              <div key={field.key} className={`dec-edit-group${block ? ' dec-edit-group-block' : ''}${field.hideLabel ? ' dec-edit-group--nolabel' : ''}`}>
+                {!field.hideLabel && (
+                  <div className="dec-edit-group-title">
+                    <div className="label">{t(field.label)}</div>
+                  </div>
+                )}
+                <div className="dec-edit-group-con">
                   <FieldControl field={field} moduleData={moduleData} onChange={onChange} />
                 </div>
-              );
-            }
-            const block = blockKinds.has(field.kind);
-            return (
-              <div key={field.key}>
-                {sectionList.map((item) => (
-                  <div className={sectionClass(item)} key={item}><div className="title">{t(item)}</div></div>
-                ))}
-                <div className={`dec-edit-group${block ? ' dec-edit-group-block' : ''}${field.hideLabel ? ' dec-edit-group--nolabel' : ''}`}>
-                  {!field.hideLabel && (
-                    <div className="dec-edit-group-title">
-                      <div className="label">{t(field.label)}</div>
-                    </div>
-                  )}
-                  <div className="dec-edit-group-con">
-                    <FieldControl field={field} moduleData={moduleData} onChange={onChange} />
-                  </div>
-                  {fieldHint(field, moduleData) && <div className="dec-edit-group-desc">{t(fieldHint(field, moduleData))}</div>}
-                </div>
-              </div>
+                {fieldHint(field, moduleData) && <div className="dec-edit-group-desc">{t(fieldHint(field, moduleData))}</div>}
+              </div>,
             );
           });
+          return groups
+            .filter((g) => g.nodes.length > 0)
+            .map((g, i) => g.title
+              ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
+              : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
         })()}
+        </div>
       </div>
     </DecSettingsPanel>
   );

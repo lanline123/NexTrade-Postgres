@@ -1,3 +1,9 @@
+## 2026-12-17 PC 编辑器应用 H5 编辑器样式（收敛共享）
+
+- inspector 设置面板样式从 H5 私有目录上收 `components/decorate/inspector.css` 并泛化作用域，DecSettingsPanel 统一引入，H5/PC 共用一份；Section 分组卡抽为共享组件，H5 原入口转出兼容。
+- Studio 工作区样式（顶栏白底、画布点阵底、模块库卡片网格）从 H5 workspace.css 上收共享 editor-shell.css，PC 顶栏按钮/画布窗口同形态；H5 专属设备框/视图工具条保留原处。
+- PC 模块设置按 section 收进共享 Section 分组卡（ad-inspector/ad-content），页签改 H5 的 ad-tabs 下划线形态；页面/头部/登录设置同套分组卡。删除 PC 私有 pc-module-settings 旧样式与共享壳旧胶囊页签，不复制两套。字段与数据口径不变，未部署。
+
 ## 2026-12-17 H5 编辑器右侧分组间距共享统一【原版有·我方改口径】
 
 - 点单卡片右侧栏样式仍拆散、扩展页模块外观与内外间距贴太近：根因是通用 div 成卡规则特异性高于裸行兜底（裸字段逐项成卡），且含裸行时 row-gap 置 0 只补了裸行前间距、分组与分组之间被压到 0。

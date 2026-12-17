@@ -174,52 +174,7 @@
   text-align: left;
 }
 
-/* 页签：胶囊式（32px 高、7px 圆角、#f2f4f7 底，选中主题色底白字） */
-.dec-settings-scope .settings-tabs-nav {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  height: auto;
-  padding: 0 16px 14px;
-  margin-bottom: 0;
-  border-bottom: none;
-  box-shadow: none;
-  background: #fff;
-}
-.dec-settings-scope .settings-tabs-item {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  appearance: none;
-  width: auto;
-  max-width: none;
-  height: 32px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 6px;
-  background: #f2f4f7;
-  color: #475467;
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 32px;
-  text-align: center;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.dec-settings-scope .settings-tabs-item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--semi-color-primary);
-}
-.dec-settings-scope .settings-tabs-item:hover {
-  background: #e9edf3;
-  color: #101828;
-}
-.dec-settings-scope .settings-tabs-item.active {
-  background: var(--semi-color-primary);
-  color: #fff;
-  font-weight: 600;
-}
+/* 页签样式收敛到 inspector.css 的 .ad-tabs（H5 现行下划线页签，两端共用），此处不再另写。 */
 
 /* 分段单选胶囊化（2026-11-19 统一）：Semi RadioGroup type=button（共享
    SegmentedRadio，各模块「显示/不显示」等开关均走它）此前在共享壳内无任何
@@ -325,8 +280,7 @@
 }
 
 /* 内容卡：12px 外距、1px #eaecf0 边框、10px 圆角、白底（PC 口径，H5 已拆出见下） */
-.dec-settings-scope .dec-settings-body,
-.dec-settings-scope .pc-module-settings__body {
+.dec-settings-scope .dec-settings-body {
   margin: 12px;
   padding: 0;
   border: 1px solid #eaecf0;
@@ -1154,3 +1108,45 @@
   font-weight: inherit;
   line-height: inherit;
 }
+
+/* ---------- Studio 工作区样式（H5 编辑器现行口径上收共享，PC 同用） ----------
+   顶栏白底、画布点阵底、左侧模块库卡片网格只在这里定义一份；
+   H5 专属的设备框/视图工具条仍在 decorateEditorH5/styles/workspace.css。 */
+.dec-shell-root {
+  --studio-blue: var(--primary, #2467ef);
+  --studio-soft: color-mix(in srgb, var(--studio-blue) 7%, white);
+  --studio-line: #e4e9f1;
+}
+.dec-shell-root .dec-editor-topbar {
+  background: white;
+  border-bottom: 1px solid var(--studio-line);
+  box-shadow: 0 2px 12px #1c365309;
+}
+.dec-shell-root .dec-shell__canvas {
+  background: radial-gradient(#d7dfeb 0.9px, transparent 1px) center / 18px 18px, #f2f5fa;
+}
+.dec-shell-root .dec-shell__lib .dec-lib__head { width: calc(100% - 24px); box-sizing: border-box; margin-inline: 12px; border-radius: 8px; background: #f5f7fb; }
+.dec-shell-root .dec-shell__lib .dec-lib__list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 10px 12px 16px; gap: 7px; }
+.dec-shell-root .dec-shell__lib .dec-lib__item {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--studio-line);
+  border-radius: 10px;
+  padding: 9px 2px;
+  background: white;
+}
+.dec-shell-root .dec-shell__lib .dec-lib__content { white-space: normal; height: auto; overflow-wrap: anywhere; line-height: 17px; }
+.dec-shell-root .dec-shell__lib .dec-lib__item:is(:hover,:focus-visible) {
+  background: var(--studio-soft);
+  border-color: var(--studio-blue);
+  box-shadow: 0 3px 8px #152e5a10;
+}
+.dec-shell-root .dec-shell__lib .dec-lib__search input { border-radius: 9px; }
+@media (max-width: 1150px) {
+  .dec-shell-root .dec-shell__lib .dec-lib__list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+/* PC 顶栏按钮与 H5 顶栏同形态（34px/圆角 8），主按钮投影 */
+.pc-decorate-editor .pc-decorate-topbar .semi-button { height: 34px; border-radius: 8px; font-weight: 500; }
+.pc-decorate-editor .pc-decorate-topbar .semi-button-primary.semi-button-solid { box-shadow: 0 2px 5px #2057b926; }
+/* PC 画布窗口投影同 H5 设备框 */
+.pc-decorate-editor .pc-decorate-window { box-shadow: 0 10px 34px #19365f18, 0 0 0 1px #dce2ec; }
