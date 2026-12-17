@@ -172,7 +172,7 @@ body {
   padding: 8px 12px;
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -389,7 +389,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .breadcrumb-muted {
@@ -426,7 +426,7 @@ body {
 }
 
 .account-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -565,7 +565,7 @@ body {
 
 .stat-label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .stat-value {
@@ -672,7 +672,7 @@ body {
   border-radius: 6px;
   background: #fbfcfe;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   text-align: left;
 }
@@ -890,7 +890,7 @@ body .semi-modal-content {
   padding: 16px 18px;
   border-radius: 6px;
   background: #f8fafc;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .order-summary > div {
@@ -928,7 +928,7 @@ body .semi-modal-content {
   padding: 6px 14px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -983,7 +983,7 @@ body .semi-modal-content {
 
 .product-form .semi-form-field-label {
   color: #475467;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .product-form .semi-form-field-extra {
@@ -1004,7 +1004,7 @@ body .semi-modal-content {
   padding-top: 6px;
   padding-right: 12px;
   color: #475467;
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
 }
 
@@ -1235,7 +1235,7 @@ body .semi-modal-content {
   padding-top: 6px;
   padding-right: 12px;
   color: #475467;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: var(--form-label-weight);
   text-align: right;
 }
@@ -1418,7 +1418,7 @@ body .semi-modal-content {
 .batch-floating-bar > span {
   color: var(--primary);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .member-detail-metrics {
@@ -1454,7 +1454,7 @@ body .semi-modal-content {
 
 .member-fund-form > label {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .member-fund-row {
@@ -1466,7 +1466,7 @@ body .semi-modal-content {
 .member-fund-row > span:first-child {
   width: 80px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .submenu-dot {
@@ -1546,12 +1546,12 @@ body .semi-modal-content {
 
 .framework-switch-on {
   color: var(--primary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .framework-switch-off {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .category-expand-btn,
@@ -1614,7 +1614,7 @@ body .semi-modal-content {
 
 .tpl-data-title {
   margin-bottom: 10px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1643,7 +1643,7 @@ body .semi-modal-content {
 .app-version-header p {
   margin: 6px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .app-version-form {
@@ -2047,7 +2047,7 @@ body .semi-modal-content {
 .account-form label {
   margin-top: 6px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .rail-item {
@@ -2086,7 +2086,7 @@ body .semi-modal-content {
 .auto-config-field label {
   color: var(--text-secondary);
   text-align: right;
-  font-size: 13px;
+  font-size: 14px;
   word-break: break-word;
 }
 
@@ -2169,7 +2169,7 @@ body .semi-modal-content {
 .auto-config-subgroup h5 {
   margin: 0 0 10px;
   color: #344054;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -2222,7 +2222,7 @@ body .semi-modal-content {
 
 .auto-config-subgroup h5 {
   margin: 0 0 14px;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.01em;
 }
 
@@ -2294,7 +2294,7 @@ body .semi-modal-content {
 
 .auto-config-subgroup .auto-config-field label {
   padding-top: 9px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .auto-config-subgroup .semi-input-wrapper,
@@ -2892,7 +2892,7 @@ body[theme-mode='dark'] .auto-config-field-help {
   gap: 16px;
   padding: 9px 0;
   border-bottom: 1px dashed #f2f4f7;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .order-info-row:last-child {
@@ -2938,7 +2938,7 @@ body[theme-mode='dark'] .auto-config-field-help {
   margin-top: 8px;
   padding: 16px 0 8px;
   border-top: 1px solid #f2f4f7;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .order-detail-summary > div {
@@ -3038,7 +3038,7 @@ body[theme-mode='dark'] .order-detail-summary {
   display: block;
   margin-bottom: 8px;
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .pos-stat-card b {
@@ -3057,7 +3057,7 @@ body[theme-mode='dark'] .order-detail-summary {
 .pos-workbench-tip p {
   margin: 8px 0 0;
   color: var(--text-quaternary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .cashier-list-card {
@@ -3173,7 +3173,7 @@ body[theme-mode='dark'] .order-detail-summary {
   border: 1px dashed #e4e7ec;
   border-radius: 6px;
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -3184,7 +3184,7 @@ body[theme-mode='dark'] .order-detail-summary {
   border-radius: 6px;
   background: var(--semi-color-fill-0);
   color: var(--semi-color-text-1);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .payment-settings-other .semi-radio-group-button {
@@ -3305,7 +3305,7 @@ body[theme-mode='dark'] .order-detail-summary {
   gap: 4px;
 }
 .deliver-order-sn {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-1);
 }
 .deliver-order-sn-main {
@@ -3410,7 +3410,7 @@ body[theme-mode='dark'] .order-detail-summary {
 }
 .deliver-order-form > label {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 .deliver-orders-empty {
   padding: 48px 0;
@@ -3451,7 +3451,7 @@ body[theme-mode='dark'] .order-detail-summary {
   gap: 4px;
 }
 .aftersales-sn {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-1);
 }
 .aftersales-sn-main {
@@ -3546,7 +3546,7 @@ body[theme-mode='dark'] .order-detail-summary {
 }
 .aftersales-form > label {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 .aftersales-muted {
   margin: 0;
@@ -3561,7 +3561,7 @@ body[theme-mode='dark'] .order-detail-summary {
 .aftersales-detail-row {
   display: flex;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .aftersales-detail-row label {
   width: 80px;
@@ -3573,7 +3573,7 @@ body[theme-mode='dark'] .order-detail-summary {
   border-radius: 6px;
   padding: 15px;
   line-height: 24px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .order-export-notice p {
   margin: 0;
@@ -3600,7 +3600,7 @@ body[theme-mode='dark'] .order-detail-summary {
   border-radius: 6px;
   padding: 12px 16px;
   margin-bottom: 16px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .proxy-notice ol {
   margin: 6px 0 0;
@@ -3663,7 +3663,7 @@ body[theme-mode='dark'] .order-detail-summary {
   min-width: 0;
 }
 .proxy-product-cell {
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
 }
 .proxy-checkout-row {
@@ -3763,7 +3763,7 @@ body[theme-mode='dark'] .order-detail-summary {
 }
 .coupon-issue-form > label {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 .coupon-issue-users {
   display: flex;
@@ -3818,7 +3818,7 @@ body[theme-mode='dark'] .order-detail-summary {
   border-radius: 6px;
   padding: 12px 16px;
   margin-bottom: 16px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .batch-notice p {
   margin: 2px 0;
@@ -3878,10 +3878,10 @@ body[theme-mode='dark'] .order-detail-summary {
 .shop-member-form > .shop-member-section > label,
 .auth-settings-field > label {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 .shop-member-state {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-1);
 }
 .shop-member-extra,
@@ -3908,7 +3908,7 @@ body[theme-mode='dark'] .order-detail-summary {
 }
 .kefu-access-field > label {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 .kefu-access-extra {
   margin: 0;
@@ -3922,14 +3922,14 @@ body[theme-mode='dark'] .order-detail-summary {
 }
 .kefu-account-form > label {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .breadcrumb-link {
   background: none;
   border: none;
   padding: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-2);
   cursor: pointer;
   transition: color 0.15s;
@@ -4149,7 +4149,7 @@ body {
   border: 0;
   background: transparent;
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
   color: #1f2329;
   cursor: pointer;
 }
@@ -4159,7 +4159,7 @@ body {
 }
 .topbar-text-btn {
   color: #4e5969 !important;
-  font-size: 13px !important;
+  font-size: 14px !important;
 }
 /* ---- 授权信息弹窗（2026-12-09 现代化重设计：状态头 + 明细卡 + 实例标识块） ---- */
 .licensed-modal {
@@ -4238,7 +4238,7 @@ body {
   justify-content: space-between;
   gap: 24px;
   padding: 11px 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .licensed-row + .licensed-row {
   border-top: 1px solid var(--semi-color-border);
@@ -4281,7 +4281,7 @@ body {
 }
 .licensed-key__label {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-2);
 }
 .licensed-key__box {
@@ -4366,7 +4366,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: #1f2329;
 }
@@ -4411,7 +4411,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 14px;
   color: #1f2329;
 }
 
@@ -4422,7 +4422,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
 /* 消息弹窗懒加载占位（面板 chunk 未到时先出壳） */
 .admin-msg-loading {
   padding: 28px 16px;
-  font-size: 13px;
+  font-size: 14px;
   color: #98a2b3;
   text-align: center;
   box-sizing: border-box;
@@ -4467,7 +4467,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   justify-content: space-between;
   gap: 16px;
   padding: 10px 0;
-  font-size: 13px;
+  font-size: 14px;
   color: #1f2329;
 }
 .voice-setting-left {
@@ -4558,7 +4558,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
 .voice-tip-btn {
   height: 28px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 26px;
   border-radius: 4px;
   border: 1px solid transparent;
@@ -4730,7 +4730,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border-radius: 4px;
   background: transparent;
   color: var(--primary);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: all .2s;
 }
@@ -5141,14 +5141,14 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   gap: 8px;
   margin: 0;
   color: #7b8494;
-  font-size: 13px;
+  font-size: 14px;
 }
 .login-remember input {
   accent-color: #0d9488;
 }
 .login-forgot {
   color: #0d9488;
-  font-size: 13px;
+  font-size: 14px;
 }
 .login-submit {
   height: 52px !important;
@@ -5209,7 +5209,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border: 0;
   background: transparent;
   color: #7b8494;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .login-org-back:hover {
@@ -5281,7 +5281,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border: 1px dashed #e5e9f0;
   border-radius: 6px;
   color: #9aa3b2;
-  font-size: 13px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -5528,7 +5528,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   to { transform: rotate(360deg); }
 }
 .i18n-loading-text {
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.08em;
 }
 
@@ -5656,7 +5656,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border-radius: 6px;
   background: transparent;
   color: #646a73;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: all 0.18s ease;
 }
@@ -5721,7 +5721,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border-radius: 6px;
   background: #fff;
   color: #1f2329;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .settings-preview-card--media img {
@@ -5855,7 +5855,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
 .auto-config-field > label {
   padding-top: 8px;
   color: var(--text-quaternary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 18px;
   text-align: left;
@@ -6146,7 +6146,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* 字段标签：提升字号与对比度 */
@@ -6290,7 +6290,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
 }
 .third-party-sheet .pmo-form-label {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
   white-space: normal;
 }
@@ -6494,7 +6494,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border-radius: 6px;
   background: var(--primary-soft);
   line-height: 1.7;
-  font-size: 13px;
+  font-size: 14px;
 }
 .store-map-page__detail-name {
   font-weight: 600;
@@ -6540,7 +6540,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   padding-top: 12px;
   border-top: 1px solid #eef1f5;
   line-height: 1.8;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 
@@ -6628,7 +6628,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border-bottom: 1px solid #f0f2f5;
   background: #fff;
   color: #344054;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-align: center;
 }
@@ -6855,7 +6855,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   padding: 14px;
   border-bottom: 1px solid #f2f4f7;
   color: #475467;
-  font-size: 13px;
+  font-size: 14px;
 }
 .wx-reply-page .semi-table-tbody .semi-table-row-cell:first-child {
   padding-left: 20px;
@@ -6873,7 +6873,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   padding: 48px 0;
   background: #fbfcfd;
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: 14px;
 }
 .wx-reply-page .semi-page {
   margin-top: 16px;
@@ -6893,7 +6893,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border-bottom: 1px solid #e4e7ec !important;
   background: #f2f4f7 !important;
   color: #344054;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -7205,7 +7205,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   background: #f8fafc;
   border-bottom: 1px solid #f0f2f5;
   color: #344054;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 .pc-login-settings__section::before {
@@ -7263,7 +7263,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border: 1px dashed #cbd5e1;
   border-radius: 6px;
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .pc-login-preview__welcome {
@@ -7686,7 +7686,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   height: 64px;
   margin: 0 auto;
   color: #6b7280;
-  font-size: 13px;
+  font-size: 14px;
 }
 .dec-login-current__brand img {
   display: block;
@@ -7739,7 +7739,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
 .dec-login-current__qr p {
   margin: 0 0 18px;
   color: #9aa1ab;
-  font-size: 13px;
+  font-size: 14px;
 }
 .dec-login-current__qr small {
   margin-top: 14px;
@@ -7755,7 +7755,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   border: 1px solid #eceef0;
   border-radius: 6px;
   color: #9aa1ab;
-  font-size: 13px;
+  font-size: 14px;
 }
 .dec-login-current__main {
   flex: 0 0 510px;
@@ -7819,7 +7819,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   gap: 16px;
   margin-top: 24px;
   color: #6b7280;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ============================== 客服设置（对齐旧版 ServiceSettings.vue） ============================== */
@@ -8138,7 +8138,7 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
   background: var(--semi-color-fill-0);
   border-radius: 6px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-0);
 }
 
@@ -8296,7 +8296,7 @@ body[theme-mode='dark'] .kefu-setting-actions {
   justify-content: space-between;
   align-items: baseline;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .kefu-conversation-title {
@@ -8400,7 +8400,7 @@ body[theme-mode='dark'] .kefu-setting-actions {
   background: var(--semi-color-fill-0);
   border-radius: 6px;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   word-break: break-word;
 }
@@ -8564,7 +8564,7 @@ body[theme-mode='dark'] .kefu-setting-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -8746,13 +8746,13 @@ body[theme-mode='dark'] .kefu-setting-actions {
   flex-shrink: 0;
   padding-top: 6px;
   color: var(--semi-color-text-2);
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
 }
 
 .shop-team-row > span {
   padding-top: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ============================== 发送人群圈选 ============================== */
@@ -8788,7 +8788,7 @@ body[theme-mode='dark'] .kefu-setting-actions {
 .sku-picker-meta {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ============================== 代客下单规格弹窗 / 拼团商品 ============================== */
@@ -9049,7 +9049,7 @@ body[theme-mode='dark'] .kefu-setting-actions {
   cursor: pointer;
   &:hover { background: var(--ui-bg-soft); }
 }
-.pc-verify__loading { padding: 60px 0; color: var(--text-tertiary); font-size: 13px; text-align: center; }
+.pc-verify__loading { padding: 60px 0; color: var(--text-tertiary); font-size: 14px; text-align: center; }
 .pc-verify__canvas {
   position: relative;
   overflow: hidden;
@@ -9126,7 +9126,7 @@ body[theme-mode='dark'] .kefu-setting-actions {
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: 14px;
   text-align: center;
   pointer-events: none;
 }
@@ -9163,7 +9163,7 @@ body.pc-verify-dragging, body.pc-verify-dragging * { cursor: grabbing !important
 }
 
 .ai-channel-section-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--semi-color-text-0);
   margin-bottom: 12px;
@@ -9838,4 +9838,52 @@ html[data-bg-translucent='on'] body:not([theme-mode='dark']) .app-shell.layout-d
     backdrop-filter: none;
     background: rgba(255, 255, 255, 0.96);
   }
+}
+
+/* ===== Admin 尺寸对齐原版（2026-12-17，用户批准按建议调整）=====
+判断：整体偏小非缩放（基准同为 14px），主因按钮 small 档占比 46%
+（原版 7%）、13px 正文偏多、卡片内边距紧、次级文字浅。
+收敛在共享层一处，不逐处改 568 个 size="small" 调用点：
+small 按钮/InputNumber 升 default 档（32px 高/14px 字）；
+真紧凑场景保留 small——表格行内操作、装修编辑器壳内控件。
+12px 为辅助档（原版亦大量使用）保留，13px 正文已全升 14px。 */
+.semi-button-small {
+height: 32px;
+min-height: 32px;
+padding-left: 16px;
+padding-right: 16px;
+font-size: 14px;
+}
+.semi-input-number-small {
+height: 32px;
+font-size: 14px;
+}
+.semi-table .semi-button-small,
+.dec-shell-root .semi-button-small,
+.dec-shell .semi-button-small {
+height: 24px;
+min-height: 24px;
+padding-left: 12px;
+padding-right: 12px;
+font-size: 12px;
+}
+.semi-table .semi-input-number-small,
+.dec-shell-root .semi-input-number-small,
+.dec-shell .semi-input-number-small {
+height: 24px;
+font-size: 12px;
+}
+/* 卡片内边距对齐原版内容卡 20px 24px 24px（table-card/chart-card
+等高特异性专属规则不受影响，保持各自密度） */
+.semi-card-header {
+  padding: 16px 24px;
+}
+.semi-card-body {
+  padding: 20px 24px 24px;
+}
+/* 次级文字加深（原版 secondary 为 rgba(0,0,0,.88) 近主文字；
+我方保留层级但加深一档，深色模式不覆盖） */
+body:not([theme-mode='dark']) {
+--semi-color-text-2: rgba(0, 0, 0, 0.72);
+--semi-color-text-3: rgba(0, 0, 0, 0.55);
 }
