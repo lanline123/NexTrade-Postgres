@@ -436,7 +436,6 @@ export const pcHomeHeroDefaults: AnyRecord = {
     backgroundColor: '',
   },
   left: {
-    title: '全部商品分类',
     showCount: 11,
     categories: demoCategories,
     backgroundColor: '#ffffff',
@@ -457,7 +456,7 @@ export const pcHomeHeroDefaults: AnyRecord = {
     userCardGradientColorB: '#FCF9F8',
     userCardGradientType: 'upDown',
     premiumMember: {
-      show: false,
+      show: 0,
       title: '会员',
       description: '',
       link: { path: 'base', label: '权益卡中心', name: '权益卡中心', link: 'member/premiumMember/index' },
@@ -1075,7 +1074,7 @@ export default function PcHomeHeroPreview({ data }: { data: Record<string, any> 
         {/* ==================== 右：会员卡 + 店铺街 ==================== */}
         <section className="dec-pc-home-hero__right">
           <div className="dec-pc-home-hero__panel dec-pc-home-hero__user-card">
-            {premiumMember.show === true ? (
+            {(premiumMember.show === true || Number(premiumMember.show) === 1) ? (
               <a
                 className={`dec-pc-home-hero__premium-member${
                   premiumMember.description ? '' : ' is-title-only'

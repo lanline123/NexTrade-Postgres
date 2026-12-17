@@ -16,11 +16,11 @@ const def: ModuleDef = {
   }),
   settings: [
     { kind: 'squareTemplate', key: 'picType', label: '选择模板', section: '选择布局' },
-    { kind: 'picList', key: 'picList', label: '添加图片', section: '添加图片', squareSlot: true,
+    { kind: 'picList', key: 'picList', label: '添加图片', section: '添加图片', hideLabel: true, squareSlot: true,
       // 原版：格子数量由布局决定（固定 2/3/4 张），标题处展示"固定 N 张"
       hintFor: (m) => `固定 ${({ 1: 2, 2: 3, 3: 4, 4: 4, 5: 3, 6: 4, 7: 3 } as Record<number, number>)[Number(m.picType)] ?? 2} 张（先选模板确定格子数量）`,
       picMaxFor: (m) => ({ 1: 2, 2: 3, 3: 4, 4: 4, 5: 3, 6: 4, 7: 3 } as Record<number, number>)[Number(m.picType)] ?? 2 },
-    { kind: 'slider', key: 'imgPadding', label: '图片边距', max: 30 },
+    { kind: 'slider', key: 'imgPadding', label: '图片边距', max: 30, section: '图片设置' },
     { kind: 'title', key: 'title', label: '标题设置', titleHideMoreType: true },
     ...containerFields({ showInnerPadding: true }),
   ],

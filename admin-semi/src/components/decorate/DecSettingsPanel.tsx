@@ -62,13 +62,13 @@ export default function DecSettingsPanel({
                 {extra}
             </div>
             {tabs && tabs.length > 0 ? (
-                <div className="ad-tabs settings-tabs-nav" role="tablist" aria-label={typeof title === "string" ? title : undefined}>
+                <div className="ad-tabs" role="tablist" aria-label={typeof title === "string" ? title : undefined}>
                     {tabs.map((tab, index) => (
                         <button
                             type="button"
                             role="tab"
                             key={tab.key}
-                            className={`settings-tabs-item${tab.key === activeTab ? " active" : ""}`}
+                            className={tab.key === activeTab ? "active" : undefined}
                             aria-selected={tab.key === activeTab}
                             tabIndex={tab.key === activeTab ? 0 : -1}
                             onClick={(e) => {

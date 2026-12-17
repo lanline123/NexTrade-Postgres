@@ -16,7 +16,7 @@ const def: ModuleDef = {
     { kind: 'select', key: 'rowNum', label: '一行显示', options: [3, 4, 5, 6].map((n) => ({ label: `${n}个`, value: n })) },
     { kind: 'select', key: 'colNum', label: '显示行数', options: [1, 2, 3].map((n) => ({ label: `${n}行`, value: n })) },
     { kind: 'picList', key: 'picList', label: '导航项', hint: '可拖拽排序', picAddTextFor: (m) => Number(m.navStyle) === 3 ? tl('添加导航项') : '添加图片' },
-    { kind: 'color', key: 'backgroundColor', label: '背景颜色', resetValue: '#ffffff' },
+    { kind: 'color', key: 'backgroundColor', label: '背景颜色', resetValue: '#ffffff', section: '导航样式' },
     { kind: 'slider', key: 'imgPadding', label: '元素边距', max: 30 },
     // 原版 isNavStyleImage = navStyle !== 3：仅文字模式下不显示图片边角
     { kind: 'radio', key: 'radioStyle', label: '图片边角', options: [{ label: '直角', value: 1 }, { label: '圆角', value: 2 }], showIf: (m) => Number(m.navStyle) !== 3 },

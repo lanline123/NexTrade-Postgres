@@ -6,7 +6,7 @@
  * - pageModule = { type:'page', module:{}, backgroundRepeat:'', backgroundSize:'', style:0,
  *                  headerStyle:1, pcHeader? }
  * - moduleList 项 = { moduleIndex: Date.now(), type, url:'pc', label, isShow, module:{...defaults} }
- * - 36 模块统一注册（新套 20 个 kebab-case + 原旧套 16 个 camelCase；2026-11-21 用户拍板取消新/旧版之分、全部并入首页模块库）
+ * - 30 模块统一注册（首页 28 个 + 登录 pcLogin + 搜索 pcSearchResult；旧链 16 个 camelCase 已于 2026-12-17 下线，8 独有迁 kebab 名保留）
  * - 加载: GET decorate/decorate/detail?id&decorateType=2&localeId=0&parentId=0
  * - 保存: POST decorate/decorate/saveDraft | publish  body {id, decorateType:2, pageType:1, localeId:0, parentId:0, data}
  */
@@ -104,13 +104,22 @@ import {
 
 /* 模块定义自 Step 3 起拆至 decoratePc/modules/<type>/ 自注册，此处按原顺序从注册表取回（数据格式不变）。
    2026-12-17 用户裁定旧链下线：16 个 camelCase 中 8 独有迁新链 kebab 名保留（pc-banner-hero 等），6 重复+2 子集删除。 */
-const ALL_MODULE_DEFS: ModuleDef[] = [
+/* 首页模块名单由注册表自动派生：新模块在 decoratePc/modules/index.ts 注册后自动进库/进面板，
+   不再手工维护名单（漏加即静默无面板）。下方仅为既有展示顺序的排序键，未列入的新模块排在其后。 */
+const MODULE_ORDER = [
   'pc-banner2', 'pc-group-banner', 'pc-image-ad', 'pc-image-nav', 'pc-image-square-ad', 'pc-image-hotarea',
   'pc-home-quick-nav', 'pc-category-nav', 'pc-category-nav3', 'pc-product', 'pc-product-group', 'pc-recommend-product',
   'pc-home-coupon', 'pc-home-seckill', 'pc-home-groupon', 'pc-home-hero', 'pc-notice', 'pc-title-ad', 'pc-divider', 'pc-spacer',
   'pc-banner-hero', 'pc-custom-ad1', 'pc-custom-ad2', 'pc-cat-product-normal', 'pc-cat-product-wide',
   'pc-cat-product-simple', 'pc-recommend-manual', 'pc-category-hot-nav',
-].map((t) => getPcModuleDef(t)!);
+];
+const ALL_MODULE_DEFS: ModuleDef[] = allPcModuleDefs()
+  .filter((d) => d.type !== 'pcLogin' && d.type !== 'pcSearchResult')
+  .sort((a, b) => {
+    const ia = MODULE_ORDER.indexOf(a.type);
+    const ib = MODULE_ORDER.indexOf(b.type);
+    return (ia === -1 ? MODULE_ORDER.length : ia) - (ib === -1 ? MODULE_ORDER.length : ib);
+  });
 const MODULE_DEF_MAP = new Map(ALL_MODULE_DEFS.map((d) => [d.type, d]));
 const PC_LOGIN_MODULE_DEF: ModuleDef = getPcModuleDef('pcLogin')!;
 MODULE_DEF_MAP.set('pcLogin', PC_LOGIN_MODULE_DEF);
@@ -855,7 +864,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
     Toast.success(t('已复制所选页面装修内容'));
   };
 
-  /* 模块库分组：36 个模块统一按 def.group 五组展示（LIB_GROUP_ORDER 定序、LIB_META.order 组内排序）；
+  /* 模块库分组：首页 28 个模块统一按 def.group 五组展示（LIB_GROUP_ORDER 定序、LIB_META.order 组内排序）；
      登录/搜索页维持单组。 */
   const libSourceDefs = isLoginPage
     ? [PC_LOGIN_MODULE_DEF]
@@ -2524,7 +2533,7 @@ function HeroPreview({ data }: { data: Record<string, any> }) {
           {/* 用户卡 */}
           <div style={{ ...panelStyle, height: 220, flexShrink: 0, padding: '16px 12px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', background: userGradient !== 'none' ? userGradient : right.userCardBackground || panelBg, position: 'relative' }}>
             {/* 付费会员入口：绝对定位右上角 */}
-            {right.premiumMember?.show === true && (
+            {(right.premiumMember?.show === true || Number(right.premiumMember?.show) === 1) && (
               <div style={{ position: 'absolute', top: 0, right: 0, zIndex: 2, width: 86, height: 41, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#1a1a1a', color: '#ffd700', borderRadius: '0 0 0 12px', fontSize: 12, fontWeight: 700 }}>
                 {right.premiumMember.title || t('会员')}
                 {right.premiumMember.description ? <span style={{ fontWeight: 400, fontSize: 9 }}>{right.premiumMember.description}</span> : null}
@@ -3152,6 +3161,9 @@ function PcHeaderPanel({
       <HeaderField label="底部分隔">
         <ChoiceGroup value={Number(header.bottomDividerType ?? 1)} options={[{ value: 1, label: '阴影' }, { value: 2, label: '边框' }, { value: 0, label: '不展示' }]} onChange={(v) => set('bottomDividerType', v)} />
       </HeaderField>
+      <HeaderField label="头部白底" showIf={simple}>
+        <Switch checked={Number(header.isWhite ?? 1) !== 0} onChange={(v) => set('isWhite', v ? 1 : 0)} />
+      </HeaderField>
       </Section>
 
       <Section title="LOGO">
@@ -3450,12 +3462,16 @@ function ModuleSettingsPanel({
   // 不再埋在内容页；原「扩展设置」改名「边距」（非边距项如组件样式
   // H5 本就放在边距页内分组呈现）。
   const hasTitle = def.settings.some((field) => field.kind === 'title');
-  const tabbed = isQuickNav || hasExtend || hasTitle;
-  const [activeTab, setActiveTab] = useState<'content' | 'title' | 'extend'>('content');
+  // 无内容字段的模块（如 pc-title-ad 只有标题+边距）不显空的「内容」页签，与 H5 同口径
+  const hasContent = def.settings.some((field) => !isExtendField(field) && field.kind !== 'title');
+  const tabbed = [hasContent, hasTitle, hasExtend || isQuickNav].filter(Boolean).length > 1;
+  const firstTab = hasContent ? 'content' : hasTitle ? 'title' : 'extend';
+  const [activeTab, setActiveTab] = useState<'content' | 'title' | 'extend'>(firstTab);
   const [squareSlot, setSquareSlot] = useState(0);
   useEffect(() => {
-    setActiveTab('content');
+    setActiveTab(firstTab);
     setSquareSlot(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def.type]);
   const visibleSettings = tabbed
     ? def.settings.filter((field) => (activeTab === 'extend'
@@ -3475,9 +3491,6 @@ function ModuleSettingsPanel({
   const CONTENT_TITLES: Record<string, string> = {
     'pc-banner2': '添加轮播图片',
     'pc-group-banner': '添加分组Banner轮播大图',
-    'pc-home-quick-nav': '内容',
-    'pc-category-nav3': '内容',
-    'pc-product-group': '内容',
   };
   const contentTitle = CONTENT_TITLES[def.type];
 
@@ -3489,7 +3502,7 @@ function ModuleSettingsPanel({
       desc={def.desc ? t(def.desc) : undefined}
       tabs={tabbed ? [
         // 页签 label 传中文原名：DecSettingsPanel 按 H5 口径配 icon、去「设置」后缀并翻译
-        { key: 'content', label: contentTabLabel },
+        ...(hasContent ? [{ key: 'content', label: contentTabLabel }] : []),
         ...(hasTitle ? [{ key: 'title', label: '标题' }] : []),
         ...(hasExtend || isQuickNav ? [{ key: 'extend', label: '边距' }] : []),
       ] : undefined}

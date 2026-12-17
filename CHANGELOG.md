@@ -1,3 +1,12 @@
+## 2026-12-18 PC 编辑器右侧栏扫尾 A 线（开关口径/空页签/串卡/同名/无入口/死代码）【原版有·我方改口径】
+
+- 营销通栏「付费会员」开关拨开无效属实：通用 switch 写 1/0，子字段 showIf 与两处画布预览只认 `show===true`。统一为 1/0（与全部 switch 字段同口径，默认值 false 改 0），showIf/预览兼容存量 true；PC 前台本就兼容 true/1，不受影响。
+- pc-title-ad 空「内容」页签：通用面板页签改为按实际字段派生（无内容字段不显内容签，首签落标题），与 H5 [标题,边距] 同口径，不给单模块特判。
+- 分组继承串卡：pc-image-nav 背景/边距/边角/指示器原落在「添加图片」卡，现归「导航样式」卡；pc-image-square-ad 图片边距归「图片设置」卡（H5 同名分组）。
+- 同名重复：square「添加图片」、hero「入口列表」分组与字段同名补 hideLabel；quick-nav/category-nav3/product-group 头卡与页签同名「内容」重复，去头卡标题。
+- 有默认值无入口：头部 isWhite 有画布消费无控件，补「头部白底」开关（仅简约风显，跨境风不消费不显假入口）；hero left.title 画布与 PC 前台均无消费，属死字段，删新模块默认值（存量透传不受影响），不加改了无效果的假入口。
+- 死代码/注释漂移：页签死类名钩子 settings-tabs-nav/item 清理（inspector 间距变量与头部胶囊规则已由并行线处理，不重复）；「36 模块」过期注释改 30；首页模块名单改注册表自动派生（既有顺序仅作排序键），新模块注册后自动进库/进面板，不再手工加名单。未部署。
+
 ## 2026-12-18 PC 编辑器图片列表整类迁 H5 行内直改【原版有·我方改口径】
 
 - 判断核实：PC 全部 picList 字段（15 个模块 24 个字段：banner2、group-banner、image-ad、image-nav、image-square-ad、image-hotarea、home-quick-nav、category-nav3、home-hero×2、banner-hero×3、custom-ad1×3、custom-ad2×3、cat-product-normal×2、cat-product-wide×2、cat-product-simple）此前走旧 PicListEditor 网格卡+点卡弹窗编辑，H5 同类字段走 AdPictureList 单列行卡行内直改，整类异形态且 PC 无计数，用户裁定整类迁。
