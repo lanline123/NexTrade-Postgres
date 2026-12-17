@@ -152,6 +152,47 @@ function lowerCasePathPreservingSlug(pathname: string): string {
   return rest ? `${prefix}/${rest}` : prefix;
 }
 
+
+/**
+ * 商品 canonical 归一（SEO slug 全链）：/product/{id}、/product/{sn}、
+ * /product/{错slug}.{sn}、/item/{sn} 一律 308 到带名规范形态
+ * /product/{seoIdentification}.{productSn}（无标识时 /product/{sn}）。
+ * 必须在 middleware 做：详情页流式渲染先 flush shell，组件内
+ * permanentRedirect 只剩客户端导航、HTTP 状态仍 200（实测）。
+ * 详情接口结果进程内缓存 60s；接口不可用时放行不拦截。
+ */
+const productCanonicalMemo = new Map<string, { at: number; path: string }>();
+
+async function productCanonicalPath(internalPath: string): Promise<string | null> {
+  const m = internalPath.match(/^\/(?:product|item)\/([^/]+)$/);
+  if (!m) return null;
+  const seg = decodeURIComponent(m[1]);
+  const dot = seg.lastIndexOf('.');
+  const key = dot > 0 && dot < seg.length - 1 ? seg.slice(dot + 1) : seg;
+  if (!key) return null;
+  const hit = productCanonicalMemo.get(key);
+  if (hit && Date.now() - hit.at < 60_000) {
+    return hit.path && hit.path !== internalPath ? hit.path : null;
+  }
+  try {
+    const base = (process.env.PC_API_BASE || 'https://shop.recy.cc').replace(/\/$/, '');
+    const numeric = /^\d+$/.test(key);
+    const url = numeric
+      ? `${base}/api/product/product/detail?id=${key}`
+      : `${base}/api/product/product/detail?sn=${encodeURIComponent(key)}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+    const json: any = response.ok ? await response.json().catch(() => null) : null;
+    const item = json?.data?.item;
+    const sn = String(item?.productSn || '').trim();
+    const slug = String(item?.seoIdentification || '').trim().toLowerCase();
+    const path = sn ? (slug ? `/product/${slug}.${sn}` : `/product/${sn}`) : '';
+    productCanonicalMemo.set(key, { at: Date.now(), path });
+    return path && path !== internalPath ? path : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const middlewareStartedAt = performance.now();
   const { pathname, search } = request.nextUrl;
@@ -206,6 +247,19 @@ export async function middleware(request: NextRequest) {
           }
         }
       }
+    }
+  }
+
+  // 2.6) 商品 canonical 归一（编号/错 slug/item 形态 308 到带名形态）
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const canonical = await productCanonicalPath(internalPath);
+    if (canonical) {
+      const target = localizedPath(canonical, prefixLocale ?? undefined);
+      return withServerTiming(
+        NextResponse.redirect(externalUrl(request, target, search), 308),
+        middlewareStartedAt,
+        internalPath,
+      );
     }
   }
 
