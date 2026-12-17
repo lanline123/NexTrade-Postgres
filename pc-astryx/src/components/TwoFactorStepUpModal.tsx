@@ -2,88 +2,34 @@
 
 /**
  * 双因素 step-up 二次验证弹窗（原版有 · v6.0.1）：移植 pc-semi
- * src/components/TwoFactorClient.tsx 的 TwoFactorStepUpModal +
- * src/lib/client-api.ts 的 step-up 拦截（去 Semi Modal / i18n，内联样式）。
+ * src/components/TwoFactorClient.tsx 的 TwoFactorStepUpModal（去 Semi Modal / i18n，内联样式）。
  *
- * 口径：敏感接口回业务码 5010 时弹窗收集动态/备用码，调
- * POST /api/user/user/twoFactor/stepUp {code, codeType} 换单次凭证
- * {stepUpToken}，带请求头 X-Two-Factor-Token 自动重试原请求一次。
- *
- * 接线状态：本文件自带注册表与 apiPostWithStepUp 包装。pc-astryx 的
- * @/lib/api 目前不拦截 5010（该文件归其他线，本线不改）；主线合并时
- * 需二选一接通——把 5010 拦截并入 lib/api 的 apiPost，或让敏感操作
- * 改走本文件的 apiPostWithStepUp——并把 <TwoFactorStepUpModal/>
- * 挂到会员段 layout / providers（当前仅登录页挂载作演示，未登录态不触发）。
+ * 接线（已接通）：5010 全局拦截在 @/lib/api 的 apiGet/apiPost（口径同 pc-semi
+ * src/lib/client-api.ts）；本组件由 providers 全局挂载，挂载时经 setStepUpHandler
+ * 注册 handler、卸载注销。敏感接口回 5010 → 本弹窗收集动态/备用码 → lib/api 调
+ * POST /api/user/user/twoFactor/stepUp 换单次凭证并带 X-Two-Factor-Token 重试一次。
+ * 注册表与拦截逻辑在 lib/api（避免循环 import），本文件只保留弹窗 UI 与兼容 re-export。
  */
 import { useEffect, useRef, useState } from 'react';
-import { getToken } from '@/lib/api';
+import {
+  apiPost,
+  setStepUpHandler,
+  TWO_FACTOR_REQUIRED_CODE,
+  TWO_FACTOR_STEP_UP_HEADER,
+  type StepUpHandler,
+  type TwoFactorCodeType,
+} from '@/lib/api';
 
-export type TwoFactorCodeType = 'totp' | 'backup';
-export type StepUpHandler = () => Promise<{ code: string; codeType: TwoFactorCodeType } | null>;
+export { setStepUpHandler, TWO_FACTOR_REQUIRED_CODE, TWO_FACTOR_STEP_UP_HEADER };
+export type { StepUpHandler, TwoFactorCodeType };
 
-export const TWO_FACTOR_REQUIRED_CODE = 5010;
-export const TWO_FACTOR_STEP_UP_HEADER = 'X-Two-Factor-Token';
-
-let stepUpHandler: StepUpHandler | null = null;
-
-export function setStepUpHandler(handler: StepUpHandler | null) {
-  stepUpHandler = handler;
-}
-
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-async function readEnvelope<T>(response: Response): Promise<T> {
-  const text = await response.text();
-  const json = text ? JSON.parse(text) : {};
-  if (!response.ok || (json.code !== undefined && json.code !== 0)) {
-    throw new Error(json.msg || json.message || `请求失败（HTTP ${response.status}）`);
-  }
-  return (json.data ?? json) as T;
-}
-
-/** 弹窗收集验证码并换取 step-up 凭证；用户取消返回 null（同 pc-semi requestStepUpCredential）。 */
-async function requestStepUpCredential(): Promise<string | null> {
-  if (!stepUpHandler) return null;
-  const input = await stepUpHandler();
-  if (!input) return null;
-  const response = await fetch('/api/user/user/twoFactor/stepUp', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({ code: input.code, codeType: input.codeType }),
-  });
-  const result = await readEnvelope<{ stepUpToken: string }>(response);
-  return result.stepUpToken || null;
-}
-
-/**
- * 带 step-up 自动重试的 POST（同 pc-semi client-api apiPost 的 5010 分支）。
- * 先窥业务码：5010 且已挂载弹窗时走二次验证后带 X-Two-Factor-Token 重试一次。
- */
+/** 兼容旧调用名：lib/api 的 apiPost 已内置 5010 拦截，直接转发。 */
 export async function apiPostWithStepUp<T = any>(
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
 ): Promise<T> {
-  const doFetch = (extra: Record<string, string>) =>
-    fetch(`/api/${path}`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...authHeaders(), ...headers, ...extra },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  let response = await doFetch({});
-  const peek = await response.clone().json().catch(() => null);
-  if (peek?.code === TWO_FACTOR_REQUIRED_CODE && stepUpHandler) {
-    const credential = await requestStepUpCredential();
-    if (credential) {
-      response = await doFetch({ [TWO_FACTOR_STEP_UP_HEADER]: credential });
-    }
-  }
-  return readEnvelope<T>(response);
+  return apiPost<T>(path, body, headers);
 }
 
 type Resolver = (value: { code: string; codeType: TwoFactorCodeType } | null) => void;

@@ -224,7 +224,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     '--dec-title-weight': String(module.productNameWeight ?? 400),
     '--dec-title-size': `${px(module.productNameSize, 16)}px`,
     '--dec-title-rows': String(module.productNameRow ?? 1),
-    '--dec-price-color': themeAwareColor(productColor.priceColor, '#e1251b'),
+    '--dec-price-color': themeAwareColor(productColor.priceColor, 'var(--pc2-price)'),
     '--dec-item-gap': `${Math.max(0, px(productColor.infoLeftRightPadding, 3))}px`,
     '--dec-origin-price-color': productColor.crossedOutPriceColor ?? '#999999',
     '--dec-tab-margin-lr': `${px(groupTitle.marginLeftRight)}px`,

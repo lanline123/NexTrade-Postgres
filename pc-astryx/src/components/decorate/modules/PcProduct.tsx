@@ -111,7 +111,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                       {showBrief ? <div className="pc2dec-product__brief">{item.productBrief || item.brief}</div> : null}
                       <div className="pc2dec-product__bottom">
                         {showPrice ? (
-                          <div style={{ color: '#e1251b', fontSize: 14, fontWeight: 600 }}>
+                          <div style={{ color: 'var(--price, var(--pc2-price))', fontSize: 14, fontWeight: 600 }}>
                             {inqState === 'all' ? (
                               '询价'
                             ) : gateCopy ? (

@@ -84,9 +84,11 @@ export default async function ShopDetailPage({ params, searchParams }: { params:
             {shop?.shopStar ? <span>评分 {shop.shopStar} · </span> : null}
             <span>{shop?.collectCount ?? 0} 人收藏</span>
             {shop?.description ? <span> · {shop.description}</span> : null}
+            {' · '}<Link href={`/shopcategory/${id}`}>店铺分类</Link>
+            {' · '}<Link href={`/shop/license?shopId=${id}`}>营业执照</Link>
           </div>
         </div>
-        <form method="get" action={`/shop/${id}`} style={{ display: 'flex', gap: 8 }}>
+        <form method="get" action={`/shop/search/${id}`} style={{ display: 'flex', gap: 8 }}>
           <input name="keyword" defaultValue={sp.keyword || ''} placeholder="店内搜索" className="pc2-input" style={{ width: 200 }} />
           <button type="submit" className="pc2-btn">搜索</button>
         </form>

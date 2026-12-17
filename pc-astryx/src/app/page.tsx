@@ -35,23 +35,47 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const decorate: any = await serverGetOrNull('home/home/pcIndex');
   const modules: any[] = decorate?.moduleList || [];
+  // 页面背景对齐现 PC pageBackground：pageModule.backgroundColor/Image
+  // （repeat/size 映射同 pc-semi app/page.tsx），缺省 #f2f3f5。
+  const pageModule = decorate?.pageModule || {};
+  const REPEAT: Record<number, string> = { 1: 'no-repeat', 2: 'repeat', 3: 'repeat-y', 4: 'repeat-x', 5: 'no-repeat' };
+  const SIZE: Record<number, string> = { 1: '100% auto', 2: 'auto 100%', 3: '100% 100%', 4: '100% auto' };
+  const bgStyle: React.CSSProperties = { background: pageModule.backgroundColor || '#f2f3f5' };
+  const bgImage = pageModule.backgroundImage?.picUrl;
+  if (bgImage) {
+    bgStyle.backgroundImage = `url(${bgImage})`;
+    bgStyle.backgroundPosition = 'top center';
+    bgStyle.backgroundRepeat = REPEAT[Number(pageModule.backgroundRepeat)] || 'no-repeat';
+    bgStyle.backgroundSize = SIZE[Number(pageModule.backgroundSize)] || '100% auto';
+  }
   if (modules.length) {
+    // 版式对齐现 PC 首页：头部与首模块贴合（.pc2-home 由 globals :has 放开），
+    // 模块在 1600/38 版心内纵向流、间距只由各模块 frame 边距决定
+    // （此前 pc2 全模块写死 margin-bottom 16 + 版心 1200/16）。
     return (
-      <div>
-        {modules.map((item, i) => <DecorateModule key={i} item={item} />)}
+      <div className="pc2-home" style={bgStyle}>
+        <div className="pc2-wrap">
+          <div className="pc2-home-warp">
+            {modules.map((item, i) => <DecorateModule key={i} item={item} />)}
+          </div>
+        </div>
       </div>
     );
   }
   const data: any = await serverGetOrNull('product/product/list', { page: 1, size: 20 });
   const products: ProductLike[] = data?.records || data?.list || [];
   return (
-    <section className="pc2-section">
-      <h2>推荐商品</h2>
-      {products.length ? (
-        <div className="pc2-grid">{products.map((p, i) => <ProductCard key={i} p={p} />)}</div>
-      ) : (
-        <div className="pc2-empty">暂无商品</div>
-      )}
-    </section>
+    <div className="pc2-home" style={bgStyle}>
+      <div className="pc2-wrap">
+        <section className="pc2-section">
+          <h2 className="pc2-section-title">推荐商品</h2>
+          {products.length ? (
+            <div className="pc2-grid">{products.map((p, i) => <ProductCard key={i} p={p} />)}</div>
+          ) : (
+            <div className="pc2-empty">暂无商品</div>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

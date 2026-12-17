@@ -8,7 +8,16 @@
 // - GET user/invoice/getStatus 增票资质；GET order/check/getInvoice 上次发票预填
 // - POST order/check/submit 提交全量 formState + 幂等键
 // 前端不自行算钱：所有金额展示取后端 total 回显。
-// 本线范围外（保持基线透传、未做 UI）：支付方式/配送方式选择、送礼物、上游规格表单、预售定金。
+// 支付方式/配送方式选择、送礼物、预售定金、门店自提已补齐（口径同 pc-semi CheckoutClient）：
+// - GET order/check/getAvailablePaymentType 支付方式单选（isShow=false/disabled 过滤）
+// - GET order/check/getStoreShippingType 每店配送单选（回落 item.storeShippingType），
+//   变更走 order/check/update 重算；noShipping=1 显「无需配送」，无可选显「该收货地址不支持配送」
+// - 送礼物：开启后不填收货地址（addressId=0），submit 带 isGiftOrder/giftMessage；
+//   付款后分享 /gift/claim 链接给好友领取（礼品卡兑换流不展示）
+// - 预售：productPresale 步骤条（定金三段/全款两段简化呈现），定金预售应付取
+//   total.actualPayDepositAmount、提交钮「支付定金」，收银台按 presaleInfo 走定金支付
+// - 门店自提：deliveryOption.deliveryType=2 时展示自提门店且不要求收货地址
+// 本线范围外：上游规格表单（buff immediate/link，fulfill 取货页已补）。
 
 import { useRouter} from 'next/navigation';
 import { useCallback, useEffect, useRef, useState} from 'react';
@@ -51,7 +60,11 @@ const [useCredit, setUseCredit] = useState(0);
 const [useGiftCardId, setUseGiftCardId] = useState(0);
 const [invoiceData, setInvoiceData] = useState<InvoiceData>(EMPTY_INVOICE);
 const [invoiceQualified, setInvoiceQualified] = useState(false);
-const [memberCenter, setMemberCenter] = useState<{ balance: number; points: number}>({ balance: 0, points: 0});
+const [memberCenter, setMemberCenter] = useState<{ balance: number; points: number}>({ balance: 0, points: number});
+const [payments, setPayments] = useState<any[]>([]);
+const [shippingData, setShippingData] = useState<Record<string, any[]>>({});
+const [giftMode, setGiftMode] = useState(false);
+const [giftMessage, setGiftMessage] = useState('');
 
 const idem = useRef('');
 const flowType = useRef(1);
@@ -149,11 +162,13 @@ setLoading(true);
 setLoadErr('');
 (async () => {
 try {
-const [check, addr, member, invoiceStatus] = await Promise.all([
+const [check, addr, member, invoiceStatus, paymentResult, shippingResult] = await Promise.all([
 apiPost<CheckoutData>('order/check/index', { flowType: flowType.current}),
 apiGet<any>('user/address/list', { page: 1, size: 99}).catch(() => null),
 apiGet<any>('user/user/memberCenter').catch(() => null),
 apiGet<any>('user/invoice/getStatus').catch(() => null),
+apiGet<any[]>('order/check/getAvailablePaymentType', { flowType: flowType.current}).catch(() => []),
+apiGet<Record<string, any[]>>('order/check/getStoreShippingType', { flowType: flowType.current}).catch(() => ({})),
 ]);
 if (cancelled) return;
 setData(check);
@@ -170,7 +185,11 @@ points: Number(member?.points?? 0),
 const statusItem = invoiceStatus?.item?? invoiceStatus;
 setInvoiceQualified(statusItem === true || Number(statusItem) === 1);
 setShippingType(check?.item?.shippingType || {});
-setPayTypeId(Number(check?.item?.payTypeId || 0));
+setShippingData((shippingResult || {}) as Record<string, any[]>);
+const paymentList = (Array.isArray(paymentResult) ? paymentResult : [])
+.filter((item: any) => item?.isShow !== false && !item?.disabled);
+setPayments(paymentList);
+setPayTypeId(Number(check?.item?.payTypeId || paymentList[0]?.typeId || 0));
 setCouponIds(Array.isArray(check?.useCouponIds)? check.useCouponIds.map(Number): []);
 setUserCouponIds(Array.isArray(check?.selectUserCouponIds)? check.selectUserCouponIds.map(Number): []);
 setUsePoint(Number(check?.item?.usePoint || 0));
@@ -194,6 +213,16 @@ return () => { cancelled = true;};
 const onChangeAddress = (id: number) => {
 setAddressId(id);
 updateCheck({ addressId: id});
+};
+
+const onChangeShipping = (shopId: number | undefined, option: any) => {
+const typeId = Number(option.shippingTypeId || option.typeId || 0);
+const next = {
+...shippingType,
+[String(shopId)]: { typeId, shopId, typeName: option.shippingTypeName || option.typeName || '' },
+};
+setShippingType(next);
+updateCheck({ shippingType: next });
 };
 
 const toggleCoupon = (item: CouponItem) => {
@@ -262,11 +291,18 @@ return row && typeof row === 'object'? row: null;
 }, []);
 
 async function submit() {
-if (!giftCardMode &&!addressId) { setErr('请先选择收货地址'); return;}
+if (needAddress &&!addressId) { setErr('请先选择收货地址'); return;}
+if (!payTypeId) { setErr('请选择支付方式'); return;}
+if (!shippingType) { setErr('请选择配送方式'); return;}
 setBusy(true); setErr('');
 try {
-const r: any = await apiPost('order/check/submit',
-{...buildFormState(), idempotencyKey: idem.current});
+const r: any = await apiPost('order/check/submit', {
+...buildFormState(),
+addressId: giftMode ? 0 : addressId,
+isGiftOrder: giftMode || undefined,
+giftMessage: giftMode ? giftMessage : undefined,
+idempotencyKey: idem.current,
+});
 if (r?.returnType === 2) router.push('/member/order');
 else if (r?.orderId) router.push(`/order/pay?id=${r.orderId}`);
 else router.push('/member/order');
@@ -288,12 +324,23 @@ const total = data?.total || {};
 const rows = (data?.cartList || []).flatMap((g: any) => g.carts || []);
 const needShipping = (data?.cartList || []).some((g: any) => Number(g.noShipping) === 0);
 const availablePoints = Number(data?.availablePoints || total.exchangePoints || 0);
+const presale = data?.productPresale || null;
+const isDepositPresale = Number(presale?.saleMode || 0) === 2;
+const deliveryOption = data?.deliveryOption || null;
+const selfPickup = Number(deliveryOption?.deliveryType || 0) === 2;
+const showDeliveryOption = Boolean(deliveryOption)
+&& (selfPickup || flowType.current === 9 || Number(deliveryOption?.deliveryType || 0) === 4);
+const needAddress = !selfPickup && !giftMode && !giftCardMode;
+const payAmount = isDepositPresale
+? Number(total.actualPayDepositAmount ?? total.unpaidAmount ?? 0)
+: Number(total.unpaidAmount ?? total.paidAmount ?? 0);
 
 return (
 <div>
 <section className="pc2-section">
 <h2>收货地址</h2>
-{addrs.length === 0? <div className="pc2-empty">暂无地址，请先到会员中心添加</div>: addrs.map((a: any) => (
+{giftMode? <div style={{ color: '#475467', fontSize: 14}}>送礼物模式：不填收货地址，付款后分享链接给好友领取</div>
+: addrs.length === 0? <div className="pc2-empty">暂无地址，请先到会员中心添加</div>: addrs.map((a: any) => (
 <label key={a.addressId} style={{ display: 'block', padding: '10px 0', borderBottom: '1px solid #f5f5f5', cursor: 'pointer'}}>
 <input type="radio" name="addr" checked={addressId === Number(a.addressId)}
 disabled={updating} onChange={() => onChangeAddress(Number(a.addressId))} />{' '}
@@ -302,6 +349,112 @@ disabled={updating} onChange={() => onChangeAddress(Number(a.addressId))} />{' '
 </label>
 ))}
 </section>
+
+<section className="pc2-section">
+<h2>确认支付方式</h2>
+{payments.length? payments.map((payment: any) => (
+<label key={payment.typeId} style={{ display: 'block', padding: '10px 0', borderBottom: '1px solid #f5f5f5', cursor: 'pointer'}}>
+<input type="radio" name="paytype" checked={payTypeId === Number(payment.typeId)}
+disabled={updating} onChange={() => setPayTypeId(Number(payment.typeId))} />{' '}
+{payment.icon? <img src={payment.icon} alt="" style={{ width: 24, height: 24, verticalAlign: 'middle', marginRight: 6}} />: null}
+{payment.typeName || payment.name || `支付方式 ${payment.typeId}`}
+</label>
+)): <div style={{ color: '#98a2b3', fontSize: 14}}>暂无可用支付方式</div>}
+{payTypeId === 0 && <div style={{ color: '#e1251b', fontSize: 14, marginTop: 8}}>请选择支付方式</div>}
+</section>
+
+<section className="pc2-section">
+<h2>配送方式</h2>
+{(data?.cartList || []).map((group: any) => {
+const groupOptions = shippingData[String(group.shopId)]
+|| ((data?.item?.storeShippingType as Record<string, any[]>) || {})[String(group.shopId)] || [];
+const selected = (shippingType as Record<string, { typeId?: number}>)[String(group.shopId)];
+return (
+<div key={`ship-${group.shopId}`} style={{ padding: '10px 0', borderBottom: '1px solid #f5f5f5'}}>
+<div style={{ fontWeight: 600, marginBottom: 8}}>
+{Number(group.shopId) === 0? '自营': group.shopTitle || ''} · 配送
+</div>
+{Number(group.noShipping) === 1? (
+<span style={{ color: '#e1251b', fontSize: 14}}>无需配送</span>
+): groupOptions.length? (
+<div style={{ display: 'flex', gap: 12, flexWrap: 'wrap'}}>
+{groupOptions.map((option: any, index: number) => {
+const typeId = Number(option.shippingTypeId || option.typeId || 0);
+const active = Number(selected?.typeId || 0) === typeId;
+return (
+<button key={`${typeId}-${index}`} type="button" disabled={updating}
+onClick={() => onChangeShipping(group.shopId, option)}
+style={{
+padding: '8px 20px', borderRadius: 8, cursor: 'pointer', background: '#fff', fontSize: 14,
+border: active? '2px solid var(--pc2-brand)': '1px solid #ddd',
+}}>
+{option.shippingTypeName || option.typeName || `配送 ${typeId}`}
+</button>
+);
+})}
+</div>
+): (
+<span style={{ color: '#e1251b', fontSize: 14}}>该收货地址不支持配送</span>
+)}
+</div>
+);
+})}
+{showDeliveryOption && (
+<div style={{ marginTop: 12, fontSize: 14, color: '#475467'}}>
+{deliveryOption?.deliveryTypeName || (selfPickup? '门店自提': '配送')}
+{(deliveryOption?.storeName || deliveryOption?.pickupName)
+? `：${deliveryOption.storeName || deliveryOption.pickupName}`: ''}
+{(deliveryOption?.storeAddress || deliveryOption?.pickupAddress || deliveryOption?.address)
+? ` · ${deliveryOption.storeAddress || deliveryOption.pickupAddress || deliveryOption.address}`: ''}
+</div>
+)}
+</section>
+
+{presale && (
+<section className="pc2-section">
+<h2>预售</h2>
+<div style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize: 14, flexWrap: 'wrap'}}>
+{isDepositPresale? (
+<>
+<span><b>1. 定金</b>（预售商品，定金不退）¥{money(total.actualPayDepositAmount ?? total.unpaidAmount)}</span>
+<span>→</span>
+<span>2. 尾款{presale.finalPaymentStartTime? `（${presale.finalPaymentStartTime} 开始）`: ''}</span>
+<span>→</span>
+<span>3. {selfPickup? '自提': '发货'}{presale.deliveryDate? `（${presale.deliveryDate} 开始）`: ''}</span>
+</>
+): (
+<>
+<span><b>1. 全款预售</b> ¥{money(total.totalAmount ?? total.unpaidAmount ?? total.productAmount)}</span>
+<span>→</span>
+<span>2. {selfPickup? '自提': '发货'}{presale.deliveryDate? `（${presale.deliveryDate} 开始）`: ''}</span>
+</>
+)}
+</div>
+<div style={{ fontSize: 13, color: '#98a2b3', marginTop: 10, lineHeight: 1.7}}>
+下单规则：预售商品有营销（会员价、优惠券等）时自动推荐使用，定金预售在营销基础上计算尾款；
+订单优惠信息将在尾款时计算。售后规则：全款预售支付后可正常售后；定金预售未付尾款到期也可付尾款，付尾款后可正常申请售后。
+</div>
+</section>
+)}
+
+{!giftCardMode && (
+<section className="pc2-section">
+<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+<div>
+<h2 style={{ margin: 0}}>送礼物</h2>
+<div style={{ fontSize: 13, color: '#98a2b3', marginTop: 4}}>不填收货地址，付款后分享链接给好友领取</div>
+</div>
+<label style={{ cursor: 'pointer', fontSize: 14}}>
+<input type="checkbox" checked={giftMode} onChange={(e) => setGiftMode(e.target.checked)} /> 送礼物
+</label>
+</div>
+{giftMode && (
+<textarea className="pc2-input" style={{ marginTop: 12, height: 'auto', padding: '10px 14px'}} rows={2}
+maxLength={200} value={giftMessage} placeholder="写一句赠言，好友领取时可见（选填）"
+onChange={(e) => setGiftMessage(e.target.value.slice(0, 200))} />
+)}
+</section>
+)}
 
 <section className="pc2-section">
 <h2>商品清单</h2>
@@ -387,10 +540,10 @@ onClick={() => { if (lastFailed.current) void recalc(lastFailed.current.path, la
 )}
 {err && <div style={{ color: '#e1251b', marginBottom: 12}}>{err}</div>}
 <span className="pc2-price" style={{ fontSize: 26, marginRight: 24}}>
-应付 ¥{money(total.unpaidAmount?? total.paidAmount)}
+应付 ¥{money(payAmount)}
 </span>
 <button className="pc2-btn" disabled={busy || updating ||!data || rows.length === 0} onClick={submit}>
-{busy? '提交中…': updating? '金额重算中…': '提交订单'}
+{busy? '提交中…': updating? '金额重算中…': isDepositPresale? '支付定金': '提交订单'}
 </button>
 </section>
 </div>

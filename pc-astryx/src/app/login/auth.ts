@@ -73,3 +73,22 @@ export function isValidMobile(mobile: string, areaCode: string): boolean {
   if (areaCode === '+86') return /^1\d{10}$/.test(value);
   return /^\d{6,15}$/.test(value);
 }
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+/**
+ * 密码强度校验（同 pc-semi Register/Reset/Bind 三处，与后端
+ * validate_password_strength 逐条同规）：6–20 位、不含空白、不能全为
+ * 数字/字母/符号、不能全为相同字符。合法返回 ''，否则返回提示文案。
+ */
+export function validatePassword(password: string): string {
+  if (password.length < 6 || password.length > 20) return '密码应为6-20位字符';
+  if (/\s/.test(password)) return '密码中不允许有空格';
+  if (/^\d+$/.test(password)) return '密码不能全为数字';
+  if (/^[a-zA-Z]+$/.test(password)) return '密码不能全为字母';
+  if (/^[^0-9a-zA-Z_]+$/.test(password)) return '密码不能全为符号';
+  if (/^(.)\1+$/.test(password)) return '密码不能全为相同字符或数字';
+  return '';
+}

@@ -1,8 +1,9 @@
 import './globals.css';
-import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Providers } from './providers';
-import Header from '@/components/Header';
+import Header, { type HeaderNavItem } from '@/components/Header';
+import Footer from '@/components/Footer';
+import { parseThemeStyle, themeVarsToCss } from '@/lib/theme';
 import { serverGetOrNull } from '@/lib/api';
 import { getSeoTemplateSettings } from '@/lib/seo-template';
 import { SEO_NOINDEX, SITE_URL, absoluteUrl, splitKeywords } from '@/lib/seo-site';
@@ -60,9 +61,70 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/**
+ * 装修链接归一：后台 link 对象（path=article 带 id / custom 字符串 / base 路径）
+ * → pc-astryx 已有路由。现 PC 独有页（留言反馈/消息中心等）落到最接近的
+ * 已有页，避免页脚/顶栏点出 404；缺口登记差距清单。
+ */
+function navHref(raw: any): string {
+  if (!raw) return '/';
+  if (typeof raw === 'object') {
+    if (raw.path === 'article' && raw.id) return `/article/issue/info?articleId=${encodeURIComponent(String(raw.id))}`;
+    const inner = raw.link || raw.appLink || raw.data?.link || '';
+    if (typeof inner === 'string' && inner) return navHref(inner);
+    return '/';
+  }
+  let href = String(raw).trim();
+  if (!href) return '/';
+  if (/^https?:\/\//i.test(href)) return href;
+  if (!href.startsWith('/')) href = `/${href}`;
+  const path = href.replace(/\/+$/, '') || '/';
+  const map: Record<string, string> = {
+    '/article/issue/index': '/help',
+    '/member/feedback/list': '/help',
+    '/member/login': '/login',
+    '/member/register': '/login',
+    '/member/order/list': '/member/order',
+    '/member/coupon/list': '/member/coupon',
+    '/member/usermessage/list': '/chat',
+    '/member/browsinghistory/list': '/member/order',
+    '/list': '/search',
+    '/seckill/list': '/seckill/list',
+  };
+  if (map[path]) return map[path];
+  if (path.startsWith('/member/') && !['/member/order', '/member/address', '/member/coupon'].includes(path)) return '/member/order';
+  return href;
+}
+
+function mapNav(list: any): HeaderNavItem[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((n: any) => ({
+      name: String(n?.title || n?.navName || n?.name || '').trim(),
+      href: navHref(n?.link ?? n?.navUrl ?? n?.url),
+      children: mapNav(n?.children),
+    }))
+    .filter((n) => n.name)
+    .slice(0, 12);
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const base: any = await serverGetOrNull('common/config/base');
+  // 视觉壳四源与现 PC 同口径并行取：base（站名/logo）+ themeSettings（主题色）
+  // + pcHeader（头部装修开关/公告）+ getNav（主/顶/底导航）+ 页脚三源。
+  // 全部容错：任一失败回落默认皮肤/空导航，店面不因壳取数挂掉。
+  const [base, theme, headerData, navRaw, footerConfig, friendRaw, helpRaw]: any[] = await Promise.all([
+    serverGetOrNull('common/config/base'),
+    serverGetOrNull('common/config/themeSettings'),
+    serverGetOrNull('home/home/pcHeader'),
+    serverGetOrNull('common/pc/getNav'),
+    serverGetOrNull('common/config/initConfigSettings'),
+    serverGetOrNull('home/home/friendLinks'),
+    serverGetOrNull('article/category/indexBzzxList', { categorySize: 5, articleSize: 4 }),
+  ]);
   const siteName = base?.shopName || base?.siteName || base?.name || 'NexTrade';
+  const headerConfig: Record<string, any> | null = headerData?.pcHeader && typeof headerData.pcHeader === 'object' ? headerData.pcHeader : null;
+  const logo = String(headerConfig?.logoPic?.picUrl || headerConfig?.logoPic?.picThumb || base?.shopLogo || footerConfig?.shopLogo || '');
+  const themeCss = themeVarsToCss(parseThemeStyle(theme?.themeStyle));
   // 结构化数据（Organization + WebSite，口径对齐 pc-semi 根布局）：
   // 名称/描述/logo 全取后台配置，缺失字段不编造。
   const siteDescription = String(base?.shopDesc || '');
@@ -90,27 +152,59 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       },
     },
   ];
-  const navRaw: any = await serverGetOrNull('common/pc/getNav');
-  const list: any[] = Array.isArray(navRaw) ? navRaw : navRaw?.mainNav || navRaw?.records || navRaw?.list || [];
-  const nav = list
-    .map((n: any) => ({ name: String(n.title || n.navName || n.name || ''), href: String(typeof n.link === 'string' ? n.link : n.link?.link || n.navUrl || n.url || '/') }))
-    .filter((n) => n.name)
-    .slice(0, 10);
+  const mainNav = mapNav(navRaw?.mainNav);
+  const topNav = mapNav(navRaw?.topBarNav);
+  const bottomNav = mapNav(navRaw?.bottomNav);
+  const helpCategories = (Array.isArray(helpRaw) ? helpRaw : []).map((category: any) => ({
+    name: String(category?.articleCategoryName || ''),
+    href: '/help',
+    articles: (Array.isArray(category?.articles) ? category.articles : []).map((article: any) => ({
+      title: String(article?.articleTitle || ''),
+      href: `/article/issue/info?articleId=${encodeURIComponent(String(article?.articleId ?? ''))}`,
+    })).filter((a: any) => a.title),
+  })).filter((c: any) => c.name);
+  const friendLinks = (Array.isArray(friendRaw) ? friendRaw : [])
+    .map((item: any) => ({ title: String(item?.linkTitle || ''), url: String(item?.linkUrl || '') }))
+    .filter((i: any) => i.title && i.url);
+  const fc = footerConfig || {};
+  const poweredBy = Number(fc.poweredBy ?? base?.poweredBy ?? 0);
+  const certImg = poweredBy === 1 ? String(fc.poweredByLogo || '') : String(fc.defaultTechSupport || '');
   return (
     <html lang="zh-CN">
       <body>
+        {/* 后台主题风格 → :root 变量（同现 PC pc-theme-vars 注入位） */}
+        {themeCss ? <style id="pc-theme-vars" dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <Providers>
-          <Header siteName={siteName} nav={nav} />
+          <Header
+            siteName={siteName}
+            logo={logo}
+            config={headerConfig}
+            mainNav={mainNav}
+            topNav={topNav}
+            shopRegClosed={Number(base?.shopRegClosed ?? 0) === 1}
+          />
           <main className="pc2-main">
             <div className="pc2-wrap">{children}</div>
           </main>
-          <footer className="pc2-footer">
-            <div className="pc2-wrap">
-              <div>{siteName} · NexTrade PC（Astryx 版，并行验证中）</div>
-              <div style={{ marginTop: 8 }}><Link href="/">首页</Link> / <Link href="/category">分类</Link> / <Link href="/shop">店铺街</Link> / <Link href="/seckill">秒杀</Link> / <Link href="/joining">拼团</Link> / <Link href="/article">资讯中心</Link> / <Link href="/help">帮助中心</Link> / <Link href="/join">商家入驻</Link> / <Link href="/pcmobile">手机版</Link></div>
-            </div>
-          </footer>
+          <Footer
+            helpCategories={helpCategories}
+            bottomNav={bottomNav}
+            friendLinks={friendLinks}
+            companyTxt={String(fc.shopCompanyTxt || '')}
+            businessLicense={Number(fc.businessLicenseEnabled ?? 1) === 1 ? String(fc.businessLicense || '') : ''}
+            icp={String(fc.shopIcpNo || base?.shopIcpNo || '')}
+            icpUrl={String(fc.shopIcpNoUrl || base?.shopIcpNoUrl || 'https://beian.miit.gov.cn/')}
+            policeNo={String(fc.shop110No || base?.shop110No || '')}
+            policeLink={String(fc.shop110Link || base?.shop110Link || 'https://beian.mps.gov.cn/#/query/webSearch')}
+            mlpsNo={String(fc.shopMlpsNo || '')}
+            thirdPartyFilings={String(fc.shopThirdPartyFilingNo || '').split(/[；;]/).map((x) => x.trim()).filter(Boolean)}
+            phone={String(fc.kefuPhone || base?.kefuPhone || '')}
+            serviceTime={String(fc.kefuTime || base?.kefuTime || '')}
+            address={String(fc.companyAddress || fc.kefuAddress || base?.companyAddress || '')}
+            certImg={certImg}
+            fallbackCopyright={siteName}
+          />
         </Providers>
       </body>
     </html>

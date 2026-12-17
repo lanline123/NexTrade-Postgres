@@ -286,7 +286,7 @@ export function HomeHero({ module, initialData }: ModuleProps) {
     '--dec-user-card-bg': right.userCardBackground || style.panelBackgroundColor || '#ffffff',
     '--dec-title-size': `${px(style.titleFontSize, 14)}px`,
     '--dec-title-color': style.titleColor ?? '#333333',
-    '--dec-price-color': themeAwareColor(style.priceColor, '#e1251b'),
+    '--dec-price-color': themeAwareColor(style.priceColor, 'var(--pc2-price)'),
     '--dec-banner-radius': `${px(style.bannerRadius, 12)}px`,
     '--dec-card-radius': `${px(style.cardRadius, 12)}px`,
   };

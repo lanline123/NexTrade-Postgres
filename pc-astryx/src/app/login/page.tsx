@@ -14,8 +14,10 @@
  *   时出 TwoFactorChallenge 第二步（pc-semi 密码/短信分支未接此回包，
  *   后端 user_login 实际会回，此处补齐）；sessionStorage
  *   pendingTwoFactorTicket 兼容注册页微信直登转交（同 pc-semi）。
- * 未在本线范围：第三方 OAuth / 联邦登录入口、左栏手机扫码图、
- * 忘记密码 / 注册 / 绑手机号页面本身（链接先行，页面归其他线）。
+ * - 第三方 OAuth（开关 common/config/base 的 *LoginOn）与联邦登录
+ *   （探针 federation/sso/options）入口已接，回调页 /oauth/callback、
+ *   /federation/callback；忘记密码 / 注册 / 绑手机号页面已补齐。
+ * 未在本线范围：左栏手机扫码图。
  */
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -23,7 +25,8 @@ import { Button } from '@astryxdesign/core/Button';
 import VerifySlide from './VerifySlide';
 import { TwoFactorChallenge } from './TwoFactorChallenge';
 import { ApiError, getCsrf, isValidMobile, postJson, redirectAfterLogin, saveToken } from './auth';
-import { TwoFactorStepUpModal } from '@/components/TwoFactorStepUpModal';
+import { OauthButtons, useOauthLogin } from '@/components/oauth';
+import { FederationLoginButton, useFederationSso } from '@/components/federation';
 
 export default function LoginPage() {
   const [tab, setTab] = useState<'normal' | 'mobile'>('normal');
@@ -47,6 +50,8 @@ export default function LoginPage() {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { switches: oauthSwitches, start: startOauth, anyEnabled: oauthEnabled } = useOauthLogin(setErr);
+  const federationSso = useFederationSso(setErr);
 
   useEffect(() => {
     try {
@@ -249,7 +254,6 @@ export default function LoginPage() {
         >
           返回登录
         </button>
-        <TwoFactorStepUpModal />
       </div>
     );
   }
@@ -286,7 +290,6 @@ export default function LoginPage() {
             返回
           </button>
         </div>
-        <TwoFactorStepUpModal />
       </div>
     );
   }
@@ -422,6 +425,20 @@ export default function LoginPage() {
         </span>
       </div>
 
+      {(oauthEnabled || federationSso.available) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: '#98a2b3' }}>
+          <span>其他登录方式</span>
+          <OauthButtons switches={oauthSwitches} onStart={startOauth} />
+          {federationSso.available ? (
+            <FederationLoginButton
+              peerName={federationSso.peerName}
+              starting={federationSso.starting}
+              onStart={federationSso.start}
+            />
+          ) : null}
+        </div>
+      )}
+
       <VerifySlide
         open={verifyOpen}
         onClose={() => setVerifyOpen(false)}
@@ -434,7 +451,6 @@ export default function LoginPage() {
           }
         }}
       />
-      <TwoFactorStepUpModal />
     </form>
   );
 }

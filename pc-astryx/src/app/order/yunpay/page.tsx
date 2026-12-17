@@ -1,0 +1,10 @@
+import type { Metadata } from 'next';
+import PayChannelClient from '../pay/PayChannelClient';
+
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: '云闪付', robots: { index: false, follow: false } };
+
+/** 支付渠道页（同 pc-semi app/order/yunpay/page.tsx，逻辑在 PayChannelClient）。 */
+export default function PayChannelPage() {
+  return <PayChannelClient brand="yunpay" />;
+}

@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { serverPostOrNull } from '@/lib/api';
-import ProductCard, { type ProductLike } from '@/components/ProductCard';
+import SearchListing, { readParam, type SearchParams } from '@/components/storefront/SearchListing';
 import { canonicalCategoryPath } from '@/lib/seo-canonical';
 import { getCategorySeoChain } from '@/lib/seo-data';
 import { pageMetadata } from '@/lib/seo-site';
@@ -9,20 +7,18 @@ import { pageMetadata } from '@/lib/seo-site';
 export const dynamic = 'force-dynamic';
 
 /**
- * 搜索页 TDK（口径对齐 pc-semi search generateMetadata）：
- * - 带分类参数：canonical 归并到分类落地页 /category/{slug|id}，不与落地页抢收录；
- * - 带关键词：站内搜索结果 noindex,follow（低价值、易重复）；
- * - 裸 /search：可索引落地页，canonical 自指。
+ * 搜索页（原版有 · 口径对齐 pc-semi app/search/page.tsx）：
+ * 筛选（分类/品牌/ES 属性/价格区间）+ 排序（默认/销量/价格/最新）+ 分页 +
+ * 全部商品/店铺 tab，共享座位见 components/storefront/SearchListing。
+ * TDK：带分类参数 canonical 归并分类落地页；带关键词 noindex,follow；
+ * onlyGiftCardProduct=1 标题「礼品卡」（购卡入口=搜索过滤，无专属频道页）；
+ * 裸 /search 可索引、canonical 自指。
  */
-export async function generateMetadata({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string>>;
-}): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
   const sp = await searchParams;
-  const keyword = sp.keyword || '';
-  const categoryId = Number(sp.categoryId || sp.cat || 0);
-  if (Number.isInteger(categoryId) && categoryId > 0) {
+  const keyword = readParam(sp, 'keyword');
+  const categoryId = Number(readParam(sp, 'cat') || readParam(sp, 'categoryId') || 0);
+  if (Number.isInteger(categoryId) && categoryId > 0 && !keyword) {
     const chain = await getCategorySeoChain(categoryId);
     const self = chain?.[chain.length - 1];
     return pageMetadata(self?.categoryName || '商品分类', {
@@ -30,44 +26,17 @@ export async function generateMetadata({
       canonicalPath: canonicalCategoryPath(categoryId, self?.seoIdentification),
     });
   }
+  if (readParam(sp, 'onlyGiftCardProduct') === '1') {
+    return pageMetadata('礼品卡', { description: '选购礼品卡，送礼更方便。' });
+  }
   if (keyword) {
-    const meta = await pageMetadata(`「${keyword}」搜索结果`, {
-      description: `搜索“${keyword}”相关的商品。`,
-    });
+    const meta = await pageMetadata(`「${keyword}」搜索结果`, { description: `搜索“${keyword}”相关的商品。` });
     return { ...meta, robots: { index: false, follow: true } };
   }
-  return pageMetadata('全部商品', {
-    description: '搜索商品、分类与品牌。',
-    canonicalPath: '/search',
-  });
+  return pageMetadata('全部商品', { description: '搜索商品、分类与品牌。', canonicalPath: '/search' });
 }
 
-export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const keyword = sp.keyword || '';
-  const categoryId = sp.categoryId || '';
-  const page = Number(sp.page || 1);
-  const data: any = await serverPostOrNull('search/search/getProduct', {
-    ...(keyword ? { keyword } : {}),
-    ...(categoryId ? { cat: categoryId } : {}),
-    page, size: 40, attrs: [],
-  });
-  const records: ProductLike[] = data?.records || data?.list || (Array.isArray(data) ? data : []);
-  const total = Number(data?.total || records.length);
-  const q = (p: number) => `/search?keyword=${encodeURIComponent(keyword)}&categoryId=${categoryId}&page=${p}`;
-  return (
-    <section className="pc2-section">
-      <h2>{keyword ? `「${keyword}」搜索结果` : '全部商品'}（{total}）</h2>
-      {records.length ? (
-        <div className="pc2-grid">{records.map((p, i) => <ProductCard key={i} p={p} />)}</div>
-      ) : (
-        <div className="pc2-empty">没有找到商品</div>
-      )}
-      <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 24 }}>
-        {page > 1 && <Link href={q(page - 1)}>上一页</Link>}
-        <span>第 {page} 页</span>
-        {records.length >= 40 && <Link href={q(page + 1)}>下一页</Link>}
-      </div>
-    </section>
-  );
+  return <SearchListing basePath="/search" searchParams={sp} />;
 }
