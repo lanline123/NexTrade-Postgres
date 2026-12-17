@@ -124,7 +124,7 @@ const TigLayout = forwardRef<TigLayoutRef, Props>(function TigLayout(
                     rightSlot={navbarRightSlot}
                     onBack={onBack}
                 />
-            )}
+            ) : null}
 
             {topSlot}
 
