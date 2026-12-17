@@ -7,7 +7,7 @@ import { designPxToDevicePx, designPxToRpx, formatFrame } from "@/components/mod
 import SwiperDots from "@/components/SwiperDots";
 import InquiryPrice from "@/components/inquiry-price/InquiryPrice";
 import TigImage from "@/components/tig/tig-image/TigImage";
-import { getProductsList } from "@/api/common";
+import { useModuleProducts } from "./useModuleProducts";
 import { useConfigStore } from "@/store/config";
 import { resolveH5BuyBtnStyle } from "@/utils/buyStyle";
 import CommonTitle from "@/pages/customPage/modules/commonTitle/index";
@@ -54,20 +54,7 @@ export default function Product({ module, shopId = -1 }: Props) {
         };
     }, [module]);
 
-    const paramsValueMap: { [key: number]: string[] } = {
-        1: ["productIds"],
-        2: ["productCategoryId", "productNumber"],
-        3: ["productTag", "productNumber"],
-        // 4 全部商品（我方新增，论坛 B 类 237824）：仅 size，无任何过滤
-        4: ["productNumber"]
-    };
-    const paramsKeyMap: { [key: string]: string } = {
-        productIds: "ids",
-        productCategoryId: "categoryId",
-        productNumber: "size",
-        productTag: "introType"
-    };
-    const [productList, setProductList] = useState<any[]>([]);
+    const productList = useModuleProducts(module.products, shopId);
     const { styleMap } = useProductStyle(productList);
 
     // ========== 瀑布流（仅"一行两个"且开启瀑布流时生效，按列高分配实现真瀑布流） ==========
@@ -110,52 +97,11 @@ export default function Product({ module, shopId = -1 }: Props) {
         if (isWaterfall && productList && productList.length) {
             distributeWaterfall(productList);
         }
+        return () => { waterfallTaskIdRef.current++; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [productList, isWaterfall]);
 
-    const _getproductList = async () => {
-        let param: any = {};
-        if (typeof module.products === "object") {
-            if (module.products.productSelectType) {
-                const type = module.products.productSelectType;
-                const keys = paramsValueMap[type];
-                if (type == 1) {
-                    // 手选未选商品时 ids 为空串会被请求层剥掉、size=0 被后端 clamp 到 1，
-                    // 退化成默认商品并误渲染（2026-11-19 页 152 诊断：发布时 product2 类型
-                    // 改写为 product、已发布路径漏出的正是本组件）。与 product2 同口径守卫：
-                    // 手选且未选 → 不取数、不渲染；非手选模式不受影响。【我方新增守卫】
-                    const productIds = module.products.productIds ?? [];
-                    if (!productIds.length) {
-                        setProductList([]);
-                        return;
-                    }
-                    param[paramsKeyMap[keys[0]]] = productIds.join(",");
-                    param.size = productIds.length;
-                } else {
-                    param.page = 1;
-                    keys.forEach((key) => {
-                        param[paramsKeyMap[key]] = module.products[key];
-                    });
-                    // 全部商品：数量未配时不传 size，走后端默认分页（与共享 hook 同口径）
-                    if (type == 4 && !(Number(param.size) > 0)) delete param.size;
-                }
-            }
-        }
-        if (shopId && shopId != -1) {
-            param.shopId = shopId;
-        }
-        try {
-            const result = await getProductsList(param);
-            setProductList(result.records);
-        } catch (error) {
-            console.log(error);
-        }
-    };
-    useEffect(() => {
-        void _getproductList();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
+    const [current, setCurrent] = useState(0);
     const [swiperList, setSwiperList] = useState<any[]>([]);
     const [swiperBottom, setSwiperBottom] = useState(designPxToDevicePx(15));
     const updateSwiperBottom = () => {
@@ -180,11 +126,11 @@ export default function Product({ module, shopId = -1 }: Props) {
         }
     };
     useEffect(() => {
+        setCurrent(0);
         getSwiperList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [module.style, productList]);
 
-    const [current, setCurrent] = useState(0);
     const selectColor = useMemo(() => {
         return module.swiperPageColor || "#333";
     }, [module.swiperPageColor]);
@@ -318,7 +264,7 @@ export default function Product({ module, shopId = -1 }: Props) {
                                             <SwiperDots
                                                 count={swiperList.length}
                                                 current={current}
-                                                picPageType={module.picPageType}
+                                                picPageType={Number(module.picPageType) || 1}
                                                 color={module.picPageType == 3 ? "#fff" : ""}
                                                 selectColor={selectColor}
                                                 bottom={swiperBottom}
@@ -365,7 +311,7 @@ export default function Product({ module, shopId = -1 }: Props) {
                                                                             </View>
                                                                         </View>
                                                                     )}
-                                                                    {module.showPrice ? (
+                                                                    {Number(module.showPrice) === 1 ? (
                                                                         <View className="item-action">
                                                                             <View className="item-price">
                                                                                 <InquiryPrice
@@ -438,7 +384,7 @@ export default function Product({ module, shopId = -1 }: Props) {
                                                                     </View>
                                                                 </View>
                                                             )}
-                                                            {module.showPrice ? (
+                                                            {Number(module.showPrice) === 1 ? (
                                                                 <View className="item-action">
                                                                     <View className="item-price">
                                                                         <InquiryPrice

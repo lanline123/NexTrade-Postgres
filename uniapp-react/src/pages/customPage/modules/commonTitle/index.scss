@@ -13,18 +13,31 @@
     font-size: 34rpx;
 }
 
-/* 独立形态标题位置（2026-11-21 放开消费，分发器顶层分发时根节点带 ad-title_align__N 类）：
-   居中时标题居中、「更多」绝对贴右，镜像 titleAd 的 align__2 口径；right 取标题条
-   水平内边距 20rpx，使「更多」与左对齐常态流的落位一致（admin 预览面同口径 10px） */
-.decorate-common-title.ad-title_align__2 {
+.module-ad-con .decorate-common-title .image-ad-title-l {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+.module-ad-con .decorate-common-title .image-ad-title-r {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.module-ad-con .decorate-common-title.ad-title_align__2,
+.module-ad-con .decorate-common-title.ad-title_align__2 .image-ad-title-l {
     justify-content: center;
+    text-align: center;
 }
-.decorate-common-title.ad-title_align__2 .image-ad-title-r {
-    position: absolute;
-    right: 20rpx;
+.module-ad-con .decorate-common-title.ad-title_align__2.has-more {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+    column-gap: 12rpx;
 }
-
-/* 编辑器嵌入预览占位条（独立形态 showTitle 关闭时由组件渲染；店面永不产生此节点） */
+.decorate-common-title.ad-title_align__2.has-more .image-ad-title-l {
+    grid-column: 2;
+}
+.decorate-common-title.ad-title_align__2.has-more .image-ad-title-r {
+    justify-self: end;
+}
 .decorate-common-title-hidden {
     padding: 12rpx 20rpx;
     background: #f5f5f5;

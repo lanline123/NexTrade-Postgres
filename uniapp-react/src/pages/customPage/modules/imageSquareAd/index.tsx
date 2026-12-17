@@ -28,6 +28,60 @@ export default function ImageSquareAd({ module }: Props) {
         };
     }, [module]);
 
+    const type = Number(module.picType) || 1;
+    const pictures = Array.isArray(module.picList) ? module.picList : [];
+    // Keep empty cells in place so editing one slot never moves another slot's link.
+    const cell = (index: number) => {
+        const pic = pictures[index];
+        const open = () => {
+            const url = pic?.picLink && urlFormat(pic.picLink);
+            if (url && pic.picUrl) redirect({ url });
+        };
+        return (
+            <View className="image-ad-item" key={index}>
+                <View className="item-content" style={format.imgPadding} onClick={open}>
+                    {!pic?.picUrl ? <View className="square-empty-cell" /> : type >= 5 ? (
+                        <ImageBox src={pic.picUrl} />
+                    ) : (
+                        <View className="square-item-img-a">
+                            <View className="item-img">
+                                <TigImage src={pic.picUrl} mode="widthFix" />
+                            </View>
+                        </View>
+                    )}
+                </View>
+            </View>
+        );
+    };
+
+    const layout = () => {
+        if (type === 6) {
+            return (
+                <View className="image-square-layout image-square-layout3 image-square-layout-height2">
+                    {cell(0)}
+                    <View className="grid-layout-2">
+                        {cell(1)}
+                        <View className="grid-layout-3">{cell(2)}{cell(3)}</View>
+                    </View>
+                </View>
+            );
+        }
+        if (type === 5 || type === 7) {
+            return (
+                <View className={type === 5 ? "image-square-layout image-square-layout-height2" : "image-square-layout2"}>
+                    {cell(0)}
+                    <View className="grid-layout-2">{cell(1)}{cell(2)}</View>
+                </View>
+            );
+        }
+        const count = [0, 2, 3, 4, 4][type] ?? pictures.length;
+        return (
+            <View className={`image-square-layout-${type} image-square-layout-height1`}>
+                {Array.from({ length: count }, (_, i) => cell(i))}
+            </View>
+        );
+    };
+
     return (
         <View
             className={`module-ad-con decorate-image-square-ad module-image_ad  ad-pic_type__ ad-pic_page_type__${module.picPageType} ad-radio_style__${module.picRadioStyle} `}
@@ -35,164 +89,9 @@ export default function ImageSquareAd({ module }: Props) {
         >
             <View className="module-ad-content" style={frameFormat.backgroundColor + " " + frameFormat.boxRadius}>
                 {module.title?.showTitle == 1 && <CommonTitle module={module.title} />}
-                {(module.picList?.length ?? 0) > 0 && (
+                {pictures.length > 0 && (
                     <View className="image-ad-warp" style={frameFormat.innerPadding}>
-                        <View className="image-ad-con">
-                            {module.picList && (
-                                <>
-                                    {module.picType == 5 ? (
-                                        <View className="image-square-layout image-square-layout-height2">
-                                            <View className="image-ad-item">
-                                                <View
-                                                    className="item-content"
-                                                    style={format.imgPadding}
-                                                    onClick={() => {
-                                                        module.picList[0]?.picLink && redirect({ url: urlFormat(module.picList[0].picLink) });
-                                                    }}
-                                                >
-                                                    <ImageBox src={module.picList[0]?.picUrl} />
-                                                </View>
-                                            </View>
-                                            <View className="grid-layout-2">
-                                                <View className="image-ad-item">
-                                                    <View
-                                                        className="item-content"
-                                                        style={format.imgPadding}
-                                                        onClick={() => {
-                                                            module.picList[1]?.picLink && redirect({ url: urlFormat(module.picList[1].picLink) });
-                                                        }}
-                                                    >
-                                                        <ImageBox src={module.picList[1]?.picUrl} />
-                                                    </View>
-                                                </View>
-                                                <View className="image-ad-item">
-                                                    <View
-                                                        className="item-content"
-                                                        style={format.imgPadding}
-                                                        onClick={() => {
-                                                            module.picList[2]?.picLink && redirect({ url: urlFormat(module.picList[2].picLink) });
-                                                        }}
-                                                    >
-                                                        <ImageBox src={module.picList[2]?.picUrl} />
-                                                    </View>
-                                                </View>
-                                            </View>
-                                        </View>
-                                    ) : module.picType == 7 ? (
-                                        <View className="image-square-layout2">
-                                            <View className="image-ad-item">
-                                                <View
-                                                    className="item-content"
-                                                    style={format.imgPadding}
-                                                    onClick={() => {
-                                                        module.picList[0]?.picLink && redirect({ url: urlFormat(module.picList[0].picLink) });
-                                                    }}
-                                                >
-                                                    <ImageBox src={module.picList[0]?.picUrl} />
-                                                </View>
-                                            </View>
-                                            <View className="grid-layout-2">
-                                                <View className="image-ad-item">
-                                                    <View
-                                                        className="item-content"
-                                                        style={format.imgPadding}
-                                                        onClick={() => {
-                                                            module.picList[1]?.picLink && redirect({ url: urlFormat(module.picList[1].picLink) });
-                                                        }}
-                                                    >
-                                                        <ImageBox src={module.picList[1]?.picUrl} />
-                                                    </View>
-                                                </View>
-                                                <View className="image-ad-item">
-                                                    <View
-                                                        className="item-content"
-                                                        style={format.imgPadding}
-                                                        onClick={() => {
-                                                            module.picList[2]?.picLink && redirect({ url: urlFormat(module.picList[2].picLink) });
-                                                        }}
-                                                    >
-                                                        <ImageBox src={module.picList[2]?.picUrl} />
-                                                    </View>
-                                                </View>
-                                            </View>
-                                        </View>
-                                    ) : module.picType == 6 ? (
-                                        <View className="image-square-layout image-square-layout3 image-square-layout-height2">
-                                            <View className="image-ad-item">
-                                                <View
-                                                    className="item-content"
-                                                    style={format.imgPadding}
-                                                    onClick={() => {
-                                                        module.picList[0]?.picLink && redirect({ url: urlFormat(module.picList[0].picLink) });
-                                                    }}
-                                                >
-                                                    <ImageBox src={module.picList[0]?.picUrl} />
-                                                </View>
-                                            </View>
-                                            <View className="grid-layout-2">
-                                                <View>
-                                                    <View className="image-ad-item">
-                                                        <View
-                                                            className="item-content"
-                                                            style={format.imgPadding}
-                                                            onClick={() => {
-                                                                module.picList[1]?.picLink && redirect({ url: urlFormat(module.picList[1].picLink) });
-                                                            }}
-                                                        >
-                                                            <ImageBox src={module.picList[1]?.picUrl} />
-                                                        </View>
-                                                    </View>
-                                                </View>
-                                                <View className="grid-layout-3">
-                                                    <View className="image-ad-item">
-                                                        <View
-                                                            className="item-content"
-                                                            style={format.imgPadding}
-                                                            onClick={() => {
-                                                                module.picList[2]?.picLink && redirect({ url: urlFormat(module.picList[2].picLink) });
-                                                            }}
-                                                        >
-                                                            <ImageBox src={module.picList[2]?.picUrl} />
-                                                        </View>
-                                                    </View>
-                                                    <View className="image-ad-item">
-                                                        <View
-                                                            className="item-content"
-                                                            style={format.imgPadding}
-                                                            onClick={() => {
-                                                                module.picList[3]?.picLink && redirect({ url: urlFormat(module.picList[3].picLink) });
-                                                            }}
-                                                        >
-                                                            <ImageBox src={module.picList[3]?.picUrl} />
-                                                        </View>
-                                                    </View>
-                                                </View>
-                                            </View>
-                                        </View>
-                                    ) : (
-                                        <View className={`image-square-layout-${module.picType} image-square-layout-height1`}>
-                                            {module.picList.map((pic: any, key: number) => (
-                                                <View className="image-ad-item" key={key}>
-                                                    <View
-                                                        className="item-content"
-                                                        style={format.imgPadding}
-                                                        onClick={() => {
-                                                            pic.picLink && redirect({ url: urlFormat(pic.picLink) });
-                                                        }}
-                                                    >
-                                                        <View className="square-item-img-a">
-                                                            <View className="item-img">
-                                                                <TigImage src={pic.picUrl} mode="widthFix" />
-                                                            </View>
-                                                        </View>
-                                                    </View>
-                                                </View>
-                                            ))}
-                                        </View>
-                                    )}
-                                </>
-                            )}
-                        </View>
+                        <View className="image-ad-con">{layout()}</View>
                     </View>
                 )}
             </View>

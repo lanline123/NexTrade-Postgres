@@ -42,7 +42,11 @@ export default function ImageNav({ module }: Props) {
                 merged[k] = defaults[k];
             }
         }
-        if (!Array.isArray(merged.picList)) merged.picList = [];
+        merged.picList = Array.isArray(merged.picList) ? merged.picList.filter((item: unknown) => item && typeof item === "object") : [];
+        for (const key of ["navType", "navStyle", "rowNum", "colNum", "picPageType"]) {
+            const n = Number(merged[key]);
+            merged[key] = Number.isSafeInteger(n) && n > 0 ? n : defaults[key];
+        }
         return merged;
     }, [module]);
     const { frame } = mod;
@@ -61,59 +65,40 @@ export default function ImageNav({ module }: Props) {
     // 自绘指示点当前页（原 tig-swiper 内部 current，现由 onChange 回写驱动 SwiperDots）
     const [current, setCurrent] = useState(0);
 
-    const [swiperList, setSwiperList] = useState<any[]>([]);
-    const getSwiperList = () => {
-        if (mod.navType == 1) return;
-        const itemNum = mod.rowNum && mod.colNum ? mod.rowNum * mod.colNum : 0;
-        // rowNum/colNum 被显式写 0 时 itemNum=0：原版此处会算出 Infinity 页数
-        // 循环跑飞，归一为单页全量（编辑器下拉只产 3-6 / 1-3，此为数据兜底）
-        if (itemNum <= 0) {
-            setSwiperList(mod.picList.length > 0 ? [mod.picList] : []);
-            return;
-        }
-        const swiperListNum = Math.ceil(mod.picList.length / itemNum);
-        const next: any[] = [];
-        for (let index = 0; index < swiperListNum; index++) {
-            next.push(mod.picList.slice(index * itemNum, (index + 1) * itemNum));
-        }
-        setSwiperList(next);
-    };
-    // 对应旧 watchEffect：按 rowNum * colNum 把图片分组，每组一页轮播
-    useEffect(() => {
-        getSwiperList();
-    }, [mod.navType, mod.rowNum, mod.colNum, mod.picList]);
+    const swiperList = useMemo(() => {
+        if (mod.navType !== 2) return [];
+        const pageSize = mod.rowNum * mod.colNum;
+        const pages = [];
+        for (let i = 0; i < mod.picList.length; i += pageSize) pages.push(mod.picList.slice(i, i + pageSize));
+        return pages;
+    }, [mod]);
+    const layoutKey = [mod.navType, mod.rowNum, mod.colNum, swiperList.length].join("-");
+    useEffect(() => setCurrent(0), [layoutKey]);
 
     const [swiperHeight, setSwiperHeight] = useState(150);
-
-    const gteSwiperHeight = async () => {
-        try {
-            const res = await getElementRect(".swiper-main", instanceRef.current);
-            if (res) {
-                setSwiperHeight(res.height);
-            }
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
     useEffect(() => {
-        // 对应旧 onMounted + nextTick；分页数据变化后同样重测（原版 watchEffect 重排后高度随内容）
+        if (!swiperList.length) return;
+        let disposed = false;
+        const root = instanceRef.current;
+        // A circular swiper can put a copy of the short last page first in the DOM.
+        const measure = async () => {
+            const rects = await getElementRect(".swiper-main", root, true);
+            const height = Math.ceil(Math.max(0, ...rects.map(rect => rect.height)));
+            if (!disposed && height > 0) setSwiperHeight(height);
+        };
+        const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
         const timer = setTimeout(() => {
-            gteSwiperHeight();
+            root?.querySelectorAll?.(".swiper-main").forEach((node: Element) => observer?.observe(node));
+            void measure();
         }, 0);
-        return () => clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [swiperList]);
-
-    useEffect(() => {
-        const windowResizeCallback = () => {
-            gteSwiperHeight();
-        };
-        Taro.onWindowResize(windowResizeCallback);
+        Taro.onWindowResize(measure);
         return () => {
-            Taro.offWindowResize(windowResizeCallback);
+            disposed = true;
+            clearTimeout(timer);
+            observer?.disconnect();
+            Taro.offWindowResize(measure);
         };
-    }, []);
+    }, [swiperList]);
 
     if (!(mod.picList && mod.picList.length > 0)) {
         return null;
@@ -133,12 +118,12 @@ export default function ImageNav({ module }: Props) {
                                 circular、autoplay 默认 true、interval 默认 3000、duration 默认 500、height 为字符串时按原单位使用；
                                 指示点改自绘 SwiperDots（picPageType=1 为原版横条式、=3 为胶囊底盒），原生 indicatorDots 在 =1 时消失、=3 时无底盒 */}
                             <Swiper
-                                current={0}
+                                key={layoutKey}
                                 className={mod.picPageType == 3 ? "uni-swiper-dot-box" : ""}
                                 style={{ height: `${swiperHeight}px`, "--swiper-page-color": selectColor } as Record<string, string | number>}
-                                circular
+                                circular={swiperList.length > 1}
                                 indicatorDots={false}
-                                autoplay
+                                autoplay={swiperList.length > 1}
                                 interval={3000}
                                 duration={500}
                                 onChange={(e: any) => setCurrent(e.detail.current)}
@@ -155,7 +140,9 @@ export default function ImageNav({ module }: Props) {
                                                         subItem.picLink && redirect({ url: urlFormat(subItem.picLink, subItem.picTitle) });
                                                     }}
                                                 >
-                                                    <View className="swiper-item-box" style={`background-image: url(${imageFormat(subItem.picUrl)});`} />
+                                                    {mod.navStyle !== 3 && (
+                                                        <View className="swiper-item-box" style={`background-image: url(${imageFormat(subItem.picUrl)});`} />
+                                                    )}
                                                     {subItem.picTitle && mod.navStyle !== 2 && (
                                                         <View className="imagenav-item-text">{t(subItem.picTitle)}</View>
                                                     )}
@@ -181,7 +168,7 @@ export default function ImageNav({ module }: Props) {
                         // 原 scoped 样式中的 v-bind("mod.rowNum") / v-bind("mod.colNum") / v-bind("imageGap") 改为内联样式
                         style={{
                             gridTemplateColumns: `repeat(${mod.rowNum}, 1fr)`,
-                            gridTemplateRows: `repeat(${mod.colNum}, 1fr)`,
+                            gridTemplateRows: `repeat(${Math.min(mod.colNum, Math.ceil(mod.picList.length / mod.rowNum))}, 1fr)`,
                             gridGap: imageGap
                         }}
                     >

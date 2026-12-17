@@ -5,6 +5,7 @@ export interface ArticleFilterParams {
     page: number;
     size?: number;
     categorySn: string;
+    articleCategoryId?: number;
 }
 
 // 获取列表返回参数类型

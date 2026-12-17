@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { View } from "@tarojs/components";
 
-import { copyArray, designPxToRpx, formatFrame } from "@/components/modules";
+import { designPxToRpx, formatFrame } from "@/components/modules";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { t } from "@/utils/i18n";
 
@@ -24,18 +24,16 @@ export default function Notice({ module }: Props) {
         return {
             itemBackgroundColor: `background-color:${module?.frame?.itemBackgroundColor};`,
             itemRadius: `border-radius:${designPxToRpx(module?.frame?.itemRadius)};`,
-            itemHeight: `height:${designPxToRpx(module?.frame?.itemHeight)};`,
+            itemHeight: `height:${designPxToRpx(module?.frame?.itemHeight ?? 35)};`,
             textColor: `color:${module?.frame?.textColor};`
         };
     }, [module]);
 
-    // 滚动时复制文本列表
-    const list = useMemo(() => {
-        if (module?.text) {
-            return copyArray(module.text, 3);
-        }
-        return [];
-    }, [module?.text]);
+    const scrolling = (module.nociceEffect ?? module.noticeEffect ?? "scroll") === "scroll";
+    const text = (Array.isArray(module.text) ? module.text : [module.text])
+        .filter((value: unknown) => typeof value === "string" && value.trim())
+        .map((value: string) => t(value))
+        .join("　");
 
     return (
         <View
@@ -57,20 +55,10 @@ export default function Notice({ module }: Props) {
                                     </View>
                                 ) : null}
                                 <View className="item-notice-list">
-                                    {module.nociceEffect === "scroll" && (
-                                        <View className="item-notice-input scroll-animation" style={itemFormat.textColor}>
-                                            {list.map((item: string, index: number) => (
-                                                <View className="headlines-item" key={index}>
-                                                    {t(item)}
-                                                </View>
-                                            ))}
-                                        </View>
-                                    )}
-                                    {module.nociceEffect === "still" && (
-                                        <View className="item-notice-input" style={itemFormat.textColor}>
-                                            <View className="headlines-item">{t(module?.text ?? "")}</View>
-                                        </View>
-                                    )}
+                                    <View className={`item-notice-input${scrolling ? " scroll-animation" : ""}`} style={itemFormat.textColor}>
+                                        <View className="headlines-item">{text}</View>
+                                        {scrolling && <View className="headlines-item" aria-hidden="true">{text}</View>}
+                                    </View>
                                 </View>
                             </View>
                         </View>

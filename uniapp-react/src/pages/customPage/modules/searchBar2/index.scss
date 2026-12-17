@@ -20,12 +20,16 @@
         }
 
         .placeholder-text {
+            min-width: 0;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
             color: #9c9ea6;
             font-size: 28rpx;
         }
 
         .sousuo-icon {
-            flex: 1;
+            flex: 1 0 auto;
             display: flex;
             justify-content: flex-end;
 

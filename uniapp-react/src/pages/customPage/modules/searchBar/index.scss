@@ -14,5 +14,9 @@
     font-size: 32rpx;
 }
 .decorate-search-bar .searchBar-warp .item-search-con .item-search-form .item-search-input {
+    min-width: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
     margin-left: 10rpx;
 }

@@ -65,3 +65,14 @@
     align-items: end;
     justify-content: center;
 }
+
+.module-image_nav.ad-radio_style__2 .imagenav-item-img,
+.module-image_nav.ad-radio_style__2 .swiper-item-box {
+    border-radius: 16rpx;
+    overflow: hidden;
+    display: block;
+}
+
+.module-image_nav.ad-nav_style__2 .imagenav-main .imagenav-main-item {
+    padding-bottom: 0;
+}

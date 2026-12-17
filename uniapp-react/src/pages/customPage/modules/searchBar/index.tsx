@@ -19,12 +19,12 @@ interface Props {
 /** 搜索栏模块（自旧 modules/searchBar/index.vue 移植） */
 export default function SearchBar({ module, shopId = -1, channelKey }: Props) {
     const frame = module?.frame;
-    const frameFormat = useMemo(() => formatFrame(frame), [frame]);
+    const frameFormat = useMemo(() => formatFrame(frame ?? {}), [frame]);
     const allFormat = useMemo(
         () => ({
             itemBackgroundColor: `background-color: ${module?.frame?.itemBackgroundColor};`,
-            itemHeight: `height: ${designPxToRpx(module?.frame?.itemHeight)};`,
-            itemBorderRadius: `border-radius: ${designPxToRpx(module?.frame?.itemRadius)};`,
+            itemHeight: `height: ${designPxToRpx(frame?.itemHeight ?? 35)};`,
+            itemBorderRadius: `border-radius: ${designPxToRpx(frame?.itemRadius ?? 0)};`,
             textColor: `color: ${module?.frame?.textColor};`
         }),
         [module]
@@ -62,7 +62,7 @@ export default function SearchBar({ module, shopId = -1, channelKey }: Props) {
                                         onClick={search}
                                     >
                                         <View className="iconfont-h5 icon-sousuo" />
-                                        <View className="item-search-input">{t(module?.text ?? "")}</View>
+                                        <View className="item-search-input">{t(module?.text ?? "搜索商品")}</View>
                                         {/* Java v-if="!isStoreSearch"：配送频道搜门店时不显示以图搜图 */}
                                         {!isStoreSearch && <ImageSearchEntry shopId={shopId} />}
                                     </View>

@@ -8,7 +8,7 @@ import Specification from "@/components/product/specification";
 import type { SpecificationRef } from "@/components/product/specification";
 import { cardProductId } from "@/hooks/useProductCardBuy";
 import TigLazyImage from "@/components/tig/tig-lazy-image/TigLazyImage";
-import { getProductsList } from "@/api/common";
+import { useModuleProducts } from "../product/useModuleProducts";
 import { useConfigStore } from "@/store/config";
 import { resolveH5BuyBtnStyle } from "@/utils/buyStyle";
 import { useProductStyle } from "@/hooks/useProductStyle";
@@ -53,61 +53,8 @@ export default function Product2({ module, shopId = -1 }: Props) {
         };
     }, [module]);
 
-    const paramsValueMap: { [key: number]: string[] } = {
-        1: ["productIds"],
-        2: ["productCategoryId", "productNumber"],
-        3: ["productTag", "productNumber"],
-        // 4 全部商品（我方新增，论坛 B 类 237824）：仅 size，无任何过滤
-        4: ["productNumber"]
-    };
-    const paramsKeyMap: { [key: string]: string } = {
-        productIds: "ids",
-        productCategoryId: "categoryId",
-        productNumber: "size",
-        productTag: "introType"
-    };
-    const [productList, setProductList] = useState<any[]>([]);
+    const productList = useModuleProducts(module.products, shopId);
     const { styleMap } = useProductStyle(productList);
-    const _getproductList = async () => {
-        let param: any = {};
-        if (typeof module.products === "object") {
-            if (module.products.productSelectType) {
-                const type = module.products.productSelectType;
-                const keys = paramsValueMap[type];
-                if (type == 1) {
-                    // 手选未选商品时 ids 参数会被请求层剥掉、接口返回默认商品分页并误渲染
-                    // （2026-11-19 页 152 诊断：未配置的商品2 在真实渲染下漏出 20 个默认商品）。
-                    // 未配置即不取数、不渲染，与编辑器「未配置」占位语义一致。
-                    const productIds = module.products.productIds ?? [];
-                    if (!productIds.length) {
-                        setProductList([]);
-                        return;
-                    }
-                    param[paramsKeyMap[keys[0]]] = productIds.join(",");
-                } else {
-                    param.page = 1;
-                    keys.forEach((key) => {
-                        param[paramsKeyMap[key]] = module.products[key];
-                    });
-                    // 全部商品：数量未配时不传 size，走后端默认分页（与共享 hook 同口径）
-                    if (type == 4 && !(Number(param.size) > 0)) delete param.size;
-                }
-            }
-        }
-        if (shopId && shopId != -1) {
-            param.shopId = shopId;
-        }
-        try {
-            const result = await getProductsList(param);
-            setProductList(result.records);
-        } catch (error) {
-            console.log(error);
-        }
-    };
-    useEffect(() => {
-        void _getproductList();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     return (
         productList.length > 0 && (

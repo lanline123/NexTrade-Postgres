@@ -14,32 +14,12 @@ interface Props {
     index?: number;
 }
 
-/**
- * 文章列表装修模块（type=article，本线新增渲染入口）。
- * 数据契约以 admin 精确版 articleDefaults 为准（style/articleCategoryId/
- * articleNum/showTime/showPageView/showLike/颜色组）；admin 侧该模块
- * visible:false（旧 ToolBar 已停用），本入口主要保证存量装修数据可渲染。
- * 分类落地说明：后端 article/article/list 的筛选参数只有 categorySn，
- * 不支持分类 ID 数组；此处拉取较大页后按记录自带的 articleCategoryId
- * 在前端过滤（兼容旧编辑器标量 0 写法），无分类时直接取 articleNum 条。
- * 元信息口径（2026-11-21 articlelist-meta 修复，与编辑器 Preview 对齐）：
- * - 浏览量：后端列表 VO 实际下发的是 clickCount（原 Java ArticleVO 同），
- *   viewOf 兜底到 clickCount，此前只认 pageView/viewNum/viewCount 致永不显示；
- * - 日期：后端下发 epoch 秒（原 Java VO 为秒数字符串），渲染前格式化为
- *   YYYY-MM-DD HH:mm，此前原样输出成 10 位时间戳；
- * - 点赞数：原版与我方均无点赞数据源（Article 实体/VO 无点赞字段、无点赞
- *   表），记录带 likeNum/likeCount/likes 时显示其值，否则开关开启时显示
- *   真实零值 0——避免 showLike 开关永久失效（口径变更，见修复报告）；
- * - 容器样式：本模块数据契约是 moduleStyle/contentStyle（同批模块
- *   storeNav/imageTextComponent 同），此前误读 module.frame 致扩展设置
- *   的模块样式永不生效，改走 formatCommonStyle 与编辑器 Preview 一致；
- * - 三种 style 按原版命名差异化：1 大图展示=单列大图卡（图置顶全宽）、
- *   2 两列展示(纵向)=两列纵向卡、3 两列展示(横向)=横向行式卡（图左文右），
- *   此前 style1 实为小图行式、style2/3 渲染完全相同。
- * 尺寸口径：样式表与 picRadius 均按 375 设计像素基准（rpx/designPxToRpx），
- * 2026-11-21 审计收口——此前 SCSS 误写 px 字面量致真机渲染整体减半
- * （见 index.scss 头注与 articlelist-audit/REPORT.md）。
- */
+// The editor stores either a single category ID or a list. The public API takes one ID per request.
+function epochMillis(value: unknown) {
+    const time = Number(value);
+    return time < 1e12 ? time * 1000 : time;
+}
+
 export default function ArticleModule({ module }: Props) {
     const d = useMemo(() => {
         const data = module?.data && typeof module.data === "object" ? module.data : {};
@@ -53,32 +33,33 @@ export default function ArticleModule({ module }: Props) {
     const [list, setList] = useState<any[]>([]);
 
     const style = Number(d.style ?? 1);
-    const articleNum = Number(d.articleNum ?? 10) || 10;
-    const categoryIds = useMemo(() => {
-        const raw = d.articleCategoryId;
-        const arr = Array.isArray(raw) ? raw : raw ? [raw] : [];
-        return arr.map((x: any) => Number(x)).filter((x: number) => x > 0);
-    }, [d.articleCategoryId]);
+    const count = Number(d.articleNum);
+    const articleNum = Number.isSafeInteger(count) && count > 0 ? count : 10;
+    const raw = d.articleCategoryId;
+    const ids = Array.isArray(raw) ? raw : [raw];
+    const categoryKey = [...new Set(ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))].join(",");
 
     useEffect(() => {
         let cancelled = false;
-        (async () => {
-            try {
-                const size = categoryIds.length ? Math.max(articleNum * 5, 50) : articleNum;
-                const res: any = await getArticleList({ page: 1, size, categorySn: "" } as any);
-                const records: any[] = res?.records || res?.data?.records || [];
-                const filtered = categoryIds.length
-                    ? records.filter((r) => categoryIds.includes(Number(r.articleCategoryId)))
-                    : records;
-                if (!cancelled) setList(filtered.slice(0, articleNum));
-            } catch {
-                if (!cancelled) setList([]);
-            }
-        })();
-        return () => {
-            cancelled = true;
+        setList([]);
+        const categories = categoryKey ? categoryKey.split(",").map(Number) : [undefined];
+        const load = async (articleCategoryId?: number) => {
+            const res: any = await getArticleList({ page: 1, size: articleNum, categorySn: "", articleCategoryId });
+            const records = res?.records ?? res?.data?.records;
+            if (!Array.isArray(records)) return [];
+            return records.filter(item => item?.articleId && (!articleCategoryId || Number(item.articleCategoryId) === articleCategoryId));
         };
-    }, [articleNum, categoryIds]);
+        Promise.all(categories.map(id => load(id).catch(() => []))).then(groups => {
+            if (cancelled) return;
+            const rows = groups.flat();
+            // Match the server order when merging independently filtered categories.
+            if (groups.length > 1) rows.sort((a, b) =>
+                Number(b.isTop ?? 0) - Number(a.isTop ?? 0) ||
+                epochMillis(b.addTime) - epochMillis(a.addTime) || b.articleId - a.articleId);
+            setList(rows.slice(0, articleNum));
+        });
+        return () => { cancelled = true; };
+    }, [articleNum, categoryKey]);
 
     if (!list.length) return null;
 
@@ -90,7 +71,8 @@ export default function ArticleModule({ module }: Props) {
         if (value === undefined || value === null || value === "" || value === 0 || value === "0") return "";
         const num = typeof value === "number" ? value : /^\d+$/.test(String(value)) ? Number(value) : NaN;
         if (!Number.isFinite(num)) return String(value);
-        const dt = new Date(num * 1000);
+        const dt = new Date(epochMillis(num));
+        if (!Number.isFinite(dt.getTime())) return "";
         const p = (n: number) => String(n).padStart(2, "0");
         return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
     };
@@ -99,7 +81,6 @@ export default function ArticleModule({ module }: Props) {
         <View
             className={`module-ad-con module-article article-style__${style}`}
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +
@@ -140,10 +121,10 @@ export default function ArticleModule({ module }: Props) {
                                         <Text style={{ color: colors.articleTimeColor || "#999" }}>{timeText}</Text>
                                     ) : null}
                                     {Number(d.showPageView ?? 1) !== 0 && viewOf(article) !== undefined ? (
-                                        <Text style={{ color: colors.articleViewColor || "#999" }}>{viewOf(article)}</Text>
+                                        <Text style={{ color: colors.articleViewColor || colors.statisticColor || "#999" }}>{viewOf(article)}</Text>
                                     ) : null}
                                     {Number(d.showLike ?? 1) !== 0 ? (
-                                        <Text style={{ color: colors.articleLikeColor || "#999" }}>{likeOf(article) ?? 0}</Text>
+                                        <Text style={{ color: colors.articleLikeColor || colors.statisticColor || "#999" }}>{likeOf(article) ?? 0}</Text>
                                     ) : null}
                                 </View>
                             </View>

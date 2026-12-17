@@ -44,7 +44,7 @@ export default function ImageHotarea({ module }: Props) {
     }, [module?.imgPadding]);
 
     const embed = inEditorEmbed();
-    const picListEmpty = !module.picList || module.picList.length === 0;
+    const pictures = Array.isArray(module.picList) ? module.picList.filter((item: any) => item && (embed || item.picUrl)) : [];
 
     function convertPxToRpx(position: string): string {
         return position.replace(/(\d+\.?\d*)px/g, (match, num) => {
@@ -76,7 +76,7 @@ export default function ImageHotarea({ module }: Props) {
         };
         const hasNumeric = ["left", "top", "width", "height"].some((k) => subItem?.[k] !== undefined && subItem?.[k] !== null && subItem?.[k] !== "");
         if (hasNumeric) {
-            if (!aspect) return undefined;
+            if (!aspect || num(subItem.width) <= 0 || num(subItem.height) <= 0) return undefined;
             const left = (num(subItem.left) / HOTAREA_BASE) * 100;
             const width = (num(subItem.width) / HOTAREA_BASE) * 100;
             const top = (num(subItem.top) / HOTAREA_BASE) * aspect * 100;
@@ -90,13 +90,14 @@ export default function ImageHotarea({ module }: Props) {
     }
 
     /** 各图片条目的原始宽高比（onLoad 取得；热区纵向百分比换算用） */
-    const [imgAspects, setImgAspects] = useState<Record<number, number>>({});
-    const handleImgLoad = (itemIndex: number) => (e: any) => {
-        const w = Number(e?.detail?.width);
-        const h = Number(e?.detail?.height);
+    const [imgAspects, setImgAspects] = useState<Record<string, number>>({});
+    const handleImgLoad = (src: string) => (e: any) => {
+        const img = e.currentTarget?.querySelector?.("img");
+        const w = Number(img?.naturalWidth || e.detail?.width);
+        const h = Number(img?.naturalHeight || e.detail?.height);
         if (w > 0 && h > 0) {
             const aspect = w / h;
-            setImgAspects((cur) => (cur[itemIndex] === aspect ? cur : { ...cur, [itemIndex]: aspect }));
+            setImgAspects((cur) => (cur[src] === aspect ? cur : { ...cur, [src]: aspect }));
         }
     };
 
@@ -107,7 +108,7 @@ export default function ImageHotarea({ module }: Props) {
         >
             <View className="module-ad-content" style={frameFormat.backgroundColor + " " + frameFormat.boxRadius}>
                 {module.title?.showTitle == 1 && <CommonTitle module={module.title} />}
-                {embed && picListEmpty ? (
+                {embed && pictures.length === 0 ? (
                     /* 空态在流占位（PC 口径：paddingTop 30 / paddingBottom 50 / #f2f4f6 /
                        100×100 占位盒 + 文案，总高约 210 设计 px） */
                     <View className="image-hotarea-empty">
@@ -115,11 +116,11 @@ export default function ImageHotarea({ module }: Props) {
                         <Text className="image-hotarea-empty__text">点击添加热图绘制</Text>
                     </View>
                 ) : null}
-                {module.picList && (
+                {pictures.length > 0 && (
                     <View className="image-ad-warp image-hotarea-warp" style={frameFormat.innerPadding}>
                         <View className="image-ad-con">
-                            {module.picList.map((item: any, itemIndex: number) => (
-                                <View className="image-ad-item" key={item.picId ?? itemIndex}>
+                            {pictures.map((item: any, itemIndex: number) => (
+                                <View className="image-ad-item" key={`${itemIndex}:${item.picUrl}`}>
                                     <View className="item-content" style={format.imgPadding}>
                                         <View className="item-content-hotatrea">
                                             {/* TigImage 不接收 className，旧 <tig-image class="item-img-bg"> 的样式由外层 View 承接 */}
@@ -128,12 +129,12 @@ export default function ImageHotarea({ module }: Props) {
                                                 <View className="item-img-bg image-hotarea-img-placeholder" />
                                             ) : (
                                                 <View className="item-img-bg">
-                                                    <TigImage src={item.picUrl} mode="widthFix" onLoad={handleImgLoad(itemIndex)} />
+                                                    <TigImage src={item.picUrl} mode="widthFix" onLoad={handleImgLoad(item.picUrl)} />
                                                 </View>
                                             )}
-                                            {item.hotarea &&
+                                            {item.picUrl && Array.isArray(item.hotarea) &&
                                                 item.hotarea.map((subItem: any, index: number) => {
-                                                    const style = hotareaStyle(subItem, imgAspects[itemIndex]);
+                                                    const style = hotareaStyle(subItem, imgAspects[item.picUrl]);
                                                     if (style === undefined) return null;
                                                     return (
                                                         <View

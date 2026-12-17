@@ -30,15 +30,17 @@
 }
 
 .module-notice .notice-ad-warp .item-notice-con .item-notice-input.scroll-animation {
-    animation: marquee-scroll 13s linear infinite;
+    min-width: 200%;
+    animation: notice-marquee-scroll 13s linear infinite;
 }
 
 .module-notice .notice-ad-warp .item-notice-con .headlines-item {
     display: inline-block;
+    flex: 1 0 auto;
     padding-right: 30rpx;
 }
 
-@keyframes marquee-scroll {
+@keyframes notice-marquee-scroll {
     0% {
         transform: translateX(0);
     }

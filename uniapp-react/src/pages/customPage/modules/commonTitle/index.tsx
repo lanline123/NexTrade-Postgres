@@ -20,15 +20,15 @@ interface Props {
 
 export default function CommonTitle({ module, standaloneTitle, editorPreview }: Props) {
     const titleBackgroundImage = useMemo(() => productImage(module?.titleBackgroundPic), [module?.titleBackgroundPic]);
+    const link = module.moreLink;
+    const moreUrl = urlFormat(Array.isArray(link) ? link[0] : link);
     const titleFormat = useMemo(() => {
         const radius = designPxToRpx(module.titleRadius);
-        let backgroundText = module.titleBackground2
-            ? module.titleBackground2
-                ? `background:linear-gradient(to right, ${module.titleBackground}, ${module.titleBackground2});`
-                : ""
-            : module.titleBackground
-              ? "background-color:" + module.titleBackground + ";"
-              : "";
+        const from = module.titleBackground;
+        const to = module.titleBackground2;
+        const backgroundText = from && to
+            ? `background:linear-gradient(to right, ${from}, ${to});`
+            : from || to ? `background-color:${from || to};` : "";
         return {
             titleBackground: backgroundText,
             titleRadius: radius ? `border-radius:${radius} ${radius} 0 0;` : ""
@@ -48,9 +48,9 @@ export default function CommonTitle({ module, standaloneTitle, editorPreview }: 
         return null;
     }
 
-    return (
+    const content = (
         <View
-            className={`image-ad-title decorate-common-title ad-title_style__${module.titleStyle}${standaloneTitle ? ` ad-title_align__${module.titleAlign ?? 1}` : ""}`}
+            className={`image-ad-title decorate-common-title ad-title_style__${module.titleStyle ?? 1}${standaloneTitle ? ` ad-title_align__${module.titleAlign ?? 1}${module.showMore == 1 ? " has-more" : ""}` : ""}`}
             style={titleFormat.titleBackground + titleFormat.titleRadius}
         >
             <View className="image-ad-title-l">
@@ -76,7 +76,7 @@ export default function CommonTitle({ module, standaloneTitle, editorPreview }: 
                         className="more-link"
                         style={"color: " + module.moreColor}
                         onClick={() => {
-                            module.moreLink && redirect({ url: urlFormat(module.moreLink) });
+                            if (moreUrl) redirect({ url: moreUrl });
                         }}
                     >
                         <Text>{t("查看更多")}</Text>
@@ -86,4 +86,5 @@ export default function CommonTitle({ module, standaloneTitle, editorPreview }: 
             )}
         </View>
     );
+    return standaloneTitle ? <View className="module-ad-con">{content}</View> : content;
 }

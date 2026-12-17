@@ -23,9 +23,29 @@
 .module-title_ad.ad-title_align__2 .title-ad-warp .image-ad-title {
     justify-content: center;
 }
-.module-title_ad.ad-title_align__2 .title-ad-warp .image-ad-title .image-ad-title-r {
-    position: absolute;
-    right: 0;
+.module-title_ad .title-ad-warp .image-ad-title-l {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+.module-title_ad .title-ad-warp .image-ad-title-r {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.module-title_ad.ad-title_align__2 .title-ad-warp .image-ad-title-l {
+    justify-content: center;
+    text-align: center;
+}
+.module-title_ad.ad-title_align__2 .title-ad-warp .image-ad-title.has-more {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+    column-gap: 12rpx;
+}
+.module-title_ad.ad-title_align__2 .title-ad-warp .has-more .image-ad-title-l {
+    grid-column: 2;
+}
+.module-title_ad.ad-title_align__2 .title-ad-warp .has-more .image-ad-title-r {
+    justify-self: end;
 }
 
 .module-title_ad .icon-youjiantou {
