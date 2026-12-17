@@ -646,6 +646,7 @@
 .dec-editor-topbar .dec-topbar-btn-primary:active:not(:disabled) { transform: translateY(1px); }
 .dec-editor-topbar .dec-topbar-btn-primary:disabled { opacity: 0.52; cursor: not-allowed; box-shadow: none; }
 .dec-editor-topbar .dec-topbar-btn:focus-visible,
+.dec-editor-topbar .topbar-more-btn:focus-visible,
 .dec-editor-topbar .dec-topbar-btn-primary:focus-visible,
 .dec-editor-topbar .topbar-now-txt-title:focus-visible {
   outline: 2px solid var(--dec-editor-primary);

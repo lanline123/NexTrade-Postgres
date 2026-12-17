@@ -86,13 +86,17 @@
   margin: 0;
   transition: background-color .16s, box-shadow .16s;
 }
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group .dec-topbar-btn {
+.h5-editor-shell .dec-editor-topbar .topbar-btn-group .dec-topbar-btn,
+.h5-editor-shell .dec-editor-topbar .lang-btn,
+.h5-editor-shell .dec-editor-topbar .h5-editor-exit {
   background: #fff;
   border: 1px solid var(--studio-line);
   color: #34445b;
 }
 .h5-editor-shell .dec-editor-topbar .topbar-btn-group .history-action { border-color: transparent; }
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group .dec-topbar-btn:is(:hover:not(:disabled),.is-active) {
+.h5-editor-shell .dec-editor-topbar .topbar-btn-group .dec-topbar-btn:is(:hover:not(:disabled),.is-active),
+.h5-editor-shell .dec-editor-topbar .lang-btn:hover,
+.h5-editor-shell .dec-editor-topbar .h5-editor-exit:hover {
   background: var(--studio-soft);
   color: var(--studio-blue);
 }

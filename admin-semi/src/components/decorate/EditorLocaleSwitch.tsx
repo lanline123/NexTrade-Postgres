@@ -123,27 +123,13 @@ export default function EditorLocaleSwitch({
                 </Dropdown.Menu>
             }
         >
-            {/* .lang-btn 样式在 H5 编辑器作用域内有定义；内联同值保证 PC 编辑器
-                （白色顶栏、无该样式作用域）下视觉一致（原版 .lang-btn 深色块） */}
-            <div
-                className="lang-btn"
-                style={{
-                    cursor: "pointer",
-                    color: "#fff",
-                    backgroundColor: "#444454",
-                    padding: "8px 15px",
-                    display: "flex",
-                    alignItems: "center",
-                    borderRadius: 2,
-                    fontSize: 14,
-                    lineHeight: 1,
-                    userSelect: "none"
-                }}
-            >
-                <IconLanguage style={{ marginRight: 6 }} />
+            {/* 与顶栏其他按钮统一：共享 .dec-topbar-btn（editor-shell.css，
+                H5/PC 编辑器同壳），不再自带深色块内联样式 */}
+            <button type="button" className="dec-topbar-btn lang-btn" aria-haspopup="menu">
+                <IconLanguage />
                 {t("语言：{languageName}", { languageName: currentLabel })}
-                <IconChevronDown style={{ marginLeft: 6 }} />
-            </div>
+                <IconChevronDown style={{ opacity: 0.55 }} />
+            </button>
         </Dropdown>
     );
 }

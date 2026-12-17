@@ -506,8 +506,8 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                 <div className="decorate-topbar-con">
                     <div className="topbar-left">
                         <div className="topbar-logo" />
-                        <button type="button" className="topbar-now-txt h5-editor-exit" onClick={handleExit}>
-                            <IconExit style={{ marginRight: 8 }} />
+                        <button type="button" className="dec-topbar-btn h5-editor-exit" onClick={handleExit}>
+                            <IconExit />
                             {t('退出编辑')}
                         </button>
                         <div className="topbar-now-txt topbar-now-txt-edit">

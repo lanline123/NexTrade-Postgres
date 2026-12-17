@@ -68,19 +68,8 @@
         }
     }
 
-    // 语言/更多按钮（原版 .lang-btn：深色块，与 .btn 同语言）
-    .lang-btn {
-        cursor: pointer;
-        color: #fff;
-        background-color: #444454;
-        padding: 8px 15px;
-        display: flex;
-        align-items: center;
-        border-radius: 2px;
-        font-size: 14px;
-        line-height: 1;
-        user-select: none;
-    }
+    // 语言/更多按钮与顶栏其他按钮统一走共享 .dec-topbar-btn
+    // （components/decorate/editor-shell.css），此处不再自带深色块样式
 
     .topbar-right {
         gap: 10px;
