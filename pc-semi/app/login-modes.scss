@@ -1,0 +1,83 @@
+/* PC 登录页三套装修模式。
+ * 样式 1 经典版 / 样式 2 简约版沿用 pdp-login + auth-page 基础结构；
+ * 样式 3 当前双栏扫码版继续使用 auth-modern.scss 的 pg-login-card 结构。 */
+
+.pc-login-mode-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-bottom: 1px solid transparent;
+
+  &.is-classic {
+    border-bottom-color: #ddd;
+
+    .pc-login-mode-header__inner {
+      max-width: 1190px;
+      padding-right: 10px;
+      padding-left: 10px;
+    }
+  }
+}
+
+.pc-login-mode-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 1200px;
+  height: 100%;
+  padding: 0 40px;
+  box-sizing: border-box;
+}
+
+.pc-login-mode-header__logo {
+  display: inline-flex;
+  align-items: center;
+  color: var(--general);
+  font-size: 22px;
+  font-weight: 700;
+  text-decoration: none;
+
+  img {
+    display: block;
+    object-fit: contain;
+  }
+}
+
+.pc-login-mode-header__info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: #666;
+  font-size: 13px;
+
+  a {
+    color: var(--general);
+    text-decoration: none;
+  }
+}
+
+.pdp-login__card-main {
+  width: 100%;
+}
+
+.pdp-login__card .login-card__tabs {
+  margin-bottom: 22px;
+}
+
+.pdp-login__card .login-card__form {
+  gap: 14px;
+}
+
+.pdp-login__center--modern .pdp-login__card {
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .pc-login-mode-header__info {
+    gap: 8px;
+  }
+}

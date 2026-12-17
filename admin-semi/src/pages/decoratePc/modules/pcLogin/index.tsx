@@ -1,7 +1,10 @@
 import { registerPcModule, type ModuleDef } from '../../contract/pcModuleContract';
 
 export const PC_LOGIN_DEFAULTS: Record<string, any> = {
-  loginMode: 2,
+  // 3 = 当前线上双栏扫码版。旧配置没有 loginModeVersion，前台按 3 兼容，
+  // 后台载入时也迁移为 3，避免上线后线上登录页意外切回旧皮肤。
+  loginMode: 3,
+  loginModeVersion: 2,
   headerHeight: 70,
   logoWidth: 140,
   logoHeight: 40,

@@ -520,11 +520,13 @@ export async function getProductCoupons(productId: number, shopId: number): Prom
  * PC 登录页装修配置
  * 源码对照：composables/usePcLoginDecorate.ts + api/decorate/pcHeader.getPcLogin
  * 接口 home/home/pcLogin → moduleList[].module（type=pcLogin）
- * - loginMode 1=经典(BaseLogin) / 2=现代(OverseasLogin)
+ * - loginMode 1=经典(BaseLogin) / 2=现代(OverseasLogin) / 3=当前双栏扫码版
+ * - loginModeVersion>=2 才启用显式 1/2；旧数据没有版本标记时按 3 保持当前线上表现
  * - backgroundPic / backgroundColor / headerHeight / logoWidth / logoHeight / headerShadow / showWelcome
  */
 export interface PcLoginDecorate {
-  loginMode?: number | string;
+  loginMode?: 1 | 2 | 3 | number | string;
+  loginModeVersion?: number | string;
   backgroundPic?: { picUrl?: string; picThumb?: string } | null;
   backgroundColor?: string;
   headerHeight?: number | string;

@@ -1,24 +1,14 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from '../../../../api';
 import { useI18n } from '../../../../i18n';
-
-const PC_LOGIN_DEFAULTS: Record<string, any> = {
-  loginMode: 2,
-  headerHeight: 70,
-  logoWidth: 140,
-  logoHeight: 40,
-  headerShadow: true,
-  showWelcome: true,
-  backgroundPic: { picUrl: '', picThumb: '' },
-  backgroundColor: '',
-  warpHeight: 620,
-};
+import { PC_LOGIN_DEFAULTS } from './index';
 
 export default function PcLoginModulePreview({ data }: { data: Record<string, any> }) {
   const { t } = useI18n();
   const d = { ...PC_LOGIN_DEFAULTS, ...(data || {}) };
   const [shopLogo, setShopLogo] = useState('');
-  const loginMode = Number(d.loginMode) === 1 ? 1 : 2;
+  const rawLoginMode = Number(d.loginMode);
+  const loginMode = rawLoginMode === 1 || rawLoginMode === 2 ? rawLoginMode : 3;
   const headerHeight = Number(d.headerHeight) || 70;
   const warpHeight = Math.max(620, Number(d.warpHeight) || 620);
   const logoWidth = Number(d.logoWidth) || 140;
@@ -44,39 +34,82 @@ export default function PcLoginModulePreview({ data }: { data: Record<string, an
 
   return (
     <div className="dec-pc-login">
-      <div
-        className="dec-pc-login__header"
-        style={{ height: headerHeight, boxShadow: d.headerShadow ? '0 2px 12px 0 rgba(0,0,0,.04), 0 4px 6px 0 rgba(0,0,0,.06)' : 'none' }}
-      >
-        <div className="dec-pc-login__header-inner">
-          {shopLogo ? (
-            <img
-              className="dec-pc-login__header-logo"
-              src={shopLogo}
-              alt="logo"
-              style={{ maxWidth: logoWidth, maxHeight: logoHeight, objectFit: 'contain' }}
-            />
-          ) : (
-            <span className="dec-pc-login__header-logo-placeholder" style={{ width: logoWidth, height: logoHeight }}>LOGO</span>
-          )}
-          {d.showWelcome ? (
-            <div className="dec-pc-login__header-info">
-              <span>{t('您好，欢迎光临商城！')}</span>
-              <span className="dec-pc-login__header-link">{t('没有账号？注册新用户！')}</span>
-            </div>
-          ) : null}
+      {loginMode !== 3 && (
+        <div
+          className="dec-pc-login__header"
+          style={{ height: headerHeight, boxShadow: d.headerShadow ? '0 2px 12px 0 rgba(0,0,0,.04), 0 4px 6px 0 rgba(0,0,0,.06)' : 'none' }}
+        >
+          <div className="dec-pc-login__header-inner">
+            {shopLogo ? (
+              <img
+                className="dec-pc-login__header-logo"
+                src={shopLogo}
+                alt="logo"
+                style={{ maxWidth: logoWidth, maxHeight: logoHeight, objectFit: 'contain' }}
+              />
+            ) : (
+              <span className="dec-pc-login__header-logo-placeholder" style={{ width: logoWidth, height: logoHeight }}>LOGO</span>
+            )}
+            {d.showWelcome ? (
+              <div className="dec-pc-login__header-info">
+                <span>{t('您好，欢迎光临商城！')}</span>
+                <span className="dec-pc-login__header-link">{t('没有账号？注册新用户！')}</span>
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
 
       <div
-        className="dec-pc-login__warp"
-        style={{
+        className={`dec-pc-login__warp${loginMode === 3 ? ' dec-pc-login__warp--current' : ''}`}
+        style={loginMode === 3 ? { minHeight: warpHeight, backgroundColor: '#f2f3f5' } : {
           minHeight: warpHeight,
           backgroundColor: d.backgroundColor || '#fff',
           backgroundImage: d.backgroundPic?.picUrl ? `url(${d.backgroundPic.picUrl})` : 'none',
         }}
       >
-        {loginMode === 1 ? (
+        {loginMode === 3 ? (
+          <div className="dec-login-current">
+            <div className="dec-login-current__topbar">
+              <div className="dec-login-current__brand">
+                {shopLogo ? <img src={shopLogo} alt="logo" /> : <strong>{t('商城')}</strong>}
+              </div>
+              <div className="dec-login-current__welcome">
+                <span>{t('您好，欢迎光临！')}</span>
+                <span className="dec-login-current__link">{t('没有账号？注册新用户！')}</span>
+              </div>
+            </div>
+            <div className="dec-login-current__stage">
+              <div className="dec-login-current__card">
+                <div className="dec-login-current__qr">
+                  <h3>{t('手机扫码')}</h3>
+                  <p>{t('打开手机版商城')}</p>
+                  <div className="dec-login-current__qr-box">{t('二维码')}</div>
+                  <small>{t('使用手机浏览器或微信扫一扫')}</small>
+                </div>
+                <div className="dec-login-current__main">
+                  <div className="dec-login-current__tabs">
+                    <span className="is-active">{t('密码登录')}</span>
+                    <i />
+                    <span>{t('短信登录')}</span>
+                  </div>
+                  <div className="dec-login-current__input">{t('用户名/手机/邮箱')}</div>
+                  <div className="dec-login-current__input">{t('密码')}</div>
+                  <div className="dec-login-current__agreement">
+                    <span className="dec-login-current__checkbox" />
+                    <span>{t('已阅读并同意以下协议')}</span>
+                  </div>
+                  <div className="dec-login-current__submit">{t('登录')}</div>
+                  <div className="dec-login-current__foot">
+                    {wechatIcon}
+                    <span>{t('忘记密码')}</span>
+                    <span>{t('免费注册')}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : loginMode === 1 ? (
           <div className="dec-login-classic">
             <div className="dec-login-classic__card">
               <div className="dec-login-classic__title-box">

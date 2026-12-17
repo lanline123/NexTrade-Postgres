@@ -113,6 +113,22 @@ const ALL_MODULE_DEFS: ModuleDef[] = [
 const MODULE_DEF_MAP = new Map(ALL_MODULE_DEFS.map((d) => [d.type, d]));
 const PC_LOGIN_MODULE_DEF: ModuleDef = getPcModuleDef('pcLogin')!;
 MODULE_DEF_MAP.set('pcLogin', PC_LOGIN_MODULE_DEF);
+
+/**
+ * PC 登录装修旧数据迁移：旧 loginMode 1/2 在现行 PC 前台已统一显示双栏扫码新版，
+ * 但没有写入样式版本标记。载入编辑器时迁到明确的新版样式 3，避免本次接通
+ * 三套样式后，线上存量页面在首次发布前意外回退到旧皮肤。
+ */
+function normalizePcLoginModuleForEditor(module: Record<string, any> | null | undefined): Record<string, any> {
+  const source = module && typeof module === 'object' ? module : {};
+  if (Number(source.loginModeVersion) >= 2) return source;
+  return { ...source, loginMode: 3, loginModeVersion: 2 };
+}
+
+function normalizeModuleForEditor(type: string, module: Record<string, any> | null | undefined): Record<string, any> {
+  const normalized = normalizeLegacyBuyBtn(type, normalizeLegacyTitle(type, module || {}));
+  return type === 'pcLogin' ? normalizePcLoginModuleForEditor(normalized) : normalized;
+}
 const PC_SEARCH_RESULT_MODULE_DEF: ModuleDef = getPcModuleDef('pcSearchResult')!;
 MODULE_DEF_MAP.set('pcSearchResult', PC_SEARCH_RESULT_MODULE_DEF);
 const LIB_GROUP_ORDER = ['商品展示', '图片与轮播', '导航入口', '营销活动', '基础排版'];
@@ -492,7 +508,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
           label: item.label || MODULE_DEF_MAP.get(item.type)?.label || item.type,
           isShow: item.isShow !== false,
           fixed: item.fixed,
-          module: normalizeLegacyBuyBtn(item.type, normalizeLegacyTitle(item.type, item.module || {})),
+          module: normalizeModuleForEditor(item.type, item.module),
         }));
         setModuleList(normalizedList);
         // 撤销/重做基线：加载完成即保存点（历史清空、换页不串历史）
@@ -799,7 +815,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       label: item.label || MODULE_DEF_MAP.get(item.type)?.label || item.type,
       isShow: item.isShow !== false,
       fixed: item.fixed,
-      module: normalizeLegacyBuyBtn(item.type, normalizeLegacyTitle(item.type, item.module || {})),
+      module: normalizeModuleForEditor(item.type, item.module),
     })));
     setActiveIndex(-1);
     markDirty();
@@ -1392,6 +1408,7 @@ function PcLoginSettingsPanel({
 }) {
   const { t } = useI18n();
   const d = { ...PC_LOGIN_DEFAULTS, ...(data || {}) };
+  const loginMode = [1, 2, 3].includes(Number(d.loginMode)) ? Number(d.loginMode) : 3;
   const sliderValue = (value: unknown, fallback: number) => (Array.isArray(value) ? Number(value[0]) : Number(value) || fallback);
   return (
     <div className="pc-login-settings">
@@ -1404,23 +1421,30 @@ function PcLoginSettingsPanel({
         <label>{t('登录模式')}</label>
         <RadioGroup
           type="button"
-          value={Number(d.loginMode) || 2}
-          onChange={(e) => onChange({ loginMode: Number(e.target.value) })}
+          value={loginMode}
+          onChange={(e) => onChange({ loginMode: Number(e.target.value), loginModeVersion: 2 })}
         >
           <Radio value={1}>{t('经典版')}</Radio>
           <Radio value={2}>{t('简约版')}</Radio>
+          <Radio value={3}>{t('新版（双栏扫码）')}</Radio>
         </RadioGroup>
       </div>
 
-      <div className="pc-login-field">
-        <label>{t('头部高度')}</label>
-        <SliderWithInput
-          min={50}
-          max={120}
-          value={sliderValue(d.headerHeight, 80)}
-          onChange={(v) => onChange({ headerHeight: v })}
-        />
-      </div>
+      {loginMode === 3 ? (
+        <p className="pc-login-field__help">
+          {t('新版使用当前线上双栏扫码登录布局，固定浅灰背景，头部和背景装修项不作用于该样式。')}
+        </p>
+      ) : (
+        <>
+          <div className="pc-login-field">
+            <label>{t('头部高度')}</label>
+            <SliderWithInput
+              min={50}
+              max={120}
+              value={sliderValue(d.headerHeight, 80)}
+              onChange={(v) => onChange({ headerHeight: v })}
+            />
+          </div>
 
       <div className="pc-login-field">
         <label>{t('logo宽度')}</label>
@@ -1473,15 +1497,17 @@ function PcLoginSettingsPanel({
         />
       </div>
 
-      <div className="pc-login-field">
-        <label>{t('登录区高度')}</label>
-        <SliderWithInput
-          min={620}
-          max={800}
-          value={Math.max(620, sliderValue(d.warpHeight, 620))}
-          onChange={(v) => onChange({ warpHeight: v })}
-        />
-      </div>
+          <div className="pc-login-field">
+            <label>{t('登录区高度')}</label>
+            <SliderWithInput
+              min={620}
+              max={800}
+              value={Math.max(620, sliderValue(d.warpHeight, 620))}
+              onChange={(v) => onChange({ warpHeight: v })}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

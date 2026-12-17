@@ -8,13 +8,12 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: '登录' };
 
 /**
- * 登录页（毛玻璃卡片整屏构图）
+ * 登录页：按登录页装修 home/home/pcLogin 的 loginMode 渲染三套版式。
+ * - 1 经典版 / 2 简约版：消费头部、背景、登录区高度等装修项
+ * - 3 当前双栏扫码版：保持现行线上固定浅灰背景与扫码 + 表单布局
  *
- * 不再渲染独立白条 PcLoginHeader：logo 与注册入口由 LoginClient 的悬浮顶栏
- * （.login-glass__topbar）承载，避免「白色头部 + 主体」的割裂感。
- * 背景来自登录页装修 home/home/pcLogin（backgroundPic / backgroundColor）；
- * 店铺 logo / 名称 / 注册开关来自 getHeaderBootstrap（common/config/base）。
- * PcFooter 保留在整屏主体之下（滚动可见）。
+ * 店铺 logo / 名称 / 注册开关来自 getHeaderBootstrap（common/config/base），
+ * PcFooter 保留在主体之下（滚动可见）。
  */
 export default async function LoginPage() {
   const [decorate, bootstrap] = await Promise.all([

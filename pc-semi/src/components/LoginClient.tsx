@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * PC 登录（淘宝式双栏卡片改版）
+ * PC 登录（三套装修样式 + 当前线上双栏扫码版）
  *
  * 布局：浅灰页面底 + 居中白色圆角卡（阴影），卡内左右双栏——
  * 左栏「手机扫码」：二维码指向移动端 H5（/mobile），扫码打开手机版商城；
@@ -9,9 +9,8 @@
  * 底部一行左侧第三方登录、右侧忘记密码 / 免费注册。
  * 配色用全站主题色（--main-bg），不照搬淘宝橙。样式在
  * app/auth-modern.scss 的 .pg-login-card / .login-card__* 段（手工维护）。
- * 页面背景：固定浅灰底（.pg-login-card 的 background-color），不使用登录页
- * 装修配置的 backgroundPic 背景图 / backgroundColor（用户 2026-11-15 指示）。
- * 旧毛玻璃版样式（.pg-login-glass）保留在同一文件里，注册页等仍可参照。
+ * 样式 3 保持当前线上固定浅灰底与双栏扫码布局；样式 1/2 消费登录装修中的
+ * 头部、背景图和背景色。旧配置无 loginModeVersion 时继续展示样式 3。
  *
  * 逻辑与旧版对应：
  * - 密码登录：提交前先过滑块行为验证（VerifySlide），带 verifyToken 提交；
@@ -23,7 +22,7 @@
  *   确认可用才在社交区显示「联邦登录」，点击调 sso/start 跳中枢授权页，
  *   回调落地页 /federation/callback 换本站令牌；未启用时零显示零影响。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
 import type { PcLoginDecorate } from '@/lib/api';
@@ -89,6 +88,22 @@ function redirectAfterLogin() {
   window.location.replace(target);
 }
 
+export type PcLoginMode = 1 | 2 | 3;
+
+/** 旧数据没有样式版本标记；线上实际一直展示双栏扫码版，因此按样式 3 保持现状。 */
+export function resolvePcLoginMode(decorate?: PcLoginDecorate | null): PcLoginMode {
+  const mode = Number(decorate?.loginMode);
+  if (mode === 3) return 3;
+  if (Number(decorate?.loginModeVersion) >= 2 && (mode === 1 || mode === 2)) return mode;
+  return 3;
+}
+
+function readFlag(value: unknown, fallback: boolean): boolean {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'string') return !['0', 'false', 'off', 'no'].includes(value.trim().toLowerCase());
+  return Boolean(value);
+}
+
 /**
  * 手机号校验按区号分流（与后端 validate_sms_mobile 的 6–20 位数字口径衔接）：
  * +86 保持中国大陆 11 位口径；其它区号（如 +61）只校验纯数字长度，
@@ -104,6 +119,7 @@ export default function LoginClient({
   shopName = '万物新生',
   shopLogo = '',
   shopRegClosed = 0,
+  decorate,
 }: {
   /** 店铺名称（logo 缺省时展示文字），来自 common/config/base */
   shopName?: string;
@@ -111,10 +127,22 @@ export default function LoginClient({
   shopLogo?: string;
   /** 后台注册开关：0 = 允许注册（展示注册入口） */
   shopRegClosed?: number;
-  /** 登录页装修配置（页面保留传参兼容；背景图/背景色已按用户指示不再使用） */
+  /** 登录页装修配置：样式 3 为当前双栏扫码版；样式 1/2 消费背景与头部配置 */
   decorate?: PcLoginDecorate | null;
 }) {
     const { t } = useTranslation();
+  const loginMode = resolvePcLoginMode(decorate);
+  const legacyBgUrl = decorate?.backgroundPic?.picUrl || decorate?.backgroundPic?.picThumb || '';
+  const legacyBgStyle: CSSProperties = {
+    backgroundImage: legacyBgUrl ? `url(${imageFormat(legacyBgUrl)})` : undefined,
+    backgroundColor: decorate?.backgroundColor || '#f5f6fa',
+  };
+  const legacyHeaderHeight = Math.max(50, Math.min(120, Number(decorate?.headerHeight) || 70));
+  const legacyLogoWidth = Math.max(10, Math.min(160, Number(decorate?.logoWidth) || 140));
+  const legacyLogoHeight = Math.max(10, Math.min(60, Number(decorate?.logoHeight) || 40));
+  const legacyWarpHeight = Math.max(620, Number(decorate?.warpHeight) || 620);
+  const legacyHeaderShadow = readFlag(decorate?.headerShadow, true);
+  const legacyShowWelcome = readFlag(decorate?.showWelcome, true);
 
   const [tab, setTab] = useState<'normal' | 'mobile'>('normal');
   const [username, setUsername] = useState('');
@@ -347,41 +375,86 @@ export default function LoginClient({
   };
 
   return (
-    <div className="pg-login-card">
-      <header className="login-card__topbar">
-        <Link href="/" className="login-card__logo">
-          {shopLogo ? (
-            <img src={imageFormat(shopLogo)} alt={shopName} />
-          ) : (
-            <span className="login-card__logo-text">{shopName}</span>
-          )}
-        </Link>
-        <div className="login-card__topbar-info">
-          <span className="login-card__welcome">{t('您好，欢迎光临')}{shopName}{t('！')}</span>
-          {shopRegClosed === 0 ? (
-            <Link className="login-card__switch" href="/register">{t('没有账号？注册新用户！')}</Link>
-          ) : null}
-        </div>
-      </header>
-
-      <div className="login-card__stage">
-        <div className="login-card">
-          {/* 左栏：手机扫码（二维码指向移动端 H5） */}
-          <aside className="login-card__qr">
-            <h3 className="login-card__qr-title">{t('手机扫码')}</h3>
-            <p className="login-card__qr-sub">{t('打开手机版商城')}</p>
-            <div className="login-card__qr-box">
-              {mobileQr ? (
-                <img src={mobileQr} alt={t('手机版商城二维码')} />
+    <>
+      {loginMode !== 3 ? (
+        <header
+          className={`pc-login-mode-header${loginMode === 1 ? ' is-classic' : ''}`}
+          style={{
+            height: legacyHeaderHeight,
+            boxShadow: legacyHeaderShadow ? '0 2px 12px rgba(0, 0, 0, .04), 0 4px 6px rgba(0, 0, 0, .06)' : 'none',
+          }}
+        >
+          <div className="pc-login-mode-header__inner">
+            <Link href="/" className="pc-login-mode-header__logo">
+              {shopLogo ? (
+                <img
+                  src={imageFormat(shopLogo)}
+                  alt={shopName}
+                  style={{ maxWidth: legacyLogoWidth, maxHeight: legacyLogoHeight, objectFit: 'contain' }}
+                />
               ) : (
-                <div className="login-card__qr-empty">{t('加载中...')}</div>
+                <span>{shopName}</span>
               )}
-            </div>
-            <p className="login-card__qr-tip">{t('使用手机浏览器或微信扫一扫')}</p>
-          </aside>
+            </Link>
+            {legacyShowWelcome ? (
+              <div className="pc-login-mode-header__info">
+                <span>{t('您好，欢迎光临')}{shopName}{t('！')}</span>
+                {shopRegClosed === 0 ? <Link href="/register">{t('没有账号？注册新用户！')}</Link> : null}
+              </div>
+            ) : null}
+          </div>
+        </header>
+      ) : null}
 
-          {/* 右栏：登录表单 / 微信扫码面板 */}
-          <div className="login-card__main">
+      <div
+        className={loginMode === 3 ? 'pg-login-card' : 'pdp-login pg-auth-login'}
+        style={loginMode === 3 ? undefined : legacyBgStyle}
+      >
+        {loginMode === 3 ? (
+          <header className="login-card__topbar">
+            <Link href="/" className="login-card__logo">
+              {shopLogo ? (
+                <img src={imageFormat(shopLogo)} alt={shopName} />
+              ) : (
+                <span className="login-card__logo-text">{shopName}</span>
+              )}
+            </Link>
+            <div className="login-card__topbar-info">
+              <span className="login-card__welcome">{t('您好，欢迎光临')}{shopName}{t('！')}</span>
+              {shopRegClosed === 0 ? (
+                <Link className="login-card__switch" href="/register">{t('没有账号？注册新用户！')}</Link>
+              ) : null}
+            </div>
+          </header>
+        ) : null}
+
+        <div
+          className={
+            loginMode === 3
+              ? 'login-card__stage'
+              : `pdp-login__center${loginMode === 2 ? ' pdp-login__center--modern' : ''}`
+          }
+          style={loginMode === 3 ? undefined : { minHeight: legacyWarpHeight }}
+        >
+          <div className={loginMode === 3 ? 'login-card' : 'pdp-login__card'}>
+            {/* 样式三当前线上版才有左栏手机扫码 */}
+            {loginMode === 3 ? (
+              <aside className="login-card__qr">
+                <h3 className="login-card__qr-title">{t('手机扫码')}</h3>
+                <p className="login-card__qr-sub">{t('打开手机版商城')}</p>
+                <div className="login-card__qr-box">
+                  {mobileQr ? (
+                    <img src={mobileQr} alt={t('手机版商城二维码')} />
+                  ) : (
+                    <div className="login-card__qr-empty">{t('加载中...')}</div>
+                  )}
+                </div>
+                <p className="login-card__qr-tip">{t('使用手机浏览器或微信扫一扫')}</p>
+              </aside>
+            ) : null}
+
+            {/* 登录表单 / 微信扫码面板 */}
+            <div className={loginMode === 3 ? 'login-card__main' : 'pdp-login__card-main'}>
             {twoFactorTicket ? (
               <div className="login-card__wechat-panel">
                 <h2 className="login-card__title login-card__title--center">{t('双因素验证')}</h2>
@@ -564,5 +637,6 @@ export default function LoginClient({
         }}
       />
     </div>
+    </>
   );
 }
