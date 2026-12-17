@@ -14,7 +14,7 @@ import { t } from "@/utils/i18n";
 import { navigateBack } from "@/utils/navigation";
 import { usePageGuards } from "@/utils/pageMixin";
 
-import Empty from "./src/Empty";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import SelectDate from "./src/selectDate";
 import { ensureViewCustomerInfo, ensureViewSubSalesmanInfo } from "./src/salesmanPrivacy";
 
@@ -269,7 +269,7 @@ export default function SalesmanRelationList() {
                         {t("个有效客户")}
                     </View>
                 ) : null}
-                {!loading && !list.length ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
+                {!loading && !list.length ? <EmptyBox variant="salesman" iconWidth="320rpx" iconHeight="320rpx" /> : null}
                 {list.map((item) => (
                     <View className="customer-card" key={item.userId} onClick={() => openDetail(item.userId)}>
                         <View className="salesman-relation-list-avatar">

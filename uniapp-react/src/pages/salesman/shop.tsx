@@ -14,7 +14,7 @@ import { redirect } from "@/utils";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
-import Empty from "./src/Empty";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 
 import "./shop.scss";
 
@@ -147,7 +147,7 @@ export default function ShellShop() {
                                     </View>
                                 ))}
                             </View>
-                            {!isLoading && total === 0 ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
+                            {!isLoading && total === 0 ? <EmptyBox variant="salesman" iconWidth="320rpx" iconHeight="320rpx" /> : null}
                         </View>
                     </>
                 )}

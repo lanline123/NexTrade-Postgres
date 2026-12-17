@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { RichText, ScrollView, Text, Video, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
-import Empty from "./src/Empty";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import SearchInput from "./src/SearchInput";
 import MaterialPopover from "./src/MaterialPopover";
 import MaterialSaveCard from "./src/MaterialSaveCard";
@@ -392,7 +392,7 @@ export default function SalesmanMaterial() {
                     ))}
                 </View>
             </View>
-            {!isLoading && total === 0 ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
+            {!isLoading && total === 0 ? <EmptyBox variant="salesman" iconWidth="320rpx" iconHeight="320rpx" /> : null}
             <MaterialSaveCard
                 modelValue={showSaveCard}
                 currentPics={currentPics}

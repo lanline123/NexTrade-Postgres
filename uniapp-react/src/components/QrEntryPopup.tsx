@@ -10,7 +10,7 @@ import "./QrEntryPopup.scss";
  * 通用组件：底部导航 / 悬浮入口中 entryType = 'qrcode' 的条目点击后弹出，
  * 展示企微 / 公众号二维码大图，用户长按识别（微信内置浏览器与小程序
  * 均由系统原生处理长按识别，本组件只负责呈现）。
- * 消费方：CustomTabbar、TigTabbar（两套底部导航渲染共用，保证两端一致）。
+ * 消费方：TigTabbar（唯一底部导航渲染）。
  * PC 端对应实现为 GlobalSideTools 的 gst__qr-panel（同字段同结构）。
  */
 export interface QrEntryPopupProps {

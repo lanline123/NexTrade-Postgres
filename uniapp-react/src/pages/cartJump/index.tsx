@@ -1,4 +1,5 @@
 import { rpxToStyleLength } from "@/utils/styleLength";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import { useReducer, useRef, useState } from "react";
 import { View, Text, Image } from "@tarojs/components";
 import Taro, { useDidShow, useDidHide, useUnload } from "@tarojs/taro";
@@ -26,7 +27,6 @@ import { createKeyedLatestTaskScheduler, createLatestRequestGuard } from "../car
 import Checkbox from "../cart/src/Checkbox";
 import NumberStepper from "../cart/src/NumberStepper";
 import CartHeard from "../cart/src/CartHeard";
-import CartEmpty from "../cart/src/CartEmpty";
 import ToLogin from "../cart/src/ToLogin";
 import Detail from "../cart/src/Detail";
 import DiscountInfo from "@/components/product/DiscountInfo/DiscountInfo";
@@ -1098,7 +1098,7 @@ export default function CartJump() {
 
                             {cartList.length === 0 && !isLoad && (
                                 <View className="cart-empty">
-                                    <CartEmpty />
+                                    <EmptyBox variant="cart" />
                                 </View>
                             )}
                             <Recommend onCallback={getCartList} />

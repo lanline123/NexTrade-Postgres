@@ -9,7 +9,7 @@ import type { SalesmanContentListFilterResult } from "@/types/salesman/salesman"
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
-import Empty from "./src/Empty";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 
 import "./notifyCenter.scss";
 
@@ -89,7 +89,7 @@ export default function SalesmanNotifyCenter() {
                     ))}
                 </View>
             </View>
-            {!loading && list.length === 0 ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
+            {!loading && list.length === 0 ? <EmptyBox variant="salesman" iconWidth="320rpx" iconHeight="320rpx" /> : null}
         </TigLayout>
     );
 }

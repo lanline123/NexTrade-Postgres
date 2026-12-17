@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { View, Text, Image } from "@tarojs/components";
+import { View, Text } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 
 import ProductItem from "@/components/masonry/ProductItem";
@@ -7,7 +7,7 @@ import LoadingBox from "@/components/loading-box";
 import TigBackTop from "@/components/tig/tig-back-top";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import MainHeader from "@/components/mainHeader";
-import TigButton2 from "@/components/tig/tig-button2/TigButton2";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import type { Brand, filterSeleted, ProductFilterParams, attrsData, attrsListData } from "@/types/search/search";
 import type { StoreSearchParams, StoreSearchRecord } from "@/types/search/storeSearch";
 import { getCategoryTree, getCategoryProductFilter, getCategoryProduct, getShopCategoryTree, getSearchEsFilter, getStoreProduct } from "@/api/search/search";
@@ -30,7 +30,7 @@ import { useBrandSelection, useAttrsSelection, toggleBrandId, toggleAttrValue } 
 import { useConfigStore } from "@/store/config";
 import { useRegionStore } from "@/store/region";
 import { useSearchDecorateStore } from "@/store/searchDecorate";
-import { staticResource, isMerchant, redirect } from "@/utils";
+import { isMerchant, redirect } from "@/utils";
 import { setPageMeta } from "@/utils/seo";
 import { decodeGroupQuery } from "@/utils/shopGroup";
 import { t } from "@/utils/i18n";
@@ -1021,20 +1021,13 @@ export default function SearchResult() {
                                     />
                                 ))}
                             {!storeIsLoading && storeList.length === 0 && (
-                                <View className="empty-container">
-                                    <Image className="empty-image" src={staticResource("empty/emptyProduct.png")} mode="aspectFit" />
-                                    <Text>{storeError ? t("加载失败，请检查网络后重试") : t("没有找到相关的门店")}</Text>
-                                    {/* 旧 tig-button2 class="empty-btn"（已收敛到 TigButton2） */}
-                                    {storeError ? (
-                                        <TigButton2 className="empty-btn" onClick={() => void getStoreList({ page: 1 } as any)}>
-                                            {t("重新加载")}
-                                        </TigButton2>
-                                    ) : (
-                                        <TigButton2 className="empty-btn" onClick={toHomePage}>
-                                            {t("返回首页")}
-                                        </TigButton2>
-                                    )}
-                                </View>
+                                <EmptyBox
+                                    variant="shop"
+                                    text={storeError ? t("加载失败，请检查网络后重试") : t("没有找到相关的门店")}
+                                    actionText={storeError ? t("重新加载") : t("返回首页")}
+                                    actionClassName="search-result-empty-action"
+                                    onAction={storeError ? () => void getStoreList({ page: 1 } as any) : toHomePage}
+                                />
                             )}
                         </View>
                         <LoadingBox
@@ -1085,20 +1078,13 @@ export default function SearchResult() {
                             </View>
                         )}
                         {!isLoading && total === 0 && (
-                            <View className="empty-container">
-                                <Image className="empty-image" src={staticResource("empty/emptyProduct.png")} mode="aspectFit" />
-                                <Text>{error ? t("加载失败，请检查网络后重试") : t("没有找到相关的商品")}</Text>
-                                {/* 旧 tig-button2 class="empty-btn"（已收敛到 TigButton2） */}
-                                {error ? (
-                                    <TigButton2 className="empty-btn" onClick={() => void getList({ page: 1 } as any)}>
-                                        {t("重新加载")}
-                                    </TigButton2>
-                                ) : (
-                                    <TigButton2 className="empty-btn" onClick={toHomePage}>
-                                        {t("返回首页")}
-                                    </TigButton2>
-                                )}
-                            </View>
+                            <EmptyBox
+                                variant="shop"
+                                text={error ? t("加载失败，请检查网络后重试") : t("没有找到相关的商品")}
+                                actionText={error ? t("重新加载") : t("返回首页")}
+                                actionClassName="search-result-empty-action"
+                                onAction={error ? () => void getList({ page: 1 } as any) : toHomePage}
+                            />
                         )}
 
                         <LoadingBox

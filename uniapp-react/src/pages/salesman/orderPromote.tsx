@@ -12,7 +12,7 @@ import { navigateBack } from "@/utils/navigation";
 import { usePageGuards } from "@/utils/pageMixin";
 import { pickPic } from "@/utils/format";
 
-import Empty from "./src/Empty";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import TimeFilter, { type TimeFilterParams } from "./src/timeFilter";
 
 import "./orderPromote.scss";
@@ -137,7 +137,7 @@ export default function SalesmanOrderPromote() {
                     ))}
                 </View>
             </View>
-            {!loading && total === 0 ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
+            {!loading && total === 0 ? <EmptyBox variant="salesman" iconWidth="320rpx" iconHeight="320rpx" /> : null}
         </TigLayout>
     );
 }

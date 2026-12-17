@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { View, Text, Image } from "@tarojs/components";
+import { View } from "@tarojs/components";
 
 import { getCategoryProduct, getStoreProduct } from "@/api/search/search";
 import useList from "@/hooks/useList";
@@ -9,7 +9,7 @@ import type { SearchResultModuleData } from "@/components/modules/search-result/
 import MainHeader from "@/components/mainHeader";
 import ProductItem from "@/components/masonry/ProductItem";
 import StoreSearchCard from "@/components/storeSearchCard";
-import { staticResource } from "@/utils";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import { t } from "@/utils/i18n";
 
 import HeaderDomestic from "@/pages/search/components/search-result/HeaderDomestic";
@@ -223,10 +223,7 @@ export default function SearchConfigPreview({ module }: { module: any }) {
                             />
                         ))}
                     {!storeIsLoading && storeList.length === 0 && (
-                        <View className="empty-container">
-                            <Image className="empty-image" src={staticResource("empty/emptyProduct.png")} mode="aspectFit" />
-                            <Text>{t("没有找到相关的门店")}</Text>
-                        </View>
+                        <EmptyBox variant="shop" text={t("没有找到相关的门店")} actionText="" />
                     )}
                     {storeIsLoading && <View className="decorate-placeholder" />}
                 </View>
@@ -245,10 +242,7 @@ export default function SearchConfigPreview({ module }: { module: any }) {
                         </View>
                     )}
                     {!isLoading && total === 0 && (
-                        <View className="empty-container">
-                            <Image className="empty-image" src={staticResource("empty/emptyProduct.png")} mode="aspectFit" />
-                            <Text>{t("没有找到相关的商品")}</Text>
-                        </View>
+                        <EmptyBox variant="shop" text={t("没有找到相关的商品")} actionText="" />
                     )}
                     {isLoading && <View className="decorate-placeholder" />}
                 </>

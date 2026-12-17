@@ -29,7 +29,6 @@ import NumberStepper from "./src/NumberStepper";
 import WholesaleCartStepper from "@/components/wholesale/WholesaleCartStepper";
 import { useWholesaleCart } from "@/hooks/useWholesaleCart";
 import CartHeard from "./src/CartHeard";
-import CartEmpty from "./src/CartEmpty";
 import ToLogin from "./src/ToLogin";
 import Detail from "./src/Detail";
 // DiscountInfo 已上移到共享组件（订单确认页 totalCard 复用），本地文件保留一份过渡副本
@@ -1234,7 +1233,7 @@ export default function Cart() {
                                 </View>
                             ) : cartList.length === 0 && !isLoad ? (
                                 <View className="cart-empty">
-                                    <CartEmpty />
+                                    <EmptyBox variant="cart" />
                                 </View>
                             ) : null}
                             {/* 旧 <recommend @callback="getCartList" />（已收敛到共享组件，含 Masonry 高度均衡瀑布流） */}

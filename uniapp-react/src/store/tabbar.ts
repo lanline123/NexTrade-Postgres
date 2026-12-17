@@ -162,7 +162,7 @@ export const useTabbarStore = create<TabbarState>((set) => ({
 /**
  * 自定义 tabBar 的派生数据。
  * 旧方案是 pinia computed；React 下做成组合两个 store 的 hook，
- * 页面（自定义 Tabbar 组件）只需订阅这一个 hook。
+ * TigTabbar 只需订阅这一个 hook。
  */
 export function useTabbarDerived() {
     const tabbarListDefault = useTabbarStore((s) => s.tabbarListDefault);
@@ -176,7 +176,6 @@ export function useTabbarDerived() {
     const tabbarSelectedTextColor = useTabbarStore((s) => s.tabbarSelectedTextColor);
     const tabbarUnselectedTextColor = useTabbarStore((s) => s.tabbarUnselectedTextColor);
     const buyerShowEnabled = useConfigStore((s) => s.buyerShowEnabled);
-    const safeBottom = useConfigStore((s) => s.safeAreaInsets.bottom);
     const miniShopMode = useMiniShopStore((s) => s.mode);
     const miniShopId = useMiniShopStore((s) => s.shopId);
 
@@ -214,8 +213,6 @@ export function useTabbarDerived() {
         return list;
     }, [tabbarListDefault, buyerShowEnabled, miniShopMode, miniShopId]);
 
-    const tabbarHeight = `${tabbarHeightNum + safeBottom}px`;
-
     // 自定义背景色，系统色时返回空让组件走默认
     const tabbarBackground = backgroundColorType === 2 && backgroundColor ? backgroundColor : "";
 
@@ -241,7 +238,6 @@ export function useTabbarDerived() {
     return {
         tabbarList,
         tabbarEnableAnimation,
-        tabbarHeight,
         tabbarHeightNum,
         tabbarBackground,
         tabbarRadius,

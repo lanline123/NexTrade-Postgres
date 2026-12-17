@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
-import Empty from "./src/Empty";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import SearchInput from "./src/SearchInput";
 import Share from "./src/Share";
 import FormatPrice from "@/components/format-price/FormatPrice";
@@ -247,7 +247,7 @@ export default function SalesmanList() {
                     </View>
                 ))}
             </View>
-            {!isLoading && total === 0 ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
+            {!isLoading && total === 0 ? <EmptyBox variant="salesman" iconWidth="320rpx" iconHeight="320rpx" /> : null}
             <Share showShareCard={showShare} currentData={currentData} onChange={setShowShare} />
         </TigLayout>
     );

@@ -1,0 +1,10 @@
+/* 弹层共享座位标记类：层级走 zIndex prop、安全区走 safeAreaInsetBottom，
+   此处只定盒模型与安全区变量，不改各业务弹层原视觉。 */
+.tig-popup {
+    box-sizing: border-box;
+    --tig-popup-safe-bottom: var(--safe-bottom, 0px);
+}
+
+.tig-popup--bottom {
+    --tig-popup-safe-bottom: var(--safe-bottom, 0px);
+}

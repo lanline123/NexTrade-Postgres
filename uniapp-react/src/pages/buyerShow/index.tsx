@@ -48,7 +48,7 @@ export default function BuyerShowIndex() {
         }
     }, [configStore.initLoading, configStore.buyerShowEnabled]);
 
-    // 旧 setup 顶部 + onShow 都会隐藏原生 tabbar（页面自绘 CustomTabbar）
+    // 旧 setup 顶部 + onShow 都会隐藏原生 tabbar（底栏由 TigLayout/TigTabbar 自绘）
     useEffect(() => {
         Taro.hideTabBar({}).catch(() => {});
     }, []);

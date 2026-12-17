@@ -1,7 +1,7 @@
 import { View } from "@tarojs/components";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
-import ShopListEmpty from "@/components/shopListEmpty";
+import EmptyBox from "@/components/empty-box/EmptyBox";
 import ShopInfo from "@/pages/search/src/shopInfo";
 import { getShopList } from "@/api/shop/shop";
 import type { shopListItem } from "@/types/shop/shop";
@@ -47,7 +47,7 @@ export default function ShopList() {
                     ) : loading ? (
                         <View className="status">{t("加载中")}</View>
                     ) : records.length === 0 ? (
-                        <ShopListEmpty text={t("没有找到相关的店铺")} />
+                        <EmptyBox variant="shop" text={t("没有找到相关的店铺")} />
                     ) : finished ? (
                         <View className="status">{t("没有更多了")}</View>
                     ) : null}
