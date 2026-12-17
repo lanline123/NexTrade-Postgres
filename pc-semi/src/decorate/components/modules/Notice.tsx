@@ -1,45 +1,41 @@
 'use client';
 
-import { Container, px } from './shared';
+import { useEffect, useRef } from 'react';
+import { imageFormat } from '@/lib/image';
+import { urlFormat } from '@/lib/link';
 import type { ModuleProps } from './shared';
+import { useTranslation } from 'react-i18next';
+import { noticeData, noticeHref, playNotice } from '../../../../../shared/pc-notice/notice';
+import '../../../../../shared/pc-notice/notice.css';
 
 export function Notice({ module }: ModuleProps) {
-  const frame = module.frame || {};
-  const containerModule = {
-    boxPadding: frame.boxPadding ?? module.boxPadding ?? 10,
-    boxPaddingTop: frame.boxPaddingTop ?? module.boxPaddingTop ?? 5,
-    boxPaddingBottom: frame.boxPaddingBottom ?? module.boxPaddingBottom ?? 5,
-    boxRadius: frame.boxRadius ?? module.boxRadius ?? 0,
-    backgroundColor: frame.backgroundColor || module.backgroundColor || '#ffffff',
-    innerPadding: frame.innerPadding ?? module.innerPadding ?? 0,
-  };
-  const itemStyle: Record<string, any> = {
-    backgroundColor: frame.itemBackgroundColor ?? '#f3f7ff',
-    borderRadius: `${px(frame.itemRadius, 4)}px`,
-    height: `${px(frame.itemHeight, 35)}px`,
-    color: frame.textColor ?? '#555555',
-    boxSizing: 'content-box',
-  };
+  const { t } = useTranslation();
+  const track = useRef<HTMLDivElement>(null);
+  const { mode, items, interval, speed, pause, icon, iconSize, builtInIcon, outer, bar, more } = noticeData(module);
+  useEffect(() => playNotice(track.current, mode, pause, interval, speed), [mode, items.length, pause, interval, speed]);
+  if (!items.length) return null;
+  const moreUrl = noticeHref(more, urlFormat);
   return (
-    <Container module={containerModule} className="module-ad-con module-notice">
-      <div className="notice-ad-warp">
-        <div className="notice-con">
-          <div className="notice-item">
-            <div className="item-content">
-              <div className="item-notice-con" style={itemStyle}>
-                {module.icoPic?.picUrl ? (
-                  <div className="item-notice-ico" style={{ width: `${px(frame.iconSize, 16)}px`, height: `${px(frame.iconSize, 16)}px` }}><img className="item-img" src={module.icoPic.picUrl} alt="" style={{ opacity: 1 }} loading="lazy" decoding="async" /></div>
-                ) : null}
-                <div className="item-notice-list">
-                  <div className="item-notice-input" style={{ color: frame.textColor ?? '#555555', fontSize: `${px(frame.fontSize, 14)}px` }}>{module.text || ''}</div>
-                </div>
+    <div className="nt-notice" style={outer}>
+      <div className="nt-notice__bar" style={bar}>
+        {icon ? <img className="nt-notice__icon" style={{ width: iconSize, height: iconSize }} alt="" src={imageFormat(icon)} />
+          : builtInIcon && <i className="nt-notice__icon" style={{ width: iconSize, height: iconSize }} aria-hidden="true" />}
+        <div className="nt-notice__window">
+          <div className="nt-notice__track" data-mode={mode} ref={track}>
+            {(mode === 'static' ? [false] : [false, true]).map(copy => (
+              <div className="nt-notice__group" key={Number(copy)} aria-hidden={copy || undefined}>
+                {items.map(({ text, link }, index) => {
+                  const href = noticeHref(link, urlFormat);
+                  return href
+                    ? <a className="nt-notice__entry" key={index} href={href} tabIndex={copy ? -1 : undefined} title={text}><span>{text}</span></a>
+                    : <div className="nt-notice__entry" key={index} title={text}><span>{text}</span></div>;
+                })}
               </div>
-            </div>
+            ))}
           </div>
         </div>
+        {moreUrl && <a className="nt-notice__more" href={moreUrl}>{t('更多')} ›</a>}
       </div>
-    </Container>
+    </div>
   );
 }
-
-/** PcDivider.vue：lineType(2 显示线)、lineStyle(1..)、frame.itemHeight（默认 10）。 */

@@ -1,50 +1,33 @@
-import type { CSSProperties } from 'react';
-import { useI18n } from '../../../../i18n';
 import './pcNotice.css';
-
-function pickImage(value: any): string {
-  if (!value) return '';
-  if (typeof value === 'string') return value;
-  return String(value.picUrl || value.picThumb || '');
-}
+import { useEffect, useRef } from 'react';
+import { useI18n } from '../../../../i18n';
+import { imageFormat } from '../../../decorateEditorH5/shared/format';
+import { noticeData, playNotice } from '../../../../../../shared/pc-notice/notice';
+import '../../../../../../shared/pc-notice/notice.css';
 
 export default function PcNoticePreview({ data }: { data: Record<string, any> }) {
   const { t } = useI18n();
-  const frame = data.frame || {};
-  const text = String(data.text ?? '').trim();
-  const icon = pickImage(data.icoPic);
+  const track = useRef<HTMLDivElement>(null);
+  const { mode, items, interval, speed, pause, icon, iconSize, builtInIcon, outer, bar, more } = noticeData(data);
+  useEffect(() => playNotice(track.current, mode, pause, interval, speed), [mode, items.length, pause, interval, speed]);
+  if (!items.length) return <div className="nt-notice__empty">{t('点击添加通知公告')}</div>;
   return (
-    <div
-      className="dec-pc-notice"
-      style={{
-        '--dec-box-padding': `${Number(frame.boxPadding ?? 10)}px`,
-        '--dec-box-padding-top': `${Number(frame.boxPaddingTop ?? 5)}px`,
-        '--dec-box-padding-bottom': `${Number(frame.boxPaddingBottom ?? 5)}px`,
-        '--dec-box-radius': `${Number(frame.boxRadius ?? 0)}px`,
-        '--dec-bg-color': frame.backgroundColor || '#ffffff',
-        '--dec-item-bg-color': frame.itemBackgroundColor || '#f3f7ff',
-        '--dec-item-height': `${Number(frame.itemHeight ?? 35)}px`,
-        '--dec-item-radius': `${Number(frame.itemRadius ?? 4)}px`,
-        '--dec-text-color': frame.textColor || '#555555',
-        '--dec-text-size': `${Number(frame.fontSize ?? 14)}px`,
-        '--dec-icon-size': `${Number(frame.iconSize ?? 16)}px`,
-      } as CSSProperties}
-    >
-      <div className="dec-pc-notice__wrapper">
-        {!text ? (
-          <div className="dec-pc-notice__empty">
-            <div className="dec-pc-notice__empty-text">{t('点击添加通知公告')}</div>
-          </div>
-        ) : (
-          <div className="dec-pc-notice__content">
-            {icon ? (
-              <div className="dec-pc-notice__icon">
-                <img className="dec-pc-notice__icon-img" src={icon} alt="" />
+    <div className="nt-notice" style={outer}>
+      <div className="nt-notice__bar" style={bar}>
+        {icon ? <img className="nt-notice__icon" style={{ width: iconSize, height: iconSize }} alt="" src={imageFormat(icon)} />
+          : builtInIcon && <i className="nt-notice__icon" style={{ width: iconSize, height: iconSize }} aria-hidden="true" />}
+        <div className="nt-notice__window">
+          <div className="nt-notice__track" data-mode={mode} ref={track}>
+            {(mode === 'static' ? [false] : [false, true]).map(copy => (
+              <div className="nt-notice__group" key={Number(copy)} aria-hidden={copy || undefined}>
+                {items.map(({ text }, index) => (
+                  <div className="nt-notice__entry" key={index} title={text}><span>{text}</span></div>
+                ))}
               </div>
-            ) : null}
-            <div className="dec-pc-notice__text" title={text}>{text}</div>
+            ))}
           </div>
-        )}
+        </div>
+        {more && <span className="nt-notice__more">{t('更多')} ›</span>}
       </div>
     </div>
   );

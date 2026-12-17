@@ -18,7 +18,6 @@ import {
   InputNumber,
   Modal,
   Pagination,
-  Popconfirm,
   Popover,
   Radio,
   RadioGroup,
@@ -95,10 +94,11 @@ const { Text } = Typography;
 /* ===================== 共享默认值构造（原版 _shared/types.ts 逐字段） ===================== */
 
 import { allPcModuleDefs, getPcModuleDef, PC_MODULE_PREVIEWS } from './decoratePc/modules';
+import NoticeSettings from './decoratePc/modules/pc-notice/Settings';
 import { PC_LOGIN_DEFAULTS } from './decoratePc/modules/pcLogin';
 import { PC_SEARCH_RESULT_DEFAULTS } from './decoratePc/modules/pcSearchResult';
 import {
-  BUY_BTN_STYLE_OPTIONS, DEMO_PIC_1, DEMO_PIC_2, HERO_CATEGORIES, HERO_DEMO_PRODUCTS, NOTICE_ICON, QUICK_NAV_ITEMS,
+  BUY_BTN_STYLE_OPTIONS, DEMO_PIC_1, DEMO_PIC_2, HERO_CATEGORIES, HERO_DEMO_PRODUCTS, QUICK_NAV_ITEMS,
   buyBtnFields, containerFields, demoPic, fieldHint, getPath, heroDemoModules, normalizeLegacyBuyBtn, normalizeLegacyTitle,
   productsDefaults, setPath, standardFrame, standardTitle, titleFields,
   type ModuleDef, type PicItem, type SettingFieldDef,
@@ -998,7 +998,15 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
             </SettingsCard>
           )}
           {!isLoginPage && panelTab === 'module' && (
-            activeModule && activeDef ? (
+            activeModule?.type === 'pc-notice' ? (
+              <NoticeSettings key={activeModule.moduleIndex} data={activeModule.module}
+                onChange={next => updateActiveModule(() => next)}
+                iconPicker={<SinglePicField value={activeModule.module.icoPic}
+                  noticeIcon
+                  hint={t('留空使用内置喇叭图标，可上传自定义图片')}
+                  onChange={icoPic => updateActiveModule(current => ({ ...current, icoPic, showIcon: 1 }))} />}
+              />
+            ) : activeModule && activeDef ? (
               <ModuleSettingsPanel
                 def={activeDef}
                 moduleData={activeModule.module}
@@ -1918,50 +1926,6 @@ function CategoryNav3Preview({ data }: { data: Record<string, any> }) {
                 </div>
               </div>
             ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** 公告预览（对齐原版 dec-pc-notice：frame 留白/容器底 + itemHeight 圆角条 + 图标 16px） */
-function NoticePreview({ data }: { data: Record<string, any> }) {
-  const { t } = useI18n();
-  const f = (data.frame || {}) as Record<string, any>;
-  const displayText = String(data.text ?? '').trim();
-  const icon = (data.icoPic || {}) as PicItem;
-  return (
-    <div
-      style={{
-        width: '100%',
-        boxSizing: 'border-box',
-        padding: `${Number(f.boxPaddingTop ?? 5)}px ${Number(f.boxPadding ?? 10)}px ${Number(f.boxPaddingBottom ?? 5)}px`,
-        background: f.backgroundColor ?? '#ffffff',
-        borderRadius: Number(f.boxRadius) || 0,
-      }}
-    >
-      <div style={{ width: '100%' }}>
-        {!displayText ? (
-          <div style={{ width: '100%', height: 80, border: '1px dashed #dcdfe6', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fafafa' }}>
-            <span style={{ color: '#909399', fontSize: 14 }}>{t('点击添加通知公告')}</span>
-          </div>
-        ) : (
-          <div
-            style={{
-              width: '100%',
-              height: Number(f.itemHeight) || 35,
-              background: f.itemBackgroundColor ?? '#f3f7ff',
-              borderRadius: Number(f.itemRadius) || 0,
-              color: f.textColor ?? '#555555',
-              display: 'flex',
-              alignItems: 'center',
-              boxSizing: 'border-box',
-              padding: '0 10px',
-            }}
-          >
-            {icon.picUrl ? <img src={icon.picUrl} alt="" style={{ width: 16, height: 16, flexShrink: 0, marginRight: 8, objectFit: 'contain', display: 'block' }} /> : null}
-            <div style={{ flex: 1, fontSize: 14, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayText}</div>
           </div>
         )}
       </div>
@@ -3491,12 +3455,6 @@ function ModuleSettingsPanel({
     : def.settings;
   const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'buyBtnStyle']);
   const contentTabLabel = def.type === 'pc-product-group' ? '商品设置' : '内容设置';
-  const resetModuleToDefaults = async () => {
-    // 重置同新建：演示商品先真实化（用户口径 2026-11-21），不把编造商品带回页面
-    const fresh = JSON.parse(JSON.stringify(def.defaults()));
-    await fillDemoProducts(fresh as Record<string, any>, def.type);
-    onChange(fresh);
-  };
   const CONTENT_TITLES: Record<string, string> = {
     'pc-banner2': '添加轮播图片',
     'pc-group-banner': '添加分组Banner轮播大图',
@@ -3519,17 +3477,6 @@ function ModuleSettingsPanel({
       ] : undefined}
       activeTab={activeTab}
       onTabChange={(key) => setActiveTab(key as 'content' | 'title' | 'extend')}
-      extra={def.type === 'pc-notice' ? (
-        <Popconfirm
-          title={t('恢复系统默认风格？')}
-          content={t('公告文字、图标与样式将重置为默认值')}
-          okText={t('重置')}
-          cancelText={t('取消')}
-          onConfirm={resetModuleToDefaults}
-        >
-          <Button size="small" theme="borderless" icon={<IconRefresh />}>{t('全局重置')}</Button>
-        </Popconfirm>
-      ) : undefined}
     >
       <div className="ad-inspector">
         <div className="ad-content">
@@ -3866,11 +3813,13 @@ function SinglePicField({
   onChange,
   resetValue,
   hint,
+  noticeIcon,
 }: {
   value: unknown;
   onChange: (next: PicItem) => void;
   resetValue?: unknown;
   hint?: string;
+  noticeIcon?: boolean;
 }) {
   const { t } = useI18n();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -3898,11 +3847,11 @@ function SinglePicField({
             <span className="dec-single-pic__mask">{t('更换')}</span>
           </>
         ) : (
-          <IconPlus />
+          noticeIcon ? <i className="nt-notice__icon" style={{ width: 28, height: 28 }} aria-hidden="true" /> : <IconPlus />
         )}
       </button>
       <div className="dec-single-pic__body">
-        <div className="dec-single-pic__name">{url ? t('已选择图片') : t('未设置图片')}</div>
+        <div className="dec-single-pic__name">{url ? t('已选择图片') : noticeIcon ? t('内置喇叭') : t('未设置图片')}</div>
         <div className="dec-single-pic__hint">{hint || t('支持 JPG / PNG / WebP / SVG，建议使用透明底图标')}</div>
         <div className="dec-single-pic__actions">
           <Button size="small" onClick={() => setPickerOpen(true)}>

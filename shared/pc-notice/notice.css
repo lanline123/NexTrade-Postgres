@@ -1,0 +1,83 @@
+.nt-notice {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.nt-notice__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+  line-height: 1.35;
+}
+
+.nt-notice__bar .nt-notice__icon {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+
+i.nt-notice__icon {
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 9h5l10-5v16L8 15H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1ZM8 9v6m-3 0 1 5h3l-1-5m13-6q2 3 0 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.nt-notice__window {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.nt-notice__track, .nt-notice__group { height: 100%; }
+.nt-notice__track[data-mode="vertical"] .nt-notice__group { display: contents; }
+.nt-notice__track[data-mode="horizontal"] { display: flex; }
+.nt-notice__track[data-mode="horizontal"] .nt-notice__group {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  padding-right: 48px;
+  box-sizing: border-box;
+  min-width: 100%;
+}
+
+.nt-notice .nt-notice__entry,
+.nt-notice .nt-notice__more {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.nt-notice__entry > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nt-notice .nt-notice__more {
+  height: auto;
+  flex: none;
+  border-left: 1px solid currentColor;
+  padding-left: 12px;
+  line-height: 1;
+  font-size: .92em;
+}
+
+.nt-notice a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nt-notice a:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+/* Keyboard and reduced-motion users can scroll to each real link without chasing a moving target. */
+.nt-notice__window:has(:focus-visible) { overflow: auto; scrollbar-width: none; }
+.nt-notice__window:has(:focus-visible) .nt-notice__track { transform: none !important; }
+.nt-notice__window:has(:focus-visible) [aria-hidden="true"] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .nt-notice__window { overflow: auto; scrollbar-width: none; }
+  .nt-notice__track[data-mode] .nt-notice__group[aria-hidden="true"] { display: none; }
+}
