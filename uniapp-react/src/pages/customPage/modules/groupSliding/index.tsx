@@ -74,7 +74,6 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
         <View
             className="module-ad-con decorate-group-sliding"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +
@@ -182,10 +181,10 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
                                                                     {!!module.showProductPrice && (
                                                                         <View
                                                                             className="price"
-                                                                            style={`color: ${module.moduleColor.productPriceColor}; font-weight: 700; font-family: font1`}
+                                                                            style={`color: ${module.moduleColor.productPriceColor}; font-weight: ${module.productPrice_weight || 700}; font-family: font1`}
                                                                         >
                                                                             <FormatPrice displayPrice
-                                                                                fontStyle={{ fontSize: "28rpx" }}
+                                                                                fontStyle={{ fontSize: designPxToRpx(module.productPrice_size ?? 14) }}
                                                                                 currencyStyle={{
                                                                                     fontSize: "22rpx"
                                                                                 }}

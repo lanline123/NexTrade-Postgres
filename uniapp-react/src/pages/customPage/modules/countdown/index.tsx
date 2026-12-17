@@ -89,7 +89,6 @@ export default function Countdown({ module, shopId = -1 }: Props) {
         <View
             className="module-ad-con decorate-countdown"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +

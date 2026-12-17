@@ -35,7 +35,7 @@ export default function ImageShowcase({ module }: Props) {
     }, [module.picRadius]);
     const boxShadow = useMemo(() => {
         const v = module.boxShadow;
-        return v === undefined || v === null ? true : v === 1;
+        return v === undefined || v === null ? true : Number(v) === 1;
     }, [module.boxShadow]);
 
     const renderListStyle = useMemo(() => {

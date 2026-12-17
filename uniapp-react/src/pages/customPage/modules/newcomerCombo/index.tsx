@@ -4,7 +4,7 @@ import { Image, ScrollView, Text, View } from "@tarojs/components";
 
 import { designPxToRpx } from "@/components/modules";
 import { urlFormat, productImage } from "@/utils/format";
-import { getProductsList } from "@/api/common";
+import { useModuleProducts } from "../product/useModuleProducts";
 import { redirect } from "@/utils";
 import { getCouponListByIds } from "@/api/coupon/coupon";
 import { useConfigStore } from "@/store/config";
@@ -254,65 +254,7 @@ export default function NewcomerCombo({ module, shopId = -1 }: Props) {
         if (url) redirect({ url });
     };
 
-    const paramsValueMap: Record<number, string[]> = {
-        1: ["productIds"],
-        2: ["productCategoryId", "productNumber"],
-        3: ["productTag", "productNumber"],
-        // 4 全部商品（我方新增，论坛 B 类 237824）：仅 size，无任何过滤
-        4: ["productNumber"]
-    };
-    const paramsKeyMap: Record<string, string> = {
-        productIds: "ids",
-        productCategoryId: "categoryId",
-        productNumber: "size",
-        productTag: "introType"
-    };
-    const [productList, setProductList] = useState<any[]>([]);
-    const _getProductList = async () => {
-        const param: any = {};
-        const products = module.products as any;
-        if (!products || typeof products !== "object" || !products.productSelectType) {
-            setProductList([]);
-            return;
-        }
-        const type = products.productSelectType;
-        const keys = paramsValueMap[type];
-        if (!keys) {
-            setProductList([]);
-            return;
-        }
-        if (type == 1) {
-            const ids: number[] = products.productIds || [];
-            if (!ids.length) {
-                setProductList([]);
-                return;
-            }
-            param[paramsKeyMap[keys[0]]] = ids.join(",");
-            param.size = ids.length;
-        } else {
-            param.page = 1;
-            keys.forEach((key) => {
-                param[paramsKeyMap[key]] = products[key];
-            });
-            // 全部商品：数量未配时不传 size，走后端默认分页（与共享 hook 同口径）
-            if (type == 4 && !(Number(param.size) > 0)) delete param.size;
-        }
-        if (shopId && shopId != -1) {
-            param.shopId = shopId;
-        }
-        try {
-            const result = await getProductsList(param);
-            setProductList(result.records ?? []);
-        } catch (error) {
-            setProductList([]);
-        }
-    };
-
-    // 对应旧 setup 立即调用 + watch(module.products)：初次挂载拉取一次，products 变化时重新拉取
-    useEffect(() => {
-        void _getProductList();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(module.products ?? {})]);
+    const productList = useModuleProducts(module.products, shopId);
 
     // 优惠券：按 coupons[].couponId 主动调 promotion/coupon/listByIds 拉真实数据（与 admin 同接口）
     // - 优先用 c.info（后端预聚合场景的快速路径）

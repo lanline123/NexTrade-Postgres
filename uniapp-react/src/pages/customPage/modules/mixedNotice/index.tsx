@@ -22,7 +22,6 @@ export default function MixedNotice({ module }: Props) {
         <View
             className="module-ad-con"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +
@@ -50,15 +49,16 @@ export default function MixedNotice({ module }: Props) {
                                             className="notices-item"
                                             key={subIndex}
                                             onClick={() => {
-                                                subItem.picLink && redirect({ url: urlFormat(subItem.picLink) });
+                                                const url = urlFormat(subItem.picLink);
+                                                if (url) redirect({ url });
                                             }}
                                         >
                                             <View className="notices-item-img">
                                                 <Image src={imageFormat(subItem.picUrl)} />
                                             </View>
                                             <View className="notices-item-content">
-                                                <View className="content-title">{subItem.picTitle}</View>
-                                                <View className="content-subtitle">{subItem.picDesc}</View>
+                                                <View className="content-title" style={{ color: module.moduleColor?.titleColor }}>{subItem.picTitle}</View>
+                                                <View className="content-subtitle" style={{ color: module.moduleColor?.sellingPointColor }}>{subItem.picDesc}</View>
                                             </View>
                                         </View>
                                     ))
@@ -82,15 +82,16 @@ export default function MixedNotice({ module }: Props) {
                                                 <View
                                                     className="notices-item"
                                                     onClick={() => {
-                                                        notice.picLink && redirect({ url: urlFormat(notice.picLink) });
+                                                        const url = urlFormat(notice.picLink);
+                                                if (url) redirect({ url });
                                                     }}
                                                 >
                                                     <View className="notices-item-img">
                                                         <Image src={imageFormat(notice.picUrl)} />
                                                     </View>
                                                     <View className="notices-item-content">
-                                                        <View className="content-title">{notice.picTitle}</View>
-                                                        <View className="content-subtitle">{notice.picDesc}</View>
+                                                        <View className="content-title" style={{ color: module.moduleColor?.titleColor }}>{notice.picTitle}</View>
+                                                        <View className="content-subtitle" style={{ color: module.moduleColor?.sellingPointColor }}>{notice.picDesc}</View>
                                                     </View>
                                                 </View>
                                             </SwiperItem>

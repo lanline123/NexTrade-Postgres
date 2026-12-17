@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
 
 import { designPxToRpx } from "@/components/modules";
 import { imageFormat, urlFormat, productImage } from "@/utils/format";
 import { redirect } from "@/utils";
-import { getDecorateProducts } from "@/components/modules/useDecorateProducts";
+import { useModuleProducts } from "../product/useModuleProducts";
 import { useConfigStore } from "@/store/config";
 import { resolveFlatBtnColors } from "@/utils/buyStyle";
 import { t } from "@/utils/i18n";
@@ -153,25 +153,7 @@ export default function LimitedSpecial({ module, shopId = -1 }: Props) {
     const getComment = (item: any) => Number(item.commentCount ?? item.commentNumber ?? 0);
     const marketPriceVisible = (item: any) => Number(item.marketPrice) > Number(item.price ?? item.productPrice);
 
-    const [productList, setProductList] = useState<any[]>([]);
-    const _getProductList = async () => {
-        try {
-            setProductList(
-                await getDecorateProducts(module.products, {
-                    shopId: shopId,
-                    extraParams: { productStatus: 1, checkStatus: 1 }
-                })
-            );
-        } catch (error) {
-            console.log(error);
-        }
-    };
-
-    // 对应旧 setup 立即调用 + watch(module.products)：初次挂载拉取一次，products 变化时重新拉取
-    useEffect(() => {
-        void _getProductList();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(module.products ?? {})]);
+    const productList = useModuleProducts(module.products, shopId);
 
     if (!(productList.length > 0)) {
         return null;

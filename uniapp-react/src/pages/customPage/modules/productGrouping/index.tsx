@@ -115,7 +115,7 @@ export default function ProductGrouping({ module, shopId = -1 }: Props) {
                 __isBanner: true,
                 picUrl: activeBannerPic.picUrl || activeBannerPic.picThumb,
                 picThumb: activeBannerPic.picThumb || activeBannerPic.picUrl,
-                picLink: activeBannerPic.picLink,
+                picLink: activeBannerPic.picLink?.path ? activeBannerPic.picLink : tabList?.[currentIndex]?.bannerLink || activeBannerPic.picLink,
                 productName: placeholder.productName,
                 productPrice: placeholder.productPrice,
                 marketPrice: placeholder.marketPrice
@@ -123,46 +123,36 @@ export default function ProductGrouping({ module, shopId = -1 }: Props) {
             return [bannerItem, ...list];
         }
         return list;
-    }, [activeBannerPic, list]);
+    }, [activeBannerPic, list, tabList, currentIndex]);
 
     const switchTab = (index: number) => {
         setCurrentIndex(index);
     };
 
-    const getGroupProductList = async (currentGroupData: any) => {
-        try {
-            const result = await getCateProduct({
-                ...currentGroupData,
-                shopId: shopId > -1 ? shopId : undefined
-            });
-            setList(result.records);
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    // 对应旧 watchEffect：tab 来源/当前 tab 变化时重建查询参数并拉取商品
     useEffect(() => {
-        const currentGroupData: any = {};
+        let cancelled = false;
+        setList([]);
+        const params: any = { shopId: shopId > -1 ? shopId : undefined };
         if (module.productSource === "all") {
-            // 全部商品：无 ids/分组/分类过滤，仅 size（缺省 100，与分组「全部」口径一致）
-            currentGroupData.size = Number(module.productNum) > 0 ? Number(module.productNum) : 100;
-            void getGroupProductList(currentGroupData);
-        } else if (module.productSource && module.productSource === "productGroup") {
-            if ((module.groupList?.length ?? 0) > 0) {
-                const { productGroupId, productNum, productNumType } = module.groupList[currentIndex];
-                currentGroupData.productGroupId = productGroupId;
-                currentGroupData.size = productNumType === "number" ? productNum : 100;
-                void getGroupProductList(currentGroupData);
-            }
+            params.size = Number(module.productNum) > 0 ? Number(module.productNum) : 100;
+        } else if (module.productSource === "productGroup") {
+            const group = module.groupList?.[currentIndex];
+            if (!(Number(group?.productGroupId) > 0)) return;
+            params.productGroupId = group.productGroupId;
+            params.size = group.productNumType === "number" && Number(group.productNum) > 0 ? Number(group.productNum) : 100;
         } else {
-            if (module.productGroups && module.productGroups.length > 0) {
-                currentGroupData.ids = (module.productGroups[currentIndex]?.productList ?? []).map((item: any) => item.productId).join(",");
-                void getGroupProductList(currentGroupData);
-            }
+            const products = module.productGroups?.[currentIndex]?.productList;
+            if (!products?.length) return;
+            params.ids = products.map((item: any) => item.productId).join(",");
+            params.size = products.length;
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [module.productSource, module.groupList, module.productGroups, module.productNum, currentIndex]);
+        getCateProduct(params).then(result => {
+            if (!cancelled) setList(result.records ?? []);
+        }).catch(() => {
+            if (!cancelled) setList([]);
+        });
+        return () => { cancelled = true; };
+    }, [module.productSource, module.groupList, module.productGroups, module.productNum, currentIndex, shopId]);
 
     return (
         <View

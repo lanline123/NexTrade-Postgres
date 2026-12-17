@@ -55,7 +55,8 @@ export default function Banner({ module, index }: Props) {
     // 以图搜图可用性：原版读 imageSearchStore.available（store 已迁移，入口组件挂载时自动拉取开关）
     const imageSearchAvailable = useImageSearchStore((s) => s.available);
 
-    const { imgratio, height, getImgratio, getHeght, updateImgInfo } = useImgInfo();
+    const { imgratio, height, updateImgInfo } = useImgInfo();
+    const firstImage = module.bannerContent.picList[0]?.picUrl;
 
     const isCeiling = useMemo(() => module.bannerStyle?.effectType == "ceiling", [module.bannerStyle]);
     /** 未测到前用 Infinity，避免阈值默认 0 导致「动一点就吸顶」 */
@@ -91,8 +92,8 @@ export default function Banner({ module, index }: Props) {
 
     const [realIndex, setRealIndex] = useState(0);
     const selectColor = useMemo(() => {
-        return module.swiperPageColor || "#fff";
-    }, [module.swiperPageColor]);
+        return module.bannerContent?.swiperPageColor || module.swiperPageColor || "#fff";
+    }, [module.bannerContent?.swiperPageColor, module.swiperPageColor]);
     const commonStyle = useMemo(() => {
         return formatCommonStyle(module.moduleStyle);
     }, [module.moduleStyle]);
@@ -166,7 +167,7 @@ export default function Banner({ module, index }: Props) {
     };
 
     const windowResizeCallback = async () => {
-        await updateImgInfo(module.bannerContent.picList[0]?.picUrl, ".image-ad-item", rootRef);
+        if (firstImage) await updateImgInfo(firstImage, ".image-ad-con", rootRef);
         // 仅在页顶附近重测，避免滚动中重测把阈值算歪
         if (scrollTopRef.current <= 2) {
             await measureCeilingThreshold();
@@ -175,7 +176,7 @@ export default function Banner({ module, index }: Props) {
 
     // 旧 useImgInfo 默认 immediate：挂载时先测比例再测高度
     useEffect(() => {
-        updateImgInfo(module.bannerContent.picList[0]?.picUrl, ".image-ad-item", rootRef);
+        if (firstImage) void updateImgInfo(firstImage, ".image-ad-con", rootRef);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -286,7 +287,7 @@ export default function Banner({ module, index }: Props) {
 
     const renderSearchWord = () => (
         <View className="search-word" style={searchWordStyle}>
-            <View className="tit" style={`color: ${module.bannerStyle?.navFontColor};font-weight: ${module.bannerStyle?.navFontBold};`}>
+            <View className="tit" style={`color: ${module.bannerStyle?.navPrefixColor || module.bannerStyle?.navFontColor};font-weight: ${module.bannerStyle?.navFontBold};`}>
                 {t(module.bannerStyle?.navPrefix)}
             </View>
             <View className="word-list">
@@ -317,9 +318,9 @@ export default function Banner({ module, index }: Props) {
                     current={0}
                     className={module.bannerContent.picPageType == 3 ? "uni-swiper-dot-box" : ""}
                     style={{ height: height + "px" }}
-                    circular
+                    circular={module.bannerContent.picList.length > 1}
                     indicatorDots={false}
-                    autoplay
+                    autoplay={module.bannerContent.picList.length > 1}
                     interval={3000}
                     duration={500}
                     onChange={(e: any) => swiperChange(e.detail.current)}
@@ -344,7 +345,7 @@ export default function Banner({ module, index }: Props) {
                 <SwiperDots
                     count={module.bannerContent.picList?.length ?? 0}
                     current={realIndex}
-                    picPageType={module.bannerContent.picPageType}
+                    picPageType={Number(module.bannerContent.picPageType) || 1}
                     color={module.bannerContent.picPageType == 3 ? "#fff" : ""}
                     selectColor={selectColor}
                 />

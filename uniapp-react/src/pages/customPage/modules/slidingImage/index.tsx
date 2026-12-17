@@ -166,6 +166,7 @@ export default function SlidingImage({ module }: Props) {
 
     const startSliding = () => {
         if (timerRef.current) clearInterval(timerRef.current);
+        if (Number(module.autoPlay) !== 1 || module.picList.length < 2) return;
         timerRef.current = setInterval(() => {
             next();
         }, module.interval * 1000);
@@ -178,9 +179,9 @@ export default function SlidingImage({ module }: Props) {
     };
 
     const [loading, setLoading] = useState(true);
-    const getInfo = async () => {
+    const getInfo = async (active: () => boolean) => {
         const res = await getElementRect(".slidingImage", rootRef.current);
-        if (res) {
+        if (active() && res?.width) {
             boxWidthRef.current = res.width;
             setBoxWidthState(res.width);
             setTranslateX(res.width);
@@ -193,21 +194,15 @@ export default function SlidingImage({ module }: Props) {
 
     // 对应旧 onMounted
     useEffect(() => {
-        getInfo();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // uni.onWindowResize → Taro.onWindowResize；onUnmounted 清理（含停止自动轮播定时器）
-    useEffect(() => {
-        const windowResizeCallback = () => {
-            getInfo();
-        };
-        Taro.onWindowResize(windowResizeCallback);
+        let active = true;
+        const measure = () => { void getInfo(() => active); };
+        measure();
+        Taro.onWindowResize(measure);
         return () => {
-            Taro.offWindowResize(windowResizeCallback);
+            active = false;
+            Taro.offWindowResize(measure);
             stopSliding();
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const handleLink = (data: any) => {

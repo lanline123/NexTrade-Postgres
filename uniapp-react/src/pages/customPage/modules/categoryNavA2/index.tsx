@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "@tarojs/components";
-import Taro from "@tarojs/taro";
+import { useCategoryWidth, indicatorPosition } from "../categoryNav/useCategoryWidth";
 
 import { designPxToRpx, formatCommonStyle } from "@/components/modules";
 import { urlFormat, imageFormat } from "@/utils/format";
-import { redirect, getElementRect } from "@/utils";
+import { redirect } from "@/utils";
 import { useAnimation } from "@/hooks/useDecorate";
 import { t } from "@/utils/i18n";
 
@@ -29,14 +29,7 @@ export default function CategoryNavA2({ module }: Props) {
         return `padding-top:${module.picPercent}%;width:${module.picPercent}%;border-radius:${designPxToRpx(module.radius)};background-size:${module.picFillType};`;
     }, [module.picPercent, module.radius, module.picFillType]);
 
-    // Vue ref 同步读写 → React「state + ref 镜像」：itemWidth/flexWidth 由 boxWidth 驱动渲染
-    const [boxWidthState, setBoxWidthState] = useState(0);
-    const boxWidthRef = useRef(0);
-    const setBoxWidth = (value: number) => {
-        boxWidthRef.current = value;
-        setBoxWidthState(value);
-    };
-
+    const boxWidthState = useCategoryWidth(rootRef);
     const itemWidth = useMemo(() => {
         let num = 0;
         if (module.rowNum === "custom") {
@@ -79,42 +72,11 @@ export default function CategoryNavA2({ module }: Props) {
         }
     }, [itemWidth, module.listStyleType, module.categoryList]);
 
-    const getOnlinePosition = (scrollLeft: number) => {
-        if (typeof flexWidth === "number" && flexWidth > 0) {
-            let num = Number((scrollLeft / (flexWidth - boxWidthRef.current)).toFixed(2)) * 100;
-            if (num < 100 - module.barWidthOn) {
-                setOnlinePosition(num);
-            } else {
-                setOnlinePosition(100 - module.barWidthOn);
-            }
-        }
-    };
+    useEffect(() => setOnlinePosition(0), [flexWidth, boxWidthState, module.barWidthOn]);
     const handleScoll = (e: any) => {
-        getOnlinePosition(e.detail.scrollLeft);
+        const content = typeof flexWidth === "number" ? flexWidth : 0;
+        setOnlinePosition(indicatorPosition(e.detail.scrollLeft, content, boxWidthState, module.barWidthOn));
     };
-
-    const getBoxWidth = async () => {
-        const res = await getElementRect(".category-nav", rootRef.current);
-        setBoxWidth(res?.width || 0);
-    };
-
-    // 对应旧 onMounted
-    useEffect(() => {
-        getBoxWidth();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // uni.onWindowResize → Taro.onWindowResize；onUnmounted 清理
-    useEffect(() => {
-        const windowResizeCallback = () => {
-            getBoxWidth();
-        };
-        Taro.onWindowResize(windowResizeCallback);
-        return () => {
-            Taro.offWindowResize(windowResizeCallback);
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     const handleLink = (data: any, title?: string) => {
         if (!urlFormat(data, title)) return;
@@ -128,7 +90,6 @@ export default function CategoryNavA2({ module }: Props) {
             ref={rootRef}
             className="module-ad-con decorate-category-nav-a2 module-category-nav"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +
@@ -151,7 +112,7 @@ export default function CategoryNavA2({ module }: Props) {
             >
                 <View className="category-nav">
                     <ScrollView scrollX className="scroll-box" onScroll={handleScoll}>
-                        <View className={` decorate-slide-box ${module.listStyleType}`} style={`width:${flexWidth}px`}>
+                        <View className={` decorate-slide-box ${module.listStyleType}`} style={`width:${typeof flexWidth === "number" ? flexWidth + "px" : "auto"}`}>
                             {(module.categoryList ?? []).map((item: any, index: number) => (
                                 <View
                                     key={index}

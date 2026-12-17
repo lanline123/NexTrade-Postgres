@@ -127,8 +127,8 @@ export default function SlideLargeImage({ module }: Props) {
     }, [module.picMargin, module.picRadius]);
 
     const imgStyle = useMemo(() => {
-        return `width: 100%;height: 0px;padding-top: ${imgratio * 100}%;border-bottom-left-radius: 0px;border-bottom-right-radius: 0px;background-size: cover;background-repeat: no-repeat;background-position: center center;`;
-    }, [imgratio]);
+        return `width: 100%;height: 0px;padding-top: ${imgratio * 100}%;border-bottom-left-radius: 0px;border-bottom-right-radius: 0px;background-size: ${module.picFillType || "cover"};background-repeat: no-repeat;background-position: center center;`;
+    }, [imgratio, module.picFillType]);
 
     const designMargin = (top: unknown, horizontal: unknown, bottom: unknown) => {
         const values = [top, horizontal, bottom].map(designPxToRpx);
@@ -221,7 +221,6 @@ export default function SlideLargeImage({ module }: Props) {
             ref={rootRef}
             className="module-ad-con decorate-slide-large-image"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +

@@ -40,13 +40,13 @@ describe.each([{ reverse: false }, { reverse: true }])("mixed decoration modules
         expect(css("aside span").display).not.toBe("flex");
 
         const rules = Array.from(style.sheet.cssRules);
-        for (const [selector, name, start, end] of [
-            [".headlines-text", "decorate-notice-a2-scroll", "-100%", "-200%"],
-            [".slidelarge-image-box", "decorate-slide-large-image-scroll", "-200%", "-300%"]
+        for (const [selector, name, property, start, end] of [
+            [".headlines-text", "decorate-notice-a2-scroll", "transform", "translateX(0)", "translateX(-50%)"],
+            [".slidelarge-image-box", "decorate-slide-large-image-scroll", "left", "-200%", "-300%"]
         ]) {
             expect(css(selector).animation).toContain(name);
             const frames = rules.find((rule) => rule.name === name);
-            expect(Array.from(frames.cssRules, (frame) => frame.style.left)).toEqual([start, end]);
+            expect(Array.from(frames.cssRules, (frame) => frame.style[property])).toEqual([start, end]);
         }
     });
 });

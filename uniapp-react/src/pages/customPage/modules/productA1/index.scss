@@ -279,3 +279,15 @@
 .module-product_a1 .market_price {
     text-decoration: line-through;
 }
+
+.module-product_a1.ad-style__2 .goods-ad-warp .goods-ad-con.product-a1-waterfall {
+    display: block;
+    column-count: 2;
+    column-gap: 0;
+
+    .goods-ad-item {
+        break-inside: avoid;
+        width: 100%;
+        vertical-align: top;
+    }
+}

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { ScrollView, View } from "@tarojs/components";
-import Taro from "@tarojs/taro";
+import { useCategoryWidth } from "../categoryNav/useCategoryWidth";
 
 import { designPxToRpx, formatCommonStyle } from "@/components/modules";
 import { urlFormat, imageFormat } from "@/utils/format";
-import { redirect, getElementRect } from "@/utils";
+import { redirect } from "@/utils";
 import { useAnimation } from "@/hooks/useDecorate";
 import { t } from "@/utils/i18n";
 
@@ -26,17 +26,10 @@ export default function CategoryNavA1({ module }: Props) {
     }, [module.moduleStyle, module.contentStyle, module.subTitle]);
 
     const imgStyle = useMemo(() => {
-        return `padding-top:${module.picPercent}%;width:${module.picPercent}%;border-radius:${designPxToRpx(module.radius)};background-size:${module.picFillType};`;
-    }, [module.picPercent, module.radius, module.picFillType]);
+        return `padding-top:${module.picPercent}%;width:${module.picPercent}%;border-radius:${Number(module.radiusStyle) === 1 ? "50%" : designPxToRpx(module.radius)};background-color:${module.imageBackgroundColor || "transparent"};background-size:${module.picFillType};`;
+    }, [module.picPercent, module.radius, module.picFillType, module.imageBackgroundColor, module.radiusStyle]);
 
-    // Vue ref 同步读写 → React「state + ref 镜像」：itemWidth/flexWidth 由 boxWidth 驱动渲染
-    const [boxWidthState, setBoxWidthState] = useState(0);
-    const boxWidthRef = useRef(0);
-    const setBoxWidth = (value: number) => {
-        boxWidthRef.current = value;
-        setBoxWidthState(value);
-    };
-
+    const boxWidthState = useCategoryWidth(rootRef);
     const itemWidth = useMemo(() => {
         let num = 0;
         if (module.rowNum === "custom") {
@@ -69,29 +62,6 @@ export default function CategoryNavA1({ module }: Props) {
         }
     }, [itemWidth, module.listStyleType, module.categoryList]);
 
-    const getBoxWidth = async () => {
-        const res = await getElementRect(".category-nav", rootRef.current);
-        setBoxWidth(res?.width || 0);
-    };
-
-    // 对应旧 onMounted
-    useEffect(() => {
-        getBoxWidth();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // uni.onWindowResize → Taro.onWindowResize；onUnmounted 清理
-    useEffect(() => {
-        const windowResizeCallback = () => {
-            getBoxWidth();
-        };
-        Taro.onWindowResize(windowResizeCallback);
-        return () => {
-            Taro.offWindowResize(windowResizeCallback);
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
     const handleLink = (data: any, title?: string) => {
         if (!urlFormat(data, title)) return;
         redirect({
@@ -104,7 +74,6 @@ export default function CategoryNavA1({ module }: Props) {
             ref={rootRef}
             className="module-ad-con decorate-category-nav-a1 module-category-nav"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +
@@ -127,12 +96,14 @@ export default function CategoryNavA1({ module }: Props) {
             >
                 <View className="category-nav">
                     <ScrollView scrollX className="scroll-box">
-                        <View className={` decorate-slide-box ${module.listStyleType}`} style={`width:${flexWidth}px`}>
+                        <View className={` decorate-slide-box ${module.listStyleType}`} style={`width:${typeof flexWidth === "number" ? flexWidth + "px" : "auto"}`}>
                             {(module.categoryList ?? []).map((item: any, index: number) => (
                                 <View
                                     key={index}
                                     className="category-nav-item"
-                                    style={animationFormat + transitionDuration(index) + itemStyle}
+                                    style={animationFormat + transitionDuration(index) + itemStyle +
+                                    (Number(module.showSplitLine) === 1 && (index + 1) % module.rowNum && index < module.categoryList.length - 1
+                                        ? "box-shadow:inset -1px 0 #eee;" : "")}
                                     onClick={() => handleLink(item.picLink, item.picTitle)}
                                 >
                                     <View className="custom-page-modules-category-nav-a1-item-box" style={`padding:${designPxToRpx(module.categoryPadding)};`}>

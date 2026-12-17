@@ -39,7 +39,7 @@ export default function NoticeA3({ module }: Props) {
     }, [module.contentBgColor]);
 
     const headerImgStyle = useMemo(() => {
-        return `width: ${designPxToRpx(module.headerImageWidth || 48)}; height: auto;`;
+        return `width: ${designPxToRpx(module.headerImageWidth ?? 48)}; height: auto;`;
     }, [module.headerImageWidth]);
 
     const textStyle = useMemo(() => {
@@ -72,9 +72,9 @@ export default function NoticeA3({ module }: Props) {
             >
                 {noticeList.length > 0 && (
                     <View className="notice-a3-wrap">
-                        {Number(module.showHeader) === 1 && module.headerImage?.picUrl && (
+                        {Number(module.showHeader) === 1 && (module.headerImage?.picUrl || module.headerImage?.picThumb) && (
                             <View className="notice-a3-header">
-                                <Image src={imageFormat(module.headerImage.picUrl)} mode="widthFix" style={headerImgStyle} />
+                                <Image src={imageFormat(module.headerImage.picUrl || module.headerImage.picThumb)} mode="widthFix" style={headerImgStyle} />
                                 <View className="notice-a3-divider" />
                             </View>
                         )}
@@ -85,7 +85,7 @@ export default function NoticeA3({ module }: Props) {
                                         <Text className="notice-a3-prefix">{t(noticeList[0].prefix)}</Text>
                                     )}
                                     <Text className="notice-a3-text" style={textStyle}>
-                                        {t(noticeList[0].title)}
+                                        {t(noticeList[0].title ?? "")}
                                     </Text>
                                 </View>
                             ) : (
@@ -97,7 +97,7 @@ export default function NoticeA3({ module }: Props) {
                                                     <Text className="notice-a3-prefix">{t(item.prefix)}</Text>
                                                 )}
                                                 <Text className="notice-a3-text" style={textStyle}>
-                                                    {t(item.title)}
+                                                    {t(item.title ?? "")}
                                                 </Text>
                                             </View>
                                         </SwiperItem>

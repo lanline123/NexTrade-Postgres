@@ -79,7 +79,7 @@ export default function ShopTips({ module }: Props) {
                         {itemRows.map((row: any[], rowIndex: number) => (
                             <View className="shop-tips-row" key={rowIndex} style={rowStyle}>
                                 {row.map((item: any, colIndex: number) => (
-                                    <View className="shop-tips-li" key={colIndex}>
+                                    <View className="shop-tips-li" key={colIndex} style={{ minWidth: 0, flex: `0 0 ${100 / rowNum}%` }}>
                                         <View
                                             className="shop-tips-link"
                                             style={linkStyle}
@@ -91,7 +91,7 @@ export default function ShopTips({ module }: Props) {
                                                 {(item.picUrl || item.picThumb) && (
                                                     <Image className="shop-tips-icon" src={productImage(item)} mode="aspectFit" />
                                                 )}
-                                                <Text className="shop-tips-text">{t(item.picTitle || "")}</Text>
+                                                <Text className="shop-tips-text line1">{t(item.picTitle || "")}</Text>
                                             </View>
                                             {Number(module.showDivider) === 1 && colIndex < row.length - 1 && (
                                                 <View className="shop-tips-sx" style={dividerStyle} />

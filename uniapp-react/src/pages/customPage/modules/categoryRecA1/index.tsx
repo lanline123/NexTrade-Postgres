@@ -61,15 +61,15 @@ export default function CategoryRecA1({ module }: Props) {
                                 <View className="item-inner" style={`border-radius:${designPxToRpx(module.picRadius ?? 0)};`}>
                                     <View className="item-bg" style={`background-image:url(${imageFormat(pic.picUrl)});background-size:${module.picFillType || "cover"};`} />
                                     <View className="item-content">
-                                        {module.subTitle?.showTitle && (
+                                        {Number(module.subTitle?.showTitle ?? 1) === 1 && (
                                             <Text
-                                                className="item-title"
+                                                className="item-title line1"
                                                 style={commonStyle.moduleSubTitle.textColor + commonStyle.moduleSubTitle.textFontSize + commonStyle.moduleSubTitle.textBlod}
                                             >
                                                 {t(pic.picTitle || "")}
                                             </Text>
                                         )}
-                                        <Text className="item-desc" style={`color:${module.subTitleColor || "#999999"};`}>
+                                        <Text className="item-desc line1" style={`color:${module.subTitleColor || "#999999"};`}>
                                             {t(pic.picDesc || "")}
                                         </Text>
                                     </View>

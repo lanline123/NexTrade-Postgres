@@ -202,6 +202,7 @@ export default function StoreNav({ module }: Props) {
 
     useEffect(() => {
         let cancelled = false;
+        setStores(null);
         (async () => {
             const { params: locationParams, hasLocation: located } = getLocationContext();
             if (!cancelled) setHasLocation(located);

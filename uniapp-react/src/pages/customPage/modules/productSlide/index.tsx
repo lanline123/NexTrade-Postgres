@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
 
 import { designPxToRpx } from "@/components/modules";
 import { imageFormat, urlFormat, productImage } from "@/utils/format";
 import { redirect } from "@/utils";
-import { getDecorateProducts } from "@/components/modules/useDecorateProducts";
+import { useModuleProducts } from "../product/useModuleProducts";
 import { useConfigStore } from "@/store/config";
 import { resolveFlatBtnColors } from "@/utils/buyStyle";
 import { t } from "@/utils/i18n";
@@ -89,13 +89,17 @@ export default function ProductSlide({ module, shopId = -1 }: Props) {
         const endList = module.cardGradientEndList;
         const a = (Array.isArray(startList) && startList[i]) || gradientFallback[i % gradientFallback.length][0];
         const b = (Array.isArray(endList) && endList[i]) || gradientFallback[i % gradientFallback.length][1];
-        const percent = module.productPercent ?? 42;
+        const percent = Math.min(100, Math.max(1, Number(module.productPercent) || 42));
+        const columns = Math.max(1, Math.floor(100 / percent));
+        const cardWidth = Number(module.showSlidePeek ?? 1) === 1
+            ? `${percent}%`
+            : `calc((100% - ${designPxToRpx((columns - 1) * (module.productItemGap ?? 10))}) / ${columns})`;
         const radius = module.cardRadius ?? 16;
         const gap = module.layerGap ?? 10;
         const align = module.textAlign || "center";
         const itemsAlign = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
         return [
-            `flex:0 0 ${percent}%;width:${percent}%;`,
+            `flex:0 0 ${cardWidth};width:${cardWidth};`,
             `background-image:linear-gradient(to bottom, ${a}, ${b});`,
             `border-radius:${designPxToRpx(radius)};`,
             `gap:${designPxToRpx(gap)};`,
@@ -134,7 +138,7 @@ export default function ProductSlide({ module, shopId = -1 }: Props) {
 
     const platformStyle = useMemo(() => (Number(module.showImagePlatform ?? 0) === 1 ? "filter:drop-shadow(0 12rpx 10rpx rgba(0,0,0,0.22));" : ""), [module.showImagePlatform]);
 
-    const badgeStyle = useMemo(() => `background-color:${module.badgeColor || "#FE3A01"};color:#ffffff;`, [module.badgeColor]);
+    const badgeStyle = useMemo(() => `background-color:${module.badgeColor || "#FE3A01"};color:${module.briefColor || "#ffffff"};`, [module.badgeColor, module.briefColor]);
 
     const bottomStyle = useMemo(() => {
         const align = module.textAlign || "center";
@@ -178,25 +182,7 @@ export default function ProductSlide({ module, shopId = -1 }: Props) {
         return `background-image:linear-gradient(to right, ${c.gradientStart}, ${c.gradientEnd});color:${c.textColor};`;
     }, [module, globalBuyStyle]);
 
-    const [productList, setProductList] = useState<any[]>([]);
-    const _getProductList = async () => {
-        try {
-            setProductList(
-                await getDecorateProducts(module.products, {
-                    shopId: shopId,
-                    extraParams: { productStatus: 1, checkStatus: 1 }
-                })
-            );
-        } catch (error) {
-            console.log(error);
-        }
-    };
-
-    // 对应旧 setup 立即调用 + watch(module.products)：初次挂载拉取一次，products 变化时重新拉取
-    useEffect(() => {
-        void _getProductList();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(module.products ?? {})]);
+    const productList = useModuleProducts(module.products, shopId);
 
     if (!(productList.length > 0)) {
         return null;

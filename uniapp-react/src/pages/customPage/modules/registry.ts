@@ -11,7 +11,8 @@
 * （DecorateModules / ShopModules）以 <Suspense fallback={null}> 包裹，
 * 与「未注册渲染 null」的既有口径一致，模块到达即上屏。
 */
-import { lazy} from "react";
+import { createElement, lazy, useMemo } from "react";
+import { advancedConfig, advancedContentKey } from "./advancedConfig";
 import type { ComponentType} from "react";
 
 export interface DecorateModuleProps {
@@ -50,6 +51,15 @@ type ModuleLoader = () => Promise<{ default: ComponentType<DecorateModuleProps>}
 const lazyModule = (loader: ModuleLoader): ComponentType<DecorateModuleProps> =>
 lazy(loader) as unknown as ComponentType<DecorateModuleProps>;
 
+function advancedModule(type: string, loader: ModuleLoader): ComponentType<DecorateModuleProps> {
+    const Component = lazyModule(loader);
+    return function AdvancedModule(props) {
+        const module = useMemo(() => advancedConfig(type, props.module), [props.module]);
+        const key = useMemo(() => advancedContentKey(type, module, props.shopId), [module, props.shopId]);
+        return createElement(Component, { ...props, module, key });
+    };
+}
+
 // 会员中心模块的懒加载组件（camelCase 与 kebab-case 别名共用同一实例，见 MODULE_REGISTRY 会员段注释）
 const MEMBER_USER_INFO = lazyModule(() => import(/* webpackChunkName: "mod-userInfo" */ "./userInfo/index"));
 const MEMBER_USER_INFO_V2 = lazyModule(() => import(/* webpackChunkName: "mod-userInfoV2" */ "./userInfoV2/index"));
@@ -68,11 +78,11 @@ navbar: lazyModule(() => import(/* webpackChunkName: "mod-navbar" */ "./navbar/i
 searchBar: lazyModule(() => import(/* webpackChunkName: "mod-searchBar" */ "./searchBar/index")),
 searchBar2: lazyModule(() => import(/* webpackChunkName: "mod-searchBar2" */ "./searchBar2/index")),
 notice: lazyModule(() => import(/* webpackChunkName: "mod-notice" */ "./notice/index")),
-noticeA2: lazyModule(() => import(/* webpackChunkName: "mod-noticeA2" */ "./noticeA2/index")),
-noticeA3: lazyModule(() => import(/* webpackChunkName: "mod-noticeA3" */ "./noticeA3/index")),
-mixedNotice: lazyModule(() => import(/* webpackChunkName: "mod-mixedNotice" */ "./mixedNotice/index")),
-shopTips: lazyModule(() => import(/* webpackChunkName: "mod-shopTips" */ "./shopTips/index")),
-tagNav: lazyModule(() => import(/* webpackChunkName: "mod-tagNav" */ "./tagNav/index")),
+noticeA2: advancedModule("noticeA2", () => import(/* webpackChunkName: "mod-noticeA2" */ "./noticeA2/index")),
+noticeA3: advancedModule("noticeA3", () => import(/* webpackChunkName: "mod-noticeA3" */ "./noticeA3/index")),
+mixedNotice: advancedModule("mixedNotice", () => import(/* webpackChunkName: "mod-mixedNotice" */ "./mixedNotice/index")),
+shopTips: advancedModule("shopTips", () => import(/* webpackChunkName: "mod-shopTips" */ "./shopTips/index")),
+tagNav: advancedModule("tagNav", () => import(/* webpackChunkName: "mod-tagNav" */ "./tagNav/index")),
 whiteBlank: lazyModule(() => import(/* webpackChunkName: "mod-whiteBlank" */ "./whiteBlank/index")),
 whiteLine: lazyModule(() => import(/* webpackChunkName: "mod-whiteLine" */ "./whiteLine/index")),
 commonTitle: lazyModule(() => import(/* webpackChunkName: "mod-commonTitle" */ "./commonTitle/index")),
@@ -84,34 +94,34 @@ imageSquareAd: lazyModule(() => import(/* webpackChunkName: "mod-imageSquareAd" 
 imageHotarea: lazyModule(() => import(/* webpackChunkName: "mod-imageHotarea" */ "./imageHotarea/index")),
 product: lazyModule(() => import(/* webpackChunkName: "mod-product" */ "./product/index")),
 product2: lazyModule(() => import(/* webpackChunkName: "mod-product2" */ "./product2/index")),
-productA1: lazyModule(() => import(/* webpackChunkName: "mod-productA1" */ "./productA1/index")),
-banner: lazyModule(() => import(/* webpackChunkName: "mod-banner" */ "./banner/index")),
-bannerA2: lazyModule(() => import(/* webpackChunkName: "mod-bannerA2" */ "./bannerA2/index")),
+productA1: advancedModule("productA1", () => import(/* webpackChunkName: "mod-productA1" */ "./productA1/index")),
+banner: advancedModule("banner", () => import(/* webpackChunkName: "mod-banner" */ "./banner/index")),
+bannerA2: advancedModule("bannerA2", () => import(/* webpackChunkName: "mod-bannerA2" */ "./bannerA2/index")),
 imageAd2: lazyModule(() => import(/* webpackChunkName: "mod-imageAd2" */ "./imageAd2/index")),
-slidingImage: lazyModule(() => import(/* webpackChunkName: "mod-slidingImage" */ "./slidingImage/index")),
-slideLargeImage: lazyModule(() => import(/* webpackChunkName: "mod-slideLargeImage" */ "./slideLargeImage/index")),
-imageShowcase: lazyModule(() => import(/* webpackChunkName: "mod-imageShowcase" */ "./imageShowcase/index")),
-productSlide: lazyModule(() => import(/* webpackChunkName: "mod-productSlide" */ "./productSlide/index")),
-productCarousel: lazyModule(() => import(/* webpackChunkName: "mod-productCarousel" */ "./productCarousel/index")),
-limitedSpecial: lazyModule(() => import(/* webpackChunkName: "mod-limitedSpecial" */ "./limitedSpecial/index")),
-specialOffer: lazyModule(() => import(/* webpackChunkName: "mod-specialOffer" */ "./specialOffer/index")),
+slidingImage: advancedModule("slidingImage", () => import(/* webpackChunkName: "mod-slidingImage" */ "./slidingImage/index")),
+slideLargeImage: advancedModule("slideLargeImage", () => import(/* webpackChunkName: "mod-slideLargeImage" */ "./slideLargeImage/index")),
+imageShowcase: advancedModule("imageShowcase", () => import(/* webpackChunkName: "mod-imageShowcase" */ "./imageShowcase/index")),
+productSlide: advancedModule("productSlide", () => import(/* webpackChunkName: "mod-productSlide" */ "./productSlide/index")),
+productCarousel: advancedModule("productCarousel", () => import(/* webpackChunkName: "mod-productCarousel" */ "./productCarousel/index")),
+limitedSpecial: advancedModule("limitedSpecial", () => import(/* webpackChunkName: "mod-limitedSpecial" */ "./limitedSpecial/index")),
+specialOffer: advancedModule("specialOffer", () => import(/* webpackChunkName: "mod-specialOffer" */ "./specialOffer/index")),
 coupon: lazyModule(() => import(/* webpackChunkName: "mod-coupon" */ "./coupon/index")),
 seckill: lazyModule(() => import(/* webpackChunkName: "mod-seckill" */ "./seckill/index")),
 seckill2: lazyModule(() => import(/* webpackChunkName: "mod-seckill2" */ "./seckill2/index")),
-countdown: lazyModule(() => import(/* webpackChunkName: "mod-countdown" */ "./countdown/index")),
-groupSliding: lazyModule(() => import(/* webpackChunkName: "mod-groupSliding" */ "./groupSliding/index")),
-productGrouping: lazyModule(() => import(/* webpackChunkName: "mod-productGrouping" */ "./productGrouping/index")),
-comboSuggestions: lazyModule(() => import(/* webpackChunkName: "mod-comboSuggestions" */ "./comboSuggestions/index")),
-mixedProductDisplay: lazyModule(() => import(/* webpackChunkName: "mod-mixedProductDisplay" */ "./mixedProductDisplay/index")),
-newcomerCombo: lazyModule(() => import(/* webpackChunkName: "mod-newcomerCombo" */ "./newcomerCombo/index")),
+countdown: advancedModule("countdown", () => import(/* webpackChunkName: "mod-countdown" */ "./countdown/index")),
+groupSliding: advancedModule("groupSliding", () => import(/* webpackChunkName: "mod-groupSliding" */ "./groupSliding/index")),
+productGrouping: advancedModule("productGrouping", () => import(/* webpackChunkName: "mod-productGrouping" */ "./productGrouping/index")),
+comboSuggestions: advancedModule("comboSuggestions", () => import(/* webpackChunkName: "mod-comboSuggestions" */ "./comboSuggestions/index")),
+mixedProductDisplay: advancedModule("mixedProductDisplay", () => import(/* webpackChunkName: "mod-mixedProductDisplay" */ "./mixedProductDisplay/index")),
+newcomerCombo: advancedModule("newcomerCombo", () => import(/* webpackChunkName: "mod-newcomerCombo" */ "./newcomerCombo/index")),
 groupon: lazyModule(() => import(/* webpackChunkName: "mod-groupon" */ "./groupon/index")),
-categoryNav: lazyModule(() => import(/* webpackChunkName: "mod-categoryNav" */ "./categoryNav/index")),
-categoryNavA1: lazyModule(() => import(/* webpackChunkName: "mod-categoryNavA1" */ "./categoryNavA1/index")),
-categoryNavA2: lazyModule(() => import(/* webpackChunkName: "mod-categoryNavA2" */ "./categoryNavA2/index")),
-categoryNavA3: lazyModule(() => import(/* webpackChunkName: "mod-categoryNavA3" */ "./categoryNavA3/index")),
-categoryRec: lazyModule(() => import(/* webpackChunkName: "mod-categoryRec" */ "./categoryRec/index")),
-categoryRecA1: lazyModule(() => import(/* webpackChunkName: "mod-categoryRecA1" */ "./categoryRecA1/index")),
-imageTextComponent: lazyModule(() => import(/* webpackChunkName: "mod-imageTextComponent" */ "./imageTextComponent/index")),
+categoryNav: advancedModule("categoryNav", () => import(/* webpackChunkName: "mod-categoryNav" */ "./categoryNav/index")),
+categoryNavA1: advancedModule("categoryNavA1", () => import(/* webpackChunkName: "mod-categoryNavA1" */ "./categoryNavA1/index")),
+categoryNavA2: advancedModule("categoryNavA2", () => import(/* webpackChunkName: "mod-categoryNavA2" */ "./categoryNavA2/index")),
+categoryNavA3: advancedModule("categoryNavA3", () => import(/* webpackChunkName: "mod-categoryNavA3" */ "./categoryNavA3/index")),
+categoryRec: advancedModule("categoryRec", () => import(/* webpackChunkName: "mod-categoryRec" */ "./categoryRec/index")),
+categoryRecA1: advancedModule("categoryRecA1", () => import(/* webpackChunkName: "mod-categoryRecA1" */ "./categoryRecA1/index")),
+imageTextComponent: advancedModule("imageTextComponent", () => import(/* webpackChunkName: "mod-imageTextComponent" */ "./imageTextComponent/index")),
 // 仅微信小程序端生效（旧 #ifdef MP-WEIXIN，非 weapp 渲染 null）
 videoNumber: lazyModule(() => import(/* webpackChunkName: "mod-videoNumber" */ "./videoNumber/index")),
 live: lazyModule(() => import(/* webpackChunkName: "mod-live" */ "./live/index")),
@@ -123,8 +133,8 @@ shopInfo: lazyModule(() => import(/* webpackChunkName: "mod-shopInfo" */ "./shop
 // 已于 2026-11-21 经用户拍板彻底移除（原版注册 visible:false、仅供老数据
 // 渲染），存量数据走本表未注册类型渲染 null 的既有口径。
 article: lazyModule(() => import(/* webpackChunkName: "mod-article" */ "./article/index")),
-storeNav: lazyModule(() => import(/* webpackChunkName: "mod-storeNav" */ "./storeNav/index")),
-storeOrderCard: lazyModule(() => import(/* webpackChunkName: "mod-storeOrderCard" */ "./storeOrderCard/index")),
+storeNav: advancedModule("storeNav", () => import(/* webpackChunkName: "mod-storeNav" */ "./storeNav/index")),
+storeOrderCard: advancedModule("storeOrderCard", () => import(/* webpackChunkName: "mod-storeOrderCard" */ "./storeOrderCard/index")),
 // 会员中心模块【原版有】（2026-11-19 补齐，与首页 10020 同一分发方案）：
 // 此前会员模块只在会员页的 MemberDecorate 分发器里，通用分发器未注册，
 // 编辑器真实渲染（decoratePreview 走通用分发器）整页跳过——个人中心页

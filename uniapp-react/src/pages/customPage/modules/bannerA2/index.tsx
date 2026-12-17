@@ -182,8 +182,9 @@ export default function BannerA2({
     // 比例只认首图，否则轮播切换背景图会带着高度一起跳
     const handleImageLoad = async (event: any) => {
         if (imgratio > 0) return;
-        const width = Number(event?.detail?.width);
-        const imageHeight = Number(event?.detail?.height);
+        const img = event.currentTarget?.querySelector?.("img");
+        const width = Number(img?.naturalWidth || event?.detail?.width);
+        const imageHeight = Number(img?.naturalHeight || event?.detail?.height);
         if (width <= 0 || imageHeight <= 0) return;
         setImgratio(imageHeight / width);
         await getHeght(HEIGHT_SELECTOR, rootRef);
@@ -234,8 +235,8 @@ export default function BannerA2({
     }, [module.bannerContent]);
 
     const mode = useMemo(() => {
-        return module.picPageType == 1 ? "default" : "dot";
-    }, [module.picPageType]);
+        return module.bannerContent.picPageType == 1 ? "default" : "dot";
+    }, [module.bannerContent.picPageType]);
 
     const commonStyle = useMemo(() => {
         return formatCommonStyle(module.moduleStyle);
@@ -270,8 +271,10 @@ export default function BannerA2({
     // 对应旧 onMounted：先拿比例再测宽度，顺序颠倒会算出 0 高度
     useEffect(() => {
         (async () => {
-            await getImgratio(currentImageUrl);
-            await getHeght(HEIGHT_SELECTOR, rootRef);
+            if (currentImageUrl) {
+                await getImgratio(currentImageUrl);
+                await getHeght(HEIGHT_SELECTOR, rootRef);
+            }
 
             if (index == 0 && module.bannerStyle.effectType == "ceiling") {
                 const bannerRes = await getElementRect(".banner", rootRef.current);
@@ -405,34 +408,34 @@ export default function BannerA2({
                 }
             >
                 <View className="banner" style={`margin-top:${designPxToRpx(module.moduleStyle?.bannerMarginTop)};`}>
-                    <View className="bar-holder" style={fixed ? { height: `${barMetrics.height}px` } : undefined}>
-                    <View className={`bar${fixed ? " bar--fixed" : ""}`} style={fixedBarStyle as any}>
-                        <NavbarContent height={navbarHeightValue} needStatusBar={needStatusBar}>
-                            <View className="search-top">
-                                <View
-                                    className="search"
-                                    style={searchStyle}
-                                    onClick={() => {
-                                        redirect({ url: isStoreSearch ? "/pages/search/index?searchType=store" : "/pages/search/index" });
-                                    }}
-                                >
-                                    <View className="search-icon" style={`color:${module.bannerStyle?.searchIconColor}`}>
-                                        <Text className="iconfont-h5 icon-sousuo1" />
-                                    </View>
-                                    <View className="search-form">
-                                        <View className="search-input" style={searchTnputStyle}>
-                                            <View className="search-placeholder">{module.searchContent?.searchText}</View>
-                                        </View>
-                                        {!isStoreSearch && <ImageSearchEntry color={module.bannerStyle?.searchIconColor} />}
-                                    </View>
-                                </View>
-                            </View>
-                        </NavbarContent>
-                    </View>
-                    </View>
-
                     {/* 旧版此处有一段被注释的吸顶 search-top 模板，按原样不迁移 */}
-
+                    {Number(module.searchContent?.showSearch ?? 1) === 1 && (
+                        <View className="bar-holder" style={fixed ? { height: `${barMetrics.height}px` } : undefined}>
+                            <View className={`bar${fixed ? " bar--fixed" : ""}`} style={fixedBarStyle as any}>
+                                <NavbarContent height={navbarHeightValue} needStatusBar={needStatusBar}>
+                                    <View className="search-top">
+                                        <View
+                                            className="search"
+                                            style={searchStyle}
+                                            onClick={() => {
+                                                redirect({ url: isStoreSearch ? "/pages/search/index?searchType=store" : "/pages/search/index" });
+                                            }}
+                                        >
+                                            <View className="search-icon" style={`color:${module.bannerStyle?.searchIconColor}`}>
+                                                <Text className="iconfont-h5 icon-sousuo1" />
+                                            </View>
+                                            <View className="search-form">
+                                                <View className="search-input" style={searchTnputStyle}>
+                                                    <View className="search-placeholder">{module.searchContent?.searchText}</View>
+                                                </View>
+                                                {!isStoreSearch && <ImageSearchEntry color={module.bannerStyle?.searchIconColor} />}
+                                            </View>
+                                        </View>
+                                    </View>
+                                </NavbarContent>
+                            </View>
+                        </View>
+                    )}
                     {picList.length > 0 && (
                     <View className="image-ad-warp">
                         <View className="image-ad-con">
@@ -441,11 +444,11 @@ export default function BannerA2({
                                 :dot="false" → 关闭内置指示点，由下方自定义 .indicator-box 承担 */}
                             <Swiper
                                 current={0}
-                                className={module.picPageType == 3 ? "uni-swiper-dot-box" : ""}
+                                className={module.bannerContent.picPageType == 3 ? "uni-swiper-dot-box" : ""}
                                 style={{ height: swiperHeight + "px" }}
-                                circular
+                                circular={picList.length > 1}
                                 indicatorDots={false}
-                                autoplay
+                                autoplay={picList.length > 1}
                                 interval={3000}
                                 duration={500}
                                 onChange={(e: any) => swiperChange(e.detail.current)}

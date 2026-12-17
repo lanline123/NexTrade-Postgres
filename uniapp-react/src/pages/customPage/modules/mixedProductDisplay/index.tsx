@@ -278,7 +278,7 @@ export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
                                                 <View className="price-box">
                                                     <View
                                                         className="price"
-                                                        style={`background: ${module.moduleColor.priceBackgroundColor}; color: ${module.moduleColor.priceColor}; font-weight: 700; font-family: font1`}
+                                                        style={`background: ${module.moduleColor.priceBackgroundColor}; color: ${module.moduleColor.priceColor}; font-weight: ${module.priceWeight || 700}; font-family: font1`}
                                                     >
                                                         <FormatPrice displayPrice
                                                             fontStyle={{ fontSize: "24rpx", lineHeight: 1 } as any}
@@ -349,7 +349,7 @@ export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
                                                 <View className="price-box">
                                                     <View
                                                         className="price"
-                                                        style={`background: ${module.moduleColor.priceBackgroundColor}; color: ${module.moduleColor.priceColor}; font-weight: 700; font-family: font1`}
+                                                        style={`background: ${module.moduleColor.priceBackgroundColor}; color: ${module.moduleColor.priceColor}; font-weight: ${module.priceWeight || 700}; font-family: font1`}
                                                     >
                                                         <FormatPrice displayPrice
                                                             fontStyle={{ fontSize: "24rpx", lineHeight: 1 } as any}

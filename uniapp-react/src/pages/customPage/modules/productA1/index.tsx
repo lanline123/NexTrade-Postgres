@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
 
 import { designPxToRpx } from "@/components/modules";
-import { getDecorateProducts } from "@/components/modules/useDecorateProducts";
+import { useModuleProducts } from "../product/useModuleProducts";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { urlFormat, productImage } from "@/utils/format";
 import { redirect } from "@/utils";
@@ -105,7 +105,8 @@ export default function ProductA1({ module, shopId = -1 }: Props) {
     const styleNum = useMemo(() => Number(module.style ?? 1), [module.style]);
     const isListStyle = useMemo(() => styleNum === 4, [styleNum]);
     // 一行 2 / 一行 3 / 详细列表 都需要锁正方形比例以避免错位
-    const photoRatioMode = useMemo(() => styleNum === 2 || styleNum === 3 || styleNum === 4, [styleNum]);
+    const waterfall = styleNum === 2 && Number(module.waterfall) === 1;
+    const photoRatioMode = !waterfall && (styleNum === 2 || styleNum === 3 || styleNum === 4);
 
     const itemConRadiusStyle = useMemo(() => {
         const r = goodsRadius;
@@ -200,24 +201,7 @@ export default function ProductA1({ module, shopId = -1 }: Props) {
         ].join("");
     }, [briefStyleSafe, briefBackgroundColor]);
 
-    const [productList, setProductList] = useState<any[]>([]);
-    const _getproductList = async () => {
-        try {
-            const list = await getDecorateProducts(module.products, {
-                shopId: shopId,
-                allowEmptyParams: true
-            });
-            setProductList(list);
-        } catch (error) {
-            console.log(error);
-        }
-    };
-
-    // 对应旧 setup 立即调用 + watch(module.products)：初次挂载拉取一次，products 变化时重新拉取
-    useEffect(() => {
-        void _getproductList();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(module.products ?? {})]);
+    const productList = useModuleProducts(module.products, shopId);
 
     return (
         productList.length > 0 && (
@@ -229,7 +213,7 @@ export default function ProductA1({ module, shopId = -1 }: Props) {
             >
                 <View className="module-ad-content" style={allFormat.backgroundColor + allFormat.boxRadius + allFormat.innerPadding}>
                     <View className="goods-ad-warp">
-                        <View className="goods-ad-con">
+                        <View className={waterfall ? "goods-ad-con product-a1-waterfall" : "goods-ad-con"}>
                             {productList.map((item: any, idx: number) => (
                                 <View key={item.productId} className="goods-ad-item" style={itemGapStyle}>
                                     <View className="item-content">

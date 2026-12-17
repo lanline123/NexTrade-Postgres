@@ -32,7 +32,7 @@ export default function CategoryRec({ module }: Props) {
     const borderStyle = useMemo(() => {
         let str = "";
         if (Number(module.catBorder) === 1) {
-            str = `border: ${module.catBorderWidth || 1}px solid ${module.catBorderColor || "#ffffff"};`;
+            str = `border: ${module.catBorderWidth ?? 1}px solid ${module.catBorderColor || "#ffffff"};`;
         }
         return str;
     }, [module.catBorder, module.catBorderWidth, module.catBorderColor]);
@@ -42,7 +42,6 @@ export default function CategoryRec({ module }: Props) {
             ref={rootRef}
             className="module-ad-con module-category-rec"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +
@@ -78,15 +77,15 @@ export default function CategoryRec({ module }: Props) {
                                     className="item"
                                     style={itemPadding + `border-radius: ${designPxToRpx(module.radius)}; background-color:${item.backgroundColor};` + borderStyle}
                                 >
-                                    {item.catPic?.picUrl ? <Image className="img" mode="heightFix" src={imageFormat(item.catPic.picUrl)} /> : null}
-                                    <View
+                                    {item.catPic?.picUrl || item.catPic?.picThumb ? <Image className="img" mode="heightFix" src={imageFormat(item.catPic.picUrl || item.catPic.picThumb)} /> : null}
+                                    {Number(module.subTitle?.showTitle ?? 1) === 1 && <View
                                         className="tit"
                                         style={`font-size: ${designPxToRpx(module.subTitle?.titleFontSize)}; font-weight: ${module.subTitle?.titleFontBold}; color: ${
                                             item.titleColor ? item.titleColor : module.subTitle?.titleColor
                                         }`}
                                     >
-                                        {t(item.title)}
-                                    </View>
+                                        {t(item.title ?? "")}
+                                    </View>}
                                 </View>
                             </View>
                         ))}

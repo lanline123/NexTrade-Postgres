@@ -37,17 +37,10 @@ export default function CategoryNav({ module }: Props) {
     }, [module.picPercent, module.radius, module.picFillType]);
 
     const handleLink = (data: any, title?: string) => {
-        if (!urlFormat(data, title)) return;
-        console.log(data, 999);
-        if (data.path === "article") {
-            redirect({
-                url: urlFormat(data, title) + "&notBottom=1"
-            });
-        } else {
-            redirect({
-                url: urlFormat(data, title)
-            });
-        }
+        const url = urlFormat(data, title);
+        if (!url) return;
+        const suffix = data?.path === "article" ? (url.includes("?") ? "&" : "?") + "notBottom=1" : "";
+        redirect({ url: url + suffix });
     };
 
     return (
@@ -55,7 +48,6 @@ export default function CategoryNav({ module }: Props) {
             ref={rootRef}
             className="module-ad-con decorate-category-nav module-category-nav"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +

@@ -214,7 +214,7 @@ export default function StoreOrderCard({ module, shopId }: Props) {
     }, [module]);
 
     const frame = useMemo(() => normalizeFrame(d.frame), [d.frame]);
-    const picType = Number(d.picType) || 2;
+    const picType = LENGTH_MAP[Number(d.picType)] ? Number(d.picType) : 2;
     const cardStyle = Number(d.cardStyle) || 1;
     const boxStyle = Number(d.boxStyle) || 1;
     const gap = numOr(d.cardGap, 8);

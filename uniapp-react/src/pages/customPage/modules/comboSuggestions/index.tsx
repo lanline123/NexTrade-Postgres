@@ -103,7 +103,7 @@ export default function ComboSuggestions({ module, shopId = -1 }: Props) {
     const [productGroupsList, setProductGroupsList] = useState<any>({});
     const getProductGroupsList = () => {
         module.comboGroups.forEach(async (group: any, index: number) => {
-            if (group.groupType === "product") {
+            if (group.groupType === "product" && group.pruductList.length) {
                 const ids = group.pruductList.map((item: any) => item.productId);
                 try {
                     const result = await getProductsList({

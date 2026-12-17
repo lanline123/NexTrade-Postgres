@@ -23,7 +23,6 @@ export default function ImageTextComponent({ module }: Props) {
         <View
             className="module-ad-con decorate-image-text-component"
             style={
-                commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPaddingTop +
                 commonStyle.moduleStyle.boxPaddingBottom +
                 commonStyle.moduleStyle.boxPadding +
@@ -45,24 +44,24 @@ export default function ImageTextComponent({ module }: Props) {
                 <View className="imagetext">
                     <View
                         className="image-box"
-                        style={`border: ${module.picBorder}px solid ${module.picBorderColor}; border-radius: ${designPxToRpx(module.picRadius)}`}
+                        style={`border: ${designPxToRpx(module.picBorder ?? 0)} solid ${module.picBorderColor}; border-radius: ${designPxToRpx(module.picRadius)}`}
                         onClick={() => {
                             if (urlFormat(module.picUrl?.picLink)) {
                                 redirect({ url: urlFormat(module.picUrl?.picLink) });
                             }
                         }}
                     >
-                        <Image mode="widthFix" className="img" src={imageFormat(module.picUrl?.picUrl)} />
+                        <Image mode="widthFix" className="img" src={imageFormat(module.picUrl?.picUrl || module.picUrl?.picThumb || "")} />
                     </View>
                     <View className="intro-box">
                         <View
                             className="custom-page-modules-image-text-component-title"
                             style={`color: ${module.titColor}; text-align:  ${module.titTextAlignment}; margin-bottom: ${designPxToRpx(module.titMarginBottom)}`}
                         >
-                            {t(module.title)}
+                            {t(module.title ?? "")}
                         </View>
                         <View className="intro" style={`color: ${module.descColor}; text-align: ${module.descTextAlignment}`}>
-                            {t(module.description)}
+                            {t(module.description ?? "")}
                         </View>
                     </View>
                 </View>

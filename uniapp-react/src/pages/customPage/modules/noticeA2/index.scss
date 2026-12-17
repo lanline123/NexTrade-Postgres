@@ -62,11 +62,12 @@
 .decorate-notice-a2 .headlines-text {
     position: relative;
     display: flex;
-    animation-duration: 10s;
+    width: max-content;
+    min-width: 200%;
     animation: decorate-notice-a2-scroll 5000ms linear infinite running;
 }
 .decorate-notice-a2 .headlines-item {
-    flex-shrink: 0;
+    flex: 1 0 auto;
     white-space: nowrap;
     padding-right: 40rpx;
 }
@@ -76,9 +77,14 @@
 }
 @keyframes decorate-notice-a2-scroll {
     0% {
-        left: -100%;
+        transform: translateX(0);
     }
     100% {
-        left: -200%;
+        transform: translateX(-50%);
     }
+}
+
+.decorate-notice-a2 .headlines-still {
+    display: flex;
+    min-width: 0;
 }

@@ -49,7 +49,7 @@ export default function TagNav({ module }: Props) {
     const itemStyle = (idx: number): string => {
         const i = typeof idx === "number" ? idx : Number(idx);
         const colors = categoryColors;
-        const c: any = colors.length ? colors[i % colors.length] : {};
+        const c: any = colors.length ? colors[i % colors.length] ?? {} : {};
         const a = c.colorA || "#cccccc";
         const b = c.colorB || c.colorA || "#cccccc";
         let str = `background-image:linear-gradient(to bottom, ${a}, ${b});`;
@@ -83,7 +83,8 @@ export default function TagNav({ module }: Props) {
                             className="tag-nav-item"
                             style={itemStyle(index)}
                             onClick={() => {
-                                urlFormat(group.link) && redirect({ url: urlFormat(group.link) });
+                                const url = urlFormat(group.link?.path ? group.link : group.link?.link?.link ?? group.link?.link ?? group.link);
+                                if (url) redirect({ url });
                             }}
                         >
                             <Text className="tag-nav-text" style={textStyle}>

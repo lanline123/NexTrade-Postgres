@@ -34,6 +34,7 @@ export default function SpecialOffer({ module, shopId = -1 }: Props) {
             params.shopId = shopId > -1 ? shopId : undefined;
             if (module.productSource === "products") {
                 const ids = (module.productList ?? []).map((item: any) => item.productId);
+                if (!ids.length) return;
                 params.ids = ids.join(",");
                 params.size = ids.length;
             } else if (module.productSource === "all") {
@@ -43,14 +44,16 @@ export default function SpecialOffer({ module, shopId = -1 }: Props) {
                 // 分组来源但无任何分组（编辑器删空/老数据缺失）：不取数，避免无过滤拉全站商品冒充分组商品
                 if (!module.productGroups?.[0]) return;
                 const { productGroupId, productNum, productNumType } = module.productGroups[0];
+                if (!(Number(productGroupId) > 0)) return;
                 params.productGroupId = productGroupId;
                 params.size = productNumType === "number" ? productNum : 100;
             }
             try {
                 const result = await getProductsList(params);
-                setList(result.records);
+                setList(Array.isArray(result?.records) ? result.records : []);
             } catch (error) {
                 console.error(error);
+                setList([]);
             }
         }
     };
@@ -191,11 +194,11 @@ export default function SpecialOffer({ module, shopId = -1 }: Props) {
                                                     className="tit line1"
                                                     style={`padding-bottom: 0; font-size: ${designPxToRpx(module.productNameSize)}; font-weight: ${module.productNameWeight}; color:${module.moduleColor.productNameColor}`}
                                                 >
-                                                    {t(module.prodcutTitles[Number(index)][`title${Number(index) + 1}`])}
+                                                    {t(module.prodcutTitles[index]?.[`title${index + 1}`] || item.productName || "")}
                                                 </View>
                                             ) : null}
                                             {module.showProductPrice ? (
-                                                <View className="price-box" style={`color: rgb(255, 255, 255); font-weight: 700; font-family: inherit`}>
+                                                <View className="price-box" style={`color: rgb(255, 255, 255); font-weight: ${module.priceWeight || 700}; font-family: inherit`}>
                                                     <View className="price">
                                                         <FormatPrice displayPrice
                                                             fontStyle={{ fontSize: "28rpx", lineHeight: 1 } as any}
@@ -208,7 +211,7 @@ export default function SpecialOffer({ module, shopId = -1 }: Props) {
                                             ) : null}
                                             {module.showSellingPoints && (module.showProdcutTitles ?? 1) ? (
                                                 <View className="desc line1" style={`color: ${module.moduleColor.sellingPointsColor}`}>
-                                                    {t(module.prodcutTitles[Number(index)][`sellingPoints${Number(index) + 1}`])}
+                                                    {t(module.prodcutTitles[index]?.[`sellingPoints${index + 1}`] || item.productBrief || "")}
                                                 </View>
                                             ) : null}
                                         </View>

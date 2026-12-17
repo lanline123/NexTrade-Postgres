@@ -256,7 +256,15 @@ export default function ProductCarousel({ module, shopId = -1 }: Props) {
 
     return (
         <View ref={rootRef} className="module-ad-con module-product_carousel" style={outerStyle}>
-            {moduleBgUrl ? <Image className="pc-module-bg" src={moduleBgUrl} mode="aspectFill" /> : null}
+            {moduleBgUrl && (
+                    <View className="pc-module-bg" style={{
+                        backgroundImage: `url("${moduleBgUrl}")`,
+                        backgroundRepeat: module.bgImageMode === "repeat" ? "repeat" : "no-repeat",
+                        backgroundSize: module.bgImageMode === "repeat" ? "auto" : "cover",
+                        backgroundPosition: "center",
+                        backgroundAttachment: module.bgImageMode === "fixed" ? "fixed" : "scroll"
+                    }} />
+                )}
             <View className="pc-body">
                 {showModuleTitle && moduleTitle ? (
                     <View className="pc-module-title" style={titleStyle}>
