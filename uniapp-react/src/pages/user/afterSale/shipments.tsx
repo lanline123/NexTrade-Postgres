@@ -85,8 +85,8 @@ export default function AfterSaleShipments() {
                     <View className="user-after-sale-shipments-title">{t("回寄信息")}</View>
                     <View className="returnaddress-content">{returnAddress}</View>
                 </View>
-                <View className="user-after-sale-leave-message-leave-message">
-                    <View className="user-after-sale-edit-form-row">
+                <View className="user-after-sale-shipments-leave-message">
+                    <View className="user-after-sale-shipments-form-row">
                         <View className="form-row-label">{t("快递公司")}</View>
                         <View className="form-row-content">
                             <Input
@@ -98,7 +98,7 @@ export default function AfterSaleShipments() {
                             {errors.logisticsName && <View className="form-error">{errors.logisticsName}</View>}
                         </View>
                     </View>
-                    <View className="user-after-sale-edit-form-row">
+                    <View className="user-after-sale-shipments-form-row">
                         <View className="form-row-label">{t("快递单号")}</View>
                         <View className="form-row-content">
                             <Input
@@ -111,8 +111,8 @@ export default function AfterSaleShipments() {
                         </View>
                     </View>
                 </View>
-                <View className="user-after-sale-leave-message-leave-message-btn">
-                    <View className="user-after-sale-edit-btn-box" onClick={handleSubmit}>
+                <View className="user-after-sale-shipments-leave-message-btn">
+                    <View className="user-after-sale-shipments-btn-box" onClick={handleSubmit}>
                         {t("提交")}
                     </View>
                 </View>

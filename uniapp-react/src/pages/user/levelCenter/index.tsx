@@ -64,7 +64,7 @@ export default function LevelCenter() {
 
     return (
         <TigLayout title={t("会员中心")}>
-            <View className="user-level-center-benefit-level_container">
+            <View className="user-level-center-level_container">
                 {/* 旧 topCard 未声明 user-level prop（透传无实际作用），此处仅保留卡片列表 */}
                 <TopCard list={cardList} />
                 <View className={`bottom_wapper${userInfo.rankType === 2 ? " task_mode" : ""}`}>

@@ -844,7 +844,7 @@ export default function CartJump() {
                                                                             className={`cart-name-link ${isProductUnavailable(goods) ? "product-link-disabled" : ""}`}
                                                                             onClick={() => handleToProduct(goods, item.shopId)}
                                                                         >
-                                                                            <View className={`activity-name cart-jump-line2 ${isCartLineInvalid(goods) ? "product-name-disabled" : ""}`}>{goods.productName}</View>
+                                                                            <View className={`activity-name line2 ${isCartLineInvalid(goods) ? "product-name-disabled" : ""}`}>{goods.productName}</View>
                                                                         </View>
                                                                         {!!getSkuValueText(goods.skuData) && <View className="cart-sku-text line1">{getSkuValueText(goods.skuData)}</View>}
 

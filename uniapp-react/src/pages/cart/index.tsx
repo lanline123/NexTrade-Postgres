@@ -958,7 +958,7 @@ export default function Cart() {
                                                                             }`}
                                                                             onClick={() => handleToProduct(goods, item.shopId)}
                                                                         >
-                                                                            <View className={`cart-cart-product-card-name cart-line2 ${isCartLineInvalid(goods) ? "product-name-disabled" : ""}`}>{goods.productName}</View>
+                                                                            <View className={`cart-cart-product-card-name line2 ${isCartLineInvalid(goods) ? "product-name-disabled" : ""}`}>{goods.productName}</View>
                                                                         </View>
                                                                         {!!getSkuValueText(goods.skuData) && <View className="cart-sku-text line1">{getSkuValueText(goods.skuData)}</View>}
 

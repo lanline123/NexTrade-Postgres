@@ -251,14 +251,14 @@ export default function AccountEdit() {
             </View>
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-            <View className="user-account-deposit-btn-fixed-placeholder">
-                <View className="user-account-deposit-btn-box">
+            <View className="user-account-edit-btn-fixed-placeholder">
+                <View className="user-account-edit-btn-box">
                     <TigButton2 className="btn" theme onClick={onSubmit}>
                         {id ? t("保存修改") : t("新增账号")}
                     </TigButton2>
                 </View>
             </View>
-            <View className="user-account-deposit-btn-placeholder" />
+            <View className="user-account-edit-btn-placeholder" />
 
             {/* 旧 uni picker mode="selector" → NutUI Picker */}
             <Picker

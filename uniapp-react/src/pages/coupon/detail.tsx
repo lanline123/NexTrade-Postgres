@@ -459,7 +459,7 @@ export default function CouponDetail() {
                         style={process.env.TARO_ENV === "weapp" ? { top: "var(--nav-height)" } : undefined}
                     >
                         <View className="coupon-menu">
-                            <View className="coupon-search" onClick={handleToSearch}>
+                            <View className="icon-search" onClick={handleToSearch}>
                                 <View className="coupon-search-box">
                                     {!keyword ? (
                                         <View className="search-text">
@@ -525,7 +525,7 @@ export default function CouponDetail() {
                                         )}
                                     </View>
                                     <View className="item-right">
-                                        <View className="item-right-title cart-line2" onClick={() => handleToDetail(item.productId!)}>
+                                        <View className="item-right-title line2" onClick={() => handleToDetail(item.productId!)}>
                                             {item.productName}
                                         </View>
                                         <View className="item-right-price">
@@ -588,7 +588,7 @@ export default function CouponDetail() {
                             <View className="btn-box-right" onClick={handleToCart}>
                                 {t("去购物车")}
                             </View>
-                            <View className="tip cart-line2">{tipText}</View>
+                            <View className="tip line2">{tipText}</View>
                         </View>
                     </View>
                     <View className="coupon-detail-btn-placeholder" />

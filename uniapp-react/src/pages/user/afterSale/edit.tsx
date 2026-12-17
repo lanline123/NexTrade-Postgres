@@ -486,7 +486,7 @@ export default function AfterSaleEdit() {
                                     </View>
                                 </View>
                                 <View className="product-card-item-right">
-                                    <View className="right-title user-order-info-line2">{item.productName}</View>
+                                    <View className="right-title line2">{item.productName}</View>
                                     <View className="right-price">
                                         <View className="right-price-pricenum">
                                             <FormatPrice

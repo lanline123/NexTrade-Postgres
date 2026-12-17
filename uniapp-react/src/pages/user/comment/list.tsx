@@ -321,7 +321,7 @@ export default function CommentList() {
                                                                     <View className="product-item-quantity">x {subItem.quantity} </View>
                                                                 </View>
                                                             </View>
-                                                            <View className={`user-comment-info-sku-card${!hasSkuText(subItem.skuData) ? " nodata" : ""}`}>
+                                                            <View className={`user-comment-list-sku-card${!hasSkuText(subItem.skuData) ? " nodata" : ""}`}>
                                                                 {hasSkuText(subItem.skuData) && (
                                                                     <View className="sku-item line1">{getSkuText(subItem.skuData)}</View>
                                                                 )}
@@ -349,7 +349,7 @@ export default function CommentList() {
                     ) : (
                         <View className="comment-list">
                             {filterState.map((item) => (
-                                <View className="user-comment-info-comment-item flex" key={item.orderId}>
+                                <View className="user-comment-list-comment-item flex" key={item.orderId}>
                                     <View className="comment-header">
                                         {pickPic(item) && <TigImage className="head" src={pickPic(item)} mode="aspectFill" />}
                                     </View>

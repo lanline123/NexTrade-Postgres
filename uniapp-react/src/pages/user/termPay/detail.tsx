@@ -356,7 +356,7 @@ export default function TermPayDetail() {
                                                     </View>
                                                     <View className="good-info">
                                                         <View className="good-name">
-                                                            <View className="user-order-info-line2">{t(good.productName)}</View>
+                                                            <View className="line2">{t(good.productName)}</View>
                                                             <View className="goodPrice">
                                                                 <FormatPrice
                                                                     fontStyle={{ color: "#1A1A1A", fontSize: "28rpx" }}

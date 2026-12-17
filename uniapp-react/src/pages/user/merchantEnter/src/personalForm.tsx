@@ -356,7 +356,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                             <FormRow className="picker-item" label={`${t("证件类型")}：`} required onClick={() => setShowDocumentType(true)}>
                                 <View className="user-merchant-enter-enterprise-form-select-value">
                                     <Input className="user-merchant-enter-enterprise-form-form-input right" value={documentTypeText} disabled placeholder={t("请选择证件类型")} />
-                                    <Text className="iconfont-h5 icon-arrowright user-merchant-enter-enterprise-form-arrow-right" />
+                                    <Text className="iconfont-h5 icon-youjiantou user-merchant-enter-personal-form-arrow-right" />
                                 </View>
                             </FormRow>
                             <FormRow label={`${t("证件号码")}：`} required>
@@ -516,7 +516,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                 <FormRow className="picker-item" label={`${t("经营地址")}：`} required onClick={() => setShowSelectRegion(true)}>
                                     <View className="user-merchant-enter-enterprise-form-select-value">
                                         <Input className="user-merchant-enter-enterprise-form-form-input right" value={regionNames} disabled placeholder={t("请选择经营地址")} />
-                                        <Text className="iconfont-h5 icon-arrowright user-merchant-enter-enterprise-form-arrow-right" />
+                                        <Text className="iconfont-h5 icon-youjiantou user-merchant-enter-personal-form-arrow-right" />
                                     </View>
                                 </FormRow>
                                 <FormRow label={`${t("详细地址")}：`} required>
@@ -689,7 +689,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                             <Image className="image-box" src={staticResource("common/lock@3x.png")} />
                                             <View className="privacy-photo__tip">
                                                 <View className="privacy-alert">
-                                                    <Text className="iconfont-h5 icon-info privacy-alert-icon" />
+                                                    <Text className="iconfont-h5 icon-information privacy-alert-icon" />
                                                     <Text className="privacy-alert-text">{t("为了保护个人隐私信息不泄露，该照片不予展示")}</Text>
                                                 </View>
                                             </View>
@@ -700,7 +700,7 @@ export default function PersonalForm({ id = 0, isReapply = false, onSendRefresh 
                                             <Image className="image-box" src={staticResource("common/lock@3x.png")} />
                                             <View className="privacy-photo__tip">
                                                 <View className="privacy-alert">
-                                                    <Text className="iconfont-h5 icon-info privacy-alert-icon" />
+                                                    <Text className="iconfont-h5 icon-information privacy-alert-icon" />
                                                     <Text className="privacy-alert-text">{t("为了保护个人隐私信息不泄露，该照片不予展示")}</Text>
                                                 </View>
                                             </View>

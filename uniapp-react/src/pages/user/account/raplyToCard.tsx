@@ -79,7 +79,7 @@ const wrapEditorBody = (html: string) => `<div style="font-size:14px;line-height
 /** 表单行（对齐旧 up-form-item：label 宽 170rpx） */
 function FormItem({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
     return (
-        <View className="user-account-edit-form-item">
+        <View className="user-account-raply-to-card-form-item">
             <View className="form-label">
                 {required ? <Text className="is-required">*</Text> : null}
                 <Text className="form-label-text">{`${label}:`}</Text>
@@ -332,7 +332,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
     return (
         <View>
             {tabs.length > 0 ? (
-                <View className="user-account-custom-tabs">
+                <View className="user-account-raply-to-card-custom-tabs">
                     {tabs.map((tab, index) => (
                         <View key={index} className={`tab${activeTab === tab.accountType ? " active-tab" : ""}`} onClick={() => actionClick(tab.accountType)}>
                             <View>{t(tab.title)}</View>
@@ -365,7 +365,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                             </View>
                             <FormItem label={t("提现姓名")}>
                                 <Input
-                                    className="user-account-edit-form-input"
+                                    className="user-account-raply-to-card-form-input"
                                     value={formState.accountData.accountName || ""}
                                     placeholder={`${t("请选择")}${accountPlaceholder}${t("账号")}`}
                                     disabled
@@ -385,7 +385,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                             ) : null}
                             <FormItem label={t("提现金额")} required>
                                 <Input
-                                    className="user-account-edit-form-input"
+                                    className="user-account-raply-to-card-form-input"
                                     type="number"
                                     value={formState.amount || ""}
                                     placeholder={t("请输入提现金额")}
@@ -411,8 +411,8 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
             ) : null}
 
             {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏 + 等高占位 */}
-            <View className="user-account-deposit-btn-fixed-placeholder">
-                <View className="user-account-deposit-btn-box">
+            <View className="user-account-raply-to-card-btn-fixed-placeholder">
+                <View className="user-account-raply-to-card-btn-box">
                     <TigButton2 className="btn" plain onClick={() => backDetail()}>
                         {t("返回列表")}
                     </TigButton2>
@@ -423,7 +423,7 @@ export default function RaplyToCard({ balance = 0, wallet = "balance", onBackDet
                     ) : null}
                 </View>
             </View>
-            <View className="user-account-deposit-btn-placeholder" />
+            <View className="user-account-raply-to-card-btn-placeholder" />
 
             {/* 旧 up-picker → NutUI Picker */}
             <Picker

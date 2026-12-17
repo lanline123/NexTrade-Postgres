@@ -16,7 +16,7 @@ export default function CartEmpty() {
                 <View className="empty-img">
                     <Image src={staticResource("cart/cart-empty.png")} />
                 </View>
-                <Text className="product-cate-style-three-cate-empty-text">{t("还没有商品？")}</Text>
+                <Text className="cart-empty-text">{t("还没有商品？")}</Text>
             </View>
         </View>
     );

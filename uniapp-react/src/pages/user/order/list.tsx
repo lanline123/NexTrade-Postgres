@@ -543,11 +543,11 @@ export default function OrderList() {
                                                                 <View className="extraskudata">
                                                                     {subItem.extraSkuData.map((attr: any, attrIndex: number) => (
                                                                         <View className="extraskudata-item" key={attrIndex}>
-                                                                            <View className="user-order-info-title">{attr.attrName}</View>
+                                                                            <View className="user-order-list-title">{attr.attrName}</View>
                                                                             <View className="line-box">
-                                                                                <View className="user-order-info-line" />
+                                                                                <View className="user-order-list-line" />
                                                                             </View>
-                                                                            <View className="user-order-info-content">
+                                                                            <View className="user-order-list-content">
                                                                                 <Text className="content-text">{attr.attrValue}</Text>
                                                                                 <View className="price">
                                                                                     <FormatPrice showText={false} withExact priceData={attr.attrPrice} />

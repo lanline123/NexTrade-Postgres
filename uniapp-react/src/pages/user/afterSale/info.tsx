@@ -370,7 +370,7 @@ export default function AfterSaleInfo() {
                                             <TigImage src={pickPic(item)} />
                                         </View>
                                         <View className="product-item-right">
-                                            <View className="product-item-name user-order-info-line2">{item.productName}</View>
+                                            <View className="product-item-name line2">{item.productName}</View>
                                             <View className="right-price">
                                                 <View className="right-price-pricenum">
                                                     <FormatPrice
@@ -523,7 +523,7 @@ export default function AfterSaleInfo() {
                         {infoData.canCancel && (
                             <>
                                 <View className="after-sale-btn-fixed">
-                                    <View className="user-after-sale-edit-after-sale-btn">
+                                    <View className="user-after-sale-info-after-sale-btn">
                                         <View className="after-sale-btn-box">
                                             <View className="btn btn--plain" onClick={handleRevocation}>
                                                 {t("撤销申请")}

@@ -80,7 +80,7 @@ export default function SecurityNewPhone() {
 
     return (
         <TigLayout title={t("账户安全")}>
-            <View className="user-security-email-profile-edit-main">
+            <View className="user-security-new-phone-profile-edit-main">
                 <View className="profile-edit-content">
                     <View className="item input">
                         <View className="mobile-input-wrap">

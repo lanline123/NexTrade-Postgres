@@ -128,7 +128,7 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
                 <View className="points-popup">
                     <View className="order-coupon-info-popup-title">{t(configIntegralName)}</View>
                     <View className="form-usePoints">
-                        <View className="order-invoice-info-form-item">
+                        <View className="order-points-card-form-item">
                             <View className="form-item-label">
                                 {t("使用")}
                                 {configIntegralName}

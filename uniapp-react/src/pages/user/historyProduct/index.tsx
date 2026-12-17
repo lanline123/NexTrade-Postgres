@@ -131,7 +131,7 @@ export default function HistoryProduct() {
                                 </View>
                             </View>
                             <View className="history-product-item-bottom">
-                                <View className="user-history-product-detail user-order-info-line2">{item.productName}</View>
+                                <View className="user-history-product-detail line2">{item.productName}</View>
                                 <View className="price">
                                     <FormatPrice
                                         fontStyle={{

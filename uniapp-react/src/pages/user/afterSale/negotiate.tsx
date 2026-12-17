@@ -64,7 +64,7 @@ export default function AfterSaleNegotiate() {
     };
 
     return (
-        <View className="user-after-sale-info-negotiate">
+        <View className="user-after-sale-negotiate-negotiate">
             <TigLayout title={t("协商记录")} safeTopBgColor="#f5f5f5">
                 {infoData.length > 0 && (
                     <>
@@ -102,13 +102,13 @@ export default function AfterSaleNegotiate() {
                                 <View className="triangle" />
                             </View>
                         ))}
-                        <View className="user-after-sale-edit-btn-fixed-placeholder">
-                            <View className="user-after-sale-edit-btn-box" onClick={handleLeaveMessage}>
+                        <View className="user-after-sale-negotiate-btn-fixed-placeholder">
+                            <View className="user-after-sale-negotiate-btn-box" onClick={handleLeaveMessage}>
                                 <Text className="iconfont-h5 icon-chat" style="font-size: 36rpx; color: #e9544d" />
                                 <View className="btn-box-text">{t("发表留言")}</View>
                             </View>
                         </View>
-                        <View className="user-after-sale-edit-btn-placeholder" />
+                        <View className="user-after-sale-negotiate-btn-placeholder" />
                     </>
                 )}
             </TigLayout>
