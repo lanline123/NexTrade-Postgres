@@ -35,14 +35,14 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .pmo-bound-ranks {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* —— 设置表单（同城配送 / 上门服务） —— */
@@ -85,7 +85,7 @@
 }
 
 .pmo-help {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-2);
   line-height: 1.6;
 }

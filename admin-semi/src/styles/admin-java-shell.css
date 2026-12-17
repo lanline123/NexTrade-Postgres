@@ -288,7 +288,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
 }
 .realtime-name {
   color: #6b7280;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .realtime-value {
@@ -320,7 +320,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
 .realtime-more {
   margin-top: 12px;
   color: var(--primary, #1677ff);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 22px;
   text-align: right;
   cursor: pointer;
@@ -337,7 +337,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
 .deposit-warning-banner {
   display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box;
   padding: 11px 16px; border: 1px solid #ffe2b8; border-radius: 8px;
-  background: #fff8ed; color: #a45a12; font-size: 13px; line-height: 22px;
+  background: #fff8ed; color: #a45a12; font-size: 14px; line-height: 22px;
 }
 .deposit-warning-icon {
   display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
@@ -531,7 +531,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
   color: #7d889b; font-size: 12px; line-height: 16px; cursor: pointer;
 }
 .realtime-help-icon:hover { color: var(--primary, #1677ff); border-color: var(--primary, #1677ff); }
-.realtime-help-tip { max-width: 360px; font-size: 13px; line-height: 22px; }
+.realtime-help-tip { max-width: 360px; font-size: 14px; line-height: 22px; }
 .realtime-help-tip p { margin: 0 0 4px; }
 .realtime-refresh { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 2px 4px; color: #8a8f99; font-size: 12px; cursor: pointer; }
 .realtime-refresh:hover { color: var(--primary, #1677ff); }

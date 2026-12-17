@@ -36,7 +36,7 @@
 .kefu-h5-pc-link {
   color: var(--semi-color-primary, #0064fa);
   text-decoration: none;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .kefu-h5-badge {
@@ -68,7 +68,7 @@
 
 .kefu-h5-status-label {
   color: var(--semi-color-text-2, #6b7280);
-  font-size: 13px;
+  font-size: 14px;
   flex: none;
 }
 
@@ -89,7 +89,7 @@
   border: none;
   border-right: 1px solid var(--semi-color-border, #d6dae0);
   color: var(--semi-color-text-1, #333);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -120,7 +120,7 @@
   background: none;
   border: none;
   color: var(--semi-color-primary, #0064fa);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   padding: 6px 2px;
 }
@@ -238,7 +238,7 @@
 
 .kefu-h5-row-preview {
   color: var(--semi-color-text-2, #6b7280);
-  font-size: 13px;
+  font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -252,7 +252,7 @@
   color: #fff;
   border: none;
   padding: 6px 14px;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -298,14 +298,14 @@
   border: 1px solid var(--semi-color-danger, #f93920);
   color: var(--semi-color-danger, #f93920);
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
 .kefu-h5-ended-tag {
   flex: none;
   color: var(--semi-color-text-2, #6b7280);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .kefu-h5-msgs {
@@ -399,7 +399,7 @@
 }
 
 .kefu-h5-card-title {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -415,7 +415,7 @@
 
 .kefu-h5-card-price {
   color: var(--semi-color-danger, #f93920);
-  font-size: 13px;
+  font-size: 14px;
   margin-top: 2px;
 }
 

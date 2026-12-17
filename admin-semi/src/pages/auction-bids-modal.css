@@ -4,7 +4,7 @@
  * .dec-pic-modal*）同源、与渠道弹窗（.ai-channel-modal 直角壳）同口径：
  * 直角扁平弹窗壳（描边 #e4e7ec + 双层克制投影）、头部分隔 #eaecf0、
  * 标题 #101828 / 15px / 600、浅底 #f9fafb（摘要条 / 表头 / 领先行共用）、
- * 标签 #344054、提示 #98a2b3、间距 16/20 节奏、弹窗内按钮与标签改直角。
+ * 标签 #344054、提示 #667085、间距 16/20 节奏、弹窗内按钮与标签改直角。
  * 全部规则收在 .auction-bids-modal 作用域下（弹窗根类名
  * .auction-bids-modal__dialog 挂在 Semi Modal 上、内容根类名
  * .auction-bids-modal），无裸类名，不外溢到其他页面。
@@ -45,8 +45,8 @@
 /* —— 标题区：主标题沿用 .semi-modal-title 口径，拍品名作弱化副题 —— */
 .auction-bids-modal__title-sub {
   margin-left: 8px;
-  color: #98a2b3;
-  font-size: 13px;
+  color: #667085;
+  font-size: 14px;
   font-weight: 400;
 }
 
@@ -66,7 +66,7 @@
   gap: 8px;
 }
 .auction-bids-modal__stat-label {
-  color: #98a2b3;
+  color: #667085;
   font-size: 12px;
 }
 .auction-bids-modal__stat-value {
@@ -109,7 +109,7 @@
   margin-left: 8px;
 }
 .auction-bids-modal__muted {
-  color: #98a2b3;
+  color: #667085;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

@@ -28,7 +28,7 @@
   gap: 2px;
   height: 34px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: #344054;
   cursor: pointer;
   border-left: 3px solid transparent;
@@ -47,7 +47,7 @@
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
-  color: #98a2b3;
+  color: #667085;
 }
 .dec-prod-picker__cat-arrow.is-empty { visibility: hidden; }
 .dec-prod-picker__cat-name {
@@ -79,7 +79,7 @@
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-.dec-prod-picker__card:hover { border-color: #98a2b3; background: #fbfcfe; }
+.dec-prod-picker__card:hover { border-color: #667085; background: #fbfcfe; }
 .dec-prod-picker__card.is-active {
   border-color: var(--semi-color-primary);
   box-shadow: 0 0 0 1px var(--semi-color-primary);

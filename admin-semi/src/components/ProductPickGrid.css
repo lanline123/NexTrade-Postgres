@@ -64,7 +64,7 @@
 }
 /* 默认模式：横向卡片（左图右文） */
 .dec-pick:not(.dec-pick--compact) .dec-pick__card { flex-direction: row; align-items: stretch; }
-.dec-pick__card:hover { border-color: #98a2b3; background: #fbfcfe; }
+.dec-pick__card:hover { border-color: #667085; background: #fbfcfe; }
 .dec-pick__card.is-dragging { opacity: 0.45; cursor: grabbing; }
 .dec-pick__card.is-drop-target {
   border-color: var(--dec-pick-accent);
@@ -115,7 +115,7 @@
   border: none;
   background: rgba(16, 24, 40, 0.55);
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 18px;
   cursor: pointer;
   opacity: 0;

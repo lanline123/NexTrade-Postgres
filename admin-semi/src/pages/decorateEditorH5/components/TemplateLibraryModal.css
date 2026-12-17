@@ -48,7 +48,7 @@
     flex: 0 0 52px;
     line-height: 26px;
     color: var(--semi-color-text-1);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .tpl-lib-filter-options {
@@ -62,7 +62,7 @@
 .tpl-lib-tag {
     padding: 2px 12px;
     line-height: 22px;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     color: var(--semi-color-text-1);
     border: 1px solid transparent;
@@ -149,7 +149,7 @@
     align-items: center;
     justify-content: center;
     color: var(--semi-color-text-3);
-    font-size: 13px;
+    font-size: 14px;
     padding: 0 10px;
     text-align: center;
 }
@@ -172,7 +172,7 @@
 }
 
 .tpl-lib-card-name {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--semi-color-text-0);
     line-height: 20px;
     white-space: nowrap;
@@ -218,7 +218,7 @@
 }
 
 .tpl-lib-blank-text {
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .tpl-lib-empty {
@@ -226,7 +226,7 @@
     text-align: center;
     color: var(--semi-color-text-2);
     padding: 36px 0;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .tpl-lib-footer {

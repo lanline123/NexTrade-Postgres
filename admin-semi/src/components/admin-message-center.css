@@ -1,7 +1,7 @@
 /*
  * 消息中心改版（2026-11-21，用户指令：顶栏消息中心现代化、交互一看就懂）。
  * 视觉语言与 PicItemEditModal 现代化轮（.dec-pic-modal*）/ 拍卖出价弹窗
- * （.auction-bids-modal）同源：扁平直角、灰阶 #101828 / #344054 / #98a2b3、
+ * （.auction-bids-modal）同源：扁平直角、灰阶 #101828 / #344054 / #667085、
  * 描边 #e4e7ec、分隔 #eaecf0、浅底 #f9fafb、16/20 间距节奏。
  * 全部规则收在 .admin-msg-center（面板内容）与 .admin-msg-popover
  * （Semi Popover 壳，仅由 AdminLayout 挂在消息中心 Popover 上）作用域下，
@@ -61,7 +61,7 @@
 }
 .msgc-head__meta {
   font-size: 12px;
-  color: #98a2b3;
+  color: #667085;
   white-space: nowrap;
 }
 .msgc-head__actions {
@@ -92,13 +92,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   color: #101828;
 }
 .msgc-approval__hint {
   flex-shrink: 0;
   font-size: 12px;
-  color: #98a2b3;
+  color: #667085;
 }
 
 /* —— 分类 Tab 行（横向可滚，激活态下划线 + 加重） —— */
@@ -123,7 +123,7 @@
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   color: #344054;
   white-space: nowrap;
@@ -234,7 +234,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   color: #101828;
@@ -242,7 +242,7 @@
 .msgc-item__time {
   flex-shrink: 0;
   font-size: 12px;
-  color: #98a2b3;
+  color: #667085;
 }
 .msgc-item__content {
   flex: 1;
@@ -272,10 +272,10 @@
   color: #344054;
 }
 .msgc-item.is-readed .msgc-item__content {
-  color: #98a2b3;
+  color: #667085;
 }
 .msgc-item.is-readed .msgc-item__icon {
-  color: #98a2b3;
+  color: #667085;
 }
 
 /* —— 底部加载更多 —— */

@@ -37,9 +37,9 @@
 .pg-row .pg-handle { cursor: grab; touch-action: none; }
 .pg-row .pg-select { min-width: 0; flex: 1; gap: 10px; text-align: left; }
 .pg-select strong, .pg-select small, .pg-binding > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pg-select strong { flex: 1; font-weight: 500; font-size: 13px; }
+.pg-select strong { flex: 1; font-weight: 500; font-size: 14px; }
 .pg-select small { color: var(--semi-color-text-2); max-width: 46%; font-size: 12px; }
-.pg-binding { justify-content: space-between; padding: 6px 8px 6px 12px; font-size: 13px; }
+.pg-binding { justify-content: space-between; padding: 6px 8px 6px 12px; font-size: 14px; }
 
 .pg-products, .pg-binding, .pg-binding + button, .pg-rows + .ad-hint { margin-top: 10px; }
 .pg-binding, .pg-binding + button, .pg-binding + button + .ad-hint { margin-bottom: 8px; }

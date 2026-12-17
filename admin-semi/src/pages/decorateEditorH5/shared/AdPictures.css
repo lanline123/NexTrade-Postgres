@@ -118,7 +118,7 @@
     background: transparent;
     color: #26354c;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     line-height: 20px;
     user-select: text;
@@ -221,7 +221,7 @@
     align-items: center;
     text-align: center;
     color: #596c88;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 20px;
 }
 .ad-pic-art { filter: drop-shadow(0 5px 6px #2855aa16); }

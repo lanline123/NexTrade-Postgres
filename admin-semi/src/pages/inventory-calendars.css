@@ -12,7 +12,7 @@
 
 .cal-total {
   color: var(--semi-color-text-2);
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -104,7 +104,7 @@
   padding: 6px 10px;
   border-radius: 4px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .cal-modal-meta {
@@ -168,7 +168,7 @@
 
 .cal-inline-text {
   color: var(--semi-color-text-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* 排除时间块 */

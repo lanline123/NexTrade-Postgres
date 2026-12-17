@@ -39,4 +39,4 @@
 }
 .fml-pointer { cursor: pointer; }
 .fml-mb8-fs14 { margin-bottom: 8px; font-size: 14px; }
-.fml-reject-reason { margin-bottom: 8px; font-size: 13px; line-height: 1.7; color: var(--semi-color-text-1); }
+.fml-reject-reason { margin-bottom: 8px; font-size: 14px; line-height: 1.7; color: var(--semi-color-text-1); }

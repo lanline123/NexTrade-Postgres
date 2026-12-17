@@ -19,7 +19,7 @@
 
 .sw-switch-desc {
   color: var(--semi-color-text-1);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .sw-section-header {
@@ -48,7 +48,7 @@
 
 .sw-selected-total {
   color: var(--semi-color-text-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .sw-product-info {

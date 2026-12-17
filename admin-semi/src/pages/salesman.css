@@ -68,7 +68,7 @@
 .salesman-mode-tip {
   color: var(--semi-color-text-2);
   margin: 14px 0 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .salesman-mode-tip .link {
   color: var(--semi-color-primary);
@@ -77,7 +77,7 @@
 .salesman-mode-tooltip {
   max-width: 360px;
   line-height: 1.7;
-  font-size: 13px;
+  font-size: 14px;
 }
 .salesman-mode-tooltip .lead { margin-bottom: 6px; }
 .salesman-mode-tooltip .section { margin-top: 4px; }
@@ -115,7 +115,7 @@
   padding: 10px 12px;
   text-align: left;
   vertical-align: top;
-  font-size: 13px;
+  font-size: 14px;
 }
 .salesman-level-table th {
   background: var(--semi-color-fill-0);
@@ -163,7 +163,7 @@
   border: 1px solid var(--semi-color-border);
   padding: 8px 10px;
   text-align: center;
-  font-size: 13px;
+  font-size: 14px;
 }
 .salesman-commission-table th { background: var(--semi-color-fill-0); }
 
@@ -183,7 +183,7 @@
   color: rgba(28, 31, 35, 0.75);
   margin-bottom: 6px;
 }
-.salesman-detail-rows .item { min-width: 220px; font-size: 13px; }
+.salesman-detail-rows .item { min-width: 220px; font-size: 14px; }
 .salesman-detail-band {
   background: #f7f7f7;
   padding: 8px 10px;
@@ -201,7 +201,7 @@
   align-items: center;
   gap: 4px;
   color: #646566;
-  font-size: 13px;
+  font-size: 14px;
 }
 .salesman-stat-list .item .num {
   font-size: 20px;
@@ -225,7 +225,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: 14px;
 }
 .salesman-transaction-card .card-body { padding: 4px 14px 10px; }
 .salesman-transaction-card .row {

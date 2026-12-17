@@ -1,3 +1,10 @@
+## 2026-12-18 Admin 现代化层正文升 14px + 浅灰加深 + 删未引用 less 源【原版有·我方改口径】
+
+- 判断核实：admin 样式 148 文件 font-size 中 13px 占 11.4%（原版 view/admin 7.2%）、14px 占 23.3%（原版 28%），小只在手写现代化层正文；styles.css 尺寸对齐批已升共享层，但 decorate-editor/material-center/KefuH5/salesman 等手写文件仍留 13px。修复：手写非预览样式 28 文件正文 13px 全升 14px 共 117 处（decorate-editor 29、material-center 15、KefuH5 10、salesman 7、NewMenuPages/gallery-picker/TemplateLibraryModal 各 5 等）；12px 辅助档保留（我方 29.7% 与原版 29.6% 一致）。不动：H5 模块 Preview.css（39 处，画布预览对前台）、PC 模块预览渲染（7 处，同理，groupListEditor 编辑器 UI 已升）、*.generated.css（4 处）、styles/css/module.* 与 decorate.* 原版搬运（6 处）、editor-shell/inspector 装修右栏（15 处，右栏密度基准：字段行 52px/标签 14px 已按 H5 原版几何上收共享层，升字号会破密度）。
+- 浅灰次级文字加深一档：#98a2b3→#667085 共 36 处、#667085→#475467 共 6 处（两色原版均无、系我方引入），tokens.css --muted 同步 #475467；同上排除范围内的浅灰（右栏基准 8+9 处、生成/PC 预览 3+2 处）不动。
+- decorateEditorH5/styles/css 下 module.less/decorate.less 未引用核实：全仓 grep 无任何 import/@import 引用两文件（仅注释提及原版同名文件），index.tsx 只引同名 module.css/decorate.css，非双加载；删两 less 源文件（3262+2207 行），加载的 .css 不变。未部署。
+
+
 ## 2026-12-18 商品标题两行行间距 1.3【原版有·我方改口径】
 
 - 用户裁定：右侧栏「标题行数」为 2 行时行间距 1.3。核现状：商品分组标题行高写死 22px（标题大小默认 18 时约 1.22、调到 30 时被压到 0.73），商品模块两行分支无行高、吃 CSS 18px；pc2 商品分组 1.45。修复同类全覆盖：商品分组编辑器预览/PC 前台 CSS 按 --dec-title-rows 在一行 22px 与两行 1.3 间切换、min-height 同步（两行 2.6em 保卡片对齐），pc2 两行 1.3（一行保持 1.45），商品模块编辑器/PC 前台/pc2 两行分支补 lineHeight 1.3。一行档观感不变。随批部署。

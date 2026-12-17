@@ -89,7 +89,7 @@
 
 .mc-sidebar-manage {
   color: var(--semi-color-primary);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -132,7 +132,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .mc-tree-count {
@@ -224,12 +224,12 @@
 }
 
 .mc-batch-info {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-2);
 }
 
 .mc-drop-tip {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-primary);
 }
 
@@ -350,7 +350,7 @@
 .mc-card-name {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-0);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -414,14 +414,14 @@
   text-align: right;
   line-height: 32px;
   color: var(--semi-color-text-1);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .mc-form-label {
   display: block;
   margin-bottom: 8px;
   color: var(--semi-color-text-1);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .mc-form-required {
@@ -461,7 +461,7 @@
 
 .mc-album-delete-tip {
   color: var(--semi-color-text-1);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 
@@ -477,7 +477,7 @@
 .mc-album-delete-label {
   margin-bottom: 10px;
   color: var(--semi-color-text-1);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -548,7 +548,7 @@
 .mc-radio-desc {
   margin-top: 4px;
   color: var(--semi-color-text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 
@@ -597,7 +597,7 @@
 }
 
 .mc-upload-count {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--semi-color-text-2);
 }
 
@@ -654,7 +654,7 @@
 .mc-upload-notice {
   margin-top: 10px;
   color: var(--semi-color-text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 22px;
 }
 
@@ -744,7 +744,7 @@
 .mc-preview-filename {
   margin: 0 0 16px;
   color: var(--semi-color-text-1);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   word-break: break-all;
 }
@@ -759,7 +759,7 @@
 .mc-preview-row {
   display: flex;
   padding: 4px 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -922,7 +922,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .mc-share-meta {

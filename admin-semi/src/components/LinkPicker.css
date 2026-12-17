@@ -25,7 +25,7 @@
   border: 0;
   border-radius: 2px;
   background: transparent;
-  color: #98a2b3;
+  color: #667085;
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
@@ -63,7 +63,7 @@
   color: #4b5563;
   text-align: left;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
 }
 .link-picker-menu-item:hover {
   background: #f3f4f6;
@@ -93,7 +93,7 @@
   color: #374151;
   text-align: left;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
 }
 .link-picker-preset:hover {
   border-color: #93c5fd;
@@ -138,7 +138,7 @@
   background: #f8fbff;
 }
 .link-picker-row strong {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 .link-picker-row small {
@@ -165,7 +165,7 @@
 .link-picker-current {
   flex: 1;
   min-width: 0;
-  color: #98a2b3;
+  color: #667085;
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;

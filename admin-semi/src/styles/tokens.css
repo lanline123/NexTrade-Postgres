@@ -42,7 +42,7 @@
   --text: #1d2129;
   --text-primary: #1d2129;
   --text-secondary: #344054;
-  --muted: #667085;
+  --muted: #475467;
   --text-tertiary: #7a8699; /* styles.css 高频硬编码变量化（M 级第一刀，同值） */
   --text-quaternary: #475467;
   --danger: var(--semi-color-danger, #f93920);
