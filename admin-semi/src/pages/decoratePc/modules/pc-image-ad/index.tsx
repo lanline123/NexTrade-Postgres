@@ -42,7 +42,7 @@ const def: ModuleDef = {
       optionIcons: { 1: 'indicator-1', 2: 'indicator-2', 3: 'indicator-3' },
       options: [{ label: '样式一', value: 1 }, { label: '样式二', value: 2 }, { label: '样式三', value: 3 }] },
     { kind: 'color', key: 'swiperPageColor', label: '指示器颜色', section: '轮播设置', resetValue: '#333333', showIf: (m) => Number(m.picType) === 2 },
-    { kind: 'select', key: 'swiperPreView', label: '每屏图片', section: '轮播设置', options: [1, 2, 3, 4].map((n) => ({ label: `${n} 张`, value: n })), showIf: (m) => Number(m.picType) === 2 },
+    { kind: 'radio', key: 'swiperPreView', label: '每屏图片', section: '轮播设置', options: [1, 2, 3, 4].map((n) => ({ label: `${n} 张`, value: n })), showIf: (m) => Number(m.picType) === 2 },
     { kind: 'slider', key: 'imgPadding', label: '图片边距', section: '图片样式', max: 30 },
     { kind: 'radio', key: 'picRadioStyle', label: '图片边角', section: '图片样式', options: [{ label: '直角', value: 1 }, { label: '圆角', value: 2 }] },
     { kind: 'switch', key: 'isFluxWidth', label: 'PC 端通宽', section: '图片样式' },

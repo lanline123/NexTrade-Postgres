@@ -5,11 +5,11 @@
 import { IconRefresh2 } from "@douyinfe/semi-icons";
 import { useI18n } from "../../i18n";
 
-export function ResetSpacingButton({ onClick }: { onClick: () => void }) {
+export function ResetSpacingButton({ onClick, label = "重置间距" }: { onClick: () => void; label?: string }) {
     const { t } = useI18n();
     return (
-        <button type="button" className="ad-reset" aria-label={t("重置间距")} onClick={onClick}>
-            <IconRefresh2 size="small" />{t("重置间距")}
+        <button type="button" className="ad-reset" aria-label={t(label)} onClick={onClick}>
+            <IconRefresh2 size="small" />{t(label)}
         </button>
     );
 }

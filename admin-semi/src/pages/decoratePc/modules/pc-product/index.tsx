@@ -27,7 +27,7 @@ const def: ModuleDef = {
     { kind: 'switch', key: 'showPrice', label: '显示商品价格', section: '商品内容' },
     // 购买按钮：全站统一字段（枚举 0–10 + 跟随全局 + 自定义图标），与前台共享组件同口径
     ...buyBtnFields(),
-    { kind: 'products', key: 'products', label: '选择商品', section: '商品设置' },
+    { kind: 'products', key: 'products', label: '选择商品', section: '商品' },
     { kind: 'title', key: 'title', label: '标题设置', titleHideMoreType: true },
     ...containerFields({ showInnerPadding: true }),
   ],

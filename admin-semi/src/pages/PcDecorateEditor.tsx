@@ -10,7 +10,7 @@
  * - 加载: GET decorate/decorate/detail?id&decorateType=2&localeId=0&parentId=0
  * - 保存: POST decorate/decorate/saveDraft | publish  body {id, decorateType:2, pageType:1, localeId:0, parentId:0, data}
  */
-import { Component, Fragment, useEffect, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Fragment, createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from 'react';
 import {
   Button,
   ColorPicker,
@@ -71,7 +71,8 @@ import LinkPickerModal, { LinkField } from '../components/LinkPicker';
 import SliderWithInput from '../components/SliderWithInput';
 import SharedColorField, { ColorPairField } from '../components/ColorField';
 import { PC_LIB_META as LIB_META } from '../components/editorModuleIcons';
-import { TemplateIconRadio, type TemplateIconOption } from './decorateEditorH5/shared/templateIcon';
+import { TemplateIconRadio, TemplateOptions, type TemplateIconOption } from './decorateEditorH5/shared/templateIcon';
+import AddItemButton from './decorateEditorH5/shared/AddItemButton';
 import EditorShell from '../components/decorate/EditorShell';
 import EditorLocaleSwitch from '../components/decorate/EditorLocaleSwitch';
 import { ensureFontCss, resolveFontForLocale, type FontSettingsConfig } from '../fontRegistry';
@@ -1023,6 +1024,13 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                   hint={t('留空使用内置喇叭图标，可上传自定义图片')}
                   onChange={icoPic => updateActiveModule(current => ({ ...current, icoPic, showIcon: 1 }))} />}
               />
+            ) : activeModule && !activeDef ? (
+              <UnknownModulePanel
+                type={activeModule.type}
+                label={activeModule.label}
+                moduleData={activeModule.module}
+                onRemove={() => removeModule(activeIndex)}
+              />
             ) : activeModule && activeDef ? (
               <ModuleSettingsPanel
                 def={activeDef}
@@ -1453,7 +1461,7 @@ function PcLoginSettingsPanel({
     <DecSettingsPanel title={t('登录页')} desc={t('选择 PC 登录页模式并配置背景，保存发布后前台按此渲染')}>
       <div className="ad-inspector">
         <div className="ad-content">
-          <Section title="登录设置">
+          <Section title="登录">
             <SettingRow label="登录模式">
               <ChoiceGroup
                 label="登录模式"
@@ -1475,7 +1483,17 @@ function PcLoginSettingsPanel({
 
           {loginMode !== 3 ? (
             <>
-              <Section title="头部设置">
+              <Section title="头部" action={(
+                <ResetSpacingButton
+                  label="重置尺寸"
+                  onClick={() => onChange({
+                    headerHeight: PC_LOGIN_DEFAULTS.headerHeight,
+                    logoWidth: PC_LOGIN_DEFAULTS.logoWidth,
+                    logoHeight: PC_LOGIN_DEFAULTS.logoHeight,
+                    warpHeight: PC_LOGIN_DEFAULTS.warpHeight,
+                  })}
+                />
+              )}>
                 <SettingRow label="头部高度">
                   <SliderWithInput
                     min={50}
@@ -1508,7 +1526,7 @@ function PcLoginSettingsPanel({
                 </SettingRow>
               </Section>
 
-              <Section title="背景设置">
+              <Section title="背景">
                 <SettingRow label="背景图" block hint="建议高度不超过 580px、宽度不超过 1700px，可配合下方背景色使用">
                   <div style={{ width: '100%' }}>
                     <ImageUploader
@@ -2908,13 +2926,13 @@ function PageSettingsPanel({
     <DecSettingsPanel title={t('页面设置')}>
       <div className="ad-inspector">
         <div className="ad-content">
-          <Section title="基础设置">
+          <Section title="基础">
             <SettingRow label="页面标题" hint="可不填，默认为页面名称">
               <Input value={pageModule.title || ''} onChange={(v) => onChange({ ...pageModule, title: v })} placeholder={t('请输入页面标题')} />
             </SettingRow>
           </Section>
 
-          <Section title="背景设置">
+          <Section title="背景">
             <SettingRow label="标题栏背景颜色">
               <SharedColorField
                 value={pageModule.titleBackgroundColor || ''}
@@ -3070,21 +3088,19 @@ function BenefitGroupsEditor({
               />
             </div>
           ))}
-          <Button
-            size="small"
-            icon={<IconPlus />}
-            style={{ marginTop: 8, width: '100%' }}
+          <AddItemButton
+            style={{ marginTop: 8 }}
             onClick={() => onChange(groups.map((grp, gi) => (
               gi === groupIndex ? { ...grp, notices: [...(grp.notices || []), newNotice()] } : grp
             )))}
           >
             {t('添加提示')}
-          </Button>
+          </AddItemButton>
         </div>
       ))}
-      <Button size="small" icon={<IconPlus />} style={{ marginTop: 6 }} onClick={() => onChange([...groups, { notices: [newNotice()] }])}>
+      <AddItemButton style={{ marginTop: 6 }} onClick={() => onChange([...groups, { notices: [newNotice()] }])}>
         {t('添加提示组')}
-      </Button>
+      </AddItemButton>
     </div>
   );
 }
@@ -3129,7 +3145,7 @@ function PcHeaderPanel({
     <DecSettingsPanel title={t('PC头部装修')}>
       <div className="ad-inspector">
         <div className="ad-content">
-      <Section title="基础设置">
+      <Section title="基础">
       <HeaderField label="头部风格">
         <ChoiceGroup value={Number(header.styleType ?? 1) === 2 ? 2 : 1} options={[{ value: 1, label: '简约风' }, { value: 2, label: '跨境风' }]} onChange={(v) => set('styleType', v === 2 ? 2 : 1)} />
       </HeaderField>
@@ -3138,7 +3154,7 @@ function PcHeaderPanel({
       </HeaderField>
       </Section>
 
-      <Section title="LOGO设置">
+      <Section title="LOGO">
         <HeaderField label="LOGO图片" block value="建议 320*120 PNG 透明底">
           <div style={{ width: '100%' }}>
             <div className="pchead-logo-uploader">
@@ -3196,7 +3212,7 @@ function PcHeaderPanel({
         </HeaderField>
       </Section>
 
-      <Section title="搜索条">
+      <Section title="搜索条" action={<ResetSpacingButton onClick={() => onChange({ ...header, categoryMarginTop: PC_HEADER_DEFAULTS.categoryMarginTop })} />}>
         <HeaderField label="搜索条颜色">
           <ChoiceGroup value={Number(header.searchColorType ?? 1)} options={[{ value: 1, label: '系统' }, { value: 2, label: '自定义' }]} onChange={(v) => set('searchColorType', v)} />
         </HeaderField>
@@ -3216,7 +3232,7 @@ function PcHeaderPanel({
         </HeaderField>
       </Section>
 
-      <Section title="导航栏">
+      <Section title="导航栏" action={<ResetSpacingButton onClick={() => onChange({ ...header, mainNavPaddingTop: PC_HEADER_DEFAULTS.mainNavPaddingTop, mainNavPaddingBottom: PC_HEADER_DEFAULTS.mainNavPaddingBottom })} />}>
         <HeaderField label="主导航">
           <ChoiceGroup value={Number(header.showMainNav ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showMainNav', v)} />
         </HeaderField>
@@ -3323,9 +3339,9 @@ function PcHeaderPanel({
                           </div>
                         </div>
                       ))}
-                      <Button size="small" icon={<IconPlus />} style={{ marginTop: 6 }} onClick={() => updateMemberItems([...(header.memberCenterItems || []), { picTitle: '', picDesc: '', picLink: {} }])}>
+                      <AddItemButton style={{ marginTop: 6 }} onClick={() => updateMemberItems([...(header.memberCenterItems || []), { picTitle: '', picDesc: '', picLink: {} }])}>
                         {t('添加菜单')}
-                      </Button>
+                      </AddItemButton>
                     </div>
                   )}
                 </>
@@ -3345,11 +3361,65 @@ function PcHeaderPanel({
 function quickNavSection(field: SettingFieldDef): string | null {
   if (field.key === 'items') return null;
   if (['style.fontSize', 'style.fontWeight', 'style.lineHeight', 'style.textColor', 'style.hoverColor'].includes(field.key)) {
-    return '样式设置';
+    return '样式';
   }
-  if (['style.iconSize', 'style.iconGap'].includes(field.key)) return '图标设置';
-  if (['style.containerAlign', 'style.itemGap', 'style.singleLine'].includes(field.key)) return '布局设置';
+  if (['style.iconSize', 'style.iconGap'].includes(field.key)) return '图标';
+  if (['style.containerAlign', 'style.itemGap', 'style.singleLine'].includes(field.key)) return '布局';
   return null;
+}
+
+/** 图片魔方选位共享状态：squareTemplate 布局实图点选图片位，picList 单槽编辑同一位（与 H5 同一步）。 */
+const SquareSlotContext = createContext<{ slot: number; setSlot: (n: number) => void }>({ slot: 0, setSlot: () => undefined });
+
+/**
+ * 未知/旧 type 兜底面板：旧链下线删掉的 type 若仍在存量页面数据里，
+ * 选中后不再只有空态——明示 type、原样保留数据（保存不裁剪），可查看原始数据或删除该模块。
+ */
+function UnknownModulePanel({
+  type,
+  label,
+  moduleData,
+  onRemove,
+}: {
+  type: string;
+  label?: string;
+  moduleData: Record<string, any>;
+  onRemove: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <DecSettingsPanel className="pc-module-settings" title={label || type}>
+      <div className="ad-inspector">
+        <div className="ad-content">
+          <Section title="未知模块">
+            <p className="ad-hint" style={{ margin: 0 }}>
+              {t('该模块类型（{type}）已下线或当前版本不支持，右栏无可编辑项。保存时其数据会原样保留，不会被裁剪；如确认不再需要，可删除该模块。', { type })}
+            </p>
+            <details>
+              <summary style={{ cursor: 'pointer', fontSize: 13 }}>{t('查看原始数据')}</summary>
+              <pre style={{ maxHeight: 320, overflow: 'auto', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                {JSON.stringify(moduleData ?? {}, null, 2)}
+              </pre>
+            </details>
+            <Button
+              theme="borderless"
+              type="danger"
+              icon={<IconDelete />}
+              onClick={() => confirmDelete({
+                title: t('删除模块'),
+                content: t('确定删除该未知模块吗？其数据将一并移除。'),
+                okText: t('删除'),
+                cancelText: t('取消'),
+                onOk: onRemove,
+              })}
+            >
+              {t('删除该模块')}
+            </Button>
+          </Section>
+        </div>
+      </div>
+    </DecSettingsPanel>
+  );
 }
 
 function ModuleSettingsPanel({
@@ -3382,8 +3452,10 @@ function ModuleSettingsPanel({
   const hasTitle = def.settings.some((field) => field.kind === 'title');
   const tabbed = isQuickNav || hasExtend || hasTitle;
   const [activeTab, setActiveTab] = useState<'content' | 'title' | 'extend'>('content');
+  const [squareSlot, setSquareSlot] = useState(0);
   useEffect(() => {
     setActiveTab('content');
+    setSquareSlot(0);
   }, [def.type]);
   const visibleSettings = tabbed
     ? def.settings.filter((field) => (activeTab === 'extend'
@@ -3392,18 +3464,25 @@ function ModuleSettingsPanel({
         ? field.kind === 'title'
         : !isExtendField(field) && field.kind !== 'title'))
     : def.settings;
-  const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'buyBtnStyle']);
-  const contentTabLabel = def.type === 'pc-product-group' ? '商品设置' : '内容设置';
+  const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'buyBtnStyle', 'groupList', 'linkList', 'productIds', 'category', 'categoryMulti']);
+  // 首签与 H5 同名同 icon：图片类「图片」（图片 icon）、商品类「商品」（网格 icon），
+  // 其余「内容」；此前恒「内容设置/商品设置」命中「设置」→ 齿轮，与 H5 不一致。
+  const contentTabLabel = ['pc-banner2', 'pc-group-banner', 'pc-image-ad', 'pc-image-nav', 'pc-image-square-ad', 'pc-image-hotarea'].includes(def.type)
+    ? '图片'
+    : ['pc-product', 'pc-product-group', 'pc-recommend-product', 'pc-home-seckill', 'pc-home-groupon'].includes(def.type)
+      ? '商品'
+      : '内容';
   const CONTENT_TITLES: Record<string, string> = {
     'pc-banner2': '添加轮播图片',
     'pc-group-banner': '添加分组Banner轮播大图',
-    'pc-home-quick-nav': '内容设置',
-    'pc-category-nav3': '内容设置',
-    'pc-product-group': '内容设置',
+    'pc-home-quick-nav': '内容',
+    'pc-category-nav3': '内容',
+    'pc-product-group': '内容',
   };
   const contentTitle = CONTENT_TITLES[def.type];
 
   return (
+    <SquareSlotContext.Provider value={{ slot: squareSlot, setSlot: setSquareSlot }}>
     <DecSettingsPanel
       className="pc-module-settings"
       title={t(def.label)}
@@ -3424,7 +3503,7 @@ function ModuleSettingsPanel({
         {(() => {
           // 与 H5 编辑器同口径：字段按 section 收进共享 Section 分组卡，
           // 不再逐项直出（模块样式等一组字段在一张卡内呈现）。
-          type Group = { title: string | null; nodes: ReactNode[]; bare?: boolean; fields: SettingFieldDef[] };
+          type Group = { title: string | null; nodes: ReactNode[]; bare?: boolean; fields: SettingFieldDef[]; containerField?: SettingFieldDef };
           const groups: Group[] = [];
           const pushGroup = (title: string | null) => {
             const g: Group = { title, nodes: [], fields: [] };
@@ -3454,12 +3533,15 @@ function ModuleSettingsPanel({
                 ? { ...pushGroup(null), bare: true }
                 : field.hideSection ? (current ?? pushGroup(null)) : pushGroup(field.label);
               if (field.kind === 'title') groups[groups.length - 1] = g;
+              if (field.kind === 'container') g.containerField = field;
               current = g;
+              // 不再套裸 <div> 包裹：container/title 展开的字段行须是 Section 直属子，
+              // 否则逃过 inspector 分组卡行 padding 清零（行内边距多 12/14px）。
               g.nodes.push(
-                <div key={field.key}>
+                <Fragment key={field.key}>
                   <FieldControl field={field} moduleData={moduleData} onChange={onChange} />
                   {fieldHint(field, moduleData) && <div className="dec-edit-group-desc">{t(fieldHint(field, moduleData))}</div>}
-                </div>,
+                </Fragment>,
               );
               return;
             }
@@ -3504,11 +3586,41 @@ function ModuleSettingsPanel({
             return (
               <Section key={`${g.title}-${i}`} title={g.title!} action={<ResetSpacingButton onClick={resetSpacing} />}>
                 <SpacingDiagram
-                  top={num(bySuffix('boxPaddingTop'))}
+                  top={num(bySuffix('boxPaddingTop') || bySuffix('componentMarginTop'))}
                   leftRight={num(bySuffix('boxPadding'))}
-                  bottom={num(bySuffix('boxPaddingBottom'))}
+                  bottom={num(bySuffix('boxPaddingBottom') || bySuffix('componentMarginBottom'))}
                   inner={num(innerField)}
                   radius={num(radiusField)}
+                />
+                {g.nodes}
+              </Section>
+            );
+          };
+          // pc-product-group 边距页的模块样式/内容区样式卡同享示意图+重置：
+          // 此前卡名不是「内外间距」不触发，且 contentStyle 的 padding 无入口（已补滑杆）。
+          const containerSpacingGroup = (g: Group, i: number) => {
+            const field = g.containerField!;
+            const data = (getPath(moduleData, field.key) || {}) as Record<string, any>;
+            const isModule = field.containerType === 'moduleStyle';
+            const spacingKeys = isModule
+              ? ['boxPaddingTop', 'boxPaddingBottom', 'boxPadding']
+              : ['paddingTop', 'paddingBottom', 'paddingLeftRight'];
+            const content = (getPath(moduleData, 'contentStyle') || {}) as Record<string, any>;
+            const resetSpacing = () => {
+              const defaults = (def.defaults() as Record<string, any>)[field.key] || {};
+              onChange(setPath(moduleData, field.key, {
+                ...data,
+                ...Object.fromEntries(spacingKeys.map((k) => [k, defaults[k] ?? 0])),
+              }));
+            };
+            return (
+              <Section key={`${g.title}-${i}`} title={g.title!} action={<ResetSpacingButton onClick={resetSpacing} />}>
+                <SpacingDiagram
+                  top={Number(isModule ? data.boxPaddingTop : data.paddingTop) || 0}
+                  leftRight={Number(isModule ? data.boxPadding : data.paddingLeftRight) || 0}
+                  bottom={Number(isModule ? data.boxPaddingBottom : data.paddingBottom) || 0}
+                  inner={Number(content.paddingLeftRight) || 0}
+                  radius={Number(content.boxRadius) || 0}
                 />
                 {g.nodes}
               </Section>
@@ -3518,15 +3630,18 @@ function ModuleSettingsPanel({
             .filter((g) => g.nodes.length > 0)
             .map((g, i) => g.bare
               ? <Fragment key={`bare-${i}`}>{g.nodes}</Fragment>
-              : g.title === '内外间距'
-                ? spacingGroup(g, i)
-                : g.title
-                  ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
-                  : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
+              : g.containerField && ['moduleStyle', 'contentStyle'].includes(g.containerField.containerType || '')
+                ? containerSpacingGroup(g, i)
+                : g.title === '内外间距'
+                  ? spacingGroup(g, i)
+                  : g.title
+                    ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
+                    : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
         })()}
         </div>
       </div>
     </DecSettingsPanel>
+    </SquareSlotContext.Provider>
   );
 }
 
@@ -3854,8 +3969,11 @@ const CONTAINER_VARIANTS: Record<string, SettingFieldDef[]> = {
     { kind: 'slider', key: 'boxPadding', label: '模块左右间距', max: 30 },
     { kind: 'color', key: 'backgroundColor', label: '模块背景颜色' },
   ],
-  // 对齐原版 ContentStyleSettings.vue：精简为圆角 + 背景颜色
+  // 对齐原版 ContentStyleSettings.vue：padding 三字段此前只有默认值无入口，补齐滑杆
   contentStyle: [
+    { kind: 'slider', key: 'paddingTop', label: '内容区上内边距', max: 60 },
+    { kind: 'slider', key: 'paddingBottom', label: '内容区下内边距', max: 60 },
+    { kind: 'slider', key: 'paddingLeftRight', label: '内容区左右内边距', max: 60 },
     { kind: 'slider', key: 'boxRadius', label: '内容区圆角半径', max: 40 },
     { kind: 'color', key: 'backgroundColor', label: '内容区背景颜色', resetValue: '#ffffff' },
   ],
@@ -3871,7 +3989,7 @@ function SettingsFieldRows({
   onChange: (next: Record<string, any>) => void;
 }) {
   const { t } = useI18n();
-  const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'groupList', 'buyBtnStyle']);
+  const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'groupList', 'buyBtnStyle', 'linkList', 'productIds', 'category', 'categoryMulti']);
   return (
     <>
       {fields.map((field) => {
@@ -4361,37 +4479,43 @@ function CategoryPickerDrawer({
   tree,
   onOk,
   onCancel,
+  multiple = false,
+  currentIds,
+  onOkIds,
 }: {
   visible: boolean;
   currentId: number;
   tree: CategoryTreeNode[];
   onOk: (id: number) => void;
   onCancel: () => void;
+  /** 多选模式（选子分类/已选分类）：点行切换勾选，确定回写 id 数组 */
+  multiple?: boolean;
+  currentIds?: number[];
+  onOkIds?: (ids: number[]) => void;
 }) {
   const { t } = useI18n();
   const [keyword, setKeyword] = useState('');
   const [pickedId, setPickedId] = useState<number>(currentId || 0);
+  const [pickedIds, setPickedIds] = useState<number[]>(currentIds || []);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (!visible) return;
     setKeyword('');
     setPickedId(currentId || 0);
+    setPickedIds(currentIds || []);
     // 默认展开一级分类，并展开当前已选分类的全部祖先，保证打开即能看到已选项
     const next = new Set<number>();
     tree.forEach((n) => {
       if (n.children?.length) next.add(n.categoryId);
     });
-    if (currentId) {
-      const collectAncestors = (nodes: CategoryTreeNode[], trail: number[]): boolean => {
+    const wanted = new Set([currentId, ...(currentIds || [])].filter(Boolean));
+    if (wanted.size) {
+      const collectAncestors = (nodes: CategoryTreeNode[], trail: number[]) => {
         for (const node of nodes) {
-          if (node.categoryId === currentId) {
-            trail.forEach((id) => next.add(id));
-            return true;
-          }
-          if (node.children && collectAncestors(node.children, [...trail, node.categoryId])) return true;
+          if (wanted.has(node.categoryId)) trail.forEach((id) => next.add(id));
+          if (node.children) collectAncestors(node.children, [...trail, node.categoryId]);
         }
-        return false;
       };
       collectAncestors(tree, []);
     }
@@ -4405,6 +4529,14 @@ function CategoryPickerDrawer({
     ? flattenCategoryTree(tree).filter((item) => item.name.includes(keyword.trim()))
     : [];
 
+  const isPickedId = (id: number) => (multiple ? pickedIds.includes(id) : pickedId === id);
+  const togglePick = (id: number) => {
+    if (multiple) {
+      setPickedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    } else {
+      setPickedId(id);
+    }
+  };
   const toggleExpand = (id: number) => {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -4419,13 +4551,13 @@ function CategoryPickerDrawer({
       {nodes.map((node) => {
         const hasChildren = !!node.children?.length;
         const isOpen = expanded.has(node.categoryId);
-        const isPicked = pickedId === node.categoryId;
+        const isPicked = isPickedId(node.categoryId);
         return (
           <div key={node.categoryId}>
             <div
               className={`dec-cat-row${isPicked ? ' is-picked' : ''}`}
               style={{ paddingLeft: 10 + depth * 20 }}
-              onClick={() => setPickedId(node.categoryId)}
+              onClick={() => togglePick(node.categoryId)}
               role="button"
               aria-pressed={isPicked}
             >
@@ -4465,15 +4597,17 @@ function CategoryPickerDrawer({
       footer={
         <div className="dec-cat-sheet__footer">
           <span className="dec-cat-sheet__current" title={pickedPath || undefined}>
-            {pickedPath || t('未选择分类')}
+            {multiple
+              ? (pickedIds.length ? t('已选 {count} 个分类', { count: pickedIds.length }) : t('未选择分类'))
+              : (pickedPath || t('未选择分类'))}
           </span>
-          {pickedId > 0 && (
-            <Button theme="borderless" type="tertiary" onClick={() => setPickedId(0)}>
+          {(multiple ? pickedIds.length > 0 : pickedId > 0) && (
+            <Button theme="borderless" type="tertiary" onClick={() => { setPickedId(0); setPickedIds([]); }}>
               {t('清除')}
             </Button>
           )}
           <Button onClick={onCancel}>{t('取消')}</Button>
-          <Button theme="solid" type="primary" onClick={() => onOk(pickedId)}>
+          <Button theme="solid" type="primary" onClick={() => (multiple ? onOkIds?.(pickedIds) : onOk(pickedId))}>
             {t('确定')}
           </Button>
         </div>
@@ -4499,13 +4633,13 @@ function CategoryPickerDrawer({
               searchResults.map((item) => (
                 <div
                   key={item.id}
-                  className={`dec-cat-row${pickedId === item.id ? ' is-picked' : ''}`}
-                  onClick={() => setPickedId(item.id)}
+                  className={`dec-cat-row${isPickedId(item.id) ? ' is-picked' : ''}`}
+                  onClick={() => togglePick(item.id)}
                   role="button"
-                  aria-pressed={pickedId === item.id}
+                  aria-pressed={isPickedId(item.id)}
                 >
                   <span className="dec-cat-row__name">{item.path}</span>
-                  {pickedId === item.id && <span className="dec-cat-row__check">{t('已选')}</span>}
+                  {isPickedId(item.id) && <span className="dec-cat-row__check">{t('已选')}</span>}
                 </div>
               ))
             )}
@@ -4740,12 +4874,57 @@ function FieldControl({
   /** 商品分组里「选择商品」弹窗当前作用于第几组；不能用共享的 boolean，否则多组会同时弹窗 */
   const [groupProductPicker, setGroupProductPicker] = useState<number | null>(null);
   const [heroGroupPicker, setHeroGroupPicker] = useState<number | null>(null);
+  const [catDrawerVisible, setCatDrawerVisible] = useState(false);
+  const categoryTree = useCategoryTree();
+  const squareSlot = useContext(SquareSlotContext);
+  /** productIds 展示缓存只放本地 state，不落模块数据（数据契约仍只有 ids） */
+  const [pickedItems, setPickedItems] = useState<ProductPickItem[]>([]);
   const value = getPath(moduleData, field.key);
 
   const set = (v: unknown) => {
     let next = setPath(moduleData, field.key, v);
     if (field.onChangeExtra) next = field.onChangeExtra(next, v);
     onChange(next);
+  };
+
+  /** 选分类统一树抽屉（与商品设置「按分类」同一 CategoryPickerDrawer，不再扁平下拉） */
+  const renderCategoryField = (ids: number[], multiple: boolean, onPick: (next: number[]) => void) => {
+    const labelOf = (id: number) => findCategoryPath(categoryTree, id)?.join(' / ')
+      || categoryOptions.find((o) => Number(o.value) === id)?.label.replace(/^[\s\u3000]*└─\s*/, '')
+      || `#${id}`;
+    const text = ids.map(labelOf).join('、');
+    return (
+      <>
+        <div className="dec-cat-field" onClick={() => setCatDrawerVisible(true)} role="button" title={text || undefined}>
+          <span className={`dec-cat-field__text${text ? '' : ' is-placeholder'}`}>
+            {text || t(multiple ? '选择商品分类(可多选)' : '选择商品分类')}
+          </span>
+          {ids.length > 0 && (
+            <button
+              type="button"
+              className="dec-cat-field__clear"
+              aria-label={t('清除')}
+              onClick={(e) => { e.stopPropagation(); onPick([]); }}
+            >
+              <IconClose size="small" />
+            </button>
+          )}
+          <IconChevronDown size="small" className="dec-cat-field__chev" />
+        </div>
+        {catDrawerVisible && (
+          <CategoryPickerDrawer
+            visible
+            currentId={ids[0] || 0}
+            currentIds={ids}
+            multiple={multiple}
+            tree={categoryTree}
+            onOk={(id) => { onPick(id ? [id] : []); setCatDrawerVisible(false); }}
+            onOkIds={(next) => { onPick(next); setCatDrawerVisible(false); }}
+            onCancel={() => setCatDrawerVisible(false)}
+          />
+        )}
+      </>
+    );
   };
 
   switch (field.kind) {
@@ -4835,16 +5014,19 @@ function FieldControl({
       );
     case 'squareTemplate': {
       const current = Number(value) || 1;
+      // 与 H5 imageSquareAd 同选项同图谱：TemplateOptions tiles（图示+名称），
+      // 其下布局实图宫格点选图片位，picList 单槽编辑同一位（SquareSlotContext）。
       const options = [
-        { value: 1, label: '一行两个' },
-        { value: 2, label: '一行三个' },
-        { value: 3, label: '一行四个' },
-        { value: 4, label: '左二右二' },
-        { value: 5, label: '左一右二' },
-        { value: 6, label: '左一右三' },
-        { value: 7, label: '上一下二' },
+        { value: 1, label: '一行两个', icon: 'cuberow' },
+        { value: 2, label: '一行三个', icon: 'cuberow2' },
+        { value: 3, label: '一行四个', icon: 'cuberow1' },
+        { value: 4, label: '左二右二', icon: 'cube' },
+        { value: 5, label: '左一右二', icon: 'cubeto' },
+        { value: 6, label: '左一右三', icon: 'cubeto1' },
+        { value: 7, label: '上一下二', icon: 'cube-upto' },
       ];
       const picCount: Record<number, number> = { 1: 2, 2: 3, 3: 4, 4: 4, 5: 3, 6: 4, 7: 3 };
+      const pics = ((getPath(moduleData, 'picList') || []) as PicItem[]);
       const changeType = (nextType: number) => {
         let next = setPath(moduleData, field.key, nextType);
         const list = [...((getPath(next, 'picList') || []) as PicItem[])];
@@ -4854,26 +5036,76 @@ function FieldControl({
         }
         if (list.length > count) list.length = count;
         next = setPath(next, 'picList', list);
+        squareSlot.setSlot(0);
         onChange(next);
+      };
+      const box = (index: number, col = false) => (
+        <div
+          key={index}
+          className={`square-item-box${col ? ' square-item-box-col' : ''}${squareSlot.slot === index ? ' selected' : ''}`}
+          onClick={() => squareSlot.setSlot(index)}
+          role="button"
+          aria-pressed={squareSlot.slot === index}
+          title={t('图片位 {index}', { index: index + 1 })}
+        >
+          {pics[index]?.picThumb || pics[index]?.picUrl
+            ? <img src={String(pics[index].picThumb || pics[index].picUrl)} alt="" />
+            : null}
+        </div>
+      );
+      const layout = () => {
+        if ([1, 2, 3].includes(current)) {
+          return <div className="square-item-row">{pics.map((_, i) => box(i))}</div>;
+        }
+        if (current === 4) {
+          return (
+            <div className="square-item-row">
+              <div className="square-item-col">{box(0)}{box(1)}</div>
+              <div className="square-item-col">{box(2)}{box(3)}</div>
+            </div>
+          );
+        }
+        if (current === 5) {
+          return (
+            <div className="square-item-row">
+              <div className="square-item-col">{box(0, true)}</div>
+              <div className="square-item-col">{box(1)}{box(2)}</div>
+            </div>
+          );
+        }
+        if (current === 7) {
+          return (
+            <div className="square-item-col">
+              <div className="square-item-row">{box(0)}</div>
+              <div className="square-item-row">{box(1)}{box(2)}</div>
+            </div>
+          );
+        }
+        return (
+          <div className="square-item-row">
+            <div className="square-item-col">{box(0, true)}</div>
+            <div className="square-item-col">
+              <div className="square-item-row">{box(1)}</div>
+              <div className="square-item-row">{box(2)}{box(3)}</div>
+            </div>
+          </div>
+        );
       };
       return (
         <div className="square-template">
-          <div className="square-template__value">{t(options.find((item) => item.value === current)?.label || t('一行两个'))}</div>
-          <div className="square-template__options">
-            {options.map((item) => (
-              <Tooltip key={item.value} content={t(item.label)} position="top">
-                <button
-                  type="button"
-                  className={`square-template__option${current === item.value ? ' is-active' : ''}`}
-                  onClick={() => changeType(item.value)}
-                >
-                  <span className={`square-thumb square-thumb--${item.value}`}>
-                    <i /><i /><i /><i />
-                  </span>
-                </button>
-              </Tooltip>
-            ))}
+          <TemplateOptions
+            label={field.label}
+            tiles
+            value={current}
+            options={options}
+            onChange={(v) => changeType(Number(v))}
+          />
+          <div className="dec-square-group">
+            <div className={`dec-square-item dec-square-item-${current}`}>
+              {layout()}
+            </div>
           </div>
+          <div className="dec-square-hint">{t('点选图片位后，在下方「添加图片」编辑该位')}</div>
         </div>
       );
     }
@@ -4904,8 +5136,32 @@ function FieldControl({
           resetValue={String(field.resetValue ?? '')}
         />
       );
-    case 'picList':
-      return <PicListEditor value={(value as PicItem[]) || []} onChange={(v) => set(v)} showDesc={field.picDesc} addText={field.picAddTextFor ? field.picAddTextFor(moduleData) : field.picAddText} showLink={!field.picNoLink} showText={!field.picNoText} max={field.picMaxFor ? field.picMaxFor(moduleData) : field.picMax} />;
+    case 'picList': {
+      const list = (value as PicItem[]) || [];
+      if (field.squareSlot) {
+        // 图片魔方单槽编辑：只编辑布局实图选中的图片位，槽位定长不增删
+        // （弹窗内删除 = 清空该位，与 H5 clearCurrent 同口径）。
+        const slot = Math.min(squareSlot.slot, Math.max(0, list.length - 1));
+        const currentItem = list[slot];
+        if (!currentItem) return <div style={{ fontSize: 12, color: '#999' }}>{t('请先选择布局并选中图片位后编辑')}</div>;
+        return (
+          <PicListEditor
+            key={slot}
+            value={[currentItem]}
+            max={1}
+            showDesc={field.picDesc}
+            showLink={!field.picNoLink}
+            showText={!field.picNoText}
+            onChange={(next) => {
+              const updated = [...list];
+              updated[slot] = next[0] || { picId: '0', picUrl: '', picThumb: '', picName: '', picTitle: '', picLink: { link: '', name: '' } };
+              set(updated);
+            }}
+          />
+        );
+      }
+      return <PicListEditor value={list} onChange={(v) => set(v)} showDesc={field.picDesc} addText={field.picAddTextFor ? field.picAddTextFor(moduleData) : field.picAddText} showLink={!field.picNoLink} showText={!field.picNoText} max={field.picMaxFor ? field.picMaxFor(moduleData) : field.picMax} />;
+    }
     case 'pic':
       return <SinglePicField value={value} onChange={(v) => set(v)} resetValue={field.resetValue} />;
     case 'link': {
@@ -4930,51 +5186,51 @@ function FieldControl({
               <Button size="small" theme="borderless" type="danger" icon={<IconClose />} onClick={() => set(list.filter((_, i) => i !== index))} />
             </div>
           ))}
-          <Button size="small" icon={<IconPlus />} onClick={() => set([...list, { link: { link: '', title: '' }, linkTitle: '' }])}>
+          <AddItemButton style={{ marginTop: 0 }} onClick={() => set([...list, { link: { link: '', title: '' }, linkTitle: '' }])}>
             {t('添加链接')}
-          </Button>
+          </AddItemButton>
         </div>
       );
     }
-    case 'category':
-      return (
-        <Select
-          value={typeof value === 'number' && value > 0 ? value : undefined}
-          optionList={categoryOptions}
-          showClear
-          filter
-          style={{ width: '100%' }}
-          placeholder={t('选择商品分类')}
-          onChange={(v) => set(v ? Number(v) : 0)}
-        />
-      );
+    case 'category': {
+      const id = Array.isArray(value) ? Number(value[0]) || 0 : Number(value) || 0;
+      return renderCategoryField(id ? [id] : [], false, (next) => set(next[0] || 0));
+    }
     case 'categoryMulti': {
-      const arr = Array.isArray(value) ? value : typeof value === 'number' && value > 0 ? [value] : [];
-      return (
-        <Select
-          value={arr as unknown as string[]}
-          optionList={categoryOptions}
-          multiple
-          showClear
-          filter
-          style={{ width: '100%' }}
-          placeholder={t('选择商品分类(可多选)')}
-          onChange={(v) => set(((v as unknown as number[]) || []).map(Number))}
-        />
-      );
+      const arr = (Array.isArray(value) ? value : typeof value === 'number' && value > 0 ? [value] : [])
+        .map(Number).filter((n) => n > 0);
+      // categorySingle 语义单选但存量形状为数组：抽屉单选、仍写 [id]/[]，数据形状不变
+      return renderCategoryField(arr, !field.categorySingle, (next) => set(next));
     }
     case 'productIds': {
       const ids = (Array.isArray(value) ? value : []) as number[];
+      const cached = mergePickedItems(ids, [], [
+        ...((Array.isArray(moduleData.productItems) ? moduleData.productItems : []) as any[]),
+        ...pickedItems,
+      ]);
       return (
         <div>
-          <Button icon={<IconPlus />} onClick={() => setPickerVisible(true)}>{t('选择商品（已选 {count}）', { count: ids.length })}</Button>
-          {ids.length > 0 && (
-            <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {ids.map((id) => <Tag key={id} size="small">#{id}</Tag>)}
-            </div>
-          )}
+          <ProductPickGrid
+            ids={ids}
+            items={cached}
+            addText={t('添加商品')}
+            onChange={(nextIds, nextItems) => {
+              setPickedItems(nextItems);
+              if (nextIds.join(',') !== ids.join(',')) set(nextIds);
+            }}
+            onRequestPick={() => setPickerVisible(true)}
+          />
           {pickerVisible && (
-            <ProductPickerModal visible selectedIds={ids} onOk={(nextIds) => { set(nextIds); setPickerVisible(false); }} onCancel={() => setPickerVisible(false)} />
+            <ProductPickerModal
+              visible
+              selectedIds={ids}
+              onOk={(nextIds, rows) => {
+                setPickedItems(mergePickedItems(nextIds, rows, cached));
+                set(nextIds);
+                setPickerVisible(false);
+              }}
+              onCancel={() => setPickerVisible(false)}
+            />
           )}
         </div>
       );
@@ -4988,17 +5244,28 @@ function FieldControl({
     }
     case 'groupon': {
       const item = value as Record<string, any> | undefined | null;
+      const range = item?.startTime && item?.endTime
+        ? `${String(item.startTime).slice(0, 16)} ~ ${String(item.endTime).slice(0, 16)}`
+        : '';
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {item ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Tag color="blue">{item.name || t('活动#{id}', { id: item.grouponPromotionId })}</Tag>
+            <div className="dec-groupon-selected">
+              <div className="dec-groupon-selected__main">
+                <div className="dec-groupon-selected__name">{item.name || t('活动#{id}', { id: item.grouponPromotionId })}</div>
+                <div className="dec-groupon-selected__meta">
+                  {Number(item.groupType) === 2 ? t('阶梯拼团') : t('普通拼团')}
+                  {range ? ` · ${range}` : ''}
+                </div>
+              </div>
               <Button size="small" theme="borderless" type="danger" onClick={() => set(null)}>{t('移除')}</Button>
             </div>
           ) : (
             <Text type="tertiary" size="small">{t('未选择活动')}</Text>
           )}
-          <Button icon={<IconPlus />} onClick={() => setGrouponVisible(true)}>{t('选择拼团活动')}</Button>
+          <AddItemButton style={{ marginTop: 0 }} onClick={() => setGrouponVisible(true)}>
+            {item ? t('更换拼团活动') : t('选择拼团活动')}
+          </AddItemButton>
           {grouponVisible && (
             <GrouponPickerModal visible current={item || null} onOk={(next) => { set(next); setGrouponVisible(false); }} onCancel={() => setGrouponVisible(false)} />
           )}
@@ -5254,9 +5521,9 @@ function FieldControl({
                   <div className="dec-hero-products-edit">
                     <div className="dec-hero-products-title">{t('选择商品分组')}</div>
                     <div className="dec-hero-group-select">
-                      <Button size="small" icon={<IconPlus />} onClick={() => setHeroGroupPicker(ci)}>
+                      <AddItemButton style={{ marginTop: 0 }} onClick={() => setHeroGroupPicker(ci)}>
                         {card.productGroupName ? t('更换商品分组') : t('添加商品分组')}
-                      </Button>
+                      </AddItemButton>
                       {card.productGroupName ? (
                         <div className="dec-hero-group-info">
                           <div className="dec-hero-group-info__row">
@@ -5405,9 +5672,9 @@ function FieldControl({
             </div>
             );
           })}
-          <Button size="small" icon={<IconPlus />} onClick={() => set([...groups, { sourceType: 'products', title: '', titlePic: { picUrl: '', picThumb: '' }, titleLink: { link: '', name: '' }, bannerPic: { picUrl: '', picThumb: '' }, bannerLink: { link: '', name: '' }, productIds: [], productList: [] }])}>
+          <AddItemButton style={{ marginTop: 0 }} onClick={() => set([...groups, { sourceType: 'products', title: '', titlePic: { picUrl: '', picThumb: '' }, titleLink: { link: '', name: '' }, bannerPic: { picUrl: '', picThumb: '' }, bannerLink: { link: '', name: '' }, productIds: [], productList: [] }])}>
             {t('添加一组')}
-          </Button>
+          </AddItemButton>
           {groupPickerIndex !== null && (
             <ProductGroupPickerModal
               visible

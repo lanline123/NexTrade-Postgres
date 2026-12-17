@@ -16,7 +16,7 @@ const def: ModuleDef = {
   }),
   settings: [
     { kind: 'squareTemplate', key: 'picType', label: '选择模板', section: '选择布局' },
-    { kind: 'picList', key: 'picList', label: '添加图片', section: '添加图片',
+    { kind: 'picList', key: 'picList', label: '添加图片', section: '添加图片', squareSlot: true,
       // 原版：格子数量由布局决定（固定 2/3/4 张），标题处展示"固定 N 张"
       hintFor: (m) => `固定 ${({ 1: 2, 2: 3, 3: 4, 4: 4, 5: 3, 6: 4, 7: 3 } as Record<number, number>)[Number(m.picType)] ?? 2} 张（先选模板确定格子数量）`,
       picMaxFor: (m) => ({ 1: 2, 2: 3, 3: 4, 4: 4, 5: 3, 6: 4, 7: 3 } as Record<number, number>)[Number(m.picType)] ?? 2 },

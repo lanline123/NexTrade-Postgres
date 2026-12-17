@@ -12,7 +12,7 @@ const def: ModuleDef = {
   }),
   settings: [
     { kind: 'picList', key: 'picList', label: '图片卡片', hint: '可拖拽排序，建议 180*180 像素', picDesc: true, picAddText: '添加一组' },
-    { kind: 'color', key: 'imageBackgroundColor', label: '图片背景色', resetValue: '', section: '参数设置' },
+    { kind: 'color', key: 'imageBackgroundColor', label: '图片背景色', resetValue: '', section: '参数' },
     { kind: 'title', key: 'title', label: '标题设置', titleHideMoreType: true },
     { kind: 'color', key: 'backgroundColor', label: '模块背景颜色', resetValue: 'rgba(0, 0, 0, 0.02)' },
     // 扩展设置：frame.* 自动归入「扩展设置」Tab。前台/预览均读取 frame.boxHeight 与容器边距，

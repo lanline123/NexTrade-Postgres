@@ -2608,46 +2608,42 @@
 .dec-groupon-picker__pager { display: flex; justify-content: flex-end; padding-top: 12px; }
 
 
-/* 图片魔方：布局模板选择 */
+/* 图片魔方：模板 tiles（共享 TemplateOptions）+ 布局实图选位（与 H5 dec-square-group 同形态） */
 .square-template { width: 100%; }
-.square-template__value {
-  margin-bottom: 8px;
-  color: #475467;
-  font-size: 12.5px;
-  text-align: right;
-}
-.square-template__options { display: flex; gap: 6px; width: 100%; }
-.square-template__option {
+.dec-square-group { margin-top: 10px; }
+.dec-square-item { width: 100%; }
+.square-item-row { display: flex; gap: 6px; width: 100%; }
+.square-item-col { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.square-item-box {
+  position: relative;
   flex: 1;
   min-width: 0;
-  height: 40px;
-  padding: 4px;
-  border: 1px solid #dcdfe6;
+  min-height: 64px;
+  border: 1px solid #ebedf0;
+  background: #f7f8fa;
+  cursor: pointer;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.square-item-box-col { min-height: 134px; }
+.square-item-box img { width: 100%; height: 100%; object-fit: cover; display: block; position: absolute; inset: 0; }
+.square-item-box:hover { border-color: var(--semi-color-primary); }
+.square-item-box.selected { border-color: var(--semi-color-primary); background: #eef2ff; box-shadow: inset 0 0 0 1px var(--semi-color-primary); }
+.dec-square-hint { margin-top: 6px; font-size: 12px; color: #98a2b3; }
+
+/* 拼团已选活动卡（名称+类型/时间，不再只显 Tag） */
+.dec-groupon-selected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e0e6ef;
   border-radius: 6px;
   background: #fff;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.square-template__option:hover { border-color: var(--semi-color-primary); }
-.square-template__option.is-active { border-color: var(--semi-color-primary); background: #eef4ff; }
-.square-thumb { display: grid; width: 100%; height: 100%; gap: 2px; }
-.square-thumb i { display: block; background: #cbd5e1; border-radius: 2px; min-height: 0; }
-.square-thumb--1 { grid-template-columns: repeat(2, 1fr); }
-.square-thumb--1 i:nth-child(n+3) { display: none; }
-.square-thumb--2 { grid-template-columns: repeat(3, 1fr); }
-.square-thumb--2 i:nth-child(n+4) { display: none; }
-.square-thumb--3 { grid-template-columns: repeat(4, 1fr); }
-.square-thumb--4 { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
-.square-thumb--4 i:nth-child(n+5) { display: none; }
-.square-thumb--5 { grid-template-columns: 2fr 1fr; grid-template-rows: repeat(2, 1fr); }
-.square-thumb--5 i:nth-child(1) { grid-row: span 2; }
-.square-thumb--5 i:nth-child(n+4) { display: none; }
-.square-thumb--6 { grid-template-columns: 2fr 1fr; grid-template-rows: repeat(2, 1fr); }
-.square-thumb--6 i:nth-child(n+5) { display: none; }
-.square-thumb--7 { grid-template-columns: repeat(2, 1fr); grid-template-rows: 1fr 1fr; }
-.square-thumb--7 i:nth-child(1) { grid-column: span 2; }
-.square-thumb--7 i:nth-child(n+4) { display: none; }
-.square-template__option.is-active .square-thumb i { background: var(--semi-color-primary); }
+.dec-groupon-selected__main { flex: 1; min-width: 0; }
+.dec-groupon-selected__name { font-size: 13px; font-weight: 600; color: #26354c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dec-groupon-selected__meta { margin-top: 2px; font-size: 12px; color: #667085; }
 
 /* ============ ICO 编码选择器（PcCatFloor 抽屉） ============ */
 /* 整体：预览区 + Tab 分库网格，卡片化容器 */

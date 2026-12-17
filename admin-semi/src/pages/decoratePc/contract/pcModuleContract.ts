@@ -323,6 +323,10 @@ export interface SettingFieldDef {
   optionIcons?: Record<string | number, string>;
   /** kind='buyBtnStyle' 时模块自带自定义图标的字段 key（样式 10 的选择器预览图；缺省 buyBtnIcon） */
   buyBtnIconKey?: string;
+  /** kind='picList' 时按图片魔方选位单槽编辑（squareTemplate 布局实图点选的同一位，与 H5 同一步） */
+  squareSlot?: boolean;
+  /** kind='categoryMulti' 但语义单选（如分类商品-宽 categoryId，存量形状为数组不改）：树抽屉单选、仍写 [id] */
+  categorySingle?: boolean;
 }
 
 export interface ModuleDef {

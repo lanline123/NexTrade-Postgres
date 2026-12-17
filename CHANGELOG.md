@@ -1,3 +1,14 @@
+## 2026-12-18 PC 编辑器右栏扫尾线E（确证 7/8/9/11/15/17/18）【原版有·我方改口径】
+
+- 第7条：pc-product-group 边距页模块样式/内容区样式两卡补共享 SpacingDiagram 示意图+ResetSpacingButton 重置（重置只回间距键默认值，不动颜色/圆角）；contentStyle 的 paddingTop/Bottom/LeftRight 三字段此前只有默认值无入口，补滑杆；container/title 展开行去掉裸 div 包裹、成为 Section 直属子，嵌套行 padding 不再逃逸清零。
+- 第8条：pcSearchResult 上/下边距移出样式组、归「内外间距」并进边距页签，带示意图+重置；PC 头部搜索条（分类上间距）/导航栏（上/下间距）分组卡头补重置间距，登录页补「重置尺寸」（头部高度/logo 宽高/登录区高度回 PC_LOGIN_DEFAULTS）。
+- 第9条：添加按钮五形态统一共享 AddItemButton 整宽虚线条（linkList 添加链接、groupList 添加一组、头部添加提示/提示组/菜单、hero 添加/更换商品分组与 groupList 同形）；productIds 旧入口改 ProductPickGrid 缩略图卡（名称/图/价、拖拽排序，展示缓存只放本地 state 不落数据）；groupon 已选改名称+类型/时间卡+虚线更换钮。列表类字段（groupList/linkList/productIds/category/categoryMulti）进 blockKinds 整宽。
+- 第11条：未知/旧 type 选中不再只有空态，兜底面板明示 type、数据原样保留可查看原始 JSON、可确认删除该模块。
+- 第15条：首签按模块类与 H5 同名同 icon（图片类「图片」图片 icon、商品类「商品」网格 icon、其余「内容」），不再恒「内容设置/商品设置」命中齿轮。
+- 第17条：PC 独有「设置」后缀分组去后缀（参数/商品参数/商品/算法/筛选/样式/图标/布局/内容/商品颜色/分组标题/背景/LOGO 及商品字段标签）；H5 同名的轮播设置/模块样式设置/内容区样式设置保留。
+- 第18条：squareTemplate 自制 7 钮改共享 TemplateOptions tiles（图示+名称）+布局实图宫格点选图片位，picList 单槽编辑同一位（删除=清空该位、槽位定长）；image-ad 每屏图片下拉改 radio 分段（ChoiceGroup）；选分类统一树抽屉（category 单选、categoryMulti 多选勾选，分类商品-宽 categoryId 语义单选但存量数组形状不改）。
+- 数据契约不变，未构建未部署。
+
 ## 2026-12-18 PC/H5 编辑器右栏几何以 H5 原版为准上收共享层 + 主题蓝统一 + 行高统一【原版有·我方改口径】
 
 - 判断核实：inspector.css 名义共享，但 H5 入口在其后加载 right-rail-original.css，同特异性后加载胜出，H5 与 PC 字段行几何实际分叉（行 padding 10px 16px vs 0、标签 14px/#667085 vs 13px/#48566c、标题区底横线、整栏白底+底部 100px vs 灰底）；主题蓝四源并存（固定蓝 #2467ef / Semi 主色 / 商城 --primary #1456f0 / 写死同值），弹窗抽屉挂 body 层取不到 --accent；自定义行（登录开关行、hero 卡位行、HeaderField、block 行、卡头开关）无统一 min-height，开关行矮 8px 且 hero 行间横线未清。均属实。

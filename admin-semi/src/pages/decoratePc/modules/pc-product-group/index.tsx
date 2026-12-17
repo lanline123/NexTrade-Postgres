@@ -58,7 +58,7 @@ const def: ModuleDef = {
   },
   settings: [
     { kind: 'groupList', key: 'productGroups', label: '分组列表', hideLabel: true },
-    { kind: 'radio', key: 'productCardStyle', label: '商品样式', options: [{ label: '扁平', value: 1 }, { label: '卡片', value: 2 }, { label: '描边', value: 3 }], section: '商品参数设置' },
+    { kind: 'radio', key: 'productCardStyle', label: '商品样式', options: [{ label: '扁平', value: 1 }, { label: '卡片', value: 2 }, { label: '描边', value: 3 }], section: '商品参数' },
     { kind: 'radio', key: 'listStyle', label: '展示样式', options: [{ label: '一行四个', value: 4 }, { label: '一行五个', value: 6 }, { label: '一行六个', value: 7 }] },
     { kind: 'slider', key: 'cardPadding', label: '商品内部边距', max: 10 },
     { kind: 'slider', key: 'cardRadius', label: '商品圆角半径', max: 20 },
@@ -72,8 +72,8 @@ const def: ModuleDef = {
     { kind: 'radio', key: 'showShopTag', label: '商品店铺', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
     // 购买按钮：原对象型 container（BuyBtnSettings 三样式）改全站统一字段；存量对象数据载入时已归一化
     ...buyBtnFields(),
-    { kind: 'container', key: 'productColor', label: '商品颜色设置', containerType: 'productColor' },
-    { kind: 'container', key: 'groupTitle', label: '分组标题设置', containerType: 'groupTitle' },
+    { kind: 'container', key: 'productColor', label: '商品颜色', containerType: 'productColor' },
+    { kind: 'container', key: 'groupTitle', label: '分组标题', containerType: 'groupTitle' },
     { kind: 'container', key: 'moduleStyle', label: '模块样式设置', containerType: 'moduleStyle' },
     { kind: 'container', key: 'contentStyle', label: '内容区样式设置', containerType: 'contentStyle' },
   ],
