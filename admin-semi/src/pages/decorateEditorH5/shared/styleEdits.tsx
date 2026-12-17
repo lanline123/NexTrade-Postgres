@@ -19,11 +19,10 @@ SettingRow,
 SegmentedRadio,
 RangeField,
 ColorField,
-PicSelectField,
-DecDivider,
-DecSpreadTitle
+PicSelectField
 } from "./settingWidgets";
 import { TemplateOptions} from "./templateIcon";
+import { Section } from "./InspectorFields";
 import { defaultModuleStyle, defaultContentStyle, defaultSubTitle} from "../contract/sharedDefaults";
 
 import { useI18n} from '../../../i18n';
@@ -91,13 +90,7 @@ topPaddingMax = 30
 }: NestedProps & { type?: string; topPaddingMax?: number}) {
 const ms = nested(data, onChange, "moduleStyle");
 return (
-<>
-{type!== "storeNav"? (
-<>
-<DecDivider />
-<DecSpreadTitle title="模块样式设置" />
-</>
-): null}
+<Section title="模块样式设置">
 {type === "noticeA2"? (
 <RangeField {...ms} field="boxPaddingTopBottom" label="模块上下间距" max={40} />
 ): (
@@ -123,7 +116,7 @@ resetValue={defaultModuleStyle.backgroundColor}
 <PicFillTypeField {...ms} field="backgroundPicFillType" />
 </>
 ): null}
-</>
+</Section>
 );
 }
 
@@ -171,9 +164,7 @@ export function ContentStyleSettingsField({
         ...(type === "slideLargeImage" ? [{ value: "purity", label: "纯色" }] : [])
     ];
     return (
-        <>
-            <DecDivider />
-            <DecSpreadTitle title="内容区样式设置" />
+        <Section title="内容区样式设置">
             {type === "noticeA2" || type === "noticeA3" ? (
                 <RangeField {...cs} field="paddingTopBottom" label="内容区上下间距" max={40} />
             ) : null}
@@ -243,7 +234,7 @@ export function ContentStyleSettingsField({
                     />
                 </SettingRow>
             ) : null}
-        </>
+        </Section>
     );
 }
 
@@ -385,15 +376,10 @@ const options = [
 { value: "close", label: "关闭"}
 ];
 return (
-<>
-<div className="dec-edit-group dec-edit-group-block">
-<div className="dec-edit-group-title">
-<div className="label">图片缓动效果</div>
-</div>
-<div className="dec-edit-group-con">
+<Section title="图片缓动效果">
+<SettingRow label="缓动效果">
 <SegmentedRadio value={animType} options={options} onChange={(v) => an.onChange({ type: v})} />
-</div>
-</div>
+</SettingRow>
 {animType!== "close"? (
 <>
 <RangeField {...an} field="duration" label="缓动效果速度" max={3} step={0.1} />
@@ -403,7 +389,7 @@ return (
 {animType!== "flip" && animType!== "close"? (
 <RangeField {...an} field="range" label="缓动效果幅度" max={2} step={0.1} />
 ): null}
-</>
+</Section>
 );
 }
 
@@ -420,7 +406,7 @@ const st = nested(data, onChange, field);
 const sub = st.data;
 const show = Number(sub.showTitle?? 1) === 1;
 return (
-<>
+<Section title={`${title}设置`}>
 {type!== "categoryRec"? (
 <SettingRow label={`${title}文字`}>
 <SegmentedRadio
@@ -459,6 +445,6 @@ onChange={(v) => st.onChange({ titleFontBold: v})}
 </SettingRow>
 </>
 ): null}
-</>
+</Section>
 );
 }

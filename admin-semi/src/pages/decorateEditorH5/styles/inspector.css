@@ -430,3 +430,27 @@
     border-radius: 10px;
     border: 1px dashed color-mix(in srgb, var(--accent) 45%, white);
 }
+
+/* 裸字段行收敛：未包分组的标题+字段行在 ad-content 网格里逐项成卡会散开，
+   连续裸行合并为一张连续卡（共享样式字段已包 Section，此为其余面板兜底）。 */
+.h5-editor-shell .ad-inspector .ad-content:has(> .dec-edit-group, > .dec-spread-title) { row-gap: 0; }
+.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) {
+    background: #fff;
+    border-inline: 1px solid var(--line);
+    border-radius: 0;
+    margin: 0;
+}
+.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):first-child,
+.h5-editor-shell .ad-inspector .ad-content > :is(.ad-section, .h5-editor-setting-group) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) {
+    border-top: 1px solid var(--line);
+    border-radius: 13px 13px 0 0;
+    margin-top: 12px;
+}
+.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):first-child { margin-top: 0; }
+.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):last-child,
+.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):has(+ :is(.ad-section, .h5-editor-setting-group)) {
+    border-bottom: 1px solid var(--line);
+    border-radius: 0 0 13px 13px;
+}
+.h5-editor-shell .ad-inspector .ad-content > .dec-spread-title + .dec-edit-group,
+.h5-editor-shell .ad-inspector .ad-content > .dec-edit-group + .dec-edit-group { border-top: 1px solid #f2f4f6; }
