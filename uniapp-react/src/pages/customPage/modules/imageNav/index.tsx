@@ -7,6 +7,7 @@ import SwiperDots from "@/components/SwiperDots";
 import { redirect, getElementRect } from "@/utils";
 import { imageFormat, urlFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
+import { convertInlineRpx } from "@/utils/inlineRpxH5";
 
 import "./index.scss";
 
@@ -56,7 +57,13 @@ export default function ImageNav({ module }: Props) {
         return formatFrame(frame ?? {});
     }, [frame]);
 
-    const imageGap = useMemo(() => designPxToRpx(mod.imgPadding), [mod.imgPadding]);
+    // Taro H5 会在写 style 对象前丢弃未转换的 rpx 值，inlineRpxH5 的全局 setter 兜底
+    // 对这条 style-object 链路不生效。这里先显式转成 rem，固定网格 gap 与分页项 padding
+    // 才能真实跟随「元素边距」。
+    const imageGap = useMemo(() => {
+        const rpx = designPxToRpx(mod.imgPadding);
+        return process.env.TARO_ENV === "h5" ? convertInlineRpx(rpx) : rpx;
+    }, [mod.imgPadding]);
 
     const selectColor = useMemo(() => {
         return mod.swiperPageColor || "#333";
@@ -135,7 +142,7 @@ export default function ImageNav({ module }: Props) {
                                                 <View
                                                     key={subIndex}
                                                     className="swiper-item"
-                                                    style={{ flexGrow: 0, flexBasis: `${100 / mod.rowNum}%`, padding: designPxToRpx(mod.imgPadding) }}
+                                                    style={{ flexGrow: 0, flexBasis: `${100 / mod.rowNum}%`, padding: imageGap }}
                                                     onClick={() => {
                                                         subItem.picLink && redirect({ url: urlFormat(subItem.picLink, subItem.picTitle) });
                                                     }}

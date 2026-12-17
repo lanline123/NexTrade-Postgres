@@ -30,6 +30,26 @@ afterEach(() => {
 
 const picList = Array.from({ length: 7 }, (_, i) => ({ picTitle: "导航" + i, picUrl: "pic", picLink: "link" + i }));
 
+it("元素边距在固定网格和滑动分页都转换为 H5 可用的 rem", () => {
+    const previousEnv = process.env.TARO_ENV;
+    process.env.TARO_ENV = "h5";
+    try {
+        const fixed = render(
+            <ImageNav module={{ navType: "1", rowNum: "4", colNum: "2", imgPadding: "8", picList }} />
+        );
+        expect((fixed.container.querySelector(".imagenav-main") as HTMLElement).style.gridGap).toBe("0.4rem");
+        fixed.rerender(<ImageNav module={{ navType: "1", rowNum: "4", colNum: "2", imgPadding: 0, picList }} />);
+        expect((fixed.container.querySelector(".imagenav-main") as HTMLElement).style.gridGap).toBe("0rem");
+
+        const paged = render(
+            <ImageNav module={{ navType: "2", rowNum: "4", colNum: "2", imgPadding: "12", picList }} />
+        );
+        expect((paged.container.querySelector(".swiper-item") as HTMLElement).style.padding).toBe("0.6rem");
+    } finally {
+        process.env.TARO_ENV = previousEnv;
+    }
+});
+
 it("滑动分页仅文字时保留链接，按最高一页定高", async () => {
     const ui = render(<ImageNav module={{ navType: "2", navStyle: "3", rowNum: "3", colNum: 2, picList }} />);
     expect(ui.container.querySelectorAll(".swiper-main")).toHaveLength(2);
