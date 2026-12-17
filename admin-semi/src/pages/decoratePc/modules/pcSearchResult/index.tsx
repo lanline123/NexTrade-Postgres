@@ -32,9 +32,9 @@ const PC_SEARCH_RESULT_MODULE_DEF: ModuleDef = {
   defaults: () => ({ ...PC_SEARCH_RESULT_DEFAULTS }),
   settings: [
     { kind: 'radio', key: 'filterStyle', label: '筛选布局', options: [{ label: '侧栏筛选', value: 1 }, { label: '顶部筛选', value: 2 }], section: '筛选设置' },
-    { kind: 'radio', key: 'filterTemplate', label: '商品列数', options: [{ label: '一行五列', value: 1 }, { label: '一行六列', value: 2 }], section: '筛选设置' },
     { kind: 'switch', key: 'showFilterPanel', label: '显示筛选面板', section: '筛选设置' },
     { kind: 'switch', key: 'showPriceRange', label: '显示价格区间', section: '筛选设置' },
+    { kind: 'radio', key: 'filterTemplate', label: '商品列数', options: [{ label: '一行五列', value: 1 }, { label: '一行六列', value: 2 }], section: '商品设置' },
     { kind: 'radio', key: 'goodsStyle', label: '商品卡片边框', options: [{ label: '无边框', value: 1 }, { label: '卡片', value: 2 }, { label: '描边', value: 3 }, { label: '投影', value: 4 }], section: '商品设置' },
     { kind: 'radio', key: 'goodsRadiusStyle', label: '商品圆角', options: [{ label: '直角', value: 1 }, { label: '圆角', value: 2 }], section: '商品设置' },
     // 购买按钮：旧「样式一/二/三」改全站统一字段（buyStyle 存统一枚举，buyStyleV=2 区分存量旧值）

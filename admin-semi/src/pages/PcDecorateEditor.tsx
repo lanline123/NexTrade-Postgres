@@ -19,8 +19,6 @@ import {
   Modal,
   Pagination,
   Popover,
-  Radio,
-  RadioGroup,
   Select,
   SideSheet,
   Slider,
@@ -66,7 +64,6 @@ import ProductPickerModal from '../components/ProductPickerModal';
 import BuyBtnStylePicker, { BUY_BTN_STYLE_OPTIONS_UNIFIED } from '../components/BuyBtnStylePicker';
 import { fillDemoProducts } from '../components/demoProductFill';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle, SEARCH_LEGACY_MAP } from './decoratePc/previews/shared/PcBuyButton';
-import AlphaColorInput from '../components/AlphaColorInput';
 import ImageUploader from '../components/ImageUploader';
 import PicListEditor from '../components/PicListEditor';
 import GalleryPickerModal from '../components/GalleryPickerModal';
@@ -179,6 +176,32 @@ const SettingsCard = ({ children }: { children: ReactNode }) => (
     </div>
   </div>
 );
+
+/** 非模块面板（页面设置/PC 头部/登录页）共享字段行：与模块面板字段行同结构
+ *  （dec-edit-group + 88px 标签列 + dec-edit-group-con），禁止三面板各写一套行几何。
+ *  必须定义在模块级（同 SettingsCard 的重挂丢字教训）。 */
+function SettingRow({
+  label,
+  block,
+  hint,
+  children,
+}: {
+  label: string;
+  block?: boolean;
+  hint?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className={`dec-edit-group${block ? ' dec-edit-group-block' : ''}`}>
+      <div className="dec-edit-group-title">
+        <div className="label">{t(label)}</div>
+      </div>
+      <div className="dec-edit-group-con">{children}</div>
+      {hint ? <div className="dec-edit-group-desc">{typeof hint === 'string' ? t(hint) : hint}</div> : null}
+    </div>
+  );
+}
 
 export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEditorProps) {
   const { t } = useI18n();
@@ -971,7 +994,6 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       settings={(
         <>
           {isLoginPage && (
-            <SettingsCard>
               <PcLoginSettingsPanel
                 data={activeModule?.type === 'pcLogin' ? activeModule.module : (moduleList.find((m) => m.type === 'pcLogin')?.module || PC_LOGIN_DEFAULTS)}
                 onChange={(patch) => {
@@ -982,20 +1004,15 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                   markDirty();
                 }}
               />
-            </SettingsCard>
           )}
           {!isLoginPage && panelTab === 'page' && (
-            <SettingsCard>
               <PageSettingsPanel
                 pageModule={pageModule}
                 onChange={(next) => { recordHistory('page'); setPageModule(next); markDirty(); }}
               />
-            </SettingsCard>
           )}
           {!isLoginPage && panelTab === 'pcHeader' && (
-            <SettingsCard>
               <PcHeaderPanel header={pageModule.pcHeader || {}} onChange={(next) => { recordHistory('pcheader'); setPageModule({ ...pageModule, pcHeader: next }); markDirty(); }} />
-            </SettingsCard>
           )}
           {!isLoginPage && panelTab === 'module' && (
             activeModule?.type === 'pc-notice' ? (
@@ -1433,104 +1450,95 @@ function PcLoginSettingsPanel({
   const loginMode = [1, 2, 3].includes(Number(d.loginMode)) ? Number(d.loginMode) : 3;
   const sliderValue = (value: unknown, fallback: number) => (Array.isArray(value) ? Number(value[0]) : Number(value) || fallback);
   return (
-    <div className="pc-login-settings">
-      <div className="pc-login-settings__title">
-        <h3>{t('登录页')}</h3>
-        <p>{t('选择 PC 登录页模式并配置背景，保存发布后前台按此渲染')}</p>
+    <DecSettingsPanel title={t('登录页')} desc={t('选择 PC 登录页模式并配置背景，保存发布后前台按此渲染')}>
+      <div className="ad-inspector">
+        <div className="ad-content">
+          <Section title="登录设置">
+            <SettingRow label="登录模式">
+              <ChoiceGroup
+                label="登录模式"
+                value={loginMode}
+                options={[
+                  { value: 1, label: '经典版' },
+                  { value: 2, label: '简约版' },
+                  { value: 3, label: '新版（双栏扫码）' },
+                ]}
+                onChange={(v) => onChange({ loginMode: v, loginModeVersion: 2 })}
+              />
+            </SettingRow>
+            {loginMode === 3 ? (
+              <p className="ad-hint">
+                {t('新版使用当前线上双栏扫码登录布局，固定浅灰背景，头部和背景装修项不作用于该样式。')}
+              </p>
+            ) : null}
+          </Section>
+
+          {loginMode !== 3 ? (
+            <>
+              <Section title="头部设置">
+                <SettingRow label="头部高度">
+                  <SliderWithInput
+                    min={50}
+                    max={120}
+                    value={sliderValue(d.headerHeight, 80)}
+                    onChange={(v) => onChange({ headerHeight: v })}
+                  />
+                </SettingRow>
+                <SettingRow label="logo宽度">
+                  <SliderWithInput
+                    min={10}
+                    max={160}
+                    value={sliderValue(d.logoWidth, 100)}
+                    onChange={(v) => onChange({ logoWidth: v })}
+                  />
+                </SettingRow>
+                <SettingRow label="logo高度">
+                  <SliderWithInput
+                    min={10}
+                    max={60}
+                    value={sliderValue(d.logoHeight, 25)}
+                    onChange={(v) => onChange({ logoHeight: v })}
+                  />
+                </SettingRow>
+                <SettingRow label="头部阴影">
+                  <Switch checked={Boolean(d.headerShadow)} onChange={(checked) => onChange({ headerShadow: checked })} />
+                </SettingRow>
+                <SettingRow label="头部欢迎语">
+                  <Switch checked={Boolean(d.showWelcome)} onChange={(checked) => onChange({ showWelcome: checked })} />
+                </SettingRow>
+              </Section>
+
+              <Section title="背景设置">
+                <SettingRow label="背景图" block hint="建议高度不超过 580px、宽度不超过 1700px，可配合下方背景色使用">
+                  <div style={{ width: '100%' }}>
+                    <ImageUploader
+                      single
+                      value={d.backgroundPic?.picUrl ? [d.backgroundPic.picUrl] : []}
+                      onChange={(next) => onChange({ backgroundPic: { ...(d.backgroundPic || {}), picUrl: next[0] || '', picThumb: next[0] || '' } })}
+                    />
+                  </div>
+                </SettingRow>
+                <SettingRow label="背景色">
+                  <SharedColorField
+                    value={d.backgroundColor || ''}
+                    onChange={(v) => onChange({ backgroundColor: v })}
+                    resetValue=""
+                  />
+                </SettingRow>
+                <SettingRow label="登录区高度">
+                  <SliderWithInput
+                    min={620}
+                    max={800}
+                    value={Math.max(620, sliderValue(d.warpHeight, 620))}
+                    onChange={(v) => onChange({ warpHeight: v })}
+                  />
+                </SettingRow>
+              </Section>
+            </>
+          ) : null}
+        </div>
       </div>
-
-      <div className="pc-login-field">
-        <label>{t('登录模式')}</label>
-        <RadioGroup
-          type="button"
-          value={loginMode}
-          onChange={(e) => onChange({ loginMode: Number(e.target.value), loginModeVersion: 2 })}
-        >
-          <Radio value={1}>{t('经典版')}</Radio>
-          <Radio value={2}>{t('简约版')}</Radio>
-          <Radio value={3}>{t('新版（双栏扫码）')}</Radio>
-        </RadioGroup>
-      </div>
-
-      {loginMode === 3 ? (
-        <p className="pc-login-field__help">
-          {t('新版使用当前线上双栏扫码登录布局，固定浅灰背景，头部和背景装修项不作用于该样式。')}
-        </p>
-      ) : (
-        <>
-          <div className="pc-login-field">
-            <label>{t('头部高度')}</label>
-            <SliderWithInput
-              min={50}
-              max={120}
-              value={sliderValue(d.headerHeight, 80)}
-              onChange={(v) => onChange({ headerHeight: v })}
-            />
-          </div>
-
-      <div className="pc-login-field">
-        <label>{t('logo宽度')}</label>
-        <SliderWithInput
-          min={10}
-          max={160}
-          value={sliderValue(d.logoWidth, 100)}
-          onChange={(v) => onChange({ logoWidth: v })}
-        />
-      </div>
-
-      <div className="pc-login-field">
-        <label>{t('logo高度')}</label>
-        <SliderWithInput
-          min={10}
-          max={60}
-          value={sliderValue(d.logoHeight, 25)}
-          onChange={(v) => onChange({ logoHeight: v })}
-        />
-      </div>
-
-      <div className="pc-login-field pc-login-field--switch">
-        <label>{t('头部阴影')}</label>
-        <Switch checked={Boolean(d.headerShadow)} onChange={(checked) => onChange({ headerShadow: checked })} />
-      </div>
-
-      <div className="pc-login-field pc-login-field--switch">
-        <label>{t('头部欢迎语')}</label>
-        <Switch checked={Boolean(d.showWelcome)} onChange={(checked) => onChange({ showWelcome: checked })} />
-      </div>
-
-      <div className="pc-login-settings__section">{t('背景设置')}</div>
-
-      <div className="pc-login-field pc-login-field--block">
-        <label>{t('背景图')}</label>
-        <ImageUploader
-          single
-          value={d.backgroundPic?.picUrl ? [d.backgroundPic.picUrl] : []}
-          onChange={(next) => onChange({ backgroundPic: { ...(d.backgroundPic || {}), picUrl: next[0] || '' } })}
-        />
-        <p className="pc-login-field__help">{t('建议高度不超过 580px、宽度不超过 1700px，可配合下方背景色使用')}</p>
-      </div>
-
-      <div className="pc-login-field">
-        <label>{t('背景色')}</label>
-        <SharedColorField
-          value={d.backgroundColor || ''}
-          onChange={(v) => onChange({ backgroundColor: v })}
-          resetValue=""
-        />
-      </div>
-
-          <div className="pc-login-field">
-            <label>{t('登录区高度')}</label>
-            <SliderWithInput
-              min={620}
-              max={800}
-              value={Math.max(620, sliderValue(d.warpHeight, 620))}
-              onChange={(v) => onChange({ warpHeight: v })}
-            />
-          </div>
-        </>
-      )}
-    </div>
+    </DecSettingsPanel>
   );
 }
 
@@ -2238,15 +2246,6 @@ function SwiperArrowButton({ dir, left, right }: { dir: 'prev' | 'next'; left?: 
 
 
 
-function HeaderColorInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { t } = useI18n();
-  return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
-      <a style={{ fontSize: 12, cursor: 'pointer', color: 'var(--semi-color-primary)', flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => onChange('')}>{t('重置')}</a>
-      <AlphaColorInput value={value} onChange={onChange} />
-    </span>
-  );
-}
 
 /** 左列类目：优先取 pcCatFloor/list（PC 分类抽屉）真实数据，回退到配置项 */
 function useHeroLeftCategories(configCategories: PicItem[], showCount: number) {
@@ -2902,102 +2901,91 @@ function PageSettingsPanel({
   onChange: (next: Record<string, any>) => void;
 }) {
   const { t } = useI18n();
+  const backgroundImage = typeof pageModule.backgroundImage === 'string'
+    ? { picUrl: pageModule.backgroundImage, picThumb: pageModule.backgroundImage }
+    : pageModule.backgroundImage;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Text strong>{t('页面设置')}</Text>
+    <DecSettingsPanel title={t('页面设置')}>
+      <div className="ad-inspector">
+        <div className="ad-content">
+          <Section title="基础设置">
+            <SettingRow label="页面标题" hint="可不填，默认为页面名称">
+              <Input value={pageModule.title || ''} onChange={(v) => onChange({ ...pageModule, title: v })} placeholder={t('请输入页面标题')} />
+            </SettingRow>
+          </Section>
 
-      <div>
-        <Text type="tertiary" size="small">{t('页面标题（可不填，默认为页面名称）')}</Text>
-        <Input value={pageModule.title || ''} onChange={(v) => onChange({ ...pageModule, title: v })} placeholder={t('请输入页面标题')} />
-      </div>
-
-      <div>
-        <Text type="tertiary" size="small">{t('标题栏背景颜色')}</Text>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <AlphaColorInput value={pageModule.titleBackgroundColor || ''} onChange={(v) => onChange({ ...pageModule, titleBackgroundColor: v })} />
-          <Button size="small" onClick={() => onChange({ ...pageModule, titleBackgroundColor: '' })}>{t('重置')}</Button>
+          <Section title="背景设置">
+            <SettingRow label="标题栏背景颜色">
+              <SharedColorField
+                value={pageModule.titleBackgroundColor || ''}
+                onChange={(v) => onChange({ ...pageModule, titleBackgroundColor: v })}
+                resetValue=""
+              />
+            </SettingRow>
+            <SettingRow label="页面背景颜色">
+              <SharedColorField
+                value={pageModule.backgroundColor || ''}
+                onChange={(v) => onChange({ ...pageModule, backgroundColor: v })}
+                resetValue=""
+              />
+            </SettingRow>
+            <SettingRow label="背景图" block>
+              <SinglePicField
+                value={backgroundImage}
+                onChange={(pic) => onChange({ ...pageModule, backgroundImage: { picUrl: pic.picUrl || '', picThumb: pic.picThumb || pic.picUrl || '' } })}
+              />
+            </SettingRow>
+            <SettingRow label="背景图显示">
+              <ChoiceGroup
+                label="背景图显示"
+                value={Number(pageModule.backgroundRepeat) || 1}
+                options={[
+                  { value: 1, label: '不平铺' },
+                  { value: 2, label: '平铺' },
+                  { value: 3, label: '纵向平铺' },
+                  { value: 4, label: '横向平铺' },
+                ]}
+                onChange={(v) => onChange({ ...pageModule, backgroundRepeat: v })}
+              />
+            </SettingRow>
+            <SettingRow label="背景图填充大小">
+              <ChoiceGroup
+                label="背景图填充大小"
+                value={Number(pageModule.backgroundSize) || 1}
+                options={[
+                  { value: 1, label: '横向100%' },
+                  { value: 2, label: '纵向100%' },
+                  { value: 3, label: '100%填充' },
+                ]}
+                onChange={(v) => onChange({ ...pageModule, backgroundSize: v })}
+              />
+            </SettingRow>
+          </Section>
         </div>
       </div>
-
-      <div>
-        <Text type="tertiary" size="small">{t('页面背景颜色')}</Text>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <AlphaColorInput value={pageModule.backgroundColor || ''} onChange={(v) => onChange({ ...pageModule, backgroundColor: v })} />
-          <Button size="small" onClick={() => onChange({ ...pageModule, backgroundColor: '' })}>{t('重置')}</Button>
-        </div>
-      </div>
-
-      <div>
-        <Text type="tertiary" size="small">{t('背景图')}</Text>
-        <Input
-          value={typeof pageModule.backgroundImage === 'string' ? pageModule.backgroundImage : pageModule.backgroundImage?.picUrl || ''}
-          onChange={(v) => onChange({ ...pageModule, backgroundImage: v ? { picUrl: v, picThumb: v } : { picUrl: '', picThumb: '' } })}
-          placeholder="https://..."
-        />
-      </div>
-
-      <div>
-        <Text type="tertiary" size="small">{t('背景图显示')}</Text>
-        <RadioGroup
-          value={Number(pageModule.backgroundRepeat) || 1}
-          onChange={(e: any) => onChange({ ...pageModule, backgroundRepeat: Number(e.target.value) })}
-          type="button"
-        >
-          <Radio value={1}>{t('不平铺')}</Radio>
-          <Radio value={2}>{t('平铺')}</Radio>
-          <Radio value={3}>{t('纵向平铺')}</Radio>
-          <Radio value={4}>{t('横向平铺')}</Radio>
-        </RadioGroup>
-      </div>
-
-      <div>
-        <Text type="tertiary" size="small">{t('背景图填充大小')}</Text>
-        <RadioGroup
-          value={Number(pageModule.backgroundSize) || 1}
-          onChange={(e: any) => onChange({ ...pageModule, backgroundSize: Number(e.target.value) })}
-          type="button"
-        >
-          <Radio value={1}>{t('横向100%')}</Radio>
-          <Radio value={2}>{t('纵向100%')}</Radio>
-          <Radio value={3}>{t('100%填充')}</Radio>
-        </RadioGroup>
-      </div>
-    </div>
+    </DecSettingsPanel>
   );
 }
 
-
-function HeaderSection({ title, children }: { title: string; children: ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <div style={{ marginTop: 14, borderTop: '1px solid #eef0f3', paddingTop: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: '#1f2329', marginBottom: 8 }}>{t(title)}</div>
-      {children}
-    </div>
-  );
-}
 
 function HeaderField({
   label,
   value,
   showIf = true,
+  block,
   children,
 }: {
   label: string;
   value?: ReactNode;
   showIf?: boolean;
+  block?: boolean;
   children?: ReactNode;
 }) {
-  const { t } = useI18n();
   if (!showIf) return null;
   return (
-    <div className="pc-header-field" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '7px 0' }}>
-      <div style={{ width: 118, flexShrink: 0, color: '#646a73', fontSize: 13, lineHeight: '28px' }}>{t(label)}</div>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        {children}
-        {value ? <div style={{ color: '#98a2b3', fontSize: 12, lineHeight: '20px', marginTop: 2 }}>{typeof value === 'string' ? t(value) : value}</div> : null}
-      </div>
-    </div>
+    <SettingRow label={label} block={block} hint={value}>
+      {children}
+    </SettingRow>
   );
 }
 
@@ -3138,46 +3126,37 @@ function PcHeaderPanel({
   const updateBenefitGroups = (next: Array<Record<string, any>>) => set('benefitNoticeGroups', next);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingBottom: 20 }}>
-      <Text strong>{t('PC头部装修')}</Text>
-
+    <DecSettingsPanel title={t('PC头部装修')}>
+      <div className="ad-inspector">
+        <div className="ad-content">
+      <Section title="基础设置">
       <HeaderField label="头部风格">
-        <RadioGroup value={Number(header.styleType ?? 1) === 2 ? 2 : 1} onChange={(e: any) => set('styleType', Number(e.target.value) === 2 ? 2 : 1)} type="button">
-          <Radio value={1}>{t('简约风')}</Radio>
-          <Radio value={2}>{t('跨境风')}</Radio>
-        </RadioGroup>
+        <ChoiceGroup value={Number(header.styleType ?? 1) === 2 ? 2 : 1} options={[{ value: 1, label: '简约风' }, { value: 2, label: '跨境风' }]} onChange={(v) => set('styleType', v === 2 ? 2 : 1)} />
       </HeaderField>
       <HeaderField label="底部分隔">
-        <RadioGroup value={Number(header.bottomDividerType ?? 1)} onChange={(e: any) => set('bottomDividerType', Number(e.target.value))} type="button">
-          <Radio value={1}>{t('阴影')}</Radio>
-          <Radio value={2}>{t('边框')}</Radio>
-          <Radio value={0}>{t('不展示')}</Radio>
-        </RadioGroup>
+        <ChoiceGroup value={Number(header.bottomDividerType ?? 1)} options={[{ value: 1, label: '阴影' }, { value: 2, label: '边框' }, { value: 0, label: '不展示' }]} onChange={(v) => set('bottomDividerType', v)} />
       </HeaderField>
+      </Section>
 
-      <HeaderSection title={t('LOGO设置')}>
-        <div style={{ width: '100%' }}>
-          <HeaderField label="LOGO图片" value="建议 320*120 PNG 透明底">
-            <a style={{ fontSize: 12, cursor: 'pointer', color: 'var(--semi-color-primary)' }} onClick={() => set('logoPic', { picUrl: '', picThumb: '' })}>{t('默认logo')}</a>
-          </HeaderField>
-          <div className="pchead-logo-uploader">
-            <ImageUploader
-              single
-              value={header.logoPic?.picUrl ? [header.logoPic.picUrl] : []}
-              onChange={(urls) => set('logoPic', { picUrl: urls[0] || '', picThumb: urls[0] || '' })}
-            />
+      <Section title="LOGO设置">
+        <HeaderField label="LOGO图片" block value="建议 320*120 PNG 透明底">
+          <div style={{ width: '100%' }}>
+            <div className="pchead-logo-uploader">
+              <ImageUploader
+                single
+                value={header.logoPic?.picUrl ? [header.logoPic.picUrl] : []}
+                onChange={(urls) => set('logoPic', { picUrl: urls[0] || '', picThumb: urls[0] || '' })}
+              />
+            </div>
+            <div className="pchead-logo-default-hint">
+              <img src={DEFAULT_PC_HEADER_LOGO} alt="default logo" />
+              <span>{t('未上传自定义 LOGO 时使用商城默认 LOGO')}</span>
+              <a className="dec-color-reset" onClick={() => set('logoPic', { picUrl: '', picThumb: '' })}>{t('默认logo')}</a>
+            </div>
           </div>
-          <div className="pchead-logo-default-hint">
-            <img src={DEFAULT_PC_HEADER_LOGO} alt="default logo" />
-            <span>{t('未上传自定义 LOGO 时使用商城默认 LOGO')}</span>
-          </div>
-        </div>
+        </HeaderField>
         <HeaderField label="logo位置">
-          <RadioGroup value={Number(header.logoAlign ?? 1)} onChange={(e: any) => set('logoAlign', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('居左')}</Radio>
-            <Radio value={2}>{t('居中')}</Radio>
-            <Radio value={3}>{t('居右')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.logoAlign ?? 1)} options={[{ value: 1, label: '居左' }, { value: 2, label: '居中' }, { value: 3, label: '居右' }]} onChange={(v) => set('logoAlign', v)} />
         </HeaderField>
         <HeaderField label="LOGO宽度">
           <SliderWithInput
@@ -3195,72 +3174,51 @@ function PcHeaderPanel({
             onChange={(v) => set('logoHeight', v)}
           />
         </HeaderField>
-      </HeaderSection>
+      </Section>
 
-      <HeaderSection title={t('购物车')}>
+      <Section title="购物车">
         <HeaderField label="右侧购物车">
-          <RadioGroup value={Number(header.rightCartShow ?? 1)} onChange={(e: any) => set('rightCartShow', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('显示')}</Radio>
-            <Radio value={0}>{t('隐藏')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.rightCartShow ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('rightCartShow', v)} />
         </HeaderField>
         <HeaderField label="购物车样式">
-          <RadioGroup value={Number(header.cartStyle ?? 1)} onChange={(e: any) => set('cartStyle', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('购物车')}</Radio>
-            <Radio value={2}>{t('图片')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.cartStyle ?? 1)} options={[{ value: 1, label: '购物车' }, { value: 2, label: '图片' }]} onChange={(v) => set('cartStyle', v)} />
         </HeaderField>
         {Number(header.rightCartShow ?? 1) !== 0 && Number(header.cartStyle ?? 1) === 2 && (
-          <div style={{ width: '100%' }}>
-            <HeaderField label="添加图片">
-              <a style={{ fontSize: 12, cursor: 'pointer', color: 'var(--semi-color-primary)' }} onClick={() => set('cartPic', { picUrl: '', picThumb: '' })}>{t('重置')}</a>
-            </HeaderField>
-            <Input value={header.cartPic?.picUrl || ''} onChange={(v) => set('cartPic', { picUrl: v, picThumb: v })} placeholder={t('购物车图片 URL')} size="small" />
-          </div>
+          <HeaderField label="购物车图片" block>
+            <SinglePicField
+              value={header.cartPic}
+              onChange={(pic) => set('cartPic', { picUrl: pic.picUrl || '', picThumb: pic.picThumb || pic.picUrl || '' })}
+            />
+          </HeaderField>
         )}
         <HeaderField label="顶部菜单购物车">
-          <RadioGroup value={Number(header.topMenuCartShow ?? 1)} onChange={(e: any) => set('topMenuCartShow', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('显示')}</Radio>
-            <Radio value={0}>{t('隐藏')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.topMenuCartShow ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('topMenuCartShow', v)} />
         </HeaderField>
-      </HeaderSection>
+      </Section>
 
-      <HeaderSection title={t('搜索条')}>
+      <Section title="搜索条">
         <HeaderField label="搜索条颜色">
-          <RadioGroup value={Number(header.searchColorType ?? 1)} onChange={(e: any) => set('searchColorType', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('系统')}</Radio>
-            <Radio value={2}>{t('自定义')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.searchColorType ?? 1)} options={[{ value: 1, label: '系统' }, { value: 2, label: '自定义' }]} onChange={(v) => set('searchColorType', v)} />
         </HeaderField>
         {Number(header.searchColorType ?? 1) === 2 && (
           <HeaderField label="自定义颜色">
-            <HeaderColorInput value={header.searchColor || ''} onChange={(v) => set('searchColor', v)} />
+            <SharedColorField value={header.searchColor || ''} onChange={(v) => set('searchColor', v)} resetValue="" />
           </HeaderField>
         )}
         <HeaderField label="所有商品分类">
-          <RadioGroup value={Number(header.showCategory ?? 1)} onChange={(e: any) => set('showCategory', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('开启')}</Radio>
-            <Radio value={0}>{t('关闭')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.showCategory ?? 1)} options={[{ value: 1, label: '开启' }, { value: 0, label: '关闭' }]} onChange={(v) => set('showCategory', v)} />
         </HeaderField>
         <HeaderField label="首页分类">
-          <RadioGroup value={Number(header.showHomeCategory ?? 1)} onChange={(e: any) => set('showHomeCategory', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('显示')}</Radio>
-            <Radio value={0}>{t('隐藏')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.showHomeCategory ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showHomeCategory', v)} />
         </HeaderField>
         <HeaderField label="分类上间距">
           <SliderWithInput value={Number(header.categoryMarginTop) || 0} min={0} max={60} onChange={(v) => set('categoryMarginTop', v)} />
         </HeaderField>
-      </HeaderSection>
+      </Section>
 
-      <HeaderSection title={t('导航栏')}>
+      <Section title="导航栏">
         <HeaderField label="主导航">
-          <RadioGroup value={Number(header.showMainNav ?? 1)} onChange={(e: any) => set('showMainNav', Number(e.target.value))} type="button">
-            <Radio value={1}>{t('显示')}</Radio>
-            <Radio value={0}>{t('隐藏')}</Radio>
-          </RadioGroup>
+          <ChoiceGroup value={Number(header.showMainNav ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showMainNav', v)} />
         </HeaderField>
         <HeaderField label="导航栏上间距">
           <SliderWithInput value={Number(header.mainNavPaddingTop) || 0} min={0} max={60} onChange={(v) => set('mainNavPaddingTop', v)} />
@@ -3268,30 +3226,30 @@ function PcHeaderPanel({
         <HeaderField label="导航栏下间距">
           <SliderWithInput value={Number(header.mainNavPaddingBottom) || 0} min={0} max={60} onChange={(v) => set('mainNavPaddingBottom', v)} />
         </HeaderField>
-      </HeaderSection>
+      </Section>
 
-      <HeaderSection title={t('顶部提示条')}>
-        <HeaderField label="展示 benefit bar">
+      <Section title="顶部提示条">
+        <HeaderField label="展示提示条">
           <Switch checked={Number(header.showBenefitBar ?? 1) === 1} onChange={(v) => set('showBenefitBar', v ? 1 : 0)} />
         </HeaderField>
         {Number(header.showBenefitBar ?? 1) === 1 && (
           <>
-            <HeaderField label="benefit bar 背景色">
-              <HeaderColorInput value={header.benefitBarBackgroundColor || ''} onChange={(v) => set('benefitBarBackgroundColor', v)} />
+            <HeaderField label="提示条背景色">
+              <SharedColorField value={header.benefitBarBackgroundColor || ''} onChange={(v) => set('benefitBarBackgroundColor', v)} resetValue="" />
             </HeaderField>
             {!simple && (
               <>
-                <HeaderField label="benefit 主标题颜色">
-                  <HeaderColorInput value={header.benefitTitleColor || ''} onChange={(v) => set('benefitTitleColor', v)} />
+                <HeaderField label="提示主标题颜色">
+                  <SharedColorField value={header.benefitTitleColor || ''} onChange={(v) => set('benefitTitleColor', v)} resetValue="" />
                 </HeaderField>
-                <HeaderField label="benefit 副标题颜色">
-                  <HeaderColorInput value={header.benefitDescColor || ''} onChange={(v) => set('benefitDescColor', v)} />
+                <HeaderField label="提示副标题颜色">
+                  <SharedColorField value={header.benefitDescColor || ''} onChange={(v) => set('benefitDescColor', v)} resetValue="" />
                 </HeaderField>
                 <HeaderField label="顶部菜单文字颜色">
-                  <HeaderColorInput value={header.topMenuTextColor || ''} onChange={(v) => set('topMenuTextColor', v)} />
+                  <SharedColorField value={header.topMenuTextColor || ''} onChange={(v) => set('topMenuTextColor', v)} resetValue="" />
                 </HeaderField>
                 <HeaderField label="顶部菜单文字悬浮颜色">
-                  <HeaderColorInput value={header.topMenuTextHoverColor || ''} onChange={(v) => set('topMenuTextHoverColor', v)} />
+                  <SharedColorField value={header.topMenuTextHoverColor || ''} onChange={(v) => set('topMenuTextHoverColor', v)} resetValue="" />
                 </HeaderField>
                 <div className="pchead-benefit-content">
                   <div className="pchead-benefit-content__label">{t('顶部提示内容')}</div>
@@ -3304,64 +3262,43 @@ function PcHeaderPanel({
             )}
           </>
         )}
-      </HeaderSection>
+      </Section>
 
       {simple && (
-        <HeaderSection title={t('顶部提示条（简约风）')}>
+        <Section title="顶部菜单">
           <HeaderField label="顶部菜单文字颜色">
-            <HeaderColorInput value={header.topMenuTextColor || ''} onChange={(v) => set('topMenuTextColor', v)} />
+            <SharedColorField value={header.topMenuTextColor || ''} onChange={(v) => set('topMenuTextColor', v)} resetValue="" />
           </HeaderField>
           <HeaderField label="顶部菜单文字悬浮颜色">
-            <HeaderColorInput value={header.topMenuTextHoverColor || ''} onChange={(v) => set('topMenuTextHoverColor', v)} />
+            <SharedColorField value={header.topMenuTextHoverColor || ''} onChange={(v) => set('topMenuTextHoverColor', v)} resetValue="" />
           </HeaderField>
           <HeaderField label="站点导航">
-            <RadioGroup value={Number(header.showTopSiteNav ?? 1)} onChange={(e: any) => set('showTopSiteNav', Number(e.target.value))} type="button">
-              <Radio value={1}>{t('显示')}</Radio>
-              <Radio value={0}>{t('隐藏')}</Radio>
-            </RadioGroup>
+            <ChoiceGroup value={Number(header.showTopSiteNav ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopSiteNav', v)} />
           </HeaderField>
           <HeaderField label="会员信息">
-            <RadioGroup value={Number(header.showTopMemberName ?? 1)} onChange={(e: any) => set('showTopMemberName', Number(e.target.value))} type="button">
-              <Radio value={1}>{t('显示')}</Radio>
-              <Radio value={0}>{t('隐藏')}</Radio>
-            </RadioGroup>
+            <ChoiceGroup value={Number(header.showTopMemberName ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopMemberName', v)} />
           </HeaderField>
           <HeaderField label="地区选择">
-            <RadioGroup value={Number(header.showTopRegion ?? 1)} onChange={(e: any) => set('showTopRegion', Number(e.target.value))} type="button">
-              <Radio value={1}>{t('显示')}</Radio>
-              <Radio value={0}>{t('隐藏')}</Radio>
-            </RadioGroup>
+            <ChoiceGroup value={Number(header.showTopRegion ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopRegion', v)} />
           </HeaderField>
-          <HeaderField label="显示右侧菜单（不含站点导航、购物车）">
+          <HeaderField label="显示右侧菜单" value="不含站点导航、购物车">
             <Switch checked={Number(header.showTopMenuBar ?? 1) === 1} onChange={(v) => set('showTopMenuBar', v ? 1 : 0)} />
           </HeaderField>
           {Number(header.showTopMenuBar ?? 1) !== 0 && (
             <>
               <HeaderField label="右侧菜单">
-                <RadioGroup value={Number(header.showTopUserMenu ?? 1)} onChange={(e: any) => set('showTopUserMenu', Number(e.target.value))} type="button">
-                  <Radio value={1}>{t('显示')}</Radio>
-                  <Radio value={0}>{t('隐藏')}</Radio>
-                </RadioGroup>
+                <ChoiceGroup value={Number(header.showTopUserMenu ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopUserMenu', v)} />
               </HeaderField>
               {Number(header.showTopUserMenu ?? 1) !== 0 && (
                 <>
                   <HeaderField label="站内消息">
-                    <RadioGroup value={Number(header.showTopMessage ?? 1)} onChange={(e: any) => set('showTopMessage', Number(e.target.value))} type="button">
-                      <Radio value={1}>{t('显示')}</Radio>
-                      <Radio value={0}>{t('隐藏')}</Radio>
-                    </RadioGroup>
+                    <ChoiceGroup value={Number(header.showTopMessage ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopMessage', v)} />
                   </HeaderField>
                   <HeaderField label="我的订单">
-                    <RadioGroup value={Number(header.showTopOrders ?? 1)} onChange={(e: any) => set('showTopOrders', Number(e.target.value))} type="button">
-                      <Radio value={1}>{t('显示')}</Radio>
-                      <Radio value={0}>{t('隐藏')}</Radio>
-                    </RadioGroup>
+                    <ChoiceGroup value={Number(header.showTopOrders ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopOrders', v)} />
                   </HeaderField>
                   <HeaderField label="会员中心">
-                    <RadioGroup value={Number(header.showTopMemberCenter ?? 1)} onChange={(e: any) => set('showTopMemberCenter', Number(e.target.value))} type="button">
-                      <Radio value={1}>{t('显示')}</Radio>
-                      <Radio value={0}>{t('隐藏')}</Radio>
-                    </RadioGroup>
+                    <ChoiceGroup value={Number(header.showTopMemberCenter ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopMemberCenter', v)} />
                   </HeaderField>
                   {Number(header.showTopMemberCenter ?? 1) !== 0 && (
                     <div className="pchead-member-menu">
@@ -3395,9 +3332,11 @@ function PcHeaderPanel({
               )}
             </>
           )}
-        </HeaderSection>
+        </Section>
       )}
-    </div>
+        </div>
+      </div>
+    </DecSettingsPanel>
   );
 }
 
@@ -4586,7 +4525,7 @@ function CategoryPickerDrawer({
  * 现在的数据契约不变（`productIds` 是唯一事实来源，顺序即展示顺序；
  * `productItems` 只是编辑器本地的展示信息缓存，前台不读）：
  *
- * - 选品方式改为分段按钮（Semi RadioGroup type='button'）；
+ * - 选品方式改为分段按钮（共享 ChoiceGroup，与模块 radio 同控件）；
  * - 「选商品」复用通用组件 ProductPickGrid（缩略图卡片 / 拖拽排序 / 移除 /
  *   虚线添加卡 / 空态 / 已选计数 / 历史数据自动补全），与「商品分组」里的选品控件同源；
  * - 「按分类 / 按标签」为带标签的整行控件 + 商品数量步进器。
@@ -4616,12 +4555,16 @@ function ProductsSettingField({
   return (
     <div className="dec-prod-pick">
       <div className="dec-prod-pick__mode">
-        <RadioGroup
-          type="button"
-          buttonSize="small"
+        <ChoiceGroup
+          label="选品方式"
           value={selectType}
-          onChange={(e: any) => {
-            const nextType = Number(e.target.value);
+          options={[
+            { value: 1, label: '选商品' },
+            { value: 2, label: '按分类' },
+            { value: 3, label: '按标签' },
+            { value: 4, label: '全部商品' },
+          ]}
+          onChange={(nextType) => {
             // 切到「全部商品」且数量未配（0/未填）时播种默认 10，避免店面取到空/单件
             if (nextType === 4 && !(Number(value.productNumber) > 0)) {
               onChange({ ...value, productSelectType: nextType, productNumber: 10 });
@@ -4629,12 +4572,7 @@ function ProductsSettingField({
               onChange({ ...value, productSelectType: nextType });
             }
           }}
-        >
-          <Radio value={1}>{t('选商品')}</Radio>
-          <Radio value={2}>{t('按分类')}</Radio>
-          <Radio value={3}>{t('按标签')}</Radio>
-          <Radio value={4}>{t('全部商品')}</Radio>
-        </RadioGroup>
+        />
       </div>
 
       {selectType === 1 && (
@@ -4739,16 +4677,16 @@ function ProductsSettingField({
             <span>{t('商品标签')}</span>
             {/* 后端只认 best/new/hot（映射 product.is_best/is_new/is_hot）。
                 此前是自由文本输入，任意文字会被后端静默丢弃 → 按标签恒返回最新商品。 */}
-            <RadioGroup
-              type="button"
-              buttonSize="small"
+            <ChoiceGroup
+              label="商品标签"
               value={value.productTag || 'best'}
-              onChange={(e: any) => onChange({ ...value, productTag: String(e.target.value) })}
-            >
-              <Radio value="best">{t('精品推荐')}</Radio>
-              <Radio value="new">{t('上新品')}</Radio>
-              <Radio value="hot">{t('热销')}</Radio>
-            </RadioGroup>
+              options={[
+                { value: 'best', label: '精品推荐' },
+                { value: 'new', label: '上新品' },
+                { value: 'hot', label: '热销' },
+              ]}
+              onChange={(v) => onChange({ ...value, productTag: v })}
+            />
           </label>
           <label className="dec-prod-pick__field">
             <span>{t('商品数量')}</span>
@@ -5193,34 +5131,31 @@ function FieldControl({
                 <div className="dec-hero-card-editor__row">
                   <div className="dec-hero-card-editor__label">{t('子标题背景')}</div>
                   <div className="dec-hero-card-editor__con">
-                    <div className="dec-color-group dec-color-group--dual">
-                      <div className="dec-color-button">
-                        <a
-                          className="dec-color-reset"
-                          onClick={() => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorA: '#ff4e4e', moduleSubTitleBgColorB: '#e1251b' }))}
-                        >
-                          {t('重置')}
-                        </a>
-                        <AlphaColorInput value={card.moduleSubTitleBgColorA || '#ff4e4e'} onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorA: v }))} />
-                        <span className="dec-color-sep">-</span>
-                        <AlphaColorInput value={card.moduleSubTitleBgColorB || '#e1251b'} onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorB: v }))} />
-                      </div>
-                    </div>
+                    <ColorPairField
+                      value={card.moduleSubTitleBgColorA || '#ff4e4e'}
+                      secondValue={card.moduleSubTitleBgColorB || '#e1251b'}
+                      onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorA: v }))}
+                      onSecondChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorB: v }))}
+                      resetValue="#ff4e4e"
+                      resetValueSecond="#e1251b"
+                      onReset={() => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorA: '#ff4e4e', moduleSubTitleBgColorB: '#e1251b' }))}
+                    />
                   </div>
                 </div>
 
                 <div className="dec-hero-card-editor__row">
                   <div className="dec-hero-card-editor__label">{t('渐变方向')}</div>
                   <div className="dec-hero-card-editor__con">
-                    <RadioGroup
-                      type="button"
+                    <ChoiceGroup
+                      label="渐变方向"
                       value={card.moduleSubTitleBgType || 'leftRight'}
-                      onChange={(e: any) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgType: e.target.value }))}
-                    >
-                      <Radio value="leftRight">{t('左右')}</Radio>
-                      <Radio value="upDown">{t('上下')}</Radio>
-                      <Radio value="diagonal">{t('斜向')}</Radio>
-                    </RadioGroup>
+                      options={[
+                        { value: 'leftRight', label: '左右' },
+                        { value: 'upDown', label: '上下' },
+                        { value: 'diagonal', label: '斜向' },
+                      ]}
+                      onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgType: v }))}
+                    />
                   </div>
                 </div>
 
@@ -5241,21 +5176,22 @@ function FieldControl({
                 <div className="dec-hero-card-editor__row">
                   <div className="dec-hero-card-editor__label">{t('商品来源')}</div>
                   <div className="dec-hero-card-editor__con">
-                    <RadioGroup
-                      type="button"
+                    <ChoiceGroup
+                      label="商品来源"
                       value={source}
-                      onChange={(e: any) => updateCard(ci, (c) => ({
+                      options={[
+                        { value: 'custom', label: '自定义商品' },
+                        { value: 'productGroup', label: '商品分组' },
+                        { value: 'all', label: '全部商品' },
+                      ]}
+                      onChange={(v) => updateCard(ci, (c) => ({
                         ...c,
-                        productSource: e.target.value,
+                        productSource: v,
                         // 仅「商品分组」保留分组绑定，其余来源（含全部商品）清空
-                        productGroupId: e.target.value === 'productGroup' ? c.productGroupId : undefined,
-                        productGroupName: e.target.value === 'productGroup' ? c.productGroupName : undefined,
+                        productGroupId: v === 'productGroup' ? c.productGroupId : undefined,
+                        productGroupName: v === 'productGroup' ? c.productGroupName : undefined,
                       }))}
-                    >
-                      <Radio value="custom">{t('自定义商品')}</Radio>
-                      <Radio value="productGroup">{t('商品分组')}</Radio>
-                      <Radio value="all">{t('全部商品')}</Radio>
-                    </RadioGroup>
+                    />
                     {source === 'all' ? (
                       <div style={{ color: '#646a73', fontSize: 12, lineHeight: 1.6, marginTop: 6 }}>
                         {t('自动展示全站上架商品（含门店商品）的前 2 个，新上架商品会自动进入。')}
@@ -5298,8 +5234,15 @@ function FieldControl({
                             </div>
                             <div className="dec-hero-product-row dec-hero-product-row-bg-color">
                               <span className="dec-hero-product-label">{t('标签背景')}</span>
-                              <AlphaColorInput value={prod.labelBgColorA || '#ff9000'} onChange={(v) => updateProduct(ci, pi, { labelBgColorA: v })} />
-                              <AlphaColorInput value={prod.labelBgColorB || '#ff4e4e'} onChange={(v) => updateProduct(ci, pi, { labelBgColorB: v })} />
+                              <ColorPairField
+                                value={prod.labelBgColorA || '#ff9000'}
+                                secondValue={prod.labelBgColorB || '#ff4e4e'}
+                                onChange={(v) => updateProduct(ci, pi, { labelBgColorA: v })}
+                                onSecondChange={(v) => updateProduct(ci, pi, { labelBgColorB: v })}
+                                resetValue="#ff9000"
+                                resetValueSecond="#ff4e4e"
+                                onReset={() => updateProduct(ci, pi, { labelBgColorA: '#ff9000', labelBgColorB: '#ff4e4e' })}
+                              />
                             </div>
                           </div>
                         </div>
@@ -5401,8 +5344,11 @@ function FieldControl({
                 />
               </div>
               <div className="dec-group-list__mode">
-                <RadioGroup type="button" buttonSize="small" value={g.sourceType || 'products'} onChange={(e: any) => {
-                  const type = e.target.value;
+                <ChoiceGroup label="分组来源" value={g.sourceType || 'products'} options={[
+                  { value: 'products', label: '选择商品' },
+                  { value: 'productGroup', label: '商品分组' },
+                  { value: 'all', label: '全部商品' },
+                ]} onChange={(type) => {
                   if ((g.sourceType || 'products') === type) return;
                   // 对齐原版 handleSourceTypeChange：切换来源时清空对应数据；
                   // 「全部商品」（我方新增来源）两边数据都清（无手选、无分组绑定）
@@ -5413,11 +5359,7 @@ function FieldControl({
                         ? { ...x, sourceType: type, productList: [] }
                         : { ...x, sourceType: type, productList: [], productGroupId: undefined, productGroupName: undefined })
                     : x)));
-                }}>
-                  <Radio value="products">{t('选择商品')}</Radio>
-                  <Radio value="productGroup">{t('商品分组')}</Radio>
-                  <Radio value="all">{t('全部商品')}</Radio>
-                </RadioGroup>
+                }} />
               </div>
               {(g.sourceType || 'products') === 'all' ? (
                 <div style={{ color: '#646a73', fontSize: 12, lineHeight: 1.6 }}>

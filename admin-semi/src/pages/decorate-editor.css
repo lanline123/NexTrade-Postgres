@@ -2451,8 +2451,6 @@
   line-height: 20px;
 }
 /* 来源切换（选择商品 / 商品分组）：按钮组铺满整行 */
-.dec-group-list__mode .semi-radio-group-button { display: flex; width: 100%; }
-.dec-group-list__mode .semi-radio-group-button .semi-radio-button { flex: 1; }
 /* 分组内「选择商品」网格改由通用组件 ProductPickGrid 的 compact 模式负责 */
 .dec-group-list__item { transition: border-color 0.18s ease, box-shadow 0.18s ease; }
 .dec-group-list__item:hover {
@@ -3110,8 +3108,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.dec-prod-pick__mode .semi-radio-group-button { display: flex; width: 100%; }
-.dec-prod-pick__mode .semi-radio-group-button .semi-radio-button { flex: 1; }
 .dec-prod-pick__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
@@ -3333,37 +3329,3 @@
   text-overflow: ellipsis;
 }
 
-/* PC 头部装修字段内的分段 RadioGroup（type=button）：改现代胶囊，与编辑器壳胶囊页签同语言——
-   容器 #f2f4f7 底 + 10px 圆角，选项 7px 圆角，未选灰字、悬停加深，选中主题色填充白字。
-   作用域 .pc-header-field（HeaderField 仅 PC 头部面板使用），不影响其它编辑器。 */
-.pc-header-field .semi-radioGroup-buttonRadio {
-  align-self: flex-end;
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: #f2f4f7;
-  border-radius: 6px;
-  vertical-align: middle;
-}
-.pc-header-field .semi-radio-buttonRadioGroup,
-.pc-header-field .semi-radio-buttonRadioGroup:not(:last-child) {
-  padding: 0;
-}
-.pc-header-field .semi-radio-addon-buttonRadio {
-  display: block;
-  padding: 4px 14px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #475467;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.pc-header-field .semi-radio-addon-buttonRadio-hover {
-  background: #e9edf3;
-  color: #101828;
-}
-.pc-header-field .semi-radio-addon-buttonRadio-checked {
-  background: var(--semi-color-primary);
-  color: #fff;
-  font-weight: 600;
-}

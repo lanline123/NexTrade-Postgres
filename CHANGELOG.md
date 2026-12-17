@@ -1,3 +1,10 @@
+## 2026-12-18 PC 编辑器非模块三面板进共享座位 + 分段单选/颜色行收敛【原版有·我方改口径】
+
+- 判断核实：右侧栏扫尾审计确证第 4/5/10/13/19 条属实——页面设置/PC 头部/登录页三面板整面未进 DecSettingsPanel/Section/共享字段行（头部 6 条内联 borderTop 横线、登录旧标题带+分组色带+负边距溢出、标签列三套几何），FieldControl 之外 25 处分段单选仍是 Semi RadioGroup，页面背景图/购物车图两处裸 URL 填图且登录背景图换图不更新 picThumb，颜色行三套外壳四种重置形态，头部两分组同名「顶部提示条」+benefit 中英混排 label+搜索商品列数错放筛选组。
+- 修复：三面板整面套 DecSettingsPanel 标题区 + Section 分组卡 + 共享 SettingRow 字段行（88px 标签列，与模块面板同结构），HeaderSection 内联横线与登录旧标题带 CSS 整段删除；25 处 RadioGroup 全迁共享 ChoiceGroup（登录 1/页面 2/头部 17/products 2/hero 2/groupList 1，选项值原样回写），头部胶囊死规则与 mode 容器 Semi 等分规则删除，Semi Radio/RadioGroup 导入摘除。
+- 两处裸 URL 改 SinglePicField 素材中心选图器（页面背景图/购物车图片，picUrl/picThumb 同步写、数据形状不变），登录背景图换图同步写 picThumb；颜色行收共享：页面双色、头部八色改 SharedColorField，hero 子标题/标签双色改 ColorPairField（重置合并一次补丁、重置值不变，标签背景原无重置统一补上），HeaderColorInput 与 AlphaColorInput 直用删除。
+- 文案：简约风第二组「顶部提示条（简约风）」按内容改「顶部菜单」，benefit 相关 label 全中文（展示提示条/提示条背景色/提示主·副标题颜色），搜索结果商品列数由「筛选设置」移入「商品设置」组。字段与数据口径不变，未部署。
+
 ## 2026-12-17 PC 右侧栏残留横线/页签/购买按钮与 H5 对齐
 
 - 判断核实：商品内容「显示商品名称」下方横线属实，来源非显式分隔组件，而是 editor-shell.css 基础字段行自带 border-bottom 分隔线——H5 由 right-rail-original.css 覆盖清零，PC 分组卡只清 padding 未清边框，上一批删 inspector.css 的 border-top 未覆盖此源，故非末行全有线。修复在 inspector.css 共享层统一清零字段行底边框与 hover 底色（裸行合并卡卡底边框由高特异性规则承接），同类全清。
