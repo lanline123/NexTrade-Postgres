@@ -14,6 +14,9 @@
     font-size: 13px;
 }
 .ad-inspector {
+    /* 右侧设置分组间距共享值：所有面板分组之间统一用它（图片广告1 图片排版/广告图片的 12px 为准），
+       各模块 Settings 不得自写分组间距数值。 */
+    --h5-group-gap: 12px;
     --accent: var(--primary, #2467ef);
     --tint: color-mix(in srgb, var(--accent) 7%, white);
     --line: #e4e9f1;
@@ -69,7 +72,7 @@
 .ad-content {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--h5-group-gap);
     padding: 14px 12px 32px;
 }
 .ad-section {
@@ -302,27 +305,17 @@
 .h5-editor-shell .ad-inspector .h5-editor-settings-body:not(:has(.ad-tabs)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--h5-group-gap);
     padding: 12px;
 }
-.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:not(.ad-section):not(:has(.ad-section)) {
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:not(.ad-section):not(:has(.ad-section)):not(.dec-edit-group):not(.dec-spread-title):not(.dec-edit-title-box):not(.dec-edit-section-title):not(.dec-divider-line) {
     background: #fff;
     border-radius: 13px;
     min-width: 0;
     padding-block: 8px;
     border: 1px solid var(--line);
 }
-.h5-editor-shell .ad-inspector .ad-content > div:has(.ad-section) { display: contents; }
-.h5-editor-shell .ad-inspector :is(.ad-content,.h5-editor-settings-body) > .dec-edit-group {
-    margin-block: -1px;
-}
-.h5-editor-shell .ad-inspector .ad-content:has(> .dec-edit-group) { row-gap: 7px; }
-.h5-editor-shell .ad-inspector .h5-editor-setting-group + .h5-editor-setting-group {
-    border-top: 1px solid var(--line);
-    margin-top: 6px;
-    padding-top: 6px;
-}
-.h5-editor-shell .ad-inspector .ad-content > .h5-editor-setting-group { margin-top: 0; }
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:has(.ad-section) { display: contents; }
 .h5-editor-shell .ad-inspector .dec-divider-line { display: none; }
 .h5-editor-shell .h5-editor-settings .ad-inspector :is(.dec-edit-title-box, .dec-spread-title, .dec-edit-section-title) {
     background: transparent;
@@ -431,26 +424,35 @@
     border: 1px dashed color-mix(in srgb, var(--accent) 45%, white);
 }
 
-/* 裸字段行收敛：未包分组的标题+字段行在 ad-content 网格里逐项成卡会散开，
-   连续裸行合并为一张连续卡（共享样式字段已包 Section，此为其余面板兜底）。 */
-.h5-editor-shell .ad-inspector .ad-content:has(> .dec-edit-group, > .dec-spread-title) { row-gap: 0; }
-.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) {
+/* 分组间距与裸字段行收敛（共享样式，唯一承接处）：
+   - 分组（Section / SettingGroup / 通用卡 / 连续裸字段行合并成的一张卡）之间
+     一律 var(--h5-group-gap)，与图片广告1 图片排版/广告图片之间一致；
+   - 未包分组的裸标题+字段行连续合并为一张卡，不再逐项成卡散开
+     （点单卡片内容/扩展页、类目导航A3 等同类面板共用此规则）。
+   实现：容器含裸行时网格 row-gap 置 0 改由 margin 承接——裸行续行 margin 0
+   合并成卡，其余每个分组 margin-top 一份共享间距；无裸行时网格 gap 本身
+   即共享间距。 */
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))):has(> :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)) { row-gap: 0; }
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))):has(> :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)) > *:not(:first-child) { margin-top: var(--h5-group-gap); }
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):not(.dec-divider-line) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):not(.dec-divider-line) { margin-top: 0; }
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > .dec-divider-line:first-child + * { margin-top: 0; }
+/* display:contents 包裹层内的 Section 同样按共享间距分隔 */
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))):has(> :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)) > div:has(.ad-section) > .ad-section:not(:first-child) { margin-top: var(--h5-group-gap); }
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))):has(> :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)) > div:has(.ad-section):not(:first-child) > .ad-section:first-child { margin-top: var(--h5-group-gap); }
+/* 裸行合并卡外观 */
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) {
     background: #fff;
     border-inline: 1px solid var(--line);
     border-radius: 0;
-    margin: 0;
 }
-.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):first-child,
-.h5-editor-shell .ad-inspector .ad-content > :is(.ad-section, .h5-editor-setting-group) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) {
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):first-child,
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :not(.dec-edit-group):not(.dec-spread-title):not(.dec-edit-title-box):not(.dec-edit-section-title) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) {
     border-top: 1px solid var(--line);
     border-radius: 13px 13px 0 0;
-    margin-top: 12px;
 }
-.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):first-child { margin-top: 0; }
-.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):last-child,
-.h5-editor-shell .ad-inspector .ad-content > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):has(+ :is(.ad-section, .h5-editor-setting-group)) {
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):last-child,
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):has(+ :not(.dec-edit-group):not(.dec-spread-title):not(.dec-edit-title-box):not(.dec-edit-section-title)) {
     border-bottom: 1px solid var(--line);
     border-radius: 0 0 13px 13px;
 }
-.h5-editor-shell .ad-inspector .ad-content > .dec-spread-title + .dec-edit-group,
-.h5-editor-shell .ad-inspector .ad-content > .dec-edit-group + .dec-edit-group { border-top: 1px solid #f2f4f6; }
+.h5-editor-shell .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) { border-top: 1px solid #f2f4f6; }

@@ -177,7 +177,7 @@ onChange={(v: string) => patchCard({ desc: v})}
 </SettingGroup>
 ): null}
 {hasEmptyPicCard? (
-<div style={{ margin: "0 16px 10px", padding: "8px 10px", backgroundColor: "#fdf6ec", color: "#e6a23c", fontSize: 12, borderRadius: 4}}>存在未配置的点单卡片</div>
+<div style={{ padding: "8px 10px", backgroundColor: "#fdf6ec", color: "#e6a23c", fontSize: 12, borderRadius: 4}}>存在未配置的点单卡片</div>
 ): null}
 <DecDivider />
 <SettingRow label="卡片样式" block>
