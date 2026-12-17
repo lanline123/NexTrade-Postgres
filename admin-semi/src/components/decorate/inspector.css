@@ -505,3 +505,15 @@
     border-color: var(--accent);
     background: var(--tint);
 }
+
+/* 字段行高统一（H5/PC 右侧栏同口径）：开关行控件矮于输入/颜色/滑杆行，
+   无 min-height 时商品内容显示名称/简介/价格等开关行塌陷、与标题设置区行高不一致。
+   同类开关行共 20 处（7 个 PC 模块）+ H5 SettingRow 一并由共享层承接。 */
+.dec-shell-root .dec-settings-panel .ad-section > .dec-edit-group,
+.dec-shell-root .ad-inspector .dec-edit-group:not(.dec-edit-group-block) {
+    min-height: 32px;
+    box-sizing: border-box;
+}
+.dec-shell-root .dec-settings-panel .ad-section > .dec-edit-group .dec-edit-group-con {
+    min-height: 32px;
+}
