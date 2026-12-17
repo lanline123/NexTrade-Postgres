@@ -437,7 +437,7 @@
    - 包裹层（SettingGroup/普通 div）内嵌 Section 时包裹层 display:contents，
      其裸行子项与直属子项同等承接合并/间距（类目导航/A1/A2、分类推荐的
      参数设置组内嵌图片缓动效果 Section 即此类，71 个模块面板全量排查）；
-   - 分隔线夹在裸行之间不拆卡（线本身隐藏，合并卡内以行间细线呈现）；
+   - 分隔线夹在裸行之间不拆卡（线本身隐藏，合并卡内不加行间横线）；
    - 分组级 margin-top 由共享层承接并压过面板自写 inline margin，
      各模块 Settings 不得自写分组间距。
    实现：容器含裸行时网格 row-gap 置 0 改由 margin 承接——裸行续行 margin 0
@@ -476,21 +476,18 @@
     border-radius: 0 0 13px 13px;
 }
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title),
-.dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:has(.ad-section) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) { border-top: 1px solid #f2f4f6; }
+.dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:has(.ad-section) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) { border-top: 0; }
 /* 分隔线不拆合并卡：线前裸行不收底、线后裸行不另起卡头 */
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):has(+ .dec-divider-line + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)),
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:has(.ad-section) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title):has(+ .dec-divider-line + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)) { border-bottom: 0; border-radius: 0; }
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))):has(> :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title), > div:has(.ad-section) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) + .dec-divider-line + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title),
-.dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:has(.ad-section) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) + .dec-divider-line + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) { border-top: 1px solid #f2f4f6; border-radius: 0; }
+.dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:has(.ad-section) > :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) + .dec-divider-line + :is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title) { border-top: 0; border-radius: 0; }
 /* 纯文本提示类通用卡（直播/视频号 TIP 等）文字不贴卡边；
    含字段行/Section 的包裹卡不加内边距，避免与行内边距叠加 */
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:not(.ad-section):not(:has(.ad-section)):not(:has(.dec-edit-group)):not(:is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)):not(.dec-divider-line) { padding-inline: 14px; }
 
-/* 分组卡内字段行横线分割（H5/PC 右侧栏同口径）：首行贴卡头，其余行上横线+间距 */
-.dec-shell-root .dec-settings-panel .ad-section > .dec-edit-group + .dec-edit-group {
-    border-top: 1px solid #eef1f6;
-    padding-top: 12px;
-}
+/* 分组卡内字段行不加横线（H5 基准无此线，2026-12-17 用户裁定全去掉）：
+   行间只靠 margin 间距，禁止再给字段行加 border-top 分割线。 */
 .dec-shell-root .dec-settings-panel .ad-section > header + .dec-edit-group { margin-top: 12px; }
 .ad-inspector .dec-edit-group-desc {
     color: #66758c;

@@ -82,6 +82,8 @@ import { ensureFontCss, resolveFontForLocale, type FontSettingsConfig } from '..
 import LibraryPanel from '../components/decorate/LibraryPanel';
 import DecSettingsPanel from '../components/decorate/DecSettingsPanel';
 import { Section } from '../components/decorate/Section';
+import { ResetSpacingButton, SpacingDiagram } from '../components/decorate/SpacingDiagram';
+import { ChoiceGroup } from './decorateEditorH5/shared/ChoiceGroup';
 import ViewGridList from '@icon-park/react/es/icons/ViewGridList';
 import Local from '@icon-park/react/es/icons/Local';
 import './decorate-editor.css';
@@ -3471,13 +3473,21 @@ function ModuleSettingsPanel({
     return Boolean(field.extend);
   };
   const hasExtend = def.settings.some(isExtendField);
-  const tabbed = isQuickNav || hasExtend;
-  const [activeTab, setActiveTab] = useState<'content' | 'extend'>('content');
+  // 与 H5 编辑器同页签口径（商品/样式/标题/边距）：标题单独成页与边距并列，
+  // 不再埋在内容页；原「扩展设置」改名「边距」（非边距项如组件样式
+  // H5 本就放在边距页内分组呈现）。
+  const hasTitle = def.settings.some((field) => field.kind === 'title');
+  const tabbed = isQuickNav || hasExtend || hasTitle;
+  const [activeTab, setActiveTab] = useState<'content' | 'title' | 'extend'>('content');
   useEffect(() => {
     setActiveTab('content');
   }, [def.type]);
   const visibleSettings = tabbed
-    ? def.settings.filter((field) => (activeTab === 'extend' ? isExtendField(field) : !isExtendField(field)))
+    ? def.settings.filter((field) => (activeTab === 'extend'
+      ? isExtendField(field)
+      : activeTab === 'title'
+        ? field.kind === 'title'
+        : !isExtendField(field) && field.kind !== 'title'))
     : def.settings;
   const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'buyBtnStyle']);
   const contentTabLabel = def.type === 'pc-product-group' ? t('商品设置') : '内容设置';
@@ -3503,10 +3513,11 @@ function ModuleSettingsPanel({
       desc={def.desc ? t(def.desc) : undefined}
       tabs={tabbed ? [
         { key: 'content', label: t(contentTabLabel) },
-        { key: 'extend', label: t('扩展设置') },
+        ...(hasTitle ? [{ key: 'title', label: t('标题') }] : []),
+        ...(hasExtend || isQuickNav ? [{ key: 'extend', label: t('边距') }] : []),
       ] : undefined}
       activeTab={activeTab}
-      onTabChange={(key) => setActiveTab(key as 'content' | 'extend')}
+      onTabChange={(key) => setActiveTab(key as 'content' | 'title' | 'extend')}
       extra={def.type === 'pc-notice' ? (
         <Popconfirm
           title={t('恢复系统默认风格？')}
@@ -3526,10 +3537,10 @@ function ModuleSettingsPanel({
         {(() => {
           // 与 H5 编辑器同口径：字段按 section 收进共享 Section 分组卡，
           // 不再逐项直出（模块样式等一组字段在一张卡内呈现）。
-          type Group = { title: string | null; nodes: ReactNode[]; bare?: boolean };
+          type Group = { title: string | null; nodes: ReactNode[]; bare?: boolean; fields: SettingFieldDef[] };
           const groups: Group[] = [];
           const pushGroup = (title: string | null) => {
-            const g: Group = { title, nodes: [] };
+            const g: Group = { title, nodes: [], fields: [] };
             groups.push(g);
             return g;
           };
@@ -3575,6 +3586,7 @@ function ModuleSettingsPanel({
             sectionList.forEach((item) => { current = pushGroup(item); });
             if (!current) current = pushGroup(null);
             const block = blockKinds.has(field.kind);
+            current.fields.push(field);
             current.nodes.push(
               <div key={field.key} className={`dec-edit-group${block ? ' dec-edit-group-block' : ''}${field.hideLabel ? ' dec-edit-group--nolabel' : ''}`}>
                 {!field.hideLabel && (
@@ -3589,13 +3601,41 @@ function ModuleSettingsPanel({
               </div>,
             );
           });
+          const spacingGroup = (g: Group, i: number) => {
+            // 内外间距与 H5 FrameSettingsField 同呈现：卡头重置间距 + 间距示意图，
+            // 共用共享 SpacingDiagram/ResetSpacingButton，禁止 PC 另写一套。
+            const bySuffix = (suffix: string) => g.fields.find((f) => f.key === suffix || f.key.endsWith(`.${suffix}`));
+            const num = (f?: SettingFieldDef) => Number(f ? getPath(moduleData, f.key) : 0) || 0;
+            const innerField = bySuffix('innerPadding') || bySuffix('leftAndRightPadding') || bySuffix('itemPadding');
+            const radiusField = def.settings.find((f) => f.key === 'boxRadius' || f.key.endsWith('.boxRadius'));
+            const resetSpacing = () => {
+              const defaults = def.defaults() as Record<string, any>;
+              let next = moduleData;
+              g.fields.forEach((f) => { next = setPath(next, f.key, getPath(defaults, f.key) ?? 0); });
+              onChange(next);
+            };
+            return (
+              <Section key={`${g.title}-${i}`} title={g.title!} action={<ResetSpacingButton onClick={resetSpacing} />}>
+                <SpacingDiagram
+                  top={num(bySuffix('boxPaddingTop'))}
+                  leftRight={num(bySuffix('boxPadding'))}
+                  bottom={num(bySuffix('boxPaddingBottom'))}
+                  inner={num(innerField)}
+                  radius={num(radiusField)}
+                />
+                {g.nodes}
+              </Section>
+            );
+          };
           return groups
             .filter((g) => g.nodes.length > 0)
             .map((g, i) => g.bare
               ? <Fragment key={`bare-${i}`}>{g.nodes}</Fragment>
-              : g.title
-                ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
-                : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
+              : g.title === '内外间距'
+                ? spacingGroup(g, i)
+                : g.title
+                  ? <Section key={`${g.title}-${i}`} title={g.title}>{g.nodes}</Section>
+                  : <section key={`plain-${i}`} className="ad-section">{g.nodes}</section>);
         })()}
         </div>
       </div>
@@ -4838,12 +4878,16 @@ function FieldControl({
         }));
         return <TemplateIconRadio value={current} options={iconOptions} onChange={(v) => set(v)} />;
       }
+      // 与 H5 编辑器同控件：共享 ChoiceGroup 分段按钮（选中=蓝字浅蓝底），
+      // 不再用 Semi Radio 小圆点（选中态与 H5 不一致）；选项值原样回写，
+      // 字符串选项不再被 Number() 强转成 NaN。
       return (
-        <RadioGroup value={(value ?? field.options?.[0]?.value) as string | number | undefined} onChange={(e: any) => set(Number(e.target.value))}>
-          {(field.options || []).map((o) => (
-            <Radio key={String(o.value)} value={o.value}>{t(o.label)}</Radio>
-          ))}
-        </RadioGroup>
+        <ChoiceGroup
+          label={field.label}
+          value={value ?? field.options?.[0]?.value}
+          options={(field.options || []).map((o) => ({ label: o.label, value: o.value }))}
+          onChange={(v) => set(v)}
+        />
       );
     case 'switch':
       return <Switch checked={Number(value) === 1} onChange={(v) => set(v ? 1 : 0)} />;

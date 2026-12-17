@@ -14,6 +14,7 @@ type Data = Record<string, any>;
 type Props = { data: Data; onChange: (patch: Data) => void };
 
 import { Section } from "../../../components/decorate/Section";
+import { ResetSpacingButton, SpacingDiagram } from "../../../components/decorate/SpacingDiagram";
 export { Section };
 
 export function Choices({ data, onChange, field, label, options, icons }: Props & {
@@ -151,17 +152,11 @@ export function FrameSettingsField({
                 {radius && <Pixels {...props} field="boxRadius" label="模块圆角" max={radiusMax} />}
             </Section>}
             {(inner || outer) && <Section title="内外间距" action={
-                <button type="button" className="ad-reset" aria-label={t("重置间距")} onClick={() => update(spacing)}>
-                    <IconRefresh2 size="small" />{t("重置间距")}
-                </button>
+                <ResetSpacingButton onClick={() => update(spacing)} />
             }>
-                {inner && outer && !splitInnerPadding && <div className="ad-diagram" aria-hidden="true">
-                    <span>{frame.boxPaddingTop}</span>
-                    <div><span>{frame.boxPadding}</span>
-                        <div style={{ borderRadius: frame.boxRadius }}>{t("内边距")} {frame.innerPadding} px</div>
-                    <span>{frame.boxPadding}</span></div>
-                    <span>{frame.boxPaddingBottom}</span>
-                </div>}
+                {inner && outer && !splitInnerPadding && <SpacingDiagram
+                    top={frame.boxPaddingTop} leftRight={frame.boxPadding} bottom={frame.boxPaddingBottom}
+                    inner={frame.innerPadding} radius={frame.boxRadius} />}
                 {inner && (splitInnerPadding ? <>
                     <Pixels {...props} field="innerPaddingLeftRight" label="左右内边距" />
                     <Pixels {...props} field="innerPaddingTopBottom" label="上下内边距" />
