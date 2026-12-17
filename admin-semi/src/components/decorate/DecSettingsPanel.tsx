@@ -7,8 +7,19 @@
  * 字段行/分组标题带等原语样式全部来自 editor-shell.css，勿另写。
  */
 import type { ReactNode } from "react";
+import { IconGridStroked, IconImageStroked, IconMarginStroked, IconSettingStroked, IconTextStroked } from "@douyinfe/semi-icons";
+import { useI18n } from "../../i18n";
 import "./editor-shell.css";
 import "./inspector.css";
+
+/** 页签 icon 口径（H5 SettingsTabs 与 PC DecSettingsPanel 共用一份，禁止两套）：
+ *  标题=文字、图片=图片、边距/扩展=边距、样式/设置/外观=齿轮，其余=网格。 */
+export function settingsTabIcon(label: string) {
+    if (label.includes("标题")) return IconTextStroked;
+    if (label.includes("图片")) return IconImageStroked;
+    if (/边距|边框|间距|扩展/.test(label)) return IconMarginStroked;
+    return /样式|设置|外观/.test(label) ? IconSettingStroked : IconGridStroked;
+}
 
 export interface DecSettingsTab {
     key: string;
@@ -37,6 +48,7 @@ export default function DecSettingsPanel({
     className,
     children
 }: DecSettingsPanelProps) {
+    const { t } = useI18n();
     return (
         <div className={`dec-settings-scope dec-settings-panel${className ? ` ${className}` : ""}`}>
             <div
@@ -59,7 +71,11 @@ export default function DecSettingsPanel({
                             className={`settings-tabs-item${tab.key === activeTab ? " active" : ""}`}
                             aria-selected={tab.key === activeTab}
                             tabIndex={tab.key === activeTab ? 0 : -1}
-                            onClick={() => onTabChange?.(tab.key)}
+                            onClick={(e) => {
+                                onTabChange?.(tab.key);
+                                // 与 H5 SettingsTabs 同口径：切页签回滚右栏顶部
+                                e.currentTarget.closest(".dec-shell__props")?.scrollTo({ top: 0 });
+                            }}
                             onKeyDown={(e) => {
                                 let next = index;
                                 if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
@@ -75,7 +91,13 @@ export default function DecSettingsPanel({
                                 });
                             }}
                         >
-                            {tab.label}
+                            {typeof tab.label === "string" ? (() => {
+                                // 与 H5 同呈现：去掉「设置」后缀（内容设置→内容），
+                                // 页签数 <=3 时带 icon，选中蓝字+主题蓝下划线走 inspector.css。
+                                const Icon = settingsTabIcon(tab.label);
+                                const text = tab.label.replace(/设置$/, "") || tab.label;
+                                return <>{tabs.length <= 3 && <Icon />}{t(text)}</>;
+                            })() : tab.label}
                         </button>
                     ))}
                 </div>

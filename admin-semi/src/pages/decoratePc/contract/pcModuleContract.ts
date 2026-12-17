@@ -410,6 +410,8 @@ export const buyBtnFields = (opts: { key?: string; iconKey?: string; section?: s
       kind: 'buyBtnStyle',
       key,
       label: '购买按钮',
+      // 分组卡标题已是「购买按钮」时不再重复字段标签（与图片广告 hideLabel 同口径）
+      hideLabel: section === '购买按钮',
       section,
       options: BUY_BTN_STYLE_OPTIONS,
       buyBtnIconKey: iconKey,

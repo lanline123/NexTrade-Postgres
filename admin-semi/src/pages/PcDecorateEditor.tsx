@@ -3490,7 +3490,7 @@ function ModuleSettingsPanel({
         : !isExtendField(field) && field.kind !== 'title'))
     : def.settings;
   const blockKinds = new Set(['picList', 'pic', 'textarea', 'products', 'title', 'container', 'hotarea', 'news', 'groupon', 'squareTemplate', 'buyBtnStyle']);
-  const contentTabLabel = def.type === 'pc-product-group' ? t('商品设置') : '内容设置';
+  const contentTabLabel = def.type === 'pc-product-group' ? '商品设置' : '内容设置';
   const resetModuleToDefaults = async () => {
     // 重置同新建：演示商品先真实化（用户口径 2026-11-21），不把编造商品带回页面
     const fresh = JSON.parse(JSON.stringify(def.defaults()));
@@ -3512,9 +3512,10 @@ function ModuleSettingsPanel({
       title={t(def.label)}
       desc={def.desc ? t(def.desc) : undefined}
       tabs={tabbed ? [
-        { key: 'content', label: t(contentTabLabel) },
-        ...(hasTitle ? [{ key: 'title', label: t('标题') }] : []),
-        ...(hasExtend || isQuickNav ? [{ key: 'extend', label: t('边距') }] : []),
+        // 页签 label 传中文原名：DecSettingsPanel 按 H5 口径配 icon、去「设置」后缀并翻译
+        { key: 'content', label: contentTabLabel },
+        ...(hasTitle ? [{ key: 'title', label: '标题' }] : []),
+        ...(hasExtend || isQuickNav ? [{ key: 'extend', label: '边距' }] : []),
       ] : undefined}
       activeTab={activeTab}
       onTabChange={(key) => setActiveTab(key as 'content' | 'title' | 'extend')}
@@ -4909,12 +4910,16 @@ function FieldControl({
         return { value: v, label: t(o.label), short: preset ? t(preset.short) : t(o.label) };
       });
       return (
-        <BuyBtnStylePicker
-          value={value ?? field.options?.[0]?.value}
-          options={pickerOptions}
-          customIcon={field.buyBtnIconKey ? getPath(moduleData, field.buyBtnIconKey) : undefined}
-          onChange={(v) => set(v)}
-        />
+        // 与 H5 BuyBtnStyleRadio 同包裹：.ad-buy-options 三列网格/选中蓝框走 inspector.css 共享样式，
+        // 裸渲染时选择器内联宽高与右侧栏整体不匹配。
+        <div className="ad-buy-options">
+          <BuyBtnStylePicker
+            value={value ?? field.options?.[0]?.value}
+            options={pickerOptions}
+            customIcon={field.buyBtnIconKey ? getPath(moduleData, field.buyBtnIconKey) : undefined}
+            onChange={(v) => set(v)}
+          />
+        </div>
       );
     }
     case 'input':

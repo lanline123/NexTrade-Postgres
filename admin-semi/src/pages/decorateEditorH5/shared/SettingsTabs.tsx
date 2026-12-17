@@ -1,13 +1,6 @@
 import {useId, useState, type ReactNode} from "react";
-import { IconImageStroked, IconTextStroked, IconMarginStroked, IconSettingStroked, IconGridStroked } from "@douyinfe/semi-icons";
 import {useI18n} from "../../../i18n";
-
-function tabIcon(label: string) {
-    if (label.includes("标题")) return IconTextStroked;
-    if (label.includes("图片")) return IconImageStroked;
-    if (/边距|边框|间距|扩展/.test(label)) return IconMarginStroked;
-    return /样式|设置|外观/.test(label) ? IconSettingStroked : IconGridStroked;
-}
+import {settingsTabIcon as tabIcon} from "../../../components/decorate/DecSettingsPanel";
 
 export function SettingsTabs({tabs, children}: {tabs: string[]; children: ReactNode[]}) {
     const {t} = useI18n();

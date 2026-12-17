@@ -47,6 +47,11 @@
     outline-offset: 2px;
 }
 .dec-settings-panel .ad-tabs {
+    /* 页签在 .ad-inspector 之外（DecSettingsPanel 外壳渲染），--accent/--line
+       原只定义在 .ad-inspector 上，页签取不到值导致选中字色/下划线不跟主题蓝；
+       在页签本体补齐同值变量（H5 页签在 ad-inspector 内本就可取，两端同色）。 */
+    --accent: #2467ef;
+    --line: #e4e9f1;
     position: sticky;
     top: 0;
     z-index: 4;
@@ -487,7 +492,14 @@
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:not(.ad-section):not(:has(.ad-section)):not(:has(.dec-edit-group)):not(:is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)):not(.dec-divider-line) { padding-inline: 14px; }
 
 /* 分组卡内字段行不加横线（H5 基准无此线，2026-12-17 用户裁定全去掉）：
-   行间只靠 margin 间距，禁止再给字段行加 border-top 分割线。 */
+   行间只靠 margin 间距，禁止再给字段行加 border-top 分割线。
+   残留来源：editor-shell.css 基础字段行自带 border-bottom 分隔线+hover 底色，
+   H5 由 right-rail-original.css 覆盖清零，PC 分组卡只清了 padding 未清边框，
+   故商品内容显示商品名称等非末行下方仍有横线。此处共享层统一清零
+   （裸行合并卡的卡底边框由上方高特异性规则承接，不受影响）。 */
+.dec-shell-root .ad-inspector .dec-edit-group { border-bottom: 0; }
+.dec-shell-root .ad-inspector .dec-edit-group:hover,
+.dec-shell-root .ad-inspector .dec-edit-group.dec-edit-group-block:hover { background: transparent; }
 .dec-shell-root .dec-settings-panel .ad-section > header + .dec-edit-group { margin-top: 12px; }
 .ad-inspector .dec-edit-group-desc {
     color: #66758c;

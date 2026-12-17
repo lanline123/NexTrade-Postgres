@@ -1,3 +1,9 @@
+## 2026-12-17 PC 右侧栏残留横线/页签/购买按钮与 H5 对齐
+
+- 判断核实：商品内容「显示商品名称」下方横线属实，来源非显式分隔组件，而是 editor-shell.css 基础字段行自带 border-bottom 分隔线——H5 由 right-rail-original.css 覆盖清零，PC 分组卡只清 padding 未清边框，上一批删 inspector.css 的 border-top 未覆盖此源，故非末行全有线。修复在 inspector.css 共享层统一清零字段行底边框与 hover 底色（裸行合并卡卡底边框由高特异性规则承接），同类全清。
+- 页签整体与 H5 对齐：PC 内容/标题/边距页签此前无 icon、label 带「设置」后缀、选中下划线不跟主题蓝——根因 --accent 只定义在 .ad-inspector，PC 页签由外壳渲染在其外取不到值（H5 页签在 ad-inspector 内故正常）。修复：页签本体补齐同值变量；icon 口径抽共享 settingsTabIcon（H5 SettingsTabs 与 PC 共用一份），页签数 <=3 带 icon、去「设置」后缀、切页签回滚右栏顶部，与 H5 同呈现。
+- 商品购买按钮右侧栏样式不匹配属实：PC 裸渲染 BuyBtnStylePicker，未套 H5 的 .ad-buy-options 三列网格共享样式，且分组卡标题与字段标签同为「购买按钮」重复。修复：PC 同包裹 .ad-buy-options；buyBtnFields 在分组为「购买按钮」时 hideLabel。字段与数据口径不变，未部署。
+
 ## 2026-12-17 Admin 尺寸对齐原版（按钮升档/字号/卡片内边距/次级文字）
 
 - 判断核实：用户感觉 admin 整体比原版 Java admin 小属实，但非缩放（两边 viewport initial-scale=1、基准字号同 14px）；主因按钮 small 档占比 46%（原版 7%，矮 8px 字小 2px）、13px 正文偏多、卡片内边距 16/18（原版 20/24）、次级文字更浅。框架尺寸（顶栏/栏宽/表格）此前已对齐。
