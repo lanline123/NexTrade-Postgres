@@ -1729,7 +1729,7 @@
 }
 .pchead-link-picker__menu-item.is-active {
   background: #eef2ff;
-  color: #2563eb;
+  color: var(--accent, #2467ef);
   font-weight: 600;
 }
 .pchead-link-picker__content {
@@ -1756,12 +1756,12 @@
 }
 .pchead-link-picker__preset:hover {
   border-color: #93c5fd;
-  color: #2563eb;
+  color: var(--accent, #2467ef);
 }
 .pchead-link-picker__preset.is-active {
-  border-color: #2563eb;
+  border-color: var(--accent, #2467ef);
   background: #eff6ff;
-  color: #2563eb;
+  color: var(--accent, #2467ef);
   font-weight: 600;
 }
 .pchead-link-picker__list {
@@ -1793,7 +1793,7 @@
 }
 .pchead-link-picker__row:hover,
 .pchead-link-picker__row.is-active {
-  border-color: #2563eb;
+  border-color: var(--accent, #2467ef);
   background: #f8fbff;
 }
 .pchead-link-picker__row img {
@@ -1869,13 +1869,13 @@
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .dec-pic-grid__card:hover {
-  border-color: color-mix(in srgb, #2467ef 36%, white);
+  border-color: color-mix(in srgb, var(--accent, #2467ef) 36%, white);
   box-shadow: 0 3px 10px rgba(21, 52, 91, 0.04);
 }
 .dec-pic-grid__card.is-dragging { opacity: 0.5; }
 .dec-pic-grid__card.is-drop-target {
-  border-color: #2467ef;
-  box-shadow: 0 0 0 2px color-mix(in srgb, #2467ef 14%, transparent);
+  border-color: var(--accent, #2467ef);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2467ef) 14%, transparent);
 }
 .dec-pic-grid__thumb {
   position: relative;
@@ -1959,10 +1959,10 @@
 .dec-pic-grid__card:hover .dec-pic-grid__title { background: #f4f6fa; }
 .dec-pic-grid__link {
   display: flex; align-items: center; gap: 5px; min-height: 28px;
-  padding: 0 5px; border-radius: 6px; color: #2467ef; font-size: 12px;
+  padding: 0 5px; border-radius: 6px; color: var(--accent, #2467ef); font-size: 12px;
 }
 .dec-pic-grid__link > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dec-pic-grid__card:hover .dec-pic-grid__link { background: color-mix(in srgb, #2467ef 6%, white); }
+.dec-pic-grid__card:hover .dec-pic-grid__link { background: color-mix(in srgb, var(--accent, #2467ef) 6%, white); }
 .dec-pic-grid__desc {
   margin-top: 3px;
   color: #8a94a3;
@@ -1982,16 +1982,16 @@
   justify-content: center;
   gap: 6px;
   min-height: 120px;
-  border: 1px dashed color-mix(in srgb, #2467ef 36%, white);
+  border: 1px dashed color-mix(in srgb, var(--accent, #2467ef) 36%, white);
   border-radius: 9px;
-  background: color-mix(in srgb, #2467ef 6%, white);
-  color: #2467ef;
+  background: color-mix(in srgb, var(--accent, #2467ef) 6%, white);
+  color: var(--accent, #2467ef);
   font-weight: 500;
   font-size: 12px;
   cursor: pointer;
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
-.dec-pic-grid__add:hover { border-color: #2467ef; background: #fff; color: #2467ef; }
+.dec-pic-grid__add:hover { border-color: var(--accent, #2467ef); background: #fff; color: var(--accent, #2467ef); }
 .dec-pic-grid__add-icon {
   display: grid;
   place-items: center;
@@ -1999,7 +1999,7 @@
   height: 34px;
   border-radius: 8px;
   background: transparent;
-  color: #2467ef;
+  color: var(--accent, #2467ef);
   font-size: 16px;
 }
 /* 图片列表编辑弹窗（2026-11-21 现代化，用户指示）：直角扁平弹窗壳（描边 +
@@ -2390,13 +2390,18 @@
 .pc-module-settings .dec-hero-card-editor__row {
   margin: 0;
   padding: 10px 14px;
-  border-bottom: 1px solid #f7f8fa;
+  /* 行高与共享字段行统一：10px×2 padding + 32px 控件 = min-height 52px，
+     开关行不再矮 8px；行间横线清零（分组卡内字段行不加横线口径） */
+  min-height: 52px;
+  box-sizing: border-box;
+  border-bottom: 0;
 }
-.pc-module-settings .dec-hero-card-editor__row:last-child { border-bottom: none; }
 .pc-module-settings .dec-hero-card-editor__label {
-  width: 76px;
-  color: #475467;
-  font-size: 13px;
+  width: 88px;
+  flex-shrink: 0;
+  color: #667085;
+  font-size: 14px;
+  line-height: 18px;
 }
 .pc-module-settings .dec-hero-products-edit { margin: 0; padding: 0 14px 12px; }
 .pc-module-settings .dec-hero-products-title {
@@ -2464,7 +2469,7 @@
   width: 3px;
   height: 12px;
   border-radius: 4px;
-  background: var(--primary);
+  background: var(--accent, #2467ef);
 }
 /* 商品分组来源的「添加/更换分组」按钮（复用虚线卡片形态） */
 .dec-group-list__group-add { min-height: 44px; flex-direction: row; }
@@ -2587,7 +2592,7 @@
   padding: 1px 6px;
   border-radius: 4px;
   background: #eef4ff;
-  color: #3562d6;
+  color: var(--accent, #2467ef);
 }
 .dec-groupon-picker__type.is-ladder { background: #fff7e8; color: #b26b00; }
 .dec-groupon-picker__status { flex: none; }
@@ -2666,7 +2671,7 @@
   height: 56px;
   border-radius: 6px;
   background: #eaf1ff;
-  color: var(--primary);
+  color: var(--accent, #2467ef);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2699,14 +2704,14 @@
   transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
 }
 .ico-picker__cell:hover {
-  border-color: #428ce8;
-  box-shadow: 0 2px 8px rgba(66, 140, 232, 0.18);
-  color: var(--primary);
+  border-color: var(--accent, #2467ef);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent, #2467ef) 18%, transparent);
+  color: var(--accent, #2467ef);
 }
 .ico-picker__cell--active {
-  border: 2px solid #428ce8;
+  border: 2px solid var(--accent, #2467ef);
   background: #f0f6ff;
-  color: var(--primary);
+  color: var(--accent, #2467ef);
 }
 .ico-picker__cell--active::after {
   content: '✓';
@@ -2716,7 +2721,7 @@
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--accent, #2467ef);
   color: #fff;
   font-size: 11px;
   line-height: 17px;
@@ -2864,7 +2869,7 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .prod-img-picker__row:hover { border-color: #dfe5ec; background: #fafbfd; }
-.prod-img-picker__row.is-active { border-color: var(--primary); background: var(--primary-soft); }
+.prod-img-picker__row.is-active { border-color: var(--accent, #2467ef); background: color-mix(in srgb, var(--accent, #2467ef) 7%, white); }
 .prod-img-picker__row img,
 .prod-img-picker__no-pic {
   width: 44px;
@@ -2913,8 +2918,8 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .prod-img-picker__thumb:hover {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 12%, transparent);
+  border-color: var(--accent, #2467ef);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2467ef) 12%, transparent);
 }
 .prod-img-picker__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .prod-img-picker__thumb .badge {
@@ -2938,7 +2943,7 @@
 
 /* 多选批量：勾选框 / 全选本页 / 底部批量按钮 */
 .prod-img-picker__check { display: flex; flex-shrink: 0; }
-.prod-img-picker__row.is-checked { border-color: var(--primary); }
+.prod-img-picker__row.is-checked { border-color: var(--accent, #2467ef); }
 .prod-img-picker__pager > div { display: flex; gap: 6px; }
 .prod-img-picker__tip {
   flex-shrink: 0;
@@ -3028,20 +3033,20 @@
 .hotarea-painter__box {
   position: absolute; box-sizing: border-box; cursor: move;
   border: 1px solid rgba(255, 255, 255, .9);
-  background: rgba(21, 91, 212, .34);
+  background: color-mix(in srgb, var(--accent, #2467ef) 34%, transparent);
   border-radius: 4px;
   display: flex; align-items: center; justify-content: center;
   transition: background .16s ease, box-shadow .16s ease;
 }
-.hotarea-painter__box:hover { background: rgba(21, 91, 212, .48); }
+.hotarea-painter__box:hover { background: color-mix(in srgb, var(--accent, #2467ef) 48%, transparent); }
 .hotarea-painter__box.is-selected {
-  background: rgba(21, 91, 212, .5);
-  box-shadow: 0 0 0 2px var(--semi-color-primary), 0 4px 14px rgba(21, 91, 212, .3);
+  background: color-mix(in srgb, var(--accent, #2467ef) 50%, transparent);
+  box-shadow: 0 0 0 2px var(--semi-color-primary), 0 4px 14px color-mix(in srgb, var(--accent, #2467ef) 30%, transparent);
   z-index: 2;
 }
 .hotarea-painter__box.is-draft {
   border: 1px dashed var(--semi-color-primary);
-  background: rgba(21, 91, 212, .2);
+  background: color-mix(in srgb, var(--accent, #2467ef) 20%, transparent);
   pointer-events: none;
 }
 .hotarea-painter__label {
@@ -3131,8 +3136,8 @@
 }
 .dec-prod-pick__card.is-dragging { opacity: 0.5; }
 .dec-prod-pick__card.is-drop-target {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: var(--accent, #2467ef);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2467ef) 14%, transparent);
 }
 .dec-prod-pick__thumb {
   display: block;
@@ -3211,9 +3216,9 @@
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 .dec-prod-pick__add:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 4%, transparent);
+  border-color: var(--accent, #2467ef);
+  color: var(--accent, #2467ef);
+  background: color-mix(in srgb, var(--accent, #2467ef) 4%, transparent);
 }
 .dec-prod-pick__row {
   display: flex;

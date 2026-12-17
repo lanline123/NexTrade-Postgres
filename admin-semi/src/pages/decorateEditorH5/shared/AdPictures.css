@@ -1,6 +1,7 @@
 .ad-pictures,
 .ad-pic-dialog {
-    --ad-accent: var(--primary, #2467ef);
+    /* 编辑器固定蓝，与 inspector --accent 同源，不跟商城 --primary */
+    --ad-accent: var(--accent, #2467ef);
     --ad-muted: #708098;
     --ad-border: #e0e6ef;
     --ad-tint: color-mix(in srgb, var(--ad-accent) 6%, white);

@@ -232,8 +232,8 @@
   flex: 0 1 42px;
 }
 
-/* 图标视觉单选 · H5 设置面形态（2026-11-21 用户定式，仅 H5 作用域
-   .h5-editor-settings，PC 无此类、仍走上方紧凑宽口径）：实测两处不适——
+/* 图标视觉单选 · 设置面形态（2026-11-21 用户定式，2026-12-18 以 H5 基准
+   上收两端共用，去掉 .h5-editor-settings 限定，PC 同形态）：实测两处不适——
    ①子项 flex 基底 42px 小于内容最小宽 54px（上方皮肤段 addon 左右内距
    14px×2 + 字形 span min-width 26px，见 shared/templateIcon.tsx），字形与
    选中胶囊溢出 42px 盒、与相邻项相撞（组 gap 仅 2px），即用户所指
@@ -244,8 +244,8 @@
    子项 flex:1 1 42px 整行等分吃满（基底保留 42px 令多选项仍可换行、
    两行口径不变），块本体 #f2f4f7 底 + 7px 圆角 + 内距 6px 4px（块高
    32px 与页签齐平）、悬停 #e9edf3、选中主题色填充白字（沿用既有选中
-   口径）。本段特异性均高于上方紧凑宽段与皮肤段，H5 内以本段为准。 */
-.dec-settings-scope.h5-editor-settings .semi-radioGroup-buttonRadio.dec-icon-radio {
+   口径）。本段特异性均高于上方紧凑宽段与皮肤段，两端以本段为准。 */
+.dec-settings-scope .semi-radioGroup-buttonRadio.dec-icon-radio {
   display: flex;
   flex-wrap: wrap;
   width: 100%;
@@ -254,12 +254,12 @@
   background: transparent;
   border-radius: 0;
 }
-.dec-settings-scope.h5-editor-settings .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio {
+.dec-settings-scope .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio {
   flex: 1 1 42px;
   min-width: 0;
   margin-right: 0;
 }
-.dec-settings-scope.h5-editor-settings .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio-addon-buttonRadio {
+.dec-settings-scope .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio-addon-buttonRadio {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -269,11 +269,11 @@
   background: #f2f4f7;
   border-radius: 6px;
 }
-.dec-settings-scope.h5-editor-settings .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio-addon-buttonRadio-hover {
+.dec-settings-scope .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio-addon-buttonRadio-hover {
   background: #e9edf3;
   color: #101828;
 }
-.dec-settings-scope.h5-editor-settings .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio-addon-buttonRadio-checked {
+.dec-settings-scope .semi-radioGroup-buttonRadio.dec-icon-radio .semi-radio-addon-buttonRadio-checked {
   background: var(--semi-color-primary);
   color: #fff;
   font-weight: 600;
@@ -465,7 +465,8 @@
  * 8px 圆角与 150ms 过渡；H5 与 PC 不再各自维护两套顶栏风格。
  * ============================================================ */
 .dec-shell-root {
-  --dec-editor-primary: var(--semi-color-primary, #2563eb);
+  /* 编辑器主题蓝固定 #2467ef，与 inspector --accent 同源（不跟 admin 主题） */
+  --dec-editor-primary: #2467ef;
   --dec-editor-primary-soft: #eff6ff;
   --dec-editor-text: #1d2939;
   --dec-editor-text-secondary: #667085;
@@ -1114,7 +1115,7 @@
    顶栏白底、画布点阵底、左侧模块库卡片网格只在这里定义一份；
    H5 专属的设备框/视图工具条仍在 decorateEditorH5/styles/workspace.css。 */
 .dec-shell-root {
-  --studio-blue: var(--primary, #2467ef);
+  --studio-blue: #2467ef;
   --studio-soft: color-mix(in srgb, var(--studio-blue) 7%, white);
   --studio-line: #e4e9f1;
 }

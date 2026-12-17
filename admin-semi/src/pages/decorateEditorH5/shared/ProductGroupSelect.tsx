@@ -141,6 +141,7 @@ function ProductGroupPickerModal({
 
     return (
         <Modal
+            className="dec-editor-portal"
             title={t("选择商品分组")}
             visible={visible}
             width={600}

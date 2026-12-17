@@ -1,29 +1,75 @@
 /* 装修设置面板（inspector）共享样式：H5 与 PC 编辑器共用一份，禁止各写一套。
    挂载点：DecSettingsPanel 引入本文件；面板内容根挂 .ad-inspector，
-   分组卡 .ad-section（components/decorate/Section），页签 .ad-tabs。 */
-.dec-shell-root .dec-shell__props > .dec-settings-panel:has(> .ad-inspector) {
-    padding-bottom: 0;
-    background: #f5f7fb;
+   分组卡 .ad-section（components/decorate/Section），页签 .ad-tabs。
+   几何基准（2026-12-18 裁定）：以 H5 原版形态为准——原 right-rail-original.css
+   后加载胜出的标题区/字段行/面板底色等已全部上收本共享层，两端同值；
+   right-rail-original.css 只剩 H5 右栏宽与页签头 sticky 包裹，不再压共享层。 */
+
+/* 编辑器主题蓝唯一源（固定 #2467ef，不跟商城 --primary、不跟 admin 主题）：
+   定义在编辑器壳根与设置面板上，右栏/页签/画布选中态同蓝；Modal/SideSheet/
+   Popover 挂 body 层、在壳外取不到变量，故编辑器各 portal 根逐个补齐同值
+   （同页签取不到 --accent 的教训）。--semi-color-primary 在此作用域内一并
+   钉到固定蓝，Semi 控件（开关/滑杆/单选/主按钮）与自写规则同源，不再四蓝并存。 */
+.dec-shell-root,
+.dec-settings-panel,
+.dec-editor-portal,
+.semi-modal:has(.dec-group-picker),
+.semi-modal:has(.dec-groupon-picker),
+.semi-modal:has(.dec-prod-picker),
+.semi-modal:has(.prod-img-picker__footer),
+.semi-modal:has(.dec-pic-modal__footer),
+.ad-pic-dialog,
+.gallery-picker-modal,
+.dec-cat-sheet,
+.link-picker-sheet,
+.pchead-color-popover {
+    --accent: #2467ef;
+    --tint: color-mix(in srgb, var(--accent) 7%, white);
+    --line: #e4e9f1;
+    --ink: #18243a;
+    --semi-color-primary: #2467ef;
+    --semi-color-primary-hover: #1f5ad6;
+    --semi-color-primary-active: #1a4db4;
+    --semi-color-primary-light-default: color-mix(in srgb, var(--accent) 8%, white);
+    --semi-color-primary-light-hover: color-mix(in srgb, var(--accent) 12%, white);
+    --semi-color-primary-light-active: color-mix(in srgb, var(--accent) 16%, white);
+    --semi-color-primary-disabled: color-mix(in srgb, var(--accent) 40%, white);
 }
+/* 面板底：H5 原版整栏白底 + 底部 100px 留白（原 right-rail 胜出项上收）。 */
+.dec-shell-root .dec-shell__props > .dec-settings-panel:has(> .ad-inspector) {
+    min-height: 100%;
+    padding-bottom: 100px;
+    box-sizing: border-box;
+    background: #fff;
+}
+/* 标题区：H5 原版 24px 16px + 底分隔线，18px/600/#323233，描述 14px/#666。 */
 .dec-shell-root .dec-settings-panel:has(> .ad-inspector) > .dec-edit-title {
+    margin: 0 0 14px;
+    padding: 24px 16px;
+    border-bottom: 1px solid #f2f4f6;
+    background: #fff;
+}
+.dec-shell-root .dec-settings-panel:has(> .ad-inspector) > .dec-edit-title h3 {
     margin: 0;
-    padding: 18px 20px 6px;
-    border: 0;
+    color: #323233;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
+    text-align: left;
 }
 .dec-shell-root .dec-settings-panel:has(> .ad-inspector) > .dec-edit-title .dec-edit-desc {
-    margin-top: 4px;
-    color: #67758b;
-    font-size: 13px;
+    margin-top: 10px;
+    color: #666;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
 }
 .ad-inspector {
     /* 右侧设置分组间距共享值：所有面板分组之间统一用它（图片广告1 图片排版/广告图片的 12px 为准），
        各模块 Settings 不得自写分组间距数值。 */
     --inspector-group-gap: 12px;
-    /* 编辑器主题色固定蓝（与 H5 右侧栏一致），不跟随商城主题 --primary */
-    --accent: #2467ef;
-    --tint: color-mix(in srgb, var(--accent) 7%, white);
-    --line: #e4e9f1;
-    --ink: #18243a;
+    /* --accent/--tint/--line/--ink 由上方壳根/面板作用域统一供值，此处不重定义 */
     color: var(--ink);
     font-size: 13px;
     line-height: 20px;
@@ -42,16 +88,14 @@
     cursor: pointer;
     transition: color .16s, border-color .16s, background-color .16s;
 }
-.ad-inspector button:focus-visible {
+.ad-inspector button:focus-visible,
+.dec-settings-panel .ad-tabs > button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
 .dec-settings-panel .ad-tabs {
     /* 页签在 .ad-inspector 之外（DecSettingsPanel 外壳渲染），--accent/--line
-       原只定义在 .ad-inspector 上，页签取不到值导致选中字色/下划线不跟主题蓝；
-       在页签本体补齐同值变量（H5 页签在 ad-inspector 内本就可取，两端同色）。 */
-    --accent: #2467ef;
-    --line: #e4e9f1;
+       由 .dec-settings-panel 作用域供值，页签本体不再补定义（两端同色）。 */
     position: sticky;
     top: 0;
     z-index: 4;
@@ -95,7 +139,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 22px;
+    /* 卡头行高与字段行控件高统一 32px：带开关 action（约 24px）与无 action
+       的卡头不再差 2px，同页多卡头基线齐平 */
+    min-height: 32px;
 }
 .ad-section h4 {
     font-size: 14px;
@@ -145,21 +191,29 @@
 .dec-settings-panel .ad-tabs > button:hover,
 .ad-inspector :is(.ad-layouts,.ad-choices) > button:hover { color: var(--accent); }
 
+/* 字段行几何（H5 原版上收）：行 padding 10px 16px、align stretch、无行间
+   margin（间距全由行 padding 承接，分组卡内与裸行同口径）；标签列宽 88px、
+   padding-top 7px 与 32px 控件基线对齐，标签 14px/#667085/右边距 16px。
+   flex-wrap 保留 wrap 仅为字段说明 desc 整行换行（con flex:1/min-width:0
+   不会被挤到标签下），与 H5 原版 nowrap 的可见差异只有 desc 一处。 */
+.dec-shell-root .ad-inspector .dec-edit-group {
+    align-items: stretch;
+    padding: var(--inspector-field-gap) var(--inspector-panel-gap);
+    gap: 0;
+}
 .dec-shell-root .dec-settings-panel .ad-section > .dec-edit-group {
-    align-items: center;
-    margin-top: 14px;
-    padding: 0;
-    gap: 8px;
+    margin-top: 0;
+}
+.dec-shell-root .ad-inspector .dec-edit-group-title {
+    align-items: flex-start;
+    padding-top: 7px;
+    overflow-wrap: anywhere;
+}
+.dec-shell-root .ad-inspector .dec-edit-group.dec-edit-group-block > .dec-edit-group-title {
+    padding-top: 0;
 }
 .dec-shell-root .dec-settings-panel .ad-section .dec-edit-group-title {
-    padding: 0;
     width: 88px;
-}
-.dec-shell-root .dec-settings-panel .ad-section .dec-edit-group-title .label {
-    margin-right: 4px;
-    color: #48566c;
-    font-size: 13px;
-    line-height: 20px;
 }
 .dec-shell-root .dec-settings-panel .ad-section .dec-edit-group .dec-edit-group-con {
     margin: 0;
@@ -299,8 +353,9 @@
 
 /* 单组直接展示，复杂模块沿用字段分组。 */
 .dec-shell-root .ad-inspector {
-    --inspector-panel-gap: 14px;
-    --inspector-field-gap: 7px;
+    /* H5 原版 --h5-panel-gap/--h5-field-gap 上收改名：行横向 16px、纵向 10px */
+    --inspector-panel-gap: 16px;
+    --inspector-field-gap: 10px;
     min-width: 0;
 }
 .dec-shell-root .dec-settings-panel .ad-tabs { gap: 6px; padding: 0 12px; }
@@ -326,29 +381,80 @@
     border: 1px solid var(--line);
 }
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:has(.ad-section) { display: contents; }
-.dec-shell-root .ad-inspector .dec-divider-line { display: none; }
-.dec-shell-root .dec-settings-panel .ad-inspector :is(.dec-edit-title-box, .dec-spread-title, .dec-edit-section-title) {
-    background: transparent;
-    margin: 0;
-    padding: 8px 14px;
-    font-size: 14px;
-    color: var(--ink);
-    border: 0;
+/* 分隔线：H5 原版可见形态上收（1px 线 + 上下 12px 留白），不再隐藏 */
+.dec-shell-root .ad-inspector .dec-divider-line {
+    height: 1px;
+    padding: 12px 16px;
+    background-clip: content-box;
+    background-color: #ebedf0;
 }
-.dec-shell-root .dec-settings-panel .ad-inspector :is(.dec-edit-title-box, .dec-spread-title) .title {
-    color: var(--ink);
+/* 分组标题带（H5 原版上收）：title-box 为 #f5f5f5 横带 + 左侧 3px 主题蓝竖线，
+   spread 为平面粗体标题，section 与 title-box 同形态（竖条由 ::before 承接，
+   此前无人清 editor-shell 的 ::before、竖条压字，一并在此收口）。 */
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-edit-title-box {
+    margin: 0;
+    padding: 15px 2px;
+    border-bottom: 0;
+    background: #f5f5f5;
+}
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-edit-title-box .title {
+    position: static;
+    padding-left: 10px;
+    border-left: 3px solid var(--accent);
+    color: #333;
     font-size: 14px;
-    font-weight: 600;
-    padding: 0;
-    border: none;
-    line-height: 22px;
+    font-weight: 400;
+    line-height: 18px;
+}
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-edit-title-box .title::before,
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-spread-title .title::before {
+    display: none;
+}
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-spread-title {
+    padding: 12px 16px;
+    border-bottom: 0;
+    background: transparent;
+}
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-spread-title .title {
+    position: static;
+    padding-left: 0;
+    color: #333333;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 20px;
+}
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-edit-section-title {
+    position: relative;
+    margin: 0;
+    padding: 15px 2px 15px 12px;
+    border-bottom: 0;
+    background: #f5f5f5;
+    color: #333;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+}
+.dec-shell-root .dec-settings-panel .ad-inspector .dec-edit-section-title::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 15px;
+    bottom: 15px;
+    width: 3px;
+    border-radius: 0;
+    background: var(--accent);
 }
 .dec-shell-root .dec-settings-scope .ad-inspector .dec-edit-group-title .label {
-    margin-right: 6px;
-    color: #48566c;
-    font-size: 13px;
-    line-height: 19px;
+    margin-right: 16px;
+    color: #667085;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+    white-space: normal;
     overflow-wrap: anywhere;
+}
+.dec-shell-root .dec-settings-scope .ad-inspector .dec-edit-group-title :is(.title, .value) {
+    margin-right: 16px;
 }
 .dec-shell-root .ad-inspector .dec-edit-group:not(.dec-edit-group-block) > .dec-edit-group-title {
     min-width: 88px;
@@ -368,14 +474,14 @@
 .dec-shell-root .ad-inspector .h5-picture-field .ad-pic-thumb { width: 96px; }
 .dec-shell-root .ad-inspector .h5-picture-field strong { color: var(--ink); }
 .dec-shell-root .ad-inspector .semi-switch-checked { background-color: var(--accent); }
-.dec-shell-root .dec-settings-panel:has(.ad-inspector):not(:has(.ad-tabs)) > .dec-edit-title { padding-bottom: 17px; }
 
 .ad-inspector .ad-layouts[data-count="2"] > button { grid-column: span 6; }
 .ad-inspector .ad-layouts[data-count="5"] > button { grid-column: span 4; }
 .ad-inspector .ad-layouts[data-count="5"] > button:nth-child(n+4) { grid-column: span 6; }
 .ad-inspector .ad-layouts > button { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .ad-inspector .ad-choices > button > :is(svg,.ad-corner) { flex-shrink: 0; }
-.ad-inspector .ad-section > header + div:not(.ad-layouts) { margin-top: 12px; }
+/* 卡头后首个字段行间距由行 padding 承接，不再叠 margin（与后续行同节奏） */
+.ad-inspector .ad-section > header + div:not(.ad-layouts):not(.dec-edit-group) { margin-top: 12px; }
 .ad-inspector .ad-card-sample {
     display: grid;
     place-items: center;
@@ -492,17 +598,14 @@
 .dec-shell-root .ad-inspector :is(.ad-content, .h5-editor-settings-body:not(:has(.ad-tabs))) > div:not(.ad-section):not(:has(.ad-section)):not(:has(.dec-edit-group)):not(:is(.dec-edit-group, .dec-spread-title, .dec-edit-title-box, .dec-edit-section-title)):not(.dec-divider-line) { padding-inline: 14px; }
 
 /* 分组卡内字段行不加横线（H5 基准无此线，2026-12-17 用户裁定全去掉）：
-   行间只靠 margin 间距，禁止再给字段行加 border-top 分割线。
+   行间只靠行 padding 间距，禁止再给字段行加 border-top 分割线。
    残留来源：editor-shell.css 基础字段行自带 border-bottom 分隔线+hover 底色，
-   H5 由 right-rail-original.css 覆盖清零，PC 分组卡只清了 padding 未清边框，
-   故商品内容显示商品名称等非末行下方仍有横线。此处共享层统一清零
-   （裸行合并卡的卡底边框由上方高特异性规则承接，不受影响）。 */
+   此处共享层统一清零（裸行合并卡的卡底边框由上方高特异性规则承接，不受影响）。 */
 .dec-shell-root .ad-inspector .dec-edit-group { border-bottom: 0; }
 .dec-shell-root .ad-inspector .dec-edit-group:hover,
 .dec-shell-root .ad-inspector .dec-edit-group.dec-edit-group-block:hover { background: transparent; }
-.dec-shell-root .dec-settings-panel .ad-section > header + .dec-edit-group { margin-top: 12px; }
 .ad-inspector .dec-edit-group-desc {
-    color: #66758c;
+    color: #999;
     font-size: 12px;
     line-height: 18px;
     margin-top: 10px;
@@ -515,14 +618,48 @@
     background: var(--tint);
 }
 
-/* 字段行高统一（H5/PC 右侧栏同口径）：开关行控件矮于输入/颜色/滑杆行，
-   无 min-height 时商品内容显示名称/简介/价格等开关行塌陷、与标题设置区行高不一致。
-   同类开关行共 20 处（7 个 PC 模块）+ H5 SettingRow 一并由共享层承接。 */
-.dec-shell-root .dec-settings-panel .ad-section > .dec-edit-group,
+/* 字段行高统一（H5/PC 右侧栏同口径）：行 padding 纵向 10px×2 + 控件高 32px
+   = 非 block 行 min-height 52px（border-box），开关行（控件约 24px）与
+   输入/颜色/滑杆行同高，不再矮 8px；block 行 = padding 20 + 标签 18 +
+   con 间距 10 + 控件 32 = 80px。控件区 min-height 32px 全行承接（含嵌套行）。 */
 .dec-shell-root .ad-inspector .dec-edit-group:not(.dec-edit-group-block) {
-    min-height: 32px;
+    min-height: 52px;
     box-sizing: border-box;
 }
-.dec-shell-root .dec-settings-panel .ad-section > .dec-edit-group .dec-edit-group-con {
+.dec-shell-root .ad-inspector .dec-edit-group.dec-edit-group-block {
+    min-height: 80px;
+    box-sizing: border-box;
+}
+.dec-shell-root .ad-inspector .dec-edit-group:not(.dec-edit-group-block) .dec-edit-group-con {
     min-height: 32px;
+}
+/* H5 原版控件节奏上收：滑杆组/颜色重置/输入类控件高 32px，分段单选行距 4px */
+.dec-shell-root .ad-inspector .dec-range-group {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 32px;
+    padding: 0;
+    box-sizing: border-box;
+}
+.dec-shell-root .ad-inspector .dec-color-group .dec-color-button {
+    display: flex;
+    align-items: center;
+}
+.dec-shell-root .ad-inspector .dec-color-group .dec-color-reset {
+    height: 32px;
+    margin-right: 10px;
+    font-size: 14px;
+    line-height: 32px;
+}
+.dec-shell-root .ad-inspector .dec-edit-group-con > :is(.semi-input-wrapper, .semi-select, .semi-input-number),
+.dec-shell-root .ad-inspector .dec-range-group .semi-input-number {
+    min-height: 32px;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: 6px;
+}
+.dec-shell-root .ad-inspector .dec-edit-group-con > .semi-radioGroup {
+    max-width: 100%;
+    row-gap: 4px;
 }

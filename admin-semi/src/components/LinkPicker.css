@@ -70,7 +70,7 @@
 }
 .link-picker-menu-item.is-active {
   background: #eef2ff;
-  color: #2563eb;
+  color: var(--accent, #2467ef);
   font-weight: 600;
 }
 .link-picker-content {
@@ -97,12 +97,12 @@
 }
 .link-picker-preset:hover {
   border-color: #93c5fd;
-  color: #2563eb;
+  color: var(--accent, #2467ef);
 }
 .link-picker-preset.is-active {
-  border-color: #2563eb;
+  border-color: var(--accent, #2467ef);
   background: #eff6ff;
-  color: #2563eb;
+  color: var(--accent, #2467ef);
   font-weight: 600;
 }
 .link-picker-list {

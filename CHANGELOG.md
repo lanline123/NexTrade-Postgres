@@ -1,3 +1,11 @@
+## 2026-12-18 PC/H5 编辑器右栏几何以 H5 原版为准上收共享层 + 主题蓝统一 + 行高统一【原版有·我方改口径】
+
+- 判断核实：inspector.css 名义共享，但 H5 入口在其后加载 right-rail-original.css，同特异性后加载胜出，H5 与 PC 字段行几何实际分叉（行 padding 10px 16px vs 0、标签 14px/#667085 vs 13px/#48566c、标题区底横线、整栏白底+底部 100px vs 灰底）；主题蓝四源并存（固定蓝 #2467ef / Semi 主色 / 商城 --primary #1456f0 / 写死同值），弹窗抽屉挂 body 层取不到 --accent；自定义行（登录开关行、hero 卡位行、HeaderField、block 行、卡头开关）无统一 min-height，开关行矮 8px 且 hero 行间横线未清。均属实。
+- 修复（收敛共享层，不逐模块改）：right-rail 胜出项全部上收 inspector.css（面板白底+底部 100px、标题区 24px 16px+底线+18px 标题、字段行 padding 10px 16px/标签列 88px+padding-top 7px/标签 14px #667085、分组标题带灰带+蓝竖线、分隔线可见形态、滑杆/颜色重置/输入 32px 节奏），right-rail-original.css 只剩 H5 右栏宽 380px 与页签头 sticky；字段说明 desc 保留整行换行（与 H5 nowrap 唯一可见差异，防说明被挤压）。图标单选 H5 形态（整宽独立块+选中实心填充）去掉 H5 限定两端共用。
+- 主题蓝统一固定 #2467ef：--accent 唯一源定义在编辑器壳根/设置面板，作用域内 --semi-color-primary 一并钉固定蓝（Semi 控件与自写规则同源）；Modal/SideSheet/Popover 各 portal 根（分组/拼团/选品/商品选图/图片编辑/图片广告/素材库/分类抽屉/链接抽屉/取色弹层/模板导入/H5 分组弹窗）补齐同值变量；右栏与 portal 内 var(--primary)、写死 #2467ef、热区 rgba(21,91,212)、ico-picker #428ce8、链接抽屉 #2563eb、AdPictureList --ad-accent 全改走 --accent。画布预览的商城 --primary 不动（前台主题色）。
+- 行高统一 min-height：非 block 字段行 52px（10px×2 padding+32px 控件）、block 行 80px、控件区 32px、分组卡头 32px；hero 卡位行 52px+行间横线清零+标签列 88px；HeaderField（原 118px 标签列）与登录开关行已随非模块三面板进共享 SettingRow，由共享行 min-height 与 88px 标签列承接。字段与数据口径不变，未部署。
+
+
 ## 2026-12-18 PC 编辑器非模块三面板进共享座位 + 分段单选/颜色行收敛【原版有·我方改口径】
 
 - 判断核实：右侧栏扫尾审计确证第 4/5/10/13/19 条属实——页面设置/PC 头部/登录页三面板整面未进 DecSettingsPanel/Section/共享字段行（头部 6 条内联 borderTop 横线、登录旧标题带+分组色带+负边距溢出、标签列三套几何），FieldControl 之外 25 处分段单选仍是 Semi RadioGroup，页面背景图/购物车图两处裸 URL 填图且登录背景图换图不更新 picThumb，颜色行三套外壳四种重置形态，头部两分组同名「顶部提示条」+benefit 中英混排 label+搜索商品列数错放筛选组。
