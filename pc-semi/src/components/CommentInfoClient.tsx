@@ -16,6 +16,7 @@
  * - 星级文字（旧版 el-rate `:texts="desc" show-text`）；
  * - 匿名勾选按 `anonymousCommentEnabled` 开关显示（旧版 Info.vue:159）。
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
@@ -217,7 +218,7 @@ export default function CommentInfoClient({ orderId }: { orderId: number }) {
           <div className="product-left">
             <Link
               className="nuxt"
-              href={item.productId ? `/product/${item.productId}` : '/search'}
+              href={productHref(item) || '/search'}
               target="_blank"
               title={item.productName || ''}
             >

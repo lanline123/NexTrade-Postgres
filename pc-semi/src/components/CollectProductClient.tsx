@@ -23,6 +23,7 @@
  *  POST /api/cart/cart/addToCart        → { id, number }，与 ProductGrid 一致
  */
 
+import { productHref } from '@/lib/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
 import Link from 'next/link';
@@ -45,6 +46,8 @@ interface CollectRow {
   picThumb?: string;
   picUrl?: string;
   productSn?: string;
+  seoLink?: string;
+  seoIdentification?: string;
   shopId?: number;
   shop?: { shopTitle?: string };
   shopTitle?: string;
@@ -59,6 +62,9 @@ interface CollectRow {
 /** 商品列表补齐用的摘要（ProductVO） */
 interface ProductBrief {
   productId: number;
+  productSn?: string;
+  seoLink?: string;
+  seoIdentification?: string;
   productName?: string;
   picThumb?: string;
   picUrl?: string;
@@ -291,7 +297,7 @@ export default function CollectProductClient() {
             const brief = briefs[Number(row.productId)];
             const style = styles[Number(row.productId)];
             const key = String(row.collectId ?? row.productId);
-            const href = `/product/${row.productId}`;
+            const href = productHref({ ...row, ...brief });
             const name = row.productName || brief?.productName || '';
             const pic = imageUrl(row.picThumb || row.picUrl || brief?.picThumb || brief?.picUrl);
             const price = firstNumber(row.price, row.productPrice, brief?.price, brief?.productPrice);

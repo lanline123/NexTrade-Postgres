@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PcHeader from '@/components/PcHeaderWithData';
@@ -76,7 +77,7 @@ export default async function JoiningPage({ searchParams }: PageProps) {
                   const restricted = item.canJoin === false;
                   return (
                     <div className="item" key={`${item.productId || item.grouponPromotionItemId || index}`}>
-                      <Link href={`/product/${item.productId || ''}`} target="_blank">
+                      <Link href={productHref(item)} target="_blank">
                         <div className="g-item-warp">
                           <div className="pic">
                             <div className="pic-img">

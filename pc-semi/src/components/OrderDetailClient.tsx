@@ -12,6 +12,7 @@
  * 后端 `GET /api/user/order/detail` 返回「订单字段平铺 + items」。
  * 未迁移部分：o2o 门店/预约、预售尾款细节、礼品卡转赠动作（仅展示卡信息+一键复制）。
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Modal, Toast } from '@douyinfe/semi-ui';
@@ -624,7 +625,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
                       <img className="img-border" src={item.picThumb || item.productPicThumb || item.picUrl || ''} alt={item.productName || ''} />
                       <div className="product-cell__info">
                         <div className="product-cell__name">
-                          <Link href={item.productId ? `/product/${item.productId}` : '/search'}>{item.productName}</Link>
+                          <Link href={productHref(item) || '/search'}>{item.productName}</Link>
                         </div>
                         {item.skuData ? (
                           <div className="sku-style">

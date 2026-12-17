@@ -17,6 +17,7 @@
  * 弹层形态：Semi SideSheet 右侧抽屉（PC 站既有弹层体系 @douyinfe/semi-ui，
  * 与 InquiryFormModal 的 Modal 同系），zIndex 高于悬浮工具栏（1100）。
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Input, SideSheet, Toast } from '@douyinfe/semi-ui';
@@ -79,7 +80,7 @@ function GuideProductCard({ card }: { card: GuideCard }) {
   const gate = gateCopyForPayload(card.priceGate);
   return (
     <div className="guide-card">
-      <Link className="guide-card__main" href={`/product/${card.productId}`} target="_blank">
+      <Link className="guide-card__main" href={productHref(card)} target="_blank">
         <img
           className="guide-card__img"
           src={card.picThumb || card.picUrl || ''}

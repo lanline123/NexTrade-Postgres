@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatDisplayPrice, splitDisplayPrice } from '@/lib/currency';
@@ -331,7 +332,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
                 const tags = activityTagsOf(promotions, product.productId);
                 /* 询价口径：all 价格位「询价」且不露划线价、按钮换询价入口；partial 用有价型号最低价 + 「起」+ 弱标记 */
                 const inqState = resolveInquiryState(product);
-                const detailHref = product.seoLink || `/product/${product.productSn || product.productId || ''}`;
+                const detailHref = productHref(product);
                 const inquiryHref = withInquiryParam(detailHref);
                 /* 价格走全站展示口径 splitDisplayPrice：达门槛按币种阶梯缩写（¥670万 / $1.5M），未达门槛小数固定两位 */
                 const price = splitDisplayPrice(inqState === 'partial' ? (product.minPricedPrice ?? product.productPrice ?? 0) : (product.productPrice ?? 0));

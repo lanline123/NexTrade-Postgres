@@ -28,8 +28,17 @@ impl CollectProductRepository {
                 .fetch_one(&self.pool)
                 .await
                 .map_err(map_err)?;
-        let rows: Vec<(i32, i32, i32, i32, Option<String>, Option<String>)> = sqlx::query_as(
-            "SELECT c.collect_id, c.product_id, c.shop_id, c.add_time, p.product_name, p.pic_thumb FROM collect_product c LEFT JOIN product p ON p.product_id = c.product_id WHERE c.user_id = $1 ORDER BY c.collect_id DESC LIMIT $2 OFFSET $3",
+        let rows: Vec<(
+            i32,
+            i32,
+            i32,
+            i32,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        )> = sqlx::query_as(
+            "SELECT c.collect_id, c.product_id, c.shop_id, c.add_time, p.product_name, p.pic_thumb, p.product_sn, p.seo_identification FROM collect_product c LEFT JOIN product p ON p.product_id = c.product_id WHERE c.user_id = $1 ORDER BY c.collect_id DESC LIMIT $2 OFFSET $3",
         )
         .bind(user_id)
         .bind(i64::try_from(size).unwrap_or(15))
@@ -39,16 +48,29 @@ impl CollectProductRepository {
         .map_err(map_err)?;
         let list = rows
             .into_iter()
-            .map(|(collect_id, product_id, shop_id, add_time, product_name, pic_thumb)| {
-                CollectProductVO {
+            .map(
+                |(
                     collect_id,
                     product_id,
                     shop_id,
                     add_time,
                     product_name,
                     pic_thumb,
-                }
-            })
+                    product_sn,
+                    seo_identification,
+                )| {
+                    CollectProductVO {
+                        collect_id,
+                        product_id,
+                        shop_id,
+                        add_time,
+                        product_name,
+                        pic_thumb,
+                        product_sn,
+                        seo_identification,
+                    }
+                },
+            )
             .collect();
         Ok((u64::try_from(total.0).unwrap_or(0), list))
     }

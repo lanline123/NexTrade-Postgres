@@ -367,6 +367,21 @@ impl ProductManageService {
         product.add_time = now;
         product.last_update = now;
         sync_free_shipping_with_shipping_type(&mut product);
+        // SEO 标识为空时按名称自动生成（原版有）；人工已填不覆盖，
+        // 翻译失败留空待批量、不阻断保存（见 content::seo::auto_seo_slug）。
+        if product
+            .seo_identification
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            product.seo_identification = crate::content::seo::auto_seo_slug(
+                &self.repos,
+                crate::content::seo::SeoSlugKind::Product,
+                &product.product_name,
+                None,
+            )
+            .await;
+        }
 
         let product_id = self.repos.catalog.product_manage.insert_product(&product).await?;
         product.product_id = product_id;
@@ -456,6 +471,8 @@ impl ProductManageService {
         //    随后按 SKU 汇总改写价格/库存（Java：先
         //    `applyEnabledSkuSummary(param)` 再 copy，等价于覆盖在最后）
         let old_stock = db.product_stock;
+        // 更新前原标识：显式清空后重生成时不与自身冲突
+        let own_seo_slug = db.seo_identification.clone();
         let single_spec = dto
             .product_list
             .as_ref()
@@ -472,6 +489,22 @@ impl ProductManageService {
         }
         db.last_update = utils::now_seconds() as i32;
         sync_free_shipping_with_shipping_type(&mut db);
+        // SEO 标识为空时按名称自动生成（原版有）：入参未传标识且库中
+        // 已有标识时上方 NOT_NULL 覆盖已保留原值、此处不触发（改名不
+        // 自动改标识）；人工已填不覆盖；翻译失败留空待批量。
+        if db
+            .seo_identification
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            db.seo_identification = crate::content::seo::auto_seo_slug(
+                &self.repos,
+                crate::content::seo::SeoSlugKind::Product,
+                &db.product_name,
+                own_seo_slug.as_deref(),
+            )
+            .await;
+        }
 
         let affected = self.repos.catalog.product_manage.update_product(&db).await?;
         if affected == 0 {

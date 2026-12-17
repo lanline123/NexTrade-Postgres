@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import ShopCategoryMenu from '@/components/ShopCategoryMenu';
@@ -41,7 +42,7 @@ function ShopProductBlock({ shopId, module }: { shopId: number; module: any }) {
     <div className="shop-decoration__products" style={moduleFrame(module)}>
       <div className="shop-decoration__product-grid">
         {products.map((product) => (
-          <Link key={product.productId} href={`/product/${product.productId}`} className="shop-decoration__product" target="_blank">
+          <Link key={product.productId} href={productHref(product)} className="shop-decoration__product" target="_blank">
             <div className="shop-decoration__product-img"><img src={product.picThumb || product.picUrl || ''} alt={product.productName || ''} loading="lazy" /></div>
             <div className="shop-decoration__product-name">{product.productName}</div>
             <div className="shop-decoration__product-price">{formatDisplayPrice(product.productPrice)}</div>

@@ -441,6 +441,7 @@ pub fn to_history_product_vo(p: &Product, sku_count: i32) -> HistoryProductVO {
         product_type: p.product_type,
         sale_mode: p.sale_mode,
         product_sn: p.product_sn.clone(),
+        seo_identification: p.seo_identification.clone(),
         product_price: p.product_price,
         product_status: p.product_status,
         is_best: p.is_best,

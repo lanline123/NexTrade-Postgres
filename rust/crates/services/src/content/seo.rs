@@ -109,6 +109,89 @@ pub fn dedupe_slug(base: &str, taken: &std::collections::HashSet<String>) -> Str
     }
 }
 
+/// 保存路径自动生成标识的对象类型（商品/分类共用座位）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeoSlugKind {
+    Product,
+    Category,
+}
+
+/// 保存时标识为空 → 按名称自动生成 SEO 标识（原版有）。
+///
+/// 复用批量生成的同一链：含 CJK 先走翻译座位
+/// [`crate::content::translate::translate_text`]，再
+/// `format_english_text` + [`dedupe_slug`] 对全表已占用标识唯一化。
+/// `own_slug` 为更新对象自身原标识：显式清空后重生成时不与自己
+/// 冲突（生成结果与原标识相同则原样保留）。
+///
+/// **失败不阻断保存**：名称为空、翻译失败（未配置/langOn 关闭）、
+/// 格式化为空、已占用集查询失败一律返回 `None`，标识留空，
+/// 后续可由 `batchUpdateProductLink`/`batchUpdateCategoryLink`
+/// 批量补齐。人工已填标识的调用方不得调用本函数（不覆盖人工值；
+/// 改名亦不自动改标识，canonical 301 归一）。
+pub async fn auto_seo_slug(
+    repos: &Repositories,
+    kind: SeoSlugKind,
+    name: &str,
+    own_slug: Option<&str>,
+) -> Option<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let english = if needs_translation(name) {
+        match crate::content::translate::translate_text(repos, "en", name).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!("保存时自动生成SEO标识翻译失败，留空待批量: name={name} err={e}");
+                return None;
+            }
+        }
+    } else {
+        name.to_string()
+    };
+    let base = format_english_text(&english);
+    if base.is_empty() {
+        return None;
+    }
+    let repo = &repos.content.seo;
+    let taken_rows = match kind {
+        SeoSlugKind::Product => repo.existing_product_seo_slugs().await,
+        SeoSlugKind::Category => repo.existing_category_seo_slugs().await,
+    };
+    let mut taken: std::collections::HashSet<String> = match taken_rows {
+        Ok(rows) => rows.into_iter().collect(),
+        Err(e) => {
+            tracing::warn!("保存时自动生成SEO标识查已占用集失败，留空待批量: err={e}");
+            return None;
+        }
+    };
+    if let Some(own) = own_slug.map(str::trim).filter(|s| !s.is_empty()) {
+        taken.remove(own);
+    }
+    Some(dedupe_slug(&base, &taken))
+}
+
+/// 已有标识的唯一化副本（商品复制用）：源标识已被源商品占用，
+/// 副本须落 `-2`/`-3` 后缀，不得与源商品同标识（反查歧义）。
+/// 查询失败返回 `None`（副本标识留空待批量，宁缺勿重）。
+pub async fn unique_product_seo_slug(repos: &Repositories, base: &str) -> Option<String> {
+    let base = base.trim();
+    if base.is_empty() {
+        return None;
+    }
+    match repos.content.seo.existing_product_seo_slugs().await {
+        Ok(rows) => {
+            let taken: std::collections::HashSet<String> = rows.into_iter().collect();
+            Some(dedupe_slug(base, &taken))
+        }
+        Err(e) => {
+            tracing::warn!("商品复制唯一化SEO标识失败，副本标识留空待批量: err={e}");
+            None
+        }
+    }
+}
+
 /// 名称是否含 CJK（不含则可直接格式化为标识，免翻译调用）。
 #[must_use]
 pub fn needs_translation(name: &str) -> bool {

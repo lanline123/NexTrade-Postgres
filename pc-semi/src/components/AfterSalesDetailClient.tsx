@@ -14,6 +14,7 @@
  *
  * 旧源码中「重新申请」由 ENABLE_REAPPLY=false 关闭，未迁移该按钮（缺后端接口）。
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Modal, Toast } from '@douyinfe/semi-ui';
@@ -453,7 +454,7 @@ export default function AfterSalesDetailClient({ id }: { id: number }) {
             {items.length ? items.map((item, index) => (
               <tr key={item.aftersalesItemId || item.orderItemId || index}>
                 <td>
-                  <Link href={item.productId ? `/product/${item.productId}` : '/search'} target="_blank" className="nuxt" title={item.productName || ''}>
+                  <Link href={productHref(item) || '/search'} target="_blank" className="nuxt" title={item.productName || ''}>
                     <img className="pro_pic" src={item.picThumb || ''} alt={item.productName || ''} loading="lazy" />
                     <div className="product-info">
                       <ul>

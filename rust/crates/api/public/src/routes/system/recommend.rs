@@ -173,6 +173,7 @@ mod tests {
             product_id: 1576,
             product_name: "示例商品".to_string(),
             product_sn: "sn0001576".to_string(),
+            seo_identification: Some("sample-product".to_string()),
             product_price: rust_decimal::Decimal::new(45000, 0),
             pic_url: "https://example.com/a.jpg".to_string(),
             pic_thumb: "https://example.com/a_t.jpg".to_string(),

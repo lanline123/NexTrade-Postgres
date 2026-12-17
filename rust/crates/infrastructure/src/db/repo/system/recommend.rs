@@ -18,6 +18,8 @@ pub struct RecommendProductRow {
     pub product_name: String,
     /// 商品货号
     pub product_sn: String,
+    /// SEO 标识
+    pub seo_identification: Option<String>,
     /// 售价
     pub product_price: Decimal,
     /// 主图
@@ -91,7 +93,7 @@ impl RecommendRepository {
             _ => " ORDER BY is_best DESC, click_count DESC, product_id DESC".to_string(),
         };
         let sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT product_id, product_name, product_sn, product_price, pic_url, pic_thumb, \
+            "SELECT product_id, product_name, product_sn, seo_identification, product_price, pic_url, pic_thumb, \
              shop_id, product_type, product_stock, virtual_sales FROM product{where_sql}{order_sql} LIMIT ? OFFSET ?"
         ));
         let mut rq = sqlx::query_as::<_, RecommendProductRow>(&sql);
@@ -189,7 +191,7 @@ impl RecommendRepository {
     ) -> Result<Vec<RecommendProductRow>> {
         let shop = shop_id.filter(|v| *v > 0);
         let mut binds: Vec<i64> = Vec::new();
-        let select_cols = "pr.product_id, pr.product_name, pr.product_sn, pr.product_price, \
+        let select_cols = "pr.product_id, pr.product_name, pr.product_sn, pr.seo_identification, pr.product_price, \
              pr.pic_url, pr.pic_thumb, pr.shop_id, pr.product_type, pr.product_stock, pr.virtual_sales";
         let mut sql = if user_id > 0 {
             binds.push(i64::from(user_id));

@@ -12,6 +12,10 @@ use serde::{Deserialize, Serialize};
 pub struct CategoryTreeNode {
     pub category_id: i32,
     pub category_name: Option<String>,
+    /// SEO 标识（名称链接 slug，与详情 `item.seoIdentification` 同名同口径；
+    /// 为空时前端回退编号链接）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
     pub parent_id: Option<i32>,
     pub sort: Option<i32>,
     pub children: Vec<CategoryTreeNode>,

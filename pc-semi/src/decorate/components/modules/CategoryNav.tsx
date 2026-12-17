@@ -1,5 +1,6 @@
 'use client';
 
+import { categoryHref } from '@/lib/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -213,7 +214,7 @@ export function CategoryNav({ module }: ModuleProps) {
                     style={{ flex: `0 0 calc(100% / ${displayNum})`, maxWidth: `calc(100% / ${displayNum})` }}
                   >
                     <a
-                      href={item.seoLink || `/category/${item.categoryId ?? ''}`}
+                      href={categoryHref(item)}
                       target="_blank"
                       rel="noreferrer"
                       title={item.categoryName || ''}

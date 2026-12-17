@@ -8,6 +8,7 @@
  * 接口：GET  /api/user/user/collectionShop
  *       POST /api/user/user/collectionShop/cancel
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
@@ -172,7 +173,7 @@ export default function CollectShopClient() {
                       <div className="product-list">
                         {visible.length ? (
                           visible.map((product) => (
-                            <Link className="product-card" key={product.productId} href={`/product/${product.productId || ''}`} target="_blank">
+                            <Link className="product-card" key={product.productId} href={productHref(product)} target="_blank">
                               <div className="product-img-wrap">
                                 <img className="image" src={product.picThumb || ''} alt={product.productName || ''} />
                               </div>

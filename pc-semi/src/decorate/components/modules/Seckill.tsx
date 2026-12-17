@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import FormatPrice from '@/components/FormatPrice';
@@ -113,7 +114,7 @@ export function Seckill({ module, initialData }: ModuleProps) {
                   >
                     <div className="item-content">
                       <div className="item-con">
-                        <Link href={product.seoLink || `/product/${product.productId ?? ''}`} target="_blank" className="item-image-a" title={product.productName}>
+                        <Link href={productHref(product)} target="_blank" className="item-image-a" title={product.productName}>
                           <div className="seckill-item-image-wrapper">
                             <div className="item-photo seckill-item-image">
                               <img className="item-image pro_pic" src={product.picUrl || product.picThumb || ''} alt={product.productName || ''} loading="lazy" />
@@ -134,7 +135,7 @@ export function Seckill({ module, initialData }: ModuleProps) {
                             <div className="item-name seckill-item__name" style={{ textAlign: Number(module.textAlign) === 2 ? 'center' : 'left' }}>
                               <Link
                                 className="item-name-a"
-                                href={product.seoLink || `/product/${product.productId ?? ''}`}
+                                href={productHref(product)}
                                 target="_blank"
                               >
                                 {product.productName}

@@ -564,6 +564,8 @@ pub struct HistoryProductVO {
     pub product_type: Option<i32>,
     pub sale_mode: i32,
     pub product_sn: String,
+    /// SEO 标识（名称链接 slug，与详情同名同口径；为空回退编号链接）
+    pub seo_identification: Option<String>,
     pub product_price: Decimal,
     pub product_status: i32,
     pub is_best: i32,

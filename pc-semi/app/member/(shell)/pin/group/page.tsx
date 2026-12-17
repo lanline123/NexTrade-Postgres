@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import type { Metadata } from 'next';
 import { Fragment } from 'react';
 import Link from 'next/link';
@@ -60,7 +61,7 @@ export default async function PinGroupPage({ searchParams }: { searchParams?: { 
                   ，{t('组团采购省')}
                   <span style={{ color: '#ED3B3B', fontSize: '14px' }}>{formatPrice(save)}</span>
                   ，{' '}
-                  <Link href={detail?.productId ? `/product/${detail.productId}` : '/member/pin/list'} style={{ textDecoration: 'underline' }}>
+                  <Link href={productHref(detail) || '/member/pin/list'} style={{ textDecoration: 'underline' }}>
                     {t('查看商品详情')}
                   </Link>
                 </div>

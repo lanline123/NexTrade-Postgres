@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import MemberAuthGuard from '@/components/MemberAuthGuard';
@@ -36,7 +37,7 @@ export default async function GroupInvitePage({ searchParams }: { searchParams?:
   const required = Number(detail?.minGroupNum || 0);
   const remain = Math.max(0, required - joined);
   const joinStatus = Number(detail?.joinStatus ?? 0);
-  const productHref = `/product/${detail?.productId || ''}?grouponPromotionRecordId=${recordId}`;
+  const detailHref = `${productHref(detail)}?grouponPromotionRecordId=${recordId}`;
 
   const placeholders = remain > 0 && joinStatus === 1 ? Array.from({ length: remain }) : [];
 
@@ -225,7 +226,7 @@ export default async function GroupInvitePage({ searchParams }: { searchParams?:
             </div>
             <div className="nav-right">
               {joinStatus === 1 ? (
-                <Link href={productHref} className="el-button el-button--primary" style={{ width: '100%' }}>
+                <Link href={detailHref} className="el-button el-button--primary" style={{ width: '100%' }}>
                   {t('去参团')}
                 </Link>
               ) : (

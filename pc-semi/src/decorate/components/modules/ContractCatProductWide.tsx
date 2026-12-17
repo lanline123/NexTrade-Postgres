@@ -50,7 +50,7 @@ export function ContractCatProductWide({ module, initialData }: ModuleProps) {
             <a
               className="acea-row row-center-wrapper"
               title={titleText}
-              href={urlFormat({ path: 'list', seoLink: module.seoLink, id: categoryId })}
+              href={urlFormat({ path: 'list', seoLink: module.seoLink, seoIdentification: module.seoIdentification, id: categoryId })}
               target="_blank"
               rel="noreferrer"
             >
@@ -93,7 +93,7 @@ export function ContractCatProductWide({ module, initialData }: ModuleProps) {
                       <a
                         className="a-hot"
                         title={item?.categoryName}
-                        href={urlFormat({ path: 'list', seoLink: item?.seoLink, id: item?.categoryId })}
+                        href={urlFormat({ path: 'list', seoLink: item?.seoLink, seoIdentification: item?.seoIdentification, id: item?.categoryId })}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -141,7 +141,7 @@ export function ContractCatProductWide({ module, initialData }: ModuleProps) {
                       title={item.productName}
                       target="_blank"
                       rel="noreferrer"
-                      href={urlFormat({ path: 'product', seoLink: item.seoLink, sn: item.productSn })}
+                      href={urlFormat({ path: 'product', seoLink: item.seoLink, seoIdentification: item.seoIdentification, sn: item.productSn })}
                     >
                       <span className="pro_image_wrap">
                         <img

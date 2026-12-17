@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Checkbox, InputNumber, Modal, Toast } from '@douyinfe/semi-ui';
@@ -1011,13 +1012,13 @@ export default function CheckoutClient({
                           <div className="list flex align-start" key={product.cartId}>
                             <div className="flex align-start">
                               <div className="pic">
-                                <Link href={`/product/${product.productId}`}>
+                                <Link href={productHref(product)}>
                                   <img src={product.picThumb || ''} alt={product.productName || ''} />
                                 </Link>
                               </div>
                               <div className="describe flex flex-column">
                                 <div className="name ellipsis">
-                                  <Link href={`/product/${product.productId}`}>
+                                  <Link href={productHref(product)}>
                                     {percent > 0 ? (
                                       <span className="seckill-item-discount">
                                         <span className="discount-txt">{t('优惠 {percent}%', { percent })}</span>

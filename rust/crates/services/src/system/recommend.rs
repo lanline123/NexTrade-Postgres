@@ -27,6 +27,7 @@ fn to_vo(r: RecommendProductRow) -> RecommendProductVO {
         product_id: r.product_id,
         product_name: r.product_name,
         product_sn: r.product_sn,
+        seo_identification: r.seo_identification,
         product_price: r.product_price,
         pic_url: r.pic_url,
         pic_thumb: r.pic_thumb,

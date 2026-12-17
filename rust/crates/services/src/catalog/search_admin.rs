@@ -151,6 +151,7 @@ impl SearchAdminService {
                         serde_json::to_value(SearchCategoryVO {
                             category_id: c.category_id,
                             category_name: c.category_name,
+                            seo_identification: None,
                             parent_id: c.parent_id,
                             sort_order: c.sort_order,
                         })
@@ -463,6 +464,7 @@ fn to_category_vo(c: &Category) -> SearchCategoryVO {
     SearchCategoryVO {
         category_id: c.category_id,
         category_name: c.category_name.clone(),
+        seo_identification: c.seo_identification.clone(),
         parent_id: c.parent_id,
         sort_order: c.sort_order,
     }
@@ -474,6 +476,7 @@ fn to_product_vo(p: &Product) -> ProductVO {
         product_id: p.product_id,
         product_name: p.product_name.clone(),
         product_sn: p.product_sn.clone(),
+        seo_identification: p.seo_identification.clone(),
         product_price: p.product_price,
         market_price: p.market_price,
         product_stock: p.product_stock,

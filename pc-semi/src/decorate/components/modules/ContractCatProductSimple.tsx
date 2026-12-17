@@ -68,7 +68,7 @@ export function ContractCatProductSimple({ module, initialData }: ModuleProps) {
                 <a
                   className="item"
                   key={item.productId}
-                  href={urlFormat({ path: 'product', seoLink: item.seoLink, sn: item.productSn })}
+                  href={urlFormat({ path: 'product', seoLink: item.seoLink, seoIdentification: item.seoIdentification, sn: item.productSn })}
                   target="_blank"
                   rel="noreferrer"
                 >

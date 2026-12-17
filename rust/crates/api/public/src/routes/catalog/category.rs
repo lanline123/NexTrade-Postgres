@@ -172,6 +172,7 @@ async fn hot_category(State(state): State<PublicState>) -> ApiResult<Vec<Categor
             category_id: c.category_id,
             parent_id: c.parent_id,
             category_name: c.category_name,
+            seo_identification: c.seo_identification,
             sort_order: c.sort_order,
             is_show: c.is_show,
             category_pic: c.category_pic,

@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
@@ -104,7 +105,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
             <div className="dec-pc-product__wrapper">
               <div className="dec-pc-product__list">
                 {products.map((item, index) => {
-                  const href = item.seoLink || `/product/${item.productSn || item.productId || ''}`;
+                  const href = productHref(item);
                   /* 询价口径：all 价格位「询价」+ 按钮换询价入口；partial 最低价起 + 弱标记；none 零变化 */
                   const inqState = resolveInquiryState(item);
                   const gateCopy = cardGateCopy(item as any, item.productPrice, priceAccess, inqState === 'all');

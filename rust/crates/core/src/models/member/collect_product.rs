@@ -51,6 +51,10 @@ pub struct CollectProductVO {
     pub add_time: i32,
     pub product_name: Option<String>,
     pub pic_thumb: Option<String>,
+    /// 商品货号（名称链接 `/product/{seoIdentification}.{productSn}` 组成）
+    pub product_sn: Option<String>,
+    /// SEO 标识（名称链接 slug，与详情同名同口径；为空回退编号链接）
+    pub seo_identification: Option<String>,
 }
 
 /// 秒级时间戳 → `yyyy-MM-dd HH:mm:ss`。

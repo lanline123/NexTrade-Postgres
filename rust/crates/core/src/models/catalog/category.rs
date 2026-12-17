@@ -149,6 +149,9 @@ pub struct CategoryTreeVO {
     pub parent_id: i32,
     /// 对应 `Tree.name`（原 Java 会走多语言翻译，Rust 侧暂未接入翻译域）
     pub category_name: String,
+    /// SEO 标识（名称链接 slug，与详情同名同口径；为空回退编号链接）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
     /// 对应 `Tree.weight`（= `category.sort_order`）
     pub sort_order: i32,
     /// 对应 `Tree.extra.isShow`
@@ -259,6 +262,9 @@ pub struct ProductLookAlsoVO {
     pub product_name: String,
     /// 商品编号
     pub product_sn: String,
+    /// SEO 标识（名称链接 slug，与详情同名同口径；为空回退编号链接）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
     /// 店铺 ID
     pub shop_id: i32,
     /// 首条批发价（批发域未迁移，恒为 `None`）
@@ -320,6 +326,10 @@ pub struct RelateArticleVO {
 pub struct RelateCategoryVO {
     pub category_id: i32,
     pub category_name: String,
+    /// SEO 标识（名称链接 slug，与详情 `item.seoIdentification` 同名同口径；
+    /// 为空时前端回退编号链接）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
     pub parent_id: i32,
     pub sort_order: i32,
     pub is_show: i32,

@@ -17,6 +17,7 @@
  * 3. VO 暂缺 productId/quantity/seoLink：商品链接回落 productSn，数量回落 1。
  */
 
+import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -34,6 +35,7 @@ interface GrouponRecord {
   productName?: string;
   productSn?: string | number;
   seoLink?: string;
+  seoIdentification?: string;
   picThumb?: string;
   quantity?: number;
   grouponPrice?: string | number;
@@ -68,12 +70,9 @@ function money(value: unknown): string {
   return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** 原版 urlFormat({ path: 'product', seoLink, sn })；Rust 商品页按最后一段（点号后为 SN）解析。 */
-function productHref(item: GrouponRecord): string {
-  if (item.seoLink && item.productSn) return `/product/${item.seoLink}.${item.productSn}`;
-  if (item.productSn) return `/product/${item.productSn}`;
-  if (item.productId) return `/product/${item.productId}`;
-  return '/search';
+/** 商品链接走全站统一 productHref（规范形态 /product/{slug}.{sn}），无标识回落 /search。 */
+function grouponProductHref(item: GrouponRecord): string {
+  return productHref(item) || '/search';
 }
 
 export default function MyGrouponClient() {
@@ -162,7 +161,7 @@ export default function MyGrouponClient() {
             const percent = Math.min(100, Math.round((joined / Math.max(1, Number(item.minGroupNum || 1))) * 100));
             const qty = Number(item.quantity || 1);
             const price = item.grouponPrice ?? item.minGrouponPrice ?? 0;
-            const href = productHref(item);
+            const href = grouponProductHref(item);
             const orderHref = item.orderId ? `/member/order/info?id=${item.orderId}` : '';
             return (
               <div className="mgl-card" key={`${recordId}-${index}`}>

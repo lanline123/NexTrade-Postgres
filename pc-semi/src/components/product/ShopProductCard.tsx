@@ -22,6 +22,7 @@
  * 复用的 class：product-card-border-2 / -3 / -4（goodsStyle）、box-radius / image-box-radius（goodsRadioStyle）。
  */
 
+import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
@@ -116,7 +117,7 @@ export function ShopProductCard({
   /* 购买按钮（全站统一共享组件）：读时归一化统一枚举，支持 -1 跟随全局 / 9 圆圈购物车 / 10 自定义图片 */
   const buyBtn = resolveBuyBtnStyle(module.buyBtnStyle, { moduleIcon: module.buyBtnIcon });
 
-  const href = product.seoLink || `/product/${product.productSn || product.productId || ''}`;
+  const href = productHref(product);
   const image = product.picUrl || product.picThumb || '';
   const brief = product.productBrief || product.brief || '';
   const price = splitPrice(product.productPrice ?? product.price);

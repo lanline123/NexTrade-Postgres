@@ -22,6 +22,7 @@
  * - orderNum 无 all 字段：「全部」角标由前端对各状态角标求和兜底（2026-11-22 体检补）
  */
 
+import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -42,6 +43,8 @@ interface OrderItem {
   productId?: number;
   productName?: string;
   productSn?: string;
+  seoLink?: string;
+  seoIdentification?: string;
   picThumb?: string;
   productPicThumb?: string;
   quantity?: number;
@@ -134,8 +137,9 @@ function skuText(sku: OrderItem['skuData']): string {
     .join('；');
 }
 
-function productHref(item: OrderItem, shopId?: number): string {
-  return item.productId ? `/product/${item.productId}${shopId && shopId > 0 ? `?shopId=${shopId}` : ''}` : '/search';
+function orderProductHref(item: OrderItem, shopId?: number): string {
+  const href = productHref(item);
+  return href ? `${href}${shopId && shopId > 0 ? `?shopId=${shopId}` : ''}` : '/search';
 }
 
 // —— 守卫（对齐原版 MemberOrderList.vue / orderPayment.ts / giftCard.ts）——
@@ -499,11 +503,11 @@ export default function MemberOrderList({ initialType }: { initialType?: string 
                   <div className="mol-card__items">
                     {(order.items || []).map((item, index) => (
                       <div key={index} className="mol-item">
-                        <Link title={item.productName} href={productHref(item, order.shopId)} className="mol-item__picwrap" target="_blank">
+                        <Link title={item.productName} href={orderProductHref(item, order.shopId)} className="mol-item__picwrap" target="_blank">
                           <img className="mol-item__pic" src={item.productPicThumb || item.picThumb || ''} alt={item.productName || ''} loading="lazy" />
                         </Link>
                         <div className="mol-item__main">
-                          <Link title={item.productName} href={productHref(item, order.shopId)} className="mol-item__name" target="_blank">
+                          <Link title={item.productName} href={orderProductHref(item, order.shopId)} className="mol-item__name" target="_blank">
                             {Number(order.isPresale) === 1 || order.isPresale === true ? <Tag size="small" color="orange" className="mol-item__tag">{t('预售')}</Tag> : null}
                             {Number(order.joinStatus) === 1 ? <Tag size="small" color="red" className="mol-item__tag">{t('拼团')}</Tag> : null}
                             <span className="mol-item__name-text">{item.productName}</span>
@@ -513,10 +517,10 @@ export default function MemberOrderList({ initialType }: { initialType?: string 
                         <div className="mol-item__right">
                           {isDepositPresaleOrder(order) && index === 0 ? null : (
                             <>
-                              <Link title={item.productName} href={productHref(item)} target="_blank">
+                              <Link title={item.productName} href={orderProductHref(item)} target="_blank">
                                 <span className="mol-item__price">{formatDisplayPriceWithExact(item.price)}</span>
                               </Link>
-                              <Link title={item.productName} href={productHref(item)} target="_blank">
+                              <Link title={item.productName} href={orderProductHref(item)} target="_blank">
                                 <span className="mol-item__qty">×{item.quantity}</span>
                               </Link>
                             </>

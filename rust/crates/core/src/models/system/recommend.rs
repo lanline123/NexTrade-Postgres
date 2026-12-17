@@ -108,6 +108,8 @@ pub struct RecommendProductVO {
     pub product_name: String,
     /// 商品货号
     pub product_sn: String,
+    /// SEO 标识（名称链接 slug，与详情同名同口径；为空回退编号链接）
+    pub seo_identification: Option<String>,
     /// 售价
     pub product_price: rust_decimal::Decimal,
     /// 主图

@@ -1,3 +1,5 @@
+import { productHref } from '@/lib/link';
+
 /**
 * AI 智能客服（PC 客服页）数据类型与解析
 *
@@ -190,6 +192,9 @@ type: string;
 orderId?: number;
 aftersaleId?: number;
 productId?: number;
+productSn?: string;
+seoIdentification?: string;
+seoLink?: string;
 couponId?: number;
 path?: string;
 [key: string]: unknown;
@@ -451,7 +456,7 @@ return link.orderId? `/member/aftersales?orderId=${link.orderId}`: '';
 case 'aftersaleDetail':
 return link.aftersaleId? `/member/aftersales?id=${link.aftersaleId}`: '';
 case 'product':
-return link.productId? `/product/${link.productId}`: '';
+return productHref(link);
 case 'page':
 // 链接选择器 path 只放行站内相对路径，防外链注入
 return typeof link.path === 'string' && link.path.startsWith('/') &&!link.path.startsWith('//')

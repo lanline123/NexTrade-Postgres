@@ -16,6 +16,7 @@
  * 角标口径说明：Tab 角标来自 user/comment/subNum；左侧会员导航角标来自
  * user/order/orderNum.awaitComment——两者都由「已完成且未评价」订单驱动。
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -235,7 +236,7 @@ export default function CommentCenterClient({ initialTab }: { initialTab?: TabKe
                     <div className="mcc-item" key={`${product.productId || productIndex}-${productIndex}`}>
                       <Link
                         className="mcc-item__picwrap"
-                        href={product.productId ? `/product/${product.productId}` : '/search'}
+                        href={productHref(product) || '/search'}
                         target="_blank"
                         title={product.productName || ''}
                       >
@@ -249,7 +250,7 @@ export default function CommentCenterClient({ initialTab }: { initialTab?: TabKe
                       <div className="mcc-item__main">
                         <Link
                           className="mcc-item__name"
-                          href={product.productId ? `/product/${product.productId}` : '/search'}
+                          href={productHref(product) || '/search'}
                           target="_blank"
                         >
                           <span className="mol-item__name-text">{product.productName}</span>

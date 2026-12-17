@@ -122,7 +122,22 @@ impl CatalogService {
     pub async fn create_category(&self, dto: &CategoryDTO) -> Result<i32> {
         self.check_name_unique(dto.category_name.as_deref(), dto.parent_id, None)
             .await?;
-        let entity = to_entity(dto)?;
+        let mut entity = to_entity(dto)?;
+        // SEO 标识为空时按名称自动生成（与 catalog::category 同口径）；
+        // 人工已填不覆盖，翻译失败留空待批量、不阻断保存。
+        if entity
+            .seo_identification
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            entity.seo_identification = crate::content::seo::auto_seo_slug(
+                &self.repos,
+                crate::content::seo::SeoSlugKind::Category,
+                &entity.category_name,
+                None,
+            )
+            .await;
+        }
         self.repos.catalog.category_all.insert_category(&entity).await
     }
 
@@ -137,8 +152,11 @@ impl CatalogService {
             .await?;
         let mut entity = to_entity(dto)?;
         entity.category_id = id;
-        // R9：isShow/isHot 省略保持原状态（to_entity 的默认 1/0 只适用于新建）
-        if dto.is_show.is_none() || dto.is_hot.is_none() {
+        // R9：isShow/isHot 省略保持原状态（to_entity 的默认 1/0 只适用于新建）；
+        // SEO 标识同口径：入参未传（None）保留库中原标识（改名不自动
+        // 改标识），显式清空按名称重生成，人工已填不覆盖。
+        let mut own_seo_slug: Option<String> = None;
+        if dto.is_show.is_none() || dto.is_hot.is_none() || dto.seo_identification.is_none() {
             if let Some(existing) = self.repos.catalog.category_all.find_category(id).await? {
                 if dto.is_show.is_none() {
                     entity.is_show = existing.is_show;
@@ -146,7 +164,33 @@ impl CatalogService {
                 if dto.is_hot.is_none() {
                     entity.is_hot = existing.is_hot;
                 }
+                own_seo_slug = existing.seo_identification.clone();
+                if dto.seo_identification.is_none() {
+                    entity.seo_identification = existing.seo_identification;
+                }
             }
+        }
+        if entity
+            .seo_identification
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            if own_seo_slug.is_none() {
+                own_seo_slug = self
+                    .repos
+                    .catalog
+                    .category_all
+                    .find_category(id)
+                    .await?
+                    .and_then(|c| c.seo_identification);
+            }
+            entity.seo_identification = crate::content::seo::auto_seo_slug(
+                &self.repos,
+                crate::content::seo::SeoSlugKind::Category,
+                &entity.category_name,
+                own_seo_slug.as_deref(),
+            )
+            .await;
         }
         self.repos.catalog.category_all.update_category(&entity).await
     }
@@ -398,6 +442,7 @@ fn build_tree(all: &[Category], parent_id: i32, depth: u32) -> Vec<CategoryTreeN
         .map(|c| CategoryTreeNode {
             category_id: c.category_id,
             category_name: Some(c.category_name.clone()),
+            seo_identification: c.seo_identification.clone(),
             parent_id: Some(c.parent_id),
             sort: Some(c.sort_order),
             children: build_tree(all, c.category_id, depth + 1),

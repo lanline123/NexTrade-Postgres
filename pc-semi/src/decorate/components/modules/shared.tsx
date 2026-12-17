@@ -7,7 +7,7 @@ import { defaultGrouponTier, matchGrouponDetailRow, resolveGrouponTiers } from '
 import { cardGateCopy, hasAccessToken, usePriceAccess } from '@/lib/price-gate';
 import { useAuthGate } from '@/lib/auth-gate';
 import { imageFormat } from '@/lib/image';
-import { urlFormat } from '@/lib/link';
+import { urlFormat, productHref, categoryHref } from '@/lib/link';
 import FormatPrice from '@/components/FormatPrice';
 import type { DecorateModule, PageModule } from '../../types';
 import { imageUrl } from '../common';
@@ -276,8 +276,7 @@ export function firstSkuId(product: any): number | undefined {
 }
 
 export function productDetailHref(product: any): string {
-  const sn = product?.productSn || '';
-  return product?.seoLink || (sn ? `/product/${sn}` : `/product/${product?.productId ?? ''}`);
+  return productHref(product);
 }
 
 /** 售罄口径（旧 PcProductGroup.isSoldOut / PcSeckillLegacy disabled 条件）：
@@ -464,10 +463,23 @@ export interface HeroCatItem {
   entryLink: string;
 }
 
-export function categoryListHref(categoryId: unknown, catFloorId: unknown, seoLink?: unknown): string {
-  const seo = seoLink ? String(seoLink) : '';
-  if (seo) return seo;
-  return `/list?categoryId=${encodeURIComponent(String(categoryId ?? ''))}&pId=${encodeURIComponent(String(catFloorId ?? ''))}`;
+export function categoryListHref(
+  categoryId: unknown,
+  catFloorId: unknown,
+  seoLink?: unknown,
+  seoIdentification?: unknown,
+): string {
+  const fallback = `/list?categoryId=${encodeURIComponent(String(categoryId ?? ''))}&pId=${encodeURIComponent(String(catFloorId ?? ''))}`;
+  const href = categoryHref(
+    {
+      categoryId: categoryId as string | number | null | undefined,
+      seoLink: seoLink ? String(seoLink) : undefined,
+      seoIdentification: seoIdentification ? String(seoIdentification) : undefined,
+    },
+    fallback,
+  );
+  // 带标识走 /category/{slug}，pId（楼层定位）保留透传，搜索页仍消费
+  return href === fallback ? href : `${href}?pId=${encodeURIComponent(String(catFloorId ?? ''))}`;
 }
 
 export function resolveCategoryLink(rawLink: string, fallback: string): string {
@@ -477,7 +489,7 @@ export function resolveCategoryLink(rawLink: string, fallback: string): string {
 }
 
 export function resolveCatNodeHref(cat: any, catFloorId: unknown): string {
-  const fallback = categoryListHref(cat?.categoryId ?? cat?.id, catFloorId, cat?.seoLink);
+  const fallback = categoryListHref(cat?.categoryId ?? cat?.id, catFloorId, cat?.seoLink, cat?.seoIdentification);
   const custom = cat?.categoryLink;
   return custom ? resolveCategoryLink(String(custom), fallback) : fallback;
 }
@@ -489,7 +501,7 @@ export function toHeroCatItem(floor: any, index: number): HeroCatItem | null {
   const catFloorId = floor.catFloorId ?? index;
   const rawNames: any[] = Array.isArray(floor.catFloorNames) ? floor.catFloorNames : [];
   const firstCat = catList[0];
-  const firstFallback = categoryListHref(firstCat?.categoryId ?? firstCat?.id, catFloorId, firstCat?.seoLink);
+  const firstFallback = categoryListHref(firstCat?.categoryId ?? firstCat?.id, catFloorId, firstCat?.seoLink, firstCat?.seoIdentification);
   const nameLinks: HeroCatTitleLink[] = rawNames
     .map((name) => {
       const title = String(name?.categoryTitleName ?? '').trim();
@@ -699,6 +711,7 @@ export interface ProductItem {
   sales?: number | string;
   productSn?: string;
   seoLink?: string;
+  seoIdentification?: string;
   productName?: string;
   productBrief?: string;
   brief?: string;

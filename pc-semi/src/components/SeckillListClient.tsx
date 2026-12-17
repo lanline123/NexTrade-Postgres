@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { SeckillRecord } from '@/lib/api';
@@ -138,7 +139,7 @@ export default function SeckillListClient({ records, total, page, size }: Props)
           const gateCopy = (item as any).priceVisible === false ? gateCopyForPayload((item as any).priceGate) : null;
           return (
             <li className="seckill_mod_product seckill-card" key={`${item.productId}-${item.skuSn || ''}`}>
-              <Link className="seckill-card__link" href={`/product/${item.productId}`} title={item.productName}>
+              <Link className="seckill-card__link" href={productHref(item)} title={item.productName}>
                 <span className="seckill-card__pic">
                   <img src={item.picThumb || item.picUrl || ''} alt={item.productName || ''} loading="lazy" />
                   {borderImage ? <img className="product-style-border" src={borderImage} alt={item.productName || ''} /> : null}
@@ -166,7 +167,7 @@ export default function SeckillListClient({ records, total, page, size }: Props)
                 ) : item.canJoin === false ? (
                   <div className="seckill-card__buy is-disabled" title={item.restrictTip || t('仅限指定会员参与')}>{t('仅限会员')}</div>
                 ) : canBuy ? (
-                  <Link className="seckill-card__buy" href={`/product/${item.productId}`} title={item.productName}>{t('立即抢购')}</Link>
+                  <Link className="seckill-card__buy" href={productHref(item)} title={item.productName}>{t('立即抢购')}</Link>
                 ) : (
                   <div className="seckill-card__buy is-disabled">{t('已抢完')}</div>
                 )}

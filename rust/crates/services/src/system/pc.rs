@@ -209,6 +209,7 @@ impl PcService {
                         pic: c.category_pic.clone(),
                         category_id: c.category_id,
                         category_name: name,
+                        seo_identification: c.seo_identification.clone(),
                         children,
                     }
                 })
@@ -376,6 +377,7 @@ fn build_category_level(
             category_id: r.category_id,
             parent_id: r.parent_id,
             category_name: r.category_name.clone(),
+            seo_identification: r.seo_identification.clone(),
             sort_order: r.sort_order,
             is_show: r.is_show,
             category_pic: r.category_pic.clone(),

@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Checkbox, Modal, Toast } from '@douyinfe/semi-ui';
@@ -47,6 +48,7 @@ interface GiftItem {
   productName?: string;
   productSn?: string;
   seoLink?: string;
+  seoIdentification?: string;
   picUrl?: string;
   picThumb?: string;
   skuData?: Array<{ name?: string; value?: string }>;
@@ -56,6 +58,9 @@ interface GiftItem {
 interface CartItem {
   cartId: number;
   productId?: number;
+  productSn?: string;
+  seoLink?: string;
+  seoIdentification?: string;
   productName?: string;
   picThumb?: string;
   price?: string;
@@ -261,8 +266,8 @@ function cartQuantityMax(item: CartItem): number {
 /** 原版 ProdSwiper.vue 的 PAGE_SIZE：固定每页数量以保证 page 分页稳定 */
 const RECOMMEND_PAGE_SIZE = 12;
 
-function productLink(item: { productId?: number }) {
-  return `/product/${item.productId || ''}`;
+function productLink(item: CartItem) {
+  return productHref(item);
 }
 
 /* ------------------------------------------------------------------
@@ -955,7 +960,7 @@ export default function CartClient() {
                           <Link
                             key={gift.giftId}
                             target="_blank"
-                            href={`/product/${gift.productId || ''}`}
+                            href={productHref(gift)}
                             style={{ textDecoration: 'none' }}
                           >
                             <div className="gift-content-item">

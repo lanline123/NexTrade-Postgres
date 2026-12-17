@@ -11,6 +11,7 @@
  *       POST /api/user/message/del
  *       POST /api/user/message/updateMessageRead（单条已读）
  */
+import { productHref } from '@/lib/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
@@ -51,10 +52,10 @@ export function messageLinkHref(link: MessageItem['link']): string | null {
   const id = Number(link.id ?? link.data?.id);
   if (link.path === 'inquiry') {
     const productId = Number(link.productId);
-    return productId > 0 ? `/product/${productId}` : null;
+    return productId > 0 ? productHref({ productId }) : null;
   }
   if (link.path === 'order' && id > 0) return `/member/order/info?id=${id}`;
-  if (link.path === 'product' && id > 0) return `/product/${id}`;
+  if (link.path === 'product' && id > 0) return productHref({ productId: id });
   return null;
 }
 

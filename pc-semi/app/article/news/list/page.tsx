@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PcHeader from '@/components/PcHeader';
@@ -186,7 +187,7 @@ export default async function ArticleNewsPage({ searchParams }: PageProps) {
                     {relatedProducts.map((product: any) => {
                       const row = (product as any)?.item || {};
                       return (
-                        <Link key={row.productId} className="article-product" href={`/product/${row.productId}`}>
+                        <Link key={row.productId} className="article-product" href={productHref(row)}>
                           <img src={row.picThumb || row.picUrl || ''} alt={row.productName || ''} />
                           <span>{row.productName || ''}</span>
                           <b>{formatPrice(Number(row.productPrice || 0))}</b>

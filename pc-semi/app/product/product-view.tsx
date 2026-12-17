@@ -10,7 +10,7 @@ import { extractProductSnFromSlug, getPcHeader, getProductCoupons, getProductDet
 import { cookies } from 'next/headers';
 import { currencyCodeFrom } from '@/lib/currency';
 import { buildLocaleAlternates } from '@/i18n/locale';
-import { canonicalProductPath, isCanonicalPath } from '@/lib/seo-canonical';
+import { canonicalCategoryPath, canonicalProductPath, isCanonicalPath } from '@/lib/seo-canonical';
 import { resolveRequestLocale, serverDecorateLocaleCode } from '@/i18n/server';
 import { getSeoTemplateSettings, resolveSeoTdk } from '@/lib/seo-template';
 import { withMobileAlternate } from '@/lib/seo-mobile';
@@ -302,7 +302,7 @@ export default async function ProductDetailView({
       '@type': 'ListItem',
       position: breadcrumbItems.length + 1,
       name: crumbCategoryName,
-      item: `${SITE_URL}/list?cat=${categoryId}`,
+      item: `${SITE_URL}${canonicalCategoryPath(categoryId, (item as any)?.categorySeoIdentification) || `/list?cat=${categoryId}`}`,
     });
   }
   breadcrumbItems.push({

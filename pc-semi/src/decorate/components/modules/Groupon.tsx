@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatDisplayPrice, splitDisplayPrice } from '@/lib/currency';
@@ -141,7 +142,7 @@ export function Groupon({ module, initialData }: ModuleProps) {
                   <div className="proditem goods-ad-item" key={item.productId ?? index} style={{ width: decorateGoodsItemWidth(style, goodsPadding) }}>
                     <div className="item-content">
                       <div className="item-con">
-                        <Link href={item.seoLink || `/product/${item.productId ?? ''}`} target="_blank" className="g-item-warp" title={item.productName}>
+                        <Link href={productHref(item)} target="_blank" className="g-item-warp" title={item.productName}>
                           <div className="pic">
                             <div className="groupon-item-image-wrapper">
                               <div className="groupon-item-image" style={{ width: Number(module.cardStyle) === 1 ? '90%' : '100%' }}>

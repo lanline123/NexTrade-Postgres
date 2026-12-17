@@ -13,6 +13,7 @@
  *
  * 本实现：SSR 首屏 + 客户端交互；规格选择复用商详 pds-sku 样式；Semi UI 控件。
  */
+import { productHref } from '@/lib/link';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button, InputNumber, Tag, Toast } from '@douyinfe/semi-ui';
@@ -252,7 +253,7 @@ export default function ExchangeDetailClient({ data }: { data: ExchangeDetailDat
             onClick={() => void submit('cart')}
           >{t('加入购物车')}</Button>
           {productId > 0 ? (
-            <Link className="exchange-detail-link" href={`/product/${productId}`}>{t('查看商品详情')}</Link>
+            <Link className="exchange-detail-link" href={productHref({ productId, productSn: pick(info, ['productSn'], pick(item, ['productSn'], '')), seoIdentification: pick(info, ['seoIdentification'], pick(item, ['seoIdentification'], '')), seoLink: pick(info, ['seoLink'], pick(item, ['seoLink'], '')) })}>{t('查看商品详情')}</Link>
           ) : null}
         </div>
       </div>

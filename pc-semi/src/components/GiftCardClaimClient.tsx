@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { Button, Modal, Toast } from '@douyinfe/semi-ui';
@@ -318,7 +319,7 @@ export default function GiftCardClaimClient({ giftCardSn, isExchange, status }: 
         {products.length ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 16 }}>
             {products.map((product, index) => (
-              <Link key={product.productId || index} href={`/product/${product.productId || ''}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+              <Link key={product.productId || index} href={productHref(product)} style={{ textDecoration: 'none', color: 'inherit' }}>
                 <div style={{ border: '1px solid #ebedf0', borderRadius: 6, overflow: 'hidden' }}>
                   <div style={{ height: 120, background: '#f7f8fa' }}>
                     {product.picUrl ? <img src={product.picUrl} alt={product.productName || ''} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : null}

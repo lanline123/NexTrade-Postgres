@@ -17,6 +17,7 @@
  * 结构：与 CollectProductClient 相同的 .collect-card 卡片（member-pages.scss 全局样式，
  * 本页 wrapper 挂 .mp-collect-product 以复用其作用域），数据字段做精简映射。
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
@@ -33,6 +34,9 @@ const MAX_COLUMNS = 6;
 
 interface HistoryProduct {
   productId: number;
+  productSn?: string;
+  seoLink?: string;
+  seoIdentification?: string;
   productName?: string;
   picThumb?: string;
   productPrice?: string | number;
@@ -188,7 +192,7 @@ export default function BrowsingHistoryClient() {
         <div className="collect-list-content" ref={gridRef} style={gridStyle}>
           {rows.map((item) => {
             const key = String(item.productId);
-            const href = `/product/${item.productId}`;
+            const href = productHref(item);
             const name = item.productName || '';
             const pic = imageUrl(item.picThumb);
             const price = firstNumber(item.price, item.productPrice);

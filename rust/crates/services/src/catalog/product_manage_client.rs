@@ -131,6 +131,27 @@ impl ProductManageClientService {
             .ok_or_else(|| Error::Validation(MSG_PRODUCT_NOT_FOUND.into()))?;
         let next_id = self.repo().max_product_id().await? + 1;
         product.product_sn = format!("{}-copy-{next_id}", product.product_sn);
+        // SEO 标识不得与源商品重复（反查歧义）：已有标识唯一化加
+        // 后缀，为空则按名称自动生成；失败留空待批量。
+        product.seo_identification = match product
+            .seo_identification
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(slug) => {
+                crate::content::seo::unique_product_seo_slug(&self.repos, slug).await
+            }
+            None => {
+                crate::content::seo::auto_seo_slug(
+                    &self.repos,
+                    crate::content::seo::SeoSlugKind::Product,
+                    &product.product_name,
+                    None,
+                )
+                .await
+            }
+        };
         product.add_time = now_secs();
         product.click_count = 0;
         let new_id = self.repo().insert_product(&product).await?;

@@ -127,6 +127,9 @@ pub struct CatFloorCategoryTreeNodeVO {
     pub parent_id: i32,
     /// 对应 `Tree.categoryName`（Java 走多语言翻译，本实现为原文）
     pub category_name: String,
+    /// SEO 标识（名称链接 slug，与详情同名同口径；为空回退编号链接）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
     /// 对应 `Tree.sortOrder`（hutool 的 weight）
     pub sort_order: i32,
     /// 对应 `Tree.extra.isShow`
@@ -155,6 +158,9 @@ pub struct CatFloorCategoryVO {
     pub category_id: i32,
     /// 与 `name` 同值（Java `getCategoryName()`）
     pub category_name: String,
+    /// SEO 标识（名称链接 slug，与详情同名同口径；为空回退编号链接）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
     /// 子分类；Java 仅在「分类为顶级（`parent_id = 0`）且本次请求首次遇到」
     /// 时赋值，否则保持 `null`（**不是空数组**）
     pub children: Option<Vec<CatFloorCategoryTreeNodeVO>>,
@@ -474,6 +480,7 @@ mod tests {
                     pic: "p.png".into(),
                     category_id: 5,
                     category_name: "手机".into(),
+                    seo_identification: Some("mobile-phones".into()),
                     children: None,
                 }],
             }],

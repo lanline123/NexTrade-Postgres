@@ -37,6 +37,8 @@ pub struct ProductRow {
     pub product_id: i32,
     pub product_name: String,
     pub product_sn: String,
+    /// SEO 标识（看了还看/相关排行卡片名称链接）
+    pub seo_identification: Option<String>,
     pub market_price: Decimal,
     pub pic_thumb: String,
     pub pic_url: String,
@@ -478,7 +480,7 @@ impl CategoryRepository {
             .collect::<Vec<_>>()
             .join(",");
         let sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT product_id, product_name, product_sn, market_price, pic_thumb, pic_url, \
+            "SELECT product_id, product_name, product_sn, seo_identification, market_price, pic_thumb, pic_url, \
              shop_id, product_price, category_id, brand_id, sort_order FROM product \
              WHERE category_id IN ({placeholders}) AND is_delete = 0 AND product_status = 1 \
              AND {flag_column} = 1 ORDER BY sort_order ASC LIMIT ?"
@@ -511,7 +513,7 @@ impl CategoryRepository {
             .collect::<Vec<_>>()
             .join(",");
         let sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT product_id, product_name, product_sn, market_price, pic_thumb, pic_url, \
+            "SELECT product_id, product_name, product_sn, seo_identification, market_price, pic_thumb, pic_url, \
              shop_id, product_price, category_id, brand_id, sort_order FROM product \
              WHERE product_id <> ? AND is_delete = 0 AND product_status = 1 \
              AND category_id IN ({placeholders}) \
@@ -536,7 +538,7 @@ impl CategoryRepository {
         limit: u32,
     ) -> Result<Vec<ProductRow>> {
         sqlx::query_as::<_, ProductRow>(
-            "SELECT product_id, product_name, product_sn, market_price, pic_thumb, pic_url, \
+            "SELECT product_id, product_name, product_sn, seo_identification, market_price, pic_thumb, pic_url, \
              shop_id, product_price, category_id, brand_id, sort_order FROM product \
              WHERE product_id <> $1 AND is_delete = 0 AND product_status = 1 AND brand_id = $2 \
              ORDER BY sort_order ASC LIMIT $3",
@@ -559,7 +561,7 @@ impl CategoryRepository {
         limit: u32,
     ) -> Result<Vec<ProductRow>> {
         sqlx::query_as::<_, ProductRow>(
-            "SELECT product_id, product_name, product_sn, market_price, pic_thumb, pic_url, \
+            "SELECT product_id, product_name, product_sn, seo_identification, market_price, pic_thumb, pic_url, \
              shop_id, product_price, category_id, brand_id, sort_order FROM product \
              WHERE product_id <> $1 AND is_delete = 0 AND product_status = 1 AND category_id = $2 \
              ORDER BY sort_order ASC LIMIT $3",

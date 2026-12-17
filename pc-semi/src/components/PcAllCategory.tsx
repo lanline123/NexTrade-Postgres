@@ -9,6 +9,7 @@
  * - 楼层图标：图片 / IconPark 图标（floorIcoFont = iconpark:<name>，FloorIcon 渲染）/ 分类图片
  * - 右侧按当前楼层展示二级分类，随右侧滚动同步左侧高亮
  */
+import { categoryHref } from '@/lib/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Down from '@icon-park/react/es/icons/Down';
@@ -25,6 +26,7 @@ type CatNode = Record<string, any> & {
   categoryPic?: string;
   pic?: string;
   seoLink?: string;
+  seoIdentification?: string;
   children?: CatNode[] | null;
 };
 
@@ -60,14 +62,19 @@ function categoryNameOf(cat?: CatNode | null): string {
   return String(cat?.categoryName ?? cat?.name ?? '').trim();
 }
 
-function buildCategoryUrl(seoLink?: string, categoryId?: string | number, pId?: string | number): string {
+function buildCategoryUrl(
+  seoLink?: string,
+  categoryId?: string | number,
+  pId?: string | number,
+  seoIdentification?: string,
+): string {
   const params = new URLSearchParams();
   if (categoryId !== undefined && categoryId !== '') params.set('categoryId', String(categoryId));
   if (pId !== undefined && pId !== '') params.set('pId', String(pId));
   const query = params.toString();
-  // 带 seoLink 的分类必须走 /category/<seoLink> 兼容路由：/list 下没有 [slug] 路由，
-  // /list/<seoLink> 会落到全局 404 兜底页（2026-11-22 体检修复；当前接口未下发 seoLink 属潜伏）
-  const path = seoLink ? `/category/${seoLink}` : '/list';
+  // 带标识的分类走规范形态 /category/{slug}（categoryHref 统一拆 seoLink/seoIdentification）；
+  // 无标识保持现行 /list?categoryId=…&pId=… 可用形态，不改坏。
+  const path = categoryHref({ categoryId, seoLink, seoIdentification }, '/list');
   return query ? `${path}?${query}` : path;
 }
 
@@ -78,18 +85,18 @@ function formatCustomCategoryLink(link: string): string {
 function resolveCatUrl(cat: CatNode, pId?: string | number): string {
   const categoryLink = String(cat.categoryLink || '').trim();
   if (categoryLink) {
-    if (categoryLink === 'list') return buildCategoryUrl(cat.seoLink, cat.categoryId ?? cat.id, pId);
+    if (categoryLink === 'list') return buildCategoryUrl(cat.seoLink, cat.categoryId ?? cat.id, pId, cat.seoIdentification);
     return formatCustomCategoryLink(categoryLink);
   }
-  return buildCategoryUrl(cat.seoLink, cat.categoryId ?? cat.id, pId);
+  return buildCategoryUrl(cat.seoLink, cat.categoryId ?? cat.id, pId, cat.seoIdentification);
 }
 
 function resolveFloorTitleLink(
   categoryLink: string,
-  payload: { seoLink?: string; categoryId?: string | number; catFloorId?: string | number },
+  payload: { seoLink?: string; seoIdentification?: string; categoryId?: string | number; catFloorId?: string | number },
 ): string {
   const link = String(categoryLink || '').trim();
-  if (!link || link === 'list') return buildCategoryUrl(payload.seoLink, payload.categoryId, payload.catFloorId);
+  if (!link || link === 'list') return buildCategoryUrl(payload.seoLink, payload.categoryId, payload.catFloorId, payload.seoIdentification);
   return formatCustomCategoryLink(link);
 }
 
@@ -149,6 +156,7 @@ export default function PcAllCategory({ isWhite = false }: { isWhite?: boolean }
                       categoryTitleName: String(item.categoryTitleName ?? '').trim(),
                       link: resolveFloorTitleLink(String(item.categoryLink ?? '').trim(), {
                         seoLink,
+                        seoIdentification: firstCat?.seoIdentification,
                         categoryId,
                         catFloorId,
                       }),

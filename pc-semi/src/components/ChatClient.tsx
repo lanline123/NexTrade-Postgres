@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
@@ -742,7 +743,7 @@ export default function ChatClient() {
                   {pendingProduct ? (
                     <div className="info-section">
                       <div className="section-title">{t('咨询商品')}</div>
-                      <a className="product-card" href={`/product/${String(pendingProduct.productId || '')}`} target="_blank" rel="noreferrer">
+                      <a className="product-card" href={productHref(pendingProduct)} target="_blank" rel="noreferrer">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img className="product-img" src={String(pendingProduct.picUrl || '')} alt="" />
                         <div className="product-details">

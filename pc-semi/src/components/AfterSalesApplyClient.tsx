@@ -20,6 +20,7 @@
  *
  * 业务逻辑与请求层保持原样（config / applyData / create 三个接口未动）。
  */
+import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
@@ -34,6 +35,7 @@ interface ApplyItem {
   productSn?: string;
   picThumb?: string;
   seoLink?: string;
+  seoIdentification?: string;
   productSn2?: string;
   price?: number;
   quantity?: number;
@@ -415,7 +417,7 @@ export default function AfterSalesApplyClient({ orderId, itemId }: { orderId: nu
                           <Link
                             className="nuxt"
                             title={item.productName}
-                            href={`/item/${item.seoLink || item.itemId}`}
+                            href={productHref({ productId: item.itemId, productSn: item.productSn, seoIdentification: item.seoIdentification, seoLink: item.seoLink })}
                             target="_blank"
                           >
                             <img className="pro_pic" src={item.picThumb || ''} alt={item.productName || ''} loading="lazy" />

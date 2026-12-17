@@ -1,3 +1,11 @@
+## 2026-12-17 SEO slug 保存自动生成与公开面字段下发（后端）
+
+### 变更
+
+- **保存自动生成**【原版有】：商品/分类创建与更新时 `seo_identification` 为空按名称自动生成（翻译座位 + `format_english_text` + 全表唯一化 `-2`/`-3` 后缀，与既有批量生成同链）；人工已填不覆盖、改名不自动改标识（入参未传保留原值、显式清空按新名重生成），翻译失败不阻断保存、留空待 `batchUpdateProductLink`/`batchUpdateCategoryLink` 批量补齐。商品复制不再与源商品同标识（唯一化后缀，为空自动生成）。
+- **公开面下发 `seoIdentification`**【原版有】：商品列表/搜索 `getProduct`（装修 pcIndex 取品、分类商品、店铺商品列表共用 `ProductVO`）、推荐/猜你喜欢、看了还看/相关排行、收藏/足迹、图搜（`seoLink` 改名称链接）与分类树/热门/相关分类/搜索筛选分类/PC 分类楼层（含子分类树）统一补字段，与详情 `item.seoIdentification` 同名同口径，为空前端回退编号链接。
+- **PC 链接带名 + 编号归一**【原版有】：全站商品链接收敛 `productHref`（`/product/{seoIdentification}.{productSn}`）、分类链接收敛 `categoryHref`（`/category/{slug}`）；middleware 不再小写化 product/item/category 的 slug 段（此前 `/product/SN0000007` 被截成小写 SN 后 500）；编号/错 slug 地址经详情页 308 归一到带名规范形态。
+
 ## 2026-12-17 PC 装修旧链下线：8 独有迁新链、其余删（pc-semi + admin-semi + pc-astryx）
 
 ### 变更

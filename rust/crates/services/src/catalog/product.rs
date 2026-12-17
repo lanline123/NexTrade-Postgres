@@ -114,7 +114,8 @@ impl ProductService {
 
     /// 商品详情（缓存优先，替代原 Java @Cacheable）。
     pub async fn detail(&self, product_id: i32) -> Result<ProductVO> {
-        let key = format!("product:detail:v2:{product_id}");
+        // v3：ProductVO 新增 seoIdentification，旧缓存无此字段须失效
+        let key = format!("product:detail:v3:{product_id}");
 
         let loader = || async {
             let p = self
@@ -274,7 +275,7 @@ impl ProductService {
     /// 失效商品详情缓存（库存变更后调用）。无缓存时为空操作。
     pub async fn invalidate_detail_cache(&self, product_id: i32) {
         if let Some(cache) = &self.cache {
-            let _ = cache.del(&format!("product:detail:v2:{product_id}")).await;
+            let _ = cache.del(&format!("product:detail:v3:{product_id}")).await;
         }
     }
 }
@@ -294,6 +295,7 @@ fn to_vo(p: Product) -> ProductVO {
         product_id: p.product_id,
         product_name: p.product_name,
         product_sn: p.product_sn,
+        seo_identification: p.seo_identification,
         product_price: p.product_price,
         market_price: p.market_price,
         product_stock,

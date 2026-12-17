@@ -21,6 +21,9 @@ export const GUIDE_LOGIN_EXPIRED_MSG = '登录已过期，请重新登录';
 
 export interface GuideCard {
   productId: number;
+  productSn?: string;
+  seoLink?: string;
+  seoIdentification?: string;
   productName: string;
   picUrl?: string;
   picThumb?: string;

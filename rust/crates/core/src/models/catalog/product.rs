@@ -56,6 +56,10 @@ pub struct ProductVO {
     pub product_id: i32,
     pub product_name: String,
     pub product_sn: String,
+    /// SEO 标识（名称链接 slug，与详情 `item.seoIdentification` 同名同口径；
+    /// 为空时前端回退编号链接）
+    #[serde(default)]
+    pub seo_identification: Option<String>,
     pub product_price: Decimal,
     pub market_price: Decimal,
     pub product_stock: i32,

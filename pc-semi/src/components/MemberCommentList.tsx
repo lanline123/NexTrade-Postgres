@@ -11,6 +11,7 @@
  * ⚠️ 保护标记（见 docs/pc-parity-notes.md「现代化保护区」）：本组件是用户指定的
  * Semi 现代化最终形态，请勿在后续轮次中回退为 .mp-comment-card 旧版复刻结构。
  */
+import { productHref } from '@/lib/link';
 import Link from 'next/link';
 import { IconStar, IconStarStroked } from '@douyinfe/semi-icons';
 import { Image, Tag } from '@douyinfe/semi-ui';
@@ -68,7 +69,7 @@ export default function MemberCommentList({ comments }: { comments: MemberCommen
             <div className="mcl-card__head">
               <Link
                 className="mcl-card__product"
-                href={item.productId ? `/product/${item.productId}` : '/search'}
+                href={productHref(item) || '/search'}
                 target="_blank"
                 title={item.productName || ''}
               >

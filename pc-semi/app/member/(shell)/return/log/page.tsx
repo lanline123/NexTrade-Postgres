@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -85,7 +86,7 @@ export default async function ReturnLogPage({ searchParams }: { searchParams?: {
                         {(item.aftersalesItems || []).map((product, productIndex) => {
                           const name = product.productName || '';
                           const skuValue = (product as { skuValue?: string }).skuValue;
-                          const goodsHref = product.productId ? `/product/${product.productId}` : '/search';
+                          const goodsHref = productHref(product) || '/search';
                           return (
                             <div key={`${item.aftersalesId || index}-${productIndex}`}>
                               <Link title={name} href={goodsHref} className="nuxt" target="_blank">

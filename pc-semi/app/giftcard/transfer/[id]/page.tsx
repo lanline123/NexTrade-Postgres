@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PcHeader from '@/components/PcHeader';
@@ -119,13 +120,13 @@ export default async function GiftCardTransferPage({ params }: PageProps) {
                       <div className="pg-giftcard-product-item">
                         <div className="product-item">
                           <div className="product-img">
-                            <Link href={`/product/${product.productId}`} target="_blank">
+                            <Link href={productHref(product)} target="_blank">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img className="img" src={product.picUrl || ''} alt={product.productName || ''} loading="lazy" />
                             </Link>
                           </div>
                           <div className="product-info">
-                            <Link href={`/product/${product.productId}`} target="_blank">
+                            <Link href={productHref(product)} target="_blank">
                               <div className="product-name line1">{product.productName}</div>
                             </Link>
                             <div className="product-price">

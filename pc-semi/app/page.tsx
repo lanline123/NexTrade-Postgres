@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import { ApiUnavailableError, getHomeDecorate, getProducts, probeApiHealth } from '@/lib/api';
 import ApiUnavailablePage from '@/components/ApiUnavailablePage';
 import { formatDisplayPrice } from '@/lib/currency';
@@ -54,7 +55,7 @@ async function LegacyHome() {
   const result = await getProducts({ page: 1, size: 8 }).catch(() => null);
   const products = (result?.records || []) as Array<Record<string, any>>;
   const card = (row: Record<string, any>, index: number) => (
-    <Link className="legacy-home__card" key={`${row.productId || row.productSn || index}`} href={`/product/${row.productId || row.productSn || ''}`}>
+    <Link className="legacy-home__card" key={`${row.productId || row.productSn || index}`} href={productHref(row)}>
       <img src={String(row.picThumb || row.picUrl || '')} alt={String(row.productName || '')} loading="lazy" />
       <strong>{String(row.productName || '')}</strong>
       {/* 价格走全站展示口径（万级缩略）：此前裸 toFixed(2)，大额商品会显示 ¥35000000.00（2026-11-22 体检修复） */}

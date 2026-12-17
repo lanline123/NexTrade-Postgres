@@ -17,6 +17,7 @@
  * 现代化：列表 table → 卡片（.mol-card 同款），弹窗 el-form → Semi Descriptions/Input/RadioGroup，
  * 状态文字 → Semi Tag 语义色。样式复用 .miq 与 .mol 全局类 + 本文件 .moi 补充。
  */
+import { productHref } from '@/lib/link';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Descriptions, Empty, Image, Input, Modal, Pagination, RadioGroup, Radio, Skeleton, Tag, Toast } from '@douyinfe/semi-ui';
@@ -388,7 +389,7 @@ export default function OrderInvoiceClient() {
                     {(item.items || []).map((img, index) => (
                       <Link
                         key={`${img.productId || img.productSn || index}`}
-                        href={`/product/${img.productSn || ''}`}
+                        href={productHref(img)}
                         title={img.productName || ''}
                         target="_blank"
                       >

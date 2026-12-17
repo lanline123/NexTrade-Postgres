@@ -9,6 +9,12 @@
  * - 站内相对路径统一补前导 "/"（补斜杠必须在安全过滤之后，否则带控制字符的串会躲过协议检测）
  */
 
+import {
+  canonicalCategoryPath,
+  canonicalProductPath,
+  normalizeSeoIdentification,
+} from './seo-canonical';
+
 /** 允许出现在装修链接里的协议，其余（javascript:/data:/vbscript: 等）一律拦掉 */
 const SAFE_LINK_PROTOCOL = /^(https?|mailto|tel):$/i;
 
@@ -102,8 +108,148 @@ const resolveSeoPath = (
   return normalizedSeoPath;
 };
 
+/**
+ * 后端 seoLink 形态不统一（各接口历史口径）：可能是裸标识（slug）、
+ * slug.{sn}、/product/{slug}.{sn}、/item/{sn} 完整路径乃至绝对 URL。
+ * 统一拆出 { identification, sn } 后按 canonical 形态重拼，
+ * 不再把 seoLink 原样当 href（裸 slug 原样输出会落到 /{slug} 兜底页）。
+ * 拆不出标识时 identification 为 ''，调用方回落无名规范形态。
+ */
+function parseProductSeoLink(seoLink: string | null | undefined): {
+  identification: string;
+  sn: string;
+  query: string;
+} {
+  const raw = String(seoLink || '').trim();
+  if (!raw) return { identification: '', sn: '', query: '' };
+  let segment = raw;
+  let query = '';
+  if (/^(?:https?:)?\/\//i.test(raw) || raw.startsWith('/')) {
+    const normalized = normalizeSeoPath(raw);
+    const path = normalized.split(/[?#]/)[0];
+    const match = path.match(/^\/(?:product|item)\/(.+?)\/?$/i);
+    if (!match) return { identification: '', sn: '', query: '' };
+    segment = match[1].split('/').filter(Boolean).pop() || '';
+    const queryIndex = normalized.indexOf('?');
+    if (queryIndex >= 0) query = normalized.slice(queryIndex + 1).split('#')[0];
+  }
+  try {
+    segment = decodeURIComponent(segment);
+  } catch {
+    /* 保持原样 */
+  }
+  const dot = segment.lastIndexOf('.');
+  if (dot > 0 && dot < segment.length - 1) {
+    return {
+      identification: normalizeSeoIdentification(segment.slice(0, dot)),
+      sn: segment.slice(dot + 1),
+      query,
+    };
+  }
+  // 纯数字段是 id、含大写的段是 SN 本身（标识恒小写），都不是 slug
+  if (/^\d+$/.test(segment) || segment !== segment.toLowerCase()) {
+    return { identification: '', sn: segment, query };
+  }
+  // 裸标识：整段即 slug（SN 本身由调用方另行提供；与 SN 撞形时在 productHref 内排除）
+  return { identification: normalizeSeoIdentification(segment), sn: '', query };
+}
+
+/**
+ * 分类 seoLink 同理：裸标识、/category/{slug}，或旧形态 /list?categoryId=…、
+ * /search?cat=…（拆出 id 供无标识时拼 /category/{id}）。数字段是 id、不是标识。
+ */
+function parseCategorySeoLink(seoLink: string | null | undefined): {
+  identification: string;
+  id: string;
+} {
+  const raw = String(seoLink || '').trim();
+  if (!raw) return { identification: '', id: '' };
+  let segment = raw;
+  if (/^(?:https?:)?\/\//i.test(raw) || raw.startsWith('/')) {
+    const normalized = normalizeSeoPath(raw);
+    const path = normalized.split(/[?#]/)[0];
+    const match = path.match(/^\/(?:category|list)\/(.+?)\/?$/i);
+    if (!match) {
+      const queryIndex = normalized.indexOf('?');
+      const params = new URLSearchParams(
+        queryIndex >= 0 ? normalized.slice(queryIndex + 1).split('#')[0] : '',
+      );
+      return { identification: '', id: params.get('categoryId') || params.get('cat') || '' };
+    }
+    segment = match[1].split('/').filter(Boolean).pop() || '';
+  }
+  try {
+    segment = decodeURIComponent(segment);
+  } catch {
+    /* 保持原样 */
+  }
+  if (/^\d+$/.test(segment)) return { identification: '', id: segment };
+  return { identification: normalizeSeoIdentification(segment), id: '' };
+}
+
+export interface ProductHrefItem {
+  productId?: string | number | null;
+  productSn?: string | number | null;
+  sn?: string | number | null;
+  seoIdentification?: string | null;
+  seoLink?: string | null;
+}
+
+/**
+ * 全站商品链接统一入口（SEO slug 规范形态，原版有）：
+ * 有 SN → canonicalProductPath（/product/{seoIdentification}.{sn}，无标识 /product/{sn}）；
+ * 无 SN 回落 /product/{productId}（详情页再 301 归一到带名形态）；
+ * 两者皆无返回 ''（与 buildProductPath 空口径一致，调用方自行回落 /search 等）。
+ * seoIdentification 优先，缺失时从 seoLink（裸 slug / slug.sn / 完整路径）拆标识。
+ */
+export function productHref(
+  item: ProductHrefItem | Record<string, any> | null | undefined,
+): string {
+  if (!item) return '';
+  const parsed = parseProductSeoLink(item.seoLink);
+  const sn = String(item.productSn ?? item.sn ?? '').trim() || parsed.sn;
+  let identification = normalizeSeoIdentification(item.seoIdentification) || parsed.identification;
+  // seoLink 恰为 SN 本身（小写形态可通过 slug 校验）时不是标识，避免拼成 /product/{sn小写}.{sn}
+  if (identification && sn && identification === sn.toLowerCase()) identification = '';
+  const basePath = sn
+    ? canonicalProductPath(sn, identification)
+    : item.productId !== undefined && item.productId !== null && item.productId !== ''
+      ? `/product/${item.productId}`
+      : '';
+  // seoLink 完整路径自带的业务 query（skuId/type 等）原样保留
+  return basePath && parsed.query ? `${basePath}?${parsed.query}` : basePath;
+}
+
+export interface CategoryHrefItem {
+  categoryId?: string | number | null;
+  id?: string | number | null;
+  seoIdentification?: string | null;
+  seoLink?: string | null;
+}
+
+/**
+ * 全站分类链接统一入口：有标识 → /category/{seoIdentification}；
+ * 无标识时有 fallback（如现行 /list?categoryId=…、/search?categoryId=…）原样返回，
+ * 不改坏现行可用形态；无 fallback 回落 canonicalCategoryPath（/category/{id}）。
+ */
+export function categoryHref(
+  item: CategoryHrefItem | Record<string, any> | null | undefined,
+  fallback?: string,
+): string {
+  const parsed = parseCategorySeoLink(item?.seoLink);
+  const identification =
+    normalizeSeoIdentification(item?.seoIdentification) || parsed.identification;
+  const categoryId = item?.categoryId ?? item?.id ?? (parsed.id || undefined);
+  if (identification) {
+    return canonicalCategoryPath(categoryId, identification);
+  }
+  if (fallback !== undefined) return fallback;
+  return canonicalCategoryPath(categoryId);
+}
+
 export const buildProductPath = ({
   seoLink,
+  seoIdentification,
   sn,
   skuId,
   type,
@@ -111,28 +257,31 @@ export const buildProductPath = ({
   shopId,
 }: {
   seoLink?: string | null;
+  seoIdentification?: string | null;
   sn?: string | number | null;
   skuId?: string | number | null;
   type?: string | null;
   grouponPromotionRecordId?: string | number | null;
   shopId?: string | number | null;
 }) => {
-  const fallbackPath = sn ? `/item/${sn}` : '';
-  const basePath = resolveSeoPath(seoLink, fallbackPath, { allowedPrefixes: ['/item', '/product'] });
+  // 与 productHref 同口径：规范形态 /product/{slug}.{sn}，不再产出 /item/{sn}
+  const basePath = productHref({ productSn: sn, seoIdentification, seoLink });
   return appendQuery(basePath, { skuId, type, grouponPromotionRecordId, shopId });
 };
 
 export const buildCategoryPath = ({
   seoLink,
+  seoIdentification,
   id,
   pId,
 }: {
   seoLink?: string | null;
+  seoIdentification?: string | null;
   id?: string | number | null;
   pId?: string | number | null;
 }) => {
-  const fallbackPath = id ? `/category/${id}` : '';
-  const basePath = resolveSeoPath(seoLink, fallbackPath, { allowedPrefixes: ['/list', '/category'] });
+  // 与 categoryHref 同口径：有标识 /category/{slug}，无标识 /category/{id}
+  const basePath = categoryHref({ categoryId: id, seoIdentification, seoLink });
   return appendQuery(basePath, { pId });
 };
 
@@ -167,6 +316,7 @@ function resolveUrl(params: string | undefined | null | { path?: string; [key: s
     case 'product':
       return buildProductPath({
         seoLink: params.seoLink as string | null | undefined,
+        seoIdentification: params.seoIdentification as string | null | undefined,
         sn: (params.sn ?? params.id) as string | number | null | undefined,
         skuId: params.skuId as string | number | null | undefined,
         type: params.type as string | null | undefined,
@@ -178,6 +328,7 @@ function resolveUrl(params: string | undefined | null | { path?: string; [key: s
     case 'list':
       return buildCategoryPath({
         seoLink: params.seoLink as string | null | undefined,
+        seoIdentification: params.seoIdentification as string | null | undefined,
         id: params.id as string | number | null | undefined,
         pId: params.pId as string | number | null | undefined,
       });

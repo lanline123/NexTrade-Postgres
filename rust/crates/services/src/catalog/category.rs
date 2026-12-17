@@ -161,7 +161,22 @@ impl CategoryService {
     pub async fn create(&self, dto: &CategoryDTO) -> Result<i32> {
         self.check_name_unique(dto.category_name.as_deref(), dto.parent_id, None)
             .await?;
-        let entity = to_entity(dto)?;
+        let mut entity = to_entity(dto)?;
+        // SEO 标识为空时按名称自动生成（原版有）；人工已填不覆盖，
+        // 翻译失败留空待批量、不阻断保存。
+        if entity
+            .seo_identification
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            entity.seo_identification = crate::content::seo::auto_seo_slug(
+                &self.repos,
+                crate::content::seo::SeoSlugKind::Category,
+                &entity.category_name,
+                None,
+            )
+            .await;
+        }
         self.repo().insert_category(&entity).await
     }
 
@@ -174,6 +189,30 @@ impl CategoryService {
             .await?;
         let mut entity = to_entity(dto)?;
         entity.category_id = id;
+        // SEO 标识口径（原版有）：入参未传（None）保留库中原标识
+        // （改名不自动改标识）；显式清空（空串）按名称重生成且不与
+        // 自身原标识冲突；人工已填不覆盖；翻译失败留空待批量。
+        let own_seo_slug = self
+            .repo()
+            .find_category(id)
+            .await?
+            .and_then(|c| c.seo_identification);
+        if dto.seo_identification.is_none() {
+            entity.seo_identification = own_seo_slug.clone();
+        }
+        if entity
+            .seo_identification
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            entity.seo_identification = crate::content::seo::auto_seo_slug(
+                &self.repos,
+                crate::content::seo::SeoSlugKind::Category,
+                &entity.category_name,
+                own_seo_slug.as_deref(),
+            )
+            .await;
+        }
         let _ = self.repo().update_category(&entity).await?;
         Ok(())
     }
@@ -583,6 +622,7 @@ impl CategoryService {
                     product_id: p.product_id,
                     product_name: p.product_name.clone(),
                     product_sn: p.product_sn.clone(),
+                    seo_identification: p.seo_identification.clone(),
                     shop_id: p.shop_id,
                     // 批发首价：买家等级口径回填（见上方 wholesale_map）；
                     // moq 簇三字段无现网消费方，维持 null 不在本批口径内
@@ -717,6 +757,7 @@ fn to_relate_category(c: &Category) -> RelateCategoryVO {
     RelateCategoryVO {
         category_id: c.category_id,
         category_name: c.category_name.clone(),
+        seo_identification: c.seo_identification.clone(),
         parent_id: c.parent_id,
         sort_order: c.sort_order,
         is_show: c.is_show,
@@ -741,6 +782,7 @@ fn build_tree(rows: &[RepoCategoryRow], parent_id: i32, depth: u32) -> Vec<Categ
             category_id: r.category_id,
             parent_id: r.parent_id,
             category_name: r.category_name.clone(),
+            seo_identification: r.seo_identification.clone(),
             sort_order: r.sort_order,
             is_show: r.is_show,
             category_pic: r.category_pic.clone(),
@@ -809,6 +851,7 @@ fn build_parent_tree(
                 category_id: c.category_id,
                 parent_id: c.parent_id,
                 category_name: c.category_name.clone(),
+                seo_identification: c.seo_identification.clone(),
                 sort_order: c.sort_order,
                 is_show: c.is_show,
                 category_pic: c.category_pic.clone(),
@@ -887,6 +930,7 @@ mod tests {
             category_id: id,
             parent_id: parent,
             category_name: format!("n{id}"),
+            seo_identification: None,
             sort_order: 0,
             is_show: 1,
             category_pic: String::new(),

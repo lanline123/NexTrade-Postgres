@@ -22,6 +22,7 @@
  *         （本站在售为零售口径，价格统一取 productPrice）。
  */
 
+import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -57,6 +58,8 @@ export interface ProductCardItem {
   virtualSales?: number | string;
   isSeckill?: number | string;
   productSn?: string;
+  seoLink?: string;
+  seoIdentification?: string;
   shopId?: number | string;
   shop?: { shopTitle?: string };
   shopName?: string;
@@ -105,7 +108,7 @@ interface ProductCardProps {
 
 /** 复刻 components/format/Price.vue 的 ￥ / 整数 / 小数 三段结构 */
 function productLink(product: ProductCardItem): string {
-  return `/product/${product.productId || ''}`;
+  return productHref(product);
 }
 
 /**

@@ -1,5 +1,6 @@
 'use client';
 
+import { categoryHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import { FLAT_FRAME, linkHref } from '../contract';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +56,7 @@ export function ContractCategoryHot({ module }: ModuleProps) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${rowNum}, minmax(0, 1fr))`, gap: 12 }}>
         {filtered.map((category: any, index: number) => (
-          <a key={category.categoryId || index} href={`/search?categoryId=${category.categoryId || ''}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '8px 4px', textAlign: 'center' }}>
+          <a key={category.categoryId || index} href={categoryHref(category, `/search?categoryId=${category.categoryId || ''}`)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '8px 4px', textAlign: 'center' }}>
             <img src={category.categoryPic || category.picUrl || category.picThumb || ''} alt={category.categoryName || ''} style={{ width: 48, height: 48, objectFit: 'contain', background: module.imageBackgroundColor || 'transparent', borderRadius: 8 }} />
             <span style={{ fontSize: 14, color: '#333' }}>{category.categoryName || t('分类')}</span>
           </a>

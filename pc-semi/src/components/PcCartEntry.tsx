@@ -20,6 +20,7 @@ interface CartProduct {
   productId?: number;
   productSn?: string | number;
   seoLink?: string | null;
+  seoIdentification?: string | null;
   productName?: string;
   price?: number | string;
   quantity?: number | string;
@@ -32,7 +33,7 @@ function pickPic(product: CartProduct): string {
 }
 
 function productHref(product: CartProduct): string {
-  return buildProductPath({ seoLink: product.seoLink, sn: product.productSn ?? product.productId });
+  return buildProductPath({ seoLink: product.seoLink, seoIdentification: product.seoIdentification, sn: product.productSn ?? product.productId });
 }
 
 export default function PcCartEntry({

@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, InputNumber, Modal, Tag, Toast } from '@douyinfe/semi-ui';
@@ -2260,7 +2261,7 @@ export default function ProductDetailClient({
       <div className="pds-rail__card">
         <h3>{t('同店推荐')}</h3>
         {recommend.length ? recommend.slice(0, 5).map((row, index) => (
-          <Link className="pds-rail__item" key={index} href={`/product/${pickNumber(row, ['productId', 'product_id'], 0)}`}>
+          <Link className="pds-rail__item" key={index} href={productHref({ productId: pickNumber(row, ['productId', 'product_id'], 0), productSn: pickString(row, ['productSn', 'product_sn']), seoIdentification: pickString(row, ['seoIdentification', 'seo_identification']), seoLink: pickString(row, ['seoLink', 'seo_link']) })}>
             <img src={pickString(row, ['picThumb', 'pic_thumb', 'picUrl', 'pic_url'])} alt="" />
             <span>{pickString(row, ['productName', 'product_name'])}</span>
             <b>{formatDisplayPrice(pick(row, ['productPrice', 'product_price'], 0))}</b>

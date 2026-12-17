@@ -1,5 +1,6 @@
 'use client';
 
+import { productHref } from '@/lib/link';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -75,7 +76,7 @@ export default function ShopProductList({ products }: { products: ListingProduct
             return (
               <div className="product-item" key={product.productId}>
                 <div className="product-img">
-                  <Link href={`/product/${product.productId || ''}`} target="_blank">
+                  <Link href={productHref(product)} target="_blank">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={product.picThumb || product.picUrl || ''} alt={product.productName || ''} loading="lazy" />
                   </Link>

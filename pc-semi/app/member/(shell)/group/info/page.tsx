@@ -1,3 +1,4 @@
+import { productHref } from '@/lib/link';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import GrouponDetailActions from '@/components/GrouponDetailActions';
@@ -107,7 +108,7 @@ export default async function GrouponInfoPage({ searchParams }: { searchParams?:
           canInvite={remain > 0 && joinStatus !== 2}
           orderId={detail.orderId ? Number(detail.orderId) : undefined}
         />
-        <Link href={`/product/${detail.productId || ''}`}>{t('去参团')}</Link>
+        <Link href={productHref(detail)}>{t('去参团')}</Link>
         <Link href="/member/group">{t('我的拼团')}</Link>
         {detail.shopId ? <Link href={`/shop/${detail.shopId}`}>{t('进店逛逛')}</Link> : null}
       </div>

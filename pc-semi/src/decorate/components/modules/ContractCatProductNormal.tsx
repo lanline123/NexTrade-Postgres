@@ -45,7 +45,7 @@ export function ContractCatProductNormal({ module }: ModuleProps) {
           <h4 className="acea-row row-middle">
             <a
               title={titleText}
-              href={urlFormat({ path: 'list', seoLink: module.seoLink, id: module.categoryId })}
+              href={urlFormat({ path: 'list', seoLink: module.seoLink, seoIdentification: module.seoIdentification, id: module.categoryId })}
               target="_blank"
               rel="noreferrer"
             >
@@ -58,7 +58,7 @@ export function ContractCatProductNormal({ module }: ModuleProps) {
               {childCategoryList.slice(0, 6).map((item: any, index2: number) => (
                 <li key={index2}>
                   <a
-                    href={urlFormat({ path: 'list', seoLink: item?.seoLink, id: item?.categoryId })}
+                    href={urlFormat({ path: 'list', seoLink: item?.seoLink, seoIdentification: item?.seoIdentification, id: item?.categoryId })}
                     title={item?.categoryName}
                     target="_blank"
                     rel="noreferrer"

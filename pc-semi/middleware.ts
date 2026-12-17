@@ -125,12 +125,40 @@ async function serveVerifyFile(pathname: string): Promise<NextResponse | null> {
   return null;
 }
 
+/**
+ * 大小写归一化目标路径：/product/、/item/、/category/ 之后的 slug 段
+ * 大小写敏感（productSn 如 SN0000007 小写化后后端查不到、详情 500；
+ * seoIdentification 亦按原样解析），该段及其后一律保留原样，
+ * 只小写化语言前缀与路由前缀本身（/EN/Product/SN0000007 → /en/product/SN0000007）。
+ * 非 slug 路由保持全路径小写化（旧驼峰链接归一）。
+ */
+const SLUG_ROUTE_PREFIXES = new Set(['product', 'item', 'category']);
+
+function lowerCasePathPreservingSlug(pathname: string): string {
+  const segments = pathname.split('/');
+  // segments[0] 恒为 ''（前导斜杠）；slug 路由段位置：无语言前缀时为 1，
+  // 带已登记语言前缀（/en/...）时为 2。
+  let slugRouteIndex = 1;
+  if (!SLUG_ROUTE_PREFIXES.has((segments[1] || '').toLowerCase())) {
+    const { locale } = splitLocalePrefix(pathname);
+    if (locale && SLUG_ROUTE_PREFIXES.has((segments[2] || '').toLowerCase())) {
+      slugRouteIndex = 2;
+    } else {
+      return pathname.toLowerCase();
+    }
+  }
+  const prefix = segments.slice(0, slugRouteIndex + 1).join('/').toLowerCase();
+  const rest = segments.slice(slugRouteIndex + 1).join('/');
+  return rest ? `${prefix}/${rest}` : prefix;
+}
+
 export async function middleware(request: NextRequest) {
   const middlewareStartedAt = performance.now();
   const { pathname, search } = request.nextUrl;
 
   // 1) 大小写归一化：只在实际存在大写字母时跳，目标就是小写路径本身，绝不会自指。
-  const lowerPath = pathname.toLowerCase();
+  //    slug 路由（/product//item//category/）的 slug 段保大小写，见上。
+  const lowerPath = lowerCasePathPreservingSlug(pathname);
   if (pathname !== lowerPath) {
     return NextResponse.redirect(externalUrl(request, lowerPath, search), 308);
   }
