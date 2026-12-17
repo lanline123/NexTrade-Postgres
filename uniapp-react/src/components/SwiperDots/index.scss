@@ -5,6 +5,13 @@
     position: relative;
 }
 
+/* Taro H5 的 Swiper 会在内部保留 .swiper-pagination 节点；部分模块从 SwiperJS
+ * 迁来的旧样式会重新显示它，造成自绘 SwiperDots 之外多出一组左下角指示器。
+ * 所有使用自绘指示器的容器统一关闭原生分页。 */
+.swiper-dots-anchor .swiper-pagination {
+    display: none !important;
+}
+
 .swiper-dots {
     position: absolute;
     left: 0;

@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SwiperDots from "./index";
+// @ts-expect-error Vitest 的 ?inline 资源在测试环境由 Vite 提供类型处理
+import dotsCss from "./index.scss?inline";
 
 vi.mock("@tarojs/components", async () => {
     const { forwardRef } = await import("react");
@@ -13,7 +15,11 @@ vi.mock("@tarojs/components", async () => {
     };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    document.getElementById("swiper-dots-test-style")?.remove();
+    document.body.replaceChildren();
+});
 
 describe("SwiperDots", () => {
     it("样式一使用 default 横条并拉长当前项", () => {
@@ -56,5 +62,17 @@ describe("SwiperDots", () => {
         expect(root.classList.contains("swiper-dots--default")).toBe(true);
         fireEvent.click(root.querySelectorAll(".swiper-dots__dot")[1]);
         expect(onSelect).toHaveBeenCalledWith(1);
+    });
+
+    it("隐藏 Taro Swiper 内部残留分页，避免自绘指示器之外多出一组", () => {
+        const style = document.createElement("style");
+        style.id = "swiper-dots-test-style";
+        style.textContent = dotsCss;
+        document.head.appendChild(style);
+        document.body.innerHTML = `
+            <div class="swiper-dots-anchor">
+                <div class="swiper-pagination swiper-pagination-bullets"></div>
+            </div>`;
+        expect(getComputedStyle(document.querySelector(".swiper-pagination")!).display).toBe("none");
     });
 });
