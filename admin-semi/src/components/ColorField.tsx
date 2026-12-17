@@ -1,17 +1,13 @@
 /**
- * 颜色字段外壳（共享）：「重置」文字链 + AlphaColorInput 色块触发器。
- *
- * 芯（取色弹层）一直是共享的 components/AlphaColorInput.tsx，但外壳此前两端各写一份：
- * PC 在 PcDecorateEditor.tsx 的字段渲染器内（color / colorPair），
- * H5 在 decorateEditorH5/shared/settingWidgets.tsx 的 ColorField 内（.dec-color-* 类）。
- * 本文件收敛单色（ColorField）与双色对（ColorPairField）两种外壳：
- * 类名沿用 .dec-color-group/.dec-color-button/.dec-color-reset/.dec-color-trigger/
- * .dec-color-group--dual/.dec-color-sep（PC 样式在 pages/decorate-editor.css，
- * H5 样式在 decorateEditorH5 的 decorate.css/editor.less，两端同名同义）。
- * 2026-11-15 收尾批次：PC 字段渲染器的 color/colorPair 与 H5 styleEdits 的
- * 背景渐变双色对均已改引本文件，两端不再各存一份外壳实现。
+ * 颜色字段外壳（共享）：单色走 H5 .ad-color 形态（色块 + 色值文字 + 重置图标靠右），
+ * 双色对走 .dec-color-group--dual（重置文字链 + 两颗色块）。
+ * 芯（取色弹层）为共享 components/AlphaColorInput.tsx；单色外壳此前 PC 是
+ * 「重置文字链 + 色块靠右、无色值」、H5 是 .ad-color，两套并存，2026-12-18
+ * 收敛为本文件一份，H5 InspectorFields.ColorField 与 PC 字段渲染器共用。
+ * .ad-color 样式在 components/decorate/inspector.css（两端面板根 .ad-inspector）。
  */
 import AlphaColorInput from './AlphaColorInput';
+import { IconRefresh2 } from '@douyinfe/semi-icons';
 import { useI18n } from '../i18n';
 
 export default function ColorField({
@@ -19,28 +15,35 @@ export default function ColorField({
   onChange,
   resetValue = '',
   allowEmpty = true,
+  label = '',
 }: {
   /** 当前颜色值（空串 = 跟随主题/未设置） */
   value: string;
   onChange: (value: string) => void;
-  /** 点「重置」时回到的值，默认空串 */
+  /** 点重置图标时回到的值，默认空串 */
   resetValue?: string;
-  /** 是否显示「重置」链（原版 showDecColorReset 口径） */
+  /** 是否显示重置图标（原版 showDecColorReset 口径） */
   allowEmpty?: boolean;
+  /** 字段名（重置按钮无障碍标签用） */
+  label?: string;
 }) {
   const { t } = useI18n();
   return (
-    <div className="dec-color-group">
-      <div className="dec-color-button">
-        {allowEmpty ? (
-          <a className="dec-color-reset" onClick={() => onChange(resetValue)}>
-            {t('重置')}
-          </a>
-        ) : null}
-        <span className="dec-color-trigger">
-          <AlphaColorInput value={value} onChange={onChange} />
-        </span>
-      </div>
+    <div className="ad-color">
+      <AlphaColorInput value={value} onChange={onChange} />
+      <span>{value || t('默认')}</span>
+      {allowEmpty && (
+        <button
+          type="button"
+          className="ad-reset"
+          disabled={value === resetValue}
+          aria-label={t('重置') + (label ? t(label) : '')}
+          title={t('重置')}
+          onClick={() => onChange(resetValue)}
+        >
+          <IconRefresh2 size="small" />
+        </button>
+      )}
     </div>
   );
 }

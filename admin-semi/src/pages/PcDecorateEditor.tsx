@@ -5100,12 +5100,13 @@ function FieldControl({
       );
     }
     case 'color':
-      // 单色外壳走共享 components/ColorField（重置链 + AlphaColorInput；重置值口径不变）
+      // 单色外壳走共享 components/ColorField 的 H5 .ad-color 形态（色块+色值+重置图标；重置值口径不变）
       return (
         <SharedColorField
           value={String(value ?? (field.key.startsWith('groupTitle.') || field.key.startsWith('productColor.') ? field.resetValue : '') ?? '')}
           onChange={(v) => set(v)}
           resetValue={String(field.resetValue ?? '')}
+          label={field.label}
         />
       );
     case 'picList': {

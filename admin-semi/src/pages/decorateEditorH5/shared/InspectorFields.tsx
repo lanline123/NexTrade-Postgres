@@ -1,6 +1,5 @@
 import { ChoiceGroup } from "./ChoiceGroup";
 import { InputNumber, Slider, Switch } from "@douyinfe/semi-ui";
-import { IconRefresh2 } from "@douyinfe/semi-icons";
 import { useI18n } from "../../../i18n";
 import { defaultFrame, defaultTitle } from "../contract/sharedDefaults";
 import {
@@ -8,7 +7,7 @@ import {
     SettingRow, TextField
 } from "./settingWidgets";
 import { TemplatePictogram } from "./templateIcon";
-import AlphaColorInput from "../../../components/AlphaColorInput";
+import SharedColorField from "../../../components/ColorField";
 
 type Data = Record<string, any>;
 type Props = { data: Data; onChange: (patch: Data) => void };
@@ -33,18 +32,11 @@ export function Choices({ data, onChange, field, label, options, icons }: Props 
 export function ColorField({ data, onChange, field, label, resetValue = "", allowEmpty = true }: Props & {
     field: string; label: string; resetValue?: string; allowEmpty?: boolean;
 }) {
-    const { t } = useI18n();
     const value = String(data[field] ?? "");
     return (
         <SettingRow label={label}>
-            <div className="ad-color">
-                <AlphaColorInput value={value} onChange={color => onChange({ [field]: color })} />
-                <span>{value || t("默认")}</span>
-                {allowEmpty && <button type="button" className="ad-reset" disabled={value === resetValue}
-                    aria-label={t("重置") + t(label)} title={t("重置")} onClick={() => onChange({ [field]: resetValue })}>
-                    <IconRefresh2 size="small" />
-                </button>}
-            </div>
+            <SharedColorField value={value} label={label} resetValue={resetValue} allowEmpty={allowEmpty}
+                onChange={color => onChange({ [field]: color })} />
         </SettingRow>
     );
 }
