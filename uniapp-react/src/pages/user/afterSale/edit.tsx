@@ -628,7 +628,7 @@ export default function AfterSaleEdit() {
                                 <View className="form-row-label">{t("单独退运费")}</View>
                                 <View className="form-item-content">
                                     <Text className="form-item-text">
-                                        {t("可退运费额度")} {shippingCap.toFixed(2)}，{t("商家人工审核，可调低不可调高")}
+                                        {t("可退运费额度")} <FormatPrice base showText={false} currencyFormat={false} priceData={shippingCap} />，{t("商家人工审核，可调低不可调高")}
                                     </Text>
                                 </View>
                             </View>

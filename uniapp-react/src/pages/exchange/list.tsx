@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import { View } from "@tarojs/components";
 import Taro, { usePullDownRefresh } from "@tarojs/taro";
 
@@ -135,12 +136,12 @@ export default function ExchangeList() {
                                                 <View className="coupon-face">
                                                     <View className="coupon-face-money">
                                                         {Number(item.couponMoney || 0) > 0
-                                                            ? `¥${Number(item.couponMoney)}`
+                                                            ? <FormatPrice base showText={false} priceData={Number(item.couponMoney)} />
                                                             : t("折扣券")}
                                                     </View>
                                                     <View className="coupon-face-threshold">
                                                         {Number(item.minOrderAmount || 0) > 0
-                                                            ? `${t("满")}¥${Number(item.minOrderAmount)}${t("可用")}`
+                                                            ? <>{t("满")}<FormatPrice base showText={false} priceData={Number(item.minOrderAmount)} />{t("可用")}</>
                                                             : t("无门槛")}
                                                     </View>
                                                 </View>

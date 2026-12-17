@@ -5,6 +5,7 @@ import Taro, { useDidShow, usePullDownRefresh } from "@tarojs/taro";
 
 import { riderMyList, riderRemoveCancelled, type DeliveryOrderRow } from "@/api/rider/rider";
 import { t } from "@/utils/i18n";
+import FormatPrice from "@/components/format-price/FormatPrice";
 
 import { DELIVERY_STATUS_TEXT, fmtTime } from "./location";
 
@@ -96,11 +97,11 @@ export default function RiderOrders() {
                         <Text className="rider-sub">
                             {row.consignee} · {fmtTime(row.createTime)}
                         </Text>
-                        <Text className="rider-amount">¥{Number(row.orderAmount || 0).toFixed(2)}</Text>
+                        <Text className="rider-amount"><FormatPrice base showText={false} priceData={Number(row.orderAmount || 0)} /></Text>
                     </View>
                     {row.status === 40 && Number(row.serviceFee || 0) > 0 ? (
                         <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>
-                            {t("服务费")} ¥{Number(row.serviceFee).toFixed(2)} {t("已入账")}
+                            {t("服务费")} <FormatPrice base showText={false} priceData={Number(row.serviceFee)} /> {t("已入账")}
                         </View>
                     ) : null}
                     {row.status === 50 ? (

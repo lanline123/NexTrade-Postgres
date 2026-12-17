@@ -5,6 +5,7 @@ import Taro, { useRouter } from "@tarojs/taro";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { getCustomerDetail, updateCustomerRemark } from "@/api/salesman/salesmanCenter";
@@ -39,7 +40,6 @@ export default function CustomerDetailPage() {
     const [remarkDraft, setRemarkDraft] = useState("");
 
     const showAmountTip = () => setShowAmountTipPopup(true);
-    const money = (value?: number) => Number(value || 0).toFixed(2);
     const formatMinute = (value?: string | null) => (value ? value.replace(/:\d{2}(?=\s*$)/, "") : "");
 
     const openRemarkEditor = () => {
@@ -144,7 +144,7 @@ export default function CustomerDetailPage() {
                                 <View>{t("订单数量")}</View>
                             </View>
                             <View className="stat">
-                                <Text>{money(detail.orderAmount)}</Text>
+                                <Text><FormatPrice base showText={false} currencyFormat={false} priceData={detail.orderAmount || 0} /></Text>
                                 <View className="stat-label">
                                     {t("成交金额（元）")}
                                     <Text className="question-icon" onClick={showAmountTip}>
@@ -153,7 +153,7 @@ export default function CustomerDetailPage() {
                                 </View>
                             </View>
                             <View className="stat">
-                                <Text>{money(detail.averageOrderAmount)}</Text>
+                                <Text><FormatPrice base showText={false} currencyFormat={false} priceData={detail.averageOrderAmount || 0} /></Text>
                                 <View>{t("客单价（元）")}</View>
                             </View>
                             <View className="stat">

@@ -710,7 +710,7 @@ export default function AiGuide() {
                     <Text className="guide-refundcard__text">{refundCard.text}</Text>
                     {refundCard.refundAmount ? (
                         <Text className="guide-refundcard__amount">
-                            {t("预估可退")} ¥{refundCard.refundAmount}
+                            {t("预估可退")} <FormatPrice base showText={false} priceData={refundCard.refundAmount} />
                         </Text>
                     ) : null}
                     <View className="guide-refundcard__actions">

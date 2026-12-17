@@ -3,6 +3,7 @@ import { Image, Text, View } from "@tarojs/components";
 import Taro, { usePullDownRefresh, useReachBottom } from "@tarojs/taro";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import LoadingBox from "@/components/loading-box";
 import TigNavbar from "@/components/tig/tig-navbar/TigNavbar";
 import { getMyGiftCards } from "@/api/giftCard/giftCard";
@@ -134,7 +135,7 @@ export default function MyGiftCards() {
                                 </View>
                                 <View className="card-sub">
                                     {card.groupType === 1
-                                        ? `${t("面额")} ¥${card.faceAmount ?? "-"} · ${t("余额")} ¥${card.balance ?? "-"}`
+                                        ? <>{t("面额")} {card.faceAmount != null ? <FormatPrice base showText={false} priceData={card.faceAmount} /> : "-"} · {t("余额")} {card.balance != null ? <FormatPrice base showText={false} priceData={card.balance} /> : "-"}</>
                                         : t("兑换卡")}
                                     {" · "}
                                     {card.sourceText}

@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import { redirect } from "@/utils";
 import { imageFormat } from "@/utils/format";
 import { handleLogin } from "@/utils/handleLogin";
@@ -44,12 +46,6 @@ const safeT = (val: unknown, fallback = "") => {
     return fallback;
 };
 
-const formatMoney = (value: number | string): string => {
-    const num = typeof value === "string" ? parseFloat(value) : value;
-    if (isNaN(num)) return "0.00";
-    return num.toFixed(2);
-};
-
 /** 我的钱包 V2（自旧 pages/member/components/decorate/myWalletV2/index.vue 移植） */
 export default function MyWalletV2({ data = {} }: { data: MyWalletV2Data }) {
     const token = useUserStore((s) => s.token);
@@ -69,11 +65,11 @@ export default function MyWalletV2({ data = {} }: { data: MyWalletV2Data }) {
         boxPaddingBottom: 0
     });
 
-    const getItemValue = (key: string): string | number => {
+    const getItemValue = (key: string): ReactNode => {
         if (!isLoggedIn) return "";
         switch (key) {
             case "balance":
-                return formatMoney(userInfo.totalBalance || userInfo.balance || 0);
+                return <FormatPrice base showText={false} currencyFormat={false} priceData={userInfo.totalBalance || userInfo.balance || 0} />;
             case "coupon":
                 return userInfo.coupon || 0;
             case "collect":

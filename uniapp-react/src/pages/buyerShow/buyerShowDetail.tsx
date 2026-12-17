@@ -4,6 +4,7 @@ import { Image, Input, ScrollView, Swiper, SwiperItem, Text, Video, View } from 
 import Taro, { useDidHide, useLoad, useUnload } from "@tarojs/taro";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigLoadingPage from "@/components/tig/tig-loadingpage";
@@ -526,7 +527,7 @@ export default function BuyerShowDetail() {
                                     </View>
                                     <View className="productRight">
                                         <View className="buyer-show-buyer-show-detail-title">{t(item.productName)}</View>
-                                        {item.productPrice && <View className="price">¥{item.productPrice}</View>}
+                                        {item.productPrice && <View className="price"><FormatPrice base showText={false} priceData={item.productPrice} /></View>}
                                     </View>
                                 </View>
                             </View>

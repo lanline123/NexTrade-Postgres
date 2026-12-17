@@ -4,6 +4,7 @@ import Taro, { useReachBottom, useRouter } from "@tarojs/taro";
 import { SearchBar } from "@nutui/nutui-react-taro";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { getCustomerList } from "@/api/salesman/salesmanCenter";
 import type { CustomerItem, CustomerListParams } from "@/types/salesman/customer";
@@ -142,7 +143,6 @@ export default function SalesmanRelationList() {
         reload();
     };
 
-    const money = (value?: number) => Number(value || 0).toFixed(2);
     const formatMinute = (value?: string | null) => (value ? value.replace(/:\d{2}(?=\s*$)/, "") : "");
     const openDetail = (userId: number) => Taro.navigateTo({ url: `/pages/salesman/customerDetail?userId=${userId}` });
     const hasMore = () => listRef.current.length < totalRef.current;
@@ -288,7 +288,7 @@ export default function SalesmanRelationList() {
                                 </View>
                             ) : null}
                             <View className="salesman-relation-list-line">
-                                {t("成交额")}：<Text>{money(item.orderAmount)}</Text> {t("订单数")}：<Text>{item.orderCount || 0}</Text>
+                                {t("成交额")}：<Text><FormatPrice base showText={false} currencyFormat={false} priceData={item.orderAmount || 0} /></Text> {t("订单数")}：<Text>{item.orderCount || 0}</Text>
                             </View>
                             <View className="salesman-relation-list-line">
                                 {t("最近下单时间")}：{formatMinute(item.lastOrderTime) || t("无")}

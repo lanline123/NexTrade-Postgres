@@ -2,6 +2,7 @@ import { useEffect, useRef, useState} from "react";
 import { ScrollView, Text, View} from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { getAiOrders } from "@/api/im/im";
 import type { AiCardOrder} from "@/types/im/aiKefu";
@@ -91,7 +92,7 @@ export default function OrderPicker({
                                         <View className="op-sum">
                                             {t("共")} {order.productNum} {t("件")}
                                             <Text className="op-sum-amount">
-                                                {t("订单金额")} ¥{Number(order.totalAmount || 0).toFixed(2)}
+                                                {t("订单金额")} <FormatPrice base showText={false} priceData={Number(order.totalAmount || 0)} />
                                             </Text>
                                         </View>
                                     </View>

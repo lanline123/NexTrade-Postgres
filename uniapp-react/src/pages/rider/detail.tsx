@@ -2,6 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Image, Input, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
+import FormatPrice from "@/components/format-price/FormatPrice";
 
 import {
     riderCancel,
@@ -128,7 +129,7 @@ export default function RiderDetail() {
                 </View>
                 <View className="rider-row" style={{ marginTop: convertInlineRpx("14rpx") }}>
                     <Text className="rider-sub">{t("订单")} {row.orderSn}</Text>
-                    <Text className="rider-amount">¥{Number(row.orderAmount || 0).toFixed(2)}</Text>
+                    <Text className="rider-amount"><FormatPrice base showText={false} priceData={Number(row.orderAmount || 0)} /></Text>
                 </View>
                 {row.serviceTime ? <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>{t("预约时间")}：{fmtTime(row.serviceTime)}</View> : null}
                 {row.buyerNote ? <View className="rider-sub" style={{ marginTop: convertInlineRpx("6rpx") }}>{t("买家备注")}：{row.buyerNote}</View> : null}
@@ -201,7 +202,7 @@ export default function RiderDetail() {
                 <View className="rider-card">
                     <View className="rider-sub">
                         {t("完成时间")}：{fmtTime(row.completeTime)}
-                        {Number(row.serviceFee || 0) > 0 ? ` · ${t("服务费")} ¥${Number(row.serviceFee).toFixed(2)} ${t("已入账钱包")}` : ""}
+                        {Number(row.serviceFee || 0) > 0 ? <> · {t("服务费")} <FormatPrice base showText={false} priceData={Number(row.serviceFee)} /> {t("已入账钱包")}</> : ""}
                     </View>
                 </View>
             )}

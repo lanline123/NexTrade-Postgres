@@ -1,3 +1,9 @@
+## 2026-12-17 uniapp 价格内联收敛到 FormatPrice
+
+### 变更
+
+- **展示价统一走共享组件**【原版有·我方改口径】：原版 format-price 352 处为主、内联残留仍在；我方把 JSX 展示价内联（¥ 拼接、toFixed(2)、本地 formatMoney/money/formatPrice）17 文件改走 FormatPrice（base + showText={false}，无符号场景 currencyFormat={false}，不触发门控/海外换算，视觉不变）。拍卖千分位、toast/确认框字符串、海报画布、距离/布局/动画 toFixed 非展示价保留。
+
 ## 2026-12-17 uniapp 退化三处收敛（弹层 / 底栏 / 空态）
 
 ### 变更

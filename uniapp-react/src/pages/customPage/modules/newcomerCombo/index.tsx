@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
 
 import { designPxToRpx } from "@/components/modules";
@@ -425,12 +426,11 @@ export default function NewcomerCombo({ module, shopId = -1 }: Props) {
                                         <View className="product-bottom">
                                             <View className="product-prices">
                                                 <Text className="price-current" style={{ color: productPriceColor }}>
-                                                    <Text className="cur-prefix">¥</Text>
-                                                    <Text className="cur-num">{formatPrice(item.productPrice)}</Text>
+                                                    <FormatPrice base showText={false} currencyStyle={{ fontSize: "20rpx" }} fontStyle={{ fontSize: "26rpx" }} priceData={item.productPrice} />
                                                 </Text>
                                                 {showMarketPriceFinal && marketPriceVisible(item) && (
                                                     <Text className="price-market" style={{ color: productMarketPriceColor }}>
-                                                        ¥{formatPrice(item.marketPrice)}
+                                                        <FormatPrice base showText={false} priceData={item.marketPrice} />
                                                     </Text>
                                                 )}
                                             </View>

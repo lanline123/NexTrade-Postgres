@@ -13,6 +13,7 @@ import {
     riderWithdrawList
 } from "@/api/rider/rider";
 import { t } from "@/utils/i18n";
+import FormatPrice from "@/components/format-price/FormatPrice";
 
 import { fmtTime } from "./location";
 
@@ -123,10 +124,10 @@ export default function RiderWallet() {
         <View className="rider-page">
             <View className="rider-card">
                 <View className="rider-addr-label">{t("钱包余额（元）")}</View>
-                <View style={{ fontSize: convertInlineRpx("56rpx"), fontWeight: 700 }}>¥{Number(wallet?.balance || 0).toFixed(2)}</View>
+                <View style={{ fontSize: convertInlineRpx("56rpx"), fontWeight: 700 }}><FormatPrice base showText={false} priceData={Number(wallet?.balance || 0)} /></View>
                 <View className="rider-sub">
-                    {t("累计收入")} ¥{Number(wallet?.totalIncome || 0).toFixed(2)}
-                    {Number(wallet?.frozenBalance || 0) > 0 ? ` · ${t("冻结")} ¥${Number(wallet?.frozenBalance).toFixed(2)}` : ""}
+                    {t("累计收入")} <FormatPrice base showText={false} priceData={Number(wallet?.totalIncome || 0)} />
+                    {Number(wallet?.frozenBalance || 0) > 0 ? <> · {t("冻结")} <FormatPrice base showText={false} priceData={Number(wallet?.frozenBalance)} /></> : ""}
                 </View>
             </View>
 
@@ -134,7 +135,7 @@ export default function RiderWallet() {
                 <View className="rider-title" style={{ fontSize: convertInlineRpx("30rpx") }}>{t("申请提现")}</View>
                 {cfg ? (
                     <View className="rider-sub" style={{ margin: convertInlineRpx("8rpx 0 16rpx") }}>
-                        {t("最低")} ¥{Number(cfg.minWithdrawAmount || 0).toFixed(2)}
+                        {t("最低")} <FormatPrice base showText={false} priceData={Number(cfg.minWithdrawAmount || 0)} />
                         {Number(cfg.withdrawFeeRate || 0) > 0 ? ` · ${t("手续费")} ${cfg.withdrawFeeRate}%` : ""}
                     </View>
                 ) : null}
@@ -189,7 +190,7 @@ export default function RiderWallet() {
                     {withdraws.map((w) => (
                         <View key={w.withdrawId} className="rider-row" style={{ padding: convertInlineRpx("14rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }}>
                             <View>
-                                <Text style={{ fontSize: convertInlineRpx("28rpx") }}>¥{Number(w.amount || 0).toFixed(2)}</Text>
+                                <Text style={{ fontSize: convertInlineRpx("28rpx") }}><FormatPrice base showText={false} priceData={Number(w.amount || 0)} /></Text>
                                 <View className="rider-sub">{fmtTime(w.applyTime)}</View>
                             </View>
                             <Text className="rider-tag rider-tag--grey">{t(WITHDRAW_STATUS[Number(w.status)] || "")}</Text>
@@ -208,7 +209,7 @@ export default function RiderWallet() {
                             <View className="rider-sub">{l.transactionSn || ""} · {fmtTime(l.createTime)}</View>
                         </View>
                         <Text style={{ fontSize: convertInlineRpx("29rpx"), color: Number(l.type) === 1 ? "#12a150" : "#e93d3d" }}>
-                            {Number(l.type) === 1 ? "+" : "-"}¥{Number(l.amount || 0).toFixed(2)}
+                            {Number(l.type) === 1 ? "+" : "-"}<FormatPrice base showText={false} priceData={Number(l.amount || 0)} />
                         </Text>
                     </View>
                 ))}

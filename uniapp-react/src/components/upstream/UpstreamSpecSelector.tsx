@@ -1,6 +1,7 @@
 import { View, Text } from "@tarojs/components";
 import type { UpstreamSpec } from "@/api/upstream";
 import { t } from "@/utils/i18n";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import "./UpstreamSpecSelector.scss";
 
 /**
@@ -39,7 +40,7 @@ export default function UpstreamSpecSelector({
                         >
                             <Text className="upstream-spec__name">{spec.displayName}</Text>
                             <Text className="upstream-spec__meta">
-                                ¥{spec.salePrice} · {t("库存")} {Number(spec.stock)}
+                                <FormatPrice base showText={false} priceData={spec.salePrice} /> · {t("库存")} {Number(spec.stock)}
                             </Text>
                             {soldOut ? (
                                 <Text className="upstream-spec__soldout">{spec.status === 3 ? t("已失效") : t("售罄")}</Text>

@@ -2,6 +2,7 @@ import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
+import FormatPrice from "@/components/format-price/FormatPrice";
 
 import { redirect } from "@/utils";
 import { imageFormat } from "@/utils/format";
@@ -25,12 +26,6 @@ interface MyWalletData extends ModuleDataWithFrame {
     layoutStyle?: number;
     walletIcon?: { picUrl?: string };
 }
-
-const formatMoney = (value: number | string): string => {
-    const num = typeof value === "string" ? parseFloat(value) : value;
-    if (isNaN(num)) return "0.00";
-    return num.toFixed(2);
-};
 
 /** 我的钱包（自旧 pages/member/components/decorate/myWallet/index.vue 移植） */
 export default function MyWallet({ data = {} }: { data: MyWalletData }) {
@@ -90,7 +85,7 @@ export default function MyWallet({ data = {} }: { data: MyWalletData }) {
                         </View>
                         <View className="dec-my-wallet__stats dec-my-wallet__stats--block">
                             <View className="dec-my-wallet__stat-item" onClick={() => handleStatClick("balance")}>
-                                <View className="dec-my-wallet__stat-value">{formatMoney(walletStats.balance)}</View>
+                                <View className="dec-my-wallet__stat-value"><FormatPrice base showText={false} currencyFormat={false} priceData={walletStats.balance} /></View>
                                 <View className="dec-my-wallet__stat-label">{t("余额")}</View>
                             </View>
                             <View className="dec-my-wallet__stat-item" onClick={() => handleStatClick("coupon")}>
@@ -114,7 +109,7 @@ export default function MyWallet({ data = {} }: { data: MyWalletData }) {
                         <View className="dec-my-wallet__divider" />
                         <View className="dec-my-wallet__stats">
                             <View className="dec-my-wallet__stat" onClick={() => handleStatClick("balance")}>
-                                <Text className="dec-my-wallet__value">{formatMoney(walletStats.balance)}</Text>
+                                <Text className="dec-my-wallet__value"><FormatPrice base showText={false} currencyFormat={false} priceData={walletStats.balance} /></Text>
                                 <Text className="dec-my-wallet__label">{t("余额")}</Text>
                             </View>
                             <View className="dec-my-wallet__stat" onClick={() => handleStatClick("coupon")}>

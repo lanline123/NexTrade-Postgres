@@ -5,6 +5,7 @@ import Taro, { useDidShow, usePullDownRefresh } from "@tarojs/taro";
 
 import { riderGrab, riderGrabList, type DeliveryOrderRow } from "@/api/rider/rider";
 import { t } from "@/utils/i18n";
+import FormatPrice from "@/components/format-price/FormatPrice";
 
 import { currentCoords, fmtTime } from "./location";
 
@@ -68,7 +69,7 @@ export default function RiderHall() {
                 <View key={row.deliveryOrderId} className="rider-card">
                     <View className="rider-row">
                         <Text className="rider-tag">{row.type === 2 ? t("上门服务") : t("同城配送")}</Text>
-                        <Text className="rider-amount">¥{Number(row.orderAmount || 0).toFixed(2)}</Text>
+                        <Text className="rider-amount"><FormatPrice base showText={false} priceData={Number(row.orderAmount || 0)} /></Text>
                     </View>
                     <View style={{ marginTop: convertInlineRpx("18rpx") }}>
                         <View className="rider-addr-label">{row.type === 2 ? t("出发（店铺）") : t("取货（店铺）")}</View>

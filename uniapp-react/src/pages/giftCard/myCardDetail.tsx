@@ -4,6 +4,7 @@ import Taro, { useRouter } from "@tarojs/taro";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigNavbar from "@/components/tig/tig-navbar/TigNavbar";
 import { getMyGiftCardDetail, useGiftCard } from "@/api/giftCard/giftCard";
@@ -135,7 +136,7 @@ export default function MyGiftCardDetailPage() {
                                 </View>
                                 {card.groupType === 1 ? (
                                     <View className="card-sub">
-                                        {t("面额")} ¥{card.faceAmount ?? "-"} · {t("当前余额")} ¥{card.balance ?? "-"}
+                                        {t("面额")} {card.faceAmount != null ? <FormatPrice base showText={false} priceData={card.faceAmount} /> : "-"} · {t("当前余额")} {card.balance != null ? <FormatPrice base showText={false} priceData={card.balance} /> : "-"}
                                     </View>
                                 ) : (
                                     <View className="card-sub">{t("兑换卡")}</View>
@@ -176,7 +177,7 @@ export default function MyGiftCardDetailPage() {
                                     <View key={log.id} className="usage-row">
                                         <Text>{log.typeName}</Text>
                                         <Text>
-                                            ¥{log.amount} · {fmtTime(log.addTime)}
+                                            <FormatPrice base showText={false} priceData={log.amount} /> · {fmtTime(log.addTime)}
                                         </Text>
                                     </View>
                                 ))
