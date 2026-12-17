@@ -1,4 +1,4 @@
-/** 与原版 Java Admin/PC 共用的装修 JSON 契约。 */
+/** PC 装修 JSON 契约（新链 kebab 类型；店铺装修 camelCase 见 components/contract.ts）。 */
 
 export interface DecoratePic {
   picId?: string | number;
@@ -53,10 +53,10 @@ export interface PageModule {
 }
 
 /**
- * 旧链（PC 旧版 camelCase 装修）模块的图片项。
+ * 原版独有模块（迁新链 pc-banner-hero / pc-cat-product-* / pc-custom-ad*）的图片项。
  * 源码对照：view/pc/components/home/*.vue 的 module.picList / picList2 / picList3。
  */
-export interface LegacyPicItem {
+export interface CatProductPicItem {
   picUrl?: string;
   picThumb?: string;
   picTitle?: string;
@@ -65,10 +65,10 @@ export interface LegacyPicItem {
 }
 
 /**
- * 旧链「分类商品」系（pcCatProductNormal / pcCatProductWide / pcCatProductSimple）
- * 的原始契约字段。旧版 Vue 组件直接消费这些字段，适配层曾把它们全部丢弃。
+ * 「分类商品」系（pc-cat-product-normal / wide / simple）的字段契约。
+ * 旧版 Vue 组件直接消费这些字段，迁移后新链组件同样直读。
  */
-export interface LegacyCatProductContract {
+export interface CatProductContract {
   categoryId?: number | number[];
   title?: string;
   shortTitle?: string;
@@ -76,9 +76,9 @@ export interface LegacyCatProductContract {
   color?: string;
   color2?: string;
   logo?: { picUrl?: string; picThumb?: string };
-  picList?: LegacyPicItem[];
-  picList2?: LegacyPicItem[];
-  picList3?: LegacyPicItem[];
+  picList?: CatProductPicItem[];
+  picList2?: CatProductPicItem[];
+  picList3?: CatProductPicItem[];
   productIds?: number[];
   linkList?: Array<{ link?: { link?: string; title?: string }; linkTitle?: string }>;
   childCategoryIds?: number[];

@@ -34,12 +34,14 @@
  * 额外成本被宽限封顶，分层防慢后端拖垮 SSR 的初衷保留。
  */
 import type { DecorateModule } from './types';
-import { CONTRACT_ADAPTERS } from './components/contract';
 import {
   apiQueryString,
   buildDecorateProductListQuery,
-  contractRecommendMaxNum,
-  contractRecommendPageParams,
+  catProductSimpleConfig,
+  catProductWideConfig,
+  recommendManualConfig,
+  recommendManualMaxNum,
+  recommendManualPageParams,
   heroAllProductsQuery,
   heroGroupProductsQuery,
   productGroupColumns,
@@ -265,12 +267,12 @@ async function prefetchRecommend(module: AnyRecord): Promise<{ products: Product
   return { products: pool.slice(0, algoChunk), algo: true };
 }
 
-/** 契约推荐（pcRecommendProduct → ContractRecommendProduct）：第 1 页（size 按 maxNum 推导） */
-async function prefetchContractRecommend(module: AnyRecord): Promise<ProductItemLike[] | undefined> {
-  const config = (module.products || {}) as AnyRecord;
-  const maxNum = contractRecommendMaxNum(config);
+/** pc-recommend-manual：第 1 页（size 按 maxNum 推导） */
+async function prefetchRecommendManual(module: AnyRecord): Promise<ProductItemLike[] | undefined> {
+  const config = recommendManualConfig(module);
+  const maxNum = recommendManualMaxNum(config);
   if (maxNum <= 0) return undefined;
-  const params = contractRecommendPageParams(config, 1);
+  const params = recommendManualPageParams(config, 1);
   if (params === null) return undefined;
   const data = await fetchData(`product/product/list?${apiQueryString(params)}`);
   if (data == null) return undefined;
@@ -329,12 +331,11 @@ async function prefetchHomeHero(
   return out.catRaw !== undefined || out.groupProducts ? out : undefined;
 }
 
-/* ---------------- 分发：与 DecorateRenderer 相同的两级查找 ---------------- */
+/* ---------------- 分发：按新链 kebab 类型（与 DecorateRenderer 注册表同口径） ---------------- */
 
 async function prefetchForItem(item: DecorateModule): Promise<unknown> {
   const rawModule = (item.module || {}) as AnyRecord;
 
-  // 1) 新版 kebab 注册表类型
   switch (item.type) {
     case 'pc-product': {
       const columns = Number(rawModule.style) === 2 ? 5 : 4;
@@ -352,39 +353,12 @@ async function prefetchForItem(item: DecorateModule): Promise<unknown> {
       return prefetchRecommend(rawModule);
     case 'pc-home-hero':
       return prefetchHomeHero(rawModule);
-    default:
-      break;
-  }
-
-  // 2) 旧版 camelCase 契约类型：先经适配器得到渲染器键名 + 已转换 module，再按组件分发
-  const adapter = CONTRACT_ADAPTERS[item.type];
-  if (!adapter) return undefined;
-  let plan;
-  try {
-    plan = adapter(item);
-  } catch {
-    return undefined;
-  }
-  const m = plan.module as AnyRecord;
-  switch (plan.component) {
-    case 'Product': {
-      const columns = Number(m.style) === 2 ? 5 : 4;
-      return prefetchViaProductHook(m.products || {}, columns, m.shopId);
-    }
-    case 'ContractCatProductSimple':
-      return prefetchViaProductHook(m.product || {}, 4, m.shopId);
-    case 'ContractCatProductWide':
-      return prefetchViaProductHook(m.product || { productSelectType: 1, productIds: m.productIds }, 5, m.shopId);
-    case 'Coupon':
-      return prefetchCoupon();
-    case 'Seckill':
-      return prefetchSeckill();
-    case 'Groupon':
-      return prefetchGroupon(m);
-    case 'RecommendProduct':
-      return prefetchRecommend(m);
-    case 'ContractRecommendProduct':
-      return prefetchContractRecommend(m);
+    case 'pc-cat-product-simple':
+      return prefetchViaProductHook(catProductSimpleConfig(rawModule), 4, rawModule.shopId);
+    case 'pc-cat-product-wide':
+      return prefetchViaProductHook(catProductWideConfig(rawModule), 5, rawModule.shopId);
+    case 'pc-recommend-manual':
+      return prefetchRecommendManual(rawModule);
     default:
       return undefined;
   }

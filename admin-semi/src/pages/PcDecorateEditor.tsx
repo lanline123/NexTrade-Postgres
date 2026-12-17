@@ -102,13 +102,13 @@ import {
 } from './decoratePc/contract/pcModuleContract';
 
 /* 模块定义自 Step 3 起拆至 decoratePc/modules/<type>/ 自注册，此处按原顺序从注册表取回（数据格式不变）。
-   2026-11-21 用户拍板取消「旧版首页」：原旧套 16 个 camelCase 模块与新套 20 个统一注册、统一进库，不再分新/旧版。 */
+   2026-12-17 用户裁定旧链下线：16 个 camelCase 中 8 独有迁新链 kebab 名保留（pc-banner-hero 等），6 重复+2 子集删除。 */
 const ALL_MODULE_DEFS: ModuleDef[] = [
   'pc-banner2', 'pc-group-banner', 'pc-image-ad', 'pc-image-nav', 'pc-image-square-ad', 'pc-image-hotarea',
   'pc-home-quick-nav', 'pc-category-nav', 'pc-category-nav3', 'pc-product', 'pc-product-group', 'pc-recommend-product',
   'pc-home-coupon', 'pc-home-seckill', 'pc-home-groupon', 'pc-home-hero', 'pc-notice', 'pc-title-ad', 'pc-divider', 'pc-spacer',
-  'pcBanner', 'pcBanner2', 'pcGroupBanner', 'pcImageAd', 'pcCustomAd1', 'pcCustomAd2', 'pcCatProductNormal', 'pcCatProductWide',
-  'pcCatProductSimple', 'pcRecommendProduct', 'pcSeckill', 'pcCoupon', 'pcGroupon', 'pcCategoryNav', 'pcCategoryNav3', 'pcCatWide',
+  'pc-banner-hero', 'pc-custom-ad1', 'pc-custom-ad2', 'pc-cat-product-normal', 'pc-cat-product-wide',
+  'pc-cat-product-simple', 'pc-recommend-manual', 'pc-category-hot-nav',
 ].map((t) => getPcModuleDef(t)!);
 const MODULE_DEF_MAP = new Map(ALL_MODULE_DEFS.map((d) => [d.type, d]));
 const PC_LOGIN_MODULE_DEF: ModuleDef = getPcModuleDef('pcLogin')!;
@@ -1036,14 +1036,14 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                   <div style={{ padding: 100, textAlign: 'center', color: '#c0c4cc' }}>{t('暂无模块，请从左侧模块库拖入或点击添加')}</div>
                 )}
                 {(() => {
-                  // 画布容器对齐前台首页（pc-semi app/page.tsx）：pcBanner/pcBanner2
+                  // 画布容器对齐前台首页（pc-semi app/page.tsx）：pc-banner-hero
                   // 通栏渲染在容器外，其余模块进 .pc-container（max1600/两侧38，
                   // 内容宽 1524）内的 .home-warp（flex 两列、无 gap 同原版）；此前模块
                   // 直接铺满 1600 画布，容器内模块比前台宽 76px。保持模块原序
                   // 分段（不像前台把通栏批提到顶部），拖拽/选中口径不变；登录页
                   // （pageType=5）/搜索页（6）前台布局独立，不套首页容器。
-                  const FLUX_TYPES = new Set(['pcBanner', 'pcBanner2']);
-                  const FULL_WIDTH_TYPES = new Set(['pcCustomAd1', 'pcCustomAd2', 'pcRecommendProduct', 'pcGroupBanner', 'pcCoupon']);
+                  const FLUX_TYPES = new Set(['pc-banner-hero']);
+                  const FULL_WIDTH_TYPES = new Set(['pc-custom-ad1', 'pc-custom-ad2', 'pc-recommend-manual']);
                   const useHomeContainer = !isLoginPage && !isSearchPage;
                   const renderCanvasModule = (item: EditorModule, index: number) => {
                     const isActive = activeIndex === index;

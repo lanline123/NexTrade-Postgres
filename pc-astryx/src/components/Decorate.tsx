@@ -3,7 +3,7 @@ import { serverGetOrNull} from '@/lib/api';
 import ProductCard, { type ProductLike} from '@/components/ProductCard';
 
 // 首页装修渲染器：同一 decorate 数据（home/home/pcIndex），Astryx 版渲染。
-// 覆盖新链 kebab + 旧链 camelCase 主要模块；未知模块降级隐藏不炸页。
+// 新链 kebab 模块（旧链 2026-12-17 下线，8 独有已迁 kebab 名）；未知模块降级隐藏不炸页。
 
 function picUrl(p: any): string {
 return p?.picUrl || p?.picThumb || p?.img || p?.image || '';
@@ -109,17 +109,17 @@ const type = String(item.type || '');
 const m = item.module || {};
 switch (type) {
 case 'pc-home-hero':
-case 'pcBanner': {
+case 'pc-banner-hero': {
 const banners = m.center?.banners || m.picList || [];
 return banners.length? (
 <section className="pc2-section"><PicRow pics={banners.slice(0, 1)} cols={1} /></section>
 ): null;
 }
-case 'pc-banner2': case 'pcBanner2':
-case 'pc-group-banner': case 'pcGroupBanner':
-case 'pc-image-ad': case 'pcImageAd':
+case 'pc-banner2':
+case 'pc-group-banner':
+case 'pc-image-ad':
 case 'pc-image-square-ad': case 'pc-image-hotarea':
-case 'pcCustomAd1': case 'pcCustomAd2':
+case 'pc-custom-ad1': case 'pc-custom-ad2':
 return (
 <section className="pc2-section">
 <Title m={m} />
@@ -131,7 +131,7 @@ case 'pc-home-quick-nav': case 'pc-image-nav':
 return (
 <section className="pc2-section"><PicRow pics={m.items || m.picList || []} cols={Math.min((m.items || m.picList || []).length || 1, 8)} /></section>
 );
-case 'pc-category-nav': case 'pcCategoryNav': case 'pc-category-nav3': case 'pcCategoryNav3': case 'pcCatWide':
+case 'pc-category-nav': case 'pc-category-hot-nav': case 'pc-category-nav3':
 return m.picList?.length? (
 <section className="pc2-section"><Title m={m} /><PicRow pics={m.picList} /></section>
 ): null;
@@ -146,13 +146,13 @@ case 'pc-divider': case 'whiteLine':
 return <hr style={{ border: 0, borderTop: '1px solid #eee', margin: '8px 0'}} />;
 case 'pc-spacer': case 'whiteBlank':
 return <div style={{ height: Number(m.blankHeight || 30)}} />;
-case 'pc-home-seckill': case 'pcSeckill':
+case 'pc-home-seckill':
 return <SeckillModule m={m} />;
-case 'pc-home-coupon': case 'pcCoupon': case 'coupon':
+case 'pc-home-coupon': case 'coupon':
 return <CouponModule m={m} />;
-case 'pc-product': case 'product': case 'pc-recommend-product': case 'pcRecommendProduct':
-case 'pc-product-group': case 'pcCatProductSimple': case 'pcCatProductWide': case 'pcCatProductNormal':
-case 'pc-home-groupon': case 'pcGroupon':
+case 'pc-product': case 'product': case 'pc-recommend-product': case 'pc-recommend-manual':
+case 'pc-product-group': case 'pc-cat-product-simple': case 'pc-cat-product-wide': case 'pc-cat-product-normal':
+case 'pc-home-groupon':
 return <ProductModule m={m} />;
 default:
 return null;

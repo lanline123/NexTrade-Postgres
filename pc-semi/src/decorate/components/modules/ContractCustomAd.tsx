@@ -4,9 +4,20 @@ import { useTranslation } from 'react-i18next';
 import { navHref, picSrc } from './shared';
 import type { ModuleProps } from './shared';
 
+/**
+ * pc-custom-ad2（原版独有，旧 pcCustomAd2 迁新链）：
+ * {linkList, picList, picList2, picList3} —— 链接行 + 三组图固定版式，
+ * picList2[0..4] / picList3 按下标逐格取图。
+ */
 export function ContractCustomAd({ module }: ModuleProps) {
   const { t } = useTranslation();
-  const links: Array<{ link: string; text: string }> = module.links || [];
+  // linkList（{link:{link,title}|string, linkTitle}）→ {link, text} 链接行
+  const links: Array<{ link: string; text: string }> = (Array.isArray(module.linkList) ? module.linkList : [])
+    .map((item: any) => ({
+      link: typeof item?.link === 'string' ? item.link : String(item?.link?.link || item?.link?.data || ''),
+      text: String(item?.linkTitle || item?.link?.title || item?.title || ''),
+    }))
+    .filter((item) => item.text || item.link);
   const raw = module.picList;
   const mainPicture = Array.isArray(raw) ? raw[0] : raw;
   const second: any[] = module.picList2 || [];
@@ -103,19 +114,3 @@ export function ContractCustomAd({ module }: ModuleProps) {
   );
 }
 
-/**
- * pcCustomAd1 —— 逐字照抄 components/home/CustomAd1.vue（:2-123）：
- *   .mod_on_new
- *     ├ .left_banner > a > img.img                                     ← picList[0]
- *     ├ .brand_buy.mr10
- *     │   ├ h4 > em > u.left_triangle + u.right_triangle + i.iconfont-pc.icon-jingpin + span（每日推荐）
- *     │   └ .acea-row.row-middle
- *     │       ├ a.brand_banner > img.img                                ← picList2[0]
- *     │       └ .brand_right > ul > li > a > p.pro_tit + p.pro_sub_tit + img.img(90×90)   ← picList2[1..]
- *     └ .brand_buy.life_pie
- *         ├ h4 > em > …icon-jingpintuijian + span（热销精品）
- *         ├ .acea-row.row-middle[style height:230px]
- *         │   ├ a.brand_banner > img.img + p.pro_tit + p.pro_sub_tit     ← picList3[0]
- *         │   └ .brand_right > ul > li ×2 > a > p.pro_tit + p.pro_sub_tit + img.img(90×90)  ← picList3[1..2]
- *         └ .life_pic > a.shp_a ×2 > img.img + p.shp_p.shp_pp + p.go.shp_p（GO >>）          ← picList3[3..4]
- */

@@ -51,11 +51,18 @@ export function DecorateRenderer({
   criticalCount?: number;
 }) {
   /**
-   * 旧链首页容器内是 flex 两列（.home-warp），宽模块（分类商品系 608px）占一列、
-   * 窄模块并排另一列；customAd / recommendProduct 这类横贯模块需独占整行。
-   * 新版此前全部单列纵向流 → 旧版后台配的版式在首页看不到。
+   * 首页容器内是 flex 两列（.home-warp），宽模块（分类商品系 608px）占一列、
+   * 窄模块并排另一列；横贯模块需独占整行。旧链下线后按新链 kebab 类型判定：
+   * 迁移的 custom-ad / recommend-manual 与其余横贯类型（group-banner / coupon，
+   * 旧 camelCase 形态本就整行）同口径。
    */
-  const FULL_WIDTH_TYPES = new Set(['pcCustomAd1', 'pcCustomAd2', 'pcRecommendProduct', 'pcGroupBanner', 'pcCoupon']);
+  const FULL_WIDTH_TYPES = new Set([
+    'pc-custom-ad1',
+    'pc-custom-ad2',
+    'pc-recommend-manual',
+    'pc-group-banner',
+    'pc-home-coupon',
+  ]);
   let visibleIndex = -1;
   return (
     <div className="decorate-renderer">

@@ -6,10 +6,20 @@ import { ImageAd } from './ImageAd';
 import { picSrc, useCarousel } from './shared';
 import type { ModuleProps } from './shared';
 
+/**
+ * pc-cat-product-normal（原版独有分类楼层，旧 pcCatProductNormal 迁新链）：
+ * {categoryId, seoLink, title, color, color2, picList, picList2, childCategoryList}。
+ * 原版该模块不渲染商品列表，只渲染标题渐变条 + 左轮播 + 右促销卡。
+ */
 export function ContractCatProductNormal({ module }: ModuleProps) {
   const { t } = useTranslation();
   const titleRaw = module.title;
-  const titleText = typeof titleRaw === 'string' ? titleRaw : ((titleRaw?.titleText as string) || '');
+  const titleText =
+    typeof titleRaw === 'string'
+      ? titleRaw
+      : Number(titleRaw?.showTitle ?? 1) === 0
+        ? ''
+        : ((titleRaw?.titleText as string) || (titleRaw?.title as string) || '');
   const color = typeof module.color === 'string' ? module.color : '';
   const color2 = typeof module.color2 === 'string' ? module.color2 : '';
   const picList: any[] = Array.isArray(module.picList)
@@ -137,15 +147,3 @@ export function ContractCatProductNormal({ module }: ModuleProps) {
   );
 }
 
-/**
- * pcImageAd（老链）—— 逐字照抄 components/home/ImageAd.vue:1-11。
- *
- *   div[style=width:100%]
- *     .module-pic-list[style=padding-top:boxPaddingTop;padding-bottom:boxPaddingBottom]
- *       .module-pic-list-item × picList
- *         a[href=picLink][target=_blank] > img.module-img[alt=picTitle][title=picTitle][loading=lazy]
- *
- * 与新版注册表里的 `ImageAd`（kebab `pc-image-ad`，七种栅格/轮播排版）不是同一个东西：
- * 老链 ImageAd.vue 只有「一列图片顺序铺开」，样式只有 `.module-img{width:100%;height:auto}`。
- * 所以老链单独走这个组件，新版 `pc-image-ad` 的 ImageAd 一行不动。
- */

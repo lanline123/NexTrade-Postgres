@@ -1,6 +1,6 @@
 'use client';
 
-import { CONTRACT_ADAPTERS, FLAT_FRAME, linkHref, type ContractRenderPlan } from '../contract';
+import { FLAT_FRAME } from '../contract';
 import { useTranslation } from 'react-i18next';
 import { Container } from './shared';
 import type { ModuleProps } from './shared';

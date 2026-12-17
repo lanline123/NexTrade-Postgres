@@ -116,21 +116,21 @@ export function recommendPageParams(
   return params;
 }
 
-/** ContractRecommendProduct 的 maxNum 口径：按 id 选时等于 id 个数，否则取 productNumber。 */
-export function contractRecommendMaxNum(config: Record<string, any>): number {
+/** pc-recommend-manual 的 maxNum 口径：按 id 选时等于 id 个数，否则取 productNumber。 */
+export function recommendManualMaxNum(config: Record<string, any>): number {
   const selectType = Number(config.productSelectType) || 0;
   const ids: unknown[] = Array.isArray(config.productIds) ? config.productIds : [];
   return selectType === 1 ? ids.length : Math.max(0, pxNum(config.productNumber, 0));
 }
 
-/** ContractRecommendProduct.buildParams：size 按 sizeOf(page) 推导（每页 20，末页取余）。
- * selectType=4（全部商品，我方新增）：不附加过滤，上限走 contractRecommendMaxNum 的 productNumber 口径。 */
-export function contractRecommendPageParams(
+/** pc-recommend-manual buildParams：size 按 sizeOf(page) 推导（每页 20，末页取余）。
+ * selectType=4（全部商品，我方新增）：不附加过滤，上限走 recommendManualMaxNum 的 productNumber 口径。 */
+export function recommendManualPageParams(
   config: Record<string, any>,
   pageNo: number,
 ): Record<string, unknown> {
   const selectType = Number(config.productSelectType) || 0;
-  const maxNum = contractRecommendMaxNum(config);
+  const maxNum = recommendManualMaxNum(config);
   const size = 20 * pageNo < maxNum ? 20 : Math.max(0, maxNum - 20 * (pageNo - 1));
   const params: Record<string, unknown> = { page: pageNo, size };
   if (selectType === 1) {
@@ -198,4 +198,52 @@ export function heroAllProductsQuery(): string {
     page: '1',
     size: '2',
   }).toString();
+}
+
+/**
+ * 原版独有模块迁新链后的字段归一（原 contract.ts 适配器逻辑下沉至此，
+ * 客户端组件与服务端预取共用同一份，保证两端取数参数一致）。
+ */
+
+/** 商品 id 列表兜底为正整数数组（元素可为 id 或 {productId}/{id} 对象）。 */
+export function decorateIdList(value: unknown): number[] {
+  return (Array.isArray(value) ? value : [])
+    .map((item: any) => pxNum(typeof item === 'object' && item !== null ? item.productId ?? item.id : item, 0))
+    .filter((id) => id > 0);
+}
+
+/**
+ * pc-cat-product-wide 取数配置：productIds 优先按 ids 拉取，
+ * 否则按 categoryId（可为数组，取首个）拉 8 个。
+ */
+export function catProductWideConfig(module: Record<string, any>): Record<string, any> {
+  const productIds = decorateIdList(module.productIds);
+  const categoryId = pxNum(Array.isArray(module.categoryId) ? module.categoryId[0] : module.categoryId, 0);
+  return productIds.length
+    ? { productSelectType: 1, productIds, productNumber: productIds.length }
+    : { productSelectType: 2, productCategoryId: categoryId, productNumber: 8 };
+}
+
+/** pc-cat-product-simple 取数配置：module.products 归一（缺省 selectType=1、数量 8）。 */
+export function catProductSimpleConfig(module: Record<string, any>): Record<string, any> {
+  const p = (module.products || {}) as Record<string, any>;
+  return {
+    productSelectType: pxNum(p.productSelectType, 1),
+    productCategoryId: pxNum(p.productCategoryId, 0),
+    productNumber: pxNum(p.productNumber, 8),
+    productIds: decorateIdList(p.productIds),
+    productTag: p.productTag,
+  };
+}
+
+/** pc-recommend-manual 取数配置：module.products 归一（缺省 selectType=0、数量 50）。 */
+export function recommendManualConfig(module: Record<string, any>): Record<string, any> {
+  const p = (module.products || {}) as Record<string, any>;
+  return {
+    productSelectType: pxNum(p.productSelectType, 0),
+    productIds: decorateIdList(p.productIds),
+    productCategoryId: pxNum(p.productCategoryId, 0),
+    productTag: p.productTag,
+    productNumber: pxNum(p.productNumber, 50),
+  };
 }

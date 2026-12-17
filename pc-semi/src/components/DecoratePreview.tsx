@@ -70,9 +70,13 @@ const MODULES: DecorateModule[] = [
   },
 ];
 
-const CONTRACT_MODULES: DecorateModule[] = [
+// 原版独有样式迁新链的 8 个类型样本（字段口径与旧 camelCase 数据一致）
+// + pc-banner2 / pc-category-nav3 样本；重复/子集旧类型样本已随旧链删除
+// （pc-group-banner / pc-home-coupon / pc-home-seckill / pc-home-groupon /
+// pc-image-ad 样本在上方 MODULES）。
+const MIGRATED_MODULES: DecorateModule[] = [
   {
-    type: 'pcBanner',
+    type: 'pc-banner-hero',
     isShow: true,
     moduleIndex: 101,
     module: {
@@ -83,27 +87,13 @@ const CONTRACT_MODULES: DecorateModule[] = [
     },
   },
   {
-    type: 'pcBanner2',
+    type: 'pc-banner2',
     isShow: true,
     moduleIndex: 102,
     module: { picList: [{ picUrl: IMG, picLink: '/search' }, { picUrl: IMG, picLink: '/search' }] },
   },
   {
-    type: 'pcGroupBanner',
-    isShow: true,
-    moduleIndex: 103,
-    module: { number: 2, picList: [{ picUrl: IMG, picLink: '/search' }, { picUrl: IMG, picLink: '/search' }] },
-  },
-  { type: 'pcSeckill', isShow: true, moduleIndex: 104, module: { seckillTitle: '限时秒杀' } },
-  { type: 'pcCoupon', isShow: true, moduleIndex: 105, module: {} },
-  {
-    type: 'pcGroupon',
-    isShow: true,
-    moduleIndex: 106,
-    module: { title: '拼团活动', grouponActivityItem: [] },
-  },
-  {
-    type: 'pcCatProductNormal',
+    type: 'pc-cat-product-normal',
     isShow: true,
     moduleIndex: 107,
     module: {
@@ -127,15 +117,14 @@ const CONTRACT_MODULES: DecorateModule[] = [
     },
   },
   {
-    type: 'pcCatProductWide',
+    type: 'pc-cat-product-wide',
     isShow: true,
     moduleIndex: 108,
     module: { categoryId: [1], title: '分类商品-宽屏', productIds: [], picList: [{ picUrl: IMG }] },
   },
   {
-    // 老链 pcCatProductSimple（components/home/CatProductSimple.vue）：productSelectType 在
-    // module.products 里（旧版 useComProParams(modelValue.products)），baseStyle=1 → 纯 4 列商品格
-    type: 'pcCatProductSimple',
+    // productSelectType 在 module.products 里，baseStyle=1 → 纯 4 列商品格
+    type: 'pc-cat-product-simple',
     isShow: true,
     moduleIndex: 109,
     module: {
@@ -149,16 +138,15 @@ const CONTRACT_MODULES: DecorateModule[] = [
     },
   },
   {
-    type: 'pcRecommendProduct',
+    type: 'pc-recommend-manual',
     isShow: true,
     moduleIndex: 110,
     module: { titleName: '推荐商品', products: { productNumber: 4, productIds: [] } },
   },
   {
-    // 旧版 components/home/RecommendProduct.vue 的 selectType=1（按商品 id）分支：
-    // 结构、尺寸、滚动分页口径与上面一样，只是取数走 ids；本租户 productCategoryId=1 商品数为 0，
-    // 所以样本必须用真实 productIds。
-    type: 'pcRecommendProduct',
+    // selectType=1（按商品 id）分支：结构、尺寸、滚动分页口径与上面一样，只是取数走 ids；
+    // 本租户 productCategoryId=1 商品数为 0，所以样本必须用真实 productIds。
+    type: 'pc-recommend-manual',
     isShow: true,
     moduleIndex: 120,
     module: {
@@ -167,53 +155,32 @@ const CONTRACT_MODULES: DecorateModule[] = [
     },
   },
   {
-    type: 'pcImageAd',
-    isShow: true,
-    moduleIndex: 111,
-    module: { picType: 1, picList: [{ picUrl: IMG, picLink: '/search', picTitle: '图片广告' }] },
-  },
-  {
-    type: 'pcCustomAd1',
+    type: 'pc-custom-ad1',
     isShow: true,
     moduleIndex: 112,
     module: { picList: [{ picUrl: IMG }], picList2: [{ picUrl: IMG }], picList3: [] },
   },
   {
-    type: 'pcCustomAd2',
+    type: 'pc-custom-ad2',
     isShow: true,
     moduleIndex: 113,
     module: { linkList: [{ linkTitle: '链接一', link: '/search' }], picList: [{ picUrl: IMG }], picList2: [], picList3: [] },
   },
   {
-    type: 'pcCategoryNav',
+    type: 'pc-category-hot-nav',
     isShow: true,
     moduleIndex: 114,
     module: { titleName: '热门分类', rowNum: 2 },
   },
   {
-    type: 'pcCategoryNav3',
+    type: 'pc-category-nav3',
     isShow: true,
     moduleIndex: 115,
     module: { titleText: '分类导航 3', showMore: 1, showMoreText: '查看更多', moreLink: '/search' },
   },
-  { type: 'pcCatWide', isShow: true, moduleIndex: 116, module: { catIds: [1, 2] } },
   {
-    // 老链 pcImageAd（components/home/ImageAd.vue）：不带 picType，走 ContractImageAd
-    type: 'pcImageAd',
-    isShow: true,
-    moduleIndex: 118,
-    module: {
-      picList: [
-        { picUrl: IMG, picLink: '/search', picTitle: '老链图片广告 A' },
-        { picUrl: IMG, picLink: '/search', picTitle: '老链图片广告 B' },
-      ],
-      boxPaddingTop: 10,
-      boxPaddingBottom: 10,
-    },
-  },
-  {
-    // 老链 pcCatProductSimple 的 baseStyle=2 变体：.contnt.product-small__wrap + 左侧 230px 大图
-    type: 'pcCatProductSimple',
+    // baseStyle=2 变体：.contnt.product-small__wrap + 左侧 230px 大图
+    type: 'pc-cat-product-simple',
     isShow: true,
     moduleIndex: 119,
     module: {
@@ -229,7 +196,7 @@ const CONTRACT_MODULES: DecorateModule[] = [
   },
 ];
 
-const ALL_MODULES = [...MODULES, ...CONTRACT_MODULES];
+const ALL_MODULES = [...MODULES, ...MIGRATED_MODULES];
 
 export default function DecoratePreview({ headerConfig = null }: { headerConfig?: Record<string, any> | null }) {
     const { t } = useTranslation();

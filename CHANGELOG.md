@@ -1,3 +1,11 @@
+## 2026-12-17 PC 装修旧链下线：8 独有迁新链、其余删（pc-semi + admin-semi + pc-astryx）
+
+### 变更
+
+- **8 个原版独有样式迁新链保留**：pcBanner→`pc-banner-hero`、pcCatProductNormal/Wide/Simple→`pc-cat-product-normal/wide/simple`、pcCustomAd1/2→`pc-custom-ad1/2`、pcCategoryNav→`pc-category-hot-nav`、pcRecommendProduct→`pc-recommend-manual`。样式与字段口径不变，类型名换 kebab、去 contract 适配层，组件直读字段；admin 编辑器入口、pc-astryx case 同名同步。
+- **6 重复 + 2 子集删除**：pcBanner2/pcGroupBanner/pcSeckill/pcCoupon/pcGroupon/pcCategoryNav3 由新链等价模块（pc-banner2/pc-group-banner/pc-home-seckill/pc-home-coupon/pc-home-groupon/pc-category-nav3）承载，pcImageAd/pcCatWide 为新链子集，一并下线旧 camelCase 类型与 admin 旧入口；pc-semi contract.ts 收敛为店铺装修适配（店铺 11 个 camelCase 适配器保留，不在本裁定范围）。
+- **存量数据**：DB 全表扫装修 module type，旧链仅存于演示残留页 155「跨境主题」（pcImageAd/pcSeckill/pcGroupBanner，无引用）已整页删除；328「多语言模板」含 6 类旧 type 待处置（部署前须迁移或删除，否则该页模块走 Fallback）。现网首页 10023 全新链不受影响。
+
 ## 2026-12-17 uniapp 价格内联收敛到 FormatPrice
 
 ### 变更

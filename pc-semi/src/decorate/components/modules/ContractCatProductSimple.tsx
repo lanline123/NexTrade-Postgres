@@ -6,16 +6,29 @@ import { useTranslation } from 'react-i18next';
 import { ShopProductCard, useProductStyleMap } from '@/components/product/ShopProductCard';
 import { RecommendProduct } from './RecommendProduct';
 import { navHref, picSrc, useDecorateProductList } from './shared';
+import { catProductSimpleConfig } from '../../prefetch-shared';
 import type { ModuleProps } from './shared';
 
+/**
+ * pc-cat-product-simple（原版独有简约分类楼层，旧 pcCatProductSimple 迁新链）：
+ * module.products 为取数配置（productSelectType/productCategoryId/productNumber/
+ * productIds/productTag），经 catProductSimpleConfig 归一（与预取同口径）；
+ * baseStyle=2 为左大图 + 右侧商品网格。
+ */
 export function ContractCatProductSimple({ module, initialData }: ModuleProps) {
   const { t } = useTranslation();
-  const config = (module.product as Record<string, any>) || {};
+  const config = catProductSimpleConfig(module);
   const { products } = useDecorateProductList(config, 4, module.shopId, initialData);
   const styleMap = useProductStyleMap(products as any) as Record<string, { borderImage?: string }>;
   const titleRaw = module.title;
   const titleText =
-    typeof titleRaw === 'string' ? titleRaw : ((titleRaw as Record<string, any>)?.titleText as string) || '';
+    typeof titleRaw === 'string'
+      ? titleRaw
+      : Number((titleRaw as Record<string, any>)?.showTitle ?? 1) === 0
+        ? ''
+        : ((titleRaw as Record<string, any>)?.titleText as string) ||
+          ((titleRaw as Record<string, any>)?.title as string) ||
+          '';
   const baseStyle = Number(module.baseStyle);
   const pics: any[] = (module.picList as any[]) || [];
   const firstPic = pics[0];
@@ -87,23 +100,3 @@ export function ContractCatProductSimple({ module, initialData }: ModuleProps) {
   );
 }
 
-/**
- * pcRecommendProduct —— 旧版 components/home/RecommendProduct.vue 的逐条复刻（「猜你喜欢」）。
- *
- * DOM（类名与层级照抄旧版；CSS 由 scripts/gen-decorate-scss.mjs 的 HOME_FILE_PREFIX
- * 登记 RecommendProduct.vue → mod_you_like，逐条顶层规则加 `.pc-home .mod_you_like` 前缀）：
- *   .mod_you_like
- *     > h3.com-pc-title                     （titleName 有值才渲染）
- *     > .you_like_list > ul > li > .item
- *         > .flip_wrap
- *             > .pro_pic > a.pro_pic_link > img + img.product-style-border
- *             > .pro_name > a > (span.cycleBuyTag…)＋商品名
- *             > FormatPrice.pro_price
- *         > .operate_area                    （CSS 里默认 display:none，`.item:hover` 才 display:flex）
- *             > a.not_interest.left-span > a 查看详情
- *             > 有 SKU：a > div.view_detail ／ 无 SKU：购买按钮 > span.view_detail
- *     > div（滚动监听锚点）> .loading-con > .gif-loading ／ .load-end-con
- *
- * 取数：`product/product/list`，参数与旧版一致（selectType 1→ids，2→categoryId，3→introType），
- * 每页 size = min(20, maxNum - 20*(page-1))，滚到锚点再取下一页。
- */

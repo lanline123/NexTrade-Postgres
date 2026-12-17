@@ -1,7 +1,7 @@
 /**
  * PC 装修编辑器模块注册入口（Step 3 模块化）：
  * 导入全部模块目录触发各自 index.tsx 的 registerPcModule 自注册；
- * 预览组件按 type 汇成 PC_MODULE_PREVIEWS 供画布分发（旧版 16 模块 2026-11-18 起亦有实时预览，全部 type 均已登记）。
+ * 预览组件按 type 汇成 PC_MODULE_PREVIEWS 供画布分发（旧链 16 模块 2026-12-17 裁定：8 独有迁新链 kebab 名保留、6 重复+2 子集删除）。
  */
 import type { ComponentType } from 'react';
 import './pc-banner2';
@@ -24,24 +24,16 @@ import './pc-product-group';
 import './pc-recommend-product';
 import './pc-spacer';
 import './pc-title-ad';
-import './pcBanner';
-import './pcBanner2';
-import './pcCatProductNormal';
-import './pcCatProductSimple';
-import './pcCatProductWide';
-import './pcCatWide';
-import './pcCategoryNav';
-import './pcCategoryNav3';
-import './pcCoupon';
-import './pcCustomAd1';
-import './pcCustomAd2';
-import './pcGroupBanner';
-import './pcGroupon';
-import './pcImageAd';
+import './pc-banner-hero';
+import './pc-cat-product-normal';
+import './pc-cat-product-simple';
+import './pc-cat-product-wide';
+import './pc-category-hot-nav';
+import './pc-custom-ad1';
+import './pc-custom-ad2';
 import './pcLogin';
-import './pcRecommendProduct';
+import './pc-recommend-manual';
 import './pcSearchResult';
-import './pcSeckill';
 import PcBanner2Preview from './pc-banner2/Preview';
 import PcCategoryNavPreview from './pc-category-nav/Preview';
 import PcCategoryNav3Preview from './pc-category-nav3/Preview';
@@ -62,22 +54,14 @@ import PcProductGroupPreview from './pc-product-group/Preview';
 import PcRecommendProductPreview from './pc-recommend-product/Preview';
 import PcSpacerPreview from './pc-spacer/Preview';
 import PcTitleAdPreview from './pc-title-ad/Preview';
-import PcBannerPreview from './pcBanner/Preview';
-import PcBanner2LegacyPreview from './pcBanner2/Preview';
-import PcGroupBannerLegacyPreview from './pcGroupBanner/Preview';
-import PcImageAdLegacyPreview from './pcImageAd/Preview';
-import PcCustomAd1Preview from './pcCustomAd1/Preview';
-import PcCustomAd2Preview from './pcCustomAd2/Preview';
-import PcCatProductNormalPreview from './pcCatProductNormal/Preview';
-import PcCatProductWidePreview from './pcCatProductWide/Preview';
-import PcCatProductSimplePreview from './pcCatProductSimple/Preview';
-import PcCatWidePreview from './pcCatWide/Preview';
-import PcCategoryNavLegacyPreview from './pcCategoryNav/Preview';
-import PcCategoryNav3LegacyPreview from './pcCategoryNav3/Preview';
-import PcCouponLegacyPreview from './pcCoupon/Preview';
-import PcGrouponLegacyPreview from './pcGroupon/Preview';
-import PcSeckillLegacyPreview from './pcSeckill/Preview';
-import PcRecommendProductLegacyPreview from './pcRecommendProduct/Preview';
+import PcBannerPreview from './pc-banner-hero/Preview';
+import PcCustomAd1Preview from './pc-custom-ad1/Preview';
+import PcCustomAd2Preview from './pc-custom-ad2/Preview';
+import PcCatProductNormalPreview from './pc-cat-product-normal/Preview';
+import PcCatProductWidePreview from './pc-cat-product-wide/Preview';
+import PcCatProductSimplePreview from './pc-cat-product-simple/Preview';
+import PcCategoryHotNavPreview from './pc-category-hot-nav/Preview';
+import PcRecommendManualPreview from './pc-recommend-manual/Preview';
 import PcloginPreview from './pcLogin/Preview';
 import PcsearchresultPreview from './pcSearchResult/Preview';
 
@@ -106,20 +90,12 @@ export const PC_MODULE_PREVIEWS: Record<string, ComponentType<{ data: Record<str
     'pc-title-ad': PcTitleAdPreview,
     'pcLogin': PcloginPreview,
     'pcSearchResult': PcsearchresultPreview,
-    pcBanner: PcBannerPreview,
-    pcBanner2: PcBanner2LegacyPreview,
-    pcGroupBanner: PcGroupBannerLegacyPreview,
-    pcImageAd: PcImageAdLegacyPreview,
-    pcCustomAd1: PcCustomAd1Preview,
-    pcCustomAd2: PcCustomAd2Preview,
-    pcCatProductNormal: PcCatProductNormalPreview,
-    pcCatProductWide: PcCatProductWidePreview,
-    pcCatProductSimple: PcCatProductSimplePreview,
-    pcCatWide: PcCatWidePreview,
-    pcCategoryNav: PcCategoryNavLegacyPreview,
-    pcCategoryNav3: PcCategoryNav3LegacyPreview,
-    pcCoupon: PcCouponLegacyPreview,
-    pcGroupon: PcGrouponLegacyPreview,
-    pcSeckill: PcSeckillLegacyPreview,
-    pcRecommendProduct: PcRecommendProductLegacyPreview,
+    'pc-banner-hero': PcBannerPreview,
+    'pc-custom-ad1': PcCustomAd1Preview,
+    'pc-custom-ad2': PcCustomAd2Preview,
+    'pc-cat-product-normal': PcCatProductNormalPreview,
+    'pc-cat-product-wide': PcCatProductWidePreview,
+    'pc-cat-product-simple': PcCatProductSimplePreview,
+    'pc-category-hot-nav': PcCategoryHotNavPreview,
+    'pc-recommend-manual': PcRecommendManualPreview,
 };

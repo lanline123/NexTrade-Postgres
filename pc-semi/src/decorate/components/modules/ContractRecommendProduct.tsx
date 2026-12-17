@@ -1,18 +1,31 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { apiGet, apiPost } from '@/lib/client-api';
+import { apiGet } from '@/lib/client-api';
 import FormatPrice from '@/components/FormatPrice';
-import { CONTRACT_ADAPTERS, FLAT_FRAME, linkHref, type ContractRenderPlan } from '../contract';
 import { useTranslation } from 'react-i18next';
 import { ShopProductCard, useProductStyleMap } from '@/components/product/ShopProductCard';
 import { buyProduct, productDetailHref, productSkuList, px } from './shared';
 import type { ModuleProps, ProductItem } from './shared';
+import { recommendManualConfig } from '../../prefetch-shared';
 
+/**
+ * pc-recommend-manual（原版独有指定推荐流，旧 pcRecommendProduct 迁新链）：
+ * {titleName, products:{productNumber, productIds, productSelectType,
+ * productCategoryId, productTag}}，selectType 1→ids、2→分类、3→标签；
+ * 与算法推荐 pc-recommend-product 是两个模块。取数配置经
+ * recommendManualConfig 归一（与预取同口径）。
+ */
 export function ContractRecommendProduct({ module, initialData }: ModuleProps) {
   const { t } = useTranslation();
-  const config = (module.products || {}) as Record<string, any>;
+  const config = recommendManualConfig(module);
+  const titleName =
+    typeof module.titleName === 'string'
+      ? module.titleName
+      : typeof module.title === 'string'
+        ? module.title
+        : module.title?.titleText || module.title?.title || '';
   const selectType = Number(config.productSelectType) || 0;
   const ids: unknown[] = Array.isArray(config.productIds) ? config.productIds : [];
   // 旧版 maxNum：按 id 选时等于 id 个数，否则取后台配的 productNumber
@@ -112,7 +125,7 @@ export function ContractRecommendProduct({ module, initialData }: ModuleProps) {
 
   return (
     <div className="mod_you_like">
-      {module.titleName ? <h3 className="com-pc-title">{String(module.titleName)}</h3> : null}
+      {titleName ? <h3 className="com-pc-title">{titleName}</h3> : null}
       <div className="you_like_list">
         <ul>
           {products.map((product, index) => {
@@ -193,6 +206,3 @@ export function ContractRecommendProduct({ module, initialData }: ModuleProps) {
   );
 }
 
-/* ======================= 10. 契约渲染（原版 camelCase type） ======================= */
-
-/** 契约渲染计划的目标组件表：键与 contract.ts 的 ContractRenderPlan.component 对应。 */

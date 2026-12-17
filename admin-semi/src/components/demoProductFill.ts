@@ -32,7 +32,7 @@
 *
 * 三期（PC 拼团收口，2026-11-21 用户拍板同法收口）：PC 拼团三份
 * Preview（decoratePc/modules/pc-home-groupon、decoratePc/modules/
-* pcGroupon、decoratePc/previews/PcGrouponPreview）未选活动时的写死
+* 旧链 pcGroupon 已于 2026-12-17 删除）未选活动时的写死
 * mock 商品清单同改走本池：仅列表为空时经 usePreviewDemoProducts
 * 异步取池补足展示，拼团字段映射与 H5 拼团定案一致（主价取真实拼团
 * 价字段、无则真实售价，划线价即真实售价），池空/失败不补、列表为
@@ -134,7 +134,7 @@ newcomerCombo: { source: 4 }, // 新人二重礼（用户点名样板）：28% �
 /* PC 来源型 */
 "pc-product": { source: 8 }, // PC 商品：默认样式1 四列 × 2 行
 "pc-recommend-product": { source: 10 }, // PC 推荐商品：5 列 × 默认 2 行（defaultRows）
-pcCatProductSimple: { source: 8 }, // 分类商品-简：其 productNumber 即 8
+"pc-cat-product-simple": { source: 8 }, // 分类商品-简：其 productNumber 即 8
 };
 
 /** Preview 兜底取数：与创建填充共用同一张定案表，避免两处口径漂移。 */

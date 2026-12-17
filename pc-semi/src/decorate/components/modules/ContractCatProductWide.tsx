@@ -6,12 +6,25 @@ import { useTranslation } from 'react-i18next';
 import { ShopProductCard, useProductStyleMap } from '@/components/product/ShopProductCard';
 import { ContractSpecialSwiper } from './ContractSpecialSwiper';
 import { picSrc, useDecorateProductList } from './shared';
+import { catProductWideConfig } from '../../prefetch-shared';
 import type { ModuleProps } from './shared';
 
+/**
+ * pc-cat-product-wide（原版独有宽屏分类楼层，旧 pcCatProductWide 迁新链）：
+ * {categoryId(可数组), title, productIds, linkList, picList, picList2, color, color2, enTitle}。
+ * 取数配置由 catProductWideConfig 归一（productIds 优先，否则 categoryId），
+ * 与服务端预取共用同一份。
+ */
 export function ContractCatProductWide({ module, initialData }: ModuleProps) {
   const { t } = useTranslation();
   const titleRaw = module.title;
-  const titleText = typeof titleRaw === 'string' ? titleRaw : ((titleRaw?.titleText as string) || '');
+  const titleText =
+    typeof titleRaw === 'string'
+      ? titleRaw
+      : Number(titleRaw?.showTitle ?? 1) === 0
+        ? ''
+        : ((titleRaw?.titleText as string) || (titleRaw?.title as string) || '');
+  const categoryId = Array.isArray(module.categoryId) ? module.categoryId[0] : module.categoryId;
   const color = typeof module.color === 'string' ? module.color : '';
   const color2 = typeof module.color2 === 'string' ? module.color2 : '';
   const enTitle = typeof module.enTitle === 'string' ? module.enTitle : '';
@@ -21,13 +34,8 @@ export function ContractCatProductWide({ module, initialData }: ModuleProps) {
   const childCategoryList: any[] = Array.isArray(module.childCategoryList) ? module.childCategoryList : [];
 
   // 旧版 useComProParams({ productSelectType: 1, productIds }) + computed list 取前 5 个；
-  // 契约层已按「有 productIds 就用 ids，否则用 categoryId」算好 module.product，优先用它。
-  const { products } = useDecorateProductList(
-    module.product || { productSelectType: 1, productIds: module.productIds },
-    5,
-    module.shopId,
-    initialData,
-  );
+  // 无 productIds 时按 categoryId 取数（catProductWideConfig，与预取同口径）。
+  const { products } = useDecorateProductList(catProductWideConfig(module), 5, module.shopId, initialData);
   const styleMap = useProductStyleMap(products as any) as Record<string, { borderImage?: string }>;
   const list: any[] = products.length > 5 ? products.slice(0, 5) : products;
 
@@ -42,7 +50,7 @@ export function ContractCatProductWide({ module, initialData }: ModuleProps) {
             <a
               className="acea-row row-center-wrapper"
               title={titleText}
-              href={urlFormat({ path: 'list', seoLink: module.seoLink, id: module.categoryId })}
+              href={urlFormat({ path: 'list', seoLink: module.seoLink, id: categoryId })}
               target="_blank"
               rel="noreferrer"
             >
@@ -170,4 +178,3 @@ export function ContractCatProductWide({ module, initialData }: ModuleProps) {
   );
 }
 
-/** pcCategoryNav / pcCategoryNav3 / pcCatWide 共用：热门分类卡片（category/hot），可按 catIds 过滤。 */

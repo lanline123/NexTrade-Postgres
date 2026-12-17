@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { navHref, picSrc } from './shared';
 import type { ModuleProps } from './shared';
 
+/**
+ * pc-custom-ad1（原版独有，旧 pcCustomAd1 迁新链）：{picList, picList2, picList3}
+ * 固定三列编辑版式：左大图 + 中「每日推荐」 + 右「热销精品」（含 GO >> 角标）。
+ */
 export function ContractCustomAd1({ module }: ModuleProps) {
   const { t } = useTranslation();
   const left: any[] = module.picList || [];
@@ -118,4 +122,3 @@ export function ContractCustomAd1({ module }: ModuleProps) {
   );
 }
 
-/* ======================= 注册表 / 渲染入口 ======================= */

@@ -143,35 +143,32 @@ export default async function HomePage({
   //
   // HP-07 修正：此前 declaredStyle 被读出后从未使用（死变量），分流只看模块形态，
   // 与原版「版本优先」口径不一致。现按原版逐字恢复为版本优先、形态兜底：
-  // 本仓新版（kebab 注册表）与旧版（16 个 camelCase type：pcBanner / pcCatWide /
-  // pcSeckill / pcGroupon / pcCategoryNav / pcCategoryNav3 / pcGroupBanner / pcCoupon /
-  // pcCatProductNormal / pcCatProductWide / pcCatProductSimple / pcCustomAd1 /
-  // pcCustomAd2 / pcImageAd / pcRecommendProduct / pcBanner2）都由 DecorateRenderer
-  // 渲染（旧链经 contract.ts 适配器），故版本字段一旦显式声明（new/old），
-  // 即以版本为准走模块渲染——版本与形态矛盾时不再回退静态页；仅版本缺失时
-  // 才按形态判定（有 kebab 或 camel 模块 → 渲染，两者皆无 → 回退）。
+  // 装修只走新链 kebab 注册表（旧链 camelCase 16 类型已下线：8 个原版独有
+  // 迁为 kebab 类型、其余删除），模块由 DecorateRenderer 渲染，故版本字段
+  // 一旦显式声明（new/old），即以版本为准走模块渲染——版本与形态矛盾时
+  // 不再回退静态页；仅版本缺失时才按形态判定（有 kebab 模块 → 渲染，
+  // 无 → 回退）。
   // LegacyHome 只保留为「接口报错 / 模块为空 / 版本缺失且形态全不认识」时
   // 的兜底（与原版 old 链兜底不等价，差异登记在阶段一审计报告第三节）。
   const declaredStyle = data?.pageModule?.homeStyleVersion;
   const moduleList = data?.moduleList || [];
   const hasKebabModule = moduleList.some((item) => String(item?.type || '').includes('-'));
-  const hasCamelModule = moduleList.some((item) => String(item?.type || '').startsWith('pc'));
   const hasDeclaredStyle = declaredStyle === 'new' || declaredStyle === 'old';
   const useLegacy =
-    Boolean(error) || !moduleList.length || (!hasDeclaredStyle && !hasKebabModule && !hasCamelModule);
+    Boolean(error) || !moduleList.length || (!hasDeclaredStyle && !hasKebabModule);
 
   /**
-   * 旧版 pages/index.vue 的布局分区：
-   * - pcBanner / pcBanner2 渲染在容器外（通栏区），bannerStyle==1 时额外套 .container
+   * 首页布局分区（承旧版 pages/index.vue）：
+   * - pc-banner-hero / pc-banner2 渲染在容器外（通栏区）
    * - 其余模块渲染在 .container 内的 .home-warp
    */
-  const FLUX_TYPES = new Set(['pcBanner', 'pcBanner2']);
+  const FLUX_TYPES = new Set(['pc-banner-hero', 'pc-banner2']);
   // 服务端首屏预取：给客户端取数型模块注水 __initialData，避免「先出标题、后出卡片」
   // 的两段加载与高度塌陷；只取匿名口径，失败自动回落客户端取数（decorate/server-prefetch.ts）。
   // 静态回退首页（useLegacy）是本地常量数据，不预取。
   //
   // HP-01 分层：只有首屏关键模块的预取无条件阻塞 SSR——关键界取保守口径 =
-  // 全部通栏模块（pcBanner/pcBanner2）+ 首个可见的内容模块；其余模块预取
+  // 全部通栏模块（pc-banner-hero/pc-banner2）+ 首个可见的内容模块；其余模块预取
   // 走宽限等待（HP-CLS 修正：宽限内就绪即注水，只有慢到超宽限/失败才回落
   // 客户端取数；后台结果进跨请求缓存，后续请求命中即注水）。
   let firstInnerSeen = false;

@@ -124,7 +124,7 @@ export const normalizeLegacyTitle = (type: string, m: Record<string, any>): Reco
  *  - pc-product-group 对象型 {showBtn, btnType} → 数字统一枚举（showBtn 关 → 0 隐藏；
  *    btnType 1→3 加号描边、2→1 购物车描边、3→9 圆圈购物车），对象上的自定义图标搬到 buyBtnIcon；
  *    旧对象型的 text（自定义文字）从未被任何渲染消费，一并丢弃；
- *  - 秒杀/拼团（含旧版 pcGroupon）：无 buyBtnSet 标记的存量数据里 0/缺省表示「未配置」
+ *  - 秒杀/拼团（旧链 pcGroupon 已删）：无 buyBtnSet 标记的存量数据里 0/缺省表示「未配置」
  *    （旧编辑器无此设置、前台恒显示加号），归一化为显式 4（加号实心）+ buyBtnSet=1，
  *    之后 0 才表示隐藏、-1 表示跟随全局；
  *  - 搜索结果 pcSearchResult：buyStyleV<2 时旧 buyStyle 1/2/3 → 统一枚举 2/5/6 并打 buyStyleV=2。 */
@@ -145,7 +145,7 @@ export const normalizeLegacyBuyBtn = (type: string, m: Record<string, any>): Rec
     if (raw === undefined || raw === null) return { ...m, buyBtnStyle: -1 };
     return m;
   }
-  if (type === 'pc-home-seckill' || type === 'pc-home-groupon' || type === 'pcGroupon') {
+  if (type === 'pc-home-seckill' || type === 'pc-home-groupon') {
     if (!m.buyBtnSet) {
       const n = Number(m.buyBtnStyle);
       const style = m.buyBtnStyle === undefined || m.buyBtnStyle === null || !Number.isFinite(n) || n === 0 ? 4 : n;

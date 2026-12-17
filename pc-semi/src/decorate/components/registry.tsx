@@ -17,7 +17,7 @@
  *   间隙出现；首页 SSR 路径直接输出完整内容，占位不参与首屏，
  *   故不影响现行 CLS 口径）。
  *
- * 未知类型不在此表内：渲染器走 contract 适配器，再不命中则 Fallback 降级。
+ * 未知类型不在此表内：渲染器走店铺 contract 适配器，再不命中则 Fallback 降级。
  */
 import dynamic from 'next/dynamic';
 import type { ModuleProps } from './modules/shared';
@@ -65,29 +65,22 @@ const PC_LOADERS: Record<string, { loader: Loader; height: number }> = {
   'pc-group-banner': { loader: () => import('./modules/GroupBanner').then((m) => ({ default: m.GroupBanner as unknown as ModuleComponent })), height: 300 },
   'pc-banner2': { loader: () => import('./modules/Banner2').then((m) => ({ default: m.Banner2 as unknown as ModuleComponent })), height: 300 },
   'pc-category-nav3': { loader: () => import('./modules/CategoryNav3').then((m) => ({ default: m.CategoryNav3 as unknown as ModuleComponent })), height: 320 },
+  // ---- 原版独有样式迁新链（旧 camelCase 类型已下线，字段口径见各组件头注）----
+  'pc-banner-hero': { loader: () => import('./modules/ContractBanner').then((m) => ({ default: m.ContractBanner as unknown as ModuleComponent })), height: 420 },
+  'pc-cat-product-normal': { loader: () => import('./modules/ContractCatProductNormal').then((m) => ({ default: m.ContractCatProductNormal as unknown as ModuleComponent })), height: 360 },
+  'pc-cat-product-wide': { loader: () => import('./modules/ContractCatProductWide').then((m) => ({ default: m.ContractCatProductWide as unknown as ModuleComponent })), height: 360 },
+  'pc-cat-product-simple': { loader: () => import('./modules/ContractCatProductSimple').then((m) => ({ default: m.ContractCatProductSimple as unknown as ModuleComponent })), height: 360 },
+  'pc-custom-ad1': { loader: () => import('./modules/ContractCustomAd1').then((m) => ({ default: m.ContractCustomAd1 as unknown as ModuleComponent })), height: 300 },
+  'pc-custom-ad2': { loader: () => import('./modules/ContractCustomAd').then((m) => ({ default: m.ContractCustomAd as unknown as ModuleComponent })), height: 300 },
+  'pc-category-hot-nav': { loader: () => import('./modules/ContractCategoryHot').then((m) => ({ default: m.ContractCategoryHot as unknown as ModuleComponent })), height: 320 },
+  'pc-recommend-manual': { loader: () => import('./modules/ContractRecommendProduct').then((m) => ({ default: m.ContractRecommendProduct as unknown as ModuleComponent })), height: 360 },
 };
 
-/** contract 旧链组件名 → 组件文件（适配器产出的 plan.component 名）。 */
+/** 店铺 contract 适配器产出的组件名 → 组件文件（plan.component）。 */
 const CONTRACT_LOADERS: Record<string, { loader: Loader; height: number }> = {
-  GroupBanner: PC_LOADERS['pc-group-banner'],
   Product: { loader: () => import('./modules/Product').then((m) => ({ default: m.Product as unknown as ModuleComponent })), height: 360 },
-  RecommendProduct: PC_LOADERS['pc-recommend-product'],
   Coupon: PC_LOADERS['pc-home-coupon'],
-  Seckill: PC_LOADERS['pc-home-seckill'],
-  Groupon: PC_LOADERS['pc-home-groupon'],
   ImageAd: PC_LOADERS['pc-image-ad'],
-  ContractBanner: { loader: () => import('./modules/ContractBanner').then((m) => ({ default: m.ContractBanner as unknown as ModuleComponent })), height: 420 },
-  ContractCatProduct: { loader: () => import('./modules/ContractCatProduct').then((m) => ({ default: m.ContractCatProduct as unknown as ModuleComponent })), height: 360 },
-  ContractCatProductWide: { loader: () => import('./modules/ContractCatProductWide').then((m) => ({ default: m.ContractCatProductWide as unknown as ModuleComponent })), height: 360 },
-  ContractCatProductNormal: { loader: () => import('./modules/ContractCatProductNormal').then((m) => ({ default: m.ContractCatProductNormal as unknown as ModuleComponent })), height: 360 },
-  ContractImageAd: { loader: () => import('./modules/ContractImageAd').then((m) => ({ default: m.ContractImageAd as unknown as ModuleComponent })), height: 220 },
-  ContractCatProductSimple: { loader: () => import('./modules/ContractCatProductSimple').then((m) => ({ default: m.ContractCatProductSimple as unknown as ModuleComponent })), height: 360 },
-  ContractRecommendProduct: { loader: () => import('./modules/ContractRecommendProduct').then((m) => ({ default: m.ContractRecommendProduct as unknown as ModuleComponent })), height: 360 },
-  ContractCategoryHot: { loader: () => import('./modules/ContractCategoryHot').then((m) => ({ default: m.ContractCategoryHot as unknown as ModuleComponent })), height: 320 },
-  ContractCustomAd: { loader: () => import('./modules/ContractCustomAd').then((m) => ({ default: m.ContractCustomAd as unknown as ModuleComponent })), height: 300 },
-  ContractCustomAd1: { loader: () => import('./modules/ContractCustomAd1').then((m) => ({ default: m.ContractCustomAd1 as unknown as ModuleComponent })), height: 300 },
-  CategoryNav3: PC_LOADERS['pc-category-nav3'],
-  Banner2: PC_LOADERS['pc-banner2'],
   ImageNav: PC_LOADERS['pc-image-nav'],
   ImageSquareAd: PC_LOADERS['pc-image-square-ad'],
   ImageHotarea: PC_LOADERS['pc-image-hotarea'],
