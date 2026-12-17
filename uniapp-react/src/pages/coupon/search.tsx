@@ -78,7 +78,7 @@ export default function CouponSearch() {
             {searchHistory.length > 0 && (
                 <View className="search_init_box">
                     <View className="search_history_box">
-                        <View className="coupon-title">
+                        <View className="coupon-search-title">
                             {t("搜索历史")}
                             <View className="clear_history" onClick={clearHistory}>
                                 <Text className="iconfont-h5 icon-shanchu" />

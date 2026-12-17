@@ -14,6 +14,7 @@ import { redirect, isOverseas } from "@/utils";
 import { openExternalPaymentUrl } from "@/utils/payment";
 import { launchApplePay } from "@/utils/applePay";
 import { t } from "@/utils/i18n";
+import { isOfflineVoucherRequired } from "@/utils/orderPayment";
 import type { OrderPresaleInfo } from "@/types/presale/presale";
 
 import Payment from "./src/Payment";
@@ -49,6 +50,8 @@ export default function Pay() {
     const [paymentList, setPaymentList] = useState<string[]>([]);
     const [paymentDisabled, setPaymentDisabled] = useState(false);
     const [offlinePaymentList, setOfflinePaymentList] = useState<OfflinePaymentList>({} as OfflinePaymentList);
+    /** 买家须上传付款凭证（支付页接口 offlineVoucherRequired，缺失按须上传）；为 false 时凭证选填 */
+    const [offlineVoucherRequired, setOfflineVoucherRequired] = useState(true);
     const [paymentType, setPaymentType] = useState("");
     const [order, setOrder] = useState<Order>();
     const [presaleInfo, setPresaleInfo] = useState<OrderPresaleInfo | null>(null);
@@ -93,6 +96,7 @@ export default function Pay() {
             setPaymentList(result.paymentList);
             setPaymentType(result.paymentList[0] ?? "");
             setOfflinePaymentList(result.offlinePaymentList);
+            setOfflineVoucherRequired(isOfflineVoucherRequired((result as any).offlineVoucherRequired));
             orderIdRef.current = result.order.orderId;
             setPayTypeText(Number(result.order.payTypeId) === 3 ? t("线下支付") : t("在线支付"));
 
@@ -632,7 +636,7 @@ export default function Pay() {
             )}
             {order && (
                 <View className="order-pay-warp">
-                    <View className="order_infos">
+                    <View className={`order_infos${Number(order.payTypeId) === 3 && order.payEndTime ? " has-deadline" : ""}`}>
                         {typeText !== "recharge" ? (
                             <View className="order_amount">
                                 <FormatPrice isBottom={false} withExact priceData={order.unpaidAmount} />
@@ -646,6 +650,14 @@ export default function Pay() {
                             <View className="order_sn">
                                 {t("订单号")}：
                                 <Text>{order.orderSn}</Text>
+                            </View>
+                        )}
+                        {/* 线下支付截止时间：后端按线下付款时限算，认款审核中不返回（原版 pay.vue） */}
+                        {Number(order.payTypeId) === 3 && order.payEndTime && (
+                            <View className="offline-deadline">
+                                {offlineVoucherRequired
+                                    ? t("请在 {0} 前完成转账并上传付款凭证", { 0: order.payEndTime })
+                                    : t("请在 {0} 前完成转账", { 0: order.payEndTime })}
                             </View>
                         )}
                     </View>

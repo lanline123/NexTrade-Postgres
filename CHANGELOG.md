@@ -1,3 +1,11 @@
+## 2026-12-17 uniapp 类名错位三档坐实失效 16 项修复
+
+### 变更
+
+- **b 类 9 处补齐本页样式**【原版有】：拍卖我的参拍状态标签改唯一名 `auction-my-tag` 并在 mylist.scss 补同款定义；优惠券搜索历史标题改引用已有 `coupon-search-title`；购物车跳转商品名改引用已加载的 `cart-cart-product-card-name`；分类页补 `.page-loading .ico` 加载圈与动画；拍卖详情富文本 `.v-html` 在详情区块下补同款；礼品卡订单/我的评价/订单详情三处 sku 卡展开原版 App.vue 全局 `.sku-card` 基座（含 `nodata` 白底、`.sku-item` 块级），保留各页原有 margin 与覆盖。
+- **a 类 7 项裸名对齐唯一前缀定义**【原版有】：商户入驻共用 FormRow 按企业/个人 variant 引用各自 `form-row` 定义、实名认证引用 `user-user-certification-form-row`；企业/个人表单固定高 textarea 改引用各自 `--fixed` 定义（个人表单基类前缀一并由企业对齐为个人）；装修 product2 与瀑布流 ProductItem 的 `presale-box`/`product-status-box` 定义改唯一前缀名与引用一致。
+- **支付页线下截止时间行恢复**【原版有】：原版 pay.vue 线下支付（payTypeId=3）且有 payEndTime 时金额区加 `has-deadline` 间距并显示「请在 {0} 前完成转账（并上传付款凭证）」；我方此前整行缺失，现按原版补回，凭证是否必填按接口 `offlineVoucherRequired`（缺失按须上传）区分文案。
+
 ## 2026-12-17 uniapp 样式名错位二档（中置信）处理
 
 ### 变更

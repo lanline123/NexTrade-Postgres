@@ -150,7 +150,7 @@ export default function AuctionMyList() {
                                                 </Text>
                                             ) : null}
                                         </View>
-                                        <Text className={`auction-tag is-${j.myStatus}`}>{j.myStatusName}</Text>
+                                        <Text className={`auction-my-tag is-${j.myStatus}`}>{j.myStatusName}</Text>
                                     </View>
                                 );
                             })}

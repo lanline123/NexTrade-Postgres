@@ -775,7 +775,7 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
                                 <FormRow className="textarea" label={`${isO2o() ? t("门店简介") : t("店铺简介")}：`}>
                                     {/* 旧注释：小程序中父组件样式无法作用到 up-textarea 内部，改用原生 textarea 直接设置样式 */}
                                     <Textarea
-                                        className="user-merchant-enter-enterprise-form-form-textarea form-textarea--fixed"
+                                        className="user-merchant-enter-enterprise-form-form-textarea user-merchant-enter-enterprise-form-form-textarea--fixed"
                                         value={secondForm.shopData.description}
                                         maxlength={-1}
                                         placeholder={isO2o() ? t("请输入门店简介") : t("请输入店铺简介")}

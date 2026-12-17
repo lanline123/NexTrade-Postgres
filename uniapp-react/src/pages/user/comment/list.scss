@@ -190,14 +190,25 @@
                             }
                         }
                     }
+                    /* 原版 App.vue 全局 .sku-card 基座展开到本页唯一名，保留本页 margin */
                     .user-comment-list-sku-card {
+                        background: #f7f8fa;
+                        font-size: 23rpx;
+                        padding: 10rpx 15rpx;
+                        border-radius: 5rpx;
+                        color: #969799;
+                        margin: 10rpx 0;
                         margin-left: 20rpx;
                         margin-top: 10rpx;
                         min-width: 0;
                         max-width: calc(100% - 20rpx);
                         box-sizing: border-box;
-
+                        &.nodata {
+                            background: #fff;
+                        }
                         .sku-item {
+                            display: block;
+                            max-width: 100%;
                             min-width: 0;
                         }
                     }

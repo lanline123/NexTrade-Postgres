@@ -25,9 +25,20 @@
     text-decoration: none;
 }
 
+/* 原版 App.vue 全局 .sku-card 基座展开到本页唯一名，保留本页 bg/padding 覆盖 */
 .user-order-info-sku-card {
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+    font-size: 23rpx;
+    color: #969799;
+    margin: 10rpx 0;
     background-color: #fff !important;
     padding: 0;
+    .sku-item {
+        display: block;
+        max-width: 100%;
+    }
 }
 
 /* 旧 App.vue 全局 .gift-text（详情页 scoped 未定义，迁移随页面补齐） */

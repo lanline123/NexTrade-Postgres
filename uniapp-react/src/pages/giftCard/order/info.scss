@@ -255,8 +255,22 @@
                         color: #8c8c8c;
                     }
                 }
+                /* 原版 App.vue 全局 .sku-card 基座展开到本页唯一名 */
                 .gift-card-order-info-sku-card {
+                    background: #f7f8fa;
+                    font-size: 23rpx;
+                    padding: 10rpx 15rpx;
+                    border-radius: 5rpx;
+                    color: #969799;
+                    margin: 10rpx 0;
                     margin-bottom: 0;
+                    &.nodata {
+                        background: #fff;
+                    }
+                    .sku-item {
+                        display: block;
+                        max-width: 100%;
+                    }
                 }
                 .right-price-quantity {
                     color: #8c8c8c;

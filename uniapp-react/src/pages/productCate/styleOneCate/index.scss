@@ -222,3 +222,23 @@
         }
     }
 }
+
+/* 加载圈：原版 order/pay 同款，本页补齐（直达分类页时 pay.scss 未加载） */
+.page-loading {
+    display: flex;
+    justify-content: center;
+    padding: 60rpx 0;
+    .ico {
+        width: 60rpx;
+        height: 60rpx;
+        border: 4rpx solid var(--general);
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: style-one-cate-page-loading 0.8s linear infinite;
+    }
+}
+@keyframes style-one-cate-page-loading {
+    to {
+        transform: rotate(360deg);
+    }
+}

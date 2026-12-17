@@ -38,7 +38,7 @@ interface FormRowProps {
 /** 旧 up-form-item（label-position/required）自绘 */
 function FormRow({ label, required = false, labelPosition = "left", className = "", children, onClick }: FormRowProps) {
     return (
-        <View className={`form-row${labelPosition === "top" ? " is-top" : ""}${className ? ` ${className}` : ""}`} onClick={onClick}>
+        <View className={`user-user-certification-form-row${labelPosition === "top" ? " is-top" : ""}${className ? ` ${className}` : ""}`} onClick={onClick}>
             {label !== undefined && (
                 <View className="form-row-label">
                     {required && <Text className="form-required">*</Text>}

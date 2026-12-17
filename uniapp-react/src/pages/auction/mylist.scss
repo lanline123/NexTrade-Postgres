@@ -89,6 +89,19 @@
     }
 }
 
+/* 状态标签：与 detail.scss .auction-tag 同款，本页唯一名避免跨页未加载/撞车 */
+.auction-my-tag {
+    font-size: 22rpx;
+    padding: 4rpx 12rpx;
+    background: #f0f0f0;
+    color: #666;
+    &.is-leader,
+    &.is-won {
+        background: var(--general);
+        color: #fff;
+    }
+}
+
 .auction-my-warn {
     font-size: 23rpx;
     color: #e4393c;

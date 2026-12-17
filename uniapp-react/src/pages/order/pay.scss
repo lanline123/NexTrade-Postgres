@@ -11,6 +11,20 @@
     padding: 50rpx 0 60rpx;
     border-radius: 0 0 18rpx 18rpx;
 }
+/* 原版 pay.vue 线下支付截止时间行（payTypeId=3 且有 payEndTime 时） */
+.order_infos.has-deadline {
+    padding: 50rpx 0;
+    .order_sn {
+        margin-top: 20rpx;
+    }
+}
+.offline-deadline {
+    margin-top: 12rpx;
+    padding: 0 60rpx;
+    font-size: 24rpx;
+    line-height: 36rpx;
+    color: #8b8e97;
+}
 .order_infos .order_amount {
     font-size: 46rpx;
     color: var(--general);

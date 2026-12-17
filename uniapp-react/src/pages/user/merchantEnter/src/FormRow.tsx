@@ -6,15 +6,17 @@ interface FormRowProps {
     required?: boolean;
     /** 旧 up-form-item label-position */
     labelPosition?: "left" | "top";
+    /** 企业/个人表单各有唯一前缀的 form-row 定义（enterpriseForm.scss / personalForm.scss） */
+    variant?: "enterprise" | "personal";
     className?: string;
     children?: ReactNode;
     onClick?: (event: any) => void;
 }
 
 /** 旧 up-form-item 等价自绘（左标签 + 右内容 / 顶部标签） */
-export function FormRow({ label, required = false, labelPosition = "left", className = "", children, onClick }: FormRowProps) {
+export function FormRow({ label, required = false, labelPosition = "left", variant = "enterprise", className = "", children, onClick }: FormRowProps) {
     return (
-        <View className={`form-row${labelPosition === "top" ? " is-top" : ""}${className ? ` ${className}` : ""}`} onClick={onClick}>
+        <View className={`user-merchant-enter-${variant}-form-form-row${labelPosition === "top" ? " is-top" : ""}${className ? ` ${className}` : ""}`} onClick={onClick}>
             {label !== undefined && (
                 <View className="form-row-label">
                     {required && <Text className="form-required">*</Text>}

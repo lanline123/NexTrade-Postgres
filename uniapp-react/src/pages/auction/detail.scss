@@ -137,6 +137,19 @@
     background: #fff;
     margin-top: 16rpx;
     padding: 24rpx;
+    /* 富文本：照 article/issue/detail.scss .v-html 同款（原版有） */
+    .v-html {
+        overflow: hidden;
+        p {
+            font-size: 24rpx;
+            line-height: 2;
+        }
+        img {
+            max-width: 100%;
+            width: 100%;
+            display: block;
+        }
+    }
 }
 
 .auction-detail-section-title {
