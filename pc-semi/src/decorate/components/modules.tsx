@@ -51,20 +51,13 @@ export function DecorateRenderer({
   criticalCount?: number;
 }) {
   /**
-   * 首页容器内是 flex 两列（.home-warp），宽模块（分类商品系 608px）占一列、
-   * 窄模块并排另一列；横贯模块需独占整行。旧链下线后按新链 kebab 类型判定：
-   * 迁移的 custom-ad / recommend-manual 与其余横贯类型（group-banner / coupon，
-   * 旧 camelCase 形态本就整行）同口径。营销通栏根节点启用 container-type，
-   * 固有宽度为 0，也必须显式独占整行。
+   * 首页容器内是 flex 两列（.home-warp）：原版只有分类商品普通型是写死
+   * 608px 的半宽（CatProductNormal 两列并排），其余模块根节点 width:100%
+   * 本就整行。此前整行名单只列 6 个，公告/商品分组等 width:100% 模块在
+   * flex 中按内容固有宽度收缩塌陷（编辑器画布同源问题）；改为默认整行、
+   * 仅半宽模块例外，与编辑器画布口径同步。
    */
-  const FULL_WIDTH_TYPES = new Set([
-    'pc-custom-ad1',
-    'pc-custom-ad2',
-    'pc-recommend-manual',
-    'pc-group-banner',
-    'pc-home-coupon',
-    'pc-home-hero',
-  ]);
+  const HALF_WIDTH_TYPES = new Set(['pc-cat-product-normal']);
   let visibleIndex = -1;
   return (
     <div className="decorate-renderer">
@@ -91,7 +84,7 @@ export function DecorateRenderer({
             }
           }
           if (!Component) Component = Fallback;
-          const isFullWidth = FULL_WIDTH_TYPES.has(item.type);
+          const isFullWidth = !HALF_WIDTH_TYPES.has(item.type);
           return (
             <div
               className={`decorate-renderer__module home-warp__item${isFullWidth ? ' home-warp__item--full' : ''}`}

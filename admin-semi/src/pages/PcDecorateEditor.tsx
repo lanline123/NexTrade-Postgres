@@ -1066,16 +1066,12 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                   // 分段（不像前台把通栏批提到顶部），拖拽/选中口径不变；登录页
                   // （pageType=5）/搜索页（6）前台布局独立，不套首页容器。
                   const FLUX_TYPES = new Set(['pc-banner-hero']);
-                  // 与前台 home-warp 的整行口径同步。营销通栏根节点启用 container-type，
-                  // 在 flex 中的固有宽度为 0，必须显式独占整行，否则编辑器预览会被压成 0px。
-                  const FULL_WIDTH_TYPES = new Set([
-                    'pc-custom-ad1',
-                    'pc-custom-ad2',
-                    'pc-recommend-manual',
-                    'pc-group-banner',
-                    'pc-home-coupon',
-                    'pc-home-hero',
-                  ]);
+                  // 与前台 home-warp 的整行口径同步：原版编辑器画布为块级全宽列表，
+                  // 原版前台 home-warp 两列中只有分类商品普通型是写死 608px 的半宽
+                  // （CatProductNormal 两列），其余模块根节点 width:100% 本就整行。
+                  // 此前整行名单只列 6 个，公告/商品分组等 width:100% 模块在 flex 中
+                  // 按内容固有宽度收缩塌陷；改为默认整行、仅半宽模块例外。
+                  const HALF_WIDTH_TYPES = new Set(['pc-cat-product-normal']);
                   const useHomeContainer = !isLoginPage && !isSearchPage;
                   const renderCanvasModule = (item: EditorModule, index: number) => {
                     const isActive = activeIndex === index;
@@ -1087,7 +1083,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                         if (el) moduleElRefs.current.set(item.moduleIndex, el);
                         else moduleElRefs.current.delete(item.moduleIndex);
                       }}
-                      className={`pc-decorate-module${isActive ? ' pc-decorate-module--active' : ''}${item.isShow ? '' : ' pc-decorate-module--hidden'}${FULL_WIDTH_TYPES.has(item.type) ? ' pc-decorate-module--full' : ''}`}
+                      className={`pc-decorate-module${isActive ? ' pc-decorate-module--active' : ''}${item.isShow ? '' : ' pc-decorate-module--hidden'}${HALF_WIDTH_TYPES.has(item.type) ? '' : ' pc-decorate-module--full'}`}
                       style={{ position: 'relative' }}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => {
