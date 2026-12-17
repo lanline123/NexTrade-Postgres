@@ -175,7 +175,7 @@ export default function GrouponMyList() {
                                     </View>
                                     <View className="groupon-info">
                                         <View className="flex flex-column main-info">
-                                            <View className="groupon-tit groupon-groupon-item-line2">{item.productName}</View>
+                                            <View className="groupon-tit line2">{item.productName}</View>
                                             <View className="detail-group">
                                                 <Text className="btn">
                                                     {item.minGroupNum}

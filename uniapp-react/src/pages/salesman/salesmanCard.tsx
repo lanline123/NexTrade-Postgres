@@ -135,7 +135,7 @@ export default function SalesmanCard() {
                                     <TigImage src={item.picUrl} />
                                 </View>
                                 <View className="content-item-text">
-                                    <View className="item-text-name cart-line2">{item.productName}</View>
+                                    <View className="item-text-name line2">{item.productName}</View>
                                     <View className="item-text-price">
                                         <FormatPrice displayPrice priceData={item.productPrice} />
                                         <Text className="iconfont-h5 icon-gouwuche3" />
@@ -148,7 +148,7 @@ export default function SalesmanCard() {
                 </View>
 
                 <FixedPlaceholder backgroundColor="#fff">
-                    <View className="salesman-detail-bottom-btns">
+                    <View className="salesman-salesman-card-bottom-btns">
                         {tabbarList.map((item, index) => (
                             <View
                                 className={`bottom-btns-item${index === 0 ? " active" : ""}`}

@@ -129,7 +129,7 @@ export default function StyleOneCate({ catId = 0, onCatIdChange, module = {} as 
             {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
             {!isOverseasSkin && <TigNavbar showLeft={false} title={t("产品分类")} />}
             {(loading || !partAllLoading) && (
-                <View className="order-pay-page-loading">
+                <View className="page-loading">
                     <View className="ico" />
                 </View>
             )}

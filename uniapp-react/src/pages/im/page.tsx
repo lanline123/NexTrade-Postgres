@@ -181,7 +181,7 @@ export default function ImPage() {
     void total;
 
     return (
-        <View className="im-list-page-content">
+        <View className="im-page-page-content">
             <TigLayout background="#f6f6f6">
                 <ImNav title={titleText} background="#f6f6f6" borderBottom={false} onReadAll={handleReadAll} />
                 <View className="im-page-content-wrapper">

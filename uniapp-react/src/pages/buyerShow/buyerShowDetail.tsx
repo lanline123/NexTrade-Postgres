@@ -540,7 +540,7 @@ export default function BuyerShowDetail() {
                 </View>
             </View>
             <FixedPlaceholder height={isFocus ? "200rpx" : "100rpx"} backgroundColor="#fff">
-                <View className="buyer-show-add-buyer-show-footer">
+                <View className="buyer-show-buyer-show-detail-footer">
                     <View className="input">
                         <Input
                             className="footer-input-inner"

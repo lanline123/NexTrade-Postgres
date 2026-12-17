@@ -141,7 +141,7 @@ export default function BusinessCardPoster({ modelValue = false, userInfo = {}, 
     return (
         <View className={`salesman-business-card-poster-my-canvas-box${show ? " show" : ""}`} onClick={handleClose}>
             <View className="canvas-content-box">
-                <View className="salesman-poster-img-box" style={{ height: `${boxInfo.height}px` }}>
+                <View className="salesman-business-card-poster-img-box" style={{ height: `${boxInfo.height}px` }}>
                     {img ? <Image src={img} onLongPress={(e) => {
                         e.stopPropagation();
                         handleSave();
@@ -152,7 +152,7 @@ export default function BusinessCardPoster({ modelValue = false, userInfo = {}, 
             <Canvas
                 id="myCanvas"
                 canvasId="myCanvas"
-                className="salesman-material-choose-poster-canvas-content"
+                className="salesman-business-card-poster-canvas-content"
                 style={{ height: `${boxInfo.height}px`, width: `${boxInfo.width}px` }}
                 width={`${boxInfo.width}`}
                 height={`${boxInfo.height}`}

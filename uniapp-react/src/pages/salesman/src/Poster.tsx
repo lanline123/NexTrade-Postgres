@@ -365,7 +365,7 @@ export default function Poster({
             <Canvas
                 id={id}
                 canvasId={id}
-                className="salesman-material-choose-poster-canvas-content"
+                className="salesman-poster-canvas-content"
                 style={{ height: `${boxInfo.boxHeight}px`, width: `${boxInfo.boxWidth}px` }}
                 width={`${boxInfo.boxWidth}`}
                 height={`${boxInfo.boxHeight}`}

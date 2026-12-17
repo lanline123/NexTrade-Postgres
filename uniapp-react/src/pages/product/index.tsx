@@ -1043,7 +1043,7 @@ export default function ProductIndex() {
             </View>
     ) : null;
     const pdSpecA2Node = !isOverseasStyle && !isVortmallStyle ? (
-            <View className="product-group-buying-product-card-row">
+            <View className="product-product-card-row">
                 <View
                     className="cart-item flex align-center justify-between"
                     onClick={() => onShowSpecification()}
@@ -1552,7 +1552,7 @@ export default function ProductIndex() {
                         <Popup position="bottom" round closeable visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
                             {/* 对应旧 tig-popup（up-popup 封装）→ NutUI Popup */}
                             <ScrollView scrollY className="attr_table-box">
-                                <View className="order-coupon-info-popup-title product-group-buying-title">{t("规格参数")}</View>
+                                <View className="popup-title product-group-buying-title">{t("规格参数")}</View>
                                 <View className="attr_table">
                                     {(attrList.normal || []).map((item: any, index: number) => (
                                         <View key={index} className="item flex">

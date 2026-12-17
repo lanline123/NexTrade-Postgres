@@ -68,7 +68,7 @@ export default function GiftCardSelect({ modelValue = false, cards, onUpdateMode
             onClose={() => onUpdateModelValue?.(false)}
         >
             <View className="card-list-container">
-                <View className="order-coupon-info-popup-title">{t("选择礼品卡")}</View>
+                <View className="popup-title">{t("选择礼品卡")}</View>
                 {cards && cards.length ? (
                     <ScrollView scrollY className="card-list">
                         <View className="radio-list">

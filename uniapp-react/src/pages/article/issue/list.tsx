@@ -95,7 +95,7 @@ export default function ArticleIssueList() {
                 </View>
             )}
             {!loading && (
-                <View className={`article-issue-detail-article-center${articleState.length ? " article-center--with-tabs" : ""}`}>
+                <View className={`article-issue-list-article-center${articleState.length ? " article-issue-list-article-center--with-tabs" : ""}`}>
                     <View className="news-list">
                         {articleList.length ? (
                             articleList.map((article) => (

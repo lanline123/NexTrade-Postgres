@@ -95,7 +95,7 @@ export default function SalesmanUpQrcode() {
                 )}
                 <FixedPlaceholder backgroundColor="#fff">
                     <TigUpload requestUrl="user/user/uploadImg" onChange={onUpload}>
-                        <View className="salesman-performance-stat-btn-box">
+                        <View className="salesman-up-qrcode-btn-box">
                             <TigButton2
                                 className="salesman-btn"
                                 style={{

@@ -129,7 +129,7 @@ export default function SalesmanPersonalInfo() {
             </View>
             {/* 旧模板中「销售权益」区块已注释 */}
             <FixedPlaceholder backgroundColor="#fff">
-                <View className="salesman-performance-stat-btn-box">
+                <View className="salesman-personal-info-btn-box">
                     <TigButton2
                         className="salesman-btn"
                         style={{

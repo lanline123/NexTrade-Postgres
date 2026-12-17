@@ -11,7 +11,7 @@
     }
 }
 
-.animation-box {
+.product-animation-box {
     position: fixed;
     width: 22rpx;
     height: 22rpx;
@@ -19,12 +19,12 @@
     z-index: 9999;
     display: none;
 }
-.animation {
+.product-animation {
     display: block;
     /* 原 top: v-bind(...) / left: v-bind(...) → 组件内联 style top/left */
     animation: moveY 0.3s cubic-bezier(0.5, -4, 1, 1);
 
-    .animation-content {
+    .product-animation-content {
         width: 100%;
         height: 100%;
         background: var(--general);

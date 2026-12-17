@@ -1,6 +1,8 @@
 import { useEffect, type CSSProperties } from "react";
 import { View } from "@tarojs/components";
 
+import "./index.scss";
+
 interface Props {
     animationPosition: { top: number; left: number };
     styleVariable: {
@@ -51,7 +53,7 @@ export default function Animation({ animationPosition, styleVariable, modelValue
 
     return (
         <View
-            className={`animation-box ${modelValue ? "animation" : ""}`}
+            className={`product-animation-box ${modelValue ? "product-animation" : ""}`}
             style={{
                 ...cssVariables,
                 // 原 .animation { top: v-bind(top+'px'); left: v-bind(left+'px') } → 内联 style
@@ -59,7 +61,7 @@ export default function Animation({ animationPosition, styleVariable, modelValue
                 left: `${animationPosition.left}px`
             }}
         >
-            <View className="animation-content" onAnimationEnd={handleAnimationEnd} />
+            <View className="product-animation-content" onAnimationEnd={handleAnimationEnd} />
         </View>
     );
 }

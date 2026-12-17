@@ -101,7 +101,7 @@ export default function ArticleNewsList() {
     return (
         <TigLayout title={navbarTitle}>
             {!loading && (
-                <View className="article-news-detail-article-center">
+                <View className="article-news-list-article-center">
                     <View className="news-list">
                         {articleList.length ? (
                             articleList.map((article) => (

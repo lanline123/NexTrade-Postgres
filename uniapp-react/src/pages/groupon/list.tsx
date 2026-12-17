@@ -463,7 +463,7 @@ export default function GrouponList() {
                 onClose={() => setShowProductDesc(false)}
             >
                 <ScrollView scrollY className="grouponpromotion-plain">
-                    <View className="order-coupon-info-popup-title activity-title">{t("活动说明")}</View>
+                    <View className="popup-title activity-title">{t("活动说明")}</View>
                     <View className="groupon-list-popup-content">{grouponPromotion.grouponExplain}</View>
                 </ScrollView>
             </Popup>

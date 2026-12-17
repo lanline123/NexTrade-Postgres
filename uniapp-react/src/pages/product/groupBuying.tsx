@@ -336,7 +336,7 @@ export default function GroupBuying() {
                             </View>
                             <View className="product-group-buying-detail">
                                 <View className="header" onClick={() => toProductPage(product.productId)}>
-                                    <View className="cart-line2">
+                                    <View className="line2">
                                         <Text className="detail-title">{grouponRecordDetail.productName}</Text>
                                     </View>
                                     <View className="detail-group">
@@ -517,7 +517,7 @@ export default function GroupBuying() {
                                             </View>
                                         ) : null}
                                     </View>
-                                    <View className="product-consult-btn-box">
+                                    <View className="product-group-buying-btn-box">
                                         {product.productStatus === 0 || productStock === 0 ? (
                                             <View className="other-products-btn" onClick={handleToProductList}>
                                                 {t("查看其他商品")}{" "}

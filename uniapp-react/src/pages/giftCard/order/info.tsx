@@ -278,7 +278,7 @@ export default function GiftCardOrderInfo() {
                                                 <View className="product-card-item-right" onClick={() => handleLink(item.productId)}>
                                                     <View className="product-info">
                                                         <View className="product-top">
-                                                            <View className="right-title article-product-item-line2">
+                                                            <View className="right-title line2">
                                                                 <Text>{item.productName}</Text>
                                                             </View>
                                                             <View className="right-price">

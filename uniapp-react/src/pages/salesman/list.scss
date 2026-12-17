@@ -189,3 +189,9 @@
 .salesman-menu .salesman-content .salesman-item .price-icon:first-child {
     padding-bottom: 5rpx;
 }
+
+.salesman-list-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}

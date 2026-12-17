@@ -251,9 +251,9 @@ export default function SalesmanMaterial() {
 
     return (
         <TigLayout>
-            <View className="coupon-detail-sticky">
+            <View className="salesman-material-sticky">
                 <View className="material-menu">
-                    <View className="salesman-list-search-box" style={{ height: `${height}px` }}>
+                    <View className="salesman-material-search-box" style={{ height: `${height}px` }}>
                         <View className="status-bar" style={{ height: `${statusBarHeight}px` }} />
                         <View className="search-input-box search-input-box--with-back" style={{ height: `${contentHeight}px`, width: contentWidth }}>
                             <View

@@ -269,3 +269,9 @@ page {
         background-color: #000;
     }
 }
+
+.salesman-material-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}

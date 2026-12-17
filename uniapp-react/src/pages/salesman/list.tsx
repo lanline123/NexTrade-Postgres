@@ -165,7 +165,7 @@ export default function SalesmanList() {
 
     return (
         <TigLayout>
-            <View className="coupon-detail-sticky">
+            <View className="salesman-list-sticky">
                 <View className="salesman-menu">
                     <View className="salesman-list-search-box" style={{ height: `${height}px` }}>
                         <View className="status-bar" style={{ height: `${statusBarHeight}px` }} />
@@ -229,7 +229,7 @@ export default function SalesmanList() {
                                 ) : null}
                             </View>
                             <View className="salesman-item-text">
-                                <View className="cart-line2 salesman-customer-detail-name">{item.productName}</View>
+                                <View className="line2 salesman-customer-detail-name">{item.productName}</View>
                                 <View className="price">
                                     <FormatPrice displayPrice currencyStyle={{ fontSize: "21rpx" }} priceData={item.productPrice} />
                                 </View>

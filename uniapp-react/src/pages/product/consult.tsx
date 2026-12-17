@@ -189,7 +189,7 @@ export default function ProductConsultPage() {
                     <Image lazyLoad className="product-img" src={productImage(product)} />
                 </View>
                 <View>
-                    <View className="product-info-title cart-line2">{product.productName}</View>
+                    <View className="product-info-title line2">{product.productName}</View>
                     {product.marketPrice && Number(product.marketPrice) > 0 ? (
                         <View className="product-info-price">
                             <FormatPrice displayPrice isBottom={false} priceData={product.marketPrice} />
@@ -277,7 +277,7 @@ export default function ProductConsultPage() {
                 </View>
             </Popup>
             {page > 1 ? (
-                <View className="product-comment-loading-box">
+                <View className="product-consult-loading-box">
                     {loading ? (
                         <View className="bottomLoading">
                             <Image lazyLoad className="salesman-customer-detail-loading" src={staticResource("common/loading.gif")} />
@@ -285,7 +285,7 @@ export default function ProductConsultPage() {
                     ) : null}
                 </View>
             ) : null}
-            <View className="product-comment-loading-box">
+            <View className="product-consult-loading-box">
                 {consultationList.length < 1 ? (
                     <View className="empty-box">
                         <View className="pictrue">

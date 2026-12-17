@@ -110,7 +110,7 @@ export default function MyGiftCards() {
                     ))}
                 </View>
                 {list.length === 0 && !loading ? (
-                    <View className="gift-card-my-card-detail-empty">
+                    <View className="gift-card-my-cards-empty">
                         {t("暂无礼品卡")}
                         <View
                             style={{ marginTop: convertInlineRpx("20rpx"), color: "var(--general)", fontSize: convertInlineRpx("28rpx") }}

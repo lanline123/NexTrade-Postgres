@@ -218,7 +218,7 @@ export default function Register() {
                                         value={formState.email}
                                         focus
                                         type="text"
-                                        className="uni-input item-input"
+                                        className="uni-input tem-input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="register-placeholder"
                                         placeholder={t("请输入邮箱")}
@@ -232,7 +232,7 @@ export default function Register() {
                                     <Input
                                         value={formState.emailCode}
                                         type="text"
-                                        className="uni-input item-input input"
+                                        className="uni-input tem-input input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="register-placeholder"
                                         placeholder={t("邮箱验证码")}
@@ -269,7 +269,7 @@ export default function Register() {
                                         value={formState.mobile}
                                         focus
                                         type="text"
-                                        className="uni-input item-input"
+                                        className="uni-input tem-input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="register-placeholder"
                                         placeholder={t("请输入手机号")}
@@ -283,7 +283,7 @@ export default function Register() {
                                     <Input
                                         value={formState.mobileCode}
                                         type="text"
-                                        className="uni-input item-input input"
+                                        className="uni-input tem-input input"
                                         placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                         placeholderClass="register-placeholder"
                                         placeholder={t("手机验证码")}
@@ -311,7 +311,7 @@ export default function Register() {
                                 value={formState.password}
                                 type="text"
                                 password={!showPassword}
-                                className="uni-input item-input"
+                                className="uni-input tem-input"
                                 placeholderStyle={convertInlineRpx("font-size: 28rpx;")}
                                 placeholderClass="register-placeholder"
                                 placeholder={t("请输入密码")}
