@@ -1,7 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import type { ServiceList } from "@/types/product/product";
 import { staticResource } from "@/utils";
@@ -17,7 +17,7 @@ interface Props {
 /**
  * 服务保障卡片（自旧 pages/product/src/serviceCard.vue 移植）
  * - 列表展示商品服务名，点击弹窗展示服务详情
- * - 旧 tig-popup → NutUI Popup（bottom + 10px 圆角）
+ * - 旧 tig-popup → TigPopup 共享座位（bottom + 10px 圆角）
  */
 export default function ServiceCard({ serviceList = [], separated = false }: Props) {
     const [show, setShow] = useState(false);
@@ -36,7 +36,7 @@ export default function ServiceCard({ serviceList = [], separated = false }: Pro
             </View>
 
             {/* 旧 <tig-popup v-model:show="show" :show-close="false" background-color="#fff"> → NutUI Popup（bottom + 10px 圆角） */}
-            <Popup
+            <TigPopup
                 visible={show}
                 position="bottom"
                 closeable={false}
@@ -68,7 +68,7 @@ export default function ServiceCard({ serviceList = [], separated = false }: Pro
                         ))}
                     </ScrollView>
                 </View>
-            </Popup>
+            </TigPopup>
         </>
     );
 }

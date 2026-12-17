@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Input, Picker, Text, Textarea, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import dayjs from "dayjs";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { applyMerchant, getMerchantInfo } from "@/api/user/merchantEnter";
 import SelectRegion from "@/components/region/SelectRegion";
@@ -1062,7 +1062,7 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
 
             <SelectDate show={showSelectDate} onShowChange={setShowSelectDate} onConfirm={handleSelectDateconfirm} maxYears={new Date().getFullYear() + 100} />
 
-            <Popup visible={showDocumentType} position="bottom" onClose={() => setShowDocumentType(false)}>
+            <TigPopup visible={showDocumentType} position="bottom" onClose={() => setShowDocumentType(false)}>
                 <View className="user-merchant-enter-enterprise-form-action-sheet">
                     <View className="action-sheet-title">{t("证件类型")}</View>
                     {documentType.map((item) => (
@@ -1081,7 +1081,7 @@ export default function EnterpriseForm({ type = 2, id = 0, isReapply = false, on
                         {t("取消")}
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
 
             <SelectRegion
                 show={showSelectRegion}

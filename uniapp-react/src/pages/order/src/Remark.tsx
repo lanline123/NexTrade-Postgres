@@ -1,7 +1,7 @@
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { View, Text, Textarea } from "@tarojs/components";
 
 import TigButton from "@/components/tig/tig-button/TigButton";
@@ -40,7 +40,7 @@ export default function Remark({ value = "", onValueChange }: Props) {
             </View>
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
-            <Popup position="bottom" round closeable visible={showPopup} onClose={() => setShowPopup(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={showPopup} onClose={() => setShowPopup(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="order-presale-card-popup-content">
                     <View className="popup-content-title">{t("备注")}</View>
                     <View>
@@ -67,7 +67,7 @@ export default function Remark({ value = "", onValueChange }: Props) {
                         </View>
                     </FixedPlaceholder>
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

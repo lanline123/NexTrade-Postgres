@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Input, Text, Textarea, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import Taro from "@tarojs/taro";
 
 import { submitPriceInquiry } from "@/api/product/product";
@@ -80,7 +80,7 @@ export default function InquiryForm({ visible = false, onClose, productId, produ
     };
 
     return (
-        <Popup visible={visible} position="bottom" round closeable onClose={() => onClose?.()}>
+        <TigPopup visible={visible} position="bottom" round closeable onClose={() => onClose?.()}>
             <View className="inquiry-form">
                 <View className="inquiry-form__title">{t("立即询价")}</View>
                 {!!productName && <View className="inquiry-form__product line1">{productName}</View>}
@@ -132,6 +132,6 @@ export default function InquiryForm({ visible = false, onClose, productId, produ
                     {submitting ? t("提交中…") : t("提交询价")}
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

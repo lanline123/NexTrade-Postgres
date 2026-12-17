@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { ScrollView, View } from "@tarojs/components";
 
 import Checkbox from "@/pages/cart/src/Checkbox";
@@ -108,7 +108,7 @@ export default function PickupTime({ shippingType: _shippingType, timeList = [],
     const dayAfterTomorrowLabel = getDateLabel(2);
 
     return (
-        <Popup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
+        <TigPopup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
             <View className="pickuptime-popup">
                 <View className="order-coupon-info-popup-title">{t("请选择自提时间")}</View>
                 <View className="pickuptime-content">
@@ -158,6 +158,6 @@ export default function PickupTime({ shippingType: _shippingType, timeList = [],
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

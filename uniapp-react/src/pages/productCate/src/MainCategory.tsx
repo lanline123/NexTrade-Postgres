@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ScrollView, View, Text, Image } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { getCategoryList } from "@/api/productCate/productCate";
 import type { filterSeleted } from "@/types/productCate/productCate";
@@ -89,7 +89,7 @@ export default function MainCategory({ shopId = 0, currentMainCateId, onCurrentM
             </View>
 
             {/* 旧 <tig-popup position="top" :z-index="999" :show-close="false" background-color="#f4f4f4"> → NutUI Popup */}
-            <Popup visible={show} position="top" zIndex={999} closeable={false} onClose={() => setShow(false)} style={{ backgroundColor: "#f4f4f4" }}>
+            <TigPopup visible={show} position="top" zIndex={999} closeable={false} onClose={() => setShow(false)} style={{ backgroundColor: "#f4f4f4" }}>
                 <View className="product-cate-main-category-category-popup">
                     <View className="category-list">
                         {menuList.map((item, index) => (
@@ -110,7 +110,7 @@ export default function MainCategory({ shopId = 0, currentMainCateId, onCurrentM
                         <Text className="iconfont-h5 icon-xiajiantou1-copy" />
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </>
     );
 }

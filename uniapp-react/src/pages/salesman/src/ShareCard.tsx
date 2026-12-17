@@ -1,7 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useMemo, useState } from "react";
 import { View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { useI18nStore } from "@/store/i18n";
@@ -69,7 +69,7 @@ export default function ShareCard({
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={modelValue}
             position="bottom"
             zIndex={999}
@@ -109,6 +109,6 @@ export default function ShareCard({
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

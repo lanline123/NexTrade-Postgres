@@ -2,7 +2,7 @@ import { rpxToStyleLength } from "@/utils/styleLength";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow, useRouter, useShareAppMessage, useShareTimeline, useUnload } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import ProductGroupon from "./src/productGroupon";
 import ProductNav from "./src/productNav";
@@ -1549,7 +1549,7 @@ export default function ProductIndex() {
                             skuId={selectedSkuRow ? Number((selectedSkuRow as any).skuId) : undefined}
                             skuValue={selectedSkuRow ? String((selectedSkuRow as any).skuValue ?? "").replace(/\|/g, "，") : undefined}
                         />
-                        <Popup position="bottom" round closeable visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
+                        <TigPopup position="bottom" round closeable visible={showAttrRef} onClose={() => setShowAttrRef(false)}>
                             {/* 对应旧 tig-popup（up-popup 封装）→ NutUI Popup */}
                             <ScrollView scrollY className="attr_table-box">
                                 <View className="popup-title product-title">{t("规格参数")}</View>
@@ -1566,7 +1566,7 @@ export default function ProductIndex() {
                                     ))}
                                 </View>
                             </ScrollView>
-                        </Popup>
+                        </TigPopup>
                         {/*更多拼团列表*/}
                         {!isWholesaleMode && (
                             <ProductGrouponMore

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
@@ -96,7 +96,7 @@ export default function SalesmanPerformanceStat() {
                     {t("查看业绩指标说明")}
                 </View>
             </View>
-            <Popup
+            <TigPopup
                 visible={showActionSheet}
                 position="bottom"
                 zIndex={999}
@@ -134,7 +134,7 @@ export default function SalesmanPerformanceStat() {
                         </TigButton2>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </TigLayout>
     );
 }

@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { ScrollView, View, Text, Image } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -257,7 +257,7 @@ export default function StoreCard({
             ))}
 
             {/* 旧 tig-popup（v-model:show）→ NutUI Popup */}
-            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="payment-popup">
                     <View className="order-coupon-info-popup-title order-coupon-info-title">{t("选择配送方式")}</View>
                     <View className="payment-btn">
@@ -286,9 +286,9 @@ export default function StoreCard({
                         </View>
                     </FixedPlaceholder>
                 </View>
-            </Popup>
+            </TigPopup>
 
-            <Popup position="bottom" round visible={showProductPopup} onClose={() => setShowProductPopup(false)} closeable={false} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round visible={showProductPopup} onClose={() => setShowProductPopup(false)} closeable={false} style={{ backgroundColor: "#fff" } as any}>
                 <View className="product-popup">
                     <View className="popup-title-box">
                         <View className="order-coupon-info-title"> {t("所有商品")}{`(${currentPopupProducts.length})`} </View>
@@ -306,9 +306,9 @@ export default function StoreCard({
                         </View>
                     </ScrollView>
                 </View>
-            </Popup>
+            </TigPopup>
 
-            <Popup position="bottom" round closeable visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="attribute">
                     <View className="order-coupon-info-popup-title order-coupon-info-title">{t("附加")}</View>
                     <View className="attribute-list">
@@ -351,7 +351,7 @@ export default function StoreCard({
                         </View>
                     </FixedPlaceholder>
                 </View>
-            </Popup>
+            </TigPopup>
         </>
     );
 }

@@ -1,7 +1,7 @@
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Fragment, useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { View, Text, Image } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -584,7 +584,7 @@ export default function StoreCardStore({
             ))}
 
             {/* 旧 tig-popup（v-model:show）→ NutUI Popup */}
-            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="payment-popup">
                     <View className="order-coupon-info-popup-title order-coupon-info-title">{t("选择配送方式")}</View>
                     <View className="payment-btn">
@@ -613,9 +613,9 @@ export default function StoreCardStore({
                         </View>
                     </FixedPlaceholder>
                 </View>
-            </Popup>
+            </TigPopup>
 
-            <Popup position="bottom" round closeable visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="attribute">
                     <View className="order-coupon-info-popup-title order-coupon-info-title">{t("附加")}</View>
                     <View className="attribute-list">
@@ -658,7 +658,7 @@ export default function StoreCardStore({
                         </View>
                     </FixedPlaceholder>
                 </View>
-            </Popup>
+            </TigPopup>
 
             <PickupTime
                 show={showPickupTime}

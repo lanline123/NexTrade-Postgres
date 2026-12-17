@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { PickerView, PickerViewColumn, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
@@ -29,7 +29,7 @@ interface Props {
  * 日期选择弹窗组件（自旧 pages/salesman/src/pickerDatePop.vue 逐行移植）
  * - 选择开始和结束日期
  * - 弹窗形式展示日历
- * - 旧 tig-popup → NutUI Popup，picker-view → Taro PickerView
+ * - 旧 tig-popup → TigPopup 共享座位，picker-view → Taro PickerView
  */
 export default function PickerDatePop({
     modelValue = false,
@@ -59,7 +59,7 @@ export default function PickerDatePop({
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={modelValue}
             position="bottom"
             zIndex={999}
@@ -88,6 +88,6 @@ export default function PickerDatePop({
                     </View>
                 </FixedPlaceholder>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

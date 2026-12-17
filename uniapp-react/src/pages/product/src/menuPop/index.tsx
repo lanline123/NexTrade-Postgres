@@ -1,7 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { redirect, staticResource } from "@/utils";
 import { t } from "@/utils/i18n";
@@ -80,7 +80,7 @@ export default function MenuPop({ showDownload = false, downloadBusy = false, mo
     return (
         // 旧模板：<tig-popup v-model:show position="top" background-color="#fff" :show-close="false">
         // → NutUI Popup；旧 up-popup round=10（底部两角 10px 圆角）在 style 上补齐
-        <Popup
+        <TigPopup
             visible={modelValue}
             position="top"
             closeable={false}
@@ -116,6 +116,6 @@ export default function MenuPop({ showDownload = false, downloadBusy = false, mo
                     ) : null}
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

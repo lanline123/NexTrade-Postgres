@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { ScrollView, Text, View } from "@tarojs/components";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
@@ -20,7 +20,7 @@ interface Props {
  * 预售商品流程展示组件（结算页）（自旧 pages/order/src/presaleCard.vue 移植）
  * - 全款预售：付款 → 发货
  * - 定金预售：付定金 → 付尾款 → 发货
- * - 旧 tig-popup → NutUI Popup；旧 format-price → FormatPrice（className 由外层 View 承载）
+ * - 旧 tig-popup → TigPopup 共享座位；旧 format-price → FormatPrice（className 由外层 View 承载）
  */
 export default function PresaleCard({ presaleInfo, total, deliveryType }: Props) {
     const [show, setShow] = useState(false);
@@ -198,7 +198,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
             )}
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
-            <Popup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
+            <TigPopup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="popup-container">
                     <View className="order-coupon-info-popup-title">{t("预售规则")}</View>
                     <View className="order-presale-card-popup-content">
@@ -219,7 +219,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
                         </View>
                     </View>
                 </ScrollView>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

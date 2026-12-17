@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Image, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useReachBottom, useRouter } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
@@ -224,7 +224,7 @@ export default function ProductConsultPage() {
                     </TigButton2>
                 </View>
             </FixedPlaceholder>
-            <Popup
+            <TigPopup
                 position="bottom"
                 visible={consultationLoading}
                 closeable={false}
@@ -275,7 +275,7 @@ export default function ProductConsultPage() {
                         </View>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
             {page > 1 ? (
                 <View className="product-consult-loading-box">
                     {loading ? (

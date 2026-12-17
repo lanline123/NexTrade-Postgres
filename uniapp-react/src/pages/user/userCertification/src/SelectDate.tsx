@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PickerView, PickerViewColumn, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { formatDate } from "@/utils/format";
 import { t } from "@/utils/i18n";
@@ -48,7 +48,7 @@ const compareDates = (dateStr1: string, dateStr2: string): number => {
  * 日期区间选择（自旧 pages/user/src/selectDate.vue + pickerDatePop.vue 逐行移植）
  * - 顶部切换「开始时间 / 结束时间」，三列（年/月/日）滚轮
  * - 确认时校验起止必填且结束 >= 开始
- * - 旧 tig-popup → NutUI Popup，picker-view → Taro PickerView
+ * - 旧 tig-popup → TigPopup 共享座位，picker-view → Taro PickerView
  */
 export default function SelectDate({
     show = false,
@@ -142,7 +142,7 @@ export default function SelectDate({
     };
 
     return (
-        <Popup visible={show} position="bottom" onClose={() => onShowChange?.(false)}>
+        <TigPopup visible={show} position="bottom" onClose={() => onShowChange?.(false)}>
             <View className="picker-box">
                 <View className="picker-box-header">
                     <View className={`header-item${currentTimeIndex === 0 ? " active" : ""}`} onClick={() => handleTime(0)}>
@@ -171,6 +171,6 @@ export default function SelectDate({
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

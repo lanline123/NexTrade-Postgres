@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import type { ProductItem } from "@/types/product/product";
 import { copy, appendQueryParam, isO2o } from "@/utils";
@@ -81,7 +81,7 @@ interface Props {
  * - 分享到微信好友、朋友圈
  * - 生成商品海报图片
  * - 复制商品链接
- * - 旧 tig-popup → NutUI Popup（bottom + 10px 圆角、保留关闭按钮）
+ * - 旧 tig-popup → TigPopup 共享座位（bottom + 10px 圆角、保留关闭按钮）
  * TODO(MIGRATION)：poster / guide（海报、微信分享引导）组件尚未迁移，showPoster / showGuide 状态已保留、暂不渲染
  */
 export default function ProductShare({ modelValue, productId, productInfo, productPrice, layoutStyle, onUpdateModelValue }: Props) {
@@ -233,7 +233,7 @@ export default function ProductShare({ modelValue, productId, productInfo, produ
     return (
         <View className="share">
             {/* 旧 <tig-popup v-model:show="show" position="bottom"> → NutUI Popup（bottom + 10px 圆角、保留关闭按钮） */}
-            <Popup
+            <TigPopup
                 visible={modelValue}
                 position="bottom"
                 onClose={() => {
@@ -298,7 +298,7 @@ export default function ProductShare({ modelValue, productId, productInfo, produ
                         <Text className="share-item-text">{t("生成商品海报")}</Text>
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
             {/* TODO(MIGRATION)：旧 <poster v-if="showPoster" v-model="showPoster" ...> 组件尚未迁移，状态保留 */}
             {showPoster ? null : null}
             {/* TODO(MIGRATION)：旧 <guide v-model="showGuide" /> 组件尚未迁移，状态保留 */}

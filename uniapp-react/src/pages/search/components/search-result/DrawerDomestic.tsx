@@ -1,7 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useMemo, useState } from "react";
 import { Input, ScrollView, Text, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import Taro from "@tarojs/taro";
 
 import type { Brand, attrsData, attrsListData, filterSeleted } from "@/types/search/search";
@@ -146,7 +146,7 @@ export default function DrawerDomestic({
     return (
         // 旧 tig-popup position="right" :z-index="900" :show-close="false"；
         // :deep(.popup-container) 的圆角改为 Popup style 上的 borderRadius（原样式位于旧 scss 首条规则）
-        <Popup
+        <TigPopup
             visible={show}
             position="right"
             zIndex={900}
@@ -311,6 +311,6 @@ export default function DrawerDomestic({
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

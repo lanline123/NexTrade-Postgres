@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text, Input } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import Taro from "@tarojs/taro";
 
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
@@ -124,7 +124,7 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
                 </View>
             </View>
 
-            <Popup position="bottom" round closeable visible={showPoints} onClose={() => setShowPoints(false)} style={{ backgroundColor: "#f5f5f5" } as any}>
+            <TigPopup position="bottom" round closeable visible={showPoints} onClose={() => setShowPoints(false)} style={{ backgroundColor: "#f5f5f5" } as any}>
                 <View className="points-popup">
                     <View className="order-coupon-info-popup-title">{t(configIntegralName)}</View>
                     <View className="form-usePoints">
@@ -155,7 +155,7 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
                         </View>
                     </FixedPlaceholder>
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

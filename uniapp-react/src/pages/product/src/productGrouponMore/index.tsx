@@ -1,7 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import type { GrouponRecordItem, GrouponRecordListParams } from "@/types/groupon/groupon";
 import ProductGroupon from "../productGroupon";
@@ -120,7 +120,7 @@ export default function ProductGrouponMore({
 
     return (
         // 旧模板：<tig-popup v-model:show="show" :z-index="999" :show-close="false" background-color="#fff"> → NutUI Popup（bottom + 10px 圆角）
-        <Popup
+        <TigPopup
             visible={modelValue}
             position="bottom"
             closeable={false}
@@ -138,6 +138,6 @@ export default function ProductGrouponMore({
                     </View>
                 </ScrollView>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

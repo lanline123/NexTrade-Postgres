@@ -1,7 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { staticResource } from "@/utils";
 import { useSafeAreaInsets } from "@/hooks";
@@ -94,7 +94,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
 
     return (
         // 旧 tig-popup 默认 bottom :z-index="900" :show-close="false"
-        <Popup visible={show} position="bottom" zIndex={900} closeable={false} onClose={() => onShowChange?.(false)}>
+        <TigPopup visible={show} position="bottom" zIndex={900} closeable={false} onClose={() => onShowChange?.(false)}>
             <View className="filter-box">
                 <View className="popup-title-box">
                     <View className="search-components-search-result-drawer-overseas-title">{t("所有筛选条件")}</View>
@@ -216,7 +216,7 @@ const DrawerOverseas = forwardRef<DrawerOverseasRef, Props>(function DrawerOvers
                     </View>
                 </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 });
 

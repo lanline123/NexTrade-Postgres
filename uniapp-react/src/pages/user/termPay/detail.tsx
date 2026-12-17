@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Canvas, Image, Text, View } from "@tarojs/components";
 import Taro, { usePageScroll } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
 import TigImage from "@/components/tig/tig-image/TigImage";
@@ -416,8 +416,8 @@ export default function TermPayDetail() {
             )}
             <TigLoadingPage modelValue={isLoading} />
 
-            {/* 汇款方式弹窗（旧 tig-popup → NutUI Popup） */}
-            <Popup
+            {/* 汇款方式弹窗（旧 tig-popup → TigPopup 共享座位） */}
+            <TigPopup
                 visible={showRemittancePopup}
                 position="bottom"
                 round
@@ -432,7 +432,7 @@ export default function TermPayDetail() {
                         <Offline offlinePaymentList={offlinePaymentList} />
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

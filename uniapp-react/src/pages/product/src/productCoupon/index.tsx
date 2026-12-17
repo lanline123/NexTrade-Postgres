@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { pickPic } from "@/utils/format";
 /**
@@ -9,7 +9,7 @@ import { pickPic } from "@/utils/format";
  * - 弹窗展示可领取的商品优惠券列表
  * - 一键领取优惠券功能
  * - 显示优惠券金额、使用条件、有效期
- * - 旧 tig-popup → NutUI Popup、tig-button → 按视觉重写、tig-fixed-placeholder → fixed 底栏
+ * - 旧 tig-popup → TigPopup 共享座位、tig-button → 按视觉重写、tig-fixed-placeholder → fixed 底栏
  */
 import type { ProductItem, SkuPromotion } from "@/types/product/product";
 import { addCoupon } from "@/api/coupon/coupon";
@@ -274,7 +274,7 @@ export default function ProductCoupon({
 
     return (
         // 旧 <tig-popup v-model:show="showCoupon" :z-index="999" :show-close="false" background-color="#fff"> → NutUI Popup（bottom + 10px 圆角）
-        <Popup
+        <TigPopup
             visible={showCoupon}
             position="bottom"
             closeable={false}
@@ -511,6 +511,6 @@ export default function ProductCoupon({
                         </View>
                     </View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

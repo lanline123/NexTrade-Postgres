@@ -1,6 +1,6 @@
 import { View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigImage from "@/components/tig/tig-image/TigImage";
@@ -68,7 +68,7 @@ export default function SaveImageTextCard({ modelValue = false, currentData = {}
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={modelValue}
             position="bottom"
             zIndex={999}
@@ -99,6 +99,6 @@ export default function SaveImageTextCard({ modelValue = false, currentData = {}
                     </View>
                 </FixedPlaceholder>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

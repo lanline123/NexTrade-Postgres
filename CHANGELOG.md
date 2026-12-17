@@ -1,3 +1,13 @@
+## 2026-12-17 uniapp 退化三处收敛（弹层 / 底栏 / 空态）
+
+### 变更
+
+- **弹层收回共享座位**【原版有】：原版 tig-popup 共享座位 161 处，我方曾拆散为 NutUI Popup 直用 75 处 / 66 文件。现全部改走 TigPopup（兼容旧 show/showClose 与 NutUI visible/closeable 两口径，另导出 TigBottomSheet 别名）；层级口径（999/9999/10080+）与底部安全区（safeAreaInsetBottom，默认关同原版）一处定，style 原样透传，onClose 只触发一次。形态与显式层级不变。
+- **底栏合一**【原版有】：原版 tig-tabbar 一套，我方 CustomTabbar 为无引用死代码（TigTabbar 经 TigLayout 为唯一渲染，含购物车角标/扫码/动画/配色/安全区）。删除 CustomTabbar 两文件及 store 中仅供其用的 tabbarHeight 派生，视觉零变化。
+- （推送时已 rebase 到 main `b2e932e0`：吸收组件对齐批 TigPopup 座位口径——旧口径 zIndex 默认 201、round 数值圆角、height 死字段兼容——与类名收敛批 shop-list-empty-*/cart-empty-text 新类名。）
+- **空态四套合一**【原版有·我方改口径】：EmptyBox 增加 variant（default/shop/cart/salesman），shopListEmpty、CartEmpty、salesman Empty 调用改走 variant 后删除三套组件文件；搜索结果与装修预览手写空态一并改 shop 形态（按钮保留搜索主题色/12rpx 圆角）。各形态图、排版、按钮与原场景一致。
+
+
 ## 2026-12-17 uniapp 类名错位三档坐实失效 16 项修复
 
 ### 变更

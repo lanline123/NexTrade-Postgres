@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Image, Input, Picker, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import dayjs from "dayjs";
 
 import SelectRegion from "@/components/region/SelectRegion";
@@ -776,7 +776,7 @@ export default function UserCertification() {
             {/* 旧 up-datetime-picker 共用弹层已由各字段外层 Taro Picker 替代，showDatetime 仅作状态保留 */}
             <SelectDate show={showSelectDate} onShowChange={setShowSelectDate} onConfirm={handleSelectDateconfirm} />
 
-            <Popup visible={showDocumentType} position="bottom" onClose={() => setShowDocumentType(false)}>
+            <TigPopup visible={showDocumentType} position="bottom" onClose={() => setShowDocumentType(false)}>
                 <View className="user-user-certification-action-sheet">
                     <View className="action-sheet-title">{t("证件类型")}</View>
                     {documentType.map((item) => (
@@ -795,7 +795,7 @@ export default function UserCertification() {
                         {t("取消")}
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
 
             <SelectRegion
                 show={showRegisteredAddress}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ScrollView, View, Text } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { getCategoryList } from "@/api/productCate/productCate";
 import { useConfigStore } from "@/store/config";
@@ -125,7 +125,7 @@ export default function SelectCate({
                 <Text className="iconfont-h5 icon-arrowdown cate-btn-arrow" />
             </View>
             {/* 旧 <tig-popup position="top" :z-index="999" :show-close="false" background-color="#fff"> → NutUI Popup */}
-            <Popup
+            <TigPopup
                 visible={show}
                 position="top"
                 zIndex={999}
@@ -149,7 +149,7 @@ export default function SelectCate({
                         <Text className="iconfont-h5 icon-xiajiantou1-copy" />
                     </View>
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

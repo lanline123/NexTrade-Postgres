@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import { ScrollView, View, Text } from "@tarojs/components";
 
 import type { CartList } from "@/types/order/check";
@@ -66,7 +66,7 @@ export default function ShippingFeePop({ show = false, onShowChange, storeShippi
     }, [storeShippingRule, cartList]);
 
     return (
-        <Popup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
+        <TigPopup position="bottom" round closeable visible={show} onClose={() => onShowChange?.(false)} style={{ backgroundColor: "#fff" } as any}>
             <ScrollView scrollY className="popup-container">
                 <View className="order-coupon-info-popup-title">{t(shippingRuleTitle)}</View>
                 <View className="order-presale-card-popup-content">
@@ -105,6 +105,6 @@ export default function ShippingFeePop({ show = false, onShowChange, storeShippi
                     ))}
                 </View>
             </ScrollView>
-        </Popup>
+        </TigPopup>
     );
 }

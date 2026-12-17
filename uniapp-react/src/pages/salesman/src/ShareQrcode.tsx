@@ -1,6 +1,6 @@
 import { Image, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import { saveImageToAlbum } from "@/utils";
 import { t } from "@/utils/i18n";
@@ -20,7 +20,7 @@ interface Props {
  * 分享二维码组件（自旧 pages/salesman/src/shareQrcode.vue 移植）
  * - 展示推广二维码图片
  * - 支持保存到相册
- * - 旧 tig-popup → NutUI Popup
+ * - 旧 tig-popup → TigPopup 共享座位
  */
 export default function ShareQrcode({ modelValue = false, link = "", qrcodePath = "", onChange }: Props) {
     void link;
@@ -59,7 +59,7 @@ export default function ShareQrcode({ modelValue = false, link = "", qrcodePath 
     };
 
     return (
-        <Popup
+        <TigPopup
             visible={modelValue}
             position="center"
             zIndex={999}
@@ -71,6 +71,6 @@ export default function ShareQrcode({ modelValue = false, link = "", qrcodePath 
                 <Image src={qrcodePath} mode="aspectFit" style={{ width: "245px", height: "245px" }} />
                 <View className="qrcode-tip">{t("长按图片保存至相册")}</View>
             </View>
-        </Popup>
+        </TigPopup>
     );
 }

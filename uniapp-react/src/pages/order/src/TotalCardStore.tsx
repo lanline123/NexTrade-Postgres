@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text } from "@tarojs/components";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import DiscountInfo from "@/components/product/DiscountInfo/DiscountInfo";
 import FormatPrice from "@/components/format-price/FormatPrice";
@@ -215,14 +215,14 @@ export default function TotalCardStore({
 
             <DiscountInfo show={showDiscountInfo} onShowChange={setShowDiscountInfo} total={total} discountType="order" />
             {/* 旧 tig-popup（position bottom、round 20、custom-style overflow hidden）→ NutUI Popup */}
-            <Popup visible={showTaxRateTips} position="bottom" round onClose={() => setShowTaxRateTips(false)} style={{ overflow: "hidden" } as any}>
+            <TigPopup visible={showTaxRateTips} position="bottom" round onClose={() => setShowTaxRateTips(false)} style={{ overflow: "hidden" } as any}>
                 <View className="tax-popup">
                     <View className="tax-popup-title">{t("税费说明")}</View>
                     <View className="tax-popup-content">{t("税费按所选地址所在国家/地区政策计算。")}</View>
                     <View className="tax-popup-content">{t("选择地址后，系统自动算税费，结算页显示税费金额。")}</View>
                     <View className="tax-popup-content">{t("税费会随订单一起支付，由商城统一代缴。")}</View>
                 </View>
-            </Popup>
+            </TigPopup>
         </View>
     );
 }

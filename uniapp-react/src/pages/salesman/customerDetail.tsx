@@ -2,7 +2,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useState } from "react";
 import { Text, Textarea, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
-import { Popup } from "@nutui/nutui-react-taro";
+import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import TigImage from "@/components/tig/tig-image/TigImage";
@@ -108,7 +108,7 @@ export default function CustomerDetailPage() {
                                 <Text className="edit-icon">✎</Text>
                             </View>
                         </View>
-                        <Popup
+                        <TigPopup
                             visible={showRemarkEditor}
                             position="bottom"
                             zIndex={999}
@@ -137,7 +137,7 @@ export default function CustomerDetailPage() {
                                     </TigButton2>
                                 </View>
                             </View>
-                        </Popup>
+                        </TigPopup>
                         <View className="salesman-customer-detail-card statistics">
                             <View className="stat">
                                 <Text>{detail.orderCount || 0}</Text>
@@ -161,7 +161,7 @@ export default function CustomerDetailPage() {
                                 <View>{t("最后成交时间")}</View>
                             </View>
                         </View>
-                        <Popup
+                        <TigPopup
                             visible={showAmountTipPopup}
                             position="center"
                             zIndex={999}
@@ -176,7 +176,7 @@ export default function CustomerDetailPage() {
                                     {t("知道了")}
                                 </TigButton2>
                             </View>
-                        </Popup>
+                        </TigPopup>
                         <View className="salesman-customer-detail-card relation">
                             <View className="relation-title">{t("客户关系")}</View>
                             <View className="relation-row">
