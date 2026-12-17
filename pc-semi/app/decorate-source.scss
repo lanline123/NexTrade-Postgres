@@ -5867,8 +5867,9 @@
     font-size: var(--dec-title-size, 16px);
     font-weight: var(--dec-title-weight, 400);
     color: var(--dec-title-color, #19191b);
-    line-height: 22px;
-    min-height: calc(var(--dec-title-rows, 1) * 22px);
+    /* title rows=2 line-height 1.3 (user ruling); rows=1 keep 22px */
+    line-height: calc(22px + (var(--dec-title-rows, 1) - 1) * (1.3em - 22px));
+    min-height: calc((2 - var(--dec-title-rows, 1)) * 22px + (var(--dec-title-rows, 1) - 1) * 2.6em);
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: var(--dec-title-rows, 1);

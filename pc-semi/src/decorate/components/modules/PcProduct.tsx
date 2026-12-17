@@ -127,7 +127,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                               fontSize: `${module.productNameSize ?? 13}px`,
                               fontWeight: module.productNameWeight ?? 400,
                               ...(Number(module.productNameRow ?? 1) === 2
-                                ? { whiteSpace: 'normal' as const, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const }
+                                ? { whiteSpace: 'normal' as const, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, lineHeight: 1.3 }
                                 : {}),
                             }}>{item.productName}</div> : null}
                           {Number(module.showSales ?? 0) === 1 ? <div style={{ marginTop: 6, fontSize: 12, lineHeight: '16px', color: '#999' }}>已售 {(item as any).virtualSales ?? (item as any).sales ?? 0}</div> : null}
