@@ -45,6 +45,12 @@ const pcProductDefaults: AnyRecord = {
   showName: 1,
   showBrief: 1,
   showPrice: 1,
+  productNameRow: 1,
+  productNameWeight: 400,
+  productNameSize: 13,
+  crossedOutPrice: 0,
+  showSales: 0,
+  showShopTag: 0,
   goodsPadding: 5,
   buyBtnStyle: 1,
   backgroundColor: '',
@@ -297,13 +303,29 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
                       <img className="dec-pc-product__img" src={formatImage(pickPic(item))} alt={item.productName || ''} />
                     </div>
                     <div className="dec-pc-product__info">
-                      {Number(config.showName) !== 0 ? <div className="dec-pc-product__name">{item.productName}</div> : null}
+                      {Number(config.showProductName ?? config.showName ?? 1) !== 0 ? (
+                        <div className="dec-pc-product__name" style={{
+                          fontSize: `${config.productNameSize ?? 13}px`,
+                          fontWeight: config.productNameWeight ?? 400,
+                          ...(Number(config.productNameRow ?? 1) === 2
+                            ? { whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const }
+                            : {}),
+                        }}>{item.productName}</div>
+                      ) : null}
+                      {Number(config.showSales ?? 0) === 1 ? (
+                        <div className="dec-pc-product__sales">已售 {(item as AnyRecord).virtualSales ?? (item as AnyRecord).sales ?? 0}</div>
+                      ) : null}
                       {Number(config.showBrief) !== 0 ? (
                         <div className="dec-pc-product__brief">{item.brief || t('商品描述')}</div>
                       ) : null}
                       <div className="dec-pc-product__bottom">
-                        {Number(config.showPrice) !== 0 ? (
-                          <div className="dec-pc-product__price">{formatPrice(item.productPrice)}</div>
+                        {Number(config.showProductPrice ?? config.showPrice ?? 1) !== 0 ? (
+                          <div className="dec-pc-product__price">
+                            {formatPrice(item.productPrice)}
+                            {Number(config.crossedOutPrice ?? 0) === 1 && Number(item.marketPrice) > Number(item.productPrice) ? (
+                              <span className="dec-pc-product__origin-price">{formatPrice(item.marketPrice)}</span>
+                            ) : null}
+                          </div>
                         ) : null}
                         {buyBtn.show ? (
                           <span className="dec-pc-product__buy" style={buyBtn.iconColor ? { color: buyBtn.iconColor } : undefined}>
@@ -311,6 +333,9 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
                           </span>
                         ) : null}
                       </div>
+                      {Number(config.showShopTag ?? 0) === 1 ? (
+                        <div className="dec-pc-product__shop">{(item as AnyRecord).shopTitle || t('官方自营')}</div>
+                      ) : null}
                     </div>
                   </div>
                 </div>

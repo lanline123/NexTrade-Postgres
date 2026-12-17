@@ -430,6 +430,39 @@ export const buyBtnFields = (opts: { key?: string; iconKey?: string; section?: s
 };
 
 /**
+ * 商品信息字段集（商品分组 / 商品共用同一份，禁止各模块再手写一份）：
+ * 商品标题（显示/行数/粗细/大小）→ [商品简介] → 商品价格 → 划线价 → 已售 → 商品店铺。
+ * 键名以商品分组为准（showProductName/productNameRow/productNameWeight/productNameSize/
+ * showProductPrice/crossedOutPrice/showSales/showShopTag）；商品模块存量旧键
+ * showName/showPrice 由各渲染端回退读取，不丢存量配置。
+ * defaults 只决定滑杆缺省显示与新模块默认值：分组标题 18px、划线/已售/店铺默认显示；
+ * 商品存量观感为 13px 且无划线/已售/店铺，故传 13/0/0/0，避免上线即突变已发布页面。
+ */
+export const productInfoFields = (opts: {
+  includeBrief?: boolean;
+  nameSize?: number;
+  crossedOutPrice?: number;
+  showSales?: number;
+  showShopTag?: number;
+} = {}): SettingFieldDef[] => {
+  const showName = (m: Record<string, any>) => Number(m.showProductName ?? m.showName ?? 1) === 1;
+  const onOff = [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }];
+  return [
+    { kind: 'radio', key: 'showProductName', section: '商品信息', label: '商品标题', options: onOff },
+    { kind: 'radio', key: 'productNameRow', label: '标题行数', options: [{ label: '一行', value: 1 }, { label: '两行', value: 2 }], showIf: showName },
+    { kind: 'radio', key: 'productNameWeight', label: '标题粗细', options: [{ label: '常规', value: 400 }, { label: '加粗', value: 700 }], showIf: showName },
+    { kind: 'slider', key: 'productNameSize', defaultValue: opts.nameSize ?? 18, label: '标题大小', min: 12, max: 30, showIf: showName },
+    ...(opts.includeBrief
+      ? [{ kind: 'radio' as const, key: 'showBrief', label: '商品简介', options: onOff }]
+      : []),
+    { kind: 'radio', key: 'showProductPrice', label: '商品价格', options: onOff },
+    { kind: 'radio', key: 'crossedOutPrice', label: '商品划线价', options: onOff },
+    { kind: 'radio', key: 'showSales', label: '已售', options: onOff },
+    { kind: 'radio', key: 'showShopTag', label: '商品店铺', options: onOff },
+  ];
+};
+
+/**
  * 标题设置字段集（对齐原版 _shared/ModuleTitleSettings.vue 的字段顺序/条件显隐/重置值/文案）：
  * 显示标题 → 标题样式 → 标题对齐 → 标题内容 → 标题颜色 → 描述内容 → 描述颜色 → 背景颜色
  * → 标题圆角 → [标题上/下边距] → 显示右侧内容/显示更多链接 → [右侧内容二选]

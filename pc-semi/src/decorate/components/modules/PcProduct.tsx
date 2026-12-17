@@ -39,9 +39,10 @@ export function PcProduct({ module, initialData }: ModuleProps) {
   };
 
   // 旧版：Settings 未暴露开关时，运行态默认展示名称/描述/价格
-  const showName = module.showName !== false && module.showName !== 0;
+  // 商品信息（与商品分组共用字段集）：新键优先，存量旧键 showName/showPrice 回退
+  const showName = (module.showProductName ?? module.showName) !== false && (module.showProductName ?? module.showName) !== 0;
   const showBrief = module.showBrief !== false && module.showBrief !== 0;
-  const showPrice = module.showPrice !== false && module.showPrice !== 0;
+  const showPrice = (module.showProductPrice ?? module.showPrice) !== false && (module.showProductPrice ?? module.showPrice) !== 0;
   const buyBtnConfig = normalizeBuyBtnStyle(module.buyBtnStyle);
   const priceFontStyle: Record<string, any> = {
     color: 'var(--dec-price-color, #e60012)',
@@ -122,7 +123,14 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                           />
                         </div>
                         <div className="dec-pc-product__info">
-                          {showName ? <div className="dec-pc-product__name">{item.productName}</div> : null}
+                          {showName ? <div className="dec-pc-product__name" style={{
+                              fontSize: `${module.productNameSize ?? 13}px`,
+                              fontWeight: module.productNameWeight ?? 400,
+                              ...(Number(module.productNameRow ?? 1) === 2
+                                ? { whiteSpace: 'normal' as const, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const }
+                                : {}),
+                            }}>{item.productName}</div> : null}
+                          {Number(module.showSales ?? 0) === 1 ? <div style={{ marginTop: 6, fontSize: 12, lineHeight: '16px', color: '#999' }}>已售 {(item as any).virtualSales ?? (item as any).sales ?? 0}</div> : null}
                           {showBrief ? <div className="dec-pc-product__brief">{item.productBrief || item.brief}</div> : null}
                           <div className="dec-pc-product__bottom">
                             {showPrice ? (
@@ -139,7 +147,14 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                                           <span className="dec-pc-product__inquiry-note">部分型号询价</span>
                                         </>
                                       )
-                                      : formatDisplayPrice(item.productPrice)}
+                                      : <>
+                                          {formatDisplayPrice(item.productPrice)}
+                                          {Number(module.crossedOutPrice ?? 0) === 1 && Number((item as any).marketPrice) > Number(item.productPrice) ? (
+                                            <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 400, color: '#999', textDecoration: 'line-through' }}>
+                                              {formatDisplayPrice((item as any).marketPrice)}
+                                            </span>
+                                          ) : null}
+                                        </>}
                               </div>
                             ) : null}
                             {(item as any).priceVisible === false && inqState !== 'all' ? null : inqState === 'all' ? (
@@ -185,6 +200,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                               </div>
                             ) : null}
                           </div>
+                          {Number(module.showShopTag ?? 0) === 1 ? <div style={{ marginTop: 6, fontSize: 12, lineHeight: '16px', color: '#999' }}>{(item as any).shopTitle || '官方自营'}</div> : null}
                         </div>
                       </Link>
                     </div>

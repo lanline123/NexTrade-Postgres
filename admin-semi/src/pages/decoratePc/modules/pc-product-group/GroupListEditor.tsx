@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Input, Popconfirm } from '@douyinfe/semi-ui';
-import { IconDeleteStroked, IconHandle, IconLock, IconPlus } from '@douyinfe/semi-icons';
+import { IconDeleteStroked, IconHandle, IconPlus } from '@douyinfe/semi-icons';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -25,7 +25,7 @@ function GroupRow({ index, group, selected, select }: {
   index: number; group: Data; selected: boolean; select: () => void;
 }) {
   const { t } = useI18n();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: index, disabled: !index });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: index });
   const title = group.title || t('分组 {n}', { n: index + 1 });
   const count = selectedIds(group).length;
   const summary = group.sourceType === 'productGroup'
@@ -34,9 +34,7 @@ function GroupRow({ index, group, selected, select }: {
   return (
     <div ref={setNodeRef} className={`pg-row${selected ? ' is-selected' : ''}`}
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 2 : 0 }}>
-      {index === 0
-        ? <span title={t('首组固定')}><IconLock /></span>
-        : <button type="button" {...attributes} {...listeners} className="pg-handle" aria-label={t('拖拽排序') + title}><IconHandle /></button>}
+      <button type="button" {...attributes} {...listeners} className="pg-handle" aria-label={t('拖拽排序') + title}><IconHandle /></button>
       <button type="button" className="pg-select" onClick={select} aria-pressed={selected}>
         <strong title={title}>{title}</strong><small title={summary}>{summary}</small>
       </button>
@@ -93,7 +91,7 @@ export default function GroupListEditor({ data, selection, onChange, picture, gr
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
         const from = Number(active.id);
         const to = Number(over?.id);
-        if (!from || !to || from === to) return;
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return;
         const next = arrayMove(groups, from, to);
         onChange(next);
         select(next.indexOf(group));
@@ -105,9 +103,9 @@ export default function GroupListEditor({ data, selection, onChange, picture, gr
         </SortableContext>
       </DndContext>
       {groups.length > 1 && <p className="ad-hint">{Number(data.groupTitle?.showTitle) === 0
-        ? t('分组标题已隐藏，前台仅展示首组。') : t('首组固定，拖动手柄可调整其余分组顺序。')}</p>}
+        ? t('分组标题已隐藏，前台仅展示首组。') : t('拖动手柄可调整分组顺序，首组为前台默认展示组。')}</p>}
     </Section>
-    {group && <Section title="当前分组" action={index > 0 && (
+    {group && <Section title="当前分组" action={groups.length > 1 && (
       <Popconfirm title={t('删除当前分组？')} okText={t('删除')} cancelText={t('取消')} onConfirm={() => {
         onChange(groups.filter((_, i) => i !== index));
         select(Math.min(index, groups.length - 2));

@@ -3,7 +3,7 @@
  */
 
 import type { ModuleDef } from '../../contract/pcModuleContract';
-import { buyBtnFields, registerPcModule } from '../../contract/pcModuleContract';
+import { buyBtnFields, productInfoFields, registerPcModule } from '../../contract/pcModuleContract';
 
 const showTabs = (m: Record<string, any>) => Number(m.groupTitle?.showTitle ?? 1) === 1;
 
@@ -64,14 +64,7 @@ const def: ModuleDef = {
     { kind: 'radio', key: 'listStyle', label: '展示样式', options: [{ label: '4 列', value: 4 }, { label: '5 列', value: 6 }, { label: '6 列', value: 7 }] },
     { kind: 'slider', key: 'cardPadding', label: '商品内部边距', max: 10 },
     { kind: 'slider', key: 'cardRadius', defaultValue: 4, label: '商品圆角半径', max: 20 },
-    { kind: 'radio', key: 'showProductName', section: '商品信息', label: '商品标题', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
-    { kind: 'radio', key: 'productNameRow', label: '标题行数', options: [{ label: '一行', value: 1 }, { label: '两行', value: 2 }], showIf: (m) => Number(m.showProductName ?? 1) === 1 },
-    { kind: 'radio', key: 'productNameWeight', label: '标题粗细', options: [{ label: '常规', value: 400 }, { label: '加粗', value: 700 }], showIf: (m) => Number(m.showProductName ?? 1) === 1 },
-    { kind: 'slider', key: 'productNameSize', defaultValue: 18, label: '标题大小', min: 12, max: 30, showIf: (m) => Number(m.showProductName ?? 1) === 1 },
-    { kind: 'radio', key: 'showProductPrice', label: '商品价格', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
-    { kind: 'radio', key: 'crossedOutPrice', label: '商品划线价', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
-    { kind: 'radio', key: 'showSales', label: '已售', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
-    { kind: 'radio', key: 'showShopTag', label: '商品店铺', options: [{ label: '显示', value: 1 }, { label: '不显示', value: 0 }] },
+    ...productInfoFields(),
     // 购买按钮：原对象型 container（BuyBtnSettings 三样式）改全站统一字段；存量对象数据载入时已归一化
     ...buyBtnFields(),
     { kind: 'slider', key: 'productColor.infoLeftRightPadding', label: '商品间距', max: 20, defaultValue: 10, section: '商品配色与间距' },

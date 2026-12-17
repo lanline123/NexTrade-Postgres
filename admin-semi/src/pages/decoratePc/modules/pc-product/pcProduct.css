@@ -76,6 +76,31 @@
   white-space: nowrap;
 }
 
+.dec-pc-product__sales {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #999;
+}
+
+.dec-pc-product__shop {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dec-pc-product__origin-price {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #999;
+  text-decoration: line-through;
+}
+
 .dec-pc-product__brief {
   margin-top: 6px;
   font-size: 12px;
