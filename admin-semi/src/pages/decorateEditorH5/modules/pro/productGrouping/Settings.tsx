@@ -1,3 +1,4 @@
+import { GoodsStylePicker } from "../../../shared/ActivityFrameFields";
 /**
 * 商品分组 设置（对齐 view/admin mobilePro/productGrouping/Settings.vue）
 *
@@ -18,7 +19,6 @@ import {
 SettingGroup,
 SettingRow,
 RadioRowField,
-RadioField,
 BuyBtnStyleField,
 RangeField,
 ColorField,
@@ -209,7 +209,7 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["商品设置", "扩展设置"]}>
+            <SettingsTabs tabs={["商品", "展示", "配色", "标题"]}>
                 <>
                     <SettingGroup title="内容设置">
                         <RadioRowField
@@ -243,19 +243,11 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
                     ) : (
                         <ManualGroupEditor data={data} onChange={onChange} />
                     )}
+                    </>
+                    <>
                     <SettingGroup title="商品参数设置">
                         <SettingRow label="商品卡片样式" block>
-                            <RadioField
-                                data={data}
-                                onChange={onChange}
-                                field="productCardStyle"
-                                options={[
-                                    { value: 1, label: "无边白底" },
-                                    { value: 2, label: "卡片投影" },
-                                    { value: 3, label: "描边白底" },
-                                    { value: 4, label: "无边透明" }
-                                ]}
-                            />
+                            <GoodsStylePicker data={data} onChange={onChange} field="productCardStyle" />
                         </SettingRow>
                         <TemplateIconRadioField
                             data={data}
@@ -353,6 +345,9 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
                     <ColorField {...pcProps} field="moreBtnBgColor" label="查看更多背景颜色" resetValue="" />
                     <ColorField {...pcProps} field="moreBtnBorderColor" label="查看更多边框颜色" resetValue="" />
                     <ColorField {...pcProps} field="moreBtnTextColor" label="查看更多文字颜色" resetValue="" />
+                    <ExtensionStyleSettings data={data} onChange={onChange} type="productGrouping" />
+                    </>
+                    <>
                     <SettingGroup title="分组标题设置">
                         <RangeField {...gtProps} field="marginLeftRight" label="分组标题间距" min={0} max={20} />
                         <RadioRowField {...gtProps} field="showTitle" label="分组大标题" options={SHOW_OPTIONS} />
@@ -404,7 +399,6 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
                         ) : null}
                         <ColorField {...gtProps} field="splitLineColor" label="标题分割线颜色" resetValue="" />
                     </SettingGroup>
-                    <ExtensionStyleSettings data={data} onChange={onChange} type="productGrouping" />
                 </>
             </SettingsTabs>
         </div>

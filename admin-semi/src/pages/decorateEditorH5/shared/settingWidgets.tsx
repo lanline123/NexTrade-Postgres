@@ -1,41 +1,13 @@
-/**
-* 模块设置面板通用控件（Semi/React 版，壳层对齐 view/admin 的 dec-* 体系）
-*
-* 结构/数值口径（原版 src/css/decorate.less + 各共享 Edit 组件）：
-* - 字段行 `.dec-edit-group`（padding 10px 16px；标签.label 14px #969799 margin-right 16px；控件区.dec-edit-group-con flex:1 右对齐）
-* - 分组标题三形态：dec-spread-title（平面粗体）/ dec-edit-title-box（灰带 + 3px 蓝条）/ dec-edit-section-title
-* - 单选组：以 PC 编辑器为准（用户裁定 2026-11-19）——模块字段用普通 Semi RadioGroup
-* 圆点形态（同 PcDecorateEditor FieldControl 的 kind:'radio' 写法，无 type）；仅页面设置
-* 用 Semi RadioGroup type="button" 分段形态（同 PC PageSettings），见 SegmentedButtonRadio
-* - 滑杆 `.dec-range-group`：共享 SliderWithInput（Semi Slider + InputNumber，同 PC 编辑器）
-* - 颜色行：共享 components/ColorField 外壳（「重置」链 + AlphaColorInput，预置色为原版 SelectColor 14 色）
-* - 图片：单图走共享 ImageUploader、列表走 GalleryPickerModal（素材库口径，同 PC 编辑器；原 Semi Upload 直传已弃）
-* - 链接：共享 LinkField（components/LinkPicker），经 PicLinkField 适配——回写保留原链接
-* 对象全部字段（原版 SelectLink 的完整 LinkType：path/label/name/data 等），只更新 link/title
-* - 图片列表 `.dec-pic-group`：60×60 contain 图盒 + 底部 20px「更换图片」条 + hover 删除徽标 + 信息行 + 整宽添加按钮 + 上移/下移
-*
-* 统一 onChange(patch) 协议：所有控件只上报字段级 patch，由 store 浅合并进模块数据。
-*
-* PicItemEditor（2026-11-20 新增）：PicListField 的单条目编辑（图盒/标题/描述/链接/
-* 排序行/删除徽标）抽为共享组件，PicListField 内部改用它（既有使用方 DOM 与行为
-* 不变，图库弹窗仍由 PicListField 统一托管）；单图槽位模块（图片魔方 imageSquareAd）
-* 可直接复用它编辑 picList[picIndex]。
-*
-* ProductPicItemEditor（2026-11-21 晨新增、同日晚间已移除）：曾为单图槽位编辑器
-* （卡面外挂「从商品选择图片」工具条形态），用户 2026-11-21 定版纠正落点后废弃——
-* 图片魔方改调共享图片列表编辑器（PicListEditor，components/PicListEditor，
-* 自 PcDecorateEditor 抽取升格，与 PC 编辑器同一共享件）；本文件仅保留
-* productPicPatch（魔方在调用点做商品批量落位与 H5 LinkType 链接适配时用）。
-*/
+// H5 设置面板共用字段。所有控件只上报字段级补丁。
+import { ChoiceGroup, type Choice as RadioOption } from "./ChoiceGroup";
 import { useState} from "react";
-import { Input, Radio, RadioGroup, Select, Switch, Toast} from "@douyinfe/semi-ui";
+import { Input, Select, Switch, Toast} from "@douyinfe/semi-ui";
 import { IconPlus} from "@douyinfe/semi-icons";
 import AlphaColorInput from "../../../components/AlphaColorInput";
-import SliderWithInput from "../../../components/SliderWithInput";
-import SharedColorField from "../../../components/ColorField";
 import ImageUploader from "../../../components/ImageUploader";
 import GalleryPickerModal from "../../../components/GalleryPickerModal";
-import PicListEditor from "../../../components/PicListEditor";
+import { AdPictureList } from "./AdPictureList";
+import { Pixels } from "./InspectorFields";
 import BuyBtnStylePicker, { H5_BUY_BTN_STYLE_OPTIONS, H5_BUY_BTN_TYPE_OPTIONS, type BuyBtnStyleOption } from "../../../components/BuyBtnStylePicker";
 import { type PickedImage} from "../../../components/ProductImagePicker";
 import FloorIcon from "../../../components/FloorIcon";
@@ -106,44 +78,11 @@ return (
 );
 }
 
-// ---------------- 单选组（以 PC 编辑器为准，用户裁定 2026-11-19） ----------------
 
-interface RadioOption {
-value: number | string;
-label: string;
-}
-
-/**
-* 选中态/回写值归一：按 String 比较命中选项（容忍存量数据里 "1"/1 混写），
-* 命中时一律使用选项的原始类型值——字符串选项（"normal"/"bold"/"500" 等）
-* 绝不做 Number() 转换，数字选项也保持数字。
-*/
-function matchRadioOption(value: any, options: RadioOption[]): RadioOption | undefined {
-return options.find((o) => String(o.value) === String(value));
-}
-
-function radioChangeValue(raw: any, options: RadioOption[]): number | string {
-const matched = matchRadioOption(raw, options);
-return matched? matched.value: raw;
-}
-
-/** 短选项使用分段按钮，长标签保留可换行的单选组。 */
-export function SegmentedRadio({ value, options, onChange}: { value: any; options: RadioOption[]; onChange: (v: number | string) => void}) {
-const { t} = useI18n();
-const matched = matchRadioOption(value, options);
-return (
-<RadioGroup
-type={options.length <= 3 && options.every(o => t(o.label).length <= 4) ? "button" : "default"}
-value={matched? matched.value: value}
-onChange={(e: any) => onChange(radioChangeValue(e?.target?.value, options))}
->
-{options.map((o) => (
-<Radio key={String(o.value)} value={o.value}>
-{t(o.label)}
-</Radio>
-))}
-</RadioGroup>
-);
+export function SegmentedRadio(props: {
+    label?: string; value: unknown; options: RadioOption[]; onChange: (value: number | string) => void;
+}) {
+    return <ChoiceGroup {...props} />;
 }
 
 /** 单选（无标签行，整行单选组） */
@@ -160,8 +99,8 @@ return (
 /** 带标题的单选 */
 export function RadioRowField({ data, onChange, field, label, options}: FieldProps & { field: string; label: string; options: RadioOption[]}) {
 return (
-<SettingRow label={label}>
-<SegmentedRadio value={data?.[field]} options={options} onChange={(v) => onChange({ [field]: v})} />
+<SettingRow label={label} block={options.length >= 4 || (options.length === 3 && options.some(o => o.label.length > 4))}>
+<SegmentedRadio label={label} value={data?.[field]} options={options} onChange={(v) => onChange({ [field]: v})} />
 </SettingRow>
 );
 }
@@ -192,6 +131,7 @@ function buyBtnOptionsFor(props: BuyBtnStyleFieldProps): BuyBtnStyleOption[] {
 /** 购买按钮样式（裸控件，供 SettingRow block 等容器内嵌，与 SegmentedRadio 同位） */
 export function BuyBtnStyleRadio({ value, onChange, visualSet, options, customIcon }: { value: any; onChange: (v: number) => void } & BuyBtnStyleFieldProps) {
     return (
+        <div className="ad-buy-options">
         <BuyBtnStylePicker
             value={value}
             options={buyBtnOptionsFor({ visualSet, options })}
@@ -199,6 +139,7 @@ export function BuyBtnStyleRadio({ value, onChange, visualSet, options, customIc
             customIcon={customIcon}
             onChange={onChange}
         />
+        </div>
     );
 }
 
@@ -222,67 +163,9 @@ export function BuyBtnStyleRowField({ data, onChange, field, label, visualSet, o
     );
 }
 
-/** 裸分段单选组（Semi RadioGroup type="button"）：仅页面设置使用——
- *  同 PC 编辑器 PageSettings 的头部风格/背景图显示/背景图填充大小写法。
- *  模块字段禁用此控件（走上面的圆点 SegmentedRadio）。
- *  宽度口径（2026-11-19 用户反馈「太宽了」后对齐 PC）：PC PageSettings 的
- *  同名控件按内容自然宽度排列、无任何拉伸；本控件早先带 flex:1 行内样式、
- *  又被 editor.less 的分段均分规则撑满控件区（实测轨道 267px、每项 133px，
- *  而 PC 口径单项仅约 76px、整组约 160px）。现去掉行内拉伸并挂专属类
- *  dec-seg-btn-auto，由 editor.less 对该类复位 width:auto / 子项 flex:none；
- *  图标样式单选 IconStyleRadioField 不挂此��、走 dec-icon-radio 专属紧凑宽规则（见下方该控件注释，2026-11-21）。 */
-export function SegmentedButtonRadio({ value, options, onChange }: { value: any; options: RadioOption[]; onChange: (v: number | string) => void }) {
-    const { t } = useI18n();
-    const matched = matchRadioOption(value, options);
-    return (
-        <RadioGroup
-            type="button"
-            className="dec-seg-btn-auto"
-            // 选中态兜底（2026-11-19 实测发现）：存量页面数据里背景图显示/填充
-            // 大小存的是空串 ""（如页面 10020），调用方 Number("")=0 命中不了
-            // 任何选项，整组无选中、蓝色胶囊不出现（标签行却按兜底文案显示
-            // 第一项，两者对不上）。现未命中时按第一项显示——同 PC
-            // PageSettings 对头部风格的口径（非 2 即 1）；仅显示兜底，
-            // 不回写数据，用户点选后才按原契约写入选项值。
-            value={matched ? matched.value : options[0]?.value}
-            onChange={(e: any) => onChange(radioChangeValue(e?.target?.value, options))}
-        >
-            {options.map((o) => (
-                <Radio key={String(o.value)} value={o.value}>
-                    {t(o.label)}
-                </Radio>
-            ))}
-        </RadioGroup>
-    );
-}
+export const SegmentedButtonRadio = SegmentedRadio;
+export const SegmentedButtonRadioRowField = RadioRowField;
 
-/** 带标题的分段单选（仅页面设置使用，见 SegmentedButtonRadio） */
-export function SegmentedButtonRadioRowField({ data, onChange, field, label, options }: FieldProps & { field: string; label: string; options: RadioOption[] }) {
-    return (
-        <SettingRow label={label}>
-            <SegmentedButtonRadio value={data?.[field]} options={options} onChange={(v) => onChange({ [field]: v })} />
-        </SettingRow>
-    );
-}
-
-/**
- * 图标样式单选（原版 BannerSearch 的 el-radio-button + iconfont 字形选项形态）：
- * 带 iconpark 的选项以 IconPark 字形呈现（FloorIcon 内嵌 SVG，描边随 currentColor——
- * 未选时为深色描边、选中胶囊填充时随字色变白），其余选项（自定义/不显示）走文字。
- * 选中态归一同 SegmentedRadio（String 比较，容忍存量 "1"/1 混写）。
- * 本控件是图标选择器，形态例外保留 type="button" 分段（同 PC 编辑器图标单选的按钮组形态），
- * 不随模块字段的圆点口径变更。
- * 字形映射由调用方模块的共享映射表提供（如 banner 的 iconStyles.ts），与预览/前台同源。
- * 排布（2026-11-21 用户口径）：挂专属类 dec-icon-radio，共享壳
- * editor-shell.css 专属规则两段口径（原在 editor.less、同日晚 PC 统一后
- * 上收共享壳）——子项 42px 弹性基底令 flex-wrap 生效（通用均分规则的 flex:1
- * （basis 0%）会令 flex-wrap 失效、选项多时如菜单图标 9 项硬挤一行被
- * 裁切；有基底后一行放不下自动换到第二行）；组本身 inline-flex 按内容
- * 紧凑宽、子项不拉伸（同日晚间追加：通用规则的组 width:100% 令少选项时
- * 每项被拉到控件区等分宽、图标钮过宽——用户点名 A2 搜索框导航效果 /
- * 商品提示图片填充 / 文章列表标题粗细，与原版 .dec-radio-group 紧凑宽
- * 对齐；本控件与 TemplateIconRadio 同挂此、RadioGroup 不再带行内 flex:1）。
- */
 export function IconStyleRadioField({
     data,
     onChange,
@@ -290,107 +173,26 @@ export function IconStyleRadioField({
     label,
     options
 }: FieldProps & { field: string; label: string; options: (RadioOption & { iconpark?: string })[] }) {
-    const { t } = useI18n();
-    const value = data?.[field];
-    const matched = options.find((o) => String(o.value) === String(value));
     return (
         <SettingRow label={label}>
-            <RadioGroup
-                type="button"
-                className="dec-icon-radio"
-                value={matched ? matched.value : value}
-                onChange={(e: any) => onChange({ [field]: radioChangeValue(e?.target?.value, options) })}
-            >
-                {options.map((o) => (
-                    <Radio key={String(o.value)} value={o.value}>
-                        {o.iconpark ? (
-                            <span title={t(o.label)} style={{ display: "inline-flex" }}>
-                                <FloorIcon value={`iconpark:${o.iconpark}`} size={24} />
-                            </span>
-                        ) : (
-                            t(o.label)
-                        )}
-                    </Radio>
-                ))}
-            </RadioGroup>
+            <ChoiceGroup value={data[field]} options={options} label={label} compact
+                render={option => option.iconpark ? <FloorIcon value={`iconpark:${option.iconpark}`} size={22} /> : option.label}
+                onChange={value => onChange({ [field]: value })} />
         </SettingRow>
     );
 }
 
 // ---------------- 滑杆（原版 .dec-range-group：el-slider show-input 无步进钮） ----------------
 
-// 旧模板可能缺少字段或含有过期的取值。只约束控件显示，避免控件挂载时回写文档。
-function sliderDisplayValue(raw: unknown, min: number, max: number) {
-    const value = Number(raw ?? 0);
-    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+export function RangeField(props: React.ComponentProps<typeof Pixels>) {
+    return <Pixels {...props} suffix={props.suffix ?? ""} />;
 }
 
-export function RangeField({
-    data,
-    onChange,
-    field,
-    label,
-    min = 0,
-    max = 30,
-    step = 1
-}: FieldProps & { field: string; label: string; min?: number; max?: number; step?: number }) {
-    const value = sliderDisplayValue(data?.[field], min, max);
-    return (
-        <SettingRow label={label}>
-            <div className="dec-range-group">
-                <SliderWithInput value={value} min={min} max={max} step={step} onChange={(v) => onChange({ [field]: v })} />
-            </div>
-        </SettingRow>
-    );
+export function NumberField(props: React.ComponentProps<typeof Pixels>) {
+    return <Pixels {...props} suffix={props.suffix ?? ""} max={props.max ?? 999} />;
 }
 
-/** 数值字段：统一走滑杆形态（原版 el-slider show-input）；max 由调用方按字段传，frame 类字段由 FrameSettingsField 传 30 */
-export function NumberField({
-    data,
-    onChange,
-    field,
-    label,
-    min = 0,
-    max = 999,
-    step = 1,
-    suffix
-}: FieldProps & { field: string; label: string; min?: number; max?: number; step?: number; suffix?: string }) {
-    const value = sliderDisplayValue(data?.[field], min, max);
-    return (
-        <SettingRow label={label}>
-            <div className="dec-range-group">
-                <SliderWithInput value={value} min={min} max={max} step={step} onChange={(v) => onChange({ [field]: v })} />
-                {suffix ? <span className="dec-range-suffix">{suffix}</span> : null}
-            </div>
-        </SettingRow>
-    );
-}
-
-// ---------------- 颜色（原版 .dec-color-group：重置链 + SelectColor） ----------------
-
-/**
- * 颜色字段：左侧「重置」文字链（回到 resetValue，默认空=跟随主题）+ 方形色块触发器。
- * 弹层继续用 AlphaColorInput 的取色面板（预置色已换成原版 SelectColor 的 14 色）。
- */
-export function ColorField({
-    data,
-    onChange,
-    field,
-    label,
-    resetValue = "",
-    allowEmpty = true
-}: FieldProps & { field: string; label: string; resetValue?: string; allowEmpty?: boolean }) {
-    return (
-        <SettingRow label={label}>
-            <SharedColorField
-                value={String(data?.[field] ?? "")}
-                resetValue={resetValue}
-                allowEmpty={allowEmpty}
-                onChange={(v) => onChange({ [field]: v })}
-            />
-        </SettingRow>
-    );
-}
+export { ColorField } from "./InspectorFields";
 
 /** 色板单选组（原版 .dec-radio-color-group：24px 圆形色板，选中边框 #155bd4） */
 export function ColorSwatchRadioField({
@@ -944,315 +746,16 @@ export function PicListEditorField({
     const { t } = useI18n();
     const list: PicItem[] = Array.isArray(data?.[field]) ? data[field] : [];
     const setList = (next: PicItem[]) => onChange({ [field]: next });
-    const effectiveMax = showAddButton ? max : list.length;
-    const fullProductPatch = showText && showLink;
-
-    const handlePickManyProducts = (items: PickedImage[]) => {
-        if (!items.length) return;
-        const next = [...list];
-        let used = 0;
-        const touched: number[] = [];
-        // 先按序填空图槽位
-        for (let i = 0; i < next.length && used < items.length; i += 1) {
-            if (!String(next[i]?.picUrl || next[i]?.picThumb || "")) {
-                next[i] = fullProductPatch
-                    ? { ...next[i], ...productPicPatch(next[i], items[used], t('商品详情页')) }
-                    : { ...next[i], picUrl: items[used].url, picThumb: items[used].url };
-                touched.push(i);
-                used += 1;
-            }
-        }
-        // 余者按容量追加（新条目形状：全量口径同 productPicPatch，只落图口径同 PicListField 图库追加形状）
-        while (used < items.length && next.length < effectiveMax) {
-            const picked = items[used];
-            touched.push(next.length);
-            next.push(
-                fullProductPatch
-                    ? { ...productPicPatch({}, picked, t('商品详情页')) }
-                    : { picUrl: picked.url, picThumb: picked.url, picTitle: "", picDesc: "", picLink: { link: "", title: "" } }
-            );
-            used += 1;
-        }
-        if (showColor) {
-            // 本次落位条目按最终下标补渐变色（只补缺失、不覆盖既有值），与默认条目同形状
-            for (const i of touched) {
-                if (next[i] && !String(next[i].gradientColorA || "")) {
-                    const pair = colorPalette && colorPalette.length ? colorPalette[i % colorPalette.length] : ["", ""];
-                    next[i] = { ...next[i], gradientColorA: pair[0], gradientColorB: pair[1] };
-                }
-            }
-        }
-        if (used) {
-            setList(next);
-            Toast.success(t('已带入 {count} 张商品图片', { count: used }));
-        }
-        if (used < items.length) {
-            Toast.warning(t('最多只能添加 {max} 张图片', { max: effectiveMax }));
-        }
-    };
-
     return (
-        <div className="dec-edit-group dec-edit-group-block">
-            <div className="dec-edit-group-title">
-                <div className="label">{t(label)}</div>
-            </div>
-            <div className="dec-edit-group-con">
-                <PicListEditor
-                    value={list as any}
-                    onChange={(nextList) => setList(nextList as PicItem[])}
-                    showText={showText}
-                    showDesc={showDesc}
-                    showLink={showLink}
-                    showImage={showImage}
-                    showColor={showColor}
-                    colorPalette={colorPalette}
-                    showTitleColor={showTitleColor}
-                    max={effectiveMax}
-                    addText={addText}
-                    onPickManyProducts={showImage ? handlePickManyProducts : undefined}
-                />
-            </div>
+        <div className="h5-picture-field">
+            {label && <strong>{t(label)}</strong>}
+            <AdPictureList items={list} onChange={setList} max={max} addText={addText} fixed={!showAddButton}
+                options={{ showText, showDesc, showLink, showImage, showColor, colorPalette, showTitleColor }} />
         </div>
     );
 }
 
-// ---------------- 模块标题（原版 CommonTitleEdit，19 项按 type 门控） ----------------
-
-/**
- * 标题设置（对齐 src/modules/src/commonTitle/Edit.vue）：
- * 字段名与契约 title 对象一致（showTitle/titleStyle/titleAlign/titleBackground/titleBackground2/
- * titleBackgroundPic/titleRadius/titleText/titleColor/titleWeight/descText/descColor/showMore/
- * moreType/moreLink/moreColor/countdownLabel），老字段保持兼容。
- * type 门控：'title' 显示标题位置/标题粗细且隐藏显示标题栏/标题背景色/标题图片；
- * 'product' 多背景渐变色与风格三；'seckill2' 隐藏描述两项；其余为默认形态。
- * enableMoreType 时「显示查看更多」升级为「显示右侧内容」二选（更多链接/倒计时）。
- * enableAlignWeight（默认关）：在默认形态上额外放开标题位置/标题粗细两项——仅
- * commonTitle 独立模块（贴附标题条）经用户 2026-11-21 拍板启用；嵌套形态与
- * 'title' 形态均不传此开关，门控与改造前逐字一致。
- */
-export function TitleSettingsField({
-    data,
-    onChange,
-    field = "title",
-    titleType = "",
-    enableMoreType = false,
-    enableAlignWeight = false,
-    label
-}: FieldProps & { field?: string; titleType?: string; enableMoreType?: boolean; enableAlignWeight?: boolean; label?: string }) {
-    const { t } = useI18n();
-    const title = data?.[field] ?? {};
-    const set = (patch: Patch) => onChange({ [field]: { ...title, ...patch } });
-    const sub: FieldProps = { data: title, onChange: (patch: Patch) => set(patch) };
-    const isTitle = titleType === "title";
-    const isSeckill2 = titleType === "seckill2";
-    const showMore = Number(title.showMore) === 1;
-    const moreType = Number(title.moreType ?? 1);
-    const moreLinkObj = title.moreLink && typeof title.moreLink === "object" && !Array.isArray(title.moreLink) ? title.moreLink : {};
-
-    return (
-        <>
-            {!isTitle ? <DecDivider /> : null}
-            <DecSpreadTitle title={label ?? (titleType === "categoryNavA3" ? "顶部标题设置" : "标题设置")} />
-            {!isTitle ? (
-                <RadioRowField
-                    {...sub}
-                    field="showTitle"
-                    label="显示标题栏"
-                    options={[
-                        { value: 1, label: "显示" },
-                        { value: 0, label: "不显示" }
-                    ]}
-                />
-            ) : null}
-            <RadioRowField
-                {...sub}
-                field="titleStyle"
-                label="标题栏风格"
-                options={
-                    titleType === "product"
-                        ? [
-                              { value: 1, label: "风格一" },
-                              { value: 2, label: "风格二" },
-                              { value: 3, label: "风格三" }
-                          ]
-                        : [
-                              { value: 1, label: "风格一" },
-                              { value: 2, label: "风格二" }
-                          ]
-                }
-            />
-            {isTitle || enableAlignWeight ? (
-                <RadioRowField
-                    {...sub}
-                    field="titleAlign"
-                    label="标题位置"
-                    options={[
-                        { value: 1, label: "居左" },
-                        { value: 2, label: "居中" }
-                    ]}
-                />
-            ) : null}
-            {!isTitle ? <ColorField {...sub} field="titleBackground" label="标题背景色" resetValue={defaultTitle.titleBackground} /> : null}
-            {titleType === "product" ? (
-                <ColorField {...sub} field="titleBackground2" label="背景渐变色" resetValue={defaultTitle.titleBackground2} />
-            ) : null}
-            {!isTitle ? <PicSelectField {...sub} field="titleBackgroundPic" label="标题图片" /> : null}
-            <RangeField {...sub} field="titleRadius" label="标题圆角" max={30} />
-            <TextField {...sub} field="titleText" label="标题内容" placeholder="请输入标题内容" />
-            <ColorField {...sub} field="titleColor" label="标题颜色" resetValue={defaultTitle.titleColor} />
-            {isTitle || enableAlignWeight ? (
-                <RadioRowField
-                    {...sub}
-                    field="titleWeight"
-                    label="标题粗细"
-                    options={[
-                        { value: "normal", label: "常规" },
-                        { value: "500", label: "中粗" },
-                        { value: "bold", label: "加粗" }
-                    ]}
-                />
-            ) : null}
-            {!isSeckill2 ? <TextField {...sub} field="descText" label="描述内容" placeholder="请输入标题内容" /> : null}
-            {!isSeckill2 ? <ColorField {...sub} field="descColor" label="描述颜色" resetValue={defaultTitle.descColor} /> : null}
-            <RadioRowField
-                {...sub}
-                field="showMore"
-                label={enableMoreType ? "显示右侧内容" : "显示查看更多"}
-                options={[
-                    { value: 1, label: "显示" },
-                    { value: 0, label: "不显示" }
-                ]}
-            />
-            {enableMoreType ? (
-                showMore ? (
-                    <>
-                        <RadioRowField
-                            {...sub}
-                            field="moreType"
-                            label="右侧内容"
-                            options={[
-                                { value: 1, label: "显示更多" },
-                                { value: 2, label: "显示倒计时" }
-                            ]}
-                        />
-                        {moreType === 1 ? (
-                            <>
-                                <SettingRow label="链接文字">
-                                    <Input
-                                        value={moreLinkObj.title ?? ""}
-                                        placeholder={t('更多')}
-                                        style={{ width: 240, maxWidth: "100%" }}
-                                        onChange={(v: string) => set({ moreLink: { ...moreLinkObj, title: v } })}
-                                    />
-                                </SettingRow>
-                                <ColorField {...sub} field="moreColor" label="链接颜色" resetValue={defaultTitle.moreColor} />
-                                <SettingRow label="链接地址">
-                                    <PicLinkField value={moreLinkObj} onChange={(v) => set({ moreLink: { ...moreLinkObj, ...v } })} />
-                                </SettingRow>
-                            </>
-                        ) : (
-                            <>
-                                <TextField {...sub} field="countdownLabel" label="前缀文字" placeholder="倒计时" />
-                                <ColorField {...sub} field="moreColor" label="文字颜色" resetValue={defaultTitle.moreColor} />
-                            </>
-                        )}
-                    </>
-                ) : null
-            ) : (
-                <>
-                    {!isSeckill2 ? <ColorField {...sub} field="moreColor" label="更多文字颜色" resetValue={defaultTitle.moreColor} /> : null}
-                    <SettingRow label="更多链接">
-                        <PicLinkField value={moreLinkObj} onChange={(v) => set({ moreLink: { ...moreLinkObj, ...v } })} />
-                    </SettingRow>
-                </>
-            )}
-        </>
-    );
-}
-
-// ---------------- 模块边框（原版 CommonFrameEdit） ----------------
-
-/**
- * 边框/结构设置（对齐 src/modules/src/commonFrame/Edit.vue）：
- * 默认形态 = 分隔线 + 「模块设置」平面标题 + 背景颜色/圆角/内边距/左右边距/上边距/下边距（滑杆 max 30）；
- * splitInnerPadding 时内边距拆为左右/上下两项；frameType='titleAd' 追加「左右内边距」(leftAndRightPadding)；
- * variant='notice'|'searchBar' 时改为专属 4 字段（文字颜色/组件背景/组件圆角 max50/组件高度 max50）
- * + 背景颜色/左右边距/上边距/下边距，且无分隔线与标题（同原版 type 门控）；
- * frameType='line' 时同原版 type='line' 门控：隐藏圆角与内边距（含拆分形态），其余项保留。
- */
-export function FrameSettingsField({
-    data,
-    onChange,
-    field = "frame",
-    label,
-    variant,
-    frameType,
-    splitInnerPadding = false,
-    hideBg = false,
-    hidePadding = false,
-    hideBoxRadius = false,
-    hideBoxPadding = false,
-    hideHead = false
-}: FieldProps & {
-    field?: string;
-    label?: string;
-    variant?: "notice" | "searchBar";
-    frameType?: string;
-    splitInnerPadding?: boolean;
-    /** 原版 CommonFrameEdit 的 hide-bg / hide-padding / hide-box-radius / hide-box-padding 门控 */
-    hideBg?: boolean;
-    hidePadding?: boolean;
-    hideBoxRadius?: boolean;
-    hideBoxPadding?: boolean;
-    /** 原版 CommonFrameEdit type='live' 时不渲染分隔线与「模块设置」标题 */
-    hideHead?: boolean;
-}) {
-    const frame = data?.[field] ?? {};
-    const set = (patch: Patch) => onChange({ [field]: { ...frame, ...patch } });
-    const sub: FieldProps = { data: frame, onChange: (patch: Patch) => set(patch) };
-    // 原版 CommonFrameEdit type='line'：圆角与内边距（单项/拆分两形态）均不渲染
-    const isLine = frameType === "line";
-
-    if (variant === "notice" || variant === "searchBar") {
-        return (
-            <>
-                <ColorField {...sub} field="textColor" label="文字颜色" resetValue={defaultFrame.textColor} />
-                <ColorField {...sub} field="itemBackgroundColor" label="组件背景" resetValue={defaultFrame.itemBackgroundColor} />
-                <RangeField {...sub} field="itemRadius" label="组件圆角" max={50} />
-                <RangeField {...sub} field="itemHeight" label="组件高度" max={50} />
-                <ColorField {...sub} field="backgroundColor" label="背景颜色" resetValue={defaultFrame.backgroundColor} />
-                <RangeField {...sub} field="boxPadding" label="左右边距" max={30} />
-                <RangeField {...sub} field="boxPaddingTop" label="上边距" max={30} />
-                <RangeField {...sub} field="boxPaddingBottom" label="下边距" max={30} />
-            </>
-        );
-    }
-
-    return (
-        <>
-            {hideHead ? null : <DecDivider />}
-            {hideHead ? null : <DecSpreadTitle title={label ?? "模块设置"} />}
-            {hideBg ? null : <ColorField {...sub} field="backgroundColor" label="背景颜色" resetValue={defaultFrame.backgroundColor} />}
-            {hideBoxRadius || isLine ? null : <RangeField {...sub} field="boxRadius" label="圆角" max={30} />}
-            {hidePadding || isLine ? null : splitInnerPadding ? (
-                <>
-                    <RangeField {...sub} field="innerPaddingLeftRight" label="左右内边距" max={30} />
-                    <RangeField {...sub} field="innerPaddingTopBottom" label="上下内边距" max={30} />
-                </>
-            ) : (
-                <RangeField {...sub} field="innerPadding" label="内边距" max={30} />
-            )}
-            {frameType === "titleAd" ? <RangeField {...sub} field="leftAndRightPadding" label="左右内边距" max={30} /> : null}
-            {hideBoxPadding ? null : (
-                <>
-                    <RangeField {...sub} field="boxPadding" label="左右边距" max={30} />
-                    <RangeField {...sub} field="boxPaddingTop" label="上边距" max={30} />
-                    <RangeField {...sub} field="boxPaddingBottom" label="下边距" max={30} />
-                </>
-            )}
-        </>
-    );
-}
+export { TitleSettingsField, FrameSettingsField } from "./InspectorFields";
 
 // ---------------- 颜色对列表（colorA~colorB，tagNav 标签配色等） ----------------
 

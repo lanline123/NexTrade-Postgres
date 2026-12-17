@@ -17,7 +17,7 @@ export default function CategoryNavSettings({ data, onChange}: { data: Record<st
 return (
 <div className="h5-editor-settings-body">
 <SettingsTabs
-tabs={["导航内容", "扩展设置"]}
+tabs={["导航内容", "标题","扩展设置"]}
 >
 <>
 <SettingGroup title="内容设置">
@@ -47,9 +47,10 @@ onChange={(v) => onChange({ rowNum: v})}
 <RangeField data={data} onChange={onChange} field="picPercent" label="图片百分比" max={100} />
 <RangeField data={data} onChange={onChange} field="radius" label="分类直角-圆角" max={200} />
 <RangeField data={data} onChange={onChange} field="categoryPadding" label="分类间距" max={30} />
-<SubTitleSettingsField data={data} onChange={onChange} title="分类标题" />
+
 </SettingGroup>
 </>
+<div><SubTitleSettingsField data={data} onChange={onChange} title="分类标题" /></div>
 <ExtensionStyleSettings data={data} onChange={onChange} type="categoryA1" />
 </SettingsTabs>
 </div>

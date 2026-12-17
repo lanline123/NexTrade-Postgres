@@ -1,7 +1,7 @@
 /**
  * 我的订单 设置（对齐 view/admin orderEntry/Settings.vue）
  *
- * 页签 内容设置/扩展设置。内容：布局样式（切换即整体替换 entryList 图标集 + 角标背景回默认，
+ * 页签 内容设置/边距。内容：布局样式（切换即整体替换 entryList 图标集 + 角标背景回默认，
  * 同原版 watch 联动）→ 模块标题（仅样式一，maxlength 10）→ 订单入口列表 PicList
  * （showText、showLink=false；原版 showAddButton=false，我方无此门控，见摘要）；
  * 扩展：角标背景色/角标文字色（重置回当前样式默认）+ CommonFrameEdit 全量。
@@ -26,7 +26,7 @@ export default function OrderEntrySettings({ data, onChange }: { data: Record<st
     };
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "边距"]}>
                 <div>
                     <SettingGroup>
                         <RadioRowField

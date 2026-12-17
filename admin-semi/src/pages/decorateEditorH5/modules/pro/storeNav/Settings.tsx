@@ -48,7 +48,7 @@ export default function StoreNavSettings({ data, onChange }: Props) {
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "标题", "扩展设置"]}>
                 <>
                     <SettingGroup title="样式设置">
                         <RadioRowField
@@ -117,14 +117,6 @@ export default function StoreNavSettings({ data, onChange }: Props) {
                             </>
                         )}
                     </SettingGroup>
-                    {!isTwo ? (
-                        <>
-                            <SubTitleSettingsField data={data} onChange={onChange} field="subTitle" title="标题" type="categoryRec" />
-                            <RangeField data={data} onChange={onChange} field="titlePaddingY" label="标题上下间距" max={30} />
-                            <RangeField data={data} onChange={onChange} field="titlePaddingX" label="标题左右间距" max={30} />
-                        </>
-                    ) : null}
-                    <SubTitleSettingsField data={data} onChange={onChange} field="storeTitleStyle" title="门店标题" type="categoryRec" />
                     <RadioRowField data={data} onChange={onChange} field="showRating" label="门店评分" options={SHOW_OPTIONS} />
                     {isTwo ? (
                         <>
@@ -160,7 +152,16 @@ export default function StoreNavSettings({ data, onChange }: Props) {
                         </>
                     ) : null}
                 </>
-                <>
+                <div>{!isTwo ? (
+                        <>
+                            <SubTitleSettingsField data={data} onChange={onChange} field="subTitle" title="标题" type="categoryRec" />
+                            <RangeField data={data} onChange={onChange} field="titlePaddingY" label="标题上下间距" max={30} />
+                            <RangeField data={data} onChange={onChange} field="titlePaddingX" label="标题左右间距" max={30} />
+                        </>
+                    ) : null}
+                    <SubTitleSettingsField data={data} onChange={onChange} field="storeTitleStyle" title="门店标题" type="categoryRec" />
+                    </div>
+<>
                     <ModuleStyleSettingsField data={data} onChange={onChange} type="noticeA2" />
                 </>
             </SettingsTabs>

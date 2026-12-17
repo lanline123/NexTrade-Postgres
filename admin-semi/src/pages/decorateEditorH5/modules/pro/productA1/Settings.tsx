@@ -1,3 +1,5 @@
+import { GoodsStylePicker } from "../../../shared/ActivityFrameFields";
+import { FrameSettingsField } from "../../../shared/InspectorFields";
 /**
 * 商品A1 设置（对齐 view/admin mobilePro/productA1/Settings.vue）
 *
@@ -146,7 +148,7 @@ onChange({ [field]: next});
 
 return (
 <div className="h5-editor-settings-body">
-<SettingsTabs tabs={["基础设置", "扩展设置"]}>
+<SettingsTabs tabs={["商品", "标签与卖点", "边距"]}>
 <>
 <TemplateIconRadioField
 data={data}
@@ -164,17 +166,7 @@ options={[
 <SettingGroup title="商品设置">
 <ProductsSourceField data={data} onChange={onChange} />
 <SettingRow label="商品卡样式" block>
-<RadioField
-data={data}
-onChange={onChange}
-field="goodsStyle"
-options={[
-{ value: 1, label: "标准"},
-{ value: 2, label: "投影"},
-{ value: 3, label: "描边"},
-{ value: 4, label: "透明底"}
-]}
-/>
+<GoodsStylePicker data={data} onChange={onChange} />
 </SettingRow>
 {Number(data?.style) === 2? (
 <RadioRowField
@@ -228,6 +220,8 @@ options={[
 <RangeField data={data} onChange={onChange} field="itemGap" label="商品卡片间距" max={20} />
 </SettingGroup>
 <BuyBtnSettings data={data} onChange={onChange} />
+</>
+<>
 <SettingGroup title="商品标签与卖点">
 <RadioRowField data={data} onChange={onChange} field="showProductLabel" label="显示商品标签" options={SHOW_OPTIONS} />
 {Number(data?.showProductLabel) === 1? (
@@ -314,14 +308,7 @@ options={[
 </SettingGroup>
 </>
 <>
-<SettingGroup title="容器设置">
-<ColorField data={data} onChange={onChange} field="backgroundColor" label="背景颜色" resetValue="" />
-<RangeField data={data} onChange={onChange} field="boxRadius" label="圆角" max={30} />
-<RangeField data={data} onChange={onChange} field="innerPadding" label="内边距" max={30} />
-<RangeField data={data} onChange={onChange} field="boxPadding" label="左右边距" max={30} />
-<RangeField data={data} onChange={onChange} field="boxPaddingTop" label="上边距" max={30} />
-<RangeField data={data} onChange={onChange} field="boxPaddingBottom" label="下边距" max={30} />
-</SettingGroup>
+<FrameSettingsField data={data} onChange={onChange} field="" backgroundReset="" />
 </>
 </SettingsTabs>
 </div>

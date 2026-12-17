@@ -17,11 +17,13 @@ const isCustom = data?.rowNum === "custom";
 const showBar = Number(data?.indicatorBar) === 1;
 return (
 <div className="h5-editor-settings-body">
-<SettingsTabs tabs={["导航内容", "扩展设置"]}>
+<SettingsTabs tabs={["导航", "样式", "标题", "扩展"]}>
 <>
 <SettingGroup title="内容设置">
 <PicListEditorField data={data} onChange={onChange} field="categoryList" label="" max={30} addText="添加一组" />
 </SettingGroup>
+</>
+<>
 <SettingGroup title="参数设置">
 <TemplateIconRadioRowField
 data={data}
@@ -54,7 +56,7 @@ onChange={(v) => onChange({ rowNum: v})}
 <RangeField data={data} onChange={onChange} field="picPercent" label="图片百分比" max={100} />
 <RangeField data={data} onChange={onChange} field="radius" label="分类直角-圆角" max={200} />
 <RangeField data={data} onChange={onChange} field="categoryPadding" label="分类间距" max={30} />
-<SubTitleSettingsField data={data} onChange={onChange} title="分类标题" />
+
 <RadioRowField
 data={data}
 onChange={onChange}
@@ -76,6 +78,7 @@ options={[
 ): null}
 </SettingGroup>
 </>
+<div><SubTitleSettingsField data={data} onChange={onChange} title="分类标题" /></div>
 <>
 <ModuleStyleSettingsField data={data} onChange={onChange} />
 <ContentStyleSettingsField data={data} onChange={onChange} type="categoryA2" />

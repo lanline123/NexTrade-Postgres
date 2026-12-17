@@ -1,7 +1,7 @@
 /**
  * 我的服务 设置（对齐 view/admin myService/Settings.vue）
  *
- * 页签 内容设置/扩展设置。内容：模块标题（maxlength 10）→ 布局样式（列表版/九宫格）→
+ * 页签 内容设置/边距。内容：模块标题（maxlength 10）→ 布局样式（列表版/九宫格）→
  * 图标圆角滑杆（max 50）→ 默认服务（接口 /decorate/decorateDiscrete/memberDecorateData 的 menus，
  * 与后台「会员中心装修」页同源；点击标签追加到 serviceList，同原版 addTag）→ 服务列表 PicList；
  * 扩展：CommonFrameEdit 全量。自动填充对齐原版 _getMenberDecorateData：menus 返回时若 serviceList
@@ -52,7 +52,7 @@ export default function MyServiceSettings({ data, onChange }: { data: Record<str
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "边距"]}>
                 <div>
                     <SettingGroup>
                         <TextField data={data} onChange={onChange} field="moduleTitle" label="模块标题" placeholder="我的服务" />

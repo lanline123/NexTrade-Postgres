@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 优惠券 设置（对齐 view/admin coupon/Settings.vue；原版无页签、无 frame 编辑组）
  *
@@ -22,7 +23,36 @@ export default function CouponSettings({ data, onChange }: { data: Record<string
     const colorStyle = data?.colorStyle ?? 0;
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup>
+<SettingsTabs tabs={["优惠券","标题","边距"]}>
+<>
+<SettingGroup><SettingRow label="优惠券颜色" block>
+                    <div style={{ display: "flex", gap: 10, padding: "2px 0" }}>
+                        {COLOR_SWATCHES.map((s) => (
+                            <button
+                                key={s.value}
+                                type="button"
+                                title={s.label}
+                                onClick={() => onChange({ colorStyle: s.value })}
+                                style={{
+                                    width: 40,
+                                    height: 28,
+                                    padding: 3,
+                                    borderRadius: 4,
+                                    cursor: "pointer",
+                                    background: "#fff",
+                                    border: colorStyle === s.value ? "1px solid var(--semi-color-primary, #155bd4)" : "1px solid #e5e5e5"
+                                }}
+                            >
+                                <span style={{ display: "block", width: "100%", height: "100%", borderRadius: 2, backgroundColor: s.color }} />
+                            </button>
+                        ))}
+                    </div>
+                </SettingRow>
+                <ColorField data={data} onChange={onChange} field="itemBackgroundColor" label="组件背景" resetValue="" />
+                </SettingGroup>
+</>
+<>
+<SettingGroup>
                 <RadioRowField
                     data={data}
                     onChange={onChange}
@@ -47,31 +77,10 @@ export default function CouponSettings({ data, onChange }: { data: Record<string
                         </SettingRow>
                     </>
                 ) : null}
-                <SettingRow label="优惠券颜色" block>
-                    <div style={{ display: "flex", gap: 10, padding: "2px 0" }}>
-                        {COLOR_SWATCHES.map((s) => (
-                            <button
-                                key={s.value}
-                                type="button"
-                                title={s.label}
-                                onClick={() => onChange({ colorStyle: s.value })}
-                                style={{
-                                    width: 40,
-                                    height: 28,
-                                    padding: 3,
-                                    borderRadius: 4,
-                                    cursor: "pointer",
-                                    background: "#fff",
-                                    border: colorStyle === s.value ? "1px solid var(--semi-color-primary, #155bd4)" : "1px solid #e5e5e5"
-                                }}
-                            >
-                                <span style={{ display: "block", width: "100%", height: "100%", borderRadius: 2, backgroundColor: s.color }} />
-                            </button>
-                        ))}
-                    </div>
-                </SettingRow>
-                <ColorField data={data} onChange={onChange} field="itemBackgroundColor" label="组件背景" resetValue="" />
-                <ColorField data={data} onChange={onChange} field="backgroundColor" label="背景颜色" resetValue="#ffffff" />
+                </SettingGroup>
+</>
+<>
+<SettingGroup><ColorField data={data} onChange={onChange} field="backgroundColor" label="背景颜色" resetValue="#ffffff" />
                 <RangeField data={data} onChange={onChange} field="itemPadding" label="组件边距" max={30} />
                 <RangeField data={data} onChange={onChange} field="boxRadius" label="圆角" max={30} />
                 <RangeField data={data} onChange={onChange} field="boxPadding" label="左右边距" max={30} />
@@ -79,6 +88,8 @@ export default function CouponSettings({ data, onChange }: { data: Record<string
                 <RangeField data={data} onChange={onChange} field="boxPaddingTop" label="上边距" max={30} />
                 <RangeField data={data} onChange={onChange} field="boxPaddingBottom" label="下边距" max={30} />
             </SettingGroup>
-        </div>
+</>
+</SettingsTabs>
+</div>
     );
 }

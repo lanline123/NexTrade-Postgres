@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
 * 视频号 设置（对齐 view/admin videoNumber/Settings.vue）
 *
@@ -37,7 +38,6 @@ frame: { ...cloneDeep(defaultFrame), backgroundColor: "#ffffff", innerPadding: 1
 };
 
 export default function VideoNumberSettings({ data, onChange, moduleIndex}: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void; moduleIndex?: number}) {
-const [tab, setTab] = useState<"content" | "style">("content");
 const contentType = data?.contentType?? "video";
 const [options, setOptions] = useState<any[]>([]);
 const dataRef = useRef(data);
@@ -117,34 +117,10 @@ if (JSON.stringify(normalized) !== JSON.stringify(images)) onChangeRef.current({
 
 return (
 <div className="h5-editor-settings-body">
+<SettingsTabs tabs={["内容","边距"]}>
+<>
 <div style={{ color: "#999", fontSize: 12, lineHeight: "20px", padding: "0 0 12px"}}>{TIP}</div>
-<div style={{ display: "flex", margin: "10px 0 16px", borderBottom: "1px solid #ebeef5"}}>
-{(
-[
-{ key: "content", label: "内容设置"},
-{ key: "style", label: "样式设置"}
-] as const
-).map((t) => (
-<div
-key={t.key}
-onClick={() => setTab(t.key)}
-style={{
-position: "relative",
-flex: 1,
-padding: "0 4px 12px",
-color: tab === t.key? "#155bd4": "#999",
-fontWeight: tab === t.key? 600: 400,
-fontSize: 14,
-cursor: "pointer",
-textAlign: "center"
-}}
->
-{t.label}
-{tab === t.key? <span style={{ position: "absolute", left: 0, right: 0, bottom: -1, height: 3, background: "#155bd4"}} />: null}
-</div>
-))}
-</div>
-{tab === "content"? (
+
 <div>
 <SettingGroup>
 <RadioRowField
@@ -232,9 +208,11 @@ options={[
 </>
 )}
 </div>
-): (
+</>
+<>
 <FrameSettingsField data={data} onChange={onChange} hideHead />
-)}
+</>
+</SettingsTabs>
 </div>
 );
 }

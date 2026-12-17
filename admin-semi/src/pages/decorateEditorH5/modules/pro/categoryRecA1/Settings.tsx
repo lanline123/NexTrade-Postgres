@@ -11,19 +11,20 @@ import { SettingsTabs, ModuleStyleSettingsField, ContentStyleSettingsField, SubT
 export default function CategoryRecA1Settings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "标题","扩展设置"]}>
                 <>
-                    <SettingGroup title="基本设置">
+<SettingGroup title="基本设置">
                         <PicListEditorField data={data} onChange={onChange} field="picList" label="" max={4} showDesc />
                     </SettingGroup>
                     <SettingGroup title="参数设置">
                         <PicFillTypeField data={data} onChange={onChange} field="picFillType" />
                         <RangeField data={data} onChange={onChange} field="picRadius" label="图片圆角" max={40} />
-                        <SubTitleSettingsField data={data} onChange={onChange} title="分类标题" />
+
                         <ColorField data={data} onChange={onChange} field="subTitleColor" label="副标题颜色" resetValue="#999999" />
                     </SettingGroup>
                 </>
-                <>
+                <div><SubTitleSettingsField data={data} onChange={onChange} title="分类标题" /></div>
+<>
                     <ModuleStyleSettingsField data={data} onChange={onChange} type="categoryRec" />
                     <ContentStyleSettingsField data={data} onChange={onChange} type="categoryA1" />
                 </>

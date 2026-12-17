@@ -8,7 +8,7 @@
 * contract/sharedDefaults 的 defaultModuleStyle 等）。
 * - 嵌套对象通过 onChange(patch) 浅合并协议写回，保存路径不变。
 * - 原版单选里的 iconfont 图标钮（图片填充/字号/粗细）2026-11-20 起走共享
-* 视觉选择器 TemplateIconRadio（inline SVG / 字形字母，见./templateIcon.tsx）
+* 视觉选择器 TemplateOptions（inline SVG / 字形字母，见./templateIcon.tsx）
 * ，不再以等值文字钮承接。
 */
 import { useState} from "react";
@@ -23,7 +23,7 @@ PicSelectField,
 DecDivider,
 DecSpreadTitle
 } from "./settingWidgets";
-import { TemplateIconRadio} from "./templateIcon";
+import { TemplateOptions} from "./templateIcon";
 import { defaultModuleStyle, defaultContentStyle, defaultSubTitle} from "../contract/sharedDefaults";
 
 import { useI18n} from '../../../i18n';
@@ -44,22 +44,7 @@ onChange: (patch: Patch) => onChange({ [key]: {...sub,...patch}})
 
 // ---------------- 页签（原版 Settings 内 el-tabs / Tabs 组件） ----------------
 
-export function SettingsTabs({ tabs, children}: { tabs: string[]; children: React.ReactNode[]}) {
-const { t} = useI18n();
-const [active, setActive] = useState(0);
-return (
-<div className="h5-settings-tabs">
-<div className="h5-settings-tabs-head">
-    {tabs.map((label, i) => (
-        <button type="button" key={label} aria-pressed={active === i} onClick={() => setActive(i)}>
-            {t(label)}
-        </button>
-    ))}
-</div>
-<div className="h5-settings-tabs-panel">{children[active]?? null}</div>
-</div>
-);
-}
+export { SettingsTabs } from "./SettingsTabs";
 
 // ---------------- 图片填充（commonImageFill/Edit.vue） ----------------
 
@@ -71,7 +56,7 @@ label = "图片填充"
 }: NestedProps & { field: string; label?: string}) {
 return (
 <SettingRow label={label}>
-<TemplateIconRadio
+<TemplateOptions
 value={data?.[field]?? "cover"}
 options={[
 { value: "cover", label: "填充", icon: "fill-cover"},
@@ -452,7 +437,7 @@ onChange={(v) => st.onChange({ showTitle: v})}
 <>
 <ColorField {...st} field="titleColor" label={`${title}颜色`} resetValue={defaultSubTitle.titleColor} />
 <SettingRow label={`${title}大小`}>
-<TemplateIconRadio
+<TemplateOptions
 value={Number(sub.titleFontSize?? 12)}
 options={[
 { value: 12, label: "小(12号)", aSize: 12},
@@ -463,7 +448,7 @@ onChange={(v) => st.onChange({ titleFontSize: v})}
 />
 </SettingRow>
 <SettingRow label={`${title}粗细`}>
-<TemplateIconRadio
+<TemplateOptions
 value={Number(sub.titleFontBold?? 400)}
 options={[
 { value: 400, label: "常规体", aSize: 14},

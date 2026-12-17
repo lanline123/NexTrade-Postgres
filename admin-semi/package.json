@@ -23,6 +23,9 @@
     "verify:title": "node scripts/verify-title-parity.cjs"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^7.0.2",
+    "@dnd-kit/utilities": "^3.2.2",
     "@douyinfe/semi-icons": "^2.104.0",
     "@douyinfe/semi-ui": "^2.104.0",
     "@icon-park/react": "^1.4.2",

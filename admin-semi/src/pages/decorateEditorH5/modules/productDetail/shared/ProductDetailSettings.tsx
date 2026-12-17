@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 商品详情设置（移植自 ref-editor mobileProductDetail/productDetailA{1,2,3}/Settings.vue）
  * 三风格共用本组件，差异经 props 传入：
@@ -39,7 +40,9 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
     const sortListData = useMemo(() => ({ moduleSortList: normalizePdSortList(data.moduleSortList) }), [data.moduleSortList]);
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup title={t("预览样例")}>
+<SettingsTabs tabs={["预览与图片","商品信息","购买按钮","布局"]}>
+<>
+<SettingGroup title={t("预览样例")}>
                 <PreviewSamplePicker />
             </SettingGroup>
             {showHeaderRow && isOverseas() ? (
@@ -73,7 +76,9 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
                 </SettingRow>
                 <RangeField data={data} onChange={onChange} field="imageMargin" label={t("轮播图左右边距")} max={50} />
             </SettingGroup>
-            <SettingGroup title={t("商品标题及价格")}>
+</>
+<>
+<SettingGroup title={t("商品标题及价格")}>
                 <SettingRow label={t("标题大小")}>
                     <SegmentedRadio
                         value={data.titleSize}
@@ -107,7 +112,9 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
                     </SettingRow>
                 </SettingGroup>
             ) : null}
-            <SettingGroup title={t("购买按钮区")}>
+</>
+<>
+<SettingGroup title={t("购买按钮区")}>
                 <SettingRow label={t("底部悬浮购买样式")}>
                     <SegmentedRadio
                         value={data.buyBarStyle}
@@ -140,7 +147,9 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
                     </>
                 ) : null}
             </SettingGroup>
-            <SettingGroup title={t("区块排序与显隐")}>
+</>
+<>
+<SettingGroup title={t("区块排序与显隐")}>
                 <GroupListEditor
                     data={sortListData}
                     onChange={(patch) => onChange({ moduleSortList: patch.moduleSortList })}
@@ -166,6 +175,8 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
                 <ColorField data={data} onChange={onChange} field="backgroundColor" label={t("背景颜色")} />
                 <ColorField data={data} onChange={onChange} field="contentBackgroundColor" label={t("内容背景颜色")} />
             </SettingGroup>
-        </div>
+</>
+</SettingsTabs>
+</div>
     );
 }

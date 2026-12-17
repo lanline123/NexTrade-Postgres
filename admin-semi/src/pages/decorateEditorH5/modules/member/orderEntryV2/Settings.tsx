@@ -1,7 +1,7 @@
 /**
  * 我的订单2 设置（对齐 view/admin orderEntryV2/Settings.vue）
  *
- * 页签 内容设置/扩展设置。内容：模块标题（maxlength 10，placeholder 订单）→ 卡片入口 PicList →
+ * 页签 内容设置/边距。内容：模块标题（maxlength 10，placeholder 订单）→ 卡片入口 PicList →
  * 列表入口 PicList（均 showText、showLink=false；原版 showAddButton=false，我方无此门控，见摘要）；
  * 扩展：卡片背景色/角标背景色/角标文字色（带原版重置值）+ CommonFrameEdit 全量。
  */
@@ -11,7 +11,7 @@ import { SettingsTabs } from "../../../shared/styleEdits";
 export default function OrderEntryV2Settings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "边距"]}>
                 <div>
                     <SettingGroup>
                         <TextField data={data} onChange={onChange} field="title" label="模块标题" placeholder="订单" />

@@ -313,10 +313,10 @@ export const formatFrame = (frame: any) => {
 };
 // 格式化标题
 export const formatTitle = (title: any) => {
-    let backgroundText = title.titleBackground2
+    let backgroundText = title.titleBackground && title.titleBackground2
         ? `background:linear-gradient(to right, ${title.titleBackground}, ${title.titleBackground2});`
-        : title.titleBackground
-          ? "background-color:" + title.titleBackground + ";"
+        : title.titleBackground || title.titleBackground2
+          ? "background-color:" + (title.titleBackground || title.titleBackground2) + ";"
           : "";
     return {
         titleBackground: backgroundText,

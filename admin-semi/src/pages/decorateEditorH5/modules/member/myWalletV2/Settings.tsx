@@ -1,7 +1,7 @@
 /**
  * 我的钱包2 设置（对齐 view/admin myWalletV2/Settings.vue）
  *
- * 页签 内容设置/扩展设置。内容：按 items 逐项「<label>图标」PicSelect（写回 items[i].icon，
+ * 页签 内容设置/边距。内容：按 items 逐项「<label>图标」PicSelect（写回 items[i].icon，
  * 重置回该项默认图标，同原版 :default-value="defaultIconObjs[item.key]"）+
  * 内容说明静态提示；扩展：CommonFrameEdit 全量。
  */
@@ -17,7 +17,7 @@ export default function MyWalletV2Settings({ data, onChange }: { data: Record<st
     };
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "边距"]}>
                 <div>
                     <SettingGroup>
                         {items.map((item, index) => (

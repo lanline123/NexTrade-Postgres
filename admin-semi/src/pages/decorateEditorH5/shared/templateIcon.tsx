@@ -1,29 +1,4 @@
-/**
-* 视觉模板选择器（共享）
-*
-* 原版契约（ref-editor view/admin editor/modules 各 Settings.vue 及
-* src/modules 各 Edit.vue）：「选择模板 / 列表样式 / 指示器样式 / 图片填充 /
-* 对齐 / 字号 / 粗细」等字段为图标 radio——el-radio-button 内只有
-* <i class="ico-decorate icon-dec-*"> 或 <i class="iconfont-admin icon-*">
-* 字形，文字只出现在 el-tooltip 与标题行右侧.value（当前选中 label）。
-* 我方此前一律以文字圆点/分段 radio 承接，属视觉选择器降级（用户
-* 2026-11-20 在页面 10106 图片广告/图片魔方上点名）。
-*
-* 改口径说明：图形载体不用 tigshop 字体图标（全站已弃 tig iconfont，
-* 2026-11-15 用户裁定），按 icon-dec-* / iconfont-admin 语义以 inline SVG
-* 示意图（currentColor，选中态随胶囊字色反转）或同尺寸字形字母（字号/
-* 粗细的「A」字形，与原版 icon-zitiyanse / icon-bianji-ziti 以字号和
-* 粗细区分选项的口径一致）呈现；数据契约（字段名/数值/默认值）零变化。
-* 形态与既有 IconStyleRadioField 先例一致：Semi RadioGroup type="button"
-* 分段，同挂专属类 dec-icon-radio——共享壳 editor-shell.css 的专属规则
-* 令其按内容紧凑宽排布（2026-11-21 用户点名过宽后定案，规则原在 H5
-* editor.less、同日晚 PC 编辑器统一调用本组件后上收共享壳、全仓一份；
-* 此前无专属类、被通用均分规则整宽拉伸，两选项时每项各占控件区一半）。
-* PC 编辑器经 PcDecorateEditor 的 FieldControl（kind:'radio' + iconRadio）
-* 调用本组件，与 H5 同一组件同一口径。原版 .dec-radio-group 同为紧凑宽
-* （组无 width:100%，靠右于 .dec-edit-group-con，组内 flex:1 仅在紧凑宽
-* 内均分，原版 decorate.less:933-950）。
-*/
+import { ChoiceGroup } from "./ChoiceGroup";
 import { Radio, RadioGroup, Tooltip} from "@douyinfe/semi-ui";
 import { SettingRow} from "./settingWidgets";
 import { useI18n} from "../../../i18n";
@@ -316,6 +291,15 @@ return (
 return <TemplatePictogram icon={option.icon?? ""} />;
 }
 
+export function TemplateOptions({ value, options, onChange, label, tiles }: {
+    value: unknown; options: TemplateIconOption[]; onChange: (value: number | string) => void;
+    label?: string; tiles?: boolean;
+}) {
+    return <ChoiceGroup label={label} options={options} value={value} onChange={onChange} tiles={tiles} compact={!tiles}
+        render={option => <OptionGlyph option={option} />} />;
+}
+
+// PC 编辑器保留紧凑图标选择器。
 /** 裸视觉单选组（Semi RadioGroup type="button"，dec-icon-radio 紧凑宽；悬停 Tooltip 显示文字 label，另带 title 兜底） */
 export function TemplateIconRadio({
 value,
@@ -348,10 +332,7 @@ onChange={(e: any) => onChange(changeValue(e?.target?.value, options))}
 );
 }
 
-/**
-* 块级视觉选择器（原版 dec-edit-group-block 结构：标题行 label + 右侧
-*.value 显示当前选中 label，控件区整宽横排在下方）。
-*/
+/** 模板卡片同时显示图示与名称。 */
 export function TemplateIconRadioField({
 data,
 onChange,
@@ -360,15 +341,15 @@ label,
 options
 }: FieldProps & { field: string; label: string; options: TemplateIconOption[]}) {
 const { t} = useI18n();
-const matched = matchOption(data?.[field], options);
+
 return (
 <div className="dec-edit-group dec-edit-group-block">
 <div className="dec-edit-group-title">
 <div className="label">{t(label)}</div>
-<div className="value">{matched? t(matched.label): ""}</div>
+
 </div>
 <div className="dec-edit-group-con">
-<TemplateIconRadio value={data?.[field]} options={options} onChange={(v) => onChange({ [field]: v})} />
+<TemplateOptions label={label} tiles value={data?.[field]} options={options} onChange={(v) => onChange({ [field]: v})} />
 </div>
 </div>
 );
@@ -384,7 +365,7 @@ options
 }: FieldProps & { field: string; label: string; options: TemplateIconOption[]}) {
 return (
 <SettingRow label={label}>
-<TemplateIconRadio value={data?.[field]} options={options} onChange={(v) => onChange({ [field]: v})} />
+<TemplateOptions label={label} value={data?.[field]} options={options} onChange={(v) => onChange({ [field]: v})} />
 </SettingRow>
 );
 }

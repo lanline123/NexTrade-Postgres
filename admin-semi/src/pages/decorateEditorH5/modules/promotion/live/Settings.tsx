@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 小程序直播 设置（对齐 view/admin live/Settings.vue）
  *
@@ -31,7 +32,6 @@ const MAX_LIVE = 10;
 const roomIdOf = (r: any) => r?.wechatLiveId || r?.roomId;
 
 export default function LiveSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
-    const [tab, setTab] = useState<"content" | "style">("content");
     const sourceType = data?.sourceType ?? "auto";
     const selected: any[] = Array.isArray(data?.selectedLiveList) ? data.selectedLiveList : [];
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -189,7 +189,9 @@ export default function LiveSettings({ data, onChange }: { data: Record<string, 
 
     return (
         <div className="h5-editor-settings-body">
-            <div style={{ color: "#999", fontSize: 12, lineHeight: "20px", padding: "0 0 12px" }}>{TIP}</div>
+<SettingsTabs tabs={["内容","边距"]}>
+<>
+<div style={{ color: "#999", fontSize: 12, lineHeight: "20px", padding: "0 0 12px" }}>{TIP}</div>
             <SettingGroup>
                 <RadioRowField
                     data={data}
@@ -202,33 +204,7 @@ export default function LiveSettings({ data, onChange }: { data: Record<string, 
                     ]}
                 />
             </SettingGroup>
-            <div style={{ display: "flex", margin: "10px 0 16px", borderBottom: "1px solid #ebeef5" }}>
-                {(
-                    [
-                        { key: "content", label: "内容设置" },
-                        { key: "style", label: "样式设置" }
-                    ] as const
-                ).map((t) => (
-                    <div
-                        key={t.key}
-                        onClick={() => setTab(t.key)}
-                        style={{
-                            position: "relative",
-                            flex: 1,
-                            padding: "0 4px 12px",
-                            color: tab === t.key ? "#155bd4" : "#999",
-                            fontWeight: tab === t.key ? 600 : 400,
-                            fontSize: 14,
-                            cursor: "pointer",
-                            textAlign: "center"
-                        }}
-                    >
-                        {t.label}
-                        {tab === t.key ? <span style={{ position: "absolute", left: 0, right: 0, bottom: -1, height: 3, background: "#155bd4" }} /> : null}
-                    </div>
-                ))}
-            </div>
-            {tab === "content" ? (
+
                 <div>
                     <SettingGroup>
                         <RadioRowField
@@ -319,9 +295,7 @@ export default function LiveSettings({ data, onChange }: { data: Record<string, 
                     )}
                     <div style={{ color: "#999", fontSize: 12, lineHeight: "20px" }}>{BOTTOM_TIP}</div>
                 </div>
-            ) : (
-                <FrameSettingsField data={data} onChange={onChange} hideHead />
-            )}
+
             <Modal title="直播间列表" visible={pickerOpen} onCancel={() => setPickerOpen(false)} onOk={confirmPicker} okText="确定" cancelText="取消" width={960}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
                     <Input
@@ -380,6 +354,11 @@ export default function LiveSettings({ data, onChange }: { data: Record<string, 
                     </div>
                 ) : null}
             </Modal>
-        </div>
+</>
+<>
+<FrameSettingsField data={data} onChange={onChange} hideHead />
+</>
+</SettingsTabs>
+</div>
     );
 }

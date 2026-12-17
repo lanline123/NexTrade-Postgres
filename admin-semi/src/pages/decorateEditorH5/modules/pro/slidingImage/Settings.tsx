@@ -22,9 +22,9 @@ const COLOR_PALETTE: Array<[string, string]> = slidingImageDefaults.picList.map(
 export default function SlidingImageSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "标题","扩展设置"]}>
                 <>
-                    <SettingGroup title="内容设置">
+<SettingGroup title="内容设置">
                         <PicListEditorField data={data} onChange={onChange} field="picList" label="" max={20} showDesc showColor colorPalette={COLOR_PALETTE} addText="添加图片+链接" />
                     </SettingGroup>
                     <SettingGroup title="图片样式设置">
@@ -45,7 +45,7 @@ export default function SlidingImageSettings({ data, onChange }: { data: Record<
                         <RangeField data={data} onChange={onChange} field="picPadding" label="图片内距" max={10} />
                         <RangeField data={data} onChange={onChange} field="picRadius" label="图片圆角" max={40} />
                         <RangeField data={data} onChange={onChange} field="picReducePercent" label="缩小比例" min={0} max={1} step={0.01} />
-                        <SubTitleSettingsField data={data} onChange={onChange} title="标题" />
+
                         <RadioRowField
                             data={data}
                             onChange={onChange}
@@ -61,7 +61,8 @@ export default function SlidingImageSettings({ data, onChange }: { data: Record<
                         ) : null}
                     </SettingGroup>
                 </>
-                <>
+                <div><SubTitleSettingsField data={data} onChange={onChange} title="标题" /></div>
+<>
                     <ModuleStyleSettingsField data={data} onChange={onChange} />
                     <SettingGroup title="轮播扩展设置">
                         <RadioRowField

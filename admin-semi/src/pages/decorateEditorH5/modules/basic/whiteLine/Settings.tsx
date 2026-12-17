@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 分割线 设置（字段对齐 view/admin whiteLine/Settings.vue）
  */
@@ -20,7 +21,9 @@ export default function WhiteLineSettings({ data, onChange }: { data: Record<str
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup title="空白分割">
+<SettingsTabs tabs={["内容","边距"]}>
+<>
+<SettingGroup title="空白分割">
                 <RadioRowField
                     data={radioData}
                     onChange={onChange}
@@ -45,7 +48,11 @@ export default function WhiteLineSettings({ data, onChange }: { data: Record<str
                 />
             </SettingGroup>
             {/* 原版 CommonFrameEdit type="line"：隐藏圆角/内边距两项，经 frameType="line" 门控 */}
-            <FrameSettingsField data={data} onChange={onChange} label="边框设置" frameType="line" />
-        </div>
+</>
+<>
+<FrameSettingsField data={data} onChange={onChange} label="边框设置" frameType="line" />
+</>
+</SettingsTabs>
+</div>
     );
 }

@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 商品搜索 设置（对齐 view/admin editor/modules/mobile/searchBar/Settings.vue）
  *
@@ -8,10 +9,16 @@ import { SettingGroup, TextField, FrameSettingsField } from "../../../shared/set
 export default function SearchBarSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup title="商品搜索">
+<SettingsTabs tabs={["内容","边距"]}>
+<>
+<SettingGroup title="商品搜索">
                 <TextField data={data} onChange={onChange} field="text" label="搜索框文字" />
             </SettingGroup>
-            <FrameSettingsField data={data} onChange={onChange} variant="searchBar" />
-        </div>
+</>
+<>
+<FrameSettingsField data={data} onChange={onChange} variant="searchBar" />
+</>
+</SettingsTabs>
+</div>
     );
 }

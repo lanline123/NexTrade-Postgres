@@ -153,7 +153,7 @@ export default function GroupSlidingSettings({ data, onChange }: { data: Record<
     const mc = nested(data, onChange, "moduleColor");
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["商品设置", "扩展设置"]}>
+            <SettingsTabs tabs={["分组", "展示", "样式"]}>
                 <>
                     <SettingGroup title="内容设置">
                         <GroupListEditor
@@ -193,6 +193,8 @@ export default function GroupSlidingSettings({ data, onChange }: { data: Record<
                             )}
                         />
                     </SettingGroup>
+                    </>
+                    <>
                     <SettingGroup title="参数设置">
                         <RangeField data={data} onChange={onChange} field="groupWidth" label="分组展示宽度" min={60} max={100} />
                         <RangeField data={data} onChange={onChange} field="groupRadius" label="分组上下圆角" max={40} />

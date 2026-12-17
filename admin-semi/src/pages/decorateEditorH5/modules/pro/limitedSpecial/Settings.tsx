@@ -1,3 +1,4 @@
+import { FrameSettingsField } from "../../../shared/InspectorFields";
 /**
  * 限时特惠 设置（对齐 view/admin mobilePro/limitedSpecial/Settings.vue）
  *
@@ -112,7 +113,7 @@ export default function LimitedSpecialSettings({ data, onChange }: Props) {
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["基础设置", "扩展设置"]}>
+            <SettingsTabs tabs={["商品", "配色", "边距"]}>
                 <>
                     <SettingGroup title="商品设置">
                         <ProductsSourceField data={data} onChange={onChange} />
@@ -268,7 +269,8 @@ export default function LimitedSpecialSettings({ data, onChange }: Props) {
                             <GradientPairField data={btnColorData} onChange={onChange} startField="buyBtnGradientStart" endField="buyBtnGradientEnd" label="按钮背景渐变" />
                         </div>
                     </SettingGroup>
-                    <DecDivider />
+                    </>
+                    <>
                     <SettingGroup title="容器设置">
                         <PicSelectField data={data} onChange={onChange} field="containerBgImage" label="容器背景图" />
                         <GradientPairField data={data} onChange={onChange} startField="boxGradientStart" endField="boxGradientEnd" label="外层兜底渐变" />
@@ -283,11 +285,8 @@ export default function LimitedSpecialSettings({ data, onChange }: Props) {
                             />
                         </SettingRow>
                         <RangeField data={data} onChange={onChange} field="productAreaPaddingY" label="商品区上下边距" max={30} />
-                        <RangeField {...frameProps} field="boxRadius" label="圆角" max={30} />
-                        <RangeField {...frameProps} field="boxPadding" label="左右边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingTop" label="上边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingBottom" label="下边距" max={30} />
                     </SettingGroup>
+                    <FrameSettingsField {...frameProps} field="" hidePadding hideBg />
                 </>
             </SettingsTabs>
         </div>

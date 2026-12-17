@@ -1,7 +1,7 @@
 /**
  * 我的钱包 设置（对齐 view/admin myWallet/Settings.vue）
  *
- * 页签 内容设置/扩展设置。内容：布局样式（样式一/样式二）→ 钱包图标 PicSelect（仅样式二，
+ * 页签 内容设置/边距。内容：布局样式（样式一/样式二）→ 钱包图标 PicSelect（仅样式二，
  * 重置回默认图标 myWalletDefaults.walletIcon，同原版 :default-value）→
  * 内容说明静态提示；扩展：CommonFrameEdit 全量。
  */
@@ -13,7 +13,7 @@ export default function MyWalletSettings({ data, onChange }: { data: Record<stri
     const layoutStyle = data?.layoutStyle ?? 1;
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["内容设置", "扩展设置"]}>
+            <SettingsTabs tabs={["内容设置", "边距"]}>
                 <div>
                     <SettingGroup>
                         <RadioRowField

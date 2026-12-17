@@ -5,7 +5,6 @@
  * 选中边框 #155bd4，点击写 backgroundDefault=序号）+「自定义」单选（backgroundDefault=0）→
  * 自定义时出现「自定义背景图片」组：背景图片 PicSelect（customPic）。
  */
-import { Radio, RadioGroup } from "@douyinfe/semi-ui";
 import { SettingGroup, SettingRow, SegmentedRadio, PicSelectField, RadioRowField } from "../../../shared/settingWidgets";
 import { SHOP_INFO_BACKGROUNDS } from "./backgrounds";
 
@@ -55,9 +54,7 @@ export default function ShopInfoSettings({ data, onChange }: { data: Record<stri
                         ))}
                     </div>
                     <div style={{ marginTop: 10 }}>
-                        <RadioGroup type="button" value={backgroundDefault === 0 ? 0 : undefined} onChange={(e: any) => e?.target?.value === 0 && onChange({ backgroundDefault: 0 })}>
-                            <Radio value={0}>自定义</Radio>
-                        </RadioGroup>
+                        <SegmentedRadio value={backgroundDefault} options={[{ value: 0, label: "自定义" }]} onChange={() => onChange({ backgroundDefault: 0 })} />
                     </div>
                 </SettingRow>
             </SettingGroup>

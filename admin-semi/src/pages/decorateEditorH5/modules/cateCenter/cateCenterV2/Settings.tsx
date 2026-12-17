@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 分类中心V2 设置（字段对齐 view/admin cateCenterV2/Settings.vue）
  *
@@ -27,7 +28,9 @@ const COLOR_FIELDS: Array<{ field: string; label: string }> = [
 export default function CateCenterV2Settings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup title="内容设置">
+<SettingsTabs tabs={["内容","颜色"]}>
+<>
+<SettingGroup title="内容设置">
                 <RadioRowField
                     data={data}
                     onChange={onChange}
@@ -92,11 +95,15 @@ export default function CateCenterV2Settings({ data, onChange }: { data: Record<
                     <BuyBtnStyleRadio value={data?.buyBtnStyle ?? 1} onChange={(v) => onChange({ buyBtnStyle: v })} />
                 </SettingRow>
             </SettingGroup>
-            <SettingGroup title="颜色设置">
+</>
+<>
+<SettingGroup title="颜色设置">
                 {COLOR_FIELDS.map((item) => (
                     <ColorField key={item.field} data={data} onChange={onChange} field={item.field} label={item.label} />
                 ))}
             </SettingGroup>
-        </div>
+</>
+</SettingsTabs>
+</div>
     );
 }

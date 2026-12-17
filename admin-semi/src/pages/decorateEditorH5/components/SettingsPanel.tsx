@@ -407,6 +407,7 @@ export default function SettingsPanel() {
     return (
         <DecSettingsPanel title={t(headerTitle)} desc={headerDesc ? t(headerDesc) : undefined} className="h5-editor-settings">
             {isModuleMode && activeModule && SettingsComp ? (
+                <div className="ad-inspector" key={activeModule.moduleIndex}>
                 <ModuleErrorBoundary label={activeModule.type} resetKey={activeModule.moduleIndex}>
                     <Suspense fallback={<div className="h5-editor-preview-loading">{t('设置加载中…')}</div>}>
                         <SettingsComp
@@ -416,13 +417,14 @@ export default function SettingsPanel() {
                         />
                     </Suspense>
                 </ModuleErrorBoundary>
+                </div>
             ) : showPageSettings ? (
-                <PageSettings
+                <div className="ad-inspector"><PageSettings
                     pageModule={s.pageModule}
                     pageType={s.pageType}
                     decorateType={s.decorateType}
                     activeChannel={s.activeChannel}
-                />
+                /></div>
             ) : null}
         </DecSettingsPanel>
     );

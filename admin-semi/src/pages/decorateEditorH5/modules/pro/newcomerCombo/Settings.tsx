@@ -1,3 +1,4 @@
+import { FrameSettingsField } from "../../../shared/InspectorFields";
 /**
  * 新人二重礼 设置（对齐 view/admin mobilePro/newcomerCombo/Settings.vue）
  *
@@ -396,7 +397,7 @@ export default function NewcomerComboSettings({ data, onChange, moduleIndex }: P
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["基础设置", "扩展设置"]}>
+            <SettingsTabs tabs={["商品", "优惠券", "样式", "边距"]}>
                 <>
                     <SettingGroup title="头部装饰">
                         <RadioRowField data={data} onChange={onChange} field="showHeader" label="显示头部" options={SHOW_OPTIONS} />
@@ -474,7 +475,8 @@ export default function NewcomerComboSettings({ data, onChange, moduleIndex }: P
                             )}
                         </SettingGroup>
                     ) : null}
-                    <DecDivider />
+                    </>
+                    <>
                     <SettingGroup title="2 重礼·优惠券设置">
                         <RadioRowField data={data} onChange={onChange} field="showSection2" label="显示本区块" options={SHOW_OPTIONS} />
                         {Number(data?.showSection2) === 1 ? (
@@ -533,15 +535,13 @@ export default function NewcomerComboSettings({ data, onChange, moduleIndex }: P
                             <ColorField key={row.field} data={data} onChange={onChange} field={row.field} label={row.label} resetValue={(defaults as any)[row.field] ?? ""} />
                         ))}
                     </SettingGroup>
-                    <DecDivider />
+                    </>
+                    <>
                     <SettingGroup title="容器设置">
                         <GradientPairField data={data} onChange={onChange} startField="boxGradientStart" endField="boxGradientEnd" label="外层背景渐变" />
                         <PicSelectField data={data} onChange={onChange} field="containerBgImage" label="容器背景图" />
-                        <RangeField {...frameProps} field="boxRadius" label="圆角" max={30} />
-                        <RangeField {...frameProps} field="boxPadding" label="左右边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingTop" label="上边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingBottom" label="下边距" max={30} />
                     </SettingGroup>
+                    <FrameSettingsField {...frameProps} field="" hidePadding hideBg />
                 </>
             </SettingsTabs>
         </div>

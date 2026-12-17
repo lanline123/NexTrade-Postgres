@@ -110,7 +110,7 @@ export default function ProductPreview({ data }: { data: Record<string, any> }) 
         <div className="item-info">
             <div className="item-name">
                 {Number(module.showName) === 1 ? <a className="item-name-a">{item.productName}</a> : null}
-                {Number(module.showBrief) === 1 && item.productBrief ? <a className="item-brief">{item.productBrief}</a> : null}
+                {Number(module.style) === 7 && Number(module.showName) === 1 && Number(module.showBrief) === 1 && item.productBrief ? <a className="item-brief">{item.productBrief}</a> : null}
             </div>
             {Number(module.showPrice) === 1 ? (
                 <div className="item-action">

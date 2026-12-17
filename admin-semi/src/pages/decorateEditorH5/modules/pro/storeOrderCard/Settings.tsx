@@ -1,3 +1,4 @@
+import { GoodsStylePicker } from "../../../shared/ActivityFrameFields";
 /**
 * 点单卡片 设置（对齐 view/admin mobilePro/storeOrderCard/Settings.vue）
 *
@@ -21,7 +22,6 @@ import {
 SettingGroup,
 SettingRow,
 RadioRowField,
-RadioField,
 RangeField,
 ColorField,
 PicSelectBox,
@@ -181,17 +181,7 @@ onChange={(v: string) => patchCard({ desc: v})}
 ): null}
 <DecDivider />
 <SettingRow label="卡片样式" block>
-<RadioField
-data={data}
-onChange={onChange}
-field="boxStyle"
-options={[
-{ value: 1, label: "无边白底"},
-{ value: 2, label: "卡片投影"},
-{ value: 3, label: "描边白底"},
-{ value: 4, label: "无边透明底"}
-]}
-/>
+<GoodsStylePicker data={data} onChange={onChange} field="boxStyle" />
 </SettingRow>
 <ColorField data={data} onChange={onChange} field="backgroundColor" label="背景颜色" resetValue="" />
 {![1, 4].includes(Number(data?.boxStyle))? (

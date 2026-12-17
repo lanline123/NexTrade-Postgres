@@ -49,9 +49,9 @@ function CategoryGroupEditor({ data, onChange }: { data: Record<string, any>; on
 export default function CategoryRecSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["导航内容", "扩展设置"]}>
+            <SettingsTabs tabs={["导航内容", "标题","扩展设置"]}>
                 <>
-                    <SettingGroup title="内容设置">
+<SettingGroup title="内容设置">
                         <CategoryGroupEditor data={data} onChange={onChange} />
                     </SettingGroup>
                     <SettingGroup title="参数设置">
@@ -59,7 +59,7 @@ export default function CategoryRecSettings({ data, onChange }: { data: Record<s
                         <DecDivider />
                         <RangeField data={data} onChange={onChange} field="categoryPadding" label="分类内部间距" max={10} />
                         <RangeField data={data} onChange={onChange} field="radius" label="分类圆角大小" max={25} />
-                        <SubTitleSettingsField data={data} onChange={onChange} title="分类标题" type="categoryRec" />
+
                         <ColorField data={data} onChange={onChange} field="backgroundColor" label="分类背景颜色" resetValue="#ffffff" />
                         <RadioRowField
                             data={data}
@@ -79,7 +79,8 @@ export default function CategoryRecSettings({ data, onChange }: { data: Record<s
                         ) : null}
                     </SettingGroup>
                 </>
-                <>
+                <div><SubTitleSettingsField data={data} onChange={onChange} title="分类标题" type="categoryRec" /></div>
+<>
                     <ModuleStyleSettingsField data={data} onChange={onChange} type="categoryRec" topPaddingMax={100} />
                     <ContentStyleSettingsField data={data} onChange={onChange} type="categoryA1" />
                 </>

@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 分类中心V1 设置（字段对齐 view/admin cateCenterV1/Settings.vue）
  *
@@ -41,7 +42,9 @@ export default function CateCenterV1Settings({ data, onChange }: { data: Record<
     const { t } = useI18n();
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup title="内容设置">
+<SettingsTabs tabs={["内容","颜色"]}>
+<>
+<SettingGroup title="内容设置">
                 <TextField data={data} onChange={onChange} field="searchPlaceholder" label="搜索框占位文字" placeholder="请输入搜索框占位文字" />
                 <BoolSwitchField data={data} onChange={onChange} field="showCategoryName" label="展示分类名称" />
                 <BoolSwitchField data={data} onChange={onChange} field="showRecommend" label={'显示"推荐"入口'} />
@@ -57,11 +60,15 @@ export default function CateCenterV1Settings({ data, onChange }: { data: Record<
                     </SettingRow>
                 ) : null}
             </SettingGroup>
-            <SettingGroup title="颜色设置">
+</>
+<>
+<SettingGroup title="颜色设置">
                 {COLOR_FIELDS.map((item) => (
                     <ColorField key={item.field} data={data} onChange={onChange} field={item.field} label={item.label} />
                 ))}
             </SettingGroup>
-        </div>
+</>
+</SettingsTabs>
+</div>
     );
 }

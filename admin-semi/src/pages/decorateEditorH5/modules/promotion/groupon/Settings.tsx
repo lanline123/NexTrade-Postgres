@@ -1,3 +1,6 @@
+import { TemplateIconRadioField } from "../../../shared/templateIcon";
+import { SettingsTabs } from "../../../shared/SettingsTabs";
+import { FrameSettingsField } from "../../../shared/settingWidgets";
 /**
  * 拼团 设置（对齐 view/admin groupon/Settings.vue；原版为手写全字段而非 CommonActivityFrameEdit）
  *
@@ -58,19 +61,21 @@ export default function GrouponSettings({ data, onChange }: { data: Record<strin
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup>
-                <RadioRowField
+<SettingsTabs tabs={["商品","标题","边距"]}>
+<>
+<SettingGroup>
+                <TemplateIconRadioField
                     data={data}
                     onChange={onChange}
                     field="style"
                     label="选择模板"
                     options={[
-                        { value: 1, label: "大图模式" },
-                        { value: 2, label: "一行两个" },
-                        { value: 3, label: "一行三个" },
-                        { value: 5, label: "详细列表" },
+                        { value: 1, icon: "up2end", label: "大图模式" },
+                        { value: 2, icon: "small", label: "一行两个" },
+                        { value: 3, icon: "three", label: "一行三个" },
+                        { value: 5, icon: "list", label: "详细列表" },
                         // 轮播滑动【原版有·v5.8.67】：每 3 个一页横向轮播
-                        { value: 7, label: "轮播滑动" }
+                        { value: 7, icon: "indicator-1", label: "轮播滑动" }
                     ]}
                 />
             </SettingGroup>
@@ -125,7 +130,7 @@ export default function GrouponSettings({ data, onChange }: { data: Record<strin
             </SettingGroup>
             <DecDivider />
             <ActivityFrameFields data={data} onChange={onChange} hideStyle hideWaterfall />
-            <TitleSettingsField data={data} onChange={onChange} field="title" />
+
             <Modal
                 title="选择活动"
                 visible={pickerOpen}
@@ -159,6 +164,14 @@ export default function GrouponSettings({ data, onChange }: { data: Record<strin
                     </div>
                 </Spin>
             </Modal>
-        </div>
+</>
+<>
+<TitleSettingsField data={data} onChange={onChange} field="title" />
+</>
+<>
+<FrameSettingsField data={data} onChange={onChange} field="" />
+</>
+</SettingsTabs>
+</div>
     );
 }

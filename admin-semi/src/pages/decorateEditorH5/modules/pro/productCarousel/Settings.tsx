@@ -1,3 +1,5 @@
+import { GoodsStylePicker } from "../../../shared/ActivityFrameFields";
+import { FrameSettingsField } from "../../../shared/InspectorFields";
 /**
  * 商品轮播 设置（对齐 view/admin mobilePro/productCarousel/Settings.vue）
  *
@@ -136,7 +138,7 @@ export default function ProductCarouselSettings({ data, onChange }: Props) {
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["商品设置", "扩展设置"]}>
+            <SettingsTabs tabs={["商品", "展示", "配色", "边距"]}>
                 <>
                     <SettingGroup title="选择商品">
                         <div style={{ padding: "0 16px 10px" }}>
@@ -146,7 +148,8 @@ export default function ProductCarouselSettings({ data, onChange }: Props) {
                             </div>
                         </div>
                     </SettingGroup>
-                    <DecDivider />
+                    </>
+                    <>
                     <SettingGroup title="参数设置">
                         <RadioRowField
                             data={data}
@@ -164,17 +167,7 @@ export default function ProductCarouselSettings({ data, onChange }: Props) {
                             </SettingRow>
                         ) : null}
                         <SettingRow label="商品展示样式" block>
-                            <RadioField
-                                data={data}
-                                onChange={onChange}
-                                field="cardStyle"
-                                options={[
-                                    { value: "noBorderWhite", label: "无边白底" },
-                                    { value: "shadow", label: "卡片投影" },
-                                    { value: "border", label: "描边白底" },
-                                    { value: "transparent", label: "无边透底" }
-                                ]}
-                            />
+                            <GoodsStylePicker data={data} onChange={onChange} field="cardStyle" />
                         </SettingRow>
                         <RangeField data={data} onChange={onChange} field="goodsRadius" label="商品圆角" max={30} />
                         <RadioRowField
@@ -252,13 +245,10 @@ export default function ProductCarouselSettings({ data, onChange }: Props) {
                             <ColorField key={row.field} data={data} onChange={onChange} field={row.field} label={row.label} resetValue={(productCarouselDefaults as any)[row.field] ?? ""} />
                         ))}
                     </SettingGroup>
-                    <DecDivider />
+                    </>
+                    <>
                     <SettingGroup title="模块参数">
-                        <RangeField {...frameProps} field="boxPadding" label="模块左右边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingTop" label="模块上边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingBottom" label="模块下边距" max={30} />
                         <RangeField data={data} onChange={onChange} field="titleContentGap" label="标题与内容间距" max={40} />
-                        <ColorField {...frameProps} field="backgroundColor" label="模块背景色" resetValue="" />
                         <PicSelectField data={data} onChange={onChange} field="moduleBgImage" label="模块背景图：宽度750px，高度不限" />
                         <SettingRow label="背景图模式" block>
                             <RadioField
@@ -273,6 +263,7 @@ export default function ProductCarouselSettings({ data, onChange }: Props) {
                             />
                         </SettingRow>
                     </SettingGroup>
+                    <FrameSettingsField {...frameProps} field="" hidePadding hideBoxRadius backgroundReset="" />
                 </>
             </SettingsTabs>
         </div>

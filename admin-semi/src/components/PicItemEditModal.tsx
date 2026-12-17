@@ -109,7 +109,7 @@ const TITLE_COLOR_PRESETS = ['#00c455', '#f53f3f', '#ff7d00', '#1456f0', '#722ed
  * + 末位自定义取色（共享 AlphaColorInput，非预设色时其外框出选中环）
  * + 已设色时「重置」清回空串（= 跟随模块级标题颜色）。
  */
-function TitleColorField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function TitleColorField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useI18n();
   const current = String(value || '').trim().toLowerCase();
   const isPreset = TITLE_COLOR_PRESETS.includes(current);

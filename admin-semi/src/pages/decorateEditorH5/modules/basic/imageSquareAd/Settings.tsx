@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
 * 图片魔方 设置（字段对齐 view/admin imageSquareAd/Settings.vue）
 *
@@ -28,7 +29,7 @@ import { useEffect, useState} from "react";
 import { Toast} from "@douyinfe/semi-ui";
 import { SettingGroup, NumberField, TitleSettingsField, FrameSettingsField, productPicPatch} from "../../../shared/settingWidgets";
 import type { PickedImage} from "../../../../../components/ProductImagePicker";
-import PicListEditor from "../../../../../components/PicListEditor";
+import { AdPictureList } from "../../../shared/AdPictureList";
 import { TemplateIconRadioField} from "../../../shared/templateIcon";
 import { imageFormat} from "../../../shared/format";
 
@@ -99,6 +100,8 @@ Toast.warning(t('图片位不足，已填入 {count} 个商品', { count: filled
 
 return (
 <div className="h5-editor-settings-body">
+<SettingsTabs tabs={["图片","标题","边距"]}>
+<>
 <TemplateIconRadioField
 data={data}
 onChange={onChange}
@@ -191,12 +194,14 @@ options={[
 </SettingGroup>
 <SettingGroup title="添加图片">
 {currentItem? (
-<PicListEditor
-value={[currentItem]}
+<AdPictureList key={currentIndex}
+items={[currentItem]}
 max={1}
 onChange={(next) => {
 if (!next.length) { clearCurrent(); return; }
-setPic(currentIndex, next[0] as Record<string, any>);
+const updated = [...picList];
+updated[currentIndex] = next[0];
+onChange({picList: updated});
 }}
 onPickManyProducts={fillFromProducts}
 />
@@ -207,8 +212,14 @@ onPickManyProducts={fillFromProducts}
 <SettingGroup title="图片设置">
 <NumberField data={data} onChange={onChange} field="imgPadding" label="图片边距" suffix="px" max={30} />
 </SettingGroup>
+</>
+<>
 <TitleSettingsField data={data} onChange={onChange} />
+</>
+<>
 <FrameSettingsField data={data} onChange={onChange} />
+</>
+</SettingsTabs>
 </div>
 );
 }

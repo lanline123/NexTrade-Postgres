@@ -1,3 +1,5 @@
+import { GoodsStylePicker } from "../../../shared/ActivityFrameFields";
+import { FrameSettingsField } from "../../../shared/InspectorFields";
 /**
  * 商品滑动 设置（对齐 view/admin mobilePro/productSlide/Settings.vue）
  *
@@ -108,7 +110,7 @@ export default function ProductSlideSettings({ data, onChange }: Props) {
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["商品基本设置", "扩展设置"]}>
+            <SettingsTabs tabs={["商品", "展示", "配色", "边距"]}>
                 <>
                     <SettingGroup title="选择商品">
                         <ProductsSourceField data={data} onChange={onChange} />
@@ -138,20 +140,11 @@ export default function ProductSlideSettings({ data, onChange }: Props) {
                             )}
                         </SettingRow>
                     </SettingGroup>
-                    <DecDivider />
+                    </>
+                    <>
                     <SettingGroup title="展示模式">
                         <SettingRow label="商品层叠样式" block>
-                            <RadioField
-                                data={data}
-                                onChange={onChange}
-                                field="cardStyle"
-                                options={[
-                                    { value: "noBorderWhite", label: "无边白底" },
-                                    { value: "shadow", label: "卡片投影" },
-                                    { value: "border", label: "描边白底" },
-                                    { value: "transparent", label: "无边透底" }
-                                ]}
-                            />
+                            <GoodsStylePicker data={data} onChange={onChange} field="cardStyle" />
                         </SettingRow>
                         <RadioRowField
                             data={data}
@@ -288,16 +281,13 @@ export default function ProductSlideSettings({ data, onChange }: Props) {
                             />
                         </span>
                     </SettingRow>
-                    <DecDivider />
+                    </>
+                    <>
                     <SettingGroup title="模块设置">
-                        <RangeField {...frameProps} field="boxPadding" label="模块左右边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingTop" label="模块上边距" max={30} />
-                        <RangeField {...frameProps} field="boxPaddingBottom" label="模块下边距" max={30} />
-                        <RangeField {...frameProps} field="boxRadius" label="卡片区圆角" max={40} />
                         <ColorField data={data} onChange={onChange} field="innerBgColor" label="模块内部背景色" resetValue={defaultProductSlide.innerBgColor} />
-                        <ColorField {...frameProps} field="backgroundColor" label="模块背景色" resetValue="" />
                         <PicSelectField data={data} onChange={onChange} field="moduleBgImage" label="模块背景图：宽度750px，高度不限" />
                     </SettingGroup>
+                    <FrameSettingsField {...frameProps} field="" hidePadding radiusMax={40} backgroundReset="" />
                 </>
             </SettingsTabs>
         </div>

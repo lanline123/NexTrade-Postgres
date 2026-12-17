@@ -1,3 +1,4 @@
+import { ChoiceGroup } from "./ChoiceGroup";
 /**
  * 商品来源设置控件（对齐 view/admin src/modules/src/commonProduct/Edit.vue CommonProductEdit）
  *
@@ -25,7 +26,7 @@
  *   同口径；去掉此前 `?? 6` 的显示兜底（与默认数据 productNumber=0 不符），显示存量原值。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Cascader, InputNumber, Radio, RadioGroup, Select, Spin } from '@douyinfe/semi-ui';
+import { Cascader, InputNumber, Select, Spin } from '@douyinfe/semi-ui';
 import { apiGet } from '../../../api';
 import { useI18n } from '../../../i18n';
 import ProductPickGrid, { mergePickedItems } from '../../../components/ProductPickGrid';
@@ -139,10 +140,9 @@ export default function ProductsSourceField({
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <RadioGroup
-                value={type}
-                onChange={(e: any) => {
-                    const nextType = Number(e.target.value);
+            <ChoiceGroup label="商品来源" value={type}
+                options={["选商品", "按分类", "按标签", "全部商品"].map((label, i) => ({ label, value: i + 1 }))}
+                onChange={nextType => {
                     // 切到「全部商品」且数量未配（0/未填）时播种默认 20，避免店面 size=0 被后端 clamp 成 1 件
                     if (nextType === 4 && !(Number(products.productNumber) > 0)) {
                         set({ productSelectType: nextType, productNumber: 20 });
@@ -150,12 +150,7 @@ export default function ProductsSourceField({
                         set({ productSelectType: nextType });
                     }
                 }}
-            >
-                <Radio value={1}>{t('选商品')}</Radio>
-                <Radio value={2}>{t('按分类')}</Radio>
-                <Radio value={3}>{t('按标签')}</Radio>
-                <Radio value={4}>{t('全部商品')}</Radio>
-            </RadioGroup>
+            />
             {type === 1 ? (
                 <>
                     <ProductPickGrid

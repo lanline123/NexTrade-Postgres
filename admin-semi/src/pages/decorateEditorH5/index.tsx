@@ -41,6 +41,7 @@ import "./styles/right-rail-original.css";
 import "../decorate-editor.css";
 import "./styles/editor.less";
 import "./styles/workspace.css";
+import "./styles/inspector.css";
 import "./modules/index";
 import { confirmAction } from '../../framework/confirm';
 

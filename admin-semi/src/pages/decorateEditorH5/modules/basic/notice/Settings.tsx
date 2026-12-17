@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 公告 设置（字段对齐 view/admin notice/Settings.vue）
  *
@@ -9,7 +10,9 @@ import { SettingGroup, TextField, RadioRowField, SinglePicField, FrameSettingsFi
 export default function NoticeSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup>
+<SettingsTabs tabs={["内容","边距"]}>
+<>
+<SettingGroup>
                 <TextField data={data} onChange={onChange} field="text" label="公告内容" />
                 <SinglePicField data={data} onChange={onChange} field="icoPic" label="公告图标" />
                 <RadioRowField
@@ -23,7 +26,11 @@ export default function NoticeSettings({ data, onChange }: { data: Record<string
                     ]}
                 />
             </SettingGroup>
-            <FrameSettingsField data={data} onChange={onChange} variant="notice" />
-        </div>
+</>
+<>
+<FrameSettingsField data={data} onChange={onChange} variant="notice" />
+</>
+</SettingsTabs>
+</div>
     );
 }

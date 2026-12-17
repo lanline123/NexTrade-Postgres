@@ -1,3 +1,4 @@
+import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
 * 图文导航 设置（字段对齐 view/admin imageNav/Settings.vue）
 *
@@ -44,6 +45,8 @@ return (
 export default function ImageNavSettings({ data, onChange}: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void}) {
 return (
 <div className="h5-editor-settings-body">
+<SettingsTabs tabs={["图片","边距"]}>
+<>
 <SettingGroup title="图文导航">
 <RadioRowField
 data={data}
@@ -122,7 +125,11 @@ options={[
 </>
 ): null}
 </SettingGroup>
+</>
+<>
 <FrameSettingsField data={data} onChange={onChange} label="边框设置" />
+</>
+</SettingsTabs>
 </div>
 );
 }
