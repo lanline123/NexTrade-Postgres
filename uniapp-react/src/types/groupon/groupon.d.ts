@@ -194,6 +194,7 @@ export interface GrouponItemListParams {
     keyword: string;
     sortOrder: string;
     grouponPromotionId?: number;
+    shopId?: number;
 }
 
 export interface JoiningGrouponPromotionDetail {

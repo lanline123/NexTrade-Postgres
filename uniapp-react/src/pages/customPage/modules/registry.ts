@@ -13,6 +13,7 @@
 */
 import { createElement, lazy, useMemo } from "react";
 import { advancedConfig, advancedContentKey } from "./advancedConfig";
+import { promotionConfig } from "./promotionConfig";
 import type { ComponentType} from "react";
 
 export interface DecorateModuleProps {
@@ -57,6 +58,14 @@ function advancedModule(type: string, loader: ModuleLoader): ComponentType<Decor
         const module = useMemo(() => advancedConfig(type, props.module), [props.module]);
         const key = useMemo(() => advancedContentKey(type, module, props.shopId), [module, props.shopId]);
         return createElement(Component, { ...props, module, key });
+    };
+}
+
+function promotionModule(type: string, loader: ModuleLoader): ComponentType<DecorateModuleProps> {
+    const Component = lazyModule(loader);
+    return function PromotionModule(props) {
+        const module = useMemo(() => promotionConfig(type, props.module), [props.module]);
+        return createElement(Component, { ...props, module });
     };
 }
 
@@ -105,16 +114,16 @@ productSlide: advancedModule("productSlide", () => import(/* webpackChunkName: "
 productCarousel: advancedModule("productCarousel", () => import(/* webpackChunkName: "mod-productCarousel" */ "./productCarousel/index")),
 limitedSpecial: advancedModule("limitedSpecial", () => import(/* webpackChunkName: "mod-limitedSpecial" */ "./limitedSpecial/index")),
 specialOffer: advancedModule("specialOffer", () => import(/* webpackChunkName: "mod-specialOffer" */ "./specialOffer/index")),
-coupon: lazyModule(() => import(/* webpackChunkName: "mod-coupon" */ "./coupon/index")),
-seckill: lazyModule(() => import(/* webpackChunkName: "mod-seckill" */ "./seckill/index")),
-seckill2: lazyModule(() => import(/* webpackChunkName: "mod-seckill2" */ "./seckill2/index")),
+coupon: promotionModule("coupon", () => import(/* webpackChunkName: "mod-coupon" */ "./coupon/index")),
+seckill: promotionModule("seckill", () => import(/* webpackChunkName: "mod-seckill" */ "./seckill/index")),
+seckill2: promotionModule("seckill2", () => import(/* webpackChunkName: "mod-seckill2" */ "./seckill2/index")),
 countdown: advancedModule("countdown", () => import(/* webpackChunkName: "mod-countdown" */ "./countdown/index")),
 groupSliding: advancedModule("groupSliding", () => import(/* webpackChunkName: "mod-groupSliding" */ "./groupSliding/index")),
 productGrouping: advancedModule("productGrouping", () => import(/* webpackChunkName: "mod-productGrouping" */ "./productGrouping/index")),
 comboSuggestions: advancedModule("comboSuggestions", () => import(/* webpackChunkName: "mod-comboSuggestions" */ "./comboSuggestions/index")),
 mixedProductDisplay: advancedModule("mixedProductDisplay", () => import(/* webpackChunkName: "mod-mixedProductDisplay" */ "./mixedProductDisplay/index")),
 newcomerCombo: advancedModule("newcomerCombo", () => import(/* webpackChunkName: "mod-newcomerCombo" */ "./newcomerCombo/index")),
-groupon: lazyModule(() => import(/* webpackChunkName: "mod-groupon" */ "./groupon/index")),
+groupon: promotionModule("groupon", () => import(/* webpackChunkName: "mod-groupon" */ "./groupon/index")),
 categoryNav: advancedModule("categoryNav", () => import(/* webpackChunkName: "mod-categoryNav" */ "./categoryNav/index")),
 categoryNavA1: advancedModule("categoryNavA1", () => import(/* webpackChunkName: "mod-categoryNavA1" */ "./categoryNavA1/index")),
 categoryNavA2: advancedModule("categoryNavA2", () => import(/* webpackChunkName: "mod-categoryNavA2" */ "./categoryNavA2/index")),
@@ -123,9 +132,9 @@ categoryRec: advancedModule("categoryRec", () => import(/* webpackChunkName: "mo
 categoryRecA1: advancedModule("categoryRecA1", () => import(/* webpackChunkName: "mod-categoryRecA1" */ "./categoryRecA1/index")),
 imageTextComponent: advancedModule("imageTextComponent", () => import(/* webpackChunkName: "mod-imageTextComponent" */ "./imageTextComponent/index")),
 // 仅微信小程序端生效（旧 #ifdef MP-WEIXIN，非 weapp 渲染 null）
-videoNumber: lazyModule(() => import(/* webpackChunkName: "mod-videoNumber" */ "./videoNumber/index")),
-live: lazyModule(() => import(/* webpackChunkName: "mod-live" */ "./live/index")),
-shopInfo: lazyModule(() => import(/* webpackChunkName: "mod-shopInfo" */ "./shopInfo/index")),
+videoNumber: promotionModule("videoNumber", () => import(/* webpackChunkName: "mod-videoNumber" */ "./videoNumber/index")),
+live: promotionModule("live", () => import(/* webpackChunkName: "mod-live" */ "./live/index")),
+shopInfo: promotionModule("shopInfo", () => import(/* webpackChunkName: "mod-shopInfo" */ "./shopInfo/index")),
 // 三个模块均有原版编辑器源契约（article 在 mobile 组，余二者在 mobilePro 组）；
 // 2026-11-18 补齐：编辑器侧已全部可放置（storeNav/storeOrderCard 解放置死锁），
 // storeNav/storeOrderCard 渲染器按原版编辑器契约重建（原版 uniapp 从未有这

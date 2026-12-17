@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -6,6 +6,8 @@ import { designPxToRpx, formatFrame } from "@/components/modules";
 import { imageFormat, pickPic } from "@/utils/format";
 import type { ModuleFrameType } from "@/types/decorate/decorate.d";
 import { t } from "@/utils/i18n";
+import { getWechatLiveRoomList } from "@/api/home/home";
+import { getProductsList } from "@/api/common";
 
 import "./index.scss";
 
@@ -64,6 +66,12 @@ const defaultFrame: ModuleFrameType = {
 
 export default function Live({ module }: Props) {
     const liveModule = module as LiveDecorateModule;
+    const sourceType = liveModule.sourceType === "manual" ? "manual" : "auto";
+    const configuredAutoLiveNum = Number(liveModule.autoLiveNum);
+    const autoLiveNum = Number.isFinite(configuredAutoLiveNum)
+        ? Math.min(10, Math.max(1, Math.round(configuredAutoLiveNum)))
+        : 10;
+    const [autoList, setAutoList] = useState<LiveRoomState[]>([]);
 
     // 平台边界（对齐原版 uniapp）：原版模板全平台渲染，仅直播插件打开动作
     // （wx.navigateTo plugin-private://…live-player-plugin）为微信专属。
@@ -114,19 +122,102 @@ export default function Live({ module }: Props) {
         liveStatusText: getLiveStatusText(item)
     });
 
-    const liveList = useMemo(() => {
-        const selectedLiveList = liveModule.selectedLiveList || [];
-        return selectedLiveList.map(normalizeLiveItem).slice(0, 10);
+    useEffect(() => {
+        if (sourceType !== "auto") {
+            setAutoList([]);
+            return;
+        }
+        let cancelled = false;
+        getWechatLiveRoomList({ page: 1, size: 10, keyword: "" })
+            .then(result => {
+                if (cancelled) return;
+                const records = Array.isArray(result?.records) ? result.records : [];
+                setAutoList(
+                    records
+                        .filter(item => item && typeof item === "object" && Number(item.liveStatus) !== 4)
+                        .map(item => normalizeLiveItem(item as LiveRoomState))
+                        .slice(0, 10)
+                );
+            })
+            .catch(error => {
+                console.error(error);
+                if (!cancelled) setAutoList([]);
+            });
+        return () => {
+            cancelled = true;
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [liveModule.selectedLiveList]);
+    }, [sourceType]);
+
+    const liveList = useMemo(() => {
+        const source = sourceType === "manual" ? liveModule.selectedLiveList : autoList;
+        const items = Array.isArray(source) ? source : [];
+        return items
+            .filter(item => item && typeof item === "object")
+            .map(normalizeLiveItem)
+            .slice(0, sourceType === "manual" ? 10 : autoLiveNum);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sourceType, liveModule.selectedLiveList, autoList, autoLiveNum]);
+
+    const productImageIds = useMemo(() => {
+        const ids = new Set<number>();
+        for (const item of liveList) {
+            const productData = Array.isArray(item.productData) ? item.productData : [];
+            for (const goods of productData) {
+                const id = goods && typeof goods === "object"
+                    ? Number((goods as any).productId || 0)
+                    : Number(goods || 0);
+                if (Number.isSafeInteger(id) && id > 0) ids.add(id);
+            }
+        }
+        return Array.from(ids).slice(0, 30);
+    }, [liveList]);
+    const productImageKey = productImageIds.join(",");
+    const [productImageMap, setProductImageMap] = useState<Record<number, string>>({});
+
+    useEffect(() => {
+        if (!productImageKey) {
+            setProductImageMap({});
+            return;
+        }
+        let cancelled = false;
+        getProductsList({ page: 1, ids: productImageKey, size: productImageIds.length })
+            .then((result: any) => {
+                if (cancelled) return;
+                const next: Record<number, string> = {};
+                const records = Array.isArray(result?.records) ? result.records : [];
+                for (const product of records) {
+                    const pic = product?.picThumb || product?.picUrl || "";
+                    const id = Number(product?.productId || 0);
+                    if (id > 0 && pic) next[id] = pic;
+                }
+                setProductImageMap(next);
+            })
+            .catch(() => {
+                if (!cancelled) setProductImageMap({});
+            });
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [productImageKey]);
 
     const getCover = (item: LiveRoomState) => {
-        return imageFormat(item.feedsImg || "");
+        return imageFormat(item.coverImg || item.feedsImg || item.thumbImg || item.shareImg || item.liveCardCover || item.backgroundWall || "");
     };
 
     const getLiveGoodsImages = (item: LiveRoomState) => {
-        return (item.productData || [])
-            .map((goods) => imageFormat(goods.coverImg || pickPic(goods) || goods.productThumb || goods.productImage || goods.image || ""))
+        const productData = Array.isArray(item.productData) ? item.productData : [];
+        return productData
+            .map((goods: any) => {
+                if (goods && typeof goods === "object") {
+                    const embedded = goods.coverImg || pickPic(goods) || goods.productThumb || goods.productImage || goods.image || "";
+                    const id = Number(goods.productId || 0);
+                    return imageFormat(embedded || productImageMap[id] || "");
+                }
+                const id = Number(goods || 0);
+                return id > 0 ? imageFormat(productImageMap[id] || "") : "";
+            })
             .filter((img): img is string => Boolean(img))
             .slice(0, 3);
     };

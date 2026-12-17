@@ -147,7 +147,10 @@ export function setPageMeta(options: PageMetaOptions): void {
     applyMetaTag("property", "og:description", description);
     applyMetaTag("property", "og:image", image);
     applyMetaTag("property", "og:type", type);
-    applyMetaTag("property", "og:site_name", siteName?.trim() ? siteName : rememberedSiteName);
+    if (siteName?.trim()) {
+        rememberedSiteName = siteName;
+    }
+    applyMetaTag("property", "og:site_name", rememberedSiteName);
 
     const canonicalUrl = getCanonicalUrl(url);
     setMetaTag("property", "og:url", canonicalUrl);

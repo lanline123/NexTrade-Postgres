@@ -73,7 +73,7 @@ describe("ProductTitleInfo 促销行可见性（无可见标签不占位，与�
             />
         );
         expect(container.querySelector(".product-product-title-info-activity-box")).not.toBeNull();
-        expect(container.querySelectorAll(".promotion")).toHaveLength(1);
+        expect(container.querySelectorAll(".activity-card-promotion")).toHaveLength(1);
         expect(container.textContent).toContain("满减");
         expect(container.textContent).toContain("领券");
     });

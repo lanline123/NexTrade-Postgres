@@ -36,28 +36,24 @@ export default function Coupon({ module, shopId = -1 }: Props) {
         };
     }, [module]);
 
-    const [isLoad, setIsLoad] = useState(false);
     const [couponList, setCouponList] = useState<any[]>([]);
-    const __getHomeCoupon = async () => {
-        setIsLoad(true);
-        try {
-            let result;
-            if (shopId == -1) {
-                result = await getHomeCoupon();
-            } else {
-                result = await getHomeCoupon(shopId);
-            }
-            setCouponList(result);
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    // 对应旧 onMounted
     useEffect(() => {
-        void __getHomeCoupon();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        let cancelled = false;
+        setCouponList([]);
+        getHomeCoupon(shopId > -1 ? shopId : undefined)
+            .then((result: any) => {
+                if (cancelled) return;
+                const records = Array.isArray(result) ? result : Array.isArray(result?.records) ? result.records : [];
+                setCouponList(records.filter((item: any) => item && typeof item === "object"));
+            })
+            .catch(error => {
+                console.error(error);
+                if (!cancelled) setCouponList([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [shopId]);
 
     // 旧版 uni.navigateTo → redirect（默认 navigateTo 模式）
     const handleCoupon = (id: number) => {
@@ -79,7 +75,7 @@ export default function Coupon({ module, shopId = -1 }: Props) {
                         className="coupon-ad-warp"
                         style={couponFormat.boxPadding + couponFormat.boxPaddingBottom + couponFormat.boxPaddingTop}
                     >
-                        {module?.showTitle == 1 && (
+                        {Number(module?.showTitle) === 1 && (
                             <View className="coupon-title">
                                 <View className="coupon-title-text">
                                     <View className="coupon-maintitle">{t(module.title)}</View>
@@ -102,9 +98,9 @@ export default function Coupon({ module, shopId = -1 }: Props) {
                             </View>
                         )}
                         <View className="coupon-con">
-                            {couponList.map((item: any) => (
+                            {couponList.map((item: any, index: number) => (
                                 <View
-                                    key={item.couponId}
+                                    key={item.couponId ?? index}
                                     className="coupon-item"
                                     style={couponFormat.itemPadding}
                                     onClick={() => handleCoupon(item.couponId)}

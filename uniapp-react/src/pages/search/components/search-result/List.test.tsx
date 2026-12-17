@@ -27,14 +27,14 @@ describe("SearchProductList 活动行可见性收口（拼团标保留）", () =
     it("只有不可见条目（type=0）时不渲染活动行", () => {
         const { container } = renderWithActivity([{ promotionId: 11, type: 0, data: {} }]);
         expect(container.querySelector(".search-components-search-result-list-activity-box")).toBeNull();
-        expect(container.querySelector(".promotion")).toBeNull();
+        expect(container.querySelector(".activity-card-promotion")).toBeNull();
     });
 
     it("type=7 拼团条目走独立「拼团」标，不被可见性过滤吞掉", () => {
         const { container } = renderWithActivity([{ promotionId: 12, type: 7, data: {} }]);
         expect(container.querySelector(".search-components-search-result-list-activity-box")).not.toBeNull();
         expect(container.querySelector(".groupon-tag")?.textContent).toBe("拼团");
-        expect(container.querySelector(".promotion")).toBeNull();
+        expect(container.querySelector(".activity-card-promotion")).toBeNull();
     });
 
     it("不可见条目在前、可见条目在后时只渲染可见标签", () => {
@@ -43,7 +43,7 @@ describe("SearchProductList 活动行可见性收口（拼团标保留）", () =
             { promotionId: 13, type: 3, data: {} }
         ]);
         expect(container.querySelector(".search-components-search-result-list-activity-box")).not.toBeNull();
-        expect(container.querySelectorAll(".promotion")).toHaveLength(1);
+        expect(container.querySelectorAll(".activity-card-promotion")).toHaveLength(1);
         expect(container.textContent).toContain("满减");
     });
 

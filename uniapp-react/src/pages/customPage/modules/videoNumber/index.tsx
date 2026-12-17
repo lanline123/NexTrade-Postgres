@@ -61,11 +61,11 @@ export default function VideoNumber({ module }: Props) {
     const [coverName, setCoverName] = useState("");
     const [liveDescription, setLiveDescription] = useState("");
 
-    const finderUserName = useMemo(() => videoNumberModule.videoNumberId?.trim() || "", [videoNumberModule.videoNumberId]);
-    const videoFeedId = useMemo(() => videoNumberModule.videoId?.trim() || "", [videoNumberModule.videoId]);
+    const finderUserName = useMemo(() => String(videoNumberModule.videoNumberId ?? "").trim(), [videoNumberModule.videoNumberId]);
+    const videoFeedId = useMemo(() => String(videoNumberModule.videoId ?? "").trim(), [videoNumberModule.videoId]);
     const isVideoType = useMemo(() => videoNumberModule.contentType !== "live", [videoNumberModule.contentType]);
     const hasVideoInfo = useMemo(() => Boolean(finderUserName && videoFeedId), [finderUserName, videoFeedId]);
-    const liveTitle = useMemo(() => videoNumberModule.liveTitle?.trim() || t("这场直播特别有料"), [videoNumberModule.liveTitle]);
+    const liveTitle = useMemo(() => String(videoNumberModule.liveTitle ?? "").trim() || t("这场直播特别有料"), [videoNumberModule.liveTitle]);
 
     const liveTitleColor = useMemo(() => {
         if (videoNumberModule.titleColorType === "theme") {
@@ -78,7 +78,8 @@ export default function VideoNumber({ module }: Props) {
     }, [videoNumberModule.titleColorType, videoNumberModule.titleColor]);
 
     const productImageList = useMemo(() => {
-        return (videoNumberModule.productImages || [])
+        const images = Array.isArray(videoNumberModule.productImages) ? videoNumberModule.productImages : [];
+        return images
             .map((item) => pickPic(item))
             .filter((item) => Boolean(item))
             .slice(0, 3)
@@ -116,21 +117,28 @@ export default function VideoNumber({ module }: Props) {
     };
 
     // 通过视频号id获取直播记录
-    const fetchLiveRecord = async (id: string) => {
-        if (!id) return;
-        try {
-            const res = await getConversation(id);
-            setCoverName(res?.nickname || "");
-            setLiveDescription(res?.description || "");
-        } catch (e) {
-            console.error("获取直播记录失败", e);
-        }
-    };
-
-    // 对应旧 watch(() => props.module.videoNumberId, { immediate: true })
     useEffect(() => {
-        if (videoNumberModule.videoNumberId) fetchLiveRecord(videoNumberModule.videoNumberId);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        let cancelled = false;
+        setCoverName("");
+        setLiveDescription("");
+        const id = String(videoNumberModule.videoNumberId ?? "").trim();
+        if (!id) return;
+        getConversation(id)
+            .then((res: any) => {
+                if (cancelled) return;
+                setCoverName(res?.nickname || "");
+                setLiveDescription(res?.description || "");
+            })
+            .catch((e: any) => {
+                console.error("获取直播记录失败", e);
+                if (!cancelled) {
+                    setCoverName("");
+                    setLiveDescription("");
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [videoNumberModule.videoNumberId]);
 
     // TODO(MIGRATION)：旧 Vue defineOptions({ options: { virtualHost: true } })，Taro React 侧如需去除自定义组件宿主节点，需在编译配置/页面配置中开启 virtualHost

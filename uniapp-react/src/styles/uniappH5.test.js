@@ -50,7 +50,7 @@ describe("uni-app H5 styles", () => {
         expect(values(button, selector, "height").at(-1)).toBe("40px");
         expect(values(button, selector, "font-size").at(-1)).toBe("14px");
         const grid = await compile("components/upload/Upload.scss", upload);
-        expect(values(grid, ".upload-trigger", "width")).toEqual(["80px"]);
+        expect(values(grid, ".upload-media-trigger", "width")).toEqual(["80px"]);
     });
 
     it("applies page defaults to every Taro page and search overrides only to search", async () => {

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Input, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -37,6 +37,7 @@ export default function ShopInfoModule({ module, shopInfo, onRefreshShopDetail }
     // 承担 backgroundColor / boxRadius / innerPadding。React 此前只保留了模块自己的白底，
     // 后台装修配置的圆角、内边距、背景色全部没生效。
     const frameFormat = useMemo(() => formatFrame(module?.frame ?? {}), [module?.frame]);
+    const collectingRef = useRef(false);
     // 旧 computed：背景图列表为 OSS 内置 10 张，backgroundDefault=0 时取自定义图
     const imgList = () => {
         const arr: string[] = [];
@@ -47,43 +48,51 @@ export default function ShopInfoModule({ module, shopInfo, onRefreshShopDetail }
     };
 
     const backgroundImg = (() => {
-        let url: string;
-        if (module?.backgroundDefault == 0 && module?.customPic?.picUrl) {
-            url = imageFormat(module.customPic.picUrl);
-        } else {
-            url = imgList()[module?.backgroundDefault - 1];
+        const customPic = module?.customPic?.picUrl || module?.customPic?.picThumb || "";
+        if (Number(module?.backgroundDefault) === 0 && customPic) {
+            return imageFormat(customPic);
         }
-        return url;
+        const backgroundDefault = Number(module?.backgroundDefault);
+        const index = Number.isInteger(backgroundDefault) && backgroundDefault >= 1 && backgroundDefault <= 10
+            ? backgroundDefault
+            : 1;
+        return imgList()[index - 1];
     })();
 
     const collectText = shop.collectShop ? t("已收藏") : t("收藏");
 
     const collect = async () => {
-        if (!shopId) return;
+        if (!shopId || collectingRef.current) return;
+        collectingRef.current = true;
         try {
             await shopCollection({ shopId });
             Taro.showToast({ title: t("收藏成功") });
             onRefreshShopDetail?.(shopId);
         } catch (error) {
             console.error(error);
+        } finally {
+            collectingRef.current = false;
         }
     };
 
     const cancelCollect = async () => {
-        if (!shopId) return;
+        if (!shopId || collectingRef.current) return;
         Taro.showModal({
             title: t("提示"),
             content: t("确认要取消收藏店铺吗？"),
             confirmText: t("确定"),
             cancelText: t("取消"),
             success: async (res) => {
-                if (res.confirm) {
+                if (res.confirm && !collectingRef.current) {
+                    collectingRef.current = true;
                     try {
                         await shopCollection({ shopId });
                         Taro.showToast({ title: t("操作成功") });
                         onRefreshShopDetail?.(shopId);
                     } catch (error) {
                         console.error(error);
+                    } finally {
+                        collectingRef.current = false;
                     }
                 }
             }
@@ -106,7 +115,7 @@ export default function ShopInfoModule({ module, shopInfo, onRefreshShopDetail }
 
     const toSearch = () => {
         if (!shopId) return;
-        Taro.navigateTo({ url: `/pages/search/result?&shopId=${shopId}` });
+        Taro.navigateTo({ url: `/pages/search/result?shopId=${shopId}` });
     };
 
     const toCategory = () => {

@@ -31,7 +31,7 @@ interface Props {
  *   格式为「DD 天 HH:MM:SS」——天段分隔符恒为「天」，时/分/秒段间才是 ":"，两位补零）；
  * - React 侧合并为「挂载算一次 + 每秒重算」，口径一致。
  */
-function TigCountdown({ endTime }: { endTime: string }) {
+function TigCountdown({ endTime }: { endTime: string | number }) {
     const [timeData, setTimeData] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -120,9 +120,8 @@ export default function Seckill({ module, shopId = -1 }: Props) {
         };
     }, [module]);
 
-    // 模板兜底与编辑器新建默认对齐（2026-11-21 用户口径：一行两个）：
-    // 存量数据 style 缺失时按 2 渲染，已存值逐字尊重、不做归一化。
-    const styleValue = module.style ?? 2;
+    const configuredStyle = Number(module.style);
+    const styleValue = Number.isFinite(configuredStyle) && configuredStyle > 0 ? configuredStyle : 2;
 
     const className = useMemo(() => {
         switch (styleValue) {
@@ -151,19 +150,28 @@ export default function Seckill({ module, shopId = -1 }: Props) {
 
     const [seckillList, setSeckillList] = useState<any[]>([]);
     const { styleMap } = useProductStyle(seckillList);
-    const getData = async () => {
-        try {
-            const result = await getHomeSeckill(shopId > -1 ? shopId : undefined);
-            setSeckillList(result.records);
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    // 对应旧 onMounted
     useEffect(() => {
-        void getData();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        let cancelled = false;
+        setSeckillList([]);
+        getHomeSeckill(shopId > -1 ? shopId : undefined)
+            .then((result: any) => {
+                if (cancelled) return;
+                const records = Array.isArray(result?.records)
+                    ? result.records
+                    : Array.isArray(result)
+                      ? result
+                      : Array.isArray(result?.list)
+                        ? result.list
+                        : [];
+                setSeckillList(records.filter((item: any) => item && typeof item === "object" && Number(item.productId) > 0));
+            })
+            .catch(error => {
+                console.error(error);
+                if (!cancelled) setSeckillList([]);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [shopId]);
 
     return (
@@ -203,7 +211,7 @@ export default function Seckill({ module, shopId = -1 }: Props) {
                         allFormat.innerPadding
                     }
                 >
-                    {module.title?.showTitle == 1 && <CommonTitle module={module.title} />}
+                    {Number(module.title?.showTitle) === 1 && <CommonTitle module={module.title} />}
 
                     <View className="goods-ad-warp">
                         <View className="goods-ad-con">
@@ -217,10 +225,10 @@ export default function Seckill({ module, shopId = -1 }: Props) {
                                                     className="item-image-a"
                                                     onClick={() => redirect({ url: productUrl(item.productId) })}
                                                 >
-                                                    <TigImage src={pickPic(item)} mode={styleValue == 6 ? "aspectFill" : "widthFix"} />
+                                                    <TigImage src={pickPic(item)} mode={styleValue === 6 ? "aspectFill" : "widthFix"} />
                                                 </View>
                                                 <View className={"cap-seckill-goods__tag " + className}>
-                                                    {styleValue == 1 && <Text className="cap-seckill-goods__tag-title"> {t("秒杀")} </Text>}
+                                                    {styleValue === 1 && <Text className="cap-seckill-goods__tag-title"> {t("秒杀")} </Text>}
                                                     {/* 后端 getSeckill 返回扁平记录（seckillEndTime 在顶层），嵌套 seckkillData 仅旧契约有；直接读嵌套会抛错并整页白屏 */}
                                                     <TigCountdown endTime={item.seckkillData?.seckillEndTime ?? item.seckillEndTime} />
                                                 </View>
@@ -233,7 +241,7 @@ export default function Seckill({ module, shopId = -1 }: Props) {
                                                 )}
                                             </View>
                                             <View className="item-info">
-                                                {module.showName && (
+                                                {Number(module.showName) === 1 && (
                                                     <View className="item-name">
                                                         <View
                                                             className="item-name-a"
@@ -243,7 +251,7 @@ export default function Seckill({ module, shopId = -1 }: Props) {
                                                         </View>
                                                     </View>
                                                 )}
-                                                {module.showPrice ? (
+                                                {Number(module.showPrice) === 1 ? (
                                                     <View className="item-action">
                                                         <View className="item-price">
                                                             <FormatPrice displayPrice

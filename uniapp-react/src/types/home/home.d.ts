@@ -334,6 +334,7 @@ export interface WechatLiveRoomState {
     name: string;
     wechatLiveTitle?: string;
     coverImg?: string;
+    thumbImg?: string;
     shareImg?: string;
     feedsImg?: string;
     shareCardCover?: string;
@@ -350,6 +351,7 @@ export interface WechatLiveRoomState {
     liveStatusText?: string;
     startTime?: string;
     endTime?: string;
+    productData?: any[];
     createTime?: string;
     lastUpdateTime?: string;
 }

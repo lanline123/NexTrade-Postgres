@@ -7,6 +7,7 @@ import { getHomeSeckill } from "@/api/home/home";
 import { useConfigStore } from "@/store/config";
 import { resolveH5BuyBtnStyle } from "@/utils/buyStyle";
 import { redirect } from "@/utils";
+import { pickPic } from "@/utils/format";
 import { isShowB2bPriceText } from "@/utils/b2bPrice";
 import { useProductStyle } from "@/hooks/useProductStyle";
 import TigImage from "@/components/tig/tig-image/TigImage";
@@ -23,6 +24,8 @@ interface Props {
 
 export default function Seckill2({ module }: Props) {
     const { frame } = module;
+    const configuredStyle = Number(module.style);
+    const styleValue = Number.isFinite(configuredStyle) && configuredStyle > 0 ? configuredStyle : 1;
 
     // 购买按钮「跟随全局」解析（读时、不回写）：buyBtnStyle=-1 时取全局样式
     // 降级到 0–8；其余值原样透传，渲染与此前逐字一致。本模块无独立按钮
@@ -50,25 +53,25 @@ export default function Seckill2({ module }: Props) {
     }, [module]);
 
     const itemContentStyle = useMemo(() => {
-        return `${module.style == 10 ? "padding-left" : "padding"}: ${designPxToRpx(module.goodsPadding)};`;
-    }, [module.style, module.goodsPadding]);
+        return `${styleValue === 10 ? "padding-left" : "padding"}: ${designPxToRpx(module.goodsPadding)};`;
+    }, [styleValue, module.goodsPadding]);
 
     const goodsConStyle = useMemo(() => {
         let str = "";
 
-        if (module.style == 10) {
+        if (styleValue === 10) {
             str += `display: flex; overflow: hidden;overflow-x: auto;flex-wrap: nowrap;padding-bottom: 20rpx;`;
         }
 
         return str;
-    }, [module.style]);
+    }, [styleValue]);
 
     const adItemStyle = useMemo(() => {
-        return module.style == 10 ? `width: ${100 / 3}%;flex-shrink: 0;flex-grow: 0;` : "";
-    }, [module.style]);
+        return styleValue === 10 ? `width: ${100 / 3}%;flex-shrink: 0;flex-grow: 0;` : "";
+    }, [styleValue]);
 
     const getDiscount = (currentPrice: number, originalPrice: number) => {
-        if (originalPrice === 0 || currentPrice >= originalPrice) {
+        if (!Number.isFinite(currentPrice) || !Number.isFinite(originalPrice) || originalPrice <= 0 || currentPrice >= originalPrice) {
             return 0;
         }
 
@@ -79,19 +82,28 @@ export default function Seckill2({ module }: Props) {
 
     const [seckillList, setSeckillList] = useState<any[]>([]);
     const { styleMap } = useProductStyle(seckillList);
-    const getData = async () => {
-        try {
-            const result = await getHomeSeckill();
-            setSeckillList(result.records);
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    // 对应旧 onMounted
     useEffect(() => {
-        void getData();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        let cancelled = false;
+        setSeckillList([]);
+        getHomeSeckill()
+            .then((result: any) => {
+                if (cancelled) return;
+                const records = Array.isArray(result?.records)
+                    ? result.records
+                    : Array.isArray(result)
+                      ? result
+                      : Array.isArray(result?.list)
+                        ? result.list
+                        : [];
+                setSeckillList(records.filter((item: any) => item && typeof item === "object" && Number(item.productId) > 0));
+            })
+            .catch(error => {
+                console.error(error);
+                if (!cancelled) setSeckillList([]);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     return (
@@ -99,7 +111,7 @@ export default function Seckill2({ module }: Props) {
             <View
                 className={
                     "module-ad-con decorate-seckill2 module-goods_ad module-seckill-goods_ad ad-style__" +
-                    module?.style +
+                    styleValue +
                     " ad-buy_btn_style__" +
                     resolvedBuyBtnStyle +
                     " ad-goods_style__" +
@@ -146,7 +158,7 @@ export default function Seckill2({ module }: Props) {
                                         >
                                             <View className="item-con">
                                                 <View className="item-photo">
-                                                    <TigImage src={item.picUrl} mode="widthFix" />
+                                                    <TigImage src={pickPic(item)} mode="widthFix" />
 
                                                     {styleMap[item.productId]?.borderImage && (
                                                         <Image
@@ -159,7 +171,7 @@ export default function Seckill2({ module }: Props) {
                                                     <View className="item-photo-bg" style={{ backgroundColor: module.imageBackgroundColor }} />
                                                 </View>
                                                 <View className="item-info">
-                                                    {module.showName == 1 && (
+                                                    {Number(module.showName) === 1 && (
                                                         <View className="item-name">
                                                             <View
                                                                 className="item-name-a"
@@ -174,7 +186,7 @@ export default function Seckill2({ module }: Props) {
                                                             0: getDiscount(Number(item.seckillPrice), Number(item.marketPrice))
                                                         })}
                                                     </View>
-                                                    {module.showPrice ? (
+                                                    {Number(module.showPrice) === 1 ? (
                                                         <View className="item-action">
                                                             <View className="item-price">
                                                                 <FormatPrice displayPrice
@@ -189,7 +201,7 @@ export default function Seckill2({ module }: Props) {
                                                                     }}
                                                                     priceData={item.seckillPrice}
                                                                 />
-                                                                {module.style == 10 && !showB2bText && (
+                                                                {styleValue === 10 && !showB2bText && (
                                                                     <View className="price-through">
                                                                         <FormatPrice displayPrice
                                                                             fontStyle={{ textDecoration: "line-through" }}

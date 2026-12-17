@@ -1,6 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { Fragment, useEffect, useMemo, useRef, useState , type CSSProperties } from "react";
 import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
+import Taro from "@tarojs/taro";
 
 import { designPxToDevicePx, designPxToRpx, formatFrame } from "@/components/modules";
 import SwiperDots from "@/components/SwiperDots";
@@ -14,6 +15,7 @@ import { useProductStyle } from "@/hooks/useProductStyle";
 import { getElementRect, redirect } from "@/utils";
 import { t } from "@/utils/i18n";
 import FormatPrice from "@/components/format-price/FormatPrice";
+import type { GrouponItemListParams } from "@/types/groupon/groupon";
 
 import { chunkGrouponSwiper, grouponTitleModule } from "./grouponSwiper";
 
@@ -57,6 +59,7 @@ export const getMaxGroupNumFromJson = (groupNum: string) => {
 export default function Groupon({ module, shopId = -1 }: Props) {
     const rootRef = useRef<any>(null);
     const { frame } = module;
+    const styleValue = Number(module.style) || 1;
 
     // 购买按钮「跟随全局」解析（读时、不回写）：buyBtnStyle=-1 时取全局样式
     // 降级到 0–8；其余值原样透传，渲染与此前逐字一致。全局 iconColor 非空时
@@ -83,22 +86,22 @@ export default function Groupon({ module, shopId = -1 }: Props) {
     }, [module]);
 
     const className = useMemo(() => {
-        switch (module.style) {
-            case "1":
+        switch (styleValue) {
+            case 1:
                 return "big";
-            case "2":
+            case 2:
                 return "small flex-end";
-            case "5":
+            case 5:
                 return "list flex-end";
-            case "6":
+            case 6:
                 return "small flex-end";
             default:
                 return "";
         }
-    }, [module.style]);
+    }, [styleValue]);
 
     const groupPirceStyle = useMemo(() => {
-        if (module.style != 3) {
+        if (styleValue !== 3) {
             return {
                 fontSize: "32rpx"
             };
@@ -107,10 +110,10 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                 fontSize: "28rpx"
             };
         }
-    }, [module.style]);
+    }, [styleValue]);
 
     const groupCurrencyStyle = useMemo(() => {
-        if (module.style != 3) {
+        if (styleValue !== 3) {
             return {
                 fontSize: "24rpx"
             };
@@ -119,7 +122,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                 fontSize: "22rpx"
             };
         }
-    }, [module.style]);
+    }, [styleValue]);
 
     /*转时间戳（时间字段可能是 epoch 秒数字，先归一化防 split 抛错） */
     const dateStringToTimestamp = (dateString: any) => {
@@ -131,7 +134,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
         const [year, month, day] = dateParts[0].split("-");
         const [hour, minute, second] = (dateParts[1] || "00:00:00").split(":");
         const date = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second));
-        return date.getTime();
+        return Number.isFinite(date.getTime()) ? date.getTime() : Number.NaN;
     };
 
     /**
@@ -140,7 +143,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
     const isActivityEnd = (item: any) => {
         // 不是待成团的状态，拼团结束了
         const endTime = dateStringToTimestamp(item.endTime);
-        return endTime < new Date().getTime();
+        return Number.isFinite(endTime) && endTime < Date.now();
     };
 
     // 旧 uni.navigateTo("/pages/product/index?id=") → redirect（与 seckill React 版同口径，进商品详情后再走规格/拼团购买链路）
@@ -157,71 +160,75 @@ export default function Groupon({ module, shopId = -1 }: Props) {
     const [grouponItemList, setGrouponItemList] = useState<GrouponListItem[]>([]);
     const { styleMap } = useProductStyle(grouponItemList);
 
-    const getData = async (filterParams: any) => {
-        try {
-            const result = await getHomeGrouponList(filterParams);
-            // 过滤掉拼团活动结束的
-            const records = result.records.filter((item: any) => {
-                return !isActivityEnd(item);
-            });
-            setGrouponItemList(
-                records.map((item: any) => ({
-                    ...item,
-                    maxGroupNum: getMaxGroupNumFromJson(item.groupNum)
-                }))
-            );
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    // 对应旧 onMounted + reactive filterParams：React 用 effect 内局部参数对象，挂载时构建一次
+    const activityId = Number(module.grouponActivityItem?.grouponPromotionId);
     useEffect(() => {
-        if (module.grouponActivityItem) {
-            const filterParams = {
-                //初始化用于查询的参数
-                page: 1,
-                size: 20,
-                sortField: "",
-                keyword: "",
-                sortOrder: "",
-                grouponPromotionId: 0,
-                shopId: undefined as number | undefined
-            };
-            filterParams.grouponPromotionId = module.grouponActivityItem.grouponPromotionId;
-            if (shopId > -1) filterParams.shopId = shopId;
-            // 根据模式设置显示的参数（style=7 轮播保持默认 20 条分页滑动）
-            if (module.style < 5) {
-                filterParams.size = Number(module.style);
-            } else if (module.style === 5) {
-                // 大图模式
-                filterParams.size = 1;
-            }
-            void getData(filterParams);
-        }
+        let cancelled = false;
+        setGrouponItemList([]);
+        if (!(activityId > 0)) return;
+        const params: GrouponItemListParams = {
+            page: 1,
+            size: 20,
+            sortField: "",
+            keyword: "",
+            sortOrder: "",
+            grouponPromotionId: activityId
+        };
+        if (styleValue < 5) params.size = styleValue;
+        else if (styleValue === 5) params.size = 1;
+        if (shopId > -1) params.shopId = shopId;
+        getHomeGrouponList(params)
+            .then((result: any) => {
+                if (cancelled) return;
+                const records = Array.isArray(result?.records) ? result.records : Array.isArray(result) ? result : [];
+                setGrouponItemList(
+                    records
+                        .filter((item: any) => item && typeof item === "object" && Number(item.productId) > 0 && !isActivityEnd(item))
+                        .map((item: any) => ({
+                            ...item,
+                            maxGroupNum: getMaxGroupNumFromJson(item.groupNum)
+                        }))
+                );
+            })
+            .catch(error => {
+                console.error(error);
+                if (!cancelled) setGrouponItemList([]);
+            });
+        return () => {
+            cancelled = true;
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [activityId, styleValue, shopId]);
 
     // 轮播滑动【原版有·v5.8.67】：style=7 每 3 个一页 + 指示器色
-    const isSwiper = Number(module.style) === 7;
+    const isSwiper = styleValue === 7;
     const swiperList = useMemo(
         () => (isSwiper ? chunkGrouponSwiper(grouponItemList.filter((item: any) => !isActivityEnd(item))) : []),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [isSwiper, grouponItemList]
     );
     const [swiperCurrent, setSwiperCurrent] = useState(0);
+    useEffect(() => {
+        setSwiperCurrent(0);
+    }, [swiperList.length]);
     // 原版轮播高度实测：卡片实际高度 + 指示器上下间距（各 10 设计px）+ 指示条 2px；
     // 测到前用 480rpx（240 设计px）。此前固定 240 设计px，卡片更高时下半截被裁。
     const [swiperHeight, setSwiperHeight] = useState(() => designPxToDevicePx(240));
     useEffect(() => {
         if (!isSwiper || !swiperList.length) return;
-        const timer = setTimeout(async () => {
+        let cancelled = false;
+        const measure = async () => {
             const rects = await getElementRect(".swiper-goods-item", rootRef.current, true);
             const itemHeight = Math.max(0, ...(rects || []).map((rect: any) => rect?.height || 0));
-            if (!itemHeight) return;
+            if (cancelled || !itemHeight) return;
             setSwiperHeight(Math.ceil(itemHeight + designPxToDevicePx(10) * 2 + 2));
-        }, 0);
-        return () => clearTimeout(timer);
+        };
+        const timer = setTimeout(measure, 0);
+        Taro.onWindowResize(measure);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+            Taro.offWindowResize(measure);
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isSwiper, swiperList]);
     const selectColor = module.swiperPageColor || "#333";
@@ -233,7 +240,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                 ref={rootRef}
                 className={
                     "module-ad-con decorate-groupon module-goods_ad module-seckill-goods_ad ad-style__" +
-                    module?.style +
+                    styleValue +
                     " ad-buy_btn_style__" +
                     resolvedBuyBtnStyle +
                     " ad-goods_style__" +
@@ -266,7 +273,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                         allFormat.innerPadding
                     }
                 >
-                {module.title?.showTitle == 1 && <CommonTitle module={titleModule} />}
+                {Number(module.title?.showTitle) === 1 && <CommonTitle module={titleModule} />}
                 <View className="goods-ad-warp">
                     {isSwiper ? (
                         <View className="goods-ad-con">
@@ -275,9 +282,10 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                 style={{ height: swiperHeight + "px" }}
                             >
                                 <Swiper
-                                    circular
+                                    key={swiperList.map((page: any[]) => page.map((item: any) => item.productId).join(",")).join("|")}
+                                    circular={swiperList.length > 1}
                                     indicatorDots={false}
-                                    autoplay
+                                    autoplay={swiperList.length > 1}
                                     interval={3000}
                                     duration={500}
                                     style={{ height: "100%" }}
@@ -308,7 +316,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                             </View>
                                                             <View className="item-info">
                                                                 <View className="item-name">
-                                                                    {module.showName && (
+                                                                    {Number(module.showName) === 1 && (
                                                                         <View className="item-name-a line2">
                                                                             <View className="group-num">
                                                                                 <Text className="group-num-text">
@@ -329,7 +337,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                                         </View>
                                                                     )}
                                                                 </View>
-                                                                {module.showPrice ? (
+                                                                {Number(module.showPrice) === 1 ? (
                                                                     <View className="item-action">
                                                                         <View className="item-price">
                                                                             <FormatPrice
@@ -352,13 +360,15 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                         </SwiperItem>
                                     ))}
                                 </Swiper>
-                                <SwiperDots
-                                    count={swiperList.length}
-                                    current={swiperCurrent}
-                                    picPageType={1}
-                                    selectColor={selectColor}
-                                    bottom={designPxToDevicePx(10)}
-                                />
+                                {swiperList.length > 1 && (
+                                    <SwiperDots
+                                        count={swiperList.length}
+                                        current={swiperCurrent}
+                                        picPageType={1}
+                                        selectColor={selectColor}
+                                        bottom={designPxToDevicePx(10)}
+                                    />
+                                )}
                             </View>
                         </View>
                     ) : (
@@ -377,9 +387,9 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                     >
                                                         <TigImage src={pickPic(item)} mode="widthFix" />
                                                     </View>
-                                                    {(module.style < 3 || module.style == 5) && (
+                                                    {(styleValue < 3 || styleValue === 5) && (
                                                         <View className={"cap-seckill-goods__tag " + className}>
-                                                            {module?.style == 1 && <Text className="cap-seckill-goods__tag-title"> {t("拼团")} </Text>}
+                                                            {styleValue === 1 && <Text className="cap-seckill-goods__tag-title"> {t("拼团")} </Text>}
                                                             {/* 旧模板的倒计时分支（tig-countdown）被注释未启用，保持注释不迁移 */}
                                                         </View>
                                                     )}
@@ -393,7 +403,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                 </View>
                                                 <View className="item-info">
                                                     <View className="item-name">
-                                                        {module.showName && (
+                                                        {Number(module.showName) === 1 && (
                                                             <View className="item-name-a line2">
                                                                 <View className="group-num">
                                                                     <Text className="group-num-text">
@@ -409,13 +419,13 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                                 </View>
                                                             </View>
                                                         )}
-                                                        {(module.style == 1 || module.style == 5) && module.grouponActivityItem.productBrief && (
+                                                        {(styleValue === 1 || styleValue === 5) && module.grouponActivityItem?.productBrief && (
                                                             <View className="item-brief product-desc">
                                                                 <Text>{item.productBrief} </Text>
                                                             </View>
                                                         )}
                                                     </View>
-                                                    {module.showPrice ? (
+                                                    {Number(module.showPrice) === 1 ? (
                                                         <View className="item-action">
                                                             <View className="item-price">
                                                                 <FormatPrice displayPrice
@@ -424,7 +434,7 @@ export default function Groupon({ module, shopId = -1 }: Props) {
                                                                     decimalsStyle={groupCurrencyStyle as any}
                                                                     priceData={item.minGrouponPrice}
                                                                 />
-                                                                {(module.style == 1 || module.style == 5) && (
+                                                                {(styleValue === 1 || styleValue === 5) && (
                                                                     <View style={{ marginLeft: convertInlineRpx("8rpx") }}>
                                                                         <FormatPrice displayPrice
                                                                             fontStyle={{ fontSize: "20rpx", color: "#ccc", textDecoration: "line-through" } as any}
