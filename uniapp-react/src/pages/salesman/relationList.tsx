@@ -272,11 +272,11 @@ export default function SalesmanRelationList() {
                 {!loading && !list.length ? <Empty styles={{ width: "320rpx", height: "320rpx" }} /> : null}
                 {list.map((item) => (
                     <View className="customer-card" key={item.userId} onClick={() => openDetail(item.userId)}>
-                        <View className="salesman-business-card-avatar">
+                        <View className="salesman-relation-list-avatar">
                             <TigImage src={imageFormat(item.avatar || defaultAvatar)} />
                         </View>
                         <View className="customer-info">
-                            <View className="salesman-customer-detail-name">{item.nickname || item.username || "-"}</View>
+                            <View className="salesman-relation-list-name">{item.nickname || item.username || "-"}</View>
                             {item.remark ? (
                                 <View className="salesman-relation-list-line">
                                     {t("备注")}：<Text>{item.remark}</Text>
@@ -300,9 +300,9 @@ export default function SalesmanRelationList() {
                     </View>
                 ))}
                 {loading ? (
-                    <View className="salesman-customer-detail-loading">{t("加载中")}</View>
+                    <View className="salesman-relation-list-loading">{t("加载中")}</View>
                 ) : list.length && !hasMore() ? (
-                    <View className="salesman-customer-detail-loading">{t("没有更多了")}</View>
+                    <View className="salesman-relation-list-loading">{t("没有更多了")}</View>
                 ) : null}
             </View>
         </TigLayout>

@@ -115,7 +115,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                                         ) : null}
                                     </View>
                                     <View className="c-like" onClick={() => handleLike(item)}>
-                                        <View className={`iconfont-h5 c-like-icon ${item.isLike ? "buyer-show-buyer-show-compnents-comment-list-icon-yiguanzhu is-like" : "icon-guanzhu"}`} />
+                                        <View className={`iconfont-h5 c-like-icon ${item.isLike ? "buyer-show-components-comment-sheet-icon-yiguanzhu is-like" : "icon-guanzhu"}`} />
                                         <Text className="c-like-num">{Number(item.likeCount) > 0 ? item.likeCount : ""}</Text>
                                     </View>
                                 </View>
@@ -158,7 +158,7 @@ export default function CommentSheet({ show, buyerShowId, commentCount = 0, onSh
                                                         <View className="c-like" onClick={() => handleLike(reply)}>
                                                             <View
                                                                 className={`iconfont-h5 c-like-icon ${
-                                                                    reply.isLike ? "buyer-show-buyer-show-compnents-comment-list-icon-yiguanzhu is-like" : "icon-guanzhu"
+                                                                    reply.isLike ? "buyer-show-components-comment-sheet-icon-yiguanzhu is-like" : "icon-guanzhu"
                                                                 }`}
                                                             />
                                                             <Text className="c-like-num">

@@ -87,3 +87,25 @@
     -webkit-transform: scaleY(0.5);
     transform: scaleY(0.5);
 }
+
+/* Vant cell-group 上下发丝线（原 van-hairline--top-bottom） */
+.van-cell-group.van-hairline--top-bottom {
+    position: relative;
+}
+.van-cell-group.van-hairline--top-bottom:before,
+.van-cell-group.van-hairline--top-bottom:after {
+    position: absolute;
+    box-sizing: border-box;
+    content: " ";
+    pointer-events: none;
+    right: 0;
+    left: 0;
+    border-top: 2rpx solid #ebedf0;
+    transform: scaleY(0.5);
+}
+.van-cell-group.van-hairline--top-bottom:before {
+    top: 0;
+}
+.van-cell-group.van-hairline--top-bottom:after {
+    bottom: 0;
+}

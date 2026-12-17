@@ -307,7 +307,7 @@ export default function GrouponList() {
             {!failLoad ? (
                 <>
                     {!isLoading && (
-                        <View className="groupon-container">
+                        <View className="groupon-list-container">
                             <View className="groupon-header">
                                 <View className="header acea-row row-center-wrapper">
                                     <View className="left">

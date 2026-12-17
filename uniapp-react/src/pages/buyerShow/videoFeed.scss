@@ -347,3 +347,8 @@
     font-size: 28rpx;
     color: #ffffff;
 }
+
+/* 已关注心形字形（原 iconfont .icon-yiguanzhu，改唯一名防串扰） */
+.buyer-show-video-feed-icon-yiguanzhu:before {
+    content: "\e729";
+}

@@ -84,7 +84,7 @@ export default function MyBuyerShowList() {
     return (
         <TigLayout title={t("我的买家秀")}>
             <View className="buyerShowBox">
-                <View className="buyer-show-buyer-show-detail-container" style={{ marginTop: "calc(var(--nav-height))" }}>
+                <View className="buyer-show-container" style={{ marginTop: "calc(var(--nav-height))" }}>
                     <WaterfallLayout
                         list={myListData}
                         hasMore

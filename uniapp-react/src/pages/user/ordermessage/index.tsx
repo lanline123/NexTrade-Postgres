@@ -82,7 +82,7 @@ export default function OrderMessageIndex() {
     };
 
     return (
-        <View className="im-list-page-content">
+        <View className="user-ordermessage-page-content">
             {/* 旧 tig-layout title="" 时内部不渲染 navbar（v-if="title"），此处等价省略页头，保留内部 tig-navbar */}
             <TigLayout>
                 <TigNavbar title={t("订单通知")} />

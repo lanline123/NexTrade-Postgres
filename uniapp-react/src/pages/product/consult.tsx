@@ -280,7 +280,7 @@ export default function ProductConsultPage() {
                 <View className="product-consult-loading-box">
                     {loading ? (
                         <View className="bottomLoading">
-                            <Image lazyLoad className="salesman-customer-detail-loading" src={staticResource("common/loading.gif")} />
+                            <Image lazyLoad className="product-consult-loading" src={staticResource("common/loading.gif")} />
                         </View>
                     ) : null}
                 </View>

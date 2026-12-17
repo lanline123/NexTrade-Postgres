@@ -327,7 +327,7 @@ export default function StoreCard({
                                             >
                                                 <View className="label">{subItem.attrValue}</View>
                                                 <View className="line-box" />
-                                                <View className="order-offline-payment-value">
+                                                <View className="order-store-card-attr-value">
                                                     <FormatPrice withExact priceData={subItem.attrPrice} />
                                                 </View>
                                             </View>

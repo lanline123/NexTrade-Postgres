@@ -229,7 +229,7 @@ export default function SalesmanList() {
                                 ) : null}
                             </View>
                             <View className="salesman-item-text">
-                                <View className="line2 salesman-customer-detail-name">{item.productName}</View>
+                                <View className="line2 salesman-list-name">{item.productName}</View>
                                 <View className="price">
                                     <FormatPrice displayPrice currencyStyle={{ fontSize: "21rpx" }} priceData={item.productPrice} />
                                 </View>

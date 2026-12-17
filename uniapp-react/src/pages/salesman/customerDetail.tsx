@@ -97,7 +97,7 @@ export default function CustomerDetailPage() {
                 ) : (
                     <>
                         <View className="salesman-customer-detail-card profile">
-                            <View className="salesman-business-card-avatar">
+                            <View className="salesman-customer-detail-avatar">
                                 <TigImage src={imageFormat(detail.avatar || defaultAvatar)} />
                             </View>
                             <View className="profile-info">

@@ -1,3 +1,10 @@
+## 2026-12-17 uniapp 样式名错位二档（中置信）处理
+
+### 变更
+
+- **二档 b 类 64 处逐个对照原版判定**【原版有】：修 25 处——引用改回本页已定义类 14 处（分销员头像/姓名/加载、买家秀容器与内容、礼品卡转赠背景、商详规格行标题、安全中心密码/新手机号根类与标题行等）、补唯一名规则 6 处（商详评价/咨询加载图恢复原版全局 loading、买家秀已关注心形字形两处、支付方式纵向堆叠隔离、规格胶囊价格继承隔离）、顶层串扰改唯一语义名隔离 5 处（优惠券详情购买钮、拼团列表容器、订单优惠券弹层内容、买家秀详情商品列表、订单消息页容器）。其余 39 处经核为原版故意无样式的语义名/第三方遗留名/父级或内联承接，保留不动（uni-swiper-dot-box、image-ad-con、steps-line 左右线、订单标签外层等，串扰源均需特定祖先、本页不命中）。
+- **二档 a 类 32 个无定义类名判定**【原版有】：修 1 个——分销员资产中心 `van-hairline--top-bottom` 补 Vant cell-group 上下发丝线。其余 31 个经核为原版同为无定义的语义包裹名（gift-title、error-page、card-item-label/value 等）、注释停用（share-item-text）、JS 选择器钩子（product-area）、内联样式承接（uni-rate-inline、level-icon、text-label）或框架修饰名已有视觉承接（u-checkbox--checked、u-number-box--disabled、van-cell--borderless），保留不动。
+
 ## 2026-12-17 uniapp H5 组件全量对齐（159 组件逐个对照原版，改 84 文件）
 
 ### 变更

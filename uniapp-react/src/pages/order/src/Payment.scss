@@ -58,3 +58,8 @@
         }
     }
 }
+
+/* 支付方式列表纵向堆叠（原版 radio-group 无样式，唯一名隔离入驻页横排串扰） */
+.pay-list .order-payment-radio-group {
+    display: block;
+}

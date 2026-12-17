@@ -552,7 +552,7 @@ export default function CouponDetail() {
                                             )}
                                         </View>
                                         <View className="buy_icon">
-                                            <View className="buy_btn" onClick={() => handleBuy(item)}>
+                                            <View className="coupon-detail-buy-btn" onClick={() => handleBuy(item)}>
                                                 {item.isCheck ? (
                                                     // TODO(MIGRATION)：旧 up-loading-icon 以自绘 loading 圆环等价替代
                                                     <View className="buy_loading" />

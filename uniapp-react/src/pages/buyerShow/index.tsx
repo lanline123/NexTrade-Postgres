@@ -229,7 +229,7 @@ export default function BuyerShowIndex() {
                     <View className="tabs">
                         <HorizontalTabs tabs={tabList} currentTab={currentTab} onCurrentTabChange={setCurrentTab} />
                     </View>
-                    <View className="buyer-show-buyer-show-detail-container" style={containerStyle}>
+                    <View className="buyer-show-container" style={containerStyle}>
                         <WaterfallLayout
                             list={buyerShowListData}
                             hasMore={hasMore}

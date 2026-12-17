@@ -108,3 +108,14 @@
     padding: 30rpx;
     font-size: 24rpx;
 }
+
+/* 原版 App.vue 全局 .loading（商详评价加载图），改唯一名防串扰 */
+.product-comment-loading {
+    width: 100%;
+    height: 100rpx;
+    line-height: 100rpx;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    text-align: center;
+}

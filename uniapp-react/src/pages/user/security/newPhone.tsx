@@ -96,7 +96,7 @@ export default function SecurityNewPhone() {
                         </View>
                     </View>
                     <View className="flex align-center">
-                        <View className="item user-security-email-line">
+                        <View className="item user-security-new-phone-line">
                             <Input
                                 value={mobileCode}
                                 className="item-input"

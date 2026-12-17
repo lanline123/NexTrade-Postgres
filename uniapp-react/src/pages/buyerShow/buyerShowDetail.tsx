@@ -505,7 +505,7 @@ export default function BuyerShowDetail() {
                 <ScrollView scrollX>
                     <View className="productListBox">
                         {(buyerShowDetailData.productList || []).map((item: any, index: number) => (
-                            <View className="buyer-show-product-list-productList" key={index} onClick={() => toProductDetail(item)}>
+                            <View className="buyer-show-detail-product-list" key={index} onClick={() => toProductDetail(item)}>
                                 <View className="productListInfo">
                                     <View className="productImg">
                                         <Image

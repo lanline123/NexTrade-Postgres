@@ -438,3 +438,11 @@
     width: 400rpx;
     height: 80rpx;
 }
+
+/* 规格胶囊内价格继承父级（原版 .value 无定义，唯一名隔离线下支付右推串扰） */
+.attribute .item-attr .order-store-card-attr-value {
+    margin-left: 0;
+    font-size: inherit;
+    color: inherit;
+    text-align: left;
+}

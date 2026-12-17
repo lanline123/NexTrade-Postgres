@@ -140,9 +140,9 @@ export default function SalesmanLevel() {
                     <View className="salesman-level-container" style={{ backgroundImage: containerBg, backgroundSize: "100% 100%" }}>
                         <View className="header">
                             {member.avatar ? (
-                                <TigImage className="salesman-business-card-avatar" src={member.avatar} />
+                                <TigImage className="salesman-level-avatar" src={member.avatar} />
                             ) : (
-                                <Image src={staticResource("salesman/avatar.png")} className="salesman-business-card-avatar" />
+                                <Image src={staticResource("salesman/avatar.png")} className="salesman-level-avatar" />
                             )}
                             <View className="level-name">{salesmanData.levelName}</View>
                         </View>

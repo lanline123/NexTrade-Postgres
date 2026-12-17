@@ -119,7 +119,7 @@ export default function GiftCardTransfer() {
                 {loading ? <TigLoadingPage /> : null}
                 {!loading && !loadFailed ? (
                     <>
-                        <View className="gift-card-exchange-bg" />
+                        <View className="gift-card-transfer-bg" />
                         <View className="gift-card-container">
                             <View className="card-info">
                                 <View className="card-wrapper">

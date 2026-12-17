@@ -233,7 +233,7 @@ export default function ProductCommentPage() {
                         <View className="product-comment-loading-box">
                             {loading ? (
                                 <View className="bottomLoading">
-                                    <Image lazyLoad className="salesman-customer-detail-loading" src={staticResource("common/loading.gif")} />
+                                    <Image lazyLoad className="product-comment-loading" src={staticResource("common/loading.gif")} />
                                 </View>
                             ) : null}
                         </View>

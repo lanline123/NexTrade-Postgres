@@ -231,3 +231,8 @@
 .footer-send.active {
     color: var(--general, #ff4444);
 }
+
+/* 已关注心形字形（原 iconfont .icon-yiguanzhu，改唯一名防串扰） */
+.buyer-show-components-comment-sheet-icon-yiguanzhu:before {
+    content: "\e729";
+}

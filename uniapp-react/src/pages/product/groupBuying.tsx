@@ -414,7 +414,7 @@ export default function GroupBuying() {
                                                 </View>
                                                 {item.leader ? <View className="image-leader">{t("团长")}</View> : null}
                                             </View>
-                                            <Text className="product-consult-name">{hideUserName(item.username || "")}</Text>
+                                            <Text className="product-group-buying-name">{hideUserName(item.username || "")}</Text>
                                         </View>
                                     ))}
                                     {grouponRecordDetail.joinStatus === 1 &&
@@ -427,7 +427,7 @@ export default function GroupBuying() {
                                                     </View>
                                                 </View>
                                             </View>
-                                            <Text className="product-consult-name">{t("待加入")}</Text>
+                                            <Text className="product-group-buying-name">{t("待加入")}</Text>
                                         </View>
                                     ) : null}
                                 </View>

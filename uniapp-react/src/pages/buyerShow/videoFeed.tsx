@@ -377,7 +377,7 @@ export default function VideoFeed() {
                                         event.stopPropagation();
                                         void toggleLike(item);
                                     }}>
-                                        <View className={`iconfont-h5 side-icon ${item.isLike ? "buyer-show-buyer-show-detail-icon-yiguanzhu is-like" : "icon-yishoucang1"}`} />
+                                        <View className={`iconfont-h5 side-icon ${item.isLike ? "buyer-show-video-feed-icon-yiguanzhu is-like" : "icon-yishoucang1"}`} />
                                         <Text className="side-num">{formatCount(item.likeCount)}</Text>
                                     </View>
                                     <View

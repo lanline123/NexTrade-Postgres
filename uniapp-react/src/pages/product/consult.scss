@@ -157,3 +157,14 @@
         background: #c3a769;
     }
 }
+
+/* 原版 App.vue 全局 .loading（商详咨询加载图），改唯一名防串扰 */
+.product-consult-loading {
+    width: 100%;
+    height: 100rpx;
+    line-height: 100rpx;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    text-align: center;
+}

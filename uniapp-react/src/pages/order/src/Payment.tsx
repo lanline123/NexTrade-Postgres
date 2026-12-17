@@ -96,7 +96,7 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
     };
     const payIconName = (payment: string) => payIconMap[payment] || payment;
 
-    // 旧 radio-group @change="paymentChange"
+    // 旧 order-payment-radio-group @change="paymentChange"
     const paymentChange = (e: any) => {
         onModelChange(e.detail.value);
     };
@@ -104,7 +104,7 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
     return (
         <View className="paymentType">
             <View className="pay-list">
-                <RadioGroup className="radio-group" onChange={paymentChange}>
+                <RadioGroup className="order-payment-radio-group" onChange={paymentChange}>
                     {displayPaymentList.map((payment, idx) => (
                         <View className="item" key={idx}>
                             <View className="payment-info">

@@ -233,7 +233,7 @@ export default function CouponInfo({
                         </View>
                     </View>
 
-                    <View className="coupon-container-content">
+                    <View className="order-coupon-info-container-content">
                         {tabsActive === "可用优惠券" && (
                             <View className="order-coupon-info-coupon-box">
                                 {enableCoupons.map((item: any, idx: number) => (
