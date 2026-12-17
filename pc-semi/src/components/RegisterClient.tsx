@@ -7,7 +7,7 @@
  * 「已有账号？去登录」）+ 居中白色圆角卡（阴影），卡内左右双栏——
  * 左栏「手机扫码」（二维码指向移动端 H5 /mobile），右栏「手机注册 /
  * 邮箱注册」双页签表单；底部一行左侧微信入口 + 第三方注册。
- * 配色用全站主题色（--general），样式复用 app/auth-modern.scss 的
+ * 配色用全站主题色（--general），样式复用 app/auth.scss 的
  * .pg-login-card / .login-card__* 段，注册页特有差异在 .pg-register-card 段。
  *
  * 源码对照：java-b2b2c-overseas-v5.8.61/view/pc/pages/member/Register.vue

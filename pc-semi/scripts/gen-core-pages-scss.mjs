@@ -1,3 +1,4 @@
+// 2026-12-18 现代化层一二三档合并后：会员三层已并为 member-<域>.scss、auth 三文件并为 auth.scss、modern.scss 已删。本生成器指向旧切片名，重跑会复活无人引入的旧文件，勿直接重跑；须先改指向合并文件并按段分发。
 import fs from 'node:fs';
 import path from 'node:path';
 

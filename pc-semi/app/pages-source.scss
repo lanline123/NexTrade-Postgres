@@ -21,7 +21,7 @@
   .pc-search-price-input { flex: 1 1 40%; min-width: 0; max-width: 100%; }
   .pc-login-card, .pc-login-native { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
   .pc-login-page { padding: 16px; box-sizing: border-box; }
-  .pc-container { max-width: 100%; padding-left: 12px; padding-right: 12px; box-sizing: border-box; }
+  /* .pc-container 移动端内边距规则已摘除：容器内边距始终 38px（globals 口径），原规则此前被 modern.scss 覆盖层压死，删覆盖层后不得复活 */
   .pc-member-page, .pc-static-page { overflow-x: hidden; }
 }
 

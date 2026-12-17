@@ -128,8 +128,8 @@ img {
 /* 首页容器：对齐旧版 pages/index.vue 的 `.home-new-warp`（max 1600 / 两侧 38px），
    也与顶部 PcHeader 容器（--pc-home-max-width: 1600 / --pc-home-padding-x: 38）保持一致。
    营销通栏的 `@container hero (max-width: 1350px)` 会隐藏卡位里的第二个商品，
-   若首页沿用 modern.scss 的 1440 容器（1440 - 80 - 60 = 1300 < 1350），
-   会误判成窄屏而只显示一个商品。 */
+   若首页沿用已删除的 modern.scss 1440 容器（1440 - 80 - 60 = 1300 < 1350），
+   会误判成窄屏而只显示一个商品；该覆盖层删除后基座口径同为 1600/38，本规则保留作显式锁定。 */
 .pc-home > .pc-container {
   width: 100%;
   max-width: 1600px;
@@ -615,32 +615,6 @@ img {
   gap: 10px;
 }
 
-.dec-hero__avatar {
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 50%;
-  background: #e9f0ff;
-}
-
-.dec-hero__avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.dec-hero__welcome {
-  margin-bottom: 6px;
-  color: #344054;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.dec-hero__stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
 
 .dec-hero__stat {
   display: flex;
@@ -651,16 +625,6 @@ img {
   background: #fff;
 }
 
-.dec-hero__stat b {
-  color: var(--pc-primary);
-  font-size: 15px;
-}
-
-.dec-hero__stat span {
-  margin-top: 2px;
-  color: #475467;
-  font-size: 11px;
-}
 
 .dec-hero__shortcuts {
   display: grid;
@@ -679,12 +643,6 @@ img {
   font-size: 11px;
 }
 
-.dec-hero__shortcut img {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  object-fit: cover;
-}
 
 .dec-hero__shops-head {
   display: flex;
@@ -694,10 +652,6 @@ img {
   font-size: 14px;
 }
 
-.dec-hero__shops-head a {
-  color: #475467;
-  font-size: 12px;
-}
 
 /* Product */
 .dec-product-grid {
@@ -758,9 +712,6 @@ img {
   font-weight: 700;
 }
 
-.dec-product-card__price b {
-  font-size: 12px;
-}
 
 .dec-empty {
   grid-column: 1 / -1;
@@ -1174,17 +1125,6 @@ img {
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
 .pc-list-empty {
   grid-column: 1 / -1;
   padding: 60px;
@@ -1236,7 +1176,6 @@ img {
   background: var(--pc-primary);
   color: #fff;
 }
-
 
 
 /* ============================================================
@@ -1697,128 +1636,20 @@ img {
   }
 }
 
-/* ---------------- Cart ---------------- */
-
-.pc-cart-page {
-  /* 原版 PageContainer 只给横向 38px，无纵向内边距；
-     页面首屏间距由 .cart-title 的 margin-top:30px 提供 */
-  padding: 0;
-}
+/* ---------------- Cart（残留清理后仅留两组全站借用规则） ----------------
+   购物车页主样式在 app/cart.scss（cart/layout.tsx 引入，规则收进
+   .pc-cart-page 作用域）。原 Cart 段的 .pc-cart / .pc-cart__* 表格系
+   类名经全仓核查无任何 tsx 使用（购物车已改原版 cart_table 类名），
+   .pc-cart-page{padding:0} 亦为无操作（main 默认无内边距、cart.scss
+   未设 padding），已整段删除。以下两组虽生于 Cart 段、实为全站借用，
+   保留原位以维持级联：
+   - .pc-cart-title：8 个非购物车页面用作通用页标题；modern.scss 后段
+     覆盖其字号/字重/颜色，此处 margin:0 0 16px 仍生效；
+   - .cart-state（+h2/p）：12 个组件文件用作通用空/加载状态卡。 */
 
 .pc-cart-title {
   margin: 0 0 16px;
   font-size: 24px;
-}
-
-.pc-cart {
-  border-radius: 6px;
-  background: #fff;
-}
-
-.pc-cart__table {
-  padding: 0 20px;
-}
-
-.pc-cart__head,
-.pc-cart__row {
-  display: grid;
-  grid-template-columns: 60px minmax(0, 1fr) 130px 140px 130px 100px;
-  align-items: center;
-  gap: 10px;
-}
-
-.pc-cart__head {
-  height: 48px;
-  border-bottom: 1px solid #f2f4f7;
-  color: #475467;
-  font-size: 12px;
-}
-
-.pc-cart__group {
-  border-bottom: 1px solid #f2f4f7;
-}
-
-.pc-cart__group-head {
-  display: flex;
-  align-items: center;
-  height: 48px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.pc-cart__row {
-  padding: 14px 0;
-  border-top: 1px dashed #f5f6f8;
-}
-
-.pc-cart__row.is-disabled {
-  opacity: 0.5;
-}
-
-.pc-cart__product {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.pc-cart__product img {
-  width: 76px;
-  height: 76px;
-  flex-shrink: 0;
-  border-radius: 6px;
-  background: #f7f8fa;
-  object-fit: cover;
-}
-
-.pc-cart__product a {
-  display: -webkit-box;
-  overflow: hidden;
-  color: #344054;
-  font-size: 14px;
-  line-height: 20px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.pc-cart__sku {
-  display: block;
-  margin-top: 4px;
-  color: #475467;
-  font-size: 12px;
-}
-
-.pc-cart__price {
-  color: #475467;
-  font-size: 14px;
-}
-
-.pc-cart__subtotal {
-  color: #e5484d;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.pc-cart__footer {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 16px 20px;
-  border-top: 1px solid #f2f4f7;
-}
-
-.pc-cart__summary {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  margin-left: auto;
-  color: #475467;
-  font-size: 14px;
-}
-
-.pc-cart__summary b {
-  color: #e5484d;
-  font-size: 20px;
 }
 
 .cart-state {
@@ -1842,35 +1673,6 @@ img {
 .cart-state p {
   margin: 0 0 12px;
   font-size: 14px;
-}
-
-@media (max-width: 1100px) {
-  .pc-cart__head {
-    display: none;
-  }
-
-  .pc-cart__row {
-    grid-template-columns: 36px minmax(0, 1fr) 100px;
-  }
-
-  .pc-cart__price,
-  .pc-cart__quantity {
-    display: none;
-  }
-
-  .pc-cart__subtotal {
-    grid-column: 2 / -1;
-    font-size: 14px;
-  }
-
-  .pc-cart__footer {
-    flex-wrap: wrap;
-  }
-
-  .pc-cart__summary {
-    width: 100%;
-    justify-content: space-between;
-  }
 }
 
 /* 企业认证标识（对齐旧版 AuthBadge.vue） */
@@ -2325,12 +2127,12 @@ img {
 
 /* 结算页容器恢复原版单层几何：原版 check.vue 只有一层 CommonPageContainer
    （.container max 1600 / min 1264 / 两侧 38，global.less:247-255），我方此前
-   外层 .pc-container（被 modern.scss 覆盖为 1440/40）内又套 CheckoutClient 的
+   外层 .pc-container（曾被已删除的 modern.scss 覆盖为 1440/40）内又套 CheckoutClient 的
    .container（1264/38），双层 padding 叠加使左栏最宽仅 900px（原版约 1140），
    且视口 1264–1343 段内层 min-width 反超外层内容宽、横向溢出最多 80px。
    内层 .container 类已摘除，此处把外层口径收回与头部容器一致的
    --pc-home-max-width / --pc-home-padding-x（同 .pc-home > .pc-container 先例）；
-   只作用于结算页，不动 modern.scss 的全站 .pc-container 覆盖。 */
+   只作用于结算页；modern.scss 覆盖层已删除，基座口径同为 1600/38，本规则保留作显式锁定。 */
 .pc-checkout-page > .pc-container {
   max-width: var(--pc-home-max-width, 1600px);
   padding-left: var(--pc-home-padding-x, 38px);
@@ -2431,9 +2233,9 @@ img {
    （.container max 1600 / min 1264 / 两侧 38，global.less:247-255），容器
    margin-top:30（pay.vue scoped .container），页脚紧随 btn_box。我方此前
    main.pc-pay-page padding:16px 0 60px 叠加内层 margin-top:30（顶部共 46px），
-   外层 .pc-container 又被 modern.scss 覆盖为 1440/40，宽屏内容宽仅 1360px
+   外层 .pc-container 又曾被已删除的 modern.scss 覆盖为 1440/40，宽屏内容宽仅 1360px
    （原版 1524px）。此处收回与头部容器一致口径（同结算页先例），只作用于
-   收银台，不动 modern.scss 全站覆盖。 */
+   收银台；modern.scss 覆盖层已删除，基座口径同为 1600/38，本规则保留作显式锁定。 */
 .pc-pay-page {
   padding: 0;
 }
@@ -2517,8 +2319,7 @@ img {
 }
 
 /* TopJumpBar（对齐原版 topStyle：我的 / 当前页标题）
-   注意：modern.scss 末尾的 .pc-container 覆盖层会用简写 padding 重置垂直内边距，
-   这里必须用复合选择器压过它。 */
+   复合选择器保留：确保垂直内边距不被 .pc-container 基座的简写 padding 覆盖。 */
 .pc-member-topbar.pc-container {
   display: flex;
   align-items: center;
@@ -6984,9 +6785,8 @@ button.search-submit svg { display: block; }
 // （gen-decorate-scss.mjs 生成），放后面让它覆盖手写值，缺的选择器也由它补齐。
 @import './decorate-source.scss';
 @import './pages-source.scss';
-@import './modern.scss';
-// 购物车页：结构沿用原版 cart/index.vue，视觉层换成 Semi Design 现代主题
-// （须置于 modern.scss 之后，覆盖其 .pc-container 的 1440/40 口径）
+// （modern.scss 现代化覆盖层已删除：其独占类无一被 tsx 使用、其余与本文件重名，
+//   .pc-container 口径由本文件基座规则（max 1600 / 两侧 38）直接承载，无 1440 回退。）
 // 商品详情页三套风格（结构级布局，须置于最后以覆盖旧 .pdp / .pc-product-detail 规则）
 // 拍卖（我方新增）：频道 / 详情 / 我的拍卖
 

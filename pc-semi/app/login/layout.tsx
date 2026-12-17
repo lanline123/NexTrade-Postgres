@@ -1,7 +1,5 @@
 import '../pages-auth.scss';
-import '../auth-page.scss';
-import '../auth-element-base.scss';
-import '../auth-modern.scss';
+import '../auth.scss';
 import '../login-modes.scss';
 import type { Metadata } from 'next';
 

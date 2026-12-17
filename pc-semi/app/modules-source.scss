@@ -866,15 +866,6 @@
 
 /* ===================== pc-category-nav（CategoryNew） ===================== */
 
-.dec-category-nav-wrapper {
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.dec-category-nav-wrapper__inner {
-  box-sizing: border-box;
-  width: 100%;
-}
 
 .mod_seckill {
   width: 100%;
@@ -1648,11 +1639,6 @@
   }
 }
 
-@container hero (max-width: 1100px) {
-  .dec-pc-home-hero__card-badge {
-    display: none !important;
-  }
-}
 
 @container hero (max-width: 900px) {
   .dec-pc-home-hero__layout {
@@ -2241,23 +2227,7 @@
 }
 
 /* picType 1~4：2/3/4 列与 2x2 栅格 */
-.image-square-layout-1 {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--img-gap, 0);
-}
 
-.image-square-layout-2 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--img-gap, 0);
-}
-
-.image-square-layout-3 {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--img-gap, 0);
-}
 
 .image-square-layout-4 {
   display: grid;
@@ -2293,16 +2263,7 @@
 }
 
 /* picType 7：上大图 + 下两图 */
-.image-square-layout2 {
-  display: grid;
-  gap: var(--img-gap, 0);
 
-  & .grid-layout-2 {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--img-gap, 0);
-  }
-}
 
 /* 旧版 :deep(.base-class) 恒裁切，让「圆角」设置生效 */
 .module-image-square-ad .base-class {
@@ -2435,95 +2396,6 @@
   padding-top: 0;
 }
 
-.title-ad-warp.ad-title_align__2 .image-ad-title {
-  justify-content: center;
-}
-
-.title-ad-warp.ad-title_align__2 .image-ad-title .image-ad-title-l {
-  flex: none;
-  align-items: center;
-  text-align: center;
-}
-
-.title-ad-warp.ad-title_align__2 .image-ad-title .image-ad-title-r {
-  position: absolute;
-  right: 0;
-}
-
-.notice-ad-warp {
-  width: 100%;
-  box-sizing: border-box;
-
-  .notice-con {
-    width: 100%;
-  }
-
-  .item-notice-con {
-    background: #fff;
-    height: 20px;
-    display: flex;
-    align-items: center;
-    padding: 5px 0;
-    color: #555555;
-
-    .item-notice-ico {
-      margin-left: 10px;
-      width: 16px;
-      height: 16px;
-      flex-shrink: 0;
-
-      .item-img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-      }
-    }
-
-    .item-notice-list {
-      margin-left: 8px;
-      flex: 1;
-      overflow: hidden;
-
-      .item-notice-input {
-        // 全局 html 字号为 12px，此处显式对齐后台装修预览的 14px
-        font-size: 14px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-    }
-  }
-}
-
-.white-line-warp {
-  width: 100%;
-  box-sizing: border-box;
-
-  .white-line-con {
-    display: flex;
-    align-items: center;
-
-    .white-line-item {
-      width: 100%;
-
-      .item-line {
-        height: 1px;
-      }
-    }
-
-    .line-style-1 .item-line {
-      border-bottom: 1px solid #e5e5e5;
-    }
-
-    .line-style-2 .item-line {
-      border-bottom: 1px dashed #e5e5e5;
-    }
-
-    .line-style-3 .item-line {
-      border-bottom: 1px dotted #e5e5e5;
-    }
-  }
-}
 
 /* ===================== banner2 / group-banner =====================
    忠实移植 PcBanner2.vue / PcGroupBanner.vue：
@@ -3455,9 +3327,6 @@
   display: none;
 }
 
-.dec-pc-home-hero__subView.is-active {
-  display: block;
-}
 
 .dec-pc-home-hero__img-grid {
   display: grid;
@@ -3897,15 +3766,6 @@ img {
 
 .dec-pc-home-hero__asset-label { margin-top: 6px; font-size: 12px; color: #1a1a1a; }
 
-.dec-pc-home-hero__user-actions {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
-  flex-shrink: 0;
-  margin-top: auto;
-  text-align: center;
-}
 
 .dec-pc-home-hero__action-item {
   display: flex;

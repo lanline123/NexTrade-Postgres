@@ -24,7 +24,7 @@ import { formatDisplayPrice, formatPrice, splitCurrencyPrice } from '@/lib/curre
  * - 业务逻辑（勾选同步 / 数量更新 / 删除 / 清空 / 移入收藏 / 结算前校验）与原版一致。
  *
  * 视觉原则：
- * - 样式全部在 app/cart-modern.scss，按 Semi Design 令牌重新设计
+ * - 样式全部在 app/cart.scss，按 Semi Design 令牌重新设计
  *   （主色 #0064FA、四级灰阶、1px 描边、卡片 16 圆角、统一 .2s 过渡）。
  * - 原版把站点旧主题色 #e1251b 硬编码在 scoped less 里（价格、结算按钮、优惠标签），
  *   这里改为 CSS 变量 --cart-*，颜色只在一处定义。

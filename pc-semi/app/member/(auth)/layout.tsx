@@ -1,5 +1,4 @@
-import '../../pages-member-auth.scss';
-import '../../member-order-auth.scss';
+import '../../member-auth.scss';
 
 /**
  * 会员 auth 组样式段（性能专项阶段 3 CSS 按域拆分）。

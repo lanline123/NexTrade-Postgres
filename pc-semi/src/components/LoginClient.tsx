@@ -8,7 +8,7 @@
  * 右栏：密码登录 / 短信登录双页签 + 协议勾选 + 全宽主题色登录按钮，
  * 底部一行左侧第三方登录、右侧忘记密码 / 免费注册。
  * 配色用全站主题色（--main-bg），不照搬淘宝橙。样式在
- * app/auth-modern.scss 的 .pg-login-card / .login-card__* 段（手工维护）。
+ * app/auth.scss 的 .pg-login-card / .login-card__* 段（手工维护）。
  * 样式 3 保持当前线上固定浅灰底与双栏扫码布局；样式 1/2 消费登录装修中的
  * 头部、背景图和背景色。旧配置无 loginModeVersion 时继续展示样式 3。
  *

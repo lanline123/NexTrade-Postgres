@@ -1,3 +1,9 @@
+## 2026-12-18 PC 现代化层一二三档合并清理【原版有·我方改口径】
+
+- 判断核实：一档 modern.scss 独占 45 类无一被 tsx 使用、其余与 globals 重名覆盖，整删并摘 globals 末尾 @import；.pc-container 基座本就 1600/38 无回退，pages-source 被压死的移动端容器规则一并摘除防复活（容器内边距始终 38px）。member-*-modern ×5 不是覆盖层、是新 DOM 类名（mcc/mol/mgl/miq）唯一样式，整删即裸奔，改名 member-*-cards 并入会员层。
+- 二档：auth-page/auth-modern 两套都有独占在用类（13/48），不能二选一删，按加载顺序合并为单一 auth.scss（删同名同体 @keyframes 一份）；globals Cart 段死类（.pc-cart* 全仓零使用）删除，.pc-cart-title/.cart-state 全站借用保留；cart-modern 改名 cart.scss。
+- 三档：会员三重层 74 文件按 33 域合并为 member-<域>.scss（完全重复顶层块为 0，共享块此前已收敛）；装修三源全活无死文件，跨文件完全重复去重 40 块约 283 行（globals dec 9、modules-source 14、decorate-source 17），异值覆盖关系保留。生成器脚本加注勿重跑复活旧切片。级联变化一处：会员合并段整体在 cards 之前（原 member-pages 段在 cards 后），重叠类仅 browsinghistory 2 个，其余域零重叠。未部署。
+
 ## 2026-12-18 H5 现代化层/小字核查 + 礼品卡浅灰加深【原版有·我方改口径】
 
 - 判断核实：H5 无 PC 式现代化层小字问题。uniapp-react 样式 font-size 分布（24rpx 24.8%/28rpx 18.2%/26rpx 12.1%/22rpx 8.5%）与原版 view/uniapp（25.2%/16.3%/11.4%/8.3%）基本一致，无 *-modern 文件；全局正文档 app.scss 为 28rpx，商详/购物车等正文 28rpx 抽查属实；类名多处重复（.btn/.item/.price 等）系原版 scoped 样式逐页移植的通用名，已有类名撞车 CI 门禁把关。字号不动。

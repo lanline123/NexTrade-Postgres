@@ -1,0 +1,2238 @@
+/* =====================================================================
+ * 登录/注册/oauth 样式（单一文件，2026-12-18 由三文件按原加载顺序合并）
+ *
+ * 级联顺序与合并前逐字等价，三段依次为：
+ *   1. 原 auth-page.scss        —— 旧版 .vue <style> 原样搬运（pg-auth-* 作用域）
+ *   2. 原 auth-element-base.scss —— Element Plus 基础样式移植（el-* 最小集合）
+ *   3. 原 auth-modern.scss      —— 登录页现代化毛玻璃卡片（pg-login-*）
+ * 三段均有独占在用类名、互相覆盖，任一段不可删；同选择器同路径的完全
+ * 重复规则块经核查为零（仅删去一份与后文完全相同的全局 @keyframes
+ * growWidth 定义）。pages-auth.scss（本文件之前）与 login-modes.scss
+ * （登录页在本文件之后）保持独立文件、顺序不变。
+ * 注：scripts/gen-page-groups-scss.mjs 的 auth-page 组仍指向旧路径，
+ * 重跑会再生孤立的 auth-page.scss（未被 import），勿直接覆盖本文件。
+ * ===================================================================== */
+
+/* 原 auth-page.scss（第 30 轮：旧版 .vue <style> 原样搬运，原为生成文件） */
+/* auth-login — 源码对照 components/member/login/BaseLogin.vue */
+.pg-auth-login {
+
+    .agreement-box {
+        padding: 10px 0 0px;
+
+        .agreement-link {
+            color: var(--general);
+            cursor: pointer;
+        }
+
+        .el-checkbox__inner {
+            &::after {
+                border-width: 1.5px;
+            }
+        }
+    }
+
+    .wechat-expired {
+        margin-top: 8px;
+        color: #999;
+        font-size: 13px;
+        text-align: center;
+    }
+
+    .login-center {
+        width: 100%;
+        max-width: 1230px;
+        padding: 0 20px;
+        box-sizing: border-box;
+
+        .forget-text {
+            padding: 15px 0 0;
+            text-align: center;
+
+            a {
+                color: #666;
+            }
+        }
+
+        .login_border {
+            position: relative;
+
+            .login-main {
+                background: #ffffff;
+                min-height: 280px;
+                padding-bottom: 5px;
+                position: relative;
+                min-width: 380px;
+                padding: 20px 0 40px;
+                border-radius: 6px;
+                overflow: hidden;
+
+                .login-title-box {
+                    display: flex;
+                    padding: 0 25px;
+                    align-items: center;
+
+                    .login-title {
+                        font-size: 20px;
+                        font-weight: bold;
+                        color: #333;
+                        flex: 1;
+                    }
+
+                    .register-box {
+                        .register-main-text {
+                            color: var(--general);
+                        }
+                    }
+                }
+
+                .login-top {
+                    height: 46px;
+                    padding: 10px 25px 0;
+
+                    .login-tab {
+                        width: 100%;
+                        border-bottom: 1px solid #e7e7e7;
+
+                        .login_mode {
+                            height: 46px;
+                            line-height: 46px;
+                            text-align: center;
+                            font-size: 14px;
+                            color: #333;
+                            flex: 1;
+                            font-weight: bold;
+                        }
+
+                        .login-on {
+                            color: var(--general);
+                            position: relative;
+
+                            &::after {
+                                content: "";
+                                position: absolute;
+                                left: 0;
+                                right: 0;
+                                bottom: 0px;
+                                height: 2px;
+                                background-color: var(--general);
+                            }
+                        }
+                    }
+                }
+
+                .login-body {
+                    overflow: visible;
+                    padding: 30px 25px 0;
+
+                    .login-mode-normal {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 20px;
+
+                        .login-input {
+                            width: 100%;
+                            border-radius: 4px;
+
+                            .el-select__wrapper {
+                                box-shadow: none;
+                            }
+
+                            img {
+                                width: 20px;
+                                height: 20px;
+                                margin-right: 8px;
+                            }
+
+                            .el-input {
+                                height: 36px;
+                                border-radius: 2px;
+                            }
+
+                            .el-input__suffix-inner > :first-child {
+                                margin-left: 0;
+                            }
+                        }
+                    }
+
+                    .sendMobileMsg {
+                        margin-top: 20px;
+
+                        .input-box {
+                            width: 60%;
+                            border: 1px solid #d6d6d6;
+                            border-radius: 4px;
+                            padding: 5px 8px;
+                            height: 24px;
+                            line-height: 24px;
+
+                            img {
+                                width: 22px;
+                                height: 22px;
+                                margin-right: 8px;
+                            }
+
+                            input {
+                                width: 80%;
+                                height: 24px;
+                            }
+                        }
+
+                        .btn {
+                            background: #f0f0f0 none repeat scroll 0 0;
+                            border: 1px solid #d6d6d6;
+                            border-radius: 4px;
+                            cursor: pointer;
+                            height: 34px;
+                            margin-left: 4px;
+                            width: 90px;
+                            display: inline-block;
+                            text-align: center;
+                            line-height: 34px;
+                            vertical-align: middle;
+                        }
+                    }
+
+                    .error-notice {
+                        color: rgba(250, 44, 25, 1);
+                        padding-top: 10px;
+                    }
+
+                    .login-forgot {
+                        margin-top: 10px;
+
+                        .forgot-txt {
+                            &:hover {
+                                color: var(--general) !important;
+                            }
+                        }
+                    }
+
+                    .login_last {
+                        margin-top: 16px;
+
+                        .login_btn {
+                            width: 100%;
+                            background: var(--general) none repeat scroll 0 0;
+                            border: 0 none;
+                            border-radius: 4px;
+                            color: var(--main-text);
+                            cursor: pointer;
+                            font-size: 16px;
+                            height: 40px;
+                        }
+
+                        .login_btn.is-disabled {
+                            opacity: 0.6;
+                            cursor: not-allowed;
+                        }
+                    }
+
+                    .login_bottom {
+                        margin-top: 14px;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        color: #666;
+
+                        .tit {
+                            display: flex;
+                            justify-content: center;
+                            width: 100%;
+                            align-items: center;
+                            column-gap: 12px;
+
+                            &::before {
+                                content: "";
+                                height: 1px;
+                                flex: 1;
+                                background-color: #e5e5e5;
+                            }
+
+                            &::after {
+                                content: "";
+                                height: 1px;
+                                flex: 1;
+                                background-color: #e5e5e5;
+                            }
+                        }
+
+                        .other-login {
+                            margin-top: 15px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            column-gap: 20px;
+                        }
+                    }
+
+                    .send-valicode {
+                        margin-left: 10px;
+                        height: 36px;
+                    }
+
+                    .mobile-code-text .code-btn {
+                        color: var(--general);
+                        font-size: 12px;
+                    }
+                }
+
+                .qiehuan1 {
+                    background: url("/assets/images/user/login/login-code.png") no-repeat scroll right top;
+                    bottom: 0px;
+                    cursor: pointer;
+                    height: 60px;
+                    position: absolute;
+                    right: 0px;
+                    width: 60px;
+                }
+
+                .qiehuan {
+                    background: url("/assets/images/user/login/login-code.png") no-repeat scroll left bottom;
+                    bottom: 0px;
+                    cursor: pointer;
+                    height: 60px;
+                    position: absolute;
+                    right: 0px;
+                    width: 60px;
+                }
+            }
+
+            .wechat-main {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                flex-direction: column;
+                gap: 18px;
+
+                .tow-title {
+                    font-size: 16px;
+                    line-height: 20px;
+                    color: #858585;
+                    height: 20px;
+                    font-weight: bold;
+                }
+
+                .two-image {
+                    width: 140px;
+                    height: 140px;
+                    border: 1px solid #d5d5d5;
+                    border-radius: 2px;
+
+                    .image-text {
+                        align-items: center;
+                        color: #a8a8a8;
+                        display: flex;
+                        font-size: 14px;
+                        height: 100%;
+                        justify-content: center;
+                        width: 100%;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* auth-register — 源码对照 pages/member/register.vue */
+.pg-auth-register {
+
+    .full-height-div {
+        display: flex;
+        min-height: calc(100vh - 170px - 104px); /* 设置 div 的高度为视口的 100% */
+        background-color: white;
+        justify-content: center;
+
+        .register-info {
+            margin: 50px 0;
+            min-width: 420px;
+
+            .title {
+                font-size: 24px;
+                font-weight: bold;
+                text-align: center;
+            }
+
+            .register-menu {
+                .menu {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    margin-bottom: 40px;
+                    gap: 25px;
+                    .menu-item {
+                        position: relative;
+                        height: 40px;
+                        cursor: pointer;
+                        display: flex;
+                        flex-direction: column;
+                        justify-content: flex-end;
+                        transition: font-size 0.1s;
+                        font-size: 16px;
+
+                        &.active {
+                            color: #1a1a1a;
+                        }
+                        .line {
+                            height: 3px;
+                            background-color: #1a1a1a;
+                            border-radius: 6px;
+                            position: absolute;
+                            bottom: -10px;
+                            left: calc(50% - 15px);
+                            transition:
+                                left 0.3s,
+                                width 0.3s; /* 添加过渡效果，使平移动画更平滑 */
+                            animation: growWidth 0.3s forwards; /* 添加动画效果 */
+                        }
+                    }
+                }
+            }
+
+            .content {
+                padding: 0 20px;
+                font-size: 14px;
+
+                .form-box {
+                    .form-item {
+                        display: flex;
+                        width: 100%;
+                        flex-direction: column;
+                        row-gap: 10px;
+                        margin-top: 20px;
+
+                        .el-input__wrapper {
+                            padding: 14px 15px;
+                            border-radius: 4px;
+                            box-shadow: none;
+                            border: 1px solid #c2c4cc;
+                            transition: border-color 0.3s;
+                            &:hover {
+                                border-color: currentcolor;
+                            }
+                            &:focus-within {
+                                border-color: currentcolor;
+                            }
+                        }
+                        .el-input__inner {
+                            font-size: 15px !important;
+                            color: #333;
+                            &::placeholder {
+                                color: currentcolor;
+                            }
+                        }
+
+                        .form-item-label {
+                            font-weight: 600;
+                            padding-left: 2px;
+                            color: #1a1a1a;
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            .special {
+                                font-weight: 500;
+                                color: var(--general);
+                                cursor: pointer;
+                            }
+                        }
+                        .form-item-input {
+                            position: relative;
+                            margin-bottom: 10px;
+                            .error-notice {
+                                position: absolute;
+                                top: 43px;
+                                color: rgba(250, 44, 25, 1);
+                                padding-top: 10px;
+                            }
+                        }
+                    }
+                }
+            }
+            .btn-box {
+                padding: 20px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                row-gap: 15px;
+
+                .extra {
+                    width: 100%;
+                }
+
+                .login-btn {
+                    width: 100%;
+                    background: var(--general) none repeat scroll 0 0;
+                    border: 0 none;
+                    border-radius: 4px;
+                    color: var(--main-text);
+                    font-size: 16px;
+                    height: 50px;
+
+                    &.is-disabled {
+                        opacity: 0.6;
+                        cursor: not-allowed;
+                    }
+                }
+
+                .text {
+                    width: 100%;
+                    font-size: 14px;
+                    color: #888b94;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 10px;
+                    margin-top: 30px;
+                    .line {
+                        width: 22px;
+                        height: 1px;
+                        background-color: #c2c4cc;
+                    }
+                }
+
+                .other-login-btn {
+                    border: 1px solid #828192;
+                    height: 40px;
+                    width: 100%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+
+                    &:hover {
+                        background-color: #f5f5f5;
+                    }
+
+                    &:active {
+                        background-color: #e7e7e7;
+                    }
+
+                    .login-img {
+                        width: 20px;
+                        padding-right: 5px;
+                        position: relative;
+                        bottom: -1px;
+                    }
+
+                    .btn-text {
+                        font-weight: 600;
+                        font-size: 12px;
+                    }
+                }
+            }
+            .login-box {
+                text-align: center;
+            }
+        }
+
+        .wechat-main {
+            position: relative;
+
+            .wechat-main-back {
+                position: absolute;
+                top: 0;
+                left: 25px;
+                color: var(--general);
+                font-size: 18px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                column-gap: 4px;
+
+                .icon-shangjiantou {
+                    transform: rotate(-90deg) translateX(-1px);
+                    font-weight: 600;
+                }
+            }
+
+            .tow-title {
+                font-size: 24px;
+                font-weight: 600;
+                color: #000;
+                padding: 80px 0 20px;
+                text-align: center;
+            }
+
+            .wechat-desc {
+                font-size: 16px;
+                color: #858585;
+                text-align: center;
+                padding-bottom: 20px;
+            }
+
+            .two-image-box {
+                margin: 0 auto;
+                width: 220px;
+                height: 220px;
+                position: relative;
+
+                .refresh-con {
+                    align-items: center;
+                    background: #ffffffe6;
+                    bottom: 0;
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                    left: 0;
+                    position: absolute;
+                    right: 0;
+                    top: 0;
+                    width: 100%;
+                    z-index: 1;
+
+                    .refresh-text {
+                        font-size: 16px;
+                    }
+                }
+
+                .two-image {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: 2px;
+                }
+            }
+
+            .refresh-qecode {
+                color: var(--general);
+                font-size: 16px;
+                padding-top: 20px;
+                cursor: pointer;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                column-gap: 5px;
+            }
+        }
+    }
+
+    .input-border-style {
+        height: 50px;
+    }
+
+    .area-code-select {
+        width: 60px;
+        padding: 10px 0;
+        .el-select__wrapper {
+            box-shadow: none !important;
+        }
+    }
+
+    .label {
+        position: absolute;
+        left: -117px;
+        width: 100px;
+        text-align: right;
+        color: #666;
+    }
+    .submit-button {
+        height: 50px;
+    }
+
+    .slide-fade-enter-active {
+        transition: all 0.3s ease-in-out;
+    }
+
+    .slide-fade-leave-active {
+        transition: none;
+    }
+
+    .slide-fade-enter-from,
+    .slide-fade-leave-to {
+        transform: translateX(20px);
+        opacity: 0;
+    }
+
+    .slide-fade2-enter-active {
+        transition: all 0.35s ease-in-out;
+    }
+
+    .slide-fade2-leave-active {
+        transition: none;
+    }
+
+    .slide-fade2-enter-from,
+    .slide-fade2-leave-to {
+        transform: translateX(-20px);
+        opacity: 0;
+    }
+    .other-login-img {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 60px;
+        margin-top: 10px;
+
+        .login-img {
+
+            position: relative;
+            bottom: -1px;
+            text-align: center;
+            cursor: pointer;
+            img {
+                width: 25px;
+            }
+            p {
+                font-size: 14px;
+                line-height: 18px;
+                margin: 12px 0;
+                color: #1a1a1a;
+            }
+        }
+    }
+    .area-code-input {
+        .el-input__inner {
+            margin-left: 10px;
+        }
+    }
+    .el-input__inner {
+        &::placeholder {
+            color: #505259 !important;
+        }
+        .code-btn {
+            font-size: 15px !important;
+        }
+    }
+    .el-select__wrapper {
+        font-size: 15px;
+    }
+}
+
+/* auth-reset — 源码对照 pages/member/reset/index.vue */
+.pg-auth-reset {
+
+
+    .fadex-leave-active {
+        transition: all 0.5s ease;
+        transform: translateX(50px);
+    }
+    .fadex-leave-to {
+        opacity: 0;
+    }
+
+    .fadey-enter-from {
+        opacity: 0;
+        transform: translateY(50px);
+    }
+    .fadey-enter-active {
+        transition: all 0.5s ease;
+        transition-delay: 0.5s;
+    }
+    .fadey-leave-to {
+        opacity: 0;
+        transform: translateY(0px);
+    }
+
+    .full-height-div {
+        display: flex;
+        min-height: 600px;
+        background-color: white;
+        justify-content: center;
+
+        .register-info {
+            margin: 50px 0;
+
+            .title {
+                font-size: 22px;
+                font-weight: bold;
+                text-align: center;
+                margin-bottom: 50px;
+            }
+        }
+    }
+
+    .input-border-style {
+        height: 50px;
+        width: 330px;
+    }
+    .area-code-input {
+        .el-input__inner {
+            margin-left: 10px;
+        }
+    }
+
+    .area-code-select {
+        width: 60px;
+        padding: 10px 0;
+        .el-select__wrapper {
+            box-shadow: none !important;
+        }
+    }
+
+    .label {
+        position: absolute;
+        left: -117px;
+        width: 100px;
+        text-align: right;
+        color: #666;
+    }
+    .submit-button {
+        height: 50px;
+    }
+}
+
+/* auth-reset-step-one — 源码对照 pages/member/reset/src/StepOne.vue */
+.pg-auth-reset-step-one {
+
+    .content {
+        width: 380px;
+        padding: 0 20px;
+        font-size: 14px;
+
+        .form-box {
+            .form-item {
+                display: flex;
+                width: 100%;
+                flex-direction: column;
+                row-gap: 10px;
+                margin-top: 20px;
+                .el-input__wrapper {
+                    padding: 14px 15px;
+                    border-radius: 4px;
+                    box-shadow: none;
+                    border: 1px solid #c2c4cc;
+                    transition: border-color 0.3s;
+                    &:hover {
+                        border-color: currentcolor;
+                    }
+                    &:focus-within {
+                        border-color: currentcolor;
+                    }
+                }
+                .el-input__inner {
+                    font-size: 15px !important;
+                    color: #333;
+                    &::placeholder {
+                        color: currentcolor;
+                    }
+                }
+
+                .form-item-label {
+                    font-weight: 600;
+                    padding-left: 2px;
+                    color: #1a1a1a;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+
+                    .special {
+                        font-weight: 500;
+                        color: var(--general);
+                        cursor: pointer;
+                    }
+                }
+                .form-item-input {
+                    position: relative;
+                    margin-bottom: 10px;
+                    .error-notice {
+                        position: absolute;
+                        top: 43px;
+                        color: rgba(250, 44, 25, 1);
+                        padding-top: 10px;
+                    }
+                }
+            }
+        }
+    }
+
+    .input-border-style {
+        height: 50px;
+    }
+    .area-code-input {
+        .el-input__inner {
+            margin-left: 10px;
+        }
+    }
+
+    .area-code-select {
+        width: 60px;
+        padding: 10px 0;
+        .el-select__wrapper {
+            box-shadow: none !important;
+        }
+    }
+
+    .label {
+        position: absolute;
+        left: -117px;
+        width: 100px;
+        text-align: right;
+        color: #666;
+    }
+    .submit-button {
+        height: 50px;
+    }
+    .register-menu {
+        .menu {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 40px;
+            gap: 25px;
+            .menu-item {
+                position: relative;
+                height: 40px;
+                cursor: pointer;
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-end;
+                transition: font-size 0.1s;
+                font-size: 16px;
+
+                &.active {
+                    color: #1a1a1a;
+                }
+                @keyframes growWidth {
+                    from {
+                        width: 0px;
+                    }
+                    to {
+                        width: 30px; /* 这里的宽度可以根据实际需要调整 */
+                    }
+                }
+                .line {
+                    height: 3px;
+                    background-color: #1a1a1a;
+                    border-radius: 6px;
+                    position: absolute;
+                    bottom: -10px;
+                    left: calc(50% - 15px);
+                    transition:
+                        left 0.3s,
+                        width 0.3s; /* 添加过渡效果，使平移动画更平滑 */
+                    animation: growWidth 0.3s forwards; /* 添加动画效果 */
+                }
+            }
+        }
+    }
+
+    .slide-fade-enter-active {
+        transition: all 0.3s ease-in-out;
+    }
+
+    .slide-fade-leave-active {
+        transition: none;
+    }
+
+    .slide-fade-enter-from,
+    .slide-fade-leave-to {
+        transform: translateX(20px);
+        opacity: 0;
+    }
+
+    .slide-fade2-enter-active {
+        transition: all 0.35s ease-in-out;
+    }
+
+    .slide-fade2-leave-active {
+        transition: none;
+    }
+
+    .slide-fade2-enter-from,
+    .slide-fade2-leave-to {
+        transform: translateX(-20px);
+        opacity: 0;
+    }
+
+    .btn-box {
+        padding: 20px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        row-gap: 15px;
+    }
+    .el-input__inner {
+        &::placeholder {
+            color: #505259 !important;
+        }
+        .code-btn {
+            font-size: 15px !important;
+        }
+    }
+    .el-select__wrapper {
+        font-size: 15px;
+    }
+}
+
+/* auth-reset-step-two — 源码对照 pages/member/reset/src/StepTow.vue */
+.pg-auth-reset-step-two {
+
+    .content {
+        width: 380px;
+        padding: 0 20px;
+        font-size: 14px;
+
+        .form-box {
+            .form-item {
+                display: flex;
+                width: 100%;
+                flex-direction: column;
+                row-gap: 10px;
+                margin-top: 20px;
+                .el-input__wrapper {
+                    padding: 14px 15px;
+                    border-radius: 4px;
+                    box-shadow: none;
+                    border: 1px solid #c2c4cc;
+                    transition: border-color 0.3s;
+                    &:hover {
+                        border-color: currentcolor;
+                    }
+                    &:focus-within {
+                        border-color: currentcolor;
+                    }
+                }
+                .el-input__inner {
+                    font-size: 15px !important;
+                    color: #333;
+                    &::placeholder {
+                        color: currentcolor;
+                    }
+                }
+
+                .form-item-label {
+                    font-weight: 600;
+                    padding-left: 2px;
+                    color: #1a1a1a;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+
+                    .special {
+                        font-weight: 500;
+                        color: var(--general);
+                        cursor: pointer;
+                    }
+                }
+
+                .form-item-input {
+                    position: relative;
+                    margin-bottom: 10px;
+                    .error-notice {
+                        position: absolute;
+                        top: 43px;
+                        color: rgba(250, 44, 25, 1);
+                        padding-top: 10px;
+                    }
+                }
+            }
+        }
+    }
+    .btn-box {
+        padding: 20px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        row-gap: 15px;
+    }
+    .input-border-style {
+        height: 50px;
+    }
+    .area-code-input {
+        .el-input__inner {
+            margin-left: 10px;
+        }
+    }
+
+    .area-code-select {
+        width: 60px;
+        padding: 10px 0;
+        .el-select__wrapper {
+            box-shadow: none !important;
+        }
+    }
+
+    .label {
+        position: absolute;
+        left: -117px;
+        width: 100px;
+        text-align: right;
+        color: #666;
+    }
+    .submit-button {
+        height: 50px;
+    }
+    .el-input__inner {
+        &::placeholder {
+            color: #505259 !important;
+        }
+    }
+}
+
+/* ================= 原 auth-element-base.scss ================= */
+
+/* =====================================================================
+ * 登录/注册卡片 Element Plus 基础样式移植（手工维护，非生成文件）
+ *
+ * 旧版 BaseLogin.vue / RegisterClient 依赖 Nuxt 全局挂载的 Element Plus
+ * 样式（el-input / el-checkbox / el-button / el-select）；gen-page-groups
+ * 生成器只搬 .vue 的 <style> 块，EP 基础库不在其中。这里按新版 DOM
+ * （LoginClient.tsx：.el-input 直接作盒子，无 .el-input__wrapper）补齐
+ * 登录卡片用到的最小集合。
+ *
+ * 另含两块页壳样式：
+ *  - .login-warp：源码 pages/member/Login.vue 页面根 div（Vue scoped 只
+ *    作用于页面自己的节点，BaseLogin 内部嵌套规则属死代码，生成器不搬）；
+ *  - min-height: 620px：源码 usePcLoginDecorate.warpStyle —— 跨境版
+ *    （VITE_IS_OVERSEAS=1）恒定下发 minHeight（下限 620，warpHeight 默认 620）。
+ * ===================================================================== */
+
+.pg-auth-login {
+    /* ---- 页面壳 .login-warp（源码 pages/member/Login.vue <style> 根层） ---- */
+    .login-warp {
+        width: 100%;
+        min-width: var(--pc-home-min-width, 1264px);
+        min-height: 620px;
+        padding: 40px 0;
+        align-items: center;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-color: #fff;
+        position: relative;
+        z-index: 1;
+    }
+
+    /* ---- Element Plus：el-input（BaseLogin .login-input 内的登录输入框） ---- */
+    .login-input {
+        .el-input {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            height: 36px;
+            padding: 0 12px;
+            box-sizing: border-box;
+            background-color: #fff;
+            border: 1px solid #dcdfe6;
+            border-radius: 2px;
+            transition: border-color 0.2s;
+
+            &:focus-within {
+                border-color: var(--general);
+            }
+        }
+
+        .el-input__prefix {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .el-input__inner {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            padding: 0;
+            border: 0;
+            outline: none;
+            background: transparent;
+            font-size: 14px;
+            color: #333;
+
+            &::placeholder {
+                color: #a8abb2;
+            }
+        }
+
+        select.el-input__inner {
+            cursor: pointer;
+        }
+
+        .el-input__suffix {
+            display: inline-flex;
+            align-items: center;
+            margin-left: 8px;
+        }
+
+        /* 获取验证码按钮（源码 MobileCode 组件 .code-btn） */
+        .el-input__suffix .el-button {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: var(--general);
+            font-size: 12px;
+            cursor: pointer;
+
+            &:disabled {
+                color: #a8abb2;
+                cursor: not-allowed;
+            }
+        }
+    }
+
+    /* ---- Element Plus：el-checkbox（协议勾选，14px 方框 + 主题色选中态） ---- */
+    .agreement-box .el-checkbox {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        color: #333;
+        cursor: pointer;
+    }
+
+    .agreement-box input[type='checkbox'] {
+        appearance: none;
+        -webkit-appearance: none;
+        position: relative;
+        flex: none;
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        border: 1px solid #dcdfe6;
+        border-radius: 2px;
+        background: #fff;
+        cursor: pointer;
+        transition: border-color 0.2s, background-color 0.2s;
+
+        &:checked {
+            border-color: var(--general);
+            background-color: var(--general);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cpath fill='%23fff' d='M406.6 781.2 128 502.6l60.2-60.2L406.6 660.8l429.2-429.2 60.2 60.2z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 10px 10px;
+        }
+    }
+
+    /* ---- Element Plus：el-button（微信扫码弹层「刷新二维码/返回」） ---- */
+    .wechat-main .el-button {
+        min-width: 140px;
+        height: 32px;
+        padding: 8px 15px;
+        border: 1px solid #dcdfe6;
+        border-radius: 4px;
+        background: #fff;
+        color: #606266;
+        font-size: 14px;
+        cursor: pointer;
+
+        &:first-child {
+            border-color: var(--general);
+            background: var(--general);
+            color: var(--main-text);
+        }
+    }
+
+    /* 登录按钮禁用态（源码 .login_btn.is-disabled，新版走原生 disabled 属性） */
+    .login_last .login_btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .hand-pointer {
+        cursor: pointer;
+    }
+}
+
+/* ================= 原 auth-modern.scss ================= */
+
+/* =====================================================================
+ * 登录页现代化改版：毛玻璃卡片（手工维护）
+ *
+ * 结构：src/components/LoginClient.tsx
+ *  - 整页背景：后台装修配置的背景图（home/home/pcLogin → backgroundPic）cover 铺底，
+ *    无图时由 ::before 主题色柔光渐变兜底；
+ *  - 顶栏 .login-glass__topbar：通栏毛玻璃头部（logo + 欢迎语 + 注册互链），浮于背景图上；
+ *  - .login-glass__card：磨砂玻璃卡片（backdrop blur + 半透明白 + 大圆角），靠右悬浮。
+ * 主题色统一走 var(--general)（后台主题下发），深浅变体用 color-mix 派生，不硬编码色值。
+ * 整屏一屏内完成登录，PcFooter 在其下（滚动可见）。
+ * ===================================================================== */
+
+.pg-login-glass {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: #eef1f5;
+
+  /* 无背景图时的主题色柔光兜底（有背景图时叠在图上，同样起柔化作用） */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(640px 420px at 14% 20%, color-mix(in srgb, var(--general) 22%, transparent), transparent 70%),
+      radial-gradient(520px 380px at 86% 84%, color-mix(in srgb, var(--general) 14%, transparent), transparent 70%);
+    pointer-events: none;
+  }
+
+  /* ---------------- 通栏毛玻璃头部（logo + 欢迎语 + 注册互链） ----------------
+     半透明模糊整条浮在背景图上，背景从其下方延伸，避免独立白条的割裂感 */
+  .login-glass__topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 70px;
+    padding: 0 40px;
+    box-sizing: border-box;
+    background: rgba(255, 255, 255, 0.55);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+  }
+
+  .login-glass__logo {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+
+    img {
+      display: block;
+      max-width: 150px;
+      max-height: 40px;
+      object-fit: contain;
+    }
+  }
+
+  .login-glass__logo-text {
+    color: #1f2329;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .login-glass__topbar-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 300px;
+    justify-content: flex-end;
+    font-size: 14px;
+    color: #4e5969;
+  }
+
+  .login-glass__switch {
+    color: var(--general);
+    text-decoration: none;
+
+    &:hover {
+      opacity: 0.85;
+    }
+  }
+
+  /* ---------------- 舞台：卡片靠右悬浮（对齐旧版现代风卡片位） ---------------- */
+  .login-glass__stage {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 96px 8vw 64px 24px;
+    box-sizing: border-box;
+  }
+
+  .login-glass__card {
+    width: 420px;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 36px 36px 32px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow: 0 20px 60px color-mix(in srgb, #0f2a22 18%, transparent);
+  }
+
+  .login-glass__title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    color: #1f2329;
+
+    &--center {
+      text-align: center;
+    }
+  }
+
+  .login-glass__tabs {
+    display: flex;
+    gap: 32px;
+    margin-top: 26px;
+  }
+
+  .login-glass__tab {
+    position: relative;
+    padding: 6px 2px 10px;
+    border: 0;
+    background: none;
+    font-size: 16px;
+    color: #4e5969;
+    cursor: pointer;
+    transition: color 0.2s;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 24px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--general);
+      opacity: 0;
+      transform: translateX(-50%);
+      transition: opacity 0.2s;
+    }
+
+    &.is-active {
+      color: var(--general);
+      font-weight: 600;
+
+      &::after {
+        opacity: 1;
+      }
+    }
+
+    &:hover {
+      color: var(--general);
+    }
+  }
+
+  .login-glass__form-body {
+    margin: 0;
+  }
+
+  .login-glass__field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    margin-top: 16px;
+    padding: 0 14px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    cursor: text;
+    transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+
+    &:focus-within {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: var(--general);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--general) 14%, transparent);
+    }
+
+    &--select {
+      width: 130px;
+      cursor: pointer;
+    }
+  }
+
+  .login-glass__field-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    opacity: 0.7;
+  }
+
+  .login-glass__field-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-size: 14px;
+    color: #1f2329;
+
+    &::placeholder {
+      color: #9aa3af;
+    }
+  }
+
+  .login-glass__field-select {
+    flex: 1;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background-color: transparent;
+    font-size: 14px;
+    color: #1f2329;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2386909c' d='M5 6 0 0h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 2px center;
+  }
+
+  .login-glass__code-btn {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    color: var(--general);
+    cursor: pointer;
+
+    &:disabled {
+      color: #9aa3af;
+      cursor: not-allowed;
+    }
+  }
+
+  .login-glass__error {
+    margin-top: 14px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: color-mix(in srgb, #e5484d 10%, #ffffff);
+    color: #e5484d;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .login-glass__agree {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 18px;
+    font-size: 14px;
+    color: #4e5969;
+  }
+
+  .login-glass__checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+
+    input[type='checkbox'] {
+      appearance: none;
+      -webkit-appearance: none;
+      position: relative;
+      flex: none;
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      border: 1px solid #c9cdd4;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.85);
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+
+      &:checked {
+        border-color: var(--general);
+        background-color: var(--general);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cpath fill='%23fff' d='M406.6 781.2 128 502.6l60.2-60.2L406.6 660.8l429.2-429.2 60.2 60.2z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 10px 10px;
+      }
+    }
+  }
+
+  .login-glass__agree-link {
+    color: var(--general);
+    text-decoration: none;
+
+    &:hover {
+      opacity: 0.85;
+    }
+  }
+
+  .login-glass__submit {
+    width: 100%;
+    height: 46px;
+    margin-top: 22px;
+    border: 0;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--general), color-mix(in srgb, var(--general) 78%, #000));
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    cursor: pointer;
+    transition: filter 0.2s, box-shadow 0.2s, transform 0.2s;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.06);
+      box-shadow: 0 10px 22px color-mix(in srgb, var(--general) 30%, transparent);
+      transform: translateY(-1px);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+
+  .login-glass__forgot {
+    margin-top: 14px;
+    text-align: right;
+    font-size: 14px;
+
+    a {
+      color: #4e5969;
+      text-decoration: none;
+
+      &:hover {
+        color: var(--general);
+      }
+    }
+  }
+
+  .login-glass__divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 30px;
+    font-size: 14px;
+    color: #6b7684;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: color-mix(in srgb, #1f2329 12%, transparent);
+    }
+  }
+
+  .login-glass__social {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+  }
+
+  .login-glass__wechat {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+
+    &:hover {
+      border-color: var(--general);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+      transform: translateY(-2px);
+    }
+  }
+
+  /* 第三方 OAuth 按钮组（OauthButtons）在毛玻璃版式下的适配 */
+  .pdp-login__oauth {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 16px;
+
+    .pdp-login__oauth-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.55);
+      font-size: 14px;
+      color: #4e5969;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+
+      &:hover {
+        border-color: var(--general);
+        color: var(--general);
+      }
+    }
+  }
+
+  /* ---------------- 微信扫码面板 ---------------- */
+  .login-glass__wechat-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .login-glass__qr {
+    width: 200px;
+    height: 200px;
+    margin-top: 26px;
+    padding: 12px;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.72);
+    object-fit: contain;
+
+    &--empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #6b7684;
+      font-size: 14px;
+    }
+  }
+
+  .login-glass__wechat-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .login-glass__btn-secondary {
+    min-width: 120px;
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.6);
+    color: #4e5969;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+
+    &:hover {
+      border-color: var(--general);
+      color: var(--general);
+    }
+  }
+
+  /* ---------------- 窄屏适配：卡片居中 ---------------- */
+  @media (max-width: 760px) {
+    .login-glass__stage {
+      justify-content: center;
+      padding: 96px 24px 48px;
+    }
+
+    .login-glass__topbar {
+      padding: 14px 20px;
+    }
+  }
+}
+
+/* =====================================================================
+ * 登录页淘宝式双栏卡片（LoginClient.tsx 现行版）
+ * 浅灰页面底 + 居中白卡（圆角+阴影）：左栏手机扫码、右栏密码/短信登录。
+ * 主色走 var(--general)，不照搬淘宝橙。
+ * ===================================================================== */
+
+.pg-login-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: #f2f3f5;
+}
+
+.login-card__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(1200px, 100% - 48px);
+  margin: 0 auto;
+  padding: 24px 0 4px;
+}
+
+.login-card__logo img {
+  height: 40px;
+  display: block;
+}
+
+.login-card__logo-text {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1c1f23;
+}
+
+.login-card__topbar-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.login-card__switch {
+  color: var(--general, #65c4aa);
+  text-decoration: none;
+}
+
+.login-card__stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px 56px;
+}
+
+/* 版式比例对齐淘宝登录页实测：卡片 910 宽，左栏 400 / 右栏 510（约 1:1.27），
+   右栏表单内容 370 宽（左右各留 70），输入框高 48、框间距 22 */
+.login-card {
+  display: flex;
+  width: 910px;
+  max-width: 100%;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 12px 40px rgba(28, 31, 35, 0.1);
+  padding: 56px 0 48px;
+  box-sizing: border-box;
+}
+
+/* 左栏：手机扫码 */
+.login-card__qr {
+  width: 400px;
+  flex: none;
+  text-align: center;
+  border-right: 1px solid #eef0f2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.login-card__qr-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #1c1f23;
+}
+
+.login-card__qr-sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: #9aa1ab;
+}
+
+.login-card__qr-box {
+  width: 216px;
+  height: 216px;
+  border: 1px solid #eceef0;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.login-card__qr-box img {
+  width: 212px;
+  height: 212px;
+  display: block;
+}
+
+.login-card__qr-empty {
+  font-size: 14px;
+  color: #9aa1ab;
+}
+
+.login-card__qr-tip {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: #9aa1ab;
+}
+
+/* 右栏 */
+.login-card__main {
+  flex: none;
+  width: 510px;
+  padding: 0 70px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.login-card__tabs {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 34px;
+}
+
+.login-card__tab {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 20px;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.login-card__tab.is-active {
+  color: var(--general, #65c4aa);
+  font-weight: 700;
+}
+
+.login-card__tab-sep {
+  width: 1px;
+  height: 18px;
+  background: #e2e5e9;
+}
+
+.login-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.login-card__field {
+  display: block;
+}
+
+.login-card__field--row {
+  display: flex;
+  gap: 10px;
+}
+
+.login-card__field--code {
+  position: relative;
+}
+
+.login-card__input {
+  width: 100%;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #f4f5f7;
+  padding: 0 14px;
+  font-size: 14.5px;
+  color: #1c1f23;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.login-card__input:focus {
+  background: #fff;
+  border-color: var(--general, #65c4aa);
+}
+
+.login-card__select {
+  flex: none;
+  width: 96px;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #f4f5f7;
+  padding: 0 8px;
+  font-size: 14px;
+  outline: none;
+}
+
+.login-card__code-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: var(--general, #65c4aa);
+  font-size: 13.5px;
+  cursor: pointer;
+  padding: 6px 8px;
+}
+
+.login-card__code-btn:disabled {
+  color: #9aa1ab;
+  cursor: default;
+}
+
+.login-card__error {
+  font-size: 14px;
+  color: #e5484d;
+  background: #fdf1f1;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.login-card__agree {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 12.5px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.login-card__agree-star {
+  color: #e5484d;
+  margin-right: 2px;
+}
+
+.login-card__checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.login-card__agree-link {
+  color: var(--general, #65c4aa);
+  text-decoration: none;
+}
+
+.login-card__submit {
+  height: 48px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--general, #65c4aa);
+  color: #fff;
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+
+.login-card__submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.login-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+}
+
+.login-card__social {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* 卡片内第三方登录入口：与微信图标同排，纯图标无品牌文字（覆盖旧玻璃版式的胶囊样式） */
+.login-card__social .pdp-login__oauth {
+  display: flex;
+  gap: 16px;
+  margin-top: 0;
+}
+
+.login-card__social .pdp-login__oauth-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.login-card__social .pdp-login__oauth-item:hover {
+  color: var(--general, #65c4aa);
+}
+
+/* 联邦登录入口（万象互联三期① 前台接缝）：与同排第三方按钮同口径的纯文字按钮 */
+.login-card__federation {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: #4b5563;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.login-card__federation:hover:not(:disabled) {
+  color: var(--general, #65c4aa);
+}
+
+.login-card__federation:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.login-card__wechat {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+}
+
+.login-card__links {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.login-card__links a {
+  color: #6b7280;
+  text-decoration: none;
+}
+
+.login-card__links a:hover {
+  color: var(--general, #65c4aa);
+}
+
+/* 微信扫码面板（右栏内切换） */
+.login-card__wechat-panel {
+  text-align: center;
+  padding: 8px 0;
+}
+
+.login-card__title {
+  margin: 0 0 18px;
+  font-size: 19px;
+  font-weight: 600;
+  color: #1c1f23;
+}
+
+.login-card__title--center {
+  text-align: center;
+}
+
+.login-card__wxqr {
+  width: 212px;
+  height: 212px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #eceef0;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #9aa1ab;
+}
+
+.login-card__wechat-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.login-card__btn-secondary {
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid #dfe3e8;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13.5px;
+  color: #374151;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .login-card {
+    flex-direction: column;
+    padding: 30px 22px 26px;
+  }
+
+  .login-card__qr {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid #eef0f2;
+    padding: 0 0 22px;
+    margin-bottom: 24px;
+  }
+
+  .login-card__main {
+    width: auto;
+    padding: 0;
+  }
+}
+
+/* =====================================================================
+ * 注册页（RegisterClient.tsx）：与登录页共用 .pg-login-card 壳与
+ * .login-card__* 全部组件样式，本段只补注册页特有差异——
+ * 字段更多（6 个）时页签区间距收紧、密码可见切换按钮、密码强度条、
+ * 微信面板提示文案。全部以 .pg-register-card / .register-card__* 收口，
+ * 不改动上方登录段任何规则。
+ * ===================================================================== */
+
+/* 注册字段比登录多，页签与表单之间的留白略收紧 */
+.pg-register-card .login-card__tabs {
+  margin-bottom: 26px;
+}
+
+/* 密码框：右侧眼睛按钮（显示/隐藏密码，纯展示切换） */
+.register-card__pwd-wrap {
+  position: relative;
+}
+
+.register-card__input--pwd {
+  padding-right: 46px;
+}
+
+.register-card__eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: #9aa1ab;
+}
+
+.register-card__eye:hover {
+  color: #4b5563;
+}
+
+/* 密码强度条（纯展示：弱=红 1 段 / 中=橙 2 段 / 强=主题色 3 段） */
+.register-card__strength {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.register-card__strength-bar {
+  width: 46px;
+  height: 4px;
+  border-radius: 2px;
+  background: #e8eaed;
+}
+
+.register-card__strength--1 .register-card__strength-bar:nth-child(1) {
+  background: #e5484d;
+}
+
+.register-card__strength--2 .register-card__strength-bar:nth-child(1),
+.register-card__strength--2 .register-card__strength-bar:nth-child(2) {
+  background: #f0a13c;
+}
+
+.register-card__strength--3 .register-card__strength-bar {
+  background: var(--general, #65c4aa);
+}
+
+.register-card__strength-text {
+  margin-left: 5px;
+  font-size: 12px;
+  color: #9aa1ab;
+}
+
+/* 微信扫码面板下方的说明文案（扫码后自动完成注册并登录） */
+.register-card__wechat-tip {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: #9aa1ab;
+}

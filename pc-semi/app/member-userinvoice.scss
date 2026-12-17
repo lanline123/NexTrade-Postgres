@@ -1,0 +1,171 @@
+/* 会员中心 userinvoice 域样式（现代化层三档合并）——由 pages-member-userinvoice.scss + member-order-userinvoice.scss + member-pages-userinvoice.scss 按原 layout 加载顺序拼接，完全重复的顶层规则块去重（保留最后一份保级联）。
+   各段原文件头注释保留在段首，注明来源。 */
+
+/* ===== 合并段：pages-member-userinvoice.scss ===== */
+/* 会员中心 userinvoice 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 userinvoice 页面组加载，其余会员页不再下发。 */
+
+/* 增票资质页（member/userinvoice/Info.vue） */
+.invoice-title { margin: 0 0 8px; font-size: 16px; }
+.invoice-hint--strong { color: #333; font-weight: 500; }
+
+/* ===== 合并段：member-order-userinvoice.scss ===== */
+/* 会员中心 userinvoice 域样式（性能专项阶段 3 按域拆分）——自 member-order.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 userinvoice 页面组加载，其余会员页不再下发。 */
+
+/* ---------- member.less: .title-or-tabs（后一段定义覆盖前一段，取 height 72 那版） ---------- */
+@import './member-order-shared.scss'; /* P-S: 订单共享块收敛 */
+
+
+/* ================= 订单详情 =================
+   来源（数值逐条照抄，没有近似）：
+     pages/member/order/Info.vue                  .right-info / .order-info
+     pages/member/order/src/OrderInfoHeader.vue   .lr / .order-left / .order-right / .countdown-text
+     pages/member/order/src/OrderStatusSteps.vue  .sub-title / .presale-steps
+     pages/member/order/src/OrderDeliveryInfo.vue .sub-title / .order-ul / .virtualsample
+     pages/member/order/src/OrderProductTable.vue .sub-title / .extraskudata / .order-table-info / .receipt-*
+     assets/css/member/member.less                .page-info-body / .order-title / .img-border
+*/
+
+
+/* 新写法把状态提示保留为 <p>（旧版模板里没有 <p>，这里只抹掉默认外边距，视觉与旧版一致） */
+
+
+/* member.less: .info-row .page-info-body */
+
+
+/* 三个子组件里各自 scoped 的同名 .sub-title，值完全一致 */
+
+
+/* OrderInfoHeader.vue scoped */
+
+
+/* OrderStatusSteps.vue scoped */
+
+
+/* OrderDeliveryInfo.vue scoped */
+
+
+/* OrderProductTable.vue scoped */
+
+
+/* member.less: :deep(.el-pagination.is-background) —— 白底 + #dbdce1 细边 + 4px 圆角，当前页 #eeeff2 */
+
+
+/* =========================================================================
+ * assets/css/global.less:227-332 通用工具类（旧版模板里直接写 class="flex justify-between mb10"，
+ * 这些类在 global.less 里，不在任何页面的 <style scoped> 里，所以生成器抓不到，这里逐条照抄）
+ * ========================================================================= */
+
+@import './member-utils-shared.scss'; /* P-S: .mt10/.mb10 收敛 */
+
+/* ===== 合并段：member-pages-userinvoice.scss ===== */
+/* 会员中心 userinvoice 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 userinvoice 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/userInvoice/Info.vue ---------- */
+.mp-userinvoice-info {
+  .invoice-info-content {
+      background: #fff;
+      border: 0;
+      padding: 20px 0;
+      margin-bottom: 10px;
+      line-height: 1.5;
+
+      .title-tips {
+          color: #999999;
+          margin-bottom: 10px;
+      }
+
+      .tips {
+          font-size: 14px;
+      }
+
+      .mb-tips {
+          color: #999999;
+          margin-bottom: 10px;
+      }
+
+      .remind-box {
+          margin-top: 20px;
+          background: none repeat scroll 0 0 #fffdee;
+          border: 1px solid #edd28b;
+          padding: 10px;
+
+          .error-info {
+              font-size: 14px;
+              color: #666;
+              margin-top: 10px;
+          }
+      }
+
+      .update {
+          cursor: pointer;
+          color: #09f;
+      }
+
+      .form-body {
+          width: 500px;
+
+          .el-form-item__label {
+              white-space: nowrap;
+          }
+      }
+
+      .form-item {
+          & > .label {
+              width: 100px;
+              text-align: right;
+          }
+      }
+  }
+
+  .bt-content {
+      min-height: 340px;
+  }
+
+  .gray {
+      color: #999999;
+  }
+
+  .orange {
+      color: #ff6c00;
+  }
+
+  .green {
+      color: green;
+  }
+
+  .red {
+      color: red;
+  }
+}
+
+/* ---------- pages/member/userInvoice/confirmInfo.vue ---------- */
+.mp-userinvoice-confirm {
+  .container {
+      margin-top: 32px;
+  }
+  .confirm-info-content {
+      background: #fff;
+      border: 0;
+      padding: 20px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+
+      .tips {
+          line-height: 3;
+          color: #666;
+
+          .title {
+              font-size: 18px;
+              width: 100%;
+              text-align: center;
+              font-weight: bold;
+          }
+      }
+  }
+}

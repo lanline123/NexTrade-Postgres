@@ -1,0 +1,14 @@
+/* 会员中心 rechargegift 域样式（现代化层三档合并）——由 member-order-rechargegift.scss 按原 layout 加载顺序拼接，完全重复的顶层规则块去重（保留最后一份保级联）。
+   各段原文件头注释保留在段首，注明来源。 */
+
+/* ===== 合并段：member-order-rechargegift.scss ===== */
+/* 会员中心 rechargegift 域样式（性能专项阶段 3 按域拆分）——自 member-order.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 rechargegift 页面组加载，其余会员页不再下发。 */
+
+/* =========================================================================
+ * assets/css/global.less:227-332 通用工具类（旧版模板里直接写 class="flex justify-between mb10"，
+ * 这些类在 global.less 里，不在任何页面的 <style scoped> 里，所以生成器抓不到，这里逐条照抄）
+ * ========================================================================= */
+
+@import './member-utils-shared.scss'; /* P-S: .mt10/.mb10 收敛 */

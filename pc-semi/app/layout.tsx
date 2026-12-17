@@ -320,7 +320,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             执行的代码位，SSR 直出；未配置时渲染为 null 零影响。 */}
         <OpsCodeSnippet code={ops?.headCode} />
         {/* 后台主题风格 → :root CSS 变量。必须排在所有样式表之前，才能被
-            globals.scss / cart-modern.scss 里的 var(--general, …) 兜底链正确消费。 */}
+            globals.scss / cart.scss 里的 var(--general, …) 兜底链正确消费。 */}
         {themeCss ? <style id="pc-theme-vars" dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}
         {/* 网站字体（后台「网站字体设置」）：仅当前语言明确配置的网络字体
             切片 CSS，异步注入不阻塞首屏（见上方 fontLoadScript）；系统

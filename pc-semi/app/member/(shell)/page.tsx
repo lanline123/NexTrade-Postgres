@@ -1,5 +1,3 @@
-import '../../pages-member-home.scss';
-import '../../member-order-home.scss';
 import '../../member-home.scss';
 import type { Metadata } from 'next';
 import MemberCenterClient from '@/components/MemberCenterClient';

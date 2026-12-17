@@ -1761,9 +1761,7 @@
 
 /* ==== pc/PcImageSquareAd.vue scoped ==== */
 // 容器圆角裁切：与后台预览（__content overflow:hidden）一致，让「圆角」设置真正生效
-.base-class {
-    overflow: hidden;
-}
+
 .image-list {
     box-sizing: border-box;
 }
@@ -2918,13 +2916,6 @@
     background-color: #f0f0f0;
 }
 
-.swiper {
-    box-sizing: border-box;
-}
-
-.swiper-wrapper {
-    display: flex;
-}
 
 .module-seckill-goods_ad {
     .swiper-button-prev,
@@ -2972,15 +2963,7 @@
 }
 
 // ========== 商品广告样式 ==========
-.cap-seckill-goods__tag {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
 
-    &.flex-end {
-        justify-content: flex-end;
-    }
-}
 
 .module-goods_ad {
     .module-ad-content {
@@ -2990,11 +2973,7 @@
     }
 }
 
-.seckill-item-image-wrapper {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-}
+
 .goods-ad-warp {
     // flex 布局内容区左右留白（与 swiper 保持一致）
     box-sizing: border-box;
@@ -3521,30 +3500,8 @@
         }
     }
 }
-.ad-style__7 .goods-ad-warp .swiper-pagination-con {
-    position: absolute;
-    bottom: 15px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-}
-.ad-style__7 .goods-ad-warp .swiper-pagination {
-    display: inline-block;
-    width: 12px;
-    border-radius: 0;
-    height: 2px;
-    margin: 0 1px;
-    background: #000;
-    opacity: 0.2;
-}
-.ad-style__7 .goods-ad-warp .swiper-pagination.active {
-    opacity: 1;
-    background-color: #fff;
-}
-.ad-buy_btn_style__0 .goods-ad-warp .goods-ad-item .item-info .item-buy {
-    display: none;
-}
+
+
 /*
  * 秒杀模块默认展示“+”加购按钮：
  * 后台很多场景会下发 buyBtnStyle=0（代表未配置/隐藏），但首页秒杀期望默认就能加购。
@@ -3553,32 +3510,8 @@
 .module-seckill-goods_ad.ad-buy_btn_style__0 .goods-ad-warp .goods-ad-item .item-info .item-buy {
     display: flex;
 }
-.ad-buy_btn_style__1 .goods-ad-warp .goods-ad-item .item-info .item-buy .iconfont-h5::before {
-    content: "\e611";
-    font-size: 18px;
-}
-.ad-buy_btn_style__2 .goods-ad-warp .goods-ad-item .item-info .item-buy .iconfont-h5::before {
-    content: "\e664";
-    font-size: 20px;
-}
-.ad-buy_btn_style__3 .goods-ad-warp .goods-ad-item .item-info .item-buy .iconfont-h5::before {
-    content: "\e74a";
-    font-size: 18px;
-}
-.ad-buy_btn_style__4 .goods-ad-warp .goods-ad-item .item-info .item-buy .iconfont-h5::before {
-    content: "\e620";
-    font-size: 18px;
-}
-.ad-buy_btn_style__5 .goods-ad-warp .goods-ad-item .item-info .item-buy .buy-btn div {
-    color: var(--general);
-    height: 22px;
-    line-height: 22px;
-    padding: 0 8px;
-    display: inline-block;
-    position: relative;
-    border-radius: 2px;
-    border: 0 solid var(--general);
-}
+
+
 .ad-buy_btn_style__5 .goods-ad-warp .goods-ad-item .item-info .item-buy .buy-btn div:before {
     content: "";
     position: absolute;
@@ -3593,26 +3526,8 @@
     border: 1px solid #f44;
     border-radius: 2px;
 }
-.ad-buy_btn_style__6 .goods-ad-warp .goods-ad-item .item-info .item-buy .buy-btn div {
-    background: var(--general);
-    color: #fff;
-    height: 22px;
-    line-height: 22px;
-    padding: 0 10px;
-    display: inline-block;
-    position: relative;
-    border-radius: 22px;
-}
-.ad-buy_btn_style__7 .goods-ad-warp .goods-ad-item .item-info .item-buy .buy-btn div {
-    color: var(--general);
-    height: 22px;
-    line-height: 22px;
-    padding: 0 8px;
-    display: inline-block;
-    position: relative;
-    border-radius: 2px;
-    border: 0 solid var(--general);
-}
+
+
 .ad-buy_btn_style__7 .goods-ad-warp .goods-ad-item .item-info .item-buy .buy-btn div:before {
     content: "";
     position: absolute;
@@ -3627,16 +3542,7 @@
     border: 1px solid #f44;
     border-radius: 2px;
 }
-.ad-buy_btn_style__8 .goods-ad-warp .goods-ad-item .item-info .item-buy .buy-btn div {
-    background: var(--general);
-    color: #fff;
-    height: 22px;
-    line-height: 22px;
-    padding: 0 10px;
-    display: inline-block;
-    position: relative;
-    border-radius: 22px;
-}
+
 // ========== 商品样式变体 ==========
 .ad-goods_style__2 {
     .goods-ad-warp {

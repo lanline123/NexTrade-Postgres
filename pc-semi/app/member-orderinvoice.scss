@@ -1,0 +1,242 @@
+/* 会员中心 orderinvoice 域样式（现代化层三档合并）——由 pages-member-orderinvoice.scss + member-order-orderinvoice.scss + member-pages-orderinvoice.scss 按原 layout 加载顺序拼接，完全重复的顶层规则块去重（保留最后一份保级联）。
+   各段原文件头注释保留在段首，注明来源。 */
+
+/* ===== 合并段：pages-member-orderinvoice.scss ===== */
+/* 会员中心 orderinvoice 域样式（性能专项阶段 3 按域拆分）——自 pages-member.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 orderinvoice 页面组加载，其余会员页不再下发。 */
+
+/* 发票详情 / 重新申请（orderInvoice/Info.vue） */
+.invoice-detail__status { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; margin-bottom: 16px; border-radius: 6px; background: #f5f7fa; font-size: 14px; }
+.invoice-detail__status.is-1 { background: #f0f9eb; color: #52a940; }
+.invoice-detail__status.is-2 { background: #fff2f0; color: #d4380d; }
+.invoice-detail__status.is-3 { background: #f5f5f5; color: #8c8c8c; }
+.invoice-detail__reply { color: #d4380d; font-size: 13px; }
+.invoice-detail__list { margin: 0; padding: 0; }
+.invoice-detail__list > div { display: flex; padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+.invoice-detail__list dt { flex: 0 0 130px; margin: 0; color: #8c8c8c; }
+.invoice-detail__list dd { flex: 1; margin: 0; color: #1a1a1a; word-break: break-all; }
+.invoice-detail__img { margin-top: 16px; }
+.invoice-detail__img img { max-width: 260px; border-radius: 6px; border: 1px solid #f0f0f0; }
+.invoice-detail__actions { display: flex; gap: 12px; margin-top: 20px; }
+
+/* 开票申请提示（member/orderinvoice/Info.vue） */
+.invoice-hint { margin: 2px 0; color: #8c8c8c; font-size: 12px; line-height: 1.7; }
+.invoice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.invoice-actions a { color: var(--pc-primary, #165dff); font-size: 13px; text-decoration: none; }
+
+/* ===== 合并段：member-order-orderinvoice.scss ===== */
+/* 会员中心 orderinvoice 域样式（性能专项阶段 3 按域拆分）——自 member-order.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 orderinvoice 页面组加载，其余会员页不再下发。 */
+
+/* ---------- member.less: .title-or-tabs（后一段定义覆盖前一段，取 height 72 那版） ---------- */
+@import './member-order-shared.scss'; /* P-S: 订单共享块收敛 */
+
+
+/* ================= 订单详情 =================
+   来源（数值逐条照抄，没有近似）：
+     pages/member/order/Info.vue                  .right-info / .order-info
+     pages/member/order/src/OrderInfoHeader.vue   .lr / .order-left / .order-right / .countdown-text
+     pages/member/order/src/OrderStatusSteps.vue  .sub-title / .presale-steps
+     pages/member/order/src/OrderDeliveryInfo.vue .sub-title / .order-ul / .virtualsample
+     pages/member/order/src/OrderProductTable.vue .sub-title / .extraskudata / .order-table-info / .receipt-*
+     assets/css/member/member.less                .page-info-body / .order-title / .img-border
+*/
+
+
+/* 新写法把状态提示保留为 <p>（旧版模板里没有 <p>，这里只抹掉默认外边距，视觉与旧版一致） */
+
+
+/* member.less: .info-row .page-info-body */
+
+
+/* 三个子组件里各自 scoped 的同名 .sub-title，值完全一致 */
+
+
+/* OrderInfoHeader.vue scoped */
+
+
+/* OrderStatusSteps.vue scoped */
+
+
+/* OrderDeliveryInfo.vue scoped */
+
+
+/* OrderProductTable.vue scoped */
+
+
+/* member.less: :deep(.el-pagination.is-background) —— 白底 + #dbdce1 细边 + 4px 圆角，当前页 #eeeff2 */
+
+
+/* =========================================================================
+ * assets/css/global.less:227-332 通用工具类（旧版模板里直接写 class="flex justify-between mb10"，
+ * 这些类在 global.less 里，不在任何页面的 <style scoped> 里，所以生成器抓不到，这里逐条照抄）
+ * ========================================================================= */
+
+@import './member-utils-shared.scss'; /* P-S: .mt10/.mb10 收敛 */
+
+/* ===== 合并段：member-pages-orderinvoice.scss ===== */
+/* 会员中心 orderinvoice 域样式（性能专项阶段 3 按域拆分）——自 member-pages.scss
+   按原小节逐字搬运、未改任何声明；小节相对顺序与拆分前一致。
+   本文件只随 orderinvoice 页面组加载，其余会员页不再下发。 */
+
+/* ---------- pages/member/orderInvoice/List.vue ---------- */
+.mp-orderinvoice-list {
+  .finished-order-content {
+      background: #fff;
+      border: 0;
+
+      .table-head {
+          background: #f3f3f3;
+          height: 42px;
+          padding: 0 0 0 8px;
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          text-align: center;
+
+          & > div:first-child {
+              width: 100%;
+          }
+
+          .item-op {
+              width: 150px;
+              font-weight: 600;
+          }
+      }
+
+      .custom-table {
+          width: 100%;
+          border-collapse: collapse;
+          border: 1px solid #eee;
+
+          .table-header {
+              background-color: #f8f8f8;
+          }
+
+          .header-cell {
+              color: #999;
+              height: 40px;
+              border: 1px solid #ddd;
+              border-right: none;
+              border-bottom: none;
+              padding: 8px 10px;
+              box-sizing: border-box;
+              text-align: left;
+          }
+
+          .header-cell-first {
+              border-left: none;
+          }
+
+          .header-cell-last {
+              border-right: 1px solid #ddd;
+          }
+
+          .body-tr {
+              box-sizing: border-box;
+              text-align: center;
+
+              .image {
+                  width: 42px;
+                  transition: opacity 0.2s linear;
+                  border: 0.8px solid #eee;
+              }
+
+              & > td:first-child {
+                  text-align: left;
+                  padding: 10px;
+                  display: flex;
+                  gap: 10px;
+              }
+          }
+      }
+
+      .cup {
+          cursor: pointer;
+      }
+  }
+}
+
+/* ---------- pages/member/orderInvoice/Info.vue ---------- */
+.mp-orderinvoice-info {
+  .message {
+      font-size: 12px;
+  }
+
+  .audit-status {
+      background: none repeat scroll 0 0 #fffdee;
+      border: 1px solid #edd28b;
+      padding: 10px;
+      font-size: 12px;
+
+      line-height: 2;
+      text-align: left;
+      margin: 26px;
+  }
+
+  .invoice-img {
+      width: 100px;
+      height: 100px;
+      margin-right: 10px;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      cursor: pointer;
+  }
+
+  .no-invoice {
+      margin-left: 100px;
+      margin-top: 20px;
+      margin-bottom: 20px;
+      font-size: 16px;
+      color: #666;
+      line-height: 2.5;
+      text-align: left;
+
+      p {
+          font-size: 14px;
+      }
+  }
+}
+
+/* ---------- components/invoice/InvoiceDialog.vue ---------- */
+.mp-invoice-dialog {
+  .message {
+      font-size: 12px;
+  }
+
+  .audit-status {
+      background: none repeat scroll 0 0 #fffdee;
+      border: 1px solid #edd28b;
+      padding: 10px;
+      font-size: 12px;
+
+      line-height: 2;
+      text-align: left;
+      margin: 26px;
+  }
+
+  .no-invoice {
+      margin-left: 100px;
+      margin-top: 20px;
+      margin-bottom: 20px;
+      font-size: 16px;
+      color: #666;
+      line-height: 2.5;
+      text-align: left;
+
+      p {
+          font-size: 14px;
+      }
+  }
+
+  .invoice-img {
+      width: 100px;
+      height: 100px;
+      margin-right: 10px;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      cursor: pointer;
+  }
+}
