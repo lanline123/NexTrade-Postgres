@@ -113,6 +113,7 @@ export default function IframeCanvas({
 
     const latestSeq = useRef(0);
     const supportsPatch = useRef(false);
+    const supportsProductData = useRef(false);
     const sent = useRef<{ state: ReturnType<typeof editorStore.getState>; products: typeof productData } | null>(null);
     const sendData = useCallback(() => {
         const win = iframeRef.current?.contentWindow;
@@ -125,6 +126,21 @@ export default function IframeCanvas({
             prev.pageType === st.pageType && prev.activeChannel === st.activeChannel &&
             prev.previewProductId === st.previewProductId && last.products === products;
         if (sameContext && prev.moduleList === st.moduleList) return;
+        if (prev && prev.moduleList === st.moduleList && prev.pageModule === st.pageModule &&
+            prev.shopId === st.shopId && prev.pageType === st.pageType &&
+            prev.activeChannel === st.activeChannel && prev.previewProductId === st.previewProductId &&
+            last.products !== products && supportsProductData.current) {
+            // Only the real-price table changed (async prefetch landed):
+            // send it alone instead of a full snapshot that re-renders the
+            // whole canvas; the embed remounts price-bearing slots only.
+            try {
+                win.postMessage({ type: "decorate-product-data", productData: products }, EMBED_ORIGIN);
+                sent.current = { state: st, products };
+            } catch {
+                sent.current = null;
+            }
+            return;
+        }
 
         // Only replace existing slots. Structural edits and channel switches establish a fresh base.
         const changes: { index: number; item: DecorateModuleBase }[] = [];
@@ -135,7 +151,7 @@ export default function IframeCanvas({
                 if (old.moduleIndex !== item.moduleIndex || old.type !== item.type) return false;
                 changes.push({ index, item });
                 return true;
-            }) && changes.length > 0 && changes.length < st.moduleList.length;
+            }) && changes.length > 0;
         const seq = markEmbedDataSent();
         try {
             win.postMessage(patch ? {
@@ -160,7 +176,8 @@ export default function IframeCanvas({
             if (d.type === "decorate-ready") {
                 markEmbedReady();
                 setReady(true);
-                supportsPatch.current = d.patchVersion === 1;
+                supportsPatch.current = d.patchVersion >= 1;
+                supportsProductData.current = d.patchVersion >= 2;
                 sent.current = null;
                 sendData();
             } else if (d.type === "decorate-resync") {
@@ -203,8 +220,12 @@ export default function IframeCanvas({
 
     useEffect(() => {
         if (!ready) return;
-        const timer = window.setTimeout(sendData, 200);
-        return () => window.clearTimeout(timer);
+        // Coalesce to the next frame only. The previous 200ms debounce held
+        // every edit back and then applied it in one jump, which read as a
+        // full-canvas refresh; the original editor applies edits immediately
+        // via in-process reactivity.
+        const raf = window.requestAnimationFrame(sendData);
+        return () => window.cancelAnimationFrame(raf);
     }, [ready, s.moduleList, s.pageModule, s.previewProductId, s.pageType, s.shopId, productData, sendData]);
 
     // 商品/活动来源集合变化时（防抖 250ms）以管理员口径预取真实价格：

@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { View, Image, Swiper, SwiperItem } from "@tarojs/components";
 
 import { MODULE_REGISTRY, STICKY_REGISTRY, type DecorateModuleProps } from "@/pages/customPage/modules/registry";
@@ -54,6 +54,43 @@ interface Props {
      * 为空时在槽位内补可见占位。默认关闭（线上口径，DOM 不变）。
      */
     moduleEmptyPlaceholder?: boolean;
+    /**
+     * Editor preview only: bumped when the admin-supplied real-price table
+     * changes. Only price-bearing (SHOP_ID) module slots remount to refetch
+     * with repaired prices; every other module keeps its subtree. Previously
+     * the preview page keyed the whole dispatcher on this version, remounting
+     * the entire canvas whenever product data arrived.
+     */
+    priceDataVersion?: number;
+}
+
+/**
+ * Normalized-module cache keyed by the raw module object identity.
+ * The editor preview reuses unchanged module objects across edits
+ * (patch/reconcile), but normalization used to rebuild every wrapper and
+ * module object on every list change, destroying that identity so every
+ * module re-rendered (and effect deps on `module` refired) on any edit.
+ */
+const normalizedModuleCache = new WeakMap<object, any>();
+function normalizeModule(mod: any): any {
+    if (!mod || typeof mod !== "object") return { ...mod, module: normalizeDecorateModuleData(mod?.module) };
+    let cached = normalizedModuleCache.get(mod);
+    if (!cached) {
+        cached = { ...mod, module: normalizeDecorateModuleData(mod?.module) };
+        normalizedModuleCache.set(mod, cached);
+    }
+    return cached;
+}
+
+/** Editor empty-state shell wrapper (see DecorateModules doc); off = node as-is. */
+function wrapEditorSlot(enabled: boolean | undefined, type: string, resetKey: unknown, node: ReactNode, key?: string | number): ReactNode {
+    return enabled ? (
+        <EditorEmptyShell key={key} moduleType={type} resetKey={resetKey}>
+            {node}
+        </EditorEmptyShell>
+    ) : (
+        node
+    );
 }
 
 /**
@@ -61,25 +98,9 @@ interface Props {
  * - navbar（页面标题装修）+ 按 moduleIndex 顺序渲染已注册模块
  * - catNav 选中分类后的二级展示（banner 轮播 / 子分类 / 品牌）
  */
-export default function DecorateModules({ modules, pageModles, scrollTop, onLoadGoodsList, shopInfo, shopId, onRefreshShopDetail, moduleErrorPlaceholder, moduleEmptyPlaceholder, channelContext }: Props) {
-    /**
-     * 编辑器空态壳：仅嵌入预览开启时包裹槽位内容（量测为空补占位高度）；
-     * 关闭时原样返回节点，前台 DOM 逐字不变。壳恒为槽位内的单根节点，
-     * decoratePreview 按容器 children 下标对齐槽位的契约不受影响。
-     */
-    const wrapSlot = (type: string, resetKey: unknown, node: ReactNode, key?: string | number): ReactNode =>
-        moduleEmptyPlaceholder ? (
-            <EditorEmptyShell key={key} moduleType={type} resetKey={resetKey}>
-                {node}
-            </EditorEmptyShell>
-        ) : (
-            node
-        );
+export default function DecorateModules({ modules, pageModles, scrollTop, onLoadGoodsList, shopInfo, shopId, onRefreshShopDetail, moduleErrorPlaceholder, moduleEmptyPlaceholder, channelContext, priceDataVersion }: Props) {
     const pageModuleData = useMemo(() => normalizeDecorateModuleData(pageModles), [pageModles]);
-    const normalizedModules = useMemo(
-        () => (modules ?? []).map((mod: any) => ({ ...mod, module: normalizeDecorateModuleData(mod?.module) })),
-        [modules]
-    );
+    const normalizedModules = useMemo(() => (modules ?? []).map(normalizeModule), [modules]);
     const effectiveShopId = shopId ?? shopInfo?.shopId;
     /** 首个可见模块下标（会员页 MemberDecorate 同口径：isShow !== false 即可见，供 userInfo3 沉浸式判定） */
     const firstVisibleModuleIndex = normalizedModules.findIndex((m: any) => decorateFlag(m?.isShow, true));
@@ -105,7 +126,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
     const [swiperHeight, setSwiperHeight] = useState(0);
     const instanceRef = useRef<any>(null);
 
-    const onChangeCatNav = (data: CatNavData) => {
+    const onChangeCatNav = useCallback((data: CatNavData) => {
         const { categoryId, catColor, imgUrl, childCatInfo, brandInfo } = data;
         setChildCatInfoData(childCatInfo);
         setBrandInfoData(brandInfo);
@@ -123,7 +144,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
             setShow(true);
             onLoadGoodsList?.(categoryId);
         }, 0);
-    };
+    }, [onLoadGoodsList]);
 
     const computeImgHeight = () => {
         setTimeout(async () => {
@@ -140,125 +161,32 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                 </ModuleErrorBoundary>
             )}
 
-            {normalizedModules.map((mod: any, index: number) => {
-                // navbar（页面导航）不是列表模块：原版分发器（旧 modules/index.vue）仅在
-                // 列表之前以 pageModles 渲染页面级标题栏，模块循环内无 navbar 分支。
-                // 列表中的 navbar 条目一律不渲染（标题栏配置走页面设置 pageModule）。
-                if (mod.type === "navbar") return null;
-                const moduleData = mod.module;
-                if (mod.type === "searchBar" && decorateFlag(mod?.isShow, false)) {
-                    return wrapSlot(
-                        mod.type,
-                        mod,
-                        <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
-                            <ModuleById type="searchBar" module={moduleData} channelKey={channelContext?.key} />
-                        </ModuleErrorBoundary>,
-                        mod.moduleIndex
-                    );
-                }
-                if (mod.type === "searchBar2" && decorateFlag(mod?.isShow, false)) {
-                    return wrapSlot(
-                        mod.type,
-                        mod,
-                        <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
-                            <ModuleById type="searchBar2" module={moduleData} />
-                        </ModuleErrorBoundary>,
-                        mod.moduleIndex
-                    );
-                }
-                if (mod.type === "catNav" && decorateFlag(mod?.isShow, false)) {
-                    return wrapSlot(
-                        mod.type,
-                        mod,
-                        <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
-                            <View>
-                                <ModuleById
-                                    type="catNav"
-                                    module={moduleData}
-                                    scrollTop={scrollTop}
-                                    shopId={effectiveShopId}
-                                    onChangeCatNav={onChangeCatNav}
-                                    onIsCut={setShow}
-                                />
-                                <ModuleById
-                                    type="catNavSticky"
-                                    module={moduleData}
-                                    scrollTop={scrollTop}
-                                    shopId={effectiveShopId}
-                                    onChangeCatNav={onChangeCatNav}
-                                    onIsCut={setShow}
-                                />
-                            </View>
-                        </ModuleErrorBoundary>,
-                        mod.moduleIndex
-                    );
-                }
-
-                const Registered = MODULE_REGISTRY[mod.type];
-                if (Registered && decorateFlag(mod?.isShow, false) && showCatNav === 0) {
-                    const props: DecorateModuleProps = { module: moduleData, moduleIndex: mod.moduleIndex, index };
-                    if (mod.type === "bannerA2") {
-                        props.needStatusBar = !pageModuleData.title;
-                        props.stickyHead = index === stickyHeadIndex;
+            {normalizedModules.map((mod: any, index: number) => (
+                <ModuleSlot
+                    key={
+                        SHOP_ID_MODULE_TYPES.has(mod.type) && priceDataVersion
+                            ? `${mod.moduleIndex}:price${priceDataVersion}`
+                            : mod.moduleIndex
                     }
-                    // 频道上下文（首页分频道时）：与 Java 模块分发器把 channelContext 注入每个模块同口径，
-                    // 当前消费方为 bannerA2（跟随频道栏），未分频道/其他页面不传、模块按缺省值走原逻辑
-                    if (channelContext) {
-                        props.channelKey = channelContext.key;
-                        props.channelBarColor = channelContext.barColor;
-                        props.channelBarEdge = channelContext.barEdge;
-                        props.channelPageBg = channelContext.pageBg;
-                        props.channelStickyTop = channelContext.stickyTop;
-                        props.isFirstVisible = index === firstVisibleModuleIndex;
-                    }
-                    // 店铺上下文分发（镜像 ShopModules 的原版口径）：SHOP_ID 类模块带
-                    // shopId，shopInfo 模块另带 shopInfo 与刷新回调；未传上下文时不带，
-                    // 各模块按自身守卫处理（shopInfo 已全面守卫，缺失渲染空态）。
-                    if (SHOP_ID_MODULE_TYPES.has(mod.type) && effectiveShopId) {
-                        props.shopId = effectiveShopId;
-                    }
-                    if (mod.type === "shopInfo" && shopInfo) {
-                        props.shopInfo = shopInfo;
-                        props.onRefreshShopDetail = onRefreshShopDetail;
-                    }
-                    // 会员页沉浸式分发（镜像 MemberDecorate 口径）：userInfo3 仅在
-                    // pageModule.immersive 为真且本模块是首个可见模块时沉浸，
-                    // 其渐变背景才延伸到页面顶部；其余情况 immersive=false。
-                    if (mod.type === "userInfo3" || mod.type === "user-info3") {
-                        props.immersive = !!pageModuleData.immersive && index === firstVisibleModuleIndex;
-                    }
-                    // 贴附标题条独立分发标记（2026-11-21）：经本分发器顶层分发的
-                    // commonTitle 是独立模块形态（消费 titleAlign/titleWeight、编辑器
-                    // 嵌入态可出隐藏占位）；各模块内嵌的同名组件为直引、不经此处，
-                    // 恒不带标记、渲染口径不变。editorPreview 仅当本分发处于编辑器
-                    // 嵌入预览（moduleErrorPlaceholder 为真）时透传，真实店面不带。
-                    if (mod.type === "commonTitle") {
-                        props.standaloneTitle = true;
-                        if (moduleErrorPlaceholder) props.editorPreview = true;
-                    }
-                    return (
-                        <View
-                            key={mod.moduleIndex}
-                            className={show ? "show" : ""}
-                            style={index === stickyHeadIndex ? { position: "sticky", top: channelContext?.stickyTop ?? 0, zIndex: 98 } : undefined}
-                        >
-                            {wrapSlot(
-                                mod.type,
-                                mod,
-                                <ModuleErrorBoundary moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
-                                    <Suspense fallback={null}>
-                                        <Registered {...props} />
-                                    </Suspense>
-                                </ModuleErrorBoundary>
-                            )}
-                        </View>
-                    );
-                }
-                if (decorateFlag(mod?.isShow, false) && !Registered && showCatNav === 0) {
-                    console.warn(`[DecorateModules] 模块类型 ${mod.type} 尚未迁移（TODO B1-B6）`);
-                }
-                return null;
-            })}
+                    mod={mod}
+                    index={index}
+                    show={show}
+                    showCatNav={showCatNav}
+                    scrollTop={mod.type === "catNav" ? scrollTop : 0}
+                    effectiveShopId={effectiveShopId}
+                    shopInfo={shopInfo}
+                    onRefreshShopDetail={onRefreshShopDetail}
+                    channelContext={channelContext}
+                    isFirstVisible={index === firstVisibleModuleIndex}
+                    isStickyHead={index === stickyHeadIndex}
+                    needStatusBar={!pageModuleData.title}
+                    immersive={!!pageModuleData.immersive && index === firstVisibleModuleIndex}
+                    moduleErrorPlaceholder={moduleErrorPlaceholder}
+                    moduleEmptyPlaceholder={moduleEmptyPlaceholder}
+                    onChangeCatNav={onChangeCatNav}
+                    onIsCut={setShow}
+                />
+            ))}
 
             {showCatNav === 1 && (
                 <View className="decorate-category-panel">
@@ -338,6 +266,146 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
         </View>
     );
 }
+
+
+interface ModuleSlotProps {
+    mod: any;
+    index: number;
+    show: boolean;
+    showCatNav: number;
+    scrollTop: number;
+    effectiveShopId?: number;
+    shopInfo?: ShopDetailItem;
+    onRefreshShopDetail?: (shopId?: number) => void;
+    channelContext?: Props["channelContext"];
+    isFirstVisible: boolean;
+    isStickyHead: boolean;
+    needStatusBar: boolean;
+    immersive: boolean;
+    moduleErrorPlaceholder?: boolean;
+    moduleEmptyPlaceholder?: boolean;
+    onChangeCatNav: (data: CatNavData) => void;
+    onIsCut: (v: boolean) => void;
+}
+
+/**
+ * One canvas module slot, memoized: an edit that leaves this module object
+ * and its context primitives untouched skips rendering entirely, matching
+ * the original editor where Vue reactivity only updates the edited module's
+ * preview. Without memo every keystroke/slider tick re-rendered all modules
+ * (swipers reset, product effects refired) and felt like a full refresh.
+ */
+const ModuleSlot = memo(function ModuleSlot({
+    mod, index, show, showCatNav, scrollTop, effectiveShopId, shopInfo, onRefreshShopDetail,
+    channelContext, isFirstVisible, isStickyHead, needStatusBar, immersive,
+    moduleErrorPlaceholder, moduleEmptyPlaceholder, onChangeCatNav, onIsCut
+}: ModuleSlotProps) {
+    // navbar（页面导航）不是列表模块：标题栏配置走页面设置 pageModule，列表内不渲染。
+    if (mod.type === "navbar") return null;
+    const moduleData = mod.module;
+    if (mod.type === "searchBar" && decorateFlag(mod?.isShow, false)) {
+        return wrapEditorSlot(
+            moduleEmptyPlaceholder,
+            mod.type,
+            mod,
+            <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
+                <ModuleById type="searchBar" module={moduleData} channelKey={channelContext?.key} />
+            </ModuleErrorBoundary>,
+            mod.moduleIndex
+        );
+    }
+    if (mod.type === "searchBar2" && decorateFlag(mod?.isShow, false)) {
+        return wrapEditorSlot(
+            moduleEmptyPlaceholder,
+            mod.type,
+            mod,
+            <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
+                <ModuleById type="searchBar2" module={moduleData} />
+            </ModuleErrorBoundary>,
+            mod.moduleIndex
+        );
+    }
+    if (mod.type === "catNav" && decorateFlag(mod?.isShow, false)) {
+        return wrapEditorSlot(
+            moduleEmptyPlaceholder,
+            mod.type,
+            mod,
+            <ModuleErrorBoundary key={mod.moduleIndex} moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
+                <View>
+                    <ModuleById
+                        type="catNav"
+                        module={moduleData}
+                        scrollTop={scrollTop}
+                        shopId={effectiveShopId}
+                        onChangeCatNav={onChangeCatNav}
+                        onIsCut={onIsCut}
+                    />
+                    <ModuleById
+                        type="catNavSticky"
+                        module={moduleData}
+                        scrollTop={scrollTop}
+                        shopId={effectiveShopId}
+                        onChangeCatNav={onChangeCatNav}
+                        onIsCut={onIsCut}
+                    />
+                </View>
+            </ModuleErrorBoundary>,
+            mod.moduleIndex
+        );
+    }
+
+    const Registered = MODULE_REGISTRY[mod.type];
+    if (Registered && decorateFlag(mod?.isShow, false) && showCatNav === 0) {
+        const props: DecorateModuleProps = { module: moduleData, moduleIndex: mod.moduleIndex, index };
+        if (mod.type === "bannerA2") {
+            props.needStatusBar = needStatusBar;
+            props.stickyHead = isStickyHead;
+        }
+        if (channelContext) {
+            props.channelKey = channelContext.key;
+            props.channelBarColor = channelContext.barColor;
+            props.channelBarEdge = channelContext.barEdge;
+            props.channelPageBg = channelContext.pageBg;
+            props.channelStickyTop = channelContext.stickyTop;
+            props.isFirstVisible = isFirstVisible;
+        }
+        if (SHOP_ID_MODULE_TYPES.has(mod.type) && effectiveShopId) {
+            props.shopId = effectiveShopId;
+        }
+        if (mod.type === "shopInfo" && shopInfo) {
+            props.shopInfo = shopInfo;
+            props.onRefreshShopDetail = onRefreshShopDetail;
+        }
+        if (mod.type === "userInfo3" || mod.type === "user-info3") {
+            props.immersive = immersive;
+        }
+        if (mod.type === "commonTitle") {
+            props.standaloneTitle = true;
+            if (moduleErrorPlaceholder) props.editorPreview = true;
+        }
+        return (
+            <View
+                className={show ? "show" : ""}
+                style={isStickyHead ? { position: "sticky", top: channelContext?.stickyTop ?? 0, zIndex: 98 } : undefined}
+            >
+                {wrapEditorSlot(
+                    moduleEmptyPlaceholder,
+                    mod.type,
+                    mod,
+                    <ModuleErrorBoundary moduleType={mod.type} moduleIndex={index} resetKey={mod} placeholder={moduleErrorPlaceholder}>
+                        <Suspense fallback={null}>
+                            <Registered {...props} />
+                        </Suspense>
+                    </ModuleErrorBoundary>
+                )}
+            </View>
+        );
+    }
+    if (decorateFlag(mod?.isShow, false) && !Registered && showCatNav === 0) {
+        console.warn(`[DecorateModules] 模块类型 ${mod.type} 尚未迁移（TODO B1-B6）`);
+    }
+    return null;
+});
 
 /** 从注册表取模块；navbar/catNavSticky 等特殊 key 走各自注册表 */
 function ModuleById({ type, ...props }: { type: string } & DecorateModuleProps) {

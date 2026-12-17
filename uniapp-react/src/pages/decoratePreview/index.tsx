@@ -1,4 +1,4 @@
-import { applyModulePatch } from "./modulePatch";
+import { applyModulePatch, reconcileModuleList } from "./modulePatch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import { useRouter } from "@tarojs/taro";
@@ -119,7 +119,7 @@ export default function DecoratePreview() {
     const [pageType, setPageType] = useState(0);
     /** 编辑器指定的预览样例商品 id（商品详情分支用；0 = 默认第一条在售商品） */
     const [previewProductId, setPreviewProductId] = useState(0);
-    /** 编辑器下发真实价格表的版本：变化时整树重挂，让商品模块重新取数回填价格 */
+    /** 编辑器下发真实价格表的版本：变化时仅价格类模块槽位重挂重新取数，其余模块不动 */
     const [priceDataVersion, setPriceDataVersion] = useState(0);
     const [shopId, setShopId] = useState(0);
     const [shopInfo, setShopInfo] = useState<ShopDetailItem | undefined>(undefined);
@@ -159,13 +159,23 @@ export default function DecoratePreview() {
                 setModulesData(next);
                 return;
             }
+            if (data?.type === "decorate-product-data") {
+                if (setPreviewPriceData(data.productData)) {
+                    setPriceDataVersion((v) => v + 1);
+                }
+                return;
+            }
             if (!data || data.type !== "decorate-data") return;
             parentOriginRef.current = e.origin;
             parentDataRef.current = true;
             if (typeof data.seq === "number") seqRef.current = data.seq;
             if (Array.isArray(data.moduleList)) {
-                receivedModules.current = data.moduleList;
-                setModulesData(data.moduleList);
+                // Structural edits (insert/delete/move) and context resends
+                // arrive as full snapshots; reconcile so unchanged modules
+                // keep object identity and do not re-render/remount.
+                const next = reconcileModuleList(receivedModules.current, data.moduleList);
+                receivedModules.current = next;
+                setModulesData(next);
             }
             if (data.pageModule && typeof data.pageModule === "object") setPageModule(data.pageModule);
             // 页面类型（整页配置型分支判定；旧编辑器不下发时保持 0，向后兼容）
@@ -185,7 +195,7 @@ export default function DecoratePreview() {
             setReceived(true);
         };
         window.addEventListener("message", onMessage);
-        postToParent({ type: "decorate-ready", patchVersion: 1 });
+        postToParent({ type: "decorate-ready", patchVersion: 2 });
         return () => window.removeEventListener("message", onMessage);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -382,7 +392,7 @@ export default function DecoratePreview() {
                     <ConfigPagePreview branch={configBranch} previewProductId={previewProductId} />
                 ) : (
                     <DecorateModules
-                        key={priceDataVersion}
+                        priceDataVersion={priceDataVersion}
                         modules={modulesData}
                         pageModles={pageModule}
                         scrollTop={0}
