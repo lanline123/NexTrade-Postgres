@@ -156,9 +156,11 @@ export function AdPictureDialog({ options = {}, onPickManyProducts, item, hint, 
                             <span>{hint ? t(hint) : t("请选择广告图片")}</span>
                         </>}
                         <div className="ad-pic-sources">
+                            {!url && (
                             <Button icon={<IconGallery />} onClick={() => setPicker("gallery")}>
-                                {url ? t("更换图片") : t("从素材中心选择")}
+                                {t("从素材中心选择")}
                             </Button>
+                            )}
                             <Button icon={<IconShoppingBagStroked />} onClick={() => setPicker("product")}>
                                 {t("从商品选图")}
                             </Button>

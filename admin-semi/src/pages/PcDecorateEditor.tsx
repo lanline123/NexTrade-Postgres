@@ -3880,7 +3880,7 @@ function GrouponPickerModal({
 }
 
 
-/** 单图字段（公告图标 / LOGO 等）：缩略图 + 素材中心直选 + 恢复默认。 */
+/** 单图字段（公告图标 / LOGO 等）：点缩略图从素材中心选图（无重复按钮）+ 删除/恢复默认。 */
 function SinglePicField({
   value,
   onChange,
@@ -3926,10 +3926,8 @@ function SinglePicField({
       <div className="dec-single-pic__body">
         <div className="dec-single-pic__name">{url ? t('已选择图片') : noticeIcon ? t('内置喇叭') : t('未设置图片')}</div>
         <div className="dec-single-pic__hint">{hint || t('支持 JPG / PNG / WebP / SVG，建议使用透明底图标')}</div>
+        {(url || (fallback && !isDefault)) && (
         <div className="dec-single-pic__actions">
-          <Button size="small" onClick={() => setPickerOpen(true)}>
-            {url ? t('更换图片') : t('从素材中心选择')}
-          </Button>
           {url ? (
             <Button size="small" theme="borderless" type="danger" onClick={() => onChange({ picUrl: '', picThumb: '' })}>
               {t('删除')}
@@ -3941,6 +3939,7 @@ function SinglePicField({
             </Button>
           ) : null}
         </div>
+        )}
       </div>
       <GalleryPickerModal
         visible={pickerOpen}
