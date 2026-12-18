@@ -156,6 +156,17 @@ impl ProductManageService {
             })
             .collect();
 
+        // 仅查询当前页商品所属的店铺，店名不可用时仍可按 shopId 识别来源。
+        let mut shop_ids: Vec<_> = list.iter().map(|p| p.shop_id).filter(|&id| id > 0).collect();
+        shop_ids.sort_unstable();
+        shop_ids.dedup();
+        if !shop_ids.is_empty() {
+            match self.repos.merchant.shop.find_shop_titles(&shop_ids).await {
+                Ok(titles) => fill_product_shops(&mut list, titles),
+                Err(e) => tracing::warn!("商品列表店铺名查询失败: err={e}"),
+            }
+        }
+
         // 批发首价回填（2026-11-21 补齐）：管理端无买家身份，按平台
         // 通用口径（grade_id = 0，仅通用阶梯行）回填 firstWholesalePrice
         // ——这是商品事实（该商品的通用首条批发价），与 C 端「按买家
@@ -2466,6 +2477,17 @@ async fn wholesale_detail_display(
 
 // ————————————————————— 实体 → VO —————————————————————
 
+fn fill_product_shops(items: &mut [ProductListItemVO], titles: Vec<(i32, String)>) {
+    let shops: HashMap<_, _> = titles
+        .into_iter()
+        .filter(|(id, title)| *id > 0 && !title.trim().is_empty())
+        .map(|(id, title)| (id, serde_json::json!({ "shopId": id, "shopTitle": title.trim() })))
+        .collect();
+    for item in items {
+        item.shop = shops.get(&item.shop_id).cloned();
+    }
+}
+
 /// 商品实体 + 规格 → 列表项（对应 Java \"ProductListResDTO\"）。
 fn to_list_item(
     p: &Product,
@@ -2509,10 +2531,10 @@ fn to_list_item(
         sort_order: p.sort_order,
         sku_count: i32::try_from(sku_vo.len()).unwrap_or(i32::MAX),
         product_sku: sku_vo,
+        shop: None, // admin_list 按页批量回填
         // —— 以下字段依赖营销/周期购/O2O 域，本切片未迁移；
         // firstWholesalePrice 例外：由 admin_list 在构造后按平台通用
         // 口径回填（见 admin_list 的批发首价回填段）——
-        shop: None,
         distance: None,
         price: None,
         is_time_discount: None,
@@ -3032,6 +3054,22 @@ mod tests {
     use super::*;
     use rust_decimal::prelude::FromPrimitive;
     use std::str::FromStr;
+
+    #[test]
+    fn product_shops_match_by_id_and_skip_platform_or_missing_titles() {
+        let mut items = [7, 0, 3, 7, 9].map(|shop_id| ProductListItemVO {
+            shop_id,
+            ..Default::default()
+        });
+        fill_product_shops(
+            &mut items,
+            vec![(0, "平台".into()), (3, " ".into()), (7, " 春日茶铺 ".into())],
+        );
+        let shop = serde_json::json!({ "shopId": 7, "shopTitle": "春日茶铺" });
+        assert_eq!(items[0].shop.as_ref(), Some(&shop));
+        assert_eq!(items[3].shop, items[0].shop);
+        assert!(items[1].shop.is_none() && items[2].shop.is_none() && items[4].shop.is_none());
+    }
 
     fn sku_save(id: Option<i32>, enabled: Option<i32>, stock: i32, price: &str) -> ProductSkuSaveDTO {
         ProductSkuSaveDTO {

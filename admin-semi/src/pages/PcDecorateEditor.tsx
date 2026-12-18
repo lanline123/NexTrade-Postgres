@@ -3585,7 +3585,6 @@ function ModuleSettingsPanel({
               current.nodes.push(
                 <GroupListEditor key={field.key} data={moduleData} selection={groupTab}
                   onChange={productGroups => onChange({ ...moduleData, productGroups })}
-                  picture={(group, update) => <SinglePicField value={group.titlePic} hint={t('建议使用正方形透明图标')} onChange={titlePic => update({ titlePic })} />}
                   groupPicker={(group, excluded, confirm, cancel) => <ProductGroupPickerModal visible
                     current={group} excluded={excluded} onOk={confirm} onCancel={cancel} />}
                 />,

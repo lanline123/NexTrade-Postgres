@@ -26,6 +26,7 @@ import { Button, Input, Modal, Pagination, Space, Spin, Toast, Typography } from
 import { IconChevronDown, IconChevronRight, IconTick } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
+import ProductShopTag, { type ProductShop } from './ProductShopTag';
 import './ProductPickerModal.css';
 
 const { Text } = Typography;
@@ -34,7 +35,7 @@ const { Text } = Typography;
  * 后端 list 仓储层 size 上限 clamp 200、管理链直通，60 在限内） */
 const PAGE_SIZE = 60;
 
-export interface ProductRow {
+export interface ProductRow extends ProductShop {
   productId: number;
   productName?: string;
   productPrice?: number | string;
@@ -63,6 +64,7 @@ export default function ProductPickerModal({
   visible,
   selectedIds,
   multiple = true,
+  showShop = false,
   max,
   onOk,
   onCancel,
@@ -70,6 +72,7 @@ export default function ProductPickerModal({
   visible: boolean;
   selectedIds: number[];
   multiple?: boolean;
+  showShop?: boolean;
   /** 最多可选数量（不传 = 不限）；H5 商品来源字段沿旧口径传 50 */
   max?: number;
   onOk: (ids: number[], rows: ProductRow[]) => void;
@@ -255,6 +258,7 @@ export default function ProductPickerModal({
                     <div className="dec-prod-picker__meta">
                       <div className="dec-prod-picker__name">{row.productName || t('商品#{id}', { id: row.productId })}</div>
                       <div className="dec-prod-picker__price">¥{row.productPrice ?? '-'}</div>
+                      {showShop && <ProductShopTag product={row} />}
                     </div>
                   </div>
                 );

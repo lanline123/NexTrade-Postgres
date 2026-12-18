@@ -12,9 +12,10 @@ import { useEffect, useRef, useState } from 'react';
 import { IconPlus } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
+import ProductShopTag, { productShopId, productShopTitle, type ProductShop } from './ProductShopTag';
 import './ProductPickGrid.css';
 
-export interface ProductPickItem {
+export interface ProductPickItem extends ProductShop {
   productId: number;
   productName?: string;
   productPrice?: number | string;
@@ -72,10 +73,11 @@ export interface ProductPickGridProps {
   /** 商品信息展示缓存；缺省时按 ids 自动从接口补全 */
   items?: any[];
   onChange: (ids: number[], items: ProductPickItem[]) => void;
-  /** 打开选品弹窗（弹窗及其回填由调用方处理） */
-  onRequestPick: () => void;
+  /** 打开选品弹窗。调用方在网格外提供入口时可省略。 */
+  onRequestPick?: () => void;
   /** 分组内等窄容器使用：更小的卡片与间距 */
   compact?: boolean;
+  showShop?: boolean;
   addText?: string;
   className?: string;
 }
@@ -86,6 +88,7 @@ export default function ProductPickGrid({
   onChange,
   onRequestPick,
   compact = false,
+  showShop = false,
   addText,
   className,
 }: ProductPickGridProps) {
@@ -93,6 +96,7 @@ export default function ProductPickGrid({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [shopTitles, setShopTitles] = useState(new Map<number, string>());
 
   const list = (Array.isArray(items) ? items : []) as LooseRow[];
   const infoById = new Map<number, LooseRow>();
@@ -103,7 +107,12 @@ export default function ProductPickGrid({
 
   // 历史数据只有 ids、没有展示缓存时，按 ids 一次性拉取商品信息补全缩略图/名称/价格。
   // 取数口径与 usePreviewProducts 一致：ids + size + 上架/审核过滤。
-  const missingKey = ids.filter((id) => !infoById.has(Number(id))).join(',');
+  const missingKey = ids.filter((id) => {
+    const row = infoById.get(Number(id));
+    if (!row) return true;
+    const shopId = productShopId(row);
+    return showShop && shopId > 0 && !productShopTitle(row) && !shopTitles.has(shopId);
+  }).join(',');
   // 切换分组、改标题或拖排期间，旧请求不能覆盖当前设置。
   const latest = useRef({ ids, list, onChange });
   latest.current = { ids, list, onChange };
@@ -119,13 +128,26 @@ export default function ProductPickGrid({
         const found = res.records || res.list || [];
         if (!alive || !found.length) return;
         const current = latest.current;
-        current.onChange(current.ids, mergePickedItems(current.ids, found, current.list));
+        // 旧快照只存了 shopId。补店名仅用于展示，避免打开分组就改写草稿。
+        if (showShop) {
+          setShopTitles(previous => {
+            const next = new Map(previous);
+            for (const row of found) {
+              const shopId = productShopId(row);
+              if (shopId > 0) next.set(shopId, productShopTitle(row));
+            }
+            return next;
+          });
+        }
+        const existing = new Set(current.list.map(row => Number(row?.productId)));
+        const added = found.filter(row => !existing.has(Number(row.productId)));
+        if (added.length) current.onChange(current.ids, mergePickedItems(current.ids, added, current.list));
       })
       .catch(() => {
         // 拉取失败保持占位显示，不打断编辑
       });
     return () => { alive = false; };
-  }, [missingKey]);
+  }, [missingKey, showShop]);
 
   const emit = (nextIds: number[], nextList?: LooseRow[]) =>
     onChange(nextIds, mergePickedItems(nextIds, [], nextList ?? list));
@@ -170,6 +192,7 @@ export default function ProductPickGrid({
           const url = String(row?.picUrl || row?.picThumb || row?.pic?.picUrl || row?.pic?.picThumb || '');
           const name = row?.productName || row?.name || t('商品#{id}', { id });
           const price = row?.productPrice ?? row?.price;
+          const shopTitle = showShop && !productShopTitle(row) && shopTitles.get(productShopId(row));
           return (
             <div
               key={String(id)}
@@ -211,16 +234,19 @@ export default function ProductPickGrid({
               </button>
               <div className="dec-pick__meta">
                 <div className="dec-pick__name">{name}</div>
-                {price !== undefined && price !== null && (
-                  <div className="dec-pick__price">¥{price}</div>
-                )}
+                {showShop ? (
+                  <div className="dec-pick__details">
+                    {price != null && <div className="dec-pick__price">¥{price}</div>}
+                    <ProductShopTag product={shopTitle ? { ...row, shopTitle } : row} />
+                  </div>
+                ) : price != null && <div className="dec-pick__price">¥{price}</div>}
                 <span className="dec-pick__handle" aria-hidden="true">⋮⋮</span>
               </div>
             </div>
           );
         })}
 
-        <button
+        {onRequestPick && <button
           type="button"
           className={`dec-pick__add${ids.length === 0 ? ' is-empty' : ''}`}
           onClick={onRequestPick}
@@ -229,7 +255,7 @@ export default function ProductPickGrid({
           <span className="dec-pick__add-text">
             {ids.length === 0 ? t('点击选择商品') : (addText || t('添加商品'))}
           </span>
-        </button>
+        </button>}
       </div>
     </div>
   );

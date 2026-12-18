@@ -503,7 +503,7 @@ pub struct ProductListItemVO {
     pub sort_order: i32,
     pub product_sku: Vec<ProductSkuVO>,
     pub sku_count: i32,
-    /// 未迁移：店铺信息（依赖 `shop` 域装配）
+    /// 所属店铺摘要（shopId、shopTitle），平台商品或无有效店名时为空。
     pub shop: Option<serde_json::Value>,
     /// 未迁移：最近门店距离（O2O）
     pub distance: Option<Decimal>,

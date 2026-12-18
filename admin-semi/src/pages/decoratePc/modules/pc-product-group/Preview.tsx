@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { apiGet } from '../../../../api';
+import { productShopLabel, type ProductShop } from '../../../../components/ProductShopTag';
 import { orderedProducts, productGroupColumns, productGroupTabQuery, selectedIds } from '../../../../../../shared/pc-product-group/products';
 import type { GroupSelection } from './GroupListEditor';
 import def from './index';
@@ -10,7 +11,7 @@ import './pcProductGroup.css';
 import { useI18n } from '../../../../i18n';
 type AnyRecord = Record<string, any>;
 
-interface ProductItem {
+interface ProductItem extends ProductShop {
   productId?: number;
   productSn?: string;
   productName?: string;
@@ -19,7 +20,6 @@ interface ProductItem {
   marketPrice?: number | string;
   productStock?: number;
   virtualSales?: number;
-  shopTitle?: string;
   picThumb?: string;
   picUrl?: string;
   picLarge?: string;
@@ -396,7 +396,7 @@ export default function PcProductGroupPreview({ data, selection }: { data: AnyRe
                         ) : null}
                       </div>
                       {showShopTag ? (
-                        <div className="dec-pc-product-group__shop">{product.shopTitle || t('官方自营')}</div>
+                        <div className="dec-pc-product-group__shop">{productShopLabel(product, t) || t('官方自营')}</div>
                       ) : null}
                     </div>
                   </div>

@@ -1,0 +1,17 @@
+.dec-product-shop-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f0f4fa;
+  color: #526782;
+  font-size: 11px;
+  line-height: 16px;
+  vertical-align: middle;
+}
+.dec-product-shop-tag > :first-child { display: flex; flex: none; }
+.dec-product-shop-tag > :last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
