@@ -1,3 +1,8 @@
+## 2026-12-18 PC 编辑器商品模块无商品时标题跑到模块最下面修复【原版有】
+
+- 用户报：PC 编辑器商品模块没有商品时样式不对，标题跑到模块最下面。判断属实，根因在预览 JSX 顺序：`pc-product/Preview.tsx` 把无商品空态占位（点击添加商品，约 210px 高）写在 ModuleTitlePreview 之前，有商品时空态不渲染、标题在顶部正常，无商品时空态先占满上部、标题被挤到空态下方即模块最下面。不是标题样式或定位问题。
+- 修复：标题恒渲染在内容区顶部，空态占位移到标题下方（与商品分组及其余 PC 模块标题在上、内容/空态在下的顺序一致）。同类排查 decoratePc 全部带 ModuleTitlePreview+空态的模块：分类导航/图片广告/图文导航/魔方等均为标题在上 body 在下，仅商品模块一处倒置（previews/ 下 legacy 死副本同写法、无引用未同步）。未部署。
+
 ## 2026-12-18 商品售后服务改名售后说明并恢复真实页（原占位称已被商品服务覆盖，判断不成立）【原版有·我方改口径】
 
 - 用户问：商城 > 商品管理 > 商品售后服务页只有一句「该模块能力已由统一商品服务管理 (productServicesManage) 全面覆盖」，令同原版核对并改名售后说明。核原版（b2b2b v6 源码）：两页独立并列——商品服务 productServicesManage 是服务标签列表（正品保障/7天无理由退换等，views/product/productServices/List.vue）；商品售后服务 AfterSalesServiceManage 路由在商品管理下、组件为 views/setting/config/AfterSalesService.vue，内容是商品详情页售后服务说明的显隐开关 showTemplateContent + 富文本 templateContent，接口 setting/config/afterSalesSettings 与 saveAfterSales。占位说法错误，商品服务覆盖不了售后说明。

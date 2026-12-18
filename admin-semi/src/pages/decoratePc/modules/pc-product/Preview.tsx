@@ -284,14 +284,15 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
       style={cssVars}
     >
       <div className="dec-pc-product__content">
+        {/* 标题恒在内容区顶部：无商品时空态占位在标题下方，不能把标题挤到模块最下面 */}
+        <ModuleTitlePreview title={config.title as AnyRecord} />
+
         {!hasProducts ? (
           <div className="dec-pc-product__empty">
             <div className="dec-pc-product__empty-icon" />
             <div className="dec-pc-product__empty-text">{t('点击添加商品')}</div>
           </div>
         ) : null}
-
-        <ModuleTitlePreview title={config.title as AnyRecord} />
 
         {hasProducts ? (
           <div className="dec-pc-product__wrapper">
