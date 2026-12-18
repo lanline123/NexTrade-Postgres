@@ -19,7 +19,8 @@
 //! - `updateField`：见下。
 //! - `batch`：`BaseServiceImpl#batch` —— 仅 `type == "del"` 时 `removeByIds`，
 //!   其它/缺失类型返回 `false`；`ids` 为空时 `removeByIds` 也返回 `false`。
-//! - `clientList`：`lambdaQuery().like(name).list()`，**无店铺过滤、无分页**。
+//! - `clientList`：`lambdaQuery().like(name).list()`，无分页；平台入口
+//!   列全部店铺分组，店铺入口限本店（装修选组弹窗走此接口）。
 //!
 //! # `updateField` 为什么总是失败（重要）
 //!
@@ -106,10 +107,17 @@ impl ProductGroupService {
     /// `types/product/productGroup.d.ts#ProductGroupFilterState`
     /// （`productIds?: number[]`、`addTime?: string`）一致。前端选择器只读
     /// `productGroupId` / `productGroupName`，不受影响（见 `uncertain_points`）。
-    pub async fn client_list(&self, q: &ProductGroupListQuery) -> Result<Vec<ProductGroupVO>> {
+    pub async fn client_list(
+        &self,
+        q: &ProductGroupListQuery,
+        shop_scope: Option<i32>,
+    ) -> Result<Vec<ProductGroupVO>> {
         let rows = self
             .repos.catalog.product_group
-            .client_list(q.effective_group_name())
+            .client_list(
+                q.effective_group_name().or_else(|| q.effective_keyword()),
+                shop_scope,
+            )
             .await?;
         Ok(rows.iter().map(group_to_vo).collect())
     }

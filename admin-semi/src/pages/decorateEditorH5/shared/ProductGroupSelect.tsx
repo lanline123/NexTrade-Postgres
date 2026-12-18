@@ -22,16 +22,15 @@
  *     menuTitle: 分组名, productNumType: "number",
  *     productNum: 分组商品数 || 6, bannerPic: {}, bannerLink: { link: {}, title: "" } }。
  *
- * 数据源：GET /product/productGroup/list（与后台商品分组管理页同一接口，
- * 支持 productGroupIds 逗号串 IN 过滤 / keyword 名称模糊 / 分页），与原版
- * getProductGroupList({ productGroupIds, size, page }) 同口径；接口失败时
- * 回退弹窗带回的行。
+ * 数据源：GET /product/productGroup/clientList（原版选择器接口
+ * getProductGroupClientList，平台入口列全部店铺分组、店铺入口后端限
+ * 本店，不分页前端切片）。不用管理页 list——其恒 shop_id 过滤，平台
+ * 入口只剩 shop_id=0 的分组（现网 8 个仅 1 个）。接口失败时回退弹窗
+ * 带回的行。
  *
- * 我方口径（与原版的两点有意差异，均为防数据损坏）：
- * - 添加时已在列表中的分组在弹窗内锁定（已添加不可重复勾选），确认只追加
- *   新分组——原版靠其 DialogForm 内部行为防重，契约不可见，此处显式防重；
- * - 按 ids 回拉记录时 size 取 max(ids 数, 6)（上限 100），不用原版写死的
- *   size=6，避免一次选超过 6 个分组时静默截断。
+ * 我方口径（防数据损坏）：添加时已在列表中的分组在弹窗内锁定（已添加
+ * 不可重复勾选），确认只追加新分组——原版靠其 DialogForm 内部行为
+ * 防重，契约不可见，此处显式防重。
  *
  * 消费方：productGrouping 来源组（groupList，isMultiple + type="productGroup"
  * + showCustomImage）、specialOffer（productGroups，全默认）。
@@ -106,16 +105,17 @@ function ProductGroupPickerModal({
 
     const load = (nextPage = page, nextKeyword = keyword) => {
         setLoading(true);
-        apiGet<{ records?: GroupRow[]; list?: GroupRow[]; total?: number }>("/product/productGroup/list", {
-            keyword: nextKeyword || undefined,
-            page: nextPage,
-            size: 20
+        // 选组走 clientList（原版选择器接口，平台列全部/店铺限本店），
+        // 不走管理页 list（恒 shop_id 过滤，平台只剩 shop_id=0 分组）。
+        // clientList 不分页，前端按 20/页切片。
+        apiGet<GroupRow[]>("/product/productGroup/clientList", {
+            productGroupName: nextKeyword || undefined
         })
             .then((res) => {
-                const list = res.records || res.list || [];
-                list.forEach((row) => rowsByIdRef.current.set(Number(row.productGroupId), row));
-                setRows(list);
-                setTotal(Number(res.total ?? list.length));
+                const all = Array.isArray(res) ? res : [];
+                all.forEach((row) => rowsByIdRef.current.set(Number(row.productGroupId), row));
+                setRows(all.slice((nextPage - 1) * 20, nextPage * 20));
+                setTotal(all.length);
             })
             .catch(() => setRows([]))
             .finally(() => setLoading(false));
@@ -252,12 +252,8 @@ function ProductGroupPickerModal({
 async function fetchGroupRows(ids: number[], fallbackRows: GroupRow[]): Promise<Map<number, GroupRow>> {
     const byId = new Map<number, GroupRow>();
     try {
-        const result = await apiGet<{ records?: GroupRow[]; list?: GroupRow[] }>("/product/productGroup/list", {
-            productGroupIds: ids.join(","),
-            size: Math.min(100, Math.max(ids.length, 6)),
-            page: 1
-        });
-        (result.records || result.list || []).forEach((row) => {
+        const result = await apiGet<GroupRow[]>("/product/productGroup/clientList", {});
+        (Array.isArray(result) ? result : []).forEach((row) => {
             const id = Number(row?.productGroupId);
             if (Number.isFinite(id) && id > 0) byId.set(id, row);
         });

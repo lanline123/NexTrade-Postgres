@@ -27,7 +27,7 @@
 //! > attributes_tpl 等既有域一致，见 `uncertain_points`）。
 //! > `update` 的 `shopId` **不取请求头**（Java 只 `copyProperties` DTO，
 //! > 传了才覆盖）；`del` / `updateField` / `batch` / `clientList` 不使用店铺头
-//! > （`clientList` 在 Java 里甚至**不做店铺过滤**）。
+//! > （`clientList` 平台入口不做店铺过滤、店铺入口限本店）。
 //!
 //! > **返回结构**：`list` 返回项目统一 `PageResult`（Java 为 MyBatis
 //! > `Page<ProductGroupVO>`）；`detail` 返回 `ProductGroupVO`；其余 Java 均为
@@ -246,15 +246,34 @@ async fn product_group_batch(
     ok(())
 }
 
-/// `GET /adminapi/product/productGroup/clientList`：前台选择器分组列表。
+/// `GET /adminapi/product/productGroup/clientList`：选择器分组列表。
 ///
-/// 对应 Java `client(ProductGroupListDTO)`：**无店铺过滤、无分页**，
-/// 只按 `productGroupName` 做 `ILIKE`。
+/// 对应 Java `client(ProductGroupListDTO)`：无分页，按
+/// `productGroupName` 做 `ILIKE`；平台入口列全部店铺分组，店铺/门店
+/// 入口只列本店（Java `OrgContext.isNonPlatformEntry` 口径）。装修
+/// 选组弹窗走此接口——管理页 `list` 恒 `shop_id` 过滤，平台入口
+/// （shop_id=0）只能看到平台自有分组。
 async fn product_group_client_list(
     State(state): State<AdminState>,
+    headers: axum::http::HeaderMap,
     Query(q): Query<ProductGroupListQuery>,
 ) -> ApiResult<Vec<ProductGroupVO>> {
-    ok(state.catalog.product_group.client_list(&q).await?)
+    let scope = client_list_scope(&headers);
+    ok(state.catalog.product_group.client_list(&q, scope).await?)
+}
+
+/// clientList 店铺范围：`shop|pos` 入口限本店（缺失/非法 shop-id ⇒
+/// -1 匹配不到行），平台/缺失入口不限（`None`）。
+#[must_use]
+fn client_list_scope(headers: &axum::http::HeaderMap) -> Option<i32> {
+    match header_str(headers, "x-admin-type").as_deref() {
+        Some("shop" | "pos") => Some(
+            header_str(headers, "x-shop-id")
+                .and_then(|v| v.trim().parse::<i32>().ok())
+                .unwrap_or(-1),
+        ),
+        _ => None,
+    }
 }
 
 // ——————————————————————————————————————————————
@@ -380,6 +399,15 @@ mod tests {
             }
         }
     }
+
+    /// clientList 范围：平台不限、店铺入口限本店、缺 shop-id 匹配不到。
+    #[test]
+    fn client_list_scope_platform_all_shop_own() {
+        assert_eq!(client_list_scope(&headers(&[])), None);
+        assert_eq!(client_list_scope(&headers(&[("x-admin-type", "admin"), ("x-shop-id", "9")])), None);
+        assert_eq!(client_list_scope(&headers(&[("x-admin-type", "shop"), ("x-shop-id", "9")])), Some(9));
+        assert_eq!(client_list_scope(&headers(&[("x-admin-type", "pos")])), Some(-1));
+}
 
     /// 请求头 → 店铺 ID（Java `HeaderUtils.getShopId()` 可用分支）。
     #[test]

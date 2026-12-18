@@ -3708,8 +3708,11 @@ function ProductGroupPickerModal({
   );
   const load = (search = keyword) => {
     setLoading(true);
-    apiGet<{ records?: any[]; list?: any[] }>('/product/productGroup/list', { page: 1, size: 50, keyword: search || undefined })
-      .then((res) => setRows((res.records || res.list || []).map((row: any) => ({ productGroupId: Number(row.productGroupId), productGroupName: String(row.productGroupName || '') }))))
+    // 选组走 clientList（原版选择器接口）：平台入口列全部店铺分组，
+    // 店铺入口后端限本店。管理页 list 恒按 shop_id 过滤，平台入口
+    // shop_id=0 只剩平台自有分组（现网 8 个分组仅 1 个 shop_id=0）。
+    apiGet<any[]>('/product/productGroup/clientList', { productGroupName: search || undefined })
+      .then((res) => setRows((Array.isArray(res) ? res : []).map((row: any) => ({ productGroupId: Number(row.productGroupId), productGroupName: String(row.productGroupName || '') }))))
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
   };

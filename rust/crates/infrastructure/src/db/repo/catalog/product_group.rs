@@ -13,8 +13,7 @@
 //!
 //! - `list`：`eq(shopId, getShopId())` **恒定**店铺过滤（多租户隔离点）+
 //!   `keyword` / `productGroupIds` 两个可选过滤 + `buildSortOrder`。
-//! - `clientList`：控制器直接 `lambdaQuery().like(name).list()`，
-//!   **不带店铺过滤**（Java 原样）；本实现保持同样语义。
+//! - `clientList`：选择器列表，平台入口不带店铺过滤、店铺入口限本店。
 //! - `create` / `update`：MyBatis-Plus `save` / `updateById` 默认
 //!   `FieldStrategy.NOT_NULL` —— 只写非 null 字段；`product_ids` 在服务层
 //!   总是编码成 JSON（空列表 ⇒ `"[]"`）后写入。
@@ -178,13 +177,22 @@ impl ProductGroupRepository {
 
     /// 前台选择器用的分组列表（对应 Java `ProductGroupController#client`）。
     ///
-    /// Java 原样：`lambdaQuery().like(isNotBlank(name), name).list()` ——
-    /// **不带店铺过滤、不分页、无显式排序**。本实现额外固定
+    /// `lambdaQuery().like(isNotBlank(name), name).list()`，不分页；
+    /// `shop_scope` 为 `Some` 时限本店（店铺入口），`None` 列全部
+    /// （平台入口）。本实现额外固定
     /// `ORDER BY product_group_id ASC` 让结果稳定可测（MySQL 实际通常也按
     /// 主键返回；见 `uncertain_points`）。
-    pub async fn client_list(&self, name: Option<&str>) -> Result<Vec<ProductGroup>> {
+    pub async fn client_list(
+        &self,
+        name: Option<&str>,
+        shop_scope: Option<i32>,
+    ) -> Result<Vec<ProductGroup>> {
         let mut qb: QueryBuilder<'_, Postgres> =
             QueryBuilder::new(format!("{GROUP_SELECT} WHERE 1 = 1"));
+        if let Some(shop_id) = shop_scope {
+            qb.push(" AND shop_id = ");
+            qb.push_bind(shop_id);
+        }
         if let Some(name) = name {
             qb.push(" AND product_group_name ILIKE ");
             qb.push_bind(format!("%{name}%"));
