@@ -1,3 +1,8 @@
+## 2026-12-18 商品售后服务改名售后说明并恢复真实页（原占位称已被商品服务覆盖，判断不成立）【原版有·我方改口径】
+
+- 用户问：商城 > 商品管理 > 商品售后服务页只有一句「该模块能力已由统一商品服务管理 (productServicesManage) 全面覆盖」，令同原版核对并改名售后说明。核原版（b2b2b v6 源码）：两页独立并列——商品服务 productServicesManage 是服务标签列表（正品保障/7天无理由退换等，views/product/productServices/List.vue）；商品售后服务 AfterSalesServiceManage 路由在商品管理下、组件为 views/setting/config/AfterSalesService.vue，内容是商品详情页售后服务说明的显隐开关 showTemplateContent + 富文本 templateContent，接口 setting/config/afterSalesSettings 与 saveAfterSales。占位说法错误，商品服务覆盖不了售后说明。
+- 修复：菜单与页标题「商品售后服务」改名「售后说明」（用户裁定名，原版名为商品售后服务）；占位块删除，afterSalesServiceManage 接入真实配置页（开关+富文本，接口与原版一致，后端早已存在）。此前设置里另有一个同数据入口「售后模板设置」(afterSalesTemplateManage)，两入口收敛共用同一份页面定义并同改名售后说明，避免两处改同一份数据口径漂移。协议管理里的售后服务 (afterSaleService) 是另一页（原版路由已注释、我方保留），不在本次范围。未部署。
+
 ## 2026-12-18 后厨出单（kitchenBoard）白屏修复：懒加载 chunk 失效自动刷新 + 页面错误边界【我方新增】
 
 - 用户报：admin `?page=kitchenBoard` 进入后白屏。判断：页面本身与接口无致命问题——路由/菜单/knownPages/pageTitles 注册齐全，现网 KitchenBoard chunk 与其导入分包均 200 application/javascript，后端 `GET /adminapi/order/kitchen/board` 路由存在（未登录回 401 业务码），返回字段 camelCase 与前端 VO 对齐，order/order_item 相关列 NOT NULL。根因在部署窗口：admin 整包替换后已打开的旧入口仍引用旧 hash 懒加载 chunk，旧 chunk 已删，服务器 SPA 回退把 index.html 以 200 text/html 返回（旧入口 index-BwKZG9fB.js 实测即如此），动态 import 因 MIME 不符失败；全站无错误边界、无 vite:preloadError 处理，React.lazy 抛错整棵树卸载 = 整页白屏。任何部署后首访的懒加载页都会中，后厨出单只是恰好被点开。

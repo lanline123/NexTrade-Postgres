@@ -697,6 +697,7 @@ const PAGE_CHUNK_LOADERS: Record<string, () => Promise<unknown>> = {
   adminRoleManage: loadRoles,
   adminUserManage: loadAdminUsers,
   afterSaleService: loadAgreementPage,
+  afterSalesServiceManage: loadAutoConfigPage,
   afterSalesTemplateManage: loadAutoConfigPage,
   aftersalesManage: loadAftersalesOrders,
   aiAssistant: loadAiAssistant,
@@ -1075,6 +1076,34 @@ function splitMultiValue(value: unknown): unknown[] {
     .map((item) => item.trim())
     .filter(Boolean);
 }
+
+/**
+ * 售后说明（原版商品管理 > 商品售后服务，AfterSalesService.vue）：
+ * 控制商品详情页售后服务选项显隐 + 富文本说明内容，与商品服务
+ * （productServicesManage，服务标签列表）是两个独立页，不互相覆盖。
+ * 商城入口 afterSalesServiceManage 与设置入口 afterSalesTemplateManage
+ * 共用同一份定义、同一组接口，避免两处改同一份数据口径漂移。
+ */
+const afterSalesNotePage: ConfigPageDef = {
+  title: '售后说明',
+  getApi: '/setting/config/afterSalesSettings',
+  saveApi: '/setting/config/saveAfterSales',
+  labels: {
+    showTemplateContent: '是否展示售后说明',
+    templateContent: '售后说明内容',
+  },
+  controls: {
+    showTemplateContent: 'switch',
+    templateContent: 'richtext',
+  },
+  rules: {
+    templateContent: { visibleWhen: { field: 'showTemplateContent', equals: true } },
+  },
+  fieldHelp: {
+    showTemplateContent: '此功能控制商品详情页售后服务选项的显隐',
+    templateContent: '展示在商品详情页售后服务页签的富文本内容，建议填写退换货政策、保修说明等',
+  },
+};
 
 const configPages: Record<string, ConfigPageDef> = {
   storeSettingsManage: {
@@ -1720,27 +1749,8 @@ const configPages: Record<string, ConfigPageDef> = {
     ],
   },
   storeAmapSetting: { title: '地图设置', getApi: '/setting/config/mapSettings', saveApi: '/setting/config/saveMapSettings' },
-  // FIX3-A：售后模板（EP46/47）此前有规格与前端消费、无 admin 设置座位，补独立设置页。
-  afterSalesTemplateManage: {
-    title: '售后模板设置',
-    getApi: '/setting/config/afterSalesSettings',
-    saveApi: '/setting/config/saveAfterSales',
-    labels: {
-      showTemplateContent: '是否展示售后模板',
-      templateContent: '售后模板内容',
-    },
-    controls: {
-      showTemplateContent: 'switch',
-      templateContent: 'richtext',
-    },
-    rules: {
-      templateContent: { visibleWhen: { field: 'showTemplateContent', equals: true } },
-    },
-    fieldHelp: {
-      showTemplateContent: '开启后，商品详情页展示售后服务页签，内容为下方售后模板；关闭则隐藏该页签',
-      templateContent: '展示在商品详情页售后服务页签的富文本内容，建议填写退换货政策、保修说明等',
-    },
-  },
+  afterSalesServiceManage: afterSalesNotePage,
+  afterSalesTemplateManage: afterSalesNotePage,
   personalizedManage: { title: '个性化设置', getApi: '/setting/config/getPersonalizedSetting', saveApi: '/setting/config/savePersonalizedSetting' },
 };
 
@@ -2205,12 +2215,6 @@ export default function App() {
       {page === 'pcLoginDecorateManage' && <PcLoginDecorate />}
       {page === 'customerService0' && <KefuWorkbench />}
       {page === 'kefuHistoryList' && <KefuHistory />}
-      {page === 'afterSalesServiceManage' && (
-        <div style={{ padding: 40, textAlign: 'center' }}>
-          <div style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>商品售后服务管理</div>
-          <div style={{ color: '#888' }}>该模块能力已由统一商品服务管理 (productServicesManage) 全面覆盖。</div>
-        </div>
-      )}
       {page === 'shopWithdrawApplyManage' && <ShopWithdrawApplies />}
       {page === 'vendorWithdrawApplyManage' && <VendorWithdrawApplies />}
       {page === 'vendorStatementDownload' && <VendorStatementDownload />}

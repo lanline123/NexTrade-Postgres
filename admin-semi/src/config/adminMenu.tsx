@@ -276,7 +276,7 @@ export const navGroups: NavGroup[] = [
           },
           {
             "key": "afterSalesServiceManage",
-            "label": "商品售后服务"
+            "label": "售后说明"
           }
         ]
       },
@@ -1592,7 +1592,7 @@ export const navGroups: NavGroup[] = [
           },
           {
             "key": "afterSalesTemplateManage",
-            "label": "售后模板设置"
+            "label": "售后说明"
           },
           {
             "key": "baseReceiptManage",
@@ -2014,7 +2014,7 @@ export const pageTitles: Record<string, string> = {
   "commentManage": "商品评价",
   "productAttributesTplManage": "属性模板",
   "productServicesManage": "商品服务",
-  "afterSalesServiceManage": "商品售后服务",
+  "afterSalesServiceManage": "售后说明",
   "productBatchExportManage": "批量导出",
   "productBatchAddManage": "批量上传",
   "productBatchEditManage": "批量修改",
@@ -2209,7 +2209,7 @@ export const pageTitles: Record<string, string> = {
   "baseProductManage": "商品设置",
   "baseShoppingManage": "交易设置",
   "baseOrderManage": "订单设置",
-  "afterSalesTemplateManage": "售后模板设置",
+  "afterSalesTemplateManage": "售后说明",
   "baseReceiptManage": "小票打印",
   "personalizedManage": "个性化设置",
   "priceDisplaySettings": "价格显示",
