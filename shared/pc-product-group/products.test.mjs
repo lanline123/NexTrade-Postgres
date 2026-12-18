@@ -32,3 +32,13 @@ test('未绑定分组和空清单不发请求', () => {
   assert.equal(productGroupTabQuery({ productList: [] }, 4), null);
   assert.equal(productGroupTabQuery(undefined, 4), null);
 });
+
+test('按分类/按标签动态取数，忽略手选清单', () => {
+  const rows = [{ productId: 1 }];
+  assert.equal(productGroupTabQuery({ sourceType: 'category', productCategoryId: 9, productIds: [2] }, 4), 'page=1&size=12&categoryId=9');
+  assert.equal(productGroupTabQuery({ sourceType: 'category' }, 4), null);
+  assert.equal(productGroupTabQuery({ sourceType: 'tag', productTag: 'hot' }, 5), 'page=1&size=15&introType=hot');
+  assert.equal(productGroupTabQuery({ sourceType: 'tag' }, 5), 'page=1&size=15&introType=best');
+  assert.deepEqual(selectedIds({ sourceType: 'category', productIds: [2] }), []);
+  assert.deepEqual(orderedProducts({ sourceType: 'tag', productIds: [2] }, rows), rows);
+});

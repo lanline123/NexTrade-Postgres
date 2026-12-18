@@ -7,6 +7,7 @@ import ProductPickGrid, { mergePickedItems } from '../../../../components/Produc
 import ProductPickerModal from '../../../../components/ProductPickerModal';
 import { useI18n } from '../../../../i18n';
 import { ChoiceGroup } from '../../../decorateEditorH5/shared/ChoiceGroup';
+import { ProductCategoryField, ProductTagField } from '../../../../components/decorate/ProductSourceSelect';
 import './groupProductSection.css';
 
 type Data = Record<string, any>;
@@ -15,6 +16,8 @@ export type GroupPicker = (group: Data, excluded: number[], confirm: (patch: Dat
 const sources = [
   { value: 'products', label: '手动选品', icon: <IconShoppingBagStroked /> },
   { value: 'productGroup', label: '商品分组', icon: <IconFolderStroked /> },
+  { value: 'category', label: '按分类', icon: <IconFolderStroked /> },
+  { value: 'tag', label: '按标签', icon: <IconShoppingBagStroked /> },
   { value: 'all', label: '全部商品', icon: <IconGridStroked /> },
 ];
 
@@ -47,7 +50,17 @@ export default function GroupProductSection({ group, data, excluded, update, gro
     )}>
       <div className="pg-source">
         <ChoiceGroup label="商品来源" options={sources} value={source} onChange={changeSource} render={item => item.icon} />
-        {manual && ids.length > 0 ? (
+        {source === 'category' ? (
+          <>
+            <ProductCategoryField value={group} showNumber={false} onChange={update} />
+            <small>{limit}</small>
+          </>
+        ) : source === 'tag' ? (
+          <>
+            <ProductTagField value={group} showNumber={false} onChange={update} />
+            <small>{limit}</small>
+          </>
+        ) : manual && ids.length > 0 ? (
           <ProductPickGrid showShop ids={ids} items={group.productList}
             onChange={(productIds, productList) => update({ productIds, productList })} />
         ) : source === 'all' ? (
@@ -69,7 +82,7 @@ export default function GroupProductSection({ group, data, excluded, update, gro
           <button type="button" className="pg-source-pick" onClick={() => setOpen(true)}>
             <IconPlus />
             <span className="pg-source-label">{manual ? t('选择商品') : t('选择商品分组')}
-              <small>{manual ? t('支持按分类筛选、搜索和多选') : limit}</small>
+              <small>{manual ? t('支持搜索和多选') : limit}</small>
             </span>
             <IconChevronRight />
           </button>

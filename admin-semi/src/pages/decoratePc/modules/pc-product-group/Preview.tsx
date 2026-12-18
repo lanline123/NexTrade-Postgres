@@ -27,7 +27,7 @@ interface ProductItem extends ProductShop {
 
 interface ProductGroupItem {
   id?: string | number;
-  sourceType?: 'products' | 'productGroup' | 'all';
+  sourceType?: 'products' | 'productGroup' | 'category' | 'tag' | 'all';
   productGroupId?: string | number;
   productIds?: number[];
   title?: string;
@@ -162,6 +162,7 @@ export default function PcProductGroupPreview({ data, selection }: { data: AnyRe
 
   const emptyText = !group ? t('请添加分组')
     : group.sourceType === 'productGroup' && !query ? t('请选择商品分组')
+    : group.sourceType === 'category' && !query ? t('请选择商品分类')
     : !query ? t('请在右侧选择商品')
     : loading ? t('加载中…')
     : result?.failed ? t('商品加载失败') : t('暂无商品');

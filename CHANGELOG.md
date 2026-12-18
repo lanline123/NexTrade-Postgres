@@ -1,3 +1,9 @@
+## 2026-12-18 商品分组模块补按分类/按标签选品，抽共享组件【原版有·我方改口径】
+
+- 用户报：商品分组模块「选择商品」缺少「按分类」「按标签」，参照分类商品-简约补齐并抽共享模块。原版分类商品-简约商品设置有选商品/按分类/按标签/全部商品四种来源；商品分组此前只有手动选品/商品分组/全部商品。
+- 抽共享组件 `components/decorate/ProductSourceSelect.tsx`：分类树抽屉 CategoryPickerDrawer、useCategoryTree、findCategoryPath 自 PcDecorateEditor 迁出，新增 ProductCategoryField/ProductTagField/ProductNumberField；分类商品-简约等模块的商品设置与商品分组共用同一实现，数据契约 productCategoryId/productTag/productNumber 不变。
+- 商品分组每组新增 sourceType=category/tag：分类走分类树抽屉（存 productCategoryId+名称），标签走精品推荐/上新品/热销（productTag，默认 best），数量按列数×3 与商品分组/全部商品同口径。共享取数 shared/pc-product-group/products.ts 同步扩展，编辑器预览、PC、pc2 三端共用同一查询（categoryId / introType），单测补按分类/按标签用例。未部署。
+
 ## 2026-12-18 PC 编辑器分组轮播 Banner 图片右侧多余距离修复【原版有】
 
 - 用户报：分组轮播 banner 在 PC 编辑器中图片右侧距离模块最右侧存在一些距离，PC 首页显示不存在。排查：编辑器预览每张 slide 都带 paddingRight:30px（含每页最后一张），右缘多出 30px；PC 前台 GroupBanner 是 item 宽 calc((100%-(perView-1)*30px)/perView) + item 间 gap 30，最后一张贴齐。
