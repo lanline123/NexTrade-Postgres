@@ -1,0 +1,5 @@
+/* 价格小数 .XX 与万/亿/K/M/B/起后缀：对齐商品分组基准，固定 14px/400（整数随宿主价格字号） */
+.dec-pc-price-dec {
+  font-size: 14px;
+  font-weight: 400;
+}

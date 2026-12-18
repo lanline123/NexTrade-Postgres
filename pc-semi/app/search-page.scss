@@ -1450,10 +1450,20 @@
                           font-size: 12px;
                           margin-bottom: -2px;
                       }
+                      /* 价格小数/万等后缀对齐商品分组：固定 14px/400 */
+                      .decimal,
+                      .decimals,
+                      .suffix,
+                      .price-dec,
+                      .price-suffix {
+                          font-size: 14px;
+                          font-weight: 400;
+                      }
                   }
                   .name {
-                      height: 40px;
-                      line-height: 20px;
+                      /* 标题 2 行对齐商品分组：line-height 1.5 倍 + 定高占满 2 行 */
+                      height: 3em;
+                      line-height: 1.5;
                       word-break: break-all;
                       display: -webkit-box;
                       -webkit-line-clamp: 2;
@@ -1689,7 +1699,9 @@
 
           .pro_name {
               font-size: 16px;
-              line-height: 22px;
+              /* 标题 2 行对齐商品分组：line-height 1.5 倍 + min-height 占满 2 行，默认即占位 */
+              line-height: 1.5;
+              min-height: 3em;
               word-break: break-word;
               text-overflow: ellipsis;
               overflow: hidden;
@@ -1700,11 +1712,23 @@
               color: #19191b;
 
               &--fixed-two-lines {
-                  min-height: calc(22px * 2);
+                  min-height: 3em;
               }
           }
 
           .desc-wrap {
+              /* 描述行占位（对齐商品分组）：无描述留空行，卡片等高 */
+              min-height: 18px;
+
+              .brief,
+              .desc {
+                  height: 18px;
+                  line-height: 18px;
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                  white-space: nowrap;
+              }
+
               .virtual-sales {
                   margin-top: 10px;
                   font-size: 14px;
@@ -1725,6 +1749,18 @@
               justify-content: space-between;
               align-items: center;
               margin-top: 6px;
+
+              /* 价格小数/万/亿/K/M/B/起后缀对齐商品分组：固定 14px/400（原后缀随整数 22px 粗体） */
+              .decimal,
+              .decimals,
+              .suffix,
+              .unit,
+              .wan,
+              .price-dec,
+              .price-suffix {
+                  font-size: 14px !important;
+                  font-weight: 400 !important;
+              }
 
               .buy {
                   .buy-btn {
@@ -1791,7 +1827,9 @@
               flex-wrap: wrap;
               gap: 8px;
               margin-top: 12px;
-              min-height: 18px;
+              /* 活动标签独立行对齐商品分组：定高 18px 占位，多标签溢出裁切不撑高 */
+              height: 18px;
+              overflow: hidden;
 
               .activity-tag {
                   font-size: 12px;

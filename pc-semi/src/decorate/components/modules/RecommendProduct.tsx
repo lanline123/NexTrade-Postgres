@@ -3,11 +3,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { apiGet, apiPost } from '@/lib/client-api';
-import { formatDisplayPrice, splitDisplayPrice } from '@/lib/currency';
 import { resolveInquiryState, withInquiryParam } from '@/lib/inquiry';
 import { cardGateCopy, hasAccessToken, usePriceAccess } from '@/lib/price-gate';
 import { useTranslation } from 'react-i18next';
-import { DecModuleTitle, buyProduct, chunk, normalizeLegacyTitle, productDetailHref, productSoldOut, px } from './shared';
+import { CardPriceText, DecModuleTitle, buyProduct, chunk, normalizeLegacyTitle, productDetailHref, productSoldOut, px } from './shared';
 import type { ModuleProps, ProductItem } from './shared';
 
 export const ALGO_SOURCE_WEIGHT = { purchased: 3, cart: 2, favorite: 2, history: 1 } as const;
@@ -448,12 +447,14 @@ const showPrice = Number((module as any).showProductPrice ?? 1) === 1;
                         : resolveInquiryState(product) === 'partial'
                           ? (
                             <>
-                              {formatDisplayPrice(product.minPricedPrice ?? product.productPrice)}
-                              {' 起'}
+                              {/* 价格对齐商品分组：￥/整数沿用 util/num（20px），小数/万/起固定 14px/400 */}
+                              <CardPriceText value={product.minPricedPrice ?? product.productPrice} extraSuffix=" 起" symbolClassName="util" integerClassName="num" decClassName="decimals" />
                               <span className="dec-recommend-product__inquiry-note">部分型号询价</span>
                             </>
                           )
-                          : formatDisplayPrice(product.productPrice)}
+                          : (
+                            <CardPriceText value={product.productPrice} symbolClassName="util" integerClassName="num" decClassName="decimals" />
+                          )}
                   </div>
                 ) : null}
               </div>

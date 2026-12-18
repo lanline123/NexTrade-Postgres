@@ -145,6 +145,8 @@
   overflow: hidden;
   font-size: 14px;
   line-height: 19px;
+  /* 标题一行定高占位：空/短标题不塌，卡片等高（对齐商品分组） */
+  height: 19px;
   text-overflow: ellipsis;
 }
 
@@ -153,6 +155,8 @@
   overflow: hidden;
   font-size: 13px;
   line-height: 18px;
+  /* 描述定高占位：无描述留空行不塌，卡片等高（对齐商品分组） */
+  height: 18px;
   text-overflow: ellipsis;
   opacity: 0.5;
 }

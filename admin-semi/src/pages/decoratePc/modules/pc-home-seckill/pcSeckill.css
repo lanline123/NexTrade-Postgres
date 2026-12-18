@@ -184,6 +184,11 @@
   background-color: var(--main-bg, #ee0a24);
 }
 
+/* 活动标签行占位：同列有卡带优惠标签时，无标签卡留同高空行保等高 */
+.pc-seckill__discount--empty {
+  visibility: hidden;
+}
+
 .pc-seckill__name {
   height: 20px;
   margin-top: 5px;
@@ -224,8 +229,9 @@
 }
 
 .pc-seckill__price-dec {
-  font-size: 16px;
-  font-weight: 700;
+  /* 价格小数 .XX 对齐商品分组：固定 14px/400 */
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .pc-seckill__buy {

@@ -1,11 +1,10 @@
 'use client';
 
 import { urlFormat } from '@/lib/link';
-import FormatPrice from '@/components/FormatPrice';
 import { useTranslation } from 'react-i18next';
 import { ShopProductCard, useProductStyleMap } from '@/components/product/ShopProductCard';
 import { ContractSpecialSwiper } from './ContractSpecialSwiper';
-import { picSrc, useDecorateProductList } from './shared';
+import { CardPriceText, picSrc, useDecorateProductList } from './shared';
 import { catProductWideConfig } from '../../prefetch-shared';
 import type { ModuleProps } from './shared';
 
@@ -164,7 +163,10 @@ export function ContractCatProductWide({ module, initialData }: ModuleProps) {
                           {item.saleMode || item.productSaleMode ? <span>|</span> : null}
                           {item.productName}
                         </p>
-                        <FormatPrice className="pro_price" value={item.productPrice} />
+                        {/* 排行异形小卡价格本身 12px：小数/后缀同 12px/400，不大于整数 */}
+                        <span className="pro_price">
+                          <CardPriceText value={item.productPrice} decSize={12} />
+                        </span>
                       </div>
                     </a>
                   </li>

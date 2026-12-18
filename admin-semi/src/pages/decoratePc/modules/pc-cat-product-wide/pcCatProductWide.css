@@ -350,12 +350,13 @@
 }
 
 .dec-pc-cat-wide__rank-name {
-  height: 40px;
+  /* 标题两行对齐商品分组：line-height 1.5 倍 + 定高占满 2 行（3em），短标题不塌 */
+  height: 3em;
   margin: 0;
   overflow: hidden;
   color: #333;
   font-size: 12px;
-  line-height: 20px;
+  line-height: 1.5;
 }
 
 .dec-pc-cat-wide__presale {

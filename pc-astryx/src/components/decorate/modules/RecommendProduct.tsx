@@ -14,9 +14,9 @@ import Link from 'next/link';
 import { apiGet } from '@/lib/api';
 import {
   DecModuleTitle,
+  FormatPrice,
   buyProduct,
   cardGateCopy,
-  formatDisplayPrice,
   productDetailHref,
   productSoldOut,
   px,
@@ -436,11 +436,12 @@ export function RecommendProduct({ module, initialData }: ModuleProps) {
                     gate.text
                   ) : resolveInquiryState(product) === 'partial' ? (
                     <>
-                      {formatDisplayPrice(product.minPricedPrice ?? product.productPrice)} 起
+                      {/* 整数随 22px 价格字号，小数/后缀/「起」固定 14px/400（同商品分组） */}
+                      <FormatPrice value={product.minPricedPrice ?? product.productPrice} suffix=" 起" />
                       <span className="pc2dec-inquiry-note">部分型号询价</span>
                     </>
                   ) : (
-                    formatDisplayPrice(product.productPrice)
+                    <FormatPrice value={product.productPrice} />
                   )}
                 </div>
               ) : null}

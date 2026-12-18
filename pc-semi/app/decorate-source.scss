@@ -2873,10 +2873,16 @@
         font-weight: 600;
     }
 
-    .util,
-    .decimal {
+    .util {
         color: #1a1a1a;
         font-size: 16px;
+    }
+
+    /* 价格小数/后缀对齐商品分组：固定 14px/400（￥保持 16px） */
+    .decimal {
+        color: #1a1a1a;
+        font-size: 14px;
+        font-weight: 400;
     }
 }
 
@@ -3163,10 +3169,16 @@
                 font-weight: 600;
             }
 
-            .util,
-            .decimal {
+            .util {
                 color: #1a1a1a;
                 font-size: 16px;
+            }
+
+            /* 价格小数/后缀对齐商品分组：固定 14px/400（￥保持 16px） */
+            .decimal {
+                color: #1a1a1a;
+                font-size: 14px;
+                font-weight: 400;
             }
         }
 
@@ -3306,8 +3318,9 @@
 }
 
 .ad-goods_name_row__2 {
+    /* 秒杀标题 2 行对齐商品分组：16px * 1.5 行距 + 定高占满 2 行（原 40/20） */
     .mod_seckill .seckill_list .seckill-item__name {
-        height: 40px;
+        height: 48px;
         white-space: normal;
         display: -webkit-box;
         display: -moz-box;
@@ -3316,11 +3329,11 @@
         line-clamp: 2;
         -webkit-box-orient: vertical;
         -moz-box-orient: vertical;
-        line-height: 20px;
+        line-height: 24px;
     }
 
     .goods-ad-warp .goods-ad-item .item-info .item-name.seckill-item__name {
-        height: 40px;
+        height: 48px;
         white-space: normal;
         display: -webkit-box;
         display: -moz-box;
@@ -3329,10 +3342,10 @@
         line-clamp: 2;
         -webkit-box-orient: vertical;
         -moz-box-orient: vertical;
-        line-height: 20px;
+        line-height: 24px;
 
         .item-name-a {
-            height: 40px;
+            height: 48px;
             white-space: normal;
             display: -webkit-box;
             display: -moz-box;
@@ -3341,7 +3354,7 @@
             line-clamp: 2;
             -webkit-box-orient: vertical;
             -moz-box-orient: vertical;
-            line-height: 20px;
+            line-height: 24px;
             overflow: hidden;
         }
     }
@@ -4037,10 +4050,15 @@
         font-size: 26px;
         font-weight: 700;
     }
-    .util,
-    .decimal {
+    .util {
         color: var(--main-bg);
         font-size: 16px;
+    }
+    /* 价格小数/后缀对齐商品分组：固定 14px/400（￥保持 16px） */
+    .decimal {
+        color: var(--main-bg);
+        font-size: 14px;
+        font-weight: 400;
     }
 }
 
@@ -4214,7 +4232,8 @@
     }
 }
 .ad-goods_name_row__2 .mod_groupon .groupon_list .groupon-item__name {
-    min-height: 56px;
+    /* 标题 2 行对齐商品分组：16px * 1.5 行距 + 定高占满 2 行（原 56/28 破等高口径） */
+    min-height: 48px;
     .product-name-text {
         white-space: normal;
         display: -webkit-box;
@@ -4224,8 +4243,8 @@
         line-clamp: 2;
         -webkit-box-orient: vertical;
         -moz-box-orient: vertical;
-        line-height: 28px;
-        height: 56px;
+        line-height: 24px;
+        height: 48px;
         overflow: hidden;
         text-overflow: ellipsis;
         word-break: break-word;
@@ -4299,9 +4318,11 @@
         color: var(--main-bg);
         font-size: 16px;
     }
+    /* 价格小数/后缀对齐商品分组：固定 14px/400（￥保持 16px） */
     .decimal {
         color: var(--main-bg);
-        font-size: 16px;
+        font-size: 14px;
+        font-weight: 400;
     }
 }
 
@@ -4531,6 +4552,9 @@
     line-clamp: 2;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+    /* 标题 2 行对齐商品分组：line-height 1.5 倍 + min-height 占满 2 行 */
+    line-height: 1.5;
+    min-height: 3em;
 }
 
 /* 让“人团”标签保持原来有背景的视觉（但布局使用 product-name-text::before） */
@@ -4717,7 +4741,8 @@
     }
 }
 .ad-goods_name_row__2 .goods-ad-warp .goods-ad-item .groupon-item__name {
-    min-height: 56px;
+    /* 标题 2 行对齐商品分组：16px * 1.5 行距 + 定高占满 2 行（原 56/28 破等高口径） */
+    min-height: 48px;
     .product-name-text {
         white-space: normal;
         display: -webkit-box;
@@ -4727,8 +4752,8 @@
         line-clamp: 2;
         -webkit-box-orient: vertical;
         -moz-box-orient: vertical;
-        line-height: 28px;
-        height: 56px;
+        line-height: 24px;
+        height: 48px;
         overflow: hidden;
         text-overflow: ellipsis;
         word-break: break-word;
@@ -6340,7 +6365,8 @@
 
     &__name {
         position: relative;
-        height: 40px;
+        /* 标题 2 行对齐商品分组：14px * 1.5 行距 + 定高占满 2 行 */
+        height: 42px;
         margin-top: 5px;
         padding: 0 12px;
         overflow: hidden;
@@ -6351,7 +6377,7 @@
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         font-size: 14px;
-        line-height: 20px;
+        line-height: 1.5;
         color: #666;
         transition: all 0.5s ease;
     }
@@ -6389,12 +6415,16 @@
         }
 
         .util {
+            /* ￥保持原 FormatPrice util 口径 12px/400 */
+            font-size: 12px;
+            font-weight: 400;
             margin-bottom: -5px;
         }
 
+        /* 价格小数/后缀对齐商品分组：固定 14px/400 */
         .decimals {
-            font-size: 12px;
-            font-weight: bold;
+            font-size: 14px;
+            font-weight: 400;
         }
     }
 
@@ -7911,9 +7941,10 @@
 }
 
 .mod_index_floor .hot_con .rank_detail .pro_name {
-    height: 40px;
+    /* 标题 2 行对齐商品分组：line-height 1.5 倍 + min-height 占满 2 行，短标题不塌 */
+    min-height: 3em;
     overflow: hidden;
-    line-height: 20px;
+    line-height: 1.5;
 }
 
 .presale-text {
@@ -7924,6 +7955,8 @@
 
 .mod_index_floor .hot_con .rank_detail .pro_price {
     margin-top: 5px;
+    /* 排行异形小卡价格本身 12px（原 FormatPrice 默认 .price 12px），小数/后缀同 12px/400 */
+    font-size: 12px;
     color: var(--general);
 }
 }
@@ -8342,12 +8375,16 @@ position: relative;
                 .name {
                     font-size: 14px;
                     line-height: 19px;
+                    /* 标题 1 行定高占位（对齐商品分组）：短/空标题不塌行 */
+                    height: 19px;
                     overflow: hidden;
                     text-overflow: ellipsis;
                 }
                 .desc {
                     font-size: 13px;
                     line-height: 18px;
+                    /* 描述开启即占位（对齐商品分组）：无描述留空行定高 18px，卡片等高 */
+                    height: 18px;
                     margin-top: 4px;
                     opacity: 0.5;
                     overflow: hidden;
@@ -8362,6 +8399,11 @@ position: relative;
                         font-size: 16px;
                         line-height: 21px;
                         font-weight: 700;
+                        /* ￥保持原 FormatPrice util 口径 12px/400 */
+                        .util {
+                            font-size: 12px;
+                            font-weight: 400;
+                        }
                     }
                     .oldprice {
                         font-size: 12px;
@@ -8499,10 +8541,11 @@ position: relative;
 }
 .pc-home .mod_you_like .you_like_list .pro_name {
     position: relative;
-    height: 40px;
+    /* 标题 2 行对齐商品分组：14px * 1.5 行距 + 定高占满 2 行 */
+    height: 42px;
     overflow: hidden;
     margin-top: 5px;
-    line-height: 20px;
+    line-height: 1.5;
     text-align: left;
     -webkit-transition: all 0.5s ease;
     -o-transition: all 0.5s ease;
@@ -8542,12 +8585,16 @@ position: relative;
     }
 
     .util {
+        /* ￥保持原 FormatPrice util 口径 12px/400 */
+        font-size: 12px;
+        font-weight: 400;
         margin-bottom: -5px;
     }
 
+    /* 价格小数/后缀对齐商品分组：固定 14px/400 */
     .decimals {
-        font-size: 12px;
-        font-weight: bold;
+        font-size: 14px;
+        font-weight: 400;
     }
 }
 .pc-home .mod_you_like .you_like_list .operate_area {

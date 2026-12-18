@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, SyntheticEvent } from 'react';
 import { apiGet } from '../../../../api';
 import ModuleTitlePreview from '../../previews/shared/ModuleTitlePreview';
+import { PcPriceText } from '../../previews/shared/PcPriceText';
 import './pcRecommendProduct.css';
 
 import i18nInstance, { useI18n } from '../../../../i18n';
@@ -364,7 +365,7 @@ export default function PcRecommendProductPreview({ data }: { data: Record<strin
                       </div>
                     ) : null}
                     {showPrice ? (
-                      <div className="dec-pc-recommend-product__price">{formatPrice(getPrice(item))}</div>
+                      <div className="dec-pc-recommend-product__price"><PcPriceText text={formatPrice(getPrice(item))} /></div>
                     ) : null}
                   </div>
                   <div className="dec-pc-recommend-product__operate">

@@ -16,6 +16,7 @@ import { apiGet } from '../../../../api';
 import { usePreviewDemoProducts } from '../../../../components/demoProductFill';
 import ModuleTitlePreview from '../../previews/shared/ModuleTitlePreview';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle, type PcResolvedBuyBtn } from '../../previews/shared/PcBuyButton';
+import { PcPriceText } from '../../previews/shared/PcPriceText';
 import './pcGroupon.css';
 
 import { useI18n } from '../../../../i18n';
@@ -232,7 +233,7 @@ function GrouponCard({
         (isCardStyle1 ? (
           <div className="pc-groupon-card__price-box" style={{ marginTop: 18 }}>
             <div className="pc-groupon-card__price-box-main">
-              <span className="pc-groupon-card__price-current">¥{groupPrice}</span>
+              <span className="pc-groupon-card__price-current"><PcPriceText text={`¥${groupPrice}`} /></span>
               <div className="pc-groupon-card__price-origin">¥{originPrice}</div>
             </div>
             <div className="pc-groupon-card__pin">{t('拼')}</div>
@@ -240,7 +241,7 @@ function GrouponCard({
         ) : (
           <div className="pc-groupon-card__price-row" style={{ flexDirection: textAlign === 1 ? 'row' : 'column' }}>
             <div className="pc-groupon-card__price-row-main">
-              <span className="pc-groupon-card__price-main">¥{groupPrice}</span>
+              <span className="pc-groupon-card__price-main"><PcPriceText text={`¥${groupPrice}`} /></span>
               <span className="pc-groupon-card__price-line">¥{originPrice}</span>
             </div>
             <div className="pc-groupon-card__buy">

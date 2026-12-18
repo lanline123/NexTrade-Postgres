@@ -116,9 +116,10 @@
 
 .mod_you_like .you_like_list .pro_name {
   position: relative;
-  height: 40px;
+  /* 标题两行对齐商品分组：line-height 1.5 倍 + 定高占满 2 行（3em），短标题不塌 */
+  height: 3em;
   margin-top: 5px;
-  line-height: 20px;
+  line-height: 1.5;
   text-align: left;
   transition: all 0.5s ease;
   color: #666;
@@ -154,8 +155,9 @@
 }
 
 .mod_you_like .you_like_list .pro_price .decimals {
-  font-size: 12px;
-  font-weight: bold;
+  /* 价格小数 .XX 对齐商品分组：固定 14px/400 */
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .mod_you_like .you_like_list .operate_area {

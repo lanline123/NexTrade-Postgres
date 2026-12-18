@@ -6,7 +6,7 @@ import Link from 'next/link';
 import FormatPrice from '@/components/FormatPrice';
 import { useTranslation } from 'react-i18next';
 import { BuyButtonVisual, buyBtnClassName, resolveBuyBtnStyle } from '../BuyButton';
-import { DecModuleTitle, SwiperNav, buyProduct, normalizeLegacyTitle, productSoldOut, px, decorateGoodsItemWidth } from './shared';
+import { CardPriceText, DecModuleTitle, SwiperNav, buyProduct, normalizeLegacyTitle, productSoldOut, px, decorateGoodsItemWidth } from './shared';
 import type { ModuleProps } from './shared';
 
 export function Seckill({ module, initialData }: ModuleProps) {
@@ -148,7 +148,10 @@ export function Seckill({ module, initialData }: ModuleProps) {
                             <div className="item-action seckill-item__price">
                               <div className="price-stack">
                                 <div className="item-price">
-                                  <FormatPrice className="price-miaosha" value={product.seckillPrice ?? product.productPrice} />
+                                  {/* 价格对齐商品分组：￥/整数沿用 util/num 现有字号，小数/后缀固定 14px/400 */}
+                                  <span className="price-miaosha">
+                                    <CardPriceText value={product.seckillPrice ?? product.productPrice} symbolClassName="util" integerClassName="num" decClassName="decimal" />
+                                  </span>
                                 </div>
                                 {Number(product.productPrice || product.marketPrice) > 0 ? (
                                   <FormatPrice className="price-origin" value={product.productPrice ?? product.marketPrice} displayPrice />

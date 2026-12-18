@@ -13,8 +13,8 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { getToken } from '@/lib/api';
 import {
+  FormatPrice,
   cardGateCopy,
-  formatDisplayPrice,
   openLink,
   picSrc,
   productDetailHref,
@@ -333,16 +333,20 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                   </div>
                   {card.showPrice !== 0 ? (
                     <div className="pc2dec-hero__card-price">
-                      {inqState === 'all'
-                        ? '询价'
-                        : gateCopy
-                          ? gateCopy.text
-                          : inqState === 'partial'
-                            ? `${formatDisplayPrice(product.minPricedPrice ?? product.productPrice ?? product.price)} 起`
-                            : formatDisplayPrice(product.productPrice ?? product.price)}
+                      {inqState === 'all' ? (
+                        '询价'
+                      ) : gateCopy ? (
+                        gateCopy.text
+                      ) : inqState === 'partial' ? (
+                        /* 小数/后缀/「起」固定 14px/400；color inherit 保 style.priceColor 自定义价色 */
+                        <FormatPrice value={product.minPricedPrice ?? product.productPrice ?? product.price} suffix=" 起" style={{ color: 'inherit' }} />
+                      ) : (
+                        <FormatPrice value={product.productPrice ?? product.price} style={{ color: 'inherit' }} />
+                      )}
+                      {/* 询价注与商品/分组同为价格行内注，不再独占一行破等高 */}
+                      {inqState === 'partial' ? <span className="pc2dec-inquiry-note">部分型号询价</span> : null}
                     </div>
                   ) : null}
-                  {inqState === 'partial' && card.showPrice !== 0 ? <div className="pc2dec-inquiry-note">部分型号询价</div> : null}
                 </div>
               );
             })

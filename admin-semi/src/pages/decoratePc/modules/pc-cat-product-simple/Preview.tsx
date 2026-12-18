@@ -28,6 +28,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiGet } from '../../../../api';
 import { useI18n } from '../../../../i18n';
+import { PcPriceText } from '../../previews/shared/PcPriceText';
 import './pcCatProductSimple.css';
 
 type AnyRecord = Record<string, any>;
@@ -331,7 +332,7 @@ export default function PcCatProductSimplePreview({ data }: { data: Record<strin
                     <div className="dec-pc-cat-simple__name">{item.productName || ''}</div>
                     <div className="dec-pc-cat-simple__desc">{item.productBrief ?? item.brief ?? ''}</div>
                     <div className="dec-pc-cat-simple__price-box">
-                      <div className="dec-pc-cat-simple__newprice">{formatPrice(item.productPrice, symbol)}</div>
+                      <div className="dec-pc-cat-simple__newprice"><PcPriceText text={formatPrice(item.productPrice, symbol)} /></div>
                       {item.marketPrice && Number(item.marketPrice) > 0 ? (
                         <div className="dec-pc-cat-simple__oldprice">{formatDisplayPrice(item.marketPrice, priceCfg)}</div>
                       ) : null}

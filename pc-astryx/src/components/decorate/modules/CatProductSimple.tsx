@@ -56,7 +56,10 @@ export function CatProductSimple({ module, initialData }: ModuleProps) {
                 <img src={picSrc(item)} alt={item.productName || ''} />
               </div>
               <div className="pc2dec-simple__name">{item.productName}</div>
-              <div className="pc2dec-simple__desc">{item.productBrief ?? ''}</div>
+              {/* 描述定高占位：无描述留空行（同商品模块 brief 口径，productBrief 优先、brief 回退） */}
+              <div className="pc2dec-simple__desc" aria-hidden={!(item.productBrief || item.brief) ? true : undefined}>
+                {item.productBrief || item.brief || ''}
+              </div>
               <div className="pc2dec-simple__price-box">
                 <FormatPrice value={item.productPrice} fontSize="16px" />
                 {item.marketPrice && Number(item.marketPrice) > 0 ? <FormatPrice value={item.marketPrice} displayPrice /> : null}

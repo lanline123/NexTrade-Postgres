@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { formatDisplayPrice, splitDisplayPrice } from '@/lib/currency';
 import { resolveInquiryState, withInquiryParam } from '@/lib/inquiry';
 import { cardGateCopy, hasAccessToken, usePriceAccess } from '@/lib/price-gate';
 import { useAuthGate } from '@/lib/auth-gate';
@@ -12,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { PREMIUM_MEMBER_ENTRY_DATA_URI } from '@/decorate/assets/premiumMemberEntry';
 import { DEFAULT_AVATAR_DATA_URI } from '@/decorate/assets/defaultAvatar';
 import { Coupon } from './Coupon';
-import { openLink, picSrc, productDetailHref, px, resolveCatNodeHref, subCataFixedStyle, useCarousel, useDecorateProductList, useHeroCatItems, useSwipeDrag, useUserProfile, themeAwareColor, themeAwareBadgeColor } from './shared';
+import { CardPriceText, openLink, picSrc, productDetailHref, px, resolveCatNodeHref, subCataFixedStyle, useCarousel, useDecorateProductList, useHeroCatItems, useSwipeDrag, useUserProfile, themeAwareColor, themeAwareBadgeColor } from './shared';
 import type { HeroCatItem, ModuleProps } from './shared';
 
 export const HERO_GRADIENT_DIR = { upDown: 'to bottom', leftRight: 'to right', diagonal: 'to bottom right' } as Record<string, string>;
@@ -375,13 +374,16 @@ export function HomeHero({ module, initialData }: ModuleProps) {
             </div>
             {card.showPrice !== 0 ? (
               <div className="dec-pc-home-hero__card-price">
-                {inqState === 'all'
-                  ? '询价'
-                  : gateCopy
-                    ? gateCopy.text
-                    : inqState === 'partial'
-                      ? `${formatDisplayPrice(product.minPricedPrice ?? product.productPrice ?? product.price)} 起`
-                      : formatDisplayPrice(product.productPrice ?? product.price)}
+                {inqState === 'all' ? (
+                  '询价'
+                ) : gateCopy ? (
+                  gateCopy.text
+                ) : inqState === 'partial' ? (
+                  /* 通栏异形小卡价格本身 12px/400：小数/万/起同 12px/400，不大于整数 */
+                  <CardPriceText value={product.minPricedPrice ?? product.productPrice ?? product.price} extraSuffix=" 起" decSize={12} />
+                ) : (
+                  <CardPriceText value={product.productPrice ?? product.price} decSize={12} />
+                )}
               </div>
             ) : null}
             {inqState === 'partial' && card.showPrice !== 0 ? <div className="dec-pc-home-hero__card-inquiry-note">部分型号询价</div> : null}

@@ -170,7 +170,8 @@ export function Groupon({ module, initialData }: ModuleProps) {
                   isCardStyle1 ? (
                     <div className="pc2dec-goods__price-row">
                       <div className="pc2dec-goods__price-stack">
-                        <span className="pc2dec-price">{formatDisplayPrice(item.minGrouponPrice ?? item.grouponPrice)}</span>
+                        {/* 卡式 1 与普通式同走 FormatPrice：小数/后缀固定 14px/400 */}
+                        <FormatPrice value={item.minGrouponPrice ?? item.grouponPrice} />
                         <s className="pc2dec-price-origin">{formatDisplayPrice(item.productPrice)}</s>
                       </div>
                       <span style={{ color: '#e1251b', fontWeight: 700 }}>拼</span>

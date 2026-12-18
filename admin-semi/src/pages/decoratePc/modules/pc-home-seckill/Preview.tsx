@@ -185,6 +185,14 @@ export default function PcSeckillPreview({ data }: { data: Record<string, any> }
   };
   const goodsGap = Number(config.goodsGap) || 10;
   const innerPadding = Number(frame.leftAndRightPadding) || 0;
+  /* 等高占位判定：同列任一卡有优惠标签/划线价行时，无该行的卡留同高空行（全无则不占位） */
+  const shownRows = displayRows.slice(0, 15);
+  const hasAnyDiscount = shownRows.some((p) => {
+    const cur = Number(p.seckillPrice ?? p.productPrice ?? 0);
+    const orig = Number(p.productPrice ?? p.marketPrice ?? 0);
+    return orig > 0 && cur < orig;
+  });
+  const hasAnyOrigin = shownRows.some((p) => Number(p.productPrice ?? p.marketPrice ?? 0) > 0);
   const first = displayRows[0];
   const countdownTargetTs = dateStringToTimestamp(first?.seckkillData?.seckillEndTime || '');
 
@@ -218,7 +226,7 @@ export default function PcSeckillPreview({ data }: { data: Record<string, any> }
       <div className="pc-seckill__list-wrap">
         {displayRows.length > 0 ? (
           <div className="pc-seckill__list" ref={listRef} style={{ padding: `0 ${innerPadding}px` }}>
-            {displayRows.slice(0, 15).map((product, index) => {
+            {shownRows.map((product, index) => {
               const current = Number(product.seckillPrice ?? product.productPrice ?? 0);
               const original = Number(product.productPrice ?? product.marketPrice ?? 0);
               const discount = original > 0 && current < original ? Math.floor(((original - current) / original) * 100 * 10) / 10 : 0;
@@ -228,7 +236,11 @@ export default function PcSeckillPreview({ data }: { data: Record<string, any> }
                   <div className="pc-seckill__img">
                     <img src={(product.picThumb || product.picUrl) as string || EMPTY_IMG} alt={product.productName || ''} />
                   </div>
-                  {discount > 0 && <div className="pc-seckill__discount">优惠{discount}%</div>}
+                  {discount > 0 ? (
+                    <div className="pc-seckill__discount">优惠{discount}%</div>
+                  ) : hasAnyDiscount ? (
+                    <div className="pc-seckill__discount pc-seckill__discount--empty" aria-hidden="true" />
+                  ) : null}
                   <div className="pc-seckill__name">{product.productName}</div>
                   <div className="pc-seckill__price-row">
                     <div className="pc-seckill__price">
@@ -248,11 +260,13 @@ export default function PcSeckillPreview({ data }: { data: Record<string, any> }
                       </div>
                     ) : null}
                   </div>
-                  {original > 0 && (
+                  {original > 0 ? (
                     <div className="pc-seckill__price-origin">
                       ¥{Number.isFinite(original) ? original.toFixed(2) : '0.00'}
                     </div>
-                  )}
+                  ) : hasAnyOrigin ? (
+                    <div className="pc-seckill__price-origin" aria-hidden="true" />
+                  ) : null}
                 </div>
               );
             })}

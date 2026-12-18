@@ -5,7 +5,7 @@ import FormatPrice from '@/components/FormatPrice';
 import { useTranslation } from 'react-i18next';
 import { ShopProductCard, useProductStyleMap } from '@/components/product/ShopProductCard';
 import { RecommendProduct } from './RecommendProduct';
-import { navHref, picSrc, useDecorateProductList } from './shared';
+import { CardPriceText, navHref, picSrc, useDecorateProductList } from './shared';
 import { catProductSimpleConfig } from '../../prefetch-shared';
 import type { ModuleProps } from './shared';
 
@@ -81,7 +81,8 @@ export function ContractCatProductSimple({ module, initialData }: ModuleProps) {
                     <div className="desc">{t(item.productBrief ?? '')}</div>
                     <div className="price-box">
                       <div className="newprice">
-                        <FormatPrice value={item.productPrice} fontSize="16px" />
+                        {/* 价格对齐商品分组：整数随 16px/700，小数/万等后缀固定 14px/400 */}
+                        <CardPriceText value={item.productPrice} symbolClassName="util" />
                       </div>
                       {item.marketPrice && Number(item.marketPrice) > 0 ? (
                         <div className="oldprice">

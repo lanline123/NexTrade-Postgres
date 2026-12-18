@@ -18,6 +18,7 @@ import {
   productSkuList,
   productSoldOut,
   px,
+  splitDisplayPrice,
   type AnyRecord,
   type HeroCatItem,
   type ProductItem,
@@ -532,29 +533,47 @@ export function DecModuleTitle({
   );
 }
 
-/** 价格三段式（整数大字/小数小字）；displayPrice=划线原价形态。 */
+/**
+ * 价格三段式，对齐商品分组基准：整数随价格字号，小数 .XX 与万/亿/K/M/B
+ * 及 suffix（如「起」）走 .pc2dec-price__dec 固定 14px/400。
+ * displayPrice=划线原价形态（整串小字，同分组划线价口径）。
+ */
 export function FormatPrice({
   value,
   className = '',
   displayPrice = false,
   fontSize,
+  suffix,
+  style,
 }: {
   value: unknown;
   className?: string;
   displayPrice?: boolean;
   fontSize?: string;
+  /** 追加后缀（如「 起」），与小数同口径 14px/400 */
+  suffix?: string;
+  style?: CSSProperties;
 }) {
   const text = formatDisplayPrice(value);
   if (!text) return null;
   if (displayPrice) return <s className={`pc2dec-price-origin ${className}`}>{text}</s>;
-  const match = /^([¥￥])([\d,]+)(\.\d+)?(.*)$/.exec(text);
-  if (!match) return <span className={`pc2dec-price ${className}`} style={fontSize ? { fontSize } : undefined}>{text}</span>;
+  const mergedStyle: CSSProperties | undefined = fontSize || style ? { ...(fontSize ? { fontSize } : null), ...style } : undefined;
+  const price = splitDisplayPrice(value);
+  if (!price.symbol) {
+    return (
+      <span className={`pc2dec-price ${className}`} style={mergedStyle}>
+        {text}
+        {suffix ? <span className="pc2dec-price__dec">{suffix}</span> : null}
+      </span>
+    );
+  }
   return (
-    <span className={`pc2dec-price ${className}`} style={fontSize ? { fontSize } : undefined}>
-      <span className="pc2dec-price__symbol">{match[1]}</span>
-      <span className="pc2dec-price__int">{match[2]}</span>
-      {match[3] ? <span className="pc2dec-price__dec">{match[3]}</span> : null}
-      {match[4] ? <span className="pc2dec-price__dec">{match[4]}</span> : null}
+    <span className={`pc2dec-price ${className}`} style={mergedStyle}>
+      <span className="pc2dec-price__symbol">{price.symbol}</span>
+      <span className="pc2dec-price__int">{price.integer}</span>
+      {price.decimals ? <span className="pc2dec-price__dec">{price.decimals}</span> : null}
+      {price.suffix ? <span className="pc2dec-price__dec">{price.suffix}</span> : null}
+      {suffix ? <span className="pc2dec-price__dec">{suffix}</span> : null}
     </span>
   );
 }

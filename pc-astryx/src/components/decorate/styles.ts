@@ -18,7 +18,8 @@ export const DECORATE_CSS = `
 .pc2dec-dots button.is-active{background:var(--dec-indicator-color,#333)}
 .pc2dec-price{color:var(--pc2-price,#124dd8);font-weight:600}
 .pc2dec-price__symbol{font-size:.72em}
-.pc2dec-price__dec{font-size:.72em}
+/* 价格小数 .XX 与万/亿/K/M/B/起等后缀对齐商品分组基准：固定 14px/400，整数随价格字号（分组/商品走各自 price-dec 类，不受此影响） */
+.pc2dec-price__dec{font-size:14px;font-weight:400}
 .pc2dec-price-origin{color:#999;font-size:13px;margin-left:6px}
 .pc2dec-buy-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--pc2-brand,#1456f0);color:var(--pc2-brand,#1456f0);background:#fff;border-radius:16px;min-width:32px;height:32px;padding:0 12px;cursor:pointer;font-size:14px}
 .pc2dec-buy-btn--2,.pc2dec-buy-btn--4,.pc2dec-buy-btn--7,.pc2dec-buy-btn--8,.pc2dec-buy-btn--17,.pc2dec-buy-btn--18{background:var(--pc2-brand,#1456f0);color:#fff}
@@ -178,7 +179,8 @@ export const DECORATE_CSS = `
 .pc2dec-goods__image img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#fafafa}
 .pc2dec-goods__discount{position:absolute;left:0;top:10px;background:#e1251b;color:#fff;font-size:12px;padding:2px 8px;border-radius:0 10px 10px 0}
 .pc2dec-goods__info{padding:10px 12px 4px;flex:1}
-.pc2dec-goods__name{font-size:16px;line-height:22px;color:#19191b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* 标题对齐商品分组基准：2 行 line-height 1.5 + min-height 3em 占满，短标题不塌（秒杀/拼团共用） */
+.pc2dec-goods__name{font-size:16px;line-height:1.5;min-height:3em;color:#19191b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pc2dec-goods__price-row{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 12px;gap:8px}
 .pc2dec-goods__price-stack{display:flex;align-items:baseline;flex-wrap:wrap}
 .pc2dec-scroll-x{display:flex;overflow-x:auto;scrollbar-width:none}
@@ -208,7 +210,8 @@ export const DECORATE_CSS = `
 .pc2dec-recommend__card{background:#fff;border:1px solid transparent;border-radius:4px;overflow:hidden;height:100%;display:flex;flex-direction:column;transition:border-color .3s}
 .pc2dec-recommend__card:hover{border-color:var(--main-bg,var(--general,#1456f0))}
 .pc2dec-recommend__pic img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#fafafa}
-.pc2dec-recommend__name{padding:10px 12px 0;font-size:16px;line-height:22px;height:54px;overflow:hidden;color:#19191b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* 标题对齐商品分组基准：2 行 line-height 1.5 + min-height 3em 占满（content-box 使 min-height 只算文字区，padding-top 10 另计；推荐/手动推荐共用） */
+.pc2dec-recommend__name{padding:10px 12px 0;font-size:16px;line-height:1.5;min-height:3em;box-sizing:content-box;overflow:hidden;color:#19191b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pc2dec-recommend__tag{background:var(--pc2-brand,#1456f0);color:#fff;font-size:11px;border-radius:3px;padding:1px 5px;margin-right:6px}
 .pc2dec-recommend__price{padding:6px 12px;color:var(--pc2-price,#124dd8);font-size:22px;font-weight:600;line-height:22px}
 .pc2dec-recommend__operate{display:flex;gap:8px;padding:0 12px 14px;margin-top:auto}
@@ -271,7 +274,7 @@ export const DECORATE_CSS = `
 .pc2dec-hero__promo-group{display:grid;grid-template-rows:1fr 1fr;gap:var(--dec-gap,16px)}
 .pc2dec-hero__product-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--dec-gap,16px)}
 .pc2dec-hero__promo-card,.pc2dec-hero__channel-card{background:var(--dec-panel-bg,#f5f6fa);border-radius:var(--dec-card-radius,12px);padding:12px;cursor:pointer}
-.pc2dec-hero__card-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pc2dec-hero__card-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;min-height:20px}
 .pc2dec-hero__card-title{font-size:var(--dec-title-size,14px);font-weight:700;color:var(--dec-title-color,#333);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc2dec-hero__card-badge{color:#fff;font-size:11px;border-radius:8px;padding:2px 8px;white-space:nowrap}
 .pc2dec-hero__card-products{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -376,7 +379,8 @@ export const DECORATE_CSS = `
 .pc2dec-floor-wide__rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .pc2dec-floor-wide__rank a{display:flex;gap:10px;align-items:center}
 .pc2dec-floor-wide__rank img{width:60px;height:60px;object-fit:cover;border-radius:8px}
-.pc2dec-floor-wide__rank .pro_name{font-size:13px;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* 热门商品标题对齐商品分组基准：2 行 line-height 1.5 + min-height 3em 占满，短标题不塌、价格行不跳 */
+.pc2dec-floor-wide__rank .pro_name{font-size:13px;line-height:1.5;min-height:3em;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pc2dec-special-swiper{position:relative;height:270px;margin-top:10px}
 .pc2dec-special-swiper__slide{position:absolute;left:50%;transform:translateX(-50%);transition:all .4s;text-align:center}
 .pc2dec-special-swiper__slide .caption{margin:0;font-weight:700;color:#fff}
@@ -395,8 +399,9 @@ export const DECORATE_CSS = `
 .pc2dec-simple__goods{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .pc2dec-simple__item{display:block}
 .pc2dec-simple__pic img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block;background:#fafafa}
-.pc2dec-simple__name{font-size:14px;margin-top:8px;height:40px;overflow:hidden;line-height:1.45;color:#222}
-.pc2dec-simple__desc{font-size:12px;color:#999;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* 标题对齐商品分组基准：2 行 line-height 1.5 + min-height 3em 占满；描述定高 18 占位，无描述留空行 */
+.pc2dec-simple__name{font-size:14px;margin-top:8px;min-height:3em;overflow:hidden;line-height:1.5;color:#222;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pc2dec-simple__desc{font-size:12px;color:#999;height:18px;line-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc2dec-simple__price-box{display:flex;align-items:baseline;gap:6px;margin-top:4px}
 .pc2dec-pro-wrap .pro_tit{margin:0;font-size:14px;color:#222}
 .pc2dec-pro-wrap .pro_sub_tit{margin:4px 0 8px;font-size:12px;color:#999}

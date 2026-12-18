@@ -81,6 +81,25 @@ function valueLink(on: boolean): React.CSSProperties {
   return on ? { color: 'var(--pc2-brand)', fontWeight: 700 } : { color: '#333' };
 }
 
+/**
+ * 列表视图价格拆分，对齐商品分组基准：整数随 .pc2-price 字号，
+ * 小数 .XX 与万/亿/K/M/B 等后缀固定 14px/400。保留 money() 原文口径，
+ * 只拆段不改格式化（不引入装修侧万/亿缩写）。
+ */
+function priceParts(text: string) {
+  const match = text.match(/^([^\d-]*)(-?[\d,]+)(\.\d+)?(.*)$/);
+  if (!match) return <>{text}</>;
+  const decStyle: React.CSSProperties = { fontSize: 14, fontWeight: 400 };
+  return (
+    <>
+      {match[1]}
+      {match[2]}
+      {match[3] ? <span style={decStyle}>{match[3]}</span> : null}
+      {match[4] ? <span style={decStyle}>{match[4]}</span> : null}
+    </>
+  );
+}
+
 export function PageNumbers({ page, pages, href }: { page: number; pages: number; href: (p: number) => string }) {
   if (pages <= 1) return null;
   const start = Math.min(Math.max(1, page - 3), Math.max(1, pages - 7));
@@ -354,18 +373,31 @@ export default async function SearchListing({ basePath, searchParams: sp, fixedC
                   <Link key={productId(p) || i} href={productHref(p as any) || `/product/${productId(p)}`} style={{ display: 'flex', gap: 16, padding: '14px 0', borderBottom: '1px solid #f0f0f0', alignItems: 'center' }}>
                     {productPic(p) ? <img src={productPic(p)} alt={productName(p)} loading="lazy" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8, background: '#fafafa' }} /> : <div style={{ width: 96, height: 96, background: '#fafafa', borderRadius: 8 }} />}
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 15 }}>{productName(p)}</div>
-                      <div style={{ color: '#999', fontSize: 13, marginTop: 6 }}>
+                      {/* 标题 2 行 line-height 1.5 截断（行高由 96px 图定高，短标题不塌行） */}
+                      <div
+                        style={{
+                          fontSize: 15,
+                          lineHeight: 1.5,
+                          display: '-webkit-box',
+                          WebkitBoxOrient: 'vertical',
+                          WebkitLineClamp: 2,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {productName(p)}
+                      </div>
+                      {/* 店铺/销量行定高占位：两者皆无时留空行，不塌 */}
+                      <div style={{ color: '#999', fontSize: 13, marginTop: 6, lineHeight: '20px', minHeight: 20 }}>
                         {(p as any).shopTitle || (p as any).shopName ? <span>{(p as any).shopTitle || (p as any).shopName} · </span> : null}
                         {(p as any).sales ?? (p as any).virtualSales ? <span>销量 {(p as any).sales ?? (p as any).virtualSales}</span> : null}
                       </div>
                     </div>
-                    <div className="pc2-price" style={{ marginTop: 0 }}>¥{money(productPrice(p))}{p.marketPrice ? <s>¥{money(p.marketPrice)}</s> : null}</div>
+                    <div className="pc2-price" style={{ marginTop: 0 }}>¥{priceParts(String(money(productPrice(p)) ?? ''))}{p.marketPrice ? <s>¥{money(p.marketPrice)}</s> : null}</div>
                   </Link>
                 ))}
               </div>
             ) : (
-              <div className="pc2-grid">{records.map((p, i) => <ProductCard key={productId(p) || i} p={p} />)}</div>
+              <div className="pc2-grid">{records.map((p, i) => <ProductCard key={productId(p) || i} p={p} placeholderBrief />)}</div>
             )
           ) : (
             <div className="pc2-empty">没有找到商品{keyword ? `，试试更换关键词或` : '，'}<Link href={basePath} style={{ color: 'var(--pc2-brand)' }}>清除筛选</Link></div>

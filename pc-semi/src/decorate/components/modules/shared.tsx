@@ -9,6 +9,7 @@ import { useAuthGate } from '@/lib/auth-gate';
 import { imageFormat } from '@/lib/image';
 import { urlFormat, productHref, categoryHref } from '@/lib/link';
 import FormatPrice from '@/components/FormatPrice';
+import { splitDisplayPrice } from '@/lib/currency';
 import type { DecorateModule, PageModule } from '../../types';
 import { imageUrl } from '../common';
 import { useTranslation } from 'react-i18next';
@@ -299,8 +300,46 @@ export function chunk<T>(list: T[], size: number): T[][] {
   return out;
 }
 
-/** 复刻原版 FormatPrice 的整数/小数拆分（match(/^(\d+)(\.\d+)?$/)，小数不足补到 2 位）。 */
+/**
+ * 商品卡价格三段式（对齐商品分组基准，全站装修卡共用）：
+ * 符号/整数沿用各模块现有类名与字号（symbolClassName/integerClassName 透传，
+ * 如秒杀拼团的 util/num、推荐的 util/num），小数 .XX 与万/亿/K/M/B/起等后缀
+ * 固定 14px/400（decSize 可覆盖：异形小卡价格本身小于 14px 时与价格同号，
+ * 如首页通栏 12px、分类宽屏排行 12px，避免小数大于整数）。
+ * 拆分走 splitDisplayPrice（与商品分组/商品模块同一展示口径，含缩写阶梯）。
+ */
+export function CardPriceText({
+  value,
+  extraSuffix,
+  decSize = 14,
+  symbolClassName,
+  integerClassName,
+  decClassName,
+}: {
+  value: unknown;
+  /** 询价 partial 的「起」等附加后缀，与小数/缩写后缀同口径渲染 */
+  extraSuffix?: string;
+  decSize?: number;
+  symbolClassName?: string;
+  integerClassName?: string;
+  decClassName?: string;
+}) {
+  const p = splitDisplayPrice(value ?? 0);
+  const decText = `${p.decimals || ''}${p.suffix || ''}${extraSuffix || ''}`;
+  return (
+    <>
+      <span className={symbolClassName}>{p.symbol || '￥'}</span>
+      <span className={integerClassName}>{p.integer}</span>
+      {decText ? (
+        <span className={decClassName} style={{ fontSize: decSize, fontWeight: 400 }}>
+          {decText}
+        </span>
+      ) : null}
+    </>
+  );
+}
 
+/** 复刻原版 FormatPrice 的整数/小数拆分（match(/^(\d+)(\.\d+)?$/)，小数不足补到 2 位）。 */
 export function priceParts(value: unknown): { int: string; dec: string } {
   const raw = value == null || value === '' ? '0' : String(value);
   const match = /^(\d+)(\.\d+)?$/.exec(raw);

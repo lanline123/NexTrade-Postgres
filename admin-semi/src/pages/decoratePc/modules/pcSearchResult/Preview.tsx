@@ -1,6 +1,7 @@
 import { useI18n } from '../../../../i18n';
 import { DEMO_PIC_1, DEMO_PIC_2 } from '../../contract/pcModuleContract';
 import { PcBuyButtonVisual, resolvePcBuyBtn, usePcGlobalBuyStyle, SEARCH_LEGACY_MAP } from '../../previews/shared/PcBuyButton';
+import { PcPriceText } from '../../previews/shared/PcPriceText';
 
 const PC_SEARCH_RESULT_DEFAULTS = {
   backgroundColor: '#ffffff',
@@ -104,11 +105,12 @@ export default function PcSearchResultPreview({ data }: { data: Record<string, a
           <div style={{ padding: 8 }}>
             <div style={{ fontSize: 12, lineHeight: 1.5, height: 36, overflow: 'hidden', color: '#333' }}>{p.name}</div>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 }}>
-              <span style={{ color: theme, fontWeight: 600, fontSize: 14 }}>{p.price}</span>
+              <span style={{ color: theme, fontWeight: 600, fontSize: 14 }}><PcPriceText text={p.price} /></span>
               {on(d.showSales) ? <span style={{ color: '#999', fontSize: 11 }}>{p.sales}</span> : null}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-              {on(d.showShopTag) ? <span style={{ fontSize: 11, color: '#888', border: '1px solid #e3e5e8', borderRadius: 2, padding: '1px 5px' }}>{p.shop}</span> : <span />}
+              {/* 店铺名对齐商品分组：14px/#269636/600（保留原标签边框形态） */}
+              {on(d.showShopTag) ? <span style={{ fontSize: 14, lineHeight: '18px', fontWeight: 600, color: '#269636', border: '1px solid #e3e5e8', borderRadius: 2, padding: '1px 5px' }}>{p.shop}</span> : <span />}
               {on(d.showCartButton) && searchBuy.show ? (
                 <span style={{ color: theme, display: 'inline-flex', alignItems: 'center' }}>
                   <PcBuyButtonVisual style={searchBuy.style} customIcon={searchBuy.customIcon} />

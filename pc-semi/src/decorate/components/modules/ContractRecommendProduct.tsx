@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { apiGet } from '@/lib/client-api';
-import FormatPrice from '@/components/FormatPrice';
 import { useTranslation } from 'react-i18next';
 import { ShopProductCard, useProductStyleMap } from '@/components/product/ShopProductCard';
-import { buyProduct, productDetailHref, productSkuList, px } from './shared';
+import { CardPriceText, buyProduct, productDetailHref, productSkuList, px } from './shared';
 import type { ModuleProps, ProductItem } from './shared';
 import { recommendManualConfig } from '../../prefetch-shared';
 
@@ -158,7 +157,10 @@ export function ContractRecommendProduct({ module, initialData }: ModuleProps) {
                         {name}
                       </Link>
                     </div>
-                    <FormatPrice className="pro_price" value={(product as any).productPrice} />
+                    {/* 价格对齐商品分组：￥/整数沿用 util/num（20px），小数/万等后缀固定 14px/400 */}
+                    <span className="pro_price">
+                      <CardPriceText value={(product as any).productPrice} symbolClassName="util" integerClassName="num" decClassName="decimals" />
+                    </span>
                   </div>
                   <div className="operate_area">
                     {/* 旧版这里是 NuxtLink 套 NuxtLink（a 套 a）；HTML 不允许 a 套 a，浏览器会拆开导致

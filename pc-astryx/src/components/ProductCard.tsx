@@ -31,7 +31,7 @@ export function productPrice(p: ProductLike): number {
  * 此前 pc2 卡为圆角 12、名 14px、价格零售红 18px 一段式。
  * 万/亿缩略与装修卡共用 contract.splitDisplayPrice 单一口径。
  */
-export default function ProductCard({ p }: { p: ProductLike }) {
+export default function ProductCard({ p, placeholderBrief = false }: { p: ProductLike; placeholderBrief?: boolean }) {
   const pic = productPic(p);
   const brief = String(p.productBrief ?? p.brief ?? '');
   const sales = Number(p.virtualSales ?? p.sales ?? 0);
@@ -43,7 +43,8 @@ export default function ProductCard({ p }: { p: ProductLike }) {
       </div>
       <div className="pc2-card-body">
         <div className="pc2-card-name">{productName(p)}</div>
-        {brief ? <div className="pc2-card-brief">{brief}</div> : null}
+        {/* 描述占位对齐商品分组：搜索网格开启即定高留空行，卡片等高 */}
+        {brief || placeholderBrief ? <div className="pc2-card-brief" aria-hidden={!brief ? true : undefined}>{brief}</div> : null}
         {sales > 0 ? <div className="pc2-card-sales">已售 {sales}</div> : null}
         <div className="pc2-price-row">
           <span className="pc2-price">

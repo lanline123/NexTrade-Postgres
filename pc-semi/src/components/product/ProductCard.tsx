@@ -304,7 +304,8 @@ export default function ProductCard({
           {product.productName || ''}
         </div>
 
-        {product.brief ? <div className="pro_brief">{product.brief}</div> : null}
+        {/* 搜索页描述占位对齐商品分组：开启展示即定高留空行，卡片等高（fixedNameTwoLines 为搜索标记） */}
+        {product.brief || fixedNameTwoLines ? <div className="pro_brief" aria-hidden={!product.brief ? true : undefined}>{product.brief || ''}</div> : null}
 
         <div className="desc-wrap">
           <div className="virtual-sales">
@@ -317,7 +318,8 @@ export default function ProductCard({
         </div>
 
         {/* 旧版 SearchProductCard.vue：活动标签行（.center-wrap > .activity-tags > .activity-tag） */}
-        {activityTags.length > 0 ? (
+        {/* 搜索页活动标签占位对齐商品分组：无标签也留定高空行，卡片等高 */}
+        {activityTags.length > 0 || fixedNameTwoLines ? (
           <div className="activity-tags">
             {activityTags.map((tag, index) => (
               <span className="activity-tag" key={`${tag}-${index}`}>
@@ -348,8 +350,8 @@ export default function ProductCard({
                   <div className="util">{price.symbol || '￥'}</div>
                   <div className="num">{price.integer}</div>
                   {price.decimals ? <div className="num decimal">{price.decimals}</div> : null}
-                  {price.suffix ? <div className="num">{price.suffix}</div> : null}
-                  {inqState === 'partial' ? <div className="num">{t('起')}</div> : null}
+                  {price.suffix ? <div className="num decimal">{price.suffix}</div> : null}
+                  {inqState === 'partial' ? <div className="num decimal">{t('起')}</div> : null}
                 </div>
                 {marketPrice ? (
                   <div className="price-origin">
