@@ -316,11 +316,11 @@
     font-size: 10px;
     color: #fff;
     background: #e1251b;
-    padding: 1px 4px;
+    padding: 1px 5px;
     border-radius: 2px;
-    line-height: 12px;
-    flex-shrink: 0;
-    max-width: 60px;
+    line-height: 1.4;
+    flex-shrink: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -932,11 +932,11 @@
     .dec-pc-home-hero__card-badge {
         font-size: 9px;
         padding: 1px 3px;
-        max-width: 32px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        flex-shrink: 0;
+        flex-shrink: 1;
+        min-width: 0;
     }
 
     .dec-pc-home-hero__card-price {
