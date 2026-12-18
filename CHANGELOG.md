@@ -1,3 +1,8 @@
+## 2026-12-18 营销通栏最右侧模块内页改靠上【原版有·我方改口径】
+
+- 用户报：营销通栏最右侧模块内页不应该是垂直居中，应该是靠上。判断属实：右侧会员卡用 space-between 分布、资产区 flex 拉伸后数字垂直居中、快捷入口网格行拉伸填满面板，内页呈居中/分散观感；原版同此口径，本次按用户口径改。
+- 修复三端一致（编辑器预览 pcHomeHero.css、PC decorate-source.scss、pc2 styles.ts）：右列与会员卡/店铺街面板 justify-content 改 flex-start，资产区不再 flex 拉伸、资产项靠上、操作区去掉 margin-top:auto，快捷入口网格 align-content/align-items 改 start、入口项靠上。未部署。
+
 ## 2026-12-18 分类抽屉「是否显示」开关系统繁忙修复【原版有】
 
 - 用户报：pcCatFloorManage「是否显示」开关提示「系统繁忙，请稍后重试」。根因：updateField 值统一按字符串绑定（Java/MySQL 隐式转换口径），PostgreSQL 无 text→integer 赋值转换，整数列绑定 TEXT 直接报 42804。

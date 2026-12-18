@@ -282,8 +282,8 @@ export const DECORATE_CSS = `
 .pc2dec-hero__card-img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;display:block;background:#fff}
 .pc2dec-hero__card-label{position:absolute;left:0;top:6px;font-size:11px;padding:2px 6px;border-radius:0 8px 8px 0}
 .pc2dec-hero__card-price{margin-top:6px;color:var(--dec-price-color,var(--pc2-price,#124dd8));font-weight:600;font-size:14px}
-.pc2dec-hero__right{display:flex;flex-direction:column;gap:var(--dec-gap,16px)}
-.pc2dec-hero__user-card{padding:16px;background:var(--dec-user-card-bg,#fff)}
+.pc2dec-hero__right{display:flex;flex-direction:column;justify-content:flex-start;gap:var(--dec-gap,16px)}
+.pc2dec-hero__user-card{padding:16px;background:var(--dec-user-card-bg,#fff);display:flex;flex-direction:column;justify-content:flex-start}
 .pc2dec-hero__premium{border-radius:4px;padding:12px;color:#7a4b12;background:linear-gradient(120deg,#f7e3b8,#eed49a);cursor:pointer;display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
 .pc2dec-hero__premium-title{font-weight:700}
 .pc2dec-hero__premium-desc{font-size:12px;opacity:.85}
@@ -302,13 +302,13 @@ export const DECORATE_CSS = `
 .pc2dec-hero__actions{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-top:16px;font-size:12px;color:#555}
 .pc2dec-hero__action-item{display:flex;flex-direction:column;gap:6px;align-items:center}
 .pc2dec-hero__action-icon{font-style:normal;font-size:18px}
-.pc2dec-hero__shops{padding:16px}
+.pc2dec-hero__shops{padding:16px;display:flex;flex-direction:column;justify-content:flex-start}
 .pc2dec-hero__shops-header{display:flex;justify-content:space-between;align-items:center}
 .pc2dec-hero__shops-header .title{font-weight:700;display:flex;gap:8px;align-items:center}
 .pc2dec-hero__shops-header .hot{color:#fff;font-size:11px;border-radius:8px;padding:2px 8px}
 .pc2dec-hero__shops-header .more{font-size:12px;color:#666;cursor:pointer}
-.pc2dec-hero__shop-list{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px;text-align:center}
-.pc2dec-hero__shop-item{cursor:pointer}
+.pc2dec-hero__shop-list{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px;text-align:center;align-content:start;align-items:start}
+.pc2dec-hero__shop-item{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
 .pc2dec-hero__shop-icon{width:44px;height:44px;object-fit:contain;border-radius:4px;background:#fff}
 .pc2dec-hero__shop-enter{display:block;font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc2dec-hero__subcata{background:#fff;box-shadow:0 12px 32px rgba(0,0,0,.14);border-radius:0 12px 12px 0;overflow:auto}

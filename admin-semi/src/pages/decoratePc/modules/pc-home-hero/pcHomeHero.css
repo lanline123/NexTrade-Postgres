@@ -426,6 +426,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    justify-content: flex-start;
     gap: 10px;
     height: 100%;
     overflow: hidden;
@@ -446,7 +447,7 @@
     border-radius: 12px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
 }
 
 /* 付费会员入口：固定在右侧会员卡右上角，不影响原有内容布局 */
@@ -680,6 +681,7 @@
     border-radius: var(--dec-panel-radius, 8px);
     display: flex;
     flex-direction: column;
+    justify-content: flex-start;
 }
 
 .dec-pc-home-hero__shops-header {
@@ -745,12 +747,15 @@
     gap: 6px;
     padding: 0 12px 0px;
     flex: 1;
+    align-content: start;
+    align-items: start;
 }
 
 .dec-pc-home-hero__shop-item {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: flex-start;
     gap: 6px;
     text-decoration: none;
     transition: all 0.2s;
