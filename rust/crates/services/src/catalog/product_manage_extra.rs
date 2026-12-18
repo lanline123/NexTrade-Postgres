@@ -342,6 +342,16 @@ impl ProductManageExtraService {
         }
         match dto.type_.as_str() {
             "del" => {
+                // 原版 assertAllInRecycleBin：未进回收站的商品禁止物理删除。
+                let products = self.repo().find_products_by_ids(&ids).await?;
+                let unique_ids: std::collections::HashSet<i32> = ids.iter().copied().collect();
+                if products.len() != unique_ids.len()
+                    || products.iter().any(|p| p.is_delete != 1)
+                {
+                    return Err(Error::Validation(
+                        "这些商品还没有移入回收站，请先移入回收站再删除".into(),
+                    ));
+                }
                 self.repo().hard_delete_products(&ids).await?;
             }
             "up" => {

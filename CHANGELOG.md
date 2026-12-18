@@ -1,3 +1,8 @@
+## 2026-12-18 admin 商品批量删除按原版收进回收站【原版有】
+
+- 用户问原版 admin 批量删除是否也不进回收站，令按原版修复。核原版（b2b2b v6 List.vue + ProductServiceImpl.batchOperation）：批量删除本身是物理删除，但按钮仅回收站页签显示（v-if activeKey==7），后端 del 先 assertAllInRecycleBin 校验全部 isDelete=1，未进回收站报错「这些商品还没有移入回收站，请先移入回收站再删除」，通过后 removeByIds 物理删并连带删 SKU。我方此前批量删除所有页签可见、后端无校验且只删 product 主表（SKU 留孤儿），等于绕过回收站闸。
+- 修复三处：admin 商品列表批量删除按钮仅回收站状态显示，确认文案补「删除后不可恢复」；服务层 batch del 先查商品并校验全部已进回收站（缺失/未进回收站同报错）；仓储 hard_delete_products 连带删 product_sku，SQL 层再以 is_delete=1 兜底。未部署。
+
 ## 2026-12-18 设置页底部保存栏白条与卡片分离修复【我方新增】
 
 - 用户报：售后说明页最底部多一行白色，保存按钮所在整行白条与上方卡片分离。判断属实，根因在共享 AutoConfigPage 现代版式：保存栏 `.base-settings-list__actions` 是卡片外的粘性白底栏，列表 gap 16px + margin-top 6px 把它与卡片隔开 22px 灰底，短页（售后说明仅两项）时就像多出一行白条。长页粘性保存本身是既有设计，不动。

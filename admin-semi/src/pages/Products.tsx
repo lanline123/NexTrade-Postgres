@@ -502,9 +502,11 @@ export default function Products() {
                   <Button size="small">{t('批量通过审核')}</Button>
                 </Popconfirm>
               )}
-              <Popconfirm title={t('您确认要批量删除吗？')} onConfirm={() => batchSubmit('del')}>
-                <Button size="small" type="danger">{t('批量删除')}</Button>
-              </Popconfirm>
+              {status === 'recycle' && (
+                <Popconfirm title={t('您确认要批量删除吗？删除后不可恢复')} onConfirm={() => batchSubmit('del')}>
+                  <Button size="small" type="danger">{t('批量删除')}</Button>
+                </Popconfirm>
+              )}
             </Space>
             <Button theme="borderless" size="small" onClick={() => setSelectedIds([])}>
               {t('取消选择')}

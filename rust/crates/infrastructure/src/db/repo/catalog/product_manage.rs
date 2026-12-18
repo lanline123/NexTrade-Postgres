@@ -1663,13 +1663,20 @@ impl ProductManageRepository {
         Ok(r.rows_affected())
     }
 
-    /// 物理删除商品（对应 Java `removeByIds`，仅在回收站内允许）。
+    /// 物理删除商品（对应 Java `removeByIds`，仅在回收站内允许）：
+    /// 连带删 SKU，且 SQL 层再以 `is_delete = 1` 兜底，未进回收站的行删不掉。
     pub async fn hard_delete_products(&self, ids: &[i32]) -> Result<u64> {
         if ids.is_empty() {
             return Ok(0);
         }
         let ph = vec!["?"; ids.len()].join(", ");
-        let sql = crate::db::to_pg_placeholders(&format!("DELETE FROM product WHERE product_id IN ({ph})"));
+        let sku_sql = crate::db::to_pg_placeholders(&format!("DELETE FROM product_sku WHERE product_id IN ({ph}) AND product_id IN (SELECT product_id FROM product WHERE is_delete = 1)"));
+        let mut q = sqlx::query(&sku_sql);
+        for id in ids {
+            q = q.bind(id);
+        }
+        q.execute(&self.pool).await.map_err(map_err)?;
+        let sql = crate::db::to_pg_placeholders(&format!("DELETE FROM product WHERE product_id IN ({ph}) AND is_delete = 1"));
         let mut q = sqlx::query(&sql);
         for id in ids {
             q = q.bind(id);
