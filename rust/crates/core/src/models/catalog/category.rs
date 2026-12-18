@@ -341,12 +341,15 @@ pub struct RelateCategoryVO {
 ///
 /// 对应 Java `com.nextrade.common.constant.CheckFieldConstants.CATEGORY_FIELDS`：
 /// `{"category_name", "measure_unit", "is_hot", "is_show", "sort_order"}`。
-pub const CATEGORY_FIELDS: [&str; 5] = [
+/// 我方新增 `category_pic`：类目管理列表分类图片列快捷选图/删图走同一
+/// updateField 单字段更新，避免整行 update 覆盖其它字段。
+pub const CATEGORY_FIELDS: [&str; 6] = [
     "category_name",
     "measure_unit",
     "is_hot",
     "is_show",
     "sort_order",
+    "category_pic",
 ];
 
 // ——————————————————————————————————————————————

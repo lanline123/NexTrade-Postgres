@@ -3,7 +3,6 @@ import {
   Button,
   Card,
   Dropdown,
-  Image,
   Modal,
   Select,
   Space,
@@ -12,11 +11,12 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconPlus, IconRefresh } from '@douyinfe/semi-icons';
+import { IconClose, IconPlus, IconRefresh } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import FormDrawer from '../framework/FormDrawer';
 import ImageUploader from '../components/ImageUploader';
+import GalleryPickerModal from '../components/GalleryPickerModal';
 import type { CategoryRow } from '../types';
 import { confirmDelete } from '../framework/confirm';
 
@@ -88,6 +88,118 @@ function CategorySwitch({
   };
 
   return <Switch checked={checked} onChange={toggle} size="small" />;
+}
+
+function CategoryPicCell({
+  row,
+  value,
+  onChange,
+}: {
+  row: CategoryRow;
+  value?: string;
+  onChange: () => void;
+}) {
+  const { t } = useI18n();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const savePic = async (url: string) => {
+    if (isDemo()) {
+      Toast.warning({ content: t('演示模式不支持操作') });
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiPost('/product/category/updateField', {
+        id: row.categoryId,
+        field: 'category_pic',
+        val: url,
+      });
+      Toast.success({ content: url ? t('分类图片已更新') : t('分类图片已删除') });
+      setPickerOpen(false);
+      onChange();
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('更新失败') });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div style={{ position: 'relative', width: 52, height: 36 }}>
+      <button
+        type="button"
+        title={value ? t('更换图片') : t('选择图片')}
+        aria-label={value ? t('更换图片') : t('选择图片')}
+        disabled={saving}
+        onClick={() => setPickerOpen(true)}
+        style={{
+          width: 52,
+          height: 36,
+          padding: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+          border: value ? '1px solid var(--semi-color-border)' : '1px dashed var(--semi-color-border)',
+          borderRadius: 4,
+          background: 'var(--semi-color-fill-0)',
+          color: 'var(--semi-color-text-2)',
+          cursor: saving ? 'wait' : 'pointer',
+          overflow: 'hidden',
+          fontSize: 12,
+        }}
+      >
+        {value ? (
+          <img src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        ) : (
+          <>
+            <IconPlus size="small" />
+            <span>{t('选择')}</span>
+          </>
+        )}
+      </button>
+      {value ? (
+        <button
+          type="button"
+          title={t('删除图片')}
+          aria-label={t('删除图片')}
+          disabled={saving}
+          onClick={(event) => {
+            event.stopPropagation();
+            void savePic('');
+          }}
+          style={{
+            position: 'absolute',
+            top: -6,
+            right: -6,
+            width: 16,
+            height: 16,
+            padding: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: 'none',
+            borderRadius: '50%',
+            background: 'var(--semi-color-danger)',
+            color: '#fff',
+            cursor: saving ? 'wait' : 'pointer',
+          }}
+        >
+          <IconClose size="small" />
+        </button>
+      ) : null}
+      <GalleryPickerModal
+        visible={pickerOpen}
+        multiple={false}
+        limit={1}
+        onCancel={() => setPickerOpen(false)}
+        onConfirm={(urls) => {
+          if (urls[0]) void savePic(urls[0]);
+        }}
+      />
+    </div>
+  );
 }
 
 export default function Categories() {
@@ -290,8 +402,9 @@ export default function Categories() {
       title: t('分类图片'),
       dataIndex: 'categoryPic',
       width: 100,
-      render: (value: string) =>
-        value ? <Image src={value} width={30} height={30} style={{ objectFit: 'contain' }} /> : '-',
+      render: (value: string, record: CategoryRow) => (
+        <CategoryPicCell row={record} value={value} onChange={refresh} />
+      ),
     },
     { title: t('单位'), dataIndex: 'measureUnit', width: 90, render: (value: string) => value || '-' },
     {
