@@ -67,7 +67,7 @@ impl UpstreamSourceRepository {
         enabled: i16,
         sync_interval_mins: i32,
         balance_alert_threshold: rust_decimal::Decimal,
-        now: i32,
+        now: i64,
     ) -> Result<i32> {
         let row: (i32,) = sqlx::query_as(
             "INSERT INTO upstream_source (name, source_type, base_url, api_key_enc, api_key_nonce, enabled, sync_interval_mins, balance_alert_threshold, add_time, update_time)
@@ -98,7 +98,7 @@ impl UpstreamSourceRepository {
         enabled: i16,
         sync_interval_mins: i32,
         balance_alert_threshold: rust_decimal::Decimal,
-        now: i32,
+        now: i64,
     ) -> Result<()> {
         if let Some((enc, nonce)) = key {
             sqlx::query(
@@ -138,8 +138,8 @@ impl UpstreamSourceRepository {
         balance_vnd: rust_decimal::Decimal,
         balance_usdt: rust_decimal::Decimal,
         rate_vnd: rust_decimal::Decimal,
-        last_sync_time: Option<i32>,
-        now: i32,
+        last_sync_time: Option<i64>,
+        now: i64,
     ) -> Result<()> {
         if let Some(t) = last_sync_time {
             sqlx::query("UPDATE upstream_source SET balance_vnd=$1, balance_usdt=$2, rate_vnd=$3, last_sync_time=$4, update_time=$5 WHERE id=$6")
@@ -207,7 +207,7 @@ impl UpstreamSourceRepository {
         price_usdt: rust_decimal::Decimal,
         stock: i32,
         status: i16,
-        now: i32,
+        now: i64,
     ) -> Result<i32> {
         let row: (i32,) = sqlx::query_as(
             "INSERT INTO upstream_product (source_id, upstream_product_id, name, name_zh, name_zh_source, description, description_zh, desc_zh_source, price_vnd, price_usdt, stock, status, enabled, last_synced_at, add_time, update_time)
@@ -238,7 +238,7 @@ impl UpstreamSourceRepository {
         &self,
         source_id: i32,
         seen_upstream_ids: &[String],
-        now: i32,
+        now: i64,
     ) -> Result<u64> {
         let mut qb: QueryBuilder<'_, Postgres> = QueryBuilder::new(
             "UPDATE upstream_product SET status = 3, stock = 0, update_time = ",
@@ -299,7 +299,7 @@ impl UpstreamSourceRepository {
         id: i32,
         stock: i32,
         status: i16,
-        now: i32,
+        now: i64,
     ) -> Result<()> {
         sqlx::query(
             "UPDATE upstream_product SET stock=$1, status=$2, last_synced_at=$3, update_time=$3 WHERE id=$4",
@@ -314,7 +314,7 @@ impl UpstreamSourceRepository {
         Ok(())
     }
 
-    pub async fn toggle_product(&self, id: i32, enabled: i16, now: i32) -> Result<()> {
+    pub async fn toggle_product(&self, id: i32, enabled: i16, now: i64) -> Result<()> {
         sqlx::query("UPDATE upstream_product SET enabled=$1, update_time=$2 WHERE id=$3")
             .bind(enabled)
             .bind(now)
@@ -331,7 +331,7 @@ impl UpstreamSourceRepository {
         id: i32,
         name_zh: Option<&str>,
         description_zh: Option<&str>,
-        now: i32,
+        now: i64,
     ) -> Result<()> {
         if let Some(v) = name_zh {
             sqlx::query("UPDATE upstream_product SET name_zh=$1, name_zh_source=2, update_time=$2 WHERE id=$3")
@@ -448,7 +448,7 @@ impl UpstreamSourceRepository {
         form_schema: &str,
         submit_template: &str,
         result_mapping: &str,
-        now: i32,
+        now: i64,
     ) -> Result<i32> {
         let row: (i32,) = sqlx::query_as(
             "INSERT INTO product_source_binding (product_id, sku_id, upstream_product_id, display_name, sale_price, sort, enabled, fulfillment_type, fulfillment_mode, quota_field, quota_per_unit, link_valid_days, form_schema, submit_template, result_mapping, add_time, update_time)
@@ -480,7 +480,7 @@ impl UpstreamSourceRepository {
         form_schema: &str,
         submit_template: &str,
         result_mapping: &str,
-        now: i32,
+        now: i64,
     ) -> Result<()> {
         sqlx::query(
             "UPDATE product_source_binding SET display_name=$1, sale_price=$2, sort=$3, enabled=$4, fulfillment_type=$5, fulfillment_mode=$6, quota_field=$7, quota_per_unit=$8, link_valid_days=$9, form_schema=$10::jsonb, submit_template=$11::jsonb, result_mapping=$12::jsonb, update_time=$13 WHERE id=$14",
@@ -573,7 +573,7 @@ impl UpstreamSourceRepository {
         quantity: i32,
         form_values: &str,
         quota_total: rust_decimal::Decimal,
-        now: i32,
+        now: i64,
     ) -> Result<i32> {
         let row: Option<(i32,)> = sqlx::query_as(
             "INSERT INTO upstream_order_log (local_order_id, local_order_sn, order_item_id, user_id, binding_id, source_id, upstream_product_id, fulfillment_type, fulfillment_mode, quantity, currency, status, form_values, quota_total, add_time, update_time)
@@ -702,7 +702,7 @@ impl UpstreamSourceRepository {
         id: i32,
         from: &[&str],
         to: &str,
-        now: i32,
+        now: i64,
     ) -> Result<bool> {
         let mut qb: QueryBuilder<'_, Postgres> = QueryBuilder::new(
             "UPDATE upstream_order_log SET status = ",
@@ -736,7 +736,7 @@ impl UpstreamSourceRepository {
         error_en: Option<&str>,
         error_zh: Option<&str>,
         inc_retry: bool,
-        now: i32,
+        now: i64,
     ) -> Result<()> {
         let mut qb: QueryBuilder<'_, Postgres> =
             QueryBuilder::new("UPDATE upstream_order_log SET status = ");
@@ -797,8 +797,8 @@ impl UpstreamSourceRepository {
         token_hash: &str,
         token_enc: &str,
         token_nonce: &str,
-        expires_at: i32,
-        now: i32,
+        expires_at: i64,
+        now: i64,
     ) -> Result<i32> {
         let row: (i32,) = sqlx::query_as(
             "INSERT INTO upstream_fulfillment_link (order_log_id, order_id, user_id, token_hash, token_enc, token_nonce, status, expires_at, add_time, update_time)
@@ -848,8 +848,8 @@ impl UpstreamSourceRepository {
         token_enc: &str,
         token_nonce: &str,
         status: i16,
-        expires_at: i32,
-        now: i32,
+        expires_at: i64,
+        now: i64,
     ) -> Result<()> {
         sqlx::query("UPDATE upstream_fulfillment_link SET token_hash=$1, token_enc=$2, token_nonce=$3, status=$4, expires_at=$5, update_time=$6 WHERE id=$7")
             .bind(token_hash).bind(token_enc).bind(token_nonce).bind(status).bind(expires_at).bind(now).bind(id)
@@ -867,7 +867,7 @@ impl UpstreamSourceRepository {
         orders_text: &str,
         quota_used: rust_decimal::Decimal,
         batch_id: &str,
-        now: i32,
+        now: i64,
     ) -> Result<i32> {
         let row: (i32,) = sqlx::query_as(
             "INSERT INTO upstream_fulfillment_submission (link_id, order_log_id, line_no, form_values, orders_text, quota_used, batch_id, status, submitted_at, started_at)
@@ -927,7 +927,7 @@ impl UpstreamSourceRepository {
         result_text: Option<&str>,
         error_en: Option<&str>,
         error_zh: Option<&str>,
-        finished_at: i32,
+        finished_at: i64,
     ) -> Result<()> {
         let mut qb: QueryBuilder<'_, Postgres> =
             QueryBuilder::new("UPDATE upstream_fulfillment_submission SET status = ");
@@ -955,7 +955,7 @@ impl UpstreamSourceRepository {
     }
 
     /// 标记提交开始处理时间（时间线「工作开始」）。
-    pub async fn update_submission_started(&self, id: i32, now: i32) -> Result<()> {
+    pub async fn update_submission_started(&self, id: i32, now: i64) -> Result<()> {
         sqlx::query(
             "UPDATE upstream_fulfillment_submission SET started_at=$1 WHERE id=$2 AND started_at=0",
         )

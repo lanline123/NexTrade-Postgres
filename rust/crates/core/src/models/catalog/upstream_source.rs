@@ -118,9 +118,9 @@ pub struct UpstreamSource {
     pub balance_vnd: Decimal,
     pub balance_usdt: Decimal,
     pub rate_vnd: Decimal,
-    pub last_sync_time: i32,
-    pub add_time: i32,
-    pub update_time: i32,
+    pub last_sync_time: i64,
+    pub add_time: i64,
+    pub update_time: i64,
 }
 
 /// `upstream_product` 行。
@@ -141,9 +141,9 @@ pub struct UpstreamProduct {
     pub stock: i32,
     pub status: i16,
     pub enabled: i16,
-    pub last_synced_at: i32,
-    pub add_time: i32,
-    pub update_time: i32,
+    pub last_synced_at: i64,
+    pub add_time: i64,
+    pub update_time: i64,
 }
 
 /// `product_source_binding` 行。
@@ -166,8 +166,8 @@ pub struct ProductSourceBinding {
     pub form_schema: String,
     pub submit_template: String,
     pub result_mapping: String,
-    pub add_time: i32,
-    pub update_time: i32,
+    pub add_time: i64,
+    pub update_time: i64,
 }
 
 /// `upstream_order_log` 行（items 只存密文）。
@@ -199,8 +199,8 @@ pub struct UpstreamOrderLog {
     pub error_zh: String,
     pub quota_total: Decimal,
     pub retry_count: i32,
-    pub add_time: i32,
-    pub update_time: i32,
+    pub add_time: i64,
+    pub update_time: i64,
 }
 
 /// `upstream_fulfillment_link` 行（token 只存摘要 + 密文）。
@@ -218,9 +218,9 @@ pub struct UpstreamFulfillmentLink {
     #[serde(skip_serializing)]
     pub token_nonce: String,
     pub status: i16,
-    pub expires_at: i32,
-    pub add_time: i32,
-    pub update_time: i32,
+    pub expires_at: i64,
+    pub add_time: i64,
+    pub update_time: i64,
 }
 
 /// `upstream_fulfillment_submission` 行。
@@ -239,9 +239,9 @@ pub struct UpstreamFulfillmentSubmission {
     pub result_text: String,
     pub error_en: String,
     pub error_zh: String,
-    pub submitted_at: i32,
-    pub started_at: i32,
-    pub finished_at: i32,
+    pub submitted_at: i64,
+    pub started_at: i64,
+    pub finished_at: i64,
 }
 
 // ———————————————————— 管理面 DTO / VO ————————————————————
@@ -278,7 +278,7 @@ pub struct SourceVO {
     pub balance_vnd: Decimal,
     pub balance_usdt: Decimal,
     pub rate_vnd: Decimal,
-    pub last_sync_time: i32,
+    pub last_sync_time: i64,
     pub product_count: i64,
 }
 
@@ -331,7 +331,7 @@ pub struct UpstreamProductVO {
     pub status: i16,
     pub enabled: bool,
     pub bound_count: i64,
-    pub last_synced_at: i32,
+    pub last_synced_at: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -426,7 +426,7 @@ pub struct OrderLogVO {
     pub batch_id: String,
     pub error_zh: String,
     pub error_en: String,
-    pub add_time: i32,
+    pub add_time: i64,
 }
 
 // ———————————————————— 买家面 VO ————————————————————
@@ -500,9 +500,9 @@ pub struct SubmissionVO {
     pub values: serde_json::Value,
     pub quota_used: Decimal,
     pub status: String,
-    pub submitted_at: i32,
-    pub started_at: i32,
-    pub finished_at: i32,
+    pub submitted_at: i64,
+    pub started_at: i64,
+    pub finished_at: i64,
     pub result_text: String,
     pub error_zh: String,
 }
@@ -514,7 +514,7 @@ pub struct FulfillPageVO {
     pub form_schema: serde_json::Value,
     pub quota: QuotaVO,
     pub submissions: Vec<SubmissionVO>,
-    pub expires_at: i32,
+    pub expires_at: i64,
     /// true = 剩余 0 或链接已作废/过期，表单关闭。
     pub closed: bool,
 }

@@ -158,8 +158,8 @@ impl UpstreamSourceService {
         &self.repos.catalog.upstream_source
     }
 
-    fn now(&self) -> i32 {
-        nextrade_core::time::now_seconds_i32()
+    fn now(&self) -> i64 {
+        nextrade_core::time::now_seconds()
     }
 
     fn decrypt_key(&self, source: &UpstreamSource) -> Result<String> {
@@ -491,7 +491,7 @@ impl UpstreamSourceService {
                 continue;
             }
             let due = s.last_sync_time == 0
-                || now.saturating_sub(s.last_sync_time) >= s.sync_interval_mins.max(1) * 60;
+                || now.saturating_sub(s.last_sync_time) >= i64::from(s.sync_interval_mins.max(1)) * 60;
             if due {
                 if let Err(e) = self.sync_source(s.id).await {
                     tracing::warn!("上游货源 {} 定时同步失败: {e}", s.id);
@@ -1376,7 +1376,7 @@ impl UpstreamSourceService {
             .map(|v| v.len())
             .unwrap_or(0);
         if item_count > 0 && item_count == logs.len() && order.shipping_status == 0 {
-            let _ = self.repos.trade.order.mark_card_shipped(order_id, self.now()).await;
+            let _ = self.repos.trade.order.mark_card_shipped(order_id, self.now() as i32).await;
         }
     }
 
@@ -1502,7 +1502,7 @@ impl UpstreamSourceService {
             return Ok(());
         }
         let mapping: Value = serde_json::from_str(&binding.result_mapping).unwrap_or(Value::Null);
-        let timeout = mapping.get("pollTimeoutSecs").and_then(Value::as_i64).unwrap_or(600) as i32;
+        let timeout = mapping.get("pollTimeoutSecs").and_then(Value::as_i64).unwrap_or(600);
         if timeout > 0 && self.now().saturating_sub(log.add_time) > timeout {
             self.fail_log(log.id, LOG_MANUAL, "Upstream processing timeout", false).await;
             return Ok(());
@@ -1589,7 +1589,7 @@ impl UpstreamSourceService {
         }
         let token = Self::new_token();
         let expires = if binding.link_valid_days > 0 {
-            self.now() + binding.link_valid_days * 86_400
+            self.now() + i64::from(binding.link_valid_days) * 86_400
         } else {
             0
         };
@@ -1753,7 +1753,7 @@ impl UpstreamSourceService {
         )
         .await?;
         let days = binding.map(|b| b.link_valid_days).unwrap_or(0);
-        let expires = if days > 0 { self.now() + days * 86_400 } else { 0 };
+        let expires = if days > 0 { self.now() + i64::from(days) * 86_400 } else { 0 };
         let token = Self::new_token();
         let (enc, nonce) = vault::encrypt(&token).map_err(|e| Error::biz(500, e.to_string()))?;
         repo.update_link_token(link.id, &sha256_hex(&token), &enc, &nonce, LINK_ACTIVE, expires, self.now())

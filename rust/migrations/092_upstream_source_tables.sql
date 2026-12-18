@@ -18,7 +18,7 @@
 
 -- 2026-12-09: Shop Bot 上游货源对接（我方新增）。
 -- 方案：~/workspace/goals/downstream-product-sharing-api/files/shop-bot货源对接方案.md
--- 时间列统一 integer Unix 秒；金额 numeric；API Key 与交付内容 AES-256-GCM
+-- 时间列统一 bigint Unix 秒（epoch 秒，2026-12-18 由 integer 改 bigint 对齐时间列 lint）；金额 numeric；API Key 与交付内容 AES-256-GCM
 -- 密文存（services::ai::vault，主密钥走服务器环境变量），库里不落明文。
 
 -- 货源配置（多上游）：一个 Shop Bot 账号 = 一行
@@ -35,9 +35,9 @@ CREATE TABLE IF NOT EXISTS upstream_source (
     balance_vnd             numeric(18,4) NOT NULL DEFAULT 0,
     balance_usdt            numeric(18,4) NOT NULL DEFAULT 0,
     rate_vnd                numeric(18,4) NOT NULL DEFAULT 0,
-    last_sync_time          integer       NOT NULL DEFAULT 0,
-    add_time                integer       NOT NULL DEFAULT 0,
-    update_time             integer       NOT NULL DEFAULT 0
+    last_sync_time          bigint       NOT NULL DEFAULT 0,
+    add_time                bigint       NOT NULL DEFAULT 0,
+    update_time             bigint       NOT NULL DEFAULT 0
 );
 
 -- 货源表：上游产品全量镜像（含 stock=0 无货产品，不做过滤）
@@ -57,9 +57,9 @@ CREATE TABLE IF NOT EXISTS upstream_product (
     stock               integer       NOT NULL DEFAULT 0,
     status              smallint      NOT NULL DEFAULT 2,
     enabled             smallint      NOT NULL DEFAULT 1,
-    last_synced_at      integer       NOT NULL DEFAULT 0,
-    add_time            integer       NOT NULL DEFAULT 0,
-    update_time         integer       NOT NULL DEFAULT 0
+    last_synced_at      bigint       NOT NULL DEFAULT 0,
+    add_time            bigint       NOT NULL DEFAULT 0,
+    update_time         bigint       NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uk_upstream_product ON upstream_product (source_id, upstream_product_id);
 CREATE INDEX IF NOT EXISTS idx_upstream_product_source ON upstream_product (source_id, status);
@@ -84,8 +84,8 @@ CREATE TABLE IF NOT EXISTS product_source_binding (
     form_schema      jsonb         NOT NULL DEFAULT '{}'::jsonb,
     submit_template  jsonb         NOT NULL DEFAULT '{}'::jsonb,
     result_mapping   jsonb         NOT NULL DEFAULT '{}'::jsonb,
-    add_time         integer       NOT NULL DEFAULT 0,
-    update_time      integer       NOT NULL DEFAULT 0
+    add_time         bigint       NOT NULL DEFAULT 0,
+    update_time      bigint       NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_binding_product ON product_source_binding (product_id, sort);
 CREATE INDEX IF NOT EXISTS idx_binding_sku ON product_source_binding (sku_id);
@@ -121,8 +121,8 @@ CREATE TABLE IF NOT EXISTS upstream_order_log (
     error_zh           text          NOT NULL DEFAULT '',
     quota_total        numeric(18,4) NOT NULL DEFAULT 0,
     retry_count        integer       NOT NULL DEFAULT 0,
-    add_time           integer       NOT NULL DEFAULT 0,
-    update_time        integer       NOT NULL DEFAULT 0
+    add_time           bigint       NOT NULL DEFAULT 0,
+    update_time        bigint       NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uk_upstream_log_item ON upstream_order_log (local_order_id, order_item_id);
 CREATE INDEX IF NOT EXISTS idx_upstream_log_status ON upstream_order_log (status, id);
@@ -138,9 +138,9 @@ CREATE TABLE IF NOT EXISTS upstream_fulfillment_link (
     token_enc    text         NOT NULL DEFAULT '',
     token_nonce  varchar(64)  NOT NULL DEFAULT '',
     status       smallint     NOT NULL DEFAULT 1,
-    expires_at   integer      NOT NULL DEFAULT 0,
-    add_time     integer      NOT NULL DEFAULT 0,
-    update_time  integer      NOT NULL DEFAULT 0
+    expires_at   bigint      NOT NULL DEFAULT 0,
+    add_time     bigint      NOT NULL DEFAULT 0,
+    update_time  bigint      NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uk_fulfill_link_log ON upstream_fulfillment_link (order_log_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_fulfill_link_token ON upstream_fulfillment_link (token_hash);
@@ -160,9 +160,9 @@ CREATE TABLE IF NOT EXISTS upstream_fulfillment_submission (
     result_text  text          NOT NULL DEFAULT '',
     error_en     text          NOT NULL DEFAULT '',
     error_zh     text          NOT NULL DEFAULT '',
-    submitted_at integer       NOT NULL DEFAULT 0,
-    started_at   integer       NOT NULL DEFAULT 0,
-    finished_at  integer       NOT NULL DEFAULT 0
+    submitted_at bigint       NOT NULL DEFAULT 0,
+    started_at   bigint       NOT NULL DEFAULT 0,
+    finished_at  bigint       NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_fulfill_sub_link ON upstream_fulfillment_submission (link_id, id);
 CREATE INDEX IF NOT EXISTS idx_fulfill_sub_status ON upstream_fulfillment_submission (status, id);

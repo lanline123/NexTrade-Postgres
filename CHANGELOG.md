@@ -1,3 +1,8 @@
+## 2026-12-18 092 迁移时间列 integer 改 bigint【我方新增】
+
+- 背景：092 上游货源六表时间列（last_sync_time/last_synced_at/expires_at/submitted_at/started_at/finished_at 及各表 add_time/update_time，共 16 列）为 integer，违反 2026-12-13 时间列定案（新时刻列只许 bigint epoch 秒），check-rust 的 Migration time-column lint 红 16 处。六表刚建且为空表，此时改型零数据风险。
+- 修复三处对齐：092 文件 16 列改 bigint；shop 库六表对应列 ALTER TYPE bigint；sys_schema_migration 登记 sha256 同步更新为新文件哈希。Rust 侧上游货源模型/仓储/服务时间字段同步 i32 改 i64（now 走 now_seconds()），否则 bigint 列与 i32 解码不兼容、货源接口会再报系统繁忙。
+
 ## 2026-12-18 上游货源页加载失败系统繁忙修复（补 092 迁移）
 
 - 用户报：admin 上游货源页（upstreamSourceManage）提示「加载失败：系统繁忙，请稍后重试」。判断属实，根因不在页面：2026-12-09 上游货源建表 SQL 只落在 `rust/deploy/pg/`，未进 `rust/migrations` 编号序列；shop 库由 2026-12-13 备份恢复 + 075–091 迁移补齐，两份 deploy/pg SQL（upstream_source 六表、product_sku.card_group_id）从未在该库执行，现网缺六表缺一列，三区接口查询缺表统一报系统繁忙（今早数据库备份核实：upstream 相关表 0 张）。
