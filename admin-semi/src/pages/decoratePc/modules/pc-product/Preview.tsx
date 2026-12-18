@@ -308,7 +308,7 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
                           fontSize: `${config.productNameSize ?? 13}px`,
                           fontWeight: config.productNameWeight ?? 400,
                           ...(Number(config.productNameRow ?? 1) === 2
-                            ? { whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, lineHeight: 1.3 }
+                            ? { whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, lineHeight: 1.5 }
                             : {}),
                         }}>{item.productName}</div>
                       ) : null}
