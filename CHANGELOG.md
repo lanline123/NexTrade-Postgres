@@ -1,3 +1,8 @@
+## 2026-12-18 营销通栏最左侧类目改靠上【原版有·我方改口径】
+
+- 用户报：PC 营销通栏最左侧整体还是垂直居中，没有靠上；如果只有一条，那一条靠上就行。判断属实：PC 现代化层 modules-source.scss 的 cate-list 写死 justify-content: center，类目少时整组居中（原版源层本为靠上）。
+- 修复三端一致：PC modules-source.scss 改 flex-start、decorate-source.scss 显式 flex-start；编辑器预览 pcHomeHero.css 显式 flex-start；pc2 左列改 flex column + flex-start、类目项 flex-shrink:0。未部署。
+
 ## 2026-12-18 全部订单页签点击晃动修复【我方新增】
 
 - 用户报：全部订单页状态页签（全部/待支付/待发货/已发货/已完成/已关闭/已删除）点一个其余都晃。判断属实，双根因：选中页签字重 500 改 600 后文案变宽，把后面页签挤移；主内容区 .page-content 无 scrollbar-gutter，长列表（全部 103）有滚动条、空页签（待支付 0）无滚动条，内容宽度差一条滚动条，整行横移。
