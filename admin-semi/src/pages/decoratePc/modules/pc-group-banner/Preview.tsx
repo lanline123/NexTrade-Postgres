@@ -156,9 +156,12 @@ export default function PcGroupBannerPreview({ data }: { data: Record<string, an
   const goPrev = () => setPageIndex((index) => (index - 1 + pages) % pages);
   const goNext = () => setPageIndex((index) => (index + 1) % pages);
 
+  // 几何对齐 PC 前台 GroupBanner：item 宽 calc((100% - (perView-1)*30px)/perView)、
+  // 间距只在 item 之间（track gap 30），每页最后一张贴齐模块右缘。此前每张 slide
+  // 都带 paddingRight:30px（含最后一张），编辑器里图片右侧多出 30px 距离，前台没有。
   const trackStyle: CSSProperties = {
-    width: `${(slides.length / realSlidesPerView) * 100}%`,
-    transform: `translateX(-${(pageIndex * realSlidesPerView * 100) / Math.max(slides.length, 1)}%)`,
+    gap: '30px',
+    transform: `translateX(calc(-${pageIndex * 100}% - ${pageIndex * 30}px))`,
   };
 
   return (
@@ -180,8 +183,7 @@ export default function PcGroupBannerPreview({ data }: { data: Record<string, an
                   className="dec-pc-group-banner__slide"
                   key={`${item?.picId ?? 'slide'}-${index}`}
                   style={{
-                    width: `${100 / Math.max(slides.length, 1)}%`,
-                    paddingRight: realSlidesPerView > 1 ? '30px' : undefined,
+                    width: `calc((100% - ${(displayNum - 1) * 30}px) / ${displayNum})`,
                   }}
                 >
                   <a

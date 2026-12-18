@@ -1,3 +1,8 @@
+## 2026-12-18 PC 编辑器分组轮播 Banner 图片右侧多余距离修复【原版有】
+
+- 用户报：分组轮播 banner 在 PC 编辑器中图片右侧距离模块最右侧存在一些距离，PC 首页显示不存在。排查：编辑器预览每张 slide 都带 paddingRight:30px（含每页最后一张），右缘多出 30px；PC 前台 GroupBanner 是 item 宽 calc((100%-(perView-1)*30px)/perView) + item 间 gap 30，最后一张贴齐。
+- 修复：编辑器预览几何对齐前台，slide 宽改同款 calc、间距改 track gap 30、翻页位移同步为每页 -(100%+30px)。只动 admin 预览，未部署。
+
 ## 2026-12-18 PC 编辑器卡位子标题显示字数对齐 PC 前台【原版有】
 
 - 用户报：PC 编辑器卡位「子标题」在 PC 前台可以显示更多的字。排查：前台 modules-source.scss 已去掉子标题徽标 60px 限宽（对齐旧版），编辑器预览 pcHomeHero.css 还留 max-width:60px + flex-shrink:0，约 5 个汉字即省略号。
