@@ -1901,7 +1901,7 @@ export const navGroups: NavGroup[] = [
         "children": [
           {
             "key": "aiMcpSettings",
-            "label": "商品 MCP 设置"
+            "label": "MCP 设置"
           },
           {
             "key": "aiMcpApprovals",
@@ -1943,7 +1943,7 @@ export const pageTitles: Record<string, string> = {
   "aiUsage": "用量记录",
   "aiGuideSettings": "导购配置",
   "aiMcpManage": "MCP 管理",
-  "aiMcpSettings": "商品 MCP 设置",
+  "aiMcpSettings": "MCP 设置",
   "aiMcpApprovals": "审批中心",
   "aiMcpLogs": "操作日志",
   "customerService0": "客服工作台",

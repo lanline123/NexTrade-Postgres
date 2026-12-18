@@ -1,5 +1,5 @@
 /**
- * AI 运营 MCP 设置（一级 AI → 二级 MCP 管理 → 三级「商品 MCP 设置」）。
+ * AI 运营 MCP 设置（一级 AI → 二级 MCP 管理 → 三级「MCP 设置」）。
  *
  * 所有开关都落库到 config.aiMcpSettings；MCP 总开关关闭时 /adminapi/ai/mcp 直接 403。
  *

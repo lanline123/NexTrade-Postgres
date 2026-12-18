@@ -1,3 +1,7 @@
+## 2026-12-18 三级菜单「商品 MCP 设置」改名「MCP 设置」【我方新增】
+
+- 用户令改名。adminMenu 三级菜单 label 与页标题映射 aiMcpSettings 同改「MCP 设置」，AiMcpSettings 文件头注释同步；key 与路由不变。未部署。
+
 ## 2026-12-18 admin 商品批量删除按原版收进回收站【原版有】
 
 - 用户问原版 admin 批量删除是否也不进回收站，令按原版修复。核原版（b2b2b v6 List.vue + ProductServiceImpl.batchOperation）：批量删除本身是物理删除，但按钮仅回收站页签显示（v-if activeKey==7），后端 del 先 assertAllInRecycleBin 校验全部 isDelete=1，未进回收站报错「这些商品还没有移入回收站，请先移入回收站再删除」，通过后 removeByIds 物理删并连带删 SKU。我方此前批量删除所有页签可见、后端无校验且只删 product 主表（SKU 留孤儿），等于绕过回收站闸。
