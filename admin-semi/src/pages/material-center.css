@@ -967,3 +967,9 @@
   gap: 8px;
   margin-top: 16px;
 }
+
+.mc-tree-node.is-drop {
+  background: rgba(36, 103, 239, 0.12);
+  outline: 1px dashed var(--semi-color-primary);
+  outline-offset: -1px;
+}

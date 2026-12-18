@@ -122,6 +122,7 @@ export default function GalleryPickerModal({
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [fileDragOver, setFileDragOver] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [dragId, setDragId] = useState<number | null>(null);
   const [dropFolderId, setDropFolderId] = useState<number | null>(null);
@@ -456,7 +457,8 @@ export default function GalleryPickerModal({
     });
   };
 
-  const upload = async (files: FileList | null) => {
+  // 上传落点：默认当前选中文件夹；拖到某个文件夹行上则落该文件夹（原版 GalleryPicker 拖拽/上传均带 topGalleryId）
+  const upload = async (files: FileList | null, targetGalleryId: number = galleryId) => {
     if (!files?.length) return;
     if (isDemo()) {
       Toast.warning({ content: t('演示模式不支持上传图片') });
@@ -475,13 +477,13 @@ export default function GalleryPickerModal({
             duration,
             size: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
             videoCover: '',
-            galleryId: [galleryId || 0],
+            galleryId: [targetGalleryId || 0],
             source: 'upload',
           });
           if (data?.videoUrl) urls.push(String(data.videoUrl));
         } else {
           const result = await apiUpload<{ picUrl?: string }>(
-            '/setting/galleryPic/uploadImg?galleryId=0',
+            `/setting/galleryPic/uploadImg?galleryId=${targetGalleryId || 0}`,
             file,
           );
           if (result?.picUrl) urls.push(result.picUrl);
@@ -496,9 +498,11 @@ export default function GalleryPickerModal({
           });
           return next;
         });
-        setGalleryId(0);
+        // 留在落点文件夹看新图，不跳回全部
+        setGalleryId(targetGalleryId || 0);
         setPage(1);
         setReloadKey((key) => key + 1);
+        void loadTree();
         Toast.success({ content: isVideo ? t('视频上传成功') : t('图片上传成功') });
       }
     } catch (error) {
@@ -590,7 +594,12 @@ export default function GalleryPickerModal({
         setDropHint(null);
       },
       onDragOver: (event: ReactDragEvent) => {
-        if (dragFolderId !== null) {
+        if (dragFolderId === null && dragId === null && event.dataTransfer.types.includes('Files')) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = 'copy';
+          setDropFolderId(folderId);
+        } else if (dragFolderId !== null) {
           if (dragFolderId === folderId) return;
           event.preventDefault();
           event.stopPropagation();
@@ -610,7 +619,12 @@ export default function GalleryPickerModal({
         }
       },
       onDrop: (event: ReactDragEvent) => {
-        if (dragFolderId !== null) {
+        if (dragFolderId === null && dragId === null && event.dataTransfer.files.length) {
+          event.preventDefault();
+          event.stopPropagation();
+          setDropFolderId(null);
+          void upload(event.dataTransfer.files, folderId);
+        } else if (dragFolderId !== null) {
           event.preventDefault();
           event.stopPropagation();
           void moveFolder(node, siblings, folderDropZone(event));
@@ -786,7 +800,27 @@ export default function GalleryPickerModal({
             <span className="gp-folder-chip">{selectedFolderName}</span>
             <span className="gp-total">{total}</span>
           </div>
-          <div className="gp-grid-wrap">
+          <div
+            className={`gp-grid-wrap${fileDragOver ? ' is-file-dragover' : ''}`}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes('Files')) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+              setFileDragOver(true);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node)) setFileDragOver(false);
+            }}
+            onDrop={(event) => {
+              if (!event.dataTransfer.files.length) return;
+              event.preventDefault();
+              setFileDragOver(false);
+              void upload(event.dataTransfer.files, galleryId);
+            }}
+          >
+            {fileDragOver ? (
+              <div className="gp-drop-overlay">{t('松开上传到「{name}」', { name: selectedFolderName })}</div>
+            ) : null}
             {loading && !items.length ? (
               <div className="gp-grid">
                 {Array.from({ length: SKELETON_COUNT }).map((_, index) => (

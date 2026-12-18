@@ -209,6 +209,7 @@
 }
 
 .gp-grid-wrap {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -508,4 +509,20 @@
   .gp-folder-chip {
     display: none;
   }
+}
+
+.gp-drop-overlay {
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--semi-color-primary);
+  border-radius: 8px;
+  background: rgba(36, 103, 239, 0.08);
+  color: var(--semi-color-primary);
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
 }

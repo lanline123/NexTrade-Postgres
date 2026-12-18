@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   Button,
   Checkbox,
@@ -399,6 +399,7 @@ export default function MaterialCenter() {
   const [dropActive, setDropActive] = useState(false);
   const [dropUploading, setDropUploading] = useState(false);
   const [dropText, setDropText] = useState('');
+  const [dropFolderId, setDropFolderId] = useState<number | null>(null);
 
   // 分组新增 / 重命名
   const [albumFormOpen, setAlbumFormOpen] = useState(false);
@@ -1478,7 +1479,7 @@ export default function MaterialCenter() {
   };
 
   // ——— 拖拽上传（落到当前分组） ———
-  const handleDroppedFiles = async (files: FileList | null) => {
+  const handleDroppedFiles = async (files: FileList | null, targetAlbumId: number = albumId) => {
     if (!files || !files.length) return;
     if (!ensureNotDemo(t)) return;
     const list = Array.from(files).filter((file) =>
@@ -1498,7 +1499,7 @@ export default function MaterialCenter() {
         setDropText(totalCount > 1 ? t('正在上传 {current}/{total}', { current: i + 1, total: totalCount }) : t('正在上传'));
         try {
           if (tab === 'image') {
-            await apiUpload(`/setting/galleryPic/uploadImg?galleryId=${albumId || 0}`, file);
+            await apiUpload(`/setting/galleryPic/uploadImg?galleryId=${targetAlbumId || 0}`, file);
           } else {
             const data = await apiUpload<Record<string, any>>('/setting/galleryVideoInfo/uploadVideo', file);
             const duration = await readVideoDuration(file);
@@ -1509,7 +1510,7 @@ export default function MaterialCenter() {
               duration,
               size: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
               videoCover: '',
-              galleryId: [albumId || 0],
+              galleryId: [targetAlbumId || 0],
               source: 'upload',
             });
           }
@@ -1522,7 +1523,10 @@ export default function MaterialCenter() {
       setDropUploading(false);
       setDropText('');
     }
-    if (success > 0) reload();
+    if (success > 0) {
+      if (targetAlbumId !== albumId) handleAlbumSelect(targetAlbumId);
+      reload();
+    }
     if (fail === 0 && success > 0) {
       Toast.success({ content: t('全部上传成功') });
     } else if (success > 0) {
@@ -1547,14 +1551,34 @@ export default function MaterialCenter() {
       .catch((error) => Toast.error({ content: error instanceof Error ? error.message : t('排序失败') }));
   };
 
+  // 文件拖到文件夹行上：直接上传进该文件夹（拖到右侧网格则是当前选中文件夹）
+  const folderFileDropProps = (folderId: number) => ({
+    onDragOver: (event: ReactDragEvent<HTMLElement>) => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = 'copy';
+      setDropFolderId(folderId);
+    },
+    onDragLeave: () => setDropFolderId((current) => (current === folderId ? null : current)),
+    onDrop: (event: ReactDragEvent<HTMLElement>) => {
+      if (!event.dataTransfer.files.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setDropFolderId(null);
+      void handleDroppedFiles(event.dataTransfer.files, folderId);
+    },
+  });
+
   // ——— 渲染：分组树 ———
   const renderTreeNodes = (nodes: GroupNode[], depth: number): ReactNode =>
     nodes.map((node) => (
       <div key={node.id}>
         <div
-          className={`mc-tree-node${albumId === node.id ? ' is-active' : ''}`}
+          className={`mc-tree-node${albumId === node.id ? ' is-active' : ''}${dropFolderId === node.id ? ' is-drop' : ''}`}
           style={{ paddingLeft: 12 + depth * 18 }}
           onClick={() => handleAlbumSelect(node.id)}
+          {...folderFileDropProps(node.id)}
         >
           <span
             className={`mc-tree-arrow${expandedIds.includes(node.id) ? ' is-expanded' : ''}${
@@ -1792,7 +1816,7 @@ export default function MaterialCenter() {
             <Input placeholder={t('搜索分组')} value={groupSearch} onChange={setGroupSearch} showClear />
           </div>
           <div className="mc-sidebar-tree">
-            <div className={`mc-tree-node is-root${albumId === 0 ? ' is-active' : ''}`} onClick={() => handleAlbumSelect(0)}>
+            <div className={`mc-tree-node is-root${albumId === 0 ? ' is-active' : ''}${dropFolderId === 0 ? ' is-drop' : ''}`} onClick={() => handleAlbumSelect(0)} {...folderFileDropProps(0)}>
               <span className="mc-tree-arrow is-expanded" />
               <span className="mc-tree-name">{tab === 'image' ? t('全部图片') : t('全部视频')}</span>
               <Dropdown
@@ -2082,7 +2106,15 @@ export default function MaterialCenter() {
                   event.target.value = '';
                 }}
               />
-              <div className="mc-upload-dragger" onClick={() => uploadInputRef.current?.click()}>
+              <div
+                className="mc-upload-dragger"
+                onClick={() => uploadInputRef.current?.click()}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  addUploadFiles(event.dataTransfer.files);
+                }}
+              >
                 <IconPlus size="large" />
                 <div className="mc-upload-text">{t('点击或将文件拖拽到这里上传')}</div>
                 {uploadFiles.length ? <div className="mc-upload-count">({t('{count}张', { count: uploadFiles.length })})</div> : null}
