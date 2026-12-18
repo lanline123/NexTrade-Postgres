@@ -201,7 +201,7 @@
     font-size: 14px;
     line-height: 1.5;
     cursor: pointer;
-    &.is-active { border-color: var(--pds-primary); color: var(--pds-primary); font-weight: 600; }
+    &.is-active { border-color: var(--pds-primary); color: var(--pds-primary); text-shadow: 0 0 0.35px currentColor; }
   }
 
   /* 领券面板：纵向票券行（面额 | 券名+说明 | 领取按钮），主题色浅底，不横滚、不截断 */
@@ -429,7 +429,7 @@
       color: #344054;
       font-size: 15px;
       cursor: pointer;
-      &.is-active { border-bottom-color: var(--pds-primary); color: var(--pds-primary); font-weight: 600; }
+      &.is-active { border-bottom-color: var(--pds-primary); color: var(--pds-primary); text-shadow: 0 0 0.35px currentColor; }
     }
   }
   .pds-tabs__body { padding-top: 16px; }
@@ -722,7 +722,7 @@
       color: #333;
       font-size: 14px;
       cursor: pointer;
-      &.is-active { border-bottom-color: var(--pds-text); font-weight: 600; }
+      &.is-active { border-bottom-color: var(--pds-text); text-shadow: 0 0 0.35px currentColor; }
     }
   }
 
@@ -1206,7 +1206,7 @@
 
       &.is-active {
         color: var(--pds-primary);
-        font-weight: 600;
+        text-shadow: 0 0 0.35px currentColor;
         border-bottom-color: var(--pds-primary);
       }
     }

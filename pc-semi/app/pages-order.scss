@@ -4,7 +4,7 @@
 /* 结算账号弹窗（termPay/src/SettlementDialog.vue） */
 .settlement-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #f0f0f0; }
 .settlement-tabs button { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
-.settlement-tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); font-weight: 600; }
+.settlement-tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); text-shadow: 0 0 0.35px currentColor; }
 .settlement-content { padding: 12px; border-radius: 6px; background: #fafafa; color: #333; font-size: 13px; line-height: 1.8; }
 .settlement-content img { max-width: 100%; }
 

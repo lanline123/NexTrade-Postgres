@@ -52,7 +52,7 @@
 .mc-tab.is-active {
   color: var(--semi-color-primary);
   border-bottom-color: var(--semi-color-primary);
-  font-weight: 500;
+  text-shadow: 0 0 0.25px currentColor;
 }
 
 /* 主体：左侧分组树 + 右侧素材网格（占满标签行与分页栏之间的全部高度，两侧同高） */

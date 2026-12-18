@@ -118,7 +118,7 @@ button { font-family: inherit; }
 .pc2-region-list { display: flex; flex-wrap: wrap; gap: 4px 8px; max-height: 320px; overflow-y: auto; }
 .pc2-region-item { padding: 6px 10px; font-size: 13px; border-radius: 4px; cursor: pointer; color: #333; }
 .pc2-region-item:hover { background: #f5f7fa; color: var(--pc2-brand-dark); }
-.pc2-region-item.is-selected { color: var(--pc2-brand-dark); font-weight: 600; background: var(--pc2-brand-soft); }
+.pc2-region-item.is-selected { color: var(--pc2-brand-dark); text-shadow: 0 0 0.35px currentColor; background: var(--pc2-brand-soft); }
 /* 购物车角标（全站统一：#cc4b11 胶囊 min16/h16/r100/10px） */
 .pc2-cart-badge {
   position: absolute; top: -7px; left: 9px; min-width: 16px; height: 16px; line-height: 16px;
@@ -304,7 +304,7 @@ button { font-family: inherit; }
 .pc2-table { width: 100%; border-collapse: collapse; font-size: 14px; color: #333; }
 .pc2-table td, .pc2-table th { padding: 12px 8px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle; }
 .pc2-tabs { display: flex; gap: 24px; margin-bottom: 16px; font-size: 15px; color: #333; }
-.pc2-tabs a.on { color: var(--pc2-brand-dark); font-weight: 700; }
+.pc2-tabs a.on { color: var(--pc2-brand-dark); text-shadow: 0 0 0.45px currentColor; }
 .pc2-side { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
 .pc2-side-nav { background: #fff; border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 15px; color: #333; }
 .pc2-side-nav a:hover { color: var(--pc2-brand-dark); }
@@ -328,8 +328,8 @@ button { font-family: inherit; }
 .pc2-mem-err { color: #e1251b; padding: 12px 0; }
 .pc2-mem-msg { background: #eef7ee; color: #2e7d32; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
 .pc2-mem-tabs { flex-wrap: wrap; }
-.pc2-mem-tabs button { background: none; border: 0; font-size: 15px; cursor: pointer; padding: 4px 2px; color: inherit; display: inline-flex; gap: 6px; align-items: center; }
-.pc2-mem-tabs button.on { color: var(--pc2-brand); font-weight: 700; border-bottom: 2px solid var(--pc2-brand); }
+.pc2-mem-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; font-size: 15px; cursor: pointer; padding: 4px 2px; color: inherit; display: inline-flex; gap: 6px; align-items: center; }
+.pc2-mem-tabs button.on { color: var(--pc2-brand); text-shadow: 0 0 0.45px currentColor; border-bottom-color: var(--pc2-brand); }
 .pc2-mem-pager { display: flex; gap: 14px; align-items: center; justify-content: center; padding: 18px 0 4px; font-size: 14px; color: #666; }
 .pc2-mem-pager button { border: 1px solid #ddd; background: #fff; border-radius: 16px; padding: 6px 16px; cursor: pointer; }
 .pc2-mem-pager button:disabled { opacity: .45; cursor: default; }

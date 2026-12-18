@@ -321,8 +321,7 @@
                     &.checked {
                         color: var(--general);
                         border-color: var(--general);
-                        border-width: 3rpx;
-                        font-weight: 600;
+                        text-shadow: 0 0 0.35px currentColor;
                     }
 
                     &.disabled {

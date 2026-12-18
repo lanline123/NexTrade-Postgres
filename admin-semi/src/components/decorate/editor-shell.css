@@ -212,7 +212,7 @@
 .dec-settings-scope .semi-radio-addon-buttonRadio-checked {
   background: var(--semi-color-primary);
   color: #fff;
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 /* 图标样式单选（共享视觉选择器 TemplateIconRadio 与 IconStyleRadioField，

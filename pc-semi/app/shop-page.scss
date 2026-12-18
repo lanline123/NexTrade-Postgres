@@ -34,7 +34,7 @@
 
             &.active {
                 color: var(--general);
-                font-weight: bold;
+                text-shadow: 0 0 0.35px currentColor;
             }
         }
     }

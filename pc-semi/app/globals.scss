@@ -48,6 +48,11 @@
   box-sizing: border-box;
 }
 
+html {
+  /* 长短内容切换滚动条显隐不改内容宽度，防整页横移（页签晃动同类） */
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;
@@ -2681,7 +2686,7 @@ img {
 
 .member-orders__tabs button.is-active {
   color: var(--ui-text, #0f1728);
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 .member-orders__tabs button.is-active::after {
@@ -4153,7 +4158,7 @@ img {
 .pc-list-sorts a.is-active {
   background: #eef4ff;
   color: var(--pc-primary);
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 .pc-list-filter-tip {
@@ -5500,10 +5505,10 @@ img {
 .seckill-pagination a { color: #1a1a1a; }
 .seckill-pagination__size { margin-left: 8px; }
 .seckill-pagination__size a { margin-left: 8px; color: #999; font-size: 12px; }
-.seckill-pagination__size a.is-current { color: var(--pc-primary); font-weight: 600; }
+.seckill-pagination__size a.is-current { color: var(--pc-primary); text-shadow: 0 0 0.35px currentColor; }
 .exchange-pagination__size { margin-left: 8px; }
 .exchange-pagination__size a { margin-left: 8px; color: #999; font-size: 12px; }
-.exchange-pagination__size a.is-current { color: var(--pc-primary); font-weight: 600; }
+.exchange-pagination__size a.is-current { color: var(--pc-primary); text-shadow: 0 0 0.35px currentColor; }
 .seckill-pagination .is-disabled { color: #bbb; }
 .seckill-pagination .is-current { color: #999; }
 
@@ -5518,7 +5523,7 @@ img {
 }
 .seckill-pagination a.is-current {
   color: #e01222;
-  font-weight: 700;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 
@@ -5529,7 +5534,7 @@ img {
 .shop-list-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; background: #fff; padding: 0 20px; }
 .shop-list-tabs { display: flex; gap: 28px; height: 52px; align-items: center; }
 .shop-list-tabs a { color: #333; font-size: 15px; }
-.shop-list-tabs a.is-active { color: var(--pc-primary); font-weight: 700; }
+.shop-list-tabs a.is-active { color: var(--pc-primary); text-shadow: 0 0 0.35px currentColor; }
 .shop-list-search { display: flex; gap: 8px; }
 .shop-list-search input { width: 220px; height: 34px; padding: 0 10px; border: 1px solid #dcdfe6; border-radius: 2px; }
 .shop-list-search button { height: 34px; padding: 0 16px; border: 0; background: var(--pc-primary); color: #fff; cursor: pointer; }
@@ -5582,7 +5587,7 @@ img {
 .shop-detail-priceform input { width: 72px; height: 30px; padding: 0 8px; border: 1px solid #e5e5e5; border-radius: 4px; font-size: 12px; }
 .shop-detail-priceform span { color: #999; }
 .shop-detail-priceform button { height: 30px; padding: 0 14px; border: 0; border-radius: 4px; background: var(--pc-primary, #ff5000); color: #fff; font-size: 12px; cursor: pointer; }
-.shop-detail-sort a.is-active { color: var(--pc-primary); font-weight: 700; }
+.shop-detail-sort a.is-active { color: var(--pc-primary); text-shadow: 0 0 0.35px currentColor; }
 .shop-detail-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 0; margin: 0; list-style: none; }
 .shop-detail-card { display: block; }
 .shop-detail-card__img { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; background: #fafafa; }
@@ -5747,8 +5752,8 @@ img {
 .join-card a.is-primary { border-color: var(--pc-primary); background: var(--pc-primary); color: #fff; }
 .join-mode { padding-bottom: 50px; }
 .join-mode-tabs { display: flex; justify-content: center; gap: 0; border-bottom: 1px solid #eee; }
-.join-mode-tabs span { padding: 12px 50px; color: #666; font-size: 15px; }
-.join-mode-tabs span.is-active { border-bottom: 2px solid var(--pc-primary); color: var(--pc-primary); }
+.join-mode-tabs span { padding: 12px 50px; color: #666; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.join-mode-tabs span.is-active { border-bottom-color: var(--pc-primary); color: var(--pc-primary); }
 .join-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; padding-top: 30px; }
 .join-mode-card { text-align: center; }
 .join-mode-card img { max-width: 100%; height: auto; }
@@ -7444,7 +7449,7 @@ button.search-submit svg { display: block; }
 
 .member-order-filter__tabs button.is-active {
   color: var(--ui-text, #0f1728);
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 .member-order-filter__tabs button.is-active::after {

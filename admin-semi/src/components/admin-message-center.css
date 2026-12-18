@@ -134,7 +134,7 @@
 }
 .msgc-tab.is-active {
   color: #101828;
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
   border-bottom-color: #101828;
 }
 
@@ -169,7 +169,7 @@
   border-color: #101828;
   background: #f9fafb;
   color: #101828;
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 /* —— 消息列表 —— */

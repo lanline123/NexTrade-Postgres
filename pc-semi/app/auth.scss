@@ -1391,7 +1391,7 @@
 
     &.is-active {
       color: var(--general);
-      font-weight: 600;
+      text-shadow: 0 0 0.35px currentColor;
 
       &::after {
         opacity: 1;
@@ -1876,7 +1876,7 @@
 
 .login-card__tab.is-active {
   color: var(--general, #65c4aa);
-  font-weight: 700;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 .login-card__tab-sep {

@@ -26,7 +26,7 @@
             &:hover,
             &.active {
                 color: var(--general);
-                font-weight: 700;
+                text-shadow: 0 0 0.35px currentColor;
             }
 
 

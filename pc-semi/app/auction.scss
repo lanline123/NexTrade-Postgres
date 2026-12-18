@@ -76,7 +76,7 @@
 }
 .auction-sort.is-active {
   color: var(--pc-primary);
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
 }
 .auction-grid {
   display: grid;

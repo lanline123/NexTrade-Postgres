@@ -152,7 +152,7 @@
     border-radius: 4px;
     color: #475467;
     font-size: 13px;
-    &.is-active { background: #eef4ff; color: var(--pc-primary, #ff4d4f); font-weight: 600; }
+    &.is-active { background: #eef4ff; color: var(--pc-primary, #ff4d4f); text-shadow: 0 0 0.35px currentColor; }
   }
 }
 
@@ -268,7 +268,7 @@
     &.selected {
       background: rgba(var(--general-rgb, 101, 196, 170), 0.12);
       color: var(--general, var(--pc-primary, #ff4d4f));
-      font-weight: 600;
+      text-shadow: 0 0 0.35px currentColor;
     }
   }
 
@@ -423,7 +423,7 @@
         &.cur_sort {
           background: var(--general, var(--pc-primary, #ff4d4f));
           color: #fff;
-          font-weight: 600;
+          text-shadow: 0 0 0.35px currentColor;
 
           &:hover { color: #fff; }
         }
@@ -633,7 +633,7 @@
 
   .cat-sort { display: flex; gap: 12px; }
   .sort-link { cursor: pointer; color: #475467; font-size: 13px; }
-  .sort-link.cur_sort { color: var(--pc-primary, #ff4d4f); font-weight: 600; }
+  .sort-link.cur_sort { color: var(--pc-primary, #ff4d4f); text-shadow: 0 0 0.35px currentColor; }
   .priceform { display: flex; align-items: center; gap: 6px; }
   input { width: 72px; height: 28px; padding: 0 6px; border: 1px solid #eaecf0; border-radius: 4px; }
   button { height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--pc-primary, #ff4d4f); color: #fff; }

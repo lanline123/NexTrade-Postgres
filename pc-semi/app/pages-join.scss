@@ -4,7 +4,7 @@
 /* 商家入驻分步表单（join/intro.vue） */
 .join-steps { display: flex; gap: 32px; margin: 0 0 24px; padding: 0; list-style: none; }
 .join-steps li { display: flex; align-items: center; gap: 8px; color: #bbb; font-size: 14px; }
-.join-steps li.is-active { color: #1a1a1a; font-weight: 600; }
+.join-steps li.is-active { color: #1a1a1a; text-shadow: 0 0 0.35px currentColor; }
 .join-steps li.is-done { color: #52a940; }
 .join-steps__index { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; }
 .join-actions { display: flex; gap: 12px; margin-top: 20px; }

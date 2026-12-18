@@ -2797,7 +2797,7 @@
 .hotarea-painter__tab.is-active {
   border-color: var(--semi-color-primary);
   background: var(--semi-color-primary-light-default);
-  color: var(--semi-color-primary); font-weight: 600;
+  color: var(--semi-color-primary); text-shadow: 0 0 0.35px currentColor;
 }
 .hotarea-painter__tab em {
   font-style: normal; min-width: 16px; padding: 0 4px; border-radius: 999px;

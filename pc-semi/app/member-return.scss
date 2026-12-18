@@ -24,7 +24,7 @@
 .return-loginfo-tabs a.is-active {
   color: #cc0c1c;
   border-bottom-color: #cc0c1c;
-  font-weight: 600;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 .member-return-loginfo {
@@ -321,7 +321,7 @@
 /* member.less: .active 下划线（保留给其它沿用该类名的组件） */
 .tig-tabs .active {
   color: #1a1a1a;
-  font-weight: 700;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 .tig-tabs .active a {

@@ -122,7 +122,7 @@
       &:hover,
       &.active {
           color: var(--general);
-          font-weight: 700;
+          text-shadow: 0 0 0.35px currentColor;
       }
 
       &.active::after {
@@ -883,7 +883,7 @@
           border-radius: 4px;
       }
       &.active {
-          font-weight: 600;
+          text-shadow: 0 0 0.35px currentColor;
       }
   }
 
@@ -1176,7 +1176,7 @@
 
       &.active {
           color: var(--general);
-          font-weight: 600;
+          text-shadow: 0 0 0.35px currentColor;
 
           &::after {
               content: "";
@@ -1869,7 +1869,7 @@
           &:hover,
           &.active {
               color: var(--general);
-              font-weight: 700;
+              text-shadow: 0 0 0.35px currentColor;
           }
 
           //&.active::after {
@@ -2246,7 +2246,7 @@
         &.active {
             background: var(--pc-primary-soft, #eef5ff);
             color: var(--main-bg, var(--general, var(--pc-primary, #1456f0)));
-            font-weight: 600;
+            text-shadow: 0 0 0.35px currentColor;
         }
     }
 }

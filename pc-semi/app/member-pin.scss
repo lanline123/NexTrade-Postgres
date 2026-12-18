@@ -9,7 +9,7 @@
 /* 我的团购列表（member/pin/List.vue） */
 .pin-tabs { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 14px; border-bottom: 1px solid #f0f0f0; }
 .pin-tabs button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #666; font-size: 14px; cursor: pointer; }
-.pin-tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); font-weight: 600; }
+.pin-tabs button.is-active { border-bottom-color: var(--pc-primary, #165dff); color: var(--pc-primary, #165dff); text-shadow: 0 0 0.35px currentColor; }
 .pin-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .pin-toolbar__input { flex: 1 1 260px; height: 32px; padding: 0 10px; border: 1px solid #dcdcdc; border-radius: 4px; font-size: 13px; }
 .pin-toolbar__select { height: 32px; padding: 0 8px; border: 1px solid #dcdcdc; border-radius: 4px; font-size: 13px; }
@@ -79,7 +79,7 @@
 /* member.less: .active 下划线（保留给其它沿用该类名的组件） */
 .tig-tabs .active {
   color: #1a1a1a;
-  font-weight: 700;
+  text-shadow: 0 0 0.35px currentColor;
 }
 
 .tig-tabs .active a {
