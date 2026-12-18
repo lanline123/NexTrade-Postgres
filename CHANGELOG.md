@@ -1,3 +1,8 @@
+## 2026-12-18 上游货源页加载失败系统繁忙修复（补 092 迁移）
+
+- 用户报：admin 上游货源页（upstreamSourceManage）提示「加载失败：系统繁忙，请稍后重试」。判断属实，根因不在页面：2026-12-09 上游货源建表 SQL 只落在 `rust/deploy/pg/`，未进 `rust/migrations` 编号序列；shop 库由 2026-12-13 备份恢复 + 075–091 迁移补齐，两份 deploy/pg SQL（upstream_source 六表、product_sku.card_group_id）从未在该库执行，现网缺六表缺一列，三区接口查询缺表统一报系统繁忙（今早数据库备份核实：upstream 相关表 0 张）。
+- 修复：新增编号迁移 `rust/migrations/092_upstream_source_tables.sql`，把两份 SQL 原样收编（仅去 BEGIN/COMMIT），全幂等。部署时须先执行 092 并登记 sys_schema_migration，页面三区才恢复；未部署。
+
 ## 2026-12-18 营销通栏最右侧模块内页改靠上【原版有·我方改口径】
 
 - 用户报：营销通栏最右侧模块内页不应该是垂直居中，应该是靠上。判断属实：右侧会员卡用 space-between 分布、资产区 flex 拉伸后数字垂直居中、快捷入口网格行拉伸填满面板，内页呈居中/分散观感；原版同此口径，本次按用户口径改。
