@@ -1,3 +1,8 @@
+## 2026-12-18 后厨出单（kitchenBoard）白屏修复：懒加载 chunk 失效自动刷新 + 页面错误边界【我方新增】
+
+- 用户报：admin `?page=kitchenBoard` 进入后白屏。判断：页面本身与接口无致命问题——路由/菜单/knownPages/pageTitles 注册齐全，现网 KitchenBoard chunk 与其导入分包均 200 application/javascript，后端 `GET /adminapi/order/kitchen/board` 路由存在（未登录回 401 业务码），返回字段 camelCase 与前端 VO 对齐，order/order_item 相关列 NOT NULL。根因在部署窗口：admin 整包替换后已打开的旧入口仍引用旧 hash 懒加载 chunk，旧 chunk 已删，服务器 SPA 回退把 index.html 以 200 text/html 返回（旧入口 index-BwKZG9fB.js 实测即如此），动态 import 因 MIME 不符失败；全站无错误边界、无 vite:preloadError 处理，React.lazy 抛错整棵树卸载 = 整页白屏。任何部署后首访的懒加载页都会中，后厨出单只是恰好被点开。
+- 修复收敛共享层：新增 `framework/PageErrorBoundary`（chunk 类错误自动刷新一次拿新入口，sessionStorage 60 秒守卫防死循环；其它渲染错误显示可读兜底+手动刷新，不依赖 Semi 纯内联样式），main.tsx 根部包裹并监听 `vite:preloadError` 同口径刷新一次。后厨看板卡片补数据守卫（items 缺失按空、lastUrgeTime 转字符串再 slice），单条脏数据不再整页崩。未部署。
+
 ## 2026-12-18 商品分组选组弹窗只剩一个分组修复【原版有】
 
 - 用户报：PC 编辑器商品分组模块与手动选品并列的「商品分组」弹窗只能看到一个分组。判断属实且根因坐实：弹窗走管理页 `product/productGroup/list`，该接口恒按 `shop_id` 过滤，平台入口 shop_id=0；现网数据（2026-12-13 全库备份）共 8 个分组、shop_id=0 仅 1 个（失效分析解决方案），其余属各店铺，故弹窗只剩一个。原版选择器接口为 `clientList`（getProductGroupClientList，平台入口列全部、店铺入口限本店）。

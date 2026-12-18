@@ -13,6 +13,19 @@ import { applyAppearance, getStoredAppearance } from './theme';
 import { applyCachedAdminFont } from './fontRegistry';
 import { setupToast } from './framework/toastConfig';
 import ServiceUnavailableGate from './components/ServiceUnavailableGate';
+import {
+  PageErrorBoundary,
+  reloadOnceForChunkError,
+} from './framework/PageErrorBoundary';
+
+// 部署换包后旧入口的懒加载 chunk 已删、SPA 回退返回 index.html，
+// 动态 import 失败即整页白屏（2026-12-18 后厨出单报告）。Vite 预加载
+// 失败事件先拦：刷新一次拿新入口（守卫防死循环）；渲染期抛错由
+// PageErrorBoundary 兜底，chunk 类错误同样自动刷新一次。
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  reloadOnceForChunkError();
+});
 
 /**
  * 首帧就把外观（主题色 --primary / --primary-soft）落到 <html> 上。
@@ -35,9 +48,11 @@ setupToast();
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <I18nProvider>
-      <App />
-      <ServiceUnavailableGate />
-    </I18nProvider>
+    <PageErrorBoundary>
+      <I18nProvider>
+        <App />
+        <ServiceUnavailableGate />
+      </I18nProvider>
+    </PageErrorBoundary>
   </React.StrictMode>,
 );

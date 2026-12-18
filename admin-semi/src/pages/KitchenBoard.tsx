@@ -177,12 +177,12 @@ export default function KitchenBoard() {
         {order.urgeCount > 0 ? (
           <Tag color="red">
             催菜 ×{order.urgeCount}
-            {order.lastUrgeTime ? ` · 最近 ${order.lastUrgeTime.slice(11)}` : ''}
+            {order.lastUrgeTime ? ` · 最近 ${String(order.lastUrgeTime).slice(11)}` : ''}
           </Tag>
         ) : null}
       </div>
       <div style={{ marginTop: 8 }}>
-        {order.items.map((it) => (
+        {(order.items ?? []).map((it) => (
           <div
             key={it.itemId}
             style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}
