@@ -1,3 +1,8 @@
+## 2026-12-18 全部订单页签点击晃动修复【我方新增】
+
+- 用户报：全部订单页状态页签（全部/待支付/待发货/已发货/已完成/已关闭/已删除）点一个其余都晃。判断属实，双根因：选中页签字重 500 改 600 后文案变宽，把后面页签挤移；主内容区 .page-content 无 scrollbar-gutter，长列表（全部 103）有滚动条、空页签（待支付 0）无滚动条，内容宽度差一条滚动条，整行横移。
+- 修复：页签文案用同文案 600 隐形层预留宽度，选中只变色不变宽（计数徽标类名同步收窄为 ol-tab-count）；共享 .page-content 加 scrollbar-gutter: stable 预留滚动槽，全部页面长短列表切换不再横移。未部署。
+
 ## 2026-12-18 092 迁移时间列 integer 改 bigint【我方新增】
 
 - 背景：092 上游货源六表时间列（last_sync_time/last_synced_at/expires_at/submitted_at/started_at/finished_at 及各表 add_time/update_time，共 16 列）为 integer，违反 2026-12-13 时间列定案（新时刻列只许 bigint epoch 秒），check-rust 的 Migration time-column lint 红 16 处。六表刚建且为空表，此时改型零数据风险。

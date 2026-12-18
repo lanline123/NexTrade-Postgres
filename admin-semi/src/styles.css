@@ -439,6 +439,8 @@ body {
 .page-content {
   flex: 1;
   overflow: auto;
+  /* 列表长短切换时滚动条出现/消失会改内容宽度，整页横移（如订单页签晃动）；预留槽位恒定宽度。 */
+  scrollbar-gutter: stable;
   padding: 15px 20px 20px;
   background: #f5f7fa;
 }

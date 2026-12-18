@@ -352,7 +352,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
               const count = active && !loading && !error ? total : counts[tab.count];
               return <button type="button" key={tab.key} aria-pressed={active} onClick={() => {
                 setStatus(tab.key); setPage(1);
-              }}>{t(tab.label)}{count != null && <span>{Number(count).toLocaleString()}</span>}</button>;
+              }}><span className="ol-tab-label" data-label={t(tab.label)}><span>{t(tab.label)}</span></span>{count != null && <span className="ol-tab-count">{Number(count).toLocaleString()}</span>}</button>;
             })}
           </nav>
           <div className="ol-query">
