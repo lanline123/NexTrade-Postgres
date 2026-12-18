@@ -431,17 +431,22 @@ export const buyBtnFields = (opts: { key?: string; iconKey?: string; section?: s
 
 /**
  * 商品信息字段集（商品分组 / 商品共用同一份，禁止各模块再手写一份）：
- * 商品标题（显示/行数/粗细/大小）→ [商品简介] → 商品价格（显示/价格大小/￥大小/￥与价格间距）→ 划线价 → 已售 → 商品店铺。
+ * 商品标题（显示/行数/粗细/大小）→ [商品简介] → 商品价格（显示/价格大小/￥大小/￥与价格间距）→ [活动标签] → 划线价 → 已售 → 商品店铺。
  * 键名以商品分组为准（showProductName/productNameRow/productNameWeight/productNameSize/
  * showProductPrice/productPriceSize/productPriceCurrencySize/productPriceCurrencyGap/
- * crossedOutPrice/showSales/showShopTag）；商品模块存量旧键
+ * showActivityTag/crossedOutPrice/showSales/showShopTag）；商品模块存量旧键
  * showName/showPrice 由各渲染端回退读取，不丢存量配置。
  * defaults 只决定滑杆缺省显示与新模块默认值：分组标题 18px、价格 28px、划线/已售/店铺默认显示；
  * 商品存量观感为标题 13px、价格整价 14px 且无划线/已售/店铺，故传 13/14/0/0/0，避免上线即突变。
  * ￥大小两模块同为 14px、￥与价格间距同为 0，不设 opts。
+ * 活动标签（秒杀/拼团等）同简介走 opt-in：只有卡片带活动标签行的模块（商品分组）
+ * 传 includeActivityTag；商品模块卡片（ShopProductCard）无活动标签行，不挂死开关。
+ * showActivityTag 语义（用户裁定）：显示=标签行永远占位（无标签也留空行、卡片等高），
+ * 不显示=标签永不渲染；缺省显示，存量无键模块自动占位。
  */
 export const productInfoFields = (opts: {
   includeBrief?: boolean;
+  includeActivityTag?: boolean;
   nameSize?: number;
   priceSize?: number;
   crossedOutPrice?: number;
@@ -463,6 +468,9 @@ export const productInfoFields = (opts: {
     { kind: 'slider', key: 'productPriceSize', defaultValue: opts.priceSize ?? 28, label: '价格大小', min: 12, max: 40, showIf: showPrice },
     { kind: 'slider', key: 'productPriceCurrencySize', defaultValue: 14, label: '￥大小', min: 10, max: 32, showIf: showPrice },
     { kind: 'slider', key: 'productPriceCurrencyGap', defaultValue: 0, label: '￥与价格间距', min: 0, max: 20, showIf: showPrice },
+    ...(opts.includeActivityTag
+      ? [{ kind: 'radio' as const, key: 'showActivityTag', label: '活动标签', options: onOff, hint: '显示时秒杀/拼团等标签行始终占位（无标签也留空），卡片等高；不显示则标签永不出现' }]
+      : []),
     { kind: 'radio', key: 'crossedOutPrice', label: '商品划线价', options: onOff },
     { kind: 'radio', key: 'showSales', label: '已售', options: onOff },
     { kind: 'radio', key: 'showShopTag', label: '商品店铺', options: onOff },

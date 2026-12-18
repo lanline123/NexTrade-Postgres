@@ -41,6 +41,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
   const showPrice = Number(module.showProductPrice ?? 1) !== 0;
   const showCrossed = Number(module.crossedOutPrice ?? 1) !== 0;
   const showSales = Number(module.showSales ?? 1) !== 0;
+  const showActivityTag = Number(module.showActivityTag ?? 1) !== 0;
   /* 购买按钮（全站统一共享组件）：存量对象型 {showBtn, btnType} 由 resolveBuyBtnStyle
      读时归一化（btnType 1→3、2→1、3→9），新版编辑器写数字枚举（-1 跟随全局 / 0 隐藏 / 10 自定义图片）。 */
   const buyBtn = resolveBuyBtnStyle(module.buyBtnStyle, { moduleIcon: module.buyBtnIcon });
@@ -328,8 +329,9 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
                           <div className="dec-product-group__sales">已售 {product.virtualSales ?? 0}</div>
                         </div>
                       ) : null}
-                      {tags.length ? (
-                        <div className="dec-product-group__tag-wrap">
+                      {showActivityTag ? (
+                        /* 活动标签行：显示时永远占位（无标签留空行），卡片等高；不显示永不渲染 */
+                        <div className="dec-product-group__tag-wrap" aria-hidden={tags.length ? undefined : true}>
                           {tags.map((tag) => (
                             <span className="dec-product-group__tag" key={tag}>{tag}</span>
                           ))}

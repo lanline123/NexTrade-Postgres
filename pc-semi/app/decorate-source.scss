@@ -5892,13 +5892,16 @@
     white-space: nowrap;
 }
 
+/* 活动标签行：定高 18（多标签溢出裁切不撑高）+ 上距 12 + 与价格间距 8，占位与有标签同高 */
 .dec-product-group__tag-wrap {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    min-height: 18px;
+    height: 18px;
+    overflow: hidden;
     margin-top: 12px;
+    margin-bottom: 8px;
 }
 
 .dec-product-group__tag {

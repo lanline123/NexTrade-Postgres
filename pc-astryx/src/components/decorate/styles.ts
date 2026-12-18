@@ -236,7 +236,7 @@ export const DECORATE_CSS = `
 .pc2dec-group__info{padding:10px var(--dec-info-padding-lr,3px) 12px}
 .pc2dec-group__name{font-size:var(--dec-title-size,16px);font-weight:var(--dec-title-weight,400);color:var(--dec-title-color,#19191b);line-height:calc(1.45 - (var(--dec-title-rows,1) - 1) * 0.15);display:-webkit-box;-webkit-line-clamp:var(--dec-title-rows,1);-webkit-box-orient:vertical;overflow:hidden}
 .pc2dec-group__sales{font-size:12px;color:#999;margin-top:4px}
-.pc2dec-group__tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pc2dec-group__tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;height:18px;overflow:hidden;margin-top:6px}
 .pc2dec-group__tag{font-size:11px;color:#e1251b;border:1px solid #f3b8b8;border-radius:3px;padding:1px 5px}
 .pc2dec-group__price-row{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px}
 .pc2dec-group__price{color:var(--dec-price-color,var(--pc2-price,#124dd8))}

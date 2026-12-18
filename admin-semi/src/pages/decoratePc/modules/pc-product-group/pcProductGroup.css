@@ -305,9 +305,14 @@
 }
 
 .dec-pc-product-group__tag-wrap {
-  height: 22px;
+  /* 活动标签行：定高 18 + 上距 12 + 与价格间距 8，占位与有标签同高，卡片等高 */
+  height: 18px;
+  margin-top: 12px;
+  margin-bottom: 8px;
   display: flex;
   align-items: center;
+  gap: 8px;
+  overflow: hidden;
 }
 
 .dec-pc-product-group__price-box {

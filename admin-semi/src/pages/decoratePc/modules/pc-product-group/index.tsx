@@ -48,7 +48,7 @@ const def: ModuleDef = {
       productCardStyle: 1, listStyle: 4, cardPadding: 0, cardRadius: 4,
       showProductName: 1, productNameRow: 1, productNameWeight: 400, productNameSize: 18,
       showProductPrice: 1, productPriceMarginTop: 10, productPriceWeight: 400, productPriceSize: 28, productPriceCurrencySize: 14, productPriceCurrencyGap: 0,
-      crossedOutPrice: 1, showSales: 1, showShopTag: 1,
+      showActivityTag: 1, crossedOutPrice: 1, showSales: 1, showShopTag: 1,
       // 购买按钮改全站统一枚举：旧对象型默认 {showBtn:1, btnType:1(加号)} ≡ 新枚举 3（加号描边）
       buyBtnStyle: 3,
       buyBtnIcon: { picUrl: '', picThumb: '' },
@@ -64,7 +64,7 @@ const def: ModuleDef = {
     { kind: 'radio', key: 'listStyle', label: '展示样式', options: [{ label: '4 列', value: 4 }, { label: '5 列', value: 6 }, { label: '6 列', value: 7 }] },
     { kind: 'slider', key: 'cardPadding', label: '商品内部边距', max: 10 },
     { kind: 'slider', key: 'cardRadius', defaultValue: 4, label: '商品圆角半径', max: 20 },
-    ...productInfoFields(),
+    ...productInfoFields({ includeActivityTag: true }),
     // 购买按钮：原对象型 container（BuyBtnSettings 三样式）改全站统一字段；存量对象数据载入时已归一化
     ...buyBtnFields(),
     { kind: 'slider', key: 'productColor.infoLeftRightPadding', label: '商品间距', max: 20, defaultValue: 10, section: '商品配色与间距' },

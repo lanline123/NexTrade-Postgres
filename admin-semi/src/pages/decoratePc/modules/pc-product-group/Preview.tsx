@@ -170,6 +170,7 @@ export default function PcProductGroupPreview({ data, selection }: { data: AnyRe
   const showProductPrice = Number(config.showProductPrice ?? 1) !== 0;
   const showCrossedOutPrice = Number(config.crossedOutPrice ?? 1) !== 0;
   const showSales = Number(config.showSales ?? 1) !== 0;
+  const showActivityTag = Number(config.showActivityTag ?? 1) !== 0;
   const showShopTag = Number(config.showShopTag ?? 1) !== 0;
   /* 购买按钮（全站统一共享组件）：对象型存量与数字枚举都由 resolvePcBuyBtn 归一化；
      图标/颜色/尺寸与前台一致——旧预览里样式二/三共用同一张 SVG、描边色写死 #ff3f4f 的问题随之消除。 */
@@ -364,6 +365,10 @@ export default function PcProductGroupPreview({ data, selection }: { data: AnyRe
                         <div className="dec-pc-product-group__status-wrap">
                           <div className="dec-pc-product-group__sales">已售 {product.virtualSales ?? 0}</div>
                         </div>
+                      ) : null}
+                      {showActivityTag ? (
+                        /* 活动标签行占位：预览无活动数据，显示时恒留空行保卡片等高（与前台同高同距） */
+                        <div className="dec-pc-product-group__tag-wrap" aria-hidden="true" />
                       ) : null}
                       <div className="dec-pc-product-group__price-box">
                         <div className="dec-pc-product-group__price-row">
