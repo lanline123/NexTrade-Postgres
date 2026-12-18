@@ -671,7 +671,7 @@ impl ProductStyleAdminRepository {
         );
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE product_style SET {column} = ? WHERE style_id = ?"));
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(style_id)
             .execute(&self.pool)
             .await

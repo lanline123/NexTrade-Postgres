@@ -597,7 +597,7 @@ impl DecorateRepository {
         // 列名来自常量白名单，非用户输入拼接。
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE decorate SET \"{column}\" = ? WHERE decorate_id = ?"));
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(decorate_id)
             .execute(&self.pool)
             .await
@@ -609,7 +609,7 @@ impl DecorateRepository {
     /// 形如 `UPDATE xxx SET \`col\` = ? WHERE pk = ?`，`val`/`id` 为绑定参数。
     pub async fn update_field_raw(&self, sql: &str, val: &str, id: i32) -> Result<bool> {
         let r = sqlx::query(sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::from_sql(sql, val))
             .bind(id)
             .execute(&self.pool)
             .await
@@ -780,7 +780,7 @@ impl DecorateRepository {
         }
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE pc_navigation SET \"{column}\" = ? WHERE id = ?"));
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

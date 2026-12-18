@@ -202,7 +202,7 @@ impl SalesmanMaterialRepository {
         }
         let sql = format!("UPDATE salesman_material SET \"{field}\" = $1 WHERE id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(id)
             .execute(&self.pool)
             .await

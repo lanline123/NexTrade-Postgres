@@ -317,7 +317,7 @@ impl CatalogRepository {
         // 列名来自常量白名单，非用户输入拼接。
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE category SET \"{field}\" = ? WHERE category_id = ?"));
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(category_id)
             .execute(&self.pool)
             .await

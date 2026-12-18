@@ -198,7 +198,7 @@ impl ProductPromotionRepository {
             format!("UPDATE product_promotion SET {column} = $1 WHERE promotion_id = $2");
         let sql = crate::db::to_pg_placeholders(&sql);
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await
@@ -296,7 +296,7 @@ impl ProductPromotionRepository {
         let r = sqlx::query(
             "UPDATE promotion SET is_available = $1 WHERE relation_id = $2 AND type IN (3, 4, 5)",
         )
-        .bind(val)
+        .bind(crate::db::FieldVal::new("is_available", val))
         .bind(relation_id)
         .execute(&self.pool)
         .await

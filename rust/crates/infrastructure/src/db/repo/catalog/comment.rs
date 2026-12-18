@@ -531,7 +531,7 @@ impl CommentRepository {
         let column = resolve_update_column(field).unwrap_or("comment_rank");
         let sql = format!("UPDATE comment SET \"{column}\" = $1 WHERE comment_id = $2");
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(comment_id)
             .execute(&self.pool)
             .await

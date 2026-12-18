@@ -438,7 +438,7 @@ impl LogisticsCompanyConfigRepository {
         }
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE logistics_company_config SET {column} = ? WHERE config_id = ?"));
         let affected = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

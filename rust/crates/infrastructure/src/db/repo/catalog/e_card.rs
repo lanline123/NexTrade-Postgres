@@ -212,7 +212,7 @@ impl ECardRepository {
         );
         let sql = format!("UPDATE e_card SET {column} = $1 WHERE card_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(card_id)
             .execute(&self.pool)
             .await

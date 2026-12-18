@@ -237,7 +237,7 @@ impl UserInvoiceRepository {
         );
         let sql = format!("UPDATE user_invoice SET {column} = $1 WHERE invoice_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

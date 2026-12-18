@@ -311,7 +311,7 @@ impl AttributesTplRepository {
         debug_assert_ne!(column, "tpl_id", "update_field 不允许改主键");
         let sql = format!("UPDATE product_attributes_tpl SET {column} = $1 WHERE tpl_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(tpl_id)
             .execute(&self.pool)
             .await

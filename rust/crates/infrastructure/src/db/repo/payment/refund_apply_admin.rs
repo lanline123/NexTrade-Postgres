@@ -44,7 +44,7 @@ impl RefundApplyAdminRepository {
     pub async fn update_field(&self, id: i32, column: &str, val: &str) -> Result<u64> {
         let sql = format!("UPDATE refund_apply SET {column} = $1 WHERE refund_id = $2");
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

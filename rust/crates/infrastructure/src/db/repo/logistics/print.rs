@@ -415,7 +415,7 @@ impl PrintRepository {
         }
         let sql = format!("UPDATE print SET \"{field}\" = $1 WHERE print_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(print_id)
             .execute(&self.pool)
             .await

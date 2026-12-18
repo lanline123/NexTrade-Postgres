@@ -338,7 +338,7 @@ impl MessageTypeRepository {
     pub async fn update_field(&self, message_id: i32, column: &str, val: &str) -> Result<u64> {
         let sql = format!("UPDATE message_type SET {column} = $1 WHERE message_id = $2");
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(message_id)
             .execute(&self.pool)
             .await

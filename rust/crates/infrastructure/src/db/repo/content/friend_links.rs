@@ -132,7 +132,7 @@ impl FriendLinksRepository {
         debug_assert!(FRIEND_LINKS_FIELDS.contains(&safe));
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE friend_links SET {safe} = ? WHERE link_id = ?"));
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&safe, val))
             .bind(id)
             .execute(&self.pool)
             .await

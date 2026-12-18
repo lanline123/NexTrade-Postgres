@@ -120,7 +120,7 @@ impl RechargeSettingRepository {
             nextrade_core::models::marketing::recharge_setting::UPDATE_FIELDS.contains(&column)
         );
         let sql = format!("UPDATE recharge_setting SET {column} = $1 WHERE recharge_id = $2");
-        let res = sqlx::query(&sql).bind(val).bind(id).execute(&self.pool).await.map_err(map_err)?;
+        let res = sqlx::query(&sql).bind(crate::db::FieldVal::new(&column, val)).bind(id).execute(&self.pool).await.map_err(map_err)?;
         Ok(res.rows_affected())
     }
 

@@ -524,7 +524,7 @@ impl LogisticsCompanyRepository {
         );
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE logistics_company SET {column} = ? WHERE logistics_id = ?"));
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

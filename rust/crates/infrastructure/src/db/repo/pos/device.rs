@@ -187,7 +187,7 @@ impl PosDeviceRepository {
             "UPDATE pos_device SET {field} = $1, update_time = $2 WHERE id = $3"
         );
         let out = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(now)
             .bind(id)
             .execute(&self.pool)

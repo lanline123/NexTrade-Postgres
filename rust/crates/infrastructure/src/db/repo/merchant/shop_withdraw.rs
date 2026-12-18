@@ -141,7 +141,7 @@ impl ShopWithdrawRepository {
         // column 来自白名单常量，不拼接用户输入
         let sql = format!("UPDATE shop_withdraw SET {column} = $1 WHERE shop_withdraw_log_id = $2");
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

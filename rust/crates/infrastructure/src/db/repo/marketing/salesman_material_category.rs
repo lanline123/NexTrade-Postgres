@@ -264,7 +264,7 @@ impl SalesmanMaterialCategoryRepository {
             "UPDATE salesman_material_category SET {safe} = $1 WHERE category_id = $2"
         );
         let affected = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&safe, val))
             .bind(category_id)
             .execute(&self.pool)
             .await

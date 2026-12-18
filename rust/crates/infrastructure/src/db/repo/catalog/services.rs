@@ -239,7 +239,7 @@ impl ServicesRepository {
         }
         let sql = format!("UPDATE product_services SET \"{field}\" = $1 WHERE product_service_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(id)
             .execute(&self.pool)
             .await

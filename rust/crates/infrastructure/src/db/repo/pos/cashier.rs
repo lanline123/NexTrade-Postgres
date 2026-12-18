@@ -103,7 +103,7 @@ impl PosCashierRepository {
         sqlx::query(&format!(
             "UPDATE admin_user_pos SET {column} = $1 WHERE id = $2"
         ))
-        .bind(val)
+        .bind(crate::db::FieldVal::new(&column, val))
         .bind(id)
         .execute(&self.pool)
         .await
@@ -690,7 +690,7 @@ impl PosCashierRepository {
             return Err(Error::Validation("非法字段".into()));
         }
         sqlx::query(&format!("UPDATE pos_table SET {column} = $1, update_time = $2 WHERE table_id = $3"))
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(now())
             .bind(id)
             .execute(&self.pool)

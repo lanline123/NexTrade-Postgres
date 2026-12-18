@@ -279,7 +279,7 @@ impl ShopFundsRepository {
         }
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE shop SET \"{field}\" = ? WHERE shop_id = ?"));
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(shop_id)
             .execute(&self.pool)
             .await

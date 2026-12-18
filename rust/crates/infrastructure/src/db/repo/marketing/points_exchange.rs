@@ -264,7 +264,7 @@ impl PointsExchangeRepository {
             nextrade_core::models::marketing::points_exchange::UPDATE_FIELDS.contains(&column)
         );
         let sql = format!("UPDATE points_exchange SET {column} = $1 WHERE id = $2");
-        let res = sqlx::query(&sql).bind(val).bind(id).execute(&self.pool).await.map_err(map_err)?;
+        let res = sqlx::query(&sql).bind(crate::db::FieldVal::new(&column, val)).bind(id).execute(&self.pool).await.map_err(map_err)?;
         Ok(res.rows_affected())
     }
 

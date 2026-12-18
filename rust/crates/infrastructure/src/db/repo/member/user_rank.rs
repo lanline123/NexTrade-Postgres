@@ -338,7 +338,7 @@ impl UserRankRepository {
         );
         let sql = format!("UPDATE user_rank SET {column} = $1 WHERE rank_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(rank_id)
             .execute(&self.pool)
             .await

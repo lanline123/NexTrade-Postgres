@@ -314,7 +314,7 @@ impl RegionRepository {
         );
         let sql = format!("UPDATE region SET {column} = $1 WHERE region_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(region_id)
             .execute(&self.pool)
             .await

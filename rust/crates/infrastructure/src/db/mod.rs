@@ -110,6 +110,141 @@ mod to_pg_placeholders_tests {
     }
 }
 
+/// 动态单字段更新（`updateField`）的值绑定。
+///
+/// Java/MyBatis-Plus 把值统一按字符串 `set(column, "1")`，MySQL 隐式
+/// 转换到整数列；PostgreSQL 没有 text→integer 的赋值转换，sqlx 把
+/// `&str` 以 TEXT 类型绑定到整数列会直接报 42804（前端表现为
+/// 「系统繁忙，请稍后重试」）。本类型按目标列名判定绑定类型：
+/// 整数类列（`is_*`/`sort_order`/`status`/`*_id` 等）且值可解析为
+/// 整数时绑 `i64`，金额类列绑 `f64`，其余绑文本。
+/// 列名必须来自白名单常量（各仓储层已校验），此处只做类型判定。
+#[derive(Debug, Clone, Copy)]
+pub enum FieldVal<'a> {
+    Int(i64),
+    Float(f64),
+    Text(&'a str),
+}
+
+impl<'a> FieldVal<'a> {
+    #[must_use]
+    pub fn new(column: &str, val: &'a str) -> Self {
+        // 归一为 snake_case（前端/服务层可能传 isShow 这类属性名）
+        let mut col = String::with_capacity(column.len() + 4);
+        for c in column.trim().trim_matches('"').chars() {
+            if c.is_ascii_uppercase() {
+                if !col.is_empty() {
+                    col.push('_');
+                }
+                col.push(c.to_ascii_lowercase());
+            } else {
+                col.push(c);
+            }
+        }
+        let v = val.trim();
+        let int_col = col.starts_with("is_")
+            || col.starts_with("has_")
+            || col.ends_with("_id")
+            || col.ends_with("_status")
+            || col.ends_with("_type")
+            || col.ends_with("_order")
+            || col.ends_with("_count")
+            || col.ends_with("_num")
+            || col.ends_with("_level")
+            || matches!(
+                col.as_str(),
+                "sort_order" | "status" | "type" | "sort" | "level" | "state" | "num"
+                    | "count" | "parent_id" | "is_show" | "is_hot" | "is_blank"
+            );
+        if int_col {
+            match v {
+                "true" => return Self::Int(1),
+                "false" => return Self::Int(0),
+                _ => {}
+            }
+            if let Ok(n) = v.parse::<i64>() {
+                return Self::Int(n);
+            }
+        }
+        let float_col = ["price", "amount", "fee", "rate", "ratio", "discount", "money", "balance"]
+            .iter()
+            .any(|k| col.contains(k));
+        if float_col {
+            if let Ok(n) = v.parse::<f64>() {
+                return Self::Float(n);
+            }
+        }
+        Self::Text(val)
+    }
+
+    /// 从形如 `UPDATE t SET "col" = $1 WHERE ...` 的 SQL 中提取列名判定。
+    #[must_use]
+    pub fn from_sql(sql: &str, val: &'a str) -> Self {
+        let col = sql
+            .split("SET")
+            .nth(1)
+            .and_then(|s| s.split('=').next())
+            .map_or("", str::trim);
+        Self::new(col, val)
+    }
+}
+
+impl sqlx::Type<sqlx::Postgres> for FieldVal<'_> {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        sqlx::postgres::PgTypeInfo::TEXT
+    }
+    fn compatible(_ty: &sqlx::postgres::PgTypeInfo) -> bool {
+        true
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for FieldVal<'_> {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        match self {
+            Self::Int(n) => <i64 as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(n, buf),
+            Self::Float(n) => <f64 as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(n, buf),
+            Self::Text(s) => <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(s, buf),
+        }
+    }
+    fn produces(&self) -> Option<sqlx::postgres::PgTypeInfo> {
+        Some(match self {
+            Self::Int(_) => sqlx::postgres::PgTypeInfo::INT8,
+            Self::Float(_) => sqlx::postgres::PgTypeInfo::FLOAT8,
+            Self::Text(_) => sqlx::postgres::PgTypeInfo::TEXT,
+        })
+    }
+}
+
+#[cfg(test)]
+mod field_val_tests {
+    use super::FieldVal;
+
+    #[test]
+    fn int_columns_bind_int() {
+        assert!(matches!(FieldVal::new("is_show", "1"), FieldVal::Int(1)));
+        assert!(matches!(FieldVal::new("isShow", "0"), FieldVal::Int(0)));
+        assert!(matches!(FieldVal::new("sort_order", "50"), FieldVal::Int(50)));
+        assert!(matches!(FieldVal::new("status", "true"), FieldVal::Int(1)));
+    }
+
+    #[test]
+    fn text_columns_stay_text() {
+        assert!(matches!(FieldVal::new("category_name", "123"), FieldVal::Text("123")));
+        assert!(matches!(FieldVal::new("is_show", "abc"), FieldVal::Text("abc")));
+    }
+
+    #[test]
+    fn from_sql_extracts_column() {
+        assert!(matches!(
+            FieldVal::from_sql("UPDATE t SET \"is_show\" = $1 WHERE id = $2", "1"),
+            FieldVal::Int(1)
+        ));
+    }
+}
+
 /// SQLx 连接池类型别名。
 pub type DbPool = PgPool;
 

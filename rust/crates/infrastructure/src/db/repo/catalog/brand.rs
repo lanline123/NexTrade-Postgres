@@ -329,7 +329,7 @@ impl BrandRepository {
         }
         let sql = format!("UPDATE brand SET \"{field}\" = $1 WHERE brand_id = $2");
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(brand_id)
             .execute(&self.pool)
             .await

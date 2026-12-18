@@ -207,7 +207,7 @@ impl MerchantRepository {
         }
         let sql = format!("UPDATE merchant SET \"{field}\" = $1 WHERE merchant_id = $2");
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&field, val))
             .bind(merchant_id)
             .execute(&self.pool)
             .await

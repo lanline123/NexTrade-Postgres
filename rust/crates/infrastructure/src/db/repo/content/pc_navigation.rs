@@ -262,7 +262,7 @@ impl PcNavigationRepository {
         }
         let sql = format!("UPDATE pc_navigation SET \"{column}\" = $1 WHERE id = $2");
         let r = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

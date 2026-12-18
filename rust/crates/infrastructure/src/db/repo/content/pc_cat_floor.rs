@@ -337,7 +337,7 @@ impl PcCatFloorRepository {
         );
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE pc_cat_floor SET {column} = ? WHERE cat_floor_id = ?"));
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

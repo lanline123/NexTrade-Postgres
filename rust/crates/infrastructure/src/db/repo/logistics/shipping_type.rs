@@ -310,7 +310,7 @@ impl ShippingTypeRepository {
         );
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE shipping_type SET {column} = ? WHERE shipping_type_id = ?"));
         let res = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(id)
             .execute(&self.pool)
             .await

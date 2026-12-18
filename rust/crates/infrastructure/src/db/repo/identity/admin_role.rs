@@ -356,7 +356,7 @@ impl AdminRoleRepository {
     ) -> Result<bool> {
         let sql = format!("UPDATE admin_role SET {column} = $1 WHERE role_id = $2");
         let result = sqlx::query(&sql)
-            .bind(val)
+            .bind(crate::db::FieldVal::new(&column, val))
             .bind(role_id)
             .execute(&self.pool)
             .await
