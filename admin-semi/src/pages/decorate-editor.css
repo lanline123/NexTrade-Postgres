@@ -537,13 +537,26 @@
      扩展边距全 0 时与前台同为严丝合缝（2026-11-15 用户口径） */
   margin-bottom: 0;
 }
-.pc-decorate-module:hover {
-  outline: 1px dashed var(--semi-color-primary);
-  outline-offset: -1px;
+/* 选中/悬停框改用 ::after 覆盖层（与 PC 头部预览同一法），不再用内侧 outline：
+   营销通栏等模块子元素整幅铺满且带不透明背景/定位层级，内侧 outline 被盖住，
+   选中后看不到框。::after 以模块根（position:relative）为基准绘在子元素之上，
+   pointer-events 不拦点击；active 叠双类名提特异性压过悬停虚线。
+   选中线条 2px 改 1.5px，适当细一些（画布缩放后仍可辨）。 */
+.pc-decorate-module:hover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--semi-color-primary);
+  pointer-events: none;
+  z-index: 999;
 }
-.pc-decorate-module--active {
-  outline: 2px solid var(--semi-color-primary);
-  outline-offset: -2px;
+.pc-decorate-module.pc-decorate-module--active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--semi-color-primary);
+  pointer-events: none;
+  z-index: 999;
 }
 .pc-decorate-module--hidden {
   opacity: 0.45;
@@ -666,7 +679,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid var(--semi-color-primary);
+  border: 1.5px solid var(--semi-color-primary);
   pointer-events: none;
   z-index: 999;
 }
