@@ -16,7 +16,7 @@ import type { ModuleProps, ProductItem } from './shared';
 export function PcProduct({ module, initialData }: ModuleProps) {
   const config = module.products || {};
   const style = Number(module.style);
-  const columns = style === 2 ? 5 : 4;
+  const columns = style === 3 ? 6 : style === 2 ? 5 : 4;
   const { products, loading } = useDecorateProductList(config, columns, module.shopId, initialData);
   const priceAccess = usePriceAccess();
 
@@ -58,7 +58,10 @@ export function PcProduct({ module, initialData }: ModuleProps) {
     return (
       <>
         <span style={currencyStyle}>{p.symbol || '￥'}</span>
-        {p.integer}{p.decimals}{p.suffix}
+        {p.integer}
+        {/* 价格小数 .XX 与万等后缀对齐商品分组：固定 14px/400 */}
+        {p.decimals ? <span className="dec-pc-product__price-dec">{p.decimals}</span> : null}
+        {p.suffix ? <span className="dec-pc-product__price-dec">{p.suffix}</span> : null}
       </>
     );
   };
@@ -139,12 +142,14 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                           {showName ? <div className="dec-pc-product__name" style={{
                               fontSize: `${module.productNameSize ?? 13}px`,
                               fontWeight: module.productNameWeight ?? 400,
-                              ...(Number(module.productNameRow ?? 1) === 2
-                                ? { whiteSpace: 'normal' as const, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, lineHeight: 1.5 }
-                                : {}),
+                              /* 标题占位对齐商品分组：一行定高 22px，两行 1.5 倍行距 + min-height 3em，短标题也占满 */
+                              whiteSpace: 'normal' as const, display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, overflow: 'hidden',
+                              WebkitLineClamp: Number(module.productNameRow ?? 1) === 2 ? 2 : 1,
+                              lineHeight: Number(module.productNameRow ?? 1) === 2 ? 1.5 : '22px',
+                              minHeight: Number(module.productNameRow ?? 1) === 2 ? '3em' : '22px',
                             }}>{item.productName}</div> : null}
-                          {Number(module.showSales ?? 0) === 1 ? <div style={{ marginTop: 6, fontSize: 12, lineHeight: '16px', color: '#999' }}>已售 {(item as any).virtualSales ?? (item as any).sales ?? 0}</div> : null}
-                          {showBrief ? <div className="dec-pc-product__brief">{item.productBrief || item.brief}</div> : null}
+                          {Number(module.showSales ?? 0) === 1 ? <div className="dec-pc-product__sales">已售 {(item as any).virtualSales ?? (item as any).sales ?? 0}</div> : null}
+                          {showBrief ? <div className="dec-pc-product__brief" aria-hidden={!(item.productBrief || item.brief) ? true : undefined}>{item.productBrief || item.brief || ''}</div> : null}
                           <div className="dec-pc-product__bottom">
                             {showPrice ? (
                               <div className="dec-pc-product__price" style={priceFontStyle}>
@@ -156,7 +161,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                                       ? (
                                         <>
                                           {priceParts(item.minPricedPrice ?? item.productPrice)}
-                                          {' 起'}
+                                          <span className="dec-pc-product__price-dec"> 起</span>
                                           <span className="dec-pc-product__inquiry-note">部分型号询价</span>
                                         </>
                                       )
@@ -213,7 +218,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                               </div>
                             ) : null}
                           </div>
-                          {Number(module.showShopTag ?? 0) === 1 ? <div style={{ marginTop: 6, fontSize: 12, lineHeight: '16px', color: '#999' }}>{(item as any).shopTitle || '官方自营'}</div> : null}
+                          {Number(module.showShopTag ?? 0) === 1 ? <div className="dec-pc-product__shop">{(item as any).shopTitle || (item as any).shop?.shopTitle || '官方自营'}</div> : null}
                         </div>
                       </Link>
                     </div>

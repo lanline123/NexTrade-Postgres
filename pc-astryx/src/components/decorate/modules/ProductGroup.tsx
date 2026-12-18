@@ -315,9 +315,9 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
                                 <span className="pc2dec-group__price">
                                   <span className="pc2dec-group__price-currency">{price.symbol || '￥'}</span>
                                   <span className="pc2dec-group__price-int">{price.integer}</span>
-                                  <span>{price.decimals}</span>
-                                  {price.suffix ? <span>{price.suffix}</span> : null}
-                                  {inqState === 'partial' ? <span>起</span> : null}
+                                  <span className="pc2dec-group__price-dec">{price.decimals}</span>
+                                  {price.suffix ? <span className="pc2dec-group__price-dec">{price.suffix}</span> : null}
+                                  {inqState === 'partial' ? <span className="pc2dec-group__price-dec">起</span> : null}
                                 </span>
                               )
                             ) : null}

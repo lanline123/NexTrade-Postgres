@@ -5592,13 +5592,45 @@
     }
 
     &__brief {
+        /* 描述开启即占位：无描述留空行定高 16px，卡片等高 */
         margin-top: 6px;
+        height: 16px;
         font-size: 12px;
         line-height: 16px;
         color: #999;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    &__sales {
+        /* 已售对齐商品分组：14px/#888b94/定高 18px */
+        margin-top: 6px;
+        height: 18px;
+        font-size: 14px;
+        line-height: 18px;
+        color: #888b94;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__shop {
+        /* 店铺名对齐商品分组（官方自营同款）：14px/#269636/600/行高 18px */
+        margin-top: 6px;
+        font-size: 14px;
+        line-height: 18px;
+        font-weight: 600;
+        color: #269636;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__price-dec {
+        /* 价格小数 .XX 与万等后缀对齐商品分组：固定 14px/400 */
+        font-size: 14px;
+        font-weight: 400;
     }
 
     &__price {
@@ -5610,6 +5642,7 @@
         align-items: center;
         justify-content: space-between;
         margin-top: auto;
+        padding-top: 8px;
     }
 
     &__buy {

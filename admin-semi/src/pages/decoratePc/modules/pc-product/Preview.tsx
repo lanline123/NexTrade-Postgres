@@ -256,7 +256,7 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
   const productList = useProductList(config);
   const frame = (config.frame || {}) as AnyRecord;
   const style = Number(config.style ?? 1);
-  const columns = style === 2 ? 5 : 4;
+  const columns = style === 3 ? 6 : style === 2 ? 5 : 4;
   // 购买按钮（全站统一共享组件）：统一枚举 0–10，-1 跟随全局（解析全局配置）
   const globalBuy = usePcGlobalBuyStyle();
   const buyBtn = resolvePcBuyBtn(config.buyBtnStyle, { moduleIcon: config.buyBtnIcon, global: globalBuy });
@@ -307,22 +307,26 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
                         <div className="dec-pc-product__name" style={{
                           fontSize: `${config.productNameSize ?? 13}px`,
                           fontWeight: config.productNameWeight ?? 400,
-                          ...(Number(config.productNameRow ?? 1) === 2
-                            ? { whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, lineHeight: 1.5 }
-                            : {}),
+                          /* 标题占位对齐商品分组：一行定高 22px，两行 1.5 倍行距 + min-height 3em，短标题也占满，卡片等高 */
+                          whiteSpace: 'normal', display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, overflow: 'hidden',
+                          WebkitLineClamp: Number(config.productNameRow ?? 1) === 2 ? 2 : 1,
+                          lineHeight: Number(config.productNameRow ?? 1) === 2 ? 1.5 : '22px',
+                          minHeight: Number(config.productNameRow ?? 1) === 2 ? '3em' : '22px',
                         }}>{item.productName}</div>
                       ) : null}
                       {Number(config.showSales ?? 0) === 1 ? (
                         <div className="dec-pc-product__sales">已售 {(item as AnyRecord).virtualSales ?? (item as AnyRecord).sales ?? 0}</div>
                       ) : null}
                       {Number(config.showBrief) !== 0 ? (
-                        <div className="dec-pc-product__brief">{item.brief || t('商品描述')}</div>
+                        <div className="dec-pc-product__brief" aria-hidden={!item.brief ? true : undefined}>{item.brief || ''}</div>
                       ) : null}
                       <div className="dec-pc-product__bottom">
                         {Number(config.showProductPrice ?? config.showPrice ?? 1) !== 0 ? (
                           <div className="dec-pc-product__price" style={{ fontSize: `${config.productPriceSize ?? 14}px` }}>
                             <span style={{ fontSize: `${config.productPriceCurrencySize ?? 14}px`, marginRight: `${config.productPriceCurrencyGap ?? 0}px` }}>¥</span>
-                            {formatPrice(item.productPrice).slice(1)}
+                            {/* 价格小数对齐商品分组：整数随价格大小，.XX 固定 14px/400 */}
+                            {formatPrice(item.productPrice).slice(1).split('.')[0]}
+                            <span className="dec-pc-product__price-dec">.{formatPrice(item.productPrice).split('.')[1] || '00'}</span>
                             {Number(config.crossedOutPrice ?? 0) === 1 && Number(item.marketPrice) > Number(item.productPrice) ? (
                               <span className="dec-pc-product__origin-price">{formatPrice(item.marketPrice)}</span>
                             ) : null}
@@ -335,7 +339,7 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
                         ) : null}
                       </div>
                       {Number(config.showShopTag ?? 0) === 1 ? (
-                        <div className="dec-pc-product__shop">{(item as AnyRecord).shopTitle || t('官方自营')}</div>
+                        <div className="dec-pc-product__shop">{(item as AnyRecord).shopTitle || (item as AnyRecord).shop?.shopTitle || t('官方自营')}</div>
                       ) : null}
                     </div>
                   </div>

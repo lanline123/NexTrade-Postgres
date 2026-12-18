@@ -34,7 +34,9 @@
 }
 
 .dec-pc-product__card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   border: 1px solid rgba(50, 50, 51, 0.08);
   border-radius: 6px;
   overflow: hidden;
@@ -64,6 +66,9 @@
 }
 
 .dec-pc-product__info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   padding: 10px 10px 12px;
 }
 
@@ -77,17 +82,24 @@
 }
 
 .dec-pc-product__sales {
+  /* 已售对齐商品分组：14px/#888b94/定高 18px */
   margin-top: 6px;
-  font-size: 12px;
-  line-height: 16px;
-  color: #999;
+  height: 18px;
+  font-size: 14px;
+  line-height: 18px;
+  color: #888b94;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dec-pc-product__shop {
+  /* 店铺名对齐商品分组（官方自营同款）：14px/#269636/600/行高 18px */
   margin-top: 6px;
-  font-size: 12px;
-  line-height: 16px;
-  color: #999;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  color: #269636;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -102,7 +114,9 @@
 }
 
 .dec-pc-product__brief {
+  /* 描述开启即占位：无描述留空行定高 16px，卡片等高 */
   margin-top: 6px;
+  height: 16px;
   font-size: 12px;
   line-height: 16px;
   color: #999;
@@ -118,13 +132,20 @@
   color: var(--dec-price-color, var(--price));
 }
 
+.dec-pc-product__price-dec {
+  /* 价格小数 .XX 对齐商品分组：固定 14px/400 */
+  font-size: 14px;
+  font-weight: 400;
+}
+
 /* 价格 + 购买按钮同行（对齐 C 端 dec-pc-product__bottom 的 flex 布局） */
 .dec-pc-product__bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: auto;
+  padding-top: 8px;
   min-height: 24px;
 }
 

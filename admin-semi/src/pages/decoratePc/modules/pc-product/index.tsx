@@ -21,7 +21,7 @@ const def: ModuleDef = {
     products: productsDefaults(),
   }),
   settings: [
-    { kind: 'radio', key: 'style', label: '展示样式', options: [{ label: '一行四个', value: 1 }, { label: '一行五个', value: 2 }] },
+    { kind: 'radio', key: 'style', label: '展示样式', options: [{ label: '一行四个', value: 1 }, { label: '一行五个', value: 2 }, { label: '一行六个', value: 3 }] },
     { kind: 'slider', key: 'goodsPadding', label: '商品边距', max: 30 },
     // 商品信息：与商品分组同一共享字段集（productInfoFields），商品独有简介一并收进该组；
     // 存量旧键 showName/showPrice 渲染端回退读取。
@@ -32,7 +32,7 @@ const def: ModuleDef = {
     { kind: 'title', key: 'title', label: '标题设置', titleHideMoreType: true },
     ...containerFields({ showInnerPadding: true }),
   ],
-  summary: (m) => `样式${Number(m.style) === 2 ? 5 : 4}列 · ${((m.products?.productIds || []) as number[]).length} 商品`,
+  summary: (m) => `样式${Number(m.style) === 3 ? 6 : Number(m.style) === 2 ? 5 : 4}列 · ${((m.products?.productIds || []) as number[]).length} 商品`,
 };
 
 registerPcModule(def);

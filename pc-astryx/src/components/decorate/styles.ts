@@ -189,14 +189,17 @@ export const DECORATE_CSS = `
 
 /* pc-product */
 .pc2dec-product__list{display:grid;grid-template-columns:repeat(var(--dec-columns,4),1fr);gap:calc(var(--dec-goods-padding,5px)*2)}
-.pc2dec-product__card{background:#fff;border:1px solid transparent;border-radius:4px;overflow:hidden;display:block;height:100%;transition:border-color .3s}
+.pc2dec-product__card{background:#fff;border:1px solid transparent;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;height:100%;transition:border-color .3s}
 .pc2dec-product__card:hover{border-color:var(--main-bg,var(--general,#1456f0))}
 .pc2dec-product__photo img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#fafafa}
 .pc2dec-product__photo:empty{aspect-ratio:1;background:#fafafa}
-.pc2dec-product__info{padding:10px 12px 14px}
-.pc2dec-product__name{font-size:16px;line-height:22px;height:44px;overflow:hidden;color:#19191b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.pc2dec-product__brief{font-size:12px;color:#999;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.pc2dec-product__bottom{display:flex;align-items:center;justify-content:space-between;margin-top:6px;gap:8px}
+.pc2dec-product__info{padding:10px 12px 14px;display:flex;flex-direction:column;flex:1}
+.pc2dec-product__name{font-size:13px;line-height:22px;min-height:22px;overflow:hidden;color:#19191b;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+.pc2dec-product__brief{font-size:12px;color:#999;height:16px;line-height:16px;margin-top:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pc2dec-product__sales{margin-top:6px;height:18px;font-size:14px;line-height:18px;color:#888b94;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pc2dec-product__shop{margin-top:6px;font-size:14px;line-height:18px;font-weight:600;color:#269636;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pc2dec-product__price-dec{font-size:14px;font-weight:400}
+.pc2dec-product__bottom{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:8px;gap:8px}
 .pc2dec-inquiry-note{font-size:11px;color:#999;margin-left:6px}
 
 /* 推荐 / 手动推荐 */
@@ -234,16 +237,17 @@ export const DECORATE_CSS = `
 .pc2dec-group__card:hover{border-color:var(--main-bg,var(--general,#1456f0))}
 .pc2dec-group__image img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#fafafa;border-radius:var(--dec-card-radius,4px)}
 .pc2dec-group__info{padding:10px var(--dec-info-padding-lr,3px) 12px}
-.pc2dec-group__name{font-size:var(--dec-title-size,16px);font-weight:var(--dec-title-weight,400);color:var(--dec-title-color,#19191b);line-height:calc(1.45 + (var(--dec-title-rows,1) - 1) * 0.05);display:-webkit-box;-webkit-line-clamp:var(--dec-title-rows,1);-webkit-box-orient:vertical;overflow:hidden}
-.pc2dec-group__sales{font-size:12px;color:#999;margin-top:4px}
+.pc2dec-group__name{font-size:var(--dec-title-size,16px);font-weight:var(--dec-title-weight,400);color:var(--dec-title-color,#19191b);line-height:calc(1.45 + (var(--dec-title-rows,1) - 1) * 0.05);min-height:calc((2 - var(--dec-title-rows,1)) * 1.45em + (var(--dec-title-rows,1) - 1) * 3em);display:-webkit-box;-webkit-line-clamp:var(--dec-title-rows,1);-webkit-box-orient:vertical;overflow:hidden}
+.pc2dec-group__sales{font-size:14px;line-height:18px;height:18px;color:#888b94;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc2dec-group__tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;height:18px;overflow:hidden;margin-top:6px}
 .pc2dec-group__tag{font-size:11px;color:#e1251b;border:1px solid #f3b8b8;border-radius:3px;padding:1px 5px}
 .pc2dec-group__price-row{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px}
 .pc2dec-group__price{color:var(--dec-price-color,var(--pc2-price,#124dd8))}
 .pc2dec-group__price-currency{font-size:var(--dec-price-currency-size,14px);margin-right:var(--dec-price-currency-gap,0px)}
 .pc2dec-group__price-int{font-size:var(--dec-price-size,28px);font-weight:700}
+.pc2dec-group__price-dec{font-size:14px;font-weight:400}
 .pc2dec-group__price-origin{color:var(--dec-origin-price-color,#999);font-size:13px;margin-left:6px}
-.pc2dec-group__shop{font-size:12px;color:#999;margin-top:6px}
+.pc2dec-group__shop{font-size:14px;line-height:18px;font-weight:600;color:#269636;margin-top:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
 /* Hero 首屏 */
 .pc2dec-hero{padding:var(--dec-box-padding-top,0) var(--dec-box-padding,0) var(--dec-box-padding-bottom,0);background:var(--dec-bg-color,transparent);border-radius:var(--dec-box-radius,0)}

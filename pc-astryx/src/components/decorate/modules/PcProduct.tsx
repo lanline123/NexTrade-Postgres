@@ -2,7 +2,7 @@
 
 /**
  * pc-product：products{productSelectType 1指定/2分类/3标签/4全部,productIds,
- * productCategoryId,productTag,productNumber}、style（2=5列，否则 4列）、
+ * productCategoryId,productTag,productNumber}、style（3=6列，2=5列，否则 4列）、
  * goodsPadding、frame、showName/showBrief/showPrice（!==false/0 显示）、buyBtnStyle。
  * 询价 all 换「询价」入口、partial 最低价起；价格门控文案优先于价格。
  */
@@ -32,7 +32,7 @@ import {
 export function PcProduct({ module, initialData }: ModuleProps) {
   const config = module.products || {};
   const style = Number(module.style);
-  const columns = style === 2 ? 5 : 4;
+  const columns = style === 3 ? 6 : style === 2 ? 5 : 4;
   const { products, loading } = useDecorateProductList(config, columns, module.shopId, initialData);
   const priceAccess = usePriceAccess();
   const [addingId, setAddingId] = useState<number | null>(null);
@@ -58,7 +58,10 @@ export function PcProduct({ module, initialData }: ModuleProps) {
     return (
       <>
         <span style={{ fontSize: `${module.productPriceCurrencySize ?? 14}px`, marginRight: `${module.productPriceCurrencyGap ?? 0}px` }}>{p.symbol || '￥'}</span>
-        {p.integer}{p.decimals}{p.suffix}
+        {p.integer}
+        {/* 价格小数 .XX 与万等后缀对齐商品分组：固定 14px/400 */}
+        {p.decimals ? <span className="pc2dec-product__price-dec">{p.decimals}</span> : null}
+        {p.suffix ? <span className="pc2dec-product__price-dec">{p.suffix}</span> : null}
       </>
     );
   };
@@ -121,12 +124,14 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                       {showName ? <div className="pc2dec-product__name" style={{
                               fontSize: `${module.productNameSize ?? 13}px`,
                               fontWeight: module.productNameWeight ?? 400,
-                              ...(Number(module.productNameRow ?? 1) === 2
-                                ? { whiteSpace: 'normal' as const, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, lineHeight: 1.5 }
-                                : {}),
+                              /* 标题占位对齐商品分组：一行定高 22px，两行 1.5 倍行距 + min-height 3em，短标题也占满 */
+                              whiteSpace: 'normal' as const, display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, overflow: 'hidden',
+                              WebkitLineClamp: Number(module.productNameRow ?? 1) === 2 ? 2 : 1,
+                              lineHeight: Number(module.productNameRow ?? 1) === 2 ? 1.5 : '22px',
+                              minHeight: Number(module.productNameRow ?? 1) === 2 ? '3em' : '22px',
                             }}>{item.productName}</div> : null}
-                      {Number(module.showSales ?? 0) === 1 ? <div style={{ marginTop: 6, fontSize: 12, lineHeight: '16px', color: '#999' }}>已售 {(item as any).virtualSales ?? (item as any).sales ?? 0}</div> : null}
-                      {showBrief ? <div className="pc2dec-product__brief">{item.productBrief || item.brief}</div> : null}
+                      {Number(module.showSales ?? 0) === 1 ? <div className="pc2dec-product__sales">已售 {(item as any).virtualSales ?? (item as any).sales ?? 0}</div> : null}
+                      {showBrief ? <div className="pc2dec-product__brief" aria-hidden={!(item.productBrief || item.brief) ? true : undefined}>{item.productBrief || item.brief || ''}</div> : null}
                       <div className="pc2dec-product__bottom">
                         {showPrice ? (
                           <div style={{ color: 'var(--price, var(--pc2-price))', fontSize: `${module.productPriceSize ?? 14}px`, fontWeight: 600 }}>
@@ -136,7 +141,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                               gateCopy.text
                             ) : inqState === 'partial' ? (
                               <>
-                                {priceParts(item.minPricedPrice ?? item.productPrice)} 起
+                                {priceParts(item.minPricedPrice ?? item.productPrice)}<span className="pc2dec-product__price-dec"> 起</span>
                                 <span className="pc2dec-inquiry-note">部分型号询价</span>
                               </>
                             ) : (
@@ -190,7 +195,7 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                           </span>
                         ) : null}
                       </div>
-                      {Number(module.showShopTag ?? 0) === 1 ? <div style={{ marginTop: 6, fontSize: 12, lineHeight: '16px', color: '#999' }}>{(item as any).shopTitle || '官方自营'}</div> : null}
+                      {Number(module.showShopTag ?? 0) === 1 ? <div className="pc2dec-product__shop">{(item as any).shopTitle || (item as any).shop?.shopTitle || '官方自营'}</div> : null}
                     </div>
                   </Link>
                 );
