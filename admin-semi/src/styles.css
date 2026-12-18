@@ -5929,6 +5929,11 @@ body .licensed-modal-shell .semi-modal-body-wrapper {
 .auto-config-field.is-wide .image-uploader {
   max-width: 680px;
 }
+/* 富文本编辑器展开：原版 Editor 默认高 500px 且占满表单宽，
+   不受控件 640px 封顶（售后说明等长文编辑被压成窄小框） */
+.auto-config-field.is-wide .auto-config-control:has(.rich-editor) {
+  max-width: none;
+}
 @media (max-width: 1100px) {
   .auto-config-field {
     grid-template-columns: 132px minmax(0, 1fr);

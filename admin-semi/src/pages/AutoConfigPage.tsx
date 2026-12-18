@@ -932,7 +932,7 @@ export default function AutoConfigPage({
             onChange={(next) => update(key, next[0] || '')}
           />
         ) : isRichText ? (
-          <RichTextEditor value={text} onChange={(next) => update(key, next)} height={260} />
+          <RichTextEditor value={text} onChange={(next) => update(key, next)} height={500} />
         ) : isColor ? (
           <ColorPicker
             value={hexToColorValue(typeof text === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(text.trim()) ? text.trim() : '#ffffff')}
@@ -988,7 +988,7 @@ export default function AutoConfigPage({
             onChange={(next) => update(key, next)}
           />
         ) : controls?.[key] === 'richtext' ? (
-          <RichTextEditor value={text} onChange={(next) => update(key, next)} height={260} />
+          <RichTextEditor value={text} onChange={(next) => update(key, next)} height={500} />
         ) : controls?.[key] === 'textarea' ? (
           <TextArea
             value={text}

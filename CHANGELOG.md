@@ -1,3 +1,8 @@
+## 2026-12-18 售后说明编辑器没展开修复 + 恢复开关控制显示【原版有·我方改口径】
+
+- 用户纠正：上一笔移除 visibleWhen 改错了，他指的不是内容被开关隐藏，而是编辑器本身没有展开。恢复 templateContent 的 visibleWhen（showTemplateContent=true 时才显示，开关控制显示口径不变）。
+- 编辑器没展开根因：AutoConfigPage 富文本写死 height=260，且控件列 .auto-config-control max-width 640px 封顶；原版 Editor 组件默认高 500px、占满表单宽。修复收敛共享层：AutoConfigPage 两处 RichTextEditor 高度改 500，styles.css 给含 .rich-editor 的宽字段控件解除 640 封顶占满列宽，全部配置页富文本同受益。未部署。
+
 ## 2026-12-18 售后说明内容未完全展开修复【原版有】
 
 - 用户报：售后说明页内容没有完全展开。判断属实：页面定义给 templateContent 加了 visibleWhen（仅开关打开时显示），开关关着时富文本整块不渲染、只剩开关一行，无法先编辑再开启。原版 AfterSalesService.vue 富文本 Editor 无条件恒渲染，开关只控制商品详情页售后服务页签显隐。
