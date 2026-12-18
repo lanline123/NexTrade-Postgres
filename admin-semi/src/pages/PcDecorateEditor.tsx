@@ -947,9 +947,6 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
               <Button theme={panelTab === 'page' ? 'solid' : 'light'} type={panelTab === 'page' ? 'primary' : 'tertiary'} onClick={() => { setPanelTab('page'); setActiveIndex(-1); }}>
                 {t('页面设置')}
               </Button>
-              <Button theme={panelTab === 'pcHeader' ? 'solid' : 'light'} type={panelTab === 'pcHeader' ? 'primary' : 'tertiary'} onClick={() => { setPanelTab('pcHeader'); setActiveIndex(-1); }}>
-                {t('PC头部装修')}
-              </Button>
             </>
           )}
         </Space>
@@ -1058,7 +1055,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
               />
             ) : (
               <SettingsCard>
-                <Text type="tertiary">{t('请在画布中选择一个模块，或切换到「页面设置 / PC头部装修」')}</Text>
+                <Text type="tertiary">{t('请在画布中选择一个模块，或点击画布顶部的头部预览配置 PC 头部')}</Text>
               </SettingsCard>
             )
           )}
