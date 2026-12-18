@@ -1083,6 +1083,8 @@ function splitMultiValue(value: unknown): unknown[] {
  * （productServicesManage，服务标签列表）是两个独立页，不互相覆盖。
  * 商城入口 afterSalesServiceManage 与设置入口 afterSalesTemplateManage
  * 共用同一份定义、同一组接口，避免两处改同一份数据口径漂移。
+ * 富文本恒展开（原版 Editor 无条件渲染）：开关只控制商详页签显隐，
+ * 不控制本页编辑器显隐，关着也能先编辑内容。
  */
 const afterSalesNotePage: ConfigPageDef = {
   title: '售后说明',
@@ -1095,9 +1097,6 @@ const afterSalesNotePage: ConfigPageDef = {
   controls: {
     showTemplateContent: 'switch',
     templateContent: 'richtext',
-  },
-  rules: {
-    templateContent: { visibleWhen: { field: 'showTemplateContent', equals: true } },
   },
   fieldHelp: {
     showTemplateContent: '此功能控制商品详情页售后服务选项的显隐',

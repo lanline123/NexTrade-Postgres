@@ -1,3 +1,8 @@
+## 2026-12-18 售后说明内容未完全展开修复【原版有】
+
+- 用户报：售后说明页内容没有完全展开。判断属实：页面定义给 templateContent 加了 visibleWhen（仅开关打开时显示），开关关着时富文本整块不渲染、只剩开关一行，无法先编辑再开启。原版 AfterSalesService.vue 富文本 Editor 无条件恒渲染，开关只控制商品详情页售后服务页签显隐。
+- 修复：移除 templateContent 的 visibleWhen，富文本恒展开；两入口（商城/设置）共用定义同受益。未部署。
+
 ## 2026-12-18 三级菜单「商品 MCP 设置」改名「MCP 设置」【我方新增】
 
 - 用户令改名。adminMenu 三级菜单 label 与页标题映射 aiMcpSettings 同改「MCP 设置」，AiMcpSettings 文件头注释同步；key 与路由不变。未部署。
