@@ -1,3 +1,8 @@
+## 2026-12-18 类目管理是否热门/是否显示开关参数校验失败修复【原版有】
+
+- 用户报：类目管理页「是否热门」开关失效，提示参数校验失败：不允许更新的字段 isShow。判断属实且两开关同病：前端 CategorySwitch 把驼峰字段名 isHot/isShow 直接发给 updateField，后端白名单 CATEGORY_FIELDS 只认数据库列名 is_hot/is_show（对齐原版 CheckFieldConstants），故校验必失败。
+- 修复：前端发送时映射为 is_hot/is_show，是否热门与是否显示两开关一并恢复。未部署。
+
 ## 2026-12-18 素材中心拖拽上传到对应文件夹 + 选中文件夹上传定位【原版有·我方改口径】
 
 - 用户报：素材中心不支持拖拽直接上传到对应文件夹，选中了文件夹上传图片也无法定位到该文件夹。判断属实，根因在共享选图弹窗 GalleryPickerModal：图片上传写死 `uploadImg?galleryId=0`（视频却带选中文件夹），且无文件拖拽上传、上传后还跳回「全部图片」。原版 GalleryPicker 有 DragUploadZone 拖拽区，拖拽与上传弹窗均带选中文件夹 topGalleryId（`utils/galleryUpload.ts` getImageUploadUrl(galleryId)）。

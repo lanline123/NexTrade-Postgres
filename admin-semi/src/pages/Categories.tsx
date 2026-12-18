@@ -77,7 +77,8 @@ function CategorySwitch({
     try {
       await apiPost('/product/category/updateField', {
         id: row.categoryId,
-        field,
+        // 后端 updateField 白名单是数据库列名（is_hot/is_show），前端字段名是驼峰，需映射
+        field: field === 'isHot' ? 'is_hot' : 'is_show',
         val: next ? 1 : 0,
       });
       setChecked(next);
