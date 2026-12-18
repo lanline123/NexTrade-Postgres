@@ -1241,6 +1241,7 @@ pub(crate) fn build_save_dto(
         is_shop_delivery: Some(p.is_shop_delivery),
         shop_pickup_tpl_id: None,
         reservation_tpl_id: None,
+        reservation_times: None,
         gift_card_groups_id: None,
         product_unit: p.product_unit.clone(),
         attributes_tpl_id: None,

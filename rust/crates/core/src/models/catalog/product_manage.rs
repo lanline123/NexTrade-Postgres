@@ -715,7 +715,7 @@ pub struct AdminProductDetailVO {
     pub is_logistics: i32,
     pub is_shop_delivery: i32,
     pub reservation_tpl_id: Option<i32>,
-    /// 未迁移：预约时间段（依赖预约域）
+    /// 按开始时间排序的预约时段。
     pub reservation_times: Vec<serde_json::Value>,
     pub gift_card_groups_id: Option<i32>,
     pub product_unit: Option<String>,
@@ -765,11 +765,18 @@ pub struct ProductGalleryVO {
 
 // ————————————————————— 管理端：创建 / 更新 —————————————————————
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReservationSlot {
+    pub start_time: String,
+    pub end_time: String,
+}
+
 /// 商品创建 / 更新入参（对应 Java `ProductSaveParam`；
 /// `ProductEditParam` 为其空子类，共用本结构）。
 ///
 /// 只包含本切片**会落库**的字段；Java 中其余字段（`presaleConfig` /
-/// `suppliersList` / `activityInfo` / `reservationTimes` 等，多为出参或
+/// `suppliersList` / `activityInfo` 等，多为出参或
 /// 依赖其它域）未纳入，见 services 层未迁移说明。
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -871,6 +878,7 @@ pub struct ProductSaveDTO {
     pub is_shop_delivery: Option<i32>,
     pub shop_pickup_tpl_id: Option<i64>,
     pub reservation_tpl_id: Option<i32>,
+    pub reservation_times: Option<Vec<ReservationSlot>>,
     pub gift_card_groups_id: Option<i32>,
     pub product_unit: Option<String>,
     pub attributes_tpl_id: Option<i32>,

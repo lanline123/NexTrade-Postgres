@@ -23,6 +23,7 @@ import { useI18n } from '../i18n';
 import { mockProductPage } from '../mock';
 import type { PageResult, ProductRow } from '../types';
 import ProductFormDrawer from '../components/ProductFormDrawer';
+import { productTypeLabels } from '../components/ProductTypeSelector';
 import ProductTranslateModal from '../components/ProductTranslateModal';
 
 const { Text } = Typography;
@@ -541,6 +542,11 @@ export default function Products() {
                   )}
                   <div>
                     <div className="product-name">{value}</div>
+                    {record.productType != null && productTypeLabels[record.productType] && (
+                      <Tag size="small" color={record.productType === 1 ? 'grey' : 'blue'} style={{ marginRight: 6 }}>
+                        {t(productTypeLabels[record.productType])}
+                      </Tag>
+                    )}
                     <Text type="tertiary" size="small">
                       {record.productSn || '-'}
                     </Text>
@@ -558,7 +564,9 @@ export default function Products() {
               title: t('库存'),
               dataIndex: 'productStock',
               width: 110,
-              render: (value: number, record: ProductRow) => (
+              render: (value: number, record: ProductRow) => record.productType === 3 ? (
+                <Text>{value}</Text>
+              ) : (
                 <StockPopover
                   productId={record.productId}
                   stock={Number(value || 0)}

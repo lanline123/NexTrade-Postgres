@@ -72,6 +72,7 @@ export interface DashboardData {
 
 export interface ProductRow {
   productId: number;
+  productType?: number | null;
   productName: string;
   productSn: string;
   productPrice: string;

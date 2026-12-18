@@ -23,6 +23,7 @@ use nextrade_core::entities::{
     ProductServices, ProductSku, ProductVideo, ShippingTpl, UserRank,
 };
 use nextrade_core::{Error, Result};
+use nextrade_core::models::catalog::product_manage::ReservationSlot;
 
 /// 商品列表过滤条件（由 services 层从 `AdminProductListQuery` 归一化后传入）。
 ///
@@ -445,6 +446,11 @@ impl ProductManageRepository {
 
     /// 新增商品（全列 INSERT，避免依赖库默认值），返回自增 \"product_id\"。
     pub async fn insert_product(&self, p: &Product) -> Result<i32> {
+        self.insert_product_with_slots(p, None).await
+    }
+
+    pub async fn insert_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<i32> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
         let r: i32 = sqlx::query_scalar(
             "INSERT INTO product (product_name, seo_identification, product_sn, product_tsn, product_stock, product_price, market_price, shipping_tpl_id, product_status, product_type, delivery_mode, sale_mode, category_id, brand_id, shop_id, keywords, shop_category_id, check_status, check_reason, click_count, product_weight, is_promote, is_promote_activity, promote_price, promote_start_date, promote_end_date, seckill_max_num, product_brief, product_desc, pic_url, pic_thumb, pic_original, pic_large, comment_tag, free_shipping, integral, add_time, sort_order, store_sort_order, is_delete, is_best, is_new, is_hot, last_update, remark, give_integral, rank_integral, suppliers_id, virtual_sales, limit_number, product_care, product_related, product_service_ids, is_support_return, is_support_cod, product_video, prepay_price, card_group_id, virtual_sample, paid_content, no_shipping, fixed_shipping_type, fixed_shipping_fee, vendor_product_id, vendor_id, shop_pickup_tpl_id, is_shop_pickup, is_logistics, is_shop_delivery, reservation_tpl_id, cost_price, product_unit, is_need_re_import_vendor_product, gift_card_groups_id, attributes_tpl_id, share_info, delivery_service_fee_type, delivery_service_fee_value, server_service_fee_type, server_service_fee_value) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57, $58, $59, $60, $61, $62, $63, $64, $65, $66, $67, $68, $69, $70, $71, $72, $73, $74, $75, $76, $77, $78, $79, $80) RETURNING product_id",
         )
@@ -528,7 +534,7 @@ impl ProductManageRepository {
         .bind(&p.delivery_service_fee_value)
         .bind(&p.server_service_fee_type)
         .bind(&p.server_service_fee_value)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(map_err)?;
         let product_id = r;
@@ -545,15 +551,24 @@ impl ProductManageRepository {
             .bind(&p.seo_title)
             .bind(&p.seo_description)
             .bind(product_id)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await
             .map_err(map_err)?;
+        if let Some(slots) = slots {
+            sync_slots(&mut tx, product_id, p, slots).await?;
+        }
+        tx.commit().await.map_err(map_err)?;
         Ok(product_id)
     }
 
     /// 全列更新商品（调用方先 \"find_product\" 再按入参合并，
     /// 等价于 Java \"updateById\" 的 \"NOT_NULL\" 字段策略）。
     pub async fn update_product(&self, p: &Product) -> Result<u64> {
+        self.update_product_with_slots(p, None).await
+    }
+
+    pub async fn update_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<u64> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
         let r = sqlx::query(
             "UPDATE product SET product_name = $1, seo_identification = $2, product_sn = $3, product_tsn = $4, product_stock = $5, product_price = $6, market_price = $7, shipping_tpl_id = $8, product_status = $9, product_type = $10, delivery_mode = $11, sale_mode = $12, category_id = $13, brand_id = $14, shop_id = $15, keywords = $16, shop_category_id = $17, check_status = $18, check_reason = $19, click_count = $20, product_weight = $21, is_promote = $22, is_promote_activity = $23, promote_price = $24, promote_start_date = $25, promote_end_date = $26, seckill_max_num = $27, product_brief = $28, product_desc = $29, pic_url = $30, pic_thumb = $31, pic_original = $32, pic_large = $33, comment_tag = $34, free_shipping = $35, integral = $36, add_time = $37, sort_order = $38, store_sort_order = $39, is_delete = $40, is_best = $41, is_new = $42, is_hot = $43, last_update = $44, remark = $45, give_integral = $46, rank_integral = $47, suppliers_id = $48, virtual_sales = $49, limit_number = $50, product_care = $51, product_related = $52, product_service_ids = $53, is_support_return = $54, is_support_cod = $55, product_video = $56, prepay_price = $57, card_group_id = $58, virtual_sample = $59, paid_content = $60, no_shipping = $61, fixed_shipping_type = $62, fixed_shipping_fee = $63, vendor_product_id = $64, vendor_id = $65, shop_pickup_tpl_id = $66, is_shop_pickup = $67, is_logistics = $68, is_shop_delivery = $69, reservation_tpl_id = $70, cost_price = $71, product_unit = $72, is_need_re_import_vendor_product = $73, gift_card_groups_id = $74, attributes_tpl_id = $75, share_info = $76, delivery_service_fee_type = $77, delivery_service_fee_value = $78, server_service_fee_type = $79, server_service_fee_value = $80 WHERE product_id = $81",
         )
@@ -638,7 +653,7 @@ impl ProductManageRepository {
         .bind(&p.server_service_fee_type)
         .bind(&p.server_service_fee_value)
         .bind(p.product_id)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(map_err)?;
         // 2026-11-21 销售渠道可见性（论坛帖 507800）与称重标志/计价单位（迁移 024）同路补写（均为我方新增）。
@@ -652,9 +667,13 @@ impl ProductManageRepository {
             .bind(&p.seo_title)
             .bind(&p.seo_description)
             .bind(p.product_id)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await
             .map_err(map_err)?;
+        if let Some(slots) = slots.filter(|_| r.rows_affected() > 0) {
+            sync_slots(&mut tx, p.product_id, p, slots).await?;
+        }
+        tx.commit().await.map_err(map_err)?;
         Ok(r.rows_affected())
     }
 
@@ -1326,6 +1345,20 @@ impl ProductManageRepository {
         sqlx::query_as::<_, UserRank>(
             "SELECT * FROM user_rank ORDER BY rank_id ASC",
         )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
+    /// 按页批量统计可发卡数量，保留店铺归属供调用端核对。
+    pub async fn available_card_counts(&self, ids: &[i32]) -> Result<Vec<(i32, i32, i64)>> {
+        sqlx::query_as(
+            "SELECT g.group_id, g.shop_id, COUNT(c.group_id)
+             FROM e_card_group g LEFT JOIN e_card c ON c.group_id = g.group_id AND c.is_use = 0
+             WHERE g.is_use = 1 AND g.group_id = ANY($1)
+             GROUP BY g.group_id, g.shop_id",
+        )
+        .bind(ids)
         .fetch_all(&self.pool)
         .await
         .map_err(map_err)
@@ -2289,8 +2322,43 @@ impl ProductManageRepository {
     }
 }
 
-/// 商品列表过滤条件的绑定顺序（**必须**与 `paginate_products` 的
-/// `where_sql` 中占位符出现顺序一致：关键词组 → 通用条件 → 各 IN 集合）。
+// 时段 ID 被库存日历和订单引用。保留未变的 ID，禁止移除已使用的时段。
+async fn sync_slots(
+    conn: &mut sqlx::PgConnection,
+    id: i32,
+    p: &Product,
+    slots: &[ReservationSlot],
+) -> Result<()> {
+    let valid = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM reservation_tpl WHERE reservation_tpl_id = $1 AND ($2 = 0 OR shop_id = $2))",
+    ).bind(p.reservation_tpl_id).bind(p.shop_id).fetch_one(&mut *conn).await.map_err(map_err)?;
+    if !valid {
+        return Err(Error::biz(400, "请选择本店的预约模板"));
+    }
+    let old: Vec<(i32, String, String)> = sqlx::query_as(
+        "SELECT product_reservation_time_id, start_time, end_time FROM product_reservation_time WHERE product_id = $1 FOR UPDATE",
+    ).bind(id).fetch_all(&mut *conn).await.map_err(map_err)?;
+    for (slot_id, start, end) in &old {
+        if slots.iter().any(|s| &s.start_time == start && &s.end_time == end) {
+            continue;
+        }
+        let removed = sqlx::query(
+            "DELETE FROM product_reservation_time WHERE product_reservation_time_id = $1 AND NOT EXISTS (SELECT 1 FROM product_reservation_stock WHERE product_reservation_time_id = $1) AND NOT EXISTS (SELECT 1 FROM order_reservations WHERE product_reservation_time_id = $1)",
+        ).bind(slot_id).execute(&mut *conn).await.map_err(map_err)?;
+        if removed.rows_affected() == 0 {
+            return Err(Error::biz(400, "该预约时段已关联库存或订单，不能修改或删除"));
+        }
+    }
+    for slot in slots {
+        if !old.iter().any(|(_, a, b)| a == &slot.start_time && b == &slot.end_time) {
+            sqlx::query("INSERT INTO product_reservation_time (product_id, start_time, end_time, add_time) VALUES ($1, $2, $3, $4)")
+                .bind(id).bind(&slot.start_time).bind(&slot.end_time).bind(p.last_update)
+                .execute(&mut *conn).await.map_err(map_err)?;
+        }
+    }
+    Ok(())
+}
+
 fn map_err(e: sqlx::Error) -> Error {
     match e {
         sqlx::Error::RowNotFound => Error::NotFound("商品不存在".into()),

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import '@wangeditor/editor/dist/css/style.css';
 import { Editor, Toolbar } from '@wangeditor/editor-for-react';
-import type { IDomEditor, IEditorConfig, IToolbarConfig } from '@wangeditor/editor';
+import { DomEditor, type IDomEditor, type IEditorConfig, type IToolbarConfig } from '@wangeditor/editor';
 import { apiUpload } from '../api';
 import { useI18n } from '../i18n';
 
@@ -54,6 +54,11 @@ export default function RichTextEditor({
   useEffect(() => {
     return () => {
       if (editor) {
+        // wangEditor 5 销毁时只移除监听，已排队的选区回调仍可能访问已销毁的实例。
+        if (!editor.isDestroyed) {
+          const area = DomEditor.getTextarea(editor) as unknown as { onDOMSelectionChange?: { cancel?: () => void } };
+          area.onDOMSelectionChange?.cancel?.();
+        }
         try {
           editor.destroy();
         } catch {

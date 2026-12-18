@@ -24,9 +24,10 @@ export default function FormDrawer({
   onSubmit,
 }: FormDrawerProps) {
   const { t } = useI18n();
-  const [formApi, setFormApi] = useState<any>(null);
+  const [formApi] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
-  const [activeSection, setActiveSection] = useState(config.sections[0]?.key || '');
+  const firstSectionKey = config.sections[0]?.key || '';
+  const [activeSection, setActiveSection] = useState(firstSectionKey);
   const [values, setValues] = useState<Record<string, any>>(initialValues || {});
 
   useEffect(() => {
@@ -34,8 +35,9 @@ export default function FormDrawer({
     formApi.reset();
     formApi.setValues(initialValues || {}, { isOverride: true });
     setValues(initialValues || {});
-    setActiveSection(config.sections[0]?.key || '');
-  }, [visible, initialValues, formApi, config.sections]);
+    setActiveSection(firstSectionKey);
+    // 分类、物流等异步选项返回时会重建 sections，不能因此覆盖用户已填的值。
+  }, [visible, initialValues, formApi, firstSectionKey, mode]);
 
   const scrollTo = (key: string) => {
     setActiveSection(key);
@@ -72,7 +74,10 @@ export default function FormDrawer({
     }
   };
 
-  const anchorList = useMemo(() => config.sections, [config.sections]);
+  const anchorList = useMemo(() => config.sections.map(section => ({
+    ...section,
+    fields: section.fields.filter(field => !field.visibleWhen || field.visibleWhen(mode, values)),
+  })).filter(section => section.fields.length > 0), [config.sections, mode, values]);
 
   return (
     <SideSheet
@@ -114,7 +119,7 @@ export default function FormDrawer({
       </div>
 
       <Form
-        getFormApi={setFormApi}
+        form={formApi}
         initValues={initialValues}
         labelPosition={config.labelPosition || 'left'}
         labelWidth={config.labelWidth === 'auto' ? 120 : config.labelWidth || 110}
@@ -122,10 +127,8 @@ export default function FormDrawer({
         onChange={(state) => setValues({ ...state.values })}
         className="product-form"
       >
-        {config.sections.map((section) => {
-          const fields = section.fields.filter(
-            (field) => !field.visibleWhen || field.visibleWhen(mode),
-          );
+        {anchorList.map((section) => {
+          const fields = section.fields;
           return (
             <section
               id={`framework-section-${section.key}`}

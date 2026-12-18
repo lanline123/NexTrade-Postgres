@@ -112,6 +112,34 @@ impl ProductManageService {
         Self { repos }
     }
 
+    // 商品级分组的单规格卡密按可用卡数计库存。独立 SKU 和上游货源保留原库存来源。
+    async fn refresh_card_stock<'a>(
+        &self,
+        rows: impl IntoIterator<Item = &'a mut Product>,
+        saving: bool,
+    ) -> Result<()> {
+        use nextrade_core::models::catalog::product_stock::product_type::CARD;
+        let cards: Vec<_> = rows.into_iter()
+            .filter(|p| p.product_type == Some(CARD) && p.card_group_id > 0)
+            .collect();
+        let ids: Vec<_> = cards.iter().map(|p| p.card_group_id).collect();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let counts: HashMap<_, _> = self.repos.catalog.product_manage
+            .available_card_counts(&ids).await?.into_iter()
+            .map(|(id, shop, count)| ((id, shop), i32::try_from(count).unwrap_or(i32::MAX)))
+            .collect();
+        for row in cards {
+            let count = counts.get(&(row.card_group_id, row.shop_id));
+            if saving && count.is_none() {
+                return Err(Error::biz(400, "电子卡券分组不可用，请重新选择"));
+            }
+            row.product_stock = count.copied().unwrap_or_default();
+        }
+        Ok(())
+    }
+
     // ————————————————————— 管理端：列表 —————————————————————
 
     /// 管理端商品分页（对应 `ProductServiceImpl#list`）。
@@ -124,7 +152,7 @@ impl ProductManageService {
     ) -> Result<PageResult<ProductListItemVO>> {
         let page = q.page_query();
         let filter = self.build_list_filter(q, &page).await?;
-        let (total, rows) = self.repos.catalog.product_manage.paginate_products(&filter).await?;
+        let (total, mut rows) = self.repos.catalog.product_manage.paginate_products(&filter).await?;
 
         let ids: Vec<i32> = rows.iter().map(|p| p.product_id).collect();
         let skus = self
@@ -135,6 +163,10 @@ impl ProductManageService {
         for s in skus {
             sku_map.entry(s.product_id).or_default().push(s);
         }
+        self.refresh_card_stock(
+            rows.iter_mut().filter(|p| !sku_map.contains_key(&p.product_id)),
+            false,
+        ).await?;
 
         // v5.8.61 列表返回最终可售状态与手动设置，后台据此展示禁售标签。
         let mut sale_map: HashMap<i32, ProductSaleState> = HashMap::new();
@@ -312,7 +344,7 @@ impl ProductManageService {
     /// Java 在商品不存在时返回 `null`（HTTP 200 + `data: null`），
     /// 因此这里返回 `Option`。
     pub async fn admin_detail(&self, product_id: i32) -> Result<Option<AdminProductDetailVO>> {
-        let Some(product) = self.repos.catalog.product_manage.find_product(product_id).await? else {
+        let Some(mut product) = self.repos.catalog.product_manage.find_product(product_id).await? else {
             return Ok(None);
         };
         // Java：detail 每次访问 clickCount + 1 并回写
@@ -324,15 +356,25 @@ impl ProductManageService {
         let article_ids = self.repos.catalog.product_manage.find_article_ids(product_id).await?;
         // Java：`getProductSkusByPid(productId, true)` —— 详情包含禁用规格
         let skus = self.repos.catalog.product_manage.find_skus(product_id, true).await?;
+        if skus.is_empty() {
+            self.refresh_card_stock([&mut product], false).await?;
+        }
 
-        Ok(Some(to_admin_detail(
+        let mut detail = to_admin_detail(
             &product,
             &skus,
             &gallery,
             &videos,
             &attrs,
             &article_ids,
-        )))
+        );
+        if matches!(product.product_type, Some(5 | 6)) {
+            let slots = self.repos.o2o.stock_calendar.find_times(product_id).await?;
+            detail.reservation_times = slots.into_iter().map(|slot| serde_json::json!({
+                "startTime": slot.start_time, "endTime": slot.end_time,
+            })).collect();
+        }
+        Ok(Some(detail))
     }
 
     // ————————————————————— 管理端：分类 + 品牌下拉 —————————————————————
@@ -374,6 +416,9 @@ impl ProductManageService {
         let mut product = Product::default();
         apply_dto_to_product(&mut product, dto.clone(), true);
         product.product_stock = stock;
+        if dto.product_list.as_ref().is_none_or(Vec::is_empty) {
+            self.refresh_card_stock([&mut product], true).await?;
+        }
         product.product_price = price;
         product.add_time = now;
         product.last_update = now;
@@ -394,7 +439,8 @@ impl ProductManageService {
             .await;
         }
 
-        let product_id = self.repos.catalog.product_manage.insert_product(&product).await?;
+        let slots = reservation_slots(&product, dto, true)?;
+        let product_id = self.repos.catalog.product_manage.insert_product_with_slots(&product, slots).await?;
         product.product_id = product_id;
 
         // 3. 子表（SKU / 相册 / 属性 / 视频 / 关联文章）
@@ -493,6 +539,7 @@ impl ProductManageService {
             if let Some(stock) = dto.product_stock {
                 db.product_stock = stock;
             }
+            self.refresh_card_stock([&mut db], true).await?;
         } else {
             let (stock, price) = resolve_save_summary(dto)?;
             db.product_stock = stock;
@@ -517,7 +564,8 @@ impl ProductManageService {
             .await;
         }
 
-        let affected = self.repos.catalog.product_manage.update_product(&db).await?;
+        let slots = reservation_slots(&db, dto, false)?;
+        let affected = self.repos.catalog.product_manage.update_product_with_slots(&db, slots).await?;
         if affected == 0 {
             return Ok(MSG_UPDATE_FAIL.to_string());
         }
@@ -2122,6 +2170,33 @@ fn non_empty(raw: Option<&str>) -> Option<&str> {
 
 // ————————————————————— DTO → 实体 —————————————————————
 
+/// 预约类新建时必须设置时段，部分更新未提交时保留原时段。
+fn reservation_slots<'a>(
+    product: &Product,
+    dto: &'a ProductSaveDTO,
+    create: bool,
+) -> Result<Option<&'a [nextrade_core::models::catalog::product_manage::ReservationSlot]>> {
+    if !matches!(product.product_type, Some(5 | 6)) || (!create && dto.reservation_times.is_none()) {
+        return Ok(None);
+    }
+    let slots = dto.reservation_times.as_deref().unwrap_or_default();
+    if product.reservation_tpl_id.unwrap_or_default() < 1 || !(1..=10).contains(&slots.len()) {
+        return Err(Error::biz(400, "请选择预约模板并填写 1 至 10 个预约时段"));
+    }
+    let valid = |s: &str| s.len() == 5 && s.as_bytes()[2] == b':' &&
+        chrono::NaiveTime::parse_from_str(s, "%H:%M").is_ok();
+    let mut last = "";
+    for slot in slots {
+        if !valid(&slot.start_time) || !valid(&slot.end_time)
+            || slot.start_time >= slot.end_time || slot.start_time.as_str() < last
+        {
+            return Err(Error::biz(400, "请按时间先后填写预约时段，时段不能重叠"));
+        }
+        last = &slot.end_time;
+    }
+    Ok(Some(slots))
+}
+
 /// 入参覆盖到商品实体。
 ///
 /// `is_create = true` 时未传字段按 `pure.sql` 的 DDL 默认值补齐
@@ -3176,6 +3251,23 @@ mod tests {
         }];
         let err = enabled_sku_summary(&list).unwrap_err();
         assert!(matches!(err, Error::Biz { msg, .. } if msg == ERR_PRICE_EMPTY));
+    }
+
+    #[test]
+    fn reservation_slots_validate_time_order_and_preserve_partial_updates() {
+        let mut product = Product::default();
+        product.product_type = Some(5);
+        product.reservation_tpl_id = Some(3);
+        let mut dto = ProductSaveDTO::default();
+        assert!(reservation_slots(&product, &dto, true).is_err());
+        assert!(reservation_slots(&product, &dto, false).unwrap().is_none());
+        dto.reservation_times = Some(serde_json::from_value(serde_json::json!([
+            {"startTime":"08:00","endTime":"10:00"},
+            {"startTime":"10:00","endTime":"12:00"}
+        ])).unwrap());
+        assert!(reservation_slots(&product, &dto, true).is_ok());
+        dto.reservation_times.as_mut().unwrap()[1].start_time = "09:30".into();
+        assert!(reservation_slots(&product, &dto, false).is_err());
     }
 
     #[test]

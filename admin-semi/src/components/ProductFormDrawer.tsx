@@ -13,6 +13,7 @@ import BarcodeScanButton from './BarcodeScanner';
 import ProductVideoField from './ProductVideoField';
 import DeliveryFilesField from './DeliveryFilesField';
 import ProductTypeSelector from './ProductTypeSelector';
+import { DeliveryContent, paidBlocks, prepareProductType, ProductSourceSelect, ReservationTimes } from './ProductTypeFields';
 
 interface Option {
   id: number;
@@ -80,11 +81,63 @@ const emptyValues: Record<string, any> = {
   skuRows: [],
 };
 
+const types = (...ids: number[]) => (_mode: string, values: Record<string, any>) => ids.includes(Number(values.productType));
+
+function CardGroupField({ formApi, values }: { formApi: any; values: Record<string, any> }) {
+  const { t } = useI18n();
+  const [groups, setGroups] = useState<Option[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError('');
+    const load = async () => {
+      const options: Option[] = [];
+      let offset = 0;
+      for (let page = 1; alive; page++) {
+        const result = await apiGet<{ records: { groupId: number; groupName: string; isUse: number }[]; total: number }>(
+          '/product/eCardGroup/list', { page, size: 100 },
+        );
+        const rows = result.records || [];
+        for (const row of rows) {
+          if (Number(row.isUse) === 1) options.push({ id: row.groupId, name: row.groupName });
+        }
+        offset += rows.length;
+        if (!rows.length || offset >= result.total || !result.total) break;
+      }
+      if (alive) setGroups(options);
+    };
+    load().catch(err => { if (alive) setError(err.message || t('加载失败')); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [reload, t]);
+  const upstream = values.cardGroupId === 0;
+  return <Space vertical align="start">
+    <Space>
+      <Select filter loading={loading} style={{ width: 320 }} placeholder={t('请选择电子卡券分组')}
+        className="product-card-group" aria-label={t('电子卡券分组')}
+        value={values.cardGroupId}
+        optionList={[...groups.map(g => ({ value: g.id, label: g.name })),
+          { value: 0, label: t(Number(values.skuType) === 2 ? '使用上游货源或规格独立分组' : '使用上游货源') }]}
+        onSelect={id => formApi.setValue('cardGroupId', Number(id))} />
+      <Button type="tertiary" disabled={loading} onClick={() => setReload(n => n + 1)}>{t('刷新')}</Button>
+    </Space>
+    {error && <Text type="danger">{error}</Text>}
+    {!loading && !error && !groups.length && !upstream && <Text type="warning">{t('暂无可用分组，请先在电子卡券管理中创建并启用分组，再刷新。')}</Text>}
+    <Text type="tertiary" size="small">{upstream
+      ? t('未绑定货源的商品无法自动发卡，请在绑定完成后再上架。')
+      : t('库存按分组内未使用的卡券数量计算，无需物流配送。')}</Text>
+  </Space>;
+}
+
 function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, any> }) {
   const { t } = useI18n();
   const skuType = Number(values.skuType || 1);
   /** 卡密商品（类型 3）SKU 级卡券组（2026-12-09 下沉）：选项来自卡券组列表端点。 */
   const isCard = Number(values.productType || 0) === 3;
+  const booking = [5, 6].includes(Number(values.productType));
   const [cardGroups, setCardGroups] = useState<Array<{ groupId: number; groupName: string }>>([]);
   useEffect(() => {
     if (!isCard) return;
@@ -123,7 +176,7 @@ function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, a
       <RadioGroup
         value={skuType}
         onChange={(value) => {
-          const next = Number(value);
+          const next = Number(value.target.value);
           formApi?.setValue('skuType', next);
           if (next === 2 && !rows.length) addRow();
         }}
@@ -140,7 +193,7 @@ function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, a
             <span>{t('售价')}</span>
             <span>{t('市场价')}</span>
             <span>{t('成本价')}</span>
-            <span>{t('库存')}</span>
+            <span>{t(booking ? '预约库存' : '库存')}</span>
             {isCard && <span>{t('卡券组')}</span>}
             <span>{t('询价')}</span>
             <span>{t('默认')}</span>
@@ -180,6 +233,7 @@ function SkuEditor({ formApi, values }: { formApi: any; values: Record<string, a
               />
               <InputNumber
                 value={row.skuStock}
+                disabled={booking || isCard}
                 min={0}
                 precision={0}
                 onChange={(value) => updateRow(index, 'skuStock', value)}
@@ -951,6 +1005,12 @@ export default function ProductFormDrawer({
         setInitialValues({
           ...emptyValues,
           productType: Number(detail.productType || 1),
+          virtualSample: detail.virtualSample || '',
+          paidContent: paidBlocks(detail.paidContent),
+          giftCardGroupsId: detail.giftCardGroupsId || undefined,
+          reservationTplId: detail.reservationTplId || undefined,
+          reservationTimes: detail.reservationTimes || [],
+          cardGroupId: Number(detail.cardGroupId || 0),
           productName: detail.productName || '',
           productSn: detail.productSn || '',
           productTsn: detail.productTsn || '',
@@ -1065,6 +1125,20 @@ export default function ProductFormDrawer({
       Toast.warning({ content: t('演示模式不支持保存，请登录后操作') });
       return;
     }
+    const typeError = prepareProductType(payload);
+    if (typeError) {
+      document.querySelector('.product-form [data-type-fields]')?.scrollIntoView({ block: 'center' });
+      throw new Error(t(typeError));
+    }
+    if (Number(payload.productType) === 3) {
+      if (payload.cardGroupId == null) {
+        document.querySelector('.product-form .product-card-group')?.scrollIntoView({ block: 'center' });
+        throw new Error(t('请选择电子卡券分组'));
+      }
+      delete payload.productStock;
+    } else {
+      delete payload.cardGroupId;
+    }
     if (payload.skuType === 2) {
       if (!payload.productList.length) throw new Error(t('请至少添加一个规格'));
       if (payload.productList.some((row: any) => !String(row.skuValue || '').trim())) {
@@ -1128,9 +1202,42 @@ export default function ProductFormDrawer({
                   <ProductTypeSelector
                     value={Number(values.productType || 1)}
                     disabled={Boolean(productId)}
-                    onChange={(next) => formApi?.setValue('productType', next)}
+                    onChange={(next) => {
+                      if (next === Number(values.productType)) return;
+                      if ([3, 7, 8].includes(next)) formApi.setValue('skuType', 1);
+                      if ([7, 8].includes(next)) formApi.setValue('giftCardGroupsId', undefined);
+                      formApi.setValue('productType', next);
+                    }}
                   />
                 ),
+              },
+              {
+                field: 'cardGroupId',
+                label: t('电子卡券分组') + ' *',
+                type: 'custom',
+                visibleWhen: (_, values) => Number(values.productType) === 3,
+                render: ({ formApi, values }) => <CardGroupField formApi={formApi} values={values} />,
+              },
+              {
+                field: 'giftCardGroupsId',
+                label: t('礼品卡名称') + ' *',
+                type: 'custom',
+                visibleWhen: types(7, 8),
+                render: ctx => <div data-type-fields><ProductSourceSelect key={ctx.values.productType} {...ctx} existingGroup={initialValues.giftCardGroupsId} /></div>,
+              },
+              {
+                field: 'reservationTplId',
+                label: t('预约模板') + ' *',
+                type: 'custom',
+                visibleWhen: types(5, 6),
+                render: ctx => <div data-type-fields><ProductSourceSelect {...ctx} /></div>,
+              },
+              {
+                field: 'reservationTimes',
+                label: t('预约时间段') + ' *',
+                type: 'custom',
+                visibleWhen: types(5, 6),
+                render: ctx => <ReservationTimes {...ctx} />,
               },
               {
                 field: 'productName',
@@ -1199,7 +1306,7 @@ export default function ProductFormDrawer({
                   </Space>
                 ),
               },
-              { field: 'productWeight', label: t('商品重量'), type: 'number' },
+              { field: 'productWeight', label: t('商品重量'), type: 'number', visibleWhen: types(1, 7) },
               {
                 field: 'productStatus',
                 label: t('是否上架'),
@@ -1281,6 +1388,7 @@ export default function ProductFormDrawer({
             fields: [
               {
                 field: 'saleMode',
+                visibleWhen: types(1),
                 label: t('销售模式'),
                 type: 'radio',
                 options: [
@@ -1336,11 +1444,12 @@ export default function ProductFormDrawer({
                 ),
               },
               { field: 'costPrice', label: t('成本价'), type: 'number' },
-              { field: 'productStock', label: t('库存'), type: 'number' },
+              { field: 'productStock', label: t('库存'), type: 'number', visibleWhen: types(1, 2, 4, 7, 8) },
               { field: 'limitNumber', label: t('限购数量'), type: 'number' },
               { field: 'minBuyCount', label: t('起售量'), type: 'number' },
               {
                 field: 'isWeighing',
+                visibleWhen: types(1),
                 label: t('称重商品'),
                 type: 'switch',
                 checkedText: t('按重量计价'),
@@ -1350,6 +1459,7 @@ export default function ProductFormDrawer({
                 // 称重计价单位：销售价为每该克数的价格（默认 500 = 元/500g）。
                 // 未开启称重时禁用，走 custom 渲染读实时 values 联动（同 productPrice 先例）。
                 field: 'weighUnitGrams',
+                visibleWhen: types(1),
                 label: t('称重计价单位'),
                 type: 'custom',
                 render: ({ formApi, values }) => {
@@ -1377,6 +1487,7 @@ export default function ProductFormDrawer({
               },
               {
                 field: 'skuType',
+                visibleWhen: (_, values) => ![3, 7, 8].includes(Number(values.productType)) || Number(initialValues.skuType) === 2,
                 label: t('规格类型'),
                 type: 'custom',
                 render: ({ formApi, values }) => <SkuEditor formApi={formApi} values={values} />,
@@ -1448,23 +1559,20 @@ export default function ProductFormDrawer({
                 // 文件型交付（我方新增）：仅虚拟/付费内容商品显示；
                 // 附件走独立端点保存，不随主表单提交（对齐 saleStatus 模式）。
                 field: 'deliveryFiles',
+                visibleWhen: (_, values) => [2, 4].includes(Number(values.productType)),
                 label: t('交付附件'),
                 type: 'custom',
-                render: ({ values }) =>
-                  [2, 4].includes(Number(values.productType || 0)) ? (
-                    <DeliveryFilesField productId={productId} />
-                  ) : null,
+                render: () => <DeliveryFilesField productId={productId} />,
               },
               {
                 // 虚拟货源规格（Shop Bot 上游货源，我方新增）：仅虚拟(2)/卡密(3)显示；
                 // 绑定走独立端点逐行保存，不随主表单提交（见 UpstreamBindingsField）。
                 field: 'upstreamBindings',
+                visibleWhen: (_, values) => Number(values.productType) === 2 ||
+                  (Number(values.productType) === 3 && (values.cardGroupId === 0 || !!productId)),
                 label: t('虚拟货源规格'),
                 type: 'custom',
-                render: ({ values }) =>
-                  [2, 3].includes(Number(values.productType || 0)) ? (
-                    <UpstreamBindingsField productId={productId} />
-                  ) : null,
+                render: () => <UpstreamBindingsField productId={productId} />,
               },
             ],
           },
@@ -1474,6 +1582,7 @@ export default function ProductFormDrawer({
             fields: [
               {
                 field: 'shippingTplId',
+                visibleWhen: types(1, 7),
                 label: t('运费模板'),
                 type: 'select',
                 options: shippingTpls.map((item) => ({
@@ -1483,6 +1592,7 @@ export default function ProductFormDrawer({
               },
               {
                 field: 'freeShipping',
+                visibleWhen: types(1, 7),
                 label: t('是否包邮'),
                 type: 'switch',
                 checkedText: t('包邮'),
@@ -1490,6 +1600,7 @@ export default function ProductFormDrawer({
               },
               {
                 field: 'isLogistics',
+                visibleWhen: types(1, 7),
                 label: t('支持物流'),
                 type: 'switch',
                 checkedText: t('支持'),
@@ -1497,6 +1608,7 @@ export default function ProductFormDrawer({
               },
               {
                 field: 'isShopPickup',
+                visibleWhen: types(1, 7),
                 label: t('支持自提'),
                 type: 'switch',
                 checkedText: t('支持'),
@@ -1504,6 +1616,7 @@ export default function ProductFormDrawer({
               },
               {
                 field: 'noShipping',
+                visibleWhen: types(1),
                 label: t('无需配送'),
                 type: 'switch',
                 checkedText: t('无需'),
@@ -1511,6 +1624,7 @@ export default function ProductFormDrawer({
               },
               {
                 field: 'isSupportReturn',
+                visibleWhen: types(1, 7),
                 label: t('支持退货'),
                 type: 'switch',
                 checkedText: t('支持'),
@@ -1518,6 +1632,7 @@ export default function ProductFormDrawer({
               },
               {
                 field: 'isSupportCod',
+                visibleWhen: types(1, 7),
                 label: t('支持货到付款'),
                 type: 'switch',
                 checkedText: t('支持'),
@@ -1530,16 +1645,27 @@ export default function ProductFormDrawer({
             title: '商品详情',
             fields: [
               {
+                field: 'deliveryContent',
+                label: t('交付内容'),
+                type: 'custom',
+                hideLabel: true,
+                visibleWhen: types(2, 4),
+                render: ctx => <div data-type-fields><DeliveryContent key={ctx.values.productType} {...ctx} /></div>,
+              },
+              {
                 field: 'productDesc',
                 label: t('商品详情'),
                 hideLabel: true,
                 type: 'custom',
                 render: ({ formApi, values }) => (
+                  <div style={{ width: '100%' }}>
+                  {[2, 4].includes(Number(values.productType)) && <Text strong>{t('普通商品详情')}</Text>}
                   <RichTextEditor
                     value={values.productDesc || ''}
                     onChange={(html) => formApi?.setValue('productDesc', html)}
                     height={420}
                   />
+                  </div>
                 ),
               },
             ],

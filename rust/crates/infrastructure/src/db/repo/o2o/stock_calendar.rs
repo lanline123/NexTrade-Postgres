@@ -37,7 +37,7 @@ impl StockCalendarRepository {
     /// 商品的时间段配置。
     pub async fn find_times(&self, product_id: i32) -> Result<Vec<ProductReservationTime>> {
         sqlx::query_as::<_, ProductReservationTime>(
-            "SELECT product_reservation_time_id, product_id, start_time, end_time, add_time FROM product_reservation_time WHERE product_id = $1 ORDER BY product_reservation_time_id ASC",
+            "SELECT product_reservation_time_id, product_id, start_time, end_time, add_time::integer AS add_time FROM product_reservation_time WHERE product_id = $1 ORDER BY start_time, product_reservation_time_id",
         )
         .bind(product_id)
         .fetch_all(&self.pool)

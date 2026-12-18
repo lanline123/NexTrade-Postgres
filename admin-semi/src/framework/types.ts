@@ -33,8 +33,8 @@ export interface FieldConfig {
   rules?: Array<Record<string, unknown>>;
   disabled?: boolean;
   initValue?: unknown;
-  /** 按新增/编辑模式控制是否显示 */
-  visibleWhen?: (mode: 'create' | 'edit') => boolean;
+  /** 按模式及当前表单值控制字段显示 */
+  visibleWhen?: (mode: 'create' | 'edit', values: Record<string, any>) => boolean;
   /** 按新增/编辑模式控制是否必填 */
   requiredWhen?: (mode: 'create' | 'edit') => boolean;
   /** 远程选项接口，默认取 records 或数组 */
