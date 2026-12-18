@@ -466,7 +466,7 @@ impl BuyerShowRepository {
     /// `field 的值有误`，不会产生 MySQL 的截断告警。
     pub async fn update_sort_order(&self, buyer_show_id: i32, val: i32) -> Result<u64> {
         let res = sqlx::query("UPDATE \"buyer_show\" SET sort_order = $1 WHERE buyer_show_id = $2")
-            .bind(crate::db::FieldVal::new("sort_order", val))
+            .bind(val)
             .bind(buyer_show_id)
             .execute(&self.pool)
             .await

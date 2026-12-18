@@ -194,7 +194,7 @@ impl SalesmanContentRepository {
         };
         let sql = crate::db::to_pg_placeholders(&format!("UPDATE salesman_content SET {safe} = ? WHERE id = ?"));
         let r = sqlx::query(&sql)
-            .bind(crate::db::FieldVal::new(&safe, val))
+            .bind(crate::db::FieldVal::new(&safe, val.unwrap_or_default()))
             .bind(id)
             .execute(&self.pool)
             .await

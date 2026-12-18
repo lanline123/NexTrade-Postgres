@@ -191,7 +191,7 @@ impl<'a> FieldVal<'a> {
 
 impl sqlx::Type<sqlx::Postgres> for FieldVal<'_> {
     fn type_info() -> sqlx::postgres::PgTypeInfo {
-        sqlx::postgres::PgTypeInfo::TEXT
+        sqlx::postgres::PgTypeInfo::with_name("text")
     }
     fn compatible(_ty: &sqlx::postgres::PgTypeInfo) -> bool {
         true
@@ -211,9 +211,9 @@ impl sqlx::Encode<'_, sqlx::Postgres> for FieldVal<'_> {
     }
     fn produces(&self) -> Option<sqlx::postgres::PgTypeInfo> {
         Some(match self {
-            Self::Int(_) => sqlx::postgres::PgTypeInfo::INT8,
-            Self::Float(_) => sqlx::postgres::PgTypeInfo::FLOAT8,
-            Self::Text(_) => sqlx::postgres::PgTypeInfo::TEXT,
+            Self::Int(_) => sqlx::postgres::PgTypeInfo::with_name("int8"),
+            Self::Float(_) => sqlx::postgres::PgTypeInfo::with_name("float8"),
+            Self::Text(_) => sqlx::postgres::PgTypeInfo::with_name("text"),
         })
     }
 }

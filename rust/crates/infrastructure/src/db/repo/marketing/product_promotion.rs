@@ -296,7 +296,7 @@ impl ProductPromotionRepository {
         let r = sqlx::query(
             "UPDATE promotion SET is_available = $1 WHERE relation_id = $2 AND type IN (3, 4, 5)",
         )
-        .bind(crate::db::FieldVal::new("is_available", val))
+        .bind(val)
         .bind(relation_id)
         .execute(&self.pool)
         .await
