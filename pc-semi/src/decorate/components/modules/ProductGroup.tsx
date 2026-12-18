@@ -199,6 +199,9 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     '--dec-title-size': `${px(module.productNameSize, 18)}px`,
     '--dec-title-rows': String(module.productNameRow ?? 1),
     '--dec-price-color': themeAwareColor(productColor.priceColor, 'var(--price)'),
+    '--dec-price-size': `${px(module.productPriceSize, 28)}px`,
+    '--dec-price-currency-size': `${px(module.productPriceCurrencySize, 14)}px`,
+    '--dec-price-currency-gap': `${px(module.productPriceCurrencyGap, 0)}px`,
     // 旧版 itemGap = productColor.infoLeftRightPadding（默认 3），同时是商品间距
     '--dec-item-gap': `${Math.max(0, px(productColor.infoLeftRightPadding, 3))}px`,
     // 划线价颜色（旧 pc.crossedOutPriceColor，默认 #999999）

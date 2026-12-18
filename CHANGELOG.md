@@ -1,3 +1,9 @@
+## 2026-12-18 商品信息新增价格大小/￥大小/￥与价格间距（共享组件）【我方新增】
+
+- 用户裁定：商品分组右侧栏「商品信息」缺价格字体大小，价格标签￥的大小、价格与￥的距离也要设置项，且商品信息是通用组件。核现状：productPriceSize 键与默认值 28 早已存在（分组 defaults/编辑器预览在用），但共享字段集 productInfoFields 未暴露滑杆；PC 前台/pc2 分组渲染甚至未注入 --dec-price-size（前台整数实际吃 CSS 回退 22px、pc2 写死 24px，与编辑器预览 28px 三处不一致）；￥大小三处写死 14px、间距恒 0；商品模块价格为整串 14px。
+- 修复收敛共享层：productInfoFields 在「商品价格」开关下新增三滑杆——价格大小 productPriceSize（12–40，opts.priceSize 分组默认 28/商品默认 14 保现行观感）、￥大小 productPriceCurrencySize（10–32，默认 14）、￥与价格间距 productPriceCurrencyGap（0–20，默认 0），价格不显示时三项隐藏；商品/商品分组同调用一份。两模块新模块默认值补齐三键。
+- 渲染三端同接：编辑器预览（分组 CSS 变量 --dec-price-currency-size/gap、商品拆符号与数字分别控大小间距）、PC 前台（分组补注入 --dec-price-size/currency 变量——存量已存 28 的分组前台整数由 22px 回到与预览一致的 28px；商品价格拆 splitDisplayPrice 符号段）、pc2（同 PC，整数由写死 24px 改读变量）。划线价、询价/门控文案口径不变（询价文案随价格大小）。未部署。
+
 ## 2026-12-18 Admin 现代化层正文升 14px + 浅灰加深 + 删未引用 less 源【原版有·我方改口径】
 
 - 判断核实：admin 样式 148 文件 font-size 中 13px 占 11.4%（原版 view/admin 7.2%）、14px 占 23.3%（原版 28%），小只在手写现代化层正文；styles.css 尺寸对齐批已升共享层，但 decorate-editor/material-center/KefuH5/salesman 等手写文件仍留 13px。修复：手写非预览样式 28 文件正文 13px 全升 14px 共 117 处（decorate-editor 29、material-center 15、KefuH5 10、salesman 7、NewMenuPages/gallery-picker/TemplateLibraryModal 各 5 等）；12px 辅助档保留（我方 29.7% 与原版 29.6% 一致）。不动：H5 模块 Preview.css（39 处，画布预览对前台）、PC 模块预览渲染（7 处，同理，groupListEditor 编辑器 UI 已升）、*.generated.css（4 处）、styles/css/module.* 与 decorate.* 原版搬运（6 处）、editor-shell/inspector 装修右栏（15 处，右栏密度基准：字段行 52px/标签 14px 已按 H5 原版几何上收共享层，升字号会破密度）。

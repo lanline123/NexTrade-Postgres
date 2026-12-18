@@ -320,8 +320,9 @@ export default function PcProductPreview({ data }: { data: Record<string, any> }
                       ) : null}
                       <div className="dec-pc-product__bottom">
                         {Number(config.showProductPrice ?? config.showPrice ?? 1) !== 0 ? (
-                          <div className="dec-pc-product__price">
-                            {formatPrice(item.productPrice)}
+                          <div className="dec-pc-product__price" style={{ fontSize: `${config.productPriceSize ?? 14}px` }}>
+                            <span style={{ fontSize: `${config.productPriceCurrencySize ?? 14}px`, marginRight: `${config.productPriceCurrencyGap ?? 0}px` }}>¥</span>
+                            {formatPrice(item.productPrice).slice(1)}
                             {Number(config.crossedOutPrice ?? 0) === 1 && Number(item.marketPrice) > Number(item.productPrice) ? (
                               <span className="dec-pc-product__origin-price">{formatPrice(item.marketPrice)}</span>
                             ) : null}

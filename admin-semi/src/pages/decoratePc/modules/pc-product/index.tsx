@@ -12,7 +12,7 @@ const def: ModuleDef = {
     goodsNamePadding: 1, showName: 1, showBrief: 1, showPrice: 1, goodsPadding: 5, buyBtnStyle: 1,
     // 商品信息（与商品分组共用 productInfoFields）：默认值保持商品模块现行观感
     showProductName: 1, productNameRow: 1, productNameWeight: 400, productNameSize: 13,
-    showProductPrice: 1, crossedOutPrice: 0, showSales: 0, showShopTag: 0,
+    showProductPrice: 1, productPriceSize: 14, productPriceCurrencySize: 14, productPriceCurrencyGap: 0, crossedOutPrice: 0, showSales: 0, showShopTag: 0,
     buyBtnIcon: { picUrl: '', picThumb: '' },
     backgroundColor: '', boxRadius: 0, innerPadding: 0, boxPadding: 10, boxPaddingTop: 5,
     boxPaddingBottom: 5, imgPadding: 1, waterfall: 0, swiperPageColor: '',
@@ -25,7 +25,7 @@ const def: ModuleDef = {
     { kind: 'slider', key: 'goodsPadding', label: '商品边距', max: 30 },
     // 商品信息：与商品分组同一共享字段集（productInfoFields），商品独有简介一并收进该组；
     // 存量旧键 showName/showPrice 渲染端回退读取。
-    ...productInfoFields({ includeBrief: true, nameSize: 13 }),
+    ...productInfoFields({ includeBrief: true, nameSize: 13, priceSize: 14 }),
     // 购买按钮：全站统一字段（枚举 0–10 + 跟随全局 + 自定义图标），与前台共享组件同口径
     ...buyBtnFields(),
     { kind: 'products', key: 'products', label: '选择商品', section: '商品' },

@@ -47,7 +47,7 @@ const def: ModuleDef = {
       groupList: [],
       productCardStyle: 1, listStyle: 4, cardPadding: 0, cardRadius: 4,
       showProductName: 1, productNameRow: 1, productNameWeight: 400, productNameSize: 18,
-      showProductPrice: 1, productPriceMarginTop: 10, productPriceWeight: 400, productPriceSize: 28,
+      showProductPrice: 1, productPriceMarginTop: 10, productPriceWeight: 400, productPriceSize: 28, productPriceCurrencySize: 14, productPriceCurrencyGap: 0,
       crossedOutPrice: 1, showSales: 1, showShopTag: 1,
       // 购买按钮改全站统一枚举：旧对象型默认 {showBtn:1, btnType:1(加号)} ≡ 新枚举 3（加号描边）
       buyBtnStyle: 3,

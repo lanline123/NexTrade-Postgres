@@ -46,8 +46,21 @@ export function PcProduct({ module, initialData }: ModuleProps) {
   const buyBtnConfig = normalizeBuyBtnStyle(module.buyBtnStyle);
   const priceFontStyle: Record<string, any> = {
     color: 'var(--dec-price-color, #e60012)',
-    fontSize: '14px',
+    fontSize: `${module.productPriceSize ?? 14}px`,
     fontWeight: 600,
+  };
+  const currencyStyle: Record<string, any> = {
+    fontSize: `${module.productPriceCurrencySize ?? 14}px`,
+    marginRight: `${module.productPriceCurrencyGap ?? 0}px`,
+  };
+  const priceParts = (value: unknown) => {
+    const p = splitDisplayPrice(value ?? 0);
+    return (
+      <>
+        <span style={currencyStyle}>{p.symbol || '￥'}</span>
+        {p.integer}{p.decimals}{p.suffix}
+      </>
+    );
   };
 
   // 旧版 ProductBuy 的替代：多规格/预约型跳详情页，其余直接加购（isQuick）
@@ -142,13 +155,13 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                                     : inqState === 'partial'
                                       ? (
                                         <>
-                                          {formatDisplayPrice(item.minPricedPrice ?? item.productPrice)}
+                                          {priceParts(item.minPricedPrice ?? item.productPrice)}
                                           {' 起'}
                                           <span className="dec-pc-product__inquiry-note">部分型号询价</span>
                                         </>
                                       )
                                       : <>
-                                          {formatDisplayPrice(item.productPrice)}
+                                          {priceParts(item.productPrice)}
                                           {Number(module.crossedOutPrice ?? 0) === 1 && Number((item as any).marketPrice) > Number(item.productPrice) ? (
                                             <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 400, color: '#999', textDecoration: 'line-through' }}>
                                               {formatDisplayPrice((item as any).marketPrice)}

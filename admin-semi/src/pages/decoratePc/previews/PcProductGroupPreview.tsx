@@ -369,6 +369,8 @@ export default function PcProductGroupPreview({ data }: { data: Record<string, a
     '--dec-price-color': themeAwarePriceColor(pc.priceColor),
     '--dec-price-weight': String(config.productPriceWeight ?? 600),
     '--dec-price-size': `${config.productPriceSize ?? DEFAULT_PRICE_INT_SIZE}px`,
+    '--dec-price-currency-size': `${config.productPriceCurrencySize ?? 14}px`,
+    '--dec-price-currency-gap': `${config.productPriceCurrencyGap ?? 0}px`,
     '--dec-price-dec-size': `${DEFAULT_PRICE_INT_SIZE - 2}px`,
     '--dec-price-margin-top': `${config.productPriceMarginTop ?? DEFAULT_PRICE_MARGIN_TOP}px`,
     '--dec-origin-price-color': pc.crossedOutPriceColor || '#999999',

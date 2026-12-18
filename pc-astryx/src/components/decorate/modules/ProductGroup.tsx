@@ -200,6 +200,9 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
     '--dec-title-size': `${px(module.productNameSize, 18)}px`,
     '--dec-title-rows': String(module.productNameRow ?? 1),
     '--dec-price-color': themeAwareColor(productColor.priceColor, 'var(--pc2-price)'),
+    '--dec-price-size': `${px(module.productPriceSize, 28)}px`,
+    '--dec-price-currency-size': `${px(module.productPriceCurrencySize, 14)}px`,
+    '--dec-price-currency-gap': `${px(module.productPriceCurrencyGap, 0)}px`,
     '--dec-item-gap': `${Math.max(0, px(productColor.infoLeftRightPadding, 3))}px`,
     '--dec-origin-price-color': productColor.crossedOutPriceColor ?? '#999999',
     '--dec-tab-margin-lr': `${px(groupTitle.marginLeftRight)}px`,
@@ -308,7 +311,7 @@ export function ProductGroup({ module, initialData }: ModuleProps) {
                                 </span>
                               ) : (
                                 <span className="pc2dec-group__price">
-                                  <span>{price.symbol || '￥'}</span>
+                                  <span className="pc2dec-group__price-currency">{price.symbol || '￥'}</span>
                                   <span className="pc2dec-group__price-int">{price.integer}</span>
                                   <span>{price.decimals}</span>
                                   {price.suffix ? <span>{price.suffix}</span> : null}

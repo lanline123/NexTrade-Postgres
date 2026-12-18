@@ -5938,7 +5938,8 @@
 }
 
 .dec-product-group__price-currency {
-    font-size: 14px;
+    font-size: var(--dec-price-currency-size, 14px);
+    margin-right: var(--dec-price-currency-gap, 0px);
     font-weight: var(--dec-price-weight, 400);
 }
 

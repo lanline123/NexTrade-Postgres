@@ -240,7 +240,8 @@ export const DECORATE_CSS = `
 .pc2dec-group__tag{font-size:11px;color:#e1251b;border:1px solid #f3b8b8;border-radius:3px;padding:1px 5px}
 .pc2dec-group__price-row{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px}
 .pc2dec-group__price{color:var(--dec-price-color,var(--pc2-price,#124dd8))}
-.pc2dec-group__price-int{font-size:24px;font-weight:700}
+.pc2dec-group__price-currency{font-size:var(--dec-price-currency-size,14px);margin-right:var(--dec-price-currency-gap,0px)}
+.pc2dec-group__price-int{font-size:var(--dec-price-size,28px);font-weight:700}
 .pc2dec-group__price-origin{color:var(--dec-origin-price-color,#999);font-size:13px;margin-left:6px}
 .pc2dec-group__shop{font-size:12px;color:#999;margin-top:6px}
 

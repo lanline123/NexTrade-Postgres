@@ -17,6 +17,7 @@ import {
   cardGateCopy,
   errorText,
   formatDisplayPrice,
+  splitDisplayPrice,
   normalizeBuyBtnStyle,
   px,
   resolveInquiryState,
@@ -52,6 +53,15 @@ export function PcProduct({ module, initialData }: ModuleProps) {
   const showBrief = module.showBrief !== false && module.showBrief !== 0;
   const showPrice = (module.showProductPrice ?? module.showPrice) !== false && (module.showProductPrice ?? module.showPrice) !== 0;
   const buyBtnConfig = normalizeBuyBtnStyle(module.buyBtnStyle);
+  const priceParts = (value: unknown) => {
+    const p = splitDisplayPrice(value ?? 0);
+    return (
+      <>
+        <span style={{ fontSize: `${module.productPriceCurrencySize ?? 14}px`, marginRight: `${module.productPriceCurrencyGap ?? 0}px` }}>{p.symbol || '￥'}</span>
+        {p.integer}{p.decimals}{p.suffix}
+      </>
+    );
+  };
 
   const needsDetail = (item: ProductItem) => Number(item.productType ?? 1) !== 1;
   const addToCart = async (item: ProductItem) => {
@@ -119,19 +129,19 @@ export function PcProduct({ module, initialData }: ModuleProps) {
                       {showBrief ? <div className="pc2dec-product__brief">{item.productBrief || item.brief}</div> : null}
                       <div className="pc2dec-product__bottom">
                         {showPrice ? (
-                          <div style={{ color: 'var(--price, var(--pc2-price))', fontSize: 14, fontWeight: 600 }}>
+                          <div style={{ color: 'var(--price, var(--pc2-price))', fontSize: `${module.productPriceSize ?? 14}px`, fontWeight: 600 }}>
                             {inqState === 'all' ? (
                               '询价'
                             ) : gateCopy ? (
                               gateCopy.text
                             ) : inqState === 'partial' ? (
                               <>
-                                {formatDisplayPrice(item.minPricedPrice ?? item.productPrice)} 起
+                                {priceParts(item.minPricedPrice ?? item.productPrice)} 起
                                 <span className="pc2dec-inquiry-note">部分型号询价</span>
                               </>
                             ) : (
                               <>
-                                {formatDisplayPrice(item.productPrice)}
+                                {priceParts(item.productPrice)}
                                 {Number(module.crossedOutPrice ?? 0) === 1 && Number((item as any).marketPrice) > Number(item.productPrice) ? (
                                   <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 400, color: '#999', textDecoration: 'line-through' }}>
                                     {formatDisplayPrice((item as any).marketPrice)}
