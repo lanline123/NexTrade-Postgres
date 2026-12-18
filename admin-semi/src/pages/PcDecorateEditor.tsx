@@ -94,12 +94,14 @@ const { Text } = Typography;
 import { allPcModuleDefs, getPcModuleDef, PC_MODULE_PREVIEWS } from './decoratePc/modules';
 import GroupListEditor, { type GroupSelection } from './decoratePc/modules/pc-product-group/GroupListEditor';
 import PcProductGroupPreview from './decoratePc/modules/pc-product-group/Preview';
+import PcHomeHeroPreview from './decoratePc/modules/pc-home-hero/Preview';
+import HeroCardsEditor, { type HeroSelection } from './decoratePc/modules/pc-home-hero/HeroCardsEditor';
 import NoticeSettings from './decoratePc/modules/pc-notice/Settings';
 import { PC_LOGIN_DEFAULTS } from './decoratePc/modules/pcLogin';
 import { PC_SEARCH_RESULT_DEFAULTS } from './decoratePc/modules/pcSearchResult';
 import {
   BUY_BTN_STYLE_OPTIONS, DEMO_PIC_1, DEMO_PIC_2, HERO_CATEGORIES, HERO_DEMO_PRODUCTS, QUICK_NAV_ITEMS,
-  buyBtnFields, containerFields, demoPic, fieldHint, getPath, heroDemoModules, normalizeLegacyBuyBtn, normalizeLegacyTitle,
+  buyBtnFields, containerFields, demoPic, fieldHint, getPath, normalizeLegacyBuyBtn, normalizeLegacyTitle,
   productsDefaults, setPath, standardFrame, standardTitle, titleFields,
   type ModuleDef, type PicItem, type SettingFieldDef,
 } from './decoratePc/contract/pcModuleContract';
@@ -803,15 +805,21 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
     markDirty();
   };
 
-  const updateActiveModule = (updater: (m: Record<string, any>) => Record<string, any>) => {
+  const updateActiveModule = (updater: (m: Record<string, any>) => Record<string, any>, separateStep = false) => {
     // 设置面板每次 onChange 整对象替换模块数据：按模块下标合并高频连续变更
-    recordHistory(`upd:${activeIndex}`);
+    recordHistory(separateStep ? undefined : `upd:${activeIndex}`);
     setModuleList((prev) => prev.map((m, i) => (i === activeIndex ? { ...m, module: updater(m.module) } : m)));
     markDirty();
   };
 
   // 当前编辑的分组只属于编辑器，不写入装修数据或撤销历史。
   const [groupTabs, setGroupTabs] = useState<Record<number, number>>({});
+  const [heroFocus, setHeroFocus] = useState<{ id: number; index: number; open: boolean }>();
+  const heroSelection = (item: EditorModule): HeroSelection => ({
+    index: heroFocus?.id === item.moduleIndex ? heroFocus.index : 0,
+    open: heroFocus?.id === item.moduleIndex && heroFocus.open,
+    select: (index, open = true) => setHeroFocus({ id: item.moduleIndex, index, open }),
+  });
   const groupSelection = (item: EditorModule): GroupSelection => ({
     index: Math.min(groupTabs[item.moduleIndex] ?? 0, Math.max(0, (item.module.productGroups?.length ?? 0) - 1)),
     select: index => setGroupTabs(prev => ({ ...prev, [item.moduleIndex]: index })),
@@ -1047,11 +1055,12 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
               />
             ) : activeModule && activeDef ? (
               <ModuleSettingsPanel
-                key={activeModule.type === 'pc-product-group' ? activeModule.moduleIndex : undefined}
+                key={['pc-product-group', 'pc-home-hero'].includes(activeModule.type) ? activeModule.moduleIndex : undefined}
                 def={activeDef}
+                heroTab={activeModule.type === 'pc-home-hero' ? heroSelection(activeModule) : undefined}
                 groupTab={activeModule.type === 'pc-product-group' ? groupSelection(activeModule) : undefined}
                 moduleData={activeModule.module}
-                onChange={(next) => updateActiveModule(() => next)}
+                onChange={(next, separateStep) => updateActiveModule(() => next, separateStep)}
               />
             ) : (
               <SettingsCard>
@@ -1159,6 +1168,10 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                       <ModuleErrorBoundary key={item.moduleIndex} label={item.type}>
                         {item.type === 'pc-product-group'
                           ? <PcProductGroupPreview data={item.module} selection={groupSelection(item)} />
+                          : item.type === 'pc-home-hero'
+                          ? <PcHomeHeroPreview data={item.module}
+                              selected={isActive && panelTab === 'module' && heroSelection(item).open ? heroSelection(item).index : undefined}
+                              onSelectCard={heroSelection(item).select} />
                           : <ModulePreview type={item.type} data={item.module} />}
                       </ModuleErrorBoundary>
                     </div>
@@ -3444,15 +3457,17 @@ function UnknownModulePanel({
 }
 
 function ModuleSettingsPanel({
+  heroTab,
   groupTab,
   def,
   moduleData,
   onChange,
 }: {
   groupTab?: GroupSelection;
+  heroTab?: HeroSelection;
   def: ModuleDef;
   moduleData: Record<string, any>;
-  onChange: (next: Record<string, any>) => void;
+  onChange: (next: Record<string, any>, separateStep?: boolean) => void;
 }) {
   const { t } = useI18n();
   const isQuickNav = def.type === 'pc-home-quick-nav';
@@ -3477,14 +3492,18 @@ function ModuleSettingsPanel({
   const hasContent = def.settings.some((field) => !isExtendField(field) && field.kind !== 'title');
   const tabbed = [hasContent, hasTitle, hasExtend || isQuickNav].filter(Boolean).length > 1;
   const firstTab = hasContent ? 'content' : hasTitle ? 'title' : 'extend';
-  const [activeTab, setActiveTab] = useState<'content' | 'products' | 'title' | 'extend'>(firstTab);
+  const [standardTab, setActiveTab] = useState<string>(firstTab);
+  const activeTab = heroTab?.open ? 'hero' : standardTab;
   const [squareSlot, setSquareSlot] = useState(0);
   useEffect(() => {
     setActiveTab(firstTab);
     setSquareSlot(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def.type]);
-  const visibleSettings = groupTab
+  const visibleSettings = heroTab
+    ? def.settings.filter(field => field.kind === 'heroCards' ? activeTab === 'hero'
+      : activeTab === (isExtendField(field) ? 'extend' : 'content'))
+    : groupTab
     ? def.settings.filter(field => {
       if (field.kind === 'groupList') return activeTab === 'content';
       if (field.key.startsWith('groupTitle.')) return activeTab === 'title';
@@ -3522,11 +3541,15 @@ function ModuleSettingsPanel({
         // 页签 label 传中文原名：DecSettingsPanel 按 H5 口径配 icon、去「设置」后缀并翻译
         ...(hasContent ? [{ key: 'content', label: groupTab ? '分组' : contentTabLabel }] : []),
         ...(groupTab ? [{ key: 'products', label: '商品' }] : []),
+        ...(heroTab ? [{ key: 'hero', label: '推荐卡位' }] : []),
         ...(hasTitle ? [{ key: 'title', label: '标题' }] : []),
         ...(hasExtend || isQuickNav ? [{ key: 'extend', label: '边距' }] : []),
       ] : undefined}
       activeTab={activeTab}
-      onTabChange={(key) => setActiveTab(key as 'content' | 'products' | 'title' | 'extend')}
+      onTabChange={key => {
+        heroTab?.select(heroTab.index, key === 'hero');
+        if (key !== 'hero') setActiveTab(key);
+      }}
     >
       <div className="ad-inspector">
         <div className="ad-content">
@@ -3588,10 +3611,14 @@ function ModuleSettingsPanel({
               );
               return;
             }
-            if (field.kind === 'heroCards') {
-              current = pushGroup(field.section || field.label);
+            if (field.kind === 'heroCards' && heroTab) {
+              current = pushGroup(null);
+              current.bare = true;
               current.nodes.push(
-                <FieldControl key={field.key} field={field} moduleData={moduleData} onChange={onChange} />,
+                <HeroCardsEditor key={field.key} items={getPath(moduleData, field.key)} selection={heroTab}
+                  onChange={(cards, separateStep) => onChange(setPath(moduleData, field.key, cards), separateStep)}
+                  groupPicker={(current, onOk, onCancel) => <ProductGroupPickerModal visible
+                    current={current} onOk={onOk} onCancel={onCancel} />} />,
               );
               return;
             }
@@ -4842,8 +4869,6 @@ function FieldControl({
   const categoryOptions = useCategoryOptions();
   const [pickerVisible, setPickerVisible] = useState(false);
   const [grouponVisible, setGrouponVisible] = useState(false);
-  const [heroPicker, setHeroPicker] = useState<{ cardIndex: number; productIndex: number } | null>(null);
-  const [heroGroupPicker, setHeroGroupPicker] = useState<number | null>(null);
   const [catDrawerVisible, setCatDrawerVisible] = useState(false);
   const categoryTree = useCategoryTree();
   const squareSlot = useContext(SquareSlotContext);
@@ -5335,255 +5360,6 @@ function FieldControl({
           data={frame}
           onChange={(next) => set(next)}
         />
-      );
-    }
-    case 'heroCards': {
-      const cards = (Array.isArray(value) ? value : []) as Array<Record<string, any>>;
-      /* 卡位商品位恒为 2 个（用户口径 2026-11-21）：不足位以空占位条目垫后，
-         删除 = 清空该位为占位条目而非删条目，保证删后仍有点空位重新选品的入口。
-         占位条目字段与真实条目对齐（pic/price/label/labelBgColorA/labelBgColorB），
-         值全空：设置里渲染成「+ 点击选择商品」空框且不显示删除角标；
-         渲染端（编辑器预览/PC 前台）按无 productId/图/名滤除，不会出幽灵商品。 */
-      const HERO_PRODUCT_SLOTS = 2;
-      const emptyHeroProduct = (): Record<string, any> => ({
-        productId: 0,
-        productName: '',
-        pic: { picUrl: '', picThumb: '' },
-        price: '',
-        label: '',
-        labelBgColorA: '',
-        labelBgColorB: '',
-      });
-      const padHeroProducts = (products: unknown): Array<Record<string, any>> => {
-        const list = ((Array.isArray(products) ? products : []) as Array<Record<string, any>>).slice(0, HERO_PRODUCT_SLOTS);
-        while (list.length < HERO_PRODUCT_SLOTS) list.push(emptyHeroProduct());
-        return list;
-      };
-      const updateCard = (index: number, updater: (c: Record<string, any>) => Record<string, any>) => {
-        set(cards.map((c, i) => (i === index ? updater(c) : c)));
-      };
-      const updateProduct = (cardIndex: number, productIndex: number, patch: Record<string, any>) => {
-        updateCard(cardIndex, (c) => ({
-          ...c,
-          products: padHeroProducts(c.products).map((p, i) => (i === productIndex ? { ...p, ...patch } : p)),
-        }));
-      };
-      const removeProduct = (cardIndex: number, productIndex: number) => {
-        updateCard(cardIndex, (c) => ({
-          ...c,
-          products: padHeroProducts(c.products).map((p, i) => (i === productIndex ? emptyHeroProduct() : p)),
-        }));
-      };
-      return (
-        <div>
-          {cards.map((card, ci) => {
-            const source = card.productSource || 'custom';
-            return (
-              <div className="dec-hero-card-editor" key={ci}>
-                <div className="dec-hero-card-editor__header">{t('卡位 {index}', { index: ci + 1 })}</div>
-
-                <div className="dec-hero-card-editor__row">
-                  <div className="dec-hero-card-editor__label">{t('标题')}</div>
-                  <div className="dec-hero-card-editor__con">
-                    <Input
-                      value={card.moduleTitle || ''}
-                      placeholder={t('请输入标题')}
-                      onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleTitle: v }))}
-                    />
-                  </div>
-                </div>
-
-                <div className="dec-hero-card-editor__row">
-                  <div className="dec-hero-card-editor__label">{t('子标题')}</div>
-                  <div className="dec-hero-card-editor__con">
-                    <Input
-                      value={card.moduleSubTitle || ''}
-                      placeholder={t('文案')}
-                      onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitle: v }))}
-                    />
-                  </div>
-                </div>
-
-                <div className="dec-hero-card-editor__row">
-                  <div className="dec-hero-card-editor__label">{t('子标题背景')}</div>
-                  <div className="dec-hero-card-editor__con">
-                    <ColorPairField
-                      value={card.moduleSubTitleBgColorA || '#ff4e4e'}
-                      secondValue={card.moduleSubTitleBgColorB || '#e1251b'}
-                      onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorA: v }))}
-                      onSecondChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorB: v }))}
-                      resetValue="#ff4e4e"
-                      resetValueSecond="#e1251b"
-                      onReset={() => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgColorA: '#ff4e4e', moduleSubTitleBgColorB: '#e1251b' }))}
-                    />
-                  </div>
-                </div>
-
-                <div className="dec-hero-card-editor__row">
-                  <div className="dec-hero-card-editor__label">{t('渐变方向')}</div>
-                  <div className="dec-hero-card-editor__con">
-                    <ChoiceGroup
-                      label="渐变方向"
-                      value={card.moduleSubTitleBgType || 'leftRight'}
-                      options={[
-                        { value: 'leftRight', label: '左右' },
-                        { value: 'upDown', label: '上下' },
-                        { value: 'diagonal', label: '斜向' },
-                      ]}
-                      onChange={(v) => updateCard(ci, (c) => ({ ...c, moduleSubTitleBgType: v }))}
-                    />
-                  </div>
-                </div>
-
-                <div className="dec-hero-card-editor__row">
-                  <div className="dec-hero-card-editor__label">{t('链接')}</div>
-                  <div className="dec-hero-card-editor__con">
-                    <LinkField value={card.link} onChange={(link) => updateCard(ci, (c) => ({ ...c, link }))} />
-                  </div>
-                </div>
-
-                <div className="dec-hero-card-editor__row">
-                  <div className="dec-hero-card-editor__label">{t('显示价格')}</div>
-                  <div className="dec-hero-card-editor__con">
-                    <Switch checked={String(card.showPrice) !== '0'} onChange={(v) => updateCard(ci, (c) => ({ ...c, showPrice: v ? 1 : 0 }))} />
-                  </div>
-                </div>
-
-                <div className="dec-hero-card-editor__row">
-                  <div className="dec-hero-card-editor__label">{t('商品来源')}</div>
-                  <div className="dec-hero-card-editor__con">
-                    <ChoiceGroup
-                      label="商品来源"
-                      value={source}
-                      options={[
-                        { value: 'custom', label: '自定义商品' },
-                        { value: 'productGroup', label: '商品分组' },
-                        { value: 'all', label: '全部商品' },
-                      ]}
-                      onChange={(v) => updateCard(ci, (c) => ({
-                        ...c,
-                        productSource: v,
-                        // 仅「商品分组」保留分组绑定，其余来源（含全部商品）清空
-                        productGroupId: v === 'productGroup' ? c.productGroupId : undefined,
-                        productGroupName: v === 'productGroup' ? c.productGroupName : undefined,
-                      }))}
-                    />
-                    {source === 'all' ? (
-                      <div style={{ color: '#646a73', fontSize: 12, lineHeight: 1.6, marginTop: 6 }}>
-                        {t('自动展示全站上架商品（含门店商品）的前 2 个，新上架商品会自动进入。')}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                {source === 'custom' ? (
-                  <div className="dec-hero-products-edit">
-                    <div className="dec-hero-products-title">{t('选择商品')}</div>
-                    <div className="dec-hero-products-list">
-                      {padHeroProducts(card.products).map((prod, pi) => (
-                        <div className="dec-hero-product-item" key={pi}>
-                          <div className="dec-hero-product-item__left">
-                            <div className="dec-hero-product-img-box" title={prod.productName || t('点击选择商品')} onClick={() => setHeroPicker({ cardIndex: ci, productIndex: pi })}>
-                              {prod.pic?.picThumb || prod.pic?.picUrl ? (
-                                <img className="dec-hero-product-img" src={String(prod.pic?.picThumb || prod.pic?.picUrl)} alt="" />
-                              ) : (
-                                <div className="dec-hero-product-img-empty"><IconPlus /></div>
-                              )}
-                              {(prod.productId || prod.productName || prod.pic?.picUrl) ? (
-                                <span
-                                  className="dec-hero-product-delete"
-                                  onClick={(event) => { event.stopPropagation(); removeProduct(ci, pi); }}
-                                >
-                                  <IconClose size="small" />
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                          <div className="dec-hero-product-item__right">
-                            <div className="dec-hero-product-row">
-                              <Input
-                                value={prod.label || ''}
-                                placeholder={t('标签文案')}
-                                size="small"
-                                onChange={(v) => updateProduct(ci, pi, { label: v })}
-                              />
-                            </div>
-                            <div className="dec-hero-product-row dec-hero-product-row-bg-color">
-                              <span className="dec-hero-product-label">{t('标签背景')}</span>
-                              <ColorPairField
-                                value={prod.labelBgColorA || '#ff9000'}
-                                secondValue={prod.labelBgColorB || '#ff4e4e'}
-                                onChange={(v) => updateProduct(ci, pi, { labelBgColorA: v })}
-                                onSecondChange={(v) => updateProduct(ci, pi, { labelBgColorB: v })}
-                                resetValue="#ff9000"
-                                resetValueSecond="#ff4e4e"
-                                onReset={() => updateProduct(ci, pi, { labelBgColorA: '#ff9000', labelBgColorB: '#ff4e4e' })}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="dec-hero-products-tip">{t('提示：点击图片选择商品，可自定义标签文案和价格')}</div>
-                  </div>
-                ) : (
-                  <div className="dec-hero-products-edit">
-                    <div className="dec-hero-products-title">{t('选择商品分组')}</div>
-                    <div className="dec-hero-group-select">
-                      <AddItemButton style={{ marginTop: 0 }} onClick={() => setHeroGroupPicker(ci)}>
-                        {card.productGroupName ? t('更换商品分组') : t('添加商品分组')}
-                      </AddItemButton>
-                      {card.productGroupName ? (
-                        <div className="dec-hero-group-info">
-                          <div className="dec-hero-group-info__row">
-                            <span className="dec-hero-group-info__name">{String(card.productGroupName)}</span>
-                            <a className="dec-hero-group-info__clear" onClick={() => updateCard(ci, (c) => ({ ...c, productGroupId: undefined, productGroupName: undefined }))}>{t('清除')}</a>
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="dec-hero-products-tip">{t('提示：选择商品分组后，将自动获取该分组前 2 个商品展示')}</div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {heroGroupPicker !== null && (
-            <ProductGroupPickerModal
-              visible
-              current={{ productGroupId: cards[heroGroupPicker]?.productGroupId, productGroupName: cards[heroGroupPicker]?.productGroupName } as any}
-              onOk={(group) => {
-                updateCard(heroGroupPicker, (c) => ({ ...c, productGroupId: group.productGroupId, productGroupName: group.productGroupName }));
-                setHeroGroupPicker(null);
-              }}
-              onCancel={() => setHeroGroupPicker(null)}
-            />
-          )}
-          {heroPicker && (
-            <ProductPickerModal
-              visible
-              multiple={false}
-              selectedIds={[]}
-              onOk={(ids, rows) => {
-                const row = rows.find((item) => item.productId === ids[0]) || rows[0];
-                if (row) {
-                  updateCard(heroPicker.cardIndex, (c) => ({
-                    ...c,
-                    products: padHeroProducts(c.products).map((x, xi) => (xi === heroPicker.productIndex ? {
-                      ...x,
-                      productId: row.productId,
-                      productName: row.productName,
-                      pic: { picUrl: row.picUrl || row.picThumb || '', picThumb: row.picThumb || row.picUrl || '' },
-                      price: row.productPrice !== undefined ? `¥${row.productPrice}` : x.price,
-                    } : x)),
-                  }));
-                }
-                setHeroPicker(null);
-              }}
-              onCancel={() => setHeroPicker(null)}
-            />
-          )}
-        </div>
       );
     }
     case 'hotarea': {

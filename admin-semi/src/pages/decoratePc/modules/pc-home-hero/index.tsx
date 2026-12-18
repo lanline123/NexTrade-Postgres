@@ -51,7 +51,7 @@ const def: ModuleDef = {
     { kind: 'color', key: 'left.backgroundColor', label: '背景颜色', resetValue: '#ffffff', section: '左侧分类导航' },
     { kind: 'color', key: 'left.textColor', label: '文字颜色', resetValue: '#333333' },
     { kind: 'picList', key: 'center.banners', label: '中间轮播图', sections: ['中间焦点区', '轮播广告'], picAddText: '添加轮播' },
-    { kind: 'heroCards', key: 'center.modules', label: '频道卡位(6个)', section: '推荐卡位' },
+    { kind: 'heroCards', key: 'center.modules', label: '推荐卡位' },
     { kind: 'switch', key: 'right.premiumMember.show', label: '付费会员', section: '右侧会员卡' },
     { kind: 'input', key: 'right.premiumMember.title', label: '标题', placeholder: '会员', showIf: (m) => m.right?.premiumMember?.show === true || Number(m.right?.premiumMember?.show) === 1 },
     { kind: 'input', key: 'right.premiumMember.description', label: '描述', placeholder: '请输入描述', showIf: (m) => m.right?.premiumMember?.show === true || Number(m.right?.premiumMember?.show) === 1 },

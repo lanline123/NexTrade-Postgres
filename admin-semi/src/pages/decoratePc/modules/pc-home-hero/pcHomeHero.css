@@ -255,6 +255,19 @@
     overflow: hidden;
 }
 
+.dec-pc-home-hero [role="button"][aria-pressed] {
+    cursor: pointer;
+    outline-offset: -2px;
+}
+.dec-pc-home-hero [role="button"][aria-pressed]:hover {
+    outline: 1px dashed var(--accent, #2467ef);
+}
+.dec-pc-home-hero [role="button"][aria-pressed="true"],
+.dec-pc-home-hero [role="button"][aria-pressed="true"]:hover,
+.dec-pc-home-hero [role="button"][aria-pressed]:focus-visible {
+    outline: 2px solid var(--accent, #2467ef);
+}
+
 .dec-pc-home-hero__promo-card {
     flex: 1;
     height: 100%;

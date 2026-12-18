@@ -11,8 +11,7 @@
  * - props 统一 `{ data: Record<string, any> }`，深合并 `pcHomeHeroDefaults`；
  * - 左侧类目优先取 `decorate/pcCatFloor/list` 真实数据（同原版取数与映射），
  *   失败/为空时回退到配置项；
- * - 卡位 `productSource === "productGroup"` 时按原版口径取数：
- *   `productGroup/detail` 拿 productIds → `product/list` 按 ids 查前 2 个商品；
+ * - 商品分组和全部商品卡位按商品来源查询前 2 件上架商品；
  * - 轮播为轻量自研实现（原版依赖 Swiper 库，本项目未引入 swiper）：
  *   4.5s 自动播放、hover 暂停、圆点分页、隐藏左右导航，视觉与原版一致；
  * - 仅引用 `./pcHomeHero.css`，不改动编辑器（PcDecorateEditor.tsx）与全局样式。
@@ -77,7 +76,7 @@ interface CenterCard {
   productId?: string | number;
   subPic?: { picUrl?: string; picThumb?: string };
   priceText?: string;
-  productSource?: 'custom' | 'productGroup';
+  productSource?: 'custom' | 'productGroup' | 'all';
   productGroupId?: string;
   productGroupName?: string;
   productGroupNum?: number;
@@ -712,61 +711,37 @@ function useHeroLeftCategories(configCategories: HeroPicItem[], showCount: numbe
   return list.slice(0, count);
 }
 
-/** 卡位商品来源为商品分组时：分组详情拿 productIds → 按 ids 查商品（取前 2）。 */
-function useHeroGroupProducts(cards: CenterCard[]): Record<number, CenterProduct[]> {
-  const [groupProductsMap, setGroupProductsMap] = useState<Record<number, CenterProduct[]>>({});
-  const key = JSON.stringify(cards.map((card) => ({ src: card.productSource, gid: card.productGroupId })));
+/** 同一商品来源只查一次；标题、颜色等修改不触发重新选品。 */
+function productKey(card: CenterCard) {
+  if (card.productSource === 'all') return 'all';
+  return card.productSource === 'productGroup' && Number(card.productGroupId) > 0 ? String(card.productGroupId) : '';
+}
+
+function useHeroGroupProducts(cards: CenterCard[]) {
+  const [results, setResults] = useState<Record<string, CenterProduct[] | null>>({});
+  const keys = [...new Set(cards.map(productKey).filter(Boolean))].sort().join(',');
   useEffect(() => {
-    const pending: Array<{ idx: number; gid: string }> = [];
-    cards.forEach((card, idx) => {
-      if (card.productSource === 'productGroup' && card.productGroupId) {
-        pending.push({ idx, gid: String(card.productGroupId) });
-      }
-    });
-    if (!pending.length) {
-      setGroupProductsMap({});
-      return;
-    }
     let alive = true;
-    Promise.all(
-      pending.map(async ({ idx, gid }) => {
-        try {
-          const group = await apiGet<Record<string, any>>('/product/productGroup/detail', { id: gid });
-          const productIds = Array.isArray(group?.productIds) ? (group.productIds as Array<number | string>).slice(0, 2) : [];
-          if (!productIds.length) return [idx, []] as const;
-          const result = await apiGet<{ records?: Array<Record<string, any>> }>('/product/product/list', {
-            ids: productIds.join(','),
-            size: 2,
-            page: 1,
-          });
-          const records = (result.records || []).map(
-            (item): CenterProduct => ({
-              productId: item.productId,
-              productSn: item.productSn || '',
-              productName: item.productName || '',
-              pic: { picUrl: item.picUrl || '', picThumb: item.picThumb || '' },
-              price: item.productPrice ? `¥${item.productPrice}` : '¥0',
-            }),
-          );
-          return [idx, records] as const;
-        } catch {
-          return [idx, []] as const;
-        }
-      }),
-    ).then((entries) => {
-      if (!alive) return;
-      const map: Record<number, CenterProduct[]> = {};
-      entries.forEach(([idx, rows]) => {
-        map[idx as number] = rows as CenterProduct[];
+    setResults({});
+    keys.split(',').filter(Boolean).forEach(key => {
+      apiGet<{ records: Record<string, any>[] }>('/product/product/list', {
+        page: 1, size: 2, productStatus: 1, checkStatus: 1,
+        productGroupId: key === 'all' ? undefined : Number(key),
+      }).then(res => {
+        if (!alive) return;
+        const rows = (res.records || []).map(item => ({
+          productId: item.productId, productName: item.productName,
+          pic: { picUrl: item.picUrl, picThumb: item.picThumb },
+          price: '¥' + (item.productPrice ?? 0),
+        }));
+        setResults(prev => ({ ...prev, [key]: rows }));
+      }).catch(() => {
+        if (alive) setResults(prev => ({ ...prev, [key]: null }));
       });
-      setGroupProductsMap(map);
     });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return groupProductsMap;
+    return () => { alive = false; };
+  }, [keys]);
+  return results;
 }
 
 /* ===================== 子渲染：卡位卡片（促销卡 / 频道卡共用） ===================== */
@@ -774,31 +749,45 @@ function useHeroGroupProducts(cards: CenterCard[]): Record<number, CenterProduct
 function HeroCard({
   card,
   cardIndex,
+  selected,
+  onSelectCard,
   groupProducts,
   variant,
   t,
 }: {
   card: CenterCard;
   cardIndex: number;
-  groupProducts: Record<number, CenterProduct[]>;
+  selected?: number;
+  onSelectCard?: (index: number) => void;
+  groupProducts: ReturnType<typeof useHeroGroupProducts>;
   variant: 'promo' | 'channel';
   t: (key: string) => string;
 }) {
-  const isGroup = card.productSource === 'productGroup';
+  const automatic = card.productSource === 'productGroup' || card.productSource === 'all';
+  const key = productKey(card);
+  const fetched = groupProducts[key];
   /* 滤掉编辑器设置补位的空占位条目（无 productId/图/名），避免渲染成无图+兜底价的幽灵商品；
      全空时走下方「配置商品」空状态。productGroup 取数为真实商品行，同口径过滤无影响 */
-  const products: CenterProduct[] = (isGroup ? groupProducts[cardIndex] || [] : card.products || [])
+  const products: CenterProduct[] = (automatic ? fetched || [] : card.products || [])
     .filter((p) => p?.productId || p?.pic?.picUrl || p?.pic?.picThumb || p?.productName);
   const className =
     variant === 'promo'
       ? 'dec-pc-home-hero__panel dec-pc-home-hero__promo-card'
       : 'dec-pc-home-hero__channel-card';
   return (
-    <a
+    <div
       className={className}
-      href={card.link?.link || 'javascript:;'}
-      target="_blank"
-      rel="noopener noreferrer"
+      role={onSelectCard ? 'button' : undefined}
+      tabIndex={onSelectCard ? 0 : undefined}
+      aria-pressed={onSelectCard ? selected === cardIndex : undefined}
+      aria-label={t('编辑卡位') + ' ' + (cardIndex + 1) + ' ' + (card.moduleTitle || '')}
+      onClick={() => onSelectCard?.(cardIndex)}
+      onKeyDown={event => {
+        if (onSelectCard && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          event.currentTarget.click();
+        }
+      }}
     >
       <div className="dec-pc-home-hero__card-header">
         <div className="dec-pc-home-hero__card-title" title={card.moduleTitle || ''}>
@@ -835,11 +824,12 @@ function HeroCard({
           ))
         ) : (
           <div className="dec-pc-home-hero__empty-text" style={{ fontSize: 12 }}>
-            {t('配置商品')}
+            {t(!automatic ? '配置商品' : !key ? '请选择商品分组' : fetched === null ? '商品加载失败'
+              : !fetched ? '加载中' : '暂无商品')}
           </div>
         )}
       </div>
-    </a>
+    </div>
   );
 }
 
@@ -850,7 +840,9 @@ function HeroCard({
  *
  * @param data 模块配置（`module` / `moduleList[i].module` 内容），深合并 `pcHomeHeroDefaults`。
  */
-export default function PcHomeHeroPreview({ data }: { data: Record<string, any> }) {
+export default function PcHomeHeroPreview({ data, selected, onSelectCard }: {
+  data: Record<string, any>; selected?: number; onSelectCard?: (index: number) => void;
+}) {
   const { t } = useI18n();
 
   const moduleConfig = deepMerge(pcHomeHeroDefaults, (data || {}) as AnyRecord);
@@ -861,10 +853,7 @@ export default function PcHomeHeroPreview({ data }: { data: Record<string, any> 
   const right = (moduleConfig.right || {}) as AnyRecord;
 
   const banners = (center.banners || []) as HeroPicItem[];
-  const rawModules = (center.modules || []) as CenterCard[];
-  const modules = (rawModules.length === 0 ? demoModules : [...rawModules]);
-  while (modules.length < 6) modules.push({});
-  const allModules = modules.slice(0, 6);
+  const allModules: CenterCard[] = Array.from({ length: 6 }, (_, i) => data.center?.modules?.[i] ?? {});
   const promoCards = allModules.slice(0, 2);
   const productCards = allModules.slice(2, 6);
 
@@ -1042,6 +1031,8 @@ export default function PcHomeHeroPreview({ data }: { data: Record<string, any> 
                   key={index}
                   card={card}
                   cardIndex={index}
+                  selected={selected}
+                  onSelectCard={onSelectCard}
                   groupProducts={groupProductsMap}
                   variant="promo"
                   t={t}
@@ -1051,13 +1042,15 @@ export default function PcHomeHeroPreview({ data }: { data: Record<string, any> 
           </div>
 
           <div className="dec-pc-home-hero__center-bottom">
-            {productCards.some((card) => !!(card.moduleTitle || (card.products || []).length || card.productGroupId)) ? (
+            {onSelectCard || productCards.some(card => card.moduleTitle || card.products?.length || productKey(card)) ? (
               <div className="dec-pc-home-hero__product-grid">
                 {productCards.map((card, index) => (
                   <HeroCard
                     key={index}
                     card={card}
                     cardIndex={index + 2}
+                    selected={selected}
+                    onSelectCard={onSelectCard}
                     groupProducts={groupProductsMap}
                     variant="channel"
                     t={t}
