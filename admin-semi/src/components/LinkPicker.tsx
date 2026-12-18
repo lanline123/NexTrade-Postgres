@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Input, SideSheet, Spin } from '@douyinfe/semi-ui';
-import { IconClose } from '@douyinfe/semi-icons';
+import { IconClose, IconTick } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
 import './LinkPicker.css';
@@ -209,9 +209,11 @@ export default function LinkPicker({
                   type="button"
                   key={item.link}
                   className={`link-picker-preset${selected.link === item.link ? ' is-active' : ''}`}
+                  aria-pressed={selected.link === item.link}
                   onClick={() => chooseBase(item)}
                 >
-                  {t(item.name)}
+                  <span>{t(item.name)}</span>
+                  {selected.link === item.link && <span className="link-picker-check"><IconTick /></span>}
                 </button>
               ))}
             </div>
@@ -227,11 +229,15 @@ export default function LinkPicker({
               {loading ? <Spin /> : rows.map((row, index) => {
                 const name = row.productName || row.name || row.brandName || row.couponName || row.articleTitle || row.decorateTitle || '';
                 const sub = row.productSn || row.brandName || row.couponName || '';
+                const rowId = row.productId ?? row.id ?? row.brandId ?? row.couponId ?? row.articleId ?? row.decorateId;
+                const rowPath = active === 'category' ? 'list' : active;
+                const isSelected = selected.path === rowPath && rowId != null && String(selected.id ?? selected.data?.id ?? '') === String(rowId);
                 return (
                   <button
                     type="button"
                     key={row.id || row.productId || row.brandId || row.couponId || row.articleId || row.decorateId || index}
-                    className="link-picker-row"
+                    className={`link-picker-row${isSelected ? ' is-selected' : ''}`}
+                    aria-pressed={isSelected}
                     onClick={() => {
                       if (active === 'product') chooseProduct(row);
                       else if (active === 'category') chooseCategory(row);
@@ -241,8 +247,11 @@ export default function LinkPicker({
                       else if (active === 'decorate') chooseDecorate(row);
                     }}
                   >
-                    <strong>{name}</strong>
-                    {sub && <small>{sub}</small>}
+                    <span className="link-picker-row-main">
+                      <strong>{name}</strong>
+                      {sub && <small>{sub}</small>}
+                    </span>
+                    {isSelected && <span className="link-picker-check"><IconTick /></span>}
                   </button>
                 );
               })}
@@ -254,7 +263,14 @@ export default function LinkPicker({
               <Input value={customName} onChange={setCustomName} placeholder={t('链接名称')} />
               <label>{t('PC端链接')}</label>
               <Input value={customLink} onChange={setCustomLink} placeholder={t('请输入以 / 开头的链接')} />
-              <Button onClick={chooseCustom} disabled={!customLink.trim()}>{t('使用此链接')}</Button>
+              <Button
+                theme={selected.path === 'custom' && selected.link === customLink.trim() && customLink.trim() ? 'solid' : 'light'}
+                type={selected.path === 'custom' && selected.link === customLink.trim() && customLink.trim() ? 'primary' : 'tertiary'}
+                onClick={chooseCustom}
+                disabled={!customLink.trim()}
+              >
+                {selected.path === 'custom' && selected.link === customLink.trim() && customLink.trim() ? t('已使用此链接') : t('使用此链接')}
+              </Button>
             </div>
           )}
         </main>

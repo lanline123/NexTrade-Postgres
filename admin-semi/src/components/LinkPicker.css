@@ -85,6 +85,10 @@
   gap: 10px;
 }
 .link-picker-preset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   height: 42px;
   padding: 0 12px;
   border: 1px solid #e5e7eb;
@@ -100,10 +104,24 @@
   color: var(--accent, #2467ef);
 }
 .link-picker-preset.is-active {
-  border-color: var(--accent, #2467ef);
-  background: #eff6ff;
-  color: var(--accent, #2467ef);
+  border-color: var(--semi-color-primary, #2467ef);
+  background: var(--semi-color-primary-light-default, #e8efff);
+  box-shadow: inset 0 0 0 1px var(--semi-color-primary, #2467ef);
+  color: var(--semi-color-primary, #2467ef);
   font-weight: 600;
+}
+/* 选中对勾徽标：预置项与列表行共用（2026-12-18 选中态不可见修复） */
+.link-picker-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--semi-color-primary, #2467ef);
+  color: #fff;
+  font-size: 12px;
+  flex-shrink: 0;
 }
 .link-picker-list {
   display: flex;
@@ -122,9 +140,10 @@
 }
 .link-picker-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 9px 10px;
   border: 1px solid #eef0f3;
   border-radius: 6px;
@@ -136,6 +155,19 @@
 .link-picker-row:hover {
   border-color: #93c5fd;
   background: #f8fbff;
+}
+.link-picker-row.is-selected {
+  border-color: var(--semi-color-primary, #2467ef);
+  background: var(--semi-color-primary-light-default, #e8efff);
+  box-shadow: inset 0 0 0 1px var(--semi-color-primary, #2467ef);
+  color: var(--semi-color-primary, #2467ef);
+}
+.link-picker-row-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
 }
 .link-picker-row strong {
   font-size: 14px;
