@@ -1,31 +1,18 @@
-import { useEffect, useState } from 'react';
-import {
-  Button,
-  Card,
-  DatePicker,
-  Empty,
-  Input,
-  Modal,
-  Radio,
-  RadioGroup,
-  Select,
-  Space,
-  Spin,
-  Table,
-  Tabs,
-  Tag,
-  TextArea,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
-import { IconChevronDown, IconImage, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Checkbox, DatePicker, Empty, Input, Modal, Pagination, Radio, RadioGroup,
+  Select, Space, Spin, TextArea, Toast } from '@douyinfe/semi-ui';
+import { IconChevronDown, IconClose, IconDownloadStroked, IconFilterStroked, IconFlagStroked,
+  IconList, IconRefresh, IconScan, IconSearch, IconUpload } from '@douyinfe/semi-icons';
+import OrderListCard, { type OrderAction } from './OrderListCard';
+import { canShip, dateParam, marks, orderNumbers, orderTabs, payTypes, type ListOrder } from './orderListModel';
+import { printDeliverySlips } from './printDeliverySlips';
 import { apiGet, apiPost, isDemo } from '../api';
 import { getRefData } from '../refData';
 import { useI18n } from '../i18n';
 import { mockOrderPage } from '../mock';
-import type { OrderRow, PageResult } from '../types';
+import type { PageResult } from '../types';
 import AdminPage from '../framework/AdminPage';
-import OrderDetailModal from '../components/OrderDetailModal';
+import OrderDetailModal, { DeliverModal, OrderNoteModal } from '../components/OrderDetailModal';
 import ProactiveRefundModal from '../components/ProactiveRefundModal';
 import { WriteOffModal } from '../components/OrderExtraDialogs';
 import {
@@ -37,35 +24,14 @@ import {
 import './orders.css';
 import { confirmAction } from '../framework/confirm';
 
-const { Text } = Typography;
-
-const statusTabs = [
-  { tab: '全部', key: '' },
-  { tab: '待付款', key: '0' },
-  { tab: '待发货', key: '1' },
-  { tab: '待收货', key: '2' },
-  { tab: '已完成', key: '5' },
-  { tab: '已取消', key: '3' },
-];
-
-/** 订单状态配色按码值（后端 OrderStatus：0 待支付/1 已确认待发货/2 处理中已发货/
- * 3 已取消/4 无效/5 已完成）。原实现按文案 key 匹配，但后端下发文案是
- * 「待支付/已确认，待发货/处理中，已发货」，与 key 全对不上，配色恒落默认蓝。 */
-const statusColorByCode: Record<number, string> = {
-  0: 'orange',
-  1: 'blue',
-  2: 'cyan',
-  3: 'grey',
-  4: 'grey',
-  5: 'green',
-};
-
 type OrderFilters = {
   keyword: string;
   outTradeNo: string;
   address: string;
   email: string;
   mobile: string;
+  payTypeId?: number;
+  logisticsId?: number;
   payStatus: number | undefined;
   shippingStatus: number | undefined;
   addTime: string[];
@@ -106,65 +72,22 @@ const comboFieldDefs: Array<{ field: ComboField; label: string; placeholder: str
   { field: 'address', label: '地址', placeholder: '详细地址' },
 ];
 
-/** 商品缩略图：无图 / 加载失败时渲染规范占位，不裂图。 */
-function ProductThumb({ src, size }: { src?: string; size: number }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
-    return (
-      <div className="order-thumb order-thumb-empty" style={{ width: size, height: size }}>
-        <IconImage size={size <= 24 ? 'small' : undefined} />
-      </div>
-    );
-  }
-  return (
-    <img
-      className="order-thumb"
-      src={src}
-      alt=""
-      width={size}
-      height={size}
-      loading="lazy"
-      onError={() => setFailed(true)}
-    />
-  );
-}
+const sortOptions = [
+  { label: '下单时间从新到旧', value: 'addTime-desc' },
+  { label: '下单时间从旧到新', value: 'addTime-asc' },
+  { label: '订单金额从高到低', value: 'totalAmount-desc' },
+  { label: '订单金额从低到高', value: 'totalAmount-asc' },
+];
 
-/** 订单商品主体区（改版新增）：首件图 + 标题 + 规格，其余件小图条与共 N 件摘要；点击打开详情。 */
-function OrderProductCell({ record, onOpen }: { record: OrderRow; onOpen: () => void }) {
-  const { t } = useI18n();
-  const items = record.items || [];
-  const first = items[0];
-  if (!first) return <Text type="tertiary">-</Text>;
-  const totalQty = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
-  return (
-    <div className="order-product-cell" onClick={onOpen} title={t('查看详情')}>
-      <ProductThumb src={first.picThumb} size={48} />
-      <div className="order-product-main">
-        <div className="order-product-name">{first.productName || '-'}</div>
-        <div className="order-product-meta">
-          {first.skuValue ? <span className="order-product-sku">{first.skuValue}</span> : null}
-          <span>×{first.quantity ?? 1}</span>
-        </div>
-        {items.length > 1 ? (
-          <div className="order-product-more">
-            <span className="order-mini-thumbs">
-              {items.slice(1, 5).map((item, idx) => (
-                <ProductThumb key={item.itemId ?? idx} src={item.picThumb} size={20} />
-              ))}
-            </span>
-            <Text type="tertiary" size="small">
-              {t('共')} {totalQty} {t('件')} · {items.length} {t('种商品')}
-            </Text>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
+function daysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date;
 }
 
 export default function Orders({ onNavigate }: { onNavigate?: (page: string) => void } = {}) {
   const { t } = useI18n();
-  const [rows, setRows] = useState<OrderRow[]>(isDemo() ? mockOrderPage.records : []);
+  const [rows, setRows] = useState<ListOrder[]>(isDemo() ? mockOrderPage.records : []);
   const [total, setTotal] = useState(isDemo() ? mockOrderPage.total : 0);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
@@ -178,7 +101,13 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   const [proactiveOrderId, setProactiveOrderId] = useState<number | null>(null);
   const [writeOffOpen, setWriteOffOpen] = useState(false);
   // 批量操作（对齐旧版：添加标记 / 订单批量发货 / Excel批量发货）
-  const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [noteOrder, setNoteOrder] = useState<ListOrder | null>(null);
+  const [shipOrder, setShipOrder] = useState<ListOrder | null>(null);
+  const [pageSize, setPageSize] = useState(10);
+  const [sort, setSort] = useState(sortOptions[0].value);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [error, setError] = useState('');
   const [batchSignOpen, setBatchSignOpen] = useState(false);
   const [batchShipOpen, setBatchShipOpen] = useState(false);
   const [batchImportOpen, setBatchImportOpen] = useState(false);
@@ -210,57 +139,70 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
       .catch(() => undefined);
   }, []);
 
+  const query = useMemo(() => {
+    const { addTime, mark, ...rest } = applied;
+    const { memberTagIds, memberTagMatchMode } = appliedMemberTagFilter;
+    return {
+      ...rest, mark: mark > 0 ? mark : undefined,
+      addStartTime: addTime[0], addEndTime: addTime[1],
+      memberTagIds: memberTagIds.length ? memberTagIds.join(',') : undefined,
+      memberTagMatchMode: memberTagIds.length ? memberTagMatchMode : undefined,
+    };
+  }, [applied, appliedMemberTagFilter]);
+
   useEffect(() => {
-    if (isDemo()) return;
+    let alive = true;
+    setCounts({});
+    // statusCount 未解析会员标签，仅在筛选口径与列表一致时展示各状态数量。
+    if (isDemo() || query.memberTagIds) return;
+    apiGet<Record<string, number>>('/order/order/statusCount', query)
+      .then(result => { if (alive) setCounts(result || {}); })
+      .catch(() => { /* 计数失败时仍可查单 */ });
+    return () => { alive = false; };
+  }, [query, reloadKey]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+    setError('');
+    const [sortField, sortOrder] = sort.split('-');
+    if (isDemo()) {
+      const records = mockOrderPage.records.filter(row =>
+        (!status || row.orderStatus === Number(status)) &&
+        (query.payStatus == null || row.payStatus === query.payStatus) &&
+        (query.shippingStatus == null || row.shippingStatus === query.shippingStatus) &&
+        row.mobile.includes(query.mobile) &&
+        (!query.keyword || [row.orderSn, row.consignee, ...row.items?.map(item => item.productName) || []]
+          .some(field => field?.includes(query.keyword) || orderNumbers(query.keyword).includes(row.orderSn)))
+      );
+      records.sort((a, b) => (sortOrder === 'asc' ? 1 : -1) * (sortField === 'totalAmount'
+        ? Number(a.totalAmount) - Number(b.totalAmount) : a.addTime.localeCompare(b.addTime)));
+      setRows(records.slice((page - 1) * pageSize, page * pageSize));
+      setTotal(records.length);
+      return;
+    }
     let alive = true;
     setLoading(true);
-    apiGet<PageResult<OrderRow>>('/order/order/list', {
-      page,
-      size: 10,
-      orderStatus: status || undefined,
-      keyword: applied.keyword || undefined,
-      outTradeNo: applied.outTradeNo || undefined,
-      address: applied.address || undefined,
-      email: applied.email || undefined,
-      mobile: applied.mobile || undefined,
-      payStatus: applied.payStatus,
-      isGift: applied.isGift,
-      deliveryDate: applied.deliveryDate || undefined,
-      mark: applied.mark !== -1 ? applied.mark : undefined,
-      shippingStatus: applied.shippingStatus,
-      addStartTime: applied.addTime?.[0] || undefined,
-      addEndTime: applied.addTime?.[1] || undefined,
-      memberTagIds: appliedMemberTagFilter.memberTagIds.length ? appliedMemberTagFilter.memberTagIds : undefined,
-      memberTagMatchMode: appliedMemberTagFilter.memberTagIds.length ? appliedMemberTagFilter.memberTagMatchMode : undefined,
-    })
-      .then((result) => {
-        if (!alive) return;
-        setRows(result.records || []);
-        setTotal(result.total || 0);
-      })
-      .catch((error) => alive && Toast.error({ content: error.message }))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, [page, status, applied, appliedMemberTagFilter, reloadKey]);
-
-  const advancedFilledCount = [
-    filters.keyword,
-    filters.outTradeNo,
-    filters.mobile,
-    filters.email,
-    filters.address,
-    filters.deliveryDate,
-  ].filter((value) => value.trim()).length;
-  const batchSnCount = /[\n,，]/.test(filters.keyword)
-    ? filters.keyword
-        .split(/[\n,，]+/)
-        .map((part) => part.trim())
-        .filter(Boolean).length
-    : 0;
+    apiGet<PageResult<ListOrder>>('/order/order/list', {
+      ...query, page, size: pageSize, orderStatus: status || undefined, sortField, sortOrder,
+    }).then(result => {
+      if (!alive) return;
+      if (page > 1 && !result.records?.length) { setPage(1); return; }
+      setRows(result.records || []);
+      setTotal(result.total || 0);
+    }).catch(reason => {
+      if (!alive) return;
+      setRows([]);
+      setTotal(0);
+      setError(reason.message || t('加载失败'));
+    }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [page, pageSize, status, sort, query, reloadKey, t]);
 
   const search = () => {
+    if (orderNumbers(filters.keyword).length > 200) {
+      Toast.warning(t('一次最多查询 200 个订单号'));
+      return;
+    }
     setPage(1);
     setApplied({ ...filters });
   };
@@ -268,6 +210,8 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   const reset = () => {
     setFilters(emptyFilters);
     setApplied(emptyFilters);
+    setAppliedMemberTagFilter(emptyMemberTagFilter);
+    setMemberTagFilter(emptyMemberTagFilter);
     setComboField('keyword');
     setBatchSnText('');
     setPage(1);
@@ -276,6 +220,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   const reload = () => setReloadKey((key) => key + 1);
 
   const openMemberTagDialog = () => {
+    setMemberTagFilter(appliedMemberTagFilter);
     setMemberTagDialogOpen(true);
     if (tagGroups.length > 0) return;
     setTagLoading(true);
@@ -302,7 +247,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
     }));
   };
 
-  const remindDeliver = (row: OrderRow) => {
+  const remindDeliver = (row: ListOrder) => {
     confirmAction({
       title: t('确认催发货该订单吗？'),
       okText: t('确定'),
@@ -319,7 +264,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
     });
   };
 
-  const confirmReceipt = (row: OrderRow) => {
+  const confirmReceipt = (row: ListOrder) => {
     const finished = row.shippingTypeId === 3;
     confirmAction({
       title: finished ? t('确认该订单已完成配送吗？') : t('确认订单已收货吗？'),
@@ -337,438 +282,194 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
     });
   };
 
+  const act = (row: ListOrder, action: OrderAction) => {
+    switch (action) {
+      case 'detail': setDetailId(row.orderId); setDetailOpen(true); break;
+      case 'note': setNoteOrder(row); break;
+      case 'ship': setShipOrder(row); break;
+      case 'remind': remindDeliver(row); break;
+      case 'receive': confirmReceipt(row); break;
+      case 'refund': setProactiveOrderId(row.orderId); break;
+      case 'cancelOrder':
+      case 'cancelShipping': {
+        const cancel = action === 'cancelOrder';
+        setChangeStatus({
+          orderId: row.orderId, preOrderStatus: Number(row.preOrderStatus ?? (cancel ? 3 : 1)),
+          title: t(cancel ? '取消订单' : '取消发货'),
+        });
+        break;
+      }
+    }
+  };
+
+  const optionGroups = {
+    payStatus: { label: '支付状态', choices: ['未支付', '支付中', '已支付', '退款中', '已退款'].map((label, value) => ({ value, label: t(label) })) },
+    shippingStatus: { label: '发货状态', choices: ['待发货', '已发货', '已收货', '配送失败', '配送中', '已发货，待配送', '部分发货'].map((label, value) => ({ value, label: t(label) })) },
+    payTypeId: { label: '支付方式', choices: payTypes.map((label, i) => ({ value: i + 1, label: t(label) })) },
+    logisticsId: { label: '物流公司', choices: logistics.map(item => ({ value: item.id, label: item.name })) },
+    isGift: { label: '礼物订单', choices: [{ value: 1, label: t('礼物订单') }, { value: 0, label: t('非礼物订单') }] },
+    mark: { label: '订单标记', choices: marks.map((mark, i) => ({ value: i + 1, label: t(mark.label) })) },
+  };
+  type OptionKey = keyof typeof optionGroups;
+  const filterSelect = (key: OptionKey) => {
+    const { label, choices } = optionGroups[key];
+    // 受控 Select 的 onChange 等收起动画结束才触发，快速点搜索会漏掉最后一次选择。
+    return <Select key={key} placeholder={key === 'payStatus' ? t(label) : t('不限')} aria-label={t(label)} showClear filter={key === 'logisticsId'}
+      value={filters[key] === -1 ? undefined : filters[key]}
+      optionList={key === 'mark' ? choices.map(choice => ({ ...choice, label: <span style={{ color: marks[choice.value - 1].color }}>● {choice.label}</span> })) : choices}
+      onSelect={next => setFilters(current => ({ ...current, [key]: Number(next) }))}
+      onClear={() => setFilters(current => ({ ...current, [key]: emptyFilters[key] }))} />;
+  };
+
+  const chips: Array<{ key: keyof OrderFilters; label: string; text: string }> = [];
+  for (const { field, label } of comboFieldDefs) {
+    const text = applied[field];
+    const count = field === 'keyword' ? orderNumbers(text).length : 0;
+    if (text) chips.push({ key: field, label, text: count > 1 ? t('{n} 个订单号', { n: count }) : text });
+  }
+  for (const key of Object.keys(optionGroups) as OptionKey[]) {
+    const { label, choices } = optionGroups[key];
+    const value = applied[key];
+    if (value != null && value !== -1) chips.push({ key, label, text: choices.find(item => item.value === value)?.label || String(value) });
+  }
+  if (applied.addTime.length) chips.push({ key: 'addTime', label: '下单时间', text: applied.addTime.join(' ~ ') });
+  if (applied.deliveryDate) chips.push({ key: 'deliveryDate', label: '送达日期', text: applied.deliveryDate });
+  const tagCount = appliedMemberTagFilter.memberTagIds.length;
+  const deleted = status === '-2';
+  const selected = rows.filter(row => selectedIds.includes(row.orderId));
+  const shipIds = useMemo(() => rows.filter(row => selectedIds.includes(row.orderId) && canShip(row)).map(row => row.orderId), [rows, selectedIds]);
+  const batchNumbers = orderNumbers(batchSnText);
+  const isVendor = localStorage.getItem('adminType') === 'vendor';
+  const sortLabels = sortOptions.map(option => ({ ...option, label: t(option.label) }));
+
   return (
     <AdminPage variant="list" width="fluid">
-      <Card className="table-card" shadows="hover">
-        <Tabs
-          type="line"
-          activeKey={status}
-          onChange={(key) => {
-            setStatus(String(key));
-            setPage(1);
-          }}
-          tabList={statusTabs.map((item) => ({ tab: t(item.tab), itemKey: item.key }))}
-        />
-
-        {/* 搜索栏（改版）：原关键词项是多行 TextArea（批量订单号），在单行搜索栏里独占两行高；
-            改版后文本检索合并为「字段下拉 + 单行输入」组合控件，批量订单号移入弹窗，
-            其余筛选项统一单行高度、按容器宽度自然换行。五个文本字段的值各自保存在
-            filters 中（切换字段不丢值、搜索时全部生效），高级筛选展开区可同时直填，能力不减。 */}
-        <div className="orders-filter-bar">
-          <Input
-            className="orders-combo"
-            addonBefore={
-              <Select
-                className="orders-combo-field"
-                value={comboField}
-                optionList={comboFieldDefs.map((def) => ({ label: t(def.label), value: def.field }))}
-                onChange={(next) => setComboField(next as ComboField)}
-              />
-            }
-            placeholder={t(comboFieldDefs.find((def) => def.field === comboField)?.placeholder || '')}
-            value={filters[comboField]}
-            onChange={(next) => setFilters((current) => ({ ...current, [comboField]: next }))}
-            onEnterPress={search}
-            showClear
-          />
-          <Button
-            onClick={() => {
-              setBatchSnText(filters.keyword);
-              setBatchSnOpen(true);
-            }}
-          >
-            {t('批量订单号')}
-            {batchSnCount > 1 ? ` (${batchSnCount})` : ''}
-          </Button>
-          <Select
-            className="orders-filter-select"
-            placeholder={t('支付状态')}
-            value={filters.payStatus}
-            optionList={[
-              { label: t('全部'), value: -1 },
-              { label: t('未支付'), value: 0 },
-              { label: t('支付中'), value: 1 },
-              { label: t('已支付'), value: 2 },
-              { label: t('退款中'), value: 3 },
-              { label: t('已退款'), value: 4 },
-            ]}
-            onChange={(next) =>
-              setFilters((current) => ({
-                ...current,
-                payStatus: Number(next) === -1 ? undefined : Number(next),
-              }))
-            }
-          />
-          <Select
-            className="orders-filter-select"
-            placeholder={t('订单标记')}
-            value={filters.mark}
-            showClear
-            optionList={[
-              { label: t('全部订单'), value: -1 },
-              { label: <span style={{ color: '#ff5050' }}>●</span>, value: 1 },
-              { label: <span style={{ color: '#ffba1f' }}>●</span>, value: 2 },
-              { label: <span style={{ color: '#2ecf92' }}>●</span>, value: 3 },
-              { label: <span style={{ color: '#16afff' }}>●</span>, value: 4 },
-              { label: <span style={{ color: '#792dff' }}>●</span>, value: 5 },
-            ]}
-            onChange={(next) => setFilters((current) => ({ ...current, mark: Number(next ?? -1) }))}
-          />
-          <Select
-            className="orders-filter-select"
-            placeholder={t('送礼物')}
-            value={filters.isGift}
-            optionList={[
-              { label: t('全部订单'), value: -1 },
-              { label: t('礼物订单'), value: 1 },
-              { label: t('非礼物订单'), value: 0 },
-            ]}
-            onChange={(next) =>
-              setFilters((current) => ({
-                ...current,
-                isGift: Number(next) === -1 ? undefined : Number(next),
-              }))
-            }
-          />
-          <Select
-            className="orders-filter-select"
-            placeholder={t('发货状态')}
-            value={filters.shippingStatus}
-            optionList={[
-              { label: t('全部'), value: -1 },
-              { label: t('待发货'), value: 0 },
-              { label: t('已发货'), value: 1 },
-              { label: t('已收货'), value: 2 },
-              { label: t('配送失败'), value: 3 },
-              { label: t('配送中'), value: 4 },
-              { label: t('已发货，待配送'), value: 5 },
-            ]}
-            onChange={(next) =>
-              setFilters((current) => ({
-                ...current,
-                shippingStatus: Number(next) === -1 ? undefined : Number(next),
-              }))
-            }
-          />
-          <DatePicker
-            className="orders-filter-date"
-            type="dateRange"
-            value={filters.addTime as never}
-            onChange={(next) => setFilters((current) => ({ ...current, addTime: (next as string[]) || [] }))}
-          />
-          <Button theme="solid" type="primary" icon={<IconSearch />} onClick={search}>
-            {t('搜索')}
-          </Button>
-          <Button onClick={reset}>{t('重置')}</Button>
-          <Button onClick={openMemberTagDialog}>
-            {t('按会员标签筛选')}
-            {appliedMemberTagFilter.memberTagIds.length > 0 ? ` (${appliedMemberTagFilter.memberTagIds.length})` : ''}
-          </Button>
-          <Button theme="borderless" onClick={() => setAdvancedOpen((open) => !open)}>
-            {t('高级筛选')}
-            {advancedFilledCount > 0 ? ` (${advancedFilledCount})` : ''}
-            <IconChevronDown
-              style={{ transform: advancedOpen ? 'rotate(180deg)' : undefined, transition: 'transform .2s' }}
-            />
-          </Button>
-        </div>
-        {advancedOpen && (
-          <div className="orders-filter-advanced">
-            <Input
-              placeholder={t('订单号 / 收货人 / 商品名称')}
-              value={filters.keyword}
-              onChange={(next) => setFilters((current) => ({ ...current, keyword: next }))}
-              onEnterPress={search}
-              showClear
-            />
-            <Input
-              placeholder={t('交易单号')}
-              value={filters.outTradeNo}
-              onChange={(next) => setFilters((current) => ({ ...current, outTradeNo: next }))}
-              onEnterPress={search}
-              showClear
-            />
-            <Input
-              placeholder={t('手机号')}
-              value={filters.mobile}
-              onChange={(next) => setFilters((current) => ({ ...current, mobile: next }))}
-              onEnterPress={search}
-              showClear
-            />
-            <Input
-              placeholder="Email"
-              value={filters.email}
-              onChange={(next) => setFilters((current) => ({ ...current, email: next }))}
-              onEnterPress={search}
-              showClear
-            />
-            <Input
-              placeholder={t('详细地址')}
-              value={filters.address}
-              onChange={(next) => setFilters((current) => ({ ...current, address: next }))}
-              onEnterPress={search}
-              showClear
-            />
-            {/* 送达日期筛选（我方新增，论坛帖 467744）：按买家所选送达时段备货 */}
-            <DatePicker
-              type="date"
-              placeholder={t('送达日期')}
-              value={filters.deliveryDate || undefined}
-              onChange={(next) => {
-                let date = '';
-                if (next instanceof Date) {
-                  const pad = (n: number) => String(n).padStart(2, '0');
-                  date = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
-                } else if (typeof next === 'string') {
-                  date = next.slice(0, 10);
-                }
-                setFilters((current) => ({ ...current, deliveryDate: date }));
-              }}
-              style={{ width: 150 }}
-            />
+      <div className="orders-view">
+        <section className="ol-filters" aria-label={t('查询订单')}>
+          <nav className="ol-tabs" aria-label={t('订单状态')}>
+            {orderTabs.filter(tab => !isVendor || tab.key !== '-2').map(tab => {
+              const active = status === tab.key;
+              const count = active && !loading && !error ? total : counts[tab.count];
+              return <button type="button" key={tab.key} aria-pressed={active} onClick={() => {
+                setStatus(tab.key); setPage(1);
+              }}>{t(tab.label)}{count != null && <span>{Number(count).toLocaleString()}</span>}</button>;
+            })}
+          </nav>
+          <div className="ol-query">
+            <div className="ol-search">
+              <Select aria-label={t('搜索字段')} value={comboField}
+                optionList={comboFieldDefs.map(def => ({ label: t(def.label), value: def.field }))}
+                onChange={next => setComboField(next as ComboField)} />
+              <Input aria-label={t('搜索内容')} showClear placeholder={t(comboFieldDefs.find(def => def.field === comboField)?.placeholder || '')}
+                value={filters[comboField]} onEnterPress={search}
+                onChange={next => setFilters(current => ({ ...current, [comboField]: next }))} />
+              <Button icon={<IconList />} theme="borderless" type="tertiary" title={t('批量订单号')} aria-label={t('批量订单号')}
+                onClick={() => { setBatchSnText(filters.keyword); setBatchSnOpen(true); }}>{t('批量')}</Button>
+            </div>
+            <DatePicker className="ol-range" type="dateRange" placeholder={[t('下单开始日期'), t('结束日期')]}
+              presets={[
+                { text: t('今天'), start: () => daysAgo(0), end: () => daysAgo(0) },
+                { text: t('昨天'), start: () => daysAgo(1), end: () => daysAgo(1) },
+                { text: t('近 7 天'), start: () => daysAgo(6), end: () => daysAgo(0) },
+                { text: t('近 30 天'), start: () => daysAgo(29), end: () => daysAgo(0) },
+              ]}
+              value={filters.addTime} onChange={value => setFilters(current => ({
+                ...current, addTime: Array.isArray(value) ? value.map(dateParam).filter(Boolean) : [],
+              }))} />
+            {filterSelect('payStatus')}
+            <div className="ol-query-buttons">
+              <Button theme="solid" icon={<IconSearch />} onClick={search}>{t('搜索')}</Button>
+              <Button type="tertiary" onClick={reset}>{t('重置')}</Button>
+              <Button theme="borderless" type={advancedOpen ? 'primary' : 'tertiary'} icon={<IconFilterStroked />}
+                aria-expanded={advancedOpen} onClick={() => setAdvancedOpen(!advancedOpen)}>
+                {t(advancedOpen ? '收起筛选' : '高级筛选')}<IconChevronDown size="small" />
+              </Button>
+            </div>
           </div>
-        )}
+          {advancedOpen && <div className="ol-advanced">
+            {comboFieldDefs.filter(def => def.field !== comboField).map(({ field, label, placeholder }) =>
+              <label key={field}><span>{t(label)}</span>
+                <Input placeholder={t(placeholder)} value={filters[field]} showClear onEnterPress={search}
+                  onChange={next => setFilters(current => ({ ...current, [field]: next }))} />
+              </label>)}
+            {(['shippingStatus', 'payTypeId', 'logisticsId', 'mark', 'isGift'] as const).map(key =>
+              <div key={key}><span>{t(optionGroups[key].label)}</span>{filterSelect(key)}</div>)}
+            <div><span>{t('送达日期')}</span>
+              <DatePicker type="date" placeholder={t('送达日期')} value={filters.deliveryDate || undefined}
+                onChange={value => setFilters(current => ({ ...current, deliveryDate: dateParam(value) }))} />
+            </div>
+            <div><span>{t('会员标签')}</span>
+              <Button onClick={openMemberTagDialog}>{t('按会员标签筛选')}{tagCount > 0 ? ' (' + tagCount + ')' : ''}</Button>
+            </div>
+          </div>}
+          {(chips.length > 0 || tagCount > 0) && <div className="ol-chips">
+            {chips.map(({ key, label, text }) => <button key={key} type="button" title={text} onClick={() => {
+              const clear = (current: OrderFilters) => ({ ...current, [key]: emptyFilters[key] });
+              setFilters(clear); setApplied(clear); setPage(1);
+            }}><span>{t(label)} · {text}</span><IconClose size="small" /></button>)}
+            {tagCount > 0 && <button type="button" onClick={() => {
+              setAppliedMemberTagFilter(emptyMemberTagFilter); setMemberTagFilter(emptyMemberTagFilter); setPage(1);
+            }}>{t('会员标签')} · {tagCount}<IconClose size="small" /></button>}
+            <Button size="small" theme="borderless" onClick={reset}>{t('清除筛选')}</Button>
+          </div>}
+        </section>
+        <section className="ol-results" aria-label={t('订单列表')} aria-busy={loading}>
+          <div className={'ol-tools' + (selected.length ? ' has-selection' : '')}>
+            {!deleted && <Checkbox checked={!!rows.length && selected.length === rows.length}
+              disabled={!rows.length || loading} indeterminate={!!selected.length && selected.length < rows.length}
+              onChange={e => setSelectedIds(e.target.checked ? rows.map(row => row.orderId) : [])}>
+              {selected.length ? t('已选 {n} 笔', { n: selected.length }) : t('全选本页')}
+            </Checkbox>}
+            {selected.length ? <>
+              <Button theme="solid" disabled={!shipIds.length} title={t('仅对所选可发货的快递订单生效')} onClick={() => setBatchShipOpen(true)}>
+                {t('批量发货')} ({shipIds.length})</Button>
+              <Button icon={<IconFlagStroked />} onClick={() => setBatchSignOpen(true)}>{t('添加标记')}</Button>
+              <Button onClick={() => printDeliverySlips(selected, t)}>{t('打印配送单')}</Button>
+              <Button theme="borderless" onClick={() => setSelectedIds([])}>{t('取消选择')}</Button>
+            </> : <>
+              <Select aria-label={t('订单排序')} className="ol-sort" value={sort} optionList={sortLabels}
+                onChange={next => { setSort(String(next)); setPage(1); }} />
+              <div className="ol-utilities">
+                {!deleted && <>
+                  <Button icon={<IconScan />} onClick={() => setWriteOffOpen(true)}>{t('核销')}</Button>
+                  <Button icon={<IconUpload />} onClick={() => setBatchImportOpen(true)}>{t('Excel批量发货')}</Button>
+                </>}
+                <Button theme="solid" icon={<IconDownloadStroked />} onClick={() => {
+                  if (onNavigate) onNavigate('orderExportManage');
+                  else window.location.href = '/admin/?page=orderExportManage';
+                }}>{t('导出订单')}</Button>
+                <Button type="tertiary" icon={<IconRefresh />} loading={loading} aria-label={t('刷新')} title={t('刷新')} onClick={reload} />
+              </div>
+            </>}
+          </div>
+          <div className="ol-columns ol-headings">
+            {['商品信息', '收货人 / 会员', '订单金额 / 支付', '物流 / 配送', '订单状态', '操作'].map(title => <span key={title}>{t(title)}</span>)}
+          </div>
+          {loading ? <div className="ol-empty"><Spin tip={t('正在加载订单')} /></div> : error ?
+            <div className="ol-empty" role="alert"><Empty title={t('加载失败')} description={error} /><Button onClick={reload}>{t('重试')}</Button></div>
+            : !rows.length ? <div className="ol-empty">
+              <Empty title={t(chips.length || tagCount ? '没有符合条件的订单' : '暂无订单')} />
+              {(chips.length > 0 || tagCount > 0) && <Button onClick={reset}>{t('清除筛选')}</Button>}
+            </div> : rows.map(row =>
+              <OrderListCard key={row.orderId} row={row} deleted={deleted || row.isDel === 1}
+                selected={selectedIds.includes(row.orderId)} act={action => act(row, action)}
+                toggle={() => setSelectedIds(ids => ids.includes(row.orderId)
+                  ? ids.filter(id => id !== row.orderId) : [...ids, row.orderId])} />
+            )}
+          {total > 0 && !loading && <div className="ol-pager">
+            <span>{t('共 {n} 笔订单', { n: total })}</span>
+            <Pagination total={total} currentPage={page} pageSize={pageSize} showSizeChanger pageSizeOpts={[10, 20, 50, 100]}
+              onPageChange={setPage} preventPageChangeOnPageSizeChange
+              onPageSizeChange={size => { setPage(1); setPageSize(size); }} />
+          </div>}
+        </section>
+      </div>
 
-        <div className="orders-action-bar">
-          <Button icon={<IconRefresh />} onClick={reload}>
-            {t('刷新')}
-          </Button>
-          <Button onClick={() => setWriteOffOpen(true)}>{t('核销')}</Button>
-          <Button disabled={selectedIds.length === 0} onClick={() => setBatchShipOpen(true)}>
-            {t('订单批量发货')}
-            {selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
-          </Button>
-          <Button onClick={() => setBatchImportOpen(true)}>{t('Excel批量发货')}</Button>
-          <Button disabled={selectedIds.length === 0} onClick={() => setBatchSignOpen(true)}>
-            {t('添加标记')}
-            {selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
-          </Button>
-          <Button
-            onClick={() => {
-              if (onNavigate) onNavigate('orderExportManage');
-              else window.location.href = `${window.location.origin}/admin/?page=orderExportManage`;
-            }}
-          >
-            {t('导出订单')}
-          </Button>
-        </div>
-
-        <Table
-          loading={loading}
-          dataSource={rows}
-          rowKey="orderId"
-          scroll={{ x: 1240 }}
-          rowSelection={{
-            selectedRowKeys: selectedIds,
-            onChange: (keys: any) => setSelectedIds((keys || []) as Array<string | number>),
-          }}
-          pagination={{
-            currentPage: page,
-            pageSize: 10,
-            total,
-            onChange: (nextPage: number) => setPage(nextPage),
-          }}
-          columns={[
-            {
-              title: t('订单信息'),
-              dataIndex: 'orderSn',
-              width: 200,
-              render: (value: string, record: OrderRow) => (
-                <div>
-                  <div className="mono order-sn">{value}</div>
-                  <div className="order-sub-text">{record.addTime || '-'}</div>
-                </div>
-              ),
-            },
-            {
-              title: t('商品'),
-              dataIndex: 'items',
-              width: 360,
-              render: (_: unknown, record: OrderRow) => (
-                <OrderProductCell
-                  record={record}
-                  onOpen={() => {
-                    setDetailId(record.orderId);
-                    setDetailOpen(true);
-                  }}
-                />
-              ),
-            },
-            {
-              title: t('收货人'),
-              dataIndex: 'consignee',
-              width: 140,
-              render: (value: string, record: OrderRow) => (
-                <div>
-                  <div>{value || '-'}</div>
-                  <Text type="tertiary" size="small">
-                    {record.mobile || '-'}
-                  </Text>
-                </div>
-              ),
-            },
-            {
-              title: t('订单金额'),
-              dataIndex: 'totalAmount',
-              width: 130,
-              render: (value: string, record: OrderRow) => (
-                <div>
-                  <span className="money order-amount">¥ {Number(value || 0).toLocaleString()}</span>
-                  {Number(record.paidAmount || 0) > 0 && String(record.paidAmount) !== String(value) ? (
-                    <div className="order-sub-text">
-                      {t('已付')} ¥ {Number(record.paidAmount).toLocaleString()}
-                    </div>
-                  ) : null}
-                </div>
-              ),
-            },
-            {
-              title: t('状态'),
-              dataIndex: 'orderStatusName',
-              width: 180,
-              render: (value: string, record: OrderRow) => (
-                <div className="order-status-cell">
-                  <Space spacing={4} wrap>
-                    <Tag color={(statusColorByCode[record.orderStatus] || 'blue') as any}>{value ? t(value) : '-'}</Tag>
-                    <Tag
-                      color={
-                        record.payStatus === 2 ? 'green' : record.payStatus === 4 ? 'grey' : 'orange'
-                      }
-                    >
-                      {record.payStatusName ? t(record.payStatusName) : '-'}
-                    </Tag>
-                  </Space>
-                  {record.fundMode === 2 ||
-                  record.afterSalesIng ||
-                  record.paidCancelRefundStatus === 0 ||
-                  record.paidCancelRefundStatus === 1 ||
-                  record.paidCancelRefundStatus === 2 ||
-                  record.isGiftOrder ? (
-                    <Space spacing={4} wrap>
-                      {record.fundMode === 2 ? (
-                        <Tag color="purple">{t(record.fundModeName || '总部统收')}</Tag>
-                      ) : null}
-                      {record.afterSalesIng ? <Tag color="orange">{t('售后中')}</Tag> : null}
-                      {record.paidCancelRefundStatus === 0 || record.paidCancelRefundStatus === 1 ? (
-                        <Tag color="orange">{t('买家取消退款中')}</Tag>
-                      ) : null}
-                      {record.paidCancelRefundStatus === 2 ? (
-                        <Tag color="grey">{t('买家取消已退款')}</Tag>
-                      ) : null}
-                      {record.isGiftOrder ? (
-                        <Tag color="violet">
-                          {t('礼物')}
-                          {record.giftStatus === 1 ? `·${t('待领取')}` : record.giftStatus === 2 ? `·${t('已领取')}` : ''}
-                        </Tag>
-                      ) : null}
-                    </Space>
-                  ) : null}
-                </div>
-              ),
-            },
-            {
-              // 送达时段（我方新增，论坛帖 467744）：同城单买家所选时段，商家按时段备货
-              title: t('送达时段'),
-              dataIndex: 'deliveryTimeText',
-              width: 170,
-              render: (value: string | null | undefined) =>
-                value ? (
-                  <span>
-                    {value.slice(5)}
-                    <Tag color="cyan" style={{ marginLeft: 6 }}>
-                      {t('同城')}
-                    </Tag>
-                  </span>
-                ) : (
-                  '-'
-                ),
-            },
-            {
-              title: t('操作'),
-              width: 240,
-              fixed: 'right',
-              render: (_: unknown, record: OrderRow) => (
-                <Space>
-                  <Button
-                    theme="borderless"
-                    size="small"
-                    onClick={() => {
-                      setDetailId(record.orderId);
-                      setDetailOpen(true);
-                    }}
-                  >
-                    {t('查看详情')}
-                  </Button>
-                  {record.orderStatus === 1 && (
-                    <Button theme="borderless" size="small" onClick={() => remindDeliver(record)}>
-                      {t('催发货')}
-                    </Button>
-                  )}
-                  {/* 主动退款【我方新增】：已支付（2）/退款中（3）且待发货/已发货/已完成 */}
-                  {(record.payStatus === 2 || record.payStatus === 3) &&
-                    (record.orderStatus === 1 || record.orderStatus === 2 || record.orderStatus === 5) && (
-                      <Button theme="borderless" size="small" onClick={() => setProactiveOrderId(record.orderId)}>
-                        {t('主动退款')}
-                      </Button>
-                    )}
-                  {record.orderStatus === 2 && !record.isPickup && (
-                    <Button theme="borderless" size="small" onClick={() => confirmReceipt(record)}>
-                      {record.shippingTypeId === 3 ? t('完成配送') : t('确认收货')}
-                    </Button>
-                  )}
-                  {/* 取消订单 / 取消发货（旧版 ChangeStatus：isChangeOrderStatus 时展示） */}
-                  {Number(record.isChangeOrderStatus) === 1 && record.availableActions?.deliver && (
-                    <Button
-                      theme="borderless"
-                      size="small"
-                      type="primary"
-                      disabled={record.availableActions?.vendorOrderRestricted === true}
-                      title={
-                        record.availableActions?.vendorOrderRestricted
-                          ? t('供应商订单由供应商本人维护，当前账号不可改配送/取消')
-                          : undefined
-                      }
-                      onClick={() =>
-                        setChangeStatus({
-                          orderId: record.orderId,
-                          preOrderStatus: Number(record.preOrderStatus ?? 3),
-                          title: t('取消订单'),
-                        })
-                      }
-                    >
-                      {t('取消订单')}
-                    </Button>
-                  )}
-                  {Number(record.isChangeOrderStatus) === 1 && record.availableActions?.confirmReceipt && (
-                    <Button
-                      theme="borderless"
-                      size="small"
-                      type="primary"
-                      disabled={record.availableActions?.vendorOrderRestricted === true}
-                      title={
-                        record.availableActions?.vendorOrderRestricted
-                          ? t('供应商订单由供应商本人维护，当前账号不可改配送/取消')
-                          : undefined
-                      }
-                      onClick={() =>
-                        setChangeStatus({
-                          orderId: record.orderId,
-                          preOrderStatus: Number(record.preOrderStatus ?? 1),
-                          title: t('取消发货'),
-                        })
-                      }
-                    >
-                      {t('取消发货')}
-                    </Button>
-                  )}
-                </Space>
-              ),
-            },
-          ]}
-        />
-      </Card>
-
-      <OrderDetailModal
+      <OrderNoteModal key={'note-' + noteOrder?.orderId} visible={!!noteOrder} detail={noteOrder} onCancel={() => setNoteOrder(null)}
+        onSuccess={() => { setNoteOrder(null); reload(); }} />
+      <DeliverModal visible={!!shipOrder} detail={shipOrder} logistics={logistics} onCancel={() => setShipOrder(null)}
+        onSuccess={() => { setShipOrder(null); reload(); }} />
+      <OrderDetailModal key={'detail-' + detailId}
         visible={detailOpen}
         orderId={detailId}
         onCancel={() => setDetailOpen(false)}
@@ -793,7 +494,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
 
       <BatchSignModal
         visible={batchSignOpen}
-        ids={selectedIds.map(Number)}
+        ids={selectedIds}
         onCancel={() => setBatchSignOpen(false)}
         onSuccess={() => {
           setBatchSignOpen(false);
@@ -804,7 +505,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
 
       <BatchShipModal
         visible={batchShipOpen}
-        ids={selectedIds.map(Number)}
+        ids={shipIds}
         logistics={logistics}
         onCancel={() => setBatchShipOpen(false)}
         onSuccess={() => {
@@ -839,14 +540,16 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
         okText={t('搜索')}
         cancelText={t('取消')}
         onCancel={() => setBatchSnOpen(false)}
+        okButtonProps={{ disabled: !batchNumbers.length || batchNumbers.length > 200 }}
         onOk={() => {
-          setFilters((current) => ({ ...current, keyword: batchSnText }));
-          setApplied({ ...filters, keyword: batchSnText });
+          setFilters((current) => ({ ...current, keyword: batchNumbers.join(',') }));
+          setApplied({ ...filters, keyword: batchNumbers.join(',') });
           setComboField('keyword');
           setPage(1);
           setBatchSnOpen(false);
         }}
       >
+        <p className="ol-batch-summary">{t('已去重，共 {n} 个订单号，最多 200 个', { n: batchNumbers.length })}</p>
         <TextArea
           placeholder={t('粘贴多个订单号，可换行或用逗号分隔')}
           value={batchSnText}
@@ -874,7 +577,6 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
             <Button
               onClick={() => {
                 setMemberTagDialogOpen(false);
-                setPage(1);
               }}
             >
               {t('取消')}
@@ -913,14 +615,9 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
                 <div style={{ fontWeight: 500, marginBottom: 6 }}>{group.groupName}</div>
                 <Space wrap>
                   {group.tags.map((tag) => (
-                    <Tag
-                      key={tag.id}
-                      color={memberTagFilter.memberTagIds.includes(tag.id) ? 'blue' : 'white'}
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => toggleMemberTag(tag.id)}
-                    >
-                      {tag.tagName}
-                    </Tag>
+                    <Button key={tag.id} size="small" aria-pressed={memberTagFilter.memberTagIds.includes(tag.id)}
+                      theme={memberTagFilter.memberTagIds.includes(tag.id) ? 'solid' : 'light'}
+                      onClick={() => toggleMemberTag(tag.id)}>{tag.tagName}</Button>
                   ))}
                 </Space>
               </div>

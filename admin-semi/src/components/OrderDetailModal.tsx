@@ -158,6 +158,7 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
     onChanged();
   };
 
+  const deleted = detail?.isDel === 1;
   const canDeliver = detail?.availableActions?.deliver === true;
   const canCancel = detail?.availableActions?.cancelOrder === true;
   const canConfirmOfflinePayment = detail?.availableActions?.confirmOfflinePayment === true;
@@ -178,10 +179,10 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
         title={t('订单详情')}
         visible={visible}
         onCancel={onCancel}
-        width={900}
+        width="min(900px, 100vw)"
         placement="right"
         bodyStyle={{ padding: '8px 24px 20px', overflowY: 'auto' }}
-        footer={
+        footer={deleted || !detail ? <Button onClick={onCancel}>{t('关闭')}</Button> :
           <Space>
             <Button onClick={() => setNoteOpen(true)}>{t('备注')}</Button>
             {canModifyMoney && <Button onClick={() => setMoneyOpen(true)}>{t('改价')}</Button>}
@@ -392,7 +393,7 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
               <div className="order-detail-card">
                 <div className="order-detail-card-title">
                   {t('包裹')}（{detail.shipments.length}）
-                  {(Number(detail.orderStatus) === 2 || Number(detail.orderStatus) === 5) && (
+                  {!deleted && (Number(detail.orderStatus) === 2 || Number(detail.orderStatus) === 5) && (
                     <Button
                       theme="borderless"
                       size="small"
@@ -505,10 +506,10 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
 
             {/* FIX2-B 顺丰同城（原版有 v5.8.67）：状态回显 + 呼叫/取消/查状态，
                 未启用/无凭据时置灰并展示门禁原因。 */}
-            <div className="order-detail-card">
+            {!deleted && <div className="order-detail-card">
               <div className="order-detail-card-title">{t('顺丰同城配送')}</div>
               <SfRiderActions orderId={detail.orderId} onChanged={refresh} />
-            </div>
+            </div>}
 
             {/* FIX2-B 改约记录（原版有 v5.8.67）：预约/自提改约审计展示。 */}
             <RescheduleLogSection orderId={detail.orderId} />
@@ -693,7 +694,7 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
   );
 }
 
-function DeliverModal({
+export function DeliverModal({
   visible,
   detail,
   logistics,
@@ -701,7 +702,7 @@ function DeliverModal({
   onSuccess,
 }: {
   visible: boolean;
-  detail: OrderDetail | null;
+  detail: { orderId: number; orderSn: string; afterSalesIng?: number; items?: Array<{ itemId?: number; quantity?: number; deliveryQuantity?: number }> } | null;
   logistics: LogisticsOption[];
   onCancel: () => void;
   onSuccess: () => void;
@@ -733,7 +734,11 @@ function DeliverModal({
           itemId: item.itemId,
           toDeliveryQuantity: Math.max(0, Number(item.quantity) - Number(item.deliveryQuantity || 0)),
         }))
-        .filter((item) => item.toDeliveryQuantity > 0);
+        .filter((item) => item.itemId && item.toDeliveryQuantity > 0);
+      if (!deliverData.length) {
+        Toast.warning(t('没有可发货的商品，请刷新订单'));
+        return;
+      }
       await apiPost('/order/order/deliver', {
         id: detail.orderId,
         shippingMethod: 1,
@@ -752,7 +757,7 @@ function DeliverModal({
 
   return (
     <Modal
-      title={t('订单发货')}
+      title={t('订单发货') + ' · ' + (detail?.orderSn || '')}
       visible={visible}
       onCancel={onCancel}
       width={520}
@@ -796,14 +801,14 @@ function DeliverModal({
   );
 }
 
-function OrderNoteModal({
+export function OrderNoteModal({
   visible,
   detail,
   onCancel,
   onSuccess,
 }: {
   visible: boolean;
-  detail: OrderDetail | null;
+  detail: { orderId: number; adminNote?: string; mark?: number } | null;
   onCancel: () => void;
   onSuccess: () => void;
 }) {
@@ -819,6 +824,10 @@ function OrderNoteModal({
 
   const submit = async () => {
     if (!detail) return;
+    if (isDemo()) {
+      Toast.warning(t('演示模式不支持该操作'));
+      return;
+    }
     let values: Record<string, any>;
     try {
       values = await formApi.validate();

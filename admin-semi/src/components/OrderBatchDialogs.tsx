@@ -48,13 +48,13 @@ export function BatchSignModal({
   onSuccess: () => void;
 }) {
   const { t } = useI18n();
-  const [mark, setMark] = useState(0);
+  const [mark, setMark] = useState(-1);
   const [adminNote, setAdminNote] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (visible) {
-      setMark(0);
+      setMark(-1);
       setAdminNote('');
     }
   }, [visible]);
@@ -68,8 +68,8 @@ export function BatchSignModal({
     try {
       await apiPost('/order/order/setAdminNote', {
         ids: ids.join(','),
-        mark,
-        adminNote: adminNote.trim(),
+        mark: mark < 0 ? undefined : mark,
+        adminNote: adminNote.trim() || undefined,
       });
       Toast.success({ content: t('操作成功') });
       onSuccess();
@@ -82,18 +82,20 @@ export function BatchSignModal({
 
   return (
     <Modal
-      title={t('添加标记')}
+      title={t('批量标记') + ' · ' + ids.length}
       visible={visible}
       onCancel={onCancel}
       onOk={() => void submit()}
       okText={t('确定')}
-      cancelText={t('清除标记')}
-      okButtonProps={{ loading: saving }}
+      cancelText={t('取消')}
+      okButtonProps={{ loading: saving, disabled: mark < 0 && !adminNote.trim() }}
       width={480}
     >
       <div style={{ marginBottom: 14 }}>
         <div style={{ marginBottom: 6 }}>{t('标记')}</div>
         <RadioGroup value={mark} onChange={(e: any) => setMark(Number(e.target.value))}>
+          <Radio value={-1}>{t('不更改')}</Radio>
+          <Radio value={0}>{t('清除标记')}</Radio>
           {SIGN_LIST.map((item) => (
             <Radio key={item.value} value={item.value}>
               <Tag color={item.color as any}>●</Tag>
@@ -103,7 +105,7 @@ export function BatchSignModal({
       </div>
       <div>
         <div style={{ marginBottom: 6 }}>{t('备注')}</div>
-        <TextArea value={adminNote} onChange={(v) => setAdminNote(v)} rows={3} maxLength={200} placeholder={t('请输入备注')} />
+        <TextArea value={adminNote} onChange={(v) => setAdminNote(v)} rows={3} maxLength={200} placeholder={t('留空保留原备注，填写后覆盖所选订单的备注')} />
       </div>
     </Modal>
   );
@@ -145,20 +147,30 @@ export function BatchShipModal({
   const [logisticsId, setLogisticsId] = useState<number | undefined>();
   const [trackingNos, setTrackingNos] = useState<Record<number, string>>({});
 
+  const requestedIds = ids.join(',');
   useEffect(() => {
-    if (!visible || ids.length === 0) return;
+    if (!visible) return;
+    let alive = true;
+    setOrders([]);
+    setTrackingNos({});
+    setLogisticsId(undefined);
+    if (!requestedIds) return;
     setLoading(true);
-    apiGet<BatchOrderDetail[]>('/order/order/severalDetail', { ids: ids.join(',') })
+    apiGet<BatchOrderDetail[]>('/order/order/severalDetail', { ids: requestedIds })
       .then((result) => {
+        if (!alive) return;
         const list = Array.isArray(result) ? result : [];
         setOrders(list);
         setTrackingNos(
           Object.fromEntries(list.map((item) => [item.orderId, String(item.trackingNo || '')])),
         );
       })
-      .catch((error) => Toast.error({ content: error instanceof Error ? error.message : t('加载失败') }))
-      .finally(() => setLoading(false));
-  }, [visible, ids]);
+      .catch((error) => {
+        if (alive) Toast.error({ content: error instanceof Error ? error.message : t('加载失败') });
+      })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [visible, requestedIds, t]);
 
   const submit = async () => {
     if (isDemo()) {
@@ -212,7 +224,7 @@ export function BatchShipModal({
       onOk={() => void submit()}
       okText={t('确认发货')}
       cancelText={t('取消')}
-      okButtonProps={{ loading: saving }}
+      okButtonProps={{ loading: saving, disabled: loading || !orders.length }}
       width={760}
     >
       <Spin spinning={loading}>
