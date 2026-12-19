@@ -5,6 +5,9 @@
  * 商品设置：分组卡（大标题/副标题/标题链接/商品标签多行/背景颜色）由共享
  * GroupListEditor（分组列表编辑器）承接；组内商品走共享 ProductInfoSelect
  * 快照式选品（可增删/更换/拖拽排序，2026-11-21 接入，此前为未接入只读提示）；
+ * 逐组来源【我方新增】：productSelectType 1 选商品（productList 快照）/2 按分类/
+ * 3 按标签，分类/标签字段走共享 ProductCategoryField/ProductTagField（标量
+ * productCategoryId/productTag/productNumber 契约）；旧数据无此字段=选商品，行为不变；
  * 标题链接走共享 PicLinkField（原版 SelectLink 口径，此前为裸文本框且写回
  * 形状会把扁平 titleLink 压成混合嵌套形）+ 参数设置
  * （分组宽度 60-100/分组圆角 max40/图片占比 20-50/图片圆角 max20/右侧圆角/排名/标签/
@@ -31,6 +34,8 @@ import {
 import { SettingsTabs, ModuleStyleSettingsField } from "../../../shared/styleEdits";
 import GroupListEditor from "../../../shared/GroupListEditor";
 import ProductInfoSelect from "../../../shared/ProductInfoSelect";
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
+import { ProductCategoryField, ProductTagField } from "../../../../../components/decorate/ProductSourceSelect";
 import { defaultBuyButtonStyle } from "../../../contract/sharedDefaults";
 import { resolveObjBuyButton } from "../../../../../components/buyStyleObj";
 import { usePcGlobalBuyStyle } from "../../../../decoratePc/previews/shared/PcBuyButton";
@@ -49,6 +54,7 @@ const EMPTY_GROUP = {
     label: "",
     backgroundColor: "",
     productList: [],
+    productSelectType: 1,
     titleLink: { link: "", title: "" }
 };
 
@@ -162,23 +168,59 @@ export default function GroupSlidingSettings({ data, onChange }: { data: Record<
                             field="groupList"
                             addText="添加一组"
                             emptyItem={EMPTY_GROUP}
-                            renderItem={(item, _index, itemProps) => (
+                            renderItem={(item, _index, itemProps) => {
+                                // 商品来源判别（我方新增）：productSelectType 1 选商品（productList 快照）/
+                                // 2 按分类（标量 productCategoryId）/ 3 按标签（productTag）；旧数据无此
+                                // 字段=1，行为不变。切换只写判别字段（+首次播种数量/标签），快照与已选
+                                // 分类/标签均保留。数量播种=该组现有快照数，无快照时按演示组展示数 5。
+                                const selectType = [2, 3].includes(Number(item.productSelectType)) ? Number(item.productSelectType) : 1;
+                                const switchSource = (nextType: number) => {
+                                    const patch: Record<string, any> = { productSelectType: nextType };
+                                    if (nextType !== 1 && !(Number(item.productNumber) > 0)) {
+                                        patch.productNumber = (Array.isArray(item.productList) ? item.productList.length : 0) || 5;
+                                    }
+                                    if (nextType === 3 && !item.productTag) patch.productTag = "best";
+                                    itemProps.onChange(patch);
+                                };
+                                return (
                                 <>
                                     <TextField {...itemProps} field="title" label="分组大标题" placeholder="请输入标题内容" />
                                     <TextField {...itemProps} field="subTitle" label="分组副标题" placeholder="请输入标题内容" />
                                     <SettingRow label="标题链接">
                                         <PicLinkField value={item.titleLink ?? null} onChange={(v) => itemProps.onChange({ titleLink: v })} />
                                     </SettingRow>
-                                    <SettingRow label="选择商品" block>
-                                        <ProductInfoSelect
-                                            value={Array.isArray(item.productList) ? item.productList : []}
-                                            onChange={(next) => itemProps.onChange({ productList: next })}
-                                            isMultiple
+                                    <SettingRow label="商品来源" block>
+                                        <ChoiceGroup
+                                            label="商品来源"
+                                            value={selectType}
+                                            options={[
+                                                { value: 1, label: "选商品" },
+                                                { value: 2, label: "按分类" },
+                                                { value: 3, label: "按标签" }
+                                            ]}
+                                            onChange={switchSource}
                                         />
-                                        <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
-                                            提示：您可以通过拖拽进行商品排序
-                                        </div>
                                     </SettingRow>
+                                    {selectType === 2 ? (
+                                        <SettingRow label="选择商品" block>
+                                            <ProductCategoryField value={item} onChange={(patch) => itemProps.onChange(patch)} />
+                                        </SettingRow>
+                                    ) : selectType === 3 ? (
+                                        <SettingRow label="选择商品" block>
+                                            <ProductTagField value={item} onChange={(patch) => itemProps.onChange(patch)} />
+                                        </SettingRow>
+                                    ) : (
+                                        <SettingRow label="选择商品" block>
+                                            <ProductInfoSelect
+                                                value={Array.isArray(item.productList) ? item.productList : []}
+                                                onChange={(next) => itemProps.onChange({ productList: next })}
+                                                isMultiple
+                                            />
+                                            <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
+                                                提示：您可以通过拖拽进行商品排序
+                                            </div>
+                                        </SettingRow>
+                                    )}
                                     <SettingRow label="商品标签" block>
                                         <TextArea
                                             value={item.label ?? ""}
@@ -190,7 +232,8 @@ export default function GroupSlidingSettings({ data, onChange }: { data: Record<
                                     </SettingRow>
                                     <ColorField {...itemProps} field="backgroundColor" label="背景颜色" resetValue="" />
                                 </>
-                            )}
+                                );
+                            }}
                         />
                     </SettingGroup>
                     </>

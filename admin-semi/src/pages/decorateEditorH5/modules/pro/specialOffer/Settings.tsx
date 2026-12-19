@@ -33,6 +33,7 @@ import ProductInfoSelect from "../../../shared/ProductInfoSelect";
 import ProductGroupSelect from "../../../shared/ProductGroupSelect";
 import { SPECIAL_OFFER_THEMES } from "./Preview";
 import { useI18n } from "../../../../../i18n";
+import { ProductCategoryField, ProductTagField } from "../../../../../components/decorate/ProductSourceSelect";
 
 type Patch = Record<string, any>;
 interface Props {
@@ -77,7 +78,13 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
 
     const productList: Array<Record<string, any>> = Array.isArray(data?.productList) ? data.productList : [];
     const productGroups: Array<Record<string, any>> = Array.isArray(data?.productGroups) ? data.productGroups : [];
-    const titlesCount = data?.productSource === "productGroup" ? 6 : productList.length;
+    // 逐项标题计数：分组固定 6（原版口径）；全部/按分类/按标签按配置数量 productNum 计；手动按已选商品数
+    const titlesCount =
+        data?.productSource === "productGroup"
+            ? 6
+            : data?.productSource === "all" || data?.productSource === "category" || data?.productSource === "tag"
+              ? Math.max(0, Number(data?.productNum ?? 100) || 0)
+              : productList.length;
     const prodcutTitles: Array<Record<string, any>> = Array.isArray(data?.prodcutTitles) ? data.prodcutTitles : [];
     const patchTitle = (index: number, key: string, value: string) => {
         const next = [...prodcutTitles];
@@ -138,12 +145,18 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                     <SettingGroup title="商品设置">
                         <RadioRowField
                             data={data}
-                            onChange={onChange}
+                            onChange={(patch: Patch) => {
+                                // 切到按标签且未选过标签时播种默认 best（与共享 ProductTagField 显示口径一致，落库显式）
+                                if (patch.productSource === "tag" && !data?.productTag) patch = { ...patch, productTag: "best" };
+                                onChange(patch);
+                            }}
                             field="productSource"
                             label="商品来源"
                             options={[
                                 { value: "products", label: "手动选择" },
                                 { value: "productGroup", label: "商品分组" },
+                                { value: "category", label: "按分类" },
+                                { value: "tag", label: "按标签" },
                                 { value: "all", label: "全部商品" }
                             ]}
                         />
@@ -152,8 +165,18 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                                 <ProductInfoSelect value={productList} onChange={(next) => onChange({ productList: next })} isMultiple />
                                 <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>{t("提示：您可以通过拖拽进行商品排序")}</div>
                             </SettingRow>
-                        ) : data?.productSource === "all" ? (
+                        ) : data?.productSource === "all" || data?.productSource === "category" || data?.productSource === "tag" ? (
                             <>
+                                {data?.productSource === "category" ? (
+                                    <ProductCategoryField
+                                        // 共享件写标量 productCategoryId；存量路径数组取末级展示，改选后回写标量
+                                        value={{ ...data, productCategoryId: Array.isArray(data?.productCategoryId) ? Number(data.productCategoryId[data.productCategoryId.length - 1]) || 0 : data?.productCategoryId }}
+                                        onChange={onChange}
+                                        showNumber={false}
+                                    />
+                                ) : data?.productSource === "tag" ? (
+                                    <ProductTagField value={data} onChange={onChange} showNumber={false} />
+                                ) : null}
                                 <SettingRow label="商品数量">
                                     <InputNumber
                                         value={Number(data?.productNum ?? 100)}
@@ -163,7 +186,11 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                                     />
                                 </SettingRow>
                                 <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
-                                    {t("自动展示全站上架商品（含门店商品），新上架商品会自动进入。")}
+                                    {data?.productSource === "all"
+                                        ? t("自动展示全站上架商品（含门店商品），新上架商品会自动进入。")
+                                        : data?.productSource === "category"
+                                          ? t("按所选分类自动展示商品，该分类新上架商品会自动进入。未选择分类时不展示商品。")
+                                          : t("按所选标签自动展示商品，新打标商品会自动进入。")}
                                 </div>
                             </>
                         ) : (

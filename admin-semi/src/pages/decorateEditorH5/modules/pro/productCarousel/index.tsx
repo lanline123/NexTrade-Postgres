@@ -7,8 +7,21 @@
 import { registerModule } from "../../../contract/moduleRegistry";
 import { cloneDeep, defaultProductCarousel } from "../../../contract/sharedDefaults";
 
-/** 与旧 mobilePro/productCarousel/index.ts productCarouselDefaults 逐字段一致（契约） */
-export const productCarouselDefaults = defaultProductCarousel;
+/**
+ * 与旧 mobilePro/productCarousel/index.ts productCarouselDefaults 逐字段一致（契约），
+ * 另加我方新增的顶层商品来源四字段（原版无）：productSelectType 1 手动选品
+ * （productList 快照，旧数据无此字段即按 1）/ 2 按分类 / 3 按标签；
+ * productCategoryId 为标量分类 id（0=未选）、productTag 为 best/new/hot、
+ * productNumber 为分类/标签来源的取数数量。口径与 useDecorateProductList 一致。
+ * 来源字段只加在本模块 defaults 上，不动共享 defaultProductCarousel。
+ */
+export const productCarouselDefaults = {
+    ...defaultProductCarousel,
+    productSelectType: 1,
+    productCategoryId: 0,
+    productTag: "best",
+    productNumber: 10
+};
 
 registerModule({
     type: "productCarousel",

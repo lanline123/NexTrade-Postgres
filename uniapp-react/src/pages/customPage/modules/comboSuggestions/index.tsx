@@ -101,29 +101,86 @@ export default function ComboSuggestions({ module, shopId = -1 }: Props) {
     };
 
     const [productGroupsList, setProductGroupsList] = useState<any>({});
+    // 取数竞态守卫：编辑器内快速切换来源时只有最后一次调用的结果可以落 state
+    const fetchSeqRef = useRef(0);
     const getProductGroupsList = () => {
-        module.comboGroups.forEach(async (group: any, index: number) => {
-            if (group.groupType === "product" && group.pruductList.length) {
-                const ids = group.pruductList.map((item: any) => item.productId);
-                try {
-                    const result = await getProductsList({
-                        ids: ids.join(","),
-                        size: ids.length,
-                        shopId: shopId > -1 ? shopId : undefined
-                    });
-                    setProductGroupsList((prev: any) => ({ ...prev, [index]: result.records }));
-                } catch (error) {
-                    console.error(error);
+        const seq = ++fetchSeqRef.current;
+        (module.comboGroups || []).forEach(async (group: any, index: number) => {
+            if (group.groupType !== "product") return;
+            // 逐组来源【我方新增】：productSelectType 2 按分类（标量 productCategoryId）/
+            // 3 按标签（productTag→introType）走 product/product/list 动态取数，数量
+            // productNumber 优先、未配时按该组现有快照数、无快照按演示组展示数 4；
+            // 未选分类/未选标签不发请求、该组清空。无字段或=1 走原 pruductList ids
+            // 拉取，旧数据行为不变（快照键 pruductList 沿原版拼写，不改名）。
+            const selectType = [2, 3].includes(Number(group.productSelectType)) ? Number(group.productSelectType) : 1;
+            const snapshot: any[] = Array.isArray(group.pruductList) ? group.pruductList : [];
+            try {
+                let params: Record<string, any> | null = null;
+                if (selectType === 2) {
+                    const categoryId = Number(
+                        Array.isArray(group.productCategoryId)
+                            ? group.productCategoryId[group.productCategoryId.length - 1]
+                            : group.productCategoryId
+                    );
+                    if (Number.isFinite(categoryId) && categoryId > 0) {
+                        params = {
+                            page: 1,
+                            categoryId,
+                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 4
+                        };
+                    }
+                } else if (selectType === 3) {
+                    const introType = String(group.productTag ?? "").trim();
+                    if (introType) {
+                        params = {
+                            page: 1,
+                            introType,
+                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 4
+                        };
+                    }
+                } else if (snapshot.length) {
+                    const ids = snapshot.map((item: any) => item.productId);
+                    params = { ids: ids.join(","), size: ids.length };
                 }
+                if (!params) {
+                    if (seq === fetchSeqRef.current) {
+                        setProductGroupsList((prev: any) => ({ ...prev, [index]: [] }));
+                    }
+                    return;
+                }
+                const result = await getProductsList({
+                    ...params,
+                    shopId: shopId > -1 ? shopId : undefined
+                });
+                if (seq === fetchSeqRef.current) {
+                    setProductGroupsList((prev: any) => ({ ...prev, [index]: result.records }));
+                }
+            } catch (error) {
+                console.error(error);
             }
         });
     };
 
-    // 对应旧 setup 立即调用 getProductGroupsList()
+    // 各组来源签名：编辑器嵌入语境下组件保活不重挂，来源/分类/标签/数量/快照 ids
+    // 任一变化即逐组重拉（店面静态数据只在挂载时拉一次，行为不变）
+    const comboGroupsSignature = useMemo(
+        () =>
+            (module.comboGroups || [])
+                .map(
+                    (group: any) =>
+                        `${group.groupType}:${group.productSelectType ?? ""}:${group.productCategoryId ?? ""}:${group.productTag ?? ""}:${
+                            group.productNumber ?? ""
+                        }:${(group.pruductList || []).map((item: any) => item.productId).join(",")}`
+                )
+                .join("|"),
+        [module.comboGroups]
+    );
+
+    // 对应旧 setup 立即调用 getProductGroupsList() + 来源签名变化重拉
     useEffect(() => {
         getProductGroupsList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [comboGroupsSignature, shopId]);
 
     // 对应旧 onMounted getHeight + uni.onWindowResize / onUnmounted offWindowResize
     useEffect(() => {

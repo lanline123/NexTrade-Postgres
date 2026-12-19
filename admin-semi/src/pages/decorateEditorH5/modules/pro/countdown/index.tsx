@@ -55,9 +55,19 @@ function oneDayLaterEnd(): number {
     return Date.now() + 24 * 60 * 60 * 1000;
 }
 
-/** 与旧 mobilePro/countdown/index.ts countdownDefaults 逐字段一致（契约） */
+/**
+ * 与旧 mobilePro/countdown/index.ts countdownDefaults 逐字段一致（契约），
+ * 另加我方新增的顶层商品来源四字段（原版无）：productSelectType 1 手动选品
+ * （pruductList 快照，旧数据无此字段即按 1）/ 2 按分类 / 3 按标签；
+ * productCategoryId 为标量分类 id（0=未选）、productTag 为 best/new/hot、
+ * productNumber 为分类/标签来源的取数数量。口径与 useDecorateProductList 一致。
+ */
 export const countdownDefaults = {
     pruductList,
+    productSelectType: 1,
+    productCategoryId: 0,
+    productTag: "best",
+    productNumber: 10,
     moduleColorStyle: "orange",
     moduleTitle: {
         title: "限时抢购",

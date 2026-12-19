@@ -4,7 +4,10 @@
  * 页签：内容设置 / 扩展设置。
  * 内容页：ComboGroupEdit 分组卡（标题头图/大标题/小标题/描述/颜色/查看更多链接/分组内容
  * 图片|商品；图片组走 PicList，商品组 pruductList 走共享 ProductInfoSelect 快照式选品，
- * 2026-11-21 接入，此前为未接入只读提示；分组卡数据层由共享 GroupListEditor 承接）
+ * 2026-11-21 接入，此前为未接入只读提示；分组卡数据层由共享 GroupListEditor 承接）。
+ * 商品组逐组来源【我方新增】：productSelectType 1 选商品（快照）/2 按分类/3 按标签，
+ * 分类/标签字段走共享 ProductCategoryField/ProductTagField（标量 productCategoryId/
+ * productTag/productNumber 契约）；旧数据无 productSelectType=选商品，行为不变。
  * + 商品参数设置（常规价格颜色/价格背景/价格圆角 max30/价格字号 10-24/商品圆角 max20）。
  * 扩展页：样式设置（渐变方向/渐变色对/分组大标题色/轮播图标题色/指示数颜色/内容圆角 max10/内容投影）
  * + ModuleStyleEdit（type="ComboSuggestionsEdit"）+ 自动轮播/轮播间隔 max10。
@@ -16,6 +19,8 @@ import { SettingGroup, SettingRow, RadioRowField, RangeField, ColorField, TextFi
 import { SettingsTabs, ModuleStyleSettingsField } from "../../../shared/styleEdits";
 import GroupListEditor from "../../../shared/GroupListEditor";
 import ProductInfoSelect from "../../../shared/ProductInfoSelect";
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
+import { ProductCategoryField, ProductTagField } from "../../../../../components/decorate/ProductSourceSelect";
 
 const EMPTY_GROUP = {
     titleImage: { picUrl: "", picThumb: "" },
@@ -26,6 +31,7 @@ const EMPTY_GROUP = {
     groupType: "image",
     picList: [],
     pruductList: [],
+    productSelectType: 1,
     moreLink: { link: { link: "", title: "" }, linkTitle: "" }
 };
 
@@ -37,7 +43,21 @@ function ComboGroupEditor({ data, onChange }: { data: Record<string, any>; onCha
             field="comboGroups"
             addText="添加一组"
             emptyItem={EMPTY_GROUP}
-            renderItem={(item, _index, itemProps) => (
+            renderItem={(item, _index, itemProps) => {
+                // 商品来源判别（我方新增）：productSelectType 1 选商品（pruductList 快照）/
+                // 2 按分类（标量 productCategoryId）/ 3 按标签（productTag）；旧数据无此字段=1，
+                // 行为不变。切换来源只写判别字段（+首次播种数量/标签），快照与已选分类/标签
+                // 均保留，切回即恢复。数量播种=该组现有快照数，无快照时按演示组展示数 4。
+                const selectType = [2, 3].includes(Number(item.productSelectType)) ? Number(item.productSelectType) : 1;
+                const switchSource = (nextType: number) => {
+                    const patch: Record<string, any> = { productSelectType: nextType };
+                    if (nextType !== 1 && !(Number(item.productNumber) > 0)) {
+                        patch.productNumber = (Array.isArray(item.pruductList) ? item.pruductList.length : 0) || 4;
+                    }
+                    if (nextType === 3 && !item.productTag) patch.productTag = "best";
+                    itemProps.onChange(patch);
+                };
+                return (
                 <>
                     <PicSelectField {...itemProps} field="titleImage" label="标题头图：宽150内,高30" />
                     <TextField {...itemProps} field="groupTitle" label="分组大标题" placeholder="请输入标题内容" />
@@ -61,21 +81,46 @@ function ComboGroupEditor({ data, onChange }: { data: Record<string, any>; onCha
                         ]}
                     />
                     {item.groupType === "product" ? (
-                        <SettingRow label="选择商品" block>
-                            <ProductInfoSelect
-                                value={Array.isArray(item.pruductList) ? item.pruductList : []}
-                                onChange={(next) => itemProps.onChange({ pruductList: next })}
-                                isMultiple
-                            />
-                            <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
-                                提示：您可以通过拖拽进行商品排序
-                            </div>
-                        </SettingRow>
+                        <>
+                            <SettingRow label="商品来源" block>
+                                <ChoiceGroup
+                                    label="商品来源"
+                                    value={selectType}
+                                    options={[
+                                        { value: 1, label: "选商品" },
+                                        { value: 2, label: "按分类" },
+                                        { value: 3, label: "按标签" }
+                                    ]}
+                                    onChange={switchSource}
+                                />
+                            </SettingRow>
+                            {selectType === 2 ? (
+                                <SettingRow label="选择商品" block>
+                                    <ProductCategoryField value={item} onChange={(patch) => itemProps.onChange(patch)} />
+                                </SettingRow>
+                            ) : selectType === 3 ? (
+                                <SettingRow label="选择商品" block>
+                                    <ProductTagField value={item} onChange={(patch) => itemProps.onChange(patch)} />
+                                </SettingRow>
+                            ) : (
+                                <SettingRow label="选择商品" block>
+                                    <ProductInfoSelect
+                                        value={Array.isArray(item.pruductList) ? item.pruductList : []}
+                                        onChange={(next) => itemProps.onChange({ pruductList: next })}
+                                        isMultiple
+                                    />
+                                    <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
+                                        提示：您可以通过拖拽进行商品排序
+                                    </div>
+                                </SettingRow>
+                            )}
+                        </>
                     ) : (
                         <PicListField {...itemProps} field="picList" label="" max={20} addText="添加一组" />
                     )}
                 </>
-            )}
+                );
+            }}
         />
     );
 }

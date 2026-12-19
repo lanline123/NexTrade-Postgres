@@ -4,8 +4,11 @@
  * 居中露邻轮播：卡宽 cardWidthPercent%，激活卡 scale 1/opacity 1、其余 scale .8/opacity .8。
  * 原版 Swiper（slidesPerView auto + centeredSlides）在编辑器内以横滑轨 + 点击切换
  * 激活卡承接，autoplay 开启时每 3s 自动推进（原版 delay 3000）。
- * 取数口径同原版 buildDisplay：productList 快照为底，按 productId>0 拉最新商品信息覆盖
- * 名称/价格/图/销量；productList 为空时回退共享演示项。
+ * 取数口径：手动来源（productSelectType 缺省/1，旧数据口径）同原版 buildDisplay——
+ * productList 快照为底，按 productId>0 拉最新商品信息覆盖名称/价格/图/销量，
+ * productList 为空时回退共享演示项；按分类（2）/按标签（3，我方新增）无快照底，
+ * 直接按 categoryId/introType 取数渲染，分类未选不发请求，空结果显示空态提示
+ * （不再回退演示项，避免把演示商品误当分类/标签结果）。
  * buyBtnStyle 非对象（历史数字值）时回退默认对象；购买钮用共享 BuyButton。
  */
 import { useEffect, useMemo, useState } from "react";
@@ -28,12 +31,25 @@ export default function ProductCarouselPreview({ data }: { data: Record<string, 
         return merged;
     }, [data]);
 
+    const sourceType = Number(module.productSelectType) || 1;
+    const isDynamic = sourceType === 2 || sourceType === 3;
     const snapshots: Array<Record<string, any>> =
         Array.isArray(module.productList) && module.productList.length ? module.productList : cloneDeep(defaultProductCarouselDemoItems);
     const realIds = snapshots.map((i) => i.productId).filter((id) => Number(id) > 0);
-    const fetched = useDecorateProductList({ productSelectType: realIds.length ? 1 : 0, productIds: realIds });
+    const fetched = useDecorateProductList(
+        isDynamic
+            ? {
+                  productSelectType: sourceType,
+                  productCategoryId: module.productCategoryId,
+                  productTag: module.productTag,
+                  productNumber: Number(module.productNumber) > 0 ? Number(module.productNumber) : 10
+              }
+            : { productSelectType: realIds.length ? 1 : 0, productIds: realIds }
+    );
 
     const displayList = useMemo(() => {
+        // 动态来源无快照底：取数结果即展示列表（空结果走下方空态，不回退演示项）
+        if (isDynamic) return fetched;
         const fresh = new Map<string, any>();
         fetched.forEach((r: any) => fresh.set(String(r.productId), r));
         return snapshots.map((it) => {
@@ -51,9 +67,22 @@ export default function ProductCarouselPreview({ data }: { data: Record<string, 
             };
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(snapshots), fetched]);
+    }, [JSON.stringify(snapshots), fetched, isDynamic]);
+
+    const emptyText =
+        sourceType === 2 && !(Number(module.productCategoryId) > 0)
+            ? "请先选择商品分类"
+            : sourceType === 3 && !module.productTag
+              ? "请先选择商品标签"
+              : isDynamic
+                ? "暂无商品"
+                : "请先选择商品";
 
     const [active, setActive] = useState(0);
+    // 来源切换/取数结果变短时激活卡可能越界（无卡 scale 1），钳回有效区间
+    useEffect(() => {
+        setActive((cur) => (displayList.length && cur < displayList.length ? cur : 0));
+    }, [displayList.length]);
     useEffect(() => {
         if (!Number(module.autoplay)) return;
         const timer = window.setInterval(() => {
@@ -128,7 +157,7 @@ export default function ProductCarouselPreview({ data }: { data: Record<string, 
             ) : null}
             <div className="pcr-wrap">
                 {!displayList || displayList.length === 0 ? (
-                    <div className="pcr-empty"><span>请先选择商品</span></div>
+                    <div className="pcr-empty"><span>{emptyText}</span></div>
                 ) : (
                     <div className="pcr-track" style={cssText(`gap:${module.itemGap ?? 3}px;`)}>
                         {displayList.map((item: any, idx: number) => (

@@ -3,8 +3,8 @@
 /**
  * pc-home-hero：left{backgroundColor,textColor,showCount}（类目取
  * common/pc/getCatFloor，配置 categories 不参与渲染）、center{banners,
- * modules[6]}（0-1 促销卡、2-5 频道卡；productSource=productGroup/all
- * 按分组/全部拉 2 个商品替换卡位）、right{user,userCardBackground,
+ * modules[6]}（0-1 促销卡、2-5 频道卡；productSource=productGroup/category/tag/all
+ * 按分组/分类/标签/全部拉 2 个商品替换卡位，未选分类不发请求）、right{user,userCardBackground,
  * userCardGradientColorA/B/Type,premiumMember,shortcuts,shops*}、style{...}。
  * 会员资产/头像回退链、价格门控回填、子类目 fixed 弹层同 pc-semi 口径。
  */
@@ -70,14 +70,18 @@ export function HomeHero({ module, initialData }: ModuleProps) {
 
   const [groupProductsMap, setGroupProductsMap] = useState<Record<number, any[]>>(() => initialData?.groupProducts ?? {});
   const seededGroupIdxRef = useRef<Set<number>>(new Set(Object.keys(initialData?.groupProducts ?? {}).map((key) => Number(key))));
-  const groupCardKeys = allCards.map((c) => `${c.productSource}-${c.productGroupId}`).join('|');
+  const groupCardKeys = allCards.map((c) => `${c.productSource}-${c.productGroupId}-${c.productCategoryId}-${c.productTag}`).join('|');
   useEffect(() => {
     let cancelled = false;
     allCards.forEach((card, idx) => {
       if (seededGroupIdxRef.current.has(idx)) return;
-      if (card.productSource === 'all' || (card.productSource === 'productGroup' && card.productGroupId)) {
+      if (card.productSource === 'all' || card.productSource === 'tag'
+        || (card.productSource === 'productGroup' && card.productGroupId)
+        || (card.productSource === 'category' && Number(card.productCategoryId) > 0)) {
         const params = new URLSearchParams({ page: '1', size: '2' });
         if (card.productSource === 'productGroup') params.set('productGroupId', String(card.productGroupId));
+        if (card.productSource === 'category') params.set('categoryId', String(card.productCategoryId));
+        if (card.productSource === 'tag') params.set('introType', card.productTag || 'best');
         fetch(`/api/product/product/list?${params.toString()}`)
           .then((response) => response.json())
           .then((json) => {
@@ -98,7 +102,8 @@ export function HomeHero({ module, initialData }: ModuleProps) {
 
   const enhancedCards = allCards.map((card, idx) => {
     const fetched = groupProductsMap[idx];
-    if ((card.productSource === 'productGroup' || card.productSource === 'all') && Array.isArray(fetched) && fetched.length) {
+    if ((card.productSource === 'productGroup' || card.productSource === 'category'
+      || card.productSource === 'tag' || card.productSource === 'all') && Array.isArray(fetched) && fetched.length) {
       return {
         ...card,
         products: fetched.map((item: any) => ({

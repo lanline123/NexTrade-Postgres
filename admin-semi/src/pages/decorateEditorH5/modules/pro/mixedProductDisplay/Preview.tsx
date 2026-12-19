@@ -3,6 +3,9 @@
  *
  * 双列各 50% + 中缝 1px 分割线；每组商品 = 组内演示项（productId===0，getDemoList 口径）
  * + 按 pruductList 的 ids 拉取的真实商品（原版 watchEffect 语义）。
+ * 逐组来源【我方新增】：productSelectType=2 按分类/3 按标签的组经 useDecorateProductList
+ * 按分类/标签取数（未选分类/未选标签不发请求、该组为空，不叠加演示快照）；
+ * 无字段或=1 走原 ids 拉取+演示项，旧数据行为不变。
  * 原版 Swiper slidesPerView=2/spaceBetween=6 以横滑轨承接（项宽 50%）。
  * 右侧小图原版按原图宽高比 × 高 20px 计算宽度，本实现以 <img height=20> 等价呈现。
  * 标题/卖点颜色按原版 Preview 消费 moduleColor（审计 E 的「写死」条目属 mixedNotice，非本模块）。
@@ -35,7 +38,8 @@ function GroupColumn({
     fetched: Array<Record<string, any>>;
     isFirst: boolean;
 }) {
-    const demoList = (group?.pruductList ?? []).filter((item: any) => item.productId === 0);
+    const isDynamic = [2, 3].includes(Number(group?.productSelectType));
+    const demoList = isDynamic ? [] : (group?.pruductList ?? []).filter((item: any) => item.productId === 0);
     const list = [...demoList, ...fetched];
     const mc = module.moduleColor ?? {};
     const timeFormat = (module.timeContent ?? []).map((c: string) => formatMap[c]).filter(Boolean).join(":");
@@ -138,13 +142,35 @@ export default function MixedProductDisplayPreview({ data }: { data: Record<stri
     const commonStyle = formatCommonStyle(module.moduleStyle ?? {}, module.contentStyle ?? {}, module.subTitle ?? {});
     const groups: Array<Record<string, any>> = module.productGroups ?? [];
     const idsOf = (g: Record<string, any>) => (g?.pruductList ?? []).map((item: any) => item.productId).filter(Boolean);
-    // 两组各按 ids 拉取（原版逐组 getProductList({ids})）；组数固定为 2（原版模板写死 [0]/[1]）
-    const fetched0 = useDecorateProductList({ productSelectType: idsOf(groups[0]).length ? 1 : 0, productIds: idsOf(groups[0]) });
-    const fetched1 = useDecorateProductList({ productSelectType: idsOf(groups[1]).length ? 1 : 0, productIds: idsOf(groups[1]) });
+    // 逐组来源：2 按分类（标量 productCategoryId）/3 按标签（productTag）动态取数，
+    // 数量 productNumber 优先、未配时按该组现有快照数、无快照按演示组展示数 4；
+    // 无字段或=1 按原 ids 拉取。未选分类/标签时 hook 不发请求（组为空）。
+    const sourceOf = (g: Record<string, any> | undefined) => {
+        const selectType = [2, 3].includes(Number(g?.productSelectType)) ? Number(g?.productSelectType) : 1;
+        if (selectType === 1) {
+            const ids = g ? idsOf(g) : [];
+            return { productSelectType: ids.length ? 1 : 0, productIds: ids };
+        }
+        const snapshotLength = Array.isArray(g?.pruductList) ? g.pruductList.length : 0;
+        return {
+            productSelectType: selectType,
+            productCategoryId: g?.productCategoryId,
+            productTag: g?.productTag,
+            productNumber: Number(g?.productNumber) > 0 ? Number(g?.productNumber) : snapshotLength || 4
+        };
+    };
+    // 两组逐组取数（原版逐组 getProductList({ids})）；组数固定为 2（原版模板写死 [0]/[1]）
+    const fetched0 = useDecorateProductList(sourceOf(groups[0]));
+    const fetched1 = useDecorateProductList(sourceOf(groups[1]));
     // 全空判定：两组均无标题文案、无演示项、无拉取结果时整块无任何可见内容，
     // 渲染标准空态占位（与同族模块 .module-ad-empty 口径一致），避免画布上只剩空壳列
     const groupHasContent = (g: Record<string, any> | undefined, fetched: Array<Record<string, any>>) =>
-        !!g && (!!g.groupTitle || !!g.groupSubTitle || (g.pruductList ?? []).some((item: any) => item.productId === 0) || fetched.length > 0);
+        !!g &&
+        (!!g.groupTitle ||
+            !!g.groupSubTitle ||
+            // 演示项只在选商品来源下渲染，动态组不以快照演示项判有内容
+            (![2, 3].includes(Number(g.productSelectType)) && (g.pruductList ?? []).some((item: any) => item.productId === 0)) ||
+            fetched.length > 0);
     const allEmpty = !groupHasContent(groups[0], fetched0) && !groupHasContent(groups[1], fetched1);
 
     return (

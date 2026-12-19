@@ -1,3 +1,8 @@
+## 2026-12-19 装修选品 8 处补按分类/按标签，统一调共享组件【原版有·我方改口径】
+
+- 全量审计后用户裁定 8 处全接：PC 营销通栏推荐卡位、H5 商品分组（顶层单列表）、H5 天天特价、H5 组合推荐/分组滑动/商品混排（逐组）、H5 倒计时/商品轮播（顶层）。原版按分类/按标签只在商品设置类模块（productSelectType 2/3），此 8 处原只有手动/分组/全部或手动快照；现统一调共享组件 ProductSourceSelect 的 ProductCategoryField/ProductTagField（标量 productCategoryId/productTag 契约），编辑器 Settings/Preview 与前台（PC/pc2/H5）取数四环同步，接口 product/product/list 传 categoryId/introType，未选分类不发请求，旧数据无新字段行为不变。
+- 顺带修：pc-semi 营销通栏服务端预取误读 centerCards 永不命中（改 center.modules）；pc2 商品分组预取旧拷贝改转出 shared 单一实现（首组分类/标签首屏不再缺失）；H5 真实渲染画布价格预取收集补 productSource=all/category/tag、商品分组、productList 快照，动态来源抑制旧快照收集。未部署。
+
 ## 2026-12-18 商品分组模块补按分类/按标签选品，抽共享组件【原版有·我方改口径】
 
 - 用户报：商品分组模块「选择商品」缺少「按分类」「按标签」，参照分类商品-简约补齐并抽共享模块。原版分类商品-简约商品设置有选商品/按分类/按标签/全部商品四种来源；商品分组此前只有手动选品/商品分组/全部商品。

@@ -35,6 +35,7 @@ export interface PreviewProductSource {
     productCategoryId?: any;
     productTag?: string;
     productNumber?: number;
+    productGroupId?: number;
 }
 
 const isObj = (v: any): boolean => !!v && typeof v === "object";
@@ -49,10 +50,12 @@ function idsFromList(list: any[]): Array<string | number> {
  * 递归收集模块数据里的全部商品来源：
  * - 带 productSelectType 的对象（product/product2/productA1/productSlide/
  *   limitedSpecial/newcomerCombo 等模块的 products 配置）；
- * - 带 pruductList 的对象（mixedProductDisplay 的 productGroups 分组等），
- *   按其 id 集合合成指定商品来源。
- * 快照型模块（productGrouping 等，价格已存页面数据）不经接口取数，其快照
- * 对象不带上述两种形态，不会被误收。
+ * - 带 pruductList/productList 快照的对象（mixedProductDisplay 分组、
+ *   groupSliding 分组、productCarousel、productGrouping 页签等），按其 id
+ *   集合合成指定商品来源（动态来源 productSelectType=2/3 时抑制快照收集）；
+ * - productSource=all/category/tag 的顶层节点（productGrouping/
+ *   specialOffer，数量字段 productNum）；
+ * - 带 productGroupId 的分组节点（商品分组来源）。
  */
 export function collectProductSources(moduleList: any[]): PreviewProductSource[] {
     const seen = new Set<string>();
@@ -96,9 +99,28 @@ export function collectProductSources(moduleList: any[]): PreviewProductSource[]
             // 全部商品（我方新增）：无过滤条件，恒收集（数量缺省走 buildSourceParams 兜底）
             push({ productSelectType: 4, productNumber: node.productNumber });
         }
-        if (Array.isArray(node.pruductList)) {
-            const ids = idsFromList(node.pruductList);
-            if (ids.length) push({ productSelectType: 1, productIds: ids });
+        // 顶层 productSource 口径（H5 商品分组/天天特价）：数量字段 productNum
+        if (node.productSource === "all") {
+            push({ productSelectType: 4, productNumber: node.productNum });
+        } else if (node.productSource === "category") {
+            if (node.productCategoryId) {
+                push({ productSelectType: 2, productCategoryId: node.productCategoryId, productNumber: node.productNum });
+            }
+        } else if (node.productSource === "tag") {
+            push({ productSelectType: 3, productTag: node.productTag || "best", productNumber: node.productNum });
+        }
+        // 商品分组来源：分组节点带 productGroupId（数量 productNum，缺省 100）
+        if (Number(node.productGroupId) > 0) {
+            push({ productSelectType: 5, productGroupId: Number(node.productGroupId), productNumber: node.productNum });
+        }
+        // 快照 ids：动态来源（2/3）时快照不渲染，抑制收集免多拉旧价格
+        if (type !== 2 && type !== 3) {
+            for (const key of ["pruductList", "productList"]) {
+                if (Array.isArray(node[key])) {
+                    const ids = idsFromList(node[key]);
+                    if (ids.length) push({ productSelectType: 1, productIds: ids });
+                }
+            }
         }
         Object.values(node).forEach((v) => visit(v, depth + 1));
     };
@@ -118,15 +140,20 @@ function buildSourceParams(source: PreviewProductSource): Record<string, any> | 
             ? Number(source.productCategoryId[source.productCategoryId.length - 1])
             : Number(source.productCategoryId);
         if (!Number.isFinite(leaf) || leaf === 0) return null;
-        return { page: 1, categoryId: leaf, size: source.productNumber ?? 15 };
+        return { page: 1, categoryId: leaf, size: Number(source.productNumber) > 0 ? Number(source.productNumber) : 15 };
     }
     if (type === 3) {
         if (!source.productTag || String(source.productTag).trim() === "") return null;
-        return { page: 1, introType: source.productTag, size: source.productNumber ?? 15 };
+        return { page: 1, introType: source.productTag, size: Number(source.productNumber) > 0 ? Number(source.productNumber) : 15 };
     }
     if (type === 4) {
         // 全部商品：仅 page+size，无 ids/分类/标签过滤（与 useDecorateProductList 同口径）
-        return { page: 1, size: source.productNumber ?? 15 };
+        return { page: 1, size: Number(source.productNumber) > 0 ? Number(source.productNumber) : 15 };
+    }
+    if (type === 5) {
+        // 商品分组：与 productGrouping/specialOffer 前台同参数
+        if (!(Number(source.productGroupId) > 0)) return null;
+        return { page: 1, productGroupId: Number(source.productGroupId), size: Number(source.productNumber) > 0 ? Number(source.productNumber) : 100 };
     }
     return null;
 }

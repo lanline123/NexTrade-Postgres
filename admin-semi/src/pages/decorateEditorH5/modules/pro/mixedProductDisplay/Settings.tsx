@@ -4,6 +4,9 @@
 * 页签：商品设置（ComboGroupEdit 分组编辑 / 右侧小图 / 倒计时设置 / 参数设置）
 * / 扩展设置（颜色设置 8 色 + ModuleStyle/ContentStyle type="mixedProductDisplay"）。
 * 分组内商品选择走共享 ProductInfoSelect（快照式选品），可增删/更换/拖拽排序各组 pruductList（字段名沿原版拼写）。
+* 逐组来源【我方新增】：productSelectType 1 选商品（pruductList 快照）/2 按分类/3 按标签，
+* 分类/标签字段走共享 ProductCategoryField/ProductTagField（标量 productCategoryId/productTag/
+* productNumber 契约）；旧数据无 productSelectType=选商品，行为不变。
 * 查看更多链接已恢复原版选链方式：PicLinkField（原版 comboGroup/Edit 以 SelectLink 绑定 element.moreLink
 * 整体、点开为右侧抽屉选链，选中即回写完整 LinkType；2026-11-21 复核修复，此前为文本输入写嵌套
 * link.link——渲染端 urlFormat 不读该层，手填地址恒不生效）。
@@ -23,6 +26,8 @@ PicLinkField
 } from "../../../shared/settingWidgets";
 import { SettingsTabs, ExtensionStyleSettings, PicFillTypeField} from "../../../shared/styleEdits";
 import ProductInfoSelect from "../../../shared/ProductInfoSelect";
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
+import { ProductCategoryField, ProductTagField } from "../../../../../components/decorate/ProductSourceSelect";
 import { useI18n} from "../../../../../i18n";
 
 type Patch = Record<string, any>;
@@ -62,6 +67,19 @@ const patchGroup = (index: number, patch: Patch) => setGroups(groups.map((g, i) 
 return (
 <>
 {groups.map((group, index) => {
+// 商品来源判别（我方新增）：productSelectType 1 选商品（pruductList 快照）/2 按分类
+// （标量 productCategoryId）/3 按标签（productTag）；旧数据无此字段=1，行为不变。
+// 切换只写判别字段（+首次播种数量/标签），快照与已选分类/标签均保留，切回即恢复。
+// 数量播种=该组现有快照数，无快照时按演示组展示数 4。
+const selectType = [2, 3].includes(Number(group.productSelectType)) ? Number(group.productSelectType) : 1;
+const switchSource = (nextType: number) => {
+const patch: Patch = { productSelectType: nextType };
+if (nextType !== 1 && !(Number(group.productNumber) > 0)) {
+patch.productNumber = (Array.isArray(group.pruductList) ? group.pruductList.length : 0) || 4;
+}
+if (nextType === 3 && !group.productTag) patch.productTag = "best";
+patchGroup(index, patch);
+};
 return (
 <SettingGroup key={index} title={`第${index + 1}组`}>
 <SettingRow label="分组大标题">
@@ -87,6 +105,27 @@ value={typeof group.moreLink === "string"? { link: group.moreLink, title: "" }: 
 onChange={(v) => patchGroup(index, { moreLink: v })}
 />
 </SettingRow>
+<SettingRow label="商品来源" block>
+<ChoiceGroup
+label="商品来源"
+value={selectType}
+options={[
+{ value: 1, label: "选商品" },
+{ value: 2, label: "按分类" },
+{ value: 3, label: "按标签" }
+]}
+onChange={switchSource}
+/>
+</SettingRow>
+{selectType === 2 ? (
+<SettingRow label="选择商品" block>
+<ProductCategoryField value={group} onChange={(patch) => patchGroup(index, patch)} />
+</SettingRow>
+) : selectType === 3 ? (
+<SettingRow label="选择商品" block>
+<ProductTagField value={group} onChange={(patch) => patchGroup(index, patch)} />
+</SettingRow>
+) : (
 <SettingRow label="选择商品" block>
 <ProductInfoSelect
 value={Array.isArray(group.pruductList) ? group.pruductList : []}
@@ -94,6 +133,7 @@ onChange={(next) => patchGroup(index, { pruductList: next })}
 isMultiple
 />
 </SettingRow>
+)}
 </SettingGroup>
 );
 })}

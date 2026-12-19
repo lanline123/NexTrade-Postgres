@@ -48,17 +48,51 @@ export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
         setIsLoading(true);
         const promises = (module.productGroups ?? []).map(async (group: any, index: number) => {
             try {
-                const ids = (group.pruductList ?? [])
-                    .map((item: any) => Number(item.productId))
-                    .filter((id: number) => Number.isFinite(id) && id > 0);
-                // 无有效 id 的组直接清空、不发请求：删光商品时该组必须能清掉，
-                // 且空 ids 请求有返回未过滤商品的风险
-                if (ids.length === 0) {
+                // 逐组来源【我方新增】：productSelectType 2 按分类（标量 productCategoryId）/
+                // 3 按标签（productTag→introType）走 product/product/list 动态取数，数量
+                // productNumber 优先、未配时按该组现有快照数、无快照按演示组展示数 4；
+                // 未选分类/未选标签不发请求、该组清空。无字段或=1 走原 pruductList ids
+                // 拉取，旧数据行为不变（快照键 pruductList 沿原版拼写，不改名）。
+                const selectType = [2, 3].includes(Number(group.productSelectType)) ? Number(group.productSelectType) : 1;
+                const snapshotLength = Array.isArray(group.pruductList) ? group.pruductList.length : 0;
+                let params: Record<string, any> | null = null;
+                if (selectType === 2) {
+                    const categoryId = Number(
+                        Array.isArray(group.productCategoryId)
+                            ? group.productCategoryId[group.productCategoryId.length - 1]
+                            : group.productCategoryId
+                    );
+                    if (Number.isFinite(categoryId) && categoryId > 0) {
+                        params = {
+                            page: 1,
+                            categoryId,
+                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshotLength || 4
+                        };
+                    }
+                } else if (selectType === 3) {
+                    const introType = String(group.productTag ?? "").trim();
+                    if (introType) {
+                        params = {
+                            page: 1,
+                            introType,
+                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshotLength || 4
+                        };
+                    }
+                } else {
+                    const ids = (group.pruductList ?? [])
+                        .map((item: any) => Number(item.productId))
+                        .filter((id: number) => Number.isFinite(id) && id > 0);
+                    // 无有效 id 的组直接清空、不发请求：删光商品时该组必须能清掉，
+                    // 且空 ids 请求有返回未过滤商品的风险
+                    if (ids.length > 0) {
+                        params = { ids: ids.join(","), size: ids.length };
+                    }
+                }
+                if (!params) {
                     return { index, data: [] };
                 }
                 const result = await getProductsList({
-                    ids: ids.join(","),
-                    size: ids.length,
+                    ...params,
                     shopId: shopId > -1 ? shopId : undefined
                 });
                 return { index, data: result.records };
@@ -165,12 +199,20 @@ export default function MixedProductDisplay({ module, shopId = -1 }: Props) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // 各组商品 id 签名：逐组 pruductList 的 productId 以 , 连接、组间以 | 连接。
-    // 编辑器嵌入语境下组件按 moduleIndex 保活不重挂，原挂载取数一次的语义必须补成
-    // 「id 变化即重拉」——增删/替换/重排/跨组互换任一变化签名必变
-    // （与 customProduct 以 pruductList 为 effect 依赖同口径）。
+    // 各组来源签名：逐组 pruductList 的 productId 以 , 连接、组间以 | 连接，并带
+    // 来源判别/分类/标签/数量（我方新增逐组来源后，切换来源或改分类/标签/数量
+    // 也必须重拉）。编辑器嵌入语境下组件按 moduleIndex 保活不重挂，原挂载取数
+    // 一次的语义必须补成「签名变化即重拉」——增删/替换/重排/跨组互换任一变化
+    // 签名必变（与 customProduct 以 pruductList 为 effect 依赖同口径）。
     const productGroupsSignature = useMemo(() => {
-        return (module.productGroups ?? []).map((group: any) => (group.pruductList ?? []).map((item: any) => item.productId).join(",")).join("|");
+        return (module.productGroups ?? [])
+            .map(
+                (group: any) =>
+                    `${group.productSelectType ?? ""}:${group.productCategoryId ?? ""}:${group.productTag ?? ""}:${
+                        group.productNumber ?? ""
+                    }:${(group.pruductList ?? []).map((item: any) => item.productId).join(",")}`
+            )
+            .join("|");
     }, [module.productGroups]);
 
     // 对应旧 onMounted + id 签名变化重拉

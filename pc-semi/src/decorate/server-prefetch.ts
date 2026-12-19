@@ -42,8 +42,7 @@ import {
   recommendManualConfig,
   recommendManualMaxNum,
   recommendManualPageParams,
-  heroAllProductsQuery,
-  heroGroupProductsQuery,
+  heroCardProductsQuery,
   productGroupColumns,
   productGroupTabQuery,
   pxNum,
@@ -279,8 +278,8 @@ async function prefetchRecommendManual(module: AnyRecord): Promise<ProductItemLi
 /**
  * 营销通栏（pc-home-hero）：中心卡商品在装修数据内（已 SSR），只补两处客户端取数：
  * 左侧类目楼层 getCatFloor（整包 JSON 下发，客户端用同一映射函数消费）与
- * productSource=productGroup 的卡位分组商品（按卡位下标对齐）；
- * productSource=all 的卡位（全部商品，我方新增）同位补拉无过滤前 2 个。
+ * 自动来源卡位（productGroup/category/tag/all）的商品（按卡位下标对齐，
+ * 各拉前 2 个；未选分组/分类不发请求）。
  */
 async function prefetchHomeHero(
   module: AnyRecord,
@@ -295,32 +294,21 @@ async function prefetchHomeHero(
     })(),
   );
 
-  const centerCards: AnyRecord[] = Array.isArray(module.centerCards) ? module.centerCards : [];
-  const leftCard: AnyRecord | undefined = module.leftCard;
-  const allCards: AnyRecord[] = [...centerCards];
-  if (leftCard && typeof leftCard === 'object' && Object.keys(leftCard).length > 0) allCards.push(leftCard);
+  // 卡位在 center.modules[6]（0-1 推荐位、2-5 频道卡），下标与客户端 allCards 对齐。
+  // 此前误读 module.centerCards/leftCard（装修数据里不存在），预取永不命中、恒走客户端取数。
+  const allCards: AnyRecord[] = (Array.isArray(module.center?.modules) ? module.center.modules : []).slice(0, 6);
   const groupProducts: Record<number, any[]> = {};
   allCards.forEach((card, idx) => {
-    if (card?.productSource === 'productGroup' && card?.productGroupId) {
-      jobs.push(
-        (async () => {
-          const query = heroGroupProductsQuery(card.productGroupId);
-          const data = query ? await fetchData(`product/product/list?${query}`) : null;
-          // 客户端口径：取数失败该卡位记空数组（渲染回落卡位自带商品）
-          const records = (data as AnyRecord)?.records || data;
-          groupProducts[idx] = Array.isArray(records) ? records : [];
-        })(),
-      );
-    } else if (card?.productSource === 'all') {
-      jobs.push(
-        (async () => {
-          const query = heroAllProductsQuery();
-          const data = query ? await fetchData(`product/product/list?${query}`) : null;
-          const records = (data as AnyRecord)?.records || data;
-          groupProducts[idx] = Array.isArray(records) ? records : [];
-        })(),
-      );
-    }
+    const query = heroCardProductsQuery(card || {});
+    if (!query) return;
+    jobs.push(
+      (async () => {
+        const data = await fetchData(`product/product/list?${query}`);
+        // 客户端口径：取数失败该卡位记空数组（渲染回落卡位自带商品）
+        const records = (data as AnyRecord)?.records || data;
+        groupProducts[idx] = Array.isArray(records) ? records : [];
+      })(),
+    );
   });
   await Promise.all(jobs);
   if (Object.keys(groupProducts).length) out.groupProducts = groupProducts;

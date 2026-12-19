@@ -3,7 +3,10 @@
  *
  * 标题区（大标题 20px/700 + 小标题 + 右侧提示）+ 商品横排（每项 flex 0 0 100/rowNum%，
  * 图 padding-top 按 picScale，价格行 + 划线价）+ 底部倒计时图层（背景图 + CommonCountdown 绝对居中叠加）。
- * 商品直接用 pruductList 快照渲染（原版对 productId=0 演示项走 getDemoList 同口径；真实商品的接口刷新不在编辑器预览内做）。
+ * 商品取数：手动来源（productSelectType 缺省/1，旧数据口径）直接用 pruductList 快照渲染
+ * （原版对 productId=0 演示项走 getDemoList 同口径；真实商品的接口刷新不在编辑器预览内做）；
+ * 按分类（2）/按标签（3，我方新增）走 useDecorateProductList 按 categoryId/introType 取数，
+ * 无快照底：分类未选不发请求、取数为空时商品区显示空态提示，标题与倒计时区照常渲染。
  * 注：原版价格 font-weight 绑定的是不存在的 module.headlines 字段（恒 undefined），此处照源码不额外加粗，
  * priceWeight 仅在 Settings 可编辑（原版 Preview 未消费）。
  */
@@ -11,6 +14,7 @@ import { useMemo } from "react";
 import { cssText, imageFormat, productImage } from "../../../shared/format";
 import { mergeDefaultModule, formatCommonStyle } from "../../../contract/sharedDefaults";
 import H5Countdown from "../../../shared/H5Countdown";
+import { useDecorateProductList } from "../../../shared/useDecorateProductList";
 import { countdownDefaults } from "./index";
 import "./Preview.css";
 
@@ -31,7 +35,27 @@ export default function CountdownPreview({ data }: { data: Record<string, any> }
     }, [data]);
 
     const commonStyle = formatCommonStyle(module.moduleStyle ?? {}, module.contentStyle ?? {}, module.subTitle ?? {});
-    const list: any[] = Array.isArray(module.pruductList) ? module.pruductList : [];
+    // 商品来源：2 按分类 / 3 按标签动态取数（分类未选时 hook 不发请求并回空表）；
+    // 其余（含旧数据无字段）为手动来源，用 pruductList 快照、行为不变。
+    const sourceType = Number(module.productSelectType) || 1;
+    const isDynamic = sourceType === 2 || sourceType === 3;
+    const fetched = useDecorateProductList(
+        isDynamic
+            ? {
+                  productSelectType: sourceType,
+                  productCategoryId: module.productCategoryId,
+                  productTag: module.productTag,
+                  productNumber: Number(module.productNumber) > 0 ? Number(module.productNumber) : 10
+              }
+            : { productSelectType: 0 }
+    );
+    const list: any[] = isDynamic ? fetched : Array.isArray(module.pruductList) ? module.pruductList : [];
+    const emptyText =
+        sourceType === 2 && !(Number(module.productCategoryId) > 0)
+            ? "请先选择商品分类"
+            : sourceType === 3 && !module.productTag
+              ? "请先选择商品标签"
+              : "暂无商品";
     const moduleColor = module.moduleColor || {};
     const moduleTitle = module.moduleTitle || {};
     const countdownData = module.countdownData || {};
@@ -81,6 +105,11 @@ export default function CountdownPreview({ data }: { data: Record<string, any> }
                         </div>
                     </div>
                     <div className="itemBox">
+                        {isDynamic && list.length === 0 ? (
+                            <div style={{ flex: "1 1 100%", padding: "24px 0", textAlign: "center", color: "#999", fontSize: 12 }}>
+                                {emptyText}
+                            </div>
+                        ) : null}
                         {list.map((item, index) => (
                             <div className="li" key={index} style={{ flex: `0 0 ${100 / (Number(module.rowNum) || 3)}%` }}>
                                 <div

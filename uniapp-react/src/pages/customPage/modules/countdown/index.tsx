@@ -6,6 +6,7 @@ import { urlFormat, imageFormat, productImage } from "@/utils/format";
 import { redirect } from "@/utils";
 import CommonCountdown from "@/pages/customPage/modules/commonCountdown/index";
 import { getProductsList } from "@/api/common";
+import { useModuleProducts } from "../product/useModuleProducts";
 import { isShowB2bPriceText } from "@/utils/b2bPrice";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { t } from "@/utils/i18n";
@@ -62,7 +63,24 @@ export default function Countdown({ module, shopId = -1 }: Props) {
         return str;
     }, [module.countdownData?.timeContent]);
 
-    const [list, setList] = useState<any[]>([]);
+    // 商品来源（我方新增）：productSelectType 2 按分类 / 3 按标签走共享 useModuleProducts
+    // （product/product/list 的 categoryId/introType，分类未选不发请求、回空表）；
+    // 缺省/1 为手动来源（旧数据口径），仍按 pruductList 快照 ids 取数，行为不变。
+    const sourceType = Number(module.productSelectType) || 1;
+    const isDynamic = sourceType === 2 || sourceType === 3;
+    const dynamicList = useModuleProducts(
+        isDynamic
+            ? {
+                  productSelectType: sourceType,
+                  productCategoryId: module.productCategoryId,
+                  productTag: module.productTag,
+                  productNumber: Number(module.productNumber) > 0 ? Number(module.productNumber) : 10
+              }
+            : null,
+        shopId
+    );
+
+    const [manualList, setManualList] = useState<any[]>([]);
     const getProductsListData = async () => {
         try {
             const ids = module.pruductList.map((item: any) => item.productId);
@@ -71,19 +89,22 @@ export default function Countdown({ module, shopId = -1 }: Props) {
                 size: ids.length,
                 shopId: shopId > -1 ? shopId : undefined
             });
-            setList(result.records);
+            setManualList(result.records);
         } catch (error) {
             console.error(error);
         }
     };
 
-    // 旧版在 setup 阶段直接调用（非 onMounted）；React 侧以挂载 effect 等价
+    // 旧版在 setup 阶段直接调用（非 onMounted）；React 侧以挂载 effect 等价。
+    // 动态来源不跑手动取数；编辑器预览内来源切回手动时补拉一次（店面数据不变、只挂载拉一次）。
     useEffect(() => {
-        if (module.pruductList && module.pruductList.length > 0) {
+        if (!isDynamic && module.pruductList && module.pruductList.length > 0) {
             void getProductsListData();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [isDynamic]);
+
+    const list = isDynamic ? dynamicList : manualList;
 
     return (
         <View

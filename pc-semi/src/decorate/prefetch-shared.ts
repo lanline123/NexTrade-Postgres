@@ -146,21 +146,35 @@ export function recommendManualPageParams(
 
 export { productGroupColumns, productGroupTabQuery } from '../../../shared/pc-product-group/products';
 
+/**
+ * HomeHero 自动来源卡位取数查询串（固定前 2 件）：与客户端 HomeHero 取数逐字一致。
+ * productGroup→productGroupId / category→categoryId / tag→introType（缺省 best）/
+ * all→无过滤。返回 null 表示客户端本就不发请求（手动选品、未选分组/分类）。
+ */
+export function heroCardProductsQuery(card: Record<string, any>): string | null {
+  const params = new URLSearchParams({ page: '1', size: '2' });
+  if (card?.productSource === 'productGroup') {
+    if (!card.productGroupId) return null;
+    params.set('productGroupId', String(card.productGroupId));
+  } else if (card?.productSource === 'category') {
+    if (!(Number(card.productCategoryId) > 0)) return null;
+    params.set('categoryId', String(card.productCategoryId));
+  } else if (card?.productSource === 'tag') {
+    params.set('introType', card.productTag || 'best');
+  } else if (card?.productSource !== 'all') {
+    return null;
+  }
+  return params.toString();
+}
+
 /** HomeHero 分组卡位取数查询串（page=1&size=2&productGroupId=…）。 */
 export function heroGroupProductsQuery(productGroupId: unknown): string {
-  return new URLSearchParams({
-    page: '1',
-    size: '2',
-    productGroupId: String(productGroupId),
-  }).toString();
+  return heroCardProductsQuery({ productSource: 'productGroup', productGroupId }) as string;
 }
 
 /** HomeHero 全部商品卡位取数查询串（page=1&size=2，无过滤；我方新增来源）。 */
 export function heroAllProductsQuery(): string {
-  return new URLSearchParams({
-    page: '1',
-    size: '2',
-  }).toString();
+  return heroCardProductsQuery({ productSource: 'all' }) as string;
 }
 
 /**

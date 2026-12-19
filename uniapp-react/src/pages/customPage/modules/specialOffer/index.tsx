@@ -37,9 +37,19 @@ export default function SpecialOffer({ module, shopId = -1 }: Props) {
                 if (!ids.length) return;
                 params.ids = ids.join(",");
                 params.size = ids.length;
-            } else if (module.productSource === "all") {
-                // 全部商品（我方新增，论坛 B 类 237824）：仅 size，无任何过滤
+            } else if (module.productSource === "all" || module.productSource === "category" || module.productSource === "tag") {
+                // 全部/按分类/按标签（我方新增）：size 复用 productNum；
+                // productCategoryId 标量契约兼容存量路径数组取末级，未选分类不发请求
                 params.size = Number(module.productNum) > 0 ? Number(module.productNum) : 100;
+                if (module.productSource === "category") {
+                    const leaf = Array.isArray(module.productCategoryId)
+                        ? Number(module.productCategoryId[module.productCategoryId.length - 1])
+                        : Number(module.productCategoryId);
+                    if (!(leaf > 0)) return;
+                    params.categoryId = leaf;
+                } else if (module.productSource === "tag") {
+                    params.introType = String(module.productTag || "best").trim();
+                }
             } else {
                 // 分组来源但无任何分组（编辑器删空/老数据缺失）：不取数，避免无过滤拉全站商品冒充分组商品
                 if (!module.productGroups?.[0]) return;

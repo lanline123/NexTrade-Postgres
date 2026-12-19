@@ -2,7 +2,9 @@
 * 倒计时 设置（对齐 view/admin mobilePro/countdown/Settings.vue）
 *
 * 页签：商品设置 / 扩展设置。
-* 商品设置：ProductInfoSelect（数据选择器未接入 → 只读提示）+ 模块颜色风格（8 色，
+* 商品设置：商品来源（我方新增：手动选品 ProductInfoSelect 快照 / 按分类 / 按标签，
+* 后两者走共享 ProductCategoryField/ProductTagField，顶层字段 productSelectType/
+* productCategoryId 标量/productTag/productNumber）+ 模块颜色风格（8 色，
 * 切换时按原版 watch 联动写回倒计时背景图/商品价格色/内容区渐变色，ModuleTheme 数据逐字取自原版 editIndex）
 * + 模块标题设置（moduleTitle 嵌套）+ 参数设置（countdownData 嵌套：显示开关/倒计时图 PicSelect/
 * 类型/每日时间/指定时间/显示内容多选/顶部距离 max100/上浮距离 max40 + 每屏数量/图片比例/填充/
@@ -28,6 +30,8 @@ SegmentedRadio
 import { TemplateIconRadioRowField} from "../../../shared/templateIcon";
 import { SettingsTabs, ModuleStyleSettingsField, ContentStyleSettingsField, PicFillTypeField} from "../../../shared/styleEdits";
 import ProductInfoSelect from "../../../shared/ProductInfoSelect";
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
+import { ProductCategoryField, ProductTagField } from "../../../../../components/decorate/ProductSourceSelect";
 
 type NestedProps = { data: Record<string, any>; onChange: (patch: Record<string, any>) => void};
 function nested(data: Record<string, any>, onChange: (patch: Record<string, any>) => void, key: string): NestedProps {
@@ -88,6 +92,15 @@ countdownBackgroundPic: { picId: 1483, picThumb: "https://nlatstore.cn-qingdao.o
 };
 
 export default function CountdownSettings({ data, onChange}: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void}) {
+// 商品来源（我方新增）：1 手动选品（pruductList 快照，旧数据无字段即 1）/ 2 按分类 / 3 按标签。
+// 切换来源保留各来源既有选择（快照/分类/标签互不清除），切回即恢复。
+const sourceType = [2, 3].includes(Number(data?.productSelectType)) ? Number(data.productSelectType) : 1;
+const changeSource = (next: number) => {
+const patch: Record<string, any> = { productSelectType: next};
+if (next !== 1 && !(Number(data?.productNumber) > 0)) patch.productNumber = 10;
+if (next === 3 && !data?.productTag) patch.productTag = "best";
+onChange(patch);
+};
 const mt = nested(data, onChange, "moduleTitle");
 const cd = nested(data, onChange, "countdownData");
 const mc = nested(data, onChange, "moduleColor");
@@ -122,14 +135,32 @@ cd.data.countdownBackgroundPic && typeof cd.data.countdownBackgroundPic === "obj
             <SettingsTabs tabs={["商品设置", "扩展设置"]}>
                 <>
                     <SettingGroup title="请点击添加选择商品">
-                        <ProductInfoSelect
-                            value={Array.isArray(data?.pruductList) ? data.pruductList : []}
-                            onChange={(next) => onChange({ pruductList: next })}
-                            isMultiple
+                        <ChoiceGroup
+                            label="商品来源"
+                            value={sourceType}
+                            options={[
+                                { value: 1, label: "手动选品" },
+                                { value: 2, label: "按分类" },
+                                { value: 3, label: "按标签" }
+                            ]}
+                            onChange={changeSource}
                         />
-                        <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
-                            提示：您可以通过拖拽进行商品排序
-                        </div>
+                        {sourceType === 1 ? (
+                            <>
+                                <ProductInfoSelect
+                                    value={Array.isArray(data?.pruductList) ? data.pruductList : []}
+                                    onChange={(next) => onChange({ pruductList: next })}
+                                    isMultiple
+                                />
+                                <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
+                                    提示：您可以通过拖拽进行商品排序
+                                </div>
+                            </>
+                        ) : sourceType === 2 ? (
+                            <ProductCategoryField value={data} onChange={onChange} />
+                        ) : (
+                            <ProductTagField value={data} onChange={onChange} />
+                        )}
                     </SettingGroup>
                     <SettingRow label="模块颜色风格" block>
                         <SegmentedRadio

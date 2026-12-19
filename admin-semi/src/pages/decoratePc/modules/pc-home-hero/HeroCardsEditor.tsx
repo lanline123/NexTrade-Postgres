@@ -8,6 +8,7 @@ import { LinkField } from '../../../../components/LinkPicker';
 import ProductPickerModal, { type ProductRow } from '../../../../components/ProductPickerModal';
 import ProductShopTag, { productShopTitle } from '../../../../components/ProductShopTag';
 import { ChoiceGroup } from '../../../decorateEditorH5/shared/ChoiceGroup';
+import { ProductCategoryField, ProductTagField } from '../../../../components/decorate/ProductSourceSelect';
 import './heroCardsEditor.css';
 
 type Data = Record<string, any>;
@@ -25,6 +26,8 @@ type Props = {
 const sources = [
   { value: 'custom', label: '手动选品' },
   { value: 'productGroup', label: '商品分组' },
+  { value: 'category', label: '按分类' },
+  { value: 'tag', label: '按标签' },
   { value: 'all', label: '全部商品' },
 ];
 const directions = [
@@ -138,10 +141,11 @@ function CardFields({ card, patch, groupPicker }: {
     </Section>
     <Section title="商品来源" action={source === 'custom' && <span className="ad-count">{products.filter(hasProduct).length} / 2</span>}>
       <div className="hc-stack">
+        {/* 切换来源保留各来源之前的选择（同商品分组 GroupProductSection 口径）；
+            首次切到按标签时把默认标签 best 写实，避免存量数据里 productTag 缺席靠各端兜底 */}
         <ChoiceGroup label="商品来源" value={source} options={sources} onChange={productSource => patch({
           productSource,
-          productGroupId: productSource === 'productGroup' ? card.productGroupId : undefined,
-          productGroupName: productSource === 'productGroup' ? card.productGroupName : undefined,
+          ...(productSource === 'tag' && !card.productTag ? { productTag: 'best' } : {}),
         })} />
         {source === 'custom' ? products.map((product, i) =>
           <ProductSlot key={i + '-' + product.productId} index={i} product={product}
@@ -154,6 +158,12 @@ function CardFields({ card, patch, groupPicker }: {
                 onClick={() => patch({ productGroupName: undefined, productGroupId: undefined })}>{t('移除')}</Button>
             </div> : <button type="button" className="hc-empty" onClick={() => setPicker('group')}><IconPlus />{t('选择商品分组')}</button>}
             <small>{t('自动展示所选分组中的前 2 件上架商品。')}</small>
+          </> : source === 'category' ? <>
+            <ProductCategoryField value={card} onChange={patch} showNumber={false} />
+            <small>{t('自动展示所选分类中的前 2 件上架商品。')}</small>
+          </> : source === 'tag' ? <>
+            <ProductTagField value={card} onChange={patch} showNumber={false} />
+            <small>{t('自动展示所选标签中的前 2 件上架商品。')}</small>
           </> : <small>{t('自动展示全站上架商品中的前 2 件，包含店铺商品。')}</small>}
       </div>
     </Section>

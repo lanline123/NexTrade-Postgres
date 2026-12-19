@@ -11,7 +11,7 @@
  * - props 统一 `{ data: Record<string, any> }`，深合并 `pcHomeHeroDefaults`；
  * - 左侧类目优先取 `decorate/pcCatFloor/list` 真实数据（同原版取数与映射），
  *   失败/为空时回退到配置项；
- * - 商品分组和全部商品卡位按商品来源查询前 2 件上架商品；
+ * - 商品分组/按分类/按标签/全部商品卡位按商品来源查询前 2 件上架商品；
  * - 轮播为轻量自研实现（原版依赖 Swiper 库，本项目未引入 swiper）：
  *   4.5s 自动播放、hover 暂停、圆点分页、隐藏左右导航，视觉与原版一致；
  * - 仅引用 `./pcHomeHero.css`，不改动编辑器（PcDecorateEditor.tsx）与全局样式。
@@ -76,9 +76,12 @@ interface CenterCard {
   productId?: string | number;
   subPic?: { picUrl?: string; picThumb?: string };
   priceText?: string;
-  productSource?: 'custom' | 'productGroup' | 'all';
+  productSource?: 'custom' | 'productGroup' | 'category' | 'tag' | 'all';
   productGroupId?: string;
   productGroupName?: string;
+  productCategoryId?: number;
+  productCategoryName?: string;
+  productTag?: 'best' | 'new' | 'hot';
   productGroupNum?: number;
   products?: CenterProduct[];
   moduleTitle?: string;
@@ -711,10 +714,14 @@ function useHeroLeftCategories(configCategories: HeroPicItem[], showCount: numbe
   return list.slice(0, count);
 }
 
-/** 同一商品来源只查一次；标题、颜色等修改不触发重新选品。 */
+/** 同一商品来源只查一次；标题、颜色等修改不触发重新选品。
+ *  key 带来源前缀，避免分组 id 与分类 id 数值相同撞键；未选分类不发请求（key 为空）。 */
 function productKey(card: CenterCard) {
   if (card.productSource === 'all') return 'all';
-  return card.productSource === 'productGroup' && Number(card.productGroupId) > 0 ? String(card.productGroupId) : '';
+  if (card.productSource === 'productGroup' && Number(card.productGroupId) > 0) return 'group:' + card.productGroupId;
+  if (card.productSource === 'category' && Number(card.productCategoryId) > 0) return 'category:' + card.productCategoryId;
+  if (card.productSource === 'tag') return 'tag:' + (card.productTag || 'best');
+  return '';
 }
 
 function useHeroGroupProducts(cards: CenterCard[]) {
@@ -724,9 +731,12 @@ function useHeroGroupProducts(cards: CenterCard[]) {
     let alive = true;
     setResults({});
     keys.split(',').filter(Boolean).forEach(key => {
+      const [kind, value] = key.split(':');
       apiGet<{ records: Record<string, any>[] }>('/product/product/list', {
         page: 1, size: 2, productStatus: 1, checkStatus: 1,
-        productGroupId: key === 'all' ? undefined : Number(key),
+        productGroupId: kind === 'group' ? Number(value) : undefined,
+        categoryId: kind === 'category' ? Number(value) : undefined,
+        introType: kind === 'tag' ? value : undefined,
       }).then(res => {
         if (!alive) return;
         const rows = (res.records || []).map(item => ({
@@ -763,7 +773,8 @@ function HeroCard({
   variant: 'promo' | 'channel';
   t: (key: string) => string;
 }) {
-  const automatic = card.productSource === 'productGroup' || card.productSource === 'all';
+  const automatic = card.productSource === 'productGroup' || card.productSource === 'category'
+    || card.productSource === 'tag' || card.productSource === 'all';
   const key = productKey(card);
   const fetched = groupProducts[key];
   /* 滤掉编辑器设置补位的空占位条目（无 productId/图/名），避免渲染成无图+兜底价的幽灵商品；

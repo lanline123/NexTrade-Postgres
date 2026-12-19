@@ -90,9 +90,10 @@ export default function ProductGrouping({ module, shopId = -1 }: Props) {
     }, [module?.listStyle]);
 
     const tabList = useMemo(() => {
-        // 全部商品（我方新增，论坛 B 类 237824）：不分选项卡，仅借首组的标题/横幅外观，
-        // 商品由下方 effect 按全站口径自动取数
-        if (module.productSource === "all") return (module.productGroups ?? []).slice(0, 1);
+        // 全部/按分类/按标签（我方新增）：顶层单列表，不分选项卡，仅借首组的标题/横幅外观，
+        // 商品由下方 effect 自动取数
+        if (module.productSource === "all" || module.productSource === "category" || module.productSource === "tag")
+            return (module.productGroups ?? []).slice(0, 1);
         return module.productSource === "productGroup" ? module.groupList : module.productGroups;
     }, [module.productSource, module.groupList, module.productGroups]);
 
@@ -133,8 +134,18 @@ export default function ProductGrouping({ module, shopId = -1 }: Props) {
         let cancelled = false;
         setList([]);
         const params: any = { shopId: shopId > -1 ? shopId : undefined };
-        if (module.productSource === "all") {
+        if (module.productSource === "all" || module.productSource === "category" || module.productSource === "tag") {
             params.size = Number(module.productNum) > 0 ? Number(module.productNum) : 100;
+            if (module.productSource === "category") {
+                // productCategoryId 标量契约兼容存量路径数组取末级；未选分类不发请求
+                const leaf = Array.isArray(module.productCategoryId)
+                    ? Number(module.productCategoryId[module.productCategoryId.length - 1])
+                    : Number(module.productCategoryId);
+                if (!(leaf > 0)) return;
+                params.categoryId = leaf;
+            } else if (module.productSource === "tag") {
+                params.introType = String(module.productTag || "best").trim();
+            }
         } else if (module.productSource === "productGroup") {
             const group = module.groupList?.[currentIndex];
             if (!(Number(group?.productGroupId) > 0)) return;
@@ -152,7 +163,7 @@ export default function ProductGrouping({ module, shopId = -1 }: Props) {
             if (!cancelled) setList([]);
         });
         return () => { cancelled = true; };
-    }, [module.productSource, module.groupList, module.productGroups, module.productNum, currentIndex, shopId]);
+    }, [module.productSource, module.groupList, module.productGroups, module.productNum, module.productCategoryId, module.productTag, currentIndex, shopId]);
 
     return (
         <View

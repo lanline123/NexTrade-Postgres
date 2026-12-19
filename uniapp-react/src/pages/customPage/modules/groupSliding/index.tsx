@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, View } from "@tarojs/components";
 
 import { designPxToRpx, formatCommonStyle } from "@/components/modules";
@@ -44,31 +44,86 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
 
     // 旧 ref({}) 按分组下标写入（Vue proxy 自动响应）；React 侧以 state + 展开写入触发渲染
     const [productGroupsList, setProductGroupsList] = useState<Record<number, any[]>>({});
+    // 取数竞态守卫：编辑器内快速切换来源时只有最后一次调用的结果可以落 state
+    const fetchSeqRef = useRef(0);
     const getProductsListData = () => {
-        if (module.groupList && module.groupList.length > 0) {
-            module.groupList.forEach(async (group: any, index: number) => {
-                if (group.productList && group.productList.length > 0) {
-                    try {
-                        const ids = group.productList.map((item: any) => item.productId);
-                        const result = await getProductsList({
-                            ids: ids.join(","),
-                            size: ids.length,
-                            shopId: shopId > -1 ? shopId : undefined
-                        });
-                        setProductGroupsList((prev) => ({ ...prev, [index]: result.records }));
-                    } catch (error) {
-                        console.error(error);
+        const seq = ++fetchSeqRef.current;
+        (module.groupList || []).forEach(async (group: any, index: number) => {
+            // 逐组来源【我方新增】：productSelectType 2 按分类（标量 productCategoryId）/
+            // 3 按标签（productTag→introType）走 product/product/list 动态取数，数量
+            // productNumber 优先、未配时按该组现有快照数、无快照按演示组展示数 5；
+            // 未选分类/未选标签不发请求、该组清空。无字段或=1 走原 productList ids
+            // 拉取，旧数据行为不变（快照键 productList 与 combo/mixed 的 pruductList
+            // 并存为存量现状，不改名）。组内标签行仍按下标对齐取数结果。
+            const selectType = [2, 3].includes(Number(group.productSelectType)) ? Number(group.productSelectType) : 1;
+            const snapshot: any[] = Array.isArray(group.productList) ? group.productList : [];
+            try {
+                let params: Record<string, any> | null = null;
+                if (selectType === 2) {
+                    const categoryId = Number(
+                        Array.isArray(group.productCategoryId)
+                            ? group.productCategoryId[group.productCategoryId.length - 1]
+                            : group.productCategoryId
+                    );
+                    if (Number.isFinite(categoryId) && categoryId > 0) {
+                        params = {
+                            page: 1,
+                            categoryId,
+                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 5
+                        };
                     }
+                } else if (selectType === 3) {
+                    const introType = String(group.productTag ?? "").trim();
+                    if (introType) {
+                        params = {
+                            page: 1,
+                            introType,
+                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 5
+                        };
+                    }
+                } else if (snapshot.length > 0) {
+                    const ids = snapshot.map((item: any) => item.productId);
+                    params = { ids: ids.join(","), size: ids.length };
                 }
-            });
-        }
+                if (!params) {
+                    if (seq === fetchSeqRef.current) {
+                        setProductGroupsList((prev) => ({ ...prev, [index]: [] }));
+                    }
+                    return;
+                }
+                const result = await getProductsList({
+                    ...params,
+                    shopId: shopId > -1 ? shopId : undefined
+                });
+                if (seq === fetchSeqRef.current) {
+                    setProductGroupsList((prev) => ({ ...prev, [index]: result.records }));
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        });
     };
 
-    // 旧版在 setup 阶段直接调用（非 onMounted）；React 侧以挂载 effect 等价
+    // 各组来源签名：编辑器嵌入语境下组件保活不重挂，来源/分类/标签/数量/快照 ids
+    // 任一变化即逐组重拉（店面静态数据只在挂载时拉一次，行为不变）
+    const groupListSignature = useMemo(
+        () =>
+            (module.groupList || [])
+                .map(
+                    (group: any) =>
+                        `${group.productSelectType ?? ""}:${group.productCategoryId ?? ""}:${group.productTag ?? ""}:${
+                            group.productNumber ?? ""
+                        }:${(group.productList || []).map((item: any) => item.productId).join(",")}`
+                )
+                .join("|"),
+        [module.groupList]
+    );
+
+    // 旧版在 setup 阶段直接调用（非 onMounted）；React 侧以挂载 effect 等价 + 来源签名变化重拉
     useEffect(() => {
         getProductsListData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [groupListSignature, shopId]);
 
     return (
         <View

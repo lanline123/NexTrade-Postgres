@@ -26,8 +26,13 @@ function daysLaterEndTime(days: number): number {
 export const specialOfferDefaults = {
     productSource: "products",
     // 「全部商品」来源（productSource="all"，我方新增，论坛 B 类 237824）的取数数量；
-    // 原版契约无此字段与来源，仅 all 来源消费
+    // 原版契约无此字段与来源，all/category/tag 来源消费
     productNum: 100,
+    // 按分类/按标签来源（productSource="category"/"tag"，我方新增）：
+    // productCategoryId 标量契约（共享 ProductCategoryField 写入口径；读端兼容路径数组取末级），
+    // productTag 为 best/new/hot（共享 ProductTagField 口径）
+    productCategoryId: 0,
+    productTag: "best",
     productGroups: [] as Array<Record<string, any>>,
     productList: [
         {

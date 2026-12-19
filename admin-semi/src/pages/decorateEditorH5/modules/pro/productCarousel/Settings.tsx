@@ -6,6 +6,9 @@ import { FrameSettingsField } from "../../../shared/InspectorFields";
  * 页签：商品设置 / 扩展设置（颜色设置 7 色 + 模块参数 + 背景图/模式）。
  * 选择商品走共享 ProductInfoSelect（快照式选品）：可增删/更换/拖拽排序，
  * 选择后按原版口径拉取最新商品信息写入 productList 快照。
+ * 商品来源（我方新增，原版无）：顶层 productSelectType 1 手动选品（旧数据无字段即 1）/
+ * 2 按分类 / 3 按标签，后两者走共享 ProductCategoryField/ProductTagField
+ * （productCategoryId 标量/productTag/productNumber），切换来源保留各来源既有选择。
  * BuyBtnEdit 按 buyBtn/Edit.vue 字段集本地实现（buyBtnStyle 对象，历史数字值回退默认对象）。
  * 标题文字 el-input maxlength 20 以块级输入承接。
  */
@@ -28,6 +31,8 @@ import { resolveObjBuyButton } from "../../../../../components/buyStyleObj";
 import { usePcGlobalBuyStyle } from "../../../../decoratePc/previews/shared/PcBuyButton";
 import BuyBtnFollowRow from "../../../shared/BuyBtnFollowRow";
 import ProductInfoSelect from "../../../shared/ProductInfoSelect";
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
+import { ProductCategoryField, ProductTagField } from "../../../../../components/decorate/ProductSourceSelect";
 import { productCarouselDefaults } from "./index";
 import { useI18n } from "../../../../../i18n";
 
@@ -123,6 +128,13 @@ function BuyBtnFields({ data, onChange }: Props) {
 export default function ProductCarouselSettings({ data, onChange }: Props) {
     const { t } = useI18n();
     const productList: Array<Record<string, any>> = Array.isArray(data?.productList) ? data.productList : [];
+    const sourceType = [2, 3].includes(Number(data?.productSelectType)) ? Number(data.productSelectType) : 1;
+    const changeSource = (next: number) => {
+        const patch: Patch = { productSelectType: next };
+        if (next !== 1 && !(Number(data?.productNumber) > 0)) patch.productNumber = 10;
+        if (next === 3 && !data?.productTag) patch.productTag = "best";
+        onChange(patch);
+    };
     const frame = data?.frame ?? {};
     const frameProps: Props = { data: frame, onChange: (patch: Patch) => onChange({ frame: { ...frame, ...patch } }) };
 
@@ -142,10 +154,28 @@ export default function ProductCarouselSettings({ data, onChange }: Props) {
                 <>
                     <SettingGroup title="选择商品">
                         <div style={{ padding: "0 16px 10px" }}>
-                            <ProductInfoSelect value={productList} onChange={(next) => onChange({ productList: next })} isMultiple />
-                            <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
-                                提示：选择商品后自动加载商品信息；可通过拖拽进行商品排序
-                            </div>
+                            <ChoiceGroup
+                                label="商品来源"
+                                value={sourceType}
+                                options={[
+                                    { value: 1, label: "手动选品" },
+                                    { value: 2, label: "按分类" },
+                                    { value: 3, label: "按标签" }
+                                ]}
+                                onChange={changeSource}
+                            />
+                            {sourceType === 1 ? (
+                                <>
+                                    <ProductInfoSelect value={productList} onChange={(next) => onChange({ productList: next })} isMultiple />
+                                    <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
+                                        提示：选择商品后自动加载商品信息；可通过拖拽进行商品排序
+                                    </div>
+                                </>
+                            ) : sourceType === 2 ? (
+                                <ProductCategoryField value={data} onChange={onChange} />
+                            ) : (
+                                <ProductTagField value={data} onChange={onChange} />
+                            )}
                         </div>
                     </SettingGroup>
                     </>

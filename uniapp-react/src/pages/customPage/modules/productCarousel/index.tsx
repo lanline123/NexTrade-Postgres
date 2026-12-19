@@ -6,6 +6,7 @@ import { designPxToDevicePx, designPxToRpx } from "@/components/modules";
 import { imageFormat, urlFormat, productImage } from "@/utils/format";
 import { redirect, getElementRect } from "@/utils";
 import { getProductsList } from "@/api/common";
+import { useModuleProducts } from "../product/useModuleProducts";
 import { t } from "@/utils/i18n";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import CommonBuyButton from "@/pages/customPage/modules/commonBuyButton/index";
@@ -174,7 +175,29 @@ export default function ProductCarousel({ module, shopId = -1 }: Props) {
         }, 0);
     };
 
+    // 商品来源（我方新增）：productSelectType 2 按分类 / 3 按标签走共享 useModuleProducts
+    // （product/product/list 的 categoryId/introType，分类未选不发请求、回空表），
+    // 无 productList 快照底，取数结果直接展示；缺省/1 为手动来源（旧数据口径），
+    // 仍走下方 buildDisplay 快照合并，行为不变。动态来源空结果时 displayList 为空，
+    // 沿用既有空态整模块不渲染（return null），不崩不白屏。
+    const sourceType = Number(module.productSelectType) || 1;
+    const isDynamic = sourceType === 2 || sourceType === 3;
+    const dynamicList = useModuleProducts(
+        isDynamic
+            ? {
+                  productSelectType: sourceType,
+                  productCategoryId: module.productCategoryId,
+                  productTag: module.productTag,
+                  productNumber: Number(module.productNumber) > 0 ? Number(module.productNumber) : 10
+              }
+            : null,
+        shopId
+    );
+
     const [displayList, setDisplayList] = useState<any[]>([]);
+    // 手动取数在途时来源被切到分类/标签，旧结果不得覆盖动态列表
+    const isDynamicRef = useRef(isDynamic);
+    isDynamicRef.current = isDynamic;
     const buildDisplay = async () => {
         const raw = Array.isArray(module.productList) ? module.productList : [];
         // 运行端只渲染真实商品（admin demo 占位 productId:0 不展示）
@@ -195,6 +218,7 @@ export default function ProductCarousel({ module, shopId = -1 }: Props) {
         } catch {
             // 拉取失败回退各 item 快照
         }
+        if (isDynamicRef.current) return;
         setCurrentIndex(0);
         // 拉到最新商品则整体覆盖快照（携带最新 productPrice / picThumb / salesVolume 等；O2O 还需 deliveryMode / cyclePrice）
         setDisplayList(
@@ -207,11 +231,22 @@ export default function ProductCarousel({ module, shopId = -1 }: Props) {
         setTimeout(recalcHeight, 300);
     };
 
-    // 对应旧 watch(module.productList) + onMounted 首拉：React effect 挂载即执行一次，合并两者
+    // 对应旧 watch(module.productList) + onMounted 首拉：React effect 挂载即执行一次，合并两者。
+    // 动态来源不跑快照合并，取数结果到达后直接落 displayList 并重测 swiper 高度；
+    // 编辑器预览内来源互切时本 effect 随 isDynamic/dynamicList 重跑，列表不残留上一来源。
     useEffect(() => {
+        if (isDynamic) {
+            setCurrentIndex(0);
+            setDisplayList(dynamicList);
+            if (dynamicList.length) {
+                recalcHeight();
+                setTimeout(recalcHeight, 300);
+            }
+            return;
+        }
         void buildDisplay();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(module.productList ?? [])]);
+    }, [JSON.stringify(module.productList ?? []), isDynamic, dynamicList]);
 
     // 对应旧 watch([productPicRatio, cardStyle, ...])：布局相关配置变化后重测 swiper 高度
     useEffect(() => {

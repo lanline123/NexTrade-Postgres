@@ -38,6 +38,7 @@ import { resolveObjBuyButton } from "../../../../../components/buyStyleObj";
 import { usePcGlobalBuyStyle } from "../../../../decoratePc/previews/shared/PcBuyButton";
 import BuyBtnFollowRow from "../../../shared/BuyBtnFollowRow";
 import { useI18n} from "../../../../../i18n";
+import { ProductCategoryField, ProductTagField } from "../../../../../components/decorate/ProductSourceSelect";
 
 type Patch = Record<string, any>;
 interface Props {
@@ -214,23 +215,43 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
                     <SettingGroup title="内容设置">
                         <RadioRowField
                             data={data}
-                            onChange={onChange}
+                            onChange={(patch: Patch) => {
+                                // 切到按标签且未选过标签时播种默认 best（与共享 ProductTagField 显示口径一致，落库显式）
+                                if (patch.productSource === "tag" && !data?.productTag) patch = { ...patch, productTag: "best" };
+                                onChange(patch);
+                            }}
                             field="productSource"
                             label="商品来源"
                             options={[
                                 { value: "products", label: "手动选择" },
                                 { value: "productGroup", label: "商品分组" },
+                                { value: "category", label: "按分类" },
+                                { value: "tag", label: "按标签" },
                                 { value: "all", label: "全部商品" }
                             ]}
                         />
                     </SettingGroup>
                     {data?.productSource === "productGroup" ? (
                         <GroupSourceEditor data={data} onChange={onChange} />
-                    ) : data?.productSource === "all" ? (
+                    ) : data?.productSource === "all" || data?.productSource === "category" || data?.productSource === "tag" ? (
                         <div style={{ padding: "0 16px 10px" }}>
                             <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginBottom: 8 }}>
-                                自动展示全站上架商品（含门店商品），不分选项卡，仅保留第一组的标题与横幅外观；新上架商品会自动进入。
+                                {data?.productSource === "all"
+                                    ? "自动展示全站上架商品（含门店商品），不分选项卡，仅保留第一组的标题与横幅外观；新上架商品会自动进入。"
+                                    : data?.productSource === "category"
+                                      ? "按所选分类自动展示商品，不分选项卡，仅保留第一组的标题与横幅外观；该分类新上架商品会自动进入。未选择分类时不展示商品。"
+                                      : "按所选标签自动展示商品，不分选项卡，仅保留第一组的标题与横幅外观；新打标商品会自动进入。"}
                             </div>
+                            {data?.productSource === "category" ? (
+                                <ProductCategoryField
+                                    // 共享件写标量 productCategoryId；存量路径数组取末级展示，改选后回写标量
+                                    value={{ ...data, productCategoryId: Array.isArray(data?.productCategoryId) ? Number(data.productCategoryId[data.productCategoryId.length - 1]) || 0 : data?.productCategoryId }}
+                                    onChange={onChange}
+                                    showNumber={false}
+                                />
+                            ) : data?.productSource === "tag" ? (
+                                <ProductTagField value={data} onChange={onChange} showNumber={false} />
+                            ) : null}
                             <SettingRow label="商品数量">
                                 <InputNumber
                                     value={Number(data?.productNum ?? 100)}

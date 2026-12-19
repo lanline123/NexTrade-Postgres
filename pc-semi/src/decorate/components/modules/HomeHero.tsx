@@ -72,7 +72,9 @@ export function HomeHero({ module, initialData }: ModuleProps) {
 
   /* 旧版 fetchGroupProducts：卡位配置 productSource=productGroup 时按分组拉商品（size=2），
      拉到结果后替换该卡位的 products（admin PcHomeHeroPreview 支持该配置）。
-     productSource=all（全部商品，我方新增）同 size 口径、无分组过滤拉全站前 2 个。
+     productSource=all（全部商品，我方新增）同 size 口径、无分组过滤拉全站前 2 个；
+     category（按分类，categoryId）/ tag（按标签，introType）同口径各拉前 2 个，
+     未选分类不发请求。
      服务端注水（initialData.groupProducts）覆盖的卡位不再重复拉取。 */
   const [groupProductsMap, setGroupProductsMap] = useState<Record<number, any[]>>(
     () => initialData?.groupProducts ?? {},
@@ -80,14 +82,18 @@ export function HomeHero({ module, initialData }: ModuleProps) {
   const seededGroupIdxRef = useRef<Set<number>>(
     new Set(Object.keys(initialData?.groupProducts ?? {}).map((key) => Number(key))),
   );
-  const groupCardKeys = allCards.map((c) => `${c.productSource}-${c.productGroupId}`).join('|');
+  const groupCardKeys = allCards.map((c) => `${c.productSource}-${c.productGroupId}-${c.productCategoryId}-${c.productTag}`).join('|');
   useEffect(() => {
     let cancelled = false;
     allCards.forEach((card, idx) => {
       if (seededGroupIdxRef.current.has(idx)) return;
-      if (card.productSource === 'all' || (card.productSource === 'productGroup' && card.productGroupId)) {
+      if (card.productSource === 'all' || card.productSource === 'tag'
+        || (card.productSource === 'productGroup' && card.productGroupId)
+        || (card.productSource === 'category' && Number(card.productCategoryId) > 0)) {
         const params = new URLSearchParams({ page: '1', size: '2' });
         if (card.productSource === 'productGroup') params.set('productGroupId', String(card.productGroupId));
+        if (card.productSource === 'category') params.set('categoryId', String(card.productCategoryId));
+        if (card.productSource === 'tag') params.set('introType', card.productTag || 'best');
         fetch(`/api/product/product/list?${params.toString()}`)
           .then((response) => response.json())
           .then((json) => {
@@ -110,7 +116,8 @@ export function HomeHero({ module, initialData }: ModuleProps) {
   // 全部商品卡位（productSource=all）同口径使用拉取结果
   const enhancedCards = allCards.map((card, idx) => {
     const fetched = groupProductsMap[idx];
-    if ((card.productSource === 'productGroup' || card.productSource === 'all') && Array.isArray(fetched) && fetched.length) {
+    if ((card.productSource === 'productGroup' || card.productSource === 'category'
+      || card.productSource === 'tag' || card.productSource === 'all') && Array.isArray(fetched) && fetched.length) {
       return {
         ...card,
         products: fetched.map((item: any) => ({

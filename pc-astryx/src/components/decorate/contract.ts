@@ -336,24 +336,12 @@ export function recommendManualPageParams(config: AnyRecord, pageNo: number): Re
   return params;
 }
 
-export function productGroupColumns(module: AnyRecord): number {
-  const listStyle = Number(module.listStyle ?? 4);
-  return listStyle === 6 ? 5 : listStyle === 7 ? 6 : 4;
-}
-
-export function productGroupTabQuery(group: AnyRecord | undefined, columns: number): string | null {
-  if (!group) return null;
-  if (group.sourceType === 'productGroup' && group.productGroupId) {
-    return new URLSearchParams({ page: '1', size: String(columns * 3), productGroupId: String(group.productGroupId) }).toString();
-  }
-  if (group.sourceType === 'all') {
-    return new URLSearchParams({ page: '1', size: String(columns * 3) }).toString();
-  }
-  const fromList = Array.isArray(group.productList) ? group.productList : [];
-  const ids = fromList.map((item: any) => item.productId ?? item.id).filter((id: any) => Boolean(id) && String(id) !== '0');
-  if (!ids.length) return null;
-  return new URLSearchParams({ ids: ids.join(','), size: String(ids.length) }).toString();
-}
+/**
+ * 商品分组取数：直接转出 shared 单一实现（与 pc-semi prefetch-shared 同口径）。
+ * 此前此处是旧拷贝：只有 productGroup/all/手动 ids，首组按分类/按标签时
+ * 服务端预取查不到商品、首屏缺失，且手动 ids 不认 productIds 拖排顺序。
+ */
+export { orderedProducts, productGroupColumns, productGroupTabQuery, selectedIds } from '../../../../shared/pc-product-group/products';
 
 export function decorateIdList(value: unknown): number[] {
   return (Array.isArray(value) ? value : [])

@@ -66,9 +66,16 @@ export default function SpecialOfferPreview({ data }: Props) {
         if (m.productSource === "all") {
             return `all:${m.productNum ?? 100}`;
         }
+        if (m.productSource === "category") {
+            const leaf = Array.isArray(m.productCategoryId) ? Number(m.productCategoryId[m.productCategoryId.length - 1]) : Number(m.productCategoryId);
+            return `category:${leaf || 0}:${m.productNum ?? 100}`;
+        }
+        if (m.productSource === "tag") {
+            return `tag:${String(m.productTag || "best").trim()}:${m.productNum ?? 100}`;
+        }
         const g = m.productGroups?.[0];
         return g ? `group:${g.productGroupId}:${g.productNumType}:${g.productNum}` : "none";
-    }, [m.productSource, m.productList, m.productGroups, m.productNum]);
+    }, [m.productSource, m.productList, m.productGroups, m.productNum, m.productCategoryId, m.productTag]);
 
     const [fetched, setFetched] = useState<Array<Record<string, any>>>([]);
     useEffect(() => {
@@ -83,11 +90,21 @@ export default function SpecialOfferPreview({ data }: Props) {
                     }
                     const res: any = await apiGet("/product/product/list", { ids: ids.join(",") });
                     if (!cancelled) setFetched(Array.isArray(res?.records) ? res.records : []);
-                } else if (m.productSource === "all") {
-                    // 全部商品（我方新增）：仅 size，无任何过滤（口径同店面渲染端）
-                    const res: any = await apiGet("/product/product/list", {
-                        size: Number(m.productNum) > 0 ? Number(m.productNum) : 100
-                    });
+                } else if (m.productSource === "all" || m.productSource === "category" || m.productSource === "tag") {
+                    // 全部/按分类/按标签（我方新增）：size 复用 productNum（口径同店面渲染端）；
+                    // productCategoryId 标量契约兼容路径数组取末级，未选分类不发请求
+                    const params: Record<string, any> = { size: Number(m.productNum) > 0 ? Number(m.productNum) : 100 };
+                    if (m.productSource === "category") {
+                        const leaf = Array.isArray(m.productCategoryId) ? Number(m.productCategoryId[m.productCategoryId.length - 1]) : Number(m.productCategoryId);
+                        if (!(leaf > 0)) {
+                            if (!cancelled) setFetched([]);
+                            return;
+                        }
+                        params.categoryId = leaf;
+                    } else if (m.productSource === "tag") {
+                        params.introType = String(m.productTag || "best").trim();
+                    }
+                    const res: any = await apiGet("/product/product/list", params);
                     if (!cancelled) setFetched(Array.isArray(res?.records) ? res.records : []);
                 } else if (m.productSource === "productGroup" && m.productGroups?.[0]) {
                     const { productGroupId, productNum, productNumType } = m.productGroups[0];
