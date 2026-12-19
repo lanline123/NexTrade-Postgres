@@ -40,7 +40,7 @@ export default function SpecialOffer({ module, shopId = -1 }: Props) {
             } else if (module.productSource === "all" || module.productSource === "category" || module.productSource === "tag") {
                 // 全部/按分类/按标签（我方新增）：size 复用 productNum；
                 // productCategoryId 标量契约兼容存量路径数组取末级，未选分类不发请求
-                params.size = Number(module.productNum) > 0 ? Number(module.productNum) : 100;
+                params.size = Number(module.productNum) > 0 ? Number(module.productNum) : 6;
                 if (module.productSource === "category") {
                     const leaf = Array.isArray(module.productCategoryId)
                         ? Number(module.productCategoryId[module.productCategoryId.length - 1])

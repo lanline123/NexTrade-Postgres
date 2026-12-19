@@ -78,12 +78,12 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
 
     const productList: Array<Record<string, any>> = Array.isArray(data?.productList) ? data.productList : [];
     const productGroups: Array<Record<string, any>> = Array.isArray(data?.productGroups) ? data.productGroups : [];
-    // 逐项标题计数：分组固定 6（原版口径）；全部/按分类/按标签按配置数量 productNum 计；手动按已选商品数
+    // 逐项标题计数（原版口径不封顶）：分组固定 6；全部/按分类/按标签按配置数量 productNum 计（默认 6）；手动按已选商品数
     const titlesCount =
         data?.productSource === "productGroup"
             ? 6
             : data?.productSource === "all" || data?.productSource === "category" || data?.productSource === "tag"
-              ? Math.max(0, Number(data?.productNum ?? 100) || 0)
+              ? Math.max(0, Number(data?.productNum ?? 6) || 0)
               : productList.length;
     const prodcutTitles: Array<Record<string, any>> = Array.isArray(data?.prodcutTitles) ? data.prodcutTitles : [];
     const patchTitle = (index: number, key: string, value: string) => {
@@ -179,7 +179,7 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                                 ) : null}
                                 <SettingRow label="商品数量">
                                     <InputNumber
-                                        value={Number(data?.productNum ?? 100)}
+                                        value={Number(data?.productNum ?? 6)}
                                         min={1}
                                         style={{ width: 120 }}
                                         onChange={(v: any) => onChange({ productNum: Number(v) || 0 })}

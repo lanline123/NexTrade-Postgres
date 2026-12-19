@@ -64,14 +64,14 @@ export default function SpecialOfferPreview({ data }: Props) {
             return `products:${(m.productList ?? []).map((p: any) => p.productId).join(",")}`;
         }
         if (m.productSource === "all") {
-            return `all:${m.productNum ?? 100}`;
+            return `all:${m.productNum ?? 6}`;
         }
         if (m.productSource === "category") {
             const leaf = Array.isArray(m.productCategoryId) ? Number(m.productCategoryId[m.productCategoryId.length - 1]) : Number(m.productCategoryId);
-            return `category:${leaf || 0}:${m.productNum ?? 100}`;
+            return `category:${leaf || 0}:${m.productNum ?? 6}`;
         }
         if (m.productSource === "tag") {
-            return `tag:${String(m.productTag || "best").trim()}:${m.productNum ?? 100}`;
+            return `tag:${String(m.productTag || "best").trim()}:${m.productNum ?? 6}`;
         }
         const g = m.productGroups?.[0];
         return g ? `group:${g.productGroupId}:${g.productNumType}:${g.productNum}` : "none";
@@ -93,7 +93,7 @@ export default function SpecialOfferPreview({ data }: Props) {
                 } else if (m.productSource === "all" || m.productSource === "category" || m.productSource === "tag") {
                     // 全部/按分类/按标签（我方新增）：size 复用 productNum（口径同店面渲染端）；
                     // productCategoryId 标量契约兼容路径数组取末级，未选分类不发请求
-                    const params: Record<string, any> = { size: Number(m.productNum) > 0 ? Number(m.productNum) : 100 };
+                    const params: Record<string, any> = { size: Number(m.productNum) > 0 ? Number(m.productNum) : 6 };
                     if (m.productSource === "category") {
                         const leaf = Array.isArray(m.productCategoryId) ? Number(m.productCategoryId[m.productCategoryId.length - 1]) : Number(m.productCategoryId);
                         if (!(leaf > 0)) {
