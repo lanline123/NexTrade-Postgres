@@ -294,6 +294,13 @@ impl UpstreamSourceRepository {
     }
 
     /// 同步/实时查后回写库存与三态。
+    pub async fn consume_stock(&self, id: i32, qty: i32, now: i64) -> Result<()> {
+        sqlx::query("UPDATE upstream_product SET stock=GREATEST(stock-$2,0),
+            status=CASE WHEN stock <= $2 THEN 2 ELSE status END, update_time=$3 WHERE id=$1 AND status<>3")
+            .bind(id).bind(qty).bind(now).execute(&self.pool).await.map_err(map_err)?;
+        Ok(())
+    }
+
     pub async fn update_product_stock(
         &self,
         id: i32,
@@ -357,6 +364,109 @@ impl UpstreamSourceRepository {
 
     // ———————————————————— 规格绑定 + SKU ————————————————————
 
+
+    pub async fn templates(&self, shop: i32) -> Result<Vec<serde_json::Value>> {
+        sqlx::query_scalar("SELECT config || jsonb_build_object('id',id,'name',name)
+            FROM upstream_form_template WHERE shop_id=$1 ORDER BY id DESC")
+            .bind(shop).fetch_all(&self.pool).await.map_err(map_err)
+    }
+
+    pub async fn save_template(&self, shop: i32, config: serde_json::Value) -> Result<i32> {
+        let name = config["name"].as_str().unwrap_or("").trim();
+        let id = config["id"].as_i64().unwrap_or_default();
+        let fields = config["labels"].as_array().ok_or_else(|| Error::biz(400, "请添加字段"))?;
+        if name.is_empty() || name.chars().count()>80 || fields.is_empty() || fields.len()>10 ||
+            fields.iter().any(|f| f.as_str().unwrap_or("").trim().is_empty()) {
+            return Err(Error::biz(400, "请填写模板名称和 1 至 10 个字段"));
+        }
+        let query = if id > 0 {
+            "UPDATE upstream_form_template SET name=$2, config=$3 WHERE shop_id=$1 AND id=$4 RETURNING id"
+        } else {
+            "INSERT INTO upstream_form_template(shop_id,name,config) VALUES ($1,$2,$3) RETURNING id"
+        };
+        let q = sqlx::query_scalar(query).bind(shop).bind(name).bind(&config);
+        let q = if id>0 { q.bind(id) } else { q };
+        q.fetch_one(&self.pool).await.map_err(map_err)
+    }
+
+    pub async fn delete_template(&self, shop: i32, id: i32) -> Result<()> {
+        sqlx::query("DELETE FROM upstream_form_template WHERE shop_id=$1 AND id=$2")
+            .bind(shop).bind(id).execute(&self.pool).await.map_err(map_err)?;
+        Ok(())
+    }
+
+    // 绑定引用采用带符号的内部键：正数为上游产品，负数为本店卡券组。
+    pub async fn local_supply(&self, product_id: i32, group_id: i32) -> Result<Option<UpstreamProduct>> {
+        let row: Option<(String, i64)> = sqlx::query_as(
+            "SELECT g.group_name, COUNT(c.card_id) FROM e_card_group g
+             JOIN product p ON p.product_id=$1 AND p.shop_id=g.shop_id AND p.product_type=3
+             LEFT JOIN e_card c ON c.group_id=g.group_id AND c.is_use=0
+             WHERE g.group_id=$2 AND g.is_use=1 GROUP BY g.group_id,g.group_name")
+            .bind(product_id).bind(group_id).fetch_optional(&self.pool).await.map_err(map_err)?;
+        Ok(row.map(|(name, count)| UpstreamProduct {
+            id: -group_id, name, upstream_product_id: group_id.to_string(),
+            stock: count as i32, enabled: 1, status: if count > 0 { 1 } else { 2 },
+            ..Default::default()
+        }))
+    }
+
+    pub async fn has_delivery_log(&self, item_id: i32) -> Result<bool> {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM upstream_order_log WHERE order_item_id=$1)")
+            .bind(item_id).fetch_one(&self.pool).await.map_err(map_err)
+    }
+
+    pub async fn route_buff(&self, id: i32, b: &ProductSourceBinding, p: &UpstreamProduct) -> Result<()> {
+        let changed = sqlx::query("UPDATE upstream_order_log SET binding_id=$2, source_id=$3,
+            upstream_product_id=$4, binding_snapshot=$5 WHERE id=$1 AND status IN ('purchasing','processing')")
+            .bind(id).bind(b.id).bind(p.source_id).bind(&p.upstream_product_id)
+            .bind(sqlx::types::Json(b)).execute(&self.pool).await.map_err(map_err)?;
+        if changed.rows_affected() != 1 { return Err(Error::biz(409, "履约状态已改变")); }
+        Ok(())
+    }
+
+    pub async fn route_log(&self, log_id: i32, binding: i32, p: &UpstreamProduct) -> Result<bool> {
+        let changed = sqlx::query("UPDATE upstream_order_log SET binding_id=$2, source_id=$3,
+            upstream_product_id=$4 WHERE id=$1 AND status='purchasing'")
+            .bind(log_id).bind(binding).bind(p.source_id).bind(&p.upstream_product_id)
+            .execute(&self.pool).await.map_err(map_err)?;
+        Ok(changed.rows_affected() == 1)
+    }
+
+    // 本地卡券和履约完成必须一起提交。整行库存不足时完全不取卡，允许改走下一来源。
+    pub async fn deliver_local(&self, log: &UpstreamOrderLog, group_id: i32, now: i64) -> Result<bool> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let ids: Vec<i32> = sqlx::query_scalar(
+            "SELECT card_id FROM e_card WHERE group_id=$1 AND is_use=0
+             ORDER BY card_id LIMIT $2 FOR UPDATE SKIP LOCKED")
+            .bind(group_id).bind(log.quantity).fetch_all(&mut *tx).await.map_err(map_err)?;
+        if ids.len() != log.quantity as usize { return Ok(false); }
+        sqlx::query("UPDATE e_card SET is_use=1, order_id=$1, order_item_id=$2, up_time=$3 WHERE card_id=ANY($4)")
+            .bind(log.local_order_id).bind(log.order_item_id).bind(now as i32).bind(&ids)
+            .execute(&mut *tx).await.map_err(map_err)?;
+        let result = sqlx::query("UPDATE upstream_order_log SET status='completed',update_time=$2
+            WHERE id=$1 AND status='purchasing'")
+            .bind(log.id).bind(now).execute(&mut *tx).await.map_err(map_err)?;
+        if result.rows_affected() != 1 { return Err(Error::biz(409, "履约状态已改变")); }
+        tx.commit().await.map_err(map_err)?;
+        Ok(true)
+    }
+
+    pub async fn refresh_supply_stock(&self, product_id: i32, sku_id: i32, stock: i32) -> Result<()> {
+        if sku_id > 0 {
+            self.update_sku_stock(sku_id, stock).await?;
+        } else {
+            sqlx::query("UPDATE product_sku s SET sku_stock=$2 WHERE s.product_id=$1 AND s.is_enabled=1
+                AND NOT EXISTS (SELECT 1 FROM product_source_binding b
+                WHERE b.product_id=$1 AND b.sku_id=s.sku_id AND b.enabled=1)")
+                .bind(product_id).bind(stock).execute(&self.pool).await.map_err(map_err)?;
+        }
+        sqlx::query("UPDATE product SET product_stock=COALESCE((SELECT LEAST(SUM(sku_stock),2147483647)::integer
+            FROM product_sku WHERE product_id=$1 AND is_enabled=1 HAVING COUNT(*)>0),$2)
+            WHERE product_id=$1")
+            .bind(product_id).bind(stock).execute(&self.pool).await.map_err(map_err)?;
+        Ok(())
+    }
+
     pub async fn list_bindings_by_product(
         &self,
         product_id: i32,
@@ -372,7 +482,7 @@ impl UpstreamSourceRepository {
 
     pub async fn list_bindings_by_sku(&self, sku_id: i32) -> Result<Option<ProductSourceBinding>> {
         sqlx::query_as::<_, ProductSourceBinding>(&format!(
-            "SELECT {BINDING_COLS} FROM product_source_binding WHERE sku_id = $1 AND enabled = 1"
+            "SELECT {BINDING_COLS} FROM product_source_binding WHERE sku_id = $1 AND enabled = 1 ORDER BY sort, id LIMIT 1"
         ))
         .bind(sku_id)
         .fetch_optional(&self.pool)
@@ -381,15 +491,14 @@ impl UpstreamSourceRepository {
     }
 
     /// 按 (商品, SKU) 精确查启用中的绑定（2026-12-09 双层改造）：
-    /// sku_id = 0 即商品级绑定；同一 (product_id, sku_id) 至多一条启用绑定
-    /// （保存路径校验保证），故 fetch_optional。
+    /// 同一层级按优先级取第一条。
     pub async fn list_bindings_by_product_sku(
         &self,
         product_id: i32,
         sku_id: i32,
     ) -> Result<Option<ProductSourceBinding>> {
         sqlx::query_as::<_, ProductSourceBinding>(&format!(
-            "SELECT {BINDING_COLS} FROM product_source_binding WHERE product_id = $1 AND sku_id = $2 AND enabled = 1"
+            "SELECT {BINDING_COLS} FROM product_source_binding WHERE product_id = $1 AND sku_id = $2 AND enabled = 1 ORDER BY sort, id LIMIT 1"
         ))
         .bind(product_id)
         .bind(sku_id)
@@ -419,6 +528,12 @@ impl UpstreamSourceRepository {
         .fetch_optional(&self.pool)
         .await
         .map_err(map_err)
+    }
+
+    pub async fn local_targets(&self, group: i32) -> Result<Vec<(i32, i32)>> {
+        sqlx::query_as("SELECT DISTINCT product_id,sku_id FROM product_source_binding
+            WHERE upstream_product_id=$1 AND enabled=1")
+            .bind(-group).fetch_all(&self.pool).await.map_err(map_err)
     }
 
     pub async fn list_all_bindings(&self) -> Result<Vec<ProductSourceBinding>> {
@@ -566,6 +681,7 @@ impl UpstreamSourceRepository {
         order_item_id: i32,
         user_id: i32,
         binding_id: i32,
+        binding: &ProductSourceBinding,
         source_id: i32,
         upstream_product_id: &str,
         fulfillment_type: &str,
@@ -576,17 +692,25 @@ impl UpstreamSourceRepository {
         now: i64,
     ) -> Result<i32> {
         let row: Option<(i32,)> = sqlx::query_as(
-            "INSERT INTO upstream_order_log (local_order_id, local_order_sn, order_item_id, user_id, binding_id, source_id, upstream_product_id, fulfillment_type, fulfillment_mode, quantity, currency, status, form_values, quota_total, add_time, update_time)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'usdt','awaiting_payment',$11::jsonb,$12,$13,$13)
+            "INSERT INTO upstream_order_log (local_order_id, local_order_sn, order_item_id, user_id, binding_id, source_id, upstream_product_id, fulfillment_type, fulfillment_mode, quantity, currency, status, form_values, quota_total, add_time, update_time, binding_snapshot)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'usdt','awaiting_payment',$11::jsonb,$12,$13,$13,$14)
              ON CONFLICT (local_order_id, order_item_id) DO NOTHING RETURNING id",
         )
         .bind(local_order_id).bind(local_order_sn).bind(order_item_id).bind(user_id)
         .bind(binding_id).bind(source_id).bind(upstream_product_id).bind(fulfillment_type)
-        .bind(fulfillment_mode).bind(quantity).bind(form_values).bind(quota_total).bind(now)
+        .bind(fulfillment_mode).bind(quantity).bind(form_values).bind(quota_total).bind(now).bind(sqlx::types::Json(binding))
         .fetch_optional(&mut **tx)
         .await
         .map_err(map_err)?;
         Ok(row.map(|r| r.0).unwrap_or(0))
+    }
+
+    pub async fn order_binding(&self, log: &UpstreamOrderLog) -> Result<Option<ProductSourceBinding>> {
+        let snapshot: Option<sqlx::types::Json<ProductSourceBinding>> =
+            sqlx::query_scalar("SELECT binding_snapshot FROM upstream_order_log WHERE id=$1")
+                .bind(log.id).fetch_one(&self.pool).await.map_err(map_err)?;
+        if let Some(b) = snapshot { return Ok(Some(b.0)); }
+        self.find_binding(log.binding_id).await
     }
 
     pub async fn find_log(&self, id: i32) -> Result<Option<UpstreamOrderLog>> {
@@ -857,9 +981,22 @@ impl UpstreamSourceRepository {
         Ok(())
     }
 
+    // 同一链接提交串行化，锁定后再次核对令牌，防止并发重置和超额提交。
+    pub async fn lock_link(&self, link: &UpstreamFulfillmentLink, now: i64) -> Result<sqlx::Transaction<'static, Postgres>> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        let row: Option<i32> = sqlx::query_scalar("SELECT id FROM upstream_fulfillment_link
+            WHERE id=$1 AND token_hash=$2 AND status=1 AND (expires_at=0 OR expires_at>=$3)
+            FOR UPDATE SKIP LOCKED")
+            .bind(link.id).bind(&link.token_hash).bind(now)
+            .fetch_optional(&mut *tx).await.map_err(map_err)?;
+        if row.is_none() { return Err(Error::biz(409, "链接已失效或正在提交，请刷新后重试")); }
+        Ok(tx)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub async fn insert_submission(
         &self,
+        tx: &mut sqlx::Transaction<'_, Postgres>,
         link_id: i32,
         order_log_id: i32,
         line_no: i32,
@@ -875,7 +1012,7 @@ impl UpstreamSourceRepository {
         )
         .bind(link_id).bind(order_log_id).bind(line_no).bind(form_values)
         .bind(orders_text).bind(quota_used).bind(batch_id).bind(now)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut **tx)
         .await
         .map_err(map_err)?;
         Ok(row.0)
@@ -897,11 +1034,12 @@ impl UpstreamSourceRepository {
     pub async fn list_submissions_by_batch(
         &self,
         batch_id: &str,
+        log_id: i32,
     ) -> Result<Vec<UpstreamFulfillmentSubmission>> {
         sqlx::query_as::<_, UpstreamFulfillmentSubmission>(&format!(
-            "SELECT {SUB_COLS} FROM upstream_fulfillment_submission WHERE batch_id = $1 ORDER BY line_no ASC"
+            "SELECT {SUB_COLS} FROM upstream_fulfillment_submission WHERE batch_id = $1 AND order_log_id=$2 ORDER BY line_no ASC"
         ))
-        .bind(batch_id)
+        .bind(batch_id).bind(log_id)
         .fetch_all(&self.pool)
         .await
         .map_err(map_err)

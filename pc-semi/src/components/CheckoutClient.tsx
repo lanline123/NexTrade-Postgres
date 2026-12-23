@@ -10,7 +10,6 @@ import {
   emptyFormValues,
   fetchUpstreamSpecs,
   findSoldOutSpecs,
-  isFormBlank,
   normalizeFormValues,
   parseFormSchema,
   validateUpstreamForm,
@@ -361,7 +360,7 @@ export default function CheckoutClient({
     return rows;
   }, [data, upstreamSpecsByProduct]);
 
-  /** 组装 upstreamForms：immediate 必填已校验；link 已填才带、留空不带（稍后凭链接填） */
+  /** 组装 upstreamForms：immediate 必填已校验；link 付款后填写 */
   const buildUpstreamForms = (): UpstreamFormEntry[] => {
     const entries: UpstreamFormEntry[] = [];
     upstreamCartRows.forEach(({ spec }) => {
@@ -369,7 +368,7 @@ export default function CheckoutClient({
       const schema = parseFormSchema(spec.formSchema);
       if (!schema) return;
       const values = upstreamFormValues[Number(spec.bindingId)];
-      if (spec.fulfillmentMode === 'link' && isFormBlank(values, schema)) return;
+      if (spec.fulfillmentMode === 'link') return;
       if (values) {
         entries.push({
           skuId: Number(spec.skuId),
@@ -706,14 +705,12 @@ export default function CheckoutClient({
       Toast.warning({ content: '请选择配送方式' });
       return;
     }
-    // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 留空合法、填了须合法）
+    // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 付款后填写）
     for (const { spec } of upstreamCartRows) {
-      if (spec.fulfillmentType !== 'buff') continue;
+      if (spec.fulfillmentType !== 'buff' || spec.fulfillmentMode === 'link') continue;
       const schema = parseFormSchema(spec.formSchema);
       if (!schema) continue;
-      const error = validateUpstreamForm(upstreamFormValues[Number(spec.bindingId)], schema, {
-        allowBlank: spec.fulfillmentMode === 'link',
-      });
+      const error = validateUpstreamForm(upstreamFormValues[Number(spec.bindingId)], schema);
       if (error) {
         Toast.warning({ content: `「${spec.displayName}」${error}` });
         return;
@@ -1153,14 +1150,14 @@ export default function CheckoutClient({
                     <div className="from" style={{ padding: '10px 0 4px' }}>
                       {isLink ? (
                         <p style={{ fontSize: 12, color: '#999', marginBottom: 8 }}>
-                          {t('可现在填写预置进履约链接页，也可留空，付款后凭订单详情的履约链接稍后再填。')}
+                          {schema.timing === 'after' ? t('付款后请在订单详情中填写。') : t('付款后将生成履约链接，也可在订单详情中打开。')}
                         </p>
                       ) : null}
-                      <UpstreamForm
+                      {!isLink && <UpstreamForm
                         schema={schema}
                         values={upstreamFormValues[bindingId] || emptyFormValues(schema)}
                         onChange={(next) => setUpstreamFormValues((prev) => ({ ...prev, [bindingId]: next }))}
-                      />
+                      />}
                     </div>
                   </div>
                 </div>

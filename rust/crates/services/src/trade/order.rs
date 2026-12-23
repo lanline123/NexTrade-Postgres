@@ -1530,7 +1530,7 @@ impl OrderService {
                     .bind(order_id)
                     .fetch_all(&mut *tx)
                     .await
-                    .unwrap_or_default();
+                    .map_err(|e| Error::Database(e.to_string()))?;
                     if !rows.is_empty() {
                         let upstream_svc =
                             crate::catalog::upstream_source::UpstreamSourceService::new(
@@ -2541,8 +2541,8 @@ child.order_id,
                 .find_by_order_item_id(item.item_id)
                 .await?;
             // 历史卡密订单可能未在支付回调里分配成功；查看详情时兜底分配一次
-            if cards.is_empty() && item.product_type == 3 {
-                let has_binding = upstream_svc
+            if order.pay_status == 2 && cards.is_empty() && item.product_type == 3 {
+                let has_binding = self.repos.catalog.upstream_source.has_delivery_log(item.item_id).await? || upstream_svc
                     .resolve_binding(item.product_id, item.sku_id)
                     .await
                     .ok()
@@ -2594,7 +2594,7 @@ child.order_id,
             vo.is_card_order = true;
         }
         // 纯卡密订单：卡券下发后直接进入“待收货”，无需物流发货
-        if has_card && !items.is_empty() && items.iter().all(|it| it.product_type == 3) {
+        if has_card && !items.is_empty() && items.iter().all(|it| it.product_type == 3) && vo.items.iter().all(|it| it["eCard"].as_array().is_some_and(|cards| !cards.is_empty())) {
             let now = utils::now_seconds() as i32;
             if self
                 .repos
@@ -3154,13 +3154,14 @@ child.order_id,
                 if it.product_type != 3 {
                     continue;
                 }
-                if upstream_svc
+                if self.repos.catalog.upstream_source.has_delivery_log(it.item_id).await.unwrap_or(true) || upstream_svc
                     .resolve_binding(it.product_id, it.sku_id)
                     .await
                     .ok()
                     .flatten()
                     .is_some()
                 {
+                    allocated_ok = false;
                     continue;
                 }
                 if let Ok(Some(prod)) = self.repos.catalog.product.find_by_id(it.product_id).await {

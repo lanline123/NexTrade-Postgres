@@ -20,6 +20,7 @@ export interface UpstreamFormField {
 export interface UpstreamFormSchema {
   fields: UpstreamFormField[];
   multiRow?: boolean;
+  timing?: 'before' | 'after' | 'link';
 }
 
 export interface UpstreamSpec {
@@ -59,7 +60,8 @@ export interface UpstreamDeliveryRow {
   items?: string[];
   errorZh?: string | null;
   /** link 模式行的履约链接（凭链接填单消耗额度） */
-  fulfillUrl?: string | null;
+  afterPayment?: boolean;
+    fulfillUrl?: string | null;
 }
 
 export interface FulfillSubmission {

@@ -372,6 +372,8 @@ export default function ProductIndex() {
         };
     }, [productId]);
 
+    const selectableSpecs = detail.skuList?.length ? upstreamSpecs.filter(spec => Number(spec.skuId) > 0) : upstreamSpecs;
+
     /** 选中上游规格：联动现有 skuId / 价格 / 库存状态（与现有 SKU 逻辑同口径） */
     const selectUpstreamSpec = (spec: UpstreamSpec) => {
         setSkuId(Number(spec.skuId));
@@ -1409,8 +1411,8 @@ export default function ProductIndex() {
                             {(isVortmallStyle || isOverseasStyle) ? pdSlot("spec") : null}
 
                             {/* 上游货源规格（我方新增）：有上游规格时渲染，选中联动价格/库存 */}
-                            {upstreamSpecs.length > 0 && (
-                                <UpstreamSpecSelector specs={upstreamSpecs} selectedSkuId={skuId} onSelect={selectUpstreamSpec} />
+                            {selectableSpecs.length > 0 && (
+                                <UpstreamSpecSelector specs={selectableSpecs} selectedSkuId={skuId} onSelect={selectUpstreamSpec} />
                             )}
 
                             {pdSlot("review")}

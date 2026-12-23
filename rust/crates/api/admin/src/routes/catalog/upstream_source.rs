@@ -27,6 +27,9 @@ use axum::{
     Json, Router,
 };
 use serde::Deserialize;
+use axum::Extension;
+use nextrade_security::web::AuthUser;
+use serde_json::Value;
 
 use nextrade_core::models::catalog::upstream_source::{
     BindingSaveDTO, BindingVO, IdDTO, OrderLogQuery, OrderLogVO, ProductTranslateDTO,
@@ -38,7 +41,10 @@ use nextrade_security::web::{ok, ApiResult};
 use crate::AdminState;
 
 /// 本域路由（去掉 `/adminapi` 前缀）。
-const ROUTE_TABLE: [(&str, &str, &str); 15] = [
+const ROUTE_TABLE: [(&str, &str, &str); 18] = [
+    ("GET", "/product/upstream/templates", "UpstreamSourceController.templates"),
+    ("POST", "/product/upstream/template/save", "UpstreamSourceController.saveTemplate"),
+    ("POST", "/product/upstream/template/del", "UpstreamSourceController.deleteTemplate"),
     ("GET", "/product/upstream/sources", "UpstreamSourceController.sources"),
     ("POST", "/product/upstream/source/save", "UpstreamSourceController.sourceSave"),
     ("POST", "/product/upstream/source/del", "UpstreamSourceController.sourceDel"),
@@ -81,6 +87,9 @@ pub struct ToggleDTO {
 pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
     Router::new()
+        .route("/product/upstream/templates", get(templates))
+        .route("/product/upstream/template/save", post(save_template))
+        .route("/product/upstream/template/del", post(delete_template))
         .route("/product/upstream/sources", get(sources))
         .route("/product/upstream/source/save", post(source_save))
         .route("/product/upstream/source/del", post(source_del))
@@ -208,4 +217,16 @@ async fn link_revoke(
 ) -> ApiResult<bool> {
     state.catalog.upstream_source.revoke_link(dto.id).await?;
     ok(true)
+}
+
+async fn templates(State(state): State<AdminState>, Extension(auth): Extension<AuthUser>) -> ApiResult<Vec<Value>> {
+    ok(state.repos.catalog.upstream_source.templates(auth.scoped_shop_id().unwrap_or(0)).await?)
+}
+
+async fn save_template(State(state): State<AdminState>, Extension(auth): Extension<AuthUser>, Json(dto): Json<Value>) -> ApiResult<i32> {
+    ok(state.repos.catalog.upstream_source.save_template(auth.scoped_shop_id().unwrap_or(0), dto).await?)
+}
+
+async fn delete_template(State(state): State<AdminState>, Extension(auth): Extension<AuthUser>, Json(dto): Json<IdDTO>) -> ApiResult<()> {
+    ok(state.repos.catalog.upstream_source.delete_template(auth.scoped_shop_id().unwrap_or(0), dto.id).await?)
 }

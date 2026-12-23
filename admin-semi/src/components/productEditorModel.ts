@@ -6,12 +6,14 @@ export interface UpstreamBindingRow {
   _key: string;
   skuKey?: string;
   changed?: boolean;
+  replaceSettings?: boolean;
   removed?: boolean;
   id?: number;
   skuId?: number;
   /** 绑定层级（2026-12-09 双层改造）：product 商品级 / sku SKU 级。 */
   scope: string;
   upstreamProductRef: number;
+  localGroupId?: number;
   upstreamName?: string;
   displayName: string;
   salePrice: number;
@@ -57,7 +59,8 @@ export function bindingFromApi(item: any, index: number): UpstreamBindingRow {
     id: item.id || undefined,
     skuId: item.skuId || undefined,
     scope: item.scope || (item.skuId ? 'sku' : 'product'),
-    upstreamProductRef: Number(item.upstreamProductRef),
+    upstreamProductRef: Number(item.upstreamProductRef || 0),
+    localGroupId: item.localGroupId || undefined,
     skuKey: item.skuId ? 'sku-' + item.skuId : undefined,
     upstreamName: item.upstreamName || '',
     displayName: item.displayName || '',
@@ -206,7 +209,7 @@ export function bindingPayload(row: UpstreamBindingRow) {
   const buff = row.fulfillmentType === 'buff';
   const parse = (value: string) => value.trim() ? JSON.parse(value) : undefined;
   return {
-    id: row.id, scope: row.scope, upstreamProductRef: row.upstreamProductRef,
+    id: row.id, scope: row.scope, upstreamProductRef: row.upstreamProductRef, localGroupId: row.localGroupId,
     displayName: row.displayName.trim(), salePrice: Number(row.salePrice), sort: row.sort,
     enabled: row.enabled, fulfillmentType: row.fulfillmentType, fulfillmentMode: row.fulfillmentMode,
     quotaField: row.quotaField.trim(), quotaPerUnit: row.quotaPerUnit, linkValidDays: row.linkValidDays,
@@ -245,10 +248,11 @@ export function validateProduct(v: Fields) {
   if (v.seoIdentification && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.seoIdentification)) errors.seoIdentification = 'SEO 标识仅支持小写字母、数字和中划线';
   if (hasSupply(v)) {
     const active = new Set<string>();
+    const sources = new Set<string>();
     for (const row of v.bindings as UpstreamBindingRow[]) {
       if (row.removed) continue;
       if (row.changed) {
-        if (!row.displayName.trim() || !(row.salePrice > 0)) errors.bindings = '请填写货源显示名和大于 0 的售价';
+        if (!row.displayName.trim() || !(row.salePrice > 0)) errors.bindings = '请填写规格名称及大于 0 的售价';
         if (row.fulfillmentType === 'buff' && row.fulfillmentMode === 'link' && (!row.quotaField.trim() || row.quotaPerUnit <= 0))
           errors.bindings = '请填写额度字段和大于 0 的每件额度';
         try { bindingPayload(row); } catch { errors.bindings = '货源履约配置的 JSON 格式有误'; }
@@ -260,7 +264,11 @@ export function validateProduct(v: Fields) {
       }
       const key = row.skuKey || 'product';
       const target = rows.find(r => r.key === key);
-      if (active.has(key)) errors.bindings = '同一商品或规格只能启用一个货源';
+      const source = key + ':' + (row.localGroupId ? 'local-' + row.localGroupId : row.upstreamProductRef);
+      if (sources.has(source)) errors.bindings = '同一规格不能重复选择同一来源';
+      sources.add(source);
+      if (row.localGroupId && row.fulfillmentType === 'buff') errors.bindings = '本地卡密仅支持自动发卡';
+      if (row.fulfillmentType === 'buff' && !row.formSchemaText) errors.bindings = '请选择填单模板';
       if (row.skuKey && !target) errors.bindings = '请先停用已删除或停用规格的货源';
       if (v.productType === 3 && (v.cardGroupId || (target ? target.cardGroupId : rows.some(r => r.cardGroupId))))
         errors.bindings = '卡券分组和上游货源不能同时发货，请检查商品及规格的分组';

@@ -125,6 +125,7 @@ impl ECardService {
             up_time: now,
         };
         let id = self.repos.catalog.e_card.insert(&row).await?;
+        super::upstream_source::UpstreamSourceService::new(self.repos.clone()).refresh_local_group(row.group_id).await;
         tracing::info!("创建电子卡券成功: id={id}, group_id={}", row.group_id);
         Ok(id)
     }
@@ -160,6 +161,8 @@ impl ECardService {
             .repos.catalog.e_card
             .update(card_id, &patch)
             .await?;
+        super::upstream_source::UpstreamSourceService::new(self.repos.clone()).refresh_local_group(existing.group_id).await;
+        if patch.group_id != existing.group_id { super::upstream_source::UpstreamSourceService::new(self.repos.clone()).refresh_local_group(patch.group_id).await; }
         tracing::info!("更新电子卡券: id={card_id}, affected={affected}");
         Ok(())
     }
@@ -182,6 +185,7 @@ impl ECardService {
         if let Err(e) = admin_log.record_current_log("admin", 0, &log_info).await {
             tracing::warn!("写管理操作日志失败: {e}");
         }
+        super::upstream_source::UpstreamSourceService::new(self.repos.clone()).refresh_local_group(existing.group_id).await;
         tracing::info!("删除电子卡券: id={card_id}, deleted={deleted}");
         Ok(())
     }

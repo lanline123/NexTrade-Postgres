@@ -268,17 +268,22 @@ impl ECardRepository {
         // PR #8 INV-5 防重：本订单行已分配的卡密先查存——已足量则直接
         // 返回既有分配，绝不二次取新卡（重复分配会双耗卡库存）；
         // 部分已分配（上次中途失败）时只补足差额。
-        let existing = self.find_by_order_item_id(order_item_id).await?;
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        sqlx::query("SELECT pg_advisory_xact_lock(9301, $1)").bind(order_item_id)
+            .execute(&mut *tx).await.map_err(map_err)?;
+        let existing = sqlx::query_as::<_, ECard>(&format!(
+            "{CARD_SELECT} WHERE order_item_id = $1 ORDER BY card_id ASC"
+        )).bind(order_item_id).fetch_all(&mut *tx).await.map_err(map_err)?;
         if (existing.len() as i32) >= count {
             return Ok(existing.into_iter().take(count.max(0) as usize).collect());
         }
         let remaining = count - existing.len() as i32;
         let cards: Vec<ECard> = sqlx::query_as(
-            "SELECT card_id, group_id, card_number, card_pwd, is_use, order_id, order_item_id, add_time, up_time FROM e_card WHERE group_id = $1 AND is_use = 0 LIMIT $2",
+            "SELECT card_id, group_id, card_number, card_pwd, is_use, order_id, order_item_id, add_time, up_time FROM e_card WHERE group_id = $1 AND is_use = 0 ORDER BY card_id LIMIT $2 FOR UPDATE SKIP LOCKED",
         )
         .bind(group_id)
         .bind(remaining)
-        .fetch_all(&self.pool)
+        .fetch_all(&mut *tx)
         .await
         .map_err(map_err)?;
 
@@ -295,7 +300,7 @@ impl ECardRepository {
             .bind(order_item_id)
             .bind(now)
             .bind(c.card_id)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await
             .map_err(map_err)?;
         }
@@ -303,6 +308,7 @@ impl ECardRepository {
         // 返回全量（既有分配 + 本次新分配），与足量查存分支口径一致。
         let mut all = existing;
         all.extend(cards);
+        tx.commit().await.map_err(map_err)?;
         Ok(all)
     }
 }

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button, Input, InputNumber, Popconfirm, Radio, RadioGroup, Select, Space, Switch, Toast } from '@douyinfe/semi-ui';
-import { apiGet } from '../api';
+
 import { useI18n } from '../i18n';
 import { enabledSkus, newSku, summary, type Fields, type UpstreamBindingRow } from './productEditorModel';
 
@@ -10,18 +10,6 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
   /** 卡密商品（类型 3）SKU 级卡券组（2026-12-09 下沉）：选项来自卡券组列表端点。 */
   const isCard = Number(values.productType || 0) === 3;
   const booking = [5, 6].includes(Number(values.productType));
-  const [cardGroups, setCardGroups] = useState<Array<{ groupId: number; groupName: string }>>([]);
-  useEffect(() => {
-    if (!isCard) return;
-    apiGet<any>('/product/eCardGroup/list', { page: 1, size: 200 })
-      .then((result) => {
-        const records = Array.isArray(result) ? result : result?.records || [];
-        setCardGroups(
-          records.filter((g: any) => Number(g.isUse) === 1).map((g: any) => ({ groupId: Number(g.groupId), groupName: g.groupName || '' })),
-        );
-      })
-      .catch(() => undefined);
-  }, [isCard]);
   const rows: Fields[] = values.skuRows;
   const [batch, setBatch] = useState<Fields>({});
   const [expanded, setExpanded] = useState('');
@@ -30,7 +18,7 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
   const preferred = active.find(r => r.isDefault) || active[0];
   const setRows = (skuRows: Fields[]) => {
     const bindings = values.bindings.map((b: UpstreamBindingRow) => {
-      if (!b.enabled || b.removed || !b.skuKey) return b;
+      if (b.removed || !b.skuKey) return b;
       const before = rows.find(r => r.key === b.skuKey);
       const after = skuRows.find(r => r.key === b.skuKey);
       if (!before || !after) return b;
@@ -118,7 +106,7 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
               <Input value={row.skuValue} placeholder={t('如 红色 / 大号')} onChange={skuValue => update(row, { skuValue })} />
               <InputNumber value={row.skuPrice} min={0} precision={2} disabled={!!row.isInquiry || !!values.isInquiry}
                 onChange={skuPrice => update(row, { skuPrice })} />
-              <InputNumber value={row.skuStock} disabled={booking || (isCard && !row.cardGroupId && !linked && !values.cardGroupId)}
+              <InputNumber value={row.skuStock} disabled={booking || linked || isCard}
                 min={0} precision={0} onChange={skuStock => update(row, { skuStock })} />
               <Input value={row.skuSn || ''} placeholder={t('自动生成')} onChange={skuSn => update(row, { skuSn })} />
               <Switch size="small" checked={!!row.isEnabled} onChange={v => update(row, { isEnabled: +v, isDefault: v ? row.isDefault : 0 })} />
@@ -130,6 +118,16 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
                 </Popconfirm>
               </Space>
             </div>
+            {[2, 3].includes(values.productType) && <div className="pe-source-action">
+              <Button size="small" theme="borderless" onClick={() => {
+                patch({ supplyTarget: row.key });
+                requestAnimationFrame(() => document.querySelector('[data-field="bindings"]')?.scrollIntoView({ block: 'center' }));
+              }}>{t('配置货源与交付')}</Button>
+              <span className="pe-muted">{row.cardGroupId ? t('本地卡密') : linked ?
+                values.bindings.filter((b: UpstreamBindingRow) => b.skuKey === row.key && b.enabled && !b.removed)
+                  .sort((a: UpstreamBindingRow, b: UpstreamBindingRow) => a.sort - b.sort)
+                  .map((b: UpstreamBindingRow) => b.upstreamName || b.displayName).join(' → ') : t('使用商品默认设置')}</span>
+            </div>}
             {expanded === row.key && <div className="pe-sku-extra">
               {['marketPrice', 'costPrice'].map(key => <label key={key}>{t(labels[key])}
                 <InputNumber min={0} precision={2} value={row[key]} onChange={v => update(row, { [key]: v })} /></label>)}
@@ -139,9 +137,6 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
                 <label>{t('重量 (kg)')}<InputNumber value={row.skuWeight ?? ''} min={0} precision={3} onChange={skuWeight => update(row, { skuWeight })} /></label>
                 <label>{t('体积 (m³)')}<InputNumber value={row.skuVolume ?? ''} min={0} precision={5} onChange={skuVolume => update(row, { skuVolume })} /></label>
               </>}
-              {isCard && <label>{t('卡券组')}<Select filter showClear value={row.cardGroupId || undefined} placeholder={t('使用商品分组')}
-                optionList={cardGroups.map(g => ({ label: g.groupName, value: g.groupId }))}
-                onChange={v => update(row, { cardGroupId: Number(v || 0) })} /></label>}
             </div>}
           </div>;
         })}

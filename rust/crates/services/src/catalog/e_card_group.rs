@@ -238,6 +238,7 @@ impl ECardGroupService {
             .e_card_group
             .insert_e_cards(group_id, &cards, now)
             .await?;
+        super::upstream_source::UpstreamSourceService::new(self.repos.clone()).refresh_local_group(group_id).await;
         tracing::info!("电子卡券批量导入成功: group_id={group_id}, count={count}");
         Ok(())
     }

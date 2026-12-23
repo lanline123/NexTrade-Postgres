@@ -1,5 +1,5 @@
 import { View, Text } from "@tarojs/components";
-import type { UpstreamSpec } from "@/api/upstream";
+import { parseFormSchema, type UpstreamSpec } from "@/api/upstream";
 import { t } from "@/utils/i18n";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import "./UpstreamSpecSelector.scss";
@@ -55,7 +55,7 @@ export default function UpstreamSpecSelector({
                         {t("库存")} {Number(selected.stock)} {t("件")}
                         {selected.fulfillmentType === "buff"
                             ? selected.fulfillmentMode === "link"
-                                ? ` · ${t("下单后凭履约链接填单")}`
+                                ? ` · ${parseFormSchema(selected.formSchema)?.timing === "after" ? t("付款后在订单中填写") : t("付款后凭履约链接填写")}`
                                 : ` · ${t("下单时需填写履约表单")}`
                             : ` · ${t("付款后自动交付")}`}
                     </Text>

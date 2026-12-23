@@ -357,6 +357,7 @@ pub struct BindingSaveDTO {
     pub sku_id: Option<i32>,
     /// 本地 upstream_product.id。
     pub upstream_product_ref: i32,
+    pub local_group_id: Option<i32>,
     pub display_name: String,
     pub sale_price: Decimal,
     pub sort: Option<i32>,
@@ -382,6 +383,7 @@ pub struct BindingVO {
     /// 绑定层级：`product`（sku_id = 0）/ `sku`（2026-12-09 双层改造）。
     pub scope: String,
     pub upstream_product_ref: i32,
+    pub local_group_id: Option<i32>,
     pub upstream_name: String,
     pub display_name: String,
     pub sale_price: Decimal,
@@ -482,6 +484,7 @@ pub struct DeliveryVO {
     pub error_zh: String,
     /// link 模式履约链接（仅订单本人接口返回）。
     pub fulfill_url: String,
+    pub after_payment: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

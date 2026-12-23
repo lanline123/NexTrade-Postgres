@@ -31,55 +31,6 @@ interface ProductFormDrawerProps {
   onCancel: () => void;
   onSaved: () => void;
 }
-function CardGroupField({ formApi, values }: { formApi: any; values: Record<string, any> }) {
-  const { t } = useI18n();
-  const [groups, setGroups] = useState<Option[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError('');
-    const load = async () => {
-      const options: Option[] = [];
-      let offset = 0;
-      for (let page = 1; alive; page++) {
-        const result = await apiGet<{ records: { groupId: number; groupName: string; isUse: number }[]; total: number }>(
-          '/product/eCardGroup/list', { page, size: 100 },
-        );
-        const rows = result.records || [];
-        for (const row of rows) {
-          if (Number(row.isUse) === 1) options.push({ id: row.groupId, name: row.groupName });
-        }
-        offset += rows.length;
-        if (!rows.length || offset >= result.total || !result.total) break;
-      }
-      if (alive) setGroups(options);
-    };
-    load().catch(err => { if (alive) setError(err.message || t('加载失败')); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [reload, t]);
-  const upstream = values.cardGroupId === 0;
-  return <Space vertical align="start">
-    <Space>
-      <Select filter loading={loading} style={{ width: 320 }} placeholder={t('请选择电子卡券分组')}
-        className="product-card-group" aria-label={t('电子卡券分组')}
-        value={values.cardGroupId}
-        optionList={[...groups.map(g => ({ value: g.id, label: g.name })),
-          { value: 0, label: t(Number(values.skuType) === 2 ? '使用上游货源或规格独立分组' : '使用上游货源') }]}
-        onSelect={id => formApi.setValue('cardGroupId', Number(id))} />
-      <Button type="tertiary" disabled={loading} onClick={() => setReload(n => n + 1)}>{t('刷新')}</Button>
-    </Space>
-    {error && <Text type="danger">{error}</Text>}
-    {!loading && !error && !groups.length && !upstream && <Text type="warning">{t('暂无本地分组，可选择上游货源，或在电子卡券管理中创建分组。')}</Text>}
-    <Text type="tertiary" size="small">{upstream
-      ? t('上架前，请确保每个规格都有发卡来源。')
-      : t('库存按分组内未使用的卡券数量计算，无需物流配送。')}</Text>
-  </Space>;
-}
-
 type Entry = { label: string; value: number };
 function useOptions() {
   const [options, setOptions] = useState<Record<string, Entry[]>>({});
@@ -170,7 +121,7 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
     if (['productDesc', 'virtualSample'].includes(key) && !v[key] && value === '<p><br></p>') return;
     if (key === 'productPrice' && hasSupply(v)) {
       patch({ productPrice: value, bindings: v.bindings.map((b: UpstreamBindingRow) =>
-        b.enabled && !b.removed && b.scope === 'product' ? { ...b, salePrice: Number(value), changed: true } : b) });
+        !b.removed && b.scope === 'product' ? { ...b, salePrice: Number(value), changed: true } : b) });
       return;
     }
     patch({ [key]: value });
@@ -266,8 +217,8 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
   section('basic', '基本信息', <>
     {!productId && field('type', '商品类型', <ProductTypeSelector value={type} onChange={next => {
       if (next === type) return;
-      const change = () => patch({ productType: next, giftCardGroupsId: undefined, cardGroupId: undefined,
-        skuType: [7, 8].includes(next) ? 1 : v.skuType, bindings: [],
+      const change = () => patch({ productType: next, giftCardGroupsId: undefined, cardGroupId: 0,
+        skuType: [7, 8].includes(next) || !v.skuRows.some((r: Fields) => !r.fromPicker) ? 1 : v.skuType, bindings: [], supplyTarget: undefined,
         skuRows: v.skuRows.filter((r: Fields) => !r.fromPicker).map((r: Fields) => ({ ...r, cardGroupId: 0 })) });
       if (v.bindings.length) Modal.confirm({ title: t('切换类型将移除待绑定的货源及其生成的规格，继续吗？'), onOk: change });
       else change();
@@ -305,12 +256,7 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
     {field('brief', '商品描述', <TextArea rows={2} placeholder={t('简要说明商品卖点')} value={v.productBrief} onChange={value => set('productBrief', value)} />, 3)}
   </>);
 
-  if (hasSupply(v)) section('supply', '上游货源', <>
-    {type === 3 && field('cardGroupId', '电子卡券分组', <CardGroupField {...ctx} />, 3, true)}
-    {field('bindings', '', <ProductSupply values={v} patch={patch} />, 3)}
-  </>, '随商品一起保存');
-
-  section('price', '规格与价格', <>
+  section('price', hasSupply(v) ? '规格与交付' : '规格与价格', <>
     {(![7, 8].includes(type) || v.skuRows.length > 0) && field('sku', '', <ProductSkus values={v} patch={patch} />, 3)}
     {single && <>
       {number('productPrice', '销售价', 2, !!v.isInquiry)}
@@ -318,6 +264,7 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
       {number('costPrice', '成本价', 2)}
       {![3, 5, 6].includes(type) && number('productStock', '库存')}
     </>}
+    {hasSupply(v) && field('bindings', '', <ProductSupply values={v} patch={patch} />, 3)}
     {number('minBuyCount', '起售量', 0, false, '0 或 1 表示不限')}
     {number('limitNumber', '限购数量', 0, false, '0 表示不限')}
     {field('priceMode', '', <Space wrap spacing={24}>
@@ -453,7 +400,7 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
           <nav aria-label={t('商品编辑导航')}>
             {sections.map((s, i) => <button key={s.id} type="button" aria-current={active === s.id ? 'location' : undefined} onClick={() => jump(s.id)}>
               <span>{String(i + 1).padStart(2, '0')}</span>{t(s.title)}
-              {s.id === 'supply' && <small>{v.bindings.filter((b: UpstreamBindingRow) => b.enabled && !b.removed).length}</small>}
+              {s.id === 'price' && hasSupply(v) && <small>{v.bindings.filter((b: UpstreamBindingRow) => b.enabled && !b.removed).length}</small>}
             </button>)}
           </nav>
         </aside>

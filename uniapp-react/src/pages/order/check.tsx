@@ -11,7 +11,6 @@ import {
     emptyFormValues,
     findSoldOutSpecs,
     getUpstreamSpecs,
-    isFormBlank,
     normalizeFormValues,
     parseFormSchema,
     validateUpstreamForm,
@@ -479,7 +478,7 @@ export default function Check() {
         }
     };
 
-    /** 组装 upstreamForms：immediate 必填已校验；link 已填才带、留空不带（稍后凭链接填） */
+    /** 组装 upstreamForms：immediate 必填已校验；link 付款后填写 */
     const buildUpstreamForms = (): Array<{ skuId: number; bindingId: number; values: UpstreamFormValues }> => {
         const entries: Array<{ skuId: number; bindingId: number; values: UpstreamFormValues }> = [];
         upstreamCartRows().forEach(({ spec }) => {
@@ -487,7 +486,7 @@ export default function Check() {
             const schema = parseFormSchema(spec.formSchema);
             if (!schema) return;
             const values = upstreamFormValuesRef.current[Number(spec.bindingId)];
-            if (spec.fulfillmentMode === "link" && isFormBlank(values, schema)) return;
+            if (spec.fulfillmentMode === "link") return;
             if (values) {
                 entries.push({
                     skuId: Number(spec.skuId),
@@ -1369,14 +1368,12 @@ export default function Check() {
             });
         }
 
-        // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 留空合法、填了须合法）
+        // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 付款后填写）
         for (const { spec } of upstreamCartRows()) {
-            if (spec.fulfillmentType !== "buff") continue;
+            if (spec.fulfillmentType !== "buff" || spec.fulfillmentMode === "link") continue;
             const schema = parseFormSchema(spec.formSchema);
             if (!schema) continue;
-            const error = validateUpstreamForm(upstreamFormValuesRef.current[Number(spec.bindingId)], schema, {
-                allowBlank: spec.fulfillmentMode === "link"
-            });
+            const error = validateUpstreamForm(upstreamFormValuesRef.current[Number(spec.bindingId)], schema);
             if (error) {
                 return Taro.showToast({ title: `「${spec.displayName}」${error}`, icon: "none" });
             }
@@ -1889,17 +1886,17 @@ export default function Check() {
                             </Text>
                             {isLink ? (
                                 <Text className="um-inline-031fad86" >
-                                    {t("可现在填写预置进履约链接页，也可留空，付款后凭订单详情的履约链接稍后再填。")}
+                                    {schema.timing === "after" ? t("付款后请在订单详情中填写。") : t("付款后将生成履约链接，也可在订单详情中打开。")}
                                 </Text>
                             ) : null}
-                            <UpstreamForm
+                            {!isLink && <UpstreamForm
                                 schema={schema}
                                 values={upstreamFormValuesRef.current[bindingId] || emptyFormValues(schema)}
                                 onChange={(next) => {
                                     upstreamFormValuesRef.current[bindingId] = next;
                                     rerender();
                                 }}
-                            />
+                            />}
                         </View>
                     );
                 })}

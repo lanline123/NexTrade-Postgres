@@ -41,7 +41,13 @@ export async function saveProduct(v: Fields, productId?: number): Promise<SavedP
       }
     },
   });
-  // 同一目标最多有一个启用的绑定，先释放旧绑定。
+  // 同一规格切换模板时先停用待替换的旧配置，避免新旧表单同时生效。
+  for (const b of changes) {
+    if (!b.id || b.removed || !b.enabled || !b.replaceSettings) continue;
+    steps.push({ label: b.displayName, run: () => apiPost('/product/upstream/binding/save', {
+      ...bindingPayload(b), productId: id, skuId: b.skuId, enabled: false,
+    }) });
+  }
   changes.sort((a, b) => Number(a.enabled && !a.removed) - Number(b.enabled && !b.removed));
   for (const b of changes) steps.push({
     label: b.displayName,

@@ -343,3 +343,40 @@
   .pe-footer { justify-content: end; }
   .pe-footer > div:first-child:not(:empty) { flex-basis: 100%; }
 }
+
+.pe-source-action, .pe-targets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.pe-supply {
+  border-top: 1px solid var(--semi-color-border);
+  padding-top: 16px;
+}
+
+.pe-route {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24px auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.pe-route > span:first-child {
+  text-align: center;
+  line-height: 24px;
+  border-radius: 50%;
+  color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+}
+
+@media (max-width: 650px) {
+  .pe-route { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
+  .pe-route > :last-child { grid-column: 2 / -1; }
+}

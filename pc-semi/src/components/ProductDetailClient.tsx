@@ -8,7 +8,7 @@ import { IconCart, IconCreditCard } from '@douyinfe/semi-icons';
 import type { ProductDetailResponse } from '@/lib/api';
 import { addToCart } from '@/lib/api';
 import { apiGet, apiPost } from '@/lib/client-api';
-import { fetchUpstreamSpecs, type UpstreamSpec } from '@/lib/upstream';
+import { parseFormSchema, fetchUpstreamSpecs, type UpstreamSpec } from '@/lib/upstream';
 import { formatDisplayPrice, formatPrice, splitDisplayPrice } from '@/lib/currency';
 import { resolveInquiryState, skuIsInquiry } from '@/lib/inquiry';
 import { defaultGrouponTier, grouponTierByNum, matchGrouponDetailRow, resolveGrouponTiers } from '@/lib/groupon-tiers';
@@ -541,10 +541,12 @@ export default function ProductDetailClient({
     }
   };
 
+  const selectableSpecs = skuList.length ? upstreamSpecs.filter(spec => Number(spec.skuId) > 0) : upstreamSpecs;
+
   /** 上游规格到达且尚无选择时，默认选中第一个有货规格 */
   useEffect(() => {
     if (!upstreamSpecs.length || skuId || selectedSku) return;
-    const first = upstreamSpecs.find((spec) => spec.status === 1 && Number(spec.stock) > 0) || upstreamSpecs[0];
+    const first = selectableSpecs.find((spec) => spec.status === 1 && Number(spec.stock) > 0) || selectableSpecs[0];
     if (first && Number(first.stock) > 0 && first.status !== 3) selectUpstreamSpec(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [upstreamSpecs]);
@@ -1772,7 +1774,7 @@ export default function ProductDetailClient({
         <div className="sku-item flex align-start">
           <div className="tit">{t('规格')}：</div>
           <div className="sku-tag flex-wrap">
-            {upstreamSpecs.map((spec) => {
+            {selectableSpecs.map((spec) => {
               const active = selectedUpstreamSpec?.bindingId === spec.bindingId;
               const soldOut = Number(spec.stock) <= 0 || spec.status !== 1;
               return (
@@ -1801,7 +1803,7 @@ export default function ProductDetailClient({
             {t('库存')} {Number(selectedUpstreamSpec.stock)} {t('件')}
             {selectedUpstreamSpec.fulfillmentType === 'buff'
               ? selectedUpstreamSpec.fulfillmentMode === 'link'
-                ? ` · ${t('下单后凭履约链接填单')}`
+                ? ` · ${parseFormSchema(selectedUpstreamSpec.formSchema)?.timing === 'after' ? t('付款后在订单中填写') : t('付款后凭履约链接填写')}`
                 : ` · ${t('下单时需填写履约表单')}`
               : ` · ${t('付款后自动交付')}`}
           </div>
@@ -2385,7 +2387,8 @@ export default function ProductDetailClient({
     attrs,
     b2bTab,
     extraAttrBlock,
-    sku: upstreamSpecs.length ? upstreamSkuBlock : sku,
+    sku: upstreamSpecs.length && (!skuList.length || skuList.every(row =>
+      upstreamSpecs.some(spec => Number(spec.skuId) === Number(row.skuId)))) ? upstreamSkuBlock : sku,
     wholesale,
     qty: qtyBlock,
     actions,

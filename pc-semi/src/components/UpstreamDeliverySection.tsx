@@ -153,7 +153,9 @@ export default function UpstreamDeliverySection({ orderId }: { orderId: number }
 
               {kind === 'done' && row.resultText ? <div style={{ whiteSpace: 'pre-wrap' }}>{row.resultText}</div> : null}
 
-              {row.fulfillUrl ? (
+              {row.afterPayment && row.fulfillUrl ? (
+                <a href={row.fulfillUrl}>{t('填写履约信息')}</a>
+              ) : row.fulfillUrl ? (
                 <div style={{ marginTop: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <a

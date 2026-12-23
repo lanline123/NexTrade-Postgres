@@ -20,6 +20,7 @@ export interface UpstreamFormField {
 export interface UpstreamFormSchema {
     fields: UpstreamFormField[];
     multiRow?: boolean;
+  timing?: 'before' | 'after' | 'link';
 }
 
 export interface UpstreamSpec {
@@ -49,6 +50,7 @@ export interface UpstreamDeliveryRow {
     resultText?: string | null;
     items?: string[];
     errorZh?: string | null;
+    afterPayment?: boolean;
     fulfillUrl?: string | null;
 }
 

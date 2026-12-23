@@ -72,7 +72,11 @@ export default function UpstreamDelivery({ orderId }: { orderId: number }) {
                               ))
                             : null}
                         {kind === "done" && row.resultText ? <Text className="upstream-delivery__result">{row.resultText}</Text> : null}
-                        {row.fulfillUrl ? (
+                        {row.afterPayment && row.fulfillUrl ? (
+                            <Text className="upstream-delivery__copy" onClick={() => row.fulfillUrl && openLink(row.fulfillUrl)}>
+                                {t("填写履约信息")}
+                            </Text>
+                        ) : row.fulfillUrl ? (
                             <View className="upstream-delivery__linkbox">
                                 <View className="upstream-delivery__linkrow">
                                     <Text className="upstream-delivery__link">

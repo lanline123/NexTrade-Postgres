@@ -18,7 +18,6 @@ use rust_decimal::Decimal;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use nextrade_common::utils;
 use nextrade_core::models::catalog::upstream_source::*;
 use nextrade_core::types::{PageQuery, PageResult};
 use nextrade_core::{Error, Result};
@@ -468,9 +467,8 @@ impl UpstreamSourceService {
         // 回写绑定 SKU 库存（失效=0）。
         for b in self.repo().list_all_bindings().await.unwrap_or_default() {
             if let Ok(Some(p)) = self.repo().find_product(b.upstream_product_id).await {
-                if p.source_id == id && b.sku_id > 0 {
-                    let stock = if p.status == UP_INVALID { 0 } else { p.stock };
-                    let _ = self.repo().update_sku_stock(b.sku_id, stock).await;
+                if p.source_id == id {
+                    let _ = self.refresh_chain(b.product_id, b.sku_id).await;
                 }
             }
         }
@@ -565,7 +563,8 @@ impl UpstreamSourceService {
             product_id: b.product_id,
             sku_id: b.sku_id,
             scope: binding_scope(b).to_string(),
-            upstream_product_ref: b.upstream_product_id,
+            upstream_product_ref: b.upstream_product_id.max(0),
+            local_group_id: (b.upstream_product_id < 0).then(|| -b.upstream_product_id),
             upstream_name: p.name.clone(),
             display_name: b.display_name.clone(),
             sale_price: b.sale_price,
@@ -588,26 +587,68 @@ impl UpstreamSourceService {
     pub async fn list_bindings(&self, product_id: i32) -> Result<Vec<BindingVO>> {
         let mut out = Vec::new();
         for b in self.repo().list_bindings_by_product(product_id).await? {
-            if let Some(p) = self.repo().find_product(b.upstream_product_id).await? {
-                out.push(Self::binding_vo(&b, &p));
-            }
+            let p = self.supply(&b).await?.unwrap_or_else(|| UpstreamProduct {
+                name: "来源不可用".into(), ..Default::default()
+            });
+            out.push(Self::binding_vo(&b, &p));
         }
         Ok(out)
     }
 
-    /// SKU 是否仍与绑定镜像同步（名称+售价与绑定旧值逐字一致）：
-    /// 绑定自建 SKU 恒满足；商家自有 SKU 被绑定引用后若改过价/名即脱镜。
-    /// 更新/删除绑定时只许动仍镜像的 SKU，避免误伤商家自有规格。
-    async fn sku_mirrors_binding(&self, b: &ProductSourceBinding) -> bool {
-        if b.sku_id <= 0 {
-            return false;
+    async fn supply(&self, b: &ProductSourceBinding) -> Result<Option<UpstreamProduct>> {
+        if b.upstream_product_id < 0 {
+            return self.repo().local_supply(b.product_id, -b.upstream_product_id).await;
         }
-        match self.repos.catalog.product_manage.find_sku(b.sku_id).await {
-            Ok(Some(sku)) => {
-                sku.sku_value == b.display_name && sku.sku_price == Some(b.sale_price)
+        let mut p = self.repo().find_product(b.upstream_product_id).await?;
+        if let Some(item) = &mut p {
+            if !self.repo().find_source(item.source_id).await?.is_some_and(|s| s.enabled == 1) {
+                item.enabled = 0;
             }
-            _ => false,
         }
+        Ok(p)
+    }
+
+    // 每个规格独立排序；仅完全没有规格级来源时继承商品默认组。一次购买不能跨来源拼库存。
+    async fn chain(&self, product_id: i32, sku_id: i32) -> Result<Vec<ProductSourceBinding>> {
+        let mut rows = self.repo().list_bindings_by_product(product_id).await?;
+        let exact = rows.iter().any(|b| b.enabled == 1 && b.sku_id == sku_id);
+        let target = if exact { sku_id } else { 0 };
+        rows.retain(|b| b.enabled == 1 && b.sku_id == target);
+        Ok(rows)
+    }
+
+    async fn capacity(&self, head: &ProductSourceBinding, live: bool) -> Result<i32> {
+        let mut max = 0;
+        let mut cache = HashMap::new();
+        for b in self.chain(head.product_id, head.sku_id).await? {
+            let Some(p) = self.supply(&b).await? else { continue };
+            if p.enabled != 1 { continue; }
+            let stock = if live && p.id > 0 && b.fulfillment_type == FULFILL_STOCK {
+                self.stock_check_binding(&b, &mut cache).await?.map_or(0, |v| v.stock)
+            } else if p.status == UP_INVALID { 0 } else { p.stock };
+            max = max.max(stock);
+        }
+        Ok(max)
+    }
+
+    pub(crate) async fn refresh_local_group(&self, group: i32) {
+        if group <= 0 { return; }
+        match self.repo().local_targets(group).await {
+            Ok(targets) => for (pid, sid) in targets {
+                if let Err(e) = self.refresh_chain(pid, sid).await {
+                    tracing::warn!("刷新卡券库存失败 product={pid} sku={sid}: {e}");
+                }
+            },
+            Err(e) => tracing::warn!("查询卡券关联商品失败 group={group}: {e}"),
+        }
+    }
+
+    async fn refresh_chain(&self, pid: i32, sid: i32) -> Result<()> {
+        if let Some(b) = self.chain(pid, sid).await?.first() {
+            let stock = self.capacity(b, false).await?;
+            self.repo().refresh_supply_stock(pid, sid, stock).await?;
+        }
+        Ok(())
     }
 
     /// 有效卡券组（双层口径，2026-12-09）：SKU 级组 > 0 用之，否则回落
@@ -654,11 +695,14 @@ impl UpstreamSourceService {
         if dto.sale_price <= Decimal::ZERO {
             return Err(Error::biz(400, MSG_SALE_PRICE_POSITIVE));
         }
-        let upstream = self
-            .repo()
-            .find_product(dto.upstream_product_ref)
-            .await?
-            .ok_or_else(|| Error::biz(404, MSG_UPSTREAM_PRODUCT_NOT_FOUND))?;
+        let upstream = if let Some(group) = dto.local_group_id.filter(|g| *g > 0) {
+            if dto.fulfillment_type != FULFILL_STOCK {
+                return Err(Error::biz(400, "本地卡密仅支持自动发卡"));
+            }
+            self.repo().local_supply(dto.product_id, group).await?
+        } else {
+            self.repo().find_product(dto.upstream_product_ref).await?
+        }.ok_or_else(|| Error::biz(404, "货源不存在或卡券组不可用"))?;
         // 商品须存在（SKU 挂靠）。
         self.repos
             .catalog
@@ -731,6 +775,9 @@ impl UpstreamSourceService {
         }
         let mut legacy_new_sku = false;
         let target_sku_id = if let Some(b) = &existing {
+            if b.product_id != dto.product_id || b.upstream_product_id != upstream.id {
+                return Err(Error::biz(400, "不能修改绑定所属商品或来源"));
+            }
             b.sku_id
         } else {
             match dto.scope.as_deref() {
@@ -759,13 +806,16 @@ impl UpstreamSourceService {
         // —— 判重 + 互斥（仅启用中的绑定参与；停用保存是解除冲突的路径）——
         if enabled == 1 {
             if !legacy_new_sku {
-                if let Some(dup) = self
-                    .repo()
-                    .list_bindings_by_product_sku(dto.product_id, target_sku_id)
-                    .await?
-                {
-                    if existing.as_ref().map_or(true, |b| b.id != dup.id) {
-                        return Err(Error::biz(400, MSG_BINDING_DUPLICATE));
+                for other in self.repo().list_bindings_by_product(dto.product_id).await? {
+                    if other.enabled != 1 || other.sku_id != target_sku_id || Some(other.id) == dto.id { continue; }
+                    if other.upstream_product_id == upstream.id {
+                        return Err(Error::biz(400, "该规格已添加此来源"));
+                    }
+                    if other.fulfillment_type != ftype || other.fulfillment_mode != fmode ||
+                        (ftype == FULFILL_BUFF && (serde_json::from_str::<Value>(&other.form_schema).ok().as_ref() != Some(&form_schema)
+                        || other.quota_field != quota_field || other.quota_per_unit != quota_per_unit
+                        || other.link_valid_days != link_valid_days)) {
+                        return Err(Error::biz(400, "同规格备用货源须使用相同交付方式、表单及额度"));
                     }
                 }
             }
@@ -807,14 +857,7 @@ impl UpstreamSourceService {
                         now,
                     )
                     .await?;
-                // 仅绑定自建（仍镜像）的 SKU 随绑定同步名称/售价/库存；
-                // 引用商家自有 SKU 的绑定不动该 SKU 本身。
-                if existing.sku_id > 0 && self.sku_mirrors_binding(&existing).await {
-                    self.repo()
-                        .update_sku(existing.sku_id, &dto.display_name, dto.sale_price, enabled)
-                        .await?;
-                    self.repo().update_sku_stock(existing.sku_id, stock).await?;
-                }
+                self.refresh_chain(dto.product_id, target_sku_id).await?;
                 Ok(id)
             }
             _ => {
@@ -831,7 +874,7 @@ impl UpstreamSourceService {
                 } else {
                     target_sku_id
                 };
-                self.repo()
+                let id = self.repo()
                     .insert_binding(
                         dto.product_id,
                         sku_id,
@@ -850,7 +893,9 @@ impl UpstreamSourceService {
                         &result_mapping.to_string(),
                         now,
                     )
-                    .await
+                    .await?;
+                self.refresh_chain(dto.product_id, sku_id).await?;
+                Ok(id)
             }
         }
     }
@@ -862,11 +907,7 @@ impl UpstreamSourceService {
             .await?
             .ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
         self.repo().delete_binding(id).await?;
-        // 仅绑定自建（仍镜像）的 SKU 随绑定停用；商家自有 SKU 只解绑、
-        // 不停用（2026-12-09 双层改造）。
-        if binding.sku_id > 0 && self.sku_mirrors_binding(&binding).await {
-            self.repo().disable_sku(binding.sku_id).await?;
-        }
+        self.refresh_chain(binding.product_id, binding.sku_id).await?;
         Ok(())
     }
 
@@ -904,25 +945,23 @@ impl UpstreamSourceService {
 
     pub async fn list_specs(&self, product_id: i32) -> Result<Vec<SpecVO>> {
         let mut out = Vec::new();
+        let mut seen = std::collections::HashSet::new();
         for b in self.repo().list_bindings_by_product(product_id).await? {
-            if b.enabled != 1 {
-                continue;
-            }
-            let Some(p) = self.repo().find_product(b.upstream_product_id).await? else {
-                continue;
-            };
-            if p.enabled != 1 {
-                continue;
-            }
-            let stock = if p.status == UP_INVALID { 0 } else { p.stock };
+            if b.enabled != 1 || !seen.insert(b.sku_id) { continue; }
+            let stock = self.capacity(&b, false).await?;
+            let sku = if b.sku_id > 0 {
+                let Some(row) = self.repos.catalog.product_manage.find_sku(b.sku_id).await? else {continue};
+                if row.is_enabled == 0 {continue;}
+                Some(row)
+            } else { None };
             out.push(SpecVO {
                 binding_id: b.id,
                 sku_id: b.sku_id,
                 scope: binding_scope(&b).to_string(),
-                display_name: b.display_name.clone(),
-                sale_price: b.sale_price,
+                display_name: sku.as_ref().map_or_else(|| b.display_name.clone(), |r| r.sku_value.clone()),
+                sale_price: sku.and_then(|r| r.sku_price).unwrap_or(b.sale_price),
                 stock,
-                status: p.status,
+                status: stock_status(stock),
                 fulfillment_type: b.fulfillment_type.clone(),
                 fulfillment_mode: b.fulfillment_mode.clone(),
                 quota_field: b.quota_field.clone(),
@@ -963,9 +1002,7 @@ impl UpstreamSourceService {
                 }
             }
             let _ = self.repo().update_product_stock(p.id, stock, status, self.now()).await;
-            if b.sku_id > 0 {
-                let _ = self.repo().update_sku_stock(b.sku_id, stock).await;
-            }
+
         }
         Ok(Some(StockCheckVO {
             sku_id: b.sku_id,
@@ -978,14 +1015,13 @@ impl UpstreamSourceService {
     /// 下单前实时库存校验（付款前实时查 /api/products，并回写本地库存）。
     pub async fn stock_check(&self, sku_ids: &[i32]) -> Result<Vec<StockCheckVO>> {
         let mut out = Vec::new();
-        let mut cache: HashMap<i32, HashMap<String, (i32, Decimal, Decimal)>> = HashMap::new();
+
         for sku_id in sku_ids {
             let Some(b) = self.repo().list_bindings_by_sku(*sku_id).await? else {
                 continue;
             };
-            if let Some(vo) = self.stock_check_binding(&b, &mut cache).await? {
-                out.push(vo);
-            }
+            let stock = self.capacity(&b, true).await?;
+            out.push(StockCheckVO { sku_id: b.sku_id, binding_id: b.id, stock, status: stock_status(stock) });
         }
         Ok(out)
     }
@@ -995,7 +1031,7 @@ impl UpstreamSourceService {
     /// 只认启用绑定同口径）。
     pub async fn stock_check_bindings(&self, binding_ids: &[i32]) -> Result<Vec<StockCheckVO>> {
         let mut out = Vec::new();
-        let mut cache: HashMap<i32, HashMap<String, (i32, Decimal, Decimal)>> = HashMap::new();
+
         for id in binding_ids {
             let Some(b) = self.repo().find_binding(*id).await? else {
                 continue;
@@ -1003,9 +1039,8 @@ impl UpstreamSourceService {
             if b.enabled != 1 {
                 continue;
             }
-            if let Some(vo) = self.stock_check_binding(&b, &mut cache).await? {
-                out.push(vo);
-            }
+            let stock = self.capacity(&b, true).await?;
+            out.push(StockCheckVO { sku_id: b.sku_id, binding_id: b.id, stock, status: stock_status(stock) });
         }
         Ok(out)
     }
@@ -1042,24 +1077,9 @@ impl UpstreamSourceService {
             if b.enabled != 1 {
                 return Err(Error::biz(400, MSG_SPEC_DISABLED));
             }
-            let Some(p) = self.repo().find_product(b.upstream_product_id).await? else {
-                continue;
-            };
-            if p.status == UP_INVALID || p.enabled != 1 {
-                return Err(Error::biz(400, MSG_SPEC_INVALID));
-            }
-            if b.fulfillment_type == FULFILL_STOCK {
-                let mut cache: HashMap<i32, HashMap<String, (i32, Decimal, Decimal)>> =
-                    HashMap::new();
-                let check = self
-                    .stock_check_binding(&b, &mut cache)
-                    .await
-                    .unwrap_or_default();
-                let stock = check.map_or(p.stock, |c| c.stock);
-                if stock < *qty {
-                    return Err(Error::biz(400, MSG_STOCK_NOT_ENOUGH));
-                }
-            } else {
+            let stock = self.capacity(&b, true).await?;
+            if stock < *qty { return Err(Error::biz(400, MSG_STOCK_NOT_ENOUGH)); }
+            if b.fulfillment_type == FULFILL_BUFF {
                 let schema_json: Value =
                     serde_json::from_str(&b.form_schema).unwrap_or(Value::Null);
                 let (fields, multi) = parse_form_schema(&schema_json);
@@ -1102,10 +1122,17 @@ impl UpstreamSourceService {
             let Some(b) = self.resolve_binding(*product_id, *sku_id).await? else {
                 continue;
             };
-            let Some(p) = self.repo().find_product(b.upstream_product_id).await? else {
-                continue;
-            };
-            let form_values = Self::form_for(forms, &b).cloned().unwrap_or(Value::Null);
+            let form_values = if b.fulfillment_mode == MODE_LINK { Value::Null } else { Self::form_for(forms, &b).cloned().unwrap_or(Value::Null) };
+            let mut selected = None;
+            for candidate in self.chain(*product_id, *sku_id).await? {
+                if let Some(p) = self.supply(&candidate).await? {
+                    if p.enabled == 1 && p.status != UP_INVALID && p.stock >= *qty {
+                        selected = Some((candidate, p));
+                        break;
+                    }
+                }
+            }
+            let (b,p) = selected.ok_or_else(|| Error::biz(400, MSG_STOCK_NOT_ENOUGH))?;
             let quota_total = if b.fulfillment_type == FULFILL_BUFF
                 && b.fulfillment_mode == MODE_LINK
             {
@@ -1121,6 +1148,7 @@ impl UpstreamSourceService {
                     *item_id,
                     user_id,
                     b.id,
+                    &b,
                     p.source_id,
                     &p.upstream_product_id,
                     &b.fulfillment_type,
@@ -1172,7 +1200,7 @@ impl UpstreamSourceService {
             .ok_or_else(|| Error::biz(404, MSG_LOG_NOT_FOUND))?;
         let binding = self
             .repo()
-            .find_binding(log.binding_id)
+            .order_binding(&log)
             .await?
             .ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
         if binding.fulfillment_type == FULFILL_BUFF && binding.fulfillment_mode == MODE_LINK {
@@ -1181,10 +1209,10 @@ impl UpstreamSourceService {
         if binding.fulfillment_type == FULFILL_BUFF {
             return self.submit_buff_log(&log, &binding).await;
         }
-        self.buy_stock_log(&log).await
+        self.buy_stock_log(&log, &binding).await
     }
 
-    async fn buy_stock_log(&self, log: &UpstreamOrderLog) -> Result<()> {
+    async fn buy_stock_log(&self, log: &UpstreamOrderLog, binding: &ProductSourceBinding) -> Result<()> {
         let repo = self.repo();
         // 幂等抢占：仅 awaiting_payment/pending_purchase 可进入采购中。
         let claimed = repo
@@ -1198,6 +1226,42 @@ impl UpstreamSourceService {
         if !claimed {
             return Ok(());
         }
+        let mut chain = self.chain(binding.product_id, binding.sku_id).await?;
+        // 优先尝试下单时已选的来源。只在整行明确未发货时继续，超时/结果未知绝不换源。
+        chain.sort_by_key(|b| b.id != binding.id);
+        for b in chain {
+            if b.sku_id != binding.sku_id || b.fulfillment_type != FULFILL_STOCK { continue; }
+            let Some(p) = self.supply(&b).await? else { continue };
+            if p.enabled != 1 || p.status == UP_INVALID || p.stock < log.quantity { continue; }
+            if !repo.route_log(log.id, b.id, &p).await? { return Ok(()); }
+            if p.id < 0 {
+                if !repo.deliver_local(log, -p.id, self.now()).await? { continue; }
+                self.refresh_local_group(-p.id).await;
+                self.maybe_mark_shipped(log.local_order_id).await;
+                return Ok(());
+            }
+            let mut routed = log.clone();
+            routed.source_id = p.source_id;
+            routed.binding_id = b.id;
+            routed.upstream_product_id = p.upstream_product_id;
+            if self.try_buy(&routed).await? {
+                if let Some(done) = repo.find_log(log.id).await? {
+                    if done.status == LOG_COMPLETED {
+                        let _ = repo.consume_stock(p.id, log.quantity, self.now()).await;
+                        let _ = self.refresh_chain(b.product_id, b.sku_id).await;
+                    }
+                }
+                return Ok(());
+            }
+        }
+        self.fail_log(log.id, LOG_FAILED, MSG_STOCK_NOT_ENOUGH, false).await;
+        let _ = self.refresh_chain(binding.product_id, binding.sku_id).await;
+        Ok(())
+    }
+
+    /// false 仅表示上游明确拒绝采购且未发货。
+    async fn try_buy(&self, log: &UpstreamOrderLog) -> Result<bool> {
+        let repo = self.repo();
         let source = repo
             .find_source(log.source_id)
             .await?
@@ -1226,6 +1290,10 @@ impl UpstreamSourceService {
                     .and_then(Value::as_array)
                     .map(|arr| arr.iter().filter_map(|i| i.as_str().map(str::to_string)).collect())
                     .unwrap_or_default();
+                if items.len() != log.quantity as usize {
+                    self.fail_log(log.id, LOG_MANUAL, "采购返回数量异常，请核实上游订单", false).await;
+                    return Ok(true);
+                }
                 let order_group = json_path_str(&v, "order.order_group");
                 let cost = dec_f64(&v, "order.total_price");
                 let (enc, nonce) = if items.is_empty() {
@@ -1263,21 +1331,21 @@ impl UpstreamSourceService {
                         .await;
                 }
                 self.maybe_mark_shipped(log.local_order_id).await;
-                Ok(())
+                Ok(true)
             }
             Err(e) => {
                 let msg = e.message.clone();
                 let lower = msg.to_lowercase();
-                if e.http == 409 || lower.contains("stock") || msg.contains("库存") {
+                if matches!(e.http, 200 | 400 | 409 | 422) && (
+                    lower.contains("out of stock") || lower.contains("insufficient stock") ||
+                    lower.contains("not enough stock") || lower.contains("out_of_stock") ||
+                    msg.contains("库存不足") || msg.contains("售罄") || msg.contains("缺货")) {
                     // 库存兜底：采购失败 + 规格回写售罄。
                     if let Ok(Some(p)) = repo.find_product_by_upstream_id(log.source_id, &log.upstream_product_id).await {
                         let _ = repo.update_product_stock(p.id, 0, UP_OUT_OF_STOCK, self.now()).await;
                     }
-                    if let Ok(Some(b)) = self.binding_of_log(log).await {
-                        let _ = repo.update_sku_stock(b.sku_id, 0).await;
-                    }
-                    self.fail_log(log.id, LOG_FAILED, &msg, false).await;
-                } else if lower.contains("balance") || msg.contains("余额") {
+                    return Ok(false);
+                } else if e.http > 0 && e.http < 500 && (lower.contains("balance") || msg.contains("余额")) {
                     // 余额不足挂起，充值后重试。
                     self.fail_log(log.id, LOG_PENDING_PURCHASE, &msg, false).await;
                 } else if e.http == 0 || e.http >= 500 {
@@ -1292,16 +1360,11 @@ impl UpstreamSourceService {
                 } else {
                     self.fail_log(log.id, LOG_FAILED, &msg, false).await;
                 }
-                Ok(())
+                Ok(true)
             }
         }
     }
 
-    async fn binding_of_log(&self, log: &UpstreamOrderLog) -> Result<Option<ProductSourceBinding>> {
-        self.repo().find_binding(log.binding_id).await
-    }
-
-    /// 买入结果未知时按上游 /api/orders 对账（近 15 分钟、同商品同数量）。
     async fn reconcile_buy(&self, client: &ShopBotClient, log: &UpstreamOrderLog) -> Result<bool> {
         let resp = client
             .get_json("/api/orders?page=1&limit=20")
@@ -1367,15 +1430,13 @@ impl UpstreamSourceService {
         if logs.is_empty() || logs.iter().any(|l| l.status != LOG_COMPLETED) {
             return;
         }
-        let item_count = self
-            .repos
-            .trade
-            .order
-            .find_items(order_id)
-            .await
-            .map(|v| v.len())
-            .unwrap_or(0);
-        if item_count > 0 && item_count == logs.len() && order.shipping_status == 0 {
+        let Ok(items) = self.repos.trade.order.find_items(order_id).await else { return };
+        for item in &items {
+            if logs.iter().any(|log| log.order_item_id == item.item_id) { continue; }
+            if item.product_type != 3 || !self.repos.catalog.e_card.find_by_order_item_id(item.item_id)
+                .await.is_ok_and(|cards| cards.len() >= item.quantity as usize) { return; }
+        }
+        if !items.is_empty() && order.shipping_status == 0 {
             let _ = self.repos.trade.order.mark_card_shipped(order_id, self.now() as i32).await;
         }
     }
@@ -1385,9 +1446,38 @@ impl UpstreamSourceService {
     /// 对一组表单行执行 check → order，返回 (batch_id, orders_text)。
     async fn buff_submit_rows(
         &self,
-        binding: &ProductSourceBinding,
+        log: &UpstreamOrderLog,
+        original: &ProductSourceBinding,
         rows: &[Value],
-    ) -> Result<(String, String)> {
+        allow_switch: bool,
+    ) -> Result<(String, ProductSourceBinding)> {
+        // 已有批次固定来源。首次提交仅在未发起 order 前切换，保留原表单及额度。
+        let mut candidates = vec![original.clone()];
+        if allow_switch {
+            for b in self.chain(original.product_id, original.sku_id).await? {
+                if b.id != original.id && b.sku_id == original.sku_id
+                    && b.fulfillment_type == FULFILL_BUFF && b.fulfillment_mode == original.fulfillment_mode
+                    && b.form_schema == original.form_schema && b.quota_per_unit == original.quota_per_unit
+                    && b.quota_field == original.quota_field {
+                    candidates.push(b);
+                }
+            }
+        }
+        for binding in candidates {
+            let Some(upstream) = self.supply(&binding).await? else { continue };
+            if upstream.enabled != 1 || (allow_switch && (upstream.status == UP_INVALID || upstream.stock < log.quantity)) {
+                continue;
+            }
+            if let Some(batch) = self.buff_try_source(log, &binding, &upstream, rows).await? {
+                return Ok((batch, binding));
+            }
+        }
+        Err(Error::biz(400, MSG_BUFF_NOT_FUNDABLE))
+    }
+
+    async fn buff_try_source(
+        &self, log: &UpstreamOrderLog, binding: &ProductSourceBinding, upstream: &UpstreamProduct, rows: &[Value],
+    ) -> Result<Option<String>> {
         let template: Value = serde_json::from_str(&binding.submit_template)
             .map_err(|_| Error::biz(500, MSG_FORM_SCHEMA_INVALID))?;
         let mapping: Value = serde_json::from_str(&binding.result_mapping).unwrap_or(Value::Null);
@@ -1397,11 +1487,6 @@ impl UpstreamSourceService {
             .unwrap_or("orders_text")
             .to_string();
         let orders_text = assemble_orders_text(&template, rows);
-        let upstream = self
-            .repo()
-            .find_product(binding.upstream_product_id)
-            .await?
-            .ok_or_else(|| Error::biz(404, MSG_UPSTREAM_PRODUCT_NOT_FOUND))?;
         let source = self
             .repo()
             .find_source(upstream.source_id)
@@ -1413,7 +1498,10 @@ impl UpstreamSourceService {
             .await
             .map_err(|e| Error::biz(502, e.to_string()))?;
         if check.get("fundable").and_then(Value::as_bool) == Some(false) {
-            return Err(Error::biz(400, MSG_BUFF_NOT_FUNDABLE));
+            return Ok(None);
+        }
+        if binding.id != log.binding_id {
+            self.repo().route_buff(log.id, binding, upstream).await?;
         }
         let order = client
             .post_json("/api/buff/order", serde_json::json!({ target_param: orders_text }))
@@ -1422,7 +1510,7 @@ impl UpstreamSourceService {
         let batch_path = mapping.get("batchIdPath").and_then(Value::as_str).unwrap_or("batch_id");
         let batch_id = json_path_str(&order, batch_path)
             .ok_or_else(|| Error::biz(502, MSG_BUFF_NO_BATCH))?;
-        Ok((batch_id, orders_text))
+        Ok(Some(batch_id))
     }
 
     async fn submit_buff_log(
@@ -1449,7 +1537,12 @@ impl UpstreamSourceService {
         let schema_json: Value = serde_json::from_str(&binding.form_schema).unwrap_or(Value::Null);
         let (fields, multi) = parse_form_schema(&schema_json);
         let values: Value = serde_json::from_str(&log.form_values).unwrap_or(Value::Null);
-        let rows = form_rows(&values, multi);
+        let mut rows = form_rows(&values, multi);
+        if schema_json["fixedQuantity"] == true {
+            for row in &mut rows {
+                row["quantity"] = Value::String((binding.quota_per_unit * Decimal::from(log.quantity)).to_string());
+            }
+        }
         if rows.is_empty() {
             self.fail_log(log.id, LOG_FAILED, MSG_FORM_REQUIRED, false).await;
             return Ok(());
@@ -1460,8 +1553,10 @@ impl UpstreamSourceService {
                 return Ok(());
             }
         }
-        match self.buff_submit_rows(binding, &rows).await {
-            Ok((batch_id, orders_text)) => {
+        match self.buff_submit_rows(log, binding, &rows, true).await {
+            Ok((batch_id, routed)) => {
+                let template = serde_json::from_str(&routed.submit_template).unwrap_or(Value::Null);
+                let orders_text = assemble_orders_text(&template, &rows);
                 repo.update_log_result(
                     log.id,
                     LOG_PROCESSING,
@@ -1478,7 +1573,7 @@ impl UpstreamSourceService {
                 )
                 .await?;
                 if let Some(fresh) = repo.find_log(log.id).await? {
-                    let _ = self.poll_buff_log(&fresh, binding).await;
+                    let _ = self.poll_buff_log(&fresh, &routed).await;
                 }
                 Ok(())
             }
@@ -1571,6 +1666,63 @@ impl UpstreamSourceService {
         format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
     }
 
+    async fn fulfill_origin(&self) -> Result<String> {
+        let domain = self.repos.catalog.short_url.find_config_val("pcDomain").await?.unwrap_or_default();
+        let base = domain.trim().trim_end_matches('/');
+        let origin = if base.contains("://") { base.to_string() } else { format!("https://{base}") };
+        let parsed = reqwest::Url::parse(&origin).map_err(|_| Error::biz(400, "请配置商城域名"))?;
+        if !matches!(parsed.scheme(), "http" | "https") || !parsed.has_host() {
+            return Err(Error::biz(400, "商城域名无效"));
+        }
+        Ok(parsed.origin().ascii_serialization())
+    }
+
+    async fn notify_link(&self, oid: i32, user: i32, token: &str, channel: &str) -> Result<()> {
+        let order = self.repos.trade.order.find_by_id(oid).await?
+            .filter(|o| o.user_id == user).ok_or_else(|| Error::biz(404, MSG_ORDER_NOT_FOUND))?;
+        let path = format!("/fulfill/{token}");
+        let url = match self.fulfill_origin().await {
+            Ok(origin) => format!("{origin}{path}"),
+            Err(_) if channel == "inbox" => path.clone(),
+            Err(e) => return Err(e),
+        };
+        let title = "请填写订单履约信息";
+        let text = format!("订单 {} 已付款，请打开链接填写信息，勿转发给他人：{url}", order.order_sn);
+        match channel {
+            "email" => {
+                let buyer = self.repos.member.user.find_by_id(user).await?
+                    .filter(|u| u.email_validated == 1 && !u.email.is_empty())
+                    .ok_or_else(|| Error::biz(400, "买家未绑定已验证邮箱"))?;
+                let html = format!(r#"<p>订单已付款，请<a href="{url}">填写履约信息</a>。链接仅供本人使用，请勿转发。</p>"#);
+                crate::system::notify::send_email(&self.repos, &buyer.email, title, &html).await?;
+            }
+            "inbox" => {
+                self.repos.member.user_message.insert_user_message(user, title, &text, 1, Some(&path)).await?;
+            }
+            "chat" => {
+                let im = &self.repos.im.im_message;
+                let shop = order.shop_id;
+                let now = self.now() as i32;
+                let cid = match im.find_conversation_by_user_shop(user, shop).await? {
+                    Some(c) => c.id,
+                    None => im.insert_conversation(user, shop, Some(""), 0, now, 0).await?,
+                };
+                let content = serde_json::json!({"messageType":"text","content":text});
+                let id = im.insert_message(&nextrade_infrastructure::db::repo::im::im_message::NewMessage {
+                    conversation_id: Some(cid), content: Some(content.to_string()), message_type: "text".into(),
+                    msg_type: 2, user_id: Some(user), servant_id: Some(0), send_time: now, shop_id: shop, user_from: None,
+                }).await?;
+                im.touch_conversation(cid, now).await?;
+                let event = serde_json::json!({"type":"message","data":[{"id":id,"conversationId":cid,
+                    "content":content,"messageType":"text","type":2,"userId":user,"servantId":0,"shopId":shop,"sendTime":now}]});
+                nextrade_security::ws_registry::send_to_user(
+                    &nextrade_security::ws_registry::user_key(false, &user.to_string()), &event.to_string());
+            }
+            _ => return Err(Error::biz(400, "未知通知渠道")),
+        }
+        Ok(())
+    }
+
     async fn setup_link_log(&self, log: &UpstreamOrderLog, binding: &ProductSourceBinding) -> Result<()> {
         let repo = self.repo();
         if repo.find_link_by_log(log.id).await?.is_some() {
@@ -1599,6 +1751,24 @@ impl UpstreamSourceService {
             .await?;
         repo.update_log_result(log.id, LOG_PROCESSING, None, None, None, None, None, None, None, None, false, self.now())
             .await?;
+        let schema: Value = serde_json::from_str(&binding.form_schema).unwrap_or_default();
+        if schema["timing"] == "link" {
+            if let Some(channels) = schema["channels"].as_array() {
+                let svc = Self::new(self.repos.clone());
+                let order_id = log.local_order_id;
+                let user = log.user_id;
+                let channels = channels.clone();
+                let log_id = log.id;
+                tokio::spawn(async move {
+                    for channel in channels {
+                        let Some(name) = channel.as_str() else {continue};
+                        if svc.notify_link(order_id, user, &token, name).await.is_err() {
+                            tracing::warn!("履约链接通知失败 log={log_id}, channel={name}");
+                        }
+                    }
+                });
+            }
+        }
         // 结算时已填的表单 → 预置首笔提交（占额度）。
         let values: Value = serde_json::from_str(&log.form_values).unwrap_or(Value::Null);
         if values.is_object() {
@@ -1630,20 +1800,32 @@ impl UpstreamSourceService {
         let repo = self.repo();
         let schema_json: Value = serde_json::from_str(&binding.form_schema).unwrap_or(Value::Null);
         let (fields, _) = parse_form_schema(&schema_json);
+        let mut fixed;
+        let rows = if schema_json["fixedQuantity"] == true {
+            fixed = rows.to_vec();
+            for row in &mut fixed {
+                if !row.is_object() { return Err(Error::biz(400, MSG_FORM_REQUIRED)); }
+                row["quantity"] = Value::String(binding.quota_per_unit.to_string());
+            }
+            fixed.as_slice()
+        } else { rows };
         for row in rows {
             validate_form_row(&fields, row).map_err(|e| Error::biz(400, e))?;
         }
         let need: Decimal = rows.iter().map(|r| quota_of_row(r, &binding.quota_field)).sum();
+        let mut tx = repo.lock_link(link, self.now()).await?;
         let used = repo.quota_used_by_link(link.id).await?;
-        if used + need > log.quota_total {
+        if need <= Decimal::ZERO || used + need > log.quota_total {
             return Err(Error::biz(400, MSG_QUOTA_NOT_ENOUGH));
         }
-        let (batch_id, orders_text) = self.buff_submit_rows(binding, rows).await?;
-        let template: Value = serde_json::from_str(&binding.submit_template).unwrap_or(Value::Null);
+        let fresh = repo.find_log(log.id).await?.ok_or_else(|| Error::biz(404, MSG_LOG_NOT_FOUND))?;
+        let active = repo.order_binding(&fresh).await?.ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
+        let (batch_id, routed) = self.buff_submit_rows(&fresh, &active, rows, used.is_zero()).await?;
+        let template: Value = serde_json::from_str(&routed.submit_template).unwrap_or(Value::Null);
         let now = self.now();
         for (idx, row) in rows.iter().enumerate() {
             repo.insert_submission(
-                link.id,
+                &mut tx, link.id,
                 log.id,
                 (idx + 1) as i32,
                 &row.to_string(),
@@ -1654,8 +1836,7 @@ impl UpstreamSourceService {
             )
             .await?;
         }
-        let _ = orders_text;
-        Ok(())
+        tx.commit().await.map_err(|e| Error::Database(e.to_string()))
     }
 
     async fn load_link(
@@ -1678,7 +1859,7 @@ impl UpstreamSourceService {
             .await?
             .ok_or_else(|| Error::biz(404, MSG_LOG_NOT_FOUND))?;
         let binding = repo
-            .find_binding(log.binding_id)
+            .order_binding(&log)
             .await?
             .ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
         Ok((link, log, binding))
@@ -1748,10 +1929,8 @@ impl UpstreamSourceService {
             .find_link_by_log(log_id)
             .await?
             .ok_or_else(|| Error::biz(404, MSG_LINK_INVALID))?;
-        let binding = repo.find_binding(
-            repo.find_log(log_id).await?.map(|l| l.binding_id).unwrap_or(0),
-        )
-        .await?;
+        let log = repo.find_log(log_id).await?.ok_or_else(|| Error::biz(404, MSG_LOG_NOT_FOUND))?;
+        let binding = repo.order_binding(&log).await?;
         let days = binding.map(|b| b.link_valid_days).unwrap_or(0);
         let expires = if days > 0 { self.now() + i64::from(days) * 86_400 } else { 0 };
         let token = Self::new_token();
@@ -1785,7 +1964,7 @@ impl UpstreamSourceService {
         let repo = self.repo();
         if let Ok(logs) = repo.list_logs_by_statuses(&[LOG_PROCESSING], 100).await {
             for log in logs {
-                let Ok(Some(binding)) = repo.find_binding(log.binding_id).await else {
+                let Ok(Some(binding)) = repo.order_binding(&log).await else {
                     continue;
                 };
                 if binding.fulfillment_type == FULFILL_BUFF
@@ -1804,7 +1983,7 @@ impl UpstreamSourceService {
                         let used = repo.quota_used_by_link(link.id).await.unwrap_or_default();
                         let subs = repo.list_submissions_by_link(link.id).await.unwrap_or_default();
                         let any_processing =
-                            subs.iter().any(|s| s.status == LOG_PROCESSING);
+                            subs.iter().any(|s| s.status == LOG_PROCESSING || s.status == LOG_MANUAL);
                         if used >= log.quota_total && !any_processing {
                             let _ = repo
                                 .update_log_result(log.id, LOG_COMPLETED, None, None, None, None, None, None, None, None, false, self.now())
@@ -1822,21 +2001,16 @@ impl UpstreamSourceService {
     async fn poll_link_submissions(&self) {
         let repo = self.repo();
         let pending = repo.list_processing_submissions(200).await.unwrap_or_default();
-        let mut batches: Vec<String> = Vec::new();
+        let mut batches = std::collections::HashSet::new();
         for s in &pending {
-            if !s.batch_id.is_empty() && !batches.contains(&s.batch_id) {
-                batches.push(s.batch_id.clone());
+            if !s.batch_id.is_empty() {
+                batches.insert((s.order_log_id, s.batch_id.clone()));
             }
         }
-        for batch_id in batches {
-            let subs = repo.list_submissions_by_batch(&batch_id).await.unwrap_or_default();
-            let Some(first) = subs.first() else { continue };
-            let Ok(Some(link)) = repo.find_link_by_log(first.order_log_id).await else {
-                continue;
-            };
-            let _ = link;
-            let Ok(Some(log)) = repo.find_log(first.order_log_id).await else { continue };
-            let Ok(Some(binding)) = repo.find_binding(log.binding_id).await else { continue };
+        for (log_id, batch_id) in batches {
+            let subs = repo.list_submissions_by_batch(&batch_id, log_id).await.unwrap_or_default();
+            let Ok(Some(log)) = repo.find_log(log_id).await else { continue };
+            let Ok(Some(binding)) = repo.order_binding(&log).await else { continue };
             let Ok(Some(source)) = repo.find_source(log.source_id).await else { continue };
             let Ok(client) = self.client_for(&source) else { continue };
             let Ok(resp) = client.get_json(&format!("/api/buff/status?batch_id={batch_id}")).await
@@ -1856,11 +2030,8 @@ impl UpstreamSourceService {
             let mapping: Value =
                 serde_json::from_str(&binding.result_mapping).unwrap_or(Value::Null);
             let display = mapping.get("displayTemplate").and_then(Value::as_str).unwrap_or("").to_string();
-            let mut processing: Vec<&UpstreamFulfillmentSubmission> =
-                subs.iter().filter(|s| s.status == LOG_PROCESSING).collect();
-            processing.sort_by_key(|s| s.line_no);
-            for (idx, s) in processing.iter().enumerate() {
-                let line = lines.get(idx);
+            for s in subs.iter().filter(|s| s.status == LOG_PROCESSING) {
+                let line = lines.get(s.line_no.saturating_sub(1) as usize);
                 let st = line.and_then(|l| l.get("status")).and_then(Value::as_str).unwrap_or("");
                 let mapped = map_upstream_status(&mapping, st);
                 if mapped == LOG_PROCESSING {
@@ -1918,6 +2089,7 @@ impl UpstreamSourceService {
             }
         }
         let mut out = Vec::new();
+        let origin = self.fulfill_origin().await.unwrap_or_default();
         for oid in targets {
             for log in self.repo().list_logs_by_order(oid).await? {
                 let items = if log.status == LOG_COMPLETED && !log.items_enc.is_empty() {
@@ -1933,7 +2105,7 @@ impl UpstreamSourceService {
                             &link.token_enc,
                             &link.token_nonce,
                         )
-                        .map(|t| format!("/fulfill/{t}"))
+                        .map(|t| format!("{origin}/fulfill/{t}"))
                         .unwrap_or_default(),
                         _ => String::new(),
                     }
@@ -1947,6 +2119,10 @@ impl UpstreamSourceService {
                     items,
                     result_text: log.result_text.clone(),
                     error_zh: log.error_zh.clone(),
+                    after_payment: if log.fulfillment_mode == MODE_LINK {
+                        self.repo().order_binding(&log).await?.and_then(|b| serde_json::from_str::<Value>(&b.form_schema).ok())
+                            .is_some_and(|schema| schema["timing"] == "after")
+                    } else { false },
                     fulfill_url,
                 });
             }
@@ -1993,7 +2169,7 @@ impl UpstreamSourceService {
         match log.status.as_str() {
             LOG_PENDING_PURCHASE | LOG_FAILED => self.process_log(id).await,
             LOG_PROCESSING => {
-                if let Some(binding) = self.repo().find_binding(log.binding_id).await? {
+                if let Some(binding) = self.repo().order_binding(&log).await? {
                     if binding.fulfillment_mode == MODE_LINK {
                         self.poll_link_submissions().await;
                         Ok(())
