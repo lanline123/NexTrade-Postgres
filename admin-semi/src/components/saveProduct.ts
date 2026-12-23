@@ -1,0 +1,69 @@
+import { apiGet, apiPost } from '../api';
+import { bindingPayload, hasSupply, productPayload, type Fields, type UpstreamBindingRow } from './productEditorModel';
+
+export interface SaveStep {
+  label: string;
+  run: () => Promise<unknown>;
+}
+
+export interface SavedProduct {
+  id: number;
+  steps: SaveStep[];
+  held: boolean;
+}
+
+// 商品主表先生成真实的商品、规格 ID。后续独立操作失败时只重试未完成的步骤。
+export async function saveProduct(v: Fields, productId?: number): Promise<SavedProduct> {
+  const changes = hasSupply(v) ? (v.bindings as UpstreamBindingRow[]).filter(row => row.changed) : [];
+  const payload = productPayload(v, productId);
+  const held = !!v.productStatus && (changes.length > 0 || (!productId && v.scheduleChanged));
+  if (held) payload.productStatus = 0;
+  const needsId = changes.length > 0 || !!v.scheduleChanged;
+  const url = productId ? '/product/product/update' : '/product/product/create' + (needsId ? '?returnProductId=true' : '');
+  const response = await apiPost<string>(url, payload);
+  const id = productId || Number(response) || 0;
+  const steps: SaveStep[] = [];
+  if (!id && needsId) return { id: 0, steps, held };
+
+  // 用户尚未保存的规格没有 skuId。按唯一规格值核对回读数据，不依赖返回顺序。
+  const skuIds = new Map<string, number>();
+  for (const sku of v.skuRows) if (sku.skuId) skuIds.set(sku.key, sku.skuId);
+  const newKeys = changes.filter(b => b.skuKey && !skuIds.has(b.skuKey));
+  if (newKeys.length) steps.push({
+    label: '读取新规格',
+    run: async () => {
+      const detail = await apiGet<Fields>('/product/product/detail', { id });
+      for (const b of newKeys) {
+        const sku = v.skuRows.find((r: Fields) => r.key === b.skuKey);
+        const matches = detail.productList.filter((r: Fields) => r.skuValue === sku.skuValue.trim());
+        if (matches.length !== 1 || !matches[0].skuId) throw new Error('无法唯一确定新规格，请重新打开商品核对');
+        skuIds.set(sku.key, matches[0].skuId);
+      }
+    },
+  });
+  // 同一目标最多有一个启用的绑定，先释放旧绑定。
+  changes.sort((a, b) => Number(a.enabled && !a.removed) - Number(b.enabled && !b.removed));
+  for (const b of changes) steps.push({
+    label: b.displayName,
+    run: async () => {
+      if (b.removed) return apiPost('/product/upstream/binding/del', { id: b.id });
+      const skuId = b.skuKey ? skuIds.get(b.skuKey) : undefined;
+      if (b.scope === 'sku' && !skuId) throw new Error('请核对货源对应的规格');
+      return apiPost('/product/upstream/binding/save', { ...bindingPayload(b), productId: id, skuId });
+    },
+  });
+  if (v.scheduleChanged) steps.push({
+    label: '可售设置',
+    run: () => apiPost('/product/product/saleStatus', {
+      productId: id,
+      saleStatus: v.manualSaleStatus,
+      saleBanTime: v.manualSaleStatus === 1 ? v.saleTime : 0,
+      saleRecoverTime: v.manualSaleStatus === 0 ? v.saleTime : 0,
+    }),
+  });
+  if (held) steps.push({
+    label: '上架商品',
+    run: () => apiPost('/product/product/batch', { ids: [id], type: 'up' }),
+  });
+  return { id, steps, held };
+}

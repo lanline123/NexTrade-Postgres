@@ -225,12 +225,12 @@ export default function Products() {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(!isDemo());
   const [reloadKey, setReloadKey] = useState(0);
-  const [categories, setCategories] = useState<Option[]>([
+  const [categories, setCategories] = useState<Option[]>(isDemo() ? [
     { id: 1010, name: '拆解设备' },
     { id: 1011, name: '环保设备' },
     { id: 1012, name: '自动化' },
-  ]);
-  const [brands, setBrands] = useState<Option[]>([{ id: 2, name: '万物新生' }]);
+  ] : []);
+  const [brands, setBrands] = useState<Option[]>(isDemo() ? [{ id: 2, name: '万物新生' }] : []);
   const [modalOpen, setModalOpen] = useState(
     () => new URLSearchParams(window.location.search).get('modal') === 'product',
   );
@@ -257,17 +257,29 @@ export default function Products() {
     // 分类/品牌设置页保存后自动失效（见 refData 的失效规则）
     getRefData(
       'catAndBrand',
-      () => apiGet<{ catList: Array<{ categoryId: number; categoryName: string }>; brandList: Array<{ brandId: number; brandName: string }> }>(
+      () => apiGet<{ catList: Array<{ categoryId: number; categoryName: string; parentId?: number }>; brandList: Array<{ brandId: number; brandName: string }> }>(
         '/product/product/catAndBrandList',
       ),
       { persist: true },
     )
       .then((result) => {
         if (!alive) return;
-        setCategories((result.catList || []).map((item) => ({ id: item.categoryId, name: item.categoryName })));
+        const cats = result.catList || [];
+        const byId = new Map(cats.map(item => [item.categoryId, item]));
+        setCategories(cats.map(item => {
+          const names = [item.categoryName];
+          const seen = new Set([item.categoryId]);
+          let parent = byId.get(item.parentId || 0);
+          while (parent && !seen.has(parent.categoryId)) {
+            names.unshift(parent.categoryName);
+            seen.add(parent.categoryId);
+            parent = byId.get(parent.parentId || 0);
+          }
+          return { id: item.categoryId, name: names.join(' / ') };
+        }));
         setBrands((result.brandList || []).map((item) => ({ id: item.brandId, name: item.brandName })));
       })
-      .catch(() => undefined);
+      .catch(error => alive && Toast.error({ content: error.message || t('加载商品类目与品牌失败') }));
     return () => {
       alive = false;
     };

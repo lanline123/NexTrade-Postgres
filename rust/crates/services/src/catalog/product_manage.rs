@@ -399,6 +399,12 @@ impl ProductManageService {
     ///
     /// 返回提示语文本（Java 直接返回 `String`，Spring 包装为 `data`）。
     pub async fn create(&self, dto: &ProductSaveDTO) -> Result<String> {
+        self.create_with_id(dto).await?;
+        Ok(MSG_CREATED.to_string())
+    }
+
+    /// 商品编辑器需要准确的主键继续保存货源和定时可售设置。
+    pub async fn create_with_id(&self, dto: &ProductSaveDTO) -> Result<i32> {
         // 1. 名称 / 价格 / 货号校验（与 Java 同序同文案）
         validate_product_name(dto.product_name.as_deref())?;
         validate_product_price(dto.product_price)?;
@@ -486,7 +492,7 @@ impl ProductManageService {
         }
 
         tracing::info!("创建商品成功: product_id={product_id}, sn={:?}", product.product_sn);
-        Ok(MSG_CREATED.to_string())
+        Ok(product_id)
     }
 
     // ————————————————————— 管理端：更新 —————————————————————
@@ -564,6 +570,8 @@ impl ProductManageService {
             .await;
         }
 
+        // 必须在主表写入前拒绝卡券组与上游货源的冲突。
+        self.validate_card_binding_conflicts(&db, dto).await?;
         let slots = reservation_slots(&db, dto, false)?;
         let affected = self.repos.catalog.product_manage.update_product_with_slots(&db, slots).await?;
         if affected == 0 {
@@ -571,9 +579,6 @@ impl ProductManageService {
         }
 
         // 5. 子表
-        // 卡券组 × 上游绑定互斥预检（2026-12-09 双层改造）：按保存后
-        // 口径判定，冲突时整单拒绝并给出明确文案，不静默落库双发隐患。
-        self.validate_card_binding_conflicts(&db, dto).await?;
         self.sync_skus(&db, dto.product_list.as_deref()).await?;
         self.sync_gallery(&db, dto.img_list.as_deref()).await?;
         self.sync_attributes(&db, dto.attr_list.as_ref()).await?;
@@ -1768,16 +1773,12 @@ impl ProductManageService {
         Ok(())
     }
 
-    /// 关联文章同步（对应 Java `saveProductArticle`：先删同名文章关联，
-    /// 再批量插入；入参为空不做任何操作）。
+    /// 编辑器传完整选择。缺省保留，显式空列表清除。
     async fn sync_articles(&self, product: &Product, articles: Option<&[i32]>) -> Result<()> {
         let Some(list) = articles else { return Ok(()) };
-        if list.is_empty() {
-            return Ok(());
-        }
         let product_id = product.product_id;
         self.repos.catalog.product_manage
-            .delete_articles_in(product_id, list)
+            .delete_articles(product_id)
             .await?;
         for article_id in list {
             self.repos.catalog.product_manage
@@ -2343,14 +2344,10 @@ fn apply_dto_to_product(product: &mut Product, dto: ProductSaveDTO, is_create: b
 
     // 关联商品 / 服务项：Java 存 `List.toString()`（`[1, 2]`）格式
     if let Some(list) = &dto.product_related {
-        if !list.is_empty() {
-            product.product_related = Some(format_int_list(list));
-        }
+        product.product_related = Some(format_int_list(list));
     }
     if let Some(list) = &dto.product_service_ids {
-        if !list.is_empty() {
-            product.product_service_ids = Some(format_int_list(list));
-        }
+        product.product_service_ids = Some(format_int_list(list));
     }
 
     // 付费内容（JSON 文本）

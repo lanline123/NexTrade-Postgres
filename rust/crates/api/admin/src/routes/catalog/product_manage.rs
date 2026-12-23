@@ -273,19 +273,27 @@ async fn cat_and_brand_list(State(state): State<AdminState>) -> ApiResult<CatAnd
 ///
 /// 对应 Java `ProductController.create`（`ProductSaveParam`），
 /// 返回提示语文本（Java 返回 `String`，由响应包装器放入 `data`）。
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateOptions {
+    return_product_id: Option<bool>,
+}
+
 async fn product_create(
     State(state): State<AdminState>,
     Extension(auth): Extension<AuthUser>,
+    Query(options): Query<CreateOptions>,
     Json(mut dto): Json<ProductSaveDTO>,
 ) -> ApiResult<String> {
     if let Some(shop_id) = auth.scoped_shop_id() {
         dto.shop_id = Some(shop_id);
     }
-    let id = state.catalog.product_manage.create(&dto).await?;
-    if let Ok(pid) = id.parse::<i32>() {
+    if options.return_product_id == Some(true) {
+        let pid = state.catalog.product_manage.create_with_id(&dto).await?;
         enqueue_product_sync(&state, pid).await;
+        return ok(pid.to_string());
     }
-    ok(id)
+    ok(state.catalog.product_manage.create(&dto).await?)
 }
 
 /// `POST /adminapi/product/product/update`：更新商品。

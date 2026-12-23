@@ -77,12 +77,12 @@ export function paidBlocks(value: unknown): Block[] {
   return [{ type: 'text', html: typeof value === 'string' ? value : '' }];
 }
 
-export function DeliveryContent({ formApi, values }: Props) {
+export function DeliveryContent({ formApi, values, optional }: Props & { optional?: boolean }) {
   const { t } = useI18n();
   const paid = Number(values.productType) === 4;
   const blocks = paidBlocks(paid ? values.paidContent : values.virtualSample);
   return <div style={{ width: '100%' }}>
-    <Text strong>{t(paid ? '付费内容详情' : '虚拟商品信息')} *</Text>
+    <Text strong>{t(paid ? '付费内容详情' : '虚拟商品信息')}{optional ? t('（选填）') : ' *'}</Text>
     <p>{t(paid ? '购买后可见，请将公开介绍填写在下方普通商品详情中。' : '此处填写的内容将在订单详情中展示。')}</p>
     {blocks.map((block, index) => block.type === 'pic' || block.type === 'video'
       ? <p key={index}>{t('已保留原有媒体')} · {block.pic || block.videoUrl}</p>
@@ -99,7 +99,7 @@ function hasBody(html = '') {
   return /<(img|video|audio|iframe)\b/i.test(html) || !!html.replace(/<[^>]*>|&nbsp;|[\s\u200b\ufeff]/gi, '');
 }
 
-export function prepareProductType(payload: Record<string, any>) {
+export function prepareProductType(payload: Record<string, any>, upstreamDelivery = false) {
   const type = Number(payload.productType);
   const booking = type === 5 || type === 6;
   if (type !== 1) Object.assign(payload, { saleMode: 0, isWeighing: 0 });
@@ -108,7 +108,7 @@ export function prepareProductType(payload: Record<string, any>) {
       isShopDelivery: 0, isSupportCod: 0, productWeight: 0, shippingTplId: 0 });
   }
   if (type === 2) {
-    if (!hasBody(payload.virtualSample)) return '请填写虚拟商品信息';
+    if (!upstreamDelivery && !hasBody(payload.virtualSample)) return '请填写虚拟商品信息';
   } else delete payload.virtualSample;
   if (type === 4) {
     if (!paidBlocks(payload.paidContent).some(block => block.pic || block.videoUrl || hasBody(block.html))) return '请填写付费内容详情';
