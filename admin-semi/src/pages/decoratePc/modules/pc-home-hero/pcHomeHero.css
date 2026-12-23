@@ -76,16 +76,23 @@
 
 .dec-pc-home-hero__cate-item {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
-    min-height: 28px;
-    padding: 4px 0 4px 16px;
+    /* 行高随左侧字号：14px 时 28px 与现行一致；上下行间距由 --dec-left-line-gap 控制 */
+    height: calc(var(--dec-left-font-size, 14px) + 14px);
+    min-height: calc(var(--dec-left-font-size, 14px) + 14px);
+    box-sizing: border-box;
+    padding: 0 0 0 16px;
     text-decoration: none;
     color: inherit;
     cursor: pointer;
     user-select: none;
     transition: background 0.2s;
-    margin-top: 1px;
+    margin-top: var(--dec-left-line-gap, 3px);
+}
+
+.dec-pc-home-hero__cate-item:first-child {
+    margin-top: 0;
 }
 
 .dec-pc-home-hero__cate-item:hover {
@@ -98,21 +105,21 @@
 }
 
 .dec-pc-home-hero__cate-icon {
-    width: 18px;
-    height: 18px;
+    width: var(--dec-left-icon-size, 18px);
+    height: var(--dec-left-icon-size, 18px);
     flex-shrink: 0;
     object-fit: contain;
 }
 
 .dec-pc-home-hero__cate-icon-font {
-    width: 18px;
-    height: 18px;
+    width: var(--dec-left-icon-size, 18px);
+    height: var(--dec-left-icon-size, 18px);
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
-    line-height: 18px;
+    font-size: var(--dec-left-icon-size, 18px);
+    line-height: var(--dec-left-icon-size, 18px);
     color: var(--dec-left-text-color, #333333);
 }
 
@@ -122,9 +129,9 @@
 }
 
 .dec-pc-home-hero__cate-title {
-    font-size: 14px;
+    font-size: var(--dec-left-font-size, 14px);
     color: var(--dec-left-text-color, #333333);
-    line-height: 20px;
+    line-height: calc(var(--dec-left-font-size, 14px) + 6px);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -892,17 +899,18 @@
     }
 
     .dec-pc-home-hero__cate-item {
-        padding: 5px 12px;
+        padding: 0 12px;
         gap: 8px;
     }
 
+    /* 窄容器相对缩小 2px，不写死盖掉左侧字号变量（默认 14/18 时仍为 12/16） */
     .dec-pc-home-hero__cate-icon {
-        width: 16px;
-        height: 16px;
+        width: calc(var(--dec-left-icon-size, 18px) - 2px);
+        height: calc(var(--dec-left-icon-size, 18px) - 2px);
     }
 
     .dec-pc-home-hero__cate-title {
-        font-size: 12px;
+        font-size: calc(var(--dec-left-font-size, 14px) - 2px);
     }
 
     .dec-pc-home-hero__promo-group .dec-pc-home-hero__promo-card:nth-child(2) {
@@ -1038,18 +1046,19 @@
     }
 
     .dec-pc-home-hero__cate-item {
-        padding: 3px 8px;
+        padding: 0 8px;
         gap: 4px;
     }
 
+    /* 窄容器相对缩小，不写死盖掉左侧字号变量（默认 14/18 时仍为 10/12、行高 14） */
     .dec-pc-home-hero__cate-icon {
-        width: 12px;
-        height: 12px;
+        width: calc(var(--dec-left-icon-size, 18px) - 6px);
+        height: calc(var(--dec-left-icon-size, 18px) - 6px);
     }
 
     .dec-pc-home-hero__cate-title {
-        font-size: 10px;
-        line-height: 14px;
+        font-size: calc(var(--dec-left-font-size, 14px) - 4px);
+        line-height: var(--dec-left-font-size, 14px);
     }
 
     .dec-pc-home-hero__card-header {

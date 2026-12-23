@@ -219,6 +219,7 @@ impl PcService {
                 cat_floor_id: floor.cat_floor_id,
                 cat_floor_name,
                 floor_ico_font: floor.floor_ico_font.clone(),
+                floor_ico: floor.floor_ico.clone(),
                 cat_list,
             });
         }

@@ -586,13 +586,19 @@ export function toHeroCatItem(floor: any, index: number): HeroCatItem | null {
     .trim();
   const title = nameLinks.length ? nameLinks.slice(0, 3).map((name) => name.categoryTitleName).join(' / ') : floorName || '类目';
   const firstPic = typeof firstCat?.pic === 'string' ? firstCat.pic : '';
-  const imageUrl = typeof floor.imageUrl === 'string' ? floor.imageUrl : typeof firstCat?.categoryPic === 'string' ? firstCat.categoryPic : firstPic;
+  /* 左侧图标优先级：独立上传图片 floorIco > ICO 图标 floorIcoFont > 首分类图兜底。
+     pc2 无 FloorIcon 组件：有 iconFont 无上传图时 imageUrl 留空（图标位留空，同现行），
+     两者都无才用首分类图 categoryPic/pic 兜底。 */
+  const floorIco = typeof floor.floorIco === 'string' ? floor.floorIco.trim() : '';
+  const iconFont = typeof floor.floorIcoFont === 'string' ? floor.floorIcoFont.trim() : '';
+  const categoryPic = typeof firstCat?.categoryPic === 'string' ? firstCat.categoryPic : firstPic;
+  const imageUrl = floorIco || (iconFont ? '' : categoryPic);
   return {
     id: String(catFloorId),
     title,
-    iconFont: typeof floor.floorIcoFont === 'string' ? floor.floorIcoFont : undefined,
+    iconFont: iconFont || undefined,
     imageUrl,
-    useImage: Number(floor.useImage ?? (imageUrl ? 1 : 0)),
+    useImage: imageUrl ? 1 : 0,
     catFloorNames: nameLinks,
     catList,
     entryLink,

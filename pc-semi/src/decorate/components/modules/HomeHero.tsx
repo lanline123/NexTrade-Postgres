@@ -48,7 +48,9 @@ export function overlayHeroPriceFields(snapshot: any, fresh: any): any {
   return merged;
 }
 
-/** PcHomeHero.vue：left{backgroundColor,textColor,showCount,categories}（前台实际取 allCate API，
+/** PcHomeHero.vue：left{backgroundColor,textColor,showCount,fontSize,lineGap,categories}
+ * （fontSize/lineGap 为我方新增：左侧类目字号 12–28 默认 14、上下行间距 0–24 默认 3；
+ * 前台实际取 allCate API，
  * 本栈用配置分类兜底）、center{banners,modules[6]}（modal 0-1 推荐位、2-5 频道卡）、
  * right{user,userCardBackground,userCardGradientColorA/B/Type,premiumMember,shortcuts,
  * shopsTitle,shopsSubTitle,shopsSubTitleBg,shopsMoreText,shopsMoreLink,shopsTextColor}、style{...}。 */
@@ -65,6 +67,10 @@ export function HomeHero({ module, initialData }: ModuleProps) {
   const rawModules: any[] = Array.isArray(center.modules) ? center.modules : [];
   const shortcuts: any[] = Array.isArray(right.shortcuts) ? right.shortcuts : [];
   const showCount = Math.max(0, px(left.showCount, 12));
+  /* 左侧类目字号/行间距（我方新增）：clamp 后经 CSS 变量下发，图标尺寸随字号 +4 */
+  const leftFontSize = Math.min(28, Math.max(12, px(left.fontSize ?? 14, 14)));
+  const leftLineGap = Math.min(24, Math.max(0, px(left.lineGap ?? 3, 3)));
+  const leftIconSize = leftFontSize + 4;
 
   const cards = [...rawModules];
   while (cards.length < 6) cards.push({});
@@ -323,6 +329,9 @@ export function HomeHero({ module, initialData }: ModuleProps) {
     '--dec-panel-radius': `${px(style.panelRadius, 8)}px`,
     '--dec-left-bg': left.backgroundColor ?? '#ffffff',
     '--dec-left-text-color': left.textColor ?? '#333333',
+    '--dec-left-font-size': `${leftFontSize}px`,
+    '--dec-left-line-gap': `${leftLineGap}px`,
+    '--dec-left-icon-size': `${leftIconSize}px`,
     '--dec-user-card-bg': right.userCardBackground || style.panelBackgroundColor || '#ffffff',
     '--dec-user-card-gradient': userCardGradient,
     '--dec-title-size': `${px(style.titleFontSize, 14)}px`,
@@ -467,7 +476,12 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                     onMouseEnter={() => showSubView(index)}
                   >
                     <span className="dec-pc-home-hero__cate-icon" aria-hidden="true">
-                      {item.iconFont ? <FloorIcon value={item.iconFont} size={17} /> : null}
+                      {/* 图标优先级：独立上传图片 > ICO 图标（shared toHeroCatItem 已归一） */}
+                      {item.imageUrl ? (
+                        <img className="dec-pc-home-hero__cate-icon-img" src={item.imageUrl} alt="" />
+                      ) : item.iconFont ? (
+                        <FloorIcon value={item.iconFont} size={leftIconSize} />
+                      ) : null}
                     </span>
                     <div className="dec-pc-home-hero__cate-text">
                       <div className="dec-pc-home-hero__cate-title">

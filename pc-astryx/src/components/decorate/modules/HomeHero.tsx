@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * pc-home-hero：left{backgroundColor,textColor,showCount}（类目取
+ * pc-home-hero：left{backgroundColor,textColor,showCount,fontSize,lineGap}（类目取
  * common/pc/getCatFloor，配置 categories 不参与渲染）、center{banners,
  * modules[6]}（0-1 促销卡、2-5 频道卡；productSource=productGroup/category/tag/all
  * 按分组/分类/标签/全部拉 2 个商品替换卡位，未选分类不发请求）、right{user,userCardBackground,
@@ -63,6 +63,9 @@ export function HomeHero({ module, initialData }: ModuleProps) {
   const rawModules: any[] = Array.isArray(center.modules) ? center.modules : [];
   const shortcuts: any[] = Array.isArray(right.shortcuts) ? right.shortcuts : [];
   const showCount = Math.max(0, px(left.showCount, 12));
+  /* 左侧类目字号/上下行间距（装修 left.fontSize/lineGap，clamp 防脏数据撑爆通栏） */
+  const leftFontSize = Math.min(28, Math.max(12, px(left.fontSize, 14) || 14));
+  const leftLineGap = Math.min(24, Math.max(0, px(left.lineGap ?? 3, 3)));
 
   const cards = [...rawModules];
   while (cards.length < 6) cards.push({});
@@ -288,6 +291,9 @@ export function HomeHero({ module, initialData }: ModuleProps) {
     '--dec-panel-radius': `${px(style.panelRadius, 8)}px`,
     '--dec-left-bg': left.backgroundColor ?? '#ffffff',
     '--dec-left-text-color': left.textColor ?? '#333333',
+    '--dec-left-font-size': `${leftFontSize}px`,
+    '--dec-left-line-gap': `${leftLineGap}px`,
+    '--dec-left-icon-size': `${leftFontSize + 4}px`,
     '--dec-user-card-bg': right.userCardBackground || style.panelBackgroundColor || '#ffffff',
     '--dec-title-size': `${px(style.titleFontSize, 14)}px`,
     '--dec-title-color': style.titleColor ?? '#333333',
@@ -424,7 +430,7 @@ export function HomeHero({ module, initialData }: ModuleProps) {
                 {displayCategories.map((item, index) => (
                   <div className={`pc2dec-hero__cate-item${activeSub === index ? ' is-active' : ''}`} key={String(item.id || index)} onMouseEnter={() => showSubView(index)}>
                     <span className="pc2dec-hero__cate-icon" aria-hidden="true">
-                      {item.useImage && item.imageUrl ? <img src={item.imageUrl} alt="" style={{ width: 17, height: 17, objectFit: 'contain' }} /> : null}
+                      {item.useImage && item.imageUrl ? <img src={item.imageUrl} alt="" style={{ width: 'var(--dec-left-icon-size, 18px)', height: 'var(--dec-left-icon-size, 18px)', objectFit: 'contain' }} /> : null}
                     </span>
                     <div>
                       {item.catFloorNames.length ? (

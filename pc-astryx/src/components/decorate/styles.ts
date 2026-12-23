@@ -257,9 +257,10 @@ export const DECORATE_CSS = `
 .pc2dec-hero__layout{display:grid;grid-template-columns:var(--dec-left-width,220px) 1fr var(--dec-right-width,260px);gap:var(--dec-gap,16px);align-items:stretch}
 .pc2dec-hero__panel{background:var(--dec-panel-bg,#f5f6fa);border-radius:var(--dec-panel-radius,8px)}
 .pc2dec-hero__left{background:var(--dec-left-bg,#fff);color:var(--dec-left-text-color,#333);padding:10px 0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start}
-.pc2dec-hero__cate-item{display:flex;align-items:center;gap:8px;padding:0 16px;height:calc(var(--dec-height,336px)/12);min-height:26px;flex-shrink:0;cursor:pointer;font-size:14px}
+.pc2dec-hero__cate-item{display:flex;align-items:center;gap:8px;padding:0 16px;height:calc(var(--dec-left-font-size,14px) + 14px);min-height:calc(var(--dec-left-font-size,14px) + 14px);margin-top:var(--dec-left-line-gap,3px);flex-shrink:0;cursor:pointer;font-size:var(--dec-left-font-size,14px)}
+.pc2dec-hero__cate-item:first-child{margin-top:0}
 .pc2dec-hero__cate-item.is-active{background:#f5f6fa;color:var(--pc2-brand,#1456f0)}
-.pc2dec-hero__cate-icon{width:17px;text-align:center;flex:0 0 17px}
+.pc2dec-hero__cate-icon{width:var(--dec-left-icon-size,18px);text-align:center;flex:0 0 var(--dec-left-icon-size,18px)}
 .pc2dec-hero__cate-sep{margin:0 4px;color:#ccc}
 .pc2dec-hero__center{display:flex;flex-direction:column;gap:var(--dec-gap,16px);min-width:0}
 .pc2dec-hero__center-top{display:grid;grid-template-columns:1.6fr 1fr;gap:var(--dec-gap,16px)}

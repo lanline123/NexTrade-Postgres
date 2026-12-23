@@ -443,6 +443,9 @@ export const pcHomeHeroDefaults: AnyRecord = {
     categories: demoCategories,
     backgroundColor: '#ffffff',
     textColor: '#333333',
+    // 我方新增：左侧类目字号与上下行间距（渲染 clamp 12–28 / 0–24）
+    fontSize: 14,
+    lineGap: 3,
   },
   center: {
     banners: demoBanners,
@@ -625,7 +628,8 @@ function mapCatFloorToLeftItems(source: unknown): LeftCategoryItem[] {
     if (!isRecord(floor)) return acc;
     if (Number(floor.isShow ?? 1) === 0) return acc;
     const floorId = getFirstId(floor, ['catFloorId', 'id']);
-    const iconUrl = getFirstString(floor, ['imageUrl', 'picUrl']);
+    // 独立上传图片 floorIco 优先于 ICO 图标 floorIcoFont（后端已有字段，我方补齐接通）
+    const iconUrl = getFirstString(floor, ['floorIco', 'imageUrl', 'picUrl']);
     const floorIcoFont = getFirstString(floor, ['floorIcoFont']);
     const useImage = Number(floor.useImage ?? (iconUrl ? 1 : 0));
     const titleAndLink = getTitleAndLinkFromCategoryNames(floor.categoryNames);
@@ -778,7 +782,8 @@ function HeroCard({
   const key = productKey(card);
   const fetched = groupProducts[key];
   /* 滤掉编辑器设置补位的空占位条目（无 productId/图/名），避免渲染成无图+兜底价的幽灵商品；
-     全空时走下方「配置商品」空状态。productGroup 取数为真实商品行，同口径过滤无影响 */
+     全空时非自动来源不出空提示（用户裁定），自动来源走下方状态文案。
+     productGroup 取数为真实商品行，同口径过滤无影响 */
   const products: CenterProduct[] = (automatic ? fetched || [] : card.products || [])
     .filter((p) => p?.productId || p?.pic?.picUrl || p?.pic?.picThumb || p?.productName);
   const className =
@@ -833,9 +838,9 @@ function HeroCard({
               ) : null}
             </div>
           ))
-        ) : (
+        ) : !automatic ? null : (
           <div className="dec-pc-home-hero__empty-text" style={{ fontSize: 12 }}>
-            {t(!automatic ? '配置商品' : !key ? '请选择商品分组' : fetched === null ? '商品加载失败'
+            {t(!key ? '请选择商品分组' : fetched === null ? '商品加载失败'
               : !fetched ? '加载中' : '暂无商品')}
           </div>
         )}
@@ -909,6 +914,13 @@ export default function PcHomeHeroPreview({ data, selected, onSelectCard }: {
     userCardGradient = `linear-gradient(${direction}, ${right.userCardGradientColorA}, ${right.userCardGradientColorB})`;
   }
 
+  /* 左侧类目字号/上下行间距（我方新增）：clamp 后注入 CSS 变量，图标尺寸随字号 */
+  const leftFontSizeRaw = Number(left.fontSize ?? 14);
+  const leftFontSize = Number.isFinite(leftFontSizeRaw) ? Math.min(28, Math.max(12, leftFontSizeRaw)) : 14;
+  const leftLineGapRaw = Number(left.lineGap ?? 3);
+  const leftLineGap = Number.isFinite(leftLineGapRaw) ? Math.min(24, Math.max(0, leftLineGapRaw)) : 3;
+  const leftIconSize = leftFontSize + 4;
+
   const cssVars: CSSProperties & Record<string, string | number> = {
     '--dec-box-padding': `${Number(frame.boxPadding ?? 0)}px`,
     '--dec-box-padding-top': `${Number(frame.boxPaddingTop ?? 0)}px`,
@@ -926,6 +938,9 @@ export default function PcHomeHeroPreview({ data, selected, onSelectCard }: {
     '--dec-panel-shadow': Number(style.panelShadow) === 1 ? '0 2px 12px 0 rgba(0, 0, 0, 0.06)' : 'none',
     '--dec-left-bg': (left.backgroundColor as string) ?? '#ffffff',
     '--dec-left-text-color': (left.textColor as string) ?? '#333333',
+    '--dec-left-font-size': `${leftFontSize}px`,
+    '--dec-left-line-gap': `${leftLineGap}px`,
+    '--dec-left-icon-size': `${leftIconSize}px`,
     '--dec-user-card-bg': (right.userCardBackground as string) || (style.panelBackgroundColor as string) || '#ffffff',
     '--dec-user-card-gradient': userCardGradient,
 
@@ -960,7 +975,7 @@ export default function PcHomeHeroPreview({ data, selected, onSelectCard }: {
                     />
                   ) : item.floorIcoFont ? (
                     <span className="dec-pc-home-hero__cate-icon-font">
-                      <FloorIcon value={item.floorIcoFont} size={18} />
+                      <FloorIcon value={item.floorIcoFont} size={leftIconSize} />
                     </span>
                   ) : (
                     <span className="dec-pc-home-hero__cate-icon-font">-</span>

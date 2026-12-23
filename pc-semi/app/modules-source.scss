@@ -988,21 +988,26 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    gap: 2px;
+    /* 行间距只走 cate-item 的 margin-top（--dec-left-line-gap），此处不再叠加 gap */
+    gap: 0;
   }
 
   &__cate-item {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 32px;
-    padding: 4px 10px;
+    min-height: calc(var(--dec-left-font-size, 14px) + 14px);
+    padding: 0 10px;
     border-radius: 10px;
     text-decoration: none;
     color: inherit;
     cursor: pointer;
     transition: background-color 0.18s ease, box-shadow 0.18s ease;
-    margin-top: 0;
+    margin-top: var(--dec-left-line-gap, 3px);
+
+    &:first-child {
+      margin-top: 0;
+    }
 
     &:hover {
       background: #fff;
@@ -1020,16 +1025,23 @@
   }
 
   &__cate-icon {
-    width: 24px;
-    height: 24px;
+    width: var(--dec-left-icon-size, 18px);
+    height: var(--dec-left-icon-size, 18px);
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 24px;
+    font-size: var(--dec-left-icon-size, 18px);
     line-height: 1;
     color: var(--dec-left-text-color, #333333);
     transition: color 0.18s ease;
+  }
+
+  &__cate-icon-img {
+    width: var(--dec-left-icon-size, 18px);
+    height: var(--dec-left-icon-size, 18px);
+    object-fit: contain;
+    display: block;
   }
 
   &__cate-text {
@@ -1038,17 +1050,18 @@
   }
 
   &__cate-title {
-    font-size: 15px;
+    font-size: var(--dec-left-font-size, 14px);
     font-weight: 500;
     letter-spacing: 0.01em;
     color: var(--dec-left-text-color, #333333);
-    line-height: 22px;
+    line-height: calc(var(--dec-left-font-size, 14px) + 14px);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   &__cate-link {
+    font-size: var(--dec-left-font-size, 14px);
     cursor: pointer;
   }
 
@@ -1659,19 +1672,25 @@
     display: none;
   }
 
+  /* 断点紧凑缩放跟随变量（与 decorate-source 同公式，默认时与现行生效值一致） */
   .dec-pc-home-hero__cate-item {
-    padding: 5px 8px;
+    padding: 0 8px;
     gap: 8px;
-    min-height: 30px;
+    min-height: calc(var(--dec-left-font-size, 14px) + 16px);
   }
 
-  .dec-pc-home-hero__cate-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
+  .dec-pc-home-hero__cate-icon,
+  .dec-pc-home-hero__cate-icon-img {
+    width: calc(var(--dec-left-icon-size, 18px) - 2px);
+    height: calc(var(--dec-left-icon-size, 18px) - 2px);
+    font-size: calc(var(--dec-left-icon-size, 18px) - 2px);
   }
 
   .dec-pc-home-hero__cate-title,
+  .dec-pc-home-hero__cate-link {
+    font-size: calc(var(--dec-left-font-size, 14px) - 2px);
+  }
+
   .dec-pc-home-hero__card-title {
     font-size: 13px;
   }
@@ -1727,19 +1746,21 @@
   }
 
   .dec-pc-home-hero__cate-item {
-    padding: 3px 6px;
+    padding: 0 6px;
     gap: 6px;
-    min-height: 26px;
+    min-height: calc(var(--dec-left-font-size, 14px) + 12px);
   }
 
-  .dec-pc-home-hero__cate-icon {
-    width: 15px;
-    height: 15px;
-    font-size: 15px;
+  .dec-pc-home-hero__cate-icon,
+  .dec-pc-home-hero__cate-icon-img {
+    width: calc(var(--dec-left-icon-size, 18px) - 6px);
+    height: calc(var(--dec-left-icon-size, 18px) - 6px);
+    font-size: calc(var(--dec-left-icon-size, 18px) - 6px);
   }
 
-  .dec-pc-home-hero__cate-title {
-    font-size: 11px;
+  .dec-pc-home-hero__cate-title,
+  .dec-pc-home-hero__cate-link {
+    font-size: calc(var(--dec-left-font-size, 14px) - 4px);
   }
 
   .dec-pc-home-hero__card-title {

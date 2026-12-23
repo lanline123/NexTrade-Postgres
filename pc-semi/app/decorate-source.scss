@@ -79,6 +79,9 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
+    /* 行间距只走 cate-item 的 margin-top（--dec-left-line-gap），
+       中和 modules-source.scss 同选择器的 gap: 2px，避免叠加 */
+    gap: 0;
     height: 100%;
     box-sizing: border-box;
     background: var(--dec-left-bg, #ffffff);
@@ -91,20 +94,22 @@
     min-height: 100%;
 }
 
+/* 左侧类目字号/行间距变量（我方新增，HomeHero 下发）：行高 = 字号 + 14px，
+   默认 14px 字号时为 28px，与改造前一致；行间 margin = --dec-left-line-gap */
 .dec-pc-home-hero__cate-item {
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
-    min-height: 28px;
-    max-height: 28px;
-    line-height: 28px;
+    height: calc(var(--dec-left-font-size, 14px) + 14px);
+    min-height: calc(var(--dec-left-font-size, 14px) + 14px);
+    max-height: calc(var(--dec-left-font-size, 14px) + 14px);
+    line-height: calc(var(--dec-left-font-size, 14px) + 14px);
     padding: 0 16px;
     color: inherit;
     cursor: pointer;
     user-select: none;
     transition: background 0.2s;
-    margin-top: 1px;
+    margin-top: var(--dec-left-line-gap, 3px);
     overflow: hidden;
     flex-shrink: 0;
 
@@ -122,7 +127,7 @@
 }
 
 .dec-pc-home-hero__cate-link {
-    font-size: 14px;
+    font-size: var(--dec-left-font-size, 14px);
     color: var(--dec-left-text-color, #1a1a1a);
     font-weight: 400;
     cursor: pointer;
@@ -135,14 +140,14 @@
 }
 
 .dec-pc-home-hero__cate-sep {
-    font-size: 12px;
+    font-size: calc(var(--dec-left-font-size, 14px) - 2px);
     color: var(--dec-left-text-color, #666);
     line-height: inherit;
 }
 
 .dec-pc-home-hero__cate-icon {
-    width: 18px;
-    height: 18px;
+    width: var(--dec-left-icon-size, 18px);
+    height: var(--dec-left-icon-size, 18px);
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
@@ -151,14 +156,14 @@
 }
 
 .dec-pc-home-hero__cate-icon-img {
-    width: 18px;
-    height: 18px;
+    width: var(--dec-left-icon-size, 18px);
+    height: var(--dec-left-icon-size, 18px);
     object-fit: contain;
     display: block;
 }
 
 .dec-pc-home-hero__cate-icon i {
-    font-size: 18px;
+    font-size: var(--dec-left-icon-size, 18px);
     line-height: 1;
     display: inline-block;
 }
@@ -166,16 +171,16 @@
 .dec-pc-home-hero__cate-text {
     min-width: 0;
     flex: 1;
-    line-height: 30px;
-    height: 28px;
+    line-height: calc(var(--dec-left-font-size, 14px) + 14px);
+    height: calc(var(--dec-left-font-size, 14px) + 14px);
 }
 
 .dec-pc-home-hero__cate-title {
-    font-size: 14px;
+    font-size: var(--dec-left-font-size, 14px);
     color: var(--dec-left-text-color, #1a1a1a);
     font-weight: 400;
-    line-height: 30px;
-    height: 28px;
+    line-height: calc(var(--dec-left-font-size, 14px) + 14px);
+    height: calc(var(--dec-left-font-size, 14px) + 14px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1218,18 +1223,22 @@
         flex: 1;
     }
 
+    /* 断点紧凑缩放按默认差值跟随变量：字号 -2、图标 -2（默认时仍为 12/16px）；
+       纵向 padding 归零，避免大字号时行高被 padding 挤裁 */
     .dec-pc-home-hero__cate-item {
-        padding: 5px 12px;
+        padding: 0 12px;
         gap: 8px;
     }
 
-    .dec-pc-home-hero__cate-icon {
-        width: 16px;
-        height: 16px;
+    .dec-pc-home-hero__cate-icon,
+    .dec-pc-home-hero__cate-icon-img {
+        width: calc(var(--dec-left-icon-size, 18px) - 2px);
+        height: calc(var(--dec-left-icon-size, 18px) - 2px);
     }
 
-    .dec-pc-home-hero__cate-title {
-        font-size: 12px;
+    .dec-pc-home-hero__cate-title,
+    .dec-pc-home-hero__cate-link {
+        font-size: calc(var(--dec-left-font-size, 14px) - 2px);
     }
 
     /* Ensure single-item logic persists */
@@ -1358,19 +1367,25 @@
         padding: 4px 0;
     }
 
+    /* 同上：字号 -4、图标 -6（默认时仍为 10/12px），行高随字号 */
     .dec-pc-home-hero__cate-item {
-        padding: 3px 8px;
+        padding: 0 8px;
         gap: 4px;
     }
 
-    .dec-pc-home-hero__cate-icon {
-        width: 12px;
-        height: 12px;
+    .dec-pc-home-hero__cate-icon,
+    .dec-pc-home-hero__cate-icon-img {
+        width: calc(var(--dec-left-icon-size, 18px) - 6px);
+        height: calc(var(--dec-left-icon-size, 18px) - 6px);
+    }
+
+    .dec-pc-home-hero__cate-title,
+    .dec-pc-home-hero__cate-link {
+        font-size: calc(var(--dec-left-font-size, 14px) - 4px);
     }
 
     .dec-pc-home-hero__cate-title {
-        font-size: 10px;
-        line-height: 14px;
+        line-height: var(--dec-left-font-size, 14px);
     }
 
     .dec-pc-home-hero__card-header {

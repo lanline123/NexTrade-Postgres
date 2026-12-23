@@ -1532,12 +1532,14 @@ export function PcCatFloor() {
     categoryList: Array<{ categoryId: number | null; categoryName: string }>;
     brandIds: number[];
     floorIcoFont: string;
+    floorIco: string;
     sortOrder: number;
     isShow: number;
   }>({
     categoryList: [{ categoryId: null, categoryName: '' }],
     brandIds: [],
     floorIcoFont: '',
+    floorIco: '',
     sortOrder: 50,
     isShow: 1,
   });
@@ -1668,6 +1670,7 @@ export function PcCatFloor() {
       categoryList: [{ categoryId: null, categoryName: '' }],
       brandIds: [],
       floorIcoFont: '',
+      floorIco: '',
       sortOrder: 50,
       isShow: 1,
     });
@@ -1697,6 +1700,7 @@ export function PcCatFloor() {
         categoryList: reconstructedList,
         brandIds: detail?.brandIds || row.brandIds || [],
         floorIcoFont: detail?.floorIcoFont || row.floorIcoFont || '',
+        floorIco: detail?.floorIco || row.floorIco || '',
         sortOrder: detail?.sortOrder ?? row.sortOrder ?? 50,
         isShow: detail?.isShow ?? row.isShow ?? 1,
       });
@@ -1722,6 +1726,7 @@ export function PcCatFloor() {
         categoryNames: validCategories.map((item) => item.categoryName || ''),
         brandIds: (formState.brandIds || []).map(Number),
         floorIcoFont: formState.floorIcoFont || '',
+        floorIco: formState.floorIco || '',
         sortOrder: Number(formState.sortOrder) || 50,
         isShow: formState.isShow,
       };
@@ -1775,6 +1780,10 @@ export function PcCatFloor() {
       dataIndex: 'floorIcoFont',
       width: 110,
       render: (_: any, row: PcCatFloorRecord) => {
+        // 独立上传图片优先于 ICO 图标，与前台/预览同口径
+        if (row.floorIco) {
+          return <Avatar src={row.floorIco} size="small" shape="square" />;
+        }
         if (row.floorIcoFont) {
           return (
             <span
@@ -1792,9 +1801,6 @@ export function PcCatFloor() {
               <FloorIcon value={row.floorIcoFont} size={18} />
             </span>
           );
-        }
-        if (row.floorIco) {
-          return <Avatar src={row.floorIco} size="small" shape="square" />;
         }
         return <span style={{ color: '#bbb', fontSize: 12 }}>{t('无图标')}</span>;
       },
@@ -2062,6 +2068,19 @@ export function PcCatFloor() {
                 value={formState.floorIcoFont}
                 onChange={(v) => setFormState({ ...formState, floorIcoFont: v })}
               />
+            </div>
+
+            {/* 独立图片 (floorIco)：后端已有字段，上传后优先于 ICO 图标显示 */}
+            <div>
+              <div style={{ marginBottom: 6, fontWeight: 600 }}>{t('独立图片（可选）：')}</div>
+              <ImageUploader
+                value={formState.floorIco ? [formState.floorIco] : []}
+                single
+                onChange={(urls) => setFormState({ ...formState, floorIco: urls[0] || '' })}
+              />
+              <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>
+                {t('上传后优先于 ICO 图标显示，删除图片即恢复图标')}
+              </div>
             </div>
 
             {/* 排序 */}

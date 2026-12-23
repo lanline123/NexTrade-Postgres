@@ -14,6 +14,9 @@ const def: ModuleDef = {
       categories: HERO_CATEGORIES,
       backgroundColor: '#ffffff',
       textColor: '#333333',
+      // 我方新增：左侧类目字号与上下行间距（渲染 clamp 12–28 / 0–24）
+      fontSize: 14,
+      lineGap: 3,
     },
     center: {
       banners: [demoPic('1', DEMO_PIC_1, '演示 Banner 1', '限时直降'), demoPic('2', DEMO_PIC_2, '演示 Banner 2', '新品上新')],
@@ -50,6 +53,8 @@ const def: ModuleDef = {
   settings: [
     { kind: 'color', key: 'left.backgroundColor', label: '背景颜色', resetValue: '#ffffff', section: '左侧分类导航' },
     { kind: 'color', key: 'left.textColor', label: '文字颜色', resetValue: '#333333' },
+    { kind: 'slider', key: 'left.fontSize', label: '字体大小', min: 12, max: 28, defaultValue: 14 },
+    { kind: 'slider', key: 'left.lineGap', label: '上下行间距', min: 0, max: 24, defaultValue: 3 },
     { kind: 'picList', key: 'center.banners', label: '中间轮播图', sections: ['中间焦点区', '轮播广告'], picAddText: '添加轮播' },
     { kind: 'heroCards', key: 'center.modules', label: '推荐卡位' },
     { kind: 'switch', key: 'right.premiumMember.show', label: '付费会员', section: '右侧会员卡' },

@@ -176,6 +176,8 @@ pub struct CatFloorListVO {
     pub cat_floor_name: String,
     /// 分类 ICO 图标（iconfont class）
     pub floor_ico_font: String,
+    /// 分类独立图片（上传图，优先于 ICO 图标显示）
+    pub floor_ico: String,
     /// 楼层内分类
     pub cat_list: Vec<CatFloorCategoryVO>,
 }
@@ -474,6 +476,7 @@ mod tests {
                 cat_floor_id: 1,
                 cat_floor_name: "手机".into(),
                 floor_ico_font: "icon-shouji".into(),
+                floor_ico: "https://a/floor.png".into(),
                 cat_list: vec![CatFloorCategoryVO {
                     id: 5,
                     name: "手机".into(),
@@ -490,6 +493,7 @@ mod tests {
         assert_eq!(value["icoDefinedCss"], json!("https://a/b.css"));
         assert_eq!(value["catFloor"][0]["catFloorId"], json!(1));
         assert_eq!(value["catFloor"][0]["floorIcoFont"], json!("icon-shouji"));
+        assert_eq!(value["catFloor"][0]["floorIco"], json!("https://a/floor.png"));
         let cat = &value["catFloor"][0]["catList"][0];
         assert_eq!(cat["categoryId"], json!(5));
         assert_eq!(cat["categoryName"], json!("手机"));

@@ -554,14 +554,19 @@ export function toHeroCatItem(floor: any, index: number): HeroCatItem | null {
     .replace(/\s*\/\s*/g, ' / ')
     .trim();
   const title = nameLinks.length ? nameLinks.slice(0, 3).map((name) => name.categoryTitleName).join(' / ') : floorName || (i18n.t('类目') as string);
-  const firstPic = typeof firstCat?.pic === 'string' ? firstCat.pic : '';
-  const imageUrl = typeof floor.imageUrl === 'string' ? floor.imageUrl : typeof firstCat?.categoryPic === 'string' ? firstCat.categoryPic : firstPic;
+  /* 左侧图标优先级（我方新增独立图片）：上传图片 floorIco > ICO 图标 floorIcoFont
+     > 首分类图 categoryPic/pic 兜底（仅前两者都无时）> 无。floor.imageUrl 为历史
+     兼容字段，只在无 ICO 图标时作兜底次选，不越过图标优先级。 */
+  const trimStr = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+  const iconFont = trimStr(floor.floorIcoFont);
+  const imageUrl = trimStr(floor.floorIco)
+    || (iconFont ? '' : trimStr(floor.imageUrl) || trimStr(firstCat?.categoryPic) || trimStr(firstCat?.pic));
   return {
     id: String(catFloorId),
     title,
-    iconFont: typeof floor.floorIcoFont === 'string' ? floor.floorIcoFont : undefined,
+    iconFont: iconFont || undefined,
     imageUrl,
-    useImage: Number(floor.useImage ?? (imageUrl ? 1 : 0)),
+    useImage: imageUrl ? 1 : 0,
     catFloorNames: nameLinks,
     catList,
     entryLink,
