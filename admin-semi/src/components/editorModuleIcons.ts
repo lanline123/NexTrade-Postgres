@@ -64,6 +64,7 @@ export const MODULE_ICONPARK: Record<string, IconParkIcon> = {
     imageAd2: MultiPictureCarousel,
     banner: Carousel,
     bannerA2: Carousel,
+    auroraHeader: Carousel,
     slideLargeImage: FullScreen,
     slidingImage: MultiPictureCarousel,
     imageSquareAd: GridFour,

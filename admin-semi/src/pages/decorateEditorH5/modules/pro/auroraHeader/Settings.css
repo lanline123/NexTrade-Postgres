@@ -1,0 +1,26 @@
+.ah-settings .ad-content { padding: 14px; background: #f5f7fb; }
+.ah-settings section { min-width: 0; padding: 14px; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.ah-settings h4, .ah-settings h5 { font-family: inherit; font-size: 14px; font-weight: 600; line-height: 22px; color: var(--ink); margin: 0 0 10px; }
+.ah-settings h5 { margin: 12px 0 6px; font-size: 13px; }
+.ah-settings h4, .ah-settings .ah-row, .ah-settings .ah-actions, .ah-settings .ah-media { display: flex; align-items: center; gap: 8px; }
+.ah-settings h4, .ah-settings .ah-row { justify-content: space-between; }
+.ah-settings .ah-row, .ah-settings .ah-range { min-height: 38px; font-size: 13px; }
+.ah-settings .ah-row .ad-color { width: calc(100% - 90px); }
+.ah-settings .ah-range { display: grid; grid-template-columns: 72px minmax(0, 1fr) 49px; align-items: center; gap: 12px; }
+.ah-settings .ah-range > span:last-child { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: #57667c; }
+.ah-settings p { font-size: 12px; line-height: 19px; color: #697994; margin: 6px 0; }
+.ah-settings .ah-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-bottom: 8px; }
+.ah-settings .ah-picker button, .ah-settings .ah-media > button { background: #f7f9fc; color: #52627a; border-radius: 8px; border: 1px solid #e1e6ee; display: flex; align-items: center; flex-direction: column; justify-content: center; font-family: inherit; font-size: 12px; min-width: 0; height: 62px; gap: 4px; cursor: pointer; padding: 5px; }
+.ah-settings .ah-picker button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #eff5ff; }
+.ah-settings .ah-picker button:hover, .ah-settings .ah-media > button:hover { border-color: var(--accent); }
+.ah-settings .ah-picker strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; font-size: 13px; line-height: 22px; }
+.ah-settings .ah-picker strong img { display: block; width: 26px; height: 24px; object-fit: contain; }
+.ah-settings .ah-list button { height: 70px; }
+.ah-settings .ah-list img { width: 100%; height: 38px; border-radius: 4px; object-fit: cover; }
+.ah-settings .ah-actions { margin: 10px 0; }
+.ah-settings .ah-media { margin: 12px 0; }
+.ah-settings .ah-media strong { font-size: 13px; font-weight: 500; }
+.ah-settings .ah-media > button { width: 62px; flex: none; border-style: dashed; color: var(--accent); }
+.ah-settings .ah-wide > button { width: 42%; height: 82px; }
+.ah-settings .ah-media img { width: 100%; height: 100%; object-fit: contain; }
+.ah-settings .ah-media > div > div { margin: 4px 0 0 -7px; }

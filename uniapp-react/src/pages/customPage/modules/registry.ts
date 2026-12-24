@@ -92,6 +92,7 @@ const MEMBER_ACCOUNT = memberModule("account", () => import(/* webpackChunkName:
 const MEMBER_FIXED_FUNCTIONAL_AREA = memberModule("fixedFunctionalArea", () => import(/* webpackChunkName: "mod-fixedFunctionalArea" */ "./fixedFunctionalArea/index"));
 
 export const MODULE_REGISTRY: Record<string, ComponentType<DecorateModuleProps>> = {
+auroraHeader: lazyModule(() => import(/* webpackChunkName: "mod-auroraHeader" */ "./auroraHeader/index")),
 navbar: lazyModule(() => import(/* webpackChunkName: "mod-navbar" */ "./navbar/index")),
 searchBar: lazyModule(() => import(/* webpackChunkName: "mod-searchBar" */ "./searchBar/index")),
 searchBar2: lazyModule(() => import(/* webpackChunkName: "mod-searchBar2" */ "./searchBar2/index")),

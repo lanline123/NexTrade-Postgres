@@ -104,6 +104,8 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
     const effectiveShopId = shopId ?? shopInfo?.shopId;
     /** 首个可见模块下标（会员页 MemberDecorate 同口径：isShow !== false 即可见，供 userInfo3 沉浸式判定） */
     const firstVisibleModuleIndex = normalizedModules.findIndex((m: any) => decorateFlag(m?.isShow, true));
+    // 流光首屏接管页头，避免固定的页面标题遮住导航和搜索框。
+    const showPageTitle = !!pageModuleData.title && normalizedModules[firstVisibleModuleIndex]?.type !== "auroraHeader";
     // Java stickyHeadIndex：频道首个可见模块是带频道跟随、无轮播图的 ceiling A2 时整块吸顶。
     const stickyHeadIndex = (() => {
         if (!channelContext?.barColor) return -1;
@@ -155,7 +157,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
 
     return (
         <View ref={instanceRef as any}>
-            {pageModuleData.title && pageModuleData.title !== "" && (
+            {showPageTitle && (
                 <ModuleErrorBoundary moduleType="navbar" resetKey={pageModles} placeholder={moduleErrorPlaceholder}>
                     <ModuleById type="navbar" module={pageModuleData} />
                 </ModuleErrorBoundary>
@@ -179,7 +181,7 @@ export default function DecorateModules({ modules, pageModles, scrollTop, onLoad
                     channelContext={channelContext}
                     isFirstVisible={index === firstVisibleModuleIndex}
                     isStickyHead={index === stickyHeadIndex}
-                    needStatusBar={!pageModuleData.title}
+                    needStatusBar={!showPageTitle}
                     immersive={!!pageModuleData.immersive && index === firstVisibleModuleIndex}
                     moduleErrorPlaceholder={moduleErrorPlaceholder}
                     moduleEmptyPlaceholder={moduleEmptyPlaceholder}
@@ -357,6 +359,11 @@ const ModuleSlot = memo(function ModuleSlot({
     const Registered = MODULE_REGISTRY[mod.type];
     if (Registered && decorateFlag(mod?.isShow, false) && showCatNav === 0) {
         const props: DecorateModuleProps = { module: moduleData, moduleIndex: mod.moduleIndex, index };
+        if (mod.type === "auroraHeader") {
+            props.needStatusBar = needStatusBar;
+            props.editorPreview = moduleEmptyPlaceholder;
+            props.isFirstVisible = isFirstVisible;
+        }
         if (mod.type === "bannerA2") {
             props.needStatusBar = needStatusBar;
             props.stickyHead = isStickyHead;

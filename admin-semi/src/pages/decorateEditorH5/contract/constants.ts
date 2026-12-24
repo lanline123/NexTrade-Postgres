@@ -108,8 +108,9 @@ export const FUNCTION_GROUP_TYPES: Partial<Record<ToolbarGroup, string[]>> = {
         "imageTextComponent",
         "article"
     ],
-    // 导航搜索（11）
+    // 导航搜索（12）
     navigation: [
+        "auroraHeader",
         "imageNav",
         "catNav",
         "categoryNav",

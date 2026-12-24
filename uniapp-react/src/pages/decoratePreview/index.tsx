@@ -303,7 +303,8 @@ export default function DecoratePreview() {
         const containerRect = container.getBoundingClientRect();
         const branch = resolveConfigPageBranch(pt, mods);
         const slots = slotIndicesFor(pt, mods);
-        const offset = branch ? 0 : pm && pm.title ? 1 : 0;
+        const hasHeader = mods.find(m => decorateFlag(m?.isShow, true))?.type === "auroraHeader";
+        const offset = !branch && pm?.title && !hasHeader ? 1 : 0;
         const items = slots
             .map((moduleIndex, i) => {
                 const child = container.children[i + offset] as HTMLElement | undefined;

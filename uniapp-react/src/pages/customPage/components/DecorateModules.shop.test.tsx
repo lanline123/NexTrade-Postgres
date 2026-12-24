@@ -22,6 +22,7 @@ vi.mock("@/utils/format", () => ({ imageFormat: (value: string) => value }));
 vi.mock("@/pages/customPage/modules/registry", () => ({
     MODULE_REGISTRY: {
         navbar: () => <div data-testid="navbar" />,
+        auroraHeader: () => <div data-testid="aurora" />,
         shopInfo: (props: any) => {
             receivedProps.shopInfo = props;
             return <div data-testid="shop-info">shop-info-ok</div>;
@@ -73,6 +74,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("DecorateModules 店铺上下文分发 + 模块错误隔离", () => {
+    it("仅首个可见模块为流光首屏时接管标题，隐藏后恢复页面标题", () => {
+        const header = { type: "auroraHeader", moduleIndex: 1, isShow: true, module: {} };
+        const props = { pageModles: { title: "首页" }, scrollTop: 0 };
+        const page = render(<DecorateModules {...props} modules={[header]} />);
+        expect(page.getByTestId("aurora")).toBeTruthy();
+        expect(page.queryByTestId("navbar")).toBeNull();
+        page.rerender(<DecorateModules {...props} modules={[{ ...header, isShow: false }]} />);
+        expect(page.getByTestId("navbar")).toBeTruthy();
+        expect(page.queryByTestId("aurora")).toBeNull();
+    });
+
     it("shopInfo/shopId/onRefreshShopDetail 到达 shopInfo 模块，shopId 到达 product 模块", () => {
         const onRefresh = vi.fn();
         render(
