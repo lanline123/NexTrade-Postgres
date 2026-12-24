@@ -2,7 +2,7 @@
  * 装修预览商品列表 hook（与 view/admin product/Preview.vue _getproductList 语义一致）
  *
  * productSelectType: 1 指定商品(ids) / 2 按分类(categoryId+size) / 3 按标签(introType+size) /
- * 4 全部商品（我方新增，论坛 B 类 237824：无任何过滤，仅 page+size 取全站上架商品）。
+ * 4 全部商品（我方新增，论坛 B 类 237824：无任何过滤，仅 page+size 取全站上架商品）/ 5 按分组。
  * 未配置来源时不请求接口、不渲染列表（与 PcProductPreview useProductList 一致）。
  */
 import { useEffect, useMemo, useState } from "react";
@@ -86,6 +86,14 @@ export function useDecorateProductList(products: Record<string, any> | undefined
                     param.categoryId = categoryLeafId;
                 } else if (type === 3) {
                     param.introType = products.productTag;
+                }
+                if (type === 5) {
+                    const groupId = Number(products.productGroupId);
+                    if (!Number.isSafeInteger(groupId) || groupId <= 0) {
+                        setProductList([]);
+                        return;
+                    }
+                    param.productGroupId = groupId;
                 }
                 // type === 4（全部商品）：不带任何过滤参数，仅 page+size
                 param.size = products.productNumber ?? 15;

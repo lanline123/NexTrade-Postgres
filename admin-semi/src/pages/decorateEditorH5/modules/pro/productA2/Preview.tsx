@@ -6,7 +6,8 @@ import "../../../../../../../shared/product-a2/feed.css";
 
 export default function Preview({ data }: { data: Record<string, any> }) {
     const d = { ...defaults, ...data };
-    const items = useDecorateProductList(data.products, !!Number(d.showPromotions));
+    const items = useDecorateProductList(data.products && Number(data.products.productNumber) === 0
+        ? { ...data.products, productNumber: 20 } : data.products, !!Number(d.showPromotions));
     const grid = useRef<HTMLDivElement>(null);
     const cover = Number(d.showCover) && productImage(d.cover);
     useLayoutEffect(() => measureGrid(grid.current, !!Number(d.waterfall)), [items, d.waterfall, d.sortMode, cover]);

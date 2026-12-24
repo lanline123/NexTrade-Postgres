@@ -26,7 +26,7 @@ export default function Settings({ data, onChange }: { data: Data; onChange: (pa
             <>
                 <section>
                     <h4>商品来源</h4>
-                    <ProductsSourceField data={d} onChange={onChange} />
+                    <ProductsSourceField pagedFeed data={d} onChange={onChange} />
                     <h5>展示顺序</h5>
                     <ChoiceGroup label="商品排序" value={d.sortMode} onChange={v => onChange({ sortMode: v })} options={[
                         { value: "smart", label: "智能推荐" }, { value: "sales", label: "销量优先" }, { value: "source", label: "原始顺序" }

@@ -1,3 +1,4 @@
+import { ProductGroupPickerModal } from "./ProductGroupSelect";
 import { ChoiceGroup } from "./ChoiceGroup";
 /**
  * 商品来源设置控件（对齐 view/admin src/modules/src/commonProduct/Edit.vue CommonProductEdit）
@@ -80,10 +81,12 @@ export default function ProductsSourceField({
     data,
     onChange,
     field = 'products',
+    pagedFeed = false,
 }: {
     data: Record<string, any>;
     onChange: (patch: Record<string, any>) => void;
     field?: string;
+    pagedFeed?: boolean;
 }) {
     const { t } = useI18n();
     const products = (data?.[field] || {}) as Record<string, any>;
@@ -126,25 +129,33 @@ export default function ProductsSourceField({
 
     const productNumber = Number(products.productNumber);
     const numberRow = (
+        <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
             <span style={{ color: '#646a73', fontSize: 12 }}>{t('商品数量')}</span>
             <InputNumber
-                min={1}
+                min={pagedFeed ? 0 : 1}
                 step={1}
                 value={Number.isFinite(productNumber) ? productNumber : undefined}
                 onChange={(v) => set({ productNumber: typeof v === 'number' ? Math.round(v) : 0 })}
                 style={{ width: 100 }}
             />
         </div>
+        {pagedFeed && <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', lineHeight: 1.6 }}>
+            {t('设置为 0 时自动加载全部商品，每次加载 20 件。')}
+        </div>}
+        </>
     );
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <ChoiceGroup label="商品来源" value={type}
-                options={["选商品", "按分类", "按标签", "全部商品"].map((label, i) => ({ label, value: i + 1 }))}
+                options={[
+                    { label: "选商品", value: 1 }, { label: "按分类", value: 2 }, { label: "按标签", value: 3 },
+                    ...(pagedFeed ? [{ label: "按分组", value: 5 }] : []), { label: "全部商品", value: 4 }
+                ]}
                 onChange={nextType => {
                     // 切到「全部商品」且数量未配（0/未填）时播种默认 20，避免店面 size=0 被后端 clamp 成 1 件
-                    if (nextType === 4 && !(Number(products.productNumber) > 0)) {
+                    if (!pagedFeed && nextType === 4 && !(Number(products.productNumber) > 0)) {
                         set({ productSelectType: nextType, productNumber: 20 });
                     } else {
                         set({ productSelectType: nextType });
@@ -211,6 +222,20 @@ export default function ProductsSourceField({
                     {numberRow}
                 </>
             ) : null}
+            {pagedFeed && type === 5 && <>
+                <button type="button" className="a2-group-picker" onClick={() => setPickerVisible(true)}>
+                    <span>{products.productGroupName || t('选择商品分组')}</span>
+                    <span>{products.productGroupId ? t('更换') : '›'}</span>
+                </button>
+                {pickerVisible && <ProductGroupPickerModal visible multiple={false} lockedIds={[]}
+                    seedId={Number(products.productGroupId) || undefined}
+                    onCancel={() => setPickerVisible(false)}
+                    onOk={([id], rows) => {
+                        if (id) set({ productGroupId: id, productGroupName: rows.find(r => Number(r.productGroupId) === id)?.productGroupName || String(id) });
+                        setPickerVisible(false);
+                    }} />}
+                {numberRow}
+            </>}
             {type === 4 ? (
                 <>
                     <div style={{ color: '#646a73', fontSize: 12, lineHeight: 1.6 }}>

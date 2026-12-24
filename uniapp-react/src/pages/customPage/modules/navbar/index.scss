@@ -1,7 +1,10 @@
 .decorate-navbar.tig-navbar {
     .navbar-box {
+        position: fixed;
+        top: 0;
+        left: 0;
         width: 100%;
-        height: var(--nav-height);
+        height: var(--nav-height, 100rpx);
         z-index: 888;
         background-color: #fff;
 
@@ -50,7 +53,7 @@
 }
 
 .decorate-navbar .custom-page-modules-navbar-placeholder {
-    // 旧版此占位为空，保持一致
+    height: var(--nav-height, 100rpx);
 }
 
 .decorate-navbar .line1 {
