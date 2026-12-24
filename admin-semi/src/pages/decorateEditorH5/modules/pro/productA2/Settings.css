@@ -1,0 +1,41 @@
+.a2-inspector .ad-content { padding: 14px; background: #f5f7fb; }
+.a2-inspector section { min-width: 0; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: white; }
+.a2-inspector h4, .a2-inspector h5 { margin: 0 0 11px; color: var(--ink); line-height: 22px; font-family: inherit; font-size: 14px; font-weight: 600; }
+.a2-inspector h5 { margin: 17px 0 8px; font-size: 13px; }
+.a2-inspector h4, .a2-inspector .a2-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.a2-inspector .a2-row { min-height: 36px; }
+.a2-inspector .a2-row + .a2-row { border-top: 1px solid #f2f4f8; }
+.a2-inspector p { margin: 8px 0 0; font-size: 12px; line-height: 19px; color: #66758d; }
+.a2-inspector .a2-cover { display: flex; align-items: center; gap: 12px; }
+.a2-cover > div:last-child { flex: 1; min-width: 0; }
+.a2-position,.a2-glyph { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; width: 36px; height: 30px; }
+.a2-position { float: left; margin: 10px 9px 0 0; }
+.a2-position i, .a2-glyph i { border-radius: 2px; background: #e1e7f1; }
+.a2-position i:first-child { background: var(--accent); }
+.a2-layouts,.a2-themes { display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.a2-themes { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.a2-inspector :is(.a2-layouts,.a2-themes) button { color: #445269; padding: 8px 5px; background: #fff; border: 1px solid #dce3ee; border-radius: 9px; font: inherit; cursor: pointer; }
+.a2-inspector :is(.a2-layouts,.a2-themes) button:is(:hover,[aria-pressed=true]) { border-color: var(--accent); color: var(--accent); background: var(--tint); }
+.a2-layouts button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; }
+.a2-layouts button[aria-pressed=true] i { background: #83adff; }
+.a2-layouts button:last-child .a2-glyph { grid-template-rows: repeat(5,1fr); }
+.a2-layouts button:last-child i { grid-row: span 3; }
+.a2-layouts button:last-child i:nth-child(2), .a2-layouts button:last-child i:nth-child(4) { grid-row: span 2; }
+.a2-themes span { display: block; height: 34px; margin: 0 0 6px; border-radius: 5px; box-shadow: inset 0 0 0 1px #142b4c10; }
+.a2-themes small { display: block; color: #75839a; font-size: 11px; line-height: 16px; }
+.a2-strip { position: relative; height: 22px; margin: 15px 6px 18px; border: 1px solid var(--line); border-radius: 5px; }
+.a2-strip i { position: absolute; transform: translateX(-50%); bottom: -6px; width: 10px; height: 12px; border-radius: 4px; border: 2px solid white; box-shadow: 0 0 0 1px #a7b3c6; }
+.a2-stop, .a2-angle { display: grid; grid-template-columns: 28px minmax(0,1fr) 72px 24px; gap: 12px; align-items: center; min-height: 44px; }
+.a2-angle { grid-template-columns: 28px minmax(0,1fr) 72px; }
+.a2-angle i { text-align: center; font: 20px/28px sans-serif; border-radius: 50%; background: var(--tint); color: var(--accent); }
+.a2-inspector :is(.a2-stop,.a2-angle) .semi-input-number { width: 100%; min-width: 0; }
+.a2-inspector .a2-row > span:first-child { flex: none; white-space: nowrap; }
+.a2-inspector .a2-row .ad-color { flex: 0 1 164px; }
+.a2-inspector .a2-row:has(.ad-color) { min-height: 44px; }
+.a2-inspector .a2-stop .pchead-alpha-color__trigger { width: 28px; height: 28px; min-width: 28px; }
+.a2-inspector :is(.a2-stop,.a2-angle) .semi-input { padding-inline: 6px 2px; text-align: center; }
+.a2-inspector :is(.a2-stop,.a2-angle) .semi-input-suffix { padding-inline: 2px 6px; }
+.a2-inspector .a2-stop { grid-template-columns: 28px minmax(0,1fr) 88px 24px; gap: 10px; }
+.a2-inspector :is(.a2-stop,.a2-angle) .semi-input-number .semi-input-wrapper { width: 100%; }
+.a2-inspector :is(.a2-stop,.a2-angle) .semi-input-number input { width: 100%; min-width: 0; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings.dec-settings-panel:has(.a2-inspector) { background: #f5f7fb; }

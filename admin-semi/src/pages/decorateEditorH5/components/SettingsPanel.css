@@ -1,0 +1,33 @@
+/* H5 属性栏独立滚动，模块标题和页签保持可见。 */
+.dec-shell-root .dec-shell__props:has(> .h5-editor-settings) {
+    width: clamp(368px, 28vw, 420px);
+    min-width: 368px;
+    background: #f5f7fb;
+    overscroll-behavior: contain;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings:has(> .ad-inspector) {
+    padding-bottom: 32px;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings:has(> .ad-inspector) > .dec-edit-title {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0 18px;
+    height: 56px;
+    background: #fff;
+    border-bottom: 1px solid #e5ebf3;
+    box-sizing: border-box;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings > .dec-edit-title > div { min-width: 0; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings:has(> .ad-inspector) > .dec-edit-title h3 {
+    font-size: 16px; line-height: 22px; color: #1c2a42; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs { top: 56px; padding: 0 12px; gap: 4px; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button { flex: 1; min-width: 0; padding: 12px 2px; font-size: 13px; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button[aria-selected=true]::after { inset-inline: 14%; }
+.h5-editor-settings .h5-help { margin-left: auto; flex: none; color: #71819a; display: inline-flex; align-items: center; }
+.h5-editor-settings .h5-help:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings:has(.a2-inspector) { background: #f5f7fb; }

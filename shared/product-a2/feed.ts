@@ -43,7 +43,7 @@ export const defaults = {
     showPromotions: 1
 };
 
-type Promotion = { coupon?: string; gift?: boolean; discount?: boolean };
+type Promotion = { coupon?: string; gift?: boolean; discount?: boolean; discountLabel?: string };
 
 export type Stop = { color: string; position: number };
 
@@ -97,7 +97,9 @@ export function cardInfo(p: Data, d: Data) {
     const reduced = !partial && !inquiry && p.priceVisible !== false && price != null && price !== "" && diff > 0;
     const promo: Promotion = p.priceVisible === false || inquiry || !Number(d.showPromotions) ? {} : p.cardPromotion ?? {};
     const coupon = typeof promo.coupon === "string" ? promo.coupon.trim() : "";
-    const tags = [promo.gift && "限赠", promo.discount && "折"].filter((tag): tag is string => !!tag);
+    const tags: string[] = [];
+    if (promo.discount) tags.push(coupon || promo.gift ? "折" : promo.discountLabel || "折扣");
+    if (promo.gift) tags.push("限赠");
     const showSavings = reduced && Number(d.showSavings) && !coupon && !tags.length;
     return { badge, price, inquiry, partial, coupon, tags, savings: showSavings ? diff / 100 : 0,
         market: reduced && Number(d.showMarketPrice) ? p.marketPrice : null };

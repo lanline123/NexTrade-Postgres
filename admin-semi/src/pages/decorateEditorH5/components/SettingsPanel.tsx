@@ -10,6 +10,9 @@
  */
 import { Suspense, useMemo } from "react";
 import { Input, Switch } from "@douyinfe/semi-ui";
+import { Tooltip } from "@douyinfe/semi-ui";
+import { IconHelpCircle } from "@douyinfe/semi-icons";
+import "./SettingsPanel.css";
 import DecSettingsPanel from "../../../components/decorate/DecSettingsPanel";
 import { editorStore, useEditorSelector } from "../store/editorStore";
 import { getLazyModuleComponent } from "../contract/lazyModule";
@@ -405,7 +408,11 @@ export default function SettingsPanel() {
     }
 
     return (
-        <DecSettingsPanel title={t(headerTitle)} desc={headerDesc ? t(headerDesc) : undefined} className="h5-editor-settings">
+        <DecSettingsPanel title={t(headerTitle)} extra={headerDesc ? (
+            <Tooltip content={t(headerDesc)} position="left">
+                <span tabIndex={0} className="h5-help" aria-label={t(headerDesc)}><IconHelpCircle /></span>
+            </Tooltip>
+        ) : undefined} className="h5-editor-settings">
             {isModuleMode && activeModule && SettingsComp ? (
                 <div className="ad-inspector" key={activeModule.moduleIndex}>
                 <ModuleErrorBoundary label={activeModule.type} resetKey={activeModule.moduleIndex}>

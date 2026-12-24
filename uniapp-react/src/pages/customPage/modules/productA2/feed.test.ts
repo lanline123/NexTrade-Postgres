@@ -35,8 +35,9 @@ describe("拾光好物", () => {
     });
 
     it("优先使用接口匹配的券和活动，隐藏价格或全询价时不显示优惠", () => {
-        const p = { productPrice: 199, marketPrice: 299, cardPromotion: { coupon: "满2000减200", discount: true } };
+        const p = { productPrice: 2199, marketPrice: 2299, cardPromotion: { coupon: "满2000减200", discount: true } };
         expect(cardInfo(p, defaults)).toMatchObject({ coupon: "满2000减200", tags: ["折"], savings: 0 });
+        expect(cardInfo({ ...p, cardPromotion: { discount: true, discountLabel: "下单享9折" } }, defaults).tags).toEqual(["下单享9折"]);
         expect(cardInfo({ ...p, cardPromotion: { gift: true } }, defaults).tags).toEqual(["限赠"]);
         expect(cardInfo(p, { ...defaults, showPromotions: 0 })).toMatchObject({ coupon: "", tags: [], savings: 100 });
         for (const flags of [{ priceVisible: false }, { inquiryState: "all" }]) {
