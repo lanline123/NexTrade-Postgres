@@ -112,6 +112,8 @@ pub fn parse_sku_data(raw: Option<&str>) -> serde_json::Value {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OrderCheckParam {
+    /// 链接送礼由领取人定址，试算时不能套用买家的默认地址。
+    pub is_gift_order: Option<bool>,
     pub user_id: Option<i32>,
     pub flow_type: Option<i32>,
     pub shop_id: Option<i32>,
@@ -141,6 +143,16 @@ pub struct OrderCheckParam {
     /// 注入（不经前端传价）；命中行以覆盖价计价、不叠加活动/满减。
     #[serde(skip)]
     pub line_price_overrides: Option<std::collections::HashMap<i32, Decimal>>,
+}
+
+impl OrderCheckParam {
+    pub fn checkout_address_id(&self, default_id: i32) -> i32 {
+        if self.is_gift_order == Some(true) {
+            0
+        } else {
+            self.address_id.filter(|id| *id > 0).unwrap_or(default_id)
+        }
+    }
 }
 
 /// 店铺配送方式查询（Java `StoreShippingTypeQuery`）。
@@ -1013,6 +1025,15 @@ pub fn calc_shipping_fee(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checkout_address_distinguishes_link_and_direct_delivery() {
+        let mut param: OrderCheckParam = serde_json::from_str(r#"{"isGiftOrder":true,"addressId":12}"#).unwrap();
+        assert_eq!(param.checkout_address_id(20), 0);
+        param.is_gift_order = Some(false);
+        assert_eq!(param.checkout_address_id(20), 12);
+        assert_eq!(OrderCheckParam::default().checkout_address_id(20), 20);
+    }
 
     #[test]
     fn payment_types_match_java_logic() {

@@ -212,7 +212,11 @@ export default function CouponInfo({
                                 <View className="coupon-text">-{dualCouponAmount ?? currency + Number(couponAmount).toFixed(2)}</View>
                                 </>
                             )
-                        ) : null}
+                        ) : (
+                            <Text className="checkout-count">
+                                {couponList?.enableCoupons?.length ? `${couponList.enableCoupons.length}${t("张可用")}` : t("无可用")}
+                            </Text>
+                        )}
                         <View className="iconfont-h5 icon-fanhui" />
                     </View>
                 </View>

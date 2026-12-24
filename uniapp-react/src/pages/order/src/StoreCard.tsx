@@ -33,6 +33,7 @@ interface Props {
     shippingTypeList?: { [key: string]: ShippingTypeItem[] };
     /** 配送方式类型：1-快递配送 2-门店自提 3-同城配送 */
     deliveryType?: number;
+    isGiftOrder?: boolean;
     presaleInfo?: PresaleInfo | null;
     total?: Total | any;
     /** 旧 @change：配送方式等变更后触发重算 */
@@ -54,6 +55,7 @@ export default function StoreCard({
     onShippingTypeChange,
     shippingTypeList = {},
     deliveryType,
+    isGiftOrder,
     presaleInfo,
     total,
     onChange,
@@ -246,7 +248,7 @@ export default function StoreCard({
                         <View className="order-store-card-payment">
                             <View className="payment-title">{t("配送方式")}</View>
                             <View className="payment-content">
-                                <View className="payment-text">{getShippingTypeText(item.shopId, item.noShipping)}</View>
+                                <View className="payment-text">{isGiftOrder ? t("快递配送") : getShippingTypeText(item.shopId, item.noShipping)}</View>
                             </View>
                         </View>
 
@@ -259,7 +261,7 @@ export default function StoreCard({
             {/* 旧 tig-popup（v-model:show）→ NutUI Popup */}
             <TigPopup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="payment-popup">
-                    <View className="order-coupon-info-popup-title order-coupon-info-title">{t("选择配送方式")}</View>
+                    <View className="popup-title order-store-card-title">{t("选择配送方式")}</View>
                     <View className="payment-btn">
                         {shippingTypeList[shippingTypeKey]?.map((item, index) => (
                             <View
@@ -291,12 +293,12 @@ export default function StoreCard({
             <TigPopup position="bottom" round visible={showProductPopup} onClose={() => setShowProductPopup(false)} closeable={false} style={{ backgroundColor: "#fff" } as any}>
                 <View className="product-popup">
                     <View className="popup-title-box">
-                        <View className="order-coupon-info-title"> {t("所有商品")}{`(${currentPopupProducts.length})`} </View>
+                        <View className="order-store-card-title"> {t("所有商品")}{`(${currentPopupProducts.length})`} </View>
                         <View className="close-icon" onClick={() => setShowProductPopup(false)}>
                             <Image className="close-img" src={staticResource("order/close.png")} />
                         </View>
                     </View>
-                    <ScrollView scrollY className="order-presale-card-popup-content">
+                    <ScrollView scrollY className="order-store-card-popup-content">
                         <View className="popup-content-inner">
                             {currentPopupProducts.map((item, index) => (
                                 <View key={index} className="popup-content-item">
@@ -310,7 +312,7 @@ export default function StoreCard({
 
             <TigPopup position="bottom" round closeable visible={showAttr} onClose={() => setShowAttr(false)} style={{ backgroundColor: "#fff" } as any}>
                 <View className="attribute">
-                    <View className="order-coupon-info-popup-title order-coupon-info-title">{t("附加")}</View>
+                    <View className="popup-title order-store-card-title">{t("附加")}</View>
                     <View className="attribute-list">
                         {currentAttr.extraSkuAllData?.extra?.map((item: any, index: number) => (
                             <View key={index} className="attribute-item">

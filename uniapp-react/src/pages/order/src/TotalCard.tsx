@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { View, Text } from "@tarojs/components";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
@@ -26,6 +26,9 @@ type Total = OrderTotal & {
 };
 
 interface Props {
+    children?: ReactNode;
+    expanded?: boolean;
+    onToggle?: () => void;
     total?: Total | any;
     cartList?: CartList[];
     flowType?: number;
@@ -52,6 +55,7 @@ interface Props {
  * - 显示订单合计与共减
  */
 export default function TotalCard({
+    children, expanded, onToggle,
     total = {},
     cartList = [],
     flowType = 0,
@@ -88,7 +92,7 @@ export default function TotalCard({
     })();
 
     const shippingFeeTitleKey = (() => {
-        if (!isO2o()) return "快递";
+        if (!isO2o()) return "运费";
         // 预约上门
         if (flowType === 10) return "上门服务费";
         // 同城配送
@@ -112,8 +116,8 @@ export default function TotalCard({
             <View className="total-card">
                 <View className="total-card-item">
                     <View className="card-item-label">
-                        <Text className="overstriking card-item-label-text">{t("小计")}</Text>
-                        <Text>{`(${Number((total as Total)?.totalCount) || 0}${t("件")})`}</Text>
+                        <Text className="overstriking card-item-label-text">{t("商品总价")}</Text>
+                        <Text className="checkout-count">{t("共")}{Number(total?.totalCount) || 0}{t("件商品")}</Text>
                     </View>
                     <View className="card-item-value">
                         <FormatPrice isBottom={false} withExact priceData={(total as Total).productAmount} />
@@ -138,6 +142,17 @@ export default function TotalCard({
                             )}
                         </View>
                     </View>
+                )}
+                {children && (
+                    <>
+                        <View style={{ display: expanded ? "block" : "none" }}>{children}</View>
+                        {flowType !== 12 && (
+                            <View className="checkout-expand" onClick={onToggle}>
+                                {t(expanded ? "收起优惠明细" : "优惠与抵扣")}
+                                <View className={`checkout-caret ${expanded ? "open" : ""}`} />
+                            </View>
+                        )}
+                    </>
                 )}
                 {(total as Total).balance > 0 && (
                     <View className="total-card-item">
@@ -201,7 +216,7 @@ export default function TotalCard({
                     </View>
                     <View className="card-item-value unpaid-amount">
                         {/* flowType12 是电子实体卡兑换商品，不显示共减 */}
-                        {flowType != 12 && (
+                        {flowType != 12 && Number(total?.discounts) > 0 && (
                             <View className="price-info-discount">
                                 <Text className="discount-text">{t("共减")}</Text>
                                 <FormatPrice isBottom={false} fontStyle={{ fontSize: "25rpx" }} withExact priceData={(total as Total)?.discounts} />

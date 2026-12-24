@@ -33,6 +33,16 @@
             height: 56rpx;
         }
 
+        .channel-fallback {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--general);
+            color: white;
+            border-radius: 12rpx;
+            font-size: 26rpx;
+        }
+
         .channel-name {
             padding-left: 15rpx;
             font-size: 28rpx;

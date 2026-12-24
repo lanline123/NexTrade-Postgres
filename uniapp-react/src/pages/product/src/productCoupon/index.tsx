@@ -284,7 +284,7 @@ export default function ProductCoupon({
             }}
             style={{ background: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
         >
-            <View className="coupon-content">
+            <View className="product-coupon-popup-content">
                 <View className="coupon-title">{t("优惠")}</View>
                 {/* 旧 <scroll-view scroll-y="true" class="promotion-box"> → ScrollView */}
                 <ScrollView className="promotion-box" scrollY>

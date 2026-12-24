@@ -122,7 +122,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
-                                <Text className="order-coupon-info-title">{t("全款预售")}</Text>
+                                <Text>{t("全款预售")}</Text>
                                 <View className="price">
                                     <FormatPrice withExact priceData={total?.productAmount} />
                                 </View>
@@ -135,7 +135,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
-                                <Text className="order-coupon-info-title">{fullPresaleStepTwoTitle()}</Text>
+                                <Text>{fullPresaleStepTwoTitle()}</Text>
                                 {fullPresaleStepTwoDate() ? <Text className="text-desc">{fullPresaleStepTwoDate()}</Text> : null}
                             </View>
                         </View>
@@ -152,7 +152,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
                         <View className="flow-right">
                             <View className="flow-header">
                                 <View className="title-box">
-                                    <Text className="order-coupon-info-title">{t("定金(预售商品，定金不退)")}</Text>
+                                    <Text>{t("定金(预售商品，定金不退)")}</Text>
                                     <View className="rule-box" onClick={handleShowPopup}>
                                         <Text className="split">|</Text>
                                         <Text className="rule">{t("规则")}</Text>
@@ -171,7 +171,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
-                                <Text className="order-coupon-info-title">
+                                <Text>
                                     {t("尾款")}({paymentTimeText()})
                                 </Text>
                                 <View className="price">
@@ -187,7 +187,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
                         </View>
                         <View className="flow-right">
                             <View className="flow-header">
-                                <Text className="order-coupon-info-title">{depositPresaleStepThreeTitle()}</Text>
+                                <Text>{depositPresaleStepThreeTitle()}</Text>
                                 {depositPresaleStepThreeDate() ? (
                                     <Text className="text-desc">{depositPresaleStepThreeDate()}</Text>
                                 ) : null}
@@ -200,7 +200,7 @@ export default function PresaleCard({ presaleInfo, total, deliveryType }: Props)
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
             <TigPopup position="bottom" round closeable visible={show} onClose={() => setShow(false)} style={{ backgroundColor: "#fff" } as any}>
                 <ScrollView scrollY className="popup-container">
-                    <View className="order-coupon-info-popup-title">{t("预售规则")}</View>
+                    <View className="popup-title">{t("预售规则")}</View>
                     <View className="order-presale-card-popup-content">
                         <View className="rule-item">
                             <View className="rule-item-title">{t("下单规则")}</View>

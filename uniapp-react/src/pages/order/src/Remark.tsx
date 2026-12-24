@@ -41,7 +41,7 @@ export default function Remark({ value = "", onValueChange }: Props) {
 
             {/* 旧 tig-popup（默认 bottom、白底）→ NutUI Popup */}
             <TigPopup position="bottom" round closeable visible={showPopup} onClose={() => setShowPopup(false)} style={{ backgroundColor: "#fff" } as any}>
-                <View className="order-presale-card-popup-content">
+                <View className="order-remark-popup-content">
                     <View className="popup-content-title">{t("备注")}</View>
                     <View>
                         {/* 旧 up-textarea（maxlength 250 + count）→ Taro Textarea + 等价字数统计

@@ -333,10 +333,7 @@ impl CheckService {
         let balance = user.as_ref().map(|u| u.balance).unwrap_or_default();
         let user_points = user.as_ref().map(|u| u.points).unwrap_or(0);
         let default_address_id = user.as_ref().map(|u| u.address_id).unwrap_or(0);
-        let address_id = param
-            .address_id
-            .filter(|id| *id > 0)
-            .unwrap_or(default_address_id);
+        let address_id = param.checkout_address_id(default_address_id);
         let region_ids = self.address_region_ids(address_id).await?;
 
         let payments = self.available_payment_types(param.flow_type).await?;

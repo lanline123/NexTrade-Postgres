@@ -126,7 +126,7 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
 
             <TigPopup position="bottom" round closeable visible={showPoints} onClose={() => setShowPoints(false)} style={{ backgroundColor: "#f5f5f5" } as any}>
                 <View className="points-popup">
-                    <View className="order-coupon-info-popup-title">{t(configIntegralName)}</View>
+                    <View className="order-points-card-popup-title">{t(configIntegralName)}</View>
                     <View className="form-usePoints">
                         <View className="order-points-card-form-item">
                             <View className="form-item-label">

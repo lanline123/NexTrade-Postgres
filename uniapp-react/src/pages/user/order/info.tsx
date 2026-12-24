@@ -19,6 +19,8 @@ import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigNavbar from "@/components/tig/tig-navbar/TigNavbar";
 import PresaleCard from "./src/PresaleCard";
 import { getOrder, confirmReceipt, getShippingInfo, getOrderShipments, cancelPaidRefund, type OrderShipment } from "@/api/user/order";
+import { giftClaimUrl } from "@/pages/order/src/checkoutDelivery";
+import { baseUrl } from "@/utils/requestBaseUrl";
 import { regenerateGiftShareToken, cancelGiftOrder } from "@/api/order/gift";
 import { getKitchenInfo, urgeOrder, type KitchenInfoVO } from "@/api/order/kitchen";
 import { buyerDeliveryProgress } from "@/api/rider/rider";
@@ -526,8 +528,8 @@ export default function OrderInfo() {
     const handleShareGift = async (id: number) => {
         try {
             const data = await regenerateGiftShareToken(id);
-            const base = typeof window !== "undefined" ? `${window.location.origin}/mobile/` : "";
-            const link = `${base}#/pages/order/giftClaim?token=${data.token}`;
+            const origin = process.env.TARO_ENV === "h5" ? window.location.origin : baseUrl;
+            const link = giftClaimUrl(origin, data.token);
             Taro.setClipboardData({
                 data: `${t("送你一份礼物，点击领取")}：${link}`,
                 success: () => {

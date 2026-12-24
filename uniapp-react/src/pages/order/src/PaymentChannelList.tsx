@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { View, Image } from "@tarojs/components";
 
 import { PAYMENT_TEXT_MAP } from "@/hooks/usePayment";
@@ -25,6 +25,7 @@ interface Props {
  */
 export default function PaymentChannelList({ value = "", onValueChange, paymentList = [], title = "支付方式" }: Props) {
     // 跨境渠道仅在跨境运行环境展示；构建标记用于普通版移除相关代码。
+    const [missingIcons, setMissingIcons] = useState<string[]>([]);
     const displayPaymentList = paymentList.filter((channel) => {
         if (channel === "stripe" || channel === "antom" || channel === "xendit") return isOverseas();
         return true;
@@ -50,7 +51,12 @@ export default function PaymentChannelList({ value = "", onValueChange, paymentL
                 {displayPaymentList.map((channel) => (
                     <View key={channel} className="channel-item" onClick={() => selectChannel(channel)}>
                         <View className="channel-info">
-                            <Image lazyLoad className="channel-icon" src={staticResource("payment/pay_" + channel + ".png")} />
+                            {missingIcons.includes(channel) ? (
+                                <View className="channel-icon channel-fallback">{t(PAYMENT_TEXT_MAP[channel] || channel).slice(0, 1)}</View>
+                            ) : (
+                                <Image lazyLoad className="channel-icon" src={staticResource("payment/pay_" + channel + ".png")}
+                                    onError={() => setMissingIcons((items) => [...items, channel])} />
+                            )}
                             <View className="channel-name">{t(PAYMENT_TEXT_MAP[channel] || channel)}</View>
                         </View>
                         <View className={`radio-circle ${value === channel ? "checked" : ""}`} />

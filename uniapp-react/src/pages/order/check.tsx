@@ -4,6 +4,7 @@ import { View, Text, Input } from "@tarojs/components";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
+import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
 import TigButton from "@/components/tig/tig-button/TigButton";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { getOrderCheckData, updateOrderCheckData, orderSubmit, updateCouponData, getPaymentType, getShippingType, getStockCalendar } from "@/api/order/check";
@@ -20,7 +21,7 @@ import {
 import UpstreamForm from "@/components/upstream/UpstreamForm";
 import { orderPaymentList } from "@/api/order/pay";
 import { getShopPickupTpl } from "@/api/store/store";
-import { getAddressList } from "@/api/user/address";
+import { getAddressData, getAddressList } from "@/api/user/address";
 import { getUserPickupList } from "@/api/store/userPickup";
 import { useConfigStore } from "@/store/config";
 import { useUserStore } from "@/store/user";
@@ -51,6 +52,8 @@ import AddressPop from "./src/AddressPop";
 import ShippingFeePop from "./src/ShippingFeePop";
 import PickupUserCard from "./src/PickupUserCard";
 import { usePayment } from "./src/usePayment";
+import { checkoutDelivery, type GiftMode } from "./src/checkoutDelivery";
+import { PAYMENT_TEXT_MAP } from "@/hooks/usePayment";
 
 import "./check.scss";
 import "../../styles/um-shared.scss";
@@ -133,8 +136,6 @@ export default function Check() {
         useGiftCardId?: number;
         useGiftCardSn?: string;
         buyerNote: string;
-        /** 送礼物模式（我方新增）：true 时不填收货地址、付款后待好友领取 */
-        isGiftOrder?: boolean;
         /** 赠言（送礼物模式选填，上限 200 字） */
         giftMessage?: string;
         /** 同城送达时段选择（我方新增，论坛帖 467744）：仅同城配送时提交，
@@ -163,7 +164,6 @@ export default function Check() {
         useCouponIds: [],
         selectUserCouponIds: [],
         buyerNote: "",
-        isGiftOrder: false,
         giftMessage: "",
         invoiceData: {},
         productExtra: {},
@@ -172,6 +172,12 @@ export default function Check() {
         lotteryRecordId: null
     });
     const formState = formStateRef.current;
+    const giftMode = useRef<GiftMode>("self");
+    const sendingGift = giftMode.current !== "self";
+    const [changingMode, setChangingMode] = useState(false);
+    const [changingBalance, setChangingBalance] = useState(false);
+    const [expanded, setExpanded] = useState(false);
+    const useSurplus = useConfigStore((state) => state.useSurplus);
 
     const isCycleBuy = () => {
         return !!(cycleConfigRef.current && Object.keys(cycleConfigRef.current).length > 0);
@@ -243,26 +249,44 @@ export default function Check() {
     const getAddressListData = async () => {
         try {
             const result = await getAddressList({ page: 1, size: 5 });
-            if (result.records.length > 0) {
-                const records = result.records;
-                // 默认选中用户在地址/定位页切换的收货地址：优先按地址 id 精确匹配，其次坐标，再次地址文案，否则回退第一条
-                // region store 已随 B6-6b-1 全量移植，三个字段直接可用
-                const regionAny = useRegionStore.getState();
-                const selName = regionAny.currentSelectedName;
-                const selAddressId = Number(regionAny.currentSelectedAddressId) || 0;
-                const lat = Number(regionAny.currentLocationInfo?.latitude) || 0;
-                const lng = Number(regionAny.currentLocationInfo?.longitude) || 0;
-                let matched = selAddressId ? records.find((r) => Number(r.addressId) === selAddressId) : undefined;
-                if (!matched && lat && lng) {
-                    matched = records.find((r) => Number(r.latitude) === lat && Number(r.longitude) === lng);
-                }
-                if (!matched && selName) {
-                    matched = records.find((r) => r.address === selName);
-                }
-                addressListRef.current = matched ? [matched, ...records.filter((r) => r !== matched)] : records;
-                formState.addressId = addressListRef.current[0].addressId;
+            if (!result.records.length) {
+                addressListRef.current = [];
+                delete formState.addressId;
                 rerender();
+                return;
             }
+            const records = result.records;
+            // 默认选中用户在地址/定位页切换的收货地址：优先按地址 id 精确匹配，其次坐标，再次地址文案，否则回退第一条
+            // region store 已随 B6-6b-1 全量移植，三个字段直接可用
+            const regionAny = useRegionStore.getState();
+            const selName = regionAny.currentSelectedName;
+            const selAddressId = Number(regionAny.currentSelectedAddressId) || 0;
+            const lat = Number(regionAny.currentLocationInfo?.latitude) || 0;
+            const lng = Number(regionAny.currentLocationInfo?.longitude) || 0;
+            let matched = selAddressId ? records.find((r) => Number(r.addressId) === selAddressId) : undefined;
+            if (selAddressId && !matched) {
+                // 列表仅加载前五条，显式选择的收礼地址可能在后续分页。
+                try {
+                    const detail = await getAddressData({ id: selAddressId });
+                    if (Number(detail.addressId) === selAddressId) {
+                        matched = { ...detail, regionName: detail.regionNames?.join(" ") } as AddressFilterResult;
+                    }
+                } catch {
+                    addressListRef.current = [];
+                    delete formState.addressId;
+                    rerender();
+                    return;
+                }
+            }
+            if (!matched && lat && lng) {
+                matched = records.find((r) => Number(r.latitude) === lat && Number(r.longitude) === lng);
+            }
+            if (!matched && selName) {
+                matched = records.find((r) => r.address === selName);
+            }
+            addressListRef.current = matched ? [matched, ...records.filter((r) => r !== matched)] : records;
+            formState.addressId = addressListRef.current[0].addressId;
+            rerender();
         } catch (error) {
             console.error(error);
         }
@@ -520,7 +544,7 @@ export default function Check() {
     const creditPaymentInfo = creditPaymentInfoRef.current;
     const showCouponCard = () => !useGiftCardRef.current && useConfigStore.getState().useCoupon == 1 && flowTypeRef.current != 3;
     const showPointsCard = () => !useGiftCardRef.current && useConfigStore.getState().usePoints == 1 && flowTypeRef.current != 3;
-    const showBalanceCard = () => !useGiftCardRef.current && useConfigStore.getState().useSurplus == 1;
+    const showBalanceCard = () => !useGiftCardRef.current && useSurplus == 1;
     // 授信客户只要返回了账期信息就展示，不可用时由卡片内部显示禁用原因
     const showCreditCard = () => !useGiftCardRef.current && !!creditPaymentInfoRef.current;
     const [showShippingFee, setShowShippingFee] = useState(false);
@@ -742,6 +766,9 @@ export default function Check() {
         void updateOrderCheck();
     };
 
+    // 构造独立请求体，切回自购时仍可恢复地址与配送选项。
+    const checkoutParams = () => checkoutDelivery({ ...formState, flowType: flowTypeRef.current }, giftMode.current);
+
     /**
      * @description 获取订单结算信息
      * 包含商品列表、价格汇总、优惠券、配送选项等完整结算数据
@@ -750,7 +777,7 @@ export default function Check() {
     const getOrderInfo = async () => {
         try {
             syncGiftCardParams();
-            const result: any = await getOrderCheckData({ flowType: flowTypeRef.current, ...formState });
+            const result: any = await getOrderCheckData(checkoutParams());
 
             const { cartList, total, couponList, tmplIds, item, useCouponIds, selectUserCouponIds, deliveryOption = {}, creditPaymentInfo: cpi } = result;
             // 可选礼品卡由 check 响应下发（原版口径，非单独调 myCards）
@@ -779,13 +806,13 @@ export default function Check() {
 
             if (item) {
                 const currentShippingType = formState.shippingType;
-                Object.assign(formState, item);
+                Object.assign(formState, item, { addressId: addressListRef.current[0]?.addressId, buyerNote: formState.buyerNote, giftMessage: formState.giftMessage });
                 formState.shippingType = mergeShippingType(currentShippingType, item.shippingType);
 
                 if (item.deliveryType) {
-                    deliveryTypeRef.current = item.deliveryType;
+                    deliveryTypeRef.current = giftMode.current !== "self" ? 1 : item.deliveryType;
 
-                    if (!isSubCardRef.current && item.deliveryType === 3 && !checkLanLon() && reserveFlowType() !== 9) {
+                    if (giftMode.current === "self" && !isSubCardRef.current && item.deliveryType === 3 && !checkLanLon() && reserveFlowType() !== 9) {
                         setShowAddressPop(true);
                     }
                 }
@@ -837,18 +864,12 @@ export default function Check() {
             // 抽奖订单无可用积分
             availablePointsRef.current = formState.lotteryRecordId ? 0 : result.availablePoints;
 
-            // 是预约到店无需弹窗添加地址,并且不是到店自提
-            const isLink = Taro.getStorageSync("link");
-            if (addressListRef.current.length === 0 && !isLink && reserveFlowType() !== 9 && !hasPickupDeliveryRef.current && !isSubCardRef.current) {
-                return redirect({
-                    url: "/pages/address/list"
-                });
-            }
+            // 未保存地址时也允许用户先选送礼，自购在提交前校验地址。
             rerender();
         } catch (error: any) {
             if (error.message === "用户地址不存在") {
                 const isLink = Taro.getStorageSync("link");
-                if (!isLink && reserveFlowType() !== 9 && !hasPickupDeliveryRef.current && !isSubCardRef.current) {
+                if (giftMode.current === "self" && !isLink && reserveFlowType() !== 9 && !hasPickupDeliveryRef.current && !isSubCardRef.current) {
                     return redirect({
                         url: "/pages/address/list"
                     });
@@ -925,16 +946,16 @@ export default function Check() {
         });
         try {
             syncGiftCardParams();
-            const result: any = await updateOrderCheckData({ flowType: flowTypeRef.current, ...formState });
+            const result: any = await updateOrderCheckData(checkoutParams());
             if (Array.isArray(result.availableGiftCards)) {
                 availableGiftCardsRef.current = result.availableGiftCards;
             }
 
             if (result.item) {
                 const currentShippingType = formState.shippingType;
-                Object.assign(formState, result.item);
+                Object.assign(formState, result.item, { addressId: addressListRef.current[0]?.addressId, buyerNote: formState.buyerNote, giftMessage: formState.giftMessage });
                 formState.shippingType = mergeShippingType(currentShippingType, result.item.shippingType);
-                deliveryTypeRef.current = result.item.deliveryType;
+                deliveryTypeRef.current = giftMode.current !== "self" ? 1 : (result.item.deliveryType || deliveryTypeRef.current);
                 enforceTabDeliveryType();
 
                 if (!isSubCardRef.current && deliveryTypeRef.current === 3 && !checkLanLon()) {
@@ -980,7 +1001,7 @@ export default function Check() {
             title: t("加载中")
         });
         try {
-            const result: any = await updateCouponData(formState);
+            const result: any = await updateCouponData(checkoutParams());
 
             couponListDataRef.current = result.couponList;
             totalDataRef.current = result.total;
@@ -1004,7 +1025,10 @@ export default function Check() {
      * @description 切换余额抵扣状态
      * @param status true-使用余额 false-不使用余额
      */
-    const getBalanceStatus = (status: boolean) => {
+    const getBalanceStatus = async (status: boolean) => {
+        if (changingMode || changingBalance || submitLoading) return;
+        const previous = { useCredit: formState.useCredit, useBalance: formState.useBalance };
+        setChangingBalance(true);
         if (status) {
             // 使用余额时：互斥关闭账期支付
             formState.useBalance = Number(userInfo.balance || 0);
@@ -1016,23 +1040,35 @@ export default function Check() {
         } else {
             formState.useBalance = 0;
         }
-        updateOrderCheck();
+        const result = await updateOrderCheck();
+        if (!result) {
+            Object.assign(formState, previous);
+            if (creditCardRef.current) creditCardRef.current.isCredit = !!previous.useCredit;
+        }
+        setChangingBalance(false);
     };
 
     /**
      * @description 账期支付使用状态变更回调（与余额互斥）
      */
-    const getCreditStatus = (status: boolean) => {
+    const getCreditStatus = async (status: boolean) => {
+        const previous = { useCredit: formState.useCredit, useBalance: formState.useBalance };
+        if (changingMode || changingBalance || submitLoading) {
+            if (creditCardRef.current) creditCardRef.current.isCredit = !!previous.useCredit;
+            return;
+        }
+        setChangingBalance(true);
         if (status) {
             formState.useCredit = 1;
             formState.useBalance = 0;
-            if (balanceCardRef.current) {
-                balanceCardRef.current.isBalance = false;
-            }
         } else {
             formState.useCredit = 0;
         }
-        updateOrderCheck();
+        if (!(await updateOrderCheck())) {
+            Object.assign(formState, previous);
+            if (creditCardRef.current) creditCardRef.current.isCredit = !!previous.useCredit;
+        }
+        setChangingBalance(false);
     };
 
     /**
@@ -1071,8 +1107,9 @@ export default function Check() {
     const [submitLoading, setSubmitLoading] = useState(false);
 
     const submitBtnText = () => {
+        if (Number(totalData?.balance) > 0 && !needOnlinePayment()) return "余额支付";
         if (productPresaleRef.current?.saleMode === 2) return "支付定金";
-        if (needOnlinePayment() && formState.payTypeId === ONLINE_PAY_TYPE_ID && selectedPaymentTypeRef.current) return "立即支付";
+        if (needOnlinePayment() && formState.payTypeId === ONLINE_PAY_TYPE_ID && selectedPaymentTypeRef.current) return PAYMENT_TEXT_MAP[selectedPaymentTypeRef.current] || "立即支付";
         return "提交订单";
     };
 
@@ -1162,14 +1199,6 @@ export default function Check() {
         if (deliveryTypeRef.current !== 3) {
             delete formState.deliveryTimeSlot;
         }
-
-        // 送礼物模式（我方新增）：不带买家地址、固定快递配送，
-        // 收货地址由好友领取时填写
-        if (formState.isGiftOrder) {
-            delete formState.addressId;
-            formState.deliveryType = 1;
-            delete formState.deliveryTimeSlot;
-        }
     };
 
     /**
@@ -1198,7 +1227,7 @@ export default function Check() {
             .boundingClientRect((data: any) => {
                 if (data) {
                     Taro.pageScrollTo({
-                        scrollTop: currentScrollTop + data.top,
+                        scrollTop: Math.max(0, currentScrollTop + data.top - 64),
                         duration: 300
                     });
                 }
@@ -1208,7 +1237,12 @@ export default function Check() {
 
     const validateDeliveryAndContact = (): boolean => {
         // 送礼物模式（我方新增）：无需买家收货地址/联系人，仅要求快递配送
-        if (formState.isGiftOrder) {
+        if (giftMode.current !== "self") {
+            if (giftMode.current === "address" && !addressListRef.current[0]?.addressId) {
+                showToast(t("请选择收礼人的地址"));
+                Taro.pageScrollTo({ scrollTop: 0, duration: 300 });
+                return false;
+            }
             if (deliveryTypeRef.current !== 1) {
                 Taro.showToast({
                     title: t("送礼物仅支持快递配送"),
@@ -1287,12 +1321,28 @@ export default function Check() {
     };
 
     /** 送礼物开关（我方新增）：开启时切到快递配送，地址留待好友领取时填 */
-    const toggleGiftMode = () => {
-        formState.isGiftOrder = !formState.isGiftOrder;
-        if (formState.isGiftOrder && deliveryTypeRef.current !== 1) {
-            deliveryTypeRef.current = 1;
+    const personalDelivery = useRef(1);
+    const preferredGiftMode = useRef<"link" | "address">("link");
+    const selectGiftMode = async (next: GiftMode) => {
+        if (next === giftMode.current || changingMode || changingBalance || submitLoading) return;
+        const previous = { ...formState };
+        const previousMode = giftMode.current;
+        const previousDelivery = deliveryTypeRef.current;
+        if (previousMode === "self") personalDelivery.current = previousDelivery;
+        giftMode.current = next;
+        formState.deliveryType = deliveryTypeRef.current = next === "self" ? personalDelivery.current : 1;
+        if (next !== "self") setShowAddressPop(false);
+        formState.addressId = addressListRef.current[0]?.addressId;
+        setChangingMode(true);
+        const result = await updateOrderCheck();
+        if (!result) {
+            Object.assign(formState, previous);
+            giftMode.current = previousMode;
+            deliveryTypeRef.current = previousDelivery;
+        } else if (next !== "self") {
+            preferredGiftMode.current = next;
         }
-        rerender();
+        setChangingMode(false);
     };
 
     /**
@@ -1301,14 +1351,18 @@ export default function Check() {
      * 微信小程序需先请求订阅消息授权
      */
     const submit = async () => {
-        if (submitLoading) return;
+        if (submitLoading || changingMode || changingBalance) return;
+        if (giftMode.current === "address" && Array.from(checkoutParams().buyerNote).length > 250) {
+            showToast(t("送礼标记、赠言与备注合计不能超过250字，请缩短后再提交"));
+            return;
+        }
         // 支付流程已发起（跳转前），禁止重复提交；已建单则转到收银台重新支付
         if (payingRef.current) {
             goPendingCashier();
             return;
         }
 
-        if (!formState.isGiftOrder && !isSubCardRef.current && deliveryTypeRef.current === 3 && !checkLanLon()) {
+        if (giftMode.current === "self" && !isSubCardRef.current && deliveryTypeRef.current === 3 && !checkLanLon()) {
             setShowAddressPop(true);
             return;
         }
@@ -1321,7 +1375,7 @@ export default function Check() {
         // 同城送达时段必选（我方新增，论坛帖 467744）：店铺开启时段
         // 选择时未选不可提交（后端逐店同口径强校验，此处先行拦截）
         if (
-            !formState.isGiftOrder &&
+            giftMode.current === "self" &&
             deliveryTypeRef.current === 3 &&
             deliverySlotDaysRef.current.length > 0 &&
             !formState.deliveryTimeSlot
@@ -1354,7 +1408,6 @@ export default function Check() {
             query
                 .select(".store-card")
                 .boundingClientRect((data: any) => {
-                    // TODO(MIGRATION)：占位 StoreCard 渲染 null 期间查不到节点，组件就位后恢复滚动定位
                     if (data) {
                         Taro.pageScrollTo({
                             scrollTop: data.top,
@@ -1422,7 +1475,9 @@ export default function Check() {
         try {
             const upstreamForms = buildUpstreamForms();
             const result = await orderSubmit({
-                ...(formState as any),
+                ...checkoutParams(),
+                deliveryType: giftMode.current !== "self" ? 1 : deliveryTypeRef.current,
+                useBalance: Number(totalDataRef.current?.balance || 0),
                 // 上游 buff 表单（我方新增）：按 bindingId 塞入 OrderCreateDTO.upstreamForms
                 ...(upstreamForms.length ? { upstreamForms } : {}),
                 idempotencyKey: idempotencyKeyRef.current
@@ -1605,7 +1660,6 @@ export default function Check() {
     };
     // #endif
 
-    const balanceCardRef = useRef<any>(null);
     const creditCardRef = useRef<any>(null);
 
     /**
@@ -1627,13 +1681,9 @@ export default function Check() {
         // #endif
         // 支付中触发的 onShow：购物车已被下单清空，跳过重拉，去向由支付回调/轮询决定
         if (payingRef.current) return;
-        if (balanceCardRef.current) {
-            balanceCardRef.current.isBalance = false;
-        }
         if (creditCardRef.current) {
             creditCardRef.current.isCredit = false;
         }
-        formState.useBalance = 0;
         formState.useCredit = 0;
         initPageData();
     });
@@ -1698,7 +1748,7 @@ export default function Check() {
                 formState.shopId = Number(options.id);
             }
 
-            if (options.flowType) {
+            if (options.flowType && Number.isInteger(Number(options.flowType))) {
                 flowTypeRef.current = Number(options.flowType);
                 // 如果是12则是礼品卡流程
                 if (flowTypeRef.current == 12) {
@@ -1798,399 +1848,400 @@ export default function Check() {
         }
     };
 
+    const showGiftTab = !Number((totalData as any)?.discountProductPromotionAmount) && !Number((totalData as any)?.discountSeckillAmount) && !formState.lotteryRecordId && !isCycleBuy() && !isSubCard && !isReserve() && !useGiftCardRef.current && !productPresale &&
+        isDeliveryAllowedByTab(1) && (hasStoreDelivery || (!hasLocalDelivery && !hasPickupDelivery)) &&
+        cartListData.length > 0 && cartListData.every((shop) => !shop.gift?.length && Number(shop.noShipping) !== 1 &&
+            shop.carts.every((item) => Number(item.productType ?? 1) === 1));
+    const visibleTypes = paymentTypeList.filter((item) => item.isShow);
+    const onlyOnline = visibleTypes.length === 1 && visibleTypes[0].typeId === ONLINE_PAY_TYPE_ID &&
+        !visibleTypes[0].disabled && formState.payTypeId === ONLINE_PAY_TYPE_ID && onlinePaymentList.length > 0 && needOnlinePayment();
+    const count = totalData?.totalCount ?? cartListData.reduce((sum, shop) =>
+        sum + shop.carts.reduce((n, item) => n + Number(item.quantity), 0), 0);
+
     return (
-        <TigLayout title={t("提交订单")}>
-            {!isLoading &&
-                (isSubCard ? (
-                    <AddressInfo data={addressList[0]} />
-                ) : !canChangeDelivery() ? (
-                    hasPickupDelivery || reserveFlowType() === 9 ? (
-                        <PickupUserCard userPickupIfon={userPickupIfon} borderRadius="0 0 12rpx 12rpx" />
-                    ) : (
-                        ((hasStoreDelivery || reserveFlowType() === 10 || hasLocalDelivery) && <AddressInfo data={addressList[0]} />)
-                    )
-                ) : (
-                    <DeliveryTypeCard
-                        deliveryType={deliveryType}
-                        onDeliveryTypeChange={(val: number) => {
-                            deliveryTypeRef.current = val;
-                            rerender();
-                        }}
-                        hasLocalDelivery={hasLocalDelivery}
-                        hasPickupDelivery={hasPickupDelivery}
-                        hasStoreDelivery={hasStoreDelivery}
-                        getAddressInfo={addressList[0] || {}}
-                        shopIds={cartListData.map((item: any) => Number(item.shopId)).filter((id: number) => Number.isFinite(id) && id >= 0)}
-                        userPickupIfon={userPickupIfon}
-                        onChange={handleChangeDelivery}
-                    />
-                ))}
-
-            {paymentTypeList.length > 0 && (
-                <PaymentMode
-                    payTypeId={formState.payTypeId}
-                    onPayTypeIdChange={(val: number) => {
-                        formState.payTypeId = val;
-                        rerender();
-                    }}
-                    availablePaymentType={paymentTypeList}
-                    deliveryType={deliveryType}
-                    canChangeDelivery={canChangeDelivery()}
-                    pickupProducts={pickupProducts}
-                    cartList={cartListData}
-                    shippingType={formState.shippingType}
-                    onChange={onPayTypeChange}
-                />
-            )}
-
-            {/* O2O 需要门店卡中的预约日期/时间段、自提点和自提时间能力。
-                旧 <stroeCard class="order-store-card-store-card"> → 外层 View 保留 .store-card 锚点（提交前滚动定位用） */}
-            <View className="order-store-card-store-card">
-                <StoreCard
-                    shippingType={formState.shippingType}
-                    onShippingTypeChange={(val: any) => {
-                        formState.shippingType = val;
-                        rerender();
-                    }}
-                    cartList={cartListData}
-                    shippingTypeList={shippingTypeData}
-                    presaleInfo={productPresale}
-                    total={totalData}
-                    deliveryType={deliveryType}
-                    onChange={updateOrderCheck}
-                    onChangeProductExtra={changeProductExtra}
-                />
-            </View>
-
-            <Remark
-                value={formState.buyerNote}
-                onValueChange={(val: string) => {
-                    formState.buyerNote = val;
-                    rerender();
-                }}
-            />
-
-            {/* 上游 buff 规格表单（我方新增）：immediate 必填；link 可留空稍后凭履约链接填。
-                stock 型无表单，不渲染本区。 */}
-            {upstreamCartRows()
-                .filter(({ spec }) => spec.fulfillmentType === "buff" && parseFormSchema(spec.formSchema))
-                .map(({ spec, productName }) => {
-                    const schema = parseFormSchema(spec.formSchema)!;
-                    const bindingId = Number(spec.bindingId);
-                    const isLink = spec.fulfillmentMode === "link";
-                    return (
-                        <View className="um-inline-d5725f95"
-                            key={bindingId}
-                        >
-                            <Text className="um-inline-9979c5a4" >
-                                {t("履约信息")}：{spec.displayName}
-                                {productName ? (
-                                    <Text className="um-inline-fe0c4955" > {productName}</Text>
-                                ) : null}
-                            </Text>
-                            {isLink ? (
-                                <Text className="um-inline-031fad86" >
-                                    {schema.modes?.includes('before') ? t('可现在填写，也可付款后补填。已填完无需重复提交。') : schema.timing === 'after' ? t("付款后请在订单详情中填写。") : t("付款后将生成履约链接，也可在订单详情中打开。")}
-                                </Text>
-                            ) : null}
-                            {(!isLink || schema.modes?.includes('before')) && <UpstreamForm
-                                schema={schema}
-                                values={upstreamFormValuesRef.current[bindingId] || emptyFormValues(schema)}
-                                onChange={(next) => {
-                                    upstreamFormValuesRef.current[bindingId] = next;
+        <TigLayout title={t("确认订单")} needSafeBottom={false}>
+            <View className="checkout-page">
+                <View className="checkout-destination">
+                    {!isLoading && (showGiftTab || sendingGift) && (
+                        <View className="checkout-tabs">
+                            <View className={`checkout-tab ${!sendingGift ? "selected" : ""}`} onClick={() => selectGiftMode("self")}>
+                                {t("立即购买")}
+                            </View>
+                            <View className={`checkout-tab ${sendingGift ? "selected" : ""}`} onClick={() => selectGiftMode(preferredGiftMode.current)}>
+                                <Text className="checkout-gift-icon">🎁</Text>{t("送给TA")}
+                            </View>
+                        </View>
+                    )}
+                    {!isLoading && sendingGift && (
+                        <View className="checkout-gift">
+                            <View className="checkout-gift-methods">
+                                <View className={`gift-method ${giftMode.current === "address" ? "active" : ""}`} onClick={() => selectGiftMode("address")}>
+                                    {t("我填地址")}
+                                </View>
+                                <View className={`gift-method ${giftMode.current === "link" ? "active" : ""}`} onClick={() => selectGiftMode("link")}>
+                                    {t("生成链接，好友填写")}
+                                </View>
+                            </View>
+                            {giftMode.current === "address" ? (
+                                <>
+                                    <AddressInfo data={addressList[0]} />
+                                    <View>{t("请确认收礼人地址。商家将直接发货，赠言随订单备注发送给商家。")}</View>
+                                </>
+                            ) : (
+                                <View>{t("付款后，在订单详情生成领取链接并发给好友。好友填写地址后，商家发货。")}</View>
+                            )}
+                            <Input className="checkout-gift-note" value={formState.giftMessage || ""} maxlength={200}
+                                placeholder={t("写一句赠言（选填）")}
+                                onInput={(e) => { formState.giftMessage = e.detail.value; rerender(); }} />
+                        </View>
+                    )}
+                    {!isLoading && !sendingGift &&
+                        (isSubCard ? (
+                            <AddressInfo data={addressList[0]} />
+                        ) : !canChangeDelivery() ? (
+                            hasPickupDelivery || reserveFlowType() === 9 ? (
+                                <PickupUserCard userPickupIfon={userPickupIfon} borderRadius="0 0 12rpx 12rpx" />
+                            ) : (
+                                ((hasStoreDelivery || cartListData.some((shop) => Number(shop.noShipping) === 0) || reserveFlowType() === 10 || hasLocalDelivery) && <AddressInfo data={addressList[0]} />)
+                            )
+                        ) : (
+                            <DeliveryTypeCard
+                                deliveryType={deliveryType}
+                                onDeliveryTypeChange={(val: number) => {
+                                    deliveryTypeRef.current = val;
                                     rerender();
                                 }}
-                            />}
-                        </View>
-                    );
-                })}
+                                hasLocalDelivery={hasLocalDelivery}
+                                hasPickupDelivery={hasPickupDelivery}
+                                hasStoreDelivery={hasStoreDelivery}
+                                getAddressInfo={addressList[0] || {}}
+                                shopIds={cartListData.map((item: any) => Number(item.shopId)).filter((id: number) => Number.isFinite(id) && id >= 0)}
+                                userPickupIfon={userPickupIfon}
+                                onChange={handleChangeDelivery}
+                            />
+                        ))}
 
-            {/* 送礼物模式（我方新增）：次卡兑换流不展示；开启后不填收货地址，
-                付款成功后在订单详情把领取链接分享给好友，好友填自己的地址领取 */}
-            {!isSubCard && (
-                <View className="um-inline-b4cbf456"
-                >
-                    <View className="um-row-between"
-                        onClick={toggleGiftMode}
-                    >
-                        <View className="um-inline-a4de58f1" >
-                            <Text className="um-shared-f24b38a6" >{t("送礼物")}</Text>
-                            <Text className="um-shared-765ad699" >
-                                {t("不填收货地址，付款后分享链接给好友领取")}
-                            </Text>
-                        </View>
-                        <View className="um-inline-83c5aae6"
-                            style={{ background: formState.isGiftOrder ? "#65c4aa" : "#e5e5e5" }}
-                        >
-                            <View className="um-inline-9b83027a"
-                                style={{ left: formState.isGiftOrder ? convertInlineRpx("44rpx") : convertInlineRpx("4rpx") }}
- />
-                        </View>
-                    </View>
-                    {formState.isGiftOrder && (
-                        <Input className="um-inline-8990a9b1"
-                            value={formState.giftMessage || ""}
-                            maxlength={200}
-                            placeholder={t("写一句赠言，好友领取时可见（选填）")}
-                            onInput={(e: any) => {
-                                formState.giftMessage = e.detail.value;
-                                rerender();
-                            }}
- />
-                    )}
                 </View>
-            )}
 
-            {/* 同城送达时段选择（我方新增，论坛帖 467744）：仅同城配送且涉单店铺
-                开启时段选择时展示；整单选一个时段（日期 + 时段两级），约满/已截单
-                时段置灰不可选，未选不可提交（submit 同口径拦截，后端逐店强校验） */}
-            {deliveryTypeRef.current === 3 &&
-                !formState.isGiftOrder &&
-                deliverySlotDaysRef.current.length > 0 &&
-                (() => {
-                    const days = deliverySlotDaysRef.current;
-                    const activeDate = days.some((d: any) => d.date === deliverySlotDateRef.current)
-                        ? deliverySlotDateRef.current
-                        : days[0].date;
-                    const activeDay = days.find((d: any) => d.date === activeDate) || days[0];
-                    const sel = formState.deliveryTimeSlot;
-                    return (
-                        <View className="um-inline-b4cbf456"
-                        >
-                            <Text className="um-shared-f24b38a6" >{t("送达时间")}</Text>
-                            <View className="um-inline-9e5d1d96" >
-                                {days.map((day: any) => {
-                                    const active = day.date === activeDate;
-                                    return (
-                                        <View className="um-inline-b6ea527a"
-                                            key={day.date}
-                                            onClick={() => {
-                                                deliverySlotDateRef.current = day.date;
-                                                rerender();
-                                            }}
-                                            style={{ background: active ? "#65c4aa" : "#f2f3f5" }}
-                                        >
-                                            <Text className="um-inline-bd7b2934" style={{ color: active ? "#fff" : "#333" }}>
-                                                {day.dateLabel} {day.date.slice(5)}
-                                            </Text>
-                                        </View>
-                                    );
-                                })}
-                            </View>
-                            <View className="um-inline-ed553b6a" >
-                                {(activeDay.slots || []).map((slot: any) => {
-                                    const disabled = slot.full || slot.available === false;
-                                    const selected = !!sel && sel.date === activeDate && sel.start === slot.start && sel.end === slot.end;
-                                    return (
-                                        <View className="um-inline-66218691"
-                                            key={`${slot.start}-${slot.end}`}
-                                            onClick={() => {
-                                                if (disabled) return;
-                                                formState.deliveryTimeSlot = { date: activeDate, start: slot.start, end: slot.end };
-                                                rerender();
-                                            }}
-                                            style={{ border: selected ? convertInlineRpx("2rpx solid #65c4aa") : convertInlineRpx("2rpx solid #eeeeee"), background: selected ? "#eefaf5" : disabled ? "#f7f7f7" : "#fff" }}
-                                        >
-                                            <Text className="um-inline-bd7b2934" style={{ color: disabled ? "#bbbbbb" : selected ? "#1a9e78" : "#333333" }}>
-                                                {slot.label}
-                                                {slot.full
-                                                    ? ` ${t("已约满")}`
-                                                    : slot.available === false
-                                                      ? ` ${t("已截单")}`
-                                                      : slot.remaining != null
-                                                        ? ` ${t("剩")}${slot.remaining}`
-                                                        : ""}
-                                            </Text>
-                                        </View>
-                                    );
-                                })}
-                            </View>
-                        </View>
-                    );
-                })()}
+                {/* 仅用于校验失败时滚动定位，间距由各店铺卡片提供。 */}
+                <View className="store-card">
+                    <StoreCard
+                        shippingType={formState.shippingType}
+                        onShippingTypeChange={(val: any) => {
+                            formState.shippingType = val;
+                            rerender();
+                        }}
+                        cartList={cartListData}
+                        shippingTypeList={shippingTypeData}
+                        isGiftOrder={sendingGift}
+                        presaleInfo={productPresale}
+                        total={totalData}
+                        deliveryType={deliveryType}
+                        onChange={updateOrderCheck}
+                        onChangeProductExtra={changeProductExtra}
+                    />
+                </View>
 
-            {/* 礼品卡单选区（原版口径：单选一张、再点已选卡取消；可选卡来自 check 响应
-                availableGiftCards；flowType=12 时锁定 giftCardSn 对应卡不可改。
-                系统模式 mall 时普通结算不展示抵扣区，flowType=12 兑换流不受影响） */}
-            {(() => {
-                const cards = availableGiftCardsRef.current;
-                const locked = flowType == 12;
-                if (!locked && currentSystemMode() === "mall") return null;
-                if (!cards.length && !(locked && giftCardSnRef.current)) return null;
-                return (
-                    <View className="gift-card-select-card">
-                        <View className="gift-card-select-title">{t("礼品卡")}</View>
-                        {cards.map((card: any) => {
-                            const id = Number(card.giftCardsId || 0);
-                            const selected = locked
-                                ? !giftCardSnRef.current || card.giftCardSn === giftCardSnRef.current
-                                : selectedGiftCardIdRef.current === id;
-                            return (
-                                <View
-                                    key={id || card.giftCardSn}
-                                    className={`gift-card-row${selected ? " selected" : ""}`}
-                                    onClick={() => handleSelectGiftCard(card)}
-                                >
-                                    <View className={`gift-card-radio${selected ? " on" : ""}`} />
-                                    <View className="gift-card-main">
-                                        <View className="gift-card-name">{card.cardGroupName || t("礼品卡")}</View>
-                                        <View className="gift-card-sub">
-                                            {card.cardNumberMasked || card.cardNumber || ""}
-                                            {/* 余额/面额与 PC 结算页礼品卡选项标签同口径双段（formatDisplayPriceWithExact）：
-                                                触发缩写时「¥X万（¥精确）」，未触发回落原 ¥+原值拼接（逐字不变）；礼品卡为人民币计值，符号/币种固定 ¥/CNY */}
-                                            {card.balance !== undefined && card.balance !== null && card.balance !== ""
-                                                ? ` · ${t("余额")} ${formatDisplayPriceWithExact(Number(card.balance), "CNY", priceDisplay ?? DEFAULT_PRICE_DISPLAY, "¥") ?? `¥${card.balance}`}`
-                                                : card.faceAmount !== undefined && card.faceAmount !== null && card.faceAmount !== ""
-                                                  ? ` · ${t("面额")} ${formatDisplayPriceWithExact(Number(card.faceAmount), "CNY", priceDisplay ?? DEFAULT_PRICE_DISPLAY, "¥") ?? `¥${card.faceAmount}`}`
-                                                  : ""}
-                                            {card.scopeDesc ? ` · ${t(card.scopeDesc)}` : ""}
-                                        </View>
-                                    </View>
-                                    {locked ? <Text className="gift-card-locked">{t("本单锁定使用")}</Text> : null}
-                                </View>
-                            );
-                        })}
-                        {locked && !cards.length && giftCardSnRef.current ? (
-                            <View className="gift-card-row selected">
-                                <View className="gift-card-radio on" />
-                                <View className="gift-card-main">
-                                    <View className="gift-card-name">{t("礼品卡")}</View>
-                                </View>
-                                <Text className="gift-card-locked">{t("本单锁定使用")}</Text>
-                            </View>
-                        ) : null}
-                        {/* 适用范围提示（我方新增）：已选限定范围的卡但本单无适用商品/抵扣为 0 时
-                            明确告知，而非静默不可用 */}
-                        {!locked &&
-                        (() => {
-                            const sel = cards.find((c: any) => Number(c.giftCardsId || 0) === selectedGiftCardIdRef.current);
-                            if (!sel || Number(sel.scopeType || 0) === 0) return null;
-                            if (Number(totalData?.giftCardAmount || 0) > 0) return null;
-                            return (
-                                <View className="gift-card-scope-hint">
-                                    <Text>{t("所选礼品卡仅适用于指定范围，本单暂无适用商品，未抵扣")}</Text>
-                                </View>
-                            );
-                        })()}
-                    </View>
-                );
-            })()}
-
-            {showCouponCard() && (
-                <CouponInfo
-                    onUseCouponIdsChange={(ids: number[]) => {
-                        formState.useCouponIds = ids;
+                <Remark
+                    value={formState.buyerNote}
+                    onValueChange={(val: string) => {
+                        formState.buyerNote = val;
+                        rerender();
                     }}
-                    onSelectUserCouponIdsChange={(ids: number[]) => {
-                        formState.selectUserCouponIds = ids;
-                    }}
-                    couponAmount={Number(totalData?.discountCouponAmount) ?? 0}
-                    couponList={couponListData}
-                    onChange={updateCoupon}
                 />
-            )}
 
-            {(showPointsCard() || showBalanceCard() || showCreditCard()) && (
-                <View className="num-card">
-                    {showPointsCard() && (
-                        <PointsCard
-                            usePoint={formState.usePoint}
-                            onUsePointChange={(val: number) => {
-                                formState.usePoint = val;
-                            }}
-                            points={userInfo.points}
-                            availablePoints={availablePoints}
-                            pointsAmount={Number(totalData?.pointsAmount) ?? 0}
-                            onChange={updateOrderCheck}
-                        />
+                {/* 上游 buff 规格表单（我方新增）：immediate 必填；link 可留空稍后凭履约链接填。
+                    stock 型无表单，不渲染本区。 */}
+                {upstreamCartRows()
+                    .filter(({ spec }) => spec.fulfillmentType === "buff" && parseFormSchema(spec.formSchema))
+                    .map(({ spec, productName }) => {
+                        const schema = parseFormSchema(spec.formSchema)!;
+                        const bindingId = Number(spec.bindingId);
+                        const isLink = spec.fulfillmentMode === "link";
+                        return (
+                            <View className="um-inline-d5725f95"
+                                key={bindingId}
+                            >
+                                <Text className="um-inline-9979c5a4" >
+                                    {t("履约信息")}：{spec.displayName}
+                                    {productName ? (
+                                        <Text className="um-inline-fe0c4955" > {productName}</Text>
+                                    ) : null}
+                                </Text>
+                                {isLink ? (
+                                    <Text className="um-inline-031fad86" >
+                                        {schema.modes?.includes('before') ? t('可现在填写，也可付款后补填。已填完无需重复提交。') : schema.timing === 'after' ? t("付款后请在订单详情中填写。") : t("付款后将生成履约链接，也可在订单详情中打开。")}
+                                    </Text>
+                                ) : null}
+                                {(!isLink || schema.modes?.includes('before')) && <UpstreamForm
+                                    schema={schema}
+                                    values={upstreamFormValuesRef.current[bindingId] || emptyFormValues(schema)}
+                                    onChange={(next) => {
+                                        upstreamFormValuesRef.current[bindingId] = next;
+                                        rerender();
+                                    }}
+                                />}
+                            </View>
+                        );
+                    })}
+
+                {/* 同城送达时段选择（我方新增，论坛帖 467744）：仅同城配送且涉单店铺
+                    开启时段选择时展示；整单选一个时段（日期 + 时段两级），约满/已截单
+                    时段置灰不可选，未选不可提交（submit 同口径拦截，后端逐店强校验） */}
+                {deliveryTypeRef.current === 3 &&
+                    giftMode.current === "self" &&
+                    deliverySlotDaysRef.current.length > 0 &&
+                    (() => {
+                        const days = deliverySlotDaysRef.current;
+                        const activeDate = days.some((d: any) => d.date === deliverySlotDateRef.current)
+                            ? deliverySlotDateRef.current
+                            : days[0].date;
+                        const activeDay = days.find((d: any) => d.date === activeDate) || days[0];
+                        const sel = formState.deliveryTimeSlot;
+                        return (
+                            <View className="um-inline-b4cbf456"
+                            >
+                                <Text className="um-shared-f24b38a6" >{t("送达时间")}</Text>
+                                <View className="um-inline-9e5d1d96" >
+                                    {days.map((day: any) => {
+                                        const active = day.date === activeDate;
+                                        return (
+                                            <View className="um-inline-b6ea527a"
+                                                key={day.date}
+                                                onClick={() => {
+                                                    deliverySlotDateRef.current = day.date;
+                                                    rerender();
+                                                }}
+                                                style={{ background: active ? "#65c4aa" : "#f2f3f5" }}
+                                            >
+                                                <Text className="um-inline-bd7b2934" style={{ color: active ? "#fff" : "#333" }}>
+                                                    {day.dateLabel} {day.date.slice(5)}
+                                                </Text>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                                <View className="um-inline-ed553b6a" >
+                                    {(activeDay.slots || []).map((slot: any) => {
+                                        const disabled = slot.full || slot.available === false;
+                                        const selected = !!sel && sel.date === activeDate && sel.start === slot.start && sel.end === slot.end;
+                                        return (
+                                            <View className="um-inline-66218691"
+                                                key={`${slot.start}-${slot.end}`}
+                                                onClick={() => {
+                                                    if (disabled) return;
+                                                    formState.deliveryTimeSlot = { date: activeDate, start: slot.start, end: slot.end };
+                                                    rerender();
+                                                }}
+                                                style={{ border: selected ? convertInlineRpx("2rpx solid #65c4aa") : convertInlineRpx("2rpx solid #eeeeee"), background: selected ? "#eefaf5" : disabled ? "#f7f7f7" : "#fff" }}
+                                            >
+                                                <Text className="um-inline-bd7b2934" style={{ color: disabled ? "#bbbbbb" : selected ? "#1a9e78" : "#333333" }}>
+                                                    {slot.label}
+                                                    {slot.full
+                                                        ? ` ${t("已约满")}`
+                                                        : slot.available === false
+                                                          ? ` ${t("已截单")}`
+                                                          : slot.remaining != null
+                                                            ? ` ${t("剩")}${slot.remaining}`
+                                                            : ""}
+                                                </Text>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+                        );
+                    })()}
+
+                <TotalCard
+                    total={totalData}
+                    cartList={cartListData}
+                    flowType={flowType}
+                    deliveryType={deliveryType}
+                    presaleInfo={productPresale}
+                    cardConfig={cardConfigRef.current}
+                    isSubCard={isSubCard}
+                    hasShippingRule={hasStoreShippingRule()}
+                    onShowShippingFee={handleShowShippingFee}
+                    expanded={expanded || flowType === 12}
+                    onToggle={() => setExpanded(!expanded)}
+                >
+                    {(showCouponCard() || showPointsCard() || showCreditCard() ||
+                        (currentSystemMode() !== "mall" && availableGiftCardsRef.current.length > 0) || flowType === 12) && (
+                        <View className="checkout-options">
+                            {/* 礼品卡单选区（原版口径：单选一张、再点已选卡取消；可选卡来自 check 响应
+                                availableGiftCards；flowType=12 时锁定 giftCardSn 对应卡不可改。
+                                系统模式 mall 时普通结算不展示抵扣区，flowType=12 兑换流不受影响） */}
+                            {(() => {
+                                const cards = availableGiftCardsRef.current;
+                                const locked = flowType == 12;
+                                if (!locked && currentSystemMode() === "mall") return null;
+                                if (!cards.length && !(locked && giftCardSnRef.current)) return null;
+                                return (
+                                    <View className="gift-card-select-card">
+                                        <View className="gift-card-select-title">{t("礼品卡")}</View>
+                                        {cards.map((card: any) => {
+                                            const id = Number(card.giftCardsId || 0);
+                                            const selected = locked
+                                                ? !giftCardSnRef.current || card.giftCardSn === giftCardSnRef.current
+                                                : selectedGiftCardIdRef.current === id;
+                                            return (
+                                                <View
+                                                    key={id || card.giftCardSn}
+                                                    className={`gift-card-row${selected ? " selected" : ""}`}
+                                                    onClick={() => handleSelectGiftCard(card)}
+                                                >
+                                                    <View className={`gift-card-radio${selected ? " on" : ""}`} />
+                                                    <View className="gift-card-main">
+                                                        <View className="gift-card-name">{card.cardGroupName || t("礼品卡")}</View>
+                                                        <View className="gift-card-sub">
+                                                            {card.cardNumberMasked || card.cardNumber || ""}
+                                                            {/* 余额/面额与 PC 结算页礼品卡选项标签同口径双段（formatDisplayPriceWithExact）：
+                                                                触发缩写时「¥X万（¥精确）」，未触发回落原 ¥+原值拼接（逐字不变）；礼品卡为人民币计值，符号/币种固定 ¥/CNY */}
+                                                            {card.balance !== undefined && card.balance !== null && card.balance !== ""
+                                                                ? ` · ${t("余额")} ${formatDisplayPriceWithExact(Number(card.balance), "CNY", priceDisplay ?? DEFAULT_PRICE_DISPLAY, "¥") ?? `¥${card.balance}`}`
+                                                                : card.faceAmount !== undefined && card.faceAmount !== null && card.faceAmount !== ""
+                                                                  ? ` · ${t("面额")} ${formatDisplayPriceWithExact(Number(card.faceAmount), "CNY", priceDisplay ?? DEFAULT_PRICE_DISPLAY, "¥") ?? `¥${card.faceAmount}`}`
+                                                                  : ""}
+                                                            {card.scopeDesc ? ` · ${t(card.scopeDesc)}` : ""}
+                                                        </View>
+                                                    </View>
+                                                    {locked ? <Text className="gift-card-locked">{t("本单锁定使用")}</Text> : null}
+                                                </View>
+                                            );
+                                        })}
+                                        {locked && !cards.length && giftCardSnRef.current ? (
+                                            <View className="gift-card-row selected">
+                                                <View className="gift-card-radio on" />
+                                                <View className="gift-card-main">
+                                                    <View className="gift-card-name">{t("礼品卡")}</View>
+                                                </View>
+                                                <Text className="gift-card-locked">{t("本单锁定使用")}</Text>
+                                            </View>
+                                        ) : null}
+                                        {/* 适用范围提示（我方新增）：已选限定范围的卡但本单无适用商品/抵扣为 0 时
+                                            明确告知，而非静默不可用 */}
+                                        {!locked &&
+                                        (() => {
+                                            const sel = cards.find((c: any) => Number(c.giftCardsId || 0) === selectedGiftCardIdRef.current);
+                                            if (!sel || Number(sel.scopeType || 0) === 0) return null;
+                                            if (Number(totalData?.giftCardAmount || 0) > 0) return null;
+                                            return (
+                                                <View className="gift-card-scope-hint">
+                                                    <Text>{t("所选礼品卡仅适用于指定范围，本单暂无适用商品，未抵扣")}</Text>
+                                                </View>
+                                            );
+                                        })()}
+                                    </View>
+                                );
+                            })()}
+
+                            {showCouponCard() && (
+                                <CouponInfo
+                                    onUseCouponIdsChange={(ids: number[]) => {
+                                        formState.useCouponIds = ids;
+                                    }}
+                                    onSelectUserCouponIdsChange={(ids: number[]) => {
+                                        formState.selectUserCouponIds = ids;
+                                    }}
+                                    couponAmount={Number(totalData?.discountCouponAmount) ?? 0}
+                                    couponList={couponListData}
+                                    onChange={updateCoupon}
+                                />
+                            )}
+
+                            {(showPointsCard() || showCreditCard()) && (
+                                <View className="num-card">
+                                    {showPointsCard() && (
+                                        <PointsCard
+                                            usePoint={formState.usePoint}
+                                            onUsePointChange={(val: number) => {
+                                                formState.usePoint = val;
+                                            }}
+                                            points={userInfo.points}
+                                            availablePoints={availablePoints}
+                                            pointsAmount={Number(totalData?.pointsAmount) ?? 0}
+                                            onChange={updateOrderCheck}
+                                        />
+                                    )}
+                                    {showCreditCard() && <CreditCard ref={creditCardRef} creditPaymentInfo={creditPaymentInfo} onSendCreditStatus={getCreditStatus} />}
+                                </View>
+                            )}
+
+                        </View>
                     )}
+                </TotalCard>
+
+                <View className="checkout-payment">
                     {showBalanceCard() && (
                         <BalanceCard
-                            ref={balanceCardRef}
                             balance={userInfo.balance ?? 0}
-                            balanceAmount={Number(totalData?.balance) ?? 0}
+                            balanceAmount={Number(totalData?.balance || 0)}
+                            remaining={Number(payableAmount() || 0)}
+                            disabled={changingMode || changingBalance || submitLoading}
                             onSendBalanceStatus={getBalanceStatus}
                         />
                     )}
-                    {showCreditCard() && <CreditCard ref={creditCardRef} creditPaymentInfo={creditPaymentInfo} onSendCreditStatus={getCreditStatus} />}
+                    {paymentTypeList.length > 0 && !onlyOnline && (needOnlinePayment() || !Number(totalData?.balance)) && (
+                        <PaymentMode
+                            payTypeId={formState.payTypeId}
+                            onPayTypeIdChange={(val: number) => {
+                                formState.payTypeId = val;
+                                rerender();
+                            }}
+                            availablePaymentType={paymentTypeList}
+                            deliveryType={deliveryType}
+                            canChangeDelivery={canChangeDelivery()}
+                            pickupProducts={pickupProducts}
+                            cartList={cartListData}
+                            shippingType={formState.shippingType}
+                            onChange={onPayTypeChange}
+                        />
+                    )}
+
+                    {needOnlinePayment() && formState.payTypeId === ONLINE_PAY_TYPE_ID && onlinePaymentList.length > 0 && (
+                        <PaymentChannelList
+                            value={selectedPaymentType}
+                            onValueChange={(code: string) => {
+                                selectedPaymentTypeRef.current = code;
+                                rerender();
+                            }}
+                            paymentList={onlinePaymentList}
+                            title={onlyOnline ? "支付工具" : ""}
+                        />
+                    )}
+
                 </View>
-            )}
-
-            {needOnlinePayment() && formState.payTypeId === ONLINE_PAY_TYPE_ID && onlinePaymentList.length > 0 && (
-                <PaymentChannelList
-                    value={selectedPaymentType}
-                    onValueChange={(code: string) => {
-                        selectedPaymentTypeRef.current = code;
-                        rerender();
-                    }}
-                    paymentList={onlinePaymentList}
-                    title=""
-                />
-            )}
-
-            <TotalCard
-                total={totalData}
-                cartList={cartListData}
-                flowType={flowType}
-                deliveryType={deliveryType}
-                presaleInfo={productPresale}
-                cardConfig={cardConfigRef.current}
-                isSubCard={isSubCard}
-                hasShippingRule={hasStoreShippingRule()}
-                onShowShippingFee={handleShowShippingFee}
-            />
+            </View>
 
             {isBeyondDelivery() && <View className="order-check-placeholder" />}
 
-            {/* 旧 tig-fixed-placeholder（background #fff）→ 固定底栏，安全区由 .submit-fixed-placeholder 让出 */}
-            <View className="submit-fixed-placeholder">
-                <View className="submit-btn-box">
-                    <View className="submit-btn-price">
-                        <View className="price-text">{t(productPresale?.saleMode === 2 ? "定金" : "仍需支付")}:</View>
-                        {flowType == 3 && (
-                            <View className="points-box">
-                                <View className="points-value">
-                                    {totalData?.exchangePoints}
-                                    <View className="points-text">{t(configIntegralName)} </View>
-                                </View>
-                                <View className="symbol">+</View>
-                            </View>
-                        )}
-
-                        <FormatPrice
-                            fontStyle={{ fontWeight: "bold", fontSize: "34rpx" }}
-                            decimalsStyle={{
-                                fontSize: "24rpx",
-                                fontWeight: "bold"
-                            }}
-                            currencyStyle={{
-                                fontSize: "23rpx",
-                                fontWeight: "bold"
-                            }}
-                            withExact priceData={productPresale?.saleMode === 2 ? totalData?.actualPayDepositAmount : totalData?.unpaidAmount}
-                        />
+            <FixedPlaceholder height={178} backgroundColor="#fff">
+                <View className="checkout-footer">
+                    <View className="checkout-summary" onClick={() => { setExpanded(true); scrollToCheckoutCard(".total-card-box"); }}>
+                        <Text>{t("明细")} <Text className="checkout-count">{t("共")}{count}{t("件商品")}</Text></Text>
+                        <View className="checkout-summary-right">
+                            {flowType === 3 && <Text>{totalData?.exchangePoints} {t(configIntegralName)} + </Text>}
+                            <Text>{t(isPresaleDeposit() ? "定金" : Number(totalData?.balance) > 0 ? "剩余应付" : "应付")}</Text>
+                            <FormatPrice withExact priceData={payableAmount()} fontStyle={{ fontSize: "28rpx" }} />
+                            <View className="checkout-chevron" />
+                        </View>
                     </View>
-                    <View>
-                        {/* 旧 tig-button（disabled/loading/loading-text）（已收敛到公共组件） */}
-                        <TigButton
-                            className="btn"
-                            disabled={submitDisabled() || submitLoading}
-                            loading={submitLoading}
-                            loadingText={t("提交中...")}
-                            onClick={submit}
-                        >
-                            {t(submitBtnText())}
-                        </TigButton>
-                    </View>
-
+                    <TigButton shape="circle" disabled={!totalData || changingMode || changingBalance || submitDisabled() || submitLoading}
+                        loading={submitLoading} loadingText={t("提交中...")} onClick={submit}>
+                        <Text>{t(submitBtnText())}</Text>
+                        <FormatPrice withExact priceData={Number(totalData?.balance) > 0 && !needOnlinePayment() ? totalData?.balance : payableAmount()}
+                            fontStyle={{ fontSize: "32rpx", fontWeight: "bold", color: "#fff" }} />
+                        {sendingGift && <Text>{t("并送礼")}</Text>}
+                    </TigButton>
                     {isBeyondDelivery() && (
-                        <View className="tips">
+                        <View className="checkout-range-tip">
                             <Text className="iconfont-h5" />
                             <Text>{t("已超出配送范围，请重新选择地址")}</Text>
                         </View>
                     )}
                 </View>
-            </View>
+            </FixedPlaceholder>
 
             <AddressPop show={showAddressPop} onShowChange={setShowAddressPop} onLink={handleLink} />
 

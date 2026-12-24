@@ -1,97 +1,6 @@
-/* 自旧 pages/order/check.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-/* 旧 tig-fixed-placeholder 外壳与 tig-button 为等价补充样式 */
-.submit-fixed-placeholder {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 20;
-    background-color: #fff;
-    padding-bottom: var(--safe-bottom, 0);
-}
-
 .order-check-placeholder {
     height: 74rpx;
     width: 100%;
-}
-
-.submit-btn-box {
-    background-color: #fff;
-    width: 100%;
-    height: 100%;
-    bottom: 0;
-    padding: 0 30rpx;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: relative;
-
-    .tips {
-        color: var(--general);
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        padding: 20rpx 20rpx;
-        background-color: var(--primary-light-9);
-        transform: translateY(-100%);
-        font-size: 26rpx;
-    }
-
-    .submit-btn-price {
-        color: var(--general);
-        font-size: 32rpx;
-        font-weight: bold;
-        display: flex;
-        align-items: center;
-        column-gap: 10rpx;
-
-        .price-text {
-            font-weight: normal;
-            color: #323233;
-        }
-
-        .points-box {
-            display: flex;
-            font-size: 34rpx;
-            column-gap: 10rpx;
-            .points-value {
-                display: flex;
-                align-items: flex-end;
-                column-gap: 4rpx;
-            }
-
-            .points-text {
-                font-size: 24rpx;
-                position: relative;
-                bottom: 4rpx;
-            }
-        }
-    }
-
-    /* 旧 tig-button（.btn）按视觉等价重写：主题色实底 + 白字（TODO(MIGRATION)：随公共 tig-button 统一替换） */
-    .btn {
-        width: 200rpx;
-        height: 80rpx;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: var(--general);
-        color: #fff;
-        font-weight: bold;
-        font-size: 28rpx;
-        border-radius: 8rpx;
-
-        /* 旧 :deep(.btn .u-button__loading-text/.u-button__text) 省略号规则：
-           uview 按钮已移除，文字单行省略直接落在按钮自身 */
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-
-        &.btn--disabled {
-            opacity: 0.5;
-        }
-    }
 }
 
 /* 礼品卡单选区（结算页，原版 giftCardCard 口径：单选 + flowType=12 锁定） */
@@ -216,20 +125,6 @@
     margin-bottom: 12rpx;
     border-radius: 10rpx;
 }
-.um-inline-83c5aae6.um-inline-83c5aae6 {
-    width: 88rpx;
-    height: 48rpx;
-    border-radius: 12rpx;
-    position: relative;
-    flex-shrink: 0;
-}
-.um-inline-8990a9b1.um-inline-8990a9b1 {
-    margin-top: 20rpx;
-    background: #f7f8fa;
-    border-radius: 12rpx;
-    padding: 16rpx 20rpx;
-    font-size: 28rpx;
-}
 .um-inline-9979c5a4.um-inline-9979c5a4 {
     display: block;
     font-size: 28rpx;
@@ -237,23 +132,11 @@
     color: #333;
     margin-bottom: 12rpx;
 }
-.um-inline-9b83027a.um-inline-9b83027a {
-    width: 40rpx;
-    height: 40rpx;
-    border-radius: 50%;
-    background: #fff;
-    position: absolute;
-    top: 4rpx;
-}
 .um-inline-9e5d1d96.um-inline-9e5d1d96 {
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     margin-top: 18rpx;
-}
-.um-inline-a4de58f1.um-inline-a4de58f1 {
-    flex: 1;
-    padding-right: 20rpx;
 }
 .um-inline-b4cbf456.um-inline-b4cbf456 {
     background: #fff;
@@ -285,4 +168,212 @@
     font-size: 22rpx;
     color: #999;
     font-weight: 400;
+}
+
+.checkout-page {
+    background: #f6f6f6;
+    padding: 20rpx;
+    color: #202124;
+
+    .checkout-destination, .order-store-card-store-card, .remark, .coupon-info,
+    .num-card, .total-card-box, .checkout-payment, .gift-card-select-card {
+        background: #fff;
+        border-radius: 20rpx;
+        margin: 0 0 20rpx;
+    }
+
+    .checkout-destination {
+        overflow: hidden;
+        &:empty { display: none; }
+    }
+
+    .checkout-tabs { display: flex; background: #ededed; }
+    .checkout-tab {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        height: 90rpx;
+        font-size: 32rpx;
+        color: #767676;
+        font-weight: 500;
+        position: relative;
+
+        &.selected {
+            color: #151515;
+            background: #fff;
+            font-weight: 700;
+            border-radius: 20rpx 20rpx 0 0;
+
+            &::after {
+                content: "";
+                position: absolute;
+                bottom: 0;
+                width: 24rpx;
+                height: 24rpx;
+            }
+            &:first-child::after {
+                right: -24rpx;
+                background: radial-gradient(circle at top right, transparent 23rpx, #fff 24rpx);
+            }
+            &:last-child::after {
+                left: -24rpx;
+                background: radial-gradient(circle at top left, transparent 23rpx, #fff 24rpx);
+            }
+        }
+    }
+    .checkout-gift-icon { font-size: 26rpx; margin-right: 8rpx; }
+    .checkout-gift {
+        padding: 26rpx;
+        color: #737373;
+        font-size: 26rpx;
+        line-height: 1.6;
+    }
+    .checkout-gift-methods {
+        display: flex;
+        gap: 14rpx;
+        margin-bottom: 20rpx;
+
+        .gift-method {
+            background: #f6f6f6;
+            color: #555;
+            font-size: 26rpx;
+            border-radius: 14rpx;
+            flex: 1;
+            padding: 14rpx 0;
+            text-align: center;
+            border: 2rpx solid transparent;
+            &.active { color: var(--general); border-color: currentColor; background: #fff; font-weight: 600; }
+        }
+    }
+    .checkout-gift .checkout-address { padding: 8rpx 0 26rpx; margin-bottom: 18rpx; }
+    .checkout-options {
+        .coupon-info, .num-card, .gift-card-select-card {
+            margin: 0;
+            padding: 18rpx 24rpx;
+            border-radius: 0;
+        }
+    }
+    .checkout-expand {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14rpx;
+        height: 64rpx;
+        background: #fafafa;
+        font-size: 24rpx;
+        color: #666;
+        .checkout-caret {
+            width: 12rpx;
+            height: 12rpx;
+            border-right: 2rpx solid;
+            border-bottom: 2rpx solid;
+            transform: rotate(45deg);
+            margin-bottom: 6rpx;
+            &.open { transform: rotate(225deg); margin: 6rpx 0 0; }
+        }
+    }
+    .checkout-gift-note input { height: 100%; }
+    .checkout-gift-note {
+        display: block;
+        height: 78rpx;
+        background: #f6f7f8;
+        color: #222;
+        margin-top: 20rpx;
+        border-radius: 14rpx;
+        padding: 0 20rpx;
+        font-size: 27rpx;
+    }
+
+    .order-store-card-store-card {
+        padding: 24rpx 24rpx 0;
+        .store-card-item-title { padding-bottom: 18rpx; }
+        .store-card-item-content-left { width: 160rpx; height: 160rpx; border-radius: 14rpx; }
+        .store-card-item-content-right { padding: 4rpx 0 4rpx 24rpx; min-width: 0; }
+        .store-card-item-content-right-title {
+            font-size: 29rpx;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+        .sku-card-box { margin: 8rpx 0 12rpx; font-size: 25rpx; }
+        .right-price-box { margin-top: 12rpx; }
+        .store-card-item-content-right-price { color: var(--general); }
+        .store-card-item-content-right-num { font-size: 26rpx; }
+        .order-store-card-payment {
+            background: #fafafa;
+            margin: 24rpx -24rpx 0;
+            border-radius: 0 0 20rpx 20rpx;
+            padding: 24rpx;
+            gap: 16rpx;
+            .payment-title { flex-shrink: 0; color: #222; }
+            .payment-text { font-weight: 400; text-align: right; }
+        }
+    }
+
+    .remark, .coupon-info, .num-card { height: auto; padding: 26rpx 24rpx; font-size: 28rpx; }
+    .remark .icon-fanhui, .coupon .icon-fanhui, .points .icon-fanhui, .checkout-address .icon-fanhui {
+        width: 12rpx;
+        height: 12rpx;
+        padding: 0;
+        margin: 0 6rpx 0 12rpx;
+        border-top: 3rpx solid #aaa;
+        border-right: 3rpx solid #aaa;
+        transform: rotate(45deg);
+        &::before { content: none; }
+    }
+    .num-card .points { min-height: 40rpx; font-size: 28rpx; }
+    .remark .remark-content { flex: 1; min-width: 0; margin-left: 24rpx; }
+    .total-card-box {
+        padding: 12rpx 0;
+        font-size: 28rpx;
+        .total-card .total-card-item { padding: 18rpx 24rpx; }
+        .unpaid-amount-box { margin-top: 8rpx; }
+        .price-info-total { font-weight: 600; }
+    }
+    .checkout-payment {
+        &:empty { display: none; }
+        .payment-box, .payment-channel-list { background: transparent; margin: 0; padding: 22rpx 24rpx; }
+        .payment-title, .payment-channel-list-title { font-weight: 600; font-size: 30rpx; }
+        .payment-channel-list-title { padding-bottom: 8rpx; }
+        .payment-box + .payment-channel-list { padding-top: 0; }
+        .channel-item { height: 96rpx; border: 0; }
+        .channel-icon { width: 48rpx; height: 48rpx; }
+        .channel-name { font-size: 29rpx; padding-left: 22rpx; }
+        .radio-circle { border-radius: 12rpx; width: 38rpx; height: 38rpx; }
+    }
+}
+
+.checkout-count { font-size: 24rpx; color: #888; font-weight: 400; }
+.checkout-footer {
+    position: relative;
+    padding: 0 40rpx 18rpx;
+    .checkout-summary, .checkout-summary-right {
+        display: flex;
+        align-items: center;
+        gap: 6rpx;
+    }
+    .checkout-summary { height: 80rpx; justify-content: space-between; font-size: 26rpx; }
+    .checkout-summary-right { color: var(--general); flex-wrap: wrap; justify-content: flex-end; }
+    .checkout-chevron {
+        width: 12rpx;
+        height: 12rpx;
+        border-top: 2rpx solid currentColor;
+        border-left: 2rpx solid currentColor;
+        transform: rotate(45deg);
+        margin: 6rpx 4rpx 0 6rpx;
+    }
+    .tig-button { font-weight: 700; font-size: 32rpx; gap: 6rpx; }
+    .checkout-range-tip {
+        position: absolute;
+        left: 0;
+        bottom: 100%;
+        width: 100%;
+        padding: 18rpx 24rpx;
+        background: var(--primary-light-9, #fff6ed);
+        color: var(--general);
+        font-size: 26rpx;
+    }
 }
