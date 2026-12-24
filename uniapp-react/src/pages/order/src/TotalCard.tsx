@@ -227,7 +227,7 @@ export default function TotalCard({
                         </View>
                     </View>
                 </View>
-                {(total as Total).orderSendPoint && (total as Total).orderSendPoint > 0 && (
+                {Number(total?.orderSendPoint) > 0 && (
                     <View className="total-card-tig">
                         * {t("该订单完成后，您将预计获得")} <Text className="special-text">{(total as Total).orderSendPoint}</Text>{" "}
                         {t(configIntegralName)}

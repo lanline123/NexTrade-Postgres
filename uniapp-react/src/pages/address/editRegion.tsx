@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import type { ReactNode } from "react";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
-import { Image, Input, PickerView, PickerViewColumn, ScrollView, Text, View } from "@tarojs/components";
+import { Image, Input, Textarea, PickerView, PickerViewColumn, ScrollView, Text, View } from "@tarojs/components";
 import { Picker } from "@nutui/nutui-react-taro";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
 
 import SelectRegion from "@/components/region/SelectRegion";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigMobileAreacode from "@/components/tig/tig-mobile-areacode/TigMobileAreacode";
-import { getCountryList, getRegionListByRegionId, type ChildRegion, type CountryRegion } from "@/api/region";
+import { getCountryList, getRegionPath, getRegeoDetail, getRegionListByRegionId, type ChildRegion, type CountryRegion } from "@/api/region";
 import { addAddressData, delAddress, getAddressData, getAddressTagList, updateAddressData } from "@/api/user/address";
-import { isO2o, isOverseas, staticResource } from "@/utils";
+import { recognizeAddress } from "./recognize";
+import { isOverseas, staticResource } from "@/utils";
 import {
     CROSS_BORDER_COUNTRIES,
     buildCrossBorderAddressData,
@@ -29,7 +30,7 @@ import {
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 // 【批次D · 小程序一键获取收货地址】微信地址导入（仅 weapp 可用）
-import { importWechatAddress, openWechatAddressSetting } from "@/utils/wechatAddress";
+import { importWechatAddress, openWechatAddressSetting, resolveChinaRootRegionId } from "@/utils/wechatAddress";
 import { isPostcodeValid } from "./utils/postcode";
 
 import "./editRegion.scss";
@@ -128,6 +129,7 @@ export default function EditRegion() {
     });
 
     const [title, setTitle] = useState(t("添加地址"));
+    const [detailState, setDetailState] = useState<"loading" | "ready" | "error">(router.params?.id ? "loading" : "ready");
     const [id, setId] = useState<any>(null);
     const addIsSelectedRef = useRef(0);
     const isCheckRef = useRef(false);
@@ -613,6 +615,8 @@ export default function EditRegion() {
         void loadAddressTags();
         if (isOverseasMode) {
             void loadCountries().then(() => initializeDynamicRegions());
+        } else {
+            void resolveChinaRootRegionId().then(setSelectedCountryRootId);
         }
 
         const option: any = router.params;
@@ -638,6 +642,7 @@ export default function EditRegion() {
     });
 
     const __getAddressData = async (addressId?: any) => {
+        setDetailState("loading");
         try {
             const result: any = await getAddressData({ id: addressId ?? id });
             const { regionNames } = result;
@@ -677,20 +682,31 @@ export default function EditRegion() {
                 setIsCustomTag(true);
                 setCustomTag(form.addressTag);
             }
-            rerender();
+            setDetailState("ready");
         } catch (error) {
+            setDetailState("error");
             console.error(error);
         }
     };
 
-    const getRegionNames = async (val: string[]) => {
+    const [draftRegionIds, setDraftRegionIds] = useState<number[]>([]);
+    const draftIdsRef = useRef<number[]>([]);
+    const openRegion = (ids: number[]) => {
+        draftIdsRef.current = ids;
+        setDraftRegionIds(ids);
+        setShowSelectRegion(true);
+    };
+
+    const getRegionNames = (val: string[]) => {
+        formRef.current.regionIds = draftIdsRef.current;
         const regionNames = val.join(" ");
         formRef.current.regionNames = regionNames;
+        clearError("regionNames");
         rerender();
     };
 
     const handleShowSelectRegion = () => {
-        setShowSelectRegion(true);
+        openRegion(formRef.current.regionIds);
     };
 
     const buildAddressPayload = () => {
@@ -830,6 +846,96 @@ export default function EditRegion() {
         });
     };
 
+    const [paste, setPaste] = useState("");
+    const [expanded, setExpanded] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const updateRegion = (ids: number[], names: string[]) => {
+        formRef.current.regionIds = ids;
+        formRef.current.regionNames = names.join(" ");
+        clearError("regionNames");
+        rerender();
+    };
+    const locate = async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            const { longitude, latitude } = await Taro.getLocation({ type: "gcj02" });
+            const region = await getRegeoDetail({ longitude, latitude });
+            if (!region?.regeo || !region.regionId) throw new Error();
+            const path: ChildRegion[] = (await getRegionPath(region.regionId)).filter((r: ChildRegion) => r.regionName !== "中国");
+            if (!path.length) throw new Error();
+            openRegion(path.map((r) => r.regionId));
+        } catch {
+            Taro.showToast({ title: t("定位未成功，请手动选择收货地区"), icon: "none" });
+        } finally {
+            setBusy(false);
+        }
+    };
+    const recognize = async () => {
+        if (!paste.trim() || busy) return;
+        setBusy(true);
+        try {
+            const root = selectedCountryRootId ?? await resolveChinaRootRegionId();
+            if (!root) throw new Error();
+            const result = await recognizeAddress(paste, (ids) => getRegionListByRegionId(ids[ids.length - 1] ?? root));
+            if (!result.mobile && !result.consignee && !result.regionIds.length) {
+                Taro.showToast({ title: t("未识别到收件信息，请检查粘贴内容"), icon: "none" });
+                return;
+            }
+            const current = formRef.current;
+            if (result.mobile) {
+                current.mobile = result.mobile;
+                current.mobileAreaCode = "86";
+                clearError("mobile");
+            }
+            if (result.consignee) {
+                current.consignee = result.consignee;
+                clearError("consignee");
+            }
+            if (result.address || result.regionIds.length) {
+                updateRegion(result.regionIds, result.regionNames);
+                if (result.regionIds.length < 3) {
+                    formRef.current.regionNames = "";
+                    openRegion(result.regionIds);
+                }
+                current.address = result.address;
+                clearError("address");
+            }
+            rerender();
+            Taro.showToast({ title: t("请核对收件信息和收货地区"), icon: "none" });
+        } catch {
+            Taro.showToast({ title: t("识别失败，请手动填写"), icon: "none" });
+        } finally {
+            setBusy(false);
+        }
+    };
+    const contacts = typeof navigator !== "undefined" ? (navigator as any).contacts : null;
+    const pickContact = async () => {
+        try {
+            const [contact] = await contacts.select(["name", "tel"], { multiple: false });
+            if (!contact) return;
+            if (contact.name?.[0]) { formRef.current.consignee = contact.name[0]; clearError("consignee"); }
+            if (contact.tel?.[0]) { formRef.current.mobile = contact.tel[0].replace(/^\+86|[\s-]/g, ""); clearError("mobile"); }
+            rerender();
+        } catch (error: any) {
+            if (error.name !== "AbortError") Taro.showToast({ title: t("无法读取联系人，请手动填写"), icon: "none" });
+        }
+    };
+
+    if (detailState !== "ready") {
+        return (
+            <TigLayout title={t("编辑地址")}>
+                <View className="address-edit-main">
+                    <View className="shipping-more" onClick={() => {
+                        if (detailState === "error") void __getAddressData();
+                    }}>
+                        {detailState === "loading" ? t("加载中") : t("地址加载失败，点击重试")}
+                    </View>
+                </View>
+            </TigLayout>
+        );
+    }
+
     const form = formRef.current;
     const fieldValue = (key: CrossBorderAddressFieldKey) => crossBorderFieldsRef.current[key];
 
@@ -837,9 +943,10 @@ export default function EditRegion() {
         <>
             <TigLayout
                 title={title}
+                needSafeBottom={false}
                 navbarRightSlot={
                     id ? (
-                        <View className="navbar-del" onClick={handleDel}>
+                        <View className="shipping-delete" onClick={handleDel}>
                             {t("删除")}
                         </View>
                     ) : undefined
@@ -864,7 +971,7 @@ export default function EditRegion() {
                             </FormItem>
                         )}
 
-                        <FormItem label={t("收货人")} required error={errors.consignee}>
+                        <FormItem label={t("收货姓名")} required error={errors.consignee}>
                             <Input
                                 value={form.consignee}
                                 type="text"
@@ -878,6 +985,9 @@ export default function EditRegion() {
                                     rerender();
                                 }}
                             />
+                            {!!contacts?.select && !isOverseasMode && (
+                                <View className="contact-book" aria-label={t("选择联系人")} onClick={pickContact} />
+                            )}
                         </FormItem>
 
                         <FormItem label={t("手机号码")} required error={errors.mobile} className="mobile-form-item">
@@ -951,10 +1061,11 @@ export default function EditRegion() {
                         )}
 
                         {!isOverseasMode && (
-                            <FormItem label={t("所在地区")} required error={errors.regionNames}>
-                                <View className={`region-input-wrap${isO2o() ? " has-locate" : ""}`} onClick={handleShowSelectRegion}>
-                                    <View className="uni-input-input readonly-text">{form.regionNames || t("点击选择所在地区")}</View>
+                            <FormItem label={t("收货地区")} required error={errors.regionNames}>
+                                <View className="region-input-wrap" onClick={handleShowSelectRegion}>
+                                    <View className="readonly-text">{form.regionNames || t("请选择收货地区")}</View>
                                 </View>
+                                <View className="shipping-locate" onClick={locate}><View className="shipping-pin" />{t("定位")}</View>
                             </FormItem>
                         )}
 
@@ -964,7 +1075,7 @@ export default function EditRegion() {
                                     value={form.address}
                                     type="text"
                                     className="uni-input-input"
-                                    placeholder={t("请您填写详细收货地址，例如：XX小区X栋X单元X室")}
+                                    placeholder={t("街道、小区、楼栋及门牌号")}
                                     placeholderClass="uni-input-placeholder"
                                     placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
                                     onInput={(e) => {
@@ -976,6 +1087,23 @@ export default function EditRegion() {
                             </FormItem>
                         )}
 
+                        {!isOverseasMode && (
+                            <View className="shipping-recognition">
+                                <Textarea value={paste} maxlength={500} placeholder={t("粘贴收件人、手机号、收货地址信息")}
+                                    onInput={(e) => setPaste(e.detail.value)} />
+                                <View className={paste.trim() && !busy ? "recognize ready" : "recognize"} onClick={recognize}>{t("识别")}</View>
+                            </View>
+                        )}
+                    </View>
+                    <View className="shipping-default" onClick={() => setIsDefault(!isDefault)}>
+                        {t("设为默认地址")}
+                        <View className={isDefault ? "default-circle checked" : "default-circle"} />
+                    </View>
+                    <View className="shipping-more" onClick={() => setExpanded(!expanded)}>
+                        {expanded ? t("收起更多信息") : t("更多信息（地址标签等）")}{expanded ? " ︿" : " ﹀"}
+                    </View>
+                    {(expanded || !!errors.postcode || !!errors.email || !!errors.telephone) && (
+                    <View className="address-edit-content">
                         {!isOverseasMode && (
                             <FormItem label={t("邮政编码")} error={errors.postcode} className="postcode-form-item">
                                 <Input
@@ -1066,43 +1194,23 @@ export default function EditRegion() {
                             </View>
                         </View>
 
-                        <View className="cell-warp default">
-                            <View className="label">{t("设为默认配送地址")}</View>
-                            <View className="switch">
-                                {/* 旧 up-switch inactive-color/active-color → 自绘开关（等价视觉） */}
-                                <View className={`switch-toggle${isDefault ? " is-checked" : ""}`} onClick={() => setIsDefault(!isDefault)}>
-                                    <View className="switch-toggle__knob" />
-                                </View>
-                            </View>
-                        </View>
                     </View>
+                    )}
                 </View>
-
-                {/* 旧 tig-fixed-placeholder + tig-button2（style="height: 73rpx"）→ 固定底栏 + 等高占位 */}
-                <View className="address-edit-region-btn-fixed-placeholder">
-                    <View className="address-edit-region-btn-box">
-                        <View
-                            className={`btn${isLoading ? " is-loading" : ""}`}
-                            style="height: 88rpx"
-                            onClick={() => {
-                                if (isLoading) return;
-                                onSubmit();
-                            }}
-                        >
-                            {t("保存")}
-                        </View>
-                    </View>
+                <View className="shipping-address-footer">
+                    <View className={`address-action${isLoading || busy ? " is-loading" : ""}`} onClick={() => {
+                        if (!isLoading && !busy) onSubmit();
+                    }}>{t("保存")}</View>
                 </View>
-                <View className="address-edit-region-btn-placeholder" />
             </TigLayout>
 
             <SelectRegion
                 show={showSelectRegion}
                 onShowChange={setShowSelectRegion}
-                modelValue={form.regionIds}
+                modelValue={draftRegionIds}
                 onModelValueChange={(value) => {
-                    formRef.current.regionIds = value;
-                    rerender();
+                    draftIdsRef.current = value;
+                    setDraftRegionIds(value);
                 }}
                 rootRegionId={selectedCountryRootId}
                 onSendRegionNames={getRegionNames}

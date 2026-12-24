@@ -56,3 +56,32 @@
     font-size: 26rpx;
     color: #666;
 }
+
+.received-retry { padding: 60rpx; text-align: center; color: var(--general); }
+.received-empty {
+    min-height: calc(100vh - 100rpx);
+    text-align: center;
+    background: linear-gradient(#fff9f3, #fff 65%);
+    padding: 17vh 24rpx 50rpx;
+    box-sizing: border-box;
+    .received-heading { font-size: 36rpx; font-weight: 600; color: #473934; margin: 52rpx 0 18rpx; }
+    .received-hint { font-size: 27rpx; line-height: 1.75; color: #827a76; }
+    .received-art {
+        position: relative; width: 286rpx; height: 240rpx; margin: auto;
+        background: radial-gradient(ellipse, #ffead3, transparent 72%);
+        &::after { content: ""; position: absolute; bottom: 0; left: 38rpx; width: 210rpx; height: 18rpx; background: #f8e9dc; border-radius: 50%; }
+    }
+    .received-box, .received-lid {
+        position: absolute; border-radius: 8rpx 8rpx 18rpx 18rpx;
+        background: linear-gradient(90deg, #ffbd91, #ffd3aa 40%, #e37859 40%, #fa9875 60%, #ffc299 60%, #f6a679);
+    }
+    .received-box { z-index: 1; width: 154rpx; left: 66rpx; height: 100rpx; bottom: 9rpx; box-shadow: inset 0 14rpx 15rpx #c45d3f33; }
+    .received-lid { top: -28rpx; left: -10rpx; width: 174rpx; height: 36rpx; border-radius: 10rpx; }
+    .received-bow {
+        position: absolute; top: 50rpx; left: 85rpx; width: 116rpx;
+        &::before, &::after { content: ""; position: absolute; width: 42rpx; height: 28rpx; border: 11rpx solid #ed8868; border-radius: 65% 65% 0; transform: rotate(18deg); left: 0; }
+        &::after { left: auto; right: 0; transform: scaleX(-1) rotate(18deg); }
+    }
+    .received-spark { position: absolute; top: 22rpx; right: 31rpx; color: #efbb65; font-size: 42rpx; }
+    .received-spark.small { left: 16rpx; right: auto; top: 95rpx; font-size: 30rpx; }
+}

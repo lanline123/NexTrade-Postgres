@@ -96,45 +96,49 @@ export default function MerchantPrincipalType() {
         void getMyMerchantData();
     });
 
+    useEffect(() => {
+        if (personApplyEnabled !== 1 && type === 1) setType(2);
+    }, [personApplyEnabled, type]);
+
+    const options = [
+        { id: 1, title: t("个人"), detail: t("使用个人身份信息入驻"), icon: "icon-geren" },
+        { id: 2, title: t("企业"), detail: t("适用于持有企业营业执照的公司"), icon: "icon-qiye" },
+        { id: 3, title: t("个体工商户"), detail: t("适用于持有个体工商户营业执照的经营者"), icon: "icon-dianpu" }
+    ].filter((item) => item.id !== 1 || personApplyEnabled === 1);
+
     return (
-        <View className="user-merchant-enter-principal-type-container">
+        <TigLayout title={t("商家入驻")} needSafeBottom={false}>
             {loaded && (
-                <TigLayout title={t("选择主体类型")}>
-                    <View className="user-merchant-enter-principal-type-title">{t("选择主体类型和经营类目")}</View>
-                    {personApplyEnabled === 1 && (
-                        <View className={`user-merchant-enter-principal-type-box${type === 1 ? " active" : ""}`} onClick={() => setType(1)}>
-                            <Text className="iconfont-h5 icon-geren user-merchant-enter-principal-type-icon" /> {t("个人")}
-                        </View>
-                    )}
-
-                    <View className={`user-merchant-enter-principal-type-box${type === 2 ? " active" : ""}`} onClick={() => setType(2)}>
-                        <Text className="iconfont-h5 icon-qiye user-merchant-enter-principal-type-icon" /> {t("企业")}
+                <View className="merchant-principal">
+                    <View className="principal-progress">
+                        {[t("选择主体"), t("填写资料"), t("提交审核")].map((label, index) => (
+                            <View key={label}><Text>{index + 1}</Text>{label}</View>
+                        ))}
                     </View>
-
-                    <View className={`user-merchant-enter-principal-type-box${type === 3 ? " active" : ""}`} onClick={() => setType(3)}>
-                        <Text className="iconfont-h5 icon-qiye user-merchant-enter-principal-type-icon" /> {t("个体工商户")}
-                    </View>
-
-                    <FixedPlaceholder border={false} backgroundColor="#fff">
-                        <View className="user-merchant-enter-principal-type-btn-box">
-                            {/* 原版 tig-button（up-button circle 胶囊、normal 80rpx 全宽），非 tig-button2 小方钮 */}
-                            <TigButton shape="circle" className="user-merchant-enter-principal-type-confirm-btn" onClick={handleAffirm}>
-                                {t("确认")}
-                            </TigButton>
-                            <View className="user-merchant-enter-principal-type-agreement">
-                                {/* 旧 tig-checkbox v-model:checked（已收敛到公共组件；iconSize 对齐旧 32rpx 圆盒视觉） */}
-                                <TigCheckbox checked={isChecked} iconSize="32rpx" onUpdateChecked={() => setIsChecked((prev) => !prev)} />
-                                <Text className="user-merchant-enter-principal-type-agreement-text" onClick={() => setIsChecked((prev) => !prev)}>
-                                    {t("我已阅读并同意")}
-                                </Text>
-                                <Text className="user-merchant-enter-principal-type-agreement-link" onClick={handleLink}>
-                                    《{t("商户入驻协议")}》
-                                </Text>
+                    <View className="principal-heading">{t("选择入驻主体")}</View>
+                    <View className="principal-hint">{t("请根据实际经营身份选择，后续将填写对应的入驻资料。")}</View>
+                    {options.map((item) => (
+                        <View key={item.id} className={`principal-option${type === item.id ? " active" : ""}`} onClick={() => setType(item.id)}>
+                            <Text className={`principal-icon iconfont-h5 ${item.icon}`} />
+                            <View className="principal-info">
+                                <View>{item.title}</View>
+                                <View className="principal-hint">{item.detail}</View>
                             </View>
+                            <View className="principal-radio" />
+                        </View>
+                    ))}
+                    <FixedPlaceholder height={194} border={false} backgroundColor="#fff">
+                        <View className="principal-actions">
+                            <View className="principal-agreement">
+                                <TigCheckbox checked={isChecked} iconSize="32rpx" onUpdateChecked={setIsChecked} />
+                                <Text onClick={() => setIsChecked(!isChecked)}>{t("我已阅读并同意")}</Text>
+                                <Text className="principal-link" onClick={handleLink}>《{t("商户入驻协议")}》</Text>
+                            </View>
+                            <TigButton shape="circle" onClick={handleAffirm}>{t("下一步")}</TigButton>
                         </View>
                     </FixedPlaceholder>
-                </TigLayout>
+                </View>
             )}
-        </View>
+        </TigLayout>
     );
 }

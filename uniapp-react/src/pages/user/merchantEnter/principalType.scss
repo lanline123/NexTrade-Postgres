@@ -1,66 +1,31 @@
-/* 自旧 java-b2b2c-overseas-v5.8.61/view/uniapp/src/pages/user/merchantEnter/principalType.vue 迁移：样式逐行保留（去 scoped、:deep 平铺） */
-.user-merchant-enter-principal-type-container {
-    padding: 50rpx;
-}
-.user-merchant-enter-principal-type-title {
-    padding-top: 50rpx;
-    font-weight: 600;
-    font-size: 42rpx;
-    line-height: 56rpx;
-    display: block;
-    padding-bottom: 63rpx;
-    color: var(--general);
-}
-.user-merchant-enter-principal-type-box {
-    width: 650rpx;
-    height: 270rpx;
-    background-color: rgba(255, 255, 255, 0.2); /* 白色背景，50%透明度 */
-    border-radius: 20rpx;
-    backdrop-filter: blur(4px);
-    margin-bottom: 40rpx;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 34rpx;
-    color: var(--general);
-    box-shadow: 0rpx 8rpx 18rpx 0rpx rgba(0, 0, 0, 0.08);
-
-    &.active {
-        background-color: rgba(255, 255, 255, 1); /* 白色背景，50%透明度 */
+.merchant-principal {
+    min-height: calc(100vh - 88rpx);
+    box-sizing: border-box;
+    background: linear-gradient(180deg, #fff, #f5f6f7 440rpx);
+    color: #202329;
+    padding: 42rpx 32rpx 0;
+    .principal-progress {
+        display: flex; justify-content: space-between; color: #858990; font-size: 24rpx;
+        > view, > taro-view-core { display: flex; align-items: center; }
+        text, taro-text-core { display: inline-block; border-radius: 50%; width: 38rpx; line-height: 38rpx; text-align: center; margin-right: 10rpx; background: #edf0f2; }
+        > :first-child { color: var(--general); font-weight: 600; text, taro-text-core { color: white; background: var(--general); } }
     }
-}
-
-.user-merchant-enter-principal-type-icon {
-    font-size: 40rpx;
-    padding-right: 10rpx;
-}
-
-.user-merchant-enter-principal-type-btn-box {
-    padding: 25rpx;
-    position: relative;
-
-    .user-merchant-enter-principal-type-confirm-btn {
-        font-size: 28rpx;
-    }
-
-    .user-merchant-enter-principal-type-agreement {
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        width: 100%;
-        height: 100%;
-        z-index: 1;
-        width: 100%;
-        top: -100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        .user-merchant-enter-principal-type-agreement-link {
-            color: var(--general);
+    .principal-heading { margin-top: 58rpx; font-size: 42rpx; font-weight: 700; }
+    .principal-hint { color: #747980; font-size: 25rpx; line-height: 1.55; margin: 14rpx 0 42rpx; font-weight: 400; }
+    .principal-option {
+        display: flex; align-items: center; gap: 22rpx; padding: 34rpx 26rpx; margin-bottom: 24rpx;
+        background: white; border-radius: 24rpx; border: 3rpx solid transparent; box-shadow: 0 6rpx 24rpx #26304306;
+        .principal-icon { background: #f4f6f7; color: #636972; line-height: 84rpx; width: 84rpx; font-size: 44rpx; text-align: center; border-radius: 24rpx; }
+        .principal-info { flex: 1; font-size: 32rpx; font-weight: 600; }
+        .principal-hint { margin: 9rpx 0 0; }
+        .principal-radio { width: 36rpx; height: 36rpx; box-sizing: border-box; border-radius: 50%; border: 3rpx solid #dcdfe2; }
+        &.active {
+            border-color: var(--general);
+            .principal-icon { color: var(--general); background: var(--general-light-9, #f6faf9); }
+            .principal-radio { border: 10rpx solid var(--general); }
         }
     }
+    .principal-actions { padding: 0 34rpx; width: 100%; box-sizing: border-box; }
+    .principal-agreement { display: flex; align-items: center; justify-content: center; font-size: 25rpx; color: #666; padding: 26rpx 0; }
+    .principal-link { color: var(--general); }
 }
-
-/* 旧 tig-checkbox 自绘等价块已删除：协议勾选已收敛到公共组件 TigCheckbox
-   （components/tig/tig-checkbox，iconSize=32rpx 对齐旧圆盒视觉） */

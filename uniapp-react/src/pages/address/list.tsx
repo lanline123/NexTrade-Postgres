@@ -294,133 +294,52 @@ export default function AddressList() {
         }
     };
 
+    const renderAddress = (item: AddressFilterResult) => {
+        const unavailable = isAddressUnavailable(item);
+        const showActions = () => Taro.showActionSheet({
+            itemList: [t("复制地址"), t("删除地址")],
+            success: ({ tapIndex }) => {
+                if (tapIndex === 0) copy([item.consignee, copyMobile(item), displayAddress(item)].join(" "), copyTips);
+                if (tapIndex === 1) handleDel(item.addressId);
+            }
+        });
+        return (
+            <View key={item.addressId} className={`address-entry${!unavailable && isAddressSelected(item) ? " selected" : ""}`}>
+                <View className={unavailable ? "entry-info unavailable" : "entry-info"} onClick={() => handleSelectAddress(item)}>
+                    <View className="entry-region">
+                        {!isOverseasMode && item.regionName}
+                        {item.isDefault === 1 && <Text className="entry-default">{t("默认")}</Text>}
+                        {!!item.addressTag && <Text className="entry-tag">{item.addressTag}</Text>}
+                        {!!item.isInvalid && <Text className="entry-tag">{t("无效地址")}</Text>}
+                    </View>
+                    <View className="entry-detail">{isOverseasMode ? displayAddress(item) : item.address}</View>
+                    <View>{item.consignee}　{displayMobile(item)}</View>
+                </View>
+                <View className="entry-tools">
+                    <View onClick={() => handleEdit(item.addressId)}>{t("编辑")}</View>
+                    <View className="entry-more" aria-label={t("更多操作")} onClick={showActions}>···</View>
+                </View>
+            </View>
+        );
+    };
+
     return (
-        <TigLayout title={t("收货地址")}>
-            <View className="address-list" data-list-rev="YnUyMjgybmQ">
-                {/* 原版：默认地址仅展示标识，只能在新增/编辑页设置；点卡片设当前选中 */}
-                {displayAddressList.map((item) => (
-                    <View
-                        key={item.addressId}
-                        className={`address-item${isAddressSelected(item) ? " is-selected" : ""}`}
-                    >
-                        <View className="address-item-content" onClick={() => handleSelectAddress(item)}>
-                            <View className="address-item-middle">
-                                <View className="user-info">
-                                    <View className="address-list-name">{item.consignee}</View>
-                                    <View className="phone">{displayMobile(item)}</View>
-                                    {item.addressTag && <View className="address-tag">{item.addressTag}</View>}
-                                    {item.isDefault === 1 && <View className="default-tag">{t("默认")}</View>}
-                                    {item.isSelected === 1 && <View className="recent-tag">{t("最近使用")}</View>}
-                                    {item.isInvalid && <View className="invalid-tag">{t("无效地址")}</View>}
-                                </View>
-                                <View className="address-desc">
-                                    <View className="txt">{displayAddress(item)}</View>
-                                    <View
-                                        className="copy"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            copy(item.consignee + copyMobile(item) + displayAddress(item), copyTips);
-                                        }}
-                                    >
-                                        {t("复制")}
-                                    </View>
-                                </View>
-                            </View>
-                            <View className="operation">
-                                <View className="btn-wrap">
-                                    <View
-                                        className="icon"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleEdit(item.addressId);
-                                        }}
-                                    >
-                                        <Text className="iconfont-h5 icon-edit" />
-                                    </View>
-                                    <View
-                                        className="icon del"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleDel(item.addressId);
-                                        }}
-                                    >
-                                        <Text className="iconfont-h5 icon-delete" />
-                                    </View>
-                                </View>
-                            </View>
-                        </View>
-                    </View>
-                ))}
-                {/* 同城配送超出范围分组（v6 口径）：置底、置灰、不可选，编辑/删除仍可用 */}
+        <TigLayout title={t("收货地址")} needSafeBottom={false}>
+            <View className="shipping-address-list">
+                {displayAddressList.map(renderAddress)}
                 {unavailableAddressList.length > 0 && <View className="unavailable-title">{t("以下地址已超出配送范围")}</View>}
-                {unavailableAddressList.map((item) => (
-                    <View key={item.addressId} className="address-item address-item-disabled">
-                        <View className="address-item-content" onClick={() => handleSelectAddress(item)}>
-                            <View className="address-item-middle">
-                                <View className="user-info">
-                                    <View className="address-list-name">{item.consignee}</View>
-                                    <View className="phone">{displayMobile(item)}</View>
-                                    {item.addressTag && <View className="address-tag">{item.addressTag}</View>}
-                                    {item.isDefault === 1 && <View className="default-tag">{t("默认")}</View>}
-                                    {item.isSelected === 1 && <View className="recent-tag">{t("最近使用")}</View>}
-                                </View>
-                                <View className="address-desc">
-                                    <View className="txt">{displayAddress(item)}</View>
-                                </View>
-                            </View>
-                            <View className="operation">
-                                <View className="btn-wrap">
-                                    <View
-                                        className="icon"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleEdit(item.addressId);
-                                        }}
-                                    >
-                                        <Text className="iconfont-h5 icon-edit" />
-                                    </View>
-                                    <View
-                                        className="icon del"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleDel(item.addressId);
-                                        }}
-                                    >
-                                        <Text className="iconfont-h5 icon-delete" />
-                                    </View>
-                                </View>
-                            </View>
-                        </View>
-                    </View>
-                ))}
+                {unavailableAddressList.map(renderAddress)}
+                {!isLoadMore && !isLoading && !addressList.length && (
+                    <EmptyBox centerContent height="60vh" background="transparent" mode="list" text={t("暂无收货地址")} />
+                )}
+                <LoadingBox modelValue={isLoadMore} page={filterParams.current.page} length={addressList.length} />
             </View>
-
-            {!isLoadMore && !isLoading && addressList.length === 0 && (
-                <View className="address-empty">
-                    <EmptyBox centerContent height="100%" background="transparent" mode="list" text={t("暂无地址！")} />
-                </View>
-            )}
-
-            <LoadingBox modelValue={isLoadMore} page={filterParams.current.page} length={addressList.length} />
-
-            {/* 原版 tig-fixed-placeholder + tig-button2 height:73rpx → 固定底栏 + 等高占位 */}
-            {/* TODO(MIGRATION)：tig-button2 尚无 React 版，按主题色实底按钮等价重写 */}
-            <View className="address-list-btn-fixed-placeholder">
-                <View className="address-list-btn-box">
-                    {/* 【批次D】微信收货地址快捷导入：仅小程序端渲染，H5 不出现 */}
-                    {process.env.TARO_ENV === "weapp" && (
-                        <View className="btn btn--wechat" style="height: 73rpx" onClick={() => void handleImportWechatAddress()}>
-                            {t("导入微信收货地址")}
-                        </View>
-                    )}
-                    <View className="btn" style="height: 73rpx" onClick={handleAdd}>
-                        <Text className="iconfont-h5 icon-jia" style="margin-right: 10rpx" />
-                        {t("添加新地址")}
-                    </View>
-                </View>
+            <View className="shipping-address-footer">
+                {process.env.TARO_ENV === "weapp" && (
+                    <View className="address-action wechat" onClick={() => void handleImportWechatAddress()}>{t("导入微信收货地址")}</View>
+                )}
+                <View className="address-action" onClick={handleAdd}>{t("添加新地址")}</View>
             </View>
-            <View className="address-list-btn-placeholder" />
-
             <TigLoadingPage modelValue={isLoading} />
         </TigLayout>
     );

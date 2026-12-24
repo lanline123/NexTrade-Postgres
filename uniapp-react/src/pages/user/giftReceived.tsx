@@ -17,18 +17,19 @@ export default function GiftReceivedPage() {
     const [list, setList] = useState<GiftReceivedVO[]>([]);
     const [loaded, setLoaded] = useState(false);
 
-    useDidShow(() => {
-        (async () => {
-            try {
-                const data = await getReceivedGifts();
-                setList(data || []);
-            } catch {
-                setList([]);
-            } finally {
-                setLoaded(true);
-            }
-        })();
-    });
+    const [failed, setFailed] = useState(false);
+    const loadGifts = async () => {
+        setLoaded(false);
+        try {
+            setList((await getReceivedGifts()) || []);
+            setFailed(false);
+        } catch {
+            setFailed(true);
+        } finally {
+            setLoaded(true);
+        }
+    };
+    useDidShow(() => { void loadGifts(); });
 
     const goAftersale = (orderId: number, itemId: number) => {
         Taro.navigateTo({
@@ -38,9 +39,19 @@ export default function GiftReceivedPage() {
 
     return (
         <TigLayout title={t("我收到的礼物")}>
-            {loaded && list.length === 0 && (
-                <View className="um-gift-card">
-                    <Text className="um-inline-a7ab4d2e" >{t("还没有收到礼物")}</Text>
+            {loaded && failed && (
+                <View className="received-retry" onClick={loadGifts}>{t("礼物加载失败，点击重试")}</View>
+            )}
+            {loaded && !failed && list.length === 0 && (
+                <View className="received-empty">
+                    <View className="received-art" aria-hidden="true">
+                        <View className="received-box"><View className="received-lid" /></View>
+                        <View className="received-bow" />
+                        <Text className="received-spark">✦</Text><Text className="received-spark small">✦</Text>
+                    </View>
+                    <View className="received-heading">{t("留个位置，收藏心意")}</View>
+                    <View className="received-hint">{t("通过好友分享的链接领取礼物后，")}</View>
+                    <View className="received-hint">{t("就能在这里查看配送进度。")}</View>
                 </View>
             )}
             {list.map((gift) => (

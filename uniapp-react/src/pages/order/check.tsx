@@ -38,7 +38,7 @@ import type { UserPickupListRecord } from "@/types/store/userPicekup";
 import type { PresaleInfo } from "@/types/presale/presale";
 
 import AddressInfo from "./src/AddressInfo";
-import PaymentMode from "./src/PaymentMode";
+import { checkoutChannels, giftRestriction } from "./src/checkoutOptions";
 import PaymentChannelList from "./src/PaymentChannelList";
 import StoreCard from "./src/StoreCard";
 import CouponInfo from "./src/CouponInfo";
@@ -317,7 +317,7 @@ export default function Check() {
     const getPaymentTypeData = async () => {
         try {
             const result = useGiftCardRef.current ? await getPaymentType(flowTypeRef.current) : await getPaymentType();
-            formState.payTypeId = result[0].typeId;
+            formState.payTypeId = result.find((item) => item.isShow && !item.disabled)?.typeId ?? ONLINE_PAY_TYPE_ID;
             paymentTypeListRef.current = result;
             rerender();
         } catch (e) {
@@ -341,7 +341,7 @@ export default function Check() {
     const getOnlinePaymentListData = async () => {
         try {
             const result = await orderPaymentList();
-            onlinePaymentListRef.current = result.paymentList || [];
+            onlinePaymentListRef.current = (result.paymentList || []).filter((code) => code !== "offline");
             rerender();
         } catch (e) {
             onlinePaymentListRef.current = [];
@@ -349,20 +349,22 @@ export default function Check() {
         }
     };
 
-    /**
-     * @description 支付大类变更回调
-     * 切到在线支付时默认选中第一个渠道，切到其它大类时清空已选渠道，随后重算订单金额
-     */
-    const onPayTypeChange = () => {
-        if (formState.payTypeId === ONLINE_PAY_TYPE_ID) {
-            if (needOnlinePayment() && !selectedPaymentTypeRef.current && onlinePaymentListRef.current.length > 0) {
-                selectedPaymentTypeRef.current = onlinePaymentListRef.current[0];
-            }
-        } else {
-            selectedPaymentTypeRef.current = "";
-        }
+    const [switchingPayment, setSwitchingPayment] = useState(false);
+    const selectPayment = async (channel: string) => {
+        if (switchingPayment || changingBalance || changingMode || submitLoading) return;
+        const previousType = formState.payTypeId;
+        const previousChannel = selectedPaymentTypeRef.current;
+        const offline = channel === "offline";
+        formState.payTypeId = offline ? 3 : ONLINE_PAY_TYPE_ID;
+        selectedPaymentTypeRef.current = offline ? "" : channel;
         rerender();
-        updateOrderCheck();
+        if (previousType === formState.payTypeId) return;
+        setSwitchingPayment(true);
+        if (!(await updateOrderCheck())) {
+            formState.payTypeId = previousType;
+            selectedPaymentTypeRef.current = previousChannel;
+        }
+        setSwitchingPayment(false);
     };
 
     const shippingTypeDataRef = useRef<{ [key: string]: ShippingTypeItem[] }>({});
@@ -638,8 +640,6 @@ export default function Check() {
     const hasLocalDeliveryRef = useRef(false); // 是否有同城配送
     const hasLocalDelivery = hasLocalDeliveryRef.current;
 
-    const pickupProductsRef = useRef<any[]>([]);
-    const pickupProducts = pickupProductsRef.current;
 
     /**
      * 门店详情页顶部 tab 携带的配送类型白名单（URL 参数 tabDeliveryTypes 解析而来）
@@ -826,7 +826,6 @@ export default function Check() {
                 if (deliveryOption.pickupProducts && deliveryOption.pickupProducts.length > 0 && isDeliveryAllowedByTab(2)) {
                     hasPickupDeliveryRef.current = true;
 
-                    pickupProductsRef.current = deliveryOption?.pickupProducts || [];
 
                     storesRef.current = getOrderPickupParams(deliveryOption?.pickupProducts);
                     updateShippingType();
@@ -964,10 +963,6 @@ export default function Check() {
             }
 
             if (result.deliveryOption && Object.keys(result.deliveryOption).length > 0) {
-                if (result.deliveryOption.pickupProducts && result.deliveryOption.pickupProducts.length > 0) {
-                    pickupProductsRef.current = result.deliveryOption?.pickupProducts || [];
-                }
-
                 shopDeliveryDataRef.current = result.deliveryOption?.shopDeliveryData;
 
                 // 同城送达时段选项（我方新增，论坛帖 467744）
@@ -1351,7 +1346,7 @@ export default function Check() {
      * 微信小程序需先请求订阅消息授权
      */
     const submit = async () => {
-        if (submitLoading || changingMode || changingBalance) return;
+        if (submitLoading || changingMode || changingBalance || switchingPayment) return;
         if (giftMode.current === "address" && Array.from(checkoutParams().buyerNote).length > 250) {
             showToast(t("送礼标记、赠言与备注合计不能超过250字，请缩短后再提交"));
             return;
@@ -1387,8 +1382,8 @@ export default function Check() {
             });
         }
 
-        if (formState.payTypeId === 0) {
-            scrollToCheckoutCard(".payment-box");
+        if (formState.payTypeId === 0 || (formState.payTypeId === 3 && !channels.includes("offline"))) {
+            scrollToCheckoutCard(".checkout-payment");
             return Taro.showToast({
                 title: t("请选择付款方式"),
                 icon: "none"
@@ -1711,6 +1706,9 @@ export default function Check() {
             }
 
             await Promise.all(arr);
+            if (checkoutChannels(onlinePaymentListRef.current, paymentTypeListRef.current).some((code) => code !== "offline")) {
+                formState.payTypeId = ONLINE_PAY_TYPE_ID;
+            }
             await getOrderInfo();
             // 订单金额完成重算后，再为需要支付的订单默认选中第一个在线渠道
             if (needOnlinePayment() && formState.payTypeId === ONLINE_PAY_TYPE_ID && !selectedPaymentTypeRef.current && onlinePaymentListRef.current.length > 0) {
@@ -1848,13 +1846,14 @@ export default function Check() {
         }
     };
 
-    const showGiftTab = !Number((totalData as any)?.discountProductPromotionAmount) && !Number((totalData as any)?.discountSeckillAmount) && !formState.lotteryRecordId && !isCycleBuy() && !isSubCard && !isReserve() && !useGiftCardRef.current && !productPresale &&
-        isDeliveryAllowedByTab(1) && (hasStoreDelivery || (!hasLocalDelivery && !hasPickupDelivery)) &&
-        cartListData.length > 0 && cartListData.every((shop) => !shop.gift?.length && Number(shop.noShipping) !== 1 &&
-            shop.carts.every((item) => Number(item.productType ?? 1) === 1));
-    const visibleTypes = paymentTypeList.filter((item) => item.isShow);
-    const onlyOnline = visibleTypes.length === 1 && visibleTypes[0].typeId === ONLINE_PAY_TYPE_ID &&
-        !visibleTypes[0].disabled && formState.payTypeId === ONLINE_PAY_TYPE_ID && onlinePaymentList.length > 0 && needOnlinePayment();
+    const giftReason = giftRestriction(cartListData, {
+        express: isDeliveryAllowedByTab(1) && (hasStoreDelivery || (!hasLocalDelivery && !hasPickupDelivery)),
+        special: isCycleBuy() || isSubCard || isReserve() || useGiftCardRef.current || Number(formState.lotteryRecordId) > 0,
+        presale: Number(productPresale?.saleMode) > 0
+    });
+    const linkRestricted = Number((totalData as any)?.discountProductPromotionAmount) > 0 ||
+        Number((totalData as any)?.discountSeckillAmount) > 0 || cartListData.some((shop) => shop.gift?.length);
+    const channels = checkoutChannels(onlinePaymentList, paymentTypeList);
     const count = totalData?.totalCount ?? cartListData.reduce((sum, shop) =>
         sum + shop.carts.reduce((n, item) => n + Number(item.quantity), 0), 0);
 
@@ -1862,12 +1861,12 @@ export default function Check() {
         <TigLayout title={t("确认订单")} needSafeBottom={false}>
             <View className="checkout-page">
                 <View className="checkout-destination">
-                    {!isLoading && (showGiftTab || sendingGift) && (
+                    {!isLoading && cartListData.length > 0 && (
                         <View className="checkout-tabs">
                             <View className={`checkout-tab ${!sendingGift ? "selected" : ""}`} onClick={() => selectGiftMode("self")}>
                                 {t("立即购买")}
                             </View>
-                            <View className={`checkout-tab ${sendingGift ? "selected" : ""}`} onClick={() => selectGiftMode(preferredGiftMode.current)}>
+                            <View className={`checkout-tab ${sendingGift ? "selected" : ""}`} onClick={() => giftReason ? showToast(t(giftReason)) : selectGiftMode(linkRestricted ? "address" : preferredGiftMode.current)}>
                                 <Text className="checkout-gift-icon">🎁</Text>{t("送给TA")}
                             </View>
                         </View>
@@ -1878,7 +1877,7 @@ export default function Check() {
                                 <View className={`gift-method ${giftMode.current === "address" ? "active" : ""}`} onClick={() => selectGiftMode("address")}>
                                     {t("我填地址")}
                                 </View>
-                                <View className={`gift-method ${giftMode.current === "link" ? "active" : ""}`} onClick={() => selectGiftMode("link")}>
+                                <View className={`gift-method ${giftMode.current === "link" ? "active" : ""}`} onClick={() => linkRestricted ? showToast(t("活动订单仅支持自己填写收礼地址")) : selectGiftMode("link")}>
                                     {t("生成链接，好友填写")}
                                 </View>
                             </View>
@@ -2182,35 +2181,14 @@ export default function Check() {
                             onSendBalanceStatus={getBalanceStatus}
                         />
                     )}
-                    {paymentTypeList.length > 0 && !onlyOnline && (needOnlinePayment() || !Number(totalData?.balance)) && (
-                        <PaymentMode
-                            payTypeId={formState.payTypeId}
-                            onPayTypeIdChange={(val: number) => {
-                                formState.payTypeId = val;
-                                rerender();
-                            }}
-                            availablePaymentType={paymentTypeList}
-                            deliveryType={deliveryType}
-                            canChangeDelivery={canChangeDelivery()}
-                            pickupProducts={pickupProducts}
-                            cartList={cartListData}
-                            shippingType={formState.shippingType}
-                            onChange={onPayTypeChange}
-                        />
-                    )}
-
-                    {needOnlinePayment() && formState.payTypeId === ONLINE_PAY_TYPE_ID && onlinePaymentList.length > 0 && (
+                    {needOnlinePayment() && channels.length > 0 && (
                         <PaymentChannelList
-                            value={selectedPaymentType}
-                            onValueChange={(code: string) => {
-                                selectedPaymentTypeRef.current = code;
-                                rerender();
-                            }}
-                            paymentList={onlinePaymentList}
-                            title={onlyOnline ? "支付工具" : ""}
+                            value={formState.payTypeId === 3 ? "offline" : selectedPaymentType}
+                            onValueChange={selectPayment}
+                            paymentList={channels}
+                            title="支付工具"
                         />
                     )}
-
                 </View>
             </View>
 
@@ -2227,7 +2205,7 @@ export default function Check() {
                             <View className="checkout-chevron" />
                         </View>
                     </View>
-                    <TigButton shape="circle" disabled={!totalData || changingMode || changingBalance || submitDisabled() || submitLoading}
+                    <TigButton shape="circle" disabled={!totalData || switchingPayment || changingMode || changingBalance || submitDisabled() || submitLoading}
                         loading={submitLoading} loadingText={t("提交中...")} onClick={submit}>
                         <Text>{t(submitBtnText())}</Text>
                         <FormatPrice withExact priceData={Number(totalData?.balance) > 0 && !needOnlinePayment() ? totalData?.balance : payableAmount()}

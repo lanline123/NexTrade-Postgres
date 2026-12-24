@@ -114,8 +114,8 @@ export default function TigPopup(props: TigPopupProps) {
     const resolvedVisible = visible ?? show ?? false;
     const resolvedPosition = position ?? (legacy ? "bottom" : undefined);
     const resolvedCloseable = closeable ?? showClose ?? (legacy ? true : undefined);
-    const resolvedOverlay = overlay ?? (legacy ? true : undefined);
-    const resolvedCloseOnOverlayClick = closeOnOverlayClick ?? maskClick;
+    const resolvedOverlay = overlay ?? true;
+    const resolvedCloseOnOverlayClick = closeOnOverlayClick ?? maskClick ?? true;
     // 旧口径默认层级 201（组件对齐批定）；NutUI 口径未传保留 NutUI 默认
     const resolvedZIndex = zIndex ?? (legacy ? 201 : undefined);
     void _height;
@@ -170,24 +170,20 @@ export default function TigPopup(props: TigPopupProps) {
             zIndex={resolvedZIndex}
             className={`tig-popup${resolvedPosition ? ` tig-popup--${resolvedPosition}` : ""}${safeAreaInsetBottom ? " tig-popup--safe-bottom" : ""}${className ? ` ${className}` : ""}`}
             style={hasStyle ? rawStyle : undefined}
-            overlayStyle={overlayStyle}
+            overlayStyle={{ backgroundColor: "rgba(0, 0, 0, 0.7)", ...overlayStyle }}
             overlayClassName={overlayClassName}
             closeIcon={closeIcon}
-            closeIconPosition={closeIconPosition}
+            closeIconPosition={closeIconPosition ?? "top-right"}
             duration={duration}
-            lockScroll={lockScroll}
+            lockScroll={lockScroll ?? true}
             destroyOnClose={destroyOnClose}
             mountOnEnter={mountOnEnter}
-            onOverlayClick={
-                onHandleShade || onOverlayClick
-                    ? (e: any) => {
-                          onHandleShade?.();
-                          return onOverlayClick?.(e);
-                      }
-                    : undefined
-            }
+            onOverlayClick={(e: any) => {
+                onHandleShade?.();
+                return onOverlayClick?.(e) !== false;
+            }}
             onClick={onClick}
-            onCloseIconClick={onCloseIconClick}
+            onCloseIconClick={(e: any) => onCloseIconClick?.(e) !== false}
             onOpen={onOpen}
             onClose={handleClose}
         >

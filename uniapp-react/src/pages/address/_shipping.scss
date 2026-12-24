@@ -1,0 +1,30 @@
+.shipping-address-list, .address-edit-main {
+    background: #f3f3f3;
+    padding: 20rpx 20rpx calc(130rpx + var(--safe-bottom, 0px));
+    min-height: calc(100vh - 88rpx);
+    box-sizing: border-box;
+    color: #222;
+}
+.shipping-address-footer {
+    position: fixed;
+    z-index: 20;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: white;
+    padding: 16rpx 54rpx calc(16rpx + var(--safe-bottom, 0px));
+    display: flex;
+    gap: 16rpx;
+    .address-action {
+        flex: 1;
+        line-height: 76rpx;
+        border-radius: 40rpx;
+        text-align: center;
+        font-size: 30rpx;
+        font-weight: 600;
+        color: white;
+        background: linear-gradient(105deg, #ed843e, #ec6428);
+        &.wechat { font-size: 26rpx; background: #07c160; }
+        &.is-loading { opacity: .6; }
+    }
+}

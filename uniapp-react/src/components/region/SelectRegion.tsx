@@ -83,7 +83,8 @@ export default function SelectRegion({
         setRegionList(levels);
 
         if (hasRoot) {
-            setShowIndex(Math.max(0, levels.length - 1));
+            // 已选到末级时，最后一次查询返回空数组，展示实际可选的末级。
+            setShowIndex(Math.max(0, levels.length - (levels[levels.length - 1]?.length ? 1 : 2)));
             return;
         }
         if (levels.length > 1) {

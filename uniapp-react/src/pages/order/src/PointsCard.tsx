@@ -3,8 +3,7 @@ import { View, Text, Input } from "@tarojs/components";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
 import Taro from "@tarojs/taro";
 
-import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
-import TigButton2 from "@/components/tig/tig-button2/TigButton2";
+import TigButton from "@/components/tig/tig-button/TigButton";
 import { useConfigStore } from "@/store/config";
 import { useCurrencyStore } from "@/store/currency";
 import { isOverseas, moneyFormat } from "@/utils";
@@ -58,47 +57,23 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
     );
 
     const [showPoints, setShowPoints] = useState(false);
-    const [usePointsInput, setUsePointsInput] = useState<number>(0);
-
+    const [draft, setDraft] = useState("");
+    const limit = Math.max(0, Math.min(Number(points) || 0, Number(availablePoints) || 0));
     const handlePoints = () => {
-        if (points === 0 && pointsAmount === 0) {
-            return Taro.showToast({
-                title: `${t("暂无可用")}${configIntegralName}`,
-                duration: 1500,
-                icon: "none"
-            });
-        }
+        setDraft(usePoint ? String(usePoint) : "");
         setShowPoints(true);
-        setUsePointsInput(usePoint);
     };
-
-    const validate = (): string | null => {
-        // 对应旧 uni-forms rules：
-        // required → 「请输入{integralName}」；> 可用 → 「{integralName}不能大于可用{integralName}」；< 0 → 「{integralName}不能小于0」
-        if (usePointsInput === undefined || usePointsInput === null || `${usePointsInput}` === "") {
-            return `${t("请输入")}${configIntegralName}`;
-        }
-        if (usePointsInput > availablePoints) {
-            return `${configIntegralName}${t("不能大于可用")}${configIntegralName}`;
-        }
-        if (usePointsInput < 0) {
-            return `${configIntegralName}${t("不能小于0")}`;
-        }
-        return null;
-    };
-
-    const onSubmit = () => {
-        const errorMessage = validate();
-        if (errorMessage) {
-            console.log("表单错误信息：", errorMessage);
-            Taro.showToast({ title: errorMessage, icon: "none" });
+    const applyPoints = (amount: number) => {
+        if (!Number.isInteger(amount) || amount < 0 || amount > limit) {
+            Taro.showToast({ title: t("请输入0到{0}之间的整数", { 0: limit }), icon: "none" });
             return;
         }
-        const nextUsePoints = usePointsInput || 0;
-        onUsePointChange?.(Number(nextUsePoints));
+        onUsePointChange?.(amount);
         onChange?.();
-
         setShowPoints(false);
+    };
+    const onSubmit = () => {
+        if (draft.trim() && limit) applyPoints(Number(draft));
     };
 
     return (
@@ -124,36 +99,24 @@ export default function PointsCard({ points, availablePoints, pointsAmount, useP
                 </View>
             </View>
 
-            <TigPopup position="bottom" round closeable visible={showPoints} onClose={() => setShowPoints(false)} style={{ backgroundColor: "#f5f5f5" } as any}>
-                <View className="points-popup">
-                    <View className="order-points-card-popup-title">{t(configIntegralName)}</View>
-                    <View className="form-usePoints">
-                        <View className="order-points-card-form-item">
-                            <View className="form-item-label">
-                                {t("使用")}
-                                {configIntegralName}
-                            </View>
-                            <Input
-                                className="form-item-input"
-                                type="number"
-                                value={String(usePointsInput)}
-                                placeholder={`${t("请输入")}${configIntegralName}`}
-                                placeholderClass="form-item-placeholder"
-                                onInput={(e) => setUsePointsInput(e.detail.value === "" ? ("" as any) : Number(e.detail.value))}
-                            />
+            <TigPopup position="bottom" round={16} closeable={false} visible={showPoints} onClose={() => setShowPoints(false)}>
+                <View className="checkout-points-sheet">
+                    <View className="checkout-sheet-title">
+                        {configIntegralName}{t("抵扣")}
+                        <View className="checkout-sheet-close" aria-label={t("关闭")} onClick={() => setShowPoints(false)}>×</View>
+                    </View>
+                    <View className="checkout-points-body">
+                        <View>{t("本单最多可用")} {limit} {configIntegralName}</View>
+                        <View className="checkout-points-field">
+                            <Input type="number" value={draft} disabled={!limit} maxlength={10} placeholder={t("请输入使用数量")}
+                                onInput={(e) => setDraft(e.detail.value)} onConfirm={onSubmit} confirmType="done" />
+                            <View className="checkout-points-all" onClick={() => setDraft(String(limit))}>{t("全部使用")}</View>
                         </View>
                     </View>
-                    <View className="points-popup-text">
-                        {t("该订单最多可用")} {availablePoints}
+                    <View className="checkout-sheet-actions">
+                        <TigButton shape="circle" plain onClick={() => applyPoints(0)}>{t("不使用")}</TigButton>
+                        <TigButton shape="circle" disabled={!limit || !draft} onClick={onSubmit}>{t("确定")}</TigButton>
                     </View>
-                    <FixedPlaceholder backgroundColor="#fff">
-                        <View className="checkout-points-actions">
-                            {/* 旧 tig-button2 theme（已收敛到 TigButton2） */}
-                            <TigButton2 className="um-shared-a6ef4915" theme  onClick={onSubmit}>
-                                {t("确定")}
-                            </TigButton2>
-                        </View>
-                    </FixedPlaceholder>
                 </View>
             </TigPopup>
         </View>

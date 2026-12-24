@@ -1,8 +1,3 @@
-/* 自旧 pages/order/src/pointsCard.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
-.checkout-points-actions {
-    padding: 11rpx 28rpx;
-}
-
 .points {
     display: flex;
     justify-content: space-between;
@@ -54,57 +49,19 @@
     color: var(--general);
 }
 
-.points-popup {
-    height: 50vh;
-    border-radius: 18rpx 18rpx 0 0;
-    overflow: hidden;
-    font-size: 24.5rpx;
-    color: #1a1a1a;
-
-    .order-points-card-popup-title {
-        font-size: 30rpx;
-        font-weight: bold;
-        padding: 30rpx 40rpx 20rpx;
+.checkout-points-sheet {
+    background: white;
+    padding-bottom: var(--safe-bottom, 0px);
+    .checkout-points-body { padding: 14rpx 36rpx 34rpx; font-size: 27rpx; color: #555; }
+    .checkout-points-field {
+        margin-top: 24rpx;
+        display: flex;
+        align-items: center;
+        padding: 0 24rpx;
+        background: #f6f6f6;
+        border-radius: 18rpx;
+        height: 94rpx;
+        input, taro-input-core, .weui-input { flex: 1; min-width: 0; height: 100%; font-size: 30rpx; color: #222; }
     }
-
-    .points-popup-text {
-        margin-left: 40rpx;
-        position: relative;
-        top: -10rpx;
-        color: rgb(136, 139, 148);
-        font-size: 24rpx;
-
-        /* #ifdef MP-WEIXIN */
-        top: 20rpx;
-        /* #endif */
-    }
-
-    // 旧 uni-forms / uni-easyinput 的等价布局（label 左侧定宽 + 无边框输入）
-    .form-usePoints {
-        background-color: #fff;
-        margin: 20rpx 20rpx 0;
-        padding: 0 20rpx;
-
-        .order-points-card-form-item {
-            display: flex;
-            align-items: center;
-            height: 100rpx;
-
-            .form-item-label {
-                width: 160rpx;
-                font-size: 26rpx;
-                color: #333;
-            }
-
-            .form-item-input {
-                flex: 1;
-                height: 100%;
-                font-size: 26rpx;
-            }
-
-            .form-item-placeholder {
-                color: rgb(192, 196, 204);
-            }
-        }
-    }
+    .checkout-points-all { color: var(--general); padding: 22rpx 0 22rpx 16rpx; }
 }
