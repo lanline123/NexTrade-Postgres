@@ -15,29 +15,13 @@
     background-image: url("../img/page_header.png");
     background-size: 100% auto;
     background-repeat: no-repeat;
-    height: 89px;
+    /* 只露状态栏一截（原图含标题行，标题改由真实前台 navbar 渲染，避免重复） */
+    height: 44px;
     background-color: #fff;
     position: relative;
 }
 .decorate-page-pc .module-topbar-warp {
     background: #fff;
-}
-.decorate-page-pc .module-topbar-warp .module-topbar-title-con {
-    top: 30px;
-}
-.module-topbar-title-con {
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    width: 180px;
-    margin-left: -90px;
-    text-align: center;
-    line-height: 45px;
-    color: #000;
-    font-size: 16px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
 }
 .decorate-page-config-warp {
     position: fixed;
@@ -1215,9 +1199,6 @@ body .layui-layer-tips.dec-tip-box i.layui-layer-TipsB {
     position: absolute;
     bottom: 0;
     width: 100%;
-}
-.decorate-page-type-5 .modules-item-topbar .module-topbar-title-con {
-    display: none;
 }
 /*会员中心模块*/
 .decorate-page-type-7 .theme-toolbar {

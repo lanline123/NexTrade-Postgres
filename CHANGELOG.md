@@ -1,3 +1,8 @@
+## 2026-12-24 H5 编辑器页面标题重复渲染修复【我方新增模拟件去除】
+
+- 用户报：H5 编辑器画布出现两条相同页面标题。根因：编辑器 PageHeaderPreview 模拟件渲染 pageModule.title，画布 iframe 真实前台 DecorateModules 又渲染 navbar 标题；兼容画布移除后模拟件未撤，两层重复（前台现网只渲染一次、无此问题）。
+- 修复：模拟件只保留手机状态栏框（page_header.png 只露状态栏一截、高度 89→44px），标题/标题栏背景/沉浸式/会员顶部背景模拟逻辑一并清理，标题只由真实前台 navbar 渲染，与前台一致；点状态栏与点标题栏进页面设置的覆盖层保留。PC 编辑器同类核查无模拟标题。只动 admin。
+
 ## 2026-12-24 选择链接抽屉商品不限类型【我方新增限制去除】
 
 - 用户报：选择链接右侧抽屉「商品详情页」只有一个商品。根因 LinkPicker 请求 /product/product/list 写死 productType: 1（普通商品），卡密/虚拟等类型商品被过滤（生产库 3 件中 2 件卡密被挡）。删掉该参数，全部类型商品可链接；同类 sweep：PcDecorateEditor 现行版已无此限制，SupplyChainSupplierPages 货源绑商品限普通商品为有意保留，ProductFormDrawer/H5 specification 的 productType: 1 为默认值非过滤。

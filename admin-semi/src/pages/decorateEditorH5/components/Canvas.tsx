@@ -4,7 +4,8 @@
  * - 画布窗 .decorate-page-window：390px、margin 50px auto、无圆角长方形、原版轻阴影。
  * - 内容由 IframeCanvas 嵌入真实前台 decoratePreview 渲染，编辑覆盖层、选中边框、
  *   模块操作条、拖拽排序、落点解析全部由 IframeCanvas 承担。
- * - 画布顶部模块 .modules-item-topbar 是原版手机页面头模拟件；点击进入页面设置。
+ * - 画布顶部 .modules-item-topbar 只保留手机状态栏模拟框（点击进入页面设置）；
+ *   页面标题由 iframe 真实前台 navbar 渲染，父侧不再模拟，避免标题重复两条。
  * - preview=true 时只展示画布内容，隐藏页面设置浮标与编辑覆盖层。
  * - 页面设置与设备切换位于独立工具栏。
  *
@@ -44,44 +45,19 @@ function pageBackgroundStyle(pageModule: Record<string, any>, pageType: number, 
 }
 
 /**
- * 会员中心顶部背景参数校验（解析口径与 H5 pages/member/topBackground.ts 镜像）。
- * 仅用于判断页面头模拟件是否应透明透出顶部背景；真实背景由 iframe 内会员页绘制。
+ * 手机状态栏模拟框：只画状态栏一截，点击进入页面设置。
+ * 页面标题/标题栏背景/沉浸式/会员顶部背景均由 iframe 真实前台渲染，
+ * 父侧不再模拟标题（此前模拟件与真实 navbar 各渲染一次 title，画布出现两条标题）。
  */
-function hasMemberTopBackground(pageModule: Record<string, any>): boolean {
-    const tb = pageModule?.topBackground;
-    if (!tb || typeof tb !== "object") return false;
-    const type = Number(tb.type ?? 0);
-    if (type === 1) return typeof tb.color === "string" && !!tb.color.trim();
-    if (type === 2) return true;
-    if (type === 3) {
-        const raw = tb.image;
-        const url = typeof raw === "string" ? raw : raw && typeof raw === "object" ? raw.picUrl || "" : "";
-        return !!url;
-    }
-    return false;
-}
-
-/** 页面头模拟件（原版 src/modules/src/commonPage/View.vue，经 MobilePageHeaderPreview 包装） */
 function PageHeaderPreview({ preview }: { preview?: boolean }) {
     const s = {
         editMode: useEditorSelector(state => state.editMode),
-        pageModule: useEditorSelector(state => state.pageModule),
         pageType: useEditorSelector(state => state.pageType)
     };
     // 原版 Index.vue：pageType 6（搜索）/8（商品详情）不渲染页面头
     if (s.pageType === 6 || s.pageType === 8) return null;
-    const immersive = s.pageType === 2 && !!s.pageModule.immersive;
-    // 会员中心顶部背景启用时标题栏透出顶部背景层（与 H5 会员页口径一致），不再铺标题栏背景色
-    const topBgActive = s.pageType === 2 && hasMemberTopBackground(s.pageModule as Record<string, any>);
-    const transparent = !immersive && Number((s.pageModule as Record<string, any>).headerStyle) === 2;
     const isActive = s.editMode === "page" && !preview;
-    const classes = [
-        "modules-item",
-        "modules-item-topbar",
-        isActive ? "module-item-active" : "",
-        immersive ? "modules-item-topbar--immersive" : "",
-        transparent ? "modules-item-topbar--transparent" : ""
-    ]
+    const classes = ["modules-item", "modules-item-topbar", isActive ? "module-item-active" : ""]
         .filter(Boolean)
         .join(" ");
     return (
@@ -91,18 +67,7 @@ function PageHeaderPreview({ preview }: { preview?: boolean }) {
                 if (!preview) editorStore.selectPage();
             }}
         >
-            <div
-                className="module-ad-con module-topbar-warp"
-                style={s.pageModule.titleBackgroundColor && !topBgActive ? { backgroundColor: s.pageModule.titleBackgroundColor } : undefined}
-            >
-                <div className="module-topbar-con">
-                    <div className="module-topbar-title-con">
-                        <div className="title-item" style={s.pageModule.titleColor ? { color: s.pageModule.titleColor } : undefined}>
-                            {s.pageModule.title || "页面标题"}
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <div className="module-ad-con module-topbar-warp" />
         </div>
     );
 }
