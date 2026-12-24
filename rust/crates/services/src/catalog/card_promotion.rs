@@ -34,15 +34,7 @@ fn coupon_label(c: &Coupon) -> Option<String> {
             } else {
                 &threshold
             };
-            let limit = if cap > Decimal::ZERO {
-                format!("，最高减{}", cap.normalize())
-            } else {
-                String::new()
-            };
-            Some(format!(
-                "{prefix}享{}折{limit}",
-                c.coupon_discount.normalize()
-            ))
+            Some(format!("{prefix}享{}折", c.coupon_discount.normalize()))
         }
         _ => None,
     }
@@ -78,14 +70,12 @@ fn best_coupon(p: &Product, offers: &[(&Coupon, Vec<i32>, String)]) -> Option<St
         }
         best = best.max(amount);
         count += 1;
+        // 折扣券的整单上限不是单件优惠。只有触发封顶才改为显示实际减免。
+        let capped = c.coupon_type == 2
+            && c.max_order_amount > Decimal::ZERO
+            && price * (Decimal::TEN - c.coupon_discount) / Decimal::TEN > c.max_order_amount;
         single = Some(
-            if c.coupon_type == 1
-                && c.coupon_money.min(if c.max_order_amount > Decimal::ZERO {
-                    c.max_order_amount
-                } else {
-                    c.coupon_money
-                }) > price
-            {
+            if capped || (c.coupon_type == 1 && c.coupon_money > price) {
                 format!("最高减{}", amount.normalize())
             } else {
                 label.clone()
@@ -322,13 +312,28 @@ mod tests {
             (&rate, vec![], coupon_label(&rate).unwrap()),
         ];
         assert_eq!(best_coupon(&p, &offers[..1]), None);
-        assert_eq!(
-            best_coupon(&p, &offers).as_deref(),
-            Some("下单享9折，最高减50")
-        );
+        assert_eq!(best_coupon(&p, &offers).as_deref(), Some("下单享9折"));
+        p.product_price = 600.into();
+        assert_eq!(best_coupon(&p, &offers).as_deref(), Some("最高减50"));
         p.product_price = 2000.into();
         assert_eq!(best_coupon(&p, &offers).as_deref(), Some("最高减200"));
     }
+    #[test]
+    fn low_price_does_not_advertise_order_cap() {
+        let p = Product {
+            product_price: Decimal::new(298, 2),
+            ..Default::default()
+        };
+        let c = Coupon {
+            coupon_type: 2,
+            coupon_discount: Decimal::new(95, 1),
+            max_order_amount: 2000.into(),
+            ..Default::default()
+        };
+        let offers = [(&c, vec![], coupon_label(&c).unwrap())];
+        assert_eq!(best_coupon(&p, &offers).as_deref(), Some("下单享9.5折"));
+    }
+
     #[test]
     fn card_scope() {
         let p = Product {
