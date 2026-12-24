@@ -169,7 +169,12 @@
     border: 0;
     border-radius: 18px;
     box-shadow: 0 24px 90px #14264b33, 0 4px 14px #14264b14;
-    max-height: calc(100dvh - 32px);
+    /* 固定高度（2026-12-24 用户裁定）：不随图片/字段跳动。720px 容纳
+       头74+舞台（含200预览+来源钮/相册条）+字段最多4行约272+脚68，
+       小屏钳制视口内，body 内部滚动，舞台弹性填充剩余高度。 */
+    height: min(720px, calc(100dvh - 32px));
+    display: flex;
+    flex-direction: column;
     padding: 0;
 }
 .ad-pic-dialog .semi-modal-header {
@@ -195,6 +200,8 @@
 .ad-pic-dialog .semi-modal-body {
     min-width: 0;
     overflow-y: auto;
+    flex: 1;
+    display: flex;
     min-height: 0;
     padding: 0 24px;
     margin: 0;
@@ -202,8 +209,11 @@
 
 .ad-pic-form {
     font-weight: 400;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
     gap: 19px;
     padding-bottom: 24px;
 }
@@ -217,6 +227,9 @@
     padding: 18px;
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-height: 240px;
+    justify-content: center;
     gap: 12px;
     align-items: center;
     text-align: center;
@@ -255,7 +268,7 @@
 .ad-pic-preview > button:first-child { width: 100%; vertical-align: top; }
 .ad-pic-preview img {
     width: 100%;
-    height: clamp(100px, 22vh, 200px);
+    height: 200px;
     object-fit: contain;
     border-radius: 8px;
 }

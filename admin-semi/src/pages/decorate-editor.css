@@ -1897,8 +1897,11 @@
   border: 1px solid #e4e7ec;
   border-radius: 0;
   box-shadow: 0 20px 45px -12px rgba(16, 24, 40, 0.2), 0 4px 12px -4px rgba(16, 24, 40, 0.08);
-  /* 居中配套（2026-11-21 续批）：内容超高时定高，body 内部滚动（见下方规则） */
-  max-height: calc(100vh - 48px);
+  /* 固定高度（2026-12-24 用户裁定）：弹窗高度不随图片/字段数变化跳动，
+     固定 600px（容纳工具栏+预览+字段最多组合：标题/标题颜色/描述/链接/
+     背景色约 372px + 工具栏 58 + 头脚内距约 152 ≈ 582），小屏钳制到
+     视口内，超出部分 body 内部滚动。 */
+  height: min(600px, calc(100vh - 48px));
   display: flex;
   flex-direction: column;
 }
@@ -1912,13 +1915,13 @@
   font-weight: 600;
   line-height: 22px;
 }
-.dec-pic-modal__dialog .semi-modal-body { padding: 20px; }
+.dec-pic-modal__dialog .semi-modal-body { padding: 20px; flex: 1; min-height: 0; display: flex; }
 .dec-pic-modal__dialog .semi-modal-footer {
   padding: 12px 20px;
   border-top: 1px solid #eaecf0;
   background: #f9fafb;
 }
-.dec-pic-modal { display: flex; flex-direction: column; gap: 16px; }
+.dec-pic-modal { display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; width: 100%; }
 /* 操作条：浅底描边条（从商品选择图片 / 提示 / 清除图片） */
 .dec-pic-modal__toolbar {
   display: flex;
@@ -1929,8 +1932,8 @@
   background: #f9fafb;
 }
 .dec-pic-modal__toolbar-hint { flex: 1; color: #667085; font-size: 12px; }
-.dec-pic-modal__body { display: flex; gap: 20px; align-items: stretch; }
-.dec-pic-modal__fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.dec-pic-modal__body { display: flex; gap: 20px; align-items: stretch; flex: 1; min-height: 0; }
+.dec-pic-modal__fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; justify-content: center; overflow-y: auto; }
 .dec-pic-modal__preview {
   display: flex;
   flex-direction: column;
@@ -1948,12 +1951,12 @@
 .dec-pic-modal__preview .image-uploader-list { display: flex; justify-content: center; }
 .dec-pic-modal__preview .image-uploader-item,
 .dec-pic-modal__preview .image-uploader-add {
-  width: 120px;
-  height: 120px;
-  min-width: 120px;
+  width: 160px;
+  height: 160px;
+  min-width: 160px;
   border-radius: 0;
 }
-.dec-pic-modal__preview .image-uploader-item img { width: 120px; height: 120px; object-fit: cover; }
+.dec-pic-modal__preview .image-uploader-item img { width: 160px; height: 160px; object-fit: contain; background: #ffffff; }
 .dec-pic-modal__field { display: flex; flex-direction: column; gap: 8px; }
 .dec-pic-modal__field > span { color: #344054; font-size: 12px; font-weight: 600; }
 .dec-pic-modal__footer { display: flex; align-items: center; justify-content: space-between; width: 100%; }

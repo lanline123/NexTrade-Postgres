@@ -1,3 +1,8 @@
+## 2026-12-24 编辑图片弹窗固定高度【我方新增口径调整】
+
+- 用户报：编辑器「编辑图片」弹窗高度随图片变化跳动，编辑时难受，要求固定一个合适的高度。排查两处同名弹窗：H5 AdPictureDialog 预览图高 clamp(100px,22vh,200px) 随视口变、有无图与相册条出现也变高；PC/H5 共用 PicItemEditModal 随模块字段数变高。
+- 修复同口径：AdPictureDialog 固定 720px、PicItemEditModal 固定 600px（均按字段最多组合核算，小屏钳制 calc(100vh-48px) 内），body 内部滚动；预览区固定尺寸 contain 完整显示不裁切（H5 200px、共享弹窗 160px），舞台/预览面板弹性填充剩余高度，字段少不留大片空白。换图、换模块打开高度一致。
+
 ## 2026-12-24 H5 地址页类名撞车修复【我方新增】
 
 - a93f0cb7 地址管理重构新增共享 _shipping.scss，与 list.scss/editRegion.scss 同名裸类 .shipping-address-list/.address-edit-main 声明不同，触发类名撞车门禁。共享容器样式改唯一类名 .shipping-page-main，地址列表/编辑两页根节点并加该类，原类名各归其文件，样式语义不变。
