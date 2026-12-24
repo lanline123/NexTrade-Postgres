@@ -118,7 +118,7 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
 
   const linked = (item: UpstreamPickerProduct) => !multi && values.bindings.some((b: UpstreamBindingRow) =>
     !b.removed && b.upstreamProductRef === item.id && b.skuKey === (scope === 'sku' ? skuKey : undefined));
-  return <Modal title={<div className="pe-dialog-title">{t(create ? '按货源新建规格' : '链接上游货源')}{scope === 'sku' && <span>{options.find(r=>r.key===skuKey)?.skuValue || t('当前规格')}</span>}</div>} visible width="min(940px, 96vw)" onCancel={close} maskClosable={false}
+  return <Modal title={<div className="pe-dialog-title">{t(create ? '按货源新建规格' : '链接上游货源')}{scope === 'sku' && <span>{options.find(r=>r.key===skuKey)?.skuValue || t('当前规格')}</span>}</div>} visible width="min(1060px, 96vw)" onCancel={close} maskClosable={false}
     bodyStyle={{ height:'min(706px, calc(100dvh - 158px))', overflow:'hidden' }}
     onOk={add} okText={t(create ? '新建规格' : '添加所选') + ' (' + selected.length + ')'}
     okButtonProps={{ disabled: !selected.length || (scope === 'sku' && !skuKey) }}>
@@ -137,19 +137,24 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
             { title: t('货源商品'), render: (_, r: UpstreamPickerProduct) => {
               const original = r.name?.trim();
               const title = r.nameZh?.trim() || original || '#' + r.upstreamProductId;
-              const vendor = vendors.find(s => s.id === r.sourceId)?.name || t('货源') + ' ' + r.sourceId;
-              const source = vendor + ' · #' + r.upstreamProductId;
-              return <div className="pe-pick-name">
-                <div className="pe-pick-titles">
-                  <b title={title}>{title}</b>
-                  {original && original !== title && <span className="pe-muted" title={original}>{original}</span>}
-                </div>
-                <span className="pe-muted pe-pick-vendor" title={source}>{source}</span>
+              return <div className="pe-pick-titles">
+                <b title={title}>{title}</b>
+                {original && original !== title && <span className="pe-muted" title={original}>{original}</span>}
               </div>;
             } },
-            { title: t('进货价') + ' (USDT)', dataIndex: 'priceUsdt', width: 138 },
+            { title: t('所属货源'), width: 200, render: (_, r: UpstreamPickerProduct) => {
+              const vendor = vendors.find(s => s.id === r.sourceId)?.name?.trim() || t('货源') + ' ' + (r.sourceId ?? '—');
+              return <div className="pe-pick-vendor">
+                <i aria-hidden="true" data-tone={Number(r.sourceId ?? 0) % 3}>{Array.from(vendor)[0]}</i>
+                <div><b title={vendor}>{vendor}</b><small>#{r.upstreamProductId}</small></div>
+              </div>;
+            } },
+            { title: t('进货价') + ' (USDT)', width: 140, render: (_, r: UpstreamPickerProduct) =>
+              <span className="pe-pick-cost">{r.priceUsdt == null ? '—' : Number(r.priceUsdt).toLocaleString('en-US', {
+                minimumFractionDigits: 2, maximumFractionDigits: 6,
+              })}</span> },
             { title: t('库存'), dataIndex: 'stock', width: 98, render: n => <span className="pe-pick-stock" data-empty={!Number(n)}>{Number(n) || t('缺货')}</span> },
-            { title: t('选择'), width: 92, render: (_, r: UpstreamPickerProduct) => {
+            { title: t('操作'), width: 100, render: (_, r: UpstreamPickerProduct) => {
               const checked = selected.some(s => s.id === r.id);
               const blocked = linked(r) || r.enabled === false || Number(r.status) === 3;
               return <Button size="small" disabled={blocked || loading} theme={checked ? 'solid' : 'light'}

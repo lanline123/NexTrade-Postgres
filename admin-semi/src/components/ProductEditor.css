@@ -327,19 +327,37 @@
 .pe-pick-list .semi-table-tbody tr:nth-child(10) td { border-bottom:0; }
 .pe-pick-list .semi-button { width:64px; border-radius:6px; }
 .pe-pick-list .semi-table-row:has(.semi-button-solid) td { background:var(--semi-color-primary-light-default); }
-.pe-pick-name { display:flex; align-items:center; gap:14px; line-height:17px; min-width:0; }
-.pe-pick-titles { min-width:0; flex:1; }
-.pe-pick-vendor { flex:none; width:37%; text-align:right; }
-.pe-pick-name b, .pe-pick-name .pe-muted { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.pe-pick-name b { font-weight:600; }
-.pe-pick-name .pe-muted { font-size:12px; }
-.pe-pick-stock { color:var(--semi-color-success); }
-.pe-pick-stock[data-empty=true] { color:var(--semi-color-warning); }
+.pe-picker { color:#243147; font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;  }
+.pe-picker .pe-pick-tools>* { background:#f6f8fb; border:1px solid #e5eaf1; border-radius:8px;  }
+.pe-picker .pe-pick-frame { border-color:#e4e9f1; border-radius:10px;  }
+.pe-picker .pe-pick-list .semi-table-thead tr th { background:#f6f8fb; color:#627088; font-size:12px; font-weight:500; border-bottom:1px solid #e7ecf2;  }
+.pe-picker .pe-pick-list .semi-table-tbody tr td.semi-table-row-cell { border-color:#edf0f5; font-size:13px; color:#263548;  }
+.pe-picker .pe-pick-list .semi-table-row:hover td { background:#f7faff;  }
+.pe-pick-titles,.pe-pick-vendor>div { min-width:0; line-height:17px;  }
+.pe-pick-titles b,.pe-pick-titles .pe-muted,.pe-pick-vendor b,.pe-pick-vendor small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;  }
+.pe-pick-titles b { font-size:14px; font-weight:550; color:#18283f;  }
+.pe-pick-titles .pe-muted { font-size:12px; letter-spacing:.05px; color:#72829a;  }
+.pe-pick-vendor { display:flex; align-items:center; gap:10px;  }
+.pe-pick-vendor i { display:grid; place-items:center; flex:none; height:28px; width:28px; border-radius:8px; background:#f0edff; color:#7564b3; font:600 13px "Microsoft YaHei";  }
+.pe-pick-vendor i[data-tone="1"] { background:#eaf3ff; color:#3872cb;  }
+.pe-pick-vendor i[data-tone="2"] { background:#e4f6f3; color:#288678;  }
+.pe-pick-vendor b { font-size:13px; font-weight:400; color:#3e5067;  }
+.pe-pick-vendor small { font:11px/15px "Segoe UI",sans-serif; color:#8291a6; letter-spacing:.3px;  }
+.pe-pick-cost,.pe-pick-stock { font-weight:550; font-variant-numeric:tabular-nums;  }
+.pe-picker .pe-pick-stock { color:#188265; font-size:13px;  }
+.pe-picker .pe-pick-stock[data-empty=true] { color:#b77821; font-size:12px; background:#fff5e5; padding:2px 7px; border-radius:5px;  }
+.pe-picker .pe-pick-list .semi-button-light:not(:disabled) { background:#eef4ff; color:#2866ce;  }
+.pe-picker .pe-pick-list .semi-button { font-weight:500; font-size:12px;  }
+.pe-picker .pe-pick-pages { color:#72829a; font-size:12px; border-color:#e5eaf1;  }
+.pe-picker .pe-pick-selected .pe-muted { color:#8190a3; font-size:12px;  }
 .pe-pick-selected { font-size:13px; overflow:hidden; }
 .pe-pick-selected > .semi-space { min-width:0; overflow:auto; scrollbar-width:thin; white-space:nowrap; }
 .pe-pick-selected > b, .pe-pick-selected > button, .pe-pick-selected .semi-tag { flex:none; }
 @container (max-height:400px) {
-  .pe-pick-titles { display:flex; align-items:center; gap:8px; }
+  .pe-pick-vendor > div { display:flex; align-items:center; gap:6px; }
+  .pe-pick-vendor i { display:none; }
+  .pe-pick-vendor small { flex:none; }
+  .pe-pick-titles { display:flex; align-items:center; gap:8px; line-height:16px; }
   .pe-pick-titles b { flex:0 1 auto; }
   .pe-pick-titles .pe-muted { max-width:55%; }
 }
@@ -355,9 +373,12 @@
   .semi-modal-body:has(.pe-picker) { height:calc(100dvh - 148px) !important; }
   .pe-pick-list .semi-button { height:20px; font-size:12px; }
 }
+@media(max-width:900px) {
+  .pe-pick-list { overflow-x:auto; }
+  .pe-pick-list .semi-table { min-width:800px; }
+}
 @media(max-width:680px), (max-height:580px) {
   .pe-pick-list { overflow:auto; }
-  .pe-pick-list .semi-table { min-width:540px; }
   .pe-pick-pages { padding:0 4px; }
 }
 
