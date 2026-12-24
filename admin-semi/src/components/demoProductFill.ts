@@ -23,7 +23,7 @@
 * 不受影响；带 productSn 的存量快照不在本机制处理范围（仅新建实例）。
 *
 * 二期（B-3 收口，2026-11-21 用户拍板一并改掉）：编辑器 compat
-* Preview 内部写死的兜底演示清单（productA1/productSlide/
+* Preview 内部写死的兜底演示清单（productSlide/
 * limitedSpecial/newcomerCombo/groupon/PC 商品分组）同样改走本池。
 * fetchOnSaleProductPool 为填充器与 Preview 侧共用的唯一取池函数，
 * 不另写第二套取数/洗牌逻辑；Preview 侧纯显示层（usePreviewDemoProducts
@@ -125,7 +125,6 @@ productCarousel: { list: 4 }, // 商品轮播：一圈轮播 + 切换余量
 /* H5 来源型（现状默认 0 件，本轮起创建即带） */
 product: { source: 6 }, // 商品：样式1 单列 6 行 / 样式2 两列 3 行 / 样式3 三列 2 行
 product2: { source: 6 }, // 商品2（跨境版）：两列 3 行
-productA1: { source: 6 }, // 商品A1：原版演示列表即 6 件（与二期 Preview 兜底同数）
 productSlide: { source: 4 }, // 商品滑动：42% 宽横滑，一屏 2 件 + 滑出第二屏
 limitedSpecial: { source: 4 }, // 限时特惠：30% 宽横滑，3 件露头 + 第 4 件滑出
 newcomerCombo: { source: 4 }, // 新人二重礼（用户点名样板）：28% 宽横滑，同上口径

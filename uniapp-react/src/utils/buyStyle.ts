@@ -3,7 +3,7 @@
  *
  * 背景（2026-11-21，我方新增；评估见 buybtn-global-fields-eval 报告）：
  * 全局配置除统一枚举（style/iconColor/customIcon）外，新增嵌套子对象
- * `objStyle` 收纳对象型一族（分组滑动/商品分组/商品轮播/商品A1，共用
+ * `objStyle` 收纳对象型一族（分组滑动/商品分组/商品轮播，共用
  * CommonBuyButton）的 13 个外观字段，字段名与模块侧逐字一致。模块开启
  * `followGlobal`（对象型）或 buyBtnStyle = -1（数字型）后，渲染层读时解析
  * 本配置（不回写模块数据）。配置经 store/config 的 loadBaseConfigData 与

@@ -48,7 +48,7 @@ function idsFromList(list: any[]): Array<string | number> {
 }
 /**
  * 递归收集模块数据里的全部商品来源：
- * - 带 productSelectType 的对象（product/product2/productA1/productSlide/
+ * - 带 productSelectType 的对象（product/product2/productSlide/
  *   limitedSpecial/newcomerCombo 等模块的 products 配置）；
  * - 带 pruductList/productList 快照的对象（mixedProductDisplay 分组、
  *   groupSliding 分组、productCarousel、productGrouping 页签等），按其 id

@@ -93,7 +93,6 @@ export const MODULE_ICONPARK: Record<string, IconParkIcon> = {
     cateCenterV2: AllApplication,
     product: Commodity,
     product2: ShoppingBagOne,
-    productA1: Commodity,
     productA2: Commodity,
     goodsShowcase: GridNine,
     productDetailA1: Commodity,

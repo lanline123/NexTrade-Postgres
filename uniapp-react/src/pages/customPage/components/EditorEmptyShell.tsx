@@ -78,7 +78,6 @@ export const MODULE_TYPE_LABELS: Record<string, string> = {
     product: "商品",
     product2: "商品2",
     productA2: "拾光好物",
-    productA1: "商品A1",
     productCarousel: "商品轮播",
     productGrouping: "商品分组",
     productSlide: "商品滑动",

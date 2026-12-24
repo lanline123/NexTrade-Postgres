@@ -12,7 +12,7 @@ import { ChoiceGroup } from "./ChoiceGroup";
  * 数据契约不变：模块数据仍只写 productIds（H5 数据本就没有 productItems 展示缓存字段），
  * 网格需要的展示信息只在本组件内用 useState 做本地缓存，不落模块数据。
  *
- * 2026-11-17 波次 1 对齐修复（审计 batch-1 product #14/#15/#16、batch-3 productA1 #1/#2/#5）：
+ * 2026-11-17 波次 1 对齐修复（审计 batch-1 product #14/#15/#16）：
  * - 按分类：原版 CommonProductEdit 用 SelectCategory（el-cascader 级联，checkStrictly，
  *   emitPath 默认开），products.productCategoryId 存**分类路径数组**（defaultProducts
  *   默认 []，原版 Preview 亦按 Array.isArray 处理）。此前我方用扁平单选 Select 写标量、

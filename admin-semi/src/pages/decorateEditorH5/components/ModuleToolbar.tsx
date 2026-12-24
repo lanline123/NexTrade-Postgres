@@ -2,8 +2,10 @@
  * 模块工具栏（移植自 view/admin editor/components/ModuleToolbar.vue）
  *
  * 结构：外壳 .theme-toolbar / .theme-menu-con（295px，见 decorate.css）内为
- * 上下文页签（Semi Tabs，按上下文映射为 6 类：基础模块/高级模块/会员模块/
- * 分类中心模块/商品详情/登录页模块）；每个页签内是标准模块库 LibraryPanel
+ * 上下文页签（Semi Tabs；2026-12-24 用户裁定取消基础/高级、只按功能分类：
+ * 首页/活动页为单页签「模块库」，内含商品/营销活动/图文广告/导航搜索/
+ * 公告标题/店铺/辅助 7 个功能折叠组；会员/分类中心/商品详情/登录/搜索
+ * 保留上下文专属页签与组名）；每个页签内是标准模块库 LibraryPanel
  * （components/decorate；折叠分组 + 图标卡片三列网格，与 PC 编辑器同组件同
  * 样式，2026-11-17 标准编辑器 Step 2 接入）。本文件只负责数据映射与添加动作。
  * 添加两路：点击添加（末尾/约束位）与拖拽添加（2026-11-18：pointer 长按拖入
@@ -19,42 +21,51 @@ import LibraryPanel, { type LibraryGroup } from "../../../components/decorate/Li
 import { fillDemoProducts } from "../../../components/demoProductFill";
 import { MODULE_ICONPARK } from "./moduleIcons";
 import { getModulesByContext, isExclusiveModule, createModuleInstance } from "../contract/moduleRegistry";
-import { getAvailableToolbarGroups, type ToolbarGroup } from "../contract/constants";
+import { getAvailableToolbarGroups, getFunctionGroupOrder, getModuleToolbarGroup, type ToolbarGroup } from "../contract/constants";
 import { editorStore } from "../store/editorStore";
 import { beginLibraryDrag, consumeAddClickSuppression } from "./canvasBridge";
 import type { ModuleDefinition } from "../contract/types";
 
 import { useI18n } from '../../../i18n';
-/** 页签归属（原版 TAB_OF_GROUP）：searchResult 并入基础模块页签 */
+/**
+ * 页签归属：7 个功能组同属单页签「模块库」（组间以 LibraryPanel 折叠段
+ * 区分，与现有 UI 最贴合，不新增页签层级）；上下文专属组各成一页签。
+ */
 const TAB_OF_GROUP: Record<ToolbarGroup, string> = {
-    basic: "toolList",
-    other: "toolList",
-    live: "toolList",
-    searchResult: "toolList",
-    advanced: "advancedList",
+    product: "moduleList",
+    marketing: "moduleList",
+    graphic: "moduleList",
+    navigation: "moduleList",
+    noticeTitle: "moduleList",
+    shop: "moduleList",
+    auxiliary: "moduleList",
     member: "memberList",
     cateCenter: "cateCenterList",
     productDetail: "productDetailList",
+    searchResult: "searchList",
     loginConfig: "loginList"
 };
 
 const TAB_LABELS: Record<string, string> = {
-    toolList: "基础模块",
-    advancedList: "高级模块",
+    moduleList: "模块库",
     memberList: "会员模块",
     cateCenterList: "分类中心模块",
     productDetailList: "商品详情",
+    searchList: "搜索结果模块",
     loginList: "登录页模块"
 };
 
-const TAB_ORDER = ["toolList", "advancedList", "memberList", "cateCenterList", "productDetailList", "loginList"];
+const TAB_ORDER = ["moduleList", "memberList", "cateCenterList", "productDetailList", "searchList", "loginList"];
 
-/** 折叠分组段头（原版 GROUP_LABELS）及段顺序 */
+/** 折叠分组段头及段顺序（功能组序与 contract/constants FUNCTION_GROUPS 一致） */
 const GROUP_LABELS: Record<ToolbarGroup, string> = {
-    basic: "基础模块",
-    other: "营销模块",
-    live: "直播模块",
-    advanced: "高级模块",
+    product: "商品",
+    marketing: "营销活动",
+    graphic: "图文广告",
+    navigation: "导航搜索",
+    noticeTitle: "公告标题",
+    shop: "店铺",
+    auxiliary: "辅助",
     member: "会员模块",
     cateCenter: "分类中心模块",
     productDetail: "商品详情模块",
@@ -62,30 +73,20 @@ const GROUP_LABELS: Record<ToolbarGroup, string> = {
     loginConfig: "登录页模块"
 };
 
-const GROUP_ORDER: ToolbarGroup[] = ["basic", "other", "live", "advanced", "member", "cateCenter", "productDetail", "searchResult", "loginConfig"];
-
-function groupByUrl(url: string): ToolbarGroup {
-    switch (url) {
-        case "mobile":
-            return "basic";
-        case "mobilePromotion":
-            return "other";
-        case "mobilePro":
-            return "advanced";
-        case "mobileMember":
-            return "member";
-        case "mobileCateCenter":
-            return "cateCenter";
-        case "mobileProductDetail":
-            return "productDetail";
-        case "mobileLogin":
-            return "loginConfig";
-        case "mobileSearch":
-            return "searchResult";
-        default:
-            return "basic";
-    }
-}
+const GROUP_ORDER: ToolbarGroup[] = [
+    "product",
+    "marketing",
+    "graphic",
+    "navigation",
+    "noticeTitle",
+    "shop",
+    "auxiliary",
+    "member",
+    "cateCenter",
+    "productDetail",
+    "searchResult",
+    "loginConfig"
+];
 
 function ModuleToolbar({ pageType, isShop }: { pageType: number; isShop?: boolean }) {
     const { t } = useI18n();
@@ -101,9 +102,13 @@ function ModuleToolbar({ pageType, isShop }: { pageType: number; isShop?: boolea
     const tabs = useMemo(() => {
         const byGroup = new Map<ToolbarGroup, ModuleDefinition[]>();
         for (const m of modules) {
-            const group = (m.toolbarGroup as ToolbarGroup) ?? groupByUrl(m.url);
+            const group = getModuleToolbarGroup(m.type, m.url, m.toolbarGroup);
             if (!byGroup.has(group)) byGroup.set(group, []);
             byGroup.get(group)!.push(m);
+        }
+        // 组内序按中央映射登记序（FUNCTION_GROUP_TYPES），未登记者保持注册 order 序排组尾
+        for (const list of byGroup.values()) {
+            list.sort((a, b) => getFunctionGroupOrder(a.type) - getFunctionGroupOrder(b.type));
         }
         const byTab = new Map<string, Array<{ group: ToolbarGroup; list: ModuleDefinition[] }>>();
         for (const group of GROUP_ORDER) {

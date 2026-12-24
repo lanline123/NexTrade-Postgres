@@ -227,48 +227,6 @@ export interface NewcomerComboType {
     frame?: ModuleFrameType;
 }
 
-// 商品 A1（基于 ModuleActivityType 扩展：每商品独立标签 + 卖点 + 标签样式）
-// 购买按钮样式（与 admin BuyButtonStyleType 同源；复用共享 commonBuyButton 渲染）
-export interface BuyButtonStyleType {
-    showBtn?: number;
-    btnType?: number; // 0:不显示 1~4:内置iconfont图标 5:自定义图片
-    iconImage?: ModulePicListType; // btnType===5 时使用的自定义图片图标
-    iconSize?: number; // 图标/图片尺寸（px），缺省回退 14
-    text?: string;
-    textColor?: string;
-    textSize?: number; // 文字字号（px），缺省回退 12
-    iconColor?: string;
-    gradientType?: string;
-    gradientColorA?: string;
-    gradientColorB?: string;
-    radius?: number;
-    paddingTopBottom?: number;
-    paddingLeftRight?: number;
-    wrap?: number; // 按钮换行显示 0:不换行 1:换行
-    wrapAlign?: number; // 换行后对齐 1:居左 2:居中 3:居右
-}
-
-export interface ProductA1Type {
-    showProductLabel?: number;
-    tagList?: string[];
-    labelBackgroundColor?: string;
-    labelTextColor?: string;
-    labelRadius?: number;
-    labelRadiusStyle?: number;
-    labelFontSize?: number;
-    labelPosition?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
-    labelOffsetX?: number;
-    labelOffsetY?: number;
-    showMarketPrice?: number;
-    nameAlign?: number;
-    priceAlign?: number;
-    briefList?: string[];
-    briefStyle?: ModuleSubTitle;
-    briefBackgroundColor?: string;
-    itemGap?: number;
-    buyBtnStyle?: BuyButtonStyleType; // 购买按钮（复用共享 commonBuyButton 系统）
-}
-
 // 限时特惠（mobilePro：整体背景图容器 + 右侧横滑商品卡）
 export interface LimitedSpecialType {
     containerBgImage?: {

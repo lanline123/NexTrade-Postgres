@@ -7,7 +7,7 @@
 
 import type { ComponentType } from "react";
 import type { ModuleDefinition } from "./types";
-import { getModuleToolbarGroup, resolveContextRule, type DecorateTypeValue, type ToolbarGroup } from "./constants";
+import { getLegacyToolbarGroup, getModuleToolbarGroup, resolveContextRule, type DecorateTypeValue } from "./constants";
 
 const moduleRegistry = new Map<string, ModuleDefinition>();
 
@@ -131,16 +131,21 @@ export function getModulesByContext(decorateType: DecorateTypeValue, pageType: n
         if (m.visible === false) return false;
         if (m.enabled && !m.enabled()) return false;
         if (m.shopOnly && !isShop) return false;
-        const group = getModuleToolbarGroup(m.url, m.toolbarGroup as ToolbarGroup | undefined);
+        const group = getModuleToolbarGroup(m.type, m.url, m.toolbarGroup);
         if (!rule.allowedGroups.includes(group)) return false;
-        // 店铺账号不见 advanced 组（原版口径），仅两类显式豁免：
-        // ① shopOnly 店铺专属模块（advanced 组内目前无此组合——唯一的 shopInfo
-        //    在 other 组，其店铺可见靠上方 shopOnly 条、平台端已滤除）；
+        // 原可见范围内部标记（2026-12-24 功能组重组后保留，展示归类与可见
+        // 范围解耦）：活动页/默认上下文只见原 basic+other(+live)。
+        const legacyGroup = getLegacyToolbarGroup(m.url, m.toolbarGroup);
+        if (rule.legacyGroups && !rule.legacyGroups.includes(legacyGroup)) return false;
+        // 店铺账号不见原 advanced 组（原版口径），仅两类显式豁免：
+        // ① shopOnly 店铺专属模块（原 advanced 组内目前无此组合——唯一的
+        //    shopInfo 在原 other 组，其店铺可见靠上方 shopOnly 条、平台端已滤除）；
         // ② shopVisible 注册显式标示「店铺端亦可见」者——目前仅点单卡片/
         //    门店导航/首焦轮播A2，用户 2026-11-21 裁决「全部的都可见」
         //    （原版有·我方改口径，偏离原版店铺端不见高级组，见
-        //    storeordercard-audit/REPORT2.md）。未标示的默认行为不变。
-        if (isShop && group === "advanced" && !m.shopOnly && !m.shopVisible) return false;
+        //    storeordercard-audit/REPORT2.md）。未标示的默认行为不变，
+        //    店铺账号保持原可见范围（原基础+营销+直播+上述豁免）。
+        if (isShop && legacyGroup === "advanced" && !m.shopOnly && !m.shopVisible) return false;
         return true;
     });
 }

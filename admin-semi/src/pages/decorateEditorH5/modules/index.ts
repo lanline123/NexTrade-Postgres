@@ -4,7 +4,7 @@
  * 与 view/admin editor/modules/index.ts 对齐；未完成的模块分批补充导入。
  */
 
-// ==================== mobile 基础 ====================
+// ==================== mobile ====================
 import "./basic/imageAd";
 import "./basic/imageAd2";
 import "./basic/imageSquareAd";
@@ -32,7 +32,7 @@ import "./promotion/shopInfo";
 import "./promotion/live";
 import "./promotion/videoNumber";
 
-// ==================== mobilePro 高级（精确移植批次二，2026-11-07） ====================
+// ==================== mobilePro（精确移植批次二，2026-11-07） ====================
 import "./pro/imageTextComponent";
 import "./pro/imageShowcase";
 import "./pro/tagNav";
@@ -58,7 +58,6 @@ import "./pro/slidingImage";
 import "./pro/limitedSpecial";
 import "./pro/mixedProductDisplay";
 import "./pro/newcomerCombo";
-import "./pro/productA1";
 import "./pro/productA2";
 import "./pro/goodsShowcase";
 import "./pro/productCarousel";
@@ -68,7 +67,7 @@ import "./pro/specialOffer";
 import "./pro/storeNav";
 import "./pro/storeOrderCard";
 
-// ==================== mobilePro 高级 ====================
+// ==================== mobilePro（旧注释清单） ====================
 // import "./pro/imageTextComponent";
 // import "./pro/imageShowcase";
 // import "./pro/productGrouping";
@@ -76,7 +75,6 @@ import "./pro/storeOrderCard";
 // import "./pro/countdown";
 // import "./pro/categoryRec";
 // import "./pro/categoryRecA1";
-// import "./pro/productA1";
 // import "./pro/mixedProductDisplay";
 // import "./pro/specialOffer";
 // import "./pro/noticeA2";

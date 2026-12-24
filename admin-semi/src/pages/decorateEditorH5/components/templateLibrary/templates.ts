@@ -74,7 +74,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
         festival: "日常",
         color: "#65c4aa",
         colorName: "主题绿",
-        modules: ["banner", "imageNav", "notice", "coupon", "productA1", "imageSquareAd", "productSlide"]
+        modules: ["banner", "imageNav", "notice", "coupon", "productA2", "imageSquareAd", "productSlide"]
     },
     {
         sn: "NT-HOME-02",
@@ -115,7 +115,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
         festival: "日常",
         color: "#e8912d",
         colorName: "橙色",
-        modules: ["banner", "newcomerCombo", "imageNav", "productA1", "imageAd", "productSlide"]
+        modules: ["banner", "newcomerCombo", "imageNav", "productA2", "imageAd", "productSlide"]
     },
     // ==================== 会员中心 ====================
     {
@@ -211,7 +211,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
         festival: "日常",
         color: "#65c4aa",
         colorName: "主题绿",
-        modules: ["shopInfo", "banner", "coupon", "productA1"]
+        modules: ["shopInfo", "banner", "coupon", "productA2"]
     },
     {
         sn: "NT-SHOP-02",
@@ -231,7 +231,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
         festival: "大促",
         color: "#e8364f",
         colorName: "绯红",
-        modules: ["shopInfo", "banner", "notice", "coupon", "productA1", "imageSquareAd"]
+        modules: ["shopInfo", "banner", "notice", "coupon", "productA2", "imageSquareAd"]
     },
     // ==================== 双频道首页【原版有·v6.0.1】 ====================
     {
@@ -242,7 +242,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
         festival: "日常",
         color: "#f26b1d",
         colorName: "活力橙",
-        modules: ["banner", "imageNav", "notice", "coupon", "productA1"],
+        modules: ["banner", "imageNav", "notice", "coupon", "productA2"],
         deliveryModules: ["bannerA2", "storeNav"],
         pageModule: {
             channel: {

@@ -31,7 +31,7 @@ interface Props {
     styleOptions?: StyleOptions;
 }
 
-/** 通用购买按钮（自旧 commonBuyButton/index.vue 移植，供 productA1 等装修模块复用） */
+/** 通用购买按钮（自旧 commonBuyButton/index.vue 移植，供商品分组/分组滑动/商品轮播等装修模块复用） */
 export default function CommonBuyButton({
     styleOptions = {
         showBtn: 1, // 是否显示按钮

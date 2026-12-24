@@ -5658,7 +5658,6 @@
   "商米云打印机设备序列号（如 NT21x/NT31x/NT32x），需已在商米渠道下绑定后方可保存成功。": "The SUNMI cloud printer device serial number (such as NT21x/NT31x/NT32x) must be bound to the SUNMI channel before it can be saved successfully.",
   "商配&同城-收货信息": "Commercial Distribution & Intra-city-Receipt info",
   "商品": "Products",
-  "商品 A1": "Product A1",
   "商品：": "commodity:",
   "商品{index1}标题": "Product {index1} Title",
   "商品{index1}卖点": "Product {index1} selling point",
@@ -5865,7 +5864,6 @@
   "商品总金额：": "Product subtotal:",
   "商品总数：": "Total number of items:",
   "商品总重量：{totalProductWeight}kg": "Total product weight: {totalProductWeight} kg",
-  "商品A1": "Product A1",
   "商品ID：{productId}": "Product ID: {productId}",
   "商品ID不存在": "Product ID does not exist",
   "商品SN：{productSn}": "Product SN: {productSn}",
@@ -12642,5 +12640,9 @@
   "首组固定": "First group is fixed",
   "首组固定，拖动手柄可调整其余分组顺序。": "The first group is fixed. Drag the handles to reorder the others.",
   "默认文字": "Default text",
-  "建议使用正方形透明图标": "Use a square icon with a transparent background"
+  "建议使用正方形透明图标": "Use a square icon with a transparent background",
+  "图文广告": "Image & Text Ads",
+  "导航搜索": "Navigation & Search",
+  "公告标题": "Notices & Titles",
+  "拾光好物": "Curated Picks"
 }

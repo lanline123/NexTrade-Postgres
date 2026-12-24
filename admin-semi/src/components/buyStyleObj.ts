@@ -3,8 +3,8 @@
  *
  * 背景（2026-11-21，我方新增；评估见 buybtn-global-fields-eval 报告）：
  * 全局 buyStyle 配置在统一枚举（style/iconColor/customIcon/hiddenStyles）之外
- * 新增嵌套子对象 `objStyle`，收纳 H5 对象型一族（分组滑动/商品分组/商品轮播/
- * 商品A1，共用 CommonBuyButton）模块级的 13 个外观字段，字段名与模块侧逐字
+ * 新增嵌套子对象 `objStyle`，收纳 H5 对象型一族（分组滑动/商品分组/商品轮播，
+ * 共用 CommonBuyButton）模块级的 13 个外观字段，字段名与模块侧逐字
  * 一致，跟随时浅合并零改名。`showBtn/wrap/wrapAlign` 是模块语境字段，永不
  * 进全局、跟随时不被覆盖。
  *

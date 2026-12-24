@@ -59,7 +59,7 @@ reg('seckill2', '秒杀（样式2）', '⏱️', 'mobilePromotion', 'grid', { ti
 reg('shopInfo', '店铺信息', '🏬', 'mobilePromotion', 'hero', { title: '店铺名称', description: '店铺简介' }, [F.title, F.desc, F.pic], 35);
 reg('videoNumber', '视频号', '🎬', 'mobilePromotion', 'banner', { title: '视频号动态', showCount: 3 }, [F.title, F.pics], 36);
 
-/* ==================== mobilePro 高级 ==================== */
+/* ==================== mobilePro ==================== */
 reg('banner', '轮播Banner', '🖼️', 'mobilePro', 'hero', { title: '', pic: '', showCount: 1 }, [F.pic, F.pics, F.title], 40);
 reg('categoryNavA1', '分类导航(样式1)', '🧭', 'mobilePro', 'banner', { title: '分类导航', showCount: 4 }, [F.title, F.pics], 43);
 reg('categoryNavA2', '分类导航(样式2)', '🧭', 'mobilePro', 'banner', { title: '分类导航', showCount: 5 }, [F.title, F.pics], 44);
@@ -71,7 +71,6 @@ reg('groupSliding', '分组滑动', '滑动分组', 'mobilePro', 'banner', { tit
 reg('limitedSpecial', '限量特惠', '🔥', 'mobilePro', 'grid', { title: '限量特惠', showCount: 4, productTitle: '特惠商品', price: 59 }, [F.title, F.count(), F.productTitle, F.price], 54);
 reg('mixedProductDisplay', '混合商品展示', '🧩', 'mobilePro', 'grid', { title: '商品推荐', showCount: 6, productTitle: '商品' }, [F.title, F.count(), F.productTitle, F.price], 56);
 reg('newcomerCombo', '新人专享', '🎁', 'mobilePro', 'grid', { title: '新人专享礼包', showCount: 3, productTitle: '专享商品', price: 9.9 }, [F.title, F.count(), F.productTitle, F.price], 57);
-reg('productA1', '商品(样式A1)', '🛒', 'mobilePro', 'grid', { title: '热销推荐', showCount: 6, productTitle: '商品', price: 128 }, [F.title, F.count(), F.productTitle, F.price, F.pic], 60);
 reg('productCarousel', '商品轮播', '🎠', 'mobilePro', 'banner', { title: '商品轮播', showCount: 4, productTitle: '商品', price: 88 }, [F.title, F.count(), F.productTitle, F.price], 61);
 reg('productGrouping', '商品分组', '🗃️', 'mobilePro', 'grid', { title: '商品分组', showCount: 6, productTitle: '商品' }, [F.title, F.count()], 62);
 reg('productSlide', '商品滑动', '➡️', 'mobilePro', 'banner', { title: '商品推荐', showCount: 3, productTitle: '商品', price: 66 }, [F.title, F.count(), F.productTitle, F.price], 63);
@@ -106,6 +105,6 @@ reg('cateCenterV2', '分类中心(样式2)', '🗃️', 'mobileCateCenter', 'lis
 reg('mobileLogin', '登录入口', '🔑', 'mobileLogin', 'user', { nickname: 'Hi，欢迎登录', description: '登录后享受会员权益' }, [F.nickname, F.desc], 102);
 reg('mobileSearchResult', '搜索结果', '🔍', 'mobileSearch', 'search', { placeholder: '搜索商品' }, [F.placeholder], 103);
 
-/* ==================== mobile 基础（老数据兼容） ====================
+/* ==================== mobile（老数据兼容） ====================
  * product / product2 / searchBar / searchBar2 / catNav 已精确移植（modules/basic/*），
  * registerGenericModule 对已注册 type 自动跳过，这里不再保留占位注册。 */

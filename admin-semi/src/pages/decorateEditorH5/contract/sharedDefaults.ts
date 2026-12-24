@@ -138,65 +138,6 @@ export const defaultProducts = {
     productNumber: 0,
     productTag: ""
 };
-// 商品 A1（基于 mobile/product 增强，4 种模板 + 商品标签 + 商品卖点）
-export const defaultProductA1Frame = {
-    textColor: "",
-    itemBackgroundColor: "",
-    backgroundColor: "",
-    innerPadding: 0,
-    itemHeight: 35,
-    itemRadius: 3,
-    boxRadius: 0,
-    boxPadding: 0,
-    leftAndRightPadding: 0,
-    boxPaddingTop: 0,
-    boxPaddingBottom: 0
-};
-export const defaultProductA1 = {
-    style: 1,
-    goodsStyle: 1,
-    goodsRadius: 0,
-    textAlign: 1,
-    textWeight: 1,
-    goodsNameRow: 2,
-    goodsNamePadding: 1,
-    showName: 1,
-    showBrief: 1,
-    showPrice: 1,
-    showMarketPrice: 0,
-    nameAlign: 1,
-    priceAlign: 1,
-    goodsPadding: 0,
-    buyBtnStyle: cloneDeep(defaultBuyButtonStyle),
-    backgroundColor: "",
-    boxRadius: 0,
-    innerPadding: 0,
-    boxPadding: 0,
-    boxPaddingTop: 0,
-    boxPaddingBottom: 0,
-    imgPadding: 1,
-    showProductLabel: 1,
-    tagList: [],
-    labelBackgroundColor: "#3DC275",
-    labelTextColor: "#FFFFFF",
-    labelRadius: 8,
-    labelRadiusStyle: 0,
-    labelFontSize: 12,
-    labelPosition: "top-left",
-    labelOffsetX: 0,
-    labelOffsetY: 0,
-    briefList: [],
-    briefStyle: {
-        showTitle: 1,
-        titleColor: "#FF6600",
-        titleFontSize: 11,
-        titleFontBold: 400
-    },
-    briefBackgroundColor: "#FFF1E6",
-    itemGap: 0,
-    frame: cloneDeep(defaultProductA1Frame),
-    products: cloneDeep(defaultProducts)
-};
 // 新人二重礼（mobilePro 桶；商品 + 优惠券双 section 复合活动卡片）
 export const defaultNewcomerComboFrame = {
     textColor: "",

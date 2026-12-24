@@ -31,7 +31,7 @@ const SHOP_MODULE_TYPES = [
     "imageHotarea",
     "shopInfo",
     "product",
-    "productA1", "productA2",
+    "productA2",
     "limitedSpecial",
     "productSlide",
     "categoryNav",
@@ -66,7 +66,7 @@ const SHOP_MODULE_TYPES = [
 const SHOP_MODULE_TYPE_SET = new Set(SHOP_MODULE_TYPES);
 
 /** 旧模板里带 :shop-id="props.shopInfo.shopId" 的模块 */
-const SHOP_ID_MODULE_TYPES = new Set(["searchBar", "catNav", "coupon", "product", "product2", "productA1", "productA2", "limitedSpecial", "productSlide", "productCarousel", "shopInfo", "storeNav", "storeOrderCard", "seckill", "newcomerCombo", "comboSuggestions", "specialOffer", "mixedProductDisplay", "countdown", "groupSliding", "productGrouping", "groupon"]);
+const SHOP_ID_MODULE_TYPES = new Set(["searchBar", "catNav", "coupon", "product", "product2", "productA2", "limitedSpecial", "productSlide", "productCarousel", "shopInfo", "storeNav", "storeOrderCard", "seckill", "newcomerCombo", "comboSuggestions", "specialOffer", "mixedProductDisplay", "countdown", "groupSliding", "productGrouping", "groupon"]);
 
 interface Props {
     modules: any[];

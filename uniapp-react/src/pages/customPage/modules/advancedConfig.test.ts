@@ -64,7 +64,7 @@ describe("高级装修模块配置", () => {
             expect(advancedContentKey(type, d)).not.toBe(advancedContentKey(type, advancedConfig(type, {})));
         });
 
-    it.each(["productA1", "productSlide", "limitedSpecial", "newcomerCombo"])(
+    it.each(["productSlide", "limitedSpecial", "newcomerCombo"])(
         "%s 字符串开关不误显示，商品来源不变", type => {
             const products = { productSelectType: 2, productCategoryId: [2, 3] };
             const d = advancedConfig(type, { products, showProductName: "0", showPrice: "1" });
