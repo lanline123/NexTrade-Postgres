@@ -867,7 +867,7 @@ fn disabled_reason(
     if product.is_inquiry == 1 || sku.is_some_and(|s| s.is_inquiry == 1) {
         return "inquiry";
     }
-    if !product.is_virtual_product()
+    if (!product.is_virtual_product() || matches!(product.product_type, Some(7 | 8)))
         && !nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
             product.product_type,
         )

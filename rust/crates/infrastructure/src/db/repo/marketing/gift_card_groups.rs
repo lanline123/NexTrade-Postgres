@@ -150,32 +150,31 @@ impl GiftCardGroupsRepository {
             .map_err(map_err)
     }
 
-    /// 已被商品绑定的卡组 ID 列表（Java：`product.gift_card_groups_id IS NOT NULL`,
-    /// 可选排除当前组；Java 此处**不**加店铺过滤，逐字保持）。
-    pub async fn bound_group_ids(
-        &self,
-        exclude_group_id: Option<i32>,
-    ) -> Result<Vec<i32>> {
-        let mut qb: QueryBuilder<'_, Postgres> = QueryBuilder::new(
-            "SELECT DISTINCT gift_card_groups_id FROM product WHERE gift_card_groups_id IS NOT NULL",
-        );
-        if let Some(id) = exclude_group_id {
-            qb.push(" AND gift_card_groups_id <> ");
-            qb.push_bind(id);
+    pub async fn bound_group_ids(&self, except: Option<i32>, product: Option<i32>) -> Result<Vec<i32>> {
+        sqlx::query_scalar("SELECT DISTINCT gid FROM (
+            SELECT product_id,gift_card_groups_id AS gid FROM product
+            UNION ALL SELECT product_id,gift_card_groups_id FROM product_sku WHERE gift_card_groups_id>0
+        ) links WHERE gid>0 AND product_id<>COALESCE($2,0) AND gid<>COALESCE($1,0)")
+            .bind(except).bind(product).fetch_all(&self.pool).await.map_err(map_err)
+    }
+
+    pub async fn validate_product_groups(&self, product:i32, shop:i32, kind:i32, ids:&[i32]) -> Result<()> {
+        let count:i64=sqlx::query_scalar("SELECT count(*) FROM gift_card_groups g
+            WHERE g.card_groups_id=ANY($1) AND g.status=1 AND g.shop_id=$2 AND g.card_type=$3
+            AND NOT EXISTS(SELECT 1 FROM product p WHERE p.gift_card_groups_id=g.card_groups_id AND p.product_id<>$4)
+            AND NOT EXISTS(SELECT 1 FROM product_sku s WHERE s.gift_card_groups_id=g.card_groups_id AND s.product_id<>$4)")
+            .bind(ids).bind(shop).bind(kind).bind(product).fetch_one(&self.pool).await.map_err(map_err)?;
+        if count!=ids.len() as i64 {
+            return Err(nextrade_core::Error::biz(400,"礼品卡组已停用、已被其他商品使用或类型不匹配"));
         }
-        let rows: Vec<(i32,)> = qb
-            .build_query_as()
-            .fetch_all(&self.pool)
-            .await
-            .map_err(map_err)?;
-        Ok(rows.into_iter().map(|(id,)| id).collect())
+        Ok(())
     }
 
     /// 有效商品绑定的卡组数量（Java `productMapper.selectCount(...)`；
     /// 条件：`gift_card_groups_id` / `shop_id` / `product_status=1` / `is_delete=0`）。
     pub async fn bound_product_count(&self, card_groups_id: i32, shop_id: i32) -> Result<i64> {
         let row: (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM product WHERE gift_card_groups_id = $1 AND shop_id = $2 AND product_status = 1 AND is_delete = 0",
+            "SELECT COUNT(*) FROM product p WHERE (p.gift_card_groups_id = $1 OR EXISTS (SELECT 1 FROM product_sku s WHERE s.product_id=p.product_id AND s.gift_card_groups_id=$1)) AND p.shop_id = $2 AND p.product_status = 1 AND p.is_delete = 0",
         )
         .bind(card_groups_id)
         .bind(shop_id)

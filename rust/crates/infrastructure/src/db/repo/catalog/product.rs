@@ -371,7 +371,7 @@ impl ProductRepository {
             if !p.is_on_sale() {
                 return Ok(false);
             }
-            if p.is_virtual_product() {
+            if p.is_virtual_product() && !matches!(p.product_type, Some(7 | 8)) {
                 return Ok(true);
             }
             if let Some(sku) = sku_id {

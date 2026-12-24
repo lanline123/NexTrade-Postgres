@@ -1101,6 +1101,7 @@ pub(crate) fn build_save_dto(
                     is_inquiry: Some(s.is_inquiry),
                     is_default: Some(s.is_default),
                     card_group_id: Some(s.card_group_id),
+                    gift_card_groups_id: None,
                     is_enabled: Some(s.is_enabled),
                     market_price: s.market_price,
                     cost_price: s.cost_price,

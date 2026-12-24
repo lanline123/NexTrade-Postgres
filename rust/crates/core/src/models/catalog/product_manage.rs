@@ -304,6 +304,7 @@ pub struct ProductSkuVO {
     pub is_default: i32,
     /// SKU 级卡券组（2026-12-09 下沉，我方新增）：0 = 未挂、回落商品级
     pub card_group_id: i32,
+    pub gift_card_groups_id: i32,
     /// 是否启用：0 禁用 1 启用
     pub is_enabled: i32,
     pub market_price: Option<Decimal>,
@@ -345,6 +346,7 @@ pub struct ProductSkuSaveDTO {
     /// SKU 级卡券组（2026-12-09 下沉，我方新增）：不传 = 保持库中原值；
     /// 0 = 取消 SKU 级挂组（回落商品级），> 0 = 该规格挂此卡券组
     pub card_group_id: Option<i32>,
+    pub gift_card_groups_id: Option<i32>,
     pub is_enabled: Option<i32>,
     pub market_price: Option<Decimal>,
     pub cost_price: Option<Decimal>,

@@ -70,27 +70,12 @@ if let Err(e) = seckill.dec_sales(it.product_id, sku_id, it.quantity).await {
 tracing::warn!("订单 {} 取消扣回秒杀销量失败: {e}", order.order_id);
 }
 }
-// —— 礼品卡商品：返还卡组可用库存 ——
-match repos.catalog.product_manage.find_product(it.product_id).await {
-Ok(Some(product)) => {
-if let Some(group_id) = product.gift_card_groups_id.filter(|v| *v > 0) {
-if let Ok(Some(group)) = repos.marketing.gift_card.find_group(group_id).await
-{
-let _ = repos
-.marketing
-.gift_card
-.update_group_stock(
-group_id,
-group.availability_stock.unwrap_or(0) + it.quantity,
-)
-.await;
-}
-}
-}
-Ok(None) => {}
-Err(e) => {
-tracing::warn!("订单 {} 取消查礼品卡组失败: {e}", order.order_id);
-}
+// 只返还本次建单实际预留的卡组，不能使用商品编辑后的默认组。
+if matches!(it.product_type, 7 | 8) {
+    if let Err(e) = repos.trade.order.restore_gift_group(it.item_id).await {
+        tracing::warn!("订单 {} 取消回补礼品卡库存失败: {e}", order.order_id);
+        note_err(e);
+    }
 }
 }
 

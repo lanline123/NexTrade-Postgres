@@ -168,7 +168,7 @@ export function fromDetail(detail: Fields): Fields {
     ...row, key: 'sku-' + row.skuId, skuValue: row.skuValue || '', originalValue: row.skuValue || '',
     skuPrice: Number(row.skuPrice || 0), marketPrice: Number(row.marketPrice || 0), costPrice: Number(row.costPrice || 0),
     skuStock: Number(row.skuStock || 0), isEnabled: Number(row.isEnabled ?? 1), isDefault: Number(row.isDefault || 0),
-    isInquiry: Number(row.isInquiry || 0), cardGroupId: Number(row.cardGroupId || 0),
+    isInquiry: Number(row.isInquiry || 0), cardGroupId: Number(row.cardGroupId || 0), giftCardGroupsId: Number(row.giftCardGroupsId || 0),
   }));
   // 旧详情接口将没有规格属性、只有一个 SKU 的上游商品也标为单规格。空列表会删除它。
   values.matrix = readMatrix(values.skuRows, values.attrList?.spe);
@@ -352,6 +352,7 @@ export function productPayload(v: Fields, productId?: number) {
       skuVolume: r.skuVolume === '' ? undefined : r.skuVolume,
       isDefault: Number(r === preferred), isEnabled: r.isEnabled, isInquiry: r.isInquiry,
       cardGroupId: v.productType === 3 ? r.cardGroupId : 0,
+      giftCardGroupsId: [7, 8].includes(v.productType) ? Number(r.giftCardGroupsId || 0) : 0,
     };
   }) : [];
   data.attrList = { normal: groupParams(v.parameters), extra: v.attrList?.extra || [],

@@ -16,6 +16,51 @@ impl OrderRepository {
         Self { pool }
     }
 
+    async fn reserve_gift_group(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        item: &OrderItem,
+    ) -> Result<(i32, String)> {
+        let unavailable = || Error::InsufficientStock { product_id: item.product_id.to_string(), stock: 0 };
+        if item.quantity <= 0 { return Err(unavailable()); }
+        let (default_group, shop): (Option<i32>, i32) = sqlx::query_as(
+            "SELECT gift_card_groups_id,shop_id FROM product WHERE product_id=$1
+             AND product_type=$2 AND is_delete=0 FOR UPDATE")
+            .bind(item.product_id).bind(item.product_type).fetch_optional(&mut **tx).await
+            .map_err(map_err)?.ok_or_else(unavailable)?;
+        let selected = if item.sku_id > 0 {
+            sqlx::query_scalar::<_, i32>(
+                "UPDATE product_sku SET sku_stock=sku_stock-$3 WHERE product_id=$1
+                 AND sku_id=$2 AND is_enabled=1 AND sku_stock >= $3 RETURNING gift_card_groups_id")
+                .bind(item.product_id).bind(item.sku_id).bind(item.quantity)
+                .fetch_optional(&mut **tx).await.map_err(map_err)?.ok_or_else(unavailable)?
+        } else {
+            let changed = sqlx::query("UPDATE product SET product_stock=product_stock-$2
+                WHERE product_id=$1 AND product_stock >= $2 AND NOT EXISTS
+                (SELECT 1 FROM product_sku WHERE product_id=$1 AND is_enabled=1)")
+                .bind(item.product_id).bind(item.quantity).execute(&mut **tx).await.map_err(map_err)?;
+            if changed.rows_affected()!=1 {return Err(unavailable());}
+            0
+        };
+        let group = if selected>0 {selected} else {default_group.unwrap_or_default()};
+        let kind = if item.product_type == 7 {2_i32} else {1_i32};
+        let name: String = sqlx::query_scalar("UPDATE gift_card_groups
+            SET availability_stock=availability_stock-$1
+            WHERE card_groups_id=$2 AND shop_id=$3 AND card_type=$4 AND status=1
+            AND availability_stock >= $1 RETURNING card_group_name")
+            .bind(item.quantity).bind(group).bind(shop).bind(kind)
+            .fetch_optional(&mut **tx).await.map_err(map_err)?.ok_or_else(unavailable)?;
+        Ok((group, name))
+    }
+
+    pub async fn restore_gift_group(&self, item_id: i32) -> Result<()> {
+        // Cancellation is already claimed by the order status transition.
+        sqlx::query("UPDATE gift_card_groups g SET availability_stock=COALESCE(g.availability_stock,0)+i.quantity
+            FROM order_item i WHERE i.item_id=$1 AND i.gift_card_groups_id=g.card_groups_id
+            AND i.gift_card_groups_id>0 AND i.product_type IN (7,8)")
+            .bind(item_id).execute(&self.pool).await.map_err(map_err)?;
+        Ok(())
+    }
+
     /// 暴露连接池（供服务层执行扩展更新语句，如发货信息）。
     pub fn pool_clone(&self) -> PgPool {
         self.pool.clone()
@@ -210,13 +255,20 @@ impl OrderRepository {
         let order_id = result;
 
         for item in items {
+            // Group and SKU are resolved under the same transaction as the order.
+            // Never use a group ID from a storefront request.
+            let (gift_group, group_name) = if matches!(item.product_type, 7 | 8) && item.is_gift == 0 {
+                Self::reserve_gift_group(tx, item).await?
+            } else {
+                (0, item.card_group_name.clone())
+            };
             sqlx::query(
                 "INSERT INTO order_item
                  (order_id, order_sn, user_id, price, quantity, product_id,
                   product_name, product_sn, pic_thumb, sku_id, sku_data,
                   product_type, shop_id, origin_price, is_pin, promotion_data, card_group_name,
-                  cost_price, vendor_id, vendor_product_supply_price)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
+                  cost_price, vendor_id, vendor_product_supply_price, gift_card_groups_id)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
             )
             .bind(order_id)
             .bind(&item.order_sn)
@@ -234,10 +286,11 @@ impl OrderRepository {
             .bind(item.origin_price)
             .bind(item.is_pin)
             .bind(&item.promotion_data)
-            .bind(&item.card_group_name)
+            .bind(&group_name)
             .bind(item.cost_price.or(item.vendor_product_supply_price))
             .bind(item.vendor_id)
             .bind(item.vendor_product_supply_price)
+            .bind(gift_group)
             .execute(&mut **tx)
             .await
             .map_err(map_err)?;

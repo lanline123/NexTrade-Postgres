@@ -445,6 +445,7 @@ impl ProductManageService {
             .await;
         }
 
+        self.validate_gift_groups(&product, dto).await?;
         let slots = reservation_slots(&product, dto, true)?;
         let product_id = self.repos.catalog.product_manage.insert_product_with_slots(&product, slots).await?;
         product.product_id = product_id;
@@ -571,6 +572,7 @@ impl ProductManageService {
         }
 
         // 必须在主表写入前拒绝卡券组与上游货源的冲突。
+        self.validate_gift_groups(&db, dto).await?;
         self.validate_card_binding_conflicts(&db, dto).await?;
         let slots = reservation_slots(&db, dto, false)?;
         let affected = self.repos.catalog.product_manage.update_product_with_slots(&db, slots).await?;
@@ -1471,6 +1473,24 @@ impl ProductManageService {
         Ok(())
     }
 
+    async fn validate_gift_groups(&self, product: &Product, dto: &ProductSaveDTO) -> Result<()> {
+        let skus = dto.product_list.as_deref().unwrap_or_default();
+        let kind = match product.product_type {
+            Some(7) => 2,
+            Some(8) => 1,
+            _ if skus.iter().any(|s| s.gift_card_groups_id.unwrap_or(0) != 0) =>
+                return Err(Error::biz(400, "仅礼品卡规格可关联礼品卡组")),
+            _ => return Ok(()),
+        };
+        let default = product.gift_card_groups_id.unwrap_or_default();
+        if default <= 0 { return Err(Error::biz(400, "请选择默认礼品卡组")); }
+        let mut ids = HashSet::from([default]);
+        ids.extend(skus.iter().filter_map(|s| s.gift_card_groups_id).filter(|id| *id != 0));
+        self.repos.marketing.gift_card_groups.validate_product_groups(
+            product.product_id, product.shop_id, kind, &ids.into_iter().collect::<Vec<_>>(),
+        ).await
+    }
+
     async fn sync_skus(
         &self,
         product: &Product,
@@ -1585,6 +1605,9 @@ impl ProductManageService {
                 // SKU 级卡券组同为编辑器独立控件，提交了就按提交值落库
                 if let Some(v) = item.card_group_id {
                     preserved.card_group_id = v.max(0);
+                }
+                if let Some(v) = item.gift_card_groups_id {
+                    preserved.gift_card_groups_id = v;
                 }
                 preserved
             } else {
@@ -2819,6 +2842,7 @@ fn to_sku_vo(s: &ProductSku) -> ProductSkuVO {
         is_inquiry: s.is_inquiry,
         is_default: s.is_default,
         card_group_id: s.card_group_id,
+        gift_card_groups_id: s.gift_card_groups_id,
         is_enabled: s.is_enabled,
         market_price: s.market_price,
         cost_price: s.cost_price,
@@ -2868,6 +2892,7 @@ fn build_sku_from_dto(
             .card_group_id
             .map(|v| v.max(0))
             .unwrap_or(base.card_group_id),
+        gift_card_groups_id: item.gift_card_groups_id.unwrap_or(base.gift_card_groups_id),
         sku_weight: item.sku_weight.or(base.sku_weight),
         sku_volume: item.sku_volume.or(base.sku_volume),
         is_enabled: normalize_sku_enabled(item.is_enabled)?,

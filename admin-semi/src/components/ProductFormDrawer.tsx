@@ -65,6 +65,7 @@ export default function ProductFormDrawer({ visible, ...props }: ProductFormDraw
 function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omit<ProductFormDrawerProps, 'visible'>) {
   const { t } = useI18n();
   const options = useOptions();
+  const [giftGroups, setGiftGroups] = useState<{value:number; label:string}[]>([]);
   const [v, setValues] = useState<Fields>(emptyValues);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(!!productId);
@@ -219,9 +220,9 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
     {!productId && field('type', '商品类型', <ProductTypeSelector value={type} onChange={next => {
       if (next === type) return;
       const change = () => {
-        const skuRows = v.skuRows.filter((r: Fields) => !r.fromPicker).map((r: Fields) => ({ ...r, cardGroupId: 0 }));
+        const skuRows = v.skuRows.filter((r: Fields) => !r.fromPicker).map((r: Fields) => ({ ...r, cardGroupId: 0, giftCardGroupsId: 0 }));
         patch({ productType: next, giftCardGroupsId: undefined, cardGroupId: 0,
-          skuType: [7, 8].includes(next) || !skuRows.length ? 1 : v.skuType, bindings: [], supplyTarget: undefined,
+          skuType: skuRows.length ? v.skuType : 1, bindings: [], supplyTarget: undefined,
           skuRows, matrix: readMatrix(skuRows, v.matrix ? specAttributes(v.matrix) : v.attrList?.spe) });
       };
       if (v.bindings.length) Modal.confirm({ title: t('切换类型将移除待绑定的货源及其生成的规格，继续吗？'), onOk: change });
@@ -242,8 +243,8 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
       }} />
     </div>)}
     {input('productUnit', '计量单位', '如 件、盒、套')}
-    {[5, 6, 7, 8].includes(type) && field('source', type >= 7 ? '礼品卡名称' : '预约模板',
-      <><ProductSourceSelect key={type} {...ctx} existingGroup={v.originalGiftGroup} />
+    {[5, 6, 7, 8].includes(type) && field('source', type >= 7 ? '默认礼品卡组' : '预约模板',
+      <><ProductSourceSelect key={type} {...ctx} existingGroup={v.originalGiftGroup} productId={productId} onGroups={setGiftGroups} />
       {type < 7 && <ReservationTimes {...ctx} />}</>, 3, true)}
   </>, productId ? '商品类型已锁定' : undefined);
 
@@ -261,7 +262,7 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
   </>);
 
   section('price', hasSupply(v) ? '规格与交付' : '规格与价格', <>
-    {(![7, 8].includes(type) || v.skuRows.length > 0) && field('sku', '', <ProductSkus values={v} patch={patch} />, 3)}
+    {field('sku', '', <ProductSkus values={v} patch={patch} giftGroups={giftGroups} />, 3)}
     {single && <div className="pe-span-3 pe-single-prices">
       {number('productPrice', '销售价', 2, !!v.isInquiry)}
       {number('marketPrice', '市场价', 2, !!v.isInquiry)}

@@ -1012,6 +1012,10 @@ pub struct ProductSku {
     /// （双层口径：SKU 级优先、商品级回落，与 is_inquiry 对称）。
     #[sqlx(default)]
     pub card_group_id: i32,
+    /// 礼品卡分组，0 表示继承商品的默认组，与电子卡券分组独立。
+    #[sqlx(default)]
+    #[serde(default)]
+    pub gift_card_groups_id: i32,
 }
 
 impl ProductSku {

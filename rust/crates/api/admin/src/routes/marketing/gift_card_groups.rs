@@ -125,6 +125,7 @@ struct CardGroupsIdQuery {
 struct GroupsByTypeQuery {
     card_type: Option<i32>,
     gift_card_groups_id: Option<i32>,
+    product_id: Option<i32>,
 }
 
 async fn list(
@@ -180,7 +181,7 @@ async fn get_gift_card_groups(
     ok(state
         .marketing
         .gift_card_groups
-        .get_gift_card_groups(q.card_type, q.gift_card_groups_id)
+        .get_gift_card_groups(q.card_type, q.gift_card_groups_id, q.product_id)
         .await?)
 }
 

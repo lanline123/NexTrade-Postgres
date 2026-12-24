@@ -10,7 +10,7 @@ type Block = { type: string; html?: string; pic?: string; videoUrl?: string };
 type Props = { formApi: any; values: Record<string, any> };
 const emptySlot = { startTime: '', endTime: '' };
 
-export function ProductSourceSelect({ formApi, values, existingGroup }: Props & { existingGroup?: number }) {
+export function ProductSourceSelect({ formApi, values, existingGroup, productId, onGroups }: Props & { existingGroup?: number; productId?: number; onGroups?: (rows: {value:number;label:string}[])=>void }) {
   const { t } = useI18n();
   const type = Number(values.productType);
   const gift = type === 7 || type === 8;
@@ -24,19 +24,20 @@ export function ProductSourceSelect({ formApi, values, existingGroup }: Props & 
     let active = true;
     setLoading(true);
     setError('');
+    if (gift) onGroups?.([]);
     const request = gift
       ? apiGet<Array<{ cardGroupsId: number; cardGroupName: string; cardType: number }>>(
           '/promotion/giftCardGroups/getGiftCardGroups',
-          { cardType: type === 7 ? 2 : 1, giftCardGroupsId: existingGroup || undefined },
+          { cardType: type === 7 ? 2 : 1, productId, giftCardGroupsId: existingGroup || undefined },
         ).then(rows => rows.filter(row => Number(row.cardType) === (type === 7 ? 2 : 1))
           .map(row => ({ value: row.cardGroupsId, label: row.cardGroupName })))
       : apiGet<Array<{ reservationTplId: number; templateName: string; shopId: number }>>('/o2o/reservationTpl/list')
           .then(rows => rows.map(row => ({ value: row.reservationTplId, label: row.templateName })));
-    request.then(rows => { if (active) setOptions(rows); })
+    request.then(rows => { if (active) {setOptions(rows); if (gift) onGroups?.(rows);} })
       .catch(err => { if (active) setError(err.message || t('加载失败')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [type, existingGroup, gift, reload, t]);
+  }, [type, existingGroup, productId, onGroups, gift, reload, t]);
 
   return <Space vertical align="start">
     <Space>
@@ -114,7 +115,7 @@ export function prepareProductType(payload: Record<string, any>, upstreamDeliver
     if (!paidBlocks(payload.paidContent).some(block => block.pic || block.videoUrl || hasBody(block.html))) return '请填写付费内容详情';
   } else delete payload.paidContent;
   if (type === 7 || type === 8) {
-    if (!payload.giftCardGroupsId) return '请选择礼品卡';
+    if (!payload.giftCardGroupsId) return '请选择默认礼品卡组';
     if (type === 7) payload.noShipping = 0;
   } else delete payload.giftCardGroupsId;
   if (booking) {

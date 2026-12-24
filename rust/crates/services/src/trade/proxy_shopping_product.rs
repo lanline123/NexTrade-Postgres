@@ -40,7 +40,7 @@
 //!    会与 Java 不同**（Java 用活动价与活动库存）。
 //! 3. **礼品卡（`product_type = 7/8`）库存已迁移**：Java 读
 //!    `gift_card_groups.status == 1 ? min(availability_stock, product_stock) : 0`，
-//!    并且当 `product.product_stock <= 0` 时直接置 0。本实现照抄（见
+//!    多规格时取选中规格库存和实际卡组可用量的较小值（见
 //!    [`ProxyShoppingProductService::stock_by_product_kind`]）。
 //! 4. **卡密商品（`product_type = 3`）库存已迁移**：Java
 //!    `updateStockByECard` 把 `productStock` 改写成
@@ -372,6 +372,16 @@ impl ProxyShoppingProductService {
         };
 
         // 卡密 / 礼品卡库存覆盖（模块头第 3、4 条）
+        if matches!(product.product_type, Some(7 | 8)) {
+            if let Some(selected) = &sku {
+                if selected.gift_card_groups_id > 0 {
+                    product.gift_card_groups_id = Some(selected.gift_card_groups_id);
+                }
+                if selected.is_enabled == 0 { stock = 0; }
+            } else if requested.is_some() {
+                stock = 0;
+            }
+        }
         stock = self.stock_by_product_kind(&product, stock).await?;
 
         // 会员等级折扣（Java `memberBenefitService.resolveDiscount`：
@@ -424,8 +434,7 @@ impl ProxyShoppingProductService {
             promotion: Vec::new(),
             product_id,
             distance,
-            // 未迁移：礼品卡组 ID（Java 在该分支也没有 set，恒为 null）
-            gift_card_groups_id: None,
+            gift_card_groups_id: product.gift_card_groups_id,
         })
     }
 
@@ -513,7 +522,7 @@ impl ProxyShoppingProductService {
     ///
     /// - `product_type == 3`（卡密）：`COUNT(e_card WHERE group_id = card_group_id AND is_use = 0)`
     /// - `product_type == 7 / 8`（礼品卡）：
-    ///   `gift_card_groups.status == 1 ? (product.product_stock > 0 ? min(availability_stock, product.product_stock) : 0) : 0`
+    ///   `gift_card_groups.status == 1 ? max(0, min(availability_stock, stock)) : 0`
     ///   （`availability_stock` 为 `NULL` 时 Java 会 NPE；这里按 0 处理）
     /// - 其它类型：原样返回
     async fn stock_by_product_kind(&self, product: &Product, stock: i32) -> Result<i32> {
@@ -541,11 +550,8 @@ impl ProxyShoppingProductService {
                     return Ok(0);
                 }
                 let availability = availability_stock.unwrap_or(0);
-                if product.product_stock > 0 {
-                    Ok(availability.min(product.product_stock))
-                } else {
-                    Ok(0)
-                }
+                // 已选规格可能单独缺货，不能以商品总库存覆盖 SKU 库存。
+                Ok(availability.min(stock).max(0))
             }
             _ => Ok(stock),
         }
@@ -659,6 +665,7 @@ fn to_availability_sku_vo(s: &nextrade_core::entities::ProductSku) -> ProductSku
         is_inquiry: s.is_inquiry,
         is_default: s.is_default,
         card_group_id: s.card_group_id,
+        gift_card_groups_id: s.gift_card_groups_id,
         is_enabled: s.is_enabled,
         market_price: s.market_price,
         cost_price: s.cost_price,

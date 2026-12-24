@@ -119,12 +119,13 @@ impl GiftCardGroupsService {
         &self,
         card_type: Option<i32>,
         gift_card_groups_id: Option<i32>,
+        product_id: Option<i32>,
     ) -> Result<Vec<GiftCardGroupsVO>> {
         let shop_id = scope_shop_id();
         let Some(card_type) = card_type else {
             return Ok(Vec::new());
         };
-        let exclude = self.repo().bound_group_ids(gift_card_groups_id).await?;
+        let exclude = self.repo().bound_group_ids(gift_card_groups_id, product_id).await?;
         let groups = self
             .repo()
             .list_by_card_type(card_type, shop_id, &exclude)
