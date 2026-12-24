@@ -891,9 +891,11 @@ export default function GalleryPickerModal({
               !loading && <Empty description={t('暂无素材')} />
             )}
           </div>
-          {selected.length > 0 && (
-            <div className="gp-tray">
+          <div className="gp-tray">
               <div className="gp-tray-list">
+                {selected.length === 0 && (
+                  <span className="gp-tray-empty">{t('尚未选择素材，点击上方图片选择')}</span>
+                )}
                 {selected.map((url) => {
                   const picked = items.find((item) => urlOf(item) === url);
                   const thumb = picked ? thumbOf(picked) : '';
@@ -911,11 +913,12 @@ export default function GalleryPickerModal({
                   );
                 })}
               </div>
-              <button type="button" className="gp-tray-clear" onClick={() => setSelected([])}>
-                {t('清空')}
-              </button>
-            </div>
-          )}
+              {selected.length > 0 && (
+                <button type="button" className="gp-tray-clear" onClick={() => setSelected([])}>
+                  {t('清空')}
+                </button>
+              )}
+          </div>
           {total > PAGE_SIZE && (
             <div className="gp-pagination">
               <Pagination

@@ -213,6 +213,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding-right: 2px;
 }
 
@@ -243,7 +244,6 @@
 .gp-item.is-selected {
   border-color: var(--semi-color-primary);
   box-shadow: 0 0 0 3px var(--semi-color-primary-light-default);
-  transform: none;
 }
 
 .gp-item.is-dragging {
@@ -361,9 +361,17 @@
   align-items: center;
   gap: 12px;
   flex: none;
+  box-sizing: content-box;
+  height: 48px;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px dashed var(--semi-color-border);
+}
+
+.gp-tray-empty {
+  color: var(--semi-color-text-2);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .gp-tray-list {
