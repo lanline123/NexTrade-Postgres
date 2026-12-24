@@ -57,6 +57,8 @@ pub struct CardPromotion {
     pub coupon: Option<String>,
     pub gift: bool,
     pub discount: bool,
+    #[serde(default)]
+    pub discount_label: Option<String>,
 }
 
 /// 商品列表 VO（含原 Java `@TableField(exist = false)` 的门店扩展字段）。

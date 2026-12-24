@@ -106,6 +106,16 @@ impl ProductPromotionRepository {
         Ok((total.0.max(0) as u64, rows))
     }
 
+    pub async fn card_rules(&self, ids: &[i32]) -> Result<Vec<ProductPromotion>> {
+        sqlx::query_as::<_, ProductPromotion>(
+            "SELECT * FROM product_promotion WHERE promotion_id = ANY($1) AND is_available = 1",
+        )
+        .bind(ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
     pub async fn find_by_id(&self, id: i32) -> Result<Option<ProductPromotion>> {
         sqlx::query_as::<_, ProductPromotion>(
             "SELECT * FROM product_promotion WHERE promotion_id = $1 LIMIT 1",

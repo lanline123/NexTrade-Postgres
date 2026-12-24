@@ -146,6 +146,18 @@ impl TimeDiscountRepository {
     // ————————————————————— 活动明细 —————————————————————
 
     /// 某活动下的全部明细。
+    pub async fn card_items(&self, ids: &[i32], now: i64) -> Result<Vec<TimeDiscountItem>> {
+        sqlx::query_as::<_, TimeDiscountItem>(
+            "SELECT * FROM time_discount_item WHERE product_id = ANY($1)
+             AND start_time <= $2 AND end_time >= $2 ORDER BY item_id DESC",
+        )
+        .bind(ids)
+        .bind(now)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_err)
+    }
+
     pub async fn find_items(&self, discount_id: i32) -> Result<Vec<TimeDiscountItem>> {
         sqlx::query_as::<_, TimeDiscountItem>(
             "SELECT * FROM time_discount_item WHERE discount_id = $1 ORDER BY item_id ASC",

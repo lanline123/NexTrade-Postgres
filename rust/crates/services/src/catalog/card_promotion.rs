@@ -48,6 +48,57 @@ fn coupon_label(c: &Coupon) -> Option<String> {
     }
 }
 
+fn best_coupon(p: &Product, offers: &[(&Coupon, Vec<i32>, String)]) -> Option<String> {
+    let price = p.product_price;
+    let mut best = Decimal::ZERO;
+    let mut count = 0;
+    let mut single = None;
+    for (c, ids, label) in offers {
+        let base = if c.coupon_unit == 2 {
+            Decimal::ONE
+        } else {
+            price
+        };
+        if price <= Decimal::ZERO
+            || base < c.min_order_amount
+            || !covers(p, c.shop_id.unwrap_or(0), c.send_range, ids)
+        {
+            continue;
+        }
+        let amount = nextrade_core::models::trade::check::coupon_rule_discount(
+            c.coupon_type,
+            c.coupon_money,
+            c.coupon_discount,
+            c.max_order_amount,
+            price,
+        )
+        .round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero);
+        if amount <= Decimal::ZERO {
+            continue;
+        }
+        best = best.max(amount);
+        count += 1;
+        single = Some(
+            if c.coupon_type == 1
+                && c.coupon_money.min(if c.max_order_amount > Decimal::ZERO {
+                    c.max_order_amount
+                } else {
+                    c.coupon_money
+                }) > price
+            {
+                format!("最高减{}", amount.normalize())
+            } else {
+                label.clone()
+            },
+        );
+    }
+    if count > 1 {
+        Some(format!("最高减{}", best.normalize()))
+    } else {
+        single
+    }
+}
+
 fn covers(p: &Product, shop: i32, range: i32, ids: &[i32]) -> bool {
     if range == 4 && ids.is_empty() {
         return false;
@@ -122,27 +173,106 @@ pub(super) async fn load(
             )
         })
         .collect();
+    let ids: Vec<_> = events
+        .iter()
+        .filter(|(pr, _)| pr.r#type != 6)
+        .filter_map(|(pr, _)| pr.relation_id)
+        .collect();
+    let rules = if ids.is_empty() {
+        vec![]
+    } else {
+        repos
+            .marketing
+            .product_promotion
+            .card_rules(&ids)
+            .await
+            .unwrap_or_default()
+    };
+    let timed = if events.iter().any(|(pr, _)| pr.r#type == 6) {
+        let product_ids: Vec<_> = products.iter().map(|p| p.product_id).collect();
+        repos
+            .marketing
+            .time_discount
+            .card_items(&product_ids, now)
+            .await
+            .unwrap_or_default()
+    } else {
+        vec![]
+    };
     for p in products {
-        let mut card = CardPromotion::default();
-        // 同等条件下沿用查询的新券优先顺序，优先显示单件达到门槛的券。
-        card.coupon = offers
-            .iter()
-            .filter(|(c, ids, _)| covers(p, c.shop_id.unwrap_or(0), c.send_range, ids))
-            .min_by_key(|(c, _, _)| {
-                c.min_order_amount
-                    > if c.coupon_unit == 2 {
-                        Decimal::ONE
-                    } else {
-                        p.product_price
-                    }
-            })
-            .map(|(_, _, label)| label.clone());
+        let mut card = CardPromotion {
+            coupon: best_coupon(p, &offers),
+            ..Default::default()
+        };
         for (pr, ids) in &events {
             if pr.shop_id != p.shop_id || !covers(p, pr.shop_id, pr.range.unwrap_or(0), ids) {
                 continue;
             }
+            if pr.r#type == 6 {
+                if let Some(item) = timed.iter().find(|it| {
+                    it.product_id == p.product_id
+                        && Some(it.discount_id) == pr.relation_id
+                        && matches!(
+                            it.sku_ids.as_deref().unwrap_or("").trim(),
+                            "" | "null" | "[]"
+                        )
+                }) {
+                    let price =
+                        crate::marketing::time_discount::TimeDiscountService::calc_discount_price(
+                            p.product_price,
+                            item.discount_type,
+                            item.value,
+                        );
+                    if price < p.product_price {
+                        card.discount = true;
+                        if item.discount_type == 1 && item.value > Decimal::ZERO {
+                            card.discount_label =
+                                Some(format!("下单享{}折", item.value.normalize()));
+                        }
+                    }
+                }
+                continue;
+            }
+            let Some(rule) = rules
+                .iter()
+                .find(|r| Some(r.promotion_id) == pr.relation_id && r.shop_id == p.shop_id)
+            else {
+                continue;
+            };
+            let base = if rule.unit == 2 {
+                Decimal::ONE
+            } else {
+                p.product_price
+            };
+            if base < rule.min_order_amount
+                || !matches!(rule.limit_user_rank.trim(), "" | "[]" | "null")
+            {
+                continue;
+            }
+            let tiers: Vec<nextrade_core::models::marketing::product_promotion::PromotionTypeData> =
+                serde_json::from_str(&rule.promotion_type_data).unwrap_or_default();
+            let tier = tiers
+                .iter()
+                .filter(|t| t.min_amount.unwrap_or_default() <= base)
+                .max_by_key(|t| t.min_amount);
+            if !tiers.is_empty() && tier.is_none() {
+                continue;
+            }
             card.gift |= pr.r#type == 5;
-            card.discount |= matches!(pr.r#type, 4 | 6);
+            if pr.r#type == 4 {
+                card.discount = true;
+                if let Some(mut rate) = tier
+                    .and_then(|t| t.reduce.as_deref())
+                    .and_then(|v| v.parse::<Decimal>().ok())
+                {
+                    if rate < Decimal::ONE {
+                        rate *= Decimal::TEN;
+                    }
+                    if rate > Decimal::ZERO && rate < Decimal::TEN {
+                        card.discount_label = Some(format!("下单享{}折", rate.normalize()));
+                    }
+                }
+            }
         }
         if card.coupon.is_some() || card.gift || card.discount {
             result.insert(p.product_id, card);
@@ -168,6 +298,36 @@ mod tests {
         assert_eq!(coupon_label(&c).as_deref(), Some("满2000减200"));
         c.min_order_amount = Decimal::ZERO;
         assert_eq!(coupon_label(&c).as_deref(), Some("200元立减券"));
+    }
+    #[test]
+    fn single_item_threshold_and_best_savings() {
+        let mut p = Product {
+            product_price: Decimal::new(99, 1),
+            ..Default::default()
+        };
+        let high = Coupon {
+            coupon_type: 1,
+            min_order_amount: 2000.into(),
+            coupon_money: 200.into(),
+            ..Default::default()
+        };
+        let rate = Coupon {
+            coupon_type: 2,
+            coupon_discount: 9.into(),
+            max_order_amount: 50.into(),
+            ..Default::default()
+        };
+        let offers = [
+            (&high, vec![], coupon_label(&high).unwrap()),
+            (&rate, vec![], coupon_label(&rate).unwrap()),
+        ];
+        assert_eq!(best_coupon(&p, &offers[..1]), None);
+        assert_eq!(
+            best_coupon(&p, &offers).as_deref(),
+            Some("下单享9折，最高减50")
+        );
+        p.product_price = 2000.into();
+        assert_eq!(best_coupon(&p, &offers).as_deref(), Some("最高减200"));
     }
     #[test]
     fn card_scope() {
