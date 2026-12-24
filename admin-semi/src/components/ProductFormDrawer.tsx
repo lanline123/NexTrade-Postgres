@@ -232,7 +232,7 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
     {select('categoryId', '商品类目', categories.map(o => ({ label: o.name, value: o.id })))}
     {select('brandId', '商品品牌', brands.map(o => ({ label: o.name, value: o.id })))}
     {select('shopCategoryId', '店铺商品分类')}
-    {input('productSn', '商品编码', '选填')}
+    {input('productSn', '商品编码', '新建时留空自动生成，编辑时留空保留原编码')}
     {field('productTsn', '商品条码', <div className="pe-inline">
       <Input value={v.productTsn} placeholder={t('输入或扫码')} onChange={value => set('productTsn', value)} showClear />
       <BarcodeScanButton onScan={async code => {

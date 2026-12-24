@@ -106,24 +106,16 @@ async fn product_detail(
     auth: Option<Extension<AuthUser>>,
     Query(q): Query<DetailQuery>,
 ) -> ApiResult<serde_json::Value> {
-    let sn = match q.sn.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        Some(sn) => sn.to_string(),
-        // 对应 Java `getProductSnById`：按 ID 反查货号后走同一逻辑
-        None => match q.id {
-            Some(id) => state.catalog.product_manage
-                .product_sn_by_id(id)
-                .await?
-                .ok_or_else(|| AppError(Error::biz(400, "商品不存在")))?,
-            None => return Err(AppError(Error::biz(400, "商品不存在"))),
-        },
-    };
-    // 可选登录身份：付费内容 isBuy 计算与价格门控共用（匿名 = None）
     let uid = user_id(auth);
-    let vo = state
-        .catalog
-        .product_manage
-        .client_detail(&sn, q.shop_id, q.nearest_shop_id, uid)
-        .await?;
+    let products = &state.catalog.product_manage;
+    // 显式货号优先。ID 链接直接定位商品，避免空货号或重复货号导致详情失效、串商品。
+    let vo = match q.sn.as_deref().map(str::trim).filter(|sn| !sn.is_empty()) {
+        Some(sn) => products.client_detail(sn, q.shop_id, q.nearest_shop_id, uid).await?,
+        None => {
+            let id = q.id.ok_or_else(|| AppError(Error::biz(400, "商品不存在")))?;
+            products.client_detail_by_id(id, q.shop_id, q.nearest_shop_id, uid).await?
+        }
+    };
     // 价格门控（第 2 期）：未登录/未认证时详情与 skuList 的真实价格
     // 在接口层置空，载荷顶层带 priceVisible/priceGate 供前端渲染四态。
     let access = state

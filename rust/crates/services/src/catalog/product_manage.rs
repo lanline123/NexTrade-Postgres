@@ -447,7 +447,8 @@ impl ProductManageService {
 
         self.validate_gift_groups(&product, dto).await?;
         let slots = reservation_slots(&product, dto, true)?;
-        let product_id = self.repos.catalog.product_manage.insert_product_with_slots(&product, slots).await?;
+        let (product_id, sn) = self.repos.catalog.product_manage.insert_product_with_slots(&product, slots).await?;
+        product.product_sn = sn;
         product.product_id = product_id;
 
         // 3. 子表（SKU / 相册 / 属性 / 视频 / 关联文章）
@@ -526,7 +527,7 @@ impl ProductManageService {
 
         // 2. 货号唯一（Java：自身已占用同一货号时跳过校验）
         if let Some(sn) = non_empty(dto.product_sn.as_deref()) {
-            if db.product_sn != sn && self.repos.catalog.product_manage.count_product_sn(sn, None).await? > 0 {
+            if db.product_sn != sn && self.repos.catalog.product_manage.count_product_sn(sn, Some(product_id)).await? > 0 {
                 return Err(Error::biz(400, ERR_SN_EXIST));
             }
         }
@@ -575,7 +576,8 @@ impl ProductManageService {
         self.validate_gift_groups(&db, dto).await?;
         self.validate_card_binding_conflicts(&db, dto).await?;
         let slots = reservation_slots(&db, dto, false)?;
-        let affected = self.repos.catalog.product_manage.update_product_with_slots(&db, slots).await?;
+        let (affected, sn) = self.repos.catalog.product_manage.update_product_with_slots(&db, slots).await?;
+        db.product_sn = sn;
         if affected == 0 {
             return Ok(MSG_UPDATE_FAIL.to_string());
         }
@@ -1084,16 +1086,6 @@ impl ProductManageService {
 
     // ————————————————————— 前台：商品详情 —————————————————————
 
-    /// 按商品 ID 反查货号（对应 Java `ProductServiceImpl#getProductSnById`，
-    /// 供 `GET /api/product/product/detail?id=` 使用）。
-    pub async fn product_sn_by_id(&self, product_id: i32) -> Result<Option<String>> {
-        Ok(self
-            .repos.catalog.product_manage
-            .find_product(product_id)
-            .await?
-            .map(|p| p.product_sn))
-    }
-
     /// 条码精确查询（摄像头扫码入库/回填用，我方新增）。
     ///
     /// 匹配优先级：规格条码/规格编码 → 商品条码 → 商品编码，全部大小写
@@ -1157,8 +1149,7 @@ impl ProductManageService {
 
     /// 前台商品详情（对应 `ProductServiceImpl#clientDetail`）。
     ///
-    /// `shop_id` / `nearest_shop_id` 为 O2O 门店上下文，本切片未迁移
-    /// （仅记录日志），商品主数据一律取平台图与平台库存。
+    /// shop_id 优先于 nearest_shop_id，用于解析门店商品。
     ///
     /// `user_id` 为可选登录身份（匿名传 `None`）：用于付费内容（type=4）的
     /// `isBuy` 计算（对应 Java `ProductServiceImpl#isBuy`）——已购才下发
@@ -1170,11 +1161,6 @@ impl ProductManageService {
         nearest_shop_id: Option<i32>,
         user_id: Option<i32>,
     ) -> Result<ClientProductDetailVO> {
-        if shop_id.is_some() || nearest_shop_id.is_some() {
-            tracing::debug!(
-                "前台商品详情携带门店上下文 shop_id={shop_id:?} nearest_shop_id={nearest_shop_id:?}（O2O 未迁移，按平台数据返回）"
-            );
-        }
         let sn = sn.trim();
         if sn.is_empty() {
             return Err(Error::biz(400, ERR_NOT_EXIST));
@@ -1185,6 +1171,29 @@ impl ProductManageService {
             .await?
             .ok_or_else(|| Error::biz(400, ERR_NOT_EXIST))?;
 
+        self.build_client_detail(product, shop_id, nearest_shop_id, user_id).await
+    }
+
+    pub async fn client_detail_by_id(
+        &self,
+        id: i32,
+        shop_id: Option<i32>,
+        nearest_shop_id: Option<i32>,
+        user_id: Option<i32>,
+    ) -> Result<ClientProductDetailVO> {
+        let product = self.repos.catalog.product_manage.find_product(id).await?
+            .ok_or_else(|| Error::biz(400, ERR_NOT_EXIST))?;
+        self.build_client_detail(product, shop_id, nearest_shop_id, user_id).await
+    }
+
+    // 两种入口共用可见性、禁售、门店覆盖及付费内容校验。
+    async fn build_client_detail(
+        &self,
+        product: Product,
+        shop_id: Option<i32>,
+        nearest_shop_id: Option<i32>,
+        user_id: Option<i32>,
+    ) -> Result<ClientProductDetailVO> {
         // Java：`isDelete == 1 || productStatus != 1` → PRODUCT_NOT_EXIST
         if product.is_delete == 1 || product.product_status != 1 {
             return Err(Error::biz(400, ERR_NOT_EXIST));
@@ -2260,7 +2269,10 @@ fn apply_dto_to_product(product: &mut Product, dto: ProductSaveDTO, is_create: b
     set_some!(seo_identification, dto.seo_identification);
     set_some!(seo_title, dto.seo_title);
     set_some!(seo_description, dto.seo_description);
-    set_opt!(product_sn, dto.product_sn);
+    // 新建留空由仓储按实际 ID 生成，编辑留空不清除旧货号。
+    if let Some(sn) = non_empty(dto.product_sn.as_deref()) {
+        product.product_sn = sn.to_owned();
+    }
     set_some!(product_tsn, dto.product_tsn);
     set_opt!(product_price, dto.product_price);
     set_opt!(market_price, dto.market_price);
@@ -2451,8 +2463,8 @@ fn apply_batch_item(product: &mut Product, item: &nextrade_core::models::catalog
     if let Some(v) = item.brand_id {
         product.brand_id = v;
     }
-    if let Some(v) = &item.product_sn {
-        product.product_sn = v.clone();
+    if let Some(v) = non_empty(item.product_sn.as_deref()) {
+        product.product_sn = v.to_owned();
     }
     if let Some(v) = &item.product_tsn {
         product.product_tsn = Some(v.clone());

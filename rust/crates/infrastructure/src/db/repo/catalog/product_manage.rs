@@ -372,10 +372,9 @@ impl ProductManageRepository {
     /// MySQL 的 `=` 大小写不敏感，这里用 `LOWER(...)` 保持同一判定。
     pub async fn count_product_sn(&self, sn: &str, exclude_product_id: Option<i32>) -> Result<u64> {
         let row: (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM product WHERE LOWER(product_sn) = LOWER($1) AND ($2 IS NULL OR product_id <> $3)",
+            "SELECT COUNT(*) FROM product WHERE LOWER(product_sn) = LOWER($1) AND ($2::integer IS NULL OR product_id <> $2)",
         )
         .bind(sn)
-        .bind(exclude_product_id)
         .bind(exclude_product_id)
         .fetch_one(&self.pool)
         .await
@@ -446,10 +445,10 @@ impl ProductManageRepository {
 
     /// 新增商品（全列 INSERT，避免依赖库默认值），返回自增 \"product_id\"。
     pub async fn insert_product(&self, p: &Product) -> Result<i32> {
-        self.insert_product_with_slots(p, None).await
+        self.insert_product_with_slots(p, None).await.map(|(id, _)| id)
     }
 
-    pub async fn insert_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<i32> {
+    pub async fn insert_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<(i32, String)> {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
         let r: i32 = sqlx::query_scalar(
             "INSERT INTO product (product_name, seo_identification, product_sn, product_tsn, product_stock, product_price, market_price, shipping_tpl_id, product_status, product_type, delivery_mode, sale_mode, category_id, brand_id, shop_id, keywords, shop_category_id, check_status, check_reason, click_count, product_weight, is_promote, is_promote_activity, promote_price, promote_start_date, promote_end_date, seckill_max_num, product_brief, product_desc, pic_url, pic_thumb, pic_original, pic_large, comment_tag, free_shipping, integral, add_time, sort_order, store_sort_order, is_delete, is_best, is_new, is_hot, last_update, remark, give_integral, rank_integral, suppliers_id, virtual_sales, limit_number, product_care, product_related, product_service_ids, is_support_return, is_support_cod, product_video, prepay_price, card_group_id, virtual_sample, paid_content, no_shipping, fixed_shipping_type, fixed_shipping_fee, vendor_product_id, vendor_id, shop_pickup_tpl_id, is_shop_pickup, is_logistics, is_shop_delivery, reservation_tpl_id, cost_price, product_unit, is_need_re_import_vendor_product, gift_card_groups_id, attributes_tpl_id, share_info, delivery_service_fee_type, delivery_service_fee_value, server_service_fee_type, server_service_fee_value) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57, $58, $59, $60, $61, $62, $63, $64, $65, $66, $67, $68, $69, $70, $71, $72, $73, $74, $75, $76, $77, $78, $79, $80) RETURNING product_id",
@@ -538,6 +537,7 @@ impl ProductManageRepository {
         .await
         .map_err(map_err)?;
         let product_id = r;
+        let sn = Self::ensure_product_sn(&mut tx, product_id, &p.product_sn).await?;
         // v5.8.61 体积列：保留旧 INSERT 列清单，插入后补写，避免影响历史字段顺序。
         // 2026-11-15 询价标志同路补写。
         // 2026-11-21 销售渠道可见性（论坛帖 507800）与称重标志/计价单位（迁移 024）同路补写（均为我方新增）。
@@ -558,16 +558,16 @@ impl ProductManageRepository {
             sync_slots(&mut tx, product_id, p, slots).await?;
         }
         tx.commit().await.map_err(map_err)?;
-        Ok(product_id)
+        Ok((product_id, sn))
     }
 
     /// 全列更新商品（调用方先 \"find_product\" 再按入参合并，
     /// 等价于 Java \"updateById\" 的 \"NOT_NULL\" 字段策略）。
     pub async fn update_product(&self, p: &Product) -> Result<u64> {
-        self.update_product_with_slots(p, None).await
+        self.update_product_with_slots(p, None).await.map(|(affected, _)| affected)
     }
 
-    pub async fn update_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<u64> {
+    pub async fn update_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<(u64, String)> {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
         let r = sqlx::query(
             "UPDATE product SET product_name = $1, seo_identification = $2, product_sn = $3, product_tsn = $4, product_stock = $5, product_price = $6, market_price = $7, shipping_tpl_id = $8, product_status = $9, product_type = $10, delivery_mode = $11, sale_mode = $12, category_id = $13, brand_id = $14, shop_id = $15, keywords = $16, shop_category_id = $17, check_status = $18, check_reason = $19, click_count = $20, product_weight = $21, is_promote = $22, is_promote_activity = $23, promote_price = $24, promote_start_date = $25, promote_end_date = $26, seckill_max_num = $27, product_brief = $28, product_desc = $29, pic_url = $30, pic_thumb = $31, pic_original = $32, pic_large = $33, comment_tag = $34, free_shipping = $35, integral = $36, add_time = $37, sort_order = $38, store_sort_order = $39, is_delete = $40, is_best = $41, is_new = $42, is_hot = $43, last_update = $44, remark = $45, give_integral = $46, rank_integral = $47, suppliers_id = $48, virtual_sales = $49, limit_number = $50, product_care = $51, product_related = $52, product_service_ids = $53, is_support_return = $54, is_support_cod = $55, product_video = $56, prepay_price = $57, card_group_id = $58, virtual_sample = $59, paid_content = $60, no_shipping = $61, fixed_shipping_type = $62, fixed_shipping_fee = $63, vendor_product_id = $64, vendor_id = $65, shop_pickup_tpl_id = $66, is_shop_pickup = $67, is_logistics = $68, is_shop_delivery = $69, reservation_tpl_id = $70, cost_price = $71, product_unit = $72, is_need_re_import_vendor_product = $73, gift_card_groups_id = $74, attributes_tpl_id = $75, share_info = $76, delivery_service_fee_type = $77, delivery_service_fee_value = $78, server_service_fee_type = $79, server_service_fee_value = $80 WHERE product_id = $81",
@@ -673,8 +673,46 @@ impl ProductManageRepository {
         if let Some(slots) = slots.filter(|_| r.rows_affected() > 0) {
             sync_slots(&mut tx, p.product_id, p, slots).await?;
         }
+        let sn = if r.rows_affected() > 0 {
+            Self::ensure_product_sn(&mut tx, p.product_id, &p.product_sn).await?
+        } else {
+            p.product_sn.clone()
+        };
         tx.commit().await.map_err(map_err)?;
-        Ok(r.rows_affected())
+        Ok((r.rows_affected(), sn))
+    }
+
+    /// 对齐 Java updateSn，拿到真实主键后在同一事务内补号，供后续规格编码使用。
+    async fn ensure_product_sn(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        id: i32,
+        current: &str,
+    ) -> Result<String> {
+        let generated = current.trim().is_empty();
+        let sn = if generated {
+            let prefix: Option<String> = sqlx::query_scalar(
+                "SELECT NULLIF(btrim(biz_val), '') FROM config WHERE biz_code = 'snPrefix' AND is_del = 0 LIMIT 1",
+            )
+            .fetch_optional(&mut **tx).await.map_err(map_err)?.flatten();
+            format!("{}{id:07}", prefix.as_deref().unwrap_or("SN"))
+        } else {
+            current.to_owned()
+        };
+        // 手填和自动生成使用同一把事务锁，避免并发抢占同一货号。
+        sqlx::query("SELECT pg_advisory_xact_lock(21901, hashtext(lower($1)))")
+            .bind(&sn).execute(&mut **tx).await.map_err(map_err)?;
+        let conflict: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM product WHERE product_id <> $1 AND (lower(product_sn) = lower($2) OR ($3 AND lower(product_tsn) = lower($2))))",
+        )
+        .bind(id).bind(&sn).bind(generated).fetch_one(&mut **tx).await.map_err(map_err)?;
+        if conflict {
+            return Err(Error::biz(400, "商品货号已存在，请手动指定其他编码"));
+        }
+        if generated {
+            sqlx::query("UPDATE product SET product_sn = $1 WHERE product_id = $2")
+                .bind(&sn).bind(id).execute(&mut **tx).await.map_err(map_err)?;
+        }
+        Ok(sn)
     }
 
     /// 仅更新商品的价格与库存汇总字段（对应 Java \"updateProductSkuSummary\"
