@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { IconSearch, IconArrowDown, IconArrowUp, IconCloud, IconCreditCard, IconDelete, IconHandle, IconLink, IconRefresh, IconLayers } from '@douyinfe/semi-icons';
 import { readMatrix, specAttributes } from './skuMatrix';
 import { useEffect, useState } from 'react';
-import { Button, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Toast } from '@douyinfe/semi-ui';
+import { Button, Input, Modal, Pagination, Popconfirm, Select, Space, Switch, Table, Tag, Toast } from '@douyinfe/semi-ui';
 import { templateSettings, timings, useTemplates } from './fulfillmentTemplateModel';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
@@ -31,6 +31,7 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
     }).catch(() => { /* 商品列表仍可按编号展示 */ });
     return () => { live = false; };
   }, []);
+  const pageSize = 10;
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [list, setList] = useState<UpstreamPickerProduct[]>([]);
@@ -45,7 +46,7 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
     setLoading(true);
     setError('');
     const timer = setTimeout(() => {
-      apiGet<any>('/product/upstream/products', { page, pageSize: 8, sourceId: source || undefined, keyword: keyword.trim() || undefined })
+      apiGet<any>('/product/upstream/products', { page, pageSize, sourceId: source || undefined, keyword: keyword.trim() || undefined })
         .then(data => {
           if (!live) return;
           const rows = data.records || data.list || (Array.isArray(data) ? data : []);
@@ -118,7 +119,7 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
   const linked = (item: UpstreamPickerProduct) => !multi && values.bindings.some((b: UpstreamBindingRow) =>
     !b.removed && b.upstreamProductRef === item.id && b.skuKey === (scope === 'sku' ? skuKey : undefined));
   return <Modal title={<div className="pe-dialog-title">{t(create ? '按货源新建规格' : '链接上游货源')}{scope === 'sku' && <span>{options.find(r=>r.key===skuKey)?.skuValue || t('当前规格')}</span>}</div>} visible width="min(940px, 96vw)" onCancel={close} maskClosable={false}
-    bodyStyle={{ height:'min(560px, calc(94dvh - 155px))', overflow:'hidden' }}
+    bodyStyle={{ height:'min(706px, calc(100dvh - 158px))', overflow:'hidden' }}
     onOk={add} okText={t(create ? '新建规格' : '添加所选') + ' (' + selected.length + ')'}
     okButtonProps={{ disabled: !selected.length || (scope === 'sku' && !skuKey) }}>
     <div className="pe-picker">
@@ -127,27 +128,33 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
           optionList={[{label:t('全部货源'),value:0}, ...vendors.map(r => ({value:r.id,label:r.name}))]} />
         <Input prefix={<IconSearch/>} showClear placeholder={t('搜索商品名称或上游 ID')} value={keyword} onChange={v => { setKeyword(v); setPage(1); }} />
       </div>
-      <div className="pe-pick-list">
-      {error && <div role="alert">{error} <Button onClick={() => setReload(n => n + 1)}>{t('重试')}</Button></div>}
-      <Table size="small" rowKey="id" dataSource={list} loading={loading}
-        pagination={{ currentPage: page, pageSize: 8, total, onPageChange: setPage }}
-        columns={[
-          { title: t('货源商品'), render: (_, r: UpstreamPickerProduct) => <div className="pe-pick-name"><b>{r.nameZh || r.name}</b>
-            <div className="pe-muted">{vendors.find(s => s.id === r.sourceId)?.name || t('货源') + ' ' + r.sourceId} · #{r.upstreamProductId}</div></div> },
-          { title: t('进货价') + ' (USDT)', dataIndex: 'priceUsdt', width: 138 },
-          { title: t('库存'), dataIndex: 'stock', width: 98, render: n => <span className="pe-pick-stock" data-empty={!Number(n)}>{Number(n) || t('缺货')}</span> },
-          { title: t('选择'), width: 92, render: (_, r: UpstreamPickerProduct) => {
-            const checked = selected.some(s => s.id === r.id);
-            const blocked = linked(r) || r.enabled === false || Number(r.status) === 3;
-            return <Button size="small" disabled={blocked || loading} theme={checked ? 'solid' : 'light'}
-              onClick={() => setSelected(checked ? selected.filter(s => s.id !== r.id) : [...selected, r])}>
-              {t(linked(r) ? '已关联' : blocked ? '不可用' : checked ? '已选择' : '选择')}</Button>;
-          } },
-        ]} />
+      <div className="pe-pick-frame">
+        <div className="pe-pick-list">
+        {error && <div role="alert">{error} <Button onClick={() => setReload(n => n + 1)}>{t('重试')}</Button></div>}
+        <Table size="small" rowKey="id" dataSource={list} loading={loading}
+          pagination={false} empty={t('没有匹配的商品，请调整搜索条件')}
+          columns={[
+            { title: t('货源商品'), render: (_, r: UpstreamPickerProduct) => <div className="pe-pick-name"><b title={r.nameZh || r.name}>{r.nameZh || r.name}</b>
+              <div className="pe-muted">{vendors.find(s => s.id === r.sourceId)?.name || t('货源') + ' ' + r.sourceId} · #{r.upstreamProductId}</div></div> },
+            { title: t('进货价') + ' (USDT)', dataIndex: 'priceUsdt', width: 138 },
+            { title: t('库存'), dataIndex: 'stock', width: 98, render: n => <span className="pe-pick-stock" data-empty={!Number(n)}>{Number(n) || t('缺货')}</span> },
+            { title: t('选择'), width: 92, render: (_, r: UpstreamPickerProduct) => {
+              const checked = selected.some(s => s.id === r.id);
+              const blocked = linked(r) || r.enabled === false || Number(r.status) === 3;
+              return <Button size="small" disabled={blocked || loading} theme={checked ? 'solid' : 'light'}
+                onClick={() => setSelected(checked ? selected.filter(s => s.id !== r.id) : [...selected, r])}>
+                {t(linked(r) ? '已关联' : blocked ? '不可用' : checked ? '已选择' : '选择')}</Button>;
+            } },
+          ]} />
+        </div>
+        <div className="pe-pick-pages">
+          <span>{t('共')} {total} {t('件商品')}</span>
+          <Pagination pageSize={pageSize} currentPage={page} total={total} onPageChange={setPage} />
+        </div>
       </div>
       <div className="pe-pick-selected"><b>{t('已选')} {selected.length}</b>
       {!selected.length && <span className="pe-muted">{t(create ? '每个所选商品将生成一个新规格，请核对名称和售价。' : '可跨页选择多个上游商品')}</span>}
-      {!!selected.length && <Space wrap>{selected.map(item =>
+      {!!selected.length && <Space>{selected.map(item =>
         <Tag key={item.id} closable onClose={() => setSelected(selected.filter(s => s.id !== item.id))}>
           {item.nameZh || item.name}</Tag>)}</Space>}
       {!!selected.length && <Button size="small" theme="borderless" onClick={()=>setSelected([])}>{t('清空')}</Button>}</div>
