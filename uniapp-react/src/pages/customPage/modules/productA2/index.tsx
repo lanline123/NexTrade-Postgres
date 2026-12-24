@@ -5,17 +5,17 @@ import { redirect } from "@/utils";
 import { productImage, urlFormat } from "@/utils/format";
 import { priceGateCopy } from "@/utils/inquiry";
 import { t } from "@/utils/i18n";
-import { useModuleProducts } from "../product/useModuleProducts";
-import { background, cardInfo, defaults, measureGrid, orderProducts } from "../../../../../../shared/product-a2/feed";
+import { useProductFeed } from "./useProductFeed";
+import { background, cardInfo, defaults, measureGrid } from "../../../../../../shared/product-a2/feed";
 import "./index.scss";
 
 export default function ProductA2({ module, shopId = -1 }: { module: Record<string, any>; shopId?: number }) {
     const d = { ...defaults, ...module };
-    const items = useModuleProducts(module.products, shopId, !!Number(d.showPromotions));
+    const { items, status, sentinel, loadMore } = useProductFeed(module.products, shopId, !!Number(d.showPromotions), d.sortMode);
     const grid = useRef<any>(null);
     const cover = Number(d.showCover) && productImage(d.cover);
     useLayoutEffect(() => measureGrid(grid.current, !!Number(d.waterfall)), [items, d.waterfall, d.sortMode, cover]);
-    if (!items.length) return null;
+    if (!items.length && status !== "error") return null;
     return <View className="sg-feed" style={{ background: background(d) }}>
         {d.title && <View className="sg-title" style={{ color: d.titleColor }}>{t(d.title)}</View>}
         <View className="sg-grid" ref={grid}>
@@ -24,7 +24,7 @@ export default function ProductA2({ module, shopId = -1 }: { module: Record<stri
                     <Image className="sg-cover-image" mode={Number(d.waterfall) ? "widthFix" : "aspectFill"} src={cover} />
                 </View>
             </View> : null}
-            {orderProducts(items, d.sortMode).map(p => {
+            {items.map(p => {
                 const info = cardInfo(p, d);
                 return <View className="sg-cell" key={p.productId}>
                     <View className="sg-card" style={{ background: d.cardColor }}
@@ -62,5 +62,8 @@ export default function ProductA2({ module, shopId = -1 }: { module: Record<stri
                 </View>;
             })}
         </View>
+        {status !== "done" && <View className="sg-more" ref={sentinel as any} onClick={loadMore}>
+            {t(status === "error" ? "加载失败，点击重试" : status === "loading" ? "加载中…" : "加载更多")}
+        </View>}
     </View>;
 }

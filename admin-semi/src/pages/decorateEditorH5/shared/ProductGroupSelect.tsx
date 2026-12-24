@@ -68,7 +68,7 @@ interface GroupRow {
 type PickerState = { mode: "add" } | { mode: "replace"; index: number } | null;
 
 /** 分组选择弹窗（内部件）：搜索 + 分页 + 单/多选；add 模式下已在列表的分组锁定 */
-function ProductGroupPickerModal({
+export function ProductGroupPickerModal({
     visible,
     multiple,
     lockedIds,

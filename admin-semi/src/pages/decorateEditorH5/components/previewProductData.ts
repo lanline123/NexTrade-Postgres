@@ -110,8 +110,8 @@ export function collectProductSources(moduleList: any[]): PreviewProductSource[]
             push({ productSelectType: 3, productTag: node.productTag || "best", productNumber: node.productNum });
         }
         // 商品分组来源：分组节点带 productGroupId（数量 productNum，缺省 100）
-        if (Number(node.productGroupId) > 0) {
-            push({ productSelectType: 5, productGroupId: Number(node.productGroupId), productNumber: node.productNum });
+        if ((!type || type === 5) && Number(node.productGroupId) > 0) {
+            push({ productSelectType: 5, productGroupId: Number(node.productGroupId), productNumber: type === 5 ? Number(node.productNumber) || 20 : node.productNum });
         }
         // 快照 ids：动态来源（2/3）时快照不渲染，抑制收集免多拉旧价格
         if (type !== 2 && type !== 3) {
