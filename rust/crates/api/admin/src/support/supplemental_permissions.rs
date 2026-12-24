@@ -355,6 +355,8 @@ pub static SUPPLEMENTAL_PERMISSIONS: &[(&str, &str, &[&str])] = &[
     ("GET", "/adminapi/product/stock/productStockAllocateRecordPage", &["productStockAdjustUpdateManage", "productStockAllocateUpdateManage", "productStockInUpdateManage", "productStockOutUpdateManage"]),
     ("GET", "/adminapi/product/stock/record/page", &["productStockAdjustUpdateManage", "productStockAllocateUpdateManage", "productStockInUpdateManage", "productStockOutUpdateManage"]),
     ("GET", "/adminapi/product/stock/stockDetail", &["productStockAdjustUpdateManage", "productStockAllocateUpdateManage", "productStockInUpdateManage", "productStockOutUpdateManage"]),
+    ("GET", "/adminapi/product/upstream/template/records", &["upstreamManage"]),
+    ("POST", "/adminapi/product/upstream/template/correct", &["upstreamManage"]),
     ("GET", "/adminapi/product/upstream/templates", &["upstreamManage"]),
     ("GET", "/adminapi/product/upstream/bindings", &["upstreamManage"]),
     ("GET", "/adminapi/product/upstream/orders", &["upstreamManage"]),

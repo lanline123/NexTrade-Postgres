@@ -368,7 +368,8 @@ export default function CheckoutClient({
       const schema = parseFormSchema(spec.formSchema);
       if (!schema) return;
       const values = upstreamFormValues[Number(spec.bindingId)];
-      if (spec.fulfillmentMode === 'link') return;
+      if (spec.fulfillmentMode === 'link' && (!schema.modes?.includes('before') ||
+              !schema.fields.some(field => String(values?.[field.key] ?? '').trim()))) return;
       if (values) {
         entries.push({
           skuId: Number(spec.skuId),
@@ -707,10 +708,13 @@ export default function CheckoutClient({
     }
     // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 付款后填写）
     for (const { spec } of upstreamCartRows) {
-      if (spec.fulfillmentType !== 'buff' || spec.fulfillmentMode === 'link') continue;
+      if (spec.fulfillmentType !== 'buff') continue;
       const schema = parseFormSchema(spec.formSchema);
       if (!schema) continue;
-      const error = validateUpstreamForm(upstreamFormValues[Number(spec.bindingId)], schema);
+      const entered = upstreamFormValues[Number(spec.bindingId)];
+      if (spec.fulfillmentMode === 'link' && (!schema.modes?.includes('before') ||
+          !schema.fields.some(field => String(entered?.[field.key] ?? '').trim()))) continue;
+      const error = validateUpstreamForm(entered, schema);
       if (error) {
         Toast.warning({ content: `「${spec.displayName}」${error}` });
         return;
@@ -1150,10 +1154,10 @@ export default function CheckoutClient({
                     <div className="from" style={{ padding: '10px 0 4px' }}>
                       {isLink ? (
                         <p style={{ fontSize: 12, color: '#999', marginBottom: 8 }}>
-                          {schema.timing === 'after' ? t('付款后请在订单详情中填写。') : t('付款后将生成履约链接，也可在订单详情中打开。')}
+                          {schema.modes?.includes('before') ? t('可现在填写，也可付款后补填。已填完无需重复提交。') : schema.timing === 'after' ? t('付款后请在订单详情中填写。') : t('付款后将生成履约链接，也可在订单详情中打开。')}
                         </p>
                       ) : null}
-                      {!isLink && <UpstreamForm
+                      {(!isLink || schema.modes?.includes('before')) && <UpstreamForm
                         schema={schema}
                         values={upstreamFormValues[bindingId] || emptyFormValues(schema)}
                         onChange={(next) => setUpstreamFormValues((prev) => ({ ...prev, [bindingId]: next }))}

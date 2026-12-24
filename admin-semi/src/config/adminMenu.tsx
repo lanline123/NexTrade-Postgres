@@ -384,6 +384,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "upstreamSourceManage",
             "label": "上游货源"
+          },
+          {
+            "key": "fulfillmentTemplateManage",
+            "label": "填单模板"
           }
         ]
       }
@@ -2008,6 +2012,7 @@ export const pageTitles: Record<string, string> = {
   "products": "商品列表",
   "productAuditManage": "商品审核",
   "upstreamSourceManage": "上游货源",
+  "fulfillmentTemplateManage": "填单模板",
   "categoryManage": "商品类目",
   "brandManage": "商品品牌",
   "productGroupManage": "商品分组",

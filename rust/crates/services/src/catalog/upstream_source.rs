@@ -135,6 +135,10 @@ fn binding_scope(b: &ProductSourceBinding) -> &'static str {
     }
 }
 
+fn uses_mode(schema:&Value, mode:&str)->bool {
+    schema["modes"].as_array().map_or_else(||schema["timing"]==mode,|m|m.iter().any(|v|v==mode))
+}
+
 fn err_text(e: &Error) -> String {
     match e {
         Error::Biz { msg, .. } => msg.clone(),
@@ -1077,6 +1081,9 @@ impl UpstreamSourceService {
             if b.enabled != 1 {
                 return Err(Error::biz(400, MSG_SPEC_DISABLED));
             }
+            if *sku_id>0 && self.repos.catalog.product_manage.find_sku(*sku_id).await?.is_none_or(|s|s.product_id!=*product_id || s.is_enabled==0) {
+                return Err(Error::biz(400,MSG_SPEC_DISABLED));
+            }
             let stock = self.capacity(&b, true).await?;
             if stock < *qty { return Err(Error::biz(400, MSG_STOCK_NOT_ENOUGH)); }
             if b.fulfillment_type == FULFILL_BUFF {
@@ -1122,7 +1129,15 @@ impl UpstreamSourceService {
             let Some(b) = self.resolve_binding(*product_id, *sku_id).await? else {
                 continue;
             };
-            let form_values = if b.fulfillment_mode == MODE_LINK { Value::Null } else { Self::form_for(forms, &b).cloned().unwrap_or(Value::Null) };
+            let schema:Value=serde_json::from_str(&b.form_schema).unwrap_or_default();
+            let mut form_values = if b.fulfillment_mode == MODE_LINK && !uses_mode(&schema,"before") { Value::Null }
+                else { Self::form_for(forms, &b).cloned().unwrap_or(Value::Null) };
+            if schema["fixedQuantity"]==true {
+                if let Some(obj)=form_values.as_object_mut() {
+                    let (fields,_)=parse_form_schema(&schema);
+                    obj.retain(|key,_|fields.iter().any(|f| f.key==*key));
+                }
+            }
             let mut selected = None;
             for candidate in self.chain(*product_id, *sku_id).await? {
                 if let Some(p) = self.supply(&candidate).await? {
@@ -1133,6 +1148,7 @@ impl UpstreamSourceService {
                 }
             }
             let (b,p) = selected.ok_or_else(|| Error::biz(400, MSG_STOCK_NOT_ENOUGH))?;
+            let mode=if b.fulfillment_type==FULFILL_BUFF && form_values.is_object() {MODE_IMMEDIATE} else {&b.fulfillment_mode};
             let quota_total = if b.fulfillment_type == FULFILL_BUFF
                 && b.fulfillment_mode == MODE_LINK
             {
@@ -1152,7 +1168,7 @@ impl UpstreamSourceService {
                     p.source_id,
                     &p.upstream_product_id,
                     &b.fulfillment_type,
-                    &b.fulfillment_mode,
+                    mode,
                     *qty,
                     &form_values.to_string(),
                     quota_total,
@@ -1203,7 +1219,7 @@ impl UpstreamSourceService {
             .order_binding(&log)
             .await?
             .ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
-        if binding.fulfillment_type == FULFILL_BUFF && binding.fulfillment_mode == MODE_LINK {
+        if binding.fulfillment_type == FULFILL_BUFF && log.fulfillment_mode == MODE_LINK {
             return self.setup_link_log(&log, &binding).await;
         }
         if binding.fulfillment_type == FULFILL_BUFF {
@@ -1457,7 +1473,7 @@ impl UpstreamSourceService {
             for b in self.chain(original.product_id, original.sku_id).await? {
                 if b.id != original.id && b.sku_id == original.sku_id
                     && b.fulfillment_type == FULFILL_BUFF && b.fulfillment_mode == original.fulfillment_mode
-                    && b.form_schema == original.form_schema && b.quota_per_unit == original.quota_per_unit
+                    && b.form_schema == original.form_schema && b.submit_template == original.submit_template && b.quota_per_unit == original.quota_per_unit
                     && b.quota_field == original.quota_field {
                     candidates.push(b);
                 }
@@ -1506,9 +1522,10 @@ impl UpstreamSourceService {
         let order = client
             .post_json("/api/buff/order", serde_json::json!({ target_param: orders_text }))
             .await
-            .map_err(|e| Error::biz(502, e.to_string()))?;
+            .map_err(|e| Error::biz(502, format!("ORDER_UNCONFIRMED: {e}")))?;
         let batch_path = mapping.get("batchIdPath").and_then(Value::as_str).unwrap_or("batch_id");
         let batch_id = json_path_str(&order, batch_path)
+            .filter(|s| !s.trim().is_empty())
             .ok_or_else(|| Error::biz(502, MSG_BUFF_NO_BATCH))?;
         Ok(Some(batch_id))
     }
@@ -1534,6 +1551,49 @@ impl UpstreamSourceService {
         if !claimed {
             return Ok(());
         }
+        self.run_buff(log,binding).await
+    }
+
+    pub async fn correct_form(&self, id: i32, shop: Option<i32>, admin: i32, dto: &Value) -> Result<()> {
+        let mut log = self.repo().find_log(id).await?.ok_or_else(|| Error::biz(404, MSG_LOG_NOT_FOUND))?;
+        let binding = self.repo().order_binding(&log).await?.ok_or_else(|| Error::biz(404, MSG_BINDING_NOT_FOUND))?;
+        let schema:Value=serde_json::from_str(&binding.form_schema).unwrap_or_default();
+        let (fields,multi)=parse_form_schema(&schema);
+        let old:Value=serde_json::from_str(&log.form_values).unwrap_or_default();
+        if !old.is_object() || log.fulfillment_type!=FULFILL_BUFF || !log.batch_id.is_empty() {
+            return Err(Error::biz(409, MSG_RETRY_FORBIDDEN));
+        }
+        if multi || schema["fixedQuantity"]!=true || fields.is_empty() || old != dto["previous"] {
+            return Err(Error::biz(409,"填写记录已变化或不支持修改"));
+        }
+        let mut values=serde_json::json!({});
+        for f in fields {
+            let v=dto["values"][&f.key].as_str().unwrap_or("").trim();
+            if v.is_empty() || v.len()>2048 || v.contains(['\n','\r']) {return Err(Error::biz(400,"请核对填写内容"));}
+            values[&f.key]=Value::from(v);
+        }
+        values["_original"]=old.get("_original").unwrap_or(&old).clone();
+        values["_via"]=old["_via"].clone();
+        values["_time"]=old["_time"].clone();
+        values["_operator"]=Value::from(admin);
+        values["_editedAt"]=Value::from(self.now());
+        self.repo().claim_form(id,shop,None,&log.form_values,&values,self.now()).await?;
+        log.form_values=values.to_string();
+        self.send_claimed_form(&log,&binding).await
+    }
+
+    async fn send_claimed_form(&self,log:&UpstreamOrderLog,binding:&ProductSourceBinding)->Result<()> {
+        self.run_buff(log,binding).await?;
+        if let Some(result)=self.repo().find_log(log.id).await? {
+            if !matches!(result.status.as_str(),LOG_PROCESSING|LOG_COMPLETED) {
+                return Err(Error::biz(409,"提交未完成，请在填写记录中核对最新状态"));
+            }
+        }
+        Ok(())
+    }
+
+    async fn run_buff(&self,log:&UpstreamOrderLog,binding:&ProductSourceBinding)->Result<()> {
+        let repo=self.repo();
         let schema_json: Value = serde_json::from_str(&binding.form_schema).unwrap_or(Value::Null);
         let (fields, multi) = parse_form_schema(&schema_json);
         let values: Value = serde_json::from_str(&log.form_values).unwrap_or(Value::Null);
@@ -1579,7 +1639,7 @@ impl UpstreamSourceService {
             }
             Err(e) => {
                 let text = err_text(&e);
-                let status = if text.contains("fundable") || text.contains("余额") {
+                let status = if text.starts_with("ORDER_UNCONFIRMED") || text == MSG_BUFF_NO_BATCH { LOG_MANUAL } else if text.contains("fundable") || text.contains("余额") {
                     LOG_PENDING_PURCHASE
                 } else {
                     LOG_FAILED
@@ -1598,7 +1658,7 @@ impl UpstreamSourceService {
         }
         let mapping: Value = serde_json::from_str(&binding.result_mapping).unwrap_or(Value::Null);
         let timeout = mapping.get("pollTimeoutSecs").and_then(Value::as_i64).unwrap_or(600);
-        if timeout > 0 && self.now().saturating_sub(log.add_time) > timeout {
+        if timeout > 0 && self.now().saturating_sub(log.update_time) > timeout {
             self.fail_log(log.id, LOG_MANUAL, "Upstream processing timeout", false).await;
             return Ok(());
         }
@@ -1752,7 +1812,7 @@ impl UpstreamSourceService {
         repo.update_log_result(log.id, LOG_PROCESSING, None, None, None, None, None, None, None, None, false, self.now())
             .await?;
         let schema: Value = serde_json::from_str(&binding.form_schema).unwrap_or_default();
-        if schema["timing"] == "link" {
+        if uses_mode(&schema,"link") {
             if let Some(channels) = schema["channels"].as_array() {
                 let svc = Self::new(self.repos.clone());
                 let order_id = log.local_order_id;
@@ -1877,7 +1937,11 @@ impl UpstreamSourceService {
             .flatten()
             .map(|p| p.product_name)
             .unwrap_or_default();
-        let used = self.repo().quota_used_by_link(link.id).await?;
+        let used = if log.fulfillment_mode != MODE_LINK {
+            log.quota_total
+        } else {
+            self.repo().quota_used_by_link(link.id).await?
+        };
         let remaining = (log.quota_total - used).max(Decimal::ZERO);
         let mut submissions = Vec::new();
         for s in self.repo().list_submissions_by_link(link.id).await? {
@@ -1904,7 +1968,7 @@ impl UpstreamSourceService {
             quota: QuotaVO { total: log.quota_total, used, remaining, progress_pct },
             submissions,
             expires_at: link.expires_at,
-            closed: link.status != LINK_ACTIVE || remaining <= Decimal::ZERO,
+            closed: log.fulfillment_mode != MODE_LINK || link.status != LINK_ACTIVE || remaining <= Decimal::ZERO,
         })
     }
 
@@ -1918,6 +1982,21 @@ impl UpstreamSourceService {
         let rows = form_rows(values, multi);
         if rows.is_empty() {
             return Err(Error::biz(400, MSG_FORM_REQUIRED));
+        }
+        if log.fulfillment_mode!=MODE_LINK {return Err(Error::biz(409,"已经提交过此订单"));}
+        if schema_json["fixedQuantity"]==true && schema_json["modes"].is_array() && !multi {
+            let (fields,_)=parse_form_schema(&schema_json);
+            let mut clean=serde_json::json!({});
+            for field in &fields {
+                clean[&field.key]=values[&field.key].clone();
+            }
+            validate_form_row(&fields,&clean).map_err(|e|Error::biz(400,e))?;
+            clean["_via"]=Value::from(if uses_mode(&schema_json,"after") {"付款后"} else {"履约链接"});
+            clean["_time"]=Value::from(self.now());
+            self.repo().claim_form(log.id,None,Some(link.id),&log.form_values,&clean,self.now()).await?;
+            let mut log=log;
+            log.form_values=clean.to_string();
+            return self.send_claimed_form(&log,&binding).await;
         }
         self.submit_link_rows(&link, &log, &binding, &rows).await
     }
@@ -1968,7 +2047,7 @@ impl UpstreamSourceService {
                     continue;
                 };
                 if binding.fulfillment_type == FULFILL_BUFF
-                    && binding.fulfillment_mode == MODE_IMMEDIATE
+                    && log.fulfillment_mode == MODE_IMMEDIATE
                     && !log.batch_id.is_empty()
                 {
                     if let Err(e) = self.poll_buff_log(&log, &binding).await {
@@ -1976,7 +2055,7 @@ impl UpstreamSourceService {
                     }
                 }
                 if binding.fulfillment_type == FULFILL_BUFF
-                    && binding.fulfillment_mode == MODE_LINK
+                    && log.fulfillment_mode == MODE_LINK
                     && log.quota_total > Decimal::ZERO
                 {
                     if let Ok(Some(link)) = repo.find_link_by_log(log.id).await {
@@ -2121,7 +2200,7 @@ impl UpstreamSourceService {
                     error_zh: log.error_zh.clone(),
                     after_payment: if log.fulfillment_mode == MODE_LINK {
                         self.repo().order_binding(&log).await?.and_then(|b| serde_json::from_str::<Value>(&b.form_schema).ok())
-                            .is_some_and(|schema| schema["timing"] == "after")
+                            .is_some_and(|schema| uses_mode(&schema,"after"))
                     } else { false },
                     fulfill_url,
                 });
@@ -2170,7 +2249,7 @@ impl UpstreamSourceService {
             LOG_PENDING_PURCHASE | LOG_FAILED => self.process_log(id).await,
             LOG_PROCESSING => {
                 if let Some(binding) = self.repo().order_binding(&log).await? {
-                    if binding.fulfillment_mode == MODE_LINK {
+                    if log.fulfillment_mode == MODE_LINK {
                         self.poll_link_submissions().await;
                         Ok(())
                     } else {

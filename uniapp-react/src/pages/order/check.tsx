@@ -486,7 +486,8 @@ export default function Check() {
             const schema = parseFormSchema(spec.formSchema);
             if (!schema) return;
             const values = upstreamFormValuesRef.current[Number(spec.bindingId)];
-            if (spec.fulfillmentMode === "link") return;
+            if (spec.fulfillmentMode === 'link' && (!schema.modes?.includes('before') ||
+              !schema.fields.some(field => String(values?.[field.key] ?? '').trim()))) return;
             if (values) {
                 entries.push({
                     skuId: Number(spec.skuId),
@@ -1370,10 +1371,13 @@ export default function Check() {
 
         // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 付款后填写）
         for (const { spec } of upstreamCartRows()) {
-            if (spec.fulfillmentType !== "buff" || spec.fulfillmentMode === "link") continue;
+            if (spec.fulfillmentType !== "buff") continue;
             const schema = parseFormSchema(spec.formSchema);
             if (!schema) continue;
-            const error = validateUpstreamForm(upstreamFormValuesRef.current[Number(spec.bindingId)], schema);
+            const entered = upstreamFormValuesRef.current[Number(spec.bindingId)];
+      if (spec.fulfillmentMode === 'link' && (!schema.modes?.includes('before') ||
+          !schema.fields.some(field => String(entered?.[field.key] ?? '').trim()))) continue;
+      const error = validateUpstreamForm(entered, schema);
             if (error) {
                 return Taro.showToast({ title: `「${spec.displayName}」${error}`, icon: "none" });
             }
@@ -1886,10 +1890,10 @@ export default function Check() {
                             </Text>
                             {isLink ? (
                                 <Text className="um-inline-031fad86" >
-                                    {schema.timing === "after" ? t("付款后请在订单详情中填写。") : t("付款后将生成履约链接，也可在订单详情中打开。")}
+                                    {schema.modes?.includes('before') ? t('可现在填写，也可付款后补填。已填完无需重复提交。') : schema.timing === 'after' ? t("付款后请在订单详情中填写。") : t("付款后将生成履约链接，也可在订单详情中打开。")}
                                 </Text>
                             ) : null}
-                            {!isLink && <UpstreamForm
+                            {(!isLink || schema.modes?.includes('before')) && <UpstreamForm
                                 schema={schema}
                                 values={upstreamFormValuesRef.current[bindingId] || emptyFormValues(schema)}
                                 onChange={(next) => {

@@ -21,6 +21,7 @@ export interface UpstreamFormSchema {
     fields: UpstreamFormField[];
     multiRow?: boolean;
   timing?: 'before' | 'after' | 'link';
+  modes?: ('before' | 'after' | 'link')[];
 }
 
 export interface UpstreamSpec {

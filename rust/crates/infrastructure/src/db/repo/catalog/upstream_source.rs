@@ -365,6 +365,52 @@ impl UpstreamSourceRepository {
     // ———————————————————— 规格绑定 + SKU ————————————————————
 
 
+    /// Only expose order-line data in the authenticated shop. The binding is the
+    /// order snapshot, so later template edits never reinterpret a submission.
+    pub async fn form_records(&self, shop: Option<i32>, before: i32) -> Result<Vec<serde_json::Value>> {
+        sqlx::query_scalar(r#"
+          SELECT jsonb_build_object(
+            'logId',l.id,'id',l.local_order_sn,'uid',l.user_id,
+            'buyer',COALESCE(NULLIF(u.nickname,''),u.username,''),
+            'productId',i.product_id,'product',i.product_name,'skuData',i.sku_data,
+            'skuId',i.sku_id,'quantity',l.quantity,'snapshot',l.binding_snapshot,
+            'values',l.form_values,'state',l.status,'time',l.add_time,
+            'error',COALESCE(NULLIF(l.error_zh,''),l.error_en),
+            'editable',l.fulfillment_mode='immediate' AND l.status IN ('failed','pending_purchase')
+              AND l.batch_id='' AND o.pay_status=2 AND o.order_status IN (1,2) AND o.is_del=0,
+            'submissions',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'values',s.form_values,
+              'state',s.status,'time',s.submitted_at,'error',s.error_zh,'text',s.orders_text) ORDER BY s.id DESC)
+              FROM upstream_fulfillment_submission s WHERE s.order_log_id=l.id),'[]'::jsonb))
+          FROM upstream_order_log l JOIN order_item i ON i.item_id=l.order_item_id AND i.order_id=l.local_order_id
+          JOIN "order" o ON o.order_id=l.local_order_id LEFT JOIN "user" u ON u.user_id=l.user_id
+          WHERE l.fulfillment_type='buff' AND ($1::int IS NULL OR ($1>0 AND o.shop_id=$1))
+            AND ($2=0 OR l.id<$2) AND (jsonb_typeof(l.form_values)='object'
+              OR EXISTS(SELECT 1 FROM upstream_fulfillment_submission s WHERE s.order_log_id=l.id))
+          ORDER BY l.id DESC LIMIT 100"#)
+            .bind(shop).bind(before).fetch_all(&self.pool).await.map_err(map_err)
+    }
+
+    /// Compare-and-set protects the original values and prevents concurrent
+    /// retries or two open tabs from purchasing the same line twice.
+    pub async fn claim_form(&self, id: i32, shop: Option<i32>, link: Option<i32>,
+        old: &str, values: &serde_json::Value, now: i64) -> Result<()> {
+        let changed = sqlx::query(r#"
+          UPDATE upstream_order_log l SET form_values=$5::jsonb, status='purchasing',
+            fulfillment_mode='immediate', update_time=$6, error_en='',error_zh=''
+          FROM "order" o WHERE o.order_id=l.local_order_id AND o.is_del=0 AND o.pay_status=2
+            AND o.order_status IN (1,2) AND ($2::int IS NULL OR ($2>0 AND o.shop_id=$2))
+            AND l.id=$1 AND l.fulfillment_type='buff' AND l.batch_id='' AND l.form_values=$4::jsonb
+            AND (($3::int IS NULL AND l.fulfillment_mode='immediate' AND l.status IN ('pending_purchase','failed'))
+              OR ($3 IS NOT NULL AND l.fulfillment_mode='link' AND l.status='processing'
+                AND EXISTS(SELECT 1 FROM upstream_fulfillment_link k WHERE k.id=$3 AND k.order_log_id=l.id
+                  AND k.status=1 AND (k.expires_at=0 OR k.expires_at>$6))
+                AND NOT EXISTS(SELECT 1 FROM upstream_fulfillment_submission s WHERE s.order_log_id=l.id)))"#)
+            .bind(id).bind(shop).bind(link).bind(old).bind(values).bind(now)
+            .execute(&self.pool).await.map_err(map_err)?;
+        if changed.rows_affected()!=1 {return Err(Error::biz(409,"订单已变更或不可提交，请刷新记录"));}
+        Ok(())
+    }
+
     pub async fn templates(&self, shop: i32) -> Result<Vec<serde_json::Value>> {
         sqlx::query_scalar("SELECT config || jsonb_build_object('id',id,'name',name)
             FROM upstream_form_template WHERE shop_id=$1 ORDER BY id DESC")
@@ -378,6 +424,24 @@ impl UpstreamSourceRepository {
         if name.is_empty() || name.chars().count()>80 || fields.is_empty() || fields.len()>10 ||
             fields.iter().any(|f| f.as_str().unwrap_or("").trim().is_empty()) {
             return Err(Error::biz(400, "请填写模板名称和 1 至 10 个字段"));
+        }
+        let valid_mode = |v:&serde_json::Value| matches!(v.as_str(),Some("before"|"after"|"link"));
+        let modes=config["modes"].as_array();
+        let link=modes.map_or(config["timing"]=="link",|v| v.iter().any(|k|k=="link"));
+        let channels=config["channels"].as_array();
+        if !valid_mode(&config["timing"]) || modes.is_some_and(|v| v.is_empty() || v.len()>3 ||
+            v.iter().any(|k|!valid_mode(k)) || v.first()!=Some(&config["timing"])) ||
+            config["quota"].as_i64().is_none_or(|q|q<=0) || config["days"].as_u64().is_none_or(|n|n>36500) ||
+            channels.is_none_or(|v| (link && v.is_empty()) || v.len()>3 ||
+              v.iter().any(|k| !matches!(k.as_str(),Some("inbox"|"chat"|"email")))) {
+            return Err(Error::biz(400,"请核对填写方式、发送渠道、额度和有效期"));
+        }
+        if let Some(parts)=config.get("parts") {
+            let parts=parts.as_array().ok_or_else(|| Error::biz(400,"拼接格式有误"))?;
+            if parts.len()>100 || !parts.iter().any(|p|p.is_number()) || parts.iter().any(|p|{
+                if let Some(n)=p.as_u64(){return n>=fields.len() as u64;}
+                p.as_str().is_none_or(|s|s.len()>240 || s.contains(['{','}','\n','\r']))
+            }) {return Err(Error::biz(400,"请核对上游提交字段及分隔符"));}
         }
         let query = if id > 0 {
             "UPDATE upstream_form_template SET name=$2, config=$3 WHERE shop_id=$1 AND id=$4 RETURNING id"

@@ -267,13 +267,13 @@ export function validateProduct(v: Fields) {
         continue;
       }
       const key = row.skuKey || 'product';
-      const target = rows.find(r => r.key === key);
+      const target = v.skuType === 2 && v.skuRows.find((r: Fields) => r.key === key);
       const source = key + ':' + (row.localGroupId ? 'local-' + row.localGroupId : row.upstreamProductRef);
       if (sources.has(source)) errors.bindings = '同一规格不能重复选择同一来源';
       sources.add(source);
       if (row.localGroupId && row.fulfillmentType === 'buff') errors.bindings = '本地卡密仅支持自动发卡';
       if (row.fulfillmentType === 'buff' && !row.formSchemaText) errors.bindings = '请选择填单模板';
-      if (row.skuKey && !target) errors.bindings = '请先停用已删除或停用规格的货源';
+      if (row.skuKey && !target) errors.bindings = '请先停用已删除规格的货源';
       if (v.productType === 3 && (v.cardGroupId || (target ? target.cardGroupId : rows.some(r => r.cardGroupId))))
         errors.bindings = '卡券分组和上游货源不能同时发货，请检查商品及规格的分组';
       active.add(key);

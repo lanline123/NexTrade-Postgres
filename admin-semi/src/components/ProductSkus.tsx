@@ -1,7 +1,12 @@
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useSensors, useSensor } from '@dnd-kit/core';
+import { SortableContext, useSortable, sortableKeyboardCoordinates, rectSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { SourcePicker, SupplyDialog } from './ProductSupply';
 import ImageUploader from './ImageUploader';
 import { axis, choice, readMatrix, rebuild, type Axis } from './skuMatrix';
+import { IconHandle, IconPlus, IconSearch, IconMore, IconClose, IconGallery, IconChevronDown } from '@douyinfe/semi-icons';
 import { useState } from 'react';
-import { Button, Input, InputNumber, Popconfirm, Radio, RadioGroup, Select, Space, Switch, Toast } from '@douyinfe/semi-ui';
+import { Button, Input, InputNumber, Popconfirm, Popover, Radio, RadioGroup, Select, Space, Switch, Toast } from '@douyinfe/semi-ui';
 
 import { useI18n } from '../i18n';
 import { enabledSkus, newSku, summary, type Fields, type UpstreamBindingRow } from './productEditorModel';
@@ -14,6 +19,13 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
   const booking = [5, 6].includes(Number(values.productType));
   const rows: Fields[] = values.skuRows;
   const [batch, setBatch] = useState<Fields>({});
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [picture, setPicture] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [openSupply, setOpenSupply] = useState<string | null>(null);
+  const hasRoutes = [2, 3].includes(values.productType);
   const [expanded, setExpanded] = useState('');
   const groups: Axis[] = values.matrix || [];
   const active = enabledSkus(values);
@@ -42,7 +54,7 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
   const delivery = (b: UpstreamBindingRow) => {
     if (b.fulfillmentType !== 'buff') return t('自动发卡');
     if (b.fulfillmentMode !== 'link') return t('付款前填写');
-    try { if (JSON.parse(b.formSchemaText)?.timing === 'after') return t('付款后填写'); } catch { /* 历史模板 */ }
+    try { const schema = JSON.parse(b.formSchemaText); if (schema?.modes?.length > 1) return t('填单履约'); if (schema?.timing === 'after') return t('付款后填写'); } catch { /* 历史模板 */ }
     return t('履约链接');
   };
   const add = () => newSku({ skuStock: Math.max(0, ...defaults.map(b => b.upstreamStock || 0)), skuPrice: values.productPrice, marketPrice: values.marketPrice, costPrice: values.costPrice });
@@ -72,6 +84,7 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
         return;
       }
       setRows(result, next);
+      return true;
     } catch (e) { Toast.warning(t((e as Error).message)); }
   };
   const editGroup = (group: Axis, edits: Partial<Axis>) =>
@@ -100,101 +113,178 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
       reorder(from, index - from);
     },
   });
-  const grid = groups.length ? {
-    gridTemplateColumns: 'repeat(' + groups.length + ', minmax(100px, 1fr)) 104px 92px minmax(100px,1fr) 44px 40px 58px',
-    minWidth: 510 + groups.length * 110,
-  } : undefined;
-
+  const visible = rows.filter(r => (filter === 'all' || !!r.isEnabled === (filter === 'enabled')) &&
+    [r.skuValue, r.skuSn, r.skuTsn].some(v => String(v || '').toLowerCase().includes(query.trim().toLowerCase())));
+  const targets = visible.filter(r => r.isEnabled);
+  const edits = Object.fromEntries(Object.entries(batch).filter(([, v]) => v !== '' && v != null));
+  const grid = {
+    gridTemplateColumns: 'repeat(' + (groups.length || 1) + ', minmax(92px, 1fr)) 108px ' +
+      (hasRoutes ? '62px minmax(192px,1.65fr)' : '90px minmax(108px,1fr)') +
+      ' 88px 40px ' + (groups.length ? '58px' : '100px'),
+    minWidth: (hasRoutes ? 650 : 594) + Math.max(1, groups.length) * 104 + (groups.length ? 0 : 42),
+  };
+  const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+  const append = (g: Axis) => {
+    const blank = g.choices.find(c => !c.value.trim());
+    if (blank) return focus(blank.id);
+    const item = choice();
+    if (editGroup(g, { choices: [...g.choices, item] })) focus(item.id);
+  };
+  const resetFilter = () => { setQuery(''); setFilter('all'); };
   return <div className="pe-skus">
-    <div className="pe-between">
-      <RadioGroup type="button" value={skuType} onChange={event => switchTo(Number(event.target.value))}
-        options={[{ label: t('单规格'), value: 1 }, { label: t('多规格'), value: 2 }]} />
-      {skuType === 2 && <span className="pe-muted">{t('已启用')} {active.length} / {rows.length} · {t('库存合计')} {summary(values).stock}</span>}
+    <div className="pe-between pe-spec-mode">
+      <Space><strong>{t('销售规格')}</strong>
+        <RadioGroup type="button" value={skuType} onChange={event => { resetFilter(); setOpenSupply(null); switchTo(Number(event.target.value)); }}
+          options={[{ label: t('单规格'), value: 1 }, { label: t('多规格'), value: 2 }]} />
+      </Space>
+      {skuType === 2 && <div className="pe-totals">{t('已启用')} <b>{active.length} / {rows.length}</b>
+        <span />{t('库存合计')} <b>{summary(values).stock}</b></div>}
     </div>
     {skuType === 1 && rows.some(r => r.skuId && r.isEnabled) &&
       <div className="pe-error">{t('保存单规格后将移除原有启用规格，切回多规格可继续编辑。')}</div>}
     {skuType === 2 && <>
       {!!groups.length && <>
-        <strong>{t('商品规格')}</strong>
-        {groups.map((g, i) => <div className="pe-axis" key={g.id}>
-          <div className="pe-inline">
-            <span className="pe-grip" title={t('拖动调整规格组顺序')} {...drag('groups', i, (from, offset) => changeGroups(move(groups, from, offset)))}>⠿</span>
-            <Input value={g.name} placeholder={t('规格名，如额度')} aria-label={t('规格名')}
-              onChange={name => editGroup(g, { name })} />
-            <Button size="small" disabled={!i} onClick={() => changeGroups(move(groups, i, -1))}>{t('上移')}</Button>
-            <Button size="small" disabled={i === groups.length - 1} onClick={() => changeGroups(move(groups, i, 1))}>{t('下移')}</Button>
-            {groups.length > 1 && <Popconfirm title={t('移除该规格组并保留其余明细？')}
-              onConfirm={() => changeGroups(groups.filter(group => group !== g))}>
-              <Button size="small" type="danger" disabled={g.choices.length > 1}>{t('移除组')}</Button>
-            </Popconfirm>}
-          </div>
-          {g.choices.map((item, j) => <div key={item.id} className="pe-choice">
-            <div className="pe-inline">
-              <span className="pe-grip" title={t('拖动调整规格值顺序')} {...drag(g.id, j, (from, offset) => editGroup(g, { choices: move(g.choices, from, offset) }))}>⠿</span>
-              <Input value={item.value} placeholder={t('规格值，如 100 额度')} aria-label={t('规格值')}
-              onChange={value => editGroup(g, { choices: g.choices.map(c => c === item ? { ...c, value } : c) })} />
+        <div className="pe-matrix">
+          <div className="pe-matrix-head"><span>{t('规格名')}</span><span>{t('规格值')}</span></div>
+          {groups.map((g, i) => <div className="pe-axis" key={g.id}>
+            <div className="pe-axis-name">
+              <span className="pe-grip" title={t('拖动调整规格组顺序')} {...drag('groups', i, (from, offset) => changeGroups(move(groups, from, offset)))}><IconHandle /></span>
+              <Input id={g.id} value={g.name} placeholder={t('如 颜色')} aria-label={t('规格名')}
+                onEnterPress={() => focus(g.choices[0].id)} onChange={name => editGroup(g, { name })} />
             </div>
-            <Space spacing={4}>
-              <Button size="small" disabled={!j} onClick={() => editGroup(g, { choices: move(g.choices, j, -1) })}>{t('上移')}</Button>
-              <Button size="small" disabled={j === g.choices.length - 1} onClick={() => editGroup(g, { choices: move(g.choices, j, 1) })}>{t('下移')}</Button>
-              <Popconfirm title={t('移除该规格值和对应的全部明细？')}
-                onConfirm={() => editGroup(g, { choices: g.choices.filter(c => c !== item) })}>
-                <Button size="small" theme="borderless" type="danger" disabled={g.choices.length === 1}>{t('移除')}</Button>
+            <div className="pe-choices">
+              <ChoiceList group={g} reorder={(from,to)=>editGroup(g,{choices:move(g.choices,from,to-from)})}>
+              {g.choices.map((item, j) => <SortableChoice key={item.id} id={item.id}>
+                {item.meta.attrPic && <img alt="" src={item.meta.attrPicThumb || item.meta.attrPic} />}
+                <input id={item.id} aria-label={(g.name || t('规格值')) + ' ' + (j + 1)}
+                  style={{ width: Math.min(196, Math.max(50, Array.from(item.value).reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 14 : 9), 8))) }}
+                  value={item.value} placeholder={t('规格值')}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      if (g.choices[j + 1]) focus(g.choices[j + 1].id);
+                      else if (item.value.trim()) append(g);
+                    }
+                  }}
+                  onPaste={e => {
+                    const parts = e.clipboardData.getData('text').split(/[,，、\r\n\t]+/).map(s => s.trim()).filter(Boolean);
+                    if (parts.length < 2) return;
+                    e.preventDefault();
+                    const used = new Set(g.choices.filter(c => c !== item).map(c => c.value.trim()));
+                    const added = [...new Set(parts)].filter(v => !used.has(v));
+                    if (!added.length) { Toast.warning(t('规格值已存在')); return; }
+                    const choices = [...g.choices];
+                    choices.splice(j, 1, { ...item, value: added[0] }, ...added.slice(1).map(v => choice(v)));
+                    editGroup(g, { choices });
+                  }}
+                  onChange={e => editGroup(g, { choices: g.choices.map(c => c === item ? { ...c, value: e.target.value } : c) })} />
+                <Popover trigger="click" position="bottom" content={<div className="pe-choice-menu">
+                  <Button theme="borderless" icon={<IconGallery />} onClick={() => setPicture(picture === item.id ? '' : item.id)}>{t('规格图片')}</Button>
+                  <Button theme="borderless" disabled={!j} onClick={() => editGroup(g, { choices: move(g.choices, j, -1) })}>{t('向前移动')}</Button>
+                  <Button theme="borderless" disabled={j === g.choices.length - 1} onClick={() => editGroup(g, { choices: move(g.choices, j, 1) })}>{t('向后移动')}</Button>
+                </div>}>
+                  <button type="button" className="pe-mini" aria-label={t('规格值设置')}><IconChevronDown size="extra-small" /></button>
+                </Popover>
+                {g.choices.length > 1 && <Popconfirm title={t('移除该规格值和对应的全部明细？')}
+                  onConfirm={() => { editGroup(g, { choices: g.choices.filter(c => c !== item) }); }}>
+                  <button type="button" className="pe-mini" aria-label={t('移除规格值')}><IconClose size="extra-small" /></button>
+                </Popconfirm>}
+              </SortableChoice>)}
+              </ChoiceList>
+              <button type="button" className="pe-add-value" onClick={() => append(g)}><IconPlus size="small" />{t('添加值')}</button>
+              {g.choices.filter(c => c.id === picture).map(item => <div key={item.id} className="pe-picture">
+                <span>{item.value} · {t('规格图片')}</span>
+                <ImageUploader single value={item.meta.attrPic ? [item.meta.attrPic] : []}
+                  onChange={pics => editGroup(g, { choices: g.choices.map(c => c === item ?
+                    { ...c, meta: { ...c.meta, attrPic: pics[0] || '', attrPicThumb: pics[0] || '' } } : c) })} />
+                <Button theme="borderless" size="small" onClick={() => setPicture('')}>{t('收起')}</Button>
+              </div>)}
+            </div>
+            {groups.length > 1 && <Popover trigger="click" position="bottomRight" content={<div className="pe-choice-menu">
+              <Button theme="borderless" disabled={!i} onClick={() => changeGroups(move(groups, i, -1))}>{t('上移规格组')}</Button>
+              <Button theme="borderless" disabled={i === groups.length - 1} onClick={() => changeGroups(move(groups, i, 1))}>{t('下移规格组')}</Button>
+              <Popconfirm title={t('移除该规格组并保留其余明细？')} onConfirm={() => { changeGroups(groups.filter(group => group !== g)); }}>
+                <Button theme="borderless" type="danger" disabled={g.choices.length > 1}>{t('移除组')}</Button>
               </Popconfirm>
-            </Space>
-            <details>
-              <summary>{t(item.meta.attrPic ? '已设置规格图' : '添加规格图')}</summary>
-              <ImageUploader single value={item.meta.attrPic ? [item.meta.attrPic] : []}
-                onChange={pics => editGroup(g, { choices: g.choices.map(c => c === item ?
-                  { ...c, meta: { ...c.meta, attrPic: pics[0] || '', attrPicThumb: pics[0] || '' } } : c) })} />
-            </details>
+              {g.choices.length > 1 && <small>{t('移除组前只保留一个值')}</small>}
+            </div>}><Button aria-label={t('规格组设置')} theme="borderless" type="tertiary" icon={<IconMore />} /></Popover>}
           </div>)}
-          <Space wrap>
-            <Button size="small" onClick={() => editGroup(g, { choices: [...g.choices, choice()] })}>{t('+ 增加规格值')}</Button>
-            {groups.length > 1 && g.choices.length > 1 && <span className="pe-muted">{t('移除组前请只保留一个规格值')}</span>}
-          </Space>
-        </div>)}
-        <Space wrap>
-          <Button onClick={() => changeGroups([...groups, axis()])}>{t('+ 添加规格组')}</Button>
-          <span className="pe-muted">{t('明细随规格自动更新。')}{[2, 3].includes(values.productType) && t('新增组合默认继承商品货源，可单独设置。')}</span>
-        </Space>
+          <div className="pe-matrix-foot">
+            <Button icon={<IconPlus />} theme="borderless" onClick={() => {
+              const next = axis();
+              if (changeGroups([...groups, next])) focus(next.id);
+            }}>{t('添加规格组')}</Button>
+            <span className="pe-muted">{t('按回车添加下一个值，也可粘贴用逗号或换行分隔的多个值。')}</span>
+          </div>
+        </div>
       </>}
-      <strong>{t('规格明细')}</strong>
-      <details>
-        <summary>{t('批量设置价格与库存')}</summary>
+      <div className="pe-between pe-sku-tools">
+        <strong>{t('规格明细')} <span className="pe-count">{visible.length}</span></strong>
+        <Space wrap>
+          <Input prefix={<IconSearch />} showClear style={{ width: 172 }} placeholder={t('搜索规格或编码')} value={query} onChange={setQuery} />
+          <Select aria-label={t('筛选状态')} style={{ width: 112 }} value={filter} onChange={v => setFilter(String(v))}
+            optionList={[{ value: 'all', label: t('全部状态') }, { value: 'enabled', label: t('已启用') }, { value: 'disabled', label: t('已停用') }]} />
+          {hasRoutes && <Button theme="borderless" onClick={() => setOpenSupply('')}>
+            {t('默认货源')}{defaults.length ? ' (' + defaults.length + ')' : ''}
+          </Button>}
+          {hasRoutes && <Button theme="borderless" disabled={groups.length > 1}
+            title={groups.length > 1 ? t('多规格组请在规格值中添加组合') : undefined}
+            onClick={()=>setCreating(true)}>{t('按货源新建规格')}</Button>}
+          <Button theme={batchOpen ? 'solid' : 'light'} onClick={() => setBatchOpen(!batchOpen)}>{t('批量设置')}</Button>
+        </Space>
+      </div>
+      {batchOpen && <div className="pe-batch-box">
         <div className="pe-batch">
-          {batchFields.map(key => <InputNumber key={key} min={0} precision={key === 'skuStock' ? 0 : 2}
-            placeholder={t(labels[key])} value={batch[key] ?? ''} onChange={v => setBatch({ ...batch, [key]: v })} />)}
-          <Button onClick={() => {
-            const edits = Object.fromEntries(Object.entries(batch).filter(([, v]) => v !== '' && v != null));
+          {batchFields.map(key => <label key={key}>{t(labels[key])}<InputNumber min={0} precision={key === 'skuStock' ? 0 : 2}
+            placeholder={t('保持不变')} value={batch[key] ?? ''} onChange={v => setBatch({ ...batch, [key]: v })} /></label>)}
+        </div>
+        <div className="pe-between"><span className="pe-muted">{t('仅修改筛选结果中已启用的规格，跳过自动库存和询价售价。')}</span>
+          <Space><Button theme="borderless" onClick={() => { setBatch({}); setBatchOpen(false); }}>{t('取消')}</Button>
+          <Button theme="solid" disabled={!targets.length || !Object.keys(edits).length} onClick={() => {
             setRows(rows.map(r => {
-              if (!r.isEnabled) return r;
+              if (!targets.includes(r)) return r;
               const next = { ...r, ...edits };
               if (routes(r).length) next.skuStock = r.skuStock;
+              if (r.isInquiry || values.isInquiry) next.skuPrice = r.skuPrice;
               return next;
             }));
             setBatch({});
-          }}>{t('应用到启用规格')}</Button>
+            setBatchOpen(false);
+          }}>{t('应用到 {count} 个规格', { count: targets.length })}</Button></Space>
         </div>
-      </details>
+      </div>}
       <div className="pe-scroll">
         <div className="pe-sku-line pe-muted" style={grid}>
           {groups.map(g => <span key={g.id}>{g.name || t('规格名')}</span>)}
-          {[...(groups.length ? [] : ['规格值']), '售价', '库存', 'SKU编码', '启用', '默认', '操作'].map(k => <span key={k}>{t(k)}</span>)}
+          {[...(groups.length ? [] : ['规格值']), '售价', '库存', hasRoutes ? '货源与交付' : 'SKU编码', '销售状态', '默认', '操作'].map(k => <span key={k}>{t(k)}</span>)}
         </div>
-        {rows.map(row => {
+        {!visible.length && <div className="pe-empty">{t('没有匹配的规格')}<Button theme="borderless" onClick={resetFilter}>{t('清除筛选')}</Button></div>}
+        {visible.map(row => {
           const supply = routes(row);
           const linked = values.bindings.some((b: UpstreamBindingRow) => b.skuKey === row.key && !b.removed);
-          return <div key={row.key} className="pe-sku">
+          return <div key={row.key} className="pe-sku" data-disabled={!row.isEnabled}>
             <div className="pe-sku-line" style={grid}>
-              {groups.length ? groups.map((g, i) => <span key={g.id}>{g.choices.find(c => c.id === row.choiceIds[i])?.value || '—'}</span>) :
+              {groups.length ? groups.map((g, i) => { const name = g.choices.find(c => c.id === row.choiceIds[i])?.value; return <span key={g.id} title={name}>{name || '—'}</span>; }) :
               <Input value={row.skuValue} placeholder={t('如 红色 / 大号')} onChange={skuValue => update(row, { skuValue })} />}
               <InputNumber value={row.skuPrice} min={0} precision={2} disabled={!!row.isInquiry || !!values.isInquiry}
                 onChange={skuPrice => update(row, { skuPrice })} />
-              <InputNumber value={row.skuStock} disabled={booking || !!supply.length || isCard}
-                min={0} precision={0} onChange={skuStock => update(row, { skuStock })} />
-              <Input value={row.skuSn || ''} placeholder={t('自动生成')} onChange={skuSn => update(row, { skuSn })} />
-              <Switch size="small" checked={!!row.isEnabled} onChange={v => update(row, { isEnabled: +v, isDefault: v ? row.isDefault : 0 })} />
+              {booking || supply.length || isCard ? <span className="pe-auto-stock" title={t('库存由货源或预约设置管理')}>{booking ? t('按预约') : row.skuStock ?? '—'}</span> : <InputNumber value={row.skuStock}
+                min={0} precision={0} onChange={skuStock => update(row, { skuStock })} />}
+              {hasRoutes ? <button type="button" className="pe-source-action" aria-haspopup="dialog"
+                aria-label={(row.skuValue || t('当前规格')) + ' · ' + t('配置货源与交付')}
+                title={supply.map(b => b.upstreamName || b.displayName).join(' → ') || t('配置货源与交付')}
+                onClick={() => setOpenSupply(row.key)}>
+                {row.cardGroupId ? <span className="pe-route-names">{t('本地卡密')}</span> : supply.length ? <>
+                  <span className="pe-route-names">{supply[0].skuKey ? supply[0].upstreamName || supply[0].displayName : t('默认货源')}</span>
+                  {supply.length > 1 && <small>+{supply.length - 1}</small>}
+                  <span className="pe-method">{delivery(supply[0])}</span>
+                </> : <span className="pe-route-add">+ {t('配置货源')}</span>}
+                <IconChevronDown size="small" />
+              </button> : <Input value={row.skuSn || ''} placeholder={t('自动生成')} onChange={skuSn => update(row, { skuSn })} />}
+              <label className="pe-sku-status" title={t('停用后无法购买，保留价格和货源设置')}>
+                <Switch size="small" aria-label={row.skuValue + t('销售状态')} checked={!!row.isEnabled} onChange={v => update(row, { isEnabled: +v, isDefault: v ? row.isDefault : 0 })} />
+                {t(row.isEnabled ? '启用' : '停用')}
+              </label>
               <Radio checked={preferred === row} disabled={!row.isEnabled} onChange={() => setRows(rows.map(r => ({ ...r, isDefault: +(r === row) })))} />
               <Space spacing={0}>
                 <Button theme="borderless" size="small" onClick={() => setExpanded(expanded === row.key ? '' : row.key)}>{t(expanded === row.key ? '收起' : '更多')}</Button>
@@ -203,16 +293,8 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
                 </Popconfirm>}
               </Space>
             </div>
-            {[2, 3].includes(values.productType) && <div className="pe-source-action">
-              <Button size="small" theme="borderless" onClick={() => {
-                patch({ supplyTarget: row.key });
-                requestAnimationFrame(() => document.querySelector('[data-field="bindings"]')?.scrollIntoView({ block: 'center' }));
-              }}>{t('配置货源与交付')}</Button>
-              <span className="pe-muted">{row.cardGroupId ? t('本地卡密') : supply.length ?
-                [delivery(supply[0]), !supply[0].skuKey && t('商品默认'), supply.map(b => b.upstreamName || b.displayName).join(' → ')]
-                  .filter(Boolean).join(' · ') : t('未配置货源')}</span>
-            </div>}
             {expanded === row.key && <div className="pe-sku-extra">
+              {hasRoutes && <label>{t('SKU编码')}<Input value={row.skuSn || ''} placeholder={t('自动生成')} onChange={skuSn => update(row, { skuSn })} /></label>}
               {['marketPrice', 'costPrice'].map(key => <label key={key}>{t(labels[key])}
                 <InputNumber min={0} precision={2} value={row[key]} onChange={v => update(row, { [key]: v })} /></label>)}
               <label>{t('规格条码')}<Input value={row.skuTsn || ''} onChange={skuTsn => update(row, { skuTsn })} /></label>
@@ -225,10 +307,47 @@ export default function ProductSkus({ values, patch }: { values: Fields; patch: 
           </div>;
         })}
       </div>
-      <Space wrap>
-        {!groups.length && <Button onClick={() => setRows([...rows, add()])}>{t('+ 添加规格')}</Button>}
-        <span className="pe-muted">{t('仅启用规格参与汇总。已保存的规格可停用，更多设置含条码和成本。')}</span>
-      </Space>
+      {creating && <SourcePicker create values={values} patch={changes=>{resetFilter();patch(changes);}} close={()=>setCreating(false)}/>}
+      {hasRoutes && openSupply !== null && <SupplyDialog values={values} patch={patch}
+        initialTarget={openSupply} close={() => setOpenSupply(null)} />}
+      {!groups.length && <Button onClick={() => setRows([...rows, add()])}>{t('+ 添加规格')}</Button>}
     </>}
+  </div>;
+}
+
+function ChoiceList({ group, reorder, children }: {group:Axis; reorder:(from:number,to:number)=>void; children:React.ReactNode}) {
+  const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:4}}),
+    useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}));
+  const [activeId,setActiveId]=useState('');
+  const item=group.choices.find(c=>c.id===activeId);
+  return <DndContext sensors={sensors} collisionDetection={closestCenter}
+    onDragStart={({active})=>setActiveId(String(active.id))}
+    onDragCancel={()=>setActiveId('')}
+    onDragEnd={({active,over})=>{
+      setActiveId('');
+      const from=group.choices.findIndex(c=>c.id===active.id);
+      const to=group.choices.findIndex(c=>c.id===over?.id);
+      if(from>=0 && to>=0 && from!==to) reorder(from,to);
+    }}>
+    <SortableContext items={group.choices.map(c=>c.id)} strategy={rectSortingStrategy}>{children}</SortableContext>
+    <DragOverlay adjustScale={false} dropAnimation={{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'}}>
+      {item && <div className="pe-choice pe-lifted-choice"><IconHandle size="small"/>
+        {item.meta.attrPic && <img alt="" src={item.meta.attrPicThumb || item.meta.attrPic}/>}
+        <span>{item.value}</span><IconChevronDown size="extra-small"/><IconClose size="extra-small"/>
+      </div>}
+    </DragOverlay>
+  </DndContext>;
+}
+
+function SortableChoice({id,children}:{id:string;children:React.ReactNode}) {
+  const {t}=useI18n();
+  const {setNodeRef,setActivatorNodeRef,attributes,listeners,transform,transition,isDragging}=useSortable({
+    id,transition:{duration:230,easing:'cubic-bezier(.2,.8,.2,1)'}
+  });
+  return <div ref={setNodeRef} className="pe-choice" data-placeholder={isDragging}
+    style={{transform:CSS.Transform.toString(transform),transition}}>
+    <button type="button" ref={setActivatorNodeRef} className="pe-grip" title={t('拖动排序')}
+      {...attributes} {...listeners}><IconHandle size="small"/></button>
+    {children}
   </div>;
 }

@@ -1,22 +1,36 @@
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import type { ReactNode } from 'react';
+import { IconSearch, IconArrowDown, IconArrowUp, IconCloud, IconCreditCard, IconDelete, IconHandle, IconLink, IconRefresh, IconLayers } from '@douyinfe/semi-icons';
 import { readMatrix, specAttributes } from './skuMatrix';
 import { useEffect, useState } from 'react';
-import { Button, Input, InputNumber, Modal, Popconfirm, RadioGroup, Select, Space, Switch, Table, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
-import FulfillmentTemplates, { templateSettings, timings, useTemplates } from './FulfillmentTemplates';
+import { Button, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Toast } from '@douyinfe/semi-ui';
+import { templateSettings, timings, useTemplates } from './fulfillmentTemplateModel';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
-import { bindingFromApi, enabledSkus, newSku, summary, type Fields, type UpstreamBindingRow, type UpstreamPickerProduct } from './productEditorModel';
+import { bindingFromApi, newSku, summary, type Fields, type UpstreamBindingRow, type UpstreamPickerProduct } from './productEditorModel';
 
-const { Text } = Typography;
+
 interface Props {
   values: Fields;
   patch: (changes: Fields) => void;
 }
 
-function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
+export function SourcePicker({ values, patch, close, create = false }: Props & { create?: boolean; close: () => void }) {
   const { t } = useI18n();
-  const [scope, setScope] = useState(values.supplyTarget ? 'sku' : 'product');
-  const [skuKey, setSkuKey] = useState<string>(values.supplyTarget || '');
+  const scope = create ? 'auto' : values.supplyTarget ? 'sku' : 'product';
+  const skuKey = values.supplyTarget || '';
   const [keyword, setKeyword] = useState('');
+  const [source, setSource] = useState(0);
+  const [vendors, setVendors] = useState<{id:number;name:string}[]>([]);
+  useEffect(() => {
+    let live = true;
+    apiGet<{id:number;name:string}[]>('/product/upstream/sources').then(data => {
+      if (live && Array.isArray(data)) setVendors(data);
+    }).catch(() => { /* 商品列表仍可按编号展示 */ });
+    return () => { live = false; };
+  }, []);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [list, setList] = useState<UpstreamPickerProduct[]>([]);
@@ -24,14 +38,14 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  const options = enabledSkus(values);
+  const options: Fields[] = values.skuType === 2 ? values.skuRows : [];
   const multi = scope === 'auto';
   useEffect(() => {
     let live = true;
     setLoading(true);
     setError('');
     const timer = setTimeout(() => {
-      apiGet<any>('/product/upstream/products', { page, pageSize: 8, keyword: keyword.trim() || undefined })
+      apiGet<any>('/product/upstream/products', { page, pageSize: 8, sourceId: source || undefined, keyword: keyword.trim() || undefined })
         .then(data => {
           if (!live) return;
           const rows = data.records || data.list || (Array.isArray(data) ? data : []);
@@ -42,7 +56,7 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
         .finally(() => { if (live) setLoading(false); });
     }, 240);
     return () => { live = false; clearTimeout(timer); };
-  }, [page, keyword, reload, t]);
+  }, [page, keyword, source, reload, t]);
 
   const add = () => {
     const target = options.find(r => r.key === skuKey);
@@ -101,41 +115,42 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
     close();
   };
 
-  return <Modal title={t('链接上游货源')} visible width="min(820px, 96vw)" onCancel={close}
-    onOk={add} okText={t('添加所选') + ' (' + selected.length + ')'}
+  const linked = (item: UpstreamPickerProduct) => !multi && values.bindings.some((b: UpstreamBindingRow) =>
+    !b.removed && b.upstreamProductRef === item.id && b.skuKey === (scope === 'sku' ? skuKey : undefined));
+  return <Modal title={<div className="pe-dialog-title">{t(create ? '按货源新建规格' : '链接上游货源')}{scope === 'sku' && <span>{options.find(r=>r.key===skuKey)?.skuValue || t('当前规格')}</span>}</div>} visible width="min(940px, 96vw)" onCancel={close} maskClosable={false}
+    bodyStyle={{ height:'min(560px, calc(94dvh - 155px))', overflow:'hidden' }}
+    onOk={add} okText={t(create ? '新建规格' : '添加所选') + ' (' + selected.length + ')'}
     okButtonProps={{ disabled: !selected.length || (scope === 'sku' && !skuKey) }}>
     <div className="pe-picker">
-      <RadioGroup value={scope} onChange={event => { setScope(event.target.value); setSelected([]); }}
-        options={[
-          { value: 'product', label: t('商品默认货源') },
-          { value: 'sku', label: t('绑定已有规格'), disabled: !options.length },
-          { value: 'auto', label: t('按货源新建规格'), disabled: values.matrix?.length > 1 },
-        ]} />
-      {scope === 'sku' && <Select filter placeholder={t('选择目标 SKU')} value={skuKey || undefined}
-        optionList={options.map(r => ({ value: r.key, label: r.skuValue || t('未命名规格') }))}
-        onChange={v => setSkuKey(String(v))} />}
-      <Text type="tertiary" size="small">{t(multi ? '可跨页多选，每个货源生成一个规格。添加后请确认名称和售价。'
-        : scope === 'sku' ? '仅为所选规格供货，优先于商品默认货源。' : '未单独绑定的规格共用此货源，不会新建规格。')}</Text>
-      <Input showClear placeholder={t('搜索名称或上游 ID')} value={keyword} onChange={v => { setKeyword(v); setPage(1); }} />
+      <div className="pe-pick-tools">
+        <Select value={source} onChange={v => {setSource(Number(v));setPage(1);}}
+          optionList={[{label:t('全部货源'),value:0}, ...vendors.map(r => ({value:r.id,label:r.name}))]} />
+        <Input prefix={<IconSearch/>} showClear placeholder={t('搜索商品名称或上游 ID')} value={keyword} onChange={v => { setKeyword(v); setPage(1); }} />
+      </div>
+      <div className="pe-pick-list">
       {error && <div role="alert">{error} <Button onClick={() => setReload(n => n + 1)}>{t('重试')}</Button></div>}
       <Table size="small" rowKey="id" dataSource={list} loading={loading}
         pagination={{ currentPage: page, pageSize: 8, total, onPageChange: setPage }}
         columns={[
-          { title: t('货源商品'), render: (_, r: UpstreamPickerProduct) => <div>{r.nameZh || r.name}
-            <div className="pe-muted">#{r.upstreamProductId} · {t('货源')} {r.sourceId}</div></div> },
+          { title: t('货源商品'), render: (_, r: UpstreamPickerProduct) => <div className="pe-pick-name"><b>{r.nameZh || r.name}</b>
+            <div className="pe-muted">{vendors.find(s => s.id === r.sourceId)?.name || t('货源') + ' ' + r.sourceId} · #{r.upstreamProductId}</div></div> },
           { title: t('进货价') + ' (USDT)', dataIndex: 'priceUsdt', width: 138 },
-          { title: t('库存'), dataIndex: 'stock', width: 84 },
+          { title: t('库存'), dataIndex: 'stock', width: 98, render: n => <span className="pe-pick-stock" data-empty={!Number(n)}>{Number(n) || t('缺货')}</span> },
           { title: t('选择'), width: 92, render: (_, r: UpstreamPickerProduct) => {
             const checked = selected.some(s => s.id === r.id);
-            const blocked = r.enabled === false || Number(r.status) === 3;
+            const blocked = linked(r) || r.enabled === false || Number(r.status) === 3;
             return <Button size="small" disabled={blocked || loading} theme={checked ? 'solid' : 'light'}
               onClick={() => setSelected(checked ? selected.filter(s => s.id !== r.id) : [...selected, r])}>
-              {t(blocked ? '不可用' : checked ? '已选择' : '选择')}</Button>;
+              {t(linked(r) ? '已关联' : blocked ? '不可用' : checked ? '已选择' : '选择')}</Button>;
           } },
         ]} />
+      </div>
+      <div className="pe-pick-selected"><b>{t('已选')} {selected.length}</b>
+      {!selected.length && <span className="pe-muted">{t(create ? '每个所选商品将生成一个新规格，请核对名称和售价。' : '可跨页选择多个上游商品')}</span>}
       {!!selected.length && <Space wrap>{selected.map(item =>
         <Tag key={item.id} closable onClose={() => setSelected(selected.filter(s => s.id !== item.id))}>
           {item.nameZh || item.name}</Tag>)}</Space>}
+      {!!selected.length && <Button size="small" theme="borderless" onClick={()=>setSelected([])}>{t('清空')}</Button>}</div>
     </div>
   </Modal>;
 }
@@ -143,6 +158,20 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
 
 let serial = 0;
 type Binding = UpstreamBindingRow;
+
+function SupplyRow({ row, sortable, children }: { row: Binding; sortable: boolean; children: ReactNode }) {
+  const { t } = useI18n();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: row._key, disabled: !sortable, transition: { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' },
+  });
+  return <div ref={setNodeRef} className="pe-route" data-off={!row.enabled} data-placeholder={isDragging}
+    style={{ transform: CSS.Translate.toString(transform), transition }}>
+    {sortable && <button type="button" ref={setActivatorNodeRef} className="pe-grip" {...attributes} {...listeners}
+      title={t('拖动调整优先级')} aria-label={t('拖动调整优先级') + ' ' + (row.upstreamName || row.displayName)}><IconHandle size="small" /></button>}
+    {children}
+  </div>;
+}
+
 
 function settings(row: Binding) {
   const { fulfillmentType, fulfillmentMode, formSchemaText, submitTemplateText, resultMappingText,
@@ -163,10 +192,25 @@ function withStock(values: Fields, changes: Fields) {
   return { ...changes, skuRows, ...(defaults.length ? { productStock: stock(defaults) } : {}) };
 }
 
-export default function ProductSupply({ values, patch }: Props) {
+// 弹窗内只编辑临时数据。取消时放弃更改，确认后再写回商品表单。
+export function SupplyDialog({ values, patch, initialTarget, close }: Props & { initialTarget: string; close: () => void }) {
+  const { t } = useI18n();
+  const [changes, setChanges] = useState<Fields>({});
+  const draft: Fields = { ...values, supplyTarget: initialTarget, ...changes };
+  const sku = draft.skuRows.find((r: Fields) => r.key === draft.supplyTarget);
+  return <Modal visible className="pe-supply-dialog" width="min(880px, 95vw)" maskClosable={false}
+    title={<div className="pe-dialog-title">{t('货源与交付')}
+      <span>{sku ? sku.skuValue || t('当前规格') : t('商品默认')}</span></div>}
+    onCancel={close} cancelText={t('取消')} okText={t('确认配置')}
+    onOk={() => { if (Object.keys(changes).length) patch(changes); close(); }}
+    bodyStyle={{ height: 'min(510px, calc(94dvh - 164px))', overflowY: 'auto', scrollbarGutter: 'stable', overscrollBehavior: 'contain' }}>
+    <ProductSupply values={draft} patch={edits => setChanges(old => ({ ...old, ...edits }))} />
+  </Modal>;
+}
+
+export default function ProductSupply({ values, patch, inline }: Props & { inline?: boolean }) {
   const { t } = useI18n();
   const templates = useTemplates();
-  const [manage, setManage] = useState(false);
   const [picker, setPicker] = useState(false);
   const [groups, setGroups] = useState<Fields[]>([]);
   const [loading, setLoading] = useState(false);
@@ -184,6 +228,12 @@ export default function ProductSupply({ values, patch }: Props) {
   const buff = head?.fulfillmentType === 'buff';
   let schema: Fields = {};
   try { schema = JSON.parse(head?.formSchemaText || '{}') || {}; } catch { /* 历史自定义模板 */ }
+
+  const currentTemplate = templates.rows.find(r => r.id === schema.templateId && r.name === schema.templateName &&
+    JSON.stringify(r.modes || [r.timing]) === JSON.stringify(schema.modes || [schema.timing]) &&
+    JSON.stringify(r.parts) === JSON.stringify(schema.parts) && Number(r.quota) === head?.quotaPerUnit && Number(r.days) === head.linkValidDays &&
+    JSON.stringify(r.labels) === JSON.stringify(schema.fields?.map((f: Fields) => f.label)) &&
+    (!(r.modes || [r.timing]).includes('link') || JSON.stringify(r.channels) === JSON.stringify(schema.channels)));
 
   useEffect(() => {
     if (!card) return;
@@ -228,82 +278,111 @@ export default function ProductSupply({ values, patch }: Props) {
     apply(all.map(b => sorted.includes(b) ? { ...b, sort: sorted.indexOf(b) + 1, changed: true } : b));
   };
 
-  return <div className="pe-supply">
-    <div className="pe-between">
-      <strong>{t('货源与交付')}</strong>
-      <Button theme="borderless" onClick={() => setManage(true)}>{t('管理填单模板')}</Button>
+  const enabled = rows.filter(r => r.enabled);
+  const inherited = key && !enabled.length && all.some(b => !b.skuKey && b.enabled && !b.removed);
+  const [dragging, setDragging] = useState<string>();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const lifted = rows.find(row => row._key === dragging);
+  return <div className={inline ? 'pe-supply pe-supply-inline' : 'pe-supply'}>
+    {inline && <strong>{t('货源与交付')}</strong>}
+    <div className="pe-source-heading">
+      <strong>{t('供货顺序')}</strong>
+      <span>{t('优先使用首选货源，库存不足时依次切换。')}</span>
     </div>
-    {multi && <div className="pe-targets">
-      {[{ key: '', skuValue: t('商品默认') }, ...targets].map((r, i) =>
-        <Button key={r.key} theme={(key || '') === r.key ? 'solid' : 'light'}
-          onClick={() => patch({ supplyTarget: r.key })}>
-          {r.skuValue || t('规格') + ' ' + i} · {all.filter(b => !b.removed && b.enabled && (b.skuKey || '') === r.key).length}
-        </Button>)}
-    </div>}
-    <div className="pe-muted">{t('按排列顺序供货。单个来源库存不足时依次尝试下一个，不拆分。未指定来源的规格使用商品默认设置。')}</div>
     {legacy > 0 && <div className="pe-between">
       <span>{t('原卡券组')} · {groups.find(g => g.groupId === legacy)?.groupName || '#' + legacy}</span>
       {key && !target?.cardGroupId
         ? <Button onClick={() => patch({ supplyTarget: '' })}>{t('前往商品默认设置转换')}</Button>
         : <Button disabled={!groups.some(g => g.groupId === legacy)} onClick={() => addLocal(legacy, true)}>{t('加入货源列表并配置备用')}</Button>}
     </div>}
-    <Space wrap>
-      {card && <Select filter loading={loading} placeholder={t('+ 添加本地卡密组')} style={{ width: 220 }}
-        key={rows.length + '-' + key} disabled={buff || !!legacy}
-        optionList={groups.map(g => ({ label: g.groupName, value: g.groupId, disabled: rows.some(b => b.localGroupId === g.groupId) }))}
-        onSelect={v => addLocal(Number(v))} />}
-      <Button disabled={!!legacy} onClick={() => setPicker(true)}>{t('+ 链接上游货源')}</Button>
-      {card && <Button theme="borderless" onClick={() => setVersion(n => n + 1)}>{t('刷新卡券组')}</Button>}
-    </Space>
+    <div className="pe-routing">
+      <div className="pe-add-source">
+        {card && <Select filter loading={loading} placeholder={t('添加本地卡密组')} prefix={<IconCreditCard />}
+          key={rows.length + '-' + key} disabled={buff || !!legacy}
+          optionList={groups.map(g => ({ label: g.groupName, value: g.groupId, disabled: rows.some(b => b.localGroupId === g.groupId) }))}
+          onSelect={v => addLocal(Number(v))} />}
+        <Button theme="light" icon={<IconLink />} disabled={!!legacy} onClick={() => setPicker(true)}>{t('链接上游货源')}</Button>
+        {card && <Button theme="borderless" type="tertiary" icon={<IconRefresh />} title={t('刷新卡券组')}
+          aria-label={t('刷新卡券组')} loading={loading} onClick={() => setVersion(n => n + 1)} />}
+      </div>
+      {!rows.length && <div className="pe-routing-empty">
+        <IconLayers size="large" />
+        <span>{t(inherited ? '当前使用商品默认货源，添加后将优先使用本规格设置。' :
+          legacy ? '当前使用原卡券组' : '选择上方货源，添加第一个供货渠道')}</span>
+      </div>}
+      <DndContext sensors={sensors} collisionDetection={closestCenter}
+        onDragStart={({ active }) => setDragging(String(active.id))}
+        onDragCancel={() => setDragging(undefined)}
+        onDragEnd={({ active, over }) => {
+          setDragging(undefined);
+          const from = rows.findIndex(row => row._key === active.id);
+          const to = rows.findIndex(row => row._key === over?.id);
+          if (from >= 0 && to >= 0 && from !== to) move(from, to - from);
+        }}>
+      <SortableContext items={rows.map(row => row._key)} strategy={verticalListSortingStrategy}>
+      {rows.map((row, i) => <SupplyRow key={row._key} row={row} sortable={rows.length > 1}>
+        <span className="pe-source-icon" data-local={!!row.localGroupId}>
+          {row.localGroupId ? <IconCreditCard size="large" /> : <IconCloud size="large" />}
+        </span>
+        <div className="pe-source-info">
+          <div><strong title={row.upstreamName || row.displayName}>{row.upstreamName || row.displayName}</strong>
+            <span data-main={enabled[0] === row}>{t(!row.enabled ? '已停用' : enabled[0] === row ? '首选' : '备用')}</span>
+          </div>
+          <div className="pe-muted">{t(row.localGroupId ? '本地卡密' : '上游货源')} · {t('库存')} {row.upstreamStock ?? t('保存后同步')}
+            {!row.localGroupId && row.costPriceUsdt != null && ' · ' + row.costPriceUsdt + ' USDT'}</div>
+        </div>
+        <div className="pe-source-controls">
+          {rows.length > 1 && <>
+            <Button icon={<IconArrowUp />} theme="borderless" type="tertiary" size="small" aria-label={t('上移')} title={t('上移')} disabled={!i} onClick={() => move(i, -1)} />
+            <Button icon={<IconArrowDown />} theme="borderless" type="tertiary" size="small" aria-label={t('下移')} title={t('下移')} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
+          </>}
+          <Switch size="small" aria-label={t('启用货源')} checked={row.enabled} onChange={enabled => apply(all.map(b => b === row ? { ...b, enabled, changed: true } : b))} />
+          <Popconfirm title={t('解除该来源？规格将保留。')} onConfirm={() => apply(row.id ?
+            all.map(b => b === row ? { ...b, changed: true, removed: true } : b) : all.filter(b => b !== row))}>
+            <Button size="small" type="tertiary" theme="borderless" title={t('移除货源')} aria-label={t('移除货源')} icon={<IconDelete />} />
+          </Popconfirm>
+        </div>
+      </SupplyRow>)}
+      </SortableContext>
+      <DragOverlay adjustScale={false} dropAnimation={{duration: 190, easing: 'cubic-bezier(.2,.8,.2,1)'}}>
+        {lifted && <div className="pe-route pe-lifted" aria-hidden="true">
+          <IconHandle size="small" />
+          <span className="pe-source-icon" data-local={!!lifted.localGroupId}>
+            {lifted.localGroupId ? <IconCreditCard size="large" /> : <IconCloud size="large" />}
+          </span>
+          <div className="pe-source-info"><strong>{lifted.upstreamName || lifted.displayName}</strong>
+            <div className="pe-muted">{t(lifted.localGroupId ? '本地卡密' : '上游货源')} · {t('库存')} {lifted.upstreamStock ?? '—'}</div>
+          </div>
+        </div>}
+      </DragOverlay>
+      </DndContext>
+    </div>
     {error && <span className="pe-error">{error}</span>}
-    {rows.map((row, i) => <div key={row._key} className="pe-route">
-      <span>{i + 1}</span>
-      <Tag color={row.localGroupId ? 'green' : 'blue'}>{t(row.localGroupId ? '本地卡密' : '上游货源')}</Tag>
-      <div><strong>{row.upstreamName || row.displayName}</strong>
-        <div className="pe-muted">{t('库存')} {row.upstreamStock ?? t('保存后同步')}
-          {!row.localGroupId && ' · ' + (row.costPriceUsdt ?? '—') + ' USDT'}</div></div>
-      <Switch size="small" checked={row.enabled} onChange={enabled => apply(all.map(b => b === row ? { ...b, enabled, changed: true } : b))} />
-      <Space spacing={0}>
-        <Button size="small" theme="borderless" disabled={i === 0} onClick={() => move(i, -1)}>{t('上移')}</Button>
-        <Button size="small" theme="borderless" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>{t('下移')}</Button>
-        <Popconfirm title={t('解除该来源？规格将保留。')} onConfirm={() => apply(row.id ?
-          all.map(b => b === row ? { ...b, changed: true, removed: true } : b) : all.filter(b => b !== row))}>
-          <Button size="small" type="danger" theme="borderless">{t('移除')}</Button>
-        </Popconfirm>
-      </Space>
-    </div>)}
-    {head && <>
-      <Space wrap>
-        <strong>{t('交付方式')}</strong>
-        <Select style={{ width: 245 }} filter value={buff ? schema.templateId || -1 : 0}
+    <div className="pe-delivery-title"><strong>{t('交付方式')}</strong></div>
+    {!head ? <span className="pe-muted">{t(inherited ? '交付方式随商品默认货源生效' : '添加货源后可设置交付方式')}</span> : <>
+      <div className="pe-delivery-mode">
+        <Select className="pe-method-picker" filter loading={templates.loading}
+          value={buff ? currentTemplate?.id ?? -1 : 0} disabled={rows.some(b => b.localGroupId)}
           optionList={[
             { label: t('自动发卡'), value: 0 },
-            ...(buff && !templates.rows.some(r => r.id === schema.templateId && r.id) ?
-              [{ label: schema.templateName || t('原自定义填单'), value: schema.templateId || -1, disabled: true }] : []),
-            ...templates.rows.map(r => ({ value: r.id!, label: r.name + ' · ' + t(timings[r.timing]), disabled: rows.some(b => b.localGroupId) })),
+            ...(buff && !currentTemplate ? [{ label: (schema.templateName || t('原自定义填单')) + ' · ' + t('当前配置'), value: -1, disabled: true }] : []),
+            ...templates.rows.map(r => ({ value: r.id!, label: r.name + ' · ' + (r.modes||[r.timing]).map(k=>t(timings[k])).join(' / ') })),
           ]}
           onChange={id => {
             const template = templates.rows.find(row => row.id === id);
-            configure(template ? templateSettings(template) : { fulfillmentType: 'stock', fulfillmentMode: 'immediate', formSchemaText: '' });
+            if (template) configure(templateSettings(template));
+            else if (id === 0) configure({ fulfillmentType: 'stock', fulfillmentMode: 'immediate', formSchemaText: '' });
           }} />
-        {buff && <>{t('每件额度')}<InputNumber min={1} precision={0} value={head.quotaPerUnit}
-          onChange={v => configure({ quotaPerUnit: Number(v) })} /></>}
-      </Space>
-      {buff && <div className="pe-muted">
-        {t(timings[schema.timing as keyof typeof timings] || (head.fulfillmentMode === 'link' ? '付款后填写' : '付款前填写'))}
+      </div>
+      {buff ? <div className="pe-muted">
+        {schema.modes?.map((k:keyof typeof timings)=>t(timings[k])).join(' / ') || t(timings[schema.timing as keyof typeof timings] || (head.fulfillmentMode === 'link' ? '付款后填写' : '付款前填写'))}
         {' · '}{schema.fields?.map((field: Fields) => field.label).join(' / ')}
-        {schema.fixedQuantity && ' · ' + t('额度自动填写')}
-      </div>}
-      {buff && !schema.fixedQuantity && <details>
-        <summary>{t('原自定义配置')}</summary>
-        {(['formSchemaText', 'submitTemplateText', 'resultMappingText'] as const).map(k =>
-          <label key={k}>{k}<TextArea rows={4} value={head[k]} onChange={value => configure({ [k]: value })} /></label>)}
-      </details>}
+        {' · '}{t('每件额度')} {head.quotaPerUnit}
+      </div> : <span className="pe-muted">{t(rows.some(r => r.localGroupId) ? '本地卡密组仅支持自动发卡。' :
+        templates.rows.length || templates.loading ? '需要买家提供信息时，请选择填单模板。' : '请先在「商城 → 商品对接 → 填单模板」中新建模板。')}</span>}
       {templates.error && <div className="pe-error">{templates.error} <Button onClick={templates.reload}>{t('重试')}</Button></div>}
     </>}
     {picker && <SourcePicker values={{ ...values, supplyTarget: key }} patch={patch} close={() => setPicker(false)} />}
-    {manage && <Modal visible width="min(760px,96vw)" onCancel={() => setManage(false)} footer={null}>
-      <FulfillmentTemplates onSaved={templates.reload} />
-    </Modal>}
   </div>;
 }

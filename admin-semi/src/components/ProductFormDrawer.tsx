@@ -262,13 +262,15 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
 
   section('price', hasSupply(v) ? '规格与交付' : '规格与价格', <>
     {(![7, 8].includes(type) || v.skuRows.length > 0) && field('sku', '', <ProductSkus values={v} patch={patch} />, 3)}
-    {single && <>
+    {single && <div className="pe-span-3 pe-single-prices">
       {number('productPrice', '销售价', 2, !!v.isInquiry)}
       {number('marketPrice', '市场价', 2, !!v.isInquiry)}
       {number('costPrice', '成本价', 2)}
       {![3, 5, 6].includes(type) && number('productStock', '库存')}
-    </>}
-    {hasSupply(v) && field('bindings', '', <ProductSupply values={v} patch={patch} />, 3)}
+      {hasSupply(v) && field('bindings', '', <ProductSupply values={v} patch={patch} inline />, 3)}
+    </div>}
+    {!single && hasSupply(v) && errors.bindings && field('bindings', '', null, 3)}
+    <div className="pe-span-3 pe-purchase">
     {number('minBuyCount', '起售量', 0, false, '0 或 1 表示不限')}
     {number('limitNumber', '限购数量', 0, false, '0 表示不限')}
     {field('priceMode', '', <Space wrap spacing={24}>
@@ -277,6 +279,7 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
       {type === 1 && !!v.isWeighing && <Select value={v.weighUnitGrams} onChange={n => set('weighUnitGrams', n)}
         optionList={Array.from(new Set([500, 1000, 250, 100, v.weighUnitGrams])).map(n => ({ value: n, label: t('每') + ' ' + n + ' g' }))} />}
     </Space>, 3)}
+    </div>
     {field('parameters', '商品参数', <>
       {parameters.map((p, i) => <div key={i} className="pe-param">
         {['attrName', 'attrValue'].map((key, index) => <Input key={key} value={p[key]} placeholder={t(index ? '参数值' : '参数名')}

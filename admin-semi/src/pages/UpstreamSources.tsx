@@ -1,4 +1,3 @@
-import FulfillmentTemplates from '../components/FulfillmentTemplates';
 // 我方新增（Shop Bot 上游货源）：后台填 Base URL + Key 拉 Shop Bot 上游全部产品成货源表。
 // 三区：货源设置 / 货源表 / 采购日志，走 /product/upstream/* 接口（后端线同步实现）。
 // 三区全部走框架 ListPage：宽度/分页/卡容器/筛选区一律由框架出，本页不写任何自有宽度数值——
@@ -445,7 +444,6 @@ export default function UpstreamSources() {
 
   return (
     <div style={{ display: 'grid', gap: 28, minWidth: 0 }}>
-      <FulfillmentTemplates />
       {/* ===== 货源设置 ===== */}
       <section style={{ minWidth: 0 }}>
         <Title heading={5} style={{ marginBottom: 12 }}>

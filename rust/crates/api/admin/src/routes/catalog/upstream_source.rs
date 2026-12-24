@@ -41,7 +41,9 @@ use nextrade_security::web::{ok, ApiResult};
 use crate::AdminState;
 
 /// 本域路由（去掉 `/adminapi` 前缀）。
-const ROUTE_TABLE: [(&str, &str, &str); 18] = [
+const ROUTE_TABLE: [(&str, &str, &str); 20] = [
+    ("GET","/product/upstream/template/records","UpstreamSourceController.records"),
+    ("POST","/product/upstream/template/correct","UpstreamSourceController.correct"),
     ("GET", "/product/upstream/templates", "UpstreamSourceController.templates"),
     ("POST", "/product/upstream/template/save", "UpstreamSourceController.saveTemplate"),
     ("POST", "/product/upstream/template/del", "UpstreamSourceController.deleteTemplate"),
@@ -88,6 +90,8 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
     Router::new()
         .route("/product/upstream/templates", get(templates))
+        .route("/product/upstream/template/records", get(records))
+        .route("/product/upstream/template/correct", post(correct))
         .route("/product/upstream/template/save", post(save_template))
         .route("/product/upstream/template/del", post(delete_template))
         .route("/product/upstream/sources", get(sources))
@@ -229,4 +233,13 @@ async fn save_template(State(state): State<AdminState>, Extension(auth): Extensi
 
 async fn delete_template(State(state): State<AdminState>, Extension(auth): Extension<AuthUser>, Json(dto): Json<IdDTO>) -> ApiResult<()> {
     ok(state.repos.catalog.upstream_source.delete_template(auth.scoped_shop_id().unwrap_or(0), dto.id).await?)
+}
+
+async fn records(State(state): State<AdminState>, Extension(auth): Extension<AuthUser>,Query(q):Query<std::collections::HashMap<String,i32>>) -> ApiResult<Vec<Value>> {
+    ok(state.repos.catalog.upstream_source.form_records(auth.scoped_shop_id(),q.get("before").copied().unwrap_or_default()).await?)
+}
+async fn correct(State(state): State<AdminState>, Extension(auth): Extension<AuthUser>,Json(dto):Json<Value>) -> ApiResult<bool> {
+    let id=dto["logId"].as_i64().and_then(|v|i32::try_from(v).ok()).unwrap_or_default();
+    state.catalog.upstream_source.correct_form(id,auth.scoped_shop_id(),auth.id,&dto).await?;
+    ok(true)
 }
