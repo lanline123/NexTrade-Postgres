@@ -15,6 +15,7 @@ const keyOf = (type: string, url: string) => `${type}@${url}`;
 
 /** 组件库悬停提示与属性面板共用，模块自己的说明优先。 */
 const moduleHints: Record<string, string> = {
+    goodsShowcase: "左上大卡轮播搭配四张商品小卡，支持独立链接和可隐藏的省钱卡横幅。",
     imageAd: "添加广告图片，为每张图片设置跳转链接。",
     imageAd2: "选择轮播模板，设置图片和指示器样式。",
     imageSquareAd: "选择拼图布局，分别设置各区域的图片。",

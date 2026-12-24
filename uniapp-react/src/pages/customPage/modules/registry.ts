@@ -112,6 +112,7 @@ imageSquareAd: lazyModule(() => import(/* webpackChunkName: "mod-imageSquareAd" 
 imageHotarea: lazyModule(() => import(/* webpackChunkName: "mod-imageHotarea" */ "./imageHotarea/index")),
 product: lazyModule(() => import(/* webpackChunkName: "mod-product" */ "./product/index")),
 product2: lazyModule(() => import(/* webpackChunkName: "mod-product2" */ "./product2/index")),
+goodsShowcase: lazyModule(() => import(/* webpackChunkName: "mod-goodsShowcase" */ "./goodsShowcase/index")),
 productA2: advancedModule("productA2", () => import(/* webpackChunkName: "mod-productA2" */ "./productA2/index")),
 productA1: advancedModule("productA1", () => import(/* webpackChunkName: "mod-productA1" */ "./productA1/index")),
 banner: advancedModule("banner", () => import(/* webpackChunkName: "mod-banner" */ "./banner/index")),

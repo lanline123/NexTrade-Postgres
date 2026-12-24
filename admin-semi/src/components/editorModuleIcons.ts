@@ -95,6 +95,7 @@ export const MODULE_ICONPARK: Record<string, IconParkIcon> = {
     product2: ShoppingBagOne,
     productA1: Commodity,
     productA2: Commodity,
+    goodsShowcase: GridNine,
     productDetailA1: Commodity,
     productDetailA2: Commodity,
     productDetailA3: Commodity,

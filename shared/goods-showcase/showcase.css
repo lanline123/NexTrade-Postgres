@@ -1,0 +1,19 @@
+.gw-showcase { container-type: inline-size; padding: 3%; background: #fff; color: #151517; text-align: left; line-height: 1.45; }
+.gw-showcase .gw-heading { display: flex; justify-content: space-between; align-items: center; font-size: 4.6cqw; font-weight: 600; margin-bottom: 3.2cqw; overflow-wrap: anywhere; }
+.gw-showcase .gw-more { flex: none; font-weight: 400; color: #818181; font-size: 3.5cqw; }
+.gw-showcase .gw-banner { display: block; width: 100%; height: auto; }
+.gw-showcase .gw-banner + .gw-grid { margin-top: 1.5cqw; }
+.gw-showcase .gw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 28cqw; gap: 1.6cqw; }
+.gw-showcase .gw-hero, .gw-showcase .gw-grid > .gw-card { background: linear-gradient(145deg, #f2f3f8, #f7f8fa); border-radius: 2.4cqw; overflow: hidden; }
+.gw-showcase .gw-hero { grid-row: span 2; min-width: 0; }
+.gw-showcase .gw-card { display: flex; align-items: center; justify-content: space-between; height: 100%; box-sizing: border-box; padding: 2.8cqw; gap: 1cqw; }
+.gw-showcase .gw-copy { min-width: 0; max-width: 100%; }
+.gw-showcase .gw-name, .gw-showcase .gw-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gw-showcase .gw-name { font-size: 3.35cqw; font-weight: 600; }
+.gw-showcase .gw-desc { font-size: 2.9cqw; color: #919297; margin-top: .65cqw; }
+.gw-showcase .gw-action { font-size: 2.85cqw; margin-top: .55cqw; }
+.gw-showcase .gw-image { display: block; object-fit: contain; flex: none; width: 14cqw; height: 17cqw; }
+.gw-showcase .gw-hero .gw-card { flex-direction: column; text-align: center; padding: 5.5cqw 2cqw 6cqw; }
+.gw-showcase .gw-hero .gw-name { font-size: 3.95cqw; }
+.gw-showcase .gw-hero .gw-image { width: 36cqw; height: 26cqw; }
+.gw-showcase .gw-empty { display: grid; place-items: center; color: #9299a5; background: #e9ebf1; border-radius: 1.5cqw; font-size: 2.8cqw; }
