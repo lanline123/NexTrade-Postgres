@@ -94,7 +94,7 @@ export default function LinkPicker({
     try {
       let result: any = null;
       if (active === 'product') {
-        result = await apiGet<any>('/product/product/list', { keyword: keyword || undefined, page: 1, size: 60, productType: 1 });
+        result = await apiGet<any>('/product/product/list', { keyword: keyword || undefined, page: 1, size: 60 });
       } else if (active === 'category') {
         result = await apiGet<any[]>('/product/category/getAllCategory');
       } else if (active === 'brand') {

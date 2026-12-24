@@ -1,3 +1,7 @@
+## 2026-12-24 选择链接抽屉商品不限类型【我方新增限制去除】
+
+- 用户报：选择链接右侧抽屉「商品详情页」只有一个商品。根因 LinkPicker 请求 /product/product/list 写死 productType: 1（普通商品），卡密/虚拟等类型商品被过滤（生产库 3 件中 2 件卡密被挡）。删掉该参数，全部类型商品可链接；同类 sweep：PcDecorateEditor 现行版已无此限制，SupplyChainSupplierPages 货源绑商品限普通商品为有意保留，ProductFormDrawer/H5 specification 的 productType: 1 为默认值非过滤。
+
 ## 2026-12-24 编辑图片弹窗固定高度【我方新增口径调整】
 
 - 用户报：编辑器「编辑图片」弹窗高度随图片变化跳动，编辑时难受，要求固定一个合适的高度。排查两处同名弹窗：H5 AdPictureDialog 预览图高 clamp(100px,22vh,200px) 随视口变、有无图与相册条出现也变高；PC/H5 共用 PicItemEditModal 随模块字段数变高。
