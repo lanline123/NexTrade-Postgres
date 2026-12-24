@@ -10,6 +10,7 @@ pub mod e_card;
 pub mod e_card_group;
 pub mod exchange;
 pub mod price_inquiry;
+mod card_promotion;
 pub mod product;
 pub mod product_delivery;
 pub mod product_batch;

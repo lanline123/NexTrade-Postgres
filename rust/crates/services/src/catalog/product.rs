@@ -97,6 +97,11 @@ impl ProductService {
         for s in skus {
             by_product.entry(s.product_id).or_default().push(s);
         }
+        let mut promotions = if query.include_card_promotions == Some(true) {
+            super::card_promotion::load(&self.repos, &products).await
+        } else {
+            Default::default()
+        };
         let list = products
             .into_iter()
             .map(|p| {
@@ -104,6 +109,7 @@ impl ProductService {
                 let list = by_product.get(&p.product_id).map_or(empty, Vec::as_slice);
                 let summary = inquiry_summary(&p, list);
                 let mut vo = to_vo(p);
+                vo.card_promotion = promotions.remove(&vo.product_id);
                 vo.inquiry_state = summary.state.to_string();
                 vo.min_priced_price = summary.min_priced_price;
                 vo
@@ -292,6 +298,11 @@ fn to_vo(p: Product) -> ProductVO {
     // 先于字段搬移计算询价派生（无 SKU 口径；list/detail 会按启用 SKU 覆盖）
     let inquiry_default = inquiry_summary(&p, &[]);
     ProductVO {
+        card_promotion: None,
+        product_brief: p.product_brief,
+        is_best: p.is_best,
+        is_hot: p.is_hot,
+        is_new: p.is_new,
         product_id: p.product_id,
         product_name: p.product_name,
         product_sn: p.product_sn,

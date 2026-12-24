@@ -473,6 +473,11 @@ fn to_category_vo(c: &Category) -> SearchCategoryVO {
 /// 商品实体 → 前台列表 VO（与 `catalog/product.rs` 的 `to_vo` 同构）。
 fn to_product_vo(p: &Product) -> ProductVO {
     ProductVO {
+        card_promotion: None,
+        product_brief: p.product_brief.clone(),
+        is_best: p.is_best,
+        is_hot: p.is_hot,
+        is_new: p.is_new,
         product_id: p.product_id,
         product_name: p.product_name.clone(),
         product_sn: p.product_sn.clone(),

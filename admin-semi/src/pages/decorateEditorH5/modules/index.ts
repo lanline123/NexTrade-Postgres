@@ -59,6 +59,7 @@ import "./pro/limitedSpecial";
 import "./pro/mixedProductDisplay";
 import "./pro/newcomerCombo";
 import "./pro/productA1";
+import "./pro/productA2";
 import "./pro/productCarousel";
 import "./pro/productGrouping";
 import "./pro/productSlide";

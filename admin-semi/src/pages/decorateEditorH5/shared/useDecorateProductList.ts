@@ -38,7 +38,7 @@ const sortRecordsByIds = (
     return sorted;
 };
 
-export function useDecorateProductList(products: Record<string, any> | undefined | null): DecorateProductItem[] {
+export function useDecorateProductList(products: Record<string, any> | undefined | null, includeCardPromotions = false): DecorateProductItem[] {
     const [productList, setProductList] = useState<DecorateProductItem[]>([]);
     const productsKey = useMemo(() => JSON.stringify(products ?? null), [products]);
 
@@ -50,6 +50,7 @@ export function useDecorateProductList(products: Record<string, any> | undefined
                 return;
             }
             const param: Record<string, any> = {};
+            if (includeCardPromotions) param.includeCardPromotions = "true";
             const type = Number(products.productSelectType || 0);
             if (!type) {
                 if (alive) setProductList([]);
@@ -109,7 +110,7 @@ export function useDecorateProductList(products: Record<string, any> | undefined
         return () => {
             alive = false;
         };
-    }, [productsKey]);
+    }, [productsKey, includeCardPromotions]);
 
     return productList;
 }

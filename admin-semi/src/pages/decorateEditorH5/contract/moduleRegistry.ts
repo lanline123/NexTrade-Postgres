@@ -24,6 +24,7 @@ const moduleHints: Record<string, string> = {
     imageNav: "设置导航图标、文字与跳转链接。",
     titleAd: "编辑标题文字和显示样式。",
     product: "选择展示商品，设置商品卡片和购买按钮。",
+    productA2: "双列好物卡片，支持首图、瀑布流和智能推荐排序。",
     product2: "选择展示商品并调整商品列表样式。",
     searchBar: "设置商品搜索入口的提示文字与外观。",
     searchBar2: "调整商品搜索框的显示效果。",

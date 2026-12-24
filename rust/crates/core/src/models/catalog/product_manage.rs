@@ -34,6 +34,7 @@ use crate::types::PageQuery;
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AdminProductListQuery {
+    pub include_card_promotions: Option<bool>,
     /// 关键词（匹配 `product_name` / `keywords` / `product_sn` / `product_tsn`）
     pub keyword: Option<String>,
     /// 页码，从 1 开始
@@ -464,6 +465,8 @@ pub struct ServicesVO {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProductListItemVO {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_promotion: Option<super::product::CardPromotion>,
     pub category_id: i32,
     pub brand_id: i32,
     pub product_tsn: Option<String>,

@@ -11,7 +11,7 @@ interface Source {
 
 const validId = (id: number) => Number.isSafeInteger(id) && id > 0;
 
-export function useModuleProducts(source: Source | null | undefined, shopId: number) {
+export function useModuleProducts(source: Source | null | undefined, shopId: number, includeCardPromotions = false) {
     const [list, setList] = useState<any[]>([]);
     const type = Number(source?.productSelectType ?? 1);
     const raw = source?.productIds;
@@ -31,6 +31,7 @@ export function useModuleProducts(source: Source | null | undefined, shopId: num
         else if (type !== 4) return;
         if (validId(size)) params.size = size;
         if (shopId > 0) params.shopId = shopId;
+        if (includeCardPromotions) params.includeCardPromotions = "true";
 
         // An earlier source may finish after the editor has already switched to a different one.
         let cancelled = false;
@@ -40,7 +41,7 @@ export function useModuleProducts(source: Source | null | undefined, shopId: num
             if (!cancelled) setList([]);
         });
         return () => { cancelled = true; };
-    }, [type, ids, categoryId, introType, size, shopId]);
+    }, [type, ids, categoryId, introType, size, shopId, includeCardPromotions]);
 
     return list;
 }

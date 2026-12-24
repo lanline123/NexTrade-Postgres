@@ -12,7 +12,7 @@ import EditorEmptyShell from "./EditorEmptyShell";
 import "./DecorateModules.scss";
 
 /** 与 shopModules.tsx 的 SHOP_ID_MODULE_TYPES 保持一致（原版店铺页分发口径：这些模块带 shopId） */
-const SHOP_ID_MODULE_TYPES = new Set(["coupon", "product", "product2", "productA1", "limitedSpecial", "productSlide", "productCarousel", "comboSuggestions", "countdown", "groupSliding", "mixedProductDisplay", "newcomerCombo", "productGrouping", "specialOffer", "storeOrderCard", "shopInfo", "storeNav"]);
+const SHOP_ID_MODULE_TYPES = new Set(["coupon", "product", "product2", "productA1", "productA2", "limitedSpecial", "productSlide", "productCarousel", "comboSuggestions", "countdown", "groupSliding", "mixedProductDisplay", "newcomerCombo", "productGrouping", "specialOffer", "storeOrderCard", "shopInfo", "storeNav"]);
 
 interface CatNavData {
     id: number;

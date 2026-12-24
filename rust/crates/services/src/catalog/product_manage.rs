@@ -223,6 +223,12 @@ impl ProductManageService {
             Err(e) => tracing::warn!("批发首价回填失败（已忽略）: err={e}"),
         }
 
+        if q.include_card_promotions == Some(true) {
+            let mut promotions = super::card_promotion::load(&self.repos, &rows).await;
+            for item in &mut list {
+                item.card_promotion = promotions.remove(&item.product_id);
+            }
+        }
         Ok(PageResult::new(total, list, &page))
     }
 
@@ -2603,6 +2609,7 @@ fn to_list_item(
 ) -> ProductListItemVO {
     let sku_vo: Vec<ProductSkuVO> = skus.iter().map(to_sku_vo).collect();
     ProductListItemVO {
+        card_promotion: None,
         category_id: p.category_id,
         brand_id: p.brand_id,
         product_tsn: p.product_tsn.clone(),

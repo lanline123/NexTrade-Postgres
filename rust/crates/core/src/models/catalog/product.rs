@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProductListQuery {
+    pub include_card_promotions: Option<bool>,
     /// 关键词（商品名/编号）
     pub keyword: Option<String>,
     pub category_id: Option<i32>,
@@ -49,10 +50,29 @@ pub struct ProductListQuery {
     pub only_gift_card_product: Option<i32>,
 }
 
+/// 商品卡仅展示公开活动，不代表用户已领券。
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardPromotion {
+    pub coupon: Option<String>,
+    pub gift: bool,
+    pub discount: bool,
+}
+
 /// 商品列表 VO（含原 Java `@TableField(exist = false)` 的门店扩展字段）。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProductVO {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_promotion: Option<super::product::CardPromotion>,
+    #[serde(default)]
+    pub product_brief: String,
+    #[serde(default)]
+    pub is_best: i32,
+    #[serde(default)]
+    pub is_hot: i32,
+    #[serde(default)]
+    pub is_new: i32,
     pub product_id: i32,
     pub product_name: String,
     pub product_sn: String,

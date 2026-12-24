@@ -216,6 +216,25 @@ impl CouponRepository {
         Ok((total.0.max(0) as u64, rows))
     }
 
+    /// 按本页店铺批量读取公开券，排除专享、未生效和领完的券。
+    pub async fn card_coupons(&self, shops: &[i32], now: i64) -> Result<Vec<Coupon>> {
+        let sql = format!(
+            "SELECT {COUPON_COLUMNS} FROM coupon c
+             WHERE c.is_delete = 0 AND c.is_show = 1 AND c.enabled_click_get = 1
+               AND c.is_new_user = 0 AND COALESCE(c.shop_id, 0) = ANY($1)
+               AND ((c.send_type = 0 AND c.use_day > 0 AND c.delay_day = 0)
+                 OR (c.send_type = 1 AND c.use_start_date <= $2 AND c.use_end_date >= $2))
+               AND (c.send_num = 0 OR c.send_num > (SELECT COUNT(*) FROM user_coupon u WHERE u.coupon_id = c.coupon_id))
+             ORDER BY c.add_time DESC NULLS LAST, c.coupon_id DESC"
+        );
+        sqlx::query_as::<_, Coupon>(&sql)
+            .bind(shops)
+            .bind(now)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_err)
+    }
+
     /// 统计某券的已领取（已发放）总量。
     pub async fn count_issued(&self, coupon_id: i32) -> Result<i64> {
         let (n,): (i64,) =
