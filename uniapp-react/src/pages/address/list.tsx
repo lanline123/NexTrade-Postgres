@@ -325,7 +325,7 @@ export default function AddressList() {
 
     return (
         <TigLayout title={t("收货地址")} needSafeBottom={false}>
-            <View className="shipping-address-list">
+            <View className="shipping-address-list shipping-page-main">
                 {displayAddressList.map(renderAddress)}
                 {unavailableAddressList.length > 0 && <View className="unavailable-title">{t("以下地址已超出配送范围")}</View>}
                 {unavailableAddressList.map(renderAddress)}

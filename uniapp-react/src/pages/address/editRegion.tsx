@@ -925,7 +925,7 @@ export default function EditRegion() {
     if (detailState !== "ready") {
         return (
             <TigLayout title={t("编辑地址")}>
-                <View className="address-edit-main">
+                <View className="address-edit-main shipping-page-main">
                     <View className="shipping-more" onClick={() => {
                         if (detailState === "error") void __getAddressData();
                     }}>
@@ -952,7 +952,7 @@ export default function EditRegion() {
                     ) : undefined
                 }
             >
-                <View className="address-edit-main">
+                <View className="address-edit-main shipping-page-main">
                     <View className="address-edit-content" data-form-rev="dzIyODJ6bHU">
                         {/* 【批次D】微信收货地址导入入口：仅小程序端渲染，H5 不出现 */}
                         {process.env.TARO_ENV === "weapp" && (
