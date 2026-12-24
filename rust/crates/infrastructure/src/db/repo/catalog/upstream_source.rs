@@ -12,7 +12,7 @@
 use sqlx::{PgPool, Postgres, QueryBuilder};
 
 use nextrade_core::models::catalog::upstream_source::{
-    ProductSourceBinding, UpstreamFulfillmentLink, UpstreamFulfillmentSubmission, UpstreamOrderLog,
+    OrderLogQuery, ProductSourceBinding, UpstreamFulfillmentLink, UpstreamFulfillmentSubmission, UpstreamOrderLog,
     UpstreamProduct, UpstreamSource,
 };
 use nextrade_core::{Error, Result};
@@ -850,16 +850,28 @@ impl UpstreamSourceRepository {
 
     pub async fn list_logs_admin(
         &self,
-        status: Option<&str>,
+        query: &OrderLogQuery,
         limit: i64,
         offset: i64,
     ) -> Result<(u64, Vec<UpstreamOrderLog>)> {
+        let apply_filters = |qb: &mut QueryBuilder<'_, Postgres>| {
+            if let Some(status) = query.status.as_deref().filter(|s| !s.is_empty()) {
+                qb.push(" AND status = ").push_bind(status.to_owned());
+            }
+            if let Some(id) = query.source_id.filter(|id| *id > 0) {
+                qb.push(" AND source_id = ").push_bind(id);
+            }
+            if let Some(keyword) = query.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                qb.push(" AND (strpos(lower(local_order_sn), lower(")
+                    .push_bind(keyword.to_owned())
+                    .push(")) > 0 OR strpos(lower(batch_id), lower(")
+                    .push_bind(keyword.to_owned())
+                    .push(")) > 0)");
+            }
+        };
         let mut qb: QueryBuilder<'_, Postgres> =
             QueryBuilder::new("SELECT COUNT(*) FROM upstream_order_log WHERE 1=1");
-        if let Some(s) = status {
-            qb.push(" AND status = ");
-            qb.push_bind(s.to_string());
-        }
+        apply_filters(&mut qb);
         let total: (i64,) = qb
             .build_query_as()
             .fetch_one(&self.pool)
@@ -868,10 +880,7 @@ impl UpstreamSourceRepository {
         let mut qb: QueryBuilder<'_, Postgres> = QueryBuilder::new(format!(
             "SELECT {LOG_COLS} FROM upstream_order_log WHERE 1=1"
         ));
-        if let Some(s) = status {
-            qb.push(" AND status = ");
-            qb.push_bind(s.to_string());
-        }
+        apply_filters(&mut qb);
         qb.push(" ORDER BY id DESC LIMIT ");
         qb.push_bind(limit.max(1));
         qb.push(" OFFSET ");

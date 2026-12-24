@@ -407,6 +407,8 @@ pub struct BindingVO {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OrderLogQuery {
+    pub source_id: Option<i32>,
+    pub keyword: Option<String>,
     pub status: Option<String>,
     pub page: Option<u64>,
     /// 每页条数：框架 ListPage 统一发 size，按仓内标准写法（brand/category/comment 先例）加别名。
@@ -417,6 +419,7 @@ pub struct OrderLogQuery {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrderLogVO {
+    pub source_id: i32,
     pub id: i32,
     pub local_order_id: i32,
     pub local_order_sn: String,

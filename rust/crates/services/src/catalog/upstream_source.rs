@@ -2217,10 +2217,11 @@ impl UpstreamSourceService {
             page_size: q.page_size.unwrap_or(20).min(200),
         };
         let (limit, offset) = page.limit_offset();
-        let (total, rows) = self.repo().list_logs_admin(q.status.as_deref(), limit, offset).await?;
+        let (total, rows) = self.repo().list_logs_admin(q, limit, offset).await?;
         let list = rows
             .iter()
             .map(|log| OrderLogVO {
+                source_id: log.source_id,
                 id: log.id,
                 local_order_id: log.local_order_id,
                 local_order_sn: log.local_order_sn.clone(),

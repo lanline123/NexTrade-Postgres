@@ -1,11 +1,4 @@
-// 我方新增（Shop Bot 上游货源）：后台填 Base URL + Key 拉 Shop Bot 上游全部产品成货源表。
-// 三区：货源设置 / 货源表 / 采购日志，走 /product/upstream/* 接口（后端线同步实现）。
-// 三区全部走框架 ListPage：宽度/分页/卡容器/筛选区一律由框架出，本页不写任何自有宽度数值——
-// ListPage 按列宽总和与卡片实测宽度比较，超宽才在卡内横滚，否则表格撑满卡片。
-// 契约归一（数据源处）：两分页接口返回的 PageResult 序列化同时输出 records 与 list，
-// ListPage 读 records/total 直接兼容；分页参数按仓内标准写法（brand/category/comment 先例）
-// 在后端查询结构体给 pageSize 加 alias = "size"，接框架统一发的 size 参数。
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Button,
   Input,
@@ -14,19 +7,31 @@ import {
   Popconfirm,
   Space,
   Switch,
-  Tag,
+  Table,
+  Select,
+  Popover,
   TextArea,
   Toast,
-  Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
-import ListPage from '../framework/ListPage';
-import type { ColumnConfig } from '../framework/types';
+import {
+  IconServer,
+  IconBox,
+  IconHistory,
+  IconSearch,
+  IconMore,
+  IconRefresh,
+  IconPlus,
+  IconCloud,
+  IconAlertTriangle,
+  IconChevronRight,
+} from '@douyinfe/semi-icons';
+import './UpstreamSources.css';
 import { dateTimeValue } from '../utils/format';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /* ---------------- 类型 ---------------- */
 
@@ -54,7 +59,7 @@ interface UpstreamProduct {
   priceVnd?: number | string;
   priceUsdt?: number | string;
   stock?: number;
-  status?: string;
+  status?: number;
   enabled?: boolean;
   description?: string;
   descriptionZh?: string;
@@ -63,6 +68,7 @@ interface UpstreamProduct {
 }
 
 interface UpstreamOrder {
+  sourceId?: number;
   id: number;
   localOrderId?: number;
   localOrderSn?: string;
@@ -106,35 +112,70 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
   manual: '人工核对',
 };
 
-const ORDER_STATUS_COLOR: Record<string, string> = {
-  awaiting_payment: 'orange',
-  pending_purchase: 'amber',
-  purchasing: 'blue',
-  processing: 'blue',
-  completed: 'green',
-  failed: 'red',
-  manual: 'violet',
+type Tab = 'sources' | 'products' | 'orders';
+type Filters = { q: string; status: string; sourceId: number; page: number };
+const initial: Filters = { q: '', status: '', sourceId: 0, page: 1 };
+const pageSize = 10;
+const tabs = [
+  ['sources', '货源管理', IconServer],
+  ['products', '上游商品', IconBox],
+  ['orders', '采购记录', IconHistory],
+] as const;
+const labels = {
+  sources: { on: '已启用', off: '已停用', low: '余额预警' },
+  products: { in_stock: '有货', out_of_stock: '缺货', invalid: '已失效' },
+  orders: ORDER_STATUS_LABEL,
 };
-
-/** 货源表状态：契约未枚举 status 取值，按 in_stock/out_of_stock/invalid 假定并兼容库存推导。 */
-const PRODUCT_STATUS_LABEL: Record<string, string> = {
-  in_stock: '有货',
-  active: '有货',
-  out_of_stock: '无货',
-  sold_out: '无货',
-  invalid: '失效',
-  inactive: '失效',
-};
-
-function productStatusTag(record: UpstreamProduct) {
-  const raw = String(record.status || '');
-  const label = PRODUCT_STATUS_LABEL[raw];
-  if (label === '失效') return <Tag color="grey">失效</Tag>;
-  if (label === '无货' || Number(record.stock || 0) <= 0) return <Tag color="red">无货</Tag>;
-  if (label === '有货') return <Tag color="green">有货</Tag>;
-  return <Tag color="blue">{raw || '未知'}</Tag>;
+const low = (r: UpstreamSource) => r.enabled && Number(r.balanceUsdt) < Number(r.balanceAlertThreshold);
+const stock = (r: UpstreamProduct) =>
+  r.status === 3 ? 'invalid' : r.status === 2 || !r.stock ? 'out_of_stock' : 'in_stock';
+const state = (text: string, kind: string) => <span className={'us-state ' + kind}>{text}</span>;
+function useRemotePage<T>(kind: 'orders' | 'products', active: boolean, filters: Filters, revision: number) {
+  const [rows, setRows] = useState<T[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const { page, q, sourceId, status } = filters;
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    setLoading(true);
+    setError('');
+    const timer = setTimeout(
+      () => {
+        apiGet<{ records: T[]; total: number }>('/product/upstream/' + kind, {
+          page,
+          pageSize,
+          keyword: q.trim(),
+          sourceId: sourceId || undefined,
+          status,
+        })
+          .then((data) => {
+            if (live) {
+              setRows(data.records);
+              setTotal(Number(data.total));
+            }
+          })
+          .catch((e) => {
+            if (live) {
+              setRows([]);
+              setTotal(0);
+              setError(e.message || '加载失败');
+            }
+          })
+          .finally(() => {
+            if (live) setLoading(false);
+          });
+      },
+      q ? 240 : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [kind, active, page, q, sourceId, status, revision]);
+  return { rows, total, loading, error };
 }
-
 function fmtMoney(value: unknown): string {
   const num = Number(value);
   if (!Number.isFinite(num)) return '-';
@@ -158,22 +199,95 @@ export default function UpstreamSources() {
   const [savingSource, setSavingSource] = useState(false);
   const [testingId, setTestingId] = useState<number | null>(null);
   const [syncingId, setSyncingId] = useState<number | null>(null);
-  const [testResult, setTestResult] = useState<{ sourceName: string; username?: string; balanceVnd?: number | string; balanceUsdt?: number | string; rateVnd?: number | string } | null>(null);
-  const [syncResult, setSyncResult] = useState<{ sourceName: string; total?: number; added?: number; updated?: number; outOfStock?: number; invalidated?: number } | null>(null);
+  const [testResult, setTestResult] = useState<{
+    sourceName: string;
+    username?: string;
+    balanceVnd?: number | string;
+    balanceUsdt?: number | string;
+    rateVnd?: number | string;
+  } | null>(null);
+  const [syncResult, setSyncResult] = useState<{
+    sourceName: string;
+    total?: number;
+    added?: number;
+    updated?: number;
+    outOfStock?: number;
+    invalidated?: number;
+  } | null>(null);
 
-  const loadSources = useCallback(async () => {
-    try {
-      const data = await apiGet<UpstreamSource[]>('/product/upstream/sources');
-      setSources(Array.isArray(data) ? data : []);
-    } catch {
-      setSources([]);
-    }
-  }, []);
-
+  const [tab, setTab] = useState<Tab>('sources');
+  const [filters, setFilters] = useState<Record<Tab, Filters>>({ sources: initial, products: initial, orders: initial });
+  const [detail, setDetail] = useState<UpstreamSource | UpstreamOrder | null>(null);
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [sourceError, setSourceError] = useState('');
+  const [orderCount, setOrderCount] = useState<number>();
+  const [manualCount, setManualCount] = useState<number>();
+  const [revision, redraw] = useState(0);
+  const refresh = () => redraw((n) => n + 1);
+  const { q, status, sourceId, page } = filters[tab];
+  const products = useRemotePage<UpstreamProduct>('products', tab === 'products', filters.products, revision);
+  const orders = useRemotePage<UpstreamOrder>('orders', tab === 'orders', filters.orders, revision);
   useEffect(() => {
-    void loadSources();
-  }, [loadSources, listKey]);
-
+    let live = true;
+    setSourceLoading(true);
+    setSourceError('');
+    apiGet<UpstreamSource[]>('/product/upstream/sources')
+      .then((data) => {
+        if (live) setSources(data);
+      })
+      .catch((e) => {
+        if (live) setSourceError(e.message || '加载货源失败');
+      })
+      .finally(() => {
+        if (live) setSourceLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [listKey, revision]);
+  useEffect(() => {
+    let live = true;
+    for (const [status, save] of [
+      ['', setOrderCount],
+      ['manual', setManualCount],
+    ] as const) {
+      apiGet<{ total: number }>('/product/upstream/orders', { page: 1, pageSize: 1, status })
+        .then((data) => {
+          if (live) save(Number(data.total));
+        })
+        .catch(() => {
+          if (live) save(undefined);
+        });
+    }
+    return () => {
+      live = false;
+    };
+  }, [revision]);
+  function update(p: Partial<Filters>) {
+    setFilters((old) => ({ ...old, [tab]: { ...old[tab], page: 1, ...p } }));
+  }
+  function showProducts(id: number) {
+    setFilters((old) => ({ ...old, products: { ...initial, sourceId: id } }));
+    setTab('products');
+  }
+  const sourceName = (id?: number) => sources.find((s) => s.id === id)?.name || (id ? '#' + id : '—');
+  const warning = sources.filter(low).length;
+  const filtered = sources.filter(
+    (r) =>
+      (!status || (status === 'low' ? low(r) : r.enabled === (status === 'on'))) &&
+      [r.name, r.baseUrl].some((x) => !q || x?.toLowerCase().includes(q.trim().toLowerCase())),
+  );
+  const counts = {
+    sources: sources.length,
+    products: sources.reduce((n, r) => n + (r.productCount || 0), 0),
+    orders: orderCount,
+  };
+  const sourcePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const current = tab === 'sources' ? sourcePage : page;
+  const remote = tab === 'orders' ? orders : products;
+  const total = tab === 'sources' ? filtered.length : remote.total;
+  const error = tab === 'sources' ? sourceError : remote.error;
+  const loading = tab === 'sources' ? sourceLoading : remote.loading;
   const setSourceField = <K extends keyof SourceForm>(key: K, value: SourceForm[K]) =>
     setSourceForm((cur) => ({ ...cur, [key]: value }));
 
@@ -191,7 +305,7 @@ export default function UpstreamSources() {
       // API Key 只回掩码，编辑时留空 = 不改（契约口径）。
       apiKey: '',
       enabled: Boolean(record.enabled),
-      syncIntervalMins: Number(record.syncIntervalMins || 30),
+      syncIntervalMins: Number(record.syncIntervalMins ?? 30),
       balanceAlertThreshold: record.balanceAlertThreshold !== undefined ? String(record.balanceAlertThreshold) : '0',
     });
     setSourceFormVisible(true);
@@ -260,7 +374,6 @@ export default function UpstreamSources() {
       const result = await apiPost<any>('/product/upstream/source/sync', { id: record.id });
       setSyncResult({ sourceName: record.name || '', ...(result || {}) });
       refreshSources();
-      reloadProducts();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('同步失败') });
     } finally {
@@ -268,10 +381,6 @@ export default function UpstreamSources() {
     }
   };
 
-  /* 货源表（框架 ListPage；外部刷新走 FinanceLists 同款 _reload token query 先例） */
-  const [prodReloadToken, setProdReloadToken] = useState(0);
-  const prodQuery = useMemo(() => ({ _reload: prodReloadToken }), [prodReloadToken]);
-  const reloadProducts = useCallback(() => setProdReloadToken((k) => k + 1), []);
   const [translateTarget, setTranslateTarget] = useState<UpstreamProduct | null>(null);
   const [translateForm, setTranslateForm] = useState({ nameZh: '', descriptionZh: '' });
   const [savingTranslate, setSavingTranslate] = useState(false);
@@ -292,7 +401,7 @@ export default function UpstreamSources() {
       });
       Toast.success(t('译文已保存（人工版）'));
       setTranslateTarget(null);
-      reloadProducts();
+      refresh();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('保存译文失败') });
     } finally {
@@ -303,16 +412,12 @@ export default function UpstreamSources() {
   const toggleProduct = async (record: UpstreamProduct) => {
     try {
       await apiPost('/product/upstream/product/toggle', { id: record.id, enabled: !record.enabled });
-      reloadProducts();
+      refresh();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('启停失败') });
     }
   };
 
-  /* 采购日志（框架 ListPage；外部刷新同 _reload token 口径） */
-  const [orderReloadToken, setOrderReloadToken] = useState(0);
-  const orderQuery = useMemo(() => ({ _reload: orderReloadToken }), [orderReloadToken]);
-  const reloadOrders = useCallback(() => setOrderReloadToken((k) => k + 1), []);
   const [retryingId, setRetryingId] = useState<number | null>(null);
 
   const retryOrder = async (record: UpstreamOrder) => {
@@ -324,7 +429,7 @@ export default function UpstreamSources() {
     try {
       await apiPost('/product/upstream/order/retry', { id: record.id });
       Toast.success(t('已重新发起采购'));
-      reloadOrders();
+      refresh();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('重试失败') });
     } finally {
@@ -332,246 +437,385 @@ export default function UpstreamSources() {
     }
   };
 
-  const sourceColumns: ColumnConfig<UpstreamSource>[] = [
-    { title: 'ID', dataIndex: 'id', width: 60 },
-    { title: '名称', dataIndex: 'name', width: 140, render: (v: string) => v || '-' },
-    { title: 'Base URL', dataIndex: 'baseUrl', width: 220, render: (v: string) => <span style={{ wordBreak: 'break-all' }}>{v || '-'}</span> },
-    { title: 'API Key', dataIndex: 'apiKeyMasked', width: 130, render: (v: string) => v || '-' },
+  const sourceCols = [
     {
-      title: '启用',
-      dataIndex: 'enabled',
-      width: 70,
-      render: (v: boolean) => (v ? <Tag color="green">{t('启用')}</Tag> : <Tag color="grey">{t('停用')}</Tag>),
-    },
-    { title: '同步间隔(分钟)', dataIndex: 'syncIntervalMins', width: 110, render: (v: number) => v ?? '-' },
-    { title: '余额预警(USDT)', dataIndex: 'balanceAlertThreshold', width: 120, render: (v: any) => fmtMoney(v) },
-    {
-      title: '余额',
-      width: 170,
-      render: (_: any, r: UpstreamSource) => (
-        <span>
-          {fmtMoney(r.balanceVnd)} VND / {fmtMoney(r.balanceUsdt)} USDT
-        </span>
-      ),
-    },
-    { title: '汇率(VND/USDT)', dataIndex: 'rateVnd', width: 120, render: (v: any) => fmtMoney(v) },
-    { title: '商品数', dataIndex: 'productCount', width: 80, render: (v: number) => v ?? 0 },
-    { title: '最近同步', dataIndex: 'lastSyncTime', width: 160, render: (v: any) => dateTimeValue(v) },
-  ];
-
-  const productColumns: ColumnConfig<UpstreamProduct>[] = [
-    { title: '上游ID', dataIndex: 'upstreamProductId', width: 110, render: (v: any) => v ?? '-' },
-    {
-      title: '名称',
-      width: 260,
-      render: (_: any, r: UpstreamProduct) => (
-        <div style={{ wordBreak: 'break-word' }}>
-          <div>{r.nameZh || r.name || '-'}</div>
-          {r.nameZh && r.name ? (
-            <Text type="tertiary" size="small">
-              {r.name}
-            </Text>
-          ) : null}
+      title: '货源名称',
+      width: 230,
+      render: (_: unknown, r: UpstreamSource) => (
+        <div className="us-source">
+          <i className={'us-logo tone' + (r.id % 4)}>
+            <IconCloud size="large" />
+          </i>
+          <div>
+            <b>{r.name}</b>
+            <small>{r.baseUrl?.replace(/^https?:\/\//, '')}</small>
+          </div>
         </div>
       ),
     },
+    {
+      title: '运行状态',
+      width: 98,
+      render: (_: unknown, r: UpstreamSource) => state(r.enabled ? '已启用' : '已停用', r.enabled ? 'good' : 'muted'),
+    },
+    {
+      title: '商品数',
+      width: 85,
+      render: (_: unknown, r: UpstreamSource) => (
+        <button className="us-link" onClick={() => showProducts(r.id)}>
+          {r.productCount ?? 0} <IconChevronRight size="small" />
+        </button>
+      ),
+    },
+    {
+      title: '可用余额 (USDT)',
+      width: 158,
+      render: (_: unknown, r: UpstreamSource) => (
+        <div>
+          <b className={low(r) ? 'us-red' : ''}>{Number(r.balanceUsdt).toFixed(2)}</b>
+          {low(r) && <em>余额偏低</em>}
+          <small>预警值 {r.balanceAlertThreshold}</small>
+        </div>
+      ),
+    },
+    {
+      title: '自动同步',
+      width: 116,
+      render: (_: unknown, r: UpstreamSource) => (r.syncIntervalMins ? '每 ' + r.syncIntervalMins + ' 分钟' : '手动同步'),
+    },
+    {
+      title: '最近同步',
+      width: 156,
+      render: (_: unknown, r: UpstreamSource) => <div>{r.lastSyncTime ? dateTimeValue(r.lastSyncTime) : '尚未同步'}</div>,
+    },
+    {
+      title: '操作',
+      width: 210,
+      fixed: 'right' as const,
+      render: (_: unknown, r: UpstreamSource) => (
+        <Space spacing={10}>
+          <button className="us-link" onClick={() => openEditSource(r)}>
+            编辑
+          </button>
+          <button className="us-link" disabled={syncingId === r.id} onClick={() => syncSource(r)}>
+            同步
+          </button>
+          <button className="us-link" onClick={() => setDetail(r)}>
+            详情
+          </button>
+          <Popover
+            trigger="click"
+            position="bottomRight"
+            content={
+              <div className="us-menu">
+                <Button theme="borderless" disabled={testingId === r.id} onClick={() => testSource(r)}>
+                  连通测试
+                </Button>
+                <Popconfirm title="确定删除该货源？" onConfirm={() => removeSource(r)}>
+                  <Button type="danger" theme="borderless">
+                    删除货源
+                  </Button>
+                </Popconfirm>
+              </div>
+            }
+          >
+            <Button aria-label="更多操作" icon={<IconMore />} type="tertiary" theme="borderless" size="small" />
+          </Popover>
+        </Space>
+      ),
+    },
+  ];
+  const productCols = [
+    {
+      title: '商品名称 / 上游 ID',
+      width: 244,
+      render: (_: unknown, r: UpstreamProduct) => (
+        <div>
+          <b>{r.nameZh || r.name}</b>
+          <small>
+            {r.upstreamProductId} · {r.name}
+          </small>
+        </div>
+      ),
+    },
+    { title: '所属货源', width: 154, render: (_: unknown, r: UpstreamProduct) => sourceName(r.sourceId) },
     {
       title: '进货价',
-      width: 160,
-      render: (_: any, r: UpstreamProduct) => (
-        <span>
-          {fmtMoney(r.priceVnd)} VND / {fmtMoney(r.priceUsdt)} USDT
-        </span>
-      ),
-    },
-    {
-      title: '库存',
-      dataIndex: 'stock',
-      width: 80,
-      render: (v: number) =>
-        Number(v || 0) <= 0 ? (
-          <Text type="danger" strong>
-            0
-          </Text>
-        ) : (
-          <span>{v}</span>
-        ),
-    },
-    { title: '状态', width: 90, render: (_: any, r: UpstreamProduct) => productStatusTag(r) },
-    { title: '绑定数', dataIndex: 'boundCount', width: 80, render: (v: number) => v ?? 0 },
-    { title: '最近同步', dataIndex: 'lastSyncedAt', width: 160, render: (v: any) => dateTimeValue(v) },
-  ];
-
-  const orderColumns: ColumnConfig<UpstreamOrder>[] = [
-    {
-      title: '本地订单号',
-      width: 170,
-      render: (_: any, r: UpstreamOrder) => r.localOrderSn || (r.localOrderId !== undefined ? `#${r.localOrderId}` : '-'),
-    },
-    { title: '上游商品', dataIndex: 'upstreamProductId', width: 120, render: (v: any) => v ?? '-' },
-    { title: '数量', dataIndex: 'quantity', width: 70, render: (v: number) => v ?? '-' },
-    {
-      title: '成本',
-      width: 130,
-      render: (_: any, r: UpstreamOrder) => `${fmtMoney(r.costAmount)} ${r.currency || 'USDT'}`,
-    },
-    {
-      title: '状态',
-      width: 110,
-      render: (_: any, r: UpstreamOrder) => {
-        const s = String(r.status || '');
-        return <Tag color={(ORDER_STATUS_COLOR[s] || 'grey') as any}>{t(ORDER_STATUS_LABEL[s] || s || '-')}</Tag>;
-      },
-    },
-    { title: '批次号', dataIndex: 'batchId', width: 140, render: (v: string) => v || '-' },
-    {
-      title: '错误',
-      width: 220,
-      render: (_: any, r: UpstreamOrder) => (
-        <div style={{ wordBreak: 'break-word' }}>
-          {r.errorZh ? <div>{r.errorZh}</div> : null}
-          {r.errorEn ? (
-            <Text type="tertiary" size="small">
-              {r.errorEn}
-            </Text>
-          ) : null}
-          {!r.errorZh && !r.errorEn ? '-' : null}
+      width: 124,
+      render: (_: unknown, r: UpstreamProduct) => (
+        <div>
+          <b>{r.priceUsdt} USDT</b>
+          <small>{fmtMoney(r.priceVnd)} VND</small>
         </div>
       ),
     },
-    { title: '时间', dataIndex: 'addTime', width: 160, render: (v: any) => dateTimeValue(v) },
+    { title: '库存', width: 84, dataIndex: 'stock' },
+    {
+      title: '状态',
+      width: 94,
+      render: (_: unknown, r: UpstreamProduct) =>
+        state(labels.products[stock(r)], r.status === 3 ? 'muted' : stock(r) === 'in_stock' ? 'good' : 'bad'),
+    },
+    { title: '已绑定', width: 86, render: (_: unknown, r: UpstreamProduct) => r.boundCount + ' 个' },
+    { title: '最近同步', width: 144, render: (_: unknown, r: UpstreamProduct) => dateTimeValue(r.lastSyncedAt) },
+    {
+      title: '启用',
+      width: 72,
+      render: (_: unknown, r: UpstreamProduct) => (
+        <Switch size="small" checked={r.enabled} onChange={() => toggleProduct(r)} />
+      ),
+    },
+    {
+      title: '操作',
+      fixed: 'right' as const,
+      width: 98,
+      render: (_: unknown, r: UpstreamProduct) => (
+        <button className="us-link" onClick={() => openTranslate(r)}>
+          编辑译文
+        </button>
+      ),
+    },
+  ];
+  const orderCols = [
+    {
+      title: '本地订单号 / 批次',
+      width: 200,
+      render: (_: unknown, r: UpstreamOrder) => (
+        <div>
+          <b>{r.localOrderSn || '#' + r.localOrderId}</b>
+          <small>{r.batchId || '待生成批次'}</small>
+        </div>
+      ),
+    },
+    {
+      title: '货源 / 上游商品',
+      width: 170,
+      render: (_: unknown, r: UpstreamOrder) => (
+        <div>
+          {sourceName(r.sourceId)}
+          <small>{r.upstreamProductId}</small>
+        </div>
+      ),
+    },
+    { title: '数量', dataIndex: 'quantity', width: 68 },
+    {
+      title: '采购成本',
+      width: 126,
+      render: (_: unknown, r: UpstreamOrder) => fmtMoney(r.costAmount) + ' ' + (r.currency || ''),
+    },
+    {
+      title: '履约状态',
+      width: 120,
+      render: (_: unknown, r: UpstreamOrder) =>
+        state(
+          ORDER_STATUS_LABEL[r.status || ''] || r.status || '—',
+          r.status === 'completed' ? 'good' : ['manual', 'failed'].includes(r.status || '') ? 'bad' : 'blue',
+        ),
+    },
+    { title: '处理说明', width: 174, render: (_: unknown, r: UpstreamOrder) => r.errorZh || r.errorEn || '—' },
+    { title: '创建时间', width: 144, render: (_: unknown, r: UpstreamOrder) => dateTimeValue(r.addTime) },
+    {
+      title: '操作',
+      fixed: 'right' as const,
+      width: 95,
+      render: (_: unknown, r: UpstreamOrder) => (
+        <button className="us-link" onClick={() => setDetail(r)}>
+          查看详情
+        </button>
+      ),
+    },
   ];
 
+  const tableProps = {
+    rowKey: 'id',
+    loading,
+    scroll: { x: tab === 'sources' ? 1153 : 1160 },
+    pagination:
+      total > pageSize
+        ? { currentPage: current, pageSize, total, onPageChange: (page: number) => update({ page }) }
+        : (false as const),
+    empty: <div style={{ padding: 36 }}>{t('没有匹配的记录')}</div>,
+  };
+  const order = detail && 'localOrderId' in detail ? detail : null;
+  const source = detail && 'baseUrl' in detail ? detail : null;
+  const info = order
+    ? [
+        ['订单号', order.localOrderSn],
+        ['货源', sourceName(order.sourceId)],
+        ['上游商品', order.upstreamProductId],
+        ['批次号', order.batchId],
+        ['数量', order.quantity],
+        ['采购成本', fmtMoney(order.costAmount) + ' ' + order.currency],
+        ['状态', ORDER_STATUS_LABEL[order.status || ''] || order.status],
+        ['处理说明', order.errorZh],
+        ['原始信息', order.errorEn],
+        ['创建时间', dateTimeValue(order.addTime)],
+      ]
+    : source
+      ? [
+          ['货源 ID', source.id],
+          ['名称', source.name],
+          ['接口地址', source.baseUrl],
+          ['API Key', source.apiKeyMasked],
+          ['可用余额', fmtMoney(source.balanceUsdt) + ' USDT'],
+          ['越南盾余额', fmtMoney(source.balanceVnd) + ' VND'],
+          ['参考汇率', fmtMoney(source.rateVnd) + ' VND / USDT'],
+          ['最近同步', source.lastSyncTime ? dateTimeValue(source.lastSyncTime) : '尚未同步'],
+        ]
+      : [];
   return (
-    <div style={{ display: 'grid', gap: 28, minWidth: 0 }}>
-      {/* ===== 货源设置 ===== */}
-      <section style={{ minWidth: 0 }}>
-        <Title heading={5} style={{ marginBottom: 12 }}>
-          {t('货源设置')}
-        </Title>
-        <ListPage<UpstreamSource>
-          key={listKey}
-          api="/product/upstream/sources"
-          listMethod="get"
-          rowKey="id"
-          pageSize={10}
-          showEdit={false}
-          actionWidth={340}
-          columns={sourceColumns}
-          toolbarExtra={
-            <Button type="primary" theme="solid" onClick={openCreateSource}>
-              {t('新建货源')}
+    <div className="us-shell">
+      <div className="us-card">
+        <header className="us-top">
+          <div>
+            <h1>上游货源</h1>
+          </div>
+          {tab === 'sources' ? (
+            <Button theme="solid" icon={<IconPlus />} onClick={openCreateSource}>
+              新建货源
             </Button>
-          }
-          rowActions={(record) => (
-            <Space spacing={2}>
-              <Button theme="borderless" size="small" onClick={() => openEditSource(record)}>
-                {t('编辑')}
+          ) : (
+            <Button icon={<IconRefresh />} onClick={refresh}>
+              刷新列表
+            </Button>
+          )}
+        </header>
+        <nav className="us-tabs">
+          {tabs.map(([key, title, Icon]) => (
+            <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
+              <Icon />
+              {title}
+              {counts[key] != null && <span>{counts[key]}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="us-tools">
+          <Input
+            prefix={<IconSearch />}
+            style={{ width: 252 }}
+            placeholder={
+              tab === 'sources'
+                ? '搜索货源名称或域名'
+                : tab === 'products'
+                  ? '搜索商品名称或上游 ID'
+                  : '搜索本地订单号或批次号'
+            }
+            value={q}
+            showClear
+            onChange={(q) => update({ q })}
+          />
+          {tab !== 'sources' && (
+            <Select
+              style={{ width: 168 }}
+              value={sourceId}
+              onChange={(value) => update({ sourceId: Number(value) })}
+              optionList={[
+                { label: '全部货源', value: 0 },
+                ...sources.map((s) => ({ label: s.name || String(s.id), value: s.id })),
+              ]}
+            />
+          )}
+          <Select
+            style={{ width: 138 }}
+            value={status}
+            onChange={(value) => update({ status: String(value) })}
+            optionList={[
+              { label: '全部状态', value: '' },
+              ...Object.entries(labels[tab]).map(([value, label]) => ({ value, label })),
+            ]}
+          />
+          {q || status || sourceId > 0 ? (
+            <Button theme="borderless" onClick={() => update({ q: '', status: '', sourceId: 0 })}>
+              重置
+            </Button>
+          ) : null}
+          {tab === 'sources' && warning > 0 && (
+            <button className="us-warning" onClick={() => update({ q: '', status: status === 'low' ? '' : 'low' })}>
+              <IconAlertTriangle size="small" />
+              {warning} 个货源余额偏低
+              <IconChevronRight size="small" />
+            </button>
+          )}
+          {tab === 'orders' && (
+            <button
+              className="us-warning"
+              onClick={() => update({ q: '', sourceId: 0, status: status === 'manual' ? '' : 'manual' })}
+            >
+              <IconAlertTriangle size="small" />
+              人工核对 {manualCount}
+              <IconChevronRight size="small" />
+            </button>
+          )}
+        </div>
+
+        {error ? (
+          <div role="alert">
+            {error} <Button onClick={refresh}>重试</Button>
+          </div>
+        ) : tab === 'sources' ? (
+          <Table<UpstreamSource>
+            {...tableProps}
+            columns={sourceCols}
+            dataSource={filtered.slice((current - 1) * pageSize, current * pageSize)}
+          />
+        ) : tab === 'products' ? (
+          <Table<UpstreamProduct> {...tableProps} columns={productCols} dataSource={products.rows} />
+        ) : (
+          <Table<UpstreamOrder> {...tableProps} columns={orderCols} dataSource={orders.rows} />
+        )}
+        {!error && total <= pageSize && <div className="us-total">共 {total} 条</div>}
+      </div>
+      {detail && (
+        <Modal
+          visible
+          title={order ? '采购详情' : '货源详情'}
+          onCancel={() => setDetail(null)}
+          footer={null}
+          width="min(510px,94vw)"
+        >
+          <div className="us-info">
+            {info.map(([k, v]) => (
+              <div key={k}>
+                <span>{k}</span>
+                <b>{v ?? '—'}</b>
+              </div>
+            ))}
+          </div>
+          {order && ['pending_purchase', 'failed', 'processing'].includes(order.status || '') && (
+            <Button
+              theme="solid"
+              loading={retryingId === order.id}
+              onClick={() => {
+                void retryOrder(order);
+                setDetail(null);
+              }}
+            >
+              {order.status === 'processing' ? '查询处理结果' : '重试采购'}
+            </Button>
+          )}
+          {source && (
+            <Space>
+              <Button
+                onClick={() => {
+                  void testSource(source);
+                  setDetail(null);
+                }}
+              >
+                连通测试
               </Button>
-              <Button theme="borderless" size="small" loading={testingId === record.id} onClick={() => void testSource(record)}>
-                {t('连通测试')}
+              <Button
+                theme="solid"
+                onClick={() => {
+                  showProducts(source.id);
+                  setDetail(null);
+                }}
+              >
+                查看商品
               </Button>
-              <Button theme="borderless" size="small" loading={syncingId === record.id} onClick={() => void syncSource(record)}>
-                {t('立即同步')}
-              </Button>
-              <Popconfirm title={t('确定删除该货源？')} onConfirm={() => void removeSource(record)}>
-                <Button theme="borderless" type="danger" size="small">
-                  {t('删除')}
-                </Button>
-              </Popconfirm>
             </Space>
           )}
-        />
-      </section>
-
-      {/* ===== 货源表 ===== */}
-      <section style={{ minWidth: 0 }}>
-        <Title heading={5} style={{ marginBottom: 12 }}>
-          {t('货源表')}
-        </Title>
-        <ListPage<UpstreamProduct>
-          api="/product/upstream/products"
-          listMethod="get"
-          rowKey="id"
-          pageSize={10}
-          query={prodQuery}
-          actionWidth={180}
-          filters={[
-            {
-              field: 'sourceId',
-              label: '货源',
-              type: 'select',
-              placeholder: '全部货源',
-              width: 180,
-              options: sources.map((s) => ({ label: s.name || `#${s.id}`, value: s.id })),
-            },
-            { field: 'keyword', label: '名称/上游ID', placeholder: '搜索名称/上游ID', width: 240 },
-            {
-              field: 'status',
-              label: '状态',
-              type: 'select',
-              placeholder: '全部状态',
-              width: 140,
-              options: [
-                { label: '有货', value: 'in_stock' },
-                { label: '无货', value: 'out_of_stock' },
-                { label: '失效', value: 'invalid' },
-              ],
-            },
-          ]}
-          columns={productColumns}
-          rowActions={(record) => (
-            <Space spacing={2}>
-              <Switch checked={Boolean(record.enabled)} onChange={() => void toggleProduct(record)} />
-              <Button theme="borderless" size="small" onClick={() => openTranslate(record)}>
-                {t('改中文译文')}
-              </Button>
-            </Space>
-          )}
-        />
-      </section>
-
-      {/* ===== 采购日志 ===== */}
-      <section style={{ minWidth: 0 }}>
-        <Title heading={5} style={{ marginBottom: 12 }}>
-          {t('采购日志')}
-        </Title>
-        <ListPage<UpstreamOrder>
-          api="/product/upstream/orders"
-          listMethod="get"
-          rowKey="id"
-          pageSize={10}
-          query={orderQuery}
-          actionWidth={100}
-          filters={[
-            {
-              field: 'status',
-              label: '状态',
-              type: 'select',
-              placeholder: '全部状态',
-              width: 160,
-              options: Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ label, value })),
-            },
-          ]}
-          columns={orderColumns}
-          rowActions={(record) =>
-            record.status === 'manual' ? (
-              <Tooltip content={t('人工核对状态不可重试，请先人工处理')}>
-                <span>
-                  <Button theme="borderless" size="small" disabled>
-                    {t('重试')}
-                  </Button>
-                </span>
-              </Tooltip>
-            ) : (
-              <Button theme="borderless" size="small" loading={retryingId === record.id} onClick={() => void retryOrder(record)}>
-                {t('重试')}
-              </Button>
-            )
-          }
-        />
-      </section>
-
+        </Modal>
+      )}
       {/* ===== 货源新建/编辑弹窗 ===== */}
       <Modal
         title={editingSource ? t('编辑货源') : t('新建货源')}
@@ -585,7 +829,11 @@ export default function UpstreamSources() {
         <div style={{ display: 'grid', gap: 14 }}>
           <div>
             <div style={labelStyle}>{t('名称')}</div>
-            <Input value={sourceForm.name} onChange={(v) => setSourceField('name', v)} placeholder={t('如：Shop Bot 主货源')} />
+            <Input
+              value={sourceForm.name}
+              onChange={(v) => setSourceField('name', v)}
+              placeholder={t('如：Shop Bot 主货源')}
+            />
           </div>
           <div>
             <div style={labelStyle}>Base URL</div>
@@ -613,7 +861,11 @@ export default function UpstreamSources() {
             </div>
             <div>
               <div style={labelStyle}>{t('余额预警阈值（USDT）')}</div>
-              <Input value={sourceForm.balanceAlertThreshold} onChange={(v) => setSourceField('balanceAlertThreshold', v)} placeholder="0" />
+              <Input
+                value={sourceForm.balanceAlertThreshold}
+                onChange={(v) => setSourceField('balanceAlertThreshold', v)}
+                placeholder="0"
+              />
             </div>
           </div>
           <Space align="center">
@@ -660,8 +912,9 @@ export default function UpstreamSources() {
         {syncResult && (
           <div style={{ display: 'grid', gap: 8 }}>
             <div>
-              {t('总计')}：{syncResult.total ?? 0} · {t('新增')}：{syncResult.added ?? 0} · {t('更新')}：{syncResult.updated ?? 0} ·{' '}
-              {t('无货')}：{syncResult.outOfStock ?? 0} · {t('失效')}：{syncResult.invalidated ?? 0}
+              {t('总计')}：{syncResult.total ?? 0} · {t('新增')}：{syncResult.added ?? 0} · {t('更新')}：
+              {syncResult.updated ?? 0} · {t('无货')}：{syncResult.outOfStock ?? 0} · {t('失效')}：
+              {syncResult.invalidated ?? 0}
             </div>
           </div>
         )}
