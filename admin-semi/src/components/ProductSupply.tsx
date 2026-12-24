@@ -134,8 +134,19 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
         <Table size="small" rowKey="id" dataSource={list} loading={loading}
           pagination={false} empty={t('没有匹配的商品，请调整搜索条件')}
           columns={[
-            { title: t('货源商品'), render: (_, r: UpstreamPickerProduct) => <div className="pe-pick-name"><b title={r.nameZh || r.name}>{r.nameZh || r.name}</b>
-              <div className="pe-muted">{vendors.find(s => s.id === r.sourceId)?.name || t('货源') + ' ' + r.sourceId} · #{r.upstreamProductId}</div></div> },
+            { title: t('货源商品'), render: (_, r: UpstreamPickerProduct) => {
+              const original = r.name?.trim();
+              const title = r.nameZh?.trim() || original || '#' + r.upstreamProductId;
+              const vendor = vendors.find(s => s.id === r.sourceId)?.name || t('货源') + ' ' + r.sourceId;
+              const source = vendor + ' · #' + r.upstreamProductId;
+              return <div className="pe-pick-name">
+                <div className="pe-pick-titles">
+                  <b title={title}>{title}</b>
+                  {original && original !== title && <span className="pe-muted" title={original}>{original}</span>}
+                </div>
+                <span className="pe-muted pe-pick-vendor" title={source}>{source}</span>
+              </div>;
+            } },
             { title: t('进货价') + ' (USDT)', dataIndex: 'priceUsdt', width: 138 },
             { title: t('库存'), dataIndex: 'stock', width: 98, render: n => <span className="pe-pick-stock" data-empty={!Number(n)}>{Number(n) || t('缺货')}</span> },
             { title: t('选择'), width: 92, render: (_, r: UpstreamPickerProduct) => {
