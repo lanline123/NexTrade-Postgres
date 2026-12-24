@@ -64,6 +64,7 @@ export type ToolbarGroup =
     | "member"
     | "cateCenter"
     | "productDetail"
+    | "search"
     | "searchResult"
     | "loginConfig";
 
@@ -151,13 +152,16 @@ export function getFunctionGroupOrder(type: string): number {
  * 高级 advanced 及各上下文专属组。仅用于保持原有可见范围——
  * 活动页与默认上下文只见原 basic+other(+live)，店铺账号不见原 advanced
  * （shopOnly / shopVisible 豁免，见 moduleRegistry.getModulesByContext）。
- * 由模块 url 与注册 toolbarGroup（仅 live / loginConfig / searchResult
- * 三个旧标记仍在用）派生，与功能组展示归类互不影响。
+ * 由模块 url 与注册 toolbarGroup（live / loginConfig / search / searchResult
+ * 四个标记在用；search 与 searchResult 同 url 靠标记分流）派生，
+ * 与功能组展示归类互不影响。
  */
-export type LegacyToolbarGroup = "basic" | "other" | "live" | "advanced" | "member" | "cateCenter" | "productDetail" | "searchResult" | "loginConfig";
+export type LegacyToolbarGroup = "basic" | "other" | "live" | "advanced" | "member" | "cateCenter" | "productDetail" | "search" | "searchResult" | "loginConfig";
 
 export function getLegacyToolbarGroup(url: string, toolbarGroup?: string): LegacyToolbarGroup {
-    if (toolbarGroup === "live" || toolbarGroup === "loginConfig" || toolbarGroup === "searchResult") {
+    // search 与 searchResult 同 url=mobileSearch，必须靠 toolbarGroup 分流，
+    // 否则搜索页模块会串进搜索结果的旧分组口径（反之亦然）。
+    if (toolbarGroup === "live" || toolbarGroup === "loginConfig" || toolbarGroup === "search" || toolbarGroup === "searchResult") {
         return toolbarGroup;
     }
     switch (url) {
@@ -199,7 +203,8 @@ const PAGE_CONTEXT_RULES: Record<string, PageContextRule> = {
     "1-4": { allowedGroups: ["cateCenter"] },
     "1-8": { allowedGroups: ["productDetail"] },
     "1-5": { allowedGroups: ["loginConfig"] },
-    "1-6": { allowedGroups: ["searchResult"] }
+    // 搜索页：搜索（searchPage）+ 搜索结果（mobileSearchResult）两组并存，页签序搜索在前
+    "1-6": { allowedGroups: ["search", "searchResult"] }
 };
 
 const DEFAULT_RULE: PageContextRule = { allowedGroups: FUNCTION_GROUPS, legacyGroups: ["basic", "other"] };
@@ -219,6 +224,10 @@ export function resolveContextRule(decorateType: DecorateTypeValue, pageType: nu
 export function getModuleToolbarGroup(type: string, url: string, toolbarGroup?: string): ToolbarGroup {
     const functional = MODULE_FUNCTION_GROUP[type];
     if (functional) return functional;
+    // searchPage 与 mobileSearchResult 同 url=mobileSearch，url 分不开：
+    // 先按 type / toolbarGroup 分流，再走 url 兜底（存量实例无 toolbarGroup 时
+    // 靠 type 仍能归对组）。
+    if (type === "searchPage" || toolbarGroup === "search") return "search";
     if (toolbarGroup === "loginConfig" || toolbarGroup === "searchResult") return toolbarGroup;
     switch (url) {
         case "mobileMember":

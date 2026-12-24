@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, Input, ScrollView, Text, View } from "@tarojs/components";
-import Taro from "@tarojs/taro";
+import Taro, { useRouter } from "@tarojs/taro";
 
 import FormatPrice from "@/components/format-price/FormatPrice";
 import {
@@ -254,12 +254,17 @@ function GuideProductCard({ card }: { card: GuideCard }) {
 }
 
 export default function AiGuide() {
+    const router = useRouter();
+    // 搜索页 AI 搜索提交带入的词（?q=）：进页自动发送一次；未登录先走登录引导、
+    // q 保留不丢弃，登录成功（token 出现）后仍自动发送。
+    const initialQuery = typeof router.params.q === "string" ? router.params.q.trim() : "";
+    const autoSentRef = useRef(false);
     const token = useUserStore((s) => s.token);
     // 本地有令牌但被后端拒绝（401）：与未登录同形态切引导态，文案用过期提示
     const [authExpired, setAuthExpired] = useState(false);
     const [convId, setConvId] = useState<number | null>(null);
     const [messages, setMessages] = useState<DisplayMsg[]>([]);
-    const [input, setInput] = useState("");
+    const [input, setInput] = useState(initialQuery);
     const [sending, setSending] = useState(false);
     const [scrollInto, setScrollInto] = useState("");
     // 智能客服 + 多形式咨询（status 置灰依据；拉取失败按不可用处理不阻塞导购）
@@ -298,6 +303,8 @@ export default function AiGuide() {
             } catch {
                 // status 拉取失败：语音/图片入口保持置灰，导购本身不受影响
             }
+            // 带 q 进页是新一轮 AI 搜索：不续接旧会话，避免历史消息覆盖自动发送的那条
+            if (initialQuery) return;
             try {
                 const { list } = await getGuideConversations();
                 if (cancelled || !list || list.length === 0) return;
@@ -374,6 +381,20 @@ export default function AiGuide() {
             }
         );
     };
+
+    // q 自动发送一次：已登录立即发；未登录等 token 出现（登录引导返回后）再发；
+    // 令牌过期被拒时复位标记，重新登录后补发。语音能力现状不动。
+    useEffect(() => {
+        if (!initialQuery) return;
+        if (authExpired) {
+            autoSentRef.current = false;
+            return;
+        }
+        if (!token || autoSentRef.current) return;
+        autoSentRef.current = true;
+        send(initialQuery);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, authExpired, initialQuery]);
 
     const stop = async () => {
         streamRef.current?.abort();
@@ -601,6 +622,12 @@ export default function AiGuide() {
                 <Text className="guide-login__desc">
                     {t(authExpired ? GUIDE_LOGIN_EXPIRED_MSG : "登录后可使用导购：帮你挑商品、查订单")}
                 </Text>
+                {initialQuery ? (
+                    <Text className="guide-login__desc">
+                        {t("登录后将自动发送：")}
+                        {initialQuery}
+                    </Text>
+                ) : null}
                 <View className="guide-login__btn" onClick={handleLogin}>
                     {t("去登录")}
                 </View>

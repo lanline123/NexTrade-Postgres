@@ -4,6 +4,12 @@ import { getH5SearchDecorate } from "@/api/home/home";
 import { useI18nStore } from "@/store/i18n";
 import type { SearchResultModuleData } from "@/components/modules/search-result/types";
 import { searchResultDefaults, mergeConfig } from "@/components/modules/search-result/config";
+import {
+    normalizeSearchPageConfig,
+    type SearchPageConfig
+} from "../../../shared/search-page/model";
+
+export type { SearchPageConfig };
 
 type SearchDecorateModule = {
     type?: string;
@@ -18,7 +24,15 @@ type SearchDecorateResponse = {
 };
 
 interface SearchDecorateState {
+    /** 搜索结果页配置（type="mobileSearchResult"），与 searchPageConfig 各取各的模块、互不串扰 */
     config: SearchResultModuleData;
+    /**
+     * 搜索入口页配置（type="searchPage"，小米式整页）。
+     * 无装修时为 normalizeSearchPageConfig(undefined) 的 defaults 兜底，普通模式恒可渲染。
+     */
+    searchPageConfig: SearchPageConfig;
+    /** 后台是否真的配置过 searchPage 模块（未配置时 searchPageConfig 为 defaults） */
+    hasSearchPageDecorate: boolean;
     isLoaded: boolean;
     /**
      * 后台是否真的配置过搜索页装修。
@@ -33,7 +47,7 @@ interface SearchDecorateState {
 
 /**
  * 搜索页装修配置（Decorate 页 H5 + pageType=6）（自旧 store/searchDecorate.ts Pinia 移植为 zustand）
- * - 搜索入口页与结果页共用同一份配置
+ * - 入口页（searchPage）与结果页（mobileSearchResult）同属 pageType=6、各自单例共存，各取各的
  * - 接口缺失 / 未配置时全程走默认值，页面样式与接入前一致
  */
 export const useSearchDecorateStore = create<SearchDecorateState>((set, get) => {
@@ -57,21 +71,34 @@ export const useSearchDecorateStore = create<SearchDecorateState>((set, get) => 
             try {
                 const result = (await getH5SearchDecorate(isPreviewMode ? previewId : undefined)) as SearchDecorateResponse;
                 const moduleList = result?.data?.moduleList || result?.moduleList || [];
-                const target = moduleList.find((m) => m?.type === "mobileSearchResult") || moduleList[0];
-
-                let data = target?.module;
-                if (typeof data === "string") {
-                    try {
-                        data = JSON.parse(data as string);
-                    } catch {
-                        /* 后端偶发返回 JSON 字符串，解析失败时走默认值 */
+                // 双模块各按 type 精确取：此前 mobileSearchResult 缺失时回退 moduleList[0]，
+                // searchPage 上线后会把入口页配置误当结果页配置消费（地雷），故去掉回退。
+                const parseModule = (type: string): Record<string, unknown> | null => {
+                    let data = moduleList.find((m) => m?.type === type)?.module;
+                    if (typeof data === "string") {
+                        try {
+                            data = JSON.parse(data as string);
+                        } catch {
+                            /* 后端偶发返回 JSON 字符串，解析失败时走默认值 */
+                            return null;
+                        }
                     }
-                }
+                    return data && typeof data === "object" && !Array.isArray(data)
+                        ? (data as Record<string, unknown>)
+                        : null;
+                };
+                const resultData = parseModule("mobileSearchResult");
+                const searchPageData = parseModule("searchPage");
                 // 语言切换后，旧语言请求即使晚返回也不能覆盖新语言配置。
                 if (currentVersion !== requestVersion) return;
-                if (data && typeof data === "object") {
-                    set({ config: mergeConfig(data as Partial<SearchResultModuleData>), hasDecorate: true });
-                }
+                set({
+                    config: resultData
+                        ? mergeConfig(resultData as Partial<SearchResultModuleData>)
+                        : { ...searchResultDefaults },
+                    hasDecorate: !!resultData,
+                    searchPageConfig: normalizeSearchPageConfig(searchPageData ?? undefined),
+                    hasSearchPageDecorate: !!searchPageData
+                });
             } catch (error) {
                 console.error("获取搜索页装修配置失败:", error);
             } finally {
@@ -95,7 +122,13 @@ export const useSearchDecorateStore = create<SearchDecorateState>((set, get) => 
     const reset = () => {
         requestVersion += 1;
         pending = null;
-        set({ config: { ...searchResultDefaults }, isLoaded: false, hasDecorate: false });
+        set({
+            config: { ...searchResultDefaults },
+            searchPageConfig: normalizeSearchPageConfig(undefined),
+            hasSearchPageDecorate: false,
+            isLoaded: false,
+            hasDecorate: false
+        });
     };
 
     // 跨境语言切换后，搜索页装修接口可能返回另一套模板。
@@ -108,6 +141,8 @@ export const useSearchDecorateStore = create<SearchDecorateState>((set, get) => 
 
     return {
         config: { ...searchResultDefaults },
+        searchPageConfig: normalizeSearchPageConfig(undefined),
+        hasSearchPageDecorate: false,
         isLoaded: false,
         hasDecorate: false,
         fetchConfig,

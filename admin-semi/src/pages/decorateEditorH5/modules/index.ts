@@ -123,6 +123,7 @@ import "./productDetail/productDetailA3";
 
 // ==================== mobileLogin / mobileSearch ====================
 import "./login/mobileLogin";
+import "./search/searchPage";
 import "./search/mobileSearchResult";
 
 // ==================== 通用模块工厂（批量补齐缺失 type，诚实版） ====================

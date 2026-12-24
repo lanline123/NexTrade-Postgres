@@ -23,7 +23,8 @@ function pageBackgroundStyle(pageModule: Record<string, any>, pageType: number, 
     const backgroundSize: Record<number, string> = { 1: "100% auto", 2: "auto 100%", 3: "100% 100%", 4: "100% auto" };
     let pageBg = pageModule?.backgroundColor as string | undefined;
     if (pageType === 6) {
-        // 搜索页无页面设置入口：取搜索结果模块的 backgroundColor（与旧编辑器一致）
+        // 搜索页无页面设置入口：优先取搜索页模块（searchPage）的 backgroundColor，
+        // 无则回退搜索结果模块（旧口径），再无则默认灰底
         pageBg = searchBackground || pageBg || "#f5f5f5";
     }
     const style: Record<string, string> = {
@@ -78,7 +79,9 @@ export default function Canvas({ preview = false, minHeight }: { preview?: boole
         pageType: useEditorSelector(state => state.pageType)
     };
     const searchBackground = useEditorSelector(state => state.pageType === 6
-        ? state.moduleList.find(m => m.type === "mobileSearchResult")?.module?.backgroundColor : undefined);
+        ? (state.moduleList.find(m => m.type === "searchPage")?.module?.backgroundColor
+            || state.moduleList.find(m => m.type === "mobileSearchResult")?.module?.backgroundColor)
+        : undefined);
     const windowStyle = useMemo(() => pageBackgroundStyle(s.pageModule, s.pageType, searchBackground),
         [s.pageModule, s.pageType, searchBackground]);
 

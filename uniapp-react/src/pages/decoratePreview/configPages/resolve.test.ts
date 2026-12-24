@@ -141,4 +141,35 @@ describe("resolveConfigPageBranch 整页配置型分支判定", () => {
             themeColor: "#ff0000"
         });
     });
+    it("pt6 双模块共存：认双 type、双槽位按 moduleList 顺序", () => {
+        const modules = [
+            { isShow: true, type: "mobileSearchResult", moduleIndex: 1, module: { listStyle: 2 } },
+            { isShow: true, type: "searchPage", moduleIndex: 2, module: { placeholder: "蓝牙音箱" } }
+        ];
+        const branch = resolveConfigPageBranch(6, modules);
+        expect(branch?.slots.map(slot => slot.type)).toEqual(["mobileSearchResult", "searchPage"]);
+        expect(branch?.slots.map(slot => slot.index)).toEqual([0, 1]);
+        expect(branch?.slots[1].module.placeholder).toBe("蓝牙音箱");
+        expect(configPageSlotIndices(6, modules)).toEqual([0, 1]);
+    });
+
+    it("pt6 只有 searchPage 时单槽位命中入口页预览", () => {
+        const modules = [{ isShow: true, type: "searchPage", moduleIndex: 1, module: { placeholder: "保温杯" } }];
+        const branch = resolveConfigPageBranch(6, modules);
+        expect(branch?.type).toBe("searchPage");
+        expect(branch?.slots).toHaveLength(1);
+        expect(configPageSlotIndices(6, modules)).toEqual([0]);
+    });
+
+    it("pt6 双模块其一隐藏时只占可见的那个槽位，同 type 重复只取第一个", () => {
+        const modules = [
+            { isShow: false, type: "searchPage", moduleIndex: 1, module: {} },
+            { isShow: true, type: "mobileSearchResult", moduleIndex: 2, module: { listStyle: 1 } },
+            { isShow: true, type: "mobileSearchResult", moduleIndex: 3, module: { listStyle: 2 } }
+        ];
+        const branch = resolveConfigPageBranch(6, modules);
+        expect(branch?.slots).toHaveLength(1);
+        expect(branch?.slots[0].index).toBe(1);
+        expect(configPageSlotIndices(6, modules)).toEqual([1]);
+    });
 });

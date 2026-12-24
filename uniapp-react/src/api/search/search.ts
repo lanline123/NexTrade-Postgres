@@ -83,3 +83,16 @@ export const getStoreProduct = (params: StoreSearchParams) => {
         params
     });
 };
+
+/**
+ * @description 搜索输入联想（与 PC PcSearchBox 同端点 search/searchGuess/index）
+ * @param keyword 当前输入词
+ * @returns 联想词列表 [{ keyword }]
+ */
+export const getSearchGuess = (keyword: string) => {
+    return request<any>({
+        url: "search/searchGuess/index",
+        method: "get",
+        params: { keyword }
+    });
+};

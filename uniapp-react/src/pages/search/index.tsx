@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, Input, Image } from "@tarojs/components";
+import { View, Text, Input } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
@@ -7,6 +7,8 @@ import MainHeader from "@/components/mainHeader";
 import ImageSearchEntry from "@/components/imageSearchEntry";
 import { redirect, isOverseas } from "@/utils";
 import { useSearchDecorateStore } from "@/store/searchDecorate";
+import { getSearchGuess } from "@/api/search/search";
+import SearchPageView from "./SearchPageView";
 // 通用工具：onLoad 无条件使用，必须放在皮肤裁剪块之外
 import { decodeGroupQuery } from "@/utils/shopGroup";
 import { t } from "@/utils/i18n";
@@ -15,9 +17,12 @@ import "./index.scss";
 
 /**
  * 搜索页（自旧 pages/search/index.vue 移植）
- * - 搜索框输入关键词
- * - 搜索历史和热门搜索推荐
- * - 跳转搜索结果页
+ * - 普通模式（无 shopId/redirectPath/isSwitchTab 且非门店聚合/海外皮肤）：
+ *   小米式整页（type="searchPage" 装修配置，无装修用 defaults 兜底）——
+ *   大圆角橙边搜索卡（吸顶）/ 历史 / 猜你想搜 / 轮播 / 榜单 / AI 悬浮钮，
+ *   见 SearchPageView；AI 开关开 + 提交跳 aiGuide?q=，空词用占位热词提交。
+ * - 门店聚合 / 店铺内 / 回调 / 海外模式：保留现行简版行为不回归。
+ * - 搜索提交/历史/结果链路复用现行 handleSearch。
  */
 export default function SearchIndex() {
     const router = useRouter();
@@ -26,6 +31,7 @@ export default function SearchIndex() {
 
     const searchDecorateConfig = useSearchDecorateStore((s) => s.config);
     const searchDecorateHasDecorate = useSearchDecorateStore((s) => s.hasDecorate);
+    const searchPageConfig = useSearchDecorateStore((s) => s.searchPageConfig);
     const fetchSearchDecorateConfig = useSearchDecorateStore((s) => s.fetchConfig);
 
     /** 布局样式：1-国内版，2-海外版 */
@@ -34,114 +40,97 @@ export default function SearchIndex() {
     const isStoreSearch = searchDecorateHasDecorate && Number(searchDecorateConfig.searchResultType) === 2;
 
     const [navbarTitle, setNavbarTitle] = useState(t("搜索商品"));
-    const [placeholder, setPlaceholder] = useState(t("点击搜索商品"));
-
+    const [placeholder, setPlaceholder] = useState("");
     const [keyWords, setKeyWords] = useState("");
-
-    const [searchHistory, setSearchHistory] = useState<any[]>([]);
-
-    const shopIdRef = useRef("");
-    const isSwitchTabRef = useRef(false);
+    const [searchHistory, setSearchHistory] = useState<string[]>([]);
+    const [shopId, setShopId] = useState("");
+    const [isSwitchTab, setIsSwitchTab] = useState(false);
     /** 装修预览 id：从入口页再搜时透传给 result，避免丢掉草稿预览 */
-    const previewIdRef = useRef<string | number>("");
-
+    const [previewId, setPreviewId] = useState<string | number>("");
     // 需要返回的路径
-    const redirectPathRef = useRef("");
+    const [redirectPath, setRedirectPath] = useState("");
+    /** 路由参数读完才渲染，避免店铺/回调模式先闪一帧普通整页 */
+    const [ready, setReady] = useState(false);
+    const [suggestions, setSuggestions] = useState<string[]>([]);
     // 需要查询的历史记录字段名称
     const searchHistoryKeyRef = useRef("searchHistory");
+
+    // AI 搜索开关：初值跟随装修 aiDefaultOn，用户手动切换后不再被配置回写
+    const [aiOn, setAiOn] = useState(false);
+    const aiTouchedRef = useRef(false);
+    useEffect(() => {
+        if (!aiTouchedRef.current) setAiOn(!!searchPageConfig.aiDefaultOn);
+    }, [searchPageConfig.aiDefaultOn]);
+
+    /** 普通模式 = 小米式整页；其余模式保留现行简版 */
+    const isSimpleMode = isStoreSearch || isOverseasSkin || !!shopId || !!redirectPath || isSwitchTab;
 
     // 对应旧 onLoad（useRouter.params + useEffect）
     useEffect(() => {
         const options: any = router.params;
         // 装修预览链路：误进 index 时仍拉草稿，并在跳 result 时透传 previewId
         if (options?.previewId) {
-            previewIdRef.current = options.previewId;
+            setPreviewId(options.previewId);
         }
         void fetchSearchDecorateConfig(options?.previewId);
         if (options) {
             if (options.shopId && options.shopId != "undefined") {
-                shopIdRef.current = options.shopId;
+                setShopId(options.shopId);
                 setNavbarTitle(t("店铺搜索"));
             }
             // 接收关键词并显示在输入框中
             if (options.keyWords) {
                 setKeyWords(decodeGroupQuery(options.keyWords));
             }
-            redirectPathRef.current = options.redirectPath || "";
+            setRedirectPath(options.redirectPath || "");
             searchHistoryKeyRef.current = options.searchHistoryKey || "searchHistory";
             // 仅当入口显式传了 navbarTitle 才覆盖：否则会把上方 shopId 分支刚设的「店铺搜索」冲掉
             if (options.navbarTitle) {
                 setNavbarTitle(options.navbarTitle);
             }
-            setPlaceholder(options.placeholder || "点击搜索商品");
-            isSwitchTabRef.current = options.isSwitchTab;
+            setPlaceholder(options.placeholder || "");
+            setIsSwitchTab(!!options.isSwitchTab);
         }
         if (Taro.getStorageSync(searchHistoryKeyRef.current)) {
             setSearchHistory(Taro.getStorageSync(searchHistoryKeyRef.current));
         }
+        setReady(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const searchSubmit = () => {
-        if (keyWords) {
-            const nextHistory = [...new Set([keyWords, ...searchHistory])];
-            if (nextHistory.length > 10) {
-                nextHistory.splice(10, nextHistory.length - 10);
-            }
-            setSearchHistory(nextHistory);
-            Taro.setStorageSync(searchHistoryKeyRef.current, nextHistory);
-            handleSearch(keyWords);
-        } else {
-            // 门店入口进入搜索页时，允许空关键词提交（返回门店页展示全部商品）
-            const isFromStore = typeof redirectPathRef.current === "string" && redirectPathRef.current.startsWith("/pages/store/index");
-            if (
-                redirectPathRef.current === "/pages/buyerShow/index" ||
-                redirectPathRef.current.includes("/pages/groupon/list") ||
-                redirectPathRef.current === "/pages/groupon/mylist" ||
-                isFromStore
-            ) {
-                handleSearch(keyWords);
-                return;
-            }
-            Taro.showToast({
-                title: t("请输入搜索内容"),
-                icon: "none"
-            });
-        }
-    };
-    const clearHistory = () => {
-        setSearchHistory([]);
-        Taro.removeStorageSync(searchHistoryKeyRef.current);
+    const recordHistory = (word: string) => {
+        const nextHistory = [...new Set([word, ...searchHistory])].slice(0, 10);
+        setSearchHistory(nextHistory);
+        Taro.setStorageSync(searchHistoryKeyRef.current, nextHistory);
     };
 
     const handleSearch = (item: any) => {
         const encodedKeyword = encodeURIComponent(item);
         // 如果需要返回路径存在，则返回对应页面
-        if (isSwitchTabRef.current) {
-            const url = `${redirectPathRef.current}${redirectPathRef.current.includes("?") ? "&" : "?"}keyWords=${encodedKeyword}`;
+        if (isSwitchTab) {
+            const url = `${redirectPath}${redirectPath.includes("?") ? "&" : "?"}keyWords=${encodedKeyword}`;
             Taro.reLaunch({
                 url
             });
             return;
-        } else if (redirectPathRef.current) {
+        } else if (redirectPath) {
             // 有历史栈时：走事件通知 + navigateBack，避免"栈里叠两个上一页"导致返回按钮回不到进入前的页面
             const pages = Taro.getCurrentPages();
             if (pages.length > 1) {
                 Taro.eventCenter.trigger("searchKeyWordsResult", {
-                    redirectPath: redirectPathRef.current,
+                    redirectPath,
                     keyWords: item
                 });
                 Taro.navigateBack();
                 return;
             }
             // 无历史栈（深链接直接进入搜索页）时：用 redirectTo 兜底
-            const url = `${redirectPathRef.current}${redirectPathRef.current.includes("?") ? "&" : "?"}keyWords=${encodedKeyword}`;
+            const url = `${redirectPath}${redirectPath.includes("?") ? "&" : "?"}keyWords=${encodedKeyword}`;
             Taro.redirectTo({ url });
             return;
         }
         let url = `/pages/search/result?keyWords=${encodedKeyword}`;
-        shopIdRef.current && (url += `&shopId=${shopIdRef.current}`);
-        const previewId = previewIdRef.current;
+        shopId && (url += `&shopId=${shopId}`);
         if (previewId !== "" && previewId !== undefined && previewId !== null) {
             url += `&previewId=${previewId}`;
         }
@@ -149,6 +138,105 @@ export default function SearchIndex() {
             url
         });
     };
+
+    /** 占位热词：装修 placeholder 非默认「搜索商品」时，空词提交用它搜索（小米口径） */
+    const hotWord =
+        searchPageConfig.placeholder && searchPageConfig.placeholder !== "搜索商品"
+            ? searchPageConfig.placeholder
+            : "";
+
+    /**
+     * 普通模式统一提交：输入提交 / 历史 / 猜你想搜 / 联想词都走这里。
+     * AI 开 → aiGuide?q=（进页自动发送）；AI 关 → 现行 handleSearch 结果链路。
+     */
+    const submitWord = (raw?: string) => {
+        const word = (raw ?? keyWords).trim() || hotWord;
+        if (!word) {
+            Taro.showToast({
+                title: t("请输入搜索内容"),
+                icon: "none"
+            });
+            return;
+        }
+        setKeyWords(word);
+        setSuggestions([]);
+        recordHistory(word);
+        if (aiOn) {
+            Taro.navigateTo({ url: `/pages/aiGuide/index?q=${encodeURIComponent(word)}` }).catch(() => {});
+            return;
+        }
+        handleSearch(word);
+    };
+
+    const searchSubmit = () => {
+        if (isSimpleMode) {
+            if (keyWords) {
+                recordHistory(keyWords);
+                handleSearch(keyWords);
+            } else {
+                // 门店入口进入搜索页时，允许空关键词提交（返回门店页展示全部商品）
+                const isFromStore = typeof redirectPath === "string" && redirectPath.startsWith("/pages/store/index");
+                if (
+                    redirectPath === "/pages/buyerShow/index" ||
+                    redirectPath.includes("/pages/groupon/list") ||
+                    redirectPath === "/pages/groupon/mylist" ||
+                    isFromStore
+                ) {
+                    handleSearch(keyWords);
+                    return;
+                }
+                Taro.showToast({
+                    title: t("请输入搜索内容"),
+                    icon: "none"
+                });
+            }
+            return;
+        }
+        submitWord();
+    };
+
+    const clearHistory = () => {
+        setSearchHistory([]);
+        Taro.removeStorageSync(searchHistoryKeyRef.current);
+    };
+
+    /** 普通模式清空历史先确认（简版保持现行直接清空） */
+    const confirmClearHistory = () => {
+        Taro.showModal({
+            title: t("提示"),
+            content: t("确定清空搜索历史吗？"),
+            success: (res) => {
+                if (res.confirm) clearHistory();
+            }
+        }).catch(() => {});
+    };
+
+    // ---- 输入联想（searchGuess，防抖；失败静默不破坏提交链路） ----
+    const guessTokenRef = useRef(0);
+    useEffect(() => {
+        const word = keyWords.trim();
+        if (isSimpleMode || !word) {
+            setSuggestions([]);
+            return;
+        }
+        const token = ++guessTokenRef.current;
+        const timer = setTimeout(() => {
+            getSearchGuess(word)
+                .then((res: any) => {
+                    if (guessTokenRef.current !== token) return;
+                    const list: any[] = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+                    const words = list
+                        .map((item) => (typeof item === "string" ? item : item?.keyword))
+                        .filter((item: any) => typeof item === "string" && item.trim() && item.trim() !== word)
+                        .slice(0, 8);
+                    setSuggestions([...new Set(words)]);
+                })
+                .catch(() => {
+                    if (guessTokenRef.current === token) setSuggestions([]);
+                });
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [keyWords, isSimpleMode]);
 
     const handleBack = () => {
         // 优先返回上一页，避免用 navigateTo 二次入栈导致返回死循环
@@ -158,9 +246,9 @@ export default function SearchIndex() {
             return;
         }
         // 无历史栈时兜底：有 redirectPath 则替换当前页跳过去；否则回首页
-        if (redirectPathRef.current) {
+        if (redirectPath) {
             Taro.redirectTo({
-                url: redirectPathRef.current
+                url: redirectPath
             });
             return;
         }
@@ -169,6 +257,40 @@ export default function SearchIndex() {
         });
     };
 
+    if (!ready) {
+        return (
+            <TigLayout needSafeTop>
+                <View />
+            </TigLayout>
+        );
+    }
+
+    if (!isSimpleMode) {
+        return (
+            <TigLayout needSafeTop>
+                <SearchPageView
+                    config={searchPageConfig}
+                    placeholder={placeholder || searchPageConfig.placeholder}
+                    keyword={keyWords}
+                    onKeywordChange={setKeyWords}
+                    aiOn={aiOn}
+                    onAiToggle={(on) => {
+                        aiTouchedRef.current = true;
+                        setAiOn(on);
+                    }}
+                    onSubmit={searchSubmit}
+                    onBack={handleBack}
+                    history={searchHistory}
+                    onClearHistory={confirmClearHistory}
+                    onWordClick={(word) => submitWord(word)}
+                    suggestions={suggestions}
+                    onAiButtonClick={() => Taro.navigateTo({ url: "/pages/aiGuide/index" }).catch(() => {})}
+                />
+            </TigLayout>
+        );
+    }
+
+    const simplePlaceholder = placeholder || "点击搜索商品";
     return (
         <TigLayout title={navbarTitle} customBack onBack={handleBack}>
             {/* 旧 <mainHeader v-if="isOverseasSkin" position="sticky" no-safe-top />（B6 批次已移植，实挂） */}
@@ -182,13 +304,13 @@ export default function SearchIndex() {
                                 value={keyWords}
                                 focus
                                 type="text"
-                                placeholder={t(placeholder)}
+                                placeholder={t(simplePlaceholder)}
                                 placeholderClass="search-placeholder"
                                 placeholderStyle="color:#bbb"
                                 onInput={(e) => setKeyWords(e.detail.value)}
                                 onConfirm={() => searchSubmit()}
                             />
-                            {!isStoreSearch && <ImageSearchEntry shopId={shopIdRef.current} flushRight />}
+                            {!isStoreSearch && <ImageSearchEntry shopId={shopId} flushRight />}
                         </View>
                         <View className="bnt" onClick={searchSubmit}>
                             {t("搜索")}
@@ -202,13 +324,13 @@ export default function SearchIndex() {
                                 value={keyWords}
                                 focus
                                 type="text"
-                                placeholder={t(placeholder)}
+                                placeholder={t(simplePlaceholder)}
                                 placeholderClass="search-placeholder"
                                 placeholderStyle="color:#bbb"
                                 onInput={(e) => setKeyWords(e.detail.value)}
                                 onConfirm={() => searchSubmit()}
                             />
-                            {!isStoreSearch && <ImageSearchEntry shopId={shopIdRef.current} flushRight color="#1a1a1a" />}
+                            {!isStoreSearch && <ImageSearchEntry shopId={shopId} flushRight color="#1a1a1a" />}
                         </View>
                     </View>
                 )}
@@ -254,4 +376,3 @@ export default function SearchIndex() {
         </TigLayout>
     );
 }
-

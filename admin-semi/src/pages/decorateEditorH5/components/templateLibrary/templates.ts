@@ -170,16 +170,16 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
         colorName: "主题绿",
         modules: ["mobileLogin"]
     },
-    // ==================== 搜索结果页 ====================
+    // ==================== 搜索页（搜索入口 + 搜索结果互补共存） ====================
     {
         sn: "NT-SEARCH-01",
-        name: "搜索结果页 · 标准",
+        name: "搜索页 · 标准",
         scopes: ["search"],
         industry: "综合百货",
         festival: "日常",
         color: "#65c4aa",
         colorName: "主题绿",
-        modules: ["mobileSearchResult"]
+        modules: ["searchPage", "mobileSearchResult"]
     },
     // ==================== 商品详情（三风格起点） ====================
     {

@@ -3,7 +3,8 @@
  *
  * 注册口径：type "mobileSearchResult"、label「搜索结果」、url "mobileSearch"、
  * platform "mobile-search"、toolbarGroup "searchResult"、order 80、exclusive: true
- * （搜索页整页只允许一个）。原版 index.ts 无 enabled 门控，故不加；
+ * （与 searchPage 互补共存、各自单例，见 store.canAddModule 的 SEARCH_PAIR_TYPES
+ * 特例；exclusive 标记保留以挡其他模块）。原版 index.ts 无 enabled 门控，故不加；
  * 门店分支的版本门控在 Settings 内以 isStore() 承接（见 Settings 注释）。
  */
 import { registerModule } from "../../../contract/moduleRegistry";

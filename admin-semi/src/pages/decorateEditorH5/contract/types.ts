@@ -112,7 +112,8 @@ export interface ModuleDefinition {
     enabled?: () => boolean;
     /** 位置约束："top" 必须位于列表第一位；"bottom" 必须位于最后一位 */
     placement?: "top" | "bottom";
-    /** 独占模式：添加后不允许再添加其他模块 */
+    /** 独占模式：添加后不允许再添加其他模块（例外：searchPage 与
+     * mobileSearchResult 互补共存、各自单例，见 store.canAddModule） */
     exclusive?: boolean;
     /** 店铺端专属：仅 adminType=shop 显示 */
     shopOnly?: boolean;

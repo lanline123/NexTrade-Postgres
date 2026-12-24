@@ -42,6 +42,7 @@ const TAB_OF_GROUP: Record<ToolbarGroup, string> = {
     member: "memberList",
     cateCenter: "cateCenterList",
     productDetail: "productDetailList",
+    search: "searchPageList",
     searchResult: "searchList",
     loginConfig: "loginList"
 };
@@ -51,11 +52,12 @@ const TAB_LABELS: Record<string, string> = {
     memberList: "会员模块",
     cateCenterList: "分类中心模块",
     productDetailList: "商品详情",
+    searchPageList: "搜索",
     searchList: "搜索结果模块",
     loginList: "登录页模块"
 };
 
-const TAB_ORDER = ["moduleList", "memberList", "cateCenterList", "productDetailList", "searchList", "loginList"];
+const TAB_ORDER = ["moduleList", "memberList", "cateCenterList", "productDetailList", "searchPageList", "searchList", "loginList"];
 
 /** 折叠分组段头及段顺序（功能组序与 contract/constants FUNCTION_GROUPS 一致） */
 const GROUP_LABELS: Record<ToolbarGroup, string> = {
@@ -69,6 +71,7 @@ const GROUP_LABELS: Record<ToolbarGroup, string> = {
     member: "会员模块",
     cateCenter: "分类中心模块",
     productDetail: "商品详情模块",
+    search: "搜索",
     searchResult: "搜索结果模块",
     loginConfig: "登录页模块"
 };
@@ -84,6 +87,7 @@ const GROUP_ORDER: ToolbarGroup[] = [
     "member",
     "cateCenter",
     "productDetail",
+    "search",
     "searchResult",
     "loginConfig"
 ];
@@ -126,7 +130,20 @@ function ModuleToolbar({ pageType, isShop }: { pageType: number; isShop?: boolea
      * 入库前先过演示商品真实化（用户口径 2026-11-21）：defaults 里的演示商品
      * 换成商城在售商品随机抽样，取数失败/无在售则移除演示位，绝不编造入页。 */
     const doAdd = async (def: ModuleDefinition, index?: number) => {
-        if (isExclusiveModule(def.type) && editorStore.getState().moduleList.length > 0) {
+        // 独占语义与 store.canAddModule 对齐：searchPage 与 mobileSearchResult
+        // 互补共存、各自单例（同页可各一份）；其余独占模块仍须清空页面。
+        const current = editorStore.getState().moduleList;
+        const searchPair = ["searchPage", "mobileSearchResult"];
+        if (searchPair.includes(def.type)) {
+            if (current.some((m) => m.type === def.type)) {
+                Toast.warning(t("该模块只能添加一份"));
+                return;
+            }
+            if (current.some((m) => !searchPair.includes(m.type))) {
+                Toast.warning(t("该模块为独占模块，需要清空页面后才能添加"));
+                return;
+            }
+        } else if (isExclusiveModule(def.type) && current.length > 0) {
             Toast.warning(t("该模块为独占模块，需要清空页面后才能添加"));
             return;
         }

@@ -244,17 +244,32 @@ function hasExclusiveModule(list: DecorateModuleBase[]) {
     return list.some((m) => isExclusiveModule(m.type));
 }
 
+/** 搜索页互补对：searchPage（搜索入口整页）与 mobileSearchResult（搜索结果）
+ * 同属搜索页、互补共存，各自只能一份；两者都标 exclusive，靠此处特例放行
+ * 彼此、仍挡其他一切模块。 */
+const SEARCH_PAIR_TYPES = ["searchPage", "mobileSearchResult"];
+
 /** 检查是否可以添加模块 */
 function canAddModule(type: string, targetIndex?: number): ModuleValidationResult {
     const list = state.moduleList;
     const placement = getModulePlacement(type);
     const isExclusive = isExclusiveModule(type);
 
-    if (hasExclusiveModule(list)) {
-        return { ok: false, reason: "页面已包含独占模块，不能添加其他模块" };
-    }
-    if (isExclusive && list.length > 0) {
-        return { ok: false, reason: "该模块为独占模块，需要清空页面后才能添加" };
+    if (SEARCH_PAIR_TYPES.includes(type)) {
+        if (list.some((m) => m.type === type)) {
+            return { ok: false, reason: "该模块只能添加一份" };
+        }
+        if (list.some((m) => !SEARCH_PAIR_TYPES.includes(m.type))) {
+            return { ok: false, reason: "该模块为独占模块，需要清空页面后才能添加" };
+        }
+        // 互补共存：跳过下方通用独占校验，位置约束照常走
+    } else {
+        if (hasExclusiveModule(list)) {
+            return { ok: false, reason: "页面已包含独占模块，不能添加其他模块" };
+        }
+        if (isExclusive && list.length > 0) {
+            return { ok: false, reason: "该模块为独占模块，需要清空页面后才能添加" };
+        }
     }
     if (placement === "top") {
         const validIndex = topModuleCount(list);
@@ -627,10 +642,10 @@ export const editorStore = {
         }
     },
 
-    /** 复制模块（固定模块不可复制） */
+    /** 复制模块（固定模块不可复制；搜索页互补对各自单例，复制会破单例，一并挡） */
     copyModule(index: number) {
         const source = state.moduleList[index];
-        if (source && !source.fixed) {
+        if (source && !source.fixed && !SEARCH_PAIR_TYPES.includes(source.type)) {
             recordHistory();
             const copied = cloneDeep(source);
             copied.moduleIndex = Date.now();

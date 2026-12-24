@@ -107,6 +107,7 @@ export const MODULE_ICONPARK: Record<string, IconParkIcon> = {
     mixedProductDisplay: ApplicationMenu,
     searchBar: Search,
     searchBar2: MessageSearch,
+    searchPage: Search,
     mobileSearchResult: MessageSearch,
     countdown: Timer,
     coupon: Coupon,

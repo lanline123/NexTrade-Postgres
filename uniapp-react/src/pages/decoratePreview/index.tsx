@@ -41,8 +41,9 @@ import "./index.scss";
  *   器无从渲染。此前 decorate-data 不带 pageType、本页无从分支，三类页真实渲染
  *   整页空白（10103/10104/10105 实证）。现编辑器下发 pageType，本页经
  *   configPages/resolve 判定命中后改走整页分支（configPages/）：以编辑器实时
- *   数据作配置渲染真实页面组件；整页占 1 个槽位（配置模块下标），布局/就绪
- *   回报口径不变。不命中（其它页型/配置模块缺失）回退通用分发，行为不变。
+ *   数据作配置渲染真实页面组件；整页占配置模块槽位（一般 1 个，搜索页 pt6
+ *   的 searchPage + mobileSearchResult 双模块共存时 2 个、按 moduleList 顺序
+ *   上下排布），布局/就绪回报口径不变。不命中回退通用分发，行为不变。
  * - 编辑器真实价格注入【我方新增】（2026-11-20）：isIdentity 价格门控开启后，
  *   本页以匿名身份调公开商品列表接口，价格被遮罩为 null、画布按兜底渲染
  *   成 0（页面 10019 实证）。编辑器是管理面、预览必须显示真实价：父页面
@@ -91,7 +92,7 @@ function visibleSlotIndices(modules: any[]): number[] {
 }
 
 /**
- * 当前数据的槽位下标：整页配置型分支命中时只有配置模块 1 个槽位，
+ * 当前数据的槽位下标：整页配置型分支命中时为配置模块槽位（pt6 双模块时两个），
  * 否则走常规口径。布局测量与就绪计数共用，保证两处一致。
  */
 function slotIndicesFor(pageType: number, modules: any[]): number[] {
@@ -293,7 +294,8 @@ export default function DecoratePreview() {
     }, []);
 
     // 布局上报：DecorateModules 根节点的子节点与可见模块槽位一一对应（pageModule 标题 navbar 多占一个首子节点）；
-    // 整页配置型分支时容器是分支包裹节点、其唯一子节点即整页内容，槽位只有配置模块一个、无 navbar 偏移
+    // 整页配置型分支时容器是分支包裹节点、其子节点与配置槽位一一对应（pt6 双模块时两个 section
+    // 按 moduleList 顺序排布，与 configPageSlotIndices 同序）、无 navbar 偏移
     const reportLayout = useCallback(() => {
         const { modulesData: mods, pageModule: pm, received: got, pageType: pt } = stateRef.current;
         if (!got) return;

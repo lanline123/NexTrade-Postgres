@@ -33,7 +33,14 @@ export default function ModuleOperateBar({ moduleData, index }: { moduleData: De
             onClick: () => editorStore.toggleModuleVisibility(index),
             hidden: !!moduleData.fixed
         },
-        { key: "copy", tip: t("复制"), icon: <IconCopy />, onClick: () => editorStore.copyModule(index), hidden: !!moduleData.fixed },
+        // 搜索页互补对各自单例：复制会产生双份，隐藏复制入口（store.copyModule 同步兜底挡）
+        {
+            key: "copy",
+            tip: t("复制"),
+            icon: <IconCopy />,
+            onClick: () => editorStore.copyModule(index),
+            hidden: !!moduleData.fixed || moduleData.type === "searchPage" || moduleData.type === "mobileSearchResult"
+        },
         { key: "delete", tip: t("删除"), icon: <IconDelete />, onClick: () => editorStore.removeModule(index), hidden: !!moduleData.fixed }
     ];
 
