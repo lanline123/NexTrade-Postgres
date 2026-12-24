@@ -1,3 +1,4 @@
+import { readMatrix, matrixError, specAttributes } from './skuMatrix';
 import { descHtmlToEditorHtml, editorHtmlToDescHtml } from '../utils/descHtml';
 import { paidBlocks, prepareProductType } from './ProductTypeFields';
 
@@ -170,6 +171,7 @@ export function fromDetail(detail: Fields): Fields {
     isInquiry: Number(row.isInquiry || 0), cardGroupId: Number(row.cardGroupId || 0),
   }));
   // 旧详情接口将没有规格属性、只有一个 SKU 的上游商品也标为单规格。空列表会删除它。
+  values.matrix = readMatrix(values.skuRows, values.attrList?.spe);
   values.skuType = values.skuRows.some((row: Fields) => row.isEnabled) ? 2 : 1;
   return values;
 }
@@ -233,7 +235,9 @@ export function validateProduct(v: Fields) {
   const rows = enabledSkus(v);
   if (v.skuType === 2) {
     const names = v.skuRows.map((r: Fields) => r.skuValue.trim());
-    if (!rows.length) errors.sku = '至少启用一个规格';
+    const invalid = matrixError(v.matrix);
+    if (invalid) errors.sku = invalid;
+    else if (!rows.length) errors.sku = '至少启用一个规格';
     else if (names.includes('')) errors.sku = '请填写完整的规格值';
     else if (new Set(names).size !== names.length) errors.sku = '规格值不能重复';
     else if (rows.some(r => !r.isInquiry && (r.skuPrice == null || r.skuPrice === '' || r.skuPrice < 0))) errors.sku = '请填写规格售价';
@@ -351,7 +355,7 @@ export function productPayload(v: Fields, productId?: number) {
     };
   }) : [];
   data.attrList = { normal: groupParams(v.parameters), extra: v.attrList?.extra || [],
-    spe: v.skuType === 2 ? specGroups(data.productList, v.attrList?.spe || []) : [] };
+    spe: v.skuType !== 2 ? [] : v.matrix ? specAttributes(v.matrix) : specGroups(data.productList, v.attrList?.spe || []) };
   const totals = summary(v);
   data.productPrice = totals.price || 0;
   data.productStock = totals.stock || 0;

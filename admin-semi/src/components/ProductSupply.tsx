@@ -1,3 +1,4 @@
+import { readMatrix, specAttributes } from './skuMatrix';
 import { useEffect, useState } from 'react';
 import { Button, Input, InputNumber, Modal, Popconfirm, RadioGroup, Select, Space, Switch, Table, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import FulfillmentTemplates, { templateSettings, timings, useTemplates } from './FulfillmentTemplates';
@@ -51,16 +52,24 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
     }
     if (!selected.length || (scope === 'sku' && !target)) return;
     const bindings: UpstreamBindingRow[] = [...values.bindings];
-    const skuRows = [...values.skuRows];
+    const skuRows = values.skuRows.map((r: Fields) => ({ ...r }));
     const changes: Fields = { bindings };
+    const first = skuRows[0];
+    const blank = multi && skuRows.length === 1 && !first.skuId && !first.skuValue && !first.cardGroupId &&
+      !bindings.some(b => b.skuKey === first.key && !b.removed) && !values.matrix?.[0]?.choices[0]?.meta?.attrPic;
     if (values.productType === 3 && !values.cardGroupId) changes.cardGroupId = 0;
     for (const item of selected) {
       const name = item.nameZh || item.name || '#' + item.upstreamProductId;
       const price = scope === 'sku' ? target?.skuPrice : summary(values).price;
       let sku = scope === 'sku' ? target : undefined;
       if (multi) {
-        sku = newSku({ skuValue: name, skuPrice: price, skuStock: item.stock || 0, fromPicker: true });
-        skuRows.push(sku);
+        if (blank && item === selected[0]) {
+          sku = { ...first, skuValue: name, skuData: undefined };
+          skuRows[0] = sku;
+        } else {
+          sku = newSku({ skuValue: name, skuPrice: price, skuStock: item.stock || 0, fromPicker: true });
+          skuRows.push(sku);
+        }
         Object.assign(changes, { skuType: 2, skuRows });
       }
       if (bindings.some(b => !b.removed && b.enabled && b.skuKey === sku?.key && b.upstreamProductRef === item.id)) {
@@ -71,7 +80,7 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
       const sort = Math.max(0, ...bindings.map(b => b.sort)) + 1;
       bindings.push({
         ...bindingFromApi({ upstreamProductRef: item.id, upstreamName: name,
-          displayName: name, salePrice: price, costPriceUsdt: item.priceUsdt, upstreamStock: item.stock,
+          displayName: name, salePrice: sku?.skuPrice ?? price, costPriceUsdt: item.priceUsdt, upstreamStock: item.stock,
           scope: sku ? 'sku' : 'product', skuId: sku?.skuId, sort }, sort),
         ...(head ? settings(head) : {}), skuKey: sku?.key, changed: true,
         _key: 'new-' + ++serial,
@@ -79,6 +88,14 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
       });
       changes.supplyTarget = sku?.key || '';
       if (scope === 'product' && !values.productStock && !options.length) changes.productStock = item.stock || 0;
+    }
+    if (multi) {
+      const specs = values.matrix ? specAttributes(values.matrix) : values.attrList?.spe;
+      changes.matrix = readMatrix(skuRows, specs);
+      if (!changes.matrix || skuRows.length > 500) {
+        Toast.warning(t('规格名称重复或不兼容，请绑定已有规格'));
+        return;
+      }
     }
     patch(withStock(values, changes));
     close();
@@ -92,7 +109,7 @@ function SourcePicker({ values, patch, close }: Props & { close: () => void }) {
         options={[
           { value: 'product', label: t('商品默认货源') },
           { value: 'sku', label: t('绑定已有规格'), disabled: !options.length },
-          { value: 'auto', label: t('按货源新建规格') },
+          { value: 'auto', label: t('按货源新建规格'), disabled: values.matrix?.length > 1 },
         ]} />
       {scope === 'sku' && <Select filter placeholder={t('选择目标 SKU')} value={skuKey || undefined}
         optionList={options.map(r => ({ value: r.key, label: r.skuValue || t('未命名规格') }))}

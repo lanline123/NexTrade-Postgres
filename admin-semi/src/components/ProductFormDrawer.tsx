@@ -13,6 +13,7 @@ import DeliveryFilesField from './DeliveryFilesField';
 import ProductTypeSelector, { productTypeLabels } from './ProductTypeSelector';
 import { DeliveryContent, ProductSourceSelect, ReservationTimes } from './ProductTypeFields';
 import ProductSupply from './ProductSupply';
+import { readMatrix, specAttributes } from './skuMatrix';
 import ProductSkus from './ProductSkus';
 import { bindingFromApi, coveredBySupply, emptyValues, fromDetail, hasSupply, summary, validateProduct, type Fields, type UpstreamBindingRow } from './productEditorModel';
 import { saveProduct, type SavedProduct } from './saveProduct';
@@ -217,9 +218,12 @@ function ProductEditor({ productId, categories, brands, onCancel, onSaved }: Omi
   section('basic', '基本信息', <>
     {!productId && field('type', '商品类型', <ProductTypeSelector value={type} onChange={next => {
       if (next === type) return;
-      const change = () => patch({ productType: next, giftCardGroupsId: undefined, cardGroupId: 0,
-        skuType: [7, 8].includes(next) || !v.skuRows.some((r: Fields) => !r.fromPicker) ? 1 : v.skuType, bindings: [], supplyTarget: undefined,
-        skuRows: v.skuRows.filter((r: Fields) => !r.fromPicker).map((r: Fields) => ({ ...r, cardGroupId: 0 })) });
+      const change = () => {
+        const skuRows = v.skuRows.filter((r: Fields) => !r.fromPicker).map((r: Fields) => ({ ...r, cardGroupId: 0 }));
+        patch({ productType: next, giftCardGroupsId: undefined, cardGroupId: 0,
+          skuType: [7, 8].includes(next) || !skuRows.length ? 1 : v.skuType, bindings: [], supplyTarget: undefined,
+          skuRows, matrix: readMatrix(skuRows, v.matrix ? specAttributes(v.matrix) : v.attrList?.spe) });
+      };
       if (v.bindings.length) Modal.confirm({ title: t('切换类型将移除待绑定的货源及其生成的规格，继续吗？'), onOk: change });
       else change();
     }} />, 3, true, '保存后不能更改商品类型')}

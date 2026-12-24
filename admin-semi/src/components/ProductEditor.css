@@ -380,3 +380,31 @@
   .pe-route { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
   .pe-route > :last-child { grid-column: 2 / -1; }
 }
+
+.pe-axis {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--semi-color-fill-0);
+  border-radius: 6px;
+}
+.pe-choice {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto 155px;
+  align-items: center;
+  gap: 10px;
+}
+.pe-choice details { padding: 4px; background: transparent; }
+.pe-sku-line > span { overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  .pe-choice { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pe-axis .pe-inline { flex-wrap: wrap; }
+}
+
+.pe-grip {
+  padding: 4px 6px;
+  cursor: grab;
+  color: var(--semi-color-text-2);
+  user-select: none;
+  font-size: 18px;
+}
