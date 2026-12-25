@@ -635,14 +635,15 @@ export function ECard() {
   return (
     <div>
       <ListPage
-        api="/product/eCardGroup/cardList"
+        api="/product/eCardGroup/list"
         rowKey="groupId"
         columns={columns}
         filters={[
-          { field: 'groupName', label: '分组名称', type: 'input' },
+          { field: 'keyword', label: '分组名称', type: 'input' },
         ]}
         drawer={{
           title: '电子卡券分组',
+          idField: 'groupId',
           addText: '添加卡券分组',
           width: 600,
           createApi: '/product/eCardGroup/create',
