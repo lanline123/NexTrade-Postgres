@@ -5,21 +5,25 @@
         align-items: center;
         background: white;
         border-radius: 18rpx;
-        padding: 22rpx 20rpx;
+        padding: 10rpx 22rpx;
         min-height: 208rpx;
         box-sizing: border-box;
         margin-bottom: 20rpx;
-        font-size: 26rpx;
-        line-height: 1.5;
+        font-size: 27rpx;
+        line-height: 36rpx;
         &.selected { box-shadow: inset 0 0 0 2rpx #fbd6bd; }
     }
     .entry-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .entry-region { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; }
-    .entry-default, .entry-tag { padding: 2rpx 7rpx; border-radius: 5rpx; font-size: 21rpx; color: #fff; background: #eb6a2d; }
+    .entry-region { display: flex; align-items: center; flex-wrap: wrap; gap: 12rpx; }
+    .entry-default, .entry-tag { padding: 0 7rpx; border-radius: 4rpx; font-size: 21rpx; color: #fff; background: #eb6a2d; }
     .entry-tag { background: #f6f6f6; color: #777; }
-    .entry-detail { font-size: 30rpx; font-weight: 600; margin: 12rpx 0; }
-    .entry-tools { position: relative; color: #929292; padding-left: 20rpx; text-align: center; line-height: 60rpx; }
-    .entry-more { position: absolute; right: 0; width: 100%; line-height: 48rpx; letter-spacing: 3rpx; font-weight: bold; }
+    .entry-detail { font-size: 31rpx; font-weight: 600; line-height: 48rpx; margin: 11rpx 0; }
+    .entry-contact { display: flex; flex-wrap: wrap; column-gap: 13rpx; color: #333; }
+    .entry-tools { flex: 0 0 110rpx; text-align: right; color: #b3b3b3; line-height: 88rpx; user-select: none; }
     .unavailable, .unavailable-title { color: #999; }
     .unavailable-title { padding: 12rpx 0 30rpx; text-align: center; }
+}
+.shipping-address-footer.address-list-footer {
+    padding: 17rpx 54rpx calc(20rpx + var(--safe-bottom, 0px));
+    .address-action:not(.wechat) { line-height: 75rpx; background: linear-gradient(90deg, #ed8440, #eb6529); }
 }

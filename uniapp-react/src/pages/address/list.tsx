@@ -294,6 +294,7 @@ export default function AddressList() {
         }
     };
 
+    const longPressedEdit = useRef(false);
     const renderAddress = (item: AddressFilterResult) => {
         const unavailable = isAddressUnavailable(item);
         const showActions = () => Taro.showActionSheet({
@@ -304,7 +305,7 @@ export default function AddressList() {
             }
         });
         return (
-            <View key={item.addressId} className={`address-entry${!unavailable && isAddressSelected(item) ? " selected" : ""}`}>
+            <View key={item.addressId} className={`address-entry${isSelectingAddress && !unavailable && isAddressSelected(item) ? " selected" : ""}`}>
                 <View className={unavailable ? "entry-info unavailable" : "entry-info"} onClick={() => handleSelectAddress(item)}>
                     <View className="entry-region">
                         {!isOverseasMode && item.regionName}
@@ -313,11 +314,16 @@ export default function AddressList() {
                         {!!item.isInvalid && <Text className="entry-tag">{t("无效地址")}</Text>}
                     </View>
                     <View className="entry-detail">{isOverseasMode ? displayAddress(item) : item.address}</View>
-                    <View>{item.consignee}　{displayMobile(item)}</View>
+                    <View className="entry-contact"><Text>{item.consignee}</Text><Text>{displayMobile(item)}</Text></View>
                 </View>
-                <View className="entry-tools">
-                    <View onClick={() => handleEdit(item.addressId)}>{t("编辑")}</View>
-                    <View className="entry-more" aria-label={t("更多操作")} onClick={showActions}>···</View>
+                <View className="entry-tools" aria-label={t("编辑，长按复制或删除地址")}
+                    onTouchStart={() => { longPressedEdit.current = false; }}
+                    onLongPress={() => { longPressedEdit.current = true; showActions(); }}
+                    onClick={() => {
+                        if (!longPressedEdit.current) handleEdit(item.addressId);
+                        longPressedEdit.current = false;
+                    }}>
+                    {t("编辑")}
                 </View>
             </View>
         );
@@ -334,7 +340,7 @@ export default function AddressList() {
                 )}
                 <LoadingBox modelValue={isLoadMore} page={filterParams.current.page} length={addressList.length} />
             </View>
-            <View className="shipping-address-footer">
+            <View className="shipping-address-footer address-list-footer">
                 {process.env.TARO_ENV === "weapp" && (
                     <View className="address-action wechat" onClick={() => void handleImportWechatAddress()}>{t("导入微信收货地址")}</View>
                 )}
