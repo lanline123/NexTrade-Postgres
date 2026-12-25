@@ -126,7 +126,7 @@ function resolveUrl(params: string | undefined | null | { path?: string; [key: s
     case 'exchange':
       return '/exchange/' + params.id;
     case 'list': {
-      const id = params.id as string | number | null | undefined;
+      const id = (params.id ?? (params.data as AnyRecord | undefined)?.id) as string | number | null | undefined;
       const base = resolveSeoPath(params.seoLink as string | null | undefined, id ? `/category/${id}` : '', ['/list', '/category']);
       return appendQuery(base, { pId: params.pId as string | number | null | undefined });
     }
@@ -191,6 +191,7 @@ export function navHref(raw?: string | AnyRecord | null): string {
 /** 契约链接归一（字符串 / {link,title} / {data}），空返回 ''。 */
 export function linkHref(link: any): string {
   if (!link) return '';
+  if (link.path === 'list') return urlFormat(link);
   if (typeof link === 'string') return link;
   if (typeof link === 'object') return String(link.link || link.data || '');
   return '';

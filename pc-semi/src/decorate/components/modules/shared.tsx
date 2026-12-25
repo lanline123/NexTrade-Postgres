@@ -32,8 +32,7 @@ export function isRecord(value: unknown): value is Record<string, any> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** 旧版 urlFormat 的轻量实现：字符串/对象（{link} / {data:{link}}）→ 站内路径。 */
-
+/** 右侧抽屉保存结构化链接，旧装修也可能只保存 link 或 data.link。 */
 export function navHref(raw?: string | Record<string, any> | null): string {
   if (!raw) return '';
   if (typeof raw === 'string') {
@@ -43,6 +42,7 @@ export function navHref(raw?: string | Record<string, any> | null): string {
       ? value
       : `/${value}`;
   }
+  if (raw.path === 'list') return urlFormat(raw);
   const direct = typeof raw.link === 'string' ? raw.link : typeof raw.href === 'string' ? raw.href : '';
   if (direct) return navHref(direct);
   if (isRecord(raw.data)) {

@@ -65,7 +65,7 @@ const nextConfig = {
       // /static/* 应由 Next 直接服务 public/ 目录（国旗图等静态文件放 public/static/ 下）。
       // 店内搜索：旧路径 /shop/search/{id} → /search 并限定 shopId（原请求 query 自动透传）
       { source: '/shop/search/:id', destination: '/search?shopId=:id&tab=goods' },
-      { source: '/category/:slug', destination: '/category' },
+      // /category/{id 或 SEO 标识} 由 app/category/[...slug] 解析，重写到 /category 会丢失分类。
       // 旧 return/List 是「可申请售后订单列表」（新版 /member/return/list 已恢复该语义），
       // 旧 return/Log 是售后进度记录；两者不再合并到 /member/aftersales。
     ];

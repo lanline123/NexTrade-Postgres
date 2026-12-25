@@ -9,6 +9,7 @@
  * 约定：只做字段名/结构转换（纯函数，无副作用、无 JSX）。
  */
 import type { DecorateModule, ModuleFrameLike } from '../types';
+import { urlFormat } from '@/lib/link';
 
 type AnyRecord = Record<string, any>;
 
@@ -41,6 +42,7 @@ export const FLAT_FRAME: ModuleFrameLike = {
 /** 契约链接归一：字符串 / {link,title} / {data}（原版 CustomAd2 用 picLink.data）→ url 字符串，空返回 ''。 */
 export function linkHref(link: any): string {
   if (!link) return '';
+  if (link.path === 'list') return urlFormat(link);
   if (typeof link === 'string') return link;
   if (typeof link === 'object') return String(link.link || link.data || '');
   return '';

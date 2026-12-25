@@ -329,7 +329,7 @@ function resolveUrl(params: string | undefined | null | { path?: string; [key: s
       return buildCategoryPath({
         seoLink: params.seoLink as string | null | undefined,
         seoIdentification: params.seoIdentification as string | null | undefined,
-        id: params.id as string | number | null | undefined,
+        id: (params.id ?? (params.data as { id?: unknown } | undefined)?.id) as string | number | null | undefined,
         pId: params.pId as string | number | null | undefined,
       });
     case 'article':
