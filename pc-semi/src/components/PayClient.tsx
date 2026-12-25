@@ -122,7 +122,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   yabanpay: 'YabandPay',
   epay: '易支付',
   codepay: '码支付',
-  alipayf2f: '支付宝当面付',
+  alipayf2f: '支付宝（F2F)',
   applepay: 'Apple Pay',
 };
 
@@ -258,6 +258,7 @@ function normalizePaymentMethods(
 
 /** 源码 PAYMENT_ICON_MAP：渠道（小写）→ 真实品牌图（public/assets/images/extra/payment_method_*） */
 const PAYMENT_ICON_SRC: Record<string, string> = {
+  alipayf2f: '/assets/images/extra/payment_method_alipayf2f.png',
   wechat: '/assets/images/extra/payment_method_wechat.jpg',
   alipay: '/assets/images/extra/payment_method_alipay.jpg',
   paypal: '/assets/images/extra/payment_method_paypal.jpg',

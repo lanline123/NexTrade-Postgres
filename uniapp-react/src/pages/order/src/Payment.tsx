@@ -52,7 +52,7 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
         codepayWechat: "微信支付",
         codepayAlipay: "支付宝支付",
         codepayQq: "QQ钱包支付",
-        alipayF2f: "支付宝当面付",
+        alipayF2f: "支付宝（F2F)",
         huifuAlipay: t("支付宝支付"),
         // Apple Pay 品牌名不翻译
         applepay: "Apple Pay"
@@ -91,7 +91,6 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
         codepayWechat: "wechat",
         codepayAlipay: "alipay",
         codepayQq: "qqpay",
-        alipayF2f: "alipay",
         huifuAlipay: "alipay"
     };
     const payIconName = (payment: string) => payIconMap[payment] || payment;

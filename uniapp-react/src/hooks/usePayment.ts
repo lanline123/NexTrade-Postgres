@@ -12,6 +12,7 @@ declare const WeixinJSBridge: any;
 export const PAYMENT_TEXT_MAP: { [key: string]: string } = {
     wechat: "微信支付",
     alipay: "支付宝支付",
+    alipayF2f: "支付宝（F2F)",
     paypal: "PayPal支付",
     stripe: "Stripe支付",
     antom: "Antom支付",

@@ -64,7 +64,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   wechat: '微信支付', alipay: '支付宝', paypal: 'PayPal', stripe: 'Stripe',
   xendit: 'Xendit', antom: 'Antom', yunpay: '云闪付', yeepay: '易宝支付',
   lakala: '拉卡拉', huifu: '汇付天下', yabanpay: 'YabandPay', epay: '易支付',
-  codepay: '码支付', alipayf2f: '支付宝当面付', applepay: 'Apple Pay',
+  codepay: '码支付', alipayf2f: '支付宝（F2F)', applepay: 'Apple Pay',
 };
 
 const OFFLINE_TABS: Array<{ key: string; label: string }> = [
@@ -490,6 +490,7 @@ export default function PayPage() {
                   padding: '12px 24px', borderRadius: 10, cursor: 'pointer', background: '#fff', fontSize: 15,
                   border: payType === method.type ? '2px solid var(--pc2-brand)' : '1px solid #ddd',
                 }}>
+                {method.type.toLowerCase() === 'alipayf2f' && <img src="/payment_method_alipayf2f.png" alt="" width={28} height={28} style={{ verticalAlign: 'middle', marginRight: 8 }} />}
                 {method.label}
               </button>
             ))}

@@ -50,7 +50,7 @@ const BRAND_LABELS: Record<Brand, string> = {
   yunpay: '云闪付',
   epay: '易支付',
   codepay: '码支付',
-  alipayf2f: '支付宝当面付',
+  alipayf2f: '支付宝（F2F)',
 };
 
 function brandPayType(brand: Brand, query: URLSearchParams): string {
