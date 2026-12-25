@@ -120,14 +120,12 @@ export default function Payment({ paymentList, modelValue, onModelChange, balanc
                                     </>
                                 ) : (
                                     <>
-                                        {payment !== "offline" && (
-                                            <Image
-                                                className="payment-info-img"
-                                                src={staticResource("payment/pay_" + payIconName(payment) + ".png")}
-                                                mode={payment === "antom" ? "aspectFit" : "aspectFill"}
-                                                lazyLoad
-                                            />
-                                        )}
+                                        <Image
+                                            className="payment-info-img"
+                                            src={staticResource("payment/pay_" + payIconName(payment) + ".png")}
+                                            mode={payment === "antom" ? "aspectFit" : "aspectFill"}
+                                            lazyLoad
+                                        />
                                         <View className="payment-info-text">{t(paymentText[payment] || "")}</View>
                                     </>
                                 )}

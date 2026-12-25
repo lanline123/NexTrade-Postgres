@@ -356,7 +356,7 @@ disabled={updating} onChange={() => onChangeAddress(Number(a.addressId))} />{' '
 <label key={payment.typeId} style={{ display: 'block', padding: '10px 0', borderBottom: '1px solid #f5f5f5', cursor: 'pointer'}}>
 <input type="radio" name="paytype" checked={payTypeId === Number(payment.typeId)}
 disabled={updating} onChange={() => setPayTypeId(Number(payment.typeId))} />{' '}
-{payment.icon? <img src={payment.icon} alt="" style={{ width: 24, height: 24, verticalAlign: 'middle', marginRight: 6}} />: null}
+{Number(payment.typeId) === 3 || payment.icon ? <img src={Number(payment.typeId) === 3 ? '/payment_method_offline.png' : payment.icon} alt="" style={{ width: 24, height: 24, verticalAlign: 'middle', marginRight: 6}} />: null}
 {payment.typeName || payment.name || `支付方式 ${payment.typeId}`}
 </label>
 )): <div style={{ color: '#98a2b3', fontSize: 14}}>暂无可用支付方式</div>}

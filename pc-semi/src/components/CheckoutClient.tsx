@@ -938,7 +938,7 @@ export default function CheckoutClient({
                             <span className="el-radio__inner" />
                           </span>
                           <span className="el-radio__label">
-                            {payment.icon ? <img src={payment.icon} alt="" style={{ width: 24, height: 24, marginRight: 6 }} /> : null}
+                            {Number(payment.typeId) === 3 || payment.icon ? <img src={Number(payment.typeId) === 3 ? '/assets/images/extra/payment_method_offline.png' : payment.icon} alt="" style={{ width: 24, height: 24, marginRight: 6 }} /> : null}
                             {payment.typeName || payment.name || t('支付方式 {id}', { id: payment.typeId })}
                           </span>
                         </label>
