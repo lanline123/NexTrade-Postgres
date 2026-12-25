@@ -69,10 +69,10 @@ impl ProductSearchRepository {
     pub async fn record_keyword(&self, keyword: &str) -> Result<()> {
         let result = sqlx::query(
             "INSERT INTO search_keyword_stat (keyword, search_count, last_searched_at) \
-             VALUES ($1, 1, now()) \
+             VALUES ($1, 1, EXTRACT(EPOCH FROM now())::bigint) \
              ON CONFLICT (keyword) DO UPDATE SET \
                  search_count = search_keyword_stat.search_count + 1, \
-                 last_searched_at = now()",
+                 last_searched_at = EXTRACT(EPOCH FROM now())::bigint",
         )
         .bind(keyword)
         .execute(&self.pool)

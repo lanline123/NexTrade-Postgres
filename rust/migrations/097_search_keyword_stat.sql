@@ -20,7 +20,7 @@
 CREATE TABLE IF NOT EXISTS search_keyword_stat (
     keyword          TEXT PRIMARY KEY,
     search_count     BIGINT NOT NULL DEFAULT 0,
-    last_searched_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    last_searched_at BIGINT NOT NULL DEFAULT 0
 );
 
 COMMENT ON TABLE search_keyword_stat IS
