@@ -1,29 +1,7 @@
-/**
- * 商品选择器（共享组件）：左侧商品类目栏 + 右侧商品卡片网格，多选/单选，
- * 类目筛选 + 搜索 + 分页，onOk 按选中顺序回传 ids 与行信息。
- *
- * 2026-11-15 收尾批次从 PcDecorateEditor.tsx 抽出（原为该文件内本地组件，PC 的
- * 商品设置/商品分组/图集等 4 处调用改引本文件，行为逐行等价）；H5 装修编辑器
- * shared/ProductsSourceField 亦改引本弹窗 + ProductPickGrid，弃用旧 ProductPicker
- * （按钮+表格+SideSheet 的另一套选品 UI），两端选品合一。
- * 新增可选 max：PC 调用方不传（不限），H5 来源字段传 max=50 沿旧 ProductPicker 口径。
- * 样式在同目录 ProductPickerModal.css（.dec-prod-picker*，原在 pages/decorate-editor.css，已迁出）。
- *
- * 2026-11-21 现代化改版（用户在 10023 页提出）：弹窗加宽至 1120、新增左侧类目栏、
- * 每页 20 → 40、卡片改扁平直角 + 主题色选中态。对外 API（props / ProductRow /
- * onOk 回传顺序语义）逐字不变，全部调用点零改动。
- * 2026-11-21 续改（用户在 10106 页提出）：弹窗再放大——宽 min(1360px, 94vw)、
- * 高随视口（约 86vh 口径，网格区伸展内部滚动）、卡片收紧一档（网格列距 128 → 104）、
- * 每页 40 → 60，只动尺寸/密度，功能语义逐字不变。
- * 类目取数：GET /product/category/getAllCategory（现行类目树接口，节点
- * categoryId / categoryName / children）；商品按类目筛选走后端真参数 categoryId
- * （AdminProductListQuery.category_id，服务层展开全部子孙类目、仓储层 IN 过滤，
- * 非前端假筛选）。搜索口径：关键词与当前类目**叠加**（在当前类目内搜索），
- * 切到「全部商品」即全局搜索；切换类目时页码归 1。
- */
+/** 装修选品共用弹窗，按选择顺序跨页保留商品。 */
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Modal, Pagination, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
-import { IconChevronDown, IconChevronRight, IconTick } from '@douyinfe/semi-icons';
+import { Button, Input, Modal, Pagination, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { IconChevronDown, IconChevronRight, IconSearch, IconTick } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
 import ProductShopTag, { type ProductShop } from './ProductShopTag';
@@ -92,31 +70,46 @@ export default function ProductPickerModal({
   const [categoryId, setCategoryId] = useState(0);
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
+  const [review, setReview] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const requestId = useRef(0);
+  const grid = useRef<HTMLDivElement>(null);
   const load = (nextPage = page, nextKeyword = keyword, nextCategoryId = categoryId) => {
+    const current = ++requestId.current;
+    setReview(false);
+    setFailed(false);
     setLoading(true);
+    if (grid.current) grid.current.scrollTop = 0;
     apiGet<{ records?: ProductRow[]; list?: ProductRow[]; total?: number }>('/product/product/list', {
-      keyword: nextKeyword || undefined,
+      keyword: nextKeyword.trim() || undefined,
       page: nextPage,
       size: PAGE_SIZE,
-      productType: 1,
       categoryId: nextCategoryId > 0 ? nextCategoryId : undefined,
     })
       .then((res) => {
+        if (current !== requestId.current) return;
         const list = res.records || res.list || [];
         list.forEach((row) => rowsByIdRef.current.set(row.productId, row));
         setRows(list);
         setTotal(Number(res.total ?? list.length));
       })
-      .catch(() => setRows([]))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (current !== requestId.current) return;
+        setRows([]);
+        setTotal(0);
+        setFailed(true);
+      })
+      .finally(() => { if (current === requestId.current) setLoading(false); });
   };
 
   useEffect(() => {
     if (visible) {
+      rowsByIdRef.current.clear();
       setPicked(selectedIds);
+      setKeyword('');
       setPage(1);
       setCategoryId(0);
-      load(1, keyword, 0);
+      load(1, '', 0);
       apiGet<any>('/product/category/getAllCategory')
         .then((tree) => {
           const normalized = normalizeCategoryTree(tree);
@@ -126,11 +119,39 @@ export default function ProductPickerModal({
         })
         .catch(() => setCategories([]));
     }
+    return () => { requestId.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  // 重新打开时，已选商品可能在其他页。按 ID 补齐，保留已下架或无法读取的 ID 供移除。
+  const [, refreshReview] = useState(0);
+  useEffect(() => {
+    if (!visible || !review) return;
+    let alive = true;
+    const missing = picked.filter(id => !rowsByIdRef.current.has(id));
+    for (let i = 0; i < missing.length; i += PAGE_SIZE) {
+      const ids = missing.slice(i, i + PAGE_SIZE);
+      apiGet<{ records?: ProductRow[]; list?: ProductRow[] }>('/product/product/list', {
+        ids: ids.join(','), page: 1, size: ids.length,
+      }).then(res => {
+        if (!alive) return;
+        const found = res.records || res.list || [];
+        found.forEach(row => rowsByIdRef.current.set(row.productId, row));
+        if (found.length) refreshReview(n => n + 1);
+      }).catch(() => { if (alive) Toast.warning({ content: t('部分商品信息加载失败') }); });
+    }
+    return () => { alive = false; };
+  }, [visible, review, picked, t]);
+
+  const reset = () => {
+    setKeyword('');
+    setCategoryId(0);
+    setPage(1);
+    load(1, '', 0);
+  };
+
   const toggle = (row: ProductRow) => {
-    rowsByIdRef.current.set(row.productId, row);
+    if (!review) rowsByIdRef.current.set(row.productId, row);
     setPicked((prev) => {
       if (prev.includes(row.productId)) return prev.filter((id) => id !== row.productId);
       if (!multiple) return [row.productId];
@@ -143,7 +164,7 @@ export default function ProductPickerModal({
   };
 
   const selectCategory = (id: number) => {
-    if (id === categoryId) return;
+    if (id === categoryId && !review) return;
     setCategoryId(id);
     setPage(1);
     load(1, keyword, id);
@@ -170,41 +191,41 @@ export default function ProductPickerModal({
   };
   walkCategories(categories, 0);
 
+  const displayed: ProductRow[] = review
+    ? picked.map(productId => rowsByIdRef.current.get(productId) || { productId })
+    : rows;
+  const confirm = () => onOk(picked, picked.map(id => rowsByIdRef.current.get(id))
+    .filter((row): row is ProductRow => !!row));
   return (
     <Modal
       title={t('选择商品')}
       visible={visible}
       width="min(1360px, 94vw)"
-      onOk={() =>
-        onOk(
-          picked,
-          picked
-            .map((id) => rowsByIdRef.current.get(id))
-            .filter((row): row is ProductRow => !!row),
-        )
-      }
       onCancel={onCancel}
-      okText={t('确定')}
-      cancelText={t('取消')}
+      footer={<div className="dec-prod-picker__footer">
+        <Button theme={review ? 'light' : 'borderless'} onClick={() => {
+          setReview(!review);
+          if (grid.current) grid.current.scrollTop = 0;
+        }}>
+          {review ? t('返回商品列表') : t('只看已选')} · {picked.length}{max ? ' / ' + max : ''}
+        </Button>
+        <Button theme="light" type="tertiary" onClick={onCancel}>{t('取消')}</Button>
+        <Button theme="solid" onClick={confirm}>{t('确定')}</Button>
+      </div>}
     >
       <div className="dec-prod-picker">
-        <Space style={{ marginBottom: 12, width: '100%' }} align="center">
-          <Input
-            value={keyword}
-            onChange={setKeyword}
+        <div className="dec-prod-picker__toolbar">
+          <Input prefix={<IconSearch />} value={keyword} onChange={setKeyword}
             onEnterPress={() => { setPage(1); load(1); }}
-            placeholder={t('输入商品名称搜索')}
-            style={{ width: 300 }}
-            showClear
-            onClear={() => { setKeyword(''); setPage(1); load(1, ''); }}
-          />
+            placeholder={t('搜索商品名称或货号')} showClear
+            onClear={() => { setKeyword(''); setPage(1); load(1, ''); }} />
           <Button onClick={() => { setPage(1); load(1); }}>{t('搜索')}</Button>
-          <span className="dec-prod-picker__count">{t('已选 {count} 个', { count: picked.length })}</span>
-        </Space>
+          <Button theme="borderless" type="tertiary" onClick={reset}>{t('重置筛选')}</Button>
+        </div>
         <div className="dec-prod-picker__layout">
           <div className="dec-prod-picker__cats">
             <div
-              className={`dec-prod-picker__cat${categoryId === 0 ? ' is-active' : ''}`}
+              className={`dec-prod-picker__cat${!review && categoryId === 0 ? ' is-active' : ''}`}
               onClick={() => selectCategory(0)}
             >
               <span className="dec-prod-picker__cat-name">{t('全部商品')}</span>
@@ -215,7 +236,7 @@ export default function ProductPickerModal({
               return (
                 <div
                   key={node.categoryId}
-                  className={`dec-prod-picker__cat${categoryId === node.categoryId ? ' is-active' : ''}`}
+                  className={`dec-prod-picker__cat${!review && categoryId === node.categoryId ? ' is-active' : ''}`}
                   style={{ paddingLeft: 12 + depth * 16 }}
                   onClick={() => selectCategory(node.categoryId)}
                   title={node.categoryName}
@@ -236,16 +257,24 @@ export default function ProductPickerModal({
             })}
           </div>
           <div className="dec-prod-picker__main">
-            <div className="dec-prod-picker__body">
-              {loading && <div className="dec-prod-picker__loading"><Spin /></div>}
-              {!loading && rows.length === 0 && (
-                <div className="dec-prod-picker__empty"><Text type="tertiary">{t('暂无数据')}</Text></div>
-              )}
-              {!loading && rows.map((row) => {
-                const active = picked.includes(row.productId);
+            <div className="dec-prod-picker__body" ref={grid}>
+              {!review && loading ? <div className="dec-prod-picker__loading"><Spin /></div>
+                : !review && failed ? <div className="dec-prod-picker__empty">
+                    <Text type="tertiary">{t('商品加载失败')}</Text>
+                    <Button theme="borderless" onClick={() => load()}>{t('重新加载')}</Button>
+                  </div>
+                : !displayed.length ? <div className="dec-prod-picker__empty">
+                    <Text type="tertiary">{review ? t('还没有选择商品') : t('没有匹配的商品')}</Text>
+                    <Button theme="borderless" onClick={review ? () => setReview(false) : reset}>
+                      {review ? t('返回商品列表') : t('重置筛选')}
+                    </Button>
+                  </div>
+                : displayed.map((row) => {
+                const position = picked.indexOf(row.productId);
+                const active = position >= 0;
                 const url = String(row.picThumb || row.picUrl || '');
                 return (
-                  <div
+                  <button type="button" aria-pressed={active}
                     key={row.productId}
                     className={`dec-prod-picker__card${active ? ' is-active' : ''}`}
                     onClick={() => toggle(row)}
@@ -253,20 +282,20 @@ export default function ProductPickerModal({
                   >
                     <div className="dec-prod-picker__pic">
                       {url ? <img src={url} alt="" loading="lazy" /> : <span className="dec-prod-picker__pic-empty">#{row.productId}</span>}
-                      {active && <span className="dec-prod-picker__check"><IconTick size="small" /></span>}
+                      {active && <span className="dec-prod-picker__check">{multiple ? position + 1 : <IconTick size="small" />}</span>}
                     </div>
                     <div className="dec-prod-picker__meta">
                       <div className="dec-prod-picker__name">{row.productName || t('商品#{id}', { id: row.productId })}</div>
                       <div className="dec-prod-picker__price">¥{row.productPrice ?? '-'}</div>
                       {showShop && <ProductShopTag product={row} />}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
             <div className="dec-prod-picker__pager">
-              <span className="dec-prod-picker__total">{t('共 {count} 个商品', { count: total })}</span>
-              {total > PAGE_SIZE && (
+              <span className="dec-prod-picker__total">{review ? t('已选 {count} 个，点击商品移除', { count: picked.length }) : t('共 {count} 个商品', { count: total })}</span>
+              {!review && total > PAGE_SIZE && (
                 <Pagination
                   currentPage={page}
                   pageSize={PAGE_SIZE}

@@ -3605,8 +3605,6 @@ function ModuleSettingsPanel({
               current.nodes.push(
                 <GroupListEditor key={field.key} data={moduleData} selection={groupTab}
                   onChange={productGroups => onChange({ ...moduleData, productGroups })}
-                  groupPicker={(group, excluded, confirm, cancel) => <ProductGroupPickerModal visible
-                    current={group} excluded={excluded} onOk={confirm} onCancel={cancel} />}
                 />,
               );
               return;

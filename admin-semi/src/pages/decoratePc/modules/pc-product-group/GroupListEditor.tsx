@@ -8,7 +8,7 @@ import { useI18n } from '../../../../i18n';
 import { Section } from '../../../../components/decorate/Section';
 import GalleryPickerModal from '../../../../components/GalleryPickerModal';
 import type { PicItem } from '../../contract/pcModuleContract';
-import GroupProductSection, { type GroupPicker } from './GroupProductSection';
+import GroupProductSection from './GroupProductSection';
 import { SettingRow } from '../../../decorateEditorH5/shared/settingWidgets';
 import { selectedIds } from '../../../../../../shared/pc-product-group/products';
 import './groupListEditor.css';
@@ -25,6 +25,8 @@ function GroupRow({ index, group, selected, select }: {
   const count = selectedIds(group).length;
   const summary = group.sourceType === 'productGroup'
     ? group.productGroupName || (group.productGroupId ? '#' + group.productGroupId : t('待选分组'))
+    : group.sourceType === 'category' ? (group.productCategoryName || t('按分类'))
+    : group.sourceType === 'tag' ? t('按标签')
     : group.sourceType === 'all' ? t('全部商品') : count ? t('{n} 件商品', { n: count }) : t('待选商品');
   return (
     <div ref={setNodeRef} className={`pg-row${selected ? ' is-selected' : ''}`}
@@ -37,11 +39,10 @@ function GroupRow({ index, group, selected, select }: {
   );
 }
 
-export default function GroupListEditor({ data, selection, onChange, groupPicker }: {
+export default function GroupListEditor({ data, selection, onChange }: {
   data: Data;
   selection: GroupSelection;
   onChange: (groups: Data[]) => void;
-  groupPicker: GroupPicker;
 }) {
   const { t } = useI18n();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -101,7 +102,7 @@ export default function GroupListEditor({ data, selection, onChange, groupPicker
       </SettingRow>
     </Section>}
     {group && <GroupProductSection key={index} group={group} data={data}
-      excluded={excluded} update={update} groupPicker={groupPicker} />}
+      excluded={excluded} update={update} />}
   </>;
 }
 

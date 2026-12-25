@@ -39,9 +39,3 @@
 .a2-inspector :is(.a2-stop,.a2-angle) .semi-input-number .semi-input-wrapper { width: 100%; }
 .a2-inspector :is(.a2-stop,.a2-angle) .semi-input-number input { width: 100%; min-width: 0; }
 .dec-shell-root .dec-shell__props > .h5-editor-settings.dec-settings-panel:has(.a2-inspector) { background: #f5f7fb; }
-.a2-inspector .ad-choices[data-count="5"] { grid-template-columns: repeat(5,minmax(0,1fr)) !important; }
-.a2-inspector .ad-choices[data-count="5"] button { padding-inline: 1px; font-size: 12px; }
-.a2-group-picker { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 9px 12px; background: white; border: 1px solid #dce3ee; border-radius: 8px; font: inherit; color: #344054; cursor: pointer; }
-.a2-group-picker span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.a2-group-picker span:last-child { flex: none; color: var(--accent); }
-.a2-group-picker:hover { border-color: var(--accent); }

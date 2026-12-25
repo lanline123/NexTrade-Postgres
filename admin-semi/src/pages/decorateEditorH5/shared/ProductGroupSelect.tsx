@@ -96,7 +96,7 @@ export function ProductGroupPickerModal({
 
     useEffect(() => {
         if (visible) {
-            setPicked(seedId ? [seedId] : [...lockedIds]);
+            setPicked(seedId ? [seedId] : multiple ? [...lockedIds] : []);
             setKeyword("");
             setPage(1);
         }
