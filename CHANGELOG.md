@@ -1,3 +1,9 @@
+## 2026-12-25 搜索框页空白修复与默认页种子【我方新增】
+
+- 用户报搜索框页（pageType=10）编辑器什么都看不见、装修管理列表无条目。根因两处：新建注入的固定模块 make() 漏 isShow:true，H5 预览判不可见画布整页空白；97016ae9 只落代码没落数据，库里无 page_type=10 记录、无默认页。
+- admin normalize.ts：搜索框页 make() 补 isShow:true；ensureFixedModules 对存量固定模块缺 isShow 时回写可见（显式 false 不覆盖）。同类 sweep：固定模块注入共 2 处（搜索框页、会员中心 fixedFunctionalArea），会员中心原本已带 isShow:true，无其它漏写。
+- 新增迁移 096_seed_search_box_page.sql：幂等种子默认搜索框页（decorate_type=1、page_type=10、is_home=1、searchPage 默认配置与 shared/search-page/model 同源），已有平台默认语言记录则跳过，所有客户实例升级即有。
+
 ## 2026-12-25 后端 Rust 工具链钉版升级 1.101.0【我方新增】
 
 - rust/crates/rust-toolchain.toml 由 channel="stable" 浮动改为钉 "1.101.0"（2026-12-24 发布），CI 与本地同版，不再随 stable 漂移；workflow 的 dtolnay/rust-toolchain@stable 只装 stable 底座，实际编译由 toolchain 文件决定。

@@ -56,7 +56,7 @@ const isType = (...types: string[]) => (m: any) => !!m && types.includes(m.type)
 
 export const FIXED_MODULES_BY_PAGE_TYPE: Record<number, FixedModuleSpec[]> = {
     10: [{
-        make: () => ({ type: "searchPage", url: "mobileSearch", module: normalizeSearchPageConfig(undefined), label: "搜索框页", fixed: true, moduleIndex: Date.now() }),
+        make: () => ({ type: "searchPage", url: "mobileSearch", module: normalizeSearchPageConfig(undefined), label: "搜索框页", fixed: true, isShow: true, moduleIndex: Date.now() }),
         matches: isType("searchPage"),
         anchorAfter: []
     }],
@@ -121,6 +121,9 @@ export function ensureFixedModules(list: DecorateModuleBase[], pageType: number)
             if (existing.type !== proto.type) existing.type = proto.type;
             if (!existing.url) existing.url = proto.url;
             if (existing.fixed !== true) existing.fixed = true;
+            // 存量草稿可能缺 isShow（搜索框页新建注入曾漏写），固定模块缺失即回写可见；
+            // 显式 isShow=false 是运营选择，不覆盖。
+            if ((existing as any).isShow === undefined) (existing as any).isShow = true;
             return;
         }
         const insertAt = findInsertIndex(list, spec.anchorAfter);
