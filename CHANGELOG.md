@@ -1,3 +1,9 @@
+## 2026-12-25 商品列表行内改库存报错修复【原版有】
+
+- 用户报 admin 商品列表直接改库存报「参数校验失败: 不支持的字段: productStock」。根因：后端 updateField 字段白名单（product_field_column）漏 productStock，多规格 field=productSku 数组分支亦未实现，两条行内改库存路径（原版 ProductStockPop）都走不通。
+- 修复：白名单补 productStock→product_stock；update_field 新增 productStock 标量分支（非负整数校验）与 productSku 数组分支（逐规格带 product_id 守卫更新 sku_stock，汇总启用规格库存回写 product_stock）；仓储新增 update_sku_stock_scoped。
+- 同类 sweep：全仓 /product/product/updateField 调用仅 Products.tsx（productSku/productStock/productStatus/sortOrder）与 VendorProducts.tsx（productStatus）两处，后两字段白名单原本就有，无其它漏接。
+
 ## 2026-12-25 搜索历史两行真删旧、猜你想搜千人千面【我方新增】
 
 - 用户模型：搜索历史最多两行，按当前屏幕宽度实测排版（词长自适应），超出两行的最旧记录真删本地存储，去掉折叠/展开按钮；猜你想搜非固定词表，手配词优先、个人历史相关、全站热词、新品词依次补齐，不与已显示历史重复、同词只出现一次，无历史靠手配+热词兜底。

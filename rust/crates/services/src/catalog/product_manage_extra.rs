@@ -45,6 +45,19 @@ use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::catalog::product_manage::ProductManageRepository;
 use nextrade_infrastructure::db::Repositories;
 
+/// 库存值校验：非负整数（JSON 数字或数字字符串）。
+fn parse_non_negative_stock(val: &serde_json::Value) -> Result<i32> {
+    let n = match val {
+        serde_json::Value::Number(n) => n.as_i64(),
+        serde_json::Value::String(s) => s.trim().parse::<i64>().ok(),
+        _ => None,
+    };
+    match n.and_then(|v| i32::try_from(v).ok()) {
+        Some(v) if v >= 0 => Ok(v),
+        _ => Err(Error::Validation("库存必须为非负整数".into())),
+    }
+}
+
 /// 管理端剩余端点 服务。
 pub struct ProductManageExtraService {
     repos: Arc<Repositories>,
@@ -314,6 +327,45 @@ impl ProductManageExtraService {
             .await?
             .ok_or_else(|| Error::Validation(MSG_PRODUCT_NOT_FOUND.into()))?;
         let _ = product;
+        // 行内改库存（原版 ProductStockPop）：单规格 field=productStock 标量，
+        // 多规格 field=productSku 数组 [{skuId, skuStock}]，此前白名单漏了
+        // productStock、且 productSku 非标量，两条路径都报「不支持的字段」。
+        if dto.field == "productStock" {
+            let stock = parse_non_negative_stock(&dto.val)?;
+            self.repo().ai_update_stock(dto.id, stock).await?;
+            return Ok("商品管理更新成功".to_string());
+        }
+        if dto.field == "productSku" {
+            let items = dto
+                .val
+                .as_array()
+                .ok_or_else(|| Error::Validation("productSku 必须为数组".into()))?;
+            if items.is_empty() {
+                return Err(Error::Validation("请选择规格".into()));
+            }
+            for item in items {
+                let sku_id = item
+                    .get("skuId")
+                    .and_then(|v| v.as_i64())
+                    .and_then(|v| i32::try_from(v).ok())
+                    .ok_or_else(|| Error::Validation("skuId 不合法".into()))?;
+                let stock_val = item
+                    .get("skuStock")
+                    .ok_or_else(|| Error::Validation("skuStock 不能为空".into()))?;
+                let stock = parse_non_negative_stock(stock_val)?;
+                let rows = self
+                    .repo()
+                    .update_sku_stock_scoped(dto.id, sku_id, stock)
+                    .await?;
+                if rows == 0 {
+                    return Err(Error::Validation("规格不存在或不属于该商品".into()));
+                }
+            }
+            // 商品库存汇总 = 启用规格库存之和（与保存商品口径一致）。
+            let (total, _min_price) = self.repo().sku_summary(dto.id).await?;
+            self.repo().ai_update_stock(dto.id, total).await?;
+            return Ok("商品管理更新成功".to_string());
+        }
         if dto.field == "productStatus" {
             let s = scalar_to_string(&dto.val).unwrap_or_default();
             if s != "0" && s != "1" {

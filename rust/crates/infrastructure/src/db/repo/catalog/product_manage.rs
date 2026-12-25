@@ -1828,6 +1828,26 @@ impl ProductManageRepository {
         Ok(r.rows_affected())
     }
 
+    /// 行内改规格库存（`updateField` 的 `productSku` 分支）：
+    /// 带 product_id 守卫，规格不属于该商品时 0 行。
+    pub async fn update_sku_stock_scoped(
+        &self,
+        product_id: i32,
+        sku_id: i32,
+        sku_stock: i32,
+    ) -> Result<u64> {
+        let r = sqlx::query(
+            "UPDATE product_sku SET sku_stock = $1 WHERE sku_id = $2 AND product_id = $3",
+        )
+        .bind(sku_stock)
+        .bind(sku_id)
+        .bind(product_id)
+        .execute(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(r.rows_affected())
+    }
+
     /// 规格库存合计与最低启用价（`updateField` 的 `productSku` 分支汇总回写）。
     pub async fn sku_summary(&self, product_id: i32) -> Result<(i32, Option<Decimal>)> {
         let row: (Option<i64>, Option<Decimal>,) = sqlx::query_as(

@@ -266,6 +266,7 @@ pub fn product_field_column(field: &str) -> Option<&'static str> {
         "productSn" => Some("product_sn"),
         "productBrief" => Some("product_brief"),
         "productStatus" => Some("product_status"),
+        "productStock" => Some("product_stock"),
         "sortOrder" => Some("sort_order"),
         "isBest" => Some("is_best"),
         "isNew" => Some("is_new"),
@@ -376,6 +377,7 @@ mod tests {
             Some("product_status")
         );
         assert_eq!(product_field_column("productName"), Some("product_name"));
+        assert_eq!(product_field_column("productStock"), Some("product_stock"));
         assert_eq!(product_field_column("id"), None);
         assert_eq!(scalar_to_string(&serde_json::json!(1)), Some("1".into()));
         assert_eq!(
