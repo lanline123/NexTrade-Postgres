@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { create } from "zustand";
+import { useRouter } from "@tarojs/taro";
 
 import { t } from "@/utils/i18n";
 import { rpxToDevicePx } from "@/components/modules";
@@ -48,6 +49,16 @@ export interface TabbarState {
     setCurrRoute: (route: string) => void;
 }
 
+/**
+ * 路由归一化：剥掉查询串（H5 的 path 带 ?stamp=）、前导斜杠与
+ * basename 前缀，保证结果恒为 pages/... 形式供 tabbar 匹配。
+ */
+export function normalizeRoutePath(route: string): string {
+    const clean = (route || "").split("?")[0].replace(/^\//, "");
+    const pagesIdx = clean.indexOf("pages/");
+    return pagesIdx > 0 ? clean.slice(pagesIdx) : clean;
+}
+
 export const useTabbarStore = create<TabbarState>((set) => ({
     tabbarListDefault: [],
     tabbarEnableAnimation: false,
@@ -61,11 +72,7 @@ export const useTabbarStore = create<TabbarState>((set) => ({
     tabbarUnselectedTextColor: "",
 
     setCurrRoute(route: string) {
-        // 统一归一化：剥掉查询串（H5 的 path 带 ?stamp=）、前导斜杠与
-        // basename 前缀，保证 currRoute 恒为 pages/... 形式供 tabbar 匹配
-        const clean = (route || "").split("?")[0].replace(/^\//, "");
-        const pagesIdx = clean.indexOf("pages/");
-        set({ currRoute: pagesIdx > 0 ? clean.slice(pagesIdx) : clean });
+        set({ currRoute: normalizeRoutePath(route) });
     },
 
     async getTabbarList() {
@@ -167,7 +174,13 @@ export const useTabbarStore = create<TabbarState>((set) => ({
 export function useTabbarDerived() {
     const tabbarListDefault = useTabbarStore((s) => s.tabbarListDefault);
     const tabbarHeightNum = useTabbarStore((s) => s.tabbarHeightNum);
-    const currRoute = useTabbarStore((s) => s.currRoute);
+    const storedRoute = useTabbarStore((s) => s.currRoute);
+    // 是否 tab 页 / 高亮判定同步取当前页面路由（首帧即正确），不再依赖
+    // 各页 useSyncCurrRoute 在 effect 里同步——漏接的页面（如搜索页）会
+    // 读到上一页残留路由、底部栏整段残留。store 仅作无路由上下文时兜底。
+    const router = useRouter();
+    const routerRoute = normalizeRoutePath(router?.path || "");
+    const currRoute = routerRoute.startsWith("pages/") ? routerRoute : storedRoute;
     const backgroundColorType = useTabbarStore((s) => s.tabbarBackgroundColorType);
     const backgroundColor = useTabbarStore((s) => s.tabbarBackgroundColor);
     const cornerStyle = useTabbarStore((s) => s.tabbarCornerStyle);
