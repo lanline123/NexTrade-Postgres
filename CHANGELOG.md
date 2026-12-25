@@ -1,3 +1,8 @@
+## 2026-12-25 后端 Rust 工具链钉版升级 1.101.0【我方新增】
+
+- rust/crates/rust-toolchain.toml 由 channel="stable" 浮动改为钉 "1.101.0"（2026-12-24 发布），CI 与本地同版，不再随 stable 漂移；workflow 的 dtolnay/rust-toolchain@stable 只装 stable 底座，实际编译由 toolchain 文件决定。
+- 启用 1.101 稳定的 Cargo trim-paths="all"（release/release-ci/staging 三个 profile）：二进制不再内嵌构建机绝对路径，可复现构建与隐私更好，功能无变化。
+
 ## 2026-12-25 H5 搜索页小米式改造、装修新增「搜索」页签与整页搜索模块【我方新增】
 
 - 用户要求搜索页照小米式样：大圆角橙边搜索卡（吸顶常驻、Ai 搜索开关、橙色搜索钮）、搜索历史、猜你想搜（角标/刷新/隐藏）、轮播图横幅、榜单页签+10 名榜单（1-3 彩色徽标、4-10 灰徽标）、底部 AI 悬浮钮；AI 一起接通，横幅为轮播图。
