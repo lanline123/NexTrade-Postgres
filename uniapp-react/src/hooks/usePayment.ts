@@ -2,7 +2,7 @@ import Taro from "@tarojs/taro";
 import { creatPay, checkPayStatus, rechargeOrderCreate, checkRechargePayStatus, createDepositPayment } from "@/api/order/pay";
 import { useConfigStore } from "@/store/config";
 import { isOverseas } from "@/utils";
-import { openExternalPaymentUrl } from "@/utils/payment";
+import { openExternalPaymentUrl, usesPaymentCodeUrl } from "@/utils/payment";
 import { t } from "@/utils/i18n";
 
 // 自旧 view/uniapp/src/hooks/usePayment.ts 移植（B3 交易链路第四批）
@@ -345,7 +345,7 @@ export function usePayment() {
                 }
             });
         }
-        if (payType === "yunpayAlipay" || payType === "yunpayYunshanfu") {
+        if (usesPaymentCodeUrl(payType)) {
             return openExternalPaymentUrl(payInfo?.codeUrl, {
                 clientType: client,
                 onFail: () => {

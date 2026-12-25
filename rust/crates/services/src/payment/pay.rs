@@ -906,6 +906,10 @@ impl PayService {
         let content = alipay_gateway_sign_content(&params);
         let private_key = cfg.private_key_pem.as_deref().unwrap_or_default();
         let sign = alipay_rsa2_sign(private_key, &content)?;
+        // 与 Java pageExecute(POST) 一致，网页支付的业务参数随表单提交。
+        // 先对完整参数签名，App 则保留完整的 SDK 订单串。
+        let app = matches!(client_type, "app" | "android" | "ios");
+        let biz_content = if app { None } else { params.remove("biz_content") };
         let mut pairs: Vec<String> = params
             .iter()
             .filter(|(_, v)| !v.trim().is_empty())
@@ -913,16 +917,18 @@ impl PayService {
             .collect();
         pairs.push(format!("sign={}", url_encode(&sign)));
         let query = pairs.join("&");
-        if matches!(client_type, "app" | "android" | "ios") {
+        if app {
             return Ok(serde_json::json!({
                 "provider": "alipay",
                 "codeUrl": "",
                 "orderInfo": query
             }));
         }
-        let action = format!("https://openapi.alipay.com/gateway.do?{query}");
+        let action = format!("https://openapi.alipay.com/gateway.do?{}", query.replace('&', "&amp;"));
+        let value = biz_content.unwrap_or_default()
+            .replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;");
         let html = format!(
-            "<form name=\"punchout_form\" method=\"get\" action=\"{action}\"><input type=\"submit\" value=\"立即支付\" style=\"display:none\"></form><script>document.forms[0].submit();</script>"
+            r#"<form name="punchout_form" method="post" accept-charset="UTF-8" action="{action}"><input type="hidden" name="biz_content" value="{value}"></form><script>document.forms.namedItem('punchout_form').submit();</script>"#
         );
         Ok(serde_json::json!({
             "provider": "alipay",

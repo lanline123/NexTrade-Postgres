@@ -2,6 +2,10 @@ import Taro from "@tarojs/taro";
 
 import { getShellBridge } from "@/utils/nativeBridge";
 
+// 结算页、收银台和订单支付页统一从 codeUrl 读取扫码链接。
+export const usesPaymentCodeUrl = (type: string) =>
+    ["yunpayAlipay", "yunpayYunshanfu", "alipayF2f"].includes(type);
+
 // 自旧 view/uniapp/src/utils/payment.ts 移植（B3 交易链路第四批）
 // 支付工具：第三方收银台 URL 打开分发
 

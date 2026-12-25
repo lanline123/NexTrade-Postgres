@@ -11,7 +11,7 @@ import type { Order, OfflinePaymentList } from "@/types/order/pay";
 import { useConfigStore } from "@/store/config";
 import { useUserStore } from "@/store/user";
 import { redirect, isOverseas } from "@/utils";
-import { openExternalPaymentUrl } from "@/utils/payment";
+import { openExternalPaymentUrl, usesPaymentCodeUrl } from "@/utils/payment";
 import { launchApplePay } from "@/utils/applePay";
 import { t } from "@/utils/i18n";
 import { isOfflineVoucherRequired } from "@/utils/orderPayment";
@@ -339,10 +339,9 @@ export default function Pay() {
                     if (isOverseas()) {
                         urlPayTypes.push("stripe", "antom", "xendit");
                     }
-                    // 支付宝当面付（我方新增）：payInfo.codeUrl 为支付宝扫码链接，外部打开
-                    const codeUrlPayTypes = ["yunpayAlipay", "yunpayYunshanfu", "alipayF2f"];
-                    if (urlPayTypes.includes(paymentType) || codeUrlPayTypes.includes(paymentType)) {
-                        const externalUrl = urlPayTypes.includes(paymentType) ? result.payInfo?.url : result.payInfo?.codeUrl;
+                    const useCodeUrl = usesPaymentCodeUrl(paymentType);
+                    if (urlPayTypes.includes(paymentType) || useCodeUrl) {
+                        const externalUrl = useCodeUrl ? result.payInfo?.codeUrl : result.payInfo?.url;
                         launched = openExternalPaymentUrl(externalUrl, {
                             clientType: XClientType,
                             onFail: () => {
@@ -506,12 +505,12 @@ export default function Pay() {
      * @param html 支付宝返回的表单HTML
      */
     const alipay = (html: string) => {
-        if (formContainerRef.current) {
-            formContainerRef.current.innerHTML = html;
-            // 提交表单
-            const forms = document.forms;
-            forms && forms[0].submit();
-        }
+        const container = formContainerRef.current;
+        if (!container || !html) throw new Error(t("支付信息获取失败，请重试"));
+        container.innerHTML = html;
+        const form = container.querySelector("form");
+        if (!form) throw new Error(t("支付信息获取失败，请重试"));
+        form.submit();
     };
 
     /**
