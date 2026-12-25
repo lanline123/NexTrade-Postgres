@@ -1,5 +1,6 @@
 import request from "@/utils/request";
 import { formatArguments } from "@/utils/requestArguments";
+import type { ApiEnvelope } from "@/types/api";
 import type { SearchFilterResult, ProductFilterResult, ProductFilterParams, ProductListResponse } from "@/types/search/search";
 import type { StoreSearchParams, StoreSearchResponse } from "@/types/search/storeSearch";
 
@@ -132,7 +133,9 @@ export const recordSearchKeyword = (keyword: string) => {
  * @returns [{ text, badge, source }]（personal→hot→new 顺序）
  */
 export const getSearchRecommend = (data: SearchRecommendParams) => {
-    return request<SearchRecommendWord[]>({
+    // request<T> 的 T 是完整响应信封（T extends ResponseData，返回 T["data"]），
+    // 不能直接传数组类型 SearchRecommendWord[]，否则 typecheck 报 TS2344 约束不满足。
+    return request<ApiEnvelope<SearchRecommendWord[]>>({
         url: "search/searchGuess/recommend",
         method: "post",
         data
