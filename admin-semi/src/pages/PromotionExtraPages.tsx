@@ -13,10 +13,12 @@ import {
   Modal,
   Spin,
   Space,
+  SideSheet,
   Switch,
   Toast,
 } from '@douyinfe/semi-ui';
-import { apiGet, apiPost } from '../api';
+import { apiGet, apiPost, apiUpload } from '../api';
+import { getCachedPlatformMode } from '../platformMode';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
 import ImageUploader from '../components/ImageUploader';
@@ -614,7 +616,79 @@ export function SignInSetting() {
  * labels: 分组ID, 分组名称, 是否使用, 备注, 创建时间, 修改时间, 操作
  * props: groupId, groupName, isUse, remark, addTime, upTime
  * ========================================================================= */
+type CardGroupRow = { groupId: number; groupName: string };
+
+function CardPassword({ value }: { value: string }) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(false);
+  return <Space>
+    <span style={{ overflowWrap: 'anywhere' }}>{shown ? value : '••••••'}</span>
+    <Button size="small" theme="borderless" onClick={() => setShown(!shown)}>
+      {shown ? t('隐藏') : t('查看')}
+    </Button>
+  </Space>;
+}
+
+function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }) {
+  const { t } = useI18n();
+  const query = React.useMemo(() => ({ groupId }), [groupId]);
+  const fileInput = React.useRef<HTMLInputElement>(null);
+  const [revision, setRevision] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const upload = async (file: File) => {
+    if (uploading) return;
+    setUploading(true);
+    try {
+      await apiUpload('/product/eCardGroup/import', file, { groupId: String(groupId) });
+      Toast.success({ content: t('导入成功') });
+      setRevision(n => n + 1);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('导入失败') });
+    } finally {
+      setUploading(false);
+    }
+  };
+  return <>
+    {!readOnly && <div style={{ marginBottom: 12 }}>
+      <Text type="tertiary">{t('导入 .xlsx 文件时，首行为表头，第一列为卡券名称，第二列为卡券密码。')}</Text>
+      <input ref={fileInput} type="file" hidden accept=".xlsx" onChange={event => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) void upload(file);
+      }} />
+    </div>}
+    <ListPage key={revision} api="/product/eCard/list" query={query} rowKey="cardId"
+      filters={[{ field: 'keyword', label: '卡券名称', type: 'input' }]}
+      columns={[
+        { title: '卡券ID', dataIndex: 'cardId', width: 86 },
+        { title: '卡券名称', dataIndex: 'cardNumber', width: 200 },
+        { title: '卡券密码', dataIndex: 'cardPwd', width: 180,
+          render: (value, row) => <CardPassword key={row.cardId} value={value} /> },
+        { title: '是否使用', dataIndex: 'isUse', width: 100,
+          render: value => <Tag color={Number(value) === 1 ? 'green' : 'grey'}>{Number(value) === 1 ? t('已使用') : t('未使用')}</Tag> },
+        { title: '创建时间', dataIndex: 'addTime', width: 168 },
+      ]}
+      toolbarExtra={!readOnly && <Button loading={uploading} onClick={() => fileInput.current?.click()}>
+        {t('批量导入电子卡券')}
+      </Button>}
+      drawer={readOnly ? undefined : {
+        title: '电子卡券', addText: '添加电子卡券', width: 520, idField: 'cardId',
+        createApi: '/product/eCard/create', updateApi: '/product/eCard/update', deleteApi: '/product/eCard/del',
+        toPayload: values => ({ groupId, cardNumber: values.cardNumber, cardPwd: values.cardPwd, isUse: Number(values.isUse ?? 0) }),
+        sections: [{ key: 'card', title: '卡券信息', fields: [
+          { field: 'cardNumber', label: t('卡券名称'), type: 'input', required: true },
+          { field: 'cardPwd', label: t('卡券密码'), type: 'input', required: true },
+          { field: 'isUse', label: t('是否使用'), type: 'radio', initValue: 0,
+            options: [{ label: t('未使用'), value: 0 }, { label: t('已使用'), value: 1 }] },
+        ] }],
+      }}
+    />
+  </>;
+}
+
 export function ECard() {
+  const [activeGroup, setActiveGroup] = useState<CardGroupRow | null>(null);
+  const readOnly = (localStorage.getItem('adminType') || 'admin') === 'admin' && getCachedPlatformMode().mode === 'govern';
   const { t } = useI18n();
   const columns: ColumnConfig<any>[] = [
     { title: '分组ID', dataIndex: 'groupId', width: 90 },
@@ -636,12 +710,16 @@ export function ECard() {
     <div>
       <ListPage
         api="/product/eCardGroup/list"
+        actionWidth={readOnly ? 120 : 230}
+        rowActions={(row: CardGroupRow) => (
+          <Button size="small" theme="borderless" onClick={() => setActiveGroup(row)}>{t('查看卡列表')}</Button>
+        )}
         rowKey="groupId"
         columns={columns}
         filters={[
           { field: 'keyword', label: '分组名称', type: 'input' },
         ]}
-        drawer={{
+        drawer={readOnly ? undefined : {
           title: '电子卡券分组',
           idField: 'groupId',
           addText: '添加卡券分组',
@@ -661,6 +739,11 @@ export function ECard() {
           ],
         }}
       />
+      <SideSheet visible={!!activeGroup} width="min(1080px, 96vw)"
+        title={t('查看卡列表') + (activeGroup ? ' · ' + activeGroup.groupName : '')}
+        onCancel={() => setActiveGroup(null)}>
+        {activeGroup && <ECardList key={activeGroup.groupId} groupId={activeGroup.groupId} readOnly={readOnly} />}
+      </SideSheet>
     </div>
   );
 }

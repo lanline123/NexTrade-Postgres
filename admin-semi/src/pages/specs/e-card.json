@@ -3,7 +3,7 @@
   "component": "rust/web/admin-semi/src/pages/PromotionExtraPages.tsx",
   "filters": ["keyword"],
   "columns": ["分组ID", "分组名称", "是否使用", "备注", "创建时间", "修改时间", "操作"],
-  "actions": ["编辑", "删除"],
+  "actions": ["编辑", "删除", "查看卡列表"],
   "batch": [],
   "table": {
     "fillWidth": true,
