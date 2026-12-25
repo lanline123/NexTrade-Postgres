@@ -82,7 +82,7 @@ export default function TigNavbar({
                 style={`background: ${background};`}
             >
                 <View className="navbar">
-                    <View className="navbar-content" style={rightSlot ? getCapsuleReserveStyle() : ""}>
+                    <View className="navbar-content" style={rightSlot && process.env.TARO_ENV !== "h5" ? getCapsuleReserveStyle() : ""}>
                         <View className="left" onClick={showLeft && !leftSlot ? handleIcon : undefined}>
                             {showLeft && (leftSlot ?? <View className="iconfont icon-houtui" />)}
                         </View>

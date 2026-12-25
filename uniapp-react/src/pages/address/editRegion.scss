@@ -1,5 +1,5 @@
 @use "./shipping";
-.shipping-delete { color: #222; white-space: nowrap; text-align: center; padding: 12rpx 0; font-size: 29rpx; }
+.shipping-delete { color: #222; white-space: nowrap; display: flex; align-items: center; justify-content: flex-end; box-sizing: border-box; width: 100%; height: 88rpx; padding-right: 18rpx; font-size: 30rpx; }
 .address-edit-main {
     font-size: 30rpx;
     .address-edit-content, .shipping-default { background: white; border-radius: 18rpx; padding: 10rpx 22rpx 22rpx; }
@@ -9,10 +9,10 @@
     .u-form-item__body__right > .icon { display: none; }
     .u-form-item__body__right__message { color: #d94728; font-size: 23rpx; padding-bottom: 10rpx; }
     .u-input__content, .uni-input-wrapper { display: flex; align-items: center; min-width: 0; width: 100%; }
-    .uni-input-input { display: flex; align-items: center; height: 68rpx; font-size: 29rpx; color: #222; }
-    .weui-input { height: 100%; }
-    .readonly-text { font-size: 28rpx; line-height: 1.5; overflow-wrap: anywhere; }
-    .shipping-locate { display: flex; align-items: center; padding: 18rpx 0 18rpx 12rpx; font-size: 26rpx; color: #888; }
+    .uni-input-input { display: flex; align-items: center; height: 68rpx; font-size: 30rpx; color: #222; }
+    .weui-input { height: 100%; font-size: inherit; color: inherit; }
+    .readonly-text { font-size: 30rpx; line-height: 1.5; overflow-wrap: anywhere; }
+    .shipping-locate { display: flex; flex: none; white-space: nowrap; align-items: center; padding: 18rpx 0 18rpx 12rpx; font-size: 26rpx; color: #888; }
     .shipping-pin { width: 17rpx; height: 17rpx; margin-right: 9rpx; border: 3rpx solid; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
     .contact-book {
         width: 30rpx; height: 34rpx; border: 3rpx solid; border-radius: 6rpx; margin-left: 16rpx;
@@ -21,8 +21,8 @@
     }
     .shipping-recognition {
         padding: 16rpx 20rpx 20rpx 26rpx; background: #f5f5f5; border-radius: 18rpx;
-        textarea, taro-textarea-core, .taro-textarea { resize: none; border: none; padding: 0; width: 100%; height: 118rpx; background: transparent; font-size: 29rpx; line-height: 1.45; }
-        .taro-textarea::placeholder { color: #aaa; }
+        textarea, taro-textarea-core, .taro-textarea { resize: none; border: none; padding: 0; width: 100%; display: block; height: 118rpx; background: transparent; font-size: 29rpx; line-height: 1.45; }
+        textarea::placeholder, .taro-textarea::placeholder { color: #aaa; }
         .recognize { width: 106rpx; text-align: center; margin-left: auto; border-radius: 30rpx; background: #efae83; color: white; font-size: 26rpx; line-height: 54rpx; }
         .ready { background: #ec6b2c; }
     }
@@ -32,79 +32,56 @@
         &.checked { background: #ec6b2c; border-color: #ec6b2c; }
         &.checked::after { content: ""; display: block; width: 10rpx; height: 20rpx; margin: 8rpx auto; border: solid white; border-width: 0 4rpx 4rpx 0; transform: rotate(40deg); }
     }
-    .shipping-more { text-align: center; font-size: 24rpx; color: #777; padding: 26rpx; }
+    .shipping-more { display: flex; align-items: center; justify-content: center; gap: 14rpx; text-align: center; font-size: 24rpx; color: #777; padding: 26rpx; }
 }
-.address-tag-box {
-    padding: 24rpx 32rpx;
-    background-color: #fff;
-
-    .tag-label {
-        margin-bottom: 20rpx;
-        color: #1a1a1a;
-        font-size: 24.5rpx;
-        font-weight: 700;
-    }
-
-    .tag-list,
-    .custom-tag-row {
+.address-edit-main {
+    .shipping-tags { background: #fff; margin-top: 20rpx; padding: 0 22rpx; border-radius: 18rpx; }
+    .shipping-tag-heading, .shipping-tag-summary, .shipping-tag-input {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 20rpx;
+        justify-content: space-between;
     }
-
-    .custom-tag-row {
-        margin-top: 20rpx;
+    .shipping-tag-heading { min-height: 100rpx; color: #111; }
+    .shipping-tag-summary { gap: 16rpx; font-size: 27rpx; color: #888; padding-right: 5rpx; }
+    .shipping-chevron {
+        width: 12rpx;
+        height: 12rpx;
+        border: solid currentColor;
+        border-width: 0 2rpx 2rpx 0;
+        transform: translateY(-3rpx) rotate(45deg);
+        &.open { transform: translateY(3rpx) rotate(225deg); }
     }
-
-    .tag-item {
-        padding: 12rpx 34rpx;
-        border: 1rpx solid transparent;
-        border-radius: 8rpx;
-        background-color: #f5f5f5;
-        color: #666;
+    .shipping-tag-options { display: flex; flex-wrap: wrap; gap: 14rpx; padding-bottom: 24rpx; }
+    .shipping-chip {
+        box-sizing: border-box;
+        min-width: 132rpx;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        padding: 10rpx 24rpx;
+        text-align: center;
         font-size: 26rpx;
-
-        &.active {
-            border-color: var(--general);
-            background-color: #fff;
-            color: var(--general);
-        }
+        line-height: 36rpx;
+        color: #555;
+        border: 2rpx solid transparent;
+        background: #f5f5f5;
+        border-radius: 32rpx;
+        &.chosen { color: #de591d; background: #fff3eb; border-color: #ef854a; }
     }
-
-    .custom-tag-input {
-        display: flex;
-        flex: 1;
+    .shipping-tag-input {
+        flex-basis: 100%;
         min-width: 0;
-        align-items: center;
-        padding: 0 20rpx;
-        border-radius: 8rpx;
-        background-color: #f5f5f5;
-
-        /* 原 :deep(.uni-easyinput / .uni-easyinput__content / .uni-input-input / input) 平铺 */
-        .u-input__content,
-        .uni-input-input,
-        input {
-            min-width: 0;
-            background-color: transparent !important;
-        }
-
-        /* 旧 uni-easyinput 基础高度（源码不在仓库内，按默认行高补齐） */
-        .uni-input-input {
-            flex: 1;
-            height: 64rpx;
-            line-height: 64rpx;
-            border: 0;
-            font-size: 26rpx;
-        }
-
-        .count {
-            padding-left: 12rpx;
-            color: #999;
-            font-size: 22rpx;
-            white-space: nowrap;
-        }
+        padding: 4rpx 20rpx;
+        background: #f5f5f5;
+        border-radius: 14rpx;
+        font-size: 23rpx;
+        color: #999;
+        .uni-input-input { font-size: 27rpx; }
     }
+    .shipping-pin::after { content: ""; display: block; width: 5rpx; height: 5rpx; border-radius: 50%; background: currentColor; margin: 5rpx auto; }
+}
+.shipping-address-footer.shipping-edit-footer {
+    padding: 17rpx 54rpx calc(20rpx + var(--safe-bottom, 0px));
+    .address-action { line-height: 75rpx; background: linear-gradient(90deg, #ed8440, #eb6529); }
 }
 
 .country-row {

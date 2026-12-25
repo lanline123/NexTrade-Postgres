@@ -527,8 +527,8 @@ export default function EditRegion() {
     };
 
     const handleCustomTag = () => {
-        setIsCustomTag(true);
-        formRef.current.addressTag = customTag;
+        setIsCustomTag(!isCustomTag);
+        formRef.current.addressTag = isCustomTag ? "" : customTag;
         rerender();
     };
 
@@ -847,6 +847,7 @@ export default function EditRegion() {
     };
 
     const [paste, setPaste] = useState("");
+    const [tagsOpen, setTagsOpen] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const [busy, setBusy] = useState(false);
     const updateRegion = (ids: number[], names: string[]) => {
@@ -1099,8 +1100,32 @@ export default function EditRegion() {
                         {t("设为默认地址")}
                         <View className={isDefault ? "default-circle checked" : "default-circle"} />
                     </View>
+                    <View className="shipping-tags">
+                        <View className="shipping-tag-heading" onClick={() => setTagsOpen(!tagsOpen)}>
+                            <Text>{t("地址标签")}</Text>
+                            <View className="shipping-tag-summary">
+                                <Text>{form.addressTag || t("选填")}</Text>
+                                <View className={tagsOpen ? "shipping-chevron open" : "shipping-chevron"} />
+                            </View>
+                        </View>
+                        {tagsOpen && <View className="shipping-tag-options">
+                            {presetTags.map(tag => (
+                                <View key={tag} className={"shipping-chip" + (!isCustomTag && form.addressTag === tag ? " chosen" : "")}
+                                    onClick={() => selectPresetTag(tag)}>{t(tag)}</View>
+                            ))}
+                            <View className={"shipping-chip" + (isCustomTag ? " chosen" : "")} onClick={handleCustomTag}>
+                                {t("自定义")}
+                            </View>
+                            {isCustomTag && <View className="shipping-tag-input">
+                                <Input value={customTag} type="text" maxlength={5} className="uni-input-input"
+                                    placeholder={t("请输入标签，最多5个字")} onInput={e => handleCustomTagInput(e.detail.value)} />
+                                <Text>{customTag.length}/5</Text>
+                            </View>}
+                        </View>}
+                    </View>
                     <View className="shipping-more" onClick={() => setExpanded(!expanded)}>
-                        {expanded ? t("收起更多信息") : t("更多信息（地址标签等）")}{expanded ? " ︿" : " ﹀"}
+                        {expanded ? t("收起更多信息") : t("更多信息")}
+                        <View className={expanded ? "shipping-chevron open" : "shipping-chevron"} />
                     </View>
                     {(expanded || !!errors.postcode || !!errors.email || !!errors.telephone) && (
                     <View className="address-edit-content">
@@ -1156,48 +1181,11 @@ export default function EditRegion() {
                             </>
                         )}
 
-                        <View className="address-tag-box">
-                            <View className="tag-label">{t("地址标签")}</View>
-                            <View className="tag-content">
-                                <View className="tag-list">
-                                    {presetTags.map((tag) => (
-                                        <View
-                                            key={tag}
-                                            className={`tag-item${!isCustomTag && form.addressTag === tag ? " active" : ""}`}
-                                            onClick={() => selectPresetTag(tag)}
-                                        >
-                                            {t(tag)}
-                                        </View>
-                                    ))}
-                                </View>
-                                <View className="custom-tag-row">
-                                    <View className={`tag-item${isCustomTag ? " active" : ""}`} onClick={handleCustomTag}>
-                                        {t("自定义")}
-                                    </View>
-                                    {isCustomTag && (
-                                        <View className="custom-tag-input">
-                                            {/* 旧 uni-easyinput maxlength=5 → Taro Input（无边框、透明底） */}
-                                            <Input
-                                                value={customTag}
-                                                type="text"
-                                                maxlength={5}
-                                                className="uni-input-input"
-                                                placeholder={t("限5字")}
-                                                placeholderClass="uni-input-placeholder"
-                                                placeholderStyle={convertInlineRpx("font-size:24rpx;color:#c4c6ce;")}
-                                                onInput={(e) => handleCustomTagInput(e.detail.value)}
-                                            />
-                                            <Text className="count">{customTag.length}/5</Text>
-                                        </View>
-                                    )}
-                                </View>
-                            </View>
-                        </View>
 
                     </View>
                     )}
                 </View>
-                <View className="shipping-address-footer">
+                <View className="shipping-address-footer shipping-edit-footer">
                     <View className={`address-action${isLoading || busy ? " is-loading" : ""}`} onClick={() => {
                         if (!isLoading && !busy) onSubmit();
                     }}>{t("保存")}</View>

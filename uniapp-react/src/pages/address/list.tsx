@@ -6,11 +6,11 @@ import EmptyBox from "@/components/empty-box/EmptyBox";
 import LoadingBox from "@/components/loading-box";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigLoadingPage from "@/components/tig/tig-loadingpage/index";
-import { addAddressData, delAddress, getAddressList, selectedAddress } from "@/api/user/address";
+import { addAddressData, getAddressList, selectedAddress } from "@/api/user/address";
 import type { AddressFilterResult } from "@/types/user/address";
 import useList from "@/hooks/useList";
 import { useRegionStore } from "@/store/region";
-import { copy, isOverseas, mobileConceal, prevRoute } from "@/utils";
+import { isOverseas, prevRoute } from "@/utils";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 // 【批次D · 小程序一键获取收货地址】微信地址导入（仅 weapp 可用）
@@ -36,11 +36,6 @@ export default function AddressList() {
     const getCrossBorderMobile = (item: AddressFilterResult) => item.internationalMobile || `+${item.mobileAreaCode || ""}${item.mobile || ""}`;
 
     const displayMobile = (item: AddressFilterResult) => {
-        if (isOverseasMode) return getCrossBorderMobile(item);
-        return mobileConceal(item.mobile);
-    };
-
-    const copyMobile = (item: AddressFilterResult) => {
         if (isOverseasMode) return getCrossBorderMobile(item);
         return item.mobile;
     };
@@ -139,42 +134,6 @@ export default function AddressList() {
         void getList().finally(() => Taro.stopPullDownRefresh());
     });
 
-    const handleDel = (id: number) => {
-        console.log("handleDel", id);
-        Taro.showModal({
-            title: t("提示"),
-            content: t("确定删除吗？"),
-            confirmText: t("确定"),
-            cancelText: t("取消"),
-            success: async (res) => {
-                if (res.confirm) {
-                    void __delAddress(id);
-                }
-            }
-        });
-    };
-
-    const __delAddress = async (id: number) => {
-        try {
-            await delAddress({ id });
-
-            Taro.showToast({
-                title: t("删除成功"),
-                icon: "success"
-            });
-
-            filterParams.current.page = 1;
-            void getList();
-        } catch (error: any) {
-            console.error(error);
-            // 此前删除失败完全静默：条目还在，用户以为删错了或已删
-            Taro.showToast({
-                title: error?.message || t("删除失败，请重试"),
-                icon: "none"
-            });
-        }
-    };
-
     const handleEdit = (id: number) => {
         void Taro.navigateTo({
             url: "/pages/address/editRegion?id=" + id
@@ -261,13 +220,6 @@ export default function AddressList() {
         void __selectedAddress(item.addressId);
     };
 
-    const copyTips = () => {
-        Taro.showToast({
-            title: t("复制成功"),
-            icon: "none"
-        });
-    };
-
     const __selectedAddress = async (id: number) => {
         // 结算选址只改本地态，不持久化（原版 from=checkout 同口径）。
         if (isSelectingAddress || prevRoute() === "pages/order/check") {
@@ -294,16 +246,8 @@ export default function AddressList() {
         }
     };
 
-    const longPressedEdit = useRef(false);
     const renderAddress = (item: AddressFilterResult) => {
         const unavailable = isAddressUnavailable(item);
-        const showActions = () => Taro.showActionSheet({
-            itemList: [t("复制地址"), t("删除地址")],
-            success: ({ tapIndex }) => {
-                if (tapIndex === 0) copy([item.consignee, copyMobile(item), displayAddress(item)].join(" "), copyTips);
-                if (tapIndex === 1) handleDel(item.addressId);
-            }
-        });
         return (
             <View key={item.addressId} className={`address-entry${isSelectingAddress && !unavailable && isAddressSelected(item) ? " selected" : ""}`}>
                 <View className={unavailable ? "entry-info unavailable" : "entry-info"} onClick={() => handleSelectAddress(item)}>
@@ -316,13 +260,7 @@ export default function AddressList() {
                     <View className="entry-detail">{isOverseasMode ? displayAddress(item) : item.address}</View>
                     <View className="entry-contact"><Text>{item.consignee}</Text><Text>{displayMobile(item)}</Text></View>
                 </View>
-                <View className="entry-tools" aria-label={t("编辑，长按复制或删除地址")}
-                    onTouchStart={() => { longPressedEdit.current = false; }}
-                    onLongPress={() => { longPressedEdit.current = true; showActions(); }}
-                    onClick={() => {
-                        if (!longPressedEdit.current) handleEdit(item.addressId);
-                        longPressedEdit.current = false;
-                    }}>
+                <View className="entry-tools" onClick={() => handleEdit(item.addressId)}>
                     {t("编辑")}
                 </View>
             </View>
