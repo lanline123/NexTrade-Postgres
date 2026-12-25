@@ -7,6 +7,7 @@
  */
 
 import type { DecorateModuleBase } from "./types";
+import { normalizeSearchPageConfig } from "../../../../../shared/search-page/model";
 import { getAllModules } from "./moduleRegistry";
 import { isB2b, isStore } from "./version";
 
@@ -54,6 +55,11 @@ type FixedModuleSpec = {
 const isType = (...types: string[]) => (m: any) => !!m && types.includes(m.type);
 
 export const FIXED_MODULES_BY_PAGE_TYPE: Record<number, FixedModuleSpec[]> = {
+    10: [{
+        make: () => ({ type: "searchPage", url: "mobileSearch", module: normalizeSearchPageConfig(undefined), label: "搜索框页", fixed: true, moduleIndex: Date.now() }),
+        matches: isType("searchPage"),
+        anchorAfter: []
+    }],
     // 会员中心
     2: [
         {
@@ -95,6 +101,12 @@ const findInsertIndex = (list: any[], anchorAfter: Array<(m: any) => boolean>): 
  */
 export function ensureFixedModules(list: DecorateModuleBase[], pageType: number): DecorateModuleBase[] {
     if (!Array.isArray(list)) return list;
+    // 整页型搜索框模板只保留入口模块，复制旧的双模块模板时不带入结果页。
+    if (pageType === 10) {
+        const entry = list.find(m => m.type === "searchPage");
+        list.splice(0, list.length);
+        if (entry) list.push({ ...entry, isShow: true, label: "搜索框页" });
+    }
     const specs = FIXED_MODULES_BY_PAGE_TYPE[pageType] ?? [];
     specs.forEach((spec) => {
         if (spec.enabled && !spec.enabled()) {

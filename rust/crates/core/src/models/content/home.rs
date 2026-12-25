@@ -30,6 +30,8 @@ pub const PAGE_CATEGORY: i32 = 4;
 pub const PAGE_LOGIN: i32 = 5;
 /// 页面类型：搜索页（`SEARCH`）。
 pub const PAGE_SEARCH: i32 = 6;
+/// 移动端独立搜索框页。
+pub const PAGE_SEARCH_BOX: i32 = 10;
 /// 页面类型：导航页（`NAVIGATION`）。
 pub const PAGE_NAVIGATION: i32 = 7;
 /// 页面类型：H5 商品详情页（`H5_PRODUCT_DETAIL`）。

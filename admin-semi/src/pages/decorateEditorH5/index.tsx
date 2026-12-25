@@ -115,7 +115,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
             decorateId: initialId,
             decorateType: decorateType as any,
             pageType,
-            decorateTitle: query.get("title") || DEFAULT_DECORATE_TITLE,
+            decorateTitle: query.get("title") || (pageType === 10 ? "搜索框页" : DEFAULT_DECORATE_TITLE),
             // 新建模式在此播种页面背景默认值 #f7f8fa（用户 2026-11-21 指令）：
             // 已有页随后由详情 initDecorate 以存量数据整体覆盖，本播种不触及存量页
             pageModule: isAddMode ? createNewPageModule() : undefined,
@@ -124,7 +124,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
             parentId: isLocaleChild ? queryParentId : 0,
             isDefault: !isLocaleChild
         });
-        setDecorateTitleDraft(query.get("title") || DEFAULT_DECORATE_TITLE);
+        setDecorateTitleDraft(query.get("title") || (pageType === 10 ? "搜索框页" : DEFAULT_DECORATE_TITLE));
         // 嵌入页就绪状态机复位并开启首个数据纪元（初始结构一轮；详情成功后再推进一格）
         resetEmbedReadiness();
         beginEmbedDataEpoch();
@@ -236,7 +236,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
     // 避免弹窗被加载屏覆盖）。仅弹一次；选模板走 applyTemplate、选空白/关闭
     // 保持空白页，创建仍延迟到首次保存（ensureCreated）。
     useEffect(() => {
-        if (isAddMode && gateLifted && !tplShownRef.current) {
+        if (pageType !== 10 && isAddMode && gateLifted && !tplShownRef.current) {
             tplShownRef.current = true;
             setTplVisible(true);
         }

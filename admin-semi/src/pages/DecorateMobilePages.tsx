@@ -436,7 +436,7 @@ export function ThemeStyle() {
  * 我方平台账号列表跨店铺混排（商城首页 59 条 = 平台 3 条 + 56 家店铺各 1 条
  * 默认页）。2026-11-19 白天曾做成页签行店铺下拉筛选，用户 22:24 纠正：
  * 「把店铺页面从首页移出去，单独做成一个并列的标签店铺，不是制作成筛选
- * 项目」——现行口径：第 8 个并列页签「店铺」只列 pageType=1 且 shop_id!=0
+ * 项目」——现行口径：第 移动端页面页签「店铺」只列 pageType=1 且 shop_id!=0
  * 的商家店铺页（列表接口传 excludeShopId=0），「商城首页」签只列
  * pageType=1 且 shop_id=0 的平台页（传 shopId=0 精确过滤），其余页签不带
  * 任何店铺约束；店铺下拉已移除（不再调 shopOptions，该接口保留供他用）。
@@ -467,6 +467,7 @@ const PAGE_TYPE_TABS: PageTab[] = [
   { key: 'user', label: '个人中心页', pageType: 2, defaultName: '个人中心页' },
   { key: 'activity', label: '自定义活动页', pageType: 3, defaultName: '活动页' },
   { key: 'login', label: '登录页', pageType: 5, defaultName: '登录页' },
+  { key: 'searchBox', label: '搜索框页', pageType: 10, defaultName: '搜索框页' },
   { key: 'search', label: '搜索页', pageType: 6, defaultName: '搜索页' },
   { key: 'productDetail', label: '商品详情页', pageType: 8, defaultName: '商品详情页' },
   { key: 'shop', label: '店铺', pageType: 1, defaultName: '店铺页', shopScope: 'shop', defaultLabel: '店铺页', hideCreate: true },
@@ -890,7 +891,7 @@ export function MobileDecoratePages(props: {
 
   return (
     <div>
-      {/* 8 个并列页签【我方新增店铺签】：第 8 签「店铺」与商城首页同为
+      {/* 8 个并列页签【我方新增店铺签】：「店铺」与商城首页同为
           pageType=1，靠 shopScope 拆分（平台页 vs 商家店铺页）；页签行
           不再有店铺筛选下拉（用户 2026-11-19 22:24 纠正） */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>

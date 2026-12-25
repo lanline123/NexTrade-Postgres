@@ -4,7 +4,7 @@
     --spg-accent: #ff6900;
     box-sizing: border-box;
     width: 100%;
-    padding: 14px 14px 22px;
+    padding: 8px 16px 22px;
     color: #1a1a1a;
     font-size: 14px;
     line-height: 1.4;
@@ -23,7 +23,11 @@
 .spg-searchbox {
     border: 1.5px solid var(--spg-accent);
     border-radius: 18px;
-    padding: 12px 12px 10px;
+    padding: 6px 8px 8px;
+    min-height: 98px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     background: #fff;
 }
 .spg-searchbox-top {
@@ -69,8 +73,8 @@
     color: transparent;
 }
 .spg-switch {
-    width: 34px;
-    height: 20px;
+    width: 24px;
+    height: 14px;
     border-radius: 999px;
     background: #e3e3e3;
     display: inline-flex;
@@ -78,8 +82,8 @@
     padding: 2px;
 }
 .spg-switch-dot {
-    width: 16px;
-    height: 16px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     background: #fff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
@@ -89,11 +93,11 @@
     justify-content: flex-end;
 }
 .spg-search-btn {
-    background: linear-gradient(90deg, #ff8a3d, var(--spg-accent));
+    background: linear-gradient(90deg, var(--spg-accent), #ffae62);
     color: #fff;
     font-size: 15px;
     border-radius: 10px;
-    padding: 7px 20px;
+    padding: 4px 13px;
 }
 
 /* 区块（历史 / 猜你想搜 / 榜单） */
@@ -107,7 +111,7 @@
     margin-bottom: 12px;
 }
 .spg-section-title {
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
 }
 .spg-section-tools {
@@ -174,6 +178,7 @@
 
 /* 横幅 */
 .spg-banner {
+    margin-inline: -6px;
     position: relative;
     margin-top: 22px;
     border-radius: 12px;

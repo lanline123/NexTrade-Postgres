@@ -44,7 +44,7 @@ use nextrade_core::models::content::home::{
     decorate_sn_or, module_visible, resolve_o2o_page_type, ConfigCustomerVO, DecoratePreviewQuery,
     FriendLinkVO, MobileNavQuery, O2oDecorateVO, O2oIndexQuery, RecommendQuery, DECORATE_TYPE_H5,
     DECORATE_TYPE_PC, PAGE_CATEGORY, PAGE_H5_PRODUCT_DETAIL, PAGE_HOME, PAGE_LOGIN, PAGE_MEMBER,
-    PAGE_NAVIGATION, PAGE_SEARCH,
+    PAGE_NAVIGATION, PAGE_SEARCH, PAGE_SEARCH_BOX,
 };
 use nextrade_core::Result;
 use nextrade_infrastructure::db::Repositories;
@@ -359,6 +359,16 @@ impl HomeService {
         locale_code: Option<&str>,
     ) -> Result<DecorateModuleListVO> {
         self.decorate_module(DECORATE_TYPE_H5, PAGE_SEARCH, q.preview_id, locale_code)
+            .await
+    }
+
+    /// 搜索框页与搜索结果页独立发布、预览和设置默认版本。
+    pub async fn h5_search_box(
+        &self,
+        q: &DecoratePreviewQuery,
+        locale_code: Option<&str>,
+    ) -> Result<DecorateModuleListVO> {
+        self.decorate_module(DECORATE_TYPE_H5, PAGE_SEARCH_BOX, q.preview_id, locale_code)
             .await
     }
 

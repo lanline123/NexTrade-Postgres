@@ -434,8 +434,8 @@ export const editorStore = {
             isDefault: data.isDefault ?? true,
             shopId: data.shopId ?? 0,
             previewProductId: 0,
-            activeModuleIndex: null,
-            editMode: null,
+            activeModuleIndex: data.pageType === 10 ? 0 : null,
+            editMode: data.pageType === 10 ? "module" : null,
             isDirty: false,
             canUndo: false,
             canRedo: false
@@ -456,8 +456,8 @@ export const editorStore = {
             moduleList: list,
             otherChannelList: delivery,
             activeChannel: "mall",
-            editMode: null,
-            activeModuleIndex: null,
+            editMode: state.pageType === 10 ? "module" : null,
+            activeModuleIndex: state.pageType === 10 ? 0 : null,
             isDirty: true,
             ...historyFlags()
         });
@@ -475,8 +475,8 @@ export const editorStore = {
             activeChannel: "mall",
             hasDraft: false,
             isDirty: false,
-            activeModuleIndex: null,
-            editMode: null,
+            activeModuleIndex: state.pageType === 10 ? 0 : null,
+            editMode: state.pageType === 10 ? "module" : null,
             canUndo: false,
             canRedo: false
         });

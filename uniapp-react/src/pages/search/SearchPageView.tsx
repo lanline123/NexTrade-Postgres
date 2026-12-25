@@ -50,8 +50,7 @@ interface RankRow {
     badge?: string;
 }
 
-const GUESS_BATCH = 4;
-const HISTORY_COLLAPSED = 3;
+
 
 /** 角标分档配色：新品深棕底、热橙描边、荐绿描边，其余灰 */
 function badgeClass(badge: string): string {
@@ -66,23 +65,26 @@ export default function SearchPageView(props: SearchPageViewProps) {
     const accent = config.accentColor || "var(--general)";
     const rootStyle = {
         "--search-page-accent": accent,
+        "--search-bg": config.backgroundColor,
+        "--search-banner-height": `${config.bannerHeight / 7.5}vw`,
+        "--search-banner-radius": `${config.bannerRadius / 7.5}vw`,
         backgroundColor: config.backgroundColor || "#ffffff"
     } as Record<string, string>;
 
     // ---- 搜索历史：展开/收起（本地状态） ----
     const [historyExpanded, setHistoryExpanded] = useState(false);
-    const visibleHistory = historyExpanded ? props.history : props.history.slice(0, HISTORY_COLLAPSED);
+    const visibleHistory = historyExpanded ? props.history : props.history.slice(0, config.historyCount);
 
     // ---- 猜你想搜：刷新轮换分批 + 眼睛隐藏（本地状态） ----
     const [guessOffset, setGuessOffset] = useState(0);
     const [guessHidden, setGuessHidden] = useState(false);
     const guessWords = config.guessWords.filter((word) => word.text.trim());
     const visibleGuess = useMemo(() => {
-        if (guessWords.length <= GUESS_BATCH) return guessWords;
+        if (guessWords.length <= config.guessCount) return guessWords;
         const start = guessOffset % guessWords.length;
-        return Array.from({ length: GUESS_BATCH }, (_, i) => guessWords[(start + i) % guessWords.length]);
+        return Array.from({ length: config.guessCount }, (_, i) => guessWords[(start + i) % guessWords.length]);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [config.guessWords, guessOffset]);
+    }, [config.guessWords, config.guessCount, guessOffset]);
 
     // ---- 榜单 ----
     const rankTabs = config.showRank ? config.rankTabs.filter((tab) => tab.title.trim()) : [];
@@ -94,7 +96,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
     const rankCacheRef = useRef<Map<string, RankRow[]>>(new Map());
     const activeRankTab: SearchRankTab | undefined = rankTabs[safeActiveTab];
     const rankKey = activeRankTab
-        ? `${activeRankTab.source}|${config.rankCount}|${(activeRankTab.products || []).map((p) => p.productId).join(",")}`
+        ? `${activeRankTab.source}|${config.rankCount}|${JSON.stringify(activeRankTab.products ?? [])}`
         : "";
 
     useEffect(() => {
@@ -172,7 +174,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
                         <Input
                             className="search-page-input"
                             value={props.keyword}
-                            focus={!preview}
+                            focus={false}
                             type="text"
                             placeholder={t(props.placeholder)}
                             placeholderClass="search-page-placeholder"
@@ -187,7 +189,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
                         ) : null}
                     </View>
                     <View className="search-page-card__bottom">
-                        <View
+                        {config.showAiToggle && <View
                             className={`search-page-ai-toggle${props.aiOn ? " search-page-ai-toggle--on" : ""}`}
                             onClick={() => props.onAiToggle(!props.aiOn)}
                         >
@@ -196,9 +198,9 @@ export default function SearchPageView(props: SearchPageViewProps) {
                             <View className="search-page-switch">
                                 <View className="search-page-switch__dot" />
                             </View>
-                        </View>
+                        </View>}
                         <View className="search-page-submit" onClick={props.onSubmit}>
-                            {t("搜索")}
+                            {t(config.submitLabel)}
                         </View>
                     </View>
                 </View>
@@ -229,7 +231,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
                                     {item}
                                 </View>
                             ))}
-                            {props.history.length > HISTORY_COLLAPSED ? (
+                            {props.history.length > config.historyCount ? (
                                 <View
                                     className={`search-page-tag search-page-tag--expand${historyExpanded ? " search-page-tag--expanded" : ""}`}
                                     onClick={() => setHistoryExpanded(!historyExpanded)}
@@ -248,7 +250,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
                             <View className="search-page-section__actions">
                                 <View
                                     className="search-page-section__action"
-                                    onClick={() => setGuessOffset((offset) => offset + GUESS_BATCH)}
+                                    onClick={() => setGuessOffset((offset) => offset + config.guessCount)}
                                 >
                                     <Text className="search-page-refresh-icon">↻</Text>
                                 </View>
@@ -271,14 +273,17 @@ export default function SearchPageView(props: SearchPageViewProps) {
                     </View>
                 ) : null}
 
+                {preview && config.showBanner && banners.length === 0 && (
+                    <View className="search-page-banner search-page-banner--empty">{t("在右侧「轮播图」中添加图片")}</View>
+                )}
                 {banners.length > 0 ? (
                     <View className="search-page-banner">
                         <Swiper
                             className="search-page-banner__swiper"
                             circular={banners.length > 1}
-                            autoplay={banners.length > 1}
-                            interval={3000}
-                            indicatorDots={banners.length > 1}
+                            autoplay={config.bannerAutoplay && banners.length > 1}
+                            interval={config.bannerInterval * 1000}
+                            indicatorDots={config.bannerDots && banners.length > 1}
                             indicatorColor="rgba(255,255,255,0.45)"
                             indicatorActiveColor="#ffffff"
                         >
@@ -287,7 +292,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
                                     <View className="search-page-banner__item" onClick={() => openBanner(banner.picLink)}>
                                         <Image
                                             className="search-page-banner__img"
-                                            src={imageFormat(banner.picThumb || banner.picUrl)}
+                                            src={imageFormat(banner.picUrl)}
                                             mode="aspectFill"
                                         />
                                         {banner.picTitle ? (
@@ -332,7 +337,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
                                         <Image
                                             className="search-page-rank__img"
                                             src={imageFormat(row.picThumb || row.picUrl || "")}
-                                            mode="aspectFill"
+                                            mode="aspectFit"
                                         />
                                     ) : (
                                         <View className="search-page-rank__img search-page-rank__img--empty" />
@@ -351,7 +356,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
             {config.showAiButton ? (
                 <View className="search-page-ai-button" onClick={props.onAiButtonClick} onLongPress={props.onAiButtonClick}>
                     <Text className="search-page-ai-button__ai">Ai</Text>
-                    <Text className="search-page-ai-button__text">{t("问AI或按住说话")}</Text>
+                    <Text className="search-page-ai-button__text">{t(config.aiLabel)}</Text>
                 </View>
             ) : null}
         </View>

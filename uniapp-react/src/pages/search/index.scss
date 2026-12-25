@@ -168,48 +168,56 @@ page {
         position: sticky;
         top: 0;
         z-index: 50;
-        padding: 16rpx 24rpx 8rpx;
+        padding: 16rpx 33rpx 0;
+        background: radial-gradient(ellipse at 10% 0%, #fff0df, transparent 64%), linear-gradient(#fff7f1, var(--search-bg, #fff));
     }
 
     .search-page-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 195rpx;
+        padding: 12rpx 15rpx 15rpx;
+        background: rgba(255,255,255,.96);
         border: 2rpx solid var(--search-page-accent);
-        border-radius: 36rpx;
-        padding: 20rpx 24rpx 18rpx;
-        background: #fff;
+        border-radius: 38rpx;
         box-sizing: border-box;
     }
 
     .search-page-card__top {
         display: flex;
         align-items: center;
-        min-height: 72rpx;
+        min-height: 52rpx;
     }
 
     .search-page-back {
-        flex-shrink: 0;
-        width: 56rpx;
-        height: 72rpx;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        flex: none;
+        width: 50rpx;
+        height: 52rpx;
+        display: grid;
+        place-items: center;
     }
 
     .search-page-back__icon {
-        font-size: 56rpx;
-        line-height: 1;
-        color: #333;
-        font-weight: 300;
+        width: 17rpx;
+        height: 17rpx;
+        transform: rotate(45deg);
+        border: solid #858585;
+        border-width: 0 0 2rpx 2rpx;
+        font-size: 0;
     }
 
     .search-page-input {
         flex: 1;
+        min-width: 0;
         width: 0;
-        font-size: 32rpx;
+        font-size: 34rpx;
+        height: 54rpx;
         color: #222;
     }
 
     .search-page-placeholder {
-        color: #9a9a9a;
+        color: #808080;
     }
 
     .search-page-clear {
@@ -233,44 +241,45 @@ page {
     .search-page-ai-toggle {
         display: flex;
         align-items: center;
-        gap: 10rpx;
-        padding: 10rpx 18rpx;
-        border: 1rpx solid #e6e6e6;
-        border-radius: 999rpx;
-        background: #fff;
+        gap: 9rpx;
+        height: 56rpx;
+        padding: 0 12rpx 0 16rpx;
+        border: 1rpx solid #ccc;
+        border-radius: 17rpx;
+        background: white;
+        box-sizing: border-box;
     }
 
     .search-page-ai-toggle__ai {
-        font-size: 30rpx;
+        font-size: 27rpx;
         font-weight: 700;
-        font-style: italic;
-        color: #e94f8a;
+        color: #ef5291;
     }
 
     .search-page-ai-toggle__label {
-        font-size: 28rpx;
-        color: #333;
+        font-size: 27rpx;
+        font-weight: 600;
+        color: #555;
     }
 
     .search-page-switch {
-        width: 72rpx;
-        height: 40rpx;
-        border-radius: 999rpx;
-        background: #e3e3e3;
+        width: 46rpx;
+        height: 26rpx;
+        border-radius: 20rpx;
+        background: #e4e4e4;
         position: relative;
-        transition: background 0.2s;
+        transition: background .2s;
     }
 
     .search-page-switch__dot {
         position: absolute;
-        top: 4rpx;
-        left: 4rpx;
-        width: 32rpx;
-        height: 32rpx;
+        top: 3rpx;
+        left: 3rpx;
+        width: 20rpx;
+        height: 20rpx;
         border-radius: 50%;
         background: #fff;
-        box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.18);
-        transition: left 0.2s;
+        transition: left .2s;
     }
 
     .search-page-ai-toggle--on .search-page-switch {
@@ -278,18 +287,17 @@ page {
     }
 
     .search-page-ai-toggle--on .search-page-switch__dot {
-        left: 36rpx;
+        left: 23rpx;
     }
 
     .search-page-submit {
-        flex-shrink: 0;
-        padding: 14rpx 44rpx;
-        border-radius: 999rpx;
-        background: var(--search-page-accent);
-        color: #fff;
+        padding: 0 26rpx;
+        margin-left: auto;
+        border-radius: 16rpx;
+        background: linear-gradient(100deg, var(--search-page-accent), #ffae62);
+        color: white;
         font-size: 30rpx;
-        font-weight: 600;
-        line-height: 1.2;
+        line-height: 55rpx;
     }
 
     /* 输入联想下拉（贴在吸顶卡下方） */
@@ -326,24 +334,24 @@ page {
 
     /* 正文底部留白：AI 悬浮钮不遮挡末行 */
     .search-page-body {
-        padding: 12rpx 24rpx 180rpx;
+        padding: 0 33rpx calc(195rpx + env(safe-area-inset-bottom));
     }
 
     .search-page-section {
-        margin-top: 36rpx;
+        margin-top: 39rpx;
     }
 
     .search-page-section__head {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 20rpx;
+        margin-bottom: 14rpx;
     }
 
     .search-page-section__title {
-        font-size: 32rpx;
-        font-weight: 600;
-        color: #222;
+        font-size: 27rpx;
+        font-weight: 400;
+        color: #191919;
     }
 
     .search-page-section__actions {
@@ -376,31 +384,34 @@ page {
 
     .search-page-tags {
         display: flex;
+        align-items: center;
         flex-wrap: wrap;
-        gap: 18rpx;
+        gap: 16rpx;
     }
 
     .search-page-tag {
         display: flex;
         align-items: center;
-        gap: 8rpx;
-        padding: 16rpx 26rpx;
-        border-radius: 14rpx;
-        background: #f5f5f5;
-        font-size: 28rpx;
-        color: #333;
-        line-height: 1.2;
+        gap: 6rpx;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow-wrap: anywhere;
+        padding: 10rpx 25rpx;
+        border-radius: 11rpx;
+        background: #f6f6f7;
+        font-size: 27rpx;
+        color: #191919;
+        line-height: 34rpx;
     }
 
     .search-page-tag--expand {
-        width: 64rpx;
-        height: 64rpx;
+        width: 54rpx;
+        height: 54rpx;
         padding: 0;
         border-radius: 50%;
         justify-content: center;
-        color: #666;
-        font-size: 26rpx;
-        box-sizing: border-box;
+        color: #222;
+        font-size: 24rpx;
     }
 
     .search-page-tag--expanded .iconfont-h5 {
@@ -411,9 +422,9 @@ page {
     /* 角标：新品深棕底白字、热橙描边、荐绿描边 */
     .search-page-badge {
         flex-shrink: 0;
-        padding: 2rpx 8rpx;
-        border-radius: 6rpx;
-        font-size: 20rpx;
+        padding: 1rpx 5rpx;
+        border-radius: 5rpx;
+        font-size: 17rpx;
         line-height: 1.35;
     }
 
@@ -441,24 +452,33 @@ page {
 
     /* 轮播图：无图整块不渲染（视图口径），有图自动播放 + 指示点 */
     .search-page-banner {
-        margin-top: 40rpx;
-        border-radius: 20rpx;
+        margin: 42rpx -13rpx 0;
+        border-radius: var(--search-banner-radius);
         overflow: hidden;
     }
 
+    .search-page-banner--empty {
+        height: var(--search-banner-height);
+        display: grid;
+        place-items: center;
+        background: linear-gradient(120deg, #fff1e3, #fff8f0);
+        color: #976b46;
+        font-size: 26rpx;
+    }
+
     .search-page-banner__swiper {
-        height: 240rpx;
+        height: var(--search-banner-height);
     }
 
     .search-page-banner__item {
         position: relative;
         width: 100%;
-        height: 240rpx;
+        height: var(--search-banner-height);
     }
 
     .search-page-banner__img {
         width: 100%;
-        height: 240rpx;
+        height: var(--search-banner-height);
         display: block;
     }
 
@@ -479,22 +499,23 @@ page {
 
     /* 榜单：页签 + 名次行，1-3 彩色徽标 + 浅色底，4 起灰色徽标 */
     .search-page-rank {
-        margin-top: 44rpx;
+        margin: 42rpx -8rpx 0;
     }
 
     .search-page-rank__tabs {
         display: flex;
-        gap: 44rpx;
+        gap: 34rpx;
         overflow-x: auto;
-        padding-bottom: 6rpx;
+        padding: 0 8rpx 27rpx;
+        scrollbar-width: none;
     }
 
     .search-page-rank__tab {
-        flex-shrink: 0;
         position: relative;
-        padding-bottom: 14rpx;
-        font-size: 32rpx;
-        color: #777;
+        flex-shrink: 0;
+        padding-bottom: 10rpx;
+        font-size: 30rpx;
+        color: #666;
     }
 
     .search-page-rank__tab--active {
@@ -506,9 +527,9 @@ page {
         position: absolute;
         left: 50%;
         bottom: 0;
-        width: 44rpx;
-        height: 6rpx;
-        margin-left: -22rpx;
+        transform: translateX(-50%);
+        width: 33rpx;
+        height: 4rpx;
         border-radius: 3rpx;
         background: var(--search-page-accent);
     }
@@ -523,9 +544,12 @@ page {
     .search-page-rank__row {
         display: flex;
         align-items: center;
-        gap: 20rpx;
-        padding: 18rpx 16rpx;
-        border-radius: 16rpx;
+        gap: 12rpx;
+        box-sizing: border-box;
+        min-height: 94rpx;
+        margin-bottom: 2rpx;
+        padding: 8rpx 10rpx 8rpx 25rpx;
+        border-radius: 20rpx;
     }
 
     .search-page-rank__row--top1 {
@@ -541,42 +565,42 @@ page {
     }
 
     .search-page-rank__no {
-        flex-shrink: 0;
-        width: 52rpx;
-        height: 56rpx;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 28rpx;
-        font-weight: 700;
-        color: #fff;
-        clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
+        flex: none;
+        width: 33rpx;
+        height: 35rpx;
+        display: grid;
+        place-items: center;
+        font-size: 20rpx;
+        font-weight: 600;
+        clip-path: polygon(0 0,100% 0,100% 80%,50% 100%,0 80%);
     }
 
     .search-page-rank__no--1 {
-        background: linear-gradient(180deg, #ffd76a, #f5a623);
+        color: #ae6100;
+        background: linear-gradient(165deg,#fafafa,#ffdb7a);
     }
 
     .search-page-rank__no--2 {
-        background: linear-gradient(180deg, #b9d2f2, #7ea6d8);
+        color: #365482;
+        background: linear-gradient(165deg,#fafafa,#bdcff4);
     }
 
     .search-page-rank__no--3 {
-        background: linear-gradient(180deg, #f2b183, #dd7e4a);
+        color: #aa490a;
+        background: linear-gradient(165deg,#fafafa,#ffc697);
     }
 
     .search-page-rank__no--plain {
-        background: #e8ebef;
-        color: #8a93a1;
-        font-weight: 600;
+        color: #535660;
+        background: linear-gradient(165deg,#fafafa,#b6bbce);
     }
 
     .search-page-rank__img {
-        flex-shrink: 0;
-        width: 92rpx;
-        height: 92rpx;
-        border-radius: 12rpx;
-        background: #f5f5f5;
+        display: block;
+        flex: none;
+        width: 75rpx;
+        height: 75rpx;
+        object-fit: contain;
     }
 
     .search-page-rank__name {
@@ -588,8 +612,9 @@ page {
     }
 
     .search-page-rank__name-text {
-        font-size: 30rpx;
-        color: #222;
+        min-width: 0;
+        font-size: 28rpx;
+        color: #111;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -599,32 +624,46 @@ page {
     .search-page-ai-button {
         position: fixed;
         left: 50%;
-        bottom: calc(36rpx + env(safe-area-inset-bottom));
         transform: translateX(-50%);
+        bottom: calc(42rpx + env(safe-area-inset-bottom));
         z-index: 60;
         display: flex;
         align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        max-width: 90%;
         gap: 12rpx;
-        padding: 20rpx 44rpx;
-        border-radius: 999rpx;
+        padding: 0 37rpx;
+        height: 83rpx;
+        border-radius: 50rpx;
         border: 2rpx solid transparent;
-        background: linear-gradient(#fff, #fff) padding-box,
-            linear-gradient(90deg, #ff8a3d, #e94f8a, #7a5cff) border-box;
-        box-shadow: 0 12rpx 36rpx rgba(233, 79, 138, 0.22);
+        background: linear-gradient(#fff6fc,#fff6fc) padding-box,linear-gradient(105deg,#ff6c21,#e949a9,#6948f2) border-box;
+        box-shadow: 0 14rpx 36rpx rgba(246,132,55,.2);
     }
 
     .search-page-ai-button__ai {
-        font-size: 32rpx;
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 38rpx;
+        height: 38rpx;
+        border-radius: 50% 50% 50% 12%;
+        color: #fff;
+        font-size: 21rpx;
         font-weight: 700;
-        font-style: italic;
-        color: #e94f8a;
+        background: linear-gradient(145deg,#ffb65d,#f051a5,#9052ec);
     }
 
     .search-page-ai-button__text {
-        font-size: 30rpx;
+        font-size: 27rpx;
         font-weight: 600;
-        color: #d64f8e;
+        color: #db4c97;
+        background: linear-gradient(90deg,#ff883d,#db39af);
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     /* 预览静态版：AI 钮改文档流居中，不悬浮遮挡下方结果页预览槽位 */

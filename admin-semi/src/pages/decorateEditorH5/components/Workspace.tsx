@@ -61,7 +61,7 @@ export default function Workspace({ preview }: { preview: boolean }) {
             {!preview && canUseChannel(s.decorateType, s.pageType) && !!channel.enabled &&
                 channel.list.map(item => <button key={item.key} type="button" aria-pressed={s.activeChannel === item.key}
                     onClick={() => editorStore.setActiveChannel(item.key)}>{item.name || t("未命名")}</button>)}
-            {!preview && s.pageType !== 6 && s.pageType !== 8 &&
+            {!preview && s.pageType !== 10 && s.pageType !== 6 && s.pageType !== 8 &&
                 <button type="button" aria-pressed={s.editMode === "page"} onClick={() => editorStore.selectPage()}>{t("页面设置")}</button>}
         </div>
         <div className="h5-stage" style={{ width: (width + 2 * gutter) * scale, height: contentHeight * scale }}>

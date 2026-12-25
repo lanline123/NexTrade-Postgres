@@ -8,6 +8,9 @@ import ImageSearchEntry from "@/components/imageSearchEntry";
 import { redirect, isOverseas } from "@/utils";
 import { useSearchDecorateStore } from "@/store/searchDecorate";
 import { getSearchGuess } from "@/api/search/search";
+import { getH5SearchDecorate } from "@/api/home/home";
+import { normalizeSearchPageConfig, type SearchPageConfig } from "../../../../shared/search-page/model";
+import { parseDecorateModule } from "@/utils/decorateModuleData";
 import SearchPageView from "./SearchPageView";
 // 通用工具：onLoad 无条件使用，必须放在皮肤裁剪块之外
 import { decodeGroupQuery } from "@/utils/shopGroup";
@@ -31,7 +34,9 @@ export default function SearchIndex() {
 
     const searchDecorateConfig = useSearchDecorateStore((s) => s.config);
     const searchDecorateHasDecorate = useSearchDecorateStore((s) => s.hasDecorate);
-    const searchPageConfig = useSearchDecorateStore((s) => s.searchPageConfig);
+    const legacyPage = useSearchDecorateStore((s) => s.searchPageConfig);
+    const [boxPage, setBoxPage] = useState<SearchPageConfig | null>(null);
+    const searchPageConfig = boxPage ?? legacyPage;
     const fetchSearchDecorateConfig = useSearchDecorateStore((s) => s.fetchConfig);
 
     /** 布局样式：1-国内版，2-海外版 */
@@ -51,6 +56,26 @@ export default function SearchIndex() {
     const [redirectPath, setRedirectPath] = useState("");
     /** 路由参数读完才渲染，避免店铺/回调模式先闪一帧普通整页 */
     const [ready, setReady] = useState(false);
+    useEffect(() => {
+        let disposed = false;
+        const id = router.params?.previewId;
+        if (!id) void fetchSearchDecorateConfig();
+        getH5SearchDecorate(id, true).then(response => {
+            if (disposed) return;
+            const entry = response?.moduleList?.find(m => m.type === "searchPage");
+            if (entry?.module) {
+                setBoxPage(normalizeSearchPageConfig(parseDecorateModule(entry.module)));
+                // 独立搜索框页的草稿 ID 不能传给搜索结果页。
+                if (id) void fetchSearchDecorateConfig();
+            } else if (id) {
+                setPreviewId(id);
+                void fetchSearchDecorateConfig(id);
+            }
+        }).catch(() => {
+            if (!disposed && id) void fetchSearchDecorateConfig(id);
+        });
+        return () => { disposed = true; };
+    }, [router.params?.previewId, fetchSearchDecorateConfig]);
     const [suggestions, setSuggestions] = useState<string[]>([]);
     // 需要查询的历史记录字段名称
     const searchHistoryKeyRef = useRef("searchHistory");
@@ -68,11 +93,6 @@ export default function SearchIndex() {
     // 对应旧 onLoad（useRouter.params + useEffect）
     useEffect(() => {
         const options: any = router.params;
-        // 装修预览链路：误进 index 时仍拉草稿，并在跳 result 时透传 previewId
-        if (options?.previewId) {
-            setPreviewId(options.previewId);
-        }
-        void fetchSearchDecorateConfig(options?.previewId);
         if (options) {
             if (options.shopId && options.shopId != "undefined") {
                 setShopId(options.shopId);

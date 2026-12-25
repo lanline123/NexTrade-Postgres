@@ -44,6 +44,16 @@ export interface SearchPageConfig {
     showHistory: boolean;
     showGuess: boolean;
     guessWords: SearchGuessWord[];
+    showAiToggle: boolean;
+    submitLabel: string;
+    aiLabel: string;
+    historyCount: number;
+    guessCount: number;
+    bannerHeight: number;
+    bannerRadius: number;
+    bannerInterval: number;
+    bannerAutoplay: boolean;
+    bannerDots: boolean;
     showBanner: boolean;
     banners: SearchBanner[];
     showRank: boolean;
@@ -80,6 +90,16 @@ export const defaultSearchPageConfig: SearchPageConfig = {
         { text: "折叠雨伞" },
         { text: "护眼台灯", badge: "新品" }
     ],
+    showAiToggle: true,
+    submitLabel: "搜索",
+    aiLabel: "问AI或按住说话",
+    historyCount: 3,
+    guessCount: 4,
+    bannerHeight: 209,
+    bannerRadius: 14,
+    bannerInterval: 3,
+    bannerAutoplay: true,
+    bannerDots: false,
     showBanner: true,
     banners: [],
     showRank: true,
@@ -227,12 +247,27 @@ function normalizeRankCount(value: unknown): number {
 export function normalizeSearchPageConfig(raw: unknown): SearchPageConfig {
     const data: Raw = isRecord(raw) ? raw : {};
     const base = defaultSearchPageConfig;
+    const bounded = (key: keyof SearchPageConfig, min: number, max: number) => {
+        const n = Number(data[key]);
+        return data[key] == null || data[key] === "" || !Number.isFinite(n)
+            ? Number(base[key]) : Math.min(max, Math.max(min, Math.round(n)));
+    };
     return {
         placeholder: text(data.placeholder, base.placeholder, 30),
         aiDefaultOn: bool(data.aiDefaultOn, base.aiDefaultOn),
         showHistory: bool(data.showHistory, base.showHistory),
         showGuess: bool(data.showGuess, base.showGuess),
         guessWords: normalizeGuessWords(data.guessWords),
+        showAiToggle: bool(data.showAiToggle, base.showAiToggle),
+        submitLabel: text(data.submitLabel, base.submitLabel, 6),
+        aiLabel: text(data.aiLabel, base.aiLabel, 18),
+        historyCount: bounded("historyCount", 1, 10),
+        guessCount: bounded("guessCount", 1, 12),
+        bannerHeight: bounded("bannerHeight", 80, 500),
+        bannerRadius: bounded("bannerRadius", 0, 60),
+        bannerInterval: bounded("bannerInterval", 2, 15),
+        bannerAutoplay: bool(data.bannerAutoplay, base.bannerAutoplay),
+        bannerDots: bool(data.bannerDots, base.bannerDots),
         showBanner: bool(data.showBanner, base.showBanner),
         banners: normalizeBanners(data.banners),
         showRank: bool(data.showRank, base.showRank),

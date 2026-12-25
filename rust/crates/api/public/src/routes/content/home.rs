@@ -419,19 +419,27 @@ async fn h5_member(
     ok(gate_stored_vo(&vo, access))
 }
 
-/// `GET /api/home/home/h5Search`：移动端搜索页装修（存量装修 JSON，同上脱敏）。
+#[derive(serde::Deserialize)]
+struct SearchPageQuery {
+    #[serde(rename = "searchBox")]
+    search_box: Option<u8>,
+}
+
+/// 未传 searchBox 时保留原搜索结果页契约。
 async fn h5_search(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
     headers: HeaderMap,
     Query(q): Query<DecoratePreviewQuery>,
+    Query(page): Query<SearchPageQuery>,
 ) -> ApiResult<serde_json::Value> {
     let access = price_access(&state, auth).await?;
-    let vo = state
-        .content
-        .home
-        .h5_search(&q, locale_code(&headers).as_deref())
-        .await?;
+    let locale = locale_code(&headers);
+    let vo = if page.search_box == Some(1) {
+        state.content.home.h5_search_box(&q, locale.as_deref()).await?
+    } else {
+        state.content.home.h5_search(&q, locale.as_deref()).await?
+    };
     ok(gate_stored_vo(&vo, access))
 }
 

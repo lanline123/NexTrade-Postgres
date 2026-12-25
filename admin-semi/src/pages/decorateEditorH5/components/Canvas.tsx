@@ -22,7 +22,7 @@ function pageBackgroundStyle(pageModule: Record<string, any>, pageType: number, 
     const backgroundRepeat: Record<number, string> = { 1: "no-repeat", 2: "repeat", 3: "repeat-y", 4: "repeat-x", 5: "no-repeat" };
     const backgroundSize: Record<number, string> = { 1: "100% auto", 2: "auto 100%", 3: "100% 100%", 4: "100% auto" };
     let pageBg = pageModule?.backgroundColor as string | undefined;
-    if (pageType === 6) {
+    if (pageType === 6 || pageType === 10) {
         // 搜索页无页面设置入口：优先取搜索页模块（searchPage）的 backgroundColor，
         // 无则回退搜索结果模块（旧口径），再无则默认灰底
         pageBg = searchBackground || pageBg || "#f5f5f5";
@@ -56,7 +56,7 @@ function PageHeaderPreview({ preview }: { preview?: boolean }) {
         pageType: useEditorSelector(state => state.pageType)
     };
     // 原版 Index.vue：pageType 6（搜索）/8（商品详情）不渲染页面头
-    if (s.pageType === 6 || s.pageType === 8) return null;
+    if (s.pageType === 10 || s.pageType === 6 || s.pageType === 8) return null;
     const isActive = s.editMode === "page" && !preview;
     const classes = ["modules-item", "modules-item-topbar", isActive ? "module-item-active" : ""]
         .filter(Boolean)
@@ -78,7 +78,7 @@ export default function Canvas({ preview = false, minHeight }: { preview?: boole
         pageModule: useEditorSelector(state => state.pageModule),
         pageType: useEditorSelector(state => state.pageType)
     };
-    const searchBackground = useEditorSelector(state => state.pageType === 6
+    const searchBackground = useEditorSelector(state => state.pageType === 10 || state.pageType === 6
         ? (state.moduleList.find(m => m.type === "searchPage")?.module?.backgroundColor
             || state.moduleList.find(m => m.type === "mobileSearchResult")?.module?.backgroundColor)
         : undefined);

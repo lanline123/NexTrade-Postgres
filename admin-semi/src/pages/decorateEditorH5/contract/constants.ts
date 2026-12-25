@@ -28,6 +28,7 @@ export const PageType = {
     LOGIN: 5,
     /** 搜索页 */
     SEARCH: 6,
+    SEARCH_BOX: 10,
     /** 商品详情页 */
     PRODUCT_DETAIL: 8
 } as const;
@@ -204,6 +205,7 @@ const PAGE_CONTEXT_RULES: Record<string, PageContextRule> = {
     "1-8": { allowedGroups: ["productDetail"] },
     "1-5": { allowedGroups: ["loginConfig"] },
     // 搜索页：搜索（searchPage）+ 搜索结果（mobileSearchResult）两组并存，页签序搜索在前
+    "1-10": { allowedGroups: ["search"] },
     "1-6": { allowedGroups: ["search", "searchResult"] }
 };
 

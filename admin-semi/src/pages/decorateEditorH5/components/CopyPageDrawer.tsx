@@ -35,6 +35,7 @@ const PAGE_TYPE_LABELS: Record<number, string> = {
     4: "分类页",
     5: "登录页",
     6: "搜索页",
+    10: "搜索框页",
     8: "商品详情页"
 };
 

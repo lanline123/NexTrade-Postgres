@@ -6,7 +6,7 @@
  * 4–10 灰色徽标；manual 页签已选商品时用快照）→ 底部 AI 钮。
  * 无数据接口，纯静态；配置经 normalizeSearchPageConfig 归一后呈现。
  */
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { imageFormat } from "../../../shared/format";
 import { normalizeSearchPageConfig } from "../../../../../../../shared/search-page/model";
 import { useI18n } from "../../../../../i18n";
@@ -84,7 +84,15 @@ export default function Preview({ data }: { data: Record<string, any> }) {
         "--spg-accent": accent
     } as CSSProperties;
 
-    const banner = config.banners.find((b) => b.picUrl);
+    const [slide, setSlide] = useState(0);
+    const count = config.banners.length;
+    const current = slide < count ? slide : 0;
+    const banner = config.banners[current];
+    useEffect(() => {
+        if (!config.showBanner || !config.bannerAutoplay || count < 2) return;
+        const timer = window.setInterval(() => setSlide(i => (i + 1) % count), config.bannerInterval * 1000);
+        return () => window.clearInterval(timer);
+    }, [count, config.showBanner, config.bannerAutoplay, config.bannerInterval]);
     const activeTab = config.rankTabs[0];
     const manualProducts = activeTab?.source === "manual" ? activeTab.products ?? [] : [];
     const rankRows = (manualProducts.length
@@ -105,14 +113,14 @@ export default function Preview({ data }: { data: Record<string, any> }) {
                     <span className="spg-placeholder">{config.placeholder}</span>
                 </div>
                 <div className="spg-searchbox-bottom">
-                    <span className="spg-ai-toggle">
+                    {config.showAiToggle && <span className="spg-ai-toggle">
                         <span className="spg-ai-mark">Ai</span>
                         <span>{t("搜索")}</span>
                         <span className={`spg-switch${config.aiDefaultOn ? " spg-switch-on" : ""}`}>
                             <span className="spg-switch-dot" />
                         </span>
-                    </span>
-                    <span className="spg-search-btn">{t("搜索")}</span>
+                    </span>}
+                    <span className="spg-search-btn" style={{marginLeft:"auto"}}>{t(config.submitLabel)}</span>
                 </div>
             </div>
 
@@ -124,7 +132,7 @@ export default function Preview({ data }: { data: Record<string, any> }) {
                         <span className="spg-section-tools"><TrashIcon /></span>
                     </div>
                     <div className="spg-chips">
-                        {DEMO_HISTORY.map((word) => (
+                        {DEMO_HISTORY.slice(0, config.historyCount).map((word) => (
                             <span key={word} className="spg-chip">{t(word)}</span>
                         ))}
                         <span className="spg-chip spg-chip-round"><ChevronDown /></span>
@@ -144,7 +152,7 @@ export default function Preview({ data }: { data: Record<string, any> }) {
                         </span>
                     </div>
                     <div className="spg-chips">
-                        {config.guessWords.slice(0, 4).map((word, i) => (
+                        {config.guessWords.slice(0, config.guessCount).map((word, i) => (
                             <span key={`${word.text}-${i}`} className="spg-chip">
                                 {word.text}
                                 {word.badge && <span className={badgeClass(word.badge)}>{word.badge}</span>}
@@ -157,12 +165,12 @@ export default function Preview({ data }: { data: Record<string, any> }) {
             {/* 横幅 */}
             {config.showBanner && (
                 banner ? (
-                    <div className="spg-banner">
-                        <img src={imageFormat(banner.picThumb || banner.picUrl)} alt={banner.picTitle || ""} />
-                        {config.banners.length > 1 && (
+                    <div className="spg-banner" style={{borderRadius: config.bannerRadius / 2}}>
+                        <img style={{ aspectRatio: "710 / " + config.bannerHeight }} src={imageFormat(banner.picUrl)} alt={banner.picTitle || ""} />
+                        {config.bannerDots && count > 1 && (
                             <span className="spg-banner-dots">
                                 {config.banners.map((_, i) => (
-                                    <span key={i} className={`spg-banner-dot${i === 0 ? " spg-banner-dot-on" : ""}`} />
+                                    <span key={i} className={`spg-banner-dot${i === current ? " spg-banner-dot-on" : ""}`} />
                                 ))}
                             </span>
                         )}
@@ -208,7 +216,7 @@ export default function Preview({ data }: { data: Record<string, any> }) {
                 <div className="spg-ai-button-wrap">
                     <span className="spg-ai-button">
                         <span className="spg-ai-button-mark">Ai</span>
-                        {t("问AI或按住说话")}
+                        {t(config.aiLabel)}
                     </span>
                 </div>
             )}

@@ -12,7 +12,7 @@
  * - PicListField 的 picLink 是链接对象，契约里是字符串，进出各转一次；
  * - ProductInfoSelect 回写整行商品记录，落盘只留契约快照字段。
  */
-import { Switch } from "@douyinfe/semi-ui";
+import { Input, Switch } from "@douyinfe/semi-ui";
 import {
     ColorField,
     NumberField,
@@ -73,20 +73,17 @@ const RANK_SOURCE_OPTIONS = [
     { value: "manual", label: "手动选品" }
 ];
 
-/** PicListField 条目（picLink 对象）→ 契约横幅（picLink 字符串） */
+// 标准链接抽屉会返回 path、data、appLink 等参数，旧的普通 URL 同样可编辑。
+function linkValue(link?: string) {
+    if (link?.trim().startsWith("{")) {
+        try { return JSON.parse(link); } catch { /* 保留旧值 */ }
+    }
+    return { link: link || "", title: "" };
+}
 function toContractBanner(item: Record<string, any>): SearchBanner {
-    const rawLink = item?.picLink;
-    const link =
-        typeof rawLink === "string"
-            ? rawLink
-            : rawLink && typeof rawLink === "object"
-              ? String(rawLink.link || rawLink.path || rawLink.appLink || "")
-              : "";
-    const banner: SearchBanner = { picUrl: String(item?.picUrl || "") };
-    if (item?.picThumb) banner.picThumb = String(item.picThumb);
-    if (link) banner.picLink = link;
-    if (item?.picTitle) banner.picTitle = String(item.picTitle);
-    return banner;
+    const target = item.picLink;
+    const picLink = typeof target === "string" ? target : target?.path ? JSON.stringify(target) : target?.link || target?.appLink || "";
+    return { picUrl: item.picUrl || "", picThumb: item.picThumb, picTitle: item.picTitle, picLink };
 }
 
 /** ProductInfoSelect 整行记录 → 契约快照（保留既有角标） */
@@ -125,13 +122,21 @@ export default function Settings({ data, onChange }: Props) {
         <div key="content">
             <SettingGroup title="搜索框">
                 <TextField {...props} field="placeholder" label="占位热词" placeholder="搜索商品" />
+                <TextField {...props} field="submitLabel" label="按钮文字" />
+                <BoolField config={config} onChange={onChange} field="showAiToggle" label="显示 AI 开关" />
                 <BoolField config={config} onChange={onChange} field="aiDefaultOn" label="AI搜索默认开启" />
                 <BoolField config={config} onChange={onChange} field="showAiButton" label="显示底部AI按钮" />
+                {config.showAiButton && <TextField {...props} field="aiLabel" label="悬浮按钮文字" />}
             </SettingGroup>
-
+        </div>
+    );
+    const discovery = (
+        <div key="discovery">
             <SettingGroup title="搜索历史与猜你想搜">
                 <BoolField config={config} onChange={onChange} field="showHistory" label="显示搜索历史" />
                 <BoolField config={config} onChange={onChange} field="showGuess" label="显示猜你想搜" />
+                {config.showHistory && <NumberField {...props} field="historyCount" label="折叠显示" min={1} max={10} suffix="条" />}
+                {config.showGuess && <NumberField {...props} field="guessCount" label="每批热词" min={1} max={12} suffix="条" />}
                 {asBool(config.showGuess, true) && (
                     <GroupListEditor
                         data={props.data}
@@ -151,14 +156,25 @@ export default function Settings({ data, onChange }: Props) {
                 )}
             </SettingGroup>
 
-            <SettingGroup title="横幅">
+        </div>
+    );
+    const carousel = (
+        <div key="carousel">
+            <SettingGroup title="轮播图片">
                 <BoolField config={config} onChange={onChange} field="showBanner" label="显示横幅" />
                 {asBool(config.showBanner, true) && (
+                    <>
+                    <BoolField config={config} onChange={onChange} field="bannerAutoplay" label="自动轮播" />
+                    {config.bannerAutoplay && <NumberField {...props} field="bannerInterval" label="轮播间隔" min={2} max={15} suffix="秒" />}
+                    <BoolField config={config} onChange={onChange} field="bannerDots" label="指示点" />
+                    <NumberField {...props} field="bannerHeight" label="图片高度" min={80} max={500} suffix="rpx" />
+                    <NumberField {...props} field="bannerRadius" label="图片圆角" min={0} max={60} suffix="rpx" />
+                    <div style={{ fontSize: 12, color: "#758196", padding: "8px 12px" }}>建议尺寸 710 × {config.bannerHeight}，支持替换、排序及独立跳转。</div>
                     <PicListField
                         data={{
                             banners: config.banners.map((b) => ({
                                 ...b,
-                                picLink: { link: b.picLink || "", title: "" }
+                                picLink: linkValue(b.picLink)
                             }))
                         }}
                         onChange={(patch) =>
@@ -169,11 +185,16 @@ export default function Settings({ data, onChange }: Props) {
                         field="banners"
                         label="横幅图片"
                         max={SEARCH_PAGE_LIMITS.banners}
-                        addText="添加横幅"
+                        addText="添加轮播图"
                     />
+                    </>
                 )}
             </SettingGroup>
 
+        </div>
+    );
+    const ranking = (
+        <div key="ranking">
             <SettingGroup title="榜单">
                 <BoolField config={config} onChange={onChange} field="showRank" label="显示榜单" />
                 {asBool(config.showRank, true) && (
@@ -233,6 +254,15 @@ export default function Settings({ data, onChange }: Props) {
                                                     })
                                                 }
                                             />
+                                            {(item.products ?? []).map((product: SearchRankProduct, i: number) => (
+                                                <div key={product.productId} style={{ marginTop: 10 }}>
+                                                    <div style={{ fontSize: 12, marginBottom: 4 }}>{i + 1}. {product.productName}</div>
+                                                    <Input value={product.badge || ""} maxLength={6} showClear placeholder="商品角标（新品、热、荐）"
+                                                        onChange={badge => itemProps.onChange({
+                                                            products: item.products.map((p: SearchRankProduct, j: number) => j === i ? { ...p, badge } : p)
+                                                        })} />
+                                                </div>
+                                            ))}
                                         </div>
                                     )}
                                 </>
@@ -256,5 +286,7 @@ export default function Settings({ data, onChange }: Props) {
         </div>
     );
 
-    return <SettingsTabs tabs={["内容设置", "扩展设置"]}>{[content, extend]}</SettingsTabs>;
+    return <SettingsTabs tabs={["搜索框", "推荐词", "轮播图", "榜单", "样式"]}>
+        {[content, discovery, carousel, ranking, extend]}
+    </SettingsTabs>;
 }

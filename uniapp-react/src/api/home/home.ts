@@ -218,9 +218,10 @@ export const getMobileLoginDecorate = (previewId?: number | string) => {
  * @param previewId 预览ID（可选，预览模式下传入）
  * @returns 搜索页装修模块列表
  */
-export const getH5SearchDecorate = (previewId?: number | string) => {
+export const getH5SearchDecorate = (previewId?: number | string, searchBox = false) => {
     const hasPreviewId = previewId !== undefined && previewId !== null && previewId !== "" && previewId !== 0 && previewId !== "0";
-    const url = hasPreviewId ? `home/home/h5Search?previewId=${previewId}` : "home/home/h5Search";
+    const params = [searchBox ? "searchBox=1" : "", hasPreviewId ? "previewId=" + encodeURIComponent(String(previewId)) : ""].filter(Boolean);
+    const url = "home/home/h5Search" + (params.length ? "?" + params.join("&") : "");
     return request<ApiEnvelope<{ moduleList?: { type?: string; module?: Record<string, any> }[] }>>({
         url,
         method: "get"

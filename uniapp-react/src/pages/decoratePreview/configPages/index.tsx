@@ -29,7 +29,7 @@ const ProductConfigPreview = lazy(() => import(/* webpackChunkName: "preview-pro
 function renderSlot(branch: ConfigPageBranch, slot: ConfigPageSlot, previewProductId?: number) {
     if (branch.pageType === 4) return <CategoryConfigPreview module={slot.module} type={slot.type} />;
     if (branch.pageType === 5) return <LoginConfigPreview module={slot.module} />;
-    if (branch.pageType === 6) {
+    if (branch.pageType === 6 || branch.pageType === 10) {
         return slot.type === "searchPage" ? (
             <SearchPageConfigPreview module={slot.module} />
         ) : (

@@ -26,6 +26,7 @@ import { decorateFlag, normalizeDecorateModuleData } from "@/utils/decorateModul
 export const CONFIG_PAGE_MODULE_TYPES: Record<number, readonly string[]> = {
     4: ["cateCenterV1", "cateCenterV2"],
     5: ["mobileLogin"],
+    10: ["searchPage"],
     6: ["searchPage", "mobileSearchResult"],
     8: ["productDetailA1", "productDetailA2", "productDetailA3"]
 };

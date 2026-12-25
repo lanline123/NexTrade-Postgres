@@ -169,7 +169,7 @@ function ModuleToolbar({ pageType, isShop }: { pageType: number; isShop?: boolea
     const toLibraryGroups = (sections: Array<{ group: ToolbarGroup; list: ModuleDefinition[] }>): LibraryGroup[] =>
         sections.map(({ group, list }) => ({
             key: group,
-            title: t(GROUP_LABELS[group]),
+            title: t(pageType === 10 && group === "search" ? "搜索框页" : GROUP_LABELS[group]),
             items: list.map((m) => {
                 const ParkIcon = MODULE_ICONPARK[m.type];
                 return {
