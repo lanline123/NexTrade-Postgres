@@ -404,19 +404,12 @@ page {
         line-height: 34rpx;
     }
 
-    .search-page-tag--expand {
-        width: 54rpx;
-        height: 54rpx;
-        padding: 0;
-        border-radius: 50%;
-        justify-content: center;
-        color: #222;
-        font-size: 24rpx;
-    }
-
-    .search-page-tag--expanded .iconfont-h5 {
-        transform: rotate(180deg);
-        display: inline-block;
+    /* 历史最多两行实测中：先隐藏防闪，高度钳在两行（标签 54rpx×2 + 行距 16rpx）
+     * 防下方内容跳动；overflow 裁剪不影响标签 top 实测。测后移除此类只显前两行。 */
+    .search-page-history-tags--measuring {
+        visibility: hidden;
+        max-height: 124rpx;
+        overflow: hidden;
     }
 
     /* 角标：新品深棕底白字、热橙描边、荐绿描边 */

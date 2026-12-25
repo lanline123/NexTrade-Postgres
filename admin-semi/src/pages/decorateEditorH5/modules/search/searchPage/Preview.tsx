@@ -1,7 +1,9 @@
 /**
  * 搜索页 预览【我方新增】：按参考图（小米搜索页）静态呈现整页——
- * 橙框搜索框（返回 + 占位热词 / Ai 搜索开关 + 搜索钮）→ 搜索历史（示例词）→
- * 猜你想搜（前 4 词 + 角标，刷新/眼睛图标）→ 横幅（已配图用首图，未配走
+ * 橙框搜索框（返回 + 占位热词 / Ai 搜索开关 + 搜索钮）→ 搜索历史（示例词，
+ * 前台最多两行实测、超出真删，无展开按钮）→
+ * 猜你想搜（手配示例层前几词 + 角标，刷新/眼睛图标；个人/热词/新品推荐层
+ * 为千人千面真实数据，预览不模拟）→ 横幅（已配图用首图，未配走
  * 示例横幅占位）→ 榜单页签 + 榜单行（演示 10 条：1–3 彩色徽标 + 浅色底，
  * 4–10 灰色徽标；manual 页签已选商品时用快照）→ 底部 AI 钮。
  * 无数据接口，纯静态；配置经 normalizeSearchPageConfig 归一后呈现。
@@ -30,14 +32,6 @@ function ChevronLeft() {
     return (
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="spg-icon">
             <polyline points="15 4.5 7.5 12 15 19.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-    );
-}
-
-function ChevronDown() {
-    return (
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" className="spg-icon">
-            <polyline points="5 9 12 16 19 9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
     );
 }
@@ -132,10 +126,9 @@ export default function Preview({ data }: { data: Record<string, any> }) {
                         <span className="spg-section-tools"><TrashIcon /></span>
                     </div>
                     <div className="spg-chips">
-                        {DEMO_HISTORY.slice(0, config.historyCount).map((word) => (
+                        {DEMO_HISTORY.map((word) => (
                             <span key={word} className="spg-chip">{t(word)}</span>
                         ))}
-                        <span className="spg-chip spg-chip-round"><ChevronDown /></span>
                     </div>
                 </div>
             )}

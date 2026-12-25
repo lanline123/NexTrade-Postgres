@@ -1,4 +1,4 @@
-//! 商城前台关键词联想路由（catalog::product_search，1 条）。
+//! 商城前台关键词联想路由（catalog::product_search，3 条）。
 //!
 //! 对应原 Java `com.nextrade.api.controller.search.SearchGuessController`
 //! （`@RequestMapping("/api/search/searchGuess")`，`GET /index`）：
@@ -6,6 +6,8 @@
 //! | 本模块路由（挂载于 `/api`） | 原 Java 方法 | 契约 auth |
 //! |-----------------------------|--------------|-----------|
 //! | `GET /search/searchGuess/index` | `SearchGuessController.getSearchGuessList` | optional |
+//! | `POST /search/searchGuess/record` | 【我方新增】记录搜索词聚合计数 | optional |
+//! | `POST /search/searchGuess/recommend` | 【我方新增】猜你想搜三来源推荐 | optional |
 //!
 //! > **auth=optional 口径**：Java 该接口在 `permitAll` 下（带合法 JWT 时仍写入
 //! > 用户上下文），本文件自带 [`optional_auth`]（同 `content/seo.rs` /
@@ -21,10 +23,13 @@ use axum::{
     http::header,
     middleware::{self, Next},
     response::Response,
-    routing::get,
-    Router,
+    routing::{get, post},
+    Json, Router,
 };
-use nextrade_core::models::catalog::product_search::{KeywordSearchListVO, KeywordSearchQuery};
+use nextrade_core::models::catalog::product_search::{
+    KeywordSearchListVO, KeywordSearchQuery, RecommendSearchWordsDTO, RecommendWord,
+    RecordSearchKeywordDTO,
+};
 use nextrade_core::Error;
 use nextrade_openapi::RouteDoc;
 use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
@@ -33,16 +38,30 @@ use nextrade_security::JwtService;
 use crate::PublicState;
 
 /// 本 feature 全部路由（`/api` 前缀之后）。
-const ROUTE_TABLE: [(&str, &str, &str); 1] = [(
-    "GET",
-    "/search/searchGuess/index",
-    "SearchGuessController.getSearchGuessList",
-)];
+const ROUTE_TABLE: [(&str, &str, &str); 3] = [
+    (
+        "GET",
+        "/search/searchGuess/index",
+        "SearchGuessController.getSearchGuessList",
+    ),
+    (
+        "POST",
+        "/search/searchGuess/record",
+        "我方新增 recordSearchKeyword",
+    ),
+    (
+        "POST",
+        "/search/searchGuess/recommend",
+        "我方新增 recommendSearchWords",
+    ),
+];
 
 /// 关键词联想路由（挂载于 `/api` 下，模块自带可选登录态中间件）。
 pub fn routes(state: &PublicState) -> Router<PublicState> {
     Router::new()
         .route("/search/searchGuess/index", get(index))
+        .route("/search/searchGuess/record", post(record))
+        .route("/search/searchGuess/recommend", post(recommend))
         .layer(middleware::from_fn_with_state(
             state.jwt.clone(),
             optional_auth,
@@ -97,6 +116,44 @@ async fn index(
         .await?)
 }
 
+/// `POST /api/search/searchGuess/record`【我方新增】：记录搜索词聚合计数。
+///
+/// 只存聚合词与计数、不绑用户；归一化不通过或聚合表未建（迁移 097
+/// 未跑）都静默跳过，恒返回 `ok(true)` 不打断用户搜索。
+async fn record(
+    State(state): State<PublicState>,
+    Json(dto): Json<RecordSearchKeywordDTO>,
+) -> ApiResult<bool> {
+    state
+        .catalog
+        .product_search
+        .record_search(dto.keyword.as_deref())
+        .await?;
+    ok(true)
+}
+
+/// `POST /api/search/searchGuess/recommend`【我方新增】：猜你想搜推荐。
+///
+/// 三来源 personal（历史联想）→ hot（badge 热）→ new（badge 新品），
+/// 去重并排除历史本身；`limit` 缺省 12、钳 1–24，
+/// `usePersonal/useHot/useNew` 缺省全开。
+async fn recommend(
+    State(state): State<PublicState>,
+    Json(dto): Json<RecommendSearchWordsDTO>,
+) -> ApiResult<Vec<RecommendWord>> {
+    ok(state
+        .catalog
+        .product_search
+        .recommend(
+            dto.history,
+            dto.limit.unwrap_or(12),
+            dto.use_personal.unwrap_or(true),
+            dto.use_hot.unwrap_or(true),
+            dto.use_new.unwrap_or(true),
+        )
+        .await?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,15 +161,24 @@ mod tests {
     #[test]
     fn implemented_routes_match_java_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 1);
+        assert_eq!(docs.len(), 3);
         assert_eq!(docs[0].method, "GET");
         assert_eq!(docs[0].path, "/api/search/searchGuess/index");
         assert_eq!(docs[0].java_ref, "SearchGuessController.getSearchGuessList");
+        // 【我方新增】热词聚合两路由
+        assert_eq!(docs[1].method, "POST");
+        assert_eq!(docs[1].path, "/api/search/searchGuess/record");
+        assert_eq!(docs[2].method, "POST");
+        assert_eq!(docs[2].path, "/api/search/searchGuess/recommend");
     }
 
     #[test]
     fn route_table_and_registration_agree() {
-        let registered = [("GET", "/search/searchGuess/index")];
+        let registered = [
+            ("GET", "/search/searchGuess/index"),
+            ("POST", "/search/searchGuess/record"),
+            ("POST", "/search/searchGuess/recommend"),
+        ];
         assert_eq!(registered.len(), ROUTE_TABLE.len());
         for (method, path) in registered {
             assert!(

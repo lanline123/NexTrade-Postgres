@@ -75,6 +75,33 @@ test('guess words, banners and rank tabs are guarded and clamped', () => {
   assert.deepEqual(config.rankTabs[1], { title: '热销榜', source: 'sale' });
 });
 
+test('guess source switches default on and are guarded; historyCount kept for compat', () => {
+  const defaults = normalizeSearchPageConfig(undefined);
+  assert.equal(defaults.guessUsePersonal, true);
+  assert.equal(defaults.guessUseHot, true);
+  assert.equal(defaults.guessUseNew, true);
+  const config = normalizeSearchPageConfig({
+    guessUsePersonal: 0,
+    guessUseHot: false,
+    guessUseNew: 'yes',
+    historyCount: 99,
+    guessWords: [
+      { text: '手配词' },
+      { text: '个人词', source: 'personal' },
+      { text: '坏来源', source: 'bogus' },
+    ],
+  });
+  assert.equal(config.guessUsePersonal, false);
+  assert.equal(config.guessUseHot, false);
+  assert.equal(config.guessUseNew, true); // wrong type falls back to default on
+  assert.equal(config.historyCount, 10); // deprecated field still clamped, just unused
+  assert.deepEqual(config.guessWords, [
+    { text: '手配词' },
+    { text: '个人词', source: 'personal' },
+    { text: '坏来源' },
+  ]);
+});
+
 test('explicit empty arrays are respected, missing arrays use defaults', () => {
   const cleared = normalizeSearchPageConfig({ guessWords: [], banners: [], rankTabs: [] });
   assert.deepEqual(cleared.guessWords, []);

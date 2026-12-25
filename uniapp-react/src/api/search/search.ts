@@ -96,3 +96,45 @@ export const getSearchGuess = (keyword: string) => {
         params: { keyword }
     });
 };
+
+/** 猜你想搜推荐词条（与 shared/search-page/model 的 SearchGuessWord 同形） */
+export interface SearchRecommendWord {
+    text: string;
+    badge?: string;
+    source?: "personal" | "hot" | "new";
+}
+
+export interface SearchRecommendParams {
+    /** 本地搜索历史（后端据此算个人相关词，并从结果中排除这些词） */
+    history: string[];
+    limit: number;
+    usePersonal: boolean;
+    useHot: boolean;
+    useNew: boolean;
+}
+
+/**
+ * @description 记录一次真实搜索词（供全站热词统计；fire-and-forget，失败静默）
+ * @param keyword 已提交的搜索词
+ */
+export const recordSearchKeyword = (keyword: string) => {
+    return request<any>({
+        url: "search/searchGuess/record",
+        method: "post",
+        data: { keyword }
+    });
+};
+
+/**
+ * @description 猜你想搜千人千面推荐：个人历史相关→全站热词→新品词，
+ * 后端已排除 history 并去重；手配词不在此接口内，前台合并时手配优先。
+ * @param data 历史 + 条数上限 + 三来源开关（装修配置）
+ * @returns [{ text, badge, source }]（personal→hot→new 顺序）
+ */
+export const getSearchRecommend = (data: SearchRecommendParams) => {
+    return request<SearchRecommendWord[]>({
+        url: "search/searchGuess/recommend",
+        method: "post",
+        data
+    });
+};

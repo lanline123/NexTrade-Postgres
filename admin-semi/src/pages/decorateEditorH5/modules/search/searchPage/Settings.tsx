@@ -1,8 +1,10 @@
 /**
  * 搜索页 设置【我方新增】
  *
- * 内容设置：占位热词 / AI 搜索默认开关 / 底部 AI 钮显隐；搜索历史、猜你想搜
- * （词 + 角标列表，GroupListEditor 增删排序）、横幅（PicListField）、榜单
+ * 内容设置：占位热词 / AI 搜索默认开关 / 底部 AI 钮显隐；搜索历史（固定
+ * 最多两行实测、超出真删，无条数设置）、猜你想搜（手配词优先 + 个人历史
+ * 相关/全站热词/新品词三来源开关，手配词列表 GroupListEditor 增删排序）、
+ * 横幅（PicListField）、榜单
  * （页签标题 + 来源下拉，manual 时 ProductInfoSelect 手选快照）及每榜条数。
  * 扩展设置：强调色（空串 = 跟随主题 --general）/ 背景颜色。
  *
@@ -48,17 +50,20 @@ function BoolField({
     config,
     onChange,
     field,
-    label
+    label,
+    fallback = false
 }: {
     config: SearchPageConfig;
     onChange: (patch: Patch) => void;
     field: keyof SearchPageConfig;
     label: string;
+    /** 存量数据缺字段时的显示值（猜词三来源默认开，须传 true） */
+    fallback?: boolean;
 }) {
     return (
         <SettingRow label={label}>
             <Switch
-                checked={asBool(config[field], false)}
+                checked={asBool(config[field], fallback)}
                 onChange={(v: boolean) => onChange({ [field]: !!v })}
             />
         </SettingRow>
@@ -134,25 +139,37 @@ export default function Settings({ data, onChange }: Props) {
         <div key="discovery">
             <SettingGroup title="搜索历史与猜你想搜">
                 <BoolField config={config} onChange={onChange} field="showHistory" label="显示搜索历史" />
+                {asBool(config.showHistory, true) && (
+                    <div style={{ fontSize: 12, color: "#758196", padding: "0 12px 8px" }}>
+                        {t("历史最多显示两行，按屏幕宽度自动排版，超出两行的最旧记录自动删除")}
+                    </div>
+                )}
                 <BoolField config={config} onChange={onChange} field="showGuess" label="显示猜你想搜" />
-                {config.showHistory && <NumberField {...props} field="historyCount" label="折叠显示" min={1} max={10} suffix="条" />}
-                {config.showGuess && <NumberField {...props} field="guessCount" label="每批热词" min={1} max={12} suffix="条" />}
                 {asBool(config.showGuess, true) && (
-                    <GroupListEditor
-                        data={props.data}
-                        onChange={onChange}
-                        field="guessWords"
-                        addText="添加热词"
-                        emptyItem={{ text: "", badge: "" }}
-                        canAdd={config.guessWords.length < SEARCH_PAGE_LIMITS.guessWords}
-                        itemTitle={(item) => item.text || t("新热词")}
-                        renderItem={(_item, _index, itemProps) => (
-                            <>
-                                <TextField {...itemProps} field="text" label="热词" placeholder="请输入热词" />
-                                <TextField {...itemProps} field="badge" label="角标" placeholder="新品/荐/热" />
-                            </>
-                        )}
-                    />
+                    <>
+                        <NumberField {...props} field="guessCount" label="每批显示" min={1} max={12} suffix="条" />
+                        <BoolField config={config} onChange={onChange} field="guessUsePersonal" label="个人历史相关" fallback />
+                        <BoolField config={config} onChange={onChange} field="guessUseHot" label="全站热词" fallback />
+                        <BoolField config={config} onChange={onChange} field="guessUseNew" label="新品词" fallback />
+                        <div style={{ fontSize: 12, color: "#758196", padding: "8px 12px" }}>
+                            {t("下方手配词优先展示，其后依次为个人历史相关、全站热词、新品词；与搜索历史重复的词不重复显示")}
+                        </div>
+                        <GroupListEditor
+                            data={props.data}
+                            onChange={onChange}
+                            field="guessWords"
+                            addText="添加手配词"
+                            emptyItem={{ text: "", badge: "" }}
+                            canAdd={config.guessWords.length < SEARCH_PAGE_LIMITS.guessWords}
+                            itemTitle={(item) => item.text || t("新手配词")}
+                            renderItem={(_item, _index, itemProps) => (
+                                <>
+                                    <TextField {...itemProps} field="text" label="手配词" placeholder="请输入手配词" />
+                                    <TextField {...itemProps} field="badge" label="角标" placeholder="新品/荐/热" />
+                                </>
+                            )}
+                        />
+                    </>
                 )}
             </SettingGroup>
 

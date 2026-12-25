@@ -7,9 +7,13 @@ import MainHeader from "@/components/mainHeader";
 import ImageSearchEntry from "@/components/imageSearchEntry";
 import { redirect, isOverseas } from "@/utils";
 import { useSearchDecorateStore } from "@/store/searchDecorate";
-import { getSearchGuess } from "@/api/search/search";
+import { getSearchGuess, getSearchRecommend, recordSearchKeyword } from "@/api/search/search";
 import { getH5SearchDecorate } from "@/api/home/home";
-import { normalizeSearchPageConfig, type SearchPageConfig } from "../../../../shared/search-page/model";
+import {
+    normalizeSearchPageConfig,
+    type SearchGuessWord,
+    type SearchPageConfig
+} from "../../../../shared/search-page/model";
 import { parseDecorateModule } from "@/utils/decorateModuleData";
 import SearchPageView from "./SearchPageView";
 // 通用工具：onLoad 无条件使用，必须放在皮肤裁剪块之外
@@ -24,7 +28,10 @@ import "./index.scss";
  *   小米式整页（type="searchPage" 装修配置，无装修用 defaults 兜底）——
  *   大圆角橙边搜索卡（吸顶）/ 历史 / 猜你想搜 / 轮播 / 榜单 / AI 悬浮钮，
  *   见 SearchPageView；AI 开关开 + 提交跳 aiGuide?q=，空词用占位热词提交。
- * - 门店聚合 / 店铺内 / 回调 / 海外模式：保留现行简版行为不回归。
+ *   历史最多两行实测、超出真删；猜你想搜手配优先 + 个人/热词/新品推荐层
+ *   （进入时拉 recommend，提交时 record 上报热词，均失败静默）。
+ * - 门店聚合 / 店铺内 / 回调 / 海外模式：保留现行简版行为不回归
+ *   （历史口径不变，但真实搜索同样 record 上报）。
  * - 搜索提交/历史/结果链路复用现行 handleSearch。
  */
 export default function SearchIndex() {
@@ -77,8 +84,13 @@ export default function SearchIndex() {
         return () => { disposed = true; };
     }, [router.params?.previewId, fetchSearchDecorateConfig]);
     const [suggestions, setSuggestions] = useState<string[]>([]);
+    /** 猜你想搜推荐层（个人→热词→新品）；失败/未拉到时为空，只显手配层 */
+    const [recommendedWords, setRecommendedWords] = useState<SearchGuessWord[]>([]);
     // 需要查询的历史记录字段名称
     const searchHistoryKeyRef = useRef("searchHistory");
+    // recommend 拉取时读最新历史（不进 effect 依赖，避免提交/trim 后重复拉取）
+    const searchHistoryRef = useRef<string[]>([]);
+    searchHistoryRef.current = searchHistory;
 
     // AI 搜索开关：初值跟随装修 aiDefaultOn，用户手动切换后不再被配置回写
     const [aiOn, setAiOn] = useState(false);
@@ -111,17 +123,44 @@ export default function SearchIndex() {
             setPlaceholder(options.placeholder || "");
             setIsSwitchTab(!!options.isSwitchTab);
         }
-        if (Taro.getStorageSync(searchHistoryKeyRef.current)) {
-            setSearchHistory(Taro.getStorageSync(searchHistoryKeyRef.current));
+        const storedHistory = Taro.getStorageSync(searchHistoryKeyRef.current);
+        if (Array.isArray(storedHistory)) {
+            // 存量守卫：只留非空字符串、去重；暂存上限 20 防爆，
+            // 真上限是整页实测两行 trim（超出最旧真删）。
+            setSearchHistory(
+                [...new Set(storedHistory.filter((w: any) => typeof w === "string" && w.trim()).map((w: string) => w.trim()))].slice(0, 20)
+            );
         }
         setReady(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    /** 真实搜索词上报全站热词统计（fire-and-forget，失败静默不挡搜索链路） */
+    const recordKeyword = (word: string) => {
+        const keyword = word.trim();
+        if (!keyword) return;
+        try {
+            void recordSearchKeyword(keyword)?.catch?.(() => {});
+        } catch {
+            /* 上报失败静默 */
+        }
+    };
+
     const recordHistory = (word: string) => {
-        const nextHistory = [...new Set([word, ...searchHistory])].slice(0, 10);
+        const keyword = word.trim();
+        if (!keyword) return;
+        // 暂存上限放宽到 20 防爆；真上限是整页两行实测 trim（见 onTrimHistory）
+        const nextHistory = [...new Set([keyword, ...searchHistory])].slice(0, 20);
         setSearchHistory(nextHistory);
         Taro.setStorageSync(searchHistoryKeyRef.current, nextHistory);
+        recordKeyword(keyword);
+    };
+
+    /** 历史超出两行：保留词回写 state+storage，超出最旧真删 */
+    const trimHistory = (kept: string[]) => {
+        setSearchHistory(kept);
+        if (kept.length > 0) Taro.setStorageSync(searchHistoryKeyRef.current, kept);
+        else Taro.removeStorageSync(searchHistoryKeyRef.current);
     };
 
     const handleSearch = (item: any) => {
@@ -258,6 +297,61 @@ export default function SearchIndex() {
         return () => clearTimeout(timer);
     }, [keyWords, isSimpleMode]);
 
+    // ---- 猜你想搜推荐层（普通模式进入时拉取；手配层在视图内优先合并） ----
+    // 开关/条数取装修 config：config 异步到达或开关变化时按新口径重拉；
+    // 历史经 ref 读取（进入时本地历史已就绪），提交/trim 不触发重拉。
+    // 无历史时 history=[]，后端靠热词+新品兜底。失败静默，只用手配词。
+    const { showGuess, guessUsePersonal, guessUseHot, guessUseNew, guessCount } = searchPageConfig;
+    const recommendTokenRef = useRef(0);
+    useEffect(() => {
+        const token = ++recommendTokenRef.current;
+        if (!ready || isSimpleMode) return;
+        if (!showGuess || (!guessUsePersonal && !guessUseHot && !guessUseNew)) {
+            setRecommendedWords([]);
+            return;
+        }
+        getSearchRecommend({
+            history: searchHistoryRef.current.slice(0, 20),
+            // 多拉几批供刷新轮换（每批 guessCount 条，视图内与手配合并后分批），封顶 24
+            limit: Math.min(24, Math.max(guessCount * 3, guessCount)),
+            usePersonal: guessUsePersonal,
+            useHot: guessUseHot,
+            useNew: guessUseNew
+        })
+            .then((res: any) => {
+                if (recommendTokenRef.current !== token) return;
+                const list: any[] = Array.isArray(res)
+                    ? res
+                    : Array.isArray(res?.data)
+                      ? res.data
+                      : Array.isArray(res?.list)
+                        ? res.list
+                        : [];
+                const words: SearchGuessWord[] = [];
+                for (const item of list) {
+                    const text =
+                        typeof item === "string"
+                            ? item.trim()
+                            : typeof item?.text === "string"
+                              ? item.text.trim()
+                              : typeof item?.keyword === "string"
+                                ? item.keyword.trim()
+                                : "";
+                    if (!text) continue;
+                    const word: SearchGuessWord = { text };
+                    if (typeof item?.badge === "string" && item.badge.trim()) word.badge = item.badge.trim();
+                    if (item?.source === "personal" || item?.source === "hot" || item?.source === "new") {
+                        word.source = item.source;
+                    }
+                    words.push(word);
+                }
+                setRecommendedWords(words);
+            })
+            .catch(() => {
+                if (recommendTokenRef.current === token) setRecommendedWords([]);
+            });
+    }, [ready, isSimpleMode, showGuess, guessUsePersonal, guessUseHot, guessUseNew, guessCount]);
+
     const handleBack = () => {
         // 优先返回上一页，避免用 navigateTo 二次入栈导致返回死循环
         const pages = Taro.getCurrentPages();
@@ -302,6 +396,8 @@ export default function SearchIndex() {
                     onBack={handleBack}
                     history={searchHistory}
                     onClearHistory={confirmClearHistory}
+                    onTrimHistory={trimHistory}
+                    recommendedWords={recommendedWords}
                     onWordClick={(word) => submitWord(word)}
                     suggestions={suggestions}
                     onAiButtonClick={() => Taro.navigateTo({ url: "/pages/aiGuide/index" }).catch(() => {})}
@@ -384,7 +480,15 @@ export default function SearchIndex() {
                             </View>
                             <View className="list acea-row">
                                 {searchHistory.map((item, index) => (
-                                    <View key={index} className="item line1" onClick={() => handleSearch(item)}>
+                                    <View
+                                        key={index}
+                                        className="item line1"
+                                        onClick={() => {
+                                            // 简版历史口径不变（不重排/不两行 trim），但真实搜索照样上报热词
+                                            recordKeyword(item);
+                                            handleSearch(item);
+                                        }}
+                                    >
                                         {item}
                                     </View>
                                 ))}

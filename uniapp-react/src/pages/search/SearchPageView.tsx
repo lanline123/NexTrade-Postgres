@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Input, Swiper, SwiperItem, Text, View } from "@tarojs/components";
+import Taro from "@tarojs/taro";
 
 import { getCategoryProduct } from "@/api/search/search";
 import { redirect } from "@/utils";
 import { imageFormat, urlFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
-import type { SearchPageConfig, SearchRankTab } from "../../../../shared/search-page/model";
+import type { SearchGuessWord, SearchPageConfig, SearchRankTab } from "../../../../shared/search-page/model";
 
 /**
  * 搜索入口页整页视图（type="searchPage"，小米式；我方新增模块）。
@@ -15,6 +16,13 @@ import type { SearchPageConfig, SearchRankTab } from "../../../../shared/search-
  * 点击类跳转在预览下不执行（编辑器 iframe 本身也拦截点击）。
  * 榜单非 manual 走真实接口 getCategoryProduct（预览口径与 SearchConfigPreview
  * 一致：真实数据），manual 用装修快照；加载失败整块隐藏、不报错。
+ *
+ * 搜索历史：最多两行，按当前屏幕宽度实测标签排版（词长自适应），
+ * 超出两行的最旧词经 onTrimHistory 真删存储，无折叠/展开按钮；
+ * 预览同样实测只显前两行，但不 trim（示例词不落存储）。
+ * 猜你想搜三层：手配词（config.guessWords）优先 → 个人历史相关 →
+ * 全站热词 → 新品词（后三层由调用方经 recommendedWords 传入，
+ * 后端已按 personal→hot→new 排序）；合并时去重且不与已显示历史重复。
  *
  * 类名根 .search-page-root 嵌套（index.scss），防与全站同名类撞车。
  */
@@ -32,6 +40,17 @@ export interface SearchPageViewProps {
     onBack: () => void;
     history: string[];
     onClearHistory: () => void;
+    /**
+     * 历史实测超出两行时回调保留词（前两行，顺序不变），调用方据此真删存储；
+     * 不传则只在视图内截断显示。预览（preview）永不回调。
+     */
+    onTrimHistory?: (kept: string[]) => void;
+    /**
+     * 猜你想搜推荐层词条（个人→热词→新品，后端已排序/去重/排除历史）；
+     * 视图内与手配词合并（手配优先）并再次去重、排除已显示历史。
+     * 预览不传，只显手配示例层。
+     */
+    recommendedWords?: SearchGuessWord[];
     /** 历史 / 猜你想搜 / 联想词点击 */
     onWordClick: (word: string) => void;
     /** 输入联想词（防抖取数在调用方；无则不渲染下拉） */
@@ -41,6 +60,9 @@ export interface SearchPageViewProps {
     /** 编辑器预览静态版：不跳转、AI 钮改文档流、根不撑满视口高 */
     preview?: boolean;
 }
+
+/** 历史标签实测的实例唯一类名序号：多实例同页时 selector 互不串扰 */
+let historyMeasureSeq = 0;
 
 interface RankRow {
     productId: number;
@@ -71,20 +93,154 @@ export default function SearchPageView(props: SearchPageViewProps) {
         backgroundColor: config.backgroundColor || "#ffffff"
     } as Record<string, string>;
 
-    // ---- 搜索历史：展开/收起（本地状态） ----
-    const [historyExpanded, setHistoryExpanded] = useState(false);
-    const visibleHistory = historyExpanded ? props.history : props.history.slice(0, config.historyCount);
+    // ---- 搜索历史：最多两行，实测排版后超出真删（无折叠/展开） ----
+    const historyWords = useMemo(
+        () => props.history.filter((word) => typeof word === "string" && word.trim()).map((word) => word.trim()),
+        [props.history]
+    );
+    const historyKey = historyWords.join("\u0001");
+    // 实测结果：kept = 前两行容纳的词数；key/nonce 对不上当前历史/宽度即视为未测，
+    // 未测时渲染全部标签但容器 visibility hidden（防闪），测后只显前两行。
+    const [historyLayout, setHistoryLayout] = useState<{ key: string; kept: number; nonce: number } | null>(null);
+    const [measureNonce, setMeasureNonce] = useState(0);
+    const historyMeasured =
+        historyLayout !== null && historyLayout.key === historyKey && historyLayout.nonce === measureNonce;
+    const visibleHistory = useMemo(
+        () => (historyMeasured && historyLayout ? historyWords.slice(0, historyLayout.kept) : historyWords),
+        [historyWords, historyMeasured, historyLayout]
+    );
+    const measureClassRef = useRef("");
+    if (!measureClassRef.current) {
+        historyMeasureSeq += 1;
+        measureClassRef.current = `search-page-history-tag--m${historyMeasureSeq}`;
+    }
+    const onTrimHistoryRef = useRef(props.onTrimHistory);
+    onTrimHistoryRef.current = props.onTrimHistory;
+    // 同一份历史只请求 trim 一次：调用方若未回写，也只在视图内截断，不循环回调
+    const trimRequestedForRef = useRef("");
 
-    // ---- 猜你想搜：刷新轮换分批 + 眼睛隐藏（本地状态） ----
+    useEffect(() => {
+        if (!config.showHistory || historyWords.length === 0 || historyMeasured) return;
+        let cancelled = false;
+        let done = false;
+        const finish = (keptWords: string[]) => {
+            if (cancelled || done) return;
+            done = true;
+            if (
+                !preview &&
+                keptWords.length < historyWords.length &&
+                onTrimHistoryRef.current &&
+                trimRequestedForRef.current !== historyKey
+            ) {
+                trimRequestedForRef.current = historyKey;
+                // 先按保留词预置实测结果：调用方回写 state+storage 后 key 正好对上，
+                // 直接显示前两行，不再隐藏重测闪一帧。
+                setHistoryLayout({ key: keptWords.join("\u0001"), kept: keptWords.length, nonce: measureNonce });
+                onTrimHistoryRef.current(keptWords);
+            } else {
+                // 预览不 trim 只截断显示；无超出/无回调同理
+                setHistoryLayout({ key: historyKey, kept: keptWords.length, nonce: measureNonce });
+            }
+        };
+        const measure = () => {
+            if (cancelled || done) return;
+            try {
+                Taro.createSelectorQuery()
+                    .selectAll(`.${measureClassRef.current}`)
+                    .boundingClientRect()
+                    .exec((res: any) => {
+                        const rects: any[] = Array.isArray(res?.[0]) ? res[0] : [];
+                        // 量不到/数量对不上（异常环境）宁可全显，不许永久隐藏或误删
+                        if (rects.length !== historyWords.length) {
+                            finish(historyWords);
+                            return;
+                        }
+                        // 按 top 分行（同行 top 一致，容差 4px）：第 3 行第一个词起即超出
+                        let row = 1;
+                        let rowTop = Number(rects[0]?.top ?? 0);
+                        let kept = historyWords.length;
+                        for (let i = 1; i < rects.length; i += 1) {
+                            const top = Number(rects[i]?.top ?? rowTop);
+                            if (top - rowTop > 4) {
+                                row += 1;
+                                rowTop = top;
+                                if (row > 2) {
+                                    kept = i;
+                                    break;
+                                }
+                            }
+                        }
+                        finish(historyWords.slice(0, kept));
+                    });
+            } catch {
+                finish(historyWords);
+            }
+        };
+        // 等本帧布局落定再量（小程序 setData 异步）
+        if (typeof Taro.nextTick === "function") Taro.nextTick(measure);
+        else setTimeout(measure, 0);
+        // 兜底：selector 永不回调时也必须显形（全显，不 trim）
+        const fallback = setTimeout(() => finish(historyWords), 600);
+        return () => {
+            cancelled = true;
+            clearTimeout(fallback);
+        };
+        // historyWords 身份变化必伴随 historyKey 变化，以 key 为准
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [config.showHistory, historyKey, historyMeasured, measureNonce, preview]);
+
+    // 屏幕宽度变化（旋转/窗口缩放/预览框宽变化）后按新宽度重测两行
+    useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const onResize = () => {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(() => setMeasureNonce((nonce) => nonce + 1), 150);
+        };
+        const win = (globalThis as any)?.window;
+        if (win?.addEventListener) {
+            win.addEventListener("resize", onResize);
+            return () => {
+                if (timer) clearTimeout(timer);
+                win.removeEventListener("resize", onResize);
+            };
+        }
+        const taroAny = Taro as any;
+        if (typeof taroAny.onWindowResize === "function") {
+            taroAny.onWindowResize(onResize);
+            return () => {
+                if (timer) clearTimeout(timer);
+                taroAny.offWindowResize?.(onResize);
+            };
+        }
+        return undefined;
+    }, []);
+
+    // ---- 猜你想搜：手配优先合并推荐层，去重且排除已显示历史；刷新轮换分批 + 眼睛隐藏 ----
     const [guessOffset, setGuessOffset] = useState(0);
     const [guessHidden, setGuessHidden] = useState(false);
-    const guessWords = config.guessWords.filter((word) => word.text.trim());
+    // 推荐层异步到达后从第一批（手配+个人优先）重新轮换
+    useEffect(() => {
+        setGuessOffset(0);
+    }, [props.recommendedWords]);
+    const guessWords = useMemo<SearchGuessWord[]>(() => {
+        const seen = new Set(visibleHistory);
+        const merged: SearchGuessWord[] = [];
+        for (const word of [...config.guessWords, ...(props.recommendedWords ?? [])]) {
+            const text = typeof word?.text === "string" ? word.text.trim() : "";
+            if (!text || seen.has(text)) continue; // 同词一次、不与已显示历史重复
+            seen.add(text);
+            const entry: SearchGuessWord = { text };
+            if (word.badge) entry.badge = word.badge;
+            if (word.source) entry.source = word.source;
+            merged.push(entry);
+        }
+        return merged;
+    }, [config.guessWords, props.recommendedWords, visibleHistory]);
     const visibleGuess = useMemo(() => {
         if (guessWords.length <= config.guessCount) return guessWords;
         const start = guessOffset % guessWords.length;
         return Array.from({ length: config.guessCount }, (_, i) => guessWords[(start + i) % guessWords.length]);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [config.guessWords, config.guessCount, guessOffset]);
+    }, [guessWords, config.guessCount, guessOffset]);
 
     // ---- 榜单 ----
     const rankTabs = config.showRank ? config.rankTabs.filter((tab) => tab.title.trim()) : [];
@@ -217,7 +373,7 @@ export default function SearchPageView(props: SearchPageViewProps) {
             </View>
 
             <View className="search-page-body">
-                {config.showHistory && props.history.length > 0 ? (
+                {config.showHistory && historyWords.length > 0 ? (
                     <View className="search-page-section">
                         <View className="search-page-section__head">
                             <Text className="search-page-section__title">{t("搜索历史")}</Text>
@@ -225,20 +381,21 @@ export default function SearchPageView(props: SearchPageViewProps) {
                                 <Text className="iconfont-h5 icon-shanchu" />
                             </View>
                         </View>
-                        <View className="search-page-tags">
-                            {visibleHistory.map((item) => (
-                                <View key={item} className="search-page-tag" onClick={() => props.onWordClick(item)}>
+                        {/* 未测完先隐藏（占两行高防下方跳动），实测后只显前两行；无展开按钮 */}
+                        <View
+                            className={`search-page-tags search-page-history-tags${
+                                historyMeasured ? "" : " search-page-history-tags--measuring"
+                            }`}
+                        >
+                            {visibleHistory.map((item, index) => (
+                                <View
+                                    key={`${item}-${index}`}
+                                    className={`search-page-tag search-page-history__tag ${measureClassRef.current}`}
+                                    onClick={() => props.onWordClick(item)}
+                                >
                                     {item}
                                 </View>
                             ))}
-                            {props.history.length > config.historyCount ? (
-                                <View
-                                    className={`search-page-tag search-page-tag--expand${historyExpanded ? " search-page-tag--expanded" : ""}`}
-                                    onClick={() => setHistoryExpanded(!historyExpanded)}
-                                >
-                                    <Text className="iconfont-h5 icon-xiajiantou" />
-                                </View>
-                            ) : null}
                         </View>
                     </View>
                 ) : null}

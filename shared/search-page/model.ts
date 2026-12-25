@@ -10,9 +10,18 @@
 //          -> "../../../../../shared/search-page/model"              （5 级 ../）
 // 文件不在上述位置时按所在目录深度数 ../ 到仓库根再接 shared/search-page/model。
 
+/**
+ * 猜你想搜词条来源（千人千面三层 + 手配）：
+ * manual = 装修手配词（优先展示）；personal = 个人历史相关；
+ * hot = 全站热词；new = 新品词。后三者由后端
+ * POST search/searchGuess/recommend 按 personal→hot→new 顺序返回。
+ */
+export type SearchGuessSource = "manual" | "personal" | "hot" | "new";
+
 export interface SearchGuessWord {
     text: string;
     badge?: string; // 新品 / 荐 / 热 / 自定义短字
+    source?: SearchGuessSource; // 手配词可省略（等同 manual）；推荐接口词条带来源
 }
 
 export interface SearchBanner {
@@ -43,12 +52,22 @@ export interface SearchPageConfig {
     aiDefaultOn: boolean;
     showHistory: boolean;
     showGuess: boolean;
+    /** 手配猜词：猜你想搜第一层，优先于个人/热词/新品展示 */
     guessWords: SearchGuessWord[];
+    /** 猜你想搜来源开关（手配层恒开，不受此三开关影响） */
+    guessUsePersonal: boolean; // 个人历史相关
+    guessUseHot: boolean; // 全站热词
+    guessUseNew: boolean; // 新品词
     showAiToggle: boolean;
     submitLabel: string;
     aiLabel: string;
+    /**
+     * @deprecated 不再使用：历史固定最多两行、按当前屏幕宽度实测排版，
+     * 超出两行的最旧词真删存储（无折叠/展开）。字段保留仅为兼容存量装修数据，
+     * normalize 仍守卫钳制，但任何渲染/设置面都不应再读它。
+     */
     historyCount: number;
-    guessCount: number;
+    guessCount: number; // 猜你想搜每批条数（刷新轮换分批）
     bannerHeight: number;
     bannerRadius: number;
     bannerInterval: number;
@@ -90,10 +109,13 @@ export const defaultSearchPageConfig: SearchPageConfig = {
         { text: "折叠雨伞" },
         { text: "护眼台灯", badge: "新品" }
     ],
+    guessUsePersonal: true,
+    guessUseHot: true,
+    guessUseNew: true,
     showAiToggle: true,
     submitLabel: "搜索",
     aiLabel: "问AI或按住说话",
-    historyCount: 3,
+    historyCount: 3, // @deprecated 见 SearchPageConfig.historyCount，仅兼容存量数据
     guessCount: 4,
     bannerHeight: 209,
     bannerRadius: 14,
@@ -114,6 +136,7 @@ export const defaultSearchPageConfig: SearchPageConfig = {
     backgroundColor: "#ffffff"
 };
 
+const GUESS_SOURCES: readonly SearchGuessSource[] = ["manual", "personal", "hot", "new"];
 const RANK_SOURCES: readonly SearchRankSource[] = ["sale", "hot", "new", "best", "manual"];
 const RANK_SOURCE_TITLES: Record<SearchRankSource, string> = {
     sale: "热销榜",
@@ -161,7 +184,12 @@ function normalizeGuessWords(value: unknown): SearchGuessWord[] {
             : isRecord(item) ? optionalText(item.text, 30) : undefined;
         if (!wordText) continue;
         const badge = isRecord(item) ? optionalText(item.badge, 6) : undefined;
-        words.push(badge ? { text: wordText, badge } : { text: wordText });
+        const source = isRecord(item) && GUESS_SOURCES.includes(item.source as SearchGuessSource)
+            ? (item.source as SearchGuessSource) : undefined;
+        const word: SearchGuessWord = { text: wordText };
+        if (badge) word.badge = badge;
+        if (source) word.source = source;
+        words.push(word);
     }
     return words;
 }
@@ -258,6 +286,9 @@ export function normalizeSearchPageConfig(raw: unknown): SearchPageConfig {
         showHistory: bool(data.showHistory, base.showHistory),
         showGuess: bool(data.showGuess, base.showGuess),
         guessWords: normalizeGuessWords(data.guessWords),
+        guessUsePersonal: bool(data.guessUsePersonal, base.guessUsePersonal),
+        guessUseHot: bool(data.guessUseHot, base.guessUseHot),
+        guessUseNew: bool(data.guessUseNew, base.guessUseNew),
         showAiToggle: bool(data.showAiToggle, base.showAiToggle),
         submitLabel: text(data.submitLabel, base.submitLabel, 6),
         aiLabel: text(data.aiLabel, base.aiLabel, 18),
