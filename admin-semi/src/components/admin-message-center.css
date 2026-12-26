@@ -54,7 +54,7 @@
 }
 .msgc-head__title {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--font-weight-heading);
   line-height: 22px;
   color: #101828;
   white-space: nowrap;
@@ -235,7 +235,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-heading);
   line-height: 20px;
   color: #101828;
 }

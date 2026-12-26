@@ -1,0 +1,39 @@
+/* Semi 在组件样式中单独指定了字体和 600 字重。只覆盖后台界面元素，
+   保留富文本、装修画布和业务内容中手动设置的粗体。 */
+body :is(
+  .semi-button, .semi-form-field-label, .semi-table, .semi-table-thead .semi-table-row-head,
+  .semi-modal-title, .semi-sidesheet-title, .semi-tabs-bar .semi-tabs-tab,
+  .semi-popconfirm-header-title, .semi-notification-notice-title, .semi-card-header .semi-typography, .semi-page-item
+):not(:where(.pc-decorate-canvas-viewport *, [contenteditable="true"] *)) {
+  font-family: var(--font-family-base);
+  font-synthesis-weight: none;
+}
+
+body :is(
+  .semi-button, .semi-table-thead .semi-table-row-head,
+  .semi-tabs-bar .semi-tabs-tab-active, .semi-tabs-bar .semi-tabs-tab-active:hover,
+  .semi-tabs-tab-single.semi-tabs-tab-active, .semi-page .semi-page-item-active,
+  .semi-select-option-list .semi-select-option-selected,
+  .semi-radioGroup .semi-radio-addon-buttonRadio, .semi-radio-cardRadioGroup .semi-radio-addon,
+  .semi-dropdown-item-active, .semi-datepicker-switch-date-active, .semi-datepicker-switch-time-active,
+  .semi-datepicker-day-today .semi-datepicker-day-main
+):not(:where(.pc-decorate-canvas-viewport *, [contenteditable="true"] *)) {
+  font-weight: var(--font-weight-control);
+}
+
+body :is(
+  .semi-modal-header .semi-modal-title, .semi-sidesheet-header .semi-sidesheet-title,
+  .semi-popconfirm-header-title, .semi-notification-notice-title, .semi-card-header .semi-typography,
+  .semi-form-section-text, .semi-modal-confirm-title,
+  .semi-datepicker-navigation-month, .semi-datepicker-quick-control-header
+):not(:where(.pc-decorate-canvas-viewport *, [contenteditable="true"] *)) {
+  font-weight: var(--font-weight-heading);
+}
+
+body .semi-form-field-label:not(:where(.pc-decorate-canvas-viewport *)) {
+  font-weight: var(--form-label-weight);
+}
+
+body .semi-datepicker-weekday {
+  font-weight: var(--font-weight-normal);
+}

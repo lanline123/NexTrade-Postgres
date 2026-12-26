@@ -88,7 +88,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu {
   backdrop-filter: none;
 }
 
-/* .child-tit：18px 粗体、50px 高、左右 10px 外边距、底部细分隔线 */
+/* .child-tit：18px 中等字重、50px 高、左右 10px 外边距、底部细分隔线 */
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-title {
   flex-shrink: 0;
   height: 50px;
@@ -99,7 +99,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-title {
   border-bottom: 1px solid #f2f3f7;
   color: #3b3b3b;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: var(--font-weight-heading);
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-collapse-btn {
@@ -153,14 +153,14 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-icon {
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item:hover {
-  background: transparent;
+  background: var(--bg);
   color: var(--primary);
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item.is-active {
-  background: transparent;
+  background: var(--accent-soft);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: var(--font-weight-control);
 }
 
 /* 含下级的分组行（.menu-item.has-children）：40px，图标 + 文字 + 右侧箭头 */
@@ -207,20 +207,20 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child
   box-sizing: border-box;
   border-radius: 4px;
   background: transparent;
-  color: #8a8c99;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 400;
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child:hover {
-  background: transparent;
+  background: var(--bg);
   color: var(--primary);
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child.is-active {
-  background: transparent;
+  background: var(--accent-soft);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: var(--font-weight-control);
 }
 
 /* 收起态悬停浮层沿用同一张 Java 白卡 */
@@ -270,70 +270,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
   height: 0 !important;
 }
 
-/* 商城概览：对齐 Java panel/Index.vue 的实时数据五指标（今日 / 昨日全天 / 日环比）。 */
-.realtime-card .semi-card-body {
-  padding: 18px 20px 14px;
-}
-.realtime-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
-.realtime-cell {
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid #eef0f5;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #fafbff 0%, #fff 100%);
-}
-.realtime-name {
-  color: #6b7280;
-  font-size: 14px;
-  line-height: 20px;
-}
-.realtime-value {
-  margin-top: 4px;
-  color: #1d2129;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 34px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.realtime-compare {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: 8px;
-  color: #8a8f99;
-  font-size: 12px;
-  line-height: 18px;
-}
-.realtime-compare b {
-  color: #4b5563;
-  font-weight: 500;
-}
-.realtime-compare b.trend-up { color: #e5484d; }
-.realtime-compare b.trend-down { color: #16a36a; }
-.realtime-compare b.trend-flat { color: #8a8f99; }
-.realtime-more {
-  margin-top: 12px;
-  color: var(--primary, #1677ff);
-  font-size: 14px;
-  line-height: 22px;
-  text-align: right;
-  cursor: pointer;
-}
-.realtime-more:hover { opacity: 0.8; }
-@media (max-width: 1280px) {
-  .realtime-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 768px) {
-  .realtime-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* 商城概览：Java DepositWarningBanner / SettingsGuide / 实时数据头部。 */
+/* 商城概览：保证金提醒和设置引导。 */
 .deposit-warning-banner {
   display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box;
   padding: 11px 16px; border: 1px solid #ffe2b8; border-radius: 8px;
@@ -344,7 +281,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
   flex-shrink: 0; border-radius: 50%; background: #ff9f2e; color: #fff; font-weight: 800; font-size: 12px;
 }
 .deposit-warning-text { flex: 1; }
-.deposit-warning-link { border: 0; padding: 0; background: transparent; color: var(--primary, #1677ff); font-weight: 600; cursor: pointer; }
+.deposit-warning-link { border: 0; padding: 0; background: transparent; color: var(--primary, #1677ff); font-weight: var(--font-weight-control); cursor: pointer; }
 .deposit-warning-close { border: 0; padding: 0 2px; background: transparent; color: #b08555; font-size: 18px; line-height: 18px; cursor: pointer; }
 /* 设置引导：按原版 panel/Index.vue + panel/src/SettingsGuide.vue 完整还原。
    Dashboard 的 Semi Space 是 align-items:flex-start，子项必须显式 width:100% 才会铺满，
@@ -452,7 +389,7 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
   margin-top: 6px;
   color: #222;
   font-size: 24px;
-  font-weight: 600;
+  font-weight: var(--font-weight-heading);
   line-height: 34px;
 }
 .overview-guide-card .guide-desc {
@@ -525,17 +462,19 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
     line-height: 26px;
   }
 }
-.realtime-head-extra { display: flex; align-items: center; gap: 12px; }
-.realtime-help-icon {
-  width: 18px; height: 18px; padding: 0; border: 1px solid #c9d2e3; border-radius: 50%; background: #fff;
-  color: #7d889b; font-size: 12px; line-height: 16px; cursor: pointer;
+/* 导航状态与内容操作共用主题，保留菜单的折叠与拖动布局。 */
+.app-shell .rail-item.is-active {
+  color: var(--accent-ink);
+  background: var(--surface);
+  box-shadow: inset 3px 0 var(--primary), 0 2px 6px #1018280a;
 }
-.realtime-help-icon:hover { color: var(--primary, #1677ff); border-color: var(--primary, #1677ff); }
-.realtime-help-tip { max-width: 360px; font-size: 14px; line-height: 22px; }
-.realtime-help-tip p { margin: 0 0 4px; }
-.realtime-refresh { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 2px 4px; color: #8a8f99; font-size: 12px; cursor: pointer; }
-.realtime-refresh:hover { color: var(--primary, #1677ff); }
-.realtime-refresh:disabled { cursor: wait; opacity: .7; }
-.realtime-refresh-icon { display: inline-block; font-size: 15px; line-height: 15px; }
-.realtime-refresh-icon.is-spinning { animation: realtime-spin .8s linear infinite; }
-@keyframes realtime-spin { to { transform: rotate(360deg); } }
+
+body[theme-mode='dark'] .app-shell .rail-item:is(:hover, .is-active) .rail-label {
+  color: inherit;
+}
+
+.app-shell .topbar :is(.topbar-icon-btn, .topbar-account-btn):hover,
+body[theme-mode='dark'] .app-shell :is(.rail-item, .submenu-item):is(:hover, .is-active) {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}

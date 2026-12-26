@@ -33,3 +33,10 @@ export function formatDateTimeMinute(seconds?: number | null): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+/** 列表中带千分位的人民币金额，未知值与零金额分开展示。 */
+const groupedAmount = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function formatListAmount(value: unknown): string {
+  if (value == null || value === '' || !Number.isFinite(Number(value))) return '—';
+  return '¥' + groupedAmount.format(Number(value));
+}

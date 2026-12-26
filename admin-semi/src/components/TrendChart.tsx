@@ -48,36 +48,46 @@ export default function TrendChart({
   useEffect(() => {
     if (!containerRef.current) return;
     const resolvedUnit = unit !== undefined ? unit : yAxisPrefix === '¥' ? t('万') : '';
+    const styles = getComputedStyle(containerRef.current);
+    const axisColor = styles.getPropertyValue('--muted').trim() || '#8a94a6';
+    const gridColor = styles.getPropertyValue('--border').trim() || '#e5e9f0';
+    const lineColor = document.body.getAttribute('theme-mode') === 'dark' && /^#[0-9a-f]{6}$/i.test(color)
+      ? echarts.color.lift(color, 0.38)
+      : color;
     const chart = echarts.init(containerRef.current);
     chart.setOption({
       grid: { left: 8, right: 16, top: 24, bottom: legend ? 30 : 8, containLabel: true },
       tooltip: {
         trigger: 'axis',
+        confine: true,
         backgroundColor: '#1c1f23',
         borderWidth: 0,
         textStyle: { color: '#fff', fontSize: 12 },
         formatter: (params: any) => {
           const item = Array.isArray(params) ? params[0] : params;
-          const valueText = `${yAxisPrefix === '¥' ? '¥ ' : ''}${item.value}${resolvedUnit ? ' ' + resolvedUnit : ''}`;
+          const displayValue = unit === '' && yAxisPrefix === '¥'
+            ? Number(item.value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+            : item.value;
+          const valueText = `${yAxisPrefix === '¥' ? '¥ ' : ''}${displayValue}${resolvedUnit ? ' ' + resolvedUnit : ''}`;
           return `${item.axisValue}<br/>${resolvedName}：${valueText}`;
         },
       },
       legend: legend
-        ? { data: [resolvedName], left: 'center', bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#8a94a6' } }
+        ? { data: [resolvedName], left: 'center', bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: axisColor } }
         : undefined,
       xAxis: {
         type: 'category',
         boundaryGap: false,
         data: resolvedLabels,
-        axisLine: { lineStyle: { color: '#e5e9f0' } },
+        axisLine: { lineStyle: { color: gridColor } },
         axisTick: { show: false },
-        axisLabel: { color: '#8a94a6', fontSize: 12, margin: 14 },
+        axisLabel: { color: axisColor, fontSize: 12, margin: 14 },
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#eef1f6', type: 'dashed' } },
+        splitLine: { lineStyle: { color: gridColor, type: 'dashed' } },
         axisLabel: {
-          color: '#8a94a6',
+          color: axisColor,
           fontSize: 12,
           formatter:
             unit !== undefined
@@ -96,8 +106,8 @@ export default function TrendChart({
           symbolSize: 7,
           showSymbol: false,
           data,
-          lineStyle: { width: 3, color },
-          itemStyle: { color, borderColor: '#fff', borderWidth: 2 },
+          lineStyle: { width: 3, color: lineColor },
+          itemStyle: { color: lineColor, borderColor: '#fff', borderWidth: 2 },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
               { offset: 0, color: `${color}47` },

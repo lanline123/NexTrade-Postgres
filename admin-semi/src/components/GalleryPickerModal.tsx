@@ -3,10 +3,8 @@ import type { DragEvent as ReactDragEvent } from 'react';
 import {
   Button,
   Dropdown,
-  Empty,
   Input,
   Modal,
-  Pagination,
   Radio,
   RadioGroup,
   Toast,
@@ -16,6 +14,8 @@ import { apiGet, apiPost, isDemo } from '../api';
 import type { ImageLimits } from '../utils/compressImage';
 import { imageUploadBatch, uploadGalleryFile } from './galleryUpload';
 import { useI18n } from '../i18n';
+import { ListPager } from '../framework/ListControls';
+import EmptyState from '../framework/EmptyState';
 import './gallery-picker.css';
 import { confirmDelete } from '../framework/confirm';
 
@@ -96,6 +96,12 @@ export default function GalleryPickerModal({
   const { t } = useI18n();
   const isVideo = mediaType === 'video';
   const [keyword, setKeyword] = useState('');
+  const [search, setSearch] = useState('');
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const treeRequest = useRef(0);
+  const [treeError, setTreeError] = useState(false);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [groupKeyword, setGroupKeyword] = useState('');
   const [galleryId, setGalleryId] = useState(0);
   const [expandedIds, setExpandedIds] = useState<number[]>([]);
@@ -103,7 +109,9 @@ export default function GalleryPickerModal({
   const [items, setItems] = useState<MediaItem[]>([]);
   const [total, setTotal] = useState(0);
   const [tree, setTree] = useState<GalleryTreeNode[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<Array<{ url: string; thumb: string; name: string }>>([]);
+  const capacity = multiple ? limit : 1;
+  const full = capacity !== undefined && selected.length >= capacity;
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [fileDragOver, setFileDragOver] = useState(false);
@@ -131,18 +139,22 @@ export default function GalleryPickerModal({
   const idOf = (item: MediaItem) => Number(isVideo ? item.id ?? 0 : item.picId ?? 0);
 
   const loadTree = async () => {
+    const request = ++treeRequest.current;
+    setTreeError(false);
     try {
       if (isVideo) {
         const result = await apiGet<any>('/setting/galleryVideo/getAllCategory');
+        if (request !== treeRequest.current) return;
         setTree(normalizeTree(Array.isArray(result) ? result : result?.records || []));
       } else {
         const result = await apiGet<{ records?: RawGalleryNode[] }>('/setting/gallery/tree', {
           type: 'image',
         });
+        if (request !== treeRequest.current) return;
         setTree(normalizeTree(result?.records || []));
       }
     } catch {
-      // 分组加载失败不阻塞素材列表
+      if (request === treeRequest.current) setTreeError(true);
     }
   };
 
@@ -150,11 +162,18 @@ export default function GalleryPickerModal({
     if (!visible) return;
     setSelected([]);
     setKeyword('');
+    setSearch('');
+    setFoldersOpen(false);
+    setItems([]);
+    setTree([]);
+    setTotal(0);
+    setLoadError('');
     setGroupKeyword('');
     setGalleryId(0);
     setExpandedIds([]);
     setPage(1);
     void loadTree();
+    return () => { treeRequest.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, isVideo]);
 
@@ -162,20 +181,22 @@ export default function GalleryPickerModal({
     if (!visible || isDemo()) return;
     let alive = true;
     setLoading(true);
+    setLoadError('');
+    gridRef.current?.scrollTo(0, 0);
     const endpoint = isVideo ? '/setting/galleryVideoInfo/list' : '/setting/galleryPic/list';
     const params = isVideo
       ? {
           page,
           size: PAGE_SIZE,
           id: galleryId || undefined,
-          keyword: keyword.trim() || undefined,
+          keyword: search || undefined,
           sortOrder: 'desc',
         }
       : {
           page,
           size: PAGE_SIZE,
           galleryId: galleryId || undefined,
-          keyword: keyword.trim() || undefined,
+          keyword: search || undefined,
           sortOrder: 'desc',
         };
     apiGet<any>(endpoint, params)
@@ -183,11 +204,19 @@ export default function GalleryPickerModal({
         if (!alive) return;
         const pageData = isVideo ? result?.galleryVideoInfoPage : result?.galleryPicPage;
         const records: MediaItem[] = pageData?.records || result?.records || result?.list || [];
+        const count = Number(pageData?.total ?? result?.total ?? records.length);
+        if (!records.length && page > 1 && count <= (page - 1) * PAGE_SIZE) {
+          setPage(Math.max(1, Math.ceil(count / PAGE_SIZE)));
+          return;
+        }
         setItems(records.filter((item) => urlOf(item)));
-        setTotal(Number(pageData?.total ?? result?.total ?? records.length));
+        setTotal(count);
       })
       .catch((error) => {
-        if (alive) Toast.error({ content: error instanceof Error ? error.message : t('加载素材失败') });
+        if (!alive) return;
+        setItems([]);
+        setTotal(0);
+        setLoadError(error instanceof Error ? error.message : t('加载素材失败'));
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -196,7 +225,18 @@ export default function GalleryPickerModal({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, page, galleryId, reloadKey, isVideo, t]);
+  }, [visible, page, galleryId, search, reloadKey, isVideo, t]);
+
+  const applySearch = (text: string) => {
+    setPage(1);
+    setSearch(text.trim());
+  };
+
+  useEffect(() => {
+    if (!visible || keyword.trim() === search) return;
+    const timer = window.setTimeout(() => applySearch(keyword), 300);
+    return () => window.clearTimeout(timer);
+  }, [visible, keyword, search]);
 
   const visibleTree = useMemo(() => filterTree(tree, groupKeyword), [tree, groupKeyword]);
 
@@ -220,6 +260,7 @@ export default function GalleryPickerModal({
   };
 
   const selectFolder = (id: number) => {
+    setFoldersOpen(false);
     setGalleryId(id);
     setPage(1);
   };
@@ -227,26 +268,27 @@ export default function GalleryPickerModal({
   const toggleSelect = (item: MediaItem) => {
     const url = urlOf(item);
     if (!url) return;
-    setSelected((current) => {
-      if (current.includes(url)) return current.filter((entry) => entry !== url);
-      if (!multiple) return [url];
-      if (limit !== undefined && current.length >= limit) {
-        Toast.warning({ content: t('最多选择 {count} 张', { count: limit }) });
-        return current;
-      }
-      return [...current, url];
-    });
+    const picked = { url, thumb: thumbOf(item), name: nameOf(item) };
+    if (selected.some(entry => entry.url === url)) {
+      setSelected(current => current.filter(entry => entry.url !== url));
+    } else if (!multiple) {
+      setSelected([picked]);
+    } else if (full) {
+      Toast.warning({ content: t('最多选择 {count} 项', { count: capacity }) });
+    } else {
+      setSelected(current => current.some(entry => entry.url === url) ||
+        (capacity !== undefined && current.length >= capacity) ? current : [...current, picked]);
+    }
   };
 
+  const beforeClick = useRef<string[]>([]);
   const pickAndConfirm = (item: MediaItem) => {
     const url = urlOf(item);
-    if (!url) return;
-    if (!multiple) {
-      onConfirm([url]);
-      return;
-    }
-    const next = selected.includes(url) ? selected : [...selected, url];
-    onConfirm(limit !== undefined ? next.slice(0, limit) : next);
+    if (!url || uploading) return;
+    if (!multiple) return onConfirm([url]);
+    const urls = beforeClick.current;
+    if (urls.includes(url)) onConfirm(urls);
+    else if (capacity === undefined || urls.length < capacity) onConfirm([...urls, url]);
   };
 
   const moveItemToFolder = async (folderId: number) => {
@@ -431,7 +473,7 @@ export default function GalleryPickerModal({
             { id: idOf(item) },
           );
           Toast.success({ content: t('删除成功') });
-          setSelected((current) => current.filter((url) => url !== urlOf(item)));
+          setSelected((current) => current.filter(entry => entry.url !== urlOf(item)));
           setReloadKey((key) => key + 1);
           void loadTree();
         } catch (error) {
@@ -458,10 +500,11 @@ export default function GalleryPickerModal({
       }
       if (urls.length) {
         setSelected((current) => {
-          if (!multiple) return [urls[urls.length - 1]];
+          const uploaded = (url: string) => ({ url, thumb: isVideo ? '' : url, name: '' });
+          if (!multiple) return [uploaded(urls[urls.length - 1])];
           const next = [...current];
           urls.forEach((url) => {
-            if (next.length < (limit ?? Number.MAX_SAFE_INTEGER) && !next.includes(url)) next.push(url);
+            if (next.length < (limit ?? Number.MAX_SAFE_INTEGER) && !next.some(entry => entry.url === url)) next.push(uploaded(url));
           });
           return next;
         });
@@ -625,7 +668,7 @@ export default function GalleryPickerModal({
               if (hasChildren && !groupKeyword.trim()) toggleExpand(node.id);
             }}
           />
-          <span className="gp-tree-name">{node.name}</span>
+          <button type="button" className="gp-tree-name" aria-pressed={active}>{node.name}</button>
           {node.count > 0 && <span className="gp-tree-count">{node.count}</span>}
           <span
             className="gp-tree-add"
@@ -681,14 +724,16 @@ export default function GalleryPickerModal({
       bodyStyle={{ padding: 0 }}
       footer={
         <div className="gp-footer">
-          <span className="gp-selected">{t('已选 {count} 张', { count: selected.length })}</span>
+          <span className="gp-selected" role="status">
+            {t('已选 {count} 项', { count: selected.length })}{capacity !== undefined && <b> / {capacity}</b>}
+          </span>
           <div className="gp-footer-actions">
-            <Button onClick={onCancel}>{t('取消')}</Button>
+            <Button type="tertiary" theme="outline" onClick={onCancel}>{t('取消')}</Button>
             <Button
               theme="solid"
               type="primary"
-              disabled={!selected.length}
-              onClick={() => onConfirm(selected)}
+              disabled={!selected.length || uploading}
+              onClick={() => onConfirm(selected.map(entry => entry.url))}
             >
               {t('确定')}
             </Button>
@@ -697,7 +742,11 @@ export default function GalleryPickerModal({
       }
       onCancel={onCancel}
     >
-      <div className="gp-layout">
+      <div className="gp-layout" data-folders={foldersOpen || undefined}>
+        <button type="button" className="gp-folder-toggle" aria-expanded={foldersOpen}
+          onClick={() => setFoldersOpen(open => !open)}>
+          <span>{selectedFolderName}</span>{foldersOpen ? t('收起') : t('切换分组')}
+        </button>
         <aside className="gp-sidebar">
           <div className="gp-sidebar-head">
             <span className="gp-sidebar-title">{isVideo ? t('视频分组') : t('图片分组')}</span>
@@ -718,7 +767,7 @@ export default function GalleryPickerModal({
               {...folderRowDragProps(null, tree)}
             >
               <span className="gp-tree-arrow is-leaf" />
-              <span className="gp-tree-name">{isVideo ? t('全部视频') : t('全部图片')}</span>
+              <button type="button" className="gp-tree-name" aria-pressed={galleryId === 0}>{isVideo ? t('全部视频') : t('全部图片')}</button>
               <span
                 className="gp-tree-add"
                 title={t('新建分组')}
@@ -730,6 +779,7 @@ export default function GalleryPickerModal({
                 +
               </span>
             </div>
+            {treeError && <Button type="tertiary" theme="borderless" size="small" onClick={loadTree}>{t('重试')}</Button>}
             {renderTree(visibleTree)}
           </div>
         </aside>
@@ -751,7 +801,7 @@ export default function GalleryPickerModal({
               ref={fileRef}
               type="file"
               accept={isVideo ? 'video/mp4' : 'image/*'}
-              multiple
+              multiple={multiple}
               hidden
               onChange={(event) => void upload(event.target.files)}
             />
@@ -762,15 +812,14 @@ export default function GalleryPickerModal({
               placeholder={isVideo ? t('视频名称') : t('图片名称')}
               showClear
               onChange={setKeyword}
-              onEnterPress={() => {
-                setPage(1);
-                setReloadKey((key) => key + 1);
-              }}
+              onEnterPress={() => applySearch(keyword)}
             />
             <span className="gp-folder-chip">{selectedFolderName}</span>
             <span className="gp-total">{total}</span>
           </div>
           <div
+            ref={gridRef}
+            aria-busy={loading}
             className={`gp-grid-wrap${fileDragOver ? ' is-file-dragover' : ''}`}
             onDragOver={(event) => {
               if (!event.dataTransfer.types.includes('Files')) return;
@@ -791,19 +840,22 @@ export default function GalleryPickerModal({
             {fileDragOver ? (
               <div className="gp-drop-overlay">{t('松开上传到「{name}」', { name: selectedFolderName })}</div>
             ) : null}
-            {loading && !items.length ? (
+            {loading ? (
               <div className="gp-grid">
                 {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
                   <div className="gp-skeleton" key={index} />
                 ))}
               </div>
+            ) : loadError ? (
+              <EmptyState variant="error" description={loadError} onAction={() => setReloadKey(key => key + 1)} />
             ) : items.length ? (
               <div className="gp-grid">
                 {items.map((item, index) => {
                   const url = urlOf(item);
                   const thumb = thumbOf(item);
                   const name = nameOf(item);
-                  const isSelected = selected.includes(url);
+                  const position = selected.findIndex(entry => entry.url === url);
+                  const isSelected = position >= 0;
                   return (
                     <Dropdown
                       key={`${item.id ?? item.picId ?? index}-${url}`}
@@ -823,8 +875,22 @@ export default function GalleryPickerModal({
                       <div
                         className={`gp-item${isVideo ? ' is-video' : ''}${isSelected ? ' is-selected' : ''}${dragId === idOf(item) ? ' is-dragging' : ''}`}
                         title={name}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={name || t('素材') + ' ' + (index + 1)}
+                        aria-pressed={isSelected}
                         draggable
-                        onClick={() => toggleSelect(item)}
+                        onKeyDown={event => {
+                          if (!event.defaultPrevented && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            if (!event.repeat) toggleSelect(item);
+                          }
+                        }}
+                        onClick={event => {
+                          if (event.detail > 1) return;
+                          beforeClick.current = selected.map(entry => entry.url);
+                          toggleSelect(item);
+                        }}
                         onDoubleClick={() => pickAndConfirm(item)}
                         onDragStart={(event) => {
                           const id = idOf(item);
@@ -850,7 +916,7 @@ export default function GalleryPickerModal({
                             <IconPlayCircle size="large" />
                           </span>
                         )}
-                        <span className="gp-item-check">{isSelected ? <IconTick /> : null}</span>
+                        <span className="gp-item-check">{isSelected ? (multiple ? position + 1 : <IconTick />) : null}</span>
                         {name && <span className="gp-name">{name}</span>}
                       </div>
                     </Dropdown>
@@ -858,24 +924,23 @@ export default function GalleryPickerModal({
                 })}
               </div>
             ) : (
-              !loading && <Empty description={t('暂无素材')} />
+              search ? <EmptyState variant="filtered" onAction={() => { setKeyword(''); applySearch(''); }} />
+                : <EmptyState title={t('暂无素材')} />
             )}
           </div>
           <div className="gp-tray">
               <div className="gp-tray-list">
                 {selected.length === 0 && (
-                  <span className="gp-tray-empty">{t('尚未选择素材，点击上方图片选择')}</span>
+                  <span className="gp-tray-empty">{multiple ? t('按选择顺序添加，可跨页选择') : t('请选择一项素材')}</span>
                 )}
-                {selected.map((url) => {
-                  const picked = items.find((item) => urlOf(item) === url);
-                  const thumb = picked ? thumbOf(picked) : '';
+                {selected.map(({ url, thumb, name }, index) => {
                   return (
                     <div className="gp-tray-item" key={url}>
                       {thumb ? <img src={thumb} alt="" /> : <span className="gp-tray-video"><IconVideo /></span>}
                       <button
                         type="button"
-                        aria-label={t('移除')}
-                        onClick={() => setSelected((current) => current.filter((item) => item !== url))}
+                        aria-label={t('移除') + ' ' + (name || index + 1)}
+                        onClick={() => setSelected((current) => current.filter(item => item.url !== url))}
                       >
                         <IconClose size="small" />
                       </button>
@@ -891,12 +956,7 @@ export default function GalleryPickerModal({
           </div>
           {total > PAGE_SIZE && (
             <div className="gp-pagination">
-              <Pagination
-                total={total}
-                pageSize={PAGE_SIZE}
-                currentPage={page}
-                onPageChange={(next) => setPage(next)}
-              />
+              <ListPager total={total} pageSize={PAGE_SIZE} page={page} onChange={setPage} />
             </div>
           )}
         </section>
@@ -910,7 +970,7 @@ export default function GalleryPickerModal({
               : t('重命名')
         }
         visible={formOpen}
-        width={420}
+        width="min(420px, 94vw)"
         confirmLoading={formSaving}
         okText={t('确定')}
         onOk={submitForm}

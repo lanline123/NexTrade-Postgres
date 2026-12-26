@@ -29,7 +29,7 @@
   max-width: none;
 }
 
-/* 标题区：与现行 .page-heading 同形（flex 两端对齐、标题 20/28/650）。 */
+/* 标题区：与现行 .page-heading 同形（flex 两端对齐、标题 20/28/500）。 */
 .admin-page__header {
   display: flex;
   align-items: flex-end;
@@ -51,7 +51,7 @@
   margin: 0 0 var(--space-1);
   font-size: var(--font-size-title);
   line-height: var(--line-height-lg);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-heading);
   color: var(--text);
 }
 

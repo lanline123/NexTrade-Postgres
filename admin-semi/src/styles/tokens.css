@@ -11,7 +11,7 @@
  * 不直接引入本文件。
  *
  * 取值来源（均有据，非新编）：
- * - 颜色 / 表单尺寸取自 styles.css 原有 :root（--primary #1456f0（2026-12-12 双蓝收口，原 #165dff）、
+ * - 默认主色与 theme.ts 的蓝色预设同步，其余颜色及表单尺寸沿用 styles.css（
  *   --bg #f5f7fa、--border #e6eaf0、--form-label-width 120px 等逐字沿用）；
  * - --text-primary 在 styles.css 已有 1 处引用却未定义，本文件补定义为
  *   --text 的别名（与 --text 同值，不改变任何渲染）；
@@ -34,8 +34,8 @@
  */
 :root {
   /* ============ color ============ */
-  --primary: #1456f0;
-  --primary-soft: #f4f7ff;
+  --primary: #315ed4;
+  --primary-soft: #edf2ff;
   --bg: #f5f7fa;
   --surface: #ffffff;
   --border: #e6eaf0;
@@ -82,6 +82,11 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 650;
+  /* 微软雅黑等字体缺少中间字重，超过 500 常直接匹配粗体。
+     标题用字号区分层级，较大的统计数字单独保留半粗体。 */
+  --font-weight-heading: var(--font-weight-medium);
+  --font-weight-control: var(--font-weight-medium);
+  --font-weight-metric: var(--font-weight-semibold);
 
   /* ============ layout ============ */
   /* 页面外部留白唯一管理者是 .page-content（15/20/20），本组 Token 只作
@@ -95,12 +100,12 @@
   --layout-content-gap: 16px;
   --layout-section-gap: 16px;
   --layout-form-label-width: 120px;
-  --layout-form-label-weight: 600;
+  --layout-form-label-weight: var(--font-weight-normal);
   --layout-form-row-height: 56px;
   --layout-control-height: 38px;
   --form-label-width: 120px; /* 原 styles.css :root 迁入（重复块已删，同值） */
   --form-row-height: 56px;
-  --form-label-weight: 600;
+  --form-label-weight: var(--layout-form-label-weight);
   --layout-card-padding: 20px 24px;
 
   /* ============ z-index（仅页面层叠加，见文件头约束） ============ */

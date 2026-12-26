@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { IconAlertTriangle } from '@douyinfe/semi-icons';
 import { Modal } from '@douyinfe/semi-ui';
 
 /**
@@ -25,7 +26,10 @@ export function confirmAction({ title, content, okText, cancelText, danger, onOk
     content,
     ...(okText ? { okText } : {}),
     ...(cancelText ? { cancelText } : {}),
-    ...(danger ? { okButtonProps: { type: 'danger' as const } } : {}),
+    ...(danger ? {
+      icon: <IconAlertTriangle style={{ color: 'var(--semi-color-danger)' }} />,
+      okButtonProps: { type: 'danger' as const },
+    } : {}),
     onOk,
     onCancel,
   });

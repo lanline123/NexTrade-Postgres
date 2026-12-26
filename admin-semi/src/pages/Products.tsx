@@ -7,7 +7,7 @@ import {
   InputNumber,
   Popconfirm,
   Popover,
-  Select,
+  Dropdown,
   Space,
   Spin,
   Switch,
@@ -16,8 +16,12 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconEdit, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
+import { IconChevronDown, IconEdit, IconImage, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, isDemo } from '../api';
+import { actionColumnPosition, FilterChip, ListPager, SelectionBar, StatusBadge, StatusFilter, useListWidth, type StatusTone } from '../framework/ListControls';
+import EmptyState from '../framework/EmptyState';
+import { confirmAction, confirmDelete } from '../framework/confirm';
+import { formatListAmount } from '../framework/valueFormat';
 import { getRefData } from '../refData';
 import { useI18n } from '../i18n';
 import { mockProductPage } from '../mock';
@@ -201,8 +205,10 @@ function StockPopover({
         </div>
       }
     >
-      <span
-        style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 2 }}
+      <button
+        type="button"
+        aria-label={t('编辑库存') + ' · ' + stock}
+        style={{ border: 0, padding: 0, color: 'inherit', background: 'none', font: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 2 }}
         onClick={(event) => {
           event.stopPropagation();
           setVisible(true);
@@ -210,7 +216,7 @@ function StockPopover({
       >
         {stock}
         <IconEdit size="small" style={{ color: 'var(--semi-color-text-2)' }} />
-      </span>
+      </button>
     </Popover>
   );
 }
@@ -218,10 +224,14 @@ function StockPopover({
 export default function Products() {
   const { t } = useI18n();
   const statusOptions = buildStatusOptions(t);
+  const { ref: resultsRef, width: resultsWidth } = useListWidth();
   const [rows, setRows] = useState<ProductRow[]>(isDemo() ? mockProductPage.records : []);
   const [total, setTotal] = useState(isDemo() ? mockProductPage.total : 0);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
+  const [appliedKeyword, setAppliedKeyword] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [pageSize, setPageSize] = useState(10);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(!isDemo());
   const [reloadKey, setReloadKey] = useState(0);
@@ -286,13 +296,26 @@ export default function Products() {
   }, []);
 
   useEffect(() => {
-    if (isDemo()) return;
+    if (isDemo()) {
+      const term = appliedKeyword.toLowerCase();
+      const matching = mockProductPage.records.filter(row => {
+        if (urlProductIds.length && !urlProductIds.includes(row.productId)) return false;
+        if (term && ![row.productName, row.productSn].some(value => value?.toLowerCase().includes(term))) return false;
+        if (status === 'recycle') return false;
+        if (status.startsWith('check:')) return row.checkStatus === Number(status.slice(6));
+        return !status || row.productStatus === Number(status);
+      });
+      setRows(matching.slice((page - 1) * pageSize, page * pageSize));
+      setTotal(matching.length);
+      return;
+    }
     let alive = true;
     setLoading(true);
+    setLoadError('');
     apiGet<PageResult<ProductRow>>('/product/product/list', {
       page,
-      pageSize: 10,
-      keyword: keyword || undefined,
+      pageSize,
+      keyword: appliedKeyword || undefined,
       // 页签映射（对齐旧版 onTabChange）：
       // check:N → checkStatus=N；recycle → isDelete=1；其余 → productStatus
       ...(status.startsWith('check:')
@@ -300,21 +323,50 @@ export default function Products() {
         : status === 'recycle'
           ? { isDelete: 1 }
           : { productStatus: status || undefined, isDelete: 0 }),
-      productIds: urlProductIds.length ? urlProductIds : undefined,
+      productIds: urlProductIds.length ? urlProductIds.join(',') : undefined,
     })
       .then((result) => {
         if (!alive) return;
+        if (page > 1 && !result.records?.length) {
+          setPage(Math.max(1, Math.min(page - 1, Math.ceil(result.total / pageSize))));
+          return;
+        }
         setRows(result.records || []);
         setTotal(result.total || 0);
       })
-      .catch((error) => alive && Toast.error({ content: error.message }))
+      .catch((error) => {
+        if (!alive) return;
+        setLoadError(error.message || t('加载失败'));
+        setRows([]);
+        setTotal(0);
+      })
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [page, status, reloadKey, urlProductIds]);
+  }, [page, pageSize, appliedKeyword, status, reloadKey, urlProductIds]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [page, pageSize, appliedKeyword, status, reloadKey, urlProductIds]);
+
+  const clearRelated = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('productIds');
+    window.history.replaceState(window.history.state, '', url);
+    setUrlProductIds([]);
+    setPage(1);
+  };
+
+  const reset = () => {
+    setKeyword('');
+    setAppliedKeyword('');
+    setStatus('');
+    clearRelated();
+  };
 
   const search = () => {
+    setAppliedKeyword(keyword.trim());
     setPage(1);
     setReloadKey((key) => key + 1);
   };
@@ -406,6 +458,7 @@ export default function Products() {
 
   /** 行内排序编辑（对齐旧版 PopForm 排序：updateField field=sortOrder）。 */
   const updateSort = async (record: ProductRow, value: number) => {
+    if (isDemo()) return;
     try {
       await apiPost('/product/product/updateField', {
         id: record.productId,
@@ -446,34 +499,22 @@ export default function Products() {
 
   return (
     <>
-      <Card className="table-card" shadows="hover">
+      <Card className="table-card framework-list products-list">
+        <StatusFilter label={t('商品状态')} value={status} options={statusOptions}
+          onChange={(next) => { setStatus(next); setPage(1); }} />
         <div className="table-toolbar">
-          <Space>
-            <Input
-              prefix={<IconSearch />}
-              placeholder={t('搜索商品名称 / 编号')}
-              value={keyword}
-              onChange={setKeyword}
-              onEnterPress={search}
-              style={{ width: 280 }}
-            />
-            <Select
-              value={status}
-              onChange={(value) => {
-                setStatus(String(value || ''));
-                setPage(1);
-              }}
-              optionList={statusOptions}
-              style={{ width: 140 }}
-            />
-            <Button theme="solid" type="primary" onClick={search}>
-              {t('查询')}
-            </Button>
-          </Space>
-          <Space>
-            <Button icon={<IconRefresh />} onClick={() => setReloadKey((key) => key + 1)}>
-              {t('刷新')}
-            </Button>
+          <div className="framework-query">
+            <span className="framework-filter">
+              <Input showClear aria-label={t('搜索商品名称 / 编号')} placeholder={t('搜索商品名称 / 编号')}
+                value={keyword} onChange={setKeyword} onEnterPress={search}
+                onClear={() => { setAppliedKeyword(''); setPage(1); }} style={{ width: 280 }} />
+            </span>
+            <Button theme="solid" icon={<IconSearch />} onClick={search}>{t('查询')}</Button>
+            <Button type="tertiary" theme="borderless" onClick={reset}>{t('重置')}</Button>
+          </div>
+          <Space wrap className="framework-tools">
+            <Button theme="outline" type="tertiary" loading={loading} icon={<IconRefresh />}
+              onClick={() => setReloadKey((key) => key + 1)}>{t('刷新')}</Button>
             <Button
               theme="solid"
               type="primary"
@@ -488,205 +529,216 @@ export default function Products() {
           </Space>
         </div>
 
-        {selectedIds.length > 0 && (
-          <div className="batch-floating-bar">
-            <span>
-              {t('已选择 {count} 项', { count: selectedIds.length })}
-            </span>
-            <Space spacing={4} wrap>
-              <Popconfirm title={t('您确认要批量上架吗？')} onConfirm={() => batchSubmit('up')}>
-                <Button size="small">{t('批量上架')}</Button>
-              </Popconfirm>
-              <Popconfirm title={t('您确认要批量下架吗？')} onConfirm={() => batchSubmit('down')}>
-                <Button size="small">{t('批量下架')}</Button>
-              </Popconfirm>
-              {status !== 'recycle' && (
-                <Popconfirm title={t('您确认要批量移入回收站吗？')} onConfirm={() => batchSubmit('recycle')}>
-                  <Button size="small">{t('批量移入回收站')}</Button>
-                </Popconfirm>
-              )}
-              {status === 'recycle' && (
-                <Popconfirm title={t('您确认要批量还原吗？')} onConfirm={() => batchSubmit('restore')}>
-                  <Button size="small">{t('批量还原')}</Button>
-                </Popconfirm>
-              )}
-              {status === 'check:0' && (
-                <Popconfirm title={t('您确认要批量通过审核吗？')} onConfirm={() => batchSubmit('audit')}>
-                  <Button size="small">{t('批量通过审核')}</Button>
-                </Popconfirm>
-              )}
-              {status === 'recycle' && (
-                <Popconfirm title={t('您确认要批量删除吗？删除后不可恢复')} onConfirm={() => batchSubmit('del')}>
-                  <Button size="small" type="danger">{t('批量删除')}</Button>
-                </Popconfirm>
-              )}
-            </Space>
-            <Button theme="borderless" size="small" onClick={() => setSelectedIds([])}>
-              {t('取消选择')}
-            </Button>
+        {(urlProductIds.length > 0 || appliedKeyword) && (
+          <div className="framework-active-filters">
+            {urlProductIds.length > 0 && <FilterChip onRemove={clearRelated}>
+              {t('相关商品') + ' · ' + urlProductIds.length}
+            </FilterChip>}
+            {appliedKeyword && <FilterChip onRemove={() => { setKeyword(''); setAppliedKeyword(''); setPage(1); }}>
+              {t('关键词') + ' · ' + appliedKeyword}
+            </FilterChip>}
           </div>
         )}
-
-        <Table
-          loading={loading}
-          dataSource={rows}
-          rowKey="productId"
-          rowSelection={{
-            selectedRowKeys: selectedIds,
-            onChange: (keys) => setSelectedIds((keys || []).map((key) => Number(key))),
-          }}
-          pagination={{
-            currentPage: page,
-            pageSize: 10,
-            total,
-            onChange: (nextPage: number) => setPage(nextPage),
-          }}
-          columns={[
-            {
-              title: t('商品'),
-              dataIndex: 'productName',
-              render: (value: string, record: ProductRow) => (
-                <div className="product-cell">
-                  {record.picThumb ? (
-                    <Avatar shape="square" src={record.picThumb} size="small" />
-                  ) : (
-                    <div className="product-thumb">W</div>
-                  )}
-                  <div>
-                    <div className="product-name">{value}</div>
-                    {record.productType != null && productTypeLabels[record.productType] && (
-                      <Tag size="small" color={record.productType === 1 ? 'grey' : 'blue'} style={{ marginRight: 6 }}>
-                        {t(productTypeLabels[record.productType])}
-                      </Tag>
+        <SelectionBar count={selectedIds.length} onClear={() => setSelectedIds([])}>
+          <Space spacing={4} wrap>
+            <Popconfirm title={t('您确认要批量上架吗？')} onConfirm={() => batchSubmit('up')}>
+              <Button size="small">{t('批量上架')}</Button>
+            </Popconfirm>
+            <Popconfirm title={t('您确认要批量下架吗？')} onConfirm={() => batchSubmit('down')}>
+              <Button size="small">{t('批量下架')}</Button>
+            </Popconfirm>
+            {status !== 'recycle' && (
+              <Popconfirm okType="danger" title={t('您确认要批量移入回收站吗？')} onConfirm={() => batchSubmit('recycle')}>
+                <Button size="small">{t('批量移入回收站')}</Button>
+              </Popconfirm>
+            )}
+            {status === 'recycle' && (
+              <Popconfirm title={t('您确认要批量还原吗？')} onConfirm={() => batchSubmit('restore')}>
+                <Button size="small">{t('批量还原')}</Button>
+              </Popconfirm>
+            )}
+            {status === 'check:0' && (
+              <Popconfirm title={t('您确认要批量通过审核吗？')} onConfirm={() => batchSubmit('audit')}>
+                <Button size="small">{t('批量通过审核')}</Button>
+              </Popconfirm>
+            )}
+            {status === 'recycle' && (
+              <Popconfirm okType="danger" title={t('您确认要批量删除吗？删除后不可恢复')} onConfirm={() => batchSubmit('del')}>
+                <Button size="small" type="danger">{t('批量删除')}</Button>
+              </Popconfirm>
+            )}
+          </Space>
+        </SelectionBar>
+        <div className="framework-results" ref={resultsRef} aria-busy={loading}>
+          <Table
+            loading={loading}
+            scroll={{ x: 1180 }}
+            empty={loading ? undefined : loadError ? (
+              <EmptyState variant="error" description={loadError} onAction={() => setReloadKey(key => key + 1)} />
+            ) : appliedKeyword || urlProductIds.length || status ? (
+              <EmptyState variant="filtered" onAction={reset} />
+            ) : <EmptyState />}
+            dataSource={rows}
+            rowKey="productId"
+            rowSelection={{
+              selectedRowKeys: selectedIds,
+              onChange: (keys) => setSelectedIds((keys || []).map((key) => Number(key))),
+            }}
+            pagination={false}
+            columns={[
+              {
+                title: t('商品'),
+                dataIndex: 'productName',
+                render: (value: string, record: ProductRow) => (
+                  <div className="product-cell">
+                    {record.picThumb ? (
+                      <Avatar shape="square" src={record.picThumb} size="small" />
+                    ) : (
+                      <div className="product-thumb"><IconImage /></div>
                     )}
-                    <Text type="tertiary" size="small">
-                      {record.productSn || '-'}
-                    </Text>
+                    <div>
+                      <div className="product-name" title={value}>{value}</div>
+                      {record.productType != null && productTypeLabels[record.productType] && (
+                        <Tag size="small" color={record.productType === 1 ? 'grey' : 'blue'} style={{ marginRight: 6 }}>
+                          {t(productTypeLabels[record.productType])}
+                        </Tag>
+                      )}
+                      <Text type="tertiary" size="small">
+                        {record.productSn || '-'}
+                      </Text>
+                    </div>
                   </div>
-                </div>
-              ),
-            },
-            {
-              title: t('销售价'),
-              dataIndex: 'productPrice',
-              width: 140,
-              render: (value: string) => <span className="money">¥ {Number(value || 0).toLocaleString()}</span>,
-            },
-            {
-              title: t('库存'),
-              dataIndex: 'productStock',
-              width: 110,
-              render: (value: number, record: ProductRow) => record.productType === 3 ? (
-                <Text>{value}</Text>
-              ) : (
-                <StockPopover
-                  productId={record.productId}
-                  stock={Number(value || 0)}
-                  onSaved={() => setReloadKey((key) => key + 1)}
-                />
-              ),
-            },
-            {
-              title: t('状态'),
-              dataIndex: 'productStatus',
-              width: 90,
-              render: (value: number) =>
-                value === 1 ? <Tag color="green">{t('在售')}</Tag> : <Tag color="grey">{t('下架')}</Tag>,
-            },
-            {
-              title: t('在售状态'),
-              dataIndex: 'saleStatus',
-              width: 100,
-              render: (_: unknown, record: ProductRow) => {
-                const onSale = Number(record.saleStatus ?? 1) === 1;
-                return (
-                  <Popconfirm
-                    title={onSale ? t('确定将所选商品设为禁售状态吗?') : t('确定将所选商品设为可售状态吗?')}
-                    onConfirm={() => changeSaleStatus(record, onSale ? 0 : 1)}
-                  >
-                    <Switch
-                      size="small"
-                      checked={onSale}
-                      loading={salePendingId === record.productId}
-                    />
-                  </Popconfirm>
-                );
+                ),
               },
-            },
-            {
-              title: t('审核'),
-              dataIndex: 'checkStatus',
-              width: 100,
-              render: (value: number) => {
-                const map: Record<number, { color: string; text: string }> = {
-                  0: { color: 'orange', text: t('待审核') },
-                  1: { color: 'green', text: t('已通过') },
-                  2: { color: 'red', text: t('未通过') },
-                };
-                const item = map[value] || map[0];
-                return <Tag color={item.color as any}>{item.text}</Tag>;
+              {
+                title: t('销售价'),
+                dataIndex: 'productPrice',
+                width: 140,
+                render: (value: string) => <span className="money">{formatListAmount(value)}</span>,
               },
-            },
-            {
-              title: t('排序'),
-              dataIndex: 'sortOrder',
-              width: 90,
-              render: (value: number, record: ProductRow) => (
-                <InputNumber
-                  size="small"
-                  style={{ width: 70 }}
-                  precision={0}
-                  defaultValue={Number(value || 0)}
-                  onBlur={(event) => {
-                    const next = Number((event.target as HTMLInputElement)?.value || 0);
-                    if (next !== Number(value || 0)) updateSort(record, next);
-                  }}
-                />
-              ),
-            },
-            {
-              title: t('操作'),
-              width: 300,
-              render: (_: unknown, record: ProductRow) => (
-                <Space spacing={4}>
-                  <Button
-                    theme="borderless"
+              {
+                title: t('库存'),
+                dataIndex: 'productStock',
+                width: 110,
+                render: (value: number, record: ProductRow) => record.productType === 3 ? (
+                  <Text>{value}</Text>
+                ) : (
+                  <StockPopover
+                    productId={record.productId}
+                    stock={Number(value || 0)}
+                    onSaved={() => setReloadKey((key) => key + 1)}
+                  />
+                ),
+              },
+              {
+                title: t('上架状态'),
+                dataIndex: 'productStatus',
+                width: 110,
+                render: (value: number) =>
+                  <StatusBadge tone={value === 1 ? 'positive' : 'neutral'}>{t(value === 1 ? '在售' : '下架')}</StatusBadge>,
+              },
+              {
+                title: t('允许销售'),
+                dataIndex: 'saleStatus',
+                width: 100,
+                render: (_: unknown, record: ProductRow) => {
+                  const onSale = Number(record.saleStatus ?? 1) === 1;
+                  return (
+                    <Popconfirm
+                      title={onSale ? t('确定将所选商品设为禁售状态吗?') : t('确定将所选商品设为可售状态吗?')}
+                      onConfirm={() => changeSaleStatus(record, onSale ? 0 : 1)}
+                    >
+                      <Switch
+                        size="small"
+                        aria-label={t('允许销售') + ' · ' + record.productName}
+                        checked={onSale}
+                        loading={salePendingId === record.productId}
+                      />
+                    </Popconfirm>
+                  );
+                },
+              },
+              {
+                title: t('审核'),
+                dataIndex: 'checkStatus',
+                width: 112,
+                render: (value: number) => {
+                  const map: Record<number, { color: StatusTone; text: string }> = {
+                    0: { color: 'warning', text: t('待审核') },
+                    1: { color: 'positive', text: t('已通过') },
+                    2: { color: 'danger', text: t('未通过') },
+                  };
+                  const item = map[value] || map[0];
+                  return <StatusBadge tone={item.color}>{item.text}</StatusBadge>;
+                },
+              },
+              {
+                title: t('排序'),
+                dataIndex: 'sortOrder',
+                width: 90,
+                render: (value: number, record: ProductRow) => (
+                  <InputNumber
                     size="small"
-                    onClick={() => {
-                      setEditingId(record.productId);
-                      setModalOpen(true);
+                    style={{ width: 70 }}
+                    precision={0}
+                    disabled={isDemo()}
+                    aria-label={t('排序') + ' · ' + record.productName}
+                    defaultValue={Number(value || 0)}
+                    onBlur={(event) => {
+                      const next = Number((event.target as HTMLInputElement)?.value || 0);
+                      if (next !== Number(value || 0)) updateSort(record, next);
                     }}
-                  >
-                    {t('编辑')}
-                  </Button>
-                  <Button theme="borderless" size="small" onClick={() => copyProduct(record)}>
-                    {t('复制')}
-                  </Button>
-                  <Button theme="borderless" size="small" onClick={() => setTranslateTarget(record.productId)}>
-                    {t('翻译')}
-                  </Button>
-                  <Button theme="borderless" size="small" onClick={() => toggleStatus(record)}>
-                    {record.productStatus === 1 ? t('下架') : t('上架')}
-                  </Button>
-                  {status !== 'recycle' ? (
-                    <Popconfirm title={t('确定把该商品移入回收站吗？')} onConfirm={() => submitRowBatch('recycle', record)}>
-                      <Button theme="borderless" size="small">{t('移入回收站')}</Button>
-                    </Popconfirm>
-                  ) : (
-                    <Popconfirm title={t('确定将该商品还原吗？')} onConfirm={() => submitRowBatch('restore', record)}>
-                      <Button theme="borderless" size="small">{t('还原')}</Button>
-                    </Popconfirm>
-                  )}
-                  <Popconfirm title={t('确定删除该商品？')} onConfirm={() => remove(record)}>
-                    <Button theme="borderless" type="danger" size="small">
-                      {t('删除')}
+                  />
+                ),
+              },
+              {
+                title: t('操作'),
+                width: 218,
+                fixed: actionColumnPosition(resultsWidth, 218),
+                render: (_: unknown, record: ProductRow) => (
+                  <Space spacing={4}>
+                    <Button
+                      theme="borderless"
+                      size="small"
+                      onClick={() => {
+                        setEditingId(record.productId);
+                        setModalOpen(true);
+                      }}
+                    >
+                      {t('编辑')}
                     </Button>
-                  </Popconfirm>
-                </Space>
-              ),
-            },
-          ]}
-        />
+                    <Button theme="borderless" size="small" onClick={() => toggleStatus(record)}>
+                      {record.productStatus === 1 ? t('下架') : t('上架')}
+                    </Button>
+                    <Dropdown trigger="click" position="bottomRight" menu={[
+                      { node: 'item', name: t('复制'), onClick: () => copyProduct(record) },
+                      { node: 'item', name: t('翻译'), onClick: () => setTranslateTarget(record.productId) },
+                      { node: 'divider' },
+                      { node: 'item', name: status === 'recycle' ? t('还原') : t('移入回收站'),
+                        onClick: () => confirmAction({
+                          title: status === 'recycle' ? t('确定将该商品还原吗？') : t('确定把该商品移入回收站吗？'),
+                          content: record.productName,
+                          danger: status !== 'recycle',
+                          onOk: () => submitRowBatch(status === 'recycle' ? 'restore' : 'recycle', record),
+                        }) },
+                      { node: 'item', name: t('删除'), type: 'danger',
+                        onClick: () => confirmDelete({
+                          title: t('确定删除该商品？'), content: record.productName,
+                          okText: t('删除'), onOk: () => remove(record),
+                        }) },
+                    ]}>
+                      <Button theme="borderless" size="small" iconPosition="right" icon={<IconChevronDown size="small" />}>
+                        {t('更多')}
+                      </Button>
+                    </Dropdown>
+                  </Space>
+                ),
+              },
+            ]}
+          />
+          <ListPager page={page} pageSize={pageSize} total={total} onChange={setPage}
+            onSizeChange={size => { setPageSize(size); setPage(1); }} />
+        </div>
       </Card>
 
       <ProductFormDrawer

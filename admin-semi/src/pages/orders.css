@@ -1,17 +1,17 @@
 /* 全部订单。根据后台内容区宽度调整，兼容侧栏展开与收起。 */
 .orders-view {
   --ol-line: var(--border);
-  --ol-muted: #596a80;
-  --ol-primary: var(--semi-color-primary);
+  --ol-muted: var(--muted);
+  --ol-primary: var(--accent-ink);
   --ol-tint: var(--semi-color-primary-light-default);
   --ol-surface: var(--semi-color-bg-0);
-  --ol-soft: color-mix(in srgb, var(--ol-surface) 96%, #4775ad);
+  --ol-soft: var(--bg);
   container: orderList / inline-size;
   color: var(--semi-color-text-0);
   font-size: 14px;
   line-height: 1.5;
 }
-.orders-view button:not(.semi-button) { font: inherit; color: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+.orders-view button:not(.semi-button, .list-filter-chip, .list-status-filter button, .list-pager button) { font: inherit; color: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
 .orders-view button:focus-visible { outline: 2px solid var(--ol-primary); outline-offset: 2px; }
 .ol-filters, .ol-results {
   background: var(--ol-surface);
@@ -20,36 +20,13 @@
   padding: 0 18px 16px;
 }
 .ol-results { margin-top: 14px; }
-.ol-tabs, .ol-tools, .ol-utilities, .ol-query-buttons, .ol-chips, .ol-head, .ol-actions, .ol-notes, .ol-pager {
+.ol-tools, .ol-utilities, .ol-query-buttons, .ol-chips, .ol-head, .ol-actions, .ol-notes {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
 }
-.ol-tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  gap: clamp(18px, 2.4cqw, 36px);
-  border-bottom: 1px solid var(--ol-line);
-  margin-bottom: 16px;
-}
-.orders-view .ol-tabs button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-weight: 500;
-  padding: 14px 1px 12px;
-  color: var(--semi-color-text-1);
-  border-bottom: 3px solid transparent;
-  outline-offset: -3px;
-}
-/* 选中字重 600 比未选 500 宽，不预留宽度会把后面页签挤移；用同文案 600 隐形层撑宽，选中只变色不变宽。 */
-.ol-tab-label { display: inline-grid; }
-.ol-tab-label > span, .ol-tab-label::after { grid-area: 1 / 1; }
-.ol-tab-label::after { content: attr(data-label); font-weight: 600; visibility: hidden; height: 0; overflow: hidden; }
-.ol-tab-count, .ol-source {
+.ol-source {
   border-radius: 6px;
   font-size: 12px;
   padding: 1px 6px;
@@ -57,8 +34,6 @@
   color: var(--ol-muted);
   background: var(--semi-color-fill-0);
 }
-.orders-view .ol-tabs [aria-pressed=true] { font-weight: 600; color: var(--ol-primary); border-color: currentColor; }
-.ol-tabs [aria-pressed=true] .ol-tab-count { background: var(--ol-tint); color: var(--ol-primary); }
 .ol-query {
   display: grid;
   grid-template-columns: minmax(320px, 2fr) minmax(235px, 1fr) minmax(108px, .58fr) auto;
@@ -70,11 +45,17 @@
 .ol-search {
   display: flex;
   align-items: center;
-  background: var(--semi-color-fill-0);
-  border-radius: var(--semi-border-radius-small);
+  background: var(--surface);
+  border: 1px solid var(--action-border);
+  border-radius: 7px;
   min-width: 0;
 }
-.ol-search:focus-within { box-shadow: 0 0 0 1px var(--ol-primary); }
+.ol-search:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ol-query > .semi-select, .ol-query > .semi-datepicker .semi-input-wrapper {
+  border: 1px solid var(--action-border);
+  border-radius: 7px;
+  background: var(--surface);
+}
 .ol-search .semi-select { flex: 0 0 96px; }
 .ol-search .semi-input-wrapper { flex: 1; min-width: 0; }
 .ol-search .semi-select, .ol-search .semi-input-wrapper { background: transparent; border-color: transparent; }
@@ -92,23 +73,12 @@
 .ol-advanced > * > span:first-child, .ol-chips { color: var(--ol-muted); font-size: 13px; }
 .ol-advanced .semi-select { width: 100%; }
 .ol-chips { margin-top: 12px; gap: 6px; }
-.orders-view .ol-chips button:not(.semi-button) {
-  background: var(--ol-tint);
-  color: var(--ol-primary);
-  border-radius: 6px;
-  padding: 3px 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: min(290px,100%);
-}
-.ol-chips button > span:first-child, .ol-trade > span, .ol-track > span, .ol-store > span:last-child, .ol-spec > span:first-child {
+.ol-trade > span, .ol-track > span, .ol-store > span:last-child, .ol-spec > span:first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .ol-tools { padding: 14px 0; gap: 12px; }
-.ol-tools.has-selection { color: var(--ol-primary); }
 .ol-utilities, .ol-note-button, .ol-trade { margin-left: auto; }
 .ol-trade + .ol-note-button { margin-left: 0; }
 .ol-sort.semi-select { background: transparent; }
@@ -153,7 +123,7 @@
   min-width: 0;
   max-width: 100%;
 }
-.ol-sn { color: var(--semi-color-text-0); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ol-sn { color: var(--semi-color-text-0); font-size: 14px; font-weight: var(--font-weight-control); overflow-wrap: anywhere; }
 .ol-head time, .ol-sn, .ol-phone, .ol-amount { font-variant-numeric: tabular-nums; }
 .orders-view button.ol-copy { color: var(--ol-muted); flex: none; padding: 2px; }
 .ol-store { max-width: min(220px,100%); color: var(--semi-color-text-1); }
@@ -182,24 +152,13 @@
 .ol-spec > :last-child { flex: none; white-space: nowrap; }
 .orders-view button.ol-expand { margin: 7px 0 0 68px; color: var(--ol-primary); font-size: 13px; }
 .ol-expand[aria-expanded=true] .semi-icon, .ol-query-buttons button[aria-expanded=true] .semi-icon-chevron_down { transform: rotate(180deg); }
-.orders-view .ol-tabs button:hover, .orders-view button.ol-copy:hover, .ol-sn button:hover, .orders-view button.ol-note-button:hover,
+.orders-view button.ol-copy:hover, .ol-sn button:hover, .orders-view button.ol-note-button:hover,
 .ol-phone button:hover, .ol-item:hover strong { color: var(--ol-primary); }
 .ol-cell { display: flex; align-items: flex-start; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 .ol-cell small { max-width: 100%; }
-.ol-amount { font-size: 16px; line-height: 21px; font-weight: 600; }
+.ol-amount { font-size: 16px; line-height: 21px; font-weight: var(--font-weight-control); }
 .ol-cell .ol-slot { color: var(--ol-primary); }
-.ol-status {
-  padding: 2px 9px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ol-muted);
-  background: color-mix(in srgb, currentColor 9%, transparent);
-}
-.ol-status[data-status="0"], .ol-cell .ol-alert { color: #b45a08; }
-.ol-status[data-status="1"] { color: var(--ol-primary); }
-.ol-status[data-status="2"] { color: #007b91; }
-.ol-status[data-status="5"] { color: #14804a; }
+.ol-cell .ol-alert { color: var(--semi-color-warning); }
 .ol-actions { justify-content: center; gap: 3px; }
 .ol-actions .semi-button { padding-inline: 6px; }
 .ol-notes { padding: 9px 0; margin: 0 15px; border-top: 1px dashed var(--ol-line); color: var(--semi-color-text-1); font-size: 13px; overflow-wrap: anywhere; }
@@ -207,7 +166,6 @@
 .ol-notes span + span { border-left: 1px solid var(--ol-line); padding-left: 12px; }
 .ol-batch-summary { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 body[theme-mode="dark"] .orders-view { --ol-muted: var(--semi-color-text-2); --ol-line: var(--semi-color-border); }
-.ol-pager { justify-content: space-between; margin-top: 18px; color: var(--ol-muted); }
 .ol-empty { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 300px; }
 
 @container orderList (max-width: 1060px) {
@@ -241,7 +199,6 @@ body[theme-mode="dark"] .orders-view { --ol-muted: var(--semi-color-text-2); --o
   .ol-items, .ol-actions { grid-column: 1 / -1; }
   .ol-head { padding: 10px; gap: 6px 10px; }
   .ol-utilities { margin: 0; }
-  .ol-pager .semi-page { max-width: 100%; flex-wrap: wrap; }
 }
 @container orderList (max-width: 405px) {
   .ol-query { display: flex; flex-wrap: wrap; }

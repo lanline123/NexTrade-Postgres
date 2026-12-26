@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconClose, IconGallery } from '@douyinfe/semi-icons';
+import { IconArrowLeft, IconArrowRight, IconClose, IconGallery, IconRefresh } from '@douyinfe/semi-icons';
 import { useI18n } from '../i18n';
 import GalleryPickerModal from './GalleryPickerModal';
 
@@ -8,6 +8,7 @@ interface ImageUploaderProps {
   onChange: (next: string[]) => void;
   max?: number;
   single?: boolean;
+  disabled?: boolean;
 }
 
 export default function ImageUploader({
@@ -15,13 +16,14 @@ export default function ImageUploader({
   onChange,
   max = 9,
   single = false,
+  disabled = false,
 }: ImageUploaderProps) {
   const { t } = useI18n();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const limit = single ? 1 : max;
-  const remaining = limit - value.length;
+  const remaining = single ? 1 : limit - value.length;
 
   const remove = (index: number) => {
     onChange(value.filter((_, i) => i !== index));
@@ -41,13 +43,13 @@ export default function ImageUploader({
   };
 
   return (
-    <div className="image-uploader">
+    <div className="image-uploader" data-single={single || undefined}>
       <div className="image-uploader-list">
         {value.map((url, index) => (
           <div
             className={[
               'image-uploader-item',
-              !single ? 'is-sortable' : '',
+              !single && !disabled && value.length > 1 ? 'is-sortable' : '',
               index === 0 ? 'is-main' : '',
               dragIndex === index ? 'is-dragging' : '',
               overIndex === index && dragIndex !== index ? 'is-drop-target' : '',
@@ -55,36 +57,52 @@ export default function ImageUploader({
               .filter(Boolean)
               .join(' ')}
             key={`${url}-${index}`}
-            draggable={!single}
+            draggable={!single && !disabled && value.length > 1}
             onDragStart={(event) => {
-              if (single) return;
+              if (single || disabled) return;
               setDragIndex(index);
               event.dataTransfer.effectAllowed = 'move';
               event.dataTransfer.setData('text/plain', String(index));
             }}
             onDragOver={(event) => {
-              if (single) return;
+              if (single || disabled || dragIndex === null) return;
               event.preventDefault();
               event.dataTransfer.dropEffect = 'move';
               setOverIndex(index);
             }}
             onDrop={(event) => {
-              if (single) return;
+              if (single || disabled || dragIndex === null) return;
               event.preventDefault();
-              const from = dragIndex ?? Number(event.dataTransfer.getData('text/plain'));
-              move(from, index);
+              move(dragIndex, index);
               resetDrag();
             }}
             onDragEnd={resetDrag}
           >
             <img src={url} alt={t('图片 {index}', { index: index + 1 })} draggable={false} />
             {!single && index === 0 && <span className="image-main-badge">{t('主图')}</span>}
-            <div className="image-uploader-actions">
+            {!disabled && <div className="image-uploader-actions">
+              {single ? (
+                <button type="button" className="image-replace" aria-label={t('更换图片')}
+                  onClick={() => setPickerOpen(true)}>
+                  <IconRefresh size="small" />{t('更换图片')}
+                </button>
+              ) : value.length > 1 && (
+                <div className="image-order">
+                  <button type="button" disabled={index === 0} title={t('向前移动')}
+                    aria-label={t('向前移动') + ' ' + (index + 1)} onClick={() => move(index, index - 1)}>
+                    <IconArrowLeft size="small" />
+                  </button>
+                  <button type="button" disabled={index === value.length - 1} title={t('向后移动')}
+                    aria-label={t('向后移动') + ' ' + (index + 1)} onClick={() => move(index, index + 1)}>
+                    <IconArrowRight size="small" />
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 className="is-danger"
                 title={t('删除')}
-                aria-label={t('删除')}
+                aria-label={t('删除') + ' ' + t('图片 {index}', { index: index + 1 })}
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
@@ -93,12 +111,13 @@ export default function ImageUploader({
               >
                 <IconClose size="small" />
               </button>
-            </div>
+            </div>}
           </div>
         ))}
         {value.length < limit && (
           <button
             type="button"
+            disabled={disabled}
             className="image-uploader-add is-gallery"
             onClick={() => setPickerOpen(true)}
           >
@@ -109,9 +128,8 @@ export default function ImageUploader({
       </div>
       {!single ? (
         <div className="image-uploader-tip">
-          {t('支持 JPG / PNG / WebP / SVG，最多 {count} 张；拖拽可调整顺序，第一张自动作为商品主图。', {
-            count: max,
-          })}
+          <span className="image-count">{value.length} / {limit}</span>
+          {t('支持 JPG / PNG / WebP / SVG，可拖动或使用箭头调整顺序。')}
         </div>
       ) : null}
       <GalleryPickerModal
@@ -120,7 +138,11 @@ export default function ImageUploader({
         limit={Math.max(remaining, 0)}
         onCancel={() => setPickerOpen(false)}
         onConfirm={(urls) => {
-          const next = [...value];
+          if (disabled || !urls.length) {
+            setPickerOpen(false);
+            return;
+          }
+          const next = single ? [] : [...value];
           urls.forEach((url) => {
             if (next.length < limit && !next.includes(url)) next.push(url);
           });

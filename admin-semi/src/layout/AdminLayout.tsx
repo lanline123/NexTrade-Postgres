@@ -612,6 +612,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                     className={`rail-item ${active ? 'is-active' : ''} ${
                       draggingKey === group.key ? 'is-dragging' : ''
                     }`}
+                    aria-current={active ? 'true' : undefined}
                     data-group-key={group.key}
                     onMouseEnter={(event) => {
                       if (!collapsed) return;
@@ -900,6 +901,8 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
               icon={<AdminGlyph name="menu" />}
               theme="borderless"
               className="collapse-btn"
+              aria-label={collapsed ? t('展开菜单') : t('收起菜单')}
+              aria-expanded={!collapsed}
               onClick={toggleCollapsed}
             />
             <MenuSearch groups={visibleNavGroups} onNavigate={(next, params) => openPage(next as PageKey, params)} />

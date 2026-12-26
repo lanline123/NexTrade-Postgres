@@ -1,3 +1,4 @@
+import type { StatusTone } from '../framework/ListControls';
 import type { OrderRow } from '../types';
 
 export interface ListOrder extends OrderRow {
@@ -67,4 +68,13 @@ export function dateParam(value: unknown): string {
 
 export function orderNumbers(text: string) {
   return [...new Set(text.split(/[,，、;；\n\r\t]+/).map(s => s.trim()).filter(Boolean))];
+}
+
+// 列表与首页使用同一套状态颜色。历史数据中的状态码可能与展示名称不一致。
+export function orderStatusTone(status: number, label?: string): StatusTone {
+  if (label === '已完成') return 'positive';
+  if (label === '已取消' || label === '已关闭') return 'neutral';
+  if (status === 0) return 'warning';
+  if (status === 1 || status === 2) return 'info';
+  return status === 5 ? 'positive' : 'neutral';
 }

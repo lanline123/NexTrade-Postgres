@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Form, Switch } from '@douyinfe/semi-ui';
+import { Button, Form, Switch } from '@douyinfe/semi-ui';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
 import type { FieldConfig, OptionItem } from './types';
@@ -19,11 +19,17 @@ function RemoteSelect({
   config: FieldConfig;
   common: Record<string, any>;
 }) {
+  const { t } = useI18n();
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [options, setOptions] = useState<OptionItem[]>(config.options || []);
 
   useEffect(() => {
     if (!config.optionsApi) return;
     let alive = true;
+    setLoading(true);
+    setFailed(false);
     apiGet<any>(config.optionsApi, { page: 1, size: 200, ...config.optionsParams })
       .then((result) => {
         if (!alive) return;
@@ -37,16 +43,27 @@ function RemoteSelect({
           })),
         );
       })
-      .catch(() => undefined);
+      .catch(() => { if (alive) setFailed(true); })
+      .finally(() => { if (alive) setLoading(false); });
     return () => {
       alive = false;
     };
-  }, [config.optionsApi, config.optionLabel, config.optionValue, config.optionsParams]);
+  }, [config.optionsApi, config.optionLabel, config.optionValue, config.optionsParams, retry]);
 
   return (
     <Form.Select
       {...(common as any)}
       multiple={config.multiple}
+      loading={loading}
+      showClear
+      extraText={failed ? (
+        <span className="field-load-error" role="alert">
+          {t('选项加载失败')}
+          <Button type="tertiary" theme="borderless" size="small" onClick={() => setRetry(n => n + 1)}>
+            {t('重试')}
+          </Button>
+        </span>
+      ) : config.extraText}
       filter
       optionList={options}
     />
@@ -75,6 +92,7 @@ function SwitchField({
       <label className="framework-custom-label">{config.label}</label>
       <div className="framework-switch-control">
         <Switch
+          aria-label={config.label}
           checked={checked}
           disabled={config.disabled}
           onChange={(next) => {
@@ -110,7 +128,7 @@ export default function FieldRenderer({
     disabled: config.disabled,
     rules,
     extraText: config.extraText,
-    style: { width },
+    style: { width, maxWidth: '100%' },
   };
 
   if (config.type === 'custom' && config.render) {
@@ -135,10 +153,10 @@ export default function FieldRenderer({
     case 'textarea':
       return <Form.TextArea {...common} autosize={{ minRows: 3, maxRows: 8 }} />;
     case 'number':
-      return <Form.InputNumber {...common} min={0} style={{ width }} />;
+      return <Form.InputNumber {...common} min={0} />;
     case 'select':
       if (config.optionsApi) return <RemoteSelect config={config} common={common} />;
-      return <Form.Select {...common} filter showClear optionList={config.options || []} />;
+      return <Form.Select {...common} multiple={config.multiple} filter showClear optionList={config.options || []} />;
     case 'radio':
       return <Form.RadioGroup {...common} options={config.options || []} />;
     case 'checkbox':

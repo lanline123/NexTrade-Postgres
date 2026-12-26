@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
   Card,
@@ -11,6 +11,7 @@ import {
   RadioGroup,
   Select,
   Space,
+  Spin,
   Switch,
   TextArea,
   Toast,
@@ -20,6 +21,7 @@ import {
   IconBell,
   IconBox,
   IconClock,
+  IconTick,
   IconComment,
   IconCreditCard,
   IconFile,
@@ -41,6 +43,9 @@ import ImageUploader from '../components/ImageUploader';
 import RichTextEditor from '../components/RichTextEditor';
 import RegionSelect from '../components/RegionSelect';
 import SecretInput from '../components/SecretInput';
+import EmptyState from '../framework/EmptyState';
+import SettingsActions from '../framework/SettingsActions';
+import './auto-config.css';
 import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
@@ -662,14 +667,22 @@ export default function AutoConfigPage({
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeSection, setActiveSection] = useState(0);
+  const [saved, setSaved] = useState<Record<string, unknown>>({});
+  const [loadError, setLoadError] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const requestId = useRef(0);
+  const [invalidKey, setInvalidKey] = useState('');
+  const [resetVersion, setResetVersion] = useState(0);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionPrompt, setActionPrompt] = useState<{ action: ConfigAction; value: string } | null>(null);
 
   const load = useCallback(async () => {
+    const id = ++requestId.current;
     setLoading(true);
+    setLoadError('');
     try {
       const result = await apiGet<Record<string, unknown>>(getApi);
+      if (id !== requestId.current) return;
       const data = { ...defaults, ...(result || {}) };
       // 品牌迁移仅作用于品牌相关配置，避免把计算字段注入其它配置分组
       const brandConfigApi = /basicSettings|globalSettings|getAdmin/.test(getApi);
@@ -686,21 +699,20 @@ export default function AutoConfigPage({
         data.defaultTechSupport = `${window.location.origin}${NEXTRADE_TECH_SUPPORT}`;
       }
       setValues(data);
-      const drafts: Record<string, string> = {};
-      Object.entries(data).forEach(([key, value]) => {
-        if (value && typeof value === 'object') drafts[key] = JSON.stringify(value, null, 2);
-      });
-      setJsonDrafts(drafts);
+      setSaved(data);
+      setJsonDrafts({});
+      setInvalidKey('');
     } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : '加载失败' });
+      if (id === requestId.current) setLoadError(error instanceof Error ? error.message : t('加载失败'));
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [getApi]);
 
   useEffect(() => {
     void load();
+    return () => { requestId.current += 1; };
   }, [load]);
 
   // 开发期告警：声明成选项型控件却没配 options 的字段会静默退化成空选项组 / 文本框。
@@ -721,6 +733,21 @@ export default function AutoConfigPage({
   }, [controls, options, title]);
 
   const entries = useMemo(() => Object.entries(values), [values]);
+
+  const changed = useMemo(() => {
+    const keys = new Set([...Object.keys(saved), ...Object.keys(values)]);
+    return new Set([...keys].filter(key => {
+      if (key in jsonDrafts) return jsonDrafts[key] !== JSON.stringify(saved[key], null, 2);
+      return !Object.is(saved[key], values[key]) && JSON.stringify(saved[key]) !== JSON.stringify(values[key]);
+    }));
+  }, [saved, values, jsonDrafts]);
+
+  const restore = () => {
+    setValues(saved);
+    setJsonDrafts({});
+    setInvalidKey('');
+    setResetVersion(version => version + 1);
+  };
 
   const update = (key: string, value: unknown) => {
     setValues((current) => {
@@ -746,26 +773,46 @@ export default function AutoConfigPage({
   const labelOf = (key: string) => labels?.[key] || formatLabel(key);
 
   const save = async () => {
-    const invalid = validate?.(values);
+    if (saving || loading || loadError) return;
+    const payload = { ...values };
+    // 只解析手动改过的 JSON 输入，避免初始数组覆盖图片排序或多选控件的新值。
+    for (const [key, raw] of Object.entries(jsonDrafts)) {
+      try {
+        payload[key] = JSON.parse(raw);
+      } catch {
+        setInvalidKey(key);
+        const field = rootRef.current?.querySelector<HTMLElement>(
+          `[data-search-target="${CSS.escape('config:' + key)}"]`,
+        );
+        field?.scrollIntoView({ block: 'center' });
+        field?.querySelector('textarea')?.focus({ preventScroll: true });
+        Toast.error({ content: `${t(labelOf(key))} ${t('JSON 格式不正确')}` });
+        return;
+      }
+    }
+    const invalid = validate?.(payload);
     if (invalid) {
       Toast.error({ content: invalid });
       return;
     }
+    const id = requestId.current;
     setSaving(true);
     try {
-      const payload: Record<string, unknown> = { ...values };
-      Object.entries(jsonDrafts).forEach(([key, raw]) => {
-        try {
-          payload[key] = JSON.parse(raw);
-        } catch {
-          throw new Error(`${t(labelOf(key))} ${t('JSON 格式不正确')}`);
-        }
-      });
       await apiPost(saveApi, payload);
+      if (id !== requestId.current) return;
+      setSaved(payload);
+      setValues(current => {
+        const next = { ...current };
+        for (const key of Object.keys(jsonDrafts)) next[key] = payload[key];
+        return next;
+      });
+      setJsonDrafts(current => Object.fromEntries(
+        Object.entries(current).filter(([key, raw]) => raw !== jsonDrafts[key]),
+      ));
       onSaved?.(payload);
       Toast.success({ content: t('保存成功') });
     } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
+      if (id === requestId.current) Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
     } finally {
       setSaving(false);
     }
@@ -908,13 +955,16 @@ export default function AutoConfigPage({
       !/(type|mode|provider|days|minute|limit|rate|size|count|sort|order|percent|number|price|id|amount)$/i.test(
         key,
       );
-    const wide = isObject || isRichText || isImage || isImageList;
+    const colorChoices = options?.[key] || [];
+    const selectedColor = colorChoices.find((item) => item.value === value) || colorChoices[0];
+    const wide = isObject || isRichText || isImage || isImageList || controls?.[key] === 'color';
     const custom = renderers?.[key];
     return (
       <div
         className={`auto-config-field ${wide ? 'is-wide' : ''}`}
         key={key}
         data-search-target={`config:${key}`}
+        data-modified={changed.has(key) || undefined}
       >
         <label>{t(labelOf(key))}</label>
         <div className="auto-config-control">
@@ -922,11 +972,13 @@ export default function AutoConfigPage({
           custom({ value, values, update })
         ) : isImageList ? (
           <ImageUploader
+            disabled={disabled}
             value={(value as string[]) || []}
             onChange={(next) => update(key, next)}
           />
         ) : isImage ? (
           <ImageUploader
+            disabled={disabled}
             single
             value={text ? [text] : []}
             onChange={(next) => update(key, next[0] || '')}
@@ -978,7 +1030,7 @@ export default function AutoConfigPage({
           />
         ) : controls?.[key] === 'select' ? (
           <Select
-            style={{ width: 450 }}
+            style={{ width: 450, maxWidth: '100%' }}
             value={(value as string | number) ?? ''}
             disabled={disabled}
             optionList={(options?.[key] || []).map((option) => ({
@@ -997,25 +1049,29 @@ export default function AutoConfigPage({
             onChange={(next) => update(key, next)}
           />
         ) : controls?.[key] === 'color' ? (
-          <div className="auto-config-color-list">
-            {(options?.[key] || []).map((option) => (
+          <div className="auto-config-color-list" role="group" aria-label={t(labelOf(key))}>
+            {colorChoices.map((option) => (
               <button
                 type="button"
                 key={String(option.value)}
-                title={option.label}
-                aria-label={option.label}
-                className={`auto-config-color-item ${
-                  String(value) === String(option.value) ? 'is-active' : ''
-                }`}
-                style={{ backgroundColor: option.color }}
+                aria-pressed={selectedColor === option}
+                disabled={disabled}
+                className="auto-config-color-item"
+                style={{ '--swatch': option.color } as React.CSSProperties}
                 onClick={() => update(key, option.value)}
-              />
+              >
+                <span className="auto-config-color-sample" aria-hidden="true">
+                  <span /><span /><span />
+                </span>
+                <span>{t(option.label)}</span>
+                {selectedColor === option && <IconTick aria-hidden="true" />}
+              </button>
             ))}
           </div>
         ) : controls?.[key] === 'segmented' ? (
           <RadioGroup
             type="button"
-            value={String(value)}
+            value={(options?.[key]?.find(item => String(item.value) === String(value))?.value ?? String(value))}
             disabled={disabled}
             options={options?.[key] || []}
             onChange={(event) => update(key, event.target.value)}
@@ -1049,9 +1105,14 @@ export default function AutoConfigPage({
           />
         ) : isObject ? (
           <TextArea
-            value={jsonDrafts[key] || ''}
+            value={jsonDrafts[key] ?? JSON.stringify(value, null, 2)}
+            disabled={disabled}
+            validateStatus={invalidKey === key ? 'error' : undefined}
             autosize={{ minRows: 3, maxRows: 8 }}
-            onChange={(next) => setJsonDrafts((current) => ({ ...current, [key]: next }))}
+            onChange={(next) => {
+              if (invalidKey === key) setInvalidKey('');
+              setJsonDrafts((current) => ({ ...current, [key]: next }));
+            }}
           />
         ) : (
           <Input
@@ -1061,6 +1122,7 @@ export default function AutoConfigPage({
             mode={/secret|password|pass/i.test(key) ? 'password' : undefined}
           />
         )}
+        {invalidKey === key && <p className="settings-json-error" role="alert">{t('JSON 格式不正确')}</p>}
         {fieldHelp?.[key] && <p className="auto-config-field-help">{fieldHelp[key]}</p>}
         </div>
       </div>
@@ -1151,24 +1213,42 @@ export default function AutoConfigPage({
     </Modal>
   );
 
+  if (loading) return <div className="settings-loading"><Spin /></div>;
+  if (loadError) return <EmptyState variant="error" description={loadError} onAction={load} />;
+
+  const visibleKeys = new Set(visibleEntries.map(([key]) => key));
+  const displayGroups = grouped.map(group => ({
+    ...group, items: group.items.filter(([key]) => visibleKeys.has(key)),
+  })).filter(group => group.items.length > 0 || visibleActions(group.title).length > 0);
+  const footer = (
+    <SettingsActions changes={changed.size} saving={saving} onRestore={restore} onSave={save}
+      sections={displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
+      onJump={index => {
+        const section = rootRef.current?.querySelector(`#settings-section-${index}`);
+        (section?.closest('.base-settings-card') || section)?.scrollIntoView({ block: 'start' });
+      }}>
+      {actionButtons(modern === false
+        ? (actions || []).filter(action => !action.visibleWhen || action.visibleWhen(values))
+        : visibleActions(undefined))}
+    </SettingsActions>
+  );
+
   if (modern !== false) {
     return (
       <>
-        <div className="base-settings-list">
-          {grouped.map((group, index) => (
+        <div ref={rootRef} className="base-settings-list settings-form">
+          {displayGroups.map((group, index) => (
             <Card
-              key={group.title || index}
+              key={resetVersion + '-' + (group.title || index)}
               className="base-settings-card"
               title={
                 <div className="base-settings-card__title">
                   <span className="base-settings-card__icon">{CONFIG_SECTION_ICONS[group.title] || <IconSetting />}</span>
                   <span className="base-settings-card__title-text">
                     <strong>{t(group.title || '其他')}</strong>
-                    <small>
-                      {t(CONFIG_SECTION_DESCRIPTIONS[group.title] || '配置{title}相关参数。', {
-                        title: t(group.title || '其他'),
-                      })}
-                    </small>
+                    {CONFIG_SECTION_DESCRIPTIONS[group.title] && (
+                      <small>{t(CONFIG_SECTION_DESCRIPTIONS[group.title])}</small>
+                    )}
                   </span>
                 </div>
               }
@@ -1184,14 +1264,7 @@ export default function AutoConfigPage({
               {renderSection(group, index)}
             </Card>
           ))}
-          <div className="base-settings-list__actions">
-            <Space wrap>
-              {actionButtons(visibleActions(undefined))}
-              <Button theme="solid" type="primary" loading={saving || loading} onClick={save}>
-                {t('保存')}
-              </Button>
-            </Space>
-          </div>
+          {footer}
         </div>
         {promptModal}
       </>
@@ -1200,22 +1273,17 @@ export default function AutoConfigPage({
 
   return (
     <>
-      <Card className="auto-config-card" shadows="hover">
+      <div ref={rootRef} className="settings-form">
+      <Card key={resetVersion} className="auto-config-card">
         <div className="auto-config-head">
           <Text type="tertiary" size="small">
             {t('共 {count} 项配置', { count: visibleEntries.length })}
           </Text>
         </div>
-        {grouped.map((group, index) => renderSection(group, index))}
-        <div className="auto-config-actions">
-          <Space wrap>
-            {actionButtons((actions || []).filter((action) => !action.visibleWhen || action.visibleWhen(values)))}
-            <Button theme="solid" type="primary" loading={saving || loading} onClick={save}>
-              {t('保存')}
-            </Button>
-          </Space>
-        </div>
+        {displayGroups.map((group, index) => renderSection(group, index))}
       </Card>
+      {footer}
+      </div>
       {promptModal}
     </>
   );

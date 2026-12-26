@@ -1,6 +1,6 @@
 import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiGet, clearToken, enterDemo, getToken, isDemo } from './api';
-import { applyAppearance, normalizeLayout, PRIMARY_COLOR_HEX, saveAppearance, type AppearanceSettings } from './theme';
+import { applyAppearance, normalizeLayout, primaryColors, saveAppearance, type AppearanceSettings } from './theme';
 import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from './globalSettings';
 import AdminLayout, { type PageKey } from './layout/AdminLayout';
 import TwoFactorStepUpModal from './components/TwoFactorStepUpModal';
@@ -1564,13 +1564,9 @@ const configPages: Record<string, ConfigPageDef> = {
         { label: '浅色', value: 'light' },
         { label: '深色', value: 'dark' },
       ],
-      primaryColor: [
-        { label: '蓝色', value: 'blue', color: PRIMARY_COLOR_HEX },
-        { label: '红色', value: 'red', color: '#f5222d' },
-        { label: '橙色', value: 'orange', color: '#faad14' },
-        { label: '绿色', value: 'green', color: '#52c41a' },
-        { label: '紫色', value: 'purple', color: '#722ed1' },
-      ],
+      primaryColor: Object.entries(primaryColors).map(([value, { label, primary }]) => ({
+        label, value, color: primary,
+      })),
       layout: [
         { label: '默认', value: 'default' },
         { label: '顶部菜单', value: 'top' },
@@ -2393,6 +2389,7 @@ export default function App() {
           按钮式客服选择 + 按类型条件渲染 + 敏感值编辑弹窗）。 */}
       {configPages[page] && page !== 'storeSettingsManage' && page !== 'kefuSetting' && (
         <AutoConfigPage
+          key={page}
           {...configPages[page]}
           onSaved={page === 'globalSetting' || page === 'seoSettings' ? applyGlobalSettings : undefined}
         />

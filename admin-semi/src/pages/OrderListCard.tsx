@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { Button, Checkbox, Dropdown, Toast } from '@douyinfe/semi-ui';
 import { IconChevronDown, IconCopyStroked, IconFlag, IconFlagStroked, IconImage, IconMore } from '@douyinfe/semi-icons';
 import Shop from '@icon-park/react/es/icons/Shop';
+import { StatusBadge } from '../framework/ListControls';
+import { formatListAmount as amount } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
-import { canShip, isPickup, marks, orderTabs, paymentNames, payTypes, type ListOrder } from './orderListModel';
-
-const money = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const amount = (n: string | number) => '¥' + money.format(Number(n));
+import { canShip, isPickup, marks, orderStatusTone, orderTabs, paymentNames, payTypes, type ListOrder } from './orderListModel';
 
 function CopyValue({ value, label }: { value: string; label: string }) {
   const { t } = useI18n();
@@ -145,7 +144,7 @@ export default function OrderListCard({ row, selected, toggle, act, deleted }: {
           {row.deliveryTimeText && <small className="ol-slot">{t('同城')} · {row.deliveryTimeText}</small>}
         </div>
         <div className="ol-cell">
-          <span className="ol-status" data-status={row.orderStatus}>{t(state || '未知')}</span>
+          <StatusBadge tone={orderStatusTone(row.orderStatus, state)}>{t(state || '未知')}</StatusBadge>
           {flags.map(flag => <small key={flag} className="ol-alert">{t(flag)}</small>)}
           {row.cancelRemark && <small title={row.cancelRemark}>{row.cancelRemark}</small>}
         </div>

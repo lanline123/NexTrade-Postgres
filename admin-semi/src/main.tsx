@@ -7,6 +7,9 @@ import ReactDOM from 'react-dom/client';
 import './styles.css';
 // 框架皮对齐 Java admin（背景/顶栏/二级菜单）；置最后，覆盖此前的自行渐变与半透明开关口径。
 import './styles/admin-java-shell.css';
+import './styles/actions.css';
+import './styles/forms.css';
+import './styles/typography.css';
 import App from './App';
 import { I18nProvider } from './i18n';
 import { applyAppearance, getStoredAppearance } from './theme';

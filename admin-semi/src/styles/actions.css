@@ -1,0 +1,93 @@
+/* 后台主题。Semi 的默认变量声明在 body，弹窗和浮层也从这里继承。 */
+html body,
+html body[theme-mode='dark'] {
+  --accent-ink: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --semi-color-primary: var(--primary);
+  --semi-color-primary-hover: color-mix(in srgb, var(--primary) 89%, black);
+  --semi-color-primary-active: color-mix(in srgb, var(--primary) 78%, black);
+  --semi-color-primary-disabled: color-mix(in srgb, var(--primary) 38%, var(--surface));
+  --semi-color-primary-light-default: var(--accent-soft);
+  --semi-color-primary-light-hover: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  --semi-color-primary-light-active: color-mix(in srgb, var(--primary) 22%, var(--surface));
+  --semi-color-link: var(--accent-ink);
+  --action-border: color-mix(in srgb, var(--text) 18%, var(--surface));
+}
+
+html body[theme-mode='dark'] {
+  --accent-ink: color-mix(in srgb, var(--primary) 44%, white);
+  --accent-soft: color-mix(in srgb, var(--primary) 25%, var(--surface));
+  --semi-color-primary-light-hover: color-mix(in srgb, var(--primary) 36%, var(--surface));
+  --semi-color-primary-light-active: color-mix(in srgb, var(--primary) 46%, var(--surface));
+}
+
+body .semi-button-primary:is(.semi-button-light, .semi-button-borderless, .semi-button-outline):not(.semi-button-disabled),
+body .framework-empty:not(.is-error) .framework-empty-symbol {
+  color: var(--accent-ink);
+}
+
+body .framework-empty:not(.is-error) .framework-empty-symbol {
+  background: var(--accent-soft);
+}
+
+/* 只调整对话框操作区，表格内的紧凑按钮和纯图标按钮保留自身尺寸。 */
+:is(.semi-modal-footer, .semi-sidesheet-footer, .modal-footer, .semi-popconfirm-footer)
+  .semi-button:not(.semi-button-icon-only, .semi-button-borderless, .semi-button-small) {
+  min-width: 76px;
+  height: 36px;
+  padding-inline: 17px;
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+  font-weight: var(--font-weight-control);
+  box-sizing: border-box;
+}
+
+body .semi-button.semi-button-solid:is(.semi-button-primary, .semi-button-danger):not(.semi-button-disabled) {
+  color: white;
+  box-shadow: inset 0 1px 0 #ffffff20, 0 1px 2px #10182814;
+}
+
+body .semi-button-danger.semi-button-solid:not(.semi-button-disabled) {
+  --semi-color-danger: #c52f40;
+  --semi-color-danger-hover: #aa2034;
+  --semi-color-danger-active: #911b2b;
+}
+
+/* Semi 默认取消按钮带有语义属性。自定义页脚常用普通浅色按钮紧邻实心提交。 */
+body :is(.semi-modal-footer, .semi-sidesheet-footer, .modal-footer, .semi-popconfirm-footer)
+  .semi-button:is([aria-label='cancel'], [data-type='cancel'], .semi-button-tertiary.semi-button-light,
+    .semi-button-primary.semi-button-light:has(+ .semi-button-solid)):not(.semi-button-disabled) {
+  border: 1px solid var(--action-border);
+  color: var(--text-secondary);
+  background: var(--surface);
+  box-shadow: 0 1px 2px #10182808;
+}
+
+body :is(.semi-modal-footer, .semi-sidesheet-footer, .modal-footer, .semi-popconfirm-footer)
+  .semi-button:is([aria-label='cancel'], [data-type='cancel'], .semi-button-tertiary.semi-button-light,
+    .semi-button-primary.semi-button-light:has(+ .semi-button-solid)):not(.semi-button-disabled):hover {
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--text) 32%, var(--surface));
+  color: var(--text);
+}
+
+body[theme-mode='dark'] .auto-config-color-item[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--swatch) 60%, white);
+}
+
+body[theme-mode='dark'] .auto-config-color-item .semi-icon {
+  color: color-mix(in srgb, var(--swatch) 44%, white);
+}
+
+body .semi-button:focus-visible,
+.auto-config-color-item:focus-visible,
+.app-shell :is(.rail-item, .submenu-item, .topbar-icon-btn):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body .semi-button:not(.semi-button-disabled) {
+    transition: background-color 140ms, color 140ms, border-color 140ms, box-shadow 140ms;
+  }
+}

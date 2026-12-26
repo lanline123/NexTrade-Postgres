@@ -86,7 +86,7 @@ export class PageErrorBoundary extends Component<
           fontSize: 14,
         }}
       >
-        <div style={{ fontSize: 16, fontWeight: 600, color: '#101828' }}>
+        <div style={{ fontSize: 16, fontWeight: 'var(--font-weight-heading)', color: '#101828' }}>
           {chunkError ? '页面已更新，正在重新加载' : '页面加载失败'}
         </div>
         <div>

@@ -1,0 +1,107 @@
+/* 表单与列表工具栏分开定尺寸，避免影响编辑器画布、表格单元格和登录页。 */
+.framework-drawer-content { container: drawer-form / inline-size; }
+.framework-drawer-content .semi-form-field-main { min-width: 0; max-width: 100%; }
+.framework-drawer-content :is(.semi-form-field-label, .framework-custom-label),
+.base-settings-card .auto-config-field > label {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.framework-drawer-content .framework-switch-on { color: var(--accent-ink); }
+.framework-drawer-content .product-section-title { font-size: 15px; margin-bottom: 12px; }
+.framework-drawer-content .product-section-title::before { border-radius: 4px; }
+.framework-drawer-content .semi-form-field-extra,
+.framework-drawer-content .framework-section-desc { color: var(--muted); line-height: 1.6; }
+.field-load-error { display: inline-flex; align-items: center; gap: 6px; color: var(--semi-color-danger); }
+
+body :is(.framework-drawer-content, .auto-config-field, .semi-modal-body .semi-form-field)
+  :is(.semi-input-wrapper, .semi-select, .semi-input-textarea-wrapper, .semi-datepicker, .semi-input-number) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+body :is(.framework-drawer-content, .auto-config-field, .semi-modal-body .semi-form-field)
+  :is(.semi-input-wrapper, .semi-select, .semi-input-textarea-wrapper):not([class*='-disabled'], [class*='-error'], [class*='-warning']) {
+  background: var(--surface);
+  border: 1px solid var(--action-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px #10182806;
+}
+
+body :is(.framework-drawer-content, .auto-config-field, .semi-modal-body .semi-form-field)
+  :is(.semi-input-wrapper, .semi-select, .semi-input-textarea-wrapper):not([class*='-disabled'], [class*='-error'], [class*='-warning']):hover {
+  border-color: color-mix(in srgb, var(--muted) 60%, var(--surface));
+}
+
+body :is(.framework-drawer-content, .auto-config-field, .semi-modal-body .semi-form-field)
+  :is(.semi-input-wrapper, .semi-select, .semi-input-textarea-wrapper):not([class*='-disabled'], [class*='-error'], [class*='-warning']):is(:focus-within, .semi-select-open, .semi-input-wrapper-focus) {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+:is(.framework-drawer-content, .auto-config-field) :is(.semi-input-wrapper-default, .semi-select-default) {
+  min-height: 36px;
+}
+body .semi-select-option-list .semi-select-option-selected:not(.semi-select-option-disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+body .semi-select-option-list .semi-select-option-focused:not(.semi-select-option-disabled) {
+  box-shadow: inset 3px 0 var(--accent-ink);
+}
+body .semi-datepicker-day:not(.semi-datepicker-day-disabled):is(.semi-datepicker-day-selected, .semi-datepicker-day-selected-start, .semi-datepicker-day-selected-end) .semi-datepicker-day-main {
+  background: var(--primary);
+  color: white;
+}
+body .semi-datepicker-day-today:not(.semi-datepicker-day-disabled, .semi-datepicker-day-selected) .semi-datepicker-day-main {
+  font-weight: var(--font-weight-control);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@container drawer-form (width < 500px) {
+  .framework-drawer-content .product-form { padding-inline: 16px; }
+  .framework-drawer-content :is(.semi-form-field[x-label-pos='left'], .framework-custom-field, .framework-switch-field) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .framework-drawer-content .product-form :is(.semi-form-field-label, .framework-custom-label) {
+    width: auto !important;
+    padding: 0;
+    text-align: start;
+    justify-content: flex-start;
+  }
+  .framework-drawer-content .semi-form-field-main > :is(.semi-input-wrapper, .semi-input-number, .semi-select, .semi-datepicker) {
+    width: 100% !important;
+  }
+}
+
+body .semi-toast-wrapper .semi-toast-content {
+  max-width: min(480px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 13px 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 24px #1018281a, 0 1px 4px #1018280d;
+  font-weight: 500;
+}
+
+body .semi-toast-wrapper .semi-toast-content-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-inline: 9px;
+}
+
+body .semi-toast-wrapper .semi-toast-icon-info { color: var(--accent-ink); }
+body .semi-toast-wrapper .semi-toast-content .semi-toast-close-button { flex-shrink: 0; }
+
+/* 保持分段选项在深浅主题下都有清楚的选中态。 */
+:is(.framework-drawer-content, .auto-config-field) .semi-radioGroup-buttonRadio
+  label:has(input:checked:enabled) .semi-radio-addon-buttonRadio {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  font-weight: var(--font-weight-control);
+}

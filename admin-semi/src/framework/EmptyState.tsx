@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { IconRefresh } from '@douyinfe/semi-icons';
+import { IconAlertCircle, IconFilter, IconInbox, IconRefresh } from '@douyinfe/semi-icons';
 import { useI18n } from '../i18n';
 
 /**
@@ -24,16 +24,16 @@ export interface EmptyStateProps {
 
 export default function EmptyState({ variant = 'empty', title, description, actionLabel, onAction }: EmptyStateProps) {
   const { t } = useI18n();
+  const StateIcon = variant === 'error' ? IconAlertCircle : variant === 'filtered' ? IconFilter : IconInbox;
   const heading =
     title ??
     (variant === 'error' ? t('加载失败') : variant === 'filtered' ? t('未找到符合条件的数据') : t('暂无数据'));
   const label = actionLabel ?? (variant === 'error' ? t('重试') : variant === 'filtered' ? t('清空筛选') : undefined);
   return (
-    <div className="framework-empty">
-      <div>
-        {heading}
-        {description ? <>：{description}</> : null}
-      </div>
+    <div className={`framework-empty is-${variant}`} role="status">
+      <span className="framework-empty-symbol" aria-hidden="true"><StateIcon size="extra-large" /></span>
+      <strong>{heading}</strong>
+      {description && <div className="framework-empty-description">{description}</div>}
       {onAction && label ? (
         <Button size="small" icon={variant === 'error' ? <IconRefresh /> : undefined} onClick={onAction}>
           {label}

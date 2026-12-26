@@ -16,6 +16,9 @@ import { apiGet, apiPost, apiUpload, getToken, isDemo } from '../api';
 import { resetUserTwoFactor } from '../twoFactor';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
+import { StatusBadge } from '../framework/ListControls';
+import { formatListAmount } from '../framework/valueFormat';
+import { BadgeCheck, UserCheck, Users } from 'lucide-react';
 import TagFilter from '../framework/TagFilter';
 import type { ColumnConfig } from '../framework/types';
 import type { MemberRow } from '../types';
@@ -33,15 +36,18 @@ const { Text } = Typography;
 
 type MemberAction = 'detail' | 'tags' | 'orders' | 'account' | null;
 
-function MemberStatusSwitch({ record }: { record: MemberRow }) {
+function MemberStatusSwitch({ record, onToggle }: { record: MemberRow; onToggle: (enabled: boolean) => void }) {
   const { t } = useI18n();
   // 受控于行数据（原先 useState 只取挂载初值，翻页/筛选后行复用会回显上一行状态）
   const [checked, setChecked] = useState(record.status === 1);
+  const [pending, setPending] = useState(false);
   useEffect(() => {
     setChecked(record.status === 1);
   }, [record.userId, record.status]);
 
   const doToggle = async (next: boolean) => {
+    if (pending || next === checked) return;
+    setPending(true);
     try {
       await apiPost('/user/user/updateField', {
         id: record.userId,
@@ -49,9 +55,12 @@ function MemberStatusSwitch({ record }: { record: MemberRow }) {
         val: next ? 1 : 0,
       });
       setChecked(next);
+      onToggle(next);
       Toast.success({ content: next ? t('已启用') : t('已禁用') });
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
+    } finally {
+      setPending(false);
     }
   };
 
@@ -74,11 +83,12 @@ function MemberStatusSwitch({ record }: { record: MemberRow }) {
     await doToggle(true);
   };
 
-  return <Switch checked={checked} onChange={toggle} size="small" />;
+  return <Switch loading={pending} aria-label={t('是否启用') + ' · ' + record.username} checked={checked} onChange={toggle} size="small" />;
 }
 
 const buildColumns = (
   t: (key: string, params?: Record<string, string | number>) => string,
+  onToggle: (enabled: boolean) => void,
 ): ColumnConfig<MemberRow>[] => [
   {
     title: '客户',
@@ -89,8 +99,8 @@ const buildColumns = (
         {record.avatar ? (
           <Avatar src={record.avatar} size="small" />
         ) : (
-          <Avatar color="blue" size="small">
-            {(value || 'U').slice(0, 1).toUpperCase()}
+          <Avatar style={{ color: 'var(--accent-ink)', background: 'var(--accent-soft)' }} size="small">
+            {(record.nickname || value || 'U').slice(0, 1).toUpperCase()}
           </Avatar>
         )}
         <div>
@@ -118,10 +128,10 @@ const buildColumns = (
     width: 150,
     render: (value: string, record) => (
       <div className="member-rank-cell">
-        <Tag color="blue">{value || t('普通会员')}</Tag>
-        <Text type={record.isCompanyAuth ? 'success' : 'tertiary'} size="small">
+        <span>{value || t('普通会员')}</span>
+        <StatusBadge tone={record.isCompanyAuth ? 'positive' : 'neutral'}>
           {record.isCompanyAuth ? t('已认证') : t('未认证')}
-        </Text>
+        </StatusBadge>
       </div>
     ),
   },
@@ -131,7 +141,7 @@ const buildColumns = (
     width: 170,
     render: (value: string, record) => (
       <div className="member-asset-cell">
-        <div className="money">¥ {Number(value || 0).toLocaleString()}</div>
+        <div className="money">{formatListAmount(value)}</div>
         {Number(record.frozenBalance || 0) > 0 && (
           <Text type="tertiary" size="small">
             {t('冻结 ¥ {amount}', { amount: Number(record.frozenBalance) || 0 })}
@@ -144,12 +154,12 @@ const buildColumns = (
     ),
   },
   {
-    title: '累计消费次数 / 累计消费金额',
+    title: '累计消费金额 / 笔数',
     dataIndex: 'orderAmount',
-    width: 270,
+    width: 190,
     render: (value: string, record) => (
       <div className="member-asset-cell">
-        <div className="money">¥ {Number(value || 0).toLocaleString()}</div>
+        <div className="money">{formatListAmount(value)}</div>
         <Text type="tertiary" size="small">
           {t('{count} 笔', { count: record.orderCount ?? 0 })}
         </Text>
@@ -161,7 +171,7 @@ const buildColumns = (
     title: '是否启用',
     dataIndex: 'status',
     width: 80,
-    render: (_: unknown, record: MemberRow) => <MemberStatusSwitch record={record} />,
+    render: (_: unknown, record: MemberRow) => <MemberStatusSwitch record={record} onToggle={onToggle} />,
   },
 ];
 
@@ -381,15 +391,15 @@ export default function Members() {
     <>
       <div className="member-overview">
         <div className="member-overview-item">
-          <span>{t('客户总数')}</span>
-          <b>{summary.total}</b>
+          <span><Users size={16} aria-hidden="true" />{t('客户总数')}</span>
+          <b>{summary.total.toLocaleString()}</b>
         </div>
         <div className="member-overview-item">
-          <span>{t('当前页启用')}</span>
+          <span><UserCheck size={16} aria-hidden="true" />{t('当前页启用')}</span>
           <b>{summary.enabled}</b>
         </div>
         <div className="member-overview-item">
-          <span>{t('当前页企业认证')}</span>
+          <span><BadgeCheck size={16} aria-hidden="true" />{t('当前页企业认证')}</span>
           <b>{summary.certified}</b>
         </div>
       </div>
@@ -400,7 +410,7 @@ export default function Members() {
         rowKey="userId"
         pageSize={10}
         showEdit={false}
-        actionWidth={250}
+        actionWidth={184}
         selectable
         filterLayout="popover"
         onDataLoaded={({ total, rows }) =>
@@ -490,7 +500,9 @@ export default function Members() {
             width: 240,
           },
         ]}
-        columns={buildColumns(t)}
+        columns={buildColumns(t, (enabled) => setSummary(current => ({
+          ...current, enabled: current.enabled + (enabled ? 1 : -1),
+        })))}
         rowActions={(record) => (
           <Space spacing={2}>
             <Button theme="borderless" size="small" onClick={() => open('detail', record)}>

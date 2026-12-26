@@ -88,7 +88,7 @@
   color: var(--accent);
   filter: drop-shadow(0 7px 7px color-mix(in srgb, var(--accent) 16%, transparent));
 }
-.nt-access-form h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.4; color: var(--ink); text-align: center; outline: 0; }
+.nt-access-form h1 { margin: 0; font-size: 25px; font-weight: var(--font-weight-heading); line-height: 1.4; color: var(--ink); text-align: center; outline: 0; }
 .nt-access-sub { margin: 10px 0 24px; font-size: 14px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .nt-access-modes {
   display: grid;
@@ -115,7 +115,7 @@
   color: var(--muted); gap: 7px; padding: 8px 4px; line-height: 1.5;
   font-size: 14px; transition: color .18s;
 }
-.nt-access-modes button[aria-pressed="true"] { color: var(--action); font-weight: 600; }
+.nt-access-modes button[aria-pressed="true"] { color: var(--action); font-weight: var(--font-weight-control); }
 .nt-access-modes button:hover { color: var(--action); }
 .nt-access-fields { display: grid; gap: 18px; font-size: 14px; font-weight: 500; }
 .nt-control {
@@ -152,7 +152,7 @@
 .nt-access-primary {
   margin-top: 26px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
   border-radius: 11px; background: var(--accent); color: white; height: 47px;
-  font-size: 16px; font-weight: 600; letter-spacing: .05em;
+  font-size: 16px; font-weight: var(--font-weight-control); letter-spacing: .05em;
   box-shadow: 0 3px 8px color-mix(in srgb, var(--accent) 14%, transparent), inset 0 -1px 2px #0001;
   transition: background-color .18s, transform .16s;
 }

@@ -1,0 +1,67 @@
+.settings-form {
+  container: settings / inline-size;
+  width: 100%;
+  min-width: 0;
+}
+.settings-form .base-settings-card.semi-card,
+.settings-form .auto-config-card.semi-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  scroll-margin-top: 14px;
+}
+.settings-form .base-settings-card__title-text strong { color: var(--text); font-weight: var(--font-weight-heading); }
+.settings-form .base-settings-card__icon { color: var(--accent-ink); background: var(--accent-soft); border-radius: 8px; }
+.settings-form .base-settings-card__count { background: var(--bg); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.settings-form .base-settings-card__title-text small,
+.settings-form .auto-config-field-help { color: var(--muted); font-size: 12px; line-height: 18px; }
+.settings-form .auto-config-field > label { color: var(--text); font-size: 13px; }
+.settings-form .auto-config-control label { padding-top: 0; text-align: start; color: var(--text); }
+.settings-form .auto-config-field[data-modified] > label::after {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+}
+.settings-form .semi-radioGroup-buttonRadio { gap: 0; flex-wrap: wrap; width: fit-content; max-width: 100%; }
+.settings-form .auto-config-field { scroll-margin-block: 24px 132px; min-width: 0; }
+.settings-json-error { color: var(--semi-color-danger); margin: 4px 0; font-size: 13px; }
+.settings-loading { display: grid; min-height: 240px; place-items: center; }
+.settings-actions {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 -4px 18px #10182808;
+}
+.auto-config-card + .settings-actions { margin-top: 16px; }
+.settings-jump.semi-select { min-width: 150px; max-width: 100%; }
+.settings-changes { color: var(--accent-ink); font-size: 13px; font-weight: 500; }
+.settings-buttons { display: flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 10px; margin-inline-start: auto; }
+.settings-buttons > .semi-button:last-child { min-width: 96px; }
+@container settings (max-width: 620px) {
+  .settings-form .base-settings-card :is(.semi-card-header, .semi-card-body),
+  .settings-form .auto-config-card .semi-card-body { padding: 14px; }
+  .settings-form .semi-card-header-wrapper { flex-wrap: nowrap; gap: 8px; }
+  .settings-form .semi-card-header-wrapper-title { min-width: 0; }
+  .settings-form .semi-card-header-wrapper-extra { flex-shrink: 0; }
+  .settings-form .base-settings-card__title-text { gap: 3px; flex-direction: column; }
+  .settings-form .auto-config-field { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .settings-form .auto-config-field > label { text-align: start; padding: 0; }
+  .settings-form .auto-config-grid { grid-template-columns: minmax(0, 1fr); }
+  .settings-form .auto-config-control > * { max-width: 100%; }
+  .settings-actions { padding: 10px; gap: 8px; }
+  .settings-changes { margin-inline-start: auto; }
+  .settings-buttons { gap: 8px; }
+}

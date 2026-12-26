@@ -11,14 +11,8 @@ export interface AppearanceSettings {
   adminBgTranslucent?: number | string;
 }
 
-/**
- * 主色唯一口径（2026-12-12 双蓝收口）：蓝主题 = #1456f0，与设置页色板、
- * styles.css 后代 :root、实心按钮一致（原版/v6 同值）。soft 与 styles.css
- * 后代 --primary-soft 同步为 #f4f7ff。其它文件不得再硬编码主色色值，
- * CSS 走 var(--primary)，TSX 内联走 'var(--primary)'，地图/图表等必须
- * 传色值字符串的 API 用下方 resolvePrimaryColor() 读取。
- */
-export const PRIMARY_COLOR_HEX = '#1456f0';
+// 主题键沿用全局设置与本地缓存，色板、按钮和导航共用这一份配置。
+export const PRIMARY_COLOR_HEX = '#315ed4';
 
 /**
  * 当前主题主色的色值字符串：供地图/图表等必须传色值、不能用 CSS var()
@@ -33,13 +27,20 @@ export function resolvePrimaryColor(): string {
   }
 }
 
-export const primaryColors: Record<string, { primary: string; soft: string }> = {
-  blue: { primary: PRIMARY_COLOR_HEX, soft: '#f4f7ff' },
-  red: { primary: '#f5222d', soft: '#fff1f0' },
-  orange: { primary: '#faad14', soft: '#fff7e6' },
-  green: { primary: '#52c41a', soft: '#f6ffed' },
-  purple: { primary: '#722ed1', soft: '#f9f0ff' },
+export const primaryColors: Record<string, { label: string; primary: string; soft: string }> = {
+  blue: { label: '靛海蓝', primary: PRIMARY_COLOR_HEX, soft: '#edf2ff' },
+  green: { label: '松石绿', primary: '#08796c', soft: '#e7f6f2' },
+  purple: { label: '鸢尾紫', primary: '#7047c7', soft: '#f2edff' },
+  orange: { label: '琥珀橙', primary: '#b45309', soft: '#fff3e4' },
+  red: { label: '莓果红', primary: '#b33160', soft: '#fcebf2' },
+  graphite: { label: '石墨灰', primary: '#46576f', soft: '#edf1f6' },
 };
+
+export function getPalette(key?: string) {
+  return key && Object.prototype.hasOwnProperty.call(primaryColors, key)
+    ? primaryColors[key]
+    : primaryColors.blue;
+}
 
 const APPEARANCE_KEY = 'admin_appearance_v1';
 
@@ -90,15 +91,9 @@ export function applyAppearance(settings: AppearanceSettings) {
     document.body.removeAttribute('theme-mode');
   }
 
-  const color = primaryColors[settings.primaryColor || 'blue'] || primaryColors.blue;
+  const color = getPalette(settings.primaryColor);
   document.documentElement.style.setProperty('--primary', color.primary);
   document.documentElement.style.setProperty('--primary-soft', color.soft);
-  // Semi 组件主色 token 同步到同一色值，避免 Semi 蓝与 --primary 双轨
-  // （此前按钮靠 styles.css 硬编码 #1456f0 压 Semi 默认蓝，主题色切换时不跟随）。
-  document.documentElement.style.setProperty('--semi-color-primary', color.primary);
-  // Semi 变量定义在 body 层，html 内联会被 body 定义覆盖，故 body 同步一份
-  document.body?.style.setProperty('--semi-color-primary', color.primary);
-
   document.documentElement.dataset.layout = normalizeLayout(settings.layout);
 
   // 背景图半透明：只在浅色下生效，深色自动回落现行深色（不叠背景层）。

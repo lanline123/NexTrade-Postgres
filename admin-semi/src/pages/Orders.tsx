@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Checkbox, DatePicker, Empty, Input, Modal, Pagination, Radio, RadioGroup,
+import { Button, Checkbox, DatePicker, Empty, Input, Modal, Radio, RadioGroup,
   Select, Space, Spin, TextArea, Toast } from '@douyinfe/semi-ui';
-import { IconChevronDown, IconClose, IconDownloadStroked, IconFilterStroked, IconFlagStroked,
+import { IconChevronDown, IconDownloadStroked, IconFilterStroked, IconFlagStroked,
   IconList, IconRefresh, IconScan, IconSearch, IconUpload } from '@douyinfe/semi-icons';
 import OrderListCard, { type OrderAction } from './OrderListCard';
 import { canShip, dateParam, marks, orderNumbers, orderTabs, payTypes, type ListOrder } from './orderListModel';
@@ -12,6 +12,8 @@ import { useI18n } from '../i18n';
 import { mockOrderPage } from '../mock';
 import type { PageResult } from '../types';
 import AdminPage from '../framework/AdminPage';
+import EmptyState from '../framework/EmptyState';
+import { FilterChip, ListPager, SelectionBar, StatusFilter } from '../framework/ListControls';
 import OrderDetailModal, { DeliverModal, OrderNoteModal } from '../components/OrderDetailModal';
 import ProactiveRefundModal from '../components/ProactiveRefundModal';
 import { WriteOffModal } from '../components/OrderExtraDialogs';
@@ -90,7 +92,17 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   const [rows, setRows] = useState<ListOrder[]>(isDemo() ? mockOrderPage.records : []);
   const [total, setTotal] = useState(isDemo() ? mockOrderPage.total : 0);
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(() => {
+    const initial = new URLSearchParams(window.location.search).get('dashboardStatus');
+    return initial === '0' || initial === '1' ? initial : '';
+  });
+  // 首页待办只预选一次，避免随后从菜单进入订单页时沿用旧条件。
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('dashboardStatus')) return;
+    url.searchParams.delete('dashboardStatus');
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
   const [filters, setFilters] = useState<OrderFilters>(emptyFilters);
   const [applied, setApplied] = useState<OrderFilters>(emptyFilters);
   const [loading, setLoading] = useState(!isDemo());
@@ -340,21 +352,27 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
   const shipIds = useMemo(() => rows.filter(row => selectedIds.includes(row.orderId) && canShip(row)).map(row => row.orderId), [rows, selectedIds]);
   const batchNumbers = orderNumbers(batchSnText);
   const isVendor = localStorage.getItem('adminType') === 'vendor';
+  const selectPage = !deleted && (
+    <Checkbox checked={!!rows.length && selected.length === rows.length}
+      disabled={!rows.length || loading} indeterminate={!!selected.length && selected.length < rows.length}
+      onChange={e => setSelectedIds(e.target.checked ? rows.map(row => row.orderId) : [])}>
+      {selected.length ? t('已选 {n} 笔', { n: selected.length }) : t('全选本页')}
+    </Checkbox>
+  );
   const sortLabels = sortOptions.map(option => ({ ...option, label: t(option.label) }));
 
   return (
     <AdminPage variant="list" width="fluid">
       <div className="orders-view">
         <section className="ol-filters" aria-label={t('查询订单')}>
-          <nav className="ol-tabs" aria-label={t('订单状态')}>
-            {orderTabs.filter(tab => !isVendor || tab.key !== '-2').map(tab => {
-              const active = status === tab.key;
-              const count = active && !loading && !error ? total : counts[tab.count];
-              return <button type="button" key={tab.key} aria-pressed={active} onClick={() => {
-                setStatus(tab.key); setPage(1);
-              }}><span className="ol-tab-label" data-label={t(tab.label)}><span>{t(tab.label)}</span></span>{count != null && <span className="ol-tab-count">{Number(count).toLocaleString()}</span>}</button>;
-            })}
-          </nav>
+          <StatusFilter label={t('订单状态')} value={status}
+            options={orderTabs.filter(tab => !isVendor || tab.key !== '-2').map(tab => ({
+              value: tab.key,
+              label: t(tab.label),
+              count: status === tab.key && !loading && !error ? total : counts[tab.count],
+            }))}
+            onChange={next => { setStatus(next); setPage(1); }}
+          />
           <div className="ol-query">
             <div className="ol-search">
               <Select aria-label={t('搜索字段')} value={comboField}
@@ -403,30 +421,27 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
             </div>
           </div>}
           {(chips.length > 0 || tagCount > 0) && <div className="ol-chips">
-            {chips.map(({ key, label, text }) => <button key={key} type="button" title={text} onClick={() => {
+            {chips.map(({ key, label, text }) => <FilterChip key={key} onRemove={() => {
               const clear = (current: OrderFilters) => ({ ...current, [key]: emptyFilters[key] });
               setFilters(clear); setApplied(clear); setPage(1);
-            }}><span>{t(label)} · {text}</span><IconClose size="small" /></button>)}
-            {tagCount > 0 && <button type="button" onClick={() => {
+            }}>{t(label) + ' · ' + text}</FilterChip>)}
+            {tagCount > 0 && <FilterChip onRemove={() => {
               setAppliedMemberTagFilter(emptyMemberTagFilter); setMemberTagFilter(emptyMemberTagFilter); setPage(1);
-            }}>{t('会员标签')} · {tagCount}<IconClose size="small" /></button>}
+            }}>{t('会员标签') + ' · ' + tagCount}</FilterChip>}
             <Button size="small" theme="borderless" onClick={reset}>{t('清除筛选')}</Button>
           </div>}
         </section>
         <section className="ol-results" aria-label={t('订单列表')} aria-busy={loading}>
-          <div className={'ol-tools' + (selected.length ? ' has-selection' : '')}>
-            {!deleted && <Checkbox checked={!!rows.length && selected.length === rows.length}
-              disabled={!rows.length || loading} indeterminate={!!selected.length && selected.length < rows.length}
-              onChange={e => setSelectedIds(e.target.checked ? rows.map(row => row.orderId) : [])}>
-              {selected.length ? t('已选 {n} 笔', { n: selected.length }) : t('全选本页')}
-            </Checkbox>}
-            {selected.length ? <>
+          {selected.length ? (
+            <SelectionBar count={selected.length} summary={selectPage} onClear={() => setSelectedIds([])}>
               <Button theme="solid" disabled={!shipIds.length} title={t('仅对所选可发货的快递订单生效')} onClick={() => setBatchShipOpen(true)}>
                 {t('批量发货')} ({shipIds.length})</Button>
               <Button icon={<IconFlagStroked />} onClick={() => setBatchSignOpen(true)}>{t('添加标记')}</Button>
               <Button onClick={() => printDeliverySlips(selected, t)}>{t('打印配送单')}</Button>
-              <Button theme="borderless" onClick={() => setSelectedIds([])}>{t('取消选择')}</Button>
-            </> : <>
+            </SelectionBar>
+          ) : (
+            <div className="ol-tools">
+              {selectPage}
               <Select aria-label={t('订单排序')} className="ol-sort" value={sort} optionList={sortLabels}
                 onChange={next => { setSort(String(next)); setPage(1); }} />
               <div className="ol-utilities">
@@ -440,28 +455,24 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
                 }}>{t('导出订单')}</Button>
                 <Button type="tertiary" icon={<IconRefresh />} loading={loading} aria-label={t('刷新')} title={t('刷新')} onClick={reload} />
               </div>
-            </>}
-          </div>
+            </div>
+          )}
           <div className="ol-columns ol-headings">
             {['商品信息', '收货人 / 会员', '订单金额 / 支付', '物流 / 配送', '订单状态', '操作'].map(title => <span key={title}>{t(title)}</span>)}
           </div>
           {loading ? <div className="ol-empty"><Spin tip={t('正在加载订单')} /></div> : error ?
-            <div className="ol-empty" role="alert"><Empty title={t('加载失败')} description={error} /><Button onClick={reload}>{t('重试')}</Button></div>
-            : !rows.length ? <div className="ol-empty">
-              <Empty title={t(chips.length || tagCount ? '没有符合条件的订单' : '暂无订单')} />
-              {(chips.length > 0 || tagCount > 0) && <Button onClick={reset}>{t('清除筛选')}</Button>}
-            </div> : rows.map(row =>
+            <EmptyState variant="error" description={error} onAction={reload} />
+            : !rows.length ? (chips.length || tagCount
+              ? <EmptyState variant="filtered" title={t('没有符合条件的订单')} onAction={reset} />
+              : <EmptyState title={t('暂无订单')} />) : rows.map(row =>
               <OrderListCard key={row.orderId} row={row} deleted={deleted || row.isDel === 1}
                 selected={selectedIds.includes(row.orderId)} act={action => act(row, action)}
                 toggle={() => setSelectedIds(ids => ids.includes(row.orderId)
                   ? ids.filter(id => id !== row.orderId) : [...ids, row.orderId])} />
             )}
-          {total > 0 && !loading && <div className="ol-pager">
-            <span>{t('共 {n} 笔订单', { n: total })}</span>
-            <Pagination total={total} currentPage={page} pageSize={pageSize} showSizeChanger pageSizeOpts={[10, 20, 50, 100]}
-              onPageChange={setPage} preventPageChangeOnPageSizeChange
-              onPageSizeChange={size => { setPage(1); setPageSize(size); }} />
-          </div>}
+          {!loading && !error && <ListPager page={page} total={total} pageSize={pageSize}
+            summary={t('共 {n} 笔订单', { n: total })} onChange={setPage}
+            onSizeChange={size => { setPage(1); setPageSize(size); }} />}
         </section>
       </div>
 
