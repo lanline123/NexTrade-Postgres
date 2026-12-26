@@ -30,13 +30,14 @@ export interface ProductInfoSelectProps {
     onChange: (next: Array<Record<string, any>>) => void;
     /** 是否多选（原版四处调用均为 true）；单选时确认后真实商品只保留所选一件 */
     isMultiple?: boolean;
+    compact?: boolean;
     /** 最多可选数量，0/不传 = 不限（原版 maxSelection 默认 0） */
     maxSelection?: number;
 }
 
 const isDemoItem = (item: Record<string, any>) => !(Number(item?.productId) > 0);
 
-export default function ProductInfoSelect({ value, onChange, isMultiple = true, maxSelection = 0 }: ProductInfoSelectProps) {
+export default function ProductInfoSelect({ value, onChange, isMultiple = true, maxSelection = 0, compact = true }: ProductInfoSelectProps) {
     const { t } = useI18n();
     const list = Array.isArray(value) ? value : [];
     const [pickerVisible, setPickerVisible] = useState(false);
@@ -112,7 +113,7 @@ export default function ProductInfoSelect({ value, onChange, isMultiple = true, 
     return (
         <div>
             <fieldset className="h5-snapshot-products" disabled={busy} aria-busy={busy}>
-                <ProductPickGrid compact ids={rows.map(row => row.productId)} items={rows}
+                <ProductPickGrid compact={compact} showShop={!compact} ids={rows.map(row => row.productId)} items={rows}
                     onChange={positions => { if (!busy) onChange(positions.map(position => list[position - 1])); }}
                     onRequestPick={() => setPickerVisible(true)} />
             </fieldset>
@@ -120,6 +121,7 @@ export default function ProductInfoSelect({ value, onChange, isMultiple = true, 
                 <ProductPickerModal
                     visible
                     selectedIds={selectedIds}
+                    showShop={!compact}
                     multiple={isMultiple}
                     max={maxSelection > 0 ? maxSelection : undefined}
                     onOk={(ids, rows) => void handleOk(ids, rows as unknown as Array<Record<string, any>>)}

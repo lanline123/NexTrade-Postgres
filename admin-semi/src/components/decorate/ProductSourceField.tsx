@@ -1,7 +1,7 @@
 import { ProductGroupPickerModal } from "../../pages/decorateEditorH5/shared/ProductGroupSelect";
 import { ChoiceGroup } from "../../pages/decorateEditorH5/shared/ChoiceGroup";
 import './ProductSourceField.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Cascader, InputNumber, Select, Spin } from '@douyinfe/semi-ui';
 import { apiGet } from '../../api';
 import { useI18n } from '../../i18n';
@@ -54,11 +54,13 @@ function toCategoryPath(raw: any, tree: CategoryNode[]): number[] {
 
 /** 两端共享选品交互，外层适配各自的装修存储格式。 */
 export default function ProductSourceField({
-    value: products, onChange: set, pagedFeed = false, limitHint, excluded = [], saveSnapshots = false,
+    value: products, onChange: set, pagedFeed = false, allowGroup = pagedFeed, manualPicker, limitHint, excluded = [], saveSnapshots = false,
 }: {
     value: Record<string, any>;
     onChange: (patch: Record<string, any>) => void;
     pagedFeed?: boolean;
+    allowGroup?: boolean;
+    manualPicker?: ReactNode;
     limitHint?: string;
     excluded?: number[];
     saveSnapshots?: boolean;
@@ -135,7 +137,7 @@ export default function ProductSourceField({
             <ChoiceGroup label="商品来源" value={type}
                 options={[
                     { label: "选商品", value: 1 }, { label: "按分类", value: 2 }, { label: "按标签", value: 3 },
-                    ...(pagedFeed ? [{ label: "按分组", value: 5 }] : []), { label: "全部商品", value: 4 }
+                    ...(allowGroup ? [{ label: "按分组", value: 5 }] : []), { label: "全部商品", value: 4 }
                 ]}
                 onChange={nextType => {
                     if (nextType === type) return;
@@ -151,7 +153,7 @@ export default function ProductSourceField({
                     }
                 }}
             />
-            {type === 1 ? (
+            {type === 1 ? manualPicker ?? (
                 <>
                     <ProductPickGrid
                         ids={ids}
@@ -207,7 +209,7 @@ export default function ProductSourceField({
                     {numberRow}
                 </>
             ) : null}
-            {pagedFeed && type === 5 && <>
+            {allowGroup && type === 5 && <>
                 <button type="button" className="dec-source-group" onClick={() => setPickerVisible(true)}>
                     <span>{products.productGroupName || (products.productGroupId ? '#' + products.productGroupId : t('选择商品分组'))}</span>
                     <span>{products.productGroupId ? t('更换') : '›'}</span>

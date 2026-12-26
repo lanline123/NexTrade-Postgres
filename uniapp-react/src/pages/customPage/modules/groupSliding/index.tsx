@@ -49,38 +49,24 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
     const getProductsListData = () => {
         const seq = ++fetchSeqRef.current;
         (module.groupList || []).forEach(async (group: any, index: number) => {
-            // 逐组来源【我方新增】：productSelectType 2 按分类（标量 productCategoryId）/
-            // 3 按标签（productTag→introType）走 product/product/list 动态取数，数量
-            // productNumber 优先、未配时按该组现有快照数、无快照按演示组展示数 5；
-            // 未选分类/未选标签不发请求、该组清空。无字段或=1 走原 productList ids
-            // 拉取，旧数据行为不变（快照键 productList 与 combo/mixed 的 pruductList
-            // 并存为存量现状，不改名）。组内标签行仍按下标对齐取数结果。
-            const selectType = [2, 3].includes(Number(group.productSelectType)) ? Number(group.productSelectType) : 1;
+            // 手选商品保留原快照顺序，动态来源与编辑器使用相同的分组数量。
+            const selectType = [2, 3, 4, 5].includes(Number(group.productSelectType)) ? Number(group.productSelectType) : 1;
             const snapshot: any[] = Array.isArray(group.productList) ? group.productList : [];
+            const size = Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 5;
             try {
                 let params: Record<string, any> | null = null;
                 if (selectType === 2) {
-                    const categoryId = Number(
-                        Array.isArray(group.productCategoryId)
-                            ? group.productCategoryId[group.productCategoryId.length - 1]
-                            : group.productCategoryId
-                    );
-                    if (Number.isFinite(categoryId) && categoryId > 0) {
-                        params = {
-                            page: 1,
-                            categoryId,
-                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 5
-                        };
-                    }
+                    const categoryId = Number(Array.isArray(group.productCategoryId)
+                        ? group.productCategoryId.slice(-1)[0] : group.productCategoryId);
+                    if (Number.isFinite(categoryId) && categoryId > 0) params = { page: 1, categoryId, size };
                 } else if (selectType === 3) {
                     const introType = String(group.productTag ?? "").trim();
-                    if (introType) {
-                        params = {
-                            page: 1,
-                            introType,
-                            size: Number(group.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 5
-                        };
-                    }
+                    if (introType) params = { page: 1, introType, size };
+                } else if (selectType === 4) {
+                    params = { page: 1, size };
+                } else if (selectType === 5) {
+                    const productGroupId = Number(group.productGroupId);
+                    if (Number.isSafeInteger(productGroupId) && productGroupId > 0) params = { page: 1, productGroupId, size };
                 } else if (snapshot.length > 0) {
                     const ids = snapshot.map((item: any) => item.productId);
                     params = { ids: ids.join(","), size: ids.length };
@@ -113,7 +99,7 @@ export default function GroupSliding({ module, shopId = -1 }: Props) {
                     (group: any) =>
                         `${group.productSelectType ?? ""}:${group.productCategoryId ?? ""}:${group.productTag ?? ""}:${
                             group.productNumber ?? ""
-                        }:${(group.productList || []).map((item: any) => item.productId).join(",")}`
+                        }:${group.productGroupId ?? ""}:${(group.productList || []).map((item: any) => item.productId).join(",")}`
                 )
                 .join("|"),
         [module.groupList]

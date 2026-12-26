@@ -5,11 +5,8 @@
  * 大标题 titleSize/600 + 副标题）、商品白底盒内逐行商品（图宽/高 = productPicRatio%，
  * 前三名次徽标 ranking 图 20px，商品名 14px/18px 行高钳制，标签行，价格 + 划线价 + 购买按钮）。
  * 商品直接用各组 productList 快照渲染（原版 productId=0 演示项走 getDemoList 同口径）。
- * 逐组来源【我方新增】：productSelectType=2 按分类/3 按标签的组经 useDecorateProductList
- * 逐组取数（未选分类/未选标签不发请求、该组为空）；无字段或=1 仍快照直渲、不发请求，
+ * 手选商品读取快照，分类、标签、全部商品和商品分组走公共商品列表查询。
  * 旧数据行为不变。动态组不叠加演示快照，组内标签行仍按下标对齐取数结果。
- * 注：原版 Preview 中商品名颜色写死 rgb(51,51,51)、价格粗细写死 700（未消费 moduleColor.productNameColor
- * 与 productPrice_weight/_size），此处以源码为准；名次徽标为原版 3 张 OSS 图。
  */
 import { useMemo } from "react";
 import { cssText, imageFormat, productImage } from "../../../shared/format";
@@ -38,7 +35,7 @@ function SlideGroupCard({
     picRadiusStyle: string;
     formatLabel: (label: string) => string[];
 }) {
-    const selectType = [2, 3].includes(Number(group?.productSelectType)) ? Number(group.productSelectType) : 1;
+    const selectType = [2, 3, 4, 5].includes(Number(group?.productSelectType)) ? Number(group.productSelectType) : 1;
     const snapshot: any[] = Array.isArray(group?.productList) ? group.productList : [];
     // 数量：productNumber 优先，未配时按该组现有快照数、无快照按演示组展示数 5（与 Settings 播种同口径）
     const productNumber = Number(group?.productNumber) > 0 ? Number(group.productNumber) : snapshot.length || 5;
@@ -49,6 +46,7 @@ function SlideGroupCard({
                   productSelectType: selectType,
                   productCategoryId: group?.productCategoryId,
                   productTag: group?.productTag,
+                  productGroupId: group?.productGroupId,
                   productNumber
               }
     );
@@ -122,7 +120,7 @@ function SlideGroupCard({
                                         <div className="price-origin-icon">
                                             <div className="price-icon">
                                                 {Number(module.showProductPrice) === 1 ? (
-                                                    <div className="price" style={{ color: moduleColor.productPriceColor, fontWeight: 700 }}>
+                                                    <div className="price" style={{ color: moduleColor.productPriceColor, fontWeight: module.productPrice_weight || 700, fontSize: (module.productPrice_size || 14) + "px" }}>
                                                         ￥{item.productPrice}
                                                     </div>
                                                 ) : null}
