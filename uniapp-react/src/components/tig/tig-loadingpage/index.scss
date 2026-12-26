@@ -1,6 +1,7 @@
 .tig-loading-page {
     position: fixed;
     inset: 0;
+    bottom: var(--visible-tabbar-height, 0px);
     z-index: 9999;
     display: flex;
     align-items: center;

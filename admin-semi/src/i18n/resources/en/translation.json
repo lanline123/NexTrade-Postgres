@@ -1,4 +1,7 @@
 {
+  "H5 展示间隔": "H5 display interval",
+  "展示间隔请填写非负整数": "Enter a non-negative whole number for the display interval.",
+  "同一浏览器内按账号计次，游客单独计次。填 0 每次进入首页都展示。": "Counted per account in this browser, with a separate count for guests. Enter 0 to show on every home page visit.",
   "今日概览": "Today’s overview",
   "经营趋势": "Business trends",
   "上一周期": "Previous period",

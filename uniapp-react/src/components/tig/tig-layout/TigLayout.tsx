@@ -91,11 +91,12 @@ const TigLayout = forwardRef<TigLayoutRef, Props>(function TigLayout(
             ...themeStyle,
             ...nutuiThemeVars(themeStyle),
             "--tabbar-height": floating ? `calc(${tabbarHeightNum}px + max(${safeBottom}px, env(safe-area-inset-bottom, 0px)))` : `${tabbarHeightNum}px`,
+            "--visible-tabbar-height": currentActiveValue > -1 ? "var(--tabbar-height)" : "0px",
             "--safe-bottom": `${safeBottom}px`,
             "--safe-top": `${height}px`,
             "--nav-height": rpxToStyleLength(navHeight)
         } as Record<string, string | number>;
-    }, [themeStyle, floating, tabbarHeightNum, safeBottom, height, navHeight]);
+    }, [themeStyle, currentActiveValue, floating, tabbarHeightNum, safeBottom, height, navHeight]);
 
     // H5：未显式传 title 时跟随店铺名（对应旧 watch immediate）
     useEffect(() => {

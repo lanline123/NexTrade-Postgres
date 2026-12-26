@@ -18,7 +18,7 @@ import ico3h from "@/static/images/common/ico_3h.png";
 import ico4h from "@/static/images/common/ico_4h.png";
 
 const TABBAR_HEIGHT_RPX = 120;
-const FLOATING_HEIGHT_RPX = 144;
+const FLOATING_HEIGHT_RPX = 136;
 
 const builtInIcons: Record<string, [string, string]> = {
     "/pages/index/index": [ico1, ico1h],
@@ -36,7 +36,7 @@ function navAppearance(source: Record<string, unknown>) {
     return {
         floating,
         aiAvatar: floating && typeof source.aiAvatar === "string" ? source.aiAvatar : "",
-        tabbarHeightNum: floating ? Math.max(66, Math.min(84, rpxToDevicePx(FLOATING_HEIGHT_RPX))) : rpxToDevicePx(TABBAR_HEIGHT_RPX)
+        tabbarHeightNum: floating ? Math.max(64, Math.min(80, rpxToDevicePx(FLOATING_HEIGHT_RPX))) : rpxToDevicePx(TABBAR_HEIGHT_RPX)
     };
 }
 

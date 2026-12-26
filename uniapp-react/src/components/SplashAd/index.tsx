@@ -3,6 +3,8 @@ import { CoverView, Image, Video, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { chooseSplash, type SplashConfig, type SplashItem } from "../../../../shared/splash-ad/model";
 import { useConfigStore } from "@/store/config";
+import { useUserStore } from "@/store/user";
+import { splashFrequency } from "./frequency";
 import { redirect } from "@/utils";
 import { imageFormat, urlFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
@@ -53,6 +55,17 @@ interface Props {
 }
 
 export default function SplashAd({ config, onClose }: Props) {
+    const [frequency] = useState(() => {
+        const { token, userInfo } = useUserStore.getState();
+        return splashFrequency(config.h5IntervalHours, token ? userInfo?.userId : undefined);
+    });
+    const [blocked] = useState(() => frequency?.blocked());
+    if (blocked) return null;
+    return <SplashMedia config={config} onClose={onClose} onShown={frequency?.record} />;
+}
+
+function SplashMedia({ config, onClose, onShown }: Props & { onShown?: () => void }) {
+    const counted = useRef(false);
     const [ad, setAd] = useState(() => selectAd(config));
     const [ready, setReady] = useState(false);
     const [logoFailed, setLogoFailed] = useState(false);
@@ -87,6 +100,10 @@ export default function SplashAd({ config, onClose }: Props) {
             const watchdog = setTimeout(failed, 3000);
             return () => clearTimeout(watchdog);
         }
+        if (!counted.current) {
+            counted.current = true;
+            onShown?.();
+        }
         if (ad) {
             lastShown = ad.url;
             try { Taro.setStorageSync(historyKey, ad.url); } catch { /* keep in memory */ }
@@ -99,7 +116,7 @@ export default function SplashAd({ config, onClose }: Props) {
             else setSeconds(left);
         }, 250);
         return () => clearInterval(timer);
-    }, [ad, ready, source, config.maxWaitTime, close, failed]);
+    }, [ad, ready, source, config.maxWaitTime, close, failed, onShown]);
 
     const open = () => {
         if (!ready || !url || closed.current) return;
@@ -124,7 +141,7 @@ export default function SplashAd({ config, onClose }: Props) {
                 {video ? (
                     <Video key={media} className="splash-media" src={media} objectFit="cover" autoplay muted
                         controls={false} showCenterPlayBtn={false} showPlayBtn={false} showFullscreenBtn={false}
-                        enableProgressGesture={false} onPlay={() => setReady(true)} onLoadedMetaData={() => setReady(true)}
+                        enableProgressGesture={false} onPlay={() => setReady(true)} onLoadedMetaData={() => weapp && setReady(true)}
                         onEnded={close} onError={failed} onClick={open}>
                         {weapp && <CoverView className={skipClass} onClick={e => { e.stopPropagation(); close(); }}>{skip}</CoverView>}
                         {weapp && cta && <CoverView className="splash-go" onClick={e => { e.stopPropagation(); open(); }}>

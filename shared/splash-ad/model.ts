@@ -22,6 +22,7 @@ export interface SplashItem {
 export interface SplashConfig {
     state: number;
     maxWaitTime: number;
+    h5IntervalHours: number;
     logoUrl: string;
     defaultImg: string;
     ads: SplashItem[];
@@ -65,11 +66,13 @@ export function splashConfig(raw: unknown): SplashConfig {
     }
     const data = record(raw);
     const seconds = Number(data.maxWaitTime);
+    const hours = Number(data.h5IntervalHours ?? 5);
     const video = Number(data.materialType) === 1;
     const oldUrl = mediaUrl(video ? data.materialVideo : data.materialImg);
     return {
         state: Number(data.state) === 1 ? 1 : 0,
         maxWaitTime: Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 5,
+        h5IntervalHours: Number.isSafeInteger(hours) && hours >= 0 ? hours : 5,
         logoUrl: mediaUrl(data.logoUrl),
         defaultImg: mediaUrl(data.defaultImg),
         ads: Array.isArray(data.ads) ? data.ads.map(splashItem) : oldUrl ? [

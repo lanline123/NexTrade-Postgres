@@ -103,7 +103,7 @@ it("仅 H5 按配置开启 AI 悬浮栏，旧配置恢复经典尺寸并清空�
         vi.mocked(getMobileNav).mockResolvedValueOnce({ data: JSON.stringify(config) } as any);
         await load();
         expect(useTabbarStore.getState()).toMatchObject({
-            floating: true, aiAvatar: "bot.png", tabbarHeightNum: 72,
+            floating: true, aiAvatar: "bot.png", tabbarHeightNum: 68,
             tabbarListDefault: [{ link: { path: "base", link: "cart" }, image: "cart.png", activeImage: "cart.png" }]
         });
         vi.mocked(getMobileNav).mockResolvedValueOnce({ navList } as any);

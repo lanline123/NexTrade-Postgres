@@ -98,6 +98,9 @@ export function MobileSplashAd() {
   };
   const save = async () => {
     if (saving || loading || error) return;
+    if (!Number.isSafeInteger(config.h5IntervalHours) || config.h5IntervalHours < 0) {
+      return Toast.error(t('展示间隔请填写非负整数'));
+    }
     if (config.state) {
       if (!Number.isSafeInteger(maxWaitTime) || maxWaitTime < 1) return Toast.error(t('请输入大于0的整数'));
       if (!enabled.length && !defaultImg) return Toast.error(t('请启用至少一条推荐素材或上传默认图'));
@@ -287,6 +290,13 @@ export function MobileSplashAd() {
                 <InputNumber min={1} precision={0} value={maxWaitTime} style={{ width: 84 }}
                   onChange={value => patch({ maxWaitTime: Number(value) })} />
                 <span>{t('秒')}</span>
+              </div>
+              <div className="sa-line">
+                <span>{t('H5 展示间隔')}</span>
+                <InputNumber aria-label={t('H5 展示间隔')} min={0} precision={0} value={config.h5IntervalHours} style={{ width: 84 }}
+                  onChange={value => patch({ h5IntervalHours: Number(value) })} />
+                <span>{t('小时')}</span>
+                <small>{t('同一浏览器内按账号计次，游客单独计次。填 0 每次进入首页都展示。')}</small>
               </div>
             </div>
             <details>
