@@ -4109,7 +4109,6 @@ body {
 .page-heading {
   margin-bottom: 12px;
 }
-.submenu-section-arrow { display: none !important; }
 
 /* 跨境版顶部栏：功能搜索 / 消息中心 / 授权信息 */
 .topbar-menu-search {
@@ -4117,27 +4116,11 @@ body {
   width: 360px;
   max-width: 38vw;
 }
-.topbar-menu-search .semi-input-wrapper {
-  border-radius: 6px;
-  background: #fff;
-}
 .topbar-menu-search__panel {
   position: absolute;
-  top: 42px;
   left: 0;
-  right: 0;
   z-index: 120;
-  background: #fff;
-  border: 1px solid #e5e6eb;
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  overflow: hidden;
-}
-.topbar-menu-search__title {
-  padding: 8px 12px;
-  font-size: 12px;
-  color: var(--text-tertiary);
-  background: #fafbfc;
+  border: 1px solid var(--border);
 }
 .topbar-menu-search__state {
   padding: 20px;
@@ -4146,18 +4129,12 @@ body {
 .topbar-menu-search__item {
   display: block;
   width: 100%;
-  padding: 9px 12px;
   border: 0;
   background: transparent;
-  text-align: left;
-  font-size: 14px;
-  color: #1f2329;
+  text-align: start;
   cursor: pointer;
 }
-.topbar-menu-search__item:hover {
-  background: #f2f5ff;
-  color: var(--primary);
-}
+
 .topbar-text-btn {
   color: #4e5969 !important;
   font-size: 14px !important;
@@ -8460,21 +8437,7 @@ body:not([theme-mode='dark']) .licensed-card {
   box-shadow: 0 1px 3px rgba(31, 45, 80, 0.03), 0 12px 32px -12px rgba(31, 45, 80, 0.07);
 }
 /* 功能检索三级直达（页面/页签/设置项分组 + 键盘激活态 + 锚点闪烁） */
-.topbar-menu-search__panel {
-  max-height: min(560px, 70vh);
-  overflow-y: auto;
-  min-width: 420px;
-}
-.topbar-menu-search__group-title {
-  padding: 8px 12px 4px;
-  font-size: 12px;
-  color: var(--text-tertiary);
-  background: #fafbfc;
-}
-.topbar-menu-search__item.is-active {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
+.topbar-menu-search__group-title { font-size: 12px; }
 .topbar-menu-search__item-title {
   display: block;
   font-size: 14px;
@@ -8904,7 +8867,7 @@ body[theme-mode='dark'] .submenu-flyout-title {
 body[theme-mode='dark'] .app-shell.layout-default .submenu-item-child.is-active,
 body[theme-mode='dark'] .submenu-flyout .submenu-item-child.is-active {
   background: transparent;
-  color: #79b8ff;
+  color: var(--accent-ink);
 }
 
 body[theme-mode='dark'] .submenu-collapse-btn:hover {

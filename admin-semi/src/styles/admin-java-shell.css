@@ -153,12 +153,12 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-icon {
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item:hover {
-  background: var(--bg);
+  background: transparent;
   color: var(--primary);
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item.is-active {
-  background: var(--accent-soft);
+  background: transparent;
   color: var(--primary);
   font-weight: var(--font-weight-control);
 }
@@ -207,18 +207,18 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child
   box-sizing: border-box;
   border-radius: 4px;
   background: transparent;
-  color: var(--muted);
+  color: #8a8c99;
   font-size: 14px;
   font-weight: 400;
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child:hover {
-  background: var(--bg);
+  background: transparent;
   color: var(--primary);
 }
 
 html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-item-child.is-active {
-  background: var(--accent-soft);
+  background: transparent;
   color: var(--primary);
   font-weight: var(--font-weight-control);
 }
@@ -462,19 +462,17 @@ html body:not([theme-mode='dark']) .app-shell.layout-default .submenu-flyout .su
     line-height: 26px;
   }
 }
-/* 导航状态与内容操作共用主题，保留菜单的折叠与拖动布局。 */
-.app-shell .rail-item.is-active {
-  color: var(--accent-ink);
-  background: var(--surface);
-  box-shadow: inset 3px 0 var(--primary), 0 2px 6px #1018280a;
-}
-
 body[theme-mode='dark'] .app-shell .rail-item:is(:hover, .is-active) .rail-label {
   color: inherit;
 }
 
 .app-shell .topbar :is(.topbar-icon-btn, .topbar-account-btn):hover,
-body[theme-mode='dark'] .app-shell :is(.rail-item, .submenu-item):is(:hover, .is-active) {
+body[theme-mode='dark'] .app-shell .rail-item:is(:hover, .is-active) {
   background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+body[theme-mode='dark'] .app-shell .submenu-item:is(:hover, .is-active) {
+  background: transparent;
   color: var(--accent-ink);
 }

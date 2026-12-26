@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
@@ -614,9 +615,9 @@ export default function ListPage<T extends Record<string, any>>({
 
         <div ref={tableWrapRef} className="framework-results" aria-busy={loading}>
           <Table
-            loading={loading}
+            loading={loading && rows.length > 0}
             empty={
-              loading ? undefined : loadError ? (
+              loading ? <LoadingSkeleton /> : loadError ? (
                 <EmptyState variant="error" description={loadError} onAction={() => setReloadKey((key) => key + 1)} />
               ) : activeEntries.length > 0 ? (
                 <EmptyState variant="filtered" onAction={reset} />

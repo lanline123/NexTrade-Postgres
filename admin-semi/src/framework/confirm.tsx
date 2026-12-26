@@ -22,6 +22,8 @@ export interface ConfirmActionOptions {
 
 export function confirmAction({ title, content, okText, cancelText, danger, onOk, onCancel }: ConfirmActionOptions) {
   Modal.confirm({
+    className: danger ? 'admin-confirm is-danger' : 'admin-confirm',
+    width: 'min(420px, calc(100vw - 32px))',
     title,
     content,
     ...(okText ? { okText } : {}),

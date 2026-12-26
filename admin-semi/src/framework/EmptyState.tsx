@@ -28,14 +28,15 @@ export default function EmptyState({ variant = 'empty', title, description, acti
   const heading =
     title ??
     (variant === 'error' ? t('加载失败') : variant === 'filtered' ? t('未找到符合条件的数据') : t('暂无数据'));
+  const detail = description ?? (variant === 'filtered' ? t('请调整搜索词或筛选条件后再试。') : undefined);
   const label = actionLabel ?? (variant === 'error' ? t('重试') : variant === 'filtered' ? t('清空筛选') : undefined);
   return (
     <div className={`framework-empty is-${variant}`} role="status">
       <span className="framework-empty-symbol" aria-hidden="true"><StateIcon size="extra-large" /></span>
       <strong>{heading}</strong>
-      {description && <div className="framework-empty-description">{description}</div>}
+      {detail && <div className="framework-empty-description">{detail}</div>}
       {onAction && label ? (
-        <Button size="small" icon={variant === 'error' ? <IconRefresh /> : undefined} onClick={onAction}>
+        <Button type="primary" theme="light" icon={variant === 'error' ? <IconRefresh /> : undefined} onClick={onAction}>
           {label}
         </Button>
       ) : null}

@@ -51,7 +51,7 @@
   min-width: 0;
 }
 .ol-search:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); }
-.ol-query > .semi-select, .ol-query > .semi-datepicker .semi-input-wrapper {
+.ol-query > .semi-select {
   border: 1px solid var(--action-border);
   border-radius: 7px;
   background: var(--surface);
@@ -166,7 +166,6 @@
 .ol-notes span + span { border-left: 1px solid var(--ol-line); padding-left: 12px; }
 .ol-batch-summary { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 body[theme-mode="dark"] .orders-view { --ol-muted: var(--semi-color-text-2); --ol-line: var(--semi-color-border); }
-.ol-empty { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 300px; }
 
 @container orderList (max-width: 1060px) {
   .ol-query { grid-template-columns: minmax(330px, 1fr) minmax(235px, .7fr); }

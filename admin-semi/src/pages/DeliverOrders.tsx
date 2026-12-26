@@ -1,3 +1,4 @@
+import DateRangeFilter from '../framework/DateRangeFilter';
 import { printDeliverySlips } from './printDeliverySlips';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -6,7 +7,6 @@ import {
   Button,
   Card,
   Checkbox,
-  DatePicker,
   Input,
   Modal,
   Radio,
@@ -659,10 +659,9 @@ export default function DeliverOrders({
             onChange={(next) => setFilters((c) => ({ ...c, mark: next }))}
             style={{ width: 130 }}
           />
-          <DatePicker
-            type="dateRange"
-            value={dateRange as never}
-            onChange={(next) => setFilters((c) => ({ ...c, addTime: (next as string[]) || [] }))}
+          <DateRangeFilter
+            value={dateRange}
+            onChange={(next) => setFilters((c) => ({ ...c, addTime: next }))}
             style={{ width: 260 }}
           />
           <Button theme="solid" type="primary" icon={<IconSearch />} onClick={search}>

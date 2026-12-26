@@ -40,3 +40,10 @@ export function formatListAmount(value: unknown): string {
   if (value == null || value === '' || !Number.isFinite(Number(value))) return '—';
   return '¥' + groupedAmount.format(Number(value));
 }
+
+/** 日期筛选参数按本地日历格式化，避免转成 UTC 后跨天。 */
+export function dateParam(value: unknown): string {
+  if (typeof value === 'string') return value.slice(0, 10);
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return '';
+  return [value.getFullYear(), value.getMonth() + 1, value.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}

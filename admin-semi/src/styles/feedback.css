@@ -1,0 +1,156 @@
+/* 确认弹窗专用，表单、媒体预览和全屏编辑器保留各自布局。 */
+body .admin-confirm .semi-modal-content {
+  border-radius: 16px;
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: 0 18px 54px #10182829;
+  max-height: calc(100dvh - 32px);
+}
+.admin-confirm .semi-modal-header { margin: 22px 0 10px; align-items: center; }
+.admin-confirm .semi-modal-title { font-size: 17px; color: var(--text); line-height: 26px; }
+.admin-confirm .semi-modal-icon-wrapper { width: 34px; flex: none; }
+.admin-confirm .semi-modal-confirm-icon {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  padding: 7px;
+  border-radius: 10px;
+  font-size: 20px;
+}
+.admin-confirm.is-danger .semi-modal-confirm-icon { background: var(--semi-color-danger-light-default); }
+.admin-confirm .semi-modal-body { min-height: 0; overflow: auto; color: var(--muted); line-height: 1.65; overflow-wrap: anywhere; }
+.admin-confirm .semi-modal-body.semi-modal-withIcon { margin-inline-start: 46px; }
+.admin-confirm .semi-modal-footer { margin: 22px 0 20px; display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; }
+.admin-confirm .semi-modal-footer > :not(.semi-button) { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; }
+.admin-confirm .semi-modal-footer .semi-button { margin: 0; }
+body .semi-modal-header .semi-modal-close { border-radius: 8px; }
+body .semi-modal-header .semi-modal-close:focus-visible { outline: 2px solid var(--accent-ink); }
+@media (max-width: 480px) {
+  .admin-confirm .semi-modal-content { padding-inline: 16px; }
+  .admin-confirm .semi-modal-body.semi-modal-withIcon { margin-inline-start: 0; }
+}
+
+body .semi-dropdown-wrapper,
+body .semi-popover-wrapper:has(.semi-select-option-list-wrapper, .admin-range-panel),
+body .semi-popover-wrapper.admin-range-panel {
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px #1018281c, 0 0 0 1px var(--border);
+}
+body .semi-dropdown-menu { padding: 5px; font-family: var(--font-family-base); }
+body .semi-dropdown-menu .semi-dropdown-item { border-radius: 7px; padding-block: 9px; }
+body .semi-dropdown-item:not(.semi-dropdown-item-disabled, .semi-dropdown-item-danger):is(:hover, :focus-visible, .semi-dropdown-item-hover, .semi-dropdown-item-active) {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+body .semi-dropdown-item.semi-dropdown-item-danger:not(.semi-dropdown-item-disabled):is(:hover, :focus-visible) {
+  background: var(--semi-color-danger-light-default);
+}
+body .semi-dropdown-item:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+body .semi-select-option-list-wrapper { padding-block: 5px; }
+body .semi-select-option-list .semi-select-option { border-radius: 6px; margin-inline: 4px; width: auto; }
+body .semi-select-option-list .semi-select-option:not(.semi-select-option-disabled):hover { background: var(--accent-soft); }
+
+body .admin-date-range { max-width: 100%; }
+body .admin-date-range .semi-datepicker-range-input {
+  background: var(--surface);
+  border: 1px solid var(--action-border);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+body .admin-date-range .semi-datepicker-range-input:focus-within {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+body .admin-date-range .semi-datepicker-range-input-wrapper { min-width: 0; border: 0; }
+body .admin-date-range .semi-datepicker-range-input-wrapper-active { background: var(--accent-soft); }
+body .admin-date-range .semi-datepicker-range-input-wrapper .semi-input-wrapper {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.admin-range-panel .semi-datepicker-quick-control-top-range-content {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 12px 16px;
+}
+.admin-range-panel .semi-datepicker-quick-control-top-range-content-item { max-width: none; min-height: 30px; border-radius: 6px; }
+body .admin-range-panel .semi-datepicker-quick-control-top-range-content-item-ellipsis { color: var(--accent-ink); }
+body .admin-range-panel .semi-datepicker-day-today:not(.semi-datepicker-day-selected, .semi-datepicker-day-selected-start, .semi-datepicker-day-selected-end) .semi-datepicker-day-main { color: var(--accent-ink); }
+.admin-range-panel .semi-datepicker-navigation { font-family: var(--font-family-base); }
+.admin-range-panel .semi-datepicker-day-inrange:not(.semi-datepicker-day-disabled) .semi-datepicker-day-main {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+@media (max-width: 620px) {
+  .admin-range-panel .semi-datepicker-month-grid[x-type=dateRange] {
+    flex-direction: column;
+    max-height: min(62dvh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .admin-range-panel .semi-datepicker-month-grid > div { flex-shrink: 0; }
+  .admin-range-panel .semi-datepicker-month-grid-right { border-top: 1px solid var(--border); }
+  .admin-range-panel .semi-datepicker-quick-control-top-range-content {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px;
+    gap: 6px;
+  }
+}
+
+.framework-empty.is-filtered .framework-empty-description { margin-top: -6px; color: var(--muted); }
+.framework-empty .semi-button { margin-top: 2px; border-radius: 8px; }
+.framework-empty .framework-empty-symbol { border-radius: 15px; }
+.framework-empty.is-error .framework-empty-description { max-height: 8em; overflow: auto; text-align: start; }
+.gp-grid-wrap .framework-empty { padding: 24px 8px; }
+
+.admin-skeleton { display: grid; min-width: 0; width: 100%; container: skeleton / inline-size; }
+.admin-skeleton-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.5fr 1fr .8fr 1fr;
+  gap: 8%;
+  min-height: 48px;
+  padding: 8px 12px;
+}
+.admin-skeleton-row + .admin-skeleton-row { border-top: 1px solid var(--border); }
+.admin-skeleton-row i {
+  display: block;
+  height: 11px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text) 8%, var(--surface));
+}
+.admin-skeleton-row i:nth-child(3) { width: 70%; }
+.admin-skeleton-row:nth-child(even) i:first-child { width: 78%; }
+.admin-skeleton[data-layout=orders] { gap: 12px; }
+.admin-skeleton[data-layout=orders] .admin-skeleton-row {
+  min-height: 112px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding-inline: 20px;
+}
+.admin-skeleton[data-layout=tasks] .admin-skeleton-row { grid-template-columns: 28px 1fr 32px; min-height: 54px; }
+.admin-skeleton[data-layout=tasks] i:first-child { height: 28px; }
+.admin-skeleton[data-layout=metrics] { grid-template-columns: 1.16fr repeat(3, minmax(0, 1fr)); gap: 12px; }
+.admin-skeleton[data-layout=metrics] .admin-skeleton-row {
+  grid-template-columns: 1fr;
+  padding: 18px;
+  min-height: 134px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.admin-skeleton[data-layout=metrics] i:nth-child(2) { width: 60%; height: 26px; }
+@container panel-overview (width < 960px) {
+  .admin-skeleton[data-layout=metrics] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container panel-overview (width < 360px) {
+  .admin-skeleton[data-layout=metrics] { grid-template-columns: 1fr; }
+}
+@container skeleton (width < 440px) {
+  .admin-skeleton-row:has(i:nth-child(4)) { grid-template-columns: 1.5fr 1fr .8fr; }
+  .admin-skeleton-row i:nth-child(4) { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin-skeleton-row i { animation: admin-loading 1.4s ease-in-out infinite alternate; }
+  @keyframes admin-loading { from { opacity: .48; } to { opacity: 1; } }
+}

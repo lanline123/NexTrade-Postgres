@@ -60,12 +60,6 @@ export function canShip(row: ListOrder) {
     && !isPickup(row) && row.shippingTypeId !== 3 && !row.isDel;
 }
 
-export function dateParam(value: unknown): string {
-  if (typeof value === 'string') return value.slice(0, 10);
-  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return '';
-  return [value.getFullYear(), value.getMonth() + 1, value.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-}
-
 export function orderNumbers(text: string) {
   return [...new Set(text.split(/[,，、;；\n\r\t]+/).map(s => s.trim()).filter(Boolean))];
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Empty, Input, Spin } from '@douyinfe/semi-ui';
-import { IconSearch } from '@douyinfe/semi-icons';
+import { Spin } from '@douyinfe/semi-ui';
+import { IconClose, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
 import type { NavGroup } from '../config/adminMenu';
 import { useI18n } from '../i18n';
@@ -56,18 +56,28 @@ export default function MenuSearch({
   groups: NavGroup[];
   onNavigate: (page: string, params?: Record<string, string>) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [keyword, setKeyword] = useState('');
   const [loading, setLoading] = useState(false);
   const [visible, setVisible] = useState(false);
   const [remote, setRemote] = useState<MenuSearchResult[]>([]);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const timer = useRef<number | null>(null);
-  const blurTimer = useRef<number | null>(null);
+  const [activeId, setActiveId] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const composingRef = useRef(false);
 
-  const catalog = useMemo(() => buildSearchCatalog(groups), [groups]);
+  const catalog = useMemo(() => {
+    const entries = buildSearchCatalog(groups);
+    if (locale === 'zh-CN') return entries;
+    return entries.map(item => ({
+      ...item, keywords: [...item.keywords, t(item.title), ...item.trail.map(part => t(part))],
+    }));
+  }, [groups, locale, t]);
+  const shortcuts = useMemo(() => ['dashboard', 'products', 'orders', 'members', 'globalSetting']
+    .map(page => catalog.find(item => item.id === 'page:' + page))
+    .filter((item): item is SearchResultItem => !!item), [catalog]);
   const grouped = useMemo(() => searchCatalog(catalog, keyword), [catalog, keyword]);
 
   // 后端 searchMenu 补隐藏页：本地目录已有的页面不重复出
@@ -98,66 +108,65 @@ export default function MenuSearch({
     return items;
   }, [remote, grouped.page, catalog]);
 
+  const query = keyword.trim();
   const flat = useMemo(
-    () => [...grouped.page, ...remoteItems, ...grouped.tab, ...grouped.setting],
-    [grouped, remoteItems],
+    () => query ? [...grouped.page, ...remoteItems, ...grouped.tab, ...grouped.setting] : shortcuts,
+    [query, grouped, remoteItems, shortcuts],
   );
+  const activeIndex = Math.max(0, flat.findIndex(item => item.id === activeId));
   const hasResults = flat.length > 0;
 
   useEffect(() => {
-    setActiveIndex(0);
-  }, [keyword, flat.length]);
-
-  // Ctrl+K / Cmd+K 唤起（我方增量，v6 无全局快捷键）
-  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        const input = rootRef.current?.querySelector<HTMLInputElement>('input');
-        input?.focus();
-        input?.select();
-        if (keyword.trim()) setVisible(true);
-      }
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || event.isComposing) return;
+      const overlays = document.querySelectorAll('dialog[open], .semi-modal-wrap, .semi-sidesheet-wrapper');
+      if (Array.from(overlays).some(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      setVisible(true);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [keyword]);
+  }, []);
 
   useEffect(() => {
-    return () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-      if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
-    };
-  }, []);
+    if (!visible || !query) return;
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await apiGet<MenuSearchResult[]>('/panel/panel/searchMenu', { keyword: query });
+        if (active) setRemote(Array.isArray(result) ? result : []);
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 220);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [query, visible, retry]);
 
   const search = (value: string) => {
     setKeyword(value);
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    if (!value.trim()) {
-      setVisible(false);
-      setRemote([]);
-      return;
-    }
     setVisible(true);
-    timer.current = window.setTimeout(async () => {
-      setLoading(true);
-      try {
-        const result = await apiGet<MenuSearchResult[]>('/panel/panel/searchMenu', {
-          keyword: value.trim(),
-        });
-        setRemote(Array.isArray(result) ? result : []);
-      } catch {
-        setRemote([]);
-      } finally {
-        setLoading(false);
-      }
-    }, 220);
+    if (value.trim() === query) return;
+    setRemote([]);
+    setActiveId('');
+    setFailed(false);
+    setLoading(!!value.trim());
+    rootRef.current?.querySelector('.topbar-menu-search__results')?.scrollTo(0, 0);
   };
 
   const pick = (item: SearchResultItem) => {
     setVisible(false);
     setKeyword('');
     setRemote([]);
+    setActiveId('');
+    setLoading(false);
+    setFailed(false);
+    inputRef.current?.blur();
     const params: Record<string, string> = {};
     if (item.tab) params[SEARCH_TAB_PARAM] = item.tab;
     if (item.anchor) params[SEARCH_ANCHOR_PARAM] = item.anchor;
@@ -166,20 +175,20 @@ export default function MenuSearch({
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (composingRef.current) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (composingRef.current || event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setVisible(false);
+      inputRef.current?.blur();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!hasResults) return;
       event.preventDefault();
-      setVisible(true);
-      setActiveIndex((prev) => {
-        const delta = event.key === 'ArrowDown' ? 1 : -1;
-        return (prev + delta + flat.length) % flat.length;
-      });
-    } else if (event.key === 'Enter') {
-      const item = flat[activeIndex] || flat[0];
-      if (item) pick(item);
-    } else if (event.key === 'Escape') {
-      setVisible(false);
+      const next = (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length;
+      setActiveId(flat[next].id);
+      rootRef.current?.querySelector('#menu-hit-' + next)?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter' && visible && hasResults) {
+      event.preventDefault();
+      pick(flat[activeIndex]);
     }
   };
 
@@ -194,18 +203,23 @@ export default function MenuSearch({
         <div className="topbar-menu-search__group-title">{t(title)}</div>
         {items.map((item) => {
           const index = flat.indexOf(item);
+          const trail = item.trail.slice(0, item.trail[item.trail.length - 1] === item.title ? -1 : undefined);
           return (
             <button
               type="button"
               key={item.id}
+              id={'menu-hit-' + index}
+              role="option"
+              tabIndex={-1}
+              aria-selected={index === activeIndex}
               className={`topbar-menu-search__item${index === activeIndex ? ' is-active' : ''}`}
-              onMouseEnter={() => setActiveIndex(index)}
-              onMouseDown={() => pick(item)}
+              onMouseMove={() => setActiveId(item.id)}
+              onClick={() => pick(item)}
             >
               <span className="topbar-menu-search__item-title">{t(item.title)}</span>
-              <span className="topbar-menu-search__item-trail">
-                {item.trail.map((seg) => t(seg)).join(' / ')}
-              </span>
+              {!!trail.length && <span className="topbar-menu-search__item-trail">
+                {trail.map((seg) => t(seg)).join(' / ')}
+              </span>}
             </button>
           );
         })}
@@ -214,41 +228,44 @@ export default function MenuSearch({
   };
 
   return (
-    <div className="topbar-menu-search" ref={rootRef}>
-      <Input
-        prefix={<IconSearch />}
-        value={keyword}
-        placeholder={t('在这里查找功能，一键直达')}
-        onChange={search}
-        onKeyDown={onKeyDown}
-        onCompositionStart={() => {
-          composingRef.current = true;
-        }}
-        onCompositionEnd={() => {
-          composingRef.current = false;
-        }}
-        onFocus={() => {
-          if (keyword.trim()) setVisible(true);
-        }}
-        onBlur={() => {
-          blurTimer.current = window.setTimeout(() => setVisible(false), 160);
-        }}
-      />
+    <div className="topbar-menu-search" ref={rootRef} data-open={visible || undefined}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setVisible(false); }}>
+      <div className="nav-search-input" onClick={event => {
+        if (!(event.target as Element).closest('button')) inputRef.current?.focus();
+      }}>
+        <IconSearch aria-hidden="true" />
+        <input ref={inputRef} type="text" role="combobox" autoComplete="off"
+          aria-label={t('搜索功能')} aria-autocomplete="list" aria-expanded={visible}
+          aria-controls={visible ? 'menu-hits' : undefined}
+          aria-activedescendant={visible && hasResults ? 'menu-hit-' + activeIndex : undefined}
+          placeholder={t('搜索页面、页签或设置项')} value={keyword}
+          onChange={event => search(event.target.value)} onKeyDown={onKeyDown}
+          onCompositionStart={() => { composingRef.current = true; }}
+          onCompositionEnd={() => { composingRef.current = false; }}
+          onFocus={() => setVisible(true)} onClick={() => setVisible(true)} />
+        {keyword ? <button type="button" aria-label={t('清空')} onMouseDown={e => e.preventDefault()}
+          onClick={() => { search(''); inputRef.current?.focus(); }}><IconClose /></button>
+          : <kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>}
+        {visible && <button className="nav-search-dismiss" type="button" onMouseDown={e => e.preventDefault()}
+          onClick={() => { setVisible(false); inputRef.current?.blur(); }}>{t('取消')}</button>}
+      </div>
       {visible && (
-        <div className="topbar-menu-search__panel" onMouseDown={(event) => event.preventDefault()}>
-          {hasResults ? (
-            <>
+        <div className="topbar-menu-search__panel" onMouseDown={event => event.preventDefault()}>
+          <div className="topbar-menu-search__results" id="menu-hits" role="listbox" aria-label={t('搜索功能')}>
+            {!query ? renderGroup('page', '快捷入口', shortcuts) : <>
               {renderGroup('page', GROUP_TITLES[0].title, [...grouped.page, ...remoteItems])}
               {renderGroup('tab', GROUP_TITLES[1].title, grouped.tab)}
               {renderGroup('setting', GROUP_TITLES[2].title, grouped.setting)}
-            </>
-          ) : loading ? (
-            <div className="topbar-menu-search__state">
-              <Spin size="small" />
-            </div>
-          ) : (
-            <Empty description={t('没有找到相关功能')} style={{ padding: 16 }} />
-          )}
+            </>}
+            {!hasResults && !loading && !failed && <div className="topbar-menu-search__state">{t('没有找到相关功能')}</div>}
+          </div>
+          {failed && <div className="nav-search-failure" role="status">{t('在线搜索失败')}
+            <button type="button" onClick={() => { setRetry(n => n + 1); inputRef.current?.focus(); }}>{t('重试')}</button>
+          </div>}
+          <div className="nav-search-help">
+            {loading && <Spin size="small" />}
+            <span>↑ ↓ {t('选择')}</span><span>Enter {t('打开')}</span><span>Esc {t('关闭')}</span>
+          </div>
         </div>
       )}
     </div>

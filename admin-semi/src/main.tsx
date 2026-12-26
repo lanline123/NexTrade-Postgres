@@ -10,6 +10,7 @@ import './styles/admin-java-shell.css';
 import './styles/actions.css';
 import './styles/forms.css';
 import './styles/typography.css';
+import './styles/feedback.css';
 import App from './App';
 import { I18nProvider } from './i18n';
 import { applyAppearance, getStoredAppearance } from './theme';

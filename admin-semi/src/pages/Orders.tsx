@@ -1,10 +1,13 @@
+import LoadingSkeleton from '../framework/LoadingSkeleton';
+import DateRangeFilter from '../framework/DateRangeFilter';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Checkbox, DatePicker, Empty, Input, Modal, Radio, RadioGroup,
   Select, Space, Spin, TextArea, Toast } from '@douyinfe/semi-ui';
 import { IconChevronDown, IconDownloadStroked, IconFilterStroked, IconFlagStroked,
   IconList, IconRefresh, IconScan, IconSearch, IconUpload } from '@douyinfe/semi-icons';
 import OrderListCard, { type OrderAction } from './OrderListCard';
-import { canShip, dateParam, marks, orderNumbers, orderTabs, payTypes, type ListOrder } from './orderListModel';
+import { dateParam } from '../framework/valueFormat';
+import { canShip, marks, orderNumbers, orderTabs, payTypes, type ListOrder } from './orderListModel';
 import { printDeliverySlips } from './printDeliverySlips';
 import { apiGet, apiPost, isDemo } from '../api';
 import { getRefData } from '../refData';
@@ -80,12 +83,6 @@ const sortOptions = [
   { label: '订单金额从高到低', value: 'totalAmount-desc' },
   { label: '订单金额从低到高', value: 'totalAmount-asc' },
 ];
-
-function daysAgo(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return date;
-}
 
 export default function Orders({ onNavigate }: { onNavigate?: (page: string) => void } = {}) {
   const { t } = useI18n();
@@ -384,16 +381,8 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
               <Button icon={<IconList />} theme="borderless" type="tertiary" title={t('批量订单号')} aria-label={t('批量订单号')}
                 onClick={() => { setBatchSnText(filters.keyword); setBatchSnOpen(true); }}>{t('批量')}</Button>
             </div>
-            <DatePicker className="ol-range" type="dateRange" placeholder={[t('下单开始日期'), t('结束日期')]}
-              presets={[
-                { text: t('今天'), start: () => daysAgo(0), end: () => daysAgo(0) },
-                { text: t('昨天'), start: () => daysAgo(1), end: () => daysAgo(1) },
-                { text: t('近 7 天'), start: () => daysAgo(6), end: () => daysAgo(0) },
-                { text: t('近 30 天'), start: () => daysAgo(29), end: () => daysAgo(0) },
-              ]}
-              value={filters.addTime} onChange={value => setFilters(current => ({
-                ...current, addTime: Array.isArray(value) ? value.map(dateParam).filter(Boolean) : [],
-              }))} />
+            <DateRangeFilter className="ol-range" value={filters.addTime}
+              onChange={addTime => setFilters(current => ({ ...current, addTime }))} />
             {filterSelect('payStatus')}
             <div className="ol-query-buttons">
               <Button theme="solid" icon={<IconSearch />} onClick={search}>{t('搜索')}</Button>
@@ -460,7 +449,7 @@ export default function Orders({ onNavigate }: { onNavigate?: (page: string) => 
           <div className="ol-columns ol-headings">
             {['商品信息', '收货人 / 会员', '订单金额 / 支付', '物流 / 配送', '订单状态', '操作'].map(title => <span key={title}>{t(title)}</span>)}
           </div>
-          {loading ? <div className="ol-empty"><Spin tip={t('正在加载订单')} /></div> : error ?
+          {loading ? <LoadingSkeleton layout="orders" rows={3} /> : error ?
             <EmptyState variant="error" description={error} onAction={reload} />
             : !rows.length ? (chips.length || tagCount
               ? <EmptyState variant="filtered" title={t('没有符合条件的订单')} onAction={reset} />

@@ -1,8 +1,8 @@
+import DateRangeFilter from '../framework/DateRangeFilter';
 import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
-  DatePicker,
   Input,
   Select,
   Space,
@@ -232,11 +232,9 @@ export default function OrderExport() {
             onChange={(next) => setFilters((c) => ({ ...c, mobile: next }))}
             style={{ width: 150 }}
           />
-          <DatePicker
-            type="dateRange"
-            value={[filters.addStartTime, filters.addEndTime] as never}
-            onChange={(next) => {
-              const range = (next as string[]) || [];
+          <DateRangeFilter
+            value={[filters.addStartTime, filters.addEndTime]}
+            onChange={(range) => {
               setFilters((c) => ({ ...c, addStartTime: range[0] || '', addEndTime: range[1] || '' }));
             }}
             style={{ width: 260 }}

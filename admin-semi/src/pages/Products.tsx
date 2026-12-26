@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../framework/LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import {
   Avatar,
@@ -571,9 +572,9 @@ export default function Products() {
         </SelectionBar>
         <div className="framework-results" ref={resultsRef} aria-busy={loading}>
           <Table
-            loading={loading}
+            loading={loading && rows.length > 0}
             scroll={{ x: 1180 }}
-            empty={loading ? undefined : loadError ? (
+            empty={loading ? <LoadingSkeleton /> : loadError ? (
               <EmptyState variant="error" description={loadError} onAction={() => setReloadKey(key => key + 1)} />
             ) : appliedKeyword || urlProductIds.length || status ? (
               <EmptyState variant="filtered" onAction={reset} />

@@ -36,6 +36,7 @@ import { consumeSearchAnchorFromUrl } from '../search/navigation';
 import type { MsgAccountKind } from '../components/AdminMessageCenter';
 import LicensedBadge from '../components/LicensedBadge';
 import PageTabs from './PageTabs';
+import './navigation.css';
 
 // 首屏治理（2026-12-10）：消息中心面板、店铺选择弹窗、语音播报（含首页引导条）
 // 改 React.lazy 按需加载，不再进入口首屏静态图。消息中心点铃铛打开时才需要
@@ -68,7 +69,7 @@ function ApprovalPill({ count }: { count: number }) {
  * 「素材中心」标题——.page-heading 行只承载标题本身，整行不渲染；其余页面不受影响。
  * 后续若有页面同需隐藏标题，往本集合加 key 即可，不要另起判定。
  */
-const HIDE_PAGE_TITLE_PAGES = new Set<string>(['materialCenter', 'mobileSplashAdManage', 'mobileSplashAdManage2']);
+const HIDE_PAGE_TITLE_PAGES = new Set<string>(['dashboard', 'materialCenter', 'mobileSplashAdManage', 'mobileSplashAdManage2']);
 
 // v3：恢复用户原有的完整定制菜单树（原 19 组，2026-12-16 订单/商品并入商城后 17 组），新版 Java 新增项只做增量并入；重置上一版误删入口产生的临时顺序。
 const NAV_ORDER_KEY = 'admin_nav_order_v3';
@@ -143,7 +144,22 @@ interface AdminLayoutProps {
 
 export default function AdminLayout({ page, layout = 'default', logo, mallUrl: mallUrlProp, onPageChange, onLogout, children }: AdminLayoutProps) {
   const { locale, setLocale, t } = useI18n();
-  const [collapsed, setCollapsed] = useState<boolean>(loadSidebarCollapsed);
+  const [desktopCollapsed, setCollapsed] = useState<boolean>(loadSidebarCollapsed);
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1100px)').matches);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [browseGroup, setBrowseGroup] = useState('');
+  const menuDialog = useRef<HTMLDialogElement>(null);
+  const collapsed = !compact && desktopCollapsed;
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1100px)');
+    const resize = () => {
+      setCompact(media.matches);
+      setMenuOpen(false);
+      setBrowseGroup('');
+    };
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
   /** 对齐 Java pageTopMenu：内容区下滚超过 10px 后顶栏才渐显 header-bg.png。 */
   const [isScrolled, setIsScrolled] = useState(false);
   /** 二级分组展开态（S-E）：缺省全展开（保持现行可见性），箭头钮切换收起/展开 */
@@ -160,6 +176,14 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
 
   const toggleCollapsed = () => {
     setHoverFlyout(null);
+    if (compact) {
+      if (menuDialog.current?.open) menuDialog.current.close();
+      else {
+        menuDialog.current?.showModal();
+        setMenuOpen(true);
+      }
+      return;
+    }
     setCollapsed((value) => {
       try {
         localStorage.setItem(SIDEBAR_COLLAPSED_KEY, value ? '0' : '1');
@@ -175,6 +199,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
    * 菜单点击在新标签打开全屏 IM 会话页，不在后台框架内切换。
    */
   const openPage = (key: PageKey, params?: Record<string, string>) => {
+    menuDialog.current?.close();
     if (key === 'customerService0' || key === 'imWorkbench') {
       window.open(`${window.location.origin}/admin/?page=imWorkbench`, '_blank');
       return;
@@ -261,7 +286,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
     const observer = new ResizeObserver(apply);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [collapsed, locale]);
+  }, [collapsed, locale, compact]);
 
   /**
    * 未读兜底轮询（本项目的补充，原版没有）。
@@ -448,6 +473,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
         : 'platform';
 
   const activeGroup =
+    (compact && browseGroup && groups.find(group => group.key === browseGroup)) ||
     groups.find((group) =>
       group.items.some(
         (item) => item.key === page || item.children?.some((child) => child.key === page),
@@ -476,12 +502,16 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
     });
     return () => window.cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeGroup.key, page]);
+  }, [activeGroup.key, page, menuOpen, collapsed]);
 
   const activeParent = activeGroup.items.find(
     (item) => item.key === page || item.children?.some((child) => child.key === page),
   );
-  const hasThirdLevel = Boolean(activeParent?.children?.length);
+  useEffect(() => {
+    if (!activeParent?.children?.length) return;
+    setCollapsedSections(previous => previous[activeParent.key]
+      ? { ...previous, [activeParent.key]: false } : previous);
+  }, [activeParent, page, menuOpen]);
 
   const mallUrl = mallUrlProp || resolveMallUrl();
   /**
@@ -556,8 +586,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
     openPage(key as PageKey);
   };
 
-  return (
-    <div className={`app-shell layout-${layout === 'top' || layout === 'mix' ? layout : 'default'} ${collapsed ? 'is-collapsed' : ''}`}>
+  const sidebar = (
       <aside className="sidebar">
         <div
           className={`brand ${collapsed ? 'brand-collapsed' : ''}`}
@@ -613,6 +642,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       draggingKey === group.key ? 'is-dragging' : ''
                     }`}
                     aria-current={active ? 'true' : undefined}
+                    aria-label={t(group.label)}
                     data-group-key={group.key}
                     onMouseEnter={(event) => {
                       if (!collapsed) return;
@@ -623,7 +653,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       if (collapsed) setHoverFlyout(null);
                     }}
                     onPointerDown={(event) => {
-                      if (event.button !== 0) return;
+                      if (compact || event.button !== 0) return;
                       suppressClickRef.current = false;
                       event.currentTarget.setPointerCapture?.(event.pointerId);
                       if (pressTimer.current) window.clearTimeout(pressTimer.current);
@@ -669,6 +699,11 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                       setDraggingKey(null);
                     }}
                     onClick={() => {
+                      if (compact) {
+                        setBrowseGroup(group.key);
+                        if (submenuListRef.current) submenuListRef.current.scrollTop = 0;
+                        return;
+                      }
                       if (suppressClickRef.current) return;
                       // 旧版一级菜单点击按 resolveAccessibleRedirect 落到分组内
                       // 第一个可用页面（跳过 meta.blank 的新标签入口），客服组
@@ -726,13 +761,11 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                     <div className="submenu-section" key={item.key}>
                       <div
                         className="submenu-section-title is-clickable"
-                        title={`${t('点击进入')} ${t(item.label)}`}
-                        onClick={() => {
-                          const target = item.children?.[0]?.key || item.key;
-                          openPage(target);
-                        }}
                       >
-                        <span
+                        <button
+                          type="button"
+                          title={`${t('点击进入')} ${t(item.label)}`}
+                          onClick={() => openPage(item.children?.[0]?.key || item.key)}
                           className="submenu-section-label"
                           style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
                         >
@@ -746,7 +779,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                           {item.children?.some((child) => child.key === 'enquiryManage') && (
                             <ApprovalPill count={inquiryCount} />
                           )}
-                        </span>
+                        </button>
                         {/* 展开箭头（S-E）：点箭头只切换展开/收起，不触发分组行直达；
                             展开态箭头旋转 90° 朝下，照 v6 展开旋转口径 */}
                         <button
@@ -754,7 +787,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                           className={`submenu-section-arrow-btn ${
                             collapsedSections[item.key] ? '' : 'is-expanded'
                           }`}
-                          aria-label={collapsedSections[item.key] ? t('展开') : t('收起')}
+                          aria-label={(collapsedSections[item.key] ? t('展开') : t('收起')) + ' ' + t(item.label)}
                           aria-expanded={!collapsedSections[item.key]}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -774,6 +807,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                           className={`submenu-item submenu-item-child ${
                             page === child.key ? 'is-active' : ''
                           }`}
+                          aria-current={page === child.key ? 'page' : undefined}
                           onClick={() => openPage(child.key)}
                           key={child.key}
                           title={t(child.label)}
@@ -790,6 +824,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                     <button
                       type="button"
                       className={`submenu-item submenu-item-leaf ${page === item.key ? 'is-active' : ''}`}
+                      aria-current={page === item.key ? 'page' : undefined}
                       onClick={() => openPage(item.key)}
                       key={item.key}
                       title={t(item.label)}
@@ -806,6 +841,17 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
 
         {/* 原版 v6 左侧固定栏底部无「帮助与文档」模块（pageLeftMenu 底部仅 80px 空隔），对齐摘除 */}
       </aside>
+  );
+
+  return (
+    <div className={`app-shell layout-${layout === 'top' || layout === 'mix' ? layout : 'default'} ${collapsed ? 'is-collapsed' : ''}`}>
+      {compact ? (
+        <dialog ref={menuDialog} className="nav-dialog" aria-label={t('导航菜单')}
+          onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+          onClose={() => { setMenuOpen(false); setBrowseGroup(''); }}>
+          {sidebar}
+        </dialog>
+      ) : sidebar}
 
       {/* 收起态悬停子菜单浮层（S-E，照 v6 收起图标栏悬停弹出子菜单）：
           渲染在 aside 外，避免 .sidebar overflow:hidden / 半透明 backdrop-filter
@@ -884,25 +930,24 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
 
       <div className="main-shell">
         <header className={`topbar${isScrolled ? ' is-scrolled' : ''}`}>
-          <div
+          <button
+            type="button"
             className="topbar-brand"
-            role="button"
-            tabIndex={0}
-            aria-label="返回首页"
+            aria-label={t('返回首页')}
             onClick={() => onPageChange('dashboard')}
           >
             <img
               src={logo || `${import.meta.env.BASE_URL}admin-assets/admin-light-logo.jpeg`}
               alt="万物新生"
             />
-          </div>
+          </button>
           <div className="topbar-left">
             <Button
               icon={<AdminGlyph name="menu" />}
               theme="borderless"
               className="collapse-btn"
-              aria-label={collapsed ? t('展开菜单') : t('收起菜单')}
-              aria-expanded={!collapsed}
+              aria-label={compact || collapsed ? t('展开菜单') : t('收起菜单')}
+              aria-expanded={compact ? menuOpen : !collapsed}
               onClick={toggleCollapsed}
             />
             <MenuSearch groups={visibleNavGroups} onNavigate={(next, params) => openPage(next as PageKey, params)} />
@@ -984,7 +1029,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
               render={
                 <Dropdown.Menu>
                   {translatedLocales().map((item) => (
-                    <Dropdown.Item key={item.code} onClick={() => void setLocale(item.code)}>
+                    <Dropdown.Item key={item.code} active={locale === item.code} onClick={() => void setLocale(item.code)}>
                       {item.nativeLabel}
                     </Dropdown.Item>
                   ))}
@@ -1027,9 +1072,9 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 </Dropdown.Menu>
               }
             >
-              <div className="account topbar-account-btn" title={`admin · ${t('平台管理员')}`}>
+              <button type="button" aria-label={t('管理账号')} className="account topbar-account-btn" title={`admin · ${t('平台管理员')}`}>
                 <Avatar color="blue" size="small">管</Avatar>
-              </div>
+              </button>
             </Dropdown>
           </div>
         </header>

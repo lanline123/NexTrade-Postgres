@@ -1,5 +1,5 @@
-import { House, X, GripVertical } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
+import { House, X, GripVertical, ChevronDown, Ellipsis } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { pageTitles } from '../config/adminMenu';
 import { useI18n } from '../i18n';
 import type { PageKey } from './AdminLayout';
@@ -84,6 +84,8 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
   const [drag, setDragState] = useState<{ from: number; to: number } | null>(null);
   const dragRef = useRef<{ from: number; to: number } | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
 
   const setDrag = (value: { from: number; to: number } | null) => {
@@ -94,34 +96,32 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
   const titleOf = (key: string) => t(pageTitles[key] || key);
 
   const scrollToTab = (key: string) => {
-    requestAnimationFrame(() => {
-      let attempts = 0;
-      const ensureVisible = () => {
-        const wrapper = wrapperRef.current;
-        const tabEl = tabRefs.current.get(key);
-        if (!wrapper || !tabEl) {
-          if (attempts++ < 10) requestAnimationFrame(ensureVisible);
-          return;
-        }
-        const tabRect = tabEl.getBoundingClientRect();
-        const wrapperRect = wrapper.getBoundingClientRect();
-        const leftOverflow = tabRect.left - wrapperRect.left - EDGE_GAP;
-        const rightOverflow = tabRect.right - wrapperRect.right + EDGE_GAP;
-        if (leftOverflow < 0) wrapper.scrollLeft += leftOverflow;
-        else if (rightOverflow > 0) wrapper.scrollLeft += rightOverflow;
-        if (attempts++ < 10 && (leftOverflow < 0 || rightOverflow > 0)) requestAnimationFrame(ensureVisible);
-      };
-      requestAnimationFrame(ensureVisible);
-    });
+    const wrapper = wrapperRef.current;
+    const tab = tabRefs.current.get(key);
+    if (!wrapper || !tab) return;
+    const bounds = wrapper.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    const gap = Math.max(0, Math.min(EDGE_GAP, (bounds.width - rect.width) / 2));
+    if (rect.left < bounds.left) wrapper.scrollLeft += rect.left - bounds.left - gap;
+    else if (rect.right > bounds.right) wrapper.scrollLeft += rect.right - bounds.right + gap;
   };
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const observer = new ResizeObserver(() => scrollToTab(page));
+    observer.observe(wrapper);
+    if (wrapper.firstElementChild) observer.observe(wrapper.firstElementChild);
+    return () => observer.disconnect();
+  }, [page]);
 
   // 页面切换 / 同页查询参数变化（AdminLayout openPage 会派发 popstate）都同步到当前标签。
   useEffect(() => {
     const sync = () => setTabs((prev) => upsertTab(prev, page, window.location.search));
     sync();
-    scrollToTab(page);
+    const frame = requestAnimationFrame(() => scrollToTab(page));
     window.addEventListener('popstate', sync);
-    return () => window.removeEventListener('popstate', sync);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('popstate', sync); };
   }, [page]);
 
   useEffect(() => {
@@ -135,13 +135,24 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
   // 右键菜单：点击外部、Esc、页面滚动/缩放时关闭。
   useEffect(() => {
     if (!contextMenu) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
     const dismiss = (event: Event) => {
       const target = event.target as Element | null;
-      if (target && typeof target.closest === 'function' && target.closest('.admin-tabs-context-menu')) return;
+      if (target && typeof target.closest === 'function' && target.closest('.admin-tabs-context-menu, .admin-tabs-more')) return;
       setContextMenu(null);
     };
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setContextMenu(null);
+      if (event.key === 'Escape') {
+        setContextMenu(null);
+        moreRef.current?.focus({ preventScroll: true });
+      }
+      if (event.key === 'Tab') setContextMenu(null);
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      const buttons = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+      if (!buttons.length) return;
+      event.preventDefault();
+      const index = buttons.findIndex(button => button === document.activeElement);
+      buttons[(index + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length].focus();
     };
     const onResize = () => setContextMenu(null);
     window.addEventListener('pointerdown', dismiss, true);
@@ -170,7 +181,7 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
     onPageChange(tab.key);
   };
 
-  const handleClose = (event: MouseEvent, tab: AdminPageTab) => {
+  const handleClose = (event: MouseEvent | KeyboardEvent, tab: AdminPageTab) => {
     event.stopPropagation();
     if (!tab.closable) return;
     setContextMenu(null);
@@ -178,6 +189,8 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
     if (index === -1) return;
     const remaining = tabs.filter((item) => item.key !== tab.key);
     setTabs(remaining);
+    const focusKey = tab.key === page ? (remaining[index] || remaining[index - 1]).key : page;
+    tabRefs.current.get(focusKey)?.querySelector<HTMLElement>('.admin-tab-content')?.focus({ preventScroll: true });
     if (tab.key === page) {
       const next = remaining[index] || remaining[index - 1];
       if (next) activateTab(next);
@@ -202,6 +215,8 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
     setTabs(remaining);
     setContextMenu(null);
     if (!remaining.some((item) => item.key === page)) activateTab(tab);
+    tabRefs.current.get(remaining.some(item => item.key === page) ? page : tab.key)
+      ?.querySelector<HTMLElement>('.admin-tab-content')?.focus({ preventScroll: true });
   };
 
   /** 重新加载指定标签：直接整页导航到该标签最后一次地址。 */
@@ -268,22 +283,29 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
     setDrag(null);
   };
 
-  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
+  useEffect(() => {
     const wrapper = wrapperRef.current;
-    if (!wrapper || wrapper.scrollWidth <= wrapper.clientWidth) return;
-    event.preventDefault();
-    wrapper.scrollLeft += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-  };
+    if (!wrapper) return;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      const previous = wrapper.scrollLeft;
+      wrapper.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+      if (previous !== wrapper.scrollLeft) event.preventDefault();
+    };
+    wrapper.addEventListener('wheel', wheel, { passive: false });
+    return () => wrapper.removeEventListener('wheel', wheel);
+  }, []);
 
   const openContextMenu = (event: MouseEvent, key: string) => {
     event.preventDefault();
     event.stopPropagation();
+    const trigger = event.currentTarget === moreRef.current ? event.currentTarget.getBoundingClientRect() : null;
     const menuWidth = 176;
     const menuHeight = 176;
     setContextMenu({
       key,
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8)),
+      x: Math.max(8, Math.min(trigger ? trigger.right - menuWidth : event.clientX, window.innerWidth - menuWidth - 8)),
+      y: Math.max(8, Math.min(trigger ? trigger.bottom + 6 : event.clientY, window.innerHeight - menuHeight - 8)),
     });
   };
 
@@ -291,13 +313,23 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
 
   return (
     <div className="admin-page-tabs" aria-label={t('页面标签')}>
-      <div ref={wrapperRef} className="admin-tabs-wrapper" onWheel={handleWheel} onScroll={() => setContextMenu(null)}>
-        <div className="admin-tabs-container" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
+      <div ref={wrapperRef} className="admin-tabs-wrapper" onScroll={() => setContextMenu(null)}>
+        <div className="admin-tabs-container" role="tablist" aria-label={t('页面标签')} onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
           {previewTabs.map((tab, index) => {
             const active = page === tab.key;
             const label = titleOf(tab.key);
             const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-              if (event.key === 'Enter' || event.key === ' ') {
+              const target = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+                : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+                : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+              if (target >= 0) {
+                event.preventDefault();
+                tabRefs.current.get(tabs[target].key)?.querySelector<HTMLElement>('.admin-tab-content')?.focus();
+                scrollToTab(tabs[target].key);
+              } else if (event.key === 'Delete' && tab.closable) {
+                event.preventDefault();
+                handleClose(event, tab);
+              } else if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 activateTab(tab);
               }
@@ -320,7 +352,7 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
                   className="admin-tab-content"
                   role="tab"
                   aria-selected={active}
-                  tabIndex={0}
+                  tabIndex={active ? 0 : -1}
                   title={label}
                   onClick={() => activateTab(tab)}
                   onKeyDown={onTabKeyDown}
@@ -333,10 +365,12 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
                     </span>
                   )}
                   <span className="admin-tab-title">{label}</span>
+                </div>
                   {tab.closable ? (
                     <button
                       type="button"
                       className="admin-tab-close"
+                      tabIndex={-1}
                       title={t('关闭')}
                       aria-label={`${t('关闭')} ${label}`}
                       onClick={(event) => handleClose(event, tab)}
@@ -344,15 +378,32 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
                       <X size={12} strokeWidth={1.8} aria-hidden="true" />
                     </button>
                   ) : null}
-                </div>
               </div>
             );
           })}
         </div>
       </div>
+      {tabs.length > 1 && (
+        <div className="admin-tabs-tools">
+          <label className="admin-tabs-jump" title={t('切换已打开的页面')}>
+            {tabs.length}<ChevronDown size={14} aria-hidden="true" />
+            <select value={page} aria-label={t('切换已打开的页面')} onChange={event => {
+              const tab = tabs.find(item => item.key === event.target.value);
+              if (tab) activateTab(tab);
+            }}>
+              {tabs.map(tab => <option key={tab.key} value={tab.key}>{titleOf(tab.key)}</option>)}
+            </select>
+          </label>
+          <button type="button" ref={moreRef} className="admin-tabs-more" title={t('标签操作')}
+            aria-label={t('标签操作')} aria-haspopup="menu" aria-expanded={!!contextMenu}
+            onClick={event => contextMenu ? setContextMenu(null) : openContextMenu(event, page)}>
+            <Ellipsis size={17} />
+          </button>
+        </div>
+      )}
       {contextMenu && menuTab ? (
-        <div className="admin-tabs-context-menu" role="menu" style={{ left: contextMenu.x, top: contextMenu.y }}>
-          <button type="button" role="menuitem" onClick={() => closeTabs('other', menuTab)}>{t('关闭其他')}</button>
+        <div ref={menuRef} className="admin-tabs-context-menu" role="menu" style={{ left: contextMenu.x, top: contextMenu.y }}>
+          <button type="button" role="menuitem" disabled={!canCloseLeft(menuTab.key) && !canCloseRight(menuTab.key)} onClick={() => closeTabs('other', menuTab)}>{t('关闭其他')}</button>
           <button type="button" role="menuitem" disabled={!canCloseLeft(menuTab.key)} onClick={() => closeTabs('left', menuTab)}>{t('关闭到左侧')}</button>
           <button type="button" role="menuitem" disabled={!canCloseRight(menuTab.key)} onClick={() => closeTabs('right', menuTab)}>{t('关闭到右侧')}</button>
           <button type="button" role="menuitem" onClick={() => refreshTab(menuTab)}>{t('刷新当前页')}</button>

@@ -97,6 +97,7 @@ interface OrderDetailModalProps {
   orderId?: number;
   onCancel: () => void;
   onChanged: () => void;
+  closeOnEsc?: boolean;
 }
 
 const statusColor: Record<string, string> = {
@@ -107,7 +108,7 @@ const statusColor: Record<string, string> = {
   已取消: 'grey',
 };
 
-export default function OrderDetailModal({ visible, orderId, onCancel, onChanged }: OrderDetailModalProps) {
+export default function OrderDetailModal({ visible, orderId, onCancel, onChanged, closeOnEsc = false }: OrderDetailModalProps) {
   const { t } = useI18n();
   const [detail, setDetail] = useState<OrderDetail | null>(null);
   const [logistics, setLogistics] = useState<LogisticsOption[]>([]);
@@ -177,6 +178,8 @@ export default function OrderDetailModal({ visible, orderId, onCancel, onChanged
     <>
       <SideSheet
         title={t('订单详情')}
+        closeOnEsc={closeOnEsc && ![deliverOpen, noteOpen, moneyOpen, cancelOpen, consigneeOpen, shippingOpen,
+          productOpen, subOrderOpen, logOpen, payLogOpen, traceOpen, proactiveOpen, offlineConfirmOpen, moreOpen, parcelOpen].some(Boolean)}
         visible={visible}
         onCancel={onCancel}
         width="min(900px, 100vw)"
