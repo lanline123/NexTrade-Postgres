@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Input, InputNumber, Popconfirm, Spin, Switch, Toast } from '@douyinfe/semi-ui';
-import { IconGallery, IconPlus, IconVideo, IconRefresh } from '@douyinfe/semi-icons';
+import { IconGallery, IconPlus, IconVideo, IconRefresh, IconTick, IconChevronLeft, IconChevronRight, IconPlayCircle } from '@douyinfe/semi-icons';
 import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import GalleryPickerModal from '../components/GalleryPickerModal';
 import { LinkField } from '../components/LinkPicker';
 import { splashConfig, splashItem, splashPayload, type SplashItem, type SplashConfig } from '../../../shared/splash-ad/model';
+import SplashSource, { defaultSplashLimits, splashLimits } from './SplashSource';
 import './mobile-splash.css';
 
 type Picker = { target: 'add' | 'replace' | 'logoUrl' | 'defaultImg'; type: SplashItem['type'] };
@@ -22,14 +23,21 @@ export function MobileSplashAd() {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [picker, setPicker] = useState<Picker>();
+  const strip = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [showDefault, setShowDefault] = useState(false);
   const [failed, setFailed] = useState('');
   const [remaining, setRemaining] = useState<number>();
   const [playId, setPlayId] = useState(0);
   const [extra, setExtra] = useState<Record<string, unknown>>({});
-  const [manualUrl, setManualUrl] = useState('');
-  const [manualType, setManualType] = useState<SplashItem['type']>('image');
+  const [source, setSource] = useState<'add' | 'replace' | 'gallery'>();
+  const title = (ad: SplashItem, i: number) => {
+    const fallback = t('素材') + ' ' + (i + 1);
+    try {
+      const name = decodeURIComponent(ad.url.split(/[?#]/)[0].split('/').pop() || '').replace(/\.[^.]+$/, '');
+      return !name || /^[a-z\d_-]{16,}$/i.test(name) || name.length > 40 ? fallback : name;
+    } catch { return fallback; }
+  };
 
   useEffect(() => {
     let live = true;
@@ -128,6 +136,16 @@ export function MobileSplashAd() {
     return () => window.clearTimeout(id);
   }, [remaining, playId]);
 
+  useEffect(() => {
+    const list = strip.current;
+    const card = list?.children[index] as HTMLElement | undefined;
+    if (!list || !card || showDefault) return;
+    const bounds = list.getBoundingClientRect();
+    const item = card.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top - 4;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom + 4;
+  }, [index, showDefault, loading]);
+
   if (loading) return <div className="sa-loading"><Spin size="large" /></div>;
   if (error) return <div className="sa-loading" role="alert">{error}<Button onClick={() => setReload(n => n + 1)}>{t('重试')}</Button></div>;
 
@@ -152,15 +170,11 @@ export function MobileSplashAd() {
     <div className="sa-editor">
       <div className="sa-bar">
         <div className="sa-line">
-          <Switch aria-label={t('开屏广告')} checked={!!config.state} onChange={v => patch({ state: v ? 1 : 0 })} />
-          <strong>{config.state ? t('已开启') : t('已关闭')}</strong>
-          <span className="sa-status">{config.state ? t('进入商城首页时展示') : t('关闭期间仍可编辑和预览')}</span>
+          <strong>{t('开屏广告')}</strong>
+          <span className="sa-badge" data-on={!!config.state}>{config.state ? t('已开启') : t('已关闭')}</span>
         </div>
         <div className="sa-line">
-          <span>{t('展示时长')}</span>
-          <InputNumber min={1} precision={0} value={maxWaitTime} style={{ width: 84 }}
-            onChange={value => patch({ maxWaitTime: Number(value) })} />
-          <span>{t('秒')}</span>
+          {dirty && <span className="sa-status">{t('未保存')}</span>}
           <Button disabled={!dirty || saving} onClick={() => { setConfig(saved); select(0); setShowDefault(!saved.ads.length); }}>
             {t('还原')}
           </Button>
@@ -178,9 +192,8 @@ export function MobileSplashAd() {
               {media && failed !== media ? (
                 video ? <video key={media + playId} src={media} muted playsInline autoPlay onError={() => setFailed(media)} />
                   : <img key={media} src={media} alt="" className={showDefault ? 'sa-contain' : ''} onError={() => setFailed(media)} />
-              ) : <button className="sa-placeholder" onClick={() => setPicker({
-                type: showDefault ? 'image' : active?.type || 'image', target: showDefault ? 'defaultImg' : active ? 'replace' : 'add'
-              })}><IconGallery size="extra-large" />{media ? t('加载失败，点击更换') : t('点击添加素材')}</button>}
+              ) : <button className="sa-placeholder" onClick={() => showDefault
+                ? setPicker({ type: 'image', target: 'defaultImg' }) : setSource(active ? 'replace' : 'add')}><IconGallery size="extra-large" />{media ? t('加载失败，点击更换') : t('点击添加素材')}</button>}
               {media && <button className="sa-skip" onClick={() => setRemaining(0)}>{t('跳过')} {remaining ?? maxWaitTime}</button>}
               {!showDefault && active?.redirectType === 1 && active.showButton && (
                 <div className="sa-go">{active.buttonText || t('立即查看')}<b>GO›</b></div>
@@ -193,53 +206,49 @@ export function MobileSplashAd() {
               <IconRefresh />{t('重新播放')}
             </button>}
           </div>
-          <Button theme="borderless" icon={<IconRefresh />} disabled={!media || !!failed || maxWaitTime < 1}
+          <div className="sa-line">
+            {!showDefault && ads.length > 1 && <Button theme="borderless" aria-label={t('上一条')}
+              icon={<IconChevronLeft />} onClick={() => select((index + ads.length - 1) % ads.length)} />}
+            <Button theme="borderless" icon={<IconPlayCircle />} disabled={!media || !!failed || maxWaitTime < 1}
             onClick={() => { setPlayId(n => n + 1); setRemaining(maxWaitTime); }}>{t('模拟播放')}</Button>
+            {!showDefault && ads.length > 1 && <Button theme="borderless" aria-label={t('下一条')}
+              icon={<IconChevronRight />} onClick={() => select((index + 1) % ads.length)} />}
+          </div>
         </aside>
         <div className="sa-settings">
           <section>
             <div className="sa-line sa-section-head">
-              <h3>{t('推荐素材')} <small>{enabled.length} / {ads.length}</small></h3>
-              <div className="sa-line">
-                <Button icon={<IconGallery />} onClick={() => setPicker({ target: 'add', type: 'image' })}>{t('添加图片')}</Button>
-                <Button icon={<IconVideo />} onClick={() => setPicker({ target: 'add', type: 'video' })}>{t('添加视频')}</Button>
-              </div>
+              <h3>{t('推荐素材')} <small className="sa-badge">{t('已启用')} {enabled.length} / {ads.length}</small></h3>
+              <Button theme="borderless" icon={<IconGallery />} onClick={() => setSource('gallery')}>{t('素材库')}</Button>
             </div>
-            <p>{t('每次打开随机展示一条，优先避开上次素材。建议使用 1200 × 2340 的竖版图片或视频。')}</p>
-            <details className="sa-url">
-              <summary>{t('通过 URL 添加')}</summary>
-              <div className="sa-line">
-                <select aria-label={t('素材类型')} value={manualType} onChange={e => setManualType(e.target.value === 'video' ? 'video' : 'image')}>
-                  <option value="image">{t('图片')}</option><option value="video">{t('视频')}</option>
-                </select>
-                <div className="sa-grow"><Input value={manualUrl} placeholder="https://" onChange={setManualUrl} /></div>
-                <Button disabled={!manualUrl.trim()} onClick={() => {
-                  if (!/^https?:\/\/[^\s]+$/i.test(manualUrl.trim())) return Toast.error(t('请输入正确的链接地址'));
-                  pick([manualUrl.trim()], { target: 'add', type: manualType });
-                  setManualUrl('');
-                }}>{t('添加')}</Button>
-              </div>
-            </details>
-            {ads.length ? <>
-              <div className="sa-strip">
-                {ads.map((ad, i) => (
-                  <button key={i} aria-pressed={index === i && !showDefault} className="sa-tile" onClick={() => select(i)}>
-                    {ad.type === 'video' ? <IconVideo size="extra-large" /> : <img src={url(ad.url)} alt="" />}
-                    <small>{i + 1}</small>
-                    {!ad.enabled && <span>{t('停用')}</span>}
+            <p>{t('每次开屏随机展示一条已启用的素材，优先避开上次展示的内容。')}</p>
+            <div className="sa-strip" ref={strip}>
+              {ads.map((ad, i) => (
+                <div key={i} className="sa-card" data-selected={index === i && !showDefault} data-enabled={ad.enabled}>
+                  <button className="sa-tile" aria-label={title(ad, i)} aria-pressed={index === i && !showDefault}
+                    onClick={() => select(i)}>
+                    {ad.type === 'video' ? <video muted playsInline preload="metadata" src={url(ad.url)} />
+                      : <img loading="lazy" src={url(ad.url)} alt="" />}
+                    {ad.type === 'video' && <IconVideo className="sa-video" />}
+                    {!ad.enabled && <span className="sa-disabled">{t('已停用')}</span>}
+                    {index === i && !showDefault && <span className="sa-tick"><IconTick size="small" /></span>}
                   </button>
-                ))}
-              </div>
+                  <div className="sa-caption">
+                    <button title={title(ad, i)} onClick={() => select(i)}>{title(ad, i)}</button>
+                    <Switch size="small" aria-label={t('启用素材') + ' ' + (i + 1)} checked={ad.enabled}
+                      onChange={enabled => patch({ ads: ads.map((item, n) => n === i ? { ...item, enabled } : item) })} />
+                  </div>
+                </div>
+              ))}
+              <button className="sa-add" onClick={() => setSource('add')}><IconPlus size="extra-large" />{t('添加素材')}</button>
+            </div>
+            {active && !showDefault && (
               <div className="sa-edit" key={index}>
                 <div className="sa-line sa-section-head">
+                  <strong>{title(active, index)}</strong>
                   <div className="sa-line">
-                    <strong>{t('素材')} {index + 1}</strong>
-                    <Switch size="small" aria-label={t('启用素材')} checked={active.enabled} onChange={enabled => changeAd({ enabled })} />
-                    {active.enabled ? t('启用') : t('停用')}
-                  </div>
-                  <div className="sa-line">
-                    <Button size="small" theme="borderless" onClick={() => setPicker({ target: 'replace', type: active.type })}>
-                      {active.type === 'image' ? t('更换图片') : t('更换视频')}
+                    <Button size="small" theme="borderless" icon={<IconRefresh />} onClick={() => setSource('replace')}>
+                      {t('更换素材')}
                     </Button>
                     <Popconfirm title={t('确定移除这条素材吗？')} onConfirm={() => {
                       patch({ ads: ads.filter((_, i) => index !== i) });
@@ -260,22 +269,47 @@ export function MobileSplashAd() {
                   <span>{t('查看按钮')}</span>
                   <Switch size="small" aria-label={t('查看按钮')} checked={active.showButton} onChange={showButton => changeAd({ showButton })} />
                   {active.showButton && <div className="sa-grow">
-                    <Input maxLength={6} value={active.buttonText} placeholder={t('立即查看')} onChange={buttonText => changeAd({ buttonText })} />
+                    <Input maxLength={6} suffix={active.buttonText.length + "/6"} value={active.buttonText} placeholder={t('立即查看')} onChange={buttonText => changeAd({ buttonText })} />
                   </div>}
                 </div>}
               </div>
-            </> : <button className="sa-empty" onClick={() => setPicker({ target: 'add', type: 'image' })}>
-              <IconPlus />{t('从素材库批量选择图片')}
-            </button>}
+            )}
           </section>
-          <section>
-            <h3>{t('品牌与默认图')}</h3>
-            {brandField('logoUrl', t('底部 Logo'), t('推荐广告下方的白色品牌区，建议上传透明底横版图片。未设置时使用商城品牌。'))}
-            {brandField('defaultImg', t('默认开屏图'), t('没有启用的推荐素材或加载失败时全屏展示，建议 1200 × 2670，图片中可包含品牌和标语。'))}
+          <section className="sa-options">
+            <div className="sa-line sa-section-head">
+              <div className="sa-line">
+                <h3>{t('开屏展示')}</h3>
+                <Switch size="small" aria-label={t('开屏广告')} checked={!!config.state} onChange={v => patch({ state: v ? 1 : 0 })} />
+                <span className="sa-status">{config.state ? t('进入商城首页时展示') : t('关闭期间仍可编辑和预览')}</span>
+              </div>
+              <div className="sa-line">
+                <span>{t('展示时长')}</span>
+                <InputNumber min={1} precision={0} value={maxWaitTime} style={{ width: 84 }}
+                  onChange={value => patch({ maxWaitTime: Number(value) })} />
+                <span>{t('秒')}</span>
+              </div>
+            </div>
+            <details>
+              <summary>{t('品牌与默认图')}</summary>
+              {brandField('logoUrl', t('底部 Logo'), t('推荐广告下方的白色品牌区，建议上传透明底横版图片。未设置时使用商城品牌。'))}
+              {brandField('defaultImg', t('默认开屏图'), t('没有启用的推荐素材或加载失败时全屏展示，建议 1200 × 2670，图片中可包含品牌和标语。'))}
+            </details>
           </section>
         </div>
       </div>
+      {source && <SplashSource mode={source} initialType={source === 'replace' ? active.type : 'image'}
+        close={() => setSource(undefined)}
+        gallery={type => setPicker({ target: source === 'replace' ? 'replace' : 'add', type })}
+        confirm={items => {
+          if (source === 'replace') return pick([items[0].url], { target: 'replace', type: items[0].type });
+          const batch = items.filter(item => !ads.some(ad => ad.url === item.url));
+          if (!batch.length) return Toast.warning(t('素材已添加'));
+          patch({ ads: [...ads, ...batch.map(splashItem)] });
+          select(ads.length);
+        }} />}
       {picker && <GalleryPickerModal visible mediaType={picker.type} multiple={picker.target === 'add'}
+        imageLimits={picker.target === 'logoUrl' || picker.type === 'video' ? undefined
+          : picker.target === 'defaultImg' ? defaultSplashLimits : splashLimits}
         onCancel={() => setPicker(undefined)} onConfirm={urls => pick(urls)} />}
     </div>
   );

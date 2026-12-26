@@ -12,7 +12,9 @@ import {
   Toast,
 } from '@douyinfe/semi-ui';
 import { IconClose, IconGallery, IconTick, IconPlayCircle, IconSearch, IconVideo } from '@douyinfe/semi-icons';
-import { apiGet, apiPost, apiUpload, isDemo } from '../api';
+import { apiGet, apiPost, isDemo } from '../api';
+import type { ImageLimits } from '../utils/compressImage';
+import { imageUploadBatch, uploadGalleryFile } from './galleryUpload';
 import { useI18n } from '../i18n';
 import './gallery-picker.css';
 import { confirmDelete } from '../framework/confirm';
@@ -53,6 +55,7 @@ interface GalleryPickerModalProps {
   mediaType?: 'image' | 'video';
   multiple?: boolean;
   limit?: number;
+  imageLimits?: ImageLimits;
   onCancel: () => void;
   onConfirm: (urls: string[]) => void;
 }
@@ -81,31 +84,12 @@ const filterTree = (nodes: GalleryTreeNode[], keyword: string): GalleryTreeNode[
   }, []);
 };
 
-const videoNameFromFile = (file: File) => {
-  const base = file.name.replace(/\.[^.]+$/, '');
-  return (base || file.name).slice(0, 20);
-};
-
-const readVideoDuration = (file: File) =>
-  new Promise<string>((resolve) => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement('video');
-    const done = (value: string) => {
-      URL.revokeObjectURL(url);
-      video.remove();
-      resolve(value);
-    };
-    video.preload = 'metadata';
-    video.onloadedmetadata = () => done(String(Math.round(video.duration || 0)));
-    video.onerror = () => done('');
-    video.src = url;
-  });
-
 export default function GalleryPickerModal({
   visible,
   mediaType = 'image',
   multiple = true,
   limit,
+  imageLimits,
   onCancel,
   onConfirm,
 }: GalleryPickerModalProps) {
@@ -467,27 +451,10 @@ export default function GalleryPickerModal({
     setUploading(true);
     try {
       const urls: string[] = [];
+      const batch = imageUploadBatch(isVideo ? undefined : imageLimits);
       for (const file of Array.from(files)) {
-        if (isVideo) {
-          const data = await apiUpload<Record<string, any>>('/setting/galleryVideoInfo/uploadVideo', file);
-          const duration = await readVideoDuration(file);
-          await apiPost('/setting/galleryVideoInfo/create', {
-            ...data,
-            videoName: videoNameFromFile(file),
-            duration,
-            size: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
-            videoCover: '',
-            galleryId: [targetGalleryId || 0],
-            source: 'upload',
-          });
-          if (data?.videoUrl) urls.push(String(data.videoUrl));
-        } else {
-          const result = await apiUpload<{ picUrl?: string }>(
-            `/setting/galleryPic/uploadImg?galleryId=${targetGalleryId || 0}`,
-            file,
-          );
-          if (result?.picUrl) urls.push(result.picUrl);
-        }
+        const url = await uploadGalleryFile(await batch.prepare(file), isVideo, targetGalleryId);
+        if (url) urls.push(url);
       }
       if (urls.length) {
         setSelected((current) => {
@@ -503,7 +470,7 @@ export default function GalleryPickerModal({
         setPage(1);
         setReloadKey((key) => key + 1);
         void loadTree();
-        Toast.success({ content: isVideo ? t('视频上传成功') : t('图片上传成功') });
+        Toast.success({ content: isVideo ? t('视频上传成功') : [t('图片上传成功'), batch.sizes()].filter(Boolean).join(' · ') });
       }
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('上传失败') });
@@ -767,6 +734,9 @@ export default function GalleryPickerModal({
           </div>
         </aside>
         <section className="gp-main">
+          {imageLimits && !isVideo && <div style={{ padding: '8px 16px', fontSize: 13, color: 'var(--muted)' }}>
+            {t('新上传的静态图片将按比例优化')} · {imageLimits.maxWidth} × {imageLimits.maxHeight} · {t('目标')} {imageLimits.targetBytes / 1024} KB
+          </div>}
           <div className="gp-toolbar">
             <Button
               type="primary"
