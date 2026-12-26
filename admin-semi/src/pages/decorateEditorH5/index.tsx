@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Dropdown, Modal, Spin, Toast } from "@douyinfe/semi-ui";
-import { IconChevronDown, IconExit, IconRedo, IconUndo } from "@douyinfe/semi-icons";
+import { IconChevronLeft, IconEditStroked, IconEyeOpenedStroked, IconMore, IconSendStroked, IconRedo, IconUndo } from "@douyinfe/semi-icons";
 import { apiGet, apiPost } from "../../api";
 import TemplateImportModal, { type TemplateImportedInfo } from "../../components/TemplateImportModal";
 import { editorStore, useEditorSelector } from "./store/editorStore";
@@ -84,6 +84,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
     const [editingTitle, setEditingTitle] = useState(false);
     /** 预览态：隐藏编辑外壳（模块库/设置面板/画布操作件），只看画布 */
     const [draftDismissed, setDraftDismissed] = useState(false);
+    const [viewSlot, setViewSlot] = useState<HTMLDivElement | null>(null);
     const [preview, setPreview] = useState(false);
     /** 「从模板导入」弹窗（模板平台 tpl.recy.cc，我方新增）：导入成功后跳到新页继续编辑 */
     const [tplImportVisible, setTplImportVisible] = useState(false);
@@ -505,13 +506,10 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
             <div className="dec-editor-topbar decorate-topbar-warp" role="toolbar" aria-label={t('装修编辑器工具栏')}>
                 <div className="decorate-topbar-con">
                     <div className="topbar-left">
-                        <div className="topbar-logo" />
-                        <button type="button" className="dec-topbar-btn h5-editor-exit" onClick={handleExit}>
-                            <IconExit />
-                            {t('退出编辑')}
+                        <button type="button" className="dec-topbar-btn h5-editor-exit" aria-label={t("退出编辑")} title={t("退出编辑")} onClick={handleExit}>
+                            <IconChevronLeft />
                         </button>
                         <div className="topbar-now-txt topbar-now-txt-edit">
-                            <span className="tit">{t('正在装修：')}</span>
                             {isLocaleChild ? (
                                 // 语言子页：标题继承父页，只读展示
                                 <span className="topbar-now-txt-title">
@@ -538,15 +536,16 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                                     }}
                                 />
                             ) : (
-                                <span
+                                <button type="button" title={decorateTitleDraft || s.decorateTitle || DEFAULT_DECORATE_TITLE}
                                     className="topbar-now-txt-title"
                                     onClick={() => {
                                         setDecorateTitleDraft(s.decorateTitle || decorateTitleDraft || "");
                                         setEditingTitle(true);
                                     }}
                                 >
-                                    {decorateTitleDraft || s.decorateTitle || DEFAULT_DECORATE_TITLE}
-                                </span>
+                                    <span>{decorateTitleDraft || s.decorateTitle || DEFAULT_DECORATE_TITLE}</span>
+                                    <IconEditStroked />
+                                </button>
                             )}
                         </div>
                         {/* 语言切换（原版有 · 2026-11-21 补齐为真功能）：切换当前
@@ -561,27 +560,25 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                             />
                         )}
                     </div>
+                    <div className="h5-size-tools" ref={setViewSlot} />
                     <div className="topbar-right">
                         <div className="topbar-btn-group">
                             {/* 会话级撤销/重做（我方新增）：可用性由 store 历史栈派生 */}
-                            <button type="button" className="dec-topbar-btn history-action" disabled={!s.canUndo} title={t('撤销 (Ctrl+Z)')} onClick={() => editorStore.undo()}>
-                                <IconUndo style={{ marginRight: 4, verticalAlign: -2 }} />
-                                {t('撤销')}
+                            <button type="button" className="dec-topbar-btn history-action" aria-label={t("撤销")} disabled={!s.canUndo} title={t('撤销 (Ctrl+Z)')} onClick={() => editorStore.undo()}>
+                                <IconUndo />
                             </button>
-                            <button type="button" className="dec-topbar-btn history-action" disabled={!s.canRedo} title={t('重做 (Ctrl+Shift+Z)')} onClick={() => editorStore.redo()}>
-                                <IconRedo style={{ marginRight: 4, verticalAlign: -2 }} />
-                                {t('重做')}
+                            <button type="button" className="dec-topbar-btn history-action" aria-label={t("重做")} disabled={!s.canRedo} title={t('重做 (Ctrl+Shift+Z)')} onClick={() => editorStore.redo()}>
+                                <IconRedo />
                             </button>
-                            <button type="button" className={`dec-topbar-btn${preview ? ' is-active' : ''}`} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>
+                            <button type="button" className={`dec-topbar-btn preview-action${preview ? ' is-active' : ''}`} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>
+                                <IconEyeOpenedStroked />
                                 {preview ? t('退出预览') : t('预览')}
-                            </button>
-                            <button type="button" className="dec-topbar-btn template-action" onClick={() => setTplImportVisible(true)}>
-                                {t('从模板导入')}
                             </button>
                             <button type="button" className="dec-topbar-btn" disabled={!!saving || !dataReady} aria-busy={saving === "saveDraft"} onClick={() => void save("saveDraft")}>
                                 {saving === 'saveDraft' ? t('保存中…') : t('存至草稿')}
                             </button>
                             <button type="button" className="dec-topbar-btn-primary" disabled={!!saving || !dataReady} aria-busy={saving === "publish"} onClick={() => void save("publish")}>
+                                <IconSendStroked />
                                 {saving === 'publish' ? t('发布中…') : t('保存并发布')}
                             </button>
                         </div>
@@ -591,14 +588,13 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                             position="bottomRight"
                             render={
                                 <Dropdown.Menu>
-                                    <Dropdown.Item className="h5-template-overflow" onClick={() => setTplImportVisible(true)}>{t('从模板导入')}</Dropdown.Item>
+                                    <Dropdown.Item onClick={() => setTplImportVisible(true)}>{t('从模板导入')}</Dropdown.Item>
                                     <Dropdown.Item onClick={() => setCopyVisible(true)}>{t('从其他页面复制')}</Dropdown.Item>
                                 </Dropdown.Menu>
                             }
                         >
-                            <button type="button" className="lang-btn topbar-more-btn">
-                                {t('更多')}
-                                <IconChevronDown style={{ marginLeft: 6 }} />
+                            <button type="button" className="lang-btn topbar-more-btn" aria-label={t("更多")} title={t("更多")} aria-haspopup="menu">
+                                <IconMore />
                             </button>
                         </Dropdown>
                     </div>
@@ -638,7 +634,7 @@ export default function H5DecorateEditor({ decorateId: idProp, pageType: pageTyp
                         ) : null}
                         {/* 画布自编辑器挂载即渲染（与详情请求并行）：iframe 提前开始
                             加载嵌入页；双就绪前由加载门全屏覆盖，不可交互 */}
-                        <Workspace preview={preview} />
+                        <Workspace viewSlot={viewSlot} preview={preview} />
                         {!gateLifted ? <DecorateLoading title={t('正在加载编辑器…')} /> : null}
                     </>
                 )}

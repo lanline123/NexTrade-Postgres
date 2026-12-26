@@ -12,7 +12,7 @@
   padding: 10px 4px;
   background: #f7f8fa;
 }
-.h5-view-tools select, .h5-view-tools button {
+.h5-view-tools button {
   border: 1px solid #dce1ea;
   border-radius: 6px;
   background: white;
@@ -40,75 +40,16 @@
 .h5-editor-shell .h5-device .decorate-page-window { margin: 0; }
 .h5-device .modules-item.module-item-active { z-index: 15; }
 .h5-device .h5-editor-overlay-slot .module-ad-con { min-height: 0; }
-.h5-editor-shell .dec-editor-topbar .topbar-right { flex: 0 0 auto; }
-.h5-editor-shell .dec-editor-topbar .topbar-left { min-width: 0; }
-.h5-editor-shell .topbar-left .lang-btn { flex-shrink: 0; white-space: nowrap; }
-.h5-editor-shell .dec-editor-topbar .topbar-now-txt-edit { min-width: 0; flex: 0 1 auto; }
-.h5-editor-shell .dec-editor-topbar .topbar-now-txt-title,
-.h5-editor-shell .dec-editor-topbar .topbar-now-txt-input {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.h5-editor-shell .dec-editor-topbar button { white-space: nowrap; flex-shrink: 0; }
-@media (max-width: 1360px) {
-  .h5-editor-shell .dec-editor-topbar .history-action { font-size: 0; padding: 0 9px; min-width: 32px; }
-  .h5-editor-shell .dec-editor-topbar .history-action .semi-icon { font-size: 15px; margin: 0 !important; }
-  .h5-editor-shell .dec-editor-topbar .topbar-now-txt .tit { display: none; }
-}
-@media (min-width: 1151px) {
-  .semi-dropdown-menu .h5-template-overflow { display: none; }
-}
 @media (max-width: 1150px) {
-  .h5-editor-shell .dec-editor-topbar .template-action { display: none; }
-  .h5-editor-shell .dec-editor-topbar .topbar-now-txt-title { max-width: 128px; }
   .h5-editor-shell .dec-shell__lib { width: 230px; min-width: 230px; }
   .h5-editor-shell .dec-lib__item { padding-inline: 0; }
   .h5-editor-shell .dec-lib__content { padding-inline: 0; white-space: normal; height: auto; overflow-wrap: anywhere; }
 }
 @media (max-width: 960px) {
-  .h5-editor-shell .dec-editor-topbar .decorate-topbar-con { min-width: 930px; }
-  .h5-editor-shell .dec-editor-topbar { overflow-x: auto; }
   .h5-editor-shell .dec-shell { overflow-x: auto; }
   .h5-editor-shell .dec-shell__canvas { min-width: 340px; }
 }
 
-/* Studio 共享样式（顶栏/画布点阵/模块库卡片）已上收 components/decorate/editor-shell.css，
-   与 PC 编辑器共用；此处只留 H5 专属（顶栏内部结构/视图工具条/设备框）。 */
-.h5-editor-shell .dec-editor-topbar .decorate-topbar-con { padding-inline: 18px; gap: 12px; }
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group { display: flex; align-items: center; gap: 6px; }
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group button,
-.h5-editor-shell .dec-editor-topbar .lang-btn {
-  height: 34px;
-  border-radius: 8px;
-  font-weight: 500;
-  margin: 0;
-  transition: background-color .16s, box-shadow .16s;
-}
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group .dec-topbar-btn,
-.h5-editor-shell .dec-editor-topbar .lang-btn,
-.h5-editor-shell .dec-editor-topbar .h5-editor-exit {
-  background: #fff;
-  border: 1px solid var(--studio-line);
-  color: #34445b;
-}
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group .history-action { border-color: transparent; }
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group .dec-topbar-btn:is(:hover:not(:disabled),.is-active),
-.h5-editor-shell .dec-editor-topbar .lang-btn:hover,
-.h5-editor-shell .dec-editor-topbar .h5-editor-exit:hover {
-  background: var(--studio-soft);
-  color: var(--studio-blue);
-}
-.h5-editor-shell .dec-editor-topbar .topbar-btn-group .dec-topbar-btn-primary {
-  background: var(--studio-blue);
-  color: #fff;
-  border: 0;
-  padding-inline: 16px;
-  box-shadow: 0 2px 5px #2057b926;
-}
-.h5-editor-shell .dec-editor-topbar button:disabled { opacity: .45; cursor: not-allowed; }
-.h5-editor-shell .dec-editor-topbar .dec-topbar-btn-primary:hover:not(:disabled) { filter: brightness(.93); }
 .h5-editor-root .h5-editor-shell .decorate-page-wrap { background: transparent; }
 .h5-editor-shell .h5-view-tools {
   width: fit-content;
@@ -122,8 +63,110 @@
   border: 1px solid var(--studio-line);
   box-shadow: 0 3px 12px #2f4b7312;
 }
-.h5-editor-shell .h5-view-tools :is(select,button) { border: 0; border-radius: 7px; font-weight: 500; }
-.h5-editor-shell .h5-view-tools :is(select,button):hover,
+.h5-editor-shell .h5-view-tools button { border: 0; border-radius: 7px; font-weight: 500; }
+.h5-editor-shell .h5-view-tools button:hover,
 .h5-editor-shell .h5-view-tools button[aria-pressed=true] { background: var(--studio-soft); color: var(--studio-blue); }
 .h5-editor-shell .h5-device .decorate-page-window { box-shadow: 0 10px 34px #19365f18, 0 0 0 1px #dce2ec; }
 .h5-editor-shell .module-operate .module-operate-item { border-radius: 7px; }
+
+.h5-editor-shell .h5-view-tools:empty { display: none; }
+
+/* Keep the device controls centered until the action group needs extra room. */
+.h5-editor-shell .dec-editor-topbar .decorate-topbar-con {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  gap: 14px;
+}
+.h5-editor-shell .topbar-right { justify-self: end; }
+.h5-editor-shell .dec-editor-topbar .topbar-now-txt {
+  min-width: 0;
+  padding: 0;
+  cursor: default;
+  background: transparent;
+}
+.h5-editor-shell .topbar-now-txt button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  line-height: 22px;
+  font-family: inherit;
+  font-size: 15px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.h5-editor-shell .topbar-now-txt button span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.h5-editor-shell .topbar-now-txt button .semi-icon { color: #8491a6; font-size: 14px; }
+.h5-editor-shell .topbar-now-txt-input { min-width: 0; max-width: 100%; }
+.h5-editor-shell .dec-editor-topbar .lang-btn { white-space: nowrap; flex-shrink: 0; }
+.h5-editor-shell .dec-editor-topbar :is(.history-action, .h5-editor-exit, .topbar-more-btn) {
+  width: 34px;
+  padding: 0;
+  border-color: transparent;
+  font-size: 17px;
+}
+.h5-editor-shell .dec-editor-topbar .history-action:disabled { opacity: .32; }
+.h5-editor-shell .dec-editor-topbar .preview-action { margin-left: 6px; border-color: transparent; }
+.h5-editor-shell .topbar-btn-group .dec-topbar-btn-primary {
+  gap: 6px;
+  padding-inline: 15px;
+  background: var(--studio-blue);
+  color: white;
+  border: 0;
+  box-shadow: 0 2px 5px #2057b926;
+}
+.h5-editor-shell .dec-editor-topbar button:hover:enabled:not(.dec-topbar-btn-primary),
+.h5-editor-shell .dec-editor-topbar button.is-active {
+  color: var(--studio-blue);
+  background: var(--studio-soft);
+}
+.h5-size-tools {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: #f3f5f9;
+  border: 1px solid #e7ebf2;
+  border-radius: 11px;
+}
+.h5-size-tools:empty { visibility: hidden; }
+.h5-size-tools::before { content: ""; width: 1px; height: 16px; background: #d6dce6; }
+.h5-size-control:first-child { order: -1; }
+.h5-size-control { position: relative; display: flex; align-items: center; }
+.h5-size-control .semi-icon { position: absolute; pointer-events: none; color: #66758b; }
+.h5-size-control .semi-icon:first-child { left: 10px; color: var(--studio-blue); font-size: 17px; }
+.h5-size-control .semi-icon:last-child { right: 10px; font-size: 12px; }
+.h5-size-tools .h5-size-control select {
+  appearance: none;
+  min-width: 142px;
+  cursor: pointer;
+  height: 32px;
+  padding: 0 30px 0 12px;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  border-radius: 8px;
+  color: #293954;
+  background: transparent;
+}
+.h5-size-tools .h5-size-control:first-child select { min-width: 0; padding-left: 34px; }
+.h5-size-tools .h5-size-control select:is(:hover, :focus-visible) {
+  background: white;
+  box-shadow: 0 1px 4px #21385b1a;
+  color: var(--studio-blue);
+}
+@media (max-width: 1050px) {
+  .h5-editor-shell .dec-editor-topbar .decorate-topbar-con { gap: 6px; }
+  .h5-editor-shell .dec-editor-topbar :is(.topbar-btn-group, .topbar-left, .topbar-right) { gap: 2px; }
+  .h5-editor-shell .dec-editor-topbar .dec-topbar-btn { padding-inline: 6px; }
+  .h5-editor-shell .dec-editor-topbar .topbar-btn-group { gap: 5px; }
+}
+@media (max-width: 920px) {
+  .h5-editor-shell .dec-editor-topbar { height: auto !important; padding: 8px 12px !important; overflow-x: auto; }
+  .h5-editor-shell .dec-editor-topbar .decorate-topbar-con { grid-template-columns: minmax(150px, 1fr) auto; }
+  .h5-editor-shell .h5-size-tools { grid-area: 2 / 1 / 3 / -1; justify-self: center; }
+}
