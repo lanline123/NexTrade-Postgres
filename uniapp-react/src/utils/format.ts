@@ -364,8 +364,7 @@ export function urlFormat(params: string | { path: string; [key: string]: any },
                     return "/pages/store/select/index";
                 }
                 // 基础页面
-                const { url = "/pages/index/index" } = baseList.find((item) => item.link === params.link)!;
-                return url;
+                return baseList.find((item) => item.link === params.link)?.url || "";
             case "custom":
                 // 自定义链接
                 return rewriteLegacyProductLink(params.appLink);

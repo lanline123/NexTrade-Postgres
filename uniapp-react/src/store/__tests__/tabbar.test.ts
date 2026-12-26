@@ -93,3 +93,27 @@ describe("底部导航高度与数据回落（Zustand 版）", () => {
         });
     });
 });
+
+it("仅 H5 按配置开启 AI 悬浮栏，旧配置恢复经典尺寸并清空头像", async () => {
+    vi.stubEnv("TARO_ENV", "h5");
+    try {
+        const load = useTabbarStore.getState().getTabbarList;
+        const navList = [{ picLink: { link: "cart" }, picUrl: "cart.png", picTitle: "购物车" }];
+        const config = { navList, navStyle: "aiFloating", aiAvatar: "bot.png" };
+        vi.mocked(getMobileNav).mockResolvedValueOnce({ data: JSON.stringify(config) } as any);
+        await load();
+        expect(useTabbarStore.getState()).toMatchObject({
+            floating: true, aiAvatar: "bot.png", tabbarHeightNum: 72,
+            tabbarListDefault: [{ link: { path: "base", link: "cart" }, image: "cart.png", activeImage: "cart.png" }]
+        });
+        vi.mocked(getMobileNav).mockResolvedValueOnce({ navList } as any);
+        await load();
+        expect(useTabbarStore.getState()).toMatchObject({ floating: false, aiAvatar: "", tabbarHeightNum: 60 });
+        vi.stubEnv("TARO_ENV", "weapp");
+        vi.mocked(getMobileNav).mockResolvedValueOnce(config as any);
+        await load();
+        expect(useTabbarStore.getState().floating).toBe(false);
+    } finally {
+        vi.unstubAllEnvs();
+    }
+});

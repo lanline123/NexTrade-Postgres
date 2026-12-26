@@ -18,6 +18,27 @@ import ico3h from "@/static/images/common/ico_3h.png";
 import ico4h from "@/static/images/common/ico_4h.png";
 
 const TABBAR_HEIGHT_RPX = 120;
+const FLOATING_HEIGHT_RPX = 144;
+
+const builtInIcons: Record<string, [string, string]> = {
+    "/pages/index/index": [ico1, ico1h],
+    "/pages/productCate/index": [ico2, ico2h],
+    "/pages/cart/index": [ico3, ico3h],
+    "/pages/member/index": [ico4, ico4h]
+};
+
+// 打包图标已带部署子路径，不能再拼接上传资源域名。
+const bundledIcons = new Set(Object.values(builtInIcons).flat());
+export const isBundledNavIcon = (src: string) => bundledIcons.has(src);
+
+function navAppearance(source: Record<string, unknown>) {
+    const floating = process.env.TARO_ENV === "h5" && source.navStyle === "aiFloating";
+    return {
+        floating,
+        aiAvatar: floating && typeof source.aiAvatar === "string" ? source.aiAvatar : "",
+        tabbarHeightNum: floating ? Math.max(66, Math.min(84, rpxToDevicePx(FLOATING_HEIGHT_RPX))) : rpxToDevicePx(TABBAR_HEIGHT_RPX)
+    };
+}
 
 export interface TabbarItem {
     link: string;
@@ -37,6 +58,8 @@ export interface TabbarState {
     tabbarEnableAnimation: boolean;
     /** 高度以 rpx 为源，向占位和浮动控件提供换算后的实际 px。 */
     tabbarHeightNum: number;
+    floating: boolean;
+    aiAvatar: string;
     currRoute: string;
     // 后台导航装修：背景与配色配置
     tabbarBackgroundColorType: number; // 1=系统色 2=自定义颜色
@@ -59,10 +82,24 @@ export function normalizeRoutePath(route: string): string {
     return pagesIdx > 0 ? clean.slice(pagesIdx) : clean;
 }
 
+// 旧编辑器写入的 { link } 没有 path，需先区分商城基础页和完整路径。
+function normalizeNavLink(link: any) {
+    if (typeof link === "string") {
+        if (link.startsWith("/pages/") || link.startsWith("http")) return link;
+        const key = link === "/" ? link : link.replace(/^\//, "");
+        if (["/", "list", "member", "cart", "search", "buyerShow"].includes(key)) return { path: "base", link: key };
+        return link;
+    }
+    if (!link || typeof link !== "object" || link.path || !link.link) return link;
+    const target = String(link.link);
+    if (target.startsWith("/pages/") || /^https?:\/\//i.test(target)) return target;
+    return { ...link, path: "base", link: target === "/" ? target : target.replace(/^\//, "") };
+}
+
 export const useTabbarStore = create<TabbarState>((set) => ({
     tabbarListDefault: [],
     tabbarEnableAnimation: false,
-    tabbarHeightNum: rpxToDevicePx(TABBAR_HEIGHT_RPX),
+    ...navAppearance({}),
     currRoute: "",
     tabbarBackgroundColorType: 1,
     tabbarBackgroundColor: "",
@@ -91,6 +128,7 @@ export const useTabbarStore = create<TabbarState>((set) => ({
             const enableAnimation =
                 navSource?.enableAnimation === true || navSource?.enableAnimation === 1 || navSource?.enableAnimation === "1";
             set({
+                ...navAppearance(navSource),
                 tabbarEnableAnimation: enableAnimation,
                 // 背景与配色配置（老数据缺字段时用系统默认）
                 tabbarBackgroundColorType: Number(navSource?.backgroundColorType) || 1,
@@ -100,10 +138,13 @@ export const useTabbarStore = create<TabbarState>((set) => ({
                 tabbarSelectedTextColor: navSource?.selectedTextColor || "",
                 tabbarUnselectedTextColor: navSource?.unselectedTextColor || "",
                 tabbarListDefault: navList.map((item: any) => {
+                    const link = normalizeNavLink(item.picLink);
+                    const icon = item.picThumb || item.picUrl;
+                    const defaults = !icon && item.entryType !== "qrcode" ? builtInIcons[urlFormat(link)] : undefined;
                     return {
-                        link: item.picLink,
-                        image: item.picThumb,
-                        activeImage: item.picActiveThumb,
+                        link,
+                        image: icon || defaults?.[0] || "",
+                        activeImage: item.picActiveThumb || item.picActiveUrl || icon || defaults?.[1] || "",
                         text: item.picTitle,
                         // 扫码入口（我方新增）：存量数据无此三字段时归一为普通链接，
                         // 行为与改造前逐字一致
@@ -115,6 +156,7 @@ export const useTabbarStore = create<TabbarState>((set) => ({
             });
         } catch (error) {
             set({
+                ...navAppearance({}),
                 tabbarEnableAnimation: false,
                 tabbarBackgroundColorType: 1,
                 tabbarBackgroundColor: "",
@@ -196,7 +238,7 @@ export function useTabbarDerived() {
         let list = tabbarListDefault;
         if (buyerShowEnabled !== 1) {
             list = list.filter((item) => {
-                return item?.link !== "/pages/buyerShow/index" && item?.link !== "buyerShow";
+                return item.entryType === "qrcode" || urlFormat(item.link)?.split("?")[0] !== "/pages/buyerShow/index";
             });
         }
         // 店铺独立绑定小程序（店铺模式）：首页项改指本店店铺页；跨店
@@ -207,14 +249,14 @@ export function useTabbarDerived() {
             list = list
                 .map((item) => {
                     const url = urlFormat(item.link);
-                    if (url.split("?")[0] === "/pages/index/index") {
+                    if (url?.split("?")[0] === "/pages/index/index") {
                         return { ...item, link: shopHome };
                     }
                     return item;
                 })
                 .filter((item) => {
                     const url = urlFormat(item.link);
-                    const path = url.split("?")[0];
+                    const path = url?.split("?")[0];
                     if (path === "/pages/shop/list") return false;
                     if (path === "/pages/shop/index") {
                         const m = /[?&]shopId=(\d+)/.exec(url);
@@ -241,7 +283,7 @@ export function useTabbarDerived() {
     }
 
     const formatTabarList = useMemo(() => {
-        return tabbarList.map((item) => urlFormat(item.link).split("?")[0]);
+        return tabbarList.map((item) => item.entryType === "qrcode" ? "" : (urlFormat(item.link) || "").split("?")[0]);
     }, [tabbarList]);
 
     const currentActiveValue = formatTabarList.findIndex((item) => {
