@@ -23,7 +23,6 @@ import { useConfigStore } from "@/store/config";
 import { useThemeStore } from "@/store/theme";
 import { useCartStore } from "@/store/cart";
 import { rpxToStyleLength } from "@/utils/styleLength";
-import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { loginReturnUrl, redirectAfterLogin } from "@/utils/loginReturn";
 
 import "./BaseLogin.scss";
@@ -93,6 +92,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
     const [mobile, setMobile] = useState("");
     const [mobileCode, setMobileCode] = useState("");
     const [username, setUsername] = useState((process.env.TARO_APP_DEFAULT_USER_NAME as string) || "");
+    const [passwordType, setPasswordType] = useState("password");
     const [password, setPassword] = useState((process.env.TARO_APP_DEFAULT_USER_PASSWORD as string) || "");
     const [isChecked, setIsChecked] = useState(false);
     const [verifyToken, setVerifyToken] = useState("");
@@ -298,9 +298,16 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
         if (!loginDisabled) runAfterAgreement(() => void signin());
     };
 
-    // 跨境分支：Tab 切换登录方式
     const loginTypeChange = (value: string) => {
-        if (!loginLoading && value !== loginType) onLoginTypeChange(value);
+        if (loginLoading || value === loginType) return;
+        if (isH5) {
+            setPasswordType("password");
+            setPassword("");
+            setMobileCode("");
+            if (value === "mobile" && !mobile && /^\d{11}$/.test(username.trim())) setMobile(username.trim());
+            if (value === "password" && !username && mobile) setUsername(mobile);
+        }
+        onLoginTypeChange(value);
     };
 
     // 跨境分支：登录前刷新 CSRF（保持迁移前逐次刷新行为）；React setState 异步，返回值供 signin 同步取用
@@ -421,6 +428,12 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
         void signin(captchaToken);
     };
 
+    const switchTwoFactor = (method: TwoFactorCodeType) => {
+        if (loginLoading || method === twoFactorCodeType) return;
+        setTwoFactorCode("");
+        setTwoFactorCodeType(method);
+    };
+
     const submitTwoFactor = async () => {
         const code = twoFactorCode.trim();
         if (!code || signinPending.current) {
@@ -444,7 +457,6 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
         }
     };
 
-    const [passwordType, setPasswordType] = useState("password");
     const passwordTypeChange = () => {
         setPasswordType(passwordType === "password" ? "text" : "password");
     };
@@ -509,36 +521,41 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
     const shopLogo = configStore.baseInfo?.shopLogo;
     const shopTitle = configStore.baseInfo?.shopTitle;
     const [logoFailed, setLogoFailed] = useState(false);
-
+    const otherMethod = loginTypeTabs.find(item => item.value !== loginType);
+    const register = () => redirect({ url: "/pages/register/index" });
 
     return (
         <>
             <TigLayout needSafeBottom={false} overflow={false}>
-                <TigNavbar fixed={false} />
+                <TigNavbar
+                    fixed={false}
+                    rightSlot={isH5 && configStore.shopRegClosed === 0 ? (
+                        <View className="member-register" style={loginStyleVars as any} onClick={register}>{t("注册")}</View>
+                    ) : undefined}
+                />
                 <View className={"login-page login-panel-MjI4Mmdxbnc" + (isH5 ? " member-access" : "")} style={loginStyleVars as any}>
-                    {isH5 && (
-                        <View className="member-welcome">
-                            <View className="member-welcome__brand">
-                                {shopLogo && !logoFailed ? (
-                                    <Image mode="aspectFit" className="member-welcome__logo" src={shopLogo} onError={() => setLogoFailed(true)} />
-                                ) : null}
-                                {shopTitle && <Text>{shopTitle}</Text>}
-                            </View>
-                            <View className="member-welcome__title">{t("欢迎回来")}</View>
+                    {isH5 ? (
+                        <View className="member-store">
+                            {shopLogo && !logoFailed ? (
+                                <Image mode="aspectFit" className="member-store__logo" src={shopLogo} onError={() => setLogoFailed(true)} />
+                            ) : (
+                                <View className="member-store__bag" aria-hidden="true" />
+                            )}
+                            <View className="member-store__name">{shopTitle || t("欢迎登录")}</View>
+                        </View>
+                    ) : (
+                        <View className="tab-row">
+                            {loginTypeTabs.map((item) => (
+                                <View key={item.value} className={loginType === item.value ? "active" : ""} onClick={() => loginTypeChange(item.value)}>
+                                    {item.name}
+                                </View>
+                            ))}
                         </View>
                     )}
-                    <View className="tab-row">
-                        {loginTypeTabs.map((item) => (
-                            <View key={item.value} className={loginType === item.value ? "active" : ""} onClick={() => loginTypeChange(item.value)}>
-                                {item.name}
-                            </View>
-                        ))}
-                    </View>
-                    <View className="form-box">
+                    <View key={loginType} className="form-box">
                         {loginType === "mobile" && (
                             <>
                                 <View className="item">
-                                    {isH5 && <View className="member-icon member-icon--phone" />}
                                     {!!configStore.isOpenMobileAreaCode && (
                                         // 原 tig-mobile-areacode v-model="mobileAreaCode" style="width: 90rpx"
                                         <View className="login-area-code">
@@ -557,7 +574,6 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                     />
                                 </View>
                                 <View className="item">
-                                    {isH5 && <View className="member-icon member-icon--code" />}
                                     <View className="login-code-input">
                                         <Input
                                             type="text"
@@ -586,7 +602,6 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                         {loginType === "password" && (
                             <>
                                 <View className="item">
-                                    {isH5 && <View className="member-icon member-icon--user" />}
                                     <Input
                                         name="username"
                                         confirmType="next"
@@ -600,7 +615,6 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                     />
                                 </View>
                                 <View className="item">
-                                    {isH5 && <View className="member-icon member-icon--lock" />}
                                     <Input
                                         name="password"
                                         confirmType="go"
@@ -636,7 +650,19 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                             {t("登录")}
                         </TigButton>
                     </View>
-                    {loginType === "password" && (
+                    {isH5 ? (
+                        <View className="member-tools">
+                            {otherMethod && (
+                                <Button className="member-switch" hoverClass="none" disabled={loginLoading}
+                                    onClick={() => loginTypeChange(otherMethod.value)}>
+                                    {otherMethod.name}
+                                </Button>
+                            )}
+                            {loginType === "password" && (
+                                <Button className="member-reset" hoverClass="none" onClick={handleReset}>{t("忘记密码")}</Button>
+                            )}
+                        </View>
+                    ) : loginType === "password" && (
                         <View className="other-row">
                             <View className="item" onClick={handleReset}>
                                 {t("忘记密码")}
@@ -644,11 +670,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                             {configStore.shopRegClosed === 0 && (
                                 <View
                                     className="item flex"
-                                    onClick={() =>
-                                        redirect({
-                                            url: "/pages/register/index"
-                                        })
-                                    }
+                                    onClick={register}
                                 >
                                     {t("新用户")}
                                     <Text className="special-color">{t("注册")}</Text>
@@ -775,39 +797,36 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                 style={{ backgroundColor: "#fff", borderRadius: rpxToStyleLength(24), maxWidth: "100vw" }}
                 zIndex={10082}
             >
-                <View style={{ padding: convertInlineRpx("40rpx"), width: convertInlineRpx("560rpx"), display: "flex", flexDirection: "column", gap: convertInlineRpx("24rpx") }}>
-                    <Text style={{ fontSize: convertInlineRpx("32rpx"), fontWeight: "bold" }}>{t("两步验证")}</Text>
-                    <Text style={{ color: "#666" }}>{t("请输入验证器动态码或备用码完成登录")}</Text>
-                    <View style={{ display: "flex", gap: convertInlineRpx("32rpx") }}>
-                        <Text
-                            onClick={() => setTwoFactorCodeType("totp")}
-                            style={{ color: twoFactorCodeType === "totp" ? "#e4393c" : "#333" }}
-                        >
-                            {t("动态码")}
-                        </Text>
-                        <Text
-                            onClick={() => setTwoFactorCodeType("backup")}
-                            style={{ color: twoFactorCodeType === "backup" ? "#e4393c" : "#333" }}
-                        >
-                            {t("备用码")}
-                        </Text>
+                <View
+                    className={isH5 ? "login-challenge login-challenge--h5" : "login-challenge"}
+                    style={{ ...(themeStyle as any), ...(loginStyleVars as any) }}
+                >
+                    <Text className="login-challenge__title">{t("两步验证")}</Text>
+                    <Text className="login-challenge__hint">{t("请输入验证器动态码或备用码完成登录")}</Text>
+                    <View className="login-challenge__methods">
+                        {(["totp", "backup"] as const).map(method => (
+                            <Text key={method}
+                                className={twoFactorCodeType === method ? "is-current" : ""}
+                                onClick={() => switchTwoFactor(method)}>
+                                {method === "totp" ? t("动态码") : t("备用码")}
+                            </Text>
+                        ))}
                     </View>
                     <Input
+                        className="login-challenge__code"
                         value={twoFactorCode}
                         onInput={(e) => setTwoFactorCode(e.detail.value)}
+                        confirmType="go"
+                        onConfirm={() => void submitTwoFactor()}
                         placeholder={twoFactorCodeType === "totp" ? t("6 位动态码") : t("备用码（XXXXX-XXXXX）")}
                         maxlength={twoFactorCodeType === "totp" ? 6 : 11}
-                        style={{ border: convertInlineRpx("1rpx solid #ddd"), borderRadius: convertInlineRpx("8rpx"), padding: convertInlineRpx("16rpx") }}
                     />
-                    <View
-                        onClick={() => void submitTwoFactor()}
-                        style={{ backgroundColor: "#e4393c", borderRadius: convertInlineRpx("8rpx"), padding: convertInlineRpx("20rpx"), textAlign: "center" }}
-                    >
-                        <Text style={{ color: "#fff" }}>{loginLoading ? t("验证中...") : t("验证并登录")}</Text>
+                    <View className="login-challenge__submit" onClick={() => void submitTwoFactor()}>
+                        <Text>{loginLoading ? t("验证中...") : t("验证并登录")}</Text>
                     </View>
                     <Text
-                        onClick={() => setTwoFactorTicket("")}
-                        style={{ textAlign: "center", color: "#666" }}
+                        className="login-challenge__back"
+                        onClick={() => { if (!loginLoading) setTwoFactorTicket(""); }}
                     >
                         {t("返回登录")}
                     </Text>
