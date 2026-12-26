@@ -257,7 +257,16 @@ export default function AiGuide() {
     const router = useRouter();
     // 搜索页 AI 搜索提交带入的词（?q=）：进页自动发送一次；未登录先走登录引导、
     // q 保留不丢弃，登录成功（token 出现）后仍自动发送。
-    const initialQuery = typeof router.params.q === "string" ? router.params.q.trim() : "";
+    const rawQuery = typeof router.params.q === "string" ? router.params.q.trim() : "";
+    // H5 的 useRouter 保留 URL 编码。仅解码一次，兼容直接输入含百分号的链接。
+    let initialQuery = rawQuery;
+    if (process.env.TARO_ENV === "h5") {
+        try {
+            initialQuery = decodeURIComponent(rawQuery).trim();
+        } catch {
+            initialQuery = rawQuery;
+        }
+    }
     const autoSentRef = useRef(false);
     const token = useUserStore((s) => s.token);
     // 本地有令牌但被后端拒绝（401）：与未登录同形态切引导态，文案用过期提示

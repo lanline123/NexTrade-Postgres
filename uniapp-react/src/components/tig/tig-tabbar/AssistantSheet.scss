@@ -1,0 +1,166 @@
+.nt-assist {
+    display: flex;
+    flex-direction: column;
+    height: 90vh;
+    height: 90dvh;
+    color: #1e1c28;
+    text-align: left;
+    font-size: 26rpx;
+    line-height: 1.4;
+    background: radial-gradient(ellipse 90% 124rpx at top left, #edddff, transparent),
+        linear-gradient(#eaf0ff, white 122rpx);
+    [role="button"] {
+        cursor: pointer;
+        &:active { opacity: .65; }
+    }
+    &__bar, &__hello, &__offers, &__art, &__compose, &__extra {
+        display: flex;
+        align-items: center;
+    }
+    &__bar {
+        justify-content: space-between;
+        padding: 10rpx 6rpx 0;
+        [role="button"] {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 84rpx;
+            height: 84rpx;
+        }
+    }
+    &__body {
+        flex: 1;
+        min-height: 0;
+        height: 0;
+        overscroll-behavior: contain;
+    }
+    &__inner { padding: 20rpx 32rpx 36rpx; }
+    &__hello {
+        gap: 18rpx;
+        font-size: 40rpx;
+        font-weight: 600;
+        margin-bottom: 32rpx;
+    }
+    &__avatar {
+        flex: 0 0 84rpx;
+        height: 84rpx;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #f4efff;
+        image, taro-image-core { width: 100%; height: 100%; }
+    }
+    &__offers { align-items: stretch; gap: 18rpx; }
+    &__offer {
+        flex: 1;
+        min-width: 0;
+        padding: 20rpx;
+        border-radius: 36rpx;
+        border: 2rpx solid rgba(40, 15, 78, .05);
+        background: linear-gradient(125deg, #fff3ee, #fbeaf2);
+        color: #625967;
+        font-size: 24rpx;
+        &--sale { background: linear-gradient(125deg, #f1edff, #e7eaff); }
+    }
+    &__title {
+        display: block;
+        margin: 6rpx 0 14rpx;
+        color: #110e1d;
+        font-size: 31rpx;
+        font-weight: 600;
+    }
+    &__art {
+        gap: 12rpx;
+        margin-bottom: 14rpx;
+        > view, > taro-view-core {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 122rpx;
+            border-radius: 20rpx;
+            background: radial-gradient(ellipse at 50% 85%, #ffd4d9, #fffcfb 55%);
+        }
+        text, taro-text-core {
+            width: 84rpx;
+            text-align: center;
+            font: 800 46rpx/78rpx Arial, sans-serif;
+            color: white;
+            border-radius: 16rpx;
+            background: linear-gradient(140deg, #ff9774, #f23460 75%);
+            box-shadow: inset 0 4rpx 3rpx #ffffff66, 0 6rpx 0 #d92d55;
+            transform: rotate(-9deg);
+        }
+        > :last-child > :first-child {
+            width: 98rpx;
+            line-height: 66rpx;
+            transform: rotate(9deg);
+            background: radial-gradient(circle at left, white 7rpx, transparent 8rpx),
+                radial-gradient(circle at right, white 7rpx, transparent 8rpx), linear-gradient(135deg, #ff799e, #ec2453);
+        }
+    }
+    &__offer--sale &__art {
+        > :first-child, > :last-child { background: radial-gradient(ellipse at 50% 85%, #d7caff, #fafaff 55%); }
+        > :first-child > :first-child, > :last-child > :first-child {
+            background: linear-gradient(135deg, #bba6ff, #6752e8 85%);
+            box-shadow: inset 0 4rpx 3rpx #ffffff66, 0 6rpx 0 #5144bb;
+            border-radius: 50%;
+            font-size: 60rpx;
+        }
+        > :last-child > :first-child { font-size: 29rpx; border-radius: 12rpx; }
+    }
+    &__go {
+        display: inline-block;
+        background: linear-gradient(110deg, #080614, #170858);
+        color: white;
+        border-radius: 16rpx;
+        padding: 11rpx 18rpx;
+    }
+    &__hint { display: block; margin: 34rpx 0 16rpx; color: #86848c; font-size: 24rpx; }
+    &__prompt {
+        display: table;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin-top: 16rpx;
+        padding: 16rpx 30rpx;
+        border: 2rpx solid #ebebee;
+        border-radius: 30rpx;
+        color: #686773;
+        font-size: 23rpx;
+    }
+    &__question { display: block; margin-top: 4rpx; color: #201f29; font-size: 27rpx; }
+    &__footer {
+        border-top: 1rpx solid #ebeaf0;
+        padding: 16rpx 0 calc(10rpx + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+    }
+    &__shortcuts {
+        white-space: nowrap;
+        [role="button"] {
+            display: inline-flex;
+            align-items: center;
+            gap: 8rpx;
+            margin-right: 14rpx;
+            padding: 13rpx 18rpx;
+            border: 2rpx solid #ecebef;
+            border-radius: 15rpx;
+            font-size: 24rpx;
+            &:first-child { margin-left: 26rpx; }
+        }
+    }
+    &__compose {
+        margin: 16rpx 24rpx;
+        padding: 0 14rpx 0 28rpx;
+        height: 90rpx;
+        border: 2rpx solid #e9e8ed;
+        border-radius: 24rpx;
+        box-shadow: 0 6rpx 26rpx #20184a0c;
+        input, taro-input-core { flex: 1; min-width: 0; font-size: 28rpx; }
+        [role="button"] { display: flex; align-items: center; justify-content: center; min-width: 64rpx; height: 64rpx; }
+    }
+    &__send { border-radius: 18rpx; padding: 0 22rpx; background: #170858; color: white; }
+    &__extra {
+        justify-content: space-around;
+        padding: 14rpx 0;
+        > * { display: flex; align-items: center; gap: 10rpx; }
+    }
+    &__note { color: #9896a2; font-size: 20rpx; text-align: center; }
+}

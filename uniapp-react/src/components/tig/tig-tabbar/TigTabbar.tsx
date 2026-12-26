@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { View, Image, Text } from "@tarojs/components";
 
-import Taro from "@tarojs/taro";
-import { handleLogin } from "@/utils/handleLogin";
+import AssistantSheet from "./AssistantSheet";
 import { isBundledNavIcon, useTabbarStore, useTabbarDerived, type TabbarItem } from "@/store/tabbar";
 import { useCartStore } from "@/store/cart";
 import { redirect } from "@/utils";
@@ -25,11 +24,7 @@ export default function TigTabbar({ backgroundColor = "#fff", color = "#000", ac
     const floating = useTabbarStore((s) => s.floating);
     const aiAvatar = useTabbarStore((s) => s.aiAvatar);
     const [failedAvatar, setFailedAvatar] = useState("");
-    const openAssistant = () => {
-        if (!Taro.getStorageSync("token")) return handleLogin();
-        // 商城 IM 使用本地登录态，接待模式由会话接口决定。
-        void Taro.navigateTo({ url: "/pages/im/index?shopId=0" });
-    };
+    const [assistantOpen, setAssistantOpen] = useState(false);
     const cartCount = useCartStore((s) => s.cartCount);
     const fetchCartCount = useCartStore((s) => s.fetchCartCount);
     const currRoute = useTabbarStore((s) => s.currRoute);
@@ -75,7 +70,7 @@ export default function TigTabbar({ backgroundColor = "#fff", color = "#000", ac
             <View className={floating ? "tabbar-container tabbar-container--ai" : "tabbar-container"}
                 style={floating ? undefined : { backgroundColor: effectiveBackgroundColor, borderRadius: tabbarRadius }}>
                 {floating && (
-                    <View className="tabbar-assistant" role="button" aria-label={t("AI客服")} onClick={openAssistant}>
+                    <View className="tabbar-assistant" role="button" aria-label={t("AI客服")} onClick={() => setAssistantOpen(true)}>
                         {aiAvatar && failedAvatar !== aiAvatar ? (
                             <Image className="tabbar-assistant-image" src={imageFormat(aiAvatar)} mode="aspectFill" onError={() => setFailedAvatar(aiAvatar)} />
                         ) : <View className="nt-nav-avatar" />}
@@ -103,6 +98,8 @@ export default function TigTabbar({ backgroundColor = "#fff", color = "#000", ac
                 </View>
             </View>
             <View className="tig-tabbar__placeholder" />
+            {floating && <AssistantSheet visible={assistantOpen} onClose={() => setAssistantOpen(false)}
+                avatar={failedAvatar === aiAvatar ? "" : aiAvatar} onAvatarError={() => setFailedAvatar(aiAvatar)} />}
             <QrEntryPopup
                 visible={qrItem !== null}
                 title={qrItem?.text}
