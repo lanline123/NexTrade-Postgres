@@ -118,7 +118,7 @@ fn refund_via_channel_dispatch_table() {
     // 已实现渠道臂：微信 / 支付宝 / Antom / Stripe / PayPal /
     // Xendit / 支付宝当面付 / 易支付族 / 码支付族 /
     // huifu 系（专属）/ lakala 系（专属）/ yabandpay 系（专属）/
-    // yeepay·yunpay（通用）。
+    // yeepay·yunpay 族（含子渠道，gateway_family 归一后走通用）。
     for arm in [
         "\"wechat\" =>",
         "\"alipay\" =>",
@@ -132,7 +132,7 @@ fn refund_via_channel_dispatch_table() {
         "crate::payment::huifu::is_huifu_pay_code(other)",
         "crate::payment::lakala::is_lakala_pay_code(other)",
         "crate::payment::yabandpay::is_yabandpay_pay_code(other)",
-        "matches!(other, \"yeepay\" | \"yunpay\")",
+        "gateway_family(other).is_some()",
     ] {
         assert!(body.contains(arm), "退款分发缺失渠道臂: {arm}");
     }

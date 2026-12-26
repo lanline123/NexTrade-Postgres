@@ -1,3 +1,9 @@
+## 2026-12-27 check-rust 测试红修复（退款分发表征断言同步 gateway_family）【我方新增】
+
+- 支付笔 1018fc2e 把 yeepay/yunpay 退款分发由字面 matches!(other, "yeepay" | "yunpay") 重构为 gateway_family(other).is_some()，子渠道（yeepayAlipay/yeepayWechat/yunpayAlipay/yunpayWechat/yunpayYunshanfu）归一主渠道配置后走通用退款，行为保留且覆盖扩大；refund_characterization 的源码断言仍钉旧字面臂，Cargo Test 红、后端部署被拦。
+- 修复：断言同步为 gateway_family(other).is_some()，不弱化——通用退款落点与未知渠道报错断言保留。另加根目录 ci-logs 符号链接指向 rust/ci-logs，修复 check-rust 日志 artifact 路径对不上（workflow 上传 ci-logs/、日志实际写 rust/ci-logs），失败日志可取。
+- 同类 sweep：全仓旧字面 matches!(other, "yeepay" | "yunpay") 断言仅此一处；routes/payment/paylog.rs 的同名臂是回调分发实现、非断言，未动。
+
 ## 2026-12-25 商品列表行内改库存报错修复【原版有】
 
 - 用户报 admin 商品列表直接改库存报「参数校验失败: 不支持的字段: productStock」。根因：后端 updateField 字段白名单（product_field_column）漏 productStock，多规格 field=productSku 数组分支亦未实现，两条行内改库存路径（原版 ProductStockPop）都走不通。
