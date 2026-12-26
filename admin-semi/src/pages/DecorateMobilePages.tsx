@@ -1,3 +1,5 @@
+import ServiceList from "./decorateEditorH5/modules/member/myService/ServiceList";
+import { memberServices, serviceVisible } from "../../../shared/memberServices";
 import { useEffect, useState } from 'react';
 import {
   Card,
@@ -695,7 +697,9 @@ export function MobileUserDecorate() {
     setToolList((prev) => prev.map((item) => item.type === 'bannerList' ? { ...item, module: { ...item.module, bannerList: { ...item.module?.bannerList, picUrl } } } : item));
   };
   const setMenusModule = (patch: Record<string, any>) => {
-    setToolList((prev) => prev.map((item) => item.type === 'menus' ? { ...item, module: { ...item.module, ...patch } } : item));
+    setToolList(prev => prev.some(item => item.type === 'menus')
+      ? prev.map(item => item.type === 'menus' ? { ...item, module: { ...item.module, ...patch } } : item)
+      : [...prev, { type: 'menus', label: '用户服务', module: { menuType: 1, ...patch } }]);
   };
 
   const load = () => {
@@ -731,15 +735,7 @@ export function MobileUserDecorate() {
     }
   };
 
-  const addMenu = (menu: any) => {
-    const current = menuModule.menuList || [];
-    if (current.some((item: any) => item.picTitle === menu.picTitle)) return;
-    setMenusModule({ menuList: [...current, { ...menu }] });
-  };
-  const removeMenu = (index: number) => {
-    const current = menuModule.menuList || [];
-    setMenusModule({ menuList: current.filter((_: any, i: number) => i !== index) });
-  };
+  const services = memberServices(menuModule.menuList, menus, { legacy: true });
 
   return (
     <div>
@@ -750,7 +746,7 @@ export function MobileUserDecorate() {
               {bannerModule.bannerList?.picUrl ? <img src={bannerModule.bannerList.picUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : t('广告位')}
             </div>
             <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: menuModule.menuType === 2 ? 'repeat(3,1fr)' : 'repeat(4,1fr)', gap: 8 }}>
-              {(menuModule.menuList || []).map((item: any, index: number) => (
+              {services.filter(serviceVisible).map((item: any, index: number) => (
                 <div key={index} style={{ background: '#fff', borderRadius: 6, padding: '10px 4px', textAlign: 'center', fontSize: 12 }}>
                   {item.picUrl ? <img src={item.picUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} /> : <div style={{ width: 22, height: 22, margin: '0 auto', background: '#eef1f5', borderRadius: 4 }} />}
                   <div style={{ marginTop: 6 }}>{item.picTitle || t('服务')}</div>
@@ -784,19 +780,9 @@ export function MobileUserDecorate() {
               <Radio value={2}>{t('九宫格版')}</Radio>
             </RadioGroup>
 
-            <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>{t('默认模块')}</div>
-            <Space wrap>
-              {menus.map((menu: any, index: number) => (
-                <Tag key={index} style={{ cursor: 'pointer' }} onClick={() => addMenu(menu)}>{menu.picTitle}</Tag>
-              ))}
-            </Space>
-
-            <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>{t('已添加模块')}</div>
-            <Space wrap>
-              {(menuModule.menuList || []).map((item: any, index: number) => (
-                <Tag key={index} onClose={() => removeMenu(index)} closable>{item.picTitle || t('模块')}</Tag>
-              ))}
-            </Space>
+            <div style={{ marginTop: 16, maxWidth: 480 }}>
+              <ServiceList items={services} onChange={menuList => setMenusModule({ menuList })} />
+            </div>
 
             <div style={{ marginTop: 22, display: 'flex', gap: 10 }}>
               <Button onClick={load}>{t('刷新')}</Button>

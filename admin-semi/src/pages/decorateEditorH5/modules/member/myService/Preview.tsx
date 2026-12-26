@@ -1,14 +1,10 @@
-/**
- * 我的服务 预览（移植自 view/admin editor/modules/mobileMember/myService/Preview.vue）
- *
- * 标题 moduleTitle（默认「服务管理」）15px/600 #333；serviceList 空时空态「点击添加服务项」；
- * 样式一 列表版（项 padding 12px 0、图标 20×20 圆角 iconRadius%、文字 14px、右箭头）；
- * 样式二 九宫格 4 列（图标 40×40、文字 12px）。
- */
 import { useMemo } from "react";
+import { useI18n } from "../../../../../i18n";
 import { cssText } from "../../../shared/format";
 import { mergeDefaultModule, formatFrame } from "../../../contract/sharedDefaults";
 import { myServiceDefaults } from "./index";
+import { memberServices, serviceVisible } from "../../../../../../../shared/memberServices";
+import ServiceIcon from "./ServiceIcon";
 import "./Preview.css";
 
 function ArrowIcon() {
@@ -20,6 +16,7 @@ function ArrowIcon() {
 }
 
 export default function MyServicePreview({ data }: { data: Record<string, any> }) {
+    const { t } = useI18n();
     const module = useMemo(() => {
         const merged = JSON.parse(JSON.stringify(data ?? {}));
         mergeDefaultModule(merged, myServiceDefaults);
@@ -28,7 +25,7 @@ export default function MyServicePreview({ data }: { data: Record<string, any> }
 
     const frame = module.frame ?? {};
     const frameFormat = formatFrame(frame);
-    const list: any[] = module.serviceList ?? [];
+    const list = memberServices(module.serviceList).filter(serviceVisible);
     const iconRadius = module.iconRadius ?? 50;
 
     return (
@@ -44,15 +41,15 @@ export default function MyServicePreview({ data }: { data: Record<string, any> }
                         </div>
                         {!list.length ? (
                             <div className="my-service-empty">
-                                <div className="my-service-empty-text">点击添加服务项</div>
+                                <div className="my-service-empty-text">{t("全部服务已隐藏")}</div>
                             </div>
-                        ) : (module.layoutStyle ?? 1) === 1 ? (
+                        ) : Number(module.layoutStyle ?? 1) === 1 ? (
                             <div className="my-service-list">
                                 {list.map((item, index) => (
                                     <div className="my-service-list-item" key={index}>
                                         <div className="my-service-list-left">
                                             <div className="my-service-list-icon" style={{ borderRadius: `${iconRadius}%` }}>
-                                                {item.picUrl ? <img src={item.picUrl} alt={item.picTitle} /> : null}
+                                                <ServiceIcon item={item} />
                                             </div>
                                             <div className="my-service-list-text">{item.picTitle}</div>
                                         </div>
@@ -65,7 +62,7 @@ export default function MyServicePreview({ data }: { data: Record<string, any> }
                                 {list.map((item, index) => (
                                     <div className="my-service-grid-item" key={index}>
                                         <div className="my-service-grid-icon" style={{ borderRadius: `${iconRadius}%` }}>
-                                            {item.picUrl ? <img src={item.picUrl} alt={item.picTitle} /> : null}
+                                            <ServiceIcon item={item} />
                                         </div>
                                         <div className="my-service-grid-text">{item.picTitle}</div>
                                     </div>

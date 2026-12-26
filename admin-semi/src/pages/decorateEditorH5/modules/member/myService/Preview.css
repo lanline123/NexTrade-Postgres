@@ -89,3 +89,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+.module-member-my-service :is(.my-service-list-icon, .my-service-grid-icon) {
+    display: grid;
+    place-items: center;
+    color: #3475db;
+}

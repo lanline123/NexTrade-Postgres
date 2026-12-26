@@ -213,6 +213,21 @@ describe("memberConfig", () => {
 });
 
 describe("会员模块渲染", () => {
+    it("我的服务按装修顺序展示，隐藏项不会自动补回，全部隐藏时不占位", () => {
+        state.config.buyerShowEnabled = 1;
+        const services = [
+            { picTitle: "收货地址" }, { picTitle: "我收到的礼物", isShow: 0 },
+            { picTitle: "账号管理" }, { picTitle: "我的买家秀", isShow: "false" }
+        ];
+        const page = (serviceList: typeof services) => <MemberDecorate modules={[
+            { type: "myService", module: memberConfig("myService", { serviceList }) }
+        ] as any} />;
+        const ui = render(page(services));
+        expect(Array.from(ui.container.querySelectorAll(".dec-my-service__label"), el => el.textContent)).toEqual(["收货地址", "账号管理"]);
+        ui.rerender(page(services.map(item => ({ ...item, isShow: 0 }))));
+        expect(ui.container.querySelector(".dec-my-service")).toBeNull();
+    });
+
     it("11 个会员模块使用脏旧配置时都能安全渲染", () => {
         const modules = [
             { type: "userInfo", module: { signIn: null, settings: null, showSignIn: false, showSettings: true, gradient: null } },

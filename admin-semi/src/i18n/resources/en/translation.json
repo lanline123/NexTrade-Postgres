@@ -1,4 +1,11 @@
 {
+  "已显示": "Visible",
+  "编辑服务": "Edit service",
+  "拖动排序": "Drag to reorder",
+  "拖动左侧手柄排序，点击名称编辑。隐藏后保留原位置。": "Drag to reorder or select a name to edit. Hidden services keep their position.",
+  "部分服务仅在功能开启且会员有权限时展示。": "Some services require an enabled feature and an eligible member.",
+  "服务加载失败，点击重试": "Could not load services. Retry",
+  "全部服务已隐藏": "All services are hidden",
   "H5 展示间隔": "H5 display interval",
   "展示间隔请填写非负整数": "Enter a non-negative whole number for the display interval.",
   "同一浏览器内按账号计次，游客单独计次。填 0 每次进入首页都展示。": "Counted per account in this browser, with a separate count for guests. Enter 0 to show on every home page visit.",

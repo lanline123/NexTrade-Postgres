@@ -7,9 +7,11 @@ import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
 import { memberLinkUrl } from "@/pages/member/decorateConfig";
 
+import { serviceVisible, serviceMatches } from "../../../../../../../shared/memberServices";
 import "./index.scss";
 
 interface ServiceItem {
+    isShow?: number | boolean | string;
     picTitle?: string;
     picUrl?: string;
     picLink?: any;
@@ -21,12 +23,12 @@ export default function MyService({ data = [], menuType = 1 }: { data: ServiceIt
     const closeAuth = useConfigStore((s) => s.closeAuth);
     const canInvoice = useConfigStore((s) => s.canInvoice);
 
-    let list = Array.isArray(data) ? data.filter((item) => item && typeof item === "object") : [];
+    let list = Array.isArray(data) ? data.filter((item) => item && typeof item === "object" && serviceVisible(item)) : [];
     if (canInvoice !== 1) {
-        list = list.filter((item) => item.picTitle !== "发票管理");
+        list = list.filter((item) => !serviceMatches(item, "发票管理", "/pages/user/invoiceManagement/index"));
     }
     if (!isPro() || Object.keys(userInfo).length === 0 || !userInfo.salesman) {
-        list = list.filter((item) => item.picTitle !== "分销员中心");
+        list = list.filter((item) => !serviceMatches(item, "分销员中心", "/pages/salesman/index"));
     }
     if (!isB2B() || closeAuth === 0) {
         list = list.filter((item) => item.picTitle !== "实名认证");
@@ -40,14 +42,7 @@ export default function MyService({ data = [], menuType = 1 }: { data: ServiceIt
         if (url) redirect({ url });
     };
 
-    if (list.length === 0) {
-        return (
-            <View className="service-box">
-                <View className="service-title">{t("我的服务")}</View>
-                <View className="service-content" />
-            </View>
-        );
-    }
+    if (!list.length) return null;
 
     return (
         <View className="service-box">
