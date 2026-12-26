@@ -132,9 +132,11 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      '@semi-css': path.resolve(__dirname, 'node_modules/@douyinfe/semi-ui/dist/css/semi.min.css'),
-    },
+    alias: [
+      { find: '@semi-css', replacement: path.resolve(__dirname, 'node_modules/@douyinfe/semi-ui/dist/css/semi.min.css') },
+      // 只匹配包入口，让页面与 Semi 内部控件共用同一套图标。
+      { find: /^@douyinfe\/semi-icons$/, replacement: path.resolve(__dirname, 'src/components/adminIcons.tsx') },
+    ],
   },
   server: {
     port: 3002,

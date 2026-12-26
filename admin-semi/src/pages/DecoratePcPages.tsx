@@ -32,7 +32,6 @@ import {
   IconPlus,
   IconArrowUp,
   IconArrowDown,
-  IconDelete,
   IconSetting,
   IconDesktop,
   IconPhone,
@@ -44,6 +43,7 @@ import {
   IconClose,
   IconInfoCircle,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import OptionSelectModal from '../components/OptionSelectModal';
@@ -2030,7 +2030,8 @@ export function PcCatFloor() {
                     <Button
                       theme="borderless"
                       type="danger"
-                      icon={<IconDelete />}
+                      aria-label={t('删除')}
+                      icon={<DeleteIcon />}
                       onClick={() => removeCategoryRow(index)}
                     />
                   </div>

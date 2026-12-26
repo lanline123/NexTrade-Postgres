@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Input, Switch } from '@douyinfe/semi-ui';
-import { IconChevronDown, IconDeleteStroked, IconImageStroked, IconPlus } from '@douyinfe/semi-icons';
+import { IconChevronDown, IconImageStroked, IconPlus } from '@douyinfe/semi-icons';
+import DeleteIcon from '../../../../components/DeleteIcon';
 import { useI18n } from '../../../../i18n';
 import { Section } from '../../../../components/decorate/Section';
 import { ColorPairField } from '../../../../components/ColorField';
@@ -78,7 +79,7 @@ function ProductSlot({ product, index, pick, change }: {
         <div><span>{product.price}</span><ProductShopTag product={product} /></div>
       </div>
       <Button theme="borderless" size="small" onClick={pick}>{t('更换')}</Button>
-      <Button theme="borderless" type="tertiary" size="small" icon={<IconDeleteStroked />}
+      <Button theme="borderless" type="tertiary" size="small" icon={<DeleteIcon />}
         aria-label={t('移除商品') + name} title={t('移除商品')} onClick={() => change(emptyProduct())} />
     </div>
     <button type="button" className="hc-toggle" aria-expanded={editing} onClick={() => setEditing(!editing)}>

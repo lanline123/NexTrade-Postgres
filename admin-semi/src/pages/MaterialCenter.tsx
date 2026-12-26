@@ -18,7 +18,6 @@ import {
 } from '@douyinfe/semi-ui';
 import {
   IconAlertCircle,
-  IconDelete,
   IconDownload,
   IconEdit,
   IconLink,
@@ -28,6 +27,7 @@ import {
   IconSearch,
   IconUpload,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost, apiUpload, clearToken, getContextHeaders, getToken, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import { AiEraseDialog, AiTranslateDialog, ensureAiImageEnabled } from './components/AiImageDialogs';
@@ -1697,7 +1697,8 @@ export default function MaterialCenter() {
               theme="borderless"
               type="danger"
               size="small"
-              icon={<IconDelete />}
+              aria-label={t('删除')}
+              icon={<DeleteIcon />}
               title={t('删除')}
               onClick={() => confirmDeleteOne(item)}
             />

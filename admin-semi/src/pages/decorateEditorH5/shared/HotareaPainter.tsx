@@ -14,7 +14,8 @@
 */
 import { useEffect, useRef, useState} from "react";
 import { Button, InputNumber, Typography} from "@douyinfe/semi-ui";
-import { IconDelete, IconPlus} from "@douyinfe/semi-icons";
+import { IconPlus} from "@douyinfe/semi-icons";
+import DeleteIcon from "../../../components/DeleteIcon";
 import LinkPickerModal, { LinkField} from "../../../components/LinkPicker";
 import type { PicItem} from "./settingWidgets";
 import { useI18n} from "../../../i18n";
@@ -358,7 +359,7 @@ setMenu(null);
         <div className="hotarea-painter__inspector">
           <div className="hotarea-painter__inspector-head">
             <span>{t('热区 {index}', { index: selected + 1 })}</span>
-            <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeHotarea(selected)} />
+            <Button size="small" theme="borderless" type="danger" aria-label={t("删除热区")} icon={<DeleteIcon />} onClick={() => removeHotarea(selected)} />
           </div>
           <div className="hotarea-painter__fields">
             <label>

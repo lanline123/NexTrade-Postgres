@@ -1,0 +1,15 @@
+/* 仅调整无文字的删除操作，带文字的危险按钮和弹窗沿用 Semi 原有语义色。 */
+button:is(.semi-button-borderless.semi-button-with-icon-only, .module-operate-item, .ad-pic-delete):has(.admin-delete-icon):enabled:not([aria-disabled="true"]) {
+  color: var(--semi-color-text-2);
+  border-radius: 6px;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+button:is(.semi-button-borderless.semi-button-with-icon-only, .module-operate-item, .ad-pic-delete):has(.admin-delete-icon):enabled:not([aria-disabled="true"]):is(:hover, :focus-visible) {
+  color: var(--semi-color-danger-hover);
+  background-color: var(--semi-color-danger-light-default);
+}
+
+button:is(.semi-button-borderless.semi-button-with-icon-only, .module-operate-item, .ad-pic-delete):has(.admin-delete-icon):enabled:not([aria-disabled="true"]):active {
+  background-color: var(--semi-color-danger-light-active);
+}

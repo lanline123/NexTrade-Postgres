@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   IconApartment, IconApps, IconArticle, IconBarChartVStroked, IconBell, IconBook, IconBox, IconBriefcase, IconCalendar, IconCart, IconCoinMoney, IconColorPalette, IconComment, IconCreditCard, IconCrown, IconCustomerSupport, IconDesktop, IconFile, IconFlag, IconGift, IconGlobe, IconHistogram, IconHistory, IconHome, IconIdCard, IconImage, IconLanguage, IconLayers, IconLive, IconLock, IconMapPin, IconMember, IconMonitorStroked, IconNoteMoney, IconOrderedList, IconPieChartStroked, IconPriceTag, IconSafe, IconSend, IconServer, IconSetting, IconShare, IconShareMoneyStroked, IconShoppingBag, IconSmartphoneStroked, IconTaskMoneyStroked, IconUndo, IconUser, IconUserGroup, IconUserSetting, IconVerify, IconVideo,
-} from './AdminMenuGlyphs';
+} from '@douyinfe/semi-icons';
 
 export interface NavItem {
   key: string;

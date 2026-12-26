@@ -14,7 +14,8 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconDelete, IconEdit, IconPlus, IconRefresh } from '@douyinfe/semi-icons';
+import { IconEdit, IconPlus, IconRefresh } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import FormDrawer from '../framework/FormDrawer';
@@ -627,7 +628,8 @@ export default function Authorities() {
                           type="danger"
                           theme="borderless"
                           size="small"
-                          icon={<IconDelete />}
+                          aria-label={t('删除')}
+                          icon={<DeleteIcon />}
                           onClick={() => update(items.filter((_, i) => i !== index))}
                         />
                       </div>

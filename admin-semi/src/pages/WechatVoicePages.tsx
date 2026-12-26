@@ -26,12 +26,12 @@ import {
   IconArrowRight,
   IconArrowUp,
   IconPlus,
-  IconDelete,
   IconSave,
   IconEdit,
   IconVolume2,
   IconSetting,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
@@ -434,7 +434,7 @@ export function WechatMenu() {
               <Button
                 theme="borderless"
                 type="danger"
-                icon={<IconDelete />}
+                icon={<DeleteIcon />}
                 onClick={() => confirmRemoveNode(activeNode.id)}
               >
                 {t('删除菜单')}

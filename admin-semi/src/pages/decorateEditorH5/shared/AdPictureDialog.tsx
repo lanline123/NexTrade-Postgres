@@ -3,9 +3,10 @@ import AlphaColorInput from "../../../components/AlphaColorInput";
 import { useState } from "react";
 import { Button, Input, Modal, Toast } from "@douyinfe/semi-ui";
 import {
-    IconChainStroked, IconChevronRight, IconClose, IconDeleteStroked, IconGallery,
+    IconChainStroked, IconChevronRight, IconClose, IconGallery,
     IconImageStroked, IconShoppingBagStroked
 } from "@douyinfe/semi-icons";
+import DeleteIcon from "../../../components/DeleteIcon";
 import { useI18n } from "../../../i18n";
 import GalleryPickerModal from "../../../components/GalleryPickerModal";
 import LinkPicker, { linkDisplayText, type LinkValue } from "../../../components/LinkPicker";
@@ -128,10 +129,10 @@ export function AdPictureDialog({ options = {}, onPickManyProducts, item, hint, 
                 footer={
                     <div className="ad-pic-footer">
                         {drafts.length > 1 ? (
-                            (!item || index > 0) && <Button type="danger" theme="borderless" icon={<IconDeleteStroked />}
+                            (!item || index > 0) && <Button type="danger" theme="borderless" icon={<DeleteIcon />}
                                 onClick={removeDraft}>{t("移除本张")}</Button>
                         ) : onDelete && (
-                            <Button type="danger" theme="borderless" icon={<IconDeleteStroked />} onClick={onDelete}>{t("删除")}</Button>
+                            <Button type="danger" theme="borderless" icon={<DeleteIcon />} onClick={onDelete}>{t("删除")}</Button>
                         )}
                         <Button theme="outline" type="tertiary" onClick={onCancel}>{t("取消")}</Button>
                         <Button theme="solid" disabled={!valid} onClick={() => onSave(drafts)}>

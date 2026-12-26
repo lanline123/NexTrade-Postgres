@@ -7,7 +7,8 @@ import {
     arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { IconChainStroked, IconClose, IconDeleteStroked, IconEditStroked, IconHandle, IconImageStroked, IconPlus } from "@douyinfe/semi-icons";
+import { IconChainStroked, IconClose, IconEditStroked, IconHandle, IconImageStroked, IconPlus } from "@douyinfe/semi-icons";
+import DeleteIcon from "../../../components/DeleteIcon";
 import { useI18n } from "../../../i18n";
 import { imageFormat } from "./format";
 import type { PicItem } from "./settingWidgets";
@@ -94,7 +95,7 @@ function PictureRow({ options, item, index, sortable, onEdit, onRemove, onPatch,
                 </label> : <button type="button" onClick={onEdit}>{t("编辑图片")}</button>}
                 <button type="button" className="ad-pic-delete" onClick={onRemove}
                     aria-label={t("删除第 {index} 张图片", position)} title={t("删除图片")}>
-                    <IconDeleteStroked />
+                    <DeleteIcon />
                 </button>
                 {showLink ? <button type="button" className="ad-pic-destination" title={link || t("设置链接")}
                     aria-label={t("设置第 {index} 张图片链接", position)} onClick={onLink}>

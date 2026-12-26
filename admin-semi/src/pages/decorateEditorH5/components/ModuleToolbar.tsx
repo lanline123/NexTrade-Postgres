@@ -178,7 +178,7 @@ function ModuleToolbar({ pageType, isShop }: { pageType: number; isShop?: boolea
                     // 有模块说明（desc）时悬停展示说明、便于区分定位（如贴附标题条 vs 文本标题）；无说明仍为名称
                     title: t(m.desc || m.label),
                     icon: ParkIcon ? (
-                        <ParkIcon size={28} strokeWidth={3.5} theme="outline" />
+                        <ParkIcon size={28} strokeWidth={3.6} theme="outline" />
                     ) : (
                         <span className="h5-editor-module-icon-fallback" dangerouslySetInnerHTML={{ __html: m.icon || "" }} />
                     )

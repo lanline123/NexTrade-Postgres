@@ -2,7 +2,8 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, 
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { ReactNode } from 'react';
-import { IconSearch, IconArrowDown, IconArrowUp, IconCloud, IconCreditCard, IconDelete, IconHandle, IconLink, IconRefresh, IconLayers } from '@douyinfe/semi-icons';
+import { IconSearch, IconArrowDown, IconArrowUp, IconCloud, IconCreditCard, IconHandle, IconLink, IconRefresh, IconLayers } from '@douyinfe/semi-icons';
+import DeleteIcon from './DeleteIcon';
 import { readMatrix, specAttributes } from './skuMatrix';
 import { useEffect, useState } from 'react';
 import { Button, Input, Modal, Pagination, Popconfirm, Select, Space, Switch, Table, Tag, Toast } from '@douyinfe/semi-ui';
@@ -371,7 +372,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
           <Switch size="small" aria-label={t('启用货源')} checked={row.enabled} onChange={enabled => apply(all.map(b => b === row ? { ...b, enabled, changed: true } : b))} />
           <Popconfirm title={t('解除该来源？规格将保留。')} onConfirm={() => apply(row.id ?
             all.map(b => b === row ? { ...b, changed: true, removed: true } : b) : all.filter(b => b !== row))}>
-            <Button size="small" type="tertiary" theme="borderless" title={t('移除货源')} aria-label={t('移除货源')} icon={<IconDelete />} />
+            <Button size="small" type="tertiary" theme="borderless" title={t('移除货源')} aria-label={t('移除货源')} icon={<DeleteIcon />} />
           </Popconfirm>
         </div>
       </SupplyRow>)}

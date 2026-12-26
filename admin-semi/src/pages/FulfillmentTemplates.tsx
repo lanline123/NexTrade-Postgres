@@ -238,7 +238,6 @@ export default function FulfillmentTemplates() {
   );
 }
 import {
-  IconDelete,
   IconArrowUp,
   IconArrowDown,
   IconTick,
@@ -246,6 +245,7 @@ import {
   IconEdit,
   IconList,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 type Mode = Template['timing'];
 const modes = (d: Template) => d.modes || [d.timing],
   late = (d: Template) => modes(d).some((k) => k !== 'before');
@@ -493,7 +493,8 @@ function Editor({
                 type="tertiary"
                 theme="borderless"
                 disabled={d.labels.length === 1}
-                icon={<IconDelete />}
+                aria-label="删除字段"
+                icon={<DeleteIcon />}
                 onClick={() => remove(i)}
               />
             </div>

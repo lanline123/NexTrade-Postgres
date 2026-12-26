@@ -45,7 +45,7 @@ export default function VoiceBroadcastTip() {
     <div className="voice-broadcast-tip">
       {/* 原版有：橙色麦克风图标（VoiceBroadcast 引导条） */}
       <span className="voice-tip-icon" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <rect x="9" y="2" width="6" height="12" rx="3" />
           <path d="M5 10a7 7 0 0 0 14 0" />
           <path d="M12 19v3" />

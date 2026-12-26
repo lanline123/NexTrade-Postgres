@@ -1,3 +1,4 @@
+import { House, X, GripVertical } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
 import { pageTitles } from '../config/adminMenu';
 import { useI18n } from '../i18n';
@@ -325,14 +326,10 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
                   onKeyDown={onTabKeyDown}
                 >
                   {tab.closable ? (
-                    <svg aria-hidden="true" className="admin-tab-drag-icon" viewBox="0 0 12 12" width="12" height="12">
-                      {[2.5, 6, 9.5].flatMap((y) => [3, 9].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.15" fill="currentColor" />))}
-                    </svg>
+                    <GripVertical className="admin-tab-drag-icon" size={12} strokeWidth={1.8} aria-hidden="true" />
                   ) : (
                     <span className="admin-tab-home-icon">
-                      <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13">
-                        <path fill="currentColor" d="M12 2.6 2.4 11.2a1 1 0 0 0 .66 1.75H5v7.15A1.9 1.9 0 0 0 6.9 22H9.7v-6.4a1 1 0 0 1 1-1h2.6a1 1 0 0 1 1 1V22h2.8a1.9 1.9 0 0 0 1.9-1.9v-7.15h1.94a1 1 0 0 0 .66-1.75L12 2.6Z" />
-                      </svg>
+                      <House size={13} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                   )}
                   <span className="admin-tab-title">{label}</span>
@@ -344,9 +341,7 @@ export default function PageTabs({ page, onPageChange }: { page: PageKey; onPage
                       aria-label={`${t('关闭')} ${label}`}
                       onClick={(event) => handleClose(event, tab)}
                     >
-                      <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12">
-                        <path fill="currentColor" d="m6.7 6 4.1-4.1a.5.5 0 0 0-.7-.7L6 5.3 1.9 1.2a.5.5 0 0 0-.7.7L5.3 6 1.2 10.1a.5.5 0 0 0 .7.7L6 6.7l4.1 4.1a.5.5 0 0 0 .7-.7L6.7 6Z" />
-                      </svg>
+                      <X size={12} strokeWidth={1.8} aria-hidden="true" />
                     </button>
                   ) : null}
                 </div>

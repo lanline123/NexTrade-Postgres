@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Button, ColorPicker, Input, Modal, Popconfirm, Select, Spin, Switch, Toast } from '@douyinfe/semi-ui';
 import {
-  IconArrowLeft, IconCart, IconChevronLeft, IconChevronRight, IconComment, IconCopy, IconDelete,
+  IconArrowLeft, IconCart, IconChevronLeft, IconChevronRight, IconComment, IconCopy,
   IconEdit, IconGridView, IconHome, IconPlus, IconQrCode, IconRefresh, IconSearch, IconTick, IconUser,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ImageUploader from '../components/ImageUploader';
@@ -343,7 +344,7 @@ function NavEditor({ row, back }: { row?: NavRow; back: (reload?: boolean) => vo
             <Button icon={<IconChevronRight />} aria-label={t('右移')} size="small" theme="borderless" disabled={active === nav.navList.length - 1} onClick={() => move(1)} />
             <Popconfirm title={t('删除这个菜单？')} onConfirm={() => {
               patch({ navList: nav.navList.filter((_, i) => i !== active) }); changeMenu(Math.max(0, active - 1));
-            }}><Button type="danger" icon={<IconDelete />} theme="borderless" size="small" disabled={nav.navList.length <= 1}>{t('删除')}</Button></Popconfirm>
+            }}><Button type="danger" icon={<DeleteIcon />} theme="borderless" size="small" disabled={nav.navList.length <= 1}>{t('删除')}</Button></Popconfirm>
           </div>
           <MenuFields key={active} item={item} patch={fields => patch({ navList: nav.navList.map((entry, i) => i === active ? { ...entry, ...fields } : entry) })} />
         </section>

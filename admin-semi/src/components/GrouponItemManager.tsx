@@ -10,13 +10,13 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import {
-  IconDelete,
   IconEdit,
   IconImage,
   IconPlus,
   IconRefresh,
   IconSearch,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from './DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import './groupon-item-manager.css';
@@ -415,7 +415,8 @@ export default function GrouponItemManager({
                             className="gpm-danger"
                             theme="borderless"
                             type="danger"
-                            icon={<IconDelete />}
+                            aria-label={t('移除')}
+                            icon={<DeleteIcon />}
                             loading={removingId === itemKey(row)}
                             onClick={() => remove(row)}
                           />

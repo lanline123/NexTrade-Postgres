@@ -17,7 +17,8 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconDelete, IconPlus } from '@douyinfe/semi-icons';
+import { IconPlus } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { apiGet, apiPost } from '../api';
@@ -532,7 +533,8 @@ function SupplierFormDrawer({
               <Button
                 theme="borderless"
                 type="danger"
-                icon={<IconDelete />}
+                aria-label={t('删除联系电话')}
+                icon={<DeleteIcon />}
                 disabled={form.phones.length <= 1}
                 onClick={() => {
                   const rest = form.phones.filter((row) => row.key !== phone.key);
@@ -590,7 +592,8 @@ function SupplierFormDrawer({
               <Button
                 theme="borderless"
                 type="danger"
-                icon={<IconDelete />}
+                aria-label={t('删除资质图片')}
+                icon={<DeleteIcon />}
                 onClick={() =>
                   patchForm({ qualificationImages: form.qualificationImages.filter((_, i) => i !== index) })
                 }

@@ -994,7 +994,7 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
                 title={t('切换语言')}
                 aria-label={t('切换语言')}
               >
-                <Translate theme="outline" size={22} fill="currentColor" />
+                <Translate theme="outline" strokeWidth={3.6} size={22} fill="currentColor" />
               </button>
             </Dropdown>
             <Dropdown

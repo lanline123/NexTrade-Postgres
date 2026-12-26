@@ -11,7 +11,8 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconDelete, IconPlus } from '@douyinfe/semi-icons';
+import { IconPlus } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 
@@ -365,7 +366,8 @@ export default function PriceDisplaySettings() {
                   <Button
                     type="danger"
                     theme="borderless"
-                    icon={<IconDelete />}
+                    aria-label={t('删除规则')}
+                    icon={<DeleteIcon />}
                     onClick={() => removeRule(code, index)}
                   />
                 </Space>

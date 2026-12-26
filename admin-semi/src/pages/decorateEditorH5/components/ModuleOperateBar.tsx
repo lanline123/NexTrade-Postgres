@@ -6,7 +6,8 @@
  * fixed 模块隐藏显隐/复制/删除三项（与原版一致）。
  */
 import { Toast } from "@douyinfe/semi-ui";
-import { IconChevronDown, IconChevronUp, IconCopy, IconDelete, IconEyeClosed, IconEyeOpened } from "@douyinfe/semi-icons";
+import { IconChevronDown, IconChevronUp, IconCopy, IconEyeClosed, IconEyeOpened } from "@douyinfe/semi-icons";
+import DeleteIcon from "../../../components/DeleteIcon";
 import { editorStore } from "../store/editorStore";
 import type { DecorateModuleBase } from "../contract/types";
 import { useI18n } from "../../../i18n";
@@ -41,7 +42,7 @@ export default function ModuleOperateBar({ moduleData, index }: { moduleData: De
             onClick: () => editorStore.copyModule(index),
             hidden: !!moduleData.fixed || moduleData.type === "searchPage" || moduleData.type === "mobileSearchResult"
         },
-        { key: "delete", tip: t("删除"), icon: <IconDelete />, onClick: () => editorStore.removeModule(index), hidden: !!moduleData.fixed }
+        { key: "delete", tip: t("删除"), icon: <DeleteIcon />, onClick: () => editorStore.removeModule(index), hidden: !!moduleData.fixed }
     ];
 
     return (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Input, Popconfirm } from '@douyinfe/semi-ui';
-import { IconDeleteStroked, IconHandle, IconImageStroked, IconPlus } from '@douyinfe/semi-icons';
+import { IconHandle, IconImageStroked, IconPlus } from '@douyinfe/semi-icons';
+import DeleteIcon from '../../../../components/DeleteIcon';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -91,7 +92,7 @@ export default function GroupListEditor({ data, selection, onChange }: {
         onChange(groups.filter((_, i) => i !== index));
         select(Math.min(index, groups.length - 2));
       }}>
-        <Button type="danger" theme="borderless" size="small" icon={<IconDeleteStroked />}>{t('删除该组')}</Button>
+        <Button type="danger" theme="borderless" size="small" icon={<DeleteIcon />}>{t('删除该组')}</Button>
       </Popconfirm>
     )}>
       <SettingRow label="分组标题">
@@ -125,7 +126,7 @@ function TitlePicture({ value, onChange }: {
         </span>
         <span>{action}<small>{failed ? t('图片加载失败') : t('建议使用正方形透明图标')}</small></span>
       </button>
-      {url && <Button theme="borderless" type="tertiary" size="small" icon={<IconDeleteStroked />}
+      {url && <Button theme="borderless" type="tertiary" size="small" icon={<DeleteIcon />}
         title={t('移除标题图片')} aria-label={t('移除标题图片')}
         onClick={() => onChange({ picUrl: '', picThumb: '' })} />}
       {open && <GalleryPickerModal visible multiple={false} limit={1} onCancel={() => setOpen(false)}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Input, Switch } from "@douyinfe/semi-ui";
-import { IconChevronDown, IconChevronUp, IconDelete, IconPlus } from "@douyinfe/semi-icons";
+import { IconChevronDown, IconChevronUp, IconPlus } from "@douyinfe/semi-icons";
+import DeleteIcon from "../../../../../components/DeleteIcon";
 import { useI18n } from "../../../../../i18n";
 import { ChoiceGroup } from "../../../shared/ChoiceGroup";
 import { ColorField, Pixels, Section } from "../../../shared/InspectorFields";
@@ -59,7 +60,7 @@ function StorePicker({ list, update }: { list: StoreNavShopItem[]; update: (list
                             aria-label={t("上移") + name} disabled={!index} onClick={() => move(index, -1)} />
                         <Button theme="borderless" type="tertiary" size="small" icon={<IconChevronDown />}
                             aria-label={t("下移") + name} disabled={index === list.length - 1} onClick={() => move(index, 1)} />
-                        <Button theme="borderless" type="danger" size="small" icon={<IconDelete />}
+                        <Button theme="borderless" type="danger" size="small" icon={<DeleteIcon />}
                             aria-label={t("删除") + name} onClick={() => update(list.filter((_, i) => i !== index))} />
                     </div>
                 );

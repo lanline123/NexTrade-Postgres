@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Input, Popconfirm, Switch } from '@douyinfe/semi-ui';
-import { IconDeleteStroked, IconHandle, IconPlus, IconRefresh } from '@douyinfe/semi-icons';
+import { IconHandle, IconPlus, IconRefresh } from '@douyinfe/semi-icons';
+import DeleteIcon from '../../../../components/DeleteIcon';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -36,7 +37,7 @@ function Entry({ index, item, update, remove }: {
       <header>
         <button type="button" {...attributes} {...listeners} aria-label={t('拖拽排序') + (index + 1)}><IconHandle /></button>
         <span>{t('公告')} {index + 1}</span>
-        <Button size="small" type="tertiary" theme="borderless" aria-label={t('删除公告') + (index + 1)} icon={<IconDeleteStroked />} onClick={remove} />
+        <Button size="small" type="tertiary" theme="borderless" aria-label={t('删除公告') + (index + 1)} icon={<DeleteIcon />} onClick={remove} />
       </header>
       <Input value={item.text} aria-label={t('公告内容') + (index + 1)} placeholder={t('请输入公告内容')} onChange={text => update({ text })} />
       <LinkField value={typeof item.link === 'string' ? { link: item.link } : item.link}

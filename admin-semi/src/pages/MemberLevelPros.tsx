@@ -21,11 +21,11 @@ import {
 } from '@douyinfe/semi-ui';
 import {
   IconChevronDown,
-  IconDelete,
   IconEdit,
   IconPlus,
   IconRefresh,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost, apiUpload, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import ImageUploader from '../components/ImageUploader';
@@ -841,7 +841,7 @@ export default function MemberLevelPros() {
                 <Button theme="borderless" size="small" icon={<IconEdit />} onClick={() => openRights('edit', rightIndex)} />
               </Tooltip>
               <Tooltip content={t('移除后需点击底部保存按钮生效')}>
-                <Button theme="borderless" size="small" icon={<IconDelete />} onClick={() => removeRight(rightIndex)} />
+                <Button theme="borderless" size="small" aria-label={t('移除权益')} icon={<DeleteIcon />} onClick={() => removeRight(rightIndex)} />
               </Tooltip>
             </div>
           ),

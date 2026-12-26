@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Input, InputNumber, Popconfirm, Spin, Switch, Toast } from '@douyinfe/semi-ui';
-import { IconDelete, IconGallery, IconPlus, IconVideo, IconRefresh } from '@douyinfe/semi-icons';
+import { IconGallery, IconPlus, IconVideo, IconRefresh } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import GalleryPickerModal from '../components/GalleryPickerModal';
@@ -244,7 +245,7 @@ export function MobileSplashAd() {
                       patch({ ads: ads.filter((_, i) => index !== i) });
                       select(Math.max(0, index - 1));
                     }}>
-                      <Button size="small" type="danger" theme="borderless" icon={<IconDelete />} aria-label={t('移除')} />
+                      <Button size="small" type="danger" theme="borderless" icon={<DeleteIcon />} aria-label={t('移除')} />
                     </Popconfirm>
                   </div>
                 </div>

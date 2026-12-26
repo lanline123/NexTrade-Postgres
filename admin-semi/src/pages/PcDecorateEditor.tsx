@@ -37,7 +37,6 @@ import {
   IconChevronUp,
   IconClose,
   IconCopy,
-  IconDelete,
   IconEyeClosed,
   IconEyeOpened,
   IconGlobe,
@@ -47,6 +46,7 @@ import {
   IconRefresh,
   IconUndo,
 } from '@douyinfe/semi-icons';
+import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { loadMallSettings, resolveMallUrl } from '../mall';
 import i18nInstance, { useI18n } from '../i18n';
@@ -893,7 +893,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
       key: def.type,
       label: t(def.label),
       title: def.note ? t(def.note) : t('{name}（点击添加，可拖入画布指定位置）', { name: t(def.label) }),
-      icon: <LibIcon size={28} strokeWidth={3} />,
+      icon: <LibIcon size={28} theme="outline" strokeWidth={3.6} />,
     };
   };
   const byLibOrder = (a: ModuleDef, b: ModuleDef) => (LIB_META[a.type]?.order ?? 999) - (LIB_META[b.type]?.order ?? 999);
@@ -1238,7 +1238,7 @@ export default function PcDecorateEditor({ decorateId, onExit }: PcDecorateEdito
                       <Button size="small" theme="borderless" icon={<IconCopy />} onClick={() => copyModule(activeIndex)} />
                     </Tooltip>
                     <Tooltip content={t('删除')} position="left">
-                      <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeModule(activeIndex)} />
+                      <Button size="small" theme="borderless" type="danger" aria-label={t('删除模块')} icon={<DeleteIcon />} onClick={() => removeModule(activeIndex)} />
                     </Tooltip>
                   </div>
                 )}
@@ -2170,7 +2170,7 @@ function priceParts(price: string | number): { int: string; dec: string } {
 function TitleMoreArrow() {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" style={{ display: 'block' }}>
-      <path d="M5.5 2.5l5 5.5-5 5.5" stroke="currentColor" strokeWidth="1.5" fill="none" />
+      <path d="M5.5 2.5l5 5.5-5 5.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
   );
 }
@@ -3067,7 +3067,8 @@ function BenefitGroupsEditor({
                 size="small"
                 theme="borderless"
                 type="danger"
-                icon={<IconDelete />}
+                aria-label={t('删除分组')}
+                icon={<DeleteIcon />}
                 onClick={() => {
                   confirmDelete({
                     title: t('删除分组'),
@@ -3089,7 +3090,8 @@ function BenefitGroupsEditor({
                     size="small"
                     theme="borderless"
                     type="danger"
-                    icon={<IconDelete />}
+                    aria-label={t('删除提示')}
+                    icon={<DeleteIcon />}
                     onClick={() => onChange(groups.map((grp, gi) => (
                       gi === groupIndex ? { ...grp, notices: (grp.notices || []).filter((_: any, ni: number) => ni !== noticeIndex) } : grp
                     )))}
@@ -3357,7 +3359,7 @@ function PcHeaderPanel({
                         <div className="pchead-member-menu__item" key={index}>
                           <div className="pchead-member-menu__head">
                             <Text strong size="small">{t('第【{index}】项', { index: index + 1 })}</Text>
-                            <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => updateMemberItems((header.memberCenterItems || []).filter((_: any, i: number) => i !== index))} />
+                            <Button size="small" theme="borderless" type="danger" aria-label={t('删除菜单')} icon={<DeleteIcon />} onClick={() => updateMemberItems((header.memberCenterItems || []).filter((_: any, i: number) => i !== index))} />
                           </div>
                           <Input
                             value={it.picTitle || ''}
@@ -3438,7 +3440,7 @@ function UnknownModulePanel({
             <Button
               theme="borderless"
               type="danger"
-              icon={<IconDelete />}
+              icon={<DeleteIcon />}
               onClick={() => confirmDelete({
                 title: t('删除模块'),
                 content: t('确定删除该未知模块吗？其数据将一并移除。'),
@@ -4360,7 +4362,7 @@ function HotareaPainter({
         <div className="hotarea-painter__inspector">
           <div className="hotarea-painter__inspector-head">
             <span>{t('热区 {index}', { index: selected + 1 })}</span>
-            <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeHotarea(selected)} />
+            <Button size="small" theme="borderless" type="danger" aria-label={t('删除热区')} icon={<DeleteIcon />} onClick={() => removeHotarea(selected)} />
           </div>
           <div className="hotarea-painter__fields">
             <label>
