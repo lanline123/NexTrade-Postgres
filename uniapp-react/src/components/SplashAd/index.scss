@@ -1,48 +1,85 @@
-/**
- * 开屏广告样式（旧 SplashAd/index.vue 起为全局 style，非 scoped）。
- * 旧端差异：MP-WEIXIN 左上 103/15rpx；H5 右上 40/40rpx；APP 右上 80/40rpx。
- * 迁移后按 TARO_ENV 拆成 splash-ad-close-btn--weapp / splash-ad-close-btn--h5 两个修饰类。
- */
-.splash-ad-close-btn {
-    position: absolute;
-    background: rgba(0, 0, 0, 0.5);
-    color: #fff;
-    padding: 10rpx 24rpx;
-    border-radius: 30rpx;
-    font-size: 28rpx;
-    line-height: 40rpx;
-    z-index: 100001;
-    pointer-events: auto;
-}
-
-.splash-ad-close-btn--weapp {
-    top: 103rpx;
-    left: 15rpx;
-}
-
-.splash-ad-close-btn--h5 {
-    top: 40rpx;
-    right: 40rpx;
-}
-
-.splash-ad-root {
+.splash-screen {
     position: fixed;
+    inset: 0;
     z-index: 99999;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    background: #000;
+    display: flex;
+    flex-direction: column;
+    background: white;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    user-select: none;
+}
+.splash-stage {
+    position: relative;
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+}
+.splash-media {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.splash-skip, .splash-go {
+    position: absolute;
+    z-index: 3;
     display: flex;
     align-items: center;
     justify-content: center;
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+    font-weight: 500;
+    border-radius: 100rpx;
+    box-sizing: border-box;
 }
-
-.splash-ad-img,
-.splash-ad-video {
-    position: relative;
-    width: 100vw;
-    height: 100vh;
-    object-fit: cover;
-    display: block;
+.splash-skip {
+    top: 40rpx;
+    top: calc(env(safe-area-inset-top, 0px) + 40rpx);
+    right: 50rpx;
+    min-width: 132rpx;
+    height: 64rpx;
+    line-height: 64rpx;
+    padding: 0 26rpx;
+    font-size: 26rpx;
+    font-variant-numeric: tabular-nums;
+    background: rgba(0, 0, 0, .34);
 }
+.splash-skip--mini { top: 110rpx; left: 32rpx; right: auto; }
+.splash-go {
+    width: 57%;
+    left: 21.5%;
+    bottom: 4.8%;
+    height: 84rpx;
+    line-height: 84rpx;
+    font-size: 34rpx;
+    padding: 0 80rpx;
+    background: #ff622c;
+    background-image: linear-gradient(100deg, #ff8339, #ff4c20);
+}
+.splash-arrow {
+    position: absolute;
+    right: 10rpx;
+    top: 10rpx;
+    width: 64rpx;
+    height: 64rpx;
+    line-height: 64rpx;
+    border-radius: 50%;
+    background: #fff;
+    color: #ff5327;
+    font-size: 28rpx;
+    font-weight: 700;
+    text-align: center;
+}
+.splash-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 12.36%;
+    box-sizing: border-box;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: #fff;
+}
+.splash-logo { width: 56%; height: 56%; display: block; }
+.splash-name { color: #222; font-size: 38rpx; font-weight: 600; }

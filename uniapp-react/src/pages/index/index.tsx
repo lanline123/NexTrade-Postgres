@@ -14,6 +14,7 @@ import DecorateModules from "@/pages/customPage/components/DecorateModules";
 import ChannelBar, { normalizeChannel } from "@/pages/index/src/ChannelBar";
 import PreviewTip from "@/pages/index/src/previewTip";
 import SplashAd from "@/components/SplashAd";
+import { splashConfig, type SplashConfig } from "../../../../shared/splash-ad/model";
 import EmptyBox from "@/components/empty-box/EmptyBox";
 import LoadingBox from "@/components/loading-box";
 import TigLoadingPage from "@/components/tig/tig-loadingpage";
@@ -87,13 +88,7 @@ export default function Index() {
     const [commodityList, setCommodityList] = useState<GetProductFilterResult[]>([]);
     const { styleMap } = useProductStyle(commodityList);
 
-    // 开屏广告
-    const [splashShow, setSplashShow] = useState(false);
-    const [adType, setAdType] = useState<"image" | "video">("image");
-    const [adUrl, setAdUrl] = useState("");
-    const [duration, setDuration] = useState(0);
-    const [redirectType, setRedirectType] = useState("");
-    const [redirectUrl, setRedirectUrl] = useState("");
+    const [splash, setSplash] = useState<SplashConfig | null>(null);
 
     /** 外贸风皮肤开关：跨境构建 true；纯 o2o 构建下分支隐藏 */
     const isOverseasSkin = isOverseas();
@@ -158,40 +153,21 @@ export default function Index() {
         }
     };
 
-    const getSplashAdData = async () => {
-        try {
-            const result: any = await getSplashAd();
-            if (!result) return;
-            // 素材地址归一化：materialVideo 历史上有三种存法——原版数组
-            // [{ videoUrl }]、后台曾存过的纯字符串 URL、单对象 { videoUrl/url }，
-            // 全部兼容，否则视频开屏取不到地址。materialImg 同理兼容对象形态。
-            const videoUrl =
-                typeof result.materialVideo === "string"
-                    ? result.materialVideo
-                    : Array.isArray(result.materialVideo)
-                      ? (result.materialVideo[0]?.videoUrl ??
-                        result.materialVideo[0]?.url ??
-                        (typeof result.materialVideo[0] === "string" ? result.materialVideo[0] : ""))
-                      : (result.materialVideo?.videoUrl ?? result.materialVideo?.url ?? "");
-            const imgUrl =
-                typeof result.materialImg === "string"
-                    ? result.materialImg
-                    : (result.materialImg?.picUrl ?? result.materialImg?.url ?? "");
-            const isVideo = Number(result.materialType) === 1;
-            const url = isVideo ? videoUrl : imgUrl;
-            // 只有开启且素材地址非空才展示，避免空素材黑屏挡住首页
-            setSplashShow(Number(result.state) === 1 && !!url);
-            setAdType(isVideo ? "video" : "image");
-            setAdUrl(url);
-            setRedirectType(String(result.redirectType ?? 0));
-            setRedirectUrl(result.redirectUrl as string);
-            // maxWaitTime 线上存的是字符串（如 "4"），统一转数字，非法值回退 3 秒
-            const wait = Number(result.maxWaitTime);
-            setDuration(Number.isFinite(wait) && wait > 0 ? wait : 3);
-        } catch (error) {
-            console.error("获取开屏广告失败:", error);
-        }
-    };
+    // 仅在进入首页时请求一次。装修预览和店铺独立小程序不展示平台开屏。
+    const allowSplash = !(previewId > 0 || Number(router.params?.previewId) > 0) &&
+        (process.env.TARO_ENV !== "weapp" || (miniShopResolved && miniShopMode !== "shop"));
+    useEffect(() => {
+        if (!allowSplash) return;
+        let active = true;
+        const timeout = setTimeout(() => { active = false; }, 3000);
+        void getSplashAd().then(raw => {
+            if (!active) return;
+            const config = splashConfig(raw);
+            if (config.state && (config.defaultImg || config.ads.some(ad => ad.enabled && ad.url))) setSplash(config);
+        }).catch(error => console.error("获取开屏广告失败:", error))
+          .finally(() => clearTimeout(timeout));
+        return () => { active = false; clearTimeout(timeout); };
+    }, [allowSplash]);
 
     // 分频道首页频道上下文（同 Java pages/index/index.vue channelBarColorOf/channelEdgeOf 口径）：
     // 自定义色（colorType=2 且该频道填了颜色）用频道色，否则用主题 --general；底边色按频道栏高度与角度求，
@@ -273,7 +249,6 @@ export default function Index() {
             useConfigStore.setState({ previewId: Number(router.params.previewId) });
         }
         resetCatnav();
-        void getSplashAdData();
         void getIndexData();
         if (process.env.TARO_ENV === "h5") {
             setPageMeta({
@@ -336,16 +311,7 @@ export default function Index() {
 
     return (
         <>
-            {splashShow && (
-                <SplashAd
-                    adType={adType}
-                    adUrl={adUrl}
-                    duration={duration}
-                    redirectType={redirectType}
-                    redirectUrl={redirectUrl}
-                    onClose={() => setSplashShow(false)}
-                />
-            )}
+            {allowSplash && splash && <SplashAd config={splash} onClose={() => setSplash(null)} />}
 
             <TigLayout>
                 {/* 旧注释：layout sticky 失效，用 fixed + 占位 */}

@@ -68,7 +68,7 @@ function ApprovalPill({ count }: { count: number }) {
  * 「素材中心」标题——.page-heading 行只承载标题本身，整行不渲染；其余页面不受影响。
  * 后续若有页面同需隐藏标题，往本集合加 key 即可，不要另起判定。
  */
-const HIDE_PAGE_TITLE_PAGES = new Set<string>(['materialCenter']);
+const HIDE_PAGE_TITLE_PAGES = new Set<string>(['materialCenter', 'mobileSplashAdManage', 'mobileSplashAdManage2']);
 
 // v3：恢复用户原有的完整定制菜单树（原 19 组，2026-12-16 订单/商品并入商城后 17 组），新版 Java 新增项只做增量并入；重置上一版误删入口产生的临时顺序。
 const NAV_ORDER_KEY = 'admin_nav_order_v3';
