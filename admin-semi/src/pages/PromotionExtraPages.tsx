@@ -629,12 +629,44 @@ function CardPassword({ value }: { value: string }) {
   </Space>;
 }
 
+function ECardSwitch({ id, value, group = false, disabled, onSaved }: {
+  id: number; value: number; group?: boolean; disabled: boolean; onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [saving, setSaving] = useState(false);
+  const label = group ? t('启用分组') : t('是否使用');
+  const change = async (checked: boolean) => {
+    if (saving || disabled) return;
+    setSaving(true);
+    try {
+      const ok = await apiPost<boolean | null>(group ? '/product/eCardGroup/updateField' : '/product/eCard/updateField',
+        { id, field: 'isUse', val: checked ? 1 : 0 });
+      if (ok === false) throw new Error(t('状态更新失败'));
+      onSaved();
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('状态更新失败') });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return <Switch aria-label={label} checked={Number(value) === 1} disabled={disabled || saving}
+    loading={saving} onChange={change} />;
+}
+
 function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }) {
   const { t } = useI18n();
   const query = React.useMemo(() => ({ groupId }), [groupId]);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const [revision, setRevision] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const copyCard = async (row: Record<string, any>) => {
+    try {
+      await navigator.clipboard.writeText([row.cardNumber, row.cardPwd].join('\n'));
+      Toast.success({ content: t('已复制卡券名称和密码') });
+    } catch {
+      Toast.error({ content: t('复制失败，请允许浏览器访问剪贴板') });
+    }
+  };
   const upload = async (file: File) => {
     if (uploading) return;
     setUploading(true);
@@ -657,7 +689,10 @@ function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }
         if (file) void upload(file);
       }} />
     </div>}
-    <ListPage key={revision} api="/product/eCard/list" query={query} rowKey="cardId"
+    <ListPage reloadVersion={revision} api="/product/eCard/list" query={query} rowKey="cardId"
+      actionWidth={readOnly ? 80 : 190} rowActionsPosition="before"
+      rowActions={row => <Button theme="borderless" size="small" title={t('复制卡券名称和密码')}
+        onClick={() => copyCard(row)}>{t('复制')}</Button>}
       filters={[{ field: 'keyword', label: '卡券名称', type: 'input' }]}
       columns={[
         { title: '卡券ID', dataIndex: 'cardId', width: 86 },
@@ -665,7 +700,8 @@ function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }
         { title: '卡券密码', dataIndex: 'cardPwd', width: 180,
           render: (value, row) => <CardPassword key={row.cardId} value={value} /> },
         { title: '是否使用', dataIndex: 'isUse', width: 100,
-          render: value => <Tag color={Number(value) === 1 ? 'green' : 'grey'}>{Number(value) === 1 ? t('已使用') : t('未使用')}</Tag> },
+          render: (value, row) => <ECardSwitch id={row.cardId} value={value}
+            disabled={readOnly || Number(row.orderId) > 0} onSaved={() => setRevision(n => n + 1)} /> },
         { title: '创建时间', dataIndex: 'addTime', width: 168 },
       ]}
       toolbarExtra={!readOnly && <Button loading={uploading} onClick={() => fileInput.current?.click()}>
@@ -688,16 +724,18 @@ function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }
 
 export function ECard() {
   const [activeGroup, setActiveGroup] = useState<CardGroupRow | null>(null);
+  const [revision, setRevision] = useState(0);
   const readOnly = (localStorage.getItem('adminType') || 'admin') === 'admin' && getCachedPlatformMode().mode === 'govern';
   const { t } = useI18n();
   const columns: ColumnConfig<any>[] = [
     { title: '分组ID', dataIndex: 'groupId', width: 90 },
     { title: '分组名称', dataIndex: 'groupName', width: 180 },
     {
-      title: '是否使用',
+      title: '启用分组',
       dataIndex: 'isUse',
       width: 110,
-      render: (v: any) => <Tag color={v ? 'green' : 'grey'}>{v ? t('已使用') : t('未使用')}</Tag>,
+      render: (value, row) => <ECardSwitch group id={row.groupId} value={value}
+        disabled={readOnly} onSaved={() => setRevision(n => n + 1)} />,
     },
     { title: '备注', dataIndex: 'remark', width: 200, render: (v: any) => v || '--' },
     { title: '创建时间', dataIndex: 'addTime', width: 170 },
@@ -709,7 +747,7 @@ export function ECard() {
   return (
     <div>
       <ListPage
-        api="/product/eCardGroup/list"
+        api="/product/eCardGroup/list" reloadVersion={revision}
         actionWidth={readOnly ? 120 : 230}
         rowActions={(row: CardGroupRow) => (
           <Button size="small" theme="borderless" onClick={() => setActiveGroup(row)}>{t('查看卡列表')}</Button>
@@ -722,6 +760,11 @@ export function ECard() {
         drawer={readOnly ? undefined : {
           title: '电子卡券分组',
           idField: 'groupId',
+          toPayload: (values, mode) => ({
+            groupName: values.groupName,
+            remark: values.remark,
+            ...(mode === 'create' ? { isUse: Number(values.isUse) === 1 ? 1 : 0 } : {}),
+          }),
           addText: '添加卡券分组',
           width: 600,
           createApi: '/product/eCardGroup/create',
@@ -733,6 +776,8 @@ export function ECard() {
               title: '基础配置',
               fields: [
                 { field: 'groupName', label: t('分组名称'), type: 'input', required: true },
+                { field: 'isUse', label: t('启用分组'), type: 'switch', initValue: 0, visibleWhen: mode => mode === 'create',
+                  checkedText: t('可在商品中绑定'), uncheckedText: t('暂不允许商品绑定') },
                 { field: 'remark', label: t('备注'), type: 'textarea' },
               ],
             },

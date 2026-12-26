@@ -271,7 +271,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
         result.push(...items);
         if (!items.length || result.length >= Number(data.total || 0)) break;
       }
-      if (live) setGroups(result.filter(g => Number(g.isUse) === 1));
+      if (live) setGroups(result);
     };
     load().catch(e => { if (live) setError(e.message); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
@@ -282,7 +282,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
     b.skuKey === key && !b.removed ? { ...b, ...edits, changed: true, replaceSettings: true } : b));
   const addLocal = (id: number, migrate = false) => {
     const group = groups.find(g => Number(g.groupId) === id);
-    if (!group || rows.some(b => b.localGroupId === id)) return;
+    if (!group || Number(group.isUse) !== 1 || rows.some(b => b.localGroupId === id)) return;
     const name = group.groupName;
     const row: Binding = {
       ...bindingFromApi({ localGroupId: id, upstreamName: name, displayName: target?.skuValue || name,
@@ -317,18 +317,26 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
       <span>{t('原卡券组')} · {groups.find(g => g.groupId === legacy)?.groupName || '#' + legacy}</span>
       {key && !target?.cardGroupId
         ? <Button onClick={() => patch({ supplyTarget: '' })}>{t('前往商品默认设置转换')}</Button>
-        : <Button disabled={!groups.some(g => g.groupId === legacy)} onClick={() => addLocal(legacy, true)}>{t('加入货源列表并配置备用')}</Button>}
+        : <Button disabled={!groups.some(g => g.groupId === legacy && Number(g.isUse) === 1)} onClick={() => addLocal(legacy, true)}>{t('加入货源列表并配置备用')}</Button>}
     </div>}
     <div className="pe-routing">
       <div className="pe-add-source">
         {card && <Select filter loading={loading} placeholder={t('添加本地卡密组')} prefix={<IconCreditCard />}
           key={rows.length + '-' + key} disabled={buff || !!legacy}
-          optionList={groups.map(g => ({ label: g.groupName, value: g.groupId, disabled: rows.some(b => b.localGroupId === g.groupId) }))}
+          onDropdownVisibleChange={open => { if (open && !loading) setVersion(n => n + 1); }}
+          optionList={groups.map(g => ({
+            label: Number(g.isUse) === 1 ? g.groupName : g.groupName + ' · ' + t('未启用'),
+            value: g.groupId,
+            disabled: Number(g.isUse) !== 1 || rows.some(b => b.localGroupId === g.groupId),
+          }))}
           onSelect={v => addLocal(Number(v))} />}
         <Button theme="light" icon={<IconLink />} disabled={!!legacy} onClick={() => setPicker(true)}>{t('链接上游货源')}</Button>
         {card && <Button theme="borderless" type="tertiary" icon={<IconRefresh />} title={t('刷新卡券组')}
           aria-label={t('刷新卡券组')} loading={loading} onClick={() => setVersion(n => n + 1)} />}
       </div>
+      {card && groups.some(g => Number(g.isUse) !== 1) && <div className="pe-muted">
+        {t('未启用的卡密组需先在「营销 → 电子卡券」开启分组，再返回选择。')}
+      </div>}
       {!rows.length && <div className="pe-routing-empty">
         <IconLayers size="large" />
         <span>{t(inherited ? '当前使用商品默认货源，添加后将优先使用本规格设置。' :

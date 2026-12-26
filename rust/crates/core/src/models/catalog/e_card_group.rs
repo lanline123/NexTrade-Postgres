@@ -228,6 +228,8 @@ pub fn is_allowed_update_field(field: &str) -> bool {
 pub struct ECardGroupCreateDTO {
     /// 分组名称
     pub group_name: Option<String>,
+    /// 新建时可直接启用，旧客户端未传时保持未启用。
+    pub is_use: Option<i32>,
     /// 备注
     pub remark: Option<String>,
 }

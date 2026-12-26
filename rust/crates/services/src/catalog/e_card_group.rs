@@ -17,7 +17,7 @@
 //!   不在 DTO 里 ⇒ 保留原值）。**没有**唯一性校验（Java 原样）。
 //! - `del`：被**上架商品**（`product_status = 1 AND is_delete = 0`）绑定过的
 //!   分组不能删（「商品表中有关联该分组的上架商品…」）→ `removeById`。
-//! - `updateField`：`field` 字面量等于 `"isUse"` 时先做同样的占用校验，
+//! - `updateField`：停用分组时先做同样的占用校验，
 //!   再走 `BaseServiceImpl#updateField`（白名单 `{"is_use"}`）。
 //! - `batch`：仅 `type == "del"` 时 `removeByIds`（**不**做占用校验）。
 //! - `import`：Java 解析 xlsx 批量插 `e_card`；Rust 侧已用 `calamine` 实现。
@@ -110,8 +110,7 @@ impl ECardGroupService {
             group_name: group_name.to_string(),
             shop_id,
             remark: dto.remark.clone(),
-            // Java DTO 无 isUse 字段 ⇒ 走列默认值 0，这里显式写 0，等价
-            is_use: 0,
+            is_use: i32::from(dto.is_use == Some(1)),
             add_time: now,
             up_time: now,
         };
@@ -173,12 +172,15 @@ impl ECardGroupService {
     ///
     /// 顺序与 Java 一致：
     /// 1. 注解校验（id / field / val 必填）
-    /// 2. `field == "isUse"`（**字面量**，不是归一后的列名）⇒ 占用校验
+    /// 2. 停用分组前校验上架商品占用，启用时允许恢复供货。
     /// 3. `getColumnByPropertyName` + `E_CARD_GROUP_FIELDS` 白名单
     /// 4. `UPDATE e_card_group SET <列> = ?`
     pub async fn update_field(&self, dto: &UpdateFieldDTO) -> Result<bool> {
         let (group_id, field, val) = require_update_field_parts(dto)?;
-        if needs_product_bind_check(field)
+        if val != "0" && val != "1" {
+            return Err(Error::Validation("分组状态必须为 0 或 1".into()));
+        }
+        if val == "0" && needs_product_bind_check(field)
             && self
                 .repos.catalog.e_card_group
                 .count_on_sale_products_bound(group_id)
@@ -192,6 +194,10 @@ impl ECardGroupService {
             .repos.catalog.e_card_group
             .update_field(group_id, column, val)
             .await?;
+        if affected > 0 {
+            super::upstream_source::UpstreamSourceService::new(self.repos.clone())
+                .refresh_local_group(group_id).await;
+        }
         tracing::info!("更新电子卡券组字段: id={group_id}, field={column}");
         Ok(affected > 0)
     }
@@ -310,10 +316,9 @@ fn require_update_field_parts(dto: &UpdateFieldDTO) -> Result<(i32, &str, &str)>
 
 /// 是否需要在更新前做「上架商品占用」校验。
 ///
-/// Java 用 `ObjectUtil.equals(updateField.getField(), "isUse")` —— **只认
-/// 字面量 `isUse`**，传 `is_use` 会跳过占用校验（随后仍能通过白名单更新）。
+/// 两种字段拼写应执行相同的占用校验。
 fn needs_product_bind_check(field: &str) -> bool {
-    field == "isUse"
+    matches!(field, "isUse" | "is_use")
 }
 
 /// 归一 + 白名单校验（对应 Java `getColumnByPropertyName` +
@@ -395,10 +400,9 @@ mod tests {
     // ———————————————— updateField ————————————————
 
     #[test]
-    fn product_bind_check_only_for_literal_is_use_name() {
-        // Java `ObjectUtil.equals(field, "isUse")`：只认驼峰字面量
+    fn product_bind_check_for_both_is_use_names() {
         assert!(needs_product_bind_check("isUse"));
-        assert!(!needs_product_bind_check("is_use"));
+        assert!(needs_product_bind_check("is_use"));
         assert!(!needs_product_bind_check("groupName"));
     }
 

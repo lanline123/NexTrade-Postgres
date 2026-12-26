@@ -127,4 +127,7 @@ export interface ListPageProps<T = any> {
   cardTitle?: ReactNode;
   onRowClick?: (record: T) => void;
   rowActions?: (record: T) => ReactNode;
+  rowActionsPosition?: 'before' | 'after';
+  /** 外部行操作成功后刷新当前页，保留筛选和分页。 */
+  reloadVersion?: number;
 }

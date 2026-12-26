@@ -32,8 +32,7 @@ const BOUND_ON_SALE_PRODUCT_COUNT_SQL: &str =
 
 /// 新增电子卡券组时待写入的字段。
 ///
-/// `group_id` 由库自增；`is_use` 由服务层显式写 `0`（Java DTO 无该字段，
-/// 走列默认值 0，两者等价）。
+/// `group_id` 由库自增；`is_use` 由服务层传入，未指定时为 0。
 #[derive(Debug, Clone, Default)]
 pub struct ECardGroupInsert {
     /// 分组名称

@@ -196,6 +196,9 @@ impl ECardService {
     /// 返回 `update` 的布尔结果（Java 返回 boolean）。
     pub async fn update_field(&self, dto: &UpdateFieldDTO) -> Result<bool> {
         let (card_id, field, val) = require_update_field_parts(dto)?;
+        if val != "0" && val != "1" {
+            return Err(Error::Validation("卡券使用状态必须为 0 或 1".into()));
+        }
         let existing = self
             .repos.catalog.e_card
             .find_by_id(card_id)
@@ -207,6 +210,11 @@ impl ECardService {
             .repos.catalog.e_card
             .update_field(card_id, column, val)
             .await?;
+        if affected == 0 {
+            return Err(Error::biz(500, "卡券已被订单使用或不存在，请刷新列表"));
+        }
+        super::upstream_source::UpstreamSourceService::new(self.repos.clone())
+            .refresh_local_group(existing.group_id).await;
         let log_info = format!("更新电子卡券信息：id:{card_id}");
         let admin_log = crate::identity::admin_log::AdminLogService::new(self.repos.clone());
         if let Err(e) = admin_log.record_current_log("admin", 0, &log_info).await {

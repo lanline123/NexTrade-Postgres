@@ -120,6 +120,8 @@ export default function ListPage<T extends Record<string, any>>({
   cardTitle,
   onRowClick,
   rowActions,
+  rowActionsPosition = 'after',
+  reloadVersion,
 }: ListPageProps<T>) {
   const { t } = useI18n();
   const [rows, setRows] = useState<T[]>([]);
@@ -299,7 +301,7 @@ export default function ListPage<T extends Record<string, any>>({
     return () => {
       alive = false;
     };
-  }, [api, listMethod, page, effectivePageSize, sizeReady, query, filterValues, reloadKey]);
+  }, [api, listMethod, page, effectivePageSize, sizeReady, query, filterValues, reloadKey, reloadVersion]);
 
   const search = () => {
     setPage(1);
@@ -433,6 +435,7 @@ export default function ListPage<T extends Record<string, any>>({
             fixed: 'right',
             render: (_: unknown, record: T) => (
               <Space spacing={2}>
+                {rowActionsPosition === 'before' && rowActions?.(record as T)}
                 {drawer && showEdit && (
                   <Button theme="borderless" size="small" onClick={() => openEdit(record)}>
                     {t('编辑')}
@@ -445,7 +448,7 @@ export default function ListPage<T extends Record<string, any>>({
                     </Button>
                   </Popconfirm>
                 )}
-                {rowActions?.(record as T)}
+                {rowActionsPosition === 'after' && rowActions?.(record as T)}
               </Space>
             ),
           },

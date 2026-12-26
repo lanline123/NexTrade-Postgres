@@ -210,7 +210,8 @@ impl ECardRepository {
             nextrade_core::models::catalog::e_card::E_CARD_FIELDS.contains(&column),
             "update_field 列名未经过白名单映射: {column}"
         );
-        let sql = format!("UPDATE e_card SET {column} = $1 WHERE card_id = $2");
+        // 列表打开后可能已有订单领卡，写入时再次检查，避免把已发出的卡重新放回库存。
+        let sql = format!("UPDATE e_card SET {column} = $1 WHERE card_id = $2 AND order_id = 0");
         let res = sqlx::query(&sql)
             .bind(crate::db::FieldVal::new(&column, val))
             .bind(card_id)
