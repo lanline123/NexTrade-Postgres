@@ -24,7 +24,7 @@
 .shoppingCart--h5 {
     --cart-accent: #eb693b;
     --cart-button: linear-gradient(105deg, #f5872f, #ed643f);
-    --checkOutBar-height: 136rpx;
+    --checkOutBar-height: 104rpx;
     --cart-photo-size: min(25vw, 188rpx);
     background: #f4f4f4;
     min-height: calc(100vh - var(--nav-height) - var(--tabbar-height));
@@ -354,7 +354,7 @@
     .cart-cart-edit-footer-btn {
         width: auto;
         min-width: 194rpx;
-        height: 88rpx;
+        height: 80rpx;
         padding-inline: 20rpx;
         border: 0;
         border-radius: 50rpx;

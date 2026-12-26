@@ -334,7 +334,7 @@ export default function Cart() {
             cartListRef.current = result.cartList;
             hasCartMutationFailureRef.current = false;
             setCartLoadFailed(false);
-            setShowLogin(false);
+            setShowLogin(!Taro.getStorageSync("token") && result.cartList.length === 0);
             updateCheckbox();
             cartStoreSetCartCount(Number(result.total?.totalCount ?? 0));
             return true;
@@ -885,25 +885,26 @@ export default function Cart() {
 
     return (
         <TigLayout onLoginSuccess={loginSuccess}>
-            {!showLogin && (
-                <>
-                    {/* 旧 <mainHeader v-if="isOverseasSkin" position="fixed" />（B6 批次已移植，实挂） */}
-                    {isOverseasSkin && <MainHeader position="fixed" />}
-                    {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
-                    <CartHeard
-                        showEditButton={cartList.length > 0}
-                        isEditMode={cartManage}
-                        needStatusBar={!isOverseasSkin}
-                        offsetTop={cartHeardOffsetTop}
-                        onEdit={cartManageFun}
-                    />
-                    {!isLoad && (
-                        <View
-                            onClick={() => setOpenCartId(null)}
-                            className={`cart-box shoppingCart ${isH5 ? "shoppingCart--h5" : ""} ${cartManage ? "cart-box--edit" : ""} ${cartList.length === 0 ? "cart-box--empty" : ""} ${
-                                isEmptyWithoutRecommend ? "cart-box--empty-fill" : ""
-                            }`}
-                        >
+            {isOverseasSkin && <MainHeader position="fixed" />}
+            {isOverseasSkin && <View className="main-header-spacer" style={mainHeaderSpacerStyle as any} />}
+            <CartHeard
+                showEditButton={!showLogin && cartList.length > 0}
+                isEditMode={cartManage}
+                needStatusBar={!isOverseasSkin}
+                offsetTop={cartHeardOffsetTop}
+                onEdit={cartManageFun}
+            />
+            {(showLogin || !isLoad) && (
+                <View
+                    onClick={() => setOpenCartId(null)}
+                    className={`cart-box shoppingCart ${isH5 ? "shoppingCart--h5" : ""} ${!showLogin && cartManage ? "cart-box--edit" : ""} ${showLogin || cartList.length === 0 ? "cart-box--empty" : ""} ${
+                        !showLogin && isEmptyWithoutRecommend ? "cart-box--empty-fill" : ""
+                    }`}
+                >
+                    {showLogin ? (
+                        <ToLogin />
+                    ) : (
+                        <>
                             {cartList.length > 0 && (
                                 <>
                                     <View className="cart_list_wrap">
@@ -1259,7 +1260,7 @@ export default function Cart() {
                                 </>
                             )}
 
-                            {cartList.length === 0 && !isLoad && cartLoadFailed ? (
+                            {cartList.length === 0 && cartLoadFailed ? (
                                 <View className="cart-empty">
                                     <EmptyBox
                                         height="auto"
@@ -1268,18 +1269,16 @@ export default function Cart() {
                                         onAction={() => void getCartList()}
                                     />
                                 </View>
-                            ) : cartList.length === 0 && !isLoad ? (
+                            ) : cartList.length === 0 ? (
                                 <View className="cart-empty">
                                     <EmptyBox variant="cart" />
                                 </View>
                             ) : null}
-                            {/* 旧 <recommend @callback="getCartList" />（已收敛到共享组件，含 Masonry 高度均衡瀑布流） */}
-                            <Recommend defaultTitle={isH5 ? "精选好物" : undefined} onCallback={getCartList} />
-                        </View>
+                        </>
                     )}
-                </>
+                    <Recommend defaultTitle={isH5 ? "精选好物" : undefined} onCallback={getCartList} />
+                </View>
             )}
-            {showLogin && <ToLogin />}
 
             <DiscountInfo show={showDiscountInfo} onShowChange={setShowDiscountInfo} total={total} />
 
