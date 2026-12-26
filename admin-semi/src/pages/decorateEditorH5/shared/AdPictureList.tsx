@@ -4,7 +4,7 @@ import {
     type CollisionDetection, type UniqueIdentifier
 } from "@dnd-kit/core";
 import {
-    arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy
+    arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { IconChainStroked, IconClose, IconEditStroked, IconHandle, IconImageStroked, IconPlus } from "@douyinfe/semi-icons";
@@ -38,15 +38,17 @@ const nearestRow: CollisionDetection = args => {
 
 function PictureThumb({ item, index }: { item: PicItem; index: number }) {
     const url = imageFormat(item.picThumb || item.picUrl);
+    const [failed, setFailed] = useState<string>();
     return (
         <span className="ad-pic-thumb">
-            {url ? <img src={url} alt="" draggable={false} /> : <IconImageStroked />}
+            {url && url !== failed ? <img src={url} alt="" draggable={false} onError={() => setFailed(url)} /> : <IconImageStroked />}
             <span>{index + 1}</span>
         </span>
     );
 }
 
-function PictureRow({ options, item, index, sortable, onEdit, onRemove, onPatch, onLink }: {
+function PictureRow({ grid, options, item, index, sortable, onEdit, onRemove, onPatch, onLink }: {
+    grid?: boolean;
     options: PictureOptions;
     item: PicItem;
     index: number;
@@ -63,6 +65,25 @@ function PictureRow({ options, item, index, sortable, onEdit, onRemove, onPatch,
     const originalTitle = useRef(item.picTitle);
     const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
         useSortable({ id: pictureKey(item), disabled: !sortable });
+    if (grid) return (
+        <div ref={setNodeRef} className={isDragging ? "ad-pic-tile is-placeholder" : "ad-pic-tile"}
+            style={{ transform: CSS.Transform.toString(transform), transition }}>
+            <button type="button" className="ad-tile-edit" onClick={onEdit}
+                aria-label={t("编辑第 {index} 张图片", position)}
+                onPointerDown={e => { if (e.pointerType === "mouse") listeners?.onPointerDown(e); }}>
+                <PictureThumb item={item} index={index} />
+                <span title={item.picTitle}>{item.picTitle || t("未命名")}</span>
+            </button>
+            {sortable && <button type="button" ref={setActivatorNodeRef} className="ad-tile-grip" {...attributes} {...listeners}
+                aria-label={t("移动第 {index} 张图片", position)} title={t("拖动排序，或按空格后用方向键移动")}>
+                <IconHandle />
+            </button>}
+            <button type="button" className="ad-tile-link" data-linked={!!link} onClick={onLink}
+                aria-label={t("设置第 {index} 张图片链接", position)} title={link || t("设置链接")}>
+                <IconChainStroked size="small" />
+            </button>
+        </div>
+    );
     return (
         <div ref={setNodeRef} className={isDragging ? "ad-pic-row is-placeholder" : "ad-pic-row"}
             style={{ transform: CSS.Transform.toString(transform), transition }}>
@@ -113,7 +134,8 @@ function PictureRow({ options, item, index, sortable, onEdit, onRemove, onPatch,
     );
 }
 
-export function AdPictureList({ items, hint, onChange, max = MAX_PICTURES, addText = "添加图片", fixed, options = {}, onPickManyProducts }: {
+export function AdPictureList({ items, grid, hint, onChange, max = MAX_PICTURES, addText = "添加图片", fixed, options = {}, onPickManyProducts }: {
+    grid?: boolean;
     max?: number; addText?: string; fixed?: boolean; options?: PictureOptions;
     onPickManyProducts?: React.ComponentProps<typeof AdPictureDialog>["onPickManyProducts"];
     items: PicItem[]; hint?: string; onChange: (items: PicItem[]) => void;
@@ -137,6 +159,11 @@ export function AdPictureList({ items, hint, onChange, max = MAX_PICTURES, addTe
         keys.set(next[index], ids[index]);
         onChange(next);
     };
+    const addButton = !fixed && items.length < max && (
+        <button type="button" className="ad-pic-add" onClick={() => setEditing("add")} aria-label={t(addText)}>
+            <IconPlus />{t(addText)}
+        </button>
+    );
     const adding = editing === "add";
     const current = typeof editing === "number" ? items[editing] : undefined;
     const remove = (index: number) => {
@@ -144,8 +171,9 @@ export function AdPictureList({ items, hint, onChange, max = MAX_PICTURES, addTe
         setEditing(null);
     };
     return (
-        <div className="ad-pictures" ref={listRef}
+        <div className={grid ? "ad-pictures ad-picture-grid" : "ad-pictures"} ref={listRef}
             style={options.accent ? {"--ad-accent": options.accent} as React.CSSProperties : undefined}>
+            {grid !== undefined && addButton}
             <DndContext sensors={sensors} collisionDetection={nearestRow}
                 autoScroll={{
                     interval: 10, acceleration: 8, threshold: { x: 0.05, y: 0.13 },
@@ -178,16 +206,19 @@ export function AdPictureList({ items, hint, onChange, max = MAX_PICTURES, addTe
                     const to = indexOf(over?.id);
                     if (from >= 0 && to >= 0 && from !== to) onChange(arrayMove(items, from, to));
                 }}>
-                <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+                <SortableContext items={ids} strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}>
                     {items.map((item, index) => (
-                        <PictureRow options={options} key={ids[index]} item={item} index={index} sortable={items.length > 1}
+                        <PictureRow grid={grid} options={options} key={ids[index]} item={item} index={index} sortable={items.length > 1}
                             onPatch={patch => patchItem(index, patch)} onLink={() => setLinkKey(ids[index])}
                             onEdit={() => setEditing(index)} onRemove={() => remove(index)} />
                     ))}
                 </SortableContext>
                 <DragOverlay dropAnimation={null} zIndex={20}>
                     {drag && items[drag.from] && (
-                        <div className="ad-pic-row is-floating">
+                        grid ? <div className="ad-pic-tile is-floating">
+                            <PictureThumb item={items[drag.from]} index={drag.from} />
+                            <span>{drag.to < 0 ? t("松开取消") : t("第 {index} 位", { index: drag.to + 1 })}</span>
+                        </div> : <div className="ad-pic-row is-floating">
                             <IconHandle />
                             <PictureThumb item={items[drag.from]} index={drag.from} />
                             <strong>{items[drag.from].picTitle || t("广告图 {index}", { index: drag.from + 1 })}</strong>
@@ -196,12 +227,8 @@ export function AdPictureList({ items, hint, onChange, max = MAX_PICTURES, addTe
                     )}
                 </DragOverlay>
             </DndContext>
-            {!fixed && items.length < max && (
-                <button type="button" className="ad-pic-add" onClick={() => setEditing("add")} aria-label={t(addText)}>
-                    <IconPlus />{t(addText)}
-                </button>
-            )}
-            {items.length > 1 && <p className="ad-hint">{t("拖动手柄排序，点击标题或链接直接修改")}</p>}
+            {grid === undefined && addButton}
+            {!grid && items.length > 1 && <p className="ad-hint">{t("拖动手柄排序，点击标题或链接直接修改")}</p>}
             <LinkPicker visible={linkIndex >= 0} value={pictureLinkValue(items[linkIndex]?.picLink)}
                 onCancel={() => setLinkKey(null)}
                 onOk={picLink => {

@@ -12754,5 +12754,17 @@
   "《服务协议》": "Terms of Service",
   "《隐私协议》": "Privacy Policy",
   "登录中": "Signing in…",
-  "验证并登录": "Verify and sign in"
+  "验证并登录": "Verify and sign in",
+  "导航布局": "Navigation layout",
+  "每屏数量": "Items per screen",
+  "单项宽度": "Item width",
+  "图片占比": "Image size",
+  "添加类目": "Add category",
+  "网格视图": "Grid view",
+  "列表视图": "List view",
+  "点击卡片编辑，拖动排序": "Click a card to edit or drag to reorder",
+  "添加第一个类目，设置图片、标题和跳转链接": "Add a category to set its image, title and link",
+  "未命名": "Untitled",
+  "显示方式": "View mode",
+  "图片样式": "Image style"
 }
