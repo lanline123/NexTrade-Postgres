@@ -386,7 +386,7 @@ const ModuleSlot = memo(function ModuleSlot({
         if (mod.type === "userInfo3" || mod.type === "user-info3") {
             props.immersive = immersive;
         }
-        if ((mod.type === "storeNav" || mod.type === "goodsShowcase" || mod.type === "promoTrio") && moduleEmptyPlaceholder) props.editorPreview = true;
+        if (moduleEmptyPlaceholder && ["storeNav", "goodsShowcase", "starPicks", "promoTrio"].includes(mod.type)) props.editorPreview = true;
         if (mod.type === "commonTitle") {
             props.standaloneTitle = true;
             if (moduleErrorPlaceholder) props.editorPreview = true;

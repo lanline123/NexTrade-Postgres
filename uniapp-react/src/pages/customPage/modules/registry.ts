@@ -114,6 +114,7 @@ imageHotarea: lazyModule(() => import(/* webpackChunkName: "mod-imageHotarea" */
 product: lazyModule(() => import(/* webpackChunkName: "mod-product" */ "./product/index")),
 product2: lazyModule(() => import(/* webpackChunkName: "mod-product2" */ "./product2/index")),
 goodsShowcase: lazyModule(() => import(/* webpackChunkName: "mod-goodsShowcase" */ "./goodsShowcase/index")),
+starPicks: lazyModule(() => import(/* webpackChunkName: "mod-starPicks" */ "./starPicks/index")),
 promoTrio: lazyModule(() => import(/* webpackChunkName: "mod-promoTrio" */ "./promoTrio/index")),
 productA2: advancedModule("productA2", () => import(/* webpackChunkName: "mod-productA2" */ "./productA2/index")),
 banner: advancedModule("banner", () => import(/* webpackChunkName: "mod-banner" */ "./banner/index")),

@@ -33,6 +33,7 @@ export default defineConfig(async (merge) => {
             // 此前 patterns 为空，静态图从未进过产物，线上全靠 SPA 兜底返回 HTML（2026-11-17 实测）
             patterns: [
                 { from: "src/static/", to: "dist/static/" },
+                { from: "../shared/star-picks/example.webp", to: "dist/static/mini/images/star-picks.webp" },
                 { from: "../shared/promo-trio/example.webp", to: "dist/static/mini/images/promo-trio.webp" }
             ],
             options: {}
@@ -43,7 +44,7 @@ export default defineConfig(async (merge) => {
             enable: false
         },
         mini: {
-            compile: { include: [path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page")] },
+            compile: { include: [path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/star-picks"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page")] },
             postcss: {
                 pxtransform: {
                     enable: true,
@@ -59,7 +60,7 @@ export default defineConfig(async (merge) => {
             }
         },
         h5: {
-            compile: { include: [path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page")] },
+            compile: { include: [path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/star-picks"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page")] },
             // 部署形态：同源子路径 /mobile（shop.recy.cc/mobile，用户既定入口）。
             // 此前 publicPath:'/' 且无 router base，是按独立站点根路径构建的，
             // 塞进 /mobile/ 子目录必然资源/路由错位（见迁移报告 /mobile 调查）。

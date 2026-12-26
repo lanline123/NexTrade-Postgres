@@ -78,11 +78,12 @@ export const FUNCTION_GROUPS: ToolbarGroup[] = ["product", "marketing", "graphic
  * 新增首页模块必须在此登记，否则落入 auxiliary 兜底组。
  */
 export const FUNCTION_GROUP_TYPES: Partial<Record<ToolbarGroup, string[]>> = {
-    // 商品（13）
+    // 商品（14）
     product: [
         "product",
         "productA2",
         "goodsShowcase",
+        "starPicks",
         "product2",
         "productGrouping",
         "productSlide",
