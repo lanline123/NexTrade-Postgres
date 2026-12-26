@@ -1,0 +1,151 @@
+.theme-studio {
+  --ts-line: #e5e9f0;
+  --ts-muted: #68768c;
+  --ts-blue: var(--semi-color-primary, #175cff);
+  color: #182438;
+  container-type: inline-size;
+}
+.theme-studio *, .theme-studio *::before, .theme-studio *::after { box-sizing: border-box; }
+.theme-studio :is(h2,h3,h4,p) { margin: 0; }
+.theme-studio h2 { font-size: 20px; line-height: 30px; }
+.theme-studio h3 { font-size: 16px; line-height: 24px; }
+.theme-studio :where(button:not(.semi-button)) { font: inherit; cursor: pointer; color: inherit; background: none; padding: 0; border: 0; }
+.theme-studio button:focus-visible { outline: 2px solid var(--ts-blue); outline-offset: 3px; }
+.ts-loader { display:flex; align-items:center; justify-content:center; gap:16px; min-height:360px; }
+.ts-toolbar, .ts-controls, .ts-view {
+  border: 1px solid var(--ts-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 3px 9px #26395603;
+}
+.ts-toolbar, .ts-toolbar > div, .ts-heading, .ts-heading span, .ts-tune > div, .ts-color > div { display:flex; align-items:center; }
+.ts-toolbar { padding: 18px 24px; gap: 12px; flex-wrap:wrap; }
+.ts-toolbar > div { margin-left:auto; gap:10px; flex-wrap:wrap; }
+.ts-toolbar > span { display:flex; align-items:center; gap:6px; color:var(--ts-muted); font-size:12px; }
+.ts-toolbar > span::before { content:""; width:7px; height:7px; border-radius:50%; background:#17b884; }
+.ts-toolbar > .ts-pending::before { background:#ffab36; }
+.ts-toolbar .semi-button { border-radius:8px; }
+.ts-layout { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:16px; margin-top:16px; }
+.ts-controls, .ts-view { padding: 22px 24px; }
+.ts-heading { gap:10px; margin-bottom: 18px; flex-wrap:wrap; }
+.ts-heading span { gap:7px; margin-left:auto; font-size:12px; color:var(--ts-muted); }
+.ts-heading i { height:10px; width:10px; border-radius:50%; }
+.theme-studio .ts-heading button { font-size:12px; color:var(--ts-blue); }
+.ts-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.theme-studio .ts-grid button {
+  display:flex; flex-direction:column; gap:9px; padding:10px;
+  font-size:13px; font-weight:500; border:1px solid var(--ts-line);
+  border-radius:11px; transition:box-shadow .16s, border-color .16s, background .16s;
+}
+.theme-studio .ts-grid button:hover { border-color:#a6bfea; box-shadow:0 3px 10px #25478412; }
+.theme-studio .ts-grid button[aria-pressed=true] { border-color:var(--ts-blue); box-shadow:0 0 0 1px var(--ts-blue); background:#f4f8ff; color:var(--ts-blue); }
+.ts-grid button > div { display:flex; border-radius:6px; overflow:hidden; height:34px; }
+.ts-grid button > div i { flex:2; }
+.ts-grid button > div i:first-child { flex:4; }
+.ts-grid button > div i:last-child { flex:1.5; }
+.ts-grid button > span { display:flex; align-items:center; justify-content:space-between; line-height:19px; padding:0 2px; }
+.theme-studio .ts-grid .ts-custom { grid-column:span 2; flex-direction:row; align-items:center; justify-content:center; border-style:dashed; }
+.ts-custom > i { border-radius:50%; width:22px; height:22px; background:conic-gradient(#ff7575,#ffcc4b,#4fd493,#50b5ff,#9064fc,#ff7575); }
+.ts-tune { margin-top:22px; padding-top:20px; border-top:1px solid var(--ts-line); }
+.ts-tune > div { gap:15px; margin:14px 0 10px; }
+.ts-tune p { font-size:12px; color:var(--ts-muted); line-height:20px; }
+.ts-color { flex:1; min-width:0; font-size:13px; }
+.ts-color > div { padding:7px 10px; border-radius:9px; border:1px solid #dfe4ed; gap:10px; margin-top:8px; }
+.ts-color > div:focus-within { border-color:var(--ts-blue); }
+.theme-studio .ts-color button { width:26px; height:26px; flex:none; border-radius:6px; box-shadow:inset 0 0 0 1px #0001; }
+.ts-color input { width:100%; min-width:0; font: 14px/1.4 Consolas, monospace; color:#30405a; border:none; outline:none; background:transparent; }
+.ts-view { display:flex; flex-direction:column; }
+.ts-stage {
+  flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:20px; padding:18px 4px 24px;
+  background:radial-gradient(#8e9db42a .8px, transparent 1px) 0 0/15px 15px, linear-gradient(145deg,color-mix(in srgb,var(--ts-main) 7%,white),#f1f4fa);
+  border-radius:12px;
+}
+.ts-scenes { display:flex; padding:4px; border:1px solid #e6eaf2; background:#ffffffeb; border-radius:10px; }
+.theme-studio .ts-scenes button { font-size:13px; padding:7px 14px; border-radius:7px; color:#53637b; }
+.theme-studio .ts-scenes button:hover { color:var(--ts-blue); }
+.theme-studio .ts-scenes button[aria-pressed=true] { background:#eaf1ff; color:var(--ts-blue); font-weight:600; }
+/* Xiaomi 18 标准版，外框和显示区分别按机身尺寸及屏幕分辨率缩放。 */
+.ts-device {
+  width:min(264px,100%); aspect-ratio:72 / 151.8; flex:none; display:grid; place-items:center;
+  border-radius:32px; background:#181b22;
+  box-shadow:inset 0 0 0 2px #a4a9b1,0 14px 28px #27355524,0 3px 7px #183c6e12;
+}
+.ts-phone {
+  position:relative; display:flex; flex-direction:column; width:95.3%; aspect-ratio:1120 / 2436; overflow:hidden;
+  border-radius:26px; color:#1c2330; background:#f5f6f8; font-size:12px; line-height:1.45;
+}
+.ts-phone::after {
+  content:""; position:absolute; bottom:5px; width:78px; height:3px; border-radius:3px;
+  align-self:center; background:#171c27; pointer-events:none;
+}
+.ts-status, .ts-nav, .ts-buy, .ts-mini, .ts-checkout footer { display:flex; align-items:center; background:white; }
+.ts-status { font-size:10px; justify-content:space-between; padding:8px 17px 4px; }
+.ts-status i { width:9px; height:9px; border-radius:50%; background:#10121a; position:absolute; left:calc(50% - 4.5px); }
+.ts-nav { font-weight:600; justify-content:center; font-size:14px; height:34px; }
+.ts-nav button { position:absolute; left:12px; display:flex; }
+.ts-hero { display:grid; place-items:center; height:238px; position:relative; background:linear-gradient(135deg,#f6f8fb,#e7eaf1); }
+.ts-product { width:130px; aspect-ratio:3/5; background:url('../../../shared/star-picks/example.webp') no-repeat center / 500% auto; }
+.ts-hero > div:last-child { position:absolute; display:flex; bottom:2px; }
+.theme-studio .ts-hero button { padding:6px 3px; }
+.ts-hero button::after { content:""; display:block; width:5px; height:5px; border-radius:6px; background:#c8ced9; }
+.ts-hero button[aria-pressed=true]::after { width:14px; background:var(--ts-main); }
+.ts-details { padding:12px 14px; background:white; }
+.ts-phone strong { color:var(--ts-price); font-size:18px; font-weight:700; }
+.ts-details s { color:#989eaa; margin-left:5px; }
+.ts-phone h4 { font-size:14px; margin:6px 0 9px; }
+.ts-details em, .ts-tags span { font-size:10px; font-style:normal; font-weight:500; padding:2px 5px; border-radius:4px; margin-right:6px; vertical-align:middle; }
+.ts-details em { background:var(--ts-main); color:var(--ts-text); }
+.ts-tags span { background:var(--ts-tag); color:var(--ts-label); }
+.theme-studio .ts-selection { display:flex; align-items:center; gap:12px; background:white; margin-top:8px; padding:14px; color:#737d8c; }
+.ts-selection b { color:#263042; margin-right:auto; font-weight:500; }
+.ts-buy { margin-top:auto; gap:8px; padding:11px 10px 15px; }
+.ts-buy .semi-icon { font-size:17px; }
+.theme-studio .ts-buy button, .theme-studio .ts-next, .ts-checkout footer span { background:var(--ts-main); color:var(--ts-text); padding:10px 0; border-radius:24px; font-weight:600; text-align:center; }
+.theme-studio .ts-buy button { flex:1; border-radius:0 24px 24px 0; }
+.theme-studio .ts-buy button:first-of-type { background:var(--ts-vice); color:var(--ts-secondary); border-radius:24px 0 0 24px; margin-right:-8px; }
+.ts-shade { position:absolute; inset:0; background:#17233a50; display:flex; align-items:end; }
+.ts-sheet { position:relative; width:100%; background:white; padding:16px; border-radius:18px 18px 0 0; }
+.ts-close { position:absolute; right:14px; top:14px; }
+.ts-mini { gap:12px; }
+.ts-mini .ts-product { width:50px; background-color:#f6f8fa; border-radius:8px; }
+.ts-sheet h4 { margin-top:14px; font-size:12px; }
+.theme-studio .ts-sheet .ts-option { background:#f4f5f7; padding:5px 9px; border-radius:6px; margin:0 6px 6px 0; border:1px solid transparent; }
+.theme-studio .ts-sheet .ts-option[aria-pressed=true] { border-color:var(--ts-main); color:var(--ts-main); background:color-mix(in srgb,var(--ts-main) 6%,white); }
+.theme-studio .ts-next { width:100%; margin-top:12px; }
+.ts-checkout { flex:1; display:flex; flex-direction:column; gap:8px; padding-top:8px; }
+.ts-checkout section { margin:0 8px; background:#fff; padding:12px; border-radius:10px; }
+.ts-checkout section > div { display:flex; justify-content:space-between; align-items:center; }
+.ts-checkout section > div + div { margin-top:10px; }
+.ts-checkout section .ts-mini { justify-content:start; margin-top:8px; }
+.ts-checkout section strong { font-size:13px; }
+.ts-checkout p { margin-top:5px; color:#81899a; font-size:11px; }
+.ts-checkout footer { margin-top:auto; padding:10px 12px 14px; gap:6px; }
+.ts-checkout footer span { margin-left:auto; width:90px; }
+@container (max-width: 920px) {
+  .ts-controls, .ts-view { padding:16px; }
+  .ts-grid { gap:8px; }
+  .theme-studio .ts-grid button { padding:8px; }
+  .theme-studio .ts-scenes button { padding-inline:9px; }
+  .ts-toolbar { padding:14px; }
+  .ts-toolbar > div { gap:4px; }
+}
+@container (max-width: 725px) {
+  .ts-layout { grid-template-columns:1fr; }
+  .ts-toolbar > div { width:100%; margin:0; }
+  .ts-grid { grid-template-columns:repeat(auto-fit,minmax(94px,1fr)); }
+  .theme-studio .ts-grid .ts-custom { grid-column:span 1; }
+  .ts-grid .ts-custom i { display:none; }
+}
+@container (max-width: 380px) {
+  .ts-controls, .ts-view { padding:10px; }
+  .ts-tune > div { flex-wrap:wrap; }
+  .ts-color { min-width:125px; }
+  .theme-studio .ts-scenes button { padding-inline:7px; }
+}
+
+@container (max-width: 520px) {
+  .ts-toolbar > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .ts-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .theme-studio .ts-grid .ts-custom { grid-column:span 2; }
+  .ts-grid .ts-custom i { display:block; }
+}
