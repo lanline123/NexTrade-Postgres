@@ -98,6 +98,7 @@
         }
 
         .cart_list_con {
+            min-height: var(--cart-photo-size);
             padding: 0 24rpx 0 74rpx;
         }
 
@@ -165,10 +166,15 @@
             line-height: 42rpx;
         }
 
-        .cart-price {
+        .cart-row .cart-price {
             flex-wrap: wrap;
             gap: 8rpx;
+            margin-top: auto;
             padding-top: 16rpx;
+
+            &:last-child {
+                padding-bottom: 12rpx;
+            }
         }
 
         .price-one {
@@ -380,6 +386,14 @@
 
             .cart-row {
                 padding-left: 14rpx;
+            }
+
+            .cart-sku-text {
+                margin-top: 8rpx;
+            }
+
+            .cart-row .cart-price {
+                padding-top: 6rpx;
             }
 
             .price-one {
