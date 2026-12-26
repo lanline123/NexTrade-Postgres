@@ -246,6 +246,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
         set("--login-placeholder", c.placeholderColor);
         set("--login-link", c.linkColor);
         set("--login-divider", c.dividerColor);
+        set("--login-accent", c.buttonColor);
         // 仅当装修数据显式配置了才注入变量；未配置时不注入，交给各布局 CSS 自己的原始默认 fallback
         const hasVal = (v?: string | number) => v !== undefined && v !== null && String(v).trim() !== "";
         if (hasVal(c.contentPaddingX)) s["--login-padding-x"] = px2rpx(toNumber(c.contentPaddingX, 20));
@@ -299,7 +300,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
 
     // 跨境分支：Tab 切换登录方式
     const loginTypeChange = (value: string) => {
-        onLoginTypeChange(value);
+        if (!loginLoading && value !== loginType) onLoginTypeChange(value);
     };
 
     // 跨境分支：登录前刷新 CSRF（保持迁移前逐次刷新行为）；React setState 异步，返回值供 signin 同步取用
@@ -472,11 +473,60 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
     // 旧 .bottom-box 使用 v-bind("configStore.windowInfo.windowHeight + 'px'")，模板未引用该类（见 BaseLogin.scss 注释）
     void configStore.windowInfo;
 
+    const agreementRow = (
+        <View className="desc-box">
+            <View className="rule-text" onClick={() => setIsChecked((checked) => !checked)}>
+                <TigCheckbox checked={isChecked} />
+                <View className="rule-xieyi">
+                    <Text>{t("我已阅读并同意")}</Text>
+                    <Text
+                        className="special-color"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleLink("/pages/login/mallAgreement?articleSn=fwxy");
+                        }}
+                    >
+                        {t("《服务协议》")}
+                    </Text>
+                    <Text>{t("和")}</Text>
+                    <Text
+                        className="special-color"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleLink("/pages/login/mallAgreement?articleSn=ysxy");
+                        }}
+                    >
+                        {t("《隐私协议》")}
+                    </Text>
+                </View>
+            </View>
+        </View>
+    );
+
+    const focusSecondField = () => {
+        if (isH5) document.querySelector<HTMLInputElement>(".member-access .form-box .item:nth-child(2) input")?.focus();
+    };
+    const shopLogo = configStore.baseInfo?.shopLogo;
+    const shopTitle = configStore.baseInfo?.shopTitle;
+    const [logoFailed, setLogoFailed] = useState(false);
+
+
     return (
         <>
             <TigLayout needSafeBottom={false} overflow={false}>
                 <TigNavbar fixed={false} />
-                <View className="login-page login-panel-MjI4Mmdxbnc" style={loginStyleVars as any}>
+                <View className={"login-page login-panel-MjI4Mmdxbnc" + (isH5 ? " member-access" : "")} style={loginStyleVars as any}>
+                    {isH5 && (
+                        <View className="member-welcome">
+                            <View className="member-welcome__brand">
+                                {shopLogo && !logoFailed ? (
+                                    <Image mode="aspectFit" className="member-welcome__logo" src={shopLogo} onError={() => setLogoFailed(true)} />
+                                ) : null}
+                                {shopTitle && <Text>{shopTitle}</Text>}
+                            </View>
+                            <View className="member-welcome__title">{t("欢迎回来")}</View>
+                        </View>
+                    )}
                     <View className="tab-row">
                         {loginTypeTabs.map((item) => (
                             <View key={item.value} className={loginType === item.value ? "active" : ""} onClick={() => loginTypeChange(item.value)}>
@@ -488,6 +538,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                         {loginType === "mobile" && (
                             <>
                                 <View className="item">
+                                    {isH5 && <View className="member-icon member-icon--phone" />}
                                     {!!configStore.isOpenMobileAreaCode && (
                                         // 原 tig-mobile-areacode v-model="mobileAreaCode" style="width: 90rpx"
                                         <View className="login-area-code">
@@ -496,7 +547,9 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                     )}
                                     <Input
                                         value={mobile}
-                                        type="text"
+                                        type={isH5 ? "number" : "text"}
+                                        confirmType="next"
+                                        onConfirm={focusSecondField}
                                         placeholder={t("请输入手机号")}
                                         placeholderClass="login-base-login-placeholder"
                                         className="mobile-text text"
@@ -504,12 +557,15 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                     />
                                 </View>
                                 <View className="item">
+                                    {isH5 && <View className="member-icon member-icon--code" />}
                                     <View className="login-code-input">
                                         <Input
                                             type="text"
                                             placeholder={t("手机短信验证码")}
                                             placeholderClass="login-base-login-placeholder"
                                             name="mobile_code"
+                                            confirmType="go"
+                                            onConfirm={isH5 ? submitLogin : undefined}
                                             className="text"
                                             value={mobileCode}
                                             onInput={(e) => setMobileCode(e.detail.value)}
@@ -530,7 +586,11 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                         {loginType === "password" && (
                             <>
                                 <View className="item">
+                                    {isH5 && <View className="member-icon member-icon--user" />}
                                     <Input
+                                        name="username"
+                                        confirmType="next"
+                                        onConfirm={focusSecondField}
                                         value={username}
                                         type="text"
                                         placeholder={t(configStore.openEmailRegister === 1 ? t("用户名/手机/邮箱") : t("用户名/手机号"))}
@@ -540,7 +600,11 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                     />
                                 </View>
                                 <View className="item">
+                                    {isH5 && <View className="member-icon member-icon--lock" />}
                                     <Input
+                                        name="password"
+                                        confirmType="go"
+                                        onConfirm={isH5 ? submitLogin : undefined}
                                         type="text"
                                         password={passwordType === "password"}
                                         placeholder={t("请输入密码")}
@@ -551,12 +615,14 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                     />
                                     <View
                                         className={`password_show_hide ${passwordType === "password" ? "iconfont icon-yincang" : "iconfont-h5 icon-xianshi"}`}
+                                        aria-label={passwordType === "password" ? t("显示密码") : t("隐藏密码")}
                                         onClick={passwordTypeChange}
                                     />
                                 </View>
                             </>
                         )}
                     </View>
+                    {isH5 && agreementRow}
                     <View className="login-base-login-btn2-css3">
                         {/* 旧 tig-button :loading :disabled :color size=normal（已收敛到公共组件；禁用态灰色对齐旧 type="info"） */}
                         <TigButton
@@ -660,33 +726,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                 </View>
                             </>
                         )}
-                        <View className="desc-box">
-                            <View className="rule-text" onClick={() => setIsChecked((checked) => !checked)}>
-                                <TigCheckbox checked={isChecked} />
-                                <View className="rule-xieyi">
-                                    <Text>{t("我已阅读并同意")}</Text>
-                                    <Text
-                                        className="special-color"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleLink("/pages/login/mallAgreement?articleSn=fwxy");
-                                        }}
-                                    >
-                                        {t("《服务协议》")}
-                                    </Text>
-                                    <Text>{t("和")}</Text>
-                                    <Text
-                                        className="special-color"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleLink("/pages/login/mallAgreement?articleSn=ysxy");
-                                        }}
-                                    >
-                                        {t("《隐私协议》")}
-                                    </Text>
-                                </View>
-                            </View>
-                        </View>
+                        {!isH5 && agreementRow}
                     </View>
                 </View>
                 <Verify ref={verifyRef} mode="pop" captchaType="blockPuzzle" imgSize={{ width: "310px", height: "155px" }} onOkCallback={okCallback} />
