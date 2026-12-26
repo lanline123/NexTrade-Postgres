@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Avatar, Button, Empty, Input, Modal, Spin, Tag, Toast } from '@douyinfe/semi-ui';
+import { Avatar, Button, Empty, Input, Modal, Pagination, Spin, Tag, Toast } from '@douyinfe/semi-ui';
 import { IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, setToken } from '../api';
 import { useI18n } from '../i18n';
+import { recordOrganization } from '../pages/organizationPreferences';
 
 /**
  * 选择组织弹窗 —— 复刻跨境版 components/merchant/src/IndexSelectShop.vue。
  *
- * 数据源：GET  /adminapi/merchant/shop/myShop?sortField=lastLoginTime
- *   返回 { shop: { records }, vendor: { records }, userinfo, defaultPosShopId }
+ * 数据源：GET  /adminapi/merchant/shop/myShop?organizationPicker=true
+ *   按当前账号的有效绑定分页，支持组织名称和 ID 搜索。
  * 切换：  POST /adminapi/merchant/shop/choose
  *   入参 { adminType, id }（Rust LoginChooseParam），返回 { shopView, authorities }
  * 新建：  POST /adminapi/merchant/shop/create        （店铺 shopType=1 / 门店 shopType=2）
@@ -42,7 +43,7 @@ interface UserInfo {
 }
 
 interface MyShopResult {
-  shop?: { records?: ShopRow[] };
+  shop?: { records?: ShopRow[]; total?: number };
   vendor?: { records?: VendorRow[] };
   userinfo?: UserInfo;
 }
@@ -59,6 +60,11 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
   const [vendorList, setVendorList] = useState<VendorRow[]>([]);
   const [userinfo, setUserinfo] = useState<UserInfo>({});
   const [keyword, setKeyword] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [reload, setReload] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const pageSize = 12;
   const [switching, setSwitching] = useState(false);
   /** 新建态：'' 列表态；'shop' 新建店铺；'store' 新建门店；'vendor' 新建供应商 */
   const [createMode, setCreateMode] = useState<'' | 'shop' | 'store' | 'vendor'>('');
@@ -83,27 +89,38 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
     }
   })();
 
-  const loadLists = () => {
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
     setLoading(true);
-    return apiGet<MyShopResult>('/merchant/shop/myShop', { sortField: 'lastLoginTime' })
-      .then((result) => {
-        setShopList(result?.shop?.records || []);
-        setVendorList(result?.vendor?.records || []);
-        setUserinfo(result?.userinfo || {});
-      })
-      .catch(() => {
+    setFailed(false);
+    const timer = window.setTimeout(() => {
+      apiGet<MyShopResult>('/merchant/shop/myShop', {
+        organizationPicker: true, page, size: pageSize, keyword: keyword.trim(),
+      }).then(result => {
+        if (!active) return;
+        if (!result?.shop) throw new Error();
+        setShopList(result.shop.records || []);
+        setTotal(result.shop.total || 0);
+        setVendorList(result.vendor?.records || []);
+        setUserinfo(result.userinfo || {});
+      }).catch(() => {
+        if (!active) return;
         setShopList([]);
         setVendorList([]);
-      })
-      .finally(() => setLoading(false));
-  };
+        setTotal(0);
+        setFailed(true);
+      }).finally(() => { if (active) setLoading(false); });
+    }, keyword ? 220 : 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [visible, keyword, page, reload]);
 
   useEffect(() => {
     if (!visible) return;
     setKeyword('');
     setCreateMode('');
     setCreateName('');
-    void loadLists();
+    setPage(1);
     // 原版 IndexSelectShop onMounted：检查当前账号是否店铺管理员
     apiGet<{ isAdmin?: boolean }>('/merchant/adminUserShop/checkIsAdmin')
       .then((result) => setIsShopAdmin(result?.isAdmin === true))
@@ -143,7 +160,9 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
       setCreateMode('');
       setCreateName('');
       // 原版 emit('changeShopList') → 重新拉一次列表
-      await loadLists();
+      setPage(1);
+      setKeyword('');
+      setReload(n => n + 1);
     } catch (error) {
       Toast.error((error as Error)?.message || t('创建失败'));
     } finally {
@@ -155,10 +174,9 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
   const match = (name?: string) =>
     !normalized || String(name ?? '').toLocaleLowerCase().includes(normalized);
 
-  const showAdmin = userinfo.adminType === 'admin' && match(`${t('管理后台')} ${userinfo.username ?? ''}`);
-  const filteredShops = useMemo(() => shopList.filter((item) => match(item.shopTitle)), [shopList, normalized]);
+  const showAdmin = page === 1 && userinfo.adminType === 'admin' && match(`${t('管理后台')} ${userinfo.username ?? ''}`);
   const filteredVendors = useMemo(() => vendorList.filter((item) => match(item.vendorName)), [vendorList, normalized]);
-  const hasResults = showAdmin || filteredShops.length > 0 || filteredVendors.length > 0;
+  const hasResults = showAdmin || shopList.length > 0 || filteredVendors.length > 0;
   /** 原版 showSearchEmpty：仅「已输入关键词且无任何结果」时才显示搜索空态；
    *  列表本身为空（未输入关键词）时不显示，原版该语境下列表区留空 */
   const showSearchEmpty = normalized.length > 0 && !hasResults;
@@ -215,6 +233,9 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
       }
 
       // 3) 切换组织后重新计时，避免「新订单」角标沿用上一个组织的窗口
+      if (userinfo.adminId) {
+        recordOrganization(userinfo.adminId, realType === 'admin' || realType === 'vendor' ? realType : 'shop:' + id);
+      }
       localStorage.setItem('lastOpenTime', String(Math.floor(Date.now() / 1000)));
       onClose();
 
@@ -263,16 +284,20 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
             <Input
               prefix={<IconSearch />}
               value={keyword}
-              placeholder={t('请输入组织名称')}
+              placeholder={t('搜索组织名称或 ID')}
               showClear
-              onChange={setKeyword}
+              onChange={value => { setPage(1); setKeyword(value); }}
               style={{ width: 300 }}
             />
           </div>
 
           <Spin spinning={loading}>
-            <div className="select-shop-list">
-              {!loading && showSearchEmpty ? (
+            <div className="select-shop-list" key={page}>
+              {failed ? (
+                <Empty description={t('组织列表加载失败')}>
+                  <Button onClick={() => setReload(n => n + 1)}>{t('重试')}</Button>
+                </Empty>
+              ) : !loading && showSearchEmpty ? (
                 <Empty description={t('暂无搜索结果')} style={{ padding: 60 }} />
               ) : (
                 <>
@@ -280,7 +305,7 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
                     <button
                       type="button"
                       className="select-shop-item"
-                      disabled={switching}
+                      disabled={switching || loading}
                       onClick={() => void switchTo(0, 'admin')}
                     >
                       <Avatar color="blue" size="large">管</Avatar>
@@ -292,14 +317,14 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
                       </div>
                     </button>
                   )}
-                  {filteredShops.map((item) => {
+                  {shopList.map((item) => {
                     const label = labelOfShopType(item.shopType);
                     return (
                       <div className="select-shop-cell" key={`shop-${item.shopId}`}>
                         <button
                           type="button"
                           className="select-shop-item"
-                          disabled={switching}
+                          disabled={switching || loading}
                           onClick={() => void switchTo(item.shopId, item.shopType === 2 ? 'store' : 'shop')}
                         >
                           {item.shopLogo ? (
@@ -317,7 +342,7 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
                         <button
                           type="button"
                           className="select-shop-pos-btn"
-                          disabled={switching}
+                          disabled={switching || loading}
                           title={t('以该店铺身份进入收银台')}
                           onClick={() => void switchTo(item.shopId, 'shop', true)}
                         >
@@ -331,7 +356,7 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
                       type="button"
                       key={`vendor-${item.vendorId}`}
                       className="select-shop-item"
-                      disabled={switching}
+                      disabled={switching || loading}
                       onClick={() => void switchTo(item.vendorId, 'vendor')}
                     >
                       {item.gysLogo ? (
@@ -349,6 +374,10 @@ export default function SelectShopModal({ visible, onClose }: SelectShopModalPro
               )}
             </div>
           </Spin>
+          {total > pageSize && (
+            <Pagination currentPage={page} pageSize={pageSize} total={total} onPageChange={setPage}
+              style={{ justifyContent: 'center', marginTop: 16 }} />
+          )}
 
           {/* 新建入口：仅店铺管理员可见（对齐原版 canShowCreateShopBtn / canShowCreateStoreBtn） */}
           {(canShowCreateShopBtn || canShowCreateStoreBtn) && (

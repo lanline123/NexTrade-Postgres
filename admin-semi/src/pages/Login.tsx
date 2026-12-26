@@ -36,6 +36,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [twoFactorCodeType, setTwoFactorCodeType] = useState<'totp' | 'backup'>('totp');
   const [account, setAccount] = useState('');
+  const [adminId, setAdminId] = useState<number>();
   const [adminType, setAdminType] = useState('admin');
   const [mode, setMode] = useState<'password' | 'mobile'>('password');
   const [mobileValue, setMobileValue] = useState('');
@@ -109,6 +110,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
       localStorage.removeItem(key);
     }
     setAccount(displayName);
+    setAdminId(result.adminId);
     setAdminType(result.adminType || tokenAdminType(result.token));
     setStep('org');
   };
@@ -223,7 +225,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
       </header>
       <main className="nt-access-panel">
         {step === 'org' ? (
-          <OrganizationPicker account={account} adminType={adminType} onBack={backToLogin} onSuccess={onSuccess} />
+          <OrganizationPicker account={account} adminId={adminId} adminType={adminType} onBack={backToLogin} onSuccess={onSuccess} />
         ) : (
           <section className="nt-access-form" key={step} aria-labelledby="nt-login-title">
             {challenge && <button className="nt-back" type="button" disabled={loading} onClick={backToLogin}>

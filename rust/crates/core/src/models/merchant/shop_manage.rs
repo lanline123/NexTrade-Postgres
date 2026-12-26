@@ -97,6 +97,12 @@ pub fn shop_status_text(status: Option<i32>, shop_type: Option<i32>) -> String {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShopListQuery {
+    /// 登录组织选择器仅请求列表展示所需的字段。
+    pub organization_picker: Option<bool>,
+    /// 逗号分隔的优先展示 ID，只影响排序，不授予访问权限。
+    pub organization_order: Option<String>,
+    /// 收藏、最近访问页只显示上述 ID 与当前有效绑定的交集。
+    pub organization_only: Option<bool>,
     /// 是否 `myShop` 接口请求（1 是，默认 0）
     pub is_my_shop: Option<i32>,
     /// 1 店铺，2 门店，3 自提点（原 Java 字段默认值 1）

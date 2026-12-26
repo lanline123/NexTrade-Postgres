@@ -4,6 +4,7 @@ import { invalidateRefDataForApi } from './refData';
 import { fetchWithUnavailableGuard } from './serviceUnavailable';
 
 export interface LoginResult {
+  adminId?: number;
   token: string;
   adminType?: string;
   /** 双因素挑战（原版有 · v6.0.1）：为 true 时无 token，凭 ticket 完成第二步。 */

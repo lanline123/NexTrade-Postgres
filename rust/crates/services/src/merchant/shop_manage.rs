@@ -75,7 +75,7 @@ use nextrade_core::models::merchant::shop_manage::{
     ShopSettingPayload, ShopTipVO, ShopVO, ShopWritePayload, StaffAdminLogVO, StaffShowVO,
     StoreListVO, UpdateFieldDTO, VendorSettingUpdateParam, VendorSettingVO,
 };
-use nextrade_core::types::{PageQuery, PageResult};
+use nextrade_core::types::PageResult;
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::Repositories;
 
@@ -775,27 +775,44 @@ impl ShopManageService {
         admin_id: i32,
         shop_id_scope: Option<i32>,
     ) -> Result<serde_json::Value> {
+        let allowed_types = if self.is_o2o {
+            vec![shop_type::STORE, shop_type::PICKUP]
+        } else {
+            vec![shop_type::SHOP]
+        };
+        let mut my = q.clone();
+        // 旧调用方不传分页时仍返回前 100 条，新的选择器可以逐页请求。
+        my.size = Some(q.size.unwrap_or(100));
+        my.page = Some(q.page_no().min(i32::MAX as u64));
+        let page = my.page_query();
+        if q.organization_picker == Some(true) {
+            let mut types = allowed_types.clone();
+            if let Some(kind) = q.shop_type {
+                types.retain(|&t| t == kind);
+            }
+            let (total, rows) = self.repos.merchant.shop_manage
+                .organization_page(admin_id, &types, &my).await?;
+            let user = self.repos.merchant.shop_manage.find_admin_user(admin_id).await?
+                .ok_or_else(|| Error::biz_msg("管理员不存在"))?;
+            return Ok(serde_json::json!({
+                "shop": PageResult::new(total, rows, &page),
+                "shopTypes": allowed_types,
+                "userinfo": {
+                    "adminId": user.admin_id, "username": user.username,
+                    "adminType": user.admin_type, "avatar": user.avatar,
+                }
+            }));
+        }
         // Java：仅启用中的绑定（is_using = 0）
         let shop_ids = self.repos.merchant.shop_manage.find_enabled_shop_ids(admin_id).await?;
-        let page = PageQuery {
-            page: 1,
-            page_size: 100,
-        };
         let shop_page = if shop_ids.is_empty() {
             PageResult::<ShopVO>::empty(&page)
         } else {
-            let mut my = q.clone();
             my.is_my_shop = Some(1);
             my.shop_ids = Some(shop_ids);
-            my.shop_types = Some(if self.is_o2o {
-                vec![shop_type::STORE, shop_type::PICKUP]
-            } else {
-                vec![shop_type::SHOP]
-            });
+            my.shop_types = Some(allowed_types);
             my.sort_field = Some("lastLoginTime".into());
             my.sort_order = Some("desc".into());
-            my.size = Some(100);
-            my.page = Some(1);
             self.list(&my, shop_id_scope).await?
         };
 

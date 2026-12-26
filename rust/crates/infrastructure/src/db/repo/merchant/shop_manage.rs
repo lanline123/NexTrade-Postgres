@@ -584,6 +584,45 @@ impl ShopManageRepository {
         Ok(rows.into_iter().map(|r| r.0).collect())
     }
 
+    /// 选择组织时在库内按当前账号的有效绑定分页，避免拉取全部 ID 和完整店铺资料。
+    pub async fn organization_page(
+        &self,
+        admin_id: i32,
+        types: &[i32],
+        q: &ShopListQuery,
+    ) -> Result<(u64, Vec<serde_json::Value>)> {
+        let priority: Vec<i32> = q.organization_order.as_deref().unwrap_or_default()
+            .split(',').filter_map(|id| id.parse().ok()).collect();
+        let keyword = q.keyword.as_deref().unwrap_or_default().trim();
+        let filter = r#" FROM shop s
+            WHERE COALESCE(s.is_delete, 0) = 0 AND s.shop_type = ANY($2::int[])
+              AND EXISTS (SELECT 1 FROM admin_user_shop a
+                          WHERE a.admin_id = $1 AND a.shop_id = s.shop_id AND a.is_using = 0)
+              AND ($3::text = '' OR strpos(lower(s.shop_title), lower($3)) > 0
+                   OR strpos(s.shop_id::text, $3) > 0)
+              AND (NOT $4::boolean OR s.shop_id = ANY($5::int[]))"#;
+        let only = q.organization_only.unwrap_or(false);
+        let count_sql = format!("SELECT COUNT(*){filter}");
+        let total: i64 = sqlx::query_scalar(&count_sql)
+            .bind(admin_id).bind(types).bind(keyword).bind(only).bind(&priority)
+            .fetch_one(&self.pool).await.map_err(map_err)?;
+        let (limit, offset) = q.page_query().limit_offset();
+        let sql = format!(
+            "SELECT s.shop_id, COALESCE(s.shop_title, ''), s.shop_type::int, s.shop_logo{filter}
+             ORDER BY array_position($5::int[], s.shop_id) NULLS LAST,
+                      s.last_login_time DESC NULLS LAST, s.shop_id DESC
+             LIMIT $6 OFFSET $7"
+        );
+        let rows: Vec<(i32, String, i32, Option<String>)> = sqlx::query_as(&sql)
+            .bind(admin_id).bind(types).bind(keyword).bind(only).bind(&priority)
+            .bind(limit).bind(offset)
+            .fetch_all(&self.pool).await.map_err(map_err)?;
+        let items = rows.into_iter().map(|(id, title, kind, logo)| serde_json::json!({
+            "shopId": id, "shopTitle": title, "shopType": kind, "shopLogo": logo,
+        })).collect();
+        Ok((total.max(0) as u64, items))
+    }
+
     /// 店铺下所有绑定记录（`staffShow` 中「员工日志涉及的管理员」集合）。
     pub async fn find_shop_bindings(
         &self,
