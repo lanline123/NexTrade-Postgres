@@ -139,6 +139,7 @@ export default function OrderList() {
 
     const {
         getList,
+        refreshList,
         data: orderList,
         isLoadMore,
         isLoading,
@@ -412,8 +413,7 @@ export default function OrderList() {
 
     // 下拉刷新：与 useDidShow 同口径重置到第一页重拉，拉完停指示
     usePullDownRefresh(() => {
-        filterParams.page = 1;
-        void getList().finally(() => Taro.stopPullDownRefresh());
+        void refreshList().finally(() => Taro.stopPullDownRefresh());
     });
 
     useUnload(() => {

@@ -80,6 +80,7 @@ export default function Index() {
     const [cateLoading, setCateLoading] = useState(false);
     const [cateFinished, setCateFinished] = useState(false);
     const [modulesData, setModulesData] = useState<any[]>([]);
+    const [refreshVersion, setRefreshVersion] = useState(0);
     /** 配送频道模块【原版有·v6.0.1 分频道】与当前频道（first=0 记上次看的） */
     const [deliveryModulesData, setDeliveryModulesData] = useState<any[]>([]);
     const [activeChannel, setActiveChannel] = useState<"mall" | "delivery">("mall");
@@ -212,10 +213,18 @@ export default function Index() {
             if (process.env.TARO_ENV === "h5" && res.bindDecorateId) {
                 handlerToPc(res.bindDecorateId);
             }
+            // 部分商品模块仅在挂载时取数。新配置就绪后再重建，失败时保留原分类和内容。
+            if (forceRefresh) {
+                currentCategoryIdRef.current = 0;
+                setCurrentCategoryId(0);
+                resetCatnav();
+                setRefreshVersion(value => value + 1);
+            }
             setModulesData(res.moduleList);
             setDeliveryModulesData(Array.isArray(res.deliveryModuleList) ? res.deliveryModuleList : []);
             const channel = normalizeChannel(res.pageModule?.channel);
-            if (channel.enabled) {
+            // 刷新保留用户正在浏览的频道，首次进入才应用默认频道。
+            if (channel.enabled && !channelCfg.enabled) {
                 const last = Taro.getStorageSync("homeChannel");
                 setActiveChannel(
                     channel.first === 1 ? "mall" : channel.first === 2 ? "delivery" : last === "delivery" ? "delivery" : "mall"
@@ -223,7 +232,6 @@ export default function Index() {
             }
             setPageModulesData(res.pageModule);
             useConfigStore.setState({ pageModules: res.pageModule });
-            Taro.stopPullDownRefresh();
         } catch (error) {
             if (await handleDecorateLoadError(error)) {
                 return;
@@ -277,10 +285,7 @@ export default function Index() {
     });
 
     usePullDownRefresh(() => {
-        currentCategoryIdRef.current = 0;
-        setCurrentCategoryId(0);
-        resetCatnav();
-        void getIndexData(true);
+        void getIndexData(true).finally(() => Taro.stopPullDownRefresh());
     });
 
     useReachBottom(() => {
@@ -320,9 +325,9 @@ export default function Index() {
 
                 {previewId > 0 && <PreviewTip />}
 
-                {loading ? (
+                {loading && !modulesData.length && !deliveryModulesData.length ? (
                     <TigLoadingPage modelValue />
-                ) : loadError && modulesData.length === 0 ? (
+                ) : loadError && !modulesData.length && !deliveryModulesData.length ? (
                     <EmptyBox
                         height="auto"
                         text="首页加载失败，请检查网络后重试"
@@ -352,6 +357,7 @@ export default function Index() {
                             })()}
                             <HeaderLangEntryContext.Provider value={hasHeaderLangEntry}>
                                 <DecorateModules
+                                    key={refreshVersion}
                                     modules={
                                         normalizeChannel(pageModulesData?.channel).enabled && activeChannel === "delivery"
                                             ? deliveryModulesData

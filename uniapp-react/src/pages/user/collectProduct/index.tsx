@@ -45,22 +45,25 @@ export default function CollectProduct() {
     const [collectList, setCollectList] = useState<CollectProductList[]>([]);
     const { styleMap } = useProductStyle(collectList);
 
-    const __getCollectProductList = async () => {
-        if (filterParams.page > 1) {
+    const __getCollectProductList = async (refresh = false) => {
+        const params = { ...filterParams, page: refresh ? 1 : filterParams.page };
+        const showLoading = params.page === 1 && (!refresh || process.env.TARO_ENV !== "h5");
+        if (params.page > 1) {
             setLoaded(true);
-        } else {
+        } else if (showLoading) {
             Taro.showLoading({
                 title: t("加载中")
             });
         }
         try {
-            const result: any = await getCollectProductList({ ...filterParams });
+            const result: any = await getCollectProductList(params);
+            if (refresh) filterParams.page = 1;
             setTotal(result.total);
-            setCollectList((prev) => [...prev, ...result.records]);
+            setCollectList((prev) => params.page === 1 ? result.records : [...prev, ...result.records]);
         } catch (error) {
             console.error(error);
         } finally {
-            Taro.hideLoading();
+            if (showLoading) Taro.hideLoading();
             setLoaded(false);
             setLoadend(true);
         }
@@ -91,11 +94,8 @@ export default function CollectProduct() {
         }
     };
 
-    // 下拉刷新：回到第一页重拉（拉取为追加式，先清表防重复）
     usePullDownRefresh(() => {
-        filterParams.page = 1;
-        setCollectList([]);
-        void __getCollectProductList().finally(() => Taro.stopPullDownRefresh());
+        void __getCollectProductList(true).finally(() => Taro.stopPullDownRefresh());
     });
 
     const __delCollect = (id: number) => {

@@ -85,17 +85,19 @@ export function useGroupShopList<T>(
     );
 
     const load = useCallback(
-        async (reset = false) => {
+        async (reset = false, refreshing = false) => {
             if (!enabledRef.current) return;
             if (!reset && (loadingRef.current || finishedRef.current)) return;
             if (reset) {
                 generationRef.current += 1;
                 searchParamsRef.current = { ...extraParamsRef.current(), keyword: keywordRef.current.trim() };
-                pageRef.current = 1;
-                recordsRef.current = [];
-                setRecords([]);
-                finishedRef.current = false;
-                setFinished(false);
+                if (!refreshing) {
+                    pageRef.current = 1;
+                    recordsRef.current = [];
+                    setRecords([]);
+                    finishedRef.current = false;
+                    setFinished(false);
+                }
             }
             const requestGeneration = generationRef.current;
             if (reset) void fillTitle(requestGeneration);
@@ -107,16 +109,17 @@ export function useGroupShopList<T>(
             setLoading(true);
             setError("");
             try {
-                const result = await api({ ...searchParamsRef.current, ...groupParamsRef.current, page: pageRef.current, size: SIZE });
+                const page = reset ? 1 : pageRef.current;
+                const result = await api({ ...searchParamsRef.current, ...groupParamsRef.current, page, size: SIZE });
                 if (requestGeneration !== generationRef.current) return;
                 const rows: T[] = result.records ?? [];
                 const nextRecords = reset ? rows : [...recordsRef.current, ...rows];
                 recordsRef.current = nextRecords;
                 setRecords(nextRecords);
-                const isFinished = rows.length < SIZE || pageRef.current * SIZE >= Number(result.total ?? 0);
+                const isFinished = rows.length < SIZE || page * SIZE >= Number(result.total ?? 0);
                 finishedRef.current = isFinished;
                 setFinished(isFinished);
-                pageRef.current += 1;
+                pageRef.current = page + 1;
             } catch (err: any) {
                 if (requestGeneration === generationRef.current) setError(err?.message || "加载失败，请重试");
             } finally {
@@ -147,7 +150,7 @@ export function useGroupShopList<T>(
 
     usePullDownRefresh(async () => {
         try {
-            await loadRef.current(true);
+            await loadRef.current(true, true);
         } finally {
             Taro.stopPullDownRefresh();
         }

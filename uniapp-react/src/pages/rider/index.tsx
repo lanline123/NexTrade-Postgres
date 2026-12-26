@@ -1,7 +1,7 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
-import Taro, { useDidShow } from "@tarojs/taro";
+import Taro, { useDidShow, usePullDownRefresh } from "@tarojs/taro";
 
 import { riderMyApplies, riderMyInfo, riderReportLocation, riderStatistics, riderUpdateWorkStatus, type RiderInfo } from "@/api/rider/rider";
 import { t } from "@/utils/i18n";
@@ -39,6 +39,10 @@ export default function RiderIndex() {
 
     useDidShow(() => {
         void load();
+    });
+
+    usePullDownRefresh(() => {
+        void load().finally(() => Taro.stopPullDownRefresh());
     });
 
     // 在岗位置上报（帖 487950 完整版）：在线期间立即报一次 + 每 60 秒报一次，

@@ -48,6 +48,44 @@ describe("typed list pagination", () => {
         expect(result.current.total).toBe(0);
     });
 
+    it("下拉刷新保留当前列表，成功后替换第一页而不重复追加", async () => {
+        const params = { page: 1, size: 1 };
+        let finish!: (value: { list: number[]; total: number }) => void;
+        const api = vi.fn()
+            .mockResolvedValueOnce({ list: [1], total: 3 })
+            .mockResolvedValueOnce({ list: [2], total: 3 })
+            .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        const { result } = renderHook(() => useList(api, { params }));
+        await act(async () => { await result.current.getList(); });
+        await act(async () => { await result.current.getList({ page: 2 }); });
+        let refresh!: Promise<void>;
+        act(() => { refresh = result.current.refreshList(); });
+        expect(api).toHaveBeenLastCalledWith({ page: 1, size: 1 });
+        expect(result.current.data).toEqual([1, 2]);
+        expect(result.current.isLoading).toBe(false);
+        expect(params.page).toBe(2);
+        await act(async () => { finish({ list: [3], total: 1 }); await refresh; });
+        expect(params.page).toBe(1);
+        expect(result.current.data).toEqual([3]);
+        expect(result.current.total).toBe(1);
+    });
+
+    it("下拉请求失败时保留原列表和游标，可以再次刷新", async () => {
+        const params = { page: 1, size: 1 };
+        const api = vi.fn().mockResolvedValueOnce({ list: [1], total: 5 })
+            .mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ list: [7], total: 1 });
+        const { result } = renderHook(() => useList(api, { params }));
+        await act(async () => { await result.current.getList(); });
+        params.page = 2;
+        await act(async () => { await result.current.refreshList(); });
+        expect(params.page).toBe(2);
+        expect(result.current.data).toEqual([1]);
+        expect(result.current.isLoading).toBe(false);
+        await act(async () => { await result.current.refreshList(); });
+        expect(result.current.data).toEqual([7]);
+        expect(result.current.error).toBeNull();
+    });
+
     it("接口 reject 时 error 被记录且 loading 落下", async () => {
         const api = vi.fn(async () => {
             throw new Error("network down");

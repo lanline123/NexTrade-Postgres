@@ -77,9 +77,9 @@ export default function Cart() {
         getCartList();
     });
 
-    // 下拉刷新：复用整表重拉（getCartList 自带 showLoading/hideLoading），停指示由本处兜底
+    // H5 已有顶部刷新指示，避免叠加居中的加载框。
     usePullDownRefresh(() => {
-        void Promise.resolve(getCartList()).finally(() => Taro.stopPullDownRefresh());
+        void getCartList(isH5).finally(() => Taro.stopPullDownRefresh());
     });
 
     useDidHide(() => {
@@ -299,10 +299,17 @@ export default function Cart() {
         getCartList();
     };
     const [cartListRequestGuard] = useState(createLatestRequestGuard);
+    const listLoadingVisible = useRef(false);
+
+    const hideListLoading = () => {
+        if (!listLoadingVisible.current) return;
+        listLoadingVisible.current = false;
+        Taro.hideLoading();
+    };
 
     const invalidateCartListRequest = () => {
         cartListRequestGuard.invalidate();
-        Taro.hideLoading();
+        hideListLoading();
     };
 
     /**
@@ -310,13 +317,14 @@ export default function Cart() {
      * 包含商品信息、店铺分组、优惠计算等
      * 未登录时显示登录引导页
      */
-    const getCartList = async () => {
+    const getCartList = async (silent = false) => {
         if (!isCartPageActiveRef.current) return undefined;
 
         const requestId = cartListRequestGuard.begin();
-        Taro.showLoading({
-            title: t("加载中")
-        });
+        if (!silent) {
+            listLoadingVisible.current = true;
+            Taro.showLoading({ title: t("加载中") });
+        }
         try {
             const result = await getCart();
             if (!isCartPageActiveRef.current || !cartListRequestGuard.isLatest(requestId)) return undefined;
@@ -344,7 +352,7 @@ export default function Cart() {
         } finally {
             if (isCartPageActiveRef.current && cartListRequestGuard.isLatest(requestId)) {
                 setIsLoad(false);
-                Taro.hideLoading();
+                hideListLoading();
             }
         }
     };

@@ -66,32 +66,32 @@ export default function CouponIndex() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [shopTitle]);
 
-    // 下拉刷新：回到第一页整表重拉（__getCouponList 为追加式，先清表重置分页）
+    // 刷新成功再替换列表，失败时保留当前内容和分页位置。
     usePullDownRefresh(() => {
-        filterParamsRef.current.page = 1;
-        setCouponList([]);
-        void __getCouponList().finally(() => Taro.stopPullDownRefresh());
+        void __getCouponList(true).finally(() => Taro.stopPullDownRefresh());
     });
 
-    const __getCouponList = async () => {
-        Taro.showLoading({
-            title: t("加载中")
-        });
+    const __getCouponList = async (refresh = false) => {
+        const params = { ...filterParamsRef.current };
+        if (refresh) params.page = 1;
+        const showLoading = !refresh || process.env.TARO_ENV !== "h5";
+        if (showLoading) Taro.showLoading({ title: t("加载中") });
         try {
             let result = {} as CouponData;
             if (pageType === 1) {
-                result = await getCouponList(filterParamsRef.current);
+                result = await getCouponList(params);
             } else {
-                result = await getMyCouponList(filterParamsRef.current);
+                result = await getMyCouponList(params);
             }
-            setCouponList((prev) => [...prev, ...result.records]);
+            if (refresh) filterParamsRef.current.page = 1;
+            setCouponList((prev) => params.page === 1 ? result.records : [...prev, ...result.records]);
             totalRef.current = result.total;
             setLoadFailed(false);
         } catch (error) {
             console.error(error);
             setLoadFailed(true);
         } finally {
-            Taro.hideLoading();
+            if (showLoading) Taro.hideLoading();
             setLoading(false);
         }
     };

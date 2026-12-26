@@ -66,6 +66,7 @@ export default function AddressList() {
 
     const {
         getList,
+        refreshList,
         data: addressList,
         isLoadMore,
         isLoading
@@ -130,8 +131,7 @@ export default function AddressList() {
 
     // 下拉刷新：整表重拉第一页
     usePullDownRefresh(() => {
-        filterParams.current.page = 1;
-        void getList().finally(() => Taro.stopPullDownRefresh());
+        void refreshList().finally(() => Taro.stopPullDownRefresh());
     });
 
     const handleEdit = (id: number) => {

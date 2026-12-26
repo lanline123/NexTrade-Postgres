@@ -1,0 +1,94 @@
+// Taro 拖动内容层，到达阈值才挂载 indicator，松手时恢复 transition。
+// 指示器在内容上方独立定位，避免框架默认的负边距造成页面跳动。
+@keyframes shop-refresh-spin {
+    to { transform: rotate(1turn); }
+}
+
+@keyframes shop-refresh-flip {
+    from { transform: rotate(0); }
+    to { transform: rotate(180deg); }
+}
+
+taro-pull-to-refresh-core {
+    --refresh-ink: var(--pull-refresh-color, #ff4444);
+    --refresh-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 3v13m-5.5-5.5L10 16l5.5-5.5' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+    .rmc-pull-to-refresh-content.rmc-pull-to-refresh-transition {
+        transition: transform 280ms cubic-bezier(.22, .75, .25, 1);
+    }
+
+    // translate3d 在下拉期间提供定位基准。静止页不创建定位层，以免干扰吸顶和底栏。
+    .rmc-pull-to-refresh-content[style*="translate3d"]::before,
+    .rmc-pull-to-refresh-content[style*="translate3d"]::after,
+    .rmc-pull-to-refresh-down > .rmc-pull-to-refresh-indicator {
+        content: "";
+        position: absolute;
+        top: -41px;
+        left: 50%;
+        width: 32px;
+        height: 32px;
+        margin: 0 0 0 -16px;
+        border-radius: 50%;
+        pointer-events: none;
+        background: #fff;
+        transform: var(--refresh-position, none);
+    }
+
+    .rmc-pull-to-refresh-content.rmc-pull-to-refresh-transition {
+        &::before, &::after, > .rmc-pull-to-refresh-indicator {
+            transform: none;
+            transition: transform 280ms cubic-bezier(.22, .75, .25, 1);
+        }
+    }
+
+    .rmc-pull-to-refresh-content::before {
+        box-shadow: 0 2px 7px rgba(31, 41, 55, .09), 0 0 0 1px rgba(31, 41, 55, .035);
+    }
+
+    .rmc-pull-to-refresh-content[style*="translate3d"]::after,
+    .rmc-pull-to-refresh-indicator::before {
+        background: var(--refresh-ink);
+        mask: var(--refresh-arrow) center / 18px 18px no-repeat;
+    }
+
+    .rmc-pull-to-refresh-down > .rmc-pull-to-refresh-indicator {
+        display: grid;
+        place-items: center;
+        z-index: 1;
+        line-height: 1;
+
+        > div { display: none; animation: none; }
+        &::before {
+            content: "";
+            width: 18px;
+            height: 18px;
+        }
+    }
+
+    .rmc-pull-to-refresh-content:not(.rmc-pull-to-refresh-transition) > .rmc-pull-to-refresh-indicator::before {
+        transform: rotate(180deg);
+        animation: shop-refresh-flip 180ms ease-out;
+    }
+
+    .rmc-pull-to-refresh-transition > .rmc-pull-to-refresh-indicator::before {
+        box-sizing: border-box;
+        mask: none;
+        background: transparent;
+        border-radius: 50%;
+        border: 2px solid rgba(120, 130, 145, .16);
+        border-top-color: var(--refresh-ink);
+        border-right-color: var(--refresh-ink);
+        animation: shop-refresh-spin 780ms linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rmc-pull-to-refresh-content.rmc-pull-to-refresh-transition,
+        .rmc-pull-to-refresh-content.rmc-pull-to-refresh-transition::before,
+        .rmc-pull-to-refresh-content.rmc-pull-to-refresh-transition::after,
+        .rmc-pull-to-refresh-content.rmc-pull-to-refresh-transition > .rmc-pull-to-refresh-indicator,
+        .rmc-pull-to-refresh-content.rmc-pull-to-refresh-down > .rmc-pull-to-refresh-indicator::before {
+            transition: none;
+            animation: none;
+        }
+    }
+}

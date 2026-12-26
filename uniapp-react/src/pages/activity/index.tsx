@@ -81,7 +81,6 @@ export default function Activity() {
             setModulesData(res.moduleList);
             setShowCatNav(1);
             setPageModule(res.pageModule);
-            Taro.stopPullDownRefresh();
         } catch (error) {
             if (await handleDecorateLoadError(error)) {
                 return;
@@ -107,7 +106,7 @@ export default function Activity() {
     });
 
     usePullDownRefresh(() => {
-        void getIndexData();
+        void getIndexData(pageIdRef.current).finally(() => Taro.stopPullDownRefresh());
     });
 
     useShareAppMessage(() => {

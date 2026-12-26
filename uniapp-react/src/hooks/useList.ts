@@ -72,7 +72,7 @@ export default function useList<T = any, P extends object = Record<string, any>>
     optionsRef.current = options;
 
     const getList = useCallback(
-        async (extraData?: Partial<P> | (() => Partial<P>)) => {
+        async (extraData?: Partial<P> | (() => Partial<P>), refreshing = false) => {
             try {
                 let transientExtraData: Record<string, any> = {};
                 if (extraData !== undefined) {
@@ -97,20 +97,28 @@ export default function useList<T = any, P extends object = Record<string, any>>
                     ...persistentExtraDataRef.current,
                     ...transientExtraData
                 };
+                // 下拉只请求第一页。成功前保留当前列表、滚动高度和下一页游标。
+                if (refreshing) requestData[pageKey] = 1;
 
                 if (requestData[pageKey] > 1) {
                     setIsLoadMore(true);
                     isLoadMoreRef.current = true;
                 } else {
-                    setIsLoading(true);
                     isLoadingRef.current = true;
-                    setData([]); // 重置数据
-                    dataRef.current = [];
+                    if (!refreshing) {
+                        setIsLoading(true);
+                        setData([]);
+                        dataRef.current = [];
+                    }
                 }
 
                 const res = await api(requestData as P);
                 const currentData = (dataKey === "" ? res : res?.[dataKey] ?? []) as unknown as T[];
 
+                if (refreshing) {
+                    paramsRef.current[pageKey] = 1;
+                    setError(null);
+                }
                 dataRef.current = requestData[pageKey] === 1 ? currentData : [...dataRef.current, ...currentData];
                 setData(dataRef.current);
                 setTotal(res?.[totalKey] ?? 0);
@@ -159,6 +167,11 @@ export default function useList<T = any, P extends object = Record<string, any>>
         [api]
     );
 
+    const refreshList = useCallback(async () => {
+        if (isLoadingRef.current || isLoadMoreRef.current) return;
+        await getList(undefined, true);
+    }, [getList]);
+
     const resetState = useCallback(() => {
         setData([]);
         dataRef.current = [];
@@ -200,6 +213,7 @@ export default function useList<T = any, P extends object = Record<string, any>>
         isLoadMore,
         error,
         getList,
+        refreshList,
         resetState,
         updateTotal
     };

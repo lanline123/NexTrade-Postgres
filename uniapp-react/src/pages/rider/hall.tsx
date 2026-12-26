@@ -30,7 +30,6 @@ export default function RiderHall() {
             setRows([]);
         } finally {
             setLoaded(true);
-            Taro.stopPullDownRefresh();
         }
     };
 
@@ -38,7 +37,7 @@ export default function RiderHall() {
         void load();
     });
     usePullDownRefresh(() => {
-        void load();
+        void load().finally(() => Taro.stopPullDownRefresh());
     });
 
     const grab = async (row: DeliveryOrderRow) => {

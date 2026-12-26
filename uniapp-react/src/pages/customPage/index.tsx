@@ -29,6 +29,7 @@ export default function CustomPage() {
     /** 非模板类加载失败（区别于 handleDecorateLoadError 已处理的模板不存在）：错误态+重试，不再白页 */
     const [loadError, setLoadError] = useState(false);
     const [modulesData, setModulesData] = useState<any[]>([]);
+    const [refreshVersion, setRefreshVersion] = useState(0);
     const [pageModule, setPageModule] = useState<any>({});
     const [currentCategoryId, setCurrentCategoryId] = useState(0);
     const [commodityList, setCommodityList] = useState<GetProductFilterResult[]>([]);
@@ -62,15 +63,20 @@ export default function CustomPage() {
         void getProductList();
     };
 
-    const getIndexData = async (id?: number) => {
-        setLoading(true);
+    const getIndexData = async (id?: number, refreshing = false) => {
+        if (!refreshing) setLoading(true);
         setLoadError(false);
         loadingRef.current = true;
         try {
             const res = await getIndex(id);
+            if (refreshing) {
+                currentCategoryIdRef.current = 0;
+                setCurrentCategoryId(0);
+                resetCatnav();
+                setRefreshVersion(value => value + 1);
+            }
             setModulesData(res.moduleList);
             setPageModule(res.pageModule);
-            Taro.stopPullDownRefresh();
         } catch (error) {
             if (await handleDecorateLoadError(error)) {
                 return;
@@ -83,21 +89,15 @@ export default function CustomPage() {
         }
     };
 
+    const pageId = router.params.id ? Number(router.params.id) : previewId || undefined;
     useEffect(() => {
-        if (router.params.id) {
-            void getIndexData(Number(router.params.id));
-        } else {
-            void getIndexData(previewId || undefined);
-        }
+        void getIndexData(pageId);
         resetCatnav();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router.params.id]);
 
     usePullDownRefresh(() => {
-        currentCategoryIdRef.current = 0;
-        setCurrentCategoryId(0);
-        resetCatnav();
-        void getIndexData();
+        void getIndexData(pageId, true).finally(() => Taro.stopPullDownRefresh());
     });
 
     useReachBottom(() => {
@@ -138,12 +138,12 @@ export default function CustomPage() {
                         height="auto"
                         text="页面加载失败，请检查网络后重试"
                         actionText="重新加载"
-                        onAction={() => void getIndexData(router.params.id ? Number(router.params.id) : previewId || undefined)}
+                        onAction={() => void getIndexData(pageId)}
                     />
                 ) : (
                     <View className="index">
                         <View className="decorate-page-window">
-                            <DecorateModules modules={modulesData} pageModles={pageModule} scrollTop={scrollTop} onLoadGoodsList={loadGoodsList} />
+                            <DecorateModules key={refreshVersion} modules={modulesData} pageModles={pageModule} scrollTop={scrollTop} onLoadGoodsList={loadGoodsList} />
                             {currentCategoryId > 0 && commodityList.length > 0 && <Masonry commodityList={commodityList} />}
                         </View>
                     </View>

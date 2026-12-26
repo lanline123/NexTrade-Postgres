@@ -1,4 +1,4 @@
-import { createElement, Fragment, type PropsWithChildren } from "react";
+import { createElement, Fragment, useEffect, type PropsWithChildren } from "react";
 import Taro, { useLaunch, useDidShow } from "@tarojs/taro";
 
 import { useConfigStore } from "@/store/config";
@@ -13,6 +13,7 @@ import { isOverseas } from "@/utils";
 import { redirectDesktopBrowser, shouldRedirectDesktop } from "@/utils/pcMobile";
 
 import { installInlineRpxH5 } from "@/utils/inlineRpxH5";
+import { installPullRefresh } from "@/utils/pullRefresh";
 import TwoFactorStepUpModal from "@/components/TwoFactorStepUpModal";
 import ServiceUnavailableOverlay from "@/components/ServiceUnavailableOverlay";
 
@@ -28,6 +29,8 @@ installInlineRpxH5();
 let lastBaseConfigAt = 0;
 
 function App({ children }: PropsWithChildren<any>) {
+    useEffect(installPullRefresh, []);
+
     useLaunch(() => {
         const bootstrap = () => {
             lastBaseConfigAt = Date.now();

@@ -32,7 +32,6 @@ export default function RiderOrders() {
             setRows([]);
         } finally {
             setLoaded(true);
-            Taro.stopPullDownRefresh();
         }
     };
 
@@ -40,7 +39,7 @@ export default function RiderOrders() {
         void load(tab);
     });
     usePullDownRefresh(() => {
-        void load(tab);
+        void load(tab).finally(() => Taro.stopPullDownRefresh());
     });
 
     const switchTab = (key: string) => {

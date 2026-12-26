@@ -55,7 +55,7 @@ export default function ExchangeList() {
         isLoading,
         total,
         data: lsit,
-        getList
+        refreshList
     } = useList(getExchangeList, {
         params: filterParamsRef.current,
         path: {
@@ -68,7 +68,7 @@ export default function ExchangeList() {
 
     // 下拉刷新：整表重拉
     usePullDownRefresh(() => {
-        void getList({ page: 1 } as any).finally(() => Taro.stopPullDownRefresh());
+        void refreshList().finally(() => Taro.stopPullDownRefresh());
     });
 
     // 券型兑换品（我方新增）与商品型分开陈列：券区在上、商品瀑布流在下
