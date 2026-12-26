@@ -1,19 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import CommerceMark from './CommerceMark';
+import OrganizationPicker from './OrganizationPicker';
 import { translatedLocales } from '../i18n/config';
-import { IconArrowLeft, IconChevronDown, IconChevronRight, IconGlobe, IconEyeClosed, IconEyeOpened, IconHome, IconLock, IconPhone, IconSearch, IconUser } from '@douyinfe/semi-icons';
-import { apiGet, clearToken, login, LoginApiError, loginMobile, loginTwoFactorVerify, sendMobileCode, setToken, type LoginResult } from '../api';
+import { IconArrowLeft, IconChevronDown, IconGlobe, IconEyeClosed, IconEyeOpened, IconLock, IconPhone, IconUser } from '@douyinfe/semi-icons';
+import { clearToken, login, LoginApiError, loginMobile, loginTwoFactorVerify, sendMobileCode, setToken, type LoginResult } from '../api';
 import VerifySlide from '../components/VerifySlide';
 import { useI18n } from '../i18n';
 import { applyAppearance, getStoredAppearance } from '../theme';
-
-interface OrgShop {
-  shopId: number;
-  shopTitle?: string;
-  shopType?: number;
-  shopLogo?: string;
-}
 
 function tokenAdminType(token: string): string {
   try {
@@ -43,8 +37,6 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const [twoFactorCodeType, setTwoFactorCodeType] = useState<'totp' | 'backup'>('totp');
   const [account, setAccount] = useState('');
   const [adminType, setAdminType] = useState('admin');
-  const [shops, setShops] = useState<OrgShop[]>([]);
-  const [orgKeyword, setOrgKeyword] = useState('');
   const [mode, setMode] = useState<'password' | 'mobile'>('password');
   const [mobileValue, setMobileValue] = useState('');
   const [sending, setSending] = useState(false);
@@ -59,19 +51,6 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
     const timer = window.setTimeout(() => setCountdown((value) => value - 1), 1000);
     return () => window.clearTimeout(timer);
   }, [countdown]);
-
-  const chooseAdmin = () => {
-    localStorage.setItem('adminType', 'admin');
-    localStorage.removeItem('shopId');
-    onSuccess();
-  };
-
-  const chooseShop = (shop: OrgShop) => {
-    localStorage.setItem('adminType', 'shop');
-    localStorage.setItem('shopId', String(shop.shopId));
-    if (shop.shopTitle) localStorage.setItem('shopTitle', shop.shopTitle);
-    onSuccess();
-  };
 
   /** 滑块验证弹窗（登录失败达阈值、接口返回 1002 时弹出，成功后带令牌重试） */
   const [verifyOpen, setVerifyOpen] = useState(false);
@@ -126,32 +105,13 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
       return;
     }
     setToken(result.token);
-    localStorage.removeItem('adminType');
-    localStorage.removeItem('shopId');
-    localStorage.removeItem('shopTitle');
-    const type = result.adminType || tokenAdminType(result.token);
-    setAccount(displayName);
-    setAdminType(type);
-    Toast.success({ content: t('登录成功') });
-
-    try {
-      const resultShops = await apiGet<any>('/merchant/shop/myShop', {
-        sortField: 'lastLoginTime',
-      });
-      const list: OrgShop[] = resultShops?.shop?.list || [];
-      setShops(list);
-      setOrgKeyword('');
-      setStep('org');
-    } catch {
-      onSuccess();
+    for (const key of ['adminType', 'shopId', 'shopType', 'shopTitle', 'vendorId', 'admin_authorities', 'admin_shop_view']) {
+      localStorage.removeItem(key);
     }
+    setAccount(displayName);
+    setAdminType(result.adminType || tokenAdminType(result.token));
+    setStep('org');
   };
-
-  /** 组织选择搜索：与顶栏 SelectShopModal 同口径（trim + 小写子串匹配店铺名，清空恢复全量） */
-  const orgNormalized = orgKeyword.trim().toLocaleLowerCase();
-  const filteredShops = orgNormalized
-    ? shops.filter((shop) => String(shop.shopTitle ?? '').toLocaleLowerCase().includes(orgNormalized))
-    : shops;
 
   const sendCode = async () => {
     if (sending || countdown > 0 || loading) return;
@@ -200,7 +160,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
     setShowPassword(false);
     setCapsLock(false);
     setShowHelp(false);
-    if (step !== 'login') titleRef.current?.focus();
+    if (step === 'twoFactor') titleRef.current?.focus();
   }, [step, mode]);
 
   const backToLogin = () => {
@@ -262,42 +222,18 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
         </label>
       </header>
       <main className="nt-access-panel">
-        <section className="nt-access-form" key={step} aria-labelledby="nt-login-title">
-          {step !== 'login' && <button className="nt-back" type="button" disabled={loading} onClick={backToLogin}>
-            <IconArrowLeft />{t('返回登录')}
-          </button>}
-          {step === 'login' && <CommerceMark />}
-          <h1 id="nt-login-title" ref={titleRef} tabIndex={-1}>
-            {step === 'org' ? t('选择进入的组织') : challenge ? t('两步验证') : t('登录管理后台')}
-          </h1>
-          {step !== 'login' && <p className="nt-access-sub">{step === 'org' ? account : t('请输入验证器动态码或备用码完成登录')}</p>}
-          {step === 'org' ? (
-            <div className="nt-org">
-              <button type="button" className="nt-org-item" onClick={chooseAdmin}>
-                <span className="nt-org-icon"><IconUser /></span>
-                <span><strong>{t('管理后台')}</strong><small>{adminType === 'admin' ? 'admin' : account}</small></span>
-                <IconChevronRight />
-              </button>
-              {shops.length > 0 && <>
-                <div className="nt-org-title">{t('店铺')} · {shops.length}</div>
-                <label className="nt-control"><IconSearch />
-                  <input type="search" aria-label={t('请输入组织名称')} placeholder={t('请输入组织名称')}
-                    value={orgKeyword} onChange={e => setOrgKeyword(e.target.value)} />
-                </label>
-                <div className="nt-org-list">
-                  {filteredShops.length ? filteredShops.map(shop => (
-                    <button key={shop.shopId} type="button" className="nt-org-item" onClick={() => chooseShop(shop)}>
-                      <span className="nt-org-icon">{shop.shopLogo ? <img src={shop.shopLogo} alt="" /> : <IconHome />}</span>
-                      <span><strong>{shop.shopTitle || t('店铺') + ' ' + shop.shopId}</strong>
-                        <small>{shop.shopType === 1 ? t('单机设备') : t('店铺')} · {shop.shopId}</small>
-                      </span>
-                      <IconChevronRight />
-                    </button>
-                  )) : <p className="nt-access-sub">{t('暂无搜索结果')}</p>}
-                </div>
-              </>}
-            </div>
-          ) : (
+        {step === 'org' ? (
+          <OrganizationPicker account={account} adminType={adminType} onBack={backToLogin} onSuccess={onSuccess} />
+        ) : (
+          <section className="nt-access-form" key={step} aria-labelledby="nt-login-title">
+            {challenge && <button className="nt-back" type="button" disabled={loading} onClick={backToLogin}>
+              <IconArrowLeft />{t('返回登录')}
+            </button>}
+            {step === 'login' && <CommerceMark />}
+            <h1 id="nt-login-title" ref={titleRef} tabIndex={-1}>
+              {challenge ? t('两步验证') : t('登录管理后台')}
+            </h1>
+            {challenge && <p className="nt-access-sub">{t('请输入验证器动态码或备用码完成登录')}</p>}
             <form onSubmit={submit} onInput={() => setErrorText('')}>
               <div className="nt-access-modes" data-active={first ? 0 : 1} role="group" aria-label={challenge ? t('两步验证') : t('登录方式')}>
                 {options.map((name, i) => <button key={name} type="button" aria-pressed={first === (i === 0)}
@@ -375,8 +311,8 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
                 {t('和')}<a href="/article/issue/info?articleSn=ysxy" target="_blank" rel="noreferrer">{t('《隐私协议》')}</a>
               </div>}
             </form>
-          )}
-        </section>
+          </section>
+        )}
       </main>
       <footer className="nt-access-footer">© {new Date().getFullYear()} NexTrade</footer>
       <VerifySlide open={verifyOpen} onClose={() => { pendingCreds.current = null; setVerifyOpen(false); }}
