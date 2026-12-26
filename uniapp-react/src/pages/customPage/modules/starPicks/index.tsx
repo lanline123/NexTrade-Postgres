@@ -19,7 +19,9 @@ export default function StarPicks({ module, editorPreview }: DecorateModuleProps
     const renderCard = (card: PickCard) => {
         const url = href(card.target);
         return <View key={card.index} className={card.src || card.example ? "sp-card" : "sp-card sp-text"} onClick={() => open(url)}>
-            {card.badge && <View className={card.badge === "新品" ? "sp-badge" : "sp-badge sp-hot"}>{card.badge}</View>}
+            {card.badge && <View className="sp-badge" style={{
+                backgroundImage: `url(${staticResource(card.badge === "新品" ? "star-picks-new.png" : "star-picks-hot.png")})`
+            }}>{card.badge}</View>}
             {card.example && <View className="sp-image sp-example" style={{
                 backgroundImage: `url(${staticResource("star-picks.webp")})`, backgroundPositionX: `${card.index * 25}%`
             }} />}

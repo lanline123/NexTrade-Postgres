@@ -51,10 +51,7 @@ export default function DecSettingsPanel({
     const { t } = useI18n();
     return (
         <div className={`dec-settings-scope dec-settings-panel${className ? ` ${className}` : ""}`}>
-            <div
-                className="dec-edit-title"
-                style={extra ? { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 } : undefined}
-            >
+            <div className={extra ? "dec-edit-title dec-edit-title--with-extra" : "dec-edit-title"}>
                 <div>
                     <h3>{title}</h3>
                     {desc ? <div className="dec-edit-desc">{desc}</div> : null}

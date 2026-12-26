@@ -24,8 +24,8 @@ it("装修展示两大三小和两枚徽章，空位不发布，预览不跳转"
     expect(page.getByText("人气手机")).toBeTruthy();
     expect(page.container.querySelectorAll(".sp-featured .sp-example")).toHaveLength(2);
     expect(page.container.querySelectorAll(".sp-selected .sp-example")).toHaveLength(3);
-    expect(page.getByText("新品")).toBeTruthy();
-    expect(page.getByText("热销")).toBeTruthy();
+    expect(page.getByText("新品").style.backgroundImage).toContain("star-picks-new.png");
+    expect(page.getByText("热销").style.backgroundImage).toContain("star-picks-hot.png");
     fireEvent.click(page.getByText("更多"));
     fireEvent.click(page.getByText("满贯防水｜旗舰续航"));
     expect(redirect).not.toHaveBeenCalled();

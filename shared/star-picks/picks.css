@@ -96,26 +96,9 @@
     position: absolute;
     left: 3.7cqw;
     top: 5.4cqw;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
     width: 8.25cqw;
     height: 8.25cqw;
-    clip-path: polygon(50% 0,60% 5%,71% 4%,79% 12%,89% 16%,92% 27%,99% 36%,97% 47%,100% 57%,94% 67%,92% 78%,82% 83%,76% 93%,65% 94%,55% 100%,45% 98%,34% 99%,25% 92%,14% 88%,10% 77%,3% 69%,4% 58%,0 48%,4% 37%,4% 26%,14% 20%,19% 10%,31% 9%,40% 3%);
-    background: radial-gradient(circle, #fff4df 58%, #e1bb94 60%, #ffefd9 63%, #f0cba1 68%);
-    color: #462812;
-    font-size: 2.45cqw;
-    font-weight: 700;
+    background: center / contain no-repeat;
+    font-size: 0;
 }
-.star-picks .sp-hot {
-    color: #fff;
-    background: radial-gradient(circle, #ef8135 58%, #ffd099 60%, #ed8a3f 63%, #ffbc70 68%);
-}
-.star-picks .sp-badge::before, .star-picks .sp-badge::after {
-    position: absolute;
-    font: bold .85cqw Arial, sans-serif;
-    letter-spacing: .06em;
-}
-.star-picks .sp-badge::before { content: "– NEW –"; top: 1.45cqw; }
-.star-picks .sp-hot::before { content: "– HOT –"; }
-.star-picks .sp-badge::after { content: "✦ ★ ✦"; bottom: 1.45cqw; }

@@ -34,6 +34,8 @@ export default defineConfig(async (merge) => {
             patterns: [
                 { from: "src/static/", to: "dist/static/" },
                 { from: "../shared/star-picks/example.webp", to: "dist/static/mini/images/star-picks.webp" },
+                { from: "../shared/star-picks/new.png", to: "dist/static/mini/images/star-picks-new.png" },
+                { from: "../shared/star-picks/hot.png", to: "dist/static/mini/images/star-picks-hot.png" },
                 { from: "../shared/promo-trio/example.webp", to: "dist/static/mini/images/promo-trio.webp" }
             ],
             options: {}
