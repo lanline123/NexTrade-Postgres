@@ -94,8 +94,8 @@ export const FUNCTION_GROUP_TYPES: Partial<Record<ToolbarGroup, string[]>> = {
         "categoryRecA1",
         "shopTips"
     ],
-    // 营销活动（10）
-    marketing: ["coupon", "seckill", "seckill2", "specialOffer", "countdown", "limitedSpecial", "groupon", "newcomerCombo", "live", "videoNumber"],
+    // 营销活动（11）
+    marketing: ["promoTrio", "coupon", "seckill", "seckill2", "specialOffer", "countdown", "limitedSpecial", "groupon", "newcomerCombo", "live", "videoNumber"],
     // 图文广告（11）
     graphic: [
         "banner",

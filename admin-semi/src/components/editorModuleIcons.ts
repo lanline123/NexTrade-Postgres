@@ -28,6 +28,7 @@ import FullScreen from "@icon-park/react/es/icons/FullScreen";
 import Gift from "@icon-park/react/es/icons/Gift";
 import GridFour from "@icon-park/react/es/icons/GridFour";
 import GridNine from "@icon-park/react/es/icons/GridNine";
+import GridThree from "@icon-park/react/es/icons/GridThree";
 import H1 from "@icon-park/react/es/icons/H1";
 import HeadsetOne from "@icon-park/react/es/icons/HeadsetOne";
 import ImageFiles from "@icon-park/react/es/icons/ImageFiles";
@@ -96,6 +97,7 @@ export const MODULE_ICONPARK: Record<string, IconParkIcon> = {
     product2: ShoppingBagOne,
     productA2: Commodity,
     goodsShowcase: GridNine,
+    promoTrio: GridThree,
     productDetailA1: Commodity,
     productDetailA2: Commodity,
     productDetailA3: Commodity,

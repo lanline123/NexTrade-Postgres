@@ -25,6 +25,7 @@ import "./basic/article";
 
 // ==================== mobilePromotion 营销（第 8 步专属化，2026-11-15） ====================
 import "./promotion/coupon";
+import "./promotion/promoTrio";
 import "./promotion/seckill";
 import "./promotion/seckill2";
 import "./promotion/groupon";
