@@ -41,7 +41,7 @@ interface Props {
 export default function CartHeard({
     showEditButton = true,
     isEditMode = false,
-    themeColor = "var(--general)",
+    themeColor = process.env.TARO_ENV === "h5" ? "#111" : "var(--general)",
     showBack = false,
     customBack = false,
     needStatusBar = true,
@@ -56,7 +56,7 @@ export default function CartHeard({
     const statusBarTop = menuButtonInfo.top ? menuButtonInfo.top - 2 : safeAreaInsets.top;
 
     // 对应旧 navbarContent computed navbarHeight：有胶囊时用胶囊高度 +4，否则按 props.height 换算（79.6rpx）
-    const navbarHeight = menuButtonInfo.top ? menuButtonInfo.height + 4 : Number(getPx("79.6rpx", false));
+    const navbarHeight = menuButtonInfo.top ? menuButtonInfo.height + 4 : Number(getPx(process.env.TARO_ENV === "h5" ? "96rpx" : "79.6rpx", false));
 
     // 对应旧 navbarContent computed paddingRight：仅 needStatusBar 分支注入胶囊避让
     const paddingRight = menuButtonInfo.width ? menuButtonInfo.width + 5 : 0;
@@ -94,7 +94,7 @@ export default function CartHeard({
     );
 
     return (
-        <View className="cart-heard">
+        <View className={process.env.TARO_ENV === "h5" ? "cart-heard cart-heard--h5" : "cart-heard"}>
             {/* navbarContent 的 navbar-box：fixed + top 偏移 + z-index 400（旧模板 :z-index="400" background="#fff"） */}
             <View className="navbar-box nav-content-dnBzczIyODI" style={{ position: "fixed", background: "#fff", top: `${offsetTop || 0}px`, zIndex: "400" } as any}>
                 {needStatusBar && <View className="status-bar" style={{ paddingTop: `${statusBarTop}px` }} />}

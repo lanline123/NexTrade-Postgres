@@ -38,9 +38,13 @@ import Recommend from "@/components/recommend";
 import EmptyBox from "@/components/empty-box/EmptyBox";
 import TigButton2 from "@/components/tig/tig-button2/TigButton2";
 import CartSwipe from "./src/CartSwipe";
+import { groupCartLines, isInvalidCartLine } from "./src/cartGroups";
 
 import "./src/CartProductCard.scss";
 import "./index.scss";
+import "./cart-h5.scss";
+
+const isH5 = process.env.TARO_ENV === "h5";
 
 /**
  * 购物车页（自旧 pages/cart/index.vue 移植）
@@ -165,7 +169,7 @@ export default function Cart() {
     const handleSwipeClick = (index: number, goods: any) => {
         setOpenCartId(null);
         if (index === 0) {
-            handleCollect(goods.productId, goods.cartId);
+            void handleCollect([goods]);
         } else if (index === 1) {
             handleDel(goods.cartId);
         }
@@ -184,10 +188,12 @@ export default function Cart() {
 
     // 空态占满一屏仅在无猜你喜欢时生效，否则需要页面可滚动以展示下方推荐
     const isEmptyWithoutRecommend = cartList.length === 0 && !Number(configStoreIsGuestLikeGoods);
-    const flatCartProducts = cartList.flatMap((shop: any) => shop?.carts ?? []);
+    const flatCartProducts = useMemo(() => cartList.flatMap((shop) => shop.carts ?? []), [cartList]);
     const { styleMap: cartProductStyleMap } = useProductStyle(flatCartProducts);
 
-    const isCartLineInvalid = (product: any) => product.sku?.isEnabled === 0 || isProductUnavailable(product);
+    const displayGroups = useMemo(() => isH5 ? groupCartLines(cartList) : cartList, [cartList]);
+    const isCartLineInvalid = (product: any) =>
+        isH5 ? isInvalidCartLine(product) : product.sku?.isEnabled === 0 || isProductUnavailable(product);
     const isCartProductDisabled = (product: any) => product.isDisabled || isCartLineInvalid(product);
     const isQuantityDisabled = (product: any) =>
         Number(product.stock) <= 0 || (isCartProductDisabled(product) && product.disabledReason !== "insufficient_stock");
@@ -234,17 +240,14 @@ export default function Cart() {
         onCheckAll();
     };
 
-    /**
-     * @description 店铺级别全选/取消全选
-     * @param index 店铺在购物车列表中的索引
-     */
-    const onCheckAllItem = (index: number) => {
-        const item = cartListRef.current[index];
-        item.carts.forEach((product: any) => {
-            if (canSelect(product)) {
-                setSelected(product, item.isChecked);
-            }
-        });
+    // 按当前显示的分组联动，编辑时失效商品可以单独全选。
+    const groupChecked = (lines: any[]) => {
+        const selectable = lines.filter(canSelect);
+        return selectable.length > 0 && selectable.every(isSelected);
+    };
+    const onCheckAllItem = (lines: any[]) => {
+        const checked = !groupChecked(lines);
+        lines.filter(canSelect).forEach((line) => setSelected(line, checked));
         updateCheckbox();
         updateCheckData();
     };
@@ -262,11 +265,7 @@ export default function Cart() {
      * 根据商品选中情况更新店铺全选状态和总全选状态
      */
     const updateCheckbox = () => {
-        const selectable = cartListRef.current.flatMap((item: any) => {
-            const rows = item.carts.filter(canSelect);
-            item.isChecked = rows.length > 0 && rows.every(isSelected);
-            return rows;
-        });
+        const selectable = cartListRef.current.flatMap((item) => item.carts.filter(canSelect));
         allCheckedRef.current = selectable.length > 0 && selectable.every(isSelected);
         rerender();
     };
@@ -477,15 +476,14 @@ export default function Cart() {
     /**
      * @description 批量删除选中的购物车商品
      */
-    const delCartItem = () => {
-        const cartIds = getCartIds();
+    const delCartItem = (cartIds = getCartIds(), message = t("确认要删除指定的商品吗？")) => {
         if (cartIds.length == 0) {
             Taro.showToast({ title: t("请选择要删除的商品"), icon: "none" });
             return;
         }
         Taro.showModal({
             title: t("提示"),
-            content: t("确认要删除指定的商品吗？"),
+            content: message,
             confirmText: t("确定"),
             cancelText: t("取消"),
             success: async (res) => {
@@ -575,18 +573,21 @@ export default function Cart() {
      * @param productId 商品ID
      * @param cartId 购物车项ID
      */
-    const handleCollect = async (productId: number, cartId: number) => {
+    const handleCollect = async (lines: { productId: number; cartId: number }[]) => {
         invalidateCartListRequest();
         const cartUpdated = await cartMutationScheduler.flush();
         if (!cartUpdated || hasCartMutationFailureRef.current) return;
         try {
-            try {
-                await updateCollectProduct({ productId });
-            } catch (error) {
-                const alreadyCollected = await getCollectProduct({ id: productId }).catch(() => false);
-                if (!alreadyCollected) throw error;
+            // 同一商品的多个规格只收藏一次，全部收藏成功后再移出购物车。
+            for (const productId of new Set(lines.map((line) => line.productId))) {
+                try {
+                    await updateCollectProduct({ productId });
+                } catch (error) {
+                    const alreadyCollected = await getCollectProduct({ id: productId }).catch(() => false);
+                    if (!alreadyCollected) throw error;
+                }
             }
-            await removeCartItemData({ cartIds: [cartId] });
+            await removeCartItemData({ cartIds: lines.map((line) => line.cartId) });
             await getCartList();
         } catch (error) {
             Taro.showToast({
@@ -595,6 +596,16 @@ export default function Cart() {
             });
             await getCartList();
         }
+    };
+
+    const moveInvalidToFavorites = (lines: { productId: number; cartId: number }[]) => {
+        Taro.showModal({
+            title: t("移入收藏夹"),
+            content: t("确认将全部失效商品移入收藏夹并从购物车移除吗？"),
+            success: (res) => {
+                if (res.confirm) void handleCollect(lines);
+            }
+        });
     };
 
     /**
@@ -881,31 +892,41 @@ export default function Cart() {
                     {!isLoad && (
                         <View
                             onClick={() => setOpenCartId(null)}
-                            className={`cart-box shoppingCart ${cartManage ? "cart-box--edit" : ""} ${cartList.length === 0 ? "cart-box--empty" : ""} ${
+                            className={`cart-box shoppingCart ${isH5 ? "shoppingCart--h5" : ""} ${cartManage ? "cart-box--edit" : ""} ${cartList.length === 0 ? "cart-box--empty" : ""} ${
                                 isEmptyWithoutRecommend ? "cart-box--empty-fill" : ""
                             }`}
                         >
                             {cartList.length > 0 && (
                                 <>
                                     <View className="cart_list_wrap">
-                                        {cartList.map((item: any, index: number) => (
+                                        {displayGroups.map((item: any, index: number) => (
                                             /* 旧 :key="item.cartId"（后端店铺分组沿用首个 cartId；分组缺 cartId 时回退 shopId/索引） */
                                             <View className="cart_table" key={item.cartId ?? item.shopId ?? index}>
                                                 <View className="cart_store_title noborder">
-                                                    {/* 旧 v-model:checked + @change：先翻转选中态，再走店铺级联动 */}
                                                     <Checkbox
-                                                        checked={item.isChecked}
+                                                        checked={groupChecked(item.carts)}
+                                                        disabled={!item.carts.some(canSelect)}
                                                         size={19}
                                                         iconSize={18}
-                                                        onChange={() => {
-                                                            item.isChecked = !item.isChecked;
-                                                            rerender();
-                                                            onCheckAllItem(Number(index));
-                                                        }}
+                                                        onChange={() => onCheckAllItem(item.carts)}
                                                     />
-                                                    <View className="store_label" onClick={() => handleToShop(item.shopId)}>
-                                                        {item.shopTitle ? item.shopTitle : t("自营")}
-                                                    </View>
+                                                    {item.invalid ? (
+                                                        <>
+                                                            <View className="store_label">{t("失效分组")}</View>
+                                                            {!cartManage && (
+                                                                <View className="cart-invalid-actions">
+                                                                    <Text onClick={() => moveInvalidToFavorites(item.carts)}>{t("移入收藏夹")}</Text>
+                                                                    <Text onClick={() => delCartItem(item.carts.map((line: any) => line.cartId), t("确认要清空全部失效商品吗？"))}>
+                                                                        {t("一键清空")}
+                                                                    </Text>
+                                                                </View>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <View className="store_label line1" onClick={() => handleToShop(item.shopId)}>
+                                                            {item.shopTitle || t("自营")}
+                                                        </View>
+                                                    )}
                                                 </View>
                                                 <View className="goods-list-cart">
                                                     {item.carts.map((goods: any) => (
@@ -936,16 +957,18 @@ export default function Cart() {
                                                                         className={`photo ${isCartLineInvalid(goods) ? "photo-disabled" : ""} ${
                                                                             isProductUnavailable(goods) ? "product-link-disabled" : ""
                                                                         }`}
-                                                                        onClick={() => handleToProduct(goods, item.shopId)}
+                                                                        onClick={() => handleToProduct(goods, goods.shopId ?? item.shopId)}
                                                                     >
                                                                         <View className="photo-img">
                                                                             <Image className="cart-product-image" src={productImage(goods)} mode="aspectFill" />
                                                                             {cartProductStyleMap[goods.productId]?.borderImage && (
                                                                                 <Image className="product-style-border" src={cartProductStyleMap[goods.productId].borderImage ?? ""} mode="scaleToFill" />
                                                                             )}
-                                                                            {isProductUnavailable(goods) ? (
+                                                                            {isProductUnavailable(goods) || (isH5 && goods.disabledReason === "product_offline") ? (
                                                                                 <View className="cart-notice-row">{t("已下架")}</View>
-                                                                            ) : Number(goods.stock) === 0 && (
+                                                                            ) : isH5 && (goods.sku?.isEnabled === 0 || goods.disabledReason === "sku_disabled") ? (
+                                                                                <View className="cart-notice-row">{t("规格失效")}</View>
+                                                                            ) : Number(goods.stock) === 0 && (!isH5 || isCartLineInvalid(goods)) && (
                                                                                 <View className="cart-notice-row">{t("已售罄")}</View>
                                                                             )}
                                                                         </View>
@@ -955,7 +978,7 @@ export default function Cart() {
                                                                             className={`cart-name-link ${isCartLineInvalid(goods) ? "product-name-disabled" : ""} ${
                                                                                 isProductUnavailable(goods) ? "product-link-disabled" : ""
                                                                             }`}
-                                                                            onClick={() => handleToProduct(goods, item.shopId)}
+                                                                            onClick={() => handleToProduct(goods, goods.shopId ?? item.shopId)}
                                                                         >
                                                                             <View className={`cart-cart-product-card-name line2 ${isCartLineInvalid(goods) ? "product-name-disabled" : ""}`}>{goods.productName}</View>
                                                                         </View>
@@ -989,6 +1012,7 @@ export default function Cart() {
                                                                                             fontSize: rpxToStyleLength(23),
                                                                                             fontWeight: "bold"
                                                                                         }}
+                                                                                        hideZeroDecimals={isH5}
                                                                                         displayPrice priceData={goods.price}
                                                                                     />
                                                                                 </View>
@@ -1020,24 +1044,22 @@ export default function Cart() {
                                                                                 </View>
                                                                             </View>
                                                                         ) : (
-                                                                            isCartLineInvalid(goods) && (
-                                                                                <View className="cart-invalid-text">
-                                                                                    <Text className="invalid-message">
-                                                                                        {goods.sku?.isEnabled === 0 ? t("请重新选择规格") : t("暂不支持购买")}
-                                                                                    </Text>
-                                                                                    <View
-                                                                                        className="cart-inline-delete"
-                                                                                        onClick={(e) => {
-                                                                                            e.stopPropagation();
-                                                                                            handleDel(goods.cartId);
-                                                                                        }}
-                                                                                    >
-                                                                                        {t("删除")}
-                                                                                    </View>
+                                                                            <View className="cart-invalid-text">
+                                                                                <Text className="invalid-message">
+                                                                                    {goods.sku?.isEnabled === 0 || goods.disabledReason === "sku_disabled" ? t("请重新选择规格") : isH5 ? t("此商品已不能购买") : t("暂不支持购买")}
+                                                                                </Text>
+                                                                                <View
+                                                                                    className="cart-inline-delete"
+                                                                                    onClick={(e) => {
+                                                                                        e.stopPropagation();
+                                                                                        handleDel(goods.cartId);
+                                                                                    }}
+                                                                                >
+                                                                                    {t("删除")}
                                                                                 </View>
-                                                                            )
+                                                                            </View>
                                                                         )}
-                                                                        {!isCartLineInvalid(goods) && goods.price && goods.originPrice !== goods.price && (
+                                                                        {!isCartLineInvalid(goods) && !!goods.price && goods.originPrice !== goods.price && (
                                                                             <View className="origin-price">
                                                                                 {t("每件预计到手")}
                                                                                 <FormatPrice showText={false} isBottom={false} displayPrice priceData={goods.price} />
@@ -1148,7 +1170,7 @@ export default function Cart() {
                                                 */}
                                                 <View
                                                     className={`cart-cart-edit-footer-btn ${getCartIds().length === 0 ? "is-disabled" : ""}`}
-                                                    onClick={delCartItem}
+                                                    onClick={() => delCartItem()}
                                                 >
                                                     {t("删除")}
                                                 </View>
@@ -1180,31 +1202,36 @@ export default function Cart() {
                                                 <View className="cart-footer-right">
                                                     <View className="cart-footer-price">
                                                         <View className="cart-footer-total" onClick={handleShowDiscountInfo}>
-                                                            <Text className="cart-footer-label">{t("合计")}</Text>
+                                                            <Text className="cart-footer-label">
+                                                                {t("合计")}{isH5 && <Text className="cart-footer-shipping">{t("(不含运费)")}</Text>}
+                                                            </Text>
                                                             <FormatPrice
                                                                 showText={false}
                                                                 isBottom={false}
+                                                                hideZeroDecimals={isH5}
                                                                 displayPrice priceData={total.discountAfter}
                                                                 fontStyle={{ fontWeight: "bold" }}
                                                                 currencyStyle={{ fontSize: rpxToStyleLength(22), fontWeight: "bold" }}
                                                                 decimalsStyle={{ fontSize: rpxToStyleLength(22), fontWeight: "bold" }}
                                                             />
                                                         </View>
-                                                        <View className="cart-footer-discount-row">
-                                                            {total.discounts > 0 && (
-                                                                <View className="cart-footer-discount">
-                                                                    {t("优惠")}：
-                                                                    <FormatPrice showText={false} isBottom={false} displayPrice priceData={total.discounts} />
+                                                        {(!isH5 || total.checkedCount > 0) && (
+                                                            <View className="cart-footer-discount-row">
+                                                                {total.discounts > 0 && (
+                                                                    <View className="cart-footer-discount">
+                                                                        {t("优惠")}：
+                                                                        <FormatPrice showText={false} isBottom={false} displayPrice priceData={total.discounts} />
+                                                                    </View>
+                                                                )}
+                                                                <View
+                                                                    className={`cart-footer-detail ${total.checkedCount == 0 ? "is-disabled" : ""}`}
+                                                                    onClick={handleShowDiscountInfo}
+                                                                >
+                                                                    {t("明细")}
+                                                                    <Text className={`${isH5 ? "cart-detail-chevron" : "iconfont-h5 icon-xiajiantou1-copy"} ${showDiscountInfo ? "icon-active" : ""}`} />
                                                                 </View>
-                                                            )}
-                                                            <View
-                                                                className={`cart-footer-detail ${total.checkedCount == 0 ? "is-disabled" : ""}`}
-                                                                onClick={handleShowDiscountInfo}
-                                                            >
-                                                                {t("明细")}
-                                                                <Text className={`iconfont-h5 icon-xiajiantou1-copy ${showDiscountInfo ? "icon-active" : ""}`} />
                                                             </View>
-                                                        </View>
+                                                        )}
                                                     </View>
                                                     {/* 旧 tig-button2 theme :disabled（已收敛到 TigButton2） */}
                                                     <TigButton2
@@ -1213,7 +1240,9 @@ export default function Cart() {
                                                         className="cart-footer-btn"
                                                         onClick={handleCheckout}
                                                     >
-                                                        <Text className="cart-footer-btn-text">{t("去结算")}</Text>
+                                                        <Text className="cart-footer-btn-text">
+                                                            {isH5 ? t("结算") : t("去结算")}{isH5 && total.checkedCount > 0 ? `(${total.checkedCount})` : ""}
+                                                        </Text>
                                                     </TigButton2>
                                                 </View>
                                             </View>
@@ -1237,7 +1266,7 @@ export default function Cart() {
                                 </View>
                             ) : null}
                             {/* 旧 <recommend @callback="getCartList" />（已收敛到共享组件，含 Masonry 高度均衡瀑布流） */}
-                            <Recommend onCallback={getCartList} />
+                            <Recommend defaultTitle={isH5 ? "精选好物" : undefined} onCallback={getCartList} />
                         </View>
                     )}
                 </>

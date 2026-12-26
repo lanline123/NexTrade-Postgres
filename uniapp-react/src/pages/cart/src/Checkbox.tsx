@@ -35,7 +35,7 @@ export default function Checkbox({ checked, disabled = false, shape = "circle", 
             size={String(size)}
             iconSize={`${size}px`}
             style={{ "--cb-glyph-size": iconSize != null ? `${iconSize}px` : "12px" } as any}
-            activeColor={activeColor}
+            activeColor={activeColor || (process.env.TARO_ENV === "h5" ? "var(--cart-accent)" : undefined)}
             className="cart-checkbox"
             onChange={onChange}
         />

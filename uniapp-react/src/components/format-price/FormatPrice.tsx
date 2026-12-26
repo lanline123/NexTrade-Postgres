@@ -24,6 +24,8 @@ interface Props {
     decimalsStyle?: StyleObj;
     integerStyle?: StyleObj;
     showDecimals?: boolean;
+    /** 换算、缩写后仅省略全零小数。 */
+    hideZeroDecimals?: boolean;
     showText?: boolean;
     base?: boolean;
     /** 展示价标记：按后台「价格显示设置」缩写大额（≥1万显示 XX万 等），与 PC FormatPrice 同名同口径；缺省精确显示，结算/订单等对账场景不传 */
@@ -48,6 +50,7 @@ export default function FormatPrice({
     decimalsStyle = {},
     integerStyle = {},
     showDecimals = true,
+    hideZeroDecimals = false,
     showText = true,
     base = false,
     displayPrice = false,
@@ -221,7 +224,7 @@ export default function FormatPrice({
                     <View className="num integer" style={(hasContent(integerStyleC) ? integerStyleC : fontStyleC) as any}>
                         {price.integer}
                     </View>
-                    {showDecimals && price.decimals ? (
+                    {showDecimals && price.decimals && !(hideZeroDecimals && /^\.0+$/.test(price.decimals)) ? (
                         <View className="num decimal" style={decimalStyle}>
                             {price.decimals}
                         </View>

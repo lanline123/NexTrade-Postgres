@@ -13,6 +13,7 @@ import "./index.scss";
 interface Props {
     /** 标题背景 */
     titleBg?: string;
+    defaultTitle?: string;
     /** 旧 @callback */
     onCallback?: () => void;
 }
@@ -22,7 +23,7 @@ interface Props {
  * - 先取推荐商品 ID 串，再按 ids 拉商品列表
  * - 旧 setup 顶层 getGuessLikeIdsData() → useEffect 挂载时请求
  */
-export default function Recommend({ titleBg = "", onCallback }: Props) {
+export default function Recommend({ titleBg = "", defaultTitle, onCallback }: Props) {
     const isGuestLikeGoods = useConfigStore((s) => s.isGuestLikeGoods);
     const guestLikeGoodsName = useConfigStore((s) => s.guestLikeGoodsName);
 
@@ -58,7 +59,7 @@ export default function Recommend({ titleBg = "", onCallback }: Props) {
             <View className="recommend-title" style={{ background: titleBg }}>
                 <View className="recommend-text">
                     {/* 后台保存的是语言包 key（如"猜你喜欢"），展示时需经过本地翻译。 */}
-                    <View className="recommend-name">{t(guestLikeGoodsName || "")}</View>
+                    <View className="recommend-name">{t(defaultTitle && (!guestLikeGoodsName || guestLikeGoodsName === "猜你喜欢") ? defaultTitle : guestLikeGoodsName || "")}</View>
                     <View className="recommend-desc">{t("您还可以逛一逛")}</View>
                 </View>
             </View>
