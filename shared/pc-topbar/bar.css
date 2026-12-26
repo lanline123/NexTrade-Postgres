@@ -1,0 +1,48 @@
+.nt-bar {
+  --nt-gap: clamp(10px, 1.28vw, 22px);
+  box-shadow: inset 0 -1px color-mix(in srgb, currentColor 7%, transparent);
+  font-size: 12px;
+}
+.nt-bar .nt-row {
+  display: flex; align-items: center; height: 40px; gap: clamp(14px, 2vw, 34px);
+  white-space: nowrap; line-height: 1.4; font-size: 12px; letter-spacing: normal;
+}
+.nt-bar .nt-side { display: flex; align-items: center; flex: none; gap: var(--nt-gap); }
+.nt-bar .nt-side:last-child:not(.benefit-bar__left, .nt-start) { margin-left: auto; }
+.nt-bar .nt-side .top-links { gap: var(--nt-gap); }
+.nt-bar .nt-side a, .nt-bar .nt-side .top-link { transition: color .16s ease; }
+.nt-slot { flex: 1 1 0; min-width: 0; container: nt-slot / inline-size; }
+.nt-news {
+  display: flex; align-items: center; margin: 0; width: 100%;
+  min-width: 0; color: var(--nt-accent); height: 30px; font: inherit; position: relative;
+}
+.nt-copy, .nt-copy > a, .nt-copy > span {
+  min-width: 0; display: flex; align-items: center; justify-content: flex-start;
+  gap: 8px; color: inherit; text-decoration: none; line-height: 1.4; white-space: nowrap;
+}
+.nt-copy { flex: 1; overflow: hidden; animation: nt-appear .32s ease-out; }
+.nt-copy > a, .nt-copy > span { max-width: 100%; }
+.nt-copy > a:hover .nt-desc { text-decoration: underline; text-underline-offset: 3px; }
+.nt-copy .nt-tag {
+  flex: none; min-width: 0; max-width: 100%; box-sizing: border-box; display: inline-flex; gap: 5px; align-items: center;
+  color: var(--nt-accent); font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 20px;
+  background: color-mix(in srgb, var(--nt-accent) 10%, transparent);
+}
+.nt-tag:has(+ .nt-desc) { max-width: 48%; }
+.nt-tag img, .nt-tag svg { flex: none; width: 14px; height: 14px; object-fit: contain; }
+.nt-tag b, .nt-copy .nt-desc { white-space: nowrap; min-width: 0; text-overflow: ellipsis; overflow: hidden; font-weight: inherit; }
+.nt-copy .nt-desc { color: var(--nt-detail); font-size: 12px; font-weight: 400; }
+.nt-news:focus-visible, .nt-news :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+@keyframes nt-appear { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .nt-copy { animation: none; } }
+@container nt-slot (max-width: 230px) {
+  .nt-tag:has(+ .nt-desc) { max-width: 100%; }
+  .nt-tag:has(b) + .nt-desc { display: none; }
+}
+@container nt-slot (max-width: 120px) {
+  .nt-tag svg { display: none; }
+}
+@container nt-slot (max-width: 72px) { .nt-news { display: none; } }
+.nt-bar .nt-inbox { display: inline-flex; align-items: center; position: relative; justify-content: center; width: 24px; height: 40px; }
+.nt-inbox .i-icon { display: inline-flex; }
+.nt-inbox .nt-unread { width: 7px; height: 7px; border-radius: 50%; background: #e74348; position: absolute; top: 9px; right: 1px; }

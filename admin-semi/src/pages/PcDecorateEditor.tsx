@@ -82,7 +82,8 @@ import { Section } from '../components/decorate/Section';
 import { ResetSpacingButton, SpacingDiagram } from '../components/decorate/SpacingDiagram';
 import { ChoiceGroup } from './decorateEditorH5/shared/ChoiceGroup';
 import ViewGridList from '@icon-park/react/es/icons/ViewGridList';
-import Local from '@icon-park/react/es/icons/Local';
+import { TopBarPalettes, TopBarPreview } from './PcTopBarPreview';
+import { barColors, rotationDelay } from '../../../shared/pc-topbar/model';
 import './decorate-editor.css';
 /* 固定标题共享排版令牌：各 pc*.css 只引用变量，数值只在这里定义一次 */
 import './decoratePc/previews/shared/module-title.shared.css';
@@ -2679,110 +2680,19 @@ const PC_HEADER_DEFAULTS: Record<string, any> = {
   benefitNoticeGroups: [],
 };
 
-function BenefitNoticePreview({
-  notices,
-  titleColor,
-  descColor,
-}: {
-  notices: Array<Record<string, any>>;
-  titleColor?: string;
-  descColor?: string;
-}) {
-  const [index, setIndex] = useState(0);
-  const [textWidth, setTextWidth] = useState(0);
-  const measureRef = useRef<HTMLDivElement>(null);
-  const signature = notices.map((notice) => `${notice.picUrl || ''}|${notice.picTitle || ''}|${notice.picDesc || ''}`).join('\u0001');
-
-  useEffect(() => {
-    setIndex(0);
-    if (notices.length <= 1) return undefined;
-    const timer = window.setInterval(() => {
-      setIndex((current) => (current + 1) % notices.length);
-    }, 3000);
-    return () => window.clearInterval(timer);
-    // 仅在提示内容变化时重启轮播，颜色变化不应重置
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
-
-  useEffect(() => {
-    const root = measureRef.current;
-    if (!root) return;
-    const widths = Array.from(root.querySelectorAll<HTMLElement>('.pchead-benefit__measure-item'))
-      .map((el) => Math.ceil(el.offsetWidth || el.scrollWidth));
-    setTextWidth(widths.length ? Math.max(...widths) : 0);
-  }, [signature]);
-
-  const notice = notices[index] || notices[0];
-  if (!notice) return null;
-
-  return (
-    <div className={`pchead-benefit${notices.length > 1 ? ' pchead-benefit--carousel' : ''}`}>
-      <div className="pchead-benefit__measure" ref={measureRef} aria-hidden="true">
-        {notices.map((item, itemIndex) => (
-          <span className="pchead-benefit__text pchead-benefit__measure-item" key={itemIndex}>
-            {item.picTitle && <strong>{item.picTitle}</strong>}
-            {item.picDesc && <small>{item.picDesc}</small>}
-          </span>
-        ))}
-      </div>
-      {notice.picUrl && <img className="pchead-benefit__icon" src={notice.picUrl} alt="" />}
-      {(notice.picTitle || notice.picDesc) && (
-        <span className="pchead-benefit__text" style={textWidth > 0 ? { minWidth: textWidth } : undefined}>
-          <span className="pchead-benefit__slide" key={`${index}-${notice.picTitle || ''}-${notice.picDesc || ''}`}>
-            {notice.picTitle && (
-              <strong style={titleColor ? { color: titleColor } : undefined}>{notice.picTitle}</strong>
-            )}
-            {notice.picDesc && (
-              <small style={descColor ? { color: descColor } : undefined}>{notice.picDesc}</small>
-            )}
-          </span>
-        </span>
-      )}
-    </div>
-  );
-}
-
 function PcHeaderPreviewStrip({ header, onOpen, regionText, active }: { header: Record<string, any>; onOpen: () => void; regionText: string; active?: boolean }) {
   const { t } = useI18n();
   const h = { ...PC_HEADER_DEFAULTS, ...header };
   const styleType = Number(h.styleType ?? 1) === 2 ? 2 : 1;
   const simple = styleType === 1;
   const showBenefitBar = Number(h.showBenefitBar ?? 1) !== 0;
-  const showTopMenuBar = Number(h.showTopMenuBar ?? 1) !== 0;
-  const showTopRegion = Number(h.showTopRegion ?? 1) !== 0;
-  const showTopUserMenu = Number(h.showTopUserMenu ?? 1) !== 0;
-  const showTopMemberCenter = Number(h.showTopMemberCenter ?? 1) !== 0;
-  const showTopMemberName = Number(h.showTopMemberName ?? 1) !== 0;
-  const showTopMessage = Number(h.showTopMessage ?? 1) !== 0;
-  const showTopOrders = Number(h.showTopOrders ?? 1) !== 0;
-  const showTopSiteNav = Number(h.showTopSiteNav ?? 1) !== 0;
   const showRightCart = Number(h.rightCartShow ?? 1) !== 0;
   const cartStyle = Number(h.cartStyle ?? 1);
   const showCategory = Number(h.showCategory ?? 1) !== 0 && Number(h.showHomeCategory ?? 1) !== 0;
   const showMainNav = Number(h.showMainNav ?? 1) !== 0;
-  const showTopMenuCart = Number(h.topMenuCartShow ?? 1) !== 0;
   const divider = [1, 2].includes(Number(h.bottomDividerType)) ? Number(h.bottomDividerType) : simple ? 2 : 1;
   const navTitles = useHeaderNavTitles();
   const navItems = navTitles.length ? navTitles : [t('首页'), t('导航1'), t('导航2')];
-
-  const benefitGroups = ((h.benefitNoticeGroups || []) as Array<Record<string, any>>)
-    .map((group) => ({
-      ...group,
-      notices: ((group.notices || []) as Array<Record<string, any>>).filter((notice) => (
-        Boolean(notice?.picUrl || notice?.picTitle || notice?.picDesc || notice?.picLink?.link)
-      )),
-    }))
-    .filter((group) => group.notices.length > 0);
-
-  const topMenuTextStyle: Record<string, any> = {};
-  if (h.topMenuTextColor) {
-    topMenuTextStyle.color = h.topMenuTextColor;
-    (topMenuTextStyle as any)['--pchead-strip-color'] = h.topMenuTextColor;
-  }
-  if (h.topMenuTextHoverColor) (topMenuTextStyle as any)['--hover-color'] = h.topMenuTextHoverColor;
-
-  const stripLeft = simple && (showTopRegion || showTopMemberName);
-  const stripRight = showTopSiteNav || showTopMenuCart || (simple && showTopMenuBar && showTopUserMenu);
 
   const logoStyle: Record<string, any> = {
     width: Math.min(Number(h.logoWidth) || 100, 160),
@@ -2795,43 +2705,7 @@ function PcHeaderPreviewStrip({ header, onOpen, regionText, active }: { header: 
   return (
     <div className={`dec-pc-header-preview${active ? ' dec-pc-header-preview--active' : ''}`} onClick={onOpen} title={t('点击配置 PC 头部装修')}>
       {/* 顶部提示条（showBenefitBar 总开关，两种风格共用） */}
-      {showBenefitBar && (
-        <div className="dec-pc-header-preview__strip" style={h.benefitBarBackgroundColor ? { background: h.benefitBarBackgroundColor } : undefined}>
-          <div className="dec-pc-header-preview__strip-inner">
-            <div className={`pchead-strip${simple ? '' : ' pchead-strip--overseas'}`}>
-              <div className="pchead-strip__left" style={topMenuTextStyle}>
-                {simple && showTopRegion && <span className="pchead-strip__region"><span className="pchead-strip__region-ico"><Local size={14} /></span>{regionText || t('全国')}</span>}
-                {simple && showTopMemberName && <a className="pchead-strip__link">{t('会员信息')}</a>}
-              </div>
-              {!simple && benefitGroups.length > 0 && (
-                <div className="pchead-strip__benefits">
-                  {benefitGroups.map((group, groupIndex) => {
-                    return (
-                      <BenefitNoticePreview
-                        key={groupIndex}
-                        notices={group.notices}
-                        titleColor={h.benefitTitleColor}
-                        descColor={h.benefitDescColor}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-              <div className="pchead-strip__right" style={topMenuTextStyle}>
-                {showTopMenuCart && <a className="pchead-strip__link">🛒 {t('购物车')}</a>}
-                {simple && showTopMenuBar && showTopUserMenu && (
-                  <span className="pchead-strip__menus">
-                    {showTopMemberCenter && <a className="pchead-strip__link">{t('会员中心')} ▾</a>}
-                    {showTopMessage && <a className="pchead-strip__link">{t('站内消息')}</a>}
-                    {showTopOrders && <a className="pchead-strip__link">{t('我的订单')}</a>}
-                  </span>
-                )}
-                {showTopSiteNav && <a className="pchead-strip__link">{t('站点导航')} ▾</a>}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {showBenefitBar && <TopBarPreview header={h} region={regionText} t={t} />}
       {/* 头部主体（简约风） */}
       {simple && (
         <div className={`dec-pchead-body${Number(h.isWhite ?? 1) !== 0 ? ' dec-pchead-body--white' : ''} dec-pchead-body--divider-${divider}`}>
@@ -3048,6 +2922,7 @@ function BenefitGroupsEditor({
   onChange: (next: Array<Record<string, any>>) => void;
 }) {
   const { t } = useI18n();
+  const [expanded, setExpanded] = useState<number | null>(0);
   const newNotice = () => ({ picId: '0', picThumb: '', picUrl: '', picName: '', picTitle: '', picDesc: '', picLink: { link: '', name: '' } });
   const updateNotice = (groupIndex: number, noticeIndex: number, patch: Record<string, any>) => {
     onChange(groups.map((group, gi) => (
@@ -3061,7 +2936,11 @@ function BenefitGroupsEditor({
       {groups.map((group, groupIndex) => (
         <div className="pchead-benefit-group" key={groupIndex}>
           <div className="pchead-benefit-group__head">
-            <Text strong size="small">{t('第【{index}】组', { index: groupIndex + 1 })}</Text>
+            <button type="button" className="nt-group-toggle" aria-expanded={expanded === groupIndex}
+              onClick={() => setExpanded(expanded === groupIndex ? null : groupIndex)}>
+              <span>{group.notices?.[0]?.picTitle || t('分组 {index}', { index: groupIndex + 1 })}</span>
+              <small>{t('{count} 条', { count: group.notices?.length || 0 })}</small>
+            </button>
             <Tooltip content={t('删除分组')} position="left">
               <Button
                 size="small"
@@ -3075,12 +2954,16 @@ function BenefitGroupsEditor({
                     content: t('确定删除第【{index}】组及组内所有提示吗？', { index: groupIndex + 1 }),
                     okText: t('删除'),
                     cancelText: t('取消'),
-                    onOk: () => onChange(groups.filter((_, gi) => gi !== groupIndex)),
+                    onOk: () => {
+                      setExpanded(null);
+                      onChange(groups.filter((_, gi) => gi !== groupIndex));
+                    },
                   });
                 }}
               />
             </Tooltip>
           </div>
+          {expanded === groupIndex && <>
           {((group.notices || []) as Array<Record<string, any>>).map((notice, noticeIndex) => (
             <div className="pchead-benefit-notice" key={noticeIndex}>
               <div className="pchead-benefit-notice__head">
@@ -3129,9 +3012,13 @@ function BenefitGroupsEditor({
           >
             {t('添加提示')}
           </AddItemButton>
+          </>}
         </div>
       ))}
-      <AddItemButton style={{ marginTop: 6 }} onClick={() => onChange([...groups, { notices: [newNotice()] }])}>
+      <AddItemButton style={{ marginTop: 6 }} onClick={() => {
+        setExpanded(groups.length);
+        onChange([...groups, { notices: [newNotice()] }]);
+      }}>
         {t('添加提示组')}
       </AddItemButton>
     </div>
@@ -3190,6 +3077,39 @@ function PcHeaderPanel({
       </HeaderField>
       </Section>
 
+      <Section title="顶部提示条">
+        <HeaderField label="展示提示条">
+          <Switch checked={Number(header.showBenefitBar ?? 1) === 1} onChange={(v) => set('showBenefitBar', v ? 1 : 0)} />
+        </HeaderField>
+        {Number(header.showBenefitBar ?? 1) === 1 && <>
+          <HeaderField label="顶栏配色" block>
+            <TopBarPalettes header={header} onChange={onChange} t={t} />
+          </HeaderField>
+          <details className="nt-custom">
+            <summary>{t('自定义颜色')}</summary>
+            {([
+              ['benefitBarBackgroundColor', '提示条背景色'], ['benefitTitleColor', '提示主标题颜色'],
+              ['benefitDescColor', '提示副标题颜色'], ['topMenuTextColor', '顶部菜单文字颜色'],
+              ['topMenuTextHoverColor', '顶部菜单文字悬浮颜色'],
+            ] as const).map(([key, label]) => (
+              <HeaderField key={key} label={label}>
+                <SharedColorField value={barColors(header)[key]} onChange={v => set(key, v)} resetValue="" />
+              </HeaderField>
+            ))}
+          </details>
+          <HeaderField label="公告切换" block>
+            <ChoiceGroup value={rotationDelay(header.benefitInterval) / 1000} options={[
+              { value: 3, label: '3 秒' }, { value: 5, label: '5 秒' }, { value: 8, label: '8 秒' },
+            ]} onChange={value => set('benefitInterval', Number(value))} />
+          </HeaderField>
+          <div className="pchead-benefit-content">
+            <div className="pchead-benefit-content__label">{t('顶部提示内容')}</div>
+            <p className="nt-config-note">{t('按分组顺序逐条展示，鼠标悬停时暂停。')}</p>
+            <BenefitGroupsEditor groups={header.benefitNoticeGroups || []} onChange={updateBenefitGroups} />
+          </div>
+        </>}
+      </Section>
+
       <Section title="LOGO">
         <HeaderField label="LOGO图片" block value="建议 320*120 PNG 透明底">
           <div style={{ width: '100%' }}>
@@ -3243,7 +3163,7 @@ function PcHeaderPanel({
             />
           </HeaderField>
         )}
-        <HeaderField label="顶部菜单购物车">
+        <HeaderField label="顶部菜单购物车" showIf={Number(header.rightCartShow ?? 1) === 0}>
           <ChoiceGroup value={Number(header.topMenuCartShow ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('topMenuCartShow', v)} />
         </HeaderField>
       </Section>
@@ -3280,50 +3200,8 @@ function PcHeaderPanel({
         </HeaderField>
       </Section>
 
-      <Section title="顶部提示条">
-        <HeaderField label="展示提示条">
-          <Switch checked={Number(header.showBenefitBar ?? 1) === 1} onChange={(v) => set('showBenefitBar', v ? 1 : 0)} />
-        </HeaderField>
-        {Number(header.showBenefitBar ?? 1) === 1 && (
-          <>
-            <HeaderField label="提示条背景色">
-              <SharedColorField value={header.benefitBarBackgroundColor || ''} onChange={(v) => set('benefitBarBackgroundColor', v)} resetValue="" />
-            </HeaderField>
-            {!simple && (
-              <>
-                <HeaderField label="提示主标题颜色">
-                  <SharedColorField value={header.benefitTitleColor || ''} onChange={(v) => set('benefitTitleColor', v)} resetValue="" />
-                </HeaderField>
-                <HeaderField label="提示副标题颜色">
-                  <SharedColorField value={header.benefitDescColor || ''} onChange={(v) => set('benefitDescColor', v)} resetValue="" />
-                </HeaderField>
-                <HeaderField label="顶部菜单文字颜色">
-                  <SharedColorField value={header.topMenuTextColor || ''} onChange={(v) => set('topMenuTextColor', v)} resetValue="" />
-                </HeaderField>
-                <HeaderField label="顶部菜单文字悬浮颜色">
-                  <SharedColorField value={header.topMenuTextHoverColor || ''} onChange={(v) => set('topMenuTextHoverColor', v)} resetValue="" />
-                </HeaderField>
-                <div className="pchead-benefit-content">
-                  <div className="pchead-benefit-content__label">{t('顶部提示内容')}</div>
-                  <BenefitGroupsEditor
-                    groups={(header.benefitNoticeGroups || []) as Array<Record<string, any>>}
-                    onChange={updateBenefitGroups}
-                  />
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </Section>
-
-      {simple && (
+      {Number(header.showBenefitBar ?? 1) === 1 && (
         <Section title="顶部菜单">
-          <HeaderField label="顶部菜单文字颜色">
-            <SharedColorField value={header.topMenuTextColor || ''} onChange={(v) => set('topMenuTextColor', v)} resetValue="" />
-          </HeaderField>
-          <HeaderField label="顶部菜单文字悬浮颜色">
-            <SharedColorField value={header.topMenuTextHoverColor || ''} onChange={(v) => set('topMenuTextHoverColor', v)} resetValue="" />
-          </HeaderField>
           <HeaderField label="站点导航">
             <ChoiceGroup value={Number(header.showTopSiteNav ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopSiteNav', v)} />
           </HeaderField>
@@ -3346,7 +3224,7 @@ function PcHeaderPanel({
                   <HeaderField label="站内消息">
                     <ChoiceGroup value={Number(header.showTopMessage ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopMessage', v)} />
                   </HeaderField>
-                  <HeaderField label="我的订单">
+                  <HeaderField label="我的订单" value={Number(header.showTopMemberCenter ?? 1) ? t('收纳在会员中心') : undefined}>
                     <ChoiceGroup value={Number(header.showTopOrders ?? 1)} options={[{ value: 1, label: '显示' }, { value: 0, label: '隐藏' }]} onChange={(v) => set('showTopOrders', v)} />
                   </HeaderField>
                   <HeaderField label="会员中心">
@@ -3354,7 +3232,8 @@ function PcHeaderPanel({
                   </HeaderField>
                   {Number(header.showTopMemberCenter ?? 1) !== 0 && (
                     <div className="pchead-member-menu">
-                      <Text type="tertiary" size="small">{t('会员中心菜单')}</Text>
+                      <Text type="tertiary" size="small">{t('会员中心附加菜单')}</Text>
+                      <p className="nt-config-note">{t('已内置商品收藏、浏览记录和优惠券，重复链接自动合并。')}</p>
                       {((header.memberCenterItems || []) as Array<Record<string, any>>).map((it, index) => (
                         <div className="pchead-member-menu__item" key={index}>
                           <div className="pchead-member-menu__head">

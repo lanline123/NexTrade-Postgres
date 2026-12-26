@@ -311,47 +311,11 @@
   }
 }
 
-.benefit-bar__content {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 40px;
-  color: #fff;
-}
-
-.tag-wrap {
-  display: flex;
-  align-items: center;
-  color: inherit;
-  text-decoration: none;
-
-  .img {
-    width: 14px;
-    height: 14px;
-  }
-
-  .txt {
-    display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    line-height: 1;
-    margin-left: 4px;
-
-    .title {
-      font-size: 12px;
-      font-weight: 700;
-      margin-right: 6px;
-      white-space: nowrap;
-    }
-
-    .sub-title {
-      font-size: 12px;
-      font-weight: 500;
-      white-space: nowrap;
-      color: #ffffffcc;
-    }
-  }
+.benefit-bar .top-link__name {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .benefit-bar__right {
@@ -530,60 +494,6 @@
   border-radius: 0;
   mask-image: none !important;
   -webkit-mask-image: none !important;
-}
-
-/* 顶部条图标统一 IconPark（购物车/箭头/消息/订单/定位）；仅分类勾选仍用 mask */
-.benefit-bar .pc-icon--check {
-  display: inline-block;
-  background: currentColor !important;
-  border-radius: 2px;
-  mask-repeat: no-repeat !important;
-  -webkit-mask-repeat: no-repeat !important;
-  mask-position: center !important;
-  -webkit-mask-position: center !important;
-  mask-size: contain !important;
-  -webkit-mask-size: contain !important;
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  mask-image: url('/assets/icons/check.svg') !important;
-  -webkit-mask-image: url('/assets/icons/check.svg') !important;
-}
-
-/* =========================================================================
- * 顶部条公告模块（源码 .pc-carousel）：单组多条时固定宽度竖向滚动
- * ========================================================================= */
-.tag-wrap-inner {
-  display: flex;
-  align-items: center;
-  color: inherit;
-  text-decoration: none;
-}
-
-.pc-carousel {
-  height: 40px;
-  overflow: hidden;
-  min-width: 150px;
-}
-
-.pc-carousel__container {
-  height: 40px;
-  will-change: transform;
-}
-
-.pc-carousel__item {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  color: inherit;
-  text-decoration: none;
-}
-
-.pc-carousel__item > a {
-  display: flex;
-  align-items: center;
-  color: inherit;
-  text-decoration: none;
 }
 
 /* =========================================================================
@@ -2278,11 +2188,11 @@
 }
 
 @media (max-width: 900px) {
-  .benefit-bar-wrap { min-width: 0 !important; overflow: hidden; }
+  .benefit-bar-wrap { min-width: 0 !important; }
   .pc-header-container { min-width: 0 !important; padding: 0 16px !important; }
   .benefit-bar { min-width: 0 !important; gap: 12px !important; }
   .benefit-bar__left { display: none !important; }
-  .benefit-bar__content { display: none !important; }
+  .benefit-bar .nt-slot { display: none; }
   .benefit-bar__right { gap: 12px !important; }
 }
 
@@ -2385,3 +2295,39 @@
 .pc-header-runtime .sub-nav--stacked { gap: 28px; }
 .pc-header-runtime .sub-nav li a { color: #344054; font-size: 15px; line-height: 32px; transition: color .18s ease; }
 .pc-header-runtime .sub-nav li a:hover { color: var(--pc-primary, #165dff); }
+
+.benefit-bar .nt-side {
+  button.top-link, .lang-box-trigger {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    gap: 5px;
+    height: 40px;
+    cursor: pointer;
+  }
+  .pc-header-popover, .pc-locale-popover {
+    border: 1px solid #e5e9f0;
+    border-radius: 12px;
+    box-shadow: 0 8px 25px #1424411a;
+    max-height: calc(100vh - 62px);
+    overflow-y: auto;
+    line-height: 1.5;
+  }
+  .top-site-nav__dropdown a {
+    min-width: 136px;
+    padding: 9px 12px;
+    font-size: 13px;
+    &:hover, &:focus-visible { background: #f2f5f9; }
+  }
+  .pc-locale-popover {
+    top: 100%;
+    padding: 16px;
+    .lang-list { margin: 8px 0 0; gap: 2px; }
+    .lang-list + .common-title { margin-top: 10px; padding-top: 12px; border-top: 1px solid #e5e9f0; }
+    .lang-item { padding: 0 6px; border-radius: 6px; }
+    .lang-item:hover { background: #f2f5f9; }
+    .lang-item .lang-label { font-size: 13px; }
+  }
+}

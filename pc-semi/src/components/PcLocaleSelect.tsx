@@ -282,6 +282,9 @@ export default function PcLocaleSelect({
   // 货币独立入口的触发标签：符号 + ISO 代码（如 ￥ CNY），与语言入口的代码式标签保持一致的紧凑形态
   const currencyTriggerText = currency ? `${currency.symbol} ${currencyCodeFrom(currency.name, currency.symbol)}` : '';
 
+  const languageLabel = /^zh(?:[-_]cn)?$/i.test(code) ? '中文' : currentLanguageText;
+  const combinedLabel = [languageLabel, showCurrency && currency ? currencyCodeFrom(currency.name, currency.symbol) : '']
+    .filter(Boolean).join(' / ');
   const supportedContent = showLang ? locales.length > 1 || (showCurrency && currencies.length > 0) : showCurrency && currencies.length > 0;
   if (!supportedContent) return null;
 
@@ -294,22 +297,25 @@ export default function PcLocaleSelect({
         setOpen(true);
       }}
       onMouseLeave={scheduleClose}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) scheduleClose(); }}
+      onKeyDown={event => {
+        if (event.key === 'Escape') { containerRef.current?.querySelector('button')?.focus(); setOpen(false); }
+      }}
     >
-      <span
-        className="lang-box-trigger"
-        onClick={() => setOpen((value) => !value)}
+      <button type="button" className="lang-box-trigger" aria-expanded={open}
+        onClick={() => { cancelClose(); setOpen(true); }}
         style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
       >
         {showLang ? (
           <>
             <GlobeIcon />
-            <div className="lang-text">{currentLanguageText}</div>
+            <span className="lang-text">{combinedLabel}</span>
           </>
         ) : (
-          <div className="lang-text">{currencyTriggerText}</div>
+          <span className="lang-text">{currencyTriggerText}</span>
         )}
         <Down className={`arrow${open ? ' rotate' : ''}`} size={14} />
-      </span>
+      </button>
 
       {open ? (
         <div className="pc-locale-popover">
@@ -335,7 +341,7 @@ export default function PcLocaleSelect({
             </>
           ) : null}
 
-          {showCurrency ? (
+          {showCurrency && currencies.length > 0 ? (
             <>
               <div className="common-title">{t('货币')}</div>
               {/* 货币直接平铺为单选列表（与语言区一致），点选即切换，不再经「更改货币 → 下拉」两步 */}

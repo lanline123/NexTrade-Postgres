@@ -1,0 +1,40 @@
+.nt-preview { container: nt-preview / inline-size; padding: 0 16px; position: relative; z-index: 2; }
+.nt-preview .nt-row { margin: auto; max-width: 1524px; }
+.nt-preview .nt-side > span { display: inline-flex; align-items: center; gap: 5px; color: inherit; }
+.nt-preview .nt-side > span:hover { color: var(--pc-header-top-menu-hover-color); }
+.nt-preview .nt-side .i-icon { display: inline-flex; }
+.nt-preview .nt-start i { width: 1px; height: 11px; background: currentColor; opacity: .25; margin: 0 3px; }
+.nt-preview .nt-start:only-child { margin-left: 0; }
+@container nt-preview (max-width: 1040px) {
+  .nt-preview .nt-row { gap: 10px; --nt-gap: 10px; }
+}
+@container nt-preview (max-width: 900px) {
+  .nt-preview .nt-start, .nt-preview .nt-slot { display: none; }
+}
+.nt-palettes { width: 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.nt-palettes button {
+  appearance: none; min-width: 0; border-radius: 10px; background: var(--surface, white); border: 1px solid var(--border, #dde4ee);
+  text-align: left; cursor: pointer; color: inherit; padding: 4px; font: inherit; transition: border-color .15s ease;
+}
+.nt-palettes button:hover { border-color: var(--primary, #315fda); }
+.nt-palettes button[aria-pressed=true] { border-color: var(--primary, #315fda); box-shadow: inset 0 0 0 1px var(--primary, #315fda); }
+.nt-palettes button > span:last-child { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 6px 4px 2px; }
+.nt-palettes button b { color: var(--primary, #315fda); }
+.nt-sample { display: flex; height: 31px; align-items: center; gap: 4px; padding: 0 7px; border-radius: 6px; }
+.nt-sample i { height: 3px; background: currentColor; border-radius: 6px; width: 14%; opacity: .7; }
+.nt-sample i:first-child { width: 7px; height: 7px; background: var(--nt-accent); opacity: 1; }
+.nt-sample i:nth-child(2) { margin-right: auto; width: 32%; background: var(--nt-accent); opacity: 1; }
+.nt-custom { width: 100%; }
+.nt-custom summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 8px 0; }
+.nt-custom[open] summary { margin-bottom: 6px; }
+.nt-config-note { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.nt-preview .nt-popup { position: relative; height: 40px; cursor: pointer; }
+.nt-preview .nt-menu {
+  display: none; position: absolute; z-index: 5; top: 100%; right: 0; min-width: 148px; padding: 6px;
+  border: 1px solid #e5e9f0; border-radius: 12px; box-shadow: 0 8px 25px #1424411a; background: white; color: #283343;
+}
+.nt-preview .nt-popup:is(:hover,:focus-within) .nt-menu { display: grid; }
+.nt-preview .nt-menu > span { padding: 9px 12px; font-size: 13px; border-radius: 7px; }
+.nt-preview .nt-menu > span:hover { background: #f2f5f9; }
+.nt-preview .nt-popup:hover > .i-icon { transform: rotate(180deg); }
+.nt-preview .nt-popup:hover > .i-icon:first-child { transform: none; }

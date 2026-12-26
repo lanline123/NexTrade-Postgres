@@ -685,74 +685,6 @@
   pointer-events: none;
   z-index: 999;
 }
-/* 顶部提示条：40px，默认 #1a1a1a，可配 benefitBarBackgroundColor */
-.dec-pc-header-preview__strip {
-  height: 40px;
-  line-height: 40px;
-  width: 100%;
-  background: #1a1a1a;
-  box-sizing: border-box;
-  padding: 0 16px;
-  overflow: hidden;
-  position: relative;
-  z-index: 2;
-}
-.dec-pc-header-preview__strip-inner {
-  width: 100%;
-}
-.pchead-strip {
-  display: flex;
-  align-items: center;
-  height: 40px;
-  gap: 0;
-}
-.pchead-strip__left,
-.pchead-strip__right {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-width: 0;
-  font-size: 12px;
-  font-weight: 400;
-}
-.pchead-strip__left {
-  flex-shrink: 0;
-}
-.pchead-strip__right {
-  margin-left: auto;
-  flex-shrink: 0;
-}
-.pchead-strip__menus {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-.pchead-strip__region {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: rgba(255, 255, 255, 0.84);
-  font-size: 12px;
-  font-weight: 600;
-}
-/* 地区图标与前台 PcHeaderTopBar 一致：IconPark Local（内嵌 SVG，14px）；原 ::before 圆点占位已删 */
-.pchead-strip__region-ico {
-  display: inline-flex;
-  align-items: center;
-  line-height: 0;
-  flex-shrink: 0;
-}
-.pchead-strip__link {
-  display: inline-flex;
-  align-items: center;
-  color: rgba(255, 255, 255, 0.84);
-  cursor: pointer;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.pchead-strip__link:hover {
-  color: var(--hover-color, #ffffff);
-}
 /* 头部主体（简约风）：三列网格 */
 .dec-pchead-body--white {
   background: #ffffff;
@@ -1287,58 +1219,6 @@
   margin-top: 8px;
 }
 
-/* 跨境风顶部提示条内容 */
-.pchead-strip__benefits {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  min-width: 0;
-  overflow: hidden;
-}
-.pchead-benefit {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.pchead-benefit__icon {
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
-  border-radius: 4px;
-  flex-shrink: 0;
-}
-.pchead-benefit__check {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #0d9488;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.pchead-benefit__text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-  min-width: 0;
-}
-.pchead-benefit__text strong {
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.pchead-benefit__text small {
-  font-size: 10px;
-  color: #94a3b8;
-  white-space: nowrap;
-}
-
 /* PC 头部 LOGO 设置：默认图预览 + 宽高数值输入 */
 .pchead-logo-setting {
   display: flex;
@@ -1435,7 +1315,7 @@
   flex-shrink: 0;
 }
 
-/* 跨境风顶部提示内容分组 */
+/* 顶栏公告分组 */
 .pchead-benefit-groups {
   display: flex;
   flex-direction: column;
@@ -1443,17 +1323,43 @@
   width: 100%;
 }
 .pchead-benefit-group {
-  border: 1px dashed #e5e7eb;
-  border-radius: 6px;
-  padding: 8px;
-  background: #fafbfc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--surface);
 }
-.pchead-benefit-group__head {
+.pchead-benefit-group__head, .nt-group-toggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 6px;
 }
+.nt-group-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  border: none;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0;
+}
+.nt-group-toggle::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  margin: 0 5px 0 2px;
+  transition: transform .15s;
+  flex: none;
+}
+.nt-group-toggle[aria-expanded=true]::before { transform: rotate(45deg); }
+.nt-group-toggle:hover { color: var(--primary); }
+.nt-group-toggle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-group-toggle small { flex: none; font-weight: 400; margin-left: auto; color: var(--muted); }
 .pchead-benefit-notice {
   display: flex;
   flex-direction: column;
@@ -1494,82 +1400,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-/* 顶部提示条文字颜色继承可配置值，避免子元素写死白色 */
-.pchead-strip__left,
-.pchead-strip__right {
-  color: var(--pchead-strip-color, rgba(255, 255, 255, 0.84));
-}
-.pchead-strip__region,
-.pchead-strip__link {
-  color: var(--pchead-strip-color, rgba(255, 255, 255, 0.84));
-}
-
-/* 跨境风顶部提示内容：与原版一致，从左侧开始排布 */
-.pchead-strip--overseas {
-  gap: clamp(12px, 3vw, 40px);
-}
-.pchead-strip__benefits {
-  justify-content: flex-start;
-  gap: clamp(12px, 3vw, 40px);
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-
-/* 顶部提示内容：主标题、副标题同一行、同字号；无默认绿点 */
-.pchead-benefit__text {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 6px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.pchead-benefit__text strong,
-.pchead-benefit__text small {
-  font-size: 12px;
-  line-height: 1.2;
-}
-.pchead-benefit__text strong {
-  font-weight: 600;
-}
-.pchead-benefit__text small {
-  font-weight: 400;
-}
-
-/* 顶部提示内容轮播 */
-.pchead-benefit--carousel {
-  overflow: hidden;
-}
-.pchead-benefit__slide {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  animation: pchead-benefit-slide-in 0.35s ease;
-}
-@keyframes pchead-benefit-slide-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* 顶部提示内容：隐藏测量层，保证轮播宽度按最长文案固定 */
-.pchead-benefit {
-  position: relative;
-}
-.pchead-benefit__measure {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: flex;
-  gap: 6px;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: nowrap;
-}
-.pchead-benefit__measure-item {
-  display: inline-flex;
 }
 
 /* 颜色选择器：色块 + 透明度滑块 + 百分比 */

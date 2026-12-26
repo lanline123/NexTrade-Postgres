@@ -5,7 +5,7 @@
  *
  * .benefit-bar-wrap > .pc-header-container > .benefit-bar(--only-right)
  *   ├ .benefit-bar__left：地区选择 / 会员入口（PcMine strip）
- *   ├ .benefit-bar__content：优惠提示（benefitNoticeGroups，配置了才显）
+ *   ├ .nt-slot：优惠提示（benefitNoticeGroups，配置了才显）
  *   └ .benefit-bar__right：购物车（PcCartEntry strip）/ 会员中心 / 消息与订单 /
  *      站点导航 / 语言 / 货币
  *
@@ -15,6 +15,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
+import { barStyle, memberLinks, rotationDelay, topNotices } from '../../../shared/pc-topbar/model';
+import '../../../shared/pc-topbar/bar.css';
 import PcHeaderNoticeCarousel from '@/components/PcHeaderNoticeCarousel';
 import PcSmartLink from '@/components/PcSmartLink';
 import AuthBadge from '@/components/AuthBadge';
@@ -30,7 +32,7 @@ import {
 } from '@/lib/region-seed';
 import Local from '@icon-park/react/es/icons/Local';
 import Down from '@icon-park/react/es/icons/Down';
-import Message from '@icon-park/react/es/icons/Message';
+import Remind from '@icon-park/react/es/icons/Remind';
 import Bill from '@icon-park/react/es/icons/Bill';
 import PcMine from '@/components/PcMine';
 import PcCartEntry from '@/components/PcCartEntry';
@@ -55,51 +57,6 @@ interface NavItem {
   title?: string;
   link?: any;
   children?: NavItem[];
-}
-
-interface NoticeItem {
-  picId?: number | string;
-  picThumb?: string;
-  picUrl?: string;
-  picTitle?: string;
-  picDesc?: string;
-  picLink?: { link?: string };
-}
-
-interface NoticeGroup {
-  notices?: NoticeItem[];
-}
-
-interface MemberCenterItem {
-  picTitle?: string;
-  title?: string;
-  picLink?: { link?: string };
-  link?: string;
-}
-
-function readString(value: unknown, fallback: string): string {
-  const text = String(value ?? '');
-  return text ? text : fallback;
-}
-
-function noticePic(notice?: NoticeItem | null): string {
-  return notice?.picUrl || notice?.picThumb || '';
-}
-
-function noticeTitle(notice?: NoticeItem | null): string {
-  return String(notice?.picTitle || '');
-}
-
-function noticeDesc(notice?: NoticeItem | null): string {
-  return String(notice?.picDesc || '');
-}
-
-function noticeLink(notice?: NoticeItem | null): string {
-  return String(notice?.picLink?.link || '');
-}
-
-function hasNoticeContent(notice?: NoticeItem | null): boolean {
-  return Boolean(noticePic(notice) || noticeTitle(notice) || noticeDesc(notice));
 }
 
 function navHref(link: any): string {
@@ -158,7 +115,7 @@ export default function PcHeaderTopBar({
   const showTopMessage = readHeaderSwitch(config.showTopMessage);
   const showTopOrders = readHeaderSwitch(config.showTopOrders);
   const showTopSiteNav = readHeaderSwitch(config.showTopSiteNav);
-  const showTopMenuCart = readHeaderSwitch(config.topMenuCartShow);
+  const showTopMenuCart = !readHeaderSwitch(config.rightCartShow) && readHeaderSwitch(config.topMenuCartShow);
 
   /** 已为哪个 regionId 拉过路径派生（种子覆盖的 id 初始即记账，避免重复请求）。 */
   const regionPathForRef = useRef<string>(regionSeed?.regionId ?? '');
@@ -298,37 +255,13 @@ export default function PcHeaderTopBar({
     return String(countryDisplayNameEn(regionPath) || selected?.regionName || seedName || t('全国'));
   }, [regions, regionId, regionSeed, regionPath, t, i18n.language]);
 
-  const memberCenterItems: Array<{ title: string; link: string }> = useMemo(() => {
-    const configured = config.memberCenterItems;
-    if (Array.isArray(configured)) {
-      const mapped = configured
-        .map((item: MemberCenterItem) => {
-          const link = item?.picLink?.link || item?.link || '';
-          const isCouponLink = String(link).replace(/\/$/, '') === '/member/coupon/list';
-          return {
-            title: isCouponLink ? t('我的优惠券') : item?.picTitle || item?.title || '',
-            link,
-          };
-        })
-        .filter((item) => item.title);
-      if (mapped.length) return mapped;
-    }
-    return [
-      { title: t('我的足迹'), link: '/member/browsinghistory/list' },
-      { title: t('我的优惠券'), link: '/member/coupon/list' },
-    ];
-  }, [config.memberCenterItems, t]);
+  const memberCenterItems = useMemo(() => memberLinks(config.memberCenterItems, showTopOrders, t),
+    [config.memberCenterItems, showTopOrders, t]);
 
   const effectiveShowTopSiteNav = showTopSiteNav && siteNav.length > 0;
 
-  const benefitNoticeGroups: NoticeGroup[] = useMemo(() => {
-    const raw = Array.isArray(config.benefitNoticeGroups) ? (config.benefitNoticeGroups as NoticeGroup[]) : [];
-    return raw
-      .map((group) => ({ ...group, notices: (Array.isArray(group?.notices) ? group.notices : []).filter(hasNoticeContent) }))
-      .filter((group) => (group.notices?.length ?? 0) > 0);
-  }, [config.benefitNoticeGroups]);
-
-  const showBenefitContent = showBenefitBar && benefitNoticeGroups.length > 0;
+  const notices = useMemo(() => topNotices(config.benefitNoticeGroups), [config.benefitNoticeGroups]);
+  const showBenefitContent = showBenefitBar && notices.length > 0;
   const showTopMemberEntry = showTopMemberName;
   const showTopUserLinks = showTopMenuBar && showTopUserMenu && (showTopMessage || showTopOrders);
   const showTopMemberCenter = showTopMenuBar && showTopUserMenu && showTopMemberCenterEnabled;
@@ -350,19 +283,8 @@ export default function PcHeaderTopBar({
     paddingLeft: 'var(--pc-home-padding-x, 38px)',
     paddingRight: 'var(--pc-home-padding-x, 38px)',
   };
-  const wrapStyle: React.CSSProperties = config.benefitBarBackgroundColor
-    ? { backgroundColor: String(config.benefitBarBackgroundColor) }
-    : {};
-  const topMenuTextStyle: React.CSSProperties = {
-    color: readString(config.topMenuTextColor, '#ffffffd6'),
-    ['--pc-header-top-menu-hover-color' as string]: readString(config.topMenuTextHoverColor, '#ffffff'),
-  };
-  const benefitTitleStyle: React.CSSProperties = {
-    color: readString(config.benefitTitleColor || config.topMenuTextColor, '#ffffff'),
-  };
-  const benefitDescStyle: React.CSSProperties = {
-    color: readString(config.benefitDescColor || config.topMenuTextColor, '#ffffffcc'),
-  };
+  const wrapStyle = barStyle(config);
+  const topMenuTextStyle = { color: wrapStyle.color };
 
   const selectRegion = (region: Region) => {
     setRegionId(String(region.regionId));
@@ -383,12 +305,12 @@ export default function PcHeaderTopBar({
   if (!showTopBar) return null;
 
   return (
-    <div className="benefit-bar-wrap" style={wrapStyle}>
+    <div className="benefit-bar-wrap nt-bar" style={wrapStyle}>
       <div className="pc-header-container" style={containerStyle}>
-        <div className={`benefit-bar${isBenefitBarOnlyRight ? ' benefit-bar--only-right' : ''}`}>
+        <div className={`benefit-bar nt-row${isBenefitBarOnlyRight ? ' benefit-bar--only-right' : ''}`}>
           {/* 左侧：地区 / 会员入口 */}
           {showStripLeft ? (
-            <div className="benefit-bar__left" style={topMenuTextStyle}>
+            <div className="benefit-bar__left nt-side" style={topMenuTextStyle}>
               {showTopRegion ? (
                 <div
                   className={`benefit-bar__location${regionOpen ? ' is-active' : ''}${wide ? ' wide' : ''}`}
@@ -436,29 +358,13 @@ export default function PcHeaderTopBar({
             </div>
           ) : null}
 
-          {/* 中间：优惠提示（每组多条时竖向滚动切换，对齐源码 .pc-carousel） */}
-          {showBenefitContent ? (
-            <div className="benefit-bar__content" style={topMenuTextStyle}>
-              {benefitNoticeGroups.map((group, groupIndex) => (
-                <div className="tag-wrap" key={groupIndex}>
-                  <PcHeaderNoticeCarousel
-                    notices={(group.notices || []).map((item) => ({
-                      pic: noticePic(item),
-                      title: noticeTitle(item),
-                      desc: noticeDesc(item),
-                      href: noticeLink(item),
-                    }))}
-                    titleColor={benefitTitleStyle.color as string}
-                    descColor={benefitDescStyle.color as string}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : null}
+          {showBenefitContent && (
+            <PcHeaderNoticeCarousel notices={notices} delay={rotationDelay(config.benefitInterval)} />
+          )}
 
           {/* 右侧：购物车 / 消息与订单 / 站点导航 */}
           {showStripRight ? (
-            <div className="benefit-bar__right" style={topMenuTextStyle}>
+            <div className="benefit-bar__right nt-side" style={topMenuTextStyle}>
               {showTopMenuCart ? <PcCartEntry variant="strip" /> : null}
 
               {showTopMemberCenter ? (
@@ -482,15 +388,14 @@ export default function PcHeaderTopBar({
               {showTopUserLinks ? (
                 <div className="top-links">
                   {showTopMessage ? (
-                    <Link className="top-link top-link--icon" href="/member/usermessage/list/">
-                      <Message size={15} className="top-link__ico" />
-                      <span>
-                        {t('站内消息')}
-                        {msgUnread > 0 ? `(${msgUnread})` : ''}
-                      </span>
+                    <Link className="top-link nt-inbox" href="/member/usermessage/list/"
+                      aria-label={msgUnread > 0 ? t('站内消息') + ' (' + msgUnread + ')' : t('站内消息')}
+                      title={msgUnread > 0 ? t('站内消息') + ' (' + msgUnread + ')' : t('站内消息')}>
+                      <Remind size={17} />
+                      {msgUnread > 0 && <i className="nt-unread" aria-hidden="true" />}
                     </Link>
                   ) : null}
-                  {showTopOrders ? (
+                  {showTopOrders && !showTopMemberCenter ? (
                     <Link className="top-link top-link--icon" href="/member/order/list/">
                       <Bill size={15} className="top-link__ico" />
                       <span>{t('我的订单')}</span>
@@ -527,10 +432,7 @@ export default function PcHeaderTopBar({
                 </NavMenuEntry>
               ) : null}
 
-              {/* 语言 / 货币切换（页面最顶部）：拆成两个独立入口并排（对齐原版双入口形态）；
-                  语言切换仍联动货币，货币也可单独更改，选项来自后台配置 */}
-              <PcLocaleSelect isWhite={isWhite} langLabelMode="localeCode" showCurrency={false} className="top-locale-select" />
-              <PcLocaleSelect isWhite={isWhite} showLang={false} className="top-currency-select" />
+              <PcLocaleSelect isWhite={isWhite} className="top-locale-select" />
             </div>
           ) : null}
         </div>
@@ -554,11 +456,14 @@ function NavMenuEntry({
   children: React.ReactNode;
 }) {
   return (
-    <div className="top-site-nav-wrap" onMouseEnter={onEnter} onMouseLeave={onLeave}>
-      <a className="top-link top-link--nav">
+    <div className="top-site-nav-wrap" onMouseEnter={onEnter} onMouseLeave={onLeave}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave(); }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.querySelector('button')?.focus(); onLeave(); } }}>
+      <button type="button" className="top-link top-link--nav" aria-expanded={open} onClick={onEnter}
+        onFocus={onEnter}>
         <span className="top-bar-nav__name">{label}</span>
         <Down size={12} className="top-bar-nav__arrow" />
-      </a>
+      </button>
       {open ? (
         <div className="pc-header-popover">
           <div className="top-site-nav__dropdown">{children}</div>
