@@ -1,3 +1,4 @@
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
 import { GoodsStylePicker } from "../../../shared/ActivityFrameFields";
 /**
 * 点单卡片 设置（对齐 view/admin mobilePro/storeOrderCard/Settings.vue）
@@ -109,30 +110,10 @@ options={[
 ]}
 />
 <SettingRow label="选择卡片" block>
-<div style={{ display: "flex", flexWrap: "wrap", gap: 6}}>
-{cards.map((card, index) => (
-<button
-key={index}
-type="button"
-onClick={() => setPicIndex(index)}
-style={{
-border: index === picIndex? "1px solid #155bd4": "1px solid #e4e7ed",
-backgroundColor: index === picIndex? "#eef4ff": "#fff",
-borderRadius: 4,
-padding: "4px 8px",
-cursor: "pointer",
-display: "flex",
-alignItems: "center",
-gap: 6,
-fontSize: 12
-}}
->
-{pickPic(card)? <img src={pickPic(card)} alt="" style={{ width: 20, height: 20, objectFit: "cover", borderRadius: 2}} />: null}
-卡片{index + 1}
-{card.title? ` · ${card.title}`: ""}
-</button>
-))}
-</div>
+<ChoiceGroup label="选择卡片" value={picIndex} tiles
+    options={cards.map((card, index) => ({ value: index, label: card.title || `卡片 ${index + 1}`, image: pickPic(card) }))}
+    onChange={setPicIndex}
+    render={option => option.image ? <img className="h5-choice-thumb" src={option.image} alt="" /> : null} />
 </SettingRow>
 {current? (
 <SettingGroup title={`卡片${picIndex + 1}设置`}>

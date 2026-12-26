@@ -1,3 +1,4 @@
+import { PictureSection } from "../../../shared/PictureSection";
 /**
  * 分类推荐A1 设置（对齐 view/admin mobilePro/categoryRecA1/Settings.vue）
  *
@@ -5,7 +6,7 @@
  * 内容页：基本设置（PicList 最多 4 个，含标题/描述）+ 参数设置（图片填充/图片圆角 max40/分类标题/副标题颜色）；
  * 扩展页：ModuleStyleEdit（type="categoryRec"）+ ContentStyleEdit（type="categoryA1"）。
  */
-import { SettingGroup, RangeField, ColorField, PicListEditorField } from "../../../shared/settingWidgets";
+import { SettingGroup, RangeField, ColorField } from "../../../shared/settingWidgets";
 import { SettingsTabs, ModuleStyleSettingsField, ContentStyleSettingsField, SubTitleSettingsField, PicFillTypeField } from "../../../shared/styleEdits";
 
 export default function CategoryRecA1Settings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
@@ -13,9 +14,7 @@ export default function CategoryRecA1Settings({ data, onChange }: { data: Record
         <div className="h5-editor-settings-body">
             <SettingsTabs tabs={["内容设置", "标题","扩展设置"]}>
                 <>
-<SettingGroup title="基本设置">
-                        <PicListEditorField data={data} onChange={onChange} field="picList" label="" max={4} showDesc />
-                    </SettingGroup>
+<PictureSection title="推荐分类" data={data} onChange={onChange} max={4} options={{ showDesc: true }} />
                     <SettingGroup title="参数设置">
                         <PicFillTypeField data={data} onChange={onChange} field="picFillType" />
                         <RangeField data={data} onChange={onChange} field="picRadius" label="图片圆角" max={40} />

@@ -1,3 +1,5 @@
+import { Section } from "../../../components/decorate/Section";
+import { ChevronDown } from "lucide-react";
 // H5 设置面板共用字段。所有控件只上报字段级补丁。
 import { ChoiceGroup, type Choice as RadioOption } from "./ChoiceGroup";
 import { useState} from "react";
@@ -25,29 +27,25 @@ onChange: (patch: Patch) => void;
 
 // ---------------- 布局 ----------------
 
-/** 分组标题形态：box=dec-edit-title-box（默认）/ spread=dec-spread-title / section=dec-edit-section-title */
+// 兼容旧调用方的 variant 属性，所有 H5 分区使用同一套卡片。
 export type SettingGroupVariant = "box" | "spread" | "section";
 
-export function SettingGroup({ title, children, variant = "box"}: { title?: string; children: React.ReactNode; variant?: SettingGroupVariant}) {
-const { t} = useI18n();
-return (
-<div className="h5-editor-setting-group">
-{title? (
-variant === "spread"? (
-<div className="dec-spread-title">
-<div className="title">{t(title)}</div>
-</div>
-): variant === "section"? (
-<div className="dec-edit-section-title">{t(title)}</div>
-): (
-<div className="dec-edit-title-box">
-<div className="title">{t(title)}</div>
-</div>
-)
-): null}
-{children}
-</div>
-);
+export function SettingGroup({ title, children }: {
+    title?: string; children: React.ReactNode; variant?: SettingGroupVariant;
+}) {
+    const { t } = useI18n();
+    const [open, setOpen] = useState(true);
+    if (!title) return <section className="ad-section">{children}</section>;
+    return (
+        <Section title={title} action={
+            <button type="button" className="h5-section-toggle" aria-expanded={open}
+                aria-label={t(open ? "收起" : "展开") + t(title)} onClick={() => setOpen(!open)}>
+                <ChevronDown size={16} />
+            </button>
+        }>
+            {children}
+        </Section>
+    );
 }
 
 /** 平面分组标题（原版.dec-spread-title） */

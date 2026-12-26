@@ -1,0 +1,76 @@
+.ad-inspector .pg-source > div,
+.ad-inspector .pg-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+.ad-inspector .pg-source > div > button:last-child { grid-column: 1 / -1; }
+.ad-inspector :is(.pg-source, .pg-groups, .pg-editor > header) button[type=button]:is(.pg-add, [aria-pressed]),
+.ad-inspector .pg-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 10px;
+    min-height: 36px;
+    font: inherit;
+    font-size: 13px;
+    color: #46566e;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.ad-inspector .pg-source button svg:last-child:not(:first-child) { margin-left: auto; }
+.ad-inspector .pg-editor h4 small { color: #677995; font-weight: 500; margin-left: 4px; }
+.ad-inspector .pg-editor button[type=button].pg-add,
+.ad-inspector .pg-actions button {
+    background: transparent;
+    color: var(--accent);
+    border-color: transparent;
+    min-height: 28px;
+    padding: 0 6px;
+    gap: 3px;
+    font-size: 12px;
+}
+.ad-inspector .pg-groups {
+    position: relative;
+    max-height: 165px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 3px;
+    margin-inline: -3px;
+}
+.ad-inspector .pg-editor .pg-groups button[aria-pressed] { cursor: grab; padding: 0 7px; gap: 4px; }
+.ad-inspector .pg-groups span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-inspector .pg-groups small { margin-left: auto; white-space: nowrap; color: #66758c; font-size: 11px; }
+.ad-inspector .pg-groups svg { flex: none; opacity: .6; }
+.ad-inspector .pg-actions { display: flex; align-items: center; gap: 4px; padding: 12px 0 7px; margin-top: 10px; border-top: 1px solid var(--line); }
+.ad-inspector .pg-actions strong { margin-right: auto; font-size: 13px; color: var(--ink); }
+.ad-inspector .pg-actions button.pg-delete { color: #cb414b; }
+.ad-inspector .pg-editor > header button:disabled, .ad-inspector .pg-actions button:disabled { cursor: not-allowed; opacity: .42; }
+.ad-inspector .pg-editor fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+.ad-inspector .pg-editor fieldset:disabled { pointer-events: none; opacity: .6; }
+.ad-inspector .pg-editor p { font-size: 12px; color: #66758c; text-align: center; margin: 18px 0 10px; }
+.ad-inspector :is(.pg-source, .pg-groups, .pg-editor > header) button[type=button][aria-pressed=true],
+.ad-inspector :is(.pg-source, .pg-groups, .pg-editor > header) button[type=button][data-over=true] {
+    color: var(--accent);
+    background: var(--tint);
+    border-color: var(--accent);
+    font-weight: 500;
+}
+.ad-inspector :is(.pg-source, .pg-groups, .pg-editor > header) button[type=button]:is(.pg-add, [aria-pressed]):hover,
+.ad-inspector .pg-actions button:enabled:hover { background: #edf4ff; }
+.ad-inspector .pg-editor .pg-actions button.pg-delete:enabled:hover { background: #fff1f1; }
+.dec-shell-root .ad-inspector .pg-editor fieldset .dec-edit-group { padding: 8px 0; }
+.dec-shell-root .ad-inspector .pg-editor fieldset .dec-edit-group-block .dec-edit-group-con {
+    display: block;
+    padding-top: 12px;
+}
+.dec-shell-root .ad-inspector .pg-editor fieldset .dec-edit-group-block .dec-edit-group-title { width: auto; }
+.ad-inspector .pg-editor fieldset .dec-edit-group-con > button { overflow-wrap: anywhere; }
+
+.ad-inspector .pg-editor .pg-groups button { justify-content: flex-start; }
+.ad-inspector .pg-editor .pg-groups button:active { cursor: grabbing; }
+.ad-inspector .ad-section .pg-editor { padding: 0; border: 0; box-shadow: none; }

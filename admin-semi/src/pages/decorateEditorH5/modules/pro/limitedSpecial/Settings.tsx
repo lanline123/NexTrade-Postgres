@@ -113,7 +113,7 @@ export default function LimitedSpecialSettings({ data, onChange }: Props) {
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["商品", "配色", "边距"]}>
+            <SettingsTabs tabs={["商品", "展示", "配色", "边距"]}>
                 <>
                     <SettingGroup title="商品设置">
                         <ProductsSourceField data={data} onChange={onChange} />
@@ -160,6 +160,8 @@ export default function LimitedSpecialSettings({ data, onChange }: Props) {
                         ) : null}
                     </SettingGroup>
                     <DecDivider />
+                    </>
+                <>
                     <SettingGroup title="展示模式">
                         <SettingRow label="商品图片比例" block>
                             <RadioField

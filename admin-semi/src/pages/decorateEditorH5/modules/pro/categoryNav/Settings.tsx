@@ -1,9 +1,6 @@
-import { useState } from "react";
-import { IconGridStroked, IconList } from "@douyinfe/semi-icons";
+import { PictureSection } from "../../../shared/PictureSection";
 import { Section } from "../../../../../components/decorate/Section";
-import { useI18n } from "../../../../../i18n";
 import { defaultFrame } from "../../../contract/sharedDefaults";
-import { AdPictureList } from "../../../shared/AdPictureList";
 import { ColorField, PicSelectField, RadioRowField, RangeField, SegmentedRadio, SettingRow } from "../../../shared/settingWidgets";
 import { TemplateOptions } from "../../../shared/templateIcon";
 import {
@@ -18,32 +15,13 @@ const visibility = [{ value: 1, label: "显示" }, { value: 0, label: "不显示
 
 export function CategoryPanel({ variant, ...props }: CategoryProps & { variant: "base" | "A1" | "A2" | "A3" }) {
     const { data, onChange } = props;
-    const { t } = useI18n();
-    const [grid, setGrid] = useState(true);
-    const items = Array.isArray(data.categoryList) ? data.categoryList : [];
     const a2 = variant === "A2";
     const rowNum = data.rowNum ?? (a2 ? "custom" : variant === "base" ? 5 : 4);
-    const views = (
-        <div className="category-tools">
-            <span className="ad-count">{items.length} / {limit}</span>
-            <div role="group" aria-label={t("显示方式")}>
-                <button type="button" title={t("网格视图")} aria-label={t("网格视图")} aria-pressed={grid}
-                    onClick={() => setGrid(true)}><IconGridStroked /></button>
-                <button type="button" title={t("列表视图")} aria-label={t("列表视图")} aria-pressed={!grid}
-                    onClick={() => setGrid(false)}><IconList /></button>
-            </div>
-        </div>
-    );
     return (
         <div className="h5-editor-settings-body category-settings">
             <SettingsTabs tabs={["导航", "样式", "标题", "扩展"]}>
-                <Section title="导航内容" action={views}>
-                    {grid && items.length > 0 && <p className="ad-hint">{t("点击卡片编辑，拖动排序")}</p>}
-                    {!items.length && <p className="ad-hint">{t("添加第一个类目，设置图片、标题和跳转链接")}</p>}
-                    <AdPictureList items={items} grid={grid} max={limit} addText="添加类目"
-                        options={{ showDesc: variant === "A3" }}
-                        onChange={categoryList => onChange({ categoryList })} />
-                </Section>
+                <PictureSection {...props} title="导航内容" field="categoryList" max={limit} addText="添加类目"
+                    options={{ showDesc: variant === "A3" }} />
                 <>
                     <Section title="导航布局">
                         <TemplateOptions tiles label="列表样式" value={data.listStyleType ?? "list"} onChange={listStyleType => onChange({ listStyleType })} options={[

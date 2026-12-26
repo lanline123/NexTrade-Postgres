@@ -1,3 +1,4 @@
+import { PictureSection } from "../../../shared/PictureSection";
 /**
  * 商品提示 设置（对齐 view/admin mobilePro/shopTips/Settings.vue）
  *
@@ -12,7 +13,7 @@
  * 原版条目无此字段（原版 PicList 的 showColor 是背景渐变对、shopTips 未
  * 启用），模块级标题颜色仍为原版口径保留作回退层。
  */
-import { SettingGroup, RadioRowField, RangeField, ColorField, PicListEditorField, SegmentedRadio, SettingRow } from "../../../shared/settingWidgets";
+import { SettingGroup, RadioRowField, RangeField, ColorField, SegmentedRadio, SettingRow } from "../../../shared/settingWidgets";
 import { SettingsTabs, ModuleStyleSettingsField } from "../../../shared/styleEdits";
 
 export default function ShopTipsSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
@@ -20,10 +21,7 @@ export default function ShopTipsSettings({ data, onChange }: { data: Record<stri
         <div className="h5-editor-settings-body">
             <SettingsTabs tabs={["提示设置", "扩展设置"]}>
                 <>
-                    <SettingGroup title="基本设置">
-                        <div style={{ color: "#999", fontSize: 12, lineHeight: 1.6, padding: "0 16px 4px" }}>提示：您可以通过拖拽进行排序，最多添加4个</div>
-                        <PicListEditorField data={data} onChange={onChange} field="picList" label="" max={4} addText="添加提示" showTitleColor />
-                    </SettingGroup>
+                    <PictureSection title="商品提示" data={data} onChange={onChange} max={4} addText="添加提示" options={{ showTitleColor: true }} />
                     <SettingGroup title="参数设置">
                         <SettingRow label="每行显示" block>
                             <SegmentedRadio

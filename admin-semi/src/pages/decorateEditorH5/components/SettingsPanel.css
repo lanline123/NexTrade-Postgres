@@ -31,3 +31,85 @@
 .h5-editor-settings .h5-help { margin-left: auto; flex: none; color: #71819a; display: inline-flex; align-items: center; }
 .h5-editor-settings .h5-help:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
 .dec-shell-root .dec-shell__props > .h5-editor-settings:has(.a2-inspector) { background: #f5f7fb; }
+
+/* H5 模块设置 */
+.dec-shell-root .dec-shell__props > .h5-editor-settings:has(> .ad-inspector) { background: #f5f7fb; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs {
+    padding: 6px;
+    border: 8px solid white;
+    border-top-width: 5px;
+    border-radius: 18px;
+    background: #f0f3f8;
+    box-shadow: 0 4px 0 5px white, 0 7px 12px #243b600a;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button {
+    padding: 7px 2px;
+    border-radius: 7px;
+    color: #576882;
+    transition: background .16s, color .16s, box-shadow .16s;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button:hover { color: var(--accent); background: #ffffff90; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button[aria-selected=true] {
+    color: var(--accent);
+    background: white;
+    box-shadow: 0 1px 4px #2338561c;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button[aria-selected=true]::after { display: none; }
+.h5-editor-settings .ad-inspector :is(button, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+.h5-editor-settings .ad-inspector .ad-content :is(button, input, textarea, [tabindex]) { scroll-margin-top: 128px; }
+.h5-editor-settings .ad-section:focus-within { border-color: #c6d7f7; }
+.dec-shell-root .h5-editor-settings .ad-inspector .dec-edit-title-box {
+    padding: 10px 16px;
+    background: transparent;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 6px;
+}
+.dec-shell-root .h5-editor-settings .ad-inspector .dec-edit-title-box .title {
+    border: 0;
+    padding: 0;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.ad-inspector .h5-section-toggle {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--muted, #66758c);
+    background: transparent;
+    cursor: pointer;
+}
+.ad-inspector .h5-section-toggle:hover { color: var(--accent); background: var(--tint); }
+.ad-inspector .h5-section-toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
+.ad-inspector .ad-section > .ad-section { border: 0; padding: 0; box-shadow: none; }
+.ad-inspector .ad-section > .ad-section + .ad-section { margin-top: 12px; }
+.ad-inspector .ad-section + .dec-divider-line:has(+ .ad-section) { display: none; }
+.ad-inspector .ad-section > .ad-hint { margin: 6px 0; line-height: 1.6; }
+
+.ad-inspector .h5-backgrounds .ad-layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ad-inspector .h5-backgrounds .ad-layouts button { grid-column: auto; min-height: 52px; padding: 3px; }
+.ad-inspector .h5-backgrounds img, .ad-inspector .h5-choice-thumb {
+    width: 100%; height: 46px; border-radius: 6px; object-fit: cover;
+}
+
+.ad-inspector .h5-snapshot-products { min-width: 0; border: 0; margin: 0; padding: 0; }
+.ad-inspector .h5-snapshot-products:disabled { pointer-events: none; opacity: .6; }
+.dec-shell-root .ad-inspector .ad-section > .dec-edit-group { padding-inline: 0; }
+
+.ad-inspector .h5-theme-sample { width: 80%; height: 21px; border-radius: 5px; }
+.ad-inspector .h5-coupon-sample {
+    display: grid; place-items: center; height: 32px; font-size: 14px; font-weight: 600;
+    mask: radial-gradient(circle at left, transparent 3px, black 3.5px) left / 51% 100% no-repeat,
+          radial-gradient(circle at right, transparent 3px, black 3.5px) right / 51% 100% no-repeat;
+}
+
+/* 收起时保留分组选择、未提交的输入和图片列表视图。 */
+.ad-inspector .ad-section:has(> header .h5-section-toggle[aria-expanded=false]) > :not(header) {
+    display: none !important;
+}

@@ -41,6 +41,7 @@ import { Button, Checkbox, Input, InputNumber, Modal, Pagination, Radio, Space, 
 import { apiGet } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { SettingRow, RadioRowField, TextField, PicSelectField } from "./settingWidgets";
+import ProductGroupEditor from "./ProductGroupEditor";
 import AddItemButton from "./AddItemButton";
 
 const { Text } = Typography;
@@ -55,6 +56,7 @@ export interface ProductGroupSelectProps {
     type?: string;
     /** 是否启用「自定义图片」设置项（原版默认 false，仅 productGrouping 开启） */
     showCustomImage?: boolean;
+    selection?: { current: number };
 }
 
 interface GroupRow {
@@ -287,6 +289,7 @@ export default function ProductGroupSelect({
     onChange,
     isMultiple = false,
     type = "goods",
+    selection,
     showCustomImage = false
 }: ProductGroupSelectProps) {
     const { t } = useI18n();
@@ -359,13 +362,72 @@ export default function ProductGroupSelect({
 
     const showAdd = isMultiple || list.length < 1;
 
-    return (
+    const renderFields = (group: Record<string, any>, index: number) => {
+        const sub = { data: group, onChange: (patch: Record<string, any>) => patchItem(index, patch) };
+        return <>
+            <SettingRow label="商品来源">
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPicker({ mode: "replace", index })}
+                    style={{
+                        background: "none",
+                        border: "none",
+                        padding: 0,
+                        fontSize: 13,
+                        color: "#155bd4",
+                        cursor: busy ? "wait" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4
+                    }}
+                    title={t("更换商品分组")}
+                >
+                    {group.productGroupName || `分组${group.productGroupId ?? ""}`}
+                    <IconEdit />
+                </button>
+            </SettingRow>
+            <TextField {...sub} field="menuTitle" label="菜单名称" placeholder="请输入菜单名称" />
+            <RadioRowField
+                {...sub}
+                field="productNumType"
+                label="商品个数"
+                options={[
+                    { value: "all", label: "全部" },
+                    { value: "number", label: "指定数量" }
+                ]}
+            />
+            {group.productNumType === "number" ? (
+                <SettingRow label="商品数量">
+                    <InputNumber
+                        value={Number(group.productNum) || 6}
+                        min={1}
+                        style={{ width: 120 }}
+                        onChange={(v: any) => patchItem(index, { productNum: Math.max(1, Number(v) || 1) })}
+                    />
+                </SettingRow>
+            ) : null}
+            {type === "productGroup" ? (
+                <>
+                    <TextField {...sub} field="title" label="主标题" placeholder="请输入标题内容" />
+                    <TextField {...sub} field="subTitle" label="副标题" placeholder="请输入标题内容" />
+                    {showCustomImage ? <PicSelectField {...sub} field="bannerPic" label="自定义图片" /> : null}
+                </>
+            ) : null}
+        </>;
+    };
+
+    return <>
+        {type === "productGroup" && isMultiple ? (
+            <ProductGroupEditor selection={selection} groups={list} onChange={onChange} busy={busy} onAdd={() => setPicker({ mode: "add" })}>
+                {renderFields}
+            </ProductGroupEditor>
+        ) : (
         <div>
             {list.length === 0 ? (
                 <div style={{ color: "#999", fontSize: 12, lineHeight: 1.6 }}>{t("暂无已选商品分组")}</div>
             ) : null}
             {list.map((group, index) => {
-                const sub = { data: group, onChange: (patch: Record<string, any>) => patchItem(index, patch) };
                 return (
                     <div
                         key={index}
@@ -397,55 +459,7 @@ export default function ProductGroupSelect({
                             outline: overIndex === index && dragIndex !== null && dragIndex !== index ? "1px solid #155bd4" : undefined
                         }}
                     >
-                        <SettingRow label="商品来源">
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => setPicker({ mode: "replace", index })}
-                                style={{
-                                    background: "none",
-                                    border: "none",
-                                    padding: 0,
-                                    fontSize: 13,
-                                    color: "#155bd4",
-                                    cursor: busy ? "wait" : "pointer",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: 4
-                                }}
-                                title={t("更换商品分组")}
-                            >
-                                {group.productGroupName || `分组${group.productGroupId ?? ""}`}
-                                <IconEdit />
-                            </button>
-                        </SettingRow>
-                        <TextField {...sub} field="menuTitle" label="菜单名称" placeholder="请输入菜单名称" />
-                        <RadioRowField
-                            {...sub}
-                            field="productNumType"
-                            label="商品个数"
-                            options={[
-                                { value: "all", label: "全部" },
-                                { value: "number", label: "指定数量" }
-                            ]}
-                        />
-                        {group.productNumType === "number" ? (
-                            <SettingRow label="商品数量">
-                                <InputNumber
-                                    value={Number(group.productNum ?? 6)}
-                                    min={1}
-                                    style={{ width: 120 }}
-                                    onChange={(v: any) => patchItem(index, { productNum: Number(v) || 0 })}
-                                />
-                            </SettingRow>
-                        ) : null}
-                        {type === "productGroup" ? (
-                            <>
-                                <TextField {...sub} field="title" label="主标题" placeholder="请输入标题内容" />
-                                <TextField {...sub} field="subTitle" label="副标题" placeholder="请输入标题内容" />
-                                {showCustomImage ? <PicSelectField {...sub} field="bannerPic" label="自定义图片" /> : null}
-                            </>
-                        ) : null}
+                        {renderFields(group, index)}
                         <span
                             title={t("删除")}
                             onClick={() => removeAt(index)}
@@ -480,16 +494,17 @@ export default function ProductGroupSelect({
                     {t("添加商品分组")}
                 </AddItemButton>
             ) : null}
+        </div>
+        )}
             {picker && (
                 <ProductGroupPickerModal
                     visible
                     multiple={picker.mode === "add" ? isMultiple : false}
-                    lockedIds={picker.mode === "add" ? existingIds : []}
+                    lockedIds={picker.mode === "add" ? existingIds : existingIds.filter(id => id !== Number(list[picker.index]?.productGroupId))}
                     seedId={picker.mode === "replace" ? Number(list[picker.index]?.productGroupId) || undefined : undefined}
                     onOk={(ids, rows) => void handleOk(ids, rows)}
                     onCancel={() => setPicker(null)}
                 />
             )}
-        </div>
-    );
+    </>;
 }

@@ -109,9 +109,6 @@ function ComboGroupEditor({ data, onChange }: { data: Record<string, any>; onCha
                                         onChange={(next) => itemProps.onChange({ pruductList: next })}
                                         isMultiple
                                     />
-                                    <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
-                                        提示：您可以通过拖拽进行商品排序
-                                    </div>
                                 </SettingRow>
                             )}
                         </>

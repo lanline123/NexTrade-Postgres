@@ -1,3 +1,4 @@
+import { PictureSection } from "../../../shared/PictureSection";
 /**
 * 图片橱窗 设置（对齐 view/admin mobilePro/imageShowcase/Settings.vue）
 *
@@ -8,7 +9,7 @@
 * 视觉选择器；选项文案
 * 沿本模块既有口径（充满/周边留白）。
 */
-import { SettingGroup, SettingRow, RadioRowField, SegmentedRadio, RangeField, PicListEditorField} from "../../../shared/settingWidgets";
+import { SettingGroup, SettingRow, RadioRowField, SegmentedRadio, RangeField} from "../../../shared/settingWidgets";
 import { TemplateIconRadioRowField} from "../../../shared/templateIcon";
 import { SettingsTabs, ModuleStyleSettingsField, ContentStyleSettingsField} from "../../../shared/styleEdits";
 
@@ -17,9 +18,7 @@ return (
 <div className="h5-editor-settings-body">
 <SettingsTabs tabs={["图片设置", "扩展设置"]}>
 <>
-<SettingGroup title="基本设置">
-<PicListEditorField data={data} onChange={onChange} field="picList" label="" max={20} showText={false} />
-</SettingGroup>
+<PictureSection title="橱窗图片" data={data} onChange={onChange} options={{ showText: false }} />
 <SettingGroup title="参数设置">
 <RadioRowField
 data={data}

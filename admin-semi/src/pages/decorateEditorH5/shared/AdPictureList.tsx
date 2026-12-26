@@ -72,7 +72,7 @@ function PictureRow({ grid, options, item, index, sortable, onEdit, onRemove, on
                 aria-label={t("编辑第 {index} 张图片", position)}
                 onPointerDown={e => { if (e.pointerType === "mouse") listeners?.onPointerDown(e); }}>
                 <PictureThumb item={item} index={index} />
-                <span title={item.picTitle}>{item.picTitle || t("未命名")}</span>
+                <span title={item.picTitle}>{showText && item.picTitle ? item.picTitle : t("图片") + " " + (index + 1)}</span>
             </button>
             {sortable && <button type="button" ref={setActivatorNodeRef} className="ad-tile-grip" {...attributes} {...listeners}
                 aria-label={t("移动第 {index} 张图片", position)} title={t("拖动排序，或按空格后用方向键移动")}>

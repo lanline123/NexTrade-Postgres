@@ -1,3 +1,4 @@
+import { ThemeChoices } from "../../../shared/ThemeChoices";
 /**
 * 倒计时 设置（对齐 view/admin mobilePro/countdown/Settings.vue）
 *
@@ -115,9 +116,9 @@ cd.onChange({ timeContent: next});
 // 原版 watch(moduleColorStyle, immediate)：切换风格联动三处，此处在用户切换时执行（不做挂载即覆盖，避免打开面板即改老数据）
 const applyColorStyle = (style: string) => {
 const theme = MODULE_THEME[style];
-onChange({ moduleColorStyle: style});
 if (!theme) return;
 onChange({
+moduleColorStyle: style,
 countdownData: {...(data?.countdownData?? {}), countdownBackgroundPic: theme.countdownBackgroundPic},
 moduleColor: {...(data?.moduleColor?? {}), productPriceColor: theme.textColor},
 contentStyle: {...(data?.contentStyle?? {}), gradientColorA: theme.gradientColorA, gradientColorB: theme.gradientColorB}
@@ -132,9 +133,9 @@ cd.data.countdownBackgroundPic && typeof cd.data.countdownBackgroundPic === "obj
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["商品设置", "扩展设置"]}>
+            <SettingsTabs tabs={["商品", "活动", "外观"]}>
                 <>
-                    <SettingGroup title="请点击添加选择商品">
+                    <SettingGroup title="选择商品">
                         <ChoiceGroup
                             label="商品来源"
                             value={sourceType}
@@ -152,9 +153,6 @@ cd.data.countdownBackgroundPic && typeof cd.data.countdownBackgroundPic === "obj
                                     onChange={(next) => onChange({ pruductList: next })}
                                     isMultiple
                                 />
-                                <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>
-                                    提示：您可以通过拖拽进行商品排序
-                                </div>
                             </>
                         ) : sourceType === 2 ? (
                             <ProductCategoryField value={data} onChange={onChange} />
@@ -162,22 +160,8 @@ cd.data.countdownBackgroundPic && typeof cd.data.countdownBackgroundPic === "obj
                             <ProductTagField value={data} onChange={onChange} />
                         )}
                     </SettingGroup>
-                    <SettingRow label="模块颜色风格" block>
-                        <SegmentedRadio
-                            value={data?.moduleColorStyle ?? "orange"}
-                            options={[
-                                { value: "orange", label: "番茄橙" },
-                                { value: "red", label: "中国红" },
-                                { value: "blue", label: "天空蓝" },
-                                { value: "green", label: "森林绿" },
-                                { value: "purple", label: "紫罗兰" },
-                                { value: "grey", label: "深灰色" },
-                                { value: "chocolate", label: "巧克力" },
-                                { value: "brown", label: "马鞍棕" }
-                            ]}
-                            onChange={(v) => applyColorStyle(String(v))}
-                        />
-                    </SettingRow>
+                    </>
+                <>
                     <SettingGroup title="模块标题设置">
                         <TextField {...mt} field="title" label="模块大标题" placeholder="请输入标题内容" />
                         <TextField {...mt} field="subTitle" label="模块小标题" placeholder="请输入标题内容" />
@@ -186,7 +170,7 @@ cd.data.countdownBackgroundPic && typeof cd.data.countdownBackgroundPic === "obj
                             <PicLinkField value={mt.data.titleLink ?? null} onChange={(v) => mt.onChange({ titleLink: v })} />
                         </SettingRow>
                     </SettingGroup>
-                    <SettingGroup title="参数设置">
+                    <SettingGroup title="活动与展示">
                         <RadioRowField
                             {...cd}
                             field="showCountdown"
@@ -354,7 +338,10 @@ cd.data.countdownBackgroundPic && typeof cd.data.countdownBackgroundPic === "obj
                     </SettingGroup>
                 </>
                 <>
-                    <SettingGroup title="颜色设置">
+                    <SettingGroup title="活动配色">
+                        <ThemeChoices themes={MODULE_THEME} value={data.moduleColorStyle ?? "orange"} onChange={applyColorStyle} />
+                    </SettingGroup>
+                    <SettingGroup title="自定义颜色">
                         <ColorField {...mc} field="titleColor" label="模块大标题颜色" resetValue="" />
                         <ColorField {...mc} field="subTitleColor" label="模块小标题颜色" resetValue="" />
                         <ColorField {...mc} field="tipsColor" label="提示信息颜色" resetValue="" />

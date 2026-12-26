@@ -1,4 +1,4 @@
-import {useId, useState, type ReactNode} from "react";
+import {useId, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 import {useI18n} from "../../../i18n";
 import {settingsTabIcon as tabIcon} from "../../../components/decorate/DecSettingsPanel";
 
@@ -7,14 +7,23 @@ export function SettingsTabs({tabs, children}: {tabs: string[]; children: ReactN
     const [active, setActive] = useState(0);
     const id = useId();
 
+    const tabsRef = useRef<HTMLDivElement>(null);
+    const positions = useRef<number[]>([]);
+    useLayoutEffect(() => {
+        const panel = tabsRef.current?.closest(".dec-shell__props");
+        if (panel) panel.scrollTop = positions.current[active] ?? 0;
+    }, [active]);
+
     function select(index: number, button: HTMLButtonElement) {
+        const panel = button.closest(".dec-shell__props");
+        if (panel) positions.current[active] = panel.scrollTop;
+        if (index === active && panel) panel.scrollTop = 0;
         setActive(index);
-        button.closest(".dec-shell__props")?.scrollTo({ top: 0 });
         button.focus({ preventScroll: true });
     }
     return (
         <>
-            <div className="ad-tabs" role="tablist" aria-label={t("模块设置")}>
+            <div ref={tabsRef} className="ad-tabs" role="tablist" aria-label={t("模块设置")}>
                 {tabs.map((label, i) => {
                     const Icon = tabIcon(label);
                     const text = label.replace(/设置$/, "") || label;

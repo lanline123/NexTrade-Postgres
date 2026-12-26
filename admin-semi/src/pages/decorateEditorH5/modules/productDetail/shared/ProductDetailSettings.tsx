@@ -149,14 +149,14 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
             </SettingGroup>
 </>
 <>
-<SettingGroup title={t("区块排序与显隐")}>
+
                 <GroupListEditor
                     data={sortListData}
                     onChange={(patch) => onChange({ moduleSortList: patch.moduleSortList })}
                     field="moduleSortList"
                     canAdd={false}
                     canRemove={false}
-                    collapsible={false}
+                    title="区块排序与显隐"
                     itemTitle={(item) => item.label || item.key}
                     renderItem={(item, _index, itemProps) => (
                         <div style={{ padding: "0 12px 6px" }}>
@@ -170,7 +170,6 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
                         </div>
                     )}
                 />
-            </SettingGroup>
             <SettingGroup title={t("背景设置")}>
                 <ColorField data={data} onChange={onChange} field="backgroundColor" label={t("背景颜色")} />
                 <ColorField data={data} onChange={onChange} field="contentBackgroundColor" label={t("内容背景颜色")} />

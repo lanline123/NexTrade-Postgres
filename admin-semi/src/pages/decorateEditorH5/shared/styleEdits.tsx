@@ -11,9 +11,7 @@
 * 视觉选择器 TemplateOptions（inline SVG / 字形字母，见./templateIcon.tsx）
 * ，不再以等值文字钮承接。
 */
-import { useState} from "react";
 import { ColorPairField} from "../../../components/ColorField";
-import GroupCardHeader from "../../../components/GroupCardHeader";
 import {
 SettingRow,
 SegmentedRadio,
@@ -259,106 +257,6 @@ export function ExtensionStyleSettings({
             />
         </>
     );
-}
-
-// ---------------- 分组折叠卡列表（各模块 src/*GroupEdit.vue 的通用形态） ----------------
-
-/**
-* 折叠卡片列表壳（对齐 CategoryGroupEdit/GroupListEdit 的.demo-collapse 形态）：
-* 卡头显示「第 N 组」（原版 GroupListEdit 头为 第【N】组，编号自 index+1）、
-* 卡头「上移/下移」文字钮承接排序（原版为拖拽，同 PicList 口径）。
-* 2026-11-21 卡头行改走共享组头控件 GroupCardHeader（components/，用户指示）：
-* 删除 × 自卡片右上角外挂灰徽标（-10px）移入卡头行、列于下移右侧，颜色跟随
-* 后台主题色（themeStyle --general）；本壳只组装标题/边界/回调喂给该控件。
-* 2026-11-21 现代化（用户指示）：卡片改扁平直角 + 1px 干净边框（去圆角与重阴影），
-* 底部添加按钮改虚线整宽直角钮（+ 文案），与渠道弹窗/PicListEditor 改版同审美。
-* 数据层编辑（增删改移）由 ./GroupListEditor（分组列表编辑器）承接，本壳只管呈现。
-*/
-export function GroupCardList({
-items,
-renderItem,
-onAdd,
-onRemove,
-onMove,
-addText,
-collapsible = true,
-canRemove = true,
-canAdd = true,
-itemTitle
-}: {
-items: any[];
-renderItem: (item: any, index: number) => React.ReactNode;
-onAdd: () => void;
-onRemove: (index: number) => void;
-onMove: (index: number, delta: number) => void;
-addText: string;
-collapsible?: boolean;
-canRemove?: boolean;
-/** 是否显示底部添加钮（默认 true）；固定成员列表（如详情区块排序）传 false */
-canAdd?: boolean;
-/** 卡头标题工厂（默认「第 N 组」）；成员自带名称的列表（如区块名）传此项 */
-itemTitle?: (item: any, index: number) => string;
-}) {
-const { t} = useI18n();
-const [openIndex, setOpenIndex] = useState(0);
-const [addHover, setAddHover] = useState(false);
-return (
-<div style={{ padding: "0 10px 15px"}}>
-{items.map((item, index) => {
-const open =!collapsible || openIndex === index;
-return (
-<div
-key={index}
-style={{
-width: "100%",
-position: "relative",
-marginTop: 12,
-borderRadius: 0,
-backgroundColor: "#fff",
-border: "1px solid #e8eaed",
-boxSizing: "border-box"
-}}
->
-<GroupCardHeader
-title={itemTitle ? itemTitle(item, index) : `第${index + 1}组`}
-isFirst={index === 0}
-isLast={index === items.length - 1}
-onMove={(delta) => onMove(index, delta)}
-onRemove={canRemove ? () => onRemove(index) : undefined}
-onClick={collapsible ? () => setOpenIndex(open ? -1 : index) : undefined}
-/>
-{open? <div>{renderItem(item, index)}</div>: null}
-</div>
-);
-})}
-{canAdd ? (
-<a
-onClick={onAdd}
-onMouseEnter={() => setAddHover(true)}
-onMouseLeave={() => setAddHover(false)}
-style={{
-marginTop: 12,
-display: "flex",
-alignItems: "center",
-justifyContent: "center",
-gap: 6,
-padding: "9px 16px",
-border: `1px dashed ${addHover? "var(--semi-color-primary, #155bd4)": "#c6cbd4"}`,
-borderRadius: 0,
-background: "#fff",
-color: addHover? "var(--semi-color-primary, #155bd4)": "#1c1f23",
-fontSize: 13,
-lineHeight: "20px",
-cursor: "pointer",
-boxSizing: "border-box"
-}}
->
-<span style={{ fontSize: 15, lineHeight: 1}}>+</span>
-{t(addText)}
-</a>
-) : null}
-</div>
-);
 }
 
 // ---------------- 缓动效果（animation/Edit.vue） ----------------

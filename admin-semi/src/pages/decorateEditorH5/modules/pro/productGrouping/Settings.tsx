@@ -1,20 +1,7 @@
+import { useRef } from "react";
 import { GoodsStylePicker } from "../../../shared/ActivityFrameFields";
-/**
-* 商品分组 设置（对齐 view/admin mobilePro/productGrouping/Settings.vue）
-*
-* 页签：商品设置 / 扩展设置（商品颜色设置 + 分组标题设置 + ModuleStyle/ContentStyle
-* type="productGrouping"）。
-* 手动组 GroupListEdit 以共享 GroupListEditor 承接：主标题/副标题/查看更多链接（SelectLink
-* 文本输入写回 titleLink 同一结构）/自定义图片（bannerPic PicSelect）可编辑；组内商品
-* 走共享 ProductInfoSelect（快照式选品），可增删/更换/拖拽排序组内 productList；
-* 新建组默认值与删组下限（可删至 0 组）均按原版 GroupListEdit 口径。
-* 商品分组来源走共享 ProductGroupSelect（选分组弹窗 + 换组/拖拽排序/删除/添加，
-* 数据源 /product/productGroup/list）：组内 title/subTitle/menuTitle/productNumType/
-* productNum/bannerPic 等字段在卡内以 { data, onChange } 子协议编辑，契约不变。
-* 列表样式/字号/粗细原版为图标 radio，现走共享视觉选择器
-* 。
-* bottomMoreBtn 系列原版 Settings.vue 无编辑入口（仅 defaults + Preview 消费），故不提供。
-*/
+import ProductGroupEditor from "../../../shared/ProductGroupEditor";
+import { Boxes, Check, Hand, Layers, LayoutGrid, Tag } from "lucide-react";
 import {
 SettingGroup,
 SettingRow,
@@ -30,7 +17,7 @@ DecDivider
 import { InputNumber } from "@douyinfe/semi-ui";
 import { TemplateIconRadioField, TemplateIconRadioRowField} from "../../../shared/templateIcon";
 import { SettingsTabs, ExtensionStyleSettings, PicFillTypeField} from "../../../shared/styleEdits";
-import GroupListEditor from "../../../shared/GroupListEditor";
+
 import ProductInfoSelect from "../../../shared/ProductInfoSelect";
 import ProductGroupSelect from "../../../shared/ProductGroupSelect";
 import { cloneDeep, defaultBuyButtonStyle} from "../../../contract/sharedDefaults";
@@ -59,34 +46,31 @@ function LinkInput({ value, onChangeValue}: { value: any; onChangeValue: (v: any
 return <PicLinkField value={value?? null} onChange={(v) => onChangeValue(v)} />;
 }
 
-function ManualGroupEditor({ data, onChange}: Props) {
+function ManualGroupEditor({ data, onChange, selection }: Props & { selection: { current: number } }) {
 const { t} = useI18n();
+const groups: Patch[] = Array.isArray(data.productGroups) ? data.productGroups : [];
+const update = (productGroups: Patch[]) => onChange({ productGroups });
 return (
-<GroupListEditor
-data={data}
-onChange={onChange}
-field="productGroups"
-addText="添加一组"
-createItem={() => ({
+<ProductGroupEditor selection={selection} groups={groups} onChange={update} onAdd={() => update([...groups, {
 title: "",
 subTitle: "",
 productList: [],
 bannerPic: {},
 bannerLink: { link: { link: "", title: ""}, linkTitle: ""},
 titleLink: { link: { link: "", title: ""}, linkTitle: ""}
-})}
-renderItem={(group, _index, itemProps) => {
-const sub: Props = itemProps;
+}])}>
+{(group, index) => {
+const sub: Props = { data: group, onChange: patch => update(groups.map((item, i) => i === index ? { ...item, ...patch } : item)) };
 const linkValue = group.titleLink?.link && typeof group.titleLink.link === "object"? group.titleLink.link: typeof group.titleLink?.link === "string"? { link: group.titleLink.link, title: "" }: null;
 return (
 <>
 <TextField {...sub} field="title" label="主标题" placeholder="请输入标题内容" />
 <TextField {...sub} field="subTitle" label="副标题" placeholder="请输入标题内容" />
-<SettingRow label="查看更多链接">
+<SettingRow label="更多链接">
 <LinkInput
 value={linkValue}
 onChangeValue={(v) =>
-itemProps.onChange({
+sub.onChange({
 titleLink: {...(group.titleLink || {}), link: v}
 })
 }
@@ -96,7 +80,7 @@ titleLink: {...(group.titleLink || {}), link: v}
 <SettingRow label="选择商品" block>
 <ProductInfoSelect
 value={Array.isArray(group.productList)? group.productList: []}
-onChange={(next) => itemProps.onChange({ productList: next})}
+onChange={(next) => sub.onChange({ productList: next})}
 isMultiple
 />
 <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginTop: 8}}>{t("提示：您可以通过拖拽进行商品排序")}</div>
@@ -104,22 +88,22 @@ isMultiple
 </>
 );
 }}
-/>
+</ProductGroupEditor>
 );
 }
 
-function GroupSourceEditor({ data, onChange}: Props) {
+function GroupSourceEditor({ data, onChange, selection }: Props & { selection: { current: number } }) {
 const list: Array<Record<string, any>> = Array.isArray(data?.groupList)? data.groupList: [];
 return (
-<div style={{ padding: "0 16px 10px"}}>
+
 <ProductGroupSelect
+selection={selection}
 value={list}
 onChange={(next) => onChange({ groupList: next})}
 isMultiple
 type="productGroup"
 showCustomImage
 />
-</div>
 );
 }
 
@@ -133,11 +117,10 @@ const effBtn = following? resolveObjBuyButton(btn, global): btn;
 const sub: Props = { data: effBtn, onChange: (patch: Patch) => onChange({ buyBtnStyle: {...btn,...patch}})};
 return (
 <>
-<DecDivider />
 <RadioRowField
 {...sub}
 field="showBtn"
-label="购买按钮"
+label="显示按钮"
 options={[
 { value: 0, label: "不显示"},
 { value: 1, label: "显示"}
@@ -202,37 +185,42 @@ options={[
 );
 }
 
+const sources = [
+    { value: "products", label: "手动选择", Icon: Hand },
+    { value: "productGroup", label: "商品分组", Icon: Layers },
+    { value: "category", label: "按分类", Icon: LayoutGrid },
+    { value: "tag", label: "按标签", Icon: Tag },
+    { value: "all", label: "全部商品", Icon: Boxes }
+];
+
 export default function ProductGroupingSettings({ data, onChange }: Props) {
+    const { t } = useI18n();
+    const manualSelection = useRef(0);
+    const groupSelection = useRef(0);
     const pc = data?.productColor ?? {};
     const pcProps: Props = { data: pc, onChange: (patch: Patch) => onChange({ productColor: { ...pc, ...patch } }) };
     const gt = data?.groupTitle ?? {};
     const gtProps: Props = { data: gt, onChange: (patch: Patch) => onChange({ groupTitle: { ...gt, ...patch } }) };
 
     return (
-        <div className="h5-editor-settings-body">
+        <div className="h5-editor-settings-body pg-settings">
             <SettingsTabs tabs={["商品", "展示", "配色", "标题"]}>
                 <>
-                    <SettingGroup title="内容设置">
-                        <RadioRowField
-                            data={data}
-                            onChange={(patch: Patch) => {
-                                // 切到按标签且未选过标签时播种默认 best（与共享 ProductTagField 显示口径一致，落库显式）
-                                if (patch.productSource === "tag" && !data?.productTag) patch = { ...patch, productTag: "best" };
-                                onChange(patch);
-                            }}
-                            field="productSource"
-                            label="商品来源"
-                            options={[
-                                { value: "products", label: "手动选择" },
-                                { value: "productGroup", label: "商品分组" },
-                                { value: "category", label: "按分类" },
-                                { value: "tag", label: "按标签" },
-                                { value: "all", label: "全部商品" }
-                            ]}
-                        />
-                    </SettingGroup>
+                    <section className="ad-section pg-source">
+                        <header><h4>{t("商品来源")}</h4></header>
+                        <div role="group" aria-label={t("商品来源")}>
+                            {sources.map(({ value, label, Icon }) => {
+                                const active = (data.productSource || "products") === value;
+                                return <button type="button" key={value} aria-pressed={active}
+                                    onClick={() => onChange(value === "tag" && !data.productTag
+                                        ? { productSource: value, productTag: "best" } : { productSource: value })}>
+                                    <Icon size={16} />{t(label)}{active && <Check size={14} />}
+                                </button>;
+                            })}
+                        </div>
+                    </section>
                     {data?.productSource === "productGroup" ? (
-                        <GroupSourceEditor data={data} onChange={onChange} />
+                        <GroupSourceEditor selection={groupSelection} data={data} onChange={onChange} />
                     ) : data?.productSource === "all" || data?.productSource === "category" || data?.productSource === "tag" ? (
                         <div style={{ padding: "0 16px 10px" }}>
                             <div style={{ color: "#646a73", fontSize: 12, lineHeight: 1.6, marginBottom: 8 }}>
@@ -254,19 +242,19 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
                             ) : null}
                             <SettingRow label="商品数量">
                                 <InputNumber
-                                    value={Number(data?.productNum ?? 100)}
+                                    value={Number(data?.productNum) || 100}
                                     min={1}
                                     style={{ width: 120 }}
-                                    onChange={(v: any) => onChange({ productNum: Number(v) || 0 })}
+                                    onChange={(v: any) => onChange({ productNum: Math.max(1, Number(v) || 1) })}
                                 />
                             </SettingRow>
                         </div>
                     ) : (
-                        <ManualGroupEditor data={data} onChange={onChange} />
+                        <ManualGroupEditor selection={manualSelection} data={data} onChange={onChange} />
                     )}
                     </>
                     <>
-                    <SettingGroup title="商品参数设置">
+                    <SettingGroup title="卡片布局">
                         <SettingRow label="商品卡片样式" block>
                             <GoodsStylePicker data={data} onChange={onChange} field="productCardStyle" />
                         </SettingRow>
@@ -310,7 +298,7 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
                             ]}
                         />
                     </SettingGroup>
-                    <DecDivider />
+                    <SettingGroup title="标题与价格">
                     <RadioRowField data={data} onChange={onChange} field="showProductName" label="商品标题" options={SHOW_OPTIONS} />
                     {Number(data?.showProductName) === 1 ? (
                         <>
@@ -349,7 +337,10 @@ export default function ProductGroupingSettings({ data, onChange }: Props) {
                         </>
                     ) : null}
                     <RadioRowField data={data} onChange={onChange} field="crossedOutPrice" label="商品划线价" options={SHOW_OPTIONS} />
-                    <BuyBtnFields data={data} onChange={onChange} />
+                    </SettingGroup>
+                    <SettingGroup title="购买按钮">
+                        <BuyBtnFields data={data} onChange={onChange} />
+                    </SettingGroup>
                 </>
                 <>
                     <SettingGroup title="商品颜色设置">

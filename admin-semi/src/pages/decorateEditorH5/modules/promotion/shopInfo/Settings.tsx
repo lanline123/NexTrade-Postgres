@@ -1,18 +1,12 @@
-/**
- * 店铺信息 设置（对齐 view/admin shopInfo/Settings.vue；原版无页签、无 frame 编辑组）
- *
- * 指示器样式 style（样式一..四）→ 背景图：10 张预设缩略图网格（5 列 × 2 行，35px 高，
- * 选中边框 #155bd4，点击写 backgroundDefault=序号）+「自定义」单选（backgroundDefault=0）→
- * 自定义时出现「自定义背景图片」组：背景图片 PicSelect（customPic）。
- */
-import { SettingGroup, SettingRow, SegmentedRadio, PicSelectField, RadioRowField } from "../../../shared/settingWidgets";
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
+import { SettingGroup, PicSelectField, RadioRowField } from "../../../shared/settingWidgets";
 import { SHOP_INFO_BACKGROUNDS } from "./backgrounds";
 
 export default function ShopInfoSettings({ data, onChange }: { data: Record<string, any>; onChange: (patch: Record<string, any>) => void }) {
     const backgroundDefault = data?.backgroundDefault ?? 1;
     return (
         <div className="h5-editor-settings-body">
-            <SettingGroup>
+            <SettingGroup title="展示样式">
                 <RadioRowField
                     data={data}
                     onChange={onChange}
@@ -25,47 +19,17 @@ export default function ShopInfoSettings({ data, onChange }: { data: Record<stri
                         { value: 4, label: "样式四" }
                     ]}
                 />
-                <SettingRow label="背景图" block>
-                    <div
-                        style={{
-                            boxSizing: "border-box",
-                            width: "100%",
-                            display: "grid",
-                            gridTemplateColumns: "repeat(5, 1fr)",
-                            gridTemplateRows: "repeat(2, 1fr)",
-                            gap: "5px 10px"
-                        }}
-                    >
-                        {SHOP_INFO_BACKGROUNDS.map((img, index) => (
-                            <div
-                                key={index}
-                                onClick={() => onChange({ backgroundDefault: index + 1 })}
-                                style={{
-                                    height: 35,
-                                    border: `1px solid ${backgroundDefault === index + 1 ? "#155bd4" : "#ebedf0"}`,
-                                    background: backgroundDefault === index + 1 ? "#e0edff" : undefined,
-                                    padding: 1,
-                                    cursor: "pointer",
-                                    boxSizing: "border-box"
-                                }}
-                            >
-                                <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                            </div>
-                        ))}
-                    </div>
-                    <div style={{ marginTop: 10 }}>
-                        <SegmentedRadio value={backgroundDefault} options={[{ value: 0, label: "自定义" }]} onChange={() => onChange({ backgroundDefault: 0 })} />
-                    </div>
-                </SettingRow>
             </SettingGroup>
-            {backgroundDefault === 0 ? (
-                <>
-                    <div style={{ padding: "8px 0 0", fontSize: 14, color: "#969799", whiteSpace: "nowrap" }}>自定义背景图片</div>
-                    <SettingGroup>
-                        <PicSelectField data={data} onChange={onChange} field="customPic" label="背景图片" />
-                    </SettingGroup>
-                </>
-            ) : null}
+            <SettingGroup title="店铺背景">
+                <div className="h5-backgrounds">
+                    <ChoiceGroup label="店铺背景" tiles compact value={backgroundDefault}
+                        options={[...SHOP_INFO_BACKGROUNDS.map((image, i) => ({ image, value: i + 1, label: `背景 ${i + 1}` })),
+                        { image: "", value: 0, label: "自定义" }]}
+                        onChange={value => onChange({ backgroundDefault: value })}
+                        render={option => option.image ? <img src={option.image} alt="" /> : option.label} />
+                </div>
+                {Number(backgroundDefault) === 0 && <PicSelectField data={data} onChange={onChange} field="customPic" label="自定义背景" />}
+            </SettingGroup>
         </div>
     );
 }

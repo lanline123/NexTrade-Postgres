@@ -1,3 +1,4 @@
+import CollectionEditor from "../../../shared/CollectionEditor";
 import { FrameSettingsField } from "../../../shared/InspectorFields";
 /**
  * 新人二重礼 设置（对齐 view/admin mobilePro/newcomerCombo/Settings.vue）
@@ -8,7 +9,7 @@ import { FrameSettingsField } from "../../../shared/InspectorFields";
  * 优惠券对齐原版数据模型：条目只存 { couponId, btnText }，券面 info 不落库，
  * 由 useCouponInfoMap 按 couponId 从接口拉取（Settings 列表名、Preview 券面同源）；
  * 「添加优惠券」打开多选弹窗（语义同原版 MultiCouponSelectList：返回最终选中的完整列表，
- * 取消勾选即移除，已存在券保留原 btnText、新券默认「立即领取」）；列表可拖拽排序、hover 删除，
+ * 取消勾选即移除，已存在券保留原 btnText、新券默认「立即领取」）；列表可拖拽排序、确认删除，
  * 条目无字段编辑入口（同原版）。存量旧数据（couponId=0 + 内嵌 info）列表名以其内嵌 info 兜底展示，
  * 经弹窗重新确认后即按原版模型改写为 { couponId, btnText }。
  * 商品卖点与商品的对应对齐原版 Edit.vue 两个 watch：productIds 增删/重排时按商品 ID
@@ -32,7 +33,7 @@ import {
     DecDivider
 } from "../../../shared/settingWidgets";
 import { SettingsTabs } from "../../../shared/styleEdits";
-import AddItemButton from "../../../shared/AddItemButton";
+
 import { newcomerComboDefaults as defaults } from "./index";
 import ProductsSourceField from "../../../shared/ProductsSourceField";
 import BuyBtnFlatFollowRow from "../../../shared/BuyBtnFlatFollowRow";
@@ -117,9 +118,6 @@ function CouponListEditor({ data, onChange }: Props) {
     const [pickerRows, setPickerRows] = useState<Array<Record<string, any>>>([]);
     const [pickerKeyword, setPickerKeyword] = useState("");
     const [checkedIds, setCheckedIds] = useState<number[]>([]);
-    const dragIndexRef = useRef<number | null>(null);
-    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-
     // 与原版一致：couponId 集合变化即拉取券面 info（immediate，含首次打开）
     const idsKey = coupons
         .map((c) => Number(c.couponId) || 0)
@@ -139,20 +137,6 @@ function CouponListEditor({ data, onChange }: Props) {
 
     // 展示用 info：接口 map 优先；存量内嵌 info（旧编辑器写入）仅作显示兜底，不写回
     const displayInfo = (c: Record<string, any>) => couponInfoMap.get(Number(c.couponId)) || c.info || null;
-
-    const removeCoupon = (index: number) => {
-        const removed = coupons[index];
-        setList(coupons.filter((_, i) => i !== index));
-        if (removed?.couponId) removeCouponInfo(Number(removed.couponId));
-    };
-
-    const moveCoupon = (from: number, to: number) => {
-        if (from === to || from < 0 || to < 0 || from >= coupons.length || to >= coupons.length) return;
-        const next = [...coupons];
-        const [item] = next.splice(from, 1);
-        next.splice(to, 0, item);
-        setList(next);
-    };
 
     const openPicker = () => {
         setCheckedIds(coupons.map((c) => Number(c.couponId) || 0).filter((id) => id > 0));
@@ -197,69 +181,20 @@ function CouponListEditor({ data, onChange }: Props) {
         Number(r.couponType) === 2 ? `${r.couponDiscount ?? "-"}折` : `¥${r.couponMoney ?? "-"}${Number(r.minOrderAmount) > 0 ? `（满${r.minOrderAmount}可用）` : "（无门槛）"}`;
 
     return (
-        <div style={{ padding: "0 16px 15px" }}>
-            {coupons.map((c, index) => {
-                const info = displayInfo(c);
-                return (
-                    <div
-                        key={`${Number(c.couponId) || 0}-${index}`}
-                        onDragOver={(e) => {
-                            e.preventDefault();
-                            setDragOverIndex(index);
-                        }}
-                        onDrop={(e) => {
-                            e.preventDefault();
-                            if (dragIndexRef.current !== null) moveCoupon(dragIndexRef.current, index);
-                            dragIndexRef.current = null;
-                            setDragOverIndex(null);
-                        }}
-                        style={{
-                            position: "relative",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                            backgroundColor: "#fff",
-                            borderRadius: 2,
-                            boxShadow: "0 0 4px 0 rgba(10, 42, 97, 0.2)",
-                            padding: "10px 12px",
-                            marginTop: 12,
-                            outline: dragOverIndex === index && dragIndexRef.current !== null && dragIndexRef.current !== index ? "1px dashed #155bd4" : undefined
-                        }}
-                    >
-                        <span
-                            draggable
-                            onDragStart={() => {
-                                dragIndexRef.current = index;
-                            }}
-                            onDragEnd={() => {
-                                dragIndexRef.current = null;
-                                setDragOverIndex(null);
-                            }}
-                            title={t("拖拽排序")}
-                            style={{ flexShrink: 0, cursor: "move", display: "block", lineHeight: 0 }}
-                        >
-                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                                <line x1="2" y1="3.5" x2="12" y2="3.5" stroke="#bbb" strokeWidth="1.5" />
-                                <line x1="2" y1="7" x2="12" y2="7" stroke="#bbb" strokeWidth="1.5" />
-                                <line x1="2" y1="10.5" x2="12" y2="10.5" stroke="#bbb" strokeWidth="1.5" />
-                            </svg>
-                        </span>
-                        <span style={{ flex: 1, fontSize: 13, color: "#333", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {t("优惠券")}: {info?.couponName || (infoLoading ? t("加载中...") : t("信息缺失"))}
-                        </span>
-                        <span
-                            title={t("删除")}
-                            onClick={() => removeCoupon(index)}
-                            style={{ position: "absolute", right: -10, top: -10, color: "#fff", background: "#bbb", border: "2px solid #fff", borderRadius: 0, zIndex: 2, width: 18, height: 18, textAlign: "center", lineHeight: "16px", cursor: "pointer", fontSize: 12, boxSizing: "border-box" }}
-                        >
-                            ×
-                        </span>
-                    </div>
-                );
-            })}
-            <AddItemButton onClick={openPicker}>
-                {t("添加优惠券")}
-            </AddItemButton>
+        <div>
+            <CollectionEditor title="优惠券" groups={coupons} addText="选择优惠券" onAdd={openPicker}
+                onChange={next => {
+                    for (const coupon of coupons) {
+                        if (!next.includes(coupon)) removeCouponInfo(Number(coupon.couponId));
+                    }
+                    setList(next);
+                }}
+                itemTitle={coupon => displayInfo(coupon)?.couponName || t("优惠券") + " #" + coupon.couponId}>
+                {coupon => {
+                    const info = displayInfo(coupon);
+                    return <p className="ad-hint">{info ? pickerFace(info) : t(infoLoading ? "加载中…" : "信息缺失")}</p>;
+                }}
+            </CollectionEditor>
             <Modal title={t("选择优惠券")} visible={pickerOpen} onCancel={() => setPickerOpen(false)} onOk={confirmPicker} okText={t("确定")} cancelText={t("取消")} width={700}>
                 <Input
                     value={pickerKeyword}
@@ -500,9 +435,7 @@ export default function NewcomerComboSettings({ data, onChange, moduleIndex }: P
                         ) : null}
                     </SettingGroup>
                     {Number(data?.showSection2) === 1 ? (
-                        <SettingGroup title="优惠券列表">
-                            <CouponListEditor data={data} onChange={onChange} />
-                        </SettingGroup>
+                        <CouponListEditor data={data} onChange={onChange} />
                     ) : null}
                 </>
                 <>

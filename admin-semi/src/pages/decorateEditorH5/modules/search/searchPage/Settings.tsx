@@ -161,7 +161,7 @@ export default function Settings({ data, onChange }: Props) {
                             addText="添加手配词"
                             emptyItem={{ text: "", badge: "" }}
                             canAdd={config.guessWords.length < SEARCH_PAGE_LIMITS.guessWords}
-                            itemTitle={(item) => item.text || t("新手配词")}
+                            title="手配词" itemTitle={(item) => item.text || t("新手配词")}
                             renderItem={(_item, _index, itemProps) => (
                                 <>
                                     <TextField {...itemProps} field="text" label="手配词" placeholder="请输入手配词" />
@@ -232,7 +232,7 @@ export default function Settings({ data, onChange }: Props) {
                             emptyItem={{ title: "新榜单", source: "sale" }}
                             canAdd={config.rankTabs.length < SEARCH_PAGE_LIMITS.rankTabs}
                             canRemove={(list) => list.length > 1}
-                            itemTitle={(item) => item.title || t("榜单页签")}
+                            title="榜单页签" itemTitle={(item) => item.title || t("榜单页签")}
                             renderItem={(item, _index, itemProps) => (
                                 <>
                                     <TextField {...itemProps} field="title" label="页签标题" placeholder="请输入标题" />

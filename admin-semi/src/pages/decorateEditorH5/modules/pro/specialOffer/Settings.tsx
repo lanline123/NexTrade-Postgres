@@ -1,3 +1,4 @@
+import { ThemeChoices } from "../../../shared/ThemeChoices";
 /**
  * 天天特价 设置（对齐 view/admin mobilePro/specialOffer/Settings.vue）
  *
@@ -140,7 +141,7 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
 
     return (
         <div className="h5-editor-settings-body">
-            <SettingsTabs tabs={["商品设置", "扩展设置"]}>
+            <SettingsTabs tabs={["商品", "展示", "外观"]}>
                 <>
                     <SettingGroup title="商品设置">
                         <RadioRowField
@@ -198,26 +199,6 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                                 <ProductGroupSelect value={productGroups} onChange={(next) => onChange({ productGroups: next })} />
                             </SettingRow>
                         )}
-                        <SettingRow label="模块颜色风格" block>
-                            <RadioField
-                                data={data}
-                                onChange={(patch: Patch) => {
-                                    if (patch.moduleColorStyle) changeColorStyle(String(patch.moduleColorStyle));
-                                    else onChange(patch);
-                                }}
-                                field="moduleColorStyle"
-                                options={[
-                                    { value: "orange", label: "番茄橙" },
-                                    { value: "red", label: "中国红" },
-                                    { value: "blue", label: "天空蓝" },
-                                    { value: "green", label: "森林绿" },
-                                    { value: "purple", label: "紫罗兰" },
-                                    { value: "grey", label: "深灰色" },
-                                    { value: "chocolate", label: "巧克力" },
-                                    { value: "brown", label: "马鞍棕" }
-                                ]}
-                            />
-                        </SettingRow>
                     </SettingGroup>
                     {Number(data?.showProdcutTitles) === 1 && titlesCount > 0 ? (
                         <SettingGroup title="自定义标题/卖点">
@@ -243,6 +224,8 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                             ))}
                         </SettingGroup>
                     ) : null}
+                    </>
+                <>
                     <SettingGroup title="模块标题设置">
                         <TextField {...mtProps} field="title" label="模块大标题" placeholder="请输入标题内容" />
                         <TextField {...mtProps} field="subTitle" label="模块小标题" placeholder="请输入标题内容" />
@@ -306,7 +289,7 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                             </>
                         )}
                     </SettingGroup>
-                    <SettingGroup title="参数设置">
+                    <SettingGroup title="活动与展示">
                         <RadioRowField
                             data={data}
                             onChange={onChange}
@@ -347,7 +330,10 @@ export default function SpecialOfferSettings({ data, onChange, moduleIndex }: Pr
                     </SettingGroup>
                 </>
                 <>
-                    <SettingGroup title="颜色设置">
+                    <SettingGroup title="活动配色">
+                        <ThemeChoices themes={SPECIAL_OFFER_THEMES} value={data.moduleColorStyle ?? "orange"} onChange={changeColorStyle} />
+                    </SettingGroup>
+                    <SettingGroup title="自定义颜色">
                         <ColorField {...mcProps} field="titleColor" label="模块大标题颜色" resetValue="" />
                         <ColorField {...mcProps} field="subTitleColor" label="模块小标题颜色" resetValue="" />
                         <ColorField {...mcProps} field="countdownColor" label="倒计时颜色" resetValue="" />

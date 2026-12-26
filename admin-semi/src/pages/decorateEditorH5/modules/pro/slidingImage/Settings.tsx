@@ -1,3 +1,4 @@
+import { PictureSection } from "../../../shared/PictureSection";
 /**
  * 小图滑动 设置（对齐 view/admin mobilePro/slidingImage/Settings.vue）
  *
@@ -10,7 +11,7 @@
  * 卡片无背景「没样式」且无处可改。现 PicListEditorField 开 showColor：编辑弹窗内可逐项
  * 改背景色，新条目按默认调色板（slidingImageDefaults 四对）播种，与默认条目同形状。
  */
-import { SettingGroup, RadioRowField, RangeField, ColorField, PicListEditorField } from "../../../shared/settingWidgets";
+import { SettingGroup, RadioRowField, RangeField, ColorField } from "../../../shared/settingWidgets";
 import { SettingsTabs, ModuleStyleSettingsField, SubTitleSettingsField } from "../../../shared/styleEdits";
 import { slidingImageDefaults } from "./index";
 
@@ -24,9 +25,7 @@ export default function SlidingImageSettings({ data, onChange }: { data: Record<
         <div className="h5-editor-settings-body">
             <SettingsTabs tabs={["内容设置", "标题","扩展设置"]}>
                 <>
-<SettingGroup title="内容设置">
-                        <PicListEditorField data={data} onChange={onChange} field="picList" label="" max={20} showDesc showColor colorPalette={COLOR_PALETTE} addText="添加图片+链接" />
-                    </SettingGroup>
+<PictureSection title="滑动图片" data={data} onChange={onChange} options={{ showDesc: true, showColor: true, colorPalette: COLOR_PALETTE }} />
                     <SettingGroup title="图片样式设置">
                         <RadioRowField
                             data={data}

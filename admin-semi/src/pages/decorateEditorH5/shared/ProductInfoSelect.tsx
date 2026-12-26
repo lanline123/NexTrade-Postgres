@@ -17,12 +17,12 @@
  * 无法表达，原位保留，只能手动删除——与原版 ids 过滤 productId!==0 的行为一致。
  */
 import { useState } from "react";
-import { IconPlus } from "@douyinfe/semi-icons";
+import ProductPickGrid from "../../../components/ProductPickGrid";
 import { Toast } from "@douyinfe/semi-ui";
 import { apiGet } from "../../../api";
 import { useI18n } from "../../../i18n";
 import ProductPickerModal from "../../../components/ProductPickerModal";
-import { imageFormat, pickPic } from "./format";
+import { productImage } from "./format";
 
 export interface ProductInfoSelectProps {
     /** 商品快照数组（即模块数据中的 productList / pruductList 字段值） */
@@ -41,20 +41,12 @@ export default function ProductInfoSelect({ value, onChange, isMultiple = true, 
     const list = Array.isArray(value) ? value : [];
     const [pickerVisible, setPickerVisible] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [dragIndex, setDragIndex] = useState<number | null>(null);
-    const [overIndex, setOverIndex] = useState<number | null>(null);
-
     const selectedIds = list.filter((item) => !isDemoItem(item)).map((item) => Number(item.productId));
 
-    const removeAt = (index: number) => onChange(list.filter((_, i) => i !== index));
-
-    const reorder = (from: number, to: number) => {
-        if (from === to) return;
-        const next = [...list];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        onChange(next);
-    };
+    // 演示商品可重复使用 productId=0。网格只按位置操作，回写原始快照，避免丢失扩展字段。
+    const rows = list.map((item, index) => ({
+        ...item, productId: index + 1, picUrl: productImage(item), productName: item.productName || t("商品") + (index + 1)
+    }));
 
     /** 按原版 onAdd 口径拉取最新商品记录；失败/为空时回退弹窗带回的行 */
     const fetchSnapshots = async (ids: number[], fallbackRows: Array<Record<string, any>>): Promise<Map<number, Record<string, any>>> => {
@@ -119,106 +111,11 @@ export default function ProductInfoSelect({ value, onChange, isMultiple = true, 
 
     return (
         <div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {list.map((item, index) => {
-                    const pic = pickPic(item);
-                    return (
-                        <div
-                            key={index}
-                            style={{ width: 60, textAlign: "center", opacity: dragIndex === index ? 0.5 : 1 }}
-                            title={item.productName ?? ""}
-                            draggable
-                            onDragStart={() => setDragIndex(index)}
-                            onDragOver={(event) => {
-                                if (dragIndex === null) return;
-                                event.preventDefault();
-                                if (overIndex !== index) setOverIndex(index);
-                            }}
-                            onDrop={(event) => {
-                                event.preventDefault();
-                                if (dragIndex !== null) reorder(dragIndex, index);
-                                setDragIndex(null);
-                                setOverIndex(null);
-                            }}
-                            onDragEnd={() => {
-                                setDragIndex(null);
-                                setOverIndex(null);
-                            }}
-                        >
-                            <div
-                                style={{
-                                    position: "relative",
-                                    width: 60,
-                                    height: 60,
-                                    border: overIndex === index && dragIndex !== null && dragIndex !== index ? "1px solid #155bd4" : "1px solid #e5e5e5",
-                                    background: "#f9f9f9",
-                                    borderRadius: 2,
-                                    overflow: "visible",
-                                    cursor: "grab"
-                                }}
-                            >
-                                <div style={{ width: "100%", height: "100%", overflow: "hidden", borderRadius: 2 }}>
-                                    {pic ? <img src={imageFormat(pic)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
-                                </div>
-                                <button
-                                    type="button"
-                                    aria-label={t("删除")}
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        removeAt(index);
-                                    }}
-                                    style={{
-                                        position: "absolute",
-                                        top: -7,
-                                        right: -7,
-                                        width: 16,
-                                        height: 16,
-                                        padding: 0,
-                                        border: "none",
-                                        borderRadius: "50%",
-                                        background: "rgba(0, 0, 0, 0.55)",
-                                        color: "#fff",
-                                        fontSize: 11,
-                                        lineHeight: "16px",
-                                        textAlign: "center",
-                                        cursor: "pointer",
-                                        zIndex: 2
-                                    }}
-                                >
-                                    ×
-                                </button>
-                            </div>
-                            <div style={{ fontSize: 11, color: "#666", marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                {item.productName || `商品${index + 1}`}
-                            </div>
-                        </div>
-                    );
-                })}
-                <div style={{ width: 60, textAlign: "center" }}>
-                    <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setPickerVisible(true)}
-                        style={{
-                            width: 60,
-                            height: 60,
-                            border: "1px dashed #c8cdd4",
-                            background: "#fff",
-                            borderRadius: 2,
-                            color: "#646a73",
-                            cursor: busy ? "wait" : "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: 18
-                        }}
-                        title={t("添加商品")}
-                    >
-                        <IconPlus />
-                    </button>
-                    <div style={{ fontSize: 11, color: "#666", marginTop: 4 }}>{t("添加商品")}</div>
-                </div>
-            </div>
+            <fieldset className="h5-snapshot-products" disabled={busy} aria-busy={busy}>
+                <ProductPickGrid compact ids={rows.map(row => row.productId)} items={rows}
+                    onChange={positions => { if (!busy) onChange(positions.map(position => list[position - 1])); }}
+                    onRequestPick={() => setPickerVisible(true)} />
+            </fieldset>
             {pickerVisible && (
                 <ProductPickerModal
                     visible

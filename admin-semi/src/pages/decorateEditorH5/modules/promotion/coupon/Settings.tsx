@@ -1,3 +1,4 @@
+import { ChoiceGroup } from "../../../shared/ChoiceGroup";
 import { SettingsTabs } from "../../../shared/SettingsTabs";
 /**
  * 优惠券 设置（对齐 view/admin coupon/Settings.vue；原版无页签、无 frame 编辑组）
@@ -9,7 +10,7 @@ import { SettingsTabs } from "../../../shared/SettingsTabs";
  * 滑杆 max 30：组件边距 itemPadding / 圆角 boxRadius / 左右边距 boxPadding / 左右外间距 boxMargin / 上边距 / 下边距。
  */
 import { TextArea } from "@douyinfe/semi-ui";
-import { SettingGroup, SettingRow, SegmentedRadio, TextField, ColorField, RangeField, RadioRowField } from "../../../shared/settingWidgets";
+import { SettingGroup, SettingRow, SwitchField, TextField, ColorField, RangeField } from "../../../shared/settingWidgets";
 
 const COLOR_SWATCHES = [
     { value: 1, label: "红色", color: "#e74c2c" },
@@ -23,73 +24,46 @@ export default function CouponSettings({ data, onChange }: { data: Record<string
     const colorStyle = data?.colorStyle ?? 0;
     return (
         <div className="h5-editor-settings-body">
-<SettingsTabs tabs={["优惠券","标题","边距"]}>
-<>
-<SettingGroup><SettingRow label="优惠券颜色" block>
-                    <div style={{ display: "flex", gap: 10, padding: "2px 0" }}>
-                        {COLOR_SWATCHES.map((s) => (
-                            <button
-                                key={s.value}
-                                type="button"
-                                title={s.label}
-                                onClick={() => onChange({ colorStyle: s.value })}
-                                style={{
-                                    width: 40,
-                                    height: 28,
-                                    padding: 3,
-                                    borderRadius: 4,
-                                    cursor: "pointer",
-                                    background: "#fff",
-                                    border: colorStyle === s.value ? "1px solid var(--semi-color-primary, #155bd4)" : "1px solid #e5e5e5"
-                                }}
-                            >
-                                <span style={{ display: "block", width: "100%", height: "100%", borderRadius: 2, backgroundColor: s.color }} />
-                            </button>
-                        ))}
-                    </div>
-                </SettingRow>
-                <ColorField data={data} onChange={onChange} field="itemBackgroundColor" label="组件背景" resetValue="" />
-                </SettingGroup>
-</>
-<>
-<SettingGroup>
-                <RadioRowField
-                    data={data}
-                    onChange={onChange}
-                    field="showTitle"
-                    label="显示标题栏"
-                    options={[
-                        { value: 1, label: "显示" },
-                        { value: 0, label: "不显示" }
-                    ]}
-                />
-                {showTitle === 1 ? (
-                    <>
-                        <TextField data={data} onChange={onChange} field="title" label="标题内容" placeholder="请输入标题内容" />
-                        <SettingRow label="描述内容" block>
-                            <TextArea
-                                value={data?.desc ?? ""}
-                                maxCount={500}
-                                rows={3}
-                                placeholder="请输入描述内容, 字数不超过500"
-                                onChange={(v: string) => onChange({ desc: v.slice(0, 500) })}
-                            />
-                        </SettingRow>
-                    </>
-                ) : null}
-                </SettingGroup>
-</>
-<>
-<SettingGroup><ColorField data={data} onChange={onChange} field="backgroundColor" label="背景颜色" resetValue="#ffffff" />
-                <RangeField data={data} onChange={onChange} field="itemPadding" label="组件边距" max={30} />
-                <RangeField data={data} onChange={onChange} field="boxRadius" label="圆角" max={30} />
-                <RangeField data={data} onChange={onChange} field="boxPadding" label="左右边距" max={30} />
-                <RangeField data={data} onChange={onChange} field="boxMargin" label="左右外间距" max={30} />
-                <RangeField data={data} onChange={onChange} field="boxPaddingTop" label="上边距" max={30} />
-                <RangeField data={data} onChange={onChange} field="boxPaddingBottom" label="下边距" max={30} />
-            </SettingGroup>
-</>
-</SettingsTabs>
-</div>
+            <SettingsTabs tabs={["优惠券", "标题", "边距"]}>
+                <>
+                    <SettingGroup title="券面配色">
+                        <ChoiceGroup tiles label="优惠券颜色" options={COLOR_SWATCHES} value={colorStyle}
+                            onChange={value => onChange({ colorStyle: value })}
+                            render={option => <span className="h5-theme-sample h5-coupon-sample"
+                                style={{ backgroundColor: option.color, color: [1, 3].includes(option.value) ? "#fff" : "#26344b" }}>¥ 5</span>} />
+                        <ColorField data={data} onChange={onChange} field="itemBackgroundColor" label="组件背景" resetValue="" />
+                    </SettingGroup>
+                </>
+                <>
+                    <SettingGroup title="标题栏">
+                        <SwitchField data={data} onChange={onChange} field="showTitle" label="显示标题栏" />
+                        {Number(showTitle) === 1 ? (
+                            <>
+                                <TextField data={data} onChange={onChange} field="title" label="标题内容" placeholder="请输入标题内容" />
+                                <SettingRow label="描述内容" block>
+                                    <TextArea
+                                        value={data?.desc ?? ""}
+                                        maxCount={500}
+                                        rows={3}
+                                        placeholder="请输入描述内容, 字数不超过500"
+                                        onChange={(v: string) => onChange({ desc: v.slice(0, 500) })}
+                                    />
+                                </SettingRow>
+                            </>
+                        ) : null}
+                    </SettingGroup>
+                </>
+                <>
+                    <SettingGroup title="背景与间距"><ColorField data={data} onChange={onChange} field="backgroundColor" label="背景颜色" resetValue="#ffffff" />
+                        <RangeField data={data} onChange={onChange} field="itemPadding" label="组件边距" max={30} />
+                        <RangeField data={data} onChange={onChange} field="boxRadius" label="圆角" max={30} />
+                        <RangeField data={data} onChange={onChange} field="boxPadding" label="左右边距" max={30} />
+                        <RangeField data={data} onChange={onChange} field="boxMargin" label="左右外间距" max={30} />
+                        <RangeField data={data} onChange={onChange} field="boxPaddingTop" label="上边距" max={30} />
+                        <RangeField data={data} onChange={onChange} field="boxPaddingBottom" label="下边距" max={30} />
+                    </SettingGroup>
+                </>
+            </SettingsTabs>
+        </div>
     );
 }

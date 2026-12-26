@@ -26,7 +26,7 @@ function CategoryGroupEditor({ data, onChange }: { data: Record<string, any>; on
             data={data}
             onChange={onChange}
             field="categoryList"
-            addText="添加一组"
+            title="推荐分类" addText="添加分类"
             createItem={() => ({ title: "", link: JSON.parse(JSON.stringify(EMPTY_LINK)), titleColor: "#ffffff", backgroundColor: "#ffffff", catPic: {} })}
             renderItem={(item, _index, itemProps) => (
                 <>
@@ -51,10 +51,8 @@ export default function CategoryRecSettings({ data, onChange }: { data: Record<s
         <div className="h5-editor-settings-body">
             <SettingsTabs tabs={["导航内容", "标题","扩展设置"]}>
                 <>
-<SettingGroup title="内容设置">
-                        <CategoryGroupEditor data={data} onChange={onChange} />
-                    </SettingGroup>
-                    <SettingGroup title="参数设置">
+                    <CategoryGroupEditor data={data} onChange={onChange} />
+                    <SettingGroup title="布局与边框">
                         <AnimationSettingsField data={data} onChange={onChange} type="categoryA1" />
                         <DecDivider />
                         <RangeField data={data} onChange={onChange} field="categoryPadding" label="分类内部间距" max={10} />

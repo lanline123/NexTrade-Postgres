@@ -1,3 +1,4 @@
+import { PictureSection } from "../../../shared/PictureSection";
 /**
  * 大图滑动 设置（对齐 view/admin mobilePro/slideLargeImage/Settings.vue）
  *
@@ -7,7 +8,7 @@
  * 标题页：SlidingLargeImageTitle（moduleTitle 嵌套编辑）；
  * 扩展页：ModuleStyleEdit（无 type）+ ContentStyleEdit（type="slideLargeImage"，含纯色渐变项）。
  */
-import { SettingGroup, RadioRowField, RangeField, ColorField, PicListEditorField, SegmentedRadio, SettingRow, TextField } from "../../../shared/settingWidgets";
+import { SettingGroup, RadioRowField, RangeField, ColorField, SegmentedRadio, SettingRow, TextField } from "../../../shared/settingWidgets";
 import { SettingsTabs, ModuleStyleSettingsField, ContentStyleSettingsField, PicFillTypeField } from "../../../shared/styleEdits";
 
 type NestedProps = { data: Record<string, any>; onChange: (patch: Record<string, any>) => void };
@@ -33,9 +34,7 @@ export default function SlideLargeImageSettings({ data, onChange }: { data: Reco
         <div className="h5-editor-settings-body">
             <SettingsTabs tabs={["内容设置", "标题设置", "扩展设置"]}>
                 <>
-                    <SettingGroup title="内容设置">
-                        <PicListEditorField data={data} onChange={onChange} field="picList" label="" max={20} showDesc addText="添加图片+链接" />
-                    </SettingGroup>
+                    <PictureSection title="轮播大图" data={data} onChange={onChange} initialGrid={false} options={{ showDesc: true }} />
                     <SettingGroup title="参数设置">
                         <SettingRow label="每行显示数量" block>
                             <SegmentedRadio
