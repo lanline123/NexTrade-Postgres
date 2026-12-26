@@ -1,0 +1,69 @@
+.inbox-card {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    padding: 26rpx 24rpx;
+    background: #fff;
+    border-radius: 22rpx;
+
+    &:active {
+        background: #fafafa;
+    }
+
+    .inbox-icon {
+        width: 80rpx;
+        height: 80rpx;
+        margin: 6rpx 22rpx 0 0;
+    }
+
+    .inbox-card-main {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    .inbox-card-title {
+        font-size: 30rpx;
+        font-weight: 500;
+        line-height: 1.45;
+
+        &.is-unread {
+            font-weight: 650;
+        }
+    }
+
+    .inbox-card-content, .inbox-order-meta {
+        margin-top: 6rpx;
+        font-size: 27rpx;
+        line-height: 1.55;
+        color: #5e6570;
+    }
+
+    .inbox-collapsed {
+        .inbox-card-title, .inbox-card-content {
+            display: -webkit-box;
+            overflow: hidden;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+    }
+
+    .inbox-card-foot {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 12rpx;
+        font-size: 23rpx;
+        line-height: 34rpx;
+        color: #858b95;
+    }
+
+    .inbox-expand, .inbox-order-link {
+        padding: 12rpx 0 12rpx 20rpx;
+        margin: -12rpx 0 -12rpx auto;
+        color: var(--general);
+        font-size: 24rpx;
+    }
+}

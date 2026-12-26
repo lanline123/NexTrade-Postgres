@@ -1,253 +1,119 @@
-import { useMemo, useRef, useState } from "react";
-import { Image, Text, View } from "@tarojs/components";
-import Taro, { useDidShow, useReachBottom } from "@tarojs/taro";
+import { useRef, useState } from "react";
+import { Text, View } from "@tarojs/components";
+import Taro, { useDidShow } from "@tarojs/taro";
 
-import EmptyBox from "@/components/empty-box/EmptyBox";
-import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { getConversation, setRead } from "@/api/im/im";
+import { updateOrderMessageRead } from "@/api/user/messageLog";
 import { getUnreadCount } from "@/api/user/user";
-import { setAllMessageRead, updateOrderMessageRead } from "@/api/user/messageLog";
+import LoadingBox from "@/components/loading-box";
+import { MessageEmpty, MessageIcon, MessageLayout } from "@/components/message/MessageUI";
+import useList from "@/hooks/useList";
 import { useConfigStore } from "@/store/config";
 import { useI18nStore } from "@/store/i18n";
-import { staticResource } from "@/utils";
 import { imageFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
-import ImNav from "./src/ImNav";
-
 import "./page.scss";
 
-/**
- * 消息页面（自旧 pages/im/page.vue 逐行移植）
- * - 消息中心展示
- * - 系统通知入口 + 会话列表和未读数
- */
+interface Conversation {
+    conversationId: number;
+    lastServantId: number;
+    shopId: number;
+    shop?: { shopTitle: string; shopLogo: string };
+    lastUpdateTime?: string;
+    unreadServantMessageCount: number;
+    lastMessage?: { messageType: string; messageTypeText?: string; content?: { content?: string } }[];
+}
+
+function preview(item: Conversation) {
+    const last = item.lastMessage?.[0];
+    if (last?.messageType === "text") {
+        return last.content?.content?.replace(/<[^>]+>/g, "").trim() || t("暂无消息");
+    }
+    return last?.messageTypeText ? `[${last.messageTypeText}]` : t("暂无消息");
+}
+
+function formatTime(value = "") {
+    if (!value) return "";
+    const date = new Date(value.replace(" ", "T"));
+    if (Number.isNaN(date.getTime())) return value;
+    const today = new Date();
+    const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    if (date.toDateString() === today.toDateString()) return time;
+    today.setDate(today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return `${t("昨天")} ${time}`;
+    return value.slice(0, 10);
+}
+
 export default function ImPage() {
     usePageGuards();
-
-    // 订阅语言，切换语言时重算 t() 文案
-    const langCode = useI18nStore((s) => s.langCode);
-
+    useI18nStore((s) => s.langCode);
     const baseInfo = useConfigStore((s) => s.baseInfo);
-    const token = Taro.getStorageSync("token");
-
-    // 旧 reactive filterParams：原地维护分页字段
-    const filterParamsRef = useRef({
-        page: 1,
-        size: 15
+    const params = useRef({ page: 1, size: 15 }).current;
+    const { data, isLoading, isLoadMore, error, resetState, getList } = useList<Conversation>(getConversation, {
+        params,
+        path: { dataKey: "records" }
     });
-    const filterParams = filterParamsRef.current;
+    const [unread, setUnread] = useState({ orderMessageCount: 0, userMessageCount: 0, imMessageCount: 0 });
 
-    const [total, setTotal] = useState(0);
-    const [isLoadEnd, setIsLoadEnd] = useState(false);
-    const [msgList, setMsgList] = useState<any[]>([]);
-    const [titleText, setTitleText] = useState<string>("");
-    // 旧 systemMessages 上的 badge / dot 由未读数接口回填，这里拆成状态，等价于原地改写
-    const [unread, setUnread] = useState({ orderMessageCount: 0, userMessageCount: 0 });
+    const refresh = () => {
+        resetState();
+        void getList();
+        void getUnreadCount().then(setUnread).catch(console.error);
+    };
+    useDidShow(refresh);
 
-    // 镜像 total，供触底闭包读取（避免 React 陈旧闭包）
-    const totalRef = useRef(0);
+    // 站内信总未读数包含订单，默认列表则排除订单。
+    const shortcuts = [
+        { name: "order", title: t("订单通知"), count: unread.orderMessageCount, path: "/pages/user/ordermessage/index" },
+        { name: "notice", title: t("站内消息"), count: Math.max(0, unread.userMessageCount - unread.orderMessageCount), path: "/pages/user/messageLog/index" },
+        { name: "news", title: t("资讯中心"), count: 0, path: "/pages/article/news/list?id=bzgg" }
+    ] as const;
 
-    const systemMessages = useMemo(
-        () => [
-            {
-                title: t("订单通知"),
-                icon: "im/order-notification.png",
-                badge: unread.orderMessageCount > 999 ? 999 : unread.orderMessageCount,
-                dot: false,
-                path: "/pages/user/ordermessage/index",
-                type: 1
-            },
-            {
-                title: t("站内消息"),
-                icon: "im/in-site-message.png",
-                badge: 0,
-                dot: unread.userMessageCount > 0,
-                path: "/pages/user/messageLog/index",
-                type: 2
-            },
-            { title: t("资讯中心"), icon: "im/consult.png", badge: 0, dot: false, path: "/pages/article/news/list?id=bzgg", type: 3 }
-        ],
-        [langCode, unread]
-    );
-
-    const _getConversation = async () => {
-        try {
-            const result: any = await getConversation(filterParams);
-            setMsgList(result.records);
-            setTotal(result.total);
-            totalRef.current = result.total;
-        } catch (error: any) {
-            console.error(error);
-        } finally {
-            setIsLoadEnd(true);
+    const openShortcut = async (item: (typeof shortcuts)[number]) => {
+        if (item.name === "order" && item.count) {
+            await updateOrderMessageRead().catch(console.error);
         }
+        void Taro.navigateTo({ url: item.path });
     };
 
-    const handleLink = (item: any) => {
-        if (item.unreadServantMessageCount && item.unreadServantMessageCount > 0) {
-            void _setRead(item.shopId, item.lastServantId);
+    const openChat = (item: Conversation) => {
+        if (item.unreadServantMessageCount > 0) {
+            void setRead({ shopId: item.shopId, servantId: item.lastServantId }).catch(console.error);
         }
-        Taro.navigateTo({
-            url: `/pages/im/index?token=${token}&shopId=${item.shopId}&conversationId=${item.conversationId}`
-        });
+        void Taro.navigateTo({ url: `/pages/im/index?shopId=${item.shopId}&conversationId=${item.conversationId}` });
     };
-
-    const handleSystemClick = async (item: any) => {
-        if (item.type == 1) {
-            await updateOrderMessageRead();
-        }
-        Taro.navigateTo({
-            url: item.path
-        });
-    };
-
-    const handleReadAll = async () => {
-        try {
-            await setAllMessageRead();
-            void _getUnreadCount();
-            void _getConversation();
-        } catch (error: any) {
-            console.error(error);
-        }
-    };
-
-    const getMessagePreview = (item: any) => {
-        if (!item.lastMessage || item.lastMessage.length === 0) return "";
-        const msg = item.lastMessage[0];
-        if (msg.messageType == "text") {
-            return msg.content.content.replace(/<[^>]+>/g, "");
-        }
-        return `[${msg.messageTypeText}]`;
-    };
-
-    const isOfficial = (item: any) => {
-        return item.shopId == 0;
-    };
-
-    const formatTime = (timeStr: string) => {
-        if (!timeStr) return "";
-        const date = new Date(timeStr);
-        const now = new Date();
-        if (isNaN(date.getTime())) return timeStr;
-
-        const isToday = date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-
-        if (isToday) {
-            return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
-        } else {
-            const yesterday = new Date(now);
-            yesterday.setDate(yesterday.getDate() - 1);
-            if (date.getDate() === yesterday.getDate() && date.getMonth() === yesterday.getMonth() && date.getFullYear() === yesterday.getFullYear()) {
-                return `${t("昨天")} ${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
-            }
-            return `${date.getMonth() + 1}-${date.getDate()}`;
-        }
-    };
-
-    const _getUnreadCount = async () => {
-        const result: any = await getUnreadCount();
-        setUnread({ orderMessageCount: result.orderMessageCount, userMessageCount: result.userMessageCount });
-        setTitleText(result.imMessageCount > 0 ? `${t("消息")}(${result.imMessageCount})` : t("消息"));
-    };
-
-    const _setRead = async (shopId: number, servantId: number) => {
-        try {
-            await setRead({
-                shopId: shopId,
-                servantId: servantId
-            });
-        } catch (error: any) {
-            console.error(error);
-        }
-    };
-
-    // 旧 onShow
-    useDidShow(() => {
-        void _getUnreadCount();
-        void _getConversation();
-    });
-
-    // 旧 onReachBottom
-    useReachBottom(() => {
-        if (filterParams.page < Math.ceil(totalRef.current / filterParams.size)) {
-            filterParams.page++;
-            void _getConversation();
-        }
-    });
-
-    // total 仅用于分页判断，保持与旧 state 一致的对外可读
-    void total;
 
     return (
-        <View className="im-page-page-content">
-            <TigLayout background="#f6f6f6">
-                <ImNav title={titleText} background="#f6f6f6" borderBottom={false} onReadAll={handleReadAll} />
-                <View className="im-page-content-wrapper">
-                    <View className="im-page-card system-card">
-                        {systemMessages.map((sys, index) => (
-                            <View className="system-item" key={index} onClick={() => handleSystemClick(sys)}>
-                                <View className="icon-box">
-                                    <Image className="icon-image" src={staticResource(sys.icon)} mode="aspectFit" />
-                                    {(sys.badge > 0 || sys.dot) && (
-                                        <View className={`sys-badge ${sys.dot ? "sys-badge--dot" : ""}`}>
-                                            {!sys.dot && (sys.badge > 99 ? "99+" : sys.badge)}
-                                        </View>
-                                    )}
-                                </View>
-                                <View className="sys-content">
-                                    <Text className="sys-title">{sys.title}</Text>
-                                </View>
-                                <View className="im-page-arrow-right" />
-                            </View>
-                        ))}
+        <MessageLayout title={unread.imMessageCount > 0 ? `${t("消息")} (${unread.imMessageCount})` : t("消息")} onReadAll={refresh}>
+            <View className="inbox-shortcuts">
+                {shortcuts.map((item) => (
+                    <View className="inbox-shortcut" key={item.name} onClick={() => openShortcut(item)}>
+                        <MessageIcon name={item.name} count={item.count} />
+                        <Text>{item.title}</Text>
                     </View>
-                    <View className="im-page-card chat-card">
-                        {msgList.length > 0 &&
-                            msgList.map((item: any, index: number) => (
-                                <View className="chat-item" key={index} onClick={() => handleLink(item)}>
-                                    <View className="avatar-box">
-                                        <Image
-                                            className="im-page-avatar"
-                                            src={
-                                                item.shop
-                                                    ? staticResource(item.shop.shopLogo)
-                                                    : imageFormat(baseInfo.icoImg) || staticResource("im/default_shop.png")
-                                            }
-                                            mode="aspectFit"
-                                        />
-                                        {(item.unreadServantMessageCount || 0) > 0 && (
-                                            <View className="avatar-badge">
-                                                {item.unreadServantMessageCount > 99 ? "99+" : item.unreadServantMessageCount}
-                                            </View>
-                                        )}
-                                    </View>
-
-                                    <View className="chat-content">
-                                        <View className="top-row">
-                                            <View className="name-box">
-                                                <Text className="im-page-name">
-                                                    {item.shop ? item.shop.shopTitle : baseInfo.shopTitle || t("平台自营")}
-                                                </Text>
-                                                {isOfficial(item) && <View className="official-tag">{t("官方")}</View>}
-                                            </View>
-                                            <Text className="time">{formatTime(item.lastUpdateTime)}</Text>
-                                        </View>
-                                        <View className="bottom-row">
-                                            <Text className="msg-preview">{getMessagePreview(item)}</Text>
-                                        </View>
-                                    </View>
-                                </View>
-                            ))}
-                        {msgList.length === 0 && isLoadEnd && (
-                            <View className="empty-box">
-                                <EmptyBox mode="message" text={t("暂无消息")} />
-                            </View>
-                        )}
+                ))}
+            </View>
+            {data.map((item) => (
+                <View className="inbox-chat" key={item.conversationId} onClick={() => openChat(item)}>
+                    <MessageIcon
+                        name="chat"
+                        image={imageFormat(item.shop?.shopLogo || (item.shopId === 0 ? baseInfo.icoImg : ""))}
+                        count={item.unreadServantMessageCount}
+                    />
+                    <View className="inbox-chat-copy">
+                        <View className="inbox-chat-top">
+                            <Text className="inbox-chat-name line1">{item.shop?.shopTitle || baseInfo.shopTitle || t("平台自营")}</Text>
+                            {item.shopId === 0 && <Text className="inbox-official">{t("官方")}</Text>}
+                            <Text className="inbox-chat-time">{formatTime(item.lastUpdateTime)}</Text>
+                        </View>
+                        <View className="inbox-chat-preview line1">{preview(item)}</View>
                     </View>
                 </View>
-            </TigLayout>
-        </View>
+            ))}
+            {!isLoading && !data.length && <MessageEmpty text={t("暂无会话")} onRetry={error ? refresh : undefined} />}
+            <LoadingBox modelValue={isLoading || isLoadMore} page={params.page} length={data.length} showFirstPage />
+        </MessageLayout>
     );
 }

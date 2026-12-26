@@ -1,182 +1,60 @@
-/* 自旧 java-b2b2c-overseas-v5.8.61/view/uniapp/src/pages/user/messageLog/index.vue 迁移：样式逐行保留（去 scoped） */
-.head-tabs-box {
-    position: fixed;
-    width: 100%;
-    z-index: 88;
-    top: var(--nav-height);
+.inbox-mailbox {
+    padding-top: 108rpx;
 
-    .tabs {
-        background-color: #fff;
-        padding: 30rpx;
-
-        .tab {
-            font-size: 22rpx;
-            margin-right: 40rpx;
-            color: #666;
-        }
-
-        .active {
-            color: var(--general);
-            font-weight: bold;
-            font-size: 26rpx;
-        }
-
-        .clear-unread {
-            font-size: 26rpx;
-            color: #999;
-        }
-    }
-}
-
-.messages-list {
-    position: relative;
-    padding: 0 20rpx;
-    margin-top: 120rpx;
-
-    .move-item {
-        margin-bottom: 10rpx;
-    }
-
-    .mitem {
-        position: relative;
-        border-bottom: 1rpx solid #dfdfdf;
-        border-radius: 10rpx;
-
-        .message {
-            position: relative;
-            padding: 30rpx 20rpx;
-            background-color: #fff;
-            border-radius: 20rpx;
-
-            .user-message-log-title {
-                position: relative;
-                line-height: 46rpx;
-                color: #333;
-                font-weight: 700;
-                font-size: 32rpx;
-                display: flex;
-                align-items: flex-start;
-
-                .dot {
-                    display: inline-block;
-                    width: 10rpx;
-                    height: 10rpx;
-                    border-radius: 100rpx;
-                    background-color: var(--general);
-                    margin-right: 10rpx;
-                }
-            }
-
-            .txt {
-                color: #999;
-                line-height: 36rpx;
-                padding-top: 10rpx;
-                font-size: 24rpx;
-            }
-
-            .msglog-folded {
-                display: -webkit-box;
-                -webkit-box-orient: vertical;
-                -webkit-line-clamp: 2;
-                overflow: hidden;
-            }
-            .msglog-foot {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding-top: 16rpx;
-            }
-            .msglog-time {
-                line-height: 32rpx;
-                color: #999;
-                font-weight: 400;
-                font-size: 22rpx;
-            }
-            .msglog-fold-btn {
-                display: flex;
-                align-items: center;
-                flex-shrink: 0;
-                padding: 10rpx 0 10rpx 30rpx;
-                margin: -10rpx 0;
-                color: #666;
-                font-size: 24rpx;
-                line-height: 32rpx;
-                .msglog-fold-arrow {
-                    display: inline-block;
-                    margin-left: 4rpx;
-                    font-size: 24rpx;
-                    &.is-down {
-                        transform: rotate(180deg);
-                    }
-                }
-            }
-        }
-    }
-
-    .unread .message {
-        background-color: #f4f4f4;
-        box-shadow: 0 0 8rpx #e7e7e7;
-    }
-}
-
-.message-move-box {
-    width: 150rpx;
-    height: 100%;
-    color: #fff;
-    text-align: center;
-    vertical-align: middle;
-    display: flex;
-
-    text {
-        display: block;
-        position: absolute;
-        top: 50%;
-        margin-top: -20rpx;
-        font-size: 24rpx;
-        text-align: center;
+    .inbox-tabs {
+        display: flex;
+        position: fixed;
+        z-index: 88;
+        top: var(--nav-height);
+        left: 0;
         width: 100%;
+        background: #fff;
     }
 
-    .btn-del {
-        width: 150rpx;
-        background: var(--general);
-        display: inline-block;
-        height: 100%;
-        vertical-align: middle;
-        display: table-cell;
+    .inbox-tab {
         position: relative;
-    }
-}
+        flex: 1;
+        text-align: center;
+        font-size: 28rpx;
+        line-height: 84rpx;
+        color: #6b727d;
 
-/* ===== 样式对齐补齐（源自 Java uniapp 对应文件缺失规则）：按原版声明补回 ===== */
-.messages-list .mitem .message {
-    overflow: hidden;
-}
-.messages-list .mitem .message .user-message-log-title {
-    line-height: 46rpx;
-    align-items: flex-start;
-}
-.messages-list .mitem .message .user-message-log-title .dot {
-    flex-shrink: 0;
-    margin-top: 18rpx;
-}
-.messages-list .mitem .message .user-message-log-title .title-text {
-    flex: 1;
-    min-width: 0;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-}
-/* 空态本地样式（原 empty-box 全局样式不随本页 chunk 加载，直达时无样式） */
-.msglog-empty-box {
-    padding-top: 200rpx;
-    text-align: center;
-    .msglog-empty-pic image {
-        width: 320rpx;
-        height: 320rpx;
+        &.is-active {
+            font-weight: 600;
+            color: #20232a;
+
+            &::after {
+                position: absolute;
+                bottom: 0;
+                left: 50%;
+                width: 48rpx;
+                height: 6rpx;
+                border-radius: 6rpx;
+                background: var(--general);
+                transform: translateX(-50%);
+                content: "";
+            }
+        }
     }
-    .msglog-empty-txt {
-        color: #999;
-        font-size: 26rpx;
-        padding-top: 20rpx;
+
+    .inbox-swipe {
+        overflow: hidden;
+        border-radius: 22rpx;
+        margin-bottom: 20rpx;
+
+        .nut-swipe-right {
+            height: 100%;
+        }
+    }
+
+    .inbox-delete {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 140rpx;
+        height: 100%;
+        background: #ed4148;
+        color: #fff;
+        font-size: 28rpx;
     }
 }
