@@ -17,26 +17,20 @@
 //!   status=1「充值申请已支付」；用户不存在「用户不存在」。
 //! - `checkStatus`：同上归属校验；status>0 直接返回；否则查 paylog（orderType=1）。
 //! - `create`：type 空「未选择支付方式」；cash「请重新选择充值支付方式」；
-//!   其余本地校验后返回渠道未迁移错误。
+//!   其余按当前客户端校验后创建支付单。
 //!
 //! # 偏差
 //! - 微信付款码轮询分支（`checkStatus` 内 `wechatPayService.payPlatformStatus`）未迁移：
 //!   查到非 wechat 或非付款码场景直接返回本地 status（Java 亦是该回退）。
-//! - `create` 各渠道（微信/支付宝/云闪付……）支付单创建依赖渠道 SDK，统一返回
-//!   `MSG_CHANNEL_UNMIGRATED`。
 
 use std::sync::Arc;
 
-use nextrade_core::models::payment::pay::{
-    available_payments, CFG_USE_ALIPAY, CFG_USE_APPLE_PAY, CFG_USE_HUIFU, CFG_USE_LAKALA,
-    CFG_USE_OFFLINE, CFG_USE_PAYPAL, CFG_USE_WECHAT, CFG_USE_YABANPAY, CFG_USE_YABANPAY_ALIPAY,
-    CFG_USE_YABANPAY_WECHAT, CFG_USE_YEEPAY, CFG_USE_YUNPAY,
-};
+use nextrade_core::models::payment::pay::available_payments;
 use nextrade_core::models::payment::recharge_order::{
     format_time, recharge_status_text, withdraw_status_text, ClientRechargeListQuery,
     ClientRechargePayQuery, ClientUserRechargeOrderVO, RechargeCreatePayDTO, RechargePayUserVO,
     RechargePayVO, RechargeSettingPageQuery, RechargeSettingVO, RechargeUpdateOrderVO,
-    UserRechargeOrderPayVO, MSG_AMOUNT_INVALID, MSG_CASH_NOT_ALLOWED, MSG_CHANNEL_UNMIGRATED,
+    UserRechargeOrderPayVO, MSG_AMOUNT_INVALID, MSG_CASH_NOT_ALLOWED,
     MSG_PARAM_MISSING, MSG_PAY_METHOD_NOT_SELECTED, MSG_RECHARGE_NOT_EXIST, MSG_RECHARGE_PAID,
     MSG_USER_NOT_EXIST,
 };
@@ -210,7 +204,7 @@ impl RechargeOrderService {
     }
 
     /// `POST /api/user/rechargeOrder/pay`：充值支付信息。
-    pub async fn pay(&self, q: &ClientRechargePayQuery) -> Result<RechargePayVO> {
+    pub async fn pay(&self, q: &ClientRechargePayQuery, client_type: &str) -> Result<RechargePayVO> {
         let user_id = authenticated_user(q.user_id)?;
         let order_id = q.order_id.ok_or_else(|| Error::biz_msg(MSG_PARAM_MISSING))?;
         let order = self
@@ -230,7 +224,7 @@ impl RechargeOrderService {
             .find_user(order.user_id)
             .await?
             .ok_or_else(|| Error::biz_msg(MSG_USER_NOT_EXIST))?;
-        let payment_list = self.payment_list("h5").await?;
+        let payment_list = self.payment_list(client_type).await?;
         Ok(RechargePayVO {
             order: UserRechargeOrderPayVO {
                 status_type: recharge_status_text(order.status).to_string(),
@@ -280,8 +274,8 @@ impl RechargeOrderService {
         Ok(order.status)
     }
 
-    /// `POST /api/user/rechargeOrder/create`：创建渠道支付单（渠道 SDK 未迁移）。
-    pub async fn create(&self, dto: &RechargeCreatePayDTO) -> Result<nextrade_core::models::payment::pay::PayCreateVO> {
+    /// `POST /api/user/rechargeOrder/create`：创建渠道支付单。
+    pub async fn create(&self, dto: &RechargeCreatePayDTO, client_type: &str) -> Result<nextrade_core::models::payment::pay::PayCreateVO> {
         let user_id = authenticated_user(dto.user_id)?;
         let order_id = dto.id.ok_or_else(|| Error::biz_msg(MSG_PARAM_MISSING))?;
         let order = self
@@ -304,13 +298,12 @@ impl RechargeOrderService {
             return Err(Error::biz_msg(MSG_CASH_NOT_ALLOWED));
         }
         let configs = self.load_payment_configs().await?;
-        if !available_payments(&configs, "h5", "recharge")
+        if !available_payments(&configs, client_type, "recharge")
             .iter()
             .any(|m| m == pay_type)
         {
             return Err(Error::biz_msg(MSG_CASH_NOT_ALLOWED));
         }
-        let client_type = dto.code.as_deref().unwrap_or("h5");
         crate::payment::pay::PayService::new(self.repos.clone())
             .create_recharge_payment(order_id, user_id, order.amount, pay_type, client_type)
             .await
@@ -321,20 +314,7 @@ impl RechargeOrderService {
         self.repos
             .payment
             .pay
-            .config_values(&[
-                CFG_USE_WECHAT,
-                CFG_USE_ALIPAY,
-                CFG_USE_PAYPAL,
-                CFG_USE_APPLE_PAY,
-                CFG_USE_LAKALA,
-                CFG_USE_YABANPAY,
-                CFG_USE_YABANPAY_WECHAT,
-                CFG_USE_YABANPAY_ALIPAY,
-                CFG_USE_YUNPAY,
-                CFG_USE_HUIFU,
-                CFG_USE_YEEPAY,
-                CFG_USE_OFFLINE,
-            ])
+            .config_values(&super::pay::CONFIG_KEYS)
             .await
     }
 }

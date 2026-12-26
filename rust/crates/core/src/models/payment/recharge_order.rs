@@ -147,6 +147,7 @@ pub struct RechargeUpdateOrderVO {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ClientRechargePayQuery {
+    #[serde(alias = "id")]
     pub order_id: Option<i32>,
     pub user_id: Option<i32>,
 }
@@ -245,6 +246,14 @@ mod tests {
         assert_eq!(format_time(0), "");
         assert_eq!(limit_offset(None, None), (15, 0));
         assert_eq!(limit_offset(Some(2), Some(10)), (10, 10));
+    }
+
+    #[test]
+    fn recharge_status_accepts_both_order_id_names() {
+        for data in [r#"{"id":42}"#, r#"{"orderId":42}"#] {
+            let q: ClientRechargePayQuery = serde_json::from_str(data).unwrap();
+            assert_eq!(q.order_id, Some(42));
+        }
     }
 
     #[test]

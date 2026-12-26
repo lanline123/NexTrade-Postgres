@@ -30,6 +30,7 @@ export interface ApplePayLaunchOptions {
     /** 支付成功回调（由页面处理提示与跳转） */
     onSuccess?: () => void;
     /** 支付失败/异常回调 */
+    onCancel?: () => void;
     onFail?: (message?: string) => void;
 }
 
@@ -82,14 +83,14 @@ export const launchApplePay = (options: ApplePayLaunchOptions) => {
     }
 
     // 商户验证：先建支付单，再向后端换取 merchantSession
+    let paySn = "";
     session.onvalidatemerchant = async (event: any) => {
         try {
-            if (options.isDeposit) {
-                await createDepositPayment({ id: options.id, type: "applepay" } as any);
-            } else {
-                await creatPay({ id: options.id, type: "applepay" } as any);
-            }
-            const res: any = await applePayValidateMerchant({ id: options.id, validationURL: event.validationURL });
+            const create = options.isDeposit ? createDepositPayment : creatPay;
+            const created: any = await create({ id: options.id, type: "applepay" });
+            paySn = created?.payInfo?.applePay?.paySn;
+            if (!paySn) throw new Error(t("Apple Pay 支付流水创建失败"));
+            const res: any = await applePayValidateMerchant({ id: options.id, paySn, validationURL: event.validationURL });
             // 后端可能直接返回 merchantSession，也可能包一层
             session.completeMerchantValidation(res?.merchantSession ?? res);
         } catch (err: any) {
@@ -101,7 +102,8 @@ export const launchApplePay = (options: ApplePayLaunchOptions) => {
     // 支付授权：把 Apple token 交后端确认
     session.onpaymentauthorized = async (event: any) => {
         try {
-            await applePayConfirm({ id: options.id, token: JSON.stringify(event.payment?.token ?? event.payment) });
+            const confirmation: any = await applePayConfirm({ paySn, id: options.id, token: JSON.stringify(event.payment?.token ?? event.payment) });
+            if (confirmation?.status !== "success") throw new Error(confirmation?.message || t("请在订单中确认支付结果"));
             session.completePayment(AP.STATUS_SUCCESS);
             options.onSuccess?.();
         } catch (err: any) {
@@ -111,7 +113,7 @@ export const launchApplePay = (options: ApplePayLaunchOptions) => {
     };
 
     // 用户取消：静默，不报错，允许重试
-    session.oncancel = () => {};
+    session.oncancel = () => options.onCancel?.();
 
     try {
         session.begin();

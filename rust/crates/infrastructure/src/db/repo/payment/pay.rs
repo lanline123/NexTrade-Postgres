@@ -79,10 +79,21 @@ impl PayRepository {
             .collect())
     }
 
+    pub async fn available_balance(&self, user_id: i32) -> Result<Decimal> {
+        let balance: Option<Decimal> = sqlx::query_scalar(
+            r#"SELECT balance FROM "user" WHERE user_id = $1"#,
+        )
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(balance.unwrap_or_default().max(Decimal::ZERO))
+    }
+
     /// 按主键查订单摘要。
     pub async fn find_order_by_id(&self, order_id: i32) -> Result<Option<PayOrderRow>> {
         sqlx::query_as::<_, PayOrderRow>(
-            "SELECT order_id, order_sn, user_id, total_amount, paid_amount, unpaid_amount, balance, pay_status, order_status, pay_type_id, is_presale, presale_type, order_type, parent_order_id, add_time, shipping_type_name FROM \"order\" WHERE order_id = $1 LIMIT 1",
+            "SELECT order_id, order_sn, user_id, total_amount, paid_amount, unpaid_amount, balance, pay_status::int, order_status::int, pay_type_id::int, is_presale::int, presale_type::int, order_type::int, parent_order_id, add_time, COALESCE(shipping_type_name, '') AS shipping_type_name FROM \"order\" WHERE order_id = $1 LIMIT 1",
         )
         .bind(order_id)
         .fetch_optional(&self.pool)
@@ -97,7 +108,7 @@ impl PayRepository {
         user_id: i32,
     ) -> Result<Vec<PayOrderRow>> {
         sqlx::query_as::<_, PayOrderRow>(
-            "SELECT order_id, order_sn, user_id, total_amount, paid_amount, unpaid_amount, balance, pay_status, order_status, pay_type_id, is_presale, presale_type, order_type, parent_order_id, add_time, shipping_type_name FROM \"order\" WHERE parent_order_id = $1 AND user_id = $2",
+            "SELECT order_id, order_sn, user_id, total_amount, paid_amount, unpaid_amount, balance, pay_status::int, order_status::int, pay_type_id::int, is_presale::int, presale_type::int, order_type::int, parent_order_id, add_time, COALESCE(shipping_type_name, '') AS shipping_type_name FROM \"order\" WHERE parent_order_id = $1 AND user_id = $2",
         )
         .bind(parent_order_id)
         .bind(user_id)
@@ -113,7 +124,7 @@ impl PayRepository {
         order_type: i32,
     ) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT paylog_id, pay_sn, pay_name, order_id, order_sn, order_amount, order_type, pay_amount, pay_status, pay_code, profit_sharing_channel, add_time, transaction_id, notify_data, refund_amount, token_code FROM paylog WHERE order_id = $1 AND order_type = $2 AND pay_status = $3 ORDER BY paylog_id DESC LIMIT 1",
+            super::paylog::paylog_sql!(" WHERE order_id = $1 AND order_type = $2 AND pay_status = $3 ORDER BY paylog_id DESC LIMIT 1"),
         )
         .bind(order_id)
         .bind(order_type)
@@ -126,7 +137,7 @@ impl PayRepository {
     /// 按主键查支付日志（`checkStatus` 的 paylogId 分支）。
     pub async fn find_paylog_by_id(&self, paylog_id: i32) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT paylog_id, pay_sn, pay_name, order_id, order_sn, order_amount, order_type, pay_amount, pay_status, pay_code, profit_sharing_channel, add_time, transaction_id, notify_data, refund_amount, token_code FROM paylog WHERE paylog_id = $1 LIMIT 1",
+            super::paylog::paylog_sql!(" WHERE paylog_id = $1 LIMIT 1"),
         )
         .bind(paylog_id)
         .fetch_optional(&self.pool)
@@ -137,7 +148,7 @@ impl PayRepository {
     /// 按订单查预售信息。
     pub async fn find_presale_by_order_id(&self, order_id: i32) -> Result<Option<OrderPresale>> {
         sqlx::query_as::<_, OrderPresale>(
-            "SELECT presale_order_id, order_id, order_sn, product_id, sale_mode, deposit_amount, final_payment_amount, deposit_paid_time, final_payment_start_time, final_payment_paid_time, presale_status, delivery_days, delivery_date, create_time, update_time FROM order_presale WHERE order_id = $1 LIMIT 1",
+            "SELECT presale_order_id, order_id, order_sn, product_id, sale_mode::int, deposit_amount, final_payment_amount, deposit_paid_time, final_payment_start_time, final_payment_paid_time, presale_status::int, delivery_days::int, delivery_date, create_time, update_time FROM order_presale WHERE order_id = $1 LIMIT 1",
         )
         .bind(order_id)
         .fetch_optional(&self.pool)
@@ -275,7 +286,7 @@ impl PayRepository {
         let affected = sqlx::query(
             "UPDATE \"order\"
              SET paid_amount = paid_amount + $1,
-                 unpaid_amount = GREATEST(total_amount - paid_amount, 0),
+                 unpaid_amount = GREATEST(total_amount - paid_amount - $1, 0),
                  pay_time = $2
              WHERE order_id = $3",
         )

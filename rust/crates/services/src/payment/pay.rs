@@ -12,10 +12,7 @@
 //!   预售定金/尾款口径、预约信息。
 //! - `checkStatus`：订单 `pay_status` 优先 + 最后一笔 paylog 口径。
 //!
-//! # 未迁移（渠道 SDK）
-//!
-//! - `create` / `createDepositPayment`：完成用户/订单归属/已支付校验后返回
-//!   [`MSG_CHANNEL_UNMIGRATED`]，**不创建 paylog、不伪造支付参数**。
+//! - `create` / `createDepositPayment`：校验订单并按终端与渠道创建支付单。
 //! - `checkStatus` 的微信付款码轮询分支（`PayConstants.CODE_PAY_CODE`）依赖微信
 //!   支付查询 SDK：未迁移，直接返回本地口径。
 //!
@@ -41,7 +38,7 @@ use nextrade_infrastructure::db::repo::payment::pay::{PayOrderRow, PayRepository
 use nextrade_infrastructure::db::Repositories;
 
 /// 本域涉及的全部配置键（一次查询）。
-const CONFIG_KEYS: [&str; 44] = [
+pub(super) const CONFIG_KEYS: [&str; 44] = [
     nextrade_core::models::payment::pay::CFG_USE_WECHAT,
     nextrade_core::models::payment::pay::CFG_USE_ALIPAY,
     nextrade_core::models::payment::pay::CFG_USE_PAYPAL,
@@ -163,9 +160,18 @@ impl PayService {
                 }
                 order_sn = order.order_sn.clone();
                 let mut vo = to_order_vo(&order);
-                if let Some(user) = self.repos.member.user.find_by_id(user_id).await? {
-                    vo.balance_amount = user.available_balance();
+                if order.is_presale == 1 && order.presale_type == Some(2) {
+                    let ps = self.repo().find_presale_by_order_id(id).await?
+                        .ok_or_else(|| Error::biz(1001, "预售订单信息不存在"))?;
+                    vo.presale_info = Some(serde_json::json!({
+                        "saleMode": ps.sale_mode, "presaleStatus": ps.presale_status,
+                        "depositAmount": ps.deposit_amount, "finalPaymentAmount": ps.final_payment_amount
+                    }));
+                    if ps.presale_status == 0 {
+                        vo.unpaid_amount = ps.deposit_amount;
+                    }
                 }
+                vo.balance_amount = self.repo().available_balance(user_id).await?;
                 // 线下认款状态下发：支付页据此显示「认款详情 / 修改申请 / 付款完成」
                 if let Some(claim) = self
                     .repos
@@ -312,9 +318,10 @@ impl PayService {
         }
         // —— 新聚合通道（易支付/码支付/当面付）轮询兜底：查渠道状态，已付则走统一链置已付 ——
         let latest: Option<(String, String, i32, rust_decimal::Decimal)> = sqlx::query_as(
-            "SELECT pay_sn, pay_code, pay_status, pay_amount FROM paylog WHERE order_id = $1 ORDER BY paylog_id DESC LIMIT 1",
+            "SELECT pay_sn, pay_code, pay_status::int, pay_amount FROM paylog WHERE order_id = $1 AND order_type = $2 ORDER BY paylog_id DESC LIMIT 1",
         )
         .bind(order_id)
+        .bind(nextrade_core::models::payment::paylog::PayOrderType::Product as i32)
         .fetch_optional(&self.repos.pool)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
@@ -405,11 +412,12 @@ impl PayService {
 
     // ————————————————————— create / createDepositPayment —————————————————————
 
-    /// 支付订单创建（Java `create`）：本地校验后返回渠道未迁移错误。
+    /// 支付订单创建（Java `create`）：校验后按支付方式创建流水并返回调起参数。
     pub async fn create(
         &self,
         q: &PayCreateQuery,
         user_id: Option<i32>,
+        client_type: &str,
     ) -> Result<PayCreateVO> {
         self.validate_create_target(q, user_id).await?;
         let user_id = require_user(user_id)?;
@@ -470,7 +478,6 @@ impl PayService {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?
                     .ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(
                     &order,
                     "wechat",
@@ -498,7 +505,6 @@ impl PayService {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?
                     .ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(
                     &order,
                     "alipay",
@@ -526,7 +532,6 @@ impl PayService {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?
                     .ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(
                     &order,
                     "paypal",
@@ -574,7 +579,6 @@ impl PayService {
             "stripe" => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, "stripe", &format!("Stripe-订单{}", order.order_sn)).await?;
                 let pay_info = self.stripe_create(&order, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
@@ -582,7 +586,6 @@ impl PayService {
             "xendit" => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, "xendit", &format!("Xendit-订单{}", order.order_sn)).await?;
                 let pay_info = self.xendit_create(&order, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
@@ -590,7 +593,6 @@ impl PayService {
             "antom" => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, "antom", &format!("Antom-订单{}", order.order_sn)).await?;
                 let pay_info = self.antom_create(&order, user_id, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
@@ -598,7 +600,6 @@ impl PayService {
             other if crate::payment::aggpay::is_new_pay_type(other) => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, other, &format!("{}-订单{}", pay_method_name(other), order.order_sn)).await?;
                 let pay_info = self.agg_create(&order, other, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
@@ -606,7 +607,6 @@ impl PayService {
             other if crate::payment::huifu::is_huifu_pay_code(other) => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, other, &format!("{other}-订单{}", order.order_sn)).await?;
                 let pay_info = crate::payment::huifu::HuifuService::new(self.repos.clone()).create(&order, other, client_type, user_id, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
@@ -614,7 +614,6 @@ impl PayService {
             other if crate::payment::lakala::is_lakala_pay_code(other) => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, other, &format!("{other}-订单{}", order.order_sn)).await?;
                 let pay_info = self.lakala_create(&order, other, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
@@ -622,15 +621,13 @@ impl PayService {
             other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, other, &format!("{other}-订单{}", order.order_sn)).await?;
                 let pay_info = self.yabandpay_create(&order, other, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
             }
-            other if matches!(other, "yeepay" | "yunpay") => {
+            other if gateway_family(other).is_some() => {
                 let order_id = q.id.unwrap_or(0);
                 let order = self.repo().find_order_by_id(order_id).await?.ok_or_else(|| Error::biz(500, MSG_ORDER_NOT_FOUND))?;
-                let client_type = q.code.as_deref().unwrap_or("pc");
                 let pay_sn = self.create_pending_paylog(&order, other, &format!("{other}-订单{}", order.order_sn)).await?;
                 let pay_info = self.generic_channel_create(&order, other, client_type, &pay_sn).await?;
                 return Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(order.unpaid_amount), pay_info: Some(pay_info), code: None });
@@ -819,7 +816,7 @@ impl PayService {
                 if url.is_empty() {
                     return Err(Error::biz(1001, "微信支付响应缺少 h5_url"));
                 }
-                Ok(serde_json::json!({"paySn": pay_sn, "payType": "wechat", "h5Url": url}))
+                Ok(serde_json::json!({"paySn": pay_sn, "payType": "wechat", "h5Url": url, "url": url}))
             }
             "wechat" | "wechatMini" | "miniProgram" => {
                 let prepay = v.get("prepay_id").and_then(|x| x.as_str()).unwrap_or_default();
@@ -849,7 +846,7 @@ impl PayService {
                 let pay_sign = wechat_sign(private_key, &sign_msg)?;
                 Ok(serde_json::json!({
                     "paySn": pay_sn, "payType": "wechat", "appId": cfg.app_id,
-                    "partnerId": cfg.mchid, "prepayId": prepay, "packageValue": "Sign=WXPay",
+                    "partnerId": cfg.mchid, "prepayId": prepay, "packageValue": "Sign=WXPay", "package": "Sign=WXPay",
                     "nonceStr": n, "timeStamp": ts, "sign": pay_sign
                 }))
             }
@@ -1344,7 +1341,7 @@ impl PayService {
             other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => {
                 self.yabandpay_refund(paylog, refund_sn, refund_amount).await
             }
-            other if matches!(other, "yeepay" | "yunpay") => {
+            other if gateway_family(other).is_some() => {
                 self.generic_channel_refund(other, pay_sn, refund_sn, refund_amount).await
             }
             other => Err(Error::biz(500, format!("该支付方式暂不支持退款：{other}"))),
@@ -1745,7 +1742,7 @@ impl PayService {
             other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => {
                 self.yabandpay_create(&order, other, client_type, &pay_sn).await?
             }
-            other if matches!(other, "yeepay" | "yunpay") => {
+            other if gateway_family(other).is_some() => {
                 self.generic_channel_create(&order, other, client_type, &pay_sn).await?
             }
             _ => return Err(Error::biz_msg(MSG_CHANNEL_UNMIGRATED)),
@@ -2190,6 +2187,8 @@ impl PayService {
         client_type: &str,
         pay_sn: &str,
     ) -> Result<serde_json::Value> {
+        let method = pay_code;
+        let pay_code = gateway_family(method).ok_or_else(|| Error::biz_msg(MSG_CHANNEL_UNMIGRATED))?;
         let url = match self.config_value(&format!("{pay_code}GatewayUrl")).await? {
             Some(v) => v,
             None => self
@@ -2211,6 +2210,7 @@ impl PayService {
         let mut req = serde_json::json!({
             "paySn": pay_sn,
             "channel": pay_code,
+            "payType": method,
             "amount": order.unpaid_amount.to_string(),
             "currency": currency,
             "subject": format!("NexTrade Order {}", order.order_sn),
@@ -2270,7 +2270,7 @@ impl PayService {
                 .execute(&self.repos.pool)
                 .await;
         }
-        Ok(serde_json::json!({"url": pay_url, "payType": pay_code}))
+        Ok(serde_json::json!({"url": pay_url, "paySn": pay_sn, "payType": method}))
     }
 
     /// 额外支付渠道的通用网关退款适配器。
@@ -2281,6 +2281,8 @@ impl PayService {
         refund_sn: &str,
         amount: rust_decimal::Decimal,
     ) -> Result<String> {
+        let method = pay_code;
+        let pay_code = gateway_family(method).ok_or_else(|| Error::biz_msg(MSG_CHANNEL_UNMIGRATED))?;
         let url = match self.config_value(&format!("{pay_code}RefundUrl")).await? {
             Some(v) => v,
             None => match self.config_value(&format!("{pay_code}GatewayUrl")).await? {
@@ -2293,6 +2295,7 @@ impl PayService {
             "paySn": pay_sn,
             "refundSn": refund_sn,
             "channel": pay_code,
+            "payType": method,
             "amount": amount.to_string()
         });
         let client = reqwest::Client::builder()
@@ -2358,6 +2361,7 @@ impl PayService {
         &self,
         q: &PayCreateQuery,
         user_id: Option<i32>,
+        client_type: &str,
     ) -> Result<PayCreateVO> {
         self.validate_create_target(q, user_id).await?;
         let order_id = q.id.unwrap_or(0);
@@ -2367,7 +2371,7 @@ impl PayService {
             return Err(Error::biz(1001, "订单不是定金预售订单"));
         }
         let presale: Option<(Option<rust_decimal::Decimal>, i32)> = sqlx::query_as(
-            "SELECT deposit_amount,presale_status FROM order_presale WHERE order_id=$1 LIMIT 1",
+            "SELECT deposit_amount,presale_status::int FROM order_presale WHERE order_id=$1 LIMIT 1",
         ).bind(order_id).fetch_optional(&self.repos.pool).await
             .map_err(|e| Error::Database(e.to_string()))?;
         let (deposit, status) = presale.ok_or_else(|| Error::biz(1001, "预售订单信息不存在"))?;
@@ -2378,7 +2382,6 @@ impl PayService {
         if pay_type.is_empty() || pay_type == "cash" {
             return Err(Error::biz(1001, "该支付方式不支持定金支付"));
         }
-        let client_type = q.code.as_deref().unwrap_or("pc");
         let mut pseudo = order.clone();
         pseudo.unpaid_amount = deposit;
         pseudo.total_amount = deposit;
@@ -2386,6 +2389,7 @@ impl PayService {
         let configs = crate::payment::channels::load_channel_configs(&self.repos).await?;
         let uid = user_id.unwrap_or(order.user_id);
         let pay_info = match pay_type {
+            "applepay" => serde_json::json!({"applePay": {"paySn": pay_sn}}),
             "wechat" => { if !configs.wechat.is_configured() { return Err(Error::biz(1001, "微信支付未配置")); } self.wechat_create(&pseudo, &configs.wechat, client_type, uid, &pay_sn).await? }
             "alipay" | "ali" => { if !configs.alipay.is_configured() { return Err(Error::biz(1001, "支付宝未配置")); } self.alipay_create(&pseudo, &configs.alipay, client_type, &pay_sn).await? }
             "paypal" => { if !configs.paypal.is_configured() { return Err(Error::biz(1001, "PayPal 未配置")); } self.paypal_create(&pseudo, &configs.paypal, client_type, &pay_sn).await? }
@@ -2396,7 +2400,7 @@ impl PayService {
             other if crate::payment::huifu::is_huifu_pay_code(other) => crate::payment::huifu::HuifuService::new(self.repos.clone()).create(&pseudo, other, client_type, uid, &pay_sn).await?,
             other if crate::payment::lakala::is_lakala_pay_code(other) => self.lakala_create(&pseudo, other, client_type, &pay_sn).await?,
             other if crate::payment::yabandpay::is_yabandpay_pay_code(other) => self.yabandpay_create(&pseudo, other, client_type, &pay_sn).await?,
-            other if matches!(other, "yeepay" | "yunpay") => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
+            other if gateway_family(other).is_some() => self.generic_channel_create(&pseudo, other, client_type, &pay_sn).await?,
             _ => return Err(Error::biz(1001, "该支付方式暂不支持定金支付")),
         };
         Ok(PayCreateVO { order_id: Some(order.order_id), order_sn: Some(order.order_sn.clone()), order_amount: Some(deposit), pay_info: Some(pay_info), code: None })
@@ -2423,8 +2427,20 @@ impl PayService {
         if order.pay_status == PAY_STATUS_PAID {
             return Err(Error::biz(500, MSG_ORDER_ALREADY_PAID));
         }
-        let _ = (&q.r#type, &q.code);
+        use nextrade_core::models::trade::user_order::{ORDER_STATUS_CANCELLED, ORDER_STATUS_INVALID};
+        if matches!(order.order_status, ORDER_STATUS_CANCELLED | ORDER_STATUS_INVALID) {
+            return Err(Error::biz(1001, "订单已取消或失效"));
+        }
         Ok(())
+    }
+}
+
+/// 子渠道保留在支付流水中，网关配置和回调使用主渠道名。
+fn gateway_family(code: &str) -> Option<&'static str> {
+    match code {
+        "yeepay" | "yeepayAlipay" | "yeepayWechat" => Some("yeepay"),
+        "yunpay" | "yunpayAlipay" | "yunpayWechat" | "yunpayYunshanfu" => Some("yunpay"),
+        _ => None,
     }
 }
 
@@ -2465,6 +2481,7 @@ fn to_order_vo(order: &PayOrderRow) -> PayOrderVO {
         order_status: order.order_status,
         is_presale: order.is_presale,
         presale_type: order.presale_type,
+        presale_info: None,
         pay_type_id: order.pay_type_id,
         add_time: format_cst(order.add_time),
         shipping_type_name: Some(order.shipping_type_name.clone()).filter(|s| !s.is_empty()),
@@ -2509,6 +2526,16 @@ fn copy_paylog(target: &mut PaylogVO, paylog: Option<&Paylog>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gateway_subchannels_use_family_configuration() {
+        for family in ["yunpay", "yeepay"] {
+            for suffix in ["", "Wechat", "Alipay"] {
+                assert_eq!(gateway_family(&format!("{family}{suffix}")), Some(family));
+            }
+        }
+        assert_eq!(gateway_family("wechat"), None);
+    }
 
     #[test]
     fn format_cst_matches_java_handel_time() {

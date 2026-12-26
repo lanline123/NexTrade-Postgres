@@ -11,7 +11,7 @@ import type { Order, OfflinePaymentList } from "@/types/order/pay";
 import { useConfigStore } from "@/store/config";
 import { useUserStore } from "@/store/user";
 import { redirect, isOverseas } from "@/utils";
-import { openExternalPaymentUrl, usesPaymentCodeUrl } from "@/utils/payment";
+import { openExternalPaymentUrl, cashierAction } from "@/utils/payment";
 import { launchApplePay } from "@/utils/applePay";
 import { t } from "@/utils/i18n";
 import { isOfflineVoucherRequired } from "@/utils/orderPayment";
@@ -36,7 +36,7 @@ declare const WeixinJSBridge: any;
 type TData = {
     id: number;
     type: string;
-    code?: number;
+    code?: string;
 };
 
 export default function Pay() {
@@ -288,66 +288,18 @@ export default function Pay() {
                 }
                 if (result) {
                     let launched = false;
-                    // 支付宝（含汇付支付宝 huifuAlipay、拉卡拉支付宝 lakalaAlipay，复用现有 alipay 通道）
-                    if (
-                        paymentType === "alipay" ||
-                        paymentType === "huifuAlipay" ||
-                        paymentType === "lakalaAlipay" ||
-                        paymentType === "yeepayAlipay"
-                    ) {
-                        if (XClientType === "h5") {
-                            alipay(result.payInfo.html);
-                            launched = true;
-                        }
-                        if (XClientType === "app") {
-                            appPay(result.payInfo);
-                            launched = true;
-                        }
-                    }
-                    // 微信（含汇付微信 huifuWechat、拉卡拉微信 lakalaWechat，复用现有 wechat 通道；拉卡拉微信 H5 走聚合收银台 url）
-                    if (paymentType === "wechat" || paymentType === "yunpayWechat" || paymentType === "huifuWechat" || paymentType === "lakalaWechat" || paymentType === "yeepayWechat") {
-                        if (XClientType === "h5") {
-                            window.open(result.payInfo.url, "_blank");
-                            launched = true;
-                        }
-                        if (XClientType === "miniProgram") {
-                            miniProgramPay(result.payInfo);
-                            launched = true;
-                        }
-                        if (XClientType === "wechat") {
-                            onBridgeReady(result.payInfo);
-                            launched = true;
-                        }
-                        if (XClientType === "app") {
-                            appPay(result.payInfo);
-                            launched = true;
-                        }
-                    }
-
-                    // 易支付/码支付（我方新增）：payInfo.url 为网关收银台地址，外部打开后轮询
-                    const urlPayTypes = [
-                        "yabanpayWechat",
-                        "yabanpayAlipay",
-                        "paypal",
-                        "epayAlipay",
-                        "epayWechat",
-                        "epayQq",
-                        "codepayAlipay",
-                        "codepayWechat",
-                        "codepayQq"
-                    ];
-                    if (isOverseas()) {
-                        urlPayTypes.push("stripe", "antom", "xendit");
-                    }
-                    const useCodeUrl = usesPaymentCodeUrl(paymentType);
-                    if (urlPayTypes.includes(paymentType) || useCodeUrl) {
-                        const externalUrl = useCodeUrl ? result.payInfo?.codeUrl : result.payInfo?.url;
-                        launched = openExternalPaymentUrl(externalUrl, {
-                            clientType: XClientType,
-                            onFail: () => {
-                                settlePayment(() => Taro.showToast({ title: t("无法打开支付页面"), icon: "none" }));
-                            }
-                        });
+                    const action = cashierAction(paymentType, XClientType, result.payInfo, isOverseas());
+                    switch (action?.kind) {
+                        case "form": alipay(result.payInfo.html); launched = true; break;
+                        case "mini": miniProgramPay(result.payInfo); launched = true; break;
+                        case "bridge": onBridgeReady(result.payInfo); launched = true; break;
+                        case "app": appPay(result.payInfo); launched = true; break;
+                        case "url":
+                            launched = openExternalPaymentUrl(action.url, {
+                                clientType: XClientType,
+                                onFail: () => settlePayment(() => Taro.showToast({ title: t("无法打开支付页面"), icon: "none" }))
+                            });
+                            break;
                     }
 
                     if (launched) {
@@ -428,7 +380,7 @@ export default function Pay() {
         });
     };
 
-    const __creatPay = async (code?: number) => {
+    const __creatPay = async (code?: string) => {
         let result;
         try {
             const data: TData = {
@@ -451,7 +403,7 @@ export default function Pay() {
         }
     };
 
-    const __creatRechargePay = async (code?: number) => {
+    const __creatRechargePay = async (code?: string) => {
         let result;
         try {
             const data: TData = {
@@ -568,7 +520,7 @@ export default function Pay() {
      */
     const appPay = (payInfo: any) => {
         // 微信App支付独立结构
-        if (paymentType === "wechat" || paymentType === "huifuWechat" || paymentType === "lakalaWechat" || paymentType === "yeepayWechat") {
+        if (paymentType === "wechat" || paymentType.endsWith("Wechat")) {
             Taro.requestPayment({
                 provider: "wxpay",
                 orderInfo: {

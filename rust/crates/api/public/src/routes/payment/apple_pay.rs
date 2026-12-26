@@ -111,13 +111,8 @@ async fn validate_merchant(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
     Json(body): Json<Value>,
-) -> ApiResult<()> {
-    state
-        .payment
-        .apple_pay
-        .validate_merchant(user_id(auth), &body)
-        .await?;
-    ok(())
+) -> ApiResult<Value> {
+    ok(state.payment.apple_pay.validate_merchant(user_id(auth), &body).await?)
 }
 
 /// `POST /api/order/pay/applepay/confirm`：支付确认。
@@ -125,9 +120,8 @@ async fn confirm(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
     Json(body): Json<Value>,
-) -> ApiResult<()> {
-    state.payment.apple_pay.confirm(user_id(auth), &body).await?;
-    ok(())
+) -> ApiResult<Value> {
+    ok(state.payment.apple_pay.confirm(user_id(auth), &body).await?)
 }
 
 /// `POST /api/order/pay/applepay/confirmByPaymentMethod`：按支付方式确认。
@@ -135,13 +129,8 @@ async fn confirm_by_payment_method(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
     Json(body): Json<Value>,
-) -> ApiResult<()> {
-    state
-        .payment
-        .apple_pay
-        .confirm_by_payment_method(user_id(auth), &body)
-        .await?;
-    ok(())
+) -> ApiResult<Value> {
+    ok(state.payment.apple_pay.confirm_by_payment_method(user_id(auth), &body).await?)
 }
 
 /// `POST /api/order/pay/notify/ums`：银联商务异步通知。

@@ -4058,7 +4058,7 @@ mod tests {
     /// `refundable_amount` 无申请上下文，必须传 0。
     #[test]
     fn audit_recheck_excludes_self_from_occupied() {
-        let src = include_str!("refund_apply.rs");
+        let src = include_str!("refund_apply.rs").replace("\r\n", "\n");
         let a = src.find("pub async fn audit").expect("audit 应存在");
         let tail = &src[a..];
         let end = tail

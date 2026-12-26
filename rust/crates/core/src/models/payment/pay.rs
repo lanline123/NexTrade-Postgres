@@ -233,7 +233,7 @@ pub fn available_payments(
     if enabled(configs, CFG_USE_STRIPE) {
         list.push("stripe".into());
     }
-    if enabled(configs, CFG_USE_APPLE_PAY)
+    if kind != "recharge" && enabled(configs, CFG_USE_APPLE_PAY)
         && (client_type == "h5" || client_type == "pc")
         && apple_pay_config_complete(configs)
     {
@@ -438,6 +438,7 @@ pub struct PayOrderVO {
     pub order_status: i32,
     pub is_presale: i32,
     pub presale_type: Option<i32>,
+    pub presale_info: Option<serde_json::Value>,
     pub pay_type_id: i32,
     /// 下单时间（Java `TigUtils.handelTime` 格式化串，H5 支付页直接展示）
     pub add_time: String,
@@ -653,6 +654,7 @@ mod tests {
             (CFG_APPLE_PROCESSING_KEY, "1"),
         ]);
         assert!(available_payments(&configs, "pc", "checkout").contains(&"applepay".to_string()));
+        assert!(!available_payments(&configs, "pc", "recharge").contains(&"applepay".to_string()));
         assert!(
             !available_payments(&configs, "wechat", "checkout").contains(&"applepay".to_string())
         );

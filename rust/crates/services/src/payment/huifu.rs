@@ -888,6 +888,16 @@ fn build_pay_info(wallet: &str, client_type: &str, pay_sn: &str, pay_code: &str,
         out["codeUrl"] = json!(if qr_code.is_empty() { pay_info_str } else { qr_code });
         return out;
     }
+    // 汇付 H5 有时只返回 qr_code 或 pay_info 中的跳转地址，不能当 HTML 提交。
+    if client_type == "h5" {
+        if let Some(url) = [qr_code, pay_info_str].into_iter()
+            .map(str::trim).find(|s| s.starts_with("https://"))
+        {
+            out["url"] = json!(url);
+            out["codeUrl"] = json!(url);
+            return out;
+        }
+    }
     if wallet == "alipay" {
         out["provider"] = json!("alipay");
         out["html"] = json!(pay_info_str);
@@ -2111,4 +2121,14 @@ tWo8p/NVLqvzTYiOzL+yMW+CQj5T9bGSOp3esUzditqdI7WBdOo=
         assert!(!is_huifu_pay_code("lakala"));
         assert!(!is_huifu_pay_code("huifuProfitSharing"));
     }
+    #[test]
+    fn h5_cashier_accepts_qr_or_pay_info_url() {
+        let url = "https://pay.example/checkout";
+        for (wallet, data) in [("alipay", json!({"qr_code":url})), ("wechat", json!({"pay_info":url}))] {
+            let info = build_pay_info(wallet, "h5", "PS", "huifu", &data);
+            assert_eq!(info["url"], url);
+            assert!(info.get("html").is_none());
+        }
+    }
+
 }

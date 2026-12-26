@@ -14,7 +14,7 @@
 //!   重构移动代码时这些断言会第一时间失败，而不是静默失守。
 //! - 需要真实数据库的用例以 `NEXTTRADE_TEST_DATABASE_URL` 为显式
 //!   开关：未设置时打印 `[skip]` 后返回（不失败、不污染 CI）；
-//!   设置后仍连不上/建单失败时同样跳过并说明原因。切勿把该变量
+//!   设置后连接或建单失败会直接报错。切勿把该变量
 //!   指向生产库——用例会在库里写入支付流水行。
 
 use std::collections::BTreeMap;
@@ -728,7 +728,7 @@ fn mark_paid_updates_only_unpaid_rows() {
 
 // —————————————————————————————— 数据库用例（需 NEXTTRADE_TEST_DATABASE_URL） ——————————————————————————————
 
-/// 连接测试库；未设置变量或连不上时返回 None（调用方跳过）。
+/// 仅未设置测试库变量时跳过。连接和建单失败必须暴露。
 async fn test_pool() -> Option<sqlx::PgPool> {
     let url = std::env::var("NEXTTRADE_TEST_DATABASE_URL").ok()?;
     let conn = tokio::time::timeout(
@@ -738,8 +738,8 @@ async fn test_pool() -> Option<sqlx::PgPool> {
             .connect(&url),
     )
     .await
-    .ok()?
-    .ok()?;
+    .expect("连接支付测试库超时")
+    .expect("无法连接支付测试库");
     Some(conn)
 }
 
@@ -754,7 +754,7 @@ fn unique_sn(prefix: &str) -> String {
 fn test_order(order_id: i32) -> PaylogOrderRef {
     PaylogOrderRef {
         order_id,
-        order_sn: format!("TEST-ORDER-{order_id}"),
+        order_sn: unique_sn("TEST-ORDER-"),
         total_amount: dec("100.00"),
         unpaid_amount: dec("100.00"),
         presale_type: None,
@@ -800,7 +800,8 @@ async fn duplicate_callback_second_mark_is_noop() {
     };
     let svc = PaylogService::new(Arc::new(Repositories::new(pool)));
     let pay_sn = unique_sn("CB");
-    let created = match svc
+    let tx_id = unique_sn("TX-DUP-1");
+    let created = svc
         .create_or_reuse(
             Some(pay_sn.as_str()),
             &test_order(900_001),
@@ -809,28 +810,21 @@ async fn duplicate_callback_second_mark_is_noop() {
             None,
             None,
         )
-        .await
-    {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("[skip] 创建支付单失败（测试库结构/种子未就绪）: {e}");
-            return;
-        }
-    };
+        .await.expect("创建测试支付单失败");
     assert_eq!(created.pay_sn, pay_sn);
     let first = svc
-        .mark_paid_by_pay_sn(&pay_sn, "TX-DUP-1", "{}")
+        .mark_paid_by_pay_sn(&pay_sn, &tx_id, "{}")
         .await
         .expect("首次标记应成功");
     assert_eq!(first, 1, "首次回调应更新 1 行");
     let second = svc
-        .mark_paid_by_pay_sn(&pay_sn, "TX-DUP-1", "{}")
+        .mark_paid_by_pay_sn(&pay_sn, &tx_id, "{}")
         .await
         .expect("重复回调不应报错");
     assert_eq!(second, 0, "重复回调不得再次更新已支付流水");
     // 已支付流水再走按 ID 标记也应返回 false（不再重复入账）。
     let again = svc
-        .mark_paid(created.paylog_id, "TX-DUP-1", dec("100.00"), "{}")
+        .mark_paid(created.paylog_id, &tx_id, dec("100.00"), "{}")
         .await
         .expect("mark_paid 不应报错");
     assert!(!again, "已支付流水再次 mark_paid 应返回 false");
@@ -865,7 +859,8 @@ async fn cancel_vs_payment_race_callback_side_skeleton() {
     };
     let svc = PaylogService::new(Arc::new(Repositories::new(pool)));
     let pay_sn = unique_sn("RACE");
-    let created = match svc
+    let tx_id = unique_sn("TX-RACE-1");
+    let created = svc
         .create_or_reuse(
             Some(pay_sn.as_str()),
             &test_order(900_004),
@@ -874,20 +869,75 @@ async fn cancel_vs_payment_race_callback_side_skeleton() {
             None,
             None,
         )
-        .await
-    {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("[skip] 创建支付单失败（测试库结构/种子未就绪）: {e}");
-            return;
-        }
-    };
+        .await.expect("创建测试支付单失败");
     let (a, b) = tokio::join!(
-        svc.mark_paid_by_pay_sn(&pay_sn, "TX-RACE-1", "{}"),
-        svc.mark_paid_by_pay_sn(&pay_sn, "TX-RACE-1", "{}"),
+        svc.mark_paid_by_pay_sn(&pay_sn, &tx_id, "{}"),
+        svc.mark_paid_by_pay_sn(&pay_sn, &tx_id, "{}"),
     );
     let a = a.expect("并发回调 A 不应报错");
     let b = b.expect("并发回调 B 不应报错");
     assert_eq!(a + b, 1, "两路并发回调合计只能更新 1 行");
     let _ = created;
+}
+
+/// 基线库中状态字段为 smallint。只用单连接临时表，测试结束后自动释放。
+#[tokio::test]
+async fn pg_cashier_reads_and_isolates_product_recharge_and_deposit() {
+    let Ok(url) = std::env::var("NEXTTRADE_TEST_DATABASE_URL") else {
+        eprintln!("[skip] NEXTTRADE_TEST_DATABASE_URL 未设置");
+        return;
+    };
+    let pool = sqlx::postgres::PgPoolOptions::new().max_connections(1)
+        .connect(&url).await.expect("连接支付测试库");
+    for table in ["order", "order_presale", "paylog", "user_recharge_order", "config"] {
+        sqlx::query(&format!(r#"CREATE TEMP TABLE "{table}" (LIKE public."{table}" INCLUDING ALL)"#))
+            .execute(&pool).await.unwrap();
+    }
+    sqlx::raw_sql(r#"
+        CREATE TEMP TABLE "user" (user_id integer, username text, nickname text, mobile text, balance numeric);
+        INSERT INTO "user" VALUES (9, 'buyer', NULL, '', 15);
+        CREATE TEMP TABLE offline_payment_claim (claim_id integer, order_id integer);
+        INSERT INTO config (biz_code, biz_val, is_del) VALUES
+            ('useWechat', '1', 0), ('useAlipay', '1', 0), ('useStripe', '1', 0);
+        INSERT INTO "order" (order_id, order_sn, user_id, total_amount, unpaid_amount,
+            address, region_ids, region_names, order_extension, is_presale, presale_type)
+            VALUES (81, 'P81', 9, 100, 100, '', '[]', '[]', '{}', 1, 2);
+        INSERT INTO order_presale (order_id, order_sn, product_id, sale_mode, deposit_amount)
+            VALUES (81, 'P81', 1, 2, 20);
+        INSERT INTO user_recharge_order (order_id, user_id, amount, status) VALUES (81, 9, 60, 0);
+        INSERT INTO paylog (pay_sn, order_id, order_type, order_amount, pay_status, notify_data)
+            VALUES ('P81', 81, 0, 20, 0, ''), ('R81', 81, 1, 60, 1, '');
+    "#).execute(&pool).await.unwrap();
+    let repos = Arc::new(Repositories::new(pool));
+    let pay = &repos.payment.pay;
+    let logs = &repos.payment.paylog;
+    let service = nextrade_services::payment::pay::PayService::new(repos.clone());
+    let q = nextrade_core::models::payment::pay::CheckStatusQuery { id: Some(81), paylog_id: None };
+    assert_eq!(service.check_status(&q, Some(9)).await.unwrap(), 0);
+    assert_eq!(logs.find_latest_by_pay_sn("R81").await.unwrap().unwrap().order_type, 1);
+    assert_eq!(repos.payment.recharge_order.find_recharge(81, 9).await.unwrap().unwrap().status, 0);
+    use nextrade_core::models::payment::pay::{PayCreateQuery, PayIndexQuery};
+    use nextrade_core::models::payment::recharge_order::ClientRechargePayQuery;
+    let index = service.index(&PayIndexQuery { id: Some(81) }, Some(9), "pc").await.unwrap();
+    let summary = index.order.unwrap();
+    assert_eq!(summary.unpaid_amount, dec("20"));
+    assert_eq!(summary.balance_amount, dec("15"));
+    assert_eq!(summary.presale_info.unwrap()["saleMode"], 2);
+    let recharge = nextrade_services::payment::recharge_order::RechargeOrderService::new(repos.clone());
+    let rq = ClientRechargePayQuery { user_id: Some(9), order_id: Some(81) };
+    let view = recharge.pay(&rq, "miniProgram").await.unwrap();
+    assert_eq!(view.payment_list, vec!["wechat", "stripe"]);
+    let create = PayCreateQuery { id: Some(81), r#type: Some("applepay".into()), code: None };
+    let deposit = service.create_deposit_payment(&create, Some(9), "h5").await.unwrap();
+    let info = deposit.pay_info.unwrap();
+    let sn = info["applePay"]["paySn"].as_str().unwrap();
+    let log = repos.payment.apple_pay.find_paylog_by_pay_sn(sn).await.unwrap().unwrap();
+    assert_eq!(log.pay_amount, dec("20"));
+    assert_eq!(log.pay_code, "applepay");
+    let ps = pay.find_presale_by_order_id(81).await.unwrap().unwrap();
+    pay.settle_presale_deposit(81, ps.deposit_amount).await.unwrap();
+    let order = pay.find_order_by_id(81).await.unwrap().unwrap();
+    assert_eq!((order.paid_amount, order.unpaid_amount), (dec("20"), dec("80")));
+    assert_eq!(logs.mark_order_paylogs_paid(81).await.unwrap(), 2);
+    assert_eq!(service.check_status(&q, Some(9)).await.unwrap(), 1);
 }

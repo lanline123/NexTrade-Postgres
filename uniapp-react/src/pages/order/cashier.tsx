@@ -9,6 +9,7 @@ import { orderPayInfo, rechargeOrderPay } from "@/api/order/pay";
 import type { Order } from "@/types/order/pay";
 import { usePayment, PAYMENT_TEXT_MAP } from "@/hooks/usePayment";
 import { isOverseas, staticResource, redirect } from "@/utils";
+import { canUseApplePay, launchApplePay } from "@/utils/applePay";
 import { getShellBridge } from "@/utils/nativeBridge";
 import { t } from "@/utils/i18n";
 
@@ -42,7 +43,7 @@ export default function Cashier() {
 
     const [loading, setLoading] = useState(false);
     const [order, setOrder] = useState<Order>();
-    const [paymentList, setPaymentList] = useState<string[]>([]);
+    const [displayPaymentList, setDisplayPaymentList] = useState<string[]>([]);
     const [paymentType, setPaymentType] = useState("");
     const [paymentDisabled, setPaymentDisabled] = useState(false);
     const [presaleInfo, setPresaleInfo] = useState<any>(null);
@@ -56,16 +57,6 @@ export default function Cashier() {
      * 其余（订单详情/列表/充值）通过 navigateTo 进入，放弃后返回上一页
      */
     const entryFromRef = useRef("");
-
-    // 跨境支付渠道仅在跨境运行环境展示，避免普通版误显示或选择。
-    const displayPaymentList = useMemo(
-        () =>
-            (paymentList || []).filter((channel) => {
-                if (channel === "stripe" || channel === "antom" || channel === "xendit") return isOverseas();
-                return true;
-            }),
-        [paymentList]
-    );
 
     const getCachedPaymentType = (id: number): string => {
         const cache = Taro.getStorageSync(PAYMENT_SELECTION_CACHE_KEY) as PaymentSelectionCache | undefined;
@@ -94,10 +85,16 @@ export default function Cashier() {
         }
     };
 
-    const resolvePaymentType = (id: number) => {
+    const resolvePaymentType = (id: number, channels: string[]) => {
+        const available = channels.filter((channel) => {
+            if (["stripe", "antom", "xendit"].includes(channel)) return isOverseas();
+            if (channel === "applepay") return !isRechargeRef.current && canUseApplePay();
+            return true;
+        });
+        setDisplayPaymentList(available);
         // 缓存可能是用户进入收银台后重新选择的渠道，应优先于入口 URL 中的初始渠道
         const preferredPaymentType = getCachedPaymentType(id) || initialPaymentTypeRef.current;
-        const next = displayPaymentList.includes(preferredPaymentType) ? preferredPaymentType : displayPaymentList[0] || "";
+        const next = available.includes(preferredPaymentType) ? preferredPaymentType : available[0] || "";
         setPaymentType(next);
         cachePaymentTypeWith(next);
     };
@@ -167,19 +164,19 @@ export default function Cashier() {
         }
     };
 
-    const startCountdown = () => {
+    const startCountdown = (current: Order) => {
         stopCountdown();
         setRemainSeconds(0);
         setPayExpired(false);
 
         // 充值订单后端没有截止时间，不在前端伪造 30 分钟有效期。
-        const endTsFromServer = parseTime(order?.payEndTime);
+        const endTsFromServer = parseTime(current?.payEndTime);
         if (!endTsFromServer) return;
-        const serverNow = parseTime(order?.serverTime);
+        const serverNow = parseTime(current?.serverTime);
         const endTs = serverNow ? Date.now() + Math.max(0, endTsFromServer - serverNow) : endTsFromServer;
         countdownEndRef.current = endTs;
         tickCountdown();
-        countdownTimerRef.current = setInterval(tickCountdown, 1000);
+        if (endTs > Date.now()) countdownTimerRef.current = setInterval(tickCountdown, 1000);
     };
 
     const stopCountdown = () => {
@@ -225,10 +222,9 @@ export default function Cashier() {
         try {
             const result = await orderPayInfo(id);
             setOrder(result.order);
-            setPaymentList(result.paymentList || []);
             orderIdRef.current = result.order.orderId;
             setPresaleInfo(result.order.presaleInfo ?? null);
-            resolvePaymentType(result.order.orderId);
+            resolvePaymentType(result.order.orderId, result.paymentList || []);
             setWillSendPoints((result as any).willSendPoints ?? result.order?.willSendPoints ?? 0);
             setMemberDiscountAmount((result as any).memberDiscountAmount ?? result.order?.memberDiscountAmount ?? 0);
 
@@ -248,7 +244,7 @@ export default function Cashier() {
                 return;
             }
 
-            startCountdown();
+            startCountdown(result.order);
         } catch (error: any) {
             Taro.showToast({ title: error.message, duration: 1500, icon: "none" });
             setTimeout(() => {
@@ -268,10 +264,9 @@ export default function Cashier() {
         try {
             const result = await rechargeOrderPay({ orderId: id });
             setOrder(result.order);
-            setPaymentList(result.paymentList || []);
             orderIdRef.current = result.order.orderId;
-            resolvePaymentType(result.order.orderId);
-            startCountdown();
+            resolvePaymentType(result.order.orderId, result.paymentList || []);
+            startCountdown(result.order);
         } catch (error: any) {
             Taro.showToast({ title: error.message, duration: 1500, icon: "none" });
             setTimeout(() => {
@@ -285,7 +280,7 @@ export default function Cashier() {
     const selectChannel = (channel: string) => {
         if (paymentDisabled) return;
         setPaymentType(channel);
-        cachePaymentType();
+        cachePaymentTypeWith(channel);
     };
 
     /**
@@ -306,6 +301,24 @@ export default function Cashier() {
         setPaymentDisabled(true);
         try {
             const saleModeQuery = presaleInfo?.saleMode === 2 ? "&saleMode=1" : "";
+            if (paymentType === "applepay") {
+                launchApplePay({
+                    id: orderIdRef.current,
+                    isDeposit: presaleInfo?.saleMode === 2 && presaleInfo?.presaleStatus !== 1,
+                    amount: order?.unpaidAmount ?? 0,
+                    label: order?.orderSn || "Apple Pay",
+                    onSuccess: () => {
+                        clearCachedPaymentType();
+                        redirect({ url: `/pages/order/payStatus?id=${orderIdRef.current}${saleModeQuery}`, mode: "redirectTo" });
+                    },
+                    onCancel: () => setPaymentDisabled(false),
+                    onFail: (msg) => {
+                        setPaymentDisabled(false);
+                        Taro.showToast({ title: msg || t("支付失败"), icon: "none" });
+                    }
+                });
+                return;
+            }
             const started = await startPay({
                 orderId: orderIdRef.current,
                 paymentType: paymentType,

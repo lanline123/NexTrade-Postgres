@@ -10,7 +10,15 @@ use sqlx::PgPool;
 
 use nextrade_core::entities::finance::{UserRechargeOrder, UserWithdrawApply};
 use nextrade_core::entities::promotion::RechargeSetting;
-use nextrade_core::entities::user::User;
+use super::user_recharge_order::RECHARGE_SELECT;
+
+#[derive(sqlx::FromRow)]
+pub struct RechargeUser {
+    pub user_id: i32,
+    pub username: String,
+    pub nickname: Option<String>,
+    pub mobile: String,
+}
 use nextrade_core::{Error, Result};
 
 #[derive(Clone)]
@@ -90,9 +98,7 @@ impl RechargeOrderRepository {
         user_id: i32,
         status: Option<i32>,
     ) -> Result<Vec<UserRechargeOrder>> {
-        let mut sql = String::from(
-            "SELECT * FROM user_recharge_order WHERE user_id = $1 AND status <> -1",
-        );
+        let mut sql = format!("{RECHARGE_SELECT} WHERE user_id = $1 AND status <> -1");
         if status.is_some() {
             sql.push_str(" AND status = ?");
         }
@@ -139,7 +145,7 @@ impl RechargeOrderRepository {
         user_id: i32,
     ) -> Result<Option<UserRechargeOrder>> {
         sqlx::query_as::<_, UserRechargeOrder>(
-            "SELECT * FROM user_recharge_order WHERE order_id = $1 AND user_id = $2 LIMIT 1",
+            &format!("{RECHARGE_SELECT} WHERE order_id = $1 AND user_id = $2 LIMIT 1"),
         )
         .bind(order_id)
         .bind(user_id)
@@ -148,8 +154,8 @@ impl RechargeOrderRepository {
         .map_err(map_err)
     }
 
-    pub async fn find_user(&self, user_id: i32) -> Result<Option<User>> {
-        sqlx::query_as::<_, User>("SELECT * FROM \"user\" WHERE user_id = $1 LIMIT 1")
+    pub async fn find_user(&self, user_id: i32) -> Result<Option<RechargeUser>> {
+        sqlx::query_as::<_, RechargeUser>("SELECT user_id, username, nickname, mobile FROM \"user\" WHERE user_id = $1 LIMIT 1")
             .bind(user_id)
             .fetch_optional(&self.pool)
             .await

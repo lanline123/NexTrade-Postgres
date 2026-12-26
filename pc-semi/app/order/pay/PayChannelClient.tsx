@@ -13,8 +13,7 @@
  * - 页眉页脚：源码只有 CommonHeader + CommonLoginHeader(showLogin=false) + CommonPageFooter，
  *   无额外文案；此前自造的「欢迎来到收银台 / 安全支付 · 请核对订单信息」顶栏与
  *   「© 万物新生 · 支付中心 / 如遇支付问题…」页脚已整段摘除（收银台核对报告差异 8）
- * - 金额：源码 yunpay.vue / yabanpay.vue 顶部金额绑 totalAmount，其余渠道页绑
- *   unpaidAmount（收银台核对报告差异 5）
+ * - 金额优先显示本次应付金额（含定金或尾款）
  * - 二维码：源码 qrcode-vue size=500 渲染、CSS 显示 300px（差异 6）；右侧示意图
  *   按源码恢复原版图（yunpay 按 type 换 weixin/zfb/yunshanfu 图 270px，
  *   yabanpay 同规则，wechat/huifu/lakala/yeepay 为 phone-bg 330×420，差异 7；
@@ -57,8 +56,8 @@ function brandPayType(brand: Brand, query: URLSearchParams): string {
   const type = (query.get('type') || '').toLowerCase();
   const payCode = (query.get('payCode') || '').trim();
   if (brand === 'alipay' || brand === 'wechat' || brand === 'paypal' || brand === 'stripe') return brand;
-  if (brand === 'yabanpay') return `yabanpay_${type === 'alipay' ? 'alipay' : 'wechat'}`;
-  if (brand === 'yunpay') return `yunpay_${type === 'alipay' ? 'alipay' : type === 'yunshanfu' ? 'yunshanfu' : 'wechat'}`;
+  if (brand === 'yabanpay') return type === 'alipay' ? 'yabanpayAlipay' : 'yabanpayWechat';
+  if (brand === 'yunpay') return type === 'alipay' ? 'yunpayAlipay' : type === 'yunshanfu' ? 'yunpayYunshanfu' : 'yunpayWechat';
   if (brand === 'alipayf2f') return payCode || 'alipayF2f';
   if (payCode) return payCode;
   return `${brand}${type === 'alipay' ? 'Alipay' : 'Wechat'}`;
@@ -230,7 +229,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
       window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
       return;
     }
-    const saleMode = query.get('type') === 'saleMode';
+    const saleMode = query.get('type') === 'saleMode' || query.get('saleMode') === '1';
     const payType = brandPayType(brand, query);
     setIsAlipay(payType.toLowerCase().includes('alipay'));
 
@@ -368,8 +367,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
         <div className="pc-channel-message">
           订单提交成功，请尽快付款！订单号：{order.orderSn || '-'}
         </div>
-        {/* 源码 yunpay.vue:10 / yabanpay.vue:10 顶部金额绑 totalAmount；其余渠道页绑 unpaidAmount */}
-        <div className="pc-channel-message">{t('应付金额：')}<PayFormatPrice value={brand === 'yunpay' || brand === 'yabanpay' ? order.totalAmount : (order.unpaidAmount ?? order.orderAmount)} />
+        <div className="pc-channel-message">{t('应付金额：')}<PayFormatPrice value={order.unpaidAmount ?? order.orderAmount ?? order.totalAmount} />
         </div>
         <Card className="pc-channel-card">
           <h1 className="pc-channel-title">{brand === 'yunpay' ? channelTitle : brandLabel}</h1>

@@ -129,7 +129,7 @@ export const createDepositPayment = (params: creatPayParams) => {
  * @param data 包含订单 id 与 Apple 下发的 validationURL
  * @returns 商户会话对象，用于 completeMerchantValidation
  */
-export const applePayValidateMerchant = (data: { id: number; validationURL: string }) => {
+export const applePayValidateMerchant = (data: { id: number; paySn: string; validationURL: string }) => {
     return request({
         url: "order/pay/applepay/validateMerchant",
         method: "post",
@@ -142,7 +142,7 @@ export const applePayValidateMerchant = (data: { id: number; validationURL: stri
  * @param data 包含订单 id 与 Apple 返回的支付 token（序列化后的 payment.token）
  * @returns 后端处理结果
  */
-export const applePayConfirm = (data: { id: number; token: string }) => {
+export const applePayConfirm = (data: { id: number; paySn: string; token: string }) => {
     return request({
         url: "order/pay/applepay/confirm",
         method: "post",

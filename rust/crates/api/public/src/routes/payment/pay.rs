@@ -120,7 +120,7 @@ async fn optional_auth(
 }
 
 /// 客户端类型头 `X-Client-Type`（Java `HeaderUtils.getClientType`）。
-fn client_type(req_headers: &axum::http::HeaderMap) -> String {
+pub(super) fn client_type(req_headers: &axum::http::HeaderMap) -> String {
     let raw = req_headers
         .get("x-client-type")
         .and_then(|v| v.to_str().ok())
@@ -132,6 +132,20 @@ fn client_type(req_headers: &axum::http::HeaderMap) -> String {
         "wechat" => "wechat".to_string(),
         "miniprogram" => "miniProgram".to_string(),
         other => other.to_string(),
+    }
+}
+
+// Java HeaderUtils.getClientType() 决定支付终端。code 可能是微信临时登录码。
+pub(super) fn payment_client(headers: &axum::http::HeaderMap, code: Option<&str>, fallback: &'static str) -> &'static str {
+    let header = client_type(headers);
+    let raw = if header.is_empty() { code.unwrap_or_default() } else { &header };
+    match raw.to_ascii_lowercase().as_str() {
+        "pc" => "pc",
+        "h5" | "wechath5" => "h5",
+        "wechat" => "wechat",
+        "miniprogram" | "wechatmini" => "miniProgram",
+        "app" | "wechatapp" | "android" | "ios" => "app",
+        _ => fallback,
     }
 }
 
@@ -183,20 +197,24 @@ async fn check_status(
 async fn create(
     State(state): State<PublicState>,
     Extension(user): Extension<OptionalUser>,
+    headers: axum::http::HeaderMap,
     Query(q): Query<PayCreateQuery>,
 ) -> ApiResult<PayCreateVO> {
-    ok(state.payment.pay.create(&q, user_id(&user)).await?)
+    let client = payment_client(&headers, q.code.as_deref(), "pc");
+    ok(state.payment.pay.create(&q, user_id(&user), client).await?)
 }
 
 async fn create_deposit_payment(
     State(state): State<PublicState>,
     Extension(user): Extension<OptionalUser>,
+    headers: axum::http::HeaderMap,
     Query(q): Query<PayCreateQuery>,
 ) -> ApiResult<PayCreateVO> {
+    let client = payment_client(&headers, q.code.as_deref(), "pc");
     ok(state
         .payment
         .pay
-        .create_deposit_payment(&q, user_id(&user))
+        .create_deposit_payment(&q, user_id(&user), client)
         .await?)
 }
 
@@ -243,6 +261,17 @@ mod tests {
         assert_eq!(paths.len(), ROUTE_TABLE.len());
         for (m, p) in paths {
             assert!(ROUTE_TABLE.iter().any(|(mm, pp, _)| *mm == m && *pp == p));
+        }
+    }
+
+    #[test]
+    fn payment_client_uses_header_before_login_code() {
+        let mut h = axum::http::HeaderMap::new();
+        assert_eq!(payment_client(&h, Some("login-token"), "h5"), "h5");
+        assert_eq!(payment_client(&h, Some("pc"), "h5"), "pc");
+        for (raw, expected) in [("miniProgram", "miniProgram"), ("WECHAT", "wechat"), ("ios", "app"), ("h5", "h5")] {
+            h.insert("x-client-type", raw.parse().unwrap());
+            assert_eq!(payment_client(&h, Some("login-token"), "pc"), expected);
         }
     }
 

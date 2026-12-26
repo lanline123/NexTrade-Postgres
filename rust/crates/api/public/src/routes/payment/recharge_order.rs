@@ -36,6 +36,8 @@ use nextrade_security::web::{ok, ApiResult, AppError, AuthUser};
 use nextrade_security::JwtService;
 
 use crate::PublicState;
+use super::pay::payment_client;
+use nextrade_core::models::payment::pay::PayCreateVO;
 
 /// 本域 7 条路由（`/api` 前缀之后的路径 + 原 Java 方法名）。
 const ROUTE_TABLE: [(&str, &str, &str); 7] = [
@@ -144,10 +146,7 @@ async fn payment_list(
     State(state): State<PublicState>,
     headers: HeaderMap,
 ) -> ApiResult<Vec<String>> {
-    let client_type = headers
-        .get("x-client-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("h5");
+    let client_type = payment_client(&headers, None, "h5");
     ok(state.payment.recharge_order.payment_list(client_type).await?)
 }
 
@@ -157,9 +156,7 @@ async fn update(
     auth: Option<Extension<AuthUser>>,
     Json(mut dto): Json<ClientRechargeUpdateDTO>,
 ) -> ApiResult<RechargeUpdateOrderVO> {
-    if dto.user_id.is_none() {
-        dto.user_id = user_id(auth);
-    }
+    dto.user_id = user_id(auth);
     ok(state.payment.recharge_order.update(&dto).await?)
 }
 
@@ -167,12 +164,14 @@ async fn update(
 async fn pay(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
-    Query(mut q): Query<ClientRechargePayQuery>,
+    headers: HeaderMap,
+    Query(query): Query<ClientRechargePayQuery>,
+    body: Option<Json<ClientRechargePayQuery>>,
 ) -> ApiResult<RechargePayVO> {
-    if q.user_id.is_none() {
-        q.user_id = user_id(auth);
-    }
-    ok(state.payment.recharge_order.pay(&q).await?)
+    let mut q = body.map_or(query, |Json(q)| q);
+    let client = payment_client(&headers, None, "h5");
+    q.user_id = user_id(auth);
+    ok(state.payment.recharge_order.pay(&q, client).await?)
 }
 
 /// `GET /api/user/rechargeOrder/checkStatus`：充值单状态。
@@ -181,23 +180,20 @@ async fn check_status(
     auth: Option<Extension<AuthUser>>,
     Query(mut q): Query<ClientRechargePayQuery>,
 ) -> ApiResult<i32> {
-    if q.user_id.is_none() {
-        q.user_id = user_id(auth);
-    }
+    q.user_id = user_id(auth);
     ok(state.payment.recharge_order.check_status(&q).await?)
 }
 
-/// `POST /api/user/rechargeOrder/create`：创建渠道支付单（渠道 SDK 未迁移）。
+/// `POST /api/user/rechargeOrder/create`：创建渠道支付单。
 async fn create(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
+    headers: HeaderMap,
     Json(mut dto): Json<RechargeCreatePayDTO>,
-) -> ApiResult<()> {
-    if dto.user_id.is_none() {
-        dto.user_id = user_id(auth);
-    }
-    state.payment.recharge_order.create(&dto).await?;
-    ok(())
+) -> ApiResult<PayCreateVO> {
+    dto.user_id = user_id(auth);
+    let client = payment_client(&headers, dto.code.as_deref(), "h5");
+    ok(state.payment.recharge_order.create(&dto, client).await?)
 }
 
 #[cfg(test)]

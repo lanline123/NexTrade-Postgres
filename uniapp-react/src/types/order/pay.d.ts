@@ -165,5 +165,5 @@ export interface ShippingType {
 export interface creatPayParams {
     id: number;
     type: string;
-    code?: number;
+    code?: string;
 }

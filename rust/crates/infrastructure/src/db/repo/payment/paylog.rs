@@ -20,6 +20,21 @@ use nextrade_core::entities::{Paylog, PaylogRefund};
 use nextrade_core::types::PageQuery;
 use nextrade_core::{Error, Result};
 
+// 基线库的 order_type/pay_status 是 smallint，升级库也有 integer。
+// 显式投影为 INT4，兼容没有 appid 列的旧库。
+macro_rules! paylog_sql {
+    ($tail:literal) => {
+        concat!(
+            "SELECT paylog_id, pay_sn, pay_name, order_id, order_sn, order_amount, ",
+            "order_type::int AS order_type, pay_amount, pay_status::int AS pay_status, ",
+            "pay_code, profit_sharing_channel, add_time, transaction_id, notify_data, ",
+            "refund_amount, token_code, to_jsonb(paylog)->>'appid' AS appid FROM paylog",
+            $tail
+        )
+    };
+}
+pub(super) use paylog_sql;
+
 /// 支付状态：待支付。
 pub const PAYLOG_STATUS_UNPAID: i32 = 0;
 /// 支付状态：已支付。
@@ -53,7 +68,7 @@ impl PaylogRepository {
 
     /// 按主键查询。
     pub async fn find_by_id(&self, paylog_id: i32) -> Result<Option<Paylog>> {
-        sqlx::query_as::<_, Paylog>("SELECT * FROM paylog WHERE paylog_id = $1 LIMIT 1")
+        sqlx::query_as::<_, Paylog>(paylog_sql!(" WHERE paylog_id = $1 LIMIT 1"))
             .bind(paylog_id)
             .fetch_optional(&self.pool)
             .await
@@ -63,7 +78,7 @@ impl PaylogRepository {
     /// 按支付号取最新一条（`pay_sn` 可能对应多行，如定金预售）。
     pub async fn find_latest_by_pay_sn(&self, pay_sn: &str) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog WHERE pay_sn = $1 ORDER BY paylog_id DESC LIMIT 1",
+            paylog_sql!(" WHERE pay_sn = $1 ORDER BY paylog_id DESC LIMIT 1"),
         )
         .bind(pay_sn)
         .fetch_optional(&self.pool)
@@ -77,9 +92,9 @@ impl PaylogRepository {
     /// 2=已退款，故以「已支付优先」而非状态值降序表达同一口径。
     pub async fn find_original_by_pay_sn(&self, pay_sn: &str) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog WHERE pay_sn = $1
+            paylog_sql!(" WHERE pay_sn = $1
              ORDER BY CASE WHEN pay_status = $2 THEN 0 ELSE 1 END, paylog_id ASC
-             LIMIT 1",
+             LIMIT 1"),
         )
         .bind(pay_sn)
         .bind(PAYLOG_STATUS_PAID)
@@ -98,10 +113,10 @@ impl PaylogRepository {
         order_type: i32,
     ) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog
+            paylog_sql!("
              WHERE order_id = $1 AND order_type = $2
              ORDER BY paylog_id DESC
-             LIMIT 1",
+             LIMIT 1"),
         )
         .bind(order_id)
         .bind(order_type)
@@ -120,10 +135,10 @@ impl PaylogRepository {
         order_type: i32,
     ) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog
+            paylog_sql!("
              WHERE pay_status = $1 AND order_id = $2 AND order_type = $3
              ORDER BY paylog_id DESC
-             LIMIT 1",
+             LIMIT 1"),
         )
         .bind(PAYLOG_STATUS_PAID)
         .bind(order_id)
@@ -142,10 +157,10 @@ impl PaylogRepository {
         pay_code: &str,
     ) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog
+            paylog_sql!("
              WHERE order_type = $1 AND order_id = $2 AND order_sn = $3 AND pay_code = $4
              ORDER BY paylog_id DESC
-             LIMIT 1",
+             LIMIT 1"),
         )
         .bind(order_type)
         .bind(order_id)
@@ -167,14 +182,14 @@ impl PaylogRepository {
         }
         let placeholders = vec!["?"; channels.len()].join(", ");
         let sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT * FROM paylog
+            paylog_sql!("
              WHERE order_id = $1
                AND order_type = $2
                AND pay_status = $3
                AND pay_amount > 0
                AND profit_sharing_channel IN ({placeholders})
              ORDER BY paylog_id DESC
-             LIMIT 1"
+             LIMIT 1"), placeholders = placeholders
         ));
         let mut q = sqlx::query_as::<_, Paylog>(&sql)
             .bind(order_id)
@@ -193,7 +208,7 @@ impl PaylogRepository {
     /// 数据库错误。
     pub async fn mark_order_paylogs_paid(&self, order_id: i32) -> Result<u64> {
         let affected = sqlx::query(
-            "UPDATE paylog SET pay_status = $1 WHERE order_id = $2 AND pay_status = 0",
+            "UPDATE paylog SET pay_status = $1 WHERE order_id = $2 AND order_type = 0 AND pay_status = 0",
         )
         .bind(PAYLOG_STATUS_PAID)
         .bind(order_id)
@@ -262,7 +277,7 @@ impl PaylogRepository {
         order_type: i32,
     ) -> Result<Vec<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog WHERE order_id = $1 AND order_type = $2 ORDER BY paylog_id ASC",
+            paylog_sql!(" WHERE order_id = $1 AND order_type = $2 ORDER BY paylog_id ASC"),
         )
         .bind(order_id)
         .bind(order_type)
@@ -279,7 +294,7 @@ impl PaylogRepository {
         pay_sn: &str,
     ) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog WHERE order_id = $1 AND pay_sn = $2 ORDER BY paylog_id DESC LIMIT 1",
+            paylog_sql!(" WHERE order_id = $1 AND pay_sn = $2 ORDER BY paylog_id DESC LIMIT 1"),
         )
         .bind(order_id)
         .bind(pay_sn)
@@ -437,10 +452,10 @@ impl PaylogRepository {
         pay_code: &str,
     ) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog
+            paylog_sql!("
              WHERE order_id = $1 AND order_type = $2 AND pay_code = $3 AND pay_status = $4
              ORDER BY paylog_id DESC
-             LIMIT 1",
+             LIMIT 1"),
         )
         .bind(order_id)
         .bind(ORDER_TYPE_PRODUCT)
@@ -493,12 +508,12 @@ impl PaylogRepository {
         .map_err(map_err)?;
 
         let rows = sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog
+            paylog_sql!("
              WHERE ($1 IS NULL OR order_sn ILIKE $2)
                AND ($3 IS NULL OR pay_status = $4)
                AND ($5 IS NULL OR order_type = $6)
              ORDER BY paylog_id DESC
-             LIMIT $7 OFFSET $8",
+             LIMIT $7 OFFSET $8"),
         )
         .bind(&like)
         .bind(&like)

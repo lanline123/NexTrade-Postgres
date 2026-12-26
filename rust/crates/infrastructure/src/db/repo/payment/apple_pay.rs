@@ -23,7 +23,7 @@ impl ApplePayRepository {
     /// 按 pay_sn 取最近一条支付记录（Java `PaylogService#getLastByPaySn`）。
     pub async fn find_paylog_by_pay_sn(&self, pay_sn: &str) -> Result<Option<Paylog>> {
         sqlx::query_as::<_, Paylog>(
-            "SELECT * FROM paylog WHERE pay_sn = $1 ORDER BY paylog_id DESC LIMIT 1",
+            super::paylog::paylog_sql!(" WHERE pay_sn = $1 ORDER BY paylog_id DESC LIMIT 1"),
         )
         .bind(pay_sn)
         .fetch_optional(&self.pool)

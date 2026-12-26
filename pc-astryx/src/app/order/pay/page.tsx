@@ -128,11 +128,11 @@ function buildPayLink(payType: string, orderId: number, saleMode: boolean): stri
     case 'wechat': return `/order/wechat?id=${orderId}${typeParam}`;
     case 'alipay': return `/order/alipay?id=${orderId}${typeParam}`;
     case 'paypal': return `/order/paypal?id=${orderId}${typeParam}`;
-    case 'yabanpaywechat': return `/order/yabanpay?type=wechat&id=${orderId}`;
-    case 'yabanpayalipay': return `/order/yabanpay?type=alipay&id=${orderId}`;
-    case 'yunpaywechat': return `/order/yunpay?type=wechat&id=${orderId}`;
-    case 'yunpayalipay': return `/order/yunpay?type=alipay&id=${orderId}`;
-    case 'yunpayyunshanfu': return `/order/yunpay?type=yunshanfu&id=${orderId}`;
+    case 'yabanpaywechat': return `/order/yabanpay?type=wechat&id=${orderId}${saleMode ? '&saleMode=1' : ''}`;
+    case 'yabanpayalipay': return `/order/yabanpay?type=alipay&id=${orderId}${saleMode ? '&saleMode=1' : ''}`;
+    case 'yunpaywechat': return `/order/yunpay?type=wechat&id=${orderId}${saleMode ? '&saleMode=1' : ''}`;
+    case 'yunpayalipay': return `/order/yunpay?type=alipay&id=${orderId}${saleMode ? '&saleMode=1' : ''}`;
+    case 'yunpayyunshanfu': return `/order/yunpay?type=yunshanfu&id=${orderId}${saleMode ? '&saleMode=1' : ''}`;
     case 'huifuwechat':
     case 'huifualipay': return `/order/huifu?payCode=${payType}&id=${orderId}${typeParam}`;
     case 'lakalawechat':
@@ -297,10 +297,13 @@ export default function PayPage() {
       return;
     }
     setApplePaying(true);
+    let paySn = '';
     session.onvalidatemerchant = async (event: any) => {
       try {
-        await createPay('applepay');
-        const result = await apiPost<any>('order/pay/applepay/validateMerchant', { id: orderIdRef.current, validationURL: event.validationURL });
+        const created = await createPay('applepay');
+        paySn = created?.payInfo?.applePay?.paySn;
+        if (!paySn) throw new Error('Apple Pay 支付流水创建失败');
+        const result = await apiPost<any>('order/pay/applepay/validateMerchant', { paySn, id: orderIdRef.current, validationURL: event.validationURL });
         session.completeMerchantValidation(result?.merchantSession ?? result);
       } catch (error) {
         session.abort();
@@ -310,7 +313,8 @@ export default function PayPage() {
     };
     session.onpaymentauthorized = async (event: any) => {
       try {
-        await apiPost('order/pay/applepay/confirm', { id: orderIdRef.current, token: JSON.stringify(event.payment?.token ?? event.payment) });
+        const confirmation = await apiPost<any>('order/pay/applepay/confirm', { paySn, id: orderIdRef.current, token: JSON.stringify(event.payment?.token ?? event.payment) });
+        if (confirmation?.status !== 'success') throw new Error(confirmation?.message || '请在订单中确认支付结果');
         session.completePayment(AP.STATUS_SUCCESS);
         const paid = await pollApplePaid();
         setApplePaying(false);

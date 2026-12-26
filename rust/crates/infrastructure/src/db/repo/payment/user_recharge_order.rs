@@ -24,7 +24,7 @@ use nextrade_core::models::payment::user_recharge_order::{
 use nextrade_core::{Error, Result};
 
 /// `user_recharge_order` 固定 SELECT 列清单。
-const RECHARGE_SELECT: &str = "SELECT order_id, user_id, amount, discount_money, add_time, paid_time, postscript, status, recharge_id FROM user_recharge_order";
+pub(super) const RECHARGE_SELECT: &str = "SELECT order_id, user_id, amount, discount_money, add_time, paid_time, postscript, status::int, recharge_id FROM user_recharge_order";
 
 /// 用户装配行（`user`）。
 #[derive(Debug, Clone, Default, FromRow)]
@@ -358,7 +358,8 @@ mod tests {
             .split(" FROM ")
             .next()
             .unwrap();
-        assert_eq!(selected, RECHARGE_COLUMNS.join(", "));
+        assert!(selected.contains("status::int"));
+        assert_eq!(selected.replace("status::int", "status"), RECHARGE_COLUMNS.join(", "));
     }
 
     #[test]

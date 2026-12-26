@@ -398,6 +398,10 @@ impl ApplePayService {
             .find_paylog_by_pay_sn(&pay_sn)
             .await?
             .ok_or_else(|| Error::biz_msg(MSG_PAYLOG_NOT_FOUND))?;
+        if paylog.pay_code != "applepay" || body.get("id").and_then(Value::as_i64)
+            .is_some_and(|id| id != i64::from(paylog.order_id)) {
+            return Err(Error::biz_msg(MSG_PAYLOG_NOT_FOUND));
+        }
         let owner = if paylog.order_type == 1 {
             self.repos
                 .payment

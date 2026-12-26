@@ -11,7 +11,7 @@
  *   order/pay/checkStatus、最多 50 次，成功跳订单列表，超时提示刷新；
  *   只有收银台 url（聚合支付）时直接跳转；yeepay 保留收银台按钮 + 二维码双通道
  * - 预售定金：query.type=saleMode 时走 order/pay/createDepositPayment
- * - 金额：yunpay/yabanpay 顶部绑 totalAmount，其余绑 unpaidAmount（同 pc-semi）
+ * - 金额优先显示本次应付金额（含定金或尾款）
  * - 渠道 payType 拼装（brandPayType）与 pc-semi 逐字同口径
  * 成功去向 pc-semi 为 /member/order/list，pc-astryx 现有订单页为 /member/order。
  */
@@ -49,8 +49,8 @@ function brandPayType(brand: PayBrand, query: URLSearchParams): string {
   const type = (query.get('type') || '').toLowerCase();
   const payCode = (query.get('payCode') || '').trim();
   if (brand === 'alipay' || brand === 'wechat' || brand === 'paypal' || brand === 'stripe') return brand;
-  if (brand === 'yabanpay') return `yabanpay_${type === 'alipay' ? 'alipay' : 'wechat'}`;
-  if (brand === 'yunpay') return `yunpay_${type === 'alipay' ? 'alipay' : type === 'yunshanfu' ? 'yunshanfu' : 'wechat'}`;
+  if (brand === 'yabanpay') return type === 'alipay' ? 'yabanpayAlipay' : 'yabanpayWechat';
+  if (brand === 'yunpay') return type === 'alipay' ? 'yunpayAlipay' : type === 'yunshanfu' ? 'yunpayYunshanfu' : 'yunpayWechat';
   if (brand === 'alipayf2f') return payCode || 'alipayF2f';
   if (payCode) return payCode;
   return `${brand}${type === 'alipay' ? 'Alipay' : 'Wechat'}`;
@@ -146,7 +146,7 @@ export default function PayChannelClient({ brand }: { brand: PayBrand }) {
       window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
       return;
     }
-    const saleMode = query.get('type') === 'saleMode';
+    const saleMode = query.get('type') === 'saleMode' || query.get('saleMode') === '1';
     const payType = brandPayType(brand, query);
     setIsAlipay(payType.toLowerCase().includes('alipay'));
     setQueryType((query.get('type') || '').toLowerCase());
@@ -260,7 +260,7 @@ export default function PayChannelClient({ brand }: { brand: PayBrand }) {
       <div style={{ fontSize: 14, marginBottom: 16 }}>
         应付金额：
         <span className="pc2-price">
-          ¥{money(brand === 'yunpay' || brand === 'yabanpay' ? order.totalAmount : (order.unpaidAmount ?? order.orderAmount))}
+          ¥{money(order.unpaidAmount ?? order.orderAmount ?? order.totalAmount)}
         </span>
       </div>
       <section className="pc2-section">
