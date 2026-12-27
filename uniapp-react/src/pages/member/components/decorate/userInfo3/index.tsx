@@ -3,10 +3,11 @@ import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import TigAuthBadge from "@/components/tig/tig-auth-badge/TigAuthBadge";
+import MemberAvatar from "@/components/member-avatar/MemberAvatar";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import TigUpload from "@/components/tig/tig-upload/TigUpload";
 import { getUserLevelList } from "@/api/user/levelCenter";
-import { isMerchant, isO2o, isPro, redirect, staticResource } from "@/utils";
+import { isMerchant, isO2o, isPro, redirect } from "@/utils";
 import { imageFormat } from "@/utils/format";
 import { handleLogin } from "@/utils/handleLogin";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
@@ -403,9 +404,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                     {!isLoggedIn ? (
                                         <>
                                             <View className="dec-user-info-v3__avatar dec-user-info-v3__avatar--bordered" onClick={handleLogin}>
-                                                <View className="dec-user-info-v3__avatar-img">
-                                                    <TigImage src={staticResource("common/empty-img-bg3.png")} mode="aspectFill" />
-                                                </View>
+                                                <MemberAvatar guest className="dec-user-info-v3__avatar-img" />
                                             </View>
                                             <View className="dec-user-info-v3__info" onClick={handleLogin}>
                                                 <View className="dec-user-info-v3__name" style={{ color: resolvedTextColors.nameColor }}>
@@ -417,7 +416,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                         <>
                                             <View className="dec-user-info-v3__avatar dec-user-info-v3__avatar--bordered">
                                                 <TigUpload requestUrl="user/user/modifyAvatar" onChange={() => void getUserInfo()}>
-                                                    <TigImage className="dec-user-info-v3__avatar-img" src={imageFormat(userInfo.avatar || "")} mode="aspectFill" />
+                                                    <MemberAvatar className="dec-user-info-v3__avatar-img" avatar={userInfo.avatar} />
                                                 </TigUpload>
                                             </View>
                                             <View className="dec-user-info-v3__info">
@@ -497,9 +496,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                 {!isLoggedIn ? (
                                     <>
                                         <View className="dec-user-info-v3__avatar" onClick={handleLogin}>
-                                            <View className="dec-user-info-v3__avatar-img">
-                                                <TigImage src={staticResource("common/empty-img-bg3.png")} mode="aspectFill" />
-                                            </View>
+                                            <MemberAvatar guest className="dec-user-info-v3__avatar-img" />
                                         </View>
                                         <View className="dec-user-info-v3__info" onClick={handleLogin}>
                                             <View className="dec-user-info-v3__name">{t("登录/注册")}</View>
@@ -509,7 +506,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                     <>
                                         <View className="dec-user-info-v3__avatar">
                                             <TigUpload requestUrl="user/user/modifyAvatar" onChange={() => void getUserInfo()}>
-                                                <TigImage className="dec-user-info-v3__avatar-img" src={imageFormat(userInfo.avatar || "")} mode="aspectFill" />
+                                                <MemberAvatar className="dec-user-info-v3__avatar-img" avatar={userInfo.avatar} />
                                             </TigUpload>
                                         </View>
                                         <View className="dec-user-info-v3__info dec-user-info-v3__info--flex1">
@@ -592,9 +589,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                                 handleLogin();
                                             }}
                                         >
-                                            <View className="dec-user-info-v3__avatar-img">
-                                                <TigImage src={staticResource("common/empty-img-bg3.png")} mode="aspectFill" />
-                                            </View>
+                                            <MemberAvatar guest className="dec-user-info-v3__avatar-img" />
                                         </View>
                                         <View
                                             className="dec-user-info-v3__info"
@@ -610,7 +605,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                     <>
                                         <View className="dec-user-info-v3__avatar">
                                             <TigUpload requestUrl="user/user/modifyAvatar" onChange={() => void getUserInfo()}>
-                                                <TigImage className="dec-user-info-v3__avatar-img" src={imageFormat(userInfo.avatar || "")} mode="aspectFill" />
+                                                <MemberAvatar className="dec-user-info-v3__avatar-img" avatar={userInfo.avatar} />
                                             </TigUpload>
                                         </View>
                                         <View className="dec-user-info-v3__info">
@@ -647,9 +642,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                             {!isLoggedIn ? (
                                 <>
                                     <View className="dec-user-info-v3__avatar dec-user-info-v3__avatar--lg" onClick={handleLogin}>
-                                        <View className="dec-user-info-v3__avatar-img dec-user-info-v3__avatar-img--lg">
-                                            <TigImage src={staticResource("common/empty-img-bg3.png")} mode="aspectFill" />
-                                        </View>
+                                        <MemberAvatar guest className="dec-user-info-v3__avatar-img dec-user-info-v3__avatar-img--lg" />
                                     </View>
                                     <View
                                         className="dec-user-info-v3__center-name dec-user-info-v3__center-name--login"
@@ -664,11 +657,7 @@ export default function UserInfo3({ data = {}, immersive = false }: { data: User
                                     <View className="dec-user-info-v3__avatar-wrap">
                                         <View className="dec-user-info-v3__avatar dec-user-info-v3__avatar--lg">
                                             <TigUpload requestUrl="user/user/modifyAvatar" onChange={() => void getUserInfo()}>
-                                                <TigImage
-                                                    className="dec-user-info-v3__avatar-img dec-user-info-v3__avatar-img--lg"
-                                                    src={imageFormat(userInfo.avatar || "")}
-                                                    mode="aspectFill"
-                                                />
+                                                <MemberAvatar className="dec-user-info-v3__avatar-img dec-user-info-v3__avatar-img--lg" avatar={userInfo.avatar} />
                                             </TigUpload>
                                         </View>
                                         {showEditIcon ? (

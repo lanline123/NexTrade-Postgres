@@ -7,6 +7,7 @@ import Recommend from "@/components/recommend";
 import TigAuthBadge from "@/components/tig/tig-auth-badge/TigAuthBadge";
 import TigBackTop from "@/components/tig/tig-back-top";
 import TigCopyright from "@/components/tig/tig-copyright/TigCopyright";
+import MemberAvatar from "@/components/member-avatar/MemberAvatar";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import Skeleton from "@/components/skeleton";
@@ -26,7 +27,7 @@ import { useConfigStore } from "@/store/config";
 import { useI18nStore } from "@/store/i18n";
 import { useUserStore } from "@/store/user";
 import type { MemberDecorateModule } from "@/types/decorate/member-decorate";
-import { isMerchant, isO2o, isOverseas, isPro, staticResource } from "@/utils";
+import { isMerchant, isO2o, isOverseas, isPro } from "@/utils";
 import { ensureMemberFixedModules } from "@/utils/ensureFixedModules";
 import { imageFormat } from "@/utils/format";
 import { handleDecorateLoadError } from "@/utils/handleDecorateLoadError";
@@ -456,11 +457,7 @@ export default function Member() {
                                     {!hasToken ? (
                                         <>
                                             <View className="pictrue" onClick={handleLogin}>
-                                                <Image
-                                                    className="pic-btn"
-                                                    mode="aspectFill"
-                                                    src={staticResource(isOverseasSkin ? "common/default-user.png" : "common/empty-img-bg3.png")}
-                                                />
+                                                <MemberAvatar guest className="pic-btn" />
                                             </View>
                                             <View className="text">
                                                 <View className="member-name" onClick={handleLogin}>
@@ -473,7 +470,7 @@ export default function Member() {
                                         <>
                                             <TigUpload requestUrl="user/user/modifyAvatar" onChange={() => void getUserInfo()}>
                                                 <View className="pictrue">
-                                                    <TigImage className="pic-btn" src={imageFormat(userInfo.avatar || "")} mode="aspectFill" />
+                                                    <MemberAvatar className="pic-btn" avatar={userInfo.avatar} />
                                                 </View>
                                             </TigUpload>
                                             <View className="text">

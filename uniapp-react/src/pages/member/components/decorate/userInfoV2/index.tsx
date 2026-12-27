@@ -1,10 +1,9 @@
 import { View, Text } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
+import MemberAvatar from "@/components/member-avatar/MemberAvatar";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import TigUpload from "@/components/tig/tig-upload/TigUpload";
-import { staticResource } from "@/utils";
-import { imageFormat } from "@/utils/format";
 import { handleLogin } from "@/utils/handleLogin";
 import { useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
 import { useUserStore } from "@/store/user";
@@ -49,9 +48,7 @@ export default function UserInfoV2({ data = {} }: { data: ModuleDataWithFrame })
                     {!isLoggedIn ? (
                         <>
                             <View className="dec-user-info-v2__avatar" onClick={handleLogin}>
-                                <View className="dec-user-info-v2__avatar-img">
-                                    <TigImage src={staticResource("common/default-user.png")} mode="aspectFill" />
-                                </View>
+                                <MemberAvatar guest className="dec-user-info-v2__avatar-img" />
                             </View>
                             <View className="dec-user-info-v2__info" onClick={handleLogin}>
                                 <View className="dec-user-info-v2__name">{t("登录")}</View>
@@ -62,7 +59,7 @@ export default function UserInfoV2({ data = {} }: { data: ModuleDataWithFrame })
                         <>
                             <View className="dec-user-info-v2__avatar">
                                 <TigUpload requestUrl="user/user/modifyAvatar" onChange={() => void getUserInfo()}>
-                                    <TigImage className="dec-user-info-v2__avatar-img" src={imageFormat(userInfo.avatar)} mode="aspectFill" />
+                                    <MemberAvatar className="dec-user-info-v2__avatar-img" avatar={userInfo.avatar} />
                                 </TigUpload>
                             </View>
                             <View className="dec-user-info-v2__info">

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 
+import MemberAvatar from "@/components/member-avatar/MemberAvatar";
 import TigSelectLang from "@/components/tig/tig-select-lang/TigSelectLang";
 import type { TigSelectLangRef } from "@/components/tig/tig-select-lang/TigSelectLang";
 import { useCartStore } from "@/store/cart";
@@ -11,7 +12,6 @@ import { useCurrencyStore } from "@/store/currency";
 import { useI18nStore } from "@/store/i18n";
 import { useUserStore } from "@/store/user";
 import { getElementRect, isOverseas, redirect, staticResource } from "@/utils";
-import { imageFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
 
 import { hasLangEntry, showHeaderLangIcon } from "./langEntry";
@@ -218,11 +218,7 @@ const MainHeader = forwardRef<MainHeaderRef, Props>(function MainHeader(
                             </View>
                             <View className="menu-header-content flex align-center" style={topPlaceholderStyle}>
                                 <View className="profile-photo">
-                                    {userInfo.avatar ? (
-                                        <Image src={imageFormat(userInfo.avatar)} />
-                                    ) : (
-                                        <Image src={staticResource("common/default-user.png")} />
-                                    )}
+                                    <MemberAvatar className="profile-avatar" guest={!token} avatar={userInfo.avatar} />
                                 </View>
                                 {token ? (
                                     <>

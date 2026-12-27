@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import guestAvatar from "@/components/member-avatar/guest.jpg";
+import memberAvatar from "@/components/member-avatar/member.jpg";
 import { redirect } from "@/utils";
 import { handleLogin } from "@/utils/handleLogin";
 import MemberDecorate from "./components/decorate";
@@ -20,6 +22,7 @@ const state = vi.hoisted(() => ({
         getOrderNum: vi.fn()
     },
     config: {
+        defaultAvatar: "https://cdn.example.com/default.jpg",
         closeAuth: 1,
         productCommentEnabled: 1,
         canInvoice: 1,
@@ -53,7 +56,7 @@ vi.mock("@tarojs/components", async () => {
     return {
         View,
         Text: ({ children }: any) => <span>{children}</span>,
-        Image: ({ src, className, onClick }: any) => <img className={className} src={src} onClick={onClick} />
+        Image: ({ src, className, onClick, onError }: any) => <img className={className} src={src} onClick={onClick} onError={onError} />
     };
 });
 vi.mock("@tarojs/taro", () => ({
@@ -281,6 +284,37 @@ describe("会员模块渲染", () => {
         );
         fireEvent.click(order.container.querySelector(".dec-order-entry__item")!);
         expect(redirect).toHaveBeenLastCalledWith({ url: "/pages/product/index?id=7" });
+    });
+
+    it("访客不展示缓存的照片，登录后使用独立的会员默认头像", () => {
+        state.user.userInfo = { avatar: "https://cdn.example.com/previous.jpg" };
+        const data = memberConfig("userInfo", {});
+        const ui = render(<UserInfo data={data} />);
+        const avatar = () => ui.container.querySelector(".dec-user-info__avatar-img")!;
+        expect(avatar().getAttribute("src")).toBe(guestAvatar);
+        fireEvent.click(avatar());
+        expect(handleLogin).toHaveBeenCalledOnce();
+
+        state.user.token = "token";
+        for (const value of [undefined, "  ", state.config.defaultAvatar]) {
+            state.user.userInfo = { avatar: value };
+            ui.rerender(<UserInfo data={data} />);
+            expect(avatar().getAttribute("src")).toBe(memberAvatar);
+        }
+    });
+
+    it("自定义头像加载失败后显示会员头像，换图后恢复显示新照片", () => {
+        state.user.token = "token";
+        state.user.userInfo = { avatar: "https://cdn.example.com/photo.jpg" };
+        const data = memberConfig("userInfo", {});
+        const ui = render(<UserInfo data={data} />);
+        const avatar = () => ui.container.querySelector(".dec-user-info__avatar-img")!;
+        expect(avatar().getAttribute("src")).toBe(state.user.userInfo.avatar);
+        fireEvent.error(avatar());
+        expect(avatar().getAttribute("src")).toBe(memberAvatar);
+        state.user.userInfo = { avatar: "https://cdn.example.com/new.jpg" };
+        ui.rerender(<UserInfo data={data} />);
+        expect(avatar().getAttribute("src")).toBe(state.user.userInfo.avatar);
     });
 
     it("登录态下尊重签到、设置和评价开关", () => {

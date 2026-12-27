@@ -3,9 +3,10 @@ import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 import TigAuthBadge from "@/components/tig/tig-auth-badge/TigAuthBadge";
+import MemberAvatar from "@/components/member-avatar/MemberAvatar";
 import TigImage from "@/components/tig/tig-image/TigImage";
 import TigUpload from "@/components/tig/tig-upload/TigUpload";
-import { isMerchant, isO2o, isPro, redirect, staticResource } from "@/utils";
+import { isMerchant, isO2o, isPro, redirect } from "@/utils";
 import { imageFormat } from "@/utils/format";
 import { handleLogin } from "@/utils/handleLogin";
 import { useFrame, useFrameVars, type ModuleDataWithFrame } from "@/utils/decorateFrame";
@@ -135,9 +136,7 @@ export default function UserInfo({ data = {} }: { data: UserInfoData }) {
                         {!isLoggedIn ? (
                             <>
                                 <View className="dec-user-info__avatar" onClick={handleLogin}>
-                                    <View className="dec-user-info__avatar-img">
-                                        <TigImage src={staticResource("common/empty-img-bg3.png")} mode="aspectFill" />
-                                    </View>
+                                    <MemberAvatar guest className="dec-user-info__avatar-img" />
                                 </View>
                                 <View className="dec-user-info__info" onClick={handleLogin}>
                                     <View className="dec-user-info__name">{t("登录/注册")}</View>
@@ -147,7 +146,7 @@ export default function UserInfo({ data = {} }: { data: UserInfoData }) {
                             <>
                                 <View className="dec-user-info__avatar">
                                     <TigUpload requestUrl="user/user/modifyAvatar" onChange={() => void getUserInfo()}>
-                                        <TigImage className="dec-user-info__avatar-img" src={imageFormat(userInfo.avatar || "")} mode="aspectFill" />
+                                        <MemberAvatar className="dec-user-info__avatar-img" avatar={userInfo.avatar} />
                                     </TigUpload>
                                 </View>
                                 <View className="dec-user-info__info">

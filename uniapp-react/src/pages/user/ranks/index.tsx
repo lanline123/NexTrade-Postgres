@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
 
+import MemberAvatar from "@/components/member-avatar/MemberAvatar";
 import RecProduct from "@/components/rec-product";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import { useConfigStore } from "@/store/config";
 import { useI18nStore } from "@/store/i18n";
+import { useUserStore } from "@/store/user";
 import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
@@ -23,9 +25,10 @@ export default function Ranks() {
     const langCode = useI18nStore((s) => s.langCode);
     const integralName = useConfigStore((s) => s.integralName);
 
+    const token = useUserStore((s) => s.token);
+    const avatar = useUserStore((s) => s.userInfo?.avatar);
     const userInfo = {
         userName: "",
-        userPhoto: "",
         userRank: 1,
         rankPoints: 10000
     };
@@ -124,7 +127,7 @@ export default function Ranks() {
                     <View className="content__header">
                         <Image className="member-level-head-background" mode="scaleToFill" src="http://localhost/lyecs7/public/static/mobile/images/ranks/bg.png" />
                         <View className="content__header__portrait">
-                            <Image className="content__header__avatar" mode="aspectFill" src={userInfo.userPhoto} />
+                            <MemberAvatar className="content__header__avatar" guest={!token} avatar={avatar} />
                             <Text className="content__header__name">{userInfo.userName}</Text>
                         </View>
                     </View>
