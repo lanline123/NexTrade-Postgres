@@ -1,978 +1,383 @@
-import DateRangeFilter from '../framework/DateRangeFilter';
-import { printDeliverySlips } from './printDeliverySlips';
-import { useEffect, useState, type ReactNode } from 'react';
-import {
-  Badge,
-  Banner,
-  Button,
-  Card,
-  Checkbox,
-  Input,
-  Modal,
-  Radio,
-  RadioGroup,
-  Select,
-  Space,
-  Spin,
-  Table,
-  Tabs,
-  Tag,
-  TextArea,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
-import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
-import { apiGet, apiPost, getToken, apiUpload } from '../api';
-import { formatMoney } from '../framework/valueFormat';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Checkbox, Dropdown, Input, Modal, Radio, RadioGroup, Select, TextArea, Toast } from '@douyinfe/semi-ui';
+import { ChevronDown, CircleCheck, Download, Ellipsis, FileSpreadsheet, Flag, PackageOpen, Printer, RefreshCw, Search, SlidersHorizontal, Truck, Upload } from 'lucide-react';
+import { apiGet, apiPost, apiUpload, getToken } from '../api';
 import { useI18n } from '../i18n';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { confirmAction } from '../framework/confirm';
+import DateRangeFilter from '../framework/DateRangeFilter';
+import EmptyState from '../framework/EmptyState';
+import LoadingSkeleton from '../framework/LoadingSkeleton';
+import { FilterChip, ListPager, StatusBadge } from '../framework/ListControls';
+import { formatListAmount as money } from '../framework/valueFormat';
+import { printDeliverySlips } from './printDeliverySlips';
+import { CopyValue, Goods } from './OrderListCard';
+import { isPickup, marks, orderStatusTone, type ListOrder } from './orderListModel';
+import DeliverySheet, { readyToShip, recipient } from './DeliverySheet';
+import './orders.css';
+import './deliver-orders.css';
 
-const { Text } = Typography;
-
-interface DeliverOrderItem {
-  itemId: number;
-  productId: number;
-  productName: string;
-  picThumb?: string;
-  price: string | number;
-  quantity: number;
-  productType?: number;
-}
-
-interface DeliverOrderRow {
-  orderId: number;
-  orderSn: string;
-  outTradeNo?: string;
-  addTime: string;
-  totalAmount: string | number;
-  shippingFee?: string | number;
-  taxRateAmount?: string | number;
-  mark?: number;
-  parentOrderId?: number;
-  orderSource?: string;
-  isExchangeOrder?: number;
-  isPickup?: number;
-  shippingTypeId?: number;
-  payTypeId?: number;
-  shippingTypeName?: string;
-  logisticsName?: string;
-  orderStatus: number;
-  orderStatusName?: string;
-  afterSalesIng?: number;
-  user?: { username?: string };
-  consignee?: string;
-  mobile?: string;
-  userAddress?: string;
-  items: DeliverOrderItem[];
-  availableActions?: {
-    cancelOrder?: number;
-    delOrder?: number;
-    deliver?: number;
-    confirmReceipt?: number;
-  };
-}
-
-interface LogisticsRow {
-  logisticsId: number;
-  logisticsName?: string;
-  companyName?: string;
-}
+type DeliverOrderRow = ListOrder & { taxRateAmount?: number | string; isExchangeOrder?: number };
+export type DeliverOrdersVariant = 'deliver' | 'exchange' | 'cycle';
 
 const TABS = [
-  { value: 1, label: '待发货', countField: 'confirmedCount' },
-  { value: 2, label: '已发货', countField: 'processingCount' },
-  { value: 5, label: '已完成', countField: 'completedCount' },
+  { value: 1, label: '待发货', countField: 'confirmedCount', icon: PackageOpen },
+  { value: 2, label: '已发货', countField: 'processingCount', icon: Truck },
+  { value: 5, label: '已完成', countField: 'completedCount', icon: CircleCheck },
 ];
-
-/** 订单全量状态 Tab（积分订单/周期购订单等列表变体使用），计数字段与后端 statusCount 对应。 */
 const FULL_TABS = [
   { value: -1, label: '全部', countField: 'allCount' },
   { value: 0, label: '待支付', countField: 'pendingCount' },
-  { value: 1, label: '待发货', countField: 'confirmedCount' },
-  { value: 2, label: '已发货', countField: 'processingCount' },
+  ...TABS.slice(0, 2),
   { value: 3, label: '已取消', countField: 'cancelledCount' },
   { value: 4, label: '无效', countField: 'invalidCount' },
-  { value: 5, label: '已完成', countField: 'completedCount' },
+  TABS[2],
   { value: -2, label: '已删除', countField: 'deletedCount' },
 ];
-
-export type DeliverOrdersVariant = 'deliver' | 'exchange' | 'cycle';
-
-const MARK_COLORS: Record<number, 'red' | 'orange' | 'yellow' | 'blue' | 'purple'> = {
-  1: 'red',
-  2: 'orange',
-  3: 'yellow',
-  4: 'blue',
-  5: 'purple',
-};
-
-const maskName = (value: string) =>
-  value ? `${value.slice(0, 1)}*${value.length > 2 ? value.slice(-1) : ''}` : '--';
-
-const maskAddress = (value: string) => (value ? `${value.slice(0, 16)}...` : '--');
-
-function maskMobile(mobile?: string) {
-  const text = String(mobile || '');
-  return text.length >= 7 ? `${text.slice(0, 3)}****${text.slice(-4)}` : text || '--';
+const emptyFilters = { keyword: '', outTradeNo: '', address: '', email: '', mobile: '', mark: -1, addTime: [] as string[] };
+const advanced = { outTradeNo: '交易单号', mobile: '手机号', address: '详细地址', email: 'Email' };
+interface ImportResult {
+  successCount: number;
+  failCount: number;
+  failDetails?: Array<{ rowNum: number; orderSn: string; reason: string }>;
 }
 
-/** 发货管理：对应旧版 order/order/Deliverlist.vue，状态 Tab 固定为 待发货/已发货/已完成。
- * variant='exchange' 积分订单（isExchangeOrder=1，全状态 Tab）；variant='cycle' 周期购订单（isCycleOrder=1）。 */
-export default function DeliverOrders({
-  variant = 'deliver',
-}: {
-  variant?: DeliverOrdersVariant;
-}) {
+type FilterKey = keyof typeof emptyFilters;
+type AdvancedKey = keyof typeof advanced;
+
+export default function DeliverOrders({ variant = 'deliver' }: { variant?: DeliverOrdersVariant }) {
+  return <DeliveryList key={variant} variant={variant} />;
+}
+
+function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
   const { t } = useI18n();
   const tabs = variant === 'deliver' ? TABS : FULL_TABS;
-  const variantQuery =
-    variant === 'exchange' ? { isExchangeOrder: 1 } : variant === 'cycle' ? { isCycleOrder: 1 } : {};
   const [activeTab, setActiveTab] = useState(tabs[0].value);
-  const [counts, setCounts] = useState<Record<number, number>>({});
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [rows, setRows] = useState<DeliverOrderRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [filters, setFilters] = useState<Record<string, any>>({
-    keyword: '',
-    outTradeNo: '',
-    address: '',
-    email: '',
-    mobile: '',
-    mark: -1,
-    shippingStatus: '',
-    payStatus: '',
-    addTime: [] as string[],
-  });
+  const [filters, setFilters] = useState(emptyFilters);
+  const [applied, setApplied] = useState(emptyFilters);
+  const [expanded, setExpanded] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [detailId, setDetailId] = useState<number | undefined>();
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [markTarget, setMarkTarget] = useState<{ ids: number[] } | null>(null);
-  const [markForm, setMarkForm] = useState<{ mark: number; adminNote: string }>({ mark: 0, adminNote: '' });
-  const [deliverTarget, setDeliverTarget] = useState<DeliverOrderRow | null>(null);
-  const [deliverForm, setDeliverForm] = useState<{
-    shippingMethod: number;
-    logisticsId: number | undefined;
-    trackingNo: string;
-    billRemark: string;
-  }>({ shippingMethod: 1, logisticsId: undefined, trackingNo: '', billRemark: '' });
-  const [logisticsOptions, setLogisticsOptions] = useState<LogisticsRow[]>([]);
-  const [batchShipOpen, setBatchShipOpen] = useState(false);
-  const [batchShipForm, setBatchShipForm] = useState<{
-    logisticsId: number | undefined;
-    trackingNo: string;
-  }>({ logisticsId: undefined, trackingNo: '' });
-  /** 逐单编辑的物流信息（orderId → {logisticsId, trackingNo}），对齐旧版 BatchShip 逐单编辑。 */
-  const [batchPerOrder, setBatchPerOrder] = useState<Record<number, { logisticsId?: number; trackingNo: string }>>({});
+  const [detailId, setDetailId] = useState<number>();
+  const [markTarget, setMarkTarget] = useState<number[]>([]);
+  const [markForm, setMarkForm] = useState({ mark: 0, adminNote: '' });
+  const [shipping, setShipping] = useState<{ orders: ListOrder[]; batch: boolean }>();
   const [excelOpen, setExcelOpen] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult>();
+  const [file, setFile] = useState<File>();
   const [saving, setSaving] = useState(false);
+  const shipTrigger = useRef<HTMLButtonElement | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const reload = () => setReloadKey(key => key + 1);
+  const query = useMemo(() => {
+    const { addTime, mark, ...rest } = applied;
+    return {
+      ...rest, mark: mark === -1 ? undefined : mark,
+      addStartTime: addTime[0], addEndTime: addTime[1],
+      ...(variant === 'exchange' ? { isExchangeOrder: 1 } : variant === 'cycle' ? { isCycleOrder: 1 } : {}),
+    };
+  }, [applied, variant]);
 
-  const activeFilters = { ...filters };
-  if (Number(activeFilters.mark) === -1) delete activeFilters.mark;
-  const dateRange = Array.isArray(filters.addTime) ? filters.addTime : [];
-  const listQuery = {
-    sortField: 'orderId',
-    sortOrder: 'desc',
-    addStartTime: dateRange[0] || '',
-    addEndTime: dateRange[1] || '',
-    ...activeFilters,
-    addTime: undefined,
-  };
+  useEffect(() => {
+    let alive = true;
+    setCounts({});
+    apiGet<Record<string, number>>('/order/order/statusCount', query)
+      .then(data => { if (alive) setCounts(data || {}); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [query, reloadKey]);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setSelectedIds([]);
+    setError('');
     apiGet<{ records: DeliverOrderRow[]; total: number }>('/order/order/list', {
-      page,
-      size: 10,
-      orderStatus: activeTab,
-      ...variantQuery,
-      ...listQuery,
-    })
-      .then((result) => {
-        if (!alive) return;
-        setRows(result.records || []);
-        setTotal(result.total || 0);
-        setSelectedIds([]);
-      })
-      .catch((error) => alive && Toast.error({ content: error.message }))
-      .finally(() => alive && setLoading(false));
-    apiGet<Record<string, number>>('/order/order/statusCount', {
-      orderStatus: activeTab,
-      ...variantQuery,
-      ...listQuery,
-    })
-      .then((result) => {
-        if (!alive) return;
-        const next: Record<number, number> = {};
-        tabs.forEach((tab) => {
-          next[tab.value] = Number(result?.[tab.countField as keyof typeof result]) || 0;
-        });
-        setCounts(next);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, page, reloadKey]);
+      ...query, page, size, orderStatus: activeTab === -1 ? undefined : activeTab, sortField: 'orderId', sortOrder: 'desc',
+    }).then(data => {
+      if (!alive) return;
+      if (page > 1 && !data.records?.length) { setPage(1); return; }
+      setRows(data.records || []);
+      setTotal(data.total || 0);
+    }).catch(reason => {
+      if (!alive) return;
+      setRows([]);
+      setTotal(0);
+      setError(reason.message || t('加载失败'));
+    }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [query, activeTab, page, size, reloadKey, t]);
 
-  useEffect(() => {
-    apiGet<{ records: LogisticsRow[] }>('/setting/logisticsCompany/list', { page: 1, size: 200 })
-      .then((result) => setLogisticsOptions(result.records || []))
-      .catch(() => undefined);
-  }, []);
-
-  const search = () => {
+  const search = () => { setPage(1); setApplied({ ...filters }); };
+  const reset = () => { setFilters(emptyFilters); setApplied({ ...emptyFilters }); setPage(1); };
+  const chips = (Object.keys(applied) as FilterKey[]).filter(key =>
+    key === 'mark' ? applied.mark !== -1 : key === 'addTime' ? applied.addTime.length > 0 : !!applied[key]);
+  const removeFilter = (key: FilterKey) => {
+    setFilters(prev => ({ ...prev, [key]: emptyFilters[key] }));
+    setApplied(prev => ({ ...prev, [key]: emptyFilters[key] }));
     setPage(1);
-    setReloadKey((key) => key + 1);
   };
-
-  const reset = () => {
-    // 与初始 filters 结构保持一致（原先漏了 shippingStatus/payStatus 两键）
-    setFilters({
-      keyword: '',
-      outTradeNo: '',
-      address: '',
-      email: '',
-      mobile: '',
-      mark: -1,
-      shippingStatus: '',
-      payStatus: '',
-      addTime: [],
-    });
-    setPage(1);
-    setReloadKey((key) => key + 1);
+  const selected = rows.filter(row => selectedIds.includes(row.orderId));
+  const eligible = selected.filter(readyToShip);
+  const allSelected = !!rows.length && selected.length === rows.length;
+  const openMark = (row?: DeliverOrderRow) => {
+    const existing = row ?? (selected.length === 1 ? selected[0] : undefined);
+    setMarkForm({ mark: existing?.mark || 0, adminNote: existing?.adminNote || '' });
+    setMarkTarget(row ? [row.orderId] : selectedIds);
   };
-
-  const toggleSelect = (orderId: number, checked: boolean) => {
-    setSelectedIds((current) =>
-      checked ? [...current, orderId] : current.filter((id) => id !== orderId),
-    );
-  };
-
-  const allSelectable = rows.map((row) => row.orderId);
-  const allSelected = allSelectable.length > 0 && allSelectable.every((id) => selectedIds.includes(id));
-
-  const reload = () => setReloadKey((key) => key + 1);
-
   const submitMark = async () => {
-    if (!markTarget) return;
+    if (saving || !markTarget.length) return;
     setSaving(true);
     try {
-      const payload: Record<string, unknown> = { ...markForm };
-      if (markTarget.ids.length === 1) payload.id = markTarget.ids[0];
-      else payload.ids = markTarget.ids.join(',');
-      await apiPost('/order/order/setAdminNote', payload);
-      Toast.success({ content: t('操作成功') });
-      setMarkTarget(null);
+      const target = markTarget.length === 1 ? { id: markTarget[0] } : { ids: markTarget.join(',') };
+      await apiPost('/order/order/setAdminNote', { ...markForm, ...target });
+      Toast.success(t('操作成功'));
+      setMarkTarget([]);
       reload();
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
-    } finally {
-      setSaving(false);
-    }
+    } catch (reason) {
+      Toast.error(reason instanceof Error ? reason.message : t('操作失败'));
+    } finally { setSaving(false); }
   };
 
-  const openDeliver = async (row: DeliverOrderRow) => {
-    setDeliverTarget(row);
-    setDeliverForm({ shippingMethod: 1, logisticsId: undefined, trackingNo: '', billRemark: '' });
-  };
-
-  const submitDeliver = async () => {
-    if (!deliverTarget) return;
-    // 快递物流（shippingMethod=1）必须选物流公司并填运单号；无需物流（3）豁免
-    if (deliverForm.shippingMethod === 1) {
-      if (!deliverForm.logisticsId) {
-        Toast.error({ content: t('请选择物流公司') });
-        return;
-      }
-      if (!deliverForm.trackingNo.trim()) {
-        Toast.error({ content: t('请填写运单号') });
-        return;
-      }
-    }
+  const importExcel = async () => {
+    if (!file || saving) return;
     setSaving(true);
     try {
-      await apiPost('/order/order/deliver', {
-        id: deliverTarget.orderId,
-        deliverData: (deliverTarget.items || []).map((item) => ({
-          itemId: item.itemId,
-          toDeliveryQuantity: item.quantity,
-        })),
-        shippingMethod: deliverForm.shippingMethod,
-        logisticsId: deliverForm.logisticsId || 0,
-        trackingNo: deliverForm.trackingNo,
-        billRemark: deliverForm.billRemark,
-      });
-      Toast.success({ content: t('发货成功') });
-      setDeliverTarget(null);
-      reload();
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('发货失败') });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const submitBatchShip = async () => {
-    const targets = rows.filter((item) => selectedIds.includes(item.orderId));
-    // 提交前逐单校验：统一/逐单物流与运单号任一缺失即整批拦下，避免发出无物流的单
-    for (const row of targets) {
-      const perOrder = batchPerOrder[row.orderId] || {};
-      if (!(perOrder.logisticsId || batchShipForm.logisticsId)) {
-        Toast.error({ content: t('订单 {sn} 未选择物流公司', { sn: row.orderSn }) });
-        return;
-      }
-      if (!(perOrder.trackingNo || batchShipForm.trackingNo)) {
-        Toast.error({ content: t('订单 {sn} 未填写运单号', { sn: row.orderSn }) });
-        return;
-      }
-    }
-    setSaving(true);
-    // 逐单提交并收集结果：原先中途失败时前面已发货成功、界面却只报整体失败，
-    // 操作员无从知道哪些已发、易重复发货——改为回显成功/失败明细。
-    const succeeded: string[] = [];
-    const failed: string[] = [];
-    try {
-      for (const row of targets) {
-        const perOrder = batchPerOrder[row.orderId] || {};
-        try {
-          await apiPost('/order/order/deliver', {
-            id: row.orderId,
-            deliverData: (row.items || []).map((item) => ({
-              itemId: item.itemId,
-              toDeliveryQuantity: item.quantity,
-            })),
-            shippingMethod: 1,
-            logisticsId: perOrder.logisticsId || batchShipForm.logisticsId || 0,
-            trackingNo: perOrder.trackingNo || batchShipForm.trackingNo,
-          });
-          succeeded.push(row.orderSn);
-        } catch {
-          failed.push(row.orderSn);
-        }
-      }
-      if (!failed.length) {
-        Toast.success({ content: t('批量发货成功') });
-        setBatchShipOpen(false);
-        setBatchPerOrder({});
-      } else if (!succeeded.length) {
-        Toast.error({ content: t('批量发货失败') });
+      const result = await apiUpload<ImportResult>('/order/order/batchDeliverImport', file);
+      if (result?.failCount) {
+        setImportResult(result);
+        setFile(undefined);
       } else {
-        Toast.warning({
-          content: t('已发货 {ok} 单，失败 {fail} 单：{sns}', {
-            ok: succeeded.length,
-            fail: failed.length,
-            sns: failed.join('、'),
-          }),
-        });
-        setBatchShipOpen(false);
+        Toast.success(t('导入成功'));
+        setExcelOpen(false);
       }
       reload();
-    } finally {
-      setSaving(false);
-    }
+    } catch (reason) {
+      Toast.error(reason instanceof Error ? reason.message : t('导入失败'));
+    } finally { setSaving(false); }
   };
-
-  const importExcel = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      const result = await apiUpload<{ failCount?: number }>('/order/order/batchDeliverImport', file);
-      Toast.success({
-        content: result?.failCount ? t('导入完成，失败 {count} 条', { count: result.failCount }) : t('导入成功'),
-      });
-      setExcelOpen(false);
-      reload();
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('导入失败') });
-    }
-  };
-
   const downloadTemplate = async () => {
     try {
       const res = await fetch('/adminapi/order/order/downloadDeliverTemplate', {
         headers: { Authorization: `Bearer ${getToken()}` },
       });
-      if (!res.ok) throw new Error(t('模板下载失败'));
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
+      if (!res.ok || res.headers.get('Content-Type')?.includes('json')) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
       const link = document.createElement('a');
       link.href = url;
       link.download = '批量发货模板.xlsx';
       link.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      Toast.error({ content: t('模板下载失败') });
-    }
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { Toast.error(t('模板下载失败')); }
   };
 
-  const operate = async (
-    row: DeliverOrderRow,
-    action: 'cancelOrder' | 'delOrder' | 'confirmReceipt',
-    title: string,
-    content?: ReactNode,
-  ) => {
+  const operate = (row: DeliverOrderRow, action: 'cancelOrder' | 'delOrder' | 'confirmReceipt') => {
+    const cancel = action === 'cancelOrder';
+    const receive = action === 'confirmReceipt';
     confirmAction({
-      title,
-      content,
+      title: t(receive ? '确认订单已收货吗？' : cancel ? '取消订单' : '确认删除订单吗？'),
+      content: <>{row.orderSn}{!receive && <p>{t(cancel ? '取消后订单将不可恢复，确认取消该订单？' : '被删除的订单可以通过筛选查找并恢复')}</p>}</>,
+      danger: !receive,
       onOk: async () => {
         try {
-          await apiPost(`/order/order/${action}`, { id: row.orderId });
-          Toast.success({ content: t('操作成功') });
+          await apiPost('/order/order/' + action, { id: row.orderId });
+          Toast.success(t('操作成功'));
           reload();
-        } catch (error) {
-          Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
-        }
+        } catch (reason) { Toast.error(reason instanceof Error ? reason.message : t('操作失败')); }
       },
     });
   };
 
-  /**
-   * 批量打印配送单。旧版跳转 `/print/orderPrint?ids=`，该打印设计器尚未迁移；
-   * 这里用浏览器原生打印输出所选订单的配送单，保留可用能力，不再是一个点了没反应的空按钮。
-   */
-  const printSelected = () => {
-    printDeliverySlips(rows.filter(row => selectedIds.includes(row.orderId)), t);
+  const renderOrderCard = (row: DeliverOrderRow) => {
+    const checked = selectedIds.includes(row.orderId);
+    const actions = row.availableActions;
+    const open = () => setDetailId(row.orderId);
+    const pickup = isPickup(row);
+    const state = row.orderStatusName || FULL_TABS.find(tab => tab.value === row.orderStatus)?.label;
+    const flag = row.mark ? marks[row.mark - 1] : undefined;
+    const address = row.userAddress ? row.userAddress.slice(0, 16) + '…' : '—';
+    return <article key={row.orderId} className="deliver-order-card" data-selected={checked} aria-label={t('订单号') + row.orderSn}>
+      <header className="deliver-order-head">
+        <Checkbox aria-label={t('选择订单') + row.orderSn} checked={checked}
+          onChange={() => setSelectedIds(ids => checked ? ids.filter(id => id !== row.orderId) : [...ids, row.orderId])} />
+        <div className="dl-number">
+          <button type="button" onClick={open}>{row.orderSn}</button>
+          <CopyValue value={row.orderSn} label="订单号" />
+        </div>
+        <time>{row.addTime}</time>
+        {row.orderSource && <span className="dl-source">{row.orderSource}</span>}
+        {!!row.isExchangeOrder && <span className="dl-source">{t('积分兑换')}</span>}
+        <div className="dl-head-actions">
+          {!!row.afterSalesIng && <StatusBadge tone="warning">{t('售后中')}</StatusBadge>}
+          <StatusBadge tone={orderStatusTone(row.orderStatus, state)}>{t(state || '未知')}</StatusBadge>
+          <button type="button" className="dl-icon" aria-label={t('备注与标记')} title={row.adminNote || t('备注与标记')} onClick={() => openMark(row)}>
+            <Flag size={16} color={flag?.color} fill={flag?.color || 'none'} />
+          </button>
+          <Dropdown trigger="click" position="bottomRight" render={<Dropdown.Menu>
+            <Dropdown.Item onClick={() => openMark(row)}>{t('备注与标记')}</Dropdown.Item>
+            <Dropdown.Item onClick={() => printDeliverySlips([row], t)}>{t('打印配送单')}</Dropdown.Item>
+            {!!actions?.cancelOrder && <Dropdown.Item type="danger" disabled={actions.vendorOrderRestricted}
+              onClick={() => operate(row, 'cancelOrder')}>{t('取消订单')}</Dropdown.Item>}
+            {!!actions?.delOrder && <Dropdown.Item type="danger" onClick={() => operate(row, 'delOrder')}>{t('删除订单')}</Dropdown.Item>}
+          </Dropdown.Menu>}>
+            <button type="button" className="dl-icon" aria-label={t('更多操作')}><Ellipsis size={18} /></button>
+          </Dropdown>
+        </div>
+      </header>
+      <div className="dl-grid dl-body">
+        <div className="orders-view"><Goods row={row} open={open} /></div>
+        <div className="dl-cell dl-recipient">
+          {pickup ? <span>{t('自提订单')}</span> : <><span>{recipient(row)}</span><small>{address}</small></>}
+          {row.user?.username && <small>{t('会员')} · {row.user.username}</small>}
+        </div>
+        <div className="dl-cell dl-shipping">
+          <span>{row.logisticsName || row.shippingTypeName || (pickup ? t('自提订单') : '—')}</span>
+          {row.trackingNo && <div className="dl-number"><small>{row.trackingNo}</small><CopyValue value={row.trackingNo} label="快递单号" /></div>}
+          {row.deliveryTimeText && <small>{row.deliveryTimeText}</small>}
+          <small>{t(row.payTypeId === 1 ? '在线支付' : row.payTypeId === 2 ? '货到付款' : '线下支付')}</small>
+        </div>
+        <div className="dl-cell dl-amount">
+          <strong>{money(row.totalAmount)}</strong>
+          <small>{t('含运费：')}{money(row.shippingFee ?? 0)}</small>
+          {!!Number(row.taxRateAmount) && <small>{t('税费：')}{money(row.taxRateAmount)}</small>}
+        </div>
+        <div className="dl-actions">
+          {readyToShip(row) && <Button theme="solid" size="small" icon={<Truck size={15} />}
+            onClick={e => { shipTrigger.current = e.currentTarget; setShipping({ orders: [row], batch: false }); }}>{t('发货')}</Button>}
+          {!pickup && !!actions?.confirmReceipt && <Button size="small" onClick={() => operate(row, 'confirmReceipt')}>{t('确认收货')}</Button>}
+          <Button size="small" theme="borderless" type="tertiary" onClick={open}>{t('查看详情')}</Button>
+        </div>
+      </div>
+      {(row.adminNote || row.buyerNote || row.outTradeNo) && <footer className="dl-notes">
+        {row.buyerNote && <span>{t('买家留言')} · {row.buyerNote}</span>}
+        {row.adminNote && <span>{t('商家备注')} · {row.adminNote}</span>}
+        {row.outTradeNo && <div className="dl-number">{t('交易单号')} {row.outTradeNo}<CopyValue value={row.outTradeNo} label="交易单号" /></div>}
+      </footer>}
+    </article>;
   };
 
-  const renderOrderCard = (row: DeliverOrderRow): ReactNode => {
-    const canShip =
-      !row.isPickup && row.availableActions?.deliver && row.shippingTypeId !== 3;
-    const consigneeBlock = row.isPickup ? (
-      <div className="order-card-muted">{t('自提订单')}</div>
-    ) : (
-      <>
-        <div className="order-card-muted">
-          {t('收货人：')}<span className="order-card-strong">{maskName(String(row.consignee || ''))}</span>
+  return <div className="deliver-orders" ref={top}>
+    <section className="dl-filters">
+      <div className="dl-top">
+        <nav className="dl-tabs" aria-label={t('订单状态')}>
+          {tabs.map(tab => {
+            const count = counts[tab.countField] ?? (tab.value === activeTab && !loading && !error ? total : undefined);
+            const Icon = 'icon' in tab ? tab.icon : null;
+            return <button key={tab.value} type="button" aria-pressed={activeTab === tab.value}
+              onClick={() => { setActiveTab(tab.value); setPage(1); }}>
+              {variant === 'deliver' && Icon && <Icon size={17} />}
+              {t(tab.label)}
+              {count != null && <b data-counted={Number(count) > 0}>{Number(count).toLocaleString()}</b>}
+            </button>;
+          })}
+        </nav>
+        <div className="dl-utilities">
+          {activeTab === 1 && <Button type="tertiary" theme="outline" icon={<FileSpreadsheet size={16} />}
+            onClick={() => { setFile(undefined); setImportResult(undefined); setExcelOpen(true); }}>{t('Excel批量发货')}</Button>}
+          <Button type="tertiary" theme="borderless" aria-label={t('刷新')} title={t('刷新')} loading={loading}
+            icon={<RefreshCw size={16} />} onClick={reload} />
         </div>
-        <div className="order-card-muted">
-          {t('手机号：')}<span className="order-card-strong">{maskMobile(row.mobile)}</span>
+      </div>
+      <div className="dl-query">
+        <Input prefix={<Search size={16} />} showClear aria-label={t('订单号/收货人姓名/商品名称')}
+          placeholder={t('订单号/收货人姓名/商品名称')} value={filters.keyword}
+          onChange={keyword => setFilters(prev => ({ ...prev, keyword }))} onEnterPress={search} />
+        <DateRangeFilter value={filters.addTime} onChange={addTime => setFilters(prev => ({ ...prev, addTime }))} />
+        <div className="dl-buttons">
+          <Button type="tertiary" icon={<SlidersHorizontal size={15} />} aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}>{t('更多筛选')}<ChevronDown size={14} /></Button>
+          <Button theme="solid" onClick={search}>{t('搜索')}</Button>
+          <Button type="tertiary" theme="borderless" onClick={reset}>{t('重置')}</Button>
         </div>
-        <div className="order-card-muted">
-          {t('收货地址：')}<span className="order-card-strong">{maskAddress(String(row.userAddress || ''))}</span>
-        </div>
-      </>
-    );
-    return (
-      <Card className="deliver-order-card" key={row.orderId} shadows="hover">
-        <div className="deliver-order-head">
-          <Checkbox
-            checked={selectedIds.includes(row.orderId)}
-            onChange={(event) => toggleSelect(row.orderId, Boolean(event.target.checked))}
-          />
-          {row.mark ? (
-            <Tag color={MARK_COLORS[row.mark] || 'blue'}>{t('标记{mark}', { mark: row.mark })}</Tag>
-          ) : null}
-          <span className="deliver-order-sn deliver-order-sn-main">{t('订单编号：')}{row.orderSn}</span>
-          {row.outTradeNo ? (
-            <>
-              <span className="deliver-order-divider" />
-              <span className="deliver-order-sn">{t('交易单号：')}{row.outTradeNo}</span>
-            </>
-          ) : null}
-          <span className="deliver-order-divider" />
-          <span className="deliver-order-sn">{t('下单时间：')}{row.addTime}</span>
-          {row.isExchangeOrder ? <Tag color="red">{t('积分兑换')}</Tag> : null}
-          {row.orderSource ? <Tag color="cyan">{row.orderSource}</Tag> : null}
-          <div className="deliver-order-head-actions">
-            <Button
-              theme="borderless"
-              size="small"
-              onClick={() => {
-                setDetailId(row.orderId);
-                setDetailOpen(true);
-              }}
-            >
-              {t('查看详情')}
-            </Button>
-            <Button
-              theme="borderless"
-              size="small"
-              onClick={() => {
-                setMarkForm({ mark: row.mark || 0, adminNote: '' });
-                setMarkTarget({ ids: [row.orderId] });
-              }}
-            >
-              {t('标记')}
-            </Button>
-          </div>
-        </div>
-        <div className="deliver-order-body">
-          <Table
-            size="small"
-            pagination={false}
-            rowKey="itemId"
-            dataSource={row.items || []}
-            columns={[
-              {
-                title: t('商品信息'),
-                dataIndex: 'productName',
-                render: (_: unknown, item: DeliverOrderItem) => (
-                  <div className="deliver-order-product">
-                    {item.picThumb ? (
-                      <img src={item.picThumb} alt="" width={48} height={48} />
-                    ) : null}
-                    <span>{item.productName}</span>
-                  </div>
-                ),
-              },
-              {
-                title: t('单价/数量'),
-                dataIndex: 'price',
-                width: 140,
-                render: (_: unknown, item: DeliverOrderItem) => (
-                  <div className="deliver-order-right">
-                    <div>{formatMoney(item.price)}</div>
-                    <Text type="tertiary" size="small">
-                      × {item.quantity}
-                    </Text>
-                  </div>
-                ),
-              },
-            ]}
-          />
-          <div className="deliver-order-info">
-            <div className="deliver-order-cell">
-              <div className="deliver-order-right">
-                <div className="order-card-strong deliver-order-amount">{formatMoney(row.totalAmount)}</div>
-                <Text type="tertiary" size="small">
-                  {t('含运费：')}{formatMoney(row.shippingFee)}
-                </Text>
-                <Text type="tertiary" size="small">
-                  {t('税费：')}{formatMoney(row.taxRateAmount)}
-                </Text>
-              </div>
-            </div>
-            <div className="deliver-order-cell">
-              <div className="order-card-strong">{row.user?.username || '--'}</div>
-            </div>
-            <div className="deliver-order-cell">{consigneeBlock}</div>
-            <div className="deliver-order-cell">
-              <div>{row.payTypeId === 1 ? t('在线支付') : row.payTypeId === 2 ? t('货到付款') : t('线下支付')}</div>
-              {row.logisticsName ? (
-                <Text type="tertiary" size="small">
-                  {row.shippingTypeName || ''} {row.logisticsName}
-                </Text>
-              ) : null}
-            </div>
-            <div className="deliver-order-cell">
-              <span className="deliver-order-status">{row.orderStatusName || '-'}</span>
-              {row.afterSalesIng ? <Tag color="orange">{t('售后中')}</Tag> : null}
-            </div>
-            <div className="deliver-order-cell deliver-order-actions">
-              {row.availableActions?.cancelOrder ? (
-                <Button
-                  theme="borderless"
-                  size="small"
-                  onClick={() =>
-                    operate(row, 'cancelOrder', t('取消订单'), t('取消后订单将不可恢复，确认取消该订单？'))
-                  }
-                >
-                  {t('取消订单')}
-                </Button>
-              ) : null}
-              {row.availableActions?.delOrder ? (
-                <Button
-                  theme="borderless"
-                  size="small"
-                  onClick={() =>
-                    operate(row, 'delOrder', t('确认删除订单吗？'), t('被删除的订单可以通过筛选查找并恢复'))
-                  }
-                >
-                  {t('删除订单')}
-                </Button>
-              ) : null}
-              {canShip ? (
-                <Button type="danger" theme="borderless" size="small" onClick={() => openDeliver(row)}>
-                  {t('去发货')}
-                </Button>
-              ) : null}
-              {!row.isPickup && row.availableActions?.confirmReceipt ? (
-                <Button
-                  theme="borderless"
-                  size="small"
-                  onClick={() => operate(row, 'confirmReceipt', t('确认订单已收货吗？'))}
-                >
-                  {t('确认收货')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </Card>
-    );
-  };
+      </div>
+      {expanded && <div className="dl-more">
+        {(Object.keys(advanced) as AdvancedKey[]).map(key => <Input key={key} showClear
+          placeholder={t(advanced[key])} aria-label={t(advanced[key])} value={filters[key]}
+          onEnterPress={search} onChange={value => setFilters(prev => ({ ...prev, [key]: value }))} />)}
+        <Select aria-label={t('标记')} value={filters.mark} onChange={mark => setFilters(prev => ({ ...prev, mark: Number(mark) }))}
+          optionList={[{ label: t('全部标记'), value: -1 }, ...marks.map((_, i) => ({ label: t('标记{mark}', { mark: i + 1 }), value: i + 1 }))]} />
+      </div>}
+      {!!chips.length && <div className="dl-chips">
+        {chips.map(key => <FilterChip key={key} onRemove={() => removeFilter(key)}>
+          {key === 'addTime' ? applied.addTime.join(' – ') : key === 'mark' ? t('标记{mark}', { mark: applied.mark })
+            : (key === 'keyword' ? '' : t(advanced[key]) + ' · ') + applied[key]}
+        </FilterChip>)}
+        <Button type="tertiary" size="small" theme="borderless" onClick={reset}>{t('清空筛选')}</Button>
+      </div>}
+    </section>
 
-  return (
-    <div className="deliver-orders">
-      <Card shadows="hover">
-        <Space wrap>
-          <Input
-            prefix={<IconSearch />}
-            placeholder={t('订单号/收货人姓名/商品名称')}
-            value={filters.keyword}
-            onChange={(next) => setFilters((c) => ({ ...c, keyword: next }))}
-            onEnterPress={search}
-            style={{ width: 240 }}
-          />
-          <Input
-            placeholder={t('请输入交易单号')}
-            value={filters.outTradeNo}
-            onChange={(next) => setFilters((c) => ({ ...c, outTradeNo: next }))}
-            onEnterPress={search}
-            style={{ width: 180 }}
-          />
-          <Input
-            placeholder={t('详细地址')}
-            value={filters.address}
-            onChange={(next) => setFilters((c) => ({ ...c, address: next }))}
-            onEnterPress={search}
-            style={{ width: 160 }}
-          />
-          <Input
-            placeholder="Email"
-            value={filters.email}
-            onChange={(next) => setFilters((c) => ({ ...c, email: next }))}
-            onEnterPress={search}
-            style={{ width: 160 }}
-          />
-          <Input
-            placeholder={t('手机号')}
-            value={filters.mobile}
-            onChange={(next) => setFilters((c) => ({ ...c, mobile: next }))}
-            onEnterPress={search}
-            style={{ width: 150 }}
-          />
-          <Select
-            value={filters.mark}
-            optionList={[
-              { label: t('全部标记'), value: -1 },
-              { label: t('标记1'), value: 1 },
-              { label: t('标记2'), value: 2 },
-              { label: t('标记3'), value: 3 },
-              { label: t('标记4'), value: 4 },
-              { label: t('标记5'), value: 5 },
-            ]}
-            onChange={(next) => setFilters((c) => ({ ...c, mark: next }))}
-            style={{ width: 130 }}
-          />
-          <DateRangeFilter
-            value={dateRange}
-            onChange={(next) => setFilters((c) => ({ ...c, addTime: next }))}
-            style={{ width: 260 }}
-          />
-          <Button theme="solid" type="primary" icon={<IconSearch />} onClick={search}>
-            {t('搜索')}
-          </Button>
-          <Button onClick={reset}>{t('重置')}</Button>
-          <Button icon={<IconRefresh />} onClick={reload}>
-            {t('刷新')}
-          </Button>
-        </Space>
-
-        <div className="deliver-orders-toolbar">
-          <Tabs
-            type="button"
-            activeKey={String(activeTab)}
-            onChange={(key: string) => {
-              setActiveTab(Number(key));
-              setPage(1);
-            }}
-            tabList={tabs.map((tab) => ({
-              tab: (
-                <Badge
-                  count={counts[tab.value]}
-                  // 计数徽标配色规则（用户 2026-11-20 定）：0 或无计数时中性灰，非 0 才红色强调
-                  type={counts[tab.value] ? 'danger' : 'tertiary'}
-                  overflowCount={999}
-                >
-                  {t(tab.label)}
-                </Badge>
-              ),
-              itemKey: String(tab.value),
-            }))}
-          />
-          <Space>
-            <Checkbox
-              checked={allSelected}
-              indeterminate={selectedIds.length > 0 && !allSelected}
-              onChange={(event) =>
-                setSelectedIds(Boolean(event.target.checked) ? [...allSelectable] : [])
-              }
-            >
-              {t('全选本页')}
-            </Checkbox>
-            <Button disabled={!selectedIds.length} onClick={() => {
-              setMarkForm({ mark: 0, adminNote: '' });
-              setMarkTarget({ ids: selectedIds });
-            }}>
-              {t('批量标记')}
-            </Button>
-            <Button disabled={!selectedIds.length || activeTab !== 1} onClick={() => setBatchShipOpen(true)}>
-              {t('批量发货')}
-            </Button>
-            <Button disabled={!selectedIds.length || activeTab !== 1} onClick={() => setExcelOpen(true)}>
-              {t('Excel批量发货')}
-            </Button>
-            <Button disabled={!selectedIds.length} onClick={printSelected}>
-              {t('批量打印')}
-            </Button>
-            {selectedIds.length > 0 && (
-              <span>
-                {t('已选择：')}<b>{selectedIds.length}</b> {t('项')}
-              </span>
-            )}
-          </Space>
+    <div className="dl-bar" data-selected={!!selected.length}>
+      <Checkbox checked={allSelected} disabled={loading || !rows.length} indeterminate={!!selected.length && !allSelected}
+        onChange={e => setSelectedIds(e.target.checked ? rows.map(row => row.orderId) : [])}>{t('全选本页')}</Checkbox>
+      {!!selected.length ? <>
+        <span role="status">{t('已选 {count} 单', { count: selected.length })}</span>
+        <div className="dl-batch">
+          <Button theme="borderless" type="tertiary" size="small" onClick={() => setSelectedIds([])}>{t('取消选择')}</Button>
+          <Button type="tertiary" size="small" icon={<Flag size={14} />} onClick={() => openMark()}>{t('批量标记')}</Button>
+          <Button type="tertiary" size="small" icon={<Printer size={14} />} onClick={() => printDeliverySlips(selected, t)}>{t('批量打印')}</Button>
+          {activeTab === 1 && <Button size="small" theme="solid" icon={<Truck size={15} />} disabled={!eligible.length}
+            onClick={e => { shipTrigger.current = e.currentTarget; setShipping({ orders: eligible, batch: true }); }}>{t('批量发货')} ({eligible.length})</Button>}
         </div>
-
-        <Spin spinning={loading}>
-          {rows.map((row) => renderOrderCard(row))}
-          {rows.length === 0 && !loading ? (
-            <div className="deliver-orders-empty">
-              {filters.keyword || filters.outTradeNo || filters.address || filters.email || filters.mobile || filters.mark !== -1 || (Array.isArray(filters.addTime) && filters.addTime.length > 0) ? (
-                <>
-                  <div>{t('未找到符合条件的发货单')}</div>
-                  <Button size="small" style={{ marginTop: 12 }} onClick={reset}>
-                    {t('清空筛选')}
-                  </Button>
-                </>
-              ) : (
-                t('暂无数据')
-              )}
-            </div>
-          ) : null}
-        </Spin>
-
-        <div className="deliver-orders-pagination">
-          <Space>
-            <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              {t('上一页')}
-            </Button>
-            <span>
-              {t('第 {page} / {pages} 页，共 {total} 条', { page, pages: Math.max(1, Math.ceil(total / 10)), total })}
-            </span>
-            <Button disabled={page >= Math.ceil(total / 10)} onClick={() => setPage((p) => p + 1)}>
-              {t('下一页')}
-            </Button>
-          </Space>
-        </div>
-      </Card>
-
-      <OrderDetailModal
-        visible={detailOpen}
-        orderId={detailId}
-        onCancel={() => setDetailOpen(false)}
-        onChanged={reload}
-      />
-
-      <Modal
-        title={t('添加标记')}
-        visible={Boolean(markTarget)}
-        confirmLoading={saving}
-        onOk={submitMark}
-        onCancel={() => setMarkTarget(null)}
-      >
-        <div className="deliver-order-form">
-          <label>{t('标记')}</label>
-          <RadioGroup
-            value={markForm.mark}
-            onChange={(event) => setMarkForm((c) => ({ ...c, mark: Number(event.target.value) }))}
-          >
-            <Radio value={0}>{t('无标记')}</Radio>
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Radio key={value} value={value}>
-                {t('标记{mark}', { mark: value })}
-              </Radio>
-            ))}
-          </RadioGroup>
-          <label>{t('备注')}</label>
-          <TextArea
-            value={markForm.adminNote}
-            onChange={(next) => setMarkForm((c) => ({ ...c, adminNote: next }))}
-            placeholder={t('商家备注')}
-          />
-        </div>
-      </Modal>
-
-      <Modal
-        title={deliverTarget ? `${t('订单发货')} ${deliverTarget.orderSn}` : t('订单发货')}
-        visible={Boolean(deliverTarget)}
-        confirmLoading={saving}
-        onOk={submitDeliver}
-        onCancel={() => setDeliverTarget(null)}
-        width={620}
-      >
-        {deliverTarget?.afterSalesIng ? (
-          <Banner
-            type="warning"
-            closeIcon={null}
-            description={t('该订单有进行中的售后，发货前请先确认售后处理情况，避免误发')}
-            style={{ marginBottom: 12 }}
-          />
-        ) : null}
-        <div className="deliver-order-form">
-          <label>{t('配送方式')}</label>
-          <RadioGroup
-            value={deliverForm.shippingMethod}
-            onChange={(event) =>
-              setDeliverForm((c) => ({ ...c, shippingMethod: Number(event.target.value) }))
-            }
-          >
-            <Radio value={1}>{t('快递物流')}</Radio>
-            <Radio value={3}>{t('无需物流')}</Radio>
-          </RadioGroup>
-          <label>{t('物流公司')}</label>
-          <Select
-            style={{ width: 300 }}
-            disabled={deliverForm.shippingMethod === 3}
-            value={deliverForm.logisticsId}
-            optionList={logisticsOptions.map((item) => ({
-              label: item.logisticsName || item.companyName || String(item.logisticsId),
-              value: item.logisticsId,
-            }))}
-            onChange={(next) => setDeliverForm((c) => ({ ...c, logisticsId: Number(next) }))}
-            placeholder={t('请选择物流公司')}
-          />
-          <label>{t('运单号')}</label>
-          <Input
-            value={deliverForm.trackingNo}
-            onChange={(next) => setDeliverForm((c) => ({ ...c, trackingNo: next }))}
-            placeholder={t('请输入运单号')}
-          />
-          <label>{t('发货备注')}</label>
-          <TextArea
-            value={deliverForm.billRemark}
-            onChange={(next) => setDeliverForm((c) => ({ ...c, billRemark: next }))}
-          />
-        </div>
-      </Modal>
-
-      <Modal
-        title={t('订单批量发货')}
-        visible={batchShipOpen}
-        confirmLoading={saving}
-        onOk={submitBatchShip}
-        onCancel={() => setBatchShipOpen(false)}
-        width={680}
-      >
-        {(() => {
-          const ingCount = rows.filter((row) => selectedIds.includes(row.orderId) && row.afterSalesIng).length;
-          return ingCount > 0 ? (
-            <Banner
-              type="warning"
-              closeIcon={null}
-              description={t('所选订单中有 {count} 单存在进行中的售后，发货前请先确认售后处理情况，避免误发', { count: ingCount })}
-              style={{ marginBottom: 12 }}
-            />
-          ) : null;
-        })()}
-        <div className="deliver-order-form">
-          <p className="deliver-order-muted">{t('支持逐单编辑物流信息，也可先设置统一物流信息后一键应用到全部。', { count: selectedIds.length })}</p>
-          <label>{t('统一物流公司')}</label>
-          <Select
-            style={{ width: 300 }}
-            value={batchShipForm.logisticsId}
-            optionList={logisticsOptions.map((item) => ({
-              label: item.logisticsName || item.companyName || String(item.logisticsId),
-              value: item.logisticsId,
-            }))}
-            onChange={(next) => setBatchShipForm((c) => ({ ...c, logisticsId: Number(next) }))}
-            placeholder={t('请选择物流公司')}
-          />
-          <label>{t('统一运单号')}</label>
-          <Input
-            value={batchShipForm.trackingNo}
-            onChange={(next) => setBatchShipForm((c) => ({ ...c, trackingNo: next }))}
-            placeholder={t('请输入运单号')}
-          />
-          <Button
-            style={{ marginTop: 8 }}
-            onClick={() => {
-              setBatchPerOrder(() => {
-                const next: Record<number, { logisticsId?: number; trackingNo: string }> = {};
-                rows
-                  .filter((item) => selectedIds.includes(item.orderId))
-                  .forEach((item) => {
-                    next[item.orderId] = { logisticsId: batchShipForm.logisticsId, trackingNo: batchShipForm.trackingNo };
-                  });
-                return next;
-              });
-              Toast.success({ content: t('已应用到全部所选订单') });
-            }}
-          >
-            {t('应用到全部')}
-          </Button>
-
-          <div style={{ marginTop: 12 }}>
-            {rows
-              .filter((item) => selectedIds.includes(item.orderId))
-              .map((row) => {
-                const perOrder = batchPerOrder[row.orderId] || { logisticsId: batchShipForm.logisticsId, trackingNo: batchShipForm.trackingNo };
-                return (
-                  <div key={row.orderId} style={{ borderTop: '1px solid var(--semi-color-border)', padding: '10px 0' }}>
-                    <div style={{ fontWeight: 500, marginBottom: 6 }}>
-                      <span className="mono">{row.orderSn}</span>
-                    </div>
-                    <Space wrap>
-                      <Select
-                        style={{ width: 240 }}
-                        value={perOrder.logisticsId}
-                        optionList={logisticsOptions.map((item) => ({
-                          label: item.logisticsName || item.companyName || String(item.logisticsId),
-                          value: item.logisticsId,
-                        }))}
-                        onChange={(next) =>
-                          setBatchPerOrder((current) => ({
-                            ...current,
-                            [row.orderId]: { ...perOrder, logisticsId: Number(next) },
-                          }))
-                        }
-                        placeholder={t('请选择物流公司')}
-                      />
-                      <Input
-                        style={{ width: 240 }}
-                        value={perOrder.trackingNo}
-                        onChange={(next) =>
-                          setBatchPerOrder((current) => ({
-                            ...current,
-                            [row.orderId]: { ...perOrder, trackingNo: next },
-                          }))
-                        }
-                        placeholder={t('请输入运单号')}
-                      />
-                    </Space>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
-      </Modal>
-
-      <Modal title={t('Excel批量发货')} visible={excelOpen} onCancel={() => setExcelOpen(false)} footer={null}>
-        <div className="deliver-order-form">
-          <Space>
-            <label className="semi-upload-file" style={{ cursor: 'pointer' }}>
-              <input
-                type="file"
-                accept=".xlsx,.xls"
-                style={{ display: 'none' }}
-                onChange={(event) => {
-                  importExcel(event.target.files?.[0]);
-                  event.target.value = '';
-                }}
-              />
-              <Button theme="solid" type="primary">
-                {t('选择 Excel 文件')}
-              </Button>
-            </label>
-            <Button onClick={downloadTemplate}>{t('下载导入模板')}</Button>
-          </Space>
-          <p className="deliver-order-muted">{t('按模板填写订单号与物流信息后导入，导入结果以提示为准。')}</p>
-        </div>
-      </Modal>
+        {activeTab === 1 && selected.length > eligible.length && <small>{t('已排除 {count} 单不可发货的订单', { count: selected.length - eligible.length })}</small>}
+      </> : !loading && !error && <span>{t('共 {total} 条', { total })}</span>}
     </div>
-  );
+    <section className="dl-results" aria-busy={loading}>
+      {loading ? <LoadingSkeleton layout="orders" rows={3} /> : error ? <EmptyState variant="error" description={error} onAction={reload} />
+        : !rows.length ? (chips.length ? <EmptyState variant="filtered" title={t('未找到符合条件的发货单')} onAction={reset} /> : <EmptyState title={t('暂无订单')} />)
+        : <>
+          <div className="dl-grid dl-headings">{['商品信息', '收货人 / 会员', '物流 / 配送', '订单金额', '操作'].map(key => <span key={key}>{t(key)}</span>)}</div>
+          {rows.map(renderOrderCard)}
+          <ListPager total={total} page={page} pageSize={size}
+            onChange={next => { setPage(next); top.current?.scrollIntoView({ block: 'start' }); }}
+            onSizeChange={next => { setSize(next); setPage(1); top.current?.scrollIntoView({ block: 'start' }); }} />
+        </>}
+    </section>
+
+    {detailId != null && <OrderDetailModal key={detailId} closeOnEsc visible orderId={detailId} onCancel={() => setDetailId(undefined)} onChanged={reload} />}
+    {shipping && <DeliverySheet {...shipping} onClose={changed => {
+      setShipping(undefined);
+      if (changed) reload();
+      else shipTrigger.current?.focus({ preventScroll: true });
+    }} />}
+    <Modal title={t('备注与标记')} visible={!!markTarget.length} confirmLoading={saving} width="min(490px, calc(100vw - 24px))"
+      onOk={submitMark} onCancel={() => { if (!saving) setMarkTarget([]); }}>
+      <div className="dl-dialog framework-drawer-content">
+        <RadioGroup value={markForm.mark} onChange={e => setMarkForm(prev => ({ ...prev, mark: Number(e.target.value) }))}>
+          <Radio value={0}>{t('无标记')}</Radio>
+          {marks.map(({ color, label }, i) => <Radio key={label} value={i + 1} aria-label={t(label)}>
+            <Flag size={16} fill={color} color={color} aria-label={t(label)} />
+          </Radio>)}
+        </RadioGroup>
+        <TextArea value={markForm.adminNote} onChange={adminNote => setMarkForm(prev => ({ ...prev, adminNote }))} placeholder={t('商家备注')} />
+      </div>
+    </Modal>
+    <Modal title={t('Excel批量发货')} visible={excelOpen} width="min(480px, calc(100vw - 24px))"
+      okText={t('确认导入')} okButtonProps={{ disabled: !file }} confirmLoading={saving} onOk={importExcel} onCancel={() => { if (!saving) setExcelOpen(false); }}>
+      <div className="dl-dialog framework-drawer-content">
+        <Button type="tertiary" icon={<Download size={16} />} onClick={downloadTemplate}>{t('下载导入模板')}</Button>
+        <input hidden ref={fileInput} type="file" accept=".xlsx,.xls" onChange={e => {
+          const next = e.target.files?.[0];
+          if (next) { setFile(next); setImportResult(undefined); }
+          e.target.value = '';
+        }} />
+        <button type="button" className="dl-upload" disabled={saving} onClick={() => fileInput.current?.click()}>
+          <Upload size={24} />{file?.name || t('选择 Excel 文件')}
+        </button>
+        {importResult ? <section className="dl-import-result" role="status">
+          <strong>{t('已发货 {ok} 单，{fail} 行导入失败', { ok: importResult.successCount, fail: importResult.failCount })}</strong>
+          {importResult.failDetails?.map((item, index) => <div key={index}>
+            {t('第 {num} 行', { num: item.rowNum })} · {item.orderSn} · {item.reason}
+          </div>)}
+        </section> : <small>{t('按模板填写订单号与物流信息后导入，导入结果以提示为准。')}</small>}
+      </div>
+    </Modal>
+  </div>;
 }

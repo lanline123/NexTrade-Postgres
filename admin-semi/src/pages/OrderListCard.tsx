@@ -7,7 +7,7 @@ import { formatListAmount as amount } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import { canShip, isPickup, marks, orderStatusTone, orderTabs, paymentNames, payTypes, type ListOrder } from './orderListModel';
 
-function CopyValue({ value, label }: { value: string; label: string }) {
+export function CopyValue({ value, label }: { value: string; label: string }) {
   const { t } = useI18n();
   const copy = async () => {
     try {
@@ -29,7 +29,7 @@ function Thumbnail({ src }: { src?: string }) {
     : <span className="ol-placeholder"><IconImage size="large" /></span>;
 }
 
-function Goods({ row, open }: { row: ListOrder; open: () => void }) {
+export function Goods({ row, open }: { row: ListOrder; open: () => void }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const items = row.items || [];
