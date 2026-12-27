@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
-  InputNumber,
   Modal,
   Radio,
   RadioGroup,
@@ -11,7 +10,8 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { apiGet, getToken } from '../api';
+import ProductBatchImport from './ProductBatchImport';
+import { apiGet, getToken, getContextHeaders } from '../api';
 import ProductPicker from '../components/ProductPicker';
 import { useI18n } from '../i18n';
 
@@ -33,6 +33,7 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
   const [brandOptions, setBrandOptions] = useState<Array<{ brandId: number; brandName: string }>>([]);
 
   useEffect(() => {
+    if (mode !== 'export') return;
     apiGet<any>('/product/category/getAllCategory')
       .then((result) => {
         const flat: Array<{ categoryId: number; categoryName: string }> = [];
@@ -55,11 +56,10 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
         ),
       )
       .catch(() => undefined);
-  }, []);
+  }, [mode]);
   const [exporting, setExporting] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [isAutoCat, setIsAutoCat] = useState(0);
-  const [isAutoBrand, setIsAutoBrand] = useState(0);
+  const [downloading, setDownloading] = useState(false);
   const [modifyTypes, setModifyTypes] = useState<string[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<
     Array<{ productId: number; productName?: string; picThumb?: string }>
@@ -68,7 +68,7 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
 
   /** 下载类接口统一处理：先判响应成败，失败时解析错误信封提示，绝不把错误 JSON 存成表格文件。 */
   const downloadBlob = async (res: Response, filename: string) => {
-    if (!res.ok) {
+    if (!res.ok || /json|text\/html/i.test(res.headers.get('content-type') || '')) {
       let message = '';
       try {
         const json = await res.json();
@@ -79,6 +79,7 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
       throw new Error(message || t('下载失败'));
     }
     const blob = await res.blob();
+    if (!blob.size) throw new Error(t('下载的文件为空，请重试'));
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -108,13 +109,16 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
   };
 
   const downloadTemplate = async () => {
+    setDownloading(true);
     try {
       const res = await fetch('/adminapi/product/productBatch/downloadTemplate', {
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: { ...getContextHeaders(), Authorization: `Bearer ${getToken()}` },
       });
       await downloadBlob(res, t('商品批量导入模板.xlsx'));
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('模板下载失败') });
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -127,15 +131,6 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
     try {
       const form = new FormData();
       form.append('file', file);
-      if (mode === 'add') {
-        form.append('isAutoCat', String(isAutoCat));
-        form.append('isAutoBrand', String(isAutoBrand));
-        form.append('isChangePic', '0');
-        form.append('isUpload', '1');
-      }
-      // 导入/修改均走 POST /product/productBatch/productBatchModify（multipart）：
-      // 原先 add 模式误投 GET 导出端点 productBatchDeal（405），且 apiPost 固定 JSON
-      // 序列化会把 FormData 变成 "{}"，文件根本发不出去——故此处用原生 fetch 直传。
       const res = await fetch('/adminapi/product/productBatch/productBatchModify', {
         method: 'POST',
         headers: { Authorization: `Bearer ${getToken()}` },
@@ -173,7 +168,9 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
     }
   };
 
-  const isUploadMode = mode !== 'export';
+  if (mode === 'add') {
+    return <ProductBatchImport downloading={downloading} onDownload={downloadTemplate} />;
+  }
 
   const MODIFY_OPTIONS = [
     { lable: '商品上下架状态', key: 'productStatus' },
@@ -262,27 +259,6 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
             </label>
             <Button onClick={downloadTemplate}>{t('下载导入模板')}</Button>
           </div>
-          {mode === 'add' ? (
-            <>
-              <div className="batch-form-row">
-                <Text strong>{t('是否自动添加分类')}</Text>
-                <RadioGroup value={isAutoCat} onChange={(event) => setIsAutoCat(Number(event.target.value))}>
-                  <Radio value={1}>{t('是')}</Radio>
-                  <Radio value={0}>{t('否')}</Radio>
-                </RadioGroup>
-                <Text type="tertiary" size="small">
-                  {t('如果选指否，则分类不存在时会输出错误；如果选指是，则会自动新建分类！')}
-                </Text>
-              </div>
-              <div className="batch-form-row">
-                <Text strong>{t('是否自动添加品牌')}</Text>
-                <RadioGroup value={isAutoBrand} onChange={(event) => setIsAutoBrand(Number(event.target.value))}>
-                  <Radio value={1}>{t('是')}</Radio>
-                  <Radio value={0}>{t('否')}</Radio>
-                </RadioGroup>
-              </div>
-            </>
-          ) : null}
           <Button theme="solid" type="primary" loading={submitting} onClick={submitUpload}>
             {t('提 交')}
           </Button>
