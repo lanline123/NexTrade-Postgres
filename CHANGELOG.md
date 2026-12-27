@@ -1,3 +1,9 @@
+## 2026-12-27 H5 构建红修复（shared/memberServices 纳入 Taro compile.include）【我方新增】
+
+- a2059b59 新增 shared/memberServices.ts 供 admin 与 H5 共用我的服务口径，H5 myService/myServiceV2 引用它；但 uniapp-react/config/index.ts 的 mini/h5 compile.include 只枚举既有 shared 子目录、未含该文件，源码根外的 TS 未经 Babel 转译，frontend-pr-checks 的 Build H5 与 build-h5 均红（typecheck 与 admin 绿），H5 未能部署。
+- 修复：mini 与 h5 两处 compile.include 均补 shared/memberServices.ts，不改业务逻辑、不弱化检查。
+- 同类 sweep：uniapp-react 全部 shared 引用逐一核对，其余（splash-ad/product-a2/goods-showcase/star-picks/promo-trio/aurora-header/search-page）均已在 include 内，仅 memberServices 一处漏。
+
 ## 2026-12-27 check-rust 测试红修复（退款分发表征断言同步 gateway_family）【我方新增】
 
 - 支付笔 1018fc2e 把 yeepay/yunpay 退款分发由字面 matches!(other, "yeepay" | "yunpay") 重构为 gateway_family(other).is_some()，子渠道（yeepayAlipay/yeepayWechat/yunpayAlipay/yunpayWechat/yunpayYunshanfu）归一主渠道配置后走通用退款，行为保留且覆盖扩大；refund_characterization 的源码断言仍钉旧字面臂，Cargo Test 红、后端部署被拦。
