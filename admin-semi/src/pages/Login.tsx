@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
+import CommerceMark from './CommerceMark';
 import OrganizationPicker from './OrganizationPicker';
 import { translatedLocales } from '../i18n/config';
-import { IconArrowLeft, IconArrowRight, IconChevronDown, IconGlobe, IconEyeClosed, IconEyeOpened, IconLock, IconPhone, IconUser } from '@douyinfe/semi-icons';
+import { IconArrowLeft, IconChevronDown, IconGlobe, IconEyeClosed, IconEyeOpened, IconLock, IconPhone, IconUser } from '@douyinfe/semi-icons';
 import { clearToken, getLoginLogo, login, LoginApiError, loginMobile, loginTwoFactorVerify, sendMobileCode, setToken, type LoginResult } from '../api';
 import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from '../globalSettings';
 import VerifySlide from '../components/VerifySlide';
@@ -218,24 +219,20 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const first = challenge ? twoFactorCodeType === 'totp' : !mobile;
   const brandImage = brand ? <img src={brand} alt={t('后台 Logo')} onError={() => setFailedLogo(brand)} /> : null;
 
-  const brandMark = (
-    <div className="nt-brand" dir="ltr">
-      {brandImage || (
-        <>
-          <svg width="32" height="32" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
-            <path d="M2 29 8 7a4 4 0 0 1 4-3h4l-7 26a3 3 0 0 1-3 2H4q-3 0-2-3ZM20 32l7-26a3 3 0 0 1 3-2h2q3 0 2 3l-6 22a4 4 0 0 1-4 3Z" />
-            <path d="M8 7q1-3 4-3h4l12 25q-1 3-4 3h-4Z" />
-          </svg>
-          <strong>NexTrade</strong>
-        </>
-      )}
-    </div>
-  );
-
   return (
-    <div className={step === 'org' ? 'nt-access nt-access-org' : 'nt-access nt-signin'} lang={locale}>
+    <div className={step === 'org' ? 'nt-access nt-access-org' : 'nt-access'} lang={locale}>
       <header className="nt-access-top">
-        {step === 'org' && brandMark}
+        <div className="nt-brand" dir="ltr">
+          {brandImage ? step !== 'login' && brandImage : (
+            <>
+              <svg width="32" height="32" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+                <path d="M2 29 8 7a4 4 0 0 1 4-3h4l-7 26a3 3 0 0 1-3 2H4q-3 0-2-3ZM20 32l7-26a3 3 0 0 1 3-2h2q3 0 2 3l-6 22a4 4 0 0 1-4 3Z" />
+                <path d="M8 7q1-3 4-3h4l12 25q-1 3-4 3h-4Z" />
+              </svg>
+              <strong>NexTrade</strong>
+            </>
+          )}
+        </div>
         <label className="nt-locale">
             <IconGlobe />
             {translatedLocales().find(item => item.code === locale)?.nativeLabel}
@@ -253,7 +250,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
             {challenge && <button className="nt-back" type="button" disabled={loading} onClick={backToLogin}>
               <IconArrowLeft />{t('返回登录')}
             </button>}
-            {brandMark}
+            {step === 'login' && (brandImage || <CommerceMark />)}
             <h1 id="nt-login-title" ref={titleRef} tabIndex={-1}>
               {challenge ? t('两步验证') : t('登录管理后台')}
             </h1>
@@ -269,6 +266,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
                       setTwoFactorCodeType(i ? 'backup' : 'totp');
                     } else setMode(i ? 'mobile' : 'password');
                   }}>
+                    {!challenge && (i ? <IconPhone /> : <IconUser />)}
                     {name}
                   </button>)}
               </div>
@@ -283,14 +281,12 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
                 <div key="phone" className="nt-access-fields">
                   <label><span>{t('手机号')}</span>
                     <span className="nt-control">
-                      <IconPhone />
                       <input name="mobile" type="tel" autoComplete="tel" placeholder={t('请输入手机号')}
                         value={mobileValue} maxLength={11} onChange={e => setMobileValue(e.target.value)} />
                     </span>
                   </label>
                   <div><label htmlFor="nt-sms">{t('短信验证码')}</label>
                     <div className="nt-control">
-                      <IconLock />
                       <input id="nt-sms" name="mobileCode" autoComplete="one-time-code" inputMode="numeric"
                         placeholder={t('请输入短信验证码')} />
                       <button type="button" className="nt-code" disabled={sending || countdown > 0 || loading}
@@ -304,7 +300,6 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
                 <div key="password" className="nt-access-fields">
                   <label><span>{t('账号')}</span>
                     <span className="nt-control">
-                      <IconUser />
                       <input name="username" value={username} onChange={e => setUsername(e.target.value)}
                         autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder={t('请输入用户名')} />
                     </span>
@@ -314,7 +309,6 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
                       <button type="button" aria-expanded={showHelp} onClick={() => setShowHelp(!showHelp)}>{t('忘记密码？')}</button>
                     </div>
                     <div className="nt-control">
-                      <IconLock />
                       <input id="nt-password" name="password" type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password" placeholder={t('请输入密码')}
                         onKeyUp={e => setCapsLock(e.getModifierState('CapsLock'))} onBlur={() => setCapsLock(false)} />
@@ -331,7 +325,6 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
               <button className="nt-access-primary" type="submit" disabled={loading || sending || verifyOpen} aria-busy={loading}>
                 {loading && <span className="nt-spinner" />}
                 {loading ? t('登录中') : challenge ? t('验证并登录') : t('登录')}
-                {!loading && <IconArrowRight />}
               </button>
               {!challenge && <div className="nt-agreement">
                 <label><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />{t('我已阅读并同意')}</label>
