@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
-  Card,
   Dropdown,
   Modal,
   Select,
   Space,
   Switch,
-  Table,
+  Checkbox,
+  Input,
+  Popconfirm,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconClose, IconPlus, IconRefresh } from '@douyinfe/semi-icons';
+import { IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FileText, Folder, FolderOpen, ImagePlus, Layers3, PanelLeft, X } from 'lucide-react';
 import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import FormDrawer from '../framework/FormDrawer';
@@ -19,6 +21,11 @@ import ImageUploader from '../components/ImageUploader';
 import GalleryPickerModal from '../components/GalleryPickerModal';
 import type { CategoryRow } from '../types';
 import { confirmDelete } from '../framework/confirm';
+
+import { SelectionBar } from '../framework/ListControls';
+import LoadingSkeleton from '../framework/LoadingSkeleton';
+import EmptyState from '../framework/EmptyState';
+import './categories.css';
 
 const { Text } = Typography;
 
@@ -39,20 +46,18 @@ function buildTree(list: CategoryRow[]): CategoryRow[] {
   return roots;
 }
 
-function flattenTree(
-  nodes: CategoryRow[],
-  expanded: Set<number>,
-  depth = 0,
-  out: CategoryRow[] = [],
-): CategoryRow[] {
-  nodes.forEach((node) => {
-    const hasChildren = node.children?.length ? 1 : 0;
-    out.push({ ...node, depth, hasChildren, children: undefined });
-    if (expanded.has(node.categoryId) && node.children?.length) {
-      flattenTree(node.children, expanded, depth + 1, out);
+type CategoryEntry = { row: CategoryRow; ancestors: CategoryRow[] };
+
+function indexTree(tree: CategoryRow[]) {
+  const entries: CategoryEntry[] = [];
+  const visit = (nodes: CategoryRow[], ancestors: CategoryRow[]) => {
+    for (const row of nodes) {
+      entries.push({ row, ancestors });
+      if (row.children?.length) visit(row.children, [...ancestors, row]);
     }
-  });
-  return out;
+  };
+  visit(tree, []);
+  return entries;
 }
 
 function CategorySwitch({
@@ -64,16 +69,17 @@ function CategorySwitch({
   row: CategoryRow;
   field: 'isShow' | 'isHot';
   value?: number;
-  onChange: () => void;
+  onChange: (id: number, field: 'isShow' | 'isHot', value: number) => void;
 }) {
   const { t } = useI18n();
-  const [checked, setChecked] = useState(value === 1);
+  const [pending, setPending] = useState(false);
 
   const toggle = async (next: boolean) => {
     if (isDemo()) {
       Toast.warning({ content: t('演示模式不支持操作') });
       return;
     }
+    setPending(true);
     try {
       await apiPost('/product/category/updateField', {
         id: row.categoryId,
@@ -81,14 +87,16 @@ function CategorySwitch({
         field: field === 'isHot' ? 'is_hot' : 'is_show',
         val: next ? 1 : 0,
       });
-      setChecked(next);
-      onChange();
+      onChange(row.categoryId, field, next ? 1 : 0);
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('更新失败') });
+    } finally {
+      setPending(false);
     }
   };
 
-  return <Switch checked={checked} onChange={toggle} size="small" />;
+  return <Switch aria-label={row.categoryName + ' · ' + t(field === 'isHot' ? '热门' : '显示')}
+    loading={pending} disabled={pending} checked={value === 1} onChange={toggle} size="small" />;
 }
 
 function CategoryPicCell({
@@ -127,78 +135,18 @@ function CategoryPicCell({
   };
 
   return (
-    <div style={{ position: 'relative', width: 52, height: 36 }}>
-      <button
-        type="button"
-        title={value ? t('更换图片') : t('选择图片')}
-        aria-label={value ? t('更换图片') : t('选择图片')}
-        disabled={saving}
-        onClick={() => setPickerOpen(true)}
-        style={{
-          width: 52,
-          height: 36,
-          padding: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 2,
-          border: value ? '1px solid var(--semi-color-border)' : '1px dashed var(--semi-color-border)',
-          borderRadius: 4,
-          background: 'var(--semi-color-fill-0)',
-          color: 'var(--semi-color-text-2)',
-          cursor: saving ? 'wait' : 'pointer',
-          overflow: 'hidden',
-          fontSize: 12,
-        }}
-      >
-        {value ? (
-          <img src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-        ) : (
-          <>
-            <IconPlus size="small" />
-            <span>{t('选择')}</span>
-          </>
-        )}
+    <div className="cat-picture">
+      <button type="button" className="cat-photo" disabled={saving}
+        title={t(value ? '更换图片' : '选择图片')}
+        aria-label={row.categoryName + ' · ' + t(value ? '更换图片' : '选择图片')}
+        onClick={() => setPickerOpen(true)}>
+        {value ? <img src={value} loading="lazy" alt="" /> : <ImagePlus size={17} />}
       </button>
-      {value ? (
-        <button
-          type="button"
-          title={t('删除图片')}
-          aria-label={t('删除图片')}
-          disabled={saving}
-          onClick={(event) => {
-            event.stopPropagation();
-            void savePic('');
-          }}
-          style={{
-            position: 'absolute',
-            top: -6,
-            right: -6,
-            width: 16,
-            height: 16,
-            padding: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: 'none',
-            borderRadius: '50%',
-            background: 'var(--semi-color-danger)',
-            color: '#fff',
-            cursor: saving ? 'wait' : 'pointer',
-          }}
-        >
-          <IconClose size="small" />
-        </button>
-      ) : null}
-      <GalleryPickerModal
-        visible={pickerOpen}
-        multiple={false}
-        limit={1}
-        onCancel={() => setPickerOpen(false)}
-        onConfirm={(urls) => {
-          if (urls[0]) void savePic(urls[0]);
-        }}
-      />
+      {value && <Popconfirm title={t('删除图片')} content={row.categoryName} onConfirm={() => savePic('')}>
+        <button type="button" className="cat-remove" aria-label={t('删除图片')} disabled={saving}><X size={12} /></button>
+      </Popconfirm>}
+      {pickerOpen && <GalleryPickerModal visible multiple={false} limit={1}
+        onCancel={() => setPickerOpen(false)} onConfirm={urls => { if (urls[0]) void savePic(urls[0]); }} />}
     </div>
   );
 }
@@ -207,8 +155,13 @@ export default function Categories() {
   const { t } = useI18n();
   const [tree, setTree] = useState<CategoryRow[]>([]);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([]);
-  const [loading, setLoading] = useState(false);
+  const [scopeId, setScopeId] = useState(0);
+  const [navOpen, setNavOpen] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<number[]>([]);
+  const [keyword, setKeyword] = useState('');
+  const [status, setStatus] = useState('all');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(!isDemo());
   const [reloadKey, setReloadKey] = useState(0);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [drawerMode, setDrawerMode] = useState<'create' | 'edit'>('create');
@@ -217,61 +170,99 @@ export default function Categories() {
   const [moveRow, setMoveRow] = useState<CategoryRow | null>(null);
   const [targetCategoryId, setTargetCategoryId] = useState<number | undefined>(undefined);
 
-  const load = async () => {
-    if (isDemo()) return;
-    setLoading(true);
-    try {
-      const all: CategoryRow[] = [];
-      let page = 1;
-      let total = 0;
-      do {
-        const result = await apiGet<{ records: CategoryRow[]; total: number }>(
-          '/product/category/list',
-          { page, pageSize: 100 },
-        );
-        const records = result.records || [];
-        all.push(...records);
-        total = result.total || 0;
-        page += 1;
-        if (!records.length) break;
-      } while (all.length < total && page <= 10);
-      setTree(buildTree(all));
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('分类加载失败') });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    load();
+    if (isDemo()) return;
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setError('');
+      try {
+        const all = new Map<number, CategoryRow>();
+        for (let page = 1; active; page++) {
+          const result = await apiGet<{ records?: CategoryRow[]; list?: CategoryRow[]; total: number }>(
+            '/product/category/list', { page, pageSize: 100 },
+          );
+          if (!active) return;
+          const before = all.size;
+          for (const row of result.records ?? result.list ?? []) all.set(row.categoryId, row);
+          if (all.size >= (result.total || 0)) break;
+          if (before === all.size) throw new Error(t('分类加载失败'));
+        }
+        setTree(buildTree([...all.values()]));
+        setScopeId(id => all.has(id) ? id : 0);
+        setSelectedKeys(keys => keys.filter(id => all.has(id)));
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : t('分类加载失败'));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
   }, [reloadKey]);
 
-  const flatCategories = useMemo(() => {
-    const result: CategoryRow[] = [];
-    const walk = (nodes: CategoryRow[], depth = 0) => {
-      nodes.forEach((node) => {
-        result.push({ ...node, depth });
-        if (node.children?.length) walk(node.children, depth + 1);
-      });
-    };
-    walk(tree);
-    return result;
-  }, [tree]);
+  const entries = useMemo(() => indexTree(tree), [tree]);
+  const branches = useMemo(() => entries.filter(({ row }) => row.children?.length).map(({ row }) => row.categoryId), [entries]);
+  const allOpen = branches.length > 0 && branches.every(id => expanded.has(id));
+  const scope = useMemo(() => entries.find(({ row }) => row.categoryId === scopeId), [entries, scopeId]);
+  const navRows = entries.filter(({ ancestors }) => ancestors.every(parent => expanded.has(parent.categoryId)));
+  const query = keyword.trim().toLowerCase();
+  const filtered = !!query || status !== 'all';
+  const matches = useMemo(() => entries.filter(({ row }) =>
+    !query || [row.categoryName, row.shortName, row.categoryId].some(v => String(v ?? '').toLowerCase().includes(query))
+  ), [entries, query]);
+  const statuses = [
+    { value: 'all', label: t('全部分类'), test: (_: CategoryRow) => true },
+    { value: 'visible', label: t('已显示'), test: (r: CategoryRow) => r.isShow === 1 },
+    { value: 'hidden', label: t('已隐藏'), test: (r: CategoryRow) => r.isShow !== 1 },
+    { value: 'hot', label: t('热门'), test: (r: CategoryRow) => r.isHot === 1 },
+  ];
+  const activeStatus = statuses.find(option => option.value === status)!;
+  const rows = filtered ? matches.filter(({ row }) => activeStatus.test(row))
+    : entries.filter(({ ancestors }) => (ancestors[ancestors.length - 1]?.categoryId ?? 0) === scopeId);
+  const visibleIds = new Set(rows.map(({ row }) => row.categoryId));
+  const selected = new Set(selectedKeys.filter(id => visibleIds.has(id)));
+  const reset = () => { setKeyword(''); setStatus('all'); setSelectedKeys([]); };
+  const navigate = (id: number) => {
+    reset();
+    setScopeId(id);
+    setNavOpen(false);
+    const entry = entries.find(({ row }) => row.categoryId === id);
+    if (entry) setExpanded(current => new Set([...current, ...entry.ancestors.map(row => row.categoryId), id]));
+  };
+  const toggle = (id: number) => {
+    setExpanded(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
-  const visibleRows = useMemo(() => flattenTree(tree, expanded), [tree, expanded]);
-
-  const categoryOptions = (excludeId?: number) =>
+  const categoryOptions = (excludeId?: number, excludeChildren = false) =>
     [{ label: t('顶级分类'), value: 0 }].concat(
-      flatCategories
-        .filter((item) => item.categoryId !== excludeId)
-        .map((item) => ({
-          label: `${'　'.repeat(item.depth || 0)}${item.categoryName}`,
+      entries
+        .filter(({ row, ancestors }) => row.categoryId !== excludeId &&
+          (!excludeChildren || !ancestors.some(parent => parent.categoryId === excludeId)))
+        .map(({ row: item, ancestors }) => ({
+          label: `${'　'.repeat(ancestors.length)}${item.categoryName}`,
           value: item.categoryId,
         })),
     );
 
   const refresh = () => setReloadKey((key) => key + 1);
+
+  const updateFlag = (id: number, field: 'isShow' | 'isHot', value: number) => {
+    setTree(current => {
+      const update = (nodes: CategoryRow[]): CategoryRow[] => nodes.map(row => {
+        if (row.categoryId === id) return { ...row, [field]: value };
+        return row.children?.length ? { ...row, children: update(row.children) } : row;
+      });
+      return update(current);
+    });
+    const changesFilter = status === 'hot' ? field === 'isHot' : status !== 'all' && field === 'isShow';
+    if (changesFilter) setSelectedKeys(keys => keys.filter(key => key !== id));
+  };
 
   const openCreate = (parentId = 0) => {
     setDrawerMode('create');
@@ -281,7 +272,7 @@ export default function Categories() {
 
   const openEdit = (record: CategoryRow) => {
     setDrawerMode('edit');
-    setDrawerValues({ ...record });
+    setDrawerValues({ ...record, children: undefined });
     setDrawerVisible(true);
   };
 
@@ -300,6 +291,7 @@ export default function Categories() {
         },
       );
       Toast.success({ content: drawerMode === 'create' ? t('分类已创建') : t('分类已更新') });
+      if (drawerMode === 'create') navigate(Number(payload.parentId || 0));
       setDrawerVisible(false);
       refresh();
     } catch (error) {
@@ -350,14 +342,14 @@ export default function Categories() {
   };
 
   const batchDelete = () => {
-    if (!selectedKeys.length) return;
+    if (!selected.size) return;
     confirmDelete({
       title: t('批量删除商品分类'),
-      content: t('确定删除选中的 {count} 个分类？', { count: selectedKeys.length }),
+      content: t('确定删除选中的 {count} 个分类？', { count: selected.size }),
       onOk: async () => {
         try {
           await apiPost('/product/category/batch', {
-            ids: selectedKeys.map(Number),
+            ids: [...selected],
             type: 'del',
           });
           Toast.success({ content: t('批量删除成功') });
@@ -370,136 +362,131 @@ export default function Categories() {
     });
   };
 
-  const columns = [
-    {
-      title: t('分类名称'),
-      dataIndex: 'categoryName',
-      width: 260,
-      render: (value: string, record: CategoryRow) => (
-        <div style={{ paddingLeft: (record.depth || 0) * 22 }}>
-          {record.hasChildren ? (
-            <button
-              type="button"
-              className="category-expand-btn"
-              onClick={() =>
-                setExpanded((current) => {
-                  const next = new Set(current);
-                  if (next.has(record.categoryId)) next.delete(record.categoryId);
-                  else next.add(record.categoryId);
-                  return next;
-                })
-              }
-            >
-              {expanded.has(record.categoryId) ? '−' : '+'}
-            </button>
-          ) : (
-            <span className="category-expand-placeholder" />
-          )}
-          <span>{value}</span>
-        </div>
-      ),
-    },
-    {
-      title: t('分类图片'),
-      dataIndex: 'categoryPic',
-      width: 100,
-      render: (value: string, record: CategoryRow) => (
-        <CategoryPicCell row={record} value={value} onChange={refresh} />
-      ),
-    },
-    { title: t('单位'), dataIndex: 'measureUnit', width: 90, render: (value: string) => value || '-' },
-    {
-      title: t('是否热门'),
-      dataIndex: 'isHot',
-      width: 90,
-      render: (value: number, record: CategoryRow) => (
-        <CategorySwitch row={record} field="isHot" value={value} onChange={refresh} />
-      ),
-    },
-    {
-      title: t('是否显示'),
-      dataIndex: 'isShow',
-      width: 90,
-      render: (value: number, record: CategoryRow) => (
-        <CategorySwitch row={record} field="isShow" value={value} onChange={refresh} />
-      ),
-    },
-    { title: t('排序'), dataIndex: 'sortOrder', width: 80 },
-    {
-      title: t('操作'),
-      width: 230,
-      fixed: 'right' as const,
-      render: (_: unknown, record: CategoryRow) => (
-        <Space spacing={2}>
-          <Button theme="borderless" size="small" onClick={() => openEdit(record)}>
-            {t('编辑')}
-          </Button>
-          <Button theme="borderless" size="small" onClick={() => openCreate(record.categoryId)}>
-            {t('添加子分类')}
-          </Button>
-          <Dropdown
-            trigger="click"
-            position="bottomRight"
-            menu={[
-              {
-                node: 'item',
-                name: t('商品转移'),
-                onClick: () => {
-                  setMoveRow(record);
-                  setTargetCategoryId(undefined);
-                },
-              },
-              { node: 'item', name: t('删除'), onClick: () => removeCategory(record) },
-            ]}
-          >
-            <Button theme="borderless" size="small">
-              {t('更多')}
-            </Button>
-          </Dropdown>
-        </Space>
-      ),
-    },
-  ];
-
   return (
     <>
-      <Card className="table-card" shadows="hover">
-        <div className="table-toolbar">
-          <Space>
-            <Text type="tertiary">{t('共 {count} 个分类', { count: flatCategories.length })}</Text>
-            {selectedKeys.length > 0 && (
-              <Text type="tertiary">{t('已选 {count} 项', { count: selectedKeys.length })}</Text>
-            )}
-          </Space>
-          <Space>
-            <Button
-              icon={<IconRefresh />}
-              onClick={() => setReloadKey((key) => key + 1)}
-              loading={loading}
-            >
-              {t('刷新')}
-            </Button>
-            <Button onClick={batchDelete} disabled={!selectedKeys.length}>
-              {t('批量删除')}
-            </Button>
-            <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => openCreate(0)}>
-              {t('添加分类')}
-            </Button>
-          </Space>
+      <div className="cat-manager">
+        <div className="cat-workspace">
+          <nav className="cat-nav" aria-label={t('分类目录')} data-open={navOpen}>
+            <header>
+              <strong>{t('分类目录')}</strong>
+              <button type="button" title={t(allOpen ? '全部收起' : '全部展开')}
+                aria-label={t(allOpen ? '全部收起' : '全部展开')} disabled={!branches.length}
+                onClick={() => setExpanded(new Set(allOpen ? [] : branches))}>
+                {allOpen ? <ChevronsDownUp size={16} /> : <ChevronsUpDown size={16} />}
+              </button>
+              <button className="cat-nav-close" type="button" aria-label={t('关闭')} onClick={() => setNavOpen(false)}><X size={16} /></button>
+            </header>
+            <div className="cat-nav-items">
+              <button type="button" className="cat-root" aria-current={!scope && !filtered ? 'page' : undefined}
+                onClick={() => navigate(0)}><Layers3 size={16} />{t('顶级分类')}<small>{tree.length}</small></button>
+              {navRows.map(({ row, ancestors }) => {
+                const id = row.categoryId;
+                const open = expanded.has(id);
+                const count = row.children?.length ?? 0;
+                return <div key={id} className="cat-node" data-active={id === scopeId && !filtered}
+                  style={{ paddingInlineStart: 4 + Math.min(ancestors.length, 6) * 16 }}>
+                  {count > 0 ? <button type="button" className="cat-caret" aria-expanded={open}
+                    aria-label={t(open ? '收起' : '展开') + row.categoryName} onClick={() => toggle(id)}>
+                    <ChevronRight size={15} />
+                  </button> : <span className="cat-dot" />}
+                  <button type="button" className="cat-node-name" aria-current={id === scopeId && !filtered ? 'page' : undefined}
+                    title={count ? row.categoryName : t('编辑') + ' · ' + row.categoryName}
+                    onClick={() => count ? navigate(id) : openEdit(row)}>
+                    {!count ? <FileText size={15} /> : open ? <FolderOpen size={16} /> : <Folder size={16} />}
+                    <span>{row.categoryName}</span>{count > 0 && <small>{count}</small>}
+                  </button>
+                </div>;
+              })}
+            </div>
+          </nav>
+          <section className="cat-main">
+            <div className="cat-toolbar">
+              <button type="button" className="cat-nav-trigger" aria-label={t('分类目录')} aria-expanded={navOpen}
+                onClick={() => setNavOpen(!navOpen)}><PanelLeft size={18} /></button>
+              <div className="cat-breadcrumb">
+                {filtered ? <strong>{t('筛选结果')}</strong> : <>
+                  {scope && <button type="button" onClick={() => navigate(0)}>{t('顶级分类')}</button>}
+                  {scope && scope.ancestors.map(parent => <span key={parent.categoryId}>
+                    <ChevronRight size={14} /><button type="button" title={parent.categoryName}
+                      onClick={() => navigate(parent.categoryId)}>{parent.categoryName}</button>
+                  </span>)}
+                  {scope && <ChevronRight size={14} />}
+                  <strong title={scope?.row.categoryName}>{scope?.row.categoryName ?? t('顶级分类')}</strong>
+                </>}
+                <small aria-live="polite">{rows.length}</small>
+              </div>
+              <div className="cat-tools">
+                <Input className="cat-search" prefix={<IconSearch />} showClear
+                  placeholder={t('搜索全部分类')} aria-label={t('搜索分类')} title={t('搜索分类名称、短名或 ID')}
+                  value={keyword} onChange={value => { setKeyword(value); setSelectedKeys([]); }} />
+                <Select className="cat-status" aria-label={t('分类状态')} value={status}
+                  optionList={statuses.map(({ value, label }) => ({ value, label: value === 'all' ? t('全部状态') : label }))}
+                  onChange={value => { setStatus(String(value)); setSelectedKeys([]); }} />
+                {filtered ? <Button icon={<X size={16} />} title={t('清空筛选')} aria-label={t('清空筛选')}
+                  theme="borderless" type="tertiary" onClick={reset} /> :
+                  <Button icon={<IconRefresh />} aria-label={t('刷新')} title={t('刷新')}
+                    type="tertiary" theme="borderless" loading={loading} onClick={refresh} />}
+              </div>
+              <Button className="cat-add" theme="solid" icon={<IconPlus />} onClick={() => openCreate(filtered ? 0 : scopeId)}>
+                {t(scope && !filtered ? '添加子分类' : '添加分类')}
+              </Button>
+            </div>
+            <SelectionBar count={selected.size} onClear={() => setSelectedKeys([])}>
+              <Button type="danger" size="small" onClick={batchDelete}>{t('批量删除')}</Button>
+            </SelectionBar>
+            {loading && !entries.length ? <LoadingSkeleton rows={7} /> : error ?
+              <EmptyState variant="error" description={error} onAction={refresh} /> :
+              !rows.length ? filtered ? <EmptyState variant="filtered" onAction={reset} /> :
+                <EmptyState title={t('暂无分类')} actionLabel={t(scope ? '添加子分类' : '添加分类')} onAction={() => openCreate(scopeId)} /> :
+              <table className="cat-tree" aria-label={t('商品类目')} aria-busy={loading}>
+                <thead><tr>
+                  <th><Checkbox aria-label={t('全选当前列表')} checked={selected.size === rows.length}
+                    indeterminate={selected.size > 0 && selected.size < rows.length}
+                    onChange={e => setSelectedKeys(e.target.checked ? [...visibleIds] : [])} /></th>
+                  <th>{t('分类名称')}</th><th>{t('分类图片')}</th><th>{t('单位')}</th><th>{t('排序')}</th>
+                  <th>{t('热门')}</th><th>{t('显示')}</th><th>{t('操作')}</th>
+                </tr></thead>
+                <tbody>{rows.map(({ row, ancestors }) => {
+                  const { categoryId: id, categoryName, children = [] } = row;
+                  const path = ancestors.map(parent => parent.categoryName).join(' / ');
+                  return <tr key={id} data-selected={selected.has(id)}>
+                    <td><Checkbox aria-label={categoryName} checked={selected.has(id)} onChange={e => {
+                      const next = new Set(selected);
+                      if (e.target.checked) next.add(id);
+                      else next.delete(id);
+                      setSelectedKeys([...next]);
+                    }} /></td>
+                    <td>
+                      <div className="cat-copy">
+                        <button type="button" className="cat-name" title={categoryName + ' · ID ' + id}
+                          onClick={() => children.length ? navigate(id) : openEdit(row)}>
+                          <span>{categoryName}</span>{!!children.length && <ChevronRight size={14} />}
+                        </button>
+                        {filtered && <small title={path}>{path || t('顶级分类')} · ID {id}</small>}
+                      </div>
+                    </td>
+                    <td><CategoryPicCell row={row} value={row.categoryPic} onChange={refresh} /></td>
+                    <td data-label={t('单位')}>{row.measureUnit || '—'}</td>
+                    <td data-label={t('排序')}>{row.sortOrder ?? 50}</td>
+                    <td data-label={t('热门')}><CategorySwitch row={row} field="isHot" value={row.isHot} onChange={updateFlag} /></td>
+                    <td data-label={t('显示')}><CategorySwitch row={row} field="isShow" value={row.isShow} onChange={updateFlag} /></td>
+                    <td><div className="cat-actions">
+                      <Button theme="borderless" size="small" onClick={() => openEdit(row)}>{t('编辑')}</Button>
+                      <Button theme="borderless" size="small" onClick={() => openCreate(id)}>{t('添加子分类')}</Button>
+                      <Dropdown trigger="click" position="bottomRight" menu={[
+                        { node: 'item', name: t('商品转移'), onClick: () => { setMoveRow(row); setTargetCategoryId(undefined); } },
+                        { node: 'item', name: t('删除'), type: 'danger', onClick: () => removeCategory(row) },
+                      ]}>
+                        <Button type="tertiary" theme="borderless" size="small" icon={<Ellipsis size={17} />}
+                          aria-label={categoryName + ' · ' + t('更多')} title={t('更多')} />
+                      </Dropdown>
+                    </div></td>
+                  </tr>;
+                })}</tbody>
+              </table>}
+          </section>
         </div>
-        <Table
-          loading={loading}
-          dataSource={visibleRows}
-          rowKey="categoryId"
-          pagination={false}
-          scroll={{ x: 940 }}
-          rowSelection={{
-            selectedRowKeys: selectedKeys,
-            onChange: (keys) => setSelectedKeys((keys || []) as Array<string | number>),
-          }}
-          columns={columns as any}
-        />
-      </Card>
+      </div>
 
       <FormDrawer
         visible={drawerVisible}
@@ -533,7 +520,7 @@ export default function Categories() {
                   field: 'parentId',
                   label: t('上级分类'),
                   type: 'select',
-                  options: categoryOptions(drawerValues.categoryId),
+                  options: categoryOptions(drawerValues.categoryId, true),
                 },
                 {
                   field: 'categoryPic',
@@ -553,19 +540,6 @@ export default function Categories() {
                   ),
                 },
                 { field: 'measureUnit', label: t('数量单位'), placeholder: t('如：件') },
-                { field: 'seoTitle', label: t('SEO标题'), placeholder: t('留空时使用分类名称') },
-                {
-                  field: 'seoDescription',
-                  label: t('SEO描述'),
-                  type: 'textarea',
-                  placeholder: t('留空时使用分类描述（最多 400 个字符）'),
-                },
-                {
-                  field: 'seoIdentification',
-                  label: t('SEO标识'),
-                  placeholder: t('小写字母、数字与中划线，留空清除'),
-                },
-                { field: 'keywords', label: t('关键字') },
                 { field: 'categoryDesc', label: t('分类描述'), type: 'textarea' },
                 {
                   field: 'sortOrder',
@@ -589,6 +563,25 @@ export default function Categories() {
                   checkedText: t('显示'),
                   uncheckedText: t('隐藏'),
                 },
+              ],
+            },
+            {
+              key: 'seo',
+              title: '搜索优化',
+              fields: [
+                { field: 'seoTitle', label: t('SEO标题'), placeholder: t('留空时使用分类名称') },
+                {
+                  field: 'seoDescription',
+                  label: t('SEO描述'),
+                  type: 'textarea',
+                  placeholder: t('留空时使用分类描述（最多 400 个字符）'),
+                },
+                {
+                  field: 'seoIdentification',
+                  label: t('SEO标识'),
+                  placeholder: t('小写字母、数字与中划线，留空清除'),
+                },
+                { field: 'keywords', label: t('关键字') },
               ],
             },
           ],
@@ -617,9 +610,11 @@ export default function Categories() {
         }
       >
         <div style={{ marginBottom: 12 }}>
-          <Text type="tertiary">{t('将当前分类下的商品转移到目标分类：')}</Text>
+          <strong>{moveRow?.categoryName}</strong>
+          <div><Text type="tertiary">{t('将当前分类下的商品转移到目标分类：')}</Text></div>
         </div>
         <Select
+          filter
           value={targetCategoryId}
           onChange={(value) => setTargetCategoryId(Number(value))}
           optionList={categoryOptions(moveRow?.categoryId)}

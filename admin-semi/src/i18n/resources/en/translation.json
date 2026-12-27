@@ -12805,5 +12805,18 @@
   "添加第一个类目，设置图片、标题和跳转链接": "Add a category to set its image, title and link",
   "未命名": "Untitled",
   "显示方式": "View mode",
-  "图片样式": "Image style"
+  "图片样式": "Image style",
+  "分类状态": "Category status",
+  "已隐藏": "Hidden",
+  "搜索分类名称、短名或 ID": "Search by name, short name or ID",
+  "搜索分类": "Search categories",
+  "全部收起": "Collapse all",
+  "全部展开": "Expand all",
+  "暂无分类": "No categories yet",
+  "全选当前列表": "Select all visible categories",
+  "子分类": "Subcategories",
+  "搜索优化": "Search optimization",
+  "分类目录": "Category tree",
+  "搜索全部分类": "Search all categories",
+  "筛选结果": "Results"
 }
