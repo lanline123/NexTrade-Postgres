@@ -218,21 +218,24 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const first = challenge ? twoFactorCodeType === 'totp' : !mobile;
   const brandImage = brand ? <img src={brand} alt={t('后台 Logo')} onError={() => setFailedLogo(brand)} /> : null;
 
+  const brandMark = (
+    <div className="nt-brand" dir="ltr">
+      {brandImage || (
+        <>
+          <svg width="32" height="32" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+            <path d="M2 29 8 7a4 4 0 0 1 4-3h4l-7 26a3 3 0 0 1-3 2H4q-3 0-2-3ZM20 32l7-26a3 3 0 0 1 3-2h2q3 0 2 3l-6 22a4 4 0 0 1-4 3Z" />
+            <path d="M8 7q1-3 4-3h4l12 25q-1 3-4 3h-4Z" />
+          </svg>
+          <strong>NexTrade</strong>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className={step === 'org' ? 'nt-access nt-access-org' : 'nt-access nt-signin'} lang={locale}>
-      {step !== 'org' && <div className="nt-signin-art" aria-hidden="true" />}
       <header className="nt-access-top">
-        <div className="nt-brand" dir="ltr">
-          {brandImage || (
-            <>
-              <svg width="32" height="32" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
-                <path d="M2 29 8 7a4 4 0 0 1 4-3h4l-7 26a3 3 0 0 1-3 2H4q-3 0-2-3ZM20 32l7-26a3 3 0 0 1 3-2h2q3 0 2 3l-6 22a4 4 0 0 1-4 3Z" />
-                <path d="M8 7q1-3 4-3h4l12 25q-1 3-4 3h-4Z" />
-              </svg>
-              <strong>NexTrade</strong>
-            </>
-          )}
-        </div>
+        {step === 'org' && brandMark}
         <label className="nt-locale">
             <IconGlobe />
             {translatedLocales().find(item => item.code === locale)?.nativeLabel}
@@ -250,6 +253,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
             {challenge && <button className="nt-back" type="button" disabled={loading} onClick={backToLogin}>
               <IconArrowLeft />{t('返回登录')}
             </button>}
+            {brandMark}
             <h1 id="nt-login-title" ref={titleRef} tabIndex={-1}>
               {challenge ? t('两步验证') : t('登录管理后台')}
             </h1>
