@@ -49,7 +49,7 @@
 }
 .nt-brand { display: flex; align-items: center; gap: 8px; color: var(--accent); }
 .nt-brand img { display: block; max-width: min(200px, 46vw); height: 36px; object-fit: contain; }
-.nt-access-form > img { display: block; width: min(220px, 80%); height: 72px; margin: -5px auto 12px; object-fit: contain; }
+.nt-access-form > img { display: block; width: min(176px, 64%); height: 58px; margin: -5px auto 12px; object-fit: contain; }
 .nt-brand strong { font: 700 23px/1.1 Arial, sans-serif; color: var(--ink); letter-spacing: -1px; }
 .nt-locale {
   position: relative;
@@ -170,7 +170,7 @@
   .nt-access-footer { padding-block: 16px; }
   .nt-access-form { padding-block: 25px; }
   .nt-commerce-mark { width: 66px; margin-bottom: 7px; }
-  .nt-access-form > img { height: 58px; margin-bottom: 7px; }
+  .nt-access-form > img { height: 46px; margin-bottom: 7px; }
   .nt-access-modes { margin-block: 18px; }
 }
 @media (max-width: 520px) {
