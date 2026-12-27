@@ -1,4 +1,10 @@
 {
+  "更换头像": "Change avatar",
+  "移除头像": "Remove avatar",
+  "请输入正确的邮箱地址": "Enter a valid email address",
+  "有未保存的修改": "Unsaved changes",
+  "在账号管理中生成或吊销第三方应用的访问令牌。完整令牌仅在生成时显示一次。": "Generate or revoke access tokens for third-party apps in Account Management. The full token is shown only once, when you create it.",
+  "管理 API Token": "Manage API tokens",
   "导出范围": "Export scope",
   "导出所有审核通过且已上架的商品": "Export all approved products currently on sale",
   "指定分类": "By category",
