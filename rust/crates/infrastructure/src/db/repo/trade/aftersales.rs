@@ -22,13 +22,64 @@
 //! - `user`：`user_id` / `username` / `nickname` / `avatar` / `mobile` / `email`
 //! - `shop`：`shop_id` / `shop_title`
 //!
-//! 注意：`order` 是 MySQL 保留字，SQL 中必须使用反引号。
+//! PostgreSQL 保留字 order 作为表名时使用双引号。
 //! 查询统一使用运行时 `sqlx::query_as`（不使用 `query!` 宏）。
 
 use sqlx::PgPool;
 use nextrade_core::entities::{Aftersales, AftersalesExchangeDelivery, AftersalesItem, AftersalesLog, Order, OrderItem, RefundApply, Shop, User};
 use nextrade_core::models::trade::aftersales::AftersalesListQuery;
 use nextrade_core::{Error, Result};
+
+// PostgreSQL 的 smallint 不能直接解码为 i32，jsonb/date 也不能直接解码为 String。
+// 列表、详情与批量查询共享同一组字段，避免不同读取路径类型不一致。
+const AFTERSALES_COLUMNS: &str = "\
+    aftersale_id, aftersale_type::int AS aftersale_type, status::int AS status, pics, description, \
+    reply, add_time, tracking_no, logistics_name, return_address, aftersale_reason, aftersales_sn, \
+    order_id, user_id, refund_amount, shop_id, audit_time, deal_time, final_time, return_goods_tip, \
+    vendor_id, close_type::int AS close_type, refund_scope::int AS refund_scope, apply_amount";
+
+const ORDER_COLUMNS: &str = "\
+    order_id, order_sn, user_id, parent_order_id, parent_order_sn, \
+    order_status::int AS order_status, shipping_status::int AS shipping_status, \
+    pay_status::int AS pay_status, add_time, consignee, address, region_ids, region_names, \
+    address_data, mobile, email, buyer_note, admin_note, shipping_method::int AS shipping_method, \
+    logistics_id, logistics_provider::int AS logistics_provider, logistics_name, shipping_type_id, \
+    shipping_type_name, tracking_no, shipping_time, received_time, pay_type_id::int AS pay_type_id, \
+    pay_time, use_points, is_need_commisson::int AS is_need_commisson, \
+    distribution_status::int AS distribution_status, referrer_user_id, is_del::int AS is_del, \
+    shop_id, is_store_splited::int AS is_store_splited, is_valid::int AS is_valid, \
+    comment_status::int AS comment_status, total_amount, paid_amount, unpaid_amount, \
+    unrefund_amount, product_amount, coupon_amount, points_amount, discount_amount, balance, \
+    credit_amount, is_credit_order::int AS is_credit_order, online_paid_amount, \
+    offline_paid_amount, service_fee, shipping_fee, invoice_fee, order_extension, order_source, \
+    invoice_data, out_trade_no, is_settlement::int AS is_settlement, \
+    is_exchange_order::int AS is_exchange_order, order_type::int AS order_type, \
+    is_cycle_order::int AS is_cycle_order, is_card_order::int AS is_card_order, \
+    is_presale::int AS is_presale, presale_type::int AS presale_type, mark::int AS mark, vendor_id, \
+    cancel_remark, cash_amount, cash_change_amount, round_off_dime_amount, round_off_cents_amount, \
+    pos_user_id, device_code, discount_change_price, tax_rate, tax_rate_amount, \
+    change_price_data::text AS change_price_data, gift_card_amount, \
+    delivery_date::text AS delivery_date, delivery_time_slot, period_index::int AS period_index, \
+    time_index::int AS time_index";
+
+const ORDER_ITEM_COLUMNS: &str = "\
+    item_id, order_id, order_sn, user_id, price, quantity::int AS quantity, product_id, \
+    product_name, product_sn, pic_thumb, sku_id, sku_data, \
+    delivery_quantity::int AS delivery_quantity, product_type::int AS product_type, \
+    is_gift::int AS is_gift, shop_id, is_pin::int AS is_pin, prepay_price, commission, \
+    origin_price, promotion_data, is_seckill::int AS is_seckill, extra_sku_data, suppliers_id, \
+    card_group_name, vendor_product_id, vendor_product_sku_id, vendor_id, \
+    vendor_product_supply_price, change_price_data::text AS change_price_data, \
+    admin_change_pre_price, gift_card_id, delivery_service_fee, server_service_fee, \
+    is_wholesale_line::int AS is_wholesale_line, wholesale_grade_id, wholesale_base_price, \
+    cost_price";
+
+const REFUND_APPLY_COLUMNS: &str = "\
+    refund_id, refund_type::int AS refund_type, order_id, user_id, aftersale_id, \
+    refund_status::int AS refund_status, add_time, refund_note, online_balance, offline_balance, \
+    refund_balance, is_online::int AS is_online, is_offline::int AS is_offline, \
+    is_receive::int AS is_receive, paylog_refund_id, shop_id, payment_voucher, initiator, \
+    credit_balance";
 
 /// 待绑定参数（按 `conds` / `SET` 顺序 1:1 对应）。
 #[derive(Debug, Clone)]
@@ -106,7 +157,7 @@ impl AftersalesRepository {
 
     /// 按主键查询售后单。
     pub async fn find_aftersales(&self, aftersale_id: i32) -> Result<Option<Aftersales>> {
-        sqlx::query_as::<_, Aftersales>("SELECT * FROM aftersales WHERE aftersale_id = $1 LIMIT 1")
+        sqlx::query_as::<_, Aftersales>(&format!("SELECT {AFTERSALES_COLUMNS} FROM aftersales WHERE aftersale_id = $1 LIMIT 1"))
             .bind(aftersale_id)
             .fetch_optional(&self.pool)
             .await
@@ -122,10 +173,10 @@ impl AftersalesRepository {
         // 换货（我方新增 type=3）不参与自动确认收货：其「确认收货」只入
         // 待重发，不走退款完结，故在取数口径上直接排除
         sqlx::query_as::<_, Aftersales>(
-            "SELECT * FROM aftersales \
+            &format!("SELECT {AFTERSALES_COLUMNS} FROM aftersales \
              WHERE status IN (5, 22) AND deal_time > 0 AND deal_time <= $1 \
                AND tracking_no <> '' AND aftersale_type <> 3 \
-             ORDER BY deal_time ASC LIMIT $2",
+             ORDER BY deal_time ASC LIMIT $2"),
         )
         .bind(cutoff)
         .bind(limit)
@@ -178,7 +229,7 @@ impl AftersalesRepository {
             return Ok(Vec::new());
         }
         let sql = format!(
-            "SELECT * FROM aftersales WHERE aftersale_id IN ({}) ORDER BY aftersale_id DESC",
+            "SELECT {AFTERSALES_COLUMNS} FROM aftersales WHERE aftersale_id IN ({}) ORDER BY aftersale_id DESC",
             placeholders(ids.len())
         );
         let sql = crate::db::to_pg_placeholders(&sql);
@@ -218,7 +269,7 @@ impl AftersalesRepository {
             .map_err(map_err)?;
 
         let rows_sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT * FROM aftersales{where_sql} ORDER BY aftersale_id DESC LIMIT ? OFFSET ?"
+            "SELECT {AFTERSALES_COLUMNS} FROM aftersales{where_sql} ORDER BY aftersale_id DESC LIMIT ? OFFSET ?"
         ));
         let rows = bind_all!(sqlx::query_as::<_, Aftersales>(&rows_sql), binds)
             .bind(page_size as i64)
@@ -279,7 +330,7 @@ impl AftersalesRepository {
             return Ok(Vec::new());
         }
         let sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT * FROM aftersales WHERE order_id = ? AND status IN ({}) \
+            "SELECT {AFTERSALES_COLUMNS} FROM aftersales WHERE order_id = ? AND status IN ({}) \
              ORDER BY aftersale_id ASC",
             placeholders(statuses.len())
         ));
@@ -298,8 +349,8 @@ impl AftersalesRepository {
         before_aftersale_id: i32,
     ) -> Result<Vec<Aftersales>> {
         sqlx::query_as::<_, Aftersales>(
-            "SELECT * FROM aftersales WHERE order_id = $1 AND aftersale_id < $2 \
-             AND status NOT IN ($3, $4) ORDER BY aftersale_id ASC",
+            &format!("SELECT {AFTERSALES_COLUMNS} FROM aftersales WHERE order_id = $1 AND aftersale_id < $2 \
+             AND status NOT IN ($3, $4) ORDER BY aftersale_id ASC"),
         )
         .bind(order_id)
         .bind(before_aftersale_id)
@@ -312,7 +363,7 @@ impl AftersalesRepository {
 
     /// 按订单查询全部售后主单（幂等判断用）。
     pub async fn find_by_order(&self, order_id: i32) -> Result<Vec<Aftersales>> {
-        sqlx::query_as::<_, Aftersales>("SELECT * FROM aftersales WHERE order_id = $1")
+        sqlx::query_as::<_, Aftersales>(&format!("SELECT {AFTERSALES_COLUMNS} FROM aftersales WHERE order_id = $1"))
             .bind(order_id)
             .fetch_all(&self.pool)
             .await
@@ -399,7 +450,7 @@ impl AftersalesRepository {
             return Ok(Vec::new());
         }
         let sql = format!(
-            "SELECT * FROM order_item WHERE item_id IN ({}) ORDER BY item_id ASC",
+            "SELECT {ORDER_ITEM_COLUMNS} FROM order_item WHERE item_id IN ({}) ORDER BY item_id ASC",
             placeholders(item_ids.len())
         );
         let sql = crate::db::to_pg_placeholders(&sql);
@@ -447,7 +498,7 @@ impl AftersalesRepository {
         aftersale_id: i32,
     ) -> Result<Option<RefundApply>> {
         sqlx::query_as::<_, RefundApply>(
-            "SELECT * FROM refund_apply WHERE aftersale_id = $1 ORDER BY refund_id DESC LIMIT 1",
+            &format!("SELECT {REFUND_APPLY_COLUMNS} FROM refund_apply WHERE aftersale_id = $1 ORDER BY refund_id DESC LIMIT 1"),
         )
         .bind(aftersale_id)
         .fetch_optional(&self.pool)
@@ -467,7 +518,7 @@ impl AftersalesRepository {
             return Ok(std::collections::HashMap::new());
         }
         let sql = format!(
-            "SELECT * FROM refund_apply WHERE aftersale_id IN ({}) ORDER BY refund_id ASC",
+            "SELECT {REFUND_APPLY_COLUMNS} FROM refund_apply WHERE aftersale_id IN ({}) ORDER BY refund_id ASC",
             placeholders(aftersale_ids.len())
         );
         let sql = crate::db::to_pg_placeholders(&sql);
@@ -537,7 +588,7 @@ impl AftersalesRepository {
             return Ok(Vec::new());
         }
         let sql = format!(
-            "SELECT \"order_id\", \"order_sn\", \"user_id\", \"parent_order_id\", \"parent_order_sn\", \"order_status\", \"shipping_status\", \"pay_status\", \"add_time\", \"consignee\", \"address\", \"region_ids\", \"region_names\", \"address_data\", \"mobile\", \"email\", \"buyer_note\", \"admin_note\", \"shipping_method\", \"logistics_id\", \"logistics_provider\", \"logistics_name\", \"shipping_type_id\", \"shipping_type_name\", \"tracking_no\", \"shipping_time\", \"received_time\", \"pay_type_id\", \"pay_time\", \"use_points\", \"is_need_commisson\", \"distribution_status\", \"referrer_user_id\", \"is_del\", \"shop_id\", \"is_store_splited\", \"is_valid\", \"comment_status\", \"total_amount\", \"paid_amount\", \"unpaid_amount\", \"unrefund_amount\", \"product_amount\", \"coupon_amount\", \"points_amount\", \"discount_amount\", \"balance\", \"credit_amount\", \"is_credit_order\", \"online_paid_amount\", \"offline_paid_amount\", \"service_fee\", \"shipping_fee\", \"invoice_fee\", \"order_extension\", \"order_source\", \"invoice_data\", \"out_trade_no\", \"is_settlement\", \"is_exchange_order\", \"order_type\", \"is_cycle_order\", \"is_card_order\", \"is_presale\", \"presale_type\", \"mark\", \"vendor_id\", \"cancel_remark\", \"cash_amount\", \"cash_change_amount\", \"round_off_dime_amount\", \"round_off_cents_amount\", \"pos_user_id\", \"device_code\", \"discount_change_price\", \"tax_rate\", \"tax_rate_amount\", \"change_price_data\"::text AS \"change_price_data\", \"gift_card_amount\", \"delivery_date\"::text AS \"delivery_date\", \"delivery_time_slot\", \"period_index\", \"time_index\", \"table_id\", \"table_no\", \"table_area_name\", \"dining_count\" FROM \"order\" WHERE order_id IN ({}) ORDER BY order_id ASC",
+            "SELECT {ORDER_COLUMNS} FROM \"order\" WHERE order_id IN ({}) ORDER BY order_id ASC",
             placeholders(order_ids.len())
         );
         let sql = crate::db::to_pg_placeholders(&sql);
@@ -551,7 +602,7 @@ impl AftersalesRepository {
     /// 订单全部明细（对应 Java `orderItemMapper.selectList(eq("order_id", ...))`）。
     pub async fn find_order_items_by_order(&self, order_id: i32) -> Result<Vec<OrderItem>> {
         sqlx::query_as::<_, OrderItem>(
-            "SELECT \"item_id\", \"order_id\", \"order_sn\", \"user_id\", \"price\", \"quantity\", \"product_id\", \"product_name\", \"product_sn\", \"pic_thumb\", \"sku_id\", \"sku_data\", \"delivery_quantity\", \"product_type\", \"is_gift\", \"shop_id\", \"is_pin\", \"prepay_price\", \"commission\", \"origin_price\", \"promotion_data\", \"is_seckill\", \"extra_sku_data\", \"suppliers_id\", \"card_group_name\", \"vendor_product_id\", \"vendor_product_sku_id\", \"vendor_id\", \"vendor_product_supply_price\", \"change_price_data\"::text AS \"change_price_data\", \"admin_change_pre_price\", \"gift_card_id\", \"delivery_service_fee\", \"server_service_fee\", \"is_wholesale_line\", \"wholesale_grade_id\", \"wholesale_base_price\" FROM order_item WHERE order_id = $1 ORDER BY item_id ASC",
+            &format!("SELECT {ORDER_ITEM_COLUMNS} FROM order_item WHERE order_id = $1 ORDER BY item_id ASC"),
         )
         .bind(order_id)
         .fetch_all(&self.pool)
@@ -846,6 +897,72 @@ fn build_filter(
 mod tests {
     use super::*;
     use nextrade_core::models::trade::aftersales::AftersalesListQuery;
+
+    // 使用单连接临时表，测试数据不会写入业务表。
+    #[tokio::test]
+    #[ignore = "requires AFTERSALES_TEST_DATABASE_URL"]
+    async fn pg_aftersales_list_with_order_and_refund() {
+        let url = std::env::var("AFTERSALES_TEST_DATABASE_URL").unwrap();
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .unwrap();
+        let baseline = include_str!("../../../../../../deploy/pg-baseline/baseline.sql");
+        for table in [
+            "aftersales",
+            "aftersales_item",
+            "order",
+            "order_item",
+            "refund_apply",
+        ] {
+            let prefix = format!("CREATE TABLE IF NOT EXISTS \"{table}\" (");
+            let (_, rest) = baseline.split_once(&prefix).unwrap();
+            let (columns, _) = rest.split_once(");").unwrap();
+            sqlx::query(&format!("CREATE TEMP TABLE \"{table}\" ({columns})"))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        sqlx::raw_sql(r#"
+            ALTER TABLE pg_temp.aftersales ADD refund_scope smallint NOT NULL DEFAULT 0, ADD apply_amount numeric;
+            ALTER TABLE pg_temp.refund_apply ADD initiator smallint NOT NULL DEFAULT 0, ADD credit_balance numeric DEFAULT 0;
+            ALTER TABLE pg_temp.aftersales_item ADD exchange_sku_id integer;
+            ALTER TABLE pg_temp.order_item ADD cost_price numeric;
+            INSERT INTO pg_temp.aftersales (aftersale_id, pics, order_id, status) VALUES (1, '[]', 2, 5);
+            INSERT INTO pg_temp.aftersales_item (aftersale_id, order_item_id, number) VALUES (1, 3, 1);
+            INSERT INTO pg_temp."order" (order_id, address, region_ids, region_names, order_extension, delivery_date)
+                VALUES (2, '', '[]', '[]', '{}', '2026-01-01');
+            INSERT INTO pg_temp.order_item (item_id, order_id, sku_data, change_price_data, quantity)
+                VALUES (3, 2, '[]', '{}', 2);
+            INSERT INTO pg_temp.refund_apply (aftersale_id, refund_status) VALUES (1, 2);
+        "#).execute(&pool).await.unwrap();
+
+        let repo = AftersalesRepository::new(pool);
+        let (total, rows) = repo
+            .paginate_aftersales(&Default::default(), None, None, false, None)
+            .await
+            .unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(rows[0].status, 5);
+        let items = repo.find_items_by_aftersale_ids(&[1]).await.unwrap();
+        let item = items[0].order_item.as_ref().unwrap();
+        assert_eq!(item.change_price_data.as_deref(), Some("{}"));
+        assert_eq!(
+            repo.find_orders(&[2]).await.unwrap()[0]
+                .delivery_date
+                .as_deref(),
+            Some("2026-01-01")
+        );
+        assert_eq!(
+            repo.find_order_items_by_order(2).await.unwrap()[0].quantity,
+            2
+        );
+        assert_eq!(
+            repo.find_latest_refund_applies(&[1]).await.unwrap()[&1].refund_status,
+            2
+        );
+    }
 
     fn sql_and_binds(
         q: &AftersalesListQuery,
