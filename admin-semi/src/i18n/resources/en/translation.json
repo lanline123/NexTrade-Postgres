@@ -12862,5 +12862,16 @@
   "搜索优化": "Search optimization",
   "分类目录": "Category tree",
   "搜索全部分类": "Search all categories",
-  "筛选结果": "Results"
+  "筛选结果": "Results",
+  "聊天记录": "Messages",
+  "加载更早消息": "Load earlier messages",
+  "回到最新": "Latest messages",
+  "全部会话": "All conversations",
+  "客户账号": "Customer account",
+  "搜索客户账号": "Search customer accounts",
+  "会话列表": "Conversations",
+  "暂无历史会话": "No conversation history",
+  "未分配": "Unassigned",
+  "时间类型": "Time field",
+  "近1年": "Last year"
 }

@@ -25,18 +25,17 @@
  * （promptTone.vue，WebAudio 合成）、会员最近订单侧栏（OrderImList，复用
  * /order/order/list?userId=）。
  *
- * 历史会话增强（2026-11-20）：详情弹窗改版（元信息带 + 气泡流 + 页脚删除入口），
- * 历史列表新增「删除对话」（原版 History.vue 无此入口，删除能力原版有——工作台
- * 删除 + 后端 del 接口；del 为逻辑删除 is_delete=1，消息保留仅置已读）。
+ * 历史会话使用独立消息阅读区，窄屏在会话列表与消息之间切换。
  *
  * 实时性：Rust 后端未迁移 WebSocket 推送，本页以 5s 轮询兜底，
  * 同时尝试连接 /ws（老版独立 IM 服务），连接成功后收到消息即时刷新。
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Avatar,
   Badge,
+  DatePicker,
   Button,
   Empty,
   Input,
@@ -53,6 +52,12 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconComment, IconFile, IconRefresh, IconSearch, IconVolume2 } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, getToken } from '../api';
+import { ArrowDown, ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, Headphones, Monitor, Smartphone, SlidersHorizontal, Trash2 } from 'lucide-react';
+import EmptyState from '../framework/EmptyState';
+import LoadingSkeleton from '../framework/LoadingSkeleton';
+import { StatusBadge, useListWidth } from '../framework/ListControls';
+import { dateParam } from '../framework/valueFormat';
+import './kefu-history.css';
 import { emojiUrl } from '../lib/emojiUrls';
 import { useI18n } from '../i18n';
 import type { ColumnConfig } from '../framework/types';
@@ -1174,84 +1179,163 @@ interface ConsultHistoryRow {
   servant?: { username?: string } | null;
 }
 
+
+const emptyHistoryFilters = { timeType: 1, username: '', remark: '', status: '', userFrom: '', range: [] as string[] };
+const historyPageSize = 10;
+const messagePageSize = 50;
+const historyName = (row: ConsultHistoryRow) => row.user?.nickname || row.user?.username || '—';
+const historyDate = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d;
+};
+
+function HistoryMessages({ row }: { row: ConsultHistoryRow }) {
+  const { t } = useI18n();
+  const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [retry, setRetry] = useState(0);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [away, setAway] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const oldHeight = useRef(0);
+  const pinned = useRef(true);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError('');
+    apiGet<{ records?: MessageRow[]; list?: MessageRow[]; total?: number }>('/im/conversation/message/list', {
+      conversationId: row.id, page, size: messagePageSize, sortField: 'id', sortOrder: 'desc',
+    }).then(result => {
+      if (!alive) return;
+      // 服务端按倒序分页，再将当页消息按时间升序返回。
+      const batch = result.records ?? result.list ?? [];
+      oldHeight.current = box.current?.scrollHeight ?? 0;
+      setMessages(current => {
+        const ids = new Set(current.map(msg => msg.id));
+        return [...batch.filter(msg => msg.id == null || !ids.has(msg.id)), ...current];
+      });
+      setMore(result.total == null ? batch.length === messagePageSize : page * messagePageSize < result.total);
+    }).catch(err => {
+      if (alive) setError(err.message || t('加载消息失败'));
+    }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [row.id, page, retry, t]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !messages.length) return;
+    el.scrollTop = page === 1 ? el.scrollHeight : el.scrollTop + el.scrollHeight - oldHeight.current;
+  }, [messages]);
+
+  return <div className="kh-thread">
+    <div className="kh-scroll" ref={box} onLoadCapture={() => {
+        const el = box.current;
+        if (pinned.current && el) el.scrollTop = el.scrollHeight;
+      }} role="region" aria-label={t('聊天记录')} aria-busy={loading}
+      onScroll={e => {
+        const el = e.currentTarget;
+        const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+        pinned.current = distance < 12;
+        setAway(distance > 150);
+      }}>
+      {!messages.length ? loading ? <LoadingSkeleton rows={4} /> : error ?
+        <EmptyState variant="error" description={error} onAction={() => setRetry(value => value + 1)} /> :
+        <EmptyState title={t('暂无消息记录')} /> : <>
+        {more && <div className="kh-older"><Button theme="borderless" size="small" loading={loading}
+          onClick={() => error ? setRetry(value => value + 1) : setPage(value => value + 1)}>
+          {t(error ? '重试' : '加载更早消息')}
+        </Button></div>}
+        {messages.map((msg, i) => {
+          const date = msg.sendTime?.split(' ')[0];
+          const mine = Number(msg.type) === 2;
+          const system = ![1, 2].includes(Number(msg.type));
+          const name = mine ? msg.servant?.username || row.servant?.username || t('客服') :
+            msg.user?.nickname || msg.user?.username || historyName(row);
+          return <Fragment key={msg.id ?? i}>
+            {date && date !== messages[i - 1]?.sendTime?.split(' ')[0] && <div className="kh-day">{date}</div>}
+            {system ? <div className="kefu-message-system"><MessageBubbleContent content={msg.content} /> {msg.sendTime?.slice(11)}</div> :
+              <div className="kh-message" data-mine={mine}>
+                <Avatar size="small" src={mine ? msg.servant?.avatar : msg.user?.avatar || row.user?.avatar} alt="">
+                  {mine ? <Headphones size={15} /> : name.slice(0, 1)}
+                </Avatar>
+                <div className="kh-talk">
+                  <div className="kh-author">{name}<time>{msg.sendTime?.slice(11)}</time></div>
+                  <div className="kh-bubble"><MessageBubbleContent content={msg.content} /></div>
+                </div>
+              </div>}
+          </Fragment>;
+        })}
+      </>}
+    </div>
+    {away && <Button className="kh-latest" theme="solid" icon={<ArrowDown size={15} />} size="small"
+      onClick={() => box.current?.scrollTo({ top: box.current.scrollHeight })}>{t('回到最新')}</Button>}
+  </div>;
+}
+
 export function KefuHistory() {
   const { t } = useI18n();
   const [rows, setRows] = useState<ConsultHistoryRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [detailVisible, setDetailVisible] = useState(false);
-  const [detailRow, setDetailRow] = useState<ConsultHistoryRow | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailMessages, setDetailMessages] = useState<MessageRow[]>([]);
+  const [error, setError] = useState('');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<ConsultHistoryRow | null>(null);
   const [deleting, setDeleting] = useState(false);
-
-  const [filters, setFilters] = useState<{
-    timeType: number;
-    startTime: string;
-    endTime: string;
-    username: string;
-    userFrom: string;
-    status: string;
-    remark: string;
-  }>({
-    timeType: 1,
-    startTime: '',
-    endTime: '',
-    username: '',
-    userFrom: '',
-    status: '',
-    remark: '',
-  });
-  const [applied, setApplied] = useState(filters);
+  const [filters, setFilters] = useState(emptyHistoryFilters);
+  const [applied, setApplied] = useState(emptyHistoryFilters);
+  const [advanced, setAdvanced] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const { ref: historyRef, width } = useListWidth();
+  const detail = rows.find(row => row.id === selectedId) ?? rows[0];
+  const hasFilters = !!(applied.username || applied.status || applied.remark || applied.userFrom || applied.range.length);
+  const apply = (next: typeof filters) => {
+    setPage(1);
+    setSelectedId(null);
+    setShowInfo(false);
+    setFilters(next);
+    setApplied({ ...next, username: next.username.trim(), remark: next.remark.trim() });
+  };
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    apiGet<any>('/im/conversation/conversation/consultHistory', {
-      page,
-      size: 10,
-      timeType: applied.timeType,
-      startTime: applied.startTime || undefined,
-      endTime: applied.endTime || undefined,
-      username: applied.username || undefined,
-      userFrom: applied.userFrom || undefined,
-      status: applied.status || undefined,
-      remark: applied.remark || undefined,
-    })
-      .then((result) => {
-        if (!alive) return;
-        setRows(result?.records || []);
-        setTotal(Number(result?.total || 0));
-      })
-      .catch((error) => {
-        if (alive) Toast.error({ content: error?.message || t('加载历史会话失败') });
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
+    setError('');
+    const [startTime, endTime] = applied.range;
+    apiGet<{ records?: ConsultHistoryRow[]; list?: ConsultHistoryRow[]; total: number }>('/im/conversation/conversation/consultHistory', {
+      page, size: historyPageSize, timeType: applied.timeType,
+      startTime: startTime || undefined,
+      // 历史接口会将 endTime 截到当天零点，使用其秒级上界覆盖整个结束日（UTC+8）。
+      searchEndTime: endTime ? Date.parse(endTime + 'T23:59:59+08:00') / 1000 : undefined,
+      username: applied.username || undefined, userFrom: applied.userFrom || undefined,
+      status: applied.status || undefined, remark: applied.remark || undefined,
+    }).then(result => {
+      if (!alive) return;
+      const records = result.records ?? result.list ?? [];
+      if (!records.length && page > 1) { setPage(page - 1); return; }
+      setRows(records);
+      setTotal(Number(result.total ?? records.length));
+      setSelectedId(id => records.some(row => row.id === id) ? id : null);
+    }).catch(err => {
+      if (alive) setError(err.message || t('加载历史会话失败'));
+    }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
   }, [page, applied, refreshTick, t]);
-
-  const openDetail = (row: ConsultHistoryRow) => {
-    setDetailVisible(true);
-    setDetailRow(row);
-    setDetailLoading(true);
-    apiGet<any>('/im/conversation/message/list', {
-      conversationId: row.id,
-      page: 1,
-      size: 100,
-      sortField: 'sendTime',
-      sortOrder: 'asc',
-    })
-      .then((result) => setDetailMessages(result?.records || []))
-      .catch((error) => Toast.error({ content: error?.message || t('加载消息失败') }))
-      .finally(() => setDetailLoading(false));
-  };
 
   /** 删除对话（后端 del 为逻辑删除：会话从各端列表消失，消息记录保留并置已读）。 */
   const doDelete = async () => {
@@ -1265,11 +1349,7 @@ export function KefuHistory() {
       await apiPost('/im/conversation/conversation/del', { conversationId: deletedId });
       Toast.success({ content: t('删除成功') });
       setPendingDelete(null);
-      if (detailVisible && detailRow?.id === deletedId) {
-        setDetailVisible(false);
-        setDetailRow(null);
-        setDetailMessages([]);
-      }
+      setSelectedId(null);
       if (rows.length <= 1 && page > 1) {
         setPage(page - 1);
       } else {
@@ -1282,270 +1362,116 @@ export function KefuHistory() {
     }
   };
 
-  const columns: ColumnConfig<ConsultHistoryRow>[] = [
-    {
-      title: '客户名称',
-      dataIndex: 'user',
-      width: 160,
-      render: (_value: unknown, row: ConsultHistoryRow) => (
-        <span>{row.user?.nickname || row.user?.username || '-'}</span>
-      ),
-    },
-    {
-      title: '接待客服',
-      dataIndex: 'servant',
-      width: 120,
-      render: (_value: unknown, row: ConsultHistoryRow) => <span>{row.servant?.username || '-'}</span>,
-    },
-    { title: '会话来源', dataIndex: 'userFrom', width: 100 },
-    {
-      title: '开始时间',
-      dataIndex: 'addTime',
-      width: 170,
-      render: (value: string) => <span>{value || '--'}</span>,
-    },
-    {
-      title: '最后会话时间',
-      dataIndex: 'lastUpdateTime',
-      width: 170,
-      render: (value: string) => <span>{value || '--'}</span>,
-    },
-    {
-      title: '会话状态',
-      dataIndex: 'status',
-      width: 100,
-      render: (value: number) =>
-        Number(value) === 1 ? <Tag color="green">{t('会话中')}</Tag> : <Tag color="grey">{t('已结束')}</Tag>,
-    },
-    {
-      title: '会话备注',
-      dataIndex: 'remark',
-      render: (value: string) => <span>{value || '--'}</span>,
-    },
-    {
-      title: '操作',
-      width: 170,
-      render: (_value: unknown, row: ConsultHistoryRow) => (
-        <Space>
-          <Button theme="borderless" size="small" onClick={() => openDetail(row)}>
-            {t('查看详情')}
-          </Button>
-          <Button theme="borderless" type="danger" size="small" onClick={() => setPendingDelete(row)}>
-            {t('删除')}
-          </Button>
-        </Space>
-      ),
-    },
-  ];
-
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const fmtDate = (d?: Date) =>
-    d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : '';
-
+  const pages = Math.max(1, Math.ceil(total / historyPageSize));
+  const changePage = (next: number) => { setSelectedId(null); setPage(next); };
+  const statuses = [['', '全部会话'], ['1', '会话中'], ['2', '已结束']];
+  const extraCount = Number(!!applied.remark) + Number(!!applied.range.length);
+  const selectedName = detail ? historyName(detail) : '';
+  const yearAgo = () => {
+    const day = historyDate(0);
+    day.setFullYear(day.getFullYear() - 1);
+    return day;
+  };
   return (
-    <div style={{ padding: 20 }}>
-      <div style={{ marginBottom: 12 }}>
-        <Space wrap>
-          <Select
-            style={{ width: 150 }}
-            value={filters.timeType}
-            optionList={[
-              { value: 1, label: t('会话开始时间') },
-              { value: 3, label: t('最后会话时间') },
-            ]}
-            onChange={(next) => setFilters((current) => ({ ...current, timeType: Number(next) }))}
-          />
-          <Input
-            style={{ width: 160 }}
-            placeholder={t('客户姓名')}
-            value={filters.username}
-            showClear
-            onClear={() => setFilters((c) => ({ ...c, username: '' }))}
-            onChange={(next) => setFilters((c) => ({ ...c, username: next }))}
-          />
-          <Select
-            style={{ width: 130 }}
-            value={filters.userFrom}
-            placeholder={t('会话来源')}
-            showClear
-            optionList={[
-              { value: 'pc', label: 'pc' },
-              { value: 'h5', label: 'h5' },
-            ]}
-            onChange={(next) => setFilters((c) => ({ ...c, userFrom: next == null ? '' : String(next) }))}
-          />
-          <Select
-            style={{ width: 130 }}
-            value={filters.status}
-            placeholder={t('会话状态')}
-            showClear
-            optionList={[
-              { value: '1', label: t('会话中') },
-              { value: '2', label: t('已结束') },
-            ]}
-            onChange={(next) => setFilters((c) => ({ ...c, status: next == null ? '' : String(next) }))}
-          />
-          <Input
-            style={{ width: 160 }}
-            placeholder={t('会话备注')}
-            value={filters.remark}
-            showClear
-            onClear={() => setFilters((c) => ({ ...c, remark: '' }))}
-            onChange={(next) => setFilters((c) => ({ ...c, remark: next }))}
-          />
-          <Button
-            theme="solid"
-            type="primary"
-            icon={<IconSearch />}
-            onClick={() => {
-              setPage(1);
-              setApplied(filters);
-            }}
-          >
-            {t('搜索')}
+    <div ref={historyRef} className="kh-history" data-reading={selectedId !== null}>
+      <div className="kh-bar">
+        <nav aria-label={t('会话状态')}>
+          {statuses.map(([value, label]) => <button type="button" key={value}
+            aria-pressed={applied.status === value} onClick={() => apply({ ...filters, status: value })}>{t(label)}</button>)}
+        </nav>
+        <div className="kh-tools">
+          <Input aria-label={t('客户账号')} prefix={<IconSearch />} placeholder={t('搜索客户账号')}
+            value={filters.username} showClear onChange={username => setFilters({ ...filters, username })}
+            onClear={() => apply({ ...filters, username: '' })} onEnterPress={() => apply(filters)} />
+          <Select aria-label={t('会话来源')} value={filters.userFrom} optionList={[
+            { value: '', label: t('全部来源') }, { value: 'pc', label: 'PC' }, { value: 'h5', label: 'H5' },
+          ]} onChange={value => apply({ ...filters, userFrom: String(value) })} />
+          <Button icon={<SlidersHorizontal size={15} />} aria-expanded={advanced}
+            type={extraCount || advanced ? 'primary' : 'tertiary'} onClick={() => setAdvanced(!advanced)}>
+            {t('筛选')}{extraCount ? ' (' + extraCount + ')' : ''}
           </Button>
-        </Space>
-        <Space wrap style={{ marginTop: 8 }}>
-          <Select
-            style={{ width: 130 }}
-            value={undefined}
-            placeholder={t('时间快捷筛选')}
-            showClear
-            optionList={[
-              { value: 'today', label: t('今天') },
-              { value: 'yesterday', label: t('昨天') },
-              { value: 'week', label: t('近7天') },
-              { value: 'month', label: t('近30天') },
-              { value: 'year', label: t('近1年') },
-            ]}
-            onChange={(next) => {
-              if (!next) return;
-              const now = new Date();
-              const start = new Date(now);
-              const end = new Date(now);
-              end.setHours(23, 59, 59);
-              if (next === 'yesterday') start.setDate(start.getDate() - 1);
-              if (next === 'week') start.setDate(start.getDate() - 6);
-              if (next === 'month') start.setDate(start.getDate() - 29);
-              if (next === 'year') start.setFullYear(start.getFullYear() - 1);
-              const nextFilters = {
-                ...filters,
-                startTime: next === 'today' || next === 'yesterday' ? fmtDate(start) : fmtDate(start),
-                endTime: fmtDate(end),
-              };
-              setFilters(nextFilters);
-              setPage(1);
-              setApplied(nextFilters);
-            }}
-          />
-        </Space>
+          <Button theme="solid" onClick={() => apply(filters)}>{t('搜索')}</Button>
+          <Button type="tertiary" theme="borderless" title={t('刷新')} aria-label={t('刷新')}
+            icon={<IconRefresh />} loading={loading} onClick={() => setRefreshTick(value => value + 1)} />
+        </div>
       </div>
-      <Table<ConsultHistoryRow>
-        loading={loading}
-        dataSource={rows}
-        rowKey={(record?: ConsultHistoryRow, index?: number) => String(record?.id ?? index ?? 0)}
-        pagination={{ currentPage: page, pageSize: 10, total, onChange: (next: number) => setPage(next) }}
-        columns={columns as any}
-      />
-
-      <Modal
-        title={t('会话详情')}
-        visible={detailVisible}
-        onCancel={() => setDetailVisible(false)}
-        width={760}
-        className="kefu-history-modal"
-        footer={
-          <div className="kefu-history-footer">
-            <Button
-              theme="borderless"
-              type="danger"
-              disabled={!detailRow}
-              onClick={() => detailRow && setPendingDelete(detailRow)}
-            >
-              {t('删除对话')}
-            </Button>
-            <Button theme="solid" type="primary" onClick={() => setDetailVisible(false)}>
-              {t('关闭')}
-            </Button>
-          </div>
-        }
-      >
-        {detailRow && (
-          <div className="kefu-history-meta">
-            <Avatar shape="square" size="large" src={detailRow.user?.avatar} alt="">
-              {(detailRow.user?.nickname || detailRow.user?.username || '?').slice(0, 1)}
-            </Avatar>
-            <div className="kefu-history-meta-main">
-              <div className="kefu-history-meta-title">
-                <span className="kefu-history-meta-name">
-                  {detailRow.user?.nickname || detailRow.user?.username || '-'}
-                </span>
-                {Number(detailRow.status) === 1 ? (
-                  <Tag color="green">{t('会话中')}</Tag>
-                ) : (
-                  <Tag color="grey">{t('已结束')}</Tag>
-                )}
-                {detailRow.userFrom ? <Tag color="light-blue">{detailRow.userFrom}</Tag> : null}
-              </div>
-              <div className="kefu-history-meta-sub">
-                {t('接待客服')}：{detailRow.servant?.username || '-'} · {t('所属店铺')}：
-                {detailRow.shopId ? `${t('店铺')} #${detailRow.shopId}` : t('平台')} · {t('会话ID')}：
-                {detailRow.id ?? '-'}
-              </div>
-              <div className="kefu-history-meta-sub">
-                {t('开始时间')}：{detailRow.addTime || '--'} · {t('最后会话时间')}：
-                {detailRow.lastUpdateTime || '--'}
-              </div>
-              {detailRow.remark ? (
-                <div className="kefu-history-meta-sub">
-                  {t('会话备注')}：{detailRow.remark}
-                </div>
-              ) : null}
+      {advanced && <div className="kh-filters">
+        <Select aria-label={t('时间类型')} value={filters.timeType}
+          optionList={[{ value: 1, label: t('会话开始时间') }, { value: 3, label: t('最后会话时间') }]}
+          onChange={value => setFilters({ ...filters, timeType: Number(value) })} />
+        <DatePicker type="dateRange" format="yyyy-MM-dd" showClear dropdownClassName="admin-range-panel"
+          className="admin-date-range" value={filters.range} placeholder={[t('开始日期'), t('结束日期')]}
+          presetPosition="top" presets={[
+            { text: t('今天'), start: () => historyDate(0), end: () => historyDate(0) },
+            { text: t('昨天'), start: () => historyDate(1), end: () => historyDate(1) },
+            { text: t('近7天'), start: () => historyDate(6), end: () => historyDate(0) },
+            { text: t('近30天'), start: () => historyDate(29), end: () => historyDate(0) },
+            { text: t('近1年'), start: yearAgo, end: () => historyDate(0) },
+          ]} onChange={dates => setFilters({ ...filters, range: Array.isArray(dates) ? dates.map(dateParam).filter(Boolean) : [] })} />
+        <Input aria-label={t('会话备注')} placeholder={t('会话备注')} showClear value={filters.remark}
+          onChange={remark => setFilters({ ...filters, remark })} onEnterPress={() => apply(filters)} />
+        <Button theme="borderless" onClick={() => apply(emptyHistoryFilters)}>{t('重置')}</Button>
+      </div>}
+      {loading ? <LoadingSkeleton rows={7} /> : error ?
+        <EmptyState variant="error" description={error} onAction={() => setRefreshTick(value => value + 1)} /> :
+        !detail ? hasFilters ? <EmptyState variant="filtered" onAction={() => apply(emptyHistoryFilters)} /> :
+          <EmptyState title={t('暂无历史会话')} /> :
+        <div className="kh-body">
+          <section className="kh-list">
+            <header><strong>{t('会话列表')}</strong><span>{t('共 {total} 条', { total })}</span></header>
+            <div className="kh-customers">
+              {rows.map(row => {
+                const name = historyName(row);
+                const active = Number(row.status) === 1;
+                const time = row.lastUpdateTime || row.addTime || '';
+                return <button type="button" key={row.id} aria-pressed={detail.id === row.id}
+                  onClick={() => { setSelectedId(row.id ?? null); setShowInfo(false); }}>
+                  <Avatar size="small" src={row.user?.avatar} alt="">{name.slice(0, 1)}</Avatar>
+                  <span className="kh-preview">
+                    <span><strong>{name}</strong><time title={time}>{time.slice(5, 16)}</time></span>
+                    <span><span className="kh-agent">{row.servant?.username || t('未分配')}{row.userFrom && ' · ' + row.userFrom.toUpperCase()}</span>
+                      <span className="kh-state" data-active={active}>{t(active ? '会话中' : '已结束')}</span></span>
+                    {row.remark && <small>{row.remark}</small>}
+                  </span>
+                </button>;
+              })}
             </div>
-          </div>
-        )}
-        <Spin spinning={detailLoading}>
-          <div className="kefu-message-list kefu-history-messages">
-            {!detailLoading && detailMessages.length === 0 ? (
-              <Empty description={t('暂无消息记录')} style={{ paddingTop: 120 }} />
-            ) : (
-              detailMessages.map((msg) => {
-                const msgType = Number(msg.type);
-                if (msgType !== 1 && msgType !== 2) {
-                  return (
-                    <div key={msg.id} className="kefu-message-system">
-                      <MessageBubbleContent content={msg.content} />
-                      {msg.sendTime ? <span> · {msg.sendTime}</span> : null}
-                    </div>
-                  );
-                }
-                const mine = msgType === 2;
-                return (
-                  <div key={msg.id} className={`kefu-message-row ${mine ? 'is-mine' : ''}`}>
-                    <Avatar src={mine ? msg.servant?.avatar : msg.user?.avatar} size="small" alt="">
-                      {mine
-                        ? (msg.servant?.username || '?').slice(0, 1)
-                        : (msg.user?.nickname || msg.user?.username || '?').slice(0, 1)}
-                    </Avatar>
-                    <div className="kefu-message-main">
-                      <div className="kefu-message-name">
-                        {mine
-                          ? msg.servant?.username || t('客服')
-                          : msg.user?.nickname || msg.user?.username || t('客户')}
-                      </div>
-                      <div className="kefu-message-bubble">
-                        <MessageBubbleContent content={msg.content} />
-                        <div className="kefu-message-time">{msg.sendTime || ''}</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </Spin>
-      </Modal>
-
+            <footer>
+              <Button size="small" type="tertiary" icon={<ChevronLeft size={16} />} disabled={page <= 1}
+                aria-label={t('上一页')} onClick={() => changePage(page - 1)} />
+              <span>{page} / {pages}</span>
+              <Button size="small" type="tertiary" icon={<ChevronRight size={16} />} disabled={page >= pages}
+                aria-label={t('下一页')} onClick={() => changePage(page + 1)} />
+            </footer>
+          </section>
+          <section className="kh-reader">
+            <header>
+              <Button className="kh-back" type="tertiary" theme="borderless" icon={<ArrowLeft size={18} />}
+                aria-label={t('返回列表')} onClick={() => setSelectedId(null)} />
+              <div className="kh-heading">
+                <div><strong>{selectedName}</strong>
+                  <StatusBadge tone={Number(detail.status) === 1 ? 'positive' : 'neutral'}>
+                    {t(Number(detail.status) === 1 ? '会话中' : '已结束')}
+                  </StatusBadge>
+                </div>
+                <div className="kh-sub"><Headphones size={14} />{detail.servant?.username || t('未分配')}
+                  {detail.userFrom && <>{detail.userFrom.toLowerCase() === 'pc' ? <Monitor size={14} /> : <Smartphone size={14} />}{detail.userFrom.toUpperCase()}</>}
+                  <span>#{detail.id}</span>
+                </div>
+              </div>
+              <Button size="small" theme="borderless" type="tertiary" aria-expanded={showInfo}
+                onClick={() => setShowInfo(!showInfo)}>{t('会话详情')}<ChevronDown size={14} /></Button>
+              <Button className="kh-delete" size="small" theme="borderless" type="tertiary" title={t('删除对话')}
+                aria-label={t('删除对话')} icon={<Trash2 size={16} />} onClick={() => setPendingDelete(detail)} />
+            </header>
+            {showInfo && <dl className="kh-info">
+              {[[t('客户账号'), detail.user?.username], [t('所属店铺'), detail.shopId ? t('店铺') + ' #' + detail.shopId : t('平台')],
+                [t('开始时间'), detail.addTime], [t('最后会话时间'), detail.lastUpdateTime],
+                [t('会话备注'), detail.remark]].map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value || '—'}</dd></div>)}
+            </dl>}
+            {(width > 710 || selectedId !== null) && <HistoryMessages key={detail.id} row={detail} />}
+          </section>
+        </div>}
       <Modal
         title={t('确认删除该会话？')}
         visible={!!pendingDelete}
@@ -1555,7 +1481,7 @@ export function KefuHistory() {
         cancelText={t('取消')}
         okButtonProps={{ type: 'danger' }}
         confirmLoading={deleting}
-        width={440}
+        width="min(440px, 94vw)"
       >
         <div>{t('删除后，该会话将从历史会话列表中移除且无法恢复。')}</div>
         {pendingDelete && (
