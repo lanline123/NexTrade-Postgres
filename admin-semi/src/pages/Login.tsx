@@ -4,7 +4,8 @@ import CommerceMark from './CommerceMark';
 import OrganizationPicker from './OrganizationPicker';
 import { translatedLocales } from '../i18n/config';
 import { IconArrowLeft, IconChevronDown, IconGlobe, IconEyeClosed, IconEyeOpened, IconLock, IconPhone, IconUser } from '@douyinfe/semi-icons';
-import { clearToken, login, LoginApiError, loginMobile, loginTwoFactorVerify, sendMobileCode, setToken, type LoginResult } from '../api';
+import { clearToken, getLoginLogo, login, LoginApiError, loginMobile, loginTwoFactorVerify, sendMobileCode, setToken, type LoginResult } from '../api';
+import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from '../globalSettings';
 import VerifySlide from '../components/VerifySlide';
 import { useI18n } from '../i18n';
 import { applyAppearance, getStoredAppearance } from '../theme';
@@ -42,9 +43,22 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const [mobileValue, setMobileValue] = useState('');
   const [sending, setSending] = useState(false);
   const [countdown, setCountdown] = useState(0);
+  const [logo, setLogo] = useState(() => {
+    const cached = getGlobalSettingsSnapshot().adminLightLogo;
+    return typeof cached === 'string' ? cached.trim() : '';
+  });
+  const [failedLogo, setFailedLogo] = useState('');
+  const brand = logo && logo !== failedLogo ? logo : '';
 
   useEffect(() => {
     applyAppearance(getStoredAppearance() || {});
+    const controller = new AbortController();
+    getLoginLogo(controller.signal).then(value => {
+      if (controller.signal.aborted || value === undefined) return;
+      setLogo(value);
+      saveGlobalSettingsCache({ adminLightLogo: value });
+    }).catch(() => { /* 网络异常时继续使用缓存的后台 Logo。 */ });
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -203,16 +217,21 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const mobile = mode === 'mobile';
   const options = challenge ? [t('动态码'), t('备用码')] : [t('密码登录'), t('验证码登录')];
   const first = challenge ? twoFactorCodeType === 'totp' : !mobile;
+  const brandImage = brand ? <img src={brand} alt={t('后台 Logo')} onError={() => setFailedLogo(brand)} /> : null;
 
   return (
-    <div className="nt-access" lang={locale}>
+    <div className={step === 'org' ? 'nt-access nt-access-org' : 'nt-access'} lang={locale}>
       <header className="nt-access-top">
         <div className="nt-brand" dir="ltr">
-          <svg width="32" height="32" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
-            <path d="M2 29 8 7a4 4 0 0 1 4-3h4l-7 26a3 3 0 0 1-3 2H4q-3 0-2-3ZM20 32l7-26a3 3 0 0 1 3-2h2q3 0 2 3l-6 22a4 4 0 0 1-4 3Z" />
-            <path d="M8 7q1-3 4-3h4l12 25q-1 3-4 3h-4Z" />
-          </svg>
-          <strong>NexTrade</strong>
+          {brandImage ? step !== 'login' && brandImage : (
+            <>
+              <svg width="32" height="32" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+                <path d="M2 29 8 7a4 4 0 0 1 4-3h4l-7 26a3 3 0 0 1-3 2H4q-3 0-2-3ZM20 32l7-26a3 3 0 0 1 3-2h2q3 0 2 3l-6 22a4 4 0 0 1-4 3Z" />
+                <path d="M8 7q1-3 4-3h4l12 25q-1 3-4 3h-4Z" />
+              </svg>
+              <strong>NexTrade</strong>
+            </>
+          )}
         </div>
         <label className="nt-locale">
             <IconGlobe />
@@ -225,13 +244,13 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
       </header>
       <main className="nt-access-panel">
         {step === 'org' ? (
-          <OrganizationPicker account={account} adminId={adminId} adminType={adminType} onBack={backToLogin} onSuccess={onSuccess} />
+          <OrganizationPicker account={account} adminId={adminId} adminType={adminType} logo={brand} onBack={backToLogin} onSuccess={onSuccess} />
         ) : (
           <section className="nt-access-form" key={step} aria-labelledby="nt-login-title">
             {challenge && <button className="nt-back" type="button" disabled={loading} onClick={backToLogin}>
               <IconArrowLeft />{t('返回登录')}
             </button>}
-            {step === 'login' && <CommerceMark />}
+            {step === 'login' && (brandImage || <CommerceMark />)}
             <h1 id="nt-login-title" ref={titleRef} tabIndex={-1}>
               {challenge ? t('两步验证') : t('登录管理后台')}
             </h1>
@@ -316,7 +335,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
           </section>
         )}
       </main>
-      <footer className="nt-access-footer">© {new Date().getFullYear()} NexTrade</footer>
+      {step !== 'org' && <footer className="nt-access-footer">© {new Date().getFullYear()} NexTrade</footer>}
       <VerifySlide open={verifyOpen} onClose={() => { pendingCreds.current = null; setVerifyOpen(false); }}
         onSuccess={token => { setVerifyOpen(false); void retryLoginWithCaptcha(token); }} />
     </div>

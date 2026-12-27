@@ -3,6 +3,15 @@ const API_BASE = '/adminapi';
 import { invalidateRefDataForApi } from './refData';
 import { fetchWithUnavailableGuard } from './serviceUnavailable';
 
+// 装饰资源加载失败不应触发全站不可用提示或中断登录。
+export async function getLoginLogo(signal: AbortSignal): Promise<string | undefined> {
+  const response = await fetch(`${API_BASE}/login/branding`, { signal, cache: 'no-store' });
+  if (!response.ok) return;
+  const result = await response.json();
+  const logo = result.data?.adminLightLogo;
+  if (result.code === 0 && typeof logo === 'string') return logo.trim();
+}
+
 export interface LoginResult {
   adminId?: number;
   token: string;

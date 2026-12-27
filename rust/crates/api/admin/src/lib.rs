@@ -152,6 +152,7 @@ pub fn router(state: AdminState) -> Router {
 
     // 管理端匿名路由：Java 的 `URL_WHITELIST` + LoginFilter 登录端点，全部挂 `/adminapi`
     let admin_public = routes::merge_public(&state)
+        .route("/login/branding", get(login_branding))
         .route("/login/sendMobileCode", post(send_mobile_code))
         // 原系统登录由 Spring Security 的 LoginFilter 注册：
         // `setFilterProcessesUrl("/adminapi/login/signin")`
@@ -184,6 +185,18 @@ pub fn router(state: AdminState) -> Router {
         // —— 契约与覆盖率（重写期间对照用）——
         // 该子路由自带状态，须在 `with_state` 之后合并。
         .merge(openapi::routes(openapi_state()))
+}
+
+/// 登录前只读取公开的后台标识，不接受配置键或返回整组全局设置。
+async fn login_branding(State(state): State<AdminState>) -> ApiResult<serde_json::Value> {
+    let logo = state
+        .repos
+        .system
+        .config_basic
+        .find_by_code("adminLightLogo")
+        .await?
+        .unwrap_or_default();
+    ok(serde_json::json!({ "adminLightLogo": logo }))
 }
 
 /// `POST /adminapi/login/sendMobileCode`：后台登录页短信验证码。
