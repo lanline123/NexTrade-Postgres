@@ -282,10 +282,10 @@ impl ProductStockRepository {
 
     /// 库存分页（对应 Java `ProductSkuMapper.getProductStockPage`）。
     ///
-    /// SQL 与 Java 完全同构：
+    /// 库存查询范围：
     /// `product p LEFT JOIN product_sku ps`，
     /// `p.shop_id = ? AND p.vendor_id IS NULL`，可选 `p.product_type` 与关键词
-    /// （商品名 / 规格值 模糊，规格条码 / 商品条码 精确），`ORDER BY p.add_time`。
+    /// （商品名 / 规格值 / 编码 模糊，规格条码 / 商品条码 精确），`ORDER BY p.add_time`。
     pub async fn paginate_stock_page(
         &self,
         q: &StockPageQuery,
@@ -301,15 +301,10 @@ impl ProductStockRepository {
             .await
             .map_err(map_err)?;
 
+        // 先分页，再按当前规格取货源快照，避免逐行查询上游或将多个绑定展开成重复商品。
         let rows_sql = crate::db::to_pg_placeholders(&format!(
-            "SELECT p.product_id, p.product_name, p.product_stock, p.product_unit, \
-                    p.pic_thumb AS product_pic_thumb, p.product_sn, p.product_tsn, \
-                    p.product_type, p.cost_price AS product_cost, p.card_group_id, \
-                    ps.sku_id, ps.sku_value AS product_sku_name, \
-                    ps.sku_stock AS product_sku_stock, ps.cost_price AS product_sku_cost, \
-                    ps.card_group_id AS sku_card_group_id \
-               FROM product p LEFT JOIN product_sku ps ON ps.product_id = p.product_id\
-               {where_sql} ORDER BY p.add_time LIMIT ? OFFSET ?"
+            include_str!("stock_page.sql"),
+            where_sql = where_sql,
         ));
         let rows = bind_all!(sqlx::query_as::<_, StockPageRow>(&rows_sql), binds)
             .bind(page.page_size as i64)
@@ -372,7 +367,7 @@ impl ProductStockRepository {
         let sql = crate::db::to_pg_placeholders(&format!(
             "SELECT {INVENTORY_LOG_COLUMNS} FROM product_inventory_log \
               WHERE product_id = ? AND shop_id = ? AND spec_id = ? \
-              ORDER BY add_time DESC LIMIT ? OFFSET ?"
+              ORDER BY add_time DESC, log_id DESC LIMIT ? OFFSET ?"
         ));
         let rows = sqlx::query_as::<_, ProductInventoryLog>(&sql)
             .bind(product_id)
@@ -1473,14 +1468,23 @@ fn build_stock_page_filter(q: &StockPageQuery, shop_id: i32) -> (String, Vec<Bin
         conds.push("p.product_type = ?".into());
         binds.push(Bind::I32(t));
     }
+    if let Some(upstream) = q.has_upstream {
+        // 与 stock_page.sql 相同，启用的规格绑定覆盖商品级默认绑定。
+        let exists = "EXISTS (SELECT 1 FROM product_source_binding b
+            WHERE b.product_id = p.product_id AND b.enabled = 1 AND b.upstream_product_id > 0
+              AND b.sku_id = COALESCE((SELECT x.sku_id FROM product_source_binding x
+                  WHERE x.product_id = p.product_id AND x.sku_id = ps.sku_id AND x.enabled = 1 LIMIT 1), 0))";
+        conds.push(if upstream { exists.to_owned() } else { format!("NOT {exists}") });
+    }
     if let Some(kw) = non_empty(&q.keyword) {
         conds.push(
-            "(p.product_name ILIKE ? OR ps.sku_value ILIKE ? OR ps.sku_tsn = ? OR p.product_tsn = ?)"
+            "(p.product_name ILIKE ? OR ps.sku_value ILIKE ? OR p.product_sn ILIKE ? OR ps.sku_sn ILIKE ? OR ps.sku_tsn = ? OR p.product_tsn = ?)"
                 .into(),
         );
         let like = format!("%{kw}%");
-        binds.push(Bind::Str(like.clone()));
-        binds.push(Bind::Str(like));
+        for _ in 0..4 {
+            binds.push(Bind::Str(like.clone()));
+        }
         binds.push(Bind::Str(kw.to_string()));
         binds.push(Bind::Str(kw.to_string()));
     }
@@ -1556,8 +1560,22 @@ mod tests {
         assert!(sql.contains("p.product_type = ?"));
         assert!(sql.contains("p.product_name ILIKE ?"));
         assert!(sql.contains("ps.sku_tsn = ?"));
-        assert_eq!(binds.len(), 6); // shop + productType + 4 关键词
+        assert!(sql.contains("ps.sku_sn ILIKE ?"));
+        assert_eq!(binds.len(), 8); // shop + productType + 6 关键词
         assert_eq!(sql.matches('?').count(), binds.len());
+    }
+
+    #[test]
+    fn upstream_filter_preserves_scope_and_uses_only_enabled_bindings() {
+        for upstream in [true, false] {
+            let q = StockPageQuery { has_upstream: Some(upstream), ..Default::default() };
+            let (sql, binds) = build_stock_page_filter(&q, 7);
+            assert!(sql.contains("p.shop_id = ?"));
+            assert!(sql.contains("b.upstream_product_id > 0"));
+            assert!(sql.contains("x.sku_id = ps.sku_id AND x.enabled = 1"));
+            assert_eq!(sql.contains("NOT EXISTS"), !upstream);
+            assert_eq!(binds.len(), 1);
+        }
     }
 
     #[test]

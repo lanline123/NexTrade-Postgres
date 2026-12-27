@@ -278,6 +278,8 @@ pub struct StockPageQuery {
     pub target_shop_id: Option<i32>,
     /// 商品类型
     pub product_type: Option<i32>,
+    /// 是否包含上游货源（含混合来源）。
+    pub has_upstream: Option<bool>,
     /// 库存搜索（原 Java 未在库存查询中使用，仅透传）
     pub stock_search: Option<i32>,
     /// 页码（缺省 1）
@@ -564,7 +566,10 @@ pub struct ProductStockPageVO {
     pub product_sku_id: Option<i32>,
     /// 商品单位
     pub product_unit: Option<String>,
-    /// 当前库存（预约类商品为 null；卡密商品为可用卡券数）
+    /// 库存来源：upstream / mixed / card / local / reservation。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stock_source: Option<String>,
+    /// 当前库存（预约类商品为 null；绑定货源按单一来源可售上限）
     pub current_product_stock: Option<i32>,
     /// 商品成本
     pub product_cost: Option<Decimal>,
@@ -580,6 +585,7 @@ pub struct ProductStockPageVO {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProductStockDetailVO {
+    pub create_time: Option<String>,
     /// 出入库类型描述
     pub desc: Option<String>,
     /// 商品名称
@@ -748,6 +754,11 @@ pub struct AllocateOrgVO {
 /// 库存分页查询的原始行（对应 `ProductSkuMapper.getProductStockPage`）。
 #[derive(Debug, Clone, Default, sqlx::FromRow)]
 pub struct StockPageRow {
+    /// 绑定货源的最大可售量。NULL 表示没有启用的绑定，0 表示已绑定但无货。
+    #[sqlx(default)]
+    pub supply_stock: Option<i32>,
+    #[sqlx(default)]
+    pub supply_source: Option<String>,
     /// 商品 ID
     pub product_id: i32,
     /// 商品名称

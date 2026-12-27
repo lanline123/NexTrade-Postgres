@@ -47,7 +47,7 @@ use nextrade_core::models::catalog::product_stock::{
     ProductStockAdjustRecordDetailVO, ProductStockAllocateOperationRecordVO,
     ProductStockAllocateRecordDetailVO, ProductStockAllocateRecordPageVO, ProductStockDetailVO,
     ProductStockPageVO, ProductStockRecordDetailVO, ProductStockRecordVO, StockAdjustDTO,
-    StockDetailQuery, StockInDTO, StockPageQuery, StockRecordDetailItem, StockRecordPageQuery,
+    StockDetailQuery, StockInDTO, StockPageQuery, StockPageRow, StockRecordDetailItem, StockRecordPageQuery,
     EXCEL_UNMIGRATED_MSG,
 };
 use nextrade_core::types::PageResult;
@@ -152,7 +152,7 @@ impl ProductStockService {
     /// `GET /page`：库存分页（Java `ProductStockController.page`
     /// → `ProductSkuService.getProductStockPage`）。
     ///
-    /// 派生字段规则与 Java 完全一致：
+    /// 启用的货源绑定优先使用同步快照。没有绑定时：
     /// - 卡密商品（`product_type = 3`）：当前库存 = 关联卡券分组中未使用卡券数
     ///   （分组不存在或未启用则为 0）；
     /// - 预约类商品（`product_type = 5/6`）：当前库存为 `null`；
@@ -170,34 +170,30 @@ impl ProductStockService {
 
         let mut list = Vec::with_capacity(rows.len());
         for row in rows {
+            let (source, stock) = match Self::stock_snapshot(&row) {
+                Some(snapshot) => snapshot,
+                None => {
+                    let group = Self::effective_card_group(row.sku_card_group_id, row.card_group_id);
+                    let count = if group > 0 { self.card_stock(group).await? } else { 0 };
+                    ("card", Some(count))
+                }
+            };
             let mut vo = ProductStockPageVO {
                 product_id: row.product_id,
                 product_name: row.product_name.clone(),
                 product_sku_name: row.product_sku_name.clone(),
                 product_sku_id: None,
                 product_unit: row.product_unit.clone(),
-                current_product_stock: Some(row.product_stock),
+                stock_source: Some(source.to_owned()),
+                current_product_stock: stock,
                 product_cost: row.product_cost,
                 product_pic_thumb: row.product_pic_thumb.clone(),
                 product_sn: row.product_sn.clone(),
                 product_tsn: row.product_tsn.clone(),
             };
 
-            if row.product_type == Some(product_type::CARD) {
-                // 卡密行库存 = 有效卡券组（SKU 级 ?? 商品级）未用卡数
-                let eff = Self::effective_card_group(row.sku_card_group_id, row.card_group_id);
-                vo.current_product_stock = Some(self.card_stock(eff).await?);
-            } else if product_type::is_reservation(row.product_type) {
-                vo.current_product_stock = None;
-            }
-
             if let Some(sku_id) = row.sku_id {
                 vo.product_sku_id = Some(sku_id);
-                // 卡密行的库存已按卡券组口径给出，不再被 SKU 库存覆盖
-                if row.product_type != Some(product_type::CARD) {
-                    vo.current_product_stock = row.product_sku_stock;
-                }
-                vo.product_sku_name = row.product_sku_name.clone();
                 vo.product_cost = row.product_sku_cost;
                 if row.product_sku_cost == Some(Decimal::ZERO) {
                     vo.product_cost = None;
@@ -206,6 +202,21 @@ impl ProductStockService {
             list.push(vo);
         }
         Ok(PageResult::new(total, list, &page))
+    }
+
+    /// 只有未绑定货源的卡密商品需要另查卡券组。已绑定但售罄的 0 也必须保留。
+    fn stock_snapshot(row: &StockPageRow) -> Option<(&str, Option<i32>)> {
+        if let Some(source) = row.supply_source.as_deref() {
+            return Some((source, row.supply_stock));
+        }
+        if row.product_type == Some(product_type::CARD) {
+            return None;
+        }
+        if product_type::is_reservation(row.product_type) {
+            return Some(("reservation", None));
+        }
+        let stock = if row.sku_id.is_some() { row.product_sku_stock } else { Some(row.product_stock) };
+        Some(("local", stock))
     }
 
     /// 有效卡券组（2026-12-09 下沉口径）：SKU 级组 > 0 用 SKU 级，
@@ -264,6 +275,7 @@ impl ProductStockService {
             .map(|log| {
                 let brief = log.product_id.and_then(|id| briefs.get(&id));
                 ProductStockDetailVO {
+                    create_time: log.add_time.map(|ts| format_epoch(i64::from(ts))),
                     desc: log.desc.clone(),
                     product_name: brief.map(|b| b.0.clone()).unwrap_or_default(),
                     product_sku_name: sku_name.clone(),
@@ -1468,6 +1480,7 @@ impl ProductStockService {
             product_sku_name: row.product_sku_name.clone(),
             product_sku_id: row.sku_id,
             product_unit: row.product_unit.clone(),
+            stock_source: None,
             // 场景1/2：SKU 存在取 SKU 库存，否则商品库存；场景3 由 SQL 直接算出
             current_product_stock: Some(if row.sku_id.is_some() {
                 row.product_sku_stock.unwrap_or(0)
@@ -2200,6 +2213,38 @@ pub fn org_name(org_id: i32, titles: &HashMap<i32, Option<String>>) -> Option<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stock_page_keeps_bound_card_capacity_including_zero() {
+        let mut row = StockPageRow {
+            product_type: Some(product_type::CARD),
+            sku_id: Some(11),
+            product_stock: 100,
+            product_sku_stock: Some(30),
+            ..Default::default()
+        };
+        assert_eq!(ProductStockService::stock_snapshot(&row), None);
+        row.supply_source = Some("upstream".into());
+        for count in [0, 17] {
+            row.supply_stock = Some(count);
+            assert_eq!(ProductStockService::stock_snapshot(&row), Some(("upstream", Some(count))));
+        }
+    }
+
+    #[test]
+    fn stock_page_distinguishes_reservations_and_local_skus() {
+        let mut row = StockPageRow {
+            product_type: Some(product_type::NORMAL),
+            product_stock: 50,
+            ..Default::default()
+        };
+        assert_eq!(ProductStockService::stock_snapshot(&row), Some(("local", Some(50))));
+        row.sku_id = Some(8);
+        row.product_sku_stock = Some(4);
+        assert_eq!(ProductStockService::stock_snapshot(&row), Some(("local", Some(4))));
+        row.product_type = Some(product_type::RESERVATION_HOME);
+        assert_eq!(ProductStockService::stock_snapshot(&row), Some(("reservation", None)));
+    }
 
     // ————————————————— 库存调整算术 —————————————————
 
