@@ -1,3 +1,9 @@
+## 2026-12-28 客服历史会话页去掉框架标题行【我方新增】
+
+- 用户确认预览方案 A：左上角「历史会话列表」为框架 AdminLayout 自动渲染的标题行（占 40px），页面身份已由页签与框内「会话列表」表明，独立标题行多余。
+- 修复：kefuHistoryList 加入框架 HIDE_PAGE_TITLE_PAGES 隐藏名单（与 dashboard、素材中心等先例同机制），菜单名与页签标题不受影响；.kh-history 高度公式由 calc(100dvh - 156px) 改为 calc(100dvh - 116px)，省出的 40px 并入会话框高度，一屏多看约一行消息。
+- 同类 sweep：标题行由框架统一渲染，隐藏名单为唯一判定处，无其它页面同需处理。
+
 ## 2026-12-27 H5 构建红修复（shared/memberServices 纳入 Taro compile.include）【我方新增】
 
 - a2059b59 新增 shared/memberServices.ts 供 admin 与 H5 共用我的服务口径，H5 myService/myServiceV2 引用它；但 uniapp-react/config/index.ts 的 mini/h5 compile.include 只枚举既有 shared 子目录、未含该文件，源码根外的 TS 未经 Babel 转译，frontend-pr-checks 的 Build H5 与 build-h5 均红（typecheck 与 admin 绿），H5 未能部署。

@@ -2,7 +2,7 @@
   container: history / inline-size;
   display: flex;
   flex-direction: column;
-  height: max(510px, calc(100dvh - 156px));
+  height: max(510px, calc(100dvh - 116px));
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
