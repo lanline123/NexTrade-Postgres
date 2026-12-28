@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Avatar, Banner, Button, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { apiGet, apiPost } from '../api';
+import { Avatar, Banner, Button, Input, Modal, Popconfirm, Select, Space, Table, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
 import { confirmDelete } from '../framework/confirm';
-import ListPage from '../framework/ListPage';
+import { ListPager } from '../framework/ListControls';
+import { Crown, Eye, EyeOff, KeyRound, Mail, Plus, Search, ShieldCheck, Smartphone, Trash2, Users } from 'lucide-react';
+import accountArt from './account-security.svg';
+import './AccountManage.css';
 import TwoFactorPanel from './TwoFactorPanel';
 import { useSearchTab } from '../search/navigation';
-import type { ColumnConfig } from '../framework/types';
 
 const { Text } = Typography;
 
@@ -26,7 +28,7 @@ export default function AccountManage() {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState('accounts');
-  useSearchTab(setTab, ['accounts', 'apiToken']);
+  useSearchTab(setTab, ['accounts', 'apiToken', 'twoFactor']);
   const [editing, setEditing] = useState<AccountRow | null>(null);
   const [editValues, setEditValues] = useState({ username: '', mobile: '', email: '' });
   const [passwordRow, setPasswordRow] = useState<AccountRow | null>(null);
@@ -34,34 +36,70 @@ export default function AccountManage() {
   const [pwdConfirm, setPwdConfirm] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const columns: ColumnConfig<AccountRow>[] = [
-    {
-      title: '账号名称',
-      dataIndex: 'username',
-      width: 220,
-      render: (value: string, record) => (
-        <Space>
-          <Avatar src={record.avatar} size="small">
-            {(value || 'A').slice(0, 1)}
-          </Avatar>
-          <span>{value}</span>
-        </Space>
-      ),
-    },
-    { title: '手机', dataIndex: 'mobile', width: 170, render: (value: string) => value || '-' },
-    { title: '邮箱', dataIndex: 'email', render: (value: string) => value || '-' },
-    { title: '添加时间', dataIndex: 'addTime', width: 180, render: (value: string) => value || '-' },
-    { title: '门店数', dataIndex: 'storeCount', width: 90, render: (value: number) => value || 0 },
-    { title: '供应商数', dataIndex: 'vendorCount', width: 100, render: (value: number) => value || 0 },
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState({ keyword: '', page: 1, size: 10 });
+  const [reveal, setReveal] = useState(false);
+  const [rows, setRows] = useState<AccountRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const keyword = search.trim();
+    const timer = window.setTimeout(() => {
+      setQuery(current => current.keyword === keyword ? current : { ...current, page: 1, keyword });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (isDemo()) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    apiGet<{ records: AccountRow[]; total: number }>('/admin/adminAccount/pageAdminUser', query)
+      .then(result => {
+        if (!active) return;
+        const lastPage = Math.max(1, Math.ceil(result.total / query.size));
+        if (query.page > lastPage) {
+          setQuery({ ...query, page: lastPage });
+          return;
+        }
+        setRows(result.records ?? []);
+        setTotal(result.total);
+      })
+      .catch(reason => {
+        if (!active) return;
+        setRows([]);
+        setTotal(0);
+        setError(reason instanceof Error ? reason.message : '');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [query, reloadKey]);
+
+  const tabs = [
+    { key: 'accounts', label: t('账号列表'), icon: Users },
+    { key: 'apiToken', label: t('API Token'), icon: KeyRound },
+    { key: 'twoFactor', label: t('两步验证'), icon: ShieldCheck },
   ];
 
+
   const saveAccount = async () => {
-    if (!editing) return;
+    if (!editing || saving) return;
+    if (!editValues.username.trim()) {
+      Toast.warning({ content: t('请输入账号名称') });
+      return;
+    }
     setSaving(true);
     try {
       await apiPost('/admin/adminAccount/updateMainAccount', {
         adminId: editing.adminId,
         ...editValues,
+        username: editValues.username.trim(),
       });
       Toast.success({ content: t('账号已更新') });
       setEditing(null);
@@ -74,7 +112,7 @@ export default function AccountManage() {
   };
 
   const savePassword = async () => {
-    if (!passwordRow) return;
+    if (!passwordRow || saving) return;
     if (!password) {
       Toast.warning({ content: t('请输入新密码') });
       return;
@@ -102,6 +140,7 @@ export default function AccountManage() {
   };
 
   const removeAccount = (record: AccountRow) => {
+    if (Number(record.isAdmin) === 1) return;
     confirmDelete({
       title: t('删除账号'),
       content: t('确定删除账号「{name}」？', { name: record.username }),
@@ -119,83 +158,106 @@ export default function AccountManage() {
 
   return (
     <>
-      <Tabs
-        type="line"
-        activeKey={tab}
-        onChange={(key) => setTab(String(key))}
-        tabList={[
-          { itemKey: 'accounts', tab: t('账号管理') },
-          { itemKey: 'apiToken', tab: t('API Token') },
-          { itemKey: 'twoFactor', tab: t('两步验证') },
-        ]}
-        style={{ marginBottom: 12 }}
-      >
-        <Tabs.TabPane itemKey="accounts" tab={t('账号管理')}>
-          <ListPage<AccountRow>
-            key={reloadKey}
-            api="/admin/adminAccount/pageAdminUser"
-            rowKey="adminId"
-            pageSize={10}
-            actionWidth={280}
-            filters={[
-              {
-                field: 'keyword',
-                label: '账号',
-                type: 'input',
-                placeholder: '输入账号名称',
-                width: 260,
-              },
-            ]}
-            columns={columns}
-            rowActions={(record) => (
-              <Space spacing={2}>
-                <Button
-                  theme="borderless"
-                  size="small"
-                  onClick={() => {
-                    setEditing(record);
-                    setEditValues({
-                      username: record.username || '',
-                      mobile: record.mobile || '',
-                      email: record.email || '',
-                    });
-                  }}
-                >
-                  {t('修改账号')}
-                </Button>
-                <Button
-                  theme="borderless"
-                  size="small"
-                  onClick={() => {
-                    setPasswordRow(record);
-                    setPassword('');
-                    setPwdConfirm('');
-                  }}
-                >
-                  {t('修改密码')}
-                </Button>
-                {record.isAdmin !== 1 && (
-                  <Button theme="borderless" type="danger" size="small" onClick={() => removeAccount(record)}>
-                    {t('删除')}
-                  </Button>
-                )}
-              </Space>
-            )}
-          />
-        </Tabs.TabPane>
-        <Tabs.TabPane itemKey="apiToken" tab={t('API Token')}>
-          <ApiTokenPanel />
-        </Tabs.TabPane>
-        <Tabs.TabPane itemKey="twoFactor" tab={t('两步验证')}>
-          <TwoFactorPanel />
-        </Tabs.TabPane>
-      </Tabs>
+      <div className="am-page">
+        <header className="am-hero">
+          <h1>{t('账号管理')}</h1>
+          <p>{t('维护平台账号信息，管理接口访问与登录安全。')}</p>
+          <img src={accountArt} alt="" />
+        </header>
+        <div className="am-tabs">
+          {tabs.map(({ key, label, icon: Icon }) => (
+            <button type="button" key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
+              <Icon size={17} />{label}
+            </button>
+          ))}
+        </div>
+        {tab === 'accounts' && (
+          <section>
+            <div className="am-tools">
+              <strong>{query.keyword ? t('搜索结果') : t('全部账号')} <span>{total}</span></strong>
+              <Input prefix={<Search size={17} />} showClear value={search} onChange={setSearch}
+                aria-label={t('搜索账号名称或手机号')} placeholder={t('搜索账号名称或手机号')} />
+              <button type="button" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>
+                {reveal ? <EyeOff size={16} /> : <Eye size={16} />}
+                {reveal ? t('隐藏手机号') : t('显示手机号')}
+              </button>
+            </div>
+            <Spin spinning={loading}>
+              <div className="am-row am-head">
+                <span>{t('账号名称')}</span><span>{t('联系方式')}</span>
+                <span>{t('门店数')}</span><span>{t('供应商数')}</span>
+                <span>{t('添加时间')}</span><span>{t('操作')}</span>
+              </div>
+              {rows.map(record => {
+                const { adminId, username, mobile, email, avatar, addTime } = record;
+                const main = Number(record.isAdmin) === 1;
+                const [date, time] = (addTime || '—').split(' ');
+                const masked = mobile && mobile.length > 7 ? mobile.slice(0, 3) + ' **** ' + mobile.slice(-4) : '****';
+                return (
+                  <div className="am-row" key={adminId}>
+                    <div className="am-person">
+                      <Avatar src={avatar || undefined} size="small" className={main ? 'am-owner' : ''}>
+                        {(username || 'A').slice(0, 1)}
+                      </Avatar>
+                      <div>
+                        <div className="am-name">
+                          <strong title={username}>{username}</strong>
+                          {main && <span><Crown size={13} />{t('主账号')}</span>}
+                        </div>
+                        <small>ID {adminId}</small>
+                      </div>
+                    </div>
+                    <div className="am-contact">
+                      <div><Smartphone size={14} />{mobile ? (reveal ? mobile : masked) : '—'}</div>
+                      <div><Mail size={14} /><small title={email}>{email || t('未填写')}</small></div>
+                    </div>
+                    <div><span>{t('门店数')} </span>{record.storeCount ?? 0}</div>
+                    <div><span>{t('供应商数')} </span>{record.vendorCount ?? 0}</div>
+                    <div className="am-date">{date} <small>{time}</small></div>
+                    <div className="am-actions">
+                      <button type="button" onClick={() => {
+                        setEditing(record);
+                        setEditValues({ username: username || '', mobile: mobile || '', email: email || '' });
+                      }}>{t('修改账号')}</button>
+                      <button type="button" onClick={() => {
+                        setPasswordRow(record);
+                        setPassword('');
+                        setPwdConfirm('');
+                      }}>{t('修改密码')}</button>
+                      {!main && (
+                        <button type="button" className="am-delete" title={t('删除账号')}
+                          aria-label={t('删除账号')} onClick={() => removeAccount(record)}>
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {!loading && !rows.length && (
+                <div className="am-empty" role="status">
+                  {error !== null ? error || t('加载失败') : (query.keyword ? t('未找到匹配的账号') : t('暂无账号'))}
+                  {error !== null ? <Button onClick={() => setReloadKey(key => key + 1)}>{t('重试')}</Button>
+                    : query.keyword && <Button onClick={() => setSearch('')}>{t('清空搜索')}</Button>}
+                </div>
+              )}
+            </Spin>
+            <ListPager total={total} page={query.page} pageSize={query.size}
+              onChange={page => setQuery({ ...query, page })}
+              onSizeChange={size => setQuery({ ...query, size, page: 1 })} />
+          </section>
+        )}
+        {tab === 'apiToken' && <ApiTokenPanel />}
+        {tab === 'twoFactor' && <div className="am-security"><TwoFactorPanel /></div>}
+      </div>
+
 
       <Modal
         title={t('修改账号信息')}
         visible={Boolean(editing)}
         onCancel={() => setEditing(null)}
-        width={520}
+        className="am-dialog"
+        width="min(460px, 94vw)"
         footer={
           <Space>
             <Button onClick={() => setEditing(null)}>{t('取消')}</Button>
@@ -219,7 +281,8 @@ export default function AccountManage() {
         title={t('修改密码：{name}', { name: passwordRow?.username || '' })}
         visible={Boolean(passwordRow)}
         onCancel={() => setPasswordRow(null)}
-        width={520}
+        className="am-dialog"
+        width="min(460px, 94vw)"
         footer={
           <Space>
             <Button onClick={() => setPasswordRow(null)}>{t('取消')}</Button>
@@ -231,9 +294,9 @@ export default function AccountManage() {
       >
         <div className="account-form">
           <label>{t('新密码')}</label>
-          <Input mode="password" value={password} onChange={setPassword} />
+          <Input mode="password" autoComplete="new-password" value={password} onChange={setPassword} />
           <label>{t('确认密码')}</label>
-          <Input mode="password" value={pwdConfirm} onChange={setPwdConfirm} />
+          <Input mode="password" autoComplete="new-password" value={pwdConfirm} onChange={setPwdConfirm} />
           <Text type="tertiary" size="small">
             {t('修改密码会影响该账号登录后台的所有角色账号。')}
           </Text>
@@ -331,8 +394,10 @@ function ApiTokenPanel() {
   };
 
   return (
-    <div>
-      <Button theme="solid" type="primary" onClick={() => {
+    <div className="am-tokens">
+      <div className="am-tools">
+        <strong>{t('API Token')}</strong>
+        <Button icon={<Plus size={16} />} theme="solid" type="primary" onClick={() => {
         setName('');
         setExpiresInDays(30);
         setGenerated('');
@@ -340,19 +405,21 @@ function ApiTokenPanel() {
       }}>
         {t('生成 Token')}
       </Button>
+      </div>
       <Table<ApiTokenRow>
-        style={{ marginTop: 12 }}
+        scroll={{ x: 940 }}
         loading={loading}
         dataSource={rows}
         rowKey="id"
         pagination={false}
         columns={[
           {
-            title: 'Token',
+            title: t('名称'),
             dataIndex: 'tokenPrefix',
-            render: (value: string) => <code>{value}************************</code>,
+            render: (value: string, row: ApiTokenRow) => (
+              <div className="am-token-name"><strong>{row.name || '—'}</strong><code>{value}…</code></div>
+            ),
           },
-          { title: t('名称'), dataIndex: 'name' },
           {
             title: t('创建时间'),
             dataIndex: 'createdAt',
@@ -403,7 +470,8 @@ function ApiTokenPanel() {
         title={t('生成 API Token')}
         visible={generateOpen}
         onCancel={() => setGenerateOpen(false)}
-        width={520}
+        className="am-dialog"
+        width="min(460px, 94vw)"
         footer={
           generated ? (
             <Button theme="solid" type="primary" onClick={() => setGenerateOpen(false)}>
@@ -442,7 +510,7 @@ function ApiTokenPanel() {
             <Input value={name} onChange={setName} maxLength={50} placeholder={t('请输入 Token 用途备注')} />
             <label>{t('有效期')}</label>
             <Select
-              value={expiresInDays ?? undefined}
+              value={expiresInDays ?? 0}
               optionList={[
                 { label: t('7 天'), value: 7 },
                 { label: t('30 天'), value: 30 },

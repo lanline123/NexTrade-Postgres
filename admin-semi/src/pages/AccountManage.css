@@ -1,0 +1,130 @@
+.am-page {
+  --am-blue: var(--primary, #315ff4);
+  --am-line: var(--semi-color-border);
+  --am-muted: var(--semi-color-text-2);
+  container-type: inline-size;
+  min-width: 0;
+  background: var(--semi-color-bg-1);
+  color: var(--semi-color-text-0);
+  border-radius: 16px;
+  box-shadow: 0 4px 24px #263d7709;
+  overflow: hidden;
+}
+.am-hero {
+  position: relative;
+  padding: 23px 26px;
+  background: linear-gradient(113deg, #f8faff, #edf4ff 50%, #dceaff);
+  color: #182743;
+}
+.am-hero h1 { margin: 0; font-size: 24px; line-height: 1.4; }
+.am-hero p { color: #607494; margin: 5px 0 0; font-size: 13px; max-width: 60%; }
+.am-hero img { position: absolute; inset: 0 0 0 auto; height: 100%; max-width: 40%; }
+body[theme-mode=dark] .am-hero { background: linear-gradient(110deg,#172336,#23395e); color: white; }
+body[theme-mode=dark] .am-hero p { color: #b9c9df; }
+.am-tabs, .am-tools, .am-person, .am-name, .am-contact > div, .am-actions,
+.am-tabs button, .am-actions button, .am-tools > button:not(.semi-button), .am-name span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.am-tabs { padding: 0 22px; gap: 32px; border-bottom: 1px solid var(--am-line); }
+.am-tabs button, .am-actions button, .am-tools > button:not(.semi-button) {
+  background: transparent;
+  color: var(--am-muted);
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  border-radius: 8px;
+  padding: 0 7px;
+  height: 34px;
+  transition: color .16s, background .16s;
+}
+.am-tabs button { height: 56px; border-bottom: 2px solid transparent; border-radius: 0; padding: 0 2px; }
+.am-tabs button:hover, .am-tabs button[aria-pressed=true] { color: var(--am-blue); }
+.am-tabs button[aria-pressed=true] { border-color: currentColor; font-weight: 600; }
+.am-tools { padding: 17px 22px; gap: 12px; }
+.am-tools strong { font-size: 16px; margin-inline-end: auto; }
+.am-tools strong span, .am-name span {
+  color: var(--am-blue);
+  background: var(--semi-color-primary-light-default);
+  font-size: 12px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  gap: 4px;
+  flex: none;
+}
+.am-tools .semi-input-wrapper { width: min(305px, 45%); border-radius: 9px; height: 38px; }
+.am-tools > button:not(.semi-button) {
+  height: 38px;
+  border: 1px solid var(--am-line);
+  color: var(--semi-color-text-1);
+  padding: 0 12px;
+  font-size: 13px;
+}
+.am-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 9% 10% 14% minmax(178px, 18%);
+  align-items: center;
+  min-height: 68px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--am-line);
+  color: var(--semi-color-text-1);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transition: background .16s;
+}
+.am-row:hover, .am-head { background: var(--semi-color-fill-0); }
+.am-head { min-height: 41px; color: var(--am-muted); }
+.am-row > :is(:nth-child(3), :nth-child(4)), .am-head > :last-child { text-align: center; }
+.am-row > div:is(:nth-child(3), :nth-child(4)) span { display: none; }
+.am-person, .am-person > div, .am-contact, .am-contact div { min-width: 0; }
+.am-person { gap: 11px; padding-inline-end: 8px; }
+.am-person .semi-avatar { width: 38px; height: 38px; flex: none; font-weight: 600; color: #375fe0; background: #edf2ff; }
+.am-row:nth-child(4n+3) .semi-avatar { background: #f4edff; color: #8253c6; }
+.am-row:nth-child(4n) .semi-avatar { background: #e1f7f2; color: #0a806f; }
+.am-row:nth-child(4n+1) .semi-avatar { background: #fff3df; color: #bf681b; }
+.am-page .am-row .am-owner { color: white; background: var(--am-blue); }
+.am-name strong, .am-contact small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.am-name strong { color: var(--semi-color-text-0); font-size: 14px; }
+.am-name span { font-size: 11px; padding: 2px 5px; }
+.am-row small { font-size: 12px; color: var(--am-muted); line-height: 22px; }
+.am-contact svg { color: var(--am-muted); flex: none; }
+.am-date small { display: block; }
+.am-actions { gap: 0; justify-content: center; }
+.am-actions button { color: var(--am-blue); height: auto; min-height: 34px; }
+.am-actions button:hover, .am-tools > button:not(.semi-button):hover { background: var(--semi-color-primary-light-default); }
+.am-actions .am-delete { color: var(--am-muted); }
+.am-actions .am-delete:hover { background: var(--semi-color-danger-light-default); color: var(--semi-color-danger); }
+.am-empty { display: grid; justify-items: center; padding: 58px 12px; gap: 12px; color: var(--am-muted); }
+.am-page .list-pager { padding: 16px 22px; flex-wrap: wrap; }
+.am-dialog .semi-modal-content { border-radius: 18px; }
+.am-dialog .account-form .semi-input-wrapper { height: 40px; border-radius: 9px; }
+.am-token-name { display: grid; gap: 5px; overflow-wrap: anywhere; }
+.am-token-name code { color: var(--am-muted); }
+.am-security { padding: 22px; }
+.am-security > div > div:not(.semi-banner) { padding-block: 14px; border-bottom: 1px solid var(--am-line); }
+.am-security .semi-space { flex-wrap: wrap; }
+@container (max-width: 860px) {
+  .am-hero { padding: 18px; }
+  .am-hero h1 { font-size: 21px; }
+  .am-hero p, .am-head, .am-tools:has(.semi-input-wrapper) strong { display: none; }
+  .am-hero img { max-width: 62%; object-fit: contain; object-position: right; }
+  .am-tabs { gap: 12px; padding: 0 14px; justify-content: space-between; overflow-x: auto; }
+  .am-tabs button { font-size: 13px; gap: 4px; height: 50px; flex: none; }
+  .am-tools, .am-page .list-pager, .am-security { padding: 14px; gap: 8px; }
+  .am-tools .semi-input-wrapper { min-width: 0; flex: 1; }
+  .am-tools > button:not(.semi-button) { padding: 0 8px; }
+  .am-row:not(.am-head) { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; border-bottom: 5px solid var(--semi-color-fill-0); }
+  .am-person, .am-contact, .am-actions { width: 100%; }
+  .am-contact { display: flex; gap: 0 12px; flex-wrap: wrap; }
+  .am-row > div:is(:nth-child(3), :nth-child(4)) span { display: inline; color: var(--am-muted); }
+  .am-date { margin-inline-start: auto; }
+  .am-date small { display: inline; }
+  .am-actions { border-top: 1px solid var(--am-line); padding-top: 6px; }
+  .am-actions button:first-child { margin-inline-end: auto; }
+}
+@container (max-width: 365px) {
+  .am-tabs button svg { display: none; }
+  .am-tabs { padding: 0 9px; gap: 6px; }
+}
+.am-tools .semi-input-prefix { padding-inline: 10px 6px; color: var(--am-muted); }
