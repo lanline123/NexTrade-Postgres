@@ -27,6 +27,7 @@ pub mod policy;
 pub mod knowledge;
 pub mod multimodal;
 pub mod reception;
+pub mod records;
 pub mod session;
 pub mod unmatched;
 pub mod shop_data;

@@ -109,6 +109,7 @@ OVERRIDES = [
     ("PREFIX", "/adminapi/o2o/intraCityDelivery/platformConfig/saveConfig", ["configManage"]),
     ("PREFIX", "/adminapi/o2o/intraCityDelivery/platformConfig/getConfig", ["config"]),
     # IM / AI 客服（根级路由，FIX1 起挂权限中间件）
+    ("PREFIX", "/im/aiKefu/record/", ["aiReceptionRecord", "kefuManage"]),
     ("PREFIX", "/im/aiKefu/knowledge", ["kefuManage", "kefuSystemSetting"]),
     ("PREFIX", "/im/aiKefu", ["kefuWorkbench", "kefuManage"]),
     ("PREFIX", "/im/conversation/message/translate", ["kefuWorkbench", "kefuManage"]),
