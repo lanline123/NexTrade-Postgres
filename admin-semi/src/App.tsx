@@ -136,7 +136,7 @@ const loadProfitSharing = () => import('./pages/FinanceMoreLists').then((m) => (
 const ProfitSharing = lazy(loadProfitSharing);
 const loadStatementDownload = () => import('./pages/FinanceMoreLists').then((m) => ({ default: m.StatementDownload }));
 const StatementDownload = lazy(loadStatementDownload);
-const loadPosWorkbench = () => import('./pages/PosPages').then((m) => ({ default: m.PosWorkbench }));
+const loadPosWorkbench = () => import('./pages/PosWorkbench');
 const PosWorkbench = lazy(loadPosWorkbench);
 const loadCashierDevices = () => import('./pages/PosPages').then((m) => ({ default: m.CashierDevices }));
 const CashierDevices = lazy(loadCashierDevices);
@@ -2126,7 +2126,7 @@ export default function App() {
       {page === 'subMerchantManage' && <SubMerchants />}
       {page === 'profitSharingSettlementManage' && <ProfitSharing />}
       {page === 'statementDownload' && <StatementDownload />}
-      {page === 'pos0' && <PosWorkbench />}
+      {page === 'pos0' && <PosWorkbench onNavigate={changePage} />}
       {page === 'posCashierDeviceList' && <CashierDevices />}
       {page === 'posReceiptPrint' && <ReceiptPrintersPage />}
       {page === 'posCashierList' && <PosCashierList />}

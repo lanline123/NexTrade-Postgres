@@ -1,99 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Avatar, Button, Card, Pagination, Space, Switch, Table, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { apiGet, apiPost, getToken } from '../api';
+import { Avatar, Button, Card, Pagination, Space, Table, Tag, Toast } from '@douyinfe/semi-ui';
+import { apiGet, apiPost } from '../api';
 import ListPage from '../framework/ListPage';
 import type { ColumnConfig } from '../framework/types';
 import { useI18n } from '../i18n';
 import PrintOnlineStatusCell from './PrintOnlineStatusCell';
-
-const { Text } = Typography;
-
-interface PosStats {
-  orderCount?: number;
-  totalAmount?: number | string;
-  today?: boolean;
-}
-
-export function PosWorkbench() {
-  const { t } = useI18n();
-  const [stats, setStats] = useState<PosStats>({});
-
-  const openPos = async () => {
-    const token = getToken();
-    let payload: Record<string, unknown> = {};
-    try {
-      const raw = token.split('.')[1] || '';
-      payload = JSON.parse(atob(raw.replace(/-/g, '+').replace(/_/g, '/')));
-    } catch {
-      payload = {};
-    }
-    const adminType = String(payload.typ || 'admin');
-    const shopId = payload.shop_id ?? null;
-    if (!token) {
-      Toast.warning({ content: t('请先登录后台') });
-      return;
-    }
-    localStorage.setItem('accessToken', token);
-    localStorage.setItem('adminType', adminType);
-    if (shopId !== null && shopId !== undefined) {
-      localStorage.setItem('shopId', String(shopId));
-    }
-    let resolvedShopId = shopId;
-    if (!resolvedShopId) {
-      try {
-        const shopResult = await apiGet<any>('/merchant/shop/myShop', { sortField: 'lastLoginTime' });
-        resolvedShopId = shopResult?.shop?.list?.[0]?.shopId || null;
-      } catch {
-        resolvedShopId = null;
-      }
-    }
-    if (adminType !== 'admin' && !resolvedShopId) {
-      Toast.warning({ content: t('请先选择门店后再进入收银台') });
-      return;
-    }
-    if (resolvedShopId) localStorage.setItem('shopId', String(resolvedShopId));
-    window.open('/pos/?fromMenu=1', '_blank', 'noopener');
-  };
-
-  useEffect(() => {
-    apiGet<PosStats>('/pos/posSwitch/posStatistics')
-      .then((result) => setStats(result || {}))
-      .catch(() => undefined);
-  }, []);
-
-  return (
-    <div className="pos-workbench">
-      <div className="pos-workbench-hero">
-        <div>
-          <div className="pos-workbench-eyebrow">{t('POS · 门店收银')}</div>
-          <h2>{t('收银工作台')}</h2>
-          <Text type="tertiary">{t('进入 POS 完成开单、收款、挂单与交接班。')}</Text>
-        </div>
-        <Button theme="solid" type="primary" size="large" onClick={openPos}>
-          {t('进入收银台')}
-        </Button>
-      </div>
-      <div className="pos-stat-grid">
-        <Card className="pos-stat-card">
-          <span>{t('今日订单')}</span>
-          <b>{stats.orderCount ?? 0}</b>
-        </Card>
-        <Card className="pos-stat-card">
-          <span>{t('今日金额')}</span>
-          <b>¥ {stats.totalAmount ?? '0.00'}</b>
-        </Card>
-        <Card className="pos-stat-card">
-          <span>{t('收银状态')}</span>
-          <b>{stats.today ? t('营业中') : t('未开始')}</b>
-        </Card>
-      </div>
-      <Card className="pos-workbench-tip">
-        <b>{t('收银工作台由 POS 应用承载')}</b>
-        <p>{t('商品、购物车、桌台、挂单、结算等高频操作请进入 POS 应用完成；后台仅保留收银配置和基础资料。')}</p>
-      </Card>
-    </div>
-  );
-}
 
 interface DeviceRow {
   id: number;
