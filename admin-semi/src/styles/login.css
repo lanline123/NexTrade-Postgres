@@ -23,14 +23,14 @@
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-.nt-access::before {
-  content: "";
+.nt-login-particles {
   position: absolute;
   z-index: -1;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--accent);
   pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 17%, transparent) .85px, transparent 1px) center / 22px 22px;
-  mask-image: radial-gradient(ellipse 75% 66% at 50% 53%, #000, transparent);
 }
 .nt-access :where(button, input, select) { font: inherit; }
 .nt-access :where(button, a, select, input[type="checkbox"]) { cursor: pointer; }
@@ -175,7 +175,7 @@
 }
 @media (max-width: 520px) {
   .nt-access { background: linear-gradient(var(--wash), #fff 42%); }
-  .nt-access::before { display: none; }
+  .nt-login-particles { mask-image: linear-gradient(transparent 5%, #0009 12%, transparent 21%, transparent 79%, #0009 88%, transparent 95%); }
   .nt-access-top { padding: 20px 18px; }
   .nt-brand strong { font-size: 20px; }
   .nt-brand svg { width: 28px; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import CommerceMark from './CommerceMark';
+import LoginParticles from './LoginParticles';
 import OrganizationPicker from './OrganizationPicker';
 import { translatedLocales } from '../i18n/config';
 import { IconArrowLeft, IconChevronDown, IconGlobe, IconEyeClosed, IconEyeOpened, IconLock, IconPhone, IconUser } from '@douyinfe/semi-icons';
@@ -221,6 +222,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <div className={step === 'org' ? 'nt-access nt-access-org' : 'nt-access'} lang={locale}>
+      {step !== 'org' && <LoginParticles />}
       <header className="nt-access-top">
         <div className="nt-brand" dir="ltr">
           {brandImage ? step !== 'login' && brandImage : (
