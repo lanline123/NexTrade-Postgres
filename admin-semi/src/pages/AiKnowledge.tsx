@@ -1,353 +1,133 @@
-/**
-* AI 客服知识库管理（AI2，）。
-*
-* 后端契约（root/im/ai_knowledge）：
-* - GET /im/aiKefu/knowledge/list?page&size&keyword&groupId&status
-* - POST /im/aiKefu/knowledge/save | updateStatus | del
-* - GET /im/aiKefu/knowledge/group/list；POST group/save | group/del
-* - POST /im/aiKefu/knowledge/import（xlsx）| importText（粘贴 TSV）
-* - GET /im/aiKefu/knowledge/importTemplate
-*
-* 作用域：平台账号管平台级条目；店铺账号管本店条目，平台条目只读展示
-* （editable=false，编辑/删除/启停按钮不出现）。
-*/
-import { useCallback, useEffect, useState} from 'react';
-import { Button, Input, Modal, Popconfirm, Space, Tag, TextArea, Toast, Typography} from '@douyinfe/semi-ui';
+import { useEffect, useState } from 'react';
+import { Button, Switch, Toast } from '@douyinfe/semi-ui';
+import { FolderCog, LockKeyhole, Plus, Upload } from 'lucide-react';
 import ListPage from '../framework/ListPage';
-import type { ColumnConfig} from '../framework/types';
-import { apiDownload, apiGet, apiPost, apiUpload} from '../api';
-import { useI18n} from '../i18n';
+import { StatusBadge, StatusFilter } from '../framework/ListControls';
+import { confirmDelete } from '../framework/confirm';
+import { apiGet, apiPost } from '../api';
+import { useI18n } from '../i18n';
 import AiUnmatchedPanel from './AiUnmatchedPanel';
-import { ShopDataCard} from './AiShopDataTrial';
-
-const { Text} = Typography;
-
-interface KnowledgeRow {
-id: number;
-shopId: number;
-groupId: number;
-groupName: string;
-question: string;
-similarQuestions: string[];
-answer: string;
-sendMode: string;
-status: number;
-hitCount30d: number;
-editable: boolean;
-}
-
-interface GroupRow {
-id: number;
-shopId: number;
-name: string;
-entryCount: number;
-editable: boolean;
-}
-
-interface ImportResult {
-created: number;
-updated: number;
-createdGroups: string[];
-failed: Array<{ row: number; reason: string}>;
-}
+import { ShopDataCard } from './AiShopDataTrial';
+import { KnowledgeEditor, GroupManager, KnowledgeImport, type GroupRow, type KnowledgeRow } from './AiKnowledgeTools';
+import './aiKnowledge.css';
 
 export default function AiKnowledge() {
-const { t} = useI18n();
-const [groups, setGroups] = useState<GroupRow[]>([]);
-const [reloadKey, setReloadKey] = useState(0);
-const [importOpen, setImportOpen] = useState(false);
-const [pasteText, setPasteText] = useState('');
-const [groupOpen, setGroupOpen] = useState(false);
-const [newGroupName, setNewGroupName] = useState('');
-const [editRequest, setEditRequest] = useState<KnowledgeRow | null>(null);
+  const { t } = useI18n();
+  const [tab, setTab] = useState('library');
+  const [groups, setGroups] = useState<GroupRow[]>([]);
+  const [groupError, setGroupError] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [pending, setPending] = useState<number>();
+  const [panel, setPanel] = useState<'groups' | 'import' | 'new' | KnowledgeRow | null>(null);
+  const [switching, setSwitching] = useState<number[]>([]);
+  const refresh = () => setVersion(v => v + 1);
+  const close = () => setPanel(null);
 
-const loadGroups = useCallback(async () => {
-try {
-setGroups(await apiGet<GroupRow[]>('/im/aiKefu/knowledge/group/list'));
-} catch {
-setGroups([]);
-}
-}, []);
+  useEffect(() => {
+    let active = true;
+    apiGet<GroupRow[]>('/im/aiKefu/knowledge/group/list').then(rows => {
+      if (active) { setGroups(rows); setGroupError(false); }
+    }).catch(() => { if (active) setGroupError(true); });
+    return () => { active = false; };
+  }, [version]);
 
-useEffect(() => {
-void loadGroups();
-}, [loadGroups, reloadKey]);
+  useEffect(() => {
+    if (tab !== 'library') return;
+    let active = true;
+    apiGet<{ pending: number }>('/im/aiKefu/unmatched/count')
+      .then(data => { if (active) setPending(data.pending); })
+      .catch(() => { if (active) setPending(undefined); });
+    return () => { active = false; };
+  }, [tab]);
 
-const refresh = () => setReloadKey((k) => k + 1);
+  async function toggle(row: KnowledgeRow, enabled: boolean) {
+    setSwitching(ids => [...ids, row.id]);
+    try {
+      await apiPost('/im/aiKefu/knowledge/updateStatus', { id: row.id, status: Number(enabled) });
+      refresh();
+      Toast.success(t(enabled ? '已启用条目' : '已停用条目'));
+    } catch (error) {
+      Toast.error(error instanceof Error ? error.message : t('操作失败'));
+    } finally {
+      setSwitching(ids => ids.filter(id => id !== row.id));
+    }
+  }
 
-const showImportResult = (r: ImportResult) => {
-const failText = r.failed.length
-? `，失败 ${r.failed.length} 行（${r.failed.slice(0, 3).map((f) => `第${f.row}行：${f.reason}`).join('；')}）`
-: '';
-Toast.success({
-content: `导入完成：新建 ${r.created}、更新 ${r.updated}${failText}`,
-});
-setImportOpen(false);
-refresh();
-};
+  function remove(row: KnowledgeRow) {
+    confirmDelete({
+      title: t('删除知识条目？'), content: row.question, okText: t('删除'),
+      onOk: async () => {
+        try {
+          await apiPost('/im/aiKefu/knowledge/del', { id: row.id });
+          refresh();
+          Toast.success(t('删除成功'));
+        } catch (e) { Toast.error(e instanceof Error ? e.message : t('删除失败')); }
+      },
+    });
+  }
 
-const onUpload = async (file: File) => {
-try {
-showImportResult(await apiUpload<ImportResult>('/im/aiKefu/knowledge/import', file));
-} catch (e) {
-Toast.error({ content: e instanceof Error? e.message: t('导入失败')});
-}
-};
-
-const onPasteImport = async () => {
-try {
-showImportResult(
-await apiPost<ImportResult>('/im/aiKefu/knowledge/importText', { text: pasteText}),
-);
-setPasteText('');
-} catch (e) {
-Toast.error({ content: e instanceof Error? e.message: t('导入失败')});
-}
-};
-
-const toggleStatus = async (row: KnowledgeRow) => {
-try {
-await apiPost('/im/aiKefu/knowledge/updateStatus', {
-id: row.id,
-status: row.status === 1? 0: 1,
-});
-refresh();
-} catch (e) {
-Toast.error({ content: e instanceof Error? e.message: t('操作失败')});
-}
-};
-
-const editableGroups = groups.filter((g) => g.editable);
-const groupOptions = [
-{ label: t('未分组'), value: 0},
-...editableGroups.map((g) => ({ label: g.name, value: g.id})),
-];
-
-const columns: ColumnConfig<KnowledgeRow>[] = [
-{
-title: t('问题'),
-dataIndex: 'question',
-render: (v: string, row) => (
-<Space>
-<Text ellipsis={{ showTooltip: true}} style={{ maxWidth: 320}}>{v}</Text>
-{row.shopId === 0 && <Tag color="blue">{t('平台')}</Tag>}
-{row.sendMode === 'verbatim' && <Tag color="orange">{t('原样发送')}</Tag>}
-</Space>
-),
-},
-{ title: t('分组'), dataIndex: 'groupName', width: 130},
-{
-title: t('答案'),
-dataIndex: 'answer',
-render: (v: string) => (
-<Text ellipsis={{ showTooltip: true}} style={{ maxWidth: 380}}>{v}</Text>
-),
-},
-{ title: t('近30天命中'), dataIndex: 'hitCount30d', width: 110},
-{
-title: t('状态'),
-dataIndex: 'status',
-width: 90,
-render: (v: number) => (v === 1? <Tag color="green">{t('启用')}</Tag>: <Tag>{t('停用')}</Tag>),
-},
-];
-
-return (
-<div>
-<ShopDataCard />
-<ListPage<KnowledgeRow>
-key={reloadKey}
-api="/im/aiKefu/knowledge/list"
-rowKey="id"
-actionWidth={190}
-filters={[
-{ field: 'keyword', label: t('关键词'), type: 'input', placeholder: t('问题或答案'), width: 260},
-{
-field: 'status',
-label: t('状态'),
-type: 'select',
-options: [
-{ label: t('启用'), value: 1},
-{ label: t('停用'), value: 0},
-],
-},
-]}
-columns={columns}
-toolbarExtra={
-<Space>
-<Button onClick={() => setGroupOpen(true)}>{t('分组管理')}</Button>
-<Button onClick={() => void apiDownload('/im/aiKefu/knowledge/importTemplate', {}, 'ai-knowledge-template.xlsx')}>
-{t('导入模板')}
-</Button>
-<Button onClick={() => setImportOpen(true)}>{t('批量导入')}</Button>
-</Space>
-}
-showEdit={false}
-editRequest={editRequest}
-onEditRequestHandled={() => setEditRequest(null)}
-rowActions={(row) =>
-row.editable ? (
-<Space spacing={2}>
-<Button theme="borderless" size="small" onClick={() => setEditRequest(row)}>{t('编辑')}</Button>
-<Button theme="borderless" size="small" onClick={() => void toggleStatus(row)}>
-{row.status === 1 ? t('停用') : t('启用')}
-</Button>
-<Popconfirm title={t('确定删除？')} okType="danger" onConfirm={async () => { await apiPost('/im/aiKefu/knowledge/del', { id: row.id }); refresh(); }}>
-<Button theme="borderless" type="danger" size="small">{t('删除')}</Button>
-</Popconfirm>
-</Space>
-) : (
-<Text type="tertiary">{t('平台条目')}</Text>
-)
-}
-drawer={{
-title: t('知识条目'),
-addText: t('新增条目'),
-width: 640,
-createApi: '/im/aiKefu/knowledge/save',
-updateApi: '/im/aiKefu/knowledge/save',
-idField: 'id',
-toPayload: (values) => ({
-id: values.id || 0,
-groupId: values.groupId || 0,
-question: values.question || '',
-similarQuestions: String(values.similarQuestions || '')
-.split(/[｜|、\n]/)
-.map((s: string) => s.trim())
-.filter(Boolean),
-answer: values.answer || '',
-sendMode: values.sendMode || 'rewrite',
-status: values.status === undefined? 1: values.status,
-}),
-sections: [
-{
-key: 'base',
-title: t('问答'),
-fields: [
-{ field: 'question', label: t('问题'), required: true, placeholder: t('买家常问的问题，100字内')},
-{
-field: 'similarQuestions',
-label: t('相似问法'),
-type: 'textarea',
-placeholder: t('用｜隔开，最多20条'),
-},
-{ field: 'answer', label: t('答案'), type: 'textarea', required: true},
-{ field: 'groupId', label: t('分组'), type: 'select', options: groupOptions, initValue: 0},
-{
-field: 'sendMode',
-label: t('发送方式'),
-type: 'radio',
-initValue: 'rewrite',
-options: [
-{ label: t('AI组织语言'), value: 'rewrite'},
-{ label: t('精确命中原样发送'), value: 'verbatim'},
-],
-},
-{
-field: 'status',
-label: t('状态'),
-type: 'radio',
-initValue: 1,
-options: [
-{ label: t('启用'), value: 1},
-{ label: t('停用'), value: 0},
-],
-},
-],
-},
-],
-}}
-/>
-
-<Modal
-title={t('批量导入知识条目')}
-visible={importOpen}
-onCancel={() => setImportOpen(false)}
-footer={null}
-width={640}
->
-<Space vertical align="start" style={{ width: '100%'}}>
-<Text type="tertiary">
-{t('Excel 列：问题、相似问法（用｜隔开）、答案、分组；同问题更新、分组不存在自动建，最多500行。')}
-</Text>
-<label>
-<input
-type="file"
-accept=".xlsx"
-style={{ display: 'none'}}
-onChange={(e) => {
-const f = e.target.files?.[0];
-if (f) void onUpload(f);
-e.target.value = '';
-}}
-/>
-<Button>{t('上传 Excel')}</Button>
-</label>
-<Text type="tertiary">{t('或粘贴文本：每行 问题⇥相似问法⇥答案⇥分组（Tab 分隔）')}</Text>
-<TextArea
-value={pasteText}
-onChange={setPasteText}
-rows={6}
-placeholder={'退货运费谁承担\t退货邮费\t非质量问题由买家承担\t售后'}
-/>
-<Button type="primary" disabled={!pasteText.trim()} onClick={() => void onPasteImport()}>
-{t('粘贴导入')}
-</Button>
-</Space>
-</Modal>
-
-<Modal
-title={t('分组管理')}
-visible={groupOpen}
-onCancel={() => setGroupOpen(false)}
-footer={null}
-width={520}
->
-<Space vertical align="start" style={{ width: '100%'}}>
-{groups.map((g) => (
-<Space key={g.id}>
-<Text>{g.name}</Text>
-<Text type="tertiary">{`${g.entryCount} ${t('条')}`}</Text>
-{g.shopId === 0 && <Tag color="blue">{t('平台')}</Tag>}
-{g.editable && (
-<Popconfirm
-title={t('删除分组？组内条目将回未分组')}
-onConfirm={async () => {
-await apiPost('/im/aiKefu/knowledge/group/del', { id: g.id});
-refresh();
-}}
->
-<Button theme="borderless" size="small" type="danger">{t('删除')}</Button>
-</Popconfirm>
-)}
-</Space>
-))}
-<Space>
-<Input
-value={newGroupName}
-onChange={setNewGroupName}
-placeholder={t('新分组名称')}
-style={{ width: 220}}
-/>
-<Button
-type="primary"
-disabled={!newGroupName.trim()}
-onClick={async () => {
-try {
-await apiPost('/im/aiKefu/knowledge/group/save', { id: 0, name: newGroupName});
-setNewGroupName('');
-refresh();
-} catch (e) {
-Toast.error({ content: e instanceof Error? e.message: t('操作失败')});
-}
-}}
->
-{t('新建分组')}
-</Button>
-</Space>
-</Space>
-</Modal>
-<AiUnmatchedPanel onSupplemented={refresh} />
-</div>
-);
+  return (
+    <div className="ak-page">
+      <header className="ak-header">
+        <StatusFilter label={t('知识库管理')} value={tab} onChange={setTab} options={[
+          { value: 'library', label: t('知识条目') },
+          { value: 'pending', label: t('待补充问题'), count: pending },
+          { value: 'shop', label: t('店铺资料') },
+        ]} />
+        {tab === 'library' && <div className="ak-actions">
+          <Button icon={<FolderCog size={16} />} onClick={() => setPanel('groups')}>{t('分组管理')}</Button>
+          <Button icon={<Upload size={16} />} onClick={() => setPanel('import')}>{t('批量导入')}</Button>
+          <Button theme="solid" icon={<Plus size={17} />} onClick={() => setPanel('new')}>{t('新增条目')}</Button>
+        </div>}
+      </header>
+      <div className="ak-library" hidden={tab !== 'library'}>
+        {groupError && <div role="alert" className="ak-error">{t('分组加载失败')}
+          <Button theme="borderless" onClick={refresh}>{t('重试')}</Button></div>}
+        <ListPage<KnowledgeRow> api="/im/aiKefu/knowledge/list" rowKey="id" reloadVersion={version}
+          actionWidth={134}
+          filters={[
+            { field: 'keyword', label: t('关键词'), type: 'input', placeholder: t('搜索问题或答案'), width: 260 },
+            { field: 'groupId', label: t('分组'), type: 'select', placeholder: t('全部分组'), width: 158,
+              options: [{ label: t('未分组'), value: 0 }, ...groups.map(g => ({
+                label: g.name + (g.editable ? '' : ' · ' + t('平台')), value: g.id,
+              }))] },
+            { field: 'status', label: t('状态'), type: 'select', placeholder: t('全部状态'), width: 120,
+              options: [{ label: t('启用'), value: 1 }, { label: t('停用'), value: 0 }] },
+          ]}
+          columns={[
+            { title: t('问题与答案'), dataIndex: 'question', render: (_, row) => (
+              <button type="button" className="ak-entry" onClick={() => setPanel(row)}>
+                <strong>{row.question}</strong>
+                <span>{row.answer}</span>
+                {row.similarQuestions.length > 0 && <small>{t('相似问法')} · {row.similarQuestions.length}</small>}
+              </button>
+            ) },
+            { title: t('分组'), dataIndex: 'groupName', width: 130,
+              render: name => <span className="ak-group-name" title={name}>{name || t('未分组')}</span> },
+            { title: t('发送方式'), dataIndex: 'sendMode', width: 126,
+              render: mode => <StatusBadge tone={mode === 'verbatim' ? 'neutral' : 'info'}>
+                {t(mode === 'verbatim' ? '原样发送' : 'AI 润色')}</StatusBadge> },
+            { title: t('近30天命中'), dataIndex: 'hitCount30d', width: 112,
+              render: count => <span className="ak-hits"><span className="ak-narrow">{t('近30天命中')} · </span>{Number(count || 0).toLocaleString()}</span> },
+            { title: t('状态'), dataIndex: 'status', width: 90,
+              render: (status, row) => row.editable
+                ? <Switch aria-label={t(status ? '停用' : '启用') + ' ' + row.question} checked={status === 1}
+                    loading={switching.includes(row.id)} onChange={next => void toggle(row, next)} />
+                : <StatusBadge tone={status ? 'positive' : 'neutral'}>{t(status ? '启用' : '停用')}</StatusBadge> },
+          ]}
+          rowActions={row => row.editable ? <>
+            <Button theme="borderless" size="small" onClick={() => setPanel(row)}>{t('编辑')}</Button>
+            <Button theme="borderless" size="small" type="danger" onClick={() => remove(row)}>{t('删除')}</Button>
+          </> : <Button theme="borderless" size="small" type="tertiary" icon={<LockKeyhole size={13} />}
+              onClick={() => setPanel(row)}>{t('平台只读')}</Button>}
+        />
+      </div>
+      {tab === 'pending' && <AiUnmatchedPanel groups={groups} onPending={setPending} onSupplemented={refresh} />}
+      {tab === 'shop' && <ShopDataCard />}
+      {panel === 'groups' && <GroupManager groups={groups} onChange={refresh} onClose={close} />}
+      {panel === 'import' && <KnowledgeImport onChange={refresh} onClose={close} />}
+      {panel && (panel === 'new' || typeof panel === 'object') &&
+        <KnowledgeEditor row={panel === 'new' ? undefined : panel} groups={groups} onClose={close} onSaved={refresh} />}
+    </div>
+  );
 }

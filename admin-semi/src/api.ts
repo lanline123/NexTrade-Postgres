@@ -390,12 +390,12 @@ export async function apiDownload(path: string, params?: Record<string, unknown>
   });
   const suffix = query.toString() ? `?${query.toString()}` : '';
   const res = await fetchWithUnavailableGuard(
-    `${API_BASE}${basePath}${suffix}`,
+    `${resolveBase(basePath)}${basePath}${suffix}`,
     {
-      headers: {
+      headers: requestHeaders(basePath, {
         Authorization: `Bearer ${getToken()}`,
         ...getContextHeaders(),
-      },
+      }),
     },
     0,
   );
@@ -403,6 +403,10 @@ export async function apiDownload(path: string, params?: Record<string, unknown>
     clearToken();
     window.location.reload();
     throw new Error('登录已过期，请重新登录');
+  }
+  if (isRootContractPath(basePath) && /json|text\/html/i.test(res.headers.get('content-type') || '')) {
+    const error = await res.json().catch(() => null);
+    throw new Error(error?.msg || error?.message || '下载失败');
   }
   if (!res.ok) throw new Error('导出失败');
   const disposition = res.headers.get('Content-Disposition') || '';
@@ -434,13 +438,13 @@ export async function apiUpload<T>(
   form.append('file', file);
   Object.entries(fields || {}).forEach(([key, value]) => form.append(key, value));
   const res = await fetchWithUnavailableGuard(
-    `${API_BASE}${path}`,
+    `${resolveBase(path)}${path}`,
     {
       method: 'POST',
-      headers: {
+      headers: requestHeaders(path, {
         Authorization: `Bearer ${getToken()}`,
         ...getContextHeaders(),
-      },
+      }),
       body: form,
     },
     0,

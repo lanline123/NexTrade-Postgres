@@ -1,3 +1,5 @@
+import { Box, Store, Truck, Undo2 } from 'lucide-react';
+import EmptyState from '../framework/EmptyState';
 /**
  * 店铺 AI 数据 + 试聊体验卡（AI-11，原版有·v6 KnowledgeShopData/TrialCard）。
  *
@@ -41,67 +43,66 @@ interface TrialResult {
   outputTokens: number;
 }
 
+const shopLinks: Record<string, { page: string; icon: typeof Box }> = {
+  productList: { page: 'products', icon: Box },
+  shippingSetting: { page: 'shippingTplManage', icon: Truck },
+  aftersaleSetting: { page: 'afterSalesTemplateManage', icon: Undo2 },
+  shopSetting: { page: 'shopSettingsManage', icon: Store },
+};
+
 export function ShopDataCard() {
   const { t } = useI18n();
   const [categories, setCategories] = useState<ShopDataCategory[]>([]);
-
+  const [saving, setSaving] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
     try {
       const data = await apiGet<{ categories: ShopDataCategory[] }>('/im/aiKefu/shopData/detail');
       setCategories(data.categories || []);
-    } catch {
-      setCategories([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const toggle = async (row: ShopDataCategory, next: boolean) => {
-    setCategories((cur) =>
-      cur.map((c) => (c.code === row.code ? { ...c, enabled: next ? 1 : 0 } : c)),
-    );
-    try {
-      await apiPost('/im/aiKefu/shopData/updateStatus', {
-        code: row.code,
-        enabled: next ? 1 : 0,
-      });
     } catch (e) {
-      Toast.error({ content: e instanceof Error ? e.message : t('操作失败') });
-      void load();
-    }
-  };
+      setError(e instanceof Error ? e.message : t('加载失败'));
+    } finally { setLoading(false); }
+  }, [t]);
 
-  if (!categories.length) return null;
+  useEffect(() => { void load(); }, [load]);
+
+  async function toggle(code: string, next: boolean) {
+    const enabled = Number(next);
+    setSaving(code);
+    try {
+      await apiPost('/im/aiKefu/shopData/updateStatus', { code, enabled });
+      setCategories(prev => prev.map(c => c.code === code ? { ...c, enabled } : c));
+    } catch (e) {
+      Toast.error(e instanceof Error ? e.message : t('操作失败'));
+    } finally { setSaving(''); }
+  }
+
   return (
-    <Card title={t('店铺资料（AI 回答时自动读取）')} style={{ marginBottom: 16 }}>
-      <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
-        {t('四类本店公开信息，关掉的类买家问到时 AI 按答不上处理，不会编造。')}
-      </Text>
-      <Space vertical align="start" style={{ width: '100%' }}>
-        {categories.map((row) => (
-          <div
-            key={row.code}
-            style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}
-          >
-            <Switch
-              checked={row.enabled === 1}
-              onChange={(next) => void toggle(row, next)}
-            />
-            <div style={{ flex: 1 }}>
-              <Text strong>{t(row.name)}</Text>
-              <Text type="tertiary" size="small" style={{ display: 'block' }}>
-                {t(row.reads)} · {t(row.example)}
-              </Text>
-            </div>
-            <Text type="tertiary" size="small">
-              {t(row.linkText)}
-            </Text>
-          </div>
-        ))}
-      </Space>
-    </Card>
+    <section className="ak-panel">
+      <p>{t('选择 AI 回答时可读取的店铺资料。关闭后，AI 将不再使用该类信息。')}</p>
+      {loading ? <p role="status">{t('加载中…')}</p> : error ? (
+        <EmptyState variant="error" description={error} onAction={load} />
+      ) : !categories.length ? <EmptyState /> : (
+        <div className="ak-sources">
+          {categories.map(row => {
+            const link = shopLinks[row.linkRoute];
+            const Icon = link?.icon ?? Store;
+            return <article key={row.code}>
+              <h3><Icon size={19} />{t(row.name)}
+                <Switch aria-label={t(row.name)} checked={row.enabled === 1} disabled={!!saving}
+                  loading={saving === row.code} onChange={next => void toggle(row.code, next)} />
+              </h3>
+              <p>{t(row.reads)}</p>
+              <div className="ak-note">{t(row.example)}</div>
+              {link && <a href={'?page=' + link.page}>{t(row.linkText)} →</a>}
+            </article>;
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 
