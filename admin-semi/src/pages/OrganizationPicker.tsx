@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, ArrowRightLeft, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, LayoutGrid, List, MapPin, Pin, RefreshCw, Search, ShoppingBag, Star, Store, X } from 'lucide-react';
-import OrganizationScene from './OrganizationScene';
 import { apiGet, apiPost, setToken } from '../api';
 import { useI18n } from '../i18n';
 import { organizationOrder, organizationPreferences, recordOrganization, saveOrganizationPreferences, type OrganizationPreferences } from './organizationPreferences';
@@ -266,18 +265,15 @@ export default function OrganizationPicker({ account, logo, adminId, adminType, 
     <section className="org-picker" aria-labelledby="nt-org-title" onKeyDown={onKeys}
       onPointerDownCapture={stopTimer} onClickCapture={cancelAuto} onWheelCapture={cancelAuto} onTouchMoveCapture={cancelAuto}>
       <div className="org-heading">
-        <div>
-          <h1 id="nt-org-title" ref={heading} tabIndex={-1}>{t('选择进入的组织')}</h1>
-          <div className="org-account">
-            <span className="org-avatar" aria-hidden="true">
-              {user?.avatar && !avatarFailed ? <img src={user.avatar} alt="" onError={() => setAvatarFailed(true)} /> :
-                Array.from(username)[0]?.toUpperCase()}
-            </span>
-            <strong title={username}>{username}</strong>
-            <button type="button" disabled={!!pending} onClick={onBack}><ArrowRightLeft />{t('切换账号')}</button>
-          </div>
+        <h1 id="nt-org-title" ref={heading} tabIndex={-1}>{t('选择进入的组织')}</h1>
+        <div className="org-account">
+          <span className="org-avatar" aria-hidden="true">
+            {user?.avatar && !avatarFailed ? <img src={user.avatar} alt="" onError={() => setAvatarFailed(true)} /> :
+              Array.from(username)[0]?.toUpperCase()}
+          </span>
+          <strong title={username}>{username}</strong>
+          <button type="button" disabled={!!pending} onClick={onBack}><ArrowRightLeft />{t('切换账号')}</button>
         </div>
-        <OrganizationScene />
       </div>
 
       {overall > 1 && (
