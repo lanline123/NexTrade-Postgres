@@ -191,6 +191,9 @@ impl ECard {
 #[derive(Debug, Clone, Default, FromRow, Serialize, Deserialize)]
 #[sqlx(rename_all = "snake_case")]
 pub struct ECardGroup {
+    /// 仅供后台分组详情和发货使用，禁止通过商品配置等接口序列化。
+    #[serde(skip)]
+    pub link_url: Option<String>,
     /// 卡券分组id [NOT NULL]
     pub group_id: i32,
     /// 分组名称 [NOT NULL]

@@ -1393,10 +1393,7 @@ impl ProductManageRepository {
     /// 按页批量统计可发卡数量，保留店铺归属供调用端核对。
     pub async fn available_card_counts(&self, ids: &[i32]) -> Result<Vec<(i32, i32, i64)>> {
         sqlx::query_as(
-            "SELECT g.group_id, g.shop_id, COUNT(c.group_id)
-             FROM e_card_group g LEFT JOIN e_card c ON c.group_id = g.group_id AND c.is_use = 0
-             WHERE g.is_use = 1 AND g.group_id = ANY($1)
-             GROUP BY g.group_id, g.shop_id",
+            "SELECT group_id, shop_id, stock FROM e_card_group_stock WHERE group_id = ANY($1)",
         )
         .bind(ids)
         .fetch_all(&self.pool)

@@ -278,6 +278,14 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
     return () => { live = false; };
   }, [card, version]);
 
+  const groupLabel = (group: Fields) => group.deliveryType === 'link'
+    ? group.groupName + ' · ' + t('固定链接') : group.groupName;
+  const supplyInfo = (row: Binding) => {
+    if (row.localGroupId && groups.some(g => g.groupId === row.localGroupId && g.deliveryType === 'link')) {
+      return t('固定链接 · 可重复发放');
+    }
+    return <>{t(row.localGroupId ? '本地卡密' : '上游货源')} · {t('库存')} {row.upstreamStock ?? t('保存后同步')}</>;
+  };
   const apply = (bindings: Binding[], other: Fields = {}) => patch(withStock(values, { bindings, ...other }));
   const configure = (edits: Partial<Binding>) => apply(all.map(b =>
     b.skuKey === key && !b.removed ? { ...b, ...edits, changed: true, replaceSettings: true } : b));
@@ -288,7 +296,8 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
     const row: Binding = {
       ...bindingFromApi({ localGroupId: id, upstreamName: name, displayName: target?.skuValue || name,
         salePrice: target?.skuPrice ?? summary(values).price, skuId: target?.skuId, scope: key ? 'sku' : 'product',
-        sort: (rows[rows.length - 1]?.sort || 0) + 1, upstreamStock: group.unusedCount ?? group.stock }, 0),
+        sort: (rows[rows.length - 1]?.sort || 0) + 1,
+        upstreamStock: group.deliveryType === 'link' ? 999_999 : group.unusedCount ?? group.stock }, 0),
       skuKey: key, changed: true, _key: 'new-' + ++serial,
     };
     const changes: Fields = {};
@@ -322,11 +331,11 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
     </div>}
     <div className="pe-routing">
       <div className="pe-add-source">
-        {card && <Select filter loading={loading} placeholder={t('添加本地卡密组')} prefix={<IconCreditCard />}
+        {card && <Select filter loading={loading} placeholder={t('添加本地卡券组')} prefix={<IconCreditCard />}
           key={rows.length + '-' + key} disabled={buff || !!legacy}
           onDropdownVisibleChange={open => { if (open && !loading) setVersion(n => n + 1); }}
           optionList={groups.map(g => ({
-            label: Number(g.isUse) === 1 ? g.groupName : g.groupName + ' · ' + t('未启用'),
+            label: Number(g.isUse) === 1 ? groupLabel(g) : groupLabel(g) + ' · ' + t('未启用'),
             value: g.groupId,
             disabled: Number(g.isUse) !== 1 || rows.some(b => b.localGroupId === g.groupId),
           }))}
@@ -336,7 +345,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
           aria-label={t('刷新卡券组')} loading={loading} onClick={() => setVersion(n => n + 1)} />}
       </div>
       {card && groups.some(g => Number(g.isUse) !== 1) && <div className="pe-muted">
-        {t('未启用的卡密组需先在「营销 → 电子卡券」开启分组，再返回选择。')}
+        {t('未启用的卡券组需先在「营销 → 电子卡券」开启分组，再返回选择。')}
       </div>}
       {!rows.length && <div className="pe-routing-empty">
         <IconLayers size="large" />
@@ -361,7 +370,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
           <div><strong title={row.upstreamName || row.displayName}>{row.upstreamName || row.displayName}</strong>
             <span data-main={enabled[0] === row}>{t(!row.enabled ? '已停用' : enabled[0] === row ? '首选' : '备用')}</span>
           </div>
-          <div className="pe-muted">{t(row.localGroupId ? '本地卡密' : '上游货源')} · {t('库存')} {row.upstreamStock ?? t('保存后同步')}
+          <div className="pe-muted">{supplyInfo(row)}
             {!row.localGroupId && row.costPriceUsdt != null && ' · ' + row.costPriceUsdt + ' USDT'}</div>
         </div>
         <div className="pe-source-controls">
@@ -384,7 +393,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
             {lifted.localGroupId ? <IconCreditCard size="large" /> : <IconCloud size="large" />}
           </span>
           <div className="pe-source-info"><strong>{lifted.upstreamName || lifted.displayName}</strong>
-            <div className="pe-muted">{t(lifted.localGroupId ? '本地卡密' : '上游货源')} · {t('库存')} {lifted.upstreamStock ?? '—'}</div>
+            <div className="pe-muted">{supplyInfo(lifted)}</div>
           </div>
         </div>}
       </DragOverlay>
@@ -411,7 +420,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
         {schema.modes?.map((k:keyof typeof timings)=>t(timings[k])).join(' / ') || t(timings[schema.timing as keyof typeof timings] || (head.fulfillmentMode === 'link' ? '付款后填写' : '付款前填写'))}
         {' · '}{schema.fields?.map((field: Fields) => field.label).join(' / ')}
         {' · '}{t('每件额度')} {head.quotaPerUnit}
-      </div> : <span className="pe-muted">{t(rows.some(r => r.localGroupId) ? '本地卡密组仅支持自动发卡。' :
+      </div> : <span className="pe-muted">{t(rows.some(r => r.localGroupId) ? '本地卡券组仅支持自动发卡。' :
         templates.rows.length || templates.loading ? '需要买家提供信息时，请选择填单模板。' : '请先在「商城 → 商品对接 → 填单模板」中新建模板。')}</span>}
       {templates.error && <div className="pe-error">{templates.error} <Button onClick={templates.reload}>{t('重试')}</Button></div>}
     </>}

@@ -1022,6 +1022,14 @@
       "appendix": 0
     },
     {
+      "file": "rust/migrations/098_ecard_fixed_link.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
       "file": "rust/migrations/2026-11-18_cross_border_us_ca_region.sql",
       "structure": 0,
       "seed": 4,
@@ -1402,12 +1410,12 @@
   ],
   "counts": {
     "layer1_tables": 322,
-    "known_tables_total": 478,
+    "known_tables_total": 479,
     "duplicate_definitions": 15,
     "unsigned_dropped": 57,
     "on_update_dropped": 12,
     "index_prefix_dropped": 1,
-    "baseline_statements": 5924
+    "baseline_statements": 5932
   },
   "duplicate_table_definitions": {
     "shop_member": [
@@ -1473,8 +1481,8 @@
   },
   "outputs": {
     "baseline.sql": {
-      "bytes": 920027,
-      "sha256": "e3688a3078ef174b5a397197e12be3ee4821ffcb4c5e0d21338ac2bb8ef23a3b"
+      "bytes": 922434,
+      "sha256": "9a9d8474504462b501a4ec6b14c5018f014add790b7fff949fa4f325d7fed7b6"
     },
     "seed.sql": {
       "bytes": 1675226,

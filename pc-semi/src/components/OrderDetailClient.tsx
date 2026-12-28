@@ -46,7 +46,7 @@ interface OrderItem {
   isGift?: number;
   aftersalesNumber?: number;
   aftersalesItem?: { aftersaleId?: number; statusName?: string; status?: number };
-  eCard?: Array<{ cardNumber?: string; cardPassword?: string; cardPwd?: string }>;
+  eCard?: Array<{ linkUrl?: string; cardNumber?: string; cardPassword?: string; cardPwd?: string }>;
   virtualSample?: string;
   /** 交付附件（文件型交付，我方新增；后端按交付门下发，未达门为空数组）。 */
   deliveryFiles?: DeliveryFileItem[];
@@ -752,7 +752,14 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
               <div key={index} className="member-order__ecard">
                 <div className="member-order__ecard-title">{item.productName}</div>
                 <div className="member-order__ecard-list">
-                  {(item.eCard || []).map((card, cardIndex) => (
+                  {(item.eCard || []).map((card, cardIndex) => card.linkUrl ? (
+                    <div key={cardIndex} className="member-order__ecard-item" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                      <a href={card.linkUrl} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
+                        {card.linkUrl}
+                      </a>
+                      <Button size="small" style={{ flexShrink: 0 }} onClick={() => copyText(card.linkUrl!)}>{t('复制链接')}</Button>
+                    </div>
+                  ) : (
                     <div key={cardIndex} className="member-order__ecard-item">
                       <span>{t('卡号：')}<b>{card.cardNumber}</b></span>
                       <span>{t('卡密：')}<b>{card.cardPassword || card.cardPwd}</b></span>

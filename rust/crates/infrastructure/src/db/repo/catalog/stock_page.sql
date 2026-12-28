@@ -14,12 +14,12 @@ FROM (
 ) item
 LEFT JOIN LATERAL (
     SELECT MAX(CASE
-               WHEN b.upstream_product_id < 0 THEN (
-                   SELECT LEAST(COUNT(*), 2147483647)::integer
-                   FROM e_card_group g JOIN e_card c ON c.group_id = g.group_id
+               WHEN b.upstream_product_id < 0 THEN COALESCE((
+                   SELECT LEAST(g.stock, 2147483647)::integer
+                   FROM e_card_group_stock g
                    WHERE g.group_id = -b.upstream_product_id AND g.shop_id = item.shop_id
-                     AND item.product_type = 3 AND g.is_use = 1 AND c.is_use = 0
-               )
+                     AND item.product_type = 3
+               ), 0)
                WHEN u.enabled = 1 AND u.status <> 3 AND s.enabled = 1 THEN GREATEST(u.stock, 0)
                ELSE 0 END) AS supply_stock,
            CASE WHEN BOOL_AND(b.upstream_product_id < 0) THEN 'card'

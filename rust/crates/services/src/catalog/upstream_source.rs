@@ -1450,7 +1450,8 @@ impl UpstreamSourceService {
         for item in &items {
             if logs.iter().any(|log| log.order_item_id == item.item_id) { continue; }
             if item.product_type != 3 || !self.repos.catalog.e_card.find_by_order_item_id(item.item_id)
-                .await.is_ok_and(|cards| cards.len() >= item.quantity as usize) { return; }
+                .await.is_ok_and(|cards| cards.len() >= item.quantity as usize
+                    || cards.iter().any(|c| c.link_url.is_some())) { return; }
         }
         if !items.is_empty() && order.shipping_status == 0 {
             let _ = self.repos.trade.order.mark_card_shipped(order_id, self.now() as i32).await;

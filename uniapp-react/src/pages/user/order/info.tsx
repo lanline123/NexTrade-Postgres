@@ -998,8 +998,29 @@ export default function OrderInfo() {
                                 <View className="product-card1 user-order-info-card-space">
                                     {orderInfo.items.map((item) => {
                                         const cardKeyBase = item.itemId || item.productId;
+                                        const link = item.eCard?.[0]?.linkUrl;
+                                        if (link) {
+                                            return (
+                                                <View className="user-order-info-item-box" key={cardKeyBase}>
+                                                    <View className="user-order-info-virtualsample-box">
+                                                        <View className="virtualsample-header">
+                                                            <View className="virtualsample-title">{item.productName} · {t("商品链接")}</View>
+                                                        </View>
+                                                        <View className="virtualsample-card">
+                                                            <View className="virtualsample-item">
+                                                                <Text selectable style={{ wordBreak: "break-all", flex: 1 }}>{link}</Text>
+                                                                <View className="virtualsample-view-btn" style={{ position: "static", transform: "none", marginLeft: 12 }}
+                                                                    onClick={() => copy(link, () => Taro.showToast({ title: t("链接已复制"), icon: "none" }))}>
+                                                                    <Text className="view-text">{t("复制链接")}</Text>
+                                                                </View>
+                                                            </View>
+                                                        </View>
+                                                    </View>
+                                                </View>
+                                            );
+                                        }
                                         return item.eCard?.length > 0 ? (
-                                            <View className="user-order-info-item-box" key={item.productId}>
+                                            <View className="user-order-info-item-box" key={cardKeyBase}>
                                                 <View className="user-order-info-virtualsample-box">
                                                     <View className="virtualsample-header">
                                                         <View className="virtualsample-title">{t("券码信息")}</View>

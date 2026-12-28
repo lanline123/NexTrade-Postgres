@@ -227,6 +227,19 @@ export function OrderDetail() {
               </span>
             </div>
           ))}
+          {(d.items || []).map((it: any) => {
+            const url = it.eCard?.[0]?.linkUrl;
+            return url && (
+              <div key={it.itemId} style={{ margin: '12px 0', overflowWrap: 'anywhere' }}>
+                <strong>{it.productName} · 商品链接</strong>
+                <div><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></div>
+                <button type="button" onClick={async () => {
+                  try { await navigator.clipboard.writeText(url); show('链接已复制'); }
+                  catch { show('请手动复制链接'); }
+                }}>复制链接</button>
+              </div>
+            );
+          })}
           {(d.giftCards || []).length > 0 && (<>
             <h3 style={{ margin: '20px 0 10px' }}>礼品卡</h3>
             {d.giftCards.map((c: any, i: number) => (

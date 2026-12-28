@@ -462,10 +462,9 @@ impl UpstreamSourceRepository {
     // 绑定引用采用带符号的内部键：正数为上游产品，负数为本店卡券组。
     pub async fn local_supply(&self, product_id: i32, group_id: i32) -> Result<Option<UpstreamProduct>> {
         let row: Option<(String, i64)> = sqlx::query_as(
-            "SELECT g.group_name, COUNT(c.card_id) FROM e_card_group g
+            "SELECT g.group_name, g.stock FROM e_card_group_stock g
              JOIN product p ON p.product_id=$1 AND p.shop_id=g.shop_id AND p.product_type=3
-             LEFT JOIN e_card c ON c.group_id=g.group_id AND c.is_use=0
-             WHERE g.group_id=$2 AND g.is_use=1 GROUP BY g.group_id,g.group_name")
+             WHERE g.group_id=$2")
             .bind(product_id).bind(group_id).fetch_optional(&self.pool).await.map_err(map_err)?;
         Ok(row.map(|(name, count)| UpstreamProduct {
             id: -group_id, name, upstream_product_id: group_id.to_string(),
@@ -499,14 +498,11 @@ impl UpstreamSourceRepository {
     // 本地卡券和履约完成必须一起提交。整行库存不足时完全不取卡，允许改走下一来源。
     pub async fn deliver_local(&self, log: &UpstreamOrderLog, group_id: i32, now: i64) -> Result<bool> {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
-        let ids: Vec<i32> = sqlx::query_scalar(
-            "SELECT card_id FROM e_card WHERE group_id=$1 AND is_use=0
-             ORDER BY card_id LIMIT $2 FOR UPDATE SKIP LOCKED")
-            .bind(group_id).bind(log.quantity).fetch_all(&mut *tx).await.map_err(map_err)?;
-        if ids.len() != log.quantity as usize { return Ok(false); }
-        sqlx::query("UPDATE e_card SET is_use=1, order_id=$1, order_item_id=$2, up_time=$3 WHERE card_id=ANY($4)")
-            .bind(log.local_order_id).bind(log.order_item_id).bind(now as i32).bind(&ids)
-            .execute(&mut *tx).await.map_err(map_err)?;
+        if super::e_card::ECardRepository::allocate_in_tx(
+            &mut tx, group_id, log.local_order_id, log.order_item_id, log.quantity,
+        ).await?.is_none() {
+            return Ok(false);
+        }
         let result = sqlx::query("UPDATE upstream_order_log SET status='completed',update_time=$2
             WHERE id=$1 AND status='purchasing'")
             .bind(log.id).bind(now).execute(&mut *tx).await.map_err(map_err)?;

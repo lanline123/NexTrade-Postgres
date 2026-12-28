@@ -30,6 +30,27 @@ use nextrade_core::{Error, Result};
 /// `e_card` 固定 SELECT 列清单（顺序与实体字段一致）。
 const CARD_SELECT: &str = "SELECT card_id, group_id, card_number, card_pwd, is_use, order_id, order_item_id, add_time, up_time FROM e_card";
 
+/// 同一订单行或有若干卡密，或只有一份固定链接。
+#[derive(sqlx::FromRow, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrderCard {
+    card_id: i32,
+    group_id: i32,
+    card_number: String,
+    card_pwd: String,
+    order_item_id: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link_url: Option<String>,
+}
+
+const ORDER_CARDS: &str = "
+    SELECT card_id, group_id, card_number, card_pwd, order_item_id, NULL::text AS link_url
+    FROM e_card WHERE order_item_id=$1
+    UNION ALL
+    SELECT 0, group_id, '', '', order_item_id, link_url
+    FROM e_card_link_delivery WHERE order_item_id=$1
+    ORDER BY card_id";
+
 /// 新增电子卡券时待写入的字段。
 ///
 /// `card_id` 由库自增；`order_id` / `order_item_id` 不传，由列默认值 `0` 兜底
@@ -247,70 +268,77 @@ impl ECardRepository {
         Ok(res.rows_affected())
     }
 
-    /// 订单商品项已分配的卡密（客户端订单详情 `eCard` 字段）。
-    pub async fn find_by_order_item_id(&self, order_item_id: i32) -> Result<Vec<ECard>> {
-        sqlx::query_as::<_, ECard>(&format!(
-            "{CARD_SELECT} WHERE order_item_id = $1 ORDER BY card_id ASC"
-        ))
-        .bind(order_item_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(map_err)
+    pub async fn find_by_order_item_id(&self, order_item_id: i32) -> Result<Vec<OrderCard>> {
+        sqlx::query_as(ORDER_CARDS).bind(order_item_id)
+            .fetch_all(&self.pool).await.map_err(map_err)
     }
 
-    /// 为订单分配未使用的卡密（对应 Java eCardService.getNewCardByGroupId）。
     pub async fn allocate_cards_to_order_item(
         &self,
         group_id: i32,
         order_id: i32,
         order_item_id: i32,
         count: i32,
-    ) -> Result<Vec<ECard>> {
-        // PR #8 INV-5 防重：本订单行已分配的卡密先查存——已足量则直接
-        // 返回既有分配，绝不二次取新卡（重复分配会双耗卡库存）；
-        // 部分已分配（上次中途失败）时只补足差额。
+    ) -> Result<Vec<OrderCard>> {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
-        sqlx::query("SELECT pg_advisory_xact_lock(9301, $1)").bind(order_item_id)
-            .execute(&mut *tx).await.map_err(map_err)?;
-        let existing = sqlx::query_as::<_, ECard>(&format!(
-            "{CARD_SELECT} WHERE order_item_id = $1 ORDER BY card_id ASC"
-        )).bind(order_item_id).fetch_all(&mut *tx).await.map_err(map_err)?;
-        if (existing.len() as i32) >= count {
-            return Ok(existing.into_iter().take(count.max(0) as usize).collect());
-        }
-        let remaining = count - existing.len() as i32;
-        let cards: Vec<ECard> = sqlx::query_as(
-            "SELECT card_id, group_id, card_number, card_pwd, is_use, order_id, order_item_id, add_time, up_time FROM e_card WHERE group_id = $1 AND is_use = 0 ORDER BY card_id LIMIT $2 FOR UPDATE SKIP LOCKED",
-        )
-        .bind(group_id)
-        .bind(remaining)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(map_err)?;
-
-        if cards.len() < remaining as usize {
-            return Err(Error::biz_msg("电子卡券库存不足"));
-        }
-
-        let now = nextrade_common::utils::now_seconds() as i32;
-        for c in &cards {
-            sqlx::query(
-                "UPDATE e_card SET is_use = 1, order_id = $1, order_item_id = $2, up_time = $3 WHERE card_id = $4",
-            )
-            .bind(order_id)
-            .bind(order_item_id)
-            .bind(now)
-            .bind(c.card_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(map_err)?;
-        }
-
-        // 返回全量（既有分配 + 本次新分配），与足量查存分支口径一致。
-        let mut all = existing;
-        all.extend(cards);
+        let cards = Self::allocate_in_tx(&mut tx, group_id, order_id, order_item_id, count)
+            .await?.ok_or_else(|| Error::biz_msg("电子卡券库存不足"))?;
         tx.commit().await.map_err(map_err)?;
-        Ok(all)
+        Ok(cards)
+    }
+
+    /// 直接发卡和按货源顺序发卡共用同一把订单行锁。None 表示未取卡，可尝试下一货源。
+    pub(super) async fn allocate_in_tx(
+        tx: &mut sqlx::PgConnection,
+        group_id: i32,
+        order_id: i32,
+        item_id: i32,
+        count: i32,
+    ) -> Result<Option<Vec<OrderCard>>> {
+        if count <= 0 { return Err(Error::Validation("发卡数量必须大于零".into())); }
+        sqlx::query("SELECT pg_advisory_xact_lock(9301, $1)").bind(item_id)
+            .execute(&mut *tx).await.map_err(map_err)?;
+        let mut existing: Vec<OrderCard> = sqlx::query_as(ORDER_CARDS).bind(item_id)
+            .fetch_all(&mut *tx).await.map_err(map_err)?;
+        if existing.iter().any(|c| c.link_url.is_some()) || existing.len() >= count as usize {
+            return Ok(Some(existing));
+        }
+        let group: Option<(Option<String>,)> = sqlx::query_as(
+            "SELECT g.link_url FROM e_card_group g JOIN order_item i ON i.shop_id=g.shop_id
+             WHERE g.group_id=$1 AND g.is_use=1 AND i.item_id=$2 AND i.order_id=$3
+               AND i.product_type=3 FOR SHARE OF g"
+        ).bind(group_id).bind(item_id).bind(order_id)
+            .fetch_optional(&mut *tx).await.map_err(map_err)?;
+        let Some((url,)) = group else { return Ok(None) };
+        let now = nextrade_common::utils::now_seconds();
+        if let Some(link_url) = url {
+            if !existing.is_empty() { return Ok(None); }
+            sqlx::query("INSERT INTO e_card_link_delivery
+                         (order_item_id, order_id, group_id, link_url, add_time) VALUES ($1,$2,$3,$4,$5)")
+                .bind(item_id).bind(order_id).bind(group_id).bind(&link_url).bind(now)
+                .execute(&mut *tx).await.map_err(map_err)?;
+            return Ok(Some(vec![OrderCard {
+                card_id: 0, group_id, card_number: String::new(), card_pwd: String::new(),
+                order_item_id: item_id, link_url: Some(link_url),
+            }]));
+        }
+
+        // 旧订单部分已发放时只补足差额，库存不足时不消耗任何卡密。
+        let remaining = count - existing.len() as i32;
+        let cards: Vec<OrderCard> = sqlx::query_as(
+            "SELECT card_id, group_id, card_number, card_pwd, $3::integer AS order_item_id,
+                    NULL::text AS link_url FROM e_card WHERE group_id=$1 AND is_use=0
+             ORDER BY card_id LIMIT $2 FOR UPDATE SKIP LOCKED"
+        ).bind(group_id).bind(remaining).bind(item_id)
+            .fetch_all(&mut *tx).await.map_err(map_err)?;
+        if cards.len() < remaining as usize { return Ok(None); }
+        let ids: Vec<_> = cards.iter().map(|c| c.card_id).collect();
+        sqlx::query("UPDATE e_card SET is_use=1, order_id=$1, order_item_id=$2, up_time=$3
+                     WHERE card_id=ANY($4)")
+            .bind(order_id).bind(item_id).bind(now as i32).bind(&ids)
+            .execute(&mut *tx).await.map_err(map_err)?;
+        existing.extend(cards);
+        Ok(Some(existing))
     }
 }
 
@@ -369,3 +397,6 @@ mod tests {
         assert_eq!(patch.up_time, 0);
     }
 }
+
+#[cfg(test)]
+mod fixed_link_tests;

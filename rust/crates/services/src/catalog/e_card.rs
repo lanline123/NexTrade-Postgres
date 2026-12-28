@@ -105,6 +105,7 @@ impl ECardService {
             param.card_pwd.as_deref(),
             param.group_id,
         )?;
+        self.repos.catalog.e_card_group.require_code_group(card.group_id).await?;
         // Java `checkCardUnique`：卡号全局唯一
         if self
             .repos.catalog.e_card
@@ -140,6 +141,7 @@ impl ECardService {
             param.card_pwd.as_deref(),
             param.group_id,
         )?;
+        self.repos.catalog.e_card_group.require_code_group(card.group_id).await?;
 
         // Java `Assert.notNull(eCard, CARD_NOT_EXISTS)`
         let existing = self

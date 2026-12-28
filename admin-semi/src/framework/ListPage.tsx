@@ -614,7 +614,8 @@ export default function ListPage<T extends Record<string, any>>({
         )}
 
         <div ref={tableWrapRef} className="framework-results" aria-busy={loading}>
-          <Table
+          {/* 首次量测后再挂载表格，避免 StrictMode 下 Semi 在首帧重复更新列状态。 */}
+          {sizeReady && <Table
             loading={loading && rows.length > 0}
             empty={
               loading ? <LoadingSkeleton /> : loadError ? (
@@ -648,7 +649,7 @@ export default function ListPage<T extends Record<string, any>>({
             scroll={containerWidth > 0 && scrollX > containerWidth - 48 ? { x: scrollX } : undefined}
             pagination={false}
             columns={tableColumns as any}
-          />
+          />}
           <ListPager page={page} pageSize={effectivePageSize} total={total}
             onChange={(next) => { setSelectedKeys([]); setPage(next); }} />
         </div>

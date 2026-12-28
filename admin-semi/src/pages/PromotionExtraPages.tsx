@@ -616,7 +616,7 @@ export function SignInSetting() {
  * labels: 分组ID, 分组名称, 是否使用, 备注, 创建时间, 修改时间, 操作
  * props: groupId, groupName, isUse, remark, addTime, upTime
  * ========================================================================= */
-type CardGroupRow = { groupId: number; groupName: string };
+type CardGroupRow = { groupId: number; groupName: string; deliveryType: 'code' | 'link' };
 
 function CardPassword({ value }: { value: string }) {
   const { t } = useI18n();
@@ -730,6 +730,8 @@ export function ECard() {
   const columns: ColumnConfig<any>[] = [
     { title: '分组ID', dataIndex: 'groupId', width: 90 },
     { title: '分组名称', dataIndex: 'groupName', width: 180 },
+    { title: t('发放方式'), dataIndex: 'deliveryType', width: 110,
+      render: type => type === 'link' ? <Tag color="blue">{t('固定链接')}</Tag> : t('独立卡密') },
     {
       title: '启用分组',
       dataIndex: 'isUse',
@@ -749,7 +751,7 @@ export function ECard() {
       <ListPage
         api="/product/eCardGroup/list" reloadVersion={revision}
         actionWidth={readOnly ? 120 : 230}
-        rowActions={(row: CardGroupRow) => (
+        rowActions={(row: CardGroupRow) => row.deliveryType === 'link' ? null : (
           <Button size="small" theme="borderless" onClick={() => setActiveGroup(row)}>{t('查看卡列表')}</Button>
         )}
         rowKey="groupId"
@@ -763,11 +765,16 @@ export function ECard() {
           toPayload: (values, mode) => ({
             groupName: values.groupName,
             remark: values.remark,
+            ...(values.deliveryType === 'link' ? {
+              linkUrl: String(values.linkUrl || '').trim(),
+              syncHistory: mode === 'edit' && Number(values.syncHistory) === 1,
+            } : {}),
             ...(mode === 'create' ? { isUse: Number(values.isUse) === 1 ? 1 : 0 } : {}),
           }),
           addText: '添加卡券分组',
           width: 600,
           createApi: '/product/eCardGroup/create',
+          detailApi: '/product/eCardGroup/detail',
           updateApi: '/product/eCardGroup/update',
           deleteApi: '/product/eCardGroup/del',
           sections: [
@@ -776,6 +783,20 @@ export function ECard() {
               title: '基础配置',
               fields: [
                 { field: 'groupName', label: t('分组名称'), type: 'input', required: true },
+                { field: 'deliveryType', label: t('发放方式'), type: 'radio', initValue: 'code',
+                  visibleWhen: mode => mode === 'create',
+                  options: [{ label: t('独立卡密'), value: 'code' }, { label: t('固定链接'), value: 'link' }],
+                  extraText: t('独立卡密每件发一张，固定链接可重复发放。创建后不能切换方式。') },
+                { field: 'linkUrl', label: t('固定链接'), type: 'textarea', required: true,
+                  visibleWhen: (_, values) => values.deliveryType === 'link',
+                  placeholder: 'https://…',
+                  rules: [{ required: true, pattern: /^https?:\/\/[^\s/]+\S*$/i,
+                    message: t('请填写一个完整的 http:// 或 https:// 链接') }],
+                  extraText: t('发货后，买家可在订单详情中查看并复制链接。') },
+                { field: 'syncHistory', label: t('同步历史订单'), type: 'switch', initValue: 0,
+                  visibleWhen: (mode, values) => mode === 'edit' && values.deliveryType === 'link',
+                  checkedText: t('将替换此分组所有已发订单中的链接'),
+                  uncheckedText: t('仅用于后续发货，已发订单保留原链接') },
                 { field: 'isUse', label: t('启用分组'), type: 'switch', initValue: 0, visibleWhen: mode => mode === 'create',
                   checkedText: t('可在商品中绑定'), uncheckedText: t('暂不允许商品绑定') },
                 { field: 'remark', label: t('备注'), type: 'textarea' },

@@ -24,7 +24,7 @@ use nextrade_core::types::PageQuery;
 use nextrade_core::{Error, Result};
 
 /// `e_card_group` 固定 SELECT 列清单（顺序与实体字段一致）。
-const GROUP_SELECT: &str = "SELECT group_id, group_name, shop_id, remark, is_use, add_time, up_time FROM e_card_group";
+const GROUP_SELECT: &str = "SELECT group_id, group_name, shop_id, remark, is_use, add_time, up_time, link_url FROM e_card_group";
 
 /// 「上架商品占用分组」计数 SQL（Java `del` / `updateField` 的同一段条件）。
 const BOUND_ON_SALE_PRODUCT_COUNT_SQL: &str =
@@ -35,6 +35,7 @@ const BOUND_ON_SALE_PRODUCT_COUNT_SQL: &str =
 /// `group_id` 由库自增；`is_use` 由服务层传入，未指定时为 0。
 #[derive(Debug, Clone, Default)]
 pub struct ECardGroupInsert {
+    pub link_url: Option<String>,
     /// 分组名称
     pub group_name: String,
     /// 店铺 ID（服务层用请求头解析值）
@@ -76,6 +77,15 @@ impl ECardGroupRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(map_err)
+    }
+
+    pub async fn require_code_group(&self, group_id: i32) -> Result<()> {
+        let group = self.find_by_id(group_id).await?
+            .ok_or_else(|| Error::Validation("电子卡券组不存在".into()))?;
+        if group.link_url.is_some() {
+            return Err(Error::Validation("固定链接分组不支持添加或导入卡密".into()));
+        }
+        Ok(())
     }
 
     /// 统计同名分组数量（对应 Java `checkCardGroupUnique`）。
@@ -159,7 +169,7 @@ impl ECardGroupRepository {
     /// 新增分组，返回自增主键（对应 Java `save`）。
     pub async fn insert(&self, row: &ECardGroupInsert) -> Result<i32> {
         let res: i32 = sqlx::query_scalar(
-            "INSERT INTO e_card_group (group_name, shop_id, remark, is_use, add_time, up_time) VALUES ($1, $2, $3, $4, $5, $6) RETURNING group_id",
+            "INSERT INTO e_card_group (group_name, shop_id, remark, is_use, add_time, up_time, link_url) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING group_id",
         )
         .bind(&row.group_name)
         .bind(row.shop_id)
@@ -167,6 +177,7 @@ impl ECardGroupRepository {
         .bind(row.is_use)
         .bind(row.add_time)
         .bind(row.up_time)
+        .bind(&row.link_url)
         .fetch_one(&self.pool)
         .await
         .map_err(map_err)?;
@@ -185,19 +196,28 @@ impl ECardGroupRepository {
         group_name: &str,
         remark: Option<&str>,
         up_time: i32,
+        link_url: Option<&str>,
+        sync_history: bool,
     ) -> Result<u64> {
-        let mut qb: QueryBuilder<'_, Postgres> =
-            QueryBuilder::new("UPDATE e_card_group SET group_name = ");
-        qb.push_bind(group_name);
-        if let Some(remark) = remark {
-            qb.push(", remark = ");
-            qb.push_bind(remark);
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        // 发货对同一组持有共享锁。先更新分组再同步快照，避免漏掉并发发出的旧链接。
+        let res = sqlx::query(
+            "UPDATE e_card_group SET group_name=$2, remark=COALESCE($3,remark),
+             up_time=$4, link_url=COALESCE($5,link_url)
+             WHERE group_id=$1 AND ($5::text IS NULL OR link_url IS NOT NULL)"
+        )
+        .bind(group_id).bind(group_name).bind(remark).bind(up_time).bind(link_url)
+        .execute(&mut *tx).await.map_err(map_err)?;
+        if res.rows_affected() == 0 {
+            return Err(Error::Validation("分组不存在或卡券类型不匹配".into()));
         }
-        qb.push(", up_time = ");
-        qb.push_bind(up_time);
-        qb.push(" WHERE group_id = ");
-        qb.push_bind(group_id);
-        let res = qb.build().execute(&self.pool).await.map_err(map_err)?;
+        if sync_history {
+            let url = link_url.ok_or_else(|| Error::Validation("请填写要同步的链接".into()))?;
+            sqlx::query("UPDATE e_card_link_delivery SET link_url=$2
+                         WHERE group_id=$1 AND link_url <> $2")
+                .bind(group_id).bind(url).execute(&mut *tx).await.map_err(map_err)?;
+        }
+        tx.commit().await.map_err(map_err)?;
         Ok(res.rows_affected())
     }
 
@@ -303,6 +323,7 @@ mod tests {
                 "is_use",
                 "add_time",
                 "up_time",
+                "link_url",
             ]
         );
         let selected = GROUP_SELECT

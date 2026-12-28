@@ -337,6 +337,7 @@ export interface OrderInfoResponseItem {
 
 
 export interface EcardItem {
+    linkUrl?: string;
     cardId: number;
     groupId: number;
     cardNumber: string;

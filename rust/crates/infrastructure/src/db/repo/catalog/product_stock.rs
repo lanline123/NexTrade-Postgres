@@ -330,7 +330,7 @@ impl ProductStockRepository {
     /// 分组下未使用卡券数量（Java `eCardService.count(eq(groupId).eq(isUse, 0))`）。
     pub async fn count_unused_cards(&self, group_id: i32) -> Result<i64> {
         let row: (i64,) =
-            sqlx::query_as("SELECT COUNT(*) FROM e_card WHERE group_id = $1 AND is_use = 0")
+            sqlx::query_as("SELECT COALESCE((SELECT stock FROM e_card_group_stock WHERE group_id = $1), 0)")
                 .bind(group_id)
                 .fetch_one(&self.pool)
                 .await

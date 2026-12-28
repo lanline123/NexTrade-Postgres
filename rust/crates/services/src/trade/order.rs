@@ -2579,16 +2579,7 @@ child.order_id,
                 continue;
             }
             has_card = true;
-            vo.items[idx]["eCard"] = serde_json::json!(cards
-                .iter()
-                .map(|c| serde_json::json!({
-                    "cardId": c.card_id,
-                    "groupId": c.group_id,
-                    "cardNumber": c.card_number,
-                    "cardPwd": c.card_pwd,
-                    "orderItemId": c.order_item_id,
-                }))
-                .collect::<Vec<_>>());
+            vo.items[idx]["eCard"] = serde_json::json!(cards);
         }
         if has_card || items.iter().any(|it| it.product_type == 3) {
             vo.is_card_order = true;

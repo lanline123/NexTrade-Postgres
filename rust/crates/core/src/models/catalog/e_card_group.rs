@@ -47,7 +47,7 @@ pub const KEY_PROPERTY: &str = "groupId";
 /// `e_card_group` 的真实列清单（`python tools/schema_parser.py --table e_card_group`）。
 ///
 /// 顺序与实体 [`crate::entities::ECardGroup`] 的字段顺序一致。
-pub const GROUP_COLUMNS: [&str; 7] = [
+pub const GROUP_COLUMNS: [&str; 8] = [
     "group_id",
     "group_name",
     "shop_id",
@@ -55,6 +55,7 @@ pub const GROUP_COLUMNS: [&str; 7] = [
     "is_use",
     "add_time",
     "up_time",
+    "link_url",
 ];
 
 /// `updateField` 的允许字段（Java
@@ -226,6 +227,7 @@ pub fn is_allowed_update_field(field: &str) -> bool {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ECardGroupCreateDTO {
+    pub link_url: Option<String>,
     /// 分组名称
     pub group_name: Option<String>,
     /// 新建时可直接启用，旧客户端未传时保持未启用。
@@ -238,6 +240,8 @@ pub struct ECardGroupCreateDTO {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ECardGroupUpdateDTO {
+    pub link_url: Option<String>,
+    pub sync_history: bool,
     /// 分组 ID（`@NotNull(message = "电子卡券组id不能为空")`）
     pub group_id: Option<i32>,
     /// 分组名称（`@NotNull`，同创建）
@@ -294,6 +298,9 @@ pub struct UpdateFieldDTO {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ECardGroupVO {
+    pub delivery_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link_url: Option<String>,
     /// 分组 ID
     pub group_id: i32,
     /// 分组名称
@@ -335,6 +342,8 @@ pub fn format_unix_time(secs: Option<i32>) -> String {
 #[must_use]
 pub fn group_to_vo(entity: &ECardGroup) -> ECardGroupVO {
     ECardGroupVO {
+        delivery_type: if entity.link_url.is_some() { "link" } else { "code" }.into(),
+        link_url: None,
         group_id: entity.group_id,
         group_name: entity.group_name.clone(),
         shop_id: entity.shop_id,
@@ -443,6 +452,7 @@ mod tests {
     #[test]
     fn group_vo_maps_entity_and_formats_times() {
         let e = ECardGroup {
+            link_url: None,
             group_id: 5,
             group_name: "默认分组".into(),
             shop_id: 0,
@@ -462,6 +472,18 @@ mod tests {
         assert_eq!(json["groupId"], 5);
         assert_eq!(json["groupName"], "默认分组");
         assert_eq!(json["upTime"], "2023-11-15 06:15:00");
+    }
+
+    #[test]
+    fn group_list_and_product_config_do_not_expose_the_link() {
+        let group = ECardGroup {
+            link_url: Some("https://example.org/private".into()),
+            ..Default::default()
+        };
+        let list = serde_json::to_value(group_to_vo(&group)).unwrap();
+        assert_eq!(list["deliveryType"], "link");
+        assert!(list.get("linkUrl").is_none());
+        assert!(!serde_json::to_string(&group).unwrap().contains("private"));
     }
 
     #[test]
