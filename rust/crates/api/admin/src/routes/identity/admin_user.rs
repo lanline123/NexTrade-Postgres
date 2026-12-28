@@ -219,7 +219,7 @@ async fn list(
     Extension(auth): Extension<AuthUser>,
     Query(q): Query<AdminUserListQuery>,
 ) -> ApiResult<PageResult<AdminUserDTO>> {
-    ok(state
+    let mut result = state
         .identity
         .admin_user
         .list(
@@ -230,7 +230,40 @@ async fn list(
             q.size,
             auth.scoped_shop_id(),
         )
-        .await?)
+        .await?;
+    if q.directory == Some(true) {
+        use futures::{stream, StreamExt};
+        use nextrade_services::system::account_security::{check_lock, SCOPE_ADMIN};
+
+        // 仅查询已按租户过滤的这一页，限制并发并维持原分页顺序。
+        let cache = nextrade_infrastructure::cache::get_cache();
+        result.list = stream::iter(result.list)
+            .map(|row| async move {
+                let login_locked = match row.admin_id {
+                    Some(id) => check_lock(cache, SCOPE_ADMIN, id)
+                        .await
+                        .ok()
+                        .map(|remaining| remaining.is_some()),
+                    None => None,
+                };
+                AdminUserDTO {
+                    admin_id: row.admin_id,
+                    username: row.username,
+                    avatar: row.avatar,
+                    email: row.email,
+                    mobile: row.mobile,
+                    role_id: row.role_id,
+                    role_name: row.role_name,
+                    add_time: row.add_time,
+                    login_locked,
+                    ..Default::default()
+                }
+            })
+            .buffered(8)
+            .collect()
+            .await;
+    }
+    ok(result)
 }
 
 // ——————————————————————————————————————————————

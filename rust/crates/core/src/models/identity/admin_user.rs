@@ -59,6 +59,9 @@ pub const EXCLUDED_ROLE_CODES: [&str; 2] = ["pos_cashier", "kefu_agent"];
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AdminUserDTO {
+    /// 仅管理列表按需返回。缓存不可用时省略，不能视为未锁定。
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub login_locked: Option<bool>,
     /// 自增id号（`update` 必填；`create` 忽略）
     pub admin_id: Option<i32>,
     /// 管理员登录名
@@ -320,6 +323,8 @@ pub struct AdminUserIdQuery {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AdminUserListQuery {
+    /// 管理员目录仅返回列表展示字段，并查询登录锁定状态。
+    pub directory: Option<bool>,
     /// 供应商id（Java `String suppliersId`）
     pub suppliers_id: Option<String>,
     /// 管理员类型（`shop` / `vendor` / 其他；Java `String adminUserType`）
@@ -356,6 +361,15 @@ mod tests {
         assert!(v.get("oldPassword").is_none());
         assert!(v.get("pwdConfirm").is_none());
         assert!(v.get("initialPassword").is_none());
+        assert!(v.get("loginLocked").is_none());
+    }
+
+    #[test]
+    fn directory_lock_status_is_output_only() {
+        let mut dto: AdminUserDTO = serde_json::from_str(r#"{"loginLocked":true}"#).unwrap();
+        assert_eq!(dto.login_locked, None);
+        dto.login_locked = Some(false);
+        assert_eq!(serde_json::to_value(dto).unwrap()["loginLocked"], false);
     }
 
     #[test]

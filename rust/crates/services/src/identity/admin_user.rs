@@ -666,8 +666,10 @@ impl AdminUserService {
         {
             next.password = hash;
         }
-        next.auth_list = "[]".to_string();
-        next.add_time = i32::try_from(utils::now_seconds()).unwrap_or(i32::MAX);
+        // 编辑资料保留原添加时间和现有自定义权限。切换角色时不继承旧权限。
+        if next.role_id != persisted.role_id || next.role_id > 0 {
+            next.auth_list = "[]".to_string();
+        }
         // Java \"buildAdminUser\"：\"suppliersId\" 非 0 时把账号类型改成 suppliers
         if next.suppliers_id != 0 {
             next.admin_type = admin_type::SUPPLIERS.to_string();
