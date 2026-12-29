@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Button, Card, ColorPicker, Input, InputNumber, Radio, RadioGroup, Slider, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, ColorPicker, Input, InputNumber, Radio, RadioGroup, Slider, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Check, Eye, EyeOff, Monitor, Settings2, Smartphone } from 'lucide-react';
+import './BuyStyleSettings.css';
 import { apiGet, apiPost } from '../api';
 import { toColorPickerValue } from '../utils/colorValue';
 import { useI18n } from '../i18n';
@@ -22,35 +24,8 @@ const { Text } = Typography;
  * 从素材库选图（支持 SVG），模块自带图标优先、全局图标兜底。
  * 11–18 为 2026-11-21 扩充（图标源自 IconPark 电商类目）。
  *
- * 样式选择为单横排图标块（用户 2026-11-19 口径）：每档渲染该样式的真实按钮
- * 样貌小预览，一排选完，不用下拉。图标颜色默认 = PC 端主题色：主题色与 PC
- * 前台同源——后台「主题风格」themeStyle 的 `--general`（pc-semi 里
- * `--pc-primary: var(--general)`，SSR 注入 :root 的同一份数据）。未显式保存过
- * 颜色（iconColor 为空）时把主题色初始化进表单并按此保存，预览与保存口径
- * 一致；已显式保存过颜色的老配置原样加载、不被主题色覆盖；「重置」回到
- * 当前 PC 主题色。
- *
- * 样式管理（2026-11-21）：卡片右上角 × 可隐藏不想要的样式（当前全局正
- * 选用的样式不可隐藏，卡上标「使用中」）；隐藏列表存同一份 buyStyle 配置
- * 的 hiddenStyles，仅约束各编辑器选择器的可选项，渲染端不消费——已被
- * 页面/模块选用的样式即使被隐藏，存量渲染照常。已隐藏样式在本页下方
- * 列表里可随时恢复。
- *
- * 图标颜色控件（2026-11-21 修复）：此前用编辑器共享 ColorField
- * （AlphaColorInput），其色块尺寸样式只存在于装修编辑器的 CSS 里，本页
- * 不加载那份 CSS，色块塌成不成形的细条。改用 Semi ColorPicker（后台
- * DecorateMobilePages 等页同款，自带样式），色块为正常方块，点开取色
- * 交互不变；「重置」保留为独立文字钮。
- *
- * 对象型分节（2026-11-21，我方新增）：buyStyle 配置新增 objStyle 子对象，
- * 字段与移动端对象型模块（商品分组/分组滑动/商品轮播）的 buyBtnStyle
- * 逐字同名，模块开启「跟随全局」时浅合并消费。两条铁律：① 渐变色默认 ""
- * （=跟随主题色），严禁填 #333333；② objStyle 的 iconColor 与上方顶层
- * iconColor 分开存（同名语义相反：顶层空=跟随主题，对象型始终显式、空回
- * 落 #ffffff），严禁合并。对象型预览为本页本地镜像实现（compat BuyButton
- * 的样式类只存在于装修编辑器 CSS，本页不加载——同上方色块塌陷的教训）。
+ * 全局样式与移动端对象型样式分别编辑、一次保存。隐藏样式只约束编辑器选项。
  */
-
 interface BuyStyleConfig {
   style: number;
   customIcon: { picUrl: string; picThumb: string };
@@ -198,9 +173,9 @@ function ObjBuyButtonPreview({ obj, themeColor }: { obj: ObjBuyStyle; themeColor
 /** 对象型分节的一行：固定宽标签 + 控件（与模块设置面的行形态对齐）。 */
 function ObjRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
-      <span style={{ width: 130, flexShrink: 0, fontSize: 14, color: '#1f2329' }}>{label}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>{children}</div>
+    <div className="buy-row">
+      <span>{label}</span>
+      <div>{children}</div>
     </div>
   );
 }
@@ -241,6 +216,10 @@ export default function BuyStyleSettings() {
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [objPickerOpen, setObjPickerOpen] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [manage, setManage] = useState(false);
+  const [saved, setSaved] = useState<BuyStyleConfig | null>(null);
+  const [retry, setRetry] = useState(0);
   const [cfg, setCfg] = useState<BuyStyleConfig>(DEFAULT_CFG);
   const [themeColor, setThemeColor] = useState(FALLBACK_THEME_COLOR);
 
@@ -259,7 +238,7 @@ export default function BuyStyleSettings() {
           const icon = (data.customIcon || {}) as Record<string, any>;
           const savedColor = String(data.iconColor || '').trim();
           const style = Number.isFinite(Number(data.style)) ? Number(data.style) : 1;
-          setCfg({
+          const initial = {
             style,
             customIcon: {
               picUrl: String(icon.picUrl || ''),
@@ -271,33 +250,39 @@ export default function BuyStyleSettings() {
             hiddenStyles: cleanHiddenStyles(data.hiddenStyles, style),
             // objStyle 缺失（存量配置）→ 清洗回默认 = 现行对象型渲染口径
             objStyle: sanitizeObjStyle(data.objStyle),
-          });
+          };
+          setCfg(initial);
+          setSaved(initial);
         } else {
-          setCfg((p) => ({ ...p, iconColor: p.iconColor || theme }));
+          const initial = { ...DEFAULT_CFG, iconColor: theme };
+          setCfg(initial);
+          setSaved(initial);
         }
       } else {
         Toast.error(t('加载购买按钮样式失败'));
       }
       setLoading(false);
     })();
-  }, [t]);
+  }, [t, retry]);
 
   // 生效颜色：表单值为空的瞬间（取色器清空）也按主题色渲染与保存，口径一致
   const effectiveColor = cfg.iconColor.trim() || themeColor;
   const isThemeColor = effectiveColor.toLowerCase() === themeColor.toLowerCase();
-  // 选中态浅底：仅 6 位 hex 可拼 alpha 后缀，其余形态走固定浅绿兜底
-  const selectedBg = /^#[0-9a-f]{6}$/i.test(themeColor) ? `${themeColor}14` : 'rgba(101, 196, 170, 0.08)';
+  const dirty = JSON.stringify(cfg) !== JSON.stringify(saved);
 
   const save = async () => {
     setSaving(true);
     try {
-      await apiPost('/setting/config/saveBuyStyle', {
+      const payload = {
         style: cfg.style,
         customIcon: cfg.customIcon,
         iconColor: effectiveColor,
         hiddenStyles: cleanHiddenStyles(cfg.hiddenStyles, cfg.style),
         objStyle: sanitizeObjStyle(cfg.objStyle),
-      });
+      };
+      await apiPost('/setting/config/saveBuyStyle', payload);
+      setSaved(payload);
+      setCfg(current => current === cfg ? payload : current);
       Toast.success(t('保存成功'));
     } catch {
       Toast.error(t('保存失败'));
@@ -334,181 +319,58 @@ export default function BuyStyleSettings() {
     );
   }
 
+  if (!saved) return <Button onClick={() => { setLoading(true); setRetry(n => n + 1); }}>{t('加载失败，点击重试')}</Button>;
+
   // 预览壳着色口径与 PC 前台一致：图标走 color（iconColor），实心文案款底色走
   // --pc-primary（= PC 主题色本身，前台不随 iconColor 变）
   const shellVars = { '--pc-primary': themeColor } as CSSProperties;
 
   return (
     <AdminPage variant="form">
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-      </div>
-
-      <Card>
-        <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
-          <div style={{ width: '100%' }}>
-            <Text strong>{t('全局购买按钮样式')}</Text>
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'nowrap',
-                gap: 10,
-                overflowX: 'auto',
-                padding: '12px 6px 8px',
-              }}
-            >
-              {STYLE_OPTIONS.filter((o) => !cfg.hiddenStyles.includes(o.value)).map((o) => {
-                const selected = cfg.style === o.value;
-                return (
-                  <div key={o.value} style={{ position: 'relative', flex: '0 0 auto' }}>
-                    <button
-                      type="button"
-                      title={t(o.label)}
-                      aria-pressed={selected}
-                      onClick={() => setCfg((p) => ({ ...p, style: o.value }))}
-                      style={{
-                        width: 88,
-                        padding: '10px 4px 8px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 8,
-                        background: selected ? selectedBg : '#fff',
-                        border: `1px solid ${selected ? themeColor : '#e3e5e8'}`,
-                        boxShadow: selected ? `0 0 0 1px ${themeColor}` : undefined,
-                        borderRadius: 6,
-                        cursor: 'pointer',
-                        font: 'inherit',
-                      }}
-                    >
-                      <span
-                        style={{
-                          ...shellVars,
-                          height: 34,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: effectiveColor,
-                        }}
-                      >
-                        {o.value === 0 ? (
-                          <HiddenStyleGlyph />
-                        ) : (
-                          <PcBuyButtonVisual style={o.value} customIcon={o.value === 10 ? cfg.customIcon : null} />
-                        )}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 12,
-                          lineHeight: 1.35,
-                          color: selected ? '#1f2329' : '#5f6570',
-                          fontWeight: selected ? 600 : 400,
-                          textAlign: 'center',
-                        }}
-                      >
-                        {t(o.short)}
-                      </span>
-                    </button>
-                    {selected ? (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: -7,
-                          right: -4,
-                          padding: '0 5px',
-                          borderRadius: 6,
-                          background: themeColor,
-                          color: '#fff',
-                          fontSize: 10,
-                          lineHeight: '15px',
-                          pointerEvents: 'none',
-                        }}
-                      >
-                        {t('使用中')}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        title={t('隐藏此样式')}
-                        aria-label={t('隐藏此样式')}
-                        onClick={() => hideStyle(o.value)}
-                        style={{
-                          position: 'absolute',
-                          top: -7,
-                          right: -4,
-                          width: 16,
-                          height: 16,
-                          padding: 0,
-                          border: '1px solid #e3e5e8',
-                          borderRadius: '50%',
-                          background: '#fff',
-                          color: '#8a8f98',
-                          fontSize: 11,
-                          lineHeight: '14px',
-                          textAlign: 'center',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            {cfg.style === 0 ? (
-              <Text type="danger">{t('选「不显示」时，所有设为跟随全局的模块都不显示购买按钮')}</Text>
-            ) : null}
-            <Text type="tertiary">
-              {t('卡片右上角 × 可隐藏不想要的样式（隐藏后不再出现在各编辑器选择器中，已使用该样式的页面渲染不受影响）；当前全局选用的样式不可隐藏')}
-            </Text>
-          </div>
-
-          {cfg.hiddenStyles.length > 0 ? (
-            <div style={{ width: '100%' }}>
-              <Text strong>{t('已隐藏样式')}</Text>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 12 }}>
-                {STYLE_OPTIONS.filter((o) => cfg.hiddenStyles.includes(o.value)).map((o) => (
-                  <div
-                    key={o.value}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '6px 8px 6px 12px',
-                      border: '1px solid #e3e5e8',
-                      borderRadius: 6,
-                      background: '#fafbfc',
-                    }}
-                  >
-                    <span
-                      style={{
-                        ...shellVars,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: effectiveColor,
-                        opacity: 0.5,
-                      }}
-                    >
-                      {o.value === 0 ? (
-                        <HiddenStyleGlyph />
-                      ) : (
-                        <PcBuyButtonVisual style={o.value} customIcon={o.value === 10 ? cfg.customIcon : null} />
-                      )}
-                    </span>
-                    <span style={{ fontSize: 12, color: '#5f6570' }}>{t(o.short)}</span>
-                    <Button size="small" theme="borderless" onClick={() => restoreStyle(o.value)}>
-                      {t('恢复')}
-                    </Button>
-                  </div>
-                ))}
+      <div className="buy-studio">
+        <div className="buy-layout">
+          <section className="buy-editor">
+            <nav aria-label={t('购买按钮样式')}>
+              <button aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor size={17}/>{t('全局样式')}</button>
+              <button aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone size={17}/>{t('移动端模块')}</button>
+            </nav>
+            {!mobile ? <>
+              <div className="buy-heading">
+                <strong>{t('按钮样式')}</strong>
+                <Button icon={<Settings2 size={15}/>} theme={manage ? 'solid' : 'light'} onClick={() => setManage(!manage)}>
+                  {manage ? t('完成管理') : t('管理样式')}{cfg.hiddenStyles.length > 0 && ' · ' + cfg.hiddenStyles.length + t(' 已隐藏')}
+                </Button>
               </div>
-            </div>
-          ) : null}
-
+              <p>{manage ? t('点击样式可隐藏或恢复。已选样式不可隐藏，已使用的页面不受影响。') :
+                t('适用于选择「跟随全局」的商品、拼团、秒杀和搜索结果等模块。')}</p>
+              <div className="buy-grid">
+                {STYLE_OPTIONS.map(o => {
+                  const selected = cfg.style === o.value;
+                  const hidden = cfg.hiddenStyles.includes(o.value);
+                  if (hidden && !manage) return null;
+                  const action = manage ? selected ? '已选' : hidden ? '恢复' : '隐藏' : '';
+                  return (
+                    <button key={o.value} type="button" title={t(o.label)}
+                      aria-label={(action ? t(action) : '') + t(o.label)} disabled={manage && selected}
+                      aria-pressed={manage ? !hidden : selected} data-chosen={selected} data-hidden={hidden}
+                      onClick={() => {
+                        if (!manage) setCfg(p => ({ ...p, style: o.value }));
+                        else if (hidden) restoreStyle(o.value);
+                        else hideStyle(o.value);
+                      }}>
+                      <span style={{ ...shellVars, color: effectiveColor }}>
+                        {o.value === 0 ? <HiddenStyleGlyph/> :
+                          <PcBuyButtonVisual style={o.value} customIcon={o.value === 10 ? cfg.customIcon : null}/>}
+                      </span>
+                      <small>{t(o.short)}</small>
+                      {selected ? <i><Check size={12}/></i> : manage && (hidden ? <EyeOff size={14}/> : <Eye size={14}/>)}
+                    </button>
+                  );
+                })}
+              </div>
+              {cfg.style === 0 && <Text type="warning">{t('跟随全局的模块将不显示购买按钮')}</Text>}
           {cfg.style === 10 ? (
-            <Space align="center" spacing={12}>
+            <Space wrap align="center" spacing={12}>
               <Text strong>{t('自定义图标')}</Text>
               {iconUrl ? (
                 <span
@@ -540,43 +402,26 @@ export default function BuyStyleSettings() {
             </Space>
           ) : null}
 
-          <Space align="center" spacing={12}>
-            <Text strong>{t('图标颜色（统一/PC 样式）')}</Text>
-            {/* Semi ColorPicker 自带方块色块样式，不依赖装修编辑器 CSS（修复色块塌陷）；
-                value 必须是 ColorValue 对象（传 hex 字符串 renderPicker 读 hsva.h 崩页，
-                2026-12-11 实报「进不去」），经 toPickerHex 归一 + toColorPickerValue
-                转换后仅供控件解析，表单原值不动 */}
-            <ColorPicker
+          <div className="buy-colors">
+            <strong>{t('图标颜色')}</strong>
+            <ColorPicker usePopover defaultFormat="hex"
               value={toColorPickerValue(toPickerHex(effectiveColor))}
               onChange={(v: any) =>
                 setCfg((p) => ({ ...p, iconColor: typeof v === 'string' ? v : String(v?.hex || '') }))
               }
-            />
+            >
+              <button type="button" className="buy-swatch" aria-label={t('选择颜色') + ' ' + (effectiveColor)} style={{ backgroundColor: effectiveColor }}/>
+            </ColorPicker>
             <Button theme="borderless" size="small" onClick={() => setCfg((p) => ({ ...p, iconColor: themeColor }))}>
               {t('重置')}
             </Button>
             <Text>{effectiveColor}</Text>
             {isThemeColor ? <Text type="tertiary">{t('（PC 主题色）')}</Text> : null}
-            <Text type="tertiary">{t('默认为 PC 端主题色，可自定义，重置即恢复主题色；仅对图标类样式（1–4、9、11–16）生效')}</Text>
-          </Space>
-
-          <Text type="tertiary">
-            {t(
-              '说明：商品、商品分组、拼团、秒杀、搜索结果等模块的购买按钮共用同一套样式。模块在装修编辑器里选「跟随全局」时使用这里的设置；模块单独选了样式则以模块为准。',
-            )}
-          </Text>
-        </Space>
-      </Card>
-
-      <Card title={t('移动端模块购买按钮（对象型）')}>
-        <Space vertical align="start" spacing={14} style={{ width: '100%' }}>
-          <Text type="tertiary">
-            {t(
-              '生效范围：仅移动端装修的「商品分组 / 分组滑动 / 商品轮播」模块在模块设置里开启「跟随全局」时使用这里的设置；与上方统一枚举样式互不影响，模块未开启跟随时以模块自己的设置为准。',
-            )}
-          </Text>
-
-          <ObjRow label={t('购买按钮图标样式')}>
+          </div>
+          <p>{t('只影响图标类按钮。文字按钮沿用 PC 主题色。')}</p>
+          </> : <div className="buy-mobile">
+            <p>{t('适用于开启「跟随全局」的移动端商品分组、分组滑动和商品轮播模块。')}</p>
+          <ObjRow label={t('图标样式')}>
             <BuyBtnStylePicker
               value={obj.btnType}
               options={H5_BUY_BTN_TYPE_OPTIONS}
@@ -619,7 +464,7 @@ export default function BuyStyleSettings() {
 
           <ObjRow label={t('文字内容')}>
             <Input
-              value={obj.text}
+              maxLength={32} value={obj.text}
               placeholder={t('请输入按钮文字内容')}
               style={{ width: 220 }}
               onChange={(v) => setObj({ text: v })}
@@ -627,10 +472,12 @@ export default function BuyStyleSettings() {
           </ObjRow>
 
           <ObjRow label={t('文字颜色')}>
-            <ColorPicker
+            <ColorPicker usePopover defaultFormat="hex"
               value={toColorPickerValue(toPickerHex(obj.textColor || '#ffffff'))}
               onChange={(v: any) => setObj({ textColor: typeof v === 'string' ? v : String(v?.hex || '') })}
-            />
+            >
+              <button type="button" className="buy-swatch" aria-label={t('选择颜色') + ' ' + (obj.textColor || '#ffffff')} style={{ backgroundColor: obj.textColor || '#ffffff' }}/>
+            </ColorPicker>
             <Button theme="borderless" size="small" onClick={() => setObj({ textColor: '#ffffff' })}>
               {t('重置')}
             </Button>
@@ -641,16 +488,17 @@ export default function BuyStyleSettings() {
             <ObjRange value={obj.textSize} min={10} max={24} onChange={(v) => setObj({ textSize: v })} />
           </ObjRow>
 
-          <ObjRow label={t('图标颜色（对象型）')}>
-            <ColorPicker
+          <ObjRow label={t('图标颜色')}>
+            <ColorPicker usePopover defaultFormat="hex"
               value={toColorPickerValue(toPickerHex(obj.iconColor || '#ffffff'))}
               onChange={(v: any) => setObj({ iconColor: typeof v === 'string' ? v : String(v?.hex || '') })}
-            />
+            >
+              <button type="button" className="buy-swatch" aria-label={t('选择颜色') + ' ' + (obj.iconColor || '#ffffff')} style={{ backgroundColor: obj.iconColor || '#ffffff' }}/>
+            </ColorPicker>
             <Button theme="borderless" size="small" onClick={() => setObj({ iconColor: '#ffffff' })}>
               {t('重置')}
             </Button>
             <Text>{obj.iconColor || '#ffffff'}</Text>
-            <Text type="tertiary">{t('与上方「图标颜色（统一/PC 样式）」分开保存：对象型按钮的图标色始终按此值生效')}</Text>
           </ObjRow>
 
           <ObjRow label={t('渐变方向')}>
@@ -667,15 +515,21 @@ export default function BuyStyleSettings() {
 
           <ObjRow label={t('渐变颜色')}>
             <Text type="tertiary">A</Text>
-            <ColorPicker
+            <ColorPicker usePopover defaultFormat="hex"
               value={toColorPickerValue(toPickerHex(obj.gradientColorA || themeColor))}
-              onChange={(v: any) => setObj({ gradientColorA: typeof v === 'string' ? v : String(v?.hex || '') })}
-            />
+              onChange={(v: any) => setObj({ gradientColorB: obj.gradientColorB || themeColor, gradientColorA: typeof v === 'string' ? v : String(v?.hex || '') })}
+            >
+              <button type="button" className="buy-swatch" aria-label={t('选择颜色') + ' ' + (obj.gradientColorA || themeColor)} style={{ backgroundColor: obj.gradientColorA || themeColor }}/>
+            </ColorPicker>
+            {obj.gradientType !== 'purity' && <>
             <Text type="tertiary">B</Text>
-            <ColorPicker
+            <ColorPicker usePopover defaultFormat="hex"
               value={toColorPickerValue(toPickerHex(obj.gradientColorB || themeColor))}
-              onChange={(v: any) => setObj({ gradientColorB: typeof v === 'string' ? v : String(v?.hex || '') })}
-            />
+              onChange={(v: any) => setObj({ gradientColorA: obj.gradientColorA || themeColor, gradientColorB: typeof v === 'string' ? v : String(v?.hex || '') })}
+            >
+              <button type="button" className="buy-swatch" aria-label={t('选择颜色') + ' ' + (obj.gradientColorB || themeColor)} style={{ backgroundColor: obj.gradientColorB || themeColor }}/>
+            </ColorPicker>
+            </>}
             {objGradientFollowsTheme ? (
               <Text type="tertiary">{t('当前：跟随主题色')}</Text>
             ) : (
@@ -684,10 +538,10 @@ export default function BuyStyleSettings() {
                 size="small"
                 onClick={() => setObj({ gradientColorA: '', gradientColorB: '' })}
               >
-                {t('改回跟随主题色')}
+                {t('跟随主题色')}
               </Button>
             )}
-            <Text type="tertiary">{t('两色都为空 = 按钮底色跟随主题色渐变')}</Text>
+
           </ObjRow>
 
           <ObjRow label={t('按钮圆角')}>
@@ -702,83 +556,51 @@ export default function BuyStyleSettings() {
             <ObjRange value={obj.paddingLeftRight} min={0} max={10} onChange={(v) => setObj({ paddingLeftRight: v })} />
           </ObjRow>
 
-          <ObjRow label={t('效果预览')}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 16,
-                padding: '10px 14px',
-                border: '1px solid #eef0f3',
-                borderRadius: 6,
-                background: '#fff',
-              }}
-            >
-              <div
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 6,
-                  background: 'linear-gradient(135deg,#f2f4f7,#e6eaef)',
-                  flexShrink: 0,
-                }}
-              />
-              <div>
-                <div style={{ fontSize: 13, color: '#333', marginBottom: 6 }}>{t('示例商品名称')}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-                  <span style={{ color: '#ff3f4f', fontWeight: 600, fontSize: 15 }}>¥6.5万</span>
-                  <ObjBuyButtonPreview obj={obj} themeColor={themeColor} />
+          </div>}
+          </section>
+          <aside className="buy-preview">
+            <div className="buy-heading"><strong>{t('实时预览')}</strong><span>{mobile ? t('移动端模块') : t('全局样式')}</span></div>
+            <div className="buy-stage">
+              <div className="buy-product">
+                <svg viewBox="0 0 240 166" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="buy-band"><stop stopColor="#526177"/><stop offset=".45" stopColor="#c2ccda"/><stop offset="1" stopColor="#45536a"/></linearGradient>
+                    <linearGradient id="buy-pad" x2="1" y2="1"><stop stopColor="#667891"/><stop offset="1" stopColor="#19283c"/></linearGradient>
+                    <radialGradient id="buy-shadow"><stop stopColor="#35476a" stopOpacity=".3"/><stop offset="1" stopColor="#35476a" stopOpacity="0"/></radialGradient>
+                  </defs>
+                  <ellipse cx="120" cy="146" rx="75" ry="10" fill="url(#buy-shadow)"/>
+                  <path d="M65 100C36 1 204 1 175 100" stroke="#324359" strokeWidth="14" fill="none"/>
+                  <path d="M63 95C36 -6 204 -6 177 95" stroke="url(#buy-band)" strokeWidth="10" fill="none"/>
+                  {[false,true].map(flip => <g key={String(flip)} transform={flip ? 'translate(240 0) scale(-1 1)' : undefined}>
+                    <g transform="rotate(-19 75 108)">
+                      <rect x="55" y="69" width="29" height="70" rx="14" fill="url(#buy-band)"/>
+                      <rect x="70" y="75" width="25" height="67" rx="12" fill="url(#buy-pad)"/>
+                      <rect x="52" y="81" width="17" height="47" rx="8" fill="#95a6bb"/>
+                      <path d="M56 90v25" stroke="#d7e4f3" strokeWidth="2" strokeLinecap="round"/>
+                    </g>
+                  </g>)}
+                </svg>
+                <div className="buy-caption">
+                  <strong>{t('无线降噪头戴式耳机')}</strong>
+                  <div><b>¥ 299</b>
+                    {mobile ? <ObjBuyButtonPreview obj={obj} themeColor={themeColor}/> :
+                      preview.show && <span style={{ ...shellVars, display: 'inline-flex', color: effectiveColor }}>
+                        <PcBuyButtonVisual style={preview.style} customIcon={preview.customIcon}/>
+                      </span>}
+                  </div>
                 </div>
               </div>
             </div>
-          </ObjRow>
-        </Space>
-      </Card>
-
-      <Card title={t('效果预览')}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            padding: '10px 14px',
-            border: '1px solid #eef0f3',
-            borderRadius: 6,
-            maxWidth: 420,
-            background: '#fff',
-          }}
-        >
-          <div
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 6,
-              background: 'linear-gradient(135deg,#f2f4f7,#e6eaef)',
-              flexShrink: 0,
-            }}
-          />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, color: '#333', marginBottom: 6 }}>{t('示例商品名称')}</div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ color: '#ff3f4f', fontWeight: 600, fontSize: 15 }}>¥6.5万</span>
-              {preview.show ? (
-                <span style={{ ...shellVars, display: 'inline-flex', color: effectiveColor }}>
-                  <PcBuyButtonVisual style={preview.style} customIcon={preview.customIcon} />
-                </span>
-              ) : (
-                <Text type="tertiary">{t('（不显示）')}</Text>
-              )}
+            <div className="buy-summary">
+              {mobile ? obj.text || t('仅图标') : t(STYLE_OPTIONS.find(o => o.value === cfg.style)?.label || '不显示')}
             </div>
-          </div>
+            <div className="buy-save">
+              <span aria-live="polite">{dirty ? t('有未保存的修改') : t('已保存')}</span>
+              <Button disabled={!dirty || saving} onClick={() => setCfg(saved)}>{t('撤销修改')}</Button>
+              <Button theme="solid" loading={saving} disabled={!dirty} onClick={save}>{t('保存设置')}</Button>
+            </div>
+          </aside>
         </div>
-      </Card>
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button type="primary" theme="solid" loading={saving} onClick={save}>
-          {t('保存')}
-        </Button>
-      </div>
-
       <GalleryPickerModal
         visible={pickerOpen}
         multiple={false}
