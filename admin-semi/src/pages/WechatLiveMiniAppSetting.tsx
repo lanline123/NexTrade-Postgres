@@ -1,201 +1,190 @@
 import { useEffect, useState } from 'react';
+import { Button, Spin, Switch, Toast } from '@douyinfe/semi-ui';
 import {
-  Button,
-  Card,
-  Input,
-  Modal,
-  Radio,
-  RadioGroup,
-  Space,
-  Spin,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+  ArrowUpRight, CheckCircle2, CircleAlert, Eye, EyeOff, Fingerprint, KeyRound,
+  LockKeyhole, PencilLine, Radio, RotateCcw, ShieldCheck, X,
+} from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
+import './WechatLiveMiniAppSetting.css';
 
-const { Text } = Typography;
-
-interface MiniAppForm {
-  wechatLiveMiniAppId: string;
-  wechatLiveMiniAppSecret: string;
-  miniImgSecCheck: number;
-}
+type Credentials = { wechatLiveMiniAppId: string; wechatLiveMiniAppSecret: string };
+type Settings = Credentials & { miniImgSecCheck: number };
+const empty: Settings = { wechatLiveMiniAppId: '', wechatLiveMiniAppSecret: '', miniImgSecCheck: 0 };
+const readValue = (value: unknown) => value && value !== '0' ? String(value) : '';
 
 export function WechatLiveMiniAppSetting() {
   const { t } = useI18n();
+  const [saved, setSaved] = useState(empty);
+  const [draft, setDraft] = useState(empty);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [secretEditVisible, setSecretEditVisible] = useState(false);
-  const [secretDraft, setSecretDraft] = useState('');
-
-  const [formState, setFormState] = useState<MiniAppForm>({
-    wechatLiveMiniAppId: '',
-    wechatLiveMiniAppSecret: '',
-    miniImgSecCheck: 0,
-  });
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [liveRes, riskRes] = await Promise.all([
-        apiGet<Record<string, any>>('/setting/config/wechatLiveSettings').catch(() => ({} as Record<string, any>)),
-        apiGet<Record<string, any>>('/setting/config/miniProgramRiskSettings').catch(() => ({} as Record<string, any>)),
-      ]);
-      setFormState({
-        wechatLiveMiniAppId: String(liveRes.wechatLiveMiniAppId || ''),
-        wechatLiveMiniAppSecret: String(liveRes.wechatLiveMiniAppSecret || ''),
-        miniImgSecCheck: Number(riskRes.miniImgSecCheck ?? 0),
-      });
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('加载配置失败') });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [replacing, setReplacing] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      apiGet<Credentials>('/setting/config/wechatLiveSettings'),
+      apiGet<{ miniImgSecCheck: number }>('/setting/config/miniProgramRiskSettings'),
+    ]).then(([live, risk]) => {
+      if (!active) return;
+      const data = {
+        wechatLiveMiniAppId: readValue(live.wechatLiveMiniAppId),
+        wechatLiveMiniAppSecret: readValue(live.wechatLiveMiniAppSecret),
+        miniImgSecCheck: Number(risk.miniImgSecCheck) === 1 ? 1 : 0,
+      };
+      setSaved(data);
+      setDraft(data);
+      setFailed(false);
+    }).catch(() => {
+      if (active) setFailed(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [attempt]);
 
-  const maskSecret = (secret: string) => {
-    if (!secret) return '';
-    if (secret.length <= 8) return '********';
-    return secret.slice(0, 4) + '****' + secret.slice(-4);
-  };
+  if (loading) return <div className="wlm-message"><Spin size="large" /></div>;
+  if (failed) return <div className="wlm-message" role="alert">
+    <CircleAlert size={18} />{t('无法加载小程序设置')}
+    <Button onClick={() => setAttempt(attempt + 1)}>{t('重新加载')}</Button>
+  </div>;
 
-  const handleSubmit = async () => {
-    setSaving(true);
-    try {
-      await Promise.all([
-        apiPost('/setting/config/saveWechatLive', {
-          wechatLiveMiniAppId: formState.wechatLiveMiniAppId,
-          wechatLiveMiniAppSecret: formState.wechatLiveMiniAppSecret,
-        }),
-        apiPost('/setting/config/saveMiniProgramRisk', {
-          miniImgSecCheck: formState.miniImgSecCheck,
-        }),
-      ]);
-      Toast.success({ content: t('修改成功') });
-      await loadData();
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const id = draft.wechatLiveMiniAppId.trim();
+  const secret = draft.wechatLiveMiniAppSecret.trim();
+  const liveChanged = id !== saved.wechatLiveMiniAppId || secret !== saved.wechatLiveMiniAppSecret;
+  const riskChanged = draft.miniImgSecCheck !== saved.miniImgSecCheck;
+  const dirty = liveChanged || riskChanged;
+  const complete = !!(id && secret);
+  const checking = !!draft.miniImgSecCheck;
 
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
+  function reset() {
+    setDraft(saved);
+    setVisible(false);
+    setReplacing(false);
+    setError('');
   }
 
-  return (
-    <Card className="auto-config-card" shadows="hover">
-      <div className="auto-config-section">
-        <h4>{t('小程序直播/视频号配置')}<span className="auto-config-section-count">{t('{count} 项', { count: 2 })}</span></h4>
-        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('小程序直播与视频号使用的独立应用配置。')}</Text>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="auto-config-field">
-            <label>{t('小程序AppID')}</label>
-            <div className="auto-config-control">
-              <Input
-                placeholder={t('请输入小程序AppID')}
-                value={formState.wechatLiveMiniAppId}
-                onChange={(val) => setFormState({ ...formState, wechatLiveMiniAppId: val })}
-              />
-              <p className="auto-config-field-help">
-                {t('小程序直播/视频号使用的独立小程序AppID，微信小程序公众平台->设置->开发设置中获取')}
-              </p>
-            </div>
-          </div>
+  async function save() {
+    if (!dirty || saving) return;
+    if (liveChanged && !complete && (id || secret)) {
+      setError(t('请配对填写 AppID 和 AppSecret，或同时清空两项。'));
+      document.getElementById(id ? 'wlm-secret' : 'wlm-id')?.focus();
+      return;
+    }
+    setSaving(true);
+    setVisible(false);
+    setError('');
+    const credentials = { wechatLiveMiniAppId: id, wechatLiveMiniAppSecret: secret };
+    const risk = { miniImgSecCheck: draft.miniImgSecCheck };
+    const [liveResult, riskResult] = await Promise.allSettled([
+      liveChanged ? apiPost('/setting/config/saveWechatLive', credentials) : undefined,
+      riskChanged ? apiPost('/setting/config/saveMiniProgramRisk', risk) : undefined,
+    ]);
+    const liveOK = liveResult.status === 'fulfilled';
+    const riskOK = riskResult.status === 'fulfilled';
+    setSaved({ ...saved, ...(liveOK ? credentials : {}), ...(riskOK ? risk : {}) });
+    if (liveOK) {
+      setReplacing(false);
+      setDraft({ ...draft, ...credentials });
+    }
+    setSaving(false);
+    if (liveOK && riskOK) Toast.success(t('小程序设置已保存'));
+    else setError(!liveOK && !riskOK ? t('保存失败，请重试') :
+      !liveOK ? t('应用凭证保存失败，请重试') : t('头像安全检测设置保存失败，请重试'));
+  }
 
-          <div className="auto-config-field">
-            <label>{t('小程序AppSecret')}</label>
-            <div className="auto-config-control">
-              <Space align="center">
-                <Text style={{ width: 280, fontFamily: 'monospace' }}>
-                  {formState.wechatLiveMiniAppSecret ? maskSecret(formState.wechatLiveMiniAppSecret) : t('未配置')}
-                </Text>
-                <Button
-                  theme="borderless"
-                  type="primary"
-                  onClick={() => {
-                    setSecretDraft(formState.wechatLiveMiniAppSecret);
-                    setSecretEditVisible(true);
-                  }}
-                >
-                  {t('编辑')}
-                </Button>
-              </Space>
-              <p className="auto-config-field-help">
-                {t('小程序直播/视频号使用的独立小程序AppSecret，微信小程序公众平台->设置->开发设置中获取')}
-              </p>
-              <p className="auto-config-field-help">
-                {t('编辑完成后，点击下方提交按钮确认修改，请确保填写正确的小程序AppSecret')}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="auto-config-section">
-        <h4>{t('风控配置')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
-        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('小程序内容安全检测规则。')}</Text>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="auto-config-field">
-            <label>{t('图片鉴黄')}</label>
-            <div className="auto-config-control">
-              <RadioGroup
-                value={formState.miniImgSecCheck}
-                onChange={(e) =>
-                  setFormState({ ...formState, miniImgSecCheck: Number(e.target.value) })
-                }
-              >
-                <Radio value={1}>{t('开启')}</Radio>
-                <Radio value={0}>{t('关闭')}</Radio>
-              </RadioGroup>
-              <p className="auto-config-field-help">
-                {t('开启后，小程序端上传头像时将调用微信内容安全接口检测，违规图片将被拦截')}
-              </p>
-              <p className="auto-config-field-help">
-                {t('微信限制单个小程序每分钟最多调用 2000 次、每天最多 200000 次，超出限制后本次检测将自动放行')}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="auto-config-actions">
-        <Button theme="solid" type="primary" loading={saving} onClick={handleSubmit}>
-          {t('提交')}
-        </Button>
-      </div>
-
-      <Modal
-        title={t('小程序AppSecret')}
-        visible={secretEditVisible}
-        onCancel={() => setSecretEditVisible(false)}
-        onOk={() => {
-          setFormState({ ...formState, wechatLiveMiniAppSecret: secretDraft.trim() });
-          setSecretEditVisible(false);
-        }}
-        width={480}
-        okText={t('确定')}
-        cancelText={t('取消')}
-      >
+  return <div className="wlm">
+    <fieldset disabled={saving}>
+      <section className="wlm-card wlm-live">
         <div>
-          <div style={{ marginBottom: 6, fontWeight: 500 }}>{t('小程序AppSecret')}</div>
-          <Input
-            placeholder={t('请输入小程序AppSecret')}
-            value={secretDraft}
-            onChange={(val) => setSecretDraft(val)}
-          />
+          <div className="wlm-heading">
+            <span className="wlm-icon"><Radio size={22} /></span>
+            <h2>{t('小程序直播与视频号')}</h2>
+            <span className="wlm-badge" data-ready={complete}>
+              {complete ? t('凭证已填写') : id || secret ? t('待补全') : t('未配置')}
+            </span>
+          </div>
+          <p>{t('填写直播与视频号使用的独立小程序凭证。')}</p>
+          <label htmlFor="wlm-id">{t('小程序 ID')} <span>AppID</span></label>
+          <div className="wlm-input">
+            <Fingerprint size={18} />
+            <input id="wlm-id" placeholder={t('请输入小程序 AppID')} autoComplete="off" spellCheck={false}
+              value={draft.wechatLiveMiniAppId} onChange={e => {
+                setDraft({ ...draft, wechatLiveMiniAppId: e.target.value });
+                setError('');
+              }} />
+          </div>
+          <label htmlFor="wlm-secret">{t('小程序密钥')} <span>AppSecret</span></label>
+          <div className="wlm-input">
+            <LockKeyhole size={17} />
+            {saved.wechatLiveMiniAppSecret && !replacing ? <>
+              <input id="wlm-secret" readOnly value="••••••••••••••••" />
+              <button type="button" onClick={() => {
+                setReplacing(true);
+                setDraft({ ...draft, wechatLiveMiniAppSecret: '' });
+                setError('');
+              }}><PencilLine size={15} />{t('更换密钥')}</button>
+            </> : <>
+              <input key="edit" id="wlm-secret" autoFocus={replacing} type={visible ? 'text' : 'password'}
+                autoComplete="new-password" spellCheck={false} value={draft.wechatLiveMiniAppSecret}
+                placeholder={t('请输入小程序 AppSecret')} onChange={e => {
+                  setDraft({ ...draft, wechatLiveMiniAppSecret: e.target.value });
+                  setError('');
+                }} />
+              <button type="button" aria-label={visible ? t('隐藏密钥') : t('显示密钥')}
+                onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              {replacing && <button type="button" onClick={() => {
+                setReplacing(false);
+                setVisible(false);
+                setError('');
+                setDraft({ ...draft, wechatLiveMiniAppSecret: saved.wechatLiveMiniAppSecret });
+              }}><X size={15} />{t('取消')}</button>}
+            </>}
+          </div>
         </div>
-      </Modal>
-    </Card>
-  );
+        <aside>
+          <div className="wlm-art" aria-hidden="true"><KeyRound size={28} /></div>
+          <h3>{t('如何获取应用凭证？')}</h3>
+          <ol>
+            <li>{t('登录微信公众平台，选择对应的小程序。')}</li>
+            <li>{t('进入「设置」中的「开发设置」。')}</li>
+            <li>{t('找到 AppID 和 AppSecret，填入表单。')}</li>
+          </ol>
+          <a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener noreferrer">
+            {t('前往微信公众平台')}<ArrowUpRight size={16} />
+          </a>
+        </aside>
+      </section>
+      <section className="wlm-card">
+        <div className="wlm-heading">
+          <span className="wlm-icon wlm-shield"><ShieldCheck size={22} /></span>
+          <h2>{t('头像安全检测')}</h2>
+          <span className="wlm-state">{checking ? t('已开启') : t('已关闭')}</span>
+          <Switch aria-label={t('头像安全检测')} checked={checking} disabled={saving}
+            onChange={value => {
+              setDraft({ ...draft, miniImgSecCheck: value ? 1 : 0 });
+              setError('');
+            }} />
+        </div>
+        <p>{t('开启后，用户上传头像时会调用微信内容安全接口，拦截违规图片。')}</p>
+        <div className="wlm-limit"><CircleAlert size={16} />
+          {t('每个小程序每分钟最多检测 2,000 次，每天最多 200,000 次。超出限额后，头像将直接放行。')}
+        </div>
+      </section>
+      <footer className="wlm-card">
+        <span role="status" data-dirty={dirty} data-error={!!error}>
+          {dirty ? <CircleAlert size={16} /> : <CheckCircle2 size={16} />}
+          {error || (saving ? t('正在保存…') : dirty ? t('有未保存的修改') : t('暂无修改'))}
+        </span>
+        <Button icon={<RotateCcw size={15} />} disabled={saving || !dirty} onClick={reset}>{t('撤销修改')}</Button>
+        <Button theme="solid" disabled={!dirty || saving} loading={saving} onClick={save}>{t('保存设置')}</Button>
+      </footer>
+    </fieldset>
+  </div>;
 }
