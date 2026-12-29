@@ -46,6 +46,7 @@ import SecretInput from '../components/SecretInput';
 import EmptyState from '../framework/EmptyState';
 import SettingsActions from '../framework/SettingsActions';
 import './auto-config.css';
+import OrderSettings from './OrderSettings';
 import LoginSettings from './LoginSettings';
 import { confirmAction } from '../framework/confirm';
 
@@ -405,6 +406,7 @@ interface AutoConfigPageProps {
   onSaved?: (values: Record<string, unknown>) => void;
   modern?: boolean;
   loginLayout?: boolean;
+  orderLayout?: boolean;
 }
 
 function matchesCondition(condition: ConfigWhen | undefined, values: Record<string, unknown>): boolean {
@@ -664,6 +666,7 @@ export default function AutoConfigPage({
   onSaved,
   modern,
   loginLayout,
+  orderLayout,
 }: AutoConfigPageProps) {
   const { t } = useI18n();
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -1234,7 +1237,7 @@ export default function AutoConfigPage({
   })).filter(group => group.items.length > 0 || visibleActions(group.title).length > 0);
   const footer = (
     <SettingsActions changes={changed.size} saving={saving} onRestore={restore} onSave={save}
-      sections={loginLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
+      sections={loginLayout || orderLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
       onJump={index => {
         const section = rootRef.current?.querySelector(`#settings-section-${index}`);
         (section?.closest('.base-settings-card') || section)?.scrollIntoView({ block: 'start' });
@@ -1244,6 +1247,17 @@ export default function AutoConfigPage({
         : visibleActions(undefined))}
     </SettingsActions>
   );
+
+  if (orderLayout) {
+    return (
+      <div ref={rootRef} className="base-settings-list settings-form">
+        <OrderSettings values={values} changed={changed} update={update}
+          reasons={renderers?.afterSalesReasonList?.({ value: values.afterSalesReasonList, values, update })}
+          resetVersion={resetVersion} />
+        {footer}
+      </div>
+    );
+  }
 
   if (loginLayout) {
     return (

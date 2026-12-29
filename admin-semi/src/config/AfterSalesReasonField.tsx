@@ -85,7 +85,7 @@ export default function AfterSalesReasonField({
           disabled={list.length >= 10}
           onClick={() => setAdding(true)}
         >
-          {t('+ 新增原因')}
+          {t('新增原因')}
         </Button>
       )}
     </div>

@@ -1523,6 +1523,9 @@ const configPages: Record<string, ConfigPageDef> = {
       // 代客跨店三方分成：任一比例非法或合计 >100% 拒绝保存（后端同口径强校验）
       const rateKeys = ['proxyPlatformRate', 'proxyShopRate', 'proxyFulfillRate'];
       if (rateKeys.some((k) => values[k] !== undefined && values[k] !== null && values[k] !== '')) {
+        if (rateKeys.some(k => values[k] == null || values[k] === '')) {
+          return '请填写三方分成比例，不参与分成请填 0';
+        }
         const rates = rateKeys.map((k) => Number(values[k]));
         if (rates.some((r) => !Number.isFinite(r) || r < 0 || r > 100)) {
           return '代客下单跨店分成比例须在 0~100 之间';
@@ -2398,6 +2401,7 @@ export default function App() {
         <AutoConfigPage
           key={page}
           {...configPages[page]}
+          orderLayout={page === 'baseOrderManage'}
           loginLayout={page === 'loginSetting'}
           onSaved={page === 'globalSetting' || page === 'seoSettings' ? applyGlobalSettings : undefined}
         />
