@@ -3,6 +3,7 @@ export default defineAppConfig({
         "pages/index/index",
         "pages/search/index",
         "pages/search/result",
+        "pages/search/suggestions",
         "pages/search/image",
         "pages/aiGuide/index",
         "pages/order/offlinePayment",

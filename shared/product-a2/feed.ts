@@ -40,7 +40,8 @@ export const defaults = {
     waterfall: 1, portrait: 0, sortMode: "smart", backgroundColor: "#ffffff",
     ...cardColors, ...presetGradient(gradientPresets[0]),
     showBadge: 1, showBrief: 1, showSavings: 1, showMarketPrice: 1,
-    showPromotions: 1
+    showPromotions: 1, showSuggestions: 0, suggestionAfter: 4,
+    suggestionProducts: { productSelectType: 4, productNumber: 0 }
 };
 
 type Promotion = { coupon?: string; gift?: boolean; discount?: boolean; discountLabel?: string };
@@ -126,4 +127,16 @@ export function measureGrid(grid: HTMLElement | null, enabled: boolean) {
         grid.classList.remove("sg-flow");
         cells.forEach(cell => cell.style.removeProperty("grid-row-end"));
     };
+}
+
+export function suggestionPreview(d: Data) {
+    const source = d.suggestionProducts;
+    if (!Number(d.showSuggestions) || !source) return undefined;
+    const limit = Number(source.productNumber);
+    if (Number(source.productSelectType) !== 1 && limit > 0 && limit < 4) return undefined;
+    return { ...source, productNumber: 4 };
+}
+
+export function suggestionIndex(d: Data, count: number) {
+    return Math.min(count, Math.max(0, Math.floor(Number(d.suggestionAfter) || 0)));
 }

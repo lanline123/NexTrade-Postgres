@@ -12,6 +12,6 @@ registerModule({
     preview: () => import("./Preview"),
     settings: () => import("./Settings"),
     getDefaultValue: () => cloneDeep({
-        ...defaults, products: { ...defaultProducts, productSelectType: 4, productNumber: 12 }
+        ...defaults, showSuggestions: 1, products: { ...defaultProducts, productSelectType: 4, productNumber: 12 }
     })
 });

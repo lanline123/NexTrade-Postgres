@@ -1,0 +1,17 @@
+.sg-list {
+    min-height: 100vh;
+    background: #f6f6f6;
+
+    .tig-navbar .navbar .left .icon-houtui { color: #fff; }
+    .sg-list-content { position: relative; isolation: isolate; padding-top: 10px; }
+    .sg-list-content::before {
+        content: ""; position: absolute; inset: 0 0 auto; height: 102px; z-index: -1;
+        background: linear-gradient(#eb6850, #dc4542);
+        border-radius: 0 0 50% 50% / 0 0 20% 20%;
+    }
+    .sg-list-state { padding: 135px 12px 30px; color: #777; text-align: center; font-size: 14px; }
+    .sg-feed .sg-body { padding: 9px 12px 12px; }
+    .sg-feed .sg-price { padding-top: 10px; row-gap: 0; }
+    .sg-feed .sg-market { flex-basis: 100%; line-height: 16px; }
+    .sg-list-label { border: 1px solid currentColor; border-radius: 3px; padding: 0 2px; font-size: 11px; line-height: 14px; font-weight: 400; }
+}

@@ -22,7 +22,7 @@ export default function Settings({ data, onChange }: { data: Data; onChange: (pa
         </div>
     );
     return <div className="a2-inspector">
-        <SettingsTabs tabs={["商品内容", "卡片样式", "模块背景"]}>
+        <SettingsTabs tabs={["商品内容", "卡片样式", "模块背景", "你可能在找"]}>
             <>
                 <section>
                     <h4>商品来源</h4>
@@ -112,6 +112,20 @@ export default function Settings({ data, onChange }: { data: Data; onChange: (pa
                     </div>
                 </section>}
             </>
+            <section>
+                {toggle("showSuggestions", "你可能在找")}
+                <p>首页展示前四件商品，点击整张卡片进入独立的双列商品页。少于四件时隐藏入口。</p>
+                {!!Number(d.showSuggestions) && <>
+                    <div className="a2-row">
+                        <span>插入到第几件商品后</span>
+                        <InputNumber aria-label="插入到第几件商品后" min={0} precision={0} value={d.suggestionAfter}
+                            onNumberChange={suggestionAfter => onChange({ suggestionAfter })} />
+                    </div>
+                    <p>填 0 放在商品前，超过商品数量时放在末尾。首位图片不计入数量。</p>
+                    <h4>推荐商品来源</h4>
+                    <ProductsSourceField pagedFeed field="suggestionProducts" data={d} onChange={onChange} />
+                </>}
+            </section>
         </SettingsTabs>
     </div>;
 }
