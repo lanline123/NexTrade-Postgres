@@ -16111,7 +16111,7 @@ CREATE TABLE IF NOT EXISTS e_card_link_delivery (
 CREATE TABLE IF NOT EXISTS guest_cart_session (
     token_hash bytea PRIMARY KEY,
     user_id integer NOT NULL UNIQUE,
-    expires_at timestamptz NOT NULL
+    expires_at bigint NOT NULL
 );
 
 -- 来源：rust/migrations/099_guest_checkout.sql
@@ -16128,14 +16128,14 @@ CREATE TABLE IF NOT EXISTS guest_order_access (
 CREATE TABLE IF NOT EXISTS guest_order_grant (
     token_hash bytea NOT NULL,
     order_id integer NOT NULL REFERENCES guest_order_access(order_id),
-    expires_at timestamptz NOT NULL,
+    expires_at bigint NOT NULL,
     PRIMARY KEY(token_hash, order_id)
 );
 
 -- 来源：rust/migrations/099_guest_checkout.sql
 CREATE TABLE IF NOT EXISTS guest_request_limit (
     bucket bytea PRIMARY KEY,
-    reset_at timestamptz NOT NULL,
+    reset_at bigint NOT NULL,
     hits integer NOT NULL
 );
 

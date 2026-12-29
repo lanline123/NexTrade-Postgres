@@ -3,7 +3,7 @@
 CREATE TABLE IF NOT EXISTS guest_cart_session (
     token_hash bytea PRIMARY KEY,
     user_id integer NOT NULL UNIQUE,
-    expires_at timestamptz NOT NULL
+    expires_at bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS guest_cart_expiry ON guest_cart_session (expires_at);
 
@@ -20,7 +20,7 @@ CREATE INDEX IF NOT EXISTS guest_order_lookup ON guest_order_access (contact, pa
 CREATE TABLE IF NOT EXISTS guest_order_grant (
     token_hash bytea NOT NULL,
     order_id integer NOT NULL REFERENCES guest_order_access(order_id),
-    expires_at timestamptz NOT NULL,
+    expires_at bigint NOT NULL,
     PRIMARY KEY(token_hash, order_id)
 );
 CREATE INDEX IF NOT EXISTS guest_grant_expiry ON guest_order_grant (expires_at);
@@ -28,7 +28,7 @@ CREATE INDEX IF NOT EXISTS guest_grant_order ON guest_order_grant (order_id);
 
 CREATE TABLE IF NOT EXISTS guest_request_limit (
     bucket bytea PRIMARY KEY,
-    reset_at timestamptz NOT NULL,
+    reset_at bigint NOT NULL,
     hits integer NOT NULL
 );
 CREATE INDEX IF NOT EXISTS guest_limit_expiry ON guest_request_limit (reset_at);
