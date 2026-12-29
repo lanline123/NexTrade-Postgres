@@ -1,3 +1,9 @@
+## 2026-12-29 迁移 099 时间口径修复【我方新增】
+
+- 游客购买笔 05007020 的迁移 099 三个时间列（guest_cart_session.expires_at、guest_order_grant.expires_at、guest_request_limit.reset_at）用 timestamptz，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红、后端部署被拦，游客查单接口未上线。
+- 修复：迁移 099 与安装基线 baseline.sql 三列改 bigint；guest.rs 与 scheduler.rs 全部读写由 now()/interval 改 extract(epoch from now())::bigint 加秒数偏移（1 分钟=60、1 小时=3600、7 天=7*86400、清理宽限 86400），语义不变。
+- 同类 sweep：该笔新增时间列仅此三列，代码中 guest 表 now() 比较共 9 处全改，无残留。
+
 ## 2026-12-28 客服历史会话页去掉框架标题行【我方新增】
 
 - 用户确认预览方案 A：左上角「历史会话列表」为框架 AdminLayout 自动渲染的标题行（占 40px），页面身份已由页签与框内「会话列表」表明，独立标题行多余。

@@ -451,11 +451,11 @@ async fn guest_expiry_loop(repos: Arc<Repositories>) {
         tokio::time::sleep(Duration::from_secs(900)).await;
         let result = sqlx::query(
             r#"WITH grants AS (
-                DELETE FROM guest_order_grant WHERE expires_at < now()
+                DELETE FROM guest_order_grant WHERE expires_at < extract(epoch from now())::bigint
             ), limits AS (
-                DELETE FROM guest_request_limit WHERE reset_at < now()
+                DELETE FROM guest_request_limit WHERE reset_at < extract(epoch from now())::bigint
             ), expired AS (
-                DELETE FROM guest_cart_session WHERE expires_at < now() - interval '1 day'
+                DELETE FROM guest_cart_session WHERE expires_at < extract(epoch from now())::bigint - 86400
                 RETURNING user_id
             ), carts AS (
                 DELETE FROM cart WHERE user_id IN (SELECT user_id FROM expired)

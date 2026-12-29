@@ -100,10 +100,10 @@ fn authorization(headers: &HeaderMap) -> CoreResult<Vec<u8>> {
 async fn limit(s: &PublicState, key: &str, max: i32) -> CoreResult<()> {
     let hits: i32 = sqlx::query_scalar(
         "INSERT INTO guest_request_limit AS l (bucket, reset_at, hits)
-         VALUES ($1, now()+interval '1 minute',1)
+         VALUES ($1, extract(epoch from now())::bigint+60,1)
          ON CONFLICT(bucket) DO UPDATE SET
-         hits=CASE WHEN l.reset_at<=now() THEN 1 ELSE l.hits+1 END,
-         reset_at=CASE WHEN l.reset_at<=now() THEN excluded.reset_at ELSE l.reset_at END
+         hits=CASE WHEN l.reset_at<=extract(epoch from now())::bigint THEN 1 ELSE l.hits+1 END,
+         reset_at=CASE WHEN l.reset_at<=extract(epoch from now())::bigint THEN excluded.reset_at ELSE l.reset_at END
          RETURNING hits",
     )
     .bind(digest(key))
@@ -131,7 +131,7 @@ async fn session(State(s): State<PublicState>, headers: HeaderMap) -> ApiResult<
     )
     .bind(format!("guest_{}", Uuid::new_v4().simple()))
     .fetch_one(&mut *tx).await.map_err(db)?;
-    sqlx::query("INSERT INTO guest_cart_session VALUES ($1,$2,now()+interval '7 days')")
+    sqlx::query("INSERT INTO guest_cart_session VALUES ($1,$2,extract(epoch from now())::bigint+7*86400)")
         .bind(digest(&token))
         .bind(uid)
         .execute(&mut *tx)
@@ -154,7 +154,7 @@ async fn cart_auth(
         return Err(Error::biz_msg("请先登录").into());
     }
     let uid: i32 = sqlx::query_scalar(
-        "SELECT user_id FROM guest_cart_session WHERE token_hash=$1 AND expires_at>now()",
+        "SELECT user_id FROM guest_cart_session WHERE token_hash=$1 AND expires_at>extract(epoch from now())::bigint",
     )
     .bind(authorization(req.headers())?)
     .fetch_optional(&s.repos.pool)
@@ -291,7 +291,7 @@ async fn grant(s: &PublicState, contact: &str, hash: &[u8], id: Option<i32>) -> 
     let token = secret();
     let rows = sqlx::query(
         "INSERT INTO guest_order_grant (token_hash,order_id,expires_at)
-        SELECT $1,order_id,now()+interval '1 hour' FROM guest_order_access
+        SELECT $1,order_id,extract(epoch from now())::bigint+3600 FROM guest_order_access
         WHERE contact=$2 AND password_hash=$3 AND ($4::int IS NULL OR order_id=$4)
         AND claimed_by IS NULL FOR SHARE",
     )
@@ -406,7 +406,7 @@ async fn authorized_order(
         r#"SELECT o.user_id FROM guest_order_grant g
         JOIN guest_order_access a ON a.order_id=g.order_id
         JOIN "order" o ON o.order_id=g.order_id OR o.parent_order_id=g.order_id
-        WHERE g.token_hash=$1 AND g.expires_at>now() AND a.claimed_by IS NULL
+        WHERE g.token_hash=$1 AND g.expires_at>extract(epoch from now())::bigint AND a.claimed_by IS NULL
         AND o.is_del=0 AND o.order_id=$2"#,
     )
     .bind(authorization(headers)?)
@@ -484,7 +484,7 @@ pub(super) async fn claim_verified(s: &PublicState, uid: i32, token: &str) -> Co
     let roots: Vec<i32> = sqlx::query_scalar(
         r#"UPDATE guest_order_access a SET claimed_by=$1
         FROM guest_order_grant g,"user" u WHERE g.order_id=a.order_id AND u.user_id=$1
-        AND g.token_hash=$2 AND g.expires_at>now() AND a.claimed_by IS NULL
+        AND g.token_hash=$2 AND g.expires_at>extract(epoch from now())::bigint AND a.claimed_by IS NULL
         AND ((u.mobile_validated=1 AND a.contact=u.mobile) OR
              (u.email_validated=1 AND a.contact=lower(u.email)))
         RETURNING a.order_id"#,
