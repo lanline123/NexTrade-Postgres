@@ -38,10 +38,10 @@ export function RelatedProducts({ id, category }: { id: number; category?: numbe
 
 type Nodes = Record<DetailKey, ReactNode>;
 
-function DetailTabs({ keys, nodes, id, preview }: { keys: DetailKey[]; nodes: Nodes; id: number; preview?: boolean }) {
+function DetailTabs({ keys, nodes, id, preview, expandTabs }: { keys: DetailKey[]; nodes: Nodes; id: number; preview?: boolean; expandTabs?: boolean }) {
     const [selected, setSelected] = useState<DetailKey>("detail");
     const [hasSale, setHasSale] = useState(false);
-    const tabs = keys.filter(key => key !== "afterSale" || hasSale);
+    const tabs = keys.filter(key => expandTabs || key !== "afterSale" || hasSale);
     const active = tabs.includes(selected) ? selected : tabs[0];
     const choose = (key: DetailKey) => {
         setSelected(key);
@@ -53,15 +53,15 @@ function DetailTabs({ keys, nodes, id, preview }: { keys: DetailKey[]; nodes: No
     };
     const spec = nodes.spec;
     const expandedSpec = isValidElement<{ expanded?: boolean }>(spec) ? cloneElement(spec, { expanded: true }) : spec;
-    return <View className="pd-detail-tabs" data-detail-block={preview ? "detail" : undefined}>
+    return <View className="pd-detail-tabs" data-detail-block={preview && !expandTabs ? "detail" : undefined}>
         {tabs.length > 0 && <View className="pd-subnav">
             {tabs.map(key => <View key={key} className={active === key ? "pd-selected" : ""}
                 onClick={() => choose(key)}>
                 {t(key === "detail" ? "商品介绍" : detailLabels[key])}
             </View>)}
         </View>}
-        {keys.map(key => <View key={key} style={{ display: key === active ? "block" : "none" }}>
-            {key === "afterSale" ? <AfterSaleCard id={id} expanded onAvailable={setHasSale} /> : key === "spec" ? expandedSpec : nodes[key]}
+        {keys.map(key => <View key={key} data-detail-block={expandTabs ? key : undefined} style={{ display: expandTabs || key === active ? "block" : "none" }}>
+            {!expandTabs && key === "afterSale" ? <AfterSaleCard id={id} expanded onAvailable={setHasSale} /> : key === "spec" ? expandedSpec : nodes[key]}
         </View>)}
     </View>;
 }
@@ -75,7 +75,7 @@ function categoryOf(key: DetailKey) {
 }
 
 /** Only combine adjacent items. A block dragged away from its group keeps its new position. */
-export default function DetailCards({ keys, nodes, id, preview }: { keys: DetailKey[]; nodes: Nodes; id: number; preview?: boolean }) {
+export default function DetailCards({ keys, nodes, id, preview, expandTabs }: { keys: DetailKey[]; nodes: Nodes; id: number; preview?: boolean; expandTabs?: boolean }) {
     const groups: { kind: string; items: DetailKey[] }[] = [];
     for (const key of keys) {
         if (!nodes[key]) continue;
@@ -86,7 +86,7 @@ export default function DetailCards({ keys, nodes, id, preview }: { keys: Detail
     }
     return <>{groups.map(({ kind, items }) => {
         if (kind === "tabs" && items.includes("detail")) {
-            return <DetailTabs key="detail" keys={items} id={id} nodes={nodes} preview={preview} />;
+            return <DetailTabs key="detail" keys={items} id={id} nodes={nodes} preview={preview} expandTabs={expandTabs} />;
         }
         return <View key={items[0]} className={"pd-group pd-group-" + kind}>
             {items.map(key => <View key={key} className={"pd-part pd-part-" + key} data-detail-block={preview ? key : undefined}>

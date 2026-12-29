@@ -1,11 +1,13 @@
 import DetailBody from "@/pages/product/DetailBody";
+import { activityCard } from "@/pages/product/src/productCoupon/ActivityCard";
+import { bannerKind } from "../../../../../shared/product-detail/priceBanner";
 import { readBlocks, resolveDetailStyle } from "../../../../../shared/product-detail/layout";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { View, Text } from "@tarojs/components";
 
 import ProductNav from "@/pages/product/src/productNav";
 import { getProductSkuDetail } from "@/api/product/product";
-import { getCategoryProduct } from "@/api/search/search";
+import { sampleDetail, sampleSections, SamplePriceBanners, useSampleImages } from "./SampleProduct";
 import { useConfigStore } from "@/store/config";
 import { isMerchant } from "@/utils";
 import { t } from "@/utils/i18n";
@@ -38,19 +40,7 @@ import "@/pages/product/index.scss";
  * 页面生命周期、分享、规格弹窗、TigLayout 页壳），无法在嵌入预览里独立
  * 挂载，故按其渲染结构拼装（见报告差距说明）。
  *
- * 样例商品口径（确定性）：商品列表接口（与搜索页同一 getCategoryProduct）
- * 默认排序取第一条在售商品，再走详情接口取全量详情；取不到商品时渲染
- * 明确占位而非空白。admin 兼容渲染 Preview 的样例是写死演示数据（竖条纹
- * 衬衫），本分支取真实商品，口径差异见报告。
- *
- * 样例可选【我方新增】（2026-11-21 方案二）：编辑器可经 previewProductId
- * 指定样例商品（如秒杀/团购活动商品），活动态与价格门控得以验版；不指定
- * （0/缺省）时保持第一条在售商品的原口径不变。
- *
- * 区块排序【原版有·我方补齐】（2026-11-21 方案二）：本预览渲染的规格/
- * 评价/售后三区块同样消费 moduleSortList（与详情页本体共用
- * pages/product/sortBlocks 口径），编辑器里改的排序/显隐在预览即时可见；
- * 本预览无券条/活动卡锚点，该两键不在场、不参与填回。
+ * 未选商品时使用内置示例。按商品 ID 重新挂载，隔离异步详情请求和组件状态。
  */
 
 /** 装修字段归一（同详情页：布尔兼容 "false"/0/"0"，数字兼容字符串） */
@@ -65,6 +55,11 @@ const toDecorateNumber = (val: unknown) => {
 };
 
 export default function ProductConfigPreview({ module, type, previewProductId }: { module: any; type: string; previewProductId?: number }) {
+    const sampleId = previewProductId && previewProductId > 0 ? previewProductId : 0;
+    return <ProductPreview key={sampleId} module={module} type={type} sampleId={sampleId} />;
+}
+
+function ProductPreview({ module, type, sampleId }: { module: any; type: string; sampleId: number }) {
     const config = useMemo<Record<string, any>>(() => resolveDetailStyle(module ?? {}), [module]);
     const cards = !!config.cardLayout;
     // 接口/编辑器未回 decorateStyle 时按模块 type 回填（同详情页 fetchDecorateConfig）
@@ -76,47 +71,11 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
     const productCommentEnabled = useConfigStore((s) => s.productCommentEnabled);
     const showSelledCount = useConfigStore((s) => s.showSelledCount);
 
-    // ===== 样例商品：编辑器指定优先，否则列表默认排序第一条在售商品 =====
-    const [sampleId, setSampleId] = useState(0);
-    const [sampleEmpty, setSampleEmpty] = useState(false);
-    useEffect(() => {
-        // 编辑器指定样例商品时直接采用（活动态/门控验版），不走列表口径
-        if (previewProductId && previewProductId > 0) {
-            setSampleEmpty(false);
-            setSampleId(previewProductId);
-            return;
-        }
-        let alive = true;
-        void (async () => {
-            try {
-                // 参数口径对齐搜索结果页的实际请求：brand 为逗号拼接字符串
-                // （传数组后端反序列化 400）；max/min 空串同样 400，故不传。
-                const res: any = await getCategoryProduct({
-                    page: 1,
-                    size: 1,
-                    sort: "",
-                    order: "asc",
-                    keyword: "",
-                    cat: 0,
-                    couponId: 0,
-                    brand: "",
-                    intro: "",
-                    pageType: "search"
-                } as any);
-                if (!alive) return;
-                const first = (res?.records ?? [])[0];
-                if (first?.productId) setSampleId(Number(first.productId));
-                else setSampleEmpty(true);
-            } catch {
-                if (alive) setSampleEmpty(true);
-            }
-        })();
-        return () => {
-            alive = false;
-        };
-    }, [previewProductId]);
-
-    const detail = useProductDetail({});
+    const real = useProductDetail({});
+    const images = useSampleImages(!sampleId);
+    const sample = useMemo(() => sampleId ? undefined : sampleDetail(images), [sampleId, images]);
+    const sections = sample && sampleSections(images, config.priceBanners);
+    const detail = sample ? { ...real, ...sample } : real;
     const { product, picList, videoList, attrList, serviceList, descArr, productPrice, productStock, promotionList, shopInfo, shopId, activityBgImage, detailLoaded, failLoad } = detail;
     useEffect(() => {
         if (sampleId > 0) void detail.getProductDetail(sampleId);
@@ -167,10 +126,10 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
         shopInfo.shopId > 0;
 
     // ===== 详情区块排序/显隐（moduleSortList；与详情页本体共用 sortBlocks 口径）=====
-    // 本预览只有规格/评价/售后三个锚点，在场集合按此三者计（页面自然序）。
+    // 旧版布局对规格、评价和售后排序，模块版按 detailBlocks 渲染。
     const blocks = readBlocks(config.detailBlocks);
     const hasBuy = !blocks || blocks.some(b => b.key === "buy" && b.visible);
-    const showOffers = blocks?.some(b => b.key === "coupon" && b.visible);
+    const showOffers = blocks?.some(b => (b.key === "coupon" || b.key === "activity") && b.visible);
     const { skuId, setPromotionList, grouponDetail } = detail;
     const { isPresale } = useProductType({ product, isSubCard: detail.isSubCard });
     const showBanner = !!config.priceBanners && !isPresale && !detail.isSubCard && !detail.isCycleBuy && blocks?.some(b => b.key === "price" && b.visible);
@@ -211,11 +170,11 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
     const pdSpecNode =
         (isVortmallStyle || isOverseasStyle) && attrList.normal?.length > 0 ? (
             <View className="attr-card-box">
-                <AttrCard normal={attrList.normal} overseas={isOverseasStyle} />
+                <AttrCard expanded={!!sample} normal={attrList.normal} overseas={isOverseasStyle} />
             </View>
         ) : null;
     const pdReviewNode =
-        productCommentEnabled === 1 ? (
+        sections?.review ?? (productCommentEnabled === 1 ? (
             isVortmallStyle || isOverseasStyle ? (
                 <View className="evaluate-area">
                     <EvaluateCard productId={product.productId} overseas={isOverseasStyle} />
@@ -225,8 +184,8 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
                     <ProductComment productId={product.productId} shopId={shopId > -1 ? shopId : undefined} />
                 </View>
             )
-        ) : null;
-    const pdAfterSaleNode = isOverseasStyle ? <AfterSaleCard id={product.productId} overseas={true} /> : null;
+        ) : null);
+    const pdAfterSaleNode = sections?.afterSale ?? (isOverseasStyle ? <AfterSaleCard id={product.productId} overseas={true} /> : null);
     const pdNodes: Partial<Record<PdSortKey, ReactNode>> = { spec: pdSpecNode, review: pdReviewNode, afterSale: pdAfterSaleNode };
     const pdPresent = (["spec", "review", "afterSale"] as PdSortKey[]).filter((key) => pdNodes[key] != null && !pdResolution.hidden.has(key));
     const pdSorted = sortPdBlocks(pdResolution, pdPresent);
@@ -238,24 +197,17 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
     if (blocks && !blocks.some(b => b.visible)) {
         return <View className="decorate-preview__config-note">{t("暂无显示模块，请从左侧模块库添加或在右侧开启显示")}</View>;
     }
-    if (sampleEmpty) {
-        return (
-            <View className="decorate-preview__config-note">
-                <Text>{t("暂无可预览的在售商品")}</Text>
-            </View>
-        );
-    }
     if (failLoad) {
         return (
             <View className="decorate-preview__config-note">
-                <Text>{t("样例商品加载失败")}</Text>
+                <Text>{t("商品加载失败，请更换商品或恢复完美商品")}</Text>
             </View>
         );
     }
     if (!detailLoaded) {
         return (
             <View className="decorate-preview__config-note">
-                <Text>{t("正在加载样例商品…")}</Text>
+                <Text>{t("正在加载商品…")}</Text>
             </View>
         );
     }
@@ -293,6 +245,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
     );
     const titleNode = (
         <ProductTitleInfo
+            samplePreview={!!sample}
             priceBanners={showBanner ? config.priceBanners : undefined}
             onBannerSku={() => {}}
             isGroupon={group ? 1 : 0}
@@ -324,7 +277,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
                 {!blocks && <ProductDescription product={product} overseas={true} />}
                 <View className="product-detail-area">
                     <DescriptionCard
-                        modelValue={cards || descShowMore}
+                        modelValue={!!sample || cards || descShowMore}
                         onUpdateModelValue={setDescShowMore}
                         isBuy={product.isBuy}
                         paidContent={product.paidContent as any}
@@ -338,7 +291,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
         ) : cards || isVortmallStyle ? (
             <View className="product-detail-area">
                 <DescriptionCard
-                    modelValue={cards || descShowMore}
+                    modelValue={!!sample || cards || descShowMore}
                     onUpdateModelValue={setDescShowMore}
                     isBuy={product.isBuy}
                     paidContent={product.paidContent as any}
@@ -369,7 +322,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
                     <View className="overseas-head__name">
                         <View className="overseas-head__name-inner">{product.productName}</View>
                     </View>
-                    {!!showSelledCount && (
+                    {(sample || !!showSelledCount) && (
                         <View className="overseas-head__sold">
                             {t("已售")}
                             {product.virtualSales || 0}
@@ -382,13 +335,19 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
             {!blocks && imageNode}
             <View className={`productDetail-content ${isVortmallStyle ? "productDetail-content--vortmall" : ""} ${isOverseasStyle ? "productDetail-content--overseas" : ""}`}>
                 {blocks ? (
-                    <DetailBody cards={cards} preview blocks={blocks} config={config} style={productStyle} data={detail}
-                        image={imageNode} price={titleNode} description={descriptionNode} />
+                    <DetailBody previewNodes={sections} sku={sample ? "冰川蓝 · 12GB+256GB" : undefined} cards={cards} preview blocks={blocks} config={config} style={productStyle} data={detail}
+                        activity={activityCard({
+                            promotions: isPresale ? promotionList : skuPrice?.promotion ?? [], notes: detail.activityNotes,
+                            banner: showBanner && !group && !flash && !discount ? bannerKind(config.priceBanners, product.productId) : undefined,
+                            config: config.priceBanners, onBuy: hasBuy && productStock > 0 ? () => {} : undefined
+                        })}
+                        image={imageNode} price={<>{titleNode}{sample && showBanner && <SamplePriceBanners config={config.priceBanners} />}</>} description={descriptionNode} />
                 ) : (<>
                     {titleNode}
 
                     {isVortmallStyle && serviceList.length > 0 && <ServiceCard serviceList={serviceList} />}
 
+                    {sections && toDecorateBool(config.showShop) !== false && sections.shop}
                     {showMerchantShop && (
                         <MerchantShopInfo
                             shopInfo={shopInfo}

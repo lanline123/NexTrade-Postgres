@@ -35,6 +35,7 @@ export interface ProductTitleInfoRef {
 
 interface Props {
     /** The modular page renders name, brief and coupons independently. Keep the share ref mounted without a price. */
+    samplePreview?: boolean;
     priceBanners?: PriceBanners;
     onBannerSku?: () => void;
     displayMode?: "full" | "price" | "share";
@@ -100,6 +101,7 @@ interface Props {
 const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function ProductTitleInfo(
     {
         displayMode = "full",
+        samplePreview = false,
         priceBanners,
         onBannerSku,
         productInfo = {} as ProductItem,
@@ -251,7 +253,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
         return null;
     }, [isSupplierProduct, productInfo.marketPrice, productOriginPrice, productPrice]);
 
-    const showMarketPrice = Number(configStoreShowMarketprice) === 1 && !!normalStrikePrice;
+    const showMarketPrice = (samplePreview || Number(configStoreShowMarketprice) === 1) && !!normalStrikePrice;
 
     const [isCollect, setIsCollect] = useState(false);
     const isCollectRef = useRef(false);
@@ -482,7 +484,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                         <View className="product-name-inner">{productInfo.productName}</View>
                                         {renderNameExpandBtns()}
                                     </View>
-                                    {!!configStoreShowSelledCount && (
+                                    {(samplePreview || !!configStoreShowSelledCount) && (
                                         <View className="vortmall-sold">
                                             {t("已售")}
                                             {soldCount || productInfo.virtualSales || 0}
@@ -625,7 +627,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                             {renderNameExpandBtns()}
                         </View>
                     )}
-                    {isVortmallLayout && isActivityProduct && !!configStoreShowSelledCount && (
+                    {isVortmallLayout && isActivityProduct && (samplePreview || !!configStoreShowSelledCount) && (
                         <View className="vortmall-activity-name-sold">
                             {t("已售")}
                             {soldCount || productInfo.virtualSales || 0}
