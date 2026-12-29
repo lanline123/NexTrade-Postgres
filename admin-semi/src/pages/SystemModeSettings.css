@@ -1,0 +1,48 @@
+.sysmode { container-type: inline-size; display: grid; gap: 16px; font-size: 14px; color: var(--text); }
+.sysmode section { padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+.sysmode header, .sysmode footer, .sysmode p, .sysmode-options strong { display: flex; align-items: center; gap: 10px; }
+.sysmode h2 { margin: 0; font-size: 18px; }
+.sysmode header { justify-content: space-between; flex-wrap: wrap; }
+.sysmode header span { background: color-mix(in srgb,var(--success) 9%,var(--surface)); color: var(--text-secondary); padding: 6px 12px; border-radius: 24px; font-size: 13px; }
+.sysmode header span::before { content: ''; display: inline-block; width: 7px; height: 7px; background: var(--success); border-radius: 50%; margin-right: 8px; }
+.sysmode-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin: 20px 0; }
+.sysmode-options label {
+  --tone: var(--primary);
+  position: relative; display: grid; align-content: start; gap: 9px; padding: 21px;
+  border-radius: 14px; border: 1px solid var(--border); cursor: pointer;
+  transition: background .18s, border-color .18s;
+}
+.sysmode-options .sysmode-giftcard { --tone: #d86436; }
+.sysmode-options .sysmode-mall { --tone: #0b9682; }
+.sysmode-options i { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; margin-bottom: 6px; color: var(--tone); background: color-mix(in srgb,var(--tone) 11%,var(--surface)); }
+.sysmode-options input { position: absolute; right: 18px; top: 18px; margin: 0; width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+.sysmode-options label:hover { border-color: var(--primary); }
+.sysmode-options label[data-selected=true] { background: linear-gradient(120deg, var(--primary-soft), color-mix(in srgb,var(--primary) 2%,var(--surface))); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.sysmode-options strong { font-size: 17px; }
+.sysmode-options small { font-size: 12px; border-radius: 5px; padding: 2px 6px; color: var(--primary); background: color-mix(in srgb,var(--primary) 10%,var(--surface)); }
+.sysmode-options span, .sysmode footer > span, .sysmode p { color: var(--muted); line-height: 1.7; font-size: 13px; }
+.sysmode footer { justify-content: flex-end; flex-wrap: wrap; }
+.sysmode footer > span { margin-right: auto; }
+.sysmode table { width: 100%; table-layout: fixed; border-spacing: 0; margin: 18px 0; font-size: 14px; }
+.sysmode th, .sysmode td { text-align: center; padding: 13px 6px; border-bottom: 1px solid var(--border); }
+.sysmode th:first-child { width: 34%; text-align: left; padding-left: 16px; }
+.sysmode thead { background: var(--bg); }
+.sysmode tbody th { font-weight: 400; }
+.sysmode td span { display: inline-flex; align-items: center; gap: 5px; color: var(--text-tertiary); }
+.sysmode td .sysmode-on { color: var(--text-secondary); }
+.sysmode-on svg, .sysmode p svg { color: var(--success); flex-shrink: 0; }
+.sysmode [data-active=true] { background: color-mix(in srgb,var(--primary) 4%,var(--surface)); }
+.sysmode thead [data-active=true] { color: var(--primary); background: var(--primary-soft); }
+.sysmode p { margin: 0; }
+@container (max-width: 700px) {
+  .sysmode section { padding: 16px; }
+  .sysmode-options { grid-template-columns: 1fr; gap: 10px; margin: 14px 0; }
+  .sysmode-options label { grid-template-columns: auto 1fr; padding: 14px 38px 14px 14px; gap: 4px 12px; }
+  .sysmode-options i { grid-row: span 2; width: 40px; height: 40px; }
+  .sysmode-options input { right: 12px; top: 16px; }
+  .sysmode footer > span { width: 100%; }
+  .sysmode table { font-size: 12px; }
+  .sysmode th:first-child { padding-left: 4px; }
+  .sysmode th, .sysmode td { padding: 10px 2px; }
+  .sysmode td span { gap: 2px; }
+}
