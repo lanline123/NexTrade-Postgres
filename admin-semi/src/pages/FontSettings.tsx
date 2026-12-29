@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Input, Select, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Input, Modal, Select, Spin, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import {
   DEFAULT_FONT_SETTINGS,
   FONT_REGISTRY,
-  buildFontStack,
+  buildFontStack, STOREFRONT_SYSTEM_FONT_STACK,
   ensureFontCss,
   applyAdminFont,
   type CustomFont,
   type FontSettingsConfig,
 } from '../fontRegistry';
 
-const { Text } = Typography;
+import { Check, Globe2, Languages, Monitor, Plus, RotateCcw, Search, Type } from 'lucide-react';
+import './FontSettings.css';
 
 /**
  * 网站字体（设置 → 商城设置 → 网站字体）。
@@ -32,7 +33,7 @@ const LOCALES: Array<{ code: string; label: string; preview: string }> = [
   { code: 'it', label: '意大利语', preview: 'Impianti di riciclo batterie 0123456789' },
   { code: 'pt', label: '葡萄牙语', preview: 'Equipamentos de reciclagem 0123456789' },
   { code: 'ru', label: '俄语', preview: 'Оборудование для переработки 0123456789' },
-  { code: 'ja', label: '日语', preview: 'バッテリー回收設備 0123456789' },
+  { code: 'ja', label: '日语', preview: 'バッテリー回収設備 0123456789' },
   { code: 'ko', label: '韩语', preview: '배터리 재활용 장비 0123456789' },
 ];
 
@@ -46,16 +47,26 @@ function recommendedFor(code: string): string {
 }
 
 export default function FontSettings() {
+  const [saved, setSaved] = useState(DEFAULT_FONT_SETTINGS);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [size, setSize] = useState(16);
+  const [draft, setDraft] = useState<CustomFont | null>(null);
+  const [editing, setEditing] = useState(-1);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [cfg, setCfg] = useState<FontSettingsConfig>(DEFAULT_FONT_SETTINGS);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
         const data = await apiGet<Record<string, any>>('/setting/config/fontSettings');
+        if (!active) return;
         if (data && typeof data === 'object') {
-          setCfg({
+          const initial = {
             version: 2,
             storefront: {
               default: { fontId: data.storefront?.default?.fontId || 'system' },
@@ -63,15 +74,18 @@ export default function FontSettings() {
             },
             admin: { fontId: data.admin?.fontId || 'system' },
             customFonts: Array.isArray(data.customFonts) ? data.customFonts : [],
-          });
+          };
+          setCfg(initial);
+          setSaved(initial);
         }
       } catch {
-        Toast.error('字体配置加载失败，已显示内置默认');
+        if (active) setFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     })();
-  }, []);
+    return () => { active = false; };
+  }, [attempt]);
 
   const fontOptions = useMemo(() => {
     const opts = FONT_REGISTRY.map((f) => ({ value: f.id, label: f.name }));
@@ -98,152 +112,165 @@ export default function FontSettings() {
     }
   }, [cfg]);
 
-  const setLocaleFont = (code: string, fontId: string) =>
-    setCfg((c) => ({
-      ...c,
-      storefront: { ...c.storefront, locales: { ...c.storefront.locales, [code]: { fontId } } },
-    }));
 
-  const setCustom = (idx: number, patch: Partial<CustomFont>) =>
-    setCfg((c) => ({
-      ...c,
-      customFonts: c.customFonts.map((f, i) => (i === idx ? { ...f, ...patch } : f)),
-    }));
+  const { storefront, admin, customFonts } = cfg;
+  const dirty = JSON.stringify(cfg) !== JSON.stringify(saved);
+  const inUse = (id: string) => [admin, storefront.default, ...Object.values(storefront.locales)]
+    .some(slot => slot.fontId === id);
 
-  const save = async () => {
+  function setLocale(code: string, fontId: string) {
+    const locales = { ...storefront.locales };
+    if (fontId) locales[code] = { fontId };
+    else delete locales[code];
+    setCfg({ ...cfg, storefront: { ...storefront, locales } });
+  }
+
+  function editFont(index: number) {
+    setEditing(index);
+    setError('');
+    setDraft(customFonts[index] ?? { id: '', name: '', family: '', cssUrl: '' });
+  }
+
+  function confirmFont() {
+    if (!draft) return;
+    const id = draft.id.trim();
+    const family = draft.family.trim();
+    const cssUrl = draft.cssUrl.trim();
+    if (!/^[a-z0-9-]{1,32}$/.test(id)) return setError('字体 ID 只能包含小写字母、数字和连字符');
+    if (FONT_REGISTRY.some(f => f.id === id) || customFonts.some((f, i) => i !== editing && f.id === id))
+      return setError('该字体 ID 已存在，请更换');
+    if (!family || /[;{}<>"\\]/.test(family)) return setError('请输入有效的 font-family 名称，无需引号');
+    if (!/^https:\/\/[^\s;{}<>]+$/.test(cssUrl) || !URL.canParse(cssUrl))
+      return setError('请输入有效的 HTTPS 字体样式表地址');
+    const fonts = [...customFonts];
+    fonts[editing < 0 ? fonts.length : editing] = { id, family, cssUrl, name: draft.name.trim() || family };
+    setCfg({ ...cfg, customFonts: fonts });
+    setDraft(null);
+  }
+
+  async function save() {
     setSaving(true);
     try {
-      await apiPost('/setting/config/saveFontSettings', { ...cfg, version: 2 });
+      await apiPost('/setting/config/saveFontSettings', cfg);
+      setSaved(cfg);
       applyAdminFont(cfg);
-      Toast.success('已保存：前台下次打开页面生效（缓存 ≤300 秒），后台字体已立即应用');
+      Toast.success('已保存。后台字体立即生效，前台缓存最多 5 分钟后更新。');
     } catch {
-      Toast.error('保存失败，请重试');
+      Toast.error('保存失败，修改已保留，请重试');
     } finally {
       setSaving(false);
     }
-  };
-
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
   }
 
-  const previewStyle = (fontId: string): React.CSSProperties => ({
-    fontFamily: buildFontStack(fontId, cfg.customFonts),
-    fontSize: 15,
-    color: '#1c1f23',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  });
+  if (loading) return <div className="fs-status"><Spin size="large" /></div>;
+  if (failed) return <div className="fs-status">字体配置加载失败
+    <Button onClick={() => { setLoading(true); setFailed(false); setAttempt(attempt + 1); }}>重新加载</Button>
+  </div>;
 
+  const visible = LOCALES.filter(l => (l.label + ' ' + l.code).toLowerCase().includes(query.trim().toLowerCase()));
+  const globalId = storefront.default.fontId;
   return (
-    <Card className="auto-config-card" shadows="hover">
-      <div className="auto-config-section">
-        <h4>前台字体（按语言）</h4>
-        <Text type="tertiary">
-          每个语言可单独选字体；混排时缺字自动回落全站默认字体（普惠体）与系统字体。未单独设置的语言走全站默认。
-        </Text>
-        <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="auto-config-field">
-            <label>全站默认</label>
-            <div className="auto-config-control">
-              <Select
-                value={cfg.storefront.default.fontId}
-                optionList={fontOptions}
-                style={{ width: 260 }}
-                onChange={(v) =>
-                  setCfg((c) => ({ ...c, storefront: { ...c.storefront, default: { fontId: String(v) } } }))
-                }
-              />
-              <span style={previewStyle(cfg.storefront.default.fontId)}>万物新生 · Battery Recycling 0123456789</span>
+    <div className="font-settings">
+      <div className="fs-pair">
+        {[
+          { title: '前台默认字体', id: globalId, icon: Globe2, sample: '万物新生', caption: 'Battery Recycling', back: false },
+          { title: '后台字体', id: admin.fontId, icon: Monitor, sample: '商品管理', caption: 'Product Management', back: true },
+        ].map(({ title, id, icon: Icon, sample, caption, back }) => (
+          <section key={title} className="fs-panel">
+            <div className="fs-heading">
+              <h3><Icon size={18} />{title}</h3>
+              <Select aria-label={title} value={id} optionList={fontOptions}
+                onChange={v => {
+                  const slot = { fontId: String(v) };
+                  setCfg(back ? { ...cfg, admin: slot } : { ...cfg, storefront: { ...storefront, default: slot } });
+                }} />
             </div>
-          </div>
-          {LOCALES.map(({ code, label, preview }) => {
-            const fontId = cfg.storefront.locales[code]?.fontId || cfg.storefront.default.fontId;
-            const rec = recommendedFor(code);
-            return (
-              <div key={code} className="auto-config-field">
-                <label>
-                  {label} <Text type="tertiary">({code})</Text>
-                </label>
-                <div className="auto-config-control">
-                  <Select
-                    value={fontId}
-                    optionList={fontOptions}
-                    style={{ width: 260 }}
-                    onChange={(v) => setLocaleFont(code, String(v))}
-                  />
-                  {fontId === rec && <Tag color="green">推荐</Tag>}
-                  <span style={previewStyle(fontId)}>{preview}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+            <div className={'fs-specimen' + (back ? ' fs-back' : '')}
+              style={{ fontFamily: buildFontStack(id, customFonts, back ? undefined : STOREFRONT_SYSTEM_FONT_STACK) }}>
+              <strong>{sample}</strong><span>{caption} · 0123456789</span>
+              <b aria-hidden="true">Aa</b>
+            </div>
+          </section>
+        ))}
       </div>
 
-      <div className="auto-config-section">
-        <h4>后台字体</h4>
-        <Text type="tertiary">管理后台界面使用的字体（不按语言区分），保存后立即对当前会话生效。</Text>
-        <div className="auto-config-field" style={{ marginTop: 16 }}>
-          <label>后台字体</label>
-          <div className="auto-config-control">
-            <Select
-              value={cfg.admin.fontId}
-              optionList={fontOptions}
-              style={{ width: 260 }}
-              onChange={(v) => setCfg((c) => ({ ...c, admin: { fontId: String(v) } }))}
-            />
-            <span style={previewStyle(cfg.admin.fontId)}>后台管理 · 商品管理 0123456789</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="auto-config-section">
-        <h4>自备字体（可选）</h4>
-        <Text type="tertiary">
-          如需接入注册表之外的字体，把字体 CSS 托管到任意 https 地址后登记在这里，其 id 即可在上方各语言中选用。
-          id 仅限小写字母、数字与连字符；family 与 CSS 地址含特殊符号的条目会被服务端丢弃。
-        </Text>
-        <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {cfg.customFonts.map((f, i) => (
-            <Space key={i} spacing={8} wrap>
-              <Input value={f.id} placeholder="id（如 myfont1）" style={{ width: 140 }}
-                onChange={(v) => setCustom(i, { id: v })} />
-              <Input value={f.name} placeholder="显示名" style={{ width: 150 }}
-                onChange={(v) => setCustom(i, { name: v })} />
-              <Input value={f.family} placeholder="font-family 名" style={{ width: 170 }}
-                onChange={(v) => setCustom(i, { family: v })} />
-              <Input value={f.cssUrl} placeholder="https://…/font.css" style={{ width: 300 }}
-                onChange={(v) => setCustom(i, { cssUrl: v })} />
-              <Button type="danger" theme="borderless"
-                onClick={() => setCfg((c) => ({ ...c, customFonts: c.customFonts.filter((_, j) => j !== i) }))}>
-                删除
-              </Button>
-            </Space>
-          ))}
+      <section className="fs-panel">
+        <div className="fs-heading">
           <div>
-            <Button
-              disabled={cfg.customFonts.length >= 8}
-              onClick={() =>
-                setCfg((c) => ({ ...c, customFonts: [...c.customFonts, { id: '', name: '', family: '', cssUrl: '' }] }))
-              }
-            >
-              添加自备字体
+            <h3><Languages size={19} />前台语言字体</h3>
+            <p>未单独设置的语言跟随前台默认字体，缺字时使用系统字体。</p>
+          </div>
+          <div className="fs-tools">
+            <label>预览字号
+              <input type="range" min="12" max="28" value={size} onChange={e => setSize(Number(e.target.value))} />
+              <output>{size}px</output>
+            </label>
+            <Input prefix={<Search size={15} />} placeholder="搜索语言或代码" showClear value={query} onChange={setQuery} />
+          </div>
+        </div>
+        <div className="fs-row fs-labels"><span>语言</span><span>使用字体</span><span>实时预览</span><span>推荐字体</span></div>
+        {visible.map(({ code, label, preview }) => {
+          const selected = storefront.locales[code]?.fontId;
+          const actual = selected || globalId;
+          const rec = recommendedFor(code);
+          const name = FONT_REGISTRY.find(f => f.id === rec)?.name;
+          const shortName = name?.split('（')[0].replace('阿里巴巴普惠体 3.0', '普惠体');
+          return (
+            <div className="fs-row" key={code}>
+              <div className="fs-language">{label}<small>{code}</small></div>
+              <Select aria-label={label + '字体'} value={selected || '__inherit__'}
+                optionList={[{ value: '__inherit__', label: '跟随前台默认' }, ...fontOptions]}
+                onChange={v => setLocale(code, v === '__inherit__' ? '' : String(v))} />
+              <span className="fs-sample" lang={code}
+                style={{ fontSize: size, fontFamily: buildFontStack(actual, customFonts, STOREFRONT_SYSTEM_FONT_STACK) }}>
+                {preview}
+              </span>
+              {actual === rec
+                ? <span className="fs-match" title={name}><Check size={14} />{shortName}</span>
+                : <Button size="small" theme="borderless" aria-label={'为' + label + '使用推荐字体' + name} title={'使用' + name}
+                    onClick={() => setLocale(code, rec)}>{shortName}</Button>}
+            </div>
+          );
+        })}
+        {!visible.length && <div className="fs-status">未找到匹配的语言<Button onClick={() => setQuery('')}>清空搜索</Button></div>}
+      </section>
+
+      <section className="fs-panel">
+        <div className="fs-heading">
+          <div><h3><Type size={18} />自备字体 <small>{customFonts.length} / 8</small></h3>
+            <p>通过 HTTPS 样式表接入字体，添加后可在上方选择。</p></div>
+          <Button icon={<Plus size={16} />} disabled={customFonts.length >= 8} onClick={() => editFont(-1)}>添加自备字体</Button>
+        </div>
+        {customFonts.map((font, i) => (
+          <div key={font.id} className="fs-font">
+            <div>{font.name} <small>{font.id}</small><p>{font.cssUrl}</p></div>
+            <Button theme="borderless" onClick={() => editFont(i)}>编辑</Button>
+            <Button type="danger" theme="borderless" disabled={inUse(font.id)}
+              onClick={() => setCfg({ ...cfg, customFonts: customFonts.filter(f => f.id !== font.id) })}>
+              {inUse(font.id) ? '使用中' : '删除'}
             </Button>
           </div>
-        </div>
+        ))}
+      </section>
+      <div className="fs-panel fs-actions">
+        <span>{dirty ? '未保存' : '已同步'}</span>
+        <Button disabled={!dirty || saving} icon={<RotateCcw size={14} />} onClick={() => setCfg(saved)}>撤销修改</Button>
+        <Button theme="solid" disabled={!dirty} loading={saving} onClick={save}>保存设置</Button>
       </div>
-
-      <div className="auto-config-actions">
-        <Button theme="solid" type="primary" loading={saving} onClick={save}>
-          保存设置
-        </Button>
-      </div>
-    </Card>
+      <Modal title={editing < 0 ? '添加自备字体' : '编辑自备字体'} visible={!!draft} width="min(460px, 94vw)"
+        onCancel={() => setDraft(null)} onOk={confirmFont} okText="确定">
+        {draft && ([
+          ['id', '字体 ID', 'my-font', 32], ['name', '显示名称（可选）', '默认使用字体族名称', 64],
+          ['family', '字体族名称', '与 CSS 中的 font-family 一致', 64], ['cssUrl', '样式表地址', 'https://example.com/font.css', 1024],
+        ] as const).map(([key, label, placeholder, max]) => (
+          <label key={key} className="fs-field">{label}
+            <Input value={draft[key]} placeholder={placeholder} maxLength={max}
+              disabled={key === 'id' && editing >= 0 && inUse(customFonts[editing].id)}
+              onChange={v => { setError(''); setDraft({ ...draft, [key]: v }); }} />
+          </label>
+        ))}
+        {error && <div role="alert" style={{ color: 'var(--semi-color-danger)' }}>{error}</div>}
+      </Modal>
+    </div>
   );
 }
