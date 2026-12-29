@@ -27,7 +27,13 @@ export default function ServiceCard({ serviceList = [], separated = false, compa
         <>
             {compact ? <View className="pd-section pd-line pd-services" onClick={() => setShow(true)}>
                 <Text>{t("服务")}</Text>
-                <View>{serviceList.map(item => <Text key={item.productServiceId}>☑ {item.productServiceName}　</Text>)}</View>
+                <View className="pd-service-list">
+                    {serviceList.map(item => (
+                        <View className="pd-service-item" key={item.productServiceId}>
+                            <Text>{item.productServiceName}</Text>
+                        </View>
+                    ))}
+                </View>
                 <Text>›</Text>
             </View> : <View className={`service-card-box ${separated ? "service-card-box--separated" : ""}`}>
                 <View className="service-card" onClick={() => setShow(true)}>
