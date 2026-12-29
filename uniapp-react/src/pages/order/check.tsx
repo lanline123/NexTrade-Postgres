@@ -1874,6 +1874,18 @@ export default function Check() {
     });
     const linkRestricted = Number((totalData as any)?.discountProductPromotionAmount) > 0 ||
         Number((totalData as any)?.discountSeckillAmount) > 0 || cartListData.some((shop) => shop.gift?.length);
+    // 首次取得购物车和可用配送方式后，沿用结算页的送礼校验与金额重算。
+    const pendingGift = useRef(routerParams.giftMode === "gift");
+    useEffect(() => {
+        if (!pendingGift.current || isLoading || !isOrderInfoLoadedRef.current || !cartListData.length) return;
+        pendingGift.current = false;
+        if (giftReason) {
+            showToast(t(giftReason));
+            return;
+        }
+        void selectGiftMode(linkRestricted ? "address" : "link");
+    }, [isLoading, cartListData, giftReason, linkRestricted]);
+
     const channels = checkoutChannels(onlinePaymentList, paymentTypeList);
     const count = totalData?.totalCount ?? cartListData.reduce((sum, shop) =>
         sum + shop.carts.reduce((n, item) => n + Number(item.quantity), 0), 0);

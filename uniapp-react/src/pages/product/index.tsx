@@ -43,7 +43,7 @@ import TigLoadingPage from "@/components/tig/tig-loadingpage";
 import type { SkuPromotion } from "@/types/product/product";
 import { asyncGetCartCount } from "@/api/cart/cart";
 import { getUpstreamSpecs, type UpstreamSpec } from "@/api/upstream";
-import UpstreamSpecSelector from "@/components/upstream/UpstreamSpecSelector";
+import FormatPrice from "@/components/format-price/FormatPrice";
 import { getH5ProductDetailDecorate } from "@/api/home/home";
 import { parseDecorateModule } from "@/utils/decorateModuleData";
 import { resolveMiniScene } from "@/api/common";
@@ -354,12 +354,13 @@ export default function ProductIndex() {
     /** 当前所选 SKU 行（skuId 由规格组件/默认 SKU 维护） */
     const selectedSkuRow = (detail.skuList || []).find((s: any) => Number(s.skuId) === Number(skuId));
 
-    // ===== 上游货源规格（我方新增）：非空时在规格区下方渲染上游规格选择 =====
+    // ===== 上游货源规格（我方新增）：详情只展示价格范围和交付提示 =====
     const [upstreamSpecs, setUpstreamSpecs] = useState<UpstreamSpec[]>([]);
     useEffect(() => {
         const pid = Number(productId || 0);
         if (!pid) return;
         let alive = true;
+        setUpstreamSpecs([]);
         getUpstreamSpecs(pid)
             .then((rows) => {
                 if (alive && Array.isArray(rows)) setUpstreamSpecs(rows);
@@ -374,12 +375,9 @@ export default function ProductIndex() {
 
     const selectableSpecs = detail.skuList?.length ? upstreamSpecs.filter(spec => Number(spec.skuId) > 0) : upstreamSpecs;
 
-    /** 选中上游规格：联动现有 skuId / 价格 / 库存状态（与现有 SKU 逻辑同口径） */
-    const selectUpstreamSpec = (spec: UpstreamSpec) => {
-        setSkuId(Number(spec.skuId));
-        setProductPrice(String(spec.salePrice));
-        setProductStock(Number(spec.stock || 0));
-    };
+    const prices = selectableSpecs.map(spec => Number(spec.salePrice)).filter(Number.isFinite);
+    const low = Math.min(...prices);
+    const high = Math.max(...prices);
     const productIsInquiry = Number((product as any).isInquiry) === 1;
     /** 有效询价态：所选 SKU 询价，或未选规格且整品全询价（与 PC 同口径） */
     const inquiryActive =
@@ -521,6 +519,7 @@ export default function ProductIndex() {
 
     // 批发态（批发商身份 + 总开关 + 商品命中批发 wholesalePriceList 非空）
     const isWholesaleMode = wholesale.isWholesaleMode;
+    const [quickPurchase, setQuickPurchase] = useState(false);
 
     /**
      * @description 规格入口（加购 / 立即购买 / 单独购买）：批发态短路唤起批发弹层，否则委托零售逻辑
@@ -531,6 +530,7 @@ export default function ProductIndex() {
             wholesaleSkuRef.current?.handleShowPopup(_isQuick === true);
             return;
         }
+        setQuickPurchase(_isQuick === true);
         showSpecification();
     };
 
@@ -1052,32 +1052,34 @@ export default function ProductIndex() {
     ) : null;
     const pdSpecA2Node = !isOverseasStyle && !isVortmallStyle ? (
             <View className="product-product-card-row">
-                <View
-                    className="cart-item flex align-center justify-between"
-                    onClick={() => onShowSpecification()}
-                >
-                    <View className="flex align-center">
-                        <View className="product-title">{t("规格")}</View>
-                        <View className="label">
-                            {isB2B() && attrList.spe?.length > 0 ? (
-                                <>
-                                    {attrList.spe.map((item: any, index: number) => (
-                                        <Text key={String(item.attrName) + "-" + index}>
-                                            {String(item.attrList.length) + t("种") + t(String(item.attrName))}
-                                        </Text>
-                                    ))}
-                                </>
-                            ) : (
-                                <>
-                                    {skuStr} {productNumber} {t("件")}
-                                </>
-                            )}
+                {!selectableSpecs.length && (
+                    <View
+                        className="cart-item flex align-center justify-between"
+                        onClick={() => onShowSpecification()}
+                    >
+                        <View className="flex align-center">
+                            <View className="product-title">{t("规格")}</View>
+                            <View className="label">
+                                {isB2B() && attrList.spe?.length > 0 ? (
+                                    <>
+                                        {attrList.spe.map((item: any, index: number) => (
+                                            <Text key={String(item.attrName) + "-" + index}>
+                                                {String(item.attrList.length) + t("种") + t(String(item.attrName))}
+                                            </Text>
+                                        ))}
+                                    </>
+                                ) : (
+                                    <>
+                                        {skuStr} {productNumber} {t("件")}
+                                    </>
+                                )}
+                            </View>
+                        </View>
+                        <View>
+                            <Image className="icon-image" src={staticResource("common/more.png")} />
                         </View>
                     </View>
-                    <View>
-                        <Image className="icon-image" src={staticResource("common/more.png")} />
-                    </View>
-                </View>
+                )}
 
                 {isPresale && productPresale && (
                     <>
@@ -1360,7 +1362,11 @@ export default function ProductIndex() {
                                 promotionList={promotionList}
                                 productInfo={product}
                                 productPrice={productPrice}
-                                priceOverrideText={priceOverrideText}
+                                priceOverrideText={priceOverrideText ?? (low < high && !isWholesaleMode && !isSeckill && !isDiscount && !isPresale && !isGroupon && !type ? (
+                                    <View className="flex align-center">
+                                        <FormatPrice displayPrice priceData={low} /> ～ <FormatPrice displayPrice priceData={high} />
+                                    </View>
+                                ) : undefined)}
                                 isDiscount={isDiscount}
                                 type={type}
                                 exchangeIntegral={exchangeIntegral}
@@ -1410,9 +1416,10 @@ export default function ProductIndex() {
 
                             {(isVortmallStyle || isOverseasStyle) ? pdSlot("spec") : null}
 
-                            {/* 上游货源规格（我方新增）：有上游规格时渲染，选中联动价格/库存 */}
-                            {selectableSpecs.length > 0 && (
-                                <UpstreamSpecSelector specs={selectableSpecs} selectedSkuId={skuId} onSelect={selectUpstreamSpec} />
+                            {selectableSpecs.length > 0 && selectableSpecs.every(spec => spec.fulfillmentType === "stock") && (
+                                <View style={{ padding: "10px 16px", fontSize: "13px", color: "#666", background: "#fff" }}>
+                                    {t("付款后自动交付")}
+                                </View>
                             )}
 
                             {pdSlot("review")}
@@ -1516,6 +1523,9 @@ export default function ProductIndex() {
                         {!isWholesaleMode && (
                             <Specification
                                 ref={specificationRef}
+                                purchaseSheet
+                                quickPurchase={quickPurchase}
+                                upstreamSpecs={upstreamSpecs}
                                 productId={Number(specificationId)}
                                 skuId={skuId}
                                 onSkuIdChange={setSkuId}

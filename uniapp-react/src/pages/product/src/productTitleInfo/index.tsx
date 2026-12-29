@@ -35,7 +35,7 @@ interface Props {
     productInfo?: ProductItem;
     productPrice?: string | number;
     /** 价格位覆盖文案（询价态「询价」/ 价格门控四态文案）：存在时主价格位渲染该文案而非价格 */
-    priceOverrideText?: string;
+    priceOverrideText?: React.ReactNode;
     isSeckill?: number;
     isGroupon?: number;
     isDiscount?: number;

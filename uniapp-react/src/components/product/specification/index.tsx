@@ -1,3 +1,4 @@
+import { parseFormSchema, type UpstreamSpec } from "@/api/upstream";
 import type { ReactNode } from "react";
 import { forwardRef, useEffect, useImperativeHandle, useReducer, useRef } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
@@ -21,6 +22,7 @@ import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useRegionStore } from "@/store/region";
 import { useConfigStore } from "@/store/config";
 
+import PurchaseAddress from "./PurchaseAddress";
 import "./index.scss";
 
 type AnyObject = Record<string, any>;
@@ -88,6 +90,9 @@ export interface SpecificationProps {
     };
     /** 立即购买跳结算页时附加的 query（门店自提 tab 锁定配送方式），透传给 Buy 组件 */
     checkQueryExtra?: string;
+    purchaseSheet?: boolean;
+    quickPurchase?: boolean;
+    upstreamSpecs?: UpstreamSpec[];
     /** 商品详情装修风格：A1 / A2 / A3 */
     layoutStyle?: "A1" | "A2" | "A3";
     /** 与商品详情底部购买栏共用的按钮装修配置 */
@@ -133,6 +138,9 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         grouponEnable = true,
         grouponRecordInfo = { grouponPromotionRecordId: 0, minGroupNum: 0 },
         checkQueryExtra = "",
+        purchaseSheet = false,
+        quickPurchase = false,
+        upstreamSpecs = [],
         layoutStyle = "A2",
         decorateConfig = {},
         isCycleBuy = false,
@@ -158,6 +166,10 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
     const s = useRef({
         tabIndex: 0,
         showPopup: false,
+        gift: false,
+        delivery: 0,
+        deliveryOptions: [] as number[],
+        pricing: false,
         specificationList: [] as any[],
         skuList: [] as SkuList[],
         b2bSkuList: [] as SkuList[],
@@ -250,6 +262,8 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
     };
 
     const handleShowPopup = () => {
+        s.current.gift = false;
+        s.current.delivery = 0;
         s.current.showPopup = true;
         rerender();
     };
@@ -574,6 +588,12 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     }
             }
             s.current.productType = result.item.productType;
+            const { isLogistics, isShopDelivery, isShopPickup, noShipping } = result.item;
+            s.current.deliveryOptions = Number(noShipping) === 1 ? [] : [
+                ...(Number(isLogistics ?? 1) === 1 ? [1] : []),
+                ...(Number(isShopDelivery) === 1 ? [3] : []),
+                ...(Number(isShopPickup) === 1 ? [2] : [])
+            ];
             s.current.productIsBuy = result.item.isBuy;
             s.current.productName = result.item.productName || "";
             // 预售信息
@@ -978,6 +998,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 trialValues[index] = attrNameValue;
                 const result = findSkuByCheckedAttrIds(trialAttrIds, trialValues);
 
+                value.optionSkuId = result?.skuId;
                 value.skuStock = result ? result.skuStock : 0;
                 value.subCardDisabled = false;
                 // 拼团模式下，该规格组合不在可参团 SKU 集合中即视为不可选
@@ -1016,6 +1037,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         s.current.promotionList = [];
     };
 
+    const priceRequest = useRef(0);
     const loadSkuPrice = async () => {
         if (type) {
             s.current.firstLoad = false;
@@ -1034,8 +1056,12 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
             s.current.filterParams.shopId = s.current.productShopId;
         }
 
+        const request = ++priceRequest.current;
+        s.current.pricing = true;
+        rerender();
         try {
-            const result: any = await getProductSkuDetail(s.current.filterParams);
+            const result: any = await getProductSkuDetail({ ...s.current.filterParams });
+            if (request !== priceRequest.current) return;
             s.current.productPrice = result.price;
             const skuMarketPrice = result?.sku?.marketPrice ?? result?.marketPrice;
             if (skuMarketPrice !== undefined && skuMarketPrice !== null && skuMarketPrice !== "") {
@@ -1090,14 +1116,19 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 sendValue();
             }
         } catch (error: any) {
+            if (request !== priceRequest.current) return;
+            if (purchaseSheet) s.current.productStock = 0;
             Taro.showToast({
                 title: error.message,
                 icon: "none"
             });
         } finally {
-            s.current.firstLoad = false;
-            onLoadEnd?.();
-            rerender();
+            if (request === priceRequest.current) {
+                s.current.pricing = false;
+                s.current.firstLoad = false;
+                onLoadEnd?.();
+                rerender();
+            }
         }
     };
 
@@ -1403,9 +1434,9 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         productPrice,
         productOriginPrice,
         productImage,
-        productStock,
+        productStock: apiStock,
         productName,
-        productNumber,
+        productNumber: requestedNumber,
         maxProductNumber,
         checkedAttrs,
         exchangeDetail,
@@ -1425,6 +1456,30 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         skuItem,
         productAmount
     } = s.current;
+
+    const sheet = purchaseSheet && !showBulkPurchaseTab && !type && !isCycleBuy && !isSubCard &&
+        !isPresale && !(isGroupon && grouponEnable) && productType !== 5 && productType !== 6;
+    const physical = sheet && quickPurchase && productType === 1 && !memberRestricted && !upstreamSpecs.length;
+    const deliveryOptions = s.current.deliveryOptions;
+    const canGift = physical && deliveryOptions.includes(1);
+    const delivery = s.current.delivery || deliveryOptions[0];
+    const deliveryLabels: Record<number, string> = { 1: t("商城配送"), 3: t("门店闪送"), 2: t("到店自取") };
+    const gifting = canGift && s.current.gift;
+    const addressGift = Boolean(isDiscount || isSeckill);
+    const purchaseQuery = gifting ? "&giftMode=gift"
+        : delivery && (s.current.delivery || delivery !== 1) ? `&deliveryType=${delivery}` : "";
+    const bindingFor = (id?: number) => upstreamSpecs.find(spec => Number(spec.skuId) === Number(id || 0))
+        ?? upstreamSpecs.find(spec => Number(spec.skuId) === 0);
+    const binding = sheet ? bindingFor(currentSku.skuId) : undefined;
+    const productStock = binding ? (binding.status === 1 ? Math.min(apiStock, Number(binding.stock)) : 0) : apiStock;
+    const minimum = Math.max(1, s.current.minBuyCount);
+    const maximum = Math.min(productStock, s.current.limitNumber || Infinity, isSeckill && maxProductNumber > 0 ? maxProductNumber : Infinity);
+    const productNumber = sheet ? Math.max(minimum, Math.min(requestedNumber, maximum)) : requestedNumber;
+    const unavailable = sheet ? s.current.pricing || maximum < minimum : productStock === 0;
+    const deliveryHint = binding?.fulfillmentType === "buff"
+        ? binding.fulfillmentMode !== "link" ? t("下单时需填写履约表单")
+            : parseFormSchema(binding.formSchema)?.timing === "after" ? t("付款后在订单中填写") : t("付款后凭履约链接填写")
+        : binding ? t("付款后自动交付") : "";
 
     let footerInner: ReactNode = null;
     if (isBatch) {
@@ -1544,6 +1599,19 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     <View className="btn buy-right disabled-div">{t("立即购买")}</View>
                 </View>
             );
+        } else if (physical) {
+            footerInner = (
+                <View className="exchange-btn purchase-confirm">
+                    <Buy id={Number(productId)} skuId={currentSku.skuId} disabled={unavailable}
+                        extraAttrIds={filterParams.extraAttrIds} number={productNumber} isQuick shopId={productShopId}
+                        checkQueryExtra={checkQueryExtra + purchaseQuery} onCallback={popupClose}>
+                        <View className={`btn ${unavailable ? "disabled-div" : ""}`}>
+                            <Text>{t("确定")}</Text>
+                            {gifting && <Text className="purchase-subtitle">{addressGift ? t("下一步填写收礼地址和赠言") : t("可填写赠言，支付后分享给好友")}</Text>}
+                        </View>
+                    </Buy>
+                </View>
+            );
         } else {
             footerInner = (
                 <View className={`add_cart ${isCycleBuy || isSubCard ? "single" : ""}`}>
@@ -1552,14 +1620,14 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                             <Buy
                                 id={Number(productId)}
                                 skuId={currentSku.skuId}
-                                disabled={productStock == 0}
+                                disabled={unavailable}
                                 extraAttrIds={filterParams.extraAttrIds}
                                 number={productNumber}
                                 shopId={productShopId}
                                 cycleSpecId={s.current.selectedCycleSpecId}
                                 onCallback={addCard}
                             >
-                                <View className={`btn cart ${productStock === 0 ? "disabled-div" : ""}`}>{t("加入购物车")}</View>
+                                <View className={`btn cart ${unavailable ? "disabled-div" : ""}`}>{t("加入购物车")}</View>
                             </Buy>
                         </View>
                     )}
@@ -1567,7 +1635,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                         <Buy
                             id={Number(productId)}
                             skuId={currentSku.skuId}
-                            disabled={productStock == 0}
+                            disabled={unavailable}
                             extraAttrIds={filterParams.extraAttrIds}
                             number={productNumber}
                             isQuick={true}
@@ -1576,7 +1644,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                             checkQueryExtra={checkQueryExtra}
                             onCallback={popupClose}
                         >
-                            <View className={`btn buy-right ${productStock === 0 ? "disabled-div" : ""}`}>{t("立即购买")}</View>
+                            <View className={`btn buy-right ${unavailable ? "disabled-div" : ""}`}>{t("立即购买")}</View>
                         </Buy>
                     </View>
                 </View>
@@ -1611,7 +1679,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 <Buy
                     id={productId}
                     skuId={currentSku.skuId}
-                    disabled={productStock == 0}
+                    disabled={unavailable}
                     extraAttrIds={filterParams.extraAttrIds}
                     number={productNumber}
                     isQuick={true}
@@ -1621,7 +1689,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     checkQueryExtra={checkQueryExtra}
                     onCallback={popupClose}
                 >
-                    <View className={`btn ${productStock === 0 ? "disabled-div" : ""}`}>{t("立即购买")}</View>
+                    <View className={`btn ${unavailable ? "disabled-div" : ""}`}>{sheet ? t("确定") : t("立即购买")}</View>
                 </Buy>
             </View>
         );
@@ -1635,18 +1703,30 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 position="bottom"
                 zIndex={9999}
                 closeable={false}
-                style={{ borderRadius: convertInlineRpx("10rpx 10rpx 0 0") }}
+                overlayStyle={sheet ? { backgroundColor: "rgba(0, 0, 0, 0.5)" } : undefined}
+                style={{ borderRadius: convertInlineRpx(sheet ? "24rpx 24rpx 0 0" : "10rpx 10rpx 0 0") }}
                 onClose={handlePopupClose}
             >
                 <ScrollView
                     scrollY
-                    className={`specification ${isA1Style || isA2Style ? "specification--a1" : ""} ${isA3Style ? "specification--overseas" : ""}`}
-                    style={{ height: specificationHeight, paddingBottom: specificationPaddingBottom }}
+                    className={`specification ${sheet ? "purchase-sheet" : ""} ${isA1Style || isA2Style ? "specification--a1" : ""} ${isA3Style ? "specification--overseas" : ""}`}
+                    style={{ height: sheet ? `calc(70.7vh - ${convertInlineRpx("110rpx")} - var(--safe-bottom, 0px))` : specificationHeight, paddingBottom: specificationPaddingBottom }}
                 >
+                    {canGift && (
+                        <View className={`purchase-tabs ${gifting ? "is-gift" : ""}`}>
+                            {[false, true].map(gift => (
+                                <View key={String(gift)} className={`purchase-tab ${gifting === gift ? "selected" : ""}`}
+                                    onClick={() => { s.current.gift = gift; rerender(); }}>
+                                    {gift ? "🎁 " + (gifting ? addressGift ? t("填写地址－下单支付－寄给好友") : t("下单支付－分享链接－好友领取") : t("送给TA")) : t("立即购买")}
+                                </View>
+                            ))}
+                        </View>
+                    )}
                     <View className={`product-sku-box flex justify-between ${!showQuantitySelector ? "product-sku-box--without-quantity" : ""}`}>
                         <View className="product-info">
                             <View className="product-info-img" onClick={() => handlePreviewImg(productImage)}>
                                 <TigImage src={productImage} />
+                                {sheet && productImage && <View className="purchase-expand"><Text>↗</Text><Text>↙</Text></View>}
                                 {showOutsaleMask && (
                                     <View className="product-specification-product-status-box">
                                         <View className="outsale">{t("已售罄")}</View>
@@ -1675,11 +1755,11 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                     ) : (
                                         <FormatPrice
                                             displayPrice
-                                            fontStyle={{ fontSize: isDecoratedHeaderStyle ? "36rpx" : "32rpx" }}
+                                            fontStyle={{ fontSize: sheet ? "40rpx" : isDecoratedHeaderStyle ? "36rpx" : "32rpx" }}
                                             currencyStyle={{
-                                                fontSize: "22rpx"
+                                                fontSize: sheet ? "34rpx" : "22rpx"
                                             }}
-                                            decimalsStyle={{ fontSize: isDecoratedHeaderStyle ? "26rpx" : "24rpx" }}
+                                            decimalsStyle={{ fontSize: sheet ? "40rpx" : isDecoratedHeaderStyle ? "26rpx" : "24rpx" }}
                                             priceData={productPrice}
                                         />
                                     )}
@@ -1694,8 +1774,9 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                         <FormatPrice displayPrice isBottom={false} priceData={productOriginPrice} fontStyle={{ textDecoration: "line-through" }} />
                                     </View>
                                 ) : null}
-                                <View className="product-specification-name line2">{productName}</View>
-                                {isDecoratedHeaderStyle && showQuantitySelector && (
+                                <View className="product-specification-name line2">{productName}{sheet && s.current.skuStr ? " " + s.current.skuStr : ""}</View>
+                                {sheet && (!physical || productStock < 10) && <View className="purchase-stock">{t("库存")} {productStock} {t("件")}</View>}
+                                {!sheet && isDecoratedHeaderStyle && showQuantitySelector && (
                                     <View className="sku-num flex align-center">
                                         {isSeckill && maxProductNumber > 0 ? (
                                             <>
@@ -1796,6 +1877,32 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                         </>
                     )}
 
+                    {physical && showPopup && !gifting && deliveryOptions.length > 0 && (
+                        <>
+                            <PurchaseAddress delivery={delivery} shopId={productShopId} />
+                            <View className="purchase-delivery">
+                                <View className="purchase-label">{t("配送方式")}</View>
+                                <View className="purchase-choices">
+                                    {deliveryOptions.map(id => (
+                                        <View key={id} className={`purchase-choice ${delivery === id ? "checked" : ""}`}
+                                            onClick={() => { s.current.delivery = id; rerender(); }}>
+                                            {deliveryLabels[id]}
+                                        </View>
+                                    ))}
+                                </View>
+                            </View>
+                            <View className="purchase-notice purchase-shipping">
+                                <View className="purchase-bag" />
+                                {delivery === 2 ? t("下单后请凭提货信息到店自取") : delivery === 3 ? t("配送范围和时段以结算页为准") : t("运费和配送信息将在结算页确认")}
+                            </View>
+                        </>
+                    )}
+                    {sheet && (gifting || deliveryHint) && (
+                        <View className="purchase-notice purchase-address">
+                            <View className="purchase-pin" />
+                            {gifting ? addressGift ? t("活动商品需由你填写收礼地址") : t("好友领取时填写地址，也可由你填写") : deliveryHint}
+                        </View>
+                    )}
                     {tabIndex !== 1 && (
                         <View>
                             {specificationList.length > 0 && (
@@ -1804,22 +1911,26 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                         <View key={index} className="sku-item">
                                             <View className="tit">{item.attrName}</View>
                                             <View className="sku-tag flex">
-                                                {item.attrList.map((value: any, subIdx: number) => (
-                                                    <View
-                                                        key={String(value.attributesId ?? subIdx)}
-                                                        className={`tag ${value.checked ? "checked" : ""} ${
-                                                            !value.checked && (Number(value.skuStock) === 0 || value.subCardDisabled || value.notInGroupon) ? "disabled" : ""
-                                                        } ${Boolean(value.attrPicThumb) ? "tag--image" : ""}`}
-                                                        onClick={() => handleChecked(index, Number(subIdx))}
-                                                    >
-                                                        {value.attrPicThumb && (
-                                                            <View className="tag-img">
-                                                                <TigImage src={value.attrPicThumb} />
-                                                            </View>
-                                                        )}
-                                                        <View className="tag-text">{value.attrValue}</View>
-                                                    </View>
-                                                ))}
+                                                {item.attrList.map((value: any, subIdx: number) => {
+                                                    const option = sheet && value.optionSkuId ? bindingFor(value.optionSkuId) : undefined;
+                                                    const soldOut = option && (option.status !== 1 || Number(option.stock) <= 0);
+                                                    return (
+                                                        <View
+                                                            key={String(value.attributesId ?? subIdx)}
+                                                            className={`tag ${value.checked ? "checked" : ""} ${
+                                                                soldOut || !value.checked && (Number(value.skuStock) === 0 || value.subCardDisabled || value.notInGroupon) ? "disabled" : ""
+                                                            } ${Boolean(value.attrPicThumb) ? "tag--image" : ""}`}
+                                                            onClick={() => !soldOut && handleChecked(index, Number(subIdx))}
+                                                        >
+                                                            {value.attrPicThumb && (
+                                                                <View className="tag-img">
+                                                                    <TigImage src={value.attrPicThumb} />
+                                                                </View>
+                                                            )}
+                                                            <View className="tag-text">{value.attrValue}</View>
+                                                        </View>
+                                                    );
+                                                })}
                                             </View>
                                         </View>
                                     ))}
@@ -1911,6 +2022,15 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                             </View>
                         </View>
                     )}
+                    {sheet && (
+                        <View className="purchase-quantity">
+                            <Text>{t("购买数量")}</Text>
+                            {unavailable ? <Text>{s.current.pricing ? t("加载中") : t("库存不足")}</Text> : (
+                                <TigNumberBox value={productNumber} min={minimum} max={maximum} onOverlimit={handleOverlimit}
+                                    onChange={val => { s.current.productNumber = val; rerender(); }} />
+                            )}
+                        </View>
+                    )}
                 </ScrollView>
 
                 {productType === 4 && productIsBuy === 1 ? (
@@ -1921,7 +2041,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     </View>
                 ) : (
                     <View
-                        className={`sku-popup-footer ${isBatch ? "shadow" : ""} ${isA1SimpleStyle || isA2Style ? "footer--a1-simple" : ""} ${
+                        className={`sku-popup-footer ${sheet ? "purchase-footer" : ""} ${isBatch ? "shadow" : ""} ${isA1SimpleStyle || isA2Style ? "footer--a1-simple" : ""} ${
                             isA1ClassicStyle ? "footer--a1-classic" : ""
                         } ${isA3SimpleStyle ? "footer--a3-simple" : ""} ${isA3ClassicStyle ? "footer--a3-classic" : ""}`}
                         style={specificationFooterStyle as any}
